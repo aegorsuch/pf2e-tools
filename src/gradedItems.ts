@@ -1,0 +1,81 @@
+import type { Character, ContentEntry } from './types'
+
+const GRADED_NAME = /^(.+) \((Lesser|Moderate|Greater|Major|True|Minor|Supreme|Commercial|Tactical|Advanced|Superior|Elite|Ultimate)\)$/
+const GRADED_CATEGORIES = new Set(['worn items', 'held items', 'augmentations', 'upgrades', 'magic items', 'adventuring gear'])
+
+const familyCache = new WeakMap<ContentEntry[], { byId: Map<string, ContentEntry[]>; byName: Map<string, ContentEntry[]> }>()
+
+// Non-consumable items sold in grades (Everair Mask (Lesser), Speed Suspension (Tactical)...) form one family that follows character level.
+function families(entries: ContentEntry[]) {
+  let index = familyCache.get(entries)
+  if (index) return index
+  const groups = new Map<string, ContentEntry[]>()
+  for (const entry of entries) {
+    if (entry.kind !== 'item' || entry.deleted || entry.source !== 'official'
+      || !GRADED_CATEGORIES.has(String(entry.data.item_category ?? '').toLowerCase())
+      || entry.traits.some(trait => trait.toLowerCase() === 'consumable')) continue
+    const base = GRADED_NAME.exec(entry.name)?.[1]
+    if (!base) continue
+    const key = `${[...entry.systems].sort().join(',')}|${String(entry.data.item_category)}|${base}`
+    groups.set(key, [...(groups.get(key) ?? []), entry])
+  }
+  index = { byId: new Map(), byName: new Map() }
+  for (const group of groups.values()) {
+    if (group.length < 2) continue
+    group.sort((a, b) => a.level - b.level)
+    for (const entry of group) {
+      index.byId.set(entry.id, group)
+      if (!index.byName.has(entry.name)) index.byName.set(entry.name, group)
+    }
+  }
+  familyCache.set(entries, index)
+  return index
+}
+
+export const gradedItemBase = (entry: ContentEntry) => GRADED_NAME.exec(entry.name)?.[1] ?? entry.name
+
+// Lowest grade stands for the whole family in pickers.
+export function isLowestGrade(entries: ContentEntry[], entry: ContentEntry) {
+  const family = families(entries).byId.get(entry.id)
+  return !family || family[0] === entry
+}
+
+function upgraded(group: ContentEntry[] | undefined, entry: ContentEntry | undefined, level: number) {
+  if (!group || !entry) return entry
+  const best = group.filter(candidate => candidate.level <= level).at(-1)
+  return best && best.level > entry.level ? best : entry
+}
+
+export function upgradeGradedEntry(entries: ContentEntry[], entry: ContentEntry, level: number) {
+  return upgraded(families(entries).byId.get(entry.id), entry, level) ?? entry
+}
+
+export function withUpgradedGradedGear(c: Character, entries: ContentEntry[]): Character {
+  const { byId, byName } = families(entries)
+  if (!byId.size) return c
+  let changed = false
+  const equipment = c.equipment.map(item => {
+    const group = byName.get(item.name)
+    const best = upgraded(group, group?.find(entry => entry.name === item.name), c.level)
+    if (!best || best.name === item.name) return item
+    changed = true
+    return { ...item, name: best.name }
+  })
+  const augmentations = c.augmentations?.map(item => {
+    const group = byId.get(item.entryId)
+    const best = upgraded(group, group?.find(entry => entry.id === item.entryId), c.level)
+    if (!best || best.id === item.entryId) return item
+    changed = true
+    return { ...item, entryId: best.id, name: best.name }
+  })
+  const upgradeIds = (ids: string[] | undefined) => ids?.map(id => {
+    const group = byId.get(id)
+    const best = upgraded(group, group?.find(entry => entry.id === id), c.level)
+    if (!best || best.id === id) return id
+    changed = true
+    return best.id
+  })
+  const weapons = c.weapons?.map(weapon => weapon.upgrades ? { ...weapon, upgrades: upgradeIds(weapon.upgrades) } : weapon)
+  const armors = c.armors?.map(armor => armor.upgrades ? { ...armor, upgrades: upgradeIds(armor.upgrades) } : armor)
+  return changed ? { ...c, equipment, augmentations, weapons, armors } : c
+}

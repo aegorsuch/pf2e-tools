@@ -8681,6 +8681,10 @@ function scaledMaterial(material: OwnedWeapon['material'], level: number, equipm
 }
 
 export function effectiveArmor(c: Character, entries: ContentEntry[], armor: OwnedArmor): OwnedArmor {
+  const runes = upgradeRunes(entries, 'Armor', armor.runes, c.level)
+  return effectiveArmorBase(c, entries, runes === armor.runes ? armor : { ...armor, runes })
+}
+function effectiveArmorBase(c: Character, entries: ContentEntry[], armor: OwnedArmor): OwnedArmor {
   const source = armorEntry(c, entries, armor.name, armor.id)
   if (source?.systems.includes('sf2e')) {
     const family = source.data.url
@@ -8788,7 +8792,7 @@ const runeSort = (a: string, b: string) => {
 }
 const propertyRuneCache = new WeakMap<ContentEntry[], Partial<Record<'Armor' | 'Weapon', { name: string; level?: number }[]>>>()
 // Cached per catalog array; callers treat the result as read-only
-export function propertyRunes(entries: ContentEntry[], kind: 'Armor' | 'Weapon') {
+export function propertyRunes(entries: ContentEntry[], kind: 'Armor' | 'Weapon'): { name: string; level?: number }[] {
   let byKind = propertyRuneCache.get(entries)
   if (!byKind) propertyRuneCache.set(entries, byKind = {})
   return byKind[kind] ??= computePropertyRunes(entries, kind)
@@ -8805,6 +8809,44 @@ function computePropertyRunes(entries: ContentEntry[], kind: 'Armor' | 'Weapon')
     return (m ? ENERGY_TYPES.map((type) => `Energy-Resistant${m[1] ?? ''}: ${type}`) : [name])
       .map((option) => ({ name: option, level }))
   }).sort((a, b) => runeSort(a.name, b.name))
+}
+
+const runeGradeCache = new WeakMap<ContentEntry[], Partial<Record<'Armor' | 'Weapon', Map<string, { name: string; level: number }[]>>>>()
+function runeGrades(entries: ContentEntry[], kind: 'Armor' | 'Weapon') {
+  let byKind = runeGradeCache.get(entries)
+  if (!byKind) runeGradeCache.set(entries, byKind = {})
+  return byKind[kind] ??= (() => {
+    const families = new Map<string, { name: string; level: number }[]>()
+    for (const rune of propertyRunes(entries, kind)) {
+      if (rune.level === undefined) continue
+      const key = runeBaseName(rune.name)
+      families.set(key, [...(families.get(key) ?? []), { name: rune.name, level: rune.level }])
+    }
+    for (const [key, grades] of families) {
+      if (grades.length < 2) families.delete(key)
+      else grades.sort((a, b) => a.level - b.level)
+    }
+    return families
+  })()
+}
+// A rune is chosen by family (e.g. Flaming); it becomes the highest grade the character's level allows, never below the saved grade.
+export function upgradeRune(entries: ContentEntry[], kind: 'Armor' | 'Weapon', rune: string, level: number) {
+  const grades = runeGrades(entries, kind).get(runeBaseName(rune))
+  if (!grades) return rune
+  const saved = grades.findIndex(grade => grade.name === runeName(rune))
+  const available = grades.reduce((best, grade, index) => grade.level <= level ? index : best, -1)
+  return saved < 0 && available < 0 ? rune : grades[Math.max(saved, available)].name
+}
+export function upgradeRunes(entries: ContentEntry[], kind: 'Armor' | 'Weapon', runes: string[], level: number) {
+  const upgraded = runes.map(rune => upgradeRune(entries, kind, rune, level))
+  return upgraded.some((rune, index) => rune !== runes[index]) ? upgraded : runes
+}
+export function lowestRuneGrades<T extends { name: string }>(entries: ContentEntry[], kind: 'Armor' | 'Weapon', options: T[]) {
+  const grades = runeGrades(entries, kind)
+  return options.filter(option => {
+    const family = grades.get(runeBaseName(option.name))
+    return !family || family[0].name === option.name
+  })
 }
 
 const FALLBACK_RUNE_USAGE: Record<string, string> = {
@@ -9474,6 +9516,10 @@ function weaponGrades(entries: ContentEntry[], family: string) {
 }
 
 export function effectiveWeapon(c: Character, entries: ContentEntry[], weapon: OwnedWeapon, inheritGauntletRunes = true): OwnedWeapon {
+  const runes = upgradeRunes(entries, 'Weapon', weapon.runes, c.level)
+  return effectiveWeaponBase(c, entries, runes === weapon.runes ? weapon : { ...weapon, runes }, inheritGauntletRunes)
+}
+function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: OwnedWeapon, inheritGauntletRunes = true): OwnedWeapon {
   if (BATTLE_FORM_WEAPONS.some(entry => entry.id === weapon.id))
     return { ...weapon, potency: 0, striking: 0, runes: [], material: undefined }
   if (hasFavoredWeaponProgression(c, entries) && isFavoredWeapon(c, entries, weapon.name))

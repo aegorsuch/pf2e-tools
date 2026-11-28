@@ -624,7 +624,7 @@ it('upgrades free Decaying once, preserves purchased runes, and renders damage w
   expect(markup).not.toContain('aria-label="Material"')
   expect(markup).not.toContain('Remove Decaying')
   expect(effectiveWeapon({ ...c, feats: [] }, entries, weapon)).toMatchObject({
-    material: 'Cold Iron (Standard-Grade)', runes: ['Decaying', 'Flaming'],
+    material: 'Cold Iron (Standard-Grade)', runes: ['Decaying (Greater)', 'Flaming'],
   })
   expect(weapon.runes).toEqual(['Decaying', 'Flaming'])
 })

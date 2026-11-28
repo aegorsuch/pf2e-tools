@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import {
-  propertyRunes, eligibleWeaponRunes, runeBaseName, runeName, canBeOsteoArmament, osteoArmamentRune, activeBattleForm, withoutBattleForm, STRIKING_LABEL, gearPickerEntries, isMagicItem, armorCategory, isRanged, weaponDamage, weaponRuneApplies, maxPropertyRunes, ownedArmors, ownedWeapons, signed, weaponAttack, weaponCategory, isAutomaticUnarmed, isLockedWeapon,
+  propertyRunes, eligibleWeaponRunes, upgradeRune, lowestRuneGrades, runeBaseName, runeName, canBeOsteoArmament, osteoArmamentRune, activeBattleForm, withoutBattleForm, STRIKING_LABEL, gearPickerEntries, isMagicItem, armorCategory, isRanged, weaponDamage, weaponRuneApplies, maxPropertyRunes, ownedArmors, ownedWeapons, signed, weaponAttack, weaponCategory, isAutomaticUnarmed, isLockedWeapon,
   activeFeatsNamed, alloyedAttackMaterial, animalStrengthSource, animalStrengthRuneSources, armorProficiencyRank, augmentationLimitUsed, augmentationExemption, augmentationLimit, baseItems, canInstallAugmentation, hasAnimalStrength, hasDailyAugmentationActivation, armorDisplayName, armorEntry, armorGauntlet, automaticHardlightGrade, automaticWeaponFundamentals, isSolarianCrystalWeapon, solarianCoreCrystals, blessedArmamentRune, bulkLimits, canAttachWeapon, canBeLivingWeapon, canBeVerdantWeapon, canBeWeaponInnovation, combinationForms, combinationName, effectiveHandwraps, effectiveWeapon, equippedShield, hardpointWeaponEligible, totalHandCapacity, usesWeaponUpgrades, weaponCanUseTwoHands, weaponEquipped, weaponHeld, weaponHands, ownedShields, shieldChange, hasAutomaticWeaponFundamentals, haftStrikerSource, haftStrikerWeapons, handwrapRuneOptions, isBucklerShield, isGrantedDwarfClanWeapon, isWoodArmor, livingWeaponEnhancements, livingWeaponRunes, PLAYING_CARD_WEAPONS, proficiencyBonus, RANKS, SHIELD_RUNES, shieldAcBonus, shieldMaterial, shieldMaterialOptions, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldStats, speedBonuses, type SectionProps,
 } from './builder'
 import { newId } from './db'
@@ -12,6 +12,7 @@ import { EntryDescription } from './EntryDescription'
 import { DamageRoll, MultipleDamageRoll } from './SpellDamage'
 import { ABILITY_LABEL, APEX_AUGMENTATIONS, MOBILITY_ENHANCER_SPEEDS, activeApexAugmentation, armorBulk, armorStrengthMet, installedApexAugmentations } from './builder'
 import { barbarianInstinct, classHandwrapKind, isGiantWeapon } from './builder'
+import { isLowestGrade } from './gradedItems'
 import { equipmentDisplayName, specificMagicItemName } from './equipmentGroups'
 import { adoptedAncestryText, hasCyborgHeritage, selectedFeatEntry } from './featChoices'
 import { GearTraits } from './GearTraits'
@@ -198,7 +199,7 @@ export function Augmentations({ c, entries, save }: SectionProps) {
   const standardUsed = augmentationLimitUsed(c)
   const options = entries.filter(entry => entry.kind === 'item' && !entry.deleted && entry.systems.includes('sf2e')
     && String(entry.data.item_category).toLowerCase() === 'augmentations'
-    && !/^Speed Suspension \((?:Commercial|Tactical|Advanced)\)$/i.test(entry.name))
+    && !/^Speed Suspension \((?:Commercial|Tactical|Advanced)\)$/i.test(entry.name) && isLowestGrade(entries, entry))
     .sort((a, b) => a.name.localeCompare(b.name) || a.level - b.level)
   const apexInstalled = installedApexAugmentations(c)
   const apexActive = activeApexAugmentation(c)
@@ -638,7 +639,7 @@ export function ArmorUpgrades({ entries, upgrades, limit, worn, activeJetpack, e
       damage={{ label: 'Damage', dice: stats[0], sides: 6, type: 'electricity',
         note: `DC ${stats[1]} basic Reflex; requires an attached battery with at least 10 charges and consumes all its charges` }} />
   }
-  const options = catalog.filter(entry => !isEnergyShieldingUpgrade(entry) && !installed.some(item => item?.id === entry.id)
+  const options = catalog.filter(entry => !isEnergyShieldingUpgrade(entry) && isLowestGrade(entries, entry) && !installed.some(item => item?.id === entry.id)
     && !(isDriftDriveRelay(entry) && installed.some(isDriftDriveRelay))
     && !blockedUpgrades.some(blocked => sameUpgrade(blocked, entry))
     && !automaticUpgrades.some(automatic => sameUpgrade(automatic, entry)
@@ -738,7 +739,9 @@ function propertyRuneEntries(entries: ContentEntry[]) {
   return index
 }
 
-function Runes({ runes, options, entries, limit, freeRunes = [], onChange, source }: {
+function Runes({ runes, options, entries, limit, freeRunes = [], onChange, source, kind = 'Weapon', level }: {
+  kind?: 'Armor' | 'Weapon'
+  level?: number
   runes: string[]
   options: { name: string; level?: number }[]
   entries: ContentEntry[]
@@ -748,21 +751,24 @@ function Runes({ runes, options, entries, limit, freeRunes = [], onChange, sourc
   source?: string
 }) {
   const sortedRunes = [...runes].sort((a, b) => a.localeCompare(b))
+  const shownName = (rune: string) => level === undefined ? rune : upgradeRune(entries, kind, rune, level)
+  const choices = lowestRuneGrades(entries, kind, options)
+  const hasFamily = (name: string) => runes.some(rune => runeBaseName(rune) === runeBaseName(name))
   const entryFor = (name: string) => propertyRuneEntries(entries).get(runeName(name).split(':')[0])
   return (
     <div className="gear-runes">
       {sortedRunes.map((r) => (
-        <GearTag key={r} name={r} entry={entryFor(r)} source={source} onRemove={onChange ? () => onChange(runes.filter((x) => x !== r)) : undefined} />
+        <GearTag key={r} name={shownName(r)} entry={entryFor(shownName(r))} source={source} onRemove={onChange ? () => onChange(runes.filter((x) => x !== r)) : undefined} />
       ))}
       {[...freeRunes].sort((a, b) => a.name.localeCompare(b.name)).map((r) => <GearTag key={r.name} name={r.name} entry={entryFor(r.name)} source={r.source} />)}
-      {onChange && runes.length < limit && options.some((option) => !runes.includes(option.name)) && (
-        <SearchableSelect aria-label="Add property rune" value="" optionLevel={value => options.find(option => option.name === value)?.level} onChange={(e) => {
-          if (options.some((option) => option.name === e.target.value) && !runes.includes(e.target.value)) {
+      {onChange && runes.length < limit && choices.some((option) => !hasFamily(option.name)) && (
+        <SearchableSelect aria-label="Add property rune" value="" optionLevel={value => choices.find(option => option.name === value)?.level} onChange={(e) => {
+          if (choices.some((option) => option.name === e.target.value) && !hasFamily(e.target.value)) {
             onChange([...runes, e.target.value].sort((a, b) => a.localeCompare(b)))
           }
         }}>
           <option value="">Add rune…</option>
-          {options.filter((o) => !runes.includes(o.name)).map((o) => (
+          {choices.filter((o) => !hasFamily(o.name)).map((o) => (
             <option key={o.name} value={o.name}>{o.name}{o.level !== undefined ? ` (Level ${o.level})` : ''}</option>
           ))}
         </SearchableSelect>
@@ -864,7 +870,7 @@ export function HandwrapsGear({ c, entries, save }: SectionProps) {
             data: { ...HARDLIGHT_HANDWRAPS.data, weapon_type: 'Melee', weapon_group: 'Brawling', bulk: 0.1 } }}
             upgrades={handwraps.upgrades ?? []} limit={limit} effectiveUpgrades={installedHardlightUpgrades(c, entries)}
             onChange={upgrades => updateHandwraps({ upgrades })} />
-        </> : <Runes runes={handwraps.runes} entries={entries} options={handwrapRuneOptions(c, entries)} limit={limit}
+        </> : <Runes level={c.level} runes={handwraps.runes} entries={entries} options={handwrapRuneOptions(c, entries)} limit={limit}
           onChange={(runes) => updateHandwraps({ runes })} />}
         {!granted && <button type="button" className="spell-remove" aria-label={`Remove ${item.name}`}
           onClick={() => confirmRemoval(`"${item.name}"`, () => save({ handwraps: undefined }))}>×</button>}
@@ -1865,7 +1871,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 } : undefined}
                 onChange={upgrades => update(w.id, { upgrades })} />
             </>}
-            {!fixed && !upgradeWeapon && !solarCrystals && !(unarmed && handwraps?.kind === 'hardlight' && !iruxiGranted) && <Runes runes={livingWeapon ? shared.runes.filter((rune) => runeName(rune) !== 'Shifting').slice(0, maxPropertyRunes(shared.potency))
+            {!fixed && !upgradeWeapon && !solarCrystals && !(unarmed && handwraps?.kind === 'hardlight' && !iruxiGranted) && <Runes level={c.level} runes={livingWeapon ? shared.runes.filter((rune) => runeName(rune) !== 'Shifting').slice(0, maxPropertyRunes(shared.potency))
               : (forms.length ? w.runes : enhanced.runes).filter((rune) => rune !== blessed && (!freeShifting || rune !== 'Shifting')
                 && (!iruxiGranted || runeBaseName(rune) !== 'Astral')
                 && (!decaying || runeBaseName(rune) !== 'Decaying')
@@ -2337,7 +2343,7 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
               {runesAllowed && !starfinder && !automaticFundamentals && !slithermawBane && <Level label="Resilient" value={a.resilient} options={POTENCY} minimum={automatic.resilient} format={(n) => ['None', 'Resilient', 'Greater', 'Major'][n]}
                 onChange={(resilient) => update(a.id, { resilient })} />}
             </div>
-            {runesAllowed ? <><Runes runes={bonyPlates ? [] : a.runes.filter(rune => !fixedRunes.includes(rune)
+            {runesAllowed ? <><Runes kind="Armor" level={c.level} runes={bonyPlates ? [] : a.runes.filter(rune => !fixedRunes.includes(rune)
               && (a.id !== ARMIGER_ARMOR_ID || !automaticRunes.some(fixed => runeBaseName(fixed) === runeBaseName(rune)))
               && !scalingBastionRuneFamilies(a.name).some(family => family === runeBaseName(rune)))} entries={entries}
               freeRunes={[...(named?.runes.map(name => ({ name, source: `Built into ${a.name}` })) ?? []),

@@ -15,6 +15,7 @@ import { ClassFeatures } from './ClassFeatures'
 import { classArchetypeSlotViews, featSectionGrants, SearchableFeatSlots } from './FeatSlots'
 import { ArmorList, PersonalUpgradeSlot, Augmentations, BulkLimits, DermalPlatingToggle, Gadgets, GrenadeMods, GrenadeSpecialist, HandwrapsGear, MunitionsCrafter, SimplePoisons, WarmaskGear, WeaponList } from './GearSection'
 import { adoptedAncestryText } from './featChoices'
+import { withUpgradedGradedGear } from './gradedItems'
 import { ActionIcon } from './ActionIcon'
 import { DamageRoll } from './SpellDamage'
 import { LanguagesSection } from './LanguagesSection'
@@ -419,9 +420,10 @@ function characterCatalog(catalog: ContentEntry[], systemsKey: string) {
 export function CharacterBuilder({ character, catalog, onClose, deityLores = NONE_LORES }: {
   character: Character; catalog: ContentEntry[]; onClose: () => void; deityLores?: string[]
 }) {
-  const c = useMemo(() => normalizeAcolyte(character), [character])
-  const systemsKey = c.systems.join()
+  const normalized = useMemo(() => normalizeAcolyte(character), [character])
+  const systemsKey = normalized.systems.join()
   const baseEntries = characterCatalog(catalog, systemsKey)
+  const c = useMemo(() => withUpgradedGradedGear(normalized, baseEntries), [normalized, baseEntries])
   const entries = useMemo(() => {
     if (c.systems.includes('pf2e') && c.className === 'Wizard')
       return baseEntries.some(entry => entry.id === VERSATILE_THESIS_FEAT.id) ? baseEntries : [...baseEntries, VERSATILE_THESIS_FEAT]

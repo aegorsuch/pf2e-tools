@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ActionIcon } from './ActionIcon'
 import { activeFeatsNamed, ringCapacity, ringCount, type SectionProps } from './builder'
+import { gradedItemBase, isLowestGrade } from './gradedItems'
 import { isCompanionEquipmentItem } from './companions'
 import { EntryDescription } from './EntryDescription'
 import { EQUIPMENT_BONUS_SKILLS, equipmentBonusSkills, equipmentDisplayName, equipmentFitsGroup, equipmentGroupName, equipmentSkillBonuses, type EquipmentGroupName } from './equipmentGroups'
@@ -20,8 +21,8 @@ export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkil
   const [limit, setLimit] = useState(PAGE)
   const ringsFull = ringCount(c, entries) >= ringCapacity(c)
   const candidates = useMemo(() => entries.filter(entry => entry.kind === 'item'
-    && !isCompanionEquipmentItem(entry) && (!category || equipmentFitsGroup(entry, category))).map(entry => {
-    const displayName = equipmentDisplayName(entry.name)
+    && !isCompanionEquipmentItem(entry) && isLowestGrade(entries, entry) && (!category || equipmentFitsGroup(entry, category))).map(entry => {
+    const displayName = equipmentDisplayName(isLowestGrade(entries, entry) ? gradedItemBase(entry) : entry.name)
     return {
       entry,
       displayName,

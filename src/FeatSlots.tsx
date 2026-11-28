@@ -781,7 +781,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
               ? isClassArchetypeFeat(o) : !isClassArchetypeFeat(o)))
             && (!picksType || (type === 'dedication') === isDedication(o)))
           const sortValue = search[`${s.key}:sort`]
-          const sort = sortValue === 'name' || sortValue === 'level' ? sortValue
+          const sort = sortValue === 'name' || sortValue === 'level' || sortValue === 'level-desc' ? sortValue
             : picksType && type === 'dedication' ? 'name' : suggestible ? 'suggested' : 'level'
           const optionLevels = new Map<string, number>()
           const byLevel = (option: ContentEntry) => {
@@ -792,7 +792,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
             }
             return level
           }
-          const orderedOptions = popup || suggestible ? sortPickerOptions(options, sort === 'name' ? 'name' : 'level',
+          const orderedOptions = popup || suggestible ? sortPickerOptions(options, sort === 'name' ? 'name' : sort === 'level-desc' ? 'level-desc' : 'level',
             option => displayName(option.name), byLevel) : options
           if (sort === 'suggested') orderedOptions.sort((a, b) =>
             Number(suggestions.has(b.name) || synergies.has(b.name)) - Number(suggestions.has(a.name) || synergies.has(a.name)))
@@ -1007,7 +1007,8 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                     }}>
                       {suggestible && <option value="suggested">Suggested</option>}
                       <option value="name">Alphabetical</option>
-                      <option value="level">Level</option>
+                      <option value="level">Level (lowest first)</option>
+                      <option value="level-desc">Level (highest first)</option>
                     </select></label>
                     {s.category === 'skill' && <label>Skill{' '}
                       <select aria-label={`Filter ${label} feats by skill`} value={skill} onChange={event => {
