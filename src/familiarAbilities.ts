@@ -408,6 +408,11 @@ const FALLBACK_SPECIFIC_FAMILIARS: ContentEntry[] = [{
   traits: [], description: '', data: { ability_type: 'Specific Familiar', required_abilities: 1, granted_abilities: 'Scent' },
   effects: [], updatedAt: 0,
 }, {
+  id: 'homebrew:specific-familiar:robot-familiar', name: 'Robot Familiar', kind: 'familiar', systems: ['pf2e'], source: 'homebrew', level: 0,
+  traits: ['Robot', 'Construct'], description: 'A small mechanical companion built to serve as your familiar.',
+  data: { ability_type: 'Specific Familiar', required_abilities: 3, granted_abilities: 'Darkvision' },
+  effects: [], updatedAt: 0,
+}, {
   id: 'homebrew:specific-familiar:squox', name: 'Squox', kind: 'familiar', systems: ['sf2e'], source: 'homebrew', level: 0,
   traits: ['Tiny', 'Animal'],
   description: 'A highly adaptable vulpine mammal native to Castrovel, known for its elaborate calls and fondness for shiny objects.',

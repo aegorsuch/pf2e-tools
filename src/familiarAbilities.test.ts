@@ -277,6 +277,18 @@ it('does not list a specific familiar’s granted actions as specific familiars'
   expect(options.map(option => option.entry.name)).not.toContain('Bound to Mortal')
 })
 
+it('offers Robot Familiar as a homebrew copy of Clockwork Familiar mechanics', () => {
+  const wizard: Character = { ...character, className: 'Wizard',
+    feats: [{ name: 'Familiar', type: 'Class Feat', level: 1 }] }
+  const robot = specificFamiliarOptions(wizard, []).find(option => option.entry.name === 'Robot Familiar')
+  expect(robot).toMatchObject({
+    required: 3,
+    entry: { source: 'homebrew', traits: ['Robot', 'Construct'], data: {
+      ability_type: 'Specific Familiar', required_abilities: 3, granted_abilities: 'Darkvision',
+    } },
+  })
+})
+
 it('applies granted abilities of the selected specific familiar without using daily slots', () => {
   const wyrm = { ...ability('Calligraphy Wyrm', 'Required Number of Abilities 2\nGranted Abilities darkvision, flier, manual dexterity, scent, skilled (arcana, society), speech\nInk Spray'),
     data: { ability_type: 'Specific Familiar' } }
