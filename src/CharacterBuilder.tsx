@@ -34,7 +34,7 @@ import { DeferredContent, DeferredDetails } from './DeferredDetails'
 import { HighTechMedic } from './HighTechMedic'
 import { clearItemGlitching, setEnduringMod } from './mechanicEnduring'
 import { TechnomancerFeatures } from './TechnomancerFeatures'
-import { GREATER_CROSS_PLATFORM_APPLICATION_FEAT, VERSATILE_FIRMWARE_FEAT } from './technomancer'
+import { GREATER_CROSS_PLATFORM_APPLICATION_FEAT, TECHNOMANCER_LANGUAGE_RULES, TECHNOMANCER_PROGRAMMING_LANGUAGES, VERSATILE_FIRMWARE_FEAT } from './technomancer'
 import { CharacterPictures } from './CharacterPictures'
 import { isGrenade, withBreachingGrenades } from './formulas'
 import { subclassBaseDescription, subclassFeatureRows } from './subclassFeatures'
@@ -42,7 +42,7 @@ import { subclassBaseDescription, subclassFeatureRows } from './subclassFeatures
 import { SubclassSlot } from './SubclassSlot'
 import { MYSTIC_CONNECTIONS } from './mystic'
 import { OPERATIVE_EXPLOITS } from './starfinderSubclasses'
-import type { Character, ContentEntry, EntryKind } from './types'
+import type { Character, ContentEntry, EntryKind, TechnomancerProgrammingLanguage } from './types'
 import { WORN_EQUIPMENT_GROUPS, equipmentDisplayName, equipmentGroupName, type EquipmentGroupName } from './equipmentGroups'
 import { DivineIntercessions } from './intercessionPicker'
 import { syncDivineBoonFeats } from './divineIntercessions'
@@ -416,6 +416,10 @@ function characterCatalog(catalog: ContentEntry[], systemsKey: string) {
   }
   return entries
 }
+
+const languageEntry = (language: TechnomancerProgrammingLanguage): ContentEntry => ({
+  id: `technomancer-language-${language}`, systems: ['sf2e'], kind: 'subclass', source: 'official', name: language, level: 1,
+  traits: [], description: `Overclock gear: ${TECHNOMANCER_LANGUAGE_RULES[language].gear}`, data: {}, effects: [], updatedAt: 0 })
 
 export function CharacterBuilder({ character, catalog, onClose, deityLores = NONE_LORES }: {
   character: Character; catalog: ContentEntry[]; onClose: () => void; deityLores?: string[]
@@ -882,6 +886,11 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
                   label="Devotion Spell" options={devotionOptions}
                   selected={devotionOptions.find(entry => entry.name === c.devotionSpell)}
                   onChange={name => save({ devotionSpell: championDevotionOptions(c, entries).find(option => option === name) })} /> }] : []),
+              ...(c.className === 'Technomancer' && c.systems.includes('sf2e') ? [{ key: 'programming-language', level: 1,
+                name: c.technomancerProgrammingLanguage ?? 'Programming Language', control: <SubclassSlot c={c} entries={entries}
+                  label="Programming Language" options={TECHNOMANCER_PROGRAMMING_LANGUAGES.map(languageEntry)}
+                  selected={c.technomancerProgrammingLanguage ? languageEntry(c.technomancerProgrammingLanguage) : undefined}
+                  onChange={name => save({ technomancerProgrammingLanguage: TECHNOMANCER_PROGRAMMING_LANGUAGES.find(language => language === name) })} /> }] : []),
               ...(c.className === 'Wizard' && c.systems.includes('pf2e') ? [{ key: 'arcane-thesis', level: 1,
                 name: arcaneThesis ?? 'Arcane Thesis', control: <SubclassSlot c={c} entries={entries}
                   label="Arcane Thesis" options={arcaneTheses.filter(entry => entry.name === arcaneThesis

@@ -1970,7 +1970,7 @@ it('selects Technomancer programming languages and Versatile Technomancer langua
     feats: [{ name: 'Versatile Technomancer', type: 'Class Feat', level: 12, slot: 'class:12:0' }],
     equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
-  expect(markup).toContain('aria-label="Technomancer Programming Language"')
+  expect(markup).toContain('aria-label="Clear Programming Language"')
   expect(markup).toContain('DPS++ programming language benefits')
   expect(markup).toContain('Overclock gear:</strong> Tech weapons')
   const choice = renderToStaticMarkup(<FeatChoice c={c} entries={[]} save={() => {}} index={0} />)

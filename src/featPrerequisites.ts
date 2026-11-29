@@ -54,6 +54,7 @@ export interface PrerequisiteFacts {
   hasFocusSpells?: boolean
   divineSpells?: boolean
   bloodlineTraditions?: string[]
+  programmingLanguages?: string[]
   untamedForm?: boolean
   wardenSpells?: string[]
   companionTypes?: string[]
@@ -333,6 +334,8 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
       if (!facts.deityFontOptions?.length) return manual(text)
       return resultFor(['heal', 'harm'].every(font => facts.deityFontOptions!.includes(font)), text)
     }
+    const language = /^(.+) programming language$/.exec(name)
+    if (language) return resultFor(language[1].split(/\s+or\s+/).some(option => (facts.programmingLanguages ?? []).some(known => key(known) === option)), text)
     if (name === 'you follow a deity') return resultFor(!!facts.deity, text)
     const worshipper = /^(?:worshipper|worshiper) of (.+)$/.exec(name)
     if (worshipper) return resultFor(key(facts.deity ?? '') === worshipper[1], text)

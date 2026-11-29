@@ -1713,6 +1713,13 @@ export function featPrerequisiteChecker(c: Character, entries: ContentEntry[], l
             || features.some(feature => /\byou (?:start with|gain) a focus pool\b/i.test(feature.description))
         },
         get hasFocusSpells() { return getFocus().spells.length > 0 },
+        get programmingLanguages() {
+          if (!character.systems.includes('sf2e')) return []
+          return [character.technomancerProgrammingLanguage,
+            ...character.feats.filter(feat => ['Technomancer Dedication', 'Versatile Technomancer', 'Versatile Firmware',
+              'Greater Cross-platform Application'].includes(feat.name)).map(feat => feat.choice)]
+            .filter((language): language is string => !!language)
+        },
         get bloodlineTraditions() {
           if (character.className !== 'Sorcerer') return undefined
           const traditions = classSpellcasting(character, entries)?.traditions ?? []
