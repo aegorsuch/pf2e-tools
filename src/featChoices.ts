@@ -21,7 +21,8 @@ export const hasCyborgHeritage = (c: Character) => c.level >= 1 && c.systems.inc
     && c.heritage === 'Test-Subject Ysoki' && c.testSubjectAdaptation === 'Cybernetic Augmentation')
 
 export const isStanceFeat = (entry: ContentEntry) =>
-  entry.kind === 'feat' && entry.traits.some(trait => trait.toLowerCase() === 'stance')
+  entry.kind === 'feat' && (entry.traits.some(trait => trait.toLowerCase() === 'stance')
+    || entry.name === 'All-Grabber Stance' && entry.systems.includes('sf2e'))
 
 export function featDisplayName(entry: ContentEntry | undefined, name = entry?.name ?? '') {
   if (getSettings().staffAcrobatSpear) {

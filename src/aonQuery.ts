@@ -179,6 +179,8 @@ export function parseFeatFocus(md: string) {
 // Only explicit, unconditional grants. Conditional effects and variable DC/rank rules stay in the source text.
 export function parseFeatSpellGrants(md: string): SpellGrant[] {
   const body = md.split(/\n---\n/)[1]?.replace(/[_*]/g, '').replace(/\[(composition)\]\([^)]*\)/gi, '$1') ?? ''
+  // Every supported grant mentions one of these terms after markup normalization.
+  if (!/spell|cantrip|magic hack|order/i.test(body)) return []
   const headerFrequency = /^\*\*Frequency\*\*\s+((?:once|twice|\d+ times) per day)\s*$/im.exec(md.split(/\n---\n/)[0])?.[1]
   const grants: SpellGrant[] = []
   if (/\bClaim a defined territory\b/i.test(body)) {

@@ -4344,14 +4344,15 @@ describe('homebrew feat rules', () => {
     expect(keys()).not.toContain('archetype:2:0')
   })
 
-  it('grants Envoys, Mechanics and Technomancers separate Augmented Dedication slots at level 2', ({ onTestFinished }) => {
+  it('grants class-specific Augmented Dedication slots at level 2', ({ onTestFinished }) => {
     const previous = getSettings()
     onTestFinished(() => updateSettings(previous))
-    updateSettings({ envoyAugmented: true, mechanicAugmented: true, technomancerAugmented: true, freeArchetype: true })
+    updateSettings({ envoyAugmented: true, mechanicAugmented: true, technomancerAugmented: true, soldierAugmented: true, freeArchetype: true })
     for (const [className, setting, slot] of [
       ['Envoy', 'envoyAugmented', 'archetype:2:g102'],
       ['Mechanic', 'mechanicAugmented', 'archetype:2:g83'],
       ['Technomancer', 'technomancerAugmented', 'archetype:2:g82'],
+      ['Soldier', 'soldierAugmented', 'archetype:2:g105'],
     ] as const) {
       const character: Character = { ...base, systems: ['sf2e'], className, level: 2,
         feats: [{ name: 'Medic Dedication', type: 'Dedication Feat', level: 2, slot: 'archetype:2:0' }] }
@@ -4362,7 +4363,7 @@ describe('homebrew feat rules', () => {
       expect(keys()).toEqual(expect.arrayContaining([slot, 'archetype:2:0']))
       expect(unslottedFeats(character)).toEqual([])
       expect(keys({ ...character, level: 1 })).not.toContain(slot)
-      expect(keys({ ...character, className: 'Soldier' })).not.toContain(slot)
+      expect(keys({ ...character, className: className === 'Soldier' ? 'Envoy' : 'Soldier' })).not.toContain(slot)
       updateSettings({ [setting]: false })
       expect(keys()).not.toContain(slot)
       updateSettings({ [setting]: true, freeArchetype: false })
@@ -4390,6 +4391,19 @@ describe('homebrew feat rules', () => {
     updateSettings({ androidAugmented: true, freeArchetype: false })
     expect(keys()).toContain('archetype:2:g80')
     expect(keys()).not.toContain('archetype:2:0')
+  })
+
+  it('does not duplicate Augmented Dedication for Android Soldiers', ({ onTestFinished }) => {
+    const previous = getSettings()
+    onTestFinished(() => updateSettings(previous))
+    updateSettings({ androidAugmented: true, soldierAugmented: true })
+    const c: Character = { ...base, systems: ['sf2e'], className: 'Soldier', ancestry: 'Android', level: 2 }
+    expect(activeHomebrewDedications(c).filter(grant => grant.name === 'Augmented Dedication').map(grant => grant.slot))
+      .toEqual(['archetype:2:g80'])
+    updateSettings({ androidAugmented: false })
+    expect(activeHomebrewDedications(c).filter(grant => grant.name === 'Augmented Dedication').map(grant => grant.slot))
+      .toEqual(['archetype:2:g105'])
+    expect(activeHomebrewDedications({ ...c, systems: ['pf2e'] }).some(grant => grant.slot === 'archetype:2:g105')).toBe(false)
   })
 
   it('does not duplicate Augmented Dedication for Android Envoys', ({ onTestFinished }) => {

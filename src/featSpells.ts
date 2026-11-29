@@ -24,7 +24,7 @@ export function arcaneTattooSchools(entries: ContentEntry[]) {
 export function isInnateSpellChoice(entry: ContentEntry) {
   return ['Ancestral Cantrip', 'Ancestral Magic', 'Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos', 'Bone Magic', 'Creature Ally', 'Creature Shape',
     'Dragon Spit', 'First World Magic', 'Kitsune Spell Familiarity', 'Mask of Power', 'Otherworldly Acumen',
-    'Psychic Talent', 'Psychic Master', 'Psychic Mastery', 'Psychic Paragon', 'Touch of the Sea'].includes(entry.name)
+    'Psychic Talent', 'Psychic Master', 'Psychic Mastery', 'Psychic Paragon', 'Magitech Nanites', 'Touch of the Sea'].includes(entry.name)
     || !!entry.spellGrants?.some(grant => grant.kind === 'innate' && grant.choice)
 }
 export const EXTRAPLANAR_SUPPLICATION_SPELLS = ['Bane', 'Bless']
@@ -274,6 +274,14 @@ export function witchLessonOptions(c: Character, entries: ContentEntry[], feat: 
 
 export function featSpellOptions(c: Character, entries: ContentEntry[], feat: Character['feats'][number]) {
   if (['Fiendish Magic', 'Celestial Magic', 'Summon Nephilim Kin'].includes(feat.name)) return undefined
+  if (feat.name === 'Magitech Nanites' && c.systems.includes('sf2e')) {
+    return spellIndex(entries).spells.filter(spell => spell.systems.includes('sf2e')
+      && spell.traits.some(trait => /^cantrip$/i.test(trait))
+      && !spell.traits.some(trait => /^(?:focus|uncommon|rare|unique)$/i.test(trait))
+      && !/^(?:uncommon|rare|unique)$/i.test(String(spell.data.rarity ?? ''))
+      && String(spell.data.tradition ?? '').split(',').some(tradition => /^arcane$/i.test(tradition.trim()))
+      && spellAccessGranted(c, spell)).sort((a, b) => a.name.localeCompare(b.name))
+  }
   if (['Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos'].includes(feat.name)
     && c.systems.includes('pf2e') && getSettings().remasteredArcaneTattoos) {
     const tattoo = feat.name === 'Arcane Tattoos' ? feat
@@ -617,6 +625,30 @@ function computeGrantedFeatSpells(c: Character, entries: ContentEntry[], consoli
     if (featTakenLevel(feat) > c.level) continue
     const selection = feat.slot ?? `${feat.name}:${c.feats.slice(0, index).filter(other => other.name === feat.name).length}`
     const source = featSource(c, entries, feat.name, feat.sourceId)
+    if (feat.name === 'Airborne Array' && c.systems.includes('sf2e')) {
+      const spell = matchingSpells(entries, 'Vapor Form').find(entry => entry.systems.includes('sf2e'))
+      if (spell) out.push({ entry: { ...spell, data: { ...spell.data, actions: 'Single Action', duration: 60 } },
+        source: feat.name, rule: { kind: 'feat', spells: [spell.name], frequency: 'once per day', fixedRank: true },
+        rank: 3, usageKey: JSON.stringify([selection, feat.name, 'vapor form']) })
+      continue
+    }
+    if (feat.name === 'Naknight Form' && c.systems.includes('sf2e')) {
+      const spell = matchingSpells(entries, 'Elemental Form').find(entry => entry.systems.includes('sf2e'))
+      if (spell) out.push({ entry: { ...spell, data: { ...spell.data, actions: 'Two Actions', duration: 60 } }, source: feat.name,
+        rule: { kind: 'feat', spells: [spell.name], frequency: 'once per day', fixedRank: true },
+        rank: c.level >= 18 ? 7 : c.level >= 14 ? 6 : 5, usageKey: JSON.stringify([selection, feat.name, 'elemental form']) })
+      continue
+    }
+    if (feat.name === 'Magitech Nanites' && c.systems.includes('sf2e')) {
+      const options = featSpellOptions(c, entries, feat) ?? []
+      for (const name of new Set([feat.choice, feat.spellChoice].filter((value): value is string => !!value))) {
+        const entry = options.find(spell => spell.name === name)
+        if (entry) out.push({ entry, source: feat.name,
+          rule: { kind: 'innate', spells: [entry.name], tradition: 'arcane', frequency: 'at will', heightened: true },
+          rank: Math.ceil(c.level / 2), usageKey: JSON.stringify([selection, feat.name, entry.name.toLowerCase()]) })
+      }
+      continue
+    }
     if (['Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos'].includes(feat.name) && c.systems.includes('pf2e')) {
       const selected = feat.name === 'Arcane Tattoos' && getSettings().remasteredArcaneTattoos ? feat.spellChoice : feat.choice
       const entry = selected && featSpellOptions(c, entries, feat)?.find(spell => spell.name === selected)
@@ -1223,6 +1255,14 @@ export function unresolvedFeatSpells(c: Character, entries: ContentEntry[]): { n
   }
   return [...missingBoonSpells, ...missingHeritageSpells, ...c.feats.filter(feat => featTakenLevel(feat) <= c.level).flatMap(feat => {
     const source = featSource(c, entries, feat.name)
+    if (feat.name === 'Airborne Array' && c.systems.includes('sf2e')) {
+      return matchingSpells(entries, 'Vapor Form').some(entry => entry.systems.includes('sf2e'))
+        ? [] : [{ name: 'Vapor Form', source, sourceName: feat.name }]
+    }
+    if (feat.name === 'Naknight Form' && c.systems.includes('sf2e')) {
+      return matchingSpells(entries, 'Elemental Form').some(entry => entry.systems.includes('sf2e'))
+        ? [] : [{ name: 'Elemental Form', source, sourceName: feat.name }]
+    }
     if (feat.name === 'Melodic Adaptation' && c.systems.includes('sf2e')) {
       return matchingSpells(entries, 'Detect Magic').some(entry => entry.systems.includes('sf2e'))
         ? [] : [{ name: 'Detect Magic', source, sourceName: feat.name }]

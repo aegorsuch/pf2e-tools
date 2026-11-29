@@ -290,6 +290,54 @@ it('provides Tenth Life healing at the current level', () => {
   expect(render({ ...c, level: 16 })).not.toContain('aria-label="Roll Tenth Life: Healing"')
 })
 
+it('shows Toxic Tear alongside Tetrodotoxic Beak', () => {
+  const feat: ContentEntry = { id: 'toxic-beak', systems: ['sf2e'], kind: 'feat', source: 'official',
+    name: 'Tetrodotoxic Beak', level: 9, traits: ['Ijtikri'], description: '', data: {}, effects: [], updatedAt: 0 }
+  const c: Character = { ...emptyRanger(), systems: ['sf2e'], ancestry: 'Ijtikri', level: 9,
+    feats: [{ name: feat.name, type: 'Ancestry Feat', level: 9, slot: 'ancestry:9:0' }] }
+  const render = (character: Character) => renderToStaticMarkup(
+    <FeatSlots c={character} entries={[feat]} categories={['ancestry']} save={() => {}} />)
+  expect(render(c)).toContain('Toxic Tear')
+  expect(render(c)).toContain('aria-label="Single Action"')
+  expect(render({ ...c, level: 8 })).not.toContain('Toxic Tear')
+})
+
+it('shows Hug the World alongside All-Grabber Stance', () => {
+  const feat: ContentEntry = { id: 'all-grabber', systems: ['sf2e'], kind: 'feat', source: 'official',
+    name: 'All-Grabber Stance', level: 17, traits: ['Ijtikri'], description: '', data: {}, effects: [], updatedAt: 0 }
+  const c: Character = { ...emptyRanger(), systems: ['sf2e'], ancestry: 'Ijtikri', level: 17,
+    feats: [{ name: feat.name, type: 'Ancestry Feat', level: 17, slot: 'ancestry:17:0' }] }
+  const markup = renderToStaticMarkup(<FeatSlots c={c} entries={[feat]} categories={['ancestry']} save={() => {}} />)
+  expect(markup).toContain('Hug the World')
+  expect(markup).toContain('aria-label="Three Actions"')
+})
+
+it('provides Nanite Wave damage at each scaling level', () => {
+  const feat: ContentEntry = { id: 'nanite-wave', systems: ['sf2e'], kind: 'feat', source: 'official',
+    name: 'Nanite Wave', level: 6, traits: ['Archetype'], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+  const c: Character = { ...emptyRanger(), systems: ['sf2e'], level: 6,
+    feats: [{ name: feat.name, type: 'Class Feat', level: 6, slot: 'class:6:0' }] }
+  const render = (character: Character) => renderToStaticMarkup(
+    <FeatSlots c={character} entries={[feat]} categories={['class']} save={() => {}} />)
+  expect(render(c)).toContain('Damage: 3d6 bludgeoning')
+  expect(render({ ...c, level: 8 })).toContain('Damage: 4d6 bludgeoning')
+  expect(render({ ...c, level: 20 })).toContain('Damage: 10d6 bludgeoning')
+  expect(render({ ...c, level: 5 })).not.toContain('aria-label="Roll Nanite Wave: Damage"')
+})
+
+it('provides scaling Corrosive Array damage', () => {
+  const feat: ContentEntry = { id: 'corrosive-array', systems: ['sf2e'], kind: 'feat', source: 'official',
+    name: 'Corrosive Array', level: 12, traits: ['Archetype'], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+  const c: Character = { ...emptyRanger(), systems: ['sf2e'], level: 12,
+    feats: [{ name: feat.name, type: 'Class Feat', level: 12, slot: 'class:12:0' }] }
+  const render = (character: Character) => renderToStaticMarkup(
+    <FeatSlots c={character} entries={[feat]} categories={['class']} save={() => {}} />)
+  expect(render(c)).toContain('Damage: 3d6 acid')
+  expect(render({ ...c, level: 16 })).toContain('Damage: 4d6 acid')
+  expect(render({ ...c, level: 20 })).toContain('Damage: 5d6 acid')
+  expect(render({ ...c, level: 11 })).not.toContain('aria-label="Roll Corrosive Array: Damage"')
+})
+
 it('rolls Solarian feat damage at the current level and attunement', () => {
   const feats: ContentEntry[] = ['Black Hole', 'Supernova', 'Plasma Ejection'].map(name => ({
     id: name, systems: ['sf2e'], kind: 'feat', source: 'official', name, level: 4, traits: ['Solarian'],

@@ -1,7 +1,7 @@
 import { attunedApparitions, primaryApparition } from './apparitions'
 import type { Character, ContentEntry, FeatSlot, FeatSlotCategory, GameSystem, HardlightGrade, OwnedArmor, OwnedShield, OwnedWeapon } from './types'
 import { ENERGY_SHIELDING_TYPES } from './types'
-import { ANCESTRAL_AVATAR, BATTLE_FORM_SPELLS, BATTLE_FORM_WEAPONS, ancestralAvatarForm, animalBattleForm, crocodileBattleForm, dinosaurBattleForm, dragonTransformationForm, insectBattleForm, pestBattleForm } from './battleForms'
+import { ANCESTRAL_AVATAR, BATTLE_FORM_SPELLS, BATTLE_FORM_WEAPONS, ancestralAvatarForm, animalBattleForm, crocodileBattleForm, dinosaurBattleForm, dragonTransformationForm, insectBattleForm, leviathanBattleForm, naknightBattleForm, pestBattleForm } from './battleForms'
 import { ANIMAL_BRUTALITY_TRAITS, ANIMAL_INSTINCTS, DRAGON_FORMS, DRAGON_INSTINCTS, ELEMENTAL_INSTINCTS } from './barbarian'
 import { INITIATE_TRAINING, alloyedAttackChoice, ancestralUnarmedFeatNames, ancestryFeatTraits, canSelectWardenFeat, companionProgressionStage, featTakenLevel, grantedWardenSpells, hasCyborgHeritage, hasWardenChoice, isCompanionAdvancement, isCompanionSpecialization, isRepeatableCompanionSpecialization, selectedFeatEntry, wardenSpellOptions, wardenTierOf } from './featChoices'
 import { DOMAIN_FEATS, EXTRAPLANAR_SUPPLICATION_SPELLS, KITSUNE_SPELL_FAMILIARITY_CANTRIPS, activeCaypinAlly, activeLashuntaAlly, activeShirrenAlly, ancestralMagicAvailable, automaticFeatChoiceKey, boneMagicChoiceOptions, domainFeatSpells, featSpellOptions, grantedFeatSpells, widespreadFascinationOptions } from './featSpells'
@@ -835,6 +835,7 @@ export const HOMEBREW_DEDICATIONS = [
   { setting: 'dwarfStalwartDefender', ancestry: 'Dwarf', name: 'Stalwart Defender Dedication', slot: 'archetype:2:g86', replacesFreeArchetype: false },
   { setting: 'commanderCaptain', className: 'Commander', name: 'Captain Dedication', slot: 'archetype:2:g85', replacesFreeArchetype: false },
   { setting: 'soldierGrenadier', className: 'Soldier', name: 'Grenadier Dedication', slot: 'archetype:2:g84', replacesFreeArchetype: false },
+  { setting: 'soldierAugmented', className: 'Soldier', name: 'Augmented Dedication', slot: 'archetype:2:g105', replacesFreeArchetype: false },
   { setting: 'envoyAugmented', className: 'Envoy', name: 'Augmented Dedication', slot: 'archetype:2:g102', replacesFreeArchetype: false },
   { setting: 'mechanicAugmented', className: 'Mechanic', name: 'Augmented Dedication', slot: 'archetype:2:g83', replacesFreeArchetype: false },
   { setting: 'mechanicGrenadier', className: 'Mechanic', name: 'Grenadier Dedication', slot: 'archetype:2:g100', replacesFreeArchetype: false },
@@ -850,7 +851,7 @@ export const HOMEBREW_DEDICATIONS = [
 export const homebrewDedication = (slot: string) => HOMEBREW_DEDICATIONS.find((d) => d.slot === slot)
 export const activeHomebrewDedications = (c: Character) =>
   HOMEBREW_DEDICATIONS.filter((d) => getSettings()[d.setting] && c.level >= 2
-    && (d.setting !== 'envoyAugmented' || c.systems.includes('sf2e')
+    && (!['envoyAugmented', 'soldierAugmented'].includes(d.setting) || c.systems.includes('sf2e')
       && !(c.ancestry === 'Android' && getSettings().androidAugmented))
     && ('className' in d ? c.className === d.className
       : c.ancestry === d.ancestry && c.systems.includes('system' in d ? d.system : 'pf2e'))
@@ -3932,7 +3933,7 @@ export function magneticLevitatorsActive(c: Character, entries: ContentEntry[]) 
 export function armorUpgradeSlots(entry?: ContentEntry) {
   if (!entry) return 0
   const family = armorUpgradeFamily(entry.name)
-  if (entry.systems.includes('sf2e') && ['Stormbreaker Armor', 'Clandestine Suit', 'Carvesong', 'Mageplate'].includes(family)
+  if (entry.systems.includes('sf2e') && ['Stormbreaker Armor', 'Myrmidon Siegebreaker Plate', 'Clandestine Suit', 'Carvesong', 'Mageplate'].includes(family)
     && (entry.data.armor_grade === 'Paragon' || /^Paragon /i.test(entry.name))) return 4
   const additionalSlots = entry.systems.includes('sf2e') && (family === "Drifter's Jacket" || family === 'Retrieval Harness') ? 1 : 0
   const slots = Number(entry.data.upgrade_slots)
@@ -5789,7 +5790,7 @@ export function senses(c: Character, entries: ContentEntry[]) {
   }
   const form = activeBattleForm(c, entries)
   if (form) {
-    addVision('Low-light vision', form.source)
+    if (form.source !== 'Invoke the Leviathan') addVision('Low-light vision', form.source)
     for (const sense of form.senses) addVision(sense, form.source)
   }
   for (const heritage of characterHeritages(c, entries)) {
@@ -7041,6 +7042,8 @@ export function resistances(c: Character, entries: ContentEntry[]) {
   ].filter((e): e is ContentEntry => !!e)
   const half = Math.max(1, Math.floor(c.level / 2))
   const out: { damage: string; value: number; source: string }[] = []
+  const form = activeBattleForm(c, entries)
+  if (form?.source === 'Naknight Form' && form.name === 'Water') out.push({ damage: 'fire', value: 5, source: form.source })
   if (c.systems.includes('sf2e') && c.ancestry === 'Ijtikri') {
     const adopted = activeFeatsNamed(c, 'Adopted Overlords').length > 0
     out.push({ damage: 'precision', value: half + (adopted ? 2 : 0),
@@ -7494,6 +7497,37 @@ function hasShirrenJaws(c: Character, entries: ContentEntry[]) {
       && (source?.traits.some(trait => trait.toLowerCase() === 'shirren')
         || (!source || source.traits.some(trait => trait.toLowerCase() === 'ancestry')) && ancestryFeatTraits(c).includes('shirren'))
   })
+}
+const ijtikriBodySlam: ContentEntry = { ...FIST, id: 'sf2e:ijtikri:body-slam', name: 'Body Slam', systems: ['sf2e'],
+  traits: ['Parry', 'Shove', 'Unarmed'], description: 'Ancestral Unarmed Attack grants this body slam unarmed attack.',
+  data: { ...FIST.data, damage: '1d6 bludgeoning', url: 'https://2e.aonsrd.com/feats/2331-ancestral-unarmed-attack' } }
+const lashingLimb: ContentEntry = { ...FIST, id: 'sf2e:ijtikri:lashing-limb', name: 'Lashing Limb', systems: ['sf2e'],
+  traits: ['Grapple', 'Unarmed'], description: 'Granted while All-Grabber Stance is active.',
+  data: { ...FIST.data, damage: '3d6 bludgeoning', reach: 15, url: 'https://2e.aonsrd.com/feats/1507-all-grabber-stance' } }
+function hasIjtikriBodySlam(c: Character, entries: ContentEntry[]) {
+  return c.systems.includes('sf2e') && activeFeatsNamed(c, 'Ancestral Unarmed Attack').some(feat => {
+    const source = selectedFeatEntry(c, entries, feat.name, feat.sourceId)
+    return (!feat.choice || /^body slam$/i.test(feat.choice))
+      && (source?.traits.some(trait => trait.toLowerCase() === 'ijtikri')
+        || (!source || source.traits.some(trait => trait.toLowerCase() === 'ancestry')) && ancestryFeatTraits(c).includes('ijtikri'))
+  })
+}
+export const ALTERATION_ARRAY_TRAITS = ['Finesse', 'Forceful', 'Razing', 'Shove', 'Trip'] as const
+export const ENHANCED_ARRAY_TRAITS = ['Backswing', 'Grapple', 'Kickback'] as const
+export const ENHANCED_ARRAY_SINGLE_TRAITS = ['Boost d8', 'Deadly d8', 'Reach'] as const
+const naniteAttack: ContentEntry = { ...FIST, id: 'sf2e:nanocyte:nanite-attack', name: 'Nanite',
+  systems: ['sf2e'], traits: ['Tech', 'Unarmed'], description: 'Alteration Array grants this unarmed attack for 1 minute.',
+  data: { ...FIST.data, damage: '1d6 bludgeoning', url: 'https://2e.aonsrd.com/feats/2964-alteration-array' } }
+export function alterationArrayTraits(c: Character) {
+  const enhanced = activeFeatsNamed(c, 'Enhanced Nanite Armaments').length > 0
+  const allowed: readonly string[] = enhanced ? [...ALTERATION_ARRAY_TRAITS, ...ENHANCED_ARRAY_TRAITS] : ALTERATION_ARRAY_TRAITS
+  const selected = c.alterationArray?.traits ?? []
+  if (enhanced && selected.length === 1 && (ENHANCED_ARRAY_SINGLE_TRAITS as readonly string[]).includes(selected[0])) return selected
+  return selected.length === 2 && selected[0] !== selected[1] && selected.every(trait => allowed.includes(trait)) ? selected : []
+}
+function hasNaniteAttack(c: Character) {
+  return c.systems.includes('sf2e') && !!activeFeatsNamed(c, 'Alteration Array').length
+    && !!c.alterationArray?.active && alterationArrayTraits(c).length > 0
 }
 const veskAttacks: ContentEntry[] = [
   { ...FIST, id: 'sf2e:vesk:claw', name: 'Claw', systems: ['sf2e'],
@@ -8098,6 +8132,9 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
   const nativeJaws = c.systems.includes('sf2e') && c.ancestry === 'Ysoki'
     ? [ysokiJaws[c.heritage === 'Fierce Ysoki' ? 1 : 0]] : []
   const shirrenAttacks = hasShirrenJaws(c, entries) ? [shirrenJaws] : []
+  const ijtikriAttacks = hasIjtikriBodySlam(c, entries) ? [ijtikriBodySlam] : []
+  const lashingAttacks = c.systems.includes('sf2e') && activeStance(c, entries)?.name === 'All-Grabber Stance' ? [lashingLimb] : []
+  const naniteAttacks = hasNaniteAttack(c) ? [naniteAttack] : []
   const tenguBite = c.systems.includes('pf2e') && c.ancestry === 'Tengu'
     ? [activeFeatsNamed(c, 'Dogfang Bite').length ? TENGU_DOGFANG_BITE : TENGU_BITE] : []
   const brutalAttacks = activeFeatsNamed(c, 'Brutal Anatomy').flatMap(feat =>
@@ -8120,6 +8157,9 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
     && (!bestialWeapon(weapon.id) || bestialAttacks.some(attack => attack.id === weapon.id))
     && (!ysokiJaws.some(entry => entry.id === weapon.id) || nativeJaws.some(entry => entry.id === weapon.id))
     && (weapon.id !== shirrenJaws.id || shirrenAttacks.length > 0)
+    && (weapon.id !== ijtikriBodySlam.id || ijtikriAttacks.length > 0)
+    && (weapon.id !== lashingLimb.id || lashingAttacks.length > 0)
+    && (weapon.id !== naniteAttack.id || naniteAttacks.length > 0)
     && (!veskAttacks.some(entry => entry.id === weapon.id) || brutalAttacks.some(entry => entry.id === weapon.id))
     && (!pahtraAttacks.some(entry => entry.id === weapon.id) || predatoryAttacks.some(entry => entry.id === weapon.id))
     && (!witchAttackIds.has(weapon.id) || witchSelected.some(entry => entry.id === weapon.id))
@@ -8133,7 +8173,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
       || [...selectedAttacks, ...untamedAttacks].some((entry) => entry.name === weapon.name)))
     .map((weapon) => weapon.id === 'sf2e:pahtra:claw' && weapon.name !== 'Claws' ? { ...weapon, name: 'Claws' }
       : weapon.id === GAUNTLET.id && gauntlet && weapon.name !== gauntlet.name ? { ...weapon, name: gauntlet.name } : weapon)
-  for (const entry of [...(ironFists ? [IRON_FIST] : []), ...(tusks ? [ORC_TUSKS] : []), ...iruxiAttacks, ...automatonAttacks, ...fadrimAttacks, ...energyBlasts, ...skyfireWings, ...nephilimSelected, ...tenguBite, ...nativeJaws, ...shirrenAttacks, ...brutalAttacks, ...predatoryAttacks, ...witchSelected, ...venomousJaws,
+  for (const entry of [...(ironFists ? [IRON_FIST] : []), ...(tusks ? [ORC_TUSKS] : []), ...iruxiAttacks, ...automatonAttacks, ...fadrimAttacks, ...energyBlasts, ...skyfireWings, ...nephilimSelected, ...tenguBite, ...nativeJaws, ...shirrenAttacks, ...ijtikriAttacks, ...lashingAttacks, ...naniteAttacks, ...brutalAttacks, ...predatoryAttacks, ...witchSelected, ...venomousJaws,
     ...(haftStriker ? [HAFT_STRIKER_WEAPON] : []), ...(oversizedThrow ? [OVERSIZED_THROW] : []),
     ...selectedAttacks, ...untamedAttacks, ...cairnAttacks, ...sparkAttacks, ...bestialAttacks, ...(gauntlet ? [{ id: GAUNTLET.id, name: gauntlet.name }] : [])]) {
     if (!available.some((weapon) => iruxiAttackIds.has(entry.id) || witchAttackIds.has(entry.id) || pahtraAttacks.some(attack => attack.id === entry.id)
@@ -8320,7 +8360,11 @@ export function activeBattleForm(c: Character, entries: ContentEntry[]) {
     if (form) return form
   }
   for (const name of [...c.activeSpells ?? []].reverse()) {
-    if (name === ANCESTRAL_AVATAR && wornArmor(c, entries) && isAncestralEmbrace(wornArmor(c, entries)?.name)) {
+    if (name === 'Invoke the Leviathan' && c.systems.includes('sf2e') && activeFeatsNamed(c, name).length) {
+      return leviathanBattleForm(c.level)
+    } else if (name === 'Naknight Form' && c.systems.includes('sf2e') && activeFeatsNamed(c, name).length && c.naknightElement) {
+      return naknightBattleForm(c.naknightElement, c.level)
+    } else if (name === ANCESTRAL_AVATAR && wornArmor(c, entries) && isAncestralEmbrace(wornArmor(c, entries)?.name)) {
       return ancestralAvatarForm(c.level)
     } else if (name === 'Untamed Form' && isSpellActive(c, entries, name) && c.untamedForm
       && untamedFormOptions(c).some(option => option.name === c.untamedForm?.form)) {
@@ -8549,7 +8593,7 @@ export function activeUntamedShiftEffects(c: Character, entries: ContentEntry[])
 }
 
 export const isAutomaticUnarmed = (name: string) => [FIST.name, IRON_FIST.name, CAIRN_FIST.name, SPARK_FIST.name, ORC_TUSKS.name, ANIMAL_FEATURE_CLAWS.name, ANIMAL_FEATURE_JAWS.name, UNTAMED_CLAWS.name, UNTAMED_JAWS.name].includes(name)
-  || bestialWeapons.some(entry => entry.name === name) || [...ysokiJaws, shirrenJaws, ...veskAttacks, ...pahtraAttacks.filter(entry => entry.id !== 'sf2e:pahtra:claw'), ...witchAttacks, ...nephilimAttacks, venomousVeskJaws].some(entry => entry.name === name)
+  || bestialWeapons.some(entry => entry.name === name) || [...ysokiJaws, shirrenJaws, ijtikriBodySlam, naniteAttack, ...veskAttacks, ...pahtraAttacks.filter(entry => entry.id !== 'sf2e:pahtra:claw'), ...witchAttacks, ...nephilimAttacks, venomousVeskJaws].some(entry => entry.name === name)
 export const FINESSE_SCIMITAR = { id: 'finesse-scimitar', name: 'Finesse Scimitar', base: 'Dogslicer', counts: 'Scimitar' } as const
 function finesseScimitarEntry(entries: ContentEntry[]): ContentEntry | undefined {
   const base = byName(entries, 'weapon', FINESSE_SCIMITAR.base)
@@ -8590,6 +8634,7 @@ export const isLockedWeapon = (c: Character, name: string, entries: ContentEntry
   || name === OVERSIZED_THROW.name && canOversizedThrow(c, entries)
   || ARMOR_GAUNTLETS.some((option) => option === name) && name === armorGauntlet(c, entries)?.name
   || !!id && iruxiAttackIds.has(id)
+  || id === lashingLimb.id
   || (id ? grantedWeaponIndex(entries).ids.has(id) : grantedWeaponIndex(entries).names.has(name))
   || cachedDwarfClanWeaponGrants(c, entries).some(weapon => weapon.name === name && (!id || weapon.id === id))
 export function weaponEntry(entries: ContentEntry[], name: string, id?: string) {
@@ -8640,7 +8685,9 @@ function resolveWeaponEntry(entries: ContentEntry[], name: string, id?: string) 
   if (id === solarianFlare.id || name === solarianFlare.name) return solarianFlare
   if (id === 'sf2e:solarian:solar-weapon' || name === 'Solar Weapon') return solarianWeaponEntry(false)
   if (id === 'sf2e:solarian:twin-weapon' || name === 'Twin Solar Weapon') return solarianWeaponEntry(true)
-  const jaws = [...ysokiJaws, shirrenJaws, ...veskAttacks, ...pahtraAttacks, ...witchAttacks, ...nephilimAttacks, venomousVeskJaws].find(entry => id ? entry.id === id : entry.name === name)
+  if (id === naniteAttack.id || !id && name === naniteAttack.name) return naniteAttack
+  if (id === lashingLimb.id || !id && name === lashingLimb.name) return lashingLimb
+  const jaws = [...ysokiJaws, shirrenJaws, ijtikriBodySlam, ...veskAttacks, ...pahtraAttacks, ...witchAttacks, ...nephilimAttacks, venomousVeskJaws].find(entry => id ? entry.id === id : entry.name === name)
   if (jaws) return jaws
   const bestial = id ? bestialWeapon(id) : bestialWeapons.find(entry => entry.name === name)
   if (bestial) return bestial
@@ -9966,6 +10013,10 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     w = { ...w, runes: w.runes.filter(rune => weaponRuneApplies(entries, w, rune)) }
   }
   let entry = withNamedWeaponState(weaponEntry(entries, w.name, w.id), w, c.level)
+  if (entry && w.id === naniteAttack.id && hasNaniteAttack(c)) {
+    entry = { ...entry, traits: [...entry.traits, ...alterationArrayTraits(c)],
+      data: { ...entry.data, damage: `1d6 ${(c.alterationArray?.damageType ?? 'Bludgeoning').toLowerCase()}` } }
+  }
   if (entry && isHardlightInheritanceWeapon(entry)) {
     const existingTraits = entry.traits
     const baseName = entry.name.replace(/^(?:Commercial|Tactical|Advanced|Superior|Elite|Ultimate|Paragon) /i, '')
@@ -10238,7 +10289,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   const modifiedDamageType = c.level >= 5 && chosenDamageType
     && (physicalTypes.includes(damageType ?? '') && physicalTypes.includes(chosenDamageType)
       || energyTypes.includes(damageType ?? '') && energyTypes.includes(chosenDamageType)) ? chosenDamageType : m?.[3]
-  const dice = m ? w.id === ENERGY_BLAST.id || w.id === SKYFIRE_WING.id ? +m[1] : Math.max(cairn ? Math.max(+m[1], 1 + w.striking) : (+m[1]) * (1 + w.striking), num(entry?.data.named_weapon_damage_dice)) : 0
+  const dice = m ? w.id === ENERGY_BLAST.id || w.id === SKYFIRE_WING.id ? +m[1] : Math.max(cairn || w.id === lashingLimb.id ? Math.max(+m[1], 1 + w.striking) : (+m[1]) * (1 + w.striking), num(entry?.data.named_weapon_damage_dice)) : 0
   const attachedSource = w.attachedTo
     ? ownedWeapons(c, entries).find(source => source.id === w.attachedTo && !source.attachedTo) : undefined
   const twoHandDie = weaponHands(entries, attachedSource ?? w, c) === 2
@@ -10358,9 +10409,15 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   const naturalForForm = { ...natural, conditions: undefined }
   const ownUnarmed: number = formAttack && form?.source !== ANCESTRAL_AVATAR ? Math.max(0, ...ownedWeapons(naturalForForm, entries)
     .filter(weapon => weaponCategory(weaponEntry(entries, weapon.name, weapon.id)) === 'Unarmed')
-    .map((weapon): number => weaponAttack(naturalForForm, entries, weapon).attack - desperateWrath)) : 0
+    .map((weapon): number => {
+      const attack = weaponAttack(naturalForForm, entries, weapon)
+      if (form?.source !== 'Naknight Form' && form?.source !== 'Invoke the Leviathan') return attack.attack - desperateWrath
+      const ability = form.name === 'Metal' ? 'dex' : 'str'
+      if (ability === 'dex' && attack.ability !== 'dex' && !attack.traits.some(trait => /^finesse$/i.test(trait))) return 0
+      return attack.attack - desperateWrath + abilityMod(c.abilities[ability]) - attack.mod
+    })) : 0
   const ownAttack = mod + prof + w.potency - attackPenalty + divineAttackBonus + desperateWrath
-  const formAttackPenalty = conditionPenalty(c, ranged ? 'dex' : 'str')
+  const formAttackPenalty = conditionPenalty(c, form?.source === 'Naknight Form' && form.name === 'Metal' || ranged ? 'dex' : 'str')
   const untamedBonus = form?.source === 'Untamed Form' && ownUnarmed > form.attack ? 2 : 0
   const attack: number = formAttack && form ? Math.max(form.attack + divineAttackBonus, ownUnarmed + untamedBonus) + desperateWrath - formAttackPenalty : ownAttack
   const photonCrystal = isSolarianCrystalWeapon(w) && (c.solarianAttunement ?? 'Graviton') === 'Photon'
@@ -10418,6 +10475,10 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
           note: 'Physical attacks deal persistent bleed damage equal to half your additional Rage damage.' }] : []),
       ...(bestial && traits.includes('venomous') ? [{ source: 'Venomous', value: `${w.striking >= 2 ? 2 : 1} persistent poison`,
         note: 'Persistent poison from a venomous unarmed attack.' }] : []),
+      ...(c.systems.includes('sf2e') && entry?.data.granted_by_feat === 'Shearing Beak' && entry.name === 'Beak'
+        && activeFeatsNamed(c, 'Tetrodotoxic Beak').length ? [{ source: 'Tetrodotoxic Beak',
+          value: `${dice >= 3 ? 2 : 1} persistent poison`,
+          note: `Toxic Tear replaces this with ${dice}d4 persistent poison on a hit against a grabbed, helpless, prone, or restrained creature.` }] : []),
       ...(bugBite ? [{ source: 'Bug Bite', value: `${dice} persistent poison (critical hit)`,
         note: 'On a critical hit, deal 1 persistent poison damage per weapon damage die.' }] : []),
       ...(w.id === ENERGY_BLAST.id ? [{ source: 'Core Cannon', value: '3d6 force',
@@ -10467,6 +10528,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
       || c.level >= 5 && veskAttacks.some(attack => attack.id === w.id) && activeFeatsNamed(c, 'Brutal Anatomy').length > 0
       || c.level >= 5 && pahtraAttacks.some(attack => attack.id === w.id) && activeFeatsNamed(c, 'Predatory').length > 0
       || c.level >= 5 && w.id === shirrenJaws.id && hasShirrenJaws(c, entries)
+      || c.level >= 5 && w.id === ijtikriBodySlam.id && hasIjtikriBodySlam(c, entries)
       || c.level >= 7 && (w.id === 'sf2e:solarian:solar-weapon' || w.id === 'sf2e:solarian:twin-weapon' || w.id === solarianFlare.id)
       || c.systems.includes('sf2e') && c.className === 'Operative' && c.level >= 5 && rank >= 2
       || c.systems.includes('sf2e') && c.className === 'Mechanic' && c.level >= 5 && rank >= 2

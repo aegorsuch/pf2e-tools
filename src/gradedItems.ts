@@ -14,6 +14,7 @@ function families(entries: ContentEntry[]) {
   const groups = new Map<string, ContentEntry[]>()
   for (const entry of entries) {
     if (entry.kind !== 'item' || entry.deleted || entry.source !== 'official'
+      && !(entry.id === 'homebrew:superior-datajack' && entry.name === 'Datajack (Superior)')
       || !GRADED_CATEGORIES.has(String(entry.data.item_category ?? '').toLowerCase())
       || entry.traits.some(trait => trait.toLowerCase() === 'consumable')
         && !entry.traits.some(trait => ALWAYS_GRADED_TRAITS.includes(trait.toLowerCase()))) continue

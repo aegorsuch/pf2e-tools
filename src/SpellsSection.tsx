@@ -1717,7 +1717,7 @@ export function spellCategoryAvailability(c: Character, entries: ContentEntry[],
     || c.systems.includes('pf2e') && c.level >= 1 && ['fey-touched gnome', 'wellspring gnome'].includes(heritage)
     || !!activeFeatsNamed(c, 'First World Magic').length
     || c.systems.includes('pf2e') && ['Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos'].some(name => activeFeatsNamed(c, name).length > 0)
-    || c.systems.includes('sf2e') && ['Psychic Talent', 'Psychic Master', 'Psychic Mastery', 'Psychic Paragon'].some(name => activeFeatsNamed(c, name).length > 0)
+    || c.systems.includes('sf2e') && ['Psychic Talent', 'Psychic Master', 'Psychic Mastery', 'Psychic Paragon', 'Magitech Nanites'].some(name => activeFeatsNamed(c, name).length > 0)
   return { class: class_ || investigatorClassAvailable, focus: focusAvailable, innate: innateAvailable,
     feat: special.some(grant => grant.source !== "Trickster's Ace" && grant.source !== 'Loaner Spell'), items: items.length > 0,
     rituals: characterRituals(c, entries).ritualNames.length > 0 }
@@ -2196,6 +2196,14 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
       ? featSpells.find(grant => grant.entry.name === name)?.rank ?? Math.ceil(c.level / 2) : undefined
   const inlineControls = (name: string, rank = Math.ceil(c.level / 2), source?: string) => name === 'Animal Feature' || name === 'Untamed Shift' || name === 'Untamed Form' || name === 'Dinosaur Form'
     ? <SpellEffectActions c={c} entries={entries} save={save} entry={spellEntry(name)} name={name} rank={rank} />
+    : name === 'Elemental Form' && source === 'Naknight Form'
+    ? <select aria-label="Naknight Form element" value={(c.activeSpells ?? []).includes('Naknight Form') ? c.naknightElement ?? '' : ''}
+      onChange={event => {
+        const element = (['Metal', 'Water'] as const).find(value => value === event.target.value)
+        save({ ...spellActiveChange(c, 'Naknight Form', !!element), naknightElement: element })
+      }}>
+      <option value="">Inactive</option><option>Metal</option><option>Water</option>
+    </select>
     : name === 'Pest Form'
     ? <PestFormActions c={c} save={save} entry={spellEntry(name)} rank={rank} source={source === 'Ancestral Pest' ? source : 'Pest Form'} />
     : name === 'Animal Form' && source !== 'Creature Shape' && activeFeatsNamed(c, 'Ancestral Form').length
@@ -2277,6 +2285,20 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
     !getSettings().uniqueInnateSpellChoices || entry.name === current
       || !(occupiedSpells ??= knownSpellNames(c, entries)).has(spellName(entries, entry.name).toLowerCase()))
   c.feats.forEach((feat, index) => {
+    if (feat.name === 'Magitech Nanites' && c.systems.includes('sf2e') && featTakenLevel(feat) <= c.level) {
+      const choices = [feat.choice ?? '', feat.spellChoice ?? '']
+      for (let slot = 0; slot < 2; slot++) {
+        const current = choices[slot]
+        const options = availableInnateOptions((featSpellOptions(c, entries, feat) ?? [])
+          .filter(entry => entry.name === current || !choices.includes(entry.name)), current)
+        const grant = innate.find(item => item.source === feat.name && item.entry.name === current)
+        choiceSlots.push({ key: `${feat.name}:${index}:${slot}`, label: `${feat.name} cantrip ${slot + 1}`,
+          tradition: grant?.rule.tradition ?? 'Arcane', rank: Math.ceil(c.level / 2), current, options, grant, entry: grant?.entry,
+          select: value => save({ feats: c.feats.map((existing, i) => i !== index ? existing
+            : slot === 0 ? { ...existing, choice: value || undefined } : { ...existing, spellChoice: value || undefined }) }) })
+      }
+      return
+    }
     if (!(feat.name === 'First World Magic' || ['Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos'].includes(feat.name) && c.systems.includes('pf2e')
       || ['Psychic Talent', 'Psychic Master', 'Psychic Mastery', 'Psychic Paragon'].includes(feat.name) && c.systems.includes('sf2e'))
       || featTakenLevel(feat) > c.level) return
@@ -2632,7 +2654,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
             : ['Summon Fiend', 'Summon Celestial'].includes(grant.entry.name) ? <SummonFiendActions c={c} entries={entries} save={save} entry={grant.entry} rank={grant.rank}
               requiredTrait={grant.rule.condition === 'Devils only' ? 'devil' : undefined} />
               : grant.entry.name === 'Summon Plant or Fungus' ? <SummonPlantActions c={c} save={save} entry={grant.entry} rank={grant.rank} /> : undefined}
-          inlineControls={<>{inlineControls(grant.entry.name, grant.rank)}
+          inlineControls={<>{inlineControls(grant.entry.name, grant.rank, grant.source)}
             {sharedCast ?? <InnateSpellUses c={c} save={save} grant={grant} />}</>}
           effectControls={effectControls(grant.entry.name)} effectRank={activeRank(grant.entry.name)} {...buffProps(grant.entry.name)}>
           {controls(grant.entry.name, grant.rank, details.spellcastingModifier, grant.entry)}

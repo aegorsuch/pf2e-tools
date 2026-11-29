@@ -747,6 +747,24 @@ it.each([9, 20])('applies and dismisses crocodile Animal Form without changing e
   expect(JSON.stringify(c)).toBe(before)
 })
 
+it.each([
+  [10, 'Metal', 5, 29, 10, 5, '1d8+9 slashing'],
+  [14, 'Water', 6, 36, 15, 10, '1d12+13 bludgeoning'],
+  [18, 'Metal', 7, 40, 20, 15, '2d8+11 slashing'],
+] as const)('applies Naknight Form at level %i', (level, element, rank, ac, hp, reach, damage) => {
+  const c: Character = { ...base, systems: ['sf2e'], className: 'Soldier', level,
+    feats: [{ name: 'Naknight Form', type: 'Archetype Feat', level: 10 }],
+    activeSpells: ['Naknight Form'], naknightElement: element }
+  const form = activeBattleForm(c, [])
+  expect(form).toMatchObject({ name: element, rank, temporaryHp: hp })
+  expect(armorClass(c, [])).toBe(ac)
+  expect(weaponAttack(c, [], ownedWeapons(c, [])[0])).toMatchObject({ damage, reach })
+  expect(resistances(c, []).some(item => item.damage === 'Fire' && item.value === 5)).toBe(element === 'Water')
+  expect(renderToStaticMarkup(<SkillsSection c={c} entries={[]} save={() => {}} part="defense" />)).toContain('Electricity 10')
+  expect(activeBattleForm({ ...c, feats: [] }, [])).toBeUndefined()
+  expect(spellActiveChange(c, 'Animal Form', true).activeSpells).toEqual(['Animal Form'])
+})
+
 it('switches Dinosaur battle forms, reach, agile attacks, persistent damage and Athletics', () => {
   const spell = content('spell', 'Dinosaur Form', {}, 4)
   const c: Character = { ...base, level: 20, spells: [{ name: spell.name, rank: 10, cantrip: false }],
@@ -3978,6 +3996,25 @@ it('adds a Core Cannon energy blast only while in cannon form', () => {
   const active = { ...c, coreCannonActive: true }
   const blast = ownedWeapons(active, []).find(weapon => weapon.name === 'Energy Blast')!
   expect(weaponAttack(active, [], blast).damage).toContain('3d8')
+})
+
+it('configures Alteration Array attacks and enhanced nanite traits only while active', () => {
+  const c: Character = { ...base, systems: ['sf2e'], level: 10, feats: [feat('Alteration Array', 4)],
+    alterationArray: { active: true, damageType: 'Slashing', traits: ['Finesse', 'Trip'] } }
+  const attack = ownedWeapons(c, []).find(item => item.name === 'Nanite')!
+  expect(weaponAttack(c, [], attack)).toMatchObject({ damage: expect.stringContaining('slashing'),
+    traits: expect.arrayContaining(['Finesse', 'Trip', 'Tech', 'Unarmed']) })
+  expect(ownedWeapons({ ...c, alterationArray: { ...c.alterationArray, active: false }, weapons: [attack] }, []))
+    .not.toContainEqual(attack)
+  expect(ownedWeapons({ ...c, level: 3 }, []).some(item => item.id === attack.id)).toBe(false)
+  const enhanced = { ...c, feats: [...c.feats, feat('Enhanced Nanite Armaments', 10)] }
+  for (const traits of [['Grapple', 'Kickback'], ['Reach'], ['Boost d8'], ['Deadly d8']]) {
+    const configured = { ...enhanced, alterationArray: { ...enhanced.alterationArray, traits } }
+    expect(weaponAttack(configured, [], attack).traits).toEqual(expect.arrayContaining(traits))
+    expect(ownedWeapons({ ...configured, level: 9 }, []).some(item => item.id === attack.id)).toBe(false)
+  }
+  expect(ownedWeapons({ ...enhanced, alterationArray: { active: true, traits: ['Reach', 'Trip'] } }, [])
+    .some(item => item.id === attack.id)).toBe(false)
 })
 
 it('adds the selected Iruxi Armaments attack and its ancestry-feat benefits', () => {

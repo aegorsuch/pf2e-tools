@@ -1,4 +1,4 @@
-import { activeStance, availableStances, conditionValue, ELEMENTAL_MEDICINES, equippedShield, intensifiedElementDamage, tenaciousStanceHasArmor, type SectionProps } from './builder'
+import { activeStance, availableStances, conditionValue, ELEMENTAL_MEDICINES, equippedHands, equippedShield, intensifiedElementDamage, tenaciousStanceHasArmor, totalHandCapacity, type SectionProps } from './builder'
 import { EntryDescription } from './EntryDescription'
 import { adoptedAncestryText, featDisplayName } from './featChoices'
 import { DamageRoll } from './SpellDamage'
@@ -20,12 +20,17 @@ export function StancesContent({ c, entries, save }: SectionProps) {
           checked={active?.name === entry.name}
           disabled={active?.name !== entry.name && (entry.name === 'Intensified Element Stance' && (!medicine || !!medicine.used)
             || entry.name === 'Tenacious Stance' && !tenaciousStanceHasArmor(c, entries)
+            || entry.name === 'All-Grabber Stance' && (!!c.dailyFeatUses?.[entry.name] || equippedHands(c, entries) >= totalHandCapacity(c))
             || entry.name === "Paragon's Guard" && !equippedShield(c)
             || entry.name === 'Spear of Doom' && conditionValue(c, 'doomed') < 1)}
           onChange={() => save({ activeStance: entry.name,
+            ...(entry.name === 'All-Grabber Stance' ? { dailyFeatUses: { ...c.dailyFeatUses, [entry.name]: true } } : {}),
             ...(entry.name === 'Intensified Element Stance' && medicine
               ? { intensifiedElement: { ...medicine, used: true } } : {}) })} />
         <EntryDescription character={c} name={entry.name} entry={entry} entries={entries} className="feat-name" />
+        {entry.name === 'All-Grabber Stance' && <label><input type="checkbox" aria-label="All-Grabber Stance used"
+          checked={!!c.dailyFeatUses?.[entry.name]} disabled={active?.name === entry.name}
+          onChange={event => save({ dailyFeatUses: { ...c.dailyFeatUses, [entry.name]: event.target.checked } })} /> Used</label>}
         {entry.name === 'Intensified Element Stance' && <>
           <label>Elemental medicine{' '}
             <select aria-label="Intensified Element Stance medicine" value={medicine?.element ?? ''} disabled={!!medicine?.used}

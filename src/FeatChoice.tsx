@@ -648,7 +648,7 @@ export function FeatChoice({ c, entries, save, index }: SectionProps & { index: 
   const allSpellOptions = featSpellOptions(c, entries, feat)
   const known = getSettings().uniqueInnateSpellChoices && allSpellOptions ? knownSpellNames(c, entries) : undefined
   const spellOptions = known ? allSpellOptions?.filter(spell => spell.name === feat.choice || !known.has(spell.name.toLowerCase())) : allSpellOptions
-  if (['First World Magic', 'Ancestral Magic', 'Ancestral Cantrip', 'Free Heart', 'Bone Magic', 'Widespread Fascination', 'Psychic Talent', 'Psychic Master', 'Psychic Mastery', 'Psychic Paragon', 'Divine Warrior', 'Primal Warrior'].includes(feat.name)) return null
+  if (['First World Magic', 'Ancestral Magic', 'Ancestral Cantrip', 'Free Heart', 'Bone Magic', 'Widespread Fascination', 'Psychic Talent', 'Psychic Master', 'Psychic Mastery', 'Psychic Paragon', 'Magitech Nanites', 'Divine Warrior', 'Primal Warrior'].includes(feat.name)) return null
   if (spellOptions) return <span className="feat-choice">
     <SearchableSelect aria-label={`${feat.name} spell`} value={feat.choice ?? ''}
       optionLevel={value => spellOptions.find(spell => spell.name === value)?.level}

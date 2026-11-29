@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import snapshot from '../public/data/aon-sf2e.json?raw'
 import { mapAonHits } from './aon'
 import { automaticFeatChoiceKey, dailyInnateUses, featSpellOptions, grantedFeatSpells, unresolvedFeatSpells } from './featSpells'
-import { resistances, additionalSkillCount, ancestryFlaws, automaticFeatGrants, boostSlots, computeAbilities, eligibleFeats, featChoiceOptions, featLores, featPrerequisiteChecker, hasParryWeapon, isGrantedSlot, languageAllowance, maxHp, movementSpeeds, ownedShields, ownedWeapons, plannedSlots, ranksAt, savingThrowBreakdown, senses, shieldAcBonus, shieldRaisedChange, speed, tailbladeInheritance, totalHandCapacity, weaponAccessSources, weaponAttack } from './builder'
+import { resistances, additionalSkillCount, ancestryFlaws, automaticFeatGrants, boostSlots, computeAbilities, eligibleFeats, featChoiceOptions, featLores, featPrerequisiteChecker, hasParryWeapon, isGrantedSlot, languageAllowance, maxHp, movementSpeeds, ownedShields, ownedWeapons, plannedSlots, ranksAt, savingThrowBreakdown, senses, shieldAcBonus, shieldRaisedChange, speed, tailbladeInheritance, totalHandCapacity, weaponAccessSources, weaponAttack, weaponEntry } from './builder'
 import type { Character, ContentEntry, OwnedWeapon } from './types'
 import { getSettings, updateSettings } from './settings'
 import { GAUNTLET } from './supplemental'
@@ -83,7 +83,13 @@ it('provides Shell Magic primal cantrip choices and Shearing Beak', () => {
   }))
   const attack = ownedWeapons(ijtikri, catalog).find(weapon => weapon.name === 'Beak')!
   expect(weaponAttack(ijtikri, catalog, attack)).toMatchObject({ damage: '2d8 slashing',
-    traits: expect.arrayContaining(['Backstabber', 'Grapple', 'Razing', 'Unarmed']) })
+    traits: ['Backstabber', 'Grapple', 'Razing', 'Unarmed'] })
+  const toxic: Character = { ...ijtikri, level: 9, feats: [...ijtikri.feats,
+    { name: 'Tetrodotoxic Beak', type: 'Ancestry Feat', level: 9 }] }
+  const poison = (c: Character) => weaponAttack(c, catalog, attack).additionalDamage.find(item => item.source === 'Tetrodotoxic Beak')
+  expect(poison(toxic)).toMatchObject({ value: '1 persistent poison', note: expect.stringContaining('2d4 persistent poison') })
+  expect(poison({ ...toxic, level: 15 })).toMatchObject({ value: '2 persistent poison', note: expect.stringContaining('3d4 persistent poison') })
+  expect(poison({ ...toxic, level: 8 })).toBeUndefined()
 })
 
 it.each(['Battleglove', 'Crimson Claw', 'Pulse Gauntlet', 'Gauntlet'])(
@@ -138,6 +144,27 @@ it('grants Shirren jaws only with its ancestral unarmed feat', () => {
   const veskFeat = featEntries.find(entry => entry.kind === 'feat' && entry.traits.includes('Vesk'))!
   expect(ownedWeapons({ ...selected, ancestry: 'Vesk', feats: [{ ...selected.feats[0], sourceId: veskFeat.id }] }, data)
     .some(weapon => weapon.id === jaws.id)).toBe(false)
+})
+
+it('grants Ijtikri body slam only while its ancestral unarmed feat is active', () => {
+  const data = mapAonHits(hits.filter(hit => hit._source?.name === 'Ancestral Unarmed Attack'), 'sf2e')
+  const feat = data.find(entry => entry.kind === 'feat' && entry.traits.includes('Ijtikri'))!
+  const shirrenFeat = data.find(entry => entry.kind === 'feat' && entry.traits.includes('Shirren'))!
+  expect(feat).toBeDefined()
+  const ijtikri: Character = { ...base, ancestry: 'Ijtikri',
+    feats: [{ name: feat.name, type: 'Ancestry Feat', level: 1, sourceId: feat.id }] }
+  const slam = ownedWeapons(ijtikri, data).find(weapon => weapon.id === 'sf2e:ijtikri:body-slam')!
+  expect(slam).toBeDefined()
+  expect(weaponEntry(data, slam.name, slam.id)?.data.weapon_group).toBe('Brawling')
+  expect(weaponAttack(ijtikri, data, slam)).toMatchObject({
+    damage: '1d6 bludgeoning', traits: ['Parry', 'Shove', 'Unarmed'], criticalSpecialization: false,
+  })
+  expect(weaponAttack({ ...ijtikri, level: 5 }, data, slam).criticalSpecialization).toBe(true)
+  expect(ownedWeapons({ ...ijtikri, feats: [], weapons: [slam] }, data)).not.toContainEqual(slam)
+  expect(ownedWeapons({ ...ijtikri, feats: [{ ...ijtikri.feats[0], level: 5 }] }, data)).not.toContainEqual(slam)
+  expect(ownedWeapons({ ...ijtikri, systems: ['pf2e'] }, data)).not.toContainEqual(slam)
+  expect(ownedWeapons({ ...ijtikri, ancestry: 'Shirren', feats: [{ ...ijtikri.feats[0], sourceId: shirrenFeat.id }] }, data))
+    .not.toContainEqual(slam)
 })
 
 it('grants and improves Seismic Sensitivity tremorsense', () => {

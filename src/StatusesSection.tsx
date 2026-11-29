@@ -429,6 +429,26 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
   const terrainLocked = activeFeatsNamed(c, 'Terrain Master').length > 0
   const controls = [
     { name: 'Active stance', element: <StancesContent c={c} entries={entries} save={save} /> },
+    ...(c.systems.includes('sf2e') && activeFeatsNamed(c, 'Invoke the Leviathan').length ? [{
+      name: 'Invoke the Leviathan', element: <>
+        <button type="button" className={`spell-action-button status-action-button${c.activeSpells?.includes('Invoke the Leviathan') ? ' on' : ''}`}
+          aria-label="Invoke the Leviathan active" aria-pressed={!!c.activeSpells?.includes('Invoke the Leviathan')}
+          disabled={!c.activeSpells?.includes('Invoke the Leviathan') && !!c.dailyFeatUses?.['Invoke the Leviathan']}
+          onClick={() => {
+            const active = !c.activeSpells?.includes('Invoke the Leviathan')
+            save({ ...spellActiveChange(c, 'Invoke the Leviathan', active),
+              ...(active ? { dailyFeatUses: { ...c.dailyFeatUses, 'Invoke the Leviathan': true } } : {}) })
+          }}>Invoke the Leviathan <ActionIcon actions="Two Actions" /></button>
+        <label><input type="checkbox" aria-label="Invoke the Leviathan used" checked={!!c.dailyFeatUses?.['Invoke the Leviathan']}
+          disabled={!!c.activeSpells?.includes('Invoke the Leviathan')}
+          onChange={event => save({ dailyFeatUses: { ...c.dailyFeatUses, 'Invoke the Leviathan': event.target.checked } })} /> Used</label>
+        <DamageRoll name="Leviathan Wail" actions="Two Actions" toggleResult
+          disabled={!c.activeSpells?.includes('Invoke the Leviathan')}
+          damage={{ label: 'Damage', dice: 3, sides: 10, bonus: 15, type: 'sonic' }} />
+        <DamageRoll name="Leviathan healing" toggleResult
+          damage={{ label: 'Healing', dice: 5, sides: 8, type: 'HP' }} />
+      </>,
+    }] : []),
     ...boostWeapons(c, entries).map(({ weapon, damage, active }) => ({
       name: `Boost (${weapon.name}: ${weapon.id})`,
       element: <button type="button" className={`spell-action-button status-action-button${active ? ' on' : ''}`}

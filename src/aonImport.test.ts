@@ -288,8 +288,10 @@ it('prioritizes lowest-level automatic armor upgrades within real grade capaciti
     const selected = automaticSpecificArmorUpgrades(c, entries, armor)
     if (name === 'Myrmidon Siegebreaker Plate') {
       expect(selected.map(entry => entry.name)).toEqual([
-        'Mobility Enhancer', 'Force Field (Paragon)', 'Flechette Launcher (Elite)',
+        'Mobility Enhancer', 'Force Field (Paragon)', 'Flechette Launcher (Elite)', 'Jetpack (Tactical)',
       ])
+      expect(armorUpgradeSlots(armor)).toBe(4)
+      expect(armorUpgradeSlots(entries.find(entry => entry.name === 'Ultimate Myrmidon Siegebreaker Plate'))).toBe(3)
     } else {
       expect(selected.filter(entry => entry.data.automatic_energy_type).map(entry => entry.data.automatic_energy_type))
         .toEqual(['electricity'])
@@ -379,7 +381,7 @@ it('imports feat-granted natural weapons with damage, traits, range, and feat so
     weapon_category: 'Unarmed', weapon_type: 'Melee', damage: '1d6 bludgeoning',
     granted_by_feat: 'Hard Tail', granted_by_feat_choice: 'tail',
   })
-  expect(tail.traits).toEqual(expect.arrayContaining(['Agile', 'Finesse', 'Unarmed']))
+  expect(tail.traits).toEqual(['Agile', 'Finesse', 'Unarmed'])
   const spit = entries.find(entry => entry.name === 'Boiling Spit')!
   expect(spit.data).toMatchObject({
     weapon_type: 'Ranged', damage: '1d6 fire', range: 30,

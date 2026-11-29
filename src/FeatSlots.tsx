@@ -20,6 +20,38 @@ import type { PrerequisiteCheck } from './featPrerequisites'
 import { getSettings } from './settings'
 import { TORAG_BOON_FEAT_SLOT } from './divineIntercessions'
 import { hellknightTrainingBenefit, ORDER_TRAINING_FEATS } from './hellknight'
+import { ALTERATION_ARRAY_TRAITS, ENHANCED_ARRAY_TRAITS, ENHANCED_ARRAY_SINGLE_TRAITS, alterationArrayTraits } from './builder'
+
+function AlterationArrayControls({ c, save }: Pick<SectionProps, 'c' | 'save'>) {
+  const config = c.alterationArray ?? {}
+  const selected = config.traits ?? []
+  const enhanced = activeFeatsNamed(c, 'Enhanced Nanite Armaments').length > 0
+  const regular: readonly string[] = enhanced ? [...ALTERATION_ARRAY_TRAITS, ...ENHANCED_ARRAY_TRAITS] : ALTERATION_ARRAY_TRAITS
+  const single = enhanced && (ENHANCED_ARRAY_SINGLE_TRAITS as readonly string[]).includes(selected[0] ?? '')
+  return <span className="feat-choice">
+    <select aria-label="Alteration Array damage type" value={config.damageType ?? 'Bludgeoning'} onChange={event => {
+      const damageType = (['Bludgeoning', 'Piercing', 'Slashing'] as const).find(type => type === event.target.value)
+      save({ alterationArray: { ...config, damageType, active: false } })
+    }}>{['Bludgeoning', 'Piercing', 'Slashing'].map(type => <option key={type}>{type}</option>)}</select>
+    {[0, 1].filter(index => index === 0 || !single).map(index => <select key={index}
+      aria-label={`Alteration Array trait ${index + 1}`} value={selected[index] ?? ''} onChange={event => {
+        const value = event.target.value
+        const traits = index === 0 && (ENHANCED_ARRAY_SINGLE_TRAITS as readonly string[]).includes(value)
+          ? [value] : index === 0 ? [value, selected[1] === value ? '' : selected[1] ?? ''] : [selected[0] ?? '', value]
+        save({ alterationArray: { ...config, traits, active: false } })
+      }}>
+      <option value="">Choose trait</option>
+      {[...regular, ...(index === 0 && enhanced ? ENHANCED_ARRAY_SINGLE_TRAITS : [])]
+        .filter(trait => trait === selected[index] || trait !== selected[1 - index])
+        .map(trait => <option key={trait}>{trait}</option>)}
+    </select>)}
+    <button type="button" className="spell-action-button" aria-label="Alteration Array active"
+      title="Alteration Array lasts 1 minute" disabled={!config.active && !alterationArrayTraits(c).length}
+      onClick={() => save({ alterationArray: { ...config, active: !config.active } })}>
+      {config.active ? 'End' : <ActionIcon actions="Single Action" showOther />}
+    </button>
+  </span>
+}
 
 interface FeatSlotsProps extends SectionProps {
   categories?: FeatSlotCategory[]
@@ -736,6 +768,9 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
             && !!activeFeatsNamed(c, currentEntry.name).length
           const showInscribedBlast = c.systems.includes('pf2e') && currentEntry?.name === 'Inscribed Blast' && !!activeFeatsNamed(c, currentEntry.name).length
           const showCoreCannon = c.systems.includes('pf2e') && currentEntry?.name === 'Core Cannon' && !!activeFeatsNamed(c, currentEntry.name).length
+          const showAlterationArray = c.systems.includes('sf2e') && currentEntry?.name === 'Alteration Array' && !!activeFeatsNamed(c, currentEntry.name).length
+          const showNaniteWave = c.systems.includes('sf2e') && currentEntry?.name === 'Nanite Wave' && !!activeFeatsNamed(c, currentEntry.name).length
+          const showCorrosiveArray = c.systems.includes('sf2e') && currentEntry?.name === 'Corrosive Array' && !!activeFeatsNamed(c, currentEntry.name).length
           const tattooRune = c.systems.includes('pf2e') && currentEntry?.name === 'Runic Tattoo' && activeFeatsNamed(c, currentEntry.name).length
             ? RUNESMITH_RUNES.find(rune => rune.name === selection?.choice) : undefined
           const showAcidicSpitRoll = c.systems.includes('sf2e') && currentEntry?.name === 'Acidic Spit'
@@ -913,12 +948,24 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                     access={descriptionEntry ? featAccess(c, descriptionEntry) : access}
                     grantSource={arcanaChoiceEntry ? CLASS_FEAT_GRANTS[selection!.name] === 'Cleric' ? undefined : selection?.name : grantSource}
                     deferDetails={!!onSearch}
-                    buttonActions={training?.actions} hideButtonActions={!!solarDamage || showFeatActionControls || showWrathRoll || showTreehealerRoll || showBattlePrayerRoll || showPiercingDoom || showAcidicSpitRoll || showTenthLifeRoll || showInscribedBlast || showCoreCannon}
+                    buttonActions={training?.actions} hideButtonActions={!!solarDamage || showFeatActionControls || showWrathRoll || showTreehealerRoll || showBattlePrayerRoll || showPiercingDoom || showAcidicSpitRoll || showTenthLifeRoll || showInscribedBlast || showCoreCannon || showAlterationArray || showNaniteWave || showCorrosiveArray}
                     descriptionNote={selection?.name === 'Elemental Wrath' ? 'House rule: grants Caustic Blast with its normal acid damage; no damage type selection.'
                       : selection?.choice && DOMAIN_FEATS.includes(selection.name)
                         ? domainSpellDescription(c, entries, selection.name, selection.choice)
                         : subclassDescription(selection?.name ?? '', selection?.choice)} />
                   {showFeatActionControls && <FeatActionControls c={c} entries={entries} save={save} entry={currentEntry} />}
+                  {currentEntry?.name === 'Tetrodotoxic Beak' && c.systems.includes('sf2e')
+                    && !!activeFeatsNamed(c, currentEntry.name).length && <EntryDescription name="Toxic Tear"
+                      className="feat-name" buttonActions="Single Action" entry={{ ...currentEntry,
+                        id: 'sf2e:action:toxic-tear', name: 'Toxic Tear', level: 0, traits: ['Poison'],
+                        description: 'Frequency once per round. Make a beak Strike against a grabbed, helpless, prone, or restrained creature. On a hit, the persistent poison damage increases to 1d4 per weapon damage die.',
+                        data: { actions: 'Single Action', url: 'https://2e.aonsrd.com/actions/265-toxic-tear' } }} />}
+                  {currentEntry?.name === 'All-Grabber Stance' && c.systems.includes('sf2e')
+                    && !!activeFeatsNamed(c, currentEntry.name).length && <EntryDescription name="Hug the World"
+                      className="feat-name" buttonActions="Three Actions" entry={{ ...currentEntry,
+                        id: 'sf2e:action:hug-the-world', name: 'Hug the World', level: 0, traits: ['Attack'],
+                        description: 'While All-Grabber Stance is active, Grapple or make a lashing limb Strike against each enemy within reach. Each attack counts toward your multiple attack penalty, but the penalty increases only after all attacks. If you enter the stance with three actions, you can immediately Hug the World.',
+                        data: { actions: 'Three Actions', url: 'https://2e.aonsrd.com/actions/242-hug-the-world' } }} />}
                   {showWrathRoll && <DamageRoll name="Wrath of the Hold" actions="Two Actions" toggleResult
                     damage={{ label: 'Damage', dice: 4 + Math.floor((c.level - 8) / 2), sides: 6, type: 'spirit' }} />}
                   {showTreehealerRoll && <TreehealerRoll />}
@@ -951,6 +998,11 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                     <button type="button" aria-label="Core Cannon uses" title="Click to toggle daily use"
                       onClick={() => save({ coreCannonUsed: !c.coreCannonUsed })}>{c.coreCannonUsed ? 0 : 1}/1</button>
                   </>}
+                  {showAlterationArray && <AlterationArrayControls c={c} save={save} />}
+                  {showNaniteWave && <DamageRoll name="Nanite Wave" actions="Two Actions" toggleResult
+                    damage={{ label: 'Damage', dice: 3 + Math.max(0, Math.floor((c.level - 6) / 2)), sides: 6, type: 'bludgeoning' }} />}
+                  {showCorrosiveArray && <DamageRoll name="Corrosive Array" actions="Two Actions" toggleResult
+                    damage={{ label: 'Damage', dice: 3 + Math.max(0, Math.floor((c.level - 12) / 4)), sides: 6, type: 'acid' }} />}
                   {showAcidicSpitRoll && <DamageRoll name="Acidic Spit" actions="Two Actions" toggleResult
                     damage={{ label: 'Damage', dice: c.level >= 16 ? 11 : 8, sides: 6, type: 'acid' }} />}
                   {showTenthLifeRoll && <DamageRoll name="Tenth Life" actions="Reaction" toggleResult

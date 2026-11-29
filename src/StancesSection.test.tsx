@@ -1,7 +1,7 @@
 import { Children, isValidElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
-import { activeStance, armorClass, availableStances, eligibleFeats, intensifiedElementDamage, shieldRaised, starfinderArmorPenalties, temporaryHpGrant, tenaciousStanceHasArmor } from './builder'
+import { activeStance, armorClass, availableStances, eligibleFeats, intensifiedElementDamage, ownedWeapons, shieldRaised, starfinderArmorPenalties, temporaryHpGrant, tenaciousStanceHasArmor, weaponAttack } from './builder'
 import { EntryDescription } from './EntryDescription'
 import { featDisplayName } from './featChoices'
 import { FeatSlots } from './FeatSlots'
@@ -71,6 +71,20 @@ it('shows stance controls and the active stance in statuses', () => {
   expect(controls).toContain('aria-label="Use Foeseeker Stance"')
   expect(controls).toContain('aria-label="Use Tiger Stance"')
   expect(controls).not.toContain('aria-label="Use Future Stance"')
+})
+
+it('offers All-Grabber Stance and grants its lashing limb only while active', () => {
+  const entry: ContentEntry = { ...stance('All-Grabber Stance', 17, ['Ijtikri']), systems: ['sf2e'] }
+  const c: Character = { ...base, systems: ['sf2e'], level: 17, feats: [learn(entry)] }
+  expect(availableStances(c, [entry])).toContain(entry)
+  expect(ownedWeapons(c, [entry]).some(weapon => weapon.name === 'Lashing Limb')).toBe(false)
+  const active = { ...c, activeStance: entry.name }
+  const limb = ownedWeapons(active, [entry]).find(weapon => weapon.name === 'Lashing Limb')!
+  expect(weaponAttack(active, [entry], limb)).toMatchObject({ damage: expect.stringMatching(/^3d6/), reach: 15,
+    traits: expect.arrayContaining(['Grapple', 'Unarmed']) })
+  expect(ownedWeapons({ ...active, feats: [] }, [entry]).some(weapon => weapon.name === 'Lashing Limb')).toBe(false)
+  const used = renderToStaticMarkup(<StancesContent c={{ ...c, dailyFeatUses: { [entry.name]: true } }} entries={[entry]} save={() => {}} />)
+  expect(used).toMatch(/aria-label="Use All-Grabber Stance" disabled=""/)
 })
 
 it('lists learned stances once in display order, rejecting future, deleted and wrong-source selections', () => {

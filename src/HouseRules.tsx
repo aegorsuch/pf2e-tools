@@ -65,6 +65,8 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
     description: "Solarians can select Paragon's Guard as a level 12 class feat." },
   { key: 'soldierFieldAgent', label: 'Soldier Starfinder Field Agent Dedication',
     description: 'Soldiers automatically gain Starfinder Field Agent Dedication at level 2.' },
+  { key: 'soldierAugmented', label: 'Soldier Augmented Dedication',
+    description: 'Soldiers gain Augmented Dedication for free at level 2.' },
   { key: 'soldierGrenadier', label: 'Soldier Grenadier Dedication',
     description: 'Soldiers gain Grenadier Dedication for free at level 2.' },
   { key: 'technomancerFieldAgent', label: 'Technomancer Starfinder Field Agent Dedication',

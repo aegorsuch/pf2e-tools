@@ -146,7 +146,7 @@ function heritageResistances(text: string) {
 }
 
 function featAttackEntries(feat: ContentEntry, markdown: string): ContentEntry[] {
-  if (feat.name === 'Ancestral Unarmed Attack') return []
+  if (feat.name === 'Ancestral Unarmed Attack' || feat.name === 'Alteration Array') return []
   const normalized = plain(markdown)
   if (!/unarmed attack/i.test(normalized)) return []
   const sentences = normalized.split(/(?<=[.!?])\s+/)
@@ -194,7 +194,7 @@ function featAttackEntries(feat: ContentEntry, markdown: string): ContentEntry[]
     const group = /\bin the ([a-z -]+?) (?:weapon )?group\b/i.exec(details)?.[1] ?? 'Brawling'
     const traitMatch = /\b(?:has|have)\s+(?:the\s+)?([^.]+?)\s+traits?\b/i.exec(details)?.[1]
       ?? /\band\s+has\s+(?:the\s+)?([^.]+?)(?:\s+traits?)\b/i.exec(details)?.[1]
-    const traits = (traitMatch ?? '').split(/,\s*|\s+and\s+/i).map(trait => trait.trim()).filter(Boolean)
+    const traits = (traitMatch ?? '').split(/,\s*(?:and\s+)?|\s+and\s+/i).map(trait => trait.trim()).filter(Boolean)
     const range = Number(/\brange(?: increment)?(?:\s+of)?\s+(\d+)\s+feet\b/i.exec(sentence)?.[1] ?? 0)
     addAttack(attackName, damage[1], damage[2], group, traits,
       match[2]?.toLowerCase() === 'ranged' || range > 0, range, details)
@@ -254,7 +254,7 @@ function heritageAttackEntries(heritage: ContentEntry, markdown: string): Conten
     const secondaryTraits = traitSentence
       ? /\bhave the ([^.]+?) traits?\b/i.exec(traitSentence)?.[1] ?? '' : ''
     const traits = [...new Set([directTraits, secondaryTraits]
-      .flatMap(value => value.split(/,\s*|\s+and\s+/i))
+      .flatMap(value => value.split(/,\s*(?:and\s+)?|\s+and\s+/i))
       .map(value => value.trim()).filter(Boolean))]
     const range = Number(/\brange increment(?: of)?\s+(\d+)\s+feet\b/i.exec(sentence)?.[1] ?? 0)
     addAttack(attackName, damage[1], damage[2], group, traits,
@@ -266,7 +266,7 @@ function heritageAttackEntries(heritage: ContentEntry, markdown: string): Conten
     const damage = new RegExp(`\\b(\\d+d\\d+)\\s+(${damageTypes})\\b`, 'i').exec(standardized)
     if (attackName && damage) {
       const group = /\b([a-z -]+?) weapon group\b/i.exec(standardized)?.[1] ?? 'Brawling'
-      const traits = /\[([^\]]+)\]/.exec(standardized)?.[1].split(/,\s*|\s+and\s+/i).map(trait => trait.trim()) ?? []
+      const traits = /\[([^\]]+)\]/.exec(standardized)?.[1].split(/,\s*(?:and\s+)?|\s+and\s+/i).map(trait => trait.trim()) ?? []
       const range = Number(/\brange increment\s*(?:of)?\s*(\d+)\s+feet\b/i.exec(standardized)?.[1] ?? 0)
       addAttack(attackName, damage[1], damage[2], group, traits, range > 0, range, standardized)
     }

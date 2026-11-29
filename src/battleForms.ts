@@ -2,7 +2,44 @@ import type { ContentEntry } from './types'
 import { DRAGON_FORMS } from './barbarian'
 
 export const ANCESTRAL_AVATAR = 'Ancestral Embrace Avatar'
-export const BATTLE_FORM_SPELLS = new Set(['Animal Form', 'Dinosaur Form', 'Insect Form', 'Pest Form', 'Untamed Form', ANCESTRAL_AVATAR])
+export const BATTLE_FORM_SPELLS = new Set(['Animal Form', 'Dinosaur Form', 'Insect Form', 'Pest Form', 'Untamed Form', 'Naknight Form', 'Invoke the Leviathan', ANCESTRAL_AVATAR])
+
+const LEVIATHAN_WEAPONS: ContentEntry[] = [
+  { id: 'sf2e:leviathan:tentacle', name: 'Leviathan Tentacle', kind: 'weapon', systems: ['sf2e'], source: 'official',
+    level: 17, traits: ['Backswing', 'Grapple', 'Unarmed'], description: '', effects: [], updatedAt: 0,
+    data: { weapon_category: 'Unarmed', weapon_group: 'Brawling', weapon_type: 'Melee', damage: '3d10 bludgeoning', reach: 30 } },
+]
+
+export function leviathanBattleForm(level: number) {
+  return { name: 'Leviathan', source: 'Invoke the Leviathan', rank: 0, speed: 10, flySpeed: 40, swimSpeed: 60, climbSpeed: 0,
+    note: '', senses: [], size: 'Gargantuan', ac: 22 + level, temporaryHp: 10, attack: 25, damageBonus: 15,
+    athletics: 25, acrobatics: 15, attacks: LEVIATHAN_WEAPONS }
+}
+
+const NAKNIGHT_WEAPONS: ContentEntry[] = [
+  { id: 'sf2e:naknight:blade', name: 'Metal Blade', kind: 'weapon', systems: ['sf2e'], source: 'official',
+    level: 10, traits: ['Unarmed', 'Versatile P'], description: '', effects: [], updatedAt: 0,
+    data: { weapon_category: 'Unarmed', weapon_group: 'Brawling', weapon_type: 'Melee', damage: '1d8 slashing', extra_damage: '1d4 electricity', reach: 5 } },
+  { id: 'sf2e:naknight:wave', name: 'Water Wave', kind: 'weapon', systems: ['sf2e'], source: 'official',
+    level: 10, traits: ['Unarmed'], description: 'After a hit, spend an action to push the target 5 feet as a successful Shove.',
+    effects: [], updatedAt: 0, data: { weapon_category: 'Unarmed', weapon_group: 'Brawling', weapon_type: 'Melee', damage: '1d12 bludgeoning', reach: 5 } },
+]
+
+export function naknightBattleForm(element: 'Metal' | 'Water', level: number) {
+  const rank = level >= 18 ? 7 : level >= 14 ? 6 : 5
+  const weapon = NAKNIGHT_WEAPONS[element === 'Metal' ? 0 : 1]
+  const attack: ContentEntry = { ...weapon, data: { ...weapon.data, reach: rank === 7 ? 15 : rank === 6 ? 10 : 5,
+    damage: rank === 7 ? String(weapon.data.damage).replace(/^1/, '2') : weapon.data.damage,
+    ...(element === 'Metal' && rank === 7 ? { extra_damage: '2d4 electricity' } : {}) } }
+  return { name: element, source: 'Naknight Form', rank, speed: element === 'Metal' ? 40 : 20,
+    flySpeed: element === 'Metal' ? 20 : 0, swimSpeed: element === 'Water' ? 60 : 0, climbSpeed: 0,
+    note: 'Weakness 10 to electricity.', senses: ['Darkvision'], size: rank === 7 ? 'Huge' : rank === 6 ? 'Large' : 'Medium',
+    ac: level + (rank >= 6 ? 22 : 19), temporaryHp: rank === 7 ? 20 : rank === 6 ? 15 : 10,
+    attack: rank === 7 ? 25 : rank === 6 ? 23 : 18, damageBonus: rank === 7 ? 11 : rank === 6 ? 13 : 9,
+    athletics: rank === 7 ? 25 : rank === 6 ? 23 : 20,
+    attacks: [attack],
+  }
+}
 
 const AVATAR_WEAPONS: ContentEntry[] = [
   { id: 'armor:ancestral-avatar:spear', name: 'Avatar Spear', kind: 'weapon', systems: ['pf2e'], source: 'official',
@@ -138,7 +175,7 @@ const DRAGON_WEAPONS: ContentEntry[] = [
   data: { weapon_category: 'Unarmed', weapon_group: 'Brawling', weapon_type: 'Melee', damage: attack.damage, reach: attack.reach },
 }))
 
-export const BATTLE_FORM_WEAPONS = [...DINOSAUR_WEAPONS, ...ANIMAL_WEAPONS, ...INSECT_WEAPONS, ...DRAGON_WEAPONS, ...AVATAR_WEAPONS]
+export const BATTLE_FORM_WEAPONS = [...DINOSAUR_WEAPONS, ...ANIMAL_WEAPONS, ...INSECT_WEAPONS, ...DRAGON_WEAPONS, ...AVATAR_WEAPONS, ...NAKNIGHT_WEAPONS, ...LEVIATHAN_WEAPONS]
 
 export function dragonTransformationForm(name: string, level: number) {
   const dragon = DRAGON_FORMS[name]

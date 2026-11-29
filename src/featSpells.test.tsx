@@ -376,6 +376,57 @@ const feat = (name: string, markdown: string, level = 1) => mapAonHit({
 }, 'pf2e')!
 const taken = (name: string, level = 1, choice?: string) => ({ name, type: 'Ancestry Feat', level, choice })
 
+it('provides two distinct common arcane cantrips for Magitech Nanites', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
+  const source = mapAonHits(hits.filter(hit => hit._source?.name === 'Magitech Nanites'), 'sf2e')[0]
+  const arcane = entry('Arcane One', 'spell', { tradition: 'Arcane' }, ['Cantrip'])
+  const other = entry('Arcane Two', 'spell', { tradition: 'Arcane, Primal' }, ['Cantrip'])
+  const rare = entry('Rare Arcane', 'spell', { tradition: 'Arcane', rarity: 'rare' }, ['Cantrip'])
+  const nonArcane = entry('Primal Only', 'spell', { tradition: 'Primal' }, ['Cantrip'])
+  const ranked = entry('Ranked Arcane', 'spell', { tradition: 'Arcane' })
+  const entries = [source, arcane, other, rare, nonArcane, ranked]
+  const c: Character = { ...base, systems: ['sf2e'], level: 7,
+    feats: [{ ...taken(source.name, 4), sourceId: source.id }] }
+  expect(featSpellOptions(c, entries, c.feats[0])?.map(spell => spell.name)).toEqual(['Arcane One', 'Arcane Two'])
+  const markup = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
+  expect(markup).toContain('aria-label="Magitech Nanites cantrip 1"')
+  expect(markup).toContain('aria-label="Magitech Nanites cantrip 2"')
+  const selected: Character = { ...c, feats: [{ ...c.feats[0], choice: arcane.name, spellChoice: other.name }] }
+  expect(grantedFeatSpells(selected, entries)).toMatchObject([
+    { entry: { name: arcane.name }, source: source.name, rank: 4, rule: { kind: 'innate', tradition: 'arcane', frequency: 'at will' } },
+    { entry: { name: other.name }, source: source.name, rank: 4, rule: { kind: 'innate', tradition: 'arcane', frequency: 'at will' } },
+  ])
+  expect(grantedFeatSpells({ ...selected, level: 3 }, entries)).toEqual([])
+  expect(grantedFeatSpells({ ...selected, feats: [{ ...selected.feats[0], spellChoice: arcane.name }] }, entries)).toHaveLength(1)
+  expect(grantedFeatSpells({ ...selected, feats: [{ ...selected.feats[0], spellChoice: rare.name }] }, entries)).toHaveLength(1)
+})
+
+it('adds Airborne Array as a once-daily rank 3 Vapor Form effect', () => {
+  const vapor = entry('Vapor Form', 'spell')
+  const c: Character = { ...base, systems: ['sf2e'], level: 8, feats: [taken('Airborne Array', 8)] }
+  const grant = grantedFeatSpells(c, [vapor])[0]
+  expect(grant).toMatchObject({ entry: { name: 'Vapor Form', data: { actions: 'Single Action', duration: 60 } },
+    source: 'Airborne Array', rank: 3, rule: { kind: 'feat', frequency: 'once per day', fixedRank: true } })
+  expect(dailyInnateUses(c, grant)?.limit).toBe(1)
+  expect(grantedFeatSpells({ ...c, level: 7 }, [vapor])).toEqual([])
+  expect(unresolvedFeatSpells(c, [])).toContainEqual(expect.objectContaining({ name: 'Vapor Form', sourceName: 'Airborne Array' }))
+})
+
+it('grants Naknight Form at the correct ranks with elemental controls', () => {
+  const elemental = { ...entry('Elemental Form', 'spell'), systems: ['sf2e'] as Character['systems'] }
+  const c: Character = { ...base, systems: ['sf2e'], level: 10, feats: [taken('Naknight Form', 10)] }
+  for (const [level, rank] of [[10, 5], [14, 6], [18, 7]]) {
+    const grant = grantedFeatSpells({ ...c, level }, [elemental])[0]
+    expect(grant).toMatchObject({ source: 'Naknight Form', rank, entry: { data: { actions: 'Two Actions', duration: 60 } } })
+    expect(dailyInnateUses(c, grant)?.limit).toBe(1)
+  }
+  expect(unresolvedFeatSpells(c, [])).toContainEqual(expect.objectContaining({ name: 'Elemental Form', sourceName: 'Naknight Form' }))
+  const markup = renderToStaticMarkup(<SpellsSection c={c} entries={[elemental]} save={() => {}} />)
+  expect(markup).toContain('aria-label="Naknight Form element"')
+  expect(markup).toContain('Metal')
+  expect(markup).toContain('Water')
+})
+
 it('lists Melodic Adaptation as constant Detect Magic and synchronizes its rank with the sense', () => {
   const spell = { ...entry('Detect Magic', 'spell', {}, ['Cantrip']), systems: ['sf2e' as const] }
   const source = { ...entry('Melodic Adaptation', 'feat'), systems: ['sf2e' as const], level: 9 }

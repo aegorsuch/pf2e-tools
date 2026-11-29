@@ -1,7 +1,7 @@
 import { Children, isValidElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, onTestFinished } from 'vitest'
-import { activeBattleForm, favoredTerrainBenefits, movementSpeeds, protectCompanionApplies, protectCompanionTarget, savingThrowBreakdown, temporaryHpGrant } from './builder'
+import { activeBattleForm, armorClass, favoredTerrainBenefits, movementSpeeds, ownedWeapons, protectCompanionApplies, protectCompanionTarget, savingThrowBreakdown, temporaryHpGrant, weaponAttack } from './builder'
 import { DeviseAStratagemToggle, HuntPreyToggle, StatusesContent, StatusesSummary, parryTrait } from './StatusesSection'
 import { ProtectCompanionOptions, SpiritOfTheBeastOptions, ZealousConvictionToggle } from './SpellsSection'
 import { SearchableSelect } from './SearchableSelect'
@@ -58,6 +58,27 @@ it('tracks Divine Strike use in statuses without changing other daily uses', () 
   expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={save} />)).toContain('Divine Strike used')
   findButton(StatusesContent({ c, entries: [], save }), 'Divine Strike used')!()
   expect(c.dailyFeatUses).toEqual({ Other: true, 'Divine Strike': false })
+})
+
+it('activates and dismisses Invoke the Leviathan in statuses', () => {
+  let c: Character = { id: 'leviathan', name: 'Test', systems: ['sf2e'], level: 17,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Invoke the Leviathan', type: 'Ancestry Feat', level: 17 }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  const content = () => StatusesContent({ c, entries: [], save })
+  findButton(content(), 'Invoke the Leviathan active')!()
+  expect(c.dailyFeatUses?.['Invoke the Leviathan']).toBe(true)
+  expect(activeBattleForm(c, [])).toMatchObject({ size: 'Gargantuan', temporaryHp: 10, athletics: 25 })
+  expect(armorClass(c, [])).toBe(39)
+  expect(movementSpeeds(c, []).map(speed => [speed.name, speed.feet])).toEqual([['Land', 10], ['Swim', 60], ['Fly', 40]])
+  expect(weaponAttack(c, [], ownedWeapons(c, [])[0])).toMatchObject({ damage: '3d10+15 bludgeoning', reach: 30 })
+  expect(renderToStaticMarkup(content())).toContain('Damage: 3d10+15 sonic')
+  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={save} />)).toContain('Invoke the Leviathan')
+  findButton(content(), 'Invoke the Leviathan active')!()
+  expect(activeBattleForm(c, [])).toBeUndefined()
+  expect(renderToStaticMarkup(content())).toContain('Healing: 5d8 HP')
+  expect(renderToStaticMarkup(content())).toMatch(/aria-label="Invoke the Leviathan active"[^>]*disabled=""/)
 })
 
 it('toggles Boost independently for each held weapon and shows active damage in statuses', () => {

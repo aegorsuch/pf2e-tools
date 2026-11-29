@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { upgradeRune } from './builder'
 import { isLowestGrade, withUpgradedGradedGear } from './gradedItems'
+import { SUPERIOR_DATAJACK } from './supplemental'
+import { mapAonHits } from './aon'
+import snapshot from '../public/data/aon-sf2e.json?raw'
 import type { Character, ContentEntry } from './types'
 
 const item = (name: string, level: number, data: Record<string, unknown> = {}): ContentEntry => ({
@@ -14,6 +17,19 @@ describe('graded gear follows character level', () => {
   it('offers only the lowest grade in pickers', () => {
     expect(entries.filter(entry => isLowestGrade(entries, entry)).map(entry => entry.name))
       .toEqual(['Speed Suspension (Commercial)', 'Everair Mask (Lesser)'])
+  })
+
+  it('groups all Datajack grades including the bundled Superior upgrade', () => {
+    const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
+    const entries = [...mapAonHits(hits.filter(hit => /^Datajack(?: \((?:Commercial|Tactical|Advanced)\))?$/
+      .test(String(hit._source?.name))), 'sf2e'), SUPERIOR_DATAJACK]
+    expect(entries.filter(entry => isLowestGrade(entries, entry)).map(entry => entry.name)).toEqual(['Datajack'])
+    const c = { level: 15, equipment: [],
+      augmentations: [{ id: 'a', entryId: entries[0].id, name: entries[0].name, slot: 'standard' }] } as unknown as Character
+    expect(withUpgradedGradedGear(c, entries).augmentations?.[0]).toMatchObject({
+      entryId: SUPERIOR_DATAJACK.id, name: 'Datajack (Superior)',
+    })
+    expect(withUpgradedGradedGear({ ...c, level: 8 }, entries).augmentations?.[0].name).toBe('Datajack (Advanced)')
   })
 
   it('upgrades owned augmentations and equipment by level without downgrading', () => {

@@ -217,6 +217,12 @@ export interface Character {
   technomancerProgrammingLanguage?: TechnomancerProgrammingLanguage
   servoShellMinibot?: { name?: string; type?: string; summoned?: boolean; currentHp?: number; transplantedFeatures?: string[] }
   forceFieldPgaResistance?: string
+  alterationArray?: {
+    active?: boolean
+    damageType?: 'Bludgeoning' | 'Piercing' | 'Slashing'
+    traits?: string[]
+  }
+  naknightElement?: 'Metal' | 'Water'
   resistEnergyType?: string
   rangerPrecisionHitsThisRound?: number
   huntPreyActive?: boolean
