@@ -89,12 +89,12 @@ it('offers All-Grabber Stance and grants its lashing limb only while active', ()
   const used = renderToStaticMarkup(content())
   expect(used).toMatch(/aria-label="Use All-Grabber Stance" disabled=""/)
   expect(used).not.toContain('All-Grabber Stance used')
-  expect(renderToStaticMarkup(<StancesContent c={{ ...state, activeStance: entry.name }} entries={[entry]} save={save} />))
-    .toContain('disabled="">Daily preparations</button>')
+  expect(used).toContain('aria-label="0 of 1 uses remaining"')
+  expect(used).toContain('aria-label="Restore All-Grabber Stance use 1"')
   let reset: (() => void) | undefined
   const visit = (node: ReactNode) => Children.forEach(node, child => {
-    if (!isValidElement<{ children?: ReactNode; onClick?: () => void }>(child)) return
-    if (child.type === 'button' && child.props.children === 'Daily preparations') reset = child.props.onClick
+    if (!isValidElement<{ children?: ReactNode; 'aria-label'?: string; onClick?: () => void }>(child)) return
+    if (child.type === 'button' && child.props['aria-label'] === 'Restore All-Grabber Stance use 1') reset = child.props.onClick
     visit(child.props.children)
   })
   visit(content())
@@ -102,6 +102,18 @@ it('offers All-Grabber Stance and grants its lashing limb only while active', ()
   reset!()
   expect(state.dailyFeatUses).toEqual({ Other: true, [entry.name]: false })
   expect(renderToStaticMarkup(content())).not.toMatch(/aria-label="Use All-Grabber Stance" disabled=""/)
+  expect(renderToStaticMarkup(content())).toContain('aria-label="Spend All-Grabber Stance use 1"')
+  let activate: (() => void) | undefined
+  const findActivation = (node: ReactNode) => Children.forEach(node, child => {
+    if (!isValidElement<{ children?: ReactNode; 'aria-label'?: string; onChange?: () => void }>(child)) return
+    if (child.type === 'input' && child.props['aria-label'] === 'Use All-Grabber Stance') activate = child.props.onChange
+    findActivation(child.props.children)
+  })
+  findActivation(content())
+  expect(activate).toBeDefined()
+  activate!()
+  expect(state.dailyFeatUses).toEqual({ Other: true, [entry.name]: true })
+  expect(state.activeStance).toBe(entry.name)
 })
 
 it('lists learned stances once in display order, rejecting future, deleted and wrong-source selections', () => {

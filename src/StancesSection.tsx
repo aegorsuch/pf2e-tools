@@ -28,9 +28,14 @@ export function StancesContent({ c, entries, save }: SectionProps) {
             ...(entry.name === 'Intensified Element Stance' && medicine
               ? { intensifiedElement: { ...medicine, used: true } } : {}) })} />
         <EntryDescription character={c} name={entry.name} entry={entry} entries={entries} className="feat-name" />
-        {entry.name === 'All-Grabber Stance' && c.dailyFeatUses?.[entry.name] && <button type="button"
-          disabled={active?.name === entry.name}
-          onClick={() => save({ dailyFeatUses: { ...c.dailyFeatUses, [entry.name]: false } })}>Daily preparations</button>}
+        {entry.name === 'All-Grabber Stance' && <span className="focus-tracker" role="group"
+          aria-label={`${c.dailyFeatUses?.[entry.name] ? 0 : 1} of 1 uses remaining`}>
+          <button type="button" className="focus-point"
+            aria-label={`${c.dailyFeatUses?.[entry.name] ? 'Restore' : 'Spend'} All-Grabber Stance use 1`}
+            title={`${c.dailyFeatUses?.[entry.name] ? 'Restore' : 'Spend'} All-Grabber Stance use 1`}
+            aria-pressed={!c.dailyFeatUses?.[entry.name]}
+            onClick={() => save({ dailyFeatUses: { ...c.dailyFeatUses, [entry.name]: !c.dailyFeatUses?.[entry.name] } })} />
+        </span>}
         {entry.name === 'Intensified Element Stance' && <>
           <label>Elemental medicine{' '}
             <select aria-label="Intensified Element Stance medicine" value={medicine?.element ?? ''} disabled={!!medicine?.used}
