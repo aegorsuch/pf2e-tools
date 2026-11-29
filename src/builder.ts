@@ -3438,6 +3438,8 @@ function wizardCurriculumExtras(c: Character, entries: ContentEntry[]): ClassSpe
     allowedSpells: allowedSpells.map(name => spellName(entries, name)) }))
 }
 
+const JUNKOMANCER_FEATS = ['Junkomancer Dedication', 'Junk Ammo', 'Roughcast Armor', 'Roughcast Weapons', 'Junk Barricade', 'Improved Junk Ammo']
+
 export function classExtraSlots(c: Character, entries: ContentEntry[] = []) {
   const extras: ClassSpellSlotExtra[] = c.className === 'Bard' && c.systems.includes('pf2e')
     ? bardRepertoire(c).extras : necromancerExtraSlots(c)
@@ -3454,6 +3456,19 @@ export function classExtraSlots(c: Character, entries: ContentEntry[] = []) {
       allowedSpells: c.technomancerProgrammingLanguage
         ? TECHNOMANCER_LANGUAGE_RULES[c.technomancerProgrammingLanguage].spellCache : [],
     })
+  }
+  const junkFeats = c.systems.includes('sf2e') && c.className === 'Technomancer' && activeFeatsNamed(c, 'Junkomancer Dedication').length
+    ? JUNKOMANCER_FEATS.reduce((count, name) => count + activeFeatsNamed(c, name).length, 0) : 0
+  if (junkFeats) {
+    const slots = classSpellSlots(c) ?? c.spellcasting?.slots ?? {}
+    const rank = Math.max(0, ...Object.entries(slots)
+      .filter(([slotRank, count]) => Number(slotRank) > 0 && Number(slotRank) < 10 && count > 0)
+      .map(([slotRank]) => Number(slotRank)))
+    const junkSpells = [...new Set(entries.filter(entry => entry.kind === 'spell' && !entry.deleted && entry.systems.includes('sf2e')
+      && entry.traits.some(trait => trait.toLowerCase() === 'junk') && !entry.traits.some(trait => /^(uncommon|rare|unique)$/i.test(trait))
+      && !/^(uncommon|rare|unique)$/i.test(String(entry.data.rarity ?? ''))).map(entry => entry.name))]
+    if (rank > 0) extras.push(...Array.from({ length: junkFeats }, (_, index) => ({
+      key: `junkomancer:${index}`, rank, source: 'Junkomancer', allowedSpells: junkSpells })))
   }
   if (c.systems.includes('pf2e') && c.className === 'Champion' && activeFeatsNamed(c, 'Divine Warrior').length)
     extras.push({ key: 'divine-warrior:divine-lance', rank: 0, spell: 'Divine Lance', source: 'Divine Warrior' },

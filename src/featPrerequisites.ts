@@ -336,7 +336,7 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
       if (!facts.deityFontOptions?.length) return manual(text)
       return resultFor(['heal', 'harm'].every(font => facts.deityFontOptions!.includes(font)), text)
     }
-    const language = /^(.+) programming language$/.exec(name)
+    const language = /^([^;,]+) programming language$/.exec(name)
     if (language) return resultFor(language[1].split(/\s+or\s+/).some(option => (facts.programmingLanguages ?? []).some(known => key(known) === option)), text)
     if (name === 'you follow a deity') return resultFor(!!facts.deity, text)
     const worshipper = /^(?:worshipper|worshiper) of (.+)$/.exec(name)
@@ -352,7 +352,7 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
       if (!facts.bloodlineTraditions?.length) return manual(text)
       return resultFor(facts.bloodlineTraditions.some(tradition => key(tradition) === bloodlineTradition[1]), text)
     }
-    const ableToCast = /^able to cast (.+?)(?: spells)?$/.exec(name)
+    const ableToCast = /^able to cast ([^;,]+?)(?: spells)?$/.exec(name)
     if (ableToCast && facts.knowsSpell && ableToCast[1] !== 'spells') {
       const options = ableToCast[1].split(/\s+or\s+/)
       if (/ spells$/.test(name) && options.every(option => ['arcane', 'divine', 'occult', 'primal'].includes(option))) {

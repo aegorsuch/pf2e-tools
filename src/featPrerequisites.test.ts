@@ -2723,7 +2723,7 @@ it('does not ask to verify Hellknight Test membership prerequisites', () => {
 })
 
 describe('sorcerer bloodline prerequisites', () => {
-  const facts = (over: Partial<PrerequisiteFacts>) => ({ className: 'Sorcerer', subclass: 'Imperial', feats: [], ...over }) as PrerequisiteFacts
+  const facts = (over: Partial<PrerequisiteFacts>) => ({ className: 'Sorcerer', subclass: 'Imperial', feats: [], features: [], ...over }) as PrerequisiteFacts
   const run = (text: string, f: PrerequisiteFacts) => createFeatPrerequisiteChecker([], { level: 12, entryIds: [], knownOrders: [], facts: () => f })(target(text))
   it('evaluates creature-based bloodlines', () => {
     expect(run('a bloodline based on a specific type of creature', facts({ subclass: 'Aberrant' }))).toEqual({ missing: [], manual: [] })
@@ -2734,6 +2734,7 @@ describe('sorcerer bloodline prerequisites', () => {
     expect(run('bloodline spell', facts({ subclass: undefined })).missing).toEqual(['bloodline spell'])
     expect(run('able to cast arcane or occult spells', facts({ spellTraditions: ['Occult'], knowsSpell: () => false }))).toEqual({ missing: [], manual: [] })
     expect(run('able to cast arcane or occult spells', facts({ spellTraditions: ['Divine'], knowsSpell: () => false })).missing).toEqual(['able to cast arcane or occult spells'])
+    expect(run('able to cast arcane or occult spells; able to cast junk armor', facts({ spellTraditions: ['Arcane'], knowsSpell: () => true }))).toEqual({ missing: [], manual: [] })
     expect(run('able to cast junk armor', facts({ knowsSpell: name => name === 'Junk Armor' }))).toEqual({ missing: [], manual: [] })
     expect(run('able to cast junk armor', facts({ knowsSpell: () => false })).missing).toEqual(['able to cast junk armor'])
     expect(run('ServoShell programming language', facts({ programmingLanguages: ['ServoShell'] }))).toEqual({ missing: [], manual: [] })

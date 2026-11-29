@@ -464,6 +464,20 @@ it('makes the Viper greater hack Supercharge Prism rollable', () => {
   expect(html).toContain('20-foot line')
 })
 
+it('adds a junk-only extra slot for each Junkomancer feat', () => {
+  const technomancer: Character = { ...base, systems: ['sf2e'], className: 'Technomancer', level: 4,
+    feats: [{ name: 'Junkomancer Dedication', type: 'Dedication', level: 2 }, { name: 'Junk Ammo', type: 'Archetype', level: 4 }] }
+  const entries: ContentEntry[] = [
+    { ...baseEntry('Junk Armor'), id: 'junk-armor', kind: 'spell', systems: ['sf2e'], level: 1, traits: ['Junk'], data: {} },
+    { ...baseEntry('Junk Rare'), id: 'junk-rare', kind: 'spell', systems: ['sf2e'], level: 1, traits: ['Junk', 'Rare'], data: {} },
+    { ...baseEntry('Fireball'), id: 'fireball', kind: 'spell', systems: ['sf2e'], level: 3, traits: [], data: {} },
+  ]
+  const extras = classExtraSlots(technomancer, entries).filter(slot => slot.source === 'Junkomancer')
+  expect(extras).toHaveLength(2)
+  expect(extras[0].allowedSpells).toEqual(['Junk Armor'])
+  expect(classExtraSlots({ ...technomancer, feats: [] }, entries).some(slot => slot.source === 'Junkomancer')).toBe(false)
+})
+
 it('adds Cache Caster as a highest-rank cache-only slot and Root Access as a tenth-rank slot', () => {
   const language = 'DPS++'
   const cacheNames = TECHNOMANCER_LANGUAGE_RULES[language].spellCache
