@@ -37,9 +37,7 @@ it('selects and clears Wizard theses without changing feat slots', async () => {
     const section = [...container.querySelectorAll('details')].find(details =>
       details.querySelector(':scope > summary > strong')?.textContent === 'Class')!
     await act(async () => { section.open = true; section.dispatchEvent(new Event('toggle')) })
-    const feats = [...section.querySelectorAll('details')].find(details =>
-      details.querySelector(':scope > summary h4')?.textContent?.startsWith('Class Features & Feats'))!
-    await act(async () => { feats.open = true; feats.dispatchEvent(new Event('toggle')) })
+    expect(section.querySelector('button[aria-label="Arcane Thesis feat"]')).not.toBeNull()
     const names = ['Improved Familiar Attunement', 'Metamagical Experimentation', 'Spell Blending', 'Spell Substitution', 'Staff Nexus']
     for (const name of names) {
       await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Arcane Thesis feat"]')!.click())

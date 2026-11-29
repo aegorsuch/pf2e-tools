@@ -685,6 +685,9 @@ details.info > summary { cursor: pointer; font-size: 0.85em; }
 .top-bar { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
 .home-section-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-block: 1rem 0.5rem; }
 .home-section-heading h2 { margin: 0; }
+.character-filter-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.character-filter-controls > select,
+.character-filter-controls > .searchable-select { flex: 0 1 11rem; }
 .home-section-toggle {
   display: inline-flex; align-items: center; gap: 12px; padding: 0; border: 0;
   background: none; color: inherit; font: inherit; cursor: pointer; text-align: left;

@@ -10,3 +10,9 @@ export function DeleteIcon() {
     <path d="M3 6h18M8 6V4h8v2m-11 0 1 14h10l1-14M10 11v5m4-5v5" />
   </svg>
 }
+
+export function AddIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+}

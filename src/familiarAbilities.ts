@@ -376,7 +376,7 @@ export function familiarAbilityEffects(abilities: string[], level: number,
   }
 }
 
-const isSpecificFamiliar = (entry: ContentEntry) => /^specific familiar\b/i.test(String(entry.data.ability_type ?? ''))
+const isSpecificFamiliar = (entry: ContentEntry) => key(String(entry.data.ability_type ?? '')) === 'specific familiar'
 
 export function specificFamiliarRequirement(entry: ContentEntry): number {
   const text = `${entry.data.required_abilities ?? entry.data.required_number_of_abilities ?? ''} ${entry.description}`

@@ -38,12 +38,12 @@ it('renders two filter buttons even with only one available character', () => {
 it('keeps full-roster options alphabetized and allows clearing one filter without clearing the other', () => {
   const filters = { ancestry: 'Human', className: 'Ranger' }
   const onChange = vi.fn()
-  const tree = CharacterFilters({ characters, filters, onChange })
+  const tree = CharacterFilters({ characters: [...characters, character('Archer', 'elf', 'alchemist')], filters, onChange })
   const controls = Children.toArray(tree.props.children).filter((node): node is ReactElement<Parameters<typeof SearchableSelect>[0]> =>
     isValidElement<Parameters<typeof SearchableSelect>[0]>(node) && node.type === SearchableSelect)
   const [ancestry, klass] = controls
-  expect(renderToStaticMarkup(ancestry)).toContain('<option value="Dwarf">Dwarf</option><option value="Human" selected="">Human</option>')
-  expect(renderToStaticMarkup(klass)).toContain('<option value="Barbarian">Barbarian</option><option value="Ranger" selected="">Ranger</option>')
+  expect(renderToStaticMarkup(ancestry)).toContain('<option value="Dwarf">Dwarf</option><option value="elf">elf</option><option value="Human" selected="">Human</option>')
+  expect(renderToStaticMarkup(klass)).toContain('<option value="alchemist">alchemist</option><option value="Barbarian">Barbarian</option><option value="Ranger" selected="">Ranger</option>')
   ancestry.props.onChange!({ target: { value: '' } } as ChangeEvent<HTMLSelectElement>)
   expect(onChange).toHaveBeenLastCalledWith({ ancestry: '', className: 'Ranger' })
   klass.props.onChange!({ target: { value: 'Barbarian' } } as ChangeEvent<HTMLSelectElement>)

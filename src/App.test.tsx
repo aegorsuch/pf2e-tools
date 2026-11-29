@@ -139,6 +139,12 @@ it('persists collapsible home sections and filters characters by system', async 
   let root = createRoot(container)
   try {
     await act(async () => root.render(<App />))
+    const filterGroup = container.querySelector('.character-filter-controls')!
+    expect(Array.from(filterGroup.querySelectorAll(':scope > select, :scope > .searchable-select > .searchable-select-control > .feat-picker-button'))
+      .map(control => control.getAttribute('aria-label')))
+      .toEqual(['Filter characters by system', 'Filter characters by ancestry', 'Filter characters by class'])
+    expect(container.querySelector<HTMLButtonElement>('[aria-label="New character"][title="New character"] svg path'))
+      .not.toBeNull()
     const filter = container.querySelector<HTMLSelectElement>('[aria-label="Filter characters by system"]')!
     await act(async () => {
       filter.value = 'sf2e'

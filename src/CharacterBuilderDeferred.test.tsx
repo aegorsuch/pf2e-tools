@@ -647,7 +647,7 @@ it('updates equipment groups when inventory or catalog changes', async () => {
   }
 })
 
-it('updates class feat slots and progress when a blank slot is added and filled', async () => {
+it('shows class feat slots and updates them when a blank slot is added and filled', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const c: Character = {
     id: 'class-slots', systems: ['pf2e'], name: 'Test', level: 2, className: 'Ranger',
@@ -666,29 +666,17 @@ it('updates class feat slots and progress when a blank slot is added and filled'
     const section = [...container.querySelectorAll('details')].find(details =>
       details.querySelector('summary strong')?.textContent === 'Class')!
     await act(async () => { section.open = true; section.dispatchEvent(new Event('toggle')) })
-    const count = () => [...section.querySelectorAll('.character-subsection > summary h4')]
-      .find(heading => heading.textContent?.startsWith('Class Features & Feats'))?.textContent
     const initial = plannedSlots(c, catalog).filter(slot => slot.category === 'class').length
-    expect(count()).toBe(`Class Features & Feats 0/${initial}`)
-    expect(section.querySelector('[aria-label="L02 Class feat"]')).toBeNull()
+    expect(initial).toBeGreaterThan(0)
+    expect(section.querySelector('button[aria-label="L02 Class feat"]')).not.toBeNull()
+    expect(section.textContent).not.toContain('Class Features & Feats')
     const added: Character = { ...c, extraSlots: [{ category: 'class', level: 2, count: 1 }] }
     await render(added)
-    expect(count()).toBe(`Class Features & Feats 0/${initial + 1}`)
-    expect(section.querySelector('[aria-label="L02 Class feat"]')).toBeNull()
-    const feats = [...section.querySelectorAll<HTMLDetailsElement>('.character-subsection')]
-      .find(details => details.querySelector(':scope > summary h4')?.textContent?.startsWith('Class Features & Feats'))!
-    await act(async () => { feats.open = true; feats.dispatchEvent(new Event('toggle')) })
     expect(section.querySelectorAll('[aria-label="L02 Class feat"]')).toHaveLength(2)
     await render({ ...added, feats: [{ name: 'Test feat', type: 'Class Feat', level: 2, slot: 'class:2:1' }] })
-    expect(count()).toBe(`Class Features & Feats 1/${initial + 1}`)
     expect(section.textContent).toContain('Test feat')
     await render(c)
-    expect(count()).toBe(`Class Features & Feats 0/${initial}`)
-    await act(async () => { feats.open = false; feats.dispatchEvent(new Event('toggle')) })
-    await render(added)
-    expect(count()).toBe(`Class Features & Feats 0/${initial + 1}`)
-    await act(async () => { feats.open = true; feats.dispatchEvent(new Event('toggle')) })
-    expect(section.querySelectorAll('[aria-label="L02 Class feat"]')).toHaveLength(2)
+    expect(section.querySelectorAll('[aria-label="L02 Class feat"]')).toHaveLength(1)
   } finally {
     await act(async () => root.unmount())
     container.remove()

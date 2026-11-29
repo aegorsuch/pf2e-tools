@@ -860,8 +860,16 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
               {choices.map(ability => <option key={ability} value={ability}>{ABILITY_LABEL[ability]}</option>)}
             </select></label>
           })()}
-          <SearchableFeatSlots {...section} categories={['class']} title="Class Features & Feats" plannedFeatSlots={featSlots}
+          <SearchableFeatSlots {...section} categories={['class']} title="Class Features & Feats" bare plannedFeatSlots={featSlots}
             selectors={[
+              ...(c.className === 'Technomancer' && c.systems.includes('sf2e') && c.technomancerProgrammingLanguage && c.level >= 3
+                ? [{ key: 'jailbreak', level: 3, name: 'Jailbreak', control: <span className="feat-name">
+                  <strong>Jailbreak</strong>: {TECHNOMANCER_LANGUAGE_RULES[c.technomancerProgrammingLanguage].jailbreak}
+                </span> }] : []),
+              ...(c.className === 'Technomancer' && c.systems.includes('sf2e') && c.technomancerProgrammingLanguage && c.level >= 8
+                ? [{ key: 'advanced-jailbreak', level: 8, name: 'Advanced Jailbreak', control: <span className="feat-name">
+                  <strong>Advanced Jailbreak</strong>: {TECHNOMANCER_LANGUAGE_RULES[c.technomancerProgrammingLanguage].advancedJailbreak}
+                </span> }] : []),
               ...(c.className !== 'Druid' && c.className !== 'Investigator' && subclasses.length > 0 ? [{ key: 'subclass-choice', level: 1, name: subclass ? (c.className === 'Ranger' ? `${subclass.name} Edge` : subclass.name) : subclassLabel, control: <SubclassSlot c={c} entries={entries}
                 label={subclassLabel} disabled={!!selectedClassArchetype(c, entries)} selected={subclass}
                 options={subclasses.filter(entry => c.className !== 'Inventor'

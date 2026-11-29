@@ -103,17 +103,31 @@ it('tracks ServoShell minibot HP, Refocus repair, and auto-scaled minibot type',
   const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
   const tree = () => ServoShellMinibot({ c, entries: [commercial, advanced], save })
   expect(renderToStaticMarkup(tree())).toContain('4 / 14')
-  expect(renderToStaticMarkup(<MinionsSummary c={c} entries={[commercial, advanced]} />)).toContain('Personal Minibot')
+  expect(renderToStaticMarkup(<MinionsSummary c={c} entries={[commercial, advanced]} />)).toContain('Minibot')
 
-  findInput(tree(), 'Personal Minibot current HP')!({ target: { value: '6' } })
-  findButton(tree(), 'Repair Personal Minibot during Refocus')!()
+  findInput(tree(), 'Minibot current HP')!({ target: { value: '6' } })
+  findButton(tree(), 'Repair Minibot during Refocus')!()
   expect(c.servoShellMinibot?.currentHp).toBe(14)
 
-  findSelect(tree(), 'Personal Minibot type')!({ target: { value: 'Camera Minibot' } })
+  findInput(tree(), 'Minibot name')!({ target: { value: 'Bellbot' } })
+  expect(c.servoShellMinibot?.name).toBe('Bellbot')
+  expect(renderToStaticMarkup(<MinionsSummary c={c} entries={[commercial, advanced]} />)).toContain('Bellbot')
+  expect(renderToStaticMarkup(tree())).toContain('<h4>Bellbot</h4>')
+  findSelect(tree(), 'Bellbot model')!({ target: { value: 'Camera Minibot' } })
   expect(c.servoShellMinibot?.type).toBe('Camera Minibot')
   expect(renderToStaticMarkup(tree())).toContain('Advanced Camera Minibot')
   c = { ...c, level: 2 }
   expect(renderToStaticMarkup(tree())).toContain('Commercial Camera Minibot')
+})
+
+it('sorts the minibot section after familiars regardless of its chosen name', () => {
+  const c: Character = { id: 'named-servoshell', systems: ['sf2e'], name: 'Test', level: 5, className: 'Technomancer',
+    technomancerProgrammingLanguage: 'ServoShell', feats: [{ name: 'Familiar', type: 'Class Feat', level: 1 }],
+    familiar: { abilities: [] }, servoShellMinibot: { name: 'Bellbot' },
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const markup = renderToStaticMarkup(<MinionsContent c={c} entries={[]} save={() => {}} />)
+  expect(markup.indexOf('data-minion-name="Familiar"')).toBeLessThan(markup.indexOf('data-minion-name="Minibot"'))
 })
 
 it('rolls animal companion attack and damage and marks the selected mount', () => {

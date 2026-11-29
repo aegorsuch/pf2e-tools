@@ -15,7 +15,7 @@ export function CharacterFilters({ characters, entries = [], filters, onChange }
 }) {
   return <>{(['ancestry', 'className'] as const).map(field => {
     const options = [...new Set([...characters.map(character => character[field]), filters[field]]
-      .filter((value): value is string => !!value))].sort((a, b) => a.localeCompare(b))
+      .filter((value): value is string => !!value))].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
     const label = field === 'ancestry' ? 'ancestry' : 'class'
     const systems = (name: string): GameSystem[] => {
       const classes = entries.filter(entry => entry.kind === 'class' && entry.name === name && !entry.deleted)

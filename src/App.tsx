@@ -5,7 +5,7 @@ import type { User } from '@supabase/supabase-js'
 import { db, ensureSupplementalContent, newId, removeEntry, saveEntry } from './db'
 import { characterDeityLores } from './backgrounds'
 import { CharacterFilters, filterCharacters, type CharacterFilterValues } from './CharacterFilters'
-import { DeleteIcon, EditIcon } from './Icons'
+import { AddIcon, DeleteIcon, EditIcon } from './Icons'
 import { confirmRemoval } from './confirmRemoval'
 import { readCatalog } from './catalogReading'
 import { onAuthChange, signInWithGitHub, signOut, startAutoSync, supabase } from './sync'
@@ -343,9 +343,13 @@ export default function App() {
       <div className="home-section-heading">
         <h2><button type="button" className="home-section-toggle" aria-expanded={homeSections.characters}
           aria-controls="home-characters" onClick={() => setHomeSection('characters', !homeSections.characters)}>Characters</button></h2>
-        <button type="button" onClick={newCharacter}>New character</button>
-        <GearSystemFilter label="Filter characters by system" allLabel="All Systems" value={characterSystem} onChange={setCharacterSystem} />
-        <CharacterFilters characters={characters ?? []} entries={entries ?? NO_ENTRIES} filters={characterFilters} onChange={setCharacterFilters} />
+        <button type="button" className="icon-button" title="New character" aria-label="New character" onClick={newCharacter}>
+          <AddIcon />
+        </button>
+        <div className="character-filter-controls">
+          <GearSystemFilter label="Filter characters by system" allLabel="All Systems" value={characterSystem} onChange={setCharacterSystem} />
+          <CharacterFilters characters={characters ?? []} entries={entries ?? NO_ENTRIES} filters={characterFilters} onChange={setCharacterFilters} />
+        </div>
       </div>
       <div id="home-characters" hidden={!homeSections.characters}>
       {characters && (characterFilters.ancestry || characterFilters.className || characterSystem !== 'both') && !sortedCharacters.length

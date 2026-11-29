@@ -264,6 +264,19 @@ it('offers specific familiars by required abilities, reduced by Improved Familia
     .toEqual(['Flier'])
 })
 
+it('does not list a specific familiar’s granted actions as specific familiars', () => {
+  const familiar = { ...ability('Faerie Dragon', 'Required Number of Abilities 3'),
+    data: { ability_type: 'Specific Familiar' } }
+  const breathWeapon = { ...ability('Breath Weapon', 'The faerie dragon breathes euphoric gas.'),
+    data: { ability_type: 'Specific Familiar - Faerie Dragon' } }
+  const boundToMortal = { ...ability('Bound to Mortal', 'Your familiar gains unique benefits from its bond to you.'),
+    data: { ability_type: 'Specific Familiar - Spirit Guide' } }
+  const options = specificFamiliarOptions(character, [familiar, breathWeapon, boundToMortal])
+  expect(options.map(option => option.entry.name)).toContain('Faerie Dragon')
+  expect(options.map(option => option.entry.name)).not.toContain('Breath Weapon')
+  expect(options.map(option => option.entry.name)).not.toContain('Bound to Mortal')
+})
+
 it('applies granted abilities of the selected specific familiar without using daily slots', () => {
   const wyrm = { ...ability('Calligraphy Wyrm', 'Required Number of Abilities 2\nGranted Abilities darkvision, flier, manual dexterity, scent, skilled (arcana, society), speech\nInk Spray'),
     data: { ability_type: 'Specific Familiar' } }

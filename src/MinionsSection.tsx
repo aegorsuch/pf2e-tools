@@ -458,8 +458,10 @@ function companionStrikeDamage(expression: string) {
 }
 
 function SortedMinionSections({ children }: { children: ReactNode }) {
-  const name = (child: ReactNode) => {
+  const name = (child: ReactNode): string => {
     if (!isValidElement<Record<string, unknown>>(child)) return ''
+    if (child.type === Fragment) return Children.toArray(child.props.children as ReactNode).map(name).find(Boolean) ?? ''
+    if (child.type === ServoShellMinibot) return 'Minibot'
     if (child.type === SummonedCreature) return `Summoned ${child.props.displayName ?? child.props.name}`
     if (child.type === SummonedFiendCard) return `Summoned ${(child.props.fiend as SummonedFiend).name}`
     return String(child.props['data-minion-name'] ?? '')
@@ -612,7 +614,7 @@ export function MinionsSummary({ c, entries = [] }: Pick<SectionProps, 'c'> & Pa
     <span>{[...companions.map((_, index) => companionTitle(c, index)),
       ...(c.systems.includes('sf2e') && mechanicExocortexes(c).includes('Drone') ? ['Drone'] : []),
       ...(c.systems.includes('sf2e') && mechanicExocortexes(c).includes('Turret') ? [turretName(c)] : []),
-      ...(servoShell ? ['Personal Minibot'] : []),
+      ...(servoShell ? [c.servoShellMinibot?.name?.trim() || 'Minibot'] : []),
       ...(familiarState ? [`${familiarName} (${familiarState.selectedCount}/${familiarState.totalCount})`] : []),
       ...(waspState ? [`Wasp Familiar (${waspState.selectedCount}/${waspState.totalCount})`] : []),
       ...(pet && !combinedFamiliars ? [seaFriend ? aquaticFamiliar
@@ -641,19 +643,24 @@ export function MinionsSection(props: SectionProps) {
 
 export function ServoShellMinibot({ c, entries, save }: SectionProps) {
   const state = c.servoShellMinibot ?? {}
+  const name = state.name?.trim() || 'Minibot'
   const types = minibotTypes(entries)
   const minibot = scaledMinibot(entries, state.type, c.level)
   const maxHp = servoShellMinibotMaxHp(c.level)
   const currentHp = Math.max(0, Math.min(maxHp, Math.floor(state.currentHp ?? maxHp)))
-  return <details className="character-subsection" data-minion-name="Personal Minibot" open>
-    <summary><h4>Personal Minibot</h4></summary>
+  return <details className="character-subsection" data-minion-name="Minibot" open>
+    <summary><h4>{name}</h4></summary>
     <div className="gear-traits"><span>Tech Minion</span></div>
+    <label>Name{' '}
+      <input type="text" aria-label="Minibot name" value={state.name ?? 'Minibot'}
+        onChange={event => save({ servoShellMinibot: { ...state, name: event.target.value || undefined } })} />
+    </label>
     <section className="companion-actions">
       <h5>Defenses</h5>
       <div className="gear-stats"><span><small>Hit Points</small><b>{currentHp} / {maxHp}</b></span></div>
       <div className="row">
         <label>Current HP{' '}
-          <input type="number" aria-label="Personal Minibot current HP" min={0} max={maxHp} step={1} value={currentHp}
+          <input type="number" aria-label={`${name} current HP`} min={0} max={maxHp} step={1} value={currentHp}
             onChange={event => {
               const value = Number(event.target.value)
               if (!Number.isFinite(value)) return
@@ -661,11 +668,11 @@ export function ServoShellMinibot({ c, entries, save }: SectionProps) {
                 ...(value <= 0 ? { summoned: false } : {}) } })
             }} />
         </label>
-        <button type="button" aria-label="Repair Personal Minibot during Refocus" disabled={currentHp >= maxHp}
+        <button type="button" aria-label={`Repair ${name} during Refocus`} disabled={currentHp >= maxHp}
           onClick={() => save({ servoShellMinibot: { ...state, currentHp: maxHp } })}>Repair during Refocus</button>
       </div>
     </section>
-    <SearchableSelect aria-label="Personal Minibot type" value={state.type ?? ''}
+    <SearchableSelect aria-label={`${name} model`} value={state.type ?? ''}
       onChange={event => save({ servoShellMinibot: { ...state, type: event.target.value || undefined } })}>
       <option value="">* Choose minibot</option>
       {types.map(type => <option key={type}>{type}</option>)}

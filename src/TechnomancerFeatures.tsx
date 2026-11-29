@@ -6,8 +6,8 @@ export function TechnomancerFeatures({ c }: SectionProps) {
   const language = c.technomancerProgrammingLanguage
   const rules = language ? TECHNOMANCER_LANGUAGE_RULES[language] : undefined
   return <>
-    {rules && <details className="character-subsection">
-      <summary>{language} programming language benefits</summary>
+    {rules && <section className="character-subsection">
+      <h4>{language} programming language benefits</h4>
       <p><strong>Overclock gear:</strong> {rules.gear}</p>
       <p><strong>Spell cache:</strong> {rules.spellCache.map((spell, index) => `${index + 1}: ${spell}`).join('; ')}</p>
       <p><strong>Initial magic hack:</strong> {rules.initialHack}</p>
@@ -19,6 +19,6 @@ export function TechnomancerFeatures({ c }: SectionProps) {
       <p><strong>Overclock pulse:</strong> {rules.overclockPulse}</p>
       <p><strong>Jailbreak (level 3):</strong> {rules.jailbreak}</p>
       <p><strong>Advanced Jailbreak (level 8):</strong> {rules.advancedJailbreak}</p>
-    </details>}
+    </section>}
   </>
 }
