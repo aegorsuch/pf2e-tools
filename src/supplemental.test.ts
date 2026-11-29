@@ -67,6 +67,54 @@ it('offers the copied Opening Stance as a Ranger homebrew feat at level 14', () 
   expect(eligibleFeats(entries, { ...ranger, className: 'Fighter' }, slot)).not.toContain(copy)
 })
 
+it('provides missing familiar feats without duplicating class equivalents', () => {
+  const classFeat = (name: string, system: 'pf2e' | 'sf2e', className: string, level: number): ContentEntry => ({
+    id: `${system}:${className}:${name}`, systems: [system], kind: 'feat', source: 'official', name, level,
+    traits: [className], description: '', data: {}, effects: [], updatedAt: 0,
+  })
+  const official = [
+    ...['Animist', 'Druid', 'Magus', 'Sorcerer', 'Thaumaturge', 'Witch', 'Wizard']
+      .map(className => classFeat('Enhanced Familiar', 'pf2e', className, 2)),
+    ...['Witch', 'Thaumaturge'].map(className => classFeat('Incredible Familiar', 'pf2e', className, 8)),
+    classFeat('Incredible Familiar (Animist)', 'pf2e', 'Animist', 10),
+    classFeat('Improved Familiar (Witch)', 'pf2e', 'Witch', 4),
+    classFeat('Enhanced Familiar', 'sf2e', 'Technomancer', 2),
+    classFeat('Incredible Familiar', 'sf2e', 'Technomancer', 8),
+  ]
+  const copies = homebrewCharacterOptions(official).filter(entry =>
+    ['Enhanced Familiar', 'Improved Familiar', 'Incredible Familiar'].includes(entry.name))
+  expect(copies.filter(entry => entry.name === 'Enhanced Familiar')).toEqual([])
+  expect(copies.find(entry => entry.name === 'Improved Familiar' && entry.systems.includes('pf2e'))?.traits)
+    .toEqual(['Animist', 'Druid', 'Magus', 'Sorcerer', 'Thaumaturge', 'Wizard'])
+  expect(copies.find(entry => entry.name === 'Improved Familiar' && entry.systems.includes('sf2e'))?.traits)
+    .toEqual(['Technomancer'])
+  expect(copies.find(entry => entry.name === 'Incredible Familiar')?.traits)
+    .toEqual(['Druid', 'Magus', 'Sorcerer', 'Wizard'])
+  const technomancer: Character = { ...base, systems: ['sf2e'], className: 'Technomancer', level: 8,
+    feats: [{ name: 'Familiar', type: 'Class Feat', level: 1 }, { name: 'Enhanced Familiar', type: 'Class Feat', level: 2 }] }
+  const improved = copies.find(entry => entry.name === 'Improved Familiar' && entry.systems.includes('sf2e'))!
+  expect(eligibleFeats([...official, ...copies], technomancer,
+    { category: 'class', level: 4, key: 'class:4:0' })).toContain(improved)
+  expect(eligibleFeats([...official, ...copies], { ...technomancer, feats: [] },
+    { category: 'class', level: 4, key: 'class:4:0' })).not.toContain(improved)
+})
+
+it('creates SLARP Plasma Caster grades with the specific weapon upgrade family', () => {
+  const slarp: ContentEntry = { id: 'slarp', systems: ['sf2e'], kind: 'item', source: 'official', name: 'Slarp',
+    level: 0, traits: [], description: '', data: { price: 2500 }, effects: [], updatedAt: 0 }
+  const advanced: ContentEntry = { id: 'advanced-caster', systems: ['sf2e'], kind: 'weapon', source: 'official',
+    name: 'Advanced Plasma Caster', level: 4, traits: ['Tech', 'Boost d10'], description: '',
+    data: { price: 10000, hands: 2, weapon_category: 'Martial', weapon_type: 'Ranged', damage: '2d8 F',
+      range: 60, reload: 1, upgrade_slots: 2 }, effects: [], updatedAt: 0 }
+  const slarpCaster = homebrewWeapons([slarp, advanced]).find(entry => entry.name === 'SLARP Plasma Caster')
+  expect(slarpCaster).toMatchObject({
+    id: 'homebrew:slarp-plasma-caster', source: 'homebrew', level: 4,
+    traits: expect.arrayContaining(['Professional (Geology Lore or Physical Science Lore)', 'Razing']),
+    data: { item_subcategory: 'Specific Weapons', weapon_grade_family: 'homebrew:slarp-plasma-caster',
+      hands: 2, upgrade_slots: 4, professional_skills: 'Geology Lore;Physical Science Lore' },
+  })
+})
+
 it('marks homebrew Watch Initiate feats rare', () => {
   const entries = homebrewCharacterOptions([])
   for (const name of ['Blackwatch Initiate', 'Greywatch Initiate', 'Magewatch Initiate', 'Palewatch Initiate']) {

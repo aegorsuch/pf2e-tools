@@ -16,6 +16,76 @@ const base: Character = {
   feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
 
+it('applies Ijtikri movement, mantle, and heritage benefits', () => {
+  const catalog = mapAonHits(hits.filter(hit => hit._source?.name === 'Ijtikri'
+    && hit._source?.category === 'ancestry'
+    || hit._source?.category === 'heritage' && /Ijtikri$/.test(String(hit._source.name))
+    || hit._source?.name === 'Swimming Specialist' && Array.isArray(hit._source.trait)
+      && hit._source.trait.includes('Ijtikri')), 'sf2e')
+  const ijtikri: Character = { ...base, ancestry: 'Ijtikri', level: 1 }
+  const specialist = catalog.find(entry => entry.name === 'Swimming Specialist')!
+
+  expect(speed(ijtikri, catalog)).toBe(25)
+  expect(movementSpeeds(ijtikri, catalog)).toContainEqual({ name: 'Swim', feet: 10, source: 'Ijtikri' })
+  expect(resistances(ijtikri, catalog)).toContainEqual({ damage: 'Precision', value: 1, source: 'Mantle' })
+  expect(senses(ijtikri, catalog)).toContainEqual({ value: 'Darkvision', source: 'Ijtikri' })
+  const countershade = { ...ijtikri, heritage: 'Countershade Crest Ijtikri' }
+  expect(movementSpeeds(countershade, catalog)).toContainEqual({ name: 'Swim', feet: 20, source: 'Countershade Crest Ijtikri' })
+  const swimmer = { ...countershade, feats: [{ name: specialist.name, type: 'Ancestry Feat', level: 1, sourceId: specialist.id }] }
+  expect(movementSpeeds(swimmer, catalog)).toContainEqual({ name: 'Swim', feet: 25, source: 'Swimming Specialist' })
+  expect(maxHp({ ...ijtikri, heritage: 'Mottled Hide Ijtikri' }, catalog) - maxHp(ijtikri, catalog)).toBe(2)
+  expect(automaticFeatGrants({ ...ijtikri, heritage: 'Mottled Hide Ijtikri' }, catalog))
+    .toContainEqual({ name: 'Diehard', source: 'Mottled Hide Ijtikri', level: 1 })
+  expect(automaticFeatGrants({ ...ijtikri, heritage: 'Crystal Crown Ijtikri' }, catalog))
+    .toContainEqual({ name: 'Additional Lore', source: 'Crystal Crown Ijtikri', level: 1 })
+  expect(automaticFeatGrants({ ...ijtikri, heritage: 'Shrouded Mantle Ijtikri' }, catalog))
+    .toContainEqual({ name: 'Terrain Stalker', source: 'Shrouded Mantle Ijtikri', level: 1 })
+  expect(ranksAt({ ...ijtikri, heritage: 'Brilliant Mien Ijtikri' }, catalog).Intimidation).toBe(1)
+  expect(ranksAt({ ...ijtikri, heritage: 'Shrouded Mantle Ijtikri' }, catalog).Stealth).toBe(1)
+  const veteran: Character = { ...ijtikri, level: 8, feats: [{ name: 'Adopted Overlords', type: 'Ancestry Feat', level: 5 }] }
+  expect(resistances(veteran, catalog)).toContainEqual({ damage: 'Precision', value: 6, source: 'Mantle, Adopted Overlords' })
+  expect(automaticFeatGrants(veteran, catalog)).toContainEqual({
+    name: 'Adopted Ancestry', choice: 'Vesk', source: 'Adopted Overlords', level: 5,
+  })
+  expect(plannedSlots(veteran, catalog)).toContainEqual(expect.objectContaining({
+    key: 'ancestry:1:adopted-overlords', category: 'ancestry', maxFeatLevel: 1, grantedAncestry: 'Vesk',
+  }))
+  const future = { ...veteran, level: 4 }
+  expect(plannedSlots(future, catalog).some(slot => slot.grantedBy === 'Adopted Overlords')).toBe(false)
+  expect(automaticFeatGrants(future, catalog).some(feat => feat.source === 'Adopted Overlords')).toBe(false)
+  const choices: ContentEntry[] = [
+    { id: 'test:vesk', name: 'Vesk Test', kind: 'feat', systems: ['sf2e'], source: 'official', level: 1,
+      traits: ['Vesk'], description: '', data: {}, effects: [], updatedAt: 0 },
+    { id: 'test:ijtikri', name: 'Ijtikri Test', kind: 'feat', systems: ['sf2e'], source: 'official', level: 1,
+      traits: ['Ijtikri'], description: '', data: {}, effects: [], updatedAt: 0 },
+  ]
+  const grantedSlot = plannedSlots(veteran, catalog).find(slot => slot.grantedBy === 'Adopted Overlords')!
+  expect(eligibleFeats(choices, veteran, grantedSlot).map(feat => feat.name)).toEqual(['Vesk Test'])
+  const regularSlot = plannedSlots(veteran, catalog).find(slot => slot.key === 'ancestry:5:0')!
+  expect(eligibleFeats(choices, veteran, regularSlot).map(feat => feat.name)).toEqual(expect.arrayContaining(['Vesk Test', 'Ijtikri Test']))
+  expect(movementSpeeds({ ...ijtikri, systems: ['pf2e'] }, catalog).some(move => move.name === 'Swim')).toBe(false)
+})
+
+it('provides Shell Magic primal cantrip choices and Shearing Beak', () => {
+  const catalog = mapAonHits(hits.filter(hit => ['Shell Magic', 'Shearing Beak'].includes(String(hit._source?.name))), 'sf2e')
+  catalog.push({ id: 'test:spout', name: 'Spout', kind: 'spell', systems: ['sf2e'], source: 'official', level: 1,
+    traits: ['Cantrip'], description: '', data: { tradition: 'primal' }, effects: [], updatedAt: 0 })
+  const shell = catalog.find(entry => entry.kind === 'feat' && entry.name === 'Shell Magic')!
+  const beak = catalog.find(entry => entry.kind === 'feat' && entry.name === 'Shearing Beak')!
+  const ijtikri: Character = { ...base, ancestry: 'Ijtikri', level: 5, feats: [
+    { name: shell.name, type: 'Ancestry Feat', level: 1, sourceId: shell.id, choice: 'Spout' },
+    { name: beak.name, type: 'Ancestry Feat', level: 1, sourceId: beak.id },
+  ] }
+  expect(featSpellOptions(ijtikri, catalog, ijtikri.feats[0])?.map(spell => spell.name)).toContain('Spout')
+  expect(grantedFeatSpells(ijtikri, catalog)).toContainEqual(expect.objectContaining({
+    source: 'Shell Magic', rank: 3, entry: expect.objectContaining({ name: 'Spout' }),
+    rule: expect.objectContaining({ kind: 'innate', tradition: 'primal', frequency: 'at will' }),
+  }))
+  const attack = ownedWeapons(ijtikri, catalog).find(weapon => weapon.name === 'Beak')!
+  expect(weaponAttack(ijtikri, catalog, attack)).toMatchObject({ damage: '2d8 slashing',
+    traits: expect.arrayContaining(['Backstabber', 'Grapple', 'Razing', 'Unarmed']) })
+})
+
 it.each(['Battleglove', 'Crimson Claw', 'Pulse Gauntlet', 'Gauntlet'])(
   'does not transfer Hydraulic Pistons Boost to %s', name => {
     const weapons = mapAonHits(hits.filter(hit => new RegExp(`^(?:(?:Commercial|Tactical|Advanced|Superior|Elite|Ultimate|Paragon) )?${name}$`, 'i')

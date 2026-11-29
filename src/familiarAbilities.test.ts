@@ -23,7 +23,9 @@ it('excludes pet abilities while retaining familiar and master abilities', () =>
   const petFlier = { ...flier, id: 'pet:flier', data: { ability_type: 'Pet' } }
   const petOnly = { ...ability('Pet Only', ''), data: { ability_type: 'Pet' } }
   const battery = { ...ability('Spell Battery', ''), data: { ability_type: 'Master' } }
-  expect(familiarAbilityEntries([petFlier, battery, petOnly, flier], character)).toEqual([flier, battery])
+  const entries = familiarAbilityEntries([petFlier, battery, petOnly, flier], character)
+  expect(entries).toEqual(expect.arrayContaining([flier, battery]))
+  expect(entries).not.toEqual(expect.arrayContaining([petFlier, petOnly]))
 })
 
 it('derives familiar HP, movement, senses, resistance, and skilled modifiers from selected abilities', () => {
@@ -287,6 +289,49 @@ it('offers Robot Familiar as a homebrew copy of Clockwork Familiar mechanics', (
       ability_type: 'Specific Familiar', required_abilities: 3, granted_abilities: 'Darkvision',
     } },
   })
+  const abilities = familiarAbilityEntries([], wizard).filter(entry => entry.data.ability_type === 'Specific Familiar - Robot Familiar')
+  expect(abilities.map(entry => entry.name)).toEqual(expect.arrayContaining([
+    'Construct Body', 'Electricity Vulnerability', 'Power Core', 'Smoke Screen', 'Standby Mode',
+  ]))
+  expect(abilities).toHaveLength(5)
+  expect(abilities.find(entry => entry.name === 'Smoke Screen')?.data.actions).toBe('Single Action')
+  const technomancer: Character = { ...wizard, systems: ['sf2e'], className: 'Technomancer' }
+  expect(specificFamiliarOptions(technomancer, []).map(option => option.entry.name)).toContain('Robot Familiar')
+  expect(familiarAbilityEntries([], technomancer).filter(entry => entry.data.ability_type === 'Specific Familiar - Robot Familiar')).toHaveLength(5)
+  expect(abilities.find(entry => entry.name === 'Standby Mode')?.data.actions).toBe('Two Actions')
+})
+
+it('offers a Starfinder Data Wyrm with Calligraphy Wyrm-style abilities', () => {
+  const technomancer: Character = { ...character, systems: ['sf2e'], className: 'Technomancer',
+    feats: [
+      { name: 'Familiar', type: 'Class Feat', level: 1 },
+      { name: 'Enhanced Familiar', type: 'Class Feat', level: 2 },
+      { name: 'Incredible Familiar', type: 'Class Feat', level: 8 },
+    ] }
+  const dataWyrm = specificFamiliarOptions(technomancer, []).find(option => option.entry.name === 'Data Wyrm')
+  expect(dataWyrm).toMatchObject({
+    required: 6,
+    available: true,
+    entry: { source: 'homebrew', traits: ['Tech'], data: {
+      ability_type: 'Specific Familiar', required_abilities: 6,
+      granted_abilities: 'Darkvision, Flier, Manual Dexterity, Scent, Skilled (Arcana, Society), Speech',
+    } },
+  })
+  const abilities = familiarAbilityEntries([], technomancer)
+    .filter(entry => entry.data.ability_type === 'Specific Familiar - Data Wyrm')
+  expect(abilities.map(entry => entry.name)).toEqual(['Data Stylus', 'Glyph Burst'])
+  const glyphBurst = abilities.find(entry => entry.name === 'Glyph Burst')
+  expect(glyphBurst).toMatchObject({ traits: ['Arcane'], data: { actions: 'Single Action', frequency: 'once per 10 minutes' } })
+})
+
+it('applies class-specific Improved and Incredible Familiar equivalents', () => {
+  const specific = { ...ability('Imp', 'Required Number of Abilities 6'), data: { ability_type: 'Specific Familiar' } }
+  const witch: Character = { ...character, className: 'Witch',
+    feats: [{ name: 'Improved Familiar (Witch)', type: 'Class Feat', level: 4 }] }
+  expect(specificFamiliarOptions(witch, [specific]).find(option => option.entry.name === 'Imp')?.required).toBe(4)
+  const animist: Character = { ...character, className: 'Animist', level: 10,
+    feats: [{ name: 'Incredible Familiar (Animist)', type: 'Class Feat', level: 10 }] }
+  expect(familiarSelection(animist).dailyAbilityLimit).toBe(6)
 })
 
 it('applies granted abilities of the selected specific familiar without using daily slots', () => {

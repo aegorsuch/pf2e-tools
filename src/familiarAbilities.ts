@@ -1,5 +1,5 @@
 import type { Character, ContentEntry } from './types'
-import { activeFeatsNamed, classSpellcasting, classSpellSlots, selectedSubclass } from './builder'
+import { activeFeatsNamed, classSpellcasting, classSpellSlots, featTakenLevel, selectedSubclass } from './builder'
 import { attunementFamiliarAbilities, hasArcaneThesis } from './arcaneTheses'
 import { hasDivineIntercession } from './divineIntercessions'
 import { contentAccessGranted } from './featAccess'
@@ -14,7 +14,24 @@ export const FAMILIAR_SKILLS = [
 export const SQUOX_TRICKS_DESCRIPTION = 'A squox can Disarm or Trip with its tail using Acrobatics instead of Athletics, without a free hand. ' +
   'Against an off-guard target, it can attempt either maneuver against creatures up to two sizes larger and gains a +2 circumstance bonus.'
 
+type FamiliarAbilityDefinition = { name: string; description: string; actions?: string; frequency?: string; traits?: string[] }
+
+const ROBOT_FAMILIAR_ABILITIES: FamiliarAbilityDefinition[] = [
+  { name: 'Power Core', description: 'Spend 1 minute winding the robot with its owner-only key to keep it operational for 24 hours. When its power runs out, it becomes unaware and cannot act until rewound. Abilities that consume operational time cannot use more time than remains, and the robot shuts down at 0 hours.' },
+  { name: 'Construct Body', description: 'The robot is immune to bleed, death effects, disease, doomed, drained, fatigued, healing, nonlethal attacks, paralyzed, poison, sickened, and unconscious effects. It regains Hit Points only through Repair or other item-repair methods. At 0 Hit Points, it is destroyed.' },
+  { name: 'Electricity Vulnerability', description: "The robot has weakness to electricity damage equal to its owner's level." },
+  { name: 'Smoke Screen', description: 'The robot vents a cloud into its space, gaining a +1 circumstance bonus to Stealth checks. Creatures in the space are concealed for 1 round, but cannot use this concealment to Hide or Sneak. This uses 1 hour of operational time.', actions: 'Single Action' },
+  { name: 'Standby Mode', description: 'The robot enters standby, pausing its operational-time consumption. It can sense its surroundings with a -2 Perception penalty but cannot act. When commanded, it uses this action again to resume operation.', actions: 'Two Actions' },
+]
+const DATA_WYRM_ABILITIES: FamiliarAbilityDefinition[] = [
+  { name: 'Data Stylus', description: 'The wyrm can record or inscribe legible notes with its precision claws, without needing a separate writing tool.' },
+  { name: 'Glyph Burst', description: 'Once per 10 minutes, the wyrm projects flickering sigils in a 10-foot cone. Creatures in the area attempt a Reflex save against the higher of your spell DC or class DC. Critical Success: unaffected. Success: an invisible creature becomes concealed for 2 rounds. Failure: as success, but for 1 minute. Critical Failure: as success, but for 10 minutes; the creature is also blinded for 1 round or until it clears the display with an Interact action.',
+    actions: 'Single Action', frequency: 'once per 10 minutes', traits: ['Arcane'] },
+]
+
 const key = (name: string) => name.trim().toLocaleLowerCase()
+const hasFamiliarFeat = (c: Character, name: string) => c.feats.some(feat =>
+  (feat.name === name || feat.name.startsWith(`${name} (`)) && featTakenLevel(feat) <= c.level)
 
 export const GLYPH_FAMILIAR_ABILITIES = ['Construct', 'Flier', 'Tough']
 
@@ -52,7 +69,7 @@ export function familiarSelection(c: Character) {
     ? activeFeatsNamed(c, 'Enhanced Undead Familiar').length
       ? c.level >= 10 && activeFeatsNamed(c, 'Incredible Undead Familiar').length ? 5 : 3 : 1
     : glyph ? (activeFeatsNamed(c, 'Enhanced Glyph Familiar').length ? 2 : 1)
-    : activeFeatsNamed(c, 'Incredible Familiar').length ? 6 : activeFeatsNamed(c, 'Enhanced Familiar').length ? 4 : 2)
+    : hasFamiliarFeat(c, 'Incredible Familiar') ? 6 : activeFeatsNamed(c, 'Enhanced Familiar').length ? 4 : 2)
     + witchAbilities + divineEmissary + leshySecret + attunementFamiliarAbilities(c)
   return { leshy, undeadFamiliar, crocodileFamiliar, familiar, wasp, spiritFamiliar, dailyAbilityLimit, glyph }
 }
@@ -226,8 +243,29 @@ export function familiarAbilityEntries(entries: ContentEntry[], c: Character) {
     name: 'Squox Tricks', level: 1, traits: [], description: SQUOX_TRICKS_DESCRIPTION,
     data: { ability_type: 'Specific Familiar - Squox' }, effects: [], updatedAt: 0,
   }] : []
-  return emissary.length || leshy.length || leshyForms.length || squoxTricks.length
-    ? [...base, ...emissary, ...leshy, ...leshyForms, ...squoxTricks] : base
+  const robotAbilities: ContentEntry[] = c.systems.some(system => system === 'pf2e' || system === 'sf2e') ? ROBOT_FAMILIAR_ABILITIES
+    .filter(ability => !base.some(entry => key(entry.name) === key(ability.name)
+      && key(String(entry.data.ability_type ?? '')) === 'specific familiar - robot familiar'))
+    .map(ability => ({
+      id: `homebrew:specific-familiar:robot-familiar:${key(ability.name).replace(/\s+/g, '-')}`,
+      systems: ['pf2e', 'sf2e'], kind: 'familiar', source: 'homebrew', name: ability.name, level: 1, traits: [],
+      description: ability.description,
+      data: { ability_type: 'Specific Familiar - Robot Familiar', ...(ability.actions ? { actions: ability.actions } : {}) },
+      effects: [], updatedAt: 0,
+    })) : []
+  const dataWyrmAbilities: ContentEntry[] = c.systems.includes('sf2e') ? DATA_WYRM_ABILITIES
+    .filter(ability => !base.some(entry => key(entry.name) === key(ability.name)
+      && key(String(entry.data.ability_type ?? '')) === 'specific familiar - data wyrm'))
+    .map(ability => ({
+      id: `homebrew:specific-familiar:data-wyrm:${key(ability.name).replace(/\s+/g, '-')}`,
+      systems: ['sf2e'], kind: 'familiar', source: 'homebrew', name: ability.name, level: 1, traits: ability.traits ?? [],
+      description: ability.description,
+      data: { ability_type: 'Specific Familiar - Data Wyrm', ...(ability.actions ? { actions: ability.actions } : {}),
+        ...(ability.frequency ? { frequency: ability.frequency } : {}) },
+      effects: [], updatedAt: 0,
+    })) : []
+  return emissary.length || leshy.length || leshyForms.length || squoxTricks.length || robotAbilities.length || dataWyrmAbilities.length
+    ? [...base, ...emissary, ...leshy, ...leshyForms, ...squoxTricks, ...robotAbilities, ...dataWyrmAbilities] : base
 }
 
 function baseFamiliarAbilityEntries(entries: ContentEntry[], c: Character) {
@@ -408,9 +446,16 @@ const FALLBACK_SPECIFIC_FAMILIARS: ContentEntry[] = [{
   traits: [], description: '', data: { ability_type: 'Specific Familiar', required_abilities: 1, granted_abilities: 'Scent' },
   effects: [], updatedAt: 0,
 }, {
-  id: 'homebrew:specific-familiar:robot-familiar', name: 'Robot Familiar', kind: 'familiar', systems: ['pf2e'], source: 'homebrew', level: 0,
+  id: 'homebrew:specific-familiar:robot-familiar', name: 'Robot Familiar', kind: 'familiar', systems: ['pf2e', 'sf2e'], source: 'homebrew', level: 0,
   traits: ['Robot', 'Construct'], description: 'A small mechanical companion built to serve as your familiar.',
   data: { ability_type: 'Specific Familiar', required_abilities: 3, granted_abilities: 'Darkvision' },
+  effects: [], updatedAt: 0,
+}, {
+  id: 'homebrew:specific-familiar:data-wyrm', name: 'Data Wyrm', kind: 'familiar', systems: ['sf2e'], source: 'homebrew', level: 0,
+  traits: ['Tech'],
+  description: 'A curious digital dragon that collects star charts, encrypted records, and technical lore. It communicates through chirps and animated glyphs, and projects its notes as readable light.',
+  data: { ability_type: 'Specific Familiar', required_abilities: 6,
+    granted_abilities: 'Darkvision, Flier, Manual Dexterity, Scent, Skilled (Arcana, Society), Speech' },
   effects: [], updatedAt: 0,
 }, {
   id: 'homebrew:specific-familiar:squox', name: 'Squox', kind: 'familiar', systems: ['sf2e'], source: 'homebrew', level: 0,
@@ -421,7 +466,7 @@ const FALLBACK_SPECIFIC_FAMILIARS: ContentEntry[] = [{
 }]
 
 export function specificFamiliarOptions(c: Character, entries: ContentEntry[]) {
-  const reduction = activeFeatsNamed(c, 'Improved Familiar').length ? 2 : 0
+  const reduction = hasFamiliarFeat(c, 'Improved Familiar') ? 2 : 0
   const state = familiarSelection(c)
   const abilities = familiarAbilityCapacity(c, entries).selectableAbilityLimit - Number(activeFeatsNamed(c, 'Divine Emissary').length > 0)
     - Number(state.leshy && activeFeatsNamed(c, 'Leshy Familiar Secrets').length > 0)

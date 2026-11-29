@@ -92,7 +92,8 @@ export function ancestryFeatTraits(c: Character) {
   return [c.ancestry, c.heritage, ...(c.heritage?.trim().toLowerCase() === 'dromaar' ? ['Orc'] : []),
     ...(c.systems.includes('pf2e') && ['aiuvarin', 'half-elf'].includes(c.heritage?.trim().toLowerCase() ?? '') ? ['Elf'] : []),
     ...(cyborg ? ['Cyborg'] : []), ...active.filter(feat => feat.name === 'Adopted Ancestry').map(feat => feat.choice),
-    ...(c.systems.includes('pf2e') && active.some(feat => feat.name === 'Orc Kinship') ? ['Orc'] : [])]
+    ...(c.systems.includes('pf2e') && active.some(feat => feat.name === 'Orc Kinship') ? ['Orc'] : []),
+    ...(c.systems.includes('sf2e') && active.some(feat => feat.name === 'Adopted Overlords') ? ['Vesk'] : [])]
     .filter((name): name is string => !!name).map(name => name.trim().toLowerCase())
 }
 

@@ -654,7 +654,8 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
         || SOLDIER_FEATURES.has(feature) && facts.className === 'Soldier'), text)
     }
     const reference = name.replace(/ (?:class feature|feat|heritage|ancestry)$/, '')
-    const references = reference === 'attack of opportunity' ? [reference, 'reactive strike']
+    const references = reference === 'overclock gear' && facts.className === 'Technomancer' ? ['overclock']
+      : reference === 'attack of opportunity' ? [reference, 'reactive strike']
       : reference === 'reactive strike' ? [reference, 'attack of opportunity']
       : reference === 'sentinel dedication' && ['steel skin', 'armored rebuff', 'mighty bulwark'].some(feat => trail.has(feat))
         ? [reference, 'stalwart defender dedication']

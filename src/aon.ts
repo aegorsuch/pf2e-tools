@@ -59,7 +59,7 @@ function heritageSkillGrant(text: string) {
   const skills = ['Acrobatics', 'Arcana', 'Athletics', 'Crafting', 'Deception', 'Diplomacy', 'Intimidation',
     'Medicine', 'Nature', 'Occultism', 'Performance', 'Religion', 'Society', 'Stealth', 'Survival',
     'Thievery', 'Computers', 'Piloting']
-  const match = new RegExp(`\\byou\\s+(?:also\\s+)?(?:become|are)\\s+trained\\s+in\\s+(${skills.join('|')})(\\s+Lore)?\\b`, 'i')
+  const match = new RegExp(`\\b(?:you\\s+(?:also\\s+)?(?:become|are)|you['’]re)\\s+trained\\s+in\\s+(${skills.join('|')})(\\s+Lore)?\\b`, 'i')
     .exec(text)
   const skill = match && skills.find(name => name.toLowerCase() === match[1].toLowerCase())
   return skill ? `${skill}${match?.[2] ? ' Lore' : ''}` : undefined
@@ -181,20 +181,23 @@ function featAttackEntries(feat: ContentEntry, markdown: string): ContentEntry[]
       updatedAt: feat.updatedAt,
     })
   }
-  for (const sentence of sentences) {
+  for (const [index, sentence] of sentences.entries()) {
     const match = /\b(?:you\s+)?(?:gain|gains|grants?|granted)\s+(?:a|an)\s+([a-z][a-z -]*?)\s+(?:(ranged|melee)\s+)?unarmed attack\b/i.exec(sentence)
     if (!match || /\b(?:if|when|while|unless)\b/i.test(sentence)) continue
     const damage = new RegExp(`\\bdeals?\\s+(\\d+d\\d+)\\s+(${damageTypes})(?:\\s+damage)?\\b`, 'i').exec(sentence)
       ?? new RegExp(`\\b(\\d+d\\d+)\\s+(${damageTypes})\\s+damage\\b`, 'i').exec(sentence)
     if (!damage) continue
     const attackName = match[1].trim()
-    const group = /\bin the ([a-z -]+?) (?:weapon )?group\b/i.exec(sentence)?.[1] ?? 'Brawling'
-    const traitMatch = /\b(?:has|have)\s+(?:the\s+)?([^.]+?)\s+traits?\b/i.exec(sentence)?.[1]
-      ?? /\band\s+has\s+(?:the\s+)?([^.]+?)(?:\s+traits?)\b/i.exec(sentence)?.[1]
+    const next = sentences[index + 1] ?? ''
+    const details = new RegExp(`^Your ${attackName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(next)
+      ? `${sentence} ${next}` : sentence
+    const group = /\bin the ([a-z -]+?) (?:weapon )?group\b/i.exec(details)?.[1] ?? 'Brawling'
+    const traitMatch = /\b(?:has|have)\s+(?:the\s+)?([^.]+?)\s+traits?\b/i.exec(details)?.[1]
+      ?? /\band\s+has\s+(?:the\s+)?([^.]+?)(?:\s+traits?)\b/i.exec(details)?.[1]
     const traits = (traitMatch ?? '').split(/,\s*|\s+and\s+/i).map(trait => trait.trim()).filter(Boolean)
     const range = Number(/\brange(?: increment)?(?:\s+of)?\s+(\d+)\s+feet\b/i.exec(sentence)?.[1] ?? 0)
     addAttack(attackName, damage[1], damage[2], group, traits,
-      match[2]?.toLowerCase() === 'ranged' || range > 0, range, sentence)
+      match[2]?.toLowerCase() === 'ranged' || range > 0, range, details)
   }
   return entries
 }

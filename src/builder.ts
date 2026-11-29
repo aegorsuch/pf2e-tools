@@ -95,7 +95,7 @@ export const byName = (entries: ContentEntry[], kind: ContentEntry['kind'], name
 // Heritages that replace the ancestry's Hit Points
 const HERITAGE_HP: Record<string, number> = {
   'Defensive Automaton': 10, 'Dragonscaled Kobold': 10, 'Fierce Ysoki': 8, 'Great Kholo': 10, 'Mightyfall Kobold': 10, 'Mitflit Gremlin': 8,
-  'New Moon Sarangay': 10, 'Root Leshy': 10, 'Stoutheart Centaur': 10, 'Thickskin Tripkee': 8, 'Unbreakable Goblin': 10,
+  'Mottled Hide Ijtikri': 10, 'New Moon Sarangay': 10, 'Root Leshy': 10, 'Stoutheart Centaur': 10, 'Thickskin Tripkee': 8, 'Unbreakable Goblin': 10,
 }
 
 // Feats that increase maximum Hit Points by your level
@@ -1098,6 +1098,13 @@ export function plannedSlots(c: Character, entries: ContentEntry[] = []): Planne
         grantedBy: 'Social Chameleon', ...(category === 'ancestry' ? { grantedAncestry: adopted?.choice } : {}) })
     }
   }
+  if (c.systems.includes('sf2e')) for (const feat of activeFeatsNamed(c, 'Adopted Overlords')) {
+    const level = featTakenLevel(feat)
+    const group = `ancestry:${level}`
+    if (!groupOrder.has(group)) groupOrder.set(group, groupOrder.size)
+    slots.push({ key: 'ancestry:1:adopted-overlords', category: 'ancestry', level, maxFeatLevel: 1,
+      grantedBy: 'Adopted Overlords', grantedAncestry: 'Vesk' })
+  }
   if (c.systems.includes('sf2e') && activeFeatsNamed(c, 'In Another Life').length) {
     const group = `ancestry:${c.level}`
     if (!groupOrder.has(group)) groupOrder.set(group, groupOrder.size)
@@ -2018,7 +2025,7 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
   const trait = (slot.category === 'ancestry' ? slot.grantedAncestry ?? wanted.ancestry : wanted[slot.category])?.toLowerCase()
   const ancestryTraits = slot.category === 'ancestry' || slot.category === 'bonus'
     ? slot.grantedAncestry ? [slot.grantedAncestry.toLowerCase()] : ancestryFeatTraits({ ...c, level: Math.min(c.level, slot.level),
-      ...(slot.grantedBy === 'In Another Life' ? { feats: c.feats.filter(feat => feat.name !== 'Adopted Ancestry' && feat.name !== 'Orc Kinship') } : {}) }) : []
+      ...(slot.grantedBy === 'In Another Life' ? { feats: c.feats.filter(feat => !['Adopted Ancestry', 'Orc Kinship', 'Adopted Overlords'].includes(feat.name)) } : {}) }) : []
   if (slot.category !== 'bonus' && !trait && !ancestryTraits.length) return []
   const taken = new Set([
     ...c.feats.filter((f) => f.slot !== slot.key).map((f) => f.name === 'Living Weapon Joust' ? 'Living Weapon Jousting' : f.name),
@@ -4185,6 +4192,13 @@ export function movementSpeeds(c: Character, entries: ContentEntry[], options: M
     ...(isSpellActive(c, entries, 'Fly') ? [{ ...atLandSpeed('Fly', 'Fly'), feet: Math.max(20, land) }] : []),
     ...(isSpellActive(c, entries, 'Skyfire Wings') ? [{ ...atLandSpeed('Fly', 'Skyfire Wings'), feet: Math.max(20, land) }] : []),
     ...(activeUntamedShiftEffects(c, entries).includes('Wings') ? [fixed('Fly', 30, 'Untamed Shift')] : [])]
+  if (c.systems.includes('sf2e') && c.ancestry === 'Ijtikri') {
+    movement.push(fixed('Swim', 10, 'Ijtikri'))
+  }
+  if (c.systems.includes('sf2e') && activeFeatsNamed(c, 'Swimming Specialist').some(feat => {
+    const source = selectedFeatEntry(c, entries, feat.name, feat.sourceId)
+    return source?.traits.some(trait => trait.toLowerCase() === 'ijtikri')
+  })) movement.push(fixed('Swim', 25, 'Swimming Specialist'))
   if (c.systems.includes('pf2e') && ranksAt(c, entries).Athletics >= 4) {
     for (const [feat, mode] of [['Quick Climb', 'Climb'], ['Quick Swim', 'Swim']] as const) {
       if (activeFeatsNamed(c, feat).length) movement.push(atLandSpeed(mode, feat))
@@ -6045,6 +6059,10 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
     grants.push({ name: 'Adopted Ancestry', choice: 'Orc', source: 'Orc Kinship',
       level: Math.min(...activeFeatsNamed(c, 'Orc Kinship').map(featTakenLevel)) })
   }
+  if (c.systems.includes('sf2e') && activeFeatsNamed(c, 'Adopted Overlords').length) {
+    grants.push({ name: 'Adopted Ancestry', choice: 'Vesk', source: 'Adopted Overlords',
+      level: Math.min(...activeFeatsNamed(c, 'Adopted Overlords').map(featTakenLevel)) })
+  }
   if (c.systems.includes('pf2e')) for (const feat of activeFeatsNamed(c, 'Bardic Lore')) {
     grants.push({ name: 'Additional Lore', choice: 'Bardic', source: feat.name, level: featTakenLevel(feat) })
   }
@@ -7010,6 +7028,11 @@ export function resistances(c: Character, entries: ContentEntry[]) {
   ].filter((e): e is ContentEntry => !!e)
   const half = Math.max(1, Math.floor(c.level / 2))
   const out: { damage: string; value: number; source: string }[] = []
+  if (c.systems.includes('sf2e') && c.ancestry === 'Ijtikri') {
+    const adopted = activeFeatsNamed(c, 'Adopted Overlords').length > 0
+    out.push({ damage: 'precision', value: half + (adopted ? 2 : 0),
+      source: adopted ? 'Mantle, Adopted Overlords' : 'Mantle' })
+  }
   if (c.systems.includes('pf2e')) {
     const weakness = warriorLegendWeakness(c, entries)
     if (weakness && activeFeatsNamed(c, 'Only My Doom May Claim Me').length)
@@ -7698,8 +7721,10 @@ export function weaponHands(entries: ContentEntry[], weapon: OwnedWeapon, c?: Ch
   const original = c && base && solar ? { ...base, traits: [...base.traits, ...solarWeaponTraits(c, weapon.id === 'sf2e:solarian:twin-weapon')] } : base
   const entry = c ? weaponWithModifications(c, weapon, original) : original
   if (!entry) return undefined
-  if (c?.systems.includes('sf2e') && getSettings().plasmaCasterOneHanded
-    && entry.name.replace(/^(?:Commercial|Tactical|Advanced|Superior|Elite|Ultimate|Paragon) /i, '') === 'Plasma Caster') return 1
+  const plasmaCasterName = entry.name
+    .replace(/^(?:Commercial|Tactical|Advanced|Superior|Elite|Ultimate|Paragon) /i, '')
+    .replace(/^SLARP /i, '')
+  if (c?.systems.includes('sf2e') && getSettings().plasmaCasterOneHanded && plasmaCasterName === 'Plasma Caster') return 1
   if (weaponCategory(entry) === 'Unarmed'
     || [...entry.traits, ...tokens(entry.data.trait)].some(trait => /^(?:unarmed|free[- ]hand)$/i.test(trait))) return 0
   if (String(entry.data.hands).trim() === '2' && c?.systems.includes('sf2e')
@@ -9454,6 +9479,7 @@ export function automaticWeaponUpgrades(c: Character, entries: ContentEntry[], w
   const entry = weaponEntry(entries, weapon.name, weapon.id)
   if (!entry) return []
   const name = entry.name.replace(/^(?:Commercial|Tactical|Advanced|Superior|Elite|Ultimate|Paragon) /i, '')
+  const slarpPlasmaCaster = name.replace(/^SLARP /i, '') === 'Plasma Caster'
   const turretModule: Record<string, string> = {
     'Laser Beam': 'Flaming Module', Disintegrator: 'Acid Module', Thunderclap: 'Loudener',
     'Volt Thrower': 'Shock Module', 'Zero Emitter': 'Frost Module',
@@ -9477,12 +9503,12 @@ export function automaticWeaponUpgrades(c: Character, entries: ContentEntry[], w
     : name === 'Plasma Doshko' ? ['Flaming Module', 'Shock Module', 'Glarecaster', 'Suppression Matrix']
     : name === 'Plasma Array' ? ['Flaming Module', 'Shock Module', 'Glarecaster', 'Suppression Matrix']
     : name === 'Plasma Guide' || name === 'Liminal Plasma Guide' ? ['Flaming Module', 'Shock Module', 'Glarecaster', "Sniper's Scope"]
-    : name === 'Plasma Caster' ? ["Smuggler's Grip", 'Flaming Module', 'Shock Module', 'Glarecaster']
+    : name === 'Plasma Caster' || slarpPlasmaCaster ? ["Smuggler's Grip", 'Flaming Module', 'Shock Module', 'Glarecaster']
     : name === 'Rotolaser' ? ['Flaming Module']
     : name === 'Pulse Gauntlet' ? ['Loudener']
     : /^Tail\s*Blade$/i.test(name) ? [c.className === 'Soldier' ? 'Suppression Matrix' : 'Fear Projector'] : []
   const automatic = automaticUpgradeEntries(c, entries, upgrades)
-  const trimmed = name === 'Plasma Caster' || name === 'Plasma Guide' || name === 'Liminal Plasma Guide' || turret || name === 'Phase Cutlass' || !!entry.data.raptorial_edge
+  const trimmed = name === 'Plasma Caster' || slarpPlasmaCaster || name === 'Plasma Guide' || name === 'Liminal Plasma Guide' || turret || name === 'Phase Cutlass' || !!entry.data.raptorial_edge
   if (!trimmed) return automatic
   const effective = effectiveWeapon(c, entries, weapon)
   const slots = weaponEntry(entries, effective.name, effective.id)?.data.upgrade_slots

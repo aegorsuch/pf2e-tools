@@ -88,7 +88,8 @@ it('grants and scales requested Starfinder weapon upgrades without duplicating s
   const sfWeapon = (name: string): ContentEntry => ({ ...weapon, id: name, name, systems: ['sf2e'],
     traits: ['Tech'], data: { weapon_category: 'Martial', damage: '1d6 F', hands: 1, upgrade_slots: 4 } })
   const weapons = ['SLARP Rapid Laser Pistol', 'Shuriken Drone', 'Singing Spear', 'Battleglove', 'Doshko', 'Plasma Doshko', 'Plasma Array',
-    'Crimson Claw', 'Shock Pad', 'Shock Truncheon', 'Plasma Sword', 'Plasma Caster', 'Tactical Plasma Caster', 'Rotolaser',
+    'Crimson Claw', 'Shock Pad', 'Shock Truncheon', 'Plasma Sword', 'Plasma Caster', 'Tactical Plasma Caster',
+    'SLARP Plasma Caster', 'Tactical SLARP Plasma Caster', 'Rotolaser',
     'Pulse Gauntlet', 'Knife', 'Phase Cutlass', 'Tailblade', 'Laser Rifle', 'Liminal Laser Rifle', 'Focus Rifle', 'Liminal Focus Rifle', 'Other']
     .map(name => {
       const entry = sfWeapon(name)
@@ -139,6 +140,10 @@ it('grants and scales requested Starfinder weapon upgrades without duplicating s
     expect(at('Plasma Caster', 4)).toEqual(["Smuggler's Grip (Commercial)"])
     expect(at('Plasma Caster', 6)).toEqual(["Smuggler's Grip (Tactical)", 'Glarecaster (Commercial)'])
     expect(at('Tactical Plasma Caster', 8)).toEqual([
+      "Smuggler's Grip (Tactical)", 'Flaming Module (Commercial)', 'Shock Module (Commercial)', 'Glarecaster (Commercial)',
+    ])
+    expect(at('SLARP Plasma Caster', 4)).toEqual(["Smuggler's Grip (Commercial)"])
+    expect(at('Tactical SLARP Plasma Caster', 8)).toEqual([
       "Smuggler's Grip (Tactical)", 'Flaming Module (Commercial)', 'Shock Module (Commercial)', 'Glarecaster (Commercial)',
     ])
     expect(at('Plasma Caster', 15)).toEqual([

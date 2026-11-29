@@ -449,20 +449,44 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
       copy(tetheredFavoredWeapon),
     ]
   })
-  const wizardFamiliarCopies = ['Incredible Familiar', 'Improved Familiar'].flatMap(name => {
-    const matches = entries.filter(entry => entry.kind === 'feat' && entry.source === 'official' && !entry.deleted && entry.name === name)
-    if (!matches.length || matches.some(entry => entry.traits.includes('Wizard'))) return []
-    const original = matches[0]
-    return [{ ...original, id: `homebrew:wizard-${name.toLowerCase().replaceAll(' ', '-')}`, source: 'homebrew' as const,
-      traits: [...original.traits.filter(trait => !['Archetype', 'Dedication', 'Multiclass'].includes(trait)), 'Wizard'],
-      description: original.description.split('\n\n').filter(paragraph => !/^Archetypes?\b/i.test(paragraph)).join('\n\n'),
-      data: { ...Object.fromEntries(Object.entries(original.data).filter(([key]) => !['archetype', 'archetype_levels'].includes(key))), class: 'Wizard' },
-      updatedAt: 1 }]
+  const familiarFeatCopies = [
+    { id: 'enhanced-familiar', name: 'Enhanced Familiar', level: 2, system: 'pf2e' as const,
+      classes: ['Animist', 'Druid', 'Magus', 'Sorcerer', 'Thaumaturge', 'Witch', 'Wizard'],
+      description: 'Your familiar can support four familiar or master abilities each day instead of two.',
+      prerequisite: 'a familiar' },
+    { id: 'enhanced-familiar-technomancer', name: 'Enhanced Familiar', level: 2, system: 'sf2e' as const,
+      classes: ['Technomancer'],
+      description: 'Your familiar can support four familiar or master abilities each day instead of two.',
+      prerequisite: 'a familiar' },
+    { id: 'improved-familiar', name: 'Improved Familiar', level: 4, system: 'pf2e' as const,
+      classes: ['Animist', 'Druid', 'Magus', 'Sorcerer', 'Thaumaturge', 'Witch', 'Wizard'],
+      description: 'When choosing a specific familiar, reduce its required familiar abilities by 2, to a minimum of 0.',
+      prerequisite: 'a familiar' },
+    { id: 'improved-familiar-technomancer', name: 'Improved Familiar', level: 4, system: 'sf2e' as const,
+      classes: ['Technomancer'],
+      description: 'When choosing a specific familiar, reduce its required familiar abilities by 2, to a minimum of 0.',
+      prerequisite: 'a familiar' },
+    { id: 'incredible-familiar', name: 'Incredible Familiar', level: 8, system: 'pf2e' as const,
+      classes: ['Animist', 'Druid', 'Magus', 'Sorcerer', 'Thaumaturge', 'Witch', 'Wizard'],
+      description: 'Your familiar can support six familiar or master abilities each day instead of four.',
+      prerequisite: 'Enhanced Familiar' },
+    { id: 'incredible-familiar-technomancer', name: 'Incredible Familiar', level: 8, system: 'sf2e' as const,
+      classes: ['Technomancer'],
+      description: 'Your familiar can support six familiar or master abilities each day instead of four.',
+      prerequisite: 'Enhanced Familiar' },
+  ].flatMap(variant => {
+    const classes = variant.classes.filter(className => !entries.some(entry => entry.kind === 'feat' && !entry.deleted
+      && entry.systems.includes(variant.system) && entry.traits.some(trait => trait.toLowerCase() === className.toLowerCase())
+      && (entry.name === variant.name || entry.name.startsWith(`${variant.name} (`))))
+    if (!classes.length) return []
+    return [{ ...homebrewFeat(`${variant.id}-${classes.map(name => name.toLowerCase()).join('-')}`,
+      variant.name, variant.level, classes, variant.description, { class: classes.join(', '), prerequisite: variant.prerequisite }),
+    systems: [variant.system] }]
   })
   return [
     ...divineSpellVariants,
     ...rangerCopies,
-    ...wizardFamiliarCopies,
+    ...familiarFeatCopies,
     ...copiedClassFeats,
     { ...homebrewFeat('solarian-paragons-guard', "Paragon's Guard", 12, ['Solarian', 'Stance'],
       'Requirements: You are wielding a shield. While in this stance, your shield remains raised.',
@@ -766,7 +790,7 @@ export function homebrewWeapons(entries: ContentEntry[]): ContentEntry[] {
     const grade = entry.name.replace(/Rapid Laser Pistol$/, '').trim()
     const baseGrade = grade === 'Advanced'
     const increase = Math.max(0, Number(entry.data.price || 0) - Number(advanced.data.price || 0))
-    return { ...entry, id: `homebrew:slarp-rapid-laser-pistol${baseGrade ? '' : `:${grade.toLowerCase()}`}`,
+    return { ...entry, id: `homebrew:slarp-rapid-laser-pistol${baseGrade ? '' : `:${grade.toLowerCase()}`}`, source: 'homebrew' as const,
       name: `${baseGrade ? '' : `${grade} `}SLARP Rapid Laser Pistol`,
       traits: [...new Set([...entry.traits, 'Professional (Geology Lore or Physical Science Lore)', 'Razing'])],
       description: "Sampling Laser Analytical Return Protocol analyzes targets. Once per day, after a successful Strike, use a free action to Recall Knowledge about the target's material, Hardness, and resistances using Geology Lore or Physical Science Lore. The battery holds 6 charges and expends 2 per shot.",
@@ -774,6 +798,20 @@ export function homebrewWeapons(entries: ContentEntry[]): ContentEntry[] {
         upgrade_slots: Number(entry.data.upgrade_slots || 0) + 2,
         weapon_grade_family: 'homebrew:slarp-rapid-laser-pistol',
         professional_skills: 'Geology Lore;Physical Science Lore' } }
+  }) : []
+  const advancedPlasma = plasmaCasters.find(entry => entry.name === 'Advanced Plasma Caster')
+  const slarpPlasma = slarp && advancedPlasma ? plasmaCasters.filter(entry => entry.level >= advancedPlasma.level).map(entry => {
+    const grade = entry.name.replace(/Plasma Caster$/, '').trim()
+    const baseGrade = grade === 'Advanced'
+    const increase = Math.max(0, Number(entry.data.price || 0) - Number(advancedPlasma.data.price || 0))
+    return { ...entry, id: `homebrew:slarp-plasma-caster${baseGrade ? '' : `:${grade.toLowerCase()}`}`, source: 'homebrew' as const,
+      name: `${baseGrade ? '' : `${grade} `}SLARP Plasma Caster`,
+      traits: [...new Set([...entry.traits, 'Professional (Geology Lore or Physical Science Lore)', 'Razing'])],
+      description: "Sampling Laser Analytical Return Protocol analyzes targets. Once per day, after a successful Strike, use a free action to Recall Knowledge about the target's material, Hardness, and resistances using Geology Lore or Physical Science Lore. The plasma caster's battery holds 10 charges and expends 2 per shot.",
+      data: { ...entry.data, price: Number(slarp.data.price || 0) + increase, item_subcategory: 'Specific Weapons',
+        upgrade_slots: Number(entry.data.upgrade_slots || 0) + 2,
+        weapon_grade_family: 'homebrew:slarp-plasma-caster',
+        professional_skills: 'Geology Lore;Physical Science Lore' }, updatedAt: 1 }
   }) : []
   return [...(base ? [{
     ...base, id: 'homebrew:clawed-gauntlet', source: 'homebrew' as const, name: 'Clawed Gauntlet',
@@ -785,7 +823,7 @@ export function homebrewWeapons(entries: ContentEntry[]): ContentEntry[] {
     ...flyssa, id: 'homebrew:seax', source: 'homebrew' as const, name: 'Seax',
     description: 'A broad-backed blade with a long cutting edge and a sharp point, carried as both a tool and a close-quarters weapon.',
     updatedAt: 1,
-  }] : []), ...focusRifles, ...plasmaSnipers, ...liminalPlasmaSnipers, ...rapidLaser, ...slarpRapid]
+  }] : []), ...focusRifles, ...plasmaSnipers, ...liminalPlasmaSnipers, ...rapidLaser, ...slarpRapid, ...slarpPlasma]
 }
 
 export const ANIMAL_FEATURE_CLAWS: ContentEntry = {

@@ -4576,7 +4576,8 @@ it('treats Plasma Caster as one-handed when its house rule is enabled', () => {
   const previous = getSettings().plasmaCasterOneHanded
   try {
     updateSettings({ plasmaCasterOneHanded: true })
-    for (const name of ['Plasma Caster', 'Tactical Plasma Caster', 'Paragon Plasma Caster']) {
+    for (const name of ['Plasma Caster', 'Tactical Plasma Caster', 'Paragon Plasma Caster',
+      'SLARP Plasma Caster', 'Tactical SLARP Plasma Caster']) {
       const plasmaCaster: ContentEntry = { ...entry('weapon', name, { hands: 2 }), systems: ['sf2e'] }
       const owned = { id: name, name, potency: 0, striking: 0, runes: [] }
       expect(weaponHands([plasmaCaster], owned, c)).toBe(1)
@@ -4584,6 +4585,9 @@ it('treats Plasma Caster as one-handed when its house rule is enabled', () => {
     updateSettings({ plasmaCasterOneHanded: false })
     const plasmaCaster: ContentEntry = { ...entry('weapon', 'Plasma Caster', { hands: 2 }), systems: ['sf2e'] }
     expect(weaponHands([plasmaCaster], { id: plasmaCaster.name, name: plasmaCaster.name,
+      potency: 0, striking: 0, runes: [] }, c)).toBe(2)
+    const slarpCaster: ContentEntry = { ...entry('weapon', 'SLARP Plasma Caster', { hands: 2 }), systems: ['sf2e'] }
+    expect(weaponHands([slarpCaster], { id: slarpCaster.name, name: slarpCaster.name,
       potency: 0, striking: 0, runes: [] }, c)).toBe(2)
   } finally { updateSettings({ plasmaCasterOneHanded: previous }) }
 })

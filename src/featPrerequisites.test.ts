@@ -41,6 +41,18 @@ it('uses the official Impressive Healing Mines prerequisite without rechecking H
     .toEqual(['Healing Mines'])
 })
 
+it('automatically checks Hardware Expansion for the Technomancer Overclock class feature', () => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(starfinderSnapshot)
+  const entries = hits.filter(hit => hit._source?.name === 'Hardware Expansion'
+    || hit._source?.category === 'class-feature' && hit._source.class === 'Technomancer')
+    .map(hit => mapAonHit(hit, 'sf2e')).filter((item): item is ContentEntry => !!item)
+  const hardwareExpansion = entries.find(item => item.name === 'Hardware Expansion')!
+  const technomancer: Character = { ...base, systems: ['sf2e'], className: 'Technomancer', level: 12 }
+
+  expect(hardwareExpansion.data.prerequisite).toBe('Overclock gear')
+  expect(featPrerequisiteChecker(technomancer, entries)(hardwareExpansion)).toEqual({ missing: [], manual: [] })
+})
+
 it('checks Small or smaller prerequisites from the character size', () => {
   const ancestry = entry('ancestry', 'Test Ancestry', { size: 'Small' })
   const c = { ...base, ancestry: ancestry.name }
