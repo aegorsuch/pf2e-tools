@@ -2660,6 +2660,11 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
   const fixedBackgroundChoice = background?.data[`background_choice_${name}`]
   if (name !== 'Assurance' && typeof fixedBackgroundChoice === 'string') return [fixedBackgroundChoice]
   if (name === 'Researched Spell Resistance') return researchedSpellResistanceVariants(c, entries)
+  if (name === 'Crossblooded Evolution' && c.systems.includes('pf2e')) {
+    const own = selectedSubclass(c, entries)
+    return entries.filter(entry => entry.kind === 'subclass' && !entry.deleted && entry.data.class === 'Sorcerer'
+      && entry.systems.includes('pf2e') && entry.name !== own).map(entry => entry.name).sort()
+  }
   if (name === 'Elemental Evolution') {
     const element = c.barbarianElement && ELEMENTAL_INSTINCTS[c.barbarianElement]
     return element && c.elementalDamage ? [...element.damage, element.evolution]
