@@ -1727,3 +1727,9 @@ it("rolls Scrounger's Glee healing and heightens it every two ranks", () => {
   expect(spellDamage("Scrounger's Glee", 1)).toEqual([{ label: 'Healing', dice: 1, sides: 4, type: 'HP' }])
   expect(spellDamage("Scrounger's Glee", 5)[0].dice).toBe(3)
 })
+
+it('rolls Junkify and Scrap Spray damage with heightening', () => {
+  expect(spellDamage('Junkify', 1)).toMatchObject([{ dice: 1, sides: 8, type: 'acid' }])
+  expect(spellDamage('Junkify', 5)).toMatchObject([{ dice: 3, sides: 8 }])
+  expect(spellDamage('Scrap Spray', 3)).toMatchObject([{ dice: 4, sides: 6 }])
+})

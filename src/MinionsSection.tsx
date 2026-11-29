@@ -669,9 +669,6 @@ export function ServoShellMinibot({ c, entries, save }: SectionProps) {
   return <details className="character-subsection" data-minion-name="Personal Minibot" open>
     <summary><h4>Personal Minibot</h4></summary>
     <div className="gear-traits"><span>Tech Minion</span></div>
-    <label><input type="checkbox" aria-label="Personal Minibot summoned" checked={!!state.summoned}
-      disabled={currentHp === 0} onChange={event => save({ servoShellMinibot: { ...state, summoned: event.target.checked } })} />
-      Summoned (Interact)</label>
     <section className="companion-actions">
       <h5>Defenses</h5>
       <div className="gear-stats"><span><small>Hit Points</small><b>{currentHp} / {maxHp}</b></span></div>

@@ -108,8 +108,6 @@ it('tracks ServoShell minibot summon, HP, Refocus repair, and permanent feature 
   findInput(tree(), 'Personal Minibot current HP')!({ target: { value: '6' } })
   findButton(tree(), 'Repair Personal Minibot during Refocus')!()
   expect(c.servoShellMinibot?.currentHp).toBe(14)
-  findToggle(tree(), 'Personal Minibot summoned')!({ target: { checked: true } })
-  expect(c.servoShellMinibot?.summoned).toBe(true)
 
   findSelect(tree(), 'Transplant minibot features')!({ target: { value: commercial.id } })
   expect(c.equipment).toEqual([])
