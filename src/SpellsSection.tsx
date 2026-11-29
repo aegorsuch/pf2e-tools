@@ -2554,7 +2554,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
   const junkSlots = technomancer ? junkomancerSpellSlots(c) : []
   const junkOptions = useMemo(() => junkSlots.length ? junkomancerSpellOptions(c, entries) : [], [c, entries, junkSlots.length])
   const renderJunkomancerSlots = () => junkSlots.length > 0 && <section className="spell-slot-group">
-    <h5>Spell Database: Junkomancer ({junkSlots.length})</h5>
+    <h5>Junkomancer ({junkSlots.length})</h5>
     <ul>{junkSlots.map(slot => {
       const current = (c.spells ?? []).find(spell => spell.bookSlot === slot.key)
       const taken = new Set((c.spells ?? []).filter(spell => spell.bookSlot !== slot.key).map(spell => spell.name))
@@ -2717,7 +2717,6 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
           <SpellColumns />
           <ul>{investigatorClassChoices.map(renderChoiceSlot)}</ul>
         </section></div>}
-      {renderJunkomancerSlots()}
       {!mergeIntoClass && renderTricksterAceChoices()}
       {renderSpecialGroups(standaloneGrants(tricksterAceSpells))}
       {!mergeIntoClass && renderLoanerSpellChoices()}
@@ -2737,6 +2736,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
           <div className="dirge-rank" key={group} hidden={group !== (bookRank === 0 ? 'Cantrips' : `Rank ${bookRank}`)}>
             {renderSpellGroup(group)}
           </div>)}
+        {bookSource === 'Technomancer' && bookRank === 1 && renderJunkomancerSlots()}
         <label>Search spells{' '}<input type="search" aria-label={`Search ${bookSource.toLowerCase()} spells`} value={bookQuery}
           onChange={event => setBookQuery(event.target.value)} /></label>
         <PickerSort label="Sort spellbook by" value={bookSort} onChange={setBookSort} includeLevel={false} includeDamage />
