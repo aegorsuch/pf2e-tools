@@ -2594,8 +2594,6 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
   }
   if (name === 'Enhanced Senses' && c.systems.includes('sf2e')) return enhancedSensesOptions(c, entries)
   if (name === 'Versatile Technomancer' && c.systems.includes('sf2e')) return versatileTechnomancerLanguageOptions(c)
-  if (JUNKOMANCER_FEATS.includes(name) && c.systems.includes('sf2e') && c.className === 'Technomancer')
-    return junkomancerSpellOptions(c, entries, Math.min(c.level, Number(slotKey.split(':')[1]) || c.level), index)
   if (name === 'Versatile Firmware' && c.systems.includes('sf2e') && c.className === 'Technomancer') {
     const level = Math.min(c.level, Number(slotKey.split(':')[1]) || c.level)
     const advancedLanguages = c.feats.flatMap((feat, featIndex) =>
@@ -3440,27 +3438,9 @@ function wizardCurriculumExtras(c: Character, entries: ContentEntry[]): ClassSpe
     allowedSpells: allowedSpells.map(name => spellName(entries, name)) }))
 }
 
-export const JUNKOMANCER_FEATS = ['Junkomancer Dedication', 'Junk Ammo', 'Roughcast Armor', 'Roughcast Weapons', 'Junk Barricade', 'Improved Junk Ammo']
 
-function maxSpellRankAt(c: Character, level: number) {
-  const slots = classSpellSlots({ ...c, level }) ?? {}
-  return Math.max(0, ...Object.entries(slots).filter(([rank, count]) => Number(rank) < 10 && count > 0).map(([rank]) => Number(rank)))
-}
-
-export function junkomancerSpellOptions(c: Character, entries: ContentEntry[], level: number, selectedIndex = -1) {
-  if (!c.systems.includes('sf2e') || c.className !== 'Technomancer') return []
-  const maxRank = maxSpellRankAt(c, level)
-  const taken = new Set(c.feats.flatMap((feat, index) => index !== selectedIndex && JUNKOMANCER_FEATS.includes(feat.name) && feat.choice ? [feat.choice] : []))
-  return [...new Set(entries.filter(entry => entry.kind === 'spell' && !entry.deleted && entry.systems.includes('sf2e')
-    && entry.traits.some(trait => trait.toLowerCase() === 'junk') && !entry.traits.some(trait => /^(?:uncommon|rare|unique)$/i.test(trait))
-    && !/^(?:uncommon|rare|unique)$/i.test(String(entry.data.rarity ?? ''))
-    && (entry.traits.some(trait => trait.toLowerCase() === 'cantrip') || entry.level <= maxRank)
-    && !taken.has(entry.name)).map(entry => entry.name))].sort((a, b) => a.localeCompare(b))
-}
-
-export function junkomancerSpellNames(c: Character) {
-  return c.systems.includes('sf2e') && c.className === 'Technomancer' && activeFeatsNamed(c, 'Junkomancer Dedication').length
-    ? c.feats.flatMap(feat => JUNKOMANCER_FEATS.includes(feat.name) && feat.choice ? [feat.choice] : []) : []
+export function hasJunkomancerSpells(c: Character) {
+  return c.systems.includes('sf2e') && c.className === 'Technomancer' && activeFeatsNamed(c, 'Junkomancer Dedication').length > 0
 }
 
 export function classExtraSlots(c: Character, entries: ContentEntry[] = []) {
@@ -3921,7 +3901,7 @@ export function magneticLevitatorsActive(c: Character, entries: ContentEntry[]) 
 export function armorUpgradeSlots(entry?: ContentEntry) {
   if (!entry) return 0
   const family = armorUpgradeFamily(entry.name)
-  if (entry.systems.includes('sf2e') && ['Stormbreaker Armor', 'Clandestine Suit'].includes(family)
+  if (entry.systems.includes('sf2e') && ['Stormbreaker Armor', 'Clandestine Suit', 'Carvesong'].includes(family)
     && (entry.data.armor_grade === 'Paragon' || /^Paragon /i.test(entry.name))) return 4
   const additionalSlots = entry.systems.includes('sf2e') && (family === "Drifter's Jacket" || family === 'Retrieval Harness') ? 1 : 0
   const slots = Number(entry.data.upgrade_slots)
