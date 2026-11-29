@@ -8,12 +8,78 @@ import { StatusesContent, StatusesSummary } from './StatusesSection'
 import { SensesAndSpeedSummary, SkillsSection } from './SkillsSection'
 import { MinionsSection } from './MinionsSection'
 import { WeaponList } from './GearSection'
-import { activeAnimalFeatures, ownedWeapons, resistances, weaponAttack } from './builder'
+import { activeAnimalFeatures, armorClass, movementSpeeds, ownedWeapons, resistances, savingThrowBreakdown, speed, weaponAttack } from './builder'
 import { OVERSIZED_THROW } from './supplemental'
 import { companionStats } from './companions'
 import type { Character, ContentEntry } from './types'
 import { getSettings, updateSettings } from './settings'
 import { mapAonHit } from './aon'
+
+it('toggles composition spells and Summon Animal from statuses and applies their effects', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const initial: Character = { id: 'composition', name: 'Test', systems: ['pf2e'], level: 8,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    spells: ['Triple Time', 'Rallying Anthem', 'Summon Animal'].map(name => ({ name, rank: 2, cantrip: name !== 'Summon Animal' })) }
+  const heritage: ContentEntry = { id: 'swimmer', name: 'Swimmer', kind: 'heritage', systems: ['pf2e'], source: 'official',
+    level: 1, traits: [], description: '', data: { speed_swim: 15 }, effects: [], updatedAt: 0 }
+  initial.heritage = heritage.name
+  const entries = [heritage]
+  let current = initial
+  function Sheet() {
+    const [c, setC] = useState(initial)
+    current = c
+    return <StatusesContent c={c} entries={entries} save={patch => setC(previous => ({ ...previous, ...patch }))} />
+  }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<Sheet />))
+    const baseline = { speed: speed(current, entries), ac: armorClass(current, entries),
+      fortitude: savingThrowBreakdown(current, entries, 'Fortitude').total,
+      swim: movementSpeeds(current, entries).find(item => item.name === 'Swim')?.feet }
+    for (const name of ['Triple Time', 'Rallying Anthem', 'Summon Animal']) {
+      const input = container.querySelector<HTMLInputElement>(`[aria-label="${name} status"]`)
+      expect(input).not.toBeNull()
+      await act(async () => input!.click())
+      expect(current.activeSpells).toContain(name)
+    }
+    expect(speed(current, entries)).toBe(baseline.speed + 10)
+    expect(movementSpeeds(current, entries).find(item => item.name === 'Swim')?.feet).toBe(baseline.swim! + 10)
+    const withTailwind = { ...current, spells: [...initial.spells!, { name: 'Tailwind', rank: 1, cantrip: false }],
+      activeSpells: [...current.activeSpells!, 'Tailwind'] }
+    expect(speed(withTailwind, entries)).toBe(baseline.speed + 10)
+    expect(armorClass(current, entries)).toBe(baseline.ac + 1)
+    expect(savingThrowBreakdown(current, entries, 'Fortitude').total).toBe(baseline.fortitude + 1)
+    expect(resistances(current, entries)).toContainEqual({ damage: 'Physical', value: 2, source: 'Rallying Anthem' })
+    for (const name of ['Triple Time', 'Rallying Anthem', 'Summon Animal']) {
+      await act(async () => container.querySelector<HTMLInputElement>(`[aria-label="${name} status"]`)!.click())
+      expect(current.activeSpells).not.toContain(name)
+    }
+    expect(speed(current, entries)).toBe(baseline.speed)
+    expect(armorClass(current, entries)).toBe(baseline.ac)
+  } finally {
+    await act(async () => root.unmount())
+    vi.unstubAllGlobals()
+  }
+})
+
+it('offers Summon Animal status for a selected class spell', () => {
+  const c: Character = { id: 'summoner', name: 'Test', systems: ['pf2e'], level: 3, className: 'Druid',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    spellcasting: { ability: 'wis', tradition: 'Primal', rank: 1, slots: {}, prepared: { '1:0': 'Summon Animal' } } }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  try {
+    act(() => root.render(<StatusesContent c={c} entries={[]} save={() => {}} />))
+    expect(container.querySelector('[aria-label="Summon Animal status"]')).not.toBeNull()
+  } finally {
+    act(() => root.unmount())
+    vi.unstubAllGlobals()
+  }
+})
 
 it('uses the heightened Shadowed Scale rank for plant choices and restores slain-creature rank when disabled', async () => {
   const previous = getSettings().innateAutoHeighten

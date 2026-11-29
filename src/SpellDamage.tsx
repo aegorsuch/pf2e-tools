@@ -41,6 +41,12 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
         ? [{ label: 'Healing', dice: rank, sides: 10, bonus: spellcastingModifier, type: 'HP' }] : []
     case 'Admonishing Ray':
       return rank >= 1 ? [{ label: 'Damage', dice: 2 * rank, sides: 6, type: 'bludgeoning' }] : []
+    case 'Biting Words':
+      return rank >= 1 ? [{ label: 'Damage', dice: 2 * rank, sides: 6, type: 'sonic' }] : []
+    case "Songbird's Call":
+      return rank >= 4 ? [{ label: 'Damage', dice: 1 + Math.floor((rank - 4) / 2), sides: 6, type: 'piercing' }] : []
+    case 'Theatrical Throwdown':
+      return rank >= 5 ? [{ label: 'Damage', dice: rank - 1, sides: 6, type: 'mental' }] : []
     case 'Snowball':
       return rank >= 1 ? [{ label: 'Damage', dice: 2 * rank, sides: 4, type: 'cold' }] : []
     case 'Chilling Darkness': {

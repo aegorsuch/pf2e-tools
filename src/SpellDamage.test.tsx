@@ -318,6 +318,25 @@ it('rolls Admonishing Ray bludgeoning damage scaling 2d6 per rank', () => {
   expect(spellDamage('Admonishing Ray', 4)).toEqual([{ label: 'Damage', dice: 8, sides: 6, type: 'bludgeoning' }])
 })
 
+it('rolls Biting Words sonic damage scaling 2d6 per rank', () => {
+  expect(spellDamage('Biting Words', 0)).toEqual([])
+  expect(spellDamage('Biting Words', 1)).toEqual([{ label: 'Damage', dice: 2, sides: 6, type: 'sonic' }])
+  expect(spellDamage('Biting Words', 4)).toEqual([{ label: 'Damage', dice: 8, sides: 6, type: 'sonic' }])
+})
+
+it("rolls Songbird's Call piercing damage, heightened every two ranks", () => {
+  expect(spellDamage("Songbird's Call", 3)).toEqual([])
+  for (const [rank, dice] of [[4, 1], [5, 1], [6, 2], [10, 4]]) {
+    expect(spellDamage("Songbird's Call", rank)).toEqual([{ label: 'Damage', dice, sides: 6, type: 'piercing' }])
+  }
+})
+
+it('rolls Theatrical Throwdown mental damage heightened by rank', () => {
+  expect(spellDamage('Theatrical Throwdown', 4)).toEqual([])
+  expect(spellDamage('Theatrical Throwdown', 5)).toEqual([{ label: 'Damage', dice: 4, sides: 6, type: 'mental' }])
+  expect(spellDamage('Theatrical Throwdown', 10)).toEqual([{ label: 'Damage', dice: 9, sides: 6, type: 'mental' }])
+})
+
 it('rolls Flense slashing damage with heightened persistent bleed', () => {
   expect(spellDamage('Flense', 3)).toEqual([{ label: 'Damage', dice: 6, sides: 6, type: 'slashing',
     additional: { label: 'Persistent bleed (living creature, critical hit)', dice: 3, sides: 4, type: 'persistent bleed' } }])

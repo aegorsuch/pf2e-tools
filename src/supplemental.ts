@@ -422,7 +422,8 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
     return [{ ...original, id, name, source: 'homebrew' as const,
       description,
       traits: [...new Set([...original.traits.filter(trait => !oldClasses.includes(trait)), ...classes])],
-      data: { ...data, class: classes.join(', '), ...(id === 'homebrew:instinctive-support' ? { prerequisite: 'Animal Companion or Faithful Steed' } : {}) }, updatedAt: 1 }]
+      data: { ...data, class: classes.join(', '), ...(id === 'homebrew:instinctive-support'
+        ? { prerequisite: 'an animal companion' } : {}) }, updatedAt: 1 }]
   })
   const favoredWeaponSymbol = homebrewFeat('favored-weapon-symbol', 'Favored Weapon Symbol', 1, ['Champion', 'Cleric'],
     "You cultivate a divine conduit within your deity's symbol that can manifest into your deity's favored weapon. You spend 10 minutes focusing divine energy into your deity's symbol, imprinting it with the potential of your deity's favored weapon.\n\nWhen holding or wearing the imprinted holy symbol, you can use an Interact action to cause the divine energy to surge outward, immediately growing the weapon directly from the symbol into your hand. A second Interact action causes the divine matter to swiftly retract back into the holy symbol.\n\nThe favored weapon from your icon can be etched with weapon runes or affixed with talismans as normal, which are safely suppressed when the weapon is retracted inside the symbol.", { class: 'Champion, Cleric' })

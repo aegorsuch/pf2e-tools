@@ -1,7 +1,7 @@
 import { Children, cloneElement, isValidElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
-import { FeatSlots, featPickerEligibility, featSectionGrants } from './FeatSlots'
+import { FeatSlots, SelectedFeatDescription, featPickerEligibility, featSectionGrants } from './FeatSlots'
 import { EntryDescription } from './EntryDescription'
 import { AutomaticFeatChoice, CarryTheirMemoriesChoice, FeatChoice, StarfinderFieldAgentLoreChoice } from './FeatChoice'
 import { mapAonHit } from './aon'
@@ -2536,7 +2536,7 @@ function detailsMarkup(node: ReactNode, name: string): string {
   let result = ''
   Children.forEach(node, child => {
     if (result || !isValidElement<{ name?: string; deferDetails?: boolean; children?: ReactNode }>(child)) return
-    if (child.type === EntryDescription && child.props.name === name)
+    if ((child.type === EntryDescription || child.type === SelectedFeatDescription) && child.props.name === name)
       result = renderToStaticMarkup(cloneElement(child, { deferDetails: false }))
     else result = detailsMarkup(child.props.children, name)
   })

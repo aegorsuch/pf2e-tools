@@ -546,6 +546,8 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
     // Bare lowercase wording describes a capability, not the named Animal Companion feat.
     if (name === 'an animal companion' || text.replace(/\.$/, '').trim() === 'animal companion') return resultFor(!!facts.companionTypes?.length
       || facts.feats.some(feat => key(feat.name) === 'animal companion')
+      || trail.has('instinctive support') && facts.feats.some(feat =>
+        ['faithful steed', 'animal trainer dedication', 'beastmaster dedication'].includes(key(feat.name)))
       || facts.features.some(feature => ['animal companion', 'an animal companion'].includes(key(feature))), text)
     if (name === 'horse animal companion') return resultFor(!!facts.companionTypes?.some(type => key(type) === 'horse'), text)
     if (name === 'warden spells') return resultFor(!!facts.wardenSpells?.length, text)

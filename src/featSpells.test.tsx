@@ -281,6 +281,15 @@ it.each([7, 8, 10])('shows Mask of Terror heightened targets at rank %i', rank =
   expect(markup).not.toContain('Must target yourself')
 })
 
+it.each([1, 2, 3, 5])('shows Fear targets at rank %i', rank => {
+  const source = { ...entry('Fear Grant', 'feat'),
+    spellGrants: [{ kind: 'innate' as const, spells: ['Fear'], rank, tradition: 'occult', frequency: 'once per day' }] }
+  const fear = entry('Fear', 'spell', { range: 30, targets: '1 creature' })
+  const c: Character = { ...base, level: 10, feats: [taken(source.name)] }
+  const markup = renderToStaticMarkup(<SpellsSection c={c} entries={[source, fear]} save={() => {}} />)
+  expect(markup).toContain(`<small>Area/Targets</small>${rank >= 3 ? 'Up to 5 creatures' : '1 creature'}`)
+})
+
 it.each([['Blood', 'Blood Infusion'], ['Bone', 'Bone Spear'], ['Flesh', 'Dead Weight'], ['Spirit', 'Life Tap']])(
   'grants Necrotic Bomb and the %s fascination spell with two Focus Points at level 1',
   (subclass, name) => {
@@ -1881,6 +1890,19 @@ it('grants each First World Adept spell once daily at rank two', () => {
   expect(grants.map(grant => [grant.entry.name, grant.rank, grant.rule.tradition, dailyInnateUses(c, grant)?.limit]))
     .toEqual([['Invisibility', 2, 'primal', 1], ['Revealing Light', 2, 'primal', 1]])
   expect(dailyInnateUses(c, grants[0])?.key).not.toBe(dailyInnateUses(c, grants[1])?.key)
+})
+
+it('grants Fade Away spells separately with their targeting restrictions', () => {
+  const source = feat('Fade Away', 'You gain [invisibility](/Spells.aspx?ID=164) and [misdirection](/Spells.aspx?ID=198) as 2nd-level innate occult spells. You can target only yourself with invisibility, and you must be the primary target of misdirection. You can cast each spell once per day.', 9)
+  const c = { ...base, level: 9, feats: [taken(source.name, 9)] }
+  const spells = [entry('Invisibility', 'spell'), entry('Misdirection', 'spell')]
+  const grants = grantedFeatSpells(c, [source, ...spells])
+  expect(grants.map(grant => [grant.entry.name, grant.rank, grant.rule.tradition, grant.rule.condition, dailyInnateUses(c, grant)?.limit]))
+    .toEqual([['Invisibility', 2, 'occult', 'You can target only yourself', 1],
+      ['Misdirection', 2, 'occult', 'You must be the primary target', 1]])
+  expect(grants[0].usageKey).not.toBe(grants[1].usageKey)
+  expect(grantedFeatSpells({ ...c, level: 8 }, [source, ...spells])).toEqual([])
+  expect(unresolvedFeatSpells(c, [source, spells[0]])).toEqual([expect.objectContaining({ name: 'Misdirection', sourceName: 'Fade Away' })])
 })
 
 it('grants Pinch Time as daily rank-three Haste and auto-heightens when enabled', () => {

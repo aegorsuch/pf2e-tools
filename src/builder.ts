@@ -3870,6 +3870,7 @@ export function speedBonuses(c: Character, entries: ContentEntry[] = [], options
     { source: 'Reinforced Skeleton (status)', feet: skeletonSpeed },
     { source: 'Athletic Rush (status)', feet: isSpellActive(c, entries, 'Athletic Rush') ? 10 : 0 },
     { source: 'Tailwind (status)', feet: isSpellActive(c, entries, 'Tailwind') ? 10 : 0 },
+    { source: 'Triple Time (status)', feet: isSpellActive(c, entries, 'Triple Time') ? 10 : 0 },
     { source: 'Quantum Field (status)', feet: witchwarperParadox(c)?.name === 'Precog' && c.witchwarper?.movingInQuantumField ? 5 : 0 },
     { source: 'On the Move (status)', feet: c.systems.includes('sf2e') && c.className === 'Operative' && c.level >= 11
       ? c.level >= 16 ? 10 : 5 : 0 },
@@ -4190,13 +4191,15 @@ export function movementSpeeds(c: Character, entries: ContentEntry[], options: M
   const skeletonStatus = activeFeatsNamed(c, 'Reinforced Skeleton').length ? 5 : 0
   const operativeStatus = c.systems.includes('sf2e') && c.className === 'Operative' && c.level >= 11
     ? c.level >= 16 ? 10 : 5 : 0
-  const fixedStatus = Math.max(dash ? 10 : 0, fieldSpeed, skeletonStatus, operativeStatus)
+  const tripleTime = isSpellActive(c, entries, 'Triple Time') ? 10 : 0
+  const fixedStatus = Math.max(dash ? 10 : 0, fieldSpeed, skeletonStatus, operativeStatus, tripleTime)
   const fixed = (name: string, feet: number, source: string) => ({
     name, feet: Math.max(5, feet + fixedStatus + armorPenalty), status: fixedStatus,
     source: `${source}${fixedStatus && operativeStatus === fixedStatus ? `, On the Move (+${fixedStatus} status)`
       : fixedStatus && dash && fixedStatus === 10 ? ', Uncanny Dash (+10 status)'
       : fieldSpeed && fixedStatus === fieldSpeed ? ', Quantum Field (+5 status)'
-      : skeletonStatus && fixedStatus === skeletonStatus ? ', Reinforced Skeleton (+5 status)' : ''}${armorPenalty ? `, armor (${armorPenalty})` : ''}`,
+      : skeletonStatus && fixedStatus === skeletonStatus ? ', Reinforced Skeleton (+5 status)'
+      : tripleTime && fixedStatus === tripleTime ? ', Triple Time (+10 status)' : ''}${armorPenalty ? `, armor (${armorPenalty})` : ''}`,
   })
   const atLandSpeed = (name: string, source: string) => ({ name, feet: land, source, status: landStatus })
   const features = activeAnimalFeatures(c, entries)
@@ -6274,6 +6277,7 @@ function baseRanks(c: Character, entries: ContentEntry[], beforeLevel = 99) {
 const rankCaches = new WeakMap<ContentEntry[], {
   settings: ReturnType<typeof getSettings>
   values: Map<string, Record<string, number>>
+  keyChars: number
 }>()
 
 // Ranks from class/background/picks plus skill increases below `beforeLevel`; legacy overrides apply only to skills.
@@ -6287,7 +6291,7 @@ export function ranksAt(c: Character, entries: ContentEntry[], beforeLevel = 99,
   const settings = getSettings()
   let cache = rankCaches.get(entries)
   if (!cache || cache.settings !== settings) {
-    cache = { settings, values: new Map() }
+    cache = { settings, values: new Map(), keyChars: 0 }
     rankCaches.set(entries, cache)
   }
   // Recursive training grants repeatedly visit the same earlier character state.
@@ -6299,11 +6303,16 @@ export function ranksAt(c: Character, entries: ContentEntry[], beforeLevel = 99,
     return { ...cached }
   }
   const ranks = calculateRanks(c, entries, beforeLevel, withOverrides)
-  if (cache.values.size >= 128) {
+  while (cache.values.size && (cache.values.size >= 1024 || cache.keyChars + key.length > 32 * 1024 * 1024)) {
     const oldest = cache.values.keys().next().value
-    if (oldest !== undefined) cache.values.delete(oldest)
+    if (oldest === undefined) break
+    cache.values.delete(oldest)
+    cache.keyChars -= oldest.length
   }
-  cache.values.set(key, { ...ranks })
+  if (key.length <= 32 * 1024 * 1024) {
+    cache.values.set(key, { ...ranks })
+    cache.keyChars += key.length
+  }
   return ranks
 }
 
@@ -6856,8 +6865,10 @@ export function savingThrowBreakdown(c: Character, entries: ContentEntry[], name
     { label: mysticArmor(c, entries) ? 'Mystic Armor (item)' : armor
       ? `${armorDisplayName({ name: armor.name }, armorEntry(c, entries, armor.name, armor.id))} (resilient or grade)` : 'Item', value: item },
   ]
-  if (isFeatEffectActive(c, 'Heroic Defiance'))
-    parts.push({ label: 'Heroic Defiance (status)', value: 1 })
+  const heroicDefiance = isFeatEffectActive(c, 'Heroic Defiance')
+  const rallyingAnthem = isSpellActive(c, entries, 'Rallying Anthem')
+  if (heroicDefiance || rallyingAnthem)
+    parts.push({ label: `${[heroicDefiance && 'Heroic Defiance', rallyingAnthem && 'Rallying Anthem'].filter(Boolean).join(' / ')} (status)`, value: 1 })
   if (mindward) parts.push({ label: 'Mindward Shield (circumstance)', value: mindward })
   if (c.raging && isFeatEffectActive(c, 'Desperate Wrath'))
     parts.push({ label: 'Desperate Wrath', value: -1 })
@@ -7049,6 +7060,8 @@ export function resistances(c: Character, entries: ContentEntry[]) {
   ].filter((e): e is ContentEntry => !!e)
   const half = Math.max(1, Math.floor(c.level / 2))
   const out: { damage: string; value: number; source: string }[] = []
+  if (isSpellActive(c, entries, 'Rallying Anthem'))
+    out.push({ damage: 'physical', value: Math.floor(Math.max(2, Math.ceil(c.level / 2)) / 2), source: 'Rallying Anthem' })
   const form = activeBattleForm(c, entries)
   if (form?.source === 'Naknight Form' && form.name === 'Water') out.push({ damage: 'fire', value: 5, source: form.source })
   if (c.systems.includes('sf2e') && c.ancestry === 'Ijtikri') {
@@ -7377,10 +7390,12 @@ export function armorClassBreakdown(c: Character, entries: ContentEntry[]): Tota
   if (form?.source === 'Dragon Transformation' || form?.source === 'Animal Rage') return armorClassBreakdown(withoutBattleForm(c), entries)
   const raisedBoneShield = boneShieldActive(c) && c.boneShieldRaised ? 2 : 0
   const currentSpell = activeFeatsNamed(c, 'Current Spell').length && c.currentSpell ? 1 : 0
+  const rallyingAnthem = isSpellActive(c, entries, 'Rallying Anthem') ? 1 : 0
   const clumsy = giantWeaponClumsy(c, entries)
   const condition = conditionPenalty(c, 'dex')
   const statusPenalty = Math.max(condition, clumsy)
   const ragePenalties: TotalPart[] = [
+    ...(rallyingAnthem ? [{ label: 'Rallying Anthem (status)', value: rallyingAnthem }] : []),
     ...(statusPenalty ? [{ label: clumsy >= condition
       ? `${giantClumsySource(c, entries)}: clumsy (status)`
       : 'Conditions (status)', value: -statusPenalty }] : []),

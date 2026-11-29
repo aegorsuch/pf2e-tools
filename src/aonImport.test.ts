@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { AON_IMPORT_VERSION, importFromAon, mapAonHit, mapAonHits } from './aon'
-import { armorUpgradeEntries, armorUpgradeSlots, automaticArmorUpgradeSlotsUsed, automaticArmorUpgradeUsesSlot, automaticFeatGrants, automaticSpecificArmorUpgrades, automaticWeaponUpgrades, boostSlots, classDifficultyClass, effectiveArmor, effectiveWeapon, eligibleFeats, gearPickerEntries, resistances } from './builder'
+import { armorUpgradeEntries, armorUpgradeSlots, automaticArmorUpgradeSlotsUsed, automaticArmorUpgradeUsesSlot, automaticFeatGrants, automaticSpecificArmorUpgrades, automaticWeaponUpgrades, boostSlots, classDifficultyClass, effectiveArmor, effectiveWeapon, eligibleFeats, featPrerequisiteChecker, gearPickerEntries, resistances } from './builder'
 import { isSpecificGear } from './GearSection'
 import { groupHomebrew } from './HomebrewList'
 import { homebrewCharacterOptions, migrateCopiedFeats } from './supplemental'
@@ -498,7 +498,7 @@ it('copies Instinctive Support to Ranger, Champion, and Bard without changing th
   }], 'pf2e')
   const copy = homebrewCharacterOptions([original, companion]).find(entry => entry.id === 'homebrew:instinctive-support')!
   expect(copy).toMatchObject({ name: original.name, level: 6, source: 'homebrew', description: original.description,
-    traits: ['Ranger', 'Champion', 'Bard'], data: { class: 'Ranger, Champion, Bard', prerequisite: 'Animal Companion or Faithful Steed' } })
+    traits: ['Ranger', 'Champion', 'Bard'], data: { class: 'Ranger, Champion, Bard', prerequisite: 'an animal companion' } })
   expect(copy.data.actions).toBe(original.data.actions)
   expect(original.traits).toEqual(['Druid'])
   const groups = groupHomebrew([original, companion, copy])
@@ -515,6 +515,24 @@ it('copies Instinctive Support to Ranger, Champion, and Bard without changing th
   expect(eligibleFeats([original, companion, copy], { ...base, className: 'Druid' }, slot)).toContain(original)
   expect(eligibleFeats([original, companion, faithfulSteed, copy], { ...base, className: 'Champion',
     feats: [{ name: 'Faithful Steed', type: 'Class Feat', level: 2, slot: 'class:2:0' }] }, slot)).toContain(copy)
+  const trainer = mapAonHits([{ _id: 'feat-1201', _source: { name: 'Animal Trainer Dedication', category: 'feat',
+    level: 2, trait: ['Archetype', 'Dedication'], archetype: ['Animal Trainer'], markdown: 'You gain an animal companion.' } }], 'pf2e')[0]
+  const beastmaster = mapAonHits([{ _id: 'beastmaster', _source: { name: 'Beastmaster Dedication', category: 'feat',
+    level: 2, trait: ['Archetype', 'Dedication'], archetype: ['Beastmaster'], markdown: 'You gain an animal companion.' } }], 'pf2e')[0]
+  const data = [original, companion, faithfulSteed, trainer, beastmaster, copy]
+  const bard = { ...base, className: 'Bard', feats: [] }
+  for (const dedication of [trainer, beastmaster]) {
+    const withDedication = { ...bard, feats: [{ name: dedication.name, type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' }] }
+    expect(eligibleFeats(data, withDedication, slot)).toContain(copy)
+    expect(eligibleFeats(data, { ...withDedication, companions: [{ id: 'wolf', name: '', type: 'Wolf' }] }, slot)).toContain(copy)
+  }
+  expect(eligibleFeats(data, { ...bard, companions: [{ id: 'wolf', name: '', type: 'Wolf' }] }, slot)).toContain(copy)
+  expect(eligibleFeats(data, { ...bard, familiar: { name: 'Familiar' } }, slot)).not.toContain(copy)
+  expect(featPrerequisiteChecker({ ...bard, feats: [{ name: trainer.name, type: 'Archetype Feat', level: 8, slot: 'archetype:8:0' }] }, data, 6)(copy).missing)
+    .toContain('an animal companion')
+  const druidWithTrainer = { ...bard, className: 'Druid', feats: [{ name: trainer.name, type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' }],
+    companions: [{ id: 'wolf', name: '', type: 'Wolf' }] }
+  expect(eligibleFeats(data, druidWithTrainer, slot)).not.toContain(original)
   expect(eligibleFeats([original, companion, copy], { ...base, className: 'Fighter' }, slot)).not.toContain(copy)
 })
 

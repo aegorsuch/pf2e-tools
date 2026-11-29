@@ -38,7 +38,7 @@ import { matchesGearSystem, type GearSystem } from './gearSystem'
 import { FORCE_FIELD_PGA_RESISTANCE_TYPES, TECHNOMANCER_LANGUAGE_RULES } from './technomancer'
 
 const RANK_NAMES = ['Untrained', 'Trained', 'Expert', 'Master', 'Legendary']
-const AUTOMATED_SPELL_EFFECTS = ['Athletic Rush', 'Bless', 'Bonding Charge', 'Cairn Form', 'Eat Fire', 'Enduring Might', 'Fly', 'Force-FieldPGA', 'Gravity Weapon', 'Imitate Fauna', 'Keen Smell', 'Magnetic Tuning', 'Magic Hide', 'Mountain Resilience', 'Mystic Armor', 'Oaken Resilience', 'Repair Protocols', 'Resist Energy', 'Skyfire Wings', 'Stormwind Flight', 'Supercharge Armor', 'Summon Celestial', 'Tailwind']
+const AUTOMATED_SPELL_EFFECTS = ['Athletic Rush', 'Bless', 'Bonding Charge', 'Cairn Form', 'Eat Fire', 'Enduring Might', 'Fly', 'Force-FieldPGA', 'Gravity Weapon', 'Imitate Fauna', 'Keen Smell', 'Magnetic Tuning', 'Magic Hide', 'Mountain Resilience', 'Mystic Armor', 'Oaken Resilience', 'Rallying Anthem', 'Repair Protocols', 'Resist Energy', 'Skyfire Wings', 'Stormwind Flight', 'Supercharge Armor', 'Summon Celestial', 'Tailwind', 'Triple Time']
 const STATUS_TRACKED_SPELL_EFFECTS = [...AUTOMATED_SPELL_EFFECTS, 'Animal Feature', 'Canopy Crawler', 'Heroism', 'Marvelous Mount', 'Speak with Plants', 'Warning Stripes']
 const SLOT_INCREASE_FEATS = ['Cantrip Expansion', 'Arcane Breadth', 'Divine Breadth', 'Perfect Encore', 'Deep Lore',
   'Faceless Trickster', "Archwizard's Might", 'Bloodline Perfection', 'Maker of Miracles', 'Mind over Matter',
@@ -1300,6 +1300,7 @@ function spellMetadataBase(entry?: ContentEntry, rank = entry?.level ?? 0, c?: C
       : name === 'Pulverizing Wake' ? '1 creature within reach'
       : name === 'Warning Stripes' ? 'Yourself or your animal companion'
       : name === 'Canopy Crawler' && rank >= 5 ? 'Yourself and your animal companion'
+      : name === 'Fear' && rank >= 3 ? 'Up to 5 creatures'
       : name === 'Mask of Terror' && rank >= 8 ? 'Up to 5 creatures'
       : ['Athletic Rush', 'Tailwind', 'Animal Form', 'Dinosaur Form', 'Enduring Might', 'Animal Feature', 'Gravity Weapon', 'Keen Smell', "Hunter's Luck", 'Speak with Plants', 'Speak with Stones', 'One with Stone', 'Seek the Stars', 'Seek The Stars'].includes(name)
       || targets === '—' && ['Sure Strike', 'True Strike', 'Vanishing Tracks'].includes(name) ? 'Self' : targets,
@@ -1570,11 +1571,12 @@ export function automatedSpellStatusControls({ c, entries, save }: SectionProps)
         : actions && <> <ActiveSpellActions name={name} entry={entry} actions={actions}>{toggle}</ActiveSpellActions></>}
     </>
   }
-  const controls = STATUS_TRACKED_SPELL_EFFECTS.filter(name => names.has(name)).map(name => ({ name, element: statusElement(name,
+  const controls = STATUS_TRACKED_SPELL_EFFECTS.filter(name => names.has(name)
+    || (name === 'Triple Time' || name === 'Rallying Anthem') && knowsSpell(c, entries, name)).map(name => ({ name, element: statusElement(name,
     <><input type="checkbox" aria-label={`${name} status`} checked={name === 'Magic Hide' ? isMagicHideActive(c, entries) : !!c.activeSpells?.includes(name)}
       onChange={event => save(name === 'Magic Hide' ? magicHideChange(c, event.target.checked) : spellActiveChange(c, name, event.target.checked))} />
 </>) }))
-  if (names.has('Summon Animal')) {
+  if (names.has('Summon Animal') || knowsSpell(c, entries, 'Summon Animal')) {
     const specialAlly = c.systems.includes('sf2e') && ['Vesk', 'Shirren', 'Lashunta', 'Pahtra'].includes(c.ancestry ?? '')
       && data.featSpells.some(grant => grant.source === 'Creature Ally' && grant.entry.name === 'Summon Animal')
     const entry = entries.find(candidate => candidate.kind === 'spell' && !candidate.deleted
@@ -2153,8 +2155,10 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
       spellcastingModifier: ability ? abilityMod(c.abilities[ability]) : undefined,
       note: notes.length ? <>{notes.map((note, index) => <span key={index}>{index > 0 && '; '}{note}</span>)}</> : undefined }
   }
-  const buffProps = (name: string) => {
-    if (!AUTOMATED_SPELL_EFFECTS.includes(name)) return {}
+  const buffProps = (name: string, source?: string) => {
+    const specialAlly = name === 'Summon Animal' && source === 'Creature Ally' && c.systems.includes('sf2e')
+      && ['Vesk', 'Shirren', 'Lashunta', 'Pahtra'].includes(c.ancestry ?? '')
+    if (specialAlly || name !== 'Summon Animal' && !AUTOMATED_SPELL_EFFECTS.includes(name)) return {}
     return {
       active: name === 'Magic Hide' ? isMagicHideActive(c, entries) : c.activeSpells?.includes(name),
       onToggle: (active: boolean) => save(name === 'Magic Hide' ? magicHideChange(c, active) : {
@@ -2386,7 +2390,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
       inlineControls={<>{inlineControls(slot.entry.name, slot.rank, slot.grant?.source)}
         {slot.grant?.rule.kind === 'innate' && <InnateSpellUses c={c} save={save} grant={slot.grant} />}</>}
       effectControls={effectControls(slot.entry.name)} effectRank={activeRank(slot.entry.name)}
-      {...buffProps(slot.entry.name)}>
+      {...buffProps(slot.entry.name, slot.grant?.source)}>
       {controls(slot.entry.name, slot.rank, modifier)}
     </SpellItem>
     return <li className="spellbook-row" key={slot.key}>
@@ -2662,7 +2666,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
               : grant.entry.name === 'Summon Plant or Fungus' ? <SummonPlantActions c={c} save={save} entry={grant.entry} rank={grant.rank} /> : undefined}
           inlineControls={<>{inlineControls(grant.entry.name, grant.rank, grant.source)}
             {sharedCast ?? <InnateSpellUses c={c} save={save} grant={grant} />}</>}
-          effectControls={effectControls(grant.entry.name)} effectRank={activeRank(grant.entry.name)} {...buffProps(grant.entry.name)}>
+          effectControls={effectControls(grant.entry.name)} effectRank={activeRank(grant.entry.name)} {...buffProps(grant.entry.name, grant.source)}>
           {controls(grant.entry.name, grant.rank, details.spellcastingModifier, grant.entry)}
         </SpellItem>
       }
@@ -3166,7 +3170,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
                 additionalGrants={grants.slice(1)} /></>}
               effectControls={effectControls(grant.entry.name)}
               effectRank={activeRank(grant.entry.name)}
-              {...buffProps(grant.entry.name)}>
+              {...buffProps(grant.entry.name, grant.source)}>
               {controls(grant.entry.name, grant.rank, details.spellcastingModifier, grant.entry)}
             </InnateSpellRow>
           })}</ul>

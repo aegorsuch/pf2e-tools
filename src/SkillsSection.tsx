@@ -575,7 +575,9 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
           })}>×</button>}
           <b>{s.kind === 'save' && (s.name === 'Fortitude' || s.name === 'Reflex' || s.name === 'Will')
           ? <TotalBreakdown label={s.name} breakdown={savingThrowBreakdown(c, entries, s.name, ranks)} signedTotal />
-          : signed(total)}{formSkill !== undefined && (pest && s.name === 'Athletics' || formSkill > ownTotal)
+          : signed(total)}{s.kind === 'skill' && (rank === 0 || rank === 1 && (ranks.Occultism ?? 0) >= 4) && improvisation?.source === 'Eclectic Skill'
+          && <SourceNote source="Eclectic Skill" inlineSource note={`${rank === 0 ? `Untrained proficiency bonus is +${c.level}; you can attempt trained skill checks. ` : ''}${(ranks.Occultism ?? 0) >= 4 ? 'Legendary Occultism lets you attempt expert skill checks without expert proficiency. ' : ''}Your proficiency rank is unchanged.`} />}
+          {formSkill !== undefined && (pest && s.name === 'Athletics' || formSkill > ownTotal)
           && <SourceNote source={form?.source ?? ''} note={`${s.name} ${signed(formSkill)}${pest && s.name === 'Athletics' ? '.' : ' unless your own modifier is higher.'}`} />}{!!armorPenalty
           && <SourceNote inlineSource={false} source="Armor check penalty" note={`${armorPenalty} to Strength and Dexterity skill checks and DCs, except actions with the attack trait.`} />}{!!status
           && <SourceNote inlineSource={false} source={athleticRush ? 'Athletic Rush' : ferocious ? 'Ferocious Shape' : meyelsMelody ? "Meyel's Melody" : 'Imitate Fauna'}

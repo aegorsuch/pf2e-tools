@@ -1,4 +1,4 @@
-import { Fragment, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { confirmRemoval } from './confirmRemoval'
 import { EntryDescription } from './EntryDescription'
 import { ActionIcon } from './ActionIcon'
@@ -157,6 +157,36 @@ function selectedChecks(c: Character, entries: ContentEntry[]) {
     selectedCheckCaches.set(entries, cache)
   }
   return cache.checks
+}
+
+export function SelectedFeatDescription({ character, entries, slot, checkEntry, checks, deferCheck, prerequisites, ...props }:
+  ComponentProps<typeof EntryDescription> & {
+    character: Character; entries: ContentEntry[]; slot: PlannedSlot; checkEntry?: ContentEntry
+    checks: Map<string, PrerequisiteCheck>; deferCheck: boolean
+  }) {
+  const [, refresh] = useState(0)
+  const key = checkEntry && JSON.stringify([slot, checkEntry])
+  let result = prerequisites ?? (key ? checks.get(key) : undefined)
+  if (!result && checkEntry && key && !deferCheck) {
+    result = featSelectionPrerequisiteChecker(character, entries, slot)(checkEntry)
+    checks.set(key, result)
+  }
+  useEffect(() => {
+    if (!deferCheck || !checkEntry || !key || prerequisites || checks.has(key)) return
+    const check = () => {
+      if (!checks.has(key)) checks.set(key, featSelectionPrerequisiteChecker(character, entries, slot)(checkEntry))
+      refresh(value => value + 1)
+    }
+    if (typeof window.requestIdleCallback === 'function') {
+      const idle = window.requestIdleCallback(check)
+      return () => window.cancelIdleCallback(idle)
+    }
+    const timer = setTimeout(check, 0)
+    return () => clearTimeout(timer)
+  }, [character, entries, slot, checkEntry, checks, deferCheck, key, prerequisites])
+  const pending = deferCheck && !!checkEntry && !result
+  return <EntryDescription {...props} character={character} entries={entries} prerequisites={result}
+    buttonSuffix={pending ? ' …' : props.buttonSuffix} />
 }
 
 const LABEL: Record<FeatSlotCategory, string> = {
@@ -347,15 +377,7 @@ const rowCollator = new Intl.Collator()
 export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', bare, search = {}, onSearch,
   pickerEligibility, pickerVariantCache, plannedFeatSlots, features = [], prelude, selectors = [] }: FeatSlotsProps) {
   const checks = selectedChecks(c, entries)
-  const selectedPrerequisites = (slot: PlannedSlot, entry: ContentEntry) => {
-    const key = JSON.stringify([slot, entry])
-    let result = checks.get(key)
-    if (!result) {
-      result = featSelectionPrerequisiteChecker(c, entries, slot)(entry)
-      checks.set(key, result)
-    }
-    return result
-  }
+  const deferSelectedChecks = !!onSearch && c.feats.length >= 80
   const allSlots = plannedFeatSlots ?? plannedSlots(c, entries)
   const featsByName = featByName(entries)
   const { background, backgroundFeats, grants, automaticFeats, memories, grantedType } = featSectionGrants(c, entries, categories, allSlots)
@@ -787,7 +809,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
           const ruleGranted = activeFeatsNamed(c, current).some(feat => feat.slot === s.key)
             && (homebrewDedication(s.key)?.name === current || s.key === 'class:2:0' && s.grantedFeat === current)
           const prerequisites = ambiguous && !ruleGranted ? { missing: [], manual: [`Verify source version of ${current}`] }
-            : currentEntry ? selectedPrerequisites(s, currentEntry) : undefined
+            : undefined
           const picksType = s.category === 'archetype'
           const popup = !!onSearch || picksType
           const multiclassOnly = s.grantedBy === 'Multitalented' || s.grantedBy === 'Eldritch Trickster'
@@ -936,15 +958,18 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
             <li className={`feat-slot-row${multi && rowIndex > 0 && newLevel ? ' feat-level-start' : ''}`}>
               {multi && <span>{label}{s.category === 'skill' ? ' Feats' : ''}</span>}
               {houseDedication ? (
-                <EntryDescription character={c} name={houseDedication.name} entry={currentEntry} entries={entries} className="feat-name"
+                <SelectedFeatDescription character={c} name={houseDedication.name} entry={currentEntry} entries={entries} className="feat-name"
+                  slot={s} checkEntry={prerequisites ? undefined : currentEntry} checks={checks} deferCheck={deferSelectedChecks}
                   grantSource={'className' in houseDedication ? houseDedication.className : undefined}
                   prerequisites={prerequisites} access={access} deferDetails={!!onSearch} />
               ) : current ? (
                 current === 'N/A' ? <span>N/A</span> : <>
-                  <EntryDescription character={c} name={descriptionName} entry={descriptionEntry}
+                  <SelectedFeatDescription character={c} name={descriptionName} entry={descriptionEntry}
                     choice={arcanaChoiceEntry ? undefined : selection?.choice} entries={entries} className="feat-name"
                     displayLevel={descriptionEntry && featSelectionLevel(descriptionEntry, c, entries, s.category, s)}
-                    prerequisites={arcanaChoiceEntry ? selectedPrerequisites(s, arcanaChoiceEntry) : prerequisites}
+                    slot={s} checks={checks} deferCheck={deferSelectedChecks}
+                    checkEntry={arcanaChoiceEntry ?? (prerequisites ? undefined : currentEntry)}
+                    prerequisites={arcanaChoiceEntry ? undefined : prerequisites}
                     access={descriptionEntry ? featAccess(c, descriptionEntry) : access}
                     grantSource={arcanaChoiceEntry ? CLASS_FEAT_GRANTS[selection!.name] === 'Cleric' ? undefined : selection?.name : grantSource}
                     deferDetails={!!onSearch}

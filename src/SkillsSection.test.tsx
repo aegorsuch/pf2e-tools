@@ -2110,6 +2110,17 @@ it('shows Wasteland Survival substitution and only qualifies Master-or-lower haz
   expect(render({ ...c, level: 12 })).not.toContain('Wasteland Warrior')
 })
 
+it('applies Eclectic Skill without granting proficiency ranks and shows its legendary Occultism benefit', () => {
+  const c: Character = { ...base, level: 8, feats: [{ name: 'Eclectic Skill', type: 'Class Feat', level: 8 }],
+    rankOverrides: { Occultism: 3, Nature: 1 } }
+  const render = (character: Character) => renderToStaticMarkup(<SkillsSection c={character} entries={[ranger]} save={() => {}} />)
+  expect(render(c)).toContain('Untrained proficiency bonus is +8; you can attempt trained skill checks.')
+  expect(render(c)).not.toContain('Legendary Occultism lets you attempt expert skill checks')
+  expect(builder.ranksAt(c, [ranger]).Deception ?? 0).toBe(0)
+  expect(render({ ...c, rankOverrides: { Occultism: 4, Nature: 1 } }))
+    .toContain('Legendary Occultism lets you attempt expert skill checks without expert proficiency.')
+})
+
 it('applies Clever Improviser only to untrained skills while leaving ranks, trained skills, Perception and saves unchanged', () => {
   const c: Character = { ...base, level: 5, feats: [
     { name: 'Clever Improviser', type: 'Ancestry Feat', level: 5, slot: 'ancestry:5:0' },

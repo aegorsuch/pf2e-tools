@@ -625,6 +625,15 @@ function computeGrantedFeatSpells(c: Character, entries: ContentEntry[], consoli
     if (featTakenLevel(feat) > c.level) continue
     const selection = feat.slot ?? `${feat.name}:${c.feats.slice(0, index).filter(other => other.name === feat.name).length}`
     const source = featSource(c, entries, feat.name, feat.sourceId)
+    if (feat.name === 'Fade Away' && c.systems.includes('pf2e')) {
+      for (const [name, condition] of [['Invisibility', 'You can target only yourself'], ['Misdirection', 'You must be the primary target']] as const) {
+        const entry = matchingSpells(entries, name).find(spell => spell.systems.includes('pf2e'))
+        if (entry) out.push({ entry, source: feat.name,
+          rule: { kind: 'innate', spells: [entry.name], tradition: 'occult', frequency: 'once per day', fixedRank: true, condition },
+          rank: 2, usageKey: JSON.stringify([selection, feat.name, entry.name.toLowerCase()]) })
+      }
+      continue
+    }
     if (feat.name === 'Airborne Array' && c.systems.includes('sf2e')) {
       const spell = matchingSpells(entries, 'Vapor Form').find(entry => entry.systems.includes('sf2e'))
       if (spell) out.push({ entry: { ...spell, data: { ...spell.data, actions: 'Single Action', duration: 60 } },
@@ -1255,6 +1264,11 @@ export function unresolvedFeatSpells(c: Character, entries: ContentEntry[]): { n
   }
   return [...missingBoonSpells, ...missingHeritageSpells, ...c.feats.filter(feat => featTakenLevel(feat) <= c.level).flatMap(feat => {
     const source = featSource(c, entries, feat.name)
+    if (feat.name === 'Fade Away' && c.systems.includes('pf2e')) {
+      return ['Invisibility', 'Misdirection']
+        .filter(name => !matchingSpells(entries, name).some(entry => entry.systems.includes('pf2e')))
+        .map(name => ({ name, source, sourceName: feat.name }))
+    }
     if (feat.name === 'Airborne Array' && c.systems.includes('sf2e')) {
       return matchingSpells(entries, 'Vapor Form').some(entry => entry.systems.includes('sf2e'))
         ? [] : [{ name: 'Vapor Form', source, sourceName: feat.name }]
