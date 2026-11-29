@@ -3470,31 +3470,17 @@ it('keeps Clan Pistol granted runes locked and retains previously saved runes', 
   expect(offense).toContain('160')
 })
 
-it('grants adopted Dwarves a clan dagger only while the house rule and adoption are active', () => {
-  const old = getSettings()
-  try {
-    updateSettings({ adoptedDwarfClanDagger: true })
-    const ranger = content('class', 'Ranger', { attribute: 'Strength, Dexterity' })
-    const entries = [ranger, CLAN_PISTOL, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY]
-    const c: Character = { ...base, ancestry: 'Human', className: 'Ranger', level: 5, boosts: { class: 'dex' },
-      feats: [{ ...feat('Adopted Ancestry', 1), type: 'General Feat', choice: 'Dwarf', takenLevel: 5 }] }
-    const grants = (character: Character) => ownedWeapons(character, entries).filter(weapon => weapon.id.startsWith('granted-weapon:dwarf:'))
-    expect(grants(c).map(weapon => weapon.name)).toEqual([CLAN_DAGGER_DEXTERITY.name])
-    expect(effectiveWeapon(c, entries, grants(c)[0])).toMatchObject({ potency: 1, striking: 1, material: 'Orichalcum' })
-    expect(grants({ ...c, level: 4 })).toEqual([])
-    expect(grants({ ...c, feats: [] })).toEqual([])
-    const withPistol = { ...c, feats: [...c.feats, { ...feat('Clan Pistol', 1), takenLevel: 7 }] }
-    expect(grants(withPistol).map(weapon => weapon.name)).toEqual([CLAN_DAGGER_DEXTERITY.name])
-    expect(grants({ ...withPistol, level: 7 }).map(weapon => weapon.name)).toEqual([CLAN_PISTOL.name, CLAN_DAGGER_DEXTERITY.name])
-    updateSettings({ adoptedDwarfClanDagger: false })
-    expect(grants(c)).toEqual([])
-    expect(grants({ ...c, ancestry: 'Dwarf' }).map(weapon => weapon.name)).toEqual([CLAN_DAGGER_DEXTERITY.name])
-    expect(grants({ ...withPistol, level: 7 }).map(weapon => weapon.name)).toEqual([CLAN_PISTOL.name])
-    const manual = { ...c, weapons: [{ id: 'manual', name: CLAN_DAGGER.name, potency: 1, striking: 1, runes: [] }] }
-    expect(ownedWeapons(manual, entries).some(weapon => weapon.id === 'manual')).toBe(true)
-  } finally {
-    updateSettings(old)
-  }
+it('does not grant a clan dagger for Adopted Ancestry, while preserving manual daggers and Clan Pistol', () => {
+  const entries = [content('class', 'Ranger', { attribute: 'Strength, Dexterity' }), CLAN_PISTOL, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY]
+  const c: Character = { ...base, ancestry: 'Human', className: 'Ranger', level: 7, boosts: { class: 'dex' },
+    feats: [{ ...feat('Adopted Ancestry', 1), type: 'General Feat', choice: 'Dwarf', takenLevel: 5 }] }
+  const oldGrant = { id: 'granted-weapon:dwarf:clan-dagger', name: CLAN_DAGGER_DEXTERITY.name, potency: 1, striking: 1, runes: [] }
+  expect(ownedWeapons({ ...c, weapons: [oldGrant] }, entries).some(weapon => weapon.id === oldGrant.id)).toBe(false)
+  expect(ownedWeapons({ ...c, ancestry: 'Dwarf', weapons: [oldGrant] }, entries).some(weapon => weapon.id === oldGrant.id)).toBe(true)
+  const manual = { ...oldGrant, id: 'manual' }
+  expect(ownedWeapons({ ...c, weapons: [manual] }, entries).some(weapon => weapon.id === manual.id)).toBe(true)
+  expect(ownedWeapons({ ...c, feats: [...c.feats, feat('Clan Pistol', 1)] }, entries)
+    .filter(weapon => weapon.id.startsWith('granted-weapon:dwarf:')).map(weapon => weapon.name)).toEqual([CLAN_PISTOL.name])
 })
 
 it.each([[1, 0, 0], [2, 1, 0], [4, 1, 1], [10, 2, 1], [12, 2, 2], [16, 3, 2], [19, 3, 3]])(

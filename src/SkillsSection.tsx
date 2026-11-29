@@ -673,6 +673,8 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
             && <SourceNote source="Tireless Guide's Mask" note="Allies can Follow the Expert using this trained skill; their circumstance bonus is +1." />}
           {s.name === 'Nature' && !!activeFeatsNamed(c, 'Rider').length && <SourceNote inlineSource={false}
             source="Rider" note={`${conditionalTotal(1)} to Command an Animal checks for your own animal companion, if a check is required.`} />}
+          {s.name === 'Nature' && c.systems.includes('sf2e') && !!activeFeatsNamed(c, 'Beastie Blood').length && <SourceNote inlineSource={false}
+            source="Beastie Blood" note={`${conditionalTotal(1)} to Command an Animal when the target is trained as a mount (+1 circumstance; circumstance bonuses do not stack).`} />}
           {CONDITIONAL_BONUSES.filter(b => b.stats.includes(s.name) && activeFeatsNamed(c, b.feat).length > 0).map(b => <SourceNote key={b.feat} inlineSource={false}
             source={b.feat} note={`${b.type === 'status' ? signed(total + b.bonus) : conditionalTotal(b.bonus)} ${b.text} (+${b.bonus} ${b.type}).`} />)}
           {s.name === 'Diplomacy' && !!activeFeatsNamed(c, 'Extended Family').length && <SourceNote inlineSource={false}

@@ -67,6 +67,7 @@ export interface PrerequisiteFacts {
   gnomeInnateMatchesFocus?: boolean
   limitedTelepathy?: boolean
   constructCompanion?: boolean
+  augmentationLimitUsed?: number
   championBlessings?: string[]
   deity?: string
   sanctification?: 'Holy' | 'Unholy' | 'None'
@@ -314,6 +315,8 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
   const atom = (text: string, level: number, trail: Set<string>, inheritedRank?: string, survivalForCrafting = false): PrerequisiteCheck | undefined => {
     const facts = context.facts(level)
     const name = key(text).replace(/\.$/, '')
+    if (name === 'you have no augmentations that count against your augmentation limit')
+      return facts.augmentationLimitUsed === undefined ? manual(text) : resultFor(facts.augmentationLimitUsed === 0, text)
     if (name === 'able to create or control undead' || name === 'ability to create or control undead')
       return facts.canCreateOrControlUndead ? met() : manual(text)
     if (name === 'cleric with a negative font') {
@@ -576,7 +579,8 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
         ?? (/^hellknight (?:half )?plate$/.test(subject) ? [subject, 'heavy'] as unknown as RegExpExecArray : null)
       const weapon = /^(simple|martial|advanced) weapons?$|^(unarmed) attacks?$/.exec(subject)
       const skill = armor || weapon || /^clan daggers?$/.test(subject) ? undefined
-        : Object.keys(facts.buildSkillRanks ?? facts.ranks).find((skill) => key(skill) === subject)
+        : Object.keys(/^(?:perception|fortitude|reflex|will)$/.test(subject)
+          ? facts.ranks : facts.buildSkillRanks ?? facts.ranks).find((skill) => key(skill) === subject)
       if (/^(?:at least )?(?:one|any) skill$/.test(subject)) {
         return resultFor(Object.entries(facts.buildSkillRanks ?? facts.ranks).some(([stat, value]) =>
           !/^(?:perception|fortitude|reflex|will)$/i.test(stat) && value >= rank), text)

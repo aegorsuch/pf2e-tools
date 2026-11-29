@@ -396,7 +396,7 @@ it('offers only ethnicities associated with the selected ancestry', () => {
     'Aiudeen', 'Ekujae (Woodland)', 'Ilverani (Arctic)', 'Mualijae (Woodland)', 'Spiresworn (Arctic)', 'Vourinoi (Desert)',
   ])
   expect(ethnicityOptions(entries, 'Orc')).toEqual(['Belkzen', 'Matanji'])
-  expect(ethnicityOptions(entries, 'Halfling')).toEqual(['Isgeri', 'Jaric (Mountain)', 'Mihrini', "Song'o (Jungle)", 'Uhlam (Forest)'])
+  expect(ethnicityOptions(entries, 'Halfling')).toEqual(['Chelaxian (City)', 'Isgeri (City)', 'Jaric (Mountain)', 'Mihrini (Arctic)', "Song'o (Jungle)", 'Uhlam (Forest)'])
   expect(ethnicityOptions(entries, 'Android')).toEqual([])
 })
 
@@ -405,6 +405,29 @@ it('offers the listed Human ethnicities without catalog data and deduplicates ca
   expect(listed).toEqual(['Chelaxian', 'Erutaki', 'Garundi', 'Keleshite', 'Lirgeni', 'Mauxi', 'Nidalese', 'Olehala', 'Shoanti', 'Taldan', 'Tian-Dan', 'Tian-Yae', 'Ulfen', 'Varisian', 'Varki', 'Vudrani'])
   const duplicate = { ...feat, traits: ['Human'], data: { access: 'varisian ethnicity' } }
   expect(ethnicityOptions([duplicate], 'Human')).toEqual(listed)
+})
+
+it.each([
+  ['Isgeri (City)', 'Isgeri'],
+  ['Mihrini (Arctic)', 'Mihrini'],
+])('normalizes Halfling ethnicity %s and keeps legacy access matching', (label, alias) => {
+  expect(ethnicityLabel(alias)).toBe(label)
+  const access = { ...feat, traits: ['Halfling'], data: { access: `${alias} ethnicity` } }
+  for (const ethnicity of [label, alias, label.toLowerCase()]) {
+    expect(featAccess({ ...character, ancestry: 'Halfling', ethnicity }, access))
+      .toMatchObject({ automatic: true, source: 'ethnicity' })
+  }
+})
+
+it('recognizes Chelaxian halflings for Easily Dismissed without renaming Human ethnicity', () => {
+  const access = { ...feat, name: 'Easily Dismissed', traits: ['Halfling'], data: { access: 'Chelaxian nationality' } }
+  for (const ethnicity of ['Chelaxian', 'Chelaxian (City)']) {
+    expect(ethnicityLabel(ethnicity, 'Halfling')).toBe('Chelaxian (City)')
+    expect(featAccess({ ...character, ancestry: 'Halfling', ethnicity }, access))
+      .toMatchObject({ automatic: true, source: 'ethnicity' })
+  }
+  expect(ethnicityLabel('Chelaxian', 'Human')).toBe('Chelaxian')
+  expect(featAccess({ ...character, ancestry: 'Halfling', ethnicity: 'Isgeri' }, access)?.automatic).toBe(false)
 })
 
 it.each([

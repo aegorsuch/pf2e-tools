@@ -1613,6 +1613,7 @@ export function featPrerequisiteChecker(c: Character, entries: ContentEntry[], l
       const features = classFeatures(entries, character)
       const value: PrerequisiteFacts = {
         className: character.className, ancestry: character.ancestry, heritage: character.heritage, ethnicity: character.ethnicity,
+        augmentationLimitUsed: augmentationLimitUsed(character),
         get size() {
           const knownSize = characterHeritages(character, entries).some(heritage => typeof heritage.data.size === 'string')
             || entries.some(entry => entry.kind === 'ancestry' && entry.name === character.ancestry && !entry.deleted
@@ -2107,7 +2108,6 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
       ? slot.maxFeatLevel ?? 2 : Math.min(slot.level, slot.maxFeatLevel ?? slot.level))
       && !(generalOnly && traits.has('skill'))
       && !(e.id === 'homebrew:solarian-paragons-guard' && !getSettings().solarianParagonsGuard)
-      && !(getSettings().disableAdoptedAncestry && ['Adopted Ancestry', 'Cultural Adaptability', 'Orc Kinship', 'Social Chameleon'].includes(e.name))
       && !(getSettings().disableAncientElfMultitalented && ['Ancient Elf', 'Multitalented'].includes(e.name))
       && !(slot.category === 'archetype' && e.source === 'official' && e.name === 'Heal Animal'
         && archetypesOf(e).includes('Beastmaster'))
@@ -2457,11 +2457,12 @@ const ANCESTRY_SKILL_GRANTS: Record<string, { skill: string; feat?: string }> = 
   'Night Eyes': { skill: 'Stealth', feat: 'Terrain Stalker' },
   'Well-Connected': { skill: 'Society', feat: 'Streetwise' },
   'Harmonic Sensitivity': { skill: 'Performance' },
+  'Beastie Blood': { skill: 'Nature', feat: 'Ride' },
 }
 const SKILLS_TAB_ANCESTRY_GRANTS = ['Pitborn', "Caretaker's Intuition", 'Jotunborn Grappler', 'Guardian Dedication',
   'Earned Glory', 'Round Ears', 'Sociable', 'Cite the Deep Lore', "Diplomat's Facade", 'Broken Hand Technique', 'Spelunker',
   'Adroit Manipulation', 'Innocuous', 'Magically Melodious', 'Prairie Rider', 'Overlooked Mastermind',
-  'Land Feet First', 'Night Eyes', 'Well-Connected', 'Harmonic Sensitivity']
+  'Land Feet First', 'Night Eyes', 'Well-Connected', 'Harmonic Sensitivity', 'Beastie Blood']
 
 function ancestrySkillGrant(c: Character, entries: ContentEntry[], name: string) {
   const grant = ANCESTRY_SKILL_GRANTS[name]
@@ -6098,9 +6099,10 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
     }
   }
   for (const feat of c.feats) {
+    let grantedFeats: string[] = []
     if (entries.length && featTakenLevel(feat) <= c.level) {
       const source = selectedFeatEntry(c, entries, feat.name, feat.sourceId)
-      const grantedFeats = tokens(source?.data.grants_feats)
+      grantedFeats = tokens(source?.data.grants_feats)
       for (const name of grantedFeats) {
         if (name === 'Additional Lore' && (feat.name === 'Ancestral Skills' && ancestralSkillLores(c, entries, [feat]).length
           || feat.name === 'Damaya Self-Perfection' && c.systems.includes('sf2e')
@@ -6112,7 +6114,8 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
       }
     }
     const grant = ancestrySkillGrant(c, entries, feat.name)
-    if (grant?.feat && featTakenLevel(feat) <= c.level) grants.push({ name: grant.feat, source: feat.name, level: featTakenLevel(feat) })
+    if (grant?.feat && featTakenLevel(feat) <= c.level && !grantedFeats.includes(grant.feat))
+      grants.push({ name: grant.feat, source: feat.name, level: featTakenLevel(feat) })
     const lore = (feat.name === 'Dwarven Lore' ? undefined : ancestryLoreGrant(c, entries, feat.name)?.lore)
       ?? (feat.name === 'Ancestral Skills' ? ancestralSkillLores(c, entries, [feat])[0] : undefined)
     if (lore && featTakenLevel(feat) <= c.level) grants.push({
@@ -7641,10 +7644,8 @@ const bestialWeapon = (id: string) => bestialWeapons.find(entry => entry.id === 
 
 function dwarfClanWeaponGrants(c: Character, entries: ContentEntry[]): OwnedWeapon[] {
   const nativeDwarf = c.systems.includes('pf2e') && c.ancestry?.trim().toLowerCase() === 'dwarf'
-  const adoptedDwarf = getSettings().adoptedDwarfClanDagger
-    && activeFeatsNamed(c, 'Adopted Ancestry').some(feat => feat.choice?.trim().toLowerCase() === 'dwarf')
   const clanPistol = activeFeatsNamed(c, 'Clan Pistol').length > 0
-  if (!nativeDwarf && !adoptedDwarf && !clanPistol) return []
+  if (!nativeDwarf && !clanPistol) return []
   const attributes = tokens(byName(entries, 'class', c.className)?.data.attribute)
     .map(attribute => ABILITY_NAMES[attribute.toLowerCase()]).filter((ability): ability is Ability => !!ability)
   const selected = c.boosts?.class
@@ -7653,21 +7654,18 @@ function dwarfClanWeaponGrants(c: Character, entries: ContentEntry[]): OwnedWeap
       : attributes.includes('str') ? 'str' : attributes[0] ?? 'str'
   return [
     ...(clanPistol ? [{ id: DWARF_CLAN_PISTOL_ID, name: CLAN_PISTOL.name, potency: 0, striking: 0, runes: [], material: 'Orichalcum', stowed: true }] : []),
-    ...(nativeDwarf || adoptedDwarf ? [{ id: DWARF_CLAN_DAGGER_ID,
+    ...(nativeDwarf ? [{ id: DWARF_CLAN_DAGGER_ID,
       name: keyAbility === 'dex' ? CLAN_DAGGER_DEXTERITY.name : CLAN_DAGGER.name,
       potency: 0, striking: 0, runes: [], material: 'Orichalcum', stowed: true }] : []),
   ]
 }
 
-const dwarfClanWeaponGrantCache = new WeakMap<Character, WeakMap<ContentEntry[], Map<boolean, OwnedWeapon[]>>>()
+const dwarfClanWeaponGrantCache = new WeakMap<Character, WeakMap<ContentEntry[], OwnedWeapon[]>>()
 function cachedDwarfClanWeaponGrants(c: Character, entries: ContentEntry[]) {
   let byEntries = dwarfClanWeaponGrantCache.get(c)
   if (!byEntries) dwarfClanWeaponGrantCache.set(c, byEntries = new WeakMap())
-  let bySetting = byEntries.get(entries)
-  if (!bySetting) byEntries.set(entries, bySetting = new Map())
-  const adoptedDwarf = !!getSettings().adoptedDwarfClanDagger
-  let grants = bySetting.get(adoptedDwarf)
-  if (!grants) bySetting.set(adoptedDwarf, grants = dwarfClanWeaponGrants(c, entries))
+  let grants = byEntries.get(entries)
+  if (!grants) byEntries.set(entries, grants = dwarfClanWeaponGrants(c, entries))
   return grants
 }
 
@@ -8039,6 +8037,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
   const attunement = c.solarianAttunement ?? 'Graviton'
   const activeSolarian = c.systems.includes('sf2e') && (solarian || dedication) && attunement !== 'Unattuned'
   const weapons = [...carriedWeapons(c, entries).filter(weapon => weapon.id !== OFFENSIVE_DEFENSE_WEAPON_ID
+    && (weapon.id !== DWARF_CLAN_DAGGER_ID || c.systems.includes('pf2e') && c.ancestry?.trim().toLowerCase() === 'dwarf')
     && weapon.attachedTo !== 'granted-shield:solarian'
     && !(weapon.attachedTo && c.shield?.id === weapon.attachedTo && !shieldAllowsAttachments(c.shield))
     && (!SOLARIAN_CRYSTAL_WEAPON_IDS.includes(weapon.id) || activeSolarian

@@ -6,8 +6,6 @@ export interface Settings {
   repeatableDeityDomain: boolean
   singleAugmentedBody: boolean
   singleDistantTelepath: boolean
-  adoptedDwarfClanDagger: boolean
-  disableAdoptedAncestry: boolean
   disableAncientElfMultitalented: boolean
   disableBeastmasterWardenSpells: boolean
   exclusiveCyborgHearts: boolean
@@ -117,8 +115,8 @@ export interface Settings {
 const KEY = 'app-settings'
 const DEFAULTS: Settings = {
   remasteredArcaneTattoos: true,
-  repeatableDeityDomain: true, singleAdditionalArms: true, singleAugmentedBody: true, singleDistantTelepath: true, adoptedDwarfClanDagger: true,
-  disableAdoptedAncestry: true, disableAncientElfMultitalented: true, disableBeastmasterWardenSpells: true,
+  repeatableDeityDomain: true, singleAdditionalArms: true, singleAugmentedBody: true, singleDistantTelepath: true,
+  disableAncientElfMultitalented: true, disableBeastmasterWardenSpells: true,
   exclusiveCyborgHearts: true, cyberbornTestSubjectFeat: true, autoClassSkills: false, sf2eDeitySkills: true, orderExplorerSkills: true,
   autoLores: false, deityLore: true, ysokiAncestralLorePlaces: true, freeArchetype: true, ignoreArchetypeFeatMinimums: true, rangerSnarecrafter: false,
   warriorLegendClearTheWay: true, orcTattooedHistorian: true, dwarfStalwartDefender: true,

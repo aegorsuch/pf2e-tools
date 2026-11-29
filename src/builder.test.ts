@@ -2518,9 +2518,6 @@ it('keeps Mission Lore trained until Society becomes legendary', () => {
   })
 
   it('allows Adopted Ancestry regardless of rarity while enforcing specific Access requirements', () => {
-    const previous = getSettings().disableAdoptedAncestry
-    onTestFinished(() => updateSettings({ disableAdoptedAncestry: previous }))
-    updateSettings({ disableAdoptedAncestry: false })
     const common = entry('ancestry', 'Dwarf')
     const uncommon = entry('ancestry', 'Ratfolk', {}, 1, ['Uncommon'])
     const rare = entry('ancestry', 'Automaton', { rarity: 'rare' })
@@ -2540,9 +2537,6 @@ it('keeps Mission Lore trained until Society becomes legendary', () => {
   })
 
   it('unlocks only the adopted ancestry alongside the original ancestry without losing saved choices on deleveling', () => {
-    const previous = getSettings().disableAdoptedAncestry
-    onTestFinished(() => updateSettings({ disableAdoptedAncestry: previous }))
-    updateSettings({ disableAdoptedAncestry: false })
     const data = [
       entry('ancestry', 'Elf'), entry('ancestry', 'Human'), entry('ancestry', 'Dwarf'),
       entry('feat', 'Elven Lore', {}, 1, ['Elf']),
@@ -2572,9 +2566,6 @@ it('keeps Mission Lore trained until Society becomes legendary', () => {
   })
 
   it('grants Social Chameleon only Adopted Ancestry and a common level-1 feat from that ancestry', () => {
-    const previous = getSettings().disableAdoptedAncestry
-    onTestFinished(() => updateSettings({ disableAdoptedAncestry: previous }))
-    updateSettings({ disableAdoptedAncestry: false })
     const c: Character = { ...base, ancestry: 'Human', level: 5, systems: ['pf2e', 'sf2e'],
       feats: [{ name: 'Social Chameleon', type: 'Ancestry Feat', level: 5, slot: 'ancestry:5:0' }] }
     const data = [
@@ -2627,7 +2618,7 @@ it('keeps Mission Lore trained until Society becomes legendary', () => {
     expect(plannedSlots({ ...c, level: 16 }).find(s => s.grantedBy === 'In Another Life')?.key).toBe(slot.key)
   })
 
-  it('toggles both grouped ancestry restrictions independently without changing saved feats', () => {
+  it('keeps ancestry feats available independently of the Ancient Elf and Multitalented restriction', () => {
     const previous = getSettings()
     onTestFinished(() => updateSettings(previous))
     const names = ['Adopted Ancestry', 'Cultural Adaptability', 'Multitalented', 'Orc Kinship', 'Social Chameleon']
@@ -2638,13 +2629,9 @@ it('keeps Mission Lore trained until Society becomes legendary', () => {
     const saved = JSON.stringify(c)
     const options = () => eligibleFeats(data, c, { key: 'general:9:0', category: 'general', level: 9 })
       .map(feat => feat.name)
-    updateSettings({ disableAdoptedAncestry: true, disableAncientElfMultitalented: true })
-    expect(options()).toEqual([])
-    updateSettings({ disableAdoptedAncestry: false })
+    updateSettings({ disableAncientElfMultitalented: true })
     expect(options()).toEqual(['Adopted Ancestry', 'Cultural Adaptability', 'Orc Kinship', 'Social Chameleon'])
-    updateSettings({ disableAdoptedAncestry: true, disableAncientElfMultitalented: false })
-    expect(options()).toEqual(['Multitalented'])
-    updateSettings({ disableAdoptedAncestry: false })
+    updateSettings({ disableAncientElfMultitalented: false })
     expect(options()).toEqual(names)
     expect(JSON.stringify(c)).toBe(saved)
   })
@@ -3367,6 +3354,35 @@ it('applies Technomancer firmware proficiency transfers to tech weapons and medi
       feats: [{ ...selection, choice: 'Acrobatics' }] }
     expect(ranksAt(alreadyTrained, [feat])).toMatchObject({ Nature: 1, Acrobatics: 1 })
     expect(featChoiceOptions('Prairie Rider', alreadyTrained, [feat], selection.slot, 0)).toContain('Acrobatics')
+  })
+
+  it('grants Beastie Blood Nature, a replacement skill token, and Ride', () => {
+    const feat = { ...entry('feat', 'Beastie Blood', { grants_feats: 'Ride' }, 5, ['Halfling']), systems: ['sf2e' as const] }
+    const selection = { name: feat.name, type: 'Ancestry Feat', level: 5, slot: 'ancestry:5:0' }
+    const c: Character = { ...base, level: 5, systems: ['sf2e'], ancestry: 'Halfling', className: undefined, background: undefined, feats: [selection] }
+    expect(ranksAt(c, [feat]).Nature).toBe(1)
+    expect(automaticFeatGrants(c, [feat]).filter(grant => grant.name === 'Ride' && grant.source === feat.name)).toHaveLength(1)
+    const klass = entry('class', 'Rogue', { skill_proficiency: 'Trained in Nature, Trained in additional skills equal to 4' })
+    const trained = { ...c, className: 'Rogue' }
+    expect(additionalSkillCount(trained, [feat, klass]) - additionalSkillCount({ ...trained, feats: [] }, [feat, klass])).toBe(1)
+    const picked = { ...c, className: 'Rogue', skillPicks: ['Nature'] }
+    const otherClass = entry('class', 'Rogue', { skill_proficiency: 'Trained in Stealth, Trained in additional skills equal to 4' })
+    expect(skillRankBudget(picked, [feat, otherClass]).trained)
+      .toBe(skillRankBudget({ ...picked, feats: [] }, [otherClass]).trained + 1)
+    expect(ranksAt({ ...c, level: 4 }, [feat]).Nature ?? 0).toBe(0)
+    expect(automaticFeatGrants({ ...c, level: 4 }, [feat]).some(grant => grant.name === 'Ride')).toBe(false)
+  })
+
+  it('checks At Home In My Body against augmentations that count toward the limit', () => {
+    const prerequisite = 'You have no augmentations that count against your augmentation limit.'
+    const feat = { ...entry('feat', 'At Home In My Body', { prerequisite }, 1, ['Halfling']), systems: ['sf2e' as const] }
+    const c: Character = { ...base, systems: ['sf2e'], ancestry: 'Halfling', feats: [] }
+    const check = (character: Character) => featPrerequisiteChecker(character, [feat])(feat)
+    const implant = { id: 'implant', entryId: 'implant', name: 'Implant', slot: 'standard' }
+    expect(check(c)).toEqual({ missing: [], manual: [] })
+    expect(check({ ...c, augmentations: [{ ...implant, slot: 'exempt' }] })).toEqual({ missing: [], manual: [] })
+    expect(check({ ...c, augmentations: [implant] })).toEqual({ missing: [prerequisite], manual: [] })
+    expect(check({ ...c, augmentations: [{ ...implant, slot: 'apex' }] })).toEqual({ missing: [prerequisite], manual: [] })
   })
 
   it.each([

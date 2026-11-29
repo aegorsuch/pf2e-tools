@@ -1248,6 +1248,13 @@ it('shows Rider as a conditional Nature bonus without increasing ordinary Nature
   expect(render(base)).not.toContain('Command an Animal checks for your own animal companion')
 })
 
+it('shows Beastie Blood only as a conditional Nature bonus', () => {
+  const c: Character = { ...base, level: 5, systems: ['sf2e'], feats: [{ name: 'Beastie Blood', type: 'Ancestry Feat', level: 5 }] }
+  const render = (character: Character) => renderToStaticMarkup(<SkillsSection c={character} entries={[ranger]} save={() => {}} />)
+  expect(render(c)).toContain('Command an Animal when the target is trained as a mount (+1 circumstance; circumstance bonuses do not stack).')
+  expect(render({ ...c, systems: ['pf2e'] })).not.toContain('target is trained as a mount')
+})
+
 it.each([[12, 18, 'Dexterity', 12], [20, 12, 'Strength', 13], [18, 18, 'Strength', 12]] as const)(
   'uses the higher Athletics ability with Nimble Athlete (Str %i, Dex %i)', (str, dex, ability, total) => {
     const c: Character = { ...base, level: 4, abilities: { ...base.abilities, str, dex },

@@ -52,6 +52,15 @@ it('shows a clickable weapon group even when the weapon has no traits', () => {
   }
 })
 
+it('does not offer weapon materials for a spraysling', () => {
+  const spraysling = { ...weapon, name: 'Spraysling' }
+  const c = { ...character([]), weapons: [{ id: 'w', name: 'Spraysling', potency: 0, striking: 0, runes: [] }] }
+  expect(renderToStaticMarkup(<WeaponList c={c} entries={[spraysling]} save={() => {}} />))
+    .not.toContain('aria-label="Weapon material"')
+  expect(renderToStaticMarkup(<WeaponList c={character([])} entries={[weapon]} save={() => {}} />))
+    .toContain('aria-label="Weapon material"')
+})
+
 it('toggles Boost from the weapon trait and displays its extra damage', () => {
   const caster: ContentEntry = { ...weapon, id: 'caster', name: 'Advanced Plasma Caster', systems: ['sf2e'],
     level: 8, traits: ['Boost d10'], data: { weapon_category: 'Martial', weapon_type: 'Ranged',

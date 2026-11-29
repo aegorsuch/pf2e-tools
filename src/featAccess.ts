@@ -157,9 +157,10 @@ const DWARF_ETHNICITIES: Record<string, string[]> = {
 }
 
 const HALFLING_ETHNICITIES: Record<string, string[]> = {
-  Isgeri: [],
+  'Chelaxian (City)': [],
+  'Isgeri (City)': ['Isgeri'],
   'Jaric (Mountain)': ['Jaric', 'Mountain Halfling'],
-  Mihrini: [],
+  'Mihrini (Arctic)': ['Mihrini'],
   "Song'o (Jungle)": ["Song'o", 'Jungle Halfling'],
   'Uhlam (Forest)': ['Uhlam', 'Forest Halfling'],
 }
@@ -173,8 +174,10 @@ const ELF_ETHNICITIES: Record<string, string[]> = {
   'Vourinoi (Desert)': ['Vourinoi'],
 }
 
-export function ethnicityLabel(name: string) {
+export function ethnicityLabel(name: string, ancestry?: string) {
   const key = name.trim().toLowerCase()
+  if (key === 'chelaxian' || key === 'chelaxian (city)')
+    return ancestry?.trim().toLowerCase() === 'halfling' ? 'Chelaxian (City)' : 'Chelaxian'
   return Object.entries({ ...DWARF_ETHNICITIES, ...HALFLING_ETHNICITIES, ...ELF_ETHNICITIES }).find(([label, aliases]) =>
     [label, ...aliases].some(alias => alias.toLowerCase() === key))?.[0] ?? name
 }
@@ -218,7 +221,9 @@ export function featAccess(c: Character, entry: ContentEntry): FeatAccessCheck |
   if ((!access && entry.name !== 'Wukong Extension')
     || entry.name !== 'Wukong Extension'
       && /^(?:(?:rarity|access)\s*:\s*)?(?:uncommon|rare|unique)(?:\s+(?:feat|option))?[.!?]?$/i.test(access)) return undefined
-  const ethnicity = !!c.ethnicity && accessEthnicities(access).some(name => ethnicityKey(name) === ethnicityKey(c.ethnicity!))
+  const ethnicity = !!c.ethnicity && (accessEthnicities(access).some(name => ethnicityKey(name) === ethnicityKey(c.ethnicity!))
+    || entry.name === 'Easily Dismissed' && c.ancestry?.trim().toLowerCase() === 'halfling'
+      && /^chelaxian nationality[.!?]?$/i.test(access) && ethnicityKey(c.ethnicity) === 'chelaxian')
   const key = achievementKey(narrative)
   const background = key === RIVETHUN_MEMBERSHIP.toLowerCase() && c.background?.toLowerCase() === 'rivethun adherent'
   const alternatives = access.toLowerCase().split(/\s+or\s+/)

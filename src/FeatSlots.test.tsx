@@ -1021,9 +1021,6 @@ it("keeps Officer's Education general slots tied to their source feats", () => {
 })
 
 it('persists Social Chameleon choices in normal feat sections and clears dependent grants', () => {
-  const previous = getSettings().disableAdoptedAncestry
-  onTestFinished(() => updateSettings({ disableAdoptedAncestry: previous }))
-  updateSettings({ disableAdoptedAncestry: false })
   const chameleon: ContentEntry = { id: 'chameleon', name: 'Social Chameleon', kind: 'feat', source: 'official',
     systems: ['sf2e'], level: 5, traits: ['Human'], description: '', data: {}, effects: [], updatedAt: 0 }
   const adopted: ContentEntry = { ...chameleon, id: 'adopted', name: 'Adopted Ancestry', level: 1, traits: ['General'] }
@@ -1291,11 +1288,6 @@ it.each([
   { name: 'Adopted Ancestry', count: 2 },
   { name: 'Adopted Ancestry', count: 12 },
 ])('collapses $name ($count choices) while keeping variants searchable and selectable', ({ name, count }) => {
-  if (name === 'Adopted Ancestry') {
-    const previous = getSettings().disableAdoptedAncestry
-    onTestFinished(() => updateSettings({ disableAdoptedAncestry: previous }))
-    updateSettings({ disableAdoptedAncestry: false })
-  }
   const weaponry = name === 'Unconventional Weaponry'
   const category = weaponry ? 'ancestry' : 'general'
   const level = weaponry ? 1 : 3

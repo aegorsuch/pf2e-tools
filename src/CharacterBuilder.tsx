@@ -536,7 +536,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   })
   const section = { c, entries, save }
   const ethnicities = useMemo(() => c.ancestry ? ethnicityOptions(entries, c.ancestry) : [], [entries, c.ancestry])
-  const selectedEthnicity = ethnicityLabel(c.ethnicity ?? '')
+  const selectedEthnicity = ethnicityLabel(c.ethnicity ?? '', c.ancestry)
   const savedEthnicity = selectedEthnicity.trim().toLowerCase()
   const unavailableEthnicity = !!savedEthnicity && !ethnicities.some(name => name.toLowerCase() === savedEthnicity)
   const { locked: lockedLanguages, slots: languageSlots, slotSources: languageSlotSources } = languageAllowance(c, entries)
