@@ -3447,14 +3447,11 @@ export function junkomancerSpellSlots(c: Character) {
     ? [{ key: `junk:${index}`, feat: feat.name }] : [])
 }
 
-export function junkomancerSpellOptions(c: Character, entries: ContentEntry[]) {
-  const ranks = Object.entries(classSpellSlots(c) ?? {}).filter(([rank, count]) => Number(rank) > 0 && Number(rank) < 10 && count > 0).map(([rank]) => Number(rank))
-  const maxRank = Math.max(0, ...ranks)
+export function junkomancerSpellOptions(_c: Character, entries: ContentEntry[]) {
   return entries.filter(entry => entry.kind === 'spell' && !entry.deleted && entry.systems.includes('sf2e')
-    && entry.traits.some(trait => trait.toLowerCase() === 'junk')
-    && !entry.traits.some(trait => /^(?:uncommon|rare|unique)$/i.test(trait))
-    && !/^(?:uncommon|rare|unique)$/i.test(String(entry.data.rarity ?? ''))
-    && (entry.traits.some(trait => trait.toLowerCase() === 'cantrip') || entry.level <= maxRank))
+    && entry.level === 1 && entry.traits.some(trait => trait.toLowerCase() === 'junk')
+    && !entry.traits.some(trait => /^(?:cantrip|uncommon|rare|unique)$/i.test(trait))
+    && !/^(?:uncommon|rare|unique)$/i.test(String(entry.data.rarity ?? '')))
 }
 
 export function classExtraSlots(c: Character, entries: ContentEntry[] = []) {
