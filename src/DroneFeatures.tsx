@@ -45,7 +45,7 @@ export function DroneFeatures({ c, entries, save }: SectionProps) {
         else save({ mechanicDroneChassis: chassis, ...(configured ? { mechanicDroneBaseChassis: chassis } : {}) })
       } else if (!event.target.value && !configured) save({ mechanicDroneChassis: undefined })
     }}>
-      <option value="">Choose chassis</option>
+      <option value="">* Choose chassis</option>
       {DRONE_CHASSIS.map(name => <option key={name} disabled={alternates.includes(name)}>{name}</option>)}
     </select></label>
     {configured && base && <label>Active chassis{' '}
@@ -66,7 +66,7 @@ export function DroneFeatures({ c, entries, save }: SectionProps) {
         const size = choice.find(option => option === event.target.value && sizes.includes(option))
         if (!event.target.value || size) save({ mechanicDroneSize: size })
       }}>
-        <option value="">Choose size</option>
+        <option value="">* Choose size</option>
         {sizes.map(size => <option key={size}>{size}</option>)}
       </select>
     </label>}
@@ -137,7 +137,7 @@ export function DroneFeatures({ c, entries, save }: SectionProps) {
           const choice = value.find(option => option === event.target.value && stats.speed[option] > 0)
           if (!event.target.value || choice) save({ mechanicDroneRacerSpeed: choice })
         }}>
-          <option value="">Choose speed</option>
+          <option value="">* Choose speed</option>
           {(['Land', 'Swim', 'Fly'] as const).filter(name => stats.speed[name] > 0).map(name => <option key={name}>{name}</option>)}
         </select>
       </label>}
@@ -237,7 +237,7 @@ export function DroneFeatures({ c, entries, save }: SectionProps) {
                 else apply()
               }
             }}>
-              <option value="">Choose customization</option>
+              <option value="">* Choose customization</option>
               {selected?.name && !customization && <option value={selected.name} disabled>{selected.name} (unavailable)</option>}
               {options.map(option => <option key={option.name} value={option.name}
                 disabled={option.name !== selected?.name && (

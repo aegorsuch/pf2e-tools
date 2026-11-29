@@ -57,7 +57,7 @@ export function TurretFeatures({ c, entries, save }: SectionProps) {
         next[index] = selected ?? null
         save({ mechanicTurretExtraArrays: next })
       }}>
-        <option value="">Choose array</option>
+        <option value="">* Choose array</option>
         {EXTRA_TURRET_NAMES.map(name => <option key={name} value={name}
           disabled={turretArrays(c).includes(name) && choices[index] !== name}>{name}</option>)}
       </select>
@@ -67,7 +67,7 @@ export function TurretFeatures({ c, entries, save }: SectionProps) {
         const selected = turretArrays(c).find(name => name === event.target.value)
         if (!event.target.value || selected) save({ mechanicTurretArray: selected })
       }}>
-        <option value="">Choose array</option>
+        <option value="">* Choose array</option>
         {c.mechanicTurretArray && !turretArrays(c).includes(c.mechanicTurretArray)
           && <option value={c.mechanicTurretArray} disabled>{c.mechanicTurretArray} (unavailable)</option>}
         {turretArrays(c).map(name => <option key={name}>{name}</option>)}

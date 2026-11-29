@@ -813,7 +813,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
                 if (value && !subclassChoice.options.includes(value)) return
                 save({ subclassSkillChoices: { ...c.subclassSkillChoices, [subclassChoice.key]: value } })
               }}>
-              <option value="">Choose {subclassChoice.label.toLowerCase()}</option>
+              <option value="">* Choose {subclassChoice.label}</option>
               {choiceValue && !subclassChoice.options.includes(choiceValue) && <option disabled>{choiceValue}</option>}
               {subclassChoice.options.map(value => <option key={value}>{value}</option>)}
             </SearchableSelect>}

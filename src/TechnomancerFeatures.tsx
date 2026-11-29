@@ -12,7 +12,7 @@ export function TechnomancerFeatures({ c, save }: SectionProps) {
         const selected = TECHNOMANCER_PROGRAMMING_LANGUAGES.find(option => option === event.target.value)
         save({ technomancerProgrammingLanguage: selected })
       }}>
-      <option value="">Choose programming language</option>
+      <option value="">* Choose programming language</option>
       {TECHNOMANCER_PROGRAMMING_LANGUAGES.map(option => <option key={option} value={option}>{option}</option>)}
     </SearchableSelect>
     {rules && <details className="character-subsection">

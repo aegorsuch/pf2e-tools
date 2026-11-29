@@ -58,7 +58,7 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
         <SearchableSelect aria-label={label} value={value ?? ''} onChange={event => {
           if (!event.target.value || options.some(weapon => weapon.id === event.target.value)) onChange(event.target.value)
         }}>
-          <option value="">Choose equipped weapon</option>
+          <option value="">* Choose equipped weapon</option>
           {value && !options.some(weapon => weapon.id === value)
             && <option value={value} disabled>{saved ? `${saved.name} (not equipped or unavailable)` : 'Saved weapon unavailable'}</option>}
           {options.map(weapon => <option key={weapon.id} value={weapon.id}>{weapon.name}</option>)}
@@ -160,7 +160,7 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
             const choice = (['Cold', 'Electricity', 'Fire'] as const).find(name => name === event.target.value)
             save({ giantRagingResistance: choice })
           }}>
-            <option value="">Choose damage type</option>
+            <option value="">* Choose damage type</option>
             {['Cold', 'Electricity', 'Fire'].map(name => <option key={name}>{name}</option>)}
           </select>
         </label>}
@@ -183,7 +183,7 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
             const animal = Object.keys(ANIMAL_INSTINCTS).find(name => name === event.target.value)
             save({ barbarianAnimal: animal })
           }}>
-            <option value="">Choose animal</option>
+            <option value="">* Choose animal</option>
             {Object.keys(ANIMAL_INSTINCTS).sort().map(animal => <option key={animal}>{animal}</option>)}
           </select>
         </label>
@@ -203,7 +203,7 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
               if (trait && ANIMAL_INSTINCTS[c.barbarianAnimal!].some(option => attack === `bestial:${c.barbarianAnimal}:${option.name}`))
                 save({ animalisticBrutality: { attack, trait } })
             }}>
-            <option value="">Choose attack and trait</option>
+            <option value="">* Choose attack and trait</option>
             {ANIMAL_INSTINCTS[c.barbarianAnimal].flatMap(attack => ANIMAL_BRUTALITY_TRAITS.map(trait =>
               <option key={`${attack.name}:${trait}`} value={`bestial:${c.barbarianAnimal}:${attack.name}|${trait}`}>{attack.name} - {trait}</option>))}
           </select>
@@ -215,7 +215,7 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
             const choice = (Object.keys(DRAGON_INSTINCTS) as DragonInstinct[]).find(name => name === event.target.value)
             save({ barbarianDragon: choice })
           }}>
-            <option value="">Choose dragon</option>
+            <option value="">* Choose dragon</option>
             {(Object.keys(DRAGON_INSTINCTS) as DragonInstinct[]).map(name => <option key={name}>{name}</option>)}
           </select>
         </label>
@@ -237,7 +237,7 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
               const dragon = Object.keys(DRAGON_FORMS).find(name => name === event.target.value)
               if (dragon) save(dragonTransformationChange(c, dragon))
             }}>
-            <option value="">Choose dragon</option>
+            <option value="">* Choose dragon</option>
             {Object.keys(DRAGON_FORMS).map(dragon => <option key={dragon}>{dragon}</option>)}
           </select>
         </label>
@@ -288,7 +288,7 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
             .find(value => value === event.target.value)
           save({ superstitionTraditions: choice })
         }}>
-          <option value="">Choose traditions</option>
+          <option value="">* Choose traditions</option>
           {['Arcane and Occult', 'Arcane and Primal', 'Divine and Occult', 'Divine and Primal'].map(value => <option key={value}>{value}</option>)}
         </select>
       </label>}
@@ -298,7 +298,7 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
             const choice = (Object.keys(ELEMENTAL_INSTINCTS) as ElementalInstinct[]).find(name => name === event.target.value)
             save({ barbarianElement: choice, elementalDamage: undefined, elementalUseEvolution: false })
           }}>
-            <option value="">Choose element</option>
+            <option value="">* Choose element</option>
             {(Object.keys(ELEMENTAL_INSTINCTS) as ElementalInstinct[]).map(name => <option key={name}>{name}</option>)}
           </select>
         </label>
@@ -307,7 +307,7 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
             const damage = element.damage.find(value => value === event.target.value)
             save({ elementalDamage: damage, elementalUseEvolution: false })
           }}>
-            <option value="">Choose damage</option>
+            <option value="">* Choose damage</option>
             {element.damage.map(damage => <option key={damage} value={damage}>{damage}</option>)}
           </select>
         </label>}
@@ -327,7 +327,7 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
         Scouring Rage damage{' '}
         <select aria-label="Scouring Rage damage type" value={c.scouringRageDamage ?? ''} disabled={!!c.scouringRageUsed}
           onChange={event => save({ scouringRageDamage: SCOURING_DAMAGE_TYPES.find(type => type === event.target.value) })}>
-          <option value="">Choose damage type</option>
+          <option value="">* Choose damage type</option>
           {SCOURING_DAMAGE_TYPES.map(type => <option key={type}>{type}</option>)}
         </select>
       </label>}
@@ -362,7 +362,7 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
       {c.systems.includes('pf2e') && c.className === 'Cleric' && fontOptions.includes('heal') && fontOptions.includes('harm')
         && <label>Divine Font{' '}<select aria-label="Divine Font" value={c.divineFont ?? ''}
           onChange={event => save({ divineFont: event.target.value === 'Heal' ? 'Heal' : event.target.value === 'Harm' ? 'Harm' : undefined })}>
-          <option value="">Choose font</option><option>Heal</option><option>Harm</option>
+          <option value="">* Choose font</option><option>Heal</option><option>Harm</option>
         </select></label>}
       {c.className === 'Champion' && c.level >= 1 && !championCauseTenets(c.subclass) && <label>
         <input type="checkbox" aria-label="Confirm legacy Tenets of Good" checked={!!c.legacyTenetsOfGood}
@@ -375,7 +375,7 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
               if (!e.target.value || targets.some((weapon) => weapon.id === e.target.value))
                 save({ blessedArmament: { weaponId: e.target.value, rune: c.blessedArmament?.rune ?? '' } })
             }}>
-              {!target && <option value="">Choose armament</option>}
+              {!target && <option value="">* Choose armament</option>}
               {c.blessedArmament?.weaponId && !target && <option value={c.blessedArmament.weaponId} disabled>Unavailable armament</option>}
               {[...targets].sort((a, b) => a.name.localeCompare(b.name)).map((weapon) => <option key={weapon.id} value={weapon.id}>{weapon.name}</option>)}
             </SearchableSelect>
@@ -385,7 +385,7 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
               optionLevel={value => entries.find(entry => entry.kind === 'item' && runeName(entry.name) === runeName(value))?.level} onChange={(e) => {
               if (target) save({ blessedArmament: { weaponId: target.id, rune: e.target.value } })
             }}>
-              <option value="">Choose rune</option>
+              <option value="">* Choose rune</option>
               {c.blessedArmament?.rune && !runes.includes(runeName(c.blessedArmament.rune)) && <option value={c.blessedArmament.rune} disabled>Unavailable: {c.blessedArmament.rune}</option>}
               {runes.map((rune) => <option key={rune}>{rune}</option>)}
             </SearchableSelect>
