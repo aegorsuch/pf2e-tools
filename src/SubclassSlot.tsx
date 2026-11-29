@@ -25,7 +25,7 @@ export function SubclassSlot({ c, entries, label, options, selected, displayName
     {selected
       ? <EntryDescription character={c} name={displayName(selected)} entry={describe(selected)} entries={entries} className="feat-name" />
       : <button type="button" className="feat-name feat-picker-button" aria-label={`${label} feat`} aria-haspopup="dialog" aria-expanded={open}
-        disabled={disabled} onClick={() => setOpen(true)}>Choose {label}</button>}
+        disabled={disabled} onClick={() => setOpen(true)}>* Choose {label}</button>}
     {selected && <button type="button" aria-label={`Clear ${label}`} title="Clear selection" disabled={disabled}
       onClick={() => onChange(undefined)}>−</button>}
     {open && <PickerDialog label={`${label} feat picker`} searchLabel={`Search ${label}`} query={query} onQuery={setQuery} onClose={() => { setOpen(false); setQuery('') }}>
