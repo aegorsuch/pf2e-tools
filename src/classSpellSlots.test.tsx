@@ -475,6 +475,9 @@ it('adds a junk-only extra slot for each Junkomancer feat', () => {
   const extras = classExtraSlots(technomancer, entries).filter(slot => slot.source === 'Junkomancer')
   expect(extras).toHaveLength(2)
   expect(extras[0].allowedSpells).toEqual(['Junk Armor'])
+  const baseTotal = classSpellSlots({ ...technomancer, feats: [] })!
+  const rank = Math.max(...Object.keys(baseTotal).map(Number).filter(value => value < 10 && baseTotal[value] > 0))
+  expect(classSpellSlots(technomancer)![rank]).toBe(baseTotal[rank] + 2)
   expect(classExtraSlots({ ...technomancer, feats: [] }, entries).some(slot => slot.source === 'Junkomancer')).toBe(false)
 })
 

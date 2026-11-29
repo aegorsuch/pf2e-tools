@@ -3440,6 +3440,11 @@ function wizardCurriculumExtras(c: Character, entries: ContentEntry[]): ClassSpe
 
 const JUNKOMANCER_FEATS = ['Junkomancer Dedication', 'Junk Ammo', 'Roughcast Armor', 'Roughcast Weapons', 'Junk Barricade', 'Improved Junk Ammo']
 
+function junkomancerSlotCount(c: Character) {
+  return c.systems.includes('sf2e') && c.className === 'Technomancer' && activeFeatsNamed(c, 'Junkomancer Dedication').length
+    ? JUNKOMANCER_FEATS.reduce((count, name) => count + activeFeatsNamed(c, name).length, 0) : 0
+}
+
 export function classExtraSlots(c: Character, entries: ContentEntry[] = []) {
   const extras: ClassSpellSlotExtra[] = c.className === 'Bard' && c.systems.includes('pf2e')
     ? bardRepertoire(c).extras : necromancerExtraSlots(c)
@@ -3457,8 +3462,7 @@ export function classExtraSlots(c: Character, entries: ContentEntry[] = []) {
         ? TECHNOMANCER_LANGUAGE_RULES[c.technomancerProgrammingLanguage].spellCache : [],
     })
   }
-  const junkFeats = c.systems.includes('sf2e') && c.className === 'Technomancer' && activeFeatsNamed(c, 'Junkomancer Dedication').length
-    ? JUNKOMANCER_FEATS.reduce((count, name) => count + activeFeatsNamed(c, name).length, 0) : 0
+  const junkFeats = junkomancerSlotCount(c)
   if (junkFeats) {
     const slots = classSpellSlots(c) ?? c.spellcasting?.slots ?? {}
     const rank = Math.max(0, ...Object.entries(slots)
@@ -3527,6 +3531,13 @@ export function classSpellSlots(c: Character): Record<number, number> | undefine
           .filter(([slotRank, count]) => Number(slotRank) > 0 && Number(slotRank) < 10 && count > 0)
           .map(([slotRank]) => Number(slotRank)))
         if (rank > 0) slots[rank] = (slots[rank] ?? 0) + 1
+      }
+      const junk = junkomancerSlotCount(c)
+      if (junk) {
+        const rank = Math.max(0, ...Object.entries(slots)
+          .filter(([slotRank, count]) => Number(slotRank) > 0 && Number(slotRank) < 10 && count > 0)
+          .map(([slotRank]) => Number(slotRank)))
+        if (rank > 0) slots[rank] = (slots[rank] ?? 0) + junk
       }
       if (c.level >= 20 && activeFeatsNamed(c, 'Root Access').length)
         slots[10] = (slots[10] ?? 0) + 1
