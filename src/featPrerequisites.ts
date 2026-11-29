@@ -4,6 +4,8 @@ import { ethnicityKey } from './featAccess'
 import { WITCHWARPER_PARADOXES } from './witchwarper'
 import { getSettings } from './settings'
 
+const CREATURE_BLOODLINES = new Set(['aberrant', 'angelic', 'demonic', 'diabolic', 'draconic', 'elemental', 'fey', 'genie', 'hag', 'nymph', 'psychopomp', 'undead', 'wyrmblessed'])
+
 export interface PrerequisiteCheck {
   missing: string[]
   manual: string[]
@@ -335,6 +337,10 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
     const worshipper = /^(?:worshipper|worshiper) of (.+)$/.exec(name)
     if (worshipper) return resultFor(key(facts.deity ?? '') === worshipper[1], text)
     if (name === 'bloodline spell') return facts.className === 'Sorcerer' && facts.subclass ? met() : missing(text)
+    if (name === 'a bloodline that corresponds with a creature trait' || /^a bloodline based on a specific type of creature$/.test(name)) {
+      if (facts.className !== 'Sorcerer' || !facts.subclass) return missing(text)
+      return resultFor(CREATURE_BLOODLINES.has(key(facts.subclass.replace(/^The\s+/i, '').replace(/\s+Bloodline$/i, ''))), text)
+    }
     const bloodlineTradition = /^(?:a )?bloodline that grants (arcane|divine|occult|primal) spells$/.exec(name)
     if (bloodlineTradition) {
       if (facts.className !== 'Sorcerer' || !facts.subclass) return missing(text)

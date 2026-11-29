@@ -2725,6 +2725,10 @@ it('does not ask to verify Hellknight Test membership prerequisites', () => {
 describe('sorcerer bloodline prerequisites', () => {
   const facts = (over: Partial<PrerequisiteFacts>) => ({ className: 'Sorcerer', subclass: 'Imperial', feats: [], ...over }) as PrerequisiteFacts
   const run = (text: string, f: PrerequisiteFacts) => createFeatPrerequisiteChecker([], { level: 12, entryIds: [], knownOrders: [], facts: () => f })(target(text))
+  it('evaluates creature-based bloodlines', () => {
+    expect(run('a bloodline based on a specific type of creature', facts({ subclass: 'Aberrant' }))).toEqual({ missing: [], manual: [] })
+    expect(run('a bloodline that corresponds with a creature trait', facts({ subclass: 'Imperial' })).missing).toHaveLength(1)
+  })
   it('evaluates bloodline spell and tradition automatically', () => {
     expect(run('bloodline spell', facts({})).missing).toEqual([])
     expect(run('bloodline spell', facts({ subclass: undefined })).missing).toEqual(['bloodline spell'])
