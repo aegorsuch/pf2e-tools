@@ -215,7 +215,7 @@ export interface Character {
   className?: string
   subclass?: string
   technomancerProgrammingLanguage?: TechnomancerProgrammingLanguage
-  servoShellMinibot?: { summoned?: boolean; currentHp?: number; transplantedFeatures?: string[] }
+  servoShellMinibot?: { type?: string; summoned?: boolean; currentHp?: number; transplantedFeatures?: string[] }
   forceFieldPgaResistance?: string
   resistEnergyType?: string
   rangerPrecisionHitsThisRound?: number

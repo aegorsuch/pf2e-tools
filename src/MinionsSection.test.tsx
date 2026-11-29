@@ -90,7 +90,7 @@ it('opens Spirit of the Beast from its spell action and synchronizes companion a
   expect(c.companions?.[0].spiritAspect).toBeUndefined()
 })
 
-it('tracks ServoShell minibot summon, HP, Refocus repair, and permanent feature transplants', () => {
+it('tracks ServoShell minibot HP, Refocus repair, and auto-scaled minibot type', () => {
   const commercial: ContentEntry = { id: 'camera-commercial', name: 'Commercial Camera Minibot', kind: 'item',
     systems: ['sf2e'], source: 'official', level: 1, traits: ['Tech'], description: 'Camera feature.',
     data: { item_category: 'Tech Minions', hp: 4, price: 100 }, effects: [], updatedAt: 0 }
@@ -109,11 +109,11 @@ it('tracks ServoShell minibot summon, HP, Refocus repair, and permanent feature 
   findButton(tree(), 'Repair Personal Minibot during Refocus')!()
   expect(c.servoShellMinibot?.currentHp).toBe(14)
 
-  findSelect(tree(), 'Transplant minibot features')!({ target: { value: commercial.id } })
-  expect(c.equipment).toEqual([])
-  expect(c.servoShellMinibot?.transplantedFeatures).toEqual([commercial.id])
-  findButton(tree(), `Pay 1000 credits to upgrade ${commercial.name} to ${advanced.name}`)!()
-  expect(c.servoShellMinibot?.transplantedFeatures).toEqual([advanced.id])
+  findSelect(tree(), 'Personal Minibot type')!({ target: { value: 'Camera Minibot' } })
+  expect(c.servoShellMinibot?.type).toBe('Camera Minibot')
+  expect(renderToStaticMarkup(tree())).toContain('Advanced Camera Minibot')
+  c = { ...c, level: 2 }
+  expect(renderToStaticMarkup(tree())).toContain('Commercial Camera Minibot')
 })
 
 it('rolls animal companion attack and damage and marks the selected mount', () => {

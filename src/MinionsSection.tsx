@@ -22,7 +22,7 @@ import { DroneFeatures } from './DroneFeatures'
 import { TurretFeatures } from './MechanicFeatures'
 import { turretName } from './mechanicTurret'
 import { FOLLOWER_STAGES, FOLLOWER_TYPES, followerStage, followerStats } from './followers'
-import { isPurchasableMinibot, minibotUpgradeCost, minibotUpgradeOptions, servoShellMinibotMaxHp } from './servoshell'
+import { minibotTypes, scaledMinibot, servoShellMinibotMaxHp } from './servoshell'
 import { aquaticPetFamiliar, combinedWaspAbilityLimit, FAMILIAR_RESISTANCE_TYPES, FAMILIAR_SKILLS, familiarAbilityEffects, familiarAbilityEntries, familiarAbilitySlots, familiarMedicRank,
   familiarAbilityEntry, familiarAbilityUnavailableReason, GLYPH_FAMILIAR_ABILITIES, familiarSelection, combineWaspAndAquaticFamiliar,
   isFamiliarAbilityRepeatable, minionMovementSpeeds,
@@ -641,31 +641,10 @@ export function MinionsSection(props: SectionProps) {
 
 export function ServoShellMinibot({ c, entries, save }: SectionProps) {
   const state = c.servoShellMinibot ?? {}
-  const featureIds = state.transplantedFeatures ?? []
-  const minibots = entries.filter(isPurchasableMinibot)
+  const types = minibotTypes(entries)
+  const minibot = scaledMinibot(entries, state.type, c.level)
   const maxHp = servoShellMinibotMaxHp(c.level)
   const currentHp = Math.max(0, Math.min(maxHp, Math.floor(state.currentHp ?? maxHp)))
-  const availableDonors = c.equipment.flatMap(item => {
-    const entry = minibots.find(candidate => candidate.name === item.name)
-    return entry && item.qty > 0 && !featureIds.includes(entry.id) ? [entry] : []
-  })
-  const transplant = (id: string) => {
-    const donor = minibots.find(entry => entry.id === id)
-    const equipmentIndex = donor ? c.equipment.findIndex(item => item.name === donor.name && item.qty > 0) : -1
-    if (!donor || equipmentIndex < 0 || featureIds.includes(id)) return
-    const equipment = [...c.equipment]
-    if (equipment[equipmentIndex].qty > 1) equipment[equipmentIndex] = { ...equipment[equipmentIndex], qty: equipment[equipmentIndex].qty - 1 }
-    else equipment.splice(equipmentIndex, 1)
-    save({ equipment, servoShellMinibot: { ...state, transplantedFeatures: [...featureIds, id] } })
-  }
-  const upgrade = (currentId: string, next: ContentEntry) => {
-    const index = featureIds.indexOf(currentId)
-    const current = minibots.find(entry => entry.id === currentId)
-    if (index < 0 || !current || minibotUpgradeCost(current, next) === undefined) return
-    const transplantedFeatures = [...featureIds]
-    transplantedFeatures[index] = next.id
-    save({ servoShellMinibot: { ...state, transplantedFeatures } })
-  }
   return <details className="character-subsection" data-minion-name="Personal Minibot" open>
     <summary><h4>Personal Minibot</h4></summary>
     <div className="gear-traits"><span>Tech Minion</span></div>
@@ -686,27 +665,15 @@ export function ServoShellMinibot({ c, entries, save }: SectionProps) {
           onClick={() => save({ servoShellMinibot: { ...state, currentHp: maxHp } })}>Repair during Refocus</button>
       </div>
     </section>
-    <section className="companion-actions">
-      <h5>Transplanted Features</h5>
-      {featureIds.map((id, index) => {
-        const entry = minibots.find(candidate => candidate.id === id)
-        const options = entry ? minibotUpgradeOptions(entry, minibots) : []
-        return <div className="companion-action" key={`${id}:${index}`}>
-          <div className="companion-action-title"><b>{entry?.name ?? id}</b></div>
-          {entry && <EntryDescription name={entry.name} entry={entry} entries={entries} character={c} />}
-          {options.map(next => {
-            const cost = entry ? minibotUpgradeCost(entry, next) : undefined
-            return cost === undefined ? null : <button type="button" key={next.id}
-              aria-label={`Pay ${cost} credits to upgrade ${entry!.name} to ${next.name}`}
-              onClick={() => upgrade(id, next)}>Pay {cost.toLocaleString()} credits to upgrade to {next.name}</button>
-          })}
-        </div>
-      })}
-      <SearchableSelect aria-label="Transplant minibot features" value="" onChange={event => transplant(event.target.value)}>
-        <option value="">Consume owned minibot and transplant features...</option>
-        {availableDonors.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
-      </SearchableSelect>
-    </section>
+    <SearchableSelect aria-label="Personal Minibot type" value={state.type ?? ''}
+      onChange={event => save({ servoShellMinibot: { ...state, type: event.target.value || undefined } })}>
+      <option value="">* Choose minibot</option>
+      {types.map(type => <option key={type}>{type}</option>)}
+    </SearchableSelect>
+    {minibot && <div className="companion-action">
+      <div className="companion-action-title"><b>{minibot.name}</b></div>
+      <EntryDescription name={minibot.name} entry={minibot} entries={entries} character={c} />
+    </div>}
   </details>
 }
 
