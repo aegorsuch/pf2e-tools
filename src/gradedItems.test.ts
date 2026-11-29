@@ -33,3 +33,16 @@ describe('graded gear follows character level', () => {
     expect(upgradeRune(runes, 'Weapon', 'Flaming (Greater)', 3)).toBe('Flaming (Greater)')
   })
 })
+
+describe('staves, spellhearts and tattoos', () => {
+  const staff = (name: string, level: number, category: string, trait: string) =>
+    ({ ...item(name, level, { item_category: category }), systems: ['pf2e'], traits: [trait] }) as ContentEntry
+  const entries = [staff('Atmospheric Staff', 4, 'Staves', 'Staff'), staff('Atmospheric Staff (Greater)', 12, 'Staves', 'Staff'),
+    staff('Words of Wisdom (Lesser)', 4, 'Tattoos', 'Tattoo'), staff('Words of Wisdom (Moderate)', 11, 'Tattoos', 'Tattoo')]
+  it('groups an unmarked base with its graded versions', () => {
+    expect(entries.filter(entry => isLowestGrade(entries, entry)).map(entry => entry.name))
+      .toEqual(['Atmospheric Staff', 'Words of Wisdom (Lesser)'])
+    const c = { level: 12, systems: ['pf2e'], equipment: [{ name: 'Atmospheric Staff', qty: 1 }, { name: 'Words of Wisdom (Lesser)', qty: 1 }] } as unknown as Character
+    expect(withUpgradedGradedGear(c, entries).equipment.map(item => item.name)).toEqual(['Atmospheric Staff (Greater)', 'Words of Wisdom (Moderate)'])
+  })
+})

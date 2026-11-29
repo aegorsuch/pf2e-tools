@@ -762,12 +762,14 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
           const suggestible = ['general', 'skill'].includes(s.category)
           const matchesEntry = (entry: ContentEntry) => matches(entry, slotQuery,
             suggestible ? [...(suggestions.get(entry.name) ?? []), ...(synergies.get(entry.name) ?? [])] : undefined)
+          const meetsOnly = open && search[`${s.key}:meets`] === '1'
           const variantCache = new Map<string, FeatOption[]>()
           const variantsFor = (entry: ContentEntry) => {
             let variants = variantCache.get(entry.id)
             if (!variants) {
               variants = cachedOptionsFor(entry, s, skill)
-                .filter(variant => matchesEntry(entry) || variant.label.toLowerCase().includes(slotQuery))
+                .filter(variant => (matchesEntry(entry) || variant.label.toLowerCase().includes(slotQuery))
+                  && (!meetsOnly || variant.prerequisites.missing.length === 0))
               variantCache.set(entry.id, variants)
             }
             return variants
@@ -1010,6 +1012,10 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                       <option value="level">Level (lowest first)</option>
                       <option value="level-desc">Level (highest first)</option>
                     </select></label>
+                    <label><input type="checkbox" checked={meetsOnly} onChange={event => {
+                      onSearch?.(`${s.key}:meets`, event.target.checked ? '1' : '')
+                      onSearch?.(`${s.key}:limit`, '')
+                    }} /> Meets prerequisites</label>
                     {s.category === 'skill' && <label>Skill{' '}
                       <select aria-label={`Filter ${label} feats by skill`} value={skill} onChange={event => {
                         onSearch?.(`${s.key}:skill`, event.target.value)

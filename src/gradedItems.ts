@@ -1,7 +1,9 @@
 import type { Character, ContentEntry } from './types'
 
 const GRADED_NAME = /^(.+) \((Lesser|Moderate|Greater|Major|True|Minor|Supreme|Commercial|Tactical|Advanced|Superior|Elite|Ultimate)\)$/
-const GRADED_CATEGORIES = new Set(['worn items', 'held items', 'augmentations', 'upgrades', 'magic items', 'adventuring gear'])
+const GRADED_CATEGORIES = new Set(['worn items', 'held items', 'augmentations', 'upgrades', 'magic items', 'adventuring gear',
+  'staves', 'spellhearts', 'tattoos'])
+const ALWAYS_GRADED_TRAITS = ['staff', 'spellheart', 'tattoo']
 
 const familyCache = new WeakMap<ContentEntry[], { byId: Map<string, ContentEntry[]>; byName: Map<string, ContentEntry[]> }>()
 
@@ -13,15 +15,15 @@ function families(entries: ContentEntry[]) {
   for (const entry of entries) {
     if (entry.kind !== 'item' || entry.deleted || entry.source !== 'official'
       || !GRADED_CATEGORIES.has(String(entry.data.item_category ?? '').toLowerCase())
-      || entry.traits.some(trait => trait.toLowerCase() === 'consumable')) continue
-    const base = GRADED_NAME.exec(entry.name)?.[1]
-    if (!base) continue
+      || entry.traits.some(trait => trait.toLowerCase() === 'consumable')
+        && !entry.traits.some(trait => ALWAYS_GRADED_TRAITS.includes(trait.toLowerCase()))) continue
+    const base = GRADED_NAME.exec(entry.name)?.[1] ?? entry.name
     const key = `${[...entry.systems].sort().join(',')}|${String(entry.data.item_category)}|${base}`
     groups.set(key, [...(groups.get(key) ?? []), entry])
   }
   index = { byId: new Map(), byName: new Map() }
   for (const group of groups.values()) {
-    if (group.length < 2) continue
+    if (group.length < 2 || !group.some(entry => GRADED_NAME.test(entry.name))) continue
     group.sort((a, b) => a.level - b.level)
     for (const entry of group) {
       index.byId.set(entry.id, group)

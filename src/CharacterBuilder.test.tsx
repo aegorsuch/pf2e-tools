@@ -397,7 +397,7 @@ it.each([
     feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const picker = renderToStaticMarkup(<EquipmentSearch c={c} entries={entries} save={() => {}} fixedSkill={skill} />)
   expect(picker).toContain(`Add ${name}`)
-  expect(picker).toContain(`Add ${name} (Greater)`)
+  expect(picker).not.toContain(`Add ${name} (Greater)`)
   expect(renderToStaticMarkup(<EquipmentSearch c={c} entries={entries} save={() => {}} fixedSkill="Religion" />))
     .not.toContain(`Add ${name}`)
   const row = (equipment: Character['equipment'], itemEntries = entries) =>
