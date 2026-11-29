@@ -52,11 +52,13 @@ function spellSlotCounts(c: Character, entries: ContentEntry[]) {
   const slots = classRepertoireRows(c) ?? automatic ?? c.spellcasting?.slots ?? {}
   const manualCacheSlots = automatic === undefined
     ? classExtraSlots(c, entries).filter(extra => extra.source === 'Cache Caster') : []
+  const robes = automatic !== undefined ? classExtraSlots(c, entries).find(extra => extra.key === 'library-robes') : undefined
   const benefits = familiarSpellBenefits(c, entries, automatic ?? slots)
   const counts: Record<number, number> = {}
   for (let rank = 0; rank <= 10; rank++)
     counts[rank] = Math.max(0, Math.min(20, Math.trunc(Number(slots[rank]) || 0)))
       + Number(manualCacheSlots.some(extra => extra.rank === rank))
+      + Number(robes?.rank === rank)
       + Number(rank === 0 && benefits.cantrip) + Number(rank === benefits.batteryRank)
   return counts
 }
@@ -82,6 +84,8 @@ function spellSlotIncreaseNotes(c: Character, entries: ContentEntry[]) {
   const benefits = familiarSpellBenefits(c, entries, automatic ?? slots)
   if (benefits.cantrip) add(0, '+1 Cantrip Connection')
   if (benefits.batteryRank !== undefined) add(benefits.batteryRank, '+1 Spell Battery')
+  const robes = automatic !== undefined ? extras.find(extra => extra.key === 'library-robes') : undefined
+  if (robes) add(robes.rank, '+1 Library Scroll Robes')
   const extraSources = new Map<string, Map<number, number>>()
   for (const extra of extras.filter(extra => extra.source === 'Divine Font' || /curriculum/i.test(extra.source))) {
     const ranks = extraSources.get(extra.source) ?? new Map<number, number>()
@@ -1108,12 +1112,14 @@ function DirgeIcon() {
   </svg>
 }
 
-function SignatureCast({ name, baseRank, slots, spent, onCast }: { name: string; baseRank: number
-  slots: Record<number, number>; spent: string[]; onCast: (key: string) => void }) {
-  const ranks = Object.keys(slots).map(Number).filter(value => value > 0 && value >= baseRank && slots[value] > 0)
+function SignatureCast({ name, baseRank, slots, spent, onCast, bonusRank }: { name: string; baseRank: number
+  slots: Record<number, number>; spent: string[]; onCast: (key: string) => void; bonusRank?: number }) {
+  const availableSlots = bonusRank === undefined ? slots : { ...slots, [bonusRank]: (slots[bonusRank] ?? 0) + 1 }
+  const ranks = Object.keys(availableSlots).map(Number).filter(value => value > 0 && value >= baseRank && availableSlots[value] > 0)
   const [chosen, setChosen] = useState(baseRank)
   const rank = ranks.includes(chosen) ? chosen : ranks[0] ?? baseRank
-  const free = Array.from({ length: slots[rank] ?? 0 }, (_, index) => `${rank}:${index}`).find(key => !spent.includes(key))
+  const free = Array.from({ length: availableSlots[rank] ?? 0 }, (_, index) =>
+    rank === bonusRank && index === (slots[rank] ?? 0) ? 'library-robes' : `${rank}:${index}`).find(key => !spent.includes(key))
   return <>
     <button type="button" disabled={!free} aria-label={`Cast signature spell ${name} at rank ${rank}`}
       onClick={() => free && onCast(free)}>Cast</button>
@@ -1640,21 +1646,24 @@ export function SpellsSummary({ c, entries, data }: Pick<SectionProps, 'c' | 'en
   const benefits = familiarSpellBenefits(c, entries, baseSlots ?? c.spellcasting?.slots ?? {})
   const witchwarper = witchwarperParadox(c)
   const slots = classRepertoireRows(c) ?? (classSpellcasting(c, entries)?.traditions.length ? c.spellcasting?.slots : undefined)
-  const extraSlots = (baseSlots !== undefined || c.className === 'Technomancer' ? classExtraSlots(c, entries) : [])
-    .filter(slot => slot.key !== 'library-robes')
+  const allExtraSlots = baseSlots !== undefined || c.className === 'Technomancer' ? classExtraSlots(c, entries) : []
+  const extraSlots = allExtraSlots.filter(slot => slot.key !== 'library-robes')
+  const robes = baseSlots !== undefined ? allExtraSlots.find(slot => slot.key === 'library-robes') : undefined
   const choices = witchwarper ? witchwarperRepertoireSlots(c, benefits.cantrip).map(slot => !!(slot.granted || slot.value))
     : slots ? Array.from({ length: 11 }, (_, rank) => {
       const baseCount = Math.max(0, Math.min(20, Math.trunc(Number(slots[rank]) || 0)))
       const extras = extraSlots.filter(slot => slot.rank === rank)
       const manualCacheCount = baseSlots === undefined ? extras.filter(slot => slot.source === 'Cache Caster').length : 0
       const count = baseCount + manualCacheCount + Number(rank === 0 && benefits.cantrip) + Number(rank === benefits.batteryRank)
+        + Number(robes?.rank === rank)
       const normalCount = baseCount - extras.length + manualCacheCount
       return Array.from({ length: count }, (_, index) => {
         const extra = extras[index - (count - extras.length)]
-        const key = extra?.key ?? (index === normalCount && rank === 0 && benefits.cantrip
+        const key = extra?.key ?? (robes?.rank === rank && index === count - extras.length - 1 ? 'library-robes'
+          : index === normalCount && rank === 0 && benefits.cantrip
           ? 'familiar-cantrip-connection' : index === normalCount && rank === benefits.batteryRank
             ? `familiar-spell-battery:${rank}` : `${rank}:${index}`)
-        return extra?.spell ? true : !!c.spellcasting?.prepared?.[key]
+        return extra?.spell ? true : !!(c.spellcasting?.prepared?.[key] || key === 'library-robes' && c.libraryScroll?.spell)
       })
     }).flat() : []
   const otherSpells = new Set([...granted.map(spell => spell.name), ...focus.map(spell => spell.name)]).size
@@ -1963,13 +1972,25 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
     && /^(occult|divine)$/i.test(c.spellcasting.tradition)
   const traditions = warrior ? [warrior.name === 'Divine Warrior' ? 'Divine' : 'Primal']
     : avengerTraditionSwitch ? ['Occult', 'Divine'] : casting?.traditions ?? []
-  const sc: Character['spellcasting'] = automaticSlots ? { ...c.spellcasting,
+  const baseSc: Character['spellcasting'] = automaticSlots ? { ...c.spellcasting,
     ability: casting?.ability ?? c.spellcasting?.ability ?? 'int',
     tradition: traditions.length === 1 ? traditions[0] : c.spellcasting?.tradition ?? traditions[0] ?? '',
     rank: casting?.rank ?? c.spellcasting?.rank ?? 1, slots: classRepertoireRows(c) ?? automaticSlots }
     : c.spellcasting ?? (casting && avengerCastingClass ? {
       ability: casting.ability ?? 'int', tradition: traditions.length === 1 ? traditions[0] : '', rank: casting.rank, slots: {},
     } : undefined)
+  const legacyScroll = libraryScrollSlot && c.libraryScroll
+  const legacyConflict = !!(legacyScroll?.spell && baseSc?.prepared?.['library-robes']
+    && legacyScroll.spell !== baseSc.prepared['library-robes'])
+  const sc = baseSc && legacyScroll && !legacyConflict ? {
+    ...baseSc,
+    prepared: { ...baseSc.prepared, ...(legacyScroll.spell ? { 'library-robes': legacyScroll.spell } : {}) },
+    spentSlots: legacyScroll.spent ? [...new Set([...(baseSc.spentSlots ?? []), 'library-robes'])] : baseSc.spentSlots,
+  } : baseSc
+  useEffect(() => {
+    if (!legacyScroll || legacyConflict || !sc || legacyScroll.spell === undefined && legacyScroll.spent === undefined) return
+    save({ spellcasting: sc, libraryScroll: { rank: legacyScroll.rank } })
+  }, [legacyScroll, legacyConflict, sc, save])
   const benefits = familiarSpellBenefits(c, entries, automaticSlots ?? sc?.slots ?? {})
   const wizardSpellbookSlots = wizardArchetypeSpellbookChoices(c, Number(benefits.cantrip))
   const wizardBookUser = wizard || technomancer || wizardSpellbookSlots.length > 0
@@ -2236,10 +2257,12 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
     .sort((a, b) => groupOrder.indexOf(a) - groupOrder.indexOf(b))
   const manualCacheSlots = automaticSlots === undefined
     ? extraSlots.filter(extra => extra.source === 'Cache Caster') : []
+  const libraryScrollRank = libraryScrollSlot && automaticSlots !== undefined && !witchwarper ? libraryScrollSlot.rank : undefined
   const classSlotRanks = Array.from({ length: 11 }, (_, rank) => ({
     rank,
     count: Math.max(0, Math.min(20, Math.trunc(Number(sc?.slots[rank]) || 0)))
       + Number(manualCacheSlots.some(extra => extra.rank === rank))
+      + Number(rank === libraryScrollRank)
       + Number(rank === 0 && benefits.cantrip) + Number(rank === benefits.batteryRank),
   })).filter(item => item.count > 0)
   const choiceSlots: {
@@ -2608,7 +2631,8 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
     const manualCacheCount = automaticSlots === undefined ? extras.filter(slot => slot.source === 'Cache Caster').length : 0
     const normalCount = Math.max(0, Math.min(20, Math.trunc(Number(sc?.slots[rank]) || 0))) - extras.length + manualCacheCount
     const extra = extras[index - (count - extras.length)]
-    const slotKey = extra?.key ?? (index === normalCount && rank === 0 && benefits.cantrip
+    const slotKey = extra?.key ?? (rank === libraryScrollRank && index === count - extras.length - 1 ? 'library-robes'
+      : index === normalCount && rank === 0 && benefits.cantrip
       ? 'familiar-cantrip-connection' : index === normalCount && rank === benefits.batteryRank
         ? `familiar-spell-battery:${rank}` : `${rank}:${index}`)
     return { extra, slotKey }
@@ -2619,7 +2643,8 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
     const count = classSlotRanks.find(item => item.rank === grant.rank)?.count ?? 0
     const slots = Array.from({ length: count }, (_, index) => slotKeyForIndex(grant.rank, count, index))
     const spent = sc?.spentSlots ?? []
-    const exhausted = bard && !!automaticSlots && slots.filter(({ slotKey }) => spent.includes(slotKey)).length >= (automaticSlots[grant.rank] ?? 0)
+    const exhausted = bard && !!automaticSlots && slots.filter(({ slotKey }) => spent.includes(slotKey)).length
+      >= (automaticSlots[grant.rank] ?? 0) + Number(grant.rank === libraryScrollRank)
     const free = exhausted ? undefined : slots.find(({ extra, slotKey }) => !spent.includes(slotKey)
       && !extra?.spell && (!extra?.allowedSpells || extra.allowedSpells.includes(grant.entry.name)))?.slotKey
     return renderGrantRow(grant, slot ? () => save({ feats: c.feats.map((feat, index) =>
@@ -2627,7 +2652,6 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
     slot ? <button type="button" disabled={!free} aria-label={`Cast Loaner Spell ${grant.entry.name}`}
       onClick={() => { if (free) setSc({ spentSlots: [...new Set([...spent, free])] }) }}>Cast</button> : undefined)
   }
-
   return (
       <div className="character-section-content">
       {intensified && <span><DamageRoll name="Intensified Element Stance"
@@ -2825,8 +2849,9 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
               const selectedOption = slotOptions.find(spell => (spell.entryId ?? spell.name) === selectedValue
                 || selectedSpell && !selectedSpell.entryId && spell.name === selectedSpell.name)
               const exhausted = bard && !spent && !!automaticSlots && (sc.spentSlots ?? [])
-                .filter(key => /^\d+:\d+$/.test(key) ? key.startsWith(`${rank}:`) : extras.some(slot => slot.key === key)).length
-                >= (automaticSlots[rank] ?? 0)
+                .filter(key => /^\d+:\d+$/.test(key) ? key.startsWith(`${rank}:`)
+                  : key === 'library-robes' ? rank === libraryScrollRank : extras.some(slot => slot.key === key)).length
+                >= (automaticSlots[rank] ?? 0) + Number(rank === libraryScrollRank)
               const valid = !!selectedOption
               const bloodragerSignatureLimit = bloodrager && activeFeatsNamed(c, 'Rising Blood Magic').length && c.level >= 6
                 ? 1 + Number(!!activeFeatsNamed(c, 'Surging Blood Magic').length)
@@ -2845,11 +2870,13 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
                 <div className="spellbook-slot">
                   {signature && automaticSlots && selectedOption
                     ? <SignatureCast name={selectedOption.name} baseRank={selectedOption.baseRank} slots={automaticSlots}
-                      spent={sc.spentSlots ?? []} onCast={key => setSc({ spentSlots: [...new Set([...(sc.spentSlots ?? []), key])] })} />
+                      bonusRank={libraryScrollRank} spent={sc.spentSlots ?? []}
+                      onCast={key => setSc({ spentSlots: [...new Set([...(sc.spentSlots ?? []), key])] })} />
                     : !cantrip && <button type="button" disabled={!valid || spent || exhausted} aria-label={`Cast spell slot rank ${rank} slot ${index + 1}`}
                     onClick={() => {
                       if (!valid || spent || exhausted) return
-                      const free = bloodrager ? Array.from({ length: automaticSlots?.[rank] ?? 0 }, (_, i) => `${rank}:${i}`)
+                      const free = bloodrager ? [...Array.from({ length: automaticSlots?.[rank] ?? 0 }, (_, i) => `${rank}:${i}`),
+                        ...(rank === libraryScrollRank ? ['library-robes'] : [])]
                         .find(key => !sc.spentSlots?.includes(key)) : slotKey
                       if (free) setSc({ spentSlots: [...new Set([...(sc.spentSlots ?? []), free])] })
                     }}>Cast</button>}
@@ -2969,40 +2996,6 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
           {renderLoanerSpellChoices(rank)}
         </section>)}
       </div>}
-      {libraryScrollSlot && sc && (() => {
-        const rank = c.libraryScroll?.rank ?? libraryScrollSlot.rank
-        const selected = c.libraryScroll ? c.libraryScroll.spell ?? '' : sc.prepared?.['library-robes'] ?? ''
-        const entry = spellIndex.byId.get(selected) ?? spellIndex.byName.get(selected)
-        const spent = c.libraryScroll?.spent ?? (sc.spentSlots?.includes('library-robes') || false)
-        const known = knownSpellNames(c, entries)
-        const options = spellIndex.spells.filter(spell => known.has(spell.name.toLowerCase())
-          && spell.level <= rank && !spell.traits.some(trait => /^(?:cantrip|focus)$/i.test(trait)))
-          .sort((a, b) => a.name.localeCompare(b.name))
-        return <div className="class-spell-slots"><section className="spell-slot-group">
-          <h5>Library Scroll Robes</h5>
-          <label>Spell rank{' '}<select aria-label="Library Scroll Robes spell rank" value={rank} disabled={spent}
-            onChange={event => save({ libraryScroll: { rank: Number(event.target.value), spell: selected || undefined, spent } })}>
-            {rank > libraryScrollSlot.rank && <option value={rank} disabled>{rank}</option>}
-            {Array.from({ length: libraryScrollSlot.rank }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}</option>)}
-          </select></label>
-          <SpellColumns />
-          <ul>{entry ? <SpellItem c={c} name={entry.name} entry={entry} rank={rank}
-            nameControl={<SelectedSlotSpell name={entry.name} entry={entry} source="Library Scroll Robes"
-              onClear={() => save({ libraryScroll: { rank, spent } })} />}
-            saveDC={classSpellDC} attackBonus={classSpellDC === undefined ? undefined : classSpellDC - 10}
-            inlineControls={<button type="button" disabled={spent || rank > libraryScrollSlot.rank || !options.some(option => option.id === entry.id)}
-              onClick={() => save({ libraryScroll: { rank, spell: selected, spent: true } })}>Cast</button>}>
-            {controls(entry.name, rank, castAbility ? abilityMod(c.abilities[castAbility]) : undefined)}
-          </SpellItem> : <li className="spellbook-row"><div className="spellbook-slot">
-            <SearchableSelect aria-label="Library Scroll Robes spell" value={selected} disabled={spent} alwaysSearchable primaryDetails
-              optionSpell={value => options.find(option => option.id === value)}
-              onChange={event => save({ libraryScroll: { rank, spell: event.target.value || undefined, spent } })}>
-              <option value="">Choose spell</option>
-              {options.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
-            </SearchableSelect></div></li>}</ul>
-          {spent && <button type="button" onClick={() => save({ libraryScroll: { rank, spell: selected || undefined, spent: false } })}>Inscribe scroll</button>}
-        </section></div>
-      })()}
       </>}
       {c.className === 'Animist' && c.systems.includes('pf2e')
         && <AnimistApparitionSpells c={c} entries={entries} save={save} />}

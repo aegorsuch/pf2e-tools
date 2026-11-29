@@ -169,6 +169,24 @@ it('grants Imperial bloodline focus spells when their feats are selected', () =>
   expect(focusSpells({ ...c, level: 1 }, [bloodline]).spells.map(spell => spell.name)).toEqual(['Ancestral Memories'])
 })
 
+it('derives sorcerer tradition from bloodline and draconic exemplar', () => {
+  const hits = JSON.parse(pf2eSnapshot)
+  const entries: ContentEntry[] = hits.filter((hit: { _source?: { category?: string; name?: string } }) =>
+    hit._source?.category === 'bloodline' && ['Imperial', 'Angelic', 'Elemental', 'Draconic'].includes(hit._source.name ?? ''))
+    .map((hit: Parameters<typeof mapAonHit>[0]) => mapAonHit(hit, 'pf2e'))
+    .filter((entry: ContentEntry | null): entry is ContentEntry => !!entry)
+  entries.push({ ...baseEntry('Sorcerer'), data: { tradition: 'Arcane, Divine, Occult, Primal' } })
+  const c: Character = { ...base, className: 'Sorcerer' }
+  for (const [subclass, tradition] of [['Imperial', 'Arcane'], ['Angelic', 'Divine'], ['Elemental', 'Primal']]) {
+    expect(classSpellcasting({ ...c, subclass }, entries)?.traditions).toEqual([tradition])
+  }
+  for (const tradition of ['Arcane', 'Divine', 'Occult', 'Primal']) {
+    expect(classSpellcasting({ ...c, subclass: 'Draconic',
+      subclassSkillChoices: { 'Sorcerer:Draconic': tradition } }, entries)?.traditions).toEqual([tradition])
+  }
+  expect(classSpellcasting({ ...c, subclass: 'Draconic' }, entries)).toBeUndefined()
+})
+
 it('does not reoffer a learned cantrip that is also granted by another source', () => {
   const grant: ContentEntry = { ...baseEntry('Protect Companion Grant'), id: 'protect-companion-grant', kind: 'feat',
     spellGrants: [{ kind: 'innate', spells: ['Protect Companion'], tradition: 'divine', frequency: 'at will', heightened: true }] }

@@ -830,7 +830,7 @@ it('imports actual Library Robes and Scroll Robes with scaling enhancements', ()
   })
 })
 
-it('tracks an inscribed Library Scroll Robes spell separately from class slots', () => {
+it('adds Library Scroll Robes to class slots and preserves a legacy scroll', () => {
     const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
     const catalog = mapAonHits(hits.filter(hit => ['Library Robes', 'Scroll Robes', 'Wizard', 'Force Barrage'].includes(String(hit._source?.name))), 'pf2e')
     const spell = catalog.find(entry => entry.kind === 'spell' && entry.name === 'Force Barrage')!
@@ -838,11 +838,13 @@ it('tracks an inscribed Library Scroll Robes spell separately from class slots',
       spells: [{ name: spell.name, entryId: spell.id, rank: 1, cantrip: false }],
       libraryScroll: { rank: 3, spell: spell.id, spent: true } }
     const html = renderToStaticMarkup(<SpellsSection c={wizard} entries={catalog} save={() => {}} />)
-    expect(html).toContain('Library Scroll Robes')
-    expect(html).toContain('aria-label="Library Scroll Robes spell rank"')
-    expect(html).toContain('Inscribe scroll')
+    expect(html).toContain('+1 Library Scroll Robes')
+    expect(html).not.toContain('aria-label="Library Scroll Robes spell rank"')
+    expect(html).not.toContain('Inscribe scroll')
     expect(html).toContain('Clear Force Barrage spell slot')
+    expect(html).toContain('Spell Rank 3 (1/5)')
     const unworn = { ...wizard, armors: [ { ...owned('Library Scroll Robes'), worn: false } ] }
     const unwornHtml = renderToStaticMarkup(<SpellsSection c={unworn} entries={catalog} save={() => {}} />)
-    expect(unwornHtml).not.toContain('aria-label="Library Scroll Robes spell rank"')
+    expect(unwornHtml).not.toContain('+1 Library Scroll Robes')
+    expect(unwornHtml).toContain('Spell Rank 3 (0/4)')
 })

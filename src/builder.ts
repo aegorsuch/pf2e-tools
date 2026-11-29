@@ -3154,10 +3154,13 @@ export function classSpellcasting(c: Character, entries: ContentEntry[]) {
     ? subclassOptions(c, entries).find(entry => entry.name === selectedSubclass(c, entries)) : undefined
   const warriorTradition = c.className === 'Champion' && activeFeatsNamed(c, 'Divine Warrior').length ? 'Divine'
     : c.className === 'Ranger' && activeFeatsNamed(c, 'Primal Warrior').length ? 'Primal' : undefined
+  const draconicTradition = c.subclassSkillChoices?.['Sorcerer:Draconic']
   const traditions = isVindicator(c, entries) ? ['Divine'] : warriorTradition ? [warriorTradition] : c.className === 'Druid' ? ['Primal'] : c.className === 'Necromancer' ? ['Occult']
     : c.className === 'Mystic' && c.systems.includes('sf2e')
       ? STARFINDER_MYSTIC_TRADITIONS[c.subclass ?? ''] ? [STARFINDER_MYSTIC_TRADITIONS[c.subclass ?? '']] : []
       : c.className === 'Technomancer' && c.systems.includes('sf2e') ? ['Arcane']
+        : c.className === 'Sorcerer' && selectedSubclass(c, entries) === 'Draconic'
+          ? draconicTradition && Object.hasOwn(DRACONIC_SKILLS, draconicTradition) ? [draconicTradition] : []
         : chosenSubclass && tokens(chosenSubclass.data.tradition).length
           ? tokens(chosenSubclass.data.tradition) : tokens(klass?.data.tradition)
   const focusOnlyCaster = ['Champion', 'Monk', 'Ranger'].includes(c.className ?? '')
@@ -3395,8 +3398,12 @@ export function classExtraSlots(c: Character, entries: ContentEntry[] = []) {
     extras.push({ key: 'primal-warrior:bramble-bush', rank: 0, spell: 'Bramble Bush', source: 'Primal Warrior' },
       { key: 'primal-warrior:protect-companion', rank: 0, spell: 'Protect Companion', source: 'Primal Warrior' })
   const robes = c.systems.includes('pf2e') ? wornArmor(c, entries) : undefined
-  if (robes && isLibraryRobes(robes.name))
-    extras.push({ key: 'library-robes', rank: libraryRobesRank(c.level), source: 'Library Scroll Robes' })
+  if (robes && isLibraryRobes(robes.name)) {
+    const maxRank = libraryRobesRank(c.level)
+    const savedRank = c.libraryScroll?.rank
+    const rank = savedRank && Number.isInteger(savedRank) && savedRank > 0 ? Math.min(savedRank, maxRank) : maxRank
+    extras.push({ key: 'library-robes', rank, source: 'Library Scroll Robes' })
+  }
   if (c.className === 'Cleric' && c.systems.includes('pf2e') && c.level >= 1) {
     const rank = Math.min(9, Math.ceil(c.level / 2))
     const deityFonts = tokens(byName(entries, 'deity', c.deity)?.data.divine_font).map(font => font.toLowerCase())
