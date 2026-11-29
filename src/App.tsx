@@ -12,6 +12,8 @@ import { onAuthChange, signInWithGitHub, signOut, startAutoSync, supabase } from
 import type { ContentEntry, EntryKind, GameSystem } from './types'
 import { useSettings } from './settings'
 import { refreshApp } from './refresh'
+import type { GearSystem } from './gearSystem'
+import { GearSystemFilter } from './GearSystemFilter'
 import './App.css'
 
 const loadCharacterBuilder = () => import('./CharacterBuilder').then(m => ({ default: m.CharacterBuilder }))
@@ -33,6 +35,8 @@ const toggle = (list: GameSystem[], s: GameSystem) =>
 const ALL_SYSTEMS = SYSTEMS.map((s) => s.id)
 const NO_ENTRIES: ContentEntry[] = []
 const OPEN_CHARACTER_KEY = 'pf2e-tools:open-character'
+const HOME_SECTIONS_KEY = 'pf2e-tools:home-sections'
+type HomeSections = { characters: boolean; homebrew: boolean }
 
 const blank = (systems: GameSystem[]): ContentEntry => ({
   id: newId(), systems, kind: 'feat', source: 'homebrew', name: '', level: 1,
@@ -58,6 +62,27 @@ function AccountIcon() {
 export default function App() {
   const enabled = ALL_SYSTEMS
   const settings = useSettings()
+  const [restoredSections] = useState(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(HOME_SECTIONS_KEY) ?? '{}') ?? {}
+      return { sections: { characters: saved.characters !== false, homebrew: saved.homebrew !== false }, error: '' }
+    } catch (error) {
+      return { sections: { characters: true, homebrew: true },
+        error: `Could not restore section state: ${error instanceof Error ? error.message : String(error)}` }
+    }
+  })
+  const [homeSections, setHomeSections] = useState<HomeSections>(restoredSections.sections)
+  const [sectionError, setSectionError] = useState(restoredSections.error)
+  const setHomeSection = (section: keyof HomeSections, open: boolean) => {
+    const next = { ...homeSections, [section]: open }
+    setHomeSections(next)
+    try {
+      window.localStorage.setItem(HOME_SECTIONS_KEY, JSON.stringify(next))
+      setSectionError('')
+    } catch (error) {
+      setSectionError(`Could not save section state: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
   const [rulesOpen, setRulesOpen] = useState(false)
   const [showAccount, setShowAccount] = useState(false)
   const [draft, setDraft] = useState<ContentEntry | null>(null)
@@ -111,6 +136,8 @@ export default function App() {
   const [refreshError, setRefreshError] = useState('')
   const [homebrewSearch, setHomebrewSearch] = useState('')
   const [characterFilters, setCharacterFilters] = useState<CharacterFilterValues>({ ancestry: '', className: '' })
+  const [characterSystem, setCharacterSystem] = useState<GearSystem>('both')
+  const [homebrewSystem, setHomebrewSystem] = useState<GearSystem>('both')
   const [characterListHelpers, setCharacterListHelpers] = useState<CharacterListHelpers | null>(null)
   const [catalogReady, setCatalogReady] = useState('')
   const [catalogFailure, setCatalogFailure] = useState<{ key: string; message: string }>()
@@ -181,8 +208,9 @@ export default function App() {
     return remaining
   }, [basicRemaining, characters, featCatalog, hasRemainingFeatSelections, settings, editingId])
   const sortedCharacters = useMemo(() => filterCharacters(editingId ? [] : characters ?? [], characterFilters)
+    .filter(character => characterSystem === 'both' || character.systems.includes(characterSystem))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })),
-  [characters, characterFilters, editingId])
+  [characters, characterFilters, characterSystem, editingId])
 
   const newCharacter = async () => {
     const name = window.prompt('Character name?')?.trim()
@@ -217,6 +245,7 @@ export default function App() {
             aria-expanded={!editingId && rulesOpen} onClick={() => {
               openCharacter(null)
               setHomebrewSearch('')
+              setHomeSection('homebrew', true)
               setRulesOpen(true)
               requestAnimationFrame(() => document.getElementById('homebrew-rules')?.scrollIntoView({ block: 'start' }))
             }}><GearIcon /></button>
@@ -253,6 +282,7 @@ export default function App() {
       {authError && <p role="alert">Sign-in error: {authError}</p>}
       {refreshError && <p role="alert">{refreshError}</p>}
       {navigationError && <p role="alert">{navigationError}</p>}
+      {sectionError && <p role="alert">{sectionError}</p>}
       {(status || !supabase) && <small>{status || 'Set VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY to enable sync'}</small>}
       {draft && catalogError && <p role="alert">{catalogError} <button type="button" onClick={() => setCatalogRetry(value => value + 1)}>Retry</button></p>}
 
@@ -311,11 +341,14 @@ export default function App() {
 
       {!editingId && <>
       <div className="home-section-heading">
-        <h2>Characters</h2>
+        <h2><button type="button" className="home-section-toggle" aria-expanded={homeSections.characters}
+          aria-controls="home-characters" onClick={() => setHomeSection('characters', !homeSections.characters)}>Characters</button></h2>
         <button type="button" onClick={newCharacter}>New character</button>
+        <GearSystemFilter label="Filter characters by system" allLabel="All Systems" value={characterSystem} onChange={setCharacterSystem} />
         <CharacterFilters characters={characters ?? []} entries={entries ?? NO_ENTRIES} filters={characterFilters} onChange={setCharacterFilters} />
       </div>
-      {characters && (characterFilters.ancestry || characterFilters.className) && !sortedCharacters.length
+      <div id="home-characters" hidden={!homeSections.characters}>
+      {characters && (characterFilters.ancestry || characterFilters.className || characterSystem !== 'both') && !sortedCharacters.length
         && <p role="status">No matching characters.</p>}
       <ul className="character-list">
         {sortedCharacters.map((c) => (
@@ -335,18 +368,23 @@ export default function App() {
           </li>
         ))}
       </ul>
-      <div className="home-section-heading">
-        <h2>Homebrew Content ({homebrew.length})</h2>
-        <button type="button" onClick={() => { setCatalogRetry(value => value + 1); openDraft(blank(enabled)) }}>Add homebrew</button>
       </div>
+      <div className="home-section-heading">
+        <h2><button type="button" className="home-section-toggle" aria-expanded={homeSections.homebrew}
+          aria-controls="home-homebrew" onClick={() => setHomeSection('homebrew', !homeSections.homebrew)}>Homebrew Content ({homebrew.length})</button></h2>
+        <button type="button" onClick={() => { setCatalogRetry(value => value + 1); openDraft(blank(enabled)) }}>Add homebrew</button>
+        <GearSystemFilter label="Filter homebrew by system" allLabel="All Systems" value={homebrewSystem} onChange={setHomebrewSystem} />
+      </div>
+      <div id="home-homebrew" hidden={!homeSections.homebrew}>
       <label className="homebrew-search">Search homebrew
         <input type="search" value={homebrewSearch} onChange={event => setHomebrewSearch(event.target.value)} />
       </label>
-      <Suspense fallback={null}><HomebrewList entries={entries ?? NO_ENTRIES} search={homebrewSearch} rulesOpen={rulesOpen} onRulesToggle={setRulesOpen}
+      <Suspense fallback={null}><HomebrewList entries={entries ?? NO_ENTRIES} search={homebrewSearch} system={homebrewSystem} rulesOpen={rulesOpen} onRulesToggle={setRulesOpen}
         onEdit={entry => { setCatalogRetry(value => value + 1); openDraft(entry) }} onDelete={(id) => {
         void removeEntry(id).catch((error: unknown) =>
           setStatus(`Could not delete homebrew: ${error instanceof Error ? error.message : String(error)}`))
       }} /></Suspense>
+      </div>
       </>}
     </main>
   )

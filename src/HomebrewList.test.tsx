@@ -79,6 +79,26 @@ it('filters homebrew by entry or category and expands matching groups', () => {
   expect(render('missing')).toContain('No homebrew matches your search.')
 })
 
+it('filters homebrew by game system while retaining content shared across systems', () => {
+  const feat = homebrewCharacterOptions([])[0]
+  const entries: ContentEntry[] = [
+    { ...feat, id: 'pf-only', kind: 'companion', name: 'PF Companion', systems: ['pf2e'] },
+    { ...feat, id: 'sf-only', kind: 'companion', name: 'SF Companion', systems: ['sf2e'] },
+    { ...feat, id: 'both', kind: 'companion', name: 'Shared Companion', systems: ['pf2e', 'sf2e'] },
+  ]
+  const render = (system: 'both' | 'pf2e' | 'sf2e') => renderToStaticMarkup(
+    <HomebrewList entries={entries} system={system} onEdit={() => {}} onDelete={() => {}} />,
+  )
+  expect(render('pf2e')).toContain('Edit PF Companion')
+  expect(render('pf2e')).toContain('Edit Shared Companion')
+  expect(render('pf2e')).not.toContain('Edit SF Companion')
+  expect(render('sf2e')).toContain('Edit SF Companion')
+  expect(render('sf2e')).toContain('Edit Shared Companion')
+  expect(render('sf2e')).not.toContain('Edit PF Companion')
+  expect(render('both')).toContain('Edit PF Companion')
+  expect(render('both')).toContain('Edit SF Companion')
+})
+
 it('omits class suffixes from homebrew feat labels without changing their identities', () => {
   const feat = homebrewCharacterOptions([])[0]
   const entries: ContentEntry[] = [

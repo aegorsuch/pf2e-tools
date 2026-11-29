@@ -685,6 +685,15 @@ details.info > summary { cursor: pointer; font-size: 0.85em; }
 .top-bar { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
 .home-section-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-block: 1rem 0.5rem; }
 .home-section-heading h2 { margin: 0; }
+.home-section-toggle {
+  display: inline-flex; align-items: center; gap: 12px; padding: 0; border: 0;
+  background: none; color: inherit; font: inherit; cursor: pointer; text-align: left;
+}
+.home-section-toggle::before {
+  content: ''; width: 7px; height: 7px; flex-shrink: 0;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg);
+}
+.home-section-toggle[aria-expanded='true']::before { transform: rotate(45deg); }
 .homebrew-search { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-block: 0.75rem; }
 .homebrew-group { margin-inline-start: 0; }
 .homebrew-group > summary h3 { margin: 0; font-size: 1rem; }

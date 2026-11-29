@@ -5,6 +5,7 @@ import { featDisplayName } from './featChoices'
 import { equipmentDisplayName } from './equipmentGroups'
 import type { ContentEntry, EntryKind } from './types'
 import { HouseRules, matchingHouseRules } from './HouseRules'
+import type { GearSystem } from './gearSystem'
 
 const displayName = (entry: ContentEntry) => {
   if (['item', 'weapon', 'armor', 'shield'].includes(entry.kind)) return equipmentDisplayName(entry.name)
@@ -53,9 +54,10 @@ export function groupHomebrew(entries: ContentEntry[]) {
     .map(([name, content]) => ({ name, entries: content.sort((a, b) => displayName(a).localeCompare(displayName(b)) || a.level - b.level) }))
 }
 
-export function HomebrewList({ entries, search = '', onEdit, onDelete, rulesOpen, onRulesToggle }: {
+export function HomebrewList({ entries, search = '', system = 'both', onEdit, onDelete, rulesOpen, onRulesToggle }: {
   entries: ContentEntry[]
   search?: string
+  system?: GearSystem
   onEdit: (entry: ContentEntry) => void
   onDelete: (id: string) => void
   rulesOpen?: boolean
@@ -64,12 +66,13 @@ export function HomebrewList({ entries, search = '', onEdit, onDelete, rulesOpen
   const query = search.trim().toLowerCase()
   const groups = useMemo(() => {
     const result = groupHomebrew(entries).map(group => ({
-      ...group, entries: query && !group.name.toLowerCase().includes(query)
-        ? group.entries.filter(entry => [entry.name, displayName(entry)].some(name => name.toLowerCase().includes(query))) : group.entries,
+      ...group, entries: group.entries.filter(entry => (system === 'both' || entry.systems.includes(system))
+        && (!query || group.name.toLowerCase().includes(query)
+          || [entry.name, displayName(entry)].some(name => name.toLowerCase().includes(query)))),
     })).filter(group => group.entries.length)
     if (matchingHouseRules(search).length) result.push({ name: 'Rules', entries: [] })
     return result.sort((a, b) => a.name.localeCompare(b.name))
-  }, [entries, query, search])
+  }, [entries, query, search, system])
   if (query && !groups.length) return <p>No homebrew matches your search.</p>
   return groups.map((group) => group.name === 'Rules'
     ? <HouseRules key="Rules" search={search} open={rulesOpen} onToggle={onRulesToggle} /> : (

@@ -124,3 +124,46 @@ it('returns home if the restored character no longer exists', async () => {
     vi.unstubAllGlobals()
   }
 })
+
+it('persists collapsible home sections and filters characters by system', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  window.sessionStorage.clear()
+  window.localStorage.removeItem('pf2e-tools:home-sections')
+  const character = (id: string, name: string, systems: Character['systems']): Character => ({
+    id, name, systems, level: 1, abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+  })
+  state.characters = [character('pf', 'Pathfinder', ['pf2e']), character('sf', 'Starfinder', ['sf2e'])]
+  const container = document.createElement('div')
+  document.body.append(container)
+  let root = createRoot(container)
+  try {
+    await act(async () => root.render(<App />))
+    const filter = container.querySelector<HTMLSelectElement>('[aria-label="Filter characters by system"]')!
+    await act(async () => {
+      filter.value = 'sf2e'
+      filter.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(container.querySelector('[aria-label="Edit Pathfinder"]')).toBeNull()
+    expect(container.querySelector('[aria-label="Edit Starfinder"]')).not.toBeNull()
+
+    await act(async () => container.querySelector<HTMLButtonElement>('.home-section-toggle[aria-controls="home-characters"]')!.click())
+    await act(async () => container.querySelector<HTMLButtonElement>('.home-section-toggle[aria-controls="home-homebrew"]')!.click())
+    expect(JSON.parse(window.localStorage.getItem('pf2e-tools:home-sections')!))
+      .toEqual({ characters: false, homebrew: false })
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    await act(async () => root.render(<App />))
+    expect(container.querySelector<HTMLButtonElement>('.home-section-toggle[aria-controls="home-characters"]')?.getAttribute('aria-expanded'))
+      .toBe('false')
+    expect(container.querySelector<HTMLButtonElement>('.home-section-toggle[aria-controls="home-homebrew"]')?.getAttribute('aria-expanded'))
+      .toBe('false')
+    expect(container.querySelector<HTMLSelectElement>('[aria-label="Filter characters by system"]')?.value).toBe('both')
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    window.sessionStorage.clear()
+    window.localStorage.removeItem('pf2e-tools:home-sections')
+    vi.unstubAllGlobals()
+  }
+})
