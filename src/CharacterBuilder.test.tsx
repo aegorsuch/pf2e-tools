@@ -440,7 +440,7 @@ it.each([
   ['Barbarian', 'Bloodrager', 'Instinct'],
   ['Ranger', 'Vindication', 'Hunter&#x27;s Edge'],
   ['Rogue', 'Avenger', 'Racket'],
-  ['Wizard', 'School of Thassilonian Rune Magic', 'Subclass'],
+  ['Wizard', 'School of Thassilonian Rune Magic', 'Choose wizard school'],
 ])('locks %s subclass when its class archetype is selected', (className, subclass, label) => {
   const entry: ContentEntry = { id: subclass, name: subclass, systems: ['pf2e'], kind: 'subclass',
     source: 'official', level: 1, traits: [], description: '', data: { class: className }, effects: [], updatedAt: 0 }

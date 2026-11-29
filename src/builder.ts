@@ -5182,6 +5182,8 @@ export function classLabel(c: Character, entries: ContentEntry[] = []) {
 }
 
 const subclassOptionsCache = new WeakMap<ContentEntry[], Map<string, ContentEntry[]>>()
+const LEGACY_WIZARD_SCHOOLS = new Set(['Abjuration', 'Conjuration', 'Divination', 'Enchantment', 'Evocation', 'Illusion', 'Necromancy', 'Transmutation', 'Universalist'])
+
 export function subclassOptions(c: Character, entries: ContentEntry[]) {
   let cache = subclassOptionsCache.get(entries)
   if (!cache) {
@@ -5193,6 +5195,7 @@ export function subclassOptions(c: Character, entries: ContentEntry[]) {
   if (cached) return cached
   const options = entries.filter((entry) => entry.kind === 'subclass' && !entry.deleted && entry.data.class === c.className
     && entry.data.subclass_type !== 'fatal-method'
+    && !(c.className === 'Wizard' && entry.systems.includes('pf2e') && LEGACY_WIZARD_SCHOOLS.has(entry.name))
     && entry.systems.some(system => c.systems.includes(system)))
   const result = [...options, ...(c.systems.includes('sf2e') ? STARFINDER_SUBCLASSES.filter(entry =>
     entry.data.class === c.className && !options.some(existing => existing.name === entry.name && existing.systems.includes('sf2e'))) : [])]
