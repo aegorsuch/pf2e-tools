@@ -2721,3 +2721,39 @@ it('treats Hellknight plate proficiency prerequisites as heavy armor', () => {
 it('does not ask to verify Hellknight Test membership prerequisites', () => {
   expect(check('passed the Hellknight Test', base).manual).toEqual([])
 })
+
+describe('sorcerer bloodline prerequisites', () => {
+  const facts = (over: Partial<PrerequisiteFacts>) => ({ className: 'Sorcerer', subclass: 'Imperial', feats: [], ...over }) as PrerequisiteFacts
+  const run = (text: string, f: PrerequisiteFacts) => createFeatPrerequisiteChecker([], { level: 12, entryIds: [], knownOrders: [], facts: () => f })(target(text))
+  it('evaluates bloodline spell and tradition automatically', () => {
+    expect(run('bloodline spell', facts({})).missing).toEqual([])
+    expect(run('bloodline spell', facts({ subclass: undefined })).missing).toEqual(['bloodline spell'])
+    expect(run('bloodline that grants arcane spells', facts({ bloodlineTraditions: ['Arcane'] }))).toEqual({ missing: [], manual: [] })
+    expect(run('bloodline that grants divine spells', facts({ bloodlineTraditions: ['Arcane'] })).missing).toEqual(['bloodline that grants divine spells'])
+  })
+})
+
+describe('sorcerer bloodline spells', () => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  const entries = hits.filter(hit => hit._source?.category === 'bloodline' || hit._source?.category === 'spell')
+    .map(hit => mapAonHit(hit, 'pf2e')).filter((item): item is ContentEntry => !!item)
+  const sorcerer = (subclass: string, extra: Partial<Character> = {}): Character =>
+    ({ ...base, className: 'Sorcerer', subclass, level: 5, ...extra })
+  it('grants gifts and the initial bloodline spell', () => {
+    const c = sorcerer('Imperial')
+    expect(classExtraSlots(c, entries).filter(s => s.key.startsWith('bloodline-gift')).map(s => s.spell))
+      .toEqual(['Detect Magic', 'Force Barrage', 'Dispel Magic', 'Haste'])
+    expect(focusSpells(c, entries).spells.map(s => s.name)).toEqual(['Ancestral Memories'])
+  })
+  it('uses the draconic exemplar for tradition and gifts', () => {
+    const c = sorcerer('Draconic', { subclassSkillChoices: { 'Sorcerer:Draconic': 'Divine' } })
+    expect(classExtraSlots(c, entries).find(s => s.key === 'bloodline-gift:2')?.spell).toBe('Augury')
+  })
+})
+
+it('Greater Mental Evolution adds a repertoire spell per rank', async () => {
+  const { classRepertoireRows } = await import('./builder')
+  const sorc: Character = { ...base, className: 'Sorcerer', subclass: 'Imperial', level: 16 }
+  const withFeat = { ...sorc, feats: [{ name: 'Greater Mental Evolution', type: 'Class Feat', level: 16, slot: 'class:16:0' }] }
+  expect(classRepertoireRows(withFeat)![3]).toBe(classRepertoireRows(sorc)![3]! + 1)
+})

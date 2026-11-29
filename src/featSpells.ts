@@ -586,6 +586,13 @@ function computeGrantedFeatSpells(c: Character, entries: ContentEntry[], consoli
       rule: { kind: 'innate', spells: [entry.name], tradition: 'arcane', frequency: 'at will', heightened: true },
       rank: Math.ceil(c.level / 2), usageKey: JSON.stringify(['heritage', 'Seer Elf', entry.name]) })
   }
+  const magicSense = c.systems.includes('pf2e') ? c.feats.find(feat => feat.name === 'Magic Sense' && featTakenLevel(feat) <= c.level) : undefined
+  if (magicSense) {
+    const entry = matchingSpells(entries, 'Detect Magic').find(spell => spell.systems.includes('pf2e'))
+    if (entry) out.push({ entry, source: 'Magic Sense',
+      rule: { kind: 'innate', spells: [entry.name], tradition: 'arcane', frequency: 'at will', fixedRank: true },
+      rank: 1, usageKey: JSON.stringify(['feat', 'Magic Sense', entry.name]) })
+  }
   if (c.systems.includes('sf2e') && c.ancestry === 'Vesk' && c.heritage === 'Venomthought Vesk' && c.level >= 1) {
     const entry = matchingSpells(entries, 'Daze').find(spell => spell.systems.includes('sf2e'))
     if (entry) out.push({ entry, source: 'Venomthought Vesk',

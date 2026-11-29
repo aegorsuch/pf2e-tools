@@ -51,6 +51,7 @@ export interface PrerequisiteFacts {
   focusPool?: boolean
   hasFocusSpells?: boolean
   divineSpells?: boolean
+  bloodlineTraditions?: string[]
   untamedForm?: boolean
   wardenSpells?: string[]
   companionTypes?: string[]
@@ -333,6 +334,13 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
     if (name === 'you follow a deity') return resultFor(!!facts.deity, text)
     const worshipper = /^(?:worshipper|worshiper) of (.+)$/.exec(name)
     if (worshipper) return resultFor(key(facts.deity ?? '') === worshipper[1], text)
+    if (name === 'bloodline spell') return facts.className === 'Sorcerer' && facts.subclass ? met() : missing(text)
+    const bloodlineTradition = /^(?:a )?bloodline that grants (arcane|divine|occult|primal) spells$/.exec(name)
+    if (bloodlineTradition) {
+      if (facts.className !== 'Sorcerer' || !facts.subclass) return missing(text)
+      if (!facts.bloodlineTraditions?.length) return manual(text)
+      return resultFor(facts.bloodlineTraditions.some(tradition => key(tradition) === bloodlineTradition[1]), text)
+    }
     if (name === 'divine spells') return resultFor(!!facts.divineSpells, text)
     if (name === 'ability to cast focus spells') return resultFor(!!facts.hasFocusSpells, text)
     if (name === 'holy or unholy trait') {

@@ -1713,6 +1713,11 @@ export function featPrerequisiteChecker(c: Character, entries: ContentEntry[], l
             || features.some(feature => /\byou (?:start with|gain) a focus pool\b/i.test(feature.description))
         },
         get hasFocusSpells() { return getFocus().spells.length > 0 },
+        get bloodlineTraditions() {
+          if (character.className !== 'Sorcerer') return undefined
+          const traditions = classSpellcasting(character, entries)?.traditions ?? []
+          return traditions.length ? traditions : character.spellcasting?.tradition ? [character.spellcasting.tradition] : []
+        },
         get divineSpells() {
           return character.className === 'Cleric' || activeFeatsNamed(character, 'Cleric Dedication').length > 0
             || (classSpellcasting(character, entries)?.traditions ?? []).some(tradition => /^divine$/i.test(tradition))
@@ -3162,7 +3167,9 @@ export function classSpellcasting(c: Character, entries: ContentEntry[]) {
         : c.className === 'Sorcerer' && selectedSubclass(c, entries) === 'Draconic'
           ? draconicTradition && Object.hasOwn(DRACONIC_SKILLS, draconicTradition) ? [draconicTradition] : []
         : chosenSubclass && tokens(chosenSubclass.data.tradition).length
-          ? tokens(chosenSubclass.data.tradition) : tokens(klass?.data.tradition)
+          ? tokens(chosenSubclass.data.tradition)
+          : c.className === 'Sorcerer' && c.subclassSkillChoices?.[`Sorcerer:${chosenSubclass?.name}`] && DRACONIC_SKILLS[c.subclassSkillChoices[`Sorcerer:${chosenSubclass?.name}`]]
+            ? [c.subclassSkillChoices[`Sorcerer:${chosenSubclass?.name}`]] : tokens(klass?.data.tradition)
   const focusOnlyCaster = ['Champion', 'Monk', 'Ranger'].includes(c.className ?? '')
   const bloodrager = !traditions.length && c.systems.includes('pf2e') ? activeFeatsNamed(c, 'Bloodrager Dedication')[0]?.choice : undefined
   if (bloodrager === 'Arcane' || bloodrager === 'Divine') {
@@ -3312,6 +3319,8 @@ export function classRepertoireRows(c: Character) {
   if (table?.spontaneous) {
     const rows = tableSpellSlots(c, table)
     if (c.level >= 19 && table.tenth) rows[10] = 2
+    if (c.className === 'Sorcerer' && activeFeatsNamed(c, 'Greater Mental Evolution').length)
+      for (let rank = 1; rank <= Math.min(9, Math.ceil(c.level / 2)); rank++) rows[rank]++
     return rows
   }
   return c.className === 'Bard' && c.systems.includes('pf2e') ? bardRepertoire(c).rows : classSpellSlots(c)
@@ -3364,6 +3373,39 @@ export function wizardSchoolBookSpells(c: Character, entries: ContentEntry[]): N
     && spell.bookSlot === current[i].bookSlot && spell.name === current[i].name) ? undefined : next
 }
 
+const plainBloodline = (value = '') => value.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[*_]/g, '')
+
+export function bloodlineSpells(c: Character, entries: ContentEntry[]) {
+  if (c.className !== 'Sorcerer' || !c.systems.includes('pf2e')) return undefined
+  const bloodline = entries.find(entry => entry.kind === 'subclass' && !entry.deleted && entry.data.class === 'Sorcerer'
+    && entry.systems.includes('pf2e') && entry.name === selectedSubclass(c, entries))
+  if (!bloodline) return undefined
+  const raw = bloodline.description ?? ''
+  const text = plainBloodline(raw)
+  const giftStart = text.search(/(?:Sorcerous Gifts|Granted Spells)/i)
+  const spellStart = text.search(/Bloodline Spells/i)
+  const gifts: Record<number, string> = {}
+  const giftSection = giftStart < 0 ? '' : text.slice(giftStart, spellStart > giftStart ? spellStart : undefined)
+  for (const [, label, name] of giftSection.matchAll(/(Cantrip|\d+(?:st|nd|rd|th))\s+(.+?)(?=\s+-\s+(?:Cantrip|\d+(?:st|nd|rd|th))\s|\s*$)/gi))
+    if (!/variable|\bsee\b/i.test(name)) gifts[/^cantrip/i.test(label) ? 0 : parseInt(label)] = name.replace(/\s*\(.*$/, '').trim()
+  const exemplar = c.subclassSkillChoices?.[`Sorcerer:${bloodline.name}`]
+  const row = exemplar ? new RegExp(`\\b${exemplar}\\s+${exemplar}\\s+\\S+\\s+(2nd:[^\\n]*?8th:\\s*[^|<]*?)(?=\\s+(?:Arcane|Divine|Occult|Primal)\\s+(?:Arcane|Divine|Occult|Primal)\\b|\\s*$|\\n)`, 'i').exec(text)?.[1] : undefined
+  for (const [, rank, name] of row?.matchAll(/(\d+)(?:st|nd|rd|th):\s*([^;(]+)/g) ?? []) gifts[Number(rank)] = name.trim()
+  const focus: Record<string, string> = {}
+  const focusSection = spellStart < 0 ? '' : text.slice(spellStart).split(/\n\s*Blood Magic/i)[0]
+  for (const [, level, name] of focusSection.matchAll(/(Initial|Advanced|Greater)\s+(.+?)(?=\s+-\s+(?:Initial|Advanced|Greater)\s|\s*$)/gi))
+    focus[level.toLowerCase()] = name.trim()
+  return { name: bloodline.name, gifts, focus, exemplar }
+}
+
+function bloodlineExtras(c: Character, entries: ContentEntry[]): ClassSpellSlotExtra[] {
+  const bloodline = c.level >= 1 ? bloodlineSpells(c, entries) : undefined
+  if (!bloodline) return []
+  const maxRank = Math.min(9, Math.ceil(c.level / 2))
+  return Object.entries(bloodline.gifts).filter(([rank]) => Number(rank) <= maxRank).map(([rank, name]) => ({
+    key: `bloodline-gift:${rank}`, rank: Number(rank), spell: spellName(entries, name), source: `${bloodline.name} bloodline` }))
+}
+
 function wizardCurriculumExtras(c: Character, entries: ContentEntry[]): ClassSpellSlotExtra[] {
   if (c.level < 1) return []
   const school = wizardSchool(c, entries)
@@ -3377,7 +3419,7 @@ function wizardCurriculumExtras(c: Character, entries: ContentEntry[]): ClassSpe
 export function classExtraSlots(c: Character, entries: ContentEntry[] = []) {
   const extras: ClassSpellSlotExtra[] = c.className === 'Bard' && c.systems.includes('pf2e')
     ? bardRepertoire(c).extras : necromancerExtraSlots(c)
-  extras.push(...wizardCurriculumExtras(c, entries))
+  extras.push(...wizardCurriculumExtras(c, entries), ...bloodlineExtras(c, entries))
   if (c.className === 'Technomancer' && c.systems.includes('sf2e') && activeFeatsNamed(c, 'Cache Caster').length) {
     const slots = classSpellSlots(c) ?? c.spellcasting?.slots ?? {}
     const rank = Math.max(0, ...Object.entries(slots)
@@ -4840,6 +4882,12 @@ export function focusSpells(c: Character, entries: ContentEntry[]) {
       if (c.className === 'Sorcerer' && active.some(feat => feat.name === 'Greater Bloodline')
         && typeof source?.data.bloodline_greater_spell === 'string') add(source.data.bloodline_greater_spell, 'Greater Bloodline')
     }
+  }
+  const bloodline = c.level >= 1 ? bloodlineSpells(c, entries) : undefined
+  if (bloodline) {
+    if (bloodline.focus.initial) add(bloodline.focus.initial, `${bloodline.name} bloodline`)
+    if (bloodline.focus.advanced && active.some(feat => feat.name === 'Advanced Bloodline')) add(bloodline.focus.advanced, 'Advanced Bloodline')
+    if (bloodline.focus.greater && active.some(feat => feat.name === 'Greater Bloodline')) add(bloodline.focus.greater, 'Greater Bloodline')
   }
   const vessel = primaryApparition(c)
   if (vessel?.vessel) {

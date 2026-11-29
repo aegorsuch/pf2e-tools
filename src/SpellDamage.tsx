@@ -263,6 +263,12 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
       return rank >= 4 ? [{ label: 'Damage', dice: rank, sides: 10, type: 'cold', components: [
         { dice: rank, sides: 4, type: 'piercing' },
       ] }] : []
+    case 'Force Barrage': {
+      if (rank < 1) return []
+      const perAction = 1 + Math.floor((rank - 1) / 2)
+      return [1, 2, 3].map(actions => ({ label: `${actions} action${actions > 1 ? 's' : ''}`, dice: actions * perAction,
+        sides: 4, bonus: actions * perAction, type: 'force' }))
+    }
     case 'Force Bolt': {
       if (rank < 1) return []
       const dice = 1 + Math.floor((rank - 1) / 2)
