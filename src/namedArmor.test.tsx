@@ -9,6 +9,7 @@ import { makeNamedArmorEntries, makeNamedShieldEntry, namedArmorAbilities, SCALE
 import { specificMagicItemName } from './equipmentGroups'
 import { NamedArmorAbilities } from './NamedArmorAbilities'
 import { SkillsSection } from './SkillsSection'
+import { SpellsSection } from './SpellsSection'
 import type { Character, ContentEntry, OwnedArmor, OwnedShield } from './types'
 import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 
@@ -827,4 +828,21 @@ it('imports actual Library Robes and Scroll Robes with scaling enhancements', ()
   expect(effectiveArmor(character, catalog, armor)).toMatchObject({
     potency: 3, resilient: 3, runes: ['Moonweave (Major)', 'Sunweave (Major)'],
   })
+})
+
+it('tracks an inscribed Library Scroll Robes spell separately from class slots', () => {
+    const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+    const catalog = mapAonHits(hits.filter(hit => ['Library Robes', 'Scroll Robes', 'Wizard', 'Force Barrage'].includes(String(hit._source?.name))), 'pf2e')
+    const spell = catalog.find(entry => entry.kind === 'spell' && entry.name === 'Force Barrage')!
+    const wizard: Character = { ...character, className: 'Wizard', armors: [owned('Library Scroll Robes')],
+      spells: [{ name: spell.name, entryId: spell.id, rank: 1, cantrip: false }],
+      libraryScroll: { rank: 3, spell: spell.id, spent: true } }
+    const html = renderToStaticMarkup(<SpellsSection c={wizard} entries={catalog} save={() => {}} />)
+    expect(html).toContain('Library Scroll Robes')
+    expect(html).toContain('aria-label="Library Scroll Robes spell rank"')
+    expect(html).toContain('Inscribe scroll')
+    expect(html).toContain('Clear Force Barrage spell slot')
+    const unworn = { ...wizard, armors: [ { ...owned('Library Scroll Robes'), worn: false } ] }
+    const unwornHtml = renderToStaticMarkup(<SpellsSection c={unworn} entries={catalog} save={() => {}} />)
+    expect(unwornHtml).not.toContain('aria-label="Library Scroll Robes spell rank"')
 })

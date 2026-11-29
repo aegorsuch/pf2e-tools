@@ -464,6 +464,13 @@ export function mapAonHit(hit: Hit, system: GameSystem): ContentEntry | null {
     } else if (category === 'mystery') {
       const spell = /\*\*Initial Revelation Spell\*\*\s*\[([^\]]+)\]/i.exec(markdown)?.[1]
       if (spell) data.grants_focus_spells = plain(spell)
+    } else if (category === 'bloodline') {
+      const section = /\*\*Bloodline Spells\*\*([\s\S]*?)(?=\n\s*\*\*Blood Magic|<\/column>|$)/i.exec(markdown)?.[1] ?? ''
+      for (const [label, field] of [['Initial', 'grants_focus_spells'], ['Advanced', 'bloodline_advanced_spell'],
+        ['Greater', 'bloodline_greater_spell']] as const) {
+        const spell = new RegExp(`\\*\\*${label}\\*\\*\\s*\\[([^\\]]+)\\]`, 'i').exec(section)?.[1]
+        if (spell) data[field] = plain(spell)
+      }
     } else if (category === 'arcane-school') {
       const spell = /\*\*School Spells\*\*[\s\S]*?^\s*-\s*Initial:\s*\[([^\]]+)\]/im.exec(markdown)?.[1]
         ?? /\byou (?:learn|gain) the \[([^\]]+)\]\([^)]*\)\s+school spell\b/i.exec(markdown)?.[1]

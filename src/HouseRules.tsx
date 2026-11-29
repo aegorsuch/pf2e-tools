@@ -1,6 +1,8 @@
 import { updateSettings, useSettings, type Settings } from './settings'
 
 const RULES: { key: keyof Settings; label: string; description?: string }[] = [
+  { key: 'remasteredArcaneTattoos', label: 'Arcane Tattoos Use Remastered Wizard Curricula',
+    description: 'Choose a wizard curriculum for Arcane Tattoos and its follow-up feats instead of a legacy school of magic.' },
   { key: 'aquaticPetFamiliar', label: 'Friend of the Sea Aquatic Pet Uses Familiar Rules' },
   { key: 'combineWaspAndAquaticFamiliar', label: 'Combine Calistria’s Wasp Familiar and Aquatic Pet',
     description: 'When both are granted, combine their abilities and selections into one familiar.' },

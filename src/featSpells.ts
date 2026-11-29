@@ -7,12 +7,22 @@ import { getSettings } from './settings'
 import { cantripOptions } from './minorMagic'
 import { GODCLAW_DOMAINS, hellknightTrainingBenefit, hellknightTrainingSpellRules } from './hellknight'
 import { spellAccessGranted } from './featAccess'
-import { classSpellcasting, classSpellSlots, featChoiceOptions, loanerSpellIsSlot, investigatorMethodologies, melodicAdaptationRank } from './builder'
+import { classSpellcasting, classSpellSlots, featChoiceOptions, loanerSpellIsSlot, investigatorMethodologies, melodicAdaptationRank, spellName, wizardCurriculum } from './builder'
 
 export const DOMAIN_FEATS = ['Domain Initiate', 'Expanded Domain Initiate', "Deity's Domain", 'Advanced Domain', "Advanced Deity's Domain"]
 export const KITSUNE_SPELL_FAMILIARITY_CANTRIPS = ['Daze', 'Forbidding Ward', 'Ghost Sound']
+const ARCANE_TATTOO_SCHOOLS: Record<string, string> = {
+  Shield: 'abjuration', 'Tangle Vine': 'conjuration', Daze: 'enchantment', 'Electric Arc': 'evocation',
+  Figment: 'illusion', 'Void Warp': 'necromancy', Sigil: 'transmutation',
+}
+export function arcaneTattooSchools(entries: ContentEntry[]) {
+  return entries.filter(entry => entry.kind === 'subclass' && !entry.deleted && entry.systems.includes('pf2e')
+    && entry.data.class === 'Wizard' && entry.name !== 'School of Thassilonian Rune Magic'
+    && (wizardCurriculum(entry)[0]?.length ?? 0) > 0)
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
 export function isInnateSpellChoice(entry: ContentEntry) {
-  return ['Ancestral Cantrip', 'Ancestral Magic', 'Bone Magic', 'Creature Ally', 'Creature Shape',
+  return ['Ancestral Cantrip', 'Ancestral Magic', 'Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos', 'Bone Magic', 'Creature Ally', 'Creature Shape',
     'Dragon Spit', 'First World Magic', 'Kitsune Spell Familiarity', 'Mask of Power', 'Otherworldly Acumen',
     'Psychic Talent', 'Psychic Master', 'Psychic Mastery', 'Psychic Paragon', 'Touch of the Sea'].includes(entry.name)
     || !!entry.spellGrants?.some(grant => grant.kind === 'innate' && grant.choice)
@@ -264,6 +274,37 @@ export function witchLessonOptions(c: Character, entries: ContentEntry[], feat: 
 
 export function featSpellOptions(c: Character, entries: ContentEntry[], feat: Character['feats'][number]) {
   if (['Fiendish Magic', 'Celestial Magic', 'Summon Nephilim Kin'].includes(feat.name)) return undefined
+  if (['Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos'].includes(feat.name)
+    && c.systems.includes('pf2e') && getSettings().remasteredArcaneTattoos) {
+    const tattoo = feat.name === 'Arcane Tattoos' ? feat
+      : c.feats.find(other => other.name === 'Arcane Tattoos' && featTakenLevel(other) <= c.level)
+    const school = arcaneTattooSchools(entries).find(entry => entry.name === tattoo?.choice)
+    const curriculum = wizardCurriculum(school)
+    const ranks = feat.name === 'Arcane Tattoos' ? [0] : feat.name === 'Ornate Tattoo' ? [1] : [1, 2, 3]
+    const names = new Set(ranks.flatMap(rank => curriculum[rank] ?? []).map(name => spellName(entries, name).toLowerCase()))
+    return spellIndex(entries).spells.filter(spell => spell.systems.includes('pf2e') && names.has(spell.name.toLowerCase())
+      && !spell.traits.some(trait => /^focus$/i.test(trait)) && spellAccessGranted(c, spell))
+      .sort((a, b) => a.name.localeCompare(b.name))
+  }
+  if (feat.name === 'Arcane Tattoos' && c.systems.includes('pf2e')) {
+    return spellIndex(entries).spells.filter(spell => spell.systems.includes('pf2e')
+      && spell.name in ARCANE_TATTOO_SCHOOLS
+      && spell.traits.some(trait => /^cantrip$/i.test(trait)))
+      .sort((a, b) => a.name.localeCompare(b.name))
+  }
+  if (['Ornate Tattoo', 'Virtue-Forged Tattoos'].includes(feat.name) && c.systems.includes('pf2e')) {
+    const cantrip = c.feats.find(other => other.name === 'Arcane Tattoos' && featTakenLevel(other) <= c.level)?.choice
+    const school = cantrip && ARCANE_TATTOO_SCHOOLS[cantrip]
+    if (!school) return []
+    const maxRank = feat.name === 'Ornate Tattoo' ? 1 : 3
+    return spellIndex(entries).spells.filter(spell => spell.systems.includes('pf2e')
+      && spell.level >= 1 && spell.level <= maxRank
+      && !spell.traits.some(trait => /^(?:cantrip|focus)$/i.test(trait))
+      && String(spell.data.school ?? '').toLowerCase() === school
+      && String(spell.data.tradition ?? '').split(',').some(tradition => /^arcane$/i.test(tradition.trim()))
+      && spellAccessGranted(c, spell))
+      .sort((a, b) => a.name.localeCompare(b.name))
+  }
   if (feat.name === 'Otherworldly Acumen' && c.systems.includes('pf2e')) {
     return spellIndex(entries).spells.filter(spell => spell.systems.includes('pf2e') && spell.level === 2
       && !spell.traits.some(trait => /^(?:cantrip|focus|uncommon|rare|unique)$/i.test(trait))
@@ -492,8 +533,8 @@ const featSpellCache = new WeakMap<ContentEntry[], Map<string, WeakMap<Character
 export function grantedFeatSpells(c: Character, entries: ContentEntry[]) {
   let bySettings = featSpellCache.get(entries)
   if (!bySettings) featSpellCache.set(entries, bySettings = new Map())
-  const { innateAutoHeighten, consolidateInnateTraditions } = getSettings()
-  const settingsKey = `${innateAutoHeighten}:${consolidateInnateTraditions}`
+  const { innateAutoHeighten, consolidateInnateTraditions, remasteredArcaneTattoos } = getSettings()
+  const settingsKey = `${innateAutoHeighten}:${consolidateInnateTraditions}:${remasteredArcaneTattoos}`
   let byCharacter = bySettings.get(settingsKey)
   if (!byCharacter) bySettings.set(settingsKey, byCharacter = new WeakMap())
   let grants = byCharacter.get(c)
@@ -568,6 +609,16 @@ function computeGrantedFeatSpells(c: Character, entries: ContentEntry[], consoli
     if (featTakenLevel(feat) > c.level) continue
     const selection = feat.slot ?? `${feat.name}:${c.feats.slice(0, index).filter(other => other.name === feat.name).length}`
     const source = featSource(c, entries, feat.name, feat.sourceId)
+    if (['Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos'].includes(feat.name) && c.systems.includes('pf2e')) {
+      const selected = feat.name === 'Arcane Tattoos' && getSettings().remasteredArcaneTattoos ? feat.spellChoice : feat.choice
+      const entry = selected && featSpellOptions(c, entries, feat)?.find(spell => spell.name === selected)
+      const cantrip = feat.name === 'Arcane Tattoos'
+      const rank = cantrip ? Math.ceil(c.level / 2) : feat.name === 'Ornate Tattoo' ? 1 : 3
+      if (entry) out.push({ entry, source: feat.name,
+        rule: { kind: 'innate', spells: [entry.name], tradition: 'arcane', frequency: cantrip ? 'at will' : 'once per day', heightened: cantrip },
+        rank, usageKey: JSON.stringify([selection, feat.name, entry.name.toLowerCase()]) })
+      continue
+    }
     if (feat.name === 'Melodic Adaptation' && c.systems.includes('sf2e')) {
       const entry = matchingSpells(entries, 'Detect Magic').find(spell => spell.systems.includes('sf2e'))
       if (entry) out.push({ entry, source: feat.name,

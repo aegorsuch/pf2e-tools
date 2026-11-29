@@ -3316,15 +3316,15 @@ export function classRepertoireRows(c: Character) {
 
 export function wizardCurriculum(school?: ContentEntry) {
   const text = school?.description ?? ''
-  const start = text.search(/curriculum/i)
+  const start = text.search(/curriculum(?=\s*(?:\n|:|(?:-\s*)?(?:cantrips?|\d+(?:st|nd|rd|th))\s*:))/i)
   if (start < 0) return {} as Record<number, string[]>
   const end = text.slice(start).search(/school spells/i)
   const section = text.slice(start, end < 0 ? undefined : start + end)
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[*_]/g, '')
   const curriculum: Record<number, string[]> = {}
-  for (const [, label, list] of section.matchAll(/\b(cantrips?|\d+(?:st|nd|rd|th))\s*:\s*([^;\n]*)/gi)) {
+  for (const [, label, list] of section.matchAll(/\b(cantrips?|\d+(?:st|nd|rd|th))\s*:\s*([\s\S]*?)(?=\s*(?:[;-]\s*)?(?:cantrips?|\d+(?:st|nd|rd|th))\s*:|$)/gi)) {
     const rank = /^cantrip/i.test(label) ? 0 : parseInt(label)
-    curriculum[rank] = list.split(',').map(name => name.replace(/\s+U$/, '').replace(/[\u1D3E\u1D41\u1D2C]/g, '').trim())
+    curriculum[rank] = list.replace(/\s*[;-]\s*$/, '').split(',').map(name => name.replace(/\s+U$/, '').replace(/[\u1D3E\u1D41\u1D2C]/g, '').trim())
       .filter(Boolean)
   }
   return curriculum
@@ -4816,7 +4816,7 @@ export function focusSpells(c: Character, entries: ContentEntry[]) {
     if (active.some(feat => feat.name === "Vindicator's Judgement"))
       add("Vindicator's Judgement", "Vindicator's Judgement")
   }
-  if (c.level >= 1 && c.systems.includes('pf2e') && ['Bard', 'Oracle', 'Witch'].includes(c.className ?? '')) {
+  if (c.level >= 1 && c.systems.includes('pf2e') && ['Bard', 'Oracle', 'Sorcerer', 'Witch'].includes(c.className ?? '')) {
     const subclass = selectedSubclass(c, entries)
     const subclasses = [subclass, ...(c.className === 'Bard' ? active
       .filter(feat => feat.name === 'Multifarious Muse' && feat.choice)
@@ -4826,8 +4826,12 @@ export function focusSpells(c: Character, entries: ContentEntry[]) {
         && entry.data.class === c.className && entry.name === name
         && entry.systems.includes('pf2e'))
       if (typeof source?.data.grants_focus_spells === 'string') {
-        add(source.data.grants_focus_spells, `${name} ${c.className === 'Bard' ? 'muse' : c.className === 'Witch' ? 'patron' : 'mystery'}`)
+        add(source.data.grants_focus_spells, `${name} ${c.className === 'Bard' ? 'muse' : c.className === 'Witch' ? 'patron' : c.className === 'Sorcerer' ? 'bloodline' : 'mystery'}`)
       }
+      if (c.className === 'Sorcerer' && active.some(feat => feat.name === 'Advanced Bloodline')
+        && typeof source?.data.bloodline_advanced_spell === 'string') add(source.data.bloodline_advanced_spell, 'Advanced Bloodline')
+      if (c.className === 'Sorcerer' && active.some(feat => feat.name === 'Greater Bloodline')
+        && typeof source?.data.bloodline_greater_spell === 'string') add(source.data.bloodline_greater_spell, 'Greater Bloodline')
     }
   }
   const vessel = primaryApparition(c)

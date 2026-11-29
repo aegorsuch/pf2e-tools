@@ -1,11 +1,14 @@
 import { Children, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
-import { animistApparitionSlots, classExtraSlots, classRepertoireRows, classSpellcasting, classSpellSlots, eligibleFeats, knowsSpell,
+import { animistApparitionSlots, classExtraSlots, classRepertoireRows, classSpellcasting, classSpellSlots, eligibleFeats, focusSpells, knowsSpell,
   languageAllowance } from './builder'
 import { AnimistApparitionSpells, SpellsSection } from './SpellsSection'
 import { SearchableSelect } from './SearchableSelect'
 import { homebrewCharacterOptions } from './supplemental'
+import { featSpellOptions, grantedFeatSpells } from './featSpells'
+import { mapAonHit } from './aon'
+import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 import { TECHNOMANCER_LANGUAGE_RULES } from './technomancer'
 import type { Character, ContentEntry } from './types'
 
@@ -97,6 +100,73 @@ it('excludes a feat-granted spell from class spell choices', () => {
   const cantripPicker = /<select[^>]*aria-label="Cantrip slot 1"[\s\S]*?<\/select>/.exec(html)?.[0]
   expect(cantripPicker).toBeDefined()
   expect(cantripPicker).not.toContain('Tangle Vine')
+})
+
+it('shows remastered tattoo spells alongside class spells with separate innate uses', () => {
+  const feat: ContentEntry = { ...baseEntry('Arcane Tattoos'), kind: 'feat', traits: ['Human'] }
+  const school: ContentEntry = { ...baseEntry('School of the Boundary'), kind: 'subclass',
+    data: { class: 'Wizard' }, description: 'Curriculum Cantrips: Void Warp; 1st: Grim Tendrils; 2nd: Darkness; 3rd: Bind Undead; School Spells' }
+  const spell: ContentEntry = { ...baseEntry('Void Warp'), kind: 'spell', traits: ['Cantrip'],
+    data: { tradition: 'Arcane, Primal' } }
+  const tendrils: ContentEntry = { ...baseEntry('Grim Tendrils'), kind: 'spell', level: 1, data: { tradition: 'Arcane' } }
+  const darkness: ContentEntry = { ...baseEntry('Darkness'), kind: 'spell', level: 2, data: { tradition: 'Arcane' } }
+  const bind: ContentEntry = { ...baseEntry('Bind Undead'), kind: 'spell', level: 3, data: { tradition: 'Arcane' } }
+  const unrelated: ContentEntry = { ...spell, id: 'Other', name: 'Other' }
+  const sorcerer: ContentEntry = { ...baseEntry('Sorcerer'), data: { tradition: 'Arcane' } }
+  const selection = { name: feat.name, type: 'Ancestry Feat', level: 1, sourceId: feat.id,
+    choice: school.name, spellChoice: spell.name }
+  const ornate = { name: 'Ornate Tattoo', type: 'Ancestry Feat', level: 5, choice: tendrils.name }
+  const virtue = { name: 'Virtue-Forged Tattoos', type: 'Ancestry Feat', level: 9, choice: darkness.name }
+  const c: Character = { ...base, className: 'Sorcerer', ancestry: 'Human', level: 9, feats: [selection, ornate, virtue] }
+  const entries = [feat, school, spell, tendrils, darkness, bind, unrelated, sorcerer]
+  expect(featSpellOptions(c, entries, selection)?.map(option => option.name)).toEqual(['Void Warp'])
+  expect(featSpellOptions(c, entries, ornate)?.map(option => option.name)).toEqual(['Grim Tendrils'])
+  expect(featSpellOptions(c, entries, virtue)?.map(option => option.name)).toEqual(['Bind Undead', 'Darkness', 'Grim Tendrils'])
+  expect(grantedFeatSpells(c, entries).find(grant => grant.source === feat.name))
+    .toMatchObject({ entry: { name: 'Void Warp' }, rank: 5, rule: { kind: 'innate', frequency: 'at will' } })
+  expect(grantedFeatSpells(c, entries).find(grant => grant.source === virtue.name))
+    .toMatchObject({ entry: { name: 'Darkness' }, rank: 5, rule: { kind: 'innate', frequency: 'once per day' } })
+  expect(classSpellSlots(c)?.[0]).toBe(5)
+  const html = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
+  const classSection = html.slice(html.indexOf('class-spell-slots'), html.indexOf('<div hidden=""', html.indexOf('class-spell-slots')))
+  expect(classSection).toContain('Clear Void Warp spell slot')
+  expect(classSection).toContain('Clear Grim Tendrils spell slot')
+  expect(classSection).toContain('Clear Darkness spell slot')
+  expect(html).not.toContain('Arcane Spell Rank 5')
+  const noncaster = { ...c, className: 'Fighter' }
+  const innateHtml = renderToStaticMarkup(<SpellsSection c={noncaster} entries={entries} save={() => {}} />)
+  expect(innateHtml).toContain('Arcane Spell Rank 5')
+  expect(innateHtml).toContain('Clear Void Warp spell slot')
+  const unselected = { ...noncaster, feats: [{ ...selection, spellChoice: undefined }] }
+  const unselectedHtml = renderToStaticMarkup(<SpellsSection c={unselected} entries={entries} save={() => {}} />)
+  expect(unselectedHtml).toContain('Innate Spells')
+  expect(unselectedHtml).toContain('aria-label="Arcane Tattoos spell"')
+})
+
+it('uses actual Boundary curriculum for tattoo choices', () => {
+  const hits = JSON.parse(pf2eSnapshot)
+  const entries: ContentEntry[] = hits.filter((hit: { _source?: { category?: string; name?: string } }) =>
+    hit._source?.category === 'spell' || hit._source?.name === 'School of the Boundary')
+    .map((hit: Parameters<typeof mapAonHit>[0]) => mapAonHit(hit, 'pf2e'))
+    .filter((entry: ContentEntry | null): entry is ContentEntry => !!entry)
+  const tattoo = { name: 'Arcane Tattoos', type: 'Ancestry Feat', level: 1, choice: 'School of the Boundary' }
+  const c: Character = { ...base, level: 9, feats: [tattoo] }
+  expect(featSpellOptions(c, entries, tattoo)?.map(entry => entry.name)).toEqual(['Telekinetic Hand', 'Void Warp'])
+  const ornate = { name: 'Ornate Tattoo', type: 'Ancestry Feat', level: 5 }
+  expect(featSpellOptions(c, entries, ornate)?.map(entry => entry.name))
+    .toEqual(['Grim Tendrils', 'Phantasmal Minion', 'Summon Undead'])
+})
+
+it('grants Imperial bloodline focus spells when their feats are selected', () => {
+  const hits = JSON.parse(pf2eSnapshot)
+  const bloodline = mapAonHit(hits.find((hit: { _source?: { category?: string; name?: string } }) =>
+    hit._source?.category === 'bloodline' && hit._source.name === 'Imperial'), 'pf2e')!
+  const c: Character = { ...base, className: 'Sorcerer', subclass: 'Imperial', level: 10,
+    feats: [{ name: 'Advanced Bloodline', type: 'Class Feat', level: 6 },
+      { name: 'Greater Bloodline', type: 'Class Feat', level: 10 }] }
+  expect(focusSpells(c, [bloodline]).spells.map(spell => spell.name))
+    .toEqual(['Ancestral Memories', 'Arcane Countermeasure', 'Extend Blood Magic'])
+  expect(focusSpells({ ...c, level: 1 }, [bloodline]).spells.map(spell => spell.name)).toEqual(['Ancestral Memories'])
 })
 
 it('does not reoffer a learned cantrip that is also granted by another source', () => {

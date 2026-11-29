@@ -14,7 +14,7 @@ import { featPrerequisiteSources, featPrerequisiteSuggestions, featSynergySugges
 import { actionOptionLabel } from './actionCost'
 import { adoptedAncestryText, compareFeatSelections, featDisplayName } from './featChoices'
 import { featAccess, featRarity, type FeatAccessCheck } from './featAccess'
-import { DOMAIN_FEATS, automaticFeatChoiceKey, domainSpellDescription, featSpellOptions, fixedAncestralCantrip, isInnateSpellChoice, widespreadFascinationOptions } from './featSpells'
+import { DOMAIN_FEATS, arcaneTattooSchools, automaticFeatChoiceKey, domainSpellDescription, featSpellOptions, fixedAncestralCantrip, isInnateSpellChoice, widespreadFascinationOptions } from './featSpells'
 import type { Character, ContentEntry, FeatSlotCategory } from './types'
 import type { PrerequisiteCheck } from './featPrerequisites'
 import { getSettings } from './settings'
@@ -423,7 +423,9 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
       && c.ancestry === 'Ysoki' && getSettings().ysokiAncestralLorePlaces
       && entry.traits.some(trait => trait.toLowerCase() === 'ysoki')
     const allChoices = ysokiLoreVariants ? ['Ysoki Lore', 'Akiton Lore', 'Golarion Lore', 'Absalom Station Lore']
-      : ['Ancestral Magic', 'Otherworldly Acumen'].includes(entry.name)
+      : entry.name === 'Arcane Tattoos' && getSettings().remasteredArcaneTattoos
+      ? arcaneTattooSchools(entries).map(school => school.name)
+      : ['Ancestral Magic', 'Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos', 'Otherworldly Acumen'].includes(entry.name)
       || entry.name === 'Ancestral Cantrip' && !fixed
       ? [...new Set((featSpellOptions(c, entries, { name: entry.name, type: 'Ancestry Feat', level: entry.level,
         slot: slot.key, takenLevel: slot.level, sourceId: entry.id }) ?? []).map(spell => spell.name))]
@@ -524,6 +526,8 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
         ...(key === 'ancestry:1:elders-deeds'
           ? { takenLevel: featTakenLevel(activeFeatsNamed(c, "Inscribed with Elders' Deeds")[0]) }
           : slot.level !== Number(key.split(':')[1]) ? { takenLevel: slot.level } : {}),
+        ...(entry.name === 'Arcane Tattoos' && previous?.name === entry.name && previous.choice === choice && previous.spellChoice
+          ? { spellChoice: previous.spellChoice } : {}),
         ...(entry.name === 'Ancestral Skills' && choice && / Lore$/.test(choice)
           ? previous?.name === entry.name && previous.choice ? { choice: previous.choice } : {}
           : choice ? { choice } : {}) })

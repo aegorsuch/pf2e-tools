@@ -2,6 +2,26 @@ import { expect, it } from 'vitest'
 import { fetchAonHits, parseCompanion, parseFeatFocus, parseFeatSpellGrants } from './aonQuery'
 import { mapAonHit, mapAonHits } from './aon'
 
+it('imports verified legacy schools for remastered low-rank spells', async () => {
+  const fetchFn: typeof fetch = async (_input, init) => {
+    const body = JSON.parse(String(init?.body))
+    if (body.query.ids) return new Response(JSON.stringify({ hits: { hits: [
+      { _id: 'spell-old', _source: { school: 'evocation' } },
+    ] } }))
+    const category = body.query.bool.filter[0].term.category
+    const hits = category === 'spell' ? [
+      { _id: 'spell-new', _source: { category, name: 'Force Barrage', level: 1, legacy_id: ['spell-old'] } },
+      { _id: 'spell-original', _source: { category, name: 'New Spell', level: 1 } },
+    ] : []
+    return new Response(JSON.stringify({ hits: { hits } }))
+  }
+  const hits = await fetchAonHits('pf2e', fetchFn)
+  expect(hits.find(hit => hit._id === 'spell-new')?._source?.school).toBe('evocation')
+  const entries = mapAonHits(hits, 'pf2e')
+  expect(entries.find(entry => entry.name === 'Force Barrage')?.data.school).toBe('evocation')
+  expect(entries.find(entry => entry.name === 'New Spell')?.data.school).toBeUndefined()
+})
+
 it('extracts Beastmaster Trance and Impaling Briars focus grants from their source wording', () => {
   expect(parseFeatFocus('You gain the focus spell [_beastmaster trance_](/Spells.aspx?ID=1962).').spells).toBe('beastmaster trance')
   expect(parseFeatFocus('You gain the [_impaling briars_](/Spells.aspx?ID=1857) order.').spells).toBe('impaling briars')

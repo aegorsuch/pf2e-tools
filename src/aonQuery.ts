@@ -444,6 +444,28 @@ export async function fetchAonHits(system: GameSystem, fetchFn: typeof fetch, on
       if (values.length === 1 && values[0]) source.alignment = values[0]
     }
   }
+  const spells = hits.flatMap(hit => {
+    const source = hit._source
+    return system === 'pf2e' && source?.category === 'spell' && !source.school
+      && typeof source.level === 'number' && source.level <= 3 && Array.isArray(source.legacy_id)
+      ? [{ source, ids: source.legacy_id.filter((id): id is string => typeof id === 'string') }] : []
+  })
+  const legacySpellIds = [...new Set(spells.flatMap(spell => spell.ids))]
+  if (legacySpellIds.length) {
+    const response = await fetchFn(AON_ENDPOINTS[system], {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ size: legacySpellIds.length, query: { ids: { values: legacySpellIds } }, _source: ['school'] }),
+    })
+    if (!response.ok) throw new Error(`AoN legacy spell schools: HTTP ${response.status}`)
+    const json = (await response.json()) as { hits?: { hits?: Hit[] } }
+    const schools = new Map((json.hits?.hits ?? []).flatMap(hit =>
+      hit._id && typeof hit._source?.school === 'string' ? [[hit._id, hit._source.school] as const] : []))
+    for (const { source, ids } of spells) {
+      const values = [...new Set(ids.map(id => schools.get(id)).filter((school): school is string => !!school))]
+      if (values.length === 1) source.school = values[0]
+    }
+  }
   const maneuverUrls = [...new Set(hits.flatMap(hit => {
     const source = hit._source
     return source?.category === 'animal-companion' && typeof source.companion_maneuver_action_url === 'string'

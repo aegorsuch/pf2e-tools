@@ -75,6 +75,7 @@ export interface Settings {
   innateHighestMental: boolean
   avengerEldritchHighestMental: boolean
   innateAutoHeighten: boolean
+  remasteredArcaneTattoos: boolean
   consolidateInnateTraditions: boolean
   uniqueInnateSpellChoices: boolean
   automaticSfWeaponUpgrades: boolean
@@ -114,6 +115,7 @@ export interface Settings {
 
 const KEY = 'app-settings'
 const DEFAULTS: Settings = {
+  remasteredArcaneTattoos: true,
   repeatableDeityDomain: true, singleAdditionalArms: true, singleAugmentedBody: true, singleDistantTelepath: true, adoptedDwarfClanDagger: true,
   disableAdoptedAncestry: true, disableAncientElfMultitalented: true, disableBeastmasterWardenSpells: true,
   exclusiveCyborgHearts: true, cyberbornTestSubjectFeat: true, autoClassSkills: false, sf2eDeitySkills: true, orderExplorerSkills: true,
