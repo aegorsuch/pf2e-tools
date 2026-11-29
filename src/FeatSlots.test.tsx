@@ -1834,9 +1834,32 @@ it('keeps Snare Crafting and its grant source inside one description button', ()
     id: 'snare-crafting', name: 'Snare Crafting', kind: 'feat', systems: ['pf2e'], source: 'official',
     level: 1, traits: ['General', 'Skill'], description: 'Craft snares.', data: {}, effects: [], updatedAt: 0,
   }
-  const markup = renderToStaticMarkup(<FeatSlots c={c} entries={[entry]} save={() => {}} categories={['skill']} />)
+  const dedication: ContentEntry = { ...entry, id: 'snarecrafter', name: 'Snarecrafter Dedication', level: 2,
+    traits: ['Archetype', 'Dedication'], data: { grants_feats: 'Snare Crafting' } }
+  const entries = [entry, dedication]
+  const markup = renderToStaticMarkup(<FeatSlots c={c} entries={entries} save={() => {}} categories={['skill']} />)
   expect(markup).toContain('class="feat-name" aria-haspopup="dialog">Snare Crafting <small>(Snarecrafter Dedication)</small></button>')
+  expect(markup.match(/>Snare Crafting <small>\(Snarecrafter Dedication\)/g)).toHaveLength(1)
   expect(markup).not.toContain('</button><small>(Snarecrafter Dedication)')
+  expect(plannedSlots(c, entries).filter(slot => slot.redundantFeat === 'Snare Crafting')).toHaveLength(0)
+  const prior: Character = { ...c, feats: [...c.feats, { name: 'Snare Crafting', type: 'Skill Feat', level: 1, slot: 'skill:1:0' }] }
+  expect(plannedSlots(prior, entries).filter(slot => slot.redundantFeat === 'Snare Crafting')).toHaveLength(1)
+})
+
+it('treats Wild Hunter Additional Lore as fixed Hunting Lore, not another choice', () => {
+  const dedication: ContentEntry = { id: 'wild', name: 'Wild Hunter Dedication', kind: 'feat', systems: ['pf2e'],
+    source: 'official', level: 8, traits: ['Archetype', 'Dedication'], description: '', effects: [], updatedAt: 0,
+    data: { grants_feats: 'Additional Lore', grants_lore: 'Hunting Lore' } }
+  const lore: ContentEntry = { ...dedication, id: 'lore', name: 'Additional Lore', level: 1,
+    traits: ['General', 'Skill'], data: { repeatable: true } }
+  const c: Character = { ...emptyRanger(), level: 8, feats: [
+    { name: dedication.name, type: 'Archetype Feat', level: 8, sourceId: dedication.id },
+  ], automaticFeatChoices: { 'Wild Hunter Dedication:Additional Lore': 'Dragon' } }
+  const entries = [dedication, lore]
+  const markup = renderToStaticMarkup(<FeatSlots c={c} entries={entries} save={() => {}} categories={['skill']} />)
+  expect(markup).toContain('Additional Lore (Hunting)')
+  expect(markup).not.toContain('Wild Hunter Dedication Additional Lore subcategory')
+  expect(ranksAt(c, entries)['Hunting Lore']).toBe(3)
 })
 
 it('omits section search bars and ignores their stale queries while preserving picker searches', () => {

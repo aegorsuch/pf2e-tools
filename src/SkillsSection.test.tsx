@@ -35,6 +35,31 @@ const base: Character = {
   feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
 
+it('shows Outwit as conditional without changing ordinary skill totals', () => {
+  const c: Character = { ...base, level: 17, subclass: 'Outwit', huntPreyActive: true,
+    lores: [{ name: 'Dragon Lore', rank: 1 }], rankOverrides: { Deception: 3, Crafting: 3 } }
+  const render = (character: Character) => renderToStaticMarkup(<SkillsSection c={character} entries={[ranger]} save={() => {}} part="skills" />)
+  const row = (html: string, name: string) => {
+    const start = html.indexOf(`class="skill-name">${name} `)
+    expect(start).toBeGreaterThan(-1)
+    return html.slice(start, html.indexOf('class="skill-row', start))
+  }
+  const html = render(c)
+  const baseline = render({ ...c, huntPreyActive: false })
+  for (const name of ['Deception', 'Crafting', 'Dragon Lore']) {
+    const activeRow = row(html, name)
+    expect(activeRow.match(/<b>([+-]\d+)/)?.[1]).toBe(row(baseline, name).match(/<b>([+-]\d+)/)?.[1])
+    expect(activeRow).toContain('aria-label="Outwit Edge note"')
+    expect(activeRow).not.toContain('<small>Circumstance</small>')
+  }
+  expect(row(html, 'Deception')).toContain('against your hunted prey (+4 circumstance')
+  expect(row(html, 'Crafting')).toContain('to Recall Knowledge about your hunted prey (+4 circumstance')
+  expect(row(html, 'Dragon Lore')).toContain('to Recall Knowledge about your hunted prey (+2 circumstance')
+  expect(row(html, 'Athletics')).not.toContain('Outwit Edge note')
+  expect(baseline).not.toContain('Outwit Edge note')
+  expect(render({ ...c, level: 16 })).toContain('against your hunted prey (+2 circumstance')
+})
+
 it("applies Meyel's Melody to Performance only when the feat is active", () => {
   const c: Character = { ...base, level: 9, feats: [{ name: "Meyel's Melody", type: 'Ancestry Feat', level: 9 }] }
   const render = (character: Character) => renderToStaticMarkup(<SkillsSection c={character} entries={[ranger]} save={() => {}} />)

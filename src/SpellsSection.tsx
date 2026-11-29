@@ -258,6 +258,12 @@ export function FocusPointTracker({ c, save, points }: Pick<SectionProps, 'c' | 
           save({ spentFocusPoints: [...spent].filter(value => value !== index), desperateWardenFocusPoint: index,
             dailyFeatUses: { ...c.dailyFeatUses, 'Desperate Warden': true } })
         }}>Desperate Warden <ActionIcon actions="Free Action" /></button>
+      <span className="focus-tracker" role="group" aria-label={`${wardenUsed ? 0 : 1} of 1 uses remaining`}>
+        <button type="button" className="focus-point" aria-pressed={!wardenUsed}
+          aria-label={`${wardenUsed ? 'Restore' : 'Spend'} Desperate Warden use 1`}
+          title={`${wardenUsed ? 'Restore' : 'Spend'} Desperate Warden use 1`}
+          onClick={() => save({ dailyFeatUses: { ...c.dailyFeatUses, 'Desperate Warden': !wardenUsed } })} />
+      </span>
     </>}
   </span>
 }

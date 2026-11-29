@@ -6099,13 +6099,16 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
   }
   for (const feat of c.feats) {
     if (entries.length && featTakenLevel(feat) <= c.level) {
-      const grantedFeats = tokens(selectedFeatEntry(c, entries, feat.name, feat.sourceId)?.data.grants_feats)
+      const source = selectedFeatEntry(c, entries, feat.name, feat.sourceId)
+      const grantedFeats = tokens(source?.data.grants_feats)
       for (const name of grantedFeats) {
         if (name === 'Additional Lore' && (feat.name === 'Ancestral Skills' && ancestralSkillLores(c, entries, [feat]).length
           || feat.name === 'Damaya Self-Perfection' && c.systems.includes('sf2e')
           || feat.name !== 'Dwarven Lore' && ancestryLoreGrant(c, entries, feat.name))) continue
         if (name === 'Legendary Professional' && feat.name === 'Damaya Self-Perfection' && c.systems.includes('sf2e')) continue
-        grants.push({ name, source: feat.name, level: featTakenLevel(feat) })
+        const fixedLore = name === 'Additional Lore' && typeof source?.data.grants_lore === 'string'
+          ? /^(.+)\s+Lore$/i.exec(source.data.grants_lore.trim())?.[1] : undefined
+        grants.push({ name, source: feat.name, level: featTakenLevel(feat), ...(fixedLore ? { choice: fixedLore } : {}) })
       }
     }
     const grant = ancestrySkillGrant(c, entries, feat.name)
@@ -6177,7 +6180,8 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
       grants.push({ name, source, level: sourceLevel(source) })
     }
   }
-  if (activeFeatsNamed(c, 'Snarecrafter Dedication').length) {
+  if (activeFeatsNamed(c, 'Snarecrafter Dedication').length
+    && !grants.some(grant => grant.name === 'Snare Crafting' && grant.source === 'Snarecrafter Dedication')) {
     grants.push({ name: 'Snare Crafting', source: 'Snarecrafter Dedication', level: sourceLevel('Snarecrafter Dedication') })
   }
   if (activeFeatsNamed(c, 'Friend of the Sea').length

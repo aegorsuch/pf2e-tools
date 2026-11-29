@@ -59,6 +59,19 @@ it('imports both feats granted by Shield Ace Dedication', () => {
   ]))
 })
 
+it('imports fixed Wild Hunter Lore and only one Snarecrafter feat grant', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['Wild Hunter Dedication', 'Snarecrafter Dedication']
+    .includes(String(hit._source?.name))), 'pf2e')
+  const c: Character = { id: 'dedications', name: 'Test', systems: ['pf2e'], level: 8,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: entries.map(entry => ({ name: entry.name, type: 'Dedication Feat', level: entry.level, sourceId: entry.id })),
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const grants = automaticFeatGrants(c, entries)
+  expect(grants.filter(grant => grant.source === 'Snarecrafter Dedication' && grant.name === 'Snare Crafting')).toHaveLength(1)
+  expect(grants).toContainEqual({ name: 'Additional Lore', source: 'Wild Hunter Dedication', level: 8, choice: 'Hunting' })
+})
+
 it.each(['Cold', 'Fire'] as const)('resolves old %s Stormbreaker variants as standard armor', energy => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(sf2eSnapshot)
   const entries = mapAonHits(hits.filter(hit => /^(?:(?:Advanced|Superior|Elite|Ultimate|Paragon) )?Stormbreaker Armor$/.test(String(hit._source?.name))
