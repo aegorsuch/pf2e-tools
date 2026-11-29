@@ -7,7 +7,7 @@ import { DamageRoll, MultipleDamageRoll, rollSpellDamage, rollTreehealerHealing 
 import { PickerDialog } from './PickerDialog'
 import { DeferredContent, DeferredDetails } from './DeferredDetails'
 import { sortPickerOptions } from './PickerSort'
-import { CLASS_FEAT_GRANTS, MASTERMIND_SKILLS, abilityMod, activeFeatsNamed, ancestryFeatTraits, archetypesOf, automaticFeatGrants, byName, canUseGiantStature, cannyAcumenOptions, clanLoreLabel, conditionValue, eligibleFeats, enhancedSensesChoice, featByName, featChoiceOptions, featSkillChoiceLabel, featEffectChange, featSelectionPrerequisiteChecker, featSelectionLevel, featTakenLevel, featType, giantStatureChange, giantStatureSize, homebrewDedication, investigatorSkillfulLessonSkills, isFeatEffectActive, isGrantedSlot, knownSpellNames, matchesSkill, ownedWeapons, plannedSlots, ranksAt, selectedClassArchetype, selectedFavoredTerrain, selectedFeatEntry, statDefs, subclassOptions, subclassSkillChoice, temporarySkillTrainings, weaponAttack, weaponHeld, type PlannedSlot, type SectionProps } from './builder'
+import { JUNKOMANCER_FEATS, CLASS_FEAT_GRANTS, MASTERMIND_SKILLS, abilityMod, activeFeatsNamed, ancestryFeatTraits, archetypesOf, automaticFeatGrants, byName, canUseGiantStature, cannyAcumenOptions, clanLoreLabel, conditionValue, eligibleFeats, enhancedSensesChoice, featByName, featChoiceOptions, featSkillChoiceLabel, featEffectChange, featSelectionPrerequisiteChecker, featSelectionLevel, featTakenLevel, featType, giantStatureChange, giantStatureSize, homebrewDedication, investigatorSkillfulLessonSkills, isFeatEffectActive, isGrantedSlot, knownSpellNames, matchesSkill, ownedWeapons, plannedSlots, ranksAt, selectedClassArchetype, selectedFavoredTerrain, selectedFeatEntry, statDefs, subclassOptions, subclassSkillChoice, temporarySkillTrainings, weaponAttack, weaponHeld, type PlannedSlot, type SectionProps } from './builder'
 import { AutomaticFeatChoice, CarryTheirMemoriesChoice, FeatChoice, StarfinderFieldAgentLoreChoice } from './FeatChoice'
 import { isFixedAncestralWeaponFamiliarity } from './weaponFamiliarity'
 import { featPrerequisiteSources, featPrerequisiteSuggestions, featSynergySuggestions } from './featPrerequisites'
@@ -1066,7 +1066,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                 || selection.name === 'Mercy' && !selectedChoices.includes(selection.choice)
                 || ORDER_TRAINING_FEATS.includes(selection.name) && !selectedChoices.includes(selection.choice)
                 || selection.name === 'Technomagical Scrapper' && !selectedChoices.includes(selection.choice)
-                || ['Versatile Technomancer', 'Cross-platform Application', 'Advanced Cross-platform Application']
+                || ['Versatile Technomancer', 'Cross-platform Application', 'Advanced Cross-platform Application', ...JUNKOMANCER_FEATS]
                   .includes(selection.name) && !!selection.choice && !selectedChoices?.includes(selection.choice))
                 && <FeatChoice c={c} entries={entries} save={save} index={featIndex} />}
               {selection?.name === 'Widespread Fascination' && selection.choice

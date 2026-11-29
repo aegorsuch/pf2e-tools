@@ -1,7 +1,7 @@
 import { Children, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
-import { animistApparitionSlots, classExtraSlots, classRepertoireRows, classSpellcasting, classSpellSlots, eligibleFeats, focusSpells, knowsSpell,
+import { animistApparitionSlots, classExtraSlots, featChoiceOptions, junkomancerSpellNames, classRepertoireRows, classSpellcasting, classSpellSlots, eligibleFeats, focusSpells, knowsSpell,
   languageAllowance } from './builder'
 import { AnimistApparitionSpells, SpellsSection } from './SpellsSection'
 import { SearchableSelect } from './SearchableSelect'
@@ -464,21 +464,20 @@ it('makes the Viper greater hack Supercharge Prism rollable', () => {
   expect(html).toContain('20-foot line')
 })
 
-it('adds a junk-only extra slot for each Junkomancer feat', () => {
+it('offers Junkomancer free junk spells and adds the chosen ones to the Technomancer spell database', () => {
   const technomancer: Character = { ...base, systems: ['sf2e'], className: 'Technomancer', level: 4,
-    feats: [{ name: 'Junkomancer Dedication', type: 'Dedication', level: 2 }, { name: 'Junk Ammo', type: 'Archetype', level: 4 }] }
+    feats: [{ name: 'Junkomancer Dedication', type: 'Dedication', level: 2, slot: 'archetype:2:g103', choice: 'Junk Weapon' },
+      { name: 'Junk Ammo', type: 'Archetype', level: 4, slot: 'archetype:4:0' }] }
   const entries: ContentEntry[] = [
     { ...baseEntry('Junk Armor'), id: 'junk-armor', kind: 'spell', systems: ['sf2e'], level: 1, traits: ['Junk'], data: {} },
+    { ...baseEntry('Junk Weapon'), id: 'junk-weapon', kind: 'spell', systems: ['sf2e'], level: 1, traits: ['Junk'], data: {} },
     { ...baseEntry('Junk Rare'), id: 'junk-rare', kind: 'spell', systems: ['sf2e'], level: 1, traits: ['Junk', 'Rare'], data: {} },
+    { ...baseEntry('Junk Form'), id: 'junk-form', kind: 'spell', systems: ['sf2e'], level: 6, traits: ['Junk'], data: {} },
     { ...baseEntry('Fireball'), id: 'fireball', kind: 'spell', systems: ['sf2e'], level: 3, traits: [], data: {} },
   ]
-  const extras = classExtraSlots(technomancer, entries).filter(slot => slot.source === 'Junkomancer')
-  expect(extras).toHaveLength(2)
-  expect(extras[0].allowedSpells).toEqual(['Junk Armor'])
-  const baseTotal = classSpellSlots({ ...technomancer, feats: [] })!
-  const rank = Math.max(...Object.keys(baseTotal).map(Number).filter(value => value < 10 && baseTotal[value] > 0))
-  expect(classSpellSlots(technomancer)![rank]).toBe(baseTotal[rank] + 2)
-  expect(classExtraSlots({ ...technomancer, feats: [] }, entries).some(slot => slot.source === 'Junkomancer')).toBe(false)
+  expect(featChoiceOptions('Junk Ammo', technomancer, entries, 'archetype:4:0', 1)).toEqual(['Junk Armor'])
+  expect(junkomancerSpellNames(technomancer)).toEqual(['Junk Weapon'])
+  expect(classExtraSlots(technomancer, entries).some(slot => slot.source === 'Junkomancer')).toBe(false)
 })
 
 it('adds Cache Caster as a highest-rank cache-only slot and Root Access as a tenth-rank slot', () => {

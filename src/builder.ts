@@ -2594,6 +2594,8 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
   }
   if (name === 'Enhanced Senses' && c.systems.includes('sf2e')) return enhancedSensesOptions(c, entries)
   if (name === 'Versatile Technomancer' && c.systems.includes('sf2e')) return versatileTechnomancerLanguageOptions(c)
+  if (JUNKOMANCER_FEATS.includes(name) && c.systems.includes('sf2e') && c.className === 'Technomancer')
+    return junkomancerSpellOptions(c, entries, Math.min(c.level, Number(slotKey.split(':')[1]) || c.level), index)
   if (name === 'Versatile Firmware' && c.systems.includes('sf2e') && c.className === 'Technomancer') {
     const level = Math.min(c.level, Number(slotKey.split(':')[1]) || c.level)
     const advancedLanguages = c.feats.flatMap((feat, featIndex) =>
@@ -3438,11 +3440,27 @@ function wizardCurriculumExtras(c: Character, entries: ContentEntry[]): ClassSpe
     allowedSpells: allowedSpells.map(name => spellName(entries, name)) }))
 }
 
-const JUNKOMANCER_FEATS = ['Junkomancer Dedication', 'Junk Ammo', 'Roughcast Armor', 'Roughcast Weapons', 'Junk Barricade', 'Improved Junk Ammo']
+export const JUNKOMANCER_FEATS = ['Junkomancer Dedication', 'Junk Ammo', 'Roughcast Armor', 'Roughcast Weapons', 'Junk Barricade', 'Improved Junk Ammo']
 
-function junkomancerSlotCount(c: Character) {
+function maxSpellRankAt(c: Character, level: number) {
+  const slots = classSpellSlots({ ...c, level }) ?? {}
+  return Math.max(0, ...Object.entries(slots).filter(([rank, count]) => Number(rank) < 10 && count > 0).map(([rank]) => Number(rank)))
+}
+
+export function junkomancerSpellOptions(c: Character, entries: ContentEntry[], level: number, selectedIndex = -1) {
+  if (!c.systems.includes('sf2e') || c.className !== 'Technomancer') return []
+  const maxRank = maxSpellRankAt(c, level)
+  const taken = new Set(c.feats.flatMap((feat, index) => index !== selectedIndex && JUNKOMANCER_FEATS.includes(feat.name) && feat.choice ? [feat.choice] : []))
+  return [...new Set(entries.filter(entry => entry.kind === 'spell' && !entry.deleted && entry.systems.includes('sf2e')
+    && entry.traits.some(trait => trait.toLowerCase() === 'junk') && !entry.traits.some(trait => /^(?:uncommon|rare|unique)$/i.test(trait))
+    && !/^(?:uncommon|rare|unique)$/i.test(String(entry.data.rarity ?? ''))
+    && (entry.traits.some(trait => trait.toLowerCase() === 'cantrip') || entry.level <= maxRank)
+    && !taken.has(entry.name)).map(entry => entry.name))].sort((a, b) => a.localeCompare(b))
+}
+
+export function junkomancerSpellNames(c: Character) {
   return c.systems.includes('sf2e') && c.className === 'Technomancer' && activeFeatsNamed(c, 'Junkomancer Dedication').length
-    ? JUNKOMANCER_FEATS.reduce((count, name) => count + activeFeatsNamed(c, name).length, 0) : 0
+    ? c.feats.flatMap(feat => JUNKOMANCER_FEATS.includes(feat.name) && feat.choice ? [feat.choice] : []) : []
 }
 
 export function classExtraSlots(c: Character, entries: ContentEntry[] = []) {
@@ -3461,18 +3479,6 @@ export function classExtraSlots(c: Character, entries: ContentEntry[] = []) {
       allowedSpells: c.technomancerProgrammingLanguage
         ? TECHNOMANCER_LANGUAGE_RULES[c.technomancerProgrammingLanguage].spellCache : [],
     })
-  }
-  const junkFeats = junkomancerSlotCount(c)
-  if (junkFeats) {
-    const slots = classSpellSlots(c) ?? c.spellcasting?.slots ?? {}
-    const rank = Math.max(0, ...Object.entries(slots)
-      .filter(([slotRank, count]) => Number(slotRank) > 0 && Number(slotRank) < 10 && count > 0)
-      .map(([slotRank]) => Number(slotRank)))
-    const junkSpells = [...new Set(entries.filter(entry => entry.kind === 'spell' && !entry.deleted && entry.systems.includes('sf2e')
-      && entry.traits.some(trait => trait.toLowerCase() === 'junk') && !entry.traits.some(trait => /^(uncommon|rare|unique)$/i.test(trait))
-      && !/^(uncommon|rare|unique)$/i.test(String(entry.data.rarity ?? ''))).map(entry => entry.name))]
-    if (rank > 0) extras.push(...Array.from({ length: junkFeats }, (_, index) => ({
-      key: `junkomancer:${index}`, rank, source: 'Junkomancer', allowedSpells: junkSpells })))
   }
   if (c.systems.includes('pf2e') && c.className === 'Champion' && activeFeatsNamed(c, 'Divine Warrior').length)
     extras.push({ key: 'divine-warrior:divine-lance', rank: 0, spell: 'Divine Lance', source: 'Divine Warrior' },
@@ -3531,13 +3537,6 @@ export function classSpellSlots(c: Character): Record<number, number> | undefine
           .filter(([slotRank, count]) => Number(slotRank) > 0 && Number(slotRank) < 10 && count > 0)
           .map(([slotRank]) => Number(slotRank)))
         if (rank > 0) slots[rank] = (slots[rank] ?? 0) + 1
-      }
-      const junk = junkomancerSlotCount(c)
-      if (junk) {
-        const rank = Math.max(0, ...Object.entries(slots)
-          .filter(([slotRank, count]) => Number(slotRank) > 0 && Number(slotRank) < 10 && count > 0)
-          .map(([slotRank]) => Number(slotRank)))
-        if (rank > 0) slots[rank] = (slots[rank] ?? 0) + junk
       }
       if (c.level >= 20 && activeFeatsNamed(c, 'Root Access').length)
         slots[10] = (slots[10] ?? 0) + 1

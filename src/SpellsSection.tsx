@@ -8,7 +8,7 @@ import type { Character, ContentEntry } from './types'
 import { featTakenLevel, grantedWardenSpells, selectedFeatEntry, spellWardenLabel } from './featChoices'
 import { ActionIcon } from './ActionIcon'
 import { DamageRoll, SpellActions, SpellDamageRolls, spellActionRolls, spellDamage } from './SpellDamage'
-import { intensifiedElementDamage, RESIST_ENERGY_TYPES } from './builder'
+import { intensifiedElementDamage, junkomancerSpellNames, RESIST_ENERGY_TYPES } from './builder'
 import { companionAdvancementFor, companionStats, effectiveSpiritAspect } from './companions'
 import { classInnateTradition, dailyInnateUses, innateTraditionOptions, gnomeHeritageCantripOptions, gnomeHeritageTradition, grantedFeatSpells, investigatorEsotericaCantripOptions, mageAutomatonOptions, originalNephilimLineage, unresolvedFeatSpells, type limitedSpellUses } from './featSpells'
 import { fiendOptions, plantOptions, undeadOptions, type SummonedFiend } from './summonedFiends'
@@ -120,10 +120,12 @@ function uniqueSpellVariants<T extends { name: string }>(spells: T[], systems: (
 }
 
 function arcaneSpellbookOptions(c: Character, spells: ContentEntry[], rank: number, system: 'pf2e' | 'sf2e') {
+  const junkSpells = junkomancerSpellNames(c)
   return spells.filter(entry => entry.systems.includes(system)
     && (rank === 0 ? entry.traits.some(trait => trait.toLowerCase() === 'cantrip')
       : entry.level === rank && !entry.traits.some(trait => trait.toLowerCase() === 'cantrip'))
-    && String(entry.data.tradition ?? '').split(/,\s*/).some(tradition => tradition.toLowerCase() === 'arcane')
+    && (String(entry.data.tradition ?? '').split(/,\s*/).some(tradition => tradition.toLowerCase() === 'arcane')
+      || system === 'sf2e' && junkSpells.includes(entry.name))
     && !entry.traits.some(trait => /^(uncommon|rare|unique)$/i.test(trait))
     && !/^(uncommon|rare|unique)$/i.test(String(entry.data.rarity))
     && spellAccessGranted(c, entry))

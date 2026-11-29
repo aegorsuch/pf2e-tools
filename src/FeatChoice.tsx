@@ -1,6 +1,6 @@
 import { adoptedAncestryText, hasWardenChoice, isCompanionAdvancement, isCompanionSpecialization, wardenSpellOptions } from './featChoices'
 import { CANNY_STATS, activeFeatsNamed, cannyAcumenOptions, availableOrders, clanLoreLabel, combinationName, dailyLongevityRanks, enhancedSensesChoice, featChoiceOptions, featSkillChoiceLabel, featTakenLevel, knownSpellNames, nephilimLineageLore, orderMagicOptions, ranksAt, statDefs, subclassOptions, subclassSkillChoice, terrainExpertiseOptions, unconventionalWeaponChoice, weaponEntry } from './builder'
-import { automaticFeatGrants } from './builder'
+import { JUNKOMANCER_FEATS, automaticFeatGrants } from './builder'
 import type { SectionProps } from './builder'
 import { DOMAIN_FEATS, automaticFeatChoiceKey, coreAttunementOptions, featSpellOptions } from './featSpells'
 import { featRarity } from './featAccess'
@@ -188,6 +188,19 @@ export function FeatChoice({ c, entries, save, index }: SectionProps & { index: 
       save({ feats: c.feats.map((existing, i) => i === index ? { ...existing, choice } : existing) })
     }}>
       <option value="">Choose tradition</option>
+      {feat.choice && !options.includes(feat.choice) && <option value={feat.choice} disabled>{feat.choice} (unavailable)</option>}
+      {options.map(option => <option key={option}>{option}</option>)}
+    </SearchableSelect>
+  }
+  if (c.systems.includes('sf2e') && c.className === 'Technomancer' && JUNKOMANCER_FEATS.includes(feat.name)) {
+    const options = featChoiceOptions(feat.name, c, entries, feat.slot ?? '', index) ?? []
+    const label = `${feat.name} junk spell`
+    return <SearchableSelect label={label} aria-label={label} value={feat.choice ?? ''} onChange={event => {
+      const choice = event.target.value || undefined
+      if (choice && !options.includes(choice)) return
+      save({ feats: c.feats.map((existing, i) => i === index ? { ...existing, choice } : existing) })
+    }}>
+      <option value="">* Choose junk spell</option>
       {feat.choice && !options.includes(feat.choice) && <option value={feat.choice} disabled>{feat.choice} (unavailable)</option>}
       {options.map(option => <option key={option}>{option}</option>)}
     </SearchableSelect>
