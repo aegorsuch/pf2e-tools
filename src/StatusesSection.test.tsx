@@ -60,6 +60,29 @@ it('tracks Divine Strike use in statuses without changing other daily uses', () 
   expect(c.dailyFeatUses).toEqual({ Other: true, 'Divine Strike': false })
 })
 
+it('toggles Cloud Array in statuses only for a character with the active feat', () => {
+  const feat: ContentEntry = { id: 'cloud-array', name: 'Cloud Array', systems: ['sf2e'], kind: 'feat',
+    source: 'official', level: 4, traits: ['Archetype'], description: 'The cloud persists for 1 round.',
+    data: { actions: 'Single Action' }, effects: [], updatedAt: 0 }
+  let c: Character = { id: 'cloud', name: 'Test', systems: ['sf2e'], level: 4,
+    abilities: { str: 10, dex: 10, con: 14, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: feat.name, type: 'Archetype Feat', level: 4, sourceId: feat.id }],
+    activeFeatEffects: ['Other'], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  const content = () => StatusesContent({ c, entries: [feat], save })
+  expect(renderToStaticMarkup(content())).toContain('aria-label="Cloud Array status"')
+  findToggle(content(), 'Cloud Array status')!({ target: { checked: true } })
+  expect(c.activeFeatEffects).toEqual(['Other', 'Cloud Array'])
+  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[feat]} save={save} />)).toContain('Cloud Array')
+  findToggle(content(), 'Cloud Array status')!({ target: { checked: false } })
+  expect(c.activeFeatEffects).toEqual(['Other'])
+  for (const character of [{ ...c, level: 3 }, { ...c, feats: [] }, { ...c, systems: ['pf2e'] as Character['systems'] }]) {
+    expect(renderToStaticMarkup(<StatusesContent c={character} entries={[feat]} save={save} />)).not.toContain('Cloud Array status')
+    expect(renderToStaticMarkup(<StatusesSummary c={{ ...character, activeFeatEffects: ['Cloud Array'] }} entries={[feat]} save={save} />))
+      .not.toContain('Cloud Array')
+  }
+})
+
 it('activates and dismisses Invoke the Leviathan in statuses', () => {
   let c: Character = { id: 'leviathan', name: 'Test', systems: ['sf2e'], level: 17,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },

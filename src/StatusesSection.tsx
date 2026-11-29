@@ -248,14 +248,17 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
       && (c.ancestry === 'Vesk' && c.creatureAllyActive || activeCatAlly(c)
         || c.ancestry === 'Shirren' && c.shirrenCreatureAllyActive
         || c.ancestry === 'Lashunta' && c.lashuntaCreatureAlly) ? ['Summon Animal'] : []),
-    ...c.activeFeatEffects ?? [],
+    ...(c.activeFeatEffects ?? []).filter(name => name !== 'Cloud Array'
+      || c.systems.includes('sf2e') && !!activeFeatsNamed(c, name).length),
     ...(c.zealousConvictionRank !== undefined ? ['Zealous Conviction'] : []),
     ...(activeFeatsNamed(c, 'Favored Terrain').length && isFeatEffectActive(c, 'Favored Terrain') ? ['Favored Terrain'] : []),
     ...(['frightened', 'sickened', 'enfeebled'] as const).flatMap(name =>
       conditionValue(c, name) ? [`${name[0].toUpperCase() + name.slice(1)} ${conditionValue(c, name)}`] : []),
   ]
   const headerToggle = (name: string) => {
-    const toggle = name === 'Cairn Form' || name === 'Mountain Resilience'
+    const toggle = name === 'Cloud Array'
+      ? () => save(featEffectChange(c, name, false))
+      : name === 'Cairn Form' || name === 'Mountain Resilience'
       ? () => save(spellActiveChange(c, name, false))
       : name === 'Entrench Melee'
         ? () => save({ armors: ownedArmors(c, entries).map(armor => armor.entrenchMeleeActive
@@ -421,6 +424,7 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
     name: 'Purify Air', level: 1, traits: [], description: PURIFY_AIR_DESCRIPTION, data: {}, effects: [], updatedAt: 0 }
   const heroicDefianceEntry = entries.find(entry => entry.kind === 'feat' && !entry.deleted
     && entry.name === 'Heroic Defiance' && entry.systems.some(system => c.systems.includes(system)))
+  const cloudArrayEntry = selectedFeatEntry(c, entries, 'Cloud Array')
   const zealousEntry = grant?.entry ?? entries.find(entry => entry.kind === 'spell' && !entry.deleted
     && entry.name === 'Zealous Conviction' && entry.systems.some(system => c.systems.includes(system)))
   const zealousRank = grant?.rank ?? c.zealousConvictionRank
@@ -477,6 +481,15 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
       {heroicDefianceEntry && <ActiveSpellActions name="Heroic Defiance" entry={heroicDefianceEntry}>
         <label><input type="checkbox" aria-label="Heroic Defiance active in options" checked={isFeatEffectActive(c, 'Heroic Defiance')}
           onChange={event => save(featEffectChange(c, 'Heroic Defiance', event.target.checked))} /> Heroic Defiance</label>
+      </ActiveSpellActions>}
+    </> }] : []),
+    ...(c.systems.includes('sf2e') && activeFeatsNamed(c, 'Cloud Array').length ? [{ name: 'Cloud Array', element: <>
+      <input type="checkbox" aria-label="Cloud Array status" checked={isFeatEffectActive(c, 'Cloud Array')}
+        onChange={event => save(featEffectChange(c, 'Cloud Array', event.target.checked))} />{' '}
+      <EntryDescription name="Cloud Array" entry={cloudArrayEntry} entries={entries} character={c} hideButtonActions />{' '}
+      {cloudArrayEntry && <ActiveSpellActions name="Cloud Array" entry={cloudArrayEntry}>
+        <label><input type="checkbox" aria-label="Cloud Array active in options" checked={isFeatEffectActive(c, 'Cloud Array')}
+          onChange={event => save(featEffectChange(c, 'Cloud Array', event.target.checked))} /> Active</label>
       </ActiveSpellActions>}
     </> }] : []),
     ...(activeFeatsNamed(c, 'Poison Weapon').length
@@ -727,7 +740,7 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
   return <div className="character-section-content">
     <div className="condition-controls" role="group" aria-label="Statuses">
       {controls.map(control => {
-        const entry = !['Heroic Defiance', 'Hunt Prey', 'Aim', 'Inventive Offensive'].includes(control.name) && !spellControls.some(spell => spell.name === control.name) && entries.find(candidate => (candidate.kind === 'feat' || candidate.kind === 'classFeature')
+        const entry = !['Cloud Array', 'Heroic Defiance', 'Hunt Prey', 'Aim', 'Inventive Offensive'].includes(control.name) && !spellControls.some(spell => spell.name === control.name) && entries.find(candidate => (candidate.kind === 'feat' || candidate.kind === 'classFeature')
           && !candidate.deleted && candidate.name.toLowerCase() === control.name.toLowerCase()
           && candidate.systems.some(system => c.systems.includes(system))
           && typeof candidate.data.actions === 'string' && /(?:single|one|two|three) action|free action|reaction/i.test(candidate.data.actions))
