@@ -385,14 +385,14 @@ function PioneerHumanOptions({ c, save }: Pick<SectionProps, 'c' | 'save'>) {
           const value = event.target.value
           if (value === '' || value === 'Cold' || value === 'Heat') save({ pioneerEnvironment: value === '' ? undefined : value })
         }}>
-          <option value="">Choose cold or heat</option><option>Cold</option><option>Heat</option>
+          <option value="">* Choose cold or heat</option><option>Cold</option><option>Heat</option>
         </select>
       </label>
       <SearchableSelect label="Terrain Expertise" aria-label="Pioneer Human Terrain Expertise terrain" value={terrain} onChange={event => {
         if (event.target.value && !options.includes(event.target.value)) return
         save({ pioneerTerrain: event.target.value || undefined })
       }}>
-        <option value="">Choose terrain</option>
+        <option value="">* Choose terrain</option>
         {terrain && !options.includes(terrain) && <option disabled>{terrain}</option>}
         {options.map(terrain => <option key={terrain}>{terrain}</option>)}
       </SearchableSelect>
@@ -802,7 +802,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
           <TechnomancerFeatures {...section} />
           {characterClassSkills(c, entries).choices.length > 0 && (
               <SearchableSelect label="Class skill" aria-label="Class skill" value={c.classSkill ?? ''} onChange={(e) => save({ classSkill: e.target.value || undefined })}>
-                <option value="">Choose skill</option>
+                <option value="">* Choose skill</option>
                 {[...characterClassSkills(c, entries).choices].sort((a, b) => a.localeCompare(b)).map((s) => <option key={s}>{s}</option>)}
               </SearchableSelect>
           )}
@@ -852,7 +852,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
                 const ability = choices.find(option => option === event.target.value)
                 save({ classKeyAbility: ability })
               }}>
-              <option value="">Choose attribute</option>
+              <option value="">* Choose attribute</option>
               {choices.map(ability => <option key={ability} value={ability}>{ABILITY_LABEL[ability]}</option>)}
             </select></label>
           })()}
