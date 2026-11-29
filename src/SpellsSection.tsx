@@ -2553,32 +2553,26 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
   }
   const junkSlots = technomancer ? junkomancerSpellSlots(c) : []
   const junkOptions = useMemo(() => junkSlots.length ? junkomancerSpellOptions(c, entries) : [], [c, entries, junkSlots.length])
-  const renderJunkomancerSlots = () => junkSlots.length > 0 && <section className="spell-slot-group">
-    <h5>Junkomancer ({junkSlots.length})</h5>
-    <ul>{junkSlots.map(slot => {
-      const current = (c.spells ?? []).find(spell => spell.bookSlot === slot.key)
-      const taken = new Set((c.spells ?? []).filter(spell => spell.bookSlot !== slot.key).map(spell => spell.name))
-      const options = junkOptions.filter(entry => !taken.has(entry.name))
+  const renderJunkomancerSlots = () => {
+    const taken = new Set((c.spells ?? []).map(spell => spell.name))
+    const options = junkOptions.filter(entry => !taken.has(entry.name))
+    const empty = junkSlots.filter(slot => !(c.spells ?? []).some(spell => spell.bookSlot === slot.key))
+    return empty.length > 0 && <ul>{empty.map(slot => {
       const label = `${slot.feat} junk spell`
       return <li className="spellbook-row" key={slot.key}>
-        <div className="spellbook-slot"><SearchableSelect aria-label={label} value={current?.name ?? ''} alwaysSearchable
+        <div className="spellbook-slot"><SearchableSelect aria-label={label} value="" alwaysSearchable
           optionSpell={value => options.find(entry => entry.name === value)}
           onChange={event => {
             const entry = options.find(option => option.name === event.target.value)
-            if (event.target.value && !entry) return
-            const rest = (c.spells ?? []).filter(spell => spell.bookSlot !== slot.key)
-            const update = () => save({ spells: entry ? [...rest, { name: entry.name, entryId: entry.id, rank: entry.level,
-              cantrip: entry.traits.some(trait => trait.toLowerCase() === 'cantrip'), bookSlot: slot.key }] : rest })
-            if (current && current.name !== entry?.name) confirmRemoval(`Spell Database spell "${current.name}"`, update)
-            else update()
+            if (!entry) return
+            save({ spells: [...(c.spells ?? []), { name: entry.name, entryId: entry.id, rank: entry.level, cantrip: false, bookSlot: slot.key }] })
           }}>
           <option value="">* Choose junk spell</option>
-          {current && !options.some(entry => entry.name === current.name) && <option disabled value={current.name}>{current.name} (unavailable)</option>}
           {options.map(entry => <option key={entry.id}>{entry.name}</option>)}
         </SearchableSelect></div>
       </li>
     })}</ul>
-  </section>
+  }
   const renderTricksterAceChoices = () => tricksterAceSlots.map(({ feat, index, options }) => {
     const label = `Trickster's Ace spell${tricksterAceSlots.length > 1 ? ` ${index + 1}` : ''}`
     return <label key={`trickster-ace:${index}`}>{label}{' '}
@@ -2735,8 +2729,8 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
         {groups.filter(group => group !== 'Focus Spells').map(group =>
           <div className="dirge-rank" key={group} hidden={group !== (bookRank === 0 ? 'Cantrips' : `Rank ${bookRank}`)}>
             {renderSpellGroup(group)}
+            {bookSource === 'Technomancer' && group === 'Rank 1' && renderJunkomancerSlots()}
           </div>)}
-        {bookSource === 'Technomancer' && bookRank === 1 && renderJunkomancerSlots()}
         <label>Search spells{' '}<input type="search" aria-label={`Search ${bookSource.toLowerCase()} spells`} value={bookQuery}
           onChange={event => setBookQuery(event.target.value)} /></label>
         <PickerSort label="Sort spellbook by" value={bookSort} onChange={setBookSort} includeLevel={false} includeDamage />
