@@ -3439,8 +3439,22 @@ function wizardCurriculumExtras(c: Character, entries: ContentEntry[]): ClassSpe
 }
 
 
-export function hasJunkomancerSpells(c: Character) {
-  return c.systems.includes('sf2e') && c.className === 'Technomancer' && activeFeatsNamed(c, 'Junkomancer Dedication').length > 0
+const JUNKOMANCER_FEATS = ['Junkomancer Dedication', 'Junk Ammo', 'Roughcast Armor', 'Roughcast Weapons', 'Junk Barricade', 'Improved Junk Ammo']
+
+export function junkomancerSpellSlots(c: Character) {
+  if (!c.systems.includes('sf2e') || c.className !== 'Technomancer') return []
+  return c.feats.flatMap((feat, index) => JUNKOMANCER_FEATS.includes(feat.name) && featTakenLevel(feat) <= c.level
+    ? [{ key: `junk:${index}`, feat: feat.name }] : [])
+}
+
+export function junkomancerSpellOptions(c: Character, entries: ContentEntry[]) {
+  const ranks = Object.entries(classSpellSlots(c) ?? {}).filter(([rank, count]) => Number(rank) > 0 && Number(rank) < 10 && count > 0).map(([rank]) => Number(rank))
+  const maxRank = Math.max(0, ...ranks)
+  return entries.filter(entry => entry.kind === 'spell' && !entry.deleted && entry.systems.includes('sf2e')
+    && entry.traits.some(trait => trait.toLowerCase() === 'junk')
+    && !entry.traits.some(trait => /^(?:uncommon|rare|unique)$/i.test(trait))
+    && !/^(?:uncommon|rare|unique)$/i.test(String(entry.data.rarity ?? ''))
+    && (entry.traits.some(trait => trait.toLowerCase() === 'cantrip') || entry.level <= maxRank))
 }
 
 export function classExtraSlots(c: Character, entries: ContentEntry[] = []) {

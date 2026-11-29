@@ -8,7 +8,7 @@ import type { Character, ContentEntry } from './types'
 import { featTakenLevel, grantedWardenSpells, selectedFeatEntry, spellWardenLabel } from './featChoices'
 import { ActionIcon } from './ActionIcon'
 import { DamageRoll, SpellActions, SpellDamageRolls, spellActionRolls, spellDamage } from './SpellDamage'
-import { intensifiedElementDamage, hasJunkomancerSpells, RESIST_ENERGY_TYPES } from './builder'
+import { intensifiedElementDamage, junkomancerSpellOptions, junkomancerSpellSlots, RESIST_ENERGY_TYPES } from './builder'
 import { companionAdvancementFor, companionStats, effectiveSpiritAspect } from './companions'
 import { classInnateTradition, dailyInnateUses, innateTraditionOptions, gnomeHeritageCantripOptions, gnomeHeritageTradition, grantedFeatSpells, investigatorEsotericaCantripOptions, mageAutomatonOptions, originalNephilimLineage, unresolvedFeatSpells, type limitedSpellUses } from './featSpells'
 import { fiendOptions, plantOptions, undeadOptions, type SummonedFiend } from './summonedFiends'
@@ -120,12 +120,10 @@ function uniqueSpellVariants<T extends { name: string }>(spells: T[], systems: (
 }
 
 function arcaneSpellbookOptions(c: Character, spells: ContentEntry[], rank: number, system: 'pf2e' | 'sf2e') {
-  const junk = system === 'sf2e' && hasJunkomancerSpells(c)
   return spells.filter(entry => entry.systems.includes(system)
     && (rank === 0 ? entry.traits.some(trait => trait.toLowerCase() === 'cantrip')
       : entry.level === rank && !entry.traits.some(trait => trait.toLowerCase() === 'cantrip'))
-    && (String(entry.data.tradition ?? '').split(/,\s*/).some(tradition => tradition.toLowerCase() === 'arcane')
-      || junk && entry.traits.some(trait => trait.toLowerCase() === 'junk'))
+    && (String(entry.data.tradition ?? '').split(/,\s*/).some(tradition => tradition.toLowerCase() === 'arcane'))
     && !entry.traits.some(trait => /^(uncommon|rare|unique)$/i.test(trait))
     && !/^(uncommon|rare|unique)$/i.test(String(entry.data.rarity))
     && spellAccessGranted(c, entry))
@@ -2553,6 +2551,34 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
     if (current && current.entryId !== entry.id) confirmRemoval(`${bookSource} spellbook spell "${current.name}"`, update)
     else update()
   }
+  const junkSlots = technomancer ? junkomancerSpellSlots(c) : []
+  const junkOptions = useMemo(() => junkSlots.length ? junkomancerSpellOptions(c, entries) : [], [c, entries, junkSlots.length])
+  const renderJunkomancerSlots = () => junkSlots.length > 0 && <section className="spell-slot-group">
+    <h5>Spell Database: Junkomancer ({junkSlots.length})</h5>
+    <ul>{junkSlots.map(slot => {
+      const current = (c.spells ?? []).find(spell => spell.bookSlot === slot.key)
+      const taken = new Set((c.spells ?? []).filter(spell => spell.bookSlot !== slot.key).map(spell => spell.name))
+      const options = junkOptions.filter(entry => !taken.has(entry.name))
+      const label = `${slot.feat} junk spell`
+      return <li className="spellbook-row" key={slot.key}>
+        <div className="spellbook-slot"><SearchableSelect aria-label={label} value={current?.name ?? ''} alwaysSearchable
+          optionSpell={value => options.find(entry => entry.name === value)}
+          onChange={event => {
+            const entry = options.find(option => option.name === event.target.value)
+            if (event.target.value && !entry) return
+            const rest = (c.spells ?? []).filter(spell => spell.bookSlot !== slot.key)
+            const update = () => save({ spells: entry ? [...rest, { name: entry.name, entryId: entry.id, rank: entry.level,
+              cantrip: entry.traits.some(trait => trait.toLowerCase() === 'cantrip'), bookSlot: slot.key }] : rest })
+            if (current && current.name !== entry?.name) confirmRemoval(`Spell Database spell "${current.name}"`, update)
+            else update()
+          }}>
+          <option value="">* Choose junk spell</option>
+          {current && !options.some(entry => entry.name === current.name) && <option disabled value={current.name}>{current.name} (unavailable)</option>}
+          {options.map(entry => <option key={entry.id}>{entry.name}</option>)}
+        </SearchableSelect></div>
+      </li>
+    })}</ul>
+  </section>
   const renderTricksterAceChoices = () => tricksterAceSlots.map(({ feat, index, options }) => {
     const label = `Trickster's Ace spell${tricksterAceSlots.length > 1 ? ` ${index + 1}` : ''}`
     return <label key={`trickster-ace:${index}`}>{label}{' '}
@@ -2691,6 +2717,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
           <SpellColumns />
           <ul>{investigatorClassChoices.map(renderChoiceSlot)}</ul>
         </section></div>}
+      {renderJunkomancerSlots()}
       {!mergeIntoClass && renderTricksterAceChoices()}
       {renderSpecialGroups(standaloneGrants(tricksterAceSpells))}
       {!mergeIntoClass && renderLoanerSpellChoices()}
