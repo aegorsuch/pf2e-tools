@@ -55,6 +55,8 @@ export interface PrerequisiteFacts {
   divineSpells?: boolean
   bloodlineTraditions?: string[]
   programmingLanguages?: string[]
+  spellTraditions?: string[]
+  knowsSpell?: (name: string) => boolean
   untamedForm?: boolean
   wardenSpells?: string[]
   companionTypes?: string[]
@@ -349,6 +351,14 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
       if (facts.className !== 'Sorcerer' || !facts.subclass) return missing(text)
       if (!facts.bloodlineTraditions?.length) return manual(text)
       return resultFor(facts.bloodlineTraditions.some(tradition => key(tradition) === bloodlineTradition[1]), text)
+    }
+    const ableToCast = /^able to cast (.+?)(?: spells)?$/.exec(name)
+    if (ableToCast && facts.knowsSpell && ableToCast[1] !== 'spells') {
+      const options = ableToCast[1].split(/\s+or\s+/)
+      if (/ spells$/.test(name) && options.every(option => ['arcane', 'divine', 'occult', 'primal'].includes(option))) {
+        return resultFor(options.some(option => facts.spellTraditions?.some(tradition => key(tradition) === option)), text)
+      }
+      if (!/ spells$/.test(name)) return resultFor(options.some(option => facts.knowsSpell!(option.replace(/\b\w/g, letter => letter.toUpperCase()))), text)
     }
     if (name === 'divine spells') return resultFor(!!facts.divineSpells, text)
     if (name === 'ability to cast focus spells') return resultFor(!!facts.hasFocusSpells, text)

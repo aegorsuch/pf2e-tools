@@ -2732,6 +2732,10 @@ describe('sorcerer bloodline prerequisites', () => {
   it('evaluates bloodline spell and tradition automatically', () => {
     expect(run('bloodline spell', facts({})).missing).toEqual([])
     expect(run('bloodline spell', facts({ subclass: undefined })).missing).toEqual(['bloodline spell'])
+    expect(run('able to cast arcane or occult spells', facts({ spellTraditions: ['Occult'], knowsSpell: () => false }))).toEqual({ missing: [], manual: [] })
+    expect(run('able to cast arcane or occult spells', facts({ spellTraditions: ['Divine'], knowsSpell: () => false })).missing).toEqual(['able to cast arcane or occult spells'])
+    expect(run('able to cast junk armor', facts({ knowsSpell: name => name === 'Junk Armor' }))).toEqual({ missing: [], manual: [] })
+    expect(run('able to cast junk armor', facts({ knowsSpell: () => false })).missing).toEqual(['able to cast junk armor'])
     expect(run('ServoShell programming language', facts({ programmingLanguages: ['ServoShell'] }))).toEqual({ missing: [], manual: [] })
     expect(run('FORTRUN or ServoShell programming language', facts({ programmingLanguages: ['ServoShell'] }))).toEqual({ missing: [], manual: [] })
     expect(run('ServoShell programming language', facts({ programmingLanguages: ['Viper'] })).missing).toEqual(['ServoShell programming language'])

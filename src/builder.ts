@@ -1731,6 +1731,16 @@ export function featPrerequisiteChecker(c: Character, entries: ContentEntry[], l
             || getInnateGrants().some(grant => /^divine$/i.test(grant.rule.tradition ?? ''))
             || getFocus().spells.some(spell => /\bdivine\b/i.test(String(byName(entries, 'spell', spell.name)?.data.tradition ?? '')))
         },
+        get spellTraditions() {
+          return ['Arcane', 'Divine', 'Occult', 'Primal'].filter(tradition => {
+            const lower = tradition.toLowerCase()
+            return (classSpellcasting(character, entries)?.traditions ?? []).some(value => value.toLowerCase() === lower)
+              || getInnateGrants().some(grant => (grant.rule.tradition ?? '').toLowerCase() === lower)
+              || getFocus().spells.some(spell => String(byName(entries, 'spell', spell.name)?.data.tradition ?? '').toLowerCase().includes(lower))
+              || (character.spellcasting?.tradition ?? '').toLowerCase() === lower
+          })
+        },
+        knowsSpell: (name: string) => knowsSpell(character, entries, name),
         get canCastSpells() { return !!(value.spellcastingClassFeature || value.focusPool || character.spells?.length) },
         get untamedForm() { return knowsSpell(character, entries, 'Untamed Form') },
         championBlessings: championBlessings(character), deity: character.deity,
