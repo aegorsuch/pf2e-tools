@@ -83,8 +83,25 @@ it('offers All-Grabber Stance and grants its lashing limb only while active', ()
   expect(weaponAttack(active, [entry], limb)).toMatchObject({ damage: expect.stringMatching(/^3d6/), reach: 15,
     traits: expect.arrayContaining(['Grapple', 'Unarmed']) })
   expect(ownedWeapons({ ...active, feats: [] }, [entry]).some(weapon => weapon.name === 'Lashing Limb')).toBe(false)
-  const used = renderToStaticMarkup(<StancesContent c={{ ...c, dailyFeatUses: { [entry.name]: true } }} entries={[entry]} save={() => {}} />)
+  let state: Character = { ...c, dailyFeatUses: { Other: true, [entry.name]: true } }
+  const save = (patch: Partial<Character>) => { state = { ...state, ...patch } }
+  const content = () => StancesContent({ c: state, entries: [entry], save })
+  const used = renderToStaticMarkup(content())
   expect(used).toMatch(/aria-label="Use All-Grabber Stance" disabled=""/)
+  expect(used).not.toContain('All-Grabber Stance used')
+  expect(renderToStaticMarkup(<StancesContent c={{ ...state, activeStance: entry.name }} entries={[entry]} save={save} />))
+    .toContain('disabled="">Daily preparations</button>')
+  let reset: (() => void) | undefined
+  const visit = (node: ReactNode) => Children.forEach(node, child => {
+    if (!isValidElement<{ children?: ReactNode; onClick?: () => void }>(child)) return
+    if (child.type === 'button' && child.props.children === 'Daily preparations') reset = child.props.onClick
+    visit(child.props.children)
+  })
+  visit(content())
+  expect(reset).toBeDefined()
+  reset!()
+  expect(state.dailyFeatUses).toEqual({ Other: true, [entry.name]: false })
+  expect(renderToStaticMarkup(content())).not.toMatch(/aria-label="Use All-Grabber Stance" disabled=""/)
 })
 
 it('lists learned stances once in display order, rejecting future, deleted and wrong-source selections', () => {

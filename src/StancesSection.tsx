@@ -28,9 +28,9 @@ export function StancesContent({ c, entries, save }: SectionProps) {
             ...(entry.name === 'Intensified Element Stance' && medicine
               ? { intensifiedElement: { ...medicine, used: true } } : {}) })} />
         <EntryDescription character={c} name={entry.name} entry={entry} entries={entries} className="feat-name" />
-        {entry.name === 'All-Grabber Stance' && <label><input type="checkbox" aria-label="All-Grabber Stance used"
-          checked={!!c.dailyFeatUses?.[entry.name]} disabled={active?.name === entry.name}
-          onChange={event => save({ dailyFeatUses: { ...c.dailyFeatUses, [entry.name]: event.target.checked } })} /> Used</label>}
+        {entry.name === 'All-Grabber Stance' && c.dailyFeatUses?.[entry.name] && <button type="button"
+          disabled={active?.name === entry.name}
+          onClick={() => save({ dailyFeatUses: { ...c.dailyFeatUses, [entry.name]: false } })}>Daily preparations</button>}
         {entry.name === 'Intensified Element Stance' && <>
           <label>Elemental medicine{' '}
             <select aria-label="Intensified Element Stance medicine" value={medicine?.element ?? ''} disabled={!!medicine?.used}
