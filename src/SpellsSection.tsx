@@ -16,7 +16,7 @@ import { SearchableSelect } from './SearchableSelect'
 import { featSpellOptions } from './featSpells'
 import { MAGIC_TRADITIONS, minorMagicOptions } from './minorMagic'
 import { canChangeUntamedForm, untamedFormOptions, untamedFormRanks } from './builder'
-import { animistApparitionSlots, avengerClericSpellSlots, loanerSpellIsSlot, minorMagicInheritedTradition, minorMagicSpells, avengerEldritchCastingClass, classDifficultyClass, classExtraSlots, isSpontaneousClass, classRepertoireRows, classSpellSlots, conditionPenalty, druidSpellList, witchSpellList, giantWeaponClumsy, innateSpellAbility, knownSpellNames, selectedGrantedSpellNames, necromancerDirge, necromancerDirgeLearnChecker, necromancerGrantedDirgeSpells, necromancerSpellList, spellDifficultyClass, spellName, wizardArchetypeSpellbookChoices, wizardCurriculum, wizardSchool, wizardSchoolBookSpells, type Ability } from './builder'
+import { animistApparitionSlots, avengerClericSpellSlots, loanerSpellIsSlot, manualLoanerSlotRank, manualSpellcastingDedication, minorMagicInheritedTradition, minorMagicSpells, avengerEldritchCastingClass, classDifficultyClass, classExtraSlots, isSpontaneousClass, classRepertoireRows, classSpellSlots, conditionPenalty, druidSpellList, witchSpellList, giantWeaponClumsy, innateSpellAbility, knownSpellNames, selectedGrantedSpellNames, necromancerDirge, necromancerDirgeLearnChecker, necromancerGrantedDirgeSpells, necromancerSpellList, spellDifficultyClass, spellName, wizardArchetypeSpellbookChoices, wizardCurriculum, wizardSchool, wizardSchoolBookSpells, type Ability } from './builder'
 import { hasDivineIntercession } from './divineIntercessions'
 import { SourceNote } from './Info'
 import { itemSpells, itemSpellUses, itemSpellUsesChange, type ItemSpell } from './itemSpells'
@@ -43,7 +43,7 @@ const STATUS_TRACKED_SPELL_EFFECTS = [...AUTOMATED_SPELL_EFFECTS, 'Animal Featur
 const SLOT_INCREASE_FEATS = ['Cantrip Expansion', 'Arcane Breadth', 'Divine Breadth', 'Perfect Encore', 'Deep Lore',
   'Faceless Trickster', "Archwizard's Might", 'Bloodline Perfection', 'Maker of Miracles', 'Mind over Matter',
   'Mortem Ultimatum', 'Oracular Providence', 'Patron\'s Truth', 'Quantum Research', "Hierophant's Power",
-  'Cache Caster', 'Root Access']
+  'Cache Caster', 'Root Access', 'Loaner Spell']
 
 const spellSlotCount = (selected: number, total: number) => `${String(selected).padStart(String(total).length, '0')}/${total}`
 
@@ -58,6 +58,7 @@ function spellSlotCounts(c: Character, entries: ContentEntry[]) {
   for (let rank = 0; rank <= 10; rank++)
     counts[rank] = Math.max(0, Math.min(20, Math.trunc(Number(slots[rank]) || 0)))
       + Number(manualCacheSlots.some(extra => extra.rank === rank))
+      + (automatic === undefined && manualLoanerSlotRank(c) === rank ? activeFeatsNamed(c, 'Loaner Spell').length : 0)
       + Number(robes?.rank === rank)
       + Number(rank === 0 && benefits.cantrip) + Number(rank === benefits.batteryRank)
   return counts
@@ -1654,9 +1655,10 @@ export function SpellsSummary({ c, entries, data }: Pick<SectionProps, 'c' | 'en
       const baseCount = Math.max(0, Math.min(20, Math.trunc(Number(slots[rank]) || 0)))
       const extras = extraSlots.filter(slot => slot.rank === rank)
       const manualCacheCount = baseSlots === undefined ? extras.filter(slot => slot.source === 'Cache Caster').length : 0
-      const count = baseCount + manualCacheCount + Number(rank === 0 && benefits.cantrip) + Number(rank === benefits.batteryRank)
+      const manualLoanerCount = baseSlots === undefined && manualLoanerSlotRank(c) === rank ? activeFeatsNamed(c, 'Loaner Spell').length : 0
+      const count = baseCount + manualCacheCount + manualLoanerCount + Number(rank === 0 && benefits.cantrip) + Number(rank === benefits.batteryRank)
         + Number(robes?.rank === rank)
-      const normalCount = baseCount - extras.length + manualCacheCount
+      const normalCount = baseCount - extras.length + manualCacheCount + manualLoanerCount
       return Array.from({ length: count }, (_, index) => {
         const extra = extras[index - (count - extras.length)]
         const key = extra?.key ?? (robes?.rank === rank && index === count - extras.length - 1 ? 'library-robes'
@@ -1976,7 +1978,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
     ability: casting?.ability ?? c.spellcasting?.ability ?? 'int',
     tradition: traditions.length === 1 ? traditions[0] : c.spellcasting?.tradition ?? traditions[0] ?? '',
     rank: casting?.rank ?? c.spellcasting?.rank ?? 1, slots: classRepertoireRows(c) ?? automaticSlots }
-    : c.spellcasting ?? (casting && avengerCastingClass ? {
+    : c.spellcasting ?? (casting && (avengerCastingClass || manualSpellcastingDedication(c)) ? {
       ability: casting.ability ?? 'int', tradition: traditions.length === 1 ? traditions[0] : '', rank: casting.rank, slots: {},
     } : undefined)
   const legacyScroll = libraryScrollSlot && c.libraryScroll
@@ -2262,6 +2264,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
     rank,
     count: Math.max(0, Math.min(20, Math.trunc(Number(sc?.slots[rank]) || 0)))
       + Number(manualCacheSlots.some(extra => extra.rank === rank))
+      + (automaticSlots === undefined && manualLoanerSlotRank(c) === rank ? activeFeatsNamed(c, 'Loaner Spell').length : 0)
       + Number(rank === libraryScrollRank)
       + Number(rank === 0 && benefits.cantrip) + Number(rank === benefits.batteryRank),
   })).filter(item => item.count > 0)

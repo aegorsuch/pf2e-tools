@@ -3152,15 +3152,28 @@ export function avengerClericSpellSlots(c: Character, entries: ContentEntry[]) {
   return slots
 }
 
+export function manualSpellcastingDedication(c: Character) {
+  if (!c.systems.includes('pf2e')) return undefined
+  return c.feats.flatMap(feat => {
+    const match = /^Basic (.+) Spellcasting$/.exec(feat.name)
+    return match && featTakenLevel(feat) <= c.level && CASTING_ABILITY[match[1]]
+      && activeFeatsNamed(c, `${match[1]} Dedication`).length ? [match[1]] : []
+  })[0]
+}
+
 // A multiclass caster's Loaner Spell is an extra slot of up to 3rd rank instead of a separate picker.
 function loanerSlotRank(c: Character) {
   if (!c.systems.includes('pf2e') || !activeFeatsNamed(c, 'Loaner Spell').length) return undefined
-  const ranks = Object.keys(wizardArchetypeSpellSlots(c) ?? avengerClericSpellSlots(c, []) ?? {}).map(Number)
-    .filter(rank => rank >= 1 && rank <= 3)
+  const slots = wizardArchetypeSpellSlots(c) ?? avengerClericSpellSlots(c, [])
+    ?? (manualSpellcastingDedication(c) ? c.spellcasting?.slots : undefined) ?? {}
+  const ranks = Object.entries(slots).filter(([rank, count]) => Number(rank) >= 1 && Number(rank) <= 3 && count > 0)
+    .map(([rank]) => Number(rank))
   return ranks.length ? Math.max(...ranks) : undefined
 }
 
 export const loanerSpellIsSlot = (c: Character) => loanerSlotRank(c) !== undefined
+export const manualLoanerSlotRank = (c: Character) =>
+  !wizardArchetypeSpellSlots(c) && !avengerClericSpellSlots(c, []) ? loanerSlotRank(c) : undefined
 
 function dedicationSpellSlots(c: Character) {
   const slots = wizardArchetypeSpellSlots(c) ?? avengerClericSpellSlots(c, [])
@@ -3218,7 +3231,7 @@ export function classSpellcasting(c: Character, entries: ContentEntry[]) {
       : activeFeatsNamed(c, 'Expert Cleric Spellcasting').length ? 2 : 1,
     ability: getSettings().avengerEldritchHighestMental ? highestMentalAbility(c, 'wis') : 'wis' as Ability,
   }
-  const manualClass = !traditions.length && avengerEldritchCastingClass(c, entries)
+  const manualClass = !traditions.length && (avengerEldritchCastingClass(c, entries) ?? manualSpellcastingDedication(c))
   if (manualClass) {
     const normal = manualClass === 'Psychic' && (c.spellcasting?.ability === 'cha' || c.spellcasting?.ability === 'int')
       ? c.spellcasting.ability : CASTING_ABILITY[manualClass]

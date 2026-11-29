@@ -315,6 +315,7 @@ export function featSpellOptions(c: Character, entries: ContentEntry[], feat: Ch
       .sort((a, b) => a.name.localeCompare(b.name))
   }
   if (feat.name === 'Loaner Spell' && c.systems.includes('pf2e')) {
+    if (loanerSpellIsSlot(c)) return undefined
     const maxRank = getSettings().innateAutoHeighten ? Math.max(3, Math.min(10, Math.ceil(c.level / 2))) : 3
     return spellIndex(entries).spells.filter(spell => {
       const hasTargetOrArea = [spell.data.target, spell.data.targets, spell.data.area]

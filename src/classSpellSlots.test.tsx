@@ -2,9 +2,10 @@ import { Children, isValidElement, type ReactElement, type ReactNode } from 'rea
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
 import { animistApparitionSlots, classExtraSlots, junkomancerSpellOptions, junkomancerSpellSlots, classRepertoireRows, classSpellcasting, classSpellSlots, eligibleFeats, focusSpells, knowsSpell,
-  languageAllowance } from './builder'
+  languageAllowance, loanerSpellIsSlot } from './builder'
 import { AnimistApparitionSpells, SpellsSection } from './SpellsSection'
 import { SearchableSelect } from './SearchableSelect'
+import { FeatSlots } from './FeatSlots'
 import { homebrewCharacterOptions } from './supplemental'
 import { featSpellOptions, grantedFeatSpells } from './featSpells'
 import { mapAonHit } from './aon'
@@ -623,4 +624,39 @@ it('turns Loaner Spell into an extra slot of up to 3rd rank for a multiclass cas
     feat('Basic Cleric Spellcasting', 'archetype:4:0'), { name: 'Loaner Spell', type: 'Class Feat', level: 8, slot: 'class:8:0' }] }
   expect(classSpellSlots(c)).toEqual({ 0: 2, 1: 1, 2: 1, 3: 2 })
   expect(classSpellSlots({ ...c, feats: c.feats.slice(0, 2) })).toEqual({ 0: 2, 1: 1, 2: 1, 3: 1 })
+  expect(classSpellSlots({ ...c, level: 18, feats: [...c.feats, feat('Expert Cleric Spellcasting', 'archetype:12:0')] })?.[3]).toBe(2)
+})
+
+it.each([1, 2, 3])('adds Loaner Spell to the highest available manual dedication slot up to rank %i', highest => {
+  const c: Character = { ...base, className: 'Rogue', level: 12, feats: [
+    { name: 'Druid Dedication', type: 'Archetype Feat', level: 2 },
+    { name: 'Basic Druid Spellcasting', type: 'Archetype Feat', level: 4 },
+    { name: 'Loaner Spell', type: 'Class Feat', level: 8, slot: 'class:8:0', choice: 'Old choice' },
+  ], spellcasting: { ability: 'wis', tradition: 'Primal', rank: 1, slots: { [highest]: 1, 4: 1 } } }
+  const entries: ContentEntry[] = [
+    { ...baseEntry('Rogue'), kind: 'class' },
+    { ...baseEntry('Druid'), kind: 'class', data: { tradition: 'Primal' } },
+    { ...baseEntry('Loaner Spell'), kind: 'feat', level: 8, traits: ['Rogue'] },
+    { ...baseEntry('Old choice'), kind: 'spell', level: 1, data: { tradition: 'Primal', target: '1 creature' } },
+  ]
+  const markup = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
+  expect(markup).toContain(`aria-label="Spell Rank ${highest} slot 2"`)
+  expect(markup).not.toContain('aria-label="Loaner Spell"')
+  expect(markup).not.toContain('Loaner Spell · Spell Rank')
+  const feats = renderToStaticMarkup(<FeatSlots c={c} entries={entries} save={() => {}} categories={['class']} title="Class Feats" />)
+  expect(feats).not.toContain('Loaner Spell (Old choice)')
+  expect(feats).not.toContain('aria-label="Loaner Spell spell"')
+  expect(featSpellOptions(c, entries, c.feats[2])).toBeUndefined()
+  expect(c.spellcasting?.slots[highest]).toBe(1)
+})
+
+it('keeps the normal Loaner Spell choice until dedication spell slots exist', () => {
+  const c: Character = { ...base, className: 'Rogue', level: 8, feats: [
+    { name: 'Druid Dedication', type: 'Archetype Feat', level: 2 },
+    { name: 'Basic Druid Spellcasting', type: 'Archetype Feat', level: 10 },
+    { name: 'Loaner Spell', type: 'Class Feat', level: 8 },
+  ], spellcasting: { ability: 'wis', tradition: 'Primal', rank: 1, slots: { 0: 2, 1: 1 } } }
+  expect(loanerSpellIsSlot(c)).toBe(false)
+  expect(loanerSpellIsSlot({ ...c, feats: c.feats.map(feat => feat.name === 'Basic Druid Spellcasting' ? { ...feat, level: 4 } : feat),
+    spellcasting: { ...c.spellcasting!, slots: { 0: 2, 3: 0 } } })).toBe(false)
 })
