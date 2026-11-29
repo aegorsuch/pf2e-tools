@@ -3915,7 +3915,7 @@ export function magneticLevitatorsActive(c: Character, entries: ContentEntry[]) 
 export function armorUpgradeSlots(entry?: ContentEntry) {
   if (!entry) return 0
   const family = armorUpgradeFamily(entry.name)
-  if (entry.systems.includes('sf2e') && ['Stormbreaker Armor', 'Clandestine Suit', 'Carvesong'].includes(family)
+  if (entry.systems.includes('sf2e') && ['Stormbreaker Armor', 'Clandestine Suit', 'Carvesong', 'Mageplate'].includes(family)
     && (entry.data.armor_grade === 'Paragon' || /^Paragon /i.test(entry.name))) return 4
   const additionalSlots = entry.systems.includes('sf2e') && (family === "Drifter's Jacket" || family === 'Retrieval Harness') ? 1 : 0
   const slots = Number(entry.data.upgrade_slots)
