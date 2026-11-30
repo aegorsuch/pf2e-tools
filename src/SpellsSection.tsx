@@ -16,7 +16,7 @@ import { SearchableSelect } from './SearchableSelect'
 import { featSpellOptions } from './featSpells'
 import { MAGIC_TRADITIONS, minorMagicOptions } from './minorMagic'
 import { canChangeUntamedForm, untamedFormOptions, untamedFormRanks } from './builder'
-import { animistApparitionSlots, avengerClericSpellSlots, loanerSpellIsSlot, manualLoanerSlotRank, manualSpellcastingDedication, minorMagicInheritedTradition, minorMagicSpells, avengerEldritchCastingClass, classDifficultyClass, classExtraSlots, isSpontaneousClass, classRepertoireRows, classSpellSlots, conditionPenalty, druidSpellList, witchSpellList, giantWeaponClumsy, innateSpellAbility, knownSpellNames, selectedGrantedSpellNames, necromancerDirge, necromancerDirgeLearnChecker, necromancerGrantedDirgeSpells, necromancerSpellList, spellDifficultyClass, spellName, wizardArchetypeSpellbookChoices, wizardCurriculum, wizardSchool, wizardSchoolBookSpells, type Ability } from './builder'
+import { animistApparitionSlots, embodimentOfBattlePenalty, avengerClericSpellSlots, loanerSpellIsSlot, manualLoanerSlotRank, manualSpellcastingDedication, minorMagicInheritedTradition, minorMagicSpells, avengerEldritchCastingClass, classDifficultyClass, classExtraSlots, isSpontaneousClass, classRepertoireRows, classSpellSlots, conditionPenalty, druidSpellList, witchSpellList, giantWeaponClumsy, innateSpellAbility, knownSpellNames, selectedGrantedSpellNames, necromancerDirge, necromancerDirgeLearnChecker, necromancerGrantedDirgeSpells, necromancerSpellList, spellDifficultyClass, spellName, wizardArchetypeSpellbookChoices, wizardCurriculum, wizardSchool, wizardSchoolBookSpells, type Ability } from './builder'
 import { hasDivineIntercession } from './divineIntercessions'
 import { SourceNote } from './Info'
 import { itemSpells, itemSpellUses, itemSpellUsesChange, type ItemSpell } from './itemSpells'
@@ -40,7 +40,7 @@ import { FORCE_FIELD_PGA_RESISTANCE_TYPES, TECHNOMANCER_LANGUAGE_RULES } from '.
 const RANK_NAMES = ['Untrained', 'Trained', 'Expert', 'Master', 'Legendary']
 const INNER_UPHEAVAL_TYPES = ['force', 'spirit', 'vitality', 'void'] as const
 const ELEMENTAL_FIST_TYPES = ['air', 'earth', 'fire', 'metal', 'water', 'wood'] as const
-const AUTOMATED_SPELL_EFFECTS = ['Athletic Rush', 'Bless', 'Clinging Shadows Stance', 'Qi Form', 'Wild Winds Stance', 'Devouring Dark Form', 'Crown of Prophets', 'River Carving Mountains', 'Bonding Charge', 'Cairn Form', 'Eat Fire', 'Enduring Might', 'Fly', 'Force-FieldPGA', 'Gravity Weapon', 'Imitate Fauna', 'Inner Upheaval', 'Keen Smell', 'Magnetic Tuning', 'Magic Hide', 'Mountain Resilience', 'Mystic Armor', 'Oaken Resilience', 'Rallying Anthem', 'Repair Protocols', 'Resist Energy', "Silver's Refrain", 'Skyfire Wings', 'Stormwind Flight', 'Supercharge Armor', 'Summon Celestial', 'Tailwind', 'Wind Jump', 'Triple Time']
+const AUTOMATED_SPELL_EFFECTS = ['Athletic Rush', 'Bless', 'Clinging Shadows Stance', 'Qi Form', 'Wild Winds Stance', 'Devouring Dark Form', 'Traveling Workshop', 'Wish Market', 'Embodiment of Battle', 'Crown of Prophets', 'River Carving Mountains', 'Bonding Charge', 'Cairn Form', 'Eat Fire', 'Enduring Might', 'Fly', 'Force-FieldPGA', 'Gravity Weapon', 'Imitate Fauna', 'Inner Upheaval', 'Keen Smell', 'Magnetic Tuning', 'Magic Hide', 'Mountain Resilience', 'Mystic Armor', 'Oaken Resilience', 'Rallying Anthem', 'Repair Protocols', 'Resist Energy', "Silver's Refrain", 'Skyfire Wings', 'Stormwind Flight', 'Supercharge Armor', 'Summon Celestial', 'Tailwind', 'Wind Jump', 'Triple Time']
 const STATUS_TRACKED_SPELL_EFFECTS = [...AUTOMATED_SPELL_EFFECTS, 'Animal Feature', 'Canopy Crawler', 'Heroism', 'Marvelous Mount', 'Speak with Plants', 'Warning Stripes']
 const SLOT_INCREASE_FEATS = ['Cantrip Expansion', 'Arcane Breadth', 'Divine Breadth', 'Perfect Encore', 'Deep Lore',
   'Faceless Trickster', "Archwizard's Might", 'Bloodline Perfection', 'Maker of Miracles', 'Mind over Matter',
@@ -2217,6 +2217,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
   const unresolved = unresolvedFeatSpells(c, entries)
   const spellRank = Math.max(casting?.rank ?? 0, innate.some(grant => grant.rule.kind === 'innate') ? c.level >= 12 ? 2 : 1 : 0)
   const spellPenalty = (ability: Ability) => Math.max(conditionPenalty(c, ability), ability === 'dex' ? giantWeaponClumsy(c, entries) : 0)
+    + embodimentOfBattlePenalty(c, entries)
   const grantDetails = (grant: typeof featSpells[number]) => {
     const ability = grant.rule.kind === 'innate' ? innateSpellAbility(c, grant.rule.ability) : grant.rule.ability ?? casting?.ability
     const proficiency = grant.rule.kind === 'innate' ? spellRank : casting?.rank ?? 1

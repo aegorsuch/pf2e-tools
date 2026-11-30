@@ -3312,11 +3312,21 @@ export function classSpellcasting(c: Character, entries: ContentEntry[]) {
   return { traditions, rank, ability: CASTING_ABILITY[c.className ?? ''] as Ability | undefined }
 }
 
+export function embodimentOfBattleBonus(c: Character, entries: ContentEntry[]) {
+  if (!c.systems.includes('pf2e') || !isSpellActive(c, entries, 'Embodiment of Battle')) return 0
+  const rank = Math.ceil(c.level / 2)
+  return rank >= 7 ? 3 : rank >= 4 ? 2 : 1
+}
+
+export const embodimentOfBattlePenalty = (c: Character, entries: ContentEntry[]) =>
+  c.systems.includes('pf2e') && isSpellActive(c, entries, 'Embodiment of Battle') ? 2 : 0
+
 export function spellDifficultyClass(c: Character, entries: ContentEntry[]) {
   const casting = classSpellcasting(c, entries)
   const ability = casting?.ability ?? c.spellcasting?.ability
   return casting && ability ? 10 + abilityMod(c.abilities[ability]) + proficiencyBonus(casting.rank, c.level)
-    - Math.max(conditionPenalty(c, ability), ability === 'dex' ? giantWeaponClumsy(c, entries) : 0) : undefined
+    - Math.max(conditionPenalty(c, ability), ability === 'dex' ? giantWeaponClumsy(c, entries) : 0)
+    - embodimentOfBattlePenalty(c, entries) : undefined
 }
 
 export function spellDCText(c: Character, entries: ContentEntry[], text: string) {
@@ -10596,7 +10606,9 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   const formAttackPenalty = conditionPenalty(c, form?.source === 'Naknight Form' && form.name === 'Metal' || ranged ? 'dex' : 'str')
   const untamedBonus = form?.source === 'Untamed Form' && ownUnarmed > form.attack ? 2 : 0
   const innerBonus = innerUpheaval ? formAttack && untamedBonus && ownUnarmed + untamedBonus > form!.attack + divineAttackBonus ? 0 : 1 : 0
-  const attack: number = (formAttack && form ? Math.max(form.attack + divineAttackBonus, ownUnarmed + untamedBonus) + desperateWrath - formAttackPenalty : ownAttack) + innerBonus
+  const battleBonus = embodimentOfBattleBonus(c, entries)
+  const battleExtra = Math.max(0, battleBonus - innerBonus)
+  const attack: number = (formAttack && form ? Math.max(form.attack + divineAttackBonus, ownUnarmed + untamedBonus) + desperateWrath - formAttackPenalty : ownAttack) + innerBonus + battleExtra
   const photonCrystal = isSolarianCrystalWeapon(w) && (c.solarianAttunement ?? 'Graviton') === 'Photon'
     ? upgrades.filter(upgrade => /^photon(?:\s*\(|$)/i.test(upgrade.name)).sort((a, b) => b.level - a.level)[0] : undefined
   const gravitonCrystal = isSolarianCrystalWeapon(w) && (c.solarianAttunement ?? 'Graviton') === 'Graviton'
@@ -10612,6 +10624,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     rageDamage,
     areaAttacks,
     additionalDamage: [...supportDamage,
+      ...(battleBonus ? [{ source: 'Embodiment of Battle (status)', value: `${battleBonus}`, note: '' }] : []),
       ...(innerUpheaval ? [{ source: 'Inner Upheaval',
         value: `${1 + Math.floor((Math.ceil(c.level / 2) - 1) / 4)}d6 ${innerDamageType}`,
         note: 'Applies only to the unarmed Strike or Flurry of Blows made as part of casting Inner Upheaval.' }] : []),
@@ -10752,12 +10765,14 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
         ...(untamedBonus && ownUnarmed + untamedBonus > form.attack + divineAttackBonus
           ? [{ label: 'Untamed Form (status)', value: untamedBonus }] : []),
         ...(innerBonus ? [{ label: 'Inner Upheaval (status)', value: innerBonus }] : []),
+        ...(battleExtra ? [{ label: 'Embodiment of Battle (status)', value: battleExtra }] : []),
       ] : [
         { label: ABILITY_LABEL[ability], value: mod, ...(deviseAStratagem ? { note: 'Devise a Stratagem' } : {}) },
         { label: 'Proficiency', value: prof, note: `${RANKS[rank]} (${proficiencySources.join(', ')})` },
         { label: 'Effective weapon potency (item)', value: w.potency },
         ...(divineAttackBonus ? [{ label: 'Iomedae (Major Boon) (status)', value: divineAttackBonus }] : []),
         ...(innerBonus ? [{ label: 'Inner Upheaval (status)', value: innerBonus }] : []),
+        ...(battleExtra ? [{ label: 'Embodiment of Battle (status)', value: battleExtra }] : []),
         ...(desperateWrath ? [{ label: 'Desperate Wrath (circumstance)', value: desperateWrath }] : []),
         ...(attackPenalty ? [{ label: clumsy >= conditionPenalty(c, ability)
           ? `${giantClumsySource(c, entries)}: clumsy (status)`

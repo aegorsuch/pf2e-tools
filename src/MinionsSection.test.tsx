@@ -2741,6 +2741,21 @@ it('grants apparition vessel spell attacks and speed only while active', async (
   expect(land(active) - land(c)).toBe(10)
 })
 
+it('applies Embodiment of Battle status bonuses and spell penalty only while active', async () => {
+  const { weaponAttack, embodimentOfBattlePenalty } = await import('./builder')
+  const c: Character = { id: 'ms', name: 'Test', systems: ['pf2e'], level: 8, ancestry: 'Human', className: 'Animist',
+    abilities: { str: 14, dex: 10, con: 10, int: 10, wis: 16, cha: 10 }, feats: [],
+    spells: [{ name: 'Embodiment of Battle', rank: 4, cantrip: false }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const active = { ...c, activeSpells: ['Embodiment of Battle'] }
+  const fist = ownedWeapons(c, [])[0]
+  const attack = (x: Character) => weaponAttack(x, [], fist)
+  expect(attack(active).attack - attack(c).attack).toBe(2)
+  expect(attack(active).additionalDamage.some(part => part.source.startsWith('Embodiment of Battle'))).toBe(true)
+  expect(embodimentOfBattlePenalty(c, [])).toBe(0)
+  expect(embodimentOfBattlePenalty(active, [])).toBe(2)
+})
+
 it('grants stance attacks and Qi Form flight only while their spells are active', async () => {
   const c: Character = { id: 'ms', name: 'Test', systems: ['pf2e'], level: 10, ancestry: 'Human',
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],

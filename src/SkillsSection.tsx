@@ -312,6 +312,8 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
   const ranks = temporaryTrainings.reduce((result, training) => training.skill
     ? { ...result, [training.skill]: Math.max(result[training.skill] ?? 0, training.rank) } : result, { ...permanentRanks })
   if (nomadLore) ranks[nomadLore] = Math.max(ranks[nomadLore] ?? 0, 1)
+  if (c.systems.includes('pf2e') && isSpellActive(c, entries, 'Traveling Workshop'))
+    for (const skill of ['Crafting', 'Thievery']) ranks[skill] = Math.max(ranks[skill] ?? 0, 1)
   const trainedLores = trainedFeatLores(c, entries)
   const lores = editingSkills ? [...new Set([...c.lores.map((l) => l.name), ...(nomadLore ? [nomadLore] : []), ...featLores(c, entries), ...trainedLores.map(grant => grant.name), ...deityGrantedLores(c), ...autoClassSkills(c, entries).filter((s) => / lore$/i.test(s)), ...activeFeatsNamed(c, "Officer's Medical Training").flatMap(feat => feat.choice && /.+\s+lore$/i.test(feat.choice) && (ranks[feat.choice] ?? 0) > 0 ? [feat.choice] : []), ...backgroundSkills(bg, c).filter((s) => /lore$/i.test(s)), ...extraBackgroundSkills.filter(s => /lore$/i.test(s))])] : []
   const picks = c.skillPicks ?? []
@@ -547,7 +549,8 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     const athleticRush = s.name === 'Athletics' && isSpellActive(c, entries, 'Athletic Rush')
     const ferocious = s.name === 'Athletics' && form?.source === 'Untamed Form' && !!activeFeatsNamed(c, 'Ferocious Shape').length
     const meyelsMelody = s.name === 'Performance' && activeFeatsNamed(c, "Meyel's Melody").length > 0
-    const status = athleticRush ? 2 : ferocious ? 1 : s.name === 'Deception' && isSpellActive(c, entries, 'Imitate Fauna') ? 4 : meyelsMelody ? 2 : 0
+    const wishMarket = s.kind === 'perception' && c.systems.includes('pf2e') && isSpellActive(c, entries, 'Wish Market')
+    const status = wishMarket ? 1 : athleticRush ? 2 : ferocious ? 1 : s.name === 'Deception' && isSpellActive(c, entries, 'Imitate Fauna') ? 4 : meyelsMelody ? 2 : 0
     const modification = s.name === 'Athletics' ? 'Muscular Exoskeleton' : s.name === 'Stealth' ? 'Subtle Dampeners' : ''
     const armorSkill = modification && armorOverdriveActive(c) && wornArmor(c, entries)?.id === INVENTOR_ARMOR_ID
       && armorModifications(c).some(mod => mod.name === modification)
@@ -606,8 +609,8 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
           {formSkill !== undefined && (pest && s.name === 'Athletics' || formSkill > ownTotal)
           && <SourceNote source={form?.source ?? ''} note={`${s.name} ${signed(formSkill)}${pest && s.name === 'Athletics' ? '.' : ' unless your own modifier is higher.'}`} />}{!!armorPenalty
           && <SourceNote inlineSource={false} source="Armor check penalty" note={`${armorPenalty} to Strength and Dexterity skill checks and DCs, except actions with the attack trait.`} />}{!!status
-          && <SourceNote inlineSource={false} source={athleticRush ? 'Athletic Rush' : ferocious ? 'Ferocious Shape' : meyelsMelody ? "Meyel's Melody" : 'Imitate Fauna'}
-            note={athleticRush ? '+2 status bonus to Athletics checks.' : ferocious ? '+1 status bonus to Athletics checks.'
+          && <SourceNote inlineSource={false} source={wishMarket ? 'Wish Market' : athleticRush ? 'Athletic Rush' : ferocious ? 'Ferocious Shape' : meyelsMelody ? "Meyel's Melody" : 'Imitate Fauna'}
+            note={wishMarket ? '+1 status bonus to Perception checks.' : athleticRush ? '+2 status bonus to Athletics checks.' : ferocious ? '+1 status bonus to Athletics checks.'
               : meyelsMelody ? '+2 status bonus to Performance checks.' : '+4 status bonus when using Impersonate as an animal.'} />}
           {circumstance?.source === 'Hellknight Preferment' && <SourceNote source={circumstance.source}
             note={`+${circumstance.value} circumstance bonus to Intimidation while wearing Hellknight armor.`} />}
