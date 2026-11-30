@@ -52,6 +52,12 @@ it('shows a clickable weapon group even when the weapon has no traits', () => {
   }
 })
 
+it('retains the attack breakdown for ordinary weapons', () => {
+  const markup = renderToStaticMarkup(<WeaponList c={character([])} entries={[weapon]} save={() => {}} />)
+  expect(markup).toContain('class="gear-stats"')
+  expect(markup).toContain('<small>Proficiency</small>')
+})
+
 it('does not offer weapon materials for a spraysling', () => {
   const spraysling = { ...weapon, name: 'Spraysling' }
   const c = { ...character([]), weapons: [{ id: 'w', name: 'Spraysling', potency: 0, striking: 0, runes: [] }] }

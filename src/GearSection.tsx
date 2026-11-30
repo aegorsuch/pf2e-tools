@@ -1768,7 +1768,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               </select>
             </label>}
             {a.entry && !grantedClanWeapon && <GearAccess c={c} entries={entries} entry={a.entry} save={save} />}
-            {attackSummaries.map(summary => <div key={summary.form ?? 'weapon'} className="col">
+            {!forms.length && attackSummaries.map(summary => <div key={summary.form ?? 'weapon'} className="col">
               {summary.form && <strong>{summary.form}</strong>}
               <div className="gear-stats">
                 <span><small>Attack</small><b><TotalBreakdown label={`${displayName} ${summary.form ? `${summary.form} ` : ''}attack`} breakdown={summary.attack.breakdown} signedTotal /></b></span>
@@ -1784,6 +1784,12 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               </div>
               {attackSummaries.length === 1 && <WeaponTraits attack={summary.attack} entries={entries} boost={boost} />}
             </div>)}
+            {!!forms.length && attackSummaries.filter(summary => summary.attack.areaAttacks.length > 0).map(summary =>
+              <div key={summary.form ?? 'weapon'} className="col">
+                {summary.form && <strong>{summary.form}</strong>}
+                {summary.attack.areaAttacks.map(area => <small key={area.name}>{area.name}: DC {area.dc} Reflex, {area.shape}
+                  <SourceNote source={summary.attack.entry?.id === OFFENSIVE_DEFENSE_WEAPON_ID ? 'Offensive Defense' : 'Suppressing Fire / Primary Target'} note={area.note} /></small>)}
+              </div>)}
             {!solarCrystals && !(upgradeWeapon && a.entry && !linkedSource) && <AttackUpgrades attack={a} />}
             {namedWeaponNotes}
             {!!crushing && <small>{`Critical hit: clumsy ${crushing} and enfeebled ${crushing} until the end of your next turn.`}</small>}

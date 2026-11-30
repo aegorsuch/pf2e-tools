@@ -2022,6 +2022,15 @@ it('shows both combination forms with shared runes, modifications, and active fo
   expect(html).toContain('Ranged (120 feet): Attack')
   expect(html).toContain('Hammer Gun Melee attack')
   expect(html).toContain('aria-label="Combination form: Hammer Gun"')
+  for (const form of ['Melee', 'Ranged'] as const) {
+    const formHtml = renderToStaticMarkup(<WeaponList c={{ ...character, weapons: [{ ...weapon, combinationForm: form }] }}
+      entries={entries} save={() => {}} />)
+    const card = formHtml.split('<details class="gear-card" aria-label="Hammer Gun"')[1]?.split('</details>')[0]
+    expect(card).toBeDefined()
+    expect(card).not.toContain('class="gear-stats"')
+    expect(card).not.toContain('<strong>Melee</strong>')
+    expect(card).not.toContain('<strong>Ranged</strong>')
+  }
   expect(html).not.toContain('>Combination form')
   expect(html).toContain('Extensible Weapon')
   expect(html).toContain('Omnirange Stabilizers')
