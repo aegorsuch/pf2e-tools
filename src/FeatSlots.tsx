@@ -239,13 +239,14 @@ function FeatVariantGroup({ summary, autoOpen, count, renderOptions }: {
   </details>
 }
 
-const FEAT_ACTION_CONTROLS = new Set(["Giant's Lunge", 'Desperate Wrath', 'Come and Get Me', "Giant's Stature", "Infused with Belkzen's Might", 'Heroic Defiance'])
+const FEAT_ACTION_CONTROLS = new Set(["Giant's Lunge", 'Desperate Wrath', 'Come and Get Me', "Giant's Stature", "Infused with Belkzen's Might", 'Heroic Defiance', 'Torch Goblin'])
 const FEAT_ACTION_TITLES: Record<string, string> = {
   "Giant's Lunge": 'Melee reach becomes at least 10 feet until Rage ends.',
   'Desperate Wrath': 'Activate when your turn starts at half HP or less; ends above half HP or when Rage ends.',
   'Come and Get Me': 'While active, you are off-guard and attacks against you gain +2 circumstance damage.',
   "Infused with Belkzen's Might": 'Expend one use of Living History; lasts until the end of your next turn.',
   'Heroic Defiance': 'Activate when you gain doomed; lasts 1 minute. Once per 10 minutes.',
+  'Torch Goblin': 'Active while taking persistent fire damage. Roll the recovery flat check each round.',
 }
 
 function FeatActionControls({ c, entries, save, entry }: SectionProps & { entry?: ContentEntry }) {
@@ -279,7 +280,7 @@ function FeatActionControls({ c, entries, save, entry }: SectionProps & { entry?
         </select>
       </label> : <label title={FEAT_ACTION_TITLES[name]}>
         <input type="checkbox" aria-label={`${name} active`} checked={isFeatEffectActive(c, name)}
-          disabled={name !== "Infused with Belkzen's Might" && name !== 'Heroic Defiance' && !c.raging && !isFeatEffectActive(c, name)}
+          disabled={name !== "Infused with Belkzen's Might" && name !== 'Heroic Defiance' && name !== 'Torch Goblin' && !c.raging && !isFeatEffectActive(c, name)}
           onChange={event => save(featEffectChange(c, name, event.target.checked))} /> {name} active
       </label>}
       <form method="dialog"><button autoFocus>Close</button></form>

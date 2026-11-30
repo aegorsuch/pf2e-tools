@@ -14,6 +14,8 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
     description: "Deity's Domain and Advanced Deity's Domain can be taken multiple times, each with a different domain." },
   { key: 'repeatableAncestralCantrip', label: 'Ancestral Cantrip: Repeatable',
     description: 'Take Ancestral Cantrip more than once when it offers different cantrips.' },
+  { key: 'torchGoblinScaldingSpit', label: 'Torch Goblin Grants Scalding Spit',
+    description: 'While Torch Goblin is active, gain Scalding Spit without selecting the feat.' },
   { key: 'singleAdditionalArms', label: 'Additional Arms: Once' },
   { key: 'singleAugmentedBody', label: 'Augmented Body: Once' },
   { key: 'singleDistantTelepath', label: 'Distant Telepath: Once' },

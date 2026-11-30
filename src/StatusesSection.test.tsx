@@ -45,6 +45,18 @@ function findSelect(node: ReactNode, label: string): ((event: { target: { value:
   return result
 }
 
+it('toggles Torch Goblin from statuses', () => {
+  let c: Character = { id: 'torch', name: 'Test', systems: ['pf2e'], level: 5,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Torch Goblin', type: 'Ancestry Feat', level: 5 }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  findToggle(StatusesContent({ c, entries: [], save }), 'Torch Goblin active')!({ target: { checked: true } })
+  expect(c.activeFeatEffects).toContain('Torch Goblin')
+  findToggle(StatusesContent({ c, entries: [], save }), 'Torch Goblin active')!({ target: { checked: false } })
+  expect(c.activeFeatEffects).not.toContain('Torch Goblin')
+})
+
 it('tracks Divine Strike use in statuses without changing other daily uses', () => {
   let c: Character = { id: 'divine-strike', name: 'Test', systems: ['pf2e'], level: 10,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },

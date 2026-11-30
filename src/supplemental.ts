@@ -539,6 +539,8 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
     ...rangerCopies,
     ...familiarFeatCopies,
     ...copiedClassFeats,
+    homebrewFeat('swordsgoblin', 'Swordsgoblin', 5, ['Goblin'],
+      'Your proficiency rank with the explosive dogslicer matches your highest weapon or unarmed attack proficiency rank.'),
     { ...homebrewFeat('solarian-paragons-guard', "Paragon's Guard", 12, ['Solarian', 'Stance'],
       'Requirements: You are wielding a shield. While in this stance, your shield remains raised.',
       { class: 'Solarian', actions: 'Single Action', requirements: 'You are wielding a shield.' }), systems: ['sf2e'] },

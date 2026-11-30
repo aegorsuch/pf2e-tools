@@ -484,6 +484,10 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
           onChange={event => save(featEffectChange(c, 'Heroic Defiance', event.target.checked))} /> Heroic Defiance</label>
       </ActiveSpellActions>}
     </> }] : []),
+    ...(c.systems.includes('pf2e') && activeFeatsNamed(c, 'Torch Goblin').length ? [{ name: 'Torch Goblin', element:
+      <label><input type="checkbox" aria-label="Torch Goblin active" checked={isFeatEffectActive(c, 'Torch Goblin')}
+        onChange={event => save(featEffectChange(c, 'Torch Goblin', event.target.checked))} /> Torch Goblin</label>,
+    }] : []),
     ...(c.systems.includes('sf2e') && activeFeatsNamed(c, 'Cloud Array').length ? [{ name: 'Cloud Array', element: <>
       <input type="checkbox" aria-label="Cloud Array status" checked={isFeatEffectActive(c, 'Cloud Array')}
         onChange={event => save(featEffectChange(c, 'Cloud Array', event.target.checked))} />{' '}

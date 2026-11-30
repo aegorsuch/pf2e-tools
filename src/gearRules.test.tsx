@@ -31,6 +31,72 @@ const base: Character = {
   feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
 
+it('toggles Torch Goblin fire damage and its granted boiling spit', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['Torch Goblin', 'Scalding Spit'].includes(String(hit._source?.name))), 'pf2e')
+  const c: Character = { ...base, level: 9, feats: [{ name: 'Torch Goblin', type: 'Ancestry Feat', level: 5 }] }
+  const active = { ...c, activeFeatEffects: ['Torch Goblin'] }
+  const fist: OwnedWeapon = { id: 'supplemental:fist', name: 'Fist', potency: 0, striking: 1, runes: [] }
+  expect(ownedWeapons(c, entries).some(weapon => weapon.name === 'Boiling Spit')).toBe(false)
+  const spit = ownedWeapons(active, entries).find(weapon => weapon.name === 'Boiling Spit')!
+  expect(spit).toBeDefined()
+  expect(weaponAttack(active, entries, spit)).toMatchObject({ damage: expect.stringContaining('fire'), range: 30 })
+  expect(weaponAttack(active, entries, spit).additionalDamage.some(item => item.source === 'Torch Goblin')).toBe(false)
+  expect(weaponAttack(active, entries, fist).additionalDamage).toContainEqual(
+    expect.objectContaining({ source: 'Torch Goblin', value: '2 fire', note: expect.stringContaining('adjacent') }))
+  expect(weaponAttack(c, entries, fist).additionalDamage.some(item => item.source === 'Torch Goblin')).toBe(false)
+  const settings = getSettings()
+  try {
+    updateSettings({ torchGoblinScaldingSpit: false })
+    expect(ownedWeapons(active, entries).some(weapon => weapon.name === 'Boiling Spit')).toBe(false)
+    const selected = { ...active, feats: [...active.feats, { name: 'Scalding Spit', type: 'Ancestry Feat', level: 9 }] }
+    expect(ownedWeapons(selected, entries).some(weapon => weapon.name === 'Boiling Spit')).toBe(true)
+  } finally { updateSettings(settings) }
+})
+
+it('scales both explosive dogslicer modes and Swordsgoblin proficiency', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const entries = mapAonHits(hits.filter(hit => /^Explosive Dogslicer/.test(String(hit._source?.name))), 'pf2e')
+  const weapon = entries.find(entry => entry.name === 'Explosive Dogslicer (Ranged)')!
+  const owned: OwnedWeapon = { id: weapon.id, name: weapon.name, potency: 0, striking: 0, runes: [] }
+  const c: Character = { ...base, level: 20, className: 'Gunslinger', ancestry: 'Goblin',
+    feats: [{ name: 'Swordsgoblin', type: 'Ancestry Feat', level: 5 }] }
+  for (const form of ['Melee', 'Ranged'] as const) {
+    const w = { ...owned, combinationForm: form }
+    expect(effectiveWeapon(c, entries, w)).toMatchObject({
+      material: 'Orichalcum', runes: ['Flaming (Greater)', 'Ashen (Greater)', 'Grievous', 'Impossible'],
+    })
+    expect(weaponAttack(c, entries, w).rank).toBe(4)
+    expect(weaponAttack({ ...c, level: 4 }, entries, w).rank).not.toBe(4)
+  }
+  expect(effectiveWeapon({ ...c, level: 9 }, entries, owned).runes).toEqual(['Flaming', 'Ashen'])
+  expect(effectiveWeapon({ ...c, level: 10 }, entries, owned).runes).toEqual(['Flaming', 'Ashen', 'Grievous'])
+  expect(homebrewCharacterOptions(entries).find(entry => entry.name === 'Swordsgoblin'))
+    .toMatchObject({ level: 5, traits: ['Goblin'] })
+})
+
+it.each([
+  ['Slashing Claws', '1d4 slashing', ['Agile', 'Finesse', 'Unarmed']],
+  ['Deadly Slashing Claws', '1d6 slashing', ['Agile', 'Finesse', 'Deadly d8', 'Unarmed']],
+  ['Sharpened Canines', '1d6 piercing', ['Unarmed']],
+  ['Bleeding Canines', '1d8 piercing', ['Unarmed']],
+])('grants the attack from implanted %s', (name, damage, traits) => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const entries = mapAonHits(hits.filter(hit => hit._source?.name === name), 'pf2e')
+  const c: Character = { ...base, level: 1, equipment: [{ name, qty: 1, group: 'Grafts' }] }
+  const attack = ownedWeapons(c, entries).find(weapon => weapon.id.startsWith('pf2e:graft:'))!
+  expect(attack).toBeDefined()
+  expect(weaponEntry(entries, attack.name, attack.id)).toMatchObject({
+    traits, data: expect.objectContaining({ damage, weapon_category: 'Unarmed', weapon_group: 'Brawling' }),
+  })
+  expect(isLockedWeapon(c, attack.name, entries, attack.id)).toBe(true)
+  expect(investedItemCount(c, entries)).toBe(1)
+  expect(ownedWeapons({ ...c, equipment: [], weapons: [attack] }, entries).some(item => item.id === attack.id)).toBe(false)
+  const extra = weaponAttack(c, entries, attack).additionalDamage.find(item => item.source === 'Bleeding Canines')
+  if (name === 'Bleeding Canines') expect(extra).toEqual(expect.objectContaining({ value: '1 persistent bleed (critical hit)' }))
+  else expect(extra).toBeUndefined()
+})
+
 it.each([
   ['Claw', '1d4 slashing', ['Agile', 'Finesse', 'Unarmed', 'Versatile P']],
   ['Hoof', '1d6 bludgeoning', ['Finesse', 'Unarmed']],

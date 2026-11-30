@@ -1836,6 +1836,44 @@ it('prevents duplicate Domain Initiate domain choices', () => {
 })
 
 describe('official passive feat mechanics', () => {
+  it('offers Chosen of Lamashtu variants and applies the selected additional Goblin heritage', () => {
+    const goblin = entry('ancestry', 'Goblin', { hp: 6 })
+    const charhide = entry('heritage', 'Charhide Goblin', { ancestry: 'Goblin', resistances: 'fire=half' })
+    const snow = entry('heritage', 'Snow Goblin', { ancestry: 'Goblin', resistances: 'cold=half' })
+    const tailed = entry('heritage', 'Tailed Goblin', { ancestry: 'Goblin', grants_heritage_feats: 'Combat Climber' })
+    const unbreakable = entry('heritage', 'Unbreakable Goblin', { ancestry: 'Goblin' })
+    const elf = entry('heritage', 'Arctic Elf', { ancestry: 'Elf' })
+    const catalog = [goblin, charhide, snow, tailed, unbreakable, elf]
+    const feat = { name: 'Chosen of Lamashtu', type: 'Ancestry Feat', level: 5, choice: 'Snow Goblin' }
+    const c: Character = { ...base, level: 5, systems: ['pf2e'], ancestry: 'Goblin', heritage: 'Charhide Goblin', feats: [feat] }
+    expect(featChoiceOptions(feat.name, c, catalog, '')).toEqual(['Snow Goblin', 'Tailed Goblin', 'Unbreakable Goblin'])
+    expect(characterHeritages(c, catalog).map(item => item.name)).toEqual(['Charhide Goblin', 'Snow Goblin'])
+    expect(resistances(c, catalog)).toEqual(expect.arrayContaining([
+      { damage: 'Fire', value: 2, source: 'Charhide Goblin' },
+      { damage: 'Cold', value: 2, source: 'Snow Goblin' },
+    ]))
+    expect(resistances({ ...c, level: 4 }, catalog).some(item => item.source === 'Snow Goblin')).toBe(false)
+    const tailedChoice = { ...c, feats: [{ ...feat, choice: 'Tailed Goblin' }] }
+    expect(automaticFeatGrants(tailedChoice, catalog)).toContainEqual({ name: 'Combat Climber', source: 'Tailed Goblin', level: 5 })
+    const tough = { ...c, feats: [{ ...feat, choice: 'Unbreakable Goblin' }] }
+    expect(maxHp(tough, catalog) - maxHp({ ...tough, feats: [] }, catalog)).toBe(4)
+    expect(characterHeritages({ ...c, feats: [{ ...feat, choice: 'Arctic Elf' }] }, catalog).map(item => item.name))
+      .toEqual(['Charhide Goblin'])
+  })
+
+  it('grants Vandal Thievery or an extra trained choice when already trained', () => {
+    const feat = { name: 'Vandal', type: 'Ancestry Feat', level: 5, slot: 'ancestry:5:0' }
+    const c: Character = { ...base, level: 5, systems: ['pf2e'], ancestry: 'Goblin', background: undefined, feats: [feat], skillPicks: [] }
+    expect(ranksAt(c, entries).Thievery).toBe(1)
+    expect(additionalSkillCount(c, entries)).toBe(additionalSkillCount({ ...c, feats: [] }, entries))
+    const background = entry('background', 'Criminal', { skill: 'Thievery' })
+    const trained = { ...c, background: background.name }
+    expect(ranksAt(trained, [...entries, background]).Thievery).toBe(1)
+    expect(additionalSkillCount(trained, [...entries, background]))
+      .toBe(additionalSkillCount({ ...trained, feats: [] }, [...entries, background]) + 1)
+    expect(ranksAt({ ...c, level: 4 }, entries).Thievery ?? 0).toBe(0)
+  })
+
   it('grants Vent Crawler Acrobatics or an extra trained choice when already trained', () => {
     const feat = { name: 'Vent Crawler', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0' }
     const c: Character = { ...base, systems: ['sf2e'], ancestry: 'Goblin', background: undefined, feats: [feat], skillPicks: [] }

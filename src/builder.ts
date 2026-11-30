@@ -38,7 +38,7 @@ import { boostingTheBasics } from './mechanicMods'
 import { adoptedAncestryText, featDisplayName, isStanceFeat } from './featChoices'
 import { equipmentDisplayName, equipmentGroupName, isKillersBelt, killersBeltGrade } from './equipmentGroups'
 import { divineAttackDamage, hasDivineIntercession, TORAG_BOON_FEAT_SLOT } from './divineIntercessions'
-import { characterHeritages, characterSize, elfAtavismOptions, isVersatileHeritage, wanderingHeartHeritages } from './heritages'
+import { characterHeritages, characterSize, chosenOfLamashtuHeritages, elfAtavismOptions, isVersatileHeritage, wanderingHeartHeritages } from './heritages'
 import { hasArcaneThesis, selectedArcaneThesis, versatileThesisOptions, VERSATILE_THESIS_FEAT } from './arcaneTheses'
 import { fatalMethodGrants, selectedFatalMethod } from './fatalMethods'
 import { ELEMENTAL_GAUNTLET_SOURCES, makeNamedWeaponEntries, namedWeaponBaseName, namedWeaponDamage, namedWeaponEnhancements, withNamedWeaponState } from './namedWeapons'
@@ -103,11 +103,9 @@ const LEVEL_HP_FEATS = ['Fey Skin', 'Golem Grafter Dedication', 'Gremlin Hide', 
   'Stonebound Dedication', 'Strength of Eight Legions', 'Thick Skin', 'Toughness']
 
 export function maxHp(c: Character, entries: ContentEntry[]) {
-  const heritage = c.heritage ? entries.find(entry => entry.kind === 'heritage' && entry.name === c.heritage
-    && !entry.deleted && entry.systems.some(system => c.systems.includes(system))) : undefined
-  const heritageHp = c.heritage
-    ? heritage?.data.hp !== undefined ? num(heritage.data.hp) : HERITAGE_HP[c.heritage]
-    : undefined
+  const heritageHp = characterHeritages(c, entries).map(heritage =>
+    heritage.data.hp !== undefined ? num(heritage.data.hp) : HERITAGE_HP[heritage.name])
+    .find(hp => hp !== undefined) ?? (c.heritage ? HERITAGE_HP[c.heritage] : undefined)
   const ancestry = c.ancestry === 'Orc' && c.heritage === 'Hold-Scarred Orc'
     ? 12 : heritageHp ?? num(byName(entries, 'ancestry', c.ancestry)?.data.hp)
   const cls = num(byName(entries, 'class', c.className)?.data.hp)
@@ -2888,6 +2886,8 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
   }
   if (name === 'Elf Atavism' || name === 'Elven Atavism') return elfAtavismOptions(c, entries)
     .filter(entry => !getSettings().disableAncientElfMultitalented || entry.name !== 'Ancient Elf')
+    .map(entry => entry.name).sort((a, b) => a.localeCompare(b))
+  if (name === 'Chosen of Lamashtu') return chosenOfLamashtuHeritages(c, entries)
     .map(entry => entry.name).sort((a, b) => a.localeCompare(b))
   if (name === 'Wandering Heart') return wanderingHeartHeritages(c, entries)
     .filter(entry => entry.name !== c.heritage).map(entry => entry.name).sort((a, b) => a.localeCompare(b))
@@ -5768,6 +5768,7 @@ const ANCESTRY_SKILL_ONLY_GRANTS: Record<string, string[]> = {
   'Pick On Someone My Size': ['Intimidation'],
   'Knowledge Of The Realm Before': ['Nature', 'Stealth'],
   'Vent Crawler': ['Acrobatics'],
+  'Vandal': ['Thievery'],
 }
 function ancestryLoreGrant(c: Character, entries: ContentEntry[], name: string) {
   if (ANCESTRY_LORE_GRANTS[name]) return ANCESTRY_LORE_GRANTS[name]
@@ -6060,6 +6061,9 @@ export function automaticFeatGrants(c: Character, entries: ContentEntry[]) {
 
 function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
   const grants: { name: string; source: string; level: number; choice?: string; choiceKey?: string; choiceIndex?: number }[] = []
+  if (c.systems.includes('pf2e') && getSettings().torchGoblinScaldingSpit && isFeatEffectActive(c, 'Torch Goblin')) {
+    grants.push({ name: 'Scalding Spit', source: 'Torch Goblin', level: c.level })
+  }
   if (c.systems.includes('pf2e') && c.background === 'Pathfinder Hopeful') {
     grants.push({ name: 'Additional Lore', choice: 'Pathfinder Society', source: c.background, level: 1 })
   }
@@ -6206,6 +6210,16 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
     for (const name of featNames) {
       if (!grants.some(grant => grant.name === name && grant.source === c.heritage)) {
         grants.push({ name, source: c.heritage, level: 1 })
+      }
+    }
+  }
+  const lamashtuFeat = c.systems.includes('pf2e') ? activeFeatsNamed(c, 'Chosen of Lamashtu')[0] : undefined
+  for (const heritage of characterHeritages(c, entries).filter(entry => entry.name === lamashtuFeat?.choice && entry.name !== c.heritage)) {
+    const featNames = typeof heritage.data.grants_heritage_feats === 'string'
+      ? heritage.data.grants_heritage_feats.split(';').filter(Boolean) : []
+    for (const name of featNames) {
+      if (!grants.some(grant => grant.name === name && grant.source === heritage.name)) {
+        grants.push({ name, source: heritage.name, level: featTakenLevel(lamashtuFeat!) })
       }
     }
   }
@@ -6850,11 +6864,15 @@ function weaponTraining(c: Character, entries: ContentEntry[], weapon: OwnedWeap
   const expertise = familiarity?.expertise || unconventional && activeFeatsNamed(c, 'Unconventional Expertise').length > 0
   const warriorLegendRank = isWarriorOfLegend(c) && isWarriorLegendWeapon(entry)
     ? c.level >= 19 ? 4 : c.level >= 13 ? 3 : 0 : 0
+  const swordsGoblinRank = c.systems.includes('pf2e') && activeFeatsNamed(c, 'Swordsgoblin').length
+    && /^Explosive Dogslicer(?: \((?:Melee|Ranged)\))?$/i.test(entry?.name ?? weapon.name)
+    ? Math.max(...Object.values(ranks), ['Fighter', 'Gunslinger'].includes(c.className ?? '')
+      ? c.level >= 13 ? 4 : c.level >= 5 ? 3 : 2 : 0) : 0
   const rank = Math.max(category === 'Unarmed' ? 1 : 0, ranks[category], familiarCategory ? ranks[familiarCategory] : 0,
     unconventionalCategory ? ranks[unconventionalCategory] : 0, innovationCategory ? ranks[innovationCategory] : 0,
     familiarity?.trained ? 1 : 0, expertise ? Math.max(...Object.values(baseWeaponRanks(c, entries))) : 0,
     advancedTraining ? c.level >= 11 ? 2 : 1 : 0, groupTraining ? ranks.Martial : 0, avengerRank, vindicatorRank, operativeRank, gunslingerFirearmRank, professionalRank,
-    warriorLegendRank, techFirmwareRank,
+    warriorLegendRank, techFirmwareRank, swordsGoblinRank,
     highestRank ? Math.max(...Object.values(ranks)) : 0)
   const proficiencySources = [
     { name: category, rank: Math.max(category === 'Unarmed' ? 1 : 0, ranks[category]) },
@@ -6871,6 +6889,7 @@ function weaponTraining(c: Character, entries: ContentEntry[], weapon: OwnedWeap
     ...(gunslingerFirearmRank ? [{ name: 'Gunslinger firearm and crossbow proficiency', rank: gunslingerFirearmRank }] : []),
     ...(professionalRank ? [{ name: 'Professional', rank: professionalRank }] : []),
     ...(warriorLegendRank ? [{ name: 'Warrior of Legend', rank: warriorLegendRank }] : []),
+    ...(swordsGoblinRank ? [{ name: 'Swordsgoblin', rank: swordsGoblinRank }] : []),
     ...(techFirmwareRank ? [{ name: 'DPS++ Firmware Enhancement', rank: techFirmwareRank }] : []),
     ...(highestRank ? [{ name: 'Cairn Form: highest weapon proficiency', rank: Math.max(...Object.values(ranks)) }] : []),
     ...(martialExperience ? [{ name: 'Martial Experience', rank: c.level >= 11 ? 1 : 0 }] : []),
@@ -7659,6 +7678,26 @@ const ysokiJaws: ContentEntry[] = [
 const shirrenJaws: ContentEntry = { ...FIST, id: 'sf2e:shirren:jaws', name: 'Jaws', systems: ['sf2e'],
   traits: ['Finesse', 'Unarmed'], description: 'Ancestral Unarmed Attack grants this jaws unarmed attack.',
   data: { ...FIST.data, damage: '1d6 piercing', url: 'https://2e.aonsrd.com/feats/2188-ancestral-unarmed-attack' } }
+const graftAttacks: ContentEntry[] = [
+  { ...FIST, id: 'pf2e:graft:slashing-claws', name: 'Claw (Slashing Claws)', systems: ['pf2e'],
+    traits: ['Agile', 'Finesse', 'Unarmed'], data: { ...FIST.data, damage: '1d4 slashing', graft: 'Slashing Claws' } },
+  { ...FIST, id: 'pf2e:graft:deadly-slashing-claws', name: 'Claw (Deadly Slashing Claws)', systems: ['pf2e'],
+    traits: ['Agile', 'Finesse', 'Deadly d8', 'Unarmed'], data: { ...FIST.data, damage: '1d6 slashing', graft: 'Deadly Slashing Claws' } },
+  { ...FIST, id: 'pf2e:graft:sharpened-canines', name: 'Jaws (Sharpened Canines)', systems: ['pf2e'],
+    traits: ['Unarmed'], data: { ...FIST.data, damage: '1d6 piercing', graft: 'Sharpened Canines' } },
+  { ...FIST, id: 'pf2e:graft:bleeding-canines', name: 'Jaws (Bleeding Canines)', systems: ['pf2e'],
+    traits: ['Unarmed'], data: { ...FIST.data, damage: '1d8 piercing', graft: 'Bleeding Canines' } },
+]
+const goblinJaws: ContentEntry = { ...shirrenJaws, id: 'sf2e:goblin:jaws',
+  data: { ...shirrenJaws.data, url: 'https://2e.aonsrd.com/feats/2246-ancestral-unarmed-attack' } }
+function hasGoblinJaws(c: Character, entries: ContentEntry[]) {
+  return c.systems.includes('sf2e') && activeFeatsNamed(c, 'Ancestral Unarmed Attack').some(feat => {
+    const source = selectedFeatEntry(c, entries, feat.name, feat.sourceId)
+    return (!feat.choice || /^jaws?$/i.test(feat.choice))
+      && (source?.traits.some(trait => trait.toLowerCase() === 'goblin')
+        || (!source || source.traits.some(trait => trait.toLowerCase() === 'ancestry')) && ancestryFeatTraits(c).includes('goblin'))
+  })
+}
 function hasShirrenJaws(c: Character, entries: ContentEntry[]) {
   return c.systems.includes('sf2e') && activeFeatsNamed(c, 'Ancestral Unarmed Attack').some(feat => {
     const source = selectedFeatEntry(c, entries, feat.name, feat.sourceId)
@@ -7987,7 +8026,7 @@ export function hasInvestedTrait(c: Character, entry?: ContentEntry) {
 export function investedEquipmentQuantity(c: Character, item: Character['equipment'][number], entry?: ContentEntry) {
   if (!hasInvestedTrait(c, entry)) return 0
   const group = equipmentGroupName(entry, item.name, item.group)
-  return group === 'Tattoos' || WORN_EQUIPMENT_GROUPS.some(worn => worn === group)
+  return group === 'Tattoos' || group === 'Grafts' || WORN_EQUIPMENT_GROUPS.some(worn => worn === group)
     ? Math.max(0, item.qty - (item.cheekQty ?? 0)) : 0
 }
 
@@ -8357,6 +8396,9 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
     .filter(weapon => weaponCategory(weaponEntry(entries, weapon.name, weapon.id)) === 'Unarmed')
   if (form) return form.attacks.map(entry => ({ id: entry.id, name: entry.name, potency: 0, striking: 0, runes: [] }))
   const heritageAttacks = grantedAttackEntries(entries).heritage
+  const activeGraftAttacks = c.systems.includes('pf2e') ? graftAttacks.filter(attack =>
+    c.equipment.some(item => item.name === attack.data.graft && item.qty - (item.cheekQty ?? 0) > 0)
+    && entries.some(entry => entry.kind === 'item' && entry.name === attack.data.graft && !entry.deleted && entry.systems.includes('pf2e'))) : []
   const selectedHeritages = new Set(characterHeritages(c, entries).map(heritage => heritage.name))
   const solarian = c.className === 'Solarian'
   const dedication = activeFeatsNamed(c, 'Solarian Dedication').length > 0
@@ -8369,7 +8411,11 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
     && (!SOLARIAN_CRYSTAL_WEAPON_IDS.includes(weapon.id) || activeSolarian
       && (weapon.id !== 'sf2e:solarian:twin-weapon' || solarian && activeFeatsNamed(c, 'Twin Weapons').length > 0)
       && (weapon.id !== solarianFlare.id || solarian || activeFeatsNamed(c, 'Solar Flare').length > 0))
-    && !isDuplicateVeskAttack(c, entries, weapon) && !heritageAttacks.some(entry => entry.id === weapon.id))]
+    && !isDuplicateVeskAttack(c, entries, weapon) && !heritageAttacks.some(entry => entry.id === weapon.id)
+    && !graftAttacks.some(entry => entry.id === weapon.id))]
+  for (const entry of activeGraftAttacks) {
+    weapons.push({ id: entry.id, name: entry.name, potency: 0, striking: 0, runes: [] })
+  }
   for (const entry of heritageAttacks.filter(entry => selectedHeritages.has(String(entry.data.granted_by_heritage))
     && entry.systems.some(system => c.systems.includes(system)))) {
     if (!weapons.some(weapon => weapon.id === entry.id)) {
@@ -8383,13 +8429,17 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
   for (const entry of featAttacks) {
     if (legacyTusksJaws.has(entry.id) || importedNephilimAttacks.has(entry.id) || !entry.systems.some(system => c.systems.includes(system))) continue
     const featName = String(entry.data.granted_by_feat)
+    const torchSpit = featName === 'Scalding Spit' && c.systems.includes('pf2e')
+      && entries.some(feat => feat.kind === 'feat' && feat.name === featName
+        && feat.traits.some(trait => trait.toLowerCase() === 'goblin') && entry.id.startsWith(`${feat.id}:attack:`))
+    if (torchSpit && !isFeatEffectActive(c, 'Torch Goblin')) continue
     if (featName === 'Iruxi Armaments') continue
     const selectedFeat = activeFeatsNamed(c, featName).find(feat =>
       !entry.data.granted_by_feat_choice
       || !feat.choice
       || feat.choice.toLowerCase().replace(/s$/, '') === String(entry.data.granted_by_feat_choice).toLowerCase().replace(/s$/, '')
       || feat.choice.toLowerCase() === entry.name.toLowerCase())
-    if (!selectedFeat) continue
+    if (!selectedFeat && !(torchSpit && getSettings().torchGoblinScaldingSpit)) continue
     if (!weapons.some(weapon => weapon.id === entry.id || weapon.name === entry.name)) {
       weapons.push({ id: entry.id, name: entry.name, potency: 0, striking: 0, runes: [] })
     }
@@ -8471,6 +8521,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
   const nativeJaws = c.systems.includes('sf2e') && c.ancestry === 'Ysoki'
     ? [ysokiJaws[c.heritage === 'Fierce Ysoki' ? 1 : 0]] : []
   const shirrenAttacks = hasShirrenJaws(c, entries) ? [shirrenJaws] : []
+  const goblinAttacks = hasGoblinJaws(c, entries) ? [goblinJaws] : []
   const ijtikriAttacks = hasIjtikriBodySlam(c, entries) ? [ijtikriBodySlam] : []
   const lashingAttacks = c.systems.includes('sf2e') && activeStance(c, entries)?.name === 'All-Grabber Stance' ? [lashingLimb] : []
   const naniteAttacks = hasNaniteAttack(c) ? [naniteAttack] : []
@@ -8498,6 +8549,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
     && (!bestialWeapon(weapon.id) || bestialAttacks.some(attack => attack.id === weapon.id))
     && (!ysokiJaws.some(entry => entry.id === weapon.id) || nativeJaws.some(entry => entry.id === weapon.id))
     && (weapon.id !== shirrenJaws.id || shirrenAttacks.length > 0)
+    && (weapon.id !== goblinJaws.id || goblinAttacks.length > 0)
     && (weapon.id !== ijtikriBodySlam.id || ijtikriAttacks.length > 0)
     && (weapon.id !== lashingLimb.id || lashingAttacks.length > 0)
     && (weapon.id !== naniteAttack.id || naniteAttacks.length > 0)
@@ -8514,10 +8566,10 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
       || [...selectedAttacks, ...untamedAttacks].some((entry) => entry.name === weapon.name)))
     .map((weapon) => weapon.id === 'sf2e:pahtra:claw' && weapon.name !== 'Claws' ? { ...weapon, name: 'Claws' }
       : weapon.id === GAUNTLET.id && gauntlet && weapon.name !== gauntlet.name ? { ...weapon, name: gauntlet.name } : weapon)
-  for (const entry of [...(ironFists ? [IRON_FIST] : []), ...(tusks ? [ORC_TUSKS] : []), ...iruxiAttacks, ...automatonAttacks, ...fadrimAttacks, ...energyBlasts, ...skyfireWings, ...fireTalons, ...stanceSpellAttacks, ...nephilimSelected, ...tenguBite, ...nativeJaws, ...shirrenAttacks, ...ijtikriAttacks, ...lashingAttacks, ...naniteAttacks, ...brutalAttacks, ...predatoryAttacks, ...witchSelected, ...venomousJaws,
+  for (const entry of [...(ironFists ? [IRON_FIST] : []), ...(tusks ? [ORC_TUSKS] : []), ...iruxiAttacks, ...automatonAttacks, ...fadrimAttacks, ...energyBlasts, ...skyfireWings, ...fireTalons, ...stanceSpellAttacks, ...nephilimSelected, ...tenguBite, ...nativeJaws, ...shirrenAttacks, ...goblinAttacks, ...ijtikriAttacks, ...lashingAttacks, ...naniteAttacks, ...brutalAttacks, ...predatoryAttacks, ...witchSelected, ...venomousJaws,
     ...(haftStriker ? [HAFT_STRIKER_WEAPON] : []), ...(oversizedThrow ? [OVERSIZED_THROW] : []),
     ...selectedAttacks, ...untamedAttacks, ...cairnAttacks, ...sparkAttacks, ...bestialAttacks, ...(gauntlet ? [{ id: GAUNTLET.id, name: gauntlet.name }] : [])]) {
-    if (!available.some((weapon) => iruxiAttackIds.has(entry.id) || witchAttackIds.has(entry.id) || pahtraAttacks.some(attack => attack.id === entry.id)
+    if (!available.some((weapon) => entry.id === goblinJaws.id || entry.id === shirrenJaws.id || iruxiAttackIds.has(entry.id) || witchAttackIds.has(entry.id) || pahtraAttacks.some(attack => attack.id === entry.id)
       || nephilimAttacks.some(attack => attack.id === entry.id) ? weapon.id === entry.id : weapon.name === entry.name)) {
       available.push({ id: entry.id, name: entry.name, potency: 0, striking: 0, runes: [] })
     }
@@ -8942,7 +8994,7 @@ export function activeUntamedShiftEffects(c: Character, entries: ContentEntry[])
 }
 
 export const isAutomaticUnarmed = (name: string) => [FIST.name, IRON_FIST.name, CAIRN_FIST.name, SPARK_FIST.name, ORC_TUSKS.name, ANIMAL_FEATURE_CLAWS.name, ANIMAL_FEATURE_JAWS.name, UNTAMED_CLAWS.name, UNTAMED_JAWS.name].includes(name)
-  || bestialWeapons.some(entry => entry.name === name) || [...ysokiJaws, shirrenJaws, ijtikriBodySlam, naniteAttack, ...veskAttacks, ...pahtraAttacks.filter(entry => entry.id !== 'sf2e:pahtra:claw'), ...witchAttacks, ...nephilimAttacks, venomousVeskJaws].some(entry => entry.name === name)
+  || bestialWeapons.some(entry => entry.name === name) || [...graftAttacks, ...ysokiJaws, shirrenJaws, goblinJaws, ijtikriBodySlam, naniteAttack, ...veskAttacks, ...pahtraAttacks.filter(entry => entry.id !== 'sf2e:pahtra:claw'), ...witchAttacks, ...nephilimAttacks, venomousVeskJaws].some(entry => entry.name === name)
 export const FINESSE_SCIMITAR = { id: 'finesse-scimitar', name: 'Finesse Scimitar', base: 'Dogslicer', counts: 'Scimitar' } as const
 function finesseScimitarEntry(entries: ContentEntry[]): ContentEntry | undefined {
   const base = byName(entries, 'weapon', FINESSE_SCIMITAR.base)
@@ -9038,7 +9090,7 @@ function resolveWeaponEntry(entries: ContentEntry[], name: string, id?: string) 
   if (id === 'sf2e:solarian:twin-weapon' || name === 'Twin Solar Weapon') return solarianWeaponEntry(true)
   if (id === naniteAttack.id || !id && name === naniteAttack.name) return naniteAttack
   if (id === lashingLimb.id || !id && name === lashingLimb.name) return lashingLimb
-  const jaws = [...ysokiJaws, shirrenJaws, ijtikriBodySlam, ...veskAttacks, ...pahtraAttacks, ...witchAttacks, ...nephilimAttacks, venomousVeskJaws].find(entry => id ? entry.id === id : entry.name === name)
+  const jaws = [...graftAttacks, ...ysokiJaws, shirrenJaws, goblinJaws, ijtikriBodySlam, ...veskAttacks, ...pahtraAttacks, ...witchAttacks, ...nephilimAttacks, venomousVeskJaws].find(entry => id ? entry.id === id : entry.name === name)
   if (jaws) return jaws
   const bestial = id ? bestialWeapon(id) : bestialWeapons.find(entry => entry.name === name)
   if (bestial) return bestial
@@ -10030,6 +10082,16 @@ export function clanPistolRunes(c: Character, weapon: OwnedWeapon) {
   ]
 }
 
+export function explosiveDogslicerRunes(c: Character, weapon: OwnedWeapon) {
+  if (!c.systems.includes('pf2e') || !/^Explosive Dogslicer(?: \((?:Melee|Ranged)\))?$/i.test(weapon.name)) return []
+  return [
+    ...(c.level >= 8 ? [c.level >= 15 ? 'Flaming (Greater)' : 'Flaming'] : []),
+    ...(c.level >= 9 ? [c.level >= 16 ? 'Ashen (Greater)' : 'Ashen'] : []),
+    ...(c.level >= 10 ? ['Grievous'] : []),
+    ...(c.level >= 20 ? ['Impossible'] : []),
+  ]
+}
+
 const weaponGradeCache = new WeakMap<ContentEntry[], Map<string, ContentEntry[]>>()
 export function weaponGradeFamily(entry?: ContentEntry) {
   const family = entry?.data.weapon_grade_family ?? entry?.data.url
@@ -10137,6 +10199,13 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
   if (hasAutomaticWeaponFundamentals(c, entries, weapon)) weapon = { ...weapon,
     potency: Math.max(weapon.potency, automatic.potency),
     striking: Math.max(weapon.striking, automatic.striking),
+  }
+  if (c.systems.includes('pf2e') && /^Explosive Dogslicer(?: \((?:Melee|Ranged)\))?$/i.test(weapon.name)) {
+    const granted = explosiveDogslicerRunes(c, weapon)
+    const saved = weapon.runes.filter(rune => !granted.some(item => runeBaseName(item) === runeBaseName(rune)))
+    const scaled = granted.map(rune => weapon.runes.find(existing =>
+      runeBaseName(existing) === runeBaseName(rune) && /\(Greater\)$/i.test(runeName(existing))) ?? rune)
+    weapon = { ...weapon, material: 'Orichalcum', runes: [...scaled, ...saved] }
   }
   if (PLAYING_CARD_WEAPONS.some(card => card.id === weapon.id) && activeFeatsNamed(c, "Fane's Fourberie").length) {
     const shared = c.playingCardEnhancements
@@ -10511,6 +10580,8 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     const shield = getSettings().bucklerMeleeFinesse ? shieldAttachmentSource(c, w) : undefined
     const existingTraits = entry.traits.map(trait => trait.toLowerCase())
     const added = [
+      ...(c.systems.includes('sf2e') && activeFeatsNamed(c, 'Chew Through Wires').length
+        && weaponCategory(entry) === 'Unarmed' && !isRanged(entry) ? ['Razing'] : []),
       ...(gauntlet ? inheritedGauntletTraits(c, entries).filter(trait => trait.toLowerCase() !== 'finesse') : []),
       ...(shield?.attachedWeapon && isBucklerShield(shield.name) ? ['Finesse'] : []),
       ...(/\bgauntlets?\b/i.test(entry.name) && c.feats.some(feat => /^Iron Fists?$/i.test(feat.name)
@@ -10843,6 +10914,11 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     rageDamage,
     areaAttacks,
     additionalDamage: [...supportDamage,
+      ...(w.id === 'pf2e:graft:bleeding-canines' && dice > 0
+        ? [{ source: 'Bleeding Canines', value: `${dice} persistent bleed (critical hit)`,
+          note: 'On a critical hit, deal 1 persistent bleed damage per weapon damage die.' }] : []),
+      ...(c.systems.includes('pf2e') && isFeatEffectActive(c, 'Torch Goblin') && !ranged && dice > 0
+        ? [{ source: 'Torch Goblin', value: `${dice} fire`, note: 'Only against adjacent creatures while taking persistent fire damage.' }] : []),
       ...(battleBonus ? [{ source: 'Embodiment of Battle (status)', value: `${battleBonus}`, note: '' }] : []),
       ...(innerUpheaval ? [{ source: 'Inner Upheaval',
         value: `${1 + Math.floor((Math.ceil(c.level / 2) - 1) / 4)}d6 ${innerDamageType}`,
@@ -10943,6 +11019,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
       || c.level >= 5 && veskAttacks.some(attack => attack.id === w.id) && activeFeatsNamed(c, 'Brutal Anatomy').length > 0
       || c.level >= 5 && pahtraAttacks.some(attack => attack.id === w.id) && activeFeatsNamed(c, 'Predatory').length > 0
       || c.level >= 5 && w.id === shirrenJaws.id && hasShirrenJaws(c, entries)
+      || c.level >= 5 && w.id === goblinJaws.id && hasGoblinJaws(c, entries)
       || c.level >= 5 && w.id === ijtikriBodySlam.id && hasIjtikriBodySlam(c, entries)
       || c.level >= 7 && (w.id === 'sf2e:solarian:solar-weapon' || w.id === 'sf2e:solarian:twin-weapon' || w.id === solarianFlare.id)
       || c.systems.includes('sf2e') && c.className === 'Operative' && c.level >= 5 && rank >= 2

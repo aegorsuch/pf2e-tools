@@ -69,6 +69,12 @@ export function elfAtavismOptions(c: Character, entries: ContentEntry[]) {
     .filter(entry => !isVersatileHeritage(entry) && entry.systems.some(system => c.systems.includes(system)))
 }
 
+export function chosenOfLamashtuHeritages(c: Character, entries: ContentEntry[]) {
+  if (!c.systems.includes('pf2e')) return []
+  return heritagesFor(entries, 'Goblin').filter(entry => !isVersatileHeritage(entry)
+    && entry.systems.includes('pf2e') && entry.name !== c.heritage)
+}
+
 const WANDERING_HEART_HERITAGES = new Set(['Aquatic Elf', 'Arctic Elf', 'Cavern Elf', 'Desert Elf', 'Woodland Elf'])
 
 export function wanderingHeartHeritages(c: Character, entries: ContentEntry[]) {
@@ -107,8 +113,10 @@ export function characterHeritages(c: Character, entries: ContentEntry[]) {
     && featTakenLevel(feat) <= c.level).map(feat => feat.choice) : [])
   const cyborg = primary?.name !== 'Cyborg' && hasCyborgHeritage(c)
     ? namedEntries(entries).heritage.get('Cyborg')?.find(entry => entry.systems.includes('sf2e')) : undefined
+  const chosen = c.feats.find(feat => feat.name === 'Chosen of Lamashtu' && featTakenLevel(feat) <= c.level)?.choice
   return [...(primary ? [primary] : []),
     ...(cyborg ? [cyborg] : []),
+    ...(chosen ? chosenOfLamashtuHeritages(c, entries).filter(entry => entry.name === chosen) : []),
     ...(choices.size ? elfAtavismOptions(c, entries).filter(entry => choices.has(entry.name) && entry.name !== primary?.name) : [])]
 }
 
