@@ -657,7 +657,8 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
     ...backgroundFeats.map(feat => ({ kind: 'background' as const, level: 1, feat })),
     ...automaticFeats.map(feat => ({ kind: 'automatic' as const, level: feat.level, feat })),
     ...memories,
-    ...slots.map((slot, index) => ({ kind: 'slot' as const, level: slot.level, slot, index })),
+    ...slots.map((slot, index) => ({ kind: 'slot' as const,
+      level: slot.grantedBy === 'Social Chameleon' && slot.category === 'ancestry' ? 1 : slot.level, slot, index })),
   ].map(row => {
     const selected = row.kind === 'slot' ? featBySlot.get(row.slot.key) : undefined
     const feat = row.kind === 'slot' ? selected : row.kind === 'feature' || row.kind === 'memory' || row.kind === 'selector' ? undefined : row.feat
@@ -901,7 +902,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
           const training = selection && featTakenLevel(selection) <= c.level
             ? hellknightTrainingBenefit(c, selection.name, selection.choice) : undefined
           const extra = !standardKeys.has(s.key) && !granted
-          const label = `L${String(s.level).padStart(2, '0')} ${LABEL[s.displayCategory ?? s.category]}`
+          const label = `L${String(row.level).padStart(2, '0')} ${LABEL[s.displayCategory ?? s.category]}`
           const grantSource = s.key === TORAG_BOON_FEAT_SLOT ? 'Torag boon' : s.redundantFeat ? s.grantedBy : undefined
           const emptyLabel = grantSource ? `Empty (${grantSource})`
             : s.redundantFeat || s.grantedAncestry && !['Social Chameleon', 'Cultural Adaptability'].includes(s.grantedBy ?? '') ? `Empty (${s.grantedBy})`
@@ -1169,7 +1170,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                 disabled={locked || !current && !extra && (lastSlot || requiredGrant)}
                 onClick={() => removeSlot(s, extra)}>−</button>}
               {!(s.category === 'class' && s.displayCategory === 'archetype' && !current && !s.grantedFeat) && <button type="button" aria-label={`Add ${label} feat slot`}
-                onClick={() => addSlot(s.category, s.level)}>+</button>
+                onClick={() => addSlot(s.category, row.level)}>+</button>
               }
             </li>
             </Fragment>

@@ -2115,6 +2115,7 @@ it('applies Eclectic Skill without granting proficiency ranks and shows its lege
     rankOverrides: { Occultism: 3, Nature: 1 } }
   const render = (character: Character) => renderToStaticMarkup(<SkillsSection c={character} entries={[ranger]} save={() => {}} />)
   expect(render(c)).toContain('Untrained proficiency bonus is +8; you can attempt trained skill checks.')
+  expect(render(c)).not.toContain('</button> (Eclectic Skill)')
   expect(render(c)).not.toContain('Legendary Occultism lets you attempt expert skill checks')
   expect(builder.ranksAt(c, [ranger]).Deception ?? 0).toBe(0)
   expect(render({ ...c, rankOverrides: { Occultism: 4, Nature: 1 } }))

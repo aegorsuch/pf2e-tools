@@ -1507,6 +1507,31 @@ function slotDedications(c: Character, entries: ContentEntry[], slot?: { key: st
   return dedications
 }
 
+export function migrateAdoptedAncestryChoices(c: Character): Partial<Character> | undefined {
+  const feats = [...c.feats]
+  const migrated = new Set(c.migratedAutomaticFeatChoices ?? [])
+  let changed = false
+  for (const [name, slug] of [['Social Chameleon', 'social-chameleon'], ['Cultural Adaptability', 'cultural-adaptability']] as const) {
+    const key = automaticFeatChoiceKey(name, 'Adopted Ancestry')
+    const choice = c.automaticFeatChoices?.[key]
+    if (!choice || migrated.has(key)) continue
+    const source = activeFeatsNamed(c, name)[0]
+    if (!source) continue
+    const identity = source.slot ?? 'unslotted-0'
+    const slot = `general:1:${slug}:${identity}`
+    const existing = feats.findIndex(feat => feat.slot === slot)
+    if (existing < 0) {
+      feats.push({ name: 'Adopted Ancestry', type: 'General Feat', level: 1,
+        takenLevel: featTakenLevel(source), slot, choice })
+    } else if (feats[existing].name === 'Adopted Ancestry' && !feats[existing].choice) {
+      feats[existing] = { ...feats[existing], choice }
+    }
+    migrated.add(key)
+    changed = true
+  }
+  return changed ? { feats, migratedAutomaticFeatChoices: [...migrated] } : undefined
+}
+
 export function featSelectionLevel(entry: ContentEntry, c: Character, entries: ContentEntry[], category: FeatSlotCategory,
   slot?: { key: string; level: number }) {
   if (entry.name === 'Ancestral Magic' && category === 'ancestry' && slot) {
@@ -2029,8 +2054,12 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
   }
   const trait = (slot.category === 'ancestry' ? slot.grantedAncestry ?? wanted.ancestry : wanted[slot.category])?.toLowerCase()
   const ancestryTraits = slot.category === 'ancestry' || slot.category === 'bonus'
-    ? slot.grantedAncestry ? [slot.grantedAncestry.toLowerCase()] : ancestryFeatTraits({ ...c, level: Math.min(c.level, slot.level),
-      ...(slot.grantedBy === 'In Another Life' ? { feats: c.feats.filter(feat => !['Adopted Ancestry', 'Orc Kinship', 'Adopted Overlords'].includes(feat.name)) } : {}) }) : []
+    ? slot.grantedAncestry ? [slot.grantedAncestry.toLowerCase()] : [...new Set([
+      ...ancestryFeatTraits({ ...c, level: Math.min(c.level, slot.level),
+        ...(slot.grantedBy === 'In Another Life' ? { feats: c.feats.filter(feat => !['Adopted Ancestry', 'Orc Kinship', 'Adopted Overlords'].includes(feat.name)) } : {}) }),
+      ...(slot.grantedBy === 'In Another Life' ? [] : activeFeatsNamed(c, 'Adopted Ancestry')
+        .flatMap(feat => feat.choice ? [feat.choice.trim().toLowerCase()] : [])),
+    ])] : []
   if (slot.category !== 'bonus' && !trait && !ancestryTraits.length) return []
   const taken = new Set([
     ...c.feats.filter((f) => f.slot !== slot.key).map((f) => f.name === 'Living Weapon Joust' ? 'Living Weapon Jousting' : f.name),
@@ -2107,7 +2136,8 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
       && (!ownedArchetype || ownedArchetype.hasDedication(e))
       && (e.name === 'Magical Trickster' && slot.category === 'class'
       && rogueRackets({ ...c, level: Math.min(c.level, slot.level) }, entries).includes('Eldritch Trickster') ? 2
-      : featSelectionLevel(e, c, entries, slot.category, slot)) <= (slot.grantedBy === 'Eldritch Trickster'
+      : slot.category === 'ancestry' && slot.grantedAncestry && slot.maxFeatLevel === 1 ? e.level
+        : featSelectionLevel(e, c, entries, slot.category, slot)) <= (slot.grantedBy === 'Eldritch Trickster'
       ? slot.maxFeatLevel ?? 2 : Math.min(slot.level, slot.maxFeatLevel ?? slot.level))
       && !(generalOnly && traits.has('skill'))
       && !(e.id === 'homebrew:solarian-paragons-guard' && !getSettings().solarianParagonsGuard)
@@ -2461,11 +2491,12 @@ const ANCESTRY_SKILL_GRANTS: Record<string, { skill: string; feat?: string }> = 
   'Well-Connected': { skill: 'Society', feat: 'Streetwise' },
   'Harmonic Sensitivity': { skill: 'Performance' },
   'Beastie Blood': { skill: 'Nature', feat: 'Ride' },
+  Shiny: { skill: 'Performance' },
 }
 const SKILLS_TAB_ANCESTRY_GRANTS = ['Pitborn', "Caretaker's Intuition", 'Jotunborn Grappler', 'Guardian Dedication',
   'Earned Glory', 'Round Ears', 'Sociable', 'Cite the Deep Lore', "Diplomat's Facade", 'Broken Hand Technique', 'Spelunker',
   'Adroit Manipulation', 'Innocuous', 'Magically Melodious', 'Prairie Rider', 'Overlooked Mastermind',
-  'Land Feet First', 'Night Eyes', 'Well-Connected', 'Harmonic Sensitivity', 'Beastie Blood']
+  'Land Feet First', 'Night Eyes', 'Well-Connected', 'Harmonic Sensitivity', 'Beastie Blood', 'Shiny']
 
 function ancestrySkillGrant(c: Character, entries: ContentEntry[], name: string) {
   const grant = ANCESTRY_SKILL_GRANTS[name]
@@ -2908,10 +2939,8 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
     && entry.name !== c.ancestry && entry.systems.some((system) => c.systems.includes(system))
     && contentAccessGranted(c, entry)).map((entry) => entry.name))]
     .sort((a, b) => a.localeCompare(b))
-  if (name === 'Skill Training' || name === 'Shiny') {
-    const level = name === 'Shiny' && index >= 0 ? Math.min(c.level, featTakenLevel(c.feats[index])) : c.level
-    const ranks = ranksAt({ ...c, level, feats: c.feats.filter((_, i) => i !== index) }, entries)
-    if (name === 'Shiny' && !ranks.Performance) return undefined
+  if (name === 'Skill Training') {
+    const ranks = ranksAt({ ...c, feats: c.feats.filter((_, i) => i !== index) }, entries)
     return statDefs(c).filter((stat) => stat.kind === 'skill' && !ranks[stat.name]).map((stat) => stat.name)
       .sort((a, b) => a.localeCompare(b))
   }
@@ -5575,7 +5604,7 @@ export function normalizeConditionalSkillChoices(c: Character, entries: ContentE
       changed = true
       feat = { ...feat, replacements: keep && feat.replacements?.[0] ? [feat.replacements[0]] : undefined }
     }
-    if (![...SKILLS_TAB_ANCESTRY_GRANTS, 'Eye for Treasure', 'Expressive Face', "Officer's Medical Training", 'Shiny'].includes(feat.name)
+    if (![...SKILLS_TAB_ANCESTRY_GRANTS, 'Eye for Treasure', 'Expressive Face', "Officer's Medical Training"].includes(feat.name)
       || !feat.choice || !featChoiceOptions(feat.name, c, entries, feat.slot ?? '', index)?.includes(feat.choice)) return feat
     add(feat.choice)
     return { ...feat, choice: undefined }
@@ -5748,12 +5777,6 @@ function skillTrainingSkills(c: Character, entries: ContentEntry[]) {
   for (const feat of activeFeatsNamed(c, 'Hold Mark')) {
     const skill = HOLD_MARK_SKILLS[feat.choice ?? '']
     if (skill) trained.push(skill)
-  }
-  for (const feat of activeFeatsNamed(c, 'Shiny')) {
-    const without = { ...c, level: Math.min(c.level, featTakenLevel(feat)), feats: c.feats.filter((other) => other !== feat && other.name !== 'Shiny') }
-    const already = ranksAt(without, entries).Performance >= 1
-    if (!already || !feat.choice) trained.push('Performance')
-    else if (feat.choice && skills.has(feat.choice) && !(ranksAt(without, entries)[feat.choice] >= 1)) trained.push(feat.choice)
   }
   return trained
 }
@@ -6111,6 +6134,7 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
       const source = selectedFeatEntry(c, entries, feat.name, feat.sourceId)
       grantedFeats = tokens(source?.data.grants_feats)
       for (const name of grantedFeats) {
+        if (name === 'Adopted Ancestry' && ['Social Chameleon', 'Cultural Adaptability'].includes(feat.name)) continue
         if (name === 'Additional Lore' && (feat.name === 'Ancestral Skills' && ancestralSkillLores(c, entries, [feat]).length
           || feat.name === 'Damaya Self-Perfection' && c.systems.includes('sf2e')
           || feat.name !== 'Dwarven Lore' && ancestryLoreGrant(c, entries, feat.name))) continue
@@ -10808,7 +10832,6 @@ export const additionalSkillCount = (c: Character, entries: ContentEntry[]) =>
         : feat.name === 'Expressive Face' ? ['Diplomacy']
         : feat.name === "Officer's Medical Training" ? ['Medicine']
         : feat.name === 'Rat Retinal HUD' ? ['Computers']
-        : feat.name === 'Shiny' ? ['Performance']
         : feat.name === 'Hold Mark' && HOLD_MARK_SKILLS[feat.choice ?? ''] ? [HOLD_MARK_SKILLS[feat.choice!]]
         : feat.name === 'Bloodrager Dedication' && bloodragerSkill({ ...c, feats: [feat] }) ? [bloodragerSkill({ ...c, feats: [feat] })!]
         : warmask ? [warmask.skill] : [])

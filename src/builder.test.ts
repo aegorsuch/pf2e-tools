@@ -7,7 +7,7 @@ import { getSettings, updateSettings } from './settings'
 import { characterHeritages } from './heritages'
 import { automaticFeatChoiceKey, coreAttunementOptions, grantedFeatSpells } from './featSpells'
 import { apexSkillBonus, shieldStats, activeHomebrewDedications, homebrewDedication, hitPointBonuses, terrainExpertiseBenefits, terrainExpertiseOptions, normalizeGrantedSkillSpending } from './builder'
-import { characterClassSkills, classExtraSlots, classRepertoireRows, classSpellSlots, classSpellcasting, wizardSchoolBookSpells } from './builder'
+import { characterClassSkills, classExtraSlots, classRepertoireRows, classSpellSlots, classSpellcasting, featSelectionLevel, migrateAdoptedAncestryChoices, wizardSchoolBookSpells } from './builder'
 import { deityFavoredWeapons, fastHealing, hasRemainingFeatSelections, isFavoredWeapon, protectCompanionTarget, protectCompanionTargets } from './builder'
 import { homebrewCharacterOptions } from './supplemental'
 import { maxEtchedRunes, runicRepertoireSize } from './runesmithRunes'
@@ -2517,6 +2517,44 @@ it('keeps Mission Lore trained until Society becomes legendary', () => {
     expect(ranksAt({ ...c, feats: [] }, entries).Performance).toBeUndefined()
   })
 
+  it('grants a trained skill allocation for Shiny when class already trains Performance', () => {
+    const bard = entry('class', 'Bard', { skill_proficiency: 'Trained in Performance, Trained in a number of additional skills equal to 3 plus your Intelligence modifier' })
+    const shiny = { name: 'Shiny', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0' }
+    const c: Character = { ...base, systems: ['sf2e'], className: 'Bard', background: undefined, feats: [shiny] }
+    const data = [...entries, bard]
+    expect(additionalSkillCount(c, data)).toBe(additionalSkillCount({ ...c, feats: [] }, data) + 1)
+    expect(featChoiceOptions('Shiny', c, data, shiny.slot)).toBeUndefined()
+    expect(additionalSkillCount({ ...c, level: 1, feats: [{ ...shiny, slot: 'ancestry:5:0' }] }, data))
+      .toBe(additionalSkillCount({ ...c, level: 1, feats: [] }, data))
+    const legacy = { ...c, feats: [{ ...shiny, choice: 'Stealth' }] }
+    expect(normalizeConditionalSkillChoices(legacy, data).skillPicks).toContain('Stealth')
+  })
+
+  it.each([['Social Chameleon', 'social-chameleon'], ['Cultural Adaptability', 'cultural-adaptability']])(
+    'migrates %s legacy adopted ancestry without overwriting saved choices', (name, slug) => {
+      const source = { name, type: 'Ancestry Feat', level: 5, slot: 'ancestry:5:0' }
+      const key = automaticFeatChoiceKey(name, 'Adopted Ancestry')
+      const c: Character = { ...base, level: 5, feats: [source], automaticFeatChoices: { [key]: 'Elf' } }
+      const migrated = { ...c, ...migrateAdoptedAncestryChoices(c) }
+      const slot = `general:1:${slug}:ancestry:5:0`
+      expect(migrated.feats.find(feat => feat.slot === slot)).toMatchObject({ name: 'Adopted Ancestry', choice: 'Elf', takenLevel: 5 })
+      expect(migrated.automaticFeatChoices?.[key]).toBe('Elf')
+      expect(migrateAdoptedAncestryChoices({ ...migrated, feats: [source] })).toBeUndefined()
+      const existing = { ...c, feats: [source, { name: 'Adopted Ancestry', type: 'General Feat', level: 1, slot, choice: 'Dwarf' }] }
+      expect(migrateAdoptedAncestryChoices(existing)?.feats?.[1].choice).toBe('Dwarf')
+    })
+
+  it('keeps adopted first-level ancestry feats at their intrinsic level', () => {
+    const c: Character = { ...base, level: 9, ancestry: 'Halfling',
+      feats: [{ name: 'Adopted Ancestry', type: 'General Feat', level: 1, slot: 'general:5:0', choice: 'Human' }] }
+    const human = entry('feat', 'Human Feat', {}, 1, ['Human'])
+    const both = entry('feat', 'Shared Feat', {}, 1, ['Human', 'Halfling'])
+    const at = (level: number) => ({ key: `ancestry:${level}:0`, level })
+    expect(featSelectionLevel(human, c, entries, 'ancestry', at(9))).toBe(1)
+    expect(featSelectionLevel(both, c, entries, 'ancestry', at(9))).toBe(1)
+    expect(featSelectionLevel(human, c, entries, 'ancestry', at(1))).toBe(1)
+  })
+
   it('allows Adopted Ancestry regardless of rarity while enforcing specific Access requirements', () => {
     const common = entry('ancestry', 'Dwarf')
     const uncommon = entry('ancestry', 'Ratfolk', {}, 1, ['Uncommon'])
@@ -2546,7 +2584,7 @@ it('keeps Mission Lore trained until Society becomes legendary', () => {
     const c = { ...base, level: 5, feats: [selected('Adopted Ancestry', 3, 'Human')] }
     const slot = { key: 'ancestry:5:0', category: 'ancestry' as const, level: 5 }
     expect(eligibleFeats(data, c, slot).map((feat) => feat.name)).toEqual(['Elven Lore', 'Natural Ambition'])
-    expect(eligibleFeats(data, { ...c, level: 20 }, { ...slot, level: 1 }).map((feat) => feat.name)).toEqual(['Elven Lore'])
+    expect(eligibleFeats(data, { ...c, level: 20 }, { ...slot, level: 1 }).map((feat) => feat.name)).toEqual(['Elven Lore', 'Natural Ambition'])
     expect(eligibleFeats(data, { ...c, level: 2 }, { ...slot, level: 1 }).map((feat) => feat.name)).toEqual(['Elven Lore'])
     expect(eligibleFeats(data, { ...c, feats: [] }, slot).map((feat) => feat.name)).toEqual(['Elven Lore'])
     expect(featChoiceOptions('Adopted Ancestry', c, data, 'general:3:0')).toEqual(['Dwarf', 'Human'])
@@ -2573,6 +2611,7 @@ it('keeps Mission Lore trained until Society becomes legendary', () => {
       feats: [{ name, type: 'Ancestry Feat', level: 5, slot: 'ancestry:5:0' }] }
     const data = [
       entry('ancestry', 'Human'), entry('ancestry', 'Elf'), entry('ancestry', 'Dwarf'),
+      entry('feat', name, { grants_feats: 'Adopted Ancestry' }, 5, ['Human']),
       entry('feat', 'Adopted Ancestry', {}, 1, ['General']),
       entry('feat', 'Other General', {}, 1, ['General']),
       entry('feat', 'Human Feat', {}, 1, ['Human']),
@@ -2583,6 +2622,7 @@ it('keeps Mission Lore trained until Society becomes legendary', () => {
       entry('feat', 'Rare Elf Feat', { rarity: 'Rare' }, 1, ['Elf']),
     ]
     const grants = plannedSlots(c).filter(slot => slot.grantedBy === name)
+    expect(automaticFeatGrants(c, data).filter(grant => grant.name === 'Adopted Ancestry')).toEqual([])
     expect(grants).toHaveLength(2)
     expect(grants.map(slot => slot.level)).toEqual([5, 5])
     expect(eligibleFeats(data, c, grants.find(slot => slot.category === 'general')!).map(feat => feat.name)).toEqual(['Adopted Ancestry'])
@@ -2592,7 +2632,12 @@ it('keeps Mission Lore trained until Society becomes legendary', () => {
         slot: `general:1:${slug}:ancestry:5:0`, choice: 'Elf' }] }
     const ancestry = plannedSlots(adopted).find(slot => slot.grantedBy === name && slot.category === 'ancestry')!
     expect(eligibleFeats(data, adopted, ancestry).map(feat => feat.name)).toEqual(['Elf Feat'])
-    expect(eligibleFeats(data, { ...adopted, level: 20 }, { key: 'ancestry:1:0', category: 'ancestry', level: 1 })
+    const early = eligibleFeats(data, { ...adopted, level: 20 }, { key: 'ancestry:1:0', category: 'ancestry', level: 1 })
+      .map(feat => feat.name)
+    expect(early).toContain('Human Feat')
+    expect(early).toContain('Elf Feat')
+    expect(early).not.toContain('Higher Elf Feat')
+    expect(eligibleFeats(data, { ...adopted, level: 4 }, { key: 'ancestry:1:0', category: 'ancestry', level: 1 })
       .map(feat => feat.name)).toEqual(['Human Feat'])
     expect(eligibleFeats(data, adopted, { key: 'ancestry:5:1', category: 'ancestry', level: 5 }).map(feat => feat.name))
       .toContain('Higher Elf Feat')

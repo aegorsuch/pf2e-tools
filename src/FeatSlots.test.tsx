@@ -1043,7 +1043,9 @@ it.each([
   })
 
   expect(renderToStaticMarkup(tree(['ancestry']))).not.toContain('Social Chameleon: common level-1 Elf feat.')
-  findSelect(tree(['ancestry']), 'L05 Ancestry feat')!({ target: { value: elfFeat.name } })
+  if (name === 'Social Chameleon') c.feats.push({ name: 'N/A', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0' })
+  findSelect(tree(['ancestry']), name === 'Social Chameleon' ? 'L01 Ancestry feat' : 'L05 Ancestry feat')!({ target: { value: elfFeat.name } })
+  c.feats = c.feats.filter(feat => feat.name !== 'N/A')
   expect(c.feats.find(feat => feat.name === elfFeat.name)).toMatchObject({
     type: 'Ancestry Feat', takenLevel: 5, slot: `ancestry:1:${slug}:ancestry:5:0`,
   })
@@ -1051,12 +1053,19 @@ it.each([
   expect(renderToStaticMarkup(tree(['general']))).toContain('Adopted Ancestry (Elf)')
   expect(renderToStaticMarkup(tree(['general']))).not.toContain('(Social Chameleon)')
   expect(renderToStaticMarkup(tree(['ancestry']))).toContain('Elf Training')
+  if (name === 'Social Chameleon') {
+    const markup = renderToStaticMarkup(tree(['ancestry']))
+    expect(markup.indexOf('Level 01')).toBeLessThan(markup.indexOf('Elf Training'))
+    expect(markup.indexOf('Elf Training')).toBeLessThan(markup.indexOf('Level 05'))
+  }
   expect(renderToStaticMarkup(tree(['ancestry']))).not.toContain('(Social Chameleon)')
   findButton(tree(['general']), 'Clear L05 General feat selection')!()
   expect(c.feats.map(feat => feat.name)).toEqual([chameleon.name])
   expect(c.entryIds).not.toContain(elfFeat.id)
   findSelect(tree(['general']), 'L05 General feat')!({ target: { value: JSON.stringify(['Adopted Ancestry', 'Elf']) } })
-  findSelect(tree(['ancestry']), 'L05 Ancestry feat')!({ target: { value: elfFeat.name } })
+  if (name === 'Social Chameleon') c.feats.push({ name: 'N/A', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0' })
+  findSelect(tree(['ancestry']), name === 'Social Chameleon' ? 'L01 Ancestry feat' : 'L05 Ancestry feat')!({ target: { value: elfFeat.name } })
+  c.feats = c.feats.filter(feat => feat.name !== 'N/A')
   findButton(tree(['ancestry']), 'Remove L05 Ancestry feat slot 0')!()
   expect(c.feats).toEqual([])
   expect(c.entryIds).not.toContain(adopted.id)
@@ -1674,7 +1683,10 @@ it.each(['listed', 'any'])('offers separate Ancestral Cantrip spell variants for
   expect(markup).not.toContain('Ancestral Cantrip (Uncommon Cantrip)')
   expect(markup).not.toContain('Ancestral Cantrip (Arcane Cantrip)')
   const early = markup.slice(markup.indexOf('aria-label="L01 Ancestry feat"')).split('</select>')[0]
-  expect(early).not.toContain('Ancestral Cantrip')
+  expect(early).toContain('Ancestral Cantrip (Shield)')
+  findSelect(tree(), 'L01 Ancestry feat')!({ target: { value: JSON.stringify([cantrip.name, 'Shield']) } })
+  expect(c.feats.find(feat => feat.name === cantrip.name)).toMatchObject({ choice: 'Shield', slot: 'ancestry:1:0' })
+  c = { ...c, feats: c.feats.filter(feat => feat.name !== cantrip.name), entryIds: [] }
   findSelect(tree(), 'L05 Ancestry feat')!({ target: { value: JSON.stringify([cantrip.name, 'Shield']) } })
   c = JSON.parse(JSON.stringify(c)) as Character
   expect(c.feats.find(feat => feat.name === cantrip.name)).toMatchObject({ choice: 'Shield', slot: 'ancestry:5:0' })

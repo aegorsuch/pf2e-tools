@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { additionalSkillCount, ancestryFeatTraits, automaticFeatGrants, championDevotionOptions, classExtraSlots, dailyLongevityRanks, eligibleFeats, featChoiceOptions, featLores, featPrerequisiteChecker, featSelectionLevel, featSelectionPrerequisiteChecker, featTakenLevel, focusSpells, maxHp, movementSpeeds, orphanedArchetypeFeats, plannedSlots, ranksAt, resistances, senses, syncClassArchetypeDedication, syncOrderExplorerFeats } from './builder'
 import { createFeatPrerequisiteChecker, featPrerequisiteSources, featPrerequisiteSuggestions, ignoresFeatPrerequisites, type PrerequisiteFacts } from './featPrerequisites'
-import { mapAonHit } from './aon'
+import { mapAonHit, mapAonHits } from './aon'
 import snapshot from '../public/data/aon-pf2e.json?raw'
 import starfinderSnapshot from '../public/data/aon-sf2e.json?raw'
 import { getSettings, updateSettings } from './settings'
@@ -23,6 +23,22 @@ const selected = (name: string, level = 1) => ({ name, type: 'Class Feat', level
 const target = (prerequisite: string) => entry('feat', 'Target', { prerequisite }, 1, ['Barbarian'])
 const check = (prerequisite: string, c = base, entries: ContentEntry[] = [], level = c.level) =>
   featPrerequisiteChecker(c, entries, level)(target(prerequisite))
+
+it('checks Dragon Prince against each Dragon Spit variant and its prerequisite', () => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  const data = mapAonHits(hits.filter(hit => ['Dragon Spit', 'Dragon Prince'].includes(String(hit._source?.name))), 'pf2e')
+  const prince = data.find(feat => feat.name === 'Dragon Prince')!
+  const c: Character = { ...base, level: 9, ancestry: 'Human', ethnicity: 'Tian-Dan' }
+  for (const energy of ['Acid', 'Electricity', 'Fire', 'Cold']) {
+    const feat = { name: `Dragon Spit (${energy})`, type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0' }
+    expect(featPrerequisiteChecker({ ...c, feats: [feat] }, data)(prince)).toEqual({ missing: [], manual: [] })
+    expect(featPrerequisiteChecker({ ...c, ethnicity: 'Other', feats: [feat] }, data)(prince).missing)
+      .toContain('Tian-Dan ethnicity')
+    expect(featPrerequisiteChecker({ ...c, feats: [{ ...feat, slot: 'ancestry:13:0' }] }, data)(prince).missing)
+      .toContain('Dragon Spit')
+  }
+  expect(featPrerequisiteChecker(c, data)(prince).missing).toContain('Dragon Spit')
+})
 
 it('uses the official Impressive Healing Mines prerequisite without rechecking Healing Mines', () => {
   const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(starfinderSnapshot)
@@ -1281,6 +1297,23 @@ it.each(['class', 'background'] as const)('adds one reusable trained slot when E
   expect(legacy.skillPicks).toEqual(['Diplomacy'])
   expect(skillRankBudget(legacy, entries).trained).toBe(4)
   expect(ranksAt(legacy, entries)).toMatchObject({ Performance: 1, Diplomacy: 1 })
+})
+
+it.each(['class', 'background'] as const)('adds one spendable trained slot when Shiny duplicates %s Performance', source => {
+  const data = [
+    { ...entry('class', 'Bard', { skill_proficiency: source === 'class'
+      ? 'Trained in Performance, Trained in a number of additional skills equal to 4 plus your Intelligence modifier'
+      : 'Trained in a number of additional skills equal to 4 plus your Intelligence modifier' }), systems: ['sf2e' as const] },
+    { ...entry('background', 'Performer', { skill: 'Performance' }), systems: ['sf2e' as const] },
+  ]
+  const feat = { name: 'Shiny', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0' }
+  const c: Character = { ...base, systems: ['sf2e'], level: 1, className: 'Bard',
+    background: source === 'background' ? 'Performer' : undefined, feats: [feat] }
+  expect(skillRankBudget(c, data).trained).toBe(5)
+  expect(skillRankBudget({ ...c, skillPicks: ['Diplomacy'] }, data).trained).toBe(4)
+  const legacy = normalizeConditionalSkillChoices({ ...c, feats: [{ ...feat, choice: 'Diplomacy' }] }, data)
+  expect(legacy.skillPicks).toContain('Diplomacy')
+  expect(skillRankBudget(legacy, data).trained).toBe(4)
 })
 
 it.each(['Champion', 'Envoy', 'Fighter', 'Gunslinger', 'Monk', 'Operative', 'Ranger', 'Rogue', 'Swashbuckler'])(
