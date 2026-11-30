@@ -293,6 +293,25 @@ function AncestryDetails({ entry }: { entry: ContentEntry }) {
   </article>
 }
 
+function ancestryFeatureRows(entry: ContentEntry | undefined) {
+  if (!entry) return []
+  const speed = entry.data.speed
+  const facts: [string, string | number | boolean | undefined][] = [
+    ['Attribute Boosts', entry.data.attribute],
+    ['Attribute Flaw', entry.data.attribute_flaw],
+    ['Hit Points', entry.data.hp],
+    ['Languages', entry.data.language],
+    ['Size', entry.data.size],
+    ['Speed', typeof speed === 'number' || (typeof speed === 'string' && /^\d+$/.test(speed.trim()))
+      ? `${speed} feet` : typeof speed === 'string' ? speed : undefined],
+    ['Traits', entry.traits.join(', ')],
+    ['Vision', entry.data.vision],
+  ]
+  return facts.flatMap(([name, value]) => (typeof value === 'string' || typeof value === 'number') && String(value).trim()
+    ? [{ key: name, name, level: 1, control: <span><strong>{name}</strong> {value}</span> }]
+    : [])
+}
+
 type EquipmentRow = { item: Character['equipment'][number]; index: number; entry?: ContentEntry }
 const visibleEquipmentGroup = (group: EquipmentGroupName): EquipmentGroupName =>
   ['Rings', 'Scrolls', 'Tattoos', 'Toolkits', 'Grafts', 'Grenades'].includes(group) ? group : 'Other equipment'
@@ -802,7 +821,8 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
           </Info>}
           <PioneerHumanOptions {...section} />
           {flaws.length > 0 && <small>Ancestry flaw: {flaws.map((a) => a.toUpperCase()).join(', ')}</small>}
-          <SearchableFeatSlots {...section} categories={['ancestry']} title="Ancestry Feats" plannedFeatSlots={featSlots} />
+          <SearchableFeatSlots {...section} categories={['ancestry']} bare plannedFeatSlots={featSlots}
+            selectors={ancestryFeatureRows(ancestry)} />
         </div>}</DeferredContent>
       </DeferredDetails>
 

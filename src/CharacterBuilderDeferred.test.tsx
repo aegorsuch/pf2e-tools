@@ -558,6 +558,57 @@ it('shows ancestry feat progress beside the ancestry name', () => {
   expect(render(filled)).toContain(`Sensate Gnome (${slots.length}/${slots.length})`)
 })
 
+it('shows ancestry features and feats together when ancestry opens', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  let c: Character = {
+    id: 'ancestry-features', systems: ['pf2e'], name: 'Test', level: 1, ancestry: 'Automaton', heritage: 'Test Heritage',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+  }
+  const ancestry: ContentEntry = { id: 'automaton', name: 'Automaton', kind: 'ancestry', source: 'official', systems: ['pf2e'],
+    level: 0, traits: ['Automaton', 'Construct'], description: 'Ancestry description',
+    data: { hp: 8, size: 'Medium, Small', speed: 25, language: 'Common, Utopian', vision: 'Darkvision',
+      attribute: 'Strength, Free' }, effects: [], updatedAt: 0 }
+  const heritage: ContentEntry = { ...ancestry, id: 'heritage', name: 'Test Heritage', kind: 'heritage',
+    description: 'Heritage description', data: {}, traits: [] }
+  const feat: ContentEntry = { ...ancestry, id: 'feat', name: 'Natural Ambition', kind: 'feat',
+    level: 1, description: '', data: {}, traits: ['Automaton'] }
+  const entries = [ancestry, heritage, feat]
+  const slot = plannedSlots(c, entries).find(item => item.category === 'ancestry' && item.level === 1)!
+  c = { ...c, feats: [{ name: feat.name, type: 'Ancestry Feat', level: 1, slot: slot.key }] }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    const render = (catalog: ContentEntry[]) => act(async () => root.render(
+      <CharacterBuilder character={c} catalog={catalog} onClose={() => {}} />))
+    await render(entries)
+    const section = [...container.querySelectorAll('details')].find(details =>
+      details.querySelector(':scope > summary > strong')?.textContent === 'Ancestry')!
+    await act(async () => { section.open = true; section.dispatchEvent(new Event('toggle')) })
+    expect(section.textContent).toContain('Ancestry description')
+    expect(section.textContent).toContain('Heritage description')
+    expect([...section.querySelectorAll('summary')].some(summary => summary.textContent?.includes('Ancestry Feats'))).toBe(false)
+    const rows = [...section.querySelectorAll('.feat-slot-list > li.feat-slot-row')].map(row => row.textContent ?? '')
+    for (const text of ['Attribute Boosts Strength, Free', 'Hit Points 8', 'Languages Common, Utopian',
+      'Natural Ambition', 'Size Medium, Small', 'Speed 25 feet', 'Traits Automaton, Construct', 'Vision Darkvision']) {
+      expect(rows.some(row => row.includes(text))).toBe(true)
+    }
+    const ordered = ['Hit Points', 'Languages', 'Natural Ambition', 'Size', 'Speed', 'Traits', 'Vision']
+      .map(text => rows.findIndex(row => row.includes(text)))
+    expect(ordered).toEqual([...ordered].sort((a, b) => a - b))
+
+    await render([{ ...ancestry, data: {}, traits: [] }, heritage, feat])
+    expect(section.textContent).not.toContain('Hit Points')
+    expect(section.textContent).not.toContain('Speed')
+    expect(section.textContent).toContain('Natural Ambition')
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  }
+})
+
 it('opens Parry rules from Defense and Statuses summaries without toggling either section', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) {
