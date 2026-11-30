@@ -5,12 +5,15 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import { CharacterBuilder, ClassPick, HeritagePick } from './CharacterBuilder'
 import { FeatSlots } from './FeatSlots'
-import { ArmorUpgrades, Augmentations } from './GearSection'
+import { ArmorUpgrades, Augmentations, WeaponList } from './GearSection'
 import { armorClass, plannedSlots } from './builder'
 import { StatusesContent, StatusesSummary } from './StatusesSection'
 import * as statuses from './StatusesSection'
 import { SkillsSection } from './SkillsSection'
 import type { Character, ContentEntry, EnergizedSpikesEnergy } from './types'
+import { mapAonHits } from './aon'
+import { withUpgradedGradedGear } from './gradedItems'
+import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 
 it('selects and persists Stellar Nomad Lore heritage variants', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -590,16 +593,16 @@ it('shows ancestry features and feats together when ancestry opens', async () =>
     expect(section.textContent).toContain('Heritage description')
     expect([...section.querySelectorAll('summary')].some(summary => summary.textContent?.includes('Ancestry Feats'))).toBe(false)
     const rows = [...section.querySelectorAll('.feat-slot-list > li.feat-slot-row')].map(row => row.textContent ?? '')
-    for (const text of ['Attribute Boosts: Strength, Free', 'Hit Points: 8', 'Languages: Common, Utopian',
+    for (const text of ['Attribute Boosts: Strength, Free', 'Ancestral Hit Points: 8', 'Languages: Common, Utopian',
       'Natural Ambition', 'Size: Medium, Small', 'Speed: 25 feet', 'Traits: Automaton, Construct', 'Senses: Darkvision']) {
       expect(rows.some(row => row.includes(text))).toBe(true)
     }
-    for (const name of ['Hit Points: 8', 'Languages: Common, Utopian', 'Size: Medium, Small', 'Speed: 25 feet']) {
+    for (const name of ['Ancestral Hit Points: 8', 'Languages: Common, Utopian', 'Size: Medium, Small', 'Speed: 25 feet']) {
       const row = [...section.querySelectorAll('.feat-slot-row')].find(item => item.textContent?.includes(name))!
       expect(row.querySelector('button.feat-name')?.textContent).toBe(name)
       expect(row.querySelector('[aria-label^="Remove"]')).toBeNull()
     }
-    const ordered = ['Hit Points', 'Languages', 'Natural Ambition', 'Senses', 'Size', 'Speed', 'Traits']
+    const ordered = ['Ancestral Hit Points', 'Languages', 'Natural Ambition', 'Senses', 'Size', 'Speed', 'Traits']
       .map(text => rows.findIndex(row => row.includes(text)))
     expect(ordered).toEqual([...ordered].sort((a, b) => a - b))
 
@@ -616,6 +619,10 @@ it('shows ancestry features and feats together when ancestry opens', async () =>
 
 it('shows ancestry HP after an active additional heritage replaces it', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal')
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) {
+    this.setAttribute('open', '')
+  } })
   let c: Character = {
     id: 'goblin-hp', systems: ['pf2e'], name: 'Goblin', level: 5, ancestry: 'Goblin', heritage: 'Charhide Goblin',
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
@@ -635,25 +642,77 @@ it('shows ancestry HP after an active additional heritage replaces it', async ()
     const section = [...container.querySelectorAll('details')].find(details =>
       details.querySelector(':scope > summary > strong')?.textContent === 'Ancestry')!
     await act(async () => { section.open = true; section.dispatchEvent(new Event('toggle')) })
-    expect(section.textContent).toContain('Hit Points: 10')
+    const hpRow = () => [...section.querySelectorAll('.feat-slot-row')].find(row => row.textContent?.includes('Ancestral Hit Points:'))!
+    expect(hpRow().textContent).toContain('Ancestral Hit Points: 10')
+    await act(async () => hpRow().querySelector<HTMLButtonElement>('button.feat-name')!.click())
+    expect(hpRow().querySelector('dialog[open]')?.textContent).toContain('Goblin: 6. Unbreakable Goblin (Chosen of Lamashtu): 10')
     c = { ...c, level: 4 }
     await render()
-    expect(section.textContent).toContain('Hit Points: 6')
+    expect(hpRow().textContent).toContain('Ancestral Hit Points: 6')
+    expect(hpRow().querySelector('dialog')?.textContent).not.toContain('Unbreakable Goblin')
     c = { ...c, heritage: 'Unbreakable Goblin', feats: [] }
     await render()
-    expect(section.textContent).toContain('Hit Points: 10')
+    expect(hpRow().textContent).toContain('Ancestral Hit Points: 10')
+    expect(hpRow().querySelector('dialog')?.textContent).toContain('Goblin: 6. Unbreakable Goblin: 10')
     c = { ...c, level: 13, feats: [{ name: 'Unbreakable-er Goblin', type: 'Ancestry Feat', level: 13 }] }
     await render()
-    expect(section.textContent).toContain('Hit Points: 20')
+    expect(hpRow().textContent).toContain('Ancestral Hit Points: 20')
+    expect(hpRow().querySelector('dialog')?.textContent).toContain('Unbreakable Goblin: 10. Unbreakable-er Goblin: 20')
     c = { ...c, level: 12 }
     await render()
-    expect(section.textContent).toContain('Hit Points: 10')
+    expect(hpRow().textContent).toContain('Ancestral Hit Points: 10')
+    expect(hpRow().querySelector('dialog')?.textContent).not.toContain('Unbreakable-er Goblin')
     c = { ...c, level: 13, heritage: 'Charhide Goblin', feats: [
       { name: 'Chosen of Lamashtu', type: 'Ancestry Feat', level: 5, choice: 'Unbreakable Goblin' },
       { name: 'Unbreakable-er Goblin', type: 'Ancestry Feat', level: 13 },
     ] }
     await render()
-    expect(section.textContent).toContain('Hit Points: 20')
+    expect(hpRow().textContent).toContain('Ancestral Hit Points: 20')
+    expect(hpRow().querySelector('dialog')?.textContent)
+      .toContain('Goblin: 6. Unbreakable Goblin (Chosen of Lamashtu): 10. Unbreakable-er Goblin: 20')
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    if (originalShowModal) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', originalShowModal)
+    else Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
+    vi.unstubAllGlobals()
+  }
+})
+
+it('adds and scales bombs from the offense picker without duplicating inventory', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  let c: Character = { id: 'bomb-picker', systems: ['pf2e'], name: 'Alchemist', level: 11,
+    abilities: { str: 10, dex: 16, con: 10, int: 18, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const catalog = mapAonHits(hits.filter(hit => /^(?:Alchemist's Fire|Ghost Charge)(?: \((?:Lesser|Moderate|Greater|Major)\))?$/
+    .test(String(hit._source?.name))), 'pf2e')
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const render = () => act(async () => root.render(<WeaponList c={withUpgradedGradedGear(c, catalog)} entries={catalog}
+    save={patch => { c = { ...c, ...patch } }} displayOnly showAddWeapon />))
+  const button = (label: string) => [...container.querySelectorAll('button')].find(item => item.textContent === label)!
+  try {
+    await render()
+    await act(async () => button('Add Bomb').click())
+    const addFire = container.querySelector<HTMLButtonElement>('[aria-label="Add Alchemist\'s Fire"]')!
+    expect(addFire).toBeTruthy()
+    expect(container.querySelectorAll('[aria-label="Add Alchemist\'s Fire"]')).toHaveLength(1)
+    await act(async () => addFire.click())
+    await render()
+    expect(c.equipment).toHaveLength(1)
+    expect(container.textContent).toContain('Damage: 3d8 fire')
+    await act(async () => button('Add Bomb').click())
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Add Alchemist\'s Fire"]')!.click())
+    await render()
+    expect(c.equipment).toHaveLength(1)
+    expect(c.equipment[0].qty).toBe(2)
+    await act(async () => button('Add Bomb').click())
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Add Ghost Charge"]')!.click())
+    await render()
+    expect(c.equipment).toHaveLength(2)
+    expect(container.textContent).toContain('Damage: 3d8 vitality')
   } finally {
     await act(async () => root.unmount())
     container.remove()

@@ -11,8 +11,8 @@ import { PickerSort, sortPickerOptions, type PickerSortOrder } from './PickerSor
 
 const PAGE = 100
 
-export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkill }: SectionProps & {
-  category?: EquipmentGroupName; onClose?: () => void; fixedSkill?: string
+export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkill, bombsOnly = false }: SectionProps & {
+  category?: EquipmentGroupName; onClose?: () => void; fixedSkill?: string; bombsOnly?: boolean
 }) {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<PickerSortOrder>('name')
@@ -22,6 +22,7 @@ export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkil
   const ringsFull = ringCount(c, entries) >= ringCapacity(c)
   const candidates = useMemo(() => entries.filter(entry => entry.kind === 'item'
     && !isCompanionEquipmentItem(entry) && isLowestGrade(entries, entry)
+    && (!bombsOnly || entry.systems.includes('pf2e') && entry.traits.some(trait => /^bomb$/i.test(trait)))
     && (!isKillersBelt(entry.name) || equipmentDisplayName(entry.name) === "Killer's Belt")
     && (!category || equipmentFitsGroup(entry, category))).map(entry => {
     const displayName = equipmentDisplayName(isLowestGrade(entries, entry) ? gradedItemBase(entry) : entry.name)
@@ -33,7 +34,7 @@ export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkil
       key: entry.source === 'official' && entry.data.url
         ? `${entry.systems.join(',')}:${entry.data.url}:${entry.level}:${displayName}` : entry.id,
     }
-  }), [category, entries])
+  }), [bombsOnly, category, entries])
   const availableSkills = useMemo(() => {
     if (fixedSkill) return []
     const found = new Set<string>()
@@ -50,7 +51,7 @@ export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkil
   useEffect(() => {
     if (!selectedSkill && sort === 'item-bonus') setSort('name')
   }, [selectedSkill, sort])
-  const active = !!query.trim() || !!category || !!selectedSkill
+  const active = !!query.trim() || !!category || !!selectedSkill || bombsOnly
   const matches = useMemo(() => {
     if (!active) return []
     const q = query.trim().replace(/[\u2018\u2019]/g, "'").toLowerCase()
@@ -79,7 +80,7 @@ export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkil
   }, [active, candidates, query, c.equipment, c.systems, sort, system, selectedSkill])
   return <div className="equipment-search">
     <div className="row">
-      <input type="search" aria-label={`Search ${category?.toLowerCase() ?? 'equipment'}`} placeholder={`Search ${category?.toLowerCase() ?? 'equipment'}`}
+      <input type="search" aria-label={`Search ${bombsOnly ? 'bombs' : category?.toLowerCase() ?? 'equipment'}`} placeholder={`Search ${bombsOnly ? 'bombs' : category?.toLowerCase() ?? 'equipment'}`}
         value={query} onChange={event => { setQuery(event.target.value); setLimit(PAGE) }} />
       <GearSystemFilter value={system} onChange={value => { setSystem(value); setLimit(PAGE) }} />
       <PickerSort label={`Sort ${category?.toLowerCase() ?? 'equipment'} by`}
@@ -92,15 +93,18 @@ export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkil
     </div>
     <ul className="gear-results">
       {matches.slice(0, limit).map(g => <li key={g.id}>
-        <EntryDescription name={g.name} entry={g} className="equipment-name" deferDetails /> <ActionIcon entry={g} /> ({g.kind}{g.level ? ` ${g.level}` : ''})
+        <EntryDescription name={g.traits.some(trait => /^bomb$/i.test(trait)) ? gradedItemBase(g) : g.name} entry={g} className="equipment-name" deferDetails /> <ActionIcon entry={g} /> ({g.kind}{g.level ? ` ${g.level}` : ''})
         {selectedSkill && equipmentSkillBonuses(g, selectedSkill).length > 0
           && <> {'('}{(isKillersBelt(g.name) && selectedSkill === 'Intimidation' ? [killersBeltGrade(c.level)]
             : equipmentSkillBonuses(g, selectedSkill)).map(value => `+${value}`).join('/')}{')'}</>}{' '}
-        <button aria-label={`Add ${equipmentDisplayName(g.name)}`} disabled={equipmentGroupName(g) === 'Rings' && ringsFull
+        <button aria-label={`Add ${equipmentDisplayName(g.traits.some(trait => /^bomb$/i.test(trait)) ? gradedItemBase(g) : g.name)}`} disabled={equipmentGroupName(g) === 'Rings' && ringsFull
           || g.name === 'Storied Skin' && (c.equipment.some(item => item.name === g.name && item.qty > 0)
             || c.systems.includes('pf2e') && activeFeatsNamed(c, 'Tattooed Historian Dedication').length > 0)}
           title={equipmentGroupName(g) === 'Rings' && ringsFull ? 'Ring capacity reached' : undefined} onClick={() => {
-          const have = c.equipment.find(item => item.name === g.name
+          const have = c.equipment.find(item => (item.name === g.name || g.traits.some(trait => /^bomb$/i.test(trait))
+            && entries.some(entry => entry.kind === 'item' && entry.name === item.name
+              && entry.systems.includes('pf2e') && entry.traits.some(trait => /^bomb$/i.test(trait))
+              && gradedItemBase(entry) === gradedItemBase(g)))
             && (equipmentGroupName(g) !== 'Scrolls' || !item.scrollSpell)
             && (!category || equipmentGroupName(g, item.name, item.group) === category))
           save({ equipment: have ? c.equipment.map(item => item === have ? { ...item, qty: item.qty + 1 } : item)

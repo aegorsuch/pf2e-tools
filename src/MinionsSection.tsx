@@ -27,7 +27,7 @@ import { aquaticPetFamiliar, combinedWaspAbilityLimit, FAMILIAR_RESISTANCE_TYPES
   familiarAbilityEntry, familiarAbilityUnavailableReason, GLYPH_FAMILIAR_ABILITIES, familiarSelection, combineWaspAndAquaticFamiliar,
   isFamiliarAbilityRepeatable, minionMovementSpeeds,
   isDivineEmissaryAbility, PURIFY_AIR_DESCRIPTION, SQUOX_TRICKS_DESCRIPTION, specificFamiliarAbilityName, specificFamiliarGrantedLabels,
-  specificFamiliarInherentDragon, specificFamiliarSections } from './familiarAbilities'
+  homunculusPorter, specificFamiliarInherentDragon, specificFamiliarSections } from './familiarAbilities'
 import type { Character, CompanionEquipment, CompanionEquipmentSlot, ContentEntry } from './types'
 
 const RANK_LETTER = ['U', 'T', 'E', 'M', 'L']
@@ -146,6 +146,8 @@ function familiarDisplayState(c: Character, entries: ContentEntry[], isWasp = fa
   const leshy = !isWasp && !isAquatic && state.leshy
   const grants = isAquatic ? ['Darkvision', 'Tough'] : activeSpecific ? specificFamiliarGrantedLabels(selectedSpecific) : glyph ? GLYPH_FAMILIAR_ABILITIES
     : leshyAbility ? [leshyAbility] : []
+  const porter = !isWasp && !isAquatic ? homunculusPorter(c, activeSpecific) : undefined
+  if (porter) grants.push(porter)
   const abilitySlots = (data?.abilities ?? []).map((ability, index) => ({ ability, index }))
     .filter(item => !emissaryAbility || !isDivineEmissaryAbility(item.ability))
     .filter(item => !isAquatic || !!item.ability && !grants.some(grant => grant.toLowerCase() === item.ability.toLowerCase()))
@@ -1298,7 +1300,8 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
             const status = abilityStatus(ability, index)
             return status.entry && !status.reason ? [status.entry.name] : []
           })
-          const castingAbility = !isWasp && !isAquatic && activeSpecific?.id === 'homebrew:specific-familiar:alchemical-familiar'
+          const alchemical = !isWasp && !isAquatic && familiarSelection(c).alchemical
+          const castingAbility = alchemical
             ? 'int' : classSpellcasting(c, entries)?.ability ?? c.spellcasting?.ability
           const spellcastingModifier = castingAbility ? Math.floor((c.abilities[castingAbility] - 10) / 2) : 0
           const movementAbilities = [...activeAbilities, ...grantedNames]
@@ -1499,7 +1502,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
           <article className="gear-card">
           {isAquatic && <div className="gear-traits"><span>Aquatic<SourceNote source="Aquatic"
             note={aquaticNote} /></span></div>}
-          {!isWasp && !spiritFamiliar && !isUndead && activeSpecific?.id !== 'homebrew:specific-familiar:alchemical-familiar' && specificFamiliars.length > 0 && <header className="row">
+          {!isWasp && !spiritFamiliar && !isUndead && !familiarSelection(c).alchemical && specificFamiliars.length > 0 && <header className="row">
             <SearchableSelect aria-label="Specific familiar" value={data?.specificFamiliar ?? ''} onChange={event => {
               const selected = specificFamiliars.find(option => option.entry.name === event.target.value)
               if (event.target.value && (!selected || !selected.available)) return
@@ -1541,11 +1544,14 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
             </div>}
             {familiarOaken && <div><small>Weaknesses</small> fire {familiarOaken.fireWeakness} (Oaken Resilience)</div>}
           </section>
-          {familiarEffects.senses.length > 0 && <section className="companion-actions">
-            <h5>Senses</h5><div>{familiarEffects.senses.join(', ')}</div>
+          {(alchemical || familiarEffects.senses.length > 0) && <section className="companion-actions">
+            <h5>Senses</h5><div>{alchemical && <>Perception {signed(c.level + spellcastingModifier)}
+              {familiarEffects.senses.length > 0 && ' · '}</>}{familiarEffects.senses.join(', ')}</div>
           </section>}
-          {familiarEffects.skilled.length > 0 && <section className="companion-actions">
-            <h5>Skills</h5>{familiarEffects.skilled.map(skill =>
+          {(alchemical || familiarEffects.skilled.length > 0) && <section className="companion-actions">
+            <h5>Skills</h5>{alchemical && ['Acrobatics', 'Stealth'].map(skill =>
+              <div key={skill}>{skill} {signed(c.level + spellcastingModifier)}</div>)}
+            {familiarEffects.skilled.filter(skill => !alchemical || !['Acrobatics', 'Stealth', 'Perception'].includes(skill.skill)).map(skill =>
               <div key={skill.skill}>{skill.skill} {signed(skill.modifier)} (T)</div>)}
           </section>}
           {specificActions.length === 0 && specificSections.abilities.length > 0 && <section className="companion-actions">
@@ -1553,6 +1559,16 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
           </section>}
           <section className="companion-actions">
           <h5>Special</h5>
+          {activeSpecific?.name === 'Homunculus' && <label>Porter{' '}
+            <select aria-label="Homunculus Porter ability" value={data?.abilityOptions?.porter ?? ''} onChange={event => {
+              const choice = event.target.value
+              saveAbilityOptions({ porter: choice === 'Item Delivery' || choice === 'Valet' ? choice : undefined })
+            }}>
+              <option value="">Choose ability</option>
+              <option value="Item Delivery">Item Delivery</option>
+              <option value="Valet">Valet</option>
+            </select>
+          </label>}
           {minionAbilityPicker({
             label: familiarLabel,
             expanded: true,

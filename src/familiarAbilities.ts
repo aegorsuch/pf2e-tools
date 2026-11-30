@@ -122,6 +122,11 @@ export function specificFamiliarAbilityName(grant: string) {
   return grant.replace(/\s*\(.*\)$/, '').trim()
 }
 
+export function homunculusPorter(c: Character, specific?: ContentEntry) {
+  const choice = c.familiar?.abilityOptions?.porter
+  return key(specific?.name ?? '') === 'homunculus' && (choice === 'Item Delivery' || choice === 'Valet') ? choice : undefined
+}
+
 export function familiarAbilitySlots(c: Character, entries: ContentEntry[], isWasp = false) {
   const capacity = familiarAbilityCapacity(c, entries)
   const state = familiarSelection(c)
@@ -136,7 +141,8 @@ export function familiarAbilitySlots(c: Character, entries: ContentEntry[], isWa
   const baseSelectableLimit = patronAbility ? capacity.selectableAbilityLimit : capacity.dailyAbilityLimit
   const specificFamiliars = isWasp || state.glyph || state.leshy ? [] : specificFamiliarOptions(c, entries)
   const name = isWasp || state.glyph || state.leshy ? undefined : state.spiritFamiliar ? 'Spirit Familiar'
-    : state.alchemical ? 'Alchemical Familiar'
+    : state.alchemical ? (specificFamiliars.some(option => option.entry.name === 'Homunculus' && option.available)
+      ? 'Homunculus' : 'Alchemical Familiar')
     : state.undeadFamiliar && c.systems.includes('pf2e') ? 'Undead Familiar' : c.familiar?.specificFamiliar
   const selectedSpecificOption = specificFamiliars.find(option => key(option.entry.name) === key(name ?? ''))
   const selectedSpecific = selectedSpecificOption?.entry
@@ -180,6 +186,8 @@ export function activeFamiliarAbilities(c: Character, entries: ContentEntry[]) {
   const grants = activeSpecific
     ? specificFamiliarGrants(activeSpecific).abilities : state.glyph && !state.wasp ? GLYPH_FAMILIAR_ABILITIES
       : leshyAbility ? [leshyAbility] : []
+  const porter = !state.wasp ? homunculusPorter(c, activeSpecific) : undefined
+  if (porter) grants.push(porter)
   const choices = (data?.abilities ?? []).filter(name => !emissaryAbility || !isDivineEmissaryAbility(name))
     .slice(0, selectableAbilityLimit)
   return [...choices.flatMap((name, index) => {
@@ -449,6 +457,11 @@ const FALLBACK_SPECIFIC_FAMILIARS: ContentEntry[] = [{
   traits: ['Construct'], description: 'An alchemically created familiar. Its Construct ability is permanent and does not count against its familiar abilities.',
   data: { ability_type: 'Specific Familiar', required_abilities: 0, granted_abilities: 'Construct' }, effects: [], updatedAt: 0,
 }, {
+  id: 'fallback:specific-familiar:homunculus', name: 'Homunculus', kind: 'familiar', systems: ['pf2e'], source: 'official', level: 0,
+  traits: ['Construct'], description: 'An alchemically created construct linked to its creator by blood.',
+  data: { ability_type: 'Specific Familiar', required_abilities: 6,
+    granted_abilities: 'Construct, Darkvision, Manual Dexterity, Poison Reservoir' }, effects: [], updatedAt: 0,
+}, {
   id: 'homebrew:specific-familiar:nine-tailed-fox', name: 'Nine-Tailed Fox', kind: 'familiar', systems: ['pf2e'], source: 'homebrew', level: 0,
   traits: [], description: '', data: { ability_type: 'Specific Familiar', required_abilities: 1, granted_abilities: 'Scent' },
   effects: [], updatedAt: 0,
@@ -485,7 +498,11 @@ export function specificFamiliarOptions(c: Character, entries: ContentEntry[]) {
   }
   if (state.alchemical) {
     const alchemical = FALLBACK_SPECIFIC_FAMILIARS.find(entry => entry.id === ALCHEMICAL_FAMILIAR_ID)!
-    return [{ entry: alchemical, required: 0, available: true }]
+    const homunculus = official.find(entry => key(entry.name) === 'homunculus')
+      ?? FALLBACK_SPECIFIC_FAMILIARS.find(entry => key(entry.name) === 'homunculus')!
+    const required = Math.max(0, specificFamiliarRequirement(homunculus) - reduction)
+    return [{ entry: alchemical, required: 0, available: true },
+      { entry: homunculus, required, available: abilities >= required }]
   }
   if (state.undeadFamiliar && c.systems.includes('pf2e')) {
     const undead = FALLBACK_SPECIFIC_FAMILIARS.find(entry => entry.id === UNDEAD_FAMILIAR_ID)!

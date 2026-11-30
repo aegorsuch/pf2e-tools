@@ -4,6 +4,8 @@ import { isLowestGrade, withUpgradedGradedGear } from './gradedItems'
 import { SUPERIOR_DATAJACK } from './supplemental'
 import { mapAonHits } from './aon'
 import snapshot from '../public/data/aon-sf2e.json?raw'
+import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
+import { alchemicalBombAttacks } from './alchemicalBombs'
 import type { Character, ContentEntry } from './types'
 
 const item = (name: string, level: number, data: Record<string, unknown> = {}): ContentEntry => ({
@@ -60,5 +62,32 @@ describe('staves, spellhearts and tattoos', () => {
       .toEqual(['Atmospheric Staff', 'Words of Wisdom (Lesser)'])
     const c = { level: 12, systems: ['pf2e'], equipment: [{ name: 'Atmospheric Staff', qty: 1 }, { name: 'Words of Wisdom (Lesser)', qty: 1 }] } as unknown as Character
     expect(withUpgradedGradedGear(c, entries).equipment.map(item => item.name)).toEqual(['Atmospheric Staff (Greater)', 'Words of Wisdom (Moderate)'])
+  })
+
+  it('groups and scales bomb grades while preserving quantities and unrelated consumables', () => {
+    const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+    const entries = mapAonHits(hits.filter(hit => /^(?:Alchemist's Fire|Ghost Charge)(?: \((?:Lesser|Moderate|Greater|Major)\))?$/
+      .test(String(hit._source?.name)) || /^(?:Lesser|Moderate|Greater|Major) Nail Bomb$/.test(String(hit._source?.name))), 'pf2e')
+    const first = (base: string) => entries.find(entry => isLowestGrade(entries, entry)
+      && (entry.name === base || entry.name === `${base} (Lesser)` || entry.name === `Lesser ${base}`))!
+    const fire = first("Alchemist's Fire")
+    const ghost = first('Ghost Charge')
+    const nail = first('Nail Bomb')
+    expect([fire, ghost, nail].every(Boolean)).toBe(true)
+    const c: Character = { id: 'bombs', name: 'Test', systems: ['pf2e'], level: 1,
+      abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+      feats: [], equipment: [fire, ghost, nail].map(entry => ({ name: entry.name, qty: 2 })),
+      lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+    for (const [level, dice, bonus] of [[1, 1, 0], [3, 2, 1], [11, 3, 2], [17, 4, 3]] as const) {
+      const scaled = withUpgradedGradedGear({ ...c, level }, entries)
+      expect(scaled.equipment.every(item => item.qty === 2)).toBe(true)
+      const attacks = alchemicalBombAttacks(scaled, entries)
+      expect(attacks.find(attack => attack.item.name.startsWith("Alchemist's Fire")))
+        .toMatchObject({ damage: `${dice}d8 fire`, attack: { item: bonus } })
+      expect(attacks.find(attack => attack.item.name.startsWith('Ghost Charge')))
+        .toMatchObject({ damage: `${dice}d8 vitality`, attack: { item: bonus } })
+    }
+    expect(withUpgradedGradedGear({ ...c, level: 4 }, entries).equipment[2].name).toBe('Moderate Nail Bomb')
+    expect(c.equipment[0].name).toBe(fire.name)
   })
 })

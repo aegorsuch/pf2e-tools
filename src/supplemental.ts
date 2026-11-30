@@ -502,7 +502,7 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
   })
   const familiarFeatCopies = [
     { id: 'enhanced-familiar', name: 'Enhanced Familiar', level: 2, system: 'pf2e' as const,
-      classes: ['Animist', 'Druid', 'Magus', 'Sorcerer', 'Thaumaturge', 'Witch', 'Wizard'],
+      classes: ['Alchemist', 'Animist', 'Druid', 'Magus', 'Sorcerer', 'Thaumaturge', 'Witch', 'Wizard'],
       description: 'Your familiar can support four familiar or master abilities each day instead of two.',
       prerequisite: 'a familiar' },
     { id: 'enhanced-familiar-technomancer', name: 'Enhanced Familiar', level: 2, system: 'sf2e' as const,
@@ -510,7 +510,7 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
       description: 'Your familiar can support four familiar or master abilities each day instead of two.',
       prerequisite: 'a familiar' },
     { id: 'improved-familiar', name: 'Improved Familiar', level: 4, system: 'pf2e' as const,
-      classes: ['Animist', 'Druid', 'Magus', 'Sorcerer', 'Thaumaturge', 'Witch', 'Wizard'],
+      classes: ['Alchemist', 'Animist', 'Druid', 'Magus', 'Sorcerer', 'Thaumaturge', 'Witch', 'Wizard'],
       description: 'When choosing a specific familiar, reduce its required familiar abilities by 2, to a minimum of 0.',
       prerequisite: 'a familiar' },
     { id: 'improved-familiar-technomancer', name: 'Improved Familiar', level: 4, system: 'sf2e' as const,
@@ -518,7 +518,7 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
       description: 'When choosing a specific familiar, reduce its required familiar abilities by 2, to a minimum of 0.',
       prerequisite: 'a familiar' },
     { id: 'incredible-familiar', name: 'Incredible Familiar', level: 8, system: 'pf2e' as const,
-      classes: ['Animist', 'Druid', 'Magus', 'Sorcerer', 'Thaumaturge', 'Witch', 'Wizard'],
+      classes: ['Alchemist', 'Animist', 'Druid', 'Magus', 'Sorcerer', 'Thaumaturge', 'Witch', 'Wizard'],
       description: 'Your familiar can support six familiar or master abilities each day instead of four.',
       prerequisite: 'Enhanced Familiar' },
     { id: 'incredible-familiar-technomancer', name: 'Incredible Familiar', level: 8, system: 'sf2e' as const,

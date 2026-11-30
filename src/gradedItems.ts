@@ -1,11 +1,15 @@
 import type { Character, ContentEntry } from './types'
 
 const GRADED_NAME = /^(.+) \((Lesser|Moderate|Greater|Major|True|Minor|Supreme|Commercial|Tactical|Advanced|Superior|Elite|Ultimate)\)$/
+const PREFIX_GRADED_BOMB = /^(Lesser|Moderate|Greater|Major|Minor|Supreme) (.+)$/
 const GRADED_CATEGORIES = new Set(['worn items', 'held items', 'augmentations', 'upgrades', 'magic items', 'adventuring gear',
   'staves', 'spellhearts', 'tattoos'])
 const ALWAYS_GRADED_TRAITS = ['staff', 'spellheart', 'tattoo']
 
 const familyCache = new WeakMap<ContentEntry[], { byId: Map<string, ContentEntry[]>; byName: Map<string, ContentEntry[]> }>()
+const isBomb = (entry: ContentEntry) => entry.systems.includes('pf2e')
+  && entry.traits.some(trait => trait.toLowerCase() === 'bomb')
+const hasGrade = (entry: ContentEntry) => GRADED_NAME.test(entry.name) || isBomb(entry) && PREFIX_GRADED_BOMB.test(entry.name)
 
 // Non-consumable items sold in grades (Everair Mask (Lesser), Speed Suspension (Tactical)...) form one family that follows character level.
 function families(entries: ContentEntry[]) {
@@ -15,16 +19,16 @@ function families(entries: ContentEntry[]) {
   for (const entry of entries) {
     if (entry.kind !== 'item' || entry.deleted || entry.source !== 'official'
       && !(entry.id === 'homebrew:superior-datajack' && entry.name === 'Datajack (Superior)')
-      || !GRADED_CATEGORIES.has(String(entry.data.item_category ?? '').toLowerCase())
+      || !GRADED_CATEGORIES.has(String(entry.data.item_category ?? '').toLowerCase()) && !isBomb(entry)
       || entry.traits.some(trait => trait.toLowerCase() === 'consumable')
-        && !entry.traits.some(trait => ALWAYS_GRADED_TRAITS.includes(trait.toLowerCase()))) continue
-    const base = GRADED_NAME.exec(entry.name)?.[1] ?? entry.name
+        && !isBomb(entry) && !entry.traits.some(trait => ALWAYS_GRADED_TRAITS.includes(trait.toLowerCase()))) continue
+    const base = gradedItemBase(entry)
     const key = `${[...entry.systems].sort().join(',')}|${String(entry.data.item_category)}|${base}`
     groups.set(key, [...(groups.get(key) ?? []), entry])
   }
   index = { byId: new Map(), byName: new Map() }
   for (const group of groups.values()) {
-    if (group.length < 2 || !group.some(entry => GRADED_NAME.test(entry.name))) continue
+    if (group.length < 2 || !group.some(hasGrade)) continue
     group.sort((a, b) => a.level - b.level)
     for (const entry of group) {
       index.byId.set(entry.id, group)
@@ -35,7 +39,8 @@ function families(entries: ContentEntry[]) {
   return index
 }
 
-export const gradedItemBase = (entry: ContentEntry) => GRADED_NAME.exec(entry.name)?.[1] ?? entry.name
+export const gradedItemBase = (entry: ContentEntry) => GRADED_NAME.exec(entry.name)?.[1]
+  ?? (isBomb(entry) ? PREFIX_GRADED_BOMB.exec(entry.name)?.[2] : undefined) ?? entry.name
 
 // Lowest grade stands for the whole family in pickers.
 export function isLowestGrade(entries: ContentEntry[], entry: ContentEntry) {
@@ -46,7 +51,8 @@ export function isLowestGrade(entries: ContentEntry[], entry: ContentEntry) {
 function upgraded(group: ContentEntry[] | undefined, entry: ContentEntry | undefined, level: number) {
   if (!group || !entry) return entry
   const best = group.filter(candidate => candidate.level <= level).at(-1)
-  return best && best.level > entry.level ? best : entry
+  return best && (best.level > entry.level || best.level === entry.level && isBomb(entry)
+    && !hasGrade(entry) && hasGrade(best)) ? best : entry
 }
 
 export function upgradeGradedEntry(entries: ContentEntry[], entry: ContentEntry, level: number) {

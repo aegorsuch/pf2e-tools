@@ -102,13 +102,28 @@ const HERITAGE_HP: Record<string, number> = {
 const LEVEL_HP_FEATS = ['Fey Skin', 'Golem Grafter Dedication', 'Gremlin Hide', "Jotun's Heart", "Mountain's Stoutness", 'Scion Transformation',
   'Stonebound Dedication', 'Strength of Eight Legions', 'Thick Skin', 'Toughness']
 
+export function ancestryHitPointBreakdown(c: Character, entries: ContentEntry[]) {
+  const base = num(byName(entries, 'ancestry', c.ancestry)?.data.hp)
+  const sources = [{ name: c.ancestry ?? 'Ancestry', value: base }]
+  const heritage = characterHeritages(c, entries).map(entry => ({
+    name: entry.name, value: entry.data.hp !== undefined ? num(entry.data.hp) : HERITAGE_HP[entry.name],
+  })).find(entry => entry.value !== undefined)
+  const fallback = c.heritage ? HERITAGE_HP[c.heritage] : undefined
+  const override = c.ancestry === 'Orc' && c.heritage === 'Hold-Scarred Orc'
+    ? { name: 'Hold-Scarred Orc', value: 12 }
+    : heritage ?? (c.heritage && fallback !== undefined ? { name: c.heritage, value: fallback } : undefined)
+  if (override && override.value !== undefined) {
+    const chosen = c.systems.includes('pf2e') && override.name !== c.heritage
+      && activeFeatsNamed(c, 'Chosen of Lamashtu').some(feat => feat.choice === override.name)
+    sources.push({ name: `${override.name}${chosen ? ' (Chosen of Lamashtu)' : ''}`, value: override.value })
+  }
+  if (c.systems.includes('pf2e') && activeFeatsNamed(c, 'Unbreakable-er Goblin').length)
+    sources.push({ name: 'Unbreakable-er Goblin', value: 20 })
+  return { value: sources[sources.length - 1].value, sources }
+}
+
 export function ancestryHitPoints(c: Character, entries: ContentEntry[]) {
-  if (c.systems.includes('pf2e') && activeFeatsNamed(c, 'Unbreakable-er Goblin').length) return 20
-  const heritageHp = characterHeritages(c, entries).map(heritage =>
-    heritage.data.hp !== undefined ? num(heritage.data.hp) : HERITAGE_HP[heritage.name])
-    .find(hp => hp !== undefined) ?? (c.heritage ? HERITAGE_HP[c.heritage] : undefined)
-  return c.ancestry === 'Orc' && c.heritage === 'Hold-Scarred Orc'
-    ? 12 : heritageHp ?? num(byName(entries, 'ancestry', c.ancestry)?.data.hp)
+  return ancestryHitPointBreakdown(c, entries).value
 }
 
 export function maxHp(c: Character, entries: ContentEntry[]) {
@@ -1822,12 +1837,7 @@ export function featPrerequisiteChecker(c: Character, entries: ContentEntry[], l
         championReaction: character.className === 'Champion' && ['Justice', 'Grandeur', 'Liberation', 'Redemption'].includes(subclass ?? '')
           ? 'protective' : character.className === 'Champion' && ['Desecration', 'Iniquity', 'Obedience'].includes(subclass ?? '')
             ? 'offensive' : undefined,
-        familiar: character.className === 'Witch'
-          || (character.className === 'Animist' && character.systems.includes('pf2e')
-            && activeFeatsNamed(character, 'Spirit Familiar (Animist)').length > 0)
-          || hasArcaneThesis(character, 'Improved Familiar Attunement')
-          || character.feats.some(feat => ['Familiar', 'Leshy Familiar', 'Animal Accomplice', 'Glyph Familiar'].includes(feat.name))
-          || hasDivineIntercession(character, 'Calistria', 'moderate-boon'),
+        familiar: familiarSelection(character).familiar || familiarSelection(character).wasp,
         get primalInnateSpell() { return getInnateGrants().some(grant => grant.rule.tradition?.toLowerCase() === 'primal') },
         get gnomePrimalInnateSpell() {
           const heritage = characterHeritages(character, entries).some(entry =>

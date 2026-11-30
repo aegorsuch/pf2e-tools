@@ -73,6 +73,24 @@ function hasOption(node: ReactNode, value: string): boolean {
 
 afterEach(() => vi.unstubAllGlobals())
 
+it('shows alchemical familiar intelligence-based skills after its homunculus upgrade', () => {
+  let c: Character = { id: 'alchemical-familiar', name: 'Test', systems: ['pf2e'], level: 8, className: 'Alchemist',
+    abilities: { str: 10, dex: 10, con: 10, int: 18, wis: 10, cha: 10 },
+    feats: [{ name: 'Alchemical Familiar', type: 'Class Feat', level: 1 },
+      { name: 'Enhanced Familiar', type: 'Class Feat', level: 2 },
+      { name: 'Improved Familiar', type: 'Class Feat', level: 4 }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  const markup = renderToStaticMarkup(<MinionsContent c={c} entries={[]} save={save} />)
+  expect(markup).toContain('Homunculus Familiar')
+  expect(markup).toContain('Perception +12')
+  expect(markup).toContain('Acrobatics +12')
+  expect(markup).toContain('Stealth +12')
+  expect(markup).not.toContain('aria-label="Specific familiar"')
+  findSelect(MinionsContent({ c, entries: [], save }), 'Homunculus Porter ability')!({ target: { value: 'Valet' } })
+  expect(c.familiar?.abilityOptions?.porter).toBe('Valet')
+})
+
 it('opens Spirit of the Beast from its spell action and synchronizes companion aspects', () => {
   const spell: ContentEntry = { id: 'spirit', name: 'Spirit of the Beast', kind: 'spell', systems: ['pf2e'], source: 'official',
     level: 2, traits: ['Focus'], description: '', data: { actions: 'Single Action' }, effects: [], updatedAt: 0 }

@@ -4,6 +4,8 @@ import { activeFamiliarAbilities, familiarAbilityCapacity, familiarAbilityEffect
   specificFamiliarSections, combineWaspAndAquaticFamiliar } from './familiarAbilities'
 import { featChoiceOptions } from './builder'
 import { getSettings, updateSettings } from './settings'
+import { mapAonHits } from './aon'
+import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 import type { Character, ContentEntry } from './types'
 
 const character: Character = {
@@ -29,6 +31,29 @@ it('grants an alchemical familiar with a free permanent Construct ability', () =
   expect(activeFamiliarAbilities(c, [])).toContain('Construct')
   expect(familiarSelection({ ...c, level: 0 }).familiar).toBe(false)
   expect(specificFamiliarOptions(character, []).some(option => option.entry.name === 'Alchemical Familiar')).toBe(false)
+})
+
+it('upgrades an alchemical familiar to a homunculus when its ability requirement is met', () => {
+  const c: Character = { ...character, className: 'Alchemist', level: 8,
+    feats: [{ name: 'Alchemical Familiar', type: 'Class Feat', level: 1 },
+      { name: 'Enhanced Familiar', type: 'Class Feat', level: 2 }],
+    familiar: { abilities: ['Tough', 'Flier', 'Scent', 'Speech'] } }
+  expect(familiarAbilitySlots(c, []).activeSpecific?.name).toBe('Alchemical Familiar')
+  const improved = { ...c, feats: [...c.feats, { name: 'Improved Familiar', type: 'Class Feat', level: 4 }] }
+  expect(familiarAbilitySlots(improved, []).activeSpecific?.name).toBe('Homunculus')
+  expect(familiarAbilitySlots(improved, []).selectableAbilityLimit).toBe(0)
+  expect(activeFamiliarAbilities(improved, [])).toEqual(['Construct', 'Darkvision', 'Manual Dexterity', 'Poison Reservoir'])
+  expect(improved.familiar?.abilities).toEqual(['Tough', 'Flier', 'Scent', 'Speech'])
+  const incredible = { ...c, feats: [...c.feats, { name: 'Incredible Familiar', type: 'Class Feat', level: 8 }] }
+  expect(familiarAbilitySlots(incredible, []).activeSpecific?.name).toBe('Homunculus')
+  expect(familiarAbilitySlots({ ...incredible, level: 7 }, []).activeSpecific?.name).toBe('Alchemical Familiar')
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const catalog = mapAonHits(hits.filter(hit => hit._source?.name === 'Homunculus'), 'pf2e')
+  expect(familiarAbilitySlots(improved, catalog).activeSpecific?.name).toBe('Homunculus')
+  expect(activeFamiliarAbilities(improved, catalog)).toEqual(['Construct', 'Darkvision', 'Manual Dexterity', 'Poison Reservoir'])
+  const porter = { ...improved, familiar: { ...improved.familiar, abilityOptions: { porter: 'Valet' as const } } }
+  expect(activeFamiliarAbilities(porter, catalog)).toContain('Valet')
+  expect(activeFamiliarAbilities({ ...porter, level: 1 }, catalog)).not.toContain('Valet')
 })
 
 it('excludes pet abilities while retaining familiar and master abilities', () => {

@@ -10,7 +10,7 @@ import { EquipmentSearch } from './EquipmentSearch'
 export { EquipmentSearch } from './EquipmentSearch'
 import { CLASS_ARCHETYPES, DEVOTED_BLESSINGS, championBlessing, championDevotionOptions, backgroundSkills, DRUID_ORDERS, activeFeatsNamed, armorClassBreakdown, classLabel, selectedClassArchetype, selectedSubclass, subclassOptions, subclassSkillChoice, characterClassSkills, ancestryFlaws, characterAncestryLabel, computeAbilities, defenseSummary, equippedShield, featChoiceOptions, freeHeartBackground, hasCyborgHeritage, hasParryWeapon, heritagesFor, inventiveOffensiveChange, isPioneerHuman, isVersatileHeritage, languageAllowance, migrateAdoptedAncestryChoices, migrateAncestralLinguistics, ownedWeapons, parryValue, plannedSlots, rogueRackets, senses, shieldAcBonus, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldRaiseLabel, showParryControl, activeHomebrewDedications, homebrewDedication, orphanedArchetypeFeats, syncClassArchetypeDedication, syncOrderExplorerFeats, terrainExpertiseOptions, testSubjectAdaptation, unslottedFeats, type SectionProps } from './builder'
 import { featTakenLevel } from './featChoices'
-import { ABILITY_LABEL, WARRIOR_LEGEND_DAMAGE_TYPES, ancestryHitPoints, deitySanctification, boostSlots, classFeatures, deityFavoredWeapons, deityLabel, hasPersonalUpgradeSlot, warriorLegendWeakness } from './builder'
+import { ABILITY_LABEL, WARRIOR_LEGEND_DAMAGE_TYPES, ancestryHitPointBreakdown, deitySanctification, boostSlots, classFeatures, deityFavoredWeapons, deityLabel, hasPersonalUpgradeSlot, warriorLegendWeakness } from './builder'
 import { ClassFeatures } from './ClassFeatures'
 import { classArchetypeSlotViews, featSectionGrants, SearchableFeatSlots } from './FeatSlots'
 import { ArmorList, PersonalUpgradeSlot, Augmentations, BulkLimits, DermalPlatingToggle, Gadgets, GrenadeMods, GrenadeSpecialist, HandwrapsGear, MunitionsCrafter, SimplePoisons, WarmaskGear, WeaponList } from './GearSection'
@@ -296,10 +296,11 @@ function AncestryDetails({ entry }: { entry: ContentEntry }) {
 function ancestryFeatureRows(entry: ContentEntry | undefined, c: Character, entries: ContentEntry[]) {
   if (!entry) return []
   const speed = entry.data.speed
+  const hp = ancestryHitPointBreakdown(c, entries)
   const facts: [string, string | number | boolean | undefined][] = [
     ['Attribute Boosts', entry.data.attribute],
     ['Attribute Flaw', entry.data.attribute_flaw],
-    ['Hit Points', entry.data.hp === undefined ? undefined : ancestryHitPoints(c, entries)],
+    ['Ancestral Hit Points', entry.data.hp === undefined ? undefined : hp.value],
     ['Languages', entry.data.language],
     ['Size', entry.data.size],
     ['Speed', typeof speed === 'number' || (typeof speed === 'string' && /^\d+$/.test(speed.trim()))
@@ -309,7 +310,8 @@ function ancestryFeatureRows(entry: ContentEntry | undefined, c: Character, entr
   ]
   return facts.flatMap(([name, value]) => (typeof value === 'string' || typeof value === 'number') && String(value).trim()
     ? [{ key: name, name, level: 1, control: <EntryDescription name={`${name}: ${value}`}
-      entry={{ ...entry, name, description: String(value), data: {} }} className="feat-name" /> }]
+      entry={{ ...entry, name, description: name === 'Ancestral Hit Points'
+        ? hp.sources.map(source => `${source.name}: ${source.value}`).join('. ') : String(value), data: {} }} className="feat-name" /> }]
     : [])
 }
 

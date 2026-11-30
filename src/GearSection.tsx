@@ -13,7 +13,8 @@ import { EntryDescription } from './EntryDescription'
 import { DamageRoll, MultipleDamageRoll } from './SpellDamage'
 import { ABILITY_LABEL, APEX_AUGMENTATIONS, MOBILITY_ENHANCER_SPEEDS, activeApexAugmentation, armorBulk, armorStrengthMet, installedApexAugmentations } from './builder'
 import { barbarianInstinct, classHandwrapKind, isGiantWeapon } from './builder'
-import { isLowestGrade } from './gradedItems'
+import { gradedItemBase, isLowestGrade } from './gradedItems'
+import { EquipmentSearch } from './EquipmentSearch'
 import { equipmentDisplayName, specificMagicItemName } from './equipmentGroups'
 import { adoptedAncestryText, hasCyborgHeritage, selectedFeatEntry } from './featChoices'
 import { GearTraits } from './GearTraits'
@@ -1284,6 +1285,12 @@ function WeaponTraits({ attack, entries, boost, tags = [] }: { attack: ReturnTyp
   </>
 }
 
+function BombPicker({ c, entries, save }: SectionProps) {
+  const [open, setOpen] = useState(false)
+  return open ? <EquipmentSearch c={c} entries={entries} save={save} bombsOnly onClose={() => setOpen(false)} />
+    : <button type="button" className="gear-add" onClick={() => setOpen(true)}>Add Bomb</button>
+}
+
 export function WeaponList({ c, entries, save, displayOnly = false, additionalWeapons = [], showAddWeapon = !displayOnly }:
   SectionProps & { displayOnly?: boolean; additionalWeapons?: OwnedWeapon[]; showAddWeapon?: boolean }) {
   const intensified = intensifiedElementDamage(c, entries)
@@ -1351,6 +1358,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
       </small>}
       {showAddWeapon && <Search c={c} save={save} entries={entries} kind="weapon" label="Add Weapon"
         onPick={(e) => saveWeapons([...savedWeapons, { id: newId(), name: e.name, potency: 0, striking: 0, runes: [], stowed: true }])} />}
+      {showAddWeapon && displayOnly && c.systems.includes('pf2e') && <BombPicker c={c} entries={entries} save={save} />}
       {[...sorted.map((w) => {
         const a = weaponAttack(c, entries, w)
         const boostActive = !!c.boostedWeaponIds?.includes(w.id)
@@ -1921,7 +1929,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
       }), <TurretWeapon key="mechanic-turret-card" c={c} entries={entries} save={save} displayOnly={displayOnly} />]
         .sort((x, y) => (displayNames.get(String(x?.key)) ?? '').localeCompare(displayNames.get(String(y?.key)) ?? ''))}
       {displayOnly && alchemicalBombAttacks(c, entries).map(bomb => <div key={bomb.id} className="gear-card">
-        <div className="weapon-offense-header"><strong><EntryDescription name={bomb.item.name} entry={bomb.item} className="equipment-name" /></strong></div>
+        <div className="weapon-offense-header"><strong><EntryDescription name={gradedItemBase(bomb.item)} entry={bomb.item} className="equipment-name" /></strong></div>
         <small>{bomb.attack && <>Ranged ({bomb.range} feet): Attack <WeaponAttackBonuses label={`${bomb.item.name} attack`} attack={bomb.attack} /></>}
           {bomb.damage && <>{bomb.attack && ', '}{/^\d+d\d+/i.test(bomb.damage) ? '' : 'Damage '}
             <BombDamage name={bomb.item.name} damage={bomb.damage} /></>}

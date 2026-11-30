@@ -100,13 +100,13 @@ it('provides missing familiar feats without duplicating class equivalents', () =
   ]
   const copies = homebrewCharacterOptions(official).filter(entry =>
     ['Enhanced Familiar', 'Improved Familiar', 'Incredible Familiar'].includes(entry.name))
-  expect(copies.filter(entry => entry.name === 'Enhanced Familiar')).toEqual([])
+  expect(copies.filter(entry => entry.name === 'Enhanced Familiar').map(entry => entry.traits)).toEqual([['Alchemist']])
   expect(copies.find(entry => entry.name === 'Improved Familiar' && entry.systems.includes('pf2e'))?.traits)
-    .toEqual(['Animist', 'Druid', 'Magus', 'Sorcerer', 'Thaumaturge', 'Wizard'])
+    .toEqual(['Alchemist', 'Animist', 'Druid', 'Magus', 'Sorcerer', 'Thaumaturge', 'Wizard'])
   expect(copies.find(entry => entry.name === 'Improved Familiar' && entry.systems.includes('sf2e'))?.traits)
     .toEqual(['Technomancer'])
   expect(copies.find(entry => entry.name === 'Incredible Familiar')?.traits)
-    .toEqual(['Druid', 'Magus', 'Sorcerer', 'Wizard'])
+    .toEqual(['Alchemist', 'Druid', 'Magus', 'Sorcerer', 'Wizard'])
   const technomancer: Character = { ...base, systems: ['sf2e'], className: 'Technomancer', level: 8,
     feats: [{ name: 'Familiar', type: 'Class Feat', level: 1 }, { name: 'Enhanced Familiar', type: 'Class Feat', level: 2 }] }
   const improved = copies.find(entry => entry.name === 'Improved Familiar' && entry.systems.includes('sf2e'))!
@@ -114,6 +114,18 @@ it('provides missing familiar feats without duplicating class equivalents', () =
     { category: 'class', level: 4, key: 'class:4:0' })).toContain(improved)
   expect(eligibleFeats([...official, ...copies], { ...technomancer, feats: [] },
     { category: 'class', level: 4, key: 'class:4:0' })).not.toContain(improved)
+  const alchemist: Character = { ...base, systems: ['pf2e'], className: 'Alchemist', level: 8,
+    feats: [{ name: 'Alchemical Familiar', type: 'Class Feat', level: 1 }] }
+  const enhanced = copies.find(entry => entry.name === 'Enhanced Familiar' && entry.systems.includes('pf2e'))!
+  const alchemistImproved = copies.find(entry => entry.name === 'Improved Familiar' && entry.systems.includes('pf2e'))!
+  const incredible = copies.find(entry => entry.name === 'Incredible Familiar' && entry.systems.includes('pf2e'))!
+  const entries = [...official, ...copies]
+  expect(eligibleFeats(entries, alchemist, { category: 'class', level: 2, key: 'class:2:0' })).toContain(enhanced)
+  expect(eligibleFeats(entries, alchemist, { category: 'class', level: 4, key: 'class:4:0' })).toContain(alchemistImproved)
+  expect(eligibleFeats(entries, alchemist, { category: 'class', level: 8, key: 'class:8:0' })).not.toContain(incredible)
+  expect(eligibleFeats(entries, { ...alchemist, feats: [...alchemist.feats,
+    { name: 'Enhanced Familiar', type: 'Class Feat', level: 2 }] },
+  { category: 'class', level: 8, key: 'class:8:0' })).toContain(incredible)
 })
 
 it('creates SLARP Plasma Caster grades with the specific weapon upgrade family', () => {
