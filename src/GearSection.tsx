@@ -4,7 +4,7 @@ import {
   activeFeatsNamed, alloyedAttackMaterial, animalStrengthSource, animalStrengthRuneSources, armorProficiencyRank, augmentationLimitUsed, augmentationExemption, augmentationLimit, baseItems, canInstallAugmentation, hasAnimalStrength, hasDailyAugmentationActivation, armorDisplayName, armorEntry, armorGauntlet, automaticHardlightGrade, automaticWeaponFundamentals, isSolarianCrystalWeapon, solarianCoreCrystals, blessedArmamentRune, bulkLimits, canAttachWeapon, canBeLivingWeapon, canBeVerdantWeapon, canBeWeaponInnovation, combinationForms, combinationName, effectiveHandwraps, effectiveWeapon, equippedShield, hardpointWeaponEligible, totalHandCapacity, usesWeaponUpgrades, weaponCanUseTwoHands, weaponEquipped, weaponHeld, weaponHands, ownedShields, shieldChange, hasAutomaticWeaponFundamentals, haftStrikerSource, haftStrikerWeapons, handwrapRuneOptions, isBucklerShield, isGrantedDwarfClanWeapon, isWoodArmor, livingWeaponEnhancements, livingWeaponRunes, PLAYING_CARD_WEAPONS, proficiencyBonus, RANKS, SHIELD_RUNES, shieldAcBonus, shieldMaterial, shieldMaterialOptions, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldStats, speedBonuses, type SectionProps,
 } from './builder'
 import { newId } from './db'
-import { hasPersonalUpgradeSlot, armorUpgradeEntries, armorUpgradeEntry, automaticArmorUpgradeUsesSlot, blessedShieldBenefit, canEquipShield, canRaiseShield, championBlessings, clanPistolRunes, energyShieldingVariantId, equippedHands, equippedOtherShield, forceFieldStats, isEnergyShieldingUpgrade, myrmidonPhaseShield, scaleOfIgroonWeaponRunes, shieldAllowsAttachments, shieldAllowsUpgrades, shieldAttachmentOptions, shieldAttachmentSource, shieldBraceEligible, shieldEquipChange, weaponEntry } from './builder'
+import { hasPersonalUpgradeSlot, armorUpgradeEntries, armorUpgradeEntry, automaticArmorUpgradeUsesSlot, blessedShieldBenefit, canEquipShield, canRaiseShield, championBlessings, clanPistolRunes, energyShieldingVariantId, equippedHands, equippedOtherShield, forceFieldStats, isEnergyShieldingUpgrade, isFavoredWeapon, myrmidonPhaseShield, scaleOfIgroonWeaponRunes, shieldAllowsAttachments, shieldAllowsUpgrades, shieldAttachmentOptions, shieldAttachmentSource, shieldBraceEligible, shieldEquipChange, weaponEntry } from './builder'
 import { confirmRemoval } from './confirmRemoval'
 import { isAncestralEmbrace, isBastionNamedArmor, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isIncendiaryArmor, isLibraryRobes, isMountainArmor, isScaleOfIgroonShield, scaledNamedArmorDescription, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS } from './namedArmor'
 import { SourceNote } from './Info'
@@ -1261,11 +1261,12 @@ export function MechanicWeaponMods({ c, weapon, attack, save, allowUnarmed = fal
   </div>
 }
 
-function WeaponTraits({ attack, entries, boost }: { attack: ReturnType<typeof weaponAttack>; entries: ContentEntry[];
+function WeaponTraits({ attack, entries, boost, tags = [] }: { attack: ReturnType<typeof weaponAttack>; entries: ContentEntry[]; tags?: string[];
   boost?: { active: boolean; disabled?: boolean; toggle: () => void } }) {
   const thrown = attack.traits.some(trait => /^thrown(?:\s|$)/i.test(trait.trim()))
   const range = thrown ? attack.thrownRange || attack.range : 0
-  const traits = range ? attack.traits.map(trait => /^thrown(?:\s|$)/i.test(trait.trim()) ? `Thrown ${range}` : trait) : attack.traits
+  const attackTraits = range ? attack.traits.map(trait => /^thrown(?:\s|$)/i.test(trait.trim()) ? `Thrown ${range}` : trait) : attack.traits
+  const traits = [...attackTraits, ...tags.filter(tag => !attackTraits.some(trait => trait.toLowerCase() === tag.toLowerCase()))]
   const weaponGroup = typeof attack.entry?.data.weapon_group === 'string' ? attack.entry.data.weapon_group : undefined
   if (!traits.length && !weaponGroup) return null
   return <>
@@ -1430,6 +1431,15 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const giantWeapon = isGiantWeapon(c, entries, w)
         const canUseInnovation = !attachmentSource && canBeWeaponInnovation(c, entries, w)
         const innovation = canUseInnovation && !!w.inventorInnovation
+        const weaponTags = [
+          ...(livingWeapon ? ['Living'] : []),
+          ...(canUseVerdantWeapon && w.verdantWeapon ? ['Verdant'] : []),
+          ...(isFavoredWeapon(c, entries, w.name) ? ['Favored'] : []),
+          ...(osteoArmament ? ['Osteo'] : []),
+          ...(innovation ? ['Innovation'] : []),
+          ...(giantWeapon ? ['Giant'] : []),
+        ]
+        const annotatedName = `${displayName}${weaponTags.length ? ` (${weaponTags.join(', ')})` : ''}`
         const plate = w.id === GAUNTLET.id ? gauntlet?.armor : undefined
         const builtIn = namedWeaponEnhancements(a.entry)
         const namedSource = String(a.entry?.data.named_weapon_source ?? '')
@@ -1689,7 +1699,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 ...clearItemGlitching(c, 'weapon', w.id) }))}>×</button>
         if (displayOnly) return <div key={w.id} className="gear-card">
           <div className="weapon-offense-header">
-            <strong><EntryDescription name={displayName} entry={witchAttackEntry(c, entries, w.id, a.entry)} className="equipment-name" /></strong>
+            <strong><EntryDescription name={annotatedName} entry={witchAttackEntry(c, entries, w.id, a.entry)} className="equipment-name" /></strong>
             {w.id === OVERSIZED_THROW.id ? oversizedAction : a.entry?.id === OFFENSIVE_DEFENSE_WEAPON_ID && <> <ActionIcon entry={a.entry} /></>}
             {c.hardpointWeaponId === w.id && hardpointWeaponEligible(c, entries, w) && weaponHeld(c, entries, w)
               && <SourceNote inlineSource={false} source="Hardpoint" note="Integrated weapon: cannot be disarmed, dropped, or stolen until stowed." />}
@@ -1700,7 +1710,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             && <small>{legacyPouchWeapon ? 'Retrieve this weapon from your cheek pouch first.' : 'Weapon hands unavailable.'}</small>}
           {attackSummaries.map(summary => <div key={summary.form ?? 'weapon'}>
             <small>{attackLine(summary)}</small>
-            <WeaponTraits attack={summary.attack} entries={entries} boost={boost} />
+            <WeaponTraits attack={summary.attack} entries={entries} boost={boost} tags={weaponTags} />
           </div>)}
           {(a.criticalNote || typeof a.entry?.data.form_effect === 'string' && a.entry.data.form_effect) && <small>
             {a.criticalNote && a.criticalNoteSource && <SourceNote source={a.criticalNoteSource} note={a.criticalNote} inlineSource={false} />}
@@ -1726,12 +1736,12 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             if (event.currentTarget.open === !collapsed.includes(w.id)) return
             save({ collapsedWeaponIds: event.currentTarget.open ? collapsed.filter(id => id !== w.id) : [...collapsed, w.id] })
           }}>
-            <summary><strong><EntryDescription name={displayName} entry={witchAttackEntry(c, entries, w.id, a.entry)} className="equipment-name" /></strong>{oversizedAction}
+            <summary><strong><EntryDescription name={annotatedName} entry={witchAttackEntry(c, entries, w.id, a.entry)} className="equipment-name" /></strong>{oversizedAction}
               {attackSummaries.length > 1 ? <div className="weapon-form-summaries">
                 {attackSummaries.map(summary => <div key={summary.form ?? 'weapon'}>
                   <small>{attackLine(summary)}</small>
                   <div onClick={event => event.stopPropagation()}>
-                    <WeaponTraits attack={summary.attack} entries={entries} boost={boost} />
+                    <WeaponTraits attack={summary.attack} entries={entries} boost={boost} tags={weaponTags} />
                   </div>
                 </div>)}
               </div> : <small>{attackLine(attackSummaries[0])}</small>}
@@ -1775,7 +1785,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 {summary.form && summary.attack.areaAttacks.length > 0 && <strong>{summary.form}</strong>}
                 {summary.attack.areaAttacks.map(area => <small key={area.name}>{area.name}: DC {area.dc} Reflex, {area.shape}
                   <SourceNote source={summary.attack.entry?.id === OFFENSIVE_DEFENSE_WEAPON_ID ? 'Offensive Defense' : 'Suppressing Fire / Primary Target'} note={area.note} /></small>)}
-                {attackSummaries.length === 1 && <WeaponTraits attack={summary.attack} entries={entries} boost={boost} />}
+                {attackSummaries.length === 1 && <WeaponTraits attack={summary.attack} entries={entries} boost={boost} tags={weaponTags} />}
               </div>)}
             {!solarCrystals && !(upgradeWeapon && a.entry && !linkedSource) && <AttackUpgrades attack={a} />}
             {namedWeaponNotes}

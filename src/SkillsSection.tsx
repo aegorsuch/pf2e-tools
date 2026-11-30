@@ -27,7 +27,7 @@ import { isWitchwarper } from './witchwarper'
 import { hellknightBenefitActive, hellknightSkillNotes, hellknightTrainingBenefits } from './hellknight'
 import { mountainPoisonImmunities } from './namedArmor'
 import { antigravHarnessBonus, armbandsOfAthleticismBonus, daredevilBootsBonus, ephemeralExoskeletonBonus,
-  marvelousMedicinesBonus, programmersPlushieBonus } from './builder'
+  marvelousMedicinesBonus, programmersPlushieBonus, maniacalDevicesBonus, humbugPocketBonus } from './builder'
 import { SkillItemPicker } from './SkillItemPicker'
 
 const RANK_LETTERS = ['T', 'E', 'M', 'L']
@@ -543,7 +543,9 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     const additionalSkillGear = s.name === 'Acrobatics' ? antigravHarnessBonus(c, entries)
       : s.name === 'Athletics' ? ephemeralExoskeletonBonus(c, entries)
         : s.name === 'Computers' ? programmersPlushieBonus(c, entries)
-          : s.name === 'Medicine' ? geneticBackupBonus(c, entries) : undefined
+          : s.name === 'Medicine' ? geneticBackupBonus(c, entries)
+            : s.name === 'Thievery' ? maniacalDevicesBonus(c, entries)
+              : s.name === 'Society' ? humbugPocketBonus(c, entries) : undefined
     const pilotingInterface = s.name === 'Piloting' ? pilotingEquipmentBonus(c, entries) : undefined
     const datajack = s.name === 'Computers' ? datajackBonus(c, entries) : undefined
     const item = s.name === 'Perception' ? perceptionItemBonus(c, entries)

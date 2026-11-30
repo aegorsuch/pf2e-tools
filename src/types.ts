@@ -506,6 +506,7 @@ export interface Character {
   spentFocusPoints?: number[]
   innateSpellUses?: Record<string, number | number[]>
   itemSpellUses?: Record<string, number[]>
+  itemSpellChoices?: Record<string, string>
   dailyAbilityUses?: Record<string, boolean>
   animalFeature?: 'Cat Eyes' | 'Claws' | 'Fish Tail' | 'Jaws' | 'Owl Eyes' | 'Wings'
   animalFeatures?: NonNullable<Character['animalFeature']>[]

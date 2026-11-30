@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest'
 import { mapAonHit, mapAonHits } from './aon'
 import snapshot from '../public/data/aon-pf2e.json?raw'
 import sfSnapshot from '../public/data/aon-sf2e.json?raw'
-import { itemSpells, itemSpellUses } from './itemSpells'
+import { faithTattooOptions, itemSpells, itemSpellUses } from './itemSpells'
 import { ItemSpellUses, SpellsSection } from './SpellsSection'
 import type { Character, ContentEntry } from './types'
 import { getSettings, updateSettings } from './settings'
@@ -63,6 +63,45 @@ it('derives castable equipment spells without changing learned spells or retaini
   expect(itemSpells({ ...c, equipment: [] }, [charm, other, heal])).toEqual([])
   expect(itemSpells({ ...c, equipment: c.equipment.map(item => ({ ...item, qty: 0 })) }, [charm, other, heal])).toEqual([])
   expect(itemSpells(c, [{ ...charm, deleted: true }, { ...other, systems: ['sf2e'] }, heal])).toEqual([])
+})
+
+it('adds the selected greater maniacal ring trap spell with shared daily uses', () => {
+  const ring = official('Ring of Maniacal Devices (Greater)')
+  const entries = [ring, official('Fireball'), official('Howling Blizzard')]
+  const c: Character = { ...base, equipment: [{ name: ring.name, qty: 1 }] }
+  expect(itemSpells(c, entries)).toEqual([])
+  expect(renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />))
+    .toContain('aria-label="Ring of Maniacal Devices spell"')
+  const fire = { ...c, itemSpellChoices: { [ring.id]: 'Fireball' } }
+  const frost = { ...c, itemSpellChoices: { [ring.id]: 'Howling Blizzard' } }
+  const fireSpell = itemSpells(fire, entries)[0]
+  const frostSpell = itemSpells(frost, entries)[0]
+  expect(fireSpell).toMatchObject({ name: 'Fireball', rank: 7, actions: '10 minutes', frequency: 'once per day', usesSpellcasting: false })
+  expect(frostSpell).toMatchObject({ name: 'Howling Blizzard', rank: 7, usageKey: fireSpell.usageKey })
+  expect(itemSpellUses({ ...frost, itemSpellUses: { [fireSpell.usageKey]: [0] } }, frostSpell)?.remaining).toBe(0)
+  expect(itemSpells({ ...fire, equipment: [] }, entries)).toEqual([])
+  expect(itemSpells({ ...fire, systems: ['sf2e'] }, entries)).toEqual([])
+  expect(itemSpells({ ...c, itemSpellChoices: { [ring.id]: 'Invalid' } }, entries)).toEqual([])
+  updateSettings({ innateAutoHeighten: true })
+  expect(itemSpells(fire, entries)[0].rank).toBe(7)
+})
+
+it.each([
+  ['Faith Tattoo', 1, 18], ['Faith Tattoo (Greater)', 3, 24],
+  ['Faith Tattoo (Major)', 5, 30], ['Faith Tattoo (True)', 7, 35],
+] as const)('uses deity choices and fixed rank and DC for %s', (name, rank, dc) => {
+  const tattoo = official(name)
+  const patron = { ...make('Patron', 'deity'), data: { divine_font: 'Heal', cleric_spells: '1st: Breathe Fire; 3rd: Fireball' } }
+  const entries = [tattoo, patron, make('Heal', 'spell'), make('Harm', 'spell'), make('Breathe Fire', 'spell')]
+  const c: Character = { ...base, deity: patron.name, equipment: [{ name, qty: 1 }] }
+  expect(faithTattooOptions(c, entries)).toEqual(['Heal', 'Breathe Fire'])
+  expect(itemSpells(c, entries)).toEqual([])
+  const selected = { ...c, itemSpellChoices: { [tattoo.id]: 'Breathe Fire' } }
+  expect(itemSpells(selected, entries)).toMatchObject([{ name: 'Breathe Fire', rank, dc, frequency: 'once per day', usesSpellcasting: false }])
+  expect(itemSpells({ ...c, itemSpellChoices: { [tattoo.id]: 'Harm' } }, entries)).toEqual([])
+  expect(itemSpells({ ...selected, deity: undefined }, entries)).toEqual([])
+  updateSettings({ innateAutoHeighten: true })
+  expect(itemSpells(selected, entries)[0].rank).toBe(rank)
 })
 
 it('grants Shadowed Scale summoning from an active mask feat and avoids duplicate item grants', () => {

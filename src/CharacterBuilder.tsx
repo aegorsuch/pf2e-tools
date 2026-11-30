@@ -26,7 +26,7 @@ import { boneShieldActive, canUseGiantStature, effectiveHandwraps, hasDermalPlat
 import { MinionsContent, MinionsSummary } from './MinionsSection'
 import { FormulasContent, FormulasSummary } from './FormulasSection'
 import { constructCompanionChange, faithfulSteedChange } from './companions'
-import { equippedHands, offensiveDefenseAttack, totalHandCapacity } from './builder'
+import { equippedHands, investedItemCount, offensiveDefenseAttack, totalHandCapacity } from './builder'
 import { ethnicityLabel, ethnicityOptions } from './featAccess'
 import { db } from './db'
 import { TotalBreakdown } from './TotalBreakdown'
@@ -1050,7 +1050,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
               && !weapon.id.startsWith('sf2e:solarian:') && weapon.name !== HAFT_STRIKER_WEAPON.name
               && (!isLockedWeapon(c, weapon.name, entries, weapon.id) || isGrantedDwarfClanWeapon(c, entries, weapon))).length
             + ownedArmors(c, entries).filter(armor => c.armors || !armor.id.startsWith('eq-')).length
-            + Number(!!c.shield)} Items, {handsUsed}/{handLimit} Hands</span>
+            + Number(!!c.shield)} Items, {handsUsed}/{handLimit} Hands{c.systems.includes('pf2e') && `, ${investedItemCount(c, entries)}/10 Invested`}</span>
         </summary>
         <DeferredContent>{() => <div className="character-section-content">
           <BulkLimits {...section} />

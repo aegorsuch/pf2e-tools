@@ -1069,13 +1069,32 @@ it('shows synced inventory counts and shared hand usage in Equipment and Offense
   try {
     const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
     const markup = render(c)
-    expect(markup).toContain('<strong>Equipment</strong><span>3 Items, 2/2 Hands</span>')
+    expect(markup).toContain('<strong>Equipment</strong><span>3 Items, 2/2 Hands, 0/10 Invested</span>')
     expect(markup).toContain('<strong>Offense</strong><span>3 Weapons, 2/2 Hands</span>')
     const unequipped = render({ ...c, shield: { ...c.shield!, equipped: false } })
-    expect(unequipped).toContain('<strong>Equipment</strong><span>3 Items, 1/2 Hands</span>')
+    expect(unequipped).toContain('<strong>Equipment</strong><span>3 Items, 1/2 Hands, 0/10 Invested</span>')
     expect(unequipped).toContain('<strong>Offense</strong><span>3 Weapons, 1/2 Hands</span>')
     const defense = markup.slice(markup.indexOf('<strong>Defense</strong>'), markup.indexOf('<strong>Deity</strong>'))
     expect(defense).toContain('aria-label="Equipped Steel Shield" checked=""')
+  } finally { content.entries = [] }
+})
+
+it('counts worn invested equipment and runed armor in the Equipment header', () => {
+  const item = (name: string, usage: string): ContentEntry => ({ id: name, name, kind: 'item',
+    systems: ['pf2e'], source: 'official', level: 1, traits: ['Invested'], description: '', data: { usage }, effects: [], updatedAt: 0 })
+  content.entries = [item('Magic Ring', 'worn ring'), item('Faith Tattoo', 'tattooed on the body'),
+    item('Stored Amulet', 'held in 1 hand'),
+    { ...item('Leather Armor', 'worn armor'), kind: 'armor', traits: [], data: { armor_category: 'Light' } }]
+  const c: Character = { id: 'invested-count', systems: ['pf2e'], name: 'Test', level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],
+    equipment: [{ name: 'Magic Ring', qty: 2 }, { name: 'Faith Tattoo', qty: 1, group: 'Tattoos' },
+      { name: 'Stored Amulet', qty: 1 }], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    armors: [{ id: 'armor', name: 'Leather Armor', potency: 1, resilient: 0, runes: [], worn: true }] }
+  try {
+    const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
+    expect(render(c)).toContain('4/10 Invested')
+    expect(render({ ...c, armors: [{ ...c.armors![0], worn: false }] })).toContain('3/10 Invested')
+    expect(render({ ...c, systems: ['sf2e'] })).not.toContain('/10 Invested')
   } finally { content.entries = [] }
 })
 

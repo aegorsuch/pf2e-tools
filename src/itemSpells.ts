@@ -48,6 +48,31 @@ export function itemSpellUsesChange(c: Character, spell: ItemSpell, spent: numbe
 export const presenceIntensifierUsageKey = (id: string) => JSON.stringify([id, 'presence-intensifier', 'suggestion'])
 export const cloakingSkinUsageKey = (id: string) => JSON.stringify([id, 'cloaking-skin', 'invisibility'])
 
+export const MANIACAL_RING_SPELLS = ['Fireball', 'Howling Blizzard'] as const
+export function maniacalRingSource(c: Character, entries: ContentEntry[]) {
+  if (!c.systems.includes('pf2e') || !c.equipment.some(item => item.qty > 0 && item.name === 'Ring of Maniacal Devices (Greater)')) return undefined
+  return entries.find(entry => entry.kind === 'item' && !entry.deleted && entry.systems.includes('pf2e')
+    && entry.name === 'Ring of Maniacal Devices (Greater)')
+}
+
+export function faithTattooSources(c: Character, entries: ContentEntry[]) {
+  if (!c.systems.includes('pf2e')) return []
+  const names = new Set(c.equipment.filter(item => item.qty > 0).map(item => item.name))
+  return entries.filter(entry => entry.kind === 'item' && !entry.deleted && entry.systems.includes('pf2e')
+    && /^Faith Tattoo(?: \((?:Greater|Major|True)\))?$/.test(entry.name) && names.has(entry.name))
+    .filter((entry, index, sources) => sources.findIndex(source => source.name === entry.name) === index)
+}
+
+export function faithTattooOptions(c: Character, entries: ContentEntry[]) {
+  const deity = entries.find(entry => entry.kind === 'deity' && !entry.deleted && entry.systems.includes('pf2e')
+    && entry.name.toLowerCase() === c.deity?.toLowerCase())
+  if (!deity) return []
+  const fonts = String(deity.data.divine_font ?? '').toLowerCase().split(/[,;/]\s*/)
+  const cleric = /\b1st:\s*([^;]+)/i.exec(String(deity.data.cleric_spells ?? ''))?.[1]?.trim()
+  return [...new Set([...(fonts.includes('heal') ? ['Heal'] : []), ...(fonts.includes('harm') ? ['Harm'] : []),
+    ...(cleric ? [cleric] : [])])]
+}
+
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const normalized = (text: string) => text.replace(/[\u2018\u2019]/g, "'").toLowerCase()
 const aliases: Record<string, string> = {
@@ -149,6 +174,23 @@ export function itemSpells(c: Character, entries: ContentEntry[]): ItemSpell[] {
         ...(bladeAttack !== undefined ? { attackBonus: bladeAttack, dc: 10 + bladeAttack, usesSpellcasting: false } : {}),
         ...(atWill ? { frequency: 'At will' } : {}),
         ...(costOverride ? { actions: ['', 'Single Action', 'Two Actions', 'Three Actions'][Number(costOverride)] } : {}) })
+    }
+    if (source.name === 'Ring of Maniacal Devices (Greater)' && source.systems.includes('pf2e')) {
+      const choice = MANIACAL_RING_SPELLS.find(name => name === c.itemSpellChoices?.[source.id])
+      if (choice) addSpell(choice, 7, {
+        rank: 7, actions: '10 minutes', frequency: 'once per day', usesSpellcasting: false,
+        usageKey: JSON.stringify([source.id, 'rune-trap']),
+        note: 'Creates a rune trap containing this spell; only one ring-created rune trap can be active at a time.',
+      })
+      continue
+    }
+    if (/^Faith Tattoo(?: \((?:Greater|Major|True)\))?$/.test(source.name) && source.systems.includes('pf2e')) {
+      const choice = faithTattooOptions(c, entries).find(name => name === c.itemSpellChoices?.[source.id])
+      const grade = /\((Greater|Major|True)\)$/.exec(source.name)?.[1]
+      const [rank, dc] = grade === 'Greater' ? [3, 24] : grade === 'Major' ? [5, 30] : grade === 'True' ? [7, 35] : [1, 18]
+      if (choice) addSpell(choice, rank, { rank, dc, frequency: 'once per day', usesSpellcasting: false,
+        usageKey: JSON.stringify([source.id, 'faith-tattoo']) })
+      continue
     }
     if (isHighhelmPlate(source.name)) addSpell('Wall of Stone', undefined, { actions: 'Three Actions' })
     if (/^Cloaking Device(?: \((?:Commercial|Tactical)\))?$/i.test(source.name)) {

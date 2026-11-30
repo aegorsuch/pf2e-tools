@@ -35,6 +35,34 @@ const base: Character = {
   feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
 
+it.each([
+  ['Ring of Maniacal Devices', 'Thievery', 2],
+  ['Ring of Maniacal Devices (Greater)', 'Thievery', 3],
+  ['Humbug Pocket', 'Society', 2],
+  ['Humbug Pocket (Greater)', 'Society', 3],
+] as const)('adds %s directly to %s', (name, skill, bonus) => {
+  const entry: ContentEntry = { id: name, name, kind: 'item', systems: ['pf2e'], source: 'official', level: 1,
+    traits: [], description: '', data: {}, effects: [], updatedAt: 0 }
+  const render = (c: Character) => renderToStaticMarkup(<SkillsSection c={c} entries={[entry]} save={() => {}} part="skills" />)
+  const total = (html: string) => Number(html.match(new RegExp(`class="skill-name">${skill} <b>([+-]\\d+)`))?.[1])
+  const baseline = total(render(base))
+  const owned = { ...base, equipment: [{ name, qty: 1 }] }
+  expect(total(render(owned))).toBe(baseline + bonus)
+  expect(total(render({ ...owned, equipment: [{ name, qty: 0 }] }))).toBe(baseline)
+  expect(total(render({ ...owned, systems: ['sf2e'] }))).toBe(baseline)
+})
+
+it('uses only the highest Society item bonus', () => {
+  const entries: ContentEntry[] = ['Humbug Pocket', 'Humbug Pocket (Greater)'].map(name => ({
+    id: name, name, kind: 'item', systems: ['pf2e'], source: 'official', level: 1,
+    traits: [], description: '', data: {}, effects: [], updatedAt: 0,
+  }))
+  const render = (equipment: Character['equipment']) => renderToStaticMarkup(<SkillsSection
+    c={{ ...base, equipment }} entries={entries} save={() => {}} part="skills" />)
+  const total = (html: string) => Number(html.match(/class="skill-name">Society <b>([+-]\d+)/)?.[1])
+  expect(total(render(entries.map(entry => ({ name: entry.name, qty: 1 }))))).toBe(total(render([])) + 3)
+})
+
 it('shows Outwit as conditional without changing ordinary skill totals', () => {
   const c: Character = { ...base, level: 17, subclass: 'Outwit', huntPreyActive: true,
     lores: [{ name: 'Dragon Lore', rank: 1 }], rankOverrides: { Deception: 3, Crafting: 3 } }

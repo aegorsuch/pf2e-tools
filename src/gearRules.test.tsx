@@ -2633,6 +2633,31 @@ it('keeps favored weapon benefits without forcing Champions, Clerics or Vindicat
   expect(ownedWeapons({ ...ranger, level: 1, feats: [feat('Vindicator Dedication', 2)] }, [sword, deity]).some(w => w.name === sword.name)).toBe(false)
 })
 
+it.each([
+  ['Living Weapon', 'livingWeapon', 'Living'],
+  ['Verdant Weapon', 'verdantWeapon', 'Verdant'],
+] as const)('shows selected %s on the weapon name and traits', (featName, field, tag) => {
+  const weapon = { ...main, [field]: true }
+  const c: Character = { ...base, className: 'Ranger', deity: undefined, weapons: [weapon], feats: [feat(featName)] }
+  for (const displayOnly of [false, true]) {
+    const render = (character: Character) => renderToStaticMarkup(<WeaponList c={character} entries={[sword]} save={() => {}} displayOnly={displayOnly} />)
+    const html = render(c)
+    expect(html).toContain(`Longsword (${tag})`)
+    expect(html).toMatch(new RegExp(`class="gear-trait"[^>]*>${tag}<`))
+    expect(render({ ...c, feats: [] })).not.toContain(`Longsword (${tag})`)
+  }
+})
+
+it('marks favored weapons without changing their saved names', () => {
+  const c: Character = { ...base, weapons: [main] }
+  for (const displayOnly of [false, true]) {
+    const html = renderToStaticMarkup(<WeaponList c={c} entries={[sword, deity]} save={() => {}} displayOnly={displayOnly} />)
+    expect(html).toContain('Longsword (Favored)')
+    expect(html).toMatch(/class="gear-trait"[^>]*>Favored</)
+  }
+  expect(c.weapons?.[0].name).toBe('Longsword')
+})
+
 it('retains legacy deity weapons as removable inventory across class changes', () => {
   const c: Character = { ...base, weapons: [] }
   const granted = { ...main, id: `deity-weapon:${sword.id}` }

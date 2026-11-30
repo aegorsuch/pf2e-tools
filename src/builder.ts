@@ -1,6 +1,6 @@
 import { attunedApparitions, primaryApparition } from './apparitions'
 import type { Character, ContentEntry, FeatSlot, FeatSlotCategory, GameSystem, HardlightGrade, OwnedArmor, OwnedShield, OwnedWeapon } from './types'
-import { ENERGY_SHIELDING_TYPES } from './types'
+import { ENERGY_SHIELDING_TYPES, WORN_EQUIPMENT_GROUPS } from './types'
 import { ANCESTRAL_AVATAR, BATTLE_FORM_SPELLS, BATTLE_FORM_WEAPONS, ancestralAvatarForm, animalBattleForm, crocodileBattleForm, dinosaurBattleForm, dragonTransformationForm, insectBattleForm, leviathanBattleForm, naknightBattleForm, pestBattleForm } from './battleForms'
 import { ANIMAL_BRUTALITY_TRAITS, ANIMAL_INSTINCTS, DRAGON_FORMS, DRAGON_INSTINCTS, ELEMENTAL_INSTINCTS } from './barbarian'
 import { INITIATE_TRAINING, alloyedAttackChoice, ancestralUnarmedFeatNames, ancestryFeatTraits, canSelectWardenFeat, companionProgressionStage, featTakenLevel, grantedWardenSpells, hasCyborgHeritage, hasWardenChoice, isCompanionAdvancement, isCompanionSpecialization, isRepeatableCompanionSpecialization, selectedFeatEntry, wardenSpellOptions, wardenTierOf } from './featChoices'
@@ -7942,6 +7942,26 @@ export function totalArmHands(c: Character) {
 
 export const ringCapacity = (c: Character) => totalArmHands(c) * 5
 
+export function investedItemCount(c: Character, entries: ContentEntry[]) {
+  if (!c.systems.includes('pf2e')) return 0
+  const isInvested = (entry?: ContentEntry) => !!entry && !entry.deleted && entry.systems.includes('pf2e')
+    && entry.traits.some(trait => trait.toLowerCase() === 'invested')
+  const equipment = c.equipment.reduce((count, item) => {
+    const entry = byName(entries, 'item', item.name)
+    if (!isInvested(entry)) return count
+    const group = equipmentGroupName(entry, item.name, item.group)
+    if (group !== 'Tattoos' && !WORN_EQUIPMENT_GROUPS.some(worn => worn === group)) return count
+    return count + Math.max(0, item.qty - (item.cheekQty ?? 0))
+  }, 0)
+  const armor = ownedArmors(c, entries).filter(item => item.worn
+    && (!item.id.startsWith('eq-') || c.equipment.some(gear => gear.name === item.name && gear.qty > 0))
+    && (isInvested(armorEntry(c, entries, item.name, item.id)) || item.potency > 0 || item.resilient > 0 || item.runes.length > 0)).length
+  const handwraps = effectiveHandwraps(c, entries)
+  const wraps = handwraps && handwraps.kind !== 'hardlight'
+    && (handwraps.potency > 0 || handwraps.striking > 0 || handwraps.runes.length > 0) ? 1 : 0
+  return equipment + armor + wraps
+}
+
 function ownedItemBonus(c: Character, entries: ContentEntry[], bonuses: Record<string, number>) {
   return c.equipment.flatMap(item => {
     const entry = item.qty > 0 ? byName(entries, 'item', item.name) : undefined
@@ -7986,6 +8006,10 @@ export const armbandsOfAthleticismBonus = (c: Character, entries: ContentEntry[]
   ownedItemBonus(c, entries, { 'Armbands of Athleticism': 2, 'Armbands of Athleticism (Greater)': 3 })
 export const marvelousMedicinesBonus = (c: Character, entries: ContentEntry[]) =>
   ownedItemBonus(c, entries, { 'Marvelous Medicines': 2, 'Marvelous Medicines (Greater)': 3 })
+export const maniacalDevicesBonus = (c: Character, entries: ContentEntry[]) =>
+  ownedItemBonus(c, entries, { 'Ring of Maniacal Devices': 2, 'Ring of Maniacal Devices (Greater)': 3 })
+export const humbugPocketBonus = (c: Character, entries: ContentEntry[]) =>
+  ownedItemBonus(c, entries, { 'Humbug Pocket': 2, 'Humbug Pocket (Greater)': 3 })
 export const geneticBackupBonus = (c: Character, entries: ContentEntry[]) =>
   ownedItemBonus(c, entries, { 'Genetic Backup': 2, 'Genetic Backup (Greater)': 3 })
 export const antigravHarnessBonus = (c: Character, entries: ContentEntry[]) =>

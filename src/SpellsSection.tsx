@@ -19,7 +19,7 @@ import { canChangeUntamedForm, untamedFormOptions, untamedFormRanks } from './bu
 import { animistApparitionSlots, embodimentOfBattlePenalty, avengerClericSpellSlots, loanerSpellIsSlot, manualLoanerSlotRank, manualSpellcastingDedication, minorMagicInheritedTradition, minorMagicSpells, avengerEldritchCastingClass, classDifficultyClass, classExtraSlots, isSpontaneousClass, classRepertoireRows, classSpellSlots, conditionPenalty, druidSpellList, witchSpellList, giantWeaponClumsy, innateSpellAbility, knownSpellNames, selectedGrantedSpellNames, necromancerDirge, necromancerDirgeLearnChecker, necromancerGrantedDirgeSpells, necromancerSpellList, spellDifficultyClass, spellName, wizardArchetypeSpellbookChoices, wizardCurriculum, wizardSchool, wizardSchoolBookSpells, type Ability } from './builder'
 import { hasDivineIntercession } from './divineIntercessions'
 import { SourceNote } from './Info'
-import { itemSpells, itemSpellUses, itemSpellUsesChange, type ItemSpell } from './itemSpells'
+import { faithTattooOptions, faithTattooSources, itemSpells, itemSpellUses, itemSpellUsesChange, maniacalRingSource, MANIACAL_RING_SPELLS, type ItemSpell } from './itemSpells'
 import { DeferredDetails } from './DeferredDetails'
 import { specificMagicItemName } from './equipmentGroups'
 import { getSettings } from './settings'
@@ -1780,7 +1780,8 @@ export function spellCategoryAvailability(c: Character, entries: ContentEntry[],
     || c.systems.includes('pf2e') && ['Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos'].some(name => activeFeatsNamed(c, name).length > 0)
     || c.systems.includes('sf2e') && ['Psychic Talent', 'Psychic Master', 'Psychic Mastery', 'Psychic Paragon', 'Magitech Nanites'].some(name => activeFeatsNamed(c, name).length > 0)
   return { class: class_ || investigatorClassAvailable, focus: focusAvailable, innate: innateAvailable,
-    feat: special.some(grant => grant.source !== "Trickster's Ace" && grant.source !== 'Loaner Spell'), items: items.length > 0,
+    feat: special.some(grant => grant.source !== "Trickster's Ace" && grant.source !== 'Loaner Spell'),
+    items: items.length > 0 || !!maniacalRingSource(c, entries) || faithTattooSources(c, entries).length > 0,
     rituals: characterRituals(c, entries).ritualNames.length > 0 }
 }
 
@@ -2212,6 +2213,9 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
   const rankedBookOptions = bookSort === 'damage' ? sortSpellsByDamage(filteredBookOptions, entry => entry, entry => entry.name) : filteredBookOptions
   const { spells, granted, featSpells, innate, special, focus, focusPoints, manualSpells, items } = data ?? spellSummaryData(c, entries)
   const available = spellCategoryAvailability(c, entries, data ?? spellSummaryData(c, entries))
+  const maniacalRing = maniacalRingSource(c, entries)
+  const tattoos = faithTattooSources(c, entries)
+  const tattooOptions = tattoos.length ? faithTattooOptions(c, entries) : []
   const otherFocus = focus.filter(spell => !granted.some(warden => warden.name === spell.name))
   const grownOfOakSpell = featSpells.find(grant => grant.source === 'Grown of Oak' && grant.entry.name === 'Oaken Resilience')
   const unresolved = unresolvedFeatSpells(c, entries)
@@ -3374,8 +3378,23 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
       )}
       </div>
       <div hidden={activeCategory !== 'items'}>
-      {items.length > 0 && <section className="innate-spell-group">
+      {available.items && <section className="innate-spell-group">
         <h5>Item Spells</h5>
+        {maniacalRing && <label>Ring of Maniacal Devices (Greater){' '}
+          <select aria-label="Ring of Maniacal Devices spell" value={c.itemSpellChoices?.[maniacalRing.id] ?? ''}
+            onChange={event => save({ itemSpellChoices: { ...c.itemSpellChoices, [maniacalRing.id]: event.target.value } })}>
+            <option value="">Select spell</option>
+            {MANIACAL_RING_SPELLS.map(name => <option key={name} value={name}>{name}</option>)}
+          </select>
+        </label>}
+        {tattoos.map(tattoo => <label key={tattoo.id}>{tattoo.name}{' '}
+          <select aria-label={`${tattoo.name} spell`} value={tattooOptions.includes(c.itemSpellChoices?.[tattoo.id] ?? '') ? c.itemSpellChoices?.[tattoo.id] : ''}
+            onChange={event => save({ itemSpellChoices: { ...c.itemSpellChoices, [tattoo.id]: event.target.value } })}>
+            <option value="">Select spell</option>
+            {tattooOptions.map(name => <option key={name} value={name}>{name}</option>)}
+          </select>
+          {!tattooOptions.length && <span role="status"> Select a deity with available spell data.</span>}
+        </label>)}
         <SpellColumns />
         <ul>{items.map((spell, index) => {
           const uses = itemSpellUses(c, spell)
