@@ -704,7 +704,7 @@ function DamageResultText({ damage, result, showPrimaryLabel = true, separator =
       if (damage.combineComponents && damage.minimum !== undefined) totals[0].value = Math.max(damage.minimum, totals[0].value)
       return totals.map((component, index) =>
         <span key={index}>{index > 0 && separator}{component.value} {component.displayType}
-          {damage.targetComponents === index + 1 && ' (Target)'}</span>)
+          {damage.targetComponents !== undefined && index < damage.targetComponents && ' (Target)'}</span>)
     })()}</>
     : <> {damage.outcomes?.map((outcome, index) =>
       <span key={outcome.label}>{index > 0 && '; '}{outcome.label}: {result[index]} {damage.type}</span>)}</>

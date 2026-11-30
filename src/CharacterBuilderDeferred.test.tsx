@@ -96,9 +96,9 @@ it('includes splash in target damage and also shows splash separately', async ()
   try {
     await act(async () => root.render(<WeaponList c={c} entries={entries} save={() => {}} displayOnly />))
     for (const [name, label, expected] of [
-      ['Fire Bomb', 'Damage', '3 Fire + 1 Persistent Fire (Target) + 2 Fire Splash'],
-      ['Mixed Bomb', 'Damage', '1 Acid + 3 Fire + 1 Persistent Fire (Target) + 3 Fire Splash'],
-      ['Flat Bomb', 'Damage', '3 Acid + 1 Persistent Fire (Target) + 2 Acid Splash'],
+      ['Fire Bomb', 'Damage', '3 Fire (Target) + 1 Persistent Fire (Target) + 2 Fire Splash'],
+      ['Mixed Bomb', 'Damage', '1 Acid (Target) + 3 Fire (Target) + 1 Persistent Fire (Target) + 3 Fire Splash'],
+      ['Flat Bomb', 'Damage', '3 Acid (Target) + 1 Persistent Fire (Target) + 2 Acid Splash'],
     ]) {
       const roll = container.querySelector<HTMLButtonElement>(`button[aria-label="Roll ${name}: ${label}"]`)!
       const formula = roll.textContent
@@ -144,7 +144,7 @@ it('keeps Acid Flask splash inside the damage button', async () => {
     expect(roll.closest('small')?.textContent).not.toContain('7 acid splash')
     expect(roll.closest('small')?.querySelector('[aria-label="Calculated Splash note"]')).toBeNull()
     await act(async () => roll.click())
-    expect(roll.textContent).toMatch(/8 Acid \+ \d+ Persistent Acid \(Target\) \+ 7 Acid Splash/)
+    expect(roll.textContent).toMatch(/8 Acid \(Target\) \+ \d+ Persistent Acid \(Target\) \+ 7 Acid Splash/)
   } finally {
     await act(async () => root.unmount())
     container.remove()
