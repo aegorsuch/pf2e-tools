@@ -165,8 +165,14 @@ function BombDamage({ name, damage, persistent = false, persistentDamage, splash
     ...(persistentComponent ? [persistentComponent] : []),
     ...(hasSplash ? [{ dice: 0, sides: 0, bonus: splash, type: formatDamageTypes(`${splashType} splash`) }] : []),
   ]
-  const formula = [persistent ? damage.replace(' ', ' persistent ') : damage,
-    ...(!persistent && splash !== undefined && splashType ? [`${splash} ${splashType} splash`] : []),
+  const directAmount = match[1] ? `${match[1]}d${match[2]}${sameType && splash ? `+${splash}` : ''}`
+    : String(Number(match[3]) + (sameType ? splash : 0))
+  const formula = hasSplash ? [
+    `${directAmount} ${match[4]} (Target)`,
+    ...(!sameType ? [`${splash} ${splashType} (Target)`] : []),
+    ...(persistentDamage ? [`${persistentDamage.replace(' ', ' persistent ')} (Target)`] : []),
+    `${splash} ${splashType} (Splash)`,
+  ].map(formatDamageTypes).join(' + ') : [persistent ? damage.replace(' ', ' persistent ') : damage,
     ...(persistentDamage ? [persistentDamage.replace(' ', ' persistent ')] : [])].map(formatDamageTypes).join(' + ')
   return <DamageRoll name={name} toggleResult preserveDamage resultOnButton buttonText={formula}
     damage={{ label: persistent ? 'Persistent damage' : 'Damage', dice: Number(match[1] ?? 0), sides: Number(match[2] ?? 0),
@@ -209,11 +215,24 @@ function WeaponDamage({ name, value, minimum, extras }: {
       component.type += ` (${extra.source}, conditional)`
     if (/^persistent\b/i.test(component.type)) component.type += ` (${extra.source})`
     if (extra.source === 'Boost') component.type += ' (Boost)'
-    if (!conditional && /\b(?:ignores|ignore)\s+(?:\w+\s+)?resistance\b/i.test(extra.note ?? ''))
+    if (!conditional && /\b(?:ignores|ignore)\s+(?:\w+\s+)?resistance\b/i.test(extra.note ?? '')
+      && !/\bdamage from this weapon ignores\b/i.test(extra.note ?? ''))
       component.type += ` (${extra.source})`
     return [{ ...component, displayType, formulaType }]
   })
-  const groups = [{ ...primary, formulaType: primary.type }, ...components].reduce<{
+  const allComponents = [{ ...primary, displayType: primary.type, formulaType: primary.type }, ...components]
+  const persistentType = (type: string) => /^persistent\s+(.+)$/i.exec(type)?.[1].toLowerCase()
+  const orderedComponents: typeof allComponents = []
+  for (const [index, component] of allComponents.entries()) {
+    const persistent = persistentType(component.displayType)
+    if (index && persistent && allComponents.some(other => other !== component
+      && !persistentType(other.displayType) && other.displayType.toLowerCase() === persistent)) continue
+    orderedComponents.push(component)
+    if (!persistent) orderedComponents.push(...allComponents.slice(1).filter(other =>
+      persistentType(other.displayType) === component.displayType.toLowerCase()
+      && !orderedComponents.includes(other)))
+  }
+  const groups = orderedComponents.reduce<{
     type: string; formulaType: string; dice: Map<number, number>; bonus: number
   }[]>((result, component) => {
     let group = result.find(item => damageGroupingType(item.type) === damageGroupingType(component.type))
@@ -230,7 +249,7 @@ function WeaponDamage({ name, value, minimum, extras }: {
     return `${dice}${group.bonus ? `${dice && group.bonus > 0 ? '+' : ''}${group.bonus}` : dice ? '' : '0'} ${group.formulaType}`
   }), ...unrolled].join(' + ')
   return <span onClick={event => event.stopPropagation()}><DamageRoll name={name} toggleResult preserveDamage resultOnButton buttonText={formula}
-    damage={{ label: 'Damage', ...primary, minimum, components, combineComponents: true, unrolled }} /></span>
+    damage={{ label: 'Damage', ...primary, minimum, components: orderedComponents.slice(1), combineComponents: true, unrolled }} /></span>
 }
 
 function AttackUpgrades({ attack }: { attack: ReturnType<typeof weaponAttack> }) {
