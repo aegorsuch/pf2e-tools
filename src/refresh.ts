@@ -22,8 +22,8 @@ export async function refreshApp() {
           }
           const timer = setTimeout(() => {
             cleanup()
-            reject(new Error('App update timed out. Try refreshing again.'))
-          }, 15_000)
+            reject(new Error('App update is still not ready after 2 minutes. Check your connection and try again.'))
+          }, 120_000)
           worker.addEventListener('statechange', changed)
           changed()
         })
