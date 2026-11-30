@@ -5,7 +5,6 @@ import { expect, it } from 'vitest'
 import { ClassFeatures } from './ClassFeatures'
 import type { Character, ContentEntry } from './types'
 import { effectiveWeapon, selectedGiantWeaponId, syncClassArchetypeDedication, warriorLegendWeakness } from './builder'
-import { DamageRoll } from './SpellDamage'
 import { RageToggle } from './SkillsSection'
 import { EntryDescription } from './EntryDescription'
 
@@ -14,24 +13,6 @@ function findControl(node: ReactNode, label: string): { value?: string; onChange
     if (!isValidElement<{ 'aria-label'?: string; value?: string; onChange?: (event: { target: { value: string } }) => void; children?: ReactNode }>(child)) continue
     if (child.props['aria-label'] === label) return child.props
     const nested = findControl(child.props.children, label)
-    if (nested) return nested
-  }
-}
-
-function findDamageRoll(node: ReactNode, name: string): { damage?: { dice: number }; onRoll?: () => void } | undefined {
-  for (const child of Children.toArray(node)) {
-    if (!isValidElement<{ name?: string; damage?: { dice: number }; onRoll?: () => void; children?: ReactNode }>(child)) continue
-    if (child.type === DamageRoll && child.props.name === name) return child.props
-    const nested = findDamageRoll(child.props.children, name)
-    if (nested) return nested
-  }
-}
-
-function findButton(node: ReactNode, label: string): { disabled?: boolean; onClick?: () => void } | undefined {
-  for (const child of Children.toArray(node)) {
-    if (!isValidElement<{ children?: ReactNode; disabled?: boolean; onClick?: () => void }>(child)) continue
-    if (child.type === 'button' && child.props.children === label) return child.props
-    const nested = findButton(child.props.children, label)
     if (nested) return nested
   }
 }
@@ -61,27 +42,15 @@ it('preserves cursed weakness when the dedication is granted', () => {
   expect(warriorLegendWeakness({ ...c, subclass: undefined }, [])).toBeUndefined()
 })
 
-it('tracks Precision Edge damage dice and resets at a new round', () => {
-  let c: Character = {
+it('does not show the Precision Edge damage and reset controls', () => {
+  const c: Character = {
     id: 'c', systems: ['pf2e'], name: 'Test', level: 19, className: 'Ranger', subclass: 'Precision',
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
     feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
   }
-  const tree = () => ClassFeatures({ c, entries: [], save: patch => { c = { ...c, ...patch } } })
-  expect(findDamageRoll(tree(), 'Precision Edge')?.damage?.dice).toBe(3)
-  findDamageRoll(tree(), 'Precision Edge')?.onRoll?.()
-  expect(c.rangerPrecisionHitsThisRound).toBe(1)
-  expect(findDamageRoll(tree(), 'Precision Edge')?.damage?.dice).toBe(2)
-  findDamageRoll(tree(), 'Precision Edge')?.onRoll?.()
-  expect(c.rangerPrecisionHitsThisRound).toBe(2)
-  findDamageRoll(tree(), 'Precision Edge')?.onRoll?.()
-  expect(c.rangerPrecisionHitsThisRound).toBe(3)
-  expect(findDamageRoll(tree(), 'Precision Edge')).toBeUndefined()
-  expect(renderToStaticMarkup(tree())).toContain('Precision Edge damage used this round')
-  expect(findButton(tree(), 'Reset for new round')?.disabled).toBe(false)
-  findButton(tree(), 'Reset for new round')?.onClick?.()
-  expect(c.rangerPrecisionHitsThisRound).toBe(0)
-  expect(findDamageRoll(tree(), 'Precision Edge')?.damage?.dice).toBe(3)
+  const markup = renderToStaticMarkup(<ClassFeatures c={c} entries={[]} save={() => {}} />)
+  expect(markup).not.toContain('Precision damage')
+  expect(markup).not.toContain('Reset for new round')
 })
 
 it('lists class features beside class feats with description buttons and no remove control', () => {

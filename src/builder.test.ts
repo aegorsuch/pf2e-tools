@@ -16,6 +16,24 @@ import { GREATER_CROSS_PLATFORM_APPLICATION_FEAT, TECHNOMANCER_LANGUAGE_RULES, T
   VERSATILE_FIRMWARE_FEAT } from './technomancer'
 import type { Character, ContentEntry } from './types'
 
+it('grants Fleshwarp Startling Appearance training and Intimidating Glare', () => {
+  const feat = { name: 'Startling Appearance (Fleshwarp)', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0' }
+  const c: Character = { ...base, ancestry: 'Fleshwarp', level: 1, className: undefined, background: undefined, feats: [feat] }
+  const guard = entry('background', 'Guard', { skill: 'Intimidation' })
+  expect(ranksAt(c, []).Intimidation).toBe(1)
+  expect(automaticFeatGrants(c, [])).toContainEqual({ name: 'Intimidating Glare', source: feat.name, level: 1 })
+  expect(featChoices.featDisplayName(undefined, feat.name)).toBe('Startling Appearance')
+  const trained = { ...c, background: guard.name, skillPicks: ['Athletics'] }
+  expect(additionalSkillCount(trained, [guard])).toBe(additionalSkillCount({ ...trained, feats: [] }, [guard]) + 1)
+  expect(ranksAt(trained, [guard])).toMatchObject({ Intimidation: 1, Athletics: 1 })
+  const planned = { ...c, feats: [{ ...feat, takenLevel: 5 }] }
+  expect(ranksAt(planned, []).Intimidation ?? 0).toBe(0)
+  expect(automaticFeatGrants(planned, [])).not.toContainEqual(expect.objectContaining({ name: 'Intimidating Glare' }))
+  const vigilante = { ...c, feats: [{ ...feat, name: 'Startling Appearance', type: 'Class Feat' }] }
+  expect(ranksAt(vigilante, []).Intimidation ?? 0).toBe(0)
+  expect(automaticFeatGrants(vigilante, [])).not.toContainEqual(expect.objectContaining({ name: 'Intimidating Glare' }))
+})
+
 it('clears Bone Shield activation and raised state when removed', () => {
   const c: Character = { id: 'bone-shield', name: 'Test', systems: ['pf2e'], level: 1,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],

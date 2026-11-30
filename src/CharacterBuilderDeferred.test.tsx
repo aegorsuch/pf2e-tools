@@ -13,6 +13,7 @@ import { SkillsSection } from './SkillsSection'
 import type { Character, ContentEntry, EnergizedSpikesEnergy } from './types'
 import { mapAonHits } from './aon'
 import { withUpgradedGradedGear } from './gradedItems'
+import { getSettings, updateSettings } from './settings'
 import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 
 it('rolls weapon and rune damage together without opening the equipment card', async () => {
@@ -44,6 +45,12 @@ it('rolls weapon and rune damage together without opening the equipment card', a
     expect(card.open).toBe(false)
     await act(async () => attack.click())
     expect(attack.textContent).toBe('Melee Attack +2/-3/-8')
+    for (const [random, expected] of [[0.05, '4/-1/-6'], [0.9, '21/16/11']] as const) {
+      vi.mocked(Math.random).mockReturnValue(random)
+      await act(async () => attack.click())
+      expect(attack.textContent).toBe(`Melee Attack ${expected}`)
+      await act(async () => attack.click())
+    }
     vi.mocked(Math.random).mockReturnValue(0.999)
     await act(async () => attack.click())
     expect(attack.textContent).toBe('Melee Attack 22/17/12 (d20 20)')
@@ -102,6 +109,92 @@ it('rolls weapon and rune damage together without opening the equipment card', a
   }
 })
 
+it('shows a natural 19 only when the attack has a critical-on-19 effect', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0.9)
+  const previous = getSettings().automaticSfWeaponUpgrades
+  updateSettings({ automaticSfWeaponUpgrades: true })
+  const c: Character = { id: 'critical', name: 'Test', systems: ['pf2e'], level: 20, className: 'Fighter',
+    abilities: { str: 14, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [], equipment: [], lores: [],
+    languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    weapons: [{ id: 'sword', name: 'Longsword', potency: 0, striking: 0, runes: [] }] }
+  const sword: ContentEntry = { id: 'sword', name: 'Longsword', kind: 'weapon', systems: ['pf2e'],
+    source: 'official', level: 0, traits: [], description: '', data: { weapon_category: 'Martial', damage: '1d8 slashing' },
+    effects: [], updatedAt: 0 }
+  const fighter: ContentEntry = { ...sword, id: 'fighter', name: 'Fighter', kind: 'class',
+    data: { attack_proficiency: 'Legendary in martial weapons' } }
+  const pistol: ContentEntry = { ...sword, id: 'pistol', name: 'Pistol',
+    data: { ...sword.data, weapon_type: 'Ranged', weapon_group: 'Firearm', range: 30, damage: '1d6 piercing' } }
+  const hammer: ContentEntry = { ...sword, id: 'hammer', name: 'Hammer', data: { ...sword.data, damage: '1d6 bludgeoning' } }
+  const quasar: ContentEntry = { ...sword, id: 'quasar', name: 'Quasar', kind: 'item', systems: ['sf2e'], level: 13,
+    data: { item_subcategory: 'Orbital Crystal' } }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    const check = async (character: Character, entries: ContentEntry[], label: string, shown: boolean) => {
+      await act(async () => root.render(<WeaponList c={character} entries={entries} save={() => {}} displayOnly />))
+      const attack = container.querySelector<HTMLButtonElement>(`button[aria-label="Roll ${label} attack"]`)!
+      expect(attack).toBeTruthy()
+      await act(async () => attack.click())
+      expect(attack.textContent?.includes('(d20 19)')).toBe(shown)
+      await act(async () => attack.click())
+    }
+    await check(c, [sword, fighter], 'Longsword', false)
+    await check({ ...c, weapons: [{ ...c.weapons![0], runes: ['Keen'] }] }, [sword, fighter], 'Longsword', true)
+    await check({ ...c, weapons: [{ ...c.weapons![0], name: hammer.name, runes: ['Keen'] }] }, [hammer, fighter], 'Hammer', false)
+    await check({ ...c, feats: [{ name: 'Savage Critical', type: 'Class Feat', level: 18 }] }, [sword, fighter], 'Longsword', true)
+    const piercing = { ...c, feats: [{ name: 'Piercing Critical', type: 'Class Feat', level: 18 }] }
+    await check(piercing, [sword, fighter], 'Longsword', false)
+    await check({ ...piercing, weapons: [{ ...c.weapons![0], name: pistol.name }] }, [pistol, fighter], 'Pistol', true)
+    await check({ ...piercing, level: 17, weapons: [{ ...c.weapons![0], name: pistol.name }] }, [pistol, fighter], 'Pistol', false)
+    await check({ ...c, className: 'Solarian', systems: ['sf2e'], level: 13, weapons: [] },
+      [quasar], 'Solar Weapon', true)
+    updateSettings({ automaticSfWeaponUpgrades: false })
+    await check({ ...c, className: 'Solarian', systems: ['sf2e'], level: 13, weapons: [] },
+      [quasar], 'Solar Weapon', false)
+  } finally {
+    updateSettings({ automaticSfWeaponUpgrades: previous })
+    await act(async () => root.unmount())
+    container.remove()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('includes scatter splash in the target damage and displays its range on both roll buttons', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const gun: ContentEntry = { id: 'scattergun', name: 'Scattergun', kind: 'weapon', systems: ['pf2e'],
+    source: 'official', level: 1, traits: ['Scatter 10 feet'], description: '', effects: [], updatedAt: 0,
+    data: { weapon_category: 'Martial', weapon_type: 'Ranged', weapon_group: 'Firearm', range: 30, damage: '1d6 piercing' } }
+  const c: Character = { id: 'scatter', name: 'Test', systems: ['pf2e'], level: 10, className: 'Fighter',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [], equipment: [], lores: [],
+    languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    weapons: [{ id: gun.id, name: gun.name, potency: 0, striking: 2, runes: [] }] }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<WeaponList c={c} entries={[gun]} save={() => {}} displayOnly />))
+    const attack = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Scattergun attack"]')!
+    const damage = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Scattergun: Damage"]')!
+    expect(attack.textContent).toMatch(/^Ranged \(30\) Attack /)
+    expect(damage.textContent).toBe('Ranged (30) Damage 3d6+3 Piercing (Target) + 3 Piercing (Splash)')
+    await act(async () => damage.click())
+    expect(damage.textContent).toBe('Ranged (30) Damage 6 Piercing (Target) + 3 Piercing Splash')
+    await act(async () => root.render(<WeaponList c={c} entries={[{ ...gun, traits: [] }]} save={() => {}} displayOnly />))
+    const ordinary = container.querySelector<HTMLButtonElement>('button[aria-label="Hide Scattergun: Damage result"]')!
+    await act(async () => ordinary.click())
+    expect(ordinary.textContent).toBe('Ranged (30) Damage 3d6 Piercing')
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
+})
+
 it('includes splash in target damage and also shows splash separately', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.spyOn(Math, 'random').mockReturnValue(0)
@@ -121,11 +214,12 @@ it('includes splash in target damage and also shows splash separately', async ()
   try {
     await act(async () => root.render(<WeaponList c={c} entries={entries} save={() => {}} displayOnly />))
     const attack = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Fire Bomb attack"]')!
-    expect(attack.textContent).toBe('Ranged Attack +0/-5/-10 (20 feet)')
+    expect(attack.textContent).toBe('Ranged (20) Attack +0/-5/-10')
+    expect(container.querySelector('button[aria-label="Fire Bomb attack +0: show breakdown"]')).toBeNull()
     const damage = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Fire Bomb: Damage"]')!
     expect(attack.closest('small')?.querySelector('br')?.nextElementSibling?.contains(damage)).toBe(true)
     await act(async () => attack.click())
-    expect(attack.textContent).toBe('Ranged Attack 1/-4/-9 (d20 1) (20 feet)')
+    expect(attack.textContent).toBe('Ranged (20) Attack 1/-4/-9 (d20 1)')
     await act(async () => attack.click())
     for (const [name, label, expectedFormula, expected] of [
       ['Fire Bomb', 'Damage', '1d8+2 Fire (Target) + 1d4 Persistent Fire (Target) + 2 Fire (Splash)',
@@ -137,9 +231,9 @@ it('includes splash in target damage and also shows splash separately', async ()
     ]) {
       const roll = container.querySelector<HTMLButtonElement>(`button[aria-label="Roll ${name}: ${label}"]`)!
       const formula = roll.textContent
-      expect(formula).toBe(`Ranged Damage ${expectedFormula}`)
+      expect(formula).toBe(`Ranged (20) Damage ${expectedFormula}`)
       await act(async () => roll.click())
-      expect(roll.textContent).toBe(`Ranged Damage ${expected}`)
+      expect(roll.textContent).toBe(`Ranged (20) Damage ${expected}`)
       expect(roll.textContent).toContain('1 Persistent Fire')
       expect(container.querySelector(`button[aria-label="Roll ${name}: Persistent damage"]`)).toBeNull()
       await act(async () => roll.click())
@@ -902,13 +996,13 @@ it('adds and scales bombs from the offense picker without duplicating inventory'
     expect(ghostDamage.closest('small')?.querySelector('[aria-label="Calculated Splash note"]')).toBeNull()
     const random = vi.spyOn(Math, 'random').mockReturnValue(0)
     await act(async () => ghostDamage.click())
-    expect(ghostDamage.textContent?.trim()).toBe('Ranged Damage 10 Vitality (Target) + 7 Vitality Splash')
+    expect(ghostDamage.textContent?.trim()).toBe('Ranged (20) Damage 10 Vitality (Target) + 7 Vitality Splash')
     await act(async () => ghostDamage.click())
     random.mockRestore()
     c = { ...c, feats: [{ name: 'Far Lobber', type: 'Class Feat', level: 1 }] }
     await render()
     expect(container.querySelector<HTMLButtonElement>('button[aria-label="Roll Ghost Charge attack"]')?.textContent)
-      .toContain('(30 feet)')
+      .toContain('Ranged (30) Attack')
     const cards = [...container.querySelectorAll('.gear-list > .gear-card')]
     const names = cards.map(card => card.querySelector('button[title="Remove"]')?.getAttribute('aria-label')?.replace(/^Remove /, ''))
     expect(names.indexOf("Alchemist's Fire")).toBeLessThan(names.indexOf('Club'))

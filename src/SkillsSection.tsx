@@ -109,7 +109,7 @@ export function SkillsSummary({ c, entries }: Pick<SectionProps, 'c' | 'entries'
 }
 
 const movementLabel = (movement: { name: string; feet: number }) =>
-  `${movement.name === 'Land' ? '' : `${movement.name === 'Climb' ? 'Climbing' : movement.name} `}${movement.feet} ft.`
+  `${movement.name === 'Land' ? '' : `${movement.name === 'Climb' ? 'Climbing' : movement.name} `}${movement.feet}`
 
 const displayedSenses = (c: SectionProps['c'], entries: SectionProps['entries']) =>
   senses(c, entries).filter(sense => !/^Limited Telepathy\b/i.test(sense.value)

@@ -220,16 +220,16 @@ it('summarizes current senses and movement speeds in the section header', () => 
   const c: Character = { ...base, ancestry: 'Elf', level: 9,
     spells: [{ name: 'Stormwind Flight', rank: 4, cantrip: false }], activeSpells: ['Stormwind Flight'] }
   const render = (character: Character) => renderToStaticMarkup(<SensesAndSpeedSummary c={character} entries={[ancestry]} />)
-  expect(render(c)).toContain('Low-Light Vision; Speed 25 ft., Fly 25 ft.')
+  expect(render(c)).toContain('Low-Light Vision; Speed 25, Fly 25')
   expect(render({ ...c, feats: [{ name: 'Nightvision Adaptation', type: 'Ancestry Feat', level: 1 }] }))
-    .toContain('Darkvision, Low-Light Vision; Speed 25 ft., Fly 25 ft.')
+    .toContain('Darkvision, Low-Light Vision; Speed 25, Fly 25')
   expect(render({ ...c, feats: [{ name: 'Nimble Hooves', type: 'Ancestry Feat', level: 1 }] }))
-    .toContain('Low-Light Vision; Speed 30 ft., Fly 30 ft.')
-  expect(render({ ...c, activeSpells: [] })).toContain('Low-Light Vision; Speed 25 ft.</span>')
-  expect(render({ ...c, ancestry: undefined })).toContain('No special senses; Speed 25 ft., Fly 25 ft.')
+    .toContain('Low-Light Vision; Speed 30, Fly 30')
+  expect(render({ ...c, activeSpells: [] })).toContain('Low-Light Vision; Speed 25</span>')
+  expect(render({ ...c, ancestry: undefined })).toContain('No special senses; Speed 25, Fly 25')
   expect(render({ ...base, systems: ['sf2e'], ancestry: 'Shirren', level: 9,
     feats: [{ name: 'Basic Insectile Flight', type: 'Ancestry Feat', level: 9 }] }))
-    .toContain('Speed 25 ft., Fly 20 ft.')
+    .toContain('Speed 25, Fly 20')
 })
 
 it('omits Limited Telepathy from the Senses and Speed section and its summary', () => {
@@ -290,7 +290,7 @@ it('shows conditional Vesk glide and Ysoki zero-gravity movement rules without c
   expect(html).toContain('glide up to 25 feet forward while descending 5 feet')
   expect(html).toContain('Push Off without a free hand')
   expect(html).toContain('Float up to your Speed instead of half your Speed')
-  expect(html).toContain('Speed: <span>25 ft.</span>')
+  expect(html).toContain('Speed: <span>25</span>')
 })
 
 it('shows conditional Vesk Stride options without applying their Speed bonus permanently', () => {
@@ -299,7 +299,7 @@ it('shows conditional Vesk Stride options without applying their Speed bonus per
   const html = renderToStaticMarkup(<SensesAndSpeed c={c} entries={[]} save={() => {}} />)
   expect(html).toContain('Once per hour, spend 1 action to Stride once or 2 actions to Stride twice')
   expect(html).toContain('free action to Stride in a straight line directly toward an enemy')
-  expect(html).toContain('Speed: <span>25 ft.</span>')
+  expect(html).toContain('Speed: <span>25</span>')
 })
 
 it('shows conditional Vesk skill actions without changing skill modifiers', () => {
@@ -2476,7 +2476,7 @@ it('keeps movement terrain synchronized without a redundant feat selector and ap
   c = JSON.parse(JSON.stringify(c))
   const markup = renderToStaticMarkup(tree())
   expect(markup).toContain('Favored Terrain (Aquatic)')
-  expect(markup).toContain('Swim 25 ft.')
+  expect(markup).toContain('Swim 25')
   expect(markup).toContain('ignore non-magical difficult terrain')
   expect(c.feats[0].choice).toBe('Aquatic')
   const featTree = () => FeatChoice({ c, entries: [ranger], save: patch => { c = { ...c, ...patch } }, index: 0 })
@@ -2486,7 +2486,7 @@ it('keeps movement terrain synchronized without a redundant feat selector and ap
   walk(tree())
   expect(controls.get('Favored Terrain')!.value).toBe('Plains')
   expect(c.favoredTerrain).toBeUndefined()
-  expect(renderToStaticMarkup(tree())).toContain('35 ft.')
+  expect(renderToStaticMarkup(tree())).toContain('35')
   c = { ...c, favoredTerrain: 'Forest' }
   walk(tree())
   expect(controls.get('Favored Terrain')!.value).toBe('Forest')
@@ -2609,10 +2609,10 @@ it('keeps speed bonus sources in a note and omits redundant Initiative helper', 
   const c: Character = { ...base, feats: ['Fleet', 'Primal Nimbleness', 'Incredible Initiative']
     .map((name) => ({ name, type: 'General Feat', level: 1 })) }
   const markup = renderToStaticMarkup(<SensesAndSpeed c={c} entries={[ranger]} save={() => {}} />)
-  expect(markup).toContain('35 ft.<button')
+  expect(markup).toContain('35<button')
   expect(markup).toContain('aria-label="Land Speed note"')
   expect(markup).toContain('+5 Fleet; +5 Primal Nimbleness (Land Speed)')
-  expect(markup).not.toContain('35 ft. (+5 Fleet')
+  expect(markup).not.toContain('35 (+5 Fleet')
   expect(markup).not.toContain('Initiative:')
   expect(initiativeBonus(c, [ranger])).toBe(5)
 })

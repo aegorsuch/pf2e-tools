@@ -3563,6 +3563,24 @@ it('opens Living Weapon details from its name instead of a separate summary or i
   expect(markup).not.toContain('Living Weapon choice')
 })
 
+it('offers and saves distinct Fleshwarp Living Weapon variants', () => {
+  let c: Character = { ...emptyRanger(), ancestry: 'Fleshwarp', level: 5 }
+  const feat: ContentEntry = {
+    id: 'feat-2518', systems: ['pf2e'], kind: 'feat', source: 'official', name: 'Living Weapon', level: 1,
+    traits: ['Fleshwarp'], description: '', data: { repeatable: true }, effects: [], updatedAt: 0,
+  }
+  const tree = (slot: string) => FeatSlots({ c, entries: [feat], categories: ['ancestry'],
+    save: patch => { c = { ...c, ...patch } }, search: { [`${slot}:open`]: '1' }, onSearch: () => {} })
+  expect(renderToStaticMarkup(tree('ancestry:1:0'))).toContain('Living Weapon (Claws)')
+  findButton(tree('ancestry:1:0'), 'L01 Ancestry: Living Weapon (Claws)')!()
+  expect(c.feats).toContainEqual(expect.objectContaining({ sourceId: feat.id, choice: 'Claws' }))
+  const second = renderToStaticMarkup(tree('ancestry:5:0'))
+  expect(second).toContain('Living Weapon (Tail)')
+  expect(second).not.toContain('L05 Ancestry: Living Weapon (Claws)')
+  findButton(tree('ancestry:5:0'), 'L05 Ancestry: Living Weapon (Tail)')!()
+  expect(c.feats.map(item => item.choice)).toEqual(['Claws', 'Tail'])
+})
+
 const emptyRanger = (): Character => ({
   id: 'c', systems: ['pf2e'], name: 'Alex', level: 1, className: 'Ranger',
   abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },

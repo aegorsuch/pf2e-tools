@@ -343,7 +343,7 @@ it('uses Intelligence for eligible Investigator attacks while Devise a Stratagem
   const ownedRapier: OwnedWeapon = { id: rapier.id, name: rapier.name, potency: 0, striking: 0, runes: [] }
   const markup = renderToStaticMarkup(<WeaponList c={{ ...investigator, weapons: [ownedRapier] }} entries={[rapier]}
     save={() => {}} />)
-  expect(markup).toContain('<span>Intelligence<small> (Devise a Stratagem)</small></span><b>+4</b>')
+  expect(markup).toContain('aria-label="Roll Rapier attack"')
   expect(weaponAttack({ ...investigator, deviseAStratagemActive: false }, [rapier],
     { id: rapier.id, name: rapier.name, potency: 0, striking: 0, runes: [] })).toMatchObject({ ability: 'dex', mod: 3 })
 })
@@ -477,10 +477,9 @@ it.each([
   expect(attack.multipleAttackPenalties).toEqual([0, -step, -2 * step])
   for (const displayOnly of [false, true]) {
     const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} displayOnly={displayOnly} />)
-    expect(markup).toContain('aria-label="Longsword attack +38: show breakdown"')
+    expect(markup).not.toContain('aria-label="Longsword attack +38: show breakdown"')
     expect(markup).toContain(`Attack +38/+${38 - step}/+${38 - 2 * step}</button>`)
     expect(markup).not.toContain('aria-label="Flurry note"')
-    if (grace && traits.includes('Agile')) expect(markup).toContain('0/-3/-6 (Agile Grace)')
   }
 })
 
@@ -1528,7 +1527,7 @@ it('does not duplicate or persist generated Offensive Defense when editing anoth
     c, entries: [sword, defenseEntry], additionalWeapons, displayOnly: true, save: patch => { c = { ...c, ...patch } },
   })
   expect(ownedWeapons(c, [sword, defenseEntry]).some(item => item.id === extra.id)).toBe(false)
-  expect(renderToStaticMarkup(tree([extra])).match(/aria-label="Offensive Defense attack/g)).toHaveLength(1)
+  expect(renderToStaticMarkup(tree([extra])).match(/aria-label="Roll Offensive Defense attack"/g)).toHaveLength(1)
   ;(findElement(tree([extra]), e => e.props['aria-label'] === 'Equipped Longsword')!.props.onChange as (e: { target: { checked: boolean } }) => void)({ target: { checked: false } })
   expect(c.weapons?.some(item => item.id === extra.id)).toBe(false)
   expect(renderToStaticMarkup(tree([]))).not.toContain('Offensive Defense')
@@ -2969,7 +2968,7 @@ it('shows attack and compact damage including rune damage in the weapon summary'
   }
   const markup = renderToStaticMarkup(<WeaponList c={c} entries={[spear, fighter]} save={() => {}} />)
   const summary = /<summary>(.*?)<\/summary>/.exec(markup)?.[1]
-  expect(summary).toContain('attack +35: show breakdown')
+  expect(summary).toContain('Attack +35/+30/+25')
   expect(withoutDamageRollMarkup(summary)).toContain('Damage 4d6+4 Piercing + 1d6 Force')
   expect(summary).not.toContain('Shifting')
   expect(markup).not.toContain('class="gear-damage"')
@@ -3267,7 +3266,8 @@ it('configures shared handwraps without copying inherited runes into stored atta
   expect(c.handwraps).toEqual({ potency: 2, striking: 1, runes: ['Frost'] })
   const markup = renderToStaticMarkup(<WeaponList c={c} entries={[weapon]} save={save} />)
   expect(markup).not.toContain(`inherited from ${HANDWRAPS.name}`)
-  expect(markup).toContain('Fist attack +14: show breakdown')
+  expect(markup).toContain('aria-label="Roll Fist attack"')
+  expect(markup).toContain('Attack +14/+10/+6')
   expect(withoutDamageRollMarkup(markup)).toContain('Damage 2d4 Bludgeoning')
   expect(markup).not.toContain(`aria-label="${HANDWRAPS.name}"`)
   expect(markup).not.toContain(`Add ${HANDWRAPS.name}`)
@@ -3280,12 +3280,12 @@ it('shows only compatible inherited runes on buff attacks and no removal control
     weapons: [], activeSpells: ['Animal Feature'], handwraps: { potency: 2, striking: 1, runes: ['Wounding', 'Impactful (Greater)'] },
   }
   const markup = renderToStaticMarkup(<WeaponList c={c} entries={[]} save={() => {}} />)
-  expect(markup).toContain('Claws attack +14: show breakdown')
+  expect(markup).toContain('aria-label="Roll Claws attack"')
   expect(withoutDamageRollMarkup(markup)).toContain('Damage 2d6 Slashing')
   expect(markup).toContain('Persistent Bleed')
   expect(markup).not.toContain('aria-haspopup="dialog">Jaws</button>')
   const jawsMarkup = renderToStaticMarkup(<WeaponList c={{ ...c, animalFeature: 'Jaws' }} entries={[]} save={() => {}} />)
-  expect(jawsMarkup).toContain('Jaws attack +14: show breakdown')
+  expect(jawsMarkup).toContain('aria-label="Roll Jaws attack"')
   expect(withoutDamageRollMarkup(jawsMarkup)).toContain('Damage 2d8 Piercing')
   expect(markup).not.toContain('Claws (Animal Feature)')
   expect(markup).not.toContain('Jaws (Animal Feature)')

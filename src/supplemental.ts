@@ -210,6 +210,20 @@ export const FIRST_WORLD_ARMAMENTS: ContentEntry[] = [
   fadrimAttack('Jaws', '1d6 piercing', ['Finesse', 'Unarmed']),
 ]
 
+const fleshwarpAttack = (name: string, damage: string, traits: string[]): ContentEntry => ({
+  ...FIST, id: `supplemental:fleshwarp-living-weapon-${name.toLowerCase()}`,
+  name, systems: ['pf2e'], traits,
+  description: 'Living Weapon grants this unarmed attack.',
+  data: { ...FIST.data, weapon_group: 'Brawling', damage },
+})
+export const FLESHWARP_LIVING_WEAPONS = [
+  fleshwarpAttack('Claws', '1d4 slashing', ['Agile', 'Finesse', 'Unarmed']),
+  fleshwarpAttack('Horn', '1d6 piercing', ['Unarmed', 'Versatile S']),
+  fleshwarpAttack('Jaws', '1d6 piercing', ['Unarmed', 'Versatile S']),
+  fleshwarpAttack('Tusk', '1d6 piercing', ['Unarmed', 'Versatile S']),
+  fleshwarpAttack('Tail', '1d6 bludgeoning', ['Backswing', 'Unarmed']),
+]
+
 export const ENERGY_BLAST: ContentEntry = {
   ...FIST, id: 'supplemental:energy-blast', name: 'Energy Blast', systems: ['pf2e'],
   traits: ['Unarmed'],
@@ -936,7 +950,7 @@ export const HARDLIGHT_GRADES: Record<HardlightGrade, { potency: number; strikin
 }
 
 export const SUPPLEMENTAL_WEAPONS = [HAFT_STRIKER_WEAPON, OVERSIZED_THROW, FIST, IRON_FIST, CAIRN_FIST, SPARK_FIST, ORC_TUSKS, TENGU_BITE, TENGU_DOGFANG_BITE,
-  IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, AUTOMATON_CLAW, AUTOMATON_PINCER, ...FIRST_WORLD_ARMAMENTS, ENERGY_BLAST, SKYFIRE_WING, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, DEVOURING_TENTACLE, CROWN_FANGS, FOREST_VINES,
+  IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, AUTOMATON_CLAW, AUTOMATON_PINCER, ...FIRST_WORLD_ARMAMENTS, ...FLESHWARP_LIVING_WEAPONS, ENERGY_BLAST, SKYFIRE_WING, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, DEVOURING_TENTACLE, CROWN_FANGS, FOREST_VINES,
   CLAN_PISTOL, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, UNTAMED_CLAWS, UNTAMED_JAWS, GAUNTLET]
 
 export function homebrewCompanions(entries: ContentEntry[]): ContentEntry[] {

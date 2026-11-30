@@ -228,10 +228,10 @@ it('rides an eligible summoned creature using its movement instead of the rider 
   const root = createRoot(container)
   try {
     await act(async () => root.render(<Sheet />))
-    expect(container.querySelector('summary')?.textContent).toContain('Speed 30 ft.')
+    expect(container.querySelector('summary')?.textContent).toContain('Speed 30')
     await act(async () => container.querySelector<HTMLInputElement>('[aria-label="Mounted on Shotalashu"]')!.click())
     expect(current.mountedCompanionId).toBeUndefined()
-    expect(container.querySelector('summary')?.textContent).toContain('Speed 40 ft.')
+    expect(container.querySelector('summary')?.textContent).toContain('Speed 40')
     await act(async () => {
       const select = container.querySelector<HTMLSelectElement>('[aria-label="Creature Ally summoned creature"]')!
       select.value = 'Squox'
@@ -239,7 +239,7 @@ it('rides an eligible summoned creature using its movement instead of the rider 
     })
     expect(current.mountedSummon).toBeUndefined()
     expect(container.querySelector('[aria-label="Mounted on Squox"]')).toBeNull()
-    expect(container.querySelector('summary')?.textContent).toContain('Speed 30 ft.')
+    expect(container.querySelector('summary')?.textContent).toContain('Speed 30')
   } finally {
     await act(async () => root.unmount())
     container.remove()

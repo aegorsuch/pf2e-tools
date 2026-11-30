@@ -19,7 +19,7 @@ import { expansiveArrayChoices } from './mechanicTurret'
 import { DRONE_CUSTOMIZATIONS, droneCustomizations } from './drone'
 import { createFeatPrerequisiteChecker, featPrerequisiteSources, type PrerequisiteFacts } from './featPrerequisites'
 import { RUNESMITH_RUNES } from './runesmithRunes'
-import { TENGU_BITE, TENGU_DOGFANG_BITE, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, ANIMAL_FEATURES, ARMOR_GAUNTLETS, ATTACHED_WEAPONS, CAIRN_FIST, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, DEVOURING_TENTACLE, CROWN_FANGS, FOREST_VINES, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, CLAN_PISTOL, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_GRADES, IRON_FIST, FIRST_WORLD_ARMAMENTS, AUTOMATON_CLAW, AUTOMATON_PINCER, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, ENERGY_BLAST, SKYFIRE_WING, ORC_TUSKS, OVERSIZED_THROW, PERSISTENT_SPELLS, SHIELD_BASH, SPARK_FIST, SUPPLEMENTAL_WEAPONS, UNTAMED_CLAWS, UNTAMED_JAWS } from './supplemental'
+import { TENGU_BITE, TENGU_DOGFANG_BITE, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, ANIMAL_FEATURES, ARMOR_GAUNTLETS, ATTACHED_WEAPONS, CAIRN_FIST, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, DEVOURING_TENTACLE, CROWN_FANGS, FOREST_VINES, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, CLAN_PISTOL, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_GRADES, IRON_FIST, FIRST_WORLD_ARMAMENTS, FLESHWARP_LIVING_WEAPONS, AUTOMATON_CLAW, AUTOMATON_PINCER, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, ENERGY_BLAST, SKYFIRE_WING, ORC_TUSKS, OVERSIZED_THROW, PERSISTENT_SPELLS, SHIELD_BASH, SPARK_FIST, SUPPLEMENTAL_WEAPONS, UNTAMED_CLAWS, UNTAMED_JAWS } from './supplemental'
 import { warmaskSource, WARMASK_SOURCES } from './warmask'
 import { armorModifications, armorOverdriveActive, inventorArmorResistances } from './inventorArmor'
 import { isAncestralEmbrace, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isLibraryRobes, isNamedArmor, isScaleOfIgroonShield, isSlithermawBane, libraryRobesRank, makeNamedArmorEntries, makeNamedShieldEntry, namedArmorEnhancements, namedArmorRuneLimit, scaleAncestralEmbrace, scaleInheritorPlate, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS } from './namedArmor'
@@ -2552,16 +2552,18 @@ const ANCESTRY_SKILL_GRANTS: Record<string, { skill: string; feat?: string }> = 
   'Harmonic Sensitivity': { skill: 'Performance' },
   'Beastie Blood': { skill: 'Nature', feat: 'Ride' },
   Shiny: { skill: 'Performance' },
+  'Startling Appearance (Fleshwarp)': { skill: 'Intimidation', feat: 'Intimidating Glare' },
 }
 const SKILLS_TAB_ANCESTRY_GRANTS = ['Pitborn', "Caretaker's Intuition", 'Jotunborn Grappler', 'Guardian Dedication',
   'Earned Glory', 'Round Ears', 'Sociable', 'Cite the Deep Lore', "Diplomat's Facade", 'Broken Hand Technique', 'Spelunker',
   'Adroit Manipulation', 'Innocuous', 'Magically Melodious', 'Prairie Rider', 'Overlooked Mastermind',
-  'Land Feet First', 'Night Eyes', 'Well-Connected', 'Harmonic Sensitivity', 'Beastie Blood', 'Shiny']
+  'Land Feet First', 'Night Eyes', 'Well-Connected', 'Harmonic Sensitivity', 'Beastie Blood', 'Shiny',
+  'Startling Appearance (Fleshwarp)']
 
 function ancestrySkillGrant(c: Character, entries: ContentEntry[], name: string) {
   const grant = ANCESTRY_SKILL_GRANTS[name]
   const system = ['Pitborn', "Caretaker's Intuition", 'Jotunborn Grappler', 'Guardian Dedication', 'Earned Glory', 'Round Ears',
-    'Sociable', 'Adroit Manipulation', 'Innocuous', 'Prairie Rider', 'Overlooked Mastermind'].includes(name)
+    'Sociable', 'Adroit Manipulation', 'Innocuous', 'Prairie Rider', 'Overlooked Mastermind', 'Startling Appearance (Fleshwarp)'].includes(name)
     ? 'pf2e' : 'sf2e'
   if (!grant || !c.systems.includes(system)) return undefined
   const source = selectedFeatEntry(c, entries, name)
@@ -2882,6 +2884,12 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
   }
   if (name === 'Automaton Armament' && c.systems.includes('pf2e')) return ['Claw', 'Pincer']
   if (name === 'First World Armaments' && c.systems.includes('pf2e')) return ['Claw', 'Hoof', 'Horn', 'Jaws']
+  if (name === 'Living Weapon' && c.systems.includes('pf2e')
+    && (category === 'ancestry' || c.feats[index]?.type === 'Ancestry Feat' || slotKey.startsWith('ancestry:'))) {
+    const used = new Set(c.feats.flatMap((feat, featIndex) => featIndex !== index && feat.name === name
+      && feat.type === 'Ancestry Feat' && feat.choice ? [feat.choice] : []))
+    return FLESHWARP_LIVING_WEAPONS.map(attack => attack.name).filter(choice => !used.has(choice))
+  }
   if (name === 'Iruxi Armaments') {
     const used = new Set(c.feats.flatMap((feat, featIndex) =>
       featIndex !== index && feat.name === name && feat.choice ? [feat.choice] : []))
@@ -7803,6 +7811,7 @@ const DWARF_CLAN_PISTOL_ID = 'granted-weapon:dwarf:clan-pistol'
 const DWARF_CLAN_DAGGER_ID = 'granted-weapon:dwarf:clan-dagger'
 
 const iruxiAttackIds = new Set([IRUXI_CLAWS.id, IRUXI_FANGS.id, IRUXI_TAIL.id, AUTOMATON_CLAW.id, AUTOMATON_PINCER.id, ...FIRST_WORLD_ARMAMENTS.map(entry => entry.id), ENERGY_BLAST.id, SKYFIRE_WING.id, FIRE_TALON.id, SHADOW_GRASP.id, WIND_CRASH.id, VITALITY_BLAST.id, DEVOURING_TENTACLE.id, CROWN_FANGS.id, FOREST_VINES.id, TENGU_BITE.id, TENGU_DOGFANG_BITE.id])
+const fleshwarpAttackIds = new Set(FLESHWARP_LIVING_WEAPONS.map(entry => entry.id))
 const nephilimAttackBase: ContentEntry = { ...FIST, systems: ['pf2e'],
   description: 'Bestial Manifestation grants this unarmed attack.',
   data: { ...FIST.data, url: 'https://2e.aonprd.com/Feats.aspx?ID=4548' } }
@@ -8584,7 +8593,8 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
   const legacyTusksJaws = new Set(featAttacks.filter(entry => entry.data.granted_by_feat === 'Tusks'
     && entry.name === 'Jaws').map(entry => entry.id))
   for (const entry of featAttacks) {
-    if (legacyTusksJaws.has(entry.id) || importedNephilimAttacks.has(entry.id) || !entry.systems.some(system => c.systems.includes(system))) continue
+    if (legacyTusksJaws.has(entry.id) || importedNephilimAttacks.has(entry.id)
+      || entry.id.startsWith('feat-2518:attack:') || !entry.systems.some(system => c.systems.includes(system))) continue
     const featName = String(entry.data.granted_by_feat)
     const torchSpit = featName === 'Scalding Spit' && c.systems.includes('pf2e')
       && entries.some(feat => feat.kind === 'feat' && feat.name === featName
@@ -8661,6 +8671,9 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
     feat.choice === 'Claw' ? [AUTOMATON_CLAW] : feat.choice === 'Pincer' ? [AUTOMATON_PINCER] : []) : []
   const fadrimAttacks = c.systems.includes('pf2e') ? activeFeatsNamed(c, 'First World Armaments').flatMap(feat =>
     FIRST_WORLD_ARMAMENTS.filter(entry => entry.name === feat.choice)) : []
+  const fleshwarpAttacks = c.systems.includes('pf2e') ? activeFeatsNamed(c, 'Living Weapon')
+    .filter(feat => feat.type === 'Ancestry Feat')
+    .flatMap(feat => FLESHWARP_LIVING_WEAPONS.filter(entry => entry.name === feat.choice)) : []
   const skyfireWings = c.systems.includes('sf2e') && isSpellActive(c, entries, 'Skyfire Wings') ? [SKYFIRE_WING] : []
   const fireTalons = c.systems.includes('pf2e') && c.activeStance === 'Rain of Embers Stance' && activeFeatsNamed(c, 'Rain of Embers Stance').length ? [FIRE_TALON] : []
   const stanceSpellAttacks = c.systems.includes('pf2e') ? [
@@ -8696,7 +8709,9 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
     ? PLAYING_CARD_WEAPONS.filter(card => !!byName(entries, 'weapon', card.base)) : []
   const available = weapons.filter((weapon) =>
     !legacyTusksJaws.has(weapon.id) && !importedNephilimAttacks.has(weapon.id)
+    && !weapon.id.startsWith('feat-2518:attack:')
     && (!nephilimAttacks.some(entry => entry.id === weapon.id) || nephilimSelected.some(entry => entry.id === weapon.id))
+    && (!fleshwarpAttackIds.has(weapon.id) || fleshwarpAttacks.some(entry => entry.id === weapon.id))
     && (weapon.name !== IRON_FIST.name || ironFists) && (weapon.name !== ORC_TUSKS.name || tusks)
     && (weapon.name !== CAIRN_FIST.name || cairnAttacks.length > 0)
     && (weapon.name !== SPARK_FIST.name || sparkAttacks.length > 0)
@@ -8725,10 +8740,10 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
       || [...selectedAttacks, ...untamedAttacks].some((entry) => entry.name === weapon.name)))
     .map((weapon) => weapon.id === 'sf2e:pahtra:claw' && weapon.name !== 'Claws' ? { ...weapon, name: 'Claws' }
       : weapon.id === GAUNTLET.id && gauntlet && weapon.name !== gauntlet.name ? { ...weapon, name: gauntlet.name } : weapon)
-  for (const entry of [...(ironFists ? [IRON_FIST] : []), ...(tusks ? [ORC_TUSKS] : []), ...iruxiAttacks, ...automatonAttacks, ...fadrimAttacks, ...energyBlasts, ...skyfireWings, ...fireTalons, ...stanceSpellAttacks, ...nephilimSelected, ...tenguBite, ...nativeJaws, ...shirrenAttacks, ...goblinAttacks, ...mutantAttacks, ...ijtikriAttacks, ...lashingAttacks, ...naniteAttacks, ...brutalAttacks, ...predatoryAttacks, ...witchSelected, ...venomousJaws,
+  for (const entry of [...(ironFists ? [IRON_FIST] : []), ...(tusks ? [ORC_TUSKS] : []), ...iruxiAttacks, ...automatonAttacks, ...fadrimAttacks, ...fleshwarpAttacks, ...energyBlasts, ...skyfireWings, ...fireTalons, ...stanceSpellAttacks, ...nephilimSelected, ...tenguBite, ...nativeJaws, ...shirrenAttacks, ...goblinAttacks, ...mutantAttacks, ...ijtikriAttacks, ...lashingAttacks, ...naniteAttacks, ...brutalAttacks, ...predatoryAttacks, ...witchSelected, ...venomousJaws,
     ...(haftStriker ? [HAFT_STRIKER_WEAPON] : []), ...(oversizedThrow ? [OVERSIZED_THROW] : []),
     ...selectedAttacks, ...untamedAttacks, ...cairnAttacks, ...sparkAttacks, ...bestialAttacks, ...(gauntlet ? [{ id: GAUNTLET.id, name: gauntlet.name }] : [])]) {
-    if (!available.some((weapon) => entry.id === goblinJaws.id || entry.id === shirrenJaws.id || iruxiAttackIds.has(entry.id) || witchAttackIds.has(entry.id) || pahtraAttacks.some(attack => attack.id === entry.id)
+    if (!available.some((weapon) => entry.id === goblinJaws.id || entry.id === shirrenJaws.id || iruxiAttackIds.has(entry.id) || fleshwarpAttackIds.has(entry.id) || witchAttackIds.has(entry.id) || pahtraAttacks.some(attack => attack.id === entry.id)
       || nephilimAttacks.some(attack => attack.id === entry.id) ? weapon.id === entry.id : weapon.name === entry.name)) {
       available.push({ id: entry.id, name: entry.name, potency: 0, striking: 0, runes: [] })
     }
@@ -9194,6 +9209,7 @@ export const isLockedWeapon = (c: Character, name: string, entries: ContentEntry
   || name === OVERSIZED_THROW.name && canOversizedThrow(c, entries)
   || ARMOR_GAUNTLETS.some((option) => option === name) && name === armorGauntlet(c, entries)?.name
   || !!id && iruxiAttackIds.has(id)
+  || !!id && fleshwarpAttackIds.has(id)
   || id === lashingLimb.id
   || (id ? grantedWeaponIndex(entries).ids.has(id) : grantedWeaponIndex(entries).names.has(name))
   || cachedDwarfClanWeaponGrants(c, entries).some(weapon => weapon.name === name && (!id || weapon.id === id))
@@ -9257,6 +9273,8 @@ function resolveWeaponEntry(entries: ContentEntry[], name: string, id?: string) 
   if (form) return form
   const iruxi = id && iruxiAttackIds.has(id) ? SUPPLEMENTAL_WEAPONS.find(entry => entry.id === id) : undefined
   if (iruxi) return iruxi
+  const fleshwarp = id && fleshwarpAttackIds.has(id) ? FLESHWARP_LIVING_WEAPONS.find(entry => entry.id === id) : undefined
+  if (fleshwarp) return fleshwarp
   const hammerMultipistol = name.startsWith('Hammer Multipistol')
     ? hammerMultipistolEntries(entries).find(entry => entry.name === name) : undefined
   if (hammerMultipistol) return hammerMultipistol
@@ -9603,6 +9621,7 @@ const FALLBACK_RUNE_USAGE: Record<string, string> = {
   Grappling: 'etched onto a melee weapon',
   Shoving: 'etched onto a melee weapon',
   Wounding: 'etched onto a piercing or slashing melee weapon',
+  Keen: 'etched onto a piercing or slashing melee weapon',
   Returning: 'etched onto a thrown weapon',
   Shifting: 'etched onto a melee weapon',
   Vorpal: 'etched onto a slashing melee weapon',
@@ -9685,7 +9704,7 @@ export function canBeLivingWeapon(c: Character, entries: ContentEntry[], weapon:
   const entry = weaponEntry(entries, weapon.name, weapon.id)
   return weapon.id !== OVERSIZED_THROW.id && weapon.id !== GAUNTLET.id && weapon.name !== HAFT_STRIKER_WEAPON.name
     && !PLAYING_CARD_WEAPONS.some(card => card.id === weapon.id)
-    && !!activeFeatsNamed(c, 'Living Weapon').length && weaponCategory(entry) !== 'Unarmed'
+    && activeFeatsNamed(c, 'Living Weapon').some(feat => feat.type !== 'Ancestry Feat') && weaponCategory(entry) !== 'Unarmed'
     && !entry?.traits.some((trait) => /^free[- ]hand$/i.test(trait.trim()))
 }
 
@@ -9847,7 +9866,7 @@ export function livingWeaponEnhancements(c: Character, entries: ContentEntry[], 
   const source = c.livingWeaponEnhancements
     ?? carriedWeapons(c, entries).find((candidate) => candidate.livingWeapon && canBeLivingWeapon(c, entries, candidate))
     ?? weapon
-  const automatic = activeFeatsNamed(c, 'Living Weapon').length ? automaticWeaponFundamentals(c.level) : { potency: 0, striking: 0 }
+  const automatic = activeFeatsNamed(c, 'Living Weapon').some(feat => feat.type !== 'Ancestry Feat') ? automaticWeaponFundamentals(c.level) : { potency: 0, striking: 0 }
   return { potency: Math.max(source.potency, automatic.potency), striking: Math.max(source.striking, automatic.striking), runes: source.runes }
 }
 

@@ -1,5 +1,5 @@
 import { Info } from './Info'
-import { activeFeatsNamed, barbarianInstinct, byName, canBeOsteoArmament, canBeVerdantWeapon, ownedWeapons, weaponEquipped, blessedArmamentRuneOptions, blessedArmamentTargets, championBlessings, classFeatures, precisionEdgeDamageDice, runeBaseName, runeName, selectedSubclass, solarWeaponTraitBudget, solarWeaponTraits, SOLAR_WEAPON_TRAITS, weaponRuneApplies, type SectionProps } from './builder'
+import { activeFeatsNamed, barbarianInstinct, byName, canBeOsteoArmament, canBeVerdantWeapon, ownedWeapons, weaponEquipped, blessedArmamentRuneOptions, blessedArmamentTargets, championBlessings, classFeatures, runeBaseName, runeName, solarWeaponTraitBudget, solarWeaponTraits, SOLAR_WEAPON_TRAITS, weaponRuneApplies, type SectionProps } from './builder'
 import type { OwnedWeapon } from './types'
 import { HANDWRAPS } from './supplemental'
 import { SearchableSelect } from './SearchableSelect'
@@ -20,9 +20,6 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
   if (!c.className) return null
   const features = classFeatures(entries, c)
   const imported = entries.some((e) => e.kind === 'classFeature')
-  const precisionEdge = c.systems.includes('pf2e') && c.className === 'Ranger'
-    && selectedSubclass(c, entries) === 'Precision'
-  const precisionEdgeDice = precisionEdgeDamageDice(c, entries)
   const showArmament = c.className === 'Champion' && c.level >= 3 && championBlessings(c).includes('Blessed Armament')
   const targets = showArmament ? blessedArmamentTargets(c, entries) : []
   const target = c.blessedArmament?.weaponId ? targets.find(weapon => weapon.id === c.blessedArmament?.weaponId) : targets[0]
@@ -150,18 +147,6 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
             {solarTraits(true)}
           </>}
         </>}
-      </div>}
-      {precisionEdge && <div className="col" aria-label="Precision Edge">
-        <span>Precision Edge{' '}
-          {precisionEdgeDice > 0
-            ? <DamageRoll name="Precision Edge" damage={{ label: 'Precision damage', dice: precisionEdgeDice, sides: 8, type: 'precision' }}
-              onRoll={() => save({ rangerPrecisionHitsThisRound: (c.rangerPrecisionHitsThisRound ?? 0) + 1 })} />
-            : 'Precision Edge damage used this round'}
-        </span>
-        <button type="button" disabled={!c.rangerPrecisionHitsThisRound}
-          onClick={() => save({ rangerPrecisionHitsThisRound: 0 })}>Reset for new round</button>
-        <SourceNote source="Precision Edge"
-          note={`Roll after a hit against hunted prey. First hit each round: ${c.level >= 19 ? '3d8' : c.level >= 11 ? '2d8' : '1d8'} precision damage.${c.level >= 19 ? ' Second hit: 2d8; third hit: 1d8.' : ''} Reset at the start of each new round.`} />
       </div>}
       {instinct === 'animal' && <div className="col" aria-label="Animal Instinct">
         <label>Animal{' '}

@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { Children, isValidElement, type ReactNode } from 'react'
 import { expect, it } from 'vitest'
 import {
-  activeAnimalFeatures, animalSkinBenefits, armorClass, armorClassBreakdown, armorRanks, armorSpecialization, augmentationLimit, automaticFeatGrants, automaticHardlightGrade, blessedArmamentRuneOptions, blessedArmamentTargets, canBeOsteoArmament, canBeWeaponInnovation, canInstallAugmentation, championBlessings, characterSummary, classDifficultyClass, combinationForms, combinationName, defenseSummary, deitySanctification, dinosaurForm, effectiveHandwraps, effectiveWeapon, eligibleFeats, eligibleWeaponRunes, equippedHands, featEffectChange, gearPickerEntries, hasAutomaticWeaponFundamentals, hasParryWeapon, isLockedWeapon, parryValue, savingThrowBreakdown, spellDifficultyClass,
+  activeAnimalFeatures, animalSkinBenefits, armorClass, armorClassBreakdown, armorRanks, armorSpecialization, augmentationLimit, automaticFeatGrants, automaticHardlightGrade, blessedArmamentRuneOptions, blessedArmamentTargets, canBeLivingWeapon, canBeOsteoArmament, canBeWeaponInnovation, canInstallAugmentation, championBlessings, characterSummary, classDifficultyClass, combinationForms, combinationName, defenseSummary, deitySanctification, dinosaurForm, effectiveHandwraps, effectiveWeapon, eligibleFeats, eligibleWeaponRunes, equippedHands, featEffectChange, gearPickerEntries, hasAutomaticWeaponFundamentals, hasParryWeapon, isLockedWeapon, parryValue, savingThrowBreakdown, spellDifficultyClass,
   featChoiceOptions, heritagesFor, initiativeBonus, magicHideChange, maxPropertyRunes, movementSpeeds, ownedArmors, ownedWeapons, plannedSlots, ragingAthleteBenefits, researchedSpellResistance, resistances, senses, signed, speed, weaponAttack, weaponCanUseTwoHands, weaponEntry, weaponEquipped, weaponHands,
 } from './builder'
 import { companionStats } from './companions'
@@ -30,6 +30,41 @@ const base: Character = {
   abilities: { str: 12, dex: 18, con: 10, int: 10, wis: 10, cha: 10 },
   feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
+
+it('grants each selected Fleshwarp Living Weapon attack without activating Wild Hunter weapons', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const entries = mapAonHits(hits.filter(hit => hit._id === 'feat-2518'), 'pf2e')
+  const makeFeat = (choice: string, level = 1) => ({
+    name: 'Living Weapon', type: 'Ancestry Feat', level: 1, takenLevel: level, sourceId: 'feat-2518', choice,
+  })
+  const c: Character = { ...base, level: 5, ancestry: 'Fleshwarp', feats: [makeFeat('Claws'), makeFeat('Tail', 5)] }
+  const weapons = ownedWeapons(c, entries)
+  for (const [name, damage, traits] of [
+    ['Claws', '1d4 slashing', ['Agile', 'Finesse']],
+    ['Tail', '1d6 bludgeoning', ['Backswing']],
+  ] as const) {
+    const weapon = weapons.find(item => item.id === `supplemental:fleshwarp-living-weapon-${name.toLowerCase()}`)!
+    expect(weapon).toBeDefined()
+    const definition = weaponEntry(entries, weapon.name, weapon.id)!
+    expect(definition.data.damage).toBe(damage)
+    expect(definition.traits).toEqual(expect.arrayContaining([...traits, 'Unarmed']))
+    expect(effectiveWeapon({ ...c, handwraps: { potency: 2, striking: 1, runes: [] } }, entries, weapon))
+      .toMatchObject({ potency: 2, striking: 1 })
+  }
+  for (const name of ['Horn', 'Jaws', 'Tusk']) {
+    const weapon = ownedWeapons({ ...c, feats: [makeFeat(name)] }, entries).find(item => item.name === name)!
+    const definition = weaponEntry(entries, weapon.name, weapon.id)!
+    expect(definition.data.damage).toBe('1d6 piercing')
+    expect(definition.traits).toContain('Versatile S')
+  }
+  expect(ownedWeapons({ ...c, level: 4 }, entries).some(item => item.name === 'Tail')).toBe(false)
+  expect(ownedWeapons({ ...c, feats: [], weapons }, entries).some(item => item.id.includes('fleshwarp-living-weapon'))).toBe(false)
+  expect(featChoiceOptions('Living Weapon', c, entries, 'ancestry:9:0', undefined, 'ancestry'))
+    .toEqual(['Horn', 'Jaws', 'Tusk'])
+  const sword = content('weapon', 'Longsword', { weapon_category: 'Martial', weapon_type: 'Melee', damage: '1d8 slashing' })
+  const ordinary: OwnedWeapon = { id: 'sword', name: sword.name, potency: 0, striking: 0, runes: [], livingWeapon: true }
+  expect(canBeLivingWeapon(c, [sword, ...entries], ordinary)).toBe(false)
+})
 
 it('toggles Torch Goblin fire damage and its granted boiling spit', () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
@@ -592,7 +627,8 @@ it.each([false, true])('shows effective thrown range in traits without a separat
   expect(render(dart)).toContain('>Thrown 20</button>')
   expect(render(dart)).not.toContain('Range</small><b>20 feet')
   expect(render(dart)).not.toContain('Range 20 feet')
-  expect(render(bow)).toMatch(/Ranged Attack [^<]*\(60 feet\)/)
+  expect(render(bow)).toContain('Ranged (60) Attack ')
+  expect(render(bow)).toContain('Ranged (60) Damage ')
 })
 
 it.each([false, true])('puts melee and ranged thrown attacks on separate lines (offense %s)', displayOnly => {
@@ -602,13 +638,15 @@ it.each([false, true])('puts melee and ranged thrown attacks on separate lines (
     c={{ ...base, abilities: { ...base.abilities, str: 18, dex: 12 }, weapons: [{ ...main, name: entry.name }] }}
     entries={[entry]} save={() => {}} displayOnly={displayOnly} />)
   const html = render(javelin)
-  expect(html).toMatch(/Melee Attack[\s\S]*?>Thrown 30<\/button>[\s\S]*?Ranged Attack [^<]*\(30 feet\)[\s\S]*?>Thrown 30<\/button>/)
+  expect(html).toMatch(/Melee Attack[\s\S]*?>Thrown 30<\/button>[\s\S]*?Thrown \(30\) Attack [^<]*[\s\S]*?>Thrown 30<\/button>/)
+  expect(html).toContain('Thrown (30) Damage ')
   expect(html).toContain('Javelin Melee attack')
   expect(html).toContain('Javelin Ranged attack')
-  expect(render(dart)).toMatch(/Ranged Attack [^<]*\(20 feet\)/)
+  expect(render(dart)).toContain('Thrown (20) Attack ')
+  expect(render(dart)).toContain('Thrown (20) Damage ')
   expect(render(sword)).toContain('Melee Attack')
   expect(render({ ...javelin, data: { ...javelin.data, thrown_range: 0 } }))
-    .toMatch(/Melee Attack[\s\S]*?Ranged Attack/)
+    .toMatch(/Melee Attack[\s\S]*?Thrown Attack/)
 })
 
 it('gives Throwing rune a range based on hands without reducing an existing range', () => {
@@ -693,7 +731,7 @@ it.each([
     expect(thrown).toMatchObject({ range, ability: 'dex' })
     expect(thrown.traits).toContain(tethered)
     const markup = renderToStaticMarkup(<WeaponList c={character} entries={[entry]} save={() => {}} displayOnly />)
-    expect(markup).toMatch(new RegExp(`Ranged Attack [^<]*\\(${range} feet\\)`))
+    expect(markup).toContain(`Thrown (${range}) Attack `)
     expect(markup).toContain(`>${tethered}</button>`)
   }
   expect(weaponAttack(c, [], fist).thrownRange).toBe(range)
@@ -711,10 +749,10 @@ it.each([false, true])('shows Rocket Fist tethering only on its ranged attack (o
   const render = (character: Character) => renderToStaticMarkup(<WeaponList
     c={character} entries={[gauntlet, tethered]} save={() => {}} displayOnly={displayOnly} />)
   const markup = render(c)
-  const melee = markup.match(/Melee Attack(?:(?!Ranged Attack)[\s\S])*/)?.[0]
+  const melee = markup.match(/Melee Attack(?:(?!Thrown \(30\) Attack)[\s\S])*/)?.[0]
   expect(melee).toBeDefined()
   expect(melee).not.toContain('>Tethered')
-  expect(markup).toMatch(/Ranged Attack [^<]*\(30 feet\)[\s\S]*?>Tethered \(Free Action\)<\/button>/)
+  expect(markup).toMatch(/Thrown \(30\) Attack [^<]*[\s\S]*?>Tethered \(Free Action\)<\/button>/)
   expect(markup).toContain('Tethered rules.')
   expect(render({ ...c, augmentations: [] })).not.toContain('>Tethered')
 })
@@ -1380,10 +1418,10 @@ it('calculates thrown melee attacks with Dexterity and Raging Thrower damage', (
   expect(weaponAttack({ ...dragon, feats: [] }, [dagger], weapon, { thrown: true }).additionalDamage)
     .not.toContainEqual(expect.objectContaining({ source: 'Draconic Rage' }))
   const html = renderToStaticMarkup(<WeaponList c={c} entries={[dagger]} save={() => {}} displayOnly />)
-  expect(html).toMatch(/Ranged Attack [^<]*\(10 feet\)/)
+  expect(html).toContain('Thrown (10) Attack ')
   expect(html).toContain('Damage 2d4+5 P')
   const calm = renderToStaticMarkup(<WeaponList c={{ ...c, raging: false }} entries={[dagger]} save={() => {}} displayOnly />)
-  expect(calm).toMatch(/Ranged Attack [^<]*\(10 feet\)/)
+  expect(calm).toContain('Thrown (10) Attack ')
   } finally { updateSettings({ barbarianIgnoreAgile: previous }) }
 })
 
@@ -2217,7 +2255,7 @@ it('shows both combination forms with shared runes, modifications, and active fo
   expect(effectiveWeapon(character, entries, { ...weapon, combinationForm: 'Melee' }).runes).toEqual(['Vorpal'])
   expect(eligibleWeaponRunes(entries, { ...weapon, runes: [] }).map(rune => rune.name)).toContain('Vorpal')
   const html = renderToStaticMarkup(<WeaponList c={{ ...character, weapons: [weapon] }} entries={entries} save={() => {}} />)
-  expect(html).toMatch(/Ranged Attack [^<]*\(120 feet\)/)
+  expect(html).toContain('Ranged (120) Attack ')
   expect(html).toContain('Hammer Gun Melee attack')
   expect(html).toContain('aria-label="Combination form: Hammer Gun"')
   for (const form of ['Melee', 'Ranged'] as const) {
@@ -2232,7 +2270,7 @@ it('shows both combination forms with shared runes, modifications, and active fo
   expect(html).not.toContain('>Combination form')
   expect(html).toContain('Extensible Weapon')
   expect(html).toContain('Omnirange Stabilizers')
-  expect(html).toMatch(/Melee Attack[\s\S]*?>Sweep<\/button>[\s\S]*?Ranged Attack [^<]*\(120 feet\)[\s\S]*?>Deadly d8<\/button>/)
+  expect(html).toMatch(/Melee Attack[\s\S]*?>Sweep<\/button>[\s\S]*?Ranged \(120\) Attack [^<]*[\s\S]*?>Deadly d8<\/button>/)
   const summary = html.split('<details class="gear-card" aria-label="Hammer Gun"')[1]?.match(/<summary>([\s\S]*?)<\/summary>/)?.[1] ?? ''
   expect(summary).toContain('aria-label="Combination form: Hammer Gun"')
   expect(summary).toContain('aria-label="Equipped Hammer Gun"')
@@ -2240,10 +2278,10 @@ it('shows both combination forms with shared runes, modifications, and active fo
   const offense = renderToStaticMarkup(<WeaponList c={{ ...character, weapons: [weapon] }} entries={entries} save={() => {}} displayOnly />)
   expect(offense).toContain('>Impossible</button>')
   expect(offense).not.toContain('>Vorpal</button>')
-  expect(offense).toMatch(/Melee Attack[\s\S]*?\(inactive\)[\s\S]*?>Sweep<\/button>[\s\S]*?Ranged Attack [^<]*\(120 feet\)[\s\S]*?>Deadly d8<\/button>/)
+  expect(offense).toMatch(/Melee Attack[\s\S]*?\(inactive\)[\s\S]*?>Sweep<\/button>[\s\S]*?Ranged \(120\) Attack [^<]*[\s\S]*?>Deadly d8<\/button>/)
   const meleeOffense = renderToStaticMarkup(<WeaponList c={{ ...character, weapons: [{ ...weapon, combinationForm: 'Melee' }] }}
     entries={entries} save={() => {}} displayOnly />)
-  expect(meleeOffense).toMatch(/Melee Attack[\s\S]*?Ranged Attack [^<]*\(120 feet\)[\s\S]*?\(inactive\)/)
+  expect(meleeOffense).toMatch(/Melee Attack[\s\S]*?Ranged \(120\) Attack [^<]*[\s\S]*?\(inactive\)/)
   expect(combinationForms([melee, { ...ranged, data: { ...ranged.data, url: 'different' } }], melee.name)).toEqual([])
 })
 
@@ -2257,7 +2295,7 @@ it.each([false, true])('keeps a thrown combination melee attack distinct from it
   const weapon = { ...main, name: melee.name, combinationForm: 'Ranged' as const }
   const html = renderToStaticMarkup(<WeaponList c={{ ...base, weapons: [weapon] }} entries={[melee, ranged]}
     save={() => {}} displayOnly={displayOnly} />)
-  expect(html).toMatch(/Melee Attack[\s\S]*?\(inactive\)[\s\S]*?>Thrown 20<\/button>[\s\S]*?Ranged Attack [^<]*\(20 feet\)[\s\S]*?\(inactive\)[\s\S]*?>Thrown 20<\/button>[\s\S]*?Ranged Attack [^<]*\(60 feet\)/)
+  expect(html).toMatch(/Melee Attack[\s\S]*?\(inactive\)[\s\S]*?>Thrown 20<\/button>[\s\S]*?Thrown \(20\) Attack [^<]*[\s\S]*?\(inactive\)[\s\S]*?>Thrown 20<\/button>[\s\S]*?Ranged \(60\) Attack /)
   expect(html).toContain('Throwing Gun Thrown attack')
   expect(html).toContain('Throwing Gun Ranged attack')
 })
@@ -2275,7 +2313,7 @@ it('uses two hands for both official Bow Staff forms, including saved one-hand g
     const html = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} />)
     expect(html).not.toContain('1 (hold)')
     expect(html).not.toContain('2 (shoot)')
-    expect(html).toMatch(/Ranged Attack [^<]*\(80 feet\)/)
+    expect(html).toContain('Ranged (80) Attack ')
   }
 })
 
@@ -3950,7 +3988,7 @@ it('keeps movement sources in notes and alphabetizes alternate speeds after land
     activeSpells: ['Animal Feature', 'Canopy Crawler', 'Stormwind Flight'], animalFeatures: ['Fish Tail', 'Wings'] }
   const markup = renderToStaticMarkup(<SensesAndSpeed c={c} entries={[]} save={() => {}} />)
   const text = markup.replace(/<span[^>]*class="source-note"[^>]*>[\s\S]*?<\/span>/g, '').replace(/<[^>]*>/g, '')
-  expect(text).toContain('Speed: 35 ft.*; Climbing 35 ft.*; Fly 35 ft.*; Swim 35 ft.*')
+  expect(text).toContain('Speed: 35*; Climbing 35*; Fly 35*; Swim 35*')
   for (const source of ['Fleet', 'Primal Nimbleness', 'Canopy Crawler', 'Stormwind Flight', 'Animal Feature']) {
     expect(text).not.toContain(source)
     expect(markup).toContain(source)

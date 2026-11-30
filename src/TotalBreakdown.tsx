@@ -1,18 +1,17 @@
 import { useId } from 'react'
 import { signed, type TotalBreakdown as Breakdown } from './builder'
 
-export function TotalBreakdown({ label, breakdown, signedTotal = false, triggerText }: {
+export function TotalBreakdown({ label, breakdown, signedTotal = false }: {
   label: string
   breakdown: Breakdown
   signedTotal?: boolean
-  triggerText?: string
 }) {
   const id = useId()
   return <>
     <button type="button" className="total-breakdown-trigger" popoverTarget={id}
       aria-label={`${label} ${signedTotal ? signed(breakdown.total) : breakdown.total}: show breakdown`}
       onClick={event => event.stopPropagation()}>
-      {triggerText ?? (signedTotal ? signed(breakdown.total) : breakdown.total)}
+      {signedTotal ? signed(breakdown.total) : breakdown.total}
     </button>
     <span id={id} popover="auto" className="total-breakdown" role="note" onClick={event => event.stopPropagation()}>
       <strong>{label}: {signedTotal ? signed(breakdown.total) : breakdown.total}</strong>

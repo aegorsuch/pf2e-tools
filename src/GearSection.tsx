@@ -141,8 +141,20 @@ const mechanicModDuration = (c: Character) => `${activeFeatsNamed(c, 'Steady Mod
   ? 'Mods normally last 1 minute' : 'Mods normally end after your next turn'}${c.level >= 13
   ? '; your daily enduring mod lasts 24 hours' : ''}.`
 
-function WeaponAttackBonuses({ attack, label, kind, range }: {
-  attack: ReturnType<typeof weaponAttack>; label: string; kind?: 'Melee' | 'Ranged'; range?: number
+function natural19Matters(c: Character, entries: ContentEntry[], weapon: OwnedWeapon | undefined, attack: ReturnType<typeof weaponAttack>) {
+  const keen = !!weapon && weapon.runes.some(rune => runeBaseName(rune) === 'Keen'
+    && weaponRuneApplies(entries, weapon, rune))
+  const quasar = attack.upgrades.some(upgrade => upgrade.name === 'Quasar')
+  const legendary = attack.rank >= 4
+  const gun = /^(?:Firearm|Crossbow)$/i.test(String(attack.entry?.data.weapon_group ?? ''))
+  return keen || quasar || c.systems.includes('pf2e') && (
+    legendary && (activeFeatsNamed(c, 'Savage Critical').length > 0
+      || gun && activeFeatsNamed(c, 'Piercing Critical').length > 0)
+    || c.className === 'Swashbuckler' && c.level >= 15 && attack.rank >= 3)
+}
+
+function WeaponAttackBonuses({ attack, label, kind, range, critical19 = false }: {
+  attack: ReturnType<typeof weaponAttack>; label: string; kind?: 'Melee' | 'Ranged' | 'Thrown'; range?: number; critical19?: boolean
 }) {
   const [roll, setRoll] = useState<{ label: string; die: number; totals: number[] }>()
   const result = roll?.label === label ? roll : undefined
@@ -154,20 +166,19 @@ function WeaponAttackBonuses({ attack, label, kind, range }: {
           if (result) { setRoll(undefined); return }
           const die = Math.floor(Math.random() * 20) + 1
           setRoll({ label, die, totals: attack.multipleAttackPenalties.map(penalty => die + attack.attack + penalty) })
-        }}>{kind && `${kind} `}Attack {result ? <>{result.totals.join('/')} (d20 {result.die})</>
-          : attack.multipleAttackPenalties.map(penalty => signed(attack.attack + penalty)).join('/')}{range ? ` (${range} feet)` : ''}</button>{' '}
-      <TotalBreakdown label={label} breakdown={attack.breakdown} signedTotal triggerText="*" />
+        }}>{kind && `${kind}${range ? ` (${range})` : ''} `}Attack {result ? <>{result.totals.join('/')}{(result.die === 1 || result.die === 20 || result.die === 19 && critical19) && ` (d20 ${result.die})`}</>
+          : attack.multipleAttackPenalties.map(penalty => signed(attack.attack + penalty)).join('/')}</button>
     </span>
     {attack.huntedPreyMultipleAttackPenalties && <SourceNote source="Flurry"
       note={`Against your hunted prey: ${attack.huntedPreyMultipleAttackPenalties.map(penalty => signed(attack.attack + penalty)).join('/')}.`} />}
   </>
 }
 
-function BombDamage({ name, damage, persistent = false, persistentDamage, splash, splashType }: {
-  name: string; damage: string; persistent?: boolean; persistentDamage?: string; splash?: number; splashType?: string
+function BombDamage({ name, damage, persistent = false, persistentDamage, splash, splashType, range }: {
+  name: string; damage: string; persistent?: boolean; persistentDamage?: string; splash?: number; splashType?: string; range?: number
 }) {
   const match = /^(?:(\d+)d(\d+)|(\d+))\s+([a-z]+)$/i.exec(damage)
-  const label = persistent ? 'Ranged Persistent damage' : 'Ranged Damage'
+  const label = `Ranged${range ? ` (${range})` : ''} ${persistent ? 'Persistent damage' : 'Damage'}`
   if (!match) return <>{label} {damage.replace(' ', persistent ? ' persistent ' : ' ')}</>
   const hasSplash = !persistent && splash !== undefined && !!splashType
   const sameType = hasSplash && splashType.toLowerCase() === match[4].toLowerCase()
@@ -207,14 +218,15 @@ function parseWeaponDamage(value: string, baseType: string) {
   return { dice: Number(match[1] ?? 0), sides: Number(match[2] ?? 0), bonus: Number(match[3] ?? match[4] ?? 0), type }
 }
 
-function WeaponDamage({ name, value, minimum, extras, kind }: {
-  name: string; value: string; minimum?: number; extras: { source: string; value: string; note?: string }[]; kind?: 'Melee' | 'Ranged'
+function WeaponDamage({ name, value, minimum, extras, kind, range, scatter = false }: {
+  name: string; value: string; minimum?: number; extras: { source: string; value: string; note?: string }[]; kind?: 'Melee' | 'Ranged' | 'Thrown'; range?: number; scatter?: boolean
 }) {
-  const label = `${kind ? `${kind} ` : ''}Damage`
+  const label = `${kind ? `${kind}${range ? ` (${range})` : ''} ` : ''}Damage`
   const originalFormula = [value, ...extras.map(extra => extra.value)]
     .map(item => formatDamageTypes(item).replace(/\s*\(conditional\)/ig, '')).join(' + ')
   const primary = parseWeaponDamage(value, '')
   if (!primary || !primary.dice) return <>{label} {originalFormula}</>
+  if (scatter) primary.bonus += primary.dice
   const unrolled: string[] = []
   const components = extras.flatMap(extra => {
     const component = parseWeaponDamage(extra.value, primary.type)
@@ -245,6 +257,12 @@ function WeaponDamage({ name, value, minimum, extras, kind }: {
       persistentType(other.displayType) === component.displayType.toLowerCase()
       && !orderedComponents.includes(other)))
   }
+  if (scatter) {
+    const splashComponents = orderedComponents.filter(component => /\bsplash\b/i.test(component.type))
+    for (const component of splashComponents) orderedComponents.splice(orderedComponents.indexOf(component), 1)
+    orderedComponents.push(...splashComponents, { dice: 0, sides: 0, bonus: primary.dice,
+      type: `${primary.type} Splash`, displayType: `${primary.type} Splash`, formulaType: `${primary.type} (Splash)` })
+  }
   const groups = orderedComponents.reduce<{
     type: string; formulaType: string; dice: Map<number, number>; bonus: number
   }[]>((result, component) => {
@@ -257,12 +275,14 @@ function WeaponDamage({ name, value, minimum, extras, kind }: {
     group.bonus += component.bonus ?? 0
     return result
   }, [])
-  const formula = [...groups.map(group => {
+  const targetComponents = scatter ? groups.findIndex(group => /\bSplash\b/i.test(group.type)) : -1
+  const formula = [...groups.map((group, index) => {
     const dice = [...group.dice].map(([sides, count]) => `${count}d${sides}`).join('+')
-    return `${dice}${group.bonus ? `${dice && group.bonus > 0 ? '+' : ''}${group.bonus}` : dice ? '' : '0'} ${group.formulaType}`
+    return `${dice}${group.bonus ? `${dice && group.bonus > 0 ? '+' : ''}${group.bonus}` : dice ? '' : '0'} ${group.formulaType}${scatter && index < targetComponents ? ' (Target)' : ''}`
   }), ...unrolled].join(' + ')
   return <span onClick={event => event.stopPropagation()}><DamageRoll name={name} toggleResult preserveDamage resultOnButton buttonLabel={label} buttonText={`${label} ${formula}`}
-    damage={{ label: 'Damage', ...primary, minimum, components: orderedComponents.slice(1), combineComponents: true, unrolled }} /></span>
+    damage={{ label: 'Damage', ...primary, minimum, components: orderedComponents.slice(1), combineComponents: true, unrolled,
+      targetComponents: scatter && targetComponents >= 0 ? targetComponents : undefined }} /></span>
 }
 
 function AttackUpgrades({ attack }: { attack: ReturnType<typeof weaponAttack> }) {
@@ -1682,14 +1702,20 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const inlineRange = (summary: (typeof attackSummaries)[number]) =>
           summary.attack.range > 0 && (summary.attackForm === 'Ranged' || summary.attackForm === 'Thrown')
         const attackKind = (summary: (typeof attackSummaries)[number]) =>
-          summary.attackForm === 'Melee' ? 'Melee' : summary.attackForm ? 'Ranged' : undefined
+          summary.attackForm === 'Melee' ? 'Melee' : summary.attackForm === 'Thrown'
+            || summary.attackForm === 'Ranged' && (summary.attack.entry && !isRanged(summary.attack.entry)
+              || summary.attack.traits.some(trait => /^thrown(?:\s|$)/i.test(trait))) ? 'Thrown'
+            : summary.attackForm ? 'Ranged' : undefined
         const attackLine = (summary: (typeof attackSummaries)[number]) => <>
           <WeaponAttackBonuses label={`${displayName} ${summary.form ? `${summary.form} ` : ''}attack`} attack={summary.attack}
-            kind={attackKind(summary)} range={inlineRange(summary) ? summary.attack.range : undefined} />
+            kind={attackKind(summary)} range={inlineRange(summary) ? summary.attack.range : undefined}
+            critical19={natural19Matters(c, entries, summary.weapon, summary.attack)} />
           {!!activeFeatsNamed(c, 'Cooperative Nature').length && <SourceNote source="Cooperative Nature"
             note="+4 circumstance to checks to Aid; circumstance bonuses do not stack." />}
           {summary.attack.damage && <><br /><WeaponDamage name={`${displayName}${summary.form ? ` ${summary.form}` : ''}`} kind={attackKind(summary)}
+            range={inlineRange(summary) ? summary.attack.range : undefined}
             value={summary.attack.damage} minimum={summary.attack.entry?.systems.includes('pf2e') ? 1 : undefined}
+            scatter={!!summary.attack.entry?.systems.includes('pf2e') && summary.attack.traits.some(trait => /^scatter(?:\s|$)/i.test(trait))}
             extras={[...summary.damageRunes, ...(summary.fulminatingShot ? [{ source: 'Fulminating Shot', value: summary.fulminatingShot }] : []),
               ...(untamedPersistent ? [{ source: 'Persistent damage', value: untamedPersistent }] : [])]} />{summary.attack.propulsiveShield && <SourceNote
             source="Propulsive Shield" note="+1 damage per weapon damage die while the solar shield is raised." />}{summary.attack.emblazon?.type === 'normal'
@@ -2058,12 +2084,13 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           </div>
           {cannotEquip && (inPouch || unknownHands) && <small>{inPouch
             ? 'Retrieve this weapon from your cheek pouch first.' : 'Weapon hands unavailable.'}</small>}
-          <div><small>{bomb.attack && <WeaponAttackBonuses label={`${name} attack`} attack={bomb.attack} kind="Ranged" range={bomb.attack.range} />}
+          <div><small>{bomb.attack && <WeaponAttackBonuses label={`${name} attack`} attack={bomb.attack} kind="Ranged" range={bomb.attack.range}
+            critical19={natural19Matters(c, entries, undefined, bomb.attack)} />}
             {bomb.damage && <>{bomb.attack && <br />}
-              <BombDamage name={name} damage={bomb.damage} splash={bomb.splash} splashType={bomb.type} persistentDamage={bomb.persistent} /></>}
+              <BombDamage name={name} damage={bomb.damage} splash={bomb.splash} splashType={bomb.type} persistentDamage={bomb.persistent} range={bomb.attack?.range} /></>}
             {bomb.splash !== undefined && !bomb.damage && <>{bomb.attack ? ', ' : ''}{bomb.splash} {bomb.type} splash
               {bomb.calculated && <SourceNote source="Calculated Splash" note="Uses the higher of the normal splash damage and your Intelligence modifier." />}</>}
-            {bomb.persistent && !bomb.damage && <><br /><BombDamage name={name} damage={bomb.persistent} persistent /></>}
+            {bomb.persistent && !bomb.damage && <><br /><BombDamage name={name} damage={bomb.persistent} persistent range={bomb.attack?.range} /></>}
           </small>
           {bomb.attack && <WeaponTraits attack={bomb.attack} entries={entries} />}
           </div>
