@@ -6,14 +6,14 @@ import { mapAonHit } from './aon'
 import { fetchAonHits } from './aonQuery'
 import { getSettings, updateSettings } from './settings'
 import type { Character, ContentEntry } from './types'
-import { equipmentGroupName, WORN_EQUIPMENT_GROUPS } from './equipmentGroups'
+import { equipmentGroupName } from './equipmentGroups'
 import * as equipmentGroups from './equipmentGroups'
 import { classArchetypeSlotViews, FeatSlots } from './FeatSlots'
 import { FeatChoice } from './FeatChoice'
 import { GREATER_CROSS_PLATFORM_APPLICATION_FEAT, VERSATILE_FIRMWARE_FEAT } from './technomancer'
 import { SearchableSelect } from './SearchableSelect'
 import { WitchwarperAnchor } from './WitchwarperFeatures'
-import { armorClass, automaticBackpack, automaticSkillItems, classDifficultyClass, classLabel, humbugPocketBonus, investedItemCount, isSpellActive, orphanedArchetypeFeats, plannedSlots, spellActiveChange, subclassOptions, syncClassArchetypeDedication, warriorLegendWeakness, wildwoodInkBonus } from './builder'
+import { armorClass, automaticBackpack, automaticSkillItems, classDifficultyClass, classLabel, humbugPocketBonus, investedItemCount, isSpellActive, marvelousMedicinesBonus, orphanedArchetypeFeats, plannedSlots, spellActiveChange, subclassOptions, syncClassArchetypeDedication, warriorLegendWeakness, wildwoodInkBonus } from './builder'
 import snapshot from '../public/data/aon-pf2e.json?raw'
 import { GearSystemFilter } from './GearSystemFilter'
 import type { GearSystem } from './gearSystem'
@@ -33,7 +33,7 @@ const CharacterBuilder = (props: Omit<Parameters<typeof Builder>[0], 'catalog'>)
 it('grants locked level-appropriate backpacks without replacing saved equipment', () => {
   const previous = getSettings()
   onTestFinished(() => { updateSettings(previous); content.entries = [] })
-  updateSettings({ automaticBackpack: true })
+  updateSettings({ automaticGear: true })
   const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
   const names = ['Ranger', 'Alchemist', 'Investigator', "Vaultbreaker's Harness", "Voyager's Pack",
     "Alchemist's Haversack", "Red Hand's Satchel"]
@@ -63,27 +63,59 @@ it('grants locked level-appropriate backpacks without replacing saved equipment'
   const ranger = { ...c, level: 17 }
   const renderGear = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
     .split('<strong>Equipment</strong>')[1].split('<strong>Formulas</strong>')[0]
-  updateSettings({ automaticBackpack: false })
+  updateSettings({ automaticGear: false })
   const baseline = investedItemCount(ranger, content.entries)
-  updateSettings({ automaticBackpack: true })
+  updateSettings({ automaticGear: true })
   const html = renderGear(ranger)
   expect(html).toContain(`${baseline + 1}/10 Invested`)
-  const backpacks = html.split('<h4>Backpacks</h4>')[1].split('<h4>Belt</h4>')[0]
+  const backpacks = html.split('<h4>Other equipment</h4>')[1].split('<h4>Rings</h4>')[0]
   expect(backpacks).toContain('Voyager&#x27;s Pack (Invested)')
   expect(backpacks).not.toContain('>Remove</button>')
   const saved = { ...ranger, equipment: [{ name: "Voyager's Pack", qty: 1 }] }
   expect(investedItemCount(saved, content.entries)).toBe(baseline + 1)
-  expect(renderGear(saved).split('<h4>Backpacks</h4>')[1].split('<h4>Belt</h4>')[0]).not.toContain('>Remove</button>')
+  expect(renderGear(saved).split('<h4>Other equipment</h4>')[1].split('<h4>Rings</h4>')[0]).not.toContain('>Remove</button>')
   expect(saved.equipment).toEqual([{ name: "Voyager's Pack", qty: 1 }])
-  updateSettings({ automaticBackpack: false })
+  updateSettings({ automaticGear: false })
   expect(pack(ranger)).toBeUndefined()
   expect(renderGear(saved)).toContain('>Remove</button>')
+})
+
+it('automatically grants and upgrades Marvelous Medicines in Toolkits without investment', () => {
+  const previous = getSettings()
+  onTestFinished(() => { updateSettings(previous); content.entries = [] })
+  updateSettings({ automaticGear: true })
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  const names = ['Ranger', 'Marvelous Medicines', 'Marvelous Medicines (Greater)']
+  content.entries = hits.filter(hit => names.includes(String(hit._source?.name))
+    && ['class', 'equipment'].includes(String(hit._source?.category)))
+    .map(hit => mapAonHit(hit, 'pf2e')).filter((entry): entry is ContentEntry => !!entry)
+  const c: Character = { id: 'medicine-gear', systems: ['pf2e'], name: 'Test', level: 11, className: 'Ranger',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, skillPicks: ['Medicine'],
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const grant = (level: number) => automaticSkillItems({ ...c, level }, content.entries).find(item => item.family === 'Marvelous Medicines')
+  expect(grant(11)).toBeUndefined()
+  expect(grant(12)?.name).toBe('Marvelous Medicines')
+  expect(grant(17)?.name).toBe('Marvelous Medicines')
+  expect(grant(18)?.name).toBe('Marvelous Medicines (Greater)')
+  expect(automaticSkillItems({ ...c, level: 18, skillPicks: [] }, content.entries)).toEqual([])
+  const saved = { ...c, level: 18, equipment: [{ name: 'Marvelous Medicines', qty: 1, group: 'Other equipment' as const }] }
+  expect(marvelousMedicinesBonus(saved, content.entries)).toEqual({ source: 'Marvelous Medicines (Greater)', value: 3 })
+  expect(investedItemCount(saved, content.entries)).toBe(investedItemCount({ ...saved, equipment: [] }, content.entries))
+  expect(equipmentGroupName(content.entries.find(entry => entry.name === 'Marvelous Medicines'), 'Marvelous Medicines', 'Other equipment')).toBe('Toolkits')
+  const markup = renderToStaticMarkup(<CharacterBuilder character={saved} onClose={() => {}} />)
+  const toolkits = markup.split('<h4>Toolkits</h4>')[1].split('<h4>Weapons</h4>')[0]
+  expect(toolkits).toContain('Marvelous Medicines (Greater)')
+  expect(toolkits).not.toContain('Marvelous Medicines (Greater) (Invested)')
+  expect(toolkits).not.toContain('>Remove</button>')
+  expect(saved.equipment[0].name).toBe('Marvelous Medicines')
+  updateSettings({ automaticGear: false })
+  expect(marvelousMedicinesBonus(saved, content.entries)).toEqual({ source: 'Marvelous Medicines', value: 2 })
 })
 
 it('automatically scales trained Society and Stealth equipment without changing saved gear', () => {
   const previous = getSettings()
   onTestFinished(() => { updateSettings(previous); content.entries = [] })
-  updateSettings({ automaticSkillItems: true, automaticBackpack: false })
+  updateSettings({ automaticGear: true })
   const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
   const names = ['Ranger', 'Wildwood Ink', 'Wildwood Ink (Greater)', 'Wildwood Ink (Major)',
     'Humbug Pocket', 'Humbug Pocket (Greater)']
@@ -109,7 +141,7 @@ it('automatically scales trained Society and Stealth equipment without changing 
   expect(markup).toContain('Wildwood Ink (Major) (Invested)')
   expect(markup).toContain('Humbug Pocket (Greater) (Invested)')
   expect(saved.equipment).toEqual([{ name: 'Wildwood Ink', qty: 1 }, { name: 'Humbug Pocket', qty: 1 }])
-  updateSettings({ automaticSkillItems: false })
+  updateSettings({ automaticGear: false })
   expect(automaticSkillItems(saved, content.entries)).toEqual([])
   expect(wildwoodInkBonus(saved, content.entries)).toEqual({ source: 'Wildwood Ink', value: 1 })
   expect(humbugPocketBonus(saved, content.entries)).toEqual({ source: 'Humbug Pocket', value: 2 })
@@ -1023,7 +1055,7 @@ it('shows the paired Bracelet of Empathy while a companion wears its collar', ()
 it('counts one paired invested bracelet for an automatic companion collar', () => {
   const previous = getSettings()
   onTestFinished(() => { updateSettings(previous); content.entries = [] })
-  updateSettings({ automaticCompanionEquipment: true, automaticBackpack: false, automaticSkillItems: false })
+  updateSettings({ automaticGear: true })
   const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
   const hit = hits.find(value => value._source?.name === 'Collar of Empathy')!
   const collar = mapAonHit(hit, 'pf2e')!
@@ -1039,7 +1071,7 @@ it('counts one paired invested bracelet for an automatic companion collar', () =
   expect(investedItemCount(selected, content.entries)).toBe(1)
   expect(renderToStaticMarkup(<CharacterBuilder character={selected} onClose={() => {}} />))
     .toContain('Bracelet of Empathy (Invested)')
-  updateSettings({ automaticCompanionEquipment: false })
+  updateSettings({ automaticGear: false })
   expect(investedItemCount(c, content.entries)).toBe(0)
   expect(investedItemCount(selected, content.entries)).toBe(1)
 })
@@ -1160,7 +1192,10 @@ it('offers weapon creation in both Equipment and Offense sections', () => {
   const offense = markup.slice(markup.indexOf('<strong>Offense</strong>'), markup.indexOf('<strong>Skill Feats</strong>'))
   expect(equipment).toContain('Add Weapon')
   expect(equipment).toContain('Add Armor')
-  for (const name of ['Arrows', 'Bolts', 'Bullets']) expect(equipment).toContain(`<h4>${name}</h4>`)
+  for (const name of ['Arrows', 'Bolts', 'Bullets']) {
+    expect(equipment).toContain(`>${name}</button>`)
+    expect(equipment).not.toContain(`<h4>${name}</h4>`)
+  }
   expect(offense).toContain('1 Weapon')
   expect(offense).toContain('Fist')
   expect(offense).toContain('Add Weapon')
@@ -1291,29 +1326,27 @@ it('orders equipment groups alphabetically and separates grafts and tattoos from
     const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
     const equipment = markup.slice(markup.indexOf('<strong>Equipment</strong>'), markup.indexOf('<strong>Formulas</strong>'))
     const headers = [...equipment.matchAll(/<h4>([^<]+)(?:<small\b[^>]*>[^<]*<\/small>)?<\/h4>/g)].map(match => match[1].trim())
-    expect(headers).toEqual(['Armor', 'Arms', 'Arrows', 'Augmentations', 'Backpacks', 'Belt', 'Body', 'Bolts', 'Boots', 'Bracelets', 'Bullets',
-      'Chest', 'Cloaks', 'Clothing', 'Eyes', 'Eyewear', 'Face', 'Feet', 'Gadgets', 'Gloves', 'Grafts', 'Grenade Specialist',
-      'Grenades', 'Hands', 'Handwraps', 'Head', 'Headband', 'Headwear', 'Mask', 'Munitions', 'Neck', 'Necklaces',
-      'Other equipment', 'Other Worn Items', 'Poisons', 'Rings', 'Scrolls', 'Shield', 'Shoulders', 'Tattoos', 'Throat', 'Toolkits', 'Torso', 'Weapons', 'Wrists'])
+    expect(headers).toEqual(['Armor', 'Augmentations', 'Gadgets', 'Grafts', 'Grenade Specialist', 'Grenades',
+      'Munitions', 'Other equipment', 'Rings', 'Scrolls', 'Shield', 'Tattoos', 'Toolkits', 'Weapons'])
     expect(equipment).not.toContain('Cheek Pouches')
     expect(equipment).not.toContain('Store in cheek pouch')
-    expect(equipment.slice(equipment.indexOf('<h4>Grafts</h4>'), equipment.indexOf('<h4>Handwraps</h4>'))).toContain('Caligni Eyes')
+    expect(equipment.slice(equipment.indexOf('<h4>Grafts</h4>'), equipment.indexOf('<h4>Grenade Specialist</h4>'))).toContain('Caligni Eyes')
     expect(equipment.slice(equipment.indexOf('<h4>Tattoos</h4>'), equipment.indexOf('<h4>Weapons</h4>'))).toContain('Spider Lily')
-    const poisons = equipment.slice(equipment.indexOf('<h4>Poisons</h4>'), equipment.indexOf('<h4>Shield</h4>'))
+    const poisons = equipment.slice(equipment.indexOf('<h4>Other equipment</h4>'), equipment.indexOf('<h4>Rings</h4>'))
     expect(poisons).toContain('Black Adder Venom')
     expect(poisons).toContain('Poison Weapon')
     expect(poisons.indexOf('Black Adder Venom')).toBeLessThan(poisons.indexOf('Poison Weapon'))
     expect(poisons).toContain('aria-label="Poison Weapon uses remaining">1/1</output>')
     const withoutFeat = renderToStaticMarkup(<CharacterBuilder character={{ ...c, feats: [] }} onClose={() => {}} />)
-    const poisonItems = withoutFeat.slice(withoutFeat.indexOf('<h4>Poisons</h4>'), withoutFeat.indexOf('<h4>Shield</h4>'))
+    const poisonItems = withoutFeat.slice(withoutFeat.indexOf('<h4>Other equipment</h4>'), withoutFeat.indexOf('<h4>Rings</h4>'))
     expect(poisonItems).toContain('Black Adder Venom')
     expect(poisonItems).not.toContain('Poison Weapon')
     expect(equipment).toContain('Add Armor')
     expect(equipment).toContain('Add Shield')
     expect(equipment).toContain('Add Weapon')
-    const grenades = equipment.slice(equipment.indexOf('<h4>Grenades</h4>'), equipment.indexOf('<h4>Mask</h4>'))
+    const grenades = equipment.slice(equipment.indexOf('<h4>Grenades</h4>'), equipment.indexOf('<h4>Munitions</h4>'))
     expect(grenades).toContain('Frag Grenade')
-    expect(equipment.slice(equipment.indexOf('<h4>Other equipment</h4>'), equipment.indexOf('<h4>Other Worn Items</h4>')))
+    expect(equipment.slice(equipment.indexOf('<h4>Other equipment</h4>'), equipment.indexOf('<h4>Rings</h4>')))
       .not.toContain('Frag Grenade')
   } finally { content.entries = [] }
 })
@@ -1324,10 +1357,11 @@ it('keeps empty Equipment categories available with accessible plus controls and
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
     feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
-  for (const category of ['Tattoos', 'Grafts', 'Grenades', 'Toolkits', ...WORN_EQUIPMENT_GROUPS]) {
+  for (const category of ['Tattoos', 'Grafts', 'Grenades', 'Toolkits', 'Rings', 'Scrolls', 'Other equipment']) {
     expect(markup).toContain(`aria-label="Add ${category}" title="Add ${category}" aria-expanded="false"`)
-    expect(markup).not.toContain(`aria-label="Search ${category.toLowerCase()}"`)
+    if (category !== 'Other equipment') expect(markup).not.toContain(`aria-label="Search ${category.toLowerCase()}"`)
   }
+  for (const category of ['Mask', 'Neck', 'Boots', 'Belt', 'Handwraps']) expect(markup).not.toContain(`<h4>${category}</h4>`)
   expect(markup).toContain('<h4>Tattoos</h4>')
   expect(markup).toContain('<h4>Grafts</h4>')
   expect(markup).not.toContain('do not impose body-slot limits')
@@ -1345,7 +1379,7 @@ it('shows a locked Storied Skin tattoo for an active Tattooed Historian without 
     equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const render = (character: Character) => {
     const markup = renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
-    return markup.slice(markup.indexOf('<h4>Tattoos</h4>'), markup.indexOf('<h4>Throat</h4>'))
+    return markup.slice(markup.indexOf('<h4>Tattoos</h4>'), markup.indexOf('<h4>Toolkits</h4>'))
   }
   try {
     expect(render(c)).toContain('Storied Skin')
@@ -1378,7 +1412,7 @@ it('groups existing and selectable toolkits separately from other equipment', ()
   content.entries = entries
   try {
     const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
-    const section = markup.slice(markup.indexOf('<h4>Toolkits</h4>'), markup.indexOf('<h4>Torso</h4>'))
+    const section = markup.slice(markup.indexOf('<h4>Toolkits</h4>'), markup.indexOf('<h4>Weapons</h4>'))
     expect(section).toContain('Hacking Toolkit (Tactical)')
   } finally { content.entries = [] }
 })
@@ -1579,11 +1613,9 @@ it.each([undefined, 'Gloves', 'Hands'] as const)('separates handwrap inventory a
   try {
     const equipment = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
       .split('<strong>Equipment</strong>')[1].split('<strong>Formulas</strong>')[0]
-    const gloves = equipment.split('<h4>Gloves</h4>')[1].split('<h4>Hands</h4>')[0]
-    const handwraps = equipment.split('<h4>Handwraps</h4>')[1].split('<h4>Head</h4>')[0]
-    expect(equipment.match(/<h4>Handwraps<\/h4>/g)).toHaveLength(1)
-    expect(gloves).toContain('Gloves of Storing')
-    expect(gloves).not.toContain('Handwraps')
+    const handwraps = equipment.split('<h4>Other equipment</h4>')[1].split('<h4>Rings</h4>')[0]
+    expect(equipment).not.toContain('<h4>Handwraps</h4>')
+    expect(handwraps).toContain('Gloves of Storing')
     expect(handwraps).toContain('Potency')
     expect(handwraps).not.toContain('automatically upgrade with character level')
     expect(handwraps).toContain('Grievous')
@@ -1612,8 +1644,7 @@ it('places the personalized Warmask only in Mask, with its bonus inside its deta
   try {
     const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
     const equipment = markup.split('<strong>Equipment</strong>')[1].split('<strong>Formulas</strong>')[0]
-    expect(equipment.split('<h4>Armor</h4>')[1].split('<h4>Arms</h4>')[0]).not.toContain('Warmask')
-    const mask = equipment.split('<h4>Mask</h4>')[1].split('<h4>Neck</h4>')[0]
+    const mask = equipment.split('<h4>Other equipment</h4>')[1].split('<h4>Rings</h4>')[0]
     expect(mask).toContain('aria-haspopup="dialog">Warmask</button>')
     expect(mask).toContain('Power source: The Land (Primal). +1 item bonus to Nature checks.')
     expect(mask).toContain(warmask.description)
@@ -1634,7 +1665,7 @@ it('grants and locks Shadowed Scale for an active Magic Warrior Mask feat', () =
   content.entries = [mask]
   try {
     const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
-      .split('<h4>Mask</h4>')[1].split('<h4>Neck</h4>')[0]
+      .split('<h4>Other equipment</h4>')[1].split('<h4>Rings</h4>')[0]
     const unlocked = render(c)
     expect(unlocked).toContain('Shadowed Scale, the Jungle Secret')
     expect(unlocked).toContain('Always concealed in a jungle.')
@@ -1643,7 +1674,7 @@ it('grants and locks Shadowed Scale for an active Magic Warrior Mask feat', () =
   } finally { content.entries = [] }
 })
 
-it('keeps existing equipment categories while retaining an explicitly chosen new slot', () => {
+it('shows existing equipment in one list while retaining saved placements', () => {
   const boots: ContentEntry = { id: 'boots', name: 'Azure Boots', kind: 'item', systems: ['pf2e'], source: 'official',
     level: 1, traits: [], description: 'Boot rules.', data: { usage: 'worn boots' }, effects: [], updatedAt: 0 }
   const c: Character = { id: 'equipment-placement', systems: ['pf2e'], name: 'Test', level: 1,
@@ -1654,8 +1685,11 @@ it('keeps existing equipment categories while retaining an explicitly chosen new
   try {
     const equipment = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
       .split('<strong>Equipment</strong>')[1].split('<strong>Formulas</strong>')[0]
-    expect(equipment.split('<h4>Boots</h4>')[1].split('<h4>Bracelets</h4>')[0]).toContain('Azure Boots')
-    expect(equipment.split('<h4>Feet</h4>')[1].split('<h4>Gloves</h4>')[0]).toContain('Azure Boots')
+    const other = equipment.split('<h4>Other equipment</h4>')[1].split('<h4>Rings</h4>')[0]
+    expect(other.match(/>Azure Boots<\/button>/g)).toHaveLength(2)
+    expect(equipment).not.toContain('<h4>Boots</h4>')
+    expect(equipment).not.toContain('<h4>Feet</h4>')
+    expect(c.equipment[1].group).toBe('Feet')
   } finally { content.entries = [] }
 })
 
@@ -1680,10 +1714,10 @@ it.each([undefined, 'Belt', 'Belts', 'Waist'] as const)('merges automatic and sa
   try {
     const equipment = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
       .split('<strong>Equipment</strong>')[1].split('<strong>Formulas</strong>')[0]
-    expect(equipment.match(/<h4>Belt<\/h4>/g)).toHaveLength(1)
+    expect(equipment).not.toContain('<h4>Belt</h4>')
     expect(equipment).not.toContain('<h4>Belts</h4>')
     expect(equipment).not.toContain('<h4>Waist</h4>')
-    expect(equipment.split('<h4>Belt</h4>')[1].split('<h4>Body</h4>')[0]).toContain('Silk Belt')
+    expect(equipment.split('<h4>Other equipment</h4>')[1].split('<h4>Rings</h4>')[0]).toContain('Silk Belt')
     renderToStaticMarkup(<InspectSearch />)
     expect(save).toHaveBeenCalledWith({ equipment: [{ ...c.equipment[0], qty: 2 }] })
   } finally { content.entries = [] }

@@ -1669,9 +1669,9 @@ it('keeps one familiar while preserving dormant Calistria wasp choices', () => {
 })
 
 it('selects alphabetized companion equipment and allows multiple Other items', () => {
-  const previous = getSettings().automaticCompanionEquipment
-  onTestFinished(() => updateSettings({ automaticCompanionEquipment: previous }))
-  updateSettings({ automaticCompanionEquipment: false })
+  const previous = getSettings().automaticGear
+  onTestFinished(() => updateSettings({ automaticGear: previous }))
+  updateSettings({ automaticGear: false })
   const confirm = vi.fn(() => true)
   vi.stubGlobal('window', { confirm })
   let c: Character = {
@@ -1755,9 +1755,9 @@ it('selects alphabetized companion equipment and allows multiple Other items', (
 })
 
 it('keeps replaced companion gear inactive without deleting the saved choice', () => {
-  const previous = getSettings().automaticCompanionEquipment
-  onTestFinished(() => updateSettings({ automaticCompanionEquipment: previous }))
-  updateSettings({ automaticCompanionEquipment: true })
+  const previous = getSettings().automaticGear
+  onTestFinished(() => updateSettings({ automaticGear: previous }))
+  updateSettings({ automaticGear: true })
   const item = (id: string, name: string): ContentEntry => ({
     id, name, kind: 'item', systems: ['pf2e'], source: 'official', level: 1, traits: [],
     description: '', data: { item_subcategory: 'Companion Items' }, effects: [], updatedAt: 0,
@@ -1778,7 +1778,7 @@ it('keeps replaced companion gear inactive without deleting the saved choice', (
   expect(findButton(tree(), 'Remove Buddy Shoes: Horseshoes of Speed')).toBeDefined()
   expect(findButton(tree(), 'Remove Buddy Shoes: Alacritous Horseshoes (Greater)')).toBeUndefined()
   expect(companion.equipment.Shoes.name).toBe('Horseshoes of Speed')
-  updateSettings({ automaticCompanionEquipment: false })
+  updateSettings({ automaticGear: false })
   expect(renderToStaticMarkup(tree())).not.toContain('(inactive)')
 })
 

@@ -101,9 +101,7 @@ export interface Settings {
   barbarianIgnoreAgile: boolean
   barbarianWarJavelinAccess: boolean
   warmaskScaling: boolean
-  automaticBackpack: boolean
-  automaticCompanionEquipment: boolean
-  automaticSkillItems: boolean
+  automaticGear: boolean
   cyborgTestSubject: boolean
   // House rule: a character has at most one animal companion; extra companion grants strengthen it instead
   singleAnimalCompanion: boolean
@@ -139,7 +137,7 @@ const DEFAULTS: Settings = {
   studentOfApotheosisStrengthWisdom: true, iconFreeBoosts: true, cultistFreeBoosts: true, singleTrainingFeats: true, inventorFirearmAccess: true,
   inventorArmorGauntlets: true, gauntletHandwrapRunes: true, bucklerMeleeFinesse: true, freeHandFinesse: true, staffAcrobatSpear: true,
   staffAcrobatNoPrerequisites: true, whirlwindStanceNoPrerequisites: true, unarmedCountsAsWeapons: true,
-  barbarianIgnoreAgile: true, barbarianWarJavelinAccess: true, warmaskScaling: true, automaticBackpack: true, automaticCompanionEquipment: true, automaticSkillItems: true, cyborgTestSubject: true,
+  barbarianIgnoreAgile: true, barbarianWarJavelinAccess: true, warmaskScaling: true, automaticGear: true, cyborgTestSubject: true,
   singleAnimalCompanion: true, protectCompanionAll: true, familiarFastMovementAllSpeeds: true, aquaticPetFamiliar: true,
   combineWaspAndAquaticFamiliar: true,
   calistriaScorpionWhip: true,
@@ -157,6 +155,10 @@ function normalize(value: unknown): Settings | null {
       if (typeof record[key] !== 'boolean') return null
       settings[key] = record[key]
     }
+  }
+  if (!('automaticGear' in record)) {
+    const oldKeys = ['automaticBackpack', 'automaticCompanionEquipment', 'automaticSkillItems']
+    if (oldKeys.some(key => record[key] === false)) settings.automaticGear = false
   }
   return settings
 }

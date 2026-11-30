@@ -191,6 +191,8 @@ it('includes every saved rule in its own searchable category even without homebr
 it('alphabetizes clarified rule labels and keeps renamed rules searchable', () => {
   const labels = matchingHouseRules('').map(rule => rule.label)
   expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b)))
+  expect(labels.filter(label => label === 'Automatic Gear')).toHaveLength(1)
+  expect(matchingHouseRules('Marvelous Medicines').map(rule => rule.label)).toContain('Automatic Gear')
   expect(labels).not.toContain('Ranger Opening Stance Feat')
   for (const label of [
     'Advanced General Training and General Training: Once Each',
@@ -209,11 +211,23 @@ it('alphabetizes clarified rule labels and keeps renamed rules searchable', () =
   ]) expect(matchingHouseRules(label).map(rule => rule.label)).toContain(label)
 })
 
+it('preserves disabled legacy automatic gear settings when consolidating the rule', () => {
+  const previous = getSettings()
+  try {
+    settings.applySyncedSettings({ automaticBackpack: false }, settings.getSettingsUpdatedAt() + 1)
+    expect(getSettings().automaticGear).toBe(false)
+    settings.applySyncedSettings({ automaticCompanionEquipment: true, automaticSkillItems: true }, settings.getSettingsUpdatedAt() + 1)
+    expect(getSettings().automaticGear).toBe(true)
+    settings.applySyncedSettings({ automaticGear: true, automaticBackpack: false }, settings.getSettingsUpdatedAt() + 1)
+    expect(getSettings().automaticGear).toBe(true)
+  } finally { updateSettings(previous) }
+})
+
 it.each([
   { enabled: false, accepted: false },
   { enabled: false, accepted: true },
   { enabled: true, accepted: false },
-].flatMap(test => (['freeArchetype', 'rangerCavalier', 'commanderCavalier', 'deityLore', 'ignoreArchetypeFeatMinimums'] as const).map(key => ({ ...test, key }))))('confirms only rule disabling and preserves settings on cancellation: %j', ({ enabled, accepted, key }) => {
+].flatMap(test => (['freeArchetype', 'rangerCavalier', 'commanderCavalier', 'deityLore', 'ignoreArchetypeFeatMinimums', 'automaticGear'] as const).map(key => ({ ...test, key }))))('confirms only rule disabling and preserves settings on cancellation: %j', ({ enabled, accepted, key }) => {
   const previous = getSettings()
   const confirm = vi.fn(() => accepted)
   vi.stubGlobal('window', { confirm })

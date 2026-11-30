@@ -26,7 +26,7 @@ import { boneShieldActive, canUseGiantStature, effectiveHandwraps, hasDermalPlat
 import { MinionsContent, MinionsSummary } from './MinionsSection'
 import { FormulasContent, FormulasSummary } from './FormulasSection'
 import { companionEmpathyBracelets, constructCompanionChange, faithfulSteedChange } from './companions'
-import { automaticBackpack, automaticBackpackIndex, automaticSkillItems, equippedHands, investedEquipmentQuantity, investedItemCount, offensiveDefenseAttack, totalHandCapacity } from './builder'
+import { automaticBackpack, automaticBackpackIndex, automaticSkillItems, equippedHands, hasInvestedTrait, investedEquipmentQuantity, investedItemCount, offensiveDefenseAttack, totalHandCapacity } from './builder'
 import { ethnicityLabel, ethnicityOptions } from './featAccess'
 import { db } from './db'
 import { TotalBreakdown } from './TotalBreakdown'
@@ -43,7 +43,7 @@ import { SubclassSlot } from './SubclassSlot'
 import { MYSTIC_CONNECTIONS } from './mystic'
 import { OPERATIVE_EXPLOITS } from './starfinderSubclasses'
 import type { Character, ContentEntry, EntryKind, TechnomancerProgrammingLanguage } from './types'
-import { WORN_EQUIPMENT_GROUPS, equipmentDisplayName, equipmentGroupName, isKillersBelt, killersBeltGrade, type EquipmentGroupName } from './equipmentGroups'
+import { equipmentDisplayName, equipmentGroupName, isKillersBelt, killersBeltGrade, type EquipmentGroupName } from './equipmentGroups'
 import { DivineIntercessions } from './intercessionPicker'
 import { syncDivineBoonFeats } from './divineIntercessions'
 import { NamedArmorAbilities } from './NamedArmorAbilities'
@@ -294,6 +294,8 @@ function AncestryDetails({ entry }: { entry: ContentEntry }) {
 }
 
 type EquipmentRow = { item: Character['equipment'][number]; index: number; entry?: ContentEntry }
+const visibleEquipmentGroup = (group: EquipmentGroupName): EquipmentGroupName =>
+  ['Rings', 'Scrolls', 'Tattoos', 'Toolkits', 'Grafts', 'Grenades'].includes(group) ? group : 'Other equipment'
 
 function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simplePoisons = false, backpack, backpackIndex = -1, skillItems = [] }: SectionProps & {
   group: EquipmentGroupName; rows: EquipmentRow[]; bracelets?: string[]; simplePoisons?: boolean; backpack?: string; backpackIndex?: number
@@ -307,20 +309,19 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
       name: skillItems.find(item => item.index === row.index)?.name ?? equipmentDisplayName(row.item.name), row })),
     ...bracelets.map(id => ({ kind: 'bracelet' as const, name: 'Bracelet of Empathy', id })),
     ...(simplePoisons ? [{ kind: 'simple-poisons' as const, name: 'Poison Weapon' }] : []),
-    ...(group === 'Mask' && c.systems.includes('pf2e') && activeFeatsNamed(c, 'Orc Warmask').length
+    ...(group === 'Other equipment' && c.systems.includes('pf2e') && activeFeatsNamed(c, 'Orc Warmask').length
       ? [{ kind: 'warmask' as const, name: adoptedAncestryText(c, 'Orc Warmask') }] : []),
-    ...(group === 'Mask' && hasMagicWarriorMask(c)
+    ...(group === 'Other equipment' && hasMagicWarriorMask(c)
       && !rows.some(row => row.item.name === SHADOWED_SCALE_MASK && row.item.qty > 0)
       ? [{ kind: 'magic-warrior-mask' as const, name: SHADOWED_SCALE_MASK }] : []),
     ...(group === 'Tattoos' && c.systems.includes('pf2e') && activeFeatsNamed(c, 'Tattooed Historian Dedication').length
       && !c.equipment.some(item => item.name === 'Storied Skin' && item.qty > 0)
       ? [{ kind: 'storied-skin' as const, name: 'Storied Skin' }] : []),
     ...(backpack && backpackIndex < 0 ? [{ kind: 'backpack' as const, name: backpack }] : []),
-    ...skillItems.filter(item => item.group === group && item.index < 0)
+    ...skillItems.filter(item => visibleEquipmentGroup(item.group) === group && item.index < 0)
       .map(item => ({ kind: 'skill-item' as const, name: item.name, entry: item.entry })),
   ].sort((a, b) => a.name.localeCompare(b.name))
-  const alwaysAvailable = WORN_EQUIPMENT_GROUPS.some(name => name === group)
-    || ['Grafts', 'Grenades', 'Scrolls', 'Tattoos', 'Toolkits'].includes(group)
+  const alwaysAvailable = ['Other equipment', 'Rings', 'Grafts', 'Grenades', 'Scrolls', 'Tattoos', 'Toolkits'].includes(group)
   if (!displayed.length && !alwaysAvailable) return null
   const body = displayed.length > 0 && <ul>
     {displayed.map(display => {
@@ -329,7 +330,8 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
         entry={entries.find(entry => entry.kind === 'item' && entry.name === display.name && !entry.deleted && entry.systems.includes('pf2e'))}
         buttonSuffix=" (Invested)" className="equipment-name" /></li>
       if (display.kind === 'skill-item') return <li key={display.name}><EntryDescription name={display.name}
-        entry={display.entry} buttonSuffix=" (Invested)" className="equipment-name" /><ActionIcon entry={display.entry} /></li>
+        entry={display.entry} buttonSuffix={hasInvestedTrait(c, display.entry) ? ' (Invested)' : undefined}
+        className="equipment-name" /><ActionIcon entry={display.entry} /></li>
       if (display.kind === 'storied-skin') return <li key="storied-skin"><EntryDescription name="Storied Skin"
         entry={entries.find(entry => entry.kind === 'item' && entry.name === 'Storied Skin' && !entry.deleted && entry.systems.includes('pf2e'))}
         className="equipment-name" /></li>
@@ -355,7 +357,8 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
         || (index === backpackIndex || !!autoSkillItem) && item.qty <= 1
       return <li key={`${item.name}-${index}`}>
       <EntryDescription name={autoSkillItem?.name ?? (belt ? "Killer's Belt" : item.name)} entry={withBreachingGrenades(c, autoSkillItem?.entry ?? displayEntry)}
-        buttonSuffix={autoSkillItem || investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined} className="equipment-name" /> <ActionIcon entry={autoSkillItem?.entry ?? entry} />{item.qty > 1 && <span> x{item.qty}</span>}{' '}
+        buttonSuffix={autoSkillItem ? hasInvestedTrait(c, autoSkillItem.entry) ? ' (Invested)' : undefined
+          : investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined} className="equipment-name" /> <ActionIcon entry={autoSkillItem?.entry ?? entry} />{item.qty > 1 && <span> x{item.qty}</span>}{' '}
       <KillersBeltRoll name={item.name} entry={entry} level={c.level} />
       {!locked && <button onClick={() => confirmRemoval(`gear "${item.name}"`, () => {
         const nextMods = { ...c.mechanicGrenadeMods }
@@ -386,12 +389,12 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
         aria-expanded={adding} aria-controls={searchId} onClick={() => setAdding(!adding)}>+</button>
     </div>
     <div id={searchId} hidden={!adding}>
-      {adding && <EquipmentSearch c={c} entries={entries} save={save} category={group} onClose={() => {
+      {adding && <EquipmentSearch c={c} entries={entries} save={save} category={group === 'Other equipment' ? undefined : group} onClose={() => {
         setAdding(false)
         addButton.current?.focus()
       }} />}
     </div>
-    {group === 'Handwraps' && <HandwrapsGear c={c} entries={entries} save={save} />}
+    {group === 'Other equipment' && <HandwrapsGear c={c} entries={entries} save={save} />}
     {body}
     {group === 'Scrolls' && <ScrollAdept c={c} entries={entries} save={save} />}
   </div>
@@ -654,7 +657,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const backpack = automaticBackpack(c, entries)
   const backpackIndex = automaticBackpackIndex(c, entries)
   const settings = getSettings()
-  const skillItems = useMemo(() => settings.automaticSkillItems ? automaticSkillItems(c, entries) : [], [c, entries, settings])
+  const skillItems = useMemo(() => settings.automaticGear ? automaticSkillItems(c, entries) : [], [c, entries, settings])
   const equipmentGroups = useMemo(() => {
     const groups: Record<EquipmentGroupName, EquipmentRow[]> = {
       Arrows: [], Bolts: [], Bullets: [], Grafts: [], Grenades: [], 'Other equipment': [], Poisons: [], Scrolls: [], Tattoos: [], Toolkits: [],
@@ -664,11 +667,11 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
     }
     c.equipment.forEach((item, index) => {
       const entry = equipmentEntries.items.get(item.name) ?? equipmentEntries.fallback.get(item.name)
-      const group = index === backpackIndex ? 'Backpacks' : skillItems.find(automatic => automatic.index === index)?.group
+      const actualGroup = index === backpackIndex ? 'Backpacks' : skillItems.find(automatic => automatic.index === index)?.group
         ?? (item.name === 'Storied Skin' && c.systems.includes('pf2e')
         && activeFeatsNamed(c, 'Tattooed Historian Dedication').length ? 'Tattoos' : equipmentGroupName(entry, item.name, item.group)
         )
-      groups[group].push({ item, index, entry })
+      groups[visibleEquipmentGroup(actualGroup)].push({ item, index, entry })
     })
     Object.values(groups).forEach(rows => rows.sort((a, b) => a.item.name.localeCompare(b.item.name)))
     return groups
@@ -1087,50 +1090,21 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
           <ArmorList {...section} part="armor" />
           {hasPersonalUpgradeSlot(c) && <h4>Personal Upgrade</h4>}
           <PersonalUpgradeSlot {...section} />
-          <EquipmentGroup {...section} group="Arms" rows={equipmentGroups.Arms} />
-          <EquipmentGroup {...section} group="Arrows" rows={equipmentGroups.Arrows} />
           <Augmentations {...section} />
-          <EquipmentGroup {...section} group="Backpacks" rows={equipmentGroups.Backpacks} backpack={backpack} backpackIndex={backpackIndex} />
-          <EquipmentGroup {...section} group="Belt" rows={equipmentGroups.Belt} />
-          <EquipmentGroup {...section} group="Body" rows={equipmentGroups.Body} />
-          <EquipmentGroup {...section} group="Bolts" rows={equipmentGroups.Bolts} />
-          <EquipmentGroup {...section} group="Boots" rows={equipmentGroups.Boots} />
-          <EquipmentGroup {...section} group="Bracelets" rows={equipmentGroups.Bracelets} bracelets={pairedEmpathyBracelets} />
-          <EquipmentGroup {...section} group="Bullets" rows={equipmentGroups.Bullets} />
-          <EquipmentGroup {...section} group="Chest" rows={equipmentGroups.Chest} />
-          <EquipmentGroup {...section} group="Cloaks" rows={equipmentGroups.Cloaks} />
-          <EquipmentGroup {...section} group="Clothing" rows={equipmentGroups.Clothing} />
-          <EquipmentGroup {...section} group="Eyes" rows={equipmentGroups.Eyes} />
-          <EquipmentGroup {...section} group="Eyewear" rows={equipmentGroups.Eyewear} />
-          <EquipmentGroup {...section} group="Face" rows={equipmentGroups.Face} />
-          <EquipmentGroup {...section} group="Feet" rows={equipmentGroups.Feet} />
           <Gadgets {...section} />
-          <EquipmentGroup {...section} group="Gloves" rows={equipmentGroups.Gloves} />
           <EquipmentGroup {...section} group="Grafts" rows={equipmentGroups.Grafts} />
           <GrenadeSpecialist {...section} />
           <EquipmentGroup {...section} group="Grenades" rows={equipmentGroups.Grenades} />
-          <EquipmentGroup {...section} group="Hands" rows={equipmentGroups.Hands} />
-          <EquipmentGroup {...section} group="Handwraps" rows={equipmentGroups.Handwraps} />
-          <EquipmentGroup {...section} group="Head" rows={equipmentGroups.Head} />
-          <EquipmentGroup {...section} group="Headband" rows={equipmentGroups.Headband} />
-          <EquipmentGroup {...section} group="Headwear" rows={equipmentGroups.Headwear} />
-          <EquipmentGroup {...section} group="Mask" rows={equipmentGroups.Mask} />
           <MunitionsCrafter {...section} />
-          <EquipmentGroup {...section} group="Neck" rows={equipmentGroups.Neck} />
-          <EquipmentGroup {...section} group="Necklaces" rows={equipmentGroups.Necklaces} />
-          <EquipmentGroup {...section} group="Other equipment" rows={equipmentGroups['Other equipment']} />
-          <EquipmentGroup {...section} group="Other Worn Items" rows={equipmentGroups['Other Worn Items']} skillItems={skillItems} />
-          <EquipmentGroup {...section} group="Poisons" rows={equipmentGroups.Poisons}
+          <EquipmentGroup {...section} group="Other equipment" rows={equipmentGroups['Other equipment']}
+            backpack={backpack} backpackIndex={backpackIndex} bracelets={pairedEmpathyBracelets} skillItems={skillItems}
             simplePoisons={activeFeatsNamed(c, 'Poison Weapon').length > 0} />
           <EquipmentGroup {...section} group="Rings" rows={equipmentGroups.Rings} />
           <EquipmentGroup {...section} group="Scrolls" rows={equipmentGroups.Scrolls} />
           <h4>Shield</h4>
           <ArmorList {...section} part="shield" />
-          <EquipmentGroup {...section} group="Shoulders" rows={equipmentGroups.Shoulders} />
           <EquipmentGroup {...section} group="Tattoos" rows={equipmentGroups.Tattoos} skillItems={skillItems} />
-          <EquipmentGroup {...section} group="Throat" rows={equipmentGroups.Throat} />
-          <EquipmentGroup {...section} group="Toolkits" rows={equipmentGroups.Toolkits} />
-          <EquipmentGroup {...section} group="Torso" rows={equipmentGroups.Torso} />
+          <EquipmentGroup {...section} group="Toolkits" rows={equipmentGroups.Toolkits} skillItems={skillItems} />
           <WeaponProficiency c={c} entries={entries} />
           <h4>Weapons</h4>
           {(() => {
@@ -1139,7 +1113,6 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
               ? <WeaponList {...section} entries={[...entries, offensiveDefense.entry]} additionalWeapons={[offensiveDefense.weapon]} />
               : <WeaponList {...section} />
           })()}
-          <EquipmentGroup {...section} group="Wrists" rows={equipmentGroups.Wrists} />
           <EquipmentSearch {...section} />
         </div>}</DeferredContent>
       </DeferredDetails>

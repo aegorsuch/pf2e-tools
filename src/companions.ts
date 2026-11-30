@@ -110,7 +110,7 @@ export const companionItemName = (type: string, name: string) =>
   /\b(?:horse|pony|ponies|mule|donkey)\b/i.test(type) ? name : name.replace(/\bHorseshoes\b/g, 'Paw Guards')
 
 export function automaticCompanionEquipment(c: Character, entries: ContentEntry[], companion: NonNullable<Character['companions']>[number]) {
-  if (!getSettings().automaticCompanionEquipment || !c.systems.includes('pf2e') || companion.type === CONSTRUCT_COMPANION_NAME) return []
+  if (!getSettings().automaticGear || !c.systems.includes('pf2e') || companion.type === CONSTRUCT_COMPANION_NAME) return []
   const wanted = [
     { slot: 'Other' as const, name: 'Steadyfoot Tassel', level: 2 },
     { slot: 'Other' as const, name: 'Hosteling Statuette', level: 4 },

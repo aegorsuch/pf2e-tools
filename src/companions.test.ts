@@ -23,9 +23,9 @@ const feat = (name: string, choice?: string, slot?: string) => ({ name, type: 'C
 
 describe('animal companions', () => {
   it('grants companion gear at item levels and upgrades paw guards without changing saved gear', () => {
-    const previous = getSettings().automaticCompanionEquipment
-    onTestFinished(() => updateSettings({ automaticCompanionEquipment: previous }))
-    updateSettings({ automaticCompanionEquipment: true })
+    const previous = getSettings().automaticGear
+    onTestFinished(() => updateSettings({ automaticGear: previous }))
+    updateSettings({ automaticGear: true })
     const items = ['Steadyfoot Tassel', 'Hosteling Statuette', 'Alacritous Horseshoes',
       'Alacritous Horseshoes (Greater)', 'Swiftmount Saddle', 'Collar of Empathy']
       .map(name => entry('item', name, { item_subcategory: 'Companion Items' }))
@@ -49,7 +49,7 @@ describe('animal companions', () => {
     expect(automaticCompanionEquipment({ ...c, level: 20 }, items, { ...companion, type: CONSTRUCT_COMPANION_NAME })).toEqual([])
     expect(automaticCompanionEquipment({ ...c, level: 20 }, items.map(item => ({ ...item, deleted: true })), companion)).toEqual([])
     expect(companion.equipment.Shoes.name).toBe('Alacritous Horseshoes')
-    updateSettings({ automaticCompanionEquipment: false })
+    updateSettings({ automaticGear: false })
     expect(names(20)).toEqual([])
   })
 

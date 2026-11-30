@@ -7967,7 +7967,7 @@ export function investedHandwraps(c: Character, entries: ContentEntry[]) {
 }
 
 export function automaticBackpack(c: Character, entries: ContentEntry[]) {
-  if (!getSettings().automaticBackpack || !c.systems.includes('pf2e') || !c.className
+  if (!getSettings().automaticGear || !c.systems.includes('pf2e') || !c.className
     || !entries.some(entry => entry.kind === 'class' && entry.name === c.className
       && !entry.deleted && entry.systems.includes('pf2e'))) return undefined
   const vials = c.className === 'Alchemist' || investigatorMethodologies(c, entries).includes('Alchemical Sciences')
@@ -7985,13 +7985,15 @@ export function automaticBackpackIndex(c: Character, entries: ContentEntry[]) {
 }
 
 export function automaticSkillItems(c: Character, entries: ContentEntry[]) {
-  if (!getSettings().automaticSkillItems || !c.systems.includes('pf2e') || c.level < 4) return []
+  if (!getSettings().automaticGear || !c.systems.includes('pf2e') || c.level < 4) return []
   const ranks = ranksAt(c, entries)
   const items = [
     { family: 'Wildwood Ink', skill: 'Stealth', level: 4, grade: c.level >= 17 ? ' (Major)' : c.level >= 10 ? ' (Greater)' : '',
       group: 'Tattoos' as const },
     { family: 'Humbug Pocket', skill: 'Society', level: 9, grade: c.level >= 17 ? ' (Greater)' : '',
       group: 'Other Worn Items' as const },
+    { family: 'Marvelous Medicines', skill: 'Medicine', level: 12, grade: c.level >= 18 ? ' (Greater)' : '',
+      group: 'Toolkits' as const },
   ]
   return items.flatMap(item => {
     if (c.level < item.level || !(ranks[item.skill] > 0)) return []
@@ -8018,8 +8020,8 @@ export function investedItemCount(c: Character, entries: ContentEntry[]) {
   const packIndex = automaticBackpackIndex(c, entries)
   const packAlreadyCounted = packIndex >= 0
     && investedEquipmentQuantity(c, c.equipment[packIndex], byName(entries, 'item', pack)) > 0
-  const skillItems = automaticSkillItems(c, entries).filter(item => item.index < 0
-    || !investedEquipmentQuantity(c, c.equipment[item.index], byName(entries, 'item', c.equipment[item.index].name))).length
+  const skillItems = automaticSkillItems(c, entries).filter(item => hasInvestedTrait(c, item.entry) && (item.index < 0
+    || !investedEquipmentQuantity(c, c.equipment[item.index], byName(entries, 'item', c.equipment[item.index].name)))).length
   return equipment + Number(!!pack && !packAlreadyCounted) + skillItems + companionEmpathyBracelets(c, entries).length
     + armor + Number(investedHandwraps(c, entries)) + weapons
     + Number(!!shield && hasInvestedTrait(c, shieldEntry(entries, shield.name)))
@@ -8081,8 +8083,14 @@ export const daredevilBootsBonus = (c: Character, entries: ContentEntry[]) =>
   ownedItemBonus(c, entries, { 'Daredevil Boots': 2, 'Daredevil Boots (Greater)': 3 })
 export const armbandsOfAthleticismBonus = (c: Character, entries: ContentEntry[]) =>
   ownedItemBonus(c, entries, { 'Armbands of Athleticism': 2, 'Armbands of Athleticism (Greater)': 3 })
-export const marvelousMedicinesBonus = (c: Character, entries: ContentEntry[]) =>
-  ownedItemBonus(c, entries, { 'Marvelous Medicines': 2, 'Marvelous Medicines (Greater)': 3 })
+export const marvelousMedicinesBonus = (c: Character, entries: ContentEntry[]) => {
+  const automatic = automaticSkillItems(c, entries).find(item => item.family === 'Marvelous Medicines')
+  const bonuses = { 'Marvelous Medicines': 2, 'Marvelous Medicines (Greater)': 3 }
+  if (!automatic) return ownedItemBonus(c, entries, bonuses)
+  const other = ownedItemBonus({ ...c, equipment: c.equipment.filter((_, index) => index !== automatic.index) }, entries, bonuses)
+  const value = c.level >= 18 ? 3 : 2
+  return other && other.value > value ? other : { source: automatic.name, value }
+}
 export const maniacalDevicesBonus = (c: Character, entries: ContentEntry[]) =>
   ownedItemBonus(c, entries, { 'Ring of Maniacal Devices': 2, 'Ring of Maniacal Devices (Greater)': 3 })
 export const humbugPocketBonus = (c: Character, entries: ContentEntry[]) => {
