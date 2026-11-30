@@ -36,6 +36,25 @@ it('orders eligible feats by level and their displayed names', () => {
     .toEqual(['Zebra', 'Anchoring Rope', 'Anchoring Arrow', 'Aardvark'])
 })
 
+it('offers Cave Skitter only with Cave Climber and at the correct ancestry feat level', () => {
+  const feat = homebrewCharacterOptions([]).find(item => item.name === 'Cave Skitter')!
+  const cave = entry('feat', 'Cave Climber', {}, 9, ['Goblin'])
+  const entries = [feat, cave]
+  const goblin = { ...base, level: 17, ancestry: 'Goblin',
+    feats: [{ name: 'Cave Climber', type: 'Ancestry Feat', level: 9 }] }
+  const slot = { category: 'ancestry' as const, level: 17, key: 'ancestry:17:0' }
+  expect(feat).toMatchObject({ source: 'homebrew', level: 17, traits: ['Goblin'], data: { prerequisite: 'Cave Climber' } })
+  expect(featPrerequisiteChecker({ ...goblin, feats: [] }, entries)(feat).missing).toContain('Cave Climber')
+  expect(featPrerequisiteChecker(goblin, entries)(feat)).toEqual({ missing: [], manual: [] })
+  expect(eligibleFeats(entries, goblin, slot)).toContain(feat)
+  expect(eligibleFeats(entries, { ...goblin, feats: [] }, slot)).not.toContain(feat)
+  expect(eligibleFeats(entries, { ...goblin, ancestry: 'Elf' }, slot)).not.toContain(feat)
+  expect(eligibleFeats(entries, goblin, { ...slot, level: 13, key: 'ancestry:13:0' })).not.toContain(feat)
+  const planning = { ...goblin, level: 1, feats: [{ ...goblin.feats[0], slot: 'ancestry:9:0' }] }
+  expect(eligibleFeats(entries, planning, slot)).toContain(feat)
+  expect(eligibleFeats(entries, { ...planning, feats: [] }, slot)).not.toContain(feat)
+})
+
 it('checks Elemental Fist against the selected Inner Upheaval spell', () => {
   const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
   const entries = mapAonHits(hits.filter(hit => ['Elemental Fist', 'Qi Spells', 'Inner Upheaval', 'Qi Rush']

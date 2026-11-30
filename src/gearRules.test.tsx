@@ -78,6 +78,26 @@ it('scales both explosive dogslicer modes and Swordsgoblin proficiency', () => {
   expect(markup).not.toContain('aria-label="Remove Orichalcum material"')
 })
 
+it('matches Cave Skitter climb speed to the fastest current speed', () => {
+  const c: Character = { ...base, level: 17, ancestry: 'Goblin', feats: [
+    { name: 'Cave Climber', type: 'Ancestry Feat', level: 9 },
+    { name: 'Cave Skitter', type: 'Ancestry Feat', level: 17 },
+  ] }
+  const climb = (character: Character, entries: ContentEntry[] = []) =>
+    movementSpeeds(character, entries).find(item => item.name === 'Climb')
+  expect(climb(c)).toMatchObject({ feet: speed(c, []), source: 'Cave Skitter' })
+  expect(climb({ ...c, level: 16 })).toMatchObject({ feet: 10, source: 'Cave Climber' })
+  expect(climb({ ...c, feats: [c.feats[1]] })).toBeUndefined()
+  const heritage = content('heritage', 'Winged Goblin', { speed_fly: 55 })
+  const flying = { ...c, heritage: heritage.name }
+  expect(climb(flying, [heritage])).toMatchObject({ feet: 55, source: 'Cave Skitter' })
+  const windy = { ...flying, feats: [...flying.feats, { name: 'Uplifting Winds', type: 'Ancestry Feat', level: 13 }] }
+  expect(movementSpeeds(windy, [heritage], { includeUpliftingWinds: true }).find(item => item.name === 'Climb'))
+    .toMatchObject({ feet: 65, source: 'Cave Skitter' })
+  const quickClimber = { ...heritage, data: { speed_climb: 70, speed_fly: 55 } }
+  expect(climb(flying, [quickClimber])).toMatchObject({ feet: 70, source: expect.stringContaining('Cave Skitter') })
+})
+
 it('restricts Mutantest Goblin bonus augmentation capacity to biotech', () => {
   const c: Character = { ...base, systems: ['sf2e'], level: 9, feats: [
     { name: 'Mutanter Goblin', type: 'Ancestry Feat', level: 5 },

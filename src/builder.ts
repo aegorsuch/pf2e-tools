@@ -4549,6 +4549,15 @@ export function movementSpeeds(c: Character, entries: ContentEntry[], options: M
         source: `${previous.source}, ${item.name} (+${item.bonus} item)` })
     }
   }
+  if (c.systems.includes('pf2e') && activeFeatsNamed(c, 'Cave Skitter').length
+    && activeFeatsNamed(c, 'Cave Climber').length) {
+    const fastest = [atLandSpeed('Land', ''), ...merged.values()].reduce((best, candidate) =>
+      candidate.feet > best.feet || candidate.feet === best.feet && candidate.status < best.status ? candidate : best)
+    const climb = merged.get('Climb')
+    merged.set('Climb', climb?.feet === fastest.feet
+      ? { ...climb, source: `${climb.source}, Cave Skitter` }
+      : { ...fastest, name: 'Climb', source: 'Cave Skitter' })
+  }
   return [{ name: 'Land', feet: land, source: undefined }, ...[...merged.values()]
     .sort((a, b) => a.name.localeCompare(b.name)).map(({ name, feet, source }) => ({ name, feet, source }))]
     .map(movement => trailblazing ? { ...movement, feet: movement.feet + trailblazing,
