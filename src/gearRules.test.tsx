@@ -506,6 +506,12 @@ it('gives unarmed Strikes forceful and deadly d10 with Diamond Fists, stepping d
   expect(weaponAttack(c, [wrapped], { ...main, name: wrapped.name }).damage).toMatch(/^\dd8/)
 })
 
+it('adds the reach trait to unarmed Strikes with Effortless Reach', () => {
+  const c: Character = { ...base, level: 18, feats: [{ name: 'Effortless Reach', type: 'Class Feat', level: 18 }] }
+  expect(weaponAttack(c, [], { ...main, name: 'Fist' }).traits).toContain('Reach')
+  expect(weaponAttack({ ...c, feats: [] }, [], { ...main, name: 'Fist' }).traits).not.toContain('Reach')
+})
+
 it('gives finesse Monk melee weapons Thrown 10 ft. only in Whirling Blade Stance', () => {
   const kama = content('weapon', 'Test kama', { weapon_type: 'Melee', weapon_category: 'Martial', hands: 1, damage: '1d6 slashing' }, 0, ['Monk', 'Finesse'])
   const club = content('weapon', 'Test club', { weapon_type: 'Melee', weapon_category: 'Simple', hands: 1, damage: '1d6 bludgeoning' }, 0, ['Monk'])

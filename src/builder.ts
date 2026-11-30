@@ -10334,6 +10334,9 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
         ...(diamond && !hasTrait(/^forceful$/i) ? ['Forceful'] : [])],
       data: stepped ? { ...entry.data, damage: `${damage![1]}d${stepped}${damage![3]}` } : entry.data }
   }
+  if (entry && c.systems.includes('pf2e') && weaponCategory(entry) === 'Unarmed' && !isRanged(entry)
+    && activeFeatsNamed(c, 'Effortless Reach').length && !entry.traits.some(trait => /^reach$/i.test(trait.trim())))
+    entry = { ...entry, traits: [...entry.traits, 'Reach'] }
   if (entry && getSettings().freeHandFinesse && weaponCategory(entry) !== 'Unarmed'
     && entry.traits.some(trait => /^free[- ]hand$/i.test(trait.trim()))
     && !entry.traits.some(trait => /^finesse$/i.test(trait.trim()))) {
