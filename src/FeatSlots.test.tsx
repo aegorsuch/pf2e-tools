@@ -1045,6 +1045,10 @@ it.each([
     feats: [{ name: chameleon.name, type: 'Ancestry Feat', level: 5, slot: 'ancestry:5:0' }] }
   const tree = (categories: ('ancestry' | 'general' | 'skill')[]) => FeatSlots({ c, entries, categories,
     save: patch => { c = { ...c, ...patch } } })
+  expect(renderToStaticMarkup(tree(['general']))).toContain('Adopted Ancestry ()')
+  expect(renderToStaticMarkup(FeatSlots({ c, entries, categories: ['general'], save: () => {}, onSearch: () => {} })))
+    .toContain('Adopted Ancestry ()')
+  expect(renderToStaticMarkup(tree(['ancestry']))).not.toContain('Adopted Ancestry ()')
   expect(renderToStaticMarkup(tree(['general']))).not.toContain('Social Chameleon: choose Adopted Ancestry.')
   expect(renderToStaticMarkup(tree(['ancestry']))).not.toContain('Choose Adopted Ancestry in General Feats first.')
   expect(renderToStaticMarkup(tree(['skill']))).not.toContain('Social Chameleon')
@@ -1062,6 +1066,7 @@ it.each([
   })
   c = JSON.parse(JSON.stringify(c)) as Character
   expect(renderToStaticMarkup(tree(['general']))).toContain('Adopted Ancestry (Elf)')
+  expect(renderToStaticMarkup(tree(['general']))).not.toContain('Adopted Ancestry ()')
   expect(renderToStaticMarkup(tree(['general']))).not.toContain('(Social Chameleon)')
   expect(renderToStaticMarkup(tree(['ancestry']))).toContain('Elf Training')
   const markup = renderToStaticMarkup(tree(['ancestry']))
@@ -1070,6 +1075,7 @@ it.each([
   expect(renderToStaticMarkup(tree(['ancestry']))).not.toContain('(Social Chameleon)')
   findButton(tree(['general']), 'Clear L05 General feat selection')!()
   expect(c.feats.map(feat => feat.name)).toEqual([chameleon.name])
+  expect(renderToStaticMarkup(tree(['general']))).toContain('Adopted Ancestry ()')
   expect(c.entryIds).not.toContain(elfFeat.id)
   findSelect(tree(['general']), 'L05 General feat')!({ target: { value: JSON.stringify(['Adopted Ancestry', 'Elf']) } })
   c.feats.push({ name: 'N/A', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0' })

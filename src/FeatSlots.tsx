@@ -933,7 +933,10 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
           const extra = !standardKeys.has(s.key) && !granted
           const label = `L${String(row.level).padStart(2, '0')} ${LABEL[s.displayCategory ?? s.category]}`
           const grantSource = s.key === TORAG_BOON_FEAT_SLOT ? 'Torag boon' : s.redundantFeat ? s.grantedBy : undefined
-          const emptyLabel = grantSource ? `Empty (${grantSource})`
+          const requiresAdoptedAncestry = s.category === 'general' && (s.grantedFeat === 'Adopted Ancestry'
+            || ['Social Chameleon', 'Cultural Adaptability'].includes(s.grantedBy ?? ''))
+          const emptyLabel = requiresAdoptedAncestry ? 'Adopted Ancestry ()'
+            : grantSource ? `Empty (${grantSource})`
             : s.redundantFeat || s.grantedAncestry && !['Social Chameleon', 'Cultural Adaptability'].includes(s.grantedBy ?? '') ? `Empty (${s.grantedBy})`
               : s.grantedFeat === 'Canny Acumen' ? '- empty -' : s.grantedFeat || '- empty -'
           const lastSlot = slots.filter((slot) => slot.category === s.category && slot.level === s.level).length === 1
