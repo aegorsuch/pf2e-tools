@@ -6985,6 +6985,12 @@ function weaponTraining(c: Character, entries: ContentEntry[], weapon: OwnedWeap
     ? category === 'Advanced' ? c.level >= 13 ? 3 : c.level >= 5 ? 2 : c.level >= 1 ? 1 : 0
       : c.level >= 13 ? 4 : c.level >= 5 ? 3 : c.level >= 1 ? 2 : 0
     : 0
+  const alchemicalBomb = c.systems.includes('pf2e') && entry?.data.alchemical_bomb
+    && (entry.traits.some(trait => /^alchemical$/i.test(trait))
+      || /^alchemical bombs$/i.test(String(entry.data.item_subcategory ?? '')))
+  const alchemistBombRank = alchemicalBomb && c.className === 'Alchemist'
+    ? c.level >= 15 ? 3 : c.level >= 7 ? 2 : 1 : 0
+  const dedicationBombRank = alchemicalBomb && activeFeatsNamed(c, 'Alchemist Dedication').length ? 1 : 0
   const favoredWeaponRank = c.level >= 19 ? 4 : c.level >= 13 ? 3 : c.level >= 5 ? 2 : 1
   const avengerRank = rogueRackets(c, entries).includes('Avenger') && isFavoredWeapon(c, entries, weapon.name)
     ? Math.max(favoredWeaponRank, baseWeaponRanks(c, entries).Simple, baseWeaponRanks(c, entries).Martial) : 0
@@ -7002,7 +7008,7 @@ function weaponTraining(c: Character, entries: ContentEntry[], weapon: OwnedWeap
     unconventionalCategory ? ranks[unconventionalCategory] : 0, innovationCategory ? ranks[innovationCategory] : 0,
     familiarity?.trained ? 1 : 0, expertise ? Math.max(...Object.values(baseWeaponRanks(c, entries))) : 0,
     advancedTraining ? c.level >= 11 ? 2 : 1 : 0, groupTraining ? ranks.Martial : 0, avengerRank, vindicatorRank, operativeRank, gunslingerFirearmRank, professionalRank,
-    warriorLegendRank, techFirmwareRank, swordsGoblinRank,
+    warriorLegendRank, techFirmwareRank, swordsGoblinRank, alchemistBombRank, dedicationBombRank,
     highestRank ? Math.max(...Object.values(ranks)) : 0)
   const proficiencySources = [
     { name: category, rank: Math.max(category === 'Unarmed' ? 1 : 0, ranks[category]) },
@@ -7017,6 +7023,8 @@ function weaponTraining(c: Character, entries: ContentEntry[], weapon: OwnedWeap
     ...(vindicatorRank ? [{ name: 'Vindicator favored weapon', rank: vindicatorRank }] : []),
     ...(operativeRank ? [{ name: strikerWeapon ? 'Striker' : 'Operative', rank: operativeRank }] : []),
     ...(gunslingerFirearmRank ? [{ name: 'Gunslinger firearm and crossbow proficiency', rank: gunslingerFirearmRank }] : []),
+    ...(alchemistBombRank ? [{ name: 'Alchemist alchemical bomb proficiency', rank: alchemistBombRank }] : []),
+    ...(dedicationBombRank ? [{ name: 'Alchemist Dedication', rank: dedicationBombRank }] : []),
     ...(professionalRank ? [{ name: 'Professional', rank: professionalRank }] : []),
     ...(warriorLegendRank ? [{ name: 'Warrior of Legend', rank: warriorLegendRank }] : []),
     ...(swordsGoblinRank ? [{ name: 'Swordsgoblin', rank: swordsGoblinRank }] : []),

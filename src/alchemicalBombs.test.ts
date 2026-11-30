@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { mapAonHits } from './aon'
 import { alchemicalBombAttacks } from './alchemicalBombs'
+import { weaponAttack, weaponRanks } from './builder'
 import snapshot from '../public/data/aon-pf2e.json?raw'
 import type { Character } from './types'
 
@@ -70,4 +71,38 @@ it('applies Far Lobber only while the feat is active', () => {
   expect(alchemicalBombAttacks({ ...character, feats: [] }, entries)[0]).toMatchObject({ range: 20, attack: { range: 20 } })
   expect(alchemicalBombAttacks({ ...character, level: 1,
     feats: [{ name: 'Far Lobber', type: 'Class Feat', level: 4 }] }, entries)[0].attack?.range).toBe(20)
+})
+
+it('uses alchemist bomb proficiency at each progression threshold without training other martial weapons', () => {
+  const entries = bombEntries(['Acid Flask (Moderate)'])
+  const character = { ...c, equipment: [{ name: entries[0].name, qty: 1 }] }
+  for (const [level, rank] of [[1, 1], [6, 1], [7, 2], [14, 2], [15, 3], [20, 3]]) {
+    const alchemist = { ...character, level }
+    const attack = alchemicalBombAttacks(alchemist, entries)[0].attack!
+    expect(attack.rank).toBe(rank)
+    expect(attack.prof).toBe(level + rank * 2)
+    expect(attack.breakdown.parts.find(part => part.label === 'Proficiency')?.note)
+      .toContain('Alchemist alchemical bomb proficiency')
+    expect(weaponRanks(alchemist, entries).Martial).toBe(0)
+  }
+  const weapon = { ...entries[0], id: 'longsword', name: 'Longsword', kind: 'weapon' as const,
+    data: { weapon_category: 'Martial', damage: '1d8 slashing' } }
+  expect(weaponAttack(character, [weapon], { id: 'longsword', name: 'Longsword', potency: 0, striking: 0, runes: [] }).rank).toBe(0)
+})
+
+it('uses martial proficiency or active alchemist dedication without training non-alchemical bombs', () => {
+  const entries = bombEntries(['Acid Flask (Moderate)'])
+  const martialClass = { ...entries[0], id: 'martial-class', name: 'Test Martial', kind: 'class' as const,
+    data: { attack_proficiency: 'Expert in martial weapons' } }
+  const character = { ...c, className: 'Test Martial', equipment: [{ name: entries[0].name, qty: 1 }] }
+  const dedication = { name: 'Alchemist Dedication', type: 'Archetype Feat', level: 2 }
+  expect(alchemicalBombAttacks({ ...character, feats: [dedication] }, [...entries, martialClass])[0].attack?.rank).toBe(2)
+  const untrained = { ...character, className: 'Wizard', feats: [dedication] }
+  const attack = alchemicalBombAttacks(untrained, entries)[0].attack!
+  expect(attack.rank).toBe(1)
+  expect(attack.breakdown.parts.find(part => part.label === 'Proficiency')?.note).toContain('Alchemist Dedication')
+  expect(alchemicalBombAttacks({ ...untrained, level: 1 }, entries)[0].attack?.rank).toBe(0)
+  const magicBomb = { ...entries[0], traits: entries[0].traits.filter(trait => !/^alchemical$/i.test(trait)),
+    data: { ...entries[0].data, item_subcategory: 'Magical Items' } }
+  expect(alchemicalBombAttacks({ ...character, className: 'Alchemist' }, [magicBomb])[0].attack?.rank).toBe(0)
 })
