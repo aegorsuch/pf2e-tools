@@ -2721,7 +2721,7 @@ it('grants a fly Speed and a Wing unarmed attack only while Skyfire Wings is act
   expect(movementSpeeds(active, []).find(speed => speed.name === 'Fly')?.feet).toBeGreaterThanOrEqual(20)
 })
 
-it('grants stance attacks and Qi Form flight only while their spells are active', () => {
+it('grants stance attacks and Qi Form flight only while their spells are active', async () => {
   const c: Character = { id: 'ms', name: 'Test', systems: ['pf2e'], level: 10, ancestry: 'Human',
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],
     spells: [{ name: 'Clinging Shadows Stance', rank: 4, cantrip: false }, { name: 'Wild Winds Stance', rank: 4, cantrip: false },
@@ -2733,6 +2733,9 @@ it('grants stance attacks and Qi Form flight only while their spells are active'
   const active = { ...c, activeSpells: ['Clinging Shadows Stance', 'Wild Winds Stance', 'Qi Form'] }
   expect(names(active)).toEqual(expect.arrayContaining(['Shadow Grasp', 'Wind Crash']))
   expect(movementSpeeds(active, []).some(speed => speed.name === 'Fly')).toBe(true)
+  const { armorClassBreakdown, savingThrowBreakdown } = await import('./builder')
+  expect(armorClassBreakdown(active, []).notes?.join(' ')).toContain('Wild Winds Stance')
+  expect(savingThrowBreakdown(active, [], 'Will').notes?.join(' ')).toContain('Qi Form')
 })
 
 it('applies a toggled Resist Energy as resistance of the chosen type', async () => {

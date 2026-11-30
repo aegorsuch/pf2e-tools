@@ -633,6 +633,8 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
             && <SourceNote source="Tangle of Battle" note={`${activeFeatsNamed(c, 'Furious Bully').length ? conditionalTotal(2) : signed(total)} to Grapple an adjacent enemy as a reaction after critically hitting it.`} />}
           {s.name === 'Athletics' && c.raging && !!activeFeatsNamed(c, 'Embrace the Pain').length
             && <SourceNote source="Embrace the Pain" note={`${activeFeatsNamed(c, 'Furious Bully').length ? conditionalTotal(2) : signed(total)} to Grapple a creature within reach or Disarm its weapon as a reaction when its melee attack damages you.`} />}
+          {s.name === 'Athletics' && isSpellActive(c, entries, 'Clinging Shadows Stance')
+            && <SourceNote source="Clinging Shadows Stance" note={`${signed(total + 2)} to Grapple (+2 circumstance); creatures take +2 to the DC to Escape from you.`} />}
           {s.name === 'Athletics' && c.raging && !!activeFeatsNamed(c, 'Inner Strength').length
             && <SourceNote source="Inner Strength" note="Spend one action to reduce your enfeebled condition by 1." />}
           {s.kind === 'skill' && s.ability === 'str' && c.raging && isFeatEffectActive(c, 'Ghost Wrangler')

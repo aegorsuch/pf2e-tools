@@ -6992,6 +6992,8 @@ export function savingThrowBreakdown(c: Character, entries: ContentEntry[], name
       ? [`Superstitious Resilience: ${signed(total + 2)} against magic (+2 status; status bonuses do not stack).`] : []),
     ...(name === 'Reflex' && isFeatEffectActive(c, 'Verdant Metamorphosis')
       ? ['Verdant Rest: Reflex successes and critical successes become failures.'] : []),
+    ...(c.systems.includes('pf2e') && isSpellActive(c, entries, 'Qi Form')
+      ? [`Qi Form: ${signed(total - 2)} against emotion effects (-2 status penalty); ${signed(total + 2)} against other mental effects (+2 status; status bonuses do not stack).`] : []),
     ...(activeFeatsNamed(c, 'Timeless Nature').length
       ? ['Timeless Nature: +2 status against diseases and primal magic; status bonuses do not stack.'] : []),
     ...(activeFeatsNamed(c, 'Breath Control').length || isFeatEffectActive(c, 'Fisheye')
@@ -7556,6 +7558,8 @@ export function armorClassBreakdown(c: Character, entries: ContentEntry[]): Tota
   if (c.systems.includes('sf2e') && c.className === 'Operative' && activeFeatsNamed(c, 'Elusive Target').length)
     notes.push('Elusive Target: when a Strike targeting you fails, react to Step.')
   if (currentSpell) notes.push(`Current Spell: AC ${parts.reduce((sum, part) => sum + part.value, 0) + Math.max(0, 2 - best)} against ranged attacks; circumstance bonuses do not stack.`)
+  if (c.systems.includes('pf2e') && isSpellActive(c, entries, 'Wild Winds Stance'))
+    notes.push(`Wild Winds Stance: AC ${parts.reduce((sum, part) => sum + part.value, 0) + Math.max(0, 2 - best)} against ranged attacks (+2 circumstance; circumstance bonuses do not stack).`)
   if (worn && rank > 0 && (worn.entrenchMeleeActive || isInheritorPlate(worn.name) && worn.inheritorCloakRed)) {
     const bonus = isImmortalBastion(worn.name) ? 2 : 1
     notes.push(`Entrench Melee: AC ${parts.reduce((sum, part) => sum + part.value, 0) + Math.max(0, bonus - best)} against melee attacks (+${bonus} circumstance; circumstance bonuses do not stack).`)
@@ -10580,6 +10584,9 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
       ...(innerUpheaval ? [{ source: 'Inner Upheaval',
         value: `${1 + Math.floor((Math.ceil(c.level / 2) - 1) / 4)}d6 ${innerDamageType}`,
         note: 'Applies only to the unarmed Strike or Flurry of Blows made as part of casting Inner Upheaval.' }] : []),
+      ...(c.systems.includes('pf2e') && isSpellActive(c, entries, 'Qi Form') ? [{ source: 'Qi Form',
+        value: `1d6 ${(['force', 'spirit', 'vitality', 'void'] as const).find(type => type === c.qiFormType) ?? 'force'}`,
+        note: 'Applies to all your Strikes; weapons and unarmed attacks lose the nonlethal trait.' }] : []),
       ...(emblazon?.type === 'energy' ? [{ source: 'Emblazon Energy', value: `1d${emblazon.die} ${emblazon.energy}`,
         note: 'Replaces Emblazon Armament’s normal weapon benefit.' }] : []),
       ...(c.aimActive && c.systems.includes('sf2e') && c.className === 'Operative' && !formAttack

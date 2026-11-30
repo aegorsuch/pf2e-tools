@@ -1578,6 +1578,15 @@ export function automatedSpellStatusControls({ c, entries, save }: SectionProps)
       && candidate.name.toLowerCase() === name.toLowerCase() && candidate.systems.some(system => c.systems.includes(system)))
     const actions = name === 'Heroism' ? 'Two Actions' : typeof entry?.data.actions === 'string' ? entry.data.actions : ''
     return <>{toggle}{' '}{spellStatusName(name)}
+      {name === 'Qi Form' && !!c.activeSpells?.includes(name) && <label> Damage type{' '}
+        <select aria-label="Qi Form damage type" value={INNER_UPHEAVAL_TYPES.find(type => type === c.qiFormType) ?? 'force'}
+          onChange={event => {
+            const value = INNER_UPHEAVAL_TYPES.find(option => option === event.target.value)
+            if (value) save({ qiFormType: value })
+          }}>
+          {INNER_UPHEAVAL_TYPES.map(type => <option key={type} value={type}>{type[0].toUpperCase() + type.slice(1)}</option>)}
+        </select>
+      </label>}
       {name === 'Inner Upheaval' && !!c.activeSpells?.includes(name) && <label> Damage type{' '}
         <select aria-label="Inner Upheaval damage type" value={
           [...INNER_UPHEAVAL_TYPES, ...(activeFeatsNamed(c, 'Elemental Fist').length ? ELEMENTAL_FIST_TYPES : [])]

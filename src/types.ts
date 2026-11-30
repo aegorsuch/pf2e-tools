@@ -224,6 +224,7 @@ export interface Character {
   }
   naknightElement?: 'Metal' | 'Water'
   resistEnergyType?: string
+  qiFormType?: 'force' | 'spirit' | 'vitality' | 'void'
   innerUpheavalType?: 'force' | 'spirit' | 'vitality' | 'void' | 'air' | 'earth' | 'fire' | 'metal' | 'water' | 'wood'
   rangerPrecisionHitsThisRound?: number
   huntPreyActive?: boolean
