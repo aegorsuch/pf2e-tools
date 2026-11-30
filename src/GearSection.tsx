@@ -1550,6 +1550,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           summary.attack.range > 0 && (summary.attackForm === 'Ranged' || summary.attackForm === 'Thrown')
         const attackLine = (summary: (typeof attackSummaries)[number]) => <>
           {summary.attackForm && `${summary.attackForm}${inlineRange(summary) ? ` (${summary.attack.range} feet)` : ''}: `}Attack <WeaponAttackBonuses label={`${displayName} ${summary.form ? `${summary.form} ` : ''}attack`} attack={summary.attack} />
+          {!!activeFeatsNamed(c, 'Cooperative Nature').length && <SourceNote source="Cooperative Nature"
+            note="+4 circumstance to checks to Aid; circumstance bonuses do not stack." />}
           {summary.attack.damage && <>, Damage {compactDamage(summary.attack.damage)}{summary.attack.propulsiveShield && <SourceNote
             source="Propulsive Shield" note="+1 damage per weapon damage die while the solar shield is raised." />}{summary.attack.emblazon?.type === 'normal'
               && <SourceNote source="Emblazon Armament" note="Includes a +1 status bonus to damage with your deity's favored weapon." />}{summary.strikeNote && <SourceNote

@@ -60,6 +60,38 @@ it('shows Outwit as conditional without changing ordinary skill totals', () => {
   expect(render({ ...c, level: 16 })).toContain('against your hunted prey (+2 circumstance')
 })
 
+it('shows ancestry feat effects only when acquired without changing ordinary skills', () => {
+  const c: Character = { ...base, level: 9, feats: [
+    { name: 'Cooperative Nature', type: 'Ancestry Feat', level: 1 },
+    { name: 'Cooperative Soul', type: 'Ancestry Feat', level: 9 },
+    { name: 'Woodcraft', type: 'Ancestry Feat', level: 1 },
+    { name: 'Athletic Might', type: 'Ancestry Feat', level: 5 },
+  ] }
+  const render = (character: Character) => renderToStaticMarkup(<SkillsSection c={character} entries={[ranger]} save={() => {}} part="skills" />)
+  const html = render(c)
+  expect(html).toContain('+4 circumstance; circumstance bonuses do not stack')
+  expect(html).toContain('expert in the skill being aided')
+  expect(html).toContain('critical failure to Sense Direction, Subsist, or Cover Tracks')
+  expect(html).toContain('A success to Climb or Swim becomes a critical success.')
+  expect(html.match(/class="skill-name">Athletics <b>([+-]\d+)/)?.[1])
+    .toBe(render({ ...c, feats: [] }).match(/class="skill-name">Athletics <b>([+-]\d+)/)?.[1])
+  const before = render({ ...c, level: 1 })
+  expect(before).not.toContain('Cooperative Soul note')
+  expect(before).not.toContain('Athletic Might note')
+})
+
+it('shows Plant Empathy and the Fey Tracker bonus in applicable skills', () => {
+  const c: Character = { ...base, level: 6, feats: [
+    { name: 'Plant Empathy', type: 'Class Feat', level: 1 },
+    { name: 'Fey Tracker', type: 'Class Feat', level: 6 },
+  ] }
+  const render = (character: Character) => renderToStaticMarkup(<SkillsSection c={character} entries={[ranger]} save={() => {}} part="skills" />)
+  expect(render(c)).toContain('use Diplomacy with plants and fungi.')
+  expect(render(c)).toContain('+2 to Track fey (+2 circumstance; circumstance bonuses do not stack).')
+  expect(render({ ...c, level: 5 })).not.toContain('to Track fey')
+  expect(render({ ...c, feats: [] })).not.toContain('use Diplomacy with plants and fungi.')
+})
+
 it("applies Meyel's Melody to Performance only when the feat is active", () => {
   const c: Character = { ...base, level: 9, feats: [{ name: "Meyel's Melody", type: 'Ancestry Feat', level: 9 }] }
   const render = (character: Character) => renderToStaticMarkup(<SkillsSection c={character} entries={[ranger]} save={() => {}} />)

@@ -620,6 +620,18 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
           {!!outwit && <SourceNote source="Outwit Edge" inlineSource
             note={`${conditionalTotal(outwit)} ${['Deception', 'Intimidation', 'Stealth'].includes(s.name)
               ? 'against your hunted prey' : 'to Recall Knowledge about your hunted prey'} (+${outwit} circumstance; circumstance bonuses do not stack).`} />}
+          {s.kind !== 'save' && !!activeFeatsNamed(c, 'Cooperative Nature').length
+            && <SourceNote source="Cooperative Nature" note={`${conditionalTotal(4)} to Aid (+4 circumstance; circumstance bonuses do not stack).`} />}
+          {s.kind !== 'save' && !!activeFeatsNamed(c, 'Cooperative Soul').length
+            && <SourceNote source="Cooperative Soul" note="When Aiding a skill check, a failure or critical failure becomes a success if you are at least expert in the skill being aided." />}
+          {s.name === 'Survival' && !!activeFeatsNamed(c, 'Woodcraft').length
+            && <SourceNote source="Woodcraft" note="In a forest or jungle, a critical failure to Sense Direction, Subsist, or Cover Tracks becomes a failure, and a success becomes a critical success." />}
+          {s.name === 'Athletics' && !!activeFeatsNamed(c, 'Athletic Might').length
+            && <SourceNote source="Athletic Might" note="A success to Climb or Swim becomes a critical success." />}
+          {s.name === 'Diplomacy' && !!activeFeatsNamed(c, 'Plant Empathy').length
+            && <SourceNote source="Plant Empathy" note="Ask questions of, receive answers from, and use Diplomacy with plants and fungi." />}
+          {s.name === 'Survival' && !!activeFeatsNamed(c, 'Fey Tracker').length
+            && <SourceNote source="Fey Tracker" note={`${conditionalTotal(2)} to Track fey (+2 circumstance; circumstance bonuses do not stack).`} />}
           {s.kind !== 'save' && !!conditionPenalty(c, ability) && <SourceNote source="Conditions"
             note={`-${statusPenalty} status penalty to this check; status penalties do not stack.`} />}
           {s.name === 'Athletics' && c.raging && !!activeFeatsNamed(c, 'Furious Bully').length

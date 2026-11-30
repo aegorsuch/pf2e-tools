@@ -2028,6 +2028,8 @@ it('filters skill feats by declared skill, combines search, and keeps filters se
   expect(html).not.toContain('aria-label="L02 Skill: Acrobatic Performer')
   expect(html).not.toContain('<option>Computers</option>')
   expect(html).toContain('<option>Lore</option>')
+  search['skill:2:0:query'] = 'athletics'
+  expect(renderToStaticMarkup(tree())).toContain('aria-label="L02 Skill: Assurance (Athletics)"')
   search['skill:2:0:query'] = 'wrestler'
   expect(renderToStaticMarkup(tree())).toContain('aria-label="L02 Skill: Titan Wrestler"')
   expect(renderToStaticMarkup(tree())).not.toContain('aria-label="L02 Skill: Shared Technique')

@@ -868,12 +868,12 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
           }
           const options = lazy ? [] : (pickerEligibility
             ? pickerEligibility(s) : eligibleFeats(entries, c, s, { includeUnmetPrerequisites: true })).filter((o) =>
-            (matchesEntry(o) || variantsFor(o).length > 0)
-            && matchesSkill(o, skill, featsByName)
-            && (!skill || o.name !== 'Skill Training' || cachedOptionsFor(o, s, skill).length > 0)
+            matchesSkill(o, skill, featsByName)
             && (classArchetype !== 'Warrior of Legend' || s.category !== 'class' || s.grantedFeat || (s.displayCategory === 'archetype'
               ? isClassArchetypeFeat(o) : !isClassArchetypeFeat(o)))
-            && (!picksType || (type === 'dedication') === isDedication(o)))
+            && (!picksType || (type === 'dedication') === isDedication(o))
+            && (matchesEntry(o) || variantsFor(o).length > 0)
+            && (!skill || o.name !== 'Skill Training' || cachedOptionsFor(o, s, skill).length > 0))
           const sortValue = search[`${s.key}:sort`]
           const sort = sortValue === 'name' || sortValue === 'level' || sortValue === 'level-desc' ? sortValue
             : picksType && type === 'dedication' ? 'name' : suggestible ? 'suggested' : 'level'

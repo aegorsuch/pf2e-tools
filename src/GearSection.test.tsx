@@ -59,6 +59,13 @@ it('omits the redundant attack stats for ordinary weapons while retaining traits
   expect(markup).toContain('class="gear-traits"')
 })
 
+it('shows Cooperative Nature as a conditional bonus to Aid with a weapon', () => {
+  const c = character([{ name: 'Cooperative Nature', type: 'Ancestry Feat', level: 1 }])
+  const render = (character: Character) => renderToStaticMarkup(<WeaponList c={character} entries={[weapon]} save={() => {}} />)
+  expect(render(c)).toContain('+4 circumstance to checks to Aid')
+  expect(render({ ...c, feats: [] })).not.toContain('Cooperative Nature note')
+})
+
 it('does not offer weapon materials for a spraysling', () => {
   const spraysling = { ...weapon, name: 'Spraysling' }
   const c = { ...character([]), weapons: [{ id: 'w', name: 'Spraysling', potency: 0, striking: 0, runes: [] }] }
