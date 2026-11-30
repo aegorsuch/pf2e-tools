@@ -12,6 +12,8 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
   { key: 'gauntletHandwrapRunes', label: 'Gauntlets Inherit Handwrap Property Runes' },
   { key: 'repeatableDeityDomain', label: "Deity's Domain: Repeatable",
     description: "Deity's Domain and Advanced Deity's Domain can be taken multiple times, each with a different domain." },
+  { key: 'repeatableAncestralCantrip', label: 'Ancestral Cantrip: Repeatable',
+    description: 'Take Ancestral Cantrip more than once when it offers different cantrips.' },
   { key: 'singleAdditionalArms', label: 'Additional Arms: Once' },
   { key: 'singleAugmentedBody', label: 'Augmented Body: Once' },
   { key: 'singleDistantTelepath', label: 'Distant Telepath: Once' },

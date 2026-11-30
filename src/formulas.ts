@@ -1,4 +1,4 @@
-import { abilityMod, automaticFeatGrants, featTakenLevel, investigatorMethodologies, ranksAt } from './builder'
+import { abilityMod, automaticFeatGrants, featTakenLevel, investigatorMethodologies, ranksAt, selectedSubclass } from './builder'
 import { featRarity } from './featAccess'
 import type { Character, ContentEntry } from './types'
 
@@ -117,6 +117,23 @@ export function isInvestigatorAlchemyFormula(entry: ContentEntry) {
     && /^(?:Alchemical Elixirs|Alchemical Tools)$/i.test(subcategory)
 }
 
+export function isAlchemicalFormula(entry: ContentEntry) {
+  return !entry.deleted && ['item', 'weapon'].includes(entry.kind)
+    && (entry.traits.some(trait => formulaKey(trait) === 'alchemical')
+      || /\balchemical\b/i.test(`${entry.data.item_category ?? ''} ${entry.data.item_subcategory ?? ''}`))
+}
+
+export function isAlchemistFieldFormula(entry: ContentEntry, field: string) {
+  if (!isAlchemicalFormula(entry)) return false
+  const traits = new Set(entry.traits.map(formulaKey))
+  const subcategory = String(entry.data.item_subcategory ?? '').toLowerCase()
+  if (field === 'Bomber') return traits.has('bomb') || subcategory === 'alchemical bombs'
+  if (field === 'Chirurgeon') return (traits.has('elixir') || subcategory === 'alchemical elixirs') && traits.has('healing')
+  if (field === 'Mutagenist') return traits.has('mutagen')
+  if (field === 'Toxicologist') return traits.has('poison') || subcategory === 'alchemical poisons'
+  return false
+}
+
 export function formulaSources(c: Character, entries: ContentEntry[]) {
   const active = c.feats.filter(feat => featTakenLevel(feat) <= c.level)
   const background = entries.find(entry => entry.kind === 'background' && entry.name === c.background)
@@ -132,14 +149,24 @@ export function formulaSources(c: Character, entries: ContentEntry[]) {
 export function formulaGrants(c: Character, entries: ContentEntry[]) {
   const investigatorAlchemy = investigatorMethodologies(c, entries).includes('Alchemical Sciences')
     ? { formulas: c.level + 1, vials: Math.max(0, abilityMod(c.abilities.int)) } : undefined
+  const alchemist = c.systems.includes('pf2e') && c.className === 'Alchemist' && c.level >= 1
+  const field = alchemist ? selectedSubclass(c, entries) : undefined
+  const alchemicalCrafting = c.systems.includes('pf2e') && (alchemist || !!investigatorAlchemy
+    || c.feats.some(feat => feat.name === 'Alchemical Crafting' && featTakenLevel(feat) <= c.level)
+    || automaticFeatGrants(c, entries).some(feat => feat.name === 'Alchemical Crafting'))
   return { sources: formulaSources(c, entries), snares: snareAdvancements(c, entries),
     gadgets: gadgetLimits(c, entries), grenades: grenadeLimits(c, entries), munitions: munitionsLimits(c),
-    cauldron: cauldronLevels(c), investigatorAlchemy }
+    cauldron: cauldronLevels(c), investigatorAlchemy, alchemist: alchemist ? 2 * c.level : 0,
+    alchemistField: field && ['Bomber', 'Chirurgeon', 'Mutagenist', 'Toxicologist'].includes(field) ? field : undefined,
+    alchemicalCrafting: alchemicalCrafting ? 4 : 0 }
 }
 
 export function knownFormulas(c: Character, entries: ContentEntry[], grants = formulaGrants(c, entries)) {
-  const { sources: { snareCrafting, brastlewark, munitionsCrafter }, snares, gadgets, grenades, cauldron, investigatorAlchemy } = grants
+  const { sources: { snareCrafting, brastlewark, munitionsCrafter }, snares, gadgets, grenades, cauldron, investigatorAlchemy, alchemist, alchemistField, alchemicalCrafting } = grants
   const groups = [
+    { source: 'Alchemist', names: (c.alchemistFormulas ?? []).slice(0, alchemist) },
+    { source: 'Alchemist Research Field', names: (c.alchemistFieldFormulas ?? []).slice(0, alchemistField ? 2 : 0) },
+    { source: 'Alchemical Crafting', names: (c.alchemicalCraftingFormulas ?? []).slice(0, alchemicalCrafting) },
     { source: 'Alchemical Sciences', names: (c.investigatorAlchemicalFormulas ?? []).slice(0, investigatorAlchemy?.formulas ?? 0) },
     { source: 'Snare Crafting', names: snareCrafting ? c.snareFormulaChoices ?? [] : [] },
     ...snares.map(({ rank }) => ({

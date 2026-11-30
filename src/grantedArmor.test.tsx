@@ -126,6 +126,7 @@ it('locks Bakuwa property runes to three proficiency-appropriate automatic famil
   expect(markup).not.toContain('Remove Sunweave')
   expect(markup).not.toContain('Remove Fortification')
   expect(markup).toContain('Granted by Bony Plates')
+  expect(markup).toContain('aria-haspopup="dialog">Moonweave (Major) *</button>')
   expect(markup).not.toContain('aria-label="Add property rune"')
   expect(markup).not.toContain('aria-label="Remove Bony Plates"')
   expect(ownedArmors(c, entries).find(armor => armor.id === 'ordinary')?.worn).toBe(false)

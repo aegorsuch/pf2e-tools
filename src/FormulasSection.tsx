@@ -6,7 +6,7 @@ import { EntryDescription } from './EntryDescription'
 import { SearchableSelect } from './SearchableSelect'
 import { PickerSort, sortPickerOptions, type PickerSortOrder } from './PickerSort'
 import { contentAccessGranted, featRarity } from './featAccess'
-import { formulaGrants, formulaKey as key, isCauldronConsumable, isGrenade, isInvestigatorAlchemyFormula, knownFormulas, munitionsFormulaOptions, STANDARD_SNARE_FORMULAS, updateFormulaChoice } from './formulas'
+import { formulaGrants, formulaKey as key, isAlchemicalFormula, isAlchemistFieldFormula, isCauldronConsumable, isGrenade, isInvestigatorAlchemyFormula, knownFormulas, munitionsFormulaOptions, STANDARD_SNARE_FORMULAS, updateFormulaChoice } from './formulas'
 import type { Character, ContentEntry } from './types'
 
 function availableFormulas(c: Character, list: ContentEntry[]) {
@@ -40,11 +40,11 @@ export function FormulaSearch({ c, items, knownKeys, allowRestricted, save }: {
 
 export function FormulasSummary({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
   const grants = formulaGrants(c, entries)
-  const { sources, gadgets, snares: snareRanks, munitions, grenades, cauldron, investigatorAlchemy } = grants
+  const { sources, gadgets, snares: snareRanks, munitions, grenades, cauldron, investigatorAlchemy, alchemist, alchemistField, alchemicalCrafting } = grants
   const known = knownFormulas(c, entries, grants)
   const slots = (sources.snareCrafting ? 4 : 0) + (sources.brastlewark ? 2 : 0) + (gadgets?.formulas ?? 0)
     + (munitions ? munitions.formulaChoices : 0) + (grenades?.formulas ?? 0) + snareRanks.length * 3 + cauldron.length
-    + (investigatorAlchemy?.formulas ?? 0)
+    + (investigatorAlchemy?.formulas ?? 0) + alchemist + (alchemistField ? 2 : 0) + alchemicalCrafting
   const filled = (sources.snareCrafting ? (c.snareFormulaChoices ?? []).slice(0, 4).filter(Boolean).length : 0)
     + (sources.brastlewark ? c.brastlewarkFormulaMode === 'standard' ? 2
       : c.brastlewarkFormulaMode === 'other' ? (c.brastlewarkFormulaChoices ?? []).slice(0, 2).filter(Boolean).length : 0 : 0)
@@ -53,6 +53,9 @@ export function FormulasSummary({ c, entries }: Pick<SectionProps, 'c' | 'entrie
     + (c.grenadeFormulaChoices ?? []).slice(0, grenades?.formulas ?? 0).filter(Boolean).length
     + (c.cauldronFormulaChoices ?? []).slice(0, cauldron.length).filter(Boolean).length
     + (c.investigatorAlchemicalFormulas ?? []).slice(0, investigatorAlchemy?.formulas ?? 0).filter(Boolean).length
+    + (c.alchemistFormulas ?? []).slice(0, alchemist).filter(Boolean).length
+    + (c.alchemistFieldFormulas ?? []).slice(0, alchemistField ? 2 : 0).filter(Boolean).length
+    + (c.alchemicalCraftingFormulas ?? []).slice(0, alchemicalCrafting).filter(Boolean).length
     + snareRanks.reduce((sum, { rank }) => sum + (c.snareAdvancementFormulaChoices ?? []).slice((rank - 2) * 3, (rank - 1) * 3).filter(Boolean).length, 0)
   return <summary className="character-section-summary"><strong>Formulas</strong><span>{known.length} known{slots > 0 && `; ${filled}/${slots} choices`}</span></summary>
 }
@@ -66,7 +69,7 @@ export function FormulasSection(props: SectionProps) {
 
 export function FormulasContent({ c, entries, save }: SectionProps) {
   const grants = formulaGrants(c, entries)
-  const { sources, gadgets, munitions, grenades, snares: snareRanks, cauldron, investigatorAlchemy } = grants
+  const { sources, gadgets, munitions, grenades, snares: snareRanks, cauldron, investigatorAlchemy, alchemist, alchemistField, alchemicalCrafting } = grants
   const known = knownFormulas(c, entries, grants)
   const knownKeys = new Set(known.map(formula => key(formula.name)))
   const items = useMemo(() => entries.filter(entry => ['item', 'weapon', 'armor', 'shield'].includes(entry.kind)
@@ -79,7 +82,8 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
     && !['Rare', 'Unique'].includes(featRarity(item) ?? '')), [items])
   const munitionsOptions = munitions ? munitionsFormulaOptions(items, c.systems) : []
   const options = (field: 'snareFormulaChoices' | 'snareAdvancementFormulaChoices' | 'brastlewarkFormulaChoices'
-    | 'gadgetFormulaChoices' | 'munitionsFormulaChoices' | 'grenadeFormulaChoices' | 'cauldronFormulaChoices' | 'investigatorAlchemicalFormulas',
+    | 'gadgetFormulaChoices' | 'munitionsFormulaChoices' | 'grenadeFormulaChoices' | 'cauldronFormulaChoices' | 'investigatorAlchemicalFormulas'
+    | 'alchemistFormulas' | 'alchemistFieldFormulas' | 'alchemicalCraftingFormulas',
     count: number, candidates: ContentEntry[], label: string, offset = 0, distinct = false,
     eligible: (item: ContentEntry, index: number) => boolean = () => true) => {
     if (!count) return []
@@ -120,7 +124,23 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   const vials = investigatorAlchemy?.vials ?? 0
   const vialsSpent = Math.max(0, Math.min(vials, Math.trunc(c.investigatorVialsSpent ?? 0)))
   const selectedTincture = tinctureOptions.find(item => item.name === c.investigatorTinctureFormula)
+  const alchemicalOptions = items.filter(item => isAlchemicalFormula(item) && !featRarity(item))
   return <div className="character-section-content">
+      {alchemist > 0 && <div className="col">
+        <b>Alchemist</b>
+        {options('alchemistFormulas', alchemist, alchemicalOptions, 'Alchemist formula', 0, true,
+          (item, index) => item.level <= Math.floor(index / 2) + 1)}
+      </div>}
+      {alchemistField && <div className="col">
+        <b>{alchemistField}</b>
+        {options('alchemistFieldFormulas', 2, alchemicalOptions.filter(item => isAlchemistFieldFormula(item, alchemistField)),
+          'Research field formula', 0, true, item => item.level === 1)}
+      </div>}
+      {alchemicalCrafting > 0 && <div className="col">
+        <b>Alchemical Crafting</b>
+        {options('alchemicalCraftingFormulas', alchemicalCrafting, alchemicalOptions, 'Alchemical Crafting formula', 0, true,
+          item => item.level === 1)}
+      </div>}
       {investigatorAlchemy && <div className="col">
         <b>Alchemical Sciences</b>
         <p>Versatile Vials: {Math.max(0, vials - vialsSpent)}/{vials}</p>

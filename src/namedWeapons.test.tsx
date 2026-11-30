@@ -4,12 +4,13 @@ import { expect, it, onTestFinished, vi } from 'vitest'
 import { combinationForms, combinationName, effectiveWeapon, equippedHands, gearPickerEntries, isFavoredWeapon, isMagicItem, oakenResilience, resistances, savingThrowBreakdown, unconventionalWeaponChoice, weaponAttack, weaponEntry, weaponEquipped, weaponHands } from './builder'
 import { WeaponList } from './GearSection'
 import { mapAonHit } from './aon'
+import pfSnapshot from '../public/data/aon-pf2e.json?raw'
 import { makeNamedWeaponEntries, namedWeaponAbilities, namedWeaponBases, namedWeaponDamage, withNamedWeaponState } from './namedWeapons'
 import { specificMagicItemName } from './equipmentGroups'
 import { getSettings, updateSettings } from './settings'
 import { SkillsSection } from './SkillsSection'
 import { gearAccess } from './gearAccess'
-import { CLAN_PISTOL, HAFT_STRIKER_WEAPON, HUNTERS_ARROWHEADS } from './supplemental'
+import { CLAN_PISTOL, HAFT_STRIKER_WEAPON, HUNTERS_ARROWHEADS, homebrewWeapons } from './supplemental'
 import { hunterArrowheadBonus, ownedWeapons } from './builder'
 import type { Character, ContentEntry, OwnedWeapon } from './types'
 
@@ -1063,4 +1064,16 @@ it('keeps Scalding Clawed Gauntlet equipped without occupying a hand', () => {
   expect(equippedHands(char, entries)).toBe(0)
   expect(renderToStaticMarkup(<WeaponList c={char} entries={entries} save={() => {}} />))
     .not.toContain('aria-label="Equipped Scalding Clawed Gauntlet"')
+})
+
+it('resolves Scalding Clawed Gauntlet hands using the actual catalog', () => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pfSnapshot)
+  const catalogEntries = hits.filter(hit => ['Tekko-Kagi', 'Scalding Gauntlets', 'Spiked Gauntlet'].includes(String(hit._source?.name)))
+    .map(hit => mapAonHit(hit, 'pf2e')).filter((entry): entry is ContentEntry => !!entry)
+  const entries = [...catalogEntries, ...homebrewWeapons(catalogEntries)]
+  const gauntlet = { ...owned('Scalding Gauntlet (Clawed Gauntlet)'), stowed: true }
+  const char = { ...c, weapons: [gauntlet] }
+  expect(weaponHands(entries, gauntlet, char)).toBe(0)
+  expect(renderToStaticMarkup(<WeaponList c={char} entries={entries} save={() => {}} displayOnly />))
+    .not.toContain('Weapon hands unavailable.')
 })

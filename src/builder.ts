@@ -4,7 +4,7 @@ import { ENERGY_SHIELDING_TYPES, WORN_EQUIPMENT_GROUPS } from './types'
 import { ANCESTRAL_AVATAR, BATTLE_FORM_SPELLS, BATTLE_FORM_WEAPONS, ancestralAvatarForm, animalBattleForm, crocodileBattleForm, dinosaurBattleForm, dragonTransformationForm, insectBattleForm, leviathanBattleForm, naknightBattleForm, pestBattleForm } from './battleForms'
 import { ANIMAL_BRUTALITY_TRAITS, ANIMAL_INSTINCTS, DRAGON_FORMS, DRAGON_INSTINCTS, ELEMENTAL_INSTINCTS } from './barbarian'
 import { INITIATE_TRAINING, alloyedAttackChoice, ancestralUnarmedFeatNames, ancestryFeatTraits, canSelectWardenFeat, companionProgressionStage, featTakenLevel, grantedWardenSpells, hasCyborgHeritage, hasWardenChoice, isCompanionAdvancement, isCompanionSpecialization, isRepeatableCompanionSpecialization, selectedFeatEntry, wardenSpellOptions, wardenTierOf } from './featChoices'
-import { DOMAIN_FEATS, EXTRAPLANAR_SUPPLICATION_SPELLS, KITSUNE_SPELL_FAMILIARITY_CANTRIPS, activeCaypinAlly, activeLashuntaAlly, activeShirrenAlly, ancestralMagicAvailable, automaticFeatChoiceKey, boneMagicChoiceOptions, domainFeatSpells, featSpellOptions, grantedFeatSpells, widespreadFascinationOptions } from './featSpells'
+import { DOMAIN_FEATS, EXTRAPLANAR_SUPPLICATION_SPELLS, KITSUNE_SPELL_FAMILIARITY_CANTRIPS, activeCaypinAlly, activeLashuntaAlly, activeShirrenAlly, ancestralMagicAvailable, automaticFeatChoiceKey, boneMagicChoiceOptions, domainFeatSpells, featSpellOptions, fixedAncestralCantrip, grantedFeatSpells, widespreadFascinationOptions } from './featSpells'
 import { GODCLAW_DOMAINS, HELLKNIGHT_FAVORED_WEAPONS, ORDER_TRAINING_FEATS, PYRE_ENERGY_TYPES, hellknightBenefitActive, hellknightOrder, hellknightSkillNotes, hellknightTrainingBenefit, hellknightTrainingBenefits, orderTrainingChoices } from './hellknight'
 import { backgroundLoreCount, backgroundLoreOptions, isOpenBackgroundLore, PROFESSION_LORES } from './backgrounds'
 import { familiarityChoiceOptions, uncommonWeapon, weaponFamiliarity } from './weaponFamiliarity'
@@ -1004,6 +1004,7 @@ export function plannedSlots(c: Character, entries: ContentEntry[] = []): Planne
   }
   if (background && c.level >= 1) {
     for (const name of tokens(background.data.feat)) {
+      if (c.systems.includes('pf2e') && background.name === 'Pathfinder Hopeful' && name === 'Additional Lore') continue
       if (slots.some(slot => slot.grantedBy === c.background && slot.grantedFeat === name)) continue
       const feat = entries.find(entry => entry.kind === 'feat' && !entry.deleted && entry.name === name
         && entry.systems.some(system => c.systems.includes(system)))
@@ -1261,6 +1262,7 @@ function redundantFeatSlots(c: Character, entries: ContentEntry[], slots: Planne
       key: `${category}:${occurrence.level}:redundant:${encodeURIComponent(occurrence.identity)}`,
       category, level: occurrence.level, grantedBy: occurrence.source, redundantFeat: feat.name,
       ...(occurrence.source === 'Palewatch Initiate' ? { grantedSkill: 'Religion' }
+        : occurrence.source === 'Broken Hand Technique' && occurrence.name === 'Titan Wrestler' ? { grantedSkill: 'Athletics' }
         : occurrence.source === 'Rugged Survivalist' && occurrence.name === 'Forager' ? { grantedSkill: 'Survival' } : {}),
     })
     seen.add(feat.name)
@@ -2094,7 +2096,7 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
   const classArchetypeDedication = classArchetype && c.feats.some(feat => feat.name === `${classArchetype} Dedication`
     && feat.slot !== slot.key && featTakenLevel(feat) <= Math.min(c.level, slot.level))
   const operativeSkillFeat = slot.grantedBy === "Operative's Specialization" || slot.grantedBy === 'Versatile Operative'
-  const skillFeats = operativeSkillFeat || ['Palewatch Initiate', 'Rugged Survivalist'].includes(slot.grantedBy ?? '')
+  const skillFeats = operativeSkillFeat || ['Palewatch Initiate', 'Rugged Survivalist', 'Broken Hand Technique'].includes(slot.grantedBy ?? '')
     ? featByName(entries) : undefined
   const classCompanionStages = new Set<string>()
   if (getSettings().singleAnimalCompanion && classTrait) {
@@ -2190,7 +2192,7 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
         || e.name === 'Assurance' || tokens(e.data.skill).some(skill => /^(computers|crafting)$/i.test(skill)))
       && (!operativeSkillFeat || !!slot.grantedSkill
         && e.name !== 'Skill Training' && matchesSkill(e, slot.grantedSkill, skillFeats!))
-      && (!['Palewatch Initiate', 'Rugged Survivalist'].includes(slot.grantedBy ?? '') || !slot.redundantFeat || !!slot.grantedSkill
+      && (!['Palewatch Initiate', 'Rugged Survivalist', 'Broken Hand Technique'].includes(slot.grantedBy ?? '') || !slot.redundantFeat || !!slot.grantedSkill
         && matchesSkill(e, slot.grantedSkill, skillFeats!))
       && (!investigatorLessonSkills || investigatorLessonSkills.length > 0
         && (e.name === 'Assurance' || e.name === 'Skill Training' || e.name === 'Additional Lore'
@@ -2264,6 +2266,12 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
         && c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key).length === 1
         || getSettings().repeatableDeityDomain && ["Deity's Domain", "Advanced Deity's Domain"].includes(e.name)
           && !!featChoiceOptions(e.name, c, entries, slot.key)?.length
+        || getSettings().repeatableAncestralCantrip && e.name === 'Ancestral Cantrip'
+          && !fixedAncestralCantrip(c, entries, e.id)
+          && c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key).every(feat => !!feat.choice)
+          && (featSpellOptions(c, entries, { name: e.name, type: 'Ancestry Feat', level: e.level, sourceId: e.id, slot: slot.key }) ?? [])
+            .some(spell => !c.feats.some(feat => feat.name === e.name && feat.slot !== slot.key
+              && feat.choice?.toLowerCase() === spell.name.toLowerCase()))
         || ['Iruxi Armaments', 'Brutal Anatomy', 'Predatory', 'Ancestral Resistance', "Witch's Armaments", 'Energized Spark'].includes(e.name) && !!featChoiceOptions(e.name, c, entries, slot.key)?.length
         || c.systems.includes('sf2e') && c.className === 'Technomancer'
           && ['Cross-platform Application', 'Advanced Cross-platform Application', 'Versatile Firmware',
@@ -5528,7 +5536,9 @@ function fieldAgentAdditionalLoreGrants(c: Character, entries?: ContentEntry[]) 
 // Automatically advancing Lore skills, including ancestry-specific grants.
 export const featLores = (c: Character, entries: ContentEntry[]) => [...new Set([
   ...dongunEducationLores(c),
+  ...(c.systems.includes('pf2e') && c.background === 'Pathfinder Hopeful' ? ['Pathfinder Society Lore'] : []),
   ...(c.systems.includes('sf2e') && activeFeatsNamed(c, 'Mission Briefing').length ? ['Mission Lore'] : []),
+  ...(c.systems.includes('sf2e') && activeFeatsNamed(c, 'Xenogourmand').length ? ['Cooking Lore'] : []),
   ...(c.systems.includes('sf2e') && activeFeatsNamed(c, 'Starfinder Field Agent Dedication').length
     ? ['Starfinder Lore'] : []),
   ...fieldAgentAdditionalLoreGrants(c, entries).map(grant => grant.name),
@@ -5757,6 +5767,7 @@ const ANCESTRY_SKILL_ONLY_GRANTS: Record<string, string[]> = {
   'Subtle Cyborg': ['Deception'],
   'Pick On Someone My Size': ['Intimidation'],
   'Knowledge Of The Realm Before': ['Nature', 'Stealth'],
+  'Vent Crawler': ['Acrobatics'],
 }
 function ancestryLoreGrant(c: Character, entries: ContentEntry[], name: string) {
   if (ANCESTRY_LORE_GRANTS[name]) return ANCESTRY_LORE_GRANTS[name]
@@ -6049,6 +6060,9 @@ export function automaticFeatGrants(c: Character, entries: ContentEntry[]) {
 
 function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
   const grants: { name: string; source: string; level: number; choice?: string; choiceKey?: string; choiceIndex?: number }[] = []
+  if (c.systems.includes('pf2e') && c.background === 'Pathfinder Hopeful') {
+    grants.push({ name: 'Additional Lore', choice: 'Pathfinder Society', source: c.background, level: 1 })
+  }
   const fieldAgentHouseRule = c.className === 'Envoy' && getSettings().envoyFieldAgent
     || c.className === 'Mystic' && getSettings().mysticFieldAgent
     || c.className === 'Mechanic' && getSettings().mechanicFieldAgent
@@ -6204,6 +6218,8 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
         if (name === 'Adopted Ancestry' && ['Social Chameleon', 'Cultural Adaptability'].includes(feat.name)) continue
         if (name === 'Additional Lore' && (feat.name === 'Ancestral Skills' && ancestralSkillLores(c, entries, [feat]).length
           || feat.name === 'Damaya Self-Perfection' && c.systems.includes('sf2e')
+          || feat.name === 'Xenogourmand' && c.systems.includes('sf2e')
+          || feat.name === 'Knowledge Of The Realm Before' && c.systems.includes('pf2e')
           || ancestryLoreGrant(c, entries, feat.name))) continue
         if (name === 'Legendary Professional' && feat.name === 'Damaya Self-Perfection' && c.systems.includes('sf2e')) continue
         const fixedLore = name === 'Additional Lore' && typeof source?.data.grants_lore === 'string'
@@ -6219,6 +6235,13 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
     if (lore && featTakenLevel(feat) <= c.level) grants.push({
       name: 'Additional Lore', choice: lore.replace(/ Lore$/, ''), source: feat.name, level: featTakenLevel(feat),
     })
+  }
+  if (c.systems.includes('sf2e')) for (const feat of activeFeatsNamed(c, 'Xenogourmand')) {
+    grants.push({ name: 'Additional Lore', choice: 'Cooking', source: feat.name, level: featTakenLevel(feat) })
+  }
+  if (c.systems.includes('pf2e')) for (const feat of activeFeatsNamed(c, 'Rough Rider')) {
+    if (!grants.some(grant => grant.name === 'Ride' && grant.source === feat.name))
+      grants.push({ name: 'Ride', source: feat.name, level: featTakenLevel(feat) })
   }
   if (c.systems.includes('pf2e')) for (const feat of activeFeatsNamed(c, 'Spellbook Prodigy')) {
     grants.push({ name: 'Magical Shorthand', source: 'Spellbook Prodigy', level: featTakenLevel(feat) })
@@ -7172,7 +7195,7 @@ export function resistances(c: Character, entries: ContentEntry[]) {
     c.background ? byName(entries, 'background', c.background) : undefined,
     ...classFeatures(entries, c),
     ...c.feats.filter((feat) => featTakenLevel(feat) <= c.level
-      && !['Primal Aegis', 'Harden Flesh', 'Heart of the Kaiju', 'Wasteland Warrior', 'Radiation Resistant', 'Deflective Plating', 'Infernal Bulwark', 'Energy Neutralizer', 'Enhanced Energy Neutralizer', 'Unstoppable Juggernaut', 'Nephilim Resistance', 'Hardened Chassis', 'Magical Resistance', 'Only My Doom May Claim Me'].includes(feat.name))
+      && !['Primal Aegis', 'Harden Flesh', 'Heart of the Kaiju', 'Wasteland Warrior', 'Radiation Resistant', 'Radioactive Resistance', 'Deflective Plating', 'Infernal Bulwark', 'Energy Neutralizer', 'Enhanced Energy Neutralizer', 'Unstoppable Juggernaut', 'Nephilim Resistance', 'Hardened Chassis', 'Magical Resistance', 'Only My Doom May Claim Me'].includes(feat.name))
       .map((feat) => selectedFeatEntry(c, entries, feat.name, feat.sourceId)),
     ...c.equipment.filter(g => !isNamedArmor(g.name)).map((g) => byName(entries, 'item', g.name)),
     wornArmor(c, entries) ? armorEntry(c, entries, wornArmor(c, entries)!.name, wornArmor(c, entries)!.id) : undefined,
@@ -7366,6 +7389,9 @@ export function resistances(c: Character, entries: ContentEntry[]) {
   }
   if (activeFeatsNamed(c, 'Radiation Resistant').length) {
     out.push({ damage: 'poison (radiation only)', value: c.level, source: 'Radiation Resistant' })
+  }
+  if (c.systems.includes('sf2e') && activeFeatsNamed(c, 'Radioactive Resistance').length) {
+    for (const damage of ['fire', 'poison']) out.push({ damage: `${damage} (radiation only)`, value: half, source: 'Radioactive Resistance' })
   }
   const bulwark = activeFeatsNamed(c, 'Infernal Bulwark').length ? activeFeatsNamed(c, 'Hellknight Dedication')[0]?.choice : undefined
   if (armor && bulwark && INFERNAL_BULWARK_ORDERS[bulwark]) {

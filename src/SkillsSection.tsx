@@ -38,6 +38,7 @@ const RESISTANCE_NOTES: Record<string, string> = {
   'Heart of the Kaiju': "Physical resistance applies only while in kaiju form. This toggle does not apply the form's other statistics.",
   'Primal Aegis': 'Resistance equals your positive Wisdom modifier.',
   'Radiation Resistant': 'Poison resistance applies only to damage from radiation effects.',
+  'Radioactive Resistance': 'Fire and poison resistance applies only to damage from radiation effects.',
   'Armor Storm': 'Applies only to damage from attacks made by suppressed creatures.',
 }
 
@@ -720,6 +721,8 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
             note="Temporary proficiency while following the studied edict or anathema; cannot qualify for skill increases or permanent options." />}
           {s.name === 'Fortitude' && !!activeFeatsNamed(c, 'Radiation Resistant').length && <SourceNote inlineSource={false}
             source="Radiation Resistant" note={`${conditionalTotal(1)} against radiation effects (+1 circumstance).`} />}
+          {s.name === 'Fortitude' && c.systems.includes('sf2e') && !!activeFeatsNamed(c, 'Radioactive Resistance').length && <SourceNote inlineSource={false}
+            source="Radioactive Resistance" note={`${conditionalTotal(1)} against radiation effects (+1 circumstance).`} />}
           {s.name === 'Crafting' && !!activeFeatsNamed(c, 'Tinkering Fingers').length && <SourceNote inlineSource={false}
             source="Tinkering Fingers" note={`Repair without a toolkit without the penalty; ${conditionalTotal(1)} to Repair checks with a repair toolkit (+1 circumstance).`} />}
           {s.name === 'Crafting' && !!activeFeatsNamed(c, 'Eye for Treasure').length && <SourceNote inlineSource={false}

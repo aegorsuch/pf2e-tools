@@ -8,6 +8,8 @@ import * as builder from './builder'
 import { GrenadeSpecialist, MunitionsCrafter } from './GearSection'
 import { BLACK_POWDER_FORMULA, formulaGrants, gadgetLimits, grenadeLimits, isInvestigatorAlchemyFormula, knownFormulas, munitionsLimits, snareAdvancements, updateFormulaChoice } from './formulas'
 import type { Character, ContentEntry } from './types'
+import { mapAonHit } from './aon'
+import pfSnapshot from '../public/data/aon-pf2e.json?raw'
 
 const c: Character = { id: 'c', systems: ['pf2e'], name: 'Test', level: 4, className: 'Ranger',
   abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
@@ -24,6 +26,29 @@ const entries = [
 ]
 const dedication = { name: 'Snarecrafter Dedication', type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' }
 const brastlewark = { name: 'Brastlewark Snare Engineering', type: 'Archetype Feat', level: 4, slot: 'archetype:4:0' }
+
+it('adds Alchemist, research field, and Alchemical Crafting choices to known formulas', () => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pfSnapshot)
+  const names = ["Alchemist's Fire (Lesser)", 'Elixir of Life (Minor)', 'Bestial Mutagen (Lesser)', 'Giant Centipede Venom']
+  const catalog = hits.filter(hit => names.includes(String(hit._source?.name)) && hit._source?.category === 'equipment')
+    .map(hit => mapAonHit(hit, 'pf2e')).filter((entry): entry is ContentEntry => !!entry)
+  const character: Character = { ...c, className: 'Alchemist', subclass: 'Bomber', level: 2,
+    alchemistFormulas: [names[1]], alchemistFieldFormulas: [names[0]], alchemicalCraftingFormulas: [names[2]] }
+  const grants = formulaGrants(character, catalog)
+  expect(grants).toMatchObject({ alchemist: 4, alchemistField: 'Bomber', alchemicalCrafting: 4 })
+  expect(knownFormulas(character, catalog)).toEqual(expect.arrayContaining([
+    { name: names[1], source: 'Alchemist' },
+    { name: names[0], source: 'Alchemist Research Field' },
+    { name: names[2], source: 'Alchemical Crafting' },
+  ]))
+  const markup = renderToStaticMarkup(<FormulasSection c={character} entries={catalog} save={() => {}} />)
+  expect(markup).toContain('3 known; 3/10 choices')
+  const field = markup.split('aria-label="Research field formula 2"')[1].split('</select>')[0]
+  expect(field).not.toContain('Giant Centipede Venom')
+  expect(field).not.toContain(names[0])
+  expect(knownFormulas({ ...character, className: 'Fighter' }, catalog)).toEqual([])
+  expect(formulaGrants({ ...character, subclass: 'Chirurgeon' }, catalog).alchemistField).toBe('Chirurgeon')
+})
 
 it('searches and adds formulas without recalculating other formula grants', () => {
   const searchItems = [item('Alarm Snare', 1, ['Snare']), item('Spike Snare', 1, ['Snare']),

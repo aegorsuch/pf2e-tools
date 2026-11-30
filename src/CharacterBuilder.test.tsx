@@ -904,7 +904,7 @@ it('shows selected ancestry and heritage descriptions inline in order without so
     expect(markup.indexOf('aria-label="Halfling"')).toBeLessThan(markup.indexOf('aria-label="Gutsy Halfling"'))
     expect(markup).not.toContain('Source Galactic Ancestries')
     expect(markup).not.toContain('hp: 6')
-    expect(markup).not.toContain('Attribute Boosts')
+    expect(markup).toContain('Attribute Boosts')
     expect(section({ ...c, heritage: undefined })).not.toContain('Complete heritage benefit.')
     expect(section({ ...c, ancestry: undefined, heritage: undefined })).not.toContain('ancestry-entry')
   } finally { content.entries = [] }
@@ -1316,9 +1316,13 @@ it('offers weapon creation in both Equipment and Offense sections', () => {
   expect(offense).toContain('Add Weapon')
 })
 
-it('shows synced inventory counts and shared hand usage in Equipment and Offense headers', () => {
+it('shows carried bulk and shared hand usage in Equipment and Offense headers', () => {
   content.entries = [{ id: 'sword', systems: ['pf2e'], kind: 'weapon', source: 'official', name: 'Sword',
-    level: 0, traits: [], description: '', data: { hands: 1, weapon_category: 'Martial', damage: '1d8 slashing' }, effects: [], updatedAt: 0 }]
+    level: 0, traits: [], description: '', data: { hands: 1, bulk: 1, weapon_category: 'Martial', damage: '1d8 slashing' }, effects: [], updatedAt: 0 },
+    { id: 'rope', systems: ['pf2e'], kind: 'item', source: 'official', name: 'Rope', level: 0, traits: [], description: '',
+      data: { bulk: 2 }, effects: [], updatedAt: 0 },
+    { id: 'shield', systems: ['pf2e'], kind: 'shield', source: 'official', name: 'Steel Shield', level: 0, traits: [], description: '',
+      data: { bulk: 1 }, effects: [], updatedAt: 0 }]
   const c: Character = {
     id: 'headers', systems: ['pf2e'], name: 'Test', level: 1,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
@@ -1329,10 +1333,10 @@ it('shows synced inventory counts and shared hand usage in Equipment and Offense
   try {
     const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
     const markup = render(c)
-    expect(markup).toContain('<strong>Equipment</strong><span>3 Items, 2/2 Hands, 0/10 Invested</span>')
+    expect(markup).toContain('<strong>Equipment</strong><span>04/10 Bulk, 2/2 Hands, 0/10 Invested</span>')
     expect(markup).toContain('<strong>Offense</strong><span>3 Weapons, 2/2 Hands</span>')
     const unequipped = render({ ...c, shield: { ...c.shield!, equipped: false } })
-    expect(unequipped).toContain('<strong>Equipment</strong><span>3 Items, 1/2 Hands, 0/10 Invested</span>')
+    expect(unequipped).toContain('<strong>Equipment</strong><span>04/10 Bulk, 1/2 Hands, 0/10 Invested</span>')
     expect(unequipped).toContain('<strong>Offense</strong><span>3 Weapons, 1/2 Hands</span>')
     const defense = markup.slice(markup.indexOf('<strong>Defense</strong>'), markup.indexOf('<strong>Deity</strong>'))
     expect(defense).toContain('aria-label="Equipped Steel Shield" checked=""')
@@ -1364,7 +1368,12 @@ it('counts worn invested equipment and runed armor in the Equipment header', () 
   } finally { content.entries = [] }
 })
 
-it('counts owned weapons and armor without counting attached or stance attacks', () => {
+it('does not count generated attacks as carried bulk', () => {
+  content.entries = [
+    { id: 'sword', systems: ['pf2e'], kind: 'weapon', source: 'official', name: 'Sword', level: 0, traits: [], description: '', data: { bulk: 1 }, effects: [], updatedAt: 0 },
+    { id: 'spear', systems: ['pf2e'], kind: 'weapon', source: 'official', name: 'Spear', level: 0, traits: [], description: '', data: { bulk: 2 }, effects: [], updatedAt: 0 },
+    { id: 'armor', systems: ['pf2e'], kind: 'armor', source: 'official', name: 'Leather Armor', level: 0, traits: [], description: '', data: { bulk: 1 }, effects: [], updatedAt: 0 },
+  ]
   const c: Character = {
     id: 'equipment-count', systems: ['pf2e'], name: 'Test', level: 1,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
@@ -1372,23 +1381,24 @@ it('counts owned weapons and armor without counting attached or stance attacks',
     weapons: [
       { id: 'w1', name: 'Sword', potency: 0, striking: 0, runes: [] },
       { id: 'w2', name: 'Spear', potency: 0, striking: 0, runes: [] },
-      { id: 'attached:w1', name: 'Bayonet', attachedTo: 'w1', potency: 0, striking: 0, runes: [] },
       { id: 'supplemental:haft-striker-stance', name: 'Haft Striker Stance', potency: 0, striking: 0, runes: [] },
       { id: 'supplemental:fist', name: 'Fist', potency: 0, striking: 0, runes: [] },
       { id: 'sf2e:solarian:solar-weapon', name: 'Solar Weapon', potency: 0, striking: 0, runes: [] },
     ],
     armors: [{ id: 'armor', name: 'Leather Armor', potency: 0, resilient: 0, runes: [], worn: true }],
   }
-  const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
-  expect(markup).toContain('<strong>Equipment</strong><span>3 Items,')
+  try {
+    const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
+    expect(markup).toContain('<strong>Equipment</strong><span>04/10 Bulk,')
+  } finally { content.entries = [] }
 })
 
 it('does not count legacy equipment weapons and armor twice', () => {
   content.entries = [
     { id: 'legacy-sword', systems: ['pf2e'], kind: 'weapon', source: 'official', name: 'Sword',
-      level: 0, traits: [], description: '', data: { hands: 1 }, effects: [], updatedAt: 0 },
+      level: 0, traits: [], description: '', data: { hands: 1, bulk: 1 }, effects: [], updatedAt: 0 },
     { id: 'legacy-armor', systems: ['pf2e'], kind: 'armor', source: 'official', name: 'Leather Armor',
-      level: 0, traits: [], description: '', data: { ac: 1 }, effects: [], updatedAt: 0 },
+      level: 0, traits: [], description: '', data: { ac: 1, bulk: 1 }, effects: [], updatedAt: 0 },
   ]
   const c: Character = {
     id: 'legacy-equipment-count', systems: ['pf2e'], name: 'Test', level: 1,
@@ -1398,7 +1408,7 @@ it('does not count legacy equipment weapons and armor twice', () => {
   }
   try {
     expect(renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />))
-      .toContain('<strong>Equipment</strong><span>2 Items,')
+      .toContain('<strong>Equipment</strong><span>02/10 Bulk,')
   } finally { content.entries = [] }
 })
 

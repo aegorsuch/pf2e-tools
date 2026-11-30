@@ -351,6 +351,7 @@ export function featSectionGrants(c: Character, entries: ContentEntry[], categor
   const backgroundFeats = typeof background?.data.feat === 'string'
     ? background.data.feat.split(',').flatMap((name) => {
       const feat = byName(entries, 'feat', name.trim())
+      if (c.systems.includes('pf2e') && background.name === 'Pathfinder Hopeful' && feat?.name === 'Additional Lore') return []
       return feat && !allSlots.some(slot => slot.grantedBy === background?.name && slot.grantedFeat === feat.name)
         && (!categories || categories.some((category) => featType(feat, c) === `${LABEL[category]} Feat`))
         ? [feat] : []
@@ -522,10 +523,12 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
     const currentChoice = c.feats.find(feat => feat.slot === slot.key && feat.name === entry.name)?.choice
     const choices = allChoices?.filter(choice => (!QI_SPELL_FEATS[entry.name] || choice === currentChoice
       || !c.feats.some(feat => feat.name === entry.name && feat.slot !== slot.key && feat.choice?.toLowerCase() === choice.toLowerCase()))
+      && (entry.name !== 'Ancestral Cantrip' || choice === currentChoice
+        || !c.feats.some(feat => feat.name === entry.name && feat.slot !== slot.key && feat.choice?.toLowerCase() === choice.toLowerCase()))
       && (!getSettings().uniqueInnateSpellChoices || !isInnateSpellChoice(entry) && !QI_SPELL_FEATS[entry.name]
       || choice === currentChoice || !(knownSpells ??= knownSpellNames(c, entries)).has(choice.replace(/^(?:occult|primal)\|/i, '').toLowerCase()))
       && (!skill || entry.name !== 'Skill Training' || choice === skill)
-      && (!['Palewatch Initiate', 'Rugged Survivalist'].includes(slot.grantedBy ?? '') || !slot.redundantFeat
+      && (!['Palewatch Initiate', 'Rugged Survivalist', 'Broken Hand Technique'].includes(slot.grantedBy ?? '') || !slot.redundantFeat
         || !['Assurance', 'Skill Training'].includes(entry.name) || choice === slot.grantedSkill)
       && (!lessonSkills || lessonSkills.some(lessonSkill => choice === lessonSkill
         || /Lore$/i.test(lessonSkill) && /^Lore$/i.test(choice))))

@@ -1771,6 +1771,18 @@ it('shows Ysoki conditional bonuses without applying them to ordinary totals', (
   expect(defenseSummary(c, [ranger])).toEqual(defenseSummary({ ...c, feats: [] }, [ranger]))
 })
 
+it('shows Goblin Radioactive Resistance only for radiation damage and saves', () => {
+  const c: Character = { ...base, systems: ['sf2e'], level: 7,
+    feats: [{ name: 'Radioactive Resistance', type: 'Ancestry Feat', level: 1 }] }
+  const defense = renderToStaticMarkup(<SkillsSection c={c} entries={[ranger]} save={() => {}} part="defense" />)
+  expect(defense).toContain('Fire (radiation only) 3')
+  expect(defense).toContain('Poison (radiation only) 3')
+  expect(defense).toContain('against radiation effects (+1 circumstance).')
+  expect(defenseSummary(c, [ranger])).toEqual(defenseSummary({ ...c, feats: [] }, [ranger]))
+  expect(builder.resistances({ ...c, feats: [{ ...c.feats[0], takenLevel: 9 }] }, [ranger])
+    .some(resistance => resistance.source === 'Radioactive Resistance')).toBe(false)
+})
+
 it('shows situational feat bonuses with totals without changing ordinary totals', () => {
   const c: Character = { ...base, level: 7, feats: ['Diamond Soul', 'Elven Verve', 'Elven Instincts']
     .map(name => ({ name, type: 'Ancestry Feat', level: 1 })) }

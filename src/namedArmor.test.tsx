@@ -351,6 +351,8 @@ it('counts Immortal Bastion automatic runes against its property rune slots', ()
   const render = (level: number) => renderToStaticMarkup(<ArmorList c={{ ...character, level, armors: [owned('Immortal Bastion Plate')] }}
     entries={bastionEntries} save={() => {}} part="armor" />)
   expect(render(18)).not.toContain('aria-label="Add property rune"')
+  expect(render(18)).toContain('aria-haspopup="dialog">Moonweave (Major)</button>')
+  expect(render(18)).not.toContain('aria-haspopup="dialog">Moonweave (Major) *</button>')
 })
 
 it('scales Inheritor fundamentals and property runes at each progression boundary', () => {

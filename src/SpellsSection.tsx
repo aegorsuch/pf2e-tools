@@ -958,15 +958,17 @@ export function SpiritOfTheBeastOptions({ c, save, companionId, disabled }: Pick
 }) {
   const companions = (c.companions ?? []).filter(companion => !companionId || companion.id === companionId)
   const hasAlpha = activeFeatsNamed(c, 'Spirit of the Alpha').length > 0
+  const persistent = activeFeatsNamed(c, 'Persistent Spirit of the Beast').length > 0
   return <div className="col">{companions.map(companion => <label key={companion.id}>
     {companions.length > 1 && <>{companion.name || companion.type}{' '}</>}
     <SearchableSelect aria-label={`Spirit of the Beast aspect on ${companion.name || companion.type}`}
-      value={effectiveSpiritAspect(c, companion) ?? ''} disabled={disabled} onChange={event => {
+      value={effectiveSpiritAspect(c, companion) ?? ''} disabled={disabled || hasAlpha} onChange={event => {
+        if (hasAlpha || persistent && !event.target.value) return
         const spiritAspect = (hasAlpha ? ['Alpha'] as const : ['Might', 'Swiftness', 'Insight'] as const)
           .find(aspect => aspect === event.target.value)
         save({ companions: c.companions?.map(item => item.id === companion.id ? { ...item, spiritAspect } : item) })
       }}>
-      <option value="">Spirit of the Beast…</option>
+      {!hasAlpha && !persistent && <option value="">Spirit of the Beast…</option>}
       {(hasAlpha ? ['the Alpha'] : ['Insight', 'Might', 'Swiftness']).map(aspect =>
         <option key={aspect} value={aspect === 'the Alpha' ? 'Alpha' : aspect}>Aspect of {aspect}</option>)}
     </SearchableSelect>

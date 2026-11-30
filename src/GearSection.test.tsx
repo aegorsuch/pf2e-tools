@@ -2833,11 +2833,20 @@ it('adds free Shifting only when Living Weapon is selected on the weapon', () =>
   expect(enabled.indexOf('aria-label="Weapon material"')).toBeLessThan(enabled.indexOf('aria-label="Living Weapon: grant Shifting rune"'))
   expect(enabled).not.toContain('<label>Potency')
   expect(enabled).toContain('title="Granted by Living Weapon"')
+  expect(enabled).toContain('aria-haspopup="dialog">Shifting *</button>')
+  expect(enabled).toContain('aria-haspopup="dialog">Flaming</button>')
   expect(enabled).not.toContain('<option value="Shifting">')
+  const offense = renderToStaticMarkup(<WeaponList c={character([feat], true)} entries={[weapon, shifting]} save={() => {}} displayOnly />)
+  expect(offense).toContain('aria-haspopup="dialog">Shifting *</button>')
 
   const disabled = renderToStaticMarkup(<WeaponList c={character([], true)} entries={[weapon, shifting]} save={() => {}} />)
   expect(disabled).not.toContain('Living Weapon: grant Shifting rune')
   expect(disabled).not.toContain('title="Granted by Living Weapon"')
+  const purchased = character([])
+  purchased.weapons![0].runes = ['Shifting']
+  const purchasedMarkup = renderToStaticMarkup(<WeaponList c={purchased} entries={[weapon, shifting]} save={() => {}} />)
+  expect(purchasedMarkup).toContain('aria-haspopup="dialog">Shifting</button>')
+  expect(purchasedMarkup).not.toContain('aria-haspopup="dialog">Shifting *</button>')
 })
 
 it('omits the no-armor helper text', () => {
@@ -2982,6 +2991,7 @@ it('shows gauntlet handwrap runes as inherited and does not save them when editi
   const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
   const markup = renderToStaticMarkup(<WeaponList c={c} entries={[gauntlet]} save={save} />)
   expect(markup).toContain('Inherited from Handwraps of Mighty Blows')
+  expect(markup).toContain('aria-haspopup="dialog">Grappling *</button>')
   expect(markup).not.toContain('aria-label="Remove Grappling rune"')
   expect(markup).not.toContain('aria-label="Remove Shoving rune"')
   expect(markup).not.toContain('aria-label="Remove Grievous rune"')
@@ -3391,7 +3401,7 @@ it.each([false, true])('shows active unarmed property runes but hides fundamenta
     { ...shifting, id: 'astral', name: 'Astral' },
     { ...shifting, id: 'decaying', name: 'Decaying' }]
   const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} displayOnly={displayOnly} />)
-  expect(markup).toContain('>Astral</button>')
+  expect(markup).toContain('>Astral *</button>')
   expect(markup).toContain('>Grievous</button>')
   expect(markup).toContain('>Decaying</button>')
   expect(markup).not.toContain('aria-label="Fundamental runes"')

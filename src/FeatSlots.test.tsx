@@ -227,6 +227,82 @@ it('restricts duplicate Rugged Survivalist Forager replacements to Survival feat
     .some(item => item.redundantFeat === 'Forager')).toBe(false)
 })
 
+it('restricts duplicate Broken Hand Technique replacements to Athletics feats and variants', () => {
+  const feat = (name: string, data: ContentEntry['data'] = {}): ContentEntry => ({
+    id: name, systems: ['sf2e'], kind: 'feat', source: 'official', name, level: 1,
+    traits: ['General', 'Skill'], description: '', data, effects: [], updatedAt: 0,
+  })
+  const source = { ...feat('Broken Hand Technique'), traits: ['Orc'] }
+  const entries = [source, feat('Titan Wrestler', { skill: 'Athletics' }), feat('Athletic Feat', { skill: 'Athletics' }),
+    feat('Stealth Feat', { skill: 'Stealth' }), feat('Assurance', { repeatable: true }), feat('Skill Training', { repeatable: true })]
+  let c: Character = { ...emptyRanger(), systems: ['sf2e'], ancestry: 'Orc', level: 5,
+    skillPicks: ['Athletics', 'Stealth'], feats: [
+      { name: 'Titan Wrestler', type: 'Skill Feat', level: 1, slot: 'skill:2:0' },
+      { name: source.name, type: 'Ancestry Feat', level: 1, slot: 'ancestry:5:0' },
+    ] }
+  const slot = plannedSlots(c, entries).find(item => item.redundantFeat === 'Titan Wrestler')!
+  expect(slot.grantedSkill).toBe('Athletics')
+  expect(eligibleFeats(entries, c, slot).map(item => item.name)).toContain('Athletic Feat')
+  expect(eligibleFeats(entries, c, slot).map(item => item.name)).not.toContain('Stealth Feat')
+  const tree = () => FeatSlots({ c, entries, categories: ['skill'], save: patch => { c = { ...c, ...patch } },
+    search: { [`${slot.key}:open`]: '1' }, onSearch: () => {} })
+  expect(findButton(tree(), 'L05 Skill: Assurance (Stealth)')).toBeUndefined()
+  expect(findButton(tree(), 'L05 Skill: Skill Training (Stealth)')).toBeUndefined()
+  findButton(tree(), 'L05 Skill: Assurance (Athletics)')!()
+  expect(c.feats).toContainEqual(expect.objectContaining({ slot: slot.key, name: 'Assurance', choice: 'Athletics' }))
+})
+
+it('grants only the selected Lore from Knowledge Of The Realm Before', () => {
+  const hit = (JSON.parse(pfSnapshot) as Parameters<typeof mapAonHit>[0][])
+    .find(item => item._source?.name === 'Knowledge Of The Realm Before')!
+  const source = mapAonHit(hit, 'pf2e')!
+  const entries = [source]
+  const feat = { name: source.name, type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0' }
+  for (const choice of ['Fey Lore', 'First World Lore']) {
+    const c: Character = { ...emptyRanger(), ancestry: 'Fadrim', feats: [{ ...feat, choice }] }
+    expect(builder.automaticFeatGrants(c, entries).filter(grant => grant.source === source.name))
+      .toEqual([{ name: 'Additional Lore', choice: choice.replace(/ Lore$/, ''), source: source.name, level: 1 }])
+    expect(builder.featLores(c, entries)).toEqual([choice])
+    const markup = renderToStaticMarkup(<FeatSlots c={c} entries={entries} categories={['skill']} save={() => {}} bare />)
+    expect(markup).not.toContain('Knowledge Of The Realm Before Additional Lore subcategory')
+  }
+  expect(builder.automaticFeatGrants({ ...emptyRanger(), ancestry: 'Fadrim', feats: [feat] }, entries)
+    .filter(grant => grant.source === source.name)).toEqual([])
+})
+
+it('grants Ride from the actual Rough Rider feat', () => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pfSnapshot)
+  const source = mapAonHit(hits.find(hit => hit._source?.name === 'Rough Rider')!, 'pf2e')!
+  const c: Character = { ...emptyRanger(), ancestry: 'Goblin',
+    feats: [{ name: source.name, type: 'Ancestry Feat', level: 1 }] }
+  expect(builder.automaticFeatGrants(c, [source])).toContainEqual({ name: 'Ride', source: source.name, level: 1 })
+})
+
+it('grants Pathfinder Hopeful its fixed Pathfinder Society Additional Lore', () => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pfSnapshot)
+  const background = mapAonHit(hits.find(hit => hit._source?.name === 'Pathfinder Hopeful')!, 'pf2e')!
+  const lore = mapAonHit(hits.find(hit => hit._source?.name === 'Additional Lore' && hit._source?.category === 'feat')!, 'pf2e')!
+  const entries = [background, lore]
+  const c: Character = { ...emptyRanger(), background: background.name, level: 7 }
+  expect(builder.automaticFeatGrants(c, entries)).toContainEqual({
+    name: 'Additional Lore', choice: 'Pathfinder Society', source: background.name, level: 1,
+  })
+
+  expect(builder.featLores(c, entries)).toContain('Pathfinder Society Lore')
+  expect(builder.ranksAt(c, entries)['Pathfinder Society Lore']).toBe(3)
+  expect(builder.plannedSlots(c, entries).some(slot => slot.grantedBy === background.name && slot.grantedFeat === 'Additional Lore')).toBe(false)
+  expect(renderToStaticMarkup(<FeatSlots c={c} entries={entries} categories={['skill']} save={() => {}} bare />))
+    .not.toContain('Pathfinder Hopeful Additional Lore subcategory')
+})
+
+it('grants Quick Squeeze from the actual Vent Crawler feat', () => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(sfSnapshot)
+  const vent = mapAonHit(hits.find(hit => hit._source?.name === 'Vent Crawler' && hit._source?.category === 'feat')!, 'sf2e')!
+  const c: Character = { ...emptyRanger(), systems: ['sf2e'], ancestry: 'Goblin',
+    feats: [{ name: vent.name, type: 'Ancestry Feat', level: 1 }] }
+  expect(builder.automaticFeatGrants(c, [vent])).toContainEqual(expect.objectContaining({ name: 'Quick Squeeze', source: 'Vent Crawler' }))
+})
+
 it('selects Automatic Knowledge skill variants in the existing feat picker', () => {
   const knowledge: ContentEntry = { id: 'knowledge', systems: ['pf2e'], kind: 'feat', source: 'official',
     name: 'Automatic Knowledge', level: 2, traits: ['General', 'Skill'], description: '',
@@ -849,7 +925,7 @@ it('saves and reloads a level-five duplicate Titan Wrestler replacement, and cle
   })
   const entries: ContentEntry[] = [
     { ...feat('Direwolf Bonded'), kind: 'background', data: { feat: 'Canny Acumen, Titan Wrestler' } },
-    feat('Titan Wrestler'), feat('Replacement Skill'), feat('Canny Acumen', ['General']),
+    feat('Titan Wrestler'), { ...feat('Replacement Skill'), data: { skill: 'Athletics' } }, feat('Canny Acumen', ['General']),
     { ...feat('Broken Hand Technique', ['Human']), systems: ['sf2e'] },
     feat('Keep Skill'),
   ]
@@ -1830,6 +1906,43 @@ it.each(['listed', 'any'])('offers separate Ancestral Cantrip spell variants for
   expect(grantedFeatSpells(c, entries)).toMatchObject([{ entry: { name: 'Shield' }, rank: 3,
     rule: { tradition: 'primal', frequency: 'at will' } }])
   expect(renderToStaticMarkup(tree())).toContain('Ancestral Cantrip (Shield)')
+})
+
+it('allows different Ancestral Cantrip variants in separate slots under the house rule', () => {
+  const cantrip = mapAonHit({ _id: 'goblin-cantrip', _source: { name: 'Ancestral Cantrip', category: 'feat',
+    level: 1, trait: ['Goblin'], markdown: 'Header\n\n---\n\nChoose one cantrip.<br/><br/>**[Option(s)](/feats/1)**: primal; _[adhere](/spells/1)_, or _[caustic blast](/spells/2)_' } }, 'sf2e')!
+  const spells: ContentEntry[] = ['Adhere', 'Caustic Blast'].map(name => ({
+    id: name, name, kind: 'spell', systems: ['sf2e'], source: 'official', level: 1,
+    traits: ['Cantrip'], description: '', data: { tradition: 'Primal' }, effects: [], updatedAt: 0,
+  }))
+  const entries = [cantrip, ...spells]
+  let c: Character = { ...emptyRanger(), systems: ['sf2e'], ancestry: 'Goblin', level: 5, feats: [] }
+  const tree = () => FeatSlots({ c, entries, categories: ['ancestry'], save: patch => { c = { ...c, ...patch } } })
+  const initialSetting = getSettings().repeatableAncestralCantrip
+  const initialUnique = getSettings().uniqueInnateSpellChoices
+  try {
+    updateSettings({ repeatableAncestralCantrip: true, uniqueInnateSpellChoices: false })
+    findSelect(tree(), 'L01 Ancestry feat')!({ target: { value: JSON.stringify([cantrip.name, 'Adhere']) } })
+    const later = renderToStaticMarkup(tree()).split('aria-label="L05 Ancestry feat"')[1].split('</select>')[0]
+    expect(later).toContain('Ancestral Cantrip (Caustic Blast)')
+    expect(later).not.toContain('Ancestral Cantrip (Adhere)')
+    findSelect(tree(), 'L05 Ancestry feat')!({ target: { value: JSON.stringify([cantrip.name, 'Caustic Blast']) } })
+    expect(grantedFeatSpells(c, entries).map(grant => grant.entry.name).sort()).toEqual(['Adhere', 'Caustic Blast'])
+    updateSettings({ repeatableAncestralCantrip: false })
+    const otherSlot = { key: 'ancestry:9:0', category: 'ancestry' as const, level: 9 }
+    expect(eligibleFeats(entries, { ...c, level: 9 }, otherSlot)).not.toContain(cantrip)
+    expect(grantedFeatSpells(c, entries).map(grant => grant.entry.name).sort()).toEqual(['Adhere', 'Caustic Blast'])
+  } finally { updateSettings({ repeatableAncestralCantrip: initialSetting, uniqueInnateSpellChoices: initialUnique }) }
+})
+
+it('does not repeat a fixed Ancestral Cantrip or an unresolved choice', () => {
+  const fixed = mapAonHit({ _id: 'ysoki-cantrip-fixed', _source: { name: 'Ancestral Cantrip', category: 'feat', level: 1,
+    trait: ['Ysoki'], markdown: 'Header\n\n---\n\n**[Option(s)](/feats/1)**: occult; _[seek the stars](/spells/1)_' } }, 'sf2e')!
+  const spell: ContentEntry = { id: 'seek', name: 'Seek The Stars', kind: 'spell', systems: ['sf2e'],
+    source: 'official', level: 1, traits: ['Cantrip'], description: '', data: { tradition: 'Occult' }, effects: [], updatedAt: 0 }
+  const c: Character = { ...emptyRanger(), systems: ['sf2e'], ancestry: 'Ysoki', level: 5,
+    feats: [{ name: fixed.name, type: 'Ancestry Feat', level: 1, sourceId: fixed.id, slot: 'ancestry:1:0' }] }
+  expect(eligibleFeats([fixed, spell], c, { key: 'ancestry:5:0', category: 'ancestry', level: 5 })).not.toContain(fixed)
 })
 
 it('keeps ordinary and heritage-only Ancestral Magic spell variants distinct', () => {

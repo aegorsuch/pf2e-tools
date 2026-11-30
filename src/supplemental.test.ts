@@ -536,10 +536,26 @@ it('offers Persistent Magic Hide through Beastmaster at level ten without openin
   const slot = { key: 'archetype:10:0', category: 'archetype' as const, level: 10 }
   const offered = eligibleFeats(entries, c, slot)
   expect(offered).toContain(hide)
-  expect(offered.filter(entry => entry.name.startsWith('Persistent '))).toEqual([hide])
+  expect(offered.filter(entry => entry.name.startsWith('Persistent ') && entry.traits.includes('Ranger'))).toEqual([hide])
   expect(eligibleFeats(entries, c, { ...slot, key: 'archetype:8:0', level: 8 })).not.toContain(hide)
   expect(eligibleFeats(entries, { ...c, feats: [] }, slot)).not.toContain(hide)
   expect(eligibleFeats(entries, { ...base, className: 'Ranger' }, { ...slot, category: 'class', key: 'class:10:0' })).toContain(hide)
+})
+
+it('offers Persistent Spirit of the Beast to a Beastmaster with Spirit of the Beast', () => {
+  const entries = homebrewCharacterOptions([])
+  const persistent = entries.find(entry => entry.name === 'Persistent Spirit of the Beast')!
+  const spirit: ContentEntry = { ...persistent, id: 'beast-spirit', name: 'Spirit of the Beast', level: 4,
+    data: { archetype: 'Beastmaster', prerequisite: 'Beastmaster Dedication' } }
+  const dedication: ContentEntry = { ...spirit, id: 'beastmaster', name: 'Beastmaster Dedication', level: 2,
+    traits: ['Archetype', 'Dedication'], data: { archetype: 'Beastmaster' } }
+  const c: Character = { ...base, className: 'Champion', level: 10, feats: [
+    { name: dedication.name, level: 2, type: 'Archetype Feat', slot: 'archetype:2:0' },
+    { name: spirit.name, level: 4, type: 'Archetype Feat', slot: 'archetype:4:0' },
+  ] }
+  const slot = { key: 'archetype:10:0', category: 'archetype' as const, level: 10 }
+  expect(eligibleFeats([...entries, dedication, spirit], c, slot)).toContain(persistent)
+  expect(eligibleFeats([...entries, dedication, spirit], { ...c, feats: c.feats.slice(0, 1) }, slot)).not.toContain(persistent)
 })
 
 it.each([['Greywatch', 'Deception'], ['Blackwatch', 'Occultism'], ['Palewatch', 'Religion'], ['Magewatch', 'Arcana']])('offers %s Initiate at level four to its three classes with trained %s required', (watch, skill) => {

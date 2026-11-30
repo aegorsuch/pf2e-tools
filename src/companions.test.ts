@@ -802,10 +802,12 @@ describe('animal companions', () => {
   it('applies every aspect at +3 with Aspect of the Alpha', () => {
     const c = { ...base, level: 20, spells: [{ name: 'Spirit of the Beast', rank: 1, level: 1 }] as never, feats: [feat('Spirit of the Alpha', undefined, 'archetype:20:0')], companions: [{ id: 'a', name: '', type: 'Bear', spiritAspect: 'Alpha' as const }] }
     const alpha = companionStats(c, [bear], 'Bear', undefined, 'a')!
-    const none = companionStats({ ...c, companions: [{ id: 'a', name: '', type: 'Bear' }] }, [bear], 'Bear', undefined, 'a')!
+    const none = companionStats({ ...c, feats: [], companions: [{ id: 'a', name: '', type: 'Bear' }] }, [bear], 'Bear', undefined, 'a')!
     expect(companionStats({ ...c, feats: [] }, [bear], 'Bear', undefined, 'a')!.fortitude).toBe(none.fortitude)
     expect([alpha.fortitude - none.fortitude, alpha.reflex - none.reflex, alpha.will - none.will, alpha.perception - none.perception]).toEqual([3, 3, 3, 3])
     expect(alpha.skills.find(s => s.name === 'Athletics')!.bonus).toBe(none.skills.find(s => s.name === 'Athletics')!.bonus + 3)
+    expect(companionStats({ ...c, companions: [{ id: 'a', name: '', type: 'Bear' }] }, [bear], 'Bear', undefined, 'a')!.fortitude)
+      .toBe(alpha.fortitude)
     for (const spiritAspect of ['Might', 'Swiftness', 'Insight'] as const) {
       const upgraded = companionStats({ ...c, companions: [{ id: 'a', name: '', type: 'Bear', spiritAspect }] }, [bear], 'Bear', undefined, 'a')!
       expect([upgraded.fortitude, upgraded.reflex, upgraded.will, upgraded.perception])
@@ -814,6 +816,19 @@ describe('animal companions', () => {
     const beforeFeat = { ...c, level: 19, companions: [{ id: 'a', name: '', type: 'Bear', spiritAspect: 'Might' as const }] }
     expect(companionStats(beforeFeat, [bear], 'Bear', undefined, 'a')!.reflex)
       .toBe(companionStats({ ...beforeFeat, companions: [{ id: 'a', name: '', type: 'Bear' }] }, [bear], 'Bear', undefined, 'a')!.reflex)
+  })
+
+  it('keeps persistent Spirit of the Beast active and allows changing its aspect', () => {
+    const c = { ...base, level: 10, spells: [{ name: 'Spirit of the Beast', rank: 2, level: 4 }] as never,
+      feats: [feat('Persistent Spirit of the Beast', undefined, 'archetype:10:0')],
+      companions: [{ id: 'a', name: '', type: 'Bear' }] }
+    const baseline = companionStats({ ...c, feats: [] }, [bear], 'Bear', undefined, 'a')!
+    const persistent = companionStats(c, [bear], 'Bear', undefined, 'a')!
+    expect(persistent.fortitude).toBe(baseline.fortitude + 2)
+    const swiftness = companionStats({ ...c, companions: [{ ...c.companions[0], spiritAspect: 'Swiftness' as const }] }, [bear], 'Bear', undefined, 'a')!
+    expect(swiftness.reflex).toBe(baseline.reflex + 2)
+    expect(companionStats({ ...c, level: 9 }, [bear], 'Bear', undefined, 'a')!.fortitude)
+      .toBe(companionStats({ ...c, level: 9, feats: [] }, [bear], 'Bear', undefined, 'a')!.fortitude)
   })
 
   it('hides legacy Beastmaster Heal Animal while preserving saved selections and native healing', () => {

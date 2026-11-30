@@ -1,0 +1,27 @@
+import { expect, it } from 'vitest'
+import { carriedBulk } from './carriedBulk'
+import type { Character, ContentEntry } from './types'
+
+const character: Character = {
+  id: 'bulk', systems: ['pf2e'], name: 'Test', level: 1,
+  abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+  feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+}
+const item = (name: string, bulk: number, kind: ContentEntry['kind'] = 'item'): ContentEntry => ({
+  id: name, name, kind, systems: ['pf2e'], source: 'official', level: 0,
+  traits: [], description: '', data: { bulk }, effects: [], updatedAt: 0,
+})
+
+it('sums light bulk before rounding and includes carried armor', () => {
+  const entries = [item('Tool', 0.1), item('Leather', 1, 'armor')]
+  const c: Character = { ...character, equipment: [{ name: 'Tool', qty: 15 }],
+    armors: [{ id: 'armor', name: 'Leather', worn: false, potency: 0, resilient: 0, runes: [] }] }
+  expect(carriedBulk(c, entries).bulk).toBe(3)
+  expect(carriedBulk({ ...c, armors: [{ ...c.armors![0], worn: true }] }, entries).bulk).toBe(2)
+})
+
+it('reports unknown bulk for missing metadata or uncertain container contents', () => {
+  const backpack = { ...item('Backpack', 0), description: "The first 2 Bulk of these items don't count against your Bulk limits." }
+  expect(carriedBulk({ ...character, equipment: [{ name: 'Missing', qty: 1 }] }, []).bulk).toBeUndefined()
+  expect(carriedBulk({ ...character, equipment: [{ name: 'Backpack', qty: 1 }] }, [backpack]).bulk).toBeUndefined()
+})

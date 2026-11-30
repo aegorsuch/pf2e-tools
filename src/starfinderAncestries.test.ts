@@ -16,6 +16,18 @@ const base: Character = {
   feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
 
+it('grants Xenogourmand Cooking Lore instead of a blank Additional Lore', () => {
+  const catalog = mapAonHits(hits.filter(hit => ['Xenogourmand', 'Additional Lore'].includes(String(hit._source?.name))), 'sf2e')
+  const feat = catalog.find(entry => entry.name === 'Xenogourmand')!
+  const c: Character = { ...base, ancestry: 'Goblin', level: 7,
+    feats: [{ name: feat.name, type: 'Ancestry Feat', level: 1, sourceId: feat.id }] }
+  expect(automaticFeatGrants(c, catalog).filter(grant => grant.source === feat.name))
+    .toEqual([{ name: 'Additional Lore', choice: 'Cooking', source: feat.name, level: 1 }])
+  expect(featLores(c, catalog)).toContain('Cooking Lore')
+  expect(ranksAt(c, catalog)['Cooking Lore']).toBe(3)
+  expect(featLores({ ...c, feats: [{ ...c.feats[0], takenLevel: 9 }] }, catalog)).not.toContain('Cooking Lore')
+})
+
 it('applies Ijtikri movement, mantle, and heritage benefits', () => {
   const catalog = mapAonHits(hits.filter(hit => hit._source?.name === 'Ijtikri'
     && hit._source?.category === 'ancestry'

@@ -349,6 +349,9 @@ export interface Character {
   secondaryPowerSourceIds?: string[]
   secondaryPowerUses?: Record<string, number>
   formulas?: string[]
+  alchemistFormulas?: string[]
+  alchemistFieldFormulas?: string[]
+  alchemicalCraftingFormulas?: string[]
   investigatorAlchemicalFormulas?: string[]
   investigatorVialsSpent?: number
   investigatorTinctureFormula?: string

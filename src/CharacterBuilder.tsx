@@ -10,7 +10,7 @@ import { EquipmentSearch } from './EquipmentSearch'
 export { EquipmentSearch } from './EquipmentSearch'
 import { CLASS_ARCHETYPES, DEVOTED_BLESSINGS, championBlessing, championDevotionOptions, backgroundSkills, DRUID_ORDERS, activeFeatsNamed, armorClassBreakdown, classLabel, selectedClassArchetype, selectedSubclass, subclassOptions, subclassSkillChoice, characterClassSkills, ancestryFlaws, characterAncestryLabel, computeAbilities, defenseSummary, equippedShield, featChoiceOptions, freeHeartBackground, hasCyborgHeritage, hasParryWeapon, heritagesFor, inventiveOffensiveChange, isPioneerHuman, isVersatileHeritage, languageAllowance, migrateAdoptedAncestryChoices, migrateAncestralLinguistics, ownedWeapons, parryValue, plannedSlots, rogueRackets, senses, shieldAcBonus, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldRaiseLabel, showParryControl, activeHomebrewDedications, homebrewDedication, orphanedArchetypeFeats, syncClassArchetypeDedication, syncOrderExplorerFeats, terrainExpertiseOptions, testSubjectAdaptation, unslottedFeats, type SectionProps } from './builder'
 import { featTakenLevel } from './featChoices'
-import { ABILITY_LABEL, WARRIOR_LEGEND_DAMAGE_TYPES, deitySanctification, boostSlots, classFeatures, deityFavoredWeapons, deityLabel, isGrantedDwarfClanWeapon, isLockedWeapon, hasPersonalUpgradeSlot, ownedArmors, warriorLegendWeakness } from './builder'
+import { ABILITY_LABEL, WARRIOR_LEGEND_DAMAGE_TYPES, deitySanctification, boostSlots, classFeatures, deityFavoredWeapons, deityLabel, hasPersonalUpgradeSlot, warriorLegendWeakness } from './builder'
 import { ClassFeatures } from './ClassFeatures'
 import { classArchetypeSlotViews, featSectionGrants, SearchableFeatSlots } from './FeatSlots'
 import { ArmorList, PersonalUpgradeSlot, Augmentations, BulkLimits, DermalPlatingToggle, Gadgets, GrenadeMods, GrenadeSpecialist, HandwrapsGear, MunitionsCrafter, SimplePoisons, WarmaskGear, WeaponList } from './GearSection'
@@ -22,7 +22,7 @@ import { LanguagesSection } from './LanguagesSection'
 import { ArmorProficiency, WeaponProficiency, RageToggle, ResistanceSummary, SensesAndSpeed, SensesAndSpeedSummary, SkillsSection, SkillsSummary } from './SkillsSection'
 import { SpellsPanel } from './SpellsSection'
 import { AIM, AimToggle, DeviseAStratagemToggle, HuntPreyToggle, StatusesContent, StatusesSummary, parryTrait } from './StatusesSection'
-import { boneShieldActive, canUseGiantStature, effectiveHandwraps, hasDermalPlating, isSpellActive, knowsSpell, ringCapacity, ringCount, spellActiveChange, temporaryHpGrant, twinnedDefenseActive } from './builder'
+import { boneShieldActive, canUseGiantStature, hasDermalPlating, isSpellActive, knowsSpell, ringCapacity, ringCount, spellActiveChange, temporaryHpGrant, twinnedDefenseActive } from './builder'
 import { MinionsContent, MinionsSummary } from './MinionsSection'
 import { FormulasContent, FormulasSummary } from './FormulasSection'
 import { companionEmpathyBracelets, constructCompanionChange, faithfulSteedChange } from './companions'
@@ -38,6 +38,7 @@ import { GREATER_CROSS_PLATFORM_APPLICATION_FEAT, TECHNOMANCER_LANGUAGE_RULES, T
 import { CharacterPictures } from './CharacterPictures'
 import { isGrenade, withBreachingGrenades } from './formulas'
 import { subclassBaseDescription, subclassFeatureRows } from './subclassFeatures'
+import { carriedBulk } from './carriedBulk'
 
 import { SubclassSlot } from './SubclassSlot'
 import { MYSTIC_CONNECTIONS } from './mystic'
@@ -55,7 +56,6 @@ import { getSettings } from './settings'
 import { arcaneThesisOptions, selectedArcaneThesis, VERSATILE_THESIS_FEAT, type ArcaneThesis } from './arcaneTheses'
 import { fatalMethodOptions, selectedFatalMethod, type FatalMethod } from './fatalMethods'
 import { WitchwarperAnchor } from './WitchwarperFeatures'
-import { GAUNTLET, HAFT_STRIKER_WEAPON, OVERSIZED_THROW } from './supplemental'
 import { ScrollAdept, OwnedScrollSpell } from './ScrollsSection'
 
 const LEVELED_SUBCLASS_CLASSES = ['Alchemist', 'Animist', 'Barbarian', 'Champion', 'Gunslinger', 'Inventor', 'Ranger', 'Rogue']
@@ -717,6 +717,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const weaponCount = ownedWeapons(c, entries).length
   const handsUsed = equippedHands(c, entries)
   const handLimit = totalHandCapacity(c)
+  const bulk = carriedBulk(c, entries)
   const pairedEmpathyBracelets = companionEmpathyBracelets(c, entries)
   const featSlots = plannedSlots(c, entries)
   const featGrants = featSectionGrants(c, entries, ['skill', 'general'], featSlots)
@@ -1098,16 +1099,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       <DeferredDetails>
         <summary className="character-section-summary">
           <strong>Equipment</strong>
-          <span>{c.equipment.length + Number(!!backpack && backpackIndex < 0)
-            + skillItems.filter(item => item.index < 0).length
-            + (c.scrollAdeptPreparations ?? []).filter(scroll => scroll && !scroll.used).length
-            + (effectiveHandwraps(c, entries) ? 1 : 0) + (c.augmentations?.length ?? 0) + pairedEmpathyBracelets.length
-            + (c.weapons ?? []).filter(weapon => !weapon.attachedTo && weapon.id !== GAUNTLET.id
-              && weapon.id !== OVERSIZED_THROW.id && weapon.id !== 'sf2e:soldier:offensive-defense'
-              && !weapon.id.startsWith('sf2e:solarian:') && weapon.name !== HAFT_STRIKER_WEAPON.name
-              && (!isLockedWeapon(c, weapon.name, entries, weapon.id) || isGrantedDwarfClanWeapon(c, entries, weapon))).length
-            + ownedArmors(c, entries).filter(armor => c.armors || !armor.id.startsWith('eq-')).length
-            + Number(!!c.shield)} Items, {handsUsed}/{handLimit} Hands{c.systems.includes('pf2e') && `, ${investedItemCount(c, entries)}/10 Invested`}</span>
+          <span>{bulk.bulk === undefined ? '?' : String(bulk.bulk).padStart(2, '0')}/{bulk.maximum} Bulk, {handsUsed}/{handLimit} Hands{c.systems.includes('pf2e') && `, ${investedItemCount(c, entries)}/10 Invested`}</span>
         </summary>
         <DeferredContent>{() => <div className="character-section-content">
           <BulkLimits {...section} />

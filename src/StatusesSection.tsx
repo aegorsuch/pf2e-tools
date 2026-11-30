@@ -269,7 +269,8 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
               ? { ...companion, badgerRageActive: false } : companion) })
         : name.startsWith('Mounted (')
           ? () => save({ mountedCompanionId: undefined })
-        : name.startsWith('Spirit of the Beast (')
+        : name.startsWith('Spirit of the Beast (') && !activeFeatsNamed(c, 'Persistent Spirit of the Beast').length
+          && !activeFeatsNamed(c, 'Spirit of the Alpha').length
           ? () => save({ companions: c.companions?.map(companion =>
             spiritAspectStatusName(c, companion) === name ? { ...companion, spiritAspect: undefined } : companion) })
         : name === 'Inventive Offensive' ? () => save({ inventiveOffensive: undefined })

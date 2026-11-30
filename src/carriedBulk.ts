@@ -1,0 +1,66 @@
+import { activeFeatsNamed, armorBulk, armorEntry, automaticBackpack, automaticBackpackIndex, automaticSkillItems,
+  bulkLimits, effectiveHandwraps, isGrantedDwarfClanWeapon, isLockedWeapon, ownedArmors, shieldEntry, weaponCategory, weaponEntry } from './builder'
+import { companionEmpathyBracelets } from './companions'
+import { HAFT_STRIKER_WEAPON, OVERSIZED_THROW } from './supplemental'
+import type { Character, ContentEntry } from './types'
+
+export function carriedBulk(c: Character, entries: ContentEntry[]) {
+  let tenths = 0
+  let unknown = false
+  const carriedArmorBulk = (bulk: unknown) => {
+    if (bulk === 0.1 || typeof bulk === 'string' && /^l$/i.test(bulk.trim())) return 1
+    if (typeof bulk === 'number') return bulk + 1
+    if (typeof bulk === 'string' && /^\d+(?:\.\d+)?$/.test(bulk.trim())) return Number(bulk) + 1
+    return bulk
+  }
+  const add = (entry: ContentEntry | undefined, quantity = 1, override?: unknown) => {
+    if (quantity <= 0) return
+    const raw = override ?? entry?.data.bulk
+    const value = typeof raw === 'number' ? raw : typeof raw === 'string' && /^l$/i.test(raw.trim()) ? 0.1
+      : typeof raw === 'string' && /^\d+(?:\.\d+)?$/.test(raw.trim()) ? Number(raw) : undefined
+    if (value === undefined || !Number.isFinite(value) || value < 0) { unknown = true; return }
+    const per = /price for\s+(\d+)/i.exec(entry?.description ?? '')?.[1]
+    if (entry?.kind === 'weapon' && entry.data.weapon_category === 'Ammunition' && !per) unknown = true
+    tenths += Math.round(value * 10) * (per ? Math.ceil(quantity / Number(per)) : quantity)
+    if (/\b(?:bulk|weight).{0,80}(?:don't|doesn't|does not|do not) count\b/i.test(entry?.description ?? '')) unknown = true
+  }
+  for (const item of c.equipment) {
+    const entry = entries.find(candidate => !candidate.deleted && candidate.name === item.name
+      && candidate.kind === 'item' && candidate.systems.some(system => c.systems.includes(system)))
+      ?? entries.find(candidate => !candidate.deleted && candidate.name === item.name
+        && ['weapon', 'armor', 'shield'].includes(candidate.kind) && candidate.systems.some(system => c.systems.includes(system)))
+    const quantity = item.qty - (activeFeatsNamed(c, 'Interdimensional Cheek Portal').length ? item.cheekQty ?? 0 : 0)
+    if (entry?.kind === 'armor' && c.systems.includes('pf2e')) {
+      const armor = !c.armors ? ownedArmors(c, entries).find(owned => owned.name === item.name) : undefined
+      add(entry, quantity, !armor?.worn ? carriedArmorBulk(entry.data.bulk) : undefined)
+    } else add(entry, quantity)
+  }
+  for (const weapon of c.weapons ?? []) {
+    const entry = weaponEntry(entries, weapon.name, weapon.id)
+    if (weapon.attachedTo) { unknown = true; continue }
+    if (weaponCategory(entry) === 'Unarmed' || weapon.id.startsWith('sf2e:solarian:')
+      || weapon.id === HAFT_STRIKER_WEAPON.id || weapon.id === OVERSIZED_THROW.id
+      || isLockedWeapon(c, weapon.name, entries, weapon.id) && !isGrantedDwarfClanWeapon(c, entries, weapon)) continue
+    if (weapon.cheekStored && activeFeatsNamed(c, 'Interdimensional Cheek Portal').length) continue
+    add(entry)
+    if (weapon.attachedWeapon) unknown = true
+  }
+  for (const armor of ownedArmors(c, entries)) {
+    if (!c.armors && armor.id.startsWith('eq-')) continue
+    const entry = armorEntry(c, entries, armor.name, armor.id)
+    const bulk = entry && armorBulk(c, entry, armor.worn)
+    add(entry, 1, c.systems.includes('pf2e') && !armor.worn ? carriedArmorBulk(bulk) : bulk)
+  }
+  if (c.shield) add(shieldEntry(entries, c.shield.name))
+  const backpack = automaticBackpack(c, entries)
+  if (backpack && automaticBackpackIndex(c, entries) < 0)
+    add(entries.find(entry => entry.kind === 'item' && entry.name === backpack && !entry.deleted))
+  for (const item of automaticSkillItems(c, entries)) if (item.index < 0) add(item.entry)
+  if (effectiveHandwraps(c, entries)) add(entries.find(entry => entry.kind === 'item' && entry.name === 'Handwraps of Mighty Blows' && !entry.deleted))
+  if (companionEmpathyBracelets(c, entries).length) unknown = true
+  if (c.shield?.attachedWeapon) unknown = true
+  for (const augmentation of c.augmentations ?? [])
+    add(entries.find(entry => entry.id === augmentation.entryId && !entry.deleted))
+  if ((c.scrollAdeptPreparations ?? []).some(scroll => scroll && !scroll.used)) unknown = true
+  return { bulk: unknown ? undefined : Math.floor(tenths / 10), maximum: bulkLimits(c, entries).maximum }
+}

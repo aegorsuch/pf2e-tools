@@ -509,12 +509,12 @@ export function Search({ c, entries, save, kind, label, onPick }: SectionProps &
   )
 }
 
-function GearTag({ name, entry, onRemove, source = 'Granted by Living Weapon', kind = 'rune', dialogContent }: {
-  name: string; entry?: ContentEntry; onRemove?: () => void; source?: string; kind?: 'rune' | 'material' | 'upgrade'; dialogContent?: ReactNode
+function GearTag({ name, entry, onRemove, source = 'Granted by Living Weapon', kind = 'rune', dialogContent, slotFree }: {
+  name: string; entry?: ContentEntry; onRemove?: () => void; source?: string; kind?: 'rune' | 'material' | 'upgrade'; dialogContent?: ReactNode; slotFree?: boolean
 }) {
   return (
     <div className="rune" title={onRemove ? undefined : source}>
-      <EntryDescription name={name} entry={entry} dialogContent={dialogContent} />
+      <EntryDescription name={name} entry={entry} buttonSuffix={slotFree ? ' *' : undefined} dialogContent={dialogContent} />
       {onRemove && <button type="button" aria-label={`Remove ${name} ${kind}`} onClick={() => confirmRemoval(`"${name}" ${kind}`, onRemove)}>×</button>}
     </div>
   )
@@ -746,7 +746,7 @@ function Runes({ runes, options, entries, limit, freeRunes = [], onChange, sourc
   options: { name: string; level?: number }[]
   entries: ContentEntry[]
   limit: number
-  freeRunes?: { name: string; source: string }[]
+  freeRunes?: { name: string; source: string; slotFree?: boolean }[]
   onChange?: (r: string[]) => void
   source?: string
 }) {
@@ -760,7 +760,7 @@ function Runes({ runes, options, entries, limit, freeRunes = [], onChange, sourc
       {sortedRunes.map((r) => (
         <GearTag key={r} name={shownName(r)} entry={entryFor(shownName(r))} source={source} onRemove={onChange ? () => onChange(runes.filter((x) => x !== r)) : undefined} />
       ))}
-      {[...freeRunes].sort((a, b) => a.name.localeCompare(b.name)).map((r) => <GearTag key={r.name} name={r.name} entry={entryFor(r.name)} source={r.source} />)}
+      {[...freeRunes].sort((a, b) => a.name.localeCompare(b.name)).map((r) => <GearTag key={r.name} name={r.name} entry={entryFor(r.name)} source={r.source} slotFree={r.slotFree} />)}
       {onChange && runes.length < limit && choices.some((option) => !hasFamily(option.name)) && (
         <SearchableSelect aria-label="Add property rune" value="" optionLevel={value => choices.find(option => option.name === value)?.level} onChange={(e) => {
           if (choices.some((option) => option.name === e.target.value) && !hasFamily(e.target.value)) {
@@ -1463,22 +1463,22 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const iruxiRune = c.level >= 15 ? 'Astral (Greater)' : 'Astral'
         const ghostWrangler = !!c.raging && /^fist$/i.test(w.name) && isFeatEffectActive(c, 'Ghost Wrangler')
         const freeRunes = [...(builtIn?.runes.map(name => ({ name, source: `Built into ${String(a.entry?.data.named_weapon_source)}` })) ?? []),
-          ...gauntletRunes.map(name => ({ name, source: `Inherited from ${handwrapItem.name}` })),
+          ...gauntletRunes.map(name => ({ name, source: `Inherited from ${handwrapItem.name}`, slotFree: true })),
           ...scaleRunes.map(name => ({ name, source: 'Granted by Scale of Igroon' })),
           ...clanRunes.map(name => ({ name, source: 'Granted by Clan Pistol' })),
-          ...(freeShifting ? [{ name: 'Shifting', source: 'Granted by Living Weapon' }] : []),
-          ...(blessed ? [{ name: blessed, source: 'Granted by Blessed Armament' }] : []),
-          ...(iruxiGranted ? [{ name: iruxiRune, source: 'Granted by Iruxi Spirit Strike' }] : []),
+          ...(freeShifting ? [{ name: 'Shifting', source: 'Granted by Living Weapon', slotFree: true }] : []),
+          ...(blessed ? [{ name: blessed, source: 'Granted by Blessed Armament', slotFree: true }] : []),
+          ...(iruxiGranted ? [{ name: iruxiRune, source: 'Granted by Iruxi Spirit Strike', slotFree: true }] : []),
           ...(c.raging && c.spiritRage && barbarianInstinct(c, entries) === 'spirit'
             && !enhanced.runes.some(rune => runeName(rune) === 'Ghost Touch')
-            ? [{ name: 'Ghost Touch', source: 'Granted by Spirit Rage' }] : []),
+            ? [{ name: 'Ghost Touch', source: 'Granted by Spirit Rage', slotFree: true }] : []),
           ...(ghostWrangler && !(c.raging && c.spiritRage && barbarianInstinct(c, entries) === 'spirit')
             && !enhanced.runes.some(rune => runeName(rune) === 'Ghost Touch')
-            ? [{ name: 'Ghost Touch', source: 'Granted by Ghost Wrangler' }] : []),
-          ...(decaying ? [{ name: decaying, source: 'Granted by Osteo Armaments' }] : []),
+            ? [{ name: 'Ghost Touch', source: 'Granted by Ghost Wrangler', slotFree: true }] : []),
+          ...(decaying ? [{ name: decaying, source: 'Granted by Osteo Armaments', slotFree: true }] : []),
           ...([CLAN_DAGGER.name, CLAN_DAGGER_DEXTERITY.name].includes(w.name) && c.level >= 5
             ? ["Bolka's Blessing", "Kols's Oath", "Trudd's Strength"].map(name => ({
-              name: `${c.level >= 11 ? 'Greater ' : ''}${name}`, source: 'Granted to clan daggers',
+              name: `${c.level >= 11 ? 'Greater ' : ''}${name}`, source: 'Granted to clan daggers', slotFree: true,
             })) : [])]
         const pristineSource = a.pristineWeapon ? 'Pristine Weapon' : a.pristineLivingWeapon ? 'Pristine Living Weapon' : undefined
         const pristineNote = pristineSource
@@ -2356,7 +2356,7 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
               && !scalingBastionRuneFamilies(a.name).some(family => family === runeBaseName(rune)))} entries={entries}
               freeRunes={[...(named?.runes.map(name => ({ name, source: `Built into ${a.name}` })) ?? []),
                 ...automaticRunes.map(name => ({ name, source: bonyPlates ? 'Granted by Bony Plates'
-                  : `Granted by ${String(entry?.data.granted_by ?? a.name)}` }))]}
+                  : `Granted by ${String(entry?.data.granted_by ?? a.name)}`, slotFree: !scalingBastionRuneFamilies(a.name).length }))]}
               options={bonyPlates ? [] : propertyRunes(entries, 'Armor').filter(rune => !fixedRunes.includes(rune.name)
                 && (a.id !== ARMIGER_ARMOR_ID || !automaticRunes.some(fixed => runeBaseName(fixed) === runeBaseName(rune.name)))
                 && !scalingBastionRuneFamilies(a.name).some(family => family === runeBaseName(rune.name))

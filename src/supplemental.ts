@@ -369,6 +369,7 @@ export const PERSISTENT_SPELLS = [
   { name: 'Canopy Crawler', level: 8 },
   { name: 'Animal Feature', level: 8 },
   { name: 'Magic Hide', level: 10 },
+  { name: 'Spirit of the Beast', level: 10 },
   { name: 'Gravity Weapon', level: 14 },
   { name: 'Enlarge Companion', level: 18 },
 ] as const
@@ -443,7 +444,7 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
     && entry.name === 'Twinned Defense (Fighter)' && entry.traits.includes('Fighter'))
   const twinParry = entries.find(entry => entry.kind === 'feat' && entry.source === 'official' && !entry.deleted
     && entry.name === 'Twin Parry' && entry.traits.includes('Ranger'))
-  const spiritOfTheAlphaDescription = 'Your bond with your companions grants them the full might of the wild. Spirit of the Beast gains a new option, Aspect of the Alpha, which lasts until your next daily preparations. It gives a +3 status bonus from all three aspects at once: Might (Fortitude saves, Athletics and Intimidation), Swiftness (Reflex saves, Acrobatics and Stealth) and Insight (Will saves, Perception and Survival).'
+  const spiritOfTheAlphaDescription = 'Your bond with your companions grants them the full might of the wild. Your companions always have Aspect of the Alpha from Spirit of the Beast. It gives a +3 status bonus from all three aspects at once: Might (Fortitude saves, Athletics and Intimidation), Swiftness (Reflex saves, Acrobatics and Stealth) and Insight (Will saves, Perception and Survival).'
   const divineSpellVariants = ['Ignition', 'Tailwind'].flatMap(name => {
     const spell = entries.find(entry => entry.kind === 'spell' && entry.source === 'official' && !entry.deleted
       && entry.name === name && entry.systems.includes('pf2e'))
@@ -681,10 +682,13 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
       'Prerequisite: You can cast untamed form.\n\nYou take the form of a beast with phenomenal speed. Once per day when you cast untamed form you may do so as a single action instead of the normal two actions.',
       { class: 'Druid', prerequisite: 'You can cast untamed form', frequency: 'once per day' }),
     ...PERSISTENT_SPELLS.map(({ name, level }) => homebrewFeat(`persistent-${name.toLowerCase().replaceAll(' ', '-')}`,
-      `Persistent ${name}`, level, ['Ranger'],
-      `When you cast ${name}, you can extend its duration to last until the next time you make your daily preparations instead of its normal duration.${name === 'Animal Feature'
+      `Persistent ${name}`, level, name === 'Spirit of the Beast' ? ['Archetype'] : ['Ranger'],
+      name === 'Spirit of the Beast' ? 'Your companions always benefit from Spirit of the Beast. Choose an aspect for each companion.'
+        : `When you cast ${name}, you can extend its duration to last until the next time you make your daily preparations instead of its normal duration.${name === 'Animal Feature'
         ? ' This extended duration applies to all options except wings.\n\nYou can have multiple Animal Feature effects active at the same time. Each effect must meet the spell rank requirement.' : ''}`,
-      { class: 'Ranger', ...(name === 'Magic Hide' ? { archetype: 'Beastmaster' } : {}) })),
+      name === 'Spirit of the Beast'
+        ? { archetype: 'Beastmaster', prerequisite: 'Spirit of the Beast' }
+        : { class: 'Ranger', ...(name === 'Magic Hide' ? { archetype: 'Beastmaster' } : {}) })),
     homebrewFeat('impaling-throw', 'Impaling Throw', 1, ['Flourish', 'Ranger', '3rd Party'],
       'Requirements: You are wielding a weapon which does piercing damage with the Thrown trait.\n\nYou know a thorn in the flank of your quarry is an easy quarry to take down. Make a ranged Strike against your prey with the required weapon. If you hit the creature, the weapon stays inside of them instead of dropping to the ground. As long as they leave the weapon in, they are clumsy 1. Removing the weapon requires a single Interact action requiring them to succeed on either an Athletics or Medicine skill check against your class DC.\n\nSpecial: You can use Impaling Throw with improvised weapons that are determined to be appropriate, or when throwing weapons without the thrown trait that deal piercing damage.',
       { class: 'Ranger', actions: 'Single Action', requirements: 'You are wielding a weapon which does piercing damage with the Thrown trait.' }),

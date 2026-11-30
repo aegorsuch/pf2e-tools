@@ -1105,9 +1105,9 @@ describe('replacement slots for redundant fixed feat grants', () => {
     entry('feat', 'Titan Wrestler', {}, 1, ['General', 'Skill']),
     entry('feat', 'Canny Acumen', {}, 1, ['General']),
     { ...entry('feat', 'Broken Hand Technique', {}, 1, ['Human']), systems: ['sf2e' as const] },
-    entry('feat', 'Level Five Skill', {}, 5, ['General', 'Skill']),
-    entry('feat', 'Level Six Skill', {}, 6, ['General', 'Skill']),
-    entry('feat', 'Unqualified Skill', { prerequisite: 'Strength +4' }, 1, ['General', 'Skill']),
+    entry('feat', 'Level Five Skill', { skill: 'Athletics' }, 5, ['General', 'Skill']),
+    entry('feat', 'Level Six Skill', { skill: 'Athletics' }, 6, ['General', 'Skill']),
+    entry('feat', 'Unqualified Skill', { skill: 'Athletics', prerequisite: 'Strength +4' }, 1, ['General', 'Skill']),
     entry('feat', 'Fleet', {}, 1, ['General']),
   ]
   const c: Character = { ...base, level: 20, systems: ['pf2e', 'sf2e'], background: 'Direwolf Bonded',
@@ -1836,6 +1836,19 @@ it('prevents duplicate Domain Initiate domain choices', () => {
 })
 
 describe('official passive feat mechanics', () => {
+  it('grants Vent Crawler Acrobatics or an extra trained choice when already trained', () => {
+    const feat = { name: 'Vent Crawler', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0' }
+    const c: Character = { ...base, systems: ['sf2e'], ancestry: 'Goblin', background: undefined, feats: [feat], skillPicks: [] }
+    expect(ranksAt(c, entries).Acrobatics).toBe(1)
+    expect(additionalSkillCount(c, entries)).toBe(additionalSkillCount({ ...c, feats: [] }, entries))
+    const background = entry('background', 'Acrobat', { skill: 'Acrobatics' })
+    const trained = { ...c, background: background.name }
+    expect(ranksAt(trained, [...entries, background]).Acrobatics).toBe(1)
+    expect(additionalSkillCount(trained, [...entries, background]))
+      .toBe(additionalSkillCount({ ...trained, feats: [] }, [...entries, background]) + 1)
+    expect(ranksAt({ ...c, level: 1, feats: [{ ...feat, takenLevel: 5 }] }, entries).Acrobatics ?? 0).toBe(0)
+  })
+
   it('grants Dwarven Lore and Clan Lore skills and lore, adding a trained token for already-trained skills', () => {
     const dwarvenLore = { name: 'Dwarven Lore', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0' }
     const clanLore = { name: 'Clan Lore', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0', choice: 'Breakiron' }

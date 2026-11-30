@@ -37,7 +37,8 @@ export const hasCompanionMountOption = (c: Character, nativeMount?: boolean) =>
 export function effectiveSpiritAspect(c: Character, companion: NonNullable<Character['companions']>[number]) {
   const aspect = companion.spiritAspect
   const hasAlpha = activeFeatsNamed(c, 'Spirit of the Alpha').length > 0
-  return aspect && hasAlpha ? 'Alpha' : aspect === 'Alpha' ? undefined : aspect
+  const persistent = activeFeatsNamed(c, 'Persistent Spirit of the Beast').length > 0
+  return hasAlpha ? 'Alpha' : aspect === 'Alpha' || !aspect ? persistent ? 'Might' : undefined : aspect
 }
 
 const bardingCatalogs = new WeakMap<ContentEntry[], Map<string, ContentEntry[]>>()
