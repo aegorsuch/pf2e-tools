@@ -1961,6 +1961,24 @@ it('keeps Snare Crafting and its grant source inside one description button', ()
   expect(plannedSlots(prior, entries).filter(slot => slot.redundantFeat === 'Snare Crafting')).toHaveLength(1)
 })
 
+it('grants Dubious Knowledge once from Orc Warmask without a spurious replacement slot', () => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pfSnapshot)
+  const entries = ['Orc Warmask', 'Dubious Knowledge'].map(name =>
+    mapAonHit(hits.find(hit => hit._source?.name === name && hit._source?.category === 'feat')!, 'pf2e')!)
+  const c: Character = { ...emptyRanger(), ancestry: 'Orc', level: 1,
+    feats: [{ name: 'Orc Warmask', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0' }] }
+  expect(entries[0].data.grants_feats).toBe('Dubious Knowledge')
+  expect(builder.automaticFeatGrants(c, entries).filter(grant => grant.name === 'Dubious Knowledge'))
+    .toEqual([{ name: 'Dubious Knowledge', source: 'Orc Warmask', level: 1 }])
+  expect(plannedSlots(c, entries).filter(slot => slot.redundantFeat === 'Dubious Knowledge')).toEqual([])
+  const html = renderToStaticMarkup(<FeatSlots c={c} entries={entries} save={() => {}} categories={['skill']} />)
+  expect(html.match(/>Dubious Knowledge <small>\(Orc Warmask\)/g)).toHaveLength(1)
+  const prior: Character = { ...c, feats: [...c.feats,
+    { name: 'Dubious Knowledge', type: 'Skill Feat', level: 1, slot: 'skill:1:0' }] }
+  expect(plannedSlots(prior, entries).filter(slot => slot.redundantFeat === 'Dubious Knowledge')).toHaveLength(1)
+  expect(builder.automaticFeatGrants(c, [entries[1]]).filter(grant => grant.name === 'Dubious Knowledge')).toHaveLength(1)
+})
+
 it('treats Wild Hunter Additional Lore as fixed Hunting Lore, not another choice', () => {
   const dedication: ContentEntry = { id: 'wild', name: 'Wild Hunter Dedication', kind: 'feat', systems: ['pf2e'],
     source: 'official', level: 8, traits: ['Archetype', 'Dedication'], description: '', effects: [], updatedAt: 0,

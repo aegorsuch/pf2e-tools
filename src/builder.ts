@@ -6285,7 +6285,8 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
       grants.push({ name, source, level: sourceLevel(source) })
     }
   }
-  if (c.systems.includes('pf2e') && activeFeatsNamed(c, 'Orc Warmask').length) {
+  if (c.systems.includes('pf2e') && activeFeatsNamed(c, 'Orc Warmask').length
+    && !grants.some(grant => grant.name === 'Dubious Knowledge' && grant.source === 'Orc Warmask')) {
     grants.push({ name: 'Dubious Knowledge', source: 'Orc Warmask', level: sourceLevel('Orc Warmask') })
   }
   for (const feat of activeFeatsNamed(c, 'Exceptional Artisan')) {
