@@ -7033,6 +7033,8 @@ export function savingThrowBreakdown(c: Character, entries: ContentEntry[], name
       ? ['Fearless: a successful save against a fear effect becomes a critical success.'] : []),
     ...(c.systems.includes('sf2e') && activeFeatsNamed(c, 'Harmonic Shielding').length
       ? ['Harmonic Shielding: a successful save against a sonic effect becomes a critical success.'] : []),
+    ...(activeFeatsNamed(c, 'First World Resistance').length
+      ? ['First World Resistance +1 circumstance against primal effects; circumstance bonuses do not stack.'] : []),
     ...(activeFeatsNamed(c, 'Parthenogenic Hatchling').length
       ? ['Parthenogenic Hatchling +1 circumstance against diseases; a success becomes a critical success. If another ability would improve the save this way, a critical failure becomes a failure instead.'] : []),
   ]
