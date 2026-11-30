@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ActionIcon } from './ActionIcon'
 import type { ContentEntry } from './types'
 
-type Damage = { label: string; dice: number; sides: number; type: string; bonus?: number
+type Damage = { label: string; dice: number; sides: number; type: string; bonus?: number; minimum?: number
   additional?: { dice: number; sides: number; type: string; label?: string; bonus?: number }; outcomes?: { label: string; dice: number }[]
   components?: { dice: number; sides: number; type: string }[]; note?: string }
 type DamageResult = number | number[] | { primary: number; additional: number }
@@ -572,9 +572,10 @@ function cantripDamage(name: string, rank: number): Damage[] {
   return [{ label: 'Damage', dice: base + added * Math.floor((rank - 1) / step), sides, type }]
 }
 
-export function rollSpellDamage({ dice, sides, bonus = 0 }: Damage) {
-  return Array.from({ length: dice }, () => Math.floor(Math.random() * sides) + 1)
+export function rollSpellDamage({ dice, sides, bonus = 0, minimum }: Damage) {
+  const result = Array.from({ length: dice }, () => Math.floor(Math.random() * sides) + 1)
     .reduce((sum, roll) => sum + roll, bonus)
+  return minimum === undefined ? result : Math.max(minimum, result)
 }
 
 export function rollTreehealerHealing() {
@@ -709,9 +710,9 @@ function damageTitle(damage: Damage) {
   return `${damage.label}: ${damageFormula(damage)}${damage.additional ? `${damage.additional.label ? `; ${damage.additional.label}: ` : ' + '}${damage.additional.dice ? `${damage.additional.dice}d${damage.additional.sides}${damage.additional.bonus ? `+${damage.additional.bonus}` : ''}` : damage.additional.bonus ?? 0} ${damage.additional.type}` : ''}${damage.components?.map(component => ` + ${component.dice}d${component.sides} ${component.type}`).join('') ?? ''}${damage.note ? `; ${damage.note}` : ''}`
 }
 
-export function DamageRoll({ name, damage, actions, showLabel, disabled, onRoll, toggleResult = false, preserveDamage = false, showNote = false }: {
+export function DamageRoll({ name, damage, actions, showLabel, disabled, onRoll, toggleResult = false, preserveDamage = false, showNote = false, buttonText }: {
   name: string; damage: Damage; actions?: string; showLabel?: boolean; disabled?: boolean; onRoll?: () => void
-  toggleResult?: boolean; preserveDamage?: boolean; showNote?: boolean
+  toggleResult?: boolean; preserveDamage?: boolean; showNote?: boolean; buttonText?: string
 }) {
   const [result, setResult] = useState<DamageRollState>()
   const snapshot = hasDamageSnapshot(result)
@@ -731,7 +732,7 @@ export function DamageRoll({ name, damage, actions, showLabel, disabled, onRoll,
         const rolled = rollDamage(damage)
         setResult(preserveDamage ? { damage, result: rolled } : rolled)
       }}>
-      {actions ? <><ActionIcon actions={actions} />{showLabel && <small>{damage.label}</small>}</> : `${damage.label}: ${damageFormula(damage)}`}
+      {actions ? <><ActionIcon actions={actions} />{showLabel && <small>{damage.label}</small>}</> : buttonText ?? `${damage.label}: ${damageFormula(damage)}`}
     </button>
     {result !== undefined && <output aria-live="polite" aria-label={`${name}: ${displayedDamage.label} result`}>
       <DamageResultText damage={displayedDamage}

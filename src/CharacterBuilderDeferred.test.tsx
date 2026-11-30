@@ -15,6 +15,73 @@ import { mapAonHits } from './aon'
 import { withUpgradedGradedGear } from './gradedItems'
 import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 
+it('rolls weapon damage and rune damage without opening the equipment card', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const c: Character = { id: 'roller', name: 'Test', systems: ['pf2e'], level: 1, className: 'Fighter',
+    abilities: { str: 6, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [], equipment: [], lores: [],
+    languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    weapons: [{ id: 'sword', name: 'Longsword', potency: 0, striking: 0, runes: ['Flaming'] }] }
+  const sword: ContentEntry = { id: 'sword', name: 'Longsword', kind: 'weapon', systems: ['pf2e'],
+    source: 'official', level: 0, traits: [], description: '', data: { weapon_category: 'Martial', damage: '1d8 slashing' },
+    effects: [], updatedAt: 0 }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<WeaponList c={c} entries={[sword]} save={() => {}} />))
+    const roll = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Longsword: Damage"]')!
+    const card = roll.closest('details')!
+    card.open = false
+    expect(card.open).toBe(false)
+    await act(async () => roll.click())
+    expect(container.querySelector('output[aria-label="Longsword: Damage result"]')?.textContent).toContain('1 S')
+    expect(card.open).toBe(false)
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Roll Longsword: Flaming"]')!.click())
+    expect(container.querySelector('output[aria-label="Longsword: Flaming result"]')?.textContent).toContain('1 fire')
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('includes bomb splash in initial target rolls without combining different damage types', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const c: Character = { id: 'bomber', name: 'Test', systems: ['pf2e'], level: 1, className: 'Alchemist',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [], lores: [],
+    languages: [], entryIds: [], extraSlots: [], updatedAt: 0, weapons: [],
+    equipment: ['Fire Bomb', 'Mixed Bomb', 'Flat Bomb'].map(name => ({ name, qty: 1, equipped: true })) }
+  const bomb = (name: string, direct: string, splash: string): ContentEntry => ({
+    id: name, name, kind: 'item', systems: ['pf2e'], source: 'official', level: 1, traits: ['Bomb'],
+    description: `The bomb deals ${direct} damage and ${splash} splash damage.`, data: {}, effects: [], updatedAt: 0,
+  })
+  const entries = [bomb('Fire Bomb', '1d8 fire', '2 fire'), bomb('Mixed Bomb', '1d6 acid', '3 fire'),
+    bomb('Flat Bomb', '1 acid', '2 acid')]
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<WeaponList c={c} entries={entries} save={() => {}} displayOnly />))
+    for (const [name, label, expected] of [
+      ['Fire Bomb', 'Damage', '3 fire'], ['Mixed Bomb', 'Damage and Splash', 'Damage: 1 acid; Splash: 3 fire'],
+      ['Flat Bomb', 'Damage', '3 acid'],
+    ]) {
+      await act(async () => container.querySelector<HTMLButtonElement>(`button[aria-label="Roll ${name}: ${label}"]`)!.click())
+      expect(container.querySelector(`output[aria-label="${name}: Damage result"]`)?.textContent).toContain(expected)
+    }
+    expect(container.textContent).toContain('2 fire splash')
+    expect(container.textContent).toContain('3 fire splash')
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
+})
+
 it('selects and persists Stellar Nomad Lore heritage variants', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   let c: Character = { id: 'nomad', name: 'Test', systems: ['sf2e'], level: 1, ancestry: 'Kasatha',
