@@ -161,6 +161,7 @@ function BattlePrayerRoll({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
 }
 
 const PAGE = 100
+const INITIAL_PICKER_PAGE = 40
 
 const classNamesCache = new WeakMap<ContentEntry[], Set<string>>()
 function classNamesFor(entries: ContentEntry[]) {
@@ -900,7 +901,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
             option => displayName(option.name), byLevel) : options
           if (sort === 'suggested') orderedOptions.sort((a, b) =>
             Number(suggestions.has(b.name) || synergies.has(b.name)) - Number(suggestions.has(a.name) || synergies.has(a.name)))
-          const shown = popup ? orderedOptions.slice(0, Number(search[`${s.key}:limit`]) || PAGE) : orderedOptions
+          const shown = popup ? orderedOptions.slice(0, Number(search[`${s.key}:limit`]) || INITIAL_PICKER_PAGE) : orderedOptions
           const names = new Set<string>()
           const sourceVariants = new Set<string>()
           for (const option of options) {

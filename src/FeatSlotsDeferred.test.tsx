@@ -53,6 +53,45 @@ it('reuses closed feat rows during picker interaction and refreshes them for cha
   }
 })
 
+it('finds feats beyond the initial picker page through search and show more', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const entries: ContentEntry[] = Array.from({ length: 120 }, (_, index) => ({
+    id: `choice-${index}`, systems: ['pf2e'], kind: 'feat', source: 'official',
+    name: `Choice ${String(index).padStart(3, '0')}`, level: 1, traits: ['Ranger'],
+    description: '', data: {}, effects: [], updatedAt: 0,
+  }))
+  const c: Character = { id: 'picker-pages', name: 'Test', systems: ['pf2e'], className: 'Ranger', level: 2,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, equipment: [], lores: [], languages: [],
+    entryIds: [], extraSlots: [], updatedAt: 0, feats: [] }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SearchableFeatSlots bare c={c} entries={entries} save={() => {}}
+      categories={['class']} plannedFeatSlots={[{ key: 'class:2:0', category: 'class', level: 2 }]} />))
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="L02 Class feat"]')!.click())
+    const option = '[aria-label="L02 Class: Choice 119"]'
+    expect(document.querySelector(option)).toBeNull()
+    const input = document.querySelector<HTMLInputElement>('[aria-label="Search L02 Class feats"]')!
+    const search = async (value: string) => act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await search('Choice 119')
+    expect(document.querySelector(option)).not.toBeNull()
+    await search('')
+    expect(document.querySelector(option)).toBeNull()
+    const more = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')]
+      .find(button => button.textContent?.startsWith('Show more'))!
+    await act(async () => more.click())
+    expect(document.querySelector(option)).not.toBeNull()
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  }
+})
+
 it.each(['class', 'skill'] as const)('checks large %s sheets after rendering and discards stale checks', async category => {
   vi.useFakeTimers()
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
