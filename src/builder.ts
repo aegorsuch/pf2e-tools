@@ -928,13 +928,17 @@ function heritageSkillGrants(c: Character, entries: ContentEntry[]) {
 }
 
 export function plannedSlots(c: Character, entries: ContentEntry[] = []): PlannedSlot[] {
+  const classArchetype = selectedClassArchetype(c, entries)
+  const thesis = selectedArcaneThesis(c)
+  const extraMetamagic = thesis !== 'Metamagical Experimentation' && hasArcaneThesis(c, 'Metamagical Experimentation')
+  const fury = barbarianInstinct(c, entries) === 'fury'
   const base: FeatSlot[] = [
     ...SLOT_RULES.flatMap((r) => (r.category === 'skill' && c.systems.includes('pf2e') && c.className === 'Rogue'
       ? range(1, 20) : r.levels).map((level) => ({ category: r.category, level, count: 1 }))),
     ...(getSettings().freeArchetype ? [{ category: 'archetype' as const, levels: range(2, 20, 2) }].flatMap((r) => r.levels.map((level) => ({ category: r.category, level, count: level === 2 && activeHomebrewDedications(c).some(rule => rule.replacesFreeArchetype) ? 0 : 1 }))) : []),
     ...c.extraSlots,
     ...(isWarriorOfLegend(c) ? [{ category: 'class' as const, level: 2, count: 1 }] : []),
-    ...(selectedArcaneThesis(c) === 'Metamagical Experimentation' ? [{ category: 'class' as const, level: 1, count: 1 }] : []),
+    ...(thesis === 'Metamagical Experimentation' ? [{ category: 'class' as const, level: 1, count: 1 }] : []),
   ]
   const slots: PlannedSlot[] = []
   const counters = new Map<string, number>()
@@ -950,10 +954,10 @@ export function plannedSlots(c: Character, entries: ContentEntry[] = []): Planne
       const n = counters.get(id) ?? 0
       counters.set(id, n + 1)
       const key = `${id}:${n}`
-      const archetype = s.category === 'class' && s.level === 2 && n === 0 ? selectedClassArchetype(c, entries) : undefined
-      const classArchetype = s.category === 'class' ? selectedClassArchetype(c, entries) : undefined
+      const archetype = s.category === 'class' && s.level === 2 && n === 0 ? classArchetype : undefined
       const selection = c.feats.find(feat => feat.slot === key)
-      const selectedEntry = selection ? selectedFeatEntry(c, entries, selection.name, selection.sourceId) : undefined
+      const selectedEntry = s.category === 'class' && classArchetype && selection
+        ? selectedFeatEntry(c, entries, selection.name, selection.sourceId) : undefined
       const selectedClassArchetypeFeat = !!classArchetype && !!selectedEntry
         && archetypesOf(selectedEntry).includes(classArchetype.name)
       slots.push({ key, category: s.category, level: s.level,
@@ -962,14 +966,14 @@ export function plannedSlots(c: Character, entries: ContentEntry[] = []): Planne
           ? { displayCategory: 'archetype' as const } : {}),
         ...(archetype ? { grantedBy: archetype.name, grantedFeat: `${archetype.name} Dedication` } : {}) })
     }
-    if (selectedArcaneThesis(c) !== 'Metamagical Experimentation' && hasArcaneThesis(c, 'Metamagical Experimentation')) {
+    if (extraMetamagic) {
       const feat = c.feats.find(feat => feat.name === VERSATILE_THESIS_FEAT.name && feat.choice === 'Metamagical Experimentation'
         && featTakenLevel(feat) <= c.level)!
       const level = featTakenLevel(feat)
       if (!groupOrder.has(`class:${level}`)) groupOrder.set(`class:${level}`, groupOrder.size)
       slots.push({ key: 'class:1:versatile-thesis-metamagic', category: 'class', level, maxFeatLevel: 1, grantedBy: 'Versatile Thesis' })
     }
-    if (barbarianInstinct(c, entries) === 'fury') {
+    if (fury) {
       if (!groupOrder.has('class:1')) groupOrder.set('class:1', groupOrder.size)
       slots.push({ key: 'class:1:fury-instinct', category: 'class', level: 1, maxFeatLevel: 1, grantedBy: 'Fury Instinct' })
     }
