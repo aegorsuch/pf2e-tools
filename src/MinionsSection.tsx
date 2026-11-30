@@ -1165,16 +1165,20 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                   <CompanionEquipmentSlots c={c} companion={comp} entries={companionEntries} size={stats.size} save={save} />
                   {maneuvers.length > 0 && <section className="companion-actions">
                       <h5>Maneuvers</h5>
+                      <div className="familiar-abilities">
                       {maneuvers.map(maneuver => {
-                        const maneuverEntry: ContentEntry | undefined = maneuver.name === 'Sinking Jaws' ? {
-                          id: 'beastmaster-maneuver:sinking-jaws', systems: c.systems, kind: 'feat', source: 'official',
+                        const maneuverEntry: ContentEntry = {
+                          id: `${stats.entry.id}:maneuver:${maneuver.name}`, systems: c.systems, kind: 'feat', source: 'official',
                           name: maneuver.name, level: c.level, traits: [], effects: [], updatedAt: 0,
-                          description: [maneuver.requirements && `Requirements: ${maneuver.requirements}`, maneuver.description]
+                          description: [maneuver.requirements && `Requirements: ${spellDCText(c, entries, maneuver.requirements)}`,
+                            spellDCText(c, entries, maneuver.description)]
                             .filter(Boolean).join('\n\n'),
                           data: { actions: maneuver.actions },
-                        } : undefined
-                        return <div key={maneuver.name} className="companion-action">
-                        <div className="companion-action-title">
+                        }
+                        return <div key={maneuver.name} className="familiar-ability">
+                        <div className="familiar-ability-title">
+                          <EntryDescription name={maneuver.name} entry={maneuverEntry} entries={entries}
+                            character={c} hideButtonActions buttonLabel={maneuver.name === 'Sinking Jaws' ? 'Sinking Jaws details' : undefined} />
                           {maneuver.name === 'Badger Rage' && isBadgerCompanion(comp)
                             ? <ActiveSpellActions name={`Badger Rage (${comp.name || comp.type})`} actions={maneuver.actions}>
                               <label><input type="checkbox" aria-label={`Badger Rage on ${comp.name || comp.type} active`}
@@ -1186,15 +1190,10 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                             toggleResult={maneuver.name === 'Primal Howl' || maneuver.name === 'Vicious Rend' || maneuver.name === 'Sinking Jaws'} />
                             : maneuver.actions ? <ActionIcon actions={maneuver.actions} showOther />
                             : <small>Action cost unavailable</small>}
-                          {maneuverEntry ? <EntryDescription name={maneuver.name} entry={maneuverEntry} entries={entries}
-                            character={c} buttonLabel="Sinking Jaws details" /> : <b>{maneuver.name}</b>}
                           {maneuver.traits && <small>({maneuver.traits})</small>}
                         </div>
-                        {maneuver.requirements && <p className="companion-action-requirements">
-                          <strong>Requirements:</strong> {spellDCText(c, entries, maneuver.requirements)}
-                        </p>}
-                        <p className="companion-action-description">{spellDCText(c, entries, maneuver.description)}</p>
                       </div>})}
+                      </div>
                   </section>}
                   <MinionFerocity c={c} ferocity={stats.ferocity} />
                   <section className="companion-actions">
@@ -1212,16 +1211,15 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                   </section>}
                   <section className="companion-actions">
                     <h5>Special</h5>
-                    <div>{specials.length ? specials.map((special, specialIndex) => {
+                    {specials.length ? <div className="familiar-abilities">{specials.map(special => {
                       const source = selectedFeatEntry(c, entries, special.name)
-                      return <Fragment key={special.name}>
-                        {specialIndex > 0 && ', '}
+                      return <div key={special.name} className="familiar-ability"><div className="familiar-ability-title">
                         {special.note ? <EntryDescription name={special.name} entry={source ?? {
                           ...stats.entry, id: `${stats.entry.id}:${special.name}`, name: special.name, kind: 'trait',
                           description: special.note, data: {}, effects: [],
                         }} entries={entries} character={c} descriptionNote={source ? special.note : undefined} /> : special.name}
-                      </Fragment>
-                    }) : 'None'}</div>
+                      </div></div>
+                    })}</div> : <div>None</div>}
                   </section>
                   <section className="companion-actions">
                     <h5>Speed</h5>
@@ -1232,13 +1230,16 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                       : stats.ignoreDifficultTerrain > 0 && <small>Ignores the first {stats.ignoreDifficultTerrain} feet of difficult terrain each turn (Chiardmar Steed).</small>}
                   </section>
                   {stats.support && <section className="companion-actions">
-                    <div className="companion-action">
-                      <div className="companion-action-title">
+                    <div className="familiar-ability">
+                      <div className="familiar-ability-title">
+                        <EntryDescription name="Support Benefit" entry={{ ...stats.entry,
+                          id: `${stats.entry.id}:support`, name: 'Support Benefit',
+                          description: spellDCText(c, entries, stats.support), data: {}, effects: [] }}
+                          entries={entries} character={c} />
                         <ActionIcon actions="Single Action" />
-                        <label><b>Support Benefit</b> <input type="checkbox" aria-label={`Support Benefit on ${comp.name || comp.type}`}
+                        <label><input type="checkbox" aria-label={`Support Benefit on ${comp.name || comp.type}`}
                           checked={!!comp.supportActive} onChange={event => update(comp.id, { supportActive: event.target.checked })} /> Active</label>
                       </div>
-                      <p className="companion-action-description">{spellDCText(c, entries, stats.support)}</p>
                     </div>
                   </section>}
                 </> : <><small>Companion data is still loading.</small>

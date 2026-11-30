@@ -1067,8 +1067,8 @@ it("applies Giant's and Titan's Stature size, reach, clumsy, and Rage gating", (
   expect(bulkLimits(huge, [sword]).sizeMultiplier).toBe(4)
   expect(weaponAttack(large, [sword], main).reach).toBe(15)
   expect(weaponAttack(huge, [sword], main).reach).toBe(20)
-  expect(armorClass(large, [sword])).toBe(armorClass(c, [sword]) - 1)
-  expect(savingThrowBreakdown(huge, [sword], 'Reflex').total).toBe(savingThrowBreakdown(c, [sword], 'Reflex').total - 1)
+  expect(armorClass(large, [sword])).toBe(armorClass(c, [sword]))
+  expect(savingThrowBreakdown(huge, [sword], 'Reflex').total).toBe(savingThrowBreakdown(c, [sword], 'Reflex').total)
   const armed = { ...huge, giantWeaponId: main.id }
   expect(giantWeaponClumsy(armed, [sword])).toBe(1)
   expect(effectiveWeapon(armed, [sword], main).size).toBe('Gargantuan')
@@ -1139,30 +1139,13 @@ it('applies Ghost Wrangler to fists and Strength skills until its effect ends', 
     .toContain('aria-label="Ghost Wrangler active" checked=""')
 })
 
-it('calculates Thrash damage and exposes Collateral Thrash saves', () => {
+it('calculates Thrash damage', () => {
   const klass = content('class', 'Barbarian', { attack_proficiency: 'expert in unarmed attacks' })
   const c: Character = { ...base, level: 8, className: 'Barbarian', subclass: 'Fury', raging: true,
     abilities: { ...base.abilities, str: 18 }, feats: [feat('Thrash', 8)] }
   expect(thrashDamage(c, [klass])).toBe(13)
   expect(thrashDamage({ ...c, level: 18 }, [klass])).toBe(21)
   expect(thrashDamage({ ...c, subclass: 'Animal', barbarianAnimal: 'Bear' }, [klass])).toBe(8)
-  const html = (character: Character) => renderToStaticMarkup(<ClassFeatures c={character} entries={[klass]} save={() => {}} />)
-  expect(html(c)).toContain(`${thrashDamage(c, [klass])} bludgeoning`)
-  expect(html(c)).toContain('basic Fortitude save')
-  expect(html({ ...c, raging: false })).not.toContain('Roll Thrash')
-  const collateral = { ...c, level: 20, feats: [...c.feats, feat('Collateral Thrash', 16), feat('Whirlwind Toss', 18)] }
-  expect(html(collateral)).toContain('basic Reflex save')
-  expect(html(collateral)).toContain('throws the grabbed creature 10 feet')
-})
-
-it('calculates Brutal Bully damage only while raging', () => {
-  const c: Character = { ...base, level: 8, className: 'Barbarian', raging: true,
-    abilities: { ...base.abilities, str: 18 }, feats: [feat('Brutal Bully', 6)] }
-  const render = (character: Character) => renderToStaticMarkup(<ClassFeatures c={character} entries={[]} save={() => {}} />)
-  expect(render(c)).toContain('4 bludgeoning')
-  expect(render(c)).toContain('Roll Brutal Bully')
-  expect(render({ ...c, raging: false })).not.toContain('Roll Brutal Bully')
-  expect(render({ ...c, level: 5 })).not.toContain('Roll Brutal Bully')
 })
 
 it('applies Barbarian Dedication AC penalty only while its Rage is active', () => {
@@ -1226,18 +1209,14 @@ it('shows Inured to Alchemy recovery rules without requiring Rage', () => {
     .not.toContain('Inured to Alchemy')
 })
 
-it('provides Barbarian impact damage actions at their earned levels', () => {
+it('omits unwanted Barbarian damage controls from class features', () => {
   const c: Character = { ...base, level: 20, className: 'Barbarian', raging: true,
     abilities: { ...base.abilities, str: 20 }, feats: [
-      feat('Overpowering Charge', 10), feat('Impressive Landing', 10), feat('Quaking Stomp', 20),
+      feat('Thrash', 8), feat('Brutal Bully', 6), feat('Impressive Landing', 10), feat('Quaking Stomp', 20),
     ] }
   const html = (character: Character) => renderToStaticMarkup(<ClassFeatures c={character} entries={[]} save={() => {}} />)
-  expect(html(c)).not.toContain('Roll Overpowering Charge')
-  expect(html(c)).toContain('Roll Impressive Landing')
-  expect(html(c)).toContain('11d6 bludgeoning')
-  expect(html(c)).toContain('60-foot burst within 500 feet')
-  expect(html({ ...c, raging: false })).not.toContain('Roll Quaking Stomp')
-  expect(html({ ...c, level: 9 })).not.toContain('Roll Impressive Landing')
+  for (const name of ['Thrash', 'Brutal Bully', 'Impressive Landing', 'Quaking Stomp'])
+    expect(html(c)).not.toContain(name)
 })
 
 it('shows conditional combat effects only on eligible Barbarian attacks', () => {
@@ -1541,7 +1520,7 @@ it("offers Spirit's Wrath with Constitution damage only while raging", () => {
 it('keeps Rage off ordinary ranged Strikes and halves Agile damage only without the house rule', () => {
   const agile = { ...sword, traits: ['Agile'] }
   const thrown = content('weapon', 'Javelin', { weapon_type: 'Ranged', damage: '1d6 P', hands: 1 }, 0, ['Thrown'])
-  const c: Character = { ...base, className: 'Barbarian', subclass: 'Giant', raging: true, weapons: [main] }
+  const c: Character = { ...base, className: 'Barbarian', subclass: 'Giant', giantWeaponId: 'other', raging: true, weapons: [main] }
   const previous = getSettings().barbarianIgnoreAgile
   try {
     updateSettings({ barbarianIgnoreAgile: false })

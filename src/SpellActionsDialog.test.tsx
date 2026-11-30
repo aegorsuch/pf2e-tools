@@ -8,12 +8,61 @@ import { StatusesContent, StatusesSummary } from './StatusesSection'
 import { SensesAndSpeedSummary, SkillsSection } from './SkillsSection'
 import { MinionsSection } from './MinionsSection'
 import { WeaponList } from './GearSection'
-import { activeAnimalFeatures, armorClass, movementSpeeds, ownedWeapons, resistances, savingThrowBreakdown, speed, weaponAttack } from './builder'
+import { activeAnimalFeatures, armorClass, focusSpells, movementSpeeds, ownedWeapons, resistances, savingThrowBreakdown, speed, spellDifficultyClass, weaponAttack } from './builder'
 import { OVERSIZED_THROW } from './supplemental'
 import { companionStats } from './companions'
 import type { Character, ContentEntry } from './types'
 import { getSettings, updateSettings } from './settings'
 import { mapAonHit } from './aon'
+import snapshot from '../public/data/aon-pf2e.json?raw'
+
+it("grants Silver's Refrain with its canonical name, status and counteract check", async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  const feat = mapAonHit(hits.find(hit => hit._id === 'feat-926')!, 'pf2e')!
+  const spell = mapAonHit(hits.find(hit => hit._id === 'spell-555')!, 'pf2e')!
+  const bard: ContentEntry = { ...feat, id: 'bard', name: 'Bard', kind: 'class', level: 1, traits: [],
+    data: { tradition: 'Occult', spellcasting_ability: 'cha' } }
+  const entries = [feat, spell, bard]
+  const initial: Character = { id: 'refrain', name: 'Test', systems: ['pf2e'], level: 12, className: 'Bard',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 18 },
+    feats: [{ name: feat.name, type: 'Class Feat', level: 12, sourceId: feat.id }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  expect(focusSpells(initial, entries).spells).toContainEqual({ name: spell.name, source: feat.name })
+  expect(focusSpells({ ...initial, level: 11 }, entries).spells).not.toContainEqual({ name: spell.name, source: feat.name })
+  let current = initial
+  function Sheet() {
+    const [c, setC] = useState(initial)
+    current = c
+    const save = (patch: Partial<Character>) => setC(previous => ({ ...previous, ...patch }))
+    return <><SpellsSection c={c} entries={entries} save={save} /><StatusesContent c={c} entries={entries} save={save} /></>
+  }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<Sheet />))
+    expect(container.textContent).not.toContain('Spell data unavailable')
+    const status = container.querySelector<HTMLInputElement>('[aria-label="Silver\\\'s Refrain status"]')!
+    expect(status).not.toBeNull()
+    const roll = () => container.querySelectorAll<HTMLButtonElement>('[aria-label="Roll Silver\\\'s Refrain: Counteract"]')[0]
+    expect(roll().disabled).toBe(true)
+    await act(async () => status.click())
+    expect(current.activeSpells).toContain(spell.name)
+    expect(roll().disabled).toBe(false)
+    expect(container.textContent).toContain('Counteract rank 6')
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+    await act(async () => roll().click())
+    expect(container.querySelector('output[aria-label="Silver\\\'s Refrain: Counteract result"]')?.textContent)
+      .toContain(String(spellDifficultyClass(current, entries)! - 9))
+    random.mockRestore()
+    await act(async () => status.click())
+    expect(current.activeSpells).not.toContain(spell.name)
+  } finally {
+    await act(async () => root.unmount())
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
+})
 
 it('toggles composition spells and Summon Animal from statuses and applies their effects', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)

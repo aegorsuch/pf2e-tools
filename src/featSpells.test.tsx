@@ -1901,6 +1901,8 @@ it('grants Fade Away spells separately with their targeting restrictions', () =>
     .toEqual([['Invisibility', 2, 'occult', 'You can target only yourself', 1],
       ['Misdirection', 2, 'occult', 'You must be the primary target', 1]])
   expect(grants[0].usageKey).not.toBe(grants[1].usageKey)
+  expect(renderToStaticMarkup(<SpellsSection c={c} entries={[source, ...spells]} save={() => {}} />))
+    .not.toContain('You must be the primary target')
   expect(grantedFeatSpells({ ...c, level: 8 }, [source, ...spells])).toEqual([])
   expect(unresolvedFeatSpells(c, [source, spells[0]])).toEqual([expect.objectContaining({ name: 'Misdirection', sourceName: 'Fade Away' })])
 })

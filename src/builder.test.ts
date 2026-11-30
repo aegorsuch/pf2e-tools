@@ -2565,9 +2565,12 @@ it('keeps Mission Lore trained until Society becomes legendary', () => {
       .toEqual(['Elf Feat', 'Human Feat'])
   })
 
-  it('grants Social Chameleon only Adopted Ancestry and a common level-1 feat from that ancestry', () => {
+  it.each([
+    ['Social Chameleon', 'social-chameleon'],
+    ['Cultural Adaptability', 'cultural-adaptability'],
+  ])('grants %s Adopted Ancestry and a common level-1 feat from that ancestry', (name, slug) => {
     const c: Character = { ...base, ancestry: 'Human', level: 5, systems: ['pf2e', 'sf2e'],
-      feats: [{ name: 'Social Chameleon', type: 'Ancestry Feat', level: 5, slot: 'ancestry:5:0' }] }
+      feats: [{ name, type: 'Ancestry Feat', level: 5, slot: 'ancestry:5:0' }] }
     const data = [
       entry('ancestry', 'Human'), entry('ancestry', 'Elf'), entry('ancestry', 'Dwarf'),
       entry('feat', 'Adopted Ancestry', {}, 1, ['General']),
@@ -2579,22 +2582,24 @@ it('keeps Mission Lore trained until Society becomes legendary', () => {
       entry('feat', 'Uncommon Elf Feat', {}, 1, ['Elf', 'Uncommon']),
       entry('feat', 'Rare Elf Feat', { rarity: 'Rare' }, 1, ['Elf']),
     ]
-    const grants = plannedSlots(c).filter(slot => slot.grantedBy === 'Social Chameleon')
+    const grants = plannedSlots(c).filter(slot => slot.grantedBy === name)
     expect(grants).toHaveLength(2)
     expect(grants.map(slot => slot.level)).toEqual([5, 5])
     expect(eligibleFeats(data, c, grants.find(slot => slot.category === 'general')!).map(feat => feat.name)).toEqual(['Adopted Ancestry'])
     expect(eligibleFeats(data, c, grants.find(slot => slot.category === 'ancestry')!)).toEqual([])
     const adopted: Character = { ...c, feats: [...c.feats,
       { name: 'Adopted Ancestry', type: 'General Feat', level: 1, takenLevel: 5,
-        slot: 'general:1:social-chameleon:ancestry:5:0', choice: 'Elf' }] }
-    const ancestry = plannedSlots(adopted).find(slot => slot.grantedBy === 'Social Chameleon' && slot.category === 'ancestry')!
+        slot: `general:1:${slug}:ancestry:5:0`, choice: 'Elf' }] }
+    const ancestry = plannedSlots(adopted).find(slot => slot.grantedBy === name && slot.category === 'ancestry')!
     expect(eligibleFeats(data, adopted, ancestry).map(feat => feat.name)).toEqual(['Elf Feat'])
     expect(eligibleFeats(data, { ...adopted, level: 20 }, { key: 'ancestry:1:0', category: 'ancestry', level: 1 })
       .map(feat => feat.name)).toEqual(['Human Feat'])
     expect(eligibleFeats(data, adopted, { key: 'ancestry:5:1', category: 'ancestry', level: 5 }).map(feat => feat.name))
       .toContain('Higher Elf Feat')
-    expect(plannedSlots({ ...adopted, level: 4 }).some(slot => slot.grantedBy === 'Social Chameleon')).toBe(false)
-    expect(plannedSlots({ ...adopted, feats: adopted.feats.slice(1) }).some(slot => slot.grantedBy === 'Social Chameleon')).toBe(false)
+    expect(plannedSlots({ ...adopted, level: 4 }).some(slot => slot.grantedBy === name)).toBe(false)
+    expect(plannedSlots({ ...adopted, feats: adopted.feats.slice(1) }).some(slot => slot.grantedBy === name)).toBe(false)
+    const later = { ...c, level: 9, feats: [{ ...c.feats[0], takenLevel: 9, slot: 'ancestry:9:0' }] }
+    expect(plannedSlots(later).filter(slot => slot.grantedBy === name).map(slot => slot.level)).toEqual([9, 9])
   })
 
   it('grants In Another Life a changeable ancestry feat at the current level', () => {
@@ -4731,8 +4736,10 @@ describe('Bard repertoire', () => {
   const feat = (name: string) => ({ name, level: 1, type: 'Class Feat' })
   it('gives Magnum Opus two rank-ten spells but one slot, and Perfect Encore a second slot', () => {
     expect(classRepertoireRows(bard)?.[10]).toBe(2)
+    expect(classRepertoireRows({ ...bard, feats: [feat('Deep Lore')] })?.[10]).toBe(3)
     expect(classSpellSlots(bard)?.[10]).toBe(1)
     expect(classSpellSlots({ ...bard, feats: [feat('Perfect Encore')] })?.[10]).toBe(2)
+    expect(classRepertoireRows({ ...bard, feats: [feat('Perfect Encore'), feat('Deep Lore')] })?.[10]).toBe(3)
     expect(classRepertoireRows({ ...bard, level: 18 })?.[10]).toBeUndefined()
   })
   it('adds Deep Lore spells per rank and fixed Faceless Trickster spells without extra slots', () => {

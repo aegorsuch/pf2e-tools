@@ -3,7 +3,7 @@ import { resistances, activeBattleForm,
   ancestralSkills, trainedFeatLores, deityGrantedLores, FAVORED_TERRAINS, EXPERT_GRANT_FEATS, hellknightArmorWorn, signiferExpertSlots, backgroundLoreIncreaseSlots, MASTERMIND_SKILLS, favoredTerrainBenefits, favoredTerrainChange, selectedFavoredTerrain, featTakenLevel, hitPointBonuses, isPioneerHuman, maxHp, terrainExpertiseBenefits,
   proficiencyBonus, untrainedSkillProficiency, ranksAt, temporarySkillTrainings, normalizeLongevitySkills, normalizeConditionalSkillChoices, longevityExpertLevel, LONGEVITY_EXPERT_SLOT, officerEducationSlots, mechanicIngenuitySlots, armorSaveBonus, armorClassBreakdown, savingThrowBreakdown, perceptionItemBonus, perceptionCircumstance, raisedShieldBonus, shieldRaised, signed, skillIncreaseLevels, skillRankBudget, statDefs, isSpellActive, oakenResilience, clanDaggerFiligreeBonus, starfinderArmorPenalties, testSubjectAdaptation, offensiveDefenseAttack, ownedWeapons, weaponEquipped, installedWeaponUpgrades, conditionPenalty, conditionValue, selectedSubclass, type SectionProps,
 } from './builder'
-import { killerBeltBonus, wildwoodInkBonus, activeCamouflageBonus, tradecraftTattooBonus, voyagerPackBonus, barbarianInstinct, giantWeaponClumsy, giantStatureSize, giantClumsySource, enlargedChassisSize, effectiveWeapon, weaponEntry, weaponHeld, datajackBonus } from './builder'
+import { killerBeltBonus, wildwoodInkBonus, activeCamouflageBonus, tradecraftTattooBonus, voyagerPackBonus, barbarianInstinct, giantWeaponClumsy, giantStatureSize, giantClumsySource, giantWeaponOptions, selectedGiantWeaponId, isGiantInstinct, withoutBattleForm, enlargedChassisSize, effectiveWeapon, weaponEntry, weaponHeld, datajackBonus } from './builder'
 import { ArmorList, DermalPlatingToggle, ShieldEquipment, WeaponList } from './GearSection'
 import { SourceNote } from './Info'
 import { EntryDescription } from './EntryDescription'
@@ -131,13 +131,39 @@ export function RageToggle({ c, save, summary = false, entries = [] }: Pick<Sect
   if (c.className !== 'Barbarian' && !activeFeatsNamed(c, 'Barbarian Dedication').length) return null
   const rageEntry = entries.find(entry => !entry.deleted && entry.name === 'Rage'
     && entry.systems.some(system => c.systems.includes(system)))
+  const giant = isGiantInstinct(c, entries)
+  const options = giant ? giantWeaponOptions(c, entries).sort((a, b) => a.name.localeCompare(b.name)) : []
+  const selected = giant ? selectedGiantWeaponId(c, entries) : undefined
+  const savedWeapon = c.giantWeaponId ? ownedWeapons(withoutBattleForm(c), entries).find(weapon => weapon.id === c.giantWeaponId) : undefined
+  const giantChoices = giant && <div className="col">
+    <label>Giant Instinct weapon{' '}
+      <SearchableSelect aria-label="Giant Instinct weapon" value={selected ?? ''} onChange={event => {
+        if (!event.target.value || options.some(weapon => weapon.id === event.target.value)) save({ giantWeaponId: event.target.value || undefined })
+      }}>
+        <option value="">* Choose equipped weapon</option>
+        {selected && !options.some(weapon => weapon.id === selected)
+          && <option value={selected} disabled>{savedWeapon ? `${savedWeapon.name} (not equipped or unavailable)` : 'Saved weapon unavailable'}</option>}
+        {options.map(weapon => <option key={weapon.id} value={weapon.id}>{weapon.name}</option>)}
+      </SearchableSelect>
+    </label>
+    {c.level >= 9 && <label>Raging Resistance{' '}
+      <select aria-label="Giant Raging Resistance" value={c.giantRagingResistance ?? ''} onChange={event => {
+        const choice = (['Cold', 'Electricity', 'Fire'] as const).find(name => name === event.target.value)
+        save({ giantRagingResistance: choice })
+      }}>
+        <option value="">* Choose damage type</option>
+        {['Cold', 'Electricity', 'Fire'].map(name => <option key={name}>{name}</option>)}
+      </select>
+    </label>}
+  </div>
   const toggle = <span className="rage-status-toggle">
     <input type="checkbox" aria-label={summary ? 'Rage active' : 'Rage active (defense)'} checked={!!c.raging}
       onChange={(event) => save({ raging: event.target.checked })} />{' '}
-    <EntryDescription name="Rage" entry={rageEntry} entries={entries} character={c} hideButtonActions deferDetails />{' '}
+    <EntryDescription name="Rage" entry={rageEntry} entries={entries} character={c} dialogContent={giantChoices} hideButtonActions deferDetails />{' '}
     {!summary && <ActiveSpellActions name="Rage" entry={rageEntry} actions="Free Action">
       <label><input type="checkbox" aria-label="Rage active in options" checked={!!c.raging}
         onChange={event => save({ raging: event.target.checked })} /> Active</label>
+      {giantChoices}
     </ActiveSpellActions>}
   </span>
   return summary

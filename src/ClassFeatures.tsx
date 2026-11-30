@@ -1,5 +1,5 @@
 import { Info } from './Info'
-import { activeFeatsNamed, barbarianInstinct, byName, canBeGiantWeapon, canBeOsteoArmament, canBeVerdantWeapon, isGiantInstinct, ownedWeapons, weaponEquipped, blessedArmamentRuneOptions, blessedArmamentTargets, championBlessings, classFeatures, precisionEdgeDamageDice, runeBaseName, runeName, selectedSubclass, solarWeaponTraitBudget, solarWeaponTraits, SOLAR_WEAPON_TRAITS, weaponRuneApplies, type SectionProps } from './builder'
+import { activeFeatsNamed, barbarianInstinct, byName, canBeOsteoArmament, canBeVerdantWeapon, ownedWeapons, weaponEquipped, blessedArmamentRuneOptions, blessedArmamentTargets, championBlessings, classFeatures, precisionEdgeDamageDice, runeBaseName, runeName, selectedSubclass, solarWeaponTraitBudget, solarWeaponTraits, SOLAR_WEAPON_TRAITS, weaponRuneApplies, type SectionProps } from './builder'
 import type { OwnedWeapon } from './types'
 import { HANDWRAPS } from './supplemental'
 import { SearchableSelect } from './SearchableSelect'
@@ -7,7 +7,7 @@ import { championCauseTenets } from './featPrerequisites'
 import { MechanicFeatures } from './MechanicFeatures'
 import { RunesmithFeatures } from './RunesmithFeatures'
 import { WitchwarperFeatures } from './WitchwarperFeatures'
-import { abilityMod, animalRageFormChange, classDifficultyClass, conditionPenalty, dragonTransformationChange, elementalRageType, isFeatEffectActive, proficiencyBonus, signed, thrashDamage, weaponRanks, withoutBattleForm } from './builder'
+import { abilityMod, animalRageFormChange, classDifficultyClass, conditionPenalty, dragonTransformationChange, elementalRageType, isFeatEffectActive, proficiencyBonus, signed, weaponRanks, withoutBattleForm } from './builder'
 import { animalBattleForm } from './battleForms'
 import { ANIMAL_BRUTALITY_TRAITS, ANIMAL_INSTINCTS, DRAGON_FORMS, DRAGON_INSTINCTS, ELEMENTAL_INSTINCTS, type DragonInstinct, type ElementalInstinct } from './barbarian'
 import { DamageRoll } from './SpellDamage'
@@ -28,7 +28,6 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
   const target = c.blessedArmament?.weaponId ? targets.find(weapon => weapon.id === c.blessedArmament?.weaponId) : targets[0]
   const fontOptions = String(byName(entries, 'deity', c.deity)?.data.divine_font ?? '').split(/,\s*/).map(font => font.toLowerCase())
   const weapons = ownedWeapons(withoutBattleForm(c), entries)
-  const giant = isGiantInstinct(c, entries)
   const instinct = barbarianInstinct(c, entries)
   const element = c.barbarianElement && ELEMENTAL_INSTINCTS[c.barbarianElement]
   const elementalType = elementalRageType(c, entries)
@@ -152,19 +151,6 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
           </>}
         </>}
       </div>}
-      {giant && <div className="col" aria-label="Giant Instinct">
-        {weaponChoice('Giant Instinct weapon', c.giantWeaponId, weapon => canBeGiantWeapon(c, entries, weapon),
-          id => save({ giantWeaponId: id || undefined }))}
-        {c.level >= 9 && <label>Raging Resistance{' '}
-          <select aria-label="Giant Raging Resistance" value={c.giantRagingResistance ?? ''} onChange={event => {
-            const choice = (['Cold', 'Electricity', 'Fire'] as const).find(name => name === event.target.value)
-            save({ giantRagingResistance: choice })
-          }}>
-            <option value="">* Choose damage type</option>
-            {['Cold', 'Electricity', 'Fire'].map(name => <option key={name}>{name}</option>)}
-          </select>
-        </label>}
-      </div>}
       {precisionEdge && <div className="col" aria-label="Precision Edge">
         <span>Precision Edge{' '}
           {precisionEdgeDice > 0
@@ -262,26 +248,6 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
           <SourceNote source="Spirit's Wrath" note="Melee wisp rush against a target within 120 feet. Uses and increases your multiple attack penalty. On a critical hit, deal double damage and inflict frightened 1. Apply other applicable status and circumstance modifiers." />
         </span>}
       </div>}
-      {c.raging && !!activeFeatsNamed(c, 'Thrash').length && <span>
-        Thrash{' '}<DamageRoll name="Thrash" actions="Single Action"
-          damage={{ label: 'Damage', dice: 0, sides: 0, bonus: thrashDamage(c, entries), type: 'bludgeoning' }} />
-        <SourceNote source="Thrash" note={`Against an enemy you have grabbed or restrained; basic Fortitude save against ${classDifficultyClass(c, entries) ?? 'class DC'}. Uses unarmed weapon specialization and Rage damage.${activeFeatsNamed(c, 'Collateral Thrash').length ? ' Collateral Thrash also affects one enemy adjacent to the grabbed creature, with a basic Reflex save.' : ''}${activeFeatsNamed(c, 'Whirlwind Toss').length ? ' Whirlwind Toss applies Collateral Thrash to all other adjacent enemies, then throws the grabbed creature 10 feet and knocks it prone.' : ''}`} />
-      </span>}
-      {c.raging && !!activeFeatsNamed(c, 'Brutal Bully').length && <span>
-        Brutal Bully{' '}<DamageRoll name="Brutal Bully" damage={{ label: 'Damage',
-          dice: 0, sides: 0, bonus: Math.max(0, abilityMod(c.abilities.str)), type: 'bludgeoning' }} />
-        <SourceNote source="Brutal Bully" note="On a successful Disarm, Grapple, Reposition, Shove, or Trip, deal this damage to the enemy; add it to damage from a critical Trip." />
-      </span>}
-      {!!activeFeatsNamed(c, 'Impressive Landing').length && <span>
-        Impressive Landing{' '}<DamageRoll name="Impressive Landing" actions="Reaction"
-          damage={{ label: 'Damage', dice: 0, sides: 0, bonus: 5, type: 'bludgeoning' }} />
-        <SourceNote source="Impressive Landing" note="After falling at least 10 feet onto a solid surface, treat the fall as 10 feet shorter and land standing. Creatures in a 5-foot emanation take damage and are off-guard until the start of your next turn; the ground becomes difficult terrain." />
-      </span>}
-      {c.raging && !!activeFeatsNamed(c, 'Quaking Stomp').length && <span>
-        Quaking Stomp{' '}<DamageRoll name="Quaking Stomp collapse" actions="Single Action"
-          damage={{ label: 'Collapse damage', dice: 11, sides: 6, type: 'bludgeoning' }} />
-        <SourceNote source="Quaking Stomp" note={`Once per 10 minutes: create an earthquake in a 60-foot burst within 500 feet. Collapse damage requires a basic Reflex save against ${classDifficultyClass(c, entries) ?? 'class DC'}; the GM determines which structures collapse. The ground becomes difficult terrain and imposes a -2 circumstance penalty to attacks, AC, and skill checks for 1 round. Permanent 40-foot fissures require Reflex saves at the start of creatures' turns.`} />
-      </span>}
       {instinct === 'superstition' && c.level >= 9 && <label>Raging Resistance{' '}
         <select aria-label="Superstition Raging Resistance" value={c.superstitionTraditions ?? ''} disabled={!!c.raging} onChange={event => {
           const choice = (['Arcane and Occult', 'Arcane and Primal', 'Divine and Occult', 'Divine and Primal'] as const)

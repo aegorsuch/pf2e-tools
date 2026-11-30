@@ -45,6 +45,11 @@ const renderAtWitchBookRank = (c: Character, entries: ContentEntry[], rank: numb
     vi.mocked(useState).mockReturnValueOnce([value, vi.fn()])
   return render(c, entries)
 }
+const renderAtBardBookRank = (c: Character, entries: ContentEntry[], rank: number) => {
+  for (const value of ['class', c.spellcasting?.tradition ?? '', undefined, true, 'Bard', rank, undefined, '', 'all', 'both'])
+    vi.mocked(useState).mockReturnValueOnce([value, vi.fn()])
+  return render(c, entries)
+}
 const choices = (html: string, label: string) =>
   new RegExp(`<select aria-label="${label}"[^>]*>([\\s\\S]*?)</select>`).exec(html)?.[1] ?? ''
 const learnOptions = (html: string) => /<ul class="dirge-options">([\s\S]*?)<\/ul>/.exec(html)?.[1] ?? ''
@@ -174,6 +179,32 @@ it('uses the rank book editor for Wizard spells and filters its source to Arcane
   expect(html).toContain('aria-label="Learn Fear"')
   expect(learnOptions(html)).not.toContain('aria-label="Learn Magic Missile"')
   expect(html).not.toContain('aria-label="Learn Dread Aura"')
+})
+
+it('lets Impossible Polymath add only trained-tradition spells to its Bard spellbook', () => {
+  const bardClass: ContentEntry = { ...spell('Bard'), kind: 'class', data: { tradition: 'Occult', attribute: 'Charisma' } }
+  const repertoire = spell('Fear', 1, 'Occult')
+  const occult = spell('Occult Book Spell', 1, 'Occult')
+  const arcane = spell('Arcane Book Spell', 1, 'Arcane')
+  const primal = spell('Primal Book Spell', 1, 'Primal')
+  const divine = spell('Divine Book Spell', 1, 'Divine')
+  const focus = spell('Focus Spell', 1, 'Arcane', ['Focus'])
+  const c: Character = { ...base, className: 'Bard', level: 5, feats: [taken('Esoteric Polymath', 2),
+    taken('Impossible Polymath', 4)], rankOverrides: { Arcana: 1 },
+    spellcasting: { ability: 'cha', tradition: 'Occult', rank: 1, slots: {}, prepared: { '1:0': 'Fear' } },
+    spells: [{ name: repertoire.name, entryId: repertoire.id, rank: 1, cantrip: false }] }
+  const html = renderAtBardBookRank(c, [bardClass, repertoire, occult, arcane, primal, divine, focus], 1)
+  expect(html).toContain('>Bard Spellbook</h4>')
+  expect(html).toContain('aria-label="Learn Occult Book Spell"')
+  expect(html).toContain('aria-label="Learn Arcane Book Spell"')
+  expect(html).not.toContain('aria-label="Learn Primal Book Spell"')
+  expect(html).not.toContain('aria-label="Learn Divine Book Spell"')
+  expect(html).not.toContain('aria-label="Learn Focus Spell"')
+  const allSkillsTrained = renderAtBardBookRank({ ...c, rankOverrides: { Arcana: 1, Nature: 1, Religion: 1 } },
+    [bardClass, repertoire, occult, arcane, primal, divine, focus], 1)
+  expect(allSkillsTrained).toContain('aria-label="Learn Arcane Book Spell"')
+  expect(allSkillsTrained).toContain('aria-label="Learn Primal Book Spell"')
+  expect(allSkillsTrained).toContain('aria-label="Learn Divine Book Spell"')
 })
 
 it.each(['Wizard', 'Magus'])('hides already learned %s spells from book choices', className => {

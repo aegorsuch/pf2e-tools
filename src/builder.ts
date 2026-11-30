@@ -869,6 +869,7 @@ export const isGrantedSlot = (key: string) => /:g\d+$/.test(key) || key.startsWi
   || key.startsWith('skill:1:mechanic-ingenuity:')
   || key.startsWith('archetype:1:eldritch-trickster:') || key.startsWith('general:1:officer-education:')
   || key.startsWith('general:1:social-chameleon:') || key.startsWith('ancestry:1:social-chameleon:')
+  || key.startsWith('general:1:cultural-adaptability:') || key.startsWith('ancestry:1:cultural-adaptability:')
   || key.startsWith('ancestry:1:scion-of-many-planes:')
   || key === 'ancestry:1:in-another-life' || key === 'ancestry:1:elders-deeds'
   || key === 'general:1:direwolf-bonded' || key === 'skill:1:scholar' || key.startsWith('skill:1:background:')
@@ -1086,17 +1087,19 @@ export function plannedSlots(c: Character, entries: ContentEntry[] = []): Planne
       }
     }
   }
-  let unslottedChameleon = 0
-  for (const feat of activeFeatsNamed(c, 'Social Chameleon')) {
-    const identity = feat.slot ?? `unslotted-${unslottedChameleon++}`
-    const level = featTakenLevel(feat)
-    const generalKey = `general:1:social-chameleon:${identity}`
-    const adopted = c.feats.find(feat => feat.slot === generalKey && feat.name === 'Adopted Ancestry')
-    for (const category of ['general', 'ancestry'] as const) {
-      const group = `${category}:${level}`
-      if (!groupOrder.has(group)) groupOrder.set(group, groupOrder.size)
-      slots.push({ key: `${category}:1:social-chameleon:${identity}`, category, level, maxFeatLevel: 1,
-        grantedBy: 'Social Chameleon', ...(category === 'ancestry' ? { grantedAncestry: adopted?.choice } : {}) })
+  for (const [name, slug] of [['Social Chameleon', 'social-chameleon'], ['Cultural Adaptability', 'cultural-adaptability']] as const) {
+    let unslotted = 0
+    for (const feat of activeFeatsNamed(c, name)) {
+      const identity = feat.slot ?? `unslotted-${unslotted++}`
+      const level = featTakenLevel(feat)
+      const generalKey = `general:1:${slug}:${identity}`
+      const adopted = c.feats.find(feat => feat.slot === generalKey && feat.name === 'Adopted Ancestry')
+      for (const category of ['general', 'ancestry'] as const) {
+        const group = `${category}:${level}`
+        if (!groupOrder.has(group)) groupOrder.set(group, groupOrder.size)
+        slots.push({ key: `${category}:1:${slug}:${identity}`, category, level, maxFeatLevel: 1,
+          grantedBy: name, ...(category === 'ancestry' ? { grantedAncestry: adopted?.choice } : {}) })
+      }
     }
   }
   if (c.systems.includes('sf2e')) for (const feat of activeFeatsNamed(c, 'Adopted Overlords')) {
@@ -1196,7 +1199,7 @@ export function plannedSlots(c: Character, entries: ContentEntry[] = []): Planne
   }
   const visible = slots.filter((slot) => !c.dismissedFeatSlots?.includes(slot.key) || slot.key === 'skill:4:0' || homebrewDedication(slot.key) || !!slot.grantedFeat || !!slot.redundantFeat
     || slot.grantedBy === 'Eldritch Trickster' || slot.grantedBy === 'Order Explorer'
-    || slot.grantedBy === "Officer's Education" || slot.grantedBy === "Mechanic's Ingenuity" || slot.grantedBy === 'Social Chameleon'
+    || slot.grantedBy === "Officer's Education" || slot.grantedBy === "Mechanic's Ingenuity" || ['Social Chameleon', 'Cultural Adaptability'].includes(slot.grantedBy ?? '')
     || slot.grantedBy === 'Natural Performer' || slot.grantedBy === 'Pitborn' || slot.grantedBy === 'Scion of Many Planes' || slot.grantedBy === 'In Another Life' || slot.grantedBy === "Operative's Specialization"
     || slot.grantedBy === 'Versatile Operative' || slot.grantedBy === 'Versatile Thesis' || slot.grantedBy === 'Sniper' || slot.grantedBy === 'Cyberborn Test-Subject' || !!slot.grantedAncestry)
   for (const slot of slots) {
@@ -2147,7 +2150,7 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
           ? investigatorLessonSkills.some(skill => /(?:^|\s)Lore$/i.test(skill))
           : investigatorLessonSkills.some(skill => matchesSkill(e, skill, featByName(entries)))))
       && (slot.grantedBy !== 'Sniper' || ['keep them in your sights', 'scope sight'].includes(e.name.toLowerCase()))
-      && (slot.grantedBy !== 'Social Chameleon' || (slot.category === 'general'
+      && (!['Social Chameleon', 'Cultural Adaptability'].includes(slot.grantedBy ?? '') || (slot.category === 'general'
         ? e.name === 'Adopted Ancestry'
         : !!slot.grantedAncestry && e.level === 1 && traits.has(slot.grantedAncestry.toLowerCase()) && !featRarity(e)))
       && (slot.grantedBy !== 'In Another Life' || !taken.has(e.name))
@@ -3296,9 +3299,9 @@ export function bardRepertoire(c: Character) {
   const rows: Record<number, number> = { ...bardSpellSlots(c) }
   const extras: { key: string; rank: number; spell: string; source: string }[] = []
   if (c.level < 1) return { rows, extras }
-  if (activeFeatsNamed(c, 'Deep Lore').length)
-    for (let rank = 1; rank <= Math.min(9, Math.ceil(c.level / 2)); rank++) rows[rank]++
   if (c.level >= 19) rows[10] = 2
+  if (activeFeatsNamed(c, 'Deep Lore').length)
+    for (let rank = 1; rank <= Math.min(10, Math.ceil(c.level / 2)); rank++) rows[rank]++
   if (activeFeatsNamed(c, 'Faceless Trickster').length) {
     extras.push({ key: 'faceless-trickster-pest-form', rank: 1, spell: 'Pest Form', source: 'Faceless Trickster' },
       { key: 'faceless-trickster-animal-form', rank: 2, spell: 'Animal Form', source: 'Faceless Trickster' })
@@ -4905,13 +4908,14 @@ export const orderMagicOptions = (c: Character, exceptIndex = -1) => {
 const spellNameCache = new WeakMap<ContentEntry[], Map<string, string>>()
 export const spellName = (entries: ContentEntry[], name: string) => {
   if (name.toLowerCase() === 'goodberry') name = 'Cornucopia'
+  const key = (value: string) => value.toLowerCase().replace(/[‘’]/g, "'")
   let map = spellNameCache.get(entries)
   if (!map) {
     map = new Map()
-    for (const e of entries) if (e.kind === 'spell') map.set(e.name.toLowerCase(), e.name)
+    for (const e of entries) if (e.kind === 'spell') map.set(key(e.name), e.name)
     spellNameCache.set(entries, map)
   }
-  return map.get(name.toLowerCase()) ?? name.replace(/\b\w/g, (m) => m.toUpperCase()).replace(/'S\b/g, "'s")
+  return map.get(key(name)) ?? name.replace(/\b\w/g, (m) => m.toUpperCase()).replace(/(['’])S\b/g, '$1s')
 }
 
 // Focus spells from the druid's order, Order Magic and feats that grant one; plus the resulting Focus Points
@@ -9420,8 +9424,19 @@ export function canBeGiantWeapon(c: Character, entries: ContentEntry[], weapon: 
     && !entry.traits.some(trait => /^free[- ]hand$/i.test(trait.trim()))
 }
 
+export function giantWeaponOptions(c: Character, entries: ContentEntry[]) {
+  return ownedWeapons(withoutBattleForm(c), entries)
+    .filter(weapon => canBeGiantWeapon(c, entries, weapon) && weaponEquipped(c, entries, weapon))
+}
+
+export function selectedGiantWeaponId(c: Character, entries: ContentEntry[]) {
+  if (c.giantWeaponId) return c.giantWeaponId
+  const options = giantWeaponOptions(c, entries)
+  return options.length === 1 ? options[0].id : undefined
+}
+
 export const isGiantWeapon = (c: Character, entries: ContentEntry[], weapon: OwnedWeapon) =>
-  c.giantWeaponId === weapon.id && canBeGiantWeapon(c, entries, weapon)
+  canBeGiantWeapon(c, entries, weapon) && selectedGiantWeaponId(c, entries) === weapon.id
 
 const countsAsGiantWeapon = (c: Character, entries: ContentEntry[], weapon: OwnedWeapon) =>
   isGiantWeapon(c, entries, weapon) || isGiantInstinct(c, entries)

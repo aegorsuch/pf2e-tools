@@ -331,6 +331,18 @@ it("rolls Songbird's Call piercing damage, heightened every two ranks", () => {
   }
 })
 
+it('rolls Soothing Ballad healing at its heightened rank', () => {
+  expect(spellDamage('Soothing Ballad', 6)).toEqual([])
+  expect(spellDamage('Soothing Ballad', 7)).toEqual([{ label: 'Healing', dice: 7, sides: 8, type: 'HP' }])
+  expect(spellDamage('Soothing Ballad', 10)).toEqual([{ label: 'Healing', dice: 10, sides: 8, type: 'HP' }])
+})
+
+it('rolls Song of the Fallen damage for an undead creature that succeeds', () => {
+  expect(spellDamage('Song of the Fallen', 9)).toEqual([])
+  expect(spellDamage('Song of the Fallen', 10))
+    .toEqual([{ label: 'Success damage', dice: 10, sides: 6, type: 'positive' }])
+})
+
 it('rolls Theatrical Throwdown mental damage heightened by rank', () => {
   expect(spellDamage('Theatrical Throwdown', 4)).toEqual([])
   expect(spellDamage('Theatrical Throwdown', 5)).toEqual([{ label: 'Damage', dice: 4, sides: 6, type: 'mental' }])

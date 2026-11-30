@@ -306,6 +306,7 @@ export function companionStats(c: Character, entries: ContentEntry[], type: stri
   const trainer = firstCompanion && has('Animal Trainer Dedication')
   const trainedMature = trainer && has('Mature Trained Companion')
   const splendid = trainer && has('Splendid Companion')
+  const chorusCompanion = firstCompanion && has('Chorus Companion') && traits.includes('Animal')
   // Animal Trainer swaps the type's skill for Performance and trades some advancement for Performance ranks
   for (const s of trainer ? ['Performance'] : typeSkills) rank[s] = 1
   const trainedChoice = trainedMature ? c.feats.find(feat => feat.name === 'Mature Trained Companion')?.choice : undefined
@@ -321,6 +322,7 @@ export function companionStats(c: Character, entries: ContentEntry[], type: stri
     for (const k of s.bump ?? []) rank[k] = bumpRank(rank[k] ?? 0)
     for (const [k, v] of Object.entries(s.set ?? {})) rank[k] = Math.max(rank[k] ?? 0, v)
   }
+  if (chorusCompanion) rank.Performance = Math.max(rank.Performance ?? 0, rank.Performance ? 2 : 1)
   const stealthyCompanion = has('Stealthy Companion')
   if (stealthyCompanion && specializations.includes('Ambusher')) rank.Stealth = rank.Stealth >= 3 ? 4 : 3
 

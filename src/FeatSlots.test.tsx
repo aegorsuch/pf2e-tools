@@ -1020,14 +1020,17 @@ it("keeps Officer's Education general slots tied to their source feats", () => {
   expect(plannedSlots(c).filter(slot => slot.grantedBy === education.name).map(slot => slot.level)).toEqual([12])
 })
 
-it('persists Social Chameleon choices in normal feat sections and clears dependent grants', () => {
-  const chameleon: ContentEntry = { id: 'chameleon', name: 'Social Chameleon', kind: 'feat', source: 'official',
-    systems: ['sf2e'], level: 5, traits: ['Human'], description: '', data: {}, effects: [], updatedAt: 0 }
+it.each([
+  { name: 'Social Chameleon', slug: 'social-chameleon', system: 'sf2e' as const, ancestry: 'Human' },
+  { name: 'Cultural Adaptability', slug: 'cultural-adaptability', system: 'pf2e' as const, ancestry: 'Halfling' },
+])('persists $name choices in feat sections and clears dependent grants', ({ name, slug, system, ancestry }) => {
+  const chameleon: ContentEntry = { id: 'chameleon', name, kind: 'feat', source: 'official',
+    systems: [system], level: 5, traits: [ancestry], description: '', data: {}, effects: [], updatedAt: 0 }
   const adopted: ContentEntry = { ...chameleon, id: 'adopted', name: 'Adopted Ancestry', level: 1, traits: ['General'] }
   const elf: ContentEntry = { ...chameleon, id: 'elf', kind: 'ancestry', name: 'Elf', level: 1, traits: [] }
   const elfFeat: ContentEntry = { ...chameleon, id: 'elf-feat', name: 'Elf Training', level: 1, traits: ['Elf'] }
   const entries = [chameleon, adopted, elf, elfFeat]
-  let c: Character = { ...emptyRanger(), ancestry: 'Human', systems: ['sf2e'], level: 5,
+  let c: Character = { ...emptyRanger(), ancestry, systems: [system], level: 5,
     feats: [{ name: chameleon.name, type: 'Ancestry Feat', level: 5, slot: 'ancestry:5:0' }] }
   const tree = (categories: ('ancestry' | 'general' | 'skill')[]) => FeatSlots({ c, entries, categories,
     save: patch => { c = { ...c, ...patch } } })
@@ -1036,13 +1039,13 @@ it('persists Social Chameleon choices in normal feat sections and clears depende
   expect(renderToStaticMarkup(tree(['skill']))).not.toContain('Social Chameleon')
   findSelect(tree(['general']), 'L05 General feat')!({ target: { value: JSON.stringify(['Adopted Ancestry', 'Elf']) } })
   expect(c.feats.find(feat => feat.name === adopted.name)).toMatchObject({
-    type: 'General Feat', choice: 'Elf', takenLevel: 5, slot: 'general:1:social-chameleon:ancestry:5:0',
+    type: 'General Feat', choice: 'Elf', takenLevel: 5, slot: `general:1:${slug}:ancestry:5:0`,
   })
 
   expect(renderToStaticMarkup(tree(['ancestry']))).not.toContain('Social Chameleon: common level-1 Elf feat.')
   findSelect(tree(['ancestry']), 'L05 Ancestry feat')!({ target: { value: elfFeat.name } })
   expect(c.feats.find(feat => feat.name === elfFeat.name)).toMatchObject({
-    type: 'Ancestry Feat', takenLevel: 5, slot: 'ancestry:1:social-chameleon:ancestry:5:0',
+    type: 'Ancestry Feat', takenLevel: 5, slot: `ancestry:1:${slug}:ancestry:5:0`,
   })
   c = JSON.parse(JSON.stringify(c)) as Character
   expect(renderToStaticMarkup(tree(['general']))).toContain('Adopted Ancestry (Elf)')

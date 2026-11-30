@@ -557,6 +557,25 @@ describe('animal companions', () => {
     expect(featChoiceOptions('Splendid Companion', c, [], 'archetype:12:0')).toEqual(['Nimble', 'Savage'])
   })
 
+  it('grants Chorus Companion Performance training without lowering existing proficiency', () => {
+    const hound = entry('companion', 'Hound', { ...bear.data, skill: 'Survival' }, 1, ['Animal', 'Minion'])
+    const construct = entry('companion', 'Construct Companion', { ...bear.data, skill: 'Survival' }, 1, ['Construct', 'Minion'])
+    const chorus = { ...feat('Chorus Companion'), level: 12 }
+    const character = (feats: Character['feats'], type = 'Hound') => ({
+      ...base, level: 12, companions: [{ id: 'c1', type, name: '' }], feats,
+    })
+    const rank = (c: Character, companion: ContentEntry) =>
+      companionStats(c, [companion], companion.name, companionAdvancement(c), 'c1')?.skills
+        .find(skill => skill.name === 'Performance')?.rank
+
+    expect(rank(character([chorus]), hound)).toBe(1)
+    expect(rank(character([chorus, feat('Animal Trainer Dedication')]), hound)).toBe(2)
+    expect(rank(character([chorus, feat('Animal Trainer Dedication'), feat('Mature Trained Companion')]), hound)).toBe(2)
+    expect(rank(character([chorus, feat('Animal Trainer Dedication'), feat('Mature Trained Companion'), feat('Splendid Companion')]), hound)).toBe(3)
+    expect(rank(character([{ ...chorus, level: 14 }]), hound)).toBeUndefined()
+    expect(rank(character([chorus]), construct)).toBeUndefined()
+  })
+
   it('renames Horseshoes for companions that are not equines', () => {
     expect(companionItemName('Wolf', 'Alacritous Horseshoes (Greater)')).toBe('Alacritous Paw Guards (Greater)')
     expect(companionItemName('Horse', 'Horseshoes of Speed')).toBe('Horseshoes of Speed')

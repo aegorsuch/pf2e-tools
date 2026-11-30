@@ -460,6 +460,7 @@ export interface Character {
     spentSlots?: string[]
     repertoire?: Record<string, string>
     signatureSpells?: Record<string, string>
+    dailyPolymathSpell?: string
     apparitionRepertoire?: string[]
     apparitionSlots?: Record<string, string>
     apparitionSpentSlots?: string[]

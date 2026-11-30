@@ -124,13 +124,14 @@ export function refocusRecovery(c: Character, entries: ContentEntry[], capacity:
   return Math.min(capacity, recovery)
 }
 
+const normalizeSpellName = (name: string) => name.toLowerCase().replace(/[‘’]/g, "'")
 const spellAlias = (name: string) => name.toLowerCase() === 'pass without trace' ? 'vanishing tracks'
   : name.toLowerCase() === 'goodberry' ? 'cornucopia'
     : name.toLowerCase() === 'phantom steed' ? 'marvelous mount'
       : name.toLowerCase() === 'sure strike' ? 'true strike'
         : name.toLowerCase() === 'true strike' ? 'sure strike' : name.toLowerCase()
-const matchesSpell = (spell: ContentEntry, name: string) => spell.name.toLowerCase() === name.toLowerCase()
-  || spell.name.toLowerCase() === spellAlias(name)
+const matchesSpell = (spell: ContentEntry, name: string) => normalizeSpellName(spell.name) === normalizeSpellName(name)
+  || normalizeSpellName(spell.name) === normalizeSpellName(spellAlias(name))
 
 export function activeCaypinAlly(c: Character) {
   return !!c.creatureAllyActive && c.systems.includes('sf2e') && c.ancestry === 'Vesk'
@@ -174,7 +175,7 @@ function spellIndex(entries: ContentEntry[]) {
     const spells = entries.filter(entry => entry.kind === 'spell' && !entry.deleted)
     const named = new Map<string, ContentEntry[]>()
     for (const spell of spells) {
-      const name = spell.name.toLowerCase()
+      const name = normalizeSpellName(spell.name)
       const variants = named.get(name) ?? []
       variants.push(spell)
       named.set(name, variants)
@@ -187,8 +188,8 @@ function spellIndex(entries: ContentEntry[]) {
 
 function matchingSpells(entries: ContentEntry[], name: string) {
   const named = spellIndex(entries).named
-  const normalized = name.toLowerCase()
-  const alias = spellAlias(name)
+  const normalized = normalizeSpellName(name)
+  const alias = normalizeSpellName(spellAlias(name))
   const exact = named.get(normalized) ?? []
   return alias === normalized ? exact : [...exact, ...(named.get(alias) ?? [])]
 }

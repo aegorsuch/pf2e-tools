@@ -848,7 +848,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
               </label>}
             </Fragment>
           })}
-          {klass && <Info label={klass.name}>{detail(klass)}</Info>}
+          {klass && c.className !== 'Barbarian' && <Info label={klass.name}>{detail(klass)}</Info>}
           {!c.boosts && (() => {
             const choices = boostSlots(c, entries).find(slot => slot.key === 'class')?.options
             return choices && <label>Class key attribute <select aria-label="Class key attribute"

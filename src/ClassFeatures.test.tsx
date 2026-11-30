@@ -4,8 +4,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
 import { ClassFeatures } from './ClassFeatures'
 import type { Character, ContentEntry } from './types'
-import { effectiveWeapon, syncClassArchetypeDedication, warriorLegendWeakness } from './builder'
+import { effectiveWeapon, selectedGiantWeaponId, syncClassArchetypeDedication, warriorLegendWeakness } from './builder'
 import { DamageRoll } from './SpellDamage'
+import { RageToggle } from './SkillsSection'
+import { EntryDescription } from './EntryDescription'
 
 function findControl(node: ReactNode, label: string): { value?: string; onChange?: (event: { target: { value: string } }) => void } | undefined {
   for (const child of Children.toArray(node)) {
@@ -134,11 +136,20 @@ it('selects one equipped Giant weapon by id and retains it when stowed or changi
   let c: Character = { id: 'c', systems: ['pf2e'], name: 'Amiri', className: 'Barbarian', subclass: 'Giant Instinct', level: 10,
     abilities: { str: 18, dex: 14, con: 18, int: 10, wis: 10, cha: 10 }, feats: [], equipment: [], lores: [], languages: [], entryIds: [],
     weapons: [weapon, { ...weapon, id: 'second', stowed: true }], extraSlots: [], updatedAt: 0 }
-  const tree = () => ClassFeatures({ c, entries: [sword], save: patch => { c = { ...c, ...patch } } })
+  const tree = () => {
+    const rage = RageToggle({ c, entries: [sword], save: patch => { c = { ...c, ...patch } } })
+    if (!rage) return null
+    const description = Children.toArray(rage.props.children).find(child => isValidElement(child) && child.type === EntryDescription)
+    return isValidElement<{ dialogContent?: ReactNode }>(description) ? description.props.dialogContent : null
+  }
   const before = JSON.stringify(c.weapons)
+  expect(findControl(ClassFeatures({ c, entries: [sword], save: () => {} }), 'Giant Instinct weapon')).toBeUndefined()
+  expect(findControl(ClassFeatures({ c, entries: [sword], save: () => {} }), 'Giant Raging Resistance')).toBeUndefined()
   const markup = renderToStaticMarkup(tree())
   expect(markup).toContain('value="first"')
   expect(markup).not.toContain('value="second"')
+  expect(findControl(tree(), 'Giant Instinct weapon')?.value).toBe('first')
+  expect(effectiveWeapon(c, [sword], weapon)).toMatchObject({ size: 'Large', material: 'Orichalcum' })
   findControl(tree(), 'Giant Instinct weapon')!.onChange!({ target: { value: 'second' } })
   expect(c.giantWeaponId).toBeUndefined()
   findControl(tree(), 'Giant Instinct weapon')!.onChange!({ target: { value: 'first' } })
@@ -157,6 +168,22 @@ it('selects one equipped Giant weapon by id and retains it when stowed or changi
   c = { ...c, className: 'Barbarian', level: 8 }
   expect(findControl(tree(), 'Giant Raging Resistance')).toBeUndefined()
   expect(c.giantRagingResistance).toBe('Fire')
+})
+
+it('defaults Giant weapon only when exactly one eligible weapon is equipped', () => {
+  const sword: ContentEntry = { id: 'sword', name: 'Sword', kind: 'weapon', systems: ['pf2e'], source: 'official',
+    level: 0, traits: [], description: '', data: { weapon_category: 'Martial', hands: 1 }, effects: [], updatedAt: 1 }
+  const freeHand = { ...sword, id: 'gauntlet', name: 'Gauntlet', traits: ['Free-Hand'] }
+  const weapon = { id: 'first', name: sword.name, potency: 0, striking: 0, runes: [] }
+  const c: Character = { id: 'c', systems: ['pf2e'], name: 'Test', className: 'Barbarian', subclass: 'Giant', level: 1,
+    abilities: { str: 18, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [], equipment: [], lores: [], languages: [],
+    entryIds: [], extraSlots: [], updatedAt: 0, weapons: [weapon, { ...weapon, id: 'free', name: freeHand.name },
+      { ...weapon, id: 'stowed', stowed: true }] }
+  const entries = [sword, freeHand]
+  expect(selectedGiantWeaponId(c, entries)).toBe('first')
+  expect(selectedGiantWeaponId({ ...c, weapons: c.weapons!.map(item => ({ ...item, stowed: true })) }, entries)).toBeUndefined()
+  expect(selectedGiantWeaponId({ ...c, weapons: [...c.weapons!, { ...weapon, id: 'second' }] }, entries)).toBeUndefined()
+  expect(selectedGiantWeaponId({ ...c, giantWeaponId: 'stowed' }, entries)).toBe('stowed')
 })
 
 it('moves Verdant choice to Class Features without losing saved enhancements or hidden weapons', () => {

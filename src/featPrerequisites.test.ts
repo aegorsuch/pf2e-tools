@@ -53,6 +53,50 @@ it('automatically checks Hardware Expansion for the Technomancer Overclock class
   expect(featPrerequisiteChecker(technomancer, entries)(hardwareExpansion)).toEqual({ missing: [], manual: [] })
 })
 
+it('checks Discordant Voice against Courageous Anthem, including the Bard class grant', () => {
+  const voice = entry('feat', 'Discordant Voice', { prerequisite: '_Courageous Anthem_' }, 18, ['Bard'])
+  const bard = { ...base, className: 'Bard', level: 18 }
+  expect(featPrerequisiteChecker(bard, [voice])(voice)).toEqual({ missing: [], manual: [] })
+  expect(featPrerequisiteChecker({ ...bard, className: 'Fighter' }, [voice])(voice).missing).toEqual(['_Courageous Anthem_'])
+  const learned: Character = { ...bard, className: 'Fighter', spells: [{ name: 'Courageous Anthem', rank: 1, cantrip: true }] }
+  expect(featPrerequisiteChecker(learned, [voice])(voice)).toEqual({ missing: [], manual: [] })
+})
+
+it('checks Chorus Companion for a Zoophonia muse and an effectively mature animal companion', () => {
+  const chorus = entry('feat', 'Chorus Companion', {
+    prerequisite: 'Zoophonia muse; mature animal companion',
+  }, 12, ['Bard'])
+  const zoophonia = entry('subclass', 'Zoophonia', { class: 'Bard' })
+  const mature = entry('feat', 'Mature Animal Companion (Druid)')
+  const beastmasterMature = entry('feat', 'Mature Beastmaster Companion')
+  const trainedMature = entry('feat', 'Mature Trained Companion')
+  const advanced = entry('feat', 'Incredible Companion (Druid)')
+  const construct = entry('companion', 'Construct Companion', {}, 1, ['Construct', 'Minion'])
+  const horse = entry('companion', 'Horse', {}, 1, ['Animal', 'Minion'])
+  const data = [chorus, zoophonia, mature, beastmasterMature, trainedMature, advanced, construct, horse]
+  const bard: Character = { ...base, level: 12, className: 'Bard', subclass: 'Zoophonia',
+    companions: [{ id: 'horse', type: 'Horse', name: '' }], feats: [selected(mature.name, 4)] }
+  const checkChorus = (c: Character, level = 12) => featPrerequisiteChecker(c, data, level)(chorus)
+
+  expect(checkChorus(bard)).toEqual({ missing: [], manual: [] })
+  expect(checkChorus({ ...bard, subclass: 'Maestro' }).missing).toContain('Zoophonia muse')
+  expect(checkChorus({ ...bard, feats: [] }).missing).toContain('mature animal companion')
+  expect(checkChorus({ ...bard, feats: [selected(mature.name, 14)] }).missing).toContain('mature animal companion')
+  expect(checkChorus({ ...bard, companions: undefined }).missing).toContain('mature animal companion')
+  expect(checkChorus({ ...bard, companions: [{ id: 'construct', type: construct.name, name: '' }] })
+    .missing).toContain('mature animal companion')
+  expect(checkChorus({ ...bard, feats: [selected(beastmasterMature.name, 4)] }).missing).toEqual([])
+  expect(checkChorus({ ...bard, feats: [selected(trainedMature.name, 4)] }).missing).toEqual([])
+  expect(checkChorus({ ...bard, feats: [selected(advanced.name, 8)] }).missing).toEqual([])
+  expect(checkChorus({ ...bard, className: 'Druid' }).missing).toContain('Zoophonia muse')
+
+  const additionalMuse = { ...bard, subclass: 'Maestro',
+    feats: [selected(mature.name, 4), { ...selected('Multifarious Muse', 2), choice: 'Zoophonia' }] }
+  expect(checkChorus(additionalMuse)).toEqual({ missing: [], manual: [] })
+  expect(checkChorus({ ...additionalMuse, feats: [selected(mature.name, 4),
+    { ...selected('Multifarious Muse', 14), choice: 'Zoophonia' }] }).missing).toContain('Zoophonia muse')
+})
+
 it('checks Small or smaller prerequisites from the character size', () => {
   const ancestry = entry('ancestry', 'Test Ancestry', { size: 'Small' })
   const c = { ...base, ancestry: ancestry.name }

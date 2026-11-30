@@ -1,5 +1,5 @@
 import type { Character, ContentEntry } from './types'
-import { ancestralUnarmedFeatNames } from './featChoices'
+import { ancestralUnarmedFeatNames, companionProgressionStage } from './featChoices'
 import { ethnicityKey } from './featAccess'
 import { WITCHWARPER_PARADOXES } from './witchwarper'
 import { getSettings } from './settings'
@@ -540,6 +540,10 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
     }
     const devotionSpell = /^devotion spell\s*\((.+)\)$/.exec(name)
     const spell = (devotionSpell?.[1] ?? name).replace(/^[_*]+|[_*]+$/g, '')
+    if (trail.has('discordant voice') && ['courageous anthem', 'inspire courage'].includes(spell)) {
+      return resultFor(facts.className === 'Bard' && level >= 1
+        || !!facts.knowsSpell?.('Courageous Anthem') || !!facts.knowsSpell?.('Inspire Courage'), text)
+    }
     if (facts.className === 'Champion' && ['lay on hands', 'touch of the void', 'shields of the spirit'].includes(spell)) {
       return resultFor(!!facts.devotionSpells?.some(value => key(value) === spell), text)
     }
@@ -549,6 +553,16 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
       || trail.has('instinctive support') && facts.feats.some(feat =>
         ['faithful steed', 'animal trainer dedication', 'beastmaster dedication'].includes(key(feat.name)))
       || facts.features.some(feature => ['animal companion', 'an animal companion'].includes(key(feature))), text)
+    if (name === 'mature animal companion') {
+      const hasAnimalCompanion = !!facts.companionTypes?.some(type => entries.some(entry =>
+        !entry.deleted && entry.kind === 'companion' && key(entry.name) === key(type)
+        && entry.traits.some(trait => key(trait) === 'animal')))
+      const hasMatureCompanion = facts.feats.some(feat => {
+        const stage = companionProgressionStage(feat.name)
+        return stage === 'mature' || stage === 'advanced'
+      })
+      return resultFor(hasAnimalCompanion && hasMatureCompanion, text)
+    }
     if (name === 'horse animal companion') return resultFor(!!facts.companionTypes?.some(type => key(type) === 'horse'), text)
     if (name === 'warden spells') return resultFor(!!facts.wardenSpells?.length, text)
     const wardenSpell = /^(.+?) warden spell$/.exec(name)

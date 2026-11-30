@@ -2,7 +2,7 @@ import { EntryDescription } from './EntryDescription'
 import { apparitionLimit, attunedApparitions, primaryApparition, type Apparition } from './apparitions'
 import { confirmRemoval } from './confirmRemoval'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { ABILITIES, ABILITY_LABEL, abilityMod, activeAnimalFeatures, activeBattleForm, activeFeatsNamed, activeUntamedShiftEffects, boneShieldActive, boneShieldChange, canopyCrawlerAffects, canopyCrawlerTarget, championDevotionOptions, classSpellcasting, companionSpellTarget, focusSpells, investigatorMethodologies, isMagicHideActive, isSpellActive, knowsSpell, magicHideChange, proficiencyBonus, protectCompanionTarget, protectCompanionTargets, rogueRackets, signed, spellActiveChange, spellRemovalChange, untamedShiftChoices, type SectionProps } from './builder'
+import { ABILITIES, ABILITY_LABEL, abilityMod, activeAnimalFeatures, activeBattleForm, activeFeatsNamed, activeUntamedShiftEffects, boneShieldActive, boneShieldChange, canopyCrawlerAffects, canopyCrawlerTarget, championDevotionOptions, classSpellcasting, companionSpellTarget, focusSpells, investigatorMethodologies, isMagicHideActive, isSpellActive, knowsSpell, magicHideChange, proficiencyBonus, protectCompanionTarget, protectCompanionTargets, ranksAt, rogueRackets, signed, spellActiveChange, spellRemovalChange, untamedShiftChoices, type SectionProps } from './builder'
 import { ANIMAL_FEATURES, PERSISTENT_SPELLS } from './supplemental'
 import type { Character, ContentEntry } from './types'
 import { featTakenLevel, grantedWardenSpells, selectedFeatEntry, spellWardenLabel } from './featChoices'
@@ -38,12 +38,30 @@ import { matchesGearSystem, type GearSystem } from './gearSystem'
 import { FORCE_FIELD_PGA_RESISTANCE_TYPES, TECHNOMANCER_LANGUAGE_RULES } from './technomancer'
 
 const RANK_NAMES = ['Untrained', 'Trained', 'Expert', 'Master', 'Legendary']
-const AUTOMATED_SPELL_EFFECTS = ['Athletic Rush', 'Bless', 'Bonding Charge', 'Cairn Form', 'Eat Fire', 'Enduring Might', 'Fly', 'Force-FieldPGA', 'Gravity Weapon', 'Imitate Fauna', 'Keen Smell', 'Magnetic Tuning', 'Magic Hide', 'Mountain Resilience', 'Mystic Armor', 'Oaken Resilience', 'Rallying Anthem', 'Repair Protocols', 'Resist Energy', 'Skyfire Wings', 'Stormwind Flight', 'Supercharge Armor', 'Summon Celestial', 'Tailwind', 'Triple Time']
+const AUTOMATED_SPELL_EFFECTS = ['Athletic Rush', 'Bless', 'Bonding Charge', 'Cairn Form', 'Eat Fire', 'Enduring Might', 'Fly', 'Force-FieldPGA', 'Gravity Weapon', 'Imitate Fauna', 'Keen Smell', 'Magnetic Tuning', 'Magic Hide', 'Mountain Resilience', 'Mystic Armor', 'Oaken Resilience', 'Rallying Anthem', 'Repair Protocols', 'Resist Energy', "Silver's Refrain", 'Skyfire Wings', 'Stormwind Flight', 'Supercharge Armor', 'Summon Celestial', 'Tailwind', 'Triple Time']
 const STATUS_TRACKED_SPELL_EFFECTS = [...AUTOMATED_SPELL_EFFECTS, 'Animal Feature', 'Canopy Crawler', 'Heroism', 'Marvelous Mount', 'Speak with Plants', 'Warning Stripes']
 const SLOT_INCREASE_FEATS = ['Cantrip Expansion', 'Arcane Breadth', 'Divine Breadth', 'Perfect Encore', 'Deep Lore',
   'Faceless Trickster', "Archwizard's Might", 'Bloodline Perfection', 'Maker of Miracles', 'Mind over Matter',
   'Mortem Ultimatum', 'Oracular Providence', 'Patron\'s Truth', 'Quantum Research', "Hierophant's Power",
   'Cache Caster', 'Root Access', 'Loaner Spell']
+const ESOTERIC_POLYMATH_BOOK_SLOT = 'esoteric-polymath'
+
+function bardPolymathTraditions(c: Character, entries: ContentEntry[]) {
+  const esoteric = activeFeatsNamed(c, 'Esoteric Polymath').length > 0
+    || activeFeatsNamed(c, 'Impossible Polymath').length > 0
+  if (c.className !== 'Bard' || !c.systems.includes('pf2e') || !esoteric) return []
+  const traditions = new Set(['occult'])
+  if (activeFeatsNamed(c, 'Impossible Polymath').length) {
+    const skills = ranksAt(c, entries)
+    if ((skills.Arcana ?? 0) > 0) traditions.add('arcane')
+    if ((skills.Nature ?? 0) > 0) traditions.add('primal')
+    if ((skills.Religion ?? 0) > 0) traditions.add('divine')
+  }
+  return [...traditions]
+}
+
+const isEsotericPolymathBookSpell = (spell: NonNullable<Character['spells']>[number]) =>
+  spell.bookSlot === ESOTERIC_POLYMATH_BOOK_SLOT
 
 const spellSlotCount = (selected: number, total: number) => `${String(selected).padStart(String(total).length, '0')}/${total}`
 
@@ -972,6 +990,16 @@ export function ActiveSpellActions({ name, entry, rank, actions: actionOverride,
   </>
 }
 
+function SilverRefrainCounteract({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
+  const dc = spellDifficultyClass(c, entries)
+  return <div>
+    <span>Counteract rank {Math.ceil(c.level / 2)}</span>{' '}
+    {dc === undefined ? <span role="status">Spellcasting modifier unavailable.</span>
+      : <DamageRoll name="Silver's Refrain" damage={{ label: 'Counteract', dice: 1, sides: 20, bonus: dc - 10, type: '' }}
+        disabled={!isSpellActive(c, entries, "Silver's Refrain")} toggleResult />}
+  </div>
+}
+
 function SummonAnimalStatus({ c, save, entry, name, specialAlly }: Pick<SectionProps, 'c' | 'save'> & {
   entry?: ContentEntry; name: ReactNode; specialAlly: boolean
 }) {
@@ -1568,7 +1596,9 @@ export function automatedSpellStatusControls({ c, entries, save }: SectionProps)
       </label>}
       {name === 'Animal Feature'
         ? <> <SpellEffectActions c={c} entries={entries} save={save} entry={entry} name="Animal Feature" rank={Math.ceil(c.level / 2)} /></>
-        : actions && <> <ActiveSpellActions name={name} entry={entry} actions={actions}>{toggle}</ActiveSpellActions></>}
+        : actions && <> <ActiveSpellActions name={name} entry={entry} actions={actions}>{toggle}
+          {name === "Silver's Refrain" && <SilverRefrainCounteract c={c} entries={entries} />}
+        </ActiveSpellActions></>}
     </>
   }
   const controls = STATUS_TRACKED_SPELL_EFFECTS.filter(name => names.has(name)
@@ -1947,7 +1977,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
   const [tradition, setTradition] = useState(c.spellcasting?.tradition ?? '')
   const [preparedSlot, setPreparedSlot] = useState<string>()
   const [bookOpen, setBookOpen] = useState(false)
-  const [bookSource, setBookSource] = useState<'Dirge' | 'Wizard' | 'Magus' | 'Witch' | 'Technomancer'>(
+  const [bookSource, setBookSource] = useState<'Dirge' | 'Wizard' | 'Magus' | 'Witch' | 'Technomancer' | 'Bard'>(
     c.className === 'Necromancer' ? 'Dirge' : c.className === 'Magus' ? 'Magus'
       : c.className === 'Witch' ? 'Witch' : c.className === 'Technomancer' ? 'Technomancer' : 'Wizard')
   const [bookRank, setBookRank] = useState(0)
@@ -1971,6 +2001,8 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
   const witch = c.className === 'Witch' && c.systems.includes('pf2e')
   const technomancer = c.className === 'Technomancer' && c.systems.includes('sf2e')
   const bard = automaticSlots !== undefined && isSpontaneousClass(c)
+  const polymathTraditions = useMemo(() => bardPolymathTraditions(c, entries), [c, entries])
+  const polymathBook = polymathTraditions.length > 0
   const bloodrager = c.className === 'Barbarian' && c.systems.includes('pf2e')
     && activeFeatsNamed(c, 'Bloodrager Dedication').some(feat => feat.choice === 'Arcane' || feat.choice === 'Divine')
   const warrior = c.className === 'Champion' ? activeFeatsNamed(c, 'Divine Warrior')[0]
@@ -2029,10 +2061,18 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
   const classSpellByName = useMemo(() => new Map(classSpellEntries.map(entry => [entry.name.toLowerCase(), entry])),
     [classSpellEntries])
   const spellEntry = (name: string, id?: string) => id ? spellIndex.byId.get(id) : spellIndex.byName.get(name)
-  const arcaneBookOptions = useMemo(() => bookOpen && bookSource !== 'Dirge' && bookSource !== 'Witch' ? uniqueSpellVariants(
+  const arcaneBookOptions = useMemo(() => bookOpen && !['Dirge', 'Witch', 'Bard'].includes(bookSource) ? uniqueSpellVariants(
     arcaneSpellbookOptions(c, spellIndex.spells, bookRank, bookSource === 'Technomancer' ? 'sf2e' : 'pf2e'),
     entry => [...entry.systems].sort().join(',')) : [],
     [c, spellIndex, bookRank, bookSource, bookOpen])
+  const polymathBookOptions = useMemo(() => bookOpen && bookSource === 'Bard' && polymathBook
+    ? uniqueSpellVariants(spellIndex.spells.filter(entry => entry.systems.includes('pf2e')
+      && String(entry.data.tradition ?? '').toLowerCase().split(/,\s*/).some(tradition => polymathTraditions.includes(tradition))
+      && !entry.traits.some(trait => /^(?:focus)$/i.test(trait))
+      && entry.level <= Math.min(10, Math.ceil(c.level / 2))
+      && spellAccessGranted(c, entry)), entry => [...entry.systems].sort().join(','))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+    : [], [bookOpen, bookSource, polymathBook, spellIndex, polymathTraditions, c])
   const programmedSpellEntries = useMemo(() => technomancer && c.technomancerProgrammingLanguage
     ? TECHNOMANCER_LANGUAGE_RULES[c.technomancerProgrammingLanguage].spellCache.flatMap(name => {
       const entry = spellIndex.spells.find(spell => spell.systems.includes('sf2e')
@@ -2096,6 +2136,46 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
     && entry.name.toLowerCase().includes(bookQuery.trim().toLowerCase())
     && matchesGearSystem(entry, bookSystem, c.systems) && !knownWitchSpells.has(entry.name.toLowerCase())
     && (!preventDuplicateSpells || !selectedGrantNames.has(entry.name.toLowerCase())))
+  const bardKnownSpellNames = new Set([
+    ...(c.spells ?? []).map(spell => spell.name.toLowerCase()),
+    ...Object.values(sc?.prepared ?? {}).flatMap(value => {
+      const entry = spellIndex.byId.get(value) ?? spellIndex.byName.get(value)
+      return entry ? [entry.name.toLowerCase()] : []
+    }),
+  ])
+  const rankedPolymathBookOptions = polymathBookOptions.filter(entry => (bookRank === 0
+    ? entry.traits.some(trait => trait.toLowerCase() === 'cantrip')
+    : entry.level === bookRank && !entry.traits.some(trait => trait.toLowerCase() === 'cantrip'))
+    && entry.name.toLowerCase().includes(bookQuery.trim().toLowerCase())
+    && matchesGearSystem(entry, bookSystem, c.systems)
+    && !bardKnownSpellNames.has(entry.name.toLowerCase())
+    && (!preventDuplicateSpells || !selectedGrantNames.has(entry.name.toLowerCase())))
+  const dailyPolymathValue = sc?.dailyPolymathSpell ?? ''
+  const dailyPolymathEntry = dailyPolymathValue
+    ? spellIndex.byId.get(dailyPolymathValue) ?? spellIndex.byName.get(dailyPolymathValue)
+    : undefined
+  const dailyPolymathSaved = (c.spells ?? []).find(spell => (spell.entryId ?? spell.name) === dailyPolymathValue
+    || spell.name === dailyPolymathValue)
+  const bardRepertoireSlots = classRepertoireRows(c) ?? {}
+  const dailyPolymathPreparedEntries = Object.entries(sc?.prepared ?? {}).flatMap(([key, value]) => {
+    const match = /^(\d+):(\d+)$/.exec(key)
+    if (!match || Number(match[2]) >= (bardRepertoireSlots[Number(match[1])] ?? 0)) return []
+    const entry = spellIndex.byId.get(value) ?? spellIndex.byName.get(value)
+    return entry ? [entry] : []
+  })
+  const dailyPolymathPrepared = dailyPolymathPreparedEntries.some(entry => entry.name === dailyPolymathEntry?.name)
+  const dailyPolymathIsRepertoire = !!dailyPolymathEntry
+    && (!dailyPolymathSaved || !isEsotericPolymathBookSpell(dailyPolymathSaved))
+    && (!!dailyPolymathSaved || dailyPolymathPrepared)
+  const dailyPolymathOptions = polymathBook ? (c.spells ?? []).filter(spell =>
+    !spell.bookSlot || isEsotericPolymathBookSpell(spell))
+    .flatMap(spell => {
+      const entry = spell.entryId ? spellIndex.byId.get(spell.entryId) : spellIndex.byName.get(spell.name)
+      return entry && entry.level <= Math.min(10, Math.ceil(c.level / 2)) ? [entry] : []
+    })
+    .concat(dailyPolymathPreparedEntries.filter(entry => entry.level <= Math.min(10, Math.ceil(c.level / 2))))
+    .filter((entry, index, list) => list.findIndex(other => other.name === entry.name) === index)
+    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)) : []
   const schoolBookSpells = useMemo(() => wizardSchoolBookSpells(c, entries), [c, entries])
   useEffect(() => { if (schoolBookSpells) save({ spells: schoolBookSpells }) }, [schoolBookSpells])
   const schoolSpells = useMemo(() => new Set((wizardCurriculum(wizardSchool(c, entries))[bookRank] ?? [])
@@ -2103,7 +2183,8 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
   const schoolFirst = (list: ContentEntry[]) => bookSource === 'Wizard' && schoolSpells.size
     ? [...list].sort((a, b) => Number(schoolSpells.has(b.name.toLowerCase())) - Number(schoolSpells.has(a.name.toLowerCase()))) : list
   const bookOptions = bookSource === 'Dirge' ? rankedDirgeOptions
-    : bookSource === 'Witch' ? rankedWitchBookOptions : schoolFirst(rankedArcaneBookOptions)
+    : bookSource === 'Witch' ? rankedWitchBookOptions
+      : bookSource === 'Bard' ? rankedPolymathBookOptions : schoolFirst(rankedArcaneBookOptions)
   const filteredBookOptions = bookOptions.filter(entry => matchesSpellTrait(entry, bookTrait))
   const rankedBookOptions = bookSort === 'damage' ? sortSpellsByDamage(filteredBookOptions, entry => entry, entry => entry.name) : filteredBookOptions
   const { spells, granted, featSpells, innate, special, focus, focusPoints, manualSpells, items } = data ?? spellSummaryData(c, entries)
@@ -2140,6 +2221,8 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
           && /^Must target yourself(?:; crocodile form only)?$/.test(grant.rule.condition))
         && grant.rule.condition !== 'Only within your claimed territory'
         && grant.rule.condition !== 'Only through barriers of earth or stone'
+        && !(grant.source === 'Fade Away' && grant.entry.name === 'Misdirection'
+          && grant.rule.condition === 'You must be the primary target')
         && !(grant.source === 'Creature Shape'
           && grant.rule.condition === 'Transform only into a battle form that matches your ancestral creature; use your normal AC if higher')
         && !(grant.source === 'Creature Ally' && grant.rule.condition === 'Cat only')
@@ -2171,7 +2254,8 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
       && <SpellDamageRolls name={name} rank={rank} spellcastingModifier={spellcastingModifier}
         energyType={typeof spell?.data.dragon_breath_energy === 'string' ? spell.data.dragon_breath_energy : undefined} />}
   </>
-  const effectControls = (name: string) => name === 'Force-FieldPGA'
+  const effectControls = (name: string) => name === "Silver's Refrain" ? <SilverRefrainCounteract c={c} entries={entries} />
+    : name === 'Force-FieldPGA'
     ? <label>Resistance type{' '}
       <select aria-label="Force-FieldPGA resistance" value={c.forceFieldPgaResistance ?? ''} onChange={event => {
         const value = FORCE_FIELD_PGA_RESISTANCE_TYPES.find(type => type === event.target.value)
@@ -2436,18 +2520,41 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
       return entry ? [{ name: entry.name, entryId: entry.id, rank: entry.level, cantrip: false, forced: true }] : []
     }) : []
     const bloodragerSpells = bloodrager ? classSpellEntries.filter(entry => spellAccessGranted(c, entry)) : undefined
+    const bardSpells = bard ? classSpellEntries.filter(entry => spellAccessGranted(c, entry)
+      && !entry.traits.some(trait => trait.toLowerCase() === 'focus')
+      && String(entry.data.tradition ?? '').toLowerCase().split(/,\s*/).includes(selectedTradition.toLowerCase())) : undefined
     const warriorSpells = warrior ? featSpellOptions(c, entries, warrior) : undefined
     const clericSpells = avengerCleric ? classSpellEntries.filter(entry => spellAccessGranted(c, entry)
       && !entry.traits.some(trait => trait.toLowerCase() === 'focus')
       && String(entry.data.tradition ?? '').split(',').some(tradition => tradition.trim().toLowerCase() === 'divine')) : undefined
     const programmedNames = new Set(programmedSpellEntries.map(entry => entry.name.toLowerCase()))
-    const databaseSpells = [...(c.spells ?? []).filter(spell => !programmedNames.has(spell.name.toLowerCase())),
+    const databaseSpells = [...(c.spells ?? []).filter(spell => !programmedNames.has(spell.name.toLowerCase())
+      && !isEsotericPolymathBookSpell(spell)),
       ...programmedSpellEntries.map(entry => ({ name: entry.name, entryId: entry.id, rank: entry.level,
         cantrip: entry.traits.some(trait => trait.toLowerCase() === 'cantrip') }))]
+    const dailyPolymathValue = c.spellcasting?.dailyPolymathSpell
+    const dailyPolymathSaved = (c.spells ?? []).find(spell => (spell.entryId ?? spell.name) === dailyPolymathValue
+      || spell.name === dailyPolymathValue)
+    const dailyPolymathEntry = dailyPolymathValue
+      ? spellIndex.byId.get(dailyPolymathValue) ?? spellIndex.byName.get(dailyPolymathValue) : undefined
+    const dailyPolymathBookSpell = c.className === 'Bard' && c.systems.includes('pf2e')
+      && (activeFeatsNamed(c, 'Esoteric Polymath').length > 0 || activeFeatsNamed(c, 'Impossible Polymath').length > 0)
+      && dailyPolymathSaved && isEsotericPolymathBookSpell(dailyPolymathSaved) && dailyPolymathEntry
+      ? { name: dailyPolymathEntry.name, entryId: dailyPolymathEntry.id, rank: dailyPolymathEntry.level,
+        cantrip: dailyPolymathEntry.traits.some(trait => trait.toLowerCase() === 'cantrip'), forced: true }
+      : undefined
     const grantedDirge = new Set(necromancerGrantedDirgeSpells(c))
-    const baseAvailable = [...((warriorSpells ?? bloodragerSpells ?? clericSpells ?? witchAvailable ?? druidAvailable ?? dirge)?.map(entry => ({ name: entry.name, entryId: entry.id,
+    const listedSpells = (warriorSpells ?? bloodragerSpells ?? bardSpells ?? clericSpells ?? witchAvailable ?? druidAvailable ?? dirge)
+    const listedAvailable = listedSpells?.map(entry => ({ name: entry.name, entryId: entry.id,
       rank: entry.level, cantrip: entry.traits.some(trait => trait.toLowerCase() === 'cantrip'), forced: grantedDirge.has(entry.name) })) ?? databaseSpells
-      .filter(spell => !forced.some(extra => extra.name === spell.name)).map(spell => ({ ...spell, forced: false }))), ...forced]
+      .filter(spell => !forced.some(extra => extra.name === spell.name)).map(spell => ({ ...spell, forced: false }))
+    const knownBardSpells = bard ? databaseSpells.filter(spell =>
+      !listedAvailable.some(available => available.name.toLowerCase() === spell.name.toLowerCase()))
+      .map(spell => ({ ...spell, forced: false })) : []
+    const addDailyPolymathSpell = dailyPolymathBookSpell
+      && !listedAvailable.some(spell => spell.name === dailyPolymathBookSpell.name)
+      && !forced.some(spell => spell.name === dailyPolymathBookSpell.name) ? [dailyPolymathBookSpell] : []
+    const baseAvailable = [...listedAvailable, ...forced, ...knownBardSpells, ...addDailyPolymathSpell]
     const availableClassSpells = baseAvailable.flatMap(spell => {
       const entry = spell.entryId ? spellIndex.byId.get(spell.entryId) : classSpellByName.get(spell.name.toLowerCase())
       if (classSystem && entry && !entry.systems.includes(classSystem)) return []
@@ -2491,7 +2598,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
       }) : options }
     })
   }, [druidAvailable, witchAvailable, dirge, c, entries, warrior, preparedClass, selectedTradition, spellIndex,
-    classSpellEntries, classSpellByName, classSystem, bard,
+    classSpellEntries, classSpellByName, classSystem, extraSlots, bard,
     bloodrager, avengerCleric, programmedSpellEntries, selectedGrantNames, preventDuplicateSpells])
   const slotIncreaseNotesByRank = useMemo(() => spellSlotIncreaseNotes(c, entries), [c, entries])
   const allFocus = [...otherFocus.map(spell => ({ name: spell.name, entryId: undefined, index: -1 })),
@@ -2538,7 +2645,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
       {castAbility && spellPenalty(castAbility) > 0 && <span className="skill-part"><small>Status</small>{signed(-spellPenalty(castAbility))}</span>}
     </div>
   )
-  const openSpellbook = (source: 'Dirge' | 'Wizard' | 'Magus' | 'Witch' | 'Technomancer', rank: number, slotKey?: string) => {
+  const openSpellbook = (source: 'Dirge' | 'Wizard' | 'Magus' | 'Witch' | 'Technomancer' | 'Bard', rank: number, slotKey?: string) => {
     setBookSource(source)
     setBookRank(rank)
     setBookSlotKey(slotKey)
@@ -2561,6 +2668,11 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
     if (bookSource === 'Dirge') {
       save({ spells: [...(c.spells ?? []), { name: entry.name, entryId: entry.id, rank: entry.level,
         cantrip: entry.traits.some(trait => trait.toLowerCase() === 'cantrip') }] })
+      return
+    }
+    if (bookSource === 'Bard') {
+      save({ spells: [...(c.spells ?? []), { name: entry.name, entryId: entry.id, rank: entry.level,
+        cantrip: entry.traits.some(trait => trait.toLowerCase() === 'cantrip'), bookSlot: ESOTERIC_POLYMATH_BOOK_SLOT }] })
       return
     }
     const rankSlots = wizardSpellbookSlots.filter(candidate => candidate.rank === bookRank)
@@ -2750,7 +2862,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
       {renderSpecialGroups(standaloneGrants(tricksterAceSpells))}
       {!mergeIntoClass && renderLoanerSpellChoices()}
       {renderSpecialGroups(standaloneGrants(loanerSpells))}
-      {(necromancer || wizard || magus || witch || technomancer || wizardSpellbookSlots.length > 0) && c.level >= 1 && <dialog ref={bookDialog}
+      {(necromancer || wizard || magus || witch || technomancer || polymathBook || wizardSpellbookSlots.length > 0) && c.level >= 1 && <dialog ref={bookDialog}
         className="entry-dialog dirge-dialog" aria-labelledby={bookTitleId}
         onClose={event => { if (event.target === event.currentTarget) setBookOpen(false) }}
         onClick={event => { if (event.target === event.currentTarget) bookDialog.current?.close() }}>
@@ -2809,6 +2921,27 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
       </small>}
       {witchwarper && <WitchwarperRepertoire c={c} entries={entries} save={save} />}
       {!witchwarper && sc && traditions.length > 0 && classSlotRanks.length > 0 && <div className="class-spell-slots">
+        {polymathBook && <div className="row">
+          <label>Daily Polymath spell{' '}
+            <SearchableSelect aria-label="Daily Polymath spell" value={dailyPolymathValue} alwaysSearchable
+              optionSpell={value => dailyPolymathOptions.find(entry => entry.id === value || entry.name === value)}
+              onChange={event => {
+                const value = event.target.value
+                const previous = dailyPolymathSaved
+                const prepared = { ...sc.prepared }
+                if (previous && isEsotericPolymathBookSpell(previous)) {
+                  for (const [key, spell] of Object.entries(prepared)) {
+                    if (spell === (previous.entryId ?? previous.name) || spell === previous.name) delete prepared[key]
+                  }
+                }
+                setSc({ dailyPolymathSpell: value || undefined, ...(previous && isEsotericPolymathBookSpell(previous) ? { prepared } : {}) })
+              }}>
+              <option value="">Choose one spell for today</option>
+              {dailyPolymathOptions.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+            </SearchableSelect>
+          </label>
+          <small>Choose again during your next daily preparations. A spell already in your repertoire becomes an additional signature spell for the day.</small>
+        </div>}
         {(sc.spentSlots?.length ?? 0) > 0 && <div className="row">
           <button type="button" aria-label="Reset class spell slots"
             title="Restore class spell slots during daily preparations."
@@ -2846,6 +2979,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
             <h5>{title} ({spellSlotCount(selectedCount, count)})
               {increaseNotes?.length && <SourceNote source={sourceLabel} note={increaseNotes.join('; ')} />}
               {necromancer && <> <DirgeRankButton rank={rank} onOpen={openDirge} /></>}
+              {polymathBook && <SpellbookRankButton book="Bard" rank={rank} onOpen={rank => openSpellbook('Bard', rank)} />}
               {(wizard || wizardSpellbookSlots.some(slot => slot.rank === rank)) && <>
                 <SpellbookRankButton book="Wizard" rank={rank}
                   onOpen={wizardSpellbookSlots.length > 0 && !wizard ? openWizardBookRank : rank => openSpellbook('Wizard', rank)} />
@@ -2920,7 +3054,9 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
                 .slice(0, bloodragerSignatureLimit).map(([, key]) => key)
               const signature = bard && (bloodrager ? bloodragerSignatureLimit > 0 : c.level >= 3) && !cantrip && valid
                 && (!bloodrager || bloodragerSignatures.includes(slotKey))
-                && (!!extra || activeFeatsNamed(c, 'Ultimate Polymath').length > 0 || sc.signatureSpells?.[rank] === slotKey)
+                && (!!extra || activeFeatsNamed(c, 'Ultimate Polymath').length > 0 || sc.signatureSpells?.[rank] === slotKey
+                  || polymathBook && dailyPolymathIsRepertoire
+                    && selectedOption.name === dailyPolymathEntry?.name)
               const displayedSelection = preparedClass && selectedOption && selectedValue === selectedOption.name
                 ? { ...selectedOption, entryId: undefined } : selectedOption
               const showOptions = slotOptions.length <= 10 || preparedSlot === slotKey
@@ -3257,10 +3393,10 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
       <div hidden={activeCategory !== 'rituals'}>
       <RitualsContent c={c} entries={entries} save={save} />
       </div>
-      {unresolved.map((grant, index) => <p key={`${grant.source?.id}:${grant.name}:${index}`} className="feat-prerequisite-note" role="status">
+      {unresolved.map((grant, index) => <div key={`${grant.source?.id}:${grant.name}:${index}`} className="feat-prerequisite-note" role="status">
         Spell data unavailable: {grant.name} (<EntryDescription name={grant.sourceName ?? grant.source?.name ?? 'Granting feat'} entry={grant.source} entries={entries} />).
         {' '}Review source rules; this spell is not automated.
-      </p>)}
+      </div>)}
       </div>
   )
 }

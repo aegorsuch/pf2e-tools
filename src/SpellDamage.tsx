@@ -39,6 +39,10 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
     case 'Soothe':
       return rank >= 1 && spellcastingModifier !== undefined
         ? [{ label: 'Healing', dice: rank, sides: 10, bonus: spellcastingModifier, type: 'HP' }] : []
+    case 'Soothing Ballad':
+      return rank >= 7 ? [{ label: 'Healing', dice: rank, sides: 8, type: 'HP' }] : []
+    case 'Song of the Fallen':
+      return rank >= 10 ? [{ label: 'Success damage', dice: 10, sides: 6, type: 'positive' }] : []
     case 'Admonishing Ray':
       return rank >= 1 ? [{ label: 'Damage', dice: 2 * rank, sides: 6, type: 'bludgeoning' }] : []
     case 'Biting Words':
