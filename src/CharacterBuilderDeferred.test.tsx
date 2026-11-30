@@ -31,35 +31,37 @@ it('rolls weapon and rune damage together without opening the equipment card', a
   try {
     await act(async () => root.render(<WeaponList c={c} entries={[sword]} save={() => {}} />))
     const roll = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Longsword: Damage"]')!
+    const formula = roll.textContent
+    expect(formula).toBe('1d8+2 Slashing + 1d6 Fire + 1d4 Slashing + 1d6 Persistent Bleed')
     const card = roll.closest('details')!
     card.open = false
     expect(card.open).toBe(false)
     await act(async () => roll.click())
-    const result = container.querySelector('output[aria-label="Longsword: Damage result"]')?.textContent
-    expect(result).toContain('4 S')
-    expect(result).toContain('1 fire')
-    expect(result).toContain('1 persistent bleed')
+    expect(roll.textContent?.trim()).toBe('4 Slashing + 1 Fire + 1 Persistent Bleed (Wounding)')
+    expect(roll.getAttribute('aria-label')).toBe('Hide Longsword: Damage result')
     expect(card.open).toBe(false)
     expect(container.querySelector('button[aria-label="Roll Longsword: Flaming"]')).toBeNull()
     await act(async () => roll.click())
+    expect(roll.textContent).toBe(formula)
     await act(async () => root.render(<WeaponList c={{ ...c, abilities: { ...c.abilities, str: 6 } }}
       entries={[sword]} save={() => {}} />))
     await act(async () => roll.click())
-    expect(container.querySelector('output[aria-label="Longsword: Damage result"]')?.textContent).toContain('1 S')
+    expect(roll.textContent).toContain('1 Slashing')
     await act(async () => roll.click())
     const ranger: Character = { ...c, className: 'Ranger', feats: [
       { name: 'Initiate Warden', type: 'Class Feat', level: 1, choice: 'Gravity Weapon' },
     ], weapons: [{ ...c.weapons![0], runes: [] }], ...spellActiveChange(c, 'Gravity Weapon', true) }
     await act(async () => root.render(<WeaponList c={ranger} entries={[sword]} save={() => {}} />))
     await act(async () => roll.click())
-    expect(container.querySelector('output[aria-label="Longsword: Damage result"]')?.textContent)
-      .toContain('2 S (Gravity Weapon, conditional)')
+    expect(roll.textContent).toContain('2 Slashing (Gravity Weapon, conditional)')
     await act(async () => roll.click())
     const maul: ContentEntry = { ...sword, id: 'maul', name: 'Maul', data: { weapon_category: 'Martial', damage: '1d8 bludgeoning' } }
     const maulUser: Character = { ...c, weapons: [{ ...c.weapons![0], name: 'Maul', runes: ['Shockwave'] }] }
     await act(async () => root.render(<WeaponList c={maulUser} entries={[maul]} save={() => {}} />))
-    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Roll Maul: Damage"]')!.click())
-    expect(container.querySelector('output[aria-label="Maul: Damage result"]')?.textContent).toContain('4 B')
+    const maulRoll = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Maul: Damage"]')!
+    expect(maulRoll.textContent).toBe('1d8+2 Bludgeoning + 1 Bludgeoning splash')
+    await act(async () => maulRoll.click())
+    expect(maulRoll.textContent?.trim()).toBe('4 Bludgeoning')
   } finally {
     await act(async () => root.unmount())
     container.remove()
@@ -87,13 +89,18 @@ it('includes bomb splash in initial target rolls without combining different dam
   try {
     await act(async () => root.render(<WeaponList c={c} entries={entries} save={() => {}} displayOnly />))
     for (const [name, label, expected] of [
-      ['Fire Bomb', 'Damage', '3 fire'], ['Mixed Bomb', 'Damage', '1 acid; 3 fire'],
-      ['Flat Bomb', 'Damage', '3 acid'],
+      ['Fire Bomb', 'Damage', '3 Fire'], ['Mixed Bomb', 'Damage', '1 Acid + 3 Fire'],
+      ['Flat Bomb', 'Damage', '3 Acid'],
     ]) {
-      await act(async () => container.querySelector<HTMLButtonElement>(`button[aria-label="Roll ${name}: ${label}"]`)!.click())
-      expect(container.querySelector(`output[aria-label="${name}: Damage result"]`)?.textContent).toContain(expected)
-      expect(container.querySelector(`output[aria-label="${name}: Damage result"]`)?.textContent).toContain('1 persistent fire')
+      const roll = container.querySelector<HTMLButtonElement>(`button[aria-label="Roll ${name}: ${label}"]`)!
+      const formula = roll.textContent
+      expect(formula).toContain(' + 1d4 Persistent Fire')
+      await act(async () => roll.click())
+      expect(roll.textContent).toContain(expected)
+      expect(roll.textContent).toContain('1 Persistent Fire')
       expect(container.querySelector(`button[aria-label="Roll ${name}: Persistent damage"]`)).toBeNull()
+      await act(async () => roll.click())
+      expect(roll.textContent).toBe(formula)
     }
     expect(container.textContent).toContain('2 fire splash')
     expect(container.textContent).toContain('3 fire splash')
@@ -802,7 +809,7 @@ it('adds and scales bombs from the offense picker without duplicating inventory'
     await add("Alchemist's Fire")
     await render()
     expect(c.equipment).toHaveLength(1)
-    expect(container.textContent).toContain('Damage: 3d8 fire')
+    expect(container.textContent).toContain('Damage 3d8 Fire')
     await add("Alchemist's Fire")
     await render()
     expect(c.equipment).toHaveLength(1)
@@ -810,7 +817,7 @@ it('adds and scales bombs from the offense picker without duplicating inventory'
     await add('Ghost Charge')
     await render()
     expect(c.equipment).toHaveLength(2)
-    expect(container.textContent).toContain('Damage: 3d8 vitality')
+    expect(container.textContent).toContain('Damage 3d8 Vitality')
     c = { ...c, feats: [{ name: 'Far Lobber', type: 'Class Feat', level: 1 }] }
     await render()
     expect(container.textContent).toContain('Ranged (30 feet)')

@@ -158,31 +158,42 @@ function BombDamage({ name, damage, persistent = false, persistentDamage, splash
   const match = /^(?:(\d+)d(\d+)|(\d+))\s+([a-z]+)$/i.exec(damage)
   if (!match) return <>{damage.replace(' ', persistent ? ' persistent ' : ' ')}</>
   const components = [
-    ...(!persistent && splash !== undefined && splashType ? [{ dice: 0, sides: 0, bonus: splash, type: splashType }] : []),
+    ...(!persistent && splash !== undefined && splashType ? [{ dice: 0, sides: 0, bonus: splash, type: formatDamageTypes(splashType) }] : []),
     ...(persistentDamage ? [parseWeaponDamage(persistentDamage.replace(' ', ' persistent '), match[4])].filter(item => item !== undefined) : []),
   ]
-  return <DamageRoll name={name} toggleResult preserveDamage buttonText={`${persistent ? 'Persistent damage' : 'Damage'}: ${damage}`}
+  const formula = [persistent ? damage.replace(' ', ' persistent ') : damage,
+    ...(!persistent && splash !== undefined && splashType ? [`${splash} ${splashType} splash`] : []),
+    ...(persistentDamage ? [persistentDamage.replace(' ', ' persistent ')] : [])].map(formatDamageTypes).join(' + ')
+  return <DamageRoll name={name} toggleResult preserveDamage resultOnButton buttonText={formula}
     damage={{ label: persistent ? 'Persistent damage' : 'Damage', dice: Number(match[1] ?? 0), sides: Number(match[2] ?? 0),
-      bonus: Number(match[3] ?? 0), type: match[4], components, combineComponents: true }} />
+      bonus: Number(match[3] ?? 0), type: formatDamageTypes(persistent ? `persistent ${match[4]}` : match[4]),
+      components, combineComponents: true }} />
+}
+
+function formatDamageTypes(value: string) {
+  const physical: Record<string, string> = { b: 'Bludgeoning', p: 'Piercing', s: 'Slashing' }
+  return value.replace(/\b(?:b|p|s|bludgeoning|piercing|slashing|acid|bleed|cold|electricity|fire|force|mental|poison|sonic|spirit|vitality|void|positive|negative|precision|persistent)\b/gi,
+    type => physical[type.toLowerCase()] ?? type[0].toUpperCase() + type.slice(1).toLowerCase())
 }
 
 function parseWeaponDamage(value: string, baseType: string) {
   const match = /^(?:(\d+)d(\d+)([+-]\d+)?|([+-]?\d+))(?:\s+(.+))?$/i.exec(value)
   if (!match) return undefined
   const suffix = match[5] ?? baseType
-  const type = (suffix.startsWith('(') ? `${baseType} ${suffix}` : suffix)
-    .replace(/\s+splash$/i, '').replace(/\b(bludgeoning|piercing|slashing)\b/gi, word => word[0].toUpperCase())
+  const type = formatDamageTypes((suffix.startsWith('(') ? `${baseType} ${suffix}` : suffix).replace(/\s+splash$/i, ''))
   return { dice: Number(match[1] ?? 0), sides: Number(match[2] ?? 0), bonus: Number(match[3] ?? match[4] ?? 0), type }
 }
 
 function WeaponDamage({ name, value, minimum, extras }: {
   name: string; value: string; minimum?: number; extras: { source: string; value: string; note?: string }[]
 }) {
+  const formula = [value, ...extras.map(extra => extra.value)].map(formatDamageTypes).join(' + ')
   const primary = parseWeaponDamage(value, '')
-  if (!primary || !primary.dice) return <>{value}</>
+  if (!primary || !primary.dice) return <>{formula}</>
+  const unrolled: string[] = []
   const components = extras.flatMap(extra => {
     const component = parseWeaponDamage(extra.value, primary.type)
-    if (!component) return []
+    if (!component) { unrolled.push(formatDamageTypes(extra.value)); return [] }
     if (/^precision$/i.test(component.type)) component.type = `${primary.type} (precision)`
     const conditional = extra.source === 'Gravity Weapon' || /conditional|critical hit|vs\.|only\)/i.test(component.type)
       || (extra.source !== 'Serrating' && /^(?:only\b|applies (?:only|when|while)\b|against\b)/i.test(extra.note ?? ''))
@@ -194,8 +205,8 @@ function WeaponDamage({ name, value, minimum, extras }: {
       component.type += ` (${extra.source})`
     return [component]
   })
-  return <span onClick={event => event.stopPropagation()}><DamageRoll name={name} toggleResult preserveDamage buttonText={value}
-    damage={{ label: 'Damage', ...primary, minimum, components, combineComponents: true }} /></span>
+  return <span onClick={event => event.stopPropagation()}><DamageRoll name={name} toggleResult preserveDamage resultOnButton buttonText={formula}
+    damage={{ label: 'Damage', ...primary, minimum, components, combineComponents: true, unrolled }} /></span>
 }
 
 function AttackUpgrades({ attack }: { attack: ReturnType<typeof weaponAttack> }) {
@@ -1554,7 +1565,6 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           const targetHands = weaponHands(entries, targetWeapon, c)
           return !unknownHands && handsUsed - (hands ?? 0) + (targetHands ?? handLimit + 1) <= handLimit
         }
-        const compactDamage = (damage: string) => damage.replace(/\b(bludgeoning|piercing|slashing)\b/gi, type => type[0].toUpperCase())
         const untamedPersistent = !a.upgrades.some(upgrade => upgrade.name === 'Merciful')
           && c.level >= 11 && ['Untamed Claws', 'Untamed Jaws'].includes(w.name)
           ? `${c.level >= 19 ? 4 : 2}d6 persistent ${w.name === 'Untamed Claws' ? 'bleed' : 'poison'}` : undefined
@@ -1620,16 +1630,14 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           {!!activeFeatsNamed(c, 'Cooperative Nature').length && <SourceNote source="Cooperative Nature"
             note="+4 circumstance to checks to Aid; circumstance bonuses do not stack." />}
           {summary.attack.damage && <>, Damage <WeaponDamage name={`${displayName}${summary.form ? ` ${summary.form}` : ''}`}
-            value={compactDamage(summary.attack.damage)} minimum={summary.attack.entry?.systems.includes('pf2e') ? 1 : undefined}
+            value={summary.attack.damage} minimum={summary.attack.entry?.systems.includes('pf2e') ? 1 : undefined}
             extras={[...summary.damageRunes, ...(summary.fulminatingShot ? [{ source: 'Fulminating Shot', value: summary.fulminatingShot }] : []),
               ...(untamedPersistent ? [{ source: 'Persistent damage', value: untamedPersistent }] : [])]} />{summary.attack.propulsiveShield && <SourceNote
             source="Propulsive Shield" note="+1 damage per weapon damage die while the solar shield is raised." />}{summary.attack.emblazon?.type === 'normal'
               && <SourceNote source="Emblazon Armament" note="Includes a +1 status bonus to damage with your deity's favored weapon." />}{summary.strikeNote && <SourceNote
             source={String(summary.attack.entry?.data.named_weapon_source ?? summary.attack.entry?.data.special_weapon_source)}
-            note={summary.strikeNote} />}{summary.damageRunes.length > 0 && ' + '}{summary.damageRunes.map((rune, runeIndex) =>
-            <Fragment key={`${rune.source}:${runeIndex}`}>{runeIndex > 0 && ' + '}{rune.value}{rune.note
-              && <SourceNote source={rune.source} note={rune.note} inlineSource={rune.source === 'Gravity Weapon' || rune.source === 'Pharasma (Moderate Boon)'} />}</Fragment>)}
-            {summary.fulminatingShot && ` + ${summary.fulminatingShot}`}{untamedPersistent && ` + ${untamedPersistent}`}</>}{summary.inactive && ' (inactive)'}
+            note={summary.strikeNote} />}{summary.damageRunes.map((rune, runeIndex) => rune.note
+              ? <SourceNote key={`${rune.source}:${runeIndex}`} source={rune.source} note={rune.note} inlineSource={rune.source === 'Gravity Weapon' || rune.source === 'Pharasma (Moderate Boon)'} /> : null)}</>}{summary.inactive && ' (inactive)'}
         </>
         const activeRunes = forms.length || card ? enhanced.runes.filter(rune => weaponRuneApplies(entries, enhanced, rune)) : enhanced.runes
         const activeFreeRunes = freeRunes.filter((rune, index) =>
@@ -1992,12 +2000,11 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           {cannotEquip && (inPouch || unknownHands) && <small>{inPouch
             ? 'Retrieve this weapon from your cheek pouch first.' : 'Weapon hands unavailable.'}</small>}
           <div><small>{bomb.attack && <>Ranged ({bomb.attack.range} feet): Attack <WeaponAttackBonuses label={`${name} attack`} attack={bomb.attack} /></>}
-            {bomb.damage && <>{bomb.attack && ', '}
+            {bomb.damage && <>{bomb.attack && ', '}Damage{' '}
               <BombDamage name={name} damage={bomb.damage} splash={bomb.splash} splashType={bomb.type} persistentDamage={bomb.persistent} /></>}
             {bomb.splash !== undefined && <>{bomb.attack || bomb.damage ? ', ' : ''}{bomb.splash} {bomb.type} splash</>}
             {bomb.calculated && <SourceNote source="Calculated Splash" note="Uses the higher of the normal splash damage and your Intelligence modifier." />}
-            {bomb.persistent && <>, {bomb.damage ? bomb.persistent.replace(' ', ' persistent ')
-              : <BombDamage name={name} damage={bomb.persistent} persistent />}</>}
+            {bomb.persistent && !bomb.damage && <>, Persistent damage <BombDamage name={name} damage={bomb.persistent} persistent /></>}
           </small>
           {bomb.attack && <WeaponTraits attack={bomb.attack} entries={entries} />}
           </div>

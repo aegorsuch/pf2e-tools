@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ActionIcon } from './ActionIcon'
 import type { ContentEntry } from './types'
 
-type Damage = { label: string; dice: number; sides: number; type: string; bonus?: number; minimum?: number
+type Damage = { label: string; dice: number; sides: number; type: string; bonus?: number; minimum?: number; unrolled?: string[]
   additional?: { dice: number; sides: number; type: string; label?: string; bonus?: number }; outcomes?: { label: string; dice: number }[]
   components?: { dice: number; sides: number; type: string; bonus?: number }[]; combineComponents?: boolean; note?: string }
 type DamageResult = number | number[] | { primary: number; additional: number }
@@ -689,7 +689,9 @@ function rollDamage(damage: Damage): DamageResult {
   return damage.additional ? { primary, additional: rollSpellDamage({ label: damage.label, ...damage.additional }) } : primary
 }
 
-function DamageResultText({ damage, result, showPrimaryLabel = true }: { damage: Damage; result: DamageResult; showPrimaryLabel?: boolean }) {
+function DamageResultText({ damage, result, showPrimaryLabel = true, separator = '; ' }: {
+  damage: Damage; result: DamageResult; showPrimaryLabel?: boolean; separator?: string
+}) {
   return Array.isArray(result) ? damage.components
     ? <> {(() => {
       const components = [{ type: damage.type }, ...damage.components]
@@ -701,7 +703,7 @@ function DamageResultText({ damage, result, showPrimaryLabel = true }: { damage:
       }, []) : components.map((component, index) => ({ type: component.type, value: result[index] }))
       if (damage.combineComponents && damage.minimum !== undefined) totals[0].value = Math.max(damage.minimum, totals[0].value)
       return totals.map((component, index) =>
-        <span key={index}>{index > 0 && '; '}{component.value} {component.type}</span>)
+        <span key={index}>{index > 0 && separator}{component.value} {component.type}</span>)
     })()}</>
     : <> {damage.outcomes?.map((outcome, index) =>
       <span key={outcome.label}>{index > 0 && '; '}{outcome.label}: {result[index]} {damage.type}</span>)}</>
@@ -720,9 +722,9 @@ function damageTitle(damage: Damage) {
   return `${damage.label}: ${damageFormula(damage)}${damage.additional ? `${damage.additional.label ? `; ${damage.additional.label}: ` : ' + '}${damage.additional.dice ? `${damage.additional.dice}d${damage.additional.sides}${damage.additional.bonus ? `+${damage.additional.bonus}` : ''}` : damage.additional.bonus ?? 0} ${damage.additional.type}` : ''}${damage.components?.map(component => ` + ${damageFormula({ label: '', ...component })}`).join('') ?? ''}${damage.note ? `; ${damage.note}` : ''}`
 }
 
-export function DamageRoll({ name, damage, actions, showLabel, disabled, onRoll, toggleResult = false, preserveDamage = false, showNote = false, buttonText }: {
+export function DamageRoll({ name, damage, actions, showLabel, disabled, onRoll, toggleResult = false, preserveDamage = false, showNote = false, buttonText, resultOnButton = false }: {
   name: string; damage: Damage; actions?: string; showLabel?: boolean; disabled?: boolean; onRoll?: () => void
-  toggleResult?: boolean; preserveDamage?: boolean; showNote?: boolean; buttonText?: string
+  toggleResult?: boolean; preserveDamage?: boolean; showNote?: boolean; buttonText?: string; resultOnButton?: boolean
 }) {
   const [result, setResult] = useState<DamageRollState>()
   const snapshot = hasDamageSnapshot(result)
@@ -742,9 +744,13 @@ export function DamageRoll({ name, damage, actions, showLabel, disabled, onRoll,
         const rolled = rollDamage(damage)
         setResult(preserveDamage ? { damage, result: rolled } : rolled)
       }}>
-      {actions ? <><ActionIcon actions={actions} />{showLabel && <small>{damage.label}</small>}</> : buttonText ?? `${damage.label}: ${damageFormula(damage)}`}
+      {resultOnButton && result !== undefined
+        ? <span aria-live="polite"><DamageResultText damage={displayedDamage} separator=" + "
+          result={hasDamageSnapshot(result) ? result.result : result} />
+          {!!displayedDamage.unrolled?.length && ` + ${displayedDamage.unrolled.join(' + ')}`}</span>
+        : actions ? <><ActionIcon actions={actions} />{showLabel && <small>{damage.label}</small>}</> : buttonText ?? `${damage.label}: ${damageFormula(damage)}`}
     </button>
-    {result !== undefined && <output aria-live="polite" aria-label={`${name}: ${displayedDamage.label} result`}>
+    {result !== undefined && !resultOnButton && <output aria-live="polite" aria-label={`${name}: ${displayedDamage.label} result`}>
       <DamageResultText damage={displayedDamage}
         result={hasDamageSnapshot(result) ? result.result : result} />
       {showNote && displayedDamage.note && ` (${displayedDamage.note})`}

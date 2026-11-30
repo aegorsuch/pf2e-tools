@@ -293,9 +293,9 @@ it('adds active Fulminating Shot damage only to firearms and crossbows', () => {
       { id: 'sword', name: 'Longsword', potency: 0, striking: 0, runes: [] },
     ] }
   const html = renderToStaticMarkup(<WeaponList c={characterWithShot} entries={[firearm, crossbow, weapon]} save={() => {}} displayOnly />)
-  expect(withoutDamageRollMarkup(html)?.match(/2d6 fire/g)).toHaveLength(2)
+  expect(withoutDamageRollMarkup(html)?.match(/2d6 Fire/g)).toHaveLength(2)
   const longswordCard = html.split('<div class="gear-card">').find(card => card.includes('>Longsword<'))
-  expect(withoutDamageRollMarkup(longswordCard)).toContain('Damage 3d8 S')
+  expect(withoutDamageRollMarkup(longswordCard)).toContain('Damage 3d8 Slashing')
   expect(longswordCard).not.toContain('fire')
 })
 
@@ -414,9 +414,9 @@ it('shows target-limited Intensified Element Stance damage on weapon attacks', (
   const c: Character = { ...character([{ name: feat.name, type: 'Class Feat', level: 6 }]),
     activeStance: feat.name, intensifiedElement: { element: 'Earth', used: true } }
   const render = (value: Character) => renderToStaticMarkup(<WeaponList c={value} entries={[weapon, feat]} save={() => {}} />)
-  expect(render(c)).toContain('1d6 acid (conditional)')
+  expect(render(c)).toContain('1d6 Acid (conditional)')
   expect(render(c)).toContain('Only against water creatures.')
-  expect(render({ ...c, activeStance: undefined })).not.toContain('1d6 acid (conditional)')
+  expect(render({ ...c, activeStance: undefined })).not.toContain('1d6 Acid (conditional)')
 })
 
 it.each([false, true])('applies Inventive Offensive to one held melee weapon (displayOnly=%s)', displayOnly => {
@@ -530,7 +530,7 @@ it('displays Orc Necksplitter Axe while keeping the canonical saved weapon name'
   for (const displayOnly of [false, true]) {
     const markup = renderToStaticMarkup(<WeaponList c={c} entries={[axe]} save={() => {}} displayOnly={displayOnly} />)
     expect(markup).toContain('>Orc Necksplitter Axe</button>')
-    expect(withoutDamageRollMarkup(markup)).toMatch(/Damage \d+d8 S/)
+    expect(withoutDamageRollMarkup(markup)).toMatch(/Damage \d+d8 Slashing/)
   }
   expect(c.weapons[0].name).toBe('Orc Necksplitter')
 })
@@ -2040,7 +2040,7 @@ it.each(['Phase Cutlass', 'Reality Ripper'])('persists %s modes and syncs mode d
     expect(weaponAttack(c, [entry], c.weapons![0]).damage).toBe(`2d${die} void`)
     for (const view of [false, true]) {
       const markup = renderToStaticMarkup(<WeaponList c={c} entries={[entry]} save={save} displayOnly={view} />)
-      expect(markup).toContain(`2d${die} void`)
+      expect(markup).toContain(`2d${die} Void`)
       expect(markup).toContain(phase ? 'Powered' : 'Deadly d10')
       expect(markup).not.toContain(phase ? '>Analog' : '>Razing')
     }
@@ -2256,7 +2256,7 @@ it.each(['Scale of Igroon', 'Scale of Igroon (Fortress Shield)'])('grants scalin
   expect(c.shield?.attachedWeapon?.runes).toEqual(['Shoving', 'Flaming'])
   c = { ...c, level: 10 }
   expect(effective().runes).toContain('Impactful')
-  expect(render(true)).toContain('1d6 force')
+  expect(render(true)).toContain('1d6 Force')
   c = { ...c, level: 17 }
   expect(effective().runes).toContain('Impactful (Greater)')
   expect(effective().runes).not.toContain('Impactful')
@@ -2898,7 +2898,7 @@ it('keeps purchased and free Shifting runes out of weapon damage', () => {
     const c = character([{ name: 'Living Weapon', type: 'Class Feat', level: 1 }], free)
     c.weapons![0].runes = free ? ['Flaming'] : ['Shifting', 'Flaming']
     const markup = renderToStaticMarkup(<WeaponList c={c} entries={[weapon, shifting]} save={() => {}} />)
-    expect(withoutDamageRollMarkup(markup)).toContain('Damage 2d8 S + 1d6 fire')
+    expect(withoutDamageRollMarkup(markup)).toContain('Damage 2d8 Slashing + 1d6 Fire')
     expect(markup).toContain(free ? 'title="Granted by Living Weapon"' : 'aria-label="Remove Shifting rune"')
   }
 })
@@ -2909,7 +2909,7 @@ it('shows Impactful force damage without scaling it with striking', () => {
       const c = character([])
       c.weapons![0] = { ...c.weapons![0], striking, runes: [rune, 'Shifting'] }
       const markup = renderToStaticMarkup(<WeaponList c={c} entries={[weapon, shifting]} save={() => {}} />)
-      expect(withoutDamageRollMarkup(markup)).toContain(`Damage ${1 + striking}d8 S + 1d6 force`)
+      expect(withoutDamageRollMarkup(markup)).toContain(`Damage ${1 + striking}d8 Slashing + 1d6 Force`)
       expect(markup).toContain(`aria-label="Remove ${rune} rune"`)
     }
   }
@@ -2945,7 +2945,8 @@ it.each([
   const c = character([])
   c.weapons![0].runes = [rune]
   const markup = renderToStaticMarkup(<WeaponList c={c} entries={[weapon]} save={() => {}} />)
-  expect(withoutDamageRollMarkup(markup)).toContain(`Damage 2d8 S + ${damage}`)
+  const formattedDamage = damage.replace(/\b(?:spirit|fire|persistent)\b/g, word => word[0].toUpperCase() + word.slice(1))
+  expect(withoutDamageRollMarkup(markup)).toContain(`Damage 2d8 Slashing + ${formattedDamage}`)
   expect(markup).not.toContain('class="gear-damage"')
   if (note) {
     expect(markup).toContain(`title="${note} (${rune})"`)
@@ -2968,7 +2969,7 @@ it('shows attack and compact damage including rune damage in the weapon summary'
   const markup = renderToStaticMarkup(<WeaponList c={c} entries={[spear, fighter]} save={() => {}} />)
   const summary = /<summary>(.*?)<\/summary>/.exec(markup)?.[1]
   expect(summary).toContain('attack +35: show breakdown')
-  expect(withoutDamageRollMarkup(summary)).toContain('Damage 4d6+4 P + 1d6 force')
+  expect(withoutDamageRollMarkup(summary)).toContain('Damage 4d6+4 Piercing + 1d6 Force')
   expect(summary).not.toContain('Shifting')
   expect(markup).not.toContain('class="gear-damage"')
 })
@@ -2978,7 +2979,9 @@ it('omits rune names from multiple damage notes in editable and display-only vie
   c.weapons![0].runes = ['Astral (Greater)', 'Holy']
   for (const displayOnly of [false, true]) {
     const markup = renderToStaticMarkup(<WeaponList c={c} entries={[weapon]} save={() => {}} displayOnly={displayOnly} />)
-    expect(withoutDamageRollMarkup(markup)).toMatch(/Damage 2d8 S \+ 1d6 spirit<button[^>]*>\*<\/button><span[^>]*>.*?<\/span> \+ 1d4 spirit<button/)
+    expect(withoutDamageRollMarkup(markup)).toContain('Damage 2d8 Slashing + 1d6 Spirit + 1d4 Spirit')
+    expect(markup).toContain('aria-label="Astral (Greater) note"')
+    expect(markup).toContain('aria-label="Holy note"')
     expect(markup).not.toContain('*</button> (Astral (Greater))')
     expect(markup).not.toContain('*</button> (Holy)')
     expect(markup).toContain('Greater Astral: spirit damage ignores spirit resistance.')
@@ -2992,7 +2995,7 @@ it.each([['Hooked', 'Trip'], ['Grappling', 'Grapple'], ['Disarming', 'Disarm'], 
   for (const traits of [[], [trait]]) {
     const markup = renderToStaticMarkup(<WeaponList c={c} entries={[{ ...weapon, traits }]} save={() => {}} />)
     expect(markup).not.toContain('class="gear-damage"')
-    expect(withoutDamageRollMarkup(markup)).toContain('Damage 2d8 S')
+    expect(withoutDamageRollMarkup(markup)).toContain('Damage 2d8 Slashing')
     expect(markup).not.toContain(`slashing + ${rune}`)
     expect(markup.match(new RegExp(`class="gear-trait" aria-haspopup="dialog">${trait}</button>`, 'g'))).toHaveLength(rune === 'Grappling' ? 2 : 1)
     expect(markup).toContain(`aria-label="Remove ${rune} rune"`)
@@ -3055,7 +3058,7 @@ it('keeps Grievous visible as a rune but excludes it from both damage displays',
   const c = character([])
   c.weapons![0].runes = ['Grievous', 'Impactful (Greater)']
   const markup = renderToStaticMarkup(<WeaponList c={c} entries={[weapon]} save={() => {}} />)
-  expect(withoutDamageRollMarkup(markup)).toContain('Damage 2d8 S + 1d6 force')
+  expect(withoutDamageRollMarkup(markup)).toContain('Damage 2d8 Slashing + 1d6 Force')
   expect(markup).toContain('aria-label="Remove Grievous rune"')
 })
 
@@ -3073,7 +3076,7 @@ it.each(['Bloodthirsty', 'Cunning', 'Greater Bloodthirsty', 'Cunning (Greater)']
     c.weapons![0].runes = [rune, 'Impactful']
     for (const displayOnly of [false, true]) {
       const markup = renderToStaticMarkup(<WeaponList c={c} entries={[weapon]} save={() => {}} displayOnly={displayOnly} />)
-      expect(withoutDamageRollMarkup(markup)).toContain('Damage 2d8 S + 1d6 force')
+      expect(withoutDamageRollMarkup(markup)).toContain('Damage 2d8 Slashing + 1d6 Force')
       expect(markup).not.toContain(` + ${rune}`)
       expect(markup).toContain(`>${rune}</button>`)
     }
@@ -3088,7 +3091,7 @@ it.each(['Crushing', 'Crushing (Greater)', 'Greater Crushing'])('shows %s critic
     const markup = renderToStaticMarkup(<WeaponList c={c} entries={[maul]} save={() => {}} />)
     const dice = striking + 1
     const severity = rune === 'Crushing' ? 1 : 2
-    expect(withoutDamageRollMarkup(markup)).toContain(`Damage ${dice}d12 B + 1d6 force + ${dice} B splash`)
+    expect(withoutDamageRollMarkup(markup)).toContain(`Damage ${dice}d12 Bludgeoning + 1d6 Force + ${dice} Bludgeoning splash`)
     expect(markup).toContain(`Critical hit: clumsy ${severity} and enfeebled ${severity} until the end of your next turn.`)
     expect(markup).toContain('Shockwave splash does not harm you.')
     expect(markup).toContain(`aria-label="Remove ${rune} rune"`)
@@ -3264,7 +3267,7 @@ it('configures shared handwraps without copying inherited runes into stored atta
   const markup = renderToStaticMarkup(<WeaponList c={c} entries={[weapon]} save={save} />)
   expect(markup).not.toContain(`inherited from ${HANDWRAPS.name}`)
   expect(markup).toContain('Fist attack +14: show breakdown')
-  expect(withoutDamageRollMarkup(markup)).toContain('Damage 2d4 B')
+  expect(withoutDamageRollMarkup(markup)).toContain('Damage 2d4 Bludgeoning')
   expect(markup).not.toContain(`aria-label="${HANDWRAPS.name}"`)
   expect(markup).not.toContain(`Add ${HANDWRAPS.name}`)
   expect(renderToStaticMarkup(<HandwrapsGear c={c} entries={[weapon]} save={save} />)).toContain(`aria-label="${HANDWRAPS.name}"`)
@@ -3277,12 +3280,12 @@ it('shows only compatible inherited runes on buff attacks and no removal control
   }
   const markup = renderToStaticMarkup(<WeaponList c={c} entries={[]} save={() => {}} />)
   expect(markup).toContain('Claws attack +14: show breakdown')
-  expect(withoutDamageRollMarkup(markup)).toContain('Damage 2d6 S')
-  expect(markup).toContain('persistent bleed')
+  expect(withoutDamageRollMarkup(markup)).toContain('Damage 2d6 Slashing')
+  expect(markup).toContain('Persistent Bleed')
   expect(markup).not.toContain('aria-haspopup="dialog">Jaws</button>')
   const jawsMarkup = renderToStaticMarkup(<WeaponList c={{ ...c, animalFeature: 'Jaws' }} entries={[]} save={() => {}} />)
   expect(jawsMarkup).toContain('Jaws attack +14: show breakdown')
-  expect(withoutDamageRollMarkup(jawsMarkup)).toContain('Damage 2d8 P')
+  expect(withoutDamageRollMarkup(jawsMarkup)).toContain('Damage 2d8 Piercing')
   expect(markup).not.toContain('Claws (Animal Feature)')
   expect(markup).not.toContain('Jaws (Animal Feature)')
   expect(markup).not.toContain('aria-label="Remove Claws"')
@@ -3404,7 +3407,7 @@ it('uses automatic handwraps instead of directly configured unarmed runes, poten
   expect(markup).not.toContain('aria-label="Add property rune"')
   expect(markup).not.toContain('aria-label="Remove Flaming rune"')
   expect(markup).not.toContain('Flaming')
-  expect(withoutDamageRollMarkup(markup)).toContain('Damage 2d4 B')
+  expect(withoutDamageRollMarkup(markup)).toContain('Damage 2d4 Bludgeoning')
 })
 
 it.each([false, true])('shows active unarmed property runes but hides fundamentals (displayOnly=%s)', displayOnly => {
@@ -3463,7 +3466,7 @@ it('keeps saved hardlight runes inactive and provides grade-based upgrade slots'
   c = { ...c, handwraps: { ...c.handwraps!, runes: ['Flaming', 'Impactful'] } }
   const attack = renderToStaticMarkup(<WeaponList c={c} entries={[]} save={save} />)
   expect(attack).not.toContain('inherited from Hardlight Handwraps')
-  expect(withoutDamageRollMarkup(attack)).toContain('Damage 2d4 B')
+  expect(withoutDamageRollMarkup(attack)).toContain('Damage 2d4 Bludgeoning')
   expect(attack).not.toContain('aria-label="Remove Flaming rune"')
   expect(attack).not.toContain('aria-label="Add property rune"')
   expect(renderToStaticMarkup(<HandwrapsGear c={c} entries={[]} save={save} />)).toContain('Saved runes are inactive')
