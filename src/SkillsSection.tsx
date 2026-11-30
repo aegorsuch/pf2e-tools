@@ -50,11 +50,18 @@ export function ResistanceSummary({ c, entries }: Pick<SectionProps, 'c' | 'entr
     return highest
   }, new Map<string, ReturnType<typeof resistances>[number]>()).values()]
     .sort((a, b) => a.damage.localeCompare(b.damage) || a.source.localeCompare(b.source))
+  const broad = res.filter(resistance => !res.some(other => other !== resistance
+    && resistance.damage.toLowerCase().startsWith(other.damage.toLowerCase())
+    && /^(?:\s*\(|\s+(?:(?:damage\s+)?from|against|except|only)\b)/i.test(resistance.damage.slice(other.damage.length))))
   const spec = armorSpecialization(c, entries)
-  return <>Resistances: {res.length ? res.map((r, index) => {
+  return <>Resistances: {broad.length ? broad.map((r, index) => {
     const note = spec && r.source === `${spec.group} Armor Specialization` ? spec.effect : RESISTANCE_NOTES[r.source]
-    return <span key={`${r.damage}:${r.source}`}>{index > 0 && ', '}{r.damage} {r.value}
-      <SourceNote source={r.source} note={note ?? `Grants ${r.damage} resistance ${r.value}.`} /></span>
+    const subsets = res.filter(other => other !== r && other.damage.toLowerCase().startsWith(r.damage.toLowerCase())
+      && /^(?:\s*\(|\s+(?:(?:damage\s+)?from|against|except|only)\b)/i.test(other.damage.slice(r.damage.length)))
+    return <span key={`${r.damage}:${r.source}`}>{index > 0 && ', '}{r.damage.replace(/ \(radiation only\)$/i, '')} {r.value}
+      <SourceNote source={r.source} note={note ?? `Grants ${r.damage} resistance ${r.value}.`} />
+      {subsets.map(subset => <SourceNote key={`${subset.damage}:${subset.source}`} source={subset.source}
+        note={`Grants ${subset.damage} resistance ${subset.value}. ${RESISTANCE_NOTES[subset.source] ?? ''}`.trim()} />)}</span>
   }) : 'None'}
     {activeFeatsNamed(c, 'Harden Flesh').length > 0 && <>
       {' '}<SourceNote source="Harden Flesh"

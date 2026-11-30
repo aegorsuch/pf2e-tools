@@ -1766,7 +1766,8 @@ it('shows Ysoki conditional bonuses without applying them to ordinary totals', (
   const defense = renderToStaticMarkup(<SkillsSection c={c} entries={[ranger]} save={() => {}} part="defense" />)
   expect(skills).toContain('Repair without a toolkit without the penalty')
   expect(skills).toContain('Make an Impression or Request against ysoki')
-  expect(defense).toContain('Poison (radiation only) 7')
+  expect(defense).toContain('Poison 7<button')
+  expect(defense).toContain('Poison resistance applies only to damage from radiation effects.')
   expect(defense).toContain('+12 against radiation effects (+1 circumstance).')
   expect(defenseSummary(c, [ranger])).toEqual(defenseSummary({ ...c, feats: [] }, [ranger]))
 })
@@ -1775,8 +1776,9 @@ it('shows Goblin Radioactive Resistance only for radiation damage and saves', ()
   const c: Character = { ...base, systems: ['sf2e'], level: 7,
     feats: [{ name: 'Radioactive Resistance', type: 'Ancestry Feat', level: 1 }] }
   const defense = renderToStaticMarkup(<SkillsSection c={c} entries={[ranger]} save={() => {}} part="defense" />)
-  expect(defense).toContain('Fire (radiation only) 3')
-  expect(defense).toContain('Poison (radiation only) 3')
+  expect(defense).toContain('Fire 3<button')
+  expect(defense).toContain('Poison 3<button')
+  expect(defense).toContain('Fire and poison resistance applies only to damage from radiation effects.')
   expect(defense).toContain('against radiation effects (+1 circumstance).')
   expect(defenseSummary(c, [ranger])).toEqual(defenseSummary({ ...c, feats: [] }, [ranger]))
   expect(builder.resistances({ ...c, feats: [{ ...c.feats[0], takenLevel: 9 }] }, [ranger])
@@ -2217,6 +2219,20 @@ it('shows only the highest resistance for each damage type', () => {
   expect(markup).toContain('Fire 10<button')
   expect(markup).toContain('aria-label="Fire Ward note"')
   expect(markup).not.toContain('Fire Guard')
+})
+
+it.each([5, 1])('groups radiation-only resistance under general fire resistance %i', value => {
+  const fire: ContentEntry = { ...ranger, id: 'fire-guard', systems: ['sf2e'], kind: 'feat', name: 'Fire Guard', data: { resistances: `fire=${value}` } }
+  const c: Character = { ...base, systems: ['sf2e'], level: 7, feats: [
+    { name: fire.name, type: 'Ancestry Feat', level: 1 },
+    { name: 'Radioactive Resistance', type: 'Ancestry Feat', level: 1 },
+  ] }
+  const markup = renderToStaticMarkup(<SkillsSection c={c} entries={[fire]} save={() => {}} part="defense" />)
+  expect(markup).toContain(`Fire ${value}<button`)
+  expect(markup).not.toContain(', Fire 3<button')
+  expect(markup).toContain('Grants Fire (radiation only) resistance 3.')
+  expect(markup).toContain('aria-label="Radioactive Resistance note"')
+  expect(markup).toContain('Poison 3<button')
 })
 
 it('keeps Pioneer training fixed, refunds redundant picks, and notes conditional Terrain Expertise on Survival', () => {
