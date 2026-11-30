@@ -1002,6 +1002,8 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
               note="Immediately after you Cast a non-cantrip Spell targeting only one ally, you can grant it +1 circumstance AC until your next turn. Reaction: when an adjacent ally is hit by an attack, interpose and take the hit instead." />}
           </b></span>
           <span><small>Hit Points</small><b>{maxHp(c, entries)}{temporaryHp && `+${temporaryHp.value}`}
+            {c.systems.includes('pf2e') && !!activeFeatsNamed(c, 'Unbreakable-er Goblin').length
+              && <SourceNote source="Unbreakable-er Goblin" note="Ancestry Hit Points increase to 20." />}
             {!!activeFeatsNamed(c, 'Victorious Vigor').length && <SourceNote source="Victorious Vigor"
               note={`When you bring a foe to 0 HP, use a reaction to gain ${Math.max(0, abilityMod(c.abilities.con))} temporary HP until the end of your next turn.`} />}
             {c.raging && (c.className === 'Barbarian' || !!activeFeatsNamed(c, 'Barbarian Dedication').length)

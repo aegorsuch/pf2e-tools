@@ -642,6 +642,18 @@ it('shows ancestry HP after an active additional heritage replaces it', async ()
     c = { ...c, heritage: 'Unbreakable Goblin', feats: [] }
     await render()
     expect(section.textContent).toContain('Hit Points: 10')
+    c = { ...c, level: 13, feats: [{ name: 'Unbreakable-er Goblin', type: 'Ancestry Feat', level: 13 }] }
+    await render()
+    expect(section.textContent).toContain('Hit Points: 20')
+    c = { ...c, level: 12 }
+    await render()
+    expect(section.textContent).toContain('Hit Points: 10')
+    c = { ...c, level: 13, heritage: 'Charhide Goblin', feats: [
+      { name: 'Chosen of Lamashtu', type: 'Ancestry Feat', level: 5, choice: 'Unbreakable Goblin' },
+      { name: 'Unbreakable-er Goblin', type: 'Ancestry Feat', level: 13 },
+    ] }
+    await render()
+    expect(section.textContent).toContain('Hit Points: 20')
   } finally {
     await act(async () => root.unmount())
     container.remove()

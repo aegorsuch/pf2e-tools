@@ -103,6 +103,7 @@ const LEVEL_HP_FEATS = ['Fey Skin', 'Golem Grafter Dedication', 'Gremlin Hide', 
   'Stonebound Dedication', 'Strength of Eight Legions', 'Thick Skin', 'Toughness']
 
 export function ancestryHitPoints(c: Character, entries: ContentEntry[]) {
+  if (c.systems.includes('pf2e') && activeFeatsNamed(c, 'Unbreakable-er Goblin').length) return 20
   const heritageHp = characterHeritages(c, entries).map(heritage =>
     heritage.data.hp !== undefined ? num(heritage.data.hp) : HERITAGE_HP[heritage.name])
     .find(hp => hp !== undefined) ?? (c.heritage ? HERITAGE_HP[c.heritage] : undefined)
@@ -178,7 +179,6 @@ export function hitPointBonuses(c: Character, entries?: ContentEntry[]) {
     }),
     ...(owned('Guardian Resiliency') && guardianFeatCount
       ? [{ source: 'Guardian Resiliency', value: guardianFeatCount * 3 }] : []),
-    ...(owned('Unbreakable-er Goblin') ? [{ source: 'Unbreakable-er Goblin', value: 10 }] : []),
     ...(c.activeSpells?.includes('False Vitality') && falseVitalityRank !== undefined && Number.isInteger(falseVitalityRank)
       && falseVitalityRank >= 2 && falseVitalityRank <= 10
       ? [{ source: 'False Vitality', value: 10 + 3 * (falseVitalityRank - 2) }] : []),
@@ -5812,6 +5812,7 @@ const ANCESTRY_SKILL_ONLY_GRANTS: Record<string, string[]> = {
   'Vent Crawler': ['Acrobatics'],
   'Vandal': ['Thievery'],
   'Bouncy Goblin': ['Acrobatics'],
+  'Extra Squishy': ['Acrobatics'],
 }
 function ancestryLoreGrant(c: Character, entries: ContentEntry[], name: string) {
   if (ANCESTRY_LORE_GRANTS[name]) return ANCESTRY_LORE_GRANTS[name]

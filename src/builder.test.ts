@@ -1857,6 +1857,11 @@ describe('official passive feat mechanics', () => {
     expect(automaticFeatGrants(tailedChoice, catalog)).toContainEqual({ name: 'Combat Climber', source: 'Tailed Goblin', level: 5 })
     const tough = { ...c, feats: [{ ...feat, choice: 'Unbreakable Goblin' }] }
     expect(maxHp(tough, catalog) - maxHp({ ...tough, feats: [] }, catalog)).toBe(4)
+    const tougher = { ...tough, level: 13, feats: [...tough.feats,
+      { name: 'Unbreakable-er Goblin', type: 'Ancestry Feat', level: 13 }] }
+    expect(maxHp(tougher, catalog) - maxHp({ ...tougher, feats: tough.feats }, catalog)).toBe(10)
+    expect(maxHp({ ...tougher, level: 12 }, catalog))
+      .toBe(maxHp({ ...tougher, level: 12, feats: tough.feats }, catalog))
     expect(characterHeritages({ ...c, feats: [{ ...feat, choice: 'Arctic Elf' }] }, catalog).map(item => item.name))
       .toEqual(['Charhide Goblin'])
   })
@@ -1900,6 +1905,21 @@ describe('official passive feat mechanics', () => {
     const picked = { ...c, skillPicks: ['Acrobatics'] }
     expect(skillRankBudget(picked, entries).trained)
       .toBe(skillRankBudget({ ...picked, feats: [] }, entries).trained + 1)
+    expect(ranksAt({ ...c, feats: [{ ...feat, takenLevel: 5 }] }, entries).Acrobatics ?? 0).toBe(0)
+  })
+
+  it('grants Extra Squishy Acrobatics or a trained token for automatic training', () => {
+    const feat = { name: 'Extra Squishy', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0' }
+    const c: Character = { ...base, systems: ['pf2e'], ancestry: 'Goblin', background: undefined, feats: [feat], skillPicks: [] }
+    expect(ranksAt(c, entries).Acrobatics).toBe(1)
+    expect(additionalSkillCount(c, entries)).toBe(additionalSkillCount({ ...c, feats: [] }, entries))
+    const background = entry('background', 'Acrobat', { skill: 'Acrobatics' })
+    const trained = { ...c, background: background.name }
+    const catalog = [...entries, background]
+    expect(additionalSkillCount(trained, catalog)).toBe(additionalSkillCount({ ...trained, feats: [] }, catalog) + 1)
+    expect(ranksAt({ ...trained, skillPicks: ['Athletics'] }, catalog)).toMatchObject({ Acrobatics: 1, Athletics: 1 })
+    const both = { ...c, feats: [{ name: 'Bouncy Goblin', type: 'Ancestry Feat', level: 1 }, feat] }
+    expect(additionalSkillCount(both, entries)).toBe(additionalSkillCount({ ...c, feats: [] }, entries) + 1)
     expect(ranksAt({ ...c, feats: [{ ...feat, takenLevel: 5 }] }, entries).Acrobatics ?? 0).toBe(0)
   })
 
