@@ -2056,11 +2056,13 @@ describe('official passive feat mechanics', () => {
     expect(movementSpeeds({ ...c, spells: [] }, [])).toHaveLength(1)
   })
 
+  const pathChoices = (...picks: string[]) => Object.fromEntries(['Path to Perfection', 'Second Path to Perfection', 'Third Path to Perfection']
+    .map((name, index) => [automaticFeatChoiceKey('Monk', name), picks[index]]))
   it('applies Monk paths to perfection by level and rejects invalid picks', () => {
-    const c: Character = { ...base, className: 'Monk', level: 15, monkPaths: ['Reflex', 'Will', 'Reflex'] }
+    const c: Character = { ...base, className: 'Monk', level: 15, automaticFeatChoices: pathChoices('Reflex', 'Will', 'Reflex') }
     expect(monkPathRanks(c)).toEqual({ Reflex: 4, Will: 3 })
     expect(monkPathRanks({ ...c, level: 10 })).toEqual({ Reflex: 3 })
-    expect(monkPathRanks({ ...c, monkPaths: ['Reflex', 'Reflex', 'Will'] })).toEqual({ Reflex: 3 })
+    expect(monkPathRanks({ ...c, automaticFeatChoices: pathChoices('Reflex', 'Reflex', 'Will') })).toEqual({ Reflex: 3 })
   })
 
   it('grants a Wind Jump fly Speed equal to land Speed only while active', () => {

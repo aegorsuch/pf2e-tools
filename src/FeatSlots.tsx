@@ -7,7 +7,7 @@ import { DamageRoll, MultipleDamageRoll, rollSpellDamage, rollTreehealerHealing 
 import { PickerDialog } from './PickerDialog'
 import { DeferredContent, DeferredDetails } from './DeferredDetails'
 import { sortPickerOptions } from './PickerSort'
-import { CLASS_FEAT_GRANTS, MASTERMIND_SKILLS, abilityMod, activeFeatsNamed, ancestryFeatTraits, archetypesOf, automaticFeatGrants, byName, canUseGiantStature, cannyAcumenOptions, clanLoreLabel, conditionValue, eligibleFeats, enhancedSensesChoice, featByName, featChoiceOptions, featSkillChoiceLabel, featEffectChange, featSelectionPrerequisiteChecker, featSelectionLevel, featTakenLevel, featType, giantStatureChange, giantStatureSize, homebrewDedication, investigatorSkillfulLessonSkills, isFeatEffectActive, isGrantedSlot, knownSpellNames, loanerSpellIsSlot, matchesSkill, ownedWeapons, plannedSlots, ranksAt, selectedClassArchetype, selectedFavoredTerrain, selectedFeatEntry, statDefs, subclassOptions, subclassSkillChoice, temporarySkillTrainings, weaponAttack, weaponHeld, type PlannedSlot, type SectionProps } from './builder'
+import { CLASS_FEAT_GRANTS, MONK_PATHS, MASTERMIND_SKILLS, abilityMod, activeFeatsNamed, ancestryFeatTraits, archetypesOf, automaticFeatGrants, byName, canUseGiantStature, cannyAcumenOptions, clanLoreLabel, conditionValue, eligibleFeats, enhancedSensesChoice, featByName, featChoiceOptions, featSkillChoiceLabel, featEffectChange, featSelectionPrerequisiteChecker, featSelectionLevel, featTakenLevel, featType, giantStatureChange, giantStatureSize, homebrewDedication, investigatorSkillfulLessonSkills, isFeatEffectActive, isGrantedSlot, knownSpellNames, loanerSpellIsSlot, matchesSkill, ownedWeapons, plannedSlots, ranksAt, selectedClassArchetype, selectedFavoredTerrain, selectedFeatEntry, statDefs, subclassOptions, subclassSkillChoice, temporarySkillTrainings, weaponAttack, weaponHeld, type PlannedSlot, type SectionProps } from './builder'
 import { AutomaticFeatChoice, CarryTheirMemoriesChoice, FeatChoice, StarfinderFieldAgentLoreChoice } from './FeatChoice'
 import { isFixedAncestralWeaponFamiliarity } from './weaponFamiliarity'
 import { featPrerequisiteSources, featPrerequisiteSuggestions, featSynergySuggestions } from './featPrerequisites'
@@ -337,6 +337,7 @@ export function featSectionGrants(c: Character, entries: ContentEntry[], categor
   const grantedType = (name: string) => {
     const entry = featsByName.get(name)
     if (name === 'Starfinder Field Agent Dedication') return 'Dedication Feat'
+    if (MONK_PATHS.some(path => path.name === name)) return 'Class Feat'
     return entry ? featType(entry, c) : ['Untrained Improvisation', 'Shield Block', 'Augmented Body'].includes(name) ? 'General Feat' : 'Skill Feat'
   }
   const background = byName(entries, 'background', c.background)

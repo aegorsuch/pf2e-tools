@@ -3787,8 +3787,14 @@ export function featureRanks(features: ContentEntry[]) {
 // ---------- Skills & proficiencies ----------
 
 export const PATH_SAVES = ['Fortitude', 'Reflex', 'Will']
+export const MONK_PATHS = [
+  { name: 'Path to Perfection', level: 7, rank: 3 },
+  { name: 'Second Path to Perfection', level: 11, rank: 3 },
+  { name: 'Third Path to Perfection', level: 15, rank: 4 },
+] as const
+const monkPathPicks = (c: Character) => MONK_PATHS.map(path => c.automaticFeatChoices?.[automaticFeatChoiceKey('Monk', path.name)])
 export function monkPathOptions(c: Character, index: number) {
-  const picks = c.monkPaths ?? []
+  const picks = monkPathPicks(c)
   if (index === 1) return PATH_SAVES.filter(save => save !== picks[0])
   if (index === 2) return PATH_SAVES.filter(save => save === picks[0] || save === picks[1])
   return PATH_SAVES
@@ -3796,13 +3802,11 @@ export function monkPathOptions(c: Character, index: number) {
 export function monkPathRanks(c: Character) {
   const ranks: Record<string, number> = {}
   if (c.className !== 'Monk' || !c.systems.includes('pf2e')) return ranks
-  const picks = c.monkPaths ?? []
-  ;[7, 11].forEach((level, index) => {
+  const picks = monkPathPicks(c)
+  MONK_PATHS.forEach((path, index) => {
     const pick = picks[index]
-    if (pick && c.level >= level && monkPathOptions(c, index).includes(pick)) ranks[pick] = 3
+    if (pick && c.level >= path.level && monkPathOptions(c, index).includes(pick)) ranks[pick] = Math.max(ranks[pick] ?? 0, path.rank)
   })
-  const third = picks[2]
-  if (third && c.level >= 15 && monkPathOptions(c, 2).includes(third)) ranks[third] = 4
   return ranks
 }
 
@@ -6049,6 +6053,10 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
           source: `Effortless Influencer (${choice})`, level: featTakenLevel(feat) })
       }
     }
+  }
+  if (c.className === 'Monk' && c.systems.includes('pf2e')) for (const path of MONK_PATHS) if (c.level >= path.level) {
+    const key = automaticFeatChoiceKey('Monk', path.name)
+    grants.push({ name: path.name, source: 'Monk', level: path.level, choiceKey: key, choice: c.automaticFeatChoices?.[key] })
   }
   if (vindicatorDeadlySimplicity(c, entries)) grants.push({ name: 'Deadly Simplicity', source: 'Vindicator', level: 1 })
   grants.push(...damayaSelfPerfectionLoreGrants(c))

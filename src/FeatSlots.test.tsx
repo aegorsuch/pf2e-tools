@@ -504,6 +504,15 @@ it('shows fixed heritage-granted ancestry feats in the ancestry feat list', () =
   expect(markup).toContain('<option value="Daze" selected="">Daze</option>')
 })
 
+it('shows Monk Path to Perfection saving throw pickers like feat choices', () => {
+  const c: Character = { ...emptyRanger(), className: 'Monk', level: 11,
+    automaticFeatChoices: { [automaticFeatChoiceKey('Monk', 'Path to Perfection')]: 'Reflex' } }
+  const markup = renderToStaticMarkup(<FeatSlots c={c} entries={[]} categories={['class']} save={() => {}} />)
+  expect(markup).toContain('aria-label="Path to Perfection saving throw"')
+  expect(markup).toContain('aria-label="Second Path to Perfection saving throw"')
+  expect(markup).not.toContain('Third Path to Perfection')
+})
+
 it('shows terrain selection for a heritage-granted Terrain Expertise feat', () => {
   const heritage = mapAonHit({ _id: 'heritage-deep-orc', _source: {
     category: 'heritage', name: 'Deep Orc', trait: ['Orc'],

@@ -1,6 +1,6 @@
 import { adoptedAncestryText, hasWardenChoice, isCompanionAdvancement, isCompanionSpecialization, wardenSpellOptions } from './featChoices'
 import { CANNY_STATS, activeFeatsNamed, cannyAcumenOptions, availableOrders, clanLoreLabel, combinationName, dailyLongevityRanks, enhancedSensesChoice, featChoiceOptions, featSkillChoiceLabel, featTakenLevel, knownSpellNames, nephilimLineageLore, orderMagicOptions, ranksAt, statDefs, subclassOptions, subclassSkillChoice, terrainExpertiseOptions, unconventionalWeaponChoice, weaponEntry } from './builder'
-import { automaticFeatGrants } from './builder'
+import { MONK_PATHS, automaticFeatGrants, monkPathOptions } from './builder'
 import type { SectionProps } from './builder'
 import { DOMAIN_FEATS, automaticFeatChoiceKey, coreAttunementOptions, featSpellOptions } from './featSpells'
 import { featRarity } from './featAccess'
@@ -152,6 +152,23 @@ export function AutomaticFeatChoice({ c, entries, save, name, source, choice, ch
       <option value="">Choose terrain</option>
       {choice && !options.includes(choice) && <option value={choice} disabled>{choice} (unavailable)</option>}
       {options.map(terrain => <option key={terrain}>{terrain}</option>)}
+    </SearchableSelect>
+  }
+  const monkPath = c.className === 'Monk' && source === 'Monk' ? MONK_PATHS.findIndex(path => path.name === name) : -1
+  if (monkPath >= 0) {
+    const key = choiceKey ?? automaticFeatChoiceKey(source, name)
+    const options = monkPathOptions(c, monkPath)
+    return <SearchableSelect label="Saving throw" aria-label={`${name} saving throw`} value={choice ?? ''} onChange={event => {
+      const selected = event.target.value || undefined
+      if (selected && !options.includes(selected)) return
+      const automaticFeatChoices = { ...c.automaticFeatChoices }
+      if (selected) automaticFeatChoices[key] = selected
+      else delete automaticFeatChoices[key]
+      save({ automaticFeatChoices })
+    }}>
+      <option value="">Choose saving throw</option>
+      {choice && !options.includes(choice) && <option value={choice} disabled>{choice} (unavailable)</option>}
+      {options.map(save => <option key={save}>{save}</option>)}
     </SearchableSelect>
   }
   if (name !== 'Kitsune Spell Familiarity') return null
