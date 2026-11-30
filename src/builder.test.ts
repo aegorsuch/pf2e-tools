@@ -1887,6 +1887,22 @@ describe('official passive feat mechanics', () => {
     expect(ranksAt({ ...c, level: 1, feats: [{ ...feat, takenLevel: 5 }] }, entries).Acrobatics ?? 0).toBe(0)
   })
 
+  it('grants Bouncy Goblin Acrobatics or a trained token when already trained', () => {
+    const feat = { name: 'Bouncy Goblin', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0' }
+    const c: Character = { ...base, systems: ['pf2e'], ancestry: 'Goblin', background: undefined, feats: [feat], skillPicks: [] }
+    expect(ranksAt(c, entries).Acrobatics).toBe(1)
+    expect(additionalSkillCount(c, entries)).toBe(additionalSkillCount({ ...c, feats: [] }, entries))
+    const background = entry('background', 'Acrobat', { skill: 'Acrobatics' })
+    const trained = { ...c, background: background.name }
+    const catalog = [...entries, background]
+    expect(additionalSkillCount(trained, catalog)).toBe(additionalSkillCount({ ...trained, feats: [] }, catalog) + 1)
+    expect(ranksAt({ ...trained, skillPicks: ['Athletics'] }, catalog)).toMatchObject({ Acrobatics: 1, Athletics: 1 })
+    const picked = { ...c, skillPicks: ['Acrobatics'] }
+    expect(skillRankBudget(picked, entries).trained)
+      .toBe(skillRankBudget({ ...picked, feats: [] }, entries).trained + 1)
+    expect(ranksAt({ ...c, feats: [{ ...feat, takenLevel: 5 }] }, entries).Acrobatics ?? 0).toBe(0)
+  })
+
   it('grants Dwarven Lore and Clan Lore skills and lore, adding a trained token for already-trained skills', () => {
     const dwarvenLore = { name: 'Dwarven Lore', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0' }
     const clanLore = { name: 'Clan Lore', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0', choice: 'Breakiron' }

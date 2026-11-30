@@ -875,6 +875,14 @@ it('shows Animal Elocutionist as a conditional Diplomacy bonus', () => {
     .not.toContain('to Make an Impression on animals')
 })
 
+it('shows Bouncy Goblin’s Tumble Through bonus only when active', () => {
+  const c: Character = { ...base, feats: [{ name: 'Bouncy Goblin', type: 'Ancestry Feat', level: 1 }] }
+  const render = (character: Character) => renderToStaticMarkup(<SkillsSection c={character} entries={[ranger]} save={() => {}} />)
+  expect(render(c)).toContain('to Tumble Through a foe')
+  expect(render(c)).toContain('(+2 circumstance)')
+  expect(render({ ...c, level: 0 })).not.toContain('to Tumble Through a foe')
+})
+
 it('applies Briny Beverage wavesense only while its effect is active', () => {
   const c: Character = { ...base, feats: [{ name: 'Briny Beverage', type: 'Ancestry Feat', level: 1 }] }
   const render = (character: Character) => renderToStaticMarkup(<SensesAndSpeed c={character} entries={[ranger]} save={() => {}} />)

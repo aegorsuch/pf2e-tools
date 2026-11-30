@@ -64,6 +64,7 @@ export const CONDITIONAL_BONUSES: ConditionalBonus[] = [
   check('Illusion Sense', 'Perception', 1, 'against illusions'),
   check('Larger than Life (Kitsune)', 'Intimidation', 1, 'to Intimidation checks'),
   check('Reptile Rider', 'Nature', 1, 'to Handle an Animal that is a reptile, dinosaur, or similar'),
+  check('Bouncy Goblin', 'Acrobatics', 2, "to Tumble Through a foe's space"),
   check('Scamper Underfoot', 'Acrobatics', 1, 'to Tumble Through the spaces of Medium or larger enemies'),
   check('Shory Aerialist', 'Acrobatics', 2, 'to Maneuver in Flight'),
   check('Wilderness Born', 'Stealth', 1, 'to Hide and Sneak in natural terrain'),

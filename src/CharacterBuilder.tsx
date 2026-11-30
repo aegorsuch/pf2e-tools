@@ -10,7 +10,7 @@ import { EquipmentSearch } from './EquipmentSearch'
 export { EquipmentSearch } from './EquipmentSearch'
 import { CLASS_ARCHETYPES, DEVOTED_BLESSINGS, championBlessing, championDevotionOptions, backgroundSkills, DRUID_ORDERS, activeFeatsNamed, armorClassBreakdown, classLabel, selectedClassArchetype, selectedSubclass, subclassOptions, subclassSkillChoice, characterClassSkills, ancestryFlaws, characterAncestryLabel, computeAbilities, defenseSummary, equippedShield, featChoiceOptions, freeHeartBackground, hasCyborgHeritage, hasParryWeapon, heritagesFor, inventiveOffensiveChange, isPioneerHuman, isVersatileHeritage, languageAllowance, migrateAdoptedAncestryChoices, migrateAncestralLinguistics, ownedWeapons, parryValue, plannedSlots, rogueRackets, senses, shieldAcBonus, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldRaiseLabel, showParryControl, activeHomebrewDedications, homebrewDedication, orphanedArchetypeFeats, syncClassArchetypeDedication, syncOrderExplorerFeats, terrainExpertiseOptions, testSubjectAdaptation, unslottedFeats, type SectionProps } from './builder'
 import { featTakenLevel } from './featChoices'
-import { ABILITY_LABEL, WARRIOR_LEGEND_DAMAGE_TYPES, deitySanctification, boostSlots, classFeatures, deityFavoredWeapons, deityLabel, hasPersonalUpgradeSlot, warriorLegendWeakness } from './builder'
+import { ABILITY_LABEL, WARRIOR_LEGEND_DAMAGE_TYPES, ancestryHitPoints, deitySanctification, boostSlots, classFeatures, deityFavoredWeapons, deityLabel, hasPersonalUpgradeSlot, warriorLegendWeakness } from './builder'
 import { ClassFeatures } from './ClassFeatures'
 import { classArchetypeSlotViews, featSectionGrants, SearchableFeatSlots } from './FeatSlots'
 import { ArmorList, PersonalUpgradeSlot, Augmentations, BulkLimits, DermalPlatingToggle, Gadgets, GrenadeMods, GrenadeSpecialist, HandwrapsGear, MunitionsCrafter, SimplePoisons, WarmaskGear, WeaponList } from './GearSection'
@@ -293,13 +293,13 @@ function AncestryDetails({ entry }: { entry: ContentEntry }) {
   </article>
 }
 
-function ancestryFeatureRows(entry: ContentEntry | undefined) {
+function ancestryFeatureRows(entry: ContentEntry | undefined, c: Character, entries: ContentEntry[]) {
   if (!entry) return []
   const speed = entry.data.speed
   const facts: [string, string | number | boolean | undefined][] = [
     ['Attribute Boosts', entry.data.attribute],
     ['Attribute Flaw', entry.data.attribute_flaw],
-    ['Hit Points', entry.data.hp],
+    ['Hit Points', entry.data.hp === undefined ? undefined : ancestryHitPoints(c, entries)],
     ['Languages', entry.data.language],
     ['Size', entry.data.size],
     ['Speed', typeof speed === 'number' || (typeof speed === 'string' && /^\d+$/.test(speed.trim()))
@@ -824,7 +824,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
           <PioneerHumanOptions {...section} />
           {flaws.length > 0 && <small>Ancestry flaw: {flaws.map((a) => a.toUpperCase()).join(', ')}</small>}
           <SearchableFeatSlots {...section} categories={['ancestry']} bare plannedFeatSlots={featSlots}
-            selectors={ancestryFeatureRows(ancestry)} />
+            selectors={ancestryFeatureRows(ancestry, c, entries)} />
         </div>}</DeferredContent>
       </DeferredDetails>
 

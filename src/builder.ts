@@ -102,12 +102,16 @@ const HERITAGE_HP: Record<string, number> = {
 const LEVEL_HP_FEATS = ['Fey Skin', 'Golem Grafter Dedication', 'Gremlin Hide', "Jotun's Heart", "Mountain's Stoutness", 'Scion Transformation',
   'Stonebound Dedication', 'Strength of Eight Legions', 'Thick Skin', 'Toughness']
 
-export function maxHp(c: Character, entries: ContentEntry[]) {
+export function ancestryHitPoints(c: Character, entries: ContentEntry[]) {
   const heritageHp = characterHeritages(c, entries).map(heritage =>
     heritage.data.hp !== undefined ? num(heritage.data.hp) : HERITAGE_HP[heritage.name])
     .find(hp => hp !== undefined) ?? (c.heritage ? HERITAGE_HP[c.heritage] : undefined)
-  const ancestry = c.ancestry === 'Orc' && c.heritage === 'Hold-Scarred Orc'
+  return c.ancestry === 'Orc' && c.heritage === 'Hold-Scarred Orc'
     ? 12 : heritageHp ?? num(byName(entries, 'ancestry', c.ancestry)?.data.hp)
+}
+
+export function maxHp(c: Character, entries: ContentEntry[]) {
+  const ancestry = ancestryHitPoints(c, entries)
   const cls = num(byName(entries, 'class', c.className)?.data.hp)
   return ancestry + (cls + abilityMod(c.abilities.con)) * c.level
     + hitPointBonuses(c, entries).reduce((total, bonus) => total + bonus.value, 0)
@@ -5807,6 +5811,7 @@ const ANCESTRY_SKILL_ONLY_GRANTS: Record<string, string[]> = {
   'Knowledge Of The Realm Before': ['Nature', 'Stealth'],
   'Vent Crawler': ['Acrobatics'],
   'Vandal': ['Thievery'],
+  'Bouncy Goblin': ['Acrobatics'],
 }
 function ancestryLoreGrant(c: Character, entries: ContentEntry[], name: string) {
   if (ANCESTRY_LORE_GRANTS[name]) return ANCESTRY_LORE_GRANTS[name]

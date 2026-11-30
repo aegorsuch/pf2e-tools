@@ -614,6 +614,41 @@ it('shows ancestry features and feats together when ancestry opens', async () =>
   }
 })
 
+it('shows ancestry HP after an active additional heritage replaces it', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  let c: Character = {
+    id: 'goblin-hp', systems: ['pf2e'], name: 'Goblin', level: 5, ancestry: 'Goblin', heritage: 'Charhide Goblin',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Chosen of Lamashtu', type: 'Ancestry Feat', level: 5, choice: 'Unbreakable Goblin' }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+  }
+  const ancestry: ContentEntry = { id: 'goblin', name: 'Goblin', kind: 'ancestry', source: 'official', systems: ['pf2e'],
+    level: 0, traits: ['Goblin'], description: '', data: { hp: 6 }, effects: [], updatedAt: 0 }
+  const heritage = (name: string): ContentEntry => ({ ...ancestry, id: name, name, kind: 'heritage', traits: [], data: { ancestry: 'Goblin' } })
+  const catalog = [ancestry, heritage('Charhide Goblin'), heritage('Unbreakable Goblin')]
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const render = () => act(async () => root.render(<CharacterBuilder character={c} catalog={catalog} onClose={() => {}} />))
+  try {
+    await render()
+    const section = [...container.querySelectorAll('details')].find(details =>
+      details.querySelector(':scope > summary > strong')?.textContent === 'Ancestry')!
+    await act(async () => { section.open = true; section.dispatchEvent(new Event('toggle')) })
+    expect(section.textContent).toContain('Hit Points: 10')
+    c = { ...c, level: 4 }
+    await render()
+    expect(section.textContent).toContain('Hit Points: 6')
+    c = { ...c, heritage: 'Unbreakable Goblin', feats: [] }
+    await render()
+    expect(section.textContent).toContain('Hit Points: 10')
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  }
+})
+
 it('opens Parry rules from Defense and Statuses summaries without toggling either section', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) {
