@@ -30,7 +30,7 @@ import { MYSTIC_CONNECTIONS } from './mystic'
 import { STARFINDER_MYSTIC_TRADITIONS, STARFINDER_SUBCLASSES } from './starfinderSubclasses'
 import { eruditeWarrior, isSoldier, soldierStyle } from './soldier'
 import { isWitchwarper, witchwarperParadox, witchwarperRepertoireSlots, witchwarperSpellcasting, witchwarperSpellOptions, witchwarperSpellSlots } from './witchwarper'
-import { aquaticPetFamiliar, combineWaspAndAquaticFamiliar, familiarSelection, familiarSpellBenefits, purifyAirActive } from './familiarAbilities'
+import { aquaticPetFamiliar, combineWaspAndAquaticFamiliar, familiarEnhancedGrants, familiarSelection, familiarSpellBenefits, purifyAirActive } from './familiarAbilities'
 import { DRONE_CHASSIS } from './droneChassis'
 import { energyNeutralizerResistances } from './mechanicEnergy'
 import { FORCE_FIELD_PGA_RESISTANCE_TYPES, greaterCrossPlatformLanguageOptions, TECHNOMANCER_LANGUAGE_RULES, TECHNOMANCER_PROGRAMMING_LANGUAGES, versatileFirmwareLanguageOptions, versatileTechnomancerLanguageOptions } from './technomancer'
@@ -6419,6 +6419,10 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
     grants.push({ name: 'Forager', source: 'Rugged Survivalist', level: Math.min(...activeFeatsNamed(c, 'Rugged Survivalist').map(featTakenLevel)) })
   }
   const sourceLevel = (name: string) => Math.min(...activeFeatsNamed(c, name).map(featTakenLevel))
+  for (const feat of familiarEnhancedGrants(c)) {
+    if (!grants.some(grant => grant.name === 'Enhanced Familiar' && grant.source === feat.name))
+      grants.push({ name: 'Enhanced Familiar', source: feat.name, level: featTakenLevel(feat) })
+  }
   if (activeFeatsNamed(c, "Officer's Medical Training").length) {
     grants.push({ name: 'Battle Medicine', source: "Officer's Medical Training", level: sourceLevel("Officer's Medical Training") })
   }

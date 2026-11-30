@@ -2,7 +2,7 @@ import { expect, it, onTestFinished } from 'vitest'
 import { activeFamiliarAbilities, familiarAbilityCapacity, familiarAbilityEffects, familiarAbilityEntries, familiarAbilitySlots, familiarMedicRank,
   familiarAbilityUnavailableReason, familiarSelection, familiarSpellBenefits, specificFamiliarGrants, specificFamiliarOptions,
   specificFamiliarSections, combineWaspAndAquaticFamiliar } from './familiarAbilities'
-import { featChoiceOptions } from './builder'
+import { automaticFeatGrants, featChoiceOptions } from './builder'
 import { getSettings, updateSettings } from './settings'
 import { mapAonHits } from './aon'
 import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
@@ -33,27 +33,47 @@ it('grants an alchemical familiar with a free permanent Construct ability', () =
   expect(specificFamiliarOptions(character, []).some(option => option.entry.name === 'Alchemical Familiar')).toBe(false)
 })
 
-it('upgrades an alchemical familiar to a homunculus when its ability requirement is met', () => {
+it('keeps an alchemical familiar when it qualifies for a homunculus', () => {
   const c: Character = { ...character, className: 'Alchemist', level: 8,
     feats: [{ name: 'Alchemical Familiar', type: 'Class Feat', level: 1 },
       { name: 'Enhanced Familiar', type: 'Class Feat', level: 2 }],
     familiar: { abilities: ['Tough', 'Flier', 'Scent', 'Speech'] } }
   expect(familiarAbilitySlots(c, []).activeSpecific?.name).toBe('Alchemical Familiar')
   const improved = { ...c, feats: [...c.feats, { name: 'Improved Familiar', type: 'Class Feat', level: 4 }] }
-  expect(familiarAbilitySlots(improved, []).activeSpecific?.name).toBe('Homunculus')
-  expect(familiarAbilitySlots(improved, []).selectableAbilityLimit).toBe(0)
-  expect(activeFamiliarAbilities(improved, [])).toEqual(['Construct', 'Darkvision', 'Manual Dexterity', 'Poison Reservoir'])
+  expect(familiarAbilitySlots(improved, []).activeSpecific?.name).toBe('Alchemical Familiar')
+  expect(familiarAbilitySlots(improved, []).selectableAbilityLimit).toBe(4)
+  expect(activeFamiliarAbilities(improved, [])).toContain('Construct')
   expect(improved.familiar?.abilities).toEqual(['Tough', 'Flier', 'Scent', 'Speech'])
   const incredible = { ...c, feats: [...c.feats, { name: 'Incredible Familiar', type: 'Class Feat', level: 8 }] }
-  expect(familiarAbilitySlots(incredible, []).activeSpecific?.name).toBe('Homunculus')
+  expect(familiarAbilitySlots(incredible, []).activeSpecific?.name).toBe('Alchemical Familiar')
   expect(familiarAbilitySlots({ ...incredible, level: 7 }, []).activeSpecific?.name).toBe('Alchemical Familiar')
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
   const catalog = mapAonHits(hits.filter(hit => hit._source?.name === 'Homunculus'), 'pf2e')
-  expect(familiarAbilitySlots(improved, catalog).activeSpecific?.name).toBe('Homunculus')
-  expect(activeFamiliarAbilities(improved, catalog)).toEqual(['Construct', 'Darkvision', 'Manual Dexterity', 'Poison Reservoir'])
-  const porter = { ...improved, familiar: { ...improved.familiar, abilityOptions: { porter: 'Valet' as const } } }
+  expect(familiarAbilitySlots(improved, catalog).activeSpecific?.name).toBe('Alchemical Familiar')
+  const porter: Character = { ...character, className: 'Wizard', feats: [
+    { name: 'Familiar', type: 'Class Feat', level: 1 }, { name: 'Incredible Familiar', type: 'Class Feat', level: 8 }],
+    familiar: { specificFamiliar: 'Homunculus', abilityOptions: { porter: 'Valet' } } }
   expect(activeFamiliarAbilities(porter, catalog)).toContain('Valet')
   expect(activeFamiliarAbilities({ ...porter, level: 1 }, catalog)).not.toContain('Valet')
+})
+
+it('grants familiar capacity from relevant archetype and mythic feats', () => {
+  const alchemist: Character = { ...character, className: 'Alchemist', level: 20,
+    feats: [{ name: 'Alchemical Familiar', type: 'Class Feat', level: 1 },
+      { name: 'Familiar Master Dedication', type: 'Archetype Feat', level: 2 },
+      { name: 'Emissary Familiar', type: 'Archetype Feat', level: 4 },
+      { name: 'Reincarnated Companion', type: 'Mythic Feat', level: 14 }] }
+  expect(familiarSelection(alchemist).dailyAbilityLimit).toBe(8)
+  expect(familiarAbilitySlots(alchemist, []).selectableAbilityLimit).toBe(7)
+  expect(activeFamiliarAbilities(alchemist, [])).toEqual(['Construct', 'Synchronize Spirit'])
+  expect(automaticFeatGrants(alchemist, [])).toContainEqual({ name: 'Enhanced Familiar', source: 'Familiar Master Dedication', level: 2 })
+  expect(automaticFeatGrants(alchemist, [])).toContainEqual({ name: 'Enhanced Familiar', source: 'Emissary Familiar', level: 4 })
+  const newFamiliar = { ...alchemist, feats: [{ name: 'Familiar Master Dedication', type: 'Archetype Feat', level: 2 }] }
+  expect(familiarSelection(newFamiliar)).toMatchObject({ familiar: true, dailyAbilityLimit: 2 })
+  expect(automaticFeatGrants(newFamiliar, [])).not.toContainEqual(expect.objectContaining({ name: 'Enhanced Familiar' }))
+  const later = { ...newFamiliar, feats: [...newFamiliar.feats, { name: 'Alchemical Familiar', type: 'Class Feat', level: 4 }] }
+  expect(familiarSelection(later).dailyAbilityLimit).toBe(2)
+  expect(familiarSelection({ ...alchemist, level: 3 }).dailyAbilityLimit).toBe(4)
 })
 
 it('excludes pet abilities while retaining familiar and master abilities', () => {

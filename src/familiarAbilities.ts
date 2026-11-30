@@ -33,6 +33,19 @@ const key = (name: string) => name.trim().toLocaleLowerCase()
 const hasFamiliarFeat = (c: Character, name: string) => c.feats.some(feat =>
   (feat.name === name || feat.name.startsWith(`${name} (`)) && featTakenLevel(feat) <= c.level)
 
+export function familiarEnhancedGrants(c: Character): Character['feats'] {
+  if (!c.systems.includes('pf2e')) return []
+  return c.feats.flatMap((feat, index) => {
+    if (featTakenLevel(feat) > c.level) return []
+    if (feat.name === 'Familiar Sage Dedication') return [feat]
+    if (feat.name !== 'Familiar Master Dedication' && feat.name !== 'Emissary Familiar') return []
+    const level = featTakenLevel(feat)
+    const before = { ...c, level, feats: c.feats.filter((other, otherIndex) =>
+      featTakenLevel(other) < level || featTakenLevel(other) === level && otherIndex < index) }
+    return familiarSelection(before).familiar ? [feat] : []
+  })
+}
+
 export const GLYPH_FAMILIAR_ABILITIES = ['Construct', 'Flier', 'Tough']
 
 export function aquaticPetFamiliar(c: Character) {
@@ -59,7 +72,9 @@ export function familiarSelection(c: Character) {
   const undeadFamiliar = classFamiliar === 'undead'
   const crocodileFamiliar = !classFamiliar && activeFeatsNamed(c, "Crocodile's Twin").length > 0
   const familiar = !!classFamiliar || crocodileFamiliar
-    || alchemical || ['Animal Accomplice', 'Familiar', 'Glyph Familiar'].some(name => activeFeatsNamed(c, name).length > 0)
+    || alchemical || ['Animal Accomplice', 'Familiar', 'Glyph Familiar',
+      ...(c.systems.includes('pf2e') ? ['Familiar Master Dedication', 'Emissary Familiar'] : [])]
+      .some(name => activeFeatsNamed(c, name).length > 0)
     || hasArcaneThesis(c, 'Improved Familiar Attunement')
   const wasp = !familiar && hasDivineIntercession(c, 'Calistria', 'moderate-boon')
   const divineEmissary = activeFeatsNamed(c, 'Divine Emissary').length > 0 ? 1 : 0
@@ -70,8 +85,11 @@ export function familiarSelection(c: Character) {
     ? activeFeatsNamed(c, 'Enhanced Undead Familiar').length
       ? c.level >= 10 && activeFeatsNamed(c, 'Incredible Undead Familiar').length ? 5 : 3 : 1
     : glyph ? (activeFeatsNamed(c, 'Enhanced Glyph Familiar').length ? 2 : 1)
-    : hasFamiliarFeat(c, 'Incredible Familiar') ? 6 : activeFeatsNamed(c, 'Enhanced Familiar').length ? 4 : 2)
+    : hasFamiliarFeat(c, 'Incredible Familiar') ? 6
+      : activeFeatsNamed(c, 'Enhanced Familiar').length || familiarEnhancedGrants(c).length ? 4 : 2)
     + witchAbilities + divineEmissary + leshySecret + attunementFamiliarAbilities(c)
+    + (c.systems.includes('pf2e') ? 2 * Number(!!activeFeatsNamed(c, 'Emissary Familiar').length)
+      + 2 * Number(familiar && !!activeFeatsNamed(c, 'Reincarnated Companion').length) : 0)
   return { leshy, undeadFamiliar, crocodileFamiliar, familiar, wasp, spiritFamiliar, alchemical, dailyAbilityLimit, glyph }
 }
 
@@ -113,7 +131,8 @@ export function familiarAbilityCapacity(c: Character, entries: ContentEntry[]) {
   const patronAbility = witchPatronFamiliarAbility(c, entries)
   return {
     dailyAbilityLimit,
-    selectableAbilityLimit: Math.max(0, dailyAbilityLimit - Number(!!patronAbility)),
+    selectableAbilityLimit: Math.max(0, dailyAbilityLimit - Number(!!patronAbility)
+      - Number(c.systems.includes('pf2e') && !!activeFeatsNamed(c, 'Emissary Familiar').length)),
     patronAbility,
   }
 }
@@ -138,11 +157,10 @@ export function familiarAbilitySlots(c: Character, entries: ContentEntry[], isWa
     ? activeFeatsNamed(c, 'Leshy Familiar')[0]?.choice ?? c.familiar?.leshyAbility : undefined
   const leshyAbility = leshyChoice === 'Plant' || leshyChoice === 'Fungus' ? leshyChoice : undefined
   const patronAbility = isWasp ? undefined : capacity.patronAbility
-  const baseSelectableLimit = patronAbility ? capacity.selectableAbilityLimit : capacity.dailyAbilityLimit
+  const baseSelectableLimit = isWasp ? capacity.dailyAbilityLimit : capacity.selectableAbilityLimit
   const specificFamiliars = isWasp || state.glyph || state.leshy ? [] : specificFamiliarOptions(c, entries)
   const name = isWasp || state.glyph || state.leshy ? undefined : state.spiritFamiliar ? 'Spirit Familiar'
-    : state.alchemical ? (specificFamiliars.some(option => option.entry.name === 'Homunculus' && option.available)
-      ? 'Homunculus' : 'Alchemical Familiar')
+    : state.alchemical ? 'Alchemical Familiar'
     : state.undeadFamiliar && c.systems.includes('pf2e') ? 'Undead Familiar' : c.familiar?.specificFamiliar
   const selectedSpecificOption = specificFamiliars.find(option => key(option.entry.name) === key(name ?? ''))
   const selectedSpecific = selectedSpecificOption?.entry
@@ -184,10 +202,11 @@ export function activeFamiliarAbilities(c: Character, entries: ContentEntry[]) {
   const data = state.wasp ? c.waspFamiliar : c.familiar
   const { activeSpecific, selectableAbilityLimit, emissaryAbility, leshySecret, leshyAbility } = familiarAbilitySlots(c, entries, state.wasp)
   const grants = activeSpecific
-    ? specificFamiliarGrants(activeSpecific).abilities : state.glyph && !state.wasp ? GLYPH_FAMILIAR_ABILITIES
+    ? specificFamiliarGrants(activeSpecific).abilities : state.glyph && !state.wasp ? [...GLYPH_FAMILIAR_ABILITIES]
       : leshyAbility ? [leshyAbility] : []
   const porter = !state.wasp ? homunculusPorter(c, activeSpecific) : undefined
   if (porter) grants.push(porter)
+  if (!state.wasp && c.systems.includes('pf2e') && activeFeatsNamed(c, 'Emissary Familiar').length) grants.push('Synchronize Spirit')
   const choices = (data?.abilities ?? []).filter(name => !emissaryAbility || !isDivineEmissaryAbility(name))
     .slice(0, selectableAbilityLimit)
   return [...choices.flatMap((name, index) => {
@@ -237,6 +256,11 @@ export function familiarAbilityEntries(entries: ContentEntry[], c: Character) {
       ...(name === 'Erudite' ? { actions: 'Reaction' } : name === 'Luminous' ? { actions: 'Single Action' } : {}) },
     effects: [], updatedAt: 0,
   })) : []
+  const synchronize: ContentEntry[] = c.systems.includes('pf2e') && activeFeatsNamed(c, 'Emissary Familiar').length ? [{
+    id: 'emissary-familiar:synchronize-spirit', systems: ['pf2e'], kind: 'familiar', source: 'official',
+    name: 'Synchronize Spirit', level: 1, traits: [], data: { ability_type: 'Emissary Familiar' }, effects: [], updatedAt: 0,
+    description: 'Once per round, Sustain to synchronize with your familiar until the beginning of your next turn. While synchronized, your Strikes and spells without a duration that deal damage deal spirit damage instead.',
+  }] : []
   const leshy = familiarSelection(c).leshy && activeFeatsNamed(c, 'Leshy Familiar Secrets').length
     ? LESHY_SECRET_ABILITIES.map((name): ContentEntry => ({
       id: `leshy-secret:${key(name)}`, systems: c.systems, kind: 'familiar', source: 'official', name, level: 1,
@@ -274,8 +298,8 @@ export function familiarAbilityEntries(entries: ContentEntry[], c: Character) {
         ...(ability.frequency ? { frequency: ability.frequency } : {}) },
       effects: [], updatedAt: 0,
     })) : []
-  return emissary.length || leshy.length || leshyForms.length || squoxTricks.length || robotAbilities.length || dataWyrmAbilities.length
-    ? [...base, ...emissary, ...leshy, ...leshyForms, ...squoxTricks, ...robotAbilities, ...dataWyrmAbilities] : base
+  return emissary.length || synchronize.length || leshy.length || leshyForms.length || squoxTricks.length || robotAbilities.length || dataWyrmAbilities.length
+    ? [...base, ...emissary, ...synchronize, ...leshy, ...leshyForms, ...squoxTricks, ...robotAbilities, ...dataWyrmAbilities] : base
 }
 
 function baseFamiliarAbilityEntries(entries: ContentEntry[], c: Character) {

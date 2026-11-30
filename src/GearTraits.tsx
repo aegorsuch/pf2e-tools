@@ -13,8 +13,9 @@ export function GearTraits({ traits, entries, system, weaponGroup, boost }: { tr
   const group = groupName ? entries.find(entry => entry.kind === 'weaponGroup' && !entry.deleted
     && (!system || entry.systems.includes(system)) && entry.name.toLowerCase() === groupName.toLowerCase())
     : undefined
+  const sharedGroup = groupName && traits.some(trait => trait.trim().toLowerCase() === groupName.toLowerCase())
   const labels = [...traits.map(trait => ({ name: trait, kind: 'trait' as const })),
-    ...(groupName ? [{ name: groupName, kind: 'group' as const }] : [])]
+    ...(groupName && !sharedGroup ? [{ name: groupName, kind: 'group' as const }] : [])]
   return <div className="gear-traits">
     {labels.sort((a, b) => a.name.localeCompare(b.name)).map(({ name: trait, kind }) => {
       const name = trait.trim().toLowerCase()
@@ -29,7 +30,12 @@ export function GearTraits({ traits, entries, system, weaponGroup, boost }: { tr
           onClick={event => { event.stopPropagation(); boost.toggle() }}>{formatTraitLabel(trait)}</button>
         <EntryDescription name={formatTraitLabel(trait)} entry={entry} buttonLabel="Details" className="picker-details" />
       </span>
-      return <EntryDescription key={`${kind}:${trait}`} name={formatTraitLabel(trait)} entry={entry} className="gear-trait" />
+      const combined = kind === 'trait' && sharedGroup && name === groupName?.toLowerCase()
+      return <EntryDescription key={`${kind}:${trait}`} name={formatTraitLabel(trait)} entry={entry} className="gear-trait"
+        dialogContent={combined && <p><strong>Weapon group:</strong>{' '}
+          {group?.description || 'Description unavailable. Sync Archives of Nethys content to load it.'}
+          {typeof group?.data.url === 'string' && <> <a href={group.data.url} target="_blank" rel="noreferrer">Archives of Nethys</a></>}
+        </p>} />
     })}
   </div>
 }

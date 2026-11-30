@@ -45,6 +45,15 @@ it('shows weapon groups alongside traits with the correct system critical specia
   expect(markup.indexOf('>Plasma</button>')).toBeLessThan(markup.indexOf('>Tech</button>'))
 })
 
+it('combines matching trait and weapon group into one button with both rules', () => {
+  const entries = [trait('Bomb', 'Bomb trait rules.'), { ...trait('Bomb', 'Bomb critical specialization.'), kind: 'weaponGroup' as const }]
+  const markup = renderToStaticMarkup(<GearTraits entries={entries} traits={['Bomb']} weaponGroup="Bomb" system="pf2e" />)
+  expect(markup.match(/class="gear-trait" aria-haspopup="dialog">Bomb<\/button>/g)).toHaveLength(1)
+  expect(markup).toContain('Bomb trait rules.')
+  expect(markup).toContain('Bomb critical specialization.')
+  expect(markup).toContain('Weapon group:')
+})
+
 it('uses the Smuggler’s Grip description for its Concealed trait when no trait definition exists', () => {
   const grip = { ...trait("Smuggler's Grip (Tactical)", 'The weapon gains the concealed trait.', ['sf2e']), kind: 'item' as const }
   const markup = renderToStaticMarkup(<GearTraits entries={[grip]} traits={['Concealed']} system="sf2e" />)

@@ -73,7 +73,7 @@ function hasOption(node: ReactNode, value: string): boolean {
 
 afterEach(() => vi.unstubAllGlobals())
 
-it('shows alchemical familiar intelligence-based skills after its homunculus upgrade', () => {
+it('keeps the alchemical familiar with intelligence-based skills', () => {
   let c: Character = { id: 'alchemical-familiar', name: 'Test', systems: ['pf2e'], level: 8, className: 'Alchemist',
     abilities: { str: 10, dex: 10, con: 10, int: 18, wis: 10, cha: 10 },
     feats: [{ name: 'Alchemical Familiar', type: 'Class Feat', level: 1 },
@@ -82,11 +82,23 @@ it('shows alchemical familiar intelligence-based skills after its homunculus upg
     equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
   const markup = renderToStaticMarkup(<MinionsContent c={c} entries={[]} save={save} />)
-  expect(markup).toContain('Homunculus Familiar')
+  expect(markup).toContain('Alchemical Familiar')
   expect(markup).toContain('Perception +12')
   expect(markup).toContain('Acrobatics +12')
   expect(markup).toContain('Stealth +12')
   expect(markup).not.toContain('aria-label="Specific familiar"')
+  expect(markup).not.toContain('Homunculus Porter ability')
+})
+
+it('offers a homunculus Porter slot with only its two permitted abilities', () => {
+  let c: Character = { id: 'homunculus', name: 'Test', systems: ['pf2e'], level: 8, className: 'Wizard',
+    abilities: { str: 10, dex: 10, con: 10, int: 18, wis: 10, cha: 10 },
+    feats: [{ name: 'Familiar', type: 'Class Feat', level: 1 },
+      { name: 'Incredible Familiar', type: 'Class Feat', level: 8 }],
+    familiar: { specificFamiliar: 'Homunculus' },
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  const markup = renderToStaticMarkup(<MinionsContent c={c} entries={[]} save={save} />)
   expect(markup).toContain('(4/5)')
   expect(markup).toContain('aria-label="Homunculus Porter ability"')
   expect(hasOption(MinionsContent({ c, entries: [], save }), 'Item Delivery')).toBe(true)
@@ -99,6 +111,18 @@ it('shows alchemical familiar intelligence-based skills after its homunculus upg
   vi.stubGlobal('window', { confirm: vi.fn(() => true) })
   findButton(MinionsContent({ c, entries: [], save }), 'Remove Familiar Porter ability')!()
   expect(c.familiar?.abilityOptions?.porter).toBeUndefined()
+})
+
+it('shows Synchronize Spirit as a granted ability alongside the emissary familiar slots', () => {
+  const c: Character = { id: 'emissary', name: 'Test', systems: ['pf2e'], level: 8, className: 'Alchemist',
+    abilities: { str: 10, dex: 10, con: 10, int: 18, wis: 10, cha: 10 },
+    feats: [{ name: 'Alchemical Familiar', type: 'Class Feat', level: 1 },
+      { name: 'Emissary Familiar', type: 'Archetype Feat', level: 4 }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const markup = renderToStaticMarkup(<MinionsContent c={c} entries={[]} save={() => {}} />)
+  expect(markup).toContain('Alchemical Familiar')
+  expect(markup).toContain('Synchronize Spirit')
+  expect(markup).toContain('(2/7)')
 })
 
 it('opens Spirit of the Beast from its spell action and synchronizes companion aspects', () => {

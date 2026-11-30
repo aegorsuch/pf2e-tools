@@ -144,8 +144,10 @@ function familiarDisplayState(c: Character, entries: ContentEntry[], isWasp = fa
   const selectableAbilityLimit = combined ? waspLimit + 2 : slotState.selectableAbilityLimit
   const glyph = !isWasp && !isAquatic && state.glyph
   const leshy = !isWasp && !isAquatic && state.leshy
-  const grants = isAquatic ? ['Darkvision', 'Tough'] : activeSpecific ? specificFamiliarGrantedLabels(selectedSpecific) : glyph ? GLYPH_FAMILIAR_ABILITIES
+  const grants = isAquatic ? ['Darkvision', 'Tough'] : activeSpecific ? specificFamiliarGrantedLabels(selectedSpecific) : glyph ? [...GLYPH_FAMILIAR_ABILITIES]
     : leshyAbility ? [leshyAbility] : []
+  if (!isWasp && !isAquatic && c.systems.includes('pf2e') && activeFeatsNamed(c, 'Emissary Familiar').length)
+    grants.push('Synchronize Spirit')
   const porter = !isWasp && !isAquatic ? homunculusPorter(c, activeSpecific) : undefined
   const hasPorterSlot = !isWasp && !isAquatic && activeSpecific?.name === 'Homunculus'
   const abilitySlots = (data?.abilities ?? []).map((ability, index) => ({ ability, index }))
@@ -1385,7 +1387,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
             const ability = familiarAbilityCatalog.find(entry => entry.id === value)
             const type = ability?.data.ability_type
             if (!ability || activeAbilityChoices.length >= selectableAbilityLimit
-              || type === 'Leshy Familiar' || type === 'Leshy Familiar Secrets' || type === 'Divine Emissary'
+              || type === 'Leshy Familiar' || type === 'Leshy Familiar Secrets' || type === 'Divine Emissary' || type === 'Emissary Familiar'
               || /^specific familiar\b/i.test(String(ability.data.ability_type ?? ''))
               || familiarAbilityUnavailableReason(ability, c, [...grantedNames, ...savedAbilities.map(item => item.ability)], isUndead, entries,
                 activeAbilityChoices.map(item => item.ability), isAquatic && !combined)) return
@@ -1399,7 +1401,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
           }
           const abilityOptions = familiarAbilityCatalog.filter(entry => {
             if (entry.data.ability_type === 'Leshy Familiar' || entry.data.ability_type === 'Leshy Familiar Secrets'
-              || entry.data.ability_type === 'Divine Emissary') return false
+              || entry.data.ability_type === 'Divine Emissary' || entry.data.ability_type === 'Emissary Familiar') return false
             if (activeAbilityChoices.length >= selectableAbilityLimit) return false
             const alreadySelected = [...grantedNames, ...savedAbilities.map(item => item.ability)].some(name => name.toLowerCase() === entry.name.toLowerCase())
             return !/^specific familiar\b/i.test(String(entry.data.ability_type ?? ''))
