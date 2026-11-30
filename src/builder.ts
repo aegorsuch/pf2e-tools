@@ -19,7 +19,7 @@ import { expansiveArrayChoices } from './mechanicTurret'
 import { DRONE_CUSTOMIZATIONS, droneCustomizations } from './drone'
 import { createFeatPrerequisiteChecker, featPrerequisiteSources, type PrerequisiteFacts } from './featPrerequisites'
 import { RUNESMITH_RUNES } from './runesmithRunes'
-import { TENGU_BITE, TENGU_DOGFANG_BITE, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, ANIMAL_FEATURES, ARMOR_GAUNTLETS, ATTACHED_WEAPONS, CAIRN_FIST, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, CLAN_PISTOL, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_GRADES, IRON_FIST, FIRST_WORLD_ARMAMENTS, AUTOMATON_CLAW, AUTOMATON_PINCER, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, ENERGY_BLAST, SKYFIRE_WING, ORC_TUSKS, OVERSIZED_THROW, SHIELD_BASH, SPARK_FIST, SUPPLEMENTAL_WEAPONS, UNTAMED_CLAWS, UNTAMED_JAWS } from './supplemental'
+import { TENGU_BITE, TENGU_DOGFANG_BITE, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, ANIMAL_FEATURES, ARMOR_GAUNTLETS, ATTACHED_WEAPONS, CAIRN_FIST, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, DEVOURING_TENTACLE, CROWN_FANGS, FOREST_VINES, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, CLAN_PISTOL, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_GRADES, IRON_FIST, FIRST_WORLD_ARMAMENTS, AUTOMATON_CLAW, AUTOMATON_PINCER, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, ENERGY_BLAST, SKYFIRE_WING, ORC_TUSKS, OVERSIZED_THROW, SHIELD_BASH, SPARK_FIST, SUPPLEMENTAL_WEAPONS, UNTAMED_CLAWS, UNTAMED_JAWS } from './supplemental'
 import { warmaskSource, WARMASK_SOURCES } from './warmask'
 import { armorModifications, armorOverdriveActive, inventorArmorResistances } from './inventorArmor'
 import { isAncestralEmbrace, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isLibraryRobes, isNamedArmor, isScaleOfIgroonShield, isSlithermawBane, libraryRobesRank, makeNamedArmorEntries, makeNamedShieldEntry, namedArmorEnhancements, namedArmorRuneLimit, scaleAncestralEmbrace, scaleInheritorPlate, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS } from './namedArmor'
@@ -3939,6 +3939,7 @@ export function speedBonuses(c: Character, entries: ContentEntry[] = [], options
     { source: 'Athletic Rush (status)', feet: isSpellActive(c, entries, 'Athletic Rush') ? 10 : 0 },
     { source: 'Tailwind (status)', feet: isSpellActive(c, entries, 'Tailwind') ? 10 : 0 },
     { source: 'Triple Time (status)', feet: isSpellActive(c, entries, 'Triple Time') ? 10 : 0 },
+    { source: 'River Carving Mountains (status)', feet: isSpellActive(c, entries, 'River Carving Mountains') ? 10 : 0 },
     { source: 'Quantum Field (status)', feet: witchwarperParadox(c)?.name === 'Precog' && c.witchwarper?.movingInQuantumField ? 5 : 0 },
     { source: 'On the Move (status)', feet: c.systems.includes('sf2e') && c.className === 'Operative' && c.level >= 11
       ? c.level >= 16 ? 10 : 5 : 0 },
@@ -4260,14 +4261,16 @@ export function movementSpeeds(c: Character, entries: ContentEntry[], options: M
   const operativeStatus = c.systems.includes('sf2e') && c.className === 'Operative' && c.level >= 11
     ? c.level >= 16 ? 10 : 5 : 0
   const tripleTime = isSpellActive(c, entries, 'Triple Time') ? 10 : 0
-  const fixedStatus = Math.max(dash ? 10 : 0, fieldSpeed, skeletonStatus, operativeStatus, tripleTime)
+  const riverStatus = isSpellActive(c, entries, 'River Carving Mountains') ? 10 : 0
+  const fixedStatus = Math.max(dash ? 10 : 0, fieldSpeed, skeletonStatus, operativeStatus, tripleTime, riverStatus)
   const fixed = (name: string, feet: number, source: string) => ({
     name, feet: Math.max(5, feet + fixedStatus + armorPenalty), status: fixedStatus,
     source: `${source}${fixedStatus && operativeStatus === fixedStatus ? `, On the Move (+${fixedStatus} status)`
       : fixedStatus && dash && fixedStatus === 10 ? ', Uncanny Dash (+10 status)'
       : fieldSpeed && fixedStatus === fieldSpeed ? ', Quantum Field (+5 status)'
       : skeletonStatus && fixedStatus === skeletonStatus ? ', Reinforced Skeleton (+5 status)'
-      : tripleTime && fixedStatus === tripleTime ? ', Triple Time (+10 status)' : ''}${armorPenalty ? `, armor (${armorPenalty})` : ''}`,
+      : tripleTime && fixedStatus === tripleTime ? ', Triple Time (+10 status)'
+      : riverStatus && fixedStatus === riverStatus ? ', River Carving Mountains (+10 status)' : ''}${armorPenalty ? `, armor (${armorPenalty})` : ''}`,
   })
   const atLandSpeed = (name: string, source: string) => ({ name, feet: land, source, status: landStatus })
   const features = activeAnimalFeatures(c, entries)
@@ -7576,7 +7579,7 @@ export const armorClass = (c: Character, entries: ContentEntry[]) => armorClassB
 const DWARF_CLAN_PISTOL_ID = 'granted-weapon:dwarf:clan-pistol'
 const DWARF_CLAN_DAGGER_ID = 'granted-weapon:dwarf:clan-dagger'
 
-const iruxiAttackIds = new Set([IRUXI_CLAWS.id, IRUXI_FANGS.id, IRUXI_TAIL.id, AUTOMATON_CLAW.id, AUTOMATON_PINCER.id, ...FIRST_WORLD_ARMAMENTS.map(entry => entry.id), ENERGY_BLAST.id, SKYFIRE_WING.id, FIRE_TALON.id, SHADOW_GRASP.id, WIND_CRASH.id, VITALITY_BLAST.id, TENGU_BITE.id, TENGU_DOGFANG_BITE.id])
+const iruxiAttackIds = new Set([IRUXI_CLAWS.id, IRUXI_FANGS.id, IRUXI_TAIL.id, AUTOMATON_CLAW.id, AUTOMATON_PINCER.id, ...FIRST_WORLD_ARMAMENTS.map(entry => entry.id), ENERGY_BLAST.id, SKYFIRE_WING.id, FIRE_TALON.id, SHADOW_GRASP.id, WIND_CRASH.id, VITALITY_BLAST.id, DEVOURING_TENTACLE.id, CROWN_FANGS.id, FOREST_VINES.id, TENGU_BITE.id, TENGU_DOGFANG_BITE.id])
 const nephilimAttackBase: ContentEntry = { ...FIST, systems: ['pf2e'],
   description: 'Bestial Manifestation grants this unarmed attack.',
   data: { ...FIST.data, url: 'https://2e.aonprd.com/Feats.aspx?ID=4548' } }
@@ -8235,6 +8238,10 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
   const stanceSpellAttacks = c.systems.includes('pf2e') ? [
     ...(isSpellActive(c, entries, 'Clinging Shadows Stance') ? [SHADOW_GRASP] : []),
     ...(isSpellActive(c, entries, 'Wild Winds Stance') ? [WIND_CRASH] : []),
+    ...(isSpellActive(c, entries, 'Devouring Dark Form') ? [DEVOURING_TENTACLE] : []),
+    ...(isSpellActive(c, entries, 'Crown of Prophets') ? [CROWN_FANGS] : []),
+    ...(c.activeStance === "Forest's Heart" && activeFeatsNamed(c, "Forest's Heart").length
+      && attunedApparitions(c).some(apparition => apparition.skills.some(skill => /^(?:Forest|Herbalism) Lore$/i.test(skill))) ? [FOREST_VINES] : []),
     ...(c.activeStance === 'Vitality-Manipulating Stance' && activeFeatsNamed(c, 'Vitality-Manipulating Stance').length ? [VITALITY_BLAST] : []),
   ] : []
   const energyBlasts = c.systems.includes('pf2e') && c.coreCannonActive && activeFeatsNamed(c, 'Core Cannon').length ? [ENERGY_BLAST] : []
@@ -8266,7 +8273,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
     && (weapon.id !== ENERGY_BLAST.id || energyBlasts.length > 0)
     && (weapon.id !== SKYFIRE_WING.id || skyfireWings.length > 0)
     && (weapon.id !== FIRE_TALON.id || fireTalons.length > 0)
-    && (![SHADOW_GRASP.id, WIND_CRASH.id, VITALITY_BLAST.id].includes(weapon.id) || stanceSpellAttacks.some(entry => entry.id === weapon.id))
+    && (![SHADOW_GRASP.id, WIND_CRASH.id, VITALITY_BLAST.id, DEVOURING_TENTACLE.id, CROWN_FANGS.id, FOREST_VINES.id].includes(weapon.id) || stanceSpellAttacks.some(entry => entry.id === weapon.id))
     && (!bestialWeapon(weapon.id) || bestialAttacks.some(attack => attack.id === weapon.id))
     && (!ysokiJaws.some(entry => entry.id === weapon.id) || nativeJaws.some(entry => entry.id === weapon.id))
     && (weapon.id !== shirrenJaws.id || shirrenAttacks.length > 0)

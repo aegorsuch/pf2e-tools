@@ -466,6 +466,18 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
         { label: `${index + 1}-action electricity damage`, dice, sides: 12, type: 'electricity' },
       ])
     }
+    case 'Garden of Healing':
+      return rank >= 1 ? [{ label: 'Healing', dice: rank, sides: 4, type: 'HP' }] : []
+    case 'Earth\'s Bile': {
+      if (rank < 1) return []
+      const dice = 1 + Math.floor((rank - 1) / 2)
+      return [{ label: 'Fire damage', dice, sides: 4, type: 'fire' }, { label: 'Bludgeoning damage', dice, sides: 4, type: 'bludgeoning' },
+        { label: 'Persistent fire damage', dice: 0, sides: 0, bonus: dice, type: 'persistent fire' }]
+    }
+    case 'Discomfiting Whisper':
+      return rank >= 1 ? [{ label: 'Failure damage', dice: 1 + Math.floor((rank - 1) / 2), sides: 6, type: 'void' }] : []
+    case 'Crown of Prophets':
+      return rank >= 1 ? [{ label: 'Toxic Prophecy damage', dice: 1 + rank, sides: 4, type: 'poison' }] : []
     case 'Ki Cutting Sight':
       return rank >= 3 ? [{ label: 'Precision damage', dice: 4 + (rank - 3), sides: 10, type: 'slashing' }] : []
     case "Shadow's Web":

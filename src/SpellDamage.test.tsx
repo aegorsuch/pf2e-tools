@@ -1765,6 +1765,13 @@ it('rolls Junkify and Scrap Spray damage with heightening', () => {
   expect(spellDamage('Scrap Spray', 3)).toMatchObject([{ dice: 4, sides: 6 }])
 })
 
+it('rolls apparition vessel spell damage with heightening', () => {
+  expect(spellDamage("Earth's Bile", 3).map(damage => damage.dice)).toEqual([2, 2, 0])
+  expect(spellDamage('Garden of Healing', 3)).toMatchObject([{ dice: 3, sides: 4, type: 'HP' }])
+  expect(spellDamage('Discomfiting Whisper', 5)).toMatchObject([{ dice: 3, sides: 6, type: 'void' }])
+  expect(spellDamage('Crown of Prophets', 2)).toMatchObject([{ dice: 3, sides: 4, type: 'poison' }])
+})
+
 it("rolls Wronged Monk's Wrath force and electricity by action count with heightening", () => {
   expect(spellDamage("Wronged Monk's Wrath", 5).map(damage => `${damage.dice}d${damage.sides}`))
     .toEqual(['2d6', '2d12', '3d6', '3d12', '4d6', '4d12'])

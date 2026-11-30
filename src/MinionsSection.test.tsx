@@ -2721,6 +2721,26 @@ it('grants a fly Speed and a Wing unarmed attack only while Skyfire Wings is act
   expect(movementSpeeds(active, []).find(speed => speed.name === 'Fly')?.feet).toBeGreaterThanOrEqual(20)
 })
 
+it('grants apparition vessel spell attacks and speed only while active', async () => {
+  const c: Character = { id: 'ms', name: 'Test', systems: ['pf2e'], level: 10, ancestry: 'Human',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],
+    spells: [{ name: 'Devouring Dark Form', rank: 1, cantrip: false }, { name: 'Crown of Prophets', rank: 1, cantrip: false },
+      { name: 'River Carving Mountains', rank: 1, cantrip: false }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const names = (x: Character) => ownedWeapons(x, []).map(weapon => weapon.name)
+  expect(names(c)).not.toEqual(expect.arrayContaining(['Tentacle']))
+  const forest = { ...c, className: 'Animist', level: 16, activeStance: "Forest's Heart",
+    feats: [{ name: "Forest's Heart", type: 'Class Feat' as const, level: 16 }],
+    attunedApparitions: [{ id: '1', name: 'Custodian', skills: ['Forest Lore', 'Gardening Lore'], spells: [], url: '' }] }
+  expect(names(forest)).toContain('Roots and Vines')
+  expect(names({ ...forest, attunedApparitions: [] })).not.toContain('Roots and Vines')
+  const active = { ...c, activeSpells: ['Devouring Dark Form', 'Crown of Prophets', 'River Carving Mountains'] }
+  expect(names(active)).toEqual(expect.arrayContaining(['Tentacle', 'Fangs']))
+  const { movementSpeeds } = await import('./builder')
+  const land = (x: Character) => movementSpeeds(x, []).find(speed => speed.name === 'Land')?.feet ?? 0
+  expect(land(active) - land(c)).toBe(10)
+})
+
 it('grants stance attacks and Qi Form flight only while their spells are active', async () => {
   const c: Character = { id: 'ms', name: 'Test', systems: ['pf2e'], level: 10, ancestry: 'Human',
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],

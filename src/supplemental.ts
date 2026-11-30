@@ -238,6 +238,27 @@ export const SHADOW_GRASP: ContentEntry = {
   data: { ...FIST.data, weapon_group: 'Brawling', damage: '1d4 void' },
 }
 
+export const DEVOURING_TENTACLE: ContentEntry = {
+  ...FIST, id: 'supplemental:devouring-tentacle', name: 'Tentacle', systems: ['pf2e'],
+  traits: ['Grapple', 'Reach', 'Unarmed'],
+  description: 'Devouring Dark Form: a tentacle unarmed attack with 10-foot reach.',
+  data: { ...FIST.data, weapon_group: 'Brawling', damage: '1d8 bludgeoning' },
+}
+
+export const FOREST_VINES: ContentEntry = {
+  ...FIST, id: 'supplemental:forest-vines', name: 'Roots and Vines', systems: ['pf2e'],
+  traits: ['Finesse', 'Grapple', 'Reach', 'Unarmed'],
+  description: "Forest's Heart: roots and vines make unarmed attacks with 30-foot reach. They gain no extra damage from striking runes.",
+  data: { ...FIST.data, weapon_group: 'Brawling', damage: '4d8 bludgeoning' },
+}
+
+export const CROWN_FANGS: ContentEntry = {
+  ...FIST, id: 'supplemental:crown-fangs', name: 'Fangs', systems: ['pf2e'],
+  traits: ['Agile', 'Finesse', 'Unarmed', 'Versatile Poison'],
+  description: 'Crown of Prophets: a fangs unarmed attack.',
+  data: { ...FIST.data, weapon_group: 'Brawling', damage: '1d6 piercing' },
+}
+
 export const WIND_CRASH: ContentEntry = {
   ...FIST, id: 'supplemental:wind-crash', name: 'Wind Crash', systems: ['pf2e'],
   traits: ['Agile', 'Nonlethal', 'Propulsive', 'Unarmed'],
@@ -904,7 +925,7 @@ export const HARDLIGHT_GRADES: Record<HardlightGrade, { potency: number; strikin
 }
 
 export const SUPPLEMENTAL_WEAPONS = [HAFT_STRIKER_WEAPON, OVERSIZED_THROW, FIST, IRON_FIST, CAIRN_FIST, SPARK_FIST, ORC_TUSKS, TENGU_BITE, TENGU_DOGFANG_BITE,
-  IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, AUTOMATON_CLAW, AUTOMATON_PINCER, ...FIRST_WORLD_ARMAMENTS, ENERGY_BLAST, SKYFIRE_WING, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST,
+  IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, AUTOMATON_CLAW, AUTOMATON_PINCER, ...FIRST_WORLD_ARMAMENTS, ENERGY_BLAST, SKYFIRE_WING, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, DEVOURING_TENTACLE, CROWN_FANGS, FOREST_VINES,
   CLAN_PISTOL, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, UNTAMED_CLAWS, UNTAMED_JAWS, GAUNTLET]
 
 export function homebrewCompanions(entries: ContentEntry[]): ContentEntry[] {
