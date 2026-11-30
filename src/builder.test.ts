@@ -7,7 +7,7 @@ import { getSettings, updateSettings } from './settings'
 import { characterHeritages } from './heritages'
 import { automaticFeatChoiceKey, coreAttunementOptions, grantedFeatSpells } from './featSpells'
 import { apexSkillBonus, shieldStats, activeHomebrewDedications, homebrewDedication, hitPointBonuses, terrainExpertiseBenefits, terrainExpertiseOptions, normalizeGrantedSkillSpending } from './builder'
-import { characterClassSkills, classExtraSlots, classRepertoireRows, classSpellSlots, classSpellcasting, featSelectionLevel, migrateAdoptedAncestryChoices, wizardSchoolBookSpells } from './builder'
+import { characterClassSkills, classExtraSlots, classRepertoireRows, classSpellSlots, classSpellcasting, featSelectionLevel, migrateAdoptedAncestryChoices, skillRankGrantSources, wizardSchoolBookSpells } from './builder'
 import { deityFavoredWeapons, fastHealing, hasRemainingFeatSelections, isFavoredWeapon, protectCompanionTarget, protectCompanionTargets } from './builder'
 import { homebrewCharacterOptions } from './supplemental'
 import { maxEtchedRunes, runicRepertoireSize } from './runesmithRunes'
@@ -3124,25 +3124,25 @@ describe('skills', () => {
     const entries = [champion, deity, background]
     const c = { ...base, className: 'Champion', background: 'Guard', deity: 'Damoritosh', level: 1 }
     expect(autoClassSkills(c, entries)).toContain('Intimidation')
+    expect(skillRankGrantSources(c, entries).Intimidation).toContain('Damoritosh deity')
     expect(additionalSkillCount(c, entries)).toBe(additionalSkillCount({ ...c, deity: undefined }, entries) + 1)
     expect(skillRankBudget(c, entries).trained).toBe(skillRankBudget({ ...c, deity: undefined }, entries).trained + 1)
   })
 
-  it('grants the SF2e deity skill to Soldiers and replaces duplicate training with another trained choice', () => {
-    const previous = getSettings().sf2eDeitySkills
-    const soldier = entry('class', 'Soldier', { skill_proficiency: 'Trained in a number of additional skills equal to 3 plus your Intelligence modifier' })
-    const deity = { ...entry('deity', 'Damoritosh', { skill: 'Intimidation' }), systems: ['sf2e' as const] }
-    const background = { ...entry('background', 'Guard', { skill: 'Intimidation, Athletics' }), systems: ['sf2e' as const] }
-    const entries = [soldier, deity, background]
-    const c = { ...base, systems: ['sf2e' as const], className: 'Soldier', background: 'Guard', deity: 'Damoritosh', level: 1 }
+  it('grants deity Lore rather than the divine skill to a mixed-system alchemist', () => {
+    const previous = getSettings()
+    const alchemist = entry('class', 'Alchemist', { skill_proficiency: 'Trained in Crafting, Trained in a number of additional skills equal to 3 plus your Intelligence modifier' })
+    const deity = entry('deity', 'Lamashtu', { skill: 'Survival' })
+    const c = { ...base, systems: ['pf2e' as const, 'sf2e' as const], className: 'Alchemist', deity: 'Lamashtu', level: 8 }
     try {
-      updateSettings({ sf2eDeitySkills: true })
-      expect(autoClassSkills(c, entries)).toContain('Intimidation')
-      expect(additionalSkillCount(c, entries)).toBe(additionalSkillCount({ ...c, deity: undefined }, entries) + 1)
-      expect(skillRankBudget(c, entries).trained).toBe(skillRankBudget({ ...c, deity: undefined }, entries).trained + 1)
-      updateSettings({ sf2eDeitySkills: false })
-      expect(autoClassSkills(c, entries)).not.toContain('Intimidation')
-    } finally { updateSettings({ sf2eDeitySkills: previous }) }
+      updateSettings({ deityLore: true, autoClassSkills: true })
+      expect(autoClassSkills(c, [alchemist, deity])).not.toContain('Survival')
+      expect(ranksAt(c, [alchemist, deity])['Lamashtu Lore']).toBe(1)
+      expect(ranksAt(c, [alchemist, deity]).Survival).toBeUndefined()
+      expect(skillRankGrantSources(c, [alchemist, deity])['Lamashtu Lore'])
+        .toContain('Lamashtu deity (Deity Grants Lore house rule)')
+      expect(ranksAt({ ...c, skillPicks: ['Survival'] }, [alchemist, deity]).Survival).toBe(1)
+    } finally { updateSettings({ deityLore: previous.deityLore, autoClassSkills: previous.autoClassSkills }) }
   })
 
   it('parses class skills', () => {

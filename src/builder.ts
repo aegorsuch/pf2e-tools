@@ -5216,6 +5216,11 @@ export function availableOrders(c: Character, exceptIndex = -1) {
   return Object.keys(DRUID_ORDERS).filter((o) => !used.has(o))
 }
 
+function deitySkillGrants(c: Character, entries: ContentEntry[]) {
+  return c.className === 'Champion' || rogueRackets(c, entries).includes('Avenger')
+    ? tokens(byName(entries, 'deity', c.deity)?.data.skill) : []
+}
+
 // Skills the class grants: fixed, chosen, or tied to an order or Champion deity. They are always trained; the house rule
 // (autoClassSkills) also ranks them up at every skill increase the level cap allows, without using the character's own increases.
 export function autoClassSkills(c: Character, entries: ContentEntry[]) {
@@ -5228,9 +5233,7 @@ export function autoClassSkills(c: Character, entries: ContentEntry[]) {
     : []
   const picked = c.classSkill && choices.includes(c.classSkill) ? c.classSkill : undefined
   const rackets = rogueRackets(c, entries)
-  const divine = c.className === 'Champion' || rackets.includes('Avenger')
-    || c.systems.includes('sf2e') && getSettings().sf2eDeitySkills
-    ? tokens(byName(entries, 'deity', c.deity)?.data.skill) : []
+  const divine = deitySkillGrants(c, entries)
   const extra = c.rogueRacketSkills?.Mastermind
   const racketSkills = [
     ...(rackets.includes('Thief') ? ['Thievery'] : []),
@@ -5929,6 +5932,8 @@ export function skillRankGrantSources(c: Character, entries: ContentEntry[]) {
   const klass = characterClassSkills(c, entries)
   for (const skill of klass.fixed) add(skill, `${c.className} class`)
   if (c.classSkill && klass.choices.includes(c.classSkill)) add(c.classSkill, `${c.className} class`)
+  for (const skill of deitySkillGrants(c, entries)) add(skill, `${c.deity} deity`)
+  for (const skill of deityGrantedLores(c)) add(skill, `${c.deity} deity (Deity Grants Lore house rule)`)
   for (const skill of subclassSkillGrants(c, entries)) add(skill, selectedSubclass(c, entries) || c.className || 'Subclass')
   for (const skill of backgroundSkills(byName(entries, 'background', c.background), c)) add(skill, `${c.background} background`)
   const extraBackground = freeHeartBackground(c, entries)
@@ -11411,8 +11416,7 @@ export const additionalSkillCount = (c: Character, entries: ContentEntry[]) =>
     + Number(testSubjectAdaptation(c) === 'Cybernetic Augmentation'
       && [...autoClassSkills(c, entries), ...backgroundSkills(byName(entries, 'background', c.background))].includes('Computers'))
     + (() => {
-      if (c.className !== 'Champion' && !rogueRackets(c, entries).includes('Avenger')
-        && !(c.systems.includes('sf2e') && getSettings().sf2eDeitySkills)) return 0
+      if (c.className !== 'Champion' && !rogueRackets(c, entries).includes('Avenger')) return 0
       const deitySkills = [...new Set(tokens(byName(entries, 'deity', c.deity)?.data.skill))]
       const ranksWithoutDeity = ranksAt({ ...c, deity: undefined }, entries)
       return deitySkills.filter(skill => (ranksWithoutDeity[skill] ?? 0) > 0).length

@@ -1495,6 +1495,20 @@ it('shows deity epithets in Lore labels without changing saved proficiency', () 
   } finally { updateSettings({ deityLore: previous }) }
 })
 
+it('shows Lamashtu Lore without granting her divine skill to an alchemist', () => {
+  const previous = getSettings().deityLore
+  try {
+    updateSettings({ deityLore: true })
+    const deity: ContentEntry = { ...ranger, id: 'lamashtu', kind: 'deity', name: 'Lamashtu',
+      data: { epithet: 'Mother of Monsters', skill: 'Survival' } }
+    const c: Character = { ...base, systems: ['pf2e', 'sf2e'], className: 'Alchemist', deity: 'Lamashtu', level: 8 }
+    const markup = renderToStaticMarkup(<SkillsSection c={c} entries={[deity]} save={() => {}} />)
+    expect(markup).toContain('Lamashtu, Mother of Monsters Lore')
+    expect(ranksAt(c, [deity]).Survival).toBeUndefined()
+    expect(ranksAt(c, [deity])['Lamashtu Lore']).toBe(1)
+  } finally { updateSettings({ deityLore: previous }) }
+})
+
 it('grants Underworld Investigator free trained Lore without Additional Lore progression', () => {
   const previous = getSettings().autoLores
   updateSettings({ autoLores: false })

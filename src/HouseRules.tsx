@@ -28,8 +28,6 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
     description: 'Ysoki can choose Ysoki, Akiton, Golarion, or Absalom Station Lore for Ancestral Skills.' },
   { key: 'avengerEldritchHighestMental', label: 'Avenger Eldritch Trickster Uses Highest Mental Attribute',
     description: 'For an Avenger gaining Eldritch Trickster through Versatile Rogue, the granted multiclass dedication uses the highest mental attribute for its spellcasting attribute and corresponding prerequisite.' },
-  { key: 'sf2eDeitySkills', label: 'SF2e Deities Grant Skills',
-    description: "Non-Champions and non-Avengers gain training in their deity's divine skill. If already trained, gain another trained skill choice." },
   { key: 'consolidateInnateTraditions', label: 'Consolidate Innate Spell Traditions' },
   { key: 'uniqueInnateSpellChoices', label: 'Avoid Duplicate Spell Choices',
     description: 'Spell choices exclude spells already known or granted from another source. Existing choices are preserved.' },

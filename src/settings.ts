@@ -14,7 +14,6 @@ export interface Settings {
   cyberbornTestSubjectFeat: boolean
   // House rule: skills a class (or druid order) grants also rank up for free as the level allows
   autoClassSkills: boolean
-  sf2eDeitySkills: boolean
   // House rule: Order Explorer grants training in the explored order's skill
   orderExplorerSkills: boolean
   // House rule: the character's Lore skills also rank up for free as the level allows
@@ -120,7 +119,7 @@ const DEFAULTS: Settings = {
   remasteredArcaneTattoos: true,
   repeatableDeityDomain: true, repeatableAncestralCantrip: true, torchGoblinScaldingSpit: true, singleAdditionalArms: true, singleAugmentedBody: true, singleDistantTelepath: true,
   disableAncientElfMultitalented: true, disableBeastmasterWardenSpells: true,
-  exclusiveCyborgHearts: true, cyberbornTestSubjectFeat: true, autoClassSkills: false, sf2eDeitySkills: true, orderExplorerSkills: true,
+  exclusiveCyborgHearts: true, cyberbornTestSubjectFeat: true, autoClassSkills: false, orderExplorerSkills: true,
   autoLores: false, deityLore: true, ysokiAncestralLorePlaces: true, freeArchetype: true, ignoreArchetypeFeatMinimums: true, rangerSnarecrafter: false,
   warriorLegendClearTheWay: true, orcTattooedHistorian: true, dwarfStalwartDefender: true,
   bardAnimalTrainer: true, bardBeastmaster: true, bardCavalier: true, envoyFieldAgent: true, envoyAugmented: true, mysticFieldAgent: true,
