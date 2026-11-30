@@ -152,25 +152,50 @@ function WeaponAttackBonuses({ attack, label }: { attack: ReturnType<typeof weap
   </>
 }
 
-function BombDamage({ name, damage, persistent = false, splash, splashType }: {
-  name: string; damage: string; persistent?: boolean; splash?: number; splashType?: string
+function BombDamage({ name, damage, persistent = false, persistentDamage, splash, splashType }: {
+  name: string; damage: string; persistent?: boolean; persistentDamage?: string; splash?: number; splashType?: string
 }) {
   const match = /^(?:(\d+)d(\d+)|(\d+))\s+([a-z]+)$/i.exec(damage)
   if (!match) return <>{damage.replace(' ', persistent ? ' persistent ' : ' ')}</>
-  const sameType = !persistent && splash !== undefined && splashType?.toLowerCase() === match[4].toLowerCase()
+  const components = [
+    ...(!persistent && splash !== undefined && splashType ? [{ dice: 0, sides: 0, bonus: splash, type: splashType }] : []),
+    ...(persistentDamage ? [parseWeaponDamage(persistentDamage.replace(' ', ' persistent '), match[4])].filter(item => item !== undefined) : []),
+  ]
   return <DamageRoll name={name} toggleResult preserveDamage buttonText={`${persistent ? 'Persistent damage' : 'Damage'}: ${damage}`}
     damage={{ label: persistent ? 'Persistent damage' : 'Damage', dice: Number(match[1] ?? 0), sides: Number(match[2] ?? 0),
-      bonus: Number(match[3] ?? 0) + (sameType ? splash : 0), type: match[4],
-      ...(!persistent && splash !== undefined && splashType && !sameType
-        ? { additional: { label: 'Splash', dice: 0, sides: 0, bonus: splash, type: splashType } } : {}) }} />
+      bonus: Number(match[3] ?? 0), type: match[4], components, combineComponents: true }} />
 }
 
-function WeaponDamage({ name, value, label = 'Damage', minimum }: { name: string; value: string; label?: string; minimum?: number }) {
-  const match = /^(\d+)d(\d+)([+-]\d+)?(?:\s+(.+))?$/i.exec(value)
-  if (!match) return <>{value}</>
+function parseWeaponDamage(value: string, baseType: string) {
+  const match = /^(?:(\d+)d(\d+)([+-]\d+)?|([+-]?\d+))(?:\s+(.+))?$/i.exec(value)
+  if (!match) return undefined
+  const suffix = match[5] ?? baseType
+  const type = (suffix.startsWith('(') ? `${baseType} ${suffix}` : suffix)
+    .replace(/\s+splash$/i, '').replace(/\b(bludgeoning|piercing|slashing)\b/gi, word => word[0].toUpperCase())
+  return { dice: Number(match[1] ?? 0), sides: Number(match[2] ?? 0), bonus: Number(match[3] ?? match[4] ?? 0), type }
+}
+
+function WeaponDamage({ name, value, minimum, extras }: {
+  name: string; value: string; minimum?: number; extras: { source: string; value: string; note?: string }[]
+}) {
+  const primary = parseWeaponDamage(value, '')
+  if (!primary || !primary.dice) return <>{value}</>
+  const components = extras.flatMap(extra => {
+    const component = parseWeaponDamage(extra.value, primary.type)
+    if (!component) return []
+    if (/^precision$/i.test(component.type)) component.type = `${primary.type} (precision)`
+    const conditional = extra.source === 'Gravity Weapon' || /conditional|critical hit|vs\.|only\)/i.test(component.type)
+      || (extra.source !== 'Serrating' && /^(?:only\b|applies (?:only|when|while)\b|against\b)/i.test(extra.note ?? ''))
+    if (conditional && !/conditional|critical hit|vs\.|only\)/i.test(component.type))
+      component.type += ` (${extra.source}, conditional)`
+    if (/^persistent\b/i.test(component.type)) component.type += ` (${extra.source})`
+    if (extra.source === 'Boost') component.type += ' (Boost)'
+    if (!conditional && /\b(?:ignores|ignore)\s+(?:\w+\s+)?resistance\b/i.test(extra.note ?? ''))
+      component.type += ` (${extra.source})`
+    return [component]
+  })
   return <span onClick={event => event.stopPropagation()}><DamageRoll name={name} toggleResult preserveDamage buttonText={value}
-    damage={{ label, dice: Number(match[1]), sides: Number(match[2]), bonus: Number(match[3] ?? 0),
-      type: match[4] ?? '', minimum }} /></span>
+    damage={{ label: 'Damage', ...primary, minimum, components, combineComponents: true }} /></span>
 }
 
 function AttackUpgrades({ attack }: { attack: ReturnType<typeof weaponAttack> }) {
@@ -1595,16 +1620,16 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           {!!activeFeatsNamed(c, 'Cooperative Nature').length && <SourceNote source="Cooperative Nature"
             note="+4 circumstance to checks to Aid; circumstance bonuses do not stack." />}
           {summary.attack.damage && <>, Damage <WeaponDamage name={`${displayName}${summary.form ? ` ${summary.form}` : ''}`}
-            value={compactDamage(summary.attack.damage)} minimum={summary.attack.entry?.systems.includes('pf2e') ? 1 : undefined} />{summary.attack.propulsiveShield && <SourceNote
+            value={compactDamage(summary.attack.damage)} minimum={summary.attack.entry?.systems.includes('pf2e') ? 1 : undefined}
+            extras={[...summary.damageRunes, ...(summary.fulminatingShot ? [{ source: 'Fulminating Shot', value: summary.fulminatingShot }] : []),
+              ...(untamedPersistent ? [{ source: 'Persistent damage', value: untamedPersistent }] : [])]} />{summary.attack.propulsiveShield && <SourceNote
             source="Propulsive Shield" note="+1 damage per weapon damage die while the solar shield is raised." />}{summary.attack.emblazon?.type === 'normal'
               && <SourceNote source="Emblazon Armament" note="Includes a +1 status bonus to damage with your deity's favored weapon." />}{summary.strikeNote && <SourceNote
             source={String(summary.attack.entry?.data.named_weapon_source ?? summary.attack.entry?.data.special_weapon_source)}
             note={summary.strikeNote} />}{summary.damageRunes.length > 0 && ' + '}{summary.damageRunes.map((rune, runeIndex) =>
-            <Fragment key={`${rune.source}:${runeIndex}`}>{runeIndex > 0 && ' + '}<WeaponDamage name={displayName}
-              label={rune.source} value={rune.value} />{rune.note
+            <Fragment key={`${rune.source}:${runeIndex}`}>{runeIndex > 0 && ' + '}{rune.value}{rune.note
               && <SourceNote source={rune.source} note={rune.note} inlineSource={rune.source === 'Gravity Weapon' || rune.source === 'Pharasma (Moderate Boon)'} />}</Fragment>)}
-            {summary.fulminatingShot && <> + <WeaponDamage name={displayName} label="Fulminating Shot" value={summary.fulminatingShot} /></>}
-            {untamedPersistent && <> + <WeaponDamage name={displayName} label="Persistent damage" value={untamedPersistent} /></>}</>}{summary.inactive && ' (inactive)'}
+            {summary.fulminatingShot && ` + ${summary.fulminatingShot}`}{untamedPersistent && ` + ${untamedPersistent}`}</>}{summary.inactive && ' (inactive)'}
         </>
         const activeRunes = forms.length || card ? enhanced.runes.filter(rune => weaponRuneApplies(entries, enhanced, rune)) : enhanced.runes
         const activeFreeRunes = freeRunes.filter((rune, index) =>
@@ -1968,10 +1993,11 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             ? 'Retrieve this weapon from your cheek pouch first.' : 'Weapon hands unavailable.'}</small>}
           <div><small>{bomb.attack && <>Ranged ({bomb.attack.range} feet): Attack <WeaponAttackBonuses label={`${name} attack`} attack={bomb.attack} /></>}
             {bomb.damage && <>{bomb.attack && ', '}
-              <BombDamage name={name} damage={bomb.damage} splash={bomb.splash} splashType={bomb.type} /></>}
+              <BombDamage name={name} damage={bomb.damage} splash={bomb.splash} splashType={bomb.type} persistentDamage={bomb.persistent} /></>}
             {bomb.splash !== undefined && <>{bomb.attack || bomb.damage ? ', ' : ''}{bomb.splash} {bomb.type} splash</>}
             {bomb.calculated && <SourceNote source="Calculated Splash" note="Uses the higher of the normal splash damage and your Intelligence modifier." />}
-            {bomb.persistent && <>, <BombDamage name={name} damage={bomb.persistent} persistent /></>}
+            {bomb.persistent && <>, {bomb.damage ? bomb.persistent.replace(' ', ' persistent ')
+              : <BombDamage name={name} damage={bomb.persistent} persistent />}</>}
           </small>
           {bomb.attack && <WeaponTraits attack={bomb.attack} entries={entries} />}
           </div>

@@ -4,7 +4,7 @@ import type { ContentEntry } from './types'
 
 type Damage = { label: string; dice: number; sides: number; type: string; bonus?: number; minimum?: number
   additional?: { dice: number; sides: number; type: string; label?: string; bonus?: number }; outcomes?: { label: string; dice: number }[]
-  components?: { dice: number; sides: number; type: string }[]; note?: string }
+  components?: { dice: number; sides: number; type: string; bonus?: number }[]; combineComponents?: boolean; note?: string }
 type DamageResult = number | number[] | { primary: number; additional: number }
 type DamageRollState = DamageResult | { damage: Damage; result: DamageResult }
 const hasDamageSnapshot = (value: DamageRollState | undefined): value is { damage: Damage; result: DamageResult } =>
@@ -684,15 +684,25 @@ function rollDamage(damage: Damage): DamageResult {
     const dice = Array.from({ length: damage.dice }, () => Math.floor(Math.random() * damage.sides) + 1)
     return damage.outcomes.map(outcome => dice.slice(0, outcome.dice).reduce((sum, roll) => sum + roll, 0))
   }
-  const primary = rollSpellDamage(damage)
+  const primary = rollSpellDamage(damage.combineComponents ? { ...damage, minimum: undefined } : damage)
   if (damage.components) return [primary, ...damage.components.map(component => rollSpellDamage({ label: damage.label, ...component }))]
   return damage.additional ? { primary, additional: rollSpellDamage({ label: damage.label, ...damage.additional }) } : primary
 }
 
 function DamageResultText({ damage, result, showPrimaryLabel = true }: { damage: Damage; result: DamageResult; showPrimaryLabel?: boolean }) {
   return Array.isArray(result) ? damage.components
-    ? <> {[{ type: damage.type }, ...damage.components].map((component, index) =>
-      <span key={index}>{index > 0 && '; '}{result[index]} {component.type}</span>)}</>
+    ? <> {(() => {
+      const components = [{ type: damage.type }, ...damage.components]
+      const totals = damage.combineComponents ? components.reduce<{ type: string; value: number }[]>((groups, component, index) => {
+        const group = groups.find(item => item.type.toLowerCase() === component.type.toLowerCase())
+        if (group) group.value += result[index]
+        else groups.push({ type: component.type, value: result[index] })
+        return groups
+      }, []) : components.map((component, index) => ({ type: component.type, value: result[index] }))
+      if (damage.combineComponents && damage.minimum !== undefined) totals[0].value = Math.max(damage.minimum, totals[0].value)
+      return totals.map((component, index) =>
+        <span key={index}>{index > 0 && '; '}{component.value} {component.type}</span>)
+    })()}</>
     : <> {damage.outcomes?.map((outcome, index) =>
       <span key={outcome.label}>{index > 0 && '; '}{outcome.label}: {result[index]} {damage.type}</span>)}</>
     : <> {showPrimaryLabel && damage.additional?.label && `${damage.label}: `}{typeof result === 'number' ? result : result.primary} {damage.type}
@@ -707,7 +717,7 @@ function damageFormula(damage: Damage) {
 }
 
 function damageTitle(damage: Damage) {
-  return `${damage.label}: ${damageFormula(damage)}${damage.additional ? `${damage.additional.label ? `; ${damage.additional.label}: ` : ' + '}${damage.additional.dice ? `${damage.additional.dice}d${damage.additional.sides}${damage.additional.bonus ? `+${damage.additional.bonus}` : ''}` : damage.additional.bonus ?? 0} ${damage.additional.type}` : ''}${damage.components?.map(component => ` + ${component.dice}d${component.sides} ${component.type}`).join('') ?? ''}${damage.note ? `; ${damage.note}` : ''}`
+  return `${damage.label}: ${damageFormula(damage)}${damage.additional ? `${damage.additional.label ? `; ${damage.additional.label}: ` : ' + '}${damage.additional.dice ? `${damage.additional.dice}d${damage.additional.sides}${damage.additional.bonus ? `+${damage.additional.bonus}` : ''}` : damage.additional.bonus ?? 0} ${damage.additional.type}` : ''}${damage.components?.map(component => ` + ${damageFormula({ label: '', ...component })}`).join('') ?? ''}${damage.note ? `; ${damage.note}` : ''}`
 }
 
 export function DamageRoll({ name, damage, actions, showLabel, disabled, onRoll, toggleResult = false, preserveDamage = false, showNote = false, buttonText }: {

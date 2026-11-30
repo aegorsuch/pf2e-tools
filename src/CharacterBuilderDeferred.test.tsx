@@ -6,7 +6,7 @@ import { expect, it, vi } from 'vitest'
 import { CharacterBuilder, ClassPick, HeritagePick } from './CharacterBuilder'
 import { FeatSlots } from './FeatSlots'
 import { ArmorUpgrades, Augmentations, WeaponList } from './GearSection'
-import { armorClass, equippedHands, plannedSlots } from './builder'
+import { armorClass, equippedHands, plannedSlots, spellActiveChange } from './builder'
 import { StatusesContent, StatusesSummary } from './StatusesSection'
 import * as statuses from './StatusesSection'
 import { SkillsSection } from './SkillsSection'
@@ -15,13 +15,13 @@ import { mapAonHits } from './aon'
 import { withUpgradedGradedGear } from './gradedItems'
 import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 
-it('rolls weapon damage and rune damage without opening the equipment card', async () => {
+it('rolls weapon and rune damage together without opening the equipment card', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.spyOn(Math, 'random').mockReturnValue(0)
   const c: Character = { id: 'roller', name: 'Test', systems: ['pf2e'], level: 1, className: 'Fighter',
-    abilities: { str: 6, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [], equipment: [], lores: [],
+    abilities: { str: 14, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [], equipment: [], lores: [],
     languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
-    weapons: [{ id: 'sword', name: 'Longsword', potency: 0, striking: 0, runes: ['Flaming'] }] }
+    weapons: [{ id: 'sword', name: 'Longsword', potency: 0, striking: 0, runes: ['Flaming', 'Serrating', 'Wounding'] }] }
   const sword: ContentEntry = { id: 'sword', name: 'Longsword', kind: 'weapon', systems: ['pf2e'],
     source: 'official', level: 0, traits: [], description: '', data: { weapon_category: 'Martial', damage: '1d8 slashing' },
     effects: [], updatedAt: 0 }
@@ -35,10 +35,31 @@ it('rolls weapon damage and rune damage without opening the equipment card', asy
     card.open = false
     expect(card.open).toBe(false)
     await act(async () => roll.click())
-    expect(container.querySelector('output[aria-label="Longsword: Damage result"]')?.textContent).toContain('1 S')
+    const result = container.querySelector('output[aria-label="Longsword: Damage result"]')?.textContent
+    expect(result).toContain('4 S')
+    expect(result).toContain('1 fire')
+    expect(result).toContain('1 persistent bleed')
     expect(card.open).toBe(false)
-    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Roll Longsword: Flaming"]')!.click())
-    expect(container.querySelector('output[aria-label="Longsword: Flaming result"]')?.textContent).toContain('1 fire')
+    expect(container.querySelector('button[aria-label="Roll Longsword: Flaming"]')).toBeNull()
+    await act(async () => roll.click())
+    await act(async () => root.render(<WeaponList c={{ ...c, abilities: { ...c.abilities, str: 6 } }}
+      entries={[sword]} save={() => {}} />))
+    await act(async () => roll.click())
+    expect(container.querySelector('output[aria-label="Longsword: Damage result"]')?.textContent).toContain('1 S')
+    await act(async () => roll.click())
+    const ranger: Character = { ...c, className: 'Ranger', feats: [
+      { name: 'Initiate Warden', type: 'Class Feat', level: 1, choice: 'Gravity Weapon' },
+    ], weapons: [{ ...c.weapons![0], runes: [] }], ...spellActiveChange(c, 'Gravity Weapon', true) }
+    await act(async () => root.render(<WeaponList c={ranger} entries={[sword]} save={() => {}} />))
+    await act(async () => roll.click())
+    expect(container.querySelector('output[aria-label="Longsword: Damage result"]')?.textContent)
+      .toContain('2 S (Gravity Weapon, conditional)')
+    await act(async () => roll.click())
+    const maul: ContentEntry = { ...sword, id: 'maul', name: 'Maul', data: { weapon_category: 'Martial', damage: '1d8 bludgeoning' } }
+    const maulUser: Character = { ...c, weapons: [{ ...c.weapons![0], name: 'Maul', runes: ['Shockwave'] }] }
+    await act(async () => root.render(<WeaponList c={maulUser} entries={[maul]} save={() => {}} />))
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Roll Maul: Damage"]')!.click())
+    expect(container.querySelector('output[aria-label="Maul: Damage result"]')?.textContent).toContain('4 B')
   } finally {
     await act(async () => root.unmount())
     container.remove()
@@ -56,7 +77,7 @@ it('includes bomb splash in initial target rolls without combining different dam
     equipment: ['Fire Bomb', 'Mixed Bomb', 'Flat Bomb'].map(name => ({ name, qty: 1, equipped: true })) }
   const bomb = (name: string, direct: string, splash: string): ContentEntry => ({
     id: name, name, kind: 'item', systems: ['pf2e'], source: 'official', level: 1, traits: ['Bomb'],
-    description: `The bomb deals ${direct} damage and ${splash} splash damage.`, data: {}, effects: [], updatedAt: 0,
+    description: `The bomb deals ${direct} damage, 1d4 persistent fire damage, and ${splash} splash damage.`, data: {}, effects: [], updatedAt: 0,
   })
   const entries = [bomb('Fire Bomb', '1d8 fire', '2 fire'), bomb('Mixed Bomb', '1d6 acid', '3 fire'),
     bomb('Flat Bomb', '1 acid', '2 acid')]
@@ -66,11 +87,13 @@ it('includes bomb splash in initial target rolls without combining different dam
   try {
     await act(async () => root.render(<WeaponList c={c} entries={entries} save={() => {}} displayOnly />))
     for (const [name, label, expected] of [
-      ['Fire Bomb', 'Damage', '3 fire'], ['Mixed Bomb', 'Damage and Splash', 'Damage: 1 acid; Splash: 3 fire'],
+      ['Fire Bomb', 'Damage', '3 fire'], ['Mixed Bomb', 'Damage', '1 acid; 3 fire'],
       ['Flat Bomb', 'Damage', '3 acid'],
     ]) {
       await act(async () => container.querySelector<HTMLButtonElement>(`button[aria-label="Roll ${name}: ${label}"]`)!.click())
       expect(container.querySelector(`output[aria-label="${name}: Damage result"]`)?.textContent).toContain(expected)
+      expect(container.querySelector(`output[aria-label="${name}: Damage result"]`)?.textContent).toContain('1 persistent fire')
+      expect(container.querySelector(`button[aria-label="Roll ${name}: Persistent damage"]`)).toBeNull()
     }
     expect(container.textContent).toContain('2 fire splash')
     expect(container.textContent).toContain('3 fire splash')
