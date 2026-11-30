@@ -497,6 +497,15 @@ it('adds deadly d12 to unarmed Strikes with Golden Body', () => {
   expect(weaponAttack(c, [], { ...main, name: 'Fist' }).traits).toContain('Deadly d12')
 })
 
+it('gives unarmed Strikes forceful and deadly d10 with Diamond Fists, stepping dice if already present', () => {
+  const c: Character = { ...base, level: 18, feats: [{ name: 'Diamond Fists', type: 'Class Feat', level: 18 }] }
+  const fist = weaponAttack(c, [], { ...main, name: 'Fist' })
+  expect(fist.traits).toEqual(expect.arrayContaining(['Forceful', 'Deadly d10']))
+  expect(fist.damage).toMatch(/^\dd4/)
+  const wrapped = content('weapon', 'Test claws', { weapon_type: 'Melee', weapon_category: 'Unarmed', hands: 1, damage: '1d6 slashing' }, 0, ['Forceful'])
+  expect(weaponAttack(c, [wrapped], { ...main, name: wrapped.name }).damage).toMatch(/^\dd8/)
+})
+
 it('gives finesse Monk melee weapons Thrown 10 ft. only in Whirling Blade Stance', () => {
   const kama = content('weapon', 'Test kama', { weapon_type: 'Melee', weapon_category: 'Martial', hands: 1, damage: '1d6 slashing' }, 0, ['Monk', 'Finesse'])
   const club = content('weapon', 'Test club', { weapon_type: 'Melee', weapon_category: 'Simple', hands: 1, damage: '1d6 bludgeoning' }, 0, ['Monk'])

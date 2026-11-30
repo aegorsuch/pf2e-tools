@@ -10318,10 +10318,21 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
       traits: [...entry.traits.filter(trait => !/^thrown\b/i.test(trait.trim())), 'Thrown 10 ft.'],
       data: { ...entry.data, thrown_range: 10 } }
   }
-  if (entry && c.systems.includes('pf2e') && weaponCategory(entry) === 'Unarmed' && (activeFeatsNamed(c, 'Deadly Strikes').length || activeFeatsNamed(c, 'Golden Body').length)) {
+  const deadlyDie = c.systems.includes('pf2e') ? Math.max(
+    activeFeatsNamed(c, 'Golden Body').length ? 12 : 0,
+    activeFeatsNamed(c, 'Deadly Strikes').length || activeFeatsNamed(c, 'Diamond Fists').length ? 10 : 0) : 0
+  if (entry && deadlyDie && weaponCategory(entry) === 'Unarmed') {
+    const diamond = activeFeatsNamed(c, 'Diamond Fists').length > 0
+    const hasTrait = (pattern: RegExp) => entry!.traits.some(trait => pattern.test(trait.trim()))
     const currentDie = Math.max(0, ...entry.traits.map(trait => Number(/^deadly\s+d(\d+)$/i.exec(trait.trim())?.[1] ?? 0)))
-    const die = activeFeatsNamed(c, 'Golden Body').length ? 12 : 10
-    if (currentDie < die) entry = { ...entry, traits: [...entry.traits.filter(trait => !/^deadly\b/i.test(trait.trim())), `Deadly d${die}`] }
+    const stepDamage = diamond && (hasTrait(/^forceful$/i) || currentDie > 0)
+    const damage = /^(\d+)d(\d+)(.*)$/.exec(String(entry.data.damage ?? ''))
+    const stepped = stepDamage && damage ? [4, 6, 8, 10, 12].find(step => step > Number(damage[2])) : undefined
+    const traits = entry.traits.filter(trait => !/^deadly\b/i.test(trait.trim()))
+    entry = { ...entry,
+      traits: [...(currentDie < deadlyDie ? traits : entry.traits), ...(currentDie < deadlyDie ? [`Deadly d${deadlyDie}`] : []),
+        ...(diamond && !hasTrait(/^forceful$/i) ? ['Forceful'] : [])],
+      data: stepped ? { ...entry.data, damage: `${damage![1]}d${stepped}${damage![3]}` } : entry.data }
   }
   if (entry && getSettings().freeHandFinesse && weaponCategory(entry) !== 'Unarmed'
     && entry.traits.some(trait => /^free[- ]hand$/i.test(trait.trim()))

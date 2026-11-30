@@ -22,6 +22,12 @@ it('imports verified legacy schools for remastered low-rank spells', async () =>
   expect(entries.find(entry => entry.name === 'New Spell')?.data.school).toBeUndefined()
 })
 
+it('extracts legacy ki spell grants such as Empty Body', () => {
+  const md = 'x\n---\nYou gain the [_empty body_](/Spells.aspx?ID=483) ki spell. Increase the number of Focus Points in your focus pool by 1.'
+  expect(parseFeatFocus(md)).toMatchObject({ spells: 'empty body', point: true })
+  expect(parseFeatSpellGrants(md)).toMatchObject([{ kind: 'focus', spells: ['empty body'] }])
+})
+
 it('extracts Beastmaster Trance and Impaling Briars focus grants from their source wording', () => {
   expect(parseFeatFocus('You gain the focus spell [_beastmaster trance_](/Spells.aspx?ID=1962).').spells).toBe('beastmaster trance')
   expect(parseFeatFocus('You gain the [_impaling briars_](/Spells.aspx?ID=1857) order.').spells).toBe('impaling briars')
