@@ -22,6 +22,43 @@ const base: Character = {
 const feat = (name: string, choice?: string, slot?: string) => ({ name, type: 'Class Feat', level: 4, choice, slot })
 
 describe('animal companions', () => {
+  it('applies Badger Rage damage and AC only to the active badger', () => {
+    const badger = { ...bear, id: 'badger', name: 'Badger',
+      data: { ...bear.data, companion_attacks: 'jaws|1d8 piercing|;claw|1d6 slashing|agile;tail|1d4 bludgeoning|' } }
+    const riding = { ...badger, id: 'riding', name: 'Riding Badger' }
+    const c: Character = { ...base, companions: [
+      { id: 'a', type: 'Badger', name: 'A', badgerRageActive: true },
+      { id: 'b', type: 'Riding Badger', name: 'B' },
+      { id: 'c', type: 'Bear', name: 'C', badgerRageActive: true },
+    ] }
+    const entries = [badger, riding, bear]
+    const stats = (character: Character, type: string, id: string) => companionStats(character, entries, type, undefined, id)!
+    const active = stats(c, 'Badger', 'a')
+    const inactive = stats({ ...c, companions: c.companions!.map(companion => ({ ...companion, badgerRageActive: false })) }, 'Badger', 'a')
+    expect(active.ac).toBe(inactive.ac - 1)
+    expect(active.attacks.map(attack => attack.damage)).toEqual(['1d8+7 piercing', '1d6+5 slashing', '1d4+3 bludgeoning'])
+    expect(inactive.attacks.map(attack => attack.damage)).toEqual(['1d8+3 piercing', '1d6+3 slashing', '1d4+3 bludgeoning'])
+    expect(stats(c, 'Riding Badger', 'b').badgerRage).toBe(false)
+    const mounted = { ...c, companions: c.companions!.map(companion =>
+      companion.id === 'b' ? { ...companion, badgerRageActive: true } : companion) }
+    expect(stats(mounted, 'Riding Badger', 'b').attacks[0].damage).toBe('1d8+7 piercing')
+    expect(stats(c, 'Bear', 'c').badgerRage).toBe(false)
+    expect(stats(c, 'Bear', 'c').attacks[0].damage).toBe('1d8+3 piercing')
+    expect(stats(c, 'Riding Badger', 'a').badgerRage).toBe(false)
+    const bite = { ...badger, data: { ...badger.data, companion_attacks: 'bite|1d8 piercing|' } }
+    expect(companionStats(c, [bite], 'Badger', undefined, 'a')!.attacks[0].damage).toBe('1d8+7 piercing')
+    const enlarged: Character = { ...c, level: 8, spells: [{ name: 'Enlarge Companion', rank: 2, cantrip: false }],
+      activeSpells: ['Enlarge Companion'], enlargeCompanionId: 'a' }
+    const advancement = { mature: true, advanced: 'Nimble', specializations: [] }
+    const boosted = companionStats(enlarged, entries, 'Badger', advancement, 'a')!
+    const notRaging = companionStats({ ...enlarged, companions: enlarged.companions!.map(companion =>
+      ({ ...companion, badgerRageActive: false })) }, entries, 'Badger', advancement, 'a')!
+    expect(boosted.enlarge?.damage).toBe(4)
+    expect(boosted.attacks[0].badgerRageDamage).toBe(4)
+    expect(boosted.attacks[0].damage).toBe(notRaging.attacks[0].damage.replace(/\+(\d+)/, (_, n: string) => `+${Number(n) + 4}`))
+    expect(boosted.ac).toBe(notRaging.ac - 1)
+  })
+
   it('grants companion gear at item levels and upgrades paw guards without changing saved gear', () => {
     const previous = getSettings().automaticGear
     onTestFinished(() => updateSettings({ automaticGear: previous }))

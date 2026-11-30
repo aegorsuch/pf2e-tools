@@ -469,19 +469,25 @@ function SortedMinionSections({ children }: { children: ReactNode }) {
   return <>{Children.toArray(children).sort((a, b) => name(a).localeCompare(name(b), undefined, { sensitivity: 'base' }))}</>
 }
 
-function MinionFerocity({ c, ferocity }: { c: Character; ferocity: ReturnType<typeof minionFerocity> }) {
+function MinionFerocity({ c, ferocity, entries }: { c: Character; ferocity: ReturnType<typeof minionFerocity>; entries?: ContentEntry[] }) {
   if (!ferocity) return null
   const name = adoptedAncestryText(c, 'Orc Ferocity')
+  const description = `Once per day, when reduced to 0 HP but not immediately killed, remain at 1 HP instead of being knocked out; wounded increases by 1. One reaction per round, usable only for ${name}.`
+    + (ferocity.temporaryHp > 0 ? ` Gain ${ferocity.temporaryHp} temporary HP when using ${name}.` : '')
   return <section className="companion-actions" aria-label={name}>
     <h5>Reactions</h5>
-    <div className="companion-action">
+    {entries ? <div className="familiar-abilities"><div className="familiar-ability"><div className="familiar-ability-title">
+      <EntryDescription name={name} character={c} entries={entries} hideButtonActions entry={{
+        id: 'minion-ferocity', systems: c.systems, kind: 'feat', source: 'official', name, level: c.level,
+        traits: [], description, data: { actions: 'Reaction' }, effects: [], updatedAt: 0,
+      }} />
+      <ActionIcon actions="Reaction" />
+    </div></div></div> : <div className="companion-action">
       <div className="companion-action-title">
         <ActionIcon actions="Reaction" /><b>{name}</b>
       </div>
-      <p className="companion-action-description">Once per day, when reduced to 0 HP but not immediately killed, remain at 1 HP instead of being knocked out; wounded increases by 1. One reaction per round, usable only for {name}.
-        {ferocity.temporaryHp > 0 && <> Gain {ferocity.temporaryHp} temporary HP when using {name}.</>}
-      </p>
-    </div>
+      <p className="companion-action-description">{description}</p>
+    </div>}
   </section>
 }
 
@@ -946,14 +952,17 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                 stats?.protectCompanion ? '+1 Circumstance (Protect Companion)' : undefined,
                 stats?.mountedParry && stats.mountedParry >= stats.mountedShield ? `+${stats.mountedParry} Circumstance (Mounted Parry)` : undefined,
                 stats?.mountedShield && stats.mountedShield >= stats.mountedParry ? `+${stats.mountedShield} Circumstance (Mounted Shield)` : undefined,
-                stats?.clumsy ? '-1 Status (clumsy 1; Enlarge Companion)' : undefined].filter(Boolean).join('; ') || undefined
+                stats?.clumsy ? '-1 Status (clumsy 1; Enlarge Companion)' : undefined,
+                stats?.badgerRage ? '-1 (Badger Rage)' : undefined].filter(Boolean).join('; ') || undefined
               const acSource = [stats?.barding?.name, stats?.magicHide ? 'Magic Hide' : undefined,
                 stats?.protectCompanion ? 'Protect Companion' : undefined,
                 stats?.mountedParry && stats.mountedParry >= stats.mountedShield ? 'Mounted Parry' : undefined,
                 stats?.mountedShield && stats.mountedShield >= stats.mountedParry ? 'Mounted Shield' : undefined,
-                stats?.clumsy ? 'Enlarge Companion' : undefined].filter(Boolean).join(', ')
+                stats?.clumsy ? 'Enlarge Companion' : undefined, stats?.badgerRage ? 'Badger Rage' : undefined].filter(Boolean).join(', ')
               const specials = [
                 ...(stats?.mount ? [{ name: 'Mount', note: undefined }] : []),
+                ...(stats?.stealthyCompanion ? [{ name: 'Camouflage',
+                  note: 'In natural terrain, your companion can Hide and Sneak without cover or concealment.' }] : []),
                 ...(stats?.beastmasterSpecial ?? []),
                 ...(stats?.nidarrmar ? [{ name: 'Nidarrmar Steed',
                   note: 'Reduce Speed penalties by 10 feet. You may replace fleeing or controlled with slowed 1 for the same duration.' }] : []),
@@ -1145,11 +1154,11 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                             && <SourceNote source="Enlarge Companion" note={clumsyNote} inlineSource={false} />}</span>
                           <span>— {a.damage}{!a.ranged && enlargeModifierNote
                             && <SourceNote source="Enlarge Companion" note={enlargeModifierNote} inlineSource={false} />}
+                            {!!a.badgerRageDamage && <SourceNote source="Badger Rage" note={`+${a.badgerRageDamage} damage`} />}
                             {stats.apex && <SourceNote source="Apex Companion" note="Damage dice increase one step; Deadly d12." inlineSource={false} />}</span>
                         </div>
                       </div>})}
                   </section>}
-                  {stats.stealthyCompanion && <div><small>Camouflage</small> In natural terrain, your companion can Hide and Sneak without cover or concealment.</div>}
                   <section className="companion-actions">
                     <h5>Defenses</h5>
                     <div className="gear-stats">
@@ -1203,7 +1212,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                       </div>})}
                       </div>
                   </section>}
-                  <MinionFerocity c={c} ferocity={stats.ferocity} />
+                  <MinionFerocity c={c} ferocity={stats.ferocity} entries={entries} />
                   <section className="companion-actions">
                     <h5>Senses</h5>
                     <div><small>Perception</small> <b>{signed(stats.perception)}</b>{stats.senses && <> · {stats.senses}</>}
@@ -1220,7 +1229,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                   <section className="companion-actions">
                     <h5>Special</h5>
                     {specials.length ? <div className="familiar-abilities">{specials.map(special => {
-                      const source = selectedFeatEntry(c, entries, special.name)
+                      const source = special.name === 'Camouflage' ? undefined : selectedFeatEntry(c, entries, special.name)
                       return <div key={special.name} className="familiar-ability"><div className="familiar-ability-title">
                         {special.note ? <EntryDescription name={special.name} entry={source ?? {
                           ...stats.entry, id: `${stats.entry.id}:${special.name}`, name: special.name, kind: 'trait',

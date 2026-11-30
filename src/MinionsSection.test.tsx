@@ -931,7 +931,8 @@ it('shows granted Ferocity on each eligible minion without consuming familiar or
   expect(html).toContain('Once per day, when reduced to 0 HP but not immediately killed, remain at 1 HP')
   expect(html).toContain('wounded increases by 1')
   expect(html).toContain('One reaction per round, usable only for Orc Ferocity')
-  expect(html.match(/One reaction per round, usable only for Orc Ferocity\. Gain 13 temporary HP when using Orc Ferocity\.<\/p>/g)).toHaveLength(4)
+  expect(html.match(/>Orc Ferocity<\/button>/g)).toHaveLength(2)
+  expect(html.match(/One reaction per round, usable only for Orc Ferocity\. Gain 13 temporary HP when using Orc Ferocity\./g)).toHaveLength(4)
   expect(html).toContain('aria-label="Reaction"')
   expect(html).toContain('</h4> (1/2)')
   expect(html).toContain('>Climber</button>')
@@ -944,11 +945,26 @@ it('shows granted Ferocity on each eligible minion without consuming familiar or
   const level20 = render({ ...c, level: 20, ancestry: 'Human', feats: [
     ...c.feats, { name: 'Adopted Ancestry', type: 'General Feat', level: 1, choice: 'Orc' },
   ] })
-  expect(level20.match(/One reaction per round, usable only for Ferocity\. Gain 20 temporary HP when using Ferocity\.<\/p>/g)).toHaveLength(4)
+  expect(level20.match(/One reaction per round, usable only for Ferocity\. Gain 20 temporary HP when using Ferocity\./g)).toHaveLength(4)
   expect(render({ ...c, feats: c.feats.filter(feat => feat.name !== 'Undying Ferocity') })).not.toContain('temporary HP')
   expect(render({ ...c, level: 12 })).not.toContain('aria-label="Orc Ferocity"')
   expect(render({ ...c, feats: c.feats.filter(feat => feat.name !== 'Ferocious Beasts') })).not.toContain('aria-label="Orc Ferocity"')
   expect(JSON.stringify(c)).toBe(before)
+})
+
+it('shows Stealthy Companion camouflage in Special', () => {
+  const c: Character = { id: 'camouflage', systems: ['pf2e'], name: 'Test', level: 8, className: 'Ranger',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Stealthy Companion', type: 'Class Feat', level: 8 }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    companions: [{ id: 'wolf', type: 'Wolf', name: '' }] }
+  const wolf: ContentEntry = { id: 'wolf', systems: ['pf2e'], name: 'Wolf', kind: 'companion', source: 'official',
+    level: 1, traits: ['Animal'], description: '', effects: [], updatedAt: 0, data: { size: 'Medium', hp: 6 } }
+  const markup = renderToStaticMarkup(<MinionsContent c={c} entries={[wolf]} save={() => {}} />)
+  const special = markup.split('<h5>Special</h5>')[1].split('</section>')[0]
+  expect(special).toContain('>Camouflage</button>')
+  expect(special).toContain('In natural terrain, your companion can Hide and Sneak without cover or concealment.')
+  expect(markup).not.toContain('<small>Camouflage</small>')
 })
 
 it('shows one advancement choice and summarizes companion type and stage', () => {
@@ -1789,6 +1805,7 @@ it('makes Badger Rage actionable and tracks it only on Badger companions', () =>
       charisma: 0, speed_raw: '25 feet, burrow 10 feet, climb 10 feet', skill: 'Survival',
       companion_maneuver: 'Badger Rage', companion_maneuver_actions: 'Single Action',
       companion_maneuver_traits: 'Concentrate, Emotion, Mental',
+      companion_attacks: 'jaws|1d8 piercing|;claw|1d6 slashing|agile',
       companion_maneuver_requirements: "The badger isn't fatigued or raging.",
       companion_maneuver_description: 'The badger enters a state of pure rage that lasts for 1 minute.' },
   }
@@ -1806,6 +1823,12 @@ it('makes Badger Rage actionable and tracks it only on Badger companions', () =>
   findToggle(tree(), 'Badger Rage on Bristle active')!({ target: { checked: true } })
   expect(c.companions?.[0].badgerRageActive).toBe(true)
   expect(c.companions?.[1].badgerRageActive).toBeUndefined()
+  const active = renderToStaticMarkup(tree())
+  expect(active).toContain('1d8+6 piercing')
+  expect(active).toContain('1d6+4 slashing')
+  expect(active).toContain('Badger Rage note')
+  findToggle(tree(), 'Badger Rage on Bristle active')!({ target: { checked: false } })
+  expect(renderToStaticMarkup(tree())).toContain('1d8+2 piercing')
 })
 
 it('shows a pet only when Beast Trainer grants Pet', () => {

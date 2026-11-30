@@ -1256,7 +1256,8 @@ function redundantFeatSlots(c: Character, entries: ContentEntry[], slots: Planne
     if (seen.has(feat.name) && occurrence.granted) replacements.push({
       key: `${category}:${occurrence.level}:redundant:${encodeURIComponent(occurrence.identity)}`,
       category, level: occurrence.level, grantedBy: occurrence.source, redundantFeat: feat.name,
-      ...(occurrence.source === 'Palewatch Initiate' ? { grantedSkill: 'Religion' } : {}),
+      ...(occurrence.source === 'Palewatch Initiate' ? { grantedSkill: 'Religion' }
+        : occurrence.source === 'Rugged Survivalist' && occurrence.name === 'Forager' ? { grantedSkill: 'Survival' } : {}),
     })
     seen.add(feat.name)
   }
@@ -2087,7 +2088,7 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
   const classArchetypeDedication = classArchetype && c.feats.some(feat => feat.name === `${classArchetype} Dedication`
     && feat.slot !== slot.key && featTakenLevel(feat) <= Math.min(c.level, slot.level))
   const operativeSkillFeat = slot.grantedBy === "Operative's Specialization" || slot.grantedBy === 'Versatile Operative'
-  const skillFeats = operativeSkillFeat || slot.grantedBy === 'Palewatch Initiate'
+  const skillFeats = operativeSkillFeat || ['Palewatch Initiate', 'Rugged Survivalist'].includes(slot.grantedBy ?? '')
     ? featByName(entries) : undefined
   const classCompanionStages = new Set<string>()
   if (getSettings().singleAnimalCompanion && classTrait) {
@@ -2183,7 +2184,7 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
         || e.name === 'Assurance' || tokens(e.data.skill).some(skill => /^(computers|crafting)$/i.test(skill)))
       && (!operativeSkillFeat || !!slot.grantedSkill
         && e.name !== 'Skill Training' && matchesSkill(e, slot.grantedSkill, skillFeats!))
-      && (slot.grantedBy !== 'Palewatch Initiate' || slot.redundantFeat && !!slot.grantedSkill
+      && (!['Palewatch Initiate', 'Rugged Survivalist'].includes(slot.grantedBy ?? '') || !slot.redundantFeat || !!slot.grantedSkill
         && matchesSkill(e, slot.grantedSkill, skillFeats!))
       && (!investigatorLessonSkills || investigatorLessonSkills.length > 0
         && (e.name === 'Assurance' || e.name === 'Skill Training' || e.name === 'Additional Lore'
@@ -5533,7 +5534,8 @@ export const featLores = (c: Character, entries: ContentEntry[]) => [...new Set(
     ? [nephilimLineageLore(c, entries) ?? c.automaticFeatChoices?.[automaticFeatChoiceKey('Nephilim Lore', 'Additional Lore')]]
       .flatMap(choice => choice?.trim() ? [/\s+lore$/i.test(choice.trim()) ? choice.trim().replace(/\s+lore$/i, ' Lore') : `${choice.trim()} Lore`] : [])
     : []),
-  ...featData({ ...c, feats: c.feats.filter((feat) => featTakenLevel(feat) <= c.level) }, entries, 'grants_lore').map((g) => g.value),
+  ...featData({ ...c, feats: c.feats.filter((feat) => featTakenLevel(feat) <= c.level) }, entries, 'grants_lore')
+    .filter(grant => grant.source !== 'Dwarven Lore').map((g) => g.value),
   ...ancestralSkillLores(c, entries),
   ...(c.feats.some(feat => feat.name === 'Dwarven Lore' && featTakenLevel(feat) <= c.level) ? ['Dwarven Lore'] : []),
   ...Object.entries(ANCESTRY_LORE_GRANTS).flatMap(([name, grant]) =>
@@ -5752,7 +5754,7 @@ const ANCESTRY_SKILL_ONLY_GRANTS: Record<string, string[]> = {
 }
 function ancestryLoreGrant(c: Character, entries: ContentEntry[], name: string) {
   if (ANCESTRY_LORE_GRANTS[name]) return ANCESTRY_LORE_GRANTS[name]
-  if (name === 'Dwarven Lore') return { skills: ['Crafting', 'Religion'], lore: 'Dwarf Lore' }
+  if (name === 'Dwarven Lore') return { skills: ['Crafting', 'Religion'], lore: 'Dwarven Lore' }
   if (!name.endsWith(' Lore') || name === 'Clan Lore' || name === 'Additional Lore' || name === 'Lizardfolk Lore' || name === 'Nephilim Lore') return undefined
   const source = selectedFeatEntry(c, entries, name)
   const text = source?.description ?? ''
@@ -6196,7 +6198,7 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
         if (name === 'Adopted Ancestry' && ['Social Chameleon', 'Cultural Adaptability'].includes(feat.name)) continue
         if (name === 'Additional Lore' && (feat.name === 'Ancestral Skills' && ancestralSkillLores(c, entries, [feat]).length
           || feat.name === 'Damaya Self-Perfection' && c.systems.includes('sf2e')
-          || feat.name !== 'Dwarven Lore' && ancestryLoreGrant(c, entries, feat.name))) continue
+          || ancestryLoreGrant(c, entries, feat.name))) continue
         if (name === 'Legendary Professional' && feat.name === 'Damaya Self-Perfection' && c.systems.includes('sf2e')) continue
         const fixedLore = name === 'Additional Lore' && typeof source?.data.grants_lore === 'string'
           ? /^(.+)\s+Lore$/i.exec(source.data.grants_lore.trim())?.[1] : undefined
@@ -6206,7 +6208,7 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
     const grant = ancestrySkillGrant(c, entries, feat.name)
     if (grant?.feat && featTakenLevel(feat) <= c.level && !grantedFeats.includes(grant.feat))
       grants.push({ name: grant.feat, source: feat.name, level: featTakenLevel(feat) })
-    const lore = (feat.name === 'Dwarven Lore' ? undefined : ancestryLoreGrant(c, entries, feat.name)?.lore)
+    const lore = ancestryLoreGrant(c, entries, feat.name)?.lore
       ?? (feat.name === 'Ancestral Skills' ? ancestralSkillLores(c, entries, [feat])[0] : undefined)
     if (lore && featTakenLevel(feat) <= c.level) grants.push({
       name: 'Additional Lore', choice: lore.replace(/ Lore$/, ''), source: feat.name, level: featTakenLevel(feat),
@@ -6243,7 +6245,8 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
   }
   const ruggedSource = selectedFeatEntry(c, entries, 'Rugged Survivalist')
   if (c.systems.includes('sf2e') && ancestryFeatTraits(c).includes('orc') && activeFeatsNamed(c, 'Rugged Survivalist').length
-    && (!ruggedSource || ruggedSource.systems.includes('sf2e') && ruggedSource.traits.some(trait => trait.toLowerCase() === 'orc'))) {
+    && (!ruggedSource || ruggedSource.systems.includes('sf2e') && ruggedSource.traits.some(trait => trait.toLowerCase() === 'orc'))
+    && !grants.some(grant => grant.name === 'Forager' && grant.source === 'Rugged Survivalist')) {
     grants.push({ name: 'Forager', source: 'Rugged Survivalist', level: Math.min(...activeFeatsNamed(c, 'Rugged Survivalist').map(featTakenLevel)) })
   }
   const sourceLevel = (name: string) => Math.min(...activeFeatsNamed(c, name).map(featTakenLevel))
@@ -6254,7 +6257,7 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
     grants.push({ name: 'Glad-Hand', source: 'Expressive Face', level: sourceLevel('Expressive Face') })
   }
   const eyeForTreasure = activeFeatsNamed(c, 'Eye for Treasure')
-  if (eyeForTreasure.length) {
+  if (eyeForTreasure.length && !grants.some(grant => grant.name === "Crafter's Appraisal" && grant.source === 'Eye for Treasure')) {
     grants.push({ name: "Crafter's Appraisal", source: 'Eye for Treasure', level: sourceLevel('Eye for Treasure') })
   }
   for (const feat of activeFeatsNamed(c, "Stonemason's Eye")) {

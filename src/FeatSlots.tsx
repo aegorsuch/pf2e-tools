@@ -518,7 +518,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
       && (!getSettings().uniqueInnateSpellChoices || !isInnateSpellChoice(entry) && !QI_SPELL_FEATS[entry.name]
       || choice === currentChoice || !(knownSpells ??= knownSpellNames(c, entries)).has(choice.replace(/^(?:occult|primal)\|/i, '').toLowerCase()))
       && (!skill || entry.name !== 'Skill Training' || choice === skill)
-      && (slot.grantedBy !== 'Palewatch Initiate' || !slot.redundantFeat
+      && (!['Palewatch Initiate', 'Rugged Survivalist'].includes(slot.grantedBy ?? '') || !slot.redundantFeat
         || !['Assurance', 'Skill Training'].includes(entry.name) || choice === slot.grantedSkill)
       && (!lessonSkills || lessonSkills.some(lessonSkill => choice === lessonSkill
         || /Lore$/i.test(lessonSkill) && /^Lore$/i.test(choice))))

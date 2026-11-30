@@ -279,6 +279,8 @@ export function companionStats(c: Character, entries: ContentEntry[], type: stri
   const auspice = specializations.includes('Auspice')
   const peerlessMascot = specializations.includes('Peerless Mascot')
   const companion = c.companions?.find(companion => companion.id === companionId)
+  const badgerRage = !!companion?.badgerRageActive && isBadgerCompanion(companion)
+    && companion.type.trim().toLowerCase() === type.trim().toLowerCase()
   const championSanctification = c.className === 'Champion' ? deitySanctification(c, entries).selected : undefined
   const servitor = !auspice ? undefined : c.className === 'Champion'
     ? championSanctification === 'Holy' ? 'Celestial' : championSanctification === 'Unholy' ? 'Fiend' : 'Monitor'
@@ -389,7 +391,8 @@ export function companionStats(c: Character, entries: ContentEntry[], type: stri
     const finesse = /agile|finesse/.test(traits)
     const ability: Ability = finesse && mods.dex > mods.str ? 'dex' : 'str'
     const ranged = /\branged\b|\brange(?: increment)?\s+\d+/i.test(traits)
-    const bonus = mods[ability] + flat + (!ranged ? enlarge?.damage ?? 0 : 0)
+    const badgerRageDamage = badgerRage ? /^(?:jaws|bite)$/i.test(name.trim()) ? 4 : /^claw$/i.test(name.trim()) ? 2 : 0 : 0
+    const bonus = mods[ability] + flat + (!ranged ? enlarge?.damage ?? 0 : 0) + badgerRageDamage
     const die = m && apex ? [4, 6, 8, 10, 12].find(die => die > +m[2]) ?? +m[2] : m?.[2]
     const text = m ? `${mature ? +m[1] * 2 : m[1]}d${die}${bonus ? signed(bonus) : ''} ${m[3]}`.trim() : damage
     const apexTraits = apex ? /\bdeadly\s+d\d+\b/i.test(traits)
@@ -397,7 +400,7 @@ export function companionStats(c: Character, entries: ContentEntry[], type: stri
     const strikeTraits = [apexTraits, ...steedTraits.filter((trait) => !traits.split(',').some((value) => value.trim().toLowerCase() === trait.toLowerCase()))]
       .filter(Boolean).join(', ')
     return { name, traits: strikeTraits, attack: mods[ability] + proficiencyBonus(1, level) - (ability === 'dex' ? clumsy : 0),
-      damage: text, dexterityBased: ability === 'dex', ranged }
+      damage: text, dexterityBased: ability === 'dex', ranged, badgerRageDamage }
   })
 
   const speedRaw = String(d.speed_raw ?? (d.speed ? `${d.speed} feet` : ''))
@@ -497,9 +500,9 @@ export function companionStats(c: Character, entries: ContentEntry[], type: stri
     apex, temporaryHp: apex ? 30 : 0, reach: apex ? 15 : undefined, ignoreAllDifficultTerrain: apex,
     ignoreDifficultTerrain: chiardmar ? 10 : 0, nidarrmar,
     ac: 10 + (barding ? Math.min(mods.dex, num(barding.data.dex_cap)) + proficiencyBonus(rank.Barding ?? 1, level) + num(barding.data.ac)
-      : mods.dex + prof('Unarmored')) + magicHide - clumsy + Math.max(mountedParry, mountedShield, protectCompanion),
+      : mods.dex + prof('Unarmored')) + magicHide - clumsy - Number(badgerRage) + Math.max(mountedParry, mountedShield, protectCompanion),
     barding, bardingCheckPenalty, antiDragon,
-    magicHide, protectCompanion, mountedParry, mountedShield, canopyCrawler, enlarge, clumsy, stealthyCompanion,
+    magicHide, protectCompanion, mountedParry, mountedShield, canopyCrawler, enlarge, clumsy, stealthyCompanion, badgerRage,
     ferocity: type !== CONSTRUCT_COMPANION_NAME && !entry.traits.some(trait => ['construct', 'eidolon'].includes(trait.toLowerCase()))
       ? minionFerocity(c) : undefined,
     primalHowl: has('Primal Howl') ? `${Math.floor(level / 2)}d6` : undefined,

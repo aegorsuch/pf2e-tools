@@ -198,6 +198,35 @@ it('restricts Palewatch duplicate replacements to Religion feats and Religion va
   expect(eligibleFeats(entries, c, normal).map(item => item.name)).toContain('Athletic Feat')
 })
 
+it('restricts duplicate Rugged Survivalist Forager replacements to Survival feats and variants', () => {
+  const feat = (name: string, data: ContentEntry['data'] = {}): ContentEntry => ({
+    id: name, systems: ['sf2e'], kind: 'feat', source: 'official', name, level: 1,
+    traits: ['General', 'Skill'], description: '', data, effects: [], updatedAt: 0,
+  })
+  const source: ContentEntry = { ...feat('Rugged Survivalist', { grants_feats: 'Forager' }), level: 9, traits: ['Orc'] }
+  const entries = [source, feat('Forager', { skill: 'Survival' }), feat('Survival Feat', { skill: 'Survival' }),
+    feat('Athletic Feat', { skill: 'Athletics' }), feat('Assurance', { repeatable: true })]
+  let c: Character = { ...emptyRanger(), systems: ['sf2e'], ancestry: 'Orc', level: 9,
+    skillPicks: ['Athletics', 'Survival'], feats: [
+      { name: 'Forager', type: 'Skill Feat', level: 1, slot: 'skill:2:0' },
+      { name: source.name, type: 'Ancestry Feat', level: 9, slot: 'ancestry:9:0' },
+    ] }
+  expect(builder.automaticFeatGrants(c, entries).filter(grant => grant.source === source.name)).toHaveLength(1)
+  const slots = plannedSlots(c, entries).filter(item => item.redundantFeat === 'Forager')
+  expect(slots).toHaveLength(1)
+  const slot = slots[0]
+  expect(slot).toMatchObject({ category: 'skill', level: 9, grantedBy: source.name, grantedSkill: 'Survival' })
+  expect(eligibleFeats(entries, c, slot).map(item => item.name)).toContain('Survival Feat')
+  expect(eligibleFeats(entries, c, slot).map(item => item.name)).not.toContain('Athletic Feat')
+  const tree = () => FeatSlots({ c, entries, categories: ['skill'], save: patch => { c = { ...c, ...patch } },
+    search: { [`${slot.key}:open`]: '1' }, onSearch: () => {} })
+  expect(findButton(tree(), 'L09 Skill: Assurance (Athletics)')).toBeUndefined()
+  findButton(tree(), 'L09 Skill: Assurance (Survival)')!()
+  expect(c.feats).toContainEqual(expect.objectContaining({ slot: slot.key, name: 'Assurance', choice: 'Survival' }))
+  expect(plannedSlots({ ...c, feats: c.feats.filter(feat => feat.name !== 'Forager') }, entries)
+    .some(item => item.redundantFeat === 'Forager')).toBe(false)
+})
+
 it('selects Automatic Knowledge skill variants in the existing feat picker', () => {
   const knowledge: ContentEntry = { id: 'knowledge', systems: ['pf2e'], kind: 'feat', source: 'official',
     name: 'Automatic Knowledge', level: 2, traits: ['General', 'Skill'], description: '',
@@ -1977,6 +2006,39 @@ it('grants Dubious Knowledge once from Orc Warmask without a spurious replacemen
     { name: 'Dubious Knowledge', type: 'Skill Feat', level: 1, slot: 'skill:1:0' }] }
   expect(plannedSlots(prior, entries).filter(slot => slot.redundantFeat === 'Dubious Knowledge')).toHaveLength(1)
   expect(builder.automaticFeatGrants(c, [entries[1]]).filter(grant => grant.name === 'Dubious Knowledge')).toHaveLength(1)
+})
+
+it('grants Crafters Appraisal once from Eye for Treasure without a spurious replacement slot', () => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pfSnapshot)
+  const entries = ['Eye for Treasure', "Crafter's Appraisal"].map(name =>
+    mapAonHit(hits.find(hit => hit._source?.name === name && hit._source?.category === 'feat')!, 'pf2e')!)
+  const c: Character = { ...emptyRanger(), ancestry: 'Dwarf', level: 1,
+    feats: [{ name: 'Eye for Treasure', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0' }] }
+  expect(entries[0].data.grants_feats).toBe("Crafter's Appraisal")
+  expect(builder.automaticFeatGrants(c, entries).filter(grant => grant.name === "Crafter's Appraisal"))
+    .toEqual([{ name: "Crafter's Appraisal", source: 'Eye for Treasure', level: 1 }])
+  expect(plannedSlots(c, entries).filter(slot => slot.redundantFeat === "Crafter's Appraisal")).toEqual([])
+  const html = renderToStaticMarkup(<FeatSlots c={c} entries={entries} save={() => {}} categories={['skill']} />)
+  expect(html.match(/>Crafter&#x27;s Appraisal <small>\(Eye for Treasure\)/g)).toHaveLength(1)
+  const prior: Character = { ...c, feats: [...c.feats,
+    { name: "Crafter's Appraisal", type: 'Skill Feat', level: 1, slot: 'skill:1:0' }] }
+  expect(plannedSlots(prior, entries).filter(slot => slot.redundantFeat === "Crafter's Appraisal")).toHaveLength(1)
+  expect(builder.automaticFeatGrants(c, [entries[1]]).filter(grant => grant.name === "Crafter's Appraisal")).toHaveLength(1)
+})
+
+it('treats Dwarven Lore Additional Lore as fixed rather than a new choice', () => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pfSnapshot)
+  const entries = ['Dwarven Lore', 'Additional Lore'].map(name =>
+    mapAonHit(hits.find(hit => hit._source?.name === name && hit._source?.category === 'feat')!, 'pf2e')!)
+  const c: Character = { ...emptyRanger(), ancestry: 'Dwarf', level: 7,
+    feats: [{ name: 'Dwarven Lore', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0' }] }
+  expect(builder.automaticFeatGrants(c, entries).filter(grant => grant.source === 'Dwarven Lore'))
+    .toEqual([{ name: 'Additional Lore', choice: 'Dwarven', source: 'Dwarven Lore', level: 1 }])
+  const markup = renderToStaticMarkup(<FeatSlots c={c} entries={entries} save={() => {}} categories={['skill']} />)
+  expect(markup).toContain('Additional Lore (Dwarven)')
+  expect(markup).not.toContain('Dwarven Lore Additional Lore subcategory')
+  expect(builder.featLores(c, entries).filter(name => /dwar(?:f|ven) lore/i.test(name))).toEqual(['Dwarven Lore'])
+  expect(ranksAt(c, entries)['Dwarven Lore']).toBe(3)
 })
 
 it('treats Wild Hunter Additional Lore as fixed Hunting Lore, not another choice', () => {
