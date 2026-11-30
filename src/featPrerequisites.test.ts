@@ -24,6 +24,18 @@ const target = (prerequisite: string) => entry('feat', 'Target', { prerequisite 
 const check = (prerequisite: string, c = base, entries: ContentEntry[] = [], level = c.level) =>
   featPrerequisiteChecker(c, entries, level)(target(prerequisite))
 
+it('orders eligible feats by level and their displayed names', () => {
+  const entries = [
+    entry('feat', 'Anchoring Arrow', {}, 2, ['Barbarian']),
+    entry('feat', 'Anchoring Rope', {}, 2, ['Barbarian']),
+    entry('feat', 'Zebra', {}, 1, ['Barbarian']),
+    entry('feat', 'Aardvark', {}, 4, ['Barbarian']),
+  ]
+  const slot = { category: 'class' as const, level: 4, key: 'class:4:0' }
+  expect(eligibleFeats(entries, base, slot, { includeUnmetPrerequisites: true }).map(feat => feat.name))
+    .toEqual(['Zebra', 'Anchoring Rope', 'Anchoring Arrow', 'Aardvark'])
+})
+
 it('checks Elemental Fist against the selected Inner Upheaval spell', () => {
   const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
   const entries = mapAonHits(hits.filter(hit => ['Elemental Fist', 'Qi Spells', 'Inner Upheaval', 'Qi Rush']

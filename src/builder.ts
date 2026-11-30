@@ -1457,7 +1457,9 @@ function featIndex(entries: ContentEntry[]) {
   let index = featIndexCache.get(entries)
   if (!index) {
     const ancestries = new Set(entries.filter(entry => ['ancestry', 'heritage'].includes(entry.kind)).map(entry => entry.name.toLowerCase()))
-    index = entries.filter((e) => e.kind === 'feat' && !e.deleted).sort((a, b) => a.level - b.level || featDisplayName(a).localeCompare(featDisplayName(b))).map((entry) => {
+    index = entries.filter((e) => e.kind === 'feat' && !e.deleted)
+      .map(entry => ({ entry, name: featDisplayName(entry) }))
+      .sort((a, b) => a.entry.level - b.entry.level || a.name.localeCompare(b.name)).map(({ entry }) => {
       let equivalence: string | undefined
       return { entry, traits: new Set(entry.traits.map((t) => t.toLowerCase())),
         get equivalence() { return equivalence ??= featEquivalence(entry, ancestries) } }
