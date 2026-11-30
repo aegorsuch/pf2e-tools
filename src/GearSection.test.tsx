@@ -414,9 +414,10 @@ it('shows target-limited Intensified Element Stance damage on weapon attacks', (
   const c: Character = { ...character([{ name: feat.name, type: 'Class Feat', level: 6 }]),
     activeStance: feat.name, intensifiedElement: { element: 'Earth', used: true } }
   const render = (value: Character) => renderToStaticMarkup(<WeaponList c={value} entries={[weapon, feat]} save={() => {}} />)
-  expect(render(c)).toContain('1d6 Acid (conditional)')
+  expect(withoutDamageRollMarkup(render(c))).toContain('1d6 Acid')
+  expect(withoutDamageRollMarkup(render(c))).not.toContain('1d6 Acid (conditional)')
   expect(render(c)).toContain('Only against water creatures.')
-  expect(render({ ...c, activeStance: undefined })).not.toContain('1d6 Acid (conditional)')
+  expect(withoutDamageRollMarkup(render({ ...c, activeStance: undefined }))).not.toContain('1d6 Acid')
 })
 
 it.each([false, true])('applies Inventive Offensive to one held melee weapon (displayOnly=%s)', displayOnly => {
@@ -3091,7 +3092,7 @@ it.each(['Crushing', 'Crushing (Greater)', 'Greater Crushing'])('shows %s critic
     const markup = renderToStaticMarkup(<WeaponList c={c} entries={[maul]} save={() => {}} />)
     const dice = striking + 1
     const severity = rune === 'Crushing' ? 1 : 2
-    expect(withoutDamageRollMarkup(markup)).toContain(`Damage ${dice}d12 Bludgeoning + 1d6 Force + ${dice} Bludgeoning splash`)
+    expect(withoutDamageRollMarkup(markup)).toContain(`Damage ${dice}d12 Bludgeoning + 1d6 Force + ${dice} Bludgeoning Splash`)
     expect(markup).toContain(`Critical hit: clumsy ${severity} and enfeebled ${severity} until the end of your next turn.`)
     expect(markup).toContain('Shockwave splash does not harm you.')
     expect(markup).toContain(`aria-label="Remove ${rune} rune"`)

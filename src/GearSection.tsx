@@ -157,22 +157,27 @@ function BombDamage({ name, damage, persistent = false, persistentDamage, splash
 }) {
   const match = /^(?:(\d+)d(\d+)|(\d+))\s+([a-z]+)$/i.exec(damage)
   if (!match) return <>{damage.replace(' ', persistent ? ' persistent ' : ' ')}</>
+  const hasSplash = !persistent && splash !== undefined && !!splashType
+  const sameType = hasSplash && splashType.toLowerCase() === match[4].toLowerCase()
+  const persistentComponent = persistentDamage ? parseWeaponDamage(persistentDamage.replace(' ', ' persistent '), match[4]) : undefined
   const components = [
-    ...(!persistent && splash !== undefined && splashType ? [{ dice: 0, sides: 0, bonus: splash, type: formatDamageTypes(splashType) }] : []),
-    ...(persistentDamage ? [parseWeaponDamage(persistentDamage.replace(' ', ' persistent '), match[4])].filter(item => item !== undefined) : []),
+    ...(hasSplash && !sameType ? [{ dice: 0, sides: 0, bonus: splash, type: formatDamageTypes(splashType) }] : []),
+    ...(persistentComponent ? [persistentComponent] : []),
+    ...(hasSplash ? [{ dice: 0, sides: 0, bonus: splash, type: formatDamageTypes(`${splashType} splash`) }] : []),
   ]
   const formula = [persistent ? damage.replace(' ', ' persistent ') : damage,
     ...(!persistent && splash !== undefined && splashType ? [`${splash} ${splashType} splash`] : []),
     ...(persistentDamage ? [persistentDamage.replace(' ', ' persistent ')] : [])].map(formatDamageTypes).join(' + ')
   return <DamageRoll name={name} toggleResult preserveDamage resultOnButton buttonText={formula}
     damage={{ label: persistent ? 'Persistent damage' : 'Damage', dice: Number(match[1] ?? 0), sides: Number(match[2] ?? 0),
-      bonus: Number(match[3] ?? 0), type: formatDamageTypes(persistent ? `persistent ${match[4]}` : match[4]),
-      components, combineComponents: true }} />
+      bonus: Number(match[3] ?? 0) + (sameType ? splash : 0),
+      type: formatDamageTypes(persistent ? `persistent ${match[4]}` : match[4]), components, combineComponents: true,
+      targetComponents: hasSplash ? 1 + Number(!sameType) + Number(!!persistentComponent) : undefined }} />
 }
 
 function formatDamageTypes(value: string) {
   const physical: Record<string, string> = { b: 'Bludgeoning', p: 'Piercing', s: 'Slashing' }
-  return value.replace(/\b(?:b|p|s|bludgeoning|piercing|slashing|acid|bleed|cold|electricity|fire|force|mental|poison|sonic|spirit|vitality|void|positive|negative|precision|persistent)\b/gi,
+  return value.replace(/\b(?:b|p|s|bludgeoning|piercing|slashing|acid|bleed|cold|electricity|fire|force|mental|poison|sonic|spirit|vitality|void|positive|negative|precision|persistent|splash)\b/gi,
     type => physical[type.toLowerCase()] ?? type[0].toUpperCase() + type.slice(1).toLowerCase())
 }
 
@@ -180,14 +185,15 @@ function parseWeaponDamage(value: string, baseType: string) {
   const match = /^(?:(\d+)d(\d+)([+-]\d+)?|([+-]?\d+))(?:\s+(.+))?$/i.exec(value)
   if (!match) return undefined
   const suffix = match[5] ?? baseType
-  const type = formatDamageTypes((suffix.startsWith('(') ? `${baseType} ${suffix}` : suffix).replace(/\s+splash$/i, ''))
+  const type = formatDamageTypes(suffix.startsWith('(') ? `${baseType} ${suffix}` : suffix)
   return { dice: Number(match[1] ?? 0), sides: Number(match[2] ?? 0), bonus: Number(match[3] ?? match[4] ?? 0), type }
 }
 
 function WeaponDamage({ name, value, minimum, extras }: {
   name: string; value: string; minimum?: number; extras: { source: string; value: string; note?: string }[]
 }) {
-  const formula = [value, ...extras.map(extra => extra.value)].map(formatDamageTypes).join(' + ')
+  const formula = [value, ...extras.map(extra => extra.value)]
+    .map(item => formatDamageTypes(item).replace(/\s*\(conditional\)/ig, '')).join(' + ')
   const primary = parseWeaponDamage(value, '')
   if (!primary || !primary.dice) return <>{formula}</>
   const unrolled: string[] = []
@@ -195,6 +201,7 @@ function WeaponDamage({ name, value, minimum, extras }: {
     const component = parseWeaponDamage(extra.value, primary.type)
     if (!component) { unrolled.push(formatDamageTypes(extra.value)); return [] }
     if (/^precision$/i.test(component.type)) component.type = `${primary.type} (precision)`
+    const displayType = component.type.replace(/\s*\(conditional\)/ig, '')
     const conditional = extra.source === 'Gravity Weapon' || /conditional|critical hit|vs\.|only\)/i.test(component.type)
       || (extra.source !== 'Serrating' && /^(?:only\b|applies (?:only|when|while)\b|against\b)/i.test(extra.note ?? ''))
     if (conditional && !/conditional|critical hit|vs\.|only\)/i.test(component.type))
@@ -203,7 +210,7 @@ function WeaponDamage({ name, value, minimum, extras }: {
     if (extra.source === 'Boost') component.type += ' (Boost)'
     if (!conditional && /\b(?:ignores|ignore)\s+(?:\w+\s+)?resistance\b/i.test(extra.note ?? ''))
       component.type += ` (${extra.source})`
-    return [component]
+    return [{ ...component, displayType }]
   })
   return <span onClick={event => event.stopPropagation()}><DamageRoll name={name} toggleResult preserveDamage resultOnButton buttonText={formula}
     damage={{ label: 'Damage', ...primary, minimum, components, combineComponents: true, unrolled }} /></span>
@@ -2002,8 +2009,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           <div><small>{bomb.attack && <>Ranged ({bomb.attack.range} feet): Attack <WeaponAttackBonuses label={`${name} attack`} attack={bomb.attack} /></>}
             {bomb.damage && <>{bomb.attack && ', '}Damage{' '}
               <BombDamage name={name} damage={bomb.damage} splash={bomb.splash} splashType={bomb.type} persistentDamage={bomb.persistent} /></>}
-            {bomb.splash !== undefined && <>{bomb.attack || bomb.damage ? ', ' : ''}{bomb.splash} {bomb.type} splash</>}
-            {bomb.calculated && <SourceNote source="Calculated Splash" note="Uses the higher of the normal splash damage and your Intelligence modifier." />}
+            {bomb.splash !== undefined && !bomb.damage && <>{bomb.attack ? ', ' : ''}{bomb.splash} {bomb.type} splash
+              {bomb.calculated && <SourceNote source="Calculated Splash" note="Uses the higher of the normal splash damage and your Intelligence modifier." />}</>}
             {bomb.persistent && !bomb.damage && <>, Persistent damage <BombDamage name={name} damage={bomb.persistent} persistent /></>}
           </small>
           {bomb.attack && <WeaponTraits attack={bomb.attack} entries={entries} />}
