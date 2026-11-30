@@ -1764,3 +1764,8 @@ it('rolls Junkify and Scrap Spray damage with heightening', () => {
   expect(spellDamage('Junkify', 5)).toMatchObject([{ dice: 3, sides: 8 }])
   expect(spellDamage('Scrap Spray', 3)).toMatchObject([{ dice: 4, sides: 6 }])
 })
+
+it('rolls Qi Blast damage by action count with heightening', () => {
+  expect(spellDamage('Qi Blast', 3).map(damage => damage.dice)).toEqual([2, 3, 4])
+  expect(spellDamage('Qi Blast', 5).map(damage => damage.dice)).toEqual([4, 7, 8])
+})

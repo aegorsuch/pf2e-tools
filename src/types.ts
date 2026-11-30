@@ -482,6 +482,7 @@ export interface Character {
   creatureAllyActive?: boolean
   shirrenCreatureAllyActive?: boolean
   lashuntaCreatureAlly?: 'Shotalashu' | 'Squox'
+  monkPaths?: string[]
   lashuntaCreatureAllyChoice?: 'Shotalashu' | 'Squox'
   holoRogerActive?: boolean
   summonedFiend?: import('./summonedFiends.ts').SummonedFiend

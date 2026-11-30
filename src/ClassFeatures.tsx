@@ -1,5 +1,5 @@
 import { Info } from './Info'
-import { activeFeatsNamed, barbarianInstinct, byName, canBeOsteoArmament, canBeVerdantWeapon, ownedWeapons, weaponEquipped, blessedArmamentRuneOptions, blessedArmamentTargets, championBlessings, classFeatures, precisionEdgeDamageDice, runeBaseName, runeName, selectedSubclass, solarWeaponTraitBudget, solarWeaponTraits, SOLAR_WEAPON_TRAITS, weaponRuneApplies, type SectionProps } from './builder'
+import { activeFeatsNamed, monkPathOptions, barbarianInstinct, byName, canBeOsteoArmament, canBeVerdantWeapon, ownedWeapons, weaponEquipped, blessedArmamentRuneOptions, blessedArmamentTargets, championBlessings, classFeatures, precisionEdgeDamageDice, runeBaseName, runeName, selectedSubclass, solarWeaponTraitBudget, solarWeaponTraits, SOLAR_WEAPON_TRAITS, weaponRuneApplies, type SectionProps } from './builder'
 import type { OwnedWeapon } from './types'
 import { HANDWRAPS } from './supplemental'
 import { SearchableSelect } from './SearchableSelect'
@@ -105,6 +105,19 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
       {!imported && <p>Class feature data is still loading.</p>}
       <MechanicFeatures c={c} save={save} />
       <WitchwarperFeatures c={c} save={save} />
+      {c.className === 'Monk' && c.systems.includes('pf2e') && [7, 11, 15].map((level, index) => c.level >= level && <label key={level}>
+        {['Path to Perfection', 'Second Path to Perfection', 'Third Path to Perfection'][index]}{' '}
+        <select aria-label={['Path to Perfection', 'Second Path to Perfection', 'Third Path to Perfection'][index]}
+          value={c.monkPaths?.[index] ?? ''} onChange={event => {
+            const next = [...(c.monkPaths ?? [])]
+            next[index] = event.target.value
+            const valid = (value: string | undefined, slot: number) => !!value && monkPathOptions({ ...c, monkPaths: next }, slot).includes(value)
+            save({ monkPaths: next.map((value, slot) => valid(value, slot) ? value : '') })
+          }}>
+          <option value="">* Choose save</option>
+          {monkPathOptions(c, index).map(name => <option key={name}>{name}</option>)}
+        </select>
+      </label>)}
       {(c.className === 'Solarian' || activeFeatsNamed(c, 'Solarian Dedication').length > 0) && <div className="col" aria-label="Solarian manifestations">
         <label>Attunement{' '}
           <select aria-label="Solarian attunement" value={c.solarianAttunement ?? 'Graviton'}

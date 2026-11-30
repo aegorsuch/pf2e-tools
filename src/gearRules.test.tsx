@@ -474,6 +474,21 @@ it('gives Throwing rune a range based on hands without reducing an existing rang
   }
 })
 
+it('adds a Fire Talon Strike only in Rain of Embers Stance', () => {
+  const c: Character = { ...base, feats: [{ name: 'Rain of Embers Stance', type: 'Class Feat', level: 1 }], activeStance: 'Rain of Embers Stance' }
+  expect(ownedWeapons(c, []).some(weapon => weapon.name === 'Fire Talon')).toBe(true)
+  expect(ownedWeapons({ ...c, activeStance: undefined }, []).some(weapon => weapon.name === 'Fire Talon')).toBe(false)
+})
+
+it('gives finesse Monk melee weapons Thrown 10 ft. only in Whirling Blade Stance', () => {
+  const kama = content('weapon', 'Test kama', { weapon_type: 'Melee', weapon_category: 'Martial', hands: 1, damage: '1d6 slashing' }, 0, ['Monk', 'Finesse'])
+  const club = content('weapon', 'Test club', { weapon_type: 'Melee', weapon_category: 'Simple', hands: 1, damage: '1d6 bludgeoning' }, 0, ['Monk'])
+  const c: Character = { ...base, level: 14, feats: [{ name: 'Whirling Blade Stance', type: 'Class Feat', level: 14 }], activeStance: 'Whirling Blade Stance' }
+  expect(weaponAttack(c, [kama], { ...main, name: kama.name }).thrownRange).toBe(10)
+  expect(weaponAttack(c, [club], { ...main, name: club.name }).thrownRange).toBeFalsy()
+  expect(weaponAttack({ ...c, activeStance: undefined }, [kama], { ...main, name: kama.name }).thrownRange).toBeFalsy()
+})
+
 it.each([
   ['Rocket Fist', 30, 'Tethered'], ['Rocket Fist (Commercial)', 30, 'Tethered'],
   ['Rocket Fist (Tactical)', 30, 'Tethered (Free Action)'], ['Rocket Fist (Advanced)', 60, 'Tethered (Free Action)'],

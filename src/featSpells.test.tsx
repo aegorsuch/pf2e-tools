@@ -3354,3 +3354,13 @@ it('grants Witch patron hex cantrip, Cackle and chosen lesson hexes as focus spe
   expect(featSpellOptions(c, all, c.feats[1])?.map(spell => spell.name)).toEqual(['Veil of Dreams'])
   expect(featSpellOptions(c, all, c.feats[2])?.map(spell => spell.name)).toEqual(['Personal Blizzard'])
 })
+
+it('does not offer a Qi spell already chosen on another Qi feat', () => {
+  const spells = [{ ...entry('Qi Blast', 'spell', {}, ['Focus', 'Monk']), level: 3 },
+    { ...entry('Shrink the Span', 'spell', {}, ['Focus', 'Monk']), level: 3 }]
+  const first = taken('Advanced Qi Spells', 6, 'Qi Blast')
+  const second = taken('Advanced Qi Spells', 8)
+  const c = { ...base, level: 8, feats: [first, second] }
+  expect(featSpellOptions(c, spells, second)?.map(spell => spell.name)).toEqual(['Shrink the Span'])
+  expect(featSpellOptions(c, spells, first)?.map(spell => spell.name)).toEqual(['Qi Blast', 'Shrink the Span'])
+})

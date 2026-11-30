@@ -825,6 +825,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
             ? RUNESMITH_RUNES.find(rune => rune.name === selection?.choice) : undefined
           const showAcidicSpitRoll = c.systems.includes('sf2e') && currentEntry?.name === 'Acidic Spit'
             && !!activeFeatsNamed(c, currentEntry.name).length
+          const showDisruptQiRoll = c.systems.includes('pf2e') && currentEntry?.name === 'Disrupt Qi'
           const showTenthLifeRoll = c.systems.includes('sf2e') && currentEntry?.name === 'Tenth Life'
             && !!activeFeatsNamed(c, currentEntry.name).length
           const solarDamage = c.systems.includes('sf2e') && currentEntry
@@ -1001,7 +1002,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                     access={descriptionEntry ? featAccess(c, descriptionEntry) : access}
                     grantSource={arcanaChoiceEntry ? CLASS_FEAT_GRANTS[selection!.name] === 'Cleric' ? undefined : selection?.name : grantSource}
                     deferDetails={!!onSearch}
-                    buttonActions={training?.actions} hideButtonActions={!!solarDamage || showFeatActionControls || showWrathRoll || showTreehealerRoll || showBattlePrayerRoll || showPiercingDoom || showAcidicSpitRoll || showTenthLifeRoll || showInscribedBlast || showCoreCannon || showAlterationArray || showNaniteWave || showCorrosiveArray || !!selection && current === 'Whirling Throw' && c.systems.includes('pf2e') && featTakenLevel(selection) <= c.level}
+                    buttonActions={training?.actions} hideButtonActions={!!solarDamage || showFeatActionControls || showWrathRoll || showTreehealerRoll || showBattlePrayerRoll || showPiercingDoom || showAcidicSpitRoll || showTenthLifeRoll || showDisruptQiRoll || showInscribedBlast || showCoreCannon || showAlterationArray || showNaniteWave || showCorrosiveArray || !!selection && current === 'Whirling Throw' && c.systems.includes('pf2e') && featTakenLevel(selection) <= c.level}
                     descriptionNote={selection?.name === 'Elemental Wrath' ? 'House rule: grants Caustic Blast with its normal acid damage; no damage type selection.'
                       : selection?.choice && DOMAIN_FEATS.includes(selection.name)
                         ? domainSpellDescription(c, entries, selection.name, selection.choice)
@@ -1060,6 +1061,8 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                     damage={{ label: 'Damage', dice: 3 + Math.max(0, Math.floor((c.level - 12) / 4)), sides: 6, type: 'acid' }} />}
                   {showAcidicSpitRoll && <DamageRoll name="Acidic Spit" actions="Two Actions" toggleResult
                     damage={{ label: 'Damage', dice: c.level >= 16 ? 11 : 8, sides: 6, type: 'acid' }} />}
+                  {showDisruptQiRoll && <DamageRoll name="Disrupt Qi" actions="Two Actions" toggleResult
+                    damage={{ label: 'Persistent damage', dice: c.level >= 18 ? 3 : 2, sides: 6, type: 'persistent void' }} />}
                   {showTenthLifeRoll && <DamageRoll name="Tenth Life" actions="Reaction" toggleResult
                     damage={{ label: 'Healing', dice: 6, sides: 8, bonus: Math.floor(c.level / 2), type: 'HP' }} />}
                   {solarDamage === 'Black Hole' && <DamageRoll name="Black Hole" actions="Two Actions" toggleResult

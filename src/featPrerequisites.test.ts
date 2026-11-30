@@ -54,6 +54,13 @@ it('checks Dragon Prince against each Dragon Spit variant and its prerequisite',
   expect(featPrerequisiteChecker(c, data)(prince).missing).toContain('Dragon Spit')
 })
 
+it('treats the legacy Ki Spells prerequisite as Qi Spells', () => {
+  const qi = entry('feat', 'Qi Spells')
+  const c = { ...base, feats: [selected('Qi Spells')] }
+  expect(check('ki spells', c, [qi])).toEqual({ missing: [], manual: [] })
+  expect(check('ki spells', base, [qi]).missing).toEqual(['ki spells'])
+})
+
 it('uses the official Impressive Healing Mines prerequisite without rechecking Healing Mines', () => {
   const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(starfinderSnapshot)
   const entries = hits.filter(hit => ['Healing Mines', 'Impressive Healing Mines'].includes(String(hit._source?.name)))

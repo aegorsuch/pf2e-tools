@@ -273,6 +273,8 @@ export function witchLessonOptions(c: Character, entries: ContentEntry[], feat: 
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 
+const QI_SPELL_FEATS: Record<string, number> = { 'Qi Spells': 1, 'Advanced Qi Spells': 3 }
+
 export function featSpellOptions(c: Character, entries: ContentEntry[], feat: Character['feats'][number]) {
   if (['Fiendish Magic', 'Celestial Magic', 'Summon Nephilim Kin'].includes(feat.name)) return undefined
   if (feat.name === 'Magitech Nanites' && c.systems.includes('sf2e')) {
@@ -447,10 +449,12 @@ export function featSpellOptions(c: Character, entries: ContentEntry[], feat: Ch
   }
   const entry = featSource(c, entries, feat.name)
   const rule = entry?.spellGrants?.find(grant => grant.choice)
-  if (!rule && feat.name !== 'Qi Spells') return undefined
+  const qi = QI_SPELL_FEATS[feat.name]
+  if (!rule && !qi) return undefined
   return spellIndex(entries).spells.filter(spell => spell.kind === 'spell' && !spell.deleted && spell.systems.some(system => c.systems.includes(system))
-    && (feat.name === 'Qi Spells'
-      ? spell.level === 1 && spell.traits.includes('Focus') && spell.traits.includes('Monk')
+    && (qi
+      ? spell.level === qi && spell.traits.includes('Focus') && spell.traits.includes('Monk')
+        && !c.feats.some(other => other !== feat && QI_SPELL_FEATS[other.name] && other.choice === spell.name)
       : rule?.choice === 'cantrip'
         ? spell.traits.some(trait => trait.toLowerCase() === 'cantrip')
           && typeof rule.tradition === 'string' && String(spell.data.tradition).toLowerCase().split(/,\s*/).includes(rule.tradition.toLowerCase())
@@ -1177,7 +1181,7 @@ function computeGrantedFeatSpells(c: Character, entries: ContentEntry[], consoli
         rank: Math.ceil(c.level / 2), usageKey: JSON.stringify([selection, feat.name, 'lesson', spell.name.toLowerCase()]) })
       continue
     }
-    if (feat.name === 'Qi Spells' && feat.choice && options?.some(spell => spell.name === feat.choice)) {
+    if (QI_SPELL_FEATS[feat.name] && feat.choice && options?.some(spell => spell.name === feat.choice)) {
       const entry = options.find(spell => spell.name === feat.choice)
       if (entry) out.push({ entry, source: feat.name, rule: { kind: 'focus', spells: [entry.name], heightened: true },
         rank: Math.ceil(c.level / 2), usageKey: JSON.stringify([selection, feat.name, 'qi']) })

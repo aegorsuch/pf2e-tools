@@ -2,7 +2,7 @@ import { parseClericSpells, parseDeityAbout, parseFeatLanguages } from './aonQue
 import { mapAonHit } from './aon'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import * as featChoices from './featChoices'
-import { ancestralSkills, movementSpeeds, armorRanks, weaponRanks, featChoiceOptions, enhancedSensesChoice, armorSpecialization, autoClassSkills, automaticFeatGrants, bulkLimits, classLabel, characterAncestryLabel, characterSummary, subclassOptions, subclassSkillChoice, subclassSkillGrants, selectedSubclass, investigatorSkillfulLessonSkills, availableOrders, featLores, trainedFeatLores, senses, additionalSkillCount, ancestryLabel, armorClass, boostSlots, cannyAcumenOptions, classFeatures, classSkills, computeAbilities, baseItems, eligibleFeats, featPrerequisiteChecker, isMagicItem, isVersatileHeritage, heritagesFor, languageAllowance, languageGroups, maxHp, normalizeConditionalSkillChoices, orphanedArchetypeFeats, focusSpells, orderMagicOptions, propertyRunes, resistances, savingThrowBreakdown, starfinderArmorPenalties, automaticSpecificArmorUpgrades, untrainedSkillProficiency, unslottedFeats, speed, initiativeBonus, perceptionCircumstance, plannedSlots, ranksAt, skillRankBudget, weaponAttack, weaponHands, activeFeatsNamed, precisionEdgeDamageDice, enlargedChassisSize, giantWeaponClumsy, giantClumsySource, unconventionalWeaponChoice, weaponAccessSources, spellRemovalChange, syncClassArchetypeDedication, warriorLegendWeakness, parryValue, temporaryHpGrant } from './builder'
+import { ancestralSkills, monkPathRanks, movementSpeeds, armorRanks, weaponRanks, featChoiceOptions, enhancedSensesChoice, armorSpecialization, autoClassSkills, automaticFeatGrants, bulkLimits, classLabel, characterAncestryLabel, characterSummary, subclassOptions, subclassSkillChoice, subclassSkillGrants, selectedSubclass, investigatorSkillfulLessonSkills, availableOrders, featLores, trainedFeatLores, senses, additionalSkillCount, ancestryLabel, armorClass, boostSlots, cannyAcumenOptions, classFeatures, classSkills, computeAbilities, baseItems, eligibleFeats, featPrerequisiteChecker, isMagicItem, isVersatileHeritage, heritagesFor, languageAllowance, languageGroups, maxHp, normalizeConditionalSkillChoices, orphanedArchetypeFeats, focusSpells, orderMagicOptions, propertyRunes, resistances, savingThrowBreakdown, starfinderArmorPenalties, automaticSpecificArmorUpgrades, untrainedSkillProficiency, unslottedFeats, speed, initiativeBonus, perceptionCircumstance, plannedSlots, ranksAt, skillRankBudget, weaponAttack, weaponHands, activeFeatsNamed, precisionEdgeDamageDice, enlargedChassisSize, giantWeaponClumsy, giantClumsySource, unconventionalWeaponChoice, weaponAccessSources, spellRemovalChange, syncClassArchetypeDedication, warriorLegendWeakness, parryValue, temporaryHpGrant } from './builder'
 import { getSettings, updateSettings } from './settings'
 import { characterHeritages } from './heritages'
 import { automaticFeatChoiceKey, coreAttunementOptions, grantedFeatSpells } from './featSpells'
@@ -763,6 +763,11 @@ it('applies persistent Lizardfolk and Necromancer feat benefits to defenses, sen
   ]))
   expect(savingThrowBreakdown(c, [], 'Fortitude').notes).toContain(
     'Parthenogenic Hatchling +1 circumstance against diseases; a success becomes a critical success. If another ability would improve the save this way, a critical failure becomes a failure instead.')
+})
+
+it.each(['Sense Ki', 'Sense Qi'])('grants imprecise lifesense from %s', name => {
+  const c: Character = { ...base, level: 12, className: 'Monk', feats: [{ name, type: 'Class Feat', level: 12 }] }
+  expect(senses(c, []).some(sense => sense.value === 'Lifesense (imprecise) 30 feet')).toBe(true)
 })
 
 it('reports active fast healing separately from resistances and preserves its conditions', () => {
@@ -2049,6 +2054,19 @@ describe('official passive feat mechanics', () => {
     expect(movementSpeeds(c, [])).toContainEqual({ name: 'Fly', feet: 30, source: 'Stormwind Flight' })
     expect(movementSpeeds({ ...c, activeSpells: [] }, [])).toHaveLength(1)
     expect(movementSpeeds({ ...c, spells: [] }, [])).toHaveLength(1)
+  })
+
+  it('applies Monk paths to perfection by level and rejects invalid picks', () => {
+    const c: Character = { ...base, className: 'Monk', level: 15, monkPaths: ['Reflex', 'Will', 'Reflex'] }
+    expect(monkPathRanks(c)).toEqual({ Reflex: 4, Will: 3 })
+    expect(monkPathRanks({ ...c, level: 10 })).toEqual({ Reflex: 3 })
+    expect(monkPathRanks({ ...c, monkPaths: ['Reflex', 'Reflex', 'Will'] })).toEqual({ Reflex: 3 })
+  })
+
+  it('grants a Wind Jump fly Speed equal to land Speed only while active', () => {
+    const c: Character = { ...base, level: 10, spells: [{ name: 'Wind Jump', rank: 5, cantrip: false }], activeSpells: ['Wind Jump'] }
+    expect(movementSpeeds(c, []).find(speed => speed.name === 'Fly')?.source).toBe('Wind Jump')
+    expect(movementSpeeds({ ...c, activeSpells: [] }, []).some(speed => speed.name === 'Fly')).toBe(false)
   })
 
   it.each([

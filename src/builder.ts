@@ -19,7 +19,7 @@ import { expansiveArrayChoices } from './mechanicTurret'
 import { DRONE_CUSTOMIZATIONS, droneCustomizations } from './drone'
 import { createFeatPrerequisiteChecker, featPrerequisiteSources, type PrerequisiteFacts } from './featPrerequisites'
 import { RUNESMITH_RUNES } from './runesmithRunes'
-import { TENGU_BITE, TENGU_DOGFANG_BITE, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, ANIMAL_FEATURES, ARMOR_GAUNTLETS, ATTACHED_WEAPONS, CAIRN_FIST, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, CLAN_PISTOL, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_GRADES, IRON_FIST, FIRST_WORLD_ARMAMENTS, AUTOMATON_CLAW, AUTOMATON_PINCER, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, ENERGY_BLAST, SKYFIRE_WING, ORC_TUSKS, OVERSIZED_THROW, SHIELD_BASH, SPARK_FIST, SUPPLEMENTAL_WEAPONS, UNTAMED_CLAWS, UNTAMED_JAWS } from './supplemental'
+import { TENGU_BITE, TENGU_DOGFANG_BITE, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, ANIMAL_FEATURES, ARMOR_GAUNTLETS, ATTACHED_WEAPONS, CAIRN_FIST, FIRE_TALON, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, CLAN_PISTOL, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_GRADES, IRON_FIST, FIRST_WORLD_ARMAMENTS, AUTOMATON_CLAW, AUTOMATON_PINCER, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, ENERGY_BLAST, SKYFIRE_WING, ORC_TUSKS, OVERSIZED_THROW, SHIELD_BASH, SPARK_FIST, SUPPLEMENTAL_WEAPONS, UNTAMED_CLAWS, UNTAMED_JAWS } from './supplemental'
 import { warmaskSource, WARMASK_SOURCES } from './warmask'
 import { armorModifications, armorOverdriveActive, inventorArmorResistances } from './inventorArmor'
 import { isAncestralEmbrace, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isLibraryRobes, isNamedArmor, isScaleOfIgroonShield, isSlithermawBane, libraryRobesRank, makeNamedArmorEntries, makeNamedShieldEntry, namedArmorEnhancements, namedArmorRuneLimit, scaleAncestralEmbrace, scaleInheritorPlate, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS } from './namedArmor'
@@ -3786,6 +3786,26 @@ export function featureRanks(features: ContentEntry[]) {
 
 // ---------- Skills & proficiencies ----------
 
+export const PATH_SAVES = ['Fortitude', 'Reflex', 'Will']
+export function monkPathOptions(c: Character, index: number) {
+  const picks = c.monkPaths ?? []
+  if (index === 1) return PATH_SAVES.filter(save => save !== picks[0])
+  if (index === 2) return PATH_SAVES.filter(save => save === picks[0] || save === picks[1])
+  return PATH_SAVES
+}
+export function monkPathRanks(c: Character) {
+  const ranks: Record<string, number> = {}
+  if (c.className !== 'Monk' || !c.systems.includes('pf2e')) return ranks
+  const picks = c.monkPaths ?? []
+  ;[7, 11].forEach((level, index) => {
+    const pick = picks[index]
+    if (pick && c.level >= level && monkPathOptions(c, index).includes(pick)) ranks[pick] = 3
+  })
+  const third = picks[2]
+  if (third && c.level >= 15 && monkPathOptions(c, 2).includes(third)) ranks[third] = 4
+  return ranks
+}
+
 export const CANNY_STATS = ['Fortitude', 'Perception', 'Reflex', 'Will']
 export function cannyAcumenOptions(c: Character, entries: ContentEntry[]) {
   const ranks = ranksAt({ ...c, feats: c.feats.filter((feat) => feat.name !== 'Canny Acumen') }, entries)
@@ -4252,6 +4272,7 @@ export function movementSpeeds(c: Character, entries: ContentEntry[], options: M
     ...(features.includes('Wings') ? [atLandSpeed('Fly', 'Animal Feature')] : []),
     ...(isSpellActive(c, entries, 'Stormwind Flight') ? [atLandSpeed('Fly', 'Stormwind Flight')] : []),
     ...(isSpellActive(c, entries, 'Fly') ? [{ ...atLandSpeed('Fly', 'Fly'), feet: Math.max(20, land) }] : []),
+    ...(isSpellActive(c, entries, 'Wind Jump') ? [atLandSpeed('Fly', 'Wind Jump')] : []),
     ...(isSpellActive(c, entries, 'Skyfire Wings') ? [{ ...atLandSpeed('Fly', 'Skyfire Wings'), feet: Math.max(20, land) }] : []),
     ...(activeUntamedShiftEffects(c, entries).includes('Wings') ? [fixed('Fly', 30, 'Untamed Shift')] : [])]
   if (c.systems.includes('sf2e') && c.ancestry === 'Ijtikri') {
@@ -5849,6 +5870,7 @@ export function senses(c: Character, entries: ContentEntry[]) {
     if (darkvision >= 0) out.splice(darkvision, 1)
     addVision('Greater Darkvision', 'Stalking Feline Mask')
   }
+  if (['Sense Ki', 'Sense Qi'].some(name => activeFeatsNamed(c, name).length)) addVision('Lifesense (imprecise) 30 feet', 'Sense Ki')
   if (activeFeatsNamed(c, 'Necromantic Lifesense').length) addVision('Lifesense (imprecise) 30 feet', 'Necromantic Lifesense')
   if (c.systems.includes('sf2e') && activeFeatsNamed(c, 'Electromagnetic Whiskers').length) {
     addVision('Electromagnetic sense (imprecise) 15 feet', 'Electromagnetic Whiskers')
@@ -6318,6 +6340,7 @@ function baseRanks(c: Character, entries: ContentEntry[], beforeLevel = 99) {
   ranks.Reflex = rankFromText(klass?.data.reflex_proficiency)
   ranks.Will = rankFromText(klass?.data.will_proficiency)
   for (const [stat, rank] of Object.entries(featureRanks(classFeatures(entries, c)))) ranks[stat] = Math.max(ranks[stat] ?? 0, rank)
+  for (const [stat, rank] of Object.entries(monkPathRanks(c))) ranks[stat] = Math.max(ranks[stat] ?? 0, rank)
   const canny = c.feats.find((f) => f.name === 'Canny Acumen')?.choice
   if (canny && CANNY_STATS.includes(canny)) ranks[canny] = Math.max(ranks[canny] ?? 0, c.level >= 17 ? 3 : 2)
   return ranks
@@ -7538,7 +7561,7 @@ export const armorClass = (c: Character, entries: ContentEntry[]) => armorClassB
 const DWARF_CLAN_PISTOL_ID = 'granted-weapon:dwarf:clan-pistol'
 const DWARF_CLAN_DAGGER_ID = 'granted-weapon:dwarf:clan-dagger'
 
-const iruxiAttackIds = new Set([IRUXI_CLAWS.id, IRUXI_FANGS.id, IRUXI_TAIL.id, AUTOMATON_CLAW.id, AUTOMATON_PINCER.id, ...FIRST_WORLD_ARMAMENTS.map(entry => entry.id), ENERGY_BLAST.id, SKYFIRE_WING.id, TENGU_BITE.id, TENGU_DOGFANG_BITE.id])
+const iruxiAttackIds = new Set([IRUXI_CLAWS.id, IRUXI_FANGS.id, IRUXI_TAIL.id, AUTOMATON_CLAW.id, AUTOMATON_PINCER.id, ...FIRST_WORLD_ARMAMENTS.map(entry => entry.id), ENERGY_BLAST.id, SKYFIRE_WING.id, FIRE_TALON.id, TENGU_BITE.id, TENGU_DOGFANG_BITE.id])
 const nephilimAttackBase: ContentEntry = { ...FIST, systems: ['pf2e'],
   description: 'Bestial Manifestation grants this unarmed attack.',
   data: { ...FIST.data, url: 'https://2e.aonprd.com/Feats.aspx?ID=4548' } }
@@ -8193,6 +8216,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
   const fadrimAttacks = c.systems.includes('pf2e') ? activeFeatsNamed(c, 'First World Armaments').flatMap(feat =>
     FIRST_WORLD_ARMAMENTS.filter(entry => entry.name === feat.choice)) : []
   const skyfireWings = c.systems.includes('sf2e') && isSpellActive(c, entries, 'Skyfire Wings') ? [SKYFIRE_WING] : []
+  const fireTalons = c.systems.includes('pf2e') && c.activeStance === 'Rain of Embers Stance' && activeFeatsNamed(c, 'Rain of Embers Stance').length ? [FIRE_TALON] : []
   const energyBlasts = c.systems.includes('pf2e') && c.coreCannonActive && activeFeatsNamed(c, 'Core Cannon').length ? [ENERGY_BLAST] : []
   const nephilimSelected = c.systems.includes('pf2e') ? activeFeatsNamed(c, 'Bestial Manifestation').flatMap(feat =>
     nephilimAttacks.filter(entry => entry.name === feat.choice)) : []
@@ -8221,6 +8245,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
     && (weapon.name !== SPARK_FIST.name || sparkAttacks.length > 0)
     && (weapon.id !== ENERGY_BLAST.id || energyBlasts.length > 0)
     && (weapon.id !== SKYFIRE_WING.id || skyfireWings.length > 0)
+    && (weapon.id !== FIRE_TALON.id || fireTalons.length > 0)
     && (!bestialWeapon(weapon.id) || bestialAttacks.some(attack => attack.id === weapon.id))
     && (!ysokiJaws.some(entry => entry.id === weapon.id) || nativeJaws.some(entry => entry.id === weapon.id))
     && (weapon.id !== shirrenJaws.id || shirrenAttacks.length > 0)
@@ -8240,7 +8265,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
       || [...selectedAttacks, ...untamedAttacks].some((entry) => entry.name === weapon.name)))
     .map((weapon) => weapon.id === 'sf2e:pahtra:claw' && weapon.name !== 'Claws' ? { ...weapon, name: 'Claws' }
       : weapon.id === GAUNTLET.id && gauntlet && weapon.name !== gauntlet.name ? { ...weapon, name: gauntlet.name } : weapon)
-  for (const entry of [...(ironFists ? [IRON_FIST] : []), ...(tusks ? [ORC_TUSKS] : []), ...iruxiAttacks, ...automatonAttacks, ...fadrimAttacks, ...energyBlasts, ...skyfireWings, ...nephilimSelected, ...tenguBite, ...nativeJaws, ...shirrenAttacks, ...ijtikriAttacks, ...lashingAttacks, ...naniteAttacks, ...brutalAttacks, ...predatoryAttacks, ...witchSelected, ...venomousJaws,
+  for (const entry of [...(ironFists ? [IRON_FIST] : []), ...(tusks ? [ORC_TUSKS] : []), ...iruxiAttacks, ...automatonAttacks, ...fadrimAttacks, ...energyBlasts, ...skyfireWings, ...fireTalons, ...nephilimSelected, ...tenguBite, ...nativeJaws, ...shirrenAttacks, ...ijtikriAttacks, ...lashingAttacks, ...naniteAttacks, ...brutalAttacks, ...predatoryAttacks, ...witchSelected, ...venomousJaws,
     ...(haftStriker ? [HAFT_STRIKER_WEAPON] : []), ...(oversizedThrow ? [OVERSIZED_THROW] : []),
     ...selectedAttacks, ...untamedAttacks, ...cairnAttacks, ...sparkAttacks, ...bestialAttacks, ...(gauntlet ? [{ id: GAUNTLET.id, name: gauntlet.name }] : [])]) {
     if (!available.some((weapon) => iruxiAttackIds.has(entry.id) || witchAttackIds.has(entry.id) || pahtraAttacks.some(attack => attack.id === entry.id)
@@ -10265,6 +10290,14 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     if (currentRange < minimum) entry = { ...entry,
       traits: [...entry.traits.filter(trait => !/^thrown\b/i.test(trait.trim())), `Thrown ${minimum} ft.`],
       data: { ...entry.data, thrown_range: minimum } }
+  }
+  if (entry && c.activeStance === 'Whirling Blade Stance' && activeFeatsNamed(c, 'Whirling Blade Stance').length
+    && !isRanged(entry) && ['monk', 'finesse'].every(required => entry!.traits.some(trait => trait.trim().toLowerCase() === required))) {
+    const currentRange = num(entry.data.thrown_range)
+      || Number(entry.traits.map(trait => /^thrown\s+(\d+)/i.exec(trait.trim())?.[1]).find(Boolean) ?? 0)
+    if (currentRange < 10) entry = { ...entry,
+      traits: [...entry.traits.filter(trait => !/^thrown\b/i.test(trait.trim())), 'Thrown 10 ft.'],
+      data: { ...entry.data, thrown_range: 10 } }
   }
   if (entry && getSettings().freeHandFinesse && weaponCategory(entry) !== 'Unarmed'
     && entry.traits.some(trait => /^free[- ]hand$/i.test(trait.trim()))

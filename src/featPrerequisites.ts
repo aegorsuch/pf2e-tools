@@ -314,7 +314,7 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
 
   const atom = (text: string, level: number, trail: Set<string>, inheritedRank?: string, survivalForCrafting = false): PrerequisiteCheck | undefined => {
     const facts = context.facts(level)
-    const name = key(text).replace(/\.$/, '')
+    const name = key(text).replace(/\.$/, '').replace(/\bki spells\b/, 'qi spells')
     if (name === 'you have no augmentations that count against your augmentation limit')
       return facts.augmentationLimitUsed === undefined ? manual(text) : resultFor(facts.augmentationLimitUsed === 0, text)
     if (name === 'able to create or control undead' || name === 'ability to create or control undead')
