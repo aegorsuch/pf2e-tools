@@ -724,9 +724,9 @@ function damageTitle(damage: Damage) {
   return `${damage.label}: ${damageFormula(damage)}${damage.additional ? `${damage.additional.label ? `; ${damage.additional.label}: ` : ' + '}${damage.additional.dice ? `${damage.additional.dice}d${damage.additional.sides}${damage.additional.bonus ? `+${damage.additional.bonus}` : ''}` : damage.additional.bonus ?? 0} ${damage.additional.type}` : ''}${damage.components?.map(component => ` + ${damageFormula({ label: '', ...component })}`).join('') ?? ''}${damage.note ? `; ${damage.note}` : ''}`
 }
 
-export function DamageRoll({ name, damage, actions, showLabel, disabled, onRoll, toggleResult = false, preserveDamage = false, showNote = false, buttonText, resultOnButton = false }: {
+export function DamageRoll({ name, damage, actions, showLabel, disabled, onRoll, toggleResult = false, preserveDamage = false, showNote = false, buttonText, buttonLabel, resultOnButton = false }: {
   name: string; damage: Damage; actions?: string; showLabel?: boolean; disabled?: boolean; onRoll?: () => void
-  toggleResult?: boolean; preserveDamage?: boolean; showNote?: boolean; buttonText?: string; resultOnButton?: boolean
+  toggleResult?: boolean; preserveDamage?: boolean; showNote?: boolean; buttonText?: string; buttonLabel?: string; resultOnButton?: boolean
 }) {
   const [result, setResult] = useState<DamageRollState>()
   const snapshot = hasDamageSnapshot(result)
@@ -747,7 +747,7 @@ export function DamageRoll({ name, damage, actions, showLabel, disabled, onRoll,
         setResult(preserveDamage ? { damage, result: rolled } : rolled)
       }}>
       {resultOnButton && result !== undefined
-        ? <span aria-live="polite"><DamageResultText damage={displayedDamage} separator=" + "
+        ? <span aria-live="polite">{buttonLabel ?? displayedDamage.label}<DamageResultText damage={displayedDamage} separator=" + "
           result={hasDamageSnapshot(result) ? result.result : result} />
           {!!displayedDamage.unrolled?.length && ` + ${displayedDamage.unrolled.join(' + ')}`}</span>
         : actions ? <><ActionIcon actions={actions} />{showLabel && <small>{damage.label}</small>}</> : buttonText ?? `${damage.label}: ${damageFormula(damage)}`}

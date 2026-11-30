@@ -478,7 +478,7 @@ it.each([
   for (const displayOnly of [false, true]) {
     const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} displayOnly={displayOnly} />)
     expect(markup).toContain('aria-label="Longsword attack +38: show breakdown"')
-    expect(markup).toContain(`</span>/+${38 - step}/+${38 - 2 * step}</span>`)
+    expect(markup).toContain(`Attack +38/+${38 - step}/+${38 - 2 * step}</button>`)
     expect(markup).not.toContain('aria-label="Flurry note"')
     if (grace && traits.includes('Agile')) expect(markup).toContain('0/-3/-6 (Agile Grace)')
   }

@@ -32,12 +32,25 @@ it('rolls weapon and rune damage together without opening the equipment card', a
     await act(async () => root.render(<WeaponList c={c} entries={[sword]} save={() => {}} />))
     const roll = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Longsword: Damage"]')!
     const formula = roll.textContent
-    expect(formula).toBe('1d8+1d4+2 Slashing + 1d6 Fire + 1d6 Persistent Bleed')
+    expect(formula).toBe('Melee Damage 1d8+1d4+2 Slashing + 1d6 Fire + 1d6 Persistent Bleed')
     const card = roll.closest('details')!
     card.open = false
     expect(card.open).toBe(false)
+    const attack = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Longsword attack"]')!
+    expect(attack.textContent).toBe('Melee Attack +2/-3/-8')
+    expect(attack.closest('small')?.querySelector('br')?.nextElementSibling?.contains(roll)).toBe(true)
+    await act(async () => attack.click())
+    expect(attack.textContent).toBe('Melee Attack 3/-2/-7 (d20 1)')
+    expect(card.open).toBe(false)
+    await act(async () => attack.click())
+    expect(attack.textContent).toBe('Melee Attack +2/-3/-8')
+    vi.mocked(Math.random).mockReturnValue(0.999)
+    await act(async () => attack.click())
+    expect(attack.textContent).toBe('Melee Attack 22/17/12 (d20 20)')
+    await act(async () => attack.click())
+    vi.mocked(Math.random).mockReturnValue(0)
     await act(async () => roll.click())
-    expect(roll.textContent?.trim()).toBe('4 Slashing + 1 Fire + 1 Persistent Bleed')
+    expect(roll.textContent?.trim()).toBe('Melee Damage 4 Slashing + 1 Fire + 1 Persistent Bleed')
     expect(roll.getAttribute('aria-label')).toBe('Hide Longsword: Damage result')
     expect(card.open).toBe(false)
     expect(container.querySelector('button[aria-label="Roll Longsword: Flaming"]')).toBeNull()
@@ -53,7 +66,7 @@ it('rolls weapon and rune damage together without opening the equipment card', a
     ], weapons: [{ ...c.weapons![0], runes: [] }], ...spellActiveChange(c, 'Gravity Weapon', true) }
     await act(async () => root.render(<WeaponList c={ranger} entries={[sword]} save={() => {}} />))
     await act(async () => roll.click())
-    expect(roll.textContent?.trim()).toBe('5 Slashing')
+    expect(roll.textContent?.trim()).toBe('Melee Damage 5 Slashing')
     await act(async () => roll.click())
     const torch: Character = { ...c, weapons: [{ ...c.weapons![0], striking: 3 }],
       feats: [{ name: 'Torch Goblin', type: 'Ancestry Feat', level: 1 }],
@@ -61,24 +74,24 @@ it('rolls weapon and rune damage together without opening the equipment card', a
     await act(async () => root.render(<WeaponList c={torch} entries={[sword]} save={() => {}} />))
     expect(roll.textContent).toContain('1d6+4 Fire')
     await act(async () => roll.click())
-    expect(roll.textContent?.trim()).toBe('7 Slashing + 5 Fire + 1 Persistent Bleed')
+    expect(roll.textContent?.trim()).toBe('Melee Damage 7 Slashing + 5 Fire + 1 Persistent Bleed')
     expect(roll.closest('small')?.querySelector('[aria-label="Torch Goblin note"]')).toBeTruthy()
     await act(async () => roll.click())
     const maul: ContentEntry = { ...sword, id: 'maul', name: 'Maul', data: { weapon_category: 'Martial', damage: '1d8 bludgeoning' } }
     const maulUser: Character = { ...c, weapons: [{ ...c.weapons![0], name: 'Maul', runes: ['Shockwave'] }] }
     await act(async () => root.render(<WeaponList c={maulUser} entries={[maul]} save={() => {}} />))
     const maulRoll = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Maul: Damage"]')!
-    expect(maulRoll.textContent).toBe('1d8+2 Bludgeoning + 1 Bludgeoning Splash')
+    expect(maulRoll.textContent).toBe('Melee Damage 1d8+2 Bludgeoning + 1 Bludgeoning Splash')
     await act(async () => maulRoll.click())
-    expect(maulRoll.textContent?.trim()).toBe('3 Bludgeoning + 1 Bludgeoning Splash')
+    expect(maulRoll.textContent?.trim()).toBe('Melee Damage 3 Bludgeoning + 1 Bludgeoning Splash')
     await act(async () => maulRoll.click())
     const elemental: Character = { ...torch, weapons: [{ ...torch.weapons![0],
       runes: ['Ashen (Greater)', 'Flaming (Greater)', 'Frost', 'Wounding'] }] }
     await act(async () => root.render(<WeaponList c={elemental} entries={[sword]} save={() => {}} />))
     const elementalRoll = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Longsword: Damage"]')!
-    expect(elementalRoll.textContent).toBe('4d8+2 Slashing + 1d6+4 Fire + 1d8 Persistent Fire + 1d6 Cold + 1d6 Persistent Bleed')
+    expect(elementalRoll.textContent).toBe('Melee Damage 4d8+2 Slashing + 1d6+4 Fire + 1d8 Persistent Fire + 1d6 Cold + 1d6 Persistent Bleed')
     await act(async () => elementalRoll.click())
-    expect(elementalRoll.textContent?.trim()).toBe('6 Slashing + 5 Fire + 1 Persistent Fire + 1 Cold + 1 Persistent Bleed')
+    expect(elementalRoll.textContent?.trim()).toBe('Melee Damage 6 Slashing + 5 Fire + 1 Persistent Fire + 1 Cold + 1 Persistent Bleed')
     await act(async () => elementalRoll.click())
     expect(elementalRoll.textContent).toContain('1d6+4 Fire + 1d8 Persistent Fire')
   } finally {
@@ -107,6 +120,13 @@ it('includes splash in target damage and also shows splash separately', async ()
   const root = createRoot(container)
   try {
     await act(async () => root.render(<WeaponList c={c} entries={entries} save={() => {}} displayOnly />))
+    const attack = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Fire Bomb attack"]')!
+    expect(attack.textContent).toBe('Ranged Attack +0/-5/-10 (20 feet)')
+    const damage = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Fire Bomb: Damage"]')!
+    expect(attack.closest('small')?.querySelector('br')?.nextElementSibling?.contains(damage)).toBe(true)
+    await act(async () => attack.click())
+    expect(attack.textContent).toBe('Ranged Attack 1/-4/-9 (d20 1) (20 feet)')
+    await act(async () => attack.click())
     for (const [name, label, expectedFormula, expected] of [
       ['Fire Bomb', 'Damage', '1d8+2 Fire (Target) + 1d4 Persistent Fire (Target) + 2 Fire (Splash)',
         '3 Fire (Target) + 1 Persistent Fire (Target) + 2 Fire Splash'],
@@ -117,9 +137,9 @@ it('includes splash in target damage and also shows splash separately', async ()
     ]) {
       const roll = container.querySelector<HTMLButtonElement>(`button[aria-label="Roll ${name}: ${label}"]`)!
       const formula = roll.textContent
-      expect(formula).toBe(expectedFormula)
+      expect(formula).toBe(`Ranged Damage ${expectedFormula}`)
       await act(async () => roll.click())
-      expect(roll.textContent).toContain(expected)
+      expect(roll.textContent).toBe(`Ranged Damage ${expected}`)
       expect(roll.textContent).toContain('1 Persistent Fire')
       expect(container.querySelector(`button[aria-label="Roll ${name}: Persistent damage"]`)).toBeNull()
       await act(async () => roll.click())
@@ -882,12 +902,13 @@ it('adds and scales bombs from the offense picker without duplicating inventory'
     expect(ghostDamage.closest('small')?.querySelector('[aria-label="Calculated Splash note"]')).toBeNull()
     const random = vi.spyOn(Math, 'random').mockReturnValue(0)
     await act(async () => ghostDamage.click())
-    expect(ghostDamage.textContent?.trim()).toBe('10 Vitality (Target) + 7 Vitality Splash')
+    expect(ghostDamage.textContent?.trim()).toBe('Ranged Damage 10 Vitality (Target) + 7 Vitality Splash')
     await act(async () => ghostDamage.click())
     random.mockRestore()
     c = { ...c, feats: [{ name: 'Far Lobber', type: 'Class Feat', level: 1 }] }
     await render()
-    expect(container.textContent).toContain('Ranged (30 feet)')
+    expect(container.querySelector<HTMLButtonElement>('button[aria-label="Roll Ghost Charge attack"]')?.textContent)
+      .toContain('(30 feet)')
     const cards = [...container.querySelectorAll('.gear-list > .gear-card')]
     const names = cards.map(card => card.querySelector('button[title="Remove"]')?.getAttribute('aria-label')?.replace(/^Remove /, ''))
     expect(names.indexOf("Alchemist's Fire")).toBeLessThan(names.indexOf('Club'))
