@@ -569,9 +569,11 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
       ? { source: 'Holo-Roger', value: 1 } : undefined
     const outwit = s.kind === 'skill' && /^(Deception|Intimidation|Stealth|Arcana|Crafting|Medicine|Nature|Occultism|Religion|Society)$|Lore$/.test(s.name)
       ? outwitSkillBonus(c, entries, rank) : 0
+    const outwitInTotal = !!outwit && ['Deception', 'Intimidation', 'Stealth'].includes(s.name)
     const circumstance = s.kind === 'perception' ? perceptionCircumstance(c)
       : s.kind === 'save' ? undefined
-        : [armorSkill, assistant, preferment, holoRoger].filter((bonus): bonus is { source: string; value: number } => !!bonus)
+        : [armorSkill, assistant, preferment, holoRoger, outwitInTotal ? { source: 'Outwit Edge', value: outwit } : undefined]
+          .filter((bonus): bonus is { source: string; value: number } => !!bonus)
           .sort((a, b) => b.value - a.value)[0]
     const clumsyPenalty = ability === 'dex' ? clumsy : 0
     const statusPenalty = Math.max(conditionPenalty(c, ability), clumsyPenalty)
@@ -622,9 +624,10 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
           {!!clumsyPenalty && <SourceNote source={`${giantClumsySource(c, entries)}: clumsy 1`}
             note={giantClumsySource(c, entries) === 'Enlarged Chassis' ? '-1 status penalty to Dexterity-based checks and DCs from the constant enlarge effect; status penalties do not stack.' : giantStatureSize(c, entries) ? '-1 status penalty to Dexterity-based checks and DCs until Rage ends; status penalties do not stack.'
               : '-1 status penalty to Dexterity-based checks and DCs while wielding the oversized weapon, even outside Rage; status penalties do not stack.'} />}
-          {!!outwit && <SourceNote source="Outwit Edge" inlineSource
-            note={`${conditionalTotal(outwit)} ${['Deception', 'Intimidation', 'Stealth'].includes(s.name)
-              ? 'against your hunted prey' : 'to Recall Knowledge about your hunted prey'} (+${outwit} circumstance; circumstance bonuses do not stack).`} />}
+          {!!outwit && <SourceNote source="Outwit Edge"
+            note={outwitInTotal
+              ? `+${outwit} circumstance against your hunted prey is included in the total; circumstance bonuses do not stack.`
+              : `${conditionalTotal(outwit)} to Recall Knowledge about your hunted prey (+${outwit} circumstance; circumstance bonuses do not stack).`} />}
           {s.kind !== 'save' && !!activeFeatsNamed(c, 'Cooperative Nature').length
             && <SourceNote source="Cooperative Nature" note={`${conditionalTotal(4)} to Aid (+4 circumstance; circumstance bonuses do not stack).`} />}
           {s.kind !== 'save' && !!activeFeatsNamed(c, 'Cooperative Soul').length
@@ -918,7 +921,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
         <span className="skill-part"><small>Proficiency</small>{signed(prof)}</span>
         {s.kind === 'skill' ? <SkillItemPicker c={c} entries={entries} save={save} skill={skillLabel} value={signed(item)} />
           : <span className="skill-part"><small>Item</small>{signed(item)}</span>}
-        {circumstance && circumstance.source !== 'Hellknight Preferment' && circumstance.source !== 'Holo-Roger'
+        {circumstance && !['Hellknight Preferment', 'Holo-Roger', 'Outwit Edge'].includes(circumstance.source)
           && <span className="skill-part skill-circumstance"><small>Circumstance</small>{signed(circumstance.value)} <small>({circumstance.source})</small></span>}
       </div>
     )

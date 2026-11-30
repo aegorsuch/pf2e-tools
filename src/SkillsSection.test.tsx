@@ -63,7 +63,7 @@ it('uses only the highest Society item bonus', () => {
   expect(total(render(entries.map(entry => ({ name: entry.name, qty: 1 }))))).toBe(total(render([])) + 3)
 })
 
-it('shows Outwit as conditional without changing ordinary skill totals', () => {
+it('includes Outwit in prey-related skill totals while keeping Recall Knowledge conditional', () => {
   const c: Character = { ...base, level: 17, subclass: 'Outwit', huntPreyActive: true,
     lores: [{ name: 'Dragon Lore', rank: 1 }], rankOverrides: { Deception: 3, Crafting: 3 } }
   const render = (character: Character) => renderToStaticMarkup(<SkillsSection c={character} entries={[ranger]} save={() => {}} part="skills" />)
@@ -74,18 +74,37 @@ it('shows Outwit as conditional without changing ordinary skill totals', () => {
   }
   const html = render(c)
   const baseline = render({ ...c, huntPreyActive: false })
-  for (const name of ['Deception', 'Crafting', 'Dragon Lore']) {
+  for (const [name, bonus] of [['Deception', 4], ['Intimidation', 2], ['Stealth', 2]] as const) {
     const activeRow = row(html, name)
-    expect(activeRow.match(/<b>([+-]\d+)/)?.[1]).toBe(row(baseline, name).match(/<b>([+-]\d+)/)?.[1])
+    expect(Number(activeRow.match(/<b>([+-]\d+)/)?.[1]))
+      .toBe(Number(row(baseline, name).match(/<b>([+-]\d+)/)?.[1]) + bonus)
     expect(activeRow).toContain('aria-label="Outwit Edge note"')
+    expect(activeRow).toContain(`+${bonus} circumstance against your hunted prey is included`)
     expect(activeRow).not.toContain('<small>Circumstance</small>')
   }
-  expect(row(html, 'Deception')).toContain('against your hunted prey (+4 circumstance')
+  for (const name of ['Crafting', 'Dragon Lore']) {
+    expect(row(html, name).match(/<b>([+-]\d+)/)?.[1]).toBe(row(baseline, name).match(/<b>([+-]\d+)/)?.[1])
+    expect(row(html, name)).toContain('aria-label="Outwit Edge note"')
+  }
+  expect(html).not.toContain('</button> (Outwit Edge)')
   expect(row(html, 'Crafting')).toContain('to Recall Knowledge about your hunted prey (+4 circumstance')
   expect(row(html, 'Dragon Lore')).toContain('to Recall Knowledge about your hunted prey (+2 circumstance')
   expect(row(html, 'Athletics')).not.toContain('Outwit Edge note')
   expect(baseline).not.toContain('Outwit Edge note')
-  expect(render({ ...c, level: 16 })).toContain('against your hunted prey (+2 circumstance')
+  const beforeMasterful = render({ ...c, level: 16 })
+  expect(row(beforeMasterful, 'Deception')).toContain('+2 circumstance against your hunted prey is included')
+})
+
+it('does not stack Outwit with other circumstance bonuses', () => {
+  const plate: ContentEntry = { ...ranger, id: 'hellknight', kind: 'armor', name: 'Hellknight Plate',
+    data: { armor_category: 'Heavy', armor_group: 'Plate' } }
+  const c: Character = { ...base, level: 7, subclass: 'Outwit', huntPreyActive: true,
+    feats: [{ name: 'Hellknight Preferment', type: 'Archetype Feat', level: 6 }],
+    armors: [{ id: 'armor', name: plate.name, worn: true, potency: 0, resilient: 0, runes: [] }] }
+  const render = (character: Character) => renderToStaticMarkup(
+    <SkillsSection c={character} entries={[ranger, plate]} save={() => {}} part="skills" />)
+  const total = (html: string) => Number(html.match(/class="skill-name">Intimidation <b>([+-]\d+)/)?.[1])
+  expect(total(render(c))).toBe(total(render({ ...c, huntPreyActive: false })) + 1)
 })
 
 it('shows ancestry feat effects only when acquired without changing ordinary skills', () => {
