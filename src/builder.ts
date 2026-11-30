@@ -6269,6 +6269,15 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
       }
     }
   }
+  if (c.systems.includes('pf2e') && activeFeatsNamed(c, 'Student of Water').length) {
+    for (const [name, rank] of [['Underwater Marauder', 1], ['Water Sprint', 3]] as const) {
+      for (let level = sourceLevel('Student of Water'); level <= c.level; level++) {
+        if ((ranksAt({ ...c, level }, entries).Athletics ?? 0) < rank) continue
+        grants.push({ name, source: 'Student of Water', level })
+        break
+      }
+    }
+  }
   const talon = activeFeatsNamed(c, 'Talon Transporter')[0]
   if (talon && !activeFeatsNamed(c, 'Hefty Hauler').some(feat => featTakenLevel(feat) <= featTakenLevel(talon))) {
     grants.push({ name: 'Hefty Hauler', source: 'Talon Transporter', level: sourceLevel('Talon Transporter') })
@@ -10117,6 +10126,12 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     const fist = sparkFist ? SPARK_FIST : CAIRN_FIST
     entry = { ...fist, data: { ...fist.data, damage: `${cairn.dice}d6 bludgeoning` } }
   }
+  if (entry && !cairn && !formAttack && c.systems.includes('pf2e') && c.level >= 1
+    && (c.className === 'Monk' || activeFeatsNamed(c, 'Monk Dedication').length > 0)
+    && [FIST.name, IRON_FIST.name, SPARK_FIST.name].includes(entry.name)
+    && /^1d4 bludgeoning$/i.test(String(entry.data.damage ?? ''))) {
+    entry = { ...entry, data: { ...entry.data, damage: '1d6 bludgeoning' } }
+  }
   if (entry && w.id === ENERGY_BLAST.id) entry = { ...entry, data: { ...entry.data, damage: c.level >= 20 ? '4d8 fire' : '3d8 fire' } }
   if (entry && w.id === SKYFIRE_WING.id) {
     const dice = skyfireDice(c)
@@ -10475,7 +10490,17 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   const ragingThrower = thrown && activeFeatsNamed(c, 'Raging Thrower').length > 0
   const devastator = classFeatures(entries, c).some(feature => feature.name === 'Devastator')
   const criticalDie = Number(traits.map(trait => /^fatal\s+d(4|6|8|10|12)$/i.exec(trait)?.[1]).find(Boolean) ?? die)
-  const naturalForForm = { ...natural, conditions: undefined }
+  const innerUpheaval = category === 'Unarmed' && isSpellActive(c, entries, 'Inner Upheaval')
+  const innerTypes = ['force', 'spirit', 'vitality', 'void'] as const
+  const elementalTypes = { air: 'electricity', earth: 'bludgeoning', fire: 'fire',
+    metal: 'slashing', water: 'cold', wood: 'bludgeoning' } as const
+  const selectedInnerType = c.innerUpheavalType ?? 'force'
+  const innerElement = selectedInnerType in elementalTypes && activeFeatsNamed(c, 'Elemental Fist').length
+    ? selectedInnerType as keyof typeof elementalTypes : undefined
+  const innerDamageType = innerElement ? elementalTypes[innerElement]
+    : innerTypes.find(type => type === selectedInnerType) ?? 'force'
+  const naturalForForm = { ...natural, conditions: undefined,
+    activeSpells: natural.activeSpells?.filter(name => name !== 'Inner Upheaval') }
   const ownUnarmed: number = formAttack && form?.source !== ANCESTRAL_AVATAR ? Math.max(0, ...ownedWeapons(naturalForForm, entries)
     .filter(weapon => weaponCategory(weaponEntry(entries, weapon.name, weapon.id)) === 'Unarmed')
     .map((weapon): number => {
@@ -10488,7 +10513,8 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   const ownAttack = mod + prof + w.potency - attackPenalty + divineAttackBonus + desperateWrath
   const formAttackPenalty = conditionPenalty(c, form?.source === 'Naknight Form' && form.name === 'Metal' || ranged ? 'dex' : 'str')
   const untamedBonus = form?.source === 'Untamed Form' && ownUnarmed > form.attack ? 2 : 0
-  const attack: number = formAttack && form ? Math.max(form.attack + divineAttackBonus, ownUnarmed + untamedBonus) + desperateWrath - formAttackPenalty : ownAttack
+  const innerBonus = innerUpheaval ? formAttack && untamedBonus && ownUnarmed + untamedBonus > form!.attack + divineAttackBonus ? 0 : 1 : 0
+  const attack: number = (formAttack && form ? Math.max(form.attack + divineAttackBonus, ownUnarmed + untamedBonus) + desperateWrath - formAttackPenalty : ownAttack) + innerBonus
   const photonCrystal = isSolarianCrystalWeapon(w) && (c.solarianAttunement ?? 'Graviton') === 'Photon'
     ? upgrades.filter(upgrade => /^photon(?:\s*\(|$)/i.test(upgrade.name)).sort((a, b) => b.level - a.level)[0] : undefined
   const gravitonCrystal = isSolarianCrystalWeapon(w) && (c.solarianAttunement ?? 'Graviton') === 'Graviton'
@@ -10504,6 +10530,9 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     rageDamage,
     areaAttacks,
     additionalDamage: [...supportDamage,
+      ...(innerUpheaval ? [{ source: 'Inner Upheaval',
+        value: `${1 + Math.floor((Math.ceil(c.level / 2) - 1) / 4)}d6 ${innerDamageType}`,
+        note: 'Applies only to the unarmed Strike or Flurry of Blows made as part of casting Inner Upheaval.' }] : []),
       ...(emblazon?.type === 'energy' ? [{ source: 'Emblazon Energy', value: `1d${emblazon.die} ${emblazon.energy}`,
         note: 'Replaces Emblazon Armament’s normal weapon benefit.' }] : []),
       ...(c.aimActive && c.systems.includes('sf2e') && c.className === 'Operative' && !formAttack
@@ -10572,7 +10601,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
         value: `1d${gluonCrystal.level >= 15 ? 10 : gluonCrystal.level >= 12 ? 8 : gluonCrystal.level >= 9 ? 6 : 4} persistent bleed`,
         note: 'On a critical hit, the target is clumsy 1 until it recovers from this bleed damage.' }] : []),
       ])],
-    traits: [...new Set([...(entry?.traits ?? []).filter(trait => !(hasOperativeSniper(c, entries) && isRanged(entry)
+    traits: [...new Set([...(innerUpheaval && innerElement ? [innerElement[0].toUpperCase() + innerElement.slice(1)] : []), ...(entry?.traits ?? []).filter(trait => !(hasOperativeSniper(c, entries) && isRanged(entry)
       && String(entry?.data.weapon_group ?? '').toLowerCase() === 'sniper'
       && /^(unwieldy|volley)(?:\s|$)/i.test(trait))),
       ...w.runes.map((rune) => runeName(rune)).filter((rune) => rune === 'Holy' || rune === 'Unholy'),
@@ -10637,11 +10666,13 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
           value: ownUnarmed - form.attack - divineAttackBonus }] : []),
         ...(untamedBonus && ownUnarmed + untamedBonus > form.attack + divineAttackBonus
           ? [{ label: 'Untamed Form (status)', value: untamedBonus }] : []),
+        ...(innerBonus ? [{ label: 'Inner Upheaval (status)', value: innerBonus }] : []),
       ] : [
         { label: ABILITY_LABEL[ability], value: mod, ...(deviseAStratagem ? { note: 'Devise a Stratagem' } : {}) },
         { label: 'Proficiency', value: prof, note: `${RANKS[rank]} (${proficiencySources.join(', ')})` },
         { label: 'Effective weapon potency (item)', value: w.potency },
         ...(divineAttackBonus ? [{ label: 'Iomedae (Major Boon) (status)', value: divineAttackBonus }] : []),
+        ...(innerBonus ? [{ label: 'Inner Upheaval (status)', value: innerBonus }] : []),
         ...(desperateWrath ? [{ label: 'Desperate Wrath (circumstance)', value: desperateWrath }] : []),
         ...(attackPenalty ? [{ label: clumsy >= conditionPenalty(c, ability)
           ? `${giantClumsySource(c, entries)}: clumsy (status)`

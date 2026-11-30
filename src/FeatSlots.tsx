@@ -68,6 +68,30 @@ interface FeatSlotsProps extends SectionProps {
   selectors?: { key: string; level: number; name?: string; control: ReactNode }[]
 }
 
+export function WhirlingThrowRoll({ c }: Pick<SectionProps, 'c'>) {
+  const strength = abilityMod(c.abilities.str)
+  const maximum = Math.max(0, 10 + 5 * strength)
+  const [distance, setDistance] = useState(maximum)
+  const [obstacle, setObstacle] = useState(false)
+  const thrown = Math.min(distance, maximum)
+  const damageDistance = obstacle && thrown >= 10 ? maximum : thrown
+  return <span>
+    <label>Distance{' '}<select aria-label="Whirling Throw distance" value={thrown}
+      onChange={event => {
+        const next = Number(event.target.value)
+        setDistance(next)
+        if (next < 10) setObstacle(false)
+      }}>
+      {Array.from({ length: Math.floor(maximum / 5) + 1 }, (_, index) => index * 5).map(feet =>
+        <option key={feet} value={feet}>{feet} feet</option>)}
+    </select></label>
+    <label><input type="checkbox" aria-label="Whirling Throw solid obstacle" checked={obstacle && thrown >= 10}
+      disabled={thrown < 10} onChange={event => setObstacle(event.target.checked)} /> Solid obstacle</label>
+    <DamageRoll name="Whirling Throw" actions="Single Action" toggleResult
+      damage={{ label: 'Damage', dice: Math.floor(damageDistance / 10), sides: 6, bonus: strength, type: 'bludgeoning' }} />
+  </span>
+}
+
 function ConstellationVortexRoll({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
   const [weapons, setWeapons] = useState(1)
   const [result, setResult] = useState<{ damage: number; type: string; fire?: number; shatter: number }>()
@@ -488,7 +512,9 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
     const lessonSkills = slot.grantedBy === "Investigator's Skillful Lessons"
       ? investigatorSkillfulLessonSkills(c, entries, slot.level) : undefined
     const currentChoice = c.feats.find(feat => feat.slot === slot.key && feat.name === entry.name)?.choice
-    const choices = allChoices?.filter(choice => (!getSettings().uniqueInnateSpellChoices || !isInnateSpellChoice(entry)
+    const choices = allChoices?.filter(choice => (entry.name !== 'Qi Spells' || choice === currentChoice
+      || !c.feats.some(feat => feat.name === 'Qi Spells' && feat.slot !== slot.key && feat.choice?.toLowerCase() === choice.toLowerCase()))
+      && (!getSettings().uniqueInnateSpellChoices || !isInnateSpellChoice(entry) && entry.name !== 'Qi Spells'
       || choice === currentChoice || !(knownSpells ??= knownSpellNames(c, entries)).has(choice.replace(/^(?:occult|primal)\|/i, '').toLowerCase()))
       && (!skill || entry.name !== 'Skill Training' || choice === skill)
       && (slot.grantedBy !== 'Palewatch Initiate' || !slot.redundantFeat
@@ -975,12 +1001,14 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                     access={descriptionEntry ? featAccess(c, descriptionEntry) : access}
                     grantSource={arcanaChoiceEntry ? CLASS_FEAT_GRANTS[selection!.name] === 'Cleric' ? undefined : selection?.name : grantSource}
                     deferDetails={!!onSearch}
-                    buttonActions={training?.actions} hideButtonActions={!!solarDamage || showFeatActionControls || showWrathRoll || showTreehealerRoll || showBattlePrayerRoll || showPiercingDoom || showAcidicSpitRoll || showTenthLifeRoll || showInscribedBlast || showCoreCannon || showAlterationArray || showNaniteWave || showCorrosiveArray}
+                    buttonActions={training?.actions} hideButtonActions={!!solarDamage || showFeatActionControls || showWrathRoll || showTreehealerRoll || showBattlePrayerRoll || showPiercingDoom || showAcidicSpitRoll || showTenthLifeRoll || showInscribedBlast || showCoreCannon || showAlterationArray || showNaniteWave || showCorrosiveArray || !!selection && current === 'Whirling Throw' && c.systems.includes('pf2e') && featTakenLevel(selection) <= c.level}
                     descriptionNote={selection?.name === 'Elemental Wrath' ? 'House rule: grants Caustic Blast with its normal acid damage; no damage type selection.'
                       : selection?.choice && DOMAIN_FEATS.includes(selection.name)
                         ? domainSpellDescription(c, entries, selection.name, selection.choice)
                         : subclassDescription(selection?.name ?? '', selection?.choice)} />
                   {showFeatActionControls && <FeatActionControls c={c} entries={entries} save={save} entry={currentEntry} />}
+                  {current === 'Whirling Throw' && c.systems.includes('pf2e') && selection
+                    && featTakenLevel(selection) <= c.level && <WhirlingThrowRoll c={c} />}
                   {currentEntry?.name === 'Tetrodotoxic Beak' && c.systems.includes('sf2e')
                     && !!activeFeatsNamed(c, currentEntry.name).length && <EntryDescription name="Toxic Tear"
                       className="feat-name" buttonActions="Single Action" entry={{ ...currentEntry,

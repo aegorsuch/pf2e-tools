@@ -14,7 +14,32 @@ import { companionStats } from './companions'
 import type { Character, ContentEntry } from './types'
 import { getSettings, updateSettings } from './settings'
 import { mapAonHit } from './aon'
+import { WhirlingThrowRoll } from './FeatSlots'
 import snapshot from '../public/data/aon-pf2e.json?raw'
+
+it('rolls Whirling Throw for the chosen distance or maximum distance against a solid obstacle', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0.5)
+  const c: Character = { id: 'monk', name: 'Test', systems: ['pf2e'], level: 6, className: 'Monk',
+    abilities: { str: 18, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<WhirlingThrowRoll c={c} />))
+    const distance = container.querySelector<HTMLSelectElement>('[aria-label="Whirling Throw distance"]')!
+    expect(distance.value).toBe('30')
+    await act(async () => { distance.value = '15'; distance.dispatchEvent(new Event('change', { bubbles: true })) })
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Roll Whirling Throw: Damage"]')!.click())
+    expect(container.querySelector('[aria-label="Whirling Throw: Damage result"]')?.textContent).toContain('8 bludgeoning')
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Hide Whirling Throw: Damage result"]')!.click())
+    await act(async () => container.querySelector<HTMLInputElement>('[aria-label="Whirling Throw solid obstacle"]')!.click())
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Roll Whirling Throw: Damage"]')!.click())
+    expect(container.querySelector('[aria-label="Whirling Throw: Damage result"]')?.textContent).toContain('16 bludgeoning')
+    await act(async () => { distance.value = '5'; distance.dispatchEvent(new Event('change', { bubbles: true })) })
+    expect(container.querySelector<HTMLInputElement>('[aria-label="Whirling Throw solid obstacle"]')!.disabled).toBe(true)
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
 
 it("grants Silver's Refrain with its canonical name, status and counteract check", async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)

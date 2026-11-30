@@ -3954,6 +3954,22 @@ describe('feat grants', () => {
 })
 
 describe('feat-granted slots', () => {
+  it('grants Student of Water feats as Athletics prerequisites are met', () => {
+    const feat = { name: 'Student of Water', type: 'Class Feat', level: 2, slot: 'class:2:0' }
+    const c: Character = { ...base, level: 10, systems: ['pf2e'], feats: [feat],
+      skillPicks: ['Athletics'], skillIncreases: { 3: 'Athletics', 7: 'Athletics' } }
+    const grants = (character: Character) => automaticFeatGrants(character, [])
+      .filter(grant => grant.source === 'Student of Water')
+    expect(grants(c)).toEqual([
+      { name: 'Underwater Marauder', source: feat.name, level: 2 },
+      { name: 'Water Sprint', source: feat.name, level: 7 },
+    ])
+    expect(grants({ ...c, level: 6 }).map(grant => grant.name)).toEqual(['Underwater Marauder'])
+    expect(grants({ ...c, skillPicks: [], skillIncreases: {} })).toEqual([])
+    expect(grants({ ...c, level: 1 })).toEqual([])
+    expect(grants({ ...c, systems: ['sf2e'] })).toEqual([])
+  })
+
   it('calculates Bulk from Strength and active stacking feat bonuses without applying future feats', () => {
     const data = [
       { ...entry('feat', 'Hardy Traveler', {}, 9), description: 'Friends help. Increase your maximum and encumbered Bulk limits by 1.' },

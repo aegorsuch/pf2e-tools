@@ -1092,6 +1092,34 @@ it('shows one Adopted Ancestry and one set of choices across both systems', () =
   expect(eligibleFeats(entries, saved, slot).filter(option => option.name === sf.name)).toEqual([sf])
 })
 
+it('offers each Qi Spells variant only once while preserving existing selections', () => {
+  const qi: ContentEntry = { id: 'qi', name: 'Qi Spells', kind: 'feat', source: 'official',
+    systems: ['pf2e'], level: 1, traits: ['Monk'], description: '', data: { repeatable: true }, effects: [], updatedAt: 0 }
+  const spell = (name: string): ContentEntry => ({ ...qi, id: name, name, kind: 'spell', traits: ['Focus', 'Monk'], data: {} })
+  const entries = [qi, spell('Inner Upheaval'), spell('Qi Rush')]
+  let c: Character = { ...emptyRanger(), className: 'Monk', systems: ['pf2e'], level: 2, feats: [
+    { name: qi.name, type: 'Class Feat', level: 1, slot: 'class:1:0', choice: 'Qi Rush' },
+  ] }
+  const tree = () => FeatSlots({ c, entries, categories: ['class'], save: patch => { c = { ...c, ...patch } },
+    search: { 'class:2:0:open': '1' }, onSearch: () => {} })
+  const html = renderToStaticMarkup(tree())
+  expect(html).toContain('L02 Class: Qi Spells (Inner Upheaval)')
+  expect(html).not.toContain('L02 Class: Qi Spells (Qi Rush)')
+  findButton(tree(), 'L02 Class: Qi Spells (Inner Upheaval)')!()
+  expect(c.feats.map(feat => feat.choice)).toEqual(['Qi Rush', 'Inner Upheaval'])
+  const saved = renderToStaticMarkup(tree())
+  expect(saved).toContain('Qi Spells (Qi Rush)')
+  expect(saved).toContain('Qi Spells (Inner Upheaval)')
+})
+
+it('shows Whirling Throw damage controls only when the selected feat is active', () => {
+  const c: Character = { ...emptyRanger(), systems: ['pf2e'], className: 'Monk', level: 6,
+    feats: [{ name: 'Whirling Throw', type: 'Class Feat', level: 6, slot: 'class:6:0' }] }
+  const markup = (character: Character) => renderToStaticMarkup(<FeatSlots c={character} entries={[]} save={() => {}} categories={['class']} />)
+  expect(markup(c)).toContain('aria-label="Roll Whirling Throw: Damage"')
+  expect(markup({ ...c, level: 5 })).not.toContain('aria-label="Roll Whirling Throw: Damage"')
+})
+
 it.each([
   { source: 'Social Chameleon', slug: 'social-chameleon', ancestry: 'Human', adopted: 'Elf', granted: 'Elven Lore' },
   { source: 'Cultural Adaptability', slug: 'cultural-adaptability', ancestry: 'Halfling', adopted: 'Human', granted: 'Cooperative Nature' },

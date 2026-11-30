@@ -162,6 +162,21 @@ function EntryDescriptionContents({ name, entry, choice, prerequisites, access, 
         ?.find(spell => spell.name.toLowerCase() === choice.trim().toLowerCase())
     : undefined
   const choiceSpellName = technomancerHackName ?? choiceSpell?.name
+  const initialClass = active?.kind === 'classFeature' && active.name === 'Initial Proficiencies'
+    ? entries?.find(candidate => candidate.kind === 'class' && !candidate.deleted
+      && candidate.name === active.data.class && candidate.systems.some(system => active.systems.includes(system))) : undefined
+  const initialProficiencies = initialClass ? [
+    ['Perception', initialClass.data.perception_proficiency],
+    ['Fortitude', initialClass.data.fortitude_proficiency],
+    ['Reflex', initialClass.data.reflex_proficiency],
+    ['Will', initialClass.data.will_proficiency],
+    ['Skills', initialClass.data.skill_proficiency],
+    ['Attacks', initialClass.data.attack_proficiency],
+    ['Defenses', initialClass.data.defense_proficiency],
+  ].filter((row): row is [string, string] => typeof row[1] === 'string' && !!row[1].trim()) : []
+  const harmonizeSpell = active?.kind === 'feat' && active.name === 'Harmonize Self'
+    ? entries?.find(candidate => candidate.kind === 'spell' && !candidate.deleted
+      && candidate.name === 'Harmonize Self' && candidate.systems.some(system => active.systems.includes(system))) : undefined
   return (
     <>
         <h4 id={titleId} tabIndex={-1}>{title(history.length ? active?.name ?? name : name)}{featActions && <> <ActionIcon entry={active} /></>}{active && !['trait', 'weaponGroup'].includes(active.kind) && <small> (Level {history.length ? active.level : displayLevel ?? active.level}{rarity ? `; ${rarity}` : ''})</small>}</h4>
@@ -176,6 +191,15 @@ function EntryDescriptionContents({ name, entry, choice, prerequisites, access, 
           {' '}Access does not replace prerequisites.
         </p>}
         <p>{text(description || 'Description unavailable. Sync Archives of Nethys content to load it.')}</p>
+        {harmonizeSpell && <p><button type="button" onClick={() => {
+          setHistory(previous => [...previous, harmonizeSpell])
+          dialog.current?.querySelector('h4')?.focus()
+        }}>Harmonize Self spell</button></p>}
+        {active?.kind === 'classFeature' && active.name === 'Initial Proficiencies' && (initialProficiencies.length
+          ? <dl>{initialProficiencies.map(([label, value]) => <div key={label}>
+            <dt><strong>{label}</strong></dt><dd>{text(value)}</dd>
+          </div>)}</dl>
+          : <p role="status">Class proficiency data unavailable. Sync Archives of Nethys content to load it.</p>)}
         {choiceSpellName && <p><strong>{text(choiceSpellName)}:</strong>{' '}
           {text(choiceSpell?.description || 'Spell description unavailable; sync Archives of Nethys content to load it.')}</p>}
         {technomancerFirmware && <p><strong>Firmware Enhancement:</strong> {text(technomancerFirmware)}</p>}

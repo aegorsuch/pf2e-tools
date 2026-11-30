@@ -8,6 +8,9 @@ import { HuntPreyToggle } from './StatusesSection'
 import { FeatSlots, SearchableFeatSlots } from './FeatSlots'
 import type { Character, ContentEntry } from './types'
 import { GREATER_CROSS_PLATFORM_APPLICATION_FEAT, TECHNOMANCER_LANGUAGE_RULES, VERSATILE_FIRMWARE_FEAT } from './technomancer'
+import { mapAonHit } from './aon'
+import pfSnapshot from '../public/data/aon-pf2e.json?raw'
+import sfSnapshot from '../public/data/aon-sf2e.json?raw'
 
 afterEach(() => {
   Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
@@ -15,6 +18,57 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   document.body.replaceChildren()
+})
+
+it.each([
+  ['pf2e', 'Barbarian', pfSnapshot, 'Athletics', 'Expert'],
+  ['sf2e', 'Envoy', sfSnapshot, 'leadership style', 'Trained'],
+] as const)('shows imported %s %s initial proficiencies in the feature dialog', async (system, className, snapshot, skill, perception) => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) {
+    this.setAttribute('open', '')
+  } })
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  const entries = hits.filter(hit => hit._source?.name === className && hit._source.category === 'class'
+    || hit._source?.name === 'Initial Proficiencies' && hit._source.class === className)
+    .map(hit => mapAonHit(hit, system)).filter((entry): entry is ContentEntry => !!entry)
+  const feature = entries.find(entry => entry.kind === 'classFeature')!
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<EntryDescription name={feature.name} entry={feature} entries={entries} deferDetails />))
+    await act(async () => container.querySelector<HTMLButtonElement>('button')!.click())
+    const dialog = container.querySelector('dialog')!
+    expect(dialog.open).toBe(true)
+    expect(dialog.textContent).toContain(`Perception${perception}`)
+    expect(dialog.textContent).toContain(skill)
+    expect(dialog.textContent).toContain('Attacks')
+    expect(dialog.textContent).toContain('Defenses')
+    expect(dialog.textContent).not.toContain('Class proficiency data unavailable')
+  } finally { await act(async () => root.unmount()) }
+})
+
+it('opens the Harmonize Self spell from its feat description', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) {
+    this.setAttribute('open', '')
+  } })
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pfSnapshot)
+  const entries = hits.filter(hit => hit._source?.name === 'Harmonize Self')
+    .map(hit => mapAonHit(hit, 'pf2e')).filter((item): item is ContentEntry => !!item)
+  const feat = entries.find(item => item.kind === 'feat')!
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<EntryDescription name={feat.name} entry={feat} entries={entries} deferDetails />))
+    await act(async () => container.querySelector<HTMLButtonElement>('button')!.click())
+    const spellButton = [...container.querySelectorAll<HTMLButtonElement>('dialog button')].find(button => button.textContent === 'Harmonize Self spell')!
+    await act(async () => spellButton.click())
+    expect(container.querySelector('dialog')!.textContent).toContain('You heal yourself')
+    expect(container.querySelector('dialog')!.textContent).toContain('Back')
+  } finally { await act(async () => root.unmount()) }
 })
 
 it.each([['Ranger', undefined], ['Ranger', 'Vindication'], ['Rogue', 'Avenger']] as const)(

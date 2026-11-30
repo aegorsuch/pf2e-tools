@@ -468,6 +468,8 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
       ] : []
     case 'Lay on Hands':
       return rank >= 1 ? [{ label: 'Healing', dice: 0, sides: 0, bonus: 6 * rank, type: 'HP' }] : []
+    case 'Harmonize Self':
+      return rank >= 2 ? [{ label: 'Healing', dice: 0, sides: 0, bonus: 8 * (rank - 1), type: 'HP' }] : []
     case 'Sun Blade':
       return rank >= 2 ? [{ label: 'Damage', dice: rank - 1, sides: 4, type: 'fire' }] : []
     case 'Heal Animal':
@@ -618,6 +620,7 @@ export function spellActionRolls(name: string, rank: number, entry?: ContentEntr
   if (name === 'Supercharge Prism') return rolls.map(damage => ({ damage, actions: 'Two Actions' }))
   if (name === 'Sun Blade') return rolls.map(damage => ({ damage, actions: 'Two Actions' }))
   if (name === 'Lay on Hands') return rolls.map(damage => ({ damage, actions: 'Single Action' }))
+  if (name === 'Harmonize Self') return rolls.map(damage => ({ damage, actions: 'Single Action' }))
   if (name === "Vindicator's Mark") return rolls.map((damage, index) => ({ damage, actions: index === 0 ? 'Two Actions' : 'One Action' }))
   if (name === 'Vampiric Revelry') return rolls.map(damage => ({ damage, actions: 'Two Actions' }))
   if (name === 'Splinter Volley') return rolls.flatMap(damage => [

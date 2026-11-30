@@ -932,6 +932,8 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
       <>
         <div className="defense-summary">
           <span><small>Armor Class</small><b><TotalBreakdown label="Armor Class" breakdown={ac} />
+            {c.systems.includes('pf2e') && !!activeFeatsNamed(c, 'Student of Water').length && <SourceNote source="Student of Water"
+              note="While underwater, you have cover against creatures outside the water." />}
             {c.raging && barbarianInstinct(c, entries) === 'elemental' && <SourceNote source="Elemental Rage"
               note="Concealed against ranged attacks; this concealment cannot be used to Hide or Sneak." />}
             {!!activeFeatsNamed(c, 'Farabellus Flip').length && <SourceNote source="Farabellus Flip"

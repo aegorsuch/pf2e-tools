@@ -49,6 +49,23 @@ const base: Character = {
   feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
 
+it('upgrades monk and monk dedication fists without changing other attacks', () => {
+  const fist = { id: FIST.id, name: FIST.name, potency: 0, striking: 1, runes: [] }
+  const monk: Character = { ...base, className: 'Monk', level: 1,
+    handwraps: { potency: 0, striking: 1, runes: [] } }
+  expect(weaponAttack(monk, [], fist).damage).toMatch(/^2d6/)
+  expect(weaponAttack(monk, [], fist).traits).toContain('Nonlethal')
+  expect(weaponAttack({ ...base, handwraps: monk.handwraps }, [], fist).damage).toMatch(/^2d4/)
+  const dedication = { ...base, handwraps: monk.handwraps, feats: [{ name: 'Monk Dedication', type: 'Dedication Feat', level: 2, slot: 'archetype:2:0' }] }
+  expect(weaponAttack(dedication, [], fist).damage).toMatch(/^2d6/)
+  expect(weaponAttack({ ...dedication, level: 1 }, [], fist).damage).toMatch(/^2d4/)
+  expect(weaponAttack({ ...monk, systems: ['sf2e'] }, [], fist).damage).toMatch(/^2d4/)
+  const iron = { ...fist, id: IRON_FIST.id, name: IRON_FIST.name }
+  expect(weaponAttack(monk, [], iron).damage).toMatch(/^2d6/)
+  const tusks = { ...fist, id: ORC_TUSKS.id, name: ORC_TUSKS.name }
+  expect(weaponAttack(monk, [], tusks).damage).toMatch(/^2d6.*piercing/)
+})
+
 it('offers the copied Opening Stance as a Ranger homebrew feat at level 14', () => {
   const [original] = mapAonHits([{ _id: 'feat-4845', _source: {
     name: 'Opening Stance (Fighter)', category: 'feat', level: 14, trait: ['Fighter'], actions: 'Free Action',

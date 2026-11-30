@@ -38,7 +38,9 @@ import { matchesGearSystem, type GearSystem } from './gearSystem'
 import { FORCE_FIELD_PGA_RESISTANCE_TYPES, TECHNOMANCER_LANGUAGE_RULES } from './technomancer'
 
 const RANK_NAMES = ['Untrained', 'Trained', 'Expert', 'Master', 'Legendary']
-const AUTOMATED_SPELL_EFFECTS = ['Athletic Rush', 'Bless', 'Bonding Charge', 'Cairn Form', 'Eat Fire', 'Enduring Might', 'Fly', 'Force-FieldPGA', 'Gravity Weapon', 'Imitate Fauna', 'Keen Smell', 'Magnetic Tuning', 'Magic Hide', 'Mountain Resilience', 'Mystic Armor', 'Oaken Resilience', 'Rallying Anthem', 'Repair Protocols', 'Resist Energy', "Silver's Refrain", 'Skyfire Wings', 'Stormwind Flight', 'Supercharge Armor', 'Summon Celestial', 'Tailwind', 'Triple Time']
+const INNER_UPHEAVAL_TYPES = ['force', 'spirit', 'vitality', 'void'] as const
+const ELEMENTAL_FIST_TYPES = ['air', 'earth', 'fire', 'metal', 'water', 'wood'] as const
+const AUTOMATED_SPELL_EFFECTS = ['Athletic Rush', 'Bless', 'Bonding Charge', 'Cairn Form', 'Eat Fire', 'Enduring Might', 'Fly', 'Force-FieldPGA', 'Gravity Weapon', 'Imitate Fauna', 'Inner Upheaval', 'Keen Smell', 'Magnetic Tuning', 'Magic Hide', 'Mountain Resilience', 'Mystic Armor', 'Oaken Resilience', 'Rallying Anthem', 'Repair Protocols', 'Resist Energy', "Silver's Refrain", 'Skyfire Wings', 'Stormwind Flight', 'Supercharge Armor', 'Summon Celestial', 'Tailwind', 'Triple Time']
 const STATUS_TRACKED_SPELL_EFFECTS = [...AUTOMATED_SPELL_EFFECTS, 'Animal Feature', 'Canopy Crawler', 'Heroism', 'Marvelous Mount', 'Speak with Plants', 'Warning Stripes']
 const SLOT_INCREASE_FEATS = ['Cantrip Expansion', 'Arcane Breadth', 'Divine Breadth', 'Perfect Encore', 'Deep Lore',
   'Faceless Trickster', "Archwizard's Might", 'Bloodline Perfection', 'Maker of Miracles', 'Mind over Matter',
@@ -1576,6 +1578,18 @@ export function automatedSpellStatusControls({ c, entries, save }: SectionProps)
       && candidate.name.toLowerCase() === name.toLowerCase() && candidate.systems.some(system => c.systems.includes(system)))
     const actions = name === 'Heroism' ? 'Two Actions' : typeof entry?.data.actions === 'string' ? entry.data.actions : ''
     return <>{toggle}{' '}{spellStatusName(name)}
+      {name === 'Inner Upheaval' && !!c.activeSpells?.includes(name) && <label> Damage type{' '}
+        <select aria-label="Inner Upheaval damage type" value={
+          [...INNER_UPHEAVAL_TYPES, ...(activeFeatsNamed(c, 'Elemental Fist').length ? ELEMENTAL_FIST_TYPES : [])]
+            .find(type => type === c.innerUpheavalType) ?? 'force'} onChange={event => {
+          const options = [...INNER_UPHEAVAL_TYPES, ...(activeFeatsNamed(c, 'Elemental Fist').length ? ELEMENTAL_FIST_TYPES : [])]
+          const value = options.find(option => option === event.target.value)
+          if (value) save({ innerUpheavalType: value })
+        }}>
+          {[...INNER_UPHEAVAL_TYPES, ...(activeFeatsNamed(c, 'Elemental Fist').length ? ELEMENTAL_FIST_TYPES : [])].map(type =>
+            <option key={type} value={type}>{type[0].toUpperCase() + type.slice(1)}</option>)}
+        </select>
+      </label>}
       {name === 'Force-FieldPGA' && <label> Resistance type{' '}
         <select aria-label="Force-FieldPGA resistance" value={c.forceFieldPgaResistance ?? ''} onChange={event => {
           const value = FORCE_FIELD_PGA_RESISTANCE_TYPES.find(type => type === event.target.value)

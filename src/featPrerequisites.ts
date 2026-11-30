@@ -540,6 +540,9 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
     }
     const devotionSpell = /^devotion spell\s*\((.+)\)$/.exec(name)
     const spell = (devotionSpell?.[1] ?? name).replace(/^[_*]+|[_*]+$/g, '')
+    if (trail.has('elemental fist') && spell === 'inner upheaval') {
+      return resultFor(!!facts.knowsSpell?.('Inner Upheaval'), text)
+    }
     if (trail.has('discordant voice') && ['courageous anthem', 'inspire courage'].includes(spell)) {
       return resultFor(facts.className === 'Bard' && level >= 1
         || !!facts.knowsSpell?.('Courageous Anthem') || !!facts.knowsSpell?.('Inspire Courage'), text)

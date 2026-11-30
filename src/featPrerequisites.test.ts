@@ -24,6 +24,20 @@ const target = (prerequisite: string) => entry('feat', 'Target', { prerequisite 
 const check = (prerequisite: string, c = base, entries: ContentEntry[] = [], level = c.level) =>
   featPrerequisiteChecker(c, entries, level)(target(prerequisite))
 
+it('checks Elemental Fist against the selected Inner Upheaval spell', () => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  const entries = mapAonHits(hits.filter(hit => ['Elemental Fist', 'Qi Spells', 'Inner Upheaval', 'Qi Rush']
+    .includes(String(hit._source?.name))), 'pf2e')
+  const elemental = entries.find(item => item.name === 'Elemental Fist')!
+  const monk: Character = { ...base, className: 'Monk', level: 2,
+    feats: [{ ...selected('Qi Spells'), choice: 'Inner Upheaval' }] }
+  expect(featPrerequisiteChecker(monk, entries)(elemental)).toEqual({ missing: [], manual: [] })
+  expect(featPrerequisiteChecker({ ...monk, feats: [{ ...monk.feats[0], choice: 'Qi Rush' }] }, entries)(elemental).missing)
+    .toHaveLength(1)
+  expect(featPrerequisiteChecker({ ...monk, feats: [{ ...monk.feats[0], slot: 'class:4:0' }] }, entries)(elemental).missing)
+    .toHaveLength(1)
+})
+
 it('checks Dragon Prince against each Dragon Spit variant and its prerequisite', () => {
   const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
   const data = mapAonHits(hits.filter(hit => ['Dragon Spit', 'Dragon Prince'].includes(String(hit._source?.name))), 'pf2e')

@@ -8,14 +8,15 @@ import { activeFeatsNamed, canChangeUntamedForm, classDifficultyClass, classSpel
 import { grantedWardenSpells } from './featChoices'
 import { hellknightTrainingBenefit } from './hellknight'
 import { automaticFeatChoiceKey, boneMagicChoiceOptions, dailyInnateUses, featSpellOptions, grantedFeatSpells, innateTraditionOptions, investigatorEsotericaCantripOptions, unresolvedFeatSpells, refocusRecovery } from './featSpells'
-import { AnimalFeatureOptions, BoneShieldActions, CrocodileFormToggle, DevotionSpellChoice, DinosaurFormOptions, EnergizedFont, FalseVitalityActions, FloralRestoration, FocusPointTracker, InnateSpellUses, PestFormActions, PyreResistEnergyActions, RapidShapeActions, SpellsSection, UntamedFormOptions } from './SpellsSection'
+import { AnimalFeatureOptions, automatedSpellStatusControls, BoneShieldActions, CrocodileFormToggle, DevotionSpellChoice, DinosaurFormOptions, EnergizedFont, FalseVitalityActions, FloralRestoration, FocusPointTracker, InnateSpellUses, PestFormActions, PyreResistEnergyActions, RapidShapeActions, SpellsSection, UntamedFormOptions } from './SpellsSection'
 import { ClassFeatures } from './ClassFeatures'
 import { WeaponList } from './GearSection'
 import { MinionsSection } from './MinionsSection'
 import { SensesAndSpeed, SensesAndSpeedSummary, SkillsSection } from './SkillsSection'
 import { EntryDescription } from './EntryDescription'
 import type { Character, ContentEntry } from './types'
-import { homebrewCharacterOptions } from './supplemental'
+import { FIST, GAUNTLET, homebrewCharacterOptions } from './supplemental'
+import { spellActionRolls } from './SpellDamage'
 import { getSettings, updateSettings } from './settings'
 
 let previousAutoHeighten: boolean
@@ -3145,6 +3146,35 @@ it('grants only selected qi and domain spells, never linked alternatives or futu
   expect(grantedFeatSpells({ ...base, feats: [taken(choiceFeat.name)] }, [choiceFeat, ...spells])).toEqual([])
   expect(grantedFeatSpells({ ...base, feats: [taken(choiceFeat.name, 1, 'Qi Rush')] }, [choiceFeat, ...spells])
     .map(grant => grant.entry.name)).toEqual(['Qi Rush'])
+})
+
+it('applies Inner Upheaval to unarmed attacks with heightened damage and Elemental Fist choices', () => {
+  const qi = entry('Inner Upheaval', 'spell', {}, ['Focus', 'Monk'])
+  const c: Character = { ...base, systems: ['pf2e'], className: 'Monk', level: 9,
+    feats: [taken('Qi Spells', 1, qi.name), taken('Elemental Fist', 2)], activeSpells: [qi.name],
+    innerUpheavalType: 'water' }
+  const fist = { id: FIST.id, name: FIST.name, potency: 0, striking: 0, runes: [] }
+  const normal = weaponAttack({ ...c, activeSpells: [] }, [qi], fist)
+  const attack = weaponAttack(c, [qi], fist)
+  expect(attack.attack).toBe(normal.attack + 1)
+  expect(attack.additionalDamage).toContainEqual(expect.objectContaining({ source: qi.name, value: '2d6 cold' }))
+  expect(attack.traits).toContain('Water')
+  expect(weaponAttack({ ...c, feats: c.feats.slice(0, 1) }, [qi], fist).additionalDamage)
+    .toContainEqual(expect.objectContaining({ value: '2d6 force' }))
+  expect(weaponAttack({ ...c, level: 17 }, [qi], fist).additionalDamage)
+    .toContainEqual(expect.objectContaining({ value: '3d6 cold' }))
+  expect(weaponAttack(c, [qi], { ...fist, id: GAUNTLET.id, name: GAUNTLET.name }).additionalDamage)
+    .not.toContainEqual(expect.objectContaining({ source: qi.name }))
+  const status = automatedSpellStatusControls({ c, entries: [qi], save: () => {} })
+  expect(renderToStaticMarkup(<>{status.find(control => control.name === qi.name)?.element}</>))
+    .toContain('aria-label="Inner Upheaval damage type"')
+})
+
+it('offers the Harmonize Self healing action at its heightened amount', () => {
+  expect(spellActionRolls('Harmonize Self', 2)[0]).toMatchObject({
+    actions: 'Single Action', damage: { bonus: 8, type: 'HP' },
+  })
+  expect(spellActionRolls('Harmonize Self', 5)[0].damage.bonus).toBe(32)
 })
 
 it('grants Champion domain spells from imported spell data and shows them in focus spells', () => {
