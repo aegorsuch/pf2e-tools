@@ -20,6 +20,18 @@ vi.mock('./db', () => ({
 }))
 afterEach(() => vi.unstubAllGlobals())
 
+it('preserves paragraph normalization when importing repeated text', () => {
+  const hits = [
+    { _id: 'first', _source: { name: 'First', category: 'spell',
+      markdown: '**Shared** [text](/rules)  with\nspacing.\n\n<em>Other</em> text.' } },
+    { _id: 'second', _source: { name: 'Second', category: 'spell',
+      markdown: '**Shared** [text](/rules)  with\nspacing.\n\n<em>Other</em> text.' } },
+  ]
+  const entries = mapAonHits(hits, 'pf2e')
+  expect(entries).toEqual(hits.map(hit => mapAonHit(hit, 'pf2e')))
+  expect(entries[0].description).toBe('Shared text with spacing.\n\nOther text.')
+})
+
 it('copies catalog fields in schema order and preserves inherited and non-enumerable values', () => {
   const source = { name: 'Test', category: 'feat', range: 30, hp: 0, mount: false, language: ['Common', 'Elven'], skill: [] }
   Object.defineProperty(source, 'size', { value: 'Small' })

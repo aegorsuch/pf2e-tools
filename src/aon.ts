@@ -326,7 +326,7 @@ function heritageAttributeRules(text: string): Record<string, string> {
   return rules
 }
 
-export function mapAonHit(hit: Hit, system: GameSystem): ContentEntry | null {
+export function mapAonHit(hit: Hit, system: GameSystem, normalizeParagraph = plain): ContentEntry | null {
   const s = hit._source
   if (!s) return null
   const kind = CATEGORY_TO_KIND[text(s.category).toLowerCase()]
@@ -521,9 +521,9 @@ export function mapAonHit(hit: Hit, system: GameSystem): ContentEntry | null {
     description: (kind === 'ancestry' || kind === 'companion') && text(s.about) ? text(s.about)
       : (['feat', 'heritage', 'background', 'spell', 'ritual', 'trait', 'classFeature', 'armorGroup', 'weaponGroup', 'companionSpec', 'companionAdv', 'subclass'].includes(kind)
       || kind === 'familiar' || usesFullItemRules(s)) && markdown.trim()
-      ? (kind === 'familiar' ? familiarRules : markdown).split(/\n\s*\n/).map(plain).filter(Boolean).join('\n\n') : text(s.summary),
+      ? (kind === 'familiar' ? familiarRules : markdown).split(/\n\s*\n/).map(normalizeParagraph).filter(Boolean).join('\n\n') : text(s.summary),
     ...(kind === 'feat' && comparisonMarkdown !== text(s.markdown)
-      ? { comparisonRules: comparisonMarkdown.split(/\n\s*\n/).map(plain).join('\n\n') } : {}),
+      ? { comparisonRules: comparisonMarkdown.split(/\n\s*\n/).map(normalizeParagraph).join('\n\n') } : {}),
     ...(choiceDescriptions.length ? { choiceDescriptions } : {}),
     data,
     effects: [],
@@ -551,13 +551,22 @@ async function loadHits(system: GameSystem, onProgress?: (n: number) => void) {
 
 export function mapAonHits(hits: Hit[], system: GameSystem) {
   const entries: ContentEntry[] = []
+  const paragraphs = new Map<string, string>()
+  const normalizeParagraph = (paragraph: string) => {
+    let result = paragraphs.get(paragraph)
+    if (result === undefined) {
+      result = plain(paragraph)
+      paragraphs.set(paragraph, result)
+    }
+    return result
+  }
   const hasUpdatedJuggernaut = system === 'pf2e' && hits.some(hit => hit._id === 'feat-5880')
   const hasUpdatedFlexibility = system === 'pf2e' && hits.some(hit => hit._id === 'feat-4858')
   for (const h of hits) {
     if (system === 'pf2e' && EXCLUDED_LEGACY_RANGER_FEAT_IDS.includes(h._id ?? '')) continue
     if (hasUpdatedJuggernaut && h._id === 'feat-1167') continue
     if (hasUpdatedFlexibility && h._id === 'feat-1171') continue
-    const e = mapAonHit(h, system)
+    const e = mapAonHit(h, system, normalizeParagraph)
     if (!e) continue
     const adjusted = dropStarfinderFieldAgentMembershipPrerequisite(dropHellknightTrainingPrerequisite(e))
     if (system === 'pf2e' && adjusted.kind === 'feat' && adjusted.name === 'Dragon Spit') {
