@@ -42,6 +42,13 @@ function families(entries: ContentEntry[]) {
 export const gradedItemBase = (entry: ContentEntry) => GRADED_NAME.exec(entry.name)?.[1]
   ?? (isBomb(entry) ? PREFIX_GRADED_BOMB.exec(entry.name)?.[2] : undefined) ?? entry.name
 
+export function addBombEquipment(c: Character, entries: ContentEntry[], bomb: ContentEntry) {
+  const have = c.equipment.find(item => entries.some(entry => entry.kind === 'item' && entry.name === item.name
+    && isBomb(entry) && gradedItemBase(entry) === gradedItemBase(bomb)))
+  return have ? c.equipment.map(item => item === have ? { ...item, qty: item.qty + 1 } : item)
+    : [...c.equipment, { name: bomb.name, qty: 1 }]
+}
+
 // Lowest grade stands for the whole family in pickers.
 export function isLowestGrade(entries: ContentEntry[], entry: ContentEntry) {
   const family = families(entries).byId.get(entry.id)

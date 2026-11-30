@@ -8409,11 +8409,17 @@ export function weaponEquipped(c: Character, entries: ContentEntry[], weapon: Ow
 }
 
 export function equippedWeaponHands(c: Character, entries: ContentEntry[]): number {
-  return ownedWeapons(c, entries).reduce((total, weapon) => {
+  const weapons = ownedWeapons(c, entries).reduce((total, weapon) => {
     if (weapon.attachedTo || weapon.name === HAFT_STRIKER_WEAPON.name
       || !weaponEquipped(c, entries, weapon)) return total
     return total + (weaponHands(entries, weapon, c) ?? 0)
   }, 0)
+  const bombs = c.systems.includes('pf2e') ? c.equipment.filter(item => {
+    if (!item.equipped || item.qty <= (item.cheekQty ?? 0)) return false
+    const entry = byName(entries, 'item', item.name)
+    return !!entry && !entry.deleted && entry.systems.includes('pf2e') && entry.traits.some(trait => /^bomb$/i.test(trait))
+  }).length : 0
+  return weapons + bombs
 }
 export function equippedHands(c: Character, entries: ContentEntry[]): number {
   const shield = equippedOtherShield(c)

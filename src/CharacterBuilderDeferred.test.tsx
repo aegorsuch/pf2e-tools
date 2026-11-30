@@ -6,7 +6,7 @@ import { expect, it, vi } from 'vitest'
 import { CharacterBuilder, ClassPick, HeritagePick } from './CharacterBuilder'
 import { FeatSlots } from './FeatSlots'
 import { ArmorUpgrades, Augmentations, WeaponList } from './GearSection'
-import { armorClass, plannedSlots } from './builder'
+import { armorClass, equippedHands, plannedSlots } from './builder'
 import { StatusesContent, StatusesSummary } from './StatusesSection'
 import * as statuses from './StatusesSection'
 import { SkillsSection } from './SkillsSection'
@@ -685,8 +685,12 @@ it('adds and scales bombs from the offense picker without duplicating inventory'
     abilities: { str: 10, dex: 16, con: 10, int: 18, wis: 10, cha: 10 },
     feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
-  const catalog = mapAonHits(hits.filter(hit => /^(?:Alchemist's Fire|Ghost Charge)(?: \((?:Lesser|Moderate|Greater|Major)\))?$/
+  const bombs = mapAonHits(hits.filter(hit => /^(?:Alchemist's Fire|Ghost Charge)(?: \((?:Lesser|Moderate|Greater|Major)\))?$/
     .test(String(hit._source?.name))), 'pf2e')
+  const club: ContentEntry = { id: 'club', name: 'Club', kind: 'weapon', systems: ['pf2e'], source: 'official',
+    level: 0, traits: [], description: '', data: { weapon_category: 'Simple', hands: 1 }, effects: [], updatedAt: 0 }
+  const catalog = [...bombs, club]
+  c.weapons = [{ id: 'club', name: 'Club', potency: 0, striking: 0, runes: [], stowed: true }]
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
@@ -695,24 +699,55 @@ it('adds and scales bombs from the offense picker without duplicating inventory'
   const button = (label: string) => [...container.querySelectorAll('button')].find(item => item.textContent === label)!
   try {
     await render()
-    await act(async () => button('Add Bomb').click())
-    const addFire = container.querySelector<HTMLButtonElement>('[aria-label="Add Alchemist\'s Fire"]')!
-    expect(addFire).toBeTruthy()
-    expect(container.querySelectorAll('[aria-label="Add Alchemist\'s Fire"]')).toHaveLength(1)
-    await act(async () => addFire.click())
+    const add = async (name: string) => {
+      await act(async () => button('Add Weapon').click())
+      const input = container.querySelector<HTMLInputElement>('input[aria-label="Search weapons"]')!
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+      await act(async () => { setter.call(input, name); input.dispatchEvent(new Event('input', { bubbles: true })) })
+      const rows = [...container.querySelectorAll('.gear-results > li')].filter(row => row.textContent?.includes(name))
+      expect(rows).toHaveLength(1)
+      await act(async () => [...rows[0].querySelectorAll('button')].find(button => button.textContent === 'Add')!.click())
+    }
+    expect(container.textContent).not.toContain('Add Bomb')
+    await add("Alchemist's Fire")
     await render()
     expect(c.equipment).toHaveLength(1)
     expect(container.textContent).toContain('Damage: 3d8 fire')
-    await act(async () => button('Add Bomb').click())
-    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Add Alchemist\'s Fire"]')!.click())
+    await add("Alchemist's Fire")
     await render()
     expect(c.equipment).toHaveLength(1)
     expect(c.equipment[0].qty).toBe(2)
-    await act(async () => button('Add Bomb').click())
-    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Add Ghost Charge"]')!.click())
+    await add('Ghost Charge')
     await render()
     expect(c.equipment).toHaveLength(2)
     expect(container.textContent).toContain('Damage: 3d8 vitality')
+    c = { ...c, feats: [{ name: 'Far Lobber', type: 'Class Feat', level: 1 }] }
+    await render()
+    expect(container.textContent).toContain('Ranged (30 feet)')
+    const cards = [...container.querySelectorAll('.gear-list > .gear-card')]
+    const names = cards.map(card => card.querySelector('button[title="Remove"]')?.getAttribute('aria-label')?.replace(/^Remove /, ''))
+    expect(names.indexOf("Alchemist's Fire")).toBeLessThan(names.indexOf('Club'))
+    expect(names.indexOf('Club')).toBeLessThan(names.indexOf('Ghost Charge'))
+    expect(container.querySelector('[aria-label="Alchemist\'s Fire (Greater) note"]')).toBeNull()
+    const fire = container.querySelector<HTMLInputElement>('input[aria-label="Equipped Alchemist\'s Fire"]')!
+    const ghost = container.querySelector<HTMLInputElement>('input[aria-label="Equipped Ghost Charge"]')!
+    await act(async () => fire.click())
+    await render()
+    expect(c.equipment[0].equipped).toBe(true)
+    expect(equippedHands(withUpgradedGradedGear(c, catalog), catalog)).toBe(1)
+    await act(async () => ghost.click())
+    await render()
+    expect(equippedHands(withUpgradedGradedGear(c, catalog), catalog)).toBe(2)
+    expect(container.querySelector<HTMLInputElement>('input[aria-label="Equipped Club"]')?.disabled).toBe(true)
+    const confirm = vi.fn(() => false)
+    vi.stubGlobal('confirm', confirm)
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Remove Alchemist\'s Fire"]')!.click())
+    expect(c.equipment).toHaveLength(2)
+    confirm.mockReturnValue(true)
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Remove Alchemist\'s Fire"]')!.click())
+    await render()
+    expect(c.equipment).toHaveLength(1)
+    expect(equippedHands(withUpgradedGradedGear(c, catalog), catalog)).toBe(1)
   } finally {
     await act(async () => root.unmount())
     container.remove()

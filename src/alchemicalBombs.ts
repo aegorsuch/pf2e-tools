@@ -27,7 +27,8 @@ export function alchemicalBombAttacks(c: Character, entries: ContentEntry[]) {
     const persistent = persistentPattern.exec(variant) ?? (variant !== general ? persistentPattern.exec(general) : null)
     const splashDamage = splashPattern.exec(variant) ?? (variant !== general ? splashPattern.exec(general) : null)
     const bonus = Number(/\+(\d+)\s+item bonus to attack rolls/i.exec(variant)?.[1] ?? 0)
-    const range = Number(/range increment of (\d+) feet/i.exec(general)?.[1] ?? 20)
+    const range = activeFeatsNamed(c, 'Far Lobber').length
+      ? 30 : Number(/range increment of (\d+) feet/i.exec(general)?.[1] ?? 20)
     const damage = direct ? `${direct[1]} ${direct[2].toLowerCase()}` : undefined
     const weaponEntry: ContentEntry = { ...itemEntry, id: `bomb:${itemEntry.id}`, kind: 'weapon',
       data: { ...itemEntry.data, weapon_category: 'Martial', weapon_group: 'Bomb', weapon_type: 'Ranged',
@@ -37,7 +38,7 @@ export function alchemicalBombAttacks(c: Character, entries: ContentEntry[]) {
     const splash = splashDamage ? Math.max(Number(splashDamage[1]), calculated ? abilityMod(c.abilities.int) : 0) : undefined
     const areaOnly = /\bthrown up to \d+ feet\b/i.test(general) && /\b(?:burst|emanation)\b/i.test(general)
       && /\b(?:all|each) creatures?\b/i.test(general)
-    return [{ id: weapon.id, item: itemEntry, attack: areaOnly ? undefined : weaponAttack(c, [weaponEntry, ...entries], weapon),
+    return [{ id: weapon.id, index, item: itemEntry, attack: areaOnly ? undefined : weaponAttack(c, [weaponEntry, ...entries], weapon),
       damage, splash, type: splashDamage?.[2].toLowerCase(),
       persistent: persistent ? `${persistent[1]} ${persistent[2].toLowerCase()}` : undefined,
       calculated, general, variant, range, areaOnly }]

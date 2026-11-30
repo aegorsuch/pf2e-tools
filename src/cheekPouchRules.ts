@@ -65,6 +65,7 @@ export function storeCheekItem(c: Character, entries: ContentEntry[], picked: st
     return { error: 'Cheek Holster requires an eligible firearm with known hands and Bulk.' }
   const equipment = item ? c.equipment.map((existing, index) => index === equipmentIndex
     ? { ...existing, cheekQty: (existing.cheekQty ?? 0) + 1,
+      ...((existing.cheekQty ?? 0) + 1 >= existing.qty && existing.equipped ? { equipped: false } : {}),
       ...(prepare ? { cheekPreparedQty: (existing.cheekPreparedQty ?? 0) + 1 } : {}) } : existing) : c.equipment
   const nextWeapons = weapon ? weapons.map(existing => existing.id === weapon.id
     ? { ...existing, cheekStored: true, cheekHolstered: prepare, stowed: true } : existing) : weapons

@@ -13,8 +13,7 @@ import { EntryDescription } from './EntryDescription'
 import { DamageRoll, MultipleDamageRoll } from './SpellDamage'
 import { ABILITY_LABEL, APEX_AUGMENTATIONS, MOBILITY_ENHANCER_SPEEDS, activeApexAugmentation, armorBulk, armorStrengthMet, installedApexAugmentations } from './builder'
 import { barbarianInstinct, classHandwrapKind, isGiantWeapon } from './builder'
-import { gradedItemBase, isLowestGrade } from './gradedItems'
-import { EquipmentSearch } from './EquipmentSearch'
+import { addBombEquipment, gradedItemBase, isLowestGrade } from './gradedItems'
 import { equipmentDisplayName, specificMagicItemName } from './equipmentGroups'
 import { adoptedAncestryText, hasCyborgHeritage, selectedFeatEntry } from './featChoices'
 import { GearTraits } from './GearTraits'
@@ -426,15 +425,19 @@ export function Search({ c, entries, save, kind, label, onPick }: SectionProps &
   const pickerEntries = useMemo(() => !open ? entries : entries.filter(entry =>
     matchesGearSystem(entry, 'both', c.systems)
     && (kind !== 'weapon' || entry.kind !== 'weapon' || !isLockedWeapon(c, entry.name, entries))), [c, entries, kind, open])
-  const pool = useMemo(() => open ? gearPickerEntries(pickerEntries, kind).map(entry => {
-    const displayName = equipmentDisplayName(specificMagicItemName(entry))
+  const pool = useMemo(() => open ? [...gearPickerEntries(pickerEntries, kind),
+    ...(kind === 'weapon' && c.systems.includes('pf2e') ? pickerEntries.filter(entry => entry.kind === 'item'
+      && !entry.deleted && entry.systems.includes('pf2e') && entry.traits.some(trait => /^bomb$/i.test(trait))
+      && isLowestGrade(pickerEntries, entry)).map(entry => ({ ...entry,
+        data: { ...entry.data, weapon_category: 'Martial', weapon_group: 'Bomb', weapon_type: 'Ranged', hands: 1 } })) : [])].map(entry => {
+    const displayName = equipmentDisplayName(entry.kind === 'item' ? gradedItemBase(entry) : specificMagicItemName(entry))
     return {
       entry,
       displayName,
       searchText: `${entry.name.replace(/[\u2018\u2019]/g, "'")} ${displayName}`.toLowerCase(),
       filterValues: FILTERS[kind].map(filter => filter.values(entry)),
     }
-  }).sort((a, b) => a.displayName.localeCompare(b.displayName)) : [], [kind, open, pickerEntries])
+  }).sort((a, b) => a.displayName.localeCompare(b.displayName)) : [], [c.systems, kind, open, pickerEntries])
   const tabPool = useMemo(() => pool.filter(({ entry }) => inTab(entry, tab)), [pool, tab])
   const filters = useMemo(() => FILTERS[kind].map((filter, index) => ({
     ...filter,
@@ -451,11 +454,11 @@ export function Search({ c, entries, save, kind, label, onPick }: SectionProps &
       if (query && !searchText.includes(query)) continue
       if (!matchesGearSystem(entry, system, c.systems)) continue
       if (activeFilters.some(({ index, values }) => !values.every(value => filterValues[index].includes(value)))) continue
-      const key = kind === 'weapon' ? combinationName(entries, entry.name) : entry.name
+      const key = entry.kind === 'item' ? gradedItemBase(entry) : kind === 'weapon' ? combinationName(entries, entry.name) : entry.name
       if (!unique.has(key)) unique.set(key, entry)
     }
     return sortPickerOptions([...unique.values()], sort,
-      entry => equipmentDisplayName(specificMagicItemName(entry)), entry => entry.level)
+      entry => equipmentDisplayName(entry.kind === 'item' ? gradedItemBase(entry) : specificMagicItemName(entry)), entry => entry.level)
   }, [entries, kind, picked, query, tabPool, sort, system, c.systems])
   if (!open) return <button type="button" className="gear-add" onClick={() => setOpen(true)}>{label}</button>
   const close = () => { setOpen(false); setQ(''); setPicked({}); setSystem('both'); setLimit(GEAR_SEARCH_PAGE) }
@@ -499,7 +502,7 @@ export function Search({ c, entries, save, kind, label, onPick }: SectionProps &
           const blocked = !!access && !access.automatic && !access.approved
           return (
           <li key={m.id}>
-            <span><b><EntryDescription name={specificMagicItemName(m, kind === 'weapon' ? combinationName(entries, m.name) : m.name)} entry={m}
+            <span><b><EntryDescription name={m.kind === 'item' ? gradedItemBase(m) : specificMagicItemName(m, kind === 'weapon' ? combinationName(entries, m.name) : m.name)} entry={m}
               className="equipment-name" /></b>{weaponDamage(m) ? ` (${weaponDamage(m)})` : ''}{m.level ? ` (level ${m.level})` : ''}
               {' '}<small>{m.systems.map(system => system === 'sf2e' ? 'SF2E' : 'PF2E').join(' / ')}</small>
             </span>
@@ -1285,12 +1288,6 @@ function WeaponTraits({ attack, entries, boost, tags = [] }: { attack: ReturnTyp
   </>
 }
 
-function BombPicker({ c, entries, save }: SectionProps) {
-  const [open, setOpen] = useState(false)
-  return open ? <EquipmentSearch c={c} entries={entries} save={save} bombsOnly onClose={() => setOpen(false)} />
-    : <button type="button" className="gear-add" onClick={() => setOpen(true)}>Add Bomb</button>
-}
-
 export function WeaponList({ c, entries, save, displayOnly = false, additionalWeapons = [], showAddWeapon = !displayOnly }:
   SectionProps & { displayOnly?: boolean; additionalWeapons?: OwnedWeapon[]; showAddWeapon?: boolean }) {
   const intensified = intensifiedElementDamage(c, entries)
@@ -1357,8 +1354,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           : `Unequip weapons to use at most ${handLimit} hands in total.`}
       </small>}
       {showAddWeapon && <Search c={c} save={save} entries={entries} kind="weapon" label="Add Weapon"
-        onPick={(e) => saveWeapons([...savedWeapons, { id: newId(), name: e.name, potency: 0, striking: 0, runes: [], stowed: true }])} />}
-      {showAddWeapon && displayOnly && c.systems.includes('pf2e') && <BombPicker c={c} entries={entries} save={save} />}
+        onPick={(e) => e.kind === 'item' ? save({ equipment: addBombEquipment(c, entries, e) })
+          : saveWeapons([...savedWeapons, { id: newId(), name: e.name, potency: 0, striking: 0, runes: [], stowed: true }])} />}
       {[...sorted.map((w) => {
         const a = weaponAttack(c, entries, w)
         const boostActive = !!c.boostedWeaponIds?.includes(w.id)
@@ -1926,19 +1923,44 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             {innovation && <WeaponModifications c={c} weapon={w} entry={a.entry} weaponForms={forms} save={patch => update(w.id, patch)} />}
           </details>
         )
-      }), <TurretWeapon key="mechanic-turret-card" c={c} entries={entries} save={save} displayOnly={displayOnly} />]
+      }), <TurretWeapon key="mechanic-turret-card" c={c} entries={entries} save={save} displayOnly={displayOnly} />,
+      ...alchemicalBombAttacks(c, entries).map(bomb => {
+        const name = gradedItemBase(bomb.item)
+        const item = c.equipment[bomb.index]
+        const inPouch = (item.cheekQty ?? 0) >= item.qty
+        const equipped = !!item.equipped && !inPouch
+        const cannotEquip = !equipped && (inPouch || unknownHands || handsUsed + 1 > handLimit)
+        displayNames.set(bomb.id, equipmentDisplayName(name))
+        return <div key={bomb.id} className="gear-card">
+          <div className="weapon-offense-header">
+            <strong><EntryDescription name={name} entry={bomb.item} className="equipment-name" /></strong>
+            <label title={inPouch ? 'Retrieve this weapon from your cheek pouch first.'
+              : unknownHands ? 'Weapon hands unavailable; sync weapon content or unequip the unknown weapon.' : undefined}>
+              <input type="checkbox" aria-label={`Equipped ${name}`} checked={equipped} disabled={cannotEquip}
+                onChange={event => {
+                  if (event.target.checked && cannotEquip) return
+                  save({ equipment: c.equipment.map((owned, index) => index === bomb.index
+                    ? { ...owned, equipped: event.target.checked } : owned) })
+                }} /> Equipped
+            </label>
+            <button type="button" className="spell-remove" aria-label={`Remove ${name}`} title="Remove"
+              onClick={() => confirmRemoval(`weapon "${name}"`, () =>
+                save({ equipment: c.equipment.filter((_, index) => index !== bomb.index) }))}>×</button>
+          </div>
+          {cannotEquip && (inPouch || unknownHands) && <small>{inPouch
+            ? 'Retrieve this weapon from your cheek pouch first.' : 'Weapon hands unavailable.'}</small>}
+          <div><small>{bomb.attack && <>Ranged ({bomb.attack.range} feet): Attack <WeaponAttackBonuses label={`${name} attack`} attack={bomb.attack} /></>}
+            {bomb.damage && <>{bomb.attack && ', '}{/^\d+d\d+/i.test(bomb.damage) ? '' : 'Damage '}
+              <BombDamage name={name} damage={bomb.damage} /></>}
+            {bomb.splash !== undefined && <>{bomb.attack || bomb.damage ? ', ' : ''}{bomb.splash} {bomb.type} splash</>}
+            {bomb.calculated && <SourceNote source="Calculated Splash" note="Uses the higher of the normal splash damage and your Intelligence modifier." />}
+            {bomb.persistent && <>, <BombDamage name={name} damage={bomb.persistent} persistent /></>}
+          </small>
+          {bomb.attack && <WeaponTraits attack={bomb.attack} entries={entries} />}
+          </div>
+        </div>
+      })]
         .sort((x, y) => (displayNames.get(String(x?.key)) ?? '').localeCompare(displayNames.get(String(y?.key)) ?? ''))}
-      {displayOnly && alchemicalBombAttacks(c, entries).map(bomb => <div key={bomb.id} className="gear-card">
-        <div className="weapon-offense-header"><strong><EntryDescription name={gradedItemBase(bomb.item)} entry={bomb.item} className="equipment-name" /></strong></div>
-        <small>{bomb.attack && <>Ranged ({bomb.range} feet): Attack <WeaponAttackBonuses label={`${bomb.item.name} attack`} attack={bomb.attack} /></>}
-          {bomb.damage && <>{bomb.attack && ', '}{/^\d+d\d+/i.test(bomb.damage) ? '' : 'Damage '}
-            <BombDamage name={bomb.item.name} damage={bomb.damage} /></>}
-          {bomb.splash !== undefined && <>{bomb.attack || bomb.damage ? ', ' : ''}{bomb.splash} {bomb.type} splash</>}
-          {bomb.calculated && <SourceNote source="Calculated Splash" note="Uses the higher of the normal splash damage and your Intelligence modifier." />}
-          {bomb.persistent && <>, <BombDamage name={bomb.item.name} damage={bomb.persistent} persistent /></>}
-          <SourceNote source={bomb.item.name} note={[bomb.general, bomb.variant !== bomb.general ? bomb.variant : ''].filter(Boolean).join(' ')} />
-        </small>
-      </div>)}
     </div>
   )
 }

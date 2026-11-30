@@ -64,6 +64,13 @@ it('stows weapons and prevents legacy pouch weapons from counting as held', () =
   expect(cheekPouchStatus({ ...legacy, feats: [] }, entries).hasPouches).toBe(false)
 })
 
+it('unequips a held stack when its last available item is stored', () => {
+  const c = { ...base, equipment: [{ name: 'Grenade', qty: 2, equipped: true }] }
+  const first = store(c, 'e:0:Grenade')
+  expect(first.equipment[0]).toMatchObject({ cheekQty: 1, equipped: true })
+  expect(store(first, 'e:0:Grenade').equipment[0]).toMatchObject({ cheekQty: 2, equipped: false })
+})
+
 it('alphabetizes stored equipment and weapons together without changing their saved indexes', () => {
   const c: Character = { ...base,
     equipment: [{ name: 'Tool', qty: 1, cheekQty: 1 }, { name: 'Grenade', qty: 2 }],

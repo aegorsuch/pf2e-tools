@@ -61,3 +61,13 @@ it('does not present cloud damage as direct hit damage', () => {
   expect(attack.damage).toBe('1 slashing')
   expect(attack.variant).toContain('cloud deals 1d6 slashing damage')
 })
+
+it('applies Far Lobber only while the feat is active', () => {
+  const entries = bombEntries(["Alchemist's Fire (Lesser)"])
+  const character = { ...c, equipment: [{ name: entries[0].name, qty: 1 }],
+    feats: [{ name: 'Far Lobber', type: 'Class Feat', level: 1 }] }
+  expect(alchemicalBombAttacks(character, entries)[0]).toMatchObject({ range: 30, attack: { range: 30 } })
+  expect(alchemicalBombAttacks({ ...character, feats: [] }, entries)[0]).toMatchObject({ range: 20, attack: { range: 20 } })
+  expect(alchemicalBombAttacks({ ...character, level: 1,
+    feats: [{ name: 'Far Lobber', type: 'Class Feat', level: 4 }] }, entries)[0].attack?.range).toBe(20)
+})

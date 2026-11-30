@@ -147,7 +147,7 @@ function familiarDisplayState(c: Character, entries: ContentEntry[], isWasp = fa
   const grants = isAquatic ? ['Darkvision', 'Tough'] : activeSpecific ? specificFamiliarGrantedLabels(selectedSpecific) : glyph ? GLYPH_FAMILIAR_ABILITIES
     : leshyAbility ? [leshyAbility] : []
   const porter = !isWasp && !isAquatic ? homunculusPorter(c, activeSpecific) : undefined
-  if (porter) grants.push(porter)
+  const hasPorterSlot = !isWasp && !isAquatic && activeSpecific?.name === 'Homunculus'
   const abilitySlots = (data?.abilities ?? []).map((ability, index) => ({ ability, index }))
     .filter(item => !emissaryAbility || !isDivineEmissaryAbility(item.ability))
     .filter(item => !isAquatic || !!item.ability && !grants.some(grant => grant.toLowerCase() === item.ability.toLowerCase()))
@@ -159,12 +159,12 @@ function familiarDisplayState(c: Character, entries: ContentEntry[], isWasp = fa
       : Math.max(1, skillNames.filter(skill => new RegExp(`\\b${skill}\\b`, 'i').test(grant)).length)
     : grant === 'Dragon' && specificFamiliarInherentDragon(activeSpecific) ? 0 : 1), 0)
   const selectedCount = combined ? activeAbilityChoices.length
-    : activeAbilityChoices.length + Number(!!patronAbility) + Number(!!emissaryAbility) + Number(!!leshySecret) + grantedCount
+    : activeAbilityChoices.length + Number(!!patronAbility) + Number(!!emissaryAbility) + Number(!!leshySecret) + grantedCount + Number(!!porter)
   const hasLeshySecretSlot = !isWasp && familiarSelection(c).leshy && activeFeatsNamed(c, 'Leshy Familiar Secrets').length > 0
   const totalCount = combined ? selectableAbilityLimit : isAquatic ? selectableAbilityLimit + grantedCount : activeSpecific || glyph ? selectableAbilityLimit + Number(!!patronAbility) + Number(!!emissaryAbility)
-    + Number(hasLeshySecretSlot) + grantedCount : dailyAbilityLimit + Number(leshy)
+    + Number(hasLeshySecretSlot) + grantedCount + Number(hasPorterSlot) : dailyAbilityLimit + Number(leshy)
   return { data, patronAbility, specificFamiliars, selectedSpecific,
-    activeSpecific, grants, selectableAbilityLimit, savedAbilities, activeAbilityChoices, skillNames, selectedCount, totalCount, emissaryAbility, leshySecret, leshyAbility }
+    activeSpecific, grants, porter, hasPorterSlot, selectableAbilityLimit, savedAbilities, activeAbilityChoices, skillNames, selectedCount, totalCount, emissaryAbility, leshySecret, leshyAbility }
 }
 
 const specificFamiliarHeader = (name: string) => /\bfamiliar$/i.test(name) ? name : `${name} Familiar`
@@ -1278,13 +1278,13 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
           const isUndead = undeadFamiliar && !isWasp && !isAquatic
           const isCrocodile = crocodileFamiliar && !isWasp && !isAquatic && !isUndead && !isLeshy
           const familiarOaken = isLeshy && knowsSpell(c, entries, 'Oaken Resilience') ? oaken : undefined
-          const { data, patronAbility, specificFamiliars, selectedSpecific, activeSpecific, grants,
+          const { data, patronAbility, specificFamiliars, selectedSpecific, activeSpecific, grants, porter, hasPorterSlot,
             selectableAbilityLimit, savedAbilities, activeAbilityChoices, skillNames, selectedCount, totalCount, emissaryAbility, leshySecret, leshyAbility } =
             familiarDisplayState(c, entries, isWasp, isAquatic, combined)
           const medicRank = familiarMedicRank(c)
           const specificAccess = selectedSpecific && featAccess(c, selectedSpecific)
           const grantedNames = [...grants.map(specificFamiliarAbilityName), ...(combined ? ['Burrower', 'Flier'] : []),
-            ...(emissaryAbility ? [emissaryAbility] : [])]
+            ...(emissaryAbility ? [emissaryAbility] : []), ...(porter ? [porter] : [])]
           const familiarType = combined ? 'Wasp familiar' : isAquatic ? 'Aquatic pet' : spiritFamiliar ? 'Spirit familiar' : isUndead ? 'Undead familiar' : isLeshy ? 'Leshy familiar'
             : isCrocodile ? 'Crocodile familiar' : glyph ? 'Glyph familiar' : 'Familiar'
           const familiarLabel = isWasp ? 'Wasp familiar' : familiarType
@@ -1439,6 +1439,10 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
             return { key: `granted:${index}:${grant}`, name: isLeshy && name === leshyAbility ? `Leshy Familiar (${name})` : grant, entry,
               after: name === 'Medic' || name === 'Restorative Familiar' ? healingAbilityControls(name) : undefined }
           }))
+          if (porter) familiarAbilityItems.push({ key: 'porter', name: porter,
+            entry: familiarAbilityEntry(porter, familiarAbilityCatalog, c),
+            removeLabel: `Remove ${familiarLabel} Porter ability`,
+            onRemove: () => saveAbilityOptions({ porter: undefined }) })
           if (isAquatic) familiarAbilityItems.push({ key: 'aquatic-special', name: 'Aquatic',
             after: <SourceNote source="Aquatic" note={aquaticNote} inlineSource={false} /> })
           if (isWasp) {
@@ -1559,16 +1563,6 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
           </section>}
           <section className="companion-actions">
           <h5>Special</h5>
-          {activeSpecific?.name === 'Homunculus' && <label>Porter{' '}
-            <select aria-label="Homunculus Porter ability" value={data?.abilityOptions?.porter ?? ''} onChange={event => {
-              const choice = event.target.value
-              saveAbilityOptions({ porter: choice === 'Item Delivery' || choice === 'Valet' ? choice : undefined })
-            }}>
-              <option value="">Choose ability</option>
-              <option value="Item Delivery">Item Delivery</option>
-              <option value="Valet">Valet</option>
-            </select>
-          </label>}
           {minionAbilityPicker({
             label: familiarLabel,
             expanded: true,
@@ -1577,6 +1571,18 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
             entries,
             character: c,
             onAdd: activeAbilityChoices.length < selectableAbilityLimit ? chooseAbility : undefined,
+            children: hasPorterSlot && !porter && <SearchableSelect aria-label="Homunculus Porter ability" value=""
+              onChange={event => {
+                const choice = event.target.value
+                if ((choice === 'Item Delivery' || choice === 'Valet')
+                  && !activeAbilityChoices.some(item => item.ability.toLowerCase() === choice.toLowerCase()))
+                  saveAbilityOptions({ porter: choice })
+              }}>
+              <option value="">+</option>
+              {(['Item Delivery', 'Valet'] as const).filter(choice =>
+                !activeAbilityChoices.some(item => item.ability.toLowerCase() === choice.toLowerCase()))
+                .map(choice => <option key={choice} value={choice}>{choice}</option>)}
+            </SearchableSelect>,
           })}
           </section>
           <section className="companion-actions">

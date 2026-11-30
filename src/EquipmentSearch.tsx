@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ActionIcon } from './ActionIcon'
 import { activeFeatsNamed, ringCapacity, ringCount, type SectionProps } from './builder'
-import { gradedItemBase, isLowestGrade } from './gradedItems'
+import { addBombEquipment, gradedItemBase, isLowestGrade } from './gradedItems'
 import { isCompanionEquipmentItem } from './companions'
 import { EntryDescription } from './EntryDescription'
 import { EQUIPMENT_BONUS_SKILLS, equipmentBonusSkills, equipmentDisplayName, equipmentFitsGroup, equipmentGroupName, equipmentSkillBonuses, isKillersBelt, killersBeltGrade, type EquipmentGroupName } from './equipmentGroups'
@@ -11,8 +11,8 @@ import { PickerSort, sortPickerOptions, type PickerSortOrder } from './PickerSor
 
 const PAGE = 100
 
-export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkill, bombsOnly = false }: SectionProps & {
-  category?: EquipmentGroupName; onClose?: () => void; fixedSkill?: string; bombsOnly?: boolean
+export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkill }: SectionProps & {
+  category?: EquipmentGroupName; onClose?: () => void; fixedSkill?: string
 }) {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<PickerSortOrder>('name')
@@ -22,7 +22,6 @@ export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkil
   const ringsFull = ringCount(c, entries) >= ringCapacity(c)
   const candidates = useMemo(() => entries.filter(entry => entry.kind === 'item'
     && !isCompanionEquipmentItem(entry) && isLowestGrade(entries, entry)
-    && (!bombsOnly || entry.systems.includes('pf2e') && entry.traits.some(trait => /^bomb$/i.test(trait)))
     && (!isKillersBelt(entry.name) || equipmentDisplayName(entry.name) === "Killer's Belt")
     && (!category || equipmentFitsGroup(entry, category))).map(entry => {
     const displayName = equipmentDisplayName(isLowestGrade(entries, entry) ? gradedItemBase(entry) : entry.name)
@@ -34,7 +33,7 @@ export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkil
       key: entry.source === 'official' && entry.data.url
         ? `${entry.systems.join(',')}:${entry.data.url}:${entry.level}:${displayName}` : entry.id,
     }
-  }), [bombsOnly, category, entries])
+  }), [category, entries])
   const availableSkills = useMemo(() => {
     if (fixedSkill) return []
     const found = new Set<string>()
@@ -51,7 +50,7 @@ export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkil
   useEffect(() => {
     if (!selectedSkill && sort === 'item-bonus') setSort('name')
   }, [selectedSkill, sort])
-  const active = !!query.trim() || !!category || !!selectedSkill || bombsOnly
+  const active = !!query.trim() || !!category || !!selectedSkill
   const matches = useMemo(() => {
     if (!active) return []
     const q = query.trim().replace(/[\u2018\u2019]/g, "'").toLowerCase()
@@ -80,7 +79,7 @@ export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkil
   }, [active, candidates, query, c.equipment, c.systems, sort, system, selectedSkill])
   return <div className="equipment-search">
     <div className="row">
-      <input type="search" aria-label={`Search ${bombsOnly ? 'bombs' : category?.toLowerCase() ?? 'equipment'}`} placeholder={`Search ${bombsOnly ? 'bombs' : category?.toLowerCase() ?? 'equipment'}`}
+      <input type="search" aria-label={`Search ${category?.toLowerCase() ?? 'equipment'}`} placeholder={`Search ${category?.toLowerCase() ?? 'equipment'}`}
         value={query} onChange={event => { setQuery(event.target.value); setLimit(PAGE) }} />
       <GearSystemFilter value={system} onChange={value => { setSystem(value); setLimit(PAGE) }} />
       <PickerSort label={`Sort ${category?.toLowerCase() ?? 'equipment'} by`}
@@ -101,6 +100,11 @@ export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkil
           || g.name === 'Storied Skin' && (c.equipment.some(item => item.name === g.name && item.qty > 0)
             || c.systems.includes('pf2e') && activeFeatsNamed(c, 'Tattooed Historian Dedication').length > 0)}
           title={equipmentGroupName(g) === 'Rings' && ringsFull ? 'Ring capacity reached' : undefined} onClick={() => {
+          if (!category && g.systems.includes('pf2e') && g.traits.some(trait => /^bomb$/i.test(trait))) {
+            save({ equipment: addBombEquipment(c, entries, g) })
+            onClose?.()
+            return
+          }
           const have = c.equipment.find(item => (item.name === g.name || g.traits.some(trait => /^bomb$/i.test(trait))
             && entries.some(entry => entry.kind === 'item' && entry.name === item.name
               && entry.systems.includes('pf2e') && entry.traits.some(trait => /^bomb$/i.test(trait))

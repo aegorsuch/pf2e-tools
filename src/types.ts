@@ -334,7 +334,7 @@ export interface Character {
   classArchetypeDisplacedFeats?: { className: string; feat: Character['feats'][number] }[]
   skippedFeatSlots?: string[]
   dismissedFeatSlots?: string[]
-  equipment: { name: string; qty: number; group?: EquipmentGroupName | 'Belts' | 'Waist'; scrollSpell?: string; cheekQty?: number; cheekPreparedQty?: number; mechanicRigQty?: number; mechanicMedicMods?: MedicMod[]; mechanicItemId?: string }[]
+  equipment: { name: string; qty: number; group?: EquipmentGroupName | 'Belts' | 'Waist'; scrollSpell?: string; cheekQty?: number; cheekPreparedQty?: number; mechanicRigQty?: number; mechanicMedicMods?: MedicMod[]; mechanicItemId?: string; equipped?: boolean }[]
   scrollAdeptPreparations?: ({ spellId: string; name: string; rank: number; used?: boolean } | null)[]
   simplePoisonsSpent?: number
   poisonWeaponActive?: boolean

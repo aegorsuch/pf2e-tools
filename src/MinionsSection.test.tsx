@@ -87,8 +87,18 @@ it('shows alchemical familiar intelligence-based skills after its homunculus upg
   expect(markup).toContain('Acrobatics +12')
   expect(markup).toContain('Stealth +12')
   expect(markup).not.toContain('aria-label="Specific familiar"')
+  expect(markup).toContain('(4/5)')
+  expect(markup).toContain('aria-label="Homunculus Porter ability"')
+  expect(hasOption(MinionsContent({ c, entries: [], save }), 'Item Delivery')).toBe(true)
+  expect(hasOption(MinionsContent({ c, entries: [], save }), 'Valet')).toBe(true)
+  findSelect(MinionsContent({ c, entries: [], save }), 'Homunculus Porter ability')!({ target: { value: 'Flier' } })
+  expect(c.familiar?.abilityOptions?.porter).toBeUndefined()
   findSelect(MinionsContent({ c, entries: [], save }), 'Homunculus Porter ability')!({ target: { value: 'Valet' } })
   expect(c.familiar?.abilityOptions?.porter).toBe('Valet')
+  expect(renderToStaticMarkup(<MinionsContent c={c} entries={[]} save={save} />)).toContain('(5/5)')
+  vi.stubGlobal('window', { confirm: vi.fn(() => true) })
+  findButton(MinionsContent({ c, entries: [], save }), 'Remove Familiar Porter ability')!()
+  expect(c.familiar?.abilityOptions?.porter).toBeUndefined()
 })
 
 it('opens Spirit of the Beast from its spell action and synchronizes companion aspects', () => {

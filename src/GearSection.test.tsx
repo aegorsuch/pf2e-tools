@@ -59,6 +59,17 @@ it('omits the redundant attack stats for ordinary weapons while retaining traits
   expect(markup).toContain('class="gear-traits"')
 })
 
+it('counts equipped bombs against weapon and shield hand capacity', () => {
+  const bomb: ContentEntry = { ...weapon, id: 'bomb', kind: 'item', name: 'Bomb', traits: ['Bomb'] }
+  const sword = { ...weapon, data: { ...weapon.data, hands: 1 } }
+  const shield: OwnedShield = { id: 'shield', name: 'Steel Shield', hardness: 5, hp: 20, damage: 0, raised: false, equipped: false }
+  const c: Character = { ...character([]), equipment: [{ name: 'Bomb', qty: 2, equipped: true }], shield }
+  expect(equippedHands(c, [sword, bomb])).toBe(2)
+  expect(canEquipShield(c, [sword, bomb], shield)).toBe(false)
+  expect(canEquipShield(c, [sword, bomb], { ...shield, name: 'Buckler' })).toBe(true)
+  expect(equippedHands({ ...c, equipment: [{ ...c.equipment[0], cheekQty: 2 }] }, [sword, bomb])).toBe(1)
+})
+
 it('shows Cooperative Nature as a conditional bonus to Aid with a weapon', () => {
   const c = character([{ name: 'Cooperative Nature', type: 'Ancestry Feat', level: 1 }])
   const render = (character: Character) => renderToStaticMarkup(<WeaponList c={character} entries={[weapon]} save={() => {}} />)
