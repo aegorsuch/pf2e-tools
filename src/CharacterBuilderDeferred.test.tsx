@@ -32,7 +32,7 @@ it('rolls weapon and rune damage together without opening the equipment card', a
     await act(async () => root.render(<WeaponList c={c} entries={[sword]} save={() => {}} />))
     const roll = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Longsword: Damage"]')!
     const formula = roll.textContent
-    expect(formula).toBe('1d8+2 Slashing + 1d6 Fire + 1d4 Slashing + 1d6 Persistent Bleed')
+    expect(formula).toBe('1d8+1d4+2 Slashing + 1d6 Fire + 1d6 Persistent Bleed')
     const card = roll.closest('details')!
     card.open = false
     expect(card.open).toBe(false)
@@ -53,13 +53,15 @@ it('rolls weapon and rune damage together without opening the equipment card', a
     ], weapons: [{ ...c.weapons![0], runes: [] }], ...spellActiveChange(c, 'Gravity Weapon', true) }
     await act(async () => root.render(<WeaponList c={ranger} entries={[sword]} save={() => {}} />))
     await act(async () => roll.click())
-    expect(roll.textContent?.trim()).toBe('3 Slashing + 2 Slashing')
+    expect(roll.textContent?.trim()).toBe('5 Slashing')
     await act(async () => roll.click())
-    const torch: Character = { ...c, feats: [{ name: 'Torch Goblin', type: 'Ancestry Feat', level: 1 }],
+    const torch: Character = { ...c, weapons: [{ ...c.weapons![0], striking: 3 }],
+      feats: [{ name: 'Torch Goblin', type: 'Ancestry Feat', level: 1 }],
       activeFeatEffects: ['Torch Goblin'] }
     await act(async () => root.render(<WeaponList c={torch} entries={[sword]} save={() => {}} />))
+    expect(roll.textContent).toContain('1d6+4 Fire')
     await act(async () => roll.click())
-    expect(roll.textContent?.trim()).toBe('4 Slashing + 1 Fire + 1 Persistent Bleed + 1 Fire')
+    expect(roll.textContent?.trim()).toBe('7 Slashing + 5 Fire + 1 Persistent Bleed')
     expect(roll.closest('small')?.querySelector('[aria-label="Torch Goblin note"]')).toBeTruthy()
     await act(async () => roll.click())
     const maul: ContentEntry = { ...sword, id: 'maul', name: 'Maul', data: { weapon_category: 'Martial', damage: '1d8 bludgeoning' } }

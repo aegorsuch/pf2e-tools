@@ -10,7 +10,7 @@ import { confirmRemoval } from './confirmRemoval'
 import { isAncestralEmbrace, isBastionNamedArmor, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isIncendiaryArmor, isLibraryRobes, isMountainArmor, isScaleOfIgroonShield, scaledNamedArmorDescription, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS } from './namedArmor'
 import { SourceNote } from './Info'
 import { EntryDescription } from './EntryDescription'
-import { DamageRoll, MultipleDamageRoll } from './SpellDamage'
+import { damageGroupingType, DamageRoll, MultipleDamageRoll } from './SpellDamage'
 import { ABILITY_LABEL, APEX_AUGMENTATIONS, MOBILITY_ENHANCER_SPEEDS, activeApexAugmentation, armorBulk, armorStrengthMet, installedApexAugmentations } from './builder'
 import { barbarianInstinct, classHandwrapKind, isGiantWeapon } from './builder'
 import { addBombEquipment, gradedItemBase, isLowestGrade } from './gradedItems'
@@ -192,14 +192,15 @@ function parseWeaponDamage(value: string, baseType: string) {
 function WeaponDamage({ name, value, minimum, extras }: {
   name: string; value: string; minimum?: number; extras: { source: string; value: string; note?: string }[]
 }) {
-  const formula = [value, ...extras.map(extra => extra.value)]
+  const originalFormula = [value, ...extras.map(extra => extra.value)]
     .map(item => formatDamageTypes(item).replace(/\s*\(conditional\)/ig, '')).join(' + ')
   const primary = parseWeaponDamage(value, '')
-  if (!primary || !primary.dice) return <>{formula}</>
+  if (!primary || !primary.dice) return <>{originalFormula}</>
   const unrolled: string[] = []
   const components = extras.flatMap(extra => {
     const component = parseWeaponDamage(extra.value, primary.type)
     if (!component) { unrolled.push(formatDamageTypes(extra.value)); return [] }
+    const formulaType = component.type.replace(/\s*\(conditional\)/ig, '')
     if (/^precision$/i.test(component.type)) component.type = `${primary.type} (precision)`
     const displayType = component.type.replace(/\s*\(conditional\)/ig, '')
     const conditional = extra.source === 'Gravity Weapon' || /conditional|critical hit|vs\.|only\)/i.test(component.type)
@@ -210,8 +211,24 @@ function WeaponDamage({ name, value, minimum, extras }: {
     if (extra.source === 'Boost') component.type += ' (Boost)'
     if (!conditional && /\b(?:ignores|ignore)\s+(?:\w+\s+)?resistance\b/i.test(extra.note ?? ''))
       component.type += ` (${extra.source})`
-    return [{ ...component, displayType }]
+    return [{ ...component, displayType, formulaType }]
   })
+  const groups = [{ ...primary, formulaType: primary.type }, ...components].reduce<{
+    type: string; formulaType: string; dice: Map<number, number>; bonus: number
+  }[]>((result, component) => {
+    let group = result.find(item => damageGroupingType(item.type) === damageGroupingType(component.type))
+    if (!group) {
+      group = { type: component.type, formulaType: component.formulaType, dice: new Map(), bonus: 0 }
+      result.push(group)
+    }
+    if (component.dice) group.dice.set(component.sides, (group.dice.get(component.sides) ?? 0) + component.dice)
+    group.bonus += component.bonus ?? 0
+    return result
+  }, [])
+  const formula = [...groups.map(group => {
+    const dice = [...group.dice].map(([sides, count]) => `${count}d${sides}`).join('+')
+    return `${dice}${group.bonus ? `${dice && group.bonus > 0 ? '+' : ''}${group.bonus}` : dice ? '' : '0'} ${group.formulaType}`
+  }), ...unrolled].join(' + ')
   return <span onClick={event => event.stopPropagation()}><DamageRoll name={name} toggleResult preserveDamage resultOnButton buttonText={formula}
     damage={{ label: 'Damage', ...primary, minimum, components, combineComponents: true, unrolled }} /></span>
 }

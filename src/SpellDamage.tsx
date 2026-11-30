@@ -7,6 +7,7 @@ type Damage = { label: string; dice: number; sides: number; type: string; bonus?
   components?: { dice: number; sides: number; type: string; displayType?: string; bonus?: number }[]; combineComponents?: boolean; note?: string }
 type DamageResult = number | number[] | { primary: number; additional: number }
 type DamageRollState = DamageResult | { damage: Damage; result: DamageResult }
+export const damageGroupingType = (type: string) => type.replace(/\s*\((?:[^()]*,\s*)?conditional\)$/i, '').toLowerCase()
 const hasDamageSnapshot = (value: DamageRollState | undefined): value is { damage: Damage; result: DamageResult } =>
   typeof value === 'object' && value !== null && 'damage' in value
 type DragonBreathEnergy = 'acid' | 'cold' | 'electricity' | 'fire'
@@ -696,7 +697,7 @@ function DamageResultText({ damage, result, showPrimaryLabel = true, separator =
     ? <> {(() => {
       const components = [{ type: damage.type, displayType: damage.type }, ...damage.components]
       const totals = damage.combineComponents ? components.reduce<{ type: string; displayType: string; value: number }[]>((groups, component, index) => {
-        const group = groups.find(item => item.type.toLowerCase() === component.type.toLowerCase())
+        const group = groups.find(item => damageGroupingType(item.type) === damageGroupingType(component.type))
         if (group) group.value += result[index]
         else groups.push({ type: component.type, displayType: component.displayType ?? component.type, value: result[index] })
         return groups
