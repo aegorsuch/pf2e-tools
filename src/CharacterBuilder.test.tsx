@@ -13,8 +13,9 @@ import { FeatChoice } from './FeatChoice'
 import { GREATER_CROSS_PLATFORM_APPLICATION_FEAT, VERSATILE_FIRMWARE_FEAT } from './technomancer'
 import { SearchableSelect } from './SearchableSelect'
 import { WitchwarperAnchor } from './WitchwarperFeatures'
-import { armorClass, automaticBackpack, automaticSkillItems, classDifficultyClass, classLabel, humbugPocketBonus, investedItemCount, isSpellActive, marvelousMedicinesBonus, orphanedArchetypeFeats, plannedSlots, spellActiveChange, subclassOptions, syncClassArchetypeDedication, warriorLegendWeakness, wildwoodInkBonus } from './builder'
+import { antigravHarnessBonus, armbandsOfAthleticismBonus, armorClass, automaticBackpack, automaticSkillItems, classDifficultyClass, classLabel, daredevilBootsBonus, ephemeralExoskeletonBonus, humbugPocketBonus, investedItemCount, isSpellActive, killerBeltBonus, marvelousMedicinesBonus, messengersRingBonus, orphanedArchetypeFeats, plannedSlots, ringCount, spellActiveChange, subclassOptions, syncClassArchetypeDedication, tradecraftTattooBonus, warriorLegendWeakness, wildwoodInkBonus } from './builder'
 import snapshot from '../public/data/aon-pf2e.json?raw'
+import sfSnapshot from '../public/data/aon-sf2e.json?raw'
 import { GearSystemFilter } from './GearSystemFilter'
 import type { GearSystem } from './gearSystem'
 import { SkillsSection } from './SkillsSection'
@@ -145,6 +146,120 @@ it('automatically scales trained Society and Stealth equipment without changing 
   expect(automaticSkillItems(saved, content.entries)).toEqual([])
   expect(wildwoodInkBonus(saved, content.entries)).toEqual({ source: 'Wildwood Ink', value: 1 })
   expect(humbugPocketBonus(saved, content.entries)).toEqual({ source: 'Humbug Pocket', value: 2 })
+})
+
+it('automatically grants and scales Intimidation and Crafting gear without replacing saved items', () => {
+  const previous = getSettings()
+  onTestFinished(() => { updateSettings(previous); content.entries = [] })
+  updateSettings({ automaticGear: true })
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  const names = ['Ranger', "Killer's Belt", 'Killer\u2019s Belt', 'Greater Killer\u2019s Belt',
+    'Tradecraft Tattoo', 'Tradecraft Tattoo (Greater)']
+  content.entries = hits.filter(hit => names.includes(String(hit._source?.name))
+    && ['class', 'equipment'].includes(String(hit._source?.category)))
+    .map(hit => mapAonHit(hit, 'pf2e')).filter((entry): entry is ContentEntry => !!entry)
+  const c: Character = { id: 'craft-intimidation-gear', systems: ['pf2e'], name: 'Test', level: 3, className: 'Ranger',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, skillPicks: ['Intimidation', 'Crafting'],
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const grants = (level: number) => automaticSkillItems({ ...c, level }, content.entries).map(item => item.name)
+  expect(grants(3)).toEqual([])
+  expect(grants(4)).toEqual(["Killer's Belt"])
+  expect(grants(9)).toEqual(["Killer's Belt", 'Tradecraft Tattoo'])
+  expect(grants(17)).toEqual(["Killer's Belt", 'Tradecraft Tattoo (Greater)'])
+  expect(automaticSkillItems({ ...c, level: 20, skillPicks: [] }, content.entries)).toEqual([])
+  expect(automaticSkillItems({ ...c, level: 20, systems: ['sf2e'] }, content.entries)).toEqual([])
+  const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
+  for (const [level, bonus, dice] of [[4, 1, 1], [9, 2, 2], [17, 3, 3]] as const) {
+    const character = { ...c, level }
+    expect(killerBeltBonus(character, content.entries)).toEqual({ source: "Killer's Belt", value: bonus })
+    const html = render(character)
+    expect(html).toContain('Killer&#x27;s Belt (Invested)')
+    expect(html).toContain(`Persistent bleed: ${dice}d6 persistent bleed`)
+  }
+  const saved = { ...c, level: 17, equipment: [{ name: 'Greater Killer\u2019s Belt', qty: 1 },
+    { name: 'Tradecraft Tattoo', qty: 1 }] }
+  expect(tradecraftTattooBonus(saved, content.entries)).toEqual({ source: 'Tradecraft Tattoo (Greater)', value: 3 })
+  expect(investedItemCount(saved, content.entries)).toBe(investedItemCount({ ...saved, equipment: [] }, content.entries))
+  const html = render(saved)
+  expect(html.match(/>Killer&#x27;s Belt \(Invested\)<\/button>/g)).toHaveLength(1)
+  expect(html).toContain('Tradecraft Tattoo (Greater) (Invested)')
+  expect(saved.equipment.map(item => item.name)).toEqual(['Greater Killer\u2019s Belt', 'Tradecraft Tattoo'])
+  updateSettings({ automaticGear: false })
+  expect(grants(17)).toEqual([])
+  expect(killerBeltBonus({ ...c, level: 17 }, content.entries)).toBeUndefined()
+  expect(tradecraftTattooBonus(saved, content.entries)).toEqual({ source: 'Tradecraft Tattoo', value: 2 })
+})
+
+it('grants class-specific movement gear at each item level and preserves saved equipment', () => {
+  const previous = getSettings()
+  onTestFinished(() => { updateSettings(previous); content.entries = [] })
+  updateSettings({ automaticGear: true })
+  const load = (raw: string, system: 'pf2e' | 'sf2e', names: string[]) =>
+    (JSON.parse(raw) as Parameters<typeof mapAonHit>[0][]).filter(hit => names.includes(String(hit._source?.name))
+      && ['class', 'equipment'].includes(String(hit._source?.category)))
+      .map(hit => mapAonHit(hit, system)).filter((entry): entry is ContentEntry => !!entry)
+  content.entries = [
+    ...load(snapshot, 'pf2e', ['Fighter', 'Barbarian', 'Daredevil Boots', 'Daredevil Boots (Greater)',
+      'Armbands of Athleticism', 'Armbands of Athleticism (Greater)', 'Instinct Crown']),
+    ...load(sfSnapshot, 'sf2e', ['Soldier', 'Antigrav Harness (Commercial)', 'Antigrav Harness (Tactical)',
+      'Antigrav Harness (Advanced)', 'Ephemeral Exoskeleton']),
+  ]
+  const base: Character = { id: 'movement-gear', systems: ['pf2e', 'sf2e'], name: 'Test', level: 1, className: 'Fighter',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, skillPicks: ['Acrobatics', 'Athletics'],
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const names = (c: Character) => automaticSkillItems(c, content.entries).map(item => item.name)
+  expect(names({ ...base, level: 8 })).toEqual([])
+  expect(names({ ...base, level: 9 })).toEqual(['Armbands of Athleticism'])
+  expect(names({ ...base, level: 10 })).toEqual(['Daredevil Boots', 'Armbands of Athleticism'])
+  const pf = { ...base, level: 17, equipment: [{ name: 'Daredevil Boots', qty: 1 }] }
+  expect(names(pf)).toEqual(['Daredevil Boots (Greater)', 'Armbands of Athleticism (Greater)'])
+  expect(daredevilBootsBonus(pf, content.entries)?.value).toBe(3)
+  expect(armbandsOfAthleticismBonus(pf, content.entries)?.value).toBe(3)
+  expect(renderToStaticMarkup(<CharacterBuilder character={pf} onClose={() => {}} />)).toContain('Daredevil Boots (Greater)')
+  expect(pf.equipment[0].name).toBe('Daredevil Boots')
+  const sf = { ...base, systems: ['sf2e'] as Character['systems'], className: 'Soldier' }
+  expect(names({ ...sf, level: 5 })).toEqual([])
+  expect(names({ ...sf, level: 6 })).toEqual(['Antigrav Harness (Commercial)'])
+  expect(names({ ...sf, level: 12 })).toEqual(['Antigrav Harness (Tactical)'])
+  expect(names({ ...sf, level: 17 })).toEqual(['Antigrav Harness (Tactical)', 'Ephemeral Exoskeleton'])
+  const high = { ...sf, level: 18, equipment: [{ name: 'Antigrav Harness (Commercial)', qty: 1 }] }
+  expect(names(high)).toEqual(['Antigrav Harness (Advanced)', 'Ephemeral Exoskeleton'])
+  expect(antigravHarnessBonus(high, content.entries)?.value).toBe(3)
+  expect(ephemeralExoskeletonBonus(high, content.entries)?.value).toBe(3)
+  expect(names({ ...base, level: 20, className: undefined })).toEqual([])
+  expect(names({ ...base, level: 20, className: 'Barbarian', skillPicks: [] })).toContain('Instinct Crown')
+  expect(names({ ...base, level: 9, className: 'Barbarian', skillPicks: [] })).not.toContain('Instinct Crown')
+  expect(names({ ...base, level: 20, className: 'Fighter', skillPicks: [] })).not.toContain('Instinct Crown')
+  updateSettings({ automaticGear: false })
+  expect(names(high)).toEqual([])
+})
+
+it('grants and upgrades Messenger’s Ring for trained Diplomacy', () => {
+  const previous = getSettings()
+  onTestFinished(() => { updateSettings(previous); content.entries = [] })
+  updateSettings({ automaticGear: true })
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  content.entries = hits.filter(hit => ['Fighter', "Messenger's Ring", "Messenger's Ring (Greater)"].includes(String(hit._source?.name))
+    && ['class', 'equipment'].includes(String(hit._source?.category)))
+    .map(hit => mapAonHit(hit, 'pf2e')).filter((entry): entry is ContentEntry => !!entry)
+  const c: Character = { id: 'messenger-ring', systems: ['pf2e'], name: 'Test', level: 9, className: 'Fighter',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, skillPicks: ['Diplomacy'],
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const ring = (character: Character) => automaticSkillItems(character, content.entries).find(item => item.family === "Messenger's Ring")
+  expect(ring({ ...c, level: 8 })).toBeUndefined()
+  expect(ring(c)?.name).toBe("Messenger's Ring")
+  expect(messengersRingBonus(c, content.entries)?.value).toBe(2)
+  expect(ringCount(c, content.entries)).toBe(1)
+  expect(renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)).toContain('Messenger&#x27;s Ring (Invested)')
+  const saved = { ...c, level: 17, equipment: [{ name: "Messenger's Ring", qty: 1 }] }
+  expect(ring(saved)?.name).toBe("Messenger's Ring (Greater)")
+  expect(messengersRingBonus(saved, content.entries)?.value).toBe(3)
+  expect(ringCount(saved, content.entries)).toBe(1)
+  expect(investedItemCount(saved, content.entries)).toBe(investedItemCount({ ...saved, equipment: [] }, content.entries))
+  expect(ring({ ...c, skillPicks: [] })).toBeUndefined()
+  updateSettings({ automaticGear: false })
+  expect(ring(saved)).toBeUndefined()
+  expect(messengersRingBonus(saved, content.entries)?.value).toBe(2)
 })
 
 it('shows active temporary HP in the collapsed Defense summary', () => {

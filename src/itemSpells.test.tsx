@@ -86,6 +86,32 @@ it('uses the automatically upgraded Wildwood Ink as the item spell source', () =
   expect(spells[0]).toMatchObject({ source: { name: 'Wildwood Ink (Greater)' }, frequency: 'once per day', actions: 'Reaction' })
 })
 
+it('uses the automatically upgraded Tradecraft Tattoo as the item spell source', () => {
+  const entries = [official('Ranger'), official('Tradecraft Tattoo'), official('Tradecraft Tattoo (Greater)'), official('Creation')]
+  const c: Character = { ...base, className: 'Ranger', level: 17, skillPicks: ['Crafting'],
+    equipment: [{ name: 'Tradecraft Tattoo', qty: 1 }] }
+  const spells = itemSpells(c, entries).filter(spell => spell.name === 'Creation')
+  expect(spells).toHaveLength(1)
+  expect(spells[0]).toMatchObject({ source: { name: 'Tradecraft Tattoo (Greater)' }, frequency: 'once per day', actions: '1 minute' })
+})
+
+it('grants Messenger’s Ring spells with their separate frequencies', () => {
+  const entries = [official('Fighter'), official("Messenger's Ring"), official("Messenger's Ring (Greater)"),
+    official('Message'), official('Animal Messenger'), official('Sending')]
+  const c: Character = { ...base, level: 9, skillPicks: ['Diplomacy'] }
+  const spells = (character: Character) => itemSpells(character, entries).filter(spell => spell.source.name.startsWith("Messenger's Ring"))
+  expect(spells(c)).toMatchObject([
+    { name: 'Animal Messenger', rank: 2, actions: '1 minute', frequency: 'once per day' },
+    { name: 'Message', rank: 5, actions: 'Single Action', frequency: 'At will' },
+  ])
+  expect(spells({ ...c, level: 17, equipment: [{ name: "Messenger's Ring", qty: 1 }] })).toMatchObject([
+    { name: 'Animal Messenger', rank: 2, frequency: 'once per day' },
+    { name: 'Message', rank: 9, frequency: 'At will' },
+    { name: 'Sending', rank: 5, actions: 'Three Actions', frequency: 'once per hour' },
+  ])
+  expect(spells({ ...c, skillPicks: [] })).toEqual([])
+})
+
 it('adds the selected greater maniacal ring trap spell with shared daily uses', () => {
   const ring = official('Ring of Maniacal Devices (Greater)')
   const entries = [ring, official('Fireball'), official('Howling Blizzard')]

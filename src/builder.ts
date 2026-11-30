@@ -7984,25 +7984,58 @@ export function automaticBackpackIndex(c: Character, entries: ContentEntry[]) {
   return name ? c.equipment.findIndex(item => item.name === name && item.qty - (item.cheekQty ?? 0) > 0) : -1
 }
 
+const automaticGearCatalogs = new WeakMap<ContentEntry[], Map<string, ContentEntry>>()
 export function automaticSkillItems(c: Character, entries: ContentEntry[]) {
-  if (!getSettings().automaticGear || !c.systems.includes('pf2e') || c.level < 4) return []
+  if (!getSettings().automaticGear || c.level < 4) return []
   const ranks = ranksAt(c, entries)
+  let catalog = automaticGearCatalogs.get(entries)
+  if (!catalog) {
+    catalog = new Map()
+    for (const entry of entries) if (!entry.deleted && (entry.kind === 'item' || entry.kind === 'class')) {
+      for (const system of entry.systems) {
+        const name = entry.kind === 'item' && isKillersBelt(entry.name) ? equipmentDisplayName(entry.name) : entry.name
+        const key = `${system}\0${entry.kind}\0${name}`
+        if (!catalog.has(key)) catalog.set(key, entry)
+      }
+    }
+    automaticGearCatalogs.set(entries, catalog)
+  }
+  const pathfinderClass = c.systems.includes('pf2e') && catalog.has(`pf2e\0class\0${c.className}`)
+  const starfinderClass = c.systems.includes('sf2e') && catalog.has(`sf2e\0class\0${c.className}`)
   const items = [
     { family: 'Wildwood Ink', skill: 'Stealth', level: 4, grade: c.level >= 17 ? ' (Major)' : c.level >= 10 ? ' (Greater)' : '',
-      group: 'Tattoos' as const },
+      group: 'Tattoos' as const, system: 'pf2e' as const, eligible: c.systems.includes('pf2e') },
     { family: 'Humbug Pocket', skill: 'Society', level: 9, grade: c.level >= 17 ? ' (Greater)' : '',
-      group: 'Other Worn Items' as const },
+      group: 'Other Worn Items' as const, system: 'pf2e' as const, eligible: c.systems.includes('pf2e') },
     { family: 'Marvelous Medicines', skill: 'Medicine', level: 12, grade: c.level >= 18 ? ' (Greater)' : '',
-      group: 'Toolkits' as const },
+      group: 'Toolkits' as const, system: 'pf2e' as const, eligible: c.systems.includes('pf2e') },
+    { family: "Killer's Belt", skill: 'Intimidation', level: 4, grade: '', group: 'Belt' as const,
+      system: 'pf2e' as const, eligible: c.systems.includes('pf2e') },
+    { family: 'Tradecraft Tattoo', skill: 'Crafting', level: 9, grade: c.level >= 17 ? ' (Greater)' : '',
+      group: 'Tattoos' as const, system: 'pf2e' as const, eligible: c.systems.includes('pf2e') },
+    { family: "Messenger's Ring", skill: 'Diplomacy', level: 9, grade: c.level >= 17 ? ' (Greater)' : '',
+      group: 'Rings' as const, system: 'pf2e' as const, eligible: c.systems.includes('pf2e') },
+    { family: 'Instinct Crown', skill: '', level: 10, grade: '',
+      group: 'Headwear' as const, system: 'pf2e' as const, eligible: pathfinderClass && c.className === 'Barbarian' },
+    { family: 'Daredevil Boots', skill: 'Acrobatics', level: 10, grade: c.level >= 17 ? ' (Greater)' : '',
+      group: 'Boots' as const, system: 'pf2e' as const, eligible: pathfinderClass },
+    { family: 'Armbands of Athleticism', skill: 'Athletics', level: 9, grade: c.level >= 17 ? ' (Greater)' : '',
+      group: 'Arms' as const, system: 'pf2e' as const, eligible: pathfinderClass },
+    { family: 'Antigrav Harness', skill: 'Acrobatics', level: 6,
+      grade: c.level >= 18 ? ' (Advanced)' : c.level >= 12 ? ' (Tactical)' : ' (Commercial)',
+      group: 'Other Worn Items' as const, system: 'sf2e' as const, eligible: starfinderClass },
+    { family: 'Ephemeral Exoskeleton', skill: 'Athletics', level: 17, grade: '',
+      group: 'Other Worn Items' as const, system: 'sf2e' as const, eligible: starfinderClass },
   ]
   return items.flatMap(item => {
-    if (c.level < item.level || !(ranks[item.skill] > 0)) return []
+    if (!item.eligible || c.level < item.level || item.skill && !(ranks[item.skill] > 0)) return []
     const name = item.family + item.grade
-    const entry = entries.find(candidate => candidate.name === name && candidate.kind === 'item'
-      && !candidate.deleted && candidate.systems.includes('pf2e'))
+    const entry = catalog.get(`${item.system}\0item\0${name}`)
     if (!entry) return []
-    const index = c.equipment.findIndex(gear => (gear.name === item.family || gear.name === `${item.family} (Greater)`
-      || gear.name === `${item.family} (Major)`) && gear.qty - (gear.cheekQty ?? 0) > 0)
+    const index = c.equipment.findIndex(gear => (item.family === "Killer's Belt" ? isKillersBelt(gear.name)
+      : gear.name === item.family || ['Greater', 'Major', 'Commercial', 'Tactical', 'Advanced']
+        .some(grade => gear.name === `${item.family} (${grade})`))
+      && gear.qty - (gear.cheekQty ?? 0) > 0)
     return [{ ...item, name, entry, index }]
   })
 }
@@ -8045,11 +8078,12 @@ export const voyagerPackBonus = (c: Character, entries: ContentEntry[]) =>
   automaticBackpack(c, entries) === "Voyager's Pack"
     ? { source: "Voyager's Pack", value: 3 } : ownedItemBonus(c, entries, { "Voyager's Pack": 3 })
 export const killerBeltBonus = (c: Character, entries: ContentEntry[]) => {
+  const automatic = automaticSkillItems(c, entries).some(item => item.family === "Killer's Belt")
   const owned = c.equipment.find(item => {
     const entry = item.qty > 0 && isKillersBelt(item.name) ? byName(entries, 'item', item.name) : undefined
     return !!entry && !entry.deleted && entry.systems.some(system => c.systems.includes(system))
   })
-  return owned ? { source: "Killer's Belt", value: killersBeltGrade(c.level) } : undefined
+  return owned || automatic ? { source: "Killer's Belt", value: killersBeltGrade(c.level) } : undefined
 }
 export function activeCamouflageBonus(c: Character, entries: ContentEntry[]) {
   const armor = c.systems.includes('sf2e') ? wornArmor(c, entries) : undefined
@@ -8068,7 +8102,13 @@ export const wildwoodInkBonus = (c: Character, entries: ContentEntry[]) => {
   const value = c.level >= 17 ? 3 : c.level >= 10 ? 2 : 1
   return other && other.value > value ? other : { source: automatic.name, value }
 }
-export const tradecraftTattooBonus = (c: Character, entries: ContentEntry[]) => ownedGradedItemBonus(c, entries, 'Tradecraft Tattoo', 2)
+export const tradecraftTattooBonus = (c: Character, entries: ContentEntry[]) => {
+  const automatic = automaticSkillItems(c, entries).find(item => item.family === 'Tradecraft Tattoo')
+  if (!automatic) return ownedGradedItemBonus(c, entries, 'Tradecraft Tattoo', 2)
+  const other = ownedGradedItemBonus({ ...c, equipment: c.equipment.filter((_, index) => index !== automatic.index) }, entries, 'Tradecraft Tattoo', 2)
+  const value = c.level >= 17 ? 3 : 2
+  return other && other.value > value ? other : { source: automatic.name, value }
+}
 export function outwitEdge(c: Character, entries: ContentEntry[]) {
   if (!hasHuntPrey(c, entries) || c.className !== 'Ranger' || selectedSubclass(c, entries) !== 'Outwit' || !c.huntPreyActive) return undefined
   const worn = wornArmor(c, entries)
@@ -8079,10 +8119,18 @@ export function outwitEdge(c: Character, entries: ContentEntry[]) {
 export const outwitSkillBonus = (c: Character, entries: ContentEntry[], rank: number) =>
   outwitEdge(c, entries) ? (c.level >= 17 && rank >= 3 ? 4 : 2) : 0
 export const hunterArrowheadBonus = (c: Character, entries: ContentEntry[]) => ownedGradedItemBonus(c, entries, "Hunter's Arrowhead")
+function automaticOrOwnedItemBonus(c: Character, entries: ContentEntry[], family: string, bonuses: Record<string, number>) {
+  const automatic = automaticSkillItems(c, entries).find(item => item.family === family)
+  const other = ownedItemBonus(automatic ? { ...c, equipment: c.equipment.filter((_, index) => index !== automatic.index) } : c, entries, bonuses)
+  const value = automatic && bonuses[automatic.name]
+  return automatic && value !== undefined && (!other || value >= other.value) ? { source: automatic.name, value } : other
+}
 export const daredevilBootsBonus = (c: Character, entries: ContentEntry[]) =>
-  ownedItemBonus(c, entries, { 'Daredevil Boots': 2, 'Daredevil Boots (Greater)': 3 })
+  automaticOrOwnedItemBonus(c, entries, 'Daredevil Boots', { 'Daredevil Boots': 2, 'Daredevil Boots (Greater)': 3 })
 export const armbandsOfAthleticismBonus = (c: Character, entries: ContentEntry[]) =>
-  ownedItemBonus(c, entries, { 'Armbands of Athleticism': 2, 'Armbands of Athleticism (Greater)': 3 })
+  automaticOrOwnedItemBonus(c, entries, 'Armbands of Athleticism', { 'Armbands of Athleticism': 2, 'Armbands of Athleticism (Greater)': 3 })
+export const messengersRingBonus = (c: Character, entries: ContentEntry[]) =>
+  automaticOrOwnedItemBonus(c, entries, "Messenger's Ring", { "Messenger's Ring": 2, "Messenger's Ring (Greater)": 3 })
 export const marvelousMedicinesBonus = (c: Character, entries: ContentEntry[]) => {
   const automatic = automaticSkillItems(c, entries).find(item => item.family === 'Marvelous Medicines')
   const bonuses = { 'Marvelous Medicines': 2, 'Marvelous Medicines (Greater)': 3 }
@@ -8104,12 +8152,12 @@ export const humbugPocketBonus = (c: Character, entries: ContentEntry[]) => {
 export const geneticBackupBonus = (c: Character, entries: ContentEntry[]) =>
   ownedItemBonus(c, entries, { 'Genetic Backup': 2, 'Genetic Backup (Greater)': 3 })
 export const antigravHarnessBonus = (c: Character, entries: ContentEntry[]) =>
-  ownedItemBonus(c, entries, {
+  automaticOrOwnedItemBonus(c, entries, 'Antigrav Harness', {
     'Antigrav Harness': 1, 'Antigrav Harness (Commercial)': 1,
     'Antigrav Harness (Tactical)': 2, 'Antigrav Harness (Advanced)': 3,
   })
 export const ephemeralExoskeletonBonus = (c: Character, entries: ContentEntry[]) =>
-  ownedItemBonus(c, entries, { 'Ephemeral Exoskeleton': 3 })
+  automaticOrOwnedItemBonus(c, entries, 'Ephemeral Exoskeleton', { 'Ephemeral Exoskeleton': 3 })
 export const programmersPlushieBonus = (c: Character, entries: ContentEntry[]) =>
   ownedItemBonus(c, entries, {
     "Programmer's Plushie": 1, "Programmer's Plushie (Commercial)": 1,
@@ -8126,6 +8174,7 @@ export function artifactItemSkillBonus(c: Character, entries: ContentEntry[], sk
 export function ringCount(c: Character, entries: ContentEntry[]) {
   return c.equipment.reduce((count, item) =>
     count + (item.group === 'Rings' || equipmentGroupName(byName(entries, 'item', item.name), item.name) === 'Rings' ? item.qty : 0), 0)
+    + automaticSkillItems(c, entries).filter(item => item.group === 'Rings' && item.index < 0).length
 }
 
 export function totalHandCapacity(c: Character) {

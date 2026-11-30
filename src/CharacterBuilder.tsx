@@ -297,6 +297,14 @@ type EquipmentRow = { item: Character['equipment'][number]; index: number; entry
 const visibleEquipmentGroup = (group: EquipmentGroupName): EquipmentGroupName =>
   ['Rings', 'Scrolls', 'Tattoos', 'Toolkits', 'Grafts', 'Grenades'].includes(group) ? group : 'Other equipment'
 
+function scaledKillersBeltEntry(entry: ContentEntry | undefined, level: number) {
+  if (!entry || !isKillersBelt(entry.name)) return entry
+  const grade = killersBeltGrade(level)
+  return { ...entry, name: "Killer's Belt",
+    description: entry.description.replace(/\+[123](?=\s+(?:item\s+)?bonus to Intimidation)/gi, `+${grade}`)
+      .replace(/\b[123]d6\b/gi, `${grade}d6`) }
+}
+
 function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simplePoisons = false, backpack, backpackIndex = -1, skillItems = [] }: SectionProps & {
   group: EquipmentGroupName; rows: EquipmentRow[]; bracelets?: string[]; simplePoisons?: boolean; backpack?: string; backpackIndex?: number
   skillItems?: ReturnType<typeof automaticSkillItems>
@@ -330,8 +338,9 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
         entry={entries.find(entry => entry.kind === 'item' && entry.name === display.name && !entry.deleted && entry.systems.includes('pf2e'))}
         buttonSuffix=" (Invested)" className="equipment-name" /></li>
       if (display.kind === 'skill-item') return <li key={display.name}><EntryDescription name={display.name}
-        entry={display.entry} buttonSuffix={hasInvestedTrait(c, display.entry) ? ' (Invested)' : undefined}
-        className="equipment-name" /><ActionIcon entry={display.entry} /></li>
+        entry={scaledKillersBeltEntry(display.entry, c.level)} buttonSuffix={hasInvestedTrait(c, display.entry) ? ' (Invested)' : undefined}
+        className="equipment-name" /><ActionIcon entry={display.entry} />
+        <KillersBeltRoll name={display.name} entry={display.entry} level={c.level} /></li>
       if (display.kind === 'storied-skin') return <li key="storied-skin"><EntryDescription name="Storied Skin"
         entry={entries.find(entry => entry.kind === 'item' && entry.name === 'Storied Skin' && !entry.deleted && entry.systems.includes('pf2e'))}
         className="equipment-name" /></li>
@@ -347,16 +356,13 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
       const { item, index, entry } = display.row
       const autoSkillItem = skillItems.find(automatic => automatic.index === index)
       const belt = isKillersBelt(item.name)
-      const beltGrade = killersBeltGrade(c.level)
-      const displayEntry = belt && entry ? { ...entry, name: "Killer's Belt",
-        description: entry.description.replace(/\+[123](?=\s+(?:item\s+)?bonus to Intimidation)/gi, `+${beltGrade}`)
-          .replace(/\b[123]d6\b/gi, `${beltGrade}d6`) } : entry
+      const displayEntry = scaledKillersBeltEntry(autoSkillItem?.entry ?? entry, c.level)
       const locked = item.name === 'Storied Skin' && c.systems.includes('pf2e')
         && activeFeatsNamed(c, 'Tattooed Historian Dedication').length > 0
         || item.name === SHADOWED_SCALE_MASK && hasMagicWarriorMask(c)
         || (index === backpackIndex || !!autoSkillItem) && item.qty <= 1
       return <li key={`${item.name}-${index}`}>
-      <EntryDescription name={autoSkillItem?.name ?? (belt ? "Killer's Belt" : item.name)} entry={withBreachingGrenades(c, autoSkillItem?.entry ?? displayEntry)}
+      <EntryDescription name={autoSkillItem?.name ?? (belt ? "Killer's Belt" : item.name)} entry={withBreachingGrenades(c, displayEntry)}
         buttonSuffix={autoSkillItem ? hasInvestedTrait(c, autoSkillItem.entry) ? ' (Invested)' : undefined
           : investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined} className="equipment-name" /> <ActionIcon entry={autoSkillItem?.entry ?? entry} />{item.qty > 1 && <span> x{item.qty}</span>}{' '}
       <KillersBeltRoll name={item.name} entry={entry} level={c.level} />
@@ -1099,7 +1105,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
           <EquipmentGroup {...section} group="Other equipment" rows={equipmentGroups['Other equipment']}
             backpack={backpack} backpackIndex={backpackIndex} bracelets={pairedEmpathyBracelets} skillItems={skillItems}
             simplePoisons={activeFeatsNamed(c, 'Poison Weapon').length > 0} />
-          <EquipmentGroup {...section} group="Rings" rows={equipmentGroups.Rings} />
+          <EquipmentGroup {...section} group="Rings" rows={equipmentGroups.Rings} skillItems={skillItems} />
           <EquipmentGroup {...section} group="Scrolls" rows={equipmentGroups.Scrolls} />
           <h4>Shield</h4>
           <ArmorList {...section} part="shield" />

@@ -27,7 +27,7 @@ import { isWitchwarper } from './witchwarper'
 import { hellknightBenefitActive, hellknightSkillNotes, hellknightTrainingBenefits } from './hellknight'
 import { mountainPoisonImmunities } from './namedArmor'
 import { antigravHarnessBonus, armbandsOfAthleticismBonus, daredevilBootsBonus, ephemeralExoskeletonBonus,
-  marvelousMedicinesBonus, programmersPlushieBonus, maniacalDevicesBonus, humbugPocketBonus } from './builder'
+  marvelousMedicinesBonus, programmersPlushieBonus, maniacalDevicesBonus, humbugPocketBonus, messengersRingBonus } from './builder'
 import { SkillItemPicker } from './SkillItemPicker'
 
 const RANK_LETTERS = ['T', 'E', 'M', 'L']
@@ -539,7 +539,8 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     const pack = s.name === 'Survival' ? voyagerPackBonus(c, entries) : undefined
     const skillGear = s.name === 'Acrobatics' ? daredevilBootsBonus(c, entries)
       : s.name === 'Athletics' ? armbandsOfAthleticismBonus(c, entries)
-        : s.name === 'Medicine' ? marvelousMedicinesBonus(c, entries) : undefined
+        : s.name === 'Medicine' ? marvelousMedicinesBonus(c, entries)
+          : s.name === 'Diplomacy' ? messengersRingBonus(c, entries) : undefined
     const additionalSkillGear = s.name === 'Acrobatics' ? antigravHarnessBonus(c, entries)
       : s.name === 'Athletics' ? ephemeralExoskeletonBonus(c, entries)
         : s.name === 'Computers' ? programmersPlushieBonus(c, entries)
@@ -675,6 +676,10 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
           {ink && <SourceNote inlineSource={false} source={ink.source}
             note={`Stealth ${signed(total + forestIncrease)} in forests`} />}
           {artifact && <SourceNote inlineSource={false} source={artifact.source} note={`+${artifact.value} item bonus while carried; item bonuses do not stack.`} />}
+          {skillGear && s.name !== 'Medicine' && <SourceNote inlineSource={false} source={skillGear.source}
+            note={`+${skillGear.value} item bonus; item bonuses do not stack.`} />}
+          {additionalSkillGear && ['Acrobatics', 'Athletics'].includes(s.name) && <SourceNote inlineSource={false} source={additionalSkillGear.source}
+            note={`+${additionalSkillGear.value} item bonus; item bonuses do not stack.`} />}
           {s.name === 'Medicine' && skillGear && skillGear.source !== 'Marvelous Medicines (Greater)'
             && <SourceNote inlineSource={false} source={skillGear.source}
             note={`+${skillGear.value} item bonus when using the toolkit; item bonuses do not stack.`} />}

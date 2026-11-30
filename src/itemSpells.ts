@@ -203,6 +203,13 @@ export function itemSpells(c: Character, entries: ContentEntry[]): ItemSpell[] {
       })
       continue
     }
+    if (/^Messenger's Ring(?: \(Greater\))?$/.test(source.name) && source.systems.includes('pf2e')) {
+      addSpell('Message', 0, { actions: 'Single Action', frequency: 'At will', note: 'Arcane innate spell.' })
+      addSpell('Animal Messenger', 2, { rank: 2, actions: '1 minute', frequency: 'once per day',
+        note: 'The messenger is a magical creature created by the ring.' })
+      if (source.name.endsWith('(Greater)')) addSpell('Sending', 5, { rank: 5, actions: 'Three Actions', frequency: 'once per hour' })
+      continue
+    }
     if (isHighhelmPlate(source.name)) addSpell('Wall of Stone', undefined, { actions: 'Three Actions' })
     if (/^Cloaking Device(?: \((?:Commercial|Tactical)\))?$/i.test(source.name)) {
       addSpell('Invisibility', Math.max(2, Math.ceil(c.level / 2)), {
