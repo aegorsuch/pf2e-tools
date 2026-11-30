@@ -15,6 +15,13 @@ const isDragonBreathEnergy = (energy: string | undefined): energy is DragonBreat
 
 export function spellDamage(name: string, rank: number, spellcastingModifier?: number, energyType?: string): Damage[] {
   switch (name) {
+    case "Garden Of The Green Man's Growth":
+    case "Garden of the Green Man's Growth":
+      return rank >= 10 ? [
+        { label: 'Verdant Bloom', dice: 10, sides: 8, type: 'bludgeoning' },
+        { label: 'Forest of Grasping Vines', dice: 12, sides: 6, type: 'slashing' },
+        { label: 'Grasping vines turn damage', dice: 4, sides: 6, type: 'bludgeoning' },
+      ] : []
     case 'Animal Allies':
       return rank >= 1 ? [{ label: 'Damage', dice: 3 * rank, sides: 4, type: 'piercing' }] : []
     case 'Armor of Thorn and Claw': {
@@ -646,6 +653,8 @@ export function ChromaticRayRoll({ rank }: { rank: number }) {
 export function spellActionRolls(name: string, rank: number, entry?: ContentEntry, spellcastingModifier?: number) {
   const rolls = spellDamage(name, rank, spellcastingModifier,
     typeof entry?.data.dragon_breath_energy === 'string' ? entry.data.dragon_breath_energy : undefined)
+  if (/^Garden of the Green Man's Growth$/i.test(name))
+    return rolls.map(damage => ({ damage, actions: 'Three Actions' }))
   if (name === 'Supercharge Prism') return rolls.map(damage => ({ damage, actions: 'Two Actions' }))
   if (name === 'Sun Blade') return rolls.map(damage => ({ damage, actions: 'Two Actions' }))
   if (name === 'Lay on Hands') return rolls.map(damage => ({ damage, actions: 'Single Action' }))
@@ -793,6 +802,9 @@ function CurseOfDeathActions({ rank, actions }: { rank: number; actions?: string
 }
 
 export function SpellActions({ name, rank, entry, spellcastingModifier, actionOverride }: { name: string; rank: number; entry?: ContentEntry; spellcastingModifier?: number; actionOverride?: string }) {
+  if (/^Garden of the Green Man's Growth$/i.test(name) && rank >= 10)
+    return <>{spellDamage(name, rank).map((damage, index) => <DamageRoll key={damage.label} name={name}
+      damage={damage} actions={index === 0 ? actionOverride ?? 'Three Actions' : undefined} toggleResult />)}</>
   if (name === 'Warp World' && rank >= 4) return <WarpWorldRoll rank={rank} />
   if (name === 'Chromatic Ray' && rank >= 4) return <ChromaticRayRoll rank={rank} />
   if (name === 'Sun Blade' && rank >= 2) return <SunBladeActions rank={rank} />

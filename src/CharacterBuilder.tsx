@@ -26,7 +26,7 @@ import { boneShieldActive, canUseGiantStature, effectiveHandwraps, hasDermalPlat
 import { MinionsContent, MinionsSummary } from './MinionsSection'
 import { FormulasContent, FormulasSummary } from './FormulasSection'
 import { constructCompanionChange, faithfulSteedChange } from './companions'
-import { equippedHands, investedItemCount, offensiveDefenseAttack, totalHandCapacity } from './builder'
+import { equippedHands, investedEquipmentQuantity, investedItemCount, offensiveDefenseAttack, totalHandCapacity } from './builder'
 import { ethnicityLabel, ethnicityOptions } from './featAccess'
 import { db } from './db'
 import { TotalBreakdown } from './TotalBreakdown'
@@ -43,7 +43,7 @@ import { SubclassSlot } from './SubclassSlot'
 import { MYSTIC_CONNECTIONS } from './mystic'
 import { OPERATIVE_EXPLOITS } from './starfinderSubclasses'
 import type { Character, ContentEntry, EntryKind, TechnomancerProgrammingLanguage } from './types'
-import { WORN_EQUIPMENT_GROUPS, equipmentDisplayName, equipmentGroupName, type EquipmentGroupName } from './equipmentGroups'
+import { WORN_EQUIPMENT_GROUPS, equipmentDisplayName, equipmentGroupName, isKillersBelt, killersBeltGrade, type EquipmentGroupName } from './equipmentGroups'
 import { DivineIntercessions } from './intercessionPicker'
 import { syncDivineBoonFeats } from './divineIntercessions'
 import { NamedArmorAbilities } from './NamedArmorAbilities'
@@ -331,12 +331,18 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
         entry={entries.find(entry => entry.kind === 'item' && entry.name === 'Collar of Empathy')} className="equipment-name" /></li>
       if (display.kind === 'simple-poisons') return <li key="simple-poisons"><SimplePoisons c={c} entries={entries} save={save} /></li>
       const { item, index, entry } = display.row
+      const belt = isKillersBelt(item.name)
+      const beltGrade = killersBeltGrade(c.level)
+      const displayEntry = belt && entry ? { ...entry, name: "Killer's Belt",
+        description: entry.description.replace(/\+[123](?=\s+(?:item\s+)?bonus to Intimidation)/gi, `+${beltGrade}`)
+          .replace(/\b[123]d6\b/gi, `${beltGrade}d6`) } : entry
       const locked = item.name === 'Storied Skin' && c.systems.includes('pf2e')
         && activeFeatsNamed(c, 'Tattooed Historian Dedication').length > 0
         || item.name === SHADOWED_SCALE_MASK && hasMagicWarriorMask(c)
       return <li key={`${item.name}-${index}`}>
-      <EntryDescription name={item.name} entry={withBreachingGrenades(c, entry)} className="equipment-name" /> <ActionIcon entry={entry} />{item.qty > 1 && <span> x{item.qty}</span>}{' '}
-      <KillersBeltRoll name={item.name} entry={entry} />
+      <EntryDescription name={belt ? "Killer's Belt" : item.name} entry={withBreachingGrenades(c, displayEntry)}
+        buttonSuffix={investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined} className="equipment-name" /> <ActionIcon entry={entry} />{item.qty > 1 && <span> x{item.qty}</span>}{' '}
+      <KillersBeltRoll name={item.name} entry={entry} level={c.level} />
       {!locked && <button onClick={() => confirmRemoval(`gear "${item.name}"`, () => {
         const nextMods = { ...c.mechanicGrenadeMods }
         delete nextMods[`equipment:${item.name}`]
@@ -1172,8 +1178,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   )
 }
 
-function KillersBeltRoll({ name, entry }: { name: string; entry?: ContentEntry }) {
-  const match = /^Killer's Belt\b/.test(name) ? /(\d+)d(\d+) persistent bleed/.exec(entry?.description ?? '') : null
-  return match ? <DamageRoll name="Bleeding Rubies" actions="Single Action"
-    damage={{ label: 'Persistent bleed', dice: Number(match[1]), sides: Number(match[2]), type: 'persistent bleed' }} /> : null
+function KillersBeltRoll({ name, entry, level }: { name: string; entry?: ContentEntry; level: number }) {
+  return isKillersBelt(name) && entry ? <DamageRoll name="Bleeding Rubies" actions="Single Action"
+    damage={{ label: 'Persistent bleed', dice: killersBeltGrade(level), sides: 6, type: 'persistent bleed' }} /> : null
 }

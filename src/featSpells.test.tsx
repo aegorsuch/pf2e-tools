@@ -4,11 +4,11 @@ import { afterEach, beforeEach, expect, it, onTestFinished } from 'vitest'
 import snapshot from '../public/data/aon-sf2e.json?raw'
 import { mapAonHit, mapAonHits } from './aon'
 import { parseFeatSpellGrants } from './aonQuery'
-import { activeFeatsNamed, canChangeUntamedForm, classDifficultyClass, classSpellcasting, eligibleFeats, featChoiceOptions, featSelectionPrerequisiteChecker, focusSpells, hitPointBonuses, knowsSpell, maxHp, movementSpeeds, oakenResilience, ownedWeapons, resistances, savingThrowBreakdown, senses, spellDifficultyClass, temporaryHpGrant, untamedFormOptions, weaponAttack } from './builder'
+import { activeFeatsNamed, canChangeUntamedForm, classDifficultyClass, classSpellcasting, eligibleFeats, featChoiceOptions, featSelectionPrerequisiteChecker, focusSpells, hitPointBonuses, knowsSpell, maxHp, movementSpeeds, oakenResilience, ownedWeapons, resistances, savingThrowBreakdown, senses, spellActiveChange, spellDifficultyClass, temporaryHpGrant, untamedFormOptions, weaponAttack } from './builder'
 import { grantedWardenSpells } from './featChoices'
 import { hellknightTrainingBenefit } from './hellknight'
 import { automaticFeatChoiceKey, boneMagicChoiceOptions, dailyInnateUses, featSpellOptions, grantedFeatSpells, innateTraditionOptions, investigatorEsotericaCantripOptions, unresolvedFeatSpells, refocusRecovery } from './featSpells'
-import { AnimalFeatureOptions, automatedSpellStatusControls, BoneShieldActions, CrocodileFormToggle, DevotionSpellChoice, DinosaurFormOptions, EnergizedFont, FalseVitalityActions, FloralRestoration, FocusPointTracker, InnateSpellUses, PestFormActions, PyreResistEnergyActions, RapidShapeActions, SpellsSection, UntamedFormOptions } from './SpellsSection'
+import { AnimalFeatureOptions, automatedSpellStatusControls, BoneShieldActions, CompanionSpellOptions, CrocodileFormToggle, DevotionSpellChoice, DinosaurFormOptions, EnergizedFont, FalseVitalityActions, FloralRestoration, FocusPointTracker, InnateSpellUses, PestFormActions, PyreResistEnergyActions, RapidShapeActions, SpellsSection, UntamedFormOptions } from './SpellsSection'
 import { ClassFeatures } from './ClassFeatures'
 import { WeaponList } from './GearSection'
 import { MinionsSection } from './MinionsSection'
@@ -938,7 +938,7 @@ it('tracks Natural Illusionist alternatives in one daily pool with their specifi
   const c: Character = { ...base, level: 7, feats: [taken('Natural Illusionist', 5)] }
   const grants = grantedFeatSpells(c, entries)
   expect(grants).toHaveLength(3)
-  expect(grants.every(grant => grant.rule.kind === 'feat' && grant.rule.shared && grant.rank === 2)).toBe(true)
+  expect(grants.every(grant => grant.rule.kind === 'innate' && grant.rule.shared && grant.rank === 2)).toBe(true)
   expect(new Set(grants.map(grant => grant.usageKey)).size).toBe(1)
   const spent = { ...c, innateSpellUses: { [grants[0].usageKey]: [0] } }
   expect(grants.map(grant => dailyInnateUses(spent, grant)?.remaining)).toEqual([0, 0, 0])
@@ -946,7 +946,8 @@ it('tracks Natural Illusionist alternatives in one daily pool with their specifi
   expect(grantedFeatSpells({ ...c, level: 19 }, entries)[0].rank).toBe(8)
   expect(grantedFeatSpells({ ...c, level: 4 }, entries)).toEqual([])
   const html = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
-  expect(html).toContain('Feat Spells')
+  expect(html).toContain('Innate Spells')
+  expect(html).not.toContain('Feat Spells')
   expect(html).toContain('1 of 1 uses remaining (shared)')
   expect(html).toContain('Tradition and spell DC are not specified')
 })
@@ -995,7 +996,11 @@ it('grants True Shapeshifter one daily class spell with its permitted forms', ()
   expect(grantedFeatSpells({ ...c, level: 19 }, [nature])).toEqual([])
   expect(grantedFeatSpells({ ...c, feats: [...c.feats, taken('Plant Shape', 18)] }, [nature])[0].rule.condition)
     .toBe('Kaiju or green man form only')
-  expect(renderToStaticMarkup(<SpellsSection c={c} entries={[nature]} save={() => {}} />)).toContain('Kaiju form only')
+  const html = renderToStaticMarkup(<SpellsSection c={c} entries={[nature]} save={() => {}} />)
+  expect(html).toContain('Kaiju form only')
+  expect(html).toContain('Class Spells')
+  expect(html).not.toContain('Feat Spells')
+  expect(html).toContain('1 of 1 uses remaining')
 })
 
 it('grants Plant Shape a daily plant form only without Untamed Form', () => {
@@ -2474,8 +2479,8 @@ it.each(['focus', 'innate', 'prepared'] as const)('hides Animal Feature choices 
     const dialog = html.match(new RegExp(`<dialog[^>]*id="${button[1]}"[\\s\\S]*?</dialog>`))?.[0]
     expect(dialog).toBeDefined()
     expect(dialog).not.toMatch(/<dialog[^>]*\bopen(?:=|\s|>)/)
-    expect(dialog).toContain('aria-label="Animal Feature: Claws" checked=""')
-    expect(dialog).toContain('aria-label="Animal Feature: Jaws" checked=""')
+    expect(dialog).toContain('aria-label="Animal Feature: Claws" disabled="" checked=""')
+    expect(dialog).toContain('aria-label="Animal Feature: Jaws" disabled="" checked=""')
     expect(dialog).not.toContain('aria-label="Animal Feature: Wings"')
   }
   const visible = html.replace(/<dialog\b[\s\S]*?<\/dialog>/g, '')
@@ -2635,6 +2640,49 @@ it.each([
   if (name === 'Animal Feature') expect(render(c)).not.toContain('normal duration.')
   expect(JSON.stringify(c)).toBe(before)
   expect(spell.data.duration).toBe(60)
+})
+
+it.each([
+  ['Keen Smell', 6], ['Canopy Crawler', 8], ['Animal Feature', 8], ['Magic Hide', 10],
+  ['Gravity Weapon', 14], ['Enlarge Companion', 18],
+] as const)('locks active %s with its persistent feat, but permits initial activation', (name, level) => {
+  const spell = entry(name, 'spell', { duration: 60 }, ['Focus', 'Ranger'])
+  const c: Character = { ...base, className: 'Ranger', level, activeSpells: [name],
+    spells: [{ name, rank: 1, cantrip: false }], feats: [taken(`Persistent ${name}`, level)] }
+  expect(spellActiveChange(c, name, false).activeSpells).toContain(name)
+  expect(spellActiveChange({ ...c, feats: [] }, name, false).activeSpells).not.toContain(name)
+  expect(spellActiveChange({ ...c, level: level - 1 }, name, false).activeSpells).not.toContain(name)
+  expect(spellActiveChange({ ...c, activeSpells: [] }, name, true).activeSpells).toContain(name)
+  if (name === 'Keen Smell' || name === 'Magic Hide' || name === 'Gravity Weapon') {
+    const render = (character: Character) => renderToStaticMarkup(<SpellsSection c={character} entries={[spell]} save={() => {}} />)
+    expect(render(c)).toMatch(new RegExp(`aria-label="${name} active" disabled="" checked=""`))
+    expect(render({ ...c, activeSpells: [] })).not.toMatch(new RegExp(`aria-label="${name} active"[^>]*disabled`))
+  }
+})
+
+it('keeps persistent Animal Feature choices but permits removing wings', () => {
+  const c: Character = { ...base, level: 20, activeSpells: ['Animal Feature'],
+    feats: [taken('Persistent Animal Feature', 8)], spells: [{ name: 'Animal Feature', rank: 1, cantrip: false }],
+    animalFeatures: ['Claws', 'Wings'] }
+  const previous = getSettings().championFormNoFlight
+  try {
+    updateSettings({ championFormNoFlight: false })
+    const html = renderToStaticMarkup(<AnimalFeatureOptions c={c} entries={[]} save={() => {}} />)
+    expect(html).toMatch(/aria-label="Animal Feature: Claws" disabled="" checked=""/)
+    expect(html).toMatch(/aria-label="Animal Feature: Wings" checked=""/)
+    expect(spellActiveChange({ ...c, animalFeatures: ['Wings'] }, 'Animal Feature', false).activeSpells).not.toContain('Animal Feature')
+  } finally { updateSettings({ championFormNoFlight: previous }) }
+})
+
+it('locks persistent effects in status and companion controls', () => {
+  const c: Character = { ...base, level: 10, activeSpells: ['Magic Hide', 'Canopy Crawler'],
+    feats: [taken('Persistent Magic Hide', 10), taken('Persistent Canopy Crawler', 8)],
+    spells: [{ name: 'Magic Hide', rank: 1, cantrip: false }, { name: 'Canopy Crawler', rank: 1, cantrip: false }] }
+  const controls = automatedSpellStatusControls({ c, entries: [], save: () => {} })
+  const hide = controls.find(control => control.name === 'Magic Hide')!
+  expect(renderToStaticMarkup(hide.element)).toMatch(/aria-label="Magic Hide status" disabled="" checked=""/)
+  expect(renderToStaticMarkup(<CompanionSpellOptions c={c} entries={[]} save={() => {}} name="Canopy Crawler" />))
+    .toMatch(/aria-label="Canopy Crawler active" disabled="" checked=""/)
 })
 
 it('hides Animal Feature wings through existing No Flight setting without clearing saved selections', () => {

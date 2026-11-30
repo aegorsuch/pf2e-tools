@@ -749,7 +749,7 @@ it('provides rule dialogs on weapon, armor, shield and handwrap names', () => {
   const before = JSON.stringify(c)
   const markup = renderToStaticMarkup(<><WeaponList c={c} entries={entries} save={() => {}} />
     <ArmorList c={c} entries={entries} save={() => {}} /><HandwrapsGear c={c} entries={entries} save={() => {}} /></>)
-  for (const name of ['Longsword', 'Leather Armor', 'Steel Shield', 'Handwraps of Mighty Blows']) {
+  for (const name of ['Longsword', 'Leather Armor', 'Steel Shield', 'Handwraps of Mighty Blows (Invested)']) {
     expect(markup).toContain(`aria-haspopup="dialog">${name}</button>`)
   }
   for (const entry of entries) expect(markup).toContain(entry.description)
@@ -2501,7 +2501,7 @@ it('persists weapon and armor materials before fundamental controls, allowing a 
   ;(armorMaterial.props.onChange as (event: { target: { value: string } }) => void)({ target: { value: 'Orichalcum' } })
   expect(c.armors?.[0]).toMatchObject({ material: 'Orichalcum', potency: 3, resilient: 2 })
   const armorMarkup = renderToStaticMarkup(<ArmorList c={c} entries={[]} save={save} />)
-  expect(armorMarkup).toContain('aria-haspopup="dialog">Orichalcum Chain Mail</button>')
+  expect(armorMarkup).toContain('aria-haspopup="dialog">Orichalcum Chain Mail (Invested)</button>')
   expect(armorMarkup.indexOf('aria-haspopup="dialog">Orichalcum')).toBeLessThan(armorMarkup.indexOf('<label>Potency'))
   expect(armorMarkup.indexOf('aria-haspopup="dialog">Orichalcum')).toBeLessThan(armorMarkup.indexOf('<label>Resilient'))
   expect(armorMarkup).not.toContain('One additional property rune slot')
@@ -2726,7 +2726,7 @@ it('preserves legacy single Animal Feature when gaining Persistent Animal Featur
   ]), animalFeature: 'Jaws', activeSpells: ['Animal Feature'] }
   expect(activeAnimalFeatures(c, [])).toEqual(['Jaws'])
   expect(renderToStaticMarkup(<AnimalFeatureOptions c={c} entries={[]} save={() => {}} />))
-    .toContain('aria-label="Animal Feature: Jaws" checked=""')
+    .toContain('aria-label="Animal Feature: Jaws" disabled="" checked=""')
 })
 
 it('syncs Living Weapon fundamentals and property edits across weapons and inherited Haft Striker after reload', () => {

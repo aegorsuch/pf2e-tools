@@ -4,7 +4,7 @@ import { activeFeatsNamed, ringCapacity, ringCount, type SectionProps } from './
 import { gradedItemBase, isLowestGrade } from './gradedItems'
 import { isCompanionEquipmentItem } from './companions'
 import { EntryDescription } from './EntryDescription'
-import { EQUIPMENT_BONUS_SKILLS, equipmentBonusSkills, equipmentDisplayName, equipmentFitsGroup, equipmentGroupName, equipmentSkillBonuses, type EquipmentGroupName } from './equipmentGroups'
+import { EQUIPMENT_BONUS_SKILLS, equipmentBonusSkills, equipmentDisplayName, equipmentFitsGroup, equipmentGroupName, equipmentSkillBonuses, isKillersBelt, killersBeltGrade, type EquipmentGroupName } from './equipmentGroups'
 import { GearSystemFilter } from './GearSystemFilter'
 import { matchesGearSystem, type GearSystem } from './gearSystem'
 import { PickerSort, sortPickerOptions, type PickerSortOrder } from './PickerSort'
@@ -21,7 +21,9 @@ export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkil
   const [limit, setLimit] = useState(PAGE)
   const ringsFull = ringCount(c, entries) >= ringCapacity(c)
   const candidates = useMemo(() => entries.filter(entry => entry.kind === 'item'
-    && !isCompanionEquipmentItem(entry) && isLowestGrade(entries, entry) && (!category || equipmentFitsGroup(entry, category))).map(entry => {
+    && !isCompanionEquipmentItem(entry) && isLowestGrade(entries, entry)
+    && (!isKillersBelt(entry.name) || equipmentDisplayName(entry.name) === "Killer's Belt")
+    && (!category || equipmentFitsGroup(entry, category))).map(entry => {
     const displayName = equipmentDisplayName(isLowestGrade(entries, entry) ? gradedItemBase(entry) : entry.name)
     return {
       entry,
@@ -92,7 +94,8 @@ export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkil
       {matches.slice(0, limit).map(g => <li key={g.id}>
         <EntryDescription name={g.name} entry={g} className="equipment-name" deferDetails /> <ActionIcon entry={g} /> ({g.kind}{g.level ? ` ${g.level}` : ''})
         {selectedSkill && equipmentSkillBonuses(g, selectedSkill).length > 0
-          && <> {'('}{equipmentSkillBonuses(g, selectedSkill).map(value => `+${value}`).join('/')}{')'}</>}{' '}
+          && <> {'('}{(isKillersBelt(g.name) && selectedSkill === 'Intimidation' ? [killersBeltGrade(c.level)]
+            : equipmentSkillBonuses(g, selectedSkill)).map(value => `+${value}`).join('/')}{')'}</>}{' '}
         <button aria-label={`Add ${equipmentDisplayName(g.name)}`} disabled={equipmentGroupName(g) === 'Rings' && ringsFull
           || g.name === 'Storied Skin' && (c.equipment.some(item => item.name === g.name && item.qty > 0)
             || c.systems.includes('pf2e') && activeFeatsNamed(c, 'Tattooed Historian Dedication').length > 0)}

@@ -1235,19 +1235,16 @@ it('shows archetype skill feat rank requirements before and after selection', ()
   expect(render({ ...selected, level: 3 })).not.toContain('Quick Mount: Cavalier Dedication; Expert in Nature')
 })
 
-it('applies only the highest owned Killer belt bonus and removes it when gear is removed', () => {
+it('scales the Killer belt bonus by character level for all saved variants', () => {
   const ordinary: ContentEntry = { ...KILLERS_BELT_MAJOR, id: 'ordinary-belt', name: "Killer's Belt",
     source: 'official', level: 4, effects: [] }
   const greater: ContentEntry = { ...ordinary, id: 'greater-belt', name: 'Greater Killer\u2019s Belt', level: 9 }
   const entries = [ranger, ordinary, greater, KILLERS_BELT_MAJOR]
-  for (const [belt, value] of [[ordinary, 1], [greater, 2], [KILLERS_BELT_MAJOR, 3]] as const) {
-    const c = { ...base, equipment: [{ name: ordinary.name, qty: 1 }, { name: belt.name, qty: 2 }] }
-    expect(builder.killerBeltBonus(c, entries)?.value).toBe(value)
-    const markup = renderToStaticMarkup(<SkillsSection c={c} entries={entries} save={() => {}} />)
-    const intimidation = markup.split('class="skill-name">Intimidation')[1].split('class="skill-name">')[0]
-    expect(intimidation).toContain(`<b>+${value}`)
-    expect(intimidation).not.toContain('item bonuses do not stack')
-  }
+  for (const belt of [ordinary, greater, KILLERS_BELT_MAJOR])
+    for (const [level, value] of [[4, 1], [8, 1], [9, 2], [16, 2], [17, 3]] as const) {
+      const c = { ...base, level, equipment: [{ name: belt.name, qty: 1 }] }
+      expect(builder.killerBeltBonus(c, entries)?.value).toBe(value)
+    }
   expect(builder.killerBeltBonus(base, entries)).toBeUndefined()
   expect(builder.killerBeltBonus({ ...base, equipment: [{ name: greater.name, qty: 0 }] }, entries)).toBeUndefined()
   expect(builder.killerBeltBonus({ ...base, equipment: [{ name: greater.name, qty: 1 }] },

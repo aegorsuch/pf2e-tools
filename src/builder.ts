@@ -19,7 +19,7 @@ import { expansiveArrayChoices } from './mechanicTurret'
 import { DRONE_CUSTOMIZATIONS, droneCustomizations } from './drone'
 import { createFeatPrerequisiteChecker, featPrerequisiteSources, type PrerequisiteFacts } from './featPrerequisites'
 import { RUNESMITH_RUNES } from './runesmithRunes'
-import { TENGU_BITE, TENGU_DOGFANG_BITE, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, ANIMAL_FEATURES, ARMOR_GAUNTLETS, ATTACHED_WEAPONS, CAIRN_FIST, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, DEVOURING_TENTACLE, CROWN_FANGS, FOREST_VINES, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, CLAN_PISTOL, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_GRADES, IRON_FIST, FIRST_WORLD_ARMAMENTS, AUTOMATON_CLAW, AUTOMATON_PINCER, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, ENERGY_BLAST, SKYFIRE_WING, ORC_TUSKS, OVERSIZED_THROW, SHIELD_BASH, SPARK_FIST, SUPPLEMENTAL_WEAPONS, UNTAMED_CLAWS, UNTAMED_JAWS } from './supplemental'
+import { TENGU_BITE, TENGU_DOGFANG_BITE, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, ANIMAL_FEATURES, ARMOR_GAUNTLETS, ATTACHED_WEAPONS, CAIRN_FIST, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, DEVOURING_TENTACLE, CROWN_FANGS, FOREST_VINES, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, CLAN_PISTOL, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_GRADES, IRON_FIST, FIRST_WORLD_ARMAMENTS, AUTOMATON_CLAW, AUTOMATON_PINCER, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, ENERGY_BLAST, SKYFIRE_WING, ORC_TUSKS, OVERSIZED_THROW, PERSISTENT_SPELLS, SHIELD_BASH, SPARK_FIST, SUPPLEMENTAL_WEAPONS, UNTAMED_CLAWS, UNTAMED_JAWS } from './supplemental'
 import { warmaskSource, WARMASK_SOURCES } from './warmask'
 import { armorModifications, armorOverdriveActive, inventorArmorResistances } from './inventorArmor'
 import { isAncestralEmbrace, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isLibraryRobes, isNamedArmor, isScaleOfIgroonShield, isSlithermawBane, libraryRobesRank, makeNamedArmorEntries, makeNamedShieldEntry, namedArmorEnhancements, namedArmorRuneLimit, scaleAncestralEmbrace, scaleInheritorPlate, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS } from './namedArmor'
@@ -36,7 +36,7 @@ import { energyNeutralizerResistances } from './mechanicEnergy'
 import { FORCE_FIELD_PGA_RESISTANCE_TYPES, greaterCrossPlatformLanguageOptions, TECHNOMANCER_LANGUAGE_RULES, TECHNOMANCER_PROGRAMMING_LANGUAGES, versatileFirmwareLanguageOptions, versatileTechnomancerLanguageOptions } from './technomancer'
 import { boostingTheBasics } from './mechanicMods'
 import { adoptedAncestryText, featDisplayName, isStanceFeat } from './featChoices'
-import { equipmentDisplayName, equipmentGroupName } from './equipmentGroups'
+import { equipmentDisplayName, equipmentGroupName, isKillersBelt, killersBeltGrade } from './equipmentGroups'
 import { divineAttackDamage, hasDivineIntercession, TORAG_BOON_FEAT_SLOT } from './divineIntercessions'
 import { characterHeritages, characterSize, elfAtavismOptions, isVersatileHeritage, wanderingHeartHeritages } from './heritages'
 import { hasArcaneThesis, selectedArcaneThesis, versatileThesisOptions, VERSATILE_THESIS_FEAT } from './arcaneTheses'
@@ -7942,24 +7942,41 @@ export function totalArmHands(c: Character) {
 
 export const ringCapacity = (c: Character) => totalArmHands(c) * 5
 
+export function hasInvestedTrait(c: Character, entry?: ContentEntry) {
+  return c.systems.includes('pf2e') && !!entry && !entry.deleted && entry.systems.includes('pf2e')
+    && entry.traits.some(trait => trait.trim().toLowerCase() === 'invested')
+}
+
+export function investedEquipmentQuantity(c: Character, item: Character['equipment'][number], entry?: ContentEntry) {
+  if (!hasInvestedTrait(c, entry)) return 0
+  const group = equipmentGroupName(entry, item.name, item.group)
+  return group === 'Tattoos' || WORN_EQUIPMENT_GROUPS.some(worn => worn === group)
+    ? Math.max(0, item.qty - (item.cheekQty ?? 0)) : 0
+}
+
+export function investedArmor(c: Character, entries: ContentEntry[], armor: OwnedArmor) {
+  const entry = armorEntry(c, entries, armor.name, armor.id)
+  return c.systems.includes('pf2e') && armor.worn && (!entry || entry.systems.includes('pf2e'))
+    && (hasInvestedTrait(c, entry) || armor.potency > 0 || armor.resilient > 0 || armor.runes.length > 0)
+}
+
+export function investedHandwraps(c: Character, entries: ContentEntry[]) {
+  const wraps = effectiveHandwraps(c, entries)
+  return c.systems.includes('pf2e') && !!wraps && wraps.kind !== 'hardlight'
+    && (wraps.potency > 0 || wraps.striking > 0 || wraps.runes.length > 0)
+}
+
 export function investedItemCount(c: Character, entries: ContentEntry[]) {
   if (!c.systems.includes('pf2e')) return 0
-  const isInvested = (entry?: ContentEntry) => !!entry && !entry.deleted && entry.systems.includes('pf2e')
-    && entry.traits.some(trait => trait.toLowerCase() === 'invested')
-  const equipment = c.equipment.reduce((count, item) => {
-    const entry = byName(entries, 'item', item.name)
-    if (!isInvested(entry)) return count
-    const group = equipmentGroupName(entry, item.name, item.group)
-    if (group !== 'Tattoos' && !WORN_EQUIPMENT_GROUPS.some(worn => worn === group)) return count
-    return count + Math.max(0, item.qty - (item.cheekQty ?? 0))
-  }, 0)
+  const equipment = c.equipment.reduce((count, item) => count + investedEquipmentQuantity(c, item, byName(entries, 'item', item.name)), 0)
   const armor = ownedArmors(c, entries).filter(item => item.worn
     && (!item.id.startsWith('eq-') || c.equipment.some(gear => gear.name === item.name && gear.qty > 0))
-    && (isInvested(armorEntry(c, entries, item.name, item.id)) || item.potency > 0 || item.resilient > 0 || item.runes.length > 0)).length
-  const handwraps = effectiveHandwraps(c, entries)
-  const wraps = handwraps && handwraps.kind !== 'hardlight'
-    && (handwraps.potency > 0 || handwraps.striking > 0 || handwraps.runes.length > 0) ? 1 : 0
-  return equipment + armor + wraps
+    && investedArmor(c, entries, item)).length
+  const weapons = ownedWeapons(c, entries).filter(weapon => weaponEquipped(c, entries, weapon)
+    && hasInvestedTrait(c, weaponEntry(entries, weapon.name, weapon.id))).length
+  const shield = equippedShield(c)
+  return equipment + armor + Number(investedHandwraps(c, entries)) + weapons
+    + Number(!!shield && hasInvestedTrait(c, shieldEntry(entries, shield.name)))
 }
 
 function ownedItemBonus(c: Character, entries: ContentEntry[], bonuses: Record<string, number>) {
@@ -7977,7 +7994,13 @@ function ownedGradedItemBonus(c: Character, entries: ContentEntry[], family: str
 }
 
 export const voyagerPackBonus = (c: Character, entries: ContentEntry[]) => ownedItemBonus(c, entries, { "Voyager's Pack": 3 })
-export const killerBeltBonus = (c: Character, entries: ContentEntry[]) => ownedGradedItemBonus(c, entries, "Killer's Belt")
+export const killerBeltBonus = (c: Character, entries: ContentEntry[]) => {
+  const owned = c.equipment.find(item => {
+    const entry = item.qty > 0 && isKillersBelt(item.name) ? byName(entries, 'item', item.name) : undefined
+    return !!entry && !entry.deleted && entry.systems.some(system => c.systems.includes(system))
+  })
+  return owned ? { source: "Killer's Belt", value: killersBeltGrade(c.level) } : undefined
+}
 export function activeCamouflageBonus(c: Character, entries: ContentEntry[]) {
   const armor = c.systems.includes('sf2e') ? wornArmor(c, entries) : undefined
   if (!armor) return undefined
@@ -8507,6 +8530,13 @@ function selectedClassSpellSlots(c: Character) {
 export const isSpellActive = (c: Character, entries: ContentEntry[], name: string) =>
   !!c.activeSpells?.includes(name) && knowsSpell(c, entries, name)
 
+export function persistentSpellLocked(c: Character, name: string) {
+  return c.systems.includes('pf2e') && !!c.activeSpells?.includes(name)
+    && PERSISTENT_SPELLS.some(spell => spell.name === name && c.level >= spell.level)
+    && activeFeatsNamed(c, `Persistent ${name}`).length > 0
+    && (name !== 'Animal Feature' || (c.animalFeatures ?? [c.animalFeature ?? 'Claws']).some(feature => feature !== 'Wings'))
+}
+
 const skyfireDice = (c: Character) => { const rank = Math.ceil(c.level / 2); return rank >= 9 ? 4 : rank >= 7 ? 3 : rank >= 5 ? 2 : 1 }
 
 export function dinosaurForm(c: Character, entries: ContentEntry[]) {
@@ -8681,6 +8711,7 @@ export function protectCompanionApplies(c: Character, entries: ContentEntry[],
 }
 
 export function spellActiveChange(c: Character, name: string, active: boolean): Pick<Character, 'activeSpells'> & Partial<Pick<Character, 'activeFeatEffects' | 'giantStature' | 'dragonTransformation' | 'animalRageForm' | 'creatureShape'>> {
+  if (!active && persistentSpellLocked(c, name)) return { activeSpells: c.activeSpells }
   return { activeSpells: [...(c.activeSpells ?? []).filter(spell => spell !== name
     && !(active && BATTLE_FORM_SPELLS.has(name) && BATTLE_FORM_SPELLS.has(spell))), ...(active ? [name] : [])],
   ...(active && BATTLE_FORM_SPELLS.has(name) ? { giantStature: undefined, dragonTransformation: undefined, animalRageForm: false,

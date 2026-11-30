@@ -926,7 +926,7 @@ function computeGrantedFeatSpells(c: Character, entries: ContentEntry[], consoli
       for (const name of ['Illusory Disguise', 'Item Facade', 'Ventriloquism']) {
         const entry = matchingSpells(entries, name).find(spell => spell.systems.includes('pf2e'))
         if (entry) out.push({ entry, source: feat.name,
-          rule: { kind: 'feat', spells: [entry.name], frequency: 'once per day', shared: true,
+          rule: { kind: 'innate', spells: [entry.name], frequency: 'once per day', shared: true,
             condition: 'Tradition and spell DC are not specified; consult the GM' },
           rank: Math.min(10, Math.max(1, Math.floor((c.level - 3) / 2))),
           usageKey: JSON.stringify([selection, feat.name, 'daily']) })

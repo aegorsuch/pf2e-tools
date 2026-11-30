@@ -500,7 +500,9 @@ it('gives Ancestral Embrace built-in major weave runes and its worn Sunweave Per
   expect(perceptionItemBonus(c, entries)).toBe(3)
   expect(perceptionItemBonus({ ...c, armors: [{ ...c.armors[0], worn: false }] }, entries)).toBe(0)
   const html = renderToStaticMarkup(<ArmorList c={c} entries={entries} save={() => {}} part="armor" />)
-  expect(html).toContain('>Ancestral Embrace Hide Armor</button>')
+  expect(html).toContain('>Ancestral Embrace Hide Armor (Invested)</button>')
+  expect(html).not.toContain('Potency <b>+4</b>')
+  expect(html).not.toContain('Resilient <b>Major</b>')
   expect(html).toContain('major resilient hide armor grants negative resistance 25')
   expect(html).not.toContain('<summary>Summary')
   expect(html).toContain('<summary>Activation')
@@ -644,7 +646,7 @@ it('applies passive armor defenses only while worn, including legacy equipment-o
 it('keeps situational effects manual and exposes source activations in expandable armor, shield, and mask details', () => {
   const c = { ...character, armors: [owned(hideEmbraceName), { ...owned(artifact.name), worn: false }], shield }
   const html = renderToStaticMarkup(<ArmorList c={c} entries={entries} save={() => {}} />)
-  expect(html).toContain('Potency <b>+4</b>')
+  expect(html).not.toContain('Potency <b>+4</b>')
   expect(html).toContain('Built into Slithermaw')
   expect(html).not.toContain('High-grade dawnsilver elven chain')
   expect(html).toContain('<summary>Calistria’s Sting ')
@@ -710,7 +712,7 @@ it('keeps Ancestral Embrace armor bases with a three-property-rune cap', () => {
   expect(hideEmbrace.description).not.toMatch(/leather armor|brightly colored/i)
   const c = { ...character, armors: [{ ...owned(hideEmbraceName), material: 'Grisantian Hide' as const }] }
   const html = renderToStaticMarkup(<ArmorList c={c} entries={entries} save={() => {}} part="armor" />)
-  expect(html).toContain(`>${hideEmbraceName}</button>`)
+  expect(html).toContain(`>${hideEmbraceName} (Invested)</button>`)
   expect(html).not.toContain('aria-label="Add property rune"')
   expect(effectiveArmor(c, entries, { ...c.armors[0], runes: ['Shadow', 'Acid Resistant'] }).runes)
     .toEqual(['Moonweave (Major)', 'Sunweave (Major)', 'Fortification (Greater)'])

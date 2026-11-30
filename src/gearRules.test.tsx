@@ -6,7 +6,7 @@ import {
   featChoiceOptions, heritagesFor, initiativeBonus, magicHideChange, maxPropertyRunes, movementSpeeds, ownedArmors, ownedWeapons, plannedSlots, ragingAthleteBenefits, researchedSpellResistance, resistances, senses, signed, speed, weaponAttack, weaponCanUseTwoHands, weaponEntry, weaponEquipped, weaponHands,
 } from './builder'
 import { companionStats } from './companions'
-import { ArmorList, Augmentations, Gadgets, MechanicWeaponMods, SimplePoisons, WeaponList } from './GearSection'
+import { ArmorList, Augmentations, Gadgets, HandwrapsGear, MechanicWeaponMods, ShieldEquipment, SimplePoisons, WeaponList } from './GearSection'
 import { ClassFeatures } from './ClassFeatures'
 import { SensesAndSpeed, SkillsSection } from './SkillsSection'
 import { MinionsSection } from './MinionsSection'
@@ -18,7 +18,7 @@ import { mapAonHit, mapAonHits } from './aon'
 import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 import type { Character, ContentEntry, HardlightGrade, OwnedWeapon } from './types'
 import { parryBonus, ringCapacity, ringCount, twinnedDefenseActive, whirlwindStanceActive } from './builder'
-import { canBeGiantWeapon, giantWeaponClumsy, isGiantWeapon, tradecraftTattooBonus } from './builder'
+import { canBeGiantWeapon, giantWeaponClumsy, investedItemCount, isGiantWeapon, tradecraftTattooBonus } from './builder'
 import { GRAPPLING_MODULE, PARRYING_RUNE, SHOVING_MODULE } from './supplemental'
 import { groupHomebrew } from './HomebrewList'
 import { EntryDescription } from './EntryDescription'
@@ -353,6 +353,27 @@ const haftStance = content('feat', 'Haft Striker Stance', {}, 4, ['Fighter', 'St
 const sword = content('weapon', 'Longsword', { damage: '1d8 slashing', hands: 1, weapon_category: 'Martial' })
 const deity = content('deity', 'Iomedae', { favored_weapon: 'longsword', sanctification: 'holy', sanctification_required: true })
 const main: OwnedWeapon = { id: 'main', name: 'Longsword', potency: 3, striking: 1, runes: [] }
+
+it('marks equipped invested handwraps, weapons and shields but not stowed gear', () => {
+  const investedSword = { ...sword, traits: ['Invested'] }
+  const shield = content('shield', 'Magic Shield', {})
+  shield.traits = ['Invested']
+  const c: Character = { ...base, handwraps: { potency: 1, striking: 0, runes: [] }, weapons: [main],
+    shield: { id: 'shield', name: shield.name, hardness: 5, hp: 20, damage: 0, equipped: true, raised: false } }
+  expect(investedItemCount(c, [investedSword, shield])).toBe(3)
+  expect(investedItemCount({ ...c, weapons: [{ ...main, stowed: true }], shield: { ...c.shield!, equipped: false } },
+    [investedSword, shield])).toBe(1)
+  expect(renderToStaticMarkup(<HandwrapsGear c={c} entries={[]} save={() => {}} />)).toContain('Handwraps of Mighty Blows (Invested)')
+  for (const displayOnly of [false, true]) {
+    const render = (character: Character) => renderToStaticMarkup(<WeaponList c={character} entries={[investedSword]} save={() => {}} displayOnly={displayOnly} />)
+    expect(render(c)).toContain('Longsword (Invested)')
+    expect(render({ ...c, weapons: [{ ...main, stowed: true }] })).not.toContain('Longsword (Invested)')
+  }
+  const renderShield = (character: Character) => renderToStaticMarkup(<ShieldEquipment c={character} entries={[shield]} save={() => {}} />)
+  expect(renderShield(c)).toContain('Magic Shield (Invested)')
+  expect(renderShield({ ...c, shield: { ...c.shield!, equipped: false } })).not.toContain('Magic Shield (Invested)')
+  expect(renderToStaticMarkup(<HandwrapsGear c={{ ...c, systems: ['sf2e'] }} entries={[]} save={() => {}} />)).not.toContain('(Invested)')
+})
 
 it('grants Vindicator favored weapon proficiency and qualifying Deadly Simplicity at level 1', () => {
   const ranger = content('class', 'Ranger', { attack_proficiency: 'Trained in simple weapons, expert in martial weapons' })

@@ -2,6 +2,19 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { Children, isValidElement, useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ChromaticRayRoll, DamageRoll, MultipleDamageRoll, rollChromaticRay, rollSpellDamage, rollTreehealerHealing, rollWarpWorld, spellActionRolls, spellDamage, SpellActions, SpellDamageRolls, sunBladeDamage, WarpWorldRoll } from './SpellDamage'
+
+it('rolls each Garden of the Green Man arrival and departure effect separately', () => {
+  const name = "Garden Of The Green Man's Growth"
+  expect(spellDamage(name, 9)).toEqual([])
+  expect(spellDamage(name, 10)).toMatchObject([
+    { label: 'Verdant Bloom', dice: 10, sides: 8, type: 'bludgeoning' },
+    { label: 'Forest of Grasping Vines', dice: 12, sides: 6, type: 'slashing' },
+    { label: 'Grasping vines turn damage', dice: 4, sides: 6, type: 'bludgeoning' },
+  ])
+  const html = renderToStaticMarkup(<SpellActions name={name} rank={10} />)
+  for (const label of ['Verdant Bloom', 'Forest of Grasping Vines', 'Grasping vines turn damage'])
+    expect(html).toContain(`Roll ${name.replace("'", '&#x27;')}: ${label}`)
+})
 import { SpellsSection } from './SpellsSection'
 import type { Character, ContentEntry } from './types'
 

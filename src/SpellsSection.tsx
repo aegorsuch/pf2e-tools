@@ -4,6 +4,7 @@ import { confirmRemoval } from './confirmRemoval'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { ABILITIES, ABILITY_LABEL, abilityMod, activeAnimalFeatures, activeBattleForm, activeFeatsNamed, activeUntamedShiftEffects, boneShieldActive, boneShieldChange, canopyCrawlerAffects, canopyCrawlerTarget, championDevotionOptions, classSpellcasting, companionSpellTarget, focusSpells, investigatorMethodologies, isMagicHideActive, isSpellActive, knowsSpell, magicHideChange, proficiencyBonus, protectCompanionTarget, protectCompanionTargets, ranksAt, rogueRackets, signed, spellActiveChange, spellRemovalChange, untamedShiftChoices, type SectionProps } from './builder'
 import { ANIMAL_FEATURES, PERSISTENT_SPELLS } from './supplemental'
+import { persistentSpellLocked } from './builder'
 import type { Character, ContentEntry } from './types'
 import { featTakenLevel, grantedWardenSpells, selectedFeatEntry, spellWardenLabel } from './featChoices'
 import { ActionIcon } from './ActionIcon'
@@ -411,7 +412,8 @@ export function AnimalFeatureOptions({ c, entries, save }: SectionProps) {
     {ANIMAL_FEATURES.filter(feature => feature.name !== 'Wings' || !getSettings().championFormNoFlight).map((feature) => {
       const unavailable = feature.rank > Math.ceil(c.level / 2)
       return <label key={feature.name} className={unavailable ? 'disabled' : undefined}>
-        <input type="checkbox" aria-label={`Animal Feature: ${feature.name}`} disabled={unavailable} checked={active.includes(feature.name)}
+        <input type="checkbox" aria-label={`Animal Feature: ${feature.name}`}
+          disabled={unavailable || persistentSpellLocked(c, 'Animal Feature') && feature.name !== 'Wings' && active.includes(feature.name)} checked={active.includes(feature.name)}
           onChange={(e) => {
             if (unavailable) return
             const selected = isSpellActive(c, entries, 'Animal Feature') ? c.animalFeatures ?? active : []
@@ -890,11 +892,12 @@ export function CompanionSpellOptions({ c, entries, save, name, companionId, tog
       : tooLarge ? 'Enlarge Companion has no effect on Huge or larger companions.'
       : needsHuge && c.level < 7 ? 'Requires rank 4 (character level 7) to enlarge a Large companion.' : undefined}>
       <input type="checkbox" aria-label={`${name}${companionId ? ` on ${companion?.name || companion?.type || companionId}` : ' active'}`}
-      disabled={unavailable || canopy && !!companionId && target === 'Self'} checked={active && !unavailable} onChange={(e) => {
+      disabled={unavailable || canopy && !!companionId && target === 'Self' || active && persistentSpellLocked(c, name)} checked={active && !unavailable} onChange={(e) => {
         if (unavailable || canopy && !!companionId && target === 'Self') return
         const change = spellActiveChange(c, name, e.target.checked)
         const other = apex ? 'Enlarge Companion' : 'Apex Companion'
-        if (!canopy && e.target.checked && (companionId ?? targetId) === companionSpellTarget(c, apex ? c.enlargeCompanionId : c.apexCompanionId))
+        if (!canopy && e.target.checked && !persistentSpellLocked(c, other)
+          && (companionId ?? targetId) === companionSpellTarget(c, apex ? c.enlargeCompanionId : c.apexCompanionId))
           change.activeSpells = change.activeSpells?.filter(spell => spell !== other)
         save({
           ...change,
@@ -906,7 +909,7 @@ export function CompanionSpellOptions({ c, entries, save, name, companionId, tog
         if (!c.companions?.some((companion) => companion.id === e.target.value)) return
         const other = apex ? 'Enlarge Companion' : 'Apex Companion'
         save({ [targetKey]: e.target.value,
-          ...(!canopy && c.activeSpells?.includes(name)
+          ...(!canopy && c.activeSpells?.includes(name) && !persistentSpellLocked(c, other)
             && e.target.value === companionSpellTarget(c, apex ? c.enlargeCompanionId : c.apexCompanionId)
             ? { activeSpells: c.activeSpells.filter(spell => spell !== other) } : {}) })
       }}>
@@ -1229,6 +1232,7 @@ function SpellItem({ c, name, nameControl, entry, note, onRemove, active, onTogg
 }) {
   const metadata = spellMetadata(entry, rank, c)
   const activeToggle = onToggle && <label><input type="checkbox" aria-label={`${name} active`} checked={!!active}
+    disabled={!!active && persistentSpellLocked(c, name)}
     onChange={(e) => onToggle(e.target.checked)} /> {activeLabel ?? 'Active'}</label>
   return (
     <li className="innate-spell-row">
@@ -1627,6 +1631,7 @@ export function automatedSpellStatusControls({ c, entries, save }: SectionProps)
   const controls = STATUS_TRACKED_SPELL_EFFECTS.filter(name => names.has(name)
     || (name === 'Triple Time' || name === 'Rallying Anthem') && knowsSpell(c, entries, name)).map(name => ({ name, element: statusElement(name,
     <><input type="checkbox" aria-label={`${name} status`} checked={name === 'Magic Hide' ? isMagicHideActive(c, entries) : !!c.activeSpells?.includes(name)}
+      disabled={persistentSpellLocked(c, name)}
       onChange={event => save(name === 'Magic Hide' ? magicHideChange(c, event.target.checked) : spellActiveChange(c, name, event.target.checked))} />
 </>) }))
   if (names.has('Summon Animal') || knowsSpell(c, entries, 'Summon Animal')) {
@@ -1765,7 +1770,8 @@ export function spellCategoryAvailability(c: Character, entries: ContentEntry[],
   const heritage = c.heritage?.toLowerCase() ?? ''
   const hasMinorMagic = activeFeatsNamed(c, 'Minor Magic').length > 0
   const hasLoanerSpell = loanerSpellSlots(c, entries).length > 0
-  const class_ = hasLoanerSpell || classSpellSlots(c) !== undefined || !!witchwarperParadox(c)
+  const class_ = hasLoanerSpell || special.some(grant => grant.source === 'True Shapeshifter')
+    || classSpellSlots(c) !== undefined || !!witchwarperParadox(c)
     || manualSpells.length > 0 || hasMinorMagic
     || !focusOnlyClass && (!!casting?.traditions.length
       || Object.values(c.spellcasting?.slots ?? {}).some(count => count > 0))
@@ -1780,7 +1786,7 @@ export function spellCategoryAvailability(c: Character, entries: ContentEntry[],
     || c.systems.includes('pf2e') && ['Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos'].some(name => activeFeatsNamed(c, name).length > 0)
     || c.systems.includes('sf2e') && ['Psychic Talent', 'Psychic Master', 'Psychic Mastery', 'Psychic Paragon', 'Magitech Nanites'].some(name => activeFeatsNamed(c, name).length > 0)
   return { class: class_ || investigatorClassAvailable, focus: focusAvailable, innate: innateAvailable,
-    feat: special.some(grant => grant.source !== "Trickster's Ace" && grant.source !== 'Loaner Spell'),
+    feat: special.some(grant => grant.source !== "Trickster's Ace" && grant.source !== 'Loaner Spell' && grant.source !== 'True Shapeshifter'),
     items: items.length > 0 || !!maniacalRingSource(c, entries) || faithTattooSources(c, entries).length > 0,
     rituals: characterRituals(c, entries).ritualNames.length > 0 }
 }
@@ -2223,6 +2229,8 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
   const spellPenalty = (ability: Ability) => Math.max(conditionPenalty(c, ability), ability === 'dex' ? giantWeaponClumsy(c, entries) : 0)
     + embodimentOfBattlePenalty(c, entries)
   const grantDetails = (grant: typeof featSpells[number]) => {
+    if (grant.source === 'Natural Illusionist')
+      return { note: grant.rule.condition, dc: undefined, attackBonus: undefined, spellcastingModifier: undefined }
     const ability = grant.rule.kind === 'innate' ? innateSpellAbility(c, grant.rule.ability) : grant.rule.ability ?? casting?.ability
     const proficiency = grant.rule.kind === 'innate' ? spellRank : casting?.rank ?? 1
     const mod = ability ? abilityMod(c.abilities[ability]) + proficiencyBonus(Math.max(1, proficiency), c.level) - spellPenalty(ability) : undefined
@@ -2272,9 +2280,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
     if (specialAlly || name !== 'Summon Animal' && !AUTOMATED_SPELL_EFFECTS.includes(name)) return {}
     return {
       active: name === 'Magic Hide' ? isMagicHideActive(c, entries) : c.activeSpells?.includes(name),
-      onToggle: (active: boolean) => save(name === 'Magic Hide' ? magicHideChange(c, active) : {
-        activeSpells: [...(c.activeSpells ?? []).filter((spell) => spell !== name), ...(active ? [name] : [])],
-      }),
+      onToggle: (active: boolean) => save(name === 'Magic Hide' ? magicHideChange(c, active) : spellActiveChange(c, name, active)),
     }
   }
   const controls = (name: string, rank = Math.ceil(c.level / 2), spellcastingModifier?: number, spell?: ContentEntry) => <>
@@ -2483,7 +2489,9 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
     && !slot.key.startsWith('Minor Magic:') && !(tattooChoiceSlots.includes(slot) && mergeTattooChoice(slot)))
   const tricksterAceSpells = special.filter(grant => grant.source === "Trickster's Ace")
   const loanerSpells = special.filter(grant => grant.source === 'Loaner Spell')
-  const otherSpecialSpells = special.filter(grant => grant.source !== "Trickster's Ace" && grant.source !== 'Loaner Spell')
+  const classFeatSpells = special.filter(grant => grant.source === 'True Shapeshifter')
+  const otherSpecialSpells = special.filter(grant => grant.source !== "Trickster's Ace" && grant.source !== 'Loaner Spell'
+    && grant.source !== 'True Shapeshifter')
   const renderChoiceSlot = (slot: typeof choiceSlots[number]) => {
     const details = slot.grant ? grantDetails(slot.grant) : undefined
     const inheritsCasting = !!inheritedMinorTradition && slot.key.startsWith('Minor Magic:') && !!casting?.ability
@@ -2793,8 +2801,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
       </SearchableSelect>
   })
   const renderGrantRow = (grant: typeof special[number], onClear?: () => void, sharedCast?: ReactNode) => {
-        const details = grant.source === 'Natural Illusionist'
-          ? { note: grant.rule.condition, dc: undefined, attackBonus: undefined, spellcastingModifier: undefined } : grantDetails(grant)
+        const details = grantDetails(grant)
         return <SpellItem c={c} key={`${grant.usageKey}:${grant.entry.name}`} name={grant.entry.name}
           entry={grant.entry} rank={grant.rank} note={details.note} saveDC={details.dc} attackBonus={details.attackBonus} spellcastingModifier={details.spellcastingModifier}
           nameControl={onClear ? <SelectedSlotSpell name={grant.entry.name} entry={grant.entry} source={grant.source} onClear={onClear} /> : undefined}
@@ -2816,7 +2823,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
       <SpellColumns />
       <ul>{grants.filter(grant => grant.source === source).map(grant => renderGrantRow(grant))}</ul>
     </section>)
-  const mergedGrantSources = [...tricksterAceSpells, ...loanerSpells.map(grant => ({ ...grant, rank: grant.entry.level }))]
+  const mergedGrantSources = [...tricksterAceSpells, ...loanerSpells.map(grant => ({ ...grant, rank: grant.entry.level })), ...classFeatSpells]
   const mergeIntoClass = !witchwarper && !!sc && traditions.length > 0 && classSlotRanks.length > 0
   const minorMerged = mergeIntoClass && !!inheritedMinorTradition
   const mergedGrants = mergeIntoClass ? mergedGrantSources : []
@@ -2890,6 +2897,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
       {renderSpecialGroups(standaloneGrants(tricksterAceSpells))}
       {!mergeIntoClass && renderLoanerSpellChoices()}
       {renderSpecialGroups(standaloneGrants(loanerSpells))}
+      {renderSpecialGroups(standaloneGrants(classFeatSpells))}
       {(necromancer || wizard || magus || witch || technomancer || polymathBook || wizardSpellbookSlots.length > 0) && c.level >= 1 && <dialog ref={bookDialog}
         className="entry-dialog dirge-dialog" aria-labelledby={bookTitleId}
         onClose={event => { if (event.target === event.currentTarget) setBookOpen(false) }}

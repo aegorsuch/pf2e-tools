@@ -77,6 +77,11 @@ export const equipmentDisplayName = (name: string) => name.replace(/[\u2018\u201
   .replace(/\bRaptorial Edge$/, 'Raptorial Edge Phase Cutlass')
   .replace(/^(Minor|Lesser|Moderate|Greater|Major|Supreme|True)\s+(.+)$/, '$2 ($1)')
 
+export const isKillersBelt = (name: string) =>
+  /^Killer's Belt(?: \((?:Greater|Major)\))?$/i.test(equipmentDisplayName(name))
+
+export const killersBeltGrade = (level: number) => level >= 17 ? 3 : level >= 9 ? 2 : 1
+
 export function specificMagicItemName(entry: ContentEntry | undefined, name = entry?.name ?? '', owned = false) {
   const sourceName = String(entry?.data.named_weapon_source ?? name)
   if (sourceName === 'Coldstar Pistols')

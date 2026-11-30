@@ -1093,7 +1093,13 @@ it('counts worn invested equipment and runed armor in the Equipment header', () 
   try {
     const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
     expect(render(c)).toContain('4/10 Invested')
+    expect(render(c)).toContain('Magic Ring (Invested)')
+    expect(render(c)).toContain('Faith Tattoo (Invested)')
+    expect(render(c)).toContain('Leather Armor (Invested)')
+    expect(render(c)).not.toContain('Stored Amulet (Invested)')
     expect(render({ ...c, armors: [{ ...c.armors![0], worn: false }] })).toContain('3/10 Invested')
+    expect(render({ ...c, armors: [{ ...c.armors![0], worn: false }] })).not.toContain('Leather Armor (Invested)')
+    expect(render({ ...c, equipment: [{ name: 'Magic Ring', qty: 1, cheekQty: 1 }] })).not.toContain('Magic Ring (Invested)')
     expect(render({ ...c, systems: ['sf2e'] })).not.toContain('/10 Invested')
   } finally { content.entries = [] }
 })
@@ -1608,7 +1614,7 @@ it.each([9, 10])('allows a tenth ring but blocks additions beyond finger capacit
     .match(/<button[^>]*aria-label="Add Silver Ring"[^>]*>/)?.[0]).not.toContain('disabled')
 })
 
-it('formats graded equipment titles and sorts by base name while retaining canonical saved names', () => {
+it('shows one level-scaling Killer belt while retaining existing saved variants', () => {
   const greater: ContentEntry = { id: 'greater-belt', name: 'Greater Killer\u2019s Belt', kind: 'item',
     systems: ['pf2e'], source: 'official', level: 9, traits: [], description: 'Greater belt rules.',
     data: { usage: 'worn belt' }, effects: [], updatedAt: 1 }
@@ -1625,12 +1631,14 @@ it('formats graded equipment titles and sorts by base name while retaining canon
   content.entries = [greater, ordinary, amber, priced]
   try {
     const search = renderToStaticMarkup(<EquipmentSearch c={c} entries={content.entries} save={() => {}} category="Belt" />)
-    expect(search).toContain('aria-label="Add Killer&#x27;s Belt (Greater)"')
+    expect(search).not.toContain('aria-label="Add Killer&#x27;s Belt (Greater)"')
     expect(search.match(/aria-label="Add Killer&#x27;s Belt"/g)).toHaveLength(1)
     expect(search.indexOf('>Amber Belt</button>')).toBeLessThan(search.indexOf('>Killer&#x27;s Belt</button>'))
-    expect(search.indexOf('>Killer&#x27;s Belt</button>')).toBeLessThan(search.indexOf('>Killer&#x27;s Belt (Greater)</button>'))
-    expect(renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />))
-      .toContain('aria-haspopup="dialog">Killer&#x27;s Belt (Greater)</button>')
+    for (const [level, dice] of [[4, 1], [9, 2], [17, 3]] as const) {
+      const html = renderToStaticMarkup(<CharacterBuilder character={{ ...c, level }} onClose={() => {}} />)
+      expect(html).toContain('aria-haspopup="dialog">Killer&#x27;s Belt</button>')
+      expect(html).toContain(`Persistent bleed: ${dice}d6 persistent bleed`)
+    }
     expect(c.equipment[0].name).toBe(greater.name)
   } finally { content.entries = [] }
 })

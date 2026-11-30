@@ -558,7 +558,9 @@ it('selects Animal Feature effects from statuses with the active Persistent Anim
     expect(activeAnimalFeatures(current, [spell])).toEqual(['Claws', 'Fish Tail', 'Jaws', 'Owl Eyes', 'Wings'])
     expect(activeAnimalFeatures({ ...current, level: 7 }, [spell])).toEqual(['Wings'])
     await act(async () => container.querySelector<HTMLInputElement>('[aria-label="Animal Feature: Jaws"]')!.click())
-    expect(activeAnimalFeatures(current, [spell])).not.toContain('Jaws')
+    expect(activeAnimalFeatures(current, [spell])).toContain('Jaws')
+    await act(async () => container.querySelector<HTMLInputElement>('[aria-label="Animal Feature: Wings"]')!.click())
+    expect(activeAnimalFeatures(current, [spell])).not.toContain('Wings')
   } finally {
     await act(async () => root.unmount())
     container.remove()
