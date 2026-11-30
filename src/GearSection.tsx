@@ -1827,7 +1827,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               : <small>Material: {enhanced.material ?? 'Standard'} (from {linkedSource.name})</small>
               : namedSource === "Hunter's Dawn" ? null
             : unarmed ? alloyMaterial : <div className="row">
-              {osteoArmament ? null : card ? <small>Material: playing cards</small> : <>
+              {osteoArmament || namedSource === 'Blade of the Black Sovereign' && a.entry?.data.named_weapon_base === 'Bastard Sword'
+                ? null : card ? <small>Material: playing cards</small> : <>
               {grantedClanWeapon ? (enhanced.material ?? 'Orichalcum') === 'Orichalcum' ? null : <div className="gear-runes"><span>Material</span>
                 <Material name={enhanced.material ?? 'Orichalcum'} entries={entries} equipment="Weapon" source="Granted Dwarf clan weapon" />
               </div>               : enhanced.material ? enhanced.material === 'Orichalcum' && (livingWeapon || plate || innovation || giantWeapon

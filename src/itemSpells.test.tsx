@@ -110,6 +110,21 @@ it('grants Messenger’s Ring spells with their separate frequencies', () => {
     { name: 'Sending', rank: 5, actions: 'Three Actions', frequency: 'once per hour' },
   ])
   expect(spells({ ...c, skillPicks: [] })).toEqual([])
+  for (const character of [c, { ...c, level: 17 }]) {
+    const html = renderToStaticMarkup(<SpellsSection c={character} entries={entries} save={() => {}} />)
+      .replace(/<dialog\b[\s\S]*?<\/dialog>/g, '')
+    const rows = html.match(/<li class="innate-spell-row">[\s\S]*?<\/li>/g) ?? []
+    const animal = rows.find(row => row.includes('>Animal Messenger</button>'))
+    const message = rows.find(row => row.includes('>Message</button>'))
+    expect(animal).toBeDefined()
+    expect(animal).not.toContain('1 minute')
+    expect(animal).not.toContain('The messenger is a magical creature created by the ring.')
+    expect(animal).toContain('1 of 1 uses remaining')
+    expect(message).toBeDefined()
+    expect(message).not.toContain('Arcane innate spell.')
+    expect(message).not.toContain('At will')
+    expect(message).toContain('aria-label="Single Action"')
+  }
 })
 
 it('adds the selected greater maniacal ring trap spell with shared daily uses', () => {

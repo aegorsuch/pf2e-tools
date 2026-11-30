@@ -982,6 +982,12 @@ it('implements Blade of the Black Sovereign as a Greatsword or Bastard Sword wit
         save={() => {}} displayOnly={displayOnly} />)
       expect(markup).toContain(`>${display}</button>`)
       expect(markup).not.toContain('aria-label="Blade of the Black Sovereign weapon type"')
+      if (display.startsWith('Bastard Sword')) {
+        expect(markup).not.toContain('aria-label="Weapon material"')
+        expect(markup).not.toContain('<span>Material</span>')
+        expect(effectiveWeapon({ ...c, weapons: [owned(saved)] }, entries, owned(saved)).material)
+          .toMatch(/^Adamantine/)
+      }
     }
   }
 })

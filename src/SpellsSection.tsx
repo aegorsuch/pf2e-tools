@@ -3406,7 +3406,9 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
         <SpellColumns />
         <ul>{items.map((spell, index) => {
           const uses = itemSpellUses(c, spell)
-          const note = (!uses || !/(?:\bper day\b|^once per hour$|^twice per week$)/i.test(spell.frequency ?? '')) ? spell.frequency : undefined
+          const messengerRing = /^Messenger's Ring(?: \(Greater\))?$/.test(spell.source.name)
+          const note = !messengerRing && (!uses || !/(?:\bper day\b|^once per hour$|^twice per week$)/i.test(spell.frequency ?? '')) ? spell.frequency : undefined
+          const detail = messengerRing ? undefined : spell.note
           return <SpellItem c={c} key={`${spell.source.id}:${index}`}
           name={spell.name} entry={spell.entry} rank={spell.rank}
           active={spell.name === 'Avatar' && isAncestralEmbrace(spell.source.name) ? !!c.activeSpells?.includes(ANCESTRAL_AVATAR) : undefined}
@@ -3432,10 +3434,11 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
             : spell.name === 'Soothe' || spell.name === 'Heal' || spell.name === 'Electric Arc'
             ? <SpellActions name={spell.name} entry={spell.entry} rank={spell.rank} actionOverride={spell.actions} />
             : spell.actions ? <ActionIcon actions={spell.actions}
-            showOther={!/^10 minutes$/i.test(spell.actions.trim()) && !(spell.name === 'Creation' && /^1 minute$/i.test(spell.actions.trim()))} />
+            showOther={!/^10 minutes$/i.test(spell.actions.trim()) && !((spell.name === 'Creation'
+              || messengerRing && spell.name === 'Animal Messenger') && /^1 minute$/i.test(spell.actions.trim()))} />
             : <SpellActions name={spell.name} entry={spell.entry} rank={spell.rank}
               spellcastingModifier={spell.usesSpellcasting && castAbility ? abilityMod(c.abilities[castAbility]) : undefined} />}
-          note={spell.entry ? (spell.note && note ? `${spell.note}; ${note}` : spell.note ?? note) : <>{spell.note && `${spell.note}; `}{note && `${note}; `}
+          note={spell.entry ? (detail && note ? `${detail}; ${note}` : detail ?? note) : <>{detail && `${detail}; `}{note && `${note}; `}
             <span role="status">Spell data unavailable. Sync Archives of Nethys content to load it.</span>
           </>} />
         })}</ul>
