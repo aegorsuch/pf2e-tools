@@ -2721,6 +2721,20 @@ it('grants a fly Speed and a Wing unarmed attack only while Skyfire Wings is act
   expect(movementSpeeds(active, []).find(speed => speed.name === 'Fly')?.feet).toBeGreaterThanOrEqual(20)
 })
 
+it('grants stance attacks and Qi Form flight only while their spells are active', () => {
+  const c: Character = { id: 'ms', name: 'Test', systems: ['pf2e'], level: 10, ancestry: 'Human',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],
+    spells: [{ name: 'Clinging Shadows Stance', rank: 4, cantrip: false }, { name: 'Wild Winds Stance', rank: 4, cantrip: false },
+      { name: 'Qi Form', rank: 9, cantrip: false }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const names = (x: Character) => ownedWeapons(x, []).map(weapon => weapon.name)
+  expect(names(c)).not.toContain('Shadow Grasp')
+  expect(names(c)).not.toContain('Wind Crash')
+  const active = { ...c, activeSpells: ['Clinging Shadows Stance', 'Wild Winds Stance', 'Qi Form'] }
+  expect(names(active)).toEqual(expect.arrayContaining(['Shadow Grasp', 'Wind Crash']))
+  expect(movementSpeeds(active, []).some(speed => speed.name === 'Fly')).toBe(true)
+})
+
 it('applies a toggled Resist Energy as resistance of the chosen type', async () => {
   const { resistances } = await import('./builder')
   const c: Character = { id: 're', name: 'Test', systems: ['pf2e'], level: 8, ancestry: 'Human',

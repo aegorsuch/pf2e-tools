@@ -1773,6 +1773,12 @@ it("rolls Wronged Monk's Wrath force and electricity by action count with height
     .toEqual(['One Action', 'One Action', 'Two Actions', 'Two Actions', 'Three Actions', 'Three Actions'])
 })
 
+it('rolls Ki Cutting Sight, Shadow\'s Web and Qi Form corona', () => {
+  expect(spellDamage('Ki Cutting Sight', 4)[0]).toMatchObject({ dice: 5, sides: 10 })
+  expect(spellDamage("Shadow's Web", 8)[0]).toMatchObject({ dice: 16, sides: 4, type: 'void' })
+  expect(spellDamage('Qi Form', 9)[0]).toMatchObject({ dice: 2, sides: 6 })
+})
+
 it('rolls Qi Blast damage by action count with heightening', () => {
   expect(spellDamage('Qi Blast', 3).map(damage => damage.dice)).toEqual([2, 3, 4])
   expect(spellDamage('Qi Blast', 5).map(damage => damage.dice)).toEqual([4, 7, 8])

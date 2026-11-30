@@ -224,6 +224,20 @@ export const FIRE_TALON: ContentEntry = {
   data: { ...FIST.data, damage: '1d4 fire' },
 }
 
+export const SHADOW_GRASP: ContentEntry = {
+  ...FIST, id: 'supplemental:shadow-grasp', name: 'Shadow Grasp', systems: ['pf2e'],
+  traits: ['Agile', 'Grapple', 'Reach', 'Unarmed'],
+  description: 'Clinging Shadows Stance: shadow grasp Strikes deal 1d4 void damage.',
+  data: { ...FIST.data, weapon_group: 'Brawling', damage: '1d4 void' },
+}
+
+export const WIND_CRASH: ContentEntry = {
+  ...FIST, id: 'supplemental:wind-crash', name: 'Wind Crash', systems: ['pf2e'],
+  traits: ['Agile', 'Nonlethal', 'Propulsive', 'Unarmed'],
+  description: 'Wild Winds Stance: ranged unarmed Strikes against targets within 30 feet that ignore concealment and cover.',
+  data: { ...FIST.data, weapon_group: 'Brawling', weapon_type: 'Ranged', damage: '1d6 bludgeoning', range: 30 },
+}
+
 export const SKYFIRE_WING: ContentEntry = {
   ...FIST, id: 'supplemental:skyfire-wing', name: 'Wing', systems: ['sf2e'],
   traits: ['Backswing', 'Reach', 'Unarmed'],
@@ -883,7 +897,7 @@ export const HARDLIGHT_GRADES: Record<HardlightGrade, { potency: number; strikin
 }
 
 export const SUPPLEMENTAL_WEAPONS = [HAFT_STRIKER_WEAPON, OVERSIZED_THROW, FIST, IRON_FIST, CAIRN_FIST, SPARK_FIST, ORC_TUSKS, TENGU_BITE, TENGU_DOGFANG_BITE,
-  IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, AUTOMATON_CLAW, AUTOMATON_PINCER, ...FIRST_WORLD_ARMAMENTS, ENERGY_BLAST, SKYFIRE_WING, FIRE_TALON,
+  IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, AUTOMATON_CLAW, AUTOMATON_PINCER, ...FIRST_WORLD_ARMAMENTS, ENERGY_BLAST, SKYFIRE_WING, FIRE_TALON, SHADOW_GRASP, WIND_CRASH,
   CLAN_PISTOL, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, UNTAMED_CLAWS, UNTAMED_JAWS, GAUNTLET]
 
 export function homebrewCompanions(entries: ContentEntry[]): ContentEntry[] {

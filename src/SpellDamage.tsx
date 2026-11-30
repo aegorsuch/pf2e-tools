@@ -466,6 +466,12 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
         { label: `${index + 1}-action electricity damage`, dice, sides: 12, type: 'electricity' },
       ])
     }
+    case 'Ki Cutting Sight':
+      return rank >= 3 ? [{ label: 'Precision damage', dice: 4 + (rank - 3), sides: 10, type: 'slashing' }] : []
+    case "Shadow's Web":
+      return rank >= 7 ? [{ label: 'Damage', dice: 14 + 2 * (rank - 7), sides: 4, type: 'void' }] : []
+    case 'Qi Form':
+      return rank >= 9 ? [{ label: 'Corona damage', dice: 2, sides: 6, type: 'force, spirit, vitality, or void' }] : []
     case 'Eradicate Undeath':
       return rank >= 4 ? [{ label: 'Damage', dice: rank, sides: 12, type: 'vitality' }] : []
     case 'Rebuke Death':
