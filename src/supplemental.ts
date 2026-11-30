@@ -224,6 +224,13 @@ export const FIRE_TALON: ContentEntry = {
   data: { ...FIST.data, damage: '1d4 fire' },
 }
 
+export const VITALITY_BLAST: ContentEntry = {
+  ...FIST, id: 'supplemental:vitality-blast', name: 'Vitality Blast', systems: ['pf2e'],
+  traits: ['Unarmed', 'Versatile Positive'],
+  description: 'Vitality-Manipulating Stance: a ranged unarmed Strike with a 30-foot range.',
+  data: { ...FIST.data, weapon_type: 'Ranged', damage: '1d4 negative', range: 30 },
+}
+
 export const SHADOW_GRASP: ContentEntry = {
   ...FIST, id: 'supplemental:shadow-grasp', name: 'Shadow Grasp', systems: ['pf2e'],
   traits: ['Agile', 'Grapple', 'Reach', 'Unarmed'],
@@ -897,7 +904,7 @@ export const HARDLIGHT_GRADES: Record<HardlightGrade, { potency: number; strikin
 }
 
 export const SUPPLEMENTAL_WEAPONS = [HAFT_STRIKER_WEAPON, OVERSIZED_THROW, FIST, IRON_FIST, CAIRN_FIST, SPARK_FIST, ORC_TUSKS, TENGU_BITE, TENGU_DOGFANG_BITE,
-  IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, AUTOMATON_CLAW, AUTOMATON_PINCER, ...FIRST_WORLD_ARMAMENTS, ENERGY_BLAST, SKYFIRE_WING, FIRE_TALON, SHADOW_GRASP, WIND_CRASH,
+  IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, AUTOMATON_CLAW, AUTOMATON_PINCER, ...FIRST_WORLD_ARMAMENTS, ENERGY_BLAST, SKYFIRE_WING, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST,
   CLAN_PISTOL, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, UNTAMED_CLAWS, UNTAMED_JAWS, GAUNTLET]
 
 export function homebrewCompanions(entries: ContentEntry[]): ContentEntry[] {

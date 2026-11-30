@@ -19,7 +19,7 @@ import { expansiveArrayChoices } from './mechanicTurret'
 import { DRONE_CUSTOMIZATIONS, droneCustomizations } from './drone'
 import { createFeatPrerequisiteChecker, featPrerequisiteSources, type PrerequisiteFacts } from './featPrerequisites'
 import { RUNESMITH_RUNES } from './runesmithRunes'
-import { TENGU_BITE, TENGU_DOGFANG_BITE, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, ANIMAL_FEATURES, ARMOR_GAUNTLETS, ATTACHED_WEAPONS, CAIRN_FIST, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, CLAN_PISTOL, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_GRADES, IRON_FIST, FIRST_WORLD_ARMAMENTS, AUTOMATON_CLAW, AUTOMATON_PINCER, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, ENERGY_BLAST, SKYFIRE_WING, ORC_TUSKS, OVERSIZED_THROW, SHIELD_BASH, SPARK_FIST, SUPPLEMENTAL_WEAPONS, UNTAMED_CLAWS, UNTAMED_JAWS } from './supplemental'
+import { TENGU_BITE, TENGU_DOGFANG_BITE, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, ANIMAL_FEATURES, ARMOR_GAUNTLETS, ATTACHED_WEAPONS, CAIRN_FIST, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, CLAN_PISTOL, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_GRADES, IRON_FIST, FIRST_WORLD_ARMAMENTS, AUTOMATON_CLAW, AUTOMATON_PINCER, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, ENERGY_BLAST, SKYFIRE_WING, ORC_TUSKS, OVERSIZED_THROW, SHIELD_BASH, SPARK_FIST, SUPPLEMENTAL_WEAPONS, UNTAMED_CLAWS, UNTAMED_JAWS } from './supplemental'
 import { warmaskSource, WARMASK_SOURCES } from './warmask'
 import { armorModifications, armorOverdriveActive, inventorArmorResistances } from './inventorArmor'
 import { isAncestralEmbrace, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isLibraryRobes, isNamedArmor, isScaleOfIgroonShield, isSlithermawBane, libraryRobesRank, makeNamedArmorEntries, makeNamedShieldEntry, namedArmorEnhancements, namedArmorRuneLimit, scaleAncestralEmbrace, scaleInheritorPlate, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS } from './namedArmor'
@@ -7574,7 +7574,7 @@ export const armorClass = (c: Character, entries: ContentEntry[]) => armorClassB
 const DWARF_CLAN_PISTOL_ID = 'granted-weapon:dwarf:clan-pistol'
 const DWARF_CLAN_DAGGER_ID = 'granted-weapon:dwarf:clan-dagger'
 
-const iruxiAttackIds = new Set([IRUXI_CLAWS.id, IRUXI_FANGS.id, IRUXI_TAIL.id, AUTOMATON_CLAW.id, AUTOMATON_PINCER.id, ...FIRST_WORLD_ARMAMENTS.map(entry => entry.id), ENERGY_BLAST.id, SKYFIRE_WING.id, FIRE_TALON.id, SHADOW_GRASP.id, WIND_CRASH.id, TENGU_BITE.id, TENGU_DOGFANG_BITE.id])
+const iruxiAttackIds = new Set([IRUXI_CLAWS.id, IRUXI_FANGS.id, IRUXI_TAIL.id, AUTOMATON_CLAW.id, AUTOMATON_PINCER.id, ...FIRST_WORLD_ARMAMENTS.map(entry => entry.id), ENERGY_BLAST.id, SKYFIRE_WING.id, FIRE_TALON.id, SHADOW_GRASP.id, WIND_CRASH.id, VITALITY_BLAST.id, TENGU_BITE.id, TENGU_DOGFANG_BITE.id])
 const nephilimAttackBase: ContentEntry = { ...FIST, systems: ['pf2e'],
   description: 'Bestial Manifestation grants this unarmed attack.',
   data: { ...FIST.data, url: 'https://2e.aonprd.com/Feats.aspx?ID=4548' } }
@@ -8233,6 +8233,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
   const stanceSpellAttacks = c.systems.includes('pf2e') ? [
     ...(isSpellActive(c, entries, 'Clinging Shadows Stance') ? [SHADOW_GRASP] : []),
     ...(isSpellActive(c, entries, 'Wild Winds Stance') ? [WIND_CRASH] : []),
+    ...(c.activeStance === 'Vitality-Manipulating Stance' && activeFeatsNamed(c, 'Vitality-Manipulating Stance').length ? [VITALITY_BLAST] : []),
   ] : []
   const energyBlasts = c.systems.includes('pf2e') && c.coreCannonActive && activeFeatsNamed(c, 'Core Cannon').length ? [ENERGY_BLAST] : []
   const nephilimSelected = c.systems.includes('pf2e') ? activeFeatsNamed(c, 'Bestial Manifestation').flatMap(feat =>
@@ -8263,7 +8264,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
     && (weapon.id !== ENERGY_BLAST.id || energyBlasts.length > 0)
     && (weapon.id !== SKYFIRE_WING.id || skyfireWings.length > 0)
     && (weapon.id !== FIRE_TALON.id || fireTalons.length > 0)
-    && (![SHADOW_GRASP.id, WIND_CRASH.id].includes(weapon.id) || stanceSpellAttacks.some(entry => entry.id === weapon.id))
+    && (![SHADOW_GRASP.id, WIND_CRASH.id, VITALITY_BLAST.id].includes(weapon.id) || stanceSpellAttacks.some(entry => entry.id === weapon.id))
     && (!bestialWeapon(weapon.id) || bestialAttacks.some(attack => attack.id === weapon.id))
     && (!ysokiJaws.some(entry => entry.id === weapon.id) || nativeJaws.some(entry => entry.id === weapon.id))
     && (weapon.id !== shirrenJaws.id || shirrenAttacks.length > 0)
@@ -10316,6 +10317,11 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     if (currentRange < 10) entry = { ...entry,
       traits: [...entry.traits.filter(trait => !/^thrown\b/i.test(trait.trim())), 'Thrown 10 ft.'],
       data: { ...entry.data, thrown_range: 10 } }
+  }
+  if (entry && c.systems.includes('pf2e') && weaponCategory(entry) === 'Unarmed' && (activeFeatsNamed(c, 'Deadly Strikes').length || activeFeatsNamed(c, 'Golden Body').length)) {
+    const currentDie = Math.max(0, ...entry.traits.map(trait => Number(/^deadly\s+d(\d+)$/i.exec(trait.trim())?.[1] ?? 0)))
+    const die = activeFeatsNamed(c, 'Golden Body').length ? 12 : 10
+    if (currentDie < die) entry = { ...entry, traits: [...entry.traits.filter(trait => !/^deadly\b/i.test(trait.trim())), `Deadly d${die}`] }
   }
   if (entry && getSettings().freeHandFinesse && weaponCategory(entry) !== 'Unarmed'
     && entry.traits.some(trait => /^free[- ]hand$/i.test(trait.trim()))

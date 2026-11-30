@@ -480,6 +480,23 @@ it('adds a Fire Talon Strike only in Rain of Embers Stance', () => {
   expect(ownedWeapons({ ...c, activeStance: undefined }, []).some(weapon => weapon.name === 'Fire Talon')).toBe(false)
 })
 
+it('adds a Vitality Blast Strike only in Vitality-Manipulating Stance', () => {
+  const c: Character = { ...base, level: 20, feats: [{ name: 'Vitality-Manipulating Stance', type: 'Class Feat', level: 20 }], activeStance: 'Vitality-Manipulating Stance' }
+  expect(ownedWeapons(c, []).some(weapon => weapon.name === 'Vitality Blast')).toBe(true)
+  expect(ownedWeapons({ ...c, activeStance: undefined }, []).some(weapon => weapon.name === 'Vitality Blast')).toBe(false)
+})
+
+it('adds the deadly d10 trait to unarmed Strikes with Deadly Strikes', () => {
+  const c: Character = { ...base, level: 20, feats: [{ name: 'Deadly Strikes', type: 'Class Feat', level: 20 }] }
+  expect(weaponAttack(c, [], { ...main, name: 'Fist' }).traits).toContain('Deadly d10')
+  expect(weaponAttack({ ...c, feats: [] }, [], { ...main, name: 'Fist' }).traits).not.toContain('Deadly d10')
+})
+
+it('adds deadly d12 to unarmed Strikes with Golden Body', () => {
+  const c: Character = { ...base, level: 20, feats: [{ name: 'Golden Body', type: 'Class Feat', level: 20 }] }
+  expect(weaponAttack(c, [], { ...main, name: 'Fist' }).traits).toContain('Deadly d12')
+})
+
 it('gives finesse Monk melee weapons Thrown 10 ft. only in Whirling Blade Stance', () => {
   const kama = content('weapon', 'Test kama', { weapon_type: 'Melee', weapon_category: 'Martial', hands: 1, damage: '1d6 slashing' }, 0, ['Monk', 'Finesse'])
   const club = content('weapon', 'Test club', { weapon_type: 'Melee', weapon_category: 'Simple', hands: 1, damage: '1d6 bludgeoning' }, 0, ['Monk'])
