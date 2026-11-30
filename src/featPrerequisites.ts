@@ -190,28 +190,42 @@ export function featPrerequisiteSources(entries: ContentEntry[], context: {
   return natural.length ? natural : pool
 }
 
-const suggestionIndexes = new WeakMap<ContentEntry[], Map<string, ContentEntry[]>>()
+const suggestionIndexes = new WeakMap<ContentEntry[], {
+  named: Map<string, ContentEntry[]>
+  byFirstWord: Map<string, { name: string; offset: number }[]>
+  byTraits: Map<string, Map<string, ContentEntry[]>>
+}>()
 
 export function featPrerequisiteSuggestions(entries: ContentEntry[], context: {
   className?: string; ancestryTraits: string[]; knownFeats?: string[]
 }) {
-  let index = suggestionIndexes.get(entries)
-  if (!index) {
-    index = new Map()
+  const traits = new Set([context.className ?? '', ...context.ancestryTraits].filter(Boolean).map(key))
+  if (!traits.size) return new Map<string, string[]>()
+  let cached = suggestionIndexes.get(entries)
+  if (!cached) {
     const named = contentIndex(entries).named
     const names = [...named].filter(([, sources]) => sources.some(entry => entry.kind === 'feat')).map(([name]) => name)
       .sort((a, b) => b.length - a.length)
-    if (names.length) {
-      const byFirstWord = new Map<string, { name: string; offset: number }[]>()
-      for (const name of names) {
-        const first = /[a-z0-9]+/.exec(name)
-        if (!first) continue
-        const bucket = byFirstWord.get(first[0]) ?? []
-        bucket.push({ name, offset: first.index })
-        byFirstWord.set(first[0], bucket)
-      }
+    const byFirstWord = new Map<string, { name: string; offset: number }[]>()
+    for (const name of names) {
+      const first = /[a-z0-9]+/.exec(name)
+      if (!first) continue
+      const bucket = byFirstWord.get(first[0]) ?? []
+      bucket.push({ name, offset: first.index })
+      byFirstWord.set(first[0], bucket)
+    }
+    cached = { named, byFirstWord, byTraits: new Map() }
+    suggestionIndexes.set(entries, cached)
+  }
+  const traitKey = JSON.stringify([...traits].sort())
+  let index = cached.byTraits.get(traitKey)
+  if (!index) {
+    index = new Map()
+    const { named, byFirstWord } = cached
+    if (byFirstWord.size) {
       for (const entry of entries) {
-        if (entry.deleted || entry.kind !== 'feat' || !entry.data.prerequisite) continue
+        if (entry.deleted || entry.kind !== 'feat' || !entry.data.prerequisite
+          || !entry.traits.some(trait => traits.has(key(trait)))) continue
         const text = key(String(entry.data.prerequisite))
         const references = new Set<string>()
         let after = 0
@@ -237,9 +251,9 @@ export function featPrerequisiteSuggestions(entries: ContentEntry[], context: {
         }
       }
     }
-    suggestionIndexes.set(entries, index)
+    if (cached.byTraits.size >= 32) cached.byTraits.delete(cached.byTraits.keys().next().value!)
+    cached.byTraits.set(traitKey, index)
   }
-  const traits = new Set([context.className ?? '', ...context.ancestryTraits].filter(Boolean).map(key))
   const known = new Set(context.knownFeats?.map(key))
   const suggestions = new Map<string, string[]>()
   for (const [name, dependents] of index) {

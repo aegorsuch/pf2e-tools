@@ -1955,6 +1955,12 @@ it('suggests exact General and Skill feat prerequisites for this class and ances
   expect(featPrerequisiteSuggestions(data, { ...context, ancestryTraits: ['Dwarf'] }).get(diehard.name)).toEqual(['Adopted Resolve'])
   expect(featPrerequisiteSuggestions(data, { ...context, className: 'Rogue' }).get(titan.name)).toEqual(['Other Class'])
   expect(featPrerequisiteSuggestions(data, { ...context, knownFeats: ['Titan Wrestler'] }).has(titan.name)).toBe(false)
+  expect(featPrerequisiteSuggestions(data, { ancestryTraits: ['Dwarf', 'Human'] }).get(diehard.name))
+    .toEqual(['Adopted Resolve', 'Ancestral Resolve'])
+  expect(featPrerequisiteSuggestions(data, { ancestryTraits: ['human', 'dwarf'], knownFeats: ['DIEHARD'] }).has(diehard.name))
+    .toBe(false)
+  expect(featPrerequisiteSuggestions(data, { ancestryTraits: ['Human'] }).get(diehard.name)).toEqual(['Ancestral Resolve'])
+  expect(featPrerequisiteSuggestions(data, { ancestryTraits: [] }).size).toBe(0)
 })
 
 describe('shared prerequisite enforcement', () => {
