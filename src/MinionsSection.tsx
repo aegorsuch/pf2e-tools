@@ -1195,7 +1195,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                         return <div key={maneuver.name} className="familiar-ability">
                         <div className="familiar-ability-title">
                           <EntryDescription name={maneuver.name} entry={maneuverEntry} entries={entries}
-                            character={c} hideButtonActions buttonLabel={maneuver.name === 'Sinking Jaws' ? 'Sinking Jaws details' : undefined} />
+                            character={c} hideButtonActions />
                           {maneuver.name === 'Badger Rage' && isBadgerCompanion(comp)
                             ? <ActiveSpellActions name={`Badger Rage (${comp.name || comp.type})`} actions={maneuver.actions}>
                               <label><input type="checkbox" aria-label={`Badger Rage on ${comp.name || comp.type} active`}
@@ -1240,9 +1240,9 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                   </section>
                   <section className="companion-actions">
                     <h5>Speed</h5>
-                    <div><span>{stats.speed}{stats.canopyCrawler
-                      && <SourceNote source="Canopy Crawler" note="Climb Speed equal to highest Speed." />}</span>
-                      {stats.speedBonuses.length > 0 && ` (${stats.speedBonuses.map((bonus) => `${signed(bonus.feet)} ${bonus.source}`).join(', ')})`}</div>
+                    <div><span>{stats.speed}{stats.speedBonuses.length > 0
+                      && <SourceNote source="Speed" note={stats.speedBonuses.map(bonus => `${signed(bonus.feet)} ${bonus.source}`).join(', ')} />}
+                      {stats.canopyCrawler && <SourceNote source="Canopy Crawler" note="Climb Speed equal to highest Speed." />}</span></div>
                     {stats.ignoreAllDifficultTerrain ? <small>Ignores difficult terrain and greater difficult terrain (Apex Companion).</small>
                       : stats.ignoreDifficultTerrain > 0 && <small>Ignores the first {stats.ignoreDifficultTerrain} feet of difficult terrain each turn (Chiardmar Steed).</small>}
                   </section>

@@ -158,7 +158,8 @@ it('opens Sinking Jaws details and rolls its flat piercing damage', () => {
     companions: [{ id: 'cat', type: 'Cat', name: 'Mittens' }],
     equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const markup = renderToStaticMarkup(<MinionsSection c={c} entries={[cat]} save={() => {}} />)
-  expect(markup).toContain('aria-label="Sinking Jaws details: Sinking Jaws"')
+  expect(markup).toContain('aria-haspopup="dialog">Sinking Jaws</button>')
+  expect(markup).not.toContain('Sinking Jaws details')
   expect(markup).toContain('aria-label="Roll Sinking Jaws: Damage"')
   expect(markup).toContain('title="Single Action; Damage: 12 piercing"')
   expect(markup).toContain('This companion has a creature grabbed or restrained with its jaws or fangs')
@@ -965,6 +966,27 @@ it('shows Stealthy Companion camouflage in Special', () => {
   expect(special).toContain('>Camouflage</button>')
   expect(special).toContain('In natural terrain, your companion can Hide and Sneak without cover or concealment.')
   expect(markup).not.toContain('<small>Camouflage</small>')
+})
+
+it('shows companion speed bonuses in an asterisk note', () => {
+  const c: Character = { id: 'speed-note', systems: ['pf2e'], name: 'Test', level: 20, className: 'Ranger',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Specialized Companion', type: 'Class Feat', level: 14, choice: 'Racer' }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    companions: [{ id: 'wolf', type: 'Wolf', name: '',
+      equipment: { Shoes: { entryId: 'shoes', name: 'Alacritous Horseshoes (Greater)', qty: 1 } } }] }
+  const wolf: ContentEntry = { id: 'wolf', systems: ['pf2e'], name: 'Wolf', kind: 'companion', source: 'official',
+    level: 1, traits: ['Animal'], description: '', effects: [], updatedAt: 0, data: { size: 'Medium', hp: 6, speed_raw: '40 feet' } }
+  const shoes: ContentEntry = { ...wolf, id: 'shoes', name: 'Alacritous Horseshoes (Greater)', kind: 'item',
+    data: { item_subcategory: 'Companion Items' } }
+  const markup = renderToStaticMarkup(<MinionsContent c={c} entries={[wolf, shoes]} save={() => {}} />)
+  expect(markup).toContain('60 feet<button type="button" class="source-note-trigger"')
+  expect(markup).toContain('aria-label="Speed note"')
+  expect(markup).toContain('+10 Racer, +10 Alacritous Paw Guards (Greater)')
+  expect(markup).not.toContain('60 feet</span> (+10 Racer')
+  const withoutBonuses = renderToStaticMarkup(<MinionsContent c={{ ...c, feats: [], companions: [{ id: 'wolf', type: 'Wolf', name: '' }] }}
+    entries={[wolf]} save={() => {}} />)
+  expect(withoutBonuses).not.toContain('aria-label="Speed note"')
 })
 
 it('shows one advancement choice and summarizes companion type and stage', () => {

@@ -138,6 +138,8 @@ it('adds the selected greater maniacal ring trap spell with shared daily uses', 
   const frost = { ...c, itemSpellChoices: { [ring.id]: 'Howling Blizzard' } }
   const fireSpell = itemSpells(fire, entries)[0]
   const frostSpell = itemSpells(frost, entries)[0]
+  expect(renderToStaticMarkup(<SpellsSection c={fire} entries={entries} save={() => {}} />))
+    .not.toContain('Creates a rune trap containing this spell')
   expect(fireSpell).toMatchObject({ name: 'Fireball', rank: 7, actions: '10 minutes', frequency: 'once per day', usesSpellcasting: false })
   expect(frostSpell).toMatchObject({ name: 'Howling Blizzard', rank: 7, usageKey: fireSpell.usageKey })
   expect(itemSpellUses({ ...frost, itemSpellUses: { [fireSpell.usageKey]: [0] } }, frostSpell)?.remaining).toBe(0)

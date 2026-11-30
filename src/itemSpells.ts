@@ -185,7 +185,6 @@ export function itemSpells(c: Character, entries: ContentEntry[]): ItemSpell[] {
       if (choice) addSpell(choice, 7, {
         rank: 7, actions: '10 minutes', frequency: 'once per day', usesSpellcasting: false,
         usageKey: JSON.stringify([source.id, 'rune-trap']),
-        note: 'Creates a rune trap containing this spell; only one ring-created rune trap can be active at a time.',
       })
       continue
     }
