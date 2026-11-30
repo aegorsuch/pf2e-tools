@@ -726,6 +726,10 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
             source="Whisper Elf" note={`${conditionalTotal(2)} to Seek hidden or undetected creatures within 30 feet (+2 circumstance). When you can hear a creature capable of making sound, targeting it uses flat DC 3 if concealed or 9 if hidden.`} />}
           {s.kind === 'perception' && !!activeFeatsNamed(c, "Stonemason's Eye").length && <SourceNote inlineSource={false}
             source="Stonemason's Eye" note={`${conditionalTotal(2)} to notice unusual stonework and stonework traps (+2 circumstance; circumstance bonuses do not stack).`} />}
+          {s.kind === 'perception' && !!activeFeatsNamed(c, 'Fey Tracker').length && <SourceNote inlineSource={false}
+            source="Fey Tracker" note={`${conditionalTotal(2)} to Seek hidden fey and against a fey creature's Create a Diversion (+2 circumstance).`} />}
+          {s.kind === 'perception' && !!activeFeatsNamed(c, 'Storm Born').length && <SourceNote inlineSource={false}
+            source="Storm Born" note="No circumstance penalties to Perception checks from weather." />}
           {hazardFinder && (s.kind === 'perception' || s.kind === 'save') && <SourceNote inlineSource={false}
             source="Hazard Finder" note={`${conditionalTotal(1)} ${s.kind === 'perception'
               ? 'to find traps and hazards; does not affect initiative' : 'against hazard effects'} (+1 circumstance; circumstance bonuses do not stack).`} />}

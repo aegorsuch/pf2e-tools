@@ -7033,6 +7033,14 @@ export function savingThrowBreakdown(c: Character, entries: ContentEntry[], name
       ? ['Fearless: a successful save against a fear effect becomes a critical success.'] : []),
     ...(c.systems.includes('sf2e') && activeFeatsNamed(c, 'Harmonic Shielding').length
       ? ['Harmonic Shielding: a successful save against a sonic effect becomes a critical success.'] : []),
+    ...(activeFeatsNamed(c, "Death's Drums").length && name === 'Fortitude'
+      ? ["Death's Drums +2 circumstance to Fortitude saves while taking persistent damage or wounded 1 or higher."] : []),
+    ...(activeFeatsNamed(c, 'Spell Survivor').length
+      ? [`Spell Survivor: after a critical success against a spell with Orc Superstition or Pervasive Superstition, gain resistance ${c.level >= 9 ? Math.floor((c.level - 5) / 4) + 1 : 1} to all damage from that caster until the end of their next turn.`] : []),
+    ...(activeFeatsNamed(c, "Know Oneself").length
+      ? ["Know Oneself: a critical failure against an emotion effect becomes a failure."] : []),
+    ...(activeFeatsNamed(c, "Bounce Back").length
+      ? ["Bounce Back: losing the dying condition does not increase your wounded value."] : []),
     ...(activeFeatsNamed(c, 'First World Resistance').length
       ? ['First World Resistance +1 circumstance against primal effects; circumstance bonuses do not stack.'] : []),
     ...(activeFeatsNamed(c, 'Parthenogenic Hatchling').length
