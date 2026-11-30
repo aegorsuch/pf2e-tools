@@ -4720,6 +4720,15 @@ it('maps legacy ki spell names from Empty Body to their remastered spells', asyn
   expect(focusSpells(c, [feat]).spells.map(spell => spell.name)).toContain('Embrace Nothingness')
 })
 
+it('grants Qi Form from the legacy Ki Form feat', async () => {
+  const { focusSpells } = await import('./builder')
+  const feat: ContentEntry = { ...entry('feat', 'Ki Form', { grants_focus_point: true }), level: 18,
+    spellGrants: [{ kind: 'focus', spells: ['ki form'], heightened: true }] }
+  const qiForm = entry('spell', 'Qi Form', {}, 9, ['Focus', 'Monk'])
+  const c: Character = { ...base, className: 'Monk', level: 18, feats: [{ name: 'Ki Form', type: 'Class Feat', level: 18 }] }
+  expect(focusSpells(c, [feat, qiForm]).spells.map(spell => spell.name)).toContain('Qi Form')
+})
+
 it('limits SLARP weapons to four upgrade slots', async () => {
   const { weaponEntry } = await import('./builder')
   const slarp: ContentEntry = { ...entry('weapon', 'Tactical SLARP Laser Pistol', { hands: 1 }), systems: ['sf2e'] }

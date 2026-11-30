@@ -127,6 +127,7 @@ export function refocusRecovery(c: Character, entries: ContentEntry[], capacity:
 const normalizeSpellName = (name: string) => name.toLowerCase().replace(/[‘’]/g, "'")
 const spellAlias = (name: string) => name.toLowerCase() === 'pass without trace' ? 'vanishing tracks'
   : name.toLowerCase() === 'goodberry' ? 'cornucopia'
+    : name.toLowerCase() === 'ki form' ? 'qi form' : name.toLowerCase() === 'empty body' ? 'embrace nothingness'
     : name.toLowerCase() === 'phantom steed' ? 'marvelous mount'
       : name.toLowerCase() === 'sure strike' ? 'true strike'
         : name.toLowerCase() === 'true strike' ? 'sure strike' : name.toLowerCase()
@@ -273,7 +274,7 @@ export function witchLessonOptions(c: Character, entries: ContentEntry[], feat: 
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 
-const QI_SPELL_FEATS: Record<string, number> = { 'Qi Spells': 1, 'Advanced Qi Spells': 3 }
+export const QI_SPELL_FEATS: Record<string, number> = { 'Qi Spells': 1, 'Advanced Qi Spells': 3, 'Master Qi Spells': 8 }
 
 export function featSpellOptions(c: Character, entries: ContentEntry[], feat: Character['feats'][number]) {
   if (['Fiendish Magic', 'Celestial Magic', 'Summon Nephilim Kin'].includes(feat.name)) return undefined

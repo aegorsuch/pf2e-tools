@@ -14,7 +14,7 @@ import { featPrerequisiteSources, featPrerequisiteSuggestions, featSynergySugges
 import { actionOptionLabel } from './actionCost'
 import { adoptedAncestryText, compareFeatSelections, featDisplayName } from './featChoices'
 import { featAccess, featRarity, type FeatAccessCheck } from './featAccess'
-import { DOMAIN_FEATS, arcaneTattooSchools, automaticFeatChoiceKey, domainSpellDescription, featSpellOptions, fixedAncestralCantrip, isInnateSpellChoice, widespreadFascinationOptions } from './featSpells'
+import { DOMAIN_FEATS, QI_SPELL_FEATS, arcaneTattooSchools, automaticFeatChoiceKey, domainSpellDescription, featSpellOptions, fixedAncestralCantrip, isInnateSpellChoice, widespreadFascinationOptions } from './featSpells'
 import type { Character, ContentEntry, FeatSlotCategory } from './types'
 import type { PrerequisiteCheck } from './featPrerequisites'
 import { getSettings } from './settings'
@@ -513,9 +513,9 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
     const lessonSkills = slot.grantedBy === "Investigator's Skillful Lessons"
       ? investigatorSkillfulLessonSkills(c, entries, slot.level) : undefined
     const currentChoice = c.feats.find(feat => feat.slot === slot.key && feat.name === entry.name)?.choice
-    const choices = allChoices?.filter(choice => (entry.name !== 'Qi Spells' || choice === currentChoice
-      || !c.feats.some(feat => feat.name === 'Qi Spells' && feat.slot !== slot.key && feat.choice?.toLowerCase() === choice.toLowerCase()))
-      && (!getSettings().uniqueInnateSpellChoices || !isInnateSpellChoice(entry) && entry.name !== 'Qi Spells'
+    const choices = allChoices?.filter(choice => (!QI_SPELL_FEATS[entry.name] || choice === currentChoice
+      || !c.feats.some(feat => feat.name === entry.name && feat.slot !== slot.key && feat.choice?.toLowerCase() === choice.toLowerCase()))
+      && (!getSettings().uniqueInnateSpellChoices || !isInnateSpellChoice(entry) && !QI_SPELL_FEATS[entry.name]
       || choice === currentChoice || !(knownSpells ??= knownSpellNames(c, entries)).has(choice.replace(/^(?:occult|primal)\|/i, '').toLowerCase()))
       && (!skill || entry.name !== 'Skill Training' || choice === skill)
       && (slot.grantedBy !== 'Palewatch Initiate' || !slot.redundantFeat

@@ -1121,6 +1121,21 @@ it('offers each Qi Spells variant only once while preserving existing selections
   expect(saved).toContain('Qi Spells (Inner Upheaval)')
 })
 
+it('offers each Master Qi Spells 8th-rank spell only once', () => {
+  const master: ContentEntry = { id: 'master', name: 'Master Qi Spells', kind: 'feat', source: 'official',
+    systems: ['pf2e'], level: 16, traits: ['Monk'], description: '', data: { repeatable: true }, effects: [], updatedAt: 0 }
+  const spell = (name: string): ContentEntry => ({ ...master, id: name, name, kind: 'spell', level: 8, traits: ['Focus', 'Monk'], data: {} })
+  const entries = [master, spell("Medusa's Wrath"), spell('Touch of Death')]
+  const search = { 'class:16:0:open': '1' }
+  const c: Character = { ...emptyRanger(), className: 'Monk', systems: ['pf2e'], level: 16, feats: [
+    { name: master.name, type: 'Class Feat', level: 14, slot: 'class:14:0', choice: "Medusa's Wrath" },
+  ] }
+  const html = renderToStaticMarkup(FeatSlots({ c, entries, categories: ['class'], save: () => {},
+    search, onSearch: () => {} }))
+  expect(html).toContain('Master Qi Spells (Touch of Death)')
+  expect(html).not.toContain("Master Qi Spells (Medusa's Wrath)")
+})
+
 it('shows Whirling Throw damage controls only when the selected feat is active', () => {
   const c: Character = { ...emptyRanger(), systems: ['pf2e'], className: 'Monk', level: 6,
     feats: [{ name: 'Whirling Throw', type: 'Class Feat', level: 6, slot: 'class:6:0' }] }

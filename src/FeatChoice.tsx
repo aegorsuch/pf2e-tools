@@ -2,7 +2,7 @@ import { adoptedAncestryText, hasWardenChoice, isCompanionAdvancement, isCompani
 import { CANNY_STATS, activeFeatsNamed, cannyAcumenOptions, availableOrders, clanLoreLabel, combinationName, dailyLongevityRanks, enhancedSensesChoice, featChoiceOptions, featSkillChoiceLabel, featTakenLevel, knownSpellNames, nephilimLineageLore, orderMagicOptions, ranksAt, statDefs, subclassOptions, subclassSkillChoice, terrainExpertiseOptions, unconventionalWeaponChoice, weaponEntry } from './builder'
 import { MONK_PATHS, automaticFeatGrants, monkPathOptions } from './builder'
 import type { SectionProps } from './builder'
-import { DOMAIN_FEATS, automaticFeatChoiceKey, coreAttunementOptions, featSpellOptions } from './featSpells'
+import { DOMAIN_FEATS, QI_SPELL_FEATS, automaticFeatChoiceKey, coreAttunementOptions, featSpellOptions } from './featSpells'
 import { featRarity } from './featAccess'
 import { SearchableSelect } from './SearchableSelect'
 import { isFixedAncestralWeaponFamiliarity } from './weaponFamiliarity'
@@ -666,8 +666,8 @@ export function FeatChoice({ c, entries, save, index }: SectionProps & { index: 
   const known = getSettings().uniqueInnateSpellChoices && allSpellOptions ? knownSpellNames(c, entries) : undefined
   const spellOptions = allSpellOptions?.filter(spell => (spell.name === feat.choice
     || !known?.has(spell.name.toLowerCase()))
-    && (feat.name !== 'Qi Spells' || spell.name === feat.choice || !c.feats.some((other, otherIndex) =>
-      otherIndex !== index && other.name === 'Qi Spells' && other.choice?.toLowerCase() === spell.name.toLowerCase())))
+    && (!QI_SPELL_FEATS[feat.name] || spell.name === feat.choice || !c.feats.some((other, otherIndex) =>
+      otherIndex !== index && other.name === feat.name && other.choice?.toLowerCase() === spell.name.toLowerCase())))
   if (['First World Magic', 'Ancestral Magic', 'Ancestral Cantrip', 'Free Heart', 'Bone Magic', 'Widespread Fascination', 'Psychic Talent', 'Psychic Master', 'Psychic Mastery', 'Psychic Paragon', 'Magitech Nanites', 'Divine Warrior', 'Primal Warrior'].includes(feat.name)) return null
   if (spellOptions) return <span className="feat-choice">
     <SearchableSelect aria-label={`${feat.name} spell`} value={feat.choice ?? ''}
