@@ -521,8 +521,11 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     const medicalTraining = s.name === 'Medicine' && activeFeatsNamed(c, "Officer's Medical Training").length > 0
     const athleticStrategist = s.name === 'Athletics' && c.systems.includes('pf2e') && c.className === 'Investigator'
       && !!c.deviseAStratagemActive && !!activeFeatsNamed(c, 'Athletic Strategist').length
+    const insightfulOutwit = ['Deception', 'Intimidation'].includes(s.name) && c.systems.includes('pf2e')
+      && c.className === 'Ranger' && selectedSubclass(c, entries) === 'Outwit'
+      && !!activeFeatsNamed(c, 'Insightful Outwit').length && c.abilities.wis > c.abilities.cha
     const ability = athleticStrategist ? 'int'
-      : medicalTraining && c.abilities.int > c.abilities.wis ? 'int' : s.ability
+      : medicalTraining && c.abilities.int > c.abilities.wis ? 'int' : insightfulOutwit ? 'wis' : s.ability
     const abil = abilityMod(c.abilities[ability])
     const form = activeBattleForm(c, entries)
     const armorPenalty = !form && s.kind === 'skill' && (ability === 'str' || ability === 'dex') ? armorCheck : 0

@@ -650,6 +650,8 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
     }
     const patronTradition = /^(arcane|divine|occult|primal) patron$/.exec(name)
     if (patronTradition) return resultFor(facts.className === 'Witch' && facts.witchPatronTradition?.toLowerCase() === patronTradition[1], text)
+    if (name === "outwit hunter's edge")
+      return resultFor(facts.className === 'Ranger' && key(facts.subclass ?? '') === 'outwit', text)
     const role = ROLE_PATTERN.exec(name)
     if (role) {
       const choices = role[2] === 'order' ? facts.orders : role[2] === 'fatal method' ? [facts.fatalMethod ?? '']

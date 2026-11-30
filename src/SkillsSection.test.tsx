@@ -1376,6 +1376,32 @@ it.each([[12, 18, 'Dexterity', 12], [20, 12, 'Strength', 13], [18, 18, 'Strength
     expect(c.abilities).toEqual({ ...base.abilities, str, dex })
   })
 
+it('uses the higher Wisdom or Charisma for Insightful Outwit without changing other skills', () => {
+  const c: Character = { ...base, level: 17, subclass: 'Outwit', huntPreyActive: true,
+    abilities: { ...base.abilities, wis: 18, cha: 10 },
+    rankOverrides: { Deception: 3, Intimidation: 2 },
+    feats: [{ name: 'Insightful Outwit', type: 'Class Feat', level: 1, slot: 'class:1:0' }] }
+  const render = (character: Character) =>
+    renderToStaticMarkup(<SkillsSection c={character} entries={[ranger]} save={() => {}} part="skills" />)
+  const row = (html: string, name: string) => html.split(`class="skill-name">${name} `)[1].split('class="skill-row')[0]
+  const html = render(c)
+  const withoutFeat = render({ ...c, feats: [] })
+  for (const skill of ['Deception', 'Intimidation']) {
+    expect(Number(row(html, skill).match(/<b>([+-]\d+)/)?.[1]))
+      .toBe(Number(row(withoutFeat, skill).match(/<b>([+-]\d+)/)?.[1]) + 4)
+    expect(row(html, skill)).toContain('<small>Wisdom</small>')
+  }
+  expect(row(html, 'Deception')).toContain('+4 circumstance against your hunted prey is included')
+  expect(row(html, 'Intimidation')).toContain('+2 circumstance against your hunted prey is included')
+  expect(row(html, 'Diplomacy')).toContain('<small>Charisma</small>')
+  for (const character of [
+    { ...c, subclass: 'Precision' }, { ...c, className: 'Fighter' },
+    { ...c, feats: [{ ...c.feats[0], takenLevel: 18 }] },
+    { ...c, abilities: { ...c.abilities, cha: 20 } },
+  ]) expect(row(render(character), 'Deception')).toContain('<small>Charisma</small>')
+  expect(row(render({ ...c, huntPreyActive: false }), 'Deception')).toContain('<small>Wisdom</small>')
+})
+
 it.each([['Wildwood Ink', 1], ['Greater Wildwood Ink', 2], ['Wildwood Ink (Major)', 3]] as const)(
   'applies %s Stealth and shows the full forest total in a clickable note', (name, value) => {
     const ink: ContentEntry = { ...KILLERS_BELT_MAJOR, id: name, name, effects: [] }

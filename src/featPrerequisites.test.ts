@@ -1350,6 +1350,17 @@ it.each(['Champion', 'Envoy', 'Fighter', 'Gunslinger', 'Monk', 'Operative', 'Ran
     expect(eligibleFeats([feat], c, { ...slot, category: 'general' })).not.toContain(feat)
   })
 
+it('offers Insightful Outwit only to Rangers with the Outwit edge', () => {
+  const feat = homebrewCharacterOptions([]).find(entry => entry.name === 'Insightful Outwit')!
+  const c: Character = { ...base, className: 'Ranger', subclass: 'Outwit', level: 1 }
+  const slot = { key: 'class:1:0', category: 'class' as const, level: 1 }
+  expect(feat).toMatchObject({ source: 'homebrew', level: 1, traits: ['Ranger'] })
+  expect(eligibleFeats([feat], c, slot)).toContain(feat)
+  expect(eligibleFeats([feat], { ...c, subclass: 'Precision' }, slot)).not.toContain(feat)
+  expect(eligibleFeats([feat], { ...c, subclass: undefined }, slot)).not.toContain(feat)
+  expect(eligibleFeats([feat], { ...c, className: 'Fighter' }, slot)).not.toContain(feat)
+})
+
 it.each([
   ['expert in Athletics', true],
   ['expert in Athletics and Stealth', false],
