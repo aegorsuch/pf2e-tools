@@ -518,6 +518,8 @@ it('gives finesse Monk melee weapons Thrown 10 ft. only in Whirling Blade Stance
   const c: Character = { ...base, level: 14, feats: [{ name: 'Whirling Blade Stance', type: 'Class Feat', level: 14 }], activeStance: 'Whirling Blade Stance' }
   expect(weaponAttack(c, [kama], { ...main, name: kama.name }).thrownRange).toBe(10)
   expect(weaponAttack(c, [club], { ...main, name: club.name }).thrownRange).toBeFalsy()
+  const bowStaff = content('weapon', 'Test Bow Staff (Melee)', { weapon_type: 'Melee', weapon_category: 'Martial', hands: 2, damage: '1d6 bludgeoning' }, 0, ['Monk', 'Finesse', 'Combination'])
+  expect(weaponAttack(c, [bowStaff], { ...main, name: bowStaff.name }).thrownRange).toBeFalsy()
   expect(weaponAttack({ ...c, activeStance: undefined }, [kama], { ...main, name: kama.name }).thrownRange).toBeFalsy()
 })
 

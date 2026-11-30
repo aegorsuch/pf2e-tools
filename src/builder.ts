@@ -4975,6 +4975,8 @@ export const orderMagicOptions = (c: Character, exceptIndex = -1) => {
 const spellNameCache = new WeakMap<ContentEntry[], Map<string, string>>()
 export const spellName = (entries: ContentEntry[], name: string) => {
   if (name.toLowerCase() === 'goodberry') name = 'Cornucopia'
+  const renamed = { 'empty body': 'Embrace Nothingness', 'ki form': 'Qi Form' }[name.toLowerCase()]
+  if (renamed) name = renamed
   const key = (value: string) => value.toLowerCase().replace(/[‘’]/g, "'")
   let map = spellNameCache.get(entries)
   if (!map) {
@@ -8776,6 +8778,8 @@ export function weaponEntry(entries: ContentEntry[], name: string, id?: string) 
       - (entry.data.raptorial_edge ? 3 : 0)))
     entry = { ...entry, data: { ...entry.data, upgrade_slots: index + 1 } }
   }
+  if (entry?.systems.includes('sf2e') && typeof entry.data.upgrade_slots !== 'number' && /\bSLARP\b/i.test(entry.name))
+    entry = { ...entry, data: { ...entry.data, upgrade_slots: 4 } }
   if (entry?.source === 'official' && entry.name === 'Reinforced Stock'
     && !entry.traits.some(trait => /^two-hand\s+d\d+$/i.test(trait.trim()))) {
     entry = { ...entry, traits: [...entry.traits.filter(trait => !/^two-hand$/i.test(trait.trim())), 'Two-Hand d8'] }
@@ -10311,7 +10315,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
       data: { ...entry.data, thrown_range: minimum } }
   }
   if (entry && c.activeStance === 'Whirling Blade Stance' && activeFeatsNamed(c, 'Whirling Blade Stance').length
-    && !isRanged(entry) && ['monk', 'finesse'].every(required => entry!.traits.some(trait => trait.trim().toLowerCase() === required))) {
+    && !isRanged(entry) && !entry.traits.some(trait => /^combination$/i.test(trait.trim())) && ['monk', 'finesse'].every(required => entry!.traits.some(trait => trait.trim().toLowerCase() === required))) {
     const currentRange = num(entry.data.thrown_range)
       || Number(entry.traits.map(trait => /^thrown\s+(\d+)/i.exec(trait.trim())?.[1]).find(Boolean) ?? 0)
     if (currentRange < 10) entry = { ...entry,

@@ -4713,6 +4713,19 @@ it('treats Plasma Caster as one-handed when its house rule is enabled', () => {
   } finally { updateSettings({ plasmaCasterOneHanded: previous }) }
 })
 
+it('maps legacy ki spell names from Empty Body to their remastered spells', async () => {
+  const { focusSpells } = await import('./builder')
+  const feat: ContentEntry = { ...entry('feat', 'Empty Body', { grants_focus_spells: 'empty body', grants_focus_point: true }), level: 18 }
+  const c: Character = { ...base, className: 'Monk', level: 18, feats: [{ name: 'Empty Body', type: 'Class Feat', level: 18 }] }
+  expect(focusSpells(c, [feat]).spells.map(spell => spell.name)).toContain('Embrace Nothingness')
+})
+
+it('limits SLARP weapons to four upgrade slots', async () => {
+  const { weaponEntry } = await import('./builder')
+  const slarp: ContentEntry = { ...entry('weapon', 'Tactical SLARP Laser Pistol', { hands: 1 }), systems: ['sf2e'] }
+  expect(weaponEntry([slarp], slarp.name)?.data.upgrade_slots).toBe(4)
+})
+
 it('automatically scales Speed Suspension with character level and Augmented Mobility', () => {
   for (const [level, bonus] of [[4, 5], [7, 5], [8, 10], [11, 10], [12, 15], [20, 15]] as const) {
     const c: Character = { ...base, systems: ['sf2e'], level,
