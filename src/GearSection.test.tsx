@@ -52,10 +52,11 @@ it('shows a clickable weapon group even when the weapon has no traits', () => {
   }
 })
 
-it('retains the attack breakdown for ordinary weapons', () => {
+it('omits the redundant attack stats for ordinary weapons while retaining traits', () => {
   const markup = renderToStaticMarkup(<WeaponList c={character([])} entries={[weapon]} save={() => {}} />)
-  expect(markup).toContain('class="gear-stats"')
-  expect(markup).toContain('<small>Proficiency</small>')
+  expect(markup).not.toContain('class="gear-stats"')
+  expect(markup).toContain('Longsword attack')
+  expect(markup).toContain('class="gear-traits"')
 })
 
 it('does not offer weapon materials for a spraysling', () => {
@@ -321,8 +322,7 @@ it('uses Intelligence for eligible Investigator attacks while Devise a Stratagem
   const ownedRapier: OwnedWeapon = { id: rapier.id, name: rapier.name, potency: 0, striking: 0, runes: [] }
   const markup = renderToStaticMarkup(<WeaponList c={{ ...investigator, weapons: [ownedRapier] }} entries={[rapier]}
     save={() => {}} />)
-  expect(markup).toContain('<small>Intelligence</small>+4')
-  expect(markup).not.toContain('<small>Strength</small>+4')
+  expect(markup).toContain('<span>Intelligence<small> (Devise a Stratagem)</small></span><b>+4</b>')
   expect(weaponAttack({ ...investigator, deviseAStratagemActive: false }, [rapier],
     { id: rapier.id, name: rapier.name, potency: 0, striking: 0, runes: [] })).toMatchObject({ ability: 'dex', mod: 3 })
 })

@@ -1768,27 +1768,12 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               </select>
             </label>}
             {a.entry && !grantedClanWeapon && <GearAccess c={c} entries={entries} entry={a.entry} save={save} />}
-            {!forms.length && attackSummaries.map(summary => <div key={summary.form ?? 'weapon'} className="col">
-              {summary.form && <strong>{summary.form}</strong>}
-              <div className="gear-stats">
-                <span><small>Attack</small><b><TotalBreakdown label={`${displayName} ${summary.form ? `${summary.form} ` : ''}attack`} breakdown={summary.attack.breakdown} signedTotal /></b></span>
-                {summary.attack.range > 0 && !inlineRange(summary) && !summary.attack.traits.some(trait => /^thrown(?:\s|$)/i.test(trait.trim()))
-                  && <span><small>Range</small><b>{summary.attack.range} feet</b></span>}
-                {summary.attack.reach > 0 && <span><small>Reach</small><b>{summary.attack.reach} feet</b></span>}
-                {summary.attack.areaAttacks.map(area => <span key={area.name}><small>{area.name}</small>
-                  DC {area.dc} Reflex, {area.shape}
-                  <SourceNote source={summary.attack.entry?.id === OFFENSIVE_DEFENSE_WEAPON_ID ? 'Offensive Defense' : 'Suppressing Fire / Primary Target'} note={area.note} /></span>)}
-                <span><small>{ABILITY_LABEL[summary.attack.ability]}</small>{signed(summary.attack.mod)}</span>
-                <span><small>Proficiency</small>{signed(summary.attack.prof)}</span>
-                <span><small>Item</small>{signed(summary.attack.item)}</span>
-              </div>
-              {attackSummaries.length === 1 && <WeaponTraits attack={summary.attack} entries={entries} boost={boost} />}
-            </div>)}
-            {!!forms.length && attackSummaries.filter(summary => summary.attack.areaAttacks.length > 0).map(summary =>
+            {attackSummaries.filter(summary => summary.attack.areaAttacks.length > 0 || attackSummaries.length === 1).map(summary =>
               <div key={summary.form ?? 'weapon'} className="col">
-                {summary.form && <strong>{summary.form}</strong>}
+                {summary.form && summary.attack.areaAttacks.length > 0 && <strong>{summary.form}</strong>}
                 {summary.attack.areaAttacks.map(area => <small key={area.name}>{area.name}: DC {area.dc} Reflex, {area.shape}
                   <SourceNote source={summary.attack.entry?.id === OFFENSIVE_DEFENSE_WEAPON_ID ? 'Offensive Defense' : 'Suppressing Fire / Primary Target'} note={area.note} /></small>)}
+                {attackSummaries.length === 1 && <WeaponTraits attack={summary.attack} entries={entries} boost={boost} />}
               </div>)}
             {!solarCrystals && !(upgradeWeapon && a.entry && !linkedSource) && <AttackUpgrades attack={a} />}
             {namedWeaponNotes}
