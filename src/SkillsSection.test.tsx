@@ -72,12 +72,40 @@ it('shows ancestry feat effects only when acquired without changing ordinary ski
   expect(html).toContain('+4 circumstance; circumstance bonuses do not stack')
   expect(html).toContain('expert in the skill being aided')
   expect(html).toContain('critical failure to Sense Direction, Subsist, or Cover Tracks')
-  expect(html).toContain('A success to Climb or Swim becomes a critical success.')
+  expect(html).toContain('On an Athletics check to Climb or Swim, a success becomes a critical success.')
+  expect(html.match(/aria-label="Athletic Might note"/g)).toHaveLength(1)
   expect(html.match(/class="skill-name">Athletics <b>([+-]\d+)/)?.[1])
     .toBe(render({ ...c, feats: [] }).match(/class="skill-name">Athletics <b>([+-]\d+)/)?.[1])
   const before = render({ ...c, level: 1 })
   expect(before).not.toContain('Cooperative Soul note')
   expect(before).not.toContain('Athletic Might note')
+})
+
+it('shows ancestry feat conditions without changing ordinary saves or hit points', () => {
+  const c: Character = { ...base, level: 9, abilities: { ...base.abilities, con: 16 }, feats: [
+    { name: 'Forlorn', type: 'Ancestry Feat', level: 1 },
+    { name: 'Ancestral Suspicion', type: 'Ancestry Feat', level: 5 },
+    { name: 'Victorious Vigor', type: 'Ancestry Feat', level: 5 },
+    { name: 'Group Aid', type: 'Ancestry Feat', level: 9 },
+  ] }
+  const render = (character: Character, part: 'skills' | 'senses' | 'defense') =>
+    renderToStaticMarkup(<SkillsSection c={character} entries={[ranger]} save={() => {}} part={part} />)
+  const defense = render(c, 'defense')
+  expect(defense).toContain('+1 circumstance against emotion effects; a success becomes a critical success')
+  expect(defense).toContain('+2 circumstance against effects that would make you controlled')
+  expect(defense).toContain('gain 3 temporary HP until the end of your next turn')
+  expect(defenseSummary(c, [ranger])).toEqual(defenseSummary({ ...c, feats: [] }, [ranger]))
+  expect(render(c, 'senses')).toContain('to Sense Motive when determining whether a creature is controlled')
+  expect(render(c, 'skills')).toContain('Aid other allies on the same check')
+  expect(render({ ...c, level: 4 }, 'defense')).not.toContain('Victorious Vigor note')
+  expect(render({ ...c, level: 8 }, 'skills')).not.toContain('Group Aid note')
+})
+
+it('shows the conditional Natural Swimmer terrain benefit only with the feat', () => {
+  const c: Character = { ...base, level: 4, feats: [{ name: 'Natural Swimmer', type: 'Class Feat', level: 4 }] }
+  const render = (character: Character) => renderToStaticMarkup(<SensesAndSpeed c={character} entries={[]} save={() => {}} />)
+  expect(render(c)).toContain('If you already have a permanent swim Speed')
+  expect(render({ ...c, level: 3 })).not.toContain('If you already have a permanent swim Speed')
 })
 
 it('shows Plant Empathy and the Fey Tracker bonus in applicable skills', () => {

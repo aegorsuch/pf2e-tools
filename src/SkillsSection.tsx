@@ -267,6 +267,8 @@ export function SensesAndSpeed({ c, entries, save }: SectionProps) {
           note="When using Nimble Tail to Push Off, Float up to your Speed instead of half your Speed; while Floating, you can react to Grab an Edge when passing adjacent to an object." />}
       {!!activeFeatsNamed(c, 'Shore Step').length && <SourceNote source="Shore Step" note="Ignore difficult terrain caused by shallow water." />}
       {!!activeFeatsNamed(c, 'Forest Passage').length && <SourceNote source="Forest Passage" note="Ignore difficult terrain caused by plants and fungi." />}
+      {c.systems.includes('pf2e') && !!activeFeatsNamed(c, 'Natural Swimmer').length && <SourceNote source="Natural Swimmer"
+        note="If you already have a permanent swim Speed, swimming up or down is not difficult terrain." />}
       {hasDivineIntercession(c, 'Cayden Cailean', 'major-boon') && <SourceNote inlineSource={false}
       source="Cayden Cailean (Major Boon)" note="At the end of each turn, end one effect making you immobilized as a free action, including grabbing or restraining effects." />}</small>
     <FeatEffectToggle c={c} save={save} name="Briny Beverage" label="Briny Beverage active"
@@ -624,10 +626,10 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
             && <SourceNote source="Cooperative Nature" note={`${conditionalTotal(4)} to Aid (+4 circumstance; circumstance bonuses do not stack).`} />}
           {s.kind !== 'save' && !!activeFeatsNamed(c, 'Cooperative Soul').length
             && <SourceNote source="Cooperative Soul" note="When Aiding a skill check, a failure or critical failure becomes a success if you are at least expert in the skill being aided." />}
+          {s.kind === 'skill' && !!activeFeatsNamed(c, 'Group Aid').length
+            && <SourceNote source="Group Aid" note="After Aiding a non-attack skill check, Aid other allies on the same check for the same purpose that round as a free action if your preparation applies; once per ally." />}
           {s.name === 'Survival' && !!activeFeatsNamed(c, 'Woodcraft').length
             && <SourceNote source="Woodcraft" note="In a forest or jungle, a critical failure to Sense Direction, Subsist, or Cover Tracks becomes a failure, and a success becomes a critical success." />}
-          {s.name === 'Athletics' && !!activeFeatsNamed(c, 'Athletic Might').length
-            && <SourceNote source="Athletic Might" note="A success to Climb or Swim becomes a critical success." />}
           {s.name === 'Diplomacy' && !!activeFeatsNamed(c, 'Plant Empathy').length
             && <SourceNote source="Plant Empathy" note="Ask questions of, receive answers from, and use Diplomacy with plants and fungi." />}
           {s.name === 'Survival' && !!activeFeatsNamed(c, 'Fey Tracker').length
@@ -740,6 +742,8 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
             source="Stonemason's Eye" note={`${conditionalTotal(2)} to notice unusual stonework and stonework traps (+2 circumstance; circumstance bonuses do not stack).`} />}
           {s.kind === 'perception' && !!activeFeatsNamed(c, 'Fey Tracker').length && <SourceNote inlineSource={false}
             source="Fey Tracker" note={`${conditionalTotal(2)} to Seek hidden fey and against a fey creature's Create a Diversion (+2 circumstance).`} />}
+          {s.kind === 'perception' && !!activeFeatsNamed(c, 'Ancestral Suspicion').length && <SourceNote source="Ancestral Suspicion"
+            note={`${conditionalTotal(2)} to Sense Motive when determining whether a creature is controlled (+2 circumstance; circumstance bonuses do not stack).`} />}
           {s.name === 'Diplomacy' && !!activeFeatsNamed(c, 'Dragon Grip').length && <SourceNote inlineSource={false}
             source="Dragon Grip" note={`${conditionalTotal(2)} to Make an Impression on a creature with the dragon trait (+2 circumstance).`} />}
           {s.kind === 'perception' && !!activeFeatsNamed(c, 'Storm Born').length && <SourceNote inlineSource={false}
@@ -778,6 +782,10 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
             note={`${conditionalTotal(raisedShieldBonus(c, entries))} against necromancy spells while your shield is raised (+${raisedShieldBonus(c, entries)} circumstance). If you have Shield Block, it can also prevent nonphysical damage from necromancy spells.`} />}
           {s.kind === 'save' && !!activeFeatsNamed(c, 'Haughty Obstinacy').length && <SourceNote source="Haughty Obstinacy"
             note="Against mental effects that directly control your actions, a successful save becomes a critical success." />}
+          {s.kind === 'save' && !!activeFeatsNamed(c, 'Forlorn').length && <SourceNote source="Forlorn"
+            note="+1 circumstance against emotion effects; a success becomes a critical success. Circumstance bonuses do not stack." />}
+          {s.kind === 'save' && !!activeFeatsNamed(c, 'Ancestral Suspicion').length && <SourceNote source="Ancestral Suspicion"
+            note="+2 circumstance against effects that would make you controlled; a success becomes a critical success. Circumstance bonuses do not stack." />}
           {s.kind === 'save' && !!activeFeatsNamed(c, 'Grim Insight').length && <SourceNote source="Grim Insight"
             note="Against fear, a success becomes a critical success and the source is off-guard to you until the end of your next turn." />}
           {s.name === 'Perception' && !!activeFeatsNamed(c, 'Illusion Sense').length && <SourceNote source="Illusion Sense"
@@ -967,6 +975,8 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
               note="Immediately after you Cast a non-cantrip Spell targeting only one ally, you can grant it +1 circumstance AC until your next turn. Reaction: when an adjacent ally is hit by an attack, interpose and take the hit instead." />}
           </b></span>
           <span><small>Hit Points</small><b>{maxHp(c, entries)}{temporaryHp && `+${temporaryHp.value}`}
+            {!!activeFeatsNamed(c, 'Victorious Vigor').length && <SourceNote source="Victorious Vigor"
+              note={`When you bring a foe to 0 HP, use a reaction to gain ${Math.max(0, abilityMod(c.abilities.con))} temporary HP until the end of your next turn.`} />}
             {c.raging && (c.className === 'Barbarian' || !!activeFeatsNamed(c, 'Barbarian Dedication').length)
               && <SourceNote source="Rage" note={`When you Rage, gain ${Math.max(0, c.level + abilityMod(c.abilities.con))} temporary HP, lost when Rage ends. You cannot gain temporary HP from Rage again for ${classFeatures(entries, c).some(feature => feature.name === 'Revitalizing Rage') ? 'one full turn outside Rage' : '1 minute'}.${activeFeatsNamed(c, 'Second Wind').length ? ' Second Wind lets you gain them earlier, but leaves you fatigued until you rest for 10 minutes when that Rage ends.' : ''}`} />}
             {c.raging && !!activeFeatsNamed(c, 'Share Rage').length && <SourceNote source="Share Rage"

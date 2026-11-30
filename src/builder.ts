@@ -10883,6 +10883,8 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
           ? ['Furious Finish: on a hit, add a circumstance damage bonus equal to the rounds remaining in Rage (maximum 10); after the Strike, Rage ends and you are fatigued until you rest for 10 minutes.'] : []),
         ...(c.raging && activeFeatsNamed(c, 'Perfect Clarity').length
           ? [`Perfect Clarity: reroll a failed or critically failed attack at ${signed(attack + Math.max(0, 2 - desperateWrath))} (+2 circumstance; circumstance bonuses do not stack), use the better result, then end Rage.`] : []),
+        ...(c.systems.includes('pf2e') && ranged && category !== 'Unarmed' && activeFeatsNamed(c, "Hunter's Aim").length
+          ? [`Hunter's Aim (2 actions): Strike hunted prey at ${signed(attack + Math.max(0, 2 - desperateWrath))} (+2 circumstance; circumstance bonuses do not stack); ignore its concealed condition and lesser cover.`] : []),
         ...(!ranged && activeFeatsNamed(c, 'Intimidating Strike').length
           ? ['Intimidating Strike: a damaging hit makes the target frightened 1, or frightened 2 on a critical hit.'] : []),
         ...(!ranged && activeFeatsNamed(c, 'Reactive Strike').length

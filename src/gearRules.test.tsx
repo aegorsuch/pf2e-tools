@@ -82,6 +82,25 @@ it('uses the unpenalized melee attack for Reactive Strike regardless of Rage', (
   expect(weaponAttack({ ...c, level: 5 }, [weapon], owned).breakdown.notes?.join(' ')).not.toContain('Reactive Strike')
 })
 
+it("shows Hunter's Aim only for ranged weapon Strikes without stacking circumstance bonuses", () => {
+  const bow: ContentEntry = { id: 'aim-bow', systems: ['pf2e'], name: 'Aim Bow', kind: 'weapon',
+    source: 'official', level: 0, traits: [], description: '', effects: [], updatedAt: 0,
+    data: { damage: '1d6 piercing', weapon_type: 'Ranged', range: 60, weapon_category: 'Martial' } }
+  const owned: OwnedWeapon = { id: bow.id, name: bow.name, potency: 0, striking: 0, runes: [] }
+  const c: Character = { ...base, feats: [{ name: "Hunter's Aim", type: 'Class Feat', level: 2 }] }
+  const attack = weaponAttack(c, [bow], owned)
+  expect(attack.breakdown.notes.join(' ')).toContain(`Strike hunted prey at ${signed(attack.attack + 2)}`)
+  const boosted = weaponAttack({ ...c, raging: true, activeFeatEffects: ['Desperate Wrath'],
+    feats: [...c.feats, { name: 'Desperate Wrath', type: 'Class Feat', level: 8 }] }, [bow], owned)
+  expect(boosted.breakdown.notes.join(' ')).toContain(`Strike hunted prey at ${signed(boosted.attack)}`)
+  const melee = { ...bow, data: { ...bow.data, weapon_type: 'Melee', range: 0 } }
+  expect(weaponAttack(c, [melee], owned).breakdown.notes.join(' ')).not.toContain("Hunter's Aim")
+  const thrown = { ...melee, traits: ['thrown 10 feet'] }
+  expect(weaponAttack(c, [thrown], owned, { thrown: true }).breakdown.notes.join(' ')).toContain("Hunter's Aim")
+  expect(weaponAttack({ ...c, systems: ['sf2e'] }, [bow], owned).breakdown.notes.join(' ')).not.toContain("Hunter's Aim")
+  expect(weaponAttack({ ...c, level: 1 }, [bow], owned).breakdown.notes.join(' ')).not.toContain("Hunter's Aim")
+})
+
 it('adds active Thruneosaurus support damage to melee strikes at the companion advancement', () => {
   const melee: ContentEntry = { id: 'blade', systems: ['pf2e'], name: 'Blade', kind: 'weapon', source: 'official',
     level: 0, traits: [], description: '', data: { damage: '1d8 slashing', weapon_type: 'Melee' }, effects: [], updatedAt: 0 }
