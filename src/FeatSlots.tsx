@@ -658,7 +658,8 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
     ...automaticFeats.map(feat => ({ kind: 'automatic' as const, level: feat.level, feat })),
     ...memories,
     ...slots.map((slot, index) => ({ kind: 'slot' as const,
-      level: slot.grantedBy === 'Social Chameleon' && slot.category === 'ancestry' ? 1 : slot.level, slot, index })),
+      level: ['Social Chameleon', 'Cultural Adaptability'].includes(slot.grantedBy ?? '')
+        && slot.category === 'ancestry' ? 1 : slot.level, slot, index })),
   ].map(row => {
     const selected = row.kind === 'slot' ? featBySlot.get(row.slot.key) : undefined
     const feat = row.kind === 'slot' ? selected : row.kind === 'feature' || row.kind === 'memory' || row.kind === 'selector' ? undefined : row.feat

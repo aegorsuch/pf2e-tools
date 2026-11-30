@@ -1044,6 +1044,50 @@ describe('animal companions', () => {
     } finally { updateSettings({ singleAnimalCompanion: previous }) }
   })
 
+  it('prefers an available Splendid Companion over equivalent mount feats without losing saved selections', () => {
+    const previous = getSettings().singleAnimalCompanion
+    const trainer = entry('feat', 'Animal Trainer Dedication', { archetype: 'Animal Trainer' }, 2, ['Archetype', 'Dedication'])
+    const beastmaster = entry('feat', 'Beastmaster Dedication', { archetype: 'Beastmaster' }, 2, ['Archetype', 'Dedication'])
+    const cavalier = entry('feat', 'Cavalier Dedication', { archetype: 'Cavalier' }, 2, ['Archetype', 'Dedication'])
+    const mature = entry('feat', 'Mature Trained Companion', { archetype: 'Animal Trainer' }, 6, ['Archetype'])
+    const splendid = entry('feat', 'Splendid Companion', { archetype: 'Animal Trainer', prerequisite: mature.name }, 12, ['Archetype'])
+    const beast = entry('feat', 'Incredible Beastmaster Companion', { archetype: 'Beastmaster' }, 8, ['Archetype'])
+    const mount = entry('feat', 'Incredible Mount', { archetype: 'Cavalier' }, 8, ['Archetype'])
+    const data = [trainer, beastmaster, cavalier, mature, splendid, beast, mount]
+    const slot = { key: 'archetype:12:0', category: 'archetype' as const, level: 12 }
+    const c: Character = { ...base, level: 12, feats: [
+      feat(trainer.name, undefined, 'archetype:2:0'), feat(beastmaster.name, undefined, 'archetype:4:0'),
+      feat(cavalier.name, undefined, 'archetype:6:0'), feat(mature.name, undefined, 'archetype:8:0'),
+    ] }
+    try {
+      updateSettings({ singleAnimalCompanion: true })
+      expect(eligibleFeats(data, c, slot)).toContain(splendid)
+      for (const option of [beast, mount]) {
+        expect(eligibleFeats(data, c, slot)).not.toContain(option)
+        expect(eligibleFeats(data, c, slot, { includeUnmetPrerequisites: true, name: option.name })).not.toContain(option)
+        const saved = { ...c, feats: [...c.feats, feat(option.name, 'Nimble', slot.key)] }
+        expect(eligibleFeats(data, saved, slot)).toContain(option)
+      }
+      const tooEarly = { ...c, level: 10 }
+      const earlySlot = { ...slot, key: 'archetype:10:0', level: 10 }
+      expect(eligibleFeats(data, tooEarly, earlySlot)).toContain(beast)
+      expect(eligibleFeats(data, tooEarly, earlySlot)).toContain(mount)
+      const withoutTrainer = { ...c, feats: c.feats.filter(feat => feat.name !== trainer.name) }
+      expect(eligibleFeats(data, withoutTrainer, slot)).toContain(beast)
+      expect(eligibleFeats(data, withoutTrainer, slot)).toContain(mount)
+      const withoutMature = { ...c, feats: c.feats.filter(feat => feat.name !== mature.name) }
+      expect(eligibleFeats(data, withoutMature, slot)).toContain(beast)
+      expect(eligibleFeats(data, withoutMature, slot)).toContain(mount)
+      updateSettings({ singleAnimalCompanion: false })
+      expect(eligibleFeats(data, c, slot)).not.toContain(beast)
+      expect(eligibleFeats(data, c, slot)).not.toContain(mount)
+      const selectedSplendid = { ...c, feats: [...c.feats, feat(splendid.name, 'Savage', 'archetype:12:1')] }
+      expect(eligibleFeats(data, selectedSplendid, slot)).not.toContain(beast)
+      const futureSplendid = { ...withoutTrainer, feats: [...withoutTrainer.feats, feat(splendid.name, 'Savage', 'archetype:14:0')] }
+      expect(eligibleFeats(data, futureSplendid, slot)).toContain(beast)
+    } finally { updateSettings({ singleAnimalCompanion: previous }) }
+  })
+
   it('lets Specialized Mount be taken three times only, including unassigned specialization choices', () => {
     const dedication = entry('feat', 'Cavalier Dedication', { archetype: 'Cavalier' }, 2, ['Archetype', 'Dedication'])
     const spec = entry('feat', 'Specialized Mount', { archetype: 'Cavalier', repeatable: true }, 14, ['Archetype'])

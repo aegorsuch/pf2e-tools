@@ -5,6 +5,8 @@ import { FeatSlots, SelectedFeatDescription, featPickerEligibility, featSectionG
 import { EntryDescription } from './EntryDescription'
 import { AutomaticFeatChoice, CarryTheirMemoriesChoice, FeatChoice, StarfinderFieldAgentLoreChoice } from './FeatChoice'
 import { mapAonHit } from './aon'
+import pfSnapshot from '../public/data/aon-pf2e.json?raw'
+import sfSnapshot from '../public/data/aon-sf2e.json?raw'
 import { eligibleFeats, featChoiceOptions, featPrerequisiteChecker, plannedSlots, ranksAt, unslottedFeats } from './builder'
 import { achievementOptions } from './featAccess'
 import { automaticFeatChoiceKey, grantedFeatSpells } from './featSpells'
@@ -1043,8 +1045,8 @@ it.each([
   })
 
   expect(renderToStaticMarkup(tree(['ancestry']))).not.toContain('Social Chameleon: common level-1 Elf feat.')
-  if (name === 'Social Chameleon') c.feats.push({ name: 'N/A', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0' })
-  findSelect(tree(['ancestry']), name === 'Social Chameleon' ? 'L01 Ancestry feat' : 'L05 Ancestry feat')!({ target: { value: elfFeat.name } })
+  c.feats.push({ name: 'N/A', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0' })
+  findSelect(tree(['ancestry']), 'L01 Ancestry feat')!({ target: { value: elfFeat.name } })
   c.feats = c.feats.filter(feat => feat.name !== 'N/A')
   expect(c.feats.find(feat => feat.name === elfFeat.name)).toMatchObject({
     type: 'Ancestry Feat', takenLevel: 5, slot: `ancestry:1:${slug}:ancestry:5:0`,
@@ -1053,24 +1055,72 @@ it.each([
   expect(renderToStaticMarkup(tree(['general']))).toContain('Adopted Ancestry (Elf)')
   expect(renderToStaticMarkup(tree(['general']))).not.toContain('(Social Chameleon)')
   expect(renderToStaticMarkup(tree(['ancestry']))).toContain('Elf Training')
-  if (name === 'Social Chameleon') {
-    const markup = renderToStaticMarkup(tree(['ancestry']))
-    expect(markup.indexOf('Level 01')).toBeLessThan(markup.indexOf('Elf Training'))
-    expect(markup.indexOf('Elf Training')).toBeLessThan(markup.indexOf('Level 05'))
-  }
+  const markup = renderToStaticMarkup(tree(['ancestry']))
+  expect(markup.indexOf('Level 01')).toBeLessThan(markup.indexOf('Elf Training'))
+  expect(markup.indexOf('Elf Training')).toBeLessThan(markup.indexOf('Level 05'))
   expect(renderToStaticMarkup(tree(['ancestry']))).not.toContain('(Social Chameleon)')
   findButton(tree(['general']), 'Clear L05 General feat selection')!()
   expect(c.feats.map(feat => feat.name)).toEqual([chameleon.name])
   expect(c.entryIds).not.toContain(elfFeat.id)
   findSelect(tree(['general']), 'L05 General feat')!({ target: { value: JSON.stringify(['Adopted Ancestry', 'Elf']) } })
-  if (name === 'Social Chameleon') c.feats.push({ name: 'N/A', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0' })
-  findSelect(tree(['ancestry']), name === 'Social Chameleon' ? 'L01 Ancestry feat' : 'L05 Ancestry feat')!({ target: { value: elfFeat.name } })
+  c.feats.push({ name: 'N/A', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0' })
+  findSelect(tree(['ancestry']), 'L01 Ancestry feat')!({ target: { value: elfFeat.name } })
   c.feats = c.feats.filter(feat => feat.name !== 'N/A')
   findButton(tree(['ancestry']), 'Remove L05 Ancestry feat slot 0')!()
   expect(c.feats).toEqual([])
   expect(c.entryIds).not.toContain(adopted.id)
   expect(c.entryIds).not.toContain(elfFeat.id)
   expect(plannedSlots(c).some(slot => slot.grantedBy === chameleon.name)).toBe(false)
+})
+
+it('shows one Adopted Ancestry and one set of choices across both systems', () => {
+  const pf: ContentEntry = { id: 'pf-adopted', name: 'Adopted Ancestry', kind: 'feat', source: 'official',
+    systems: ['pf2e'], level: 1, traits: ['General'], description: 'Pathfinder wording.', data: {}, effects: [], updatedAt: 0 }
+  const sf: ContentEntry = { ...pf, id: 'sf-adopted', systems: ['sf2e'], description: 'Starfinder wording.' }
+  const elf: ContentEntry = { ...pf, id: 'elf', name: 'Elf', kind: 'ancestry', traits: [] }
+  const dwarf: ContentEntry = { ...elf, id: 'dwarf', name: 'Dwarf' }
+  const c: Character = { ...emptyRanger(), ancestry: 'Human', systems: ['pf2e', 'sf2e'], level: 5 }
+  const entries = [pf, sf, elf, dwarf]
+  const slot = plannedSlots(c, entries).find(candidate => candidate.category === 'general')!
+  const options = eligibleFeats(entries, c, slot)
+  expect(options.filter(option => option.name === 'Adopted Ancestry')).toEqual([pf])
+  const tree = (query: string) => <FeatSlots c={c} entries={entries} categories={['general']} save={() => {}}
+    search={{ [`${slot.key}:open`]: '1', [`${slot.key}:query`]: query }} onSearch={() => {}} />
+  expect((renderToStaticMarkup(tree('Adopted Ancestry')).match(/Adopted Ancestry \(2 choices\)/g) ?? [])).toHaveLength(1)
+  expect((renderToStaticMarkup(tree('Elf')).match(/aria-label="[^"]*Adopted Ancestry \(Elf\)"/g) ?? [])).toHaveLength(1)
+  const saved = { ...c, feats: [{ name: sf.name, type: 'General Feat', level: 1, slot: slot.key, sourceId: sf.id, choice: 'Elf' }] }
+  expect(eligibleFeats(entries, saved, slot).filter(option => option.name === sf.name)).toEqual([sf])
+})
+
+it.each([
+  { source: 'Social Chameleon', slug: 'social-chameleon', ancestry: 'Human', adopted: 'Elf', granted: 'Elven Lore' },
+  { source: 'Cultural Adaptability', slug: 'cultural-adaptability', ancestry: 'Halfling', adopted: 'Human', granted: 'Cooperative Nature' },
+])('selects real $source granted ancestry feats from the level 1 popup', ({ source, slug, ancestry, adopted, granted }) => {
+  const pfHits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pfSnapshot)
+  const sfHits: Parameters<typeof mapAonHit>[0][] = JSON.parse(sfSnapshot)
+  const names = [source, 'Adopted Ancestry', adopted, granted]
+  const data = [
+    ...pfHits.filter(hit => names.includes(String(hit._source?.name))).map(hit => mapAonHit(hit, 'pf2e')),
+    ...sfHits.filter(hit => names.includes(String(hit._source?.name))).map(hit => mapAonHit(hit, 'sf2e')),
+  ].filter((entry): entry is ContentEntry => !!entry)
+  const key = `ancestry:1:${slug}:ancestry:5:0`
+  let c: Character = { ...emptyRanger(), ancestry, systems: ['pf2e', 'sf2e'], level: 5, feats: [
+    { name: source, type: 'Ancestry Feat', level: 5, slot: 'ancestry:5:0' },
+    { name: 'Adopted Ancestry', type: 'General Feat', level: 1, takenLevel: 5,
+      slot: `general:1:${slug}:ancestry:5:0`, choice: adopted },
+  ] }
+  const tree = () => FeatSlots({ c, entries: data, categories: ['ancestry'],
+    save: patch => { c = { ...c, ...patch } }, search: { [`${key}:open`]: '1' }, onSearch: () => {} })
+  expect(eligibleFeats(data, c, plannedSlots(c, data).find(slot => slot.key === key)!).map(entry => entry.name)).toContain(granted)
+  findButton(tree(), `L01 Ancestry: ${granted}`)!()
+  expect(c.feats.find(feat => feat.slot === key)).toMatchObject({ name: granted, takenLevel: 5 })
+  const markup = renderToStaticMarkup(tree())
+  expect(markup.indexOf('Level 01')).toBeLessThan(markup.indexOf(`>${granted}`))
+  expect(markup.indexOf(`>${granted}`)).toBeLessThan(markup.indexOf('Level 05'))
+  c = { ...c, feats: c.feats.filter(feat => feat.slot !== key).map(feat =>
+    feat.name === 'Adopted Ancestry' ? { ...feat, slot: 'general:3:0' } : feat) }
+  findButton(tree(), `L01 Ancestry: ${granted}`)!()
+  expect(c.feats.find(feat => feat.slot === key)).toMatchObject({ name: granted, takenLevel: 5 })
 })
 
 it('selects and replaces In Another Life ancestry feats and removes the grant with its source', () => {

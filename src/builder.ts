@@ -1094,11 +1094,13 @@ export function plannedSlots(c: Character, entries: ContentEntry[] = []): Planne
       const level = featTakenLevel(feat)
       const generalKey = `general:1:${slug}:${identity}`
       const adopted = c.feats.find(feat => feat.slot === generalKey && feat.name === 'Adopted Ancestry')
+      const existingChoices = [...new Set(activeFeatsNamed(c, 'Adopted Ancestry').flatMap(feat => feat.choice ? [feat.choice] : []))]
+      const adoptedChoice = adopted?.choice ?? (existingChoices.length === 1 ? existingChoices[0] : undefined)
       for (const category of ['general', 'ancestry'] as const) {
         const group = `${category}:${level}`
         if (!groupOrder.has(group)) groupOrder.set(group, groupOrder.size)
         slots.push({ key: `${category}:1:${slug}:${identity}`, category, level, maxFeatLevel: 1,
-          grantedBy: name, ...(category === 'ancestry' ? { grantedAncestry: adopted?.choice } : {}) })
+          grantedBy: name, ...(category === 'ancestry' ? { grantedAncestry: adoptedChoice } : {}) })
       }
     }
   }
@@ -2048,7 +2050,7 @@ function normalizedRules(entry: ContentEntry) {
 }
 
 export function eligibleFeats(entries: ContentEntry[], c: Character, slot: PlannedSlot,
-  options: { includeUnmetPrerequisites?: boolean; name?: string } = {}) {
+  options: { includeUnmetPrerequisites?: boolean; name?: string } = {}): ContentEntry[] {
   const wanted: Partial<Record<FeatSlotCategory, string | undefined>> = {
     class: c.className, ancestry: c.ancestry, skill: 'skill', general: 'general', archetype: 'archetype',
   }
@@ -2102,6 +2104,13 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
     ? investigatorSkillfulLessonSkills(c, entries, slot.level) : undefined
   const spellcastingDedications = slot.grantedBy === 'Eldritch Trickster' ? eldritchTricksterDedications(entries) : undefined
   const prerequisites = featSelectionPrerequisiteChecker(c, entries, slot)
+  let splendidAvailable: boolean | undefined
+  const hasSplendidCompanion = () => splendidAvailable ??= (
+    c.feats.some(feat => feat.name === 'Splendid Companion' && feat.slot !== slot.key
+      && featTakenLevel(feat) <= Math.min(c.level, slot.level))
+    || eligibleFeats(entries, c, slot, { name: 'Splendid Companion' })
+      .some(feat => contentAccessGranted(c, feat) && !prerequisites(feat).manual.length)
+  )
   const redundantUnarmedTraits = new Set(options.name && options.name !== 'Ancestral Unarmed Attack' ? [] : ancestryTraits.filter(ancestry => {
     const names = new Set(ancestralUnarmedFeatNames([ancestry]))
     return names.size > 0 && (c.feats.some(feat => names.has(feat.name) && feat.slot !== slot.key
@@ -2213,6 +2222,8 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
         || c.feats.some(feat => feat.name === e.name && feat.slot === slot.key)
         || !!featChoiceOptions(e.name, c, entries, slot.key)?.length)
       && (options.includeUnmetPrerequisites || !prerequisites(e).missing.length)
+      && (!['Incredible Beastmaster Companion', 'Incredible Mount'].includes(e.name)
+        || c.feats.some(feat => feat.slot === slot.key && feat.name === e.name) || !hasSplendidCompanion())
       && !(/^(?:Animal Companion|Animal Empathy|Heal Animal|Incredible Companion|Incredible Mount|Incredible Beastmaster Companion|Mature Animal Companion|Mature Beastmaster Companion|Impressive Mount|Loyal Warhorse|Battle-Tested Companion|Imposing Destrier|Battle-Hardened Companion|Side by Side)\b/.test(e.name) && duplicatesOwnedAbility(c, entries, e, slot))
       && !(getSettings().singleAnimalCompanion && /^(?:Additional Companion|Swift Guardian|Beastmaster's Call|Lead the Pack|Pack Takedown)\b/.test(e.name))
       && (e.name !== 'Order Explorer' || orderExplorerOk || c.feats.some((f) => f.slot === slot.key && f.name === e.name))
@@ -2284,10 +2295,11 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
     .sort((a, b) => Number(prerequisites(a.entry).missing.length > 0) - Number(prerequisites(b.entry).missing.length > 0)
       || Number(!!a.entry.data.prerequisite) - Number(!!b.entry.data.prerequisite))[0]?.entry
   // Prefer Pathfinder versions of these shared feats without hiding homebrew.
-  const sharedOfficialFeats = new Map(['Advanced General Training', 'Cooperative Nature', 'Cooperative Soul',
+  const sharedOfficialFeats = new Map(['Adopted Ancestry', 'Advanced General Training', 'Cooperative Nature', 'Cooperative Soul',
     'Incredible Improvisation', 'Multitalented', 'Prescient Planner', 'Unconventional Weaponry'].map(name => [name,
     candidates.filter(({ entry }) => entry.name === name && entry.source === 'official')
-      .sort((a, b) => Number(!a.entry.systems.includes('pf2e')) - Number(!b.entry.systems.includes('pf2e')))[0]?.entry]))
+      .sort((a, b) => (name === 'Adopted Ancestry' ? Number(b.entry.id === selectedSource?.id) - Number(a.entry.id === selectedSource?.id) : 0)
+        || Number(!a.entry.systems.includes('pf2e')) - Number(!b.entry.systems.includes('pf2e')))[0]?.entry]))
   const duplicateLore = new Set<string>()
   if (slot.category === 'ancestry') {
     const names = new Set([...candidates.map(candidate => candidate.entry.name),

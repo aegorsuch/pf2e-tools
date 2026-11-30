@@ -449,6 +449,7 @@ it.each([
 })
 
 it.each([
+['Adopted Ancestry', 1, 'general'],
   ['Advanced General Training', 13, 'ancestry'],
   ['Cooperative Nature', 1, 'ancestry'],
   ['Cooperative Soul', 9, 'ancestry'],
@@ -2632,6 +2633,10 @@ it('keeps Mission Lore trained until Society becomes legendary', () => {
         slot: `general:1:${slug}:ancestry:5:0`, choice: 'Elf' }] }
     const ancestry = plannedSlots(adopted).find(slot => slot.grantedBy === name && slot.category === 'ancestry')!
     expect(eligibleFeats(data, adopted, ancestry).map(feat => feat.name)).toEqual(['Elf Feat'])
+    const alreadyAdopted = { ...c, feats: [...c.feats,
+      { name: 'Adopted Ancestry', type: 'General Feat', level: 1, slot: 'general:3:0', choice: 'Elf' }] }
+    const existingSlot = plannedSlots(alreadyAdopted).find(slot => slot.grantedBy === name && slot.category === 'ancestry')!
+    expect(eligibleFeats(data, alreadyAdopted, existingSlot).map(feat => feat.name)).toEqual(['Elf Feat'])
     const early = eligibleFeats(data, { ...adopted, level: 20 }, { key: 'ancestry:1:0', category: 'ancestry', level: 1 })
       .map(feat => feat.name)
     expect(early).toContain('Human Feat')
