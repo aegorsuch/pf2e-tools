@@ -728,6 +728,8 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
             source="Stonemason's Eye" note={`${conditionalTotal(2)} to notice unusual stonework and stonework traps (+2 circumstance; circumstance bonuses do not stack).`} />}
           {s.kind === 'perception' && !!activeFeatsNamed(c, 'Fey Tracker').length && <SourceNote inlineSource={false}
             source="Fey Tracker" note={`${conditionalTotal(2)} to Seek hidden fey and against a fey creature's Create a Diversion (+2 circumstance).`} />}
+          {s.name === 'Diplomacy' && !!activeFeatsNamed(c, 'Dragon Grip').length && <SourceNote inlineSource={false}
+            source="Dragon Grip" note={`${conditionalTotal(2)} to Make an Impression on a creature with the dragon trait (+2 circumstance).`} />}
           {s.kind === 'perception' && !!activeFeatsNamed(c, 'Storm Born').length && <SourceNote inlineSource={false}
             source="Storm Born" note="No circumstance penalties to Perception checks from weather." />}
           {hazardFinder && (s.kind === 'perception' || s.kind === 'save') && <SourceNote inlineSource={false}
