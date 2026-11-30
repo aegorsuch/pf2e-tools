@@ -2061,6 +2061,7 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
         ...(slot.grantedBy === 'In Another Life' ? { feats: c.feats.filter(feat => !['Adopted Ancestry', 'Orc Kinship', 'Adopted Overlords'].includes(feat.name)) } : {}) }),
       ...(slot.grantedBy === 'In Another Life' ? [] : activeFeatsNamed(c, 'Adopted Ancestry')
         .flatMap(feat => feat.choice ? [feat.choice.trim().toLowerCase()] : [])),
+      ...(slot.grantedBy !== 'In Another Life' && c.systems.includes('pf2e') && activeFeatsNamed(c, 'Orc Kinship').length ? ['orc'] : []),
     ])] : []
   if (slot.category !== 'bonus' && !trait && !ancestryTraits.length) return []
   const taken = new Set([

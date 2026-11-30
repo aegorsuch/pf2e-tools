@@ -14,7 +14,15 @@ export const DRAGON_SPIT_ENERGY_BY_CANTRIP = {
   Frostbite: 'cold',
 } as const
 type NamedFeat = Pick<Character['feats'][number], 'name'> & Partial<Character['feats'][number]>
-export const featTakenLevel = (feat: Character['feats'][number]) => feat.takenLevel ?? (Number(feat.slot?.split(':')[1]) || feat.level)
+export const featTakenLevel = (feat: Character['feats'][number]) => {
+  if (feat.takenLevel !== undefined && feat.takenLevel !== null) return feat.takenLevel
+  const slot = feat.slot
+  if (!slot) return feat.level
+  const start = slot.indexOf(':')
+  if (start < 0) return feat.level
+  const end = slot.indexOf(':', start + 1)
+  return Number(slot.slice(start + 1, end < 0 ? undefined : end)) || feat.level
+}
 
 export const hasCyborgHeritage = (c: Character) => c.level >= 1 && c.systems.includes('sf2e')
   && (c.heritage === 'Cyborg' || getSettings().cyborgTestSubject && c.ancestry === 'Ysoki'

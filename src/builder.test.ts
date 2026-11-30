@@ -2612,6 +2612,31 @@ it('keeps Mission Lore trained until Society becomes legendary', () => {
     expect(c.feats[0].choice).toBe('Human')
   })
 
+  it('offers Orc feats in earlier ancestry slots when Orc Kinship is active', () => {
+    const data = [
+      entry('feat', 'Elven Lore', {}, 1, ['Elf']),
+      entry('feat', 'Orc Lore', {}, 1, ['Orc']),
+      entry('feat', 'Orc Veteran', {}, 5, ['Orc']),
+    ]
+    const c: Character = { ...base, level: 5, systems: ['pf2e'], ancestry: 'Elf',
+      feats: [{ name: 'Orc Kinship', type: 'General Feat', level: 1, takenLevel: 3, slot: 'general:3:0' }] }
+    const slot = { key: 'ancestry:1:0', category: 'ancestry' as const, level: 1 }
+    expect(eligibleFeats(data, c, slot).map(feat => feat.name)).toEqual(['Elven Lore', 'Orc Lore'])
+    expect(eligibleFeats(data, { ...c, level: 2 }, slot).map(feat => feat.name)).toEqual(['Elven Lore'])
+    expect(eligibleFeats(data, { ...c, feats: [] }, slot).map(feat => feat.name)).toEqual(['Elven Lore'])
+    expect(eligibleFeats(data, { ...c, systems: ['sf2e'] }, slot).map(feat => feat.name)).not.toContain('Orc Lore')
+    expect(eligibleFeats(data, c, { ...slot, grantedBy: 'In Another Life' }).map(feat => feat.name)).toEqual(['Elven Lore'])
+    expect(featChoices.ancestryFeatTraits({ ...c, level: 1 })).not.toContain('orc')
+  })
+
+  it('uses the saved acquisition level or the level encoded in a feat slot', () => {
+    const feat = { name: 'Test', type: 'Ancestry Feat', level: 1 }
+    expect(featChoices.featTakenLevel({ ...feat, slot: 'ancestry:5:0' })).toBe(5)
+    expect(featChoices.featTakenLevel({ ...feat, slot: 'ancestry:5:0', takenLevel: 9 })).toBe(9)
+    expect(featChoices.featTakenLevel({ ...feat, slot: 'ancestry:0:0' })).toBe(1)
+    expect(featChoices.featTakenLevel({ ...feat, slot: 'invalid' })).toBe(1)
+  })
+
   it('offers both Human and Elf ancestry feats to Aiuvarin', () => {
     const data = [
       entry('ancestry', 'Human'), entry('ancestry', 'Elf'),
