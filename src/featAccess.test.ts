@@ -80,7 +80,7 @@ it('offers Alkenstar, Mana Wastes, and Nixbrix achievements as alternative Black
     ...feat, id: name, name, traits: ['Fighter', 'Uncommon'],
     data: { access: "You're from Alkenstar or the Mana Wastes.", prerequisite: 'expert in Fortitude saves' },
   }))
-  const labels = ['Agree to Nixbrix\'s challenge to defeat Bitey', 'Traveled through Alkenstar', 'Traveled through the Mana Wastes']
+  const labels = ['Agree to Nixbrix\'s challenge to defeat Bitey', 'Traveled through Alkenstar or the Mana Wastes']
   const options = achievementOptions(entries)
   expect(options.map(option => option.requirement)).toEqual(labels)
   for (const option of options) {
@@ -102,6 +102,7 @@ it('offers Alkenstar, Mana Wastes, and Nixbrix achievements as alternative Black
   const fromAlkenstar = { ...character, achievements: ['From Alkenstar'] }
   expect(featAccess(fromAlkenstar, { ...feat, data: { access: 'You are from Dongun Hold or Alkenstar.' } })?.automatic).toBe(true)
   for (const saved of ['From Alkenstar', 'From Mana Wastes', 'From the Mana Wastes',
+    'Traveled through Alkenstar', 'Traveled through the Mana Wastes',
     "You're from Alkenstar or the Mana Wastes.", ...labels.slice(1)]) {
     expect(featAccess({ ...character, achievements: [saved] }, entries[0])?.automatic).toBe(true)
   }
@@ -109,7 +110,7 @@ it('offers Alkenstar, Mana Wastes, and Nixbrix achievements as alternative Black
   expect(achievementOptions([updatedSource]).map(option => option.requirement)).toEqual(labels)
   expect(featAccess(fromAlkenstar, updatedSource)).toMatchObject({ automatic: true,
     requirement: 'Traveled through Alkenstar or the Mana Wastes' })
-  expect(featAccess({ ...character, achievements: [labels[1]] },
+  expect(featAccess({ ...character, achievements: ['Traveled through Alkenstar'] },
     { ...feat, data: { access: 'You are from Dongun Hold or Alkenstar.' } })?.automatic).toBe(true)
   expect(featAccess({ ...character, achievements: ['From Dongun Hold or Alkenstar'] }, entries[0])?.automatic).toBe(false)
   expect(featAccess({ ...character, achievements: [labels[0]] }, { ...entries[0], name: 'Unrelated Feat' })?.automatic).toBe(false)

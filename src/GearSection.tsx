@@ -1,4 +1,5 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react'
+import { alchemicalBombAttacks } from './alchemicalBombs'
 import {
   propertyRunes, eligibleWeaponRunes, upgradeRune, lowestRuneGrades, runeBaseName, runeName, canBeOsteoArmament, osteoArmamentRune, activeBattleForm, withoutBattleForm, STRIKING_LABEL, gearPickerEntries, isMagicItem, armorCategory, isRanged, weaponDamage, weaponRuneApplies, maxPropertyRunes, ownedArmors, ownedWeapons, signed, weaponAttack, weaponCategory, isAutomaticUnarmed, isLockedWeapon,
   activeFeatsNamed, alloyedAttackMaterial, animalStrengthSource, animalStrengthRuneSources, armorProficiencyRank, augmentationLimitUsed, augmentationExemption, augmentationLimit, baseItems, canInstallAugmentation, hasAnimalStrength, hasDailyAugmentationActivation, armorDisplayName, armorEntry, armorGauntlet, automaticHardlightGrade, automaticWeaponFundamentals, isSolarianCrystalWeapon, solarianCoreCrystals, blessedArmamentRune, bulkLimits, canAttachWeapon, canBeLivingWeapon, canBeVerdantWeapon, canBeWeaponInnovation, combinationForms, combinationName, effectiveHandwraps, effectiveWeapon, equippedShield, hardpointWeaponEligible, totalHandCapacity, usesWeaponUpgrades, weaponCanUseTwoHands, weaponEquipped, weaponHeld, weaponHands, ownedShields, shieldChange, hasAutomaticWeaponFundamentals, haftStrikerSource, haftStrikerWeapons, handwrapRuneOptions, isBucklerShield, isGrantedDwarfClanWeapon, isWoodArmor, livingWeaponEnhancements, livingWeaponRunes, PLAYING_CARD_WEAPONS, proficiencyBonus, RANKS, SHIELD_RUNES, shieldAcBonus, shieldMaterial, shieldMaterialOptions, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldStats, speedBonuses, type SectionProps,
@@ -1579,6 +1580,20 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           (!(forms.length || card) || weaponRuneApplies(entries, enhanced, rune.name))
           && freeRunes.findIndex(other => runeName(other.name) === runeName(rune.name)) === index)
         const crushing = activeRunes.some((rune) => runeName(rune) === 'Crushing (Greater)') ? 2 : activeRunes.includes('Crushing') ? 1 : 0
+        const combinationControl = activeCombinationForm && <label title="Changing combination forms uses an Interact action."
+          onClick={event => event.stopPropagation()}>
+          <ActionIcon actions="Single Action" />
+          <select aria-label={`Combination form: ${displayName}`} value={activeCombinationForm} onChange={event => {
+            const form = event.target.value
+            const nextWeapon = form === 'Melee' || form === 'Ranged' ? combinationWeaponForForm(form) : undefined
+            if ((form !== 'Melee' && form !== 'Ranged') || form === activeCombinationForm
+              || !nextWeapon || !canUseCombinationForm(form)) return
+            update(w.id, { combinationForm: form, handsHeld: nextWeapon.handsHeld })
+          }}>
+            {(['Melee', 'Ranged'] as const).map(form => <option key={form} value={form}
+              disabled={form !== activeCombinationForm && !canUseCombinationForm(form)}>{form}</option>)}
+          </select>
+        </label>
         const equipControls = <>
             {namedSource === 'Briar' && <label>Sharpness Points{' '}
               <input aria-label="Briar Sharpness Points" type="number" min={0} max={BRIAR_MAX_SHARPNESS} step={1} value={briarSharpnessPoints(w.briarSharpness)}
@@ -1594,19 +1609,6 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                   if (value === 0 || value === 1 || value === 2) update(w.id, { azlantiBond: value })
                 }}>
                 <option value={0}>Less than 1 year</option><option value={1}>1 year</option><option value={2}>2+ years</option>
-              </select>
-            </label>}
-            {activeCombinationForm && <label title="Changing combination forms uses an Interact action.">
-              <ActionIcon actions="Single Action" />
-              <select aria-label={`Combination form: ${displayName}`} value={activeCombinationForm} onChange={event => {
-                const form = event.target.value
-                const nextWeapon = form === 'Melee' || form === 'Ranged' ? combinationWeaponForForm(form) : undefined
-                if ((form !== 'Melee' && form !== 'Ranged') || form === activeCombinationForm
-                  || !nextWeapon || !canUseCombinationForm(form)) return
-                update(w.id, { combinationForm: form, handsHeld: nextWeapon.handsHeld })
-              }}>
-                {(['Melee', 'Ranged'] as const).map(form => <option key={form} value={form}
-                  disabled={form !== activeCombinationForm && !canUseCombinationForm(form)}>{form}</option>)}
               </select>
             </label>}
             {namedSource === 'Coldstar Pistols' && <label>Form{' '}<ActionIcon actions="Single Action" />
@@ -1704,6 +1706,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           <div className="weapon-offense-header">
             <strong><EntryDescription name={annotatedName} entry={witchAttackEntry(c, entries, w.id, a.entry)}
               buttonSuffix={weaponEquipped(c, entries, w) && hasInvestedTrait(c, a.entry) ? ' (Invested)' : undefined} className="equipment-name" /></strong>
+            {combinationControl}
             {w.id === OVERSIZED_THROW.id ? oversizedAction : a.entry?.id === OFFENSIVE_DEFENSE_WEAPON_ID && <> <ActionIcon entry={a.entry} /></>}
             {c.hardpointWeaponId === w.id && hardpointWeaponEligible(c, entries, w) && weaponHeld(c, entries, w)
               && <SourceNote inlineSource={false} source="Hardpoint" note="Integrated weapon: cannot be disarmed, dropped, or stolen until stowed." />}
@@ -1741,7 +1744,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             save({ collapsedWeaponIds: event.currentTarget.open ? collapsed.filter(id => id !== w.id) : [...collapsed, w.id] })
           }}>
             <summary><strong><EntryDescription name={annotatedName} entry={witchAttackEntry(c, entries, w.id, a.entry)}
-              buttonSuffix={weaponEquipped(c, entries, w) && hasInvestedTrait(c, a.entry) ? ' (Invested)' : undefined} className="equipment-name" /></strong>{oversizedAction}
+              buttonSuffix={weaponEquipped(c, entries, w) && hasInvestedTrait(c, a.entry) ? ' (Invested)' : undefined} className="equipment-name" /></strong>{combinationControl}{oversizedAction}
               {attackSummaries.length > 1 ? <div className="weapon-form-summaries">
                 {attackSummaries.map(summary => <div key={summary.form ?? 'weapon'}>
                   <small>{attackLine(summary)}</small>
@@ -1908,6 +1911,16 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         )
       }), <TurretWeapon key="mechanic-turret-card" c={c} entries={entries} save={save} displayOnly={displayOnly} />]
         .sort((x, y) => (displayNames.get(String(x?.key)) ?? '').localeCompare(displayNames.get(String(y?.key)) ?? ''))}
+      {displayOnly && alchemicalBombAttacks(c, entries).map(bomb => <div key={bomb.id} className="gear-card">
+        <div className="weapon-offense-header"><strong><EntryDescription name={bomb.item.name} entry={bomb.item} className="equipment-name" /></strong></div>
+        <small>Ranged (20 feet): Attack <WeaponAttackBonuses label={`${bomb.item.name} attack`} attack={bomb.attack} />,
+          {' '}Damage {bomb.damage}, {bomb.splash} {bomb.type} splash
+          {bomb.calculated && <SourceNote source="Calculated Splash" note="Uses the higher of the normal splash damage and your Intelligence modifier." />}
+          {bomb.persistent !== undefined && `, ${bomb.persistent} persistent fire`}
+          {bomb.enfeebled !== undefined && <SourceNote source="Ghost Charge"
+            note={`Only harms undead and creatures with void healing. A primary target that takes damage becomes enfeebled ${bomb.enfeebled} until the start of your next turn.`} />}
+        </small>
+      </div>)}
     </div>
   )
 }

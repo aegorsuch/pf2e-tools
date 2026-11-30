@@ -1,5 +1,5 @@
 import { expect, it, onTestFinished } from 'vitest'
-import { activeFamiliarAbilities, familiarAbilityCapacity, familiarAbilityEffects, familiarAbilityEntries, familiarMedicRank,
+import { activeFamiliarAbilities, familiarAbilityCapacity, familiarAbilityEffects, familiarAbilityEntries, familiarAbilitySlots, familiarMedicRank,
   familiarAbilityUnavailableReason, familiarSelection, familiarSpellBenefits, specificFamiliarGrants, specificFamiliarOptions,
   specificFamiliarSections, combineWaspAndAquaticFamiliar } from './familiarAbilities'
 import { featChoiceOptions } from './builder'
@@ -16,6 +16,19 @@ const character: Character = {
 const ability = (name: string, description: string): ContentEntry => ({
   id: `familiar:${name}`, systems: ['pf2e'], name, kind: 'familiar', source: 'official', level: 1,
   traits: [], description, data: { ability_type: 'Familiar' }, effects: [], updatedAt: 0,
+})
+
+it('grants an alchemical familiar with a free permanent Construct ability', () => {
+  const c: Character = { ...character, className: 'Alchemist',
+    feats: [{ name: 'Alchemical Familiar', type: 'Class Feat', level: 1 }] }
+  const selection = familiarSelection(c)
+  expect(selection.familiar).toBe(true)
+  const slots = familiarAbilitySlots(c, [], false)
+  expect(slots.activeSpecific).toMatchObject({ name: 'Alchemical Familiar', source: 'homebrew' })
+  expect(slots.selectableAbilityLimit).toBe(2)
+  expect(activeFamiliarAbilities(c, [])).toContain('Construct')
+  expect(familiarSelection({ ...c, level: 0 }).familiar).toBe(false)
+  expect(specificFamiliarOptions(character, []).some(option => option.entry.name === 'Alchemical Familiar')).toBe(false)
 })
 
 it('excludes pet abilities while retaining familiar and master abilities', () => {

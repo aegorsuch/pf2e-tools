@@ -594,6 +594,11 @@ it('shows ancestry features and feats together when ancestry opens', async () =>
       'Natural Ambition', 'Size Medium, Small', 'Speed 25 feet', 'Traits Automaton, Construct', 'Vision Darkvision']) {
       expect(rows.some(row => row.includes(text))).toBe(true)
     }
+    for (const name of ['Hit Points 8', 'Languages Common, Utopian', 'Size Medium, Small', 'Speed 25 feet']) {
+      const row = [...section.querySelectorAll('.feat-slot-row')].find(item => item.textContent?.includes(name))!
+      expect(row.querySelector('button.feat-name')?.textContent).toBe(name)
+      expect(row.querySelector('[aria-label^="Remove"]')).toBeNull()
+    }
     const ordered = ['Hit Points', 'Languages', 'Natural Ambition', 'Size', 'Speed', 'Traits', 'Vision']
       .map(text => rows.findIndex(row => row.includes(text)))
     expect(ordered).toEqual([...ordered].sort((a, b) => a - b))

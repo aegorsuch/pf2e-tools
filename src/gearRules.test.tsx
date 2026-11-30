@@ -2190,7 +2190,8 @@ it('shows both combination forms with shared runes, modifications, and active fo
   expect(html).toContain('Extensible Weapon')
   expect(html).toContain('Omnirange Stabilizers')
   expect(html).toMatch(/Melee: Attack[\s\S]*?>Sweep<\/button>[\s\S]*?Ranged \(120 feet\): Attack[\s\S]*?>Deadly d8<\/button>/)
-  const summary = html.match(/<summary>(.*?)<\/summary>/)?.[1] ?? ''
+  const summary = html.split('<details class="gear-card" aria-label="Hammer Gun"')[1]?.match(/<summary>([\s\S]*?)<\/summary>/)?.[1] ?? ''
+  expect(summary).toContain('aria-label="Combination form: Hammer Gun"')
   expect(summary).not.toContain('Impossible')
   const offense = renderToStaticMarkup(<WeaponList c={{ ...character, weapons: [weapon] }} entries={entries} save={() => {}} displayOnly />)
   expect(offense).toContain('>Impossible</button>')

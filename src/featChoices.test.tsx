@@ -29,6 +29,14 @@ const base: Character = {
   feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
 
+it('offers the eight mutant goblin mutations as Mutantest Goblin variants', () => {
+  const c: Character = { ...base, systems: ['sf2e'], ancestry: 'Goblin', level: 9,
+    feats: [{ name: 'Mutantest Goblin', type: 'Ancestry Feat', level: 9, slot: 'ancestry:9:0' }] }
+  const options = ['Bioelectricity', 'Chromatophores', 'Extra Limbs', 'Flight', 'Gills', 'Limited Telepathy', 'Mutant Magic', 'Suckers']
+  expect(featChoiceOptions('Mutantest Goblin', c, [], 'ancestry:9:0', 0)).toEqual(options)
+  expect(featChoiceOptions('Mutantest Goblin', { ...c, systems: ['pf2e'] }, [], 'ancestry:9:0', 0)).toBeUndefined()
+})
+
 it('restricts Beastmaster Warden variants and removes legacy Heal Animal without restricting Ranger Warden choices', () => {
   const previous = getSettings().disableBeastmasterWardenSpells
   const dedication: ContentEntry = { ...spell('Beastmaster Dedication', 'Initiate'), kind: 'feat', level: 2,

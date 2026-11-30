@@ -1298,7 +1298,8 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
             const status = abilityStatus(ability, index)
             return status.entry && !status.reason ? [status.entry.name] : []
           })
-          const castingAbility = classSpellcasting(c, entries)?.ability ?? c.spellcasting?.ability
+          const castingAbility = !isWasp && !isAquatic && activeSpecific?.id === 'homebrew:specific-familiar:alchemical-familiar'
+            ? 'int' : classSpellcasting(c, entries)?.ability ?? c.spellcasting?.ability
           const spellcastingModifier = castingAbility ? Math.floor((c.abilities[castingAbility] - 10) / 2) : 0
           const movementAbilities = [...activeAbilities, ...grantedNames]
           const grantedSkills = grants.filter(grant => /^skilled\s*\(/i.test(grant) && !/choice/i.test(grant))
@@ -1498,7 +1499,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
           <article className="gear-card">
           {isAquatic && <div className="gear-traits"><span>Aquatic<SourceNote source="Aquatic"
             note={aquaticNote} /></span></div>}
-          {!isWasp && !spiritFamiliar && !isUndead && specificFamiliars.length > 0 && <header className="row">
+          {!isWasp && !spiritFamiliar && !isUndead && activeSpecific?.id !== 'homebrew:specific-familiar:alchemical-familiar' && specificFamiliars.length > 0 && <header className="row">
             <SearchableSelect aria-label="Specific familiar" value={data?.specificFamiliar ?? ''} onChange={event => {
               const selected = specificFamiliars.find(option => option.entry.name === event.target.value)
               if (event.target.value && (!selected || !selected.available)) return

@@ -78,6 +78,11 @@ export function achievementKey(access: string) {
   return lastwallAccess.has(key) ? LASTWALL_MEMBERSHIP.toLowerCase() : key
 }
 
+export function achievementDisplayKey(access: string) {
+  const key = achievementKey(access)
+  return [ALKENSTAR.toLowerCase(), MANA_WASTES.toLowerCase()].includes(key) ? ALKENSTAR_OR_MANA_WASTES : key
+}
+
 function achievementLabel(requirement: string) {
   const label = requirement
     .replace(/^a character who is (?:a )?/i, '')
@@ -137,7 +142,7 @@ export function achievementOptions(entries: ContentEntry[]) {
     const requirement = narrativeRequirement(entry, String(entry.data.access ?? '').trim().replace(/\s+/g, ' '))
     const key = achievementKey(requirement)
     if (key === ALKENSTAR_OR_MANA_WASTES) {
-      for (const label of [ALKENSTAR_TRAVEL, MANA_WASTES_TRAVEL, ...(blackPowderFeat(entry) ? [NIXBRIX_CHALLENGE] : [])]) {
+      for (const label of [ALKENSTAR_OR_MANA_WASTES_TRAVEL, ...(blackPowderFeat(entry) ? [NIXBRIX_CHALLENGE] : [])]) {
         add(achievementKey(label), label, entry.name)
       }
     } else if (isAchievementRequirement(requirement)) {

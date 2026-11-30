@@ -2889,6 +2889,8 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
     .map(entry => entry.name).sort((a, b) => a.localeCompare(b))
   if (name === 'Chosen of Lamashtu') return chosenOfLamashtuHeritages(c, entries)
     .map(entry => entry.name).sort((a, b) => a.localeCompare(b))
+  if (name === 'Mutantest Goblin' && c.systems.includes('sf2e'))
+    return ['Bioelectricity', 'Chromatophores', 'Extra Limbs', 'Flight', 'Gills', 'Limited Telepathy', 'Mutant Magic', 'Suckers']
   if (name === 'Wandering Heart') return wanderingHeartHeritages(c, entries)
     .filter(entry => entry.name !== c.heritage).map(entry => entry.name).sort((a, b) => a.localeCompare(b))
   if (name === 'Exocortex Experimenter' && c.systems.includes('sf2e')) {
@@ -5853,6 +5855,55 @@ function skillTrainingSkills(c: Character, entries: ContentEntry[]) {
     if (skill) trained.push(skill)
   }
   return trained
+}
+
+export function skillRankGrantSources(c: Character, entries: ContentEntry[]) {
+  const sources: Record<string, string[]> = {}
+  const add = (skill: string, source: string) => {
+    const list = sources[skill] ??= []
+    if (!list.includes(source)) list.push(source)
+  }
+  const klass = characterClassSkills(c, entries)
+  for (const skill of klass.fixed) add(skill, `${c.className} class`)
+  if (c.classSkill && klass.choices.includes(c.classSkill)) add(c.classSkill, `${c.className} class`)
+  for (const skill of subclassSkillGrants(c, entries)) add(skill, selectedSubclass(c, entries) || c.className || 'Subclass')
+  for (const skill of backgroundSkills(byName(entries, 'background', c.background), c)) add(skill, `${c.background} background`)
+  const extraBackground = freeHeartBackground(c, entries)
+  for (const skill of backgroundSkills(extraBackground, c)) add(skill, `Free Heart (${extraBackground?.name})`)
+  for (const heritage of characterHeritages(c, entries)) {
+    if (typeof heritage.data.grants_skill === 'string') add(heritage.data.grants_skill, heritage.name)
+    if (heritage.name === 'Pioneer Human') add('Survival', heritage.name)
+    if (heritage.name === 'Skilled Human' && c.skilledHumanSkill) add(c.skilledHumanSkill, heritage.name)
+    const skill = c.systems.includes('sf2e') ? STARFINDER_HERITAGE_SKILLS[heritage.name] : undefined
+    if (skill) add(skill, heritage.name)
+  }
+  for (const grant of trainedFeatLores(c, entries)) add(grant.name, grant.source)
+  for (const feature of classFeatures(entries, c)) {
+    for (const [skill, rank] of Object.entries(featureRanks([feature]))) {
+      if (rank > 0 && statDefs(c).some(stat => stat.kind === 'skill' && stat.name === skill)) add(skill, feature.name)
+    }
+  }
+  const base = ranksAt(c, entries)
+  const noIncreases = { ...c, skillIncreases: {}, rankOverrides: undefined, skillTokenUpgrades: undefined }
+  const automatic = ranksAt(noIncreases, entries, 99, false)
+  for (const [index, feat] of c.feats.entries()) {
+    if (featTakenLevel(feat) > c.level) continue
+    const source = selectedFeatEntry(c, entries, feat.name, feat.sourceId)
+    if (!rankDependentFeats.has(feat.name) && !EXPERT_GRANT_FEATS[feat.name]
+      && !ancestrySkillGrant(c, entries, feat.name) && !/skill training|ancestral skills|additional lore|technomagical scrapper|space pirate dedication|augmentation surgeon|starfinder field agent dedication/i.test(feat.name)
+      && !/\b(?:trained|expert|master|legendary|proficiency)\b/i.test(source?.description ?? '')) continue
+    const feats = c.feats.filter((_, i) => i !== index)
+    const without = ranksAt({ ...c, feats }, entries)
+    const withoutAutomatic = ranksAt({ ...noIncreases, feats }, entries, 99, false)
+    for (const skill of new Set([...Object.keys(base), ...Object.keys(automatic)])) {
+      if ((base[skill] ?? 0) > (without[skill] ?? 0) || (automatic[skill] ?? 0) > (withoutAutomatic[skill] ?? 0)) add(skill, feat.name)
+    }
+  }
+  if (getSettings().autoClassSkills && c.level >= 3)
+    for (const skill of autoClassSkills(c, entries)) if ((base[skill] ?? 0) > 1) add(skill, 'Automatic class skill advancement')
+  if (getSettings().autoLores && c.level >= 3)
+    for (const skill of Object.keys(base).filter(name => / lore$/i.test(name) && base[name] > 1)) add(skill, 'Automatic Lore advancement')
+  return sources
 }
 
 function limitedTelepathy(c: Character, entries: ContentEntry[]) {
@@ -9891,6 +9942,7 @@ export function canBeWeaponInnovation(c: Character, entries: ContentEntry[], wea
 export function hasAutomaticWeaponFundamentals(c: Character, entries: ContentEntry[], weapon: OwnedWeapon) {
   const entry = weaponEntry(entries, weapon.name, weapon.id)
   return c.systems.includes('pf2e') && !!entry?.systems.includes('pf2e')
+      && !entry.data.alchemical_bomb
       && weaponCategory(entry) !== 'Unarmed' && !usesWeaponUpgrades(entry)
       && !BATTLE_FORM_WEAPONS.some(form => form.id === weapon.id)
       && weapon.id !== OVERSIZED_THROW.id && weapon.name !== SHIELD_BASH.name

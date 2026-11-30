@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react'
-import { achievementKey, achievementOptions } from './featAccess'
+import { achievementDisplayKey, achievementKey, achievementOptions } from './featAccess'
 import type { SectionProps } from './builder'
 
 export function Achievements({ c, entries, save }: SectionProps) {
   const [opened, setOpened] = useState(false)
   const [query, setQuery] = useState('')
   const options = useMemo(() => achievementOptions(entries), [entries])
-  const selected = new Set((c.achievements ?? []).map(achievementKey))
+  const selected = new Set((c.achievements ?? []).map(achievementDisplayKey))
   const q = query.trim().toLowerCase()
   const shown = options.filter(option => !q || [option.requirement, ...option.feats].some(text => text.toLowerCase().includes(q)))
   return (
@@ -24,7 +24,7 @@ export function Achievements({ c, entries, save }: SectionProps) {
               <input type="checkbox" checked={selected.has(option.key)} onChange={event => {
                 const next = new Set((c.achievements ?? []).map(achievementKey))
                 if (event.target.checked) next.add(option.key)
-                else next.delete(option.key)
+                else for (const key of next) if (achievementDisplayKey(key) === option.key) next.delete(key)
                 void save({ achievements: [...next] })
               }} />
               <span>{option.requirement}</span>

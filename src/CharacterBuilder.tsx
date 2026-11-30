@@ -308,7 +308,8 @@ function ancestryFeatureRows(entry: ContentEntry | undefined) {
     ['Vision', entry.data.vision],
   ]
   return facts.flatMap(([name, value]) => (typeof value === 'string' || typeof value === 'number') && String(value).trim()
-    ? [{ key: name, name, level: 1, control: <span><strong>{name}</strong> {value}</span> }]
+    ? [{ key: name, name, level: 1, control: <EntryDescription name={`${name} ${value}`}
+      entry={{ ...entry, name, description: String(value), data: {} }} className="feat-name" /> }]
     : [])
 }
 

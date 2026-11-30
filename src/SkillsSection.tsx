@@ -17,7 +17,7 @@ import { INVENTOR_ARMOR_ID } from './grantedArmor'
 import { apexSkillBonus, deityLabel, geneticBackupBonus, pilotingEquipmentBonus, temporaryHpGrant, tenaciousStanceActive, warriorLegendWeakness, wornArmor } from './builder'
 import { confirmRemoval } from './confirmRemoval'
 import { getSettings } from './settings'
-import { backgroundLoreChoiceOptions, backgroundLoreSlots, backgroundSkillSlots, chosenLoreFeats, normalizeGrantedSkillSpending, skillRankAllocations, skillRankRequirements, skillTokenPurchase, skillTokenState } from './builder'
+import { backgroundLoreChoiceOptions, backgroundLoreSlots, backgroundSkillSlots, chosenLoreFeats, normalizeGrantedSkillSpending, skillRankAllocations, skillRankGrantSources, skillRankRequirements, skillTokenPurchase, skillTokenState } from './builder'
 import { SearchableSelect } from './SearchableSelect'
 import { characterHeritages } from './heritages'
 import { divineIntercessionWeaknesses, hasDivineIntercession } from './divineIntercessions'
@@ -57,7 +57,8 @@ export function ResistanceSummary({ c, entries }: Pick<SectionProps, 'c' | 'entr
   return <>Resistances: {broad.length ? broad.map((r, index) => {
     const note = spec && r.source === `${spec.group} Armor Specialization` ? spec.effect : RESISTANCE_NOTES[r.source]
     const subsets = res.filter(other => other !== r && other.damage.toLowerCase().startsWith(r.damage.toLowerCase())
-      && /^(?:\s*\(|\s+(?:(?:damage\s+)?from|against|except|only)\b)/i.test(other.damage.slice(r.damage.length)))
+      && /^(?:\s*\(|\s+(?:(?:damage\s+)?from|against|except|only)\b)/i.test(other.damage.slice(r.damage.length))
+      && (!/ \(radiation only\)$/i.test(other.damage) || other.value > r.value))
     return <span key={`${r.damage}:${r.source}`}>{index > 0 && ', '}{r.damage.replace(/ \(radiation only\)$/i, '')} {r.value}
       <SourceNote source={r.source} note={note ?? `Grants ${r.damage} resistance ${r.value}.`} />
       {subsets.map(subset => <SourceNote key={`${subset.damage}:${subset.source}`} source={subset.source}
@@ -315,6 +316,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
   const extraBackground = editingSkills ? freeHeartBackground(c, entries) : undefined
   const extraBackgroundSkills = backgroundSkills(extraBackground, c)
   const permanentRanks = ranksAt(c, entries)
+  const rankSources = editingSkills ? skillRankGrantSources(c, entries) : {}
   const heritages = new Set(characterHeritages(c, entries).map(heritage => heritage.name))
   const temporaryTrainings = temporarySkillTrainings(c, entries)
   const nomadLore = c.level >= 1 && c.systems.includes('sf2e') && c.ancestry === 'Kasatha'
@@ -620,6 +622,8 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
               ...(!stillGranted ? { skillPicks: picks.filter(pick => pick !== s.name), skillIncreases, rankOverrides,
                 skillTokenUpgrades: c.skillTokenUpgrades?.filter(purchase => purchase.skill !== s.name) } : {}) })
           })}>×</button>}
+          {s.kind === 'skill' && rank > 0 && !!rankSources[s.name]?.length
+            && <SourceNote source={`${skillLabel} proficiency`} note={`Granted by ${rankSources[s.name].join(', ')}.`} />}
           <b>{s.kind === 'save' && (s.name === 'Fortitude' || s.name === 'Reflex' || s.name === 'Will')
           ? <TotalBreakdown label={s.name} breakdown={savingThrowBreakdown(c, entries, s.name, ranks)} signedTotal />
           : signed(total)}{s.kind === 'skill' && (rank === 0 || rank === 1 && (ranks.Occultism ?? 0) >= 4) && improvisation?.source === 'Eclectic Skill'

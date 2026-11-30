@@ -371,6 +371,23 @@ it("makes historian actions clickable for Belkzen's Might and Wrath of the Hold"
   expect(level8).toContain('Damage: 4d6 spirit')
 })
 
+it.each([
+  ['Revivifying Mutagen', 2, 'Healing', 'HP'],
+  ['Regurgitate Mutagen', 4, 'Damage', 'acid'],
+  ['Numbing Spice Exhalation', 4, 'Damage', 'fire'],
+] as const)('rolls %s at the character level', (name, level, label, type) => {
+  const feat: ContentEntry = { id: name, systems: ['pf2e'], kind: 'feat', source: 'official', name, level,
+    traits: ['Alchemist'], description: '', data: {}, effects: [], updatedAt: 0 }
+  const c: Character = { ...emptyRanger(), className: 'Alchemist', level: 8,
+    feats: [{ name, type: 'Class Feat', level, slot: `class:${level}:0` }] }
+  const render = (character: Character) => renderToStaticMarkup(
+    <FeatSlots c={character} entries={[feat]} categories={['class']} save={() => {}} />)
+  expect(render(c)).toContain(`aria-label="Roll ${name}: ${label}"`)
+  expect(render(c)).toContain(`${label}: 4d6 ${type}`)
+  expect(render({ ...c, level: 20 })).toContain(`${label}: 10d6 ${type}`)
+  expect(render({ ...c, level: level - 1 })).not.toContain(`aria-label="Roll ${name}: ${label}"`)
+})
+
 it('rolls Acidic Spit damage at the appropriate level', () => {
   const feat = mapAonHit({ _id: 'acidic-spit', _source: { category: 'feat', name: 'Acidic Spit', level: 13,
     trait: ['Shirren', 'Acid'], markdown: '<actions string="Two Actions" />\n\n---\n\nSpit acid.' } }, 'sf2e')!

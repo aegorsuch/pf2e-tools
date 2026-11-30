@@ -826,6 +826,12 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
           const showFeatActionControls = !!currentEntry && FEAT_ACTION_CONTROLS.has(currentEntry.name)
             && !!activeFeatsNamed(c, currentEntry.name).length
           const showWrathRoll = currentEntry?.name === 'Wrath of the Hold' && !!activeFeatsNamed(c, currentEntry.name).length
+          const showRevivifyingMutagen = c.systems.includes('pf2e') && currentEntry?.name === 'Revivifying Mutagen'
+            && !!activeFeatsNamed(c, currentEntry.name).length
+          const showRegurgitateMutagen = c.systems.includes('pf2e') && currentEntry?.name === 'Regurgitate Mutagen'
+            && !!activeFeatsNamed(c, currentEntry.name).length
+          const showNumbingSpice = c.systems.includes('pf2e') && currentEntry?.name === 'Numbing Spice Exhalation'
+            && !!activeFeatsNamed(c, currentEntry.name).length
           const showTreehealerRoll = c.systems.includes('pf2e') && currentEntry?.name === 'Treehealer'
             && !!activeFeatsNamed(c, currentEntry.name).length
           const showBattlePrayerRoll = c.systems.includes('pf2e') && currentEntry?.name === 'Battle Prayer'
@@ -1021,7 +1027,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                     access={descriptionEntry ? featAccess(c, descriptionEntry) : access}
                     grantSource={arcanaChoiceEntry ? CLASS_FEAT_GRANTS[selection!.name] === 'Cleric' ? undefined : selection?.name : grantSource}
                     deferDetails={!!onSearch}
-                    buttonActions={training?.actions} hideButtonActions={!!solarDamage || showFeatActionControls || showWrathRoll || showTreehealerRoll || showBattlePrayerRoll || showPiercingDoom || showAcidicSpitRoll || showTenthLifeRoll || showDisruptQiRoll || showInscribedBlast || showCoreCannon || showAlterationArray || showNaniteWave || showCorrosiveArray || !!selection && current === 'Whirling Throw' && c.systems.includes('pf2e') && featTakenLevel(selection) <= c.level}
+                    buttonActions={training?.actions} hideButtonActions={!!solarDamage || showFeatActionControls || showWrathRoll || showRevivifyingMutagen || showRegurgitateMutagen || showTreehealerRoll || showBattlePrayerRoll || showPiercingDoom || showAcidicSpitRoll || showTenthLifeRoll || showDisruptQiRoll || showInscribedBlast || showCoreCannon || showAlterationArray || showNaniteWave || showCorrosiveArray || !!selection && current === 'Whirling Throw' && c.systems.includes('pf2e') && featTakenLevel(selection) <= c.level}
                     descriptionNote={selection?.name === 'Elemental Wrath' ? 'House rule: grants Caustic Blast with its normal acid damage; no damage type selection.'
                       : selection?.choice && DOMAIN_FEATS.includes(selection.name)
                         ? domainSpellDescription(c, entries, selection.name, selection.choice)
@@ -1043,6 +1049,12 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                         data: { actions: 'Three Actions', url: 'https://2e.aonsrd.com/actions/242-hug-the-world' } }} />}
                   {showWrathRoll && <DamageRoll name="Wrath of the Hold" actions="Two Actions" toggleResult
                     damage={{ label: 'Damage', dice: 4 + Math.floor((c.level - 8) / 2), sides: 6, type: 'spirit' }} />}
+                  {showRevivifyingMutagen && <DamageRoll name="Revivifying Mutagen" actions="Single Action" toggleResult
+                    damage={{ label: 'Healing', dice: Math.floor(c.level / 2), sides: 6, type: 'HP' }} />}
+                  {showRegurgitateMutagen && <DamageRoll name="Regurgitate Mutagen" actions="Single Action" toggleResult
+                    damage={{ label: 'Damage', dice: Math.floor(c.level / 2), sides: 6, type: 'acid' }} />}
+                  {showNumbingSpice && <DamageRoll name="Numbing Spice Exhalation" actions="Single Action" toggleResult
+                    damage={{ label: 'Damage', dice: Math.floor(c.level / 2), sides: 6, type: 'fire' }} />}
                   {showTreehealerRoll && <TreehealerRoll />}
                   {showBattlePrayerRoll && <BattlePrayerRoll c={c} entries={entries} />}
                   {showPiercingDoom && <DamageRoll name="Piercing Doom" actions="Two Actions" toggleResult

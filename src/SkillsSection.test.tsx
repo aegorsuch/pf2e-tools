@@ -35,6 +35,19 @@ const base: Character = {
   feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
 
+const withoutRankNotes = (html: string) => html.replace(
+  /<button[^>]*aria-label="[^"]+ proficiency note"[^>]*>\*<\/button><span[^>]*>[\s\S]*?<\/span>/g, '',
+)
+
+it('marks automatically granted skill ranks and leaves manually trained skills unmarked', () => {
+  const c: Character = { ...base, skillPicks: ['Athletics'] }
+  const html = renderToStaticMarkup(<SkillsSection c={c} entries={[ranger]} save={() => {}} />)
+  expect(html).toContain('aria-label="Nature proficiency note"')
+  expect(html).toContain('Granted by Ranger class.')
+  expect(html).not.toContain('aria-label="Athletics proficiency note"')
+  expect(html).toMatch(/aria-label="Nature proficiency note"[\s\S]*?<\/span><b>\+3/)
+})
+
 it.each([
   ['Ring of Maniacal Devices', 'Thievery', 2],
   ['Ring of Maniacal Devices (Greater)', 'Thievery', 3],
@@ -185,8 +198,8 @@ it('uses Intelligence for Athletics while Investigator Athletic Strategist is ac
     abilities: { ...base.abilities, str: 12, int: 18 }, skillPicks: ['Athletics'],
     feats: [{ name: 'Athletic Strategist', type: 'Class Feat', level: 1 }] }
   const render = (c: Character) => renderToStaticMarkup(<SkillsSection c={c} entries={[investigator]} save={() => {}} part="skills" />)
-  expect(render(strategist)).toContain('class="skill-name">Athletics <b>+8')
-  expect(render({ ...strategist, deviseAStratagemActive: true })).toContain('class="skill-name">Athletics <b>+11')
+  expect(withoutRankNotes(render(strategist))).toContain('class="skill-name">Athletics <b>+8')
+  expect(withoutRankNotes(render({ ...strategist, deviseAStratagemActive: true }))).toContain('class="skill-name">Athletics <b>+11')
 })
 
 it('shows Tenacious Stance DC bonuses only while wearing armor in the stance', () => {
@@ -634,7 +647,7 @@ it.each([false, true])('shows Eye for Treasure as a conditional Crafting total d
     feats: [{ name: 'Eye for Treasure', type: 'Ancestry Feat', level: 1 }],
     activeFeatEffects: active ? ['Eye for Treasure'] : [] }
   const markup = renderToStaticMarkup(<SkillsSection c={c} entries={[ranger]} save={() => {}} />)
-  expect(markup).toContain('Crafting <b>+5<button')
+  expect(withoutRankNotes(markup)).toContain('Crafting <b>+5<button')
   expect(markup).toContain('aria-label="Eye for Treasure note"')
   expect(markup).toContain('+6 to Recall Knowledge using Crafting (+1 circumstance; circumstance bonuses do not stack).')
   expect(markup).not.toContain('<small>Circumstance</small>+1')
@@ -718,12 +731,12 @@ it('shows Hellknight Preferment at the Intimidation total instead of a separate 
     armors: [{ id: 'armor', name: plate.name, worn: true, potency: 0, resilient: 0, runes: [] }] }
   const render = (character: Character) => renderToStaticMarkup(<SkillsSection c={character} entries={[ranger, plate]} save={() => {}} />)
   const markup = render(c)
-  expect(markup).toContain('Intimidation <b>+12<button')
+  expect(withoutRankNotes(markup)).toContain('Intimidation <b>+12<button')
   expect(markup).toContain('aria-label="Hellknight Preferment note"')
   expect(markup).toContain('+1 circumstance bonus to Intimidation while wearing Hellknight armor.')
   expect(markup).not.toContain('<small>Circumstance</small>+1')
   const notWorn = render({ ...c, armors: [{ ...c.armors![0], worn: false }] })
-  expect(notWorn).toContain('Intimidation <b>+11')
+  expect(withoutRankNotes(notWorn)).toContain('Intimidation <b>+11')
   expect(notWorn).not.toContain('aria-label="Hellknight Preferment note"')
 })
 
@@ -1728,14 +1741,14 @@ it("shows Officer's Medical Training using the better Medicine ability and its r
   const markup = renderToStaticMarkup(<SkillsSection c={c} entries={[background, ranger]} save={() => {}} />)
   expect(markup).toContain('Sailing Lore')
   expect(markup).toContain('You can use Intelligence instead of Wisdom for Medicine checks.')
-  expect(markup).toMatch(/skill-name">Medicine <b>\+7/)
+  expect(withoutRankNotes(markup)).toMatch(/skill-name">Medicine <b>\+7/)
   expect(ranksAt(c, [background, ranger])['Sailing Lore']).toBe(1)
   const choice = renderToStaticMarkup(<FeatChoice c={c} entries={[background, ranger]} save={() => {}} index={0} />)
   expect(choice).not.toContain('replacement skill')
   expect(renderToStaticMarkup(<SkillsSection c={{ ...c, lores: [] }} entries={[background, ranger]} save={() => {}} />))
     .toContain('Sailing Lore')
   const betterWisdom = { ...c, abilities: { ...c.abilities, int: 10, wis: 18 } }
-  expect(renderToStaticMarkup(<SkillsSection c={betterWisdom} entries={[background, ranger]} save={() => {}} />))
+  expect(withoutRankNotes(renderToStaticMarkup(<SkillsSection c={betterWisdom} entries={[background, ranger]} save={() => {}} />)))
     .toMatch(/skill-name">Medicine <b>\+7/)
 })
 
@@ -1756,7 +1769,7 @@ it('shows Round Ears and Earned Glory conditions without applying Impersonate bo
   const markup = renderToStaticMarkup(<SkillsSection c={c} entries={[ranger]} save={() => {}} />)
   expect(markup).toContain('to Impersonate someone who is not aiuvarin (+4 circumstance)')
   expect(markup).toContain('critical failure becomes a failure (Impressive Performance)')
-  expect(markup).toMatch(/skill-name">Deception <b>\+3/)
+  expect(withoutRankNotes(markup)).toMatch(/skill-name">Deception <b>\+3/)
 })
 
 it('shows Ysoki conditional bonuses without applying them to ordinary totals', () => {
@@ -2221,7 +2234,7 @@ it('shows only the highest resistance for each damage type', () => {
   expect(markup).not.toContain('Fire Guard')
 })
 
-it.each([5, 1])('groups radiation-only resistance under general fire resistance %i', value => {
+it.each([5, 3, 1])('groups radiation-only resistance under general fire resistance %i', value => {
   const fire: ContentEntry = { ...ranger, id: 'fire-guard', systems: ['sf2e'], kind: 'feat', name: 'Fire Guard', data: { resistances: `fire=${value}` } }
   const c: Character = { ...base, systems: ['sf2e'], level: 7, feats: [
     { name: fire.name, type: 'Ancestry Feat', level: 1 },
@@ -2230,9 +2243,26 @@ it.each([5, 1])('groups radiation-only resistance under general fire resistance 
   const markup = renderToStaticMarkup(<SkillsSection c={c} entries={[fire]} save={() => {}} part="defense" />)
   expect(markup).toContain(`Fire ${value}<button`)
   expect(markup).not.toContain(', Fire 3<button')
-  expect(markup).toContain('Grants Fire (radiation only) resistance 3.')
+  if (value < 3) expect(markup).toContain('Grants Fire (radiation only) resistance 3.')
+  else expect(markup).not.toContain('Grants Fire (radiation only) resistance 3.')
   expect(markup).toContain('aria-label="Radioactive Resistance note"')
   expect(markup).toContain('Poison 3<button')
+})
+
+it.each([10, 7, 5, 1])('groups radiation-only poison resistance under general poison resistance %i', value => {
+  const poison: ContentEntry = { ...ranger, id: 'poison-guard', systems: ['sf2e'], kind: 'feat',
+    name: 'Poison Guard', data: { resistances: `poison=${value}` } }
+  const c: Character = { ...base, systems: ['sf2e'], level: 7, feats: [
+    { name: poison.name, type: 'Ancestry Feat', level: 1 },
+    { name: 'Radiation Resistant', type: 'Ancestry Feat', level: 1 },
+    { name: 'Radioactive Resistance', type: 'Ancestry Feat', level: 1 },
+  ] }
+  const markup = renderToStaticMarkup(<SkillsSection c={c} entries={[poison]} save={() => {}} part="defense" />)
+  expect(markup).toContain(`Poison ${value}<button`)
+  if (value !== 7) expect(markup).not.toContain(', Poison 7<button')
+  expect(markup).not.toContain(', Poison 3<button')
+  if (value < 7) expect(markup).toContain('Grants Poison (radiation only) resistance 7.')
+  else expect(markup).not.toContain('Grants Poison (radiation only) resistance 7.')
 })
 
 it('keeps Pioneer training fixed, refunds redundant picks, and notes conditional Terrain Expertise on Survival', () => {
@@ -2286,7 +2316,7 @@ it('applies Clever Improviser only to untrained skills while leaving ranks, trai
   ] }
   const markup = renderToStaticMarkup(<SkillsSection c={c} entries={[ranger]} save={() => {}} />)
   expect(markup).toContain('Deception <b>+4</b>')
-  expect(markup).toContain('Nature <b>+7</b>')
+  expect(withoutRankNotes(markup)).toContain('Nature <b>+7</b>')
   expect(markup).not.toContain('your proficiency rank remains untrained')
   expect(renderToStaticMarkup(<SkillsSection c={c} entries={[ranger]} save={() => {}} part="defense" />))
     .toContain('Fortitude +9: show breakdown')
@@ -2307,7 +2337,7 @@ it.each([
     feats: [{ name: source, type: 'Class Feat', level: 4, slot: 'class:4:0' }] }
   const tree = () => SkillsSection({ c, entries: [ranger], save: patch => { c = { ...c, ...patch } } })
   expect(ranksAt(c, [ranger])[skill]).toBe(2)
-  expect(renderToStaticMarkup(tree())).not.toContain(source)
+  expect(renderToStaticMarkup(tree())).toContain(source)
   ;(findButtons(tree()).get(`${skill} Master`)!.onClick as () => void)()
   expect(c.skillIncreases).toEqual({ 7: skill })
   expect(ranksAt(c, [ranger])[skill]).toBe(3)
@@ -2544,7 +2574,7 @@ it('marks Shiny Aid bonuses without adding them to ordinary skill totals', () =>
   const c: Character = { ...base, systems: ['sf2e'], feats: [{ name: 'Shiny', type: 'Ancestry Feat', level: 1 }] }
   const markup = renderToStaticMarkup(<SkillsSection c={c} entries={[ranger]} save={() => {}} />)
   expect(markup).toMatch(/Deception <b>\+0<button[^>]*>\*<\/button><span/)
-  expect(markup).toMatch(/Performance <b>\+3<button[^>]*>\*<\/button><span/)
+  expect(withoutRankNotes(markup)).toMatch(/Performance <b>\+3<button[^>]*>\*<\/button><span/)
   expect(markup).not.toContain('</button> (Shiny)')
   expect(markup).toContain('Deception +3 when using Aid. (Shiny)')
   expect(markup).toContain('Performance +6 when using Aid. (Shiny)')
