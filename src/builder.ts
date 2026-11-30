@@ -459,6 +459,11 @@ export const GRANTED_SLOTS: Record<string, { category: FeatSlotCategory; level: 
 type CharacterFeat = Character['feats'][number]
 const activeFeatNameCache = new WeakMap<CharacterFeat[], Map<number, Map<string, CharacterFeat[]>>>()
 
+export function mutantestMutation(c: Character, mutation: string) {
+  return c.systems.includes('sf2e')
+    && activeFeatsNamed(c, 'Mutantest Goblin').some(feat => feat.choice === mutation)
+}
+
 export const activeFeatsNamed = (c: Character, name: string) => {
   let levels = activeFeatNameCache.get(c.feats)
   if (!levels) activeFeatNameCache.set(c.feats, levels = new Map())
@@ -562,6 +567,8 @@ export function augmentationLimitSources(c: Character) {
   const count = (name: string) => activeFeatsNamed(c, name).length
   const body = ['Augmented Body', 'Transgnomanist', 'Augmented Dedication']
     .flatMap(name => Array.from({ length: count(name) }, () => name))
+  const mutantBody = c.systems.includes('sf2e') && count('Mutantest Goblin') > 0 && count('Mutanter Goblin') > 0
+    && (!getSettings().singleAugmentedBody || body.length === 0)
   const counts = [
     { source: 'Cyborg', value: hasCyborgHeritage(c) ? 4 : 0 },
     { source: 'Augmented Shell', value: 2 * count('Augmented Shell') },
@@ -570,6 +577,7 @@ export function augmentationLimitSources(c: Character) {
     { source: 'Augmented Dedication', value: 2 * count('Augmented Dedication') },
     { source: 'Augmented Perfection', value: 2 * count('Augmented Perfection') },
     ...[...new Set(body)].map(source => ({ source, value: (getSettings().singleAugmentedBody ? body.slice(0, 1) : body).filter(name => name === source).length })),
+    { source: 'Mutantest Goblin (biotech only)', value: Number(mutantBody) },
     { source: 'Adapted Augmentations', value: count('Adapted Augmentations') },
   ]
   return counts.filter(item => item.value > 0).reduce<{ source: string; value: number }[]>((result, item) => {
@@ -597,13 +605,18 @@ export function augmentationExemption(entry: ContentEntry) {
 }
 const augmentationFamily = (name: string) => name.toLowerCase().replace(/\s*\([^)]*\)\s*$/, '')
   .replace(/\s+(?:commercial|commericial|tactical|advanced|superior|elite|major|greater|lesser)$/, '').trim()
-export function canInstallAugmentation(c: Character, entry: ContentEntry, slot: string) {
+export function canInstallAugmentation(c: Character, entry: ContentEntry, slot: string, entries: ContentEntry[] = []) {
   if (entry.kind !== 'item' || entry.deleted || !entry.systems.includes('sf2e')
     || String(entry.data.item_category).toLowerCase() !== 'augmentations') return false
   const family = augmentationFamily(entry.name)
   if ((c.augmentations ?? []).some(item => augmentationFamily(item.name) === family)) return false
   if (augmentationExemption(entry) === 'exempt') return true
-  return (slot === 'standard' || slot === 'apex') && augmentationLimitUsed(c) < augmentationLimit(c)
+  if ((slot !== 'standard' && slot !== 'apex') || augmentationLimitUsed(c) >= augmentationLimit(c)) return false
+  const restricted = augmentationLimitSources(c).some(source => source.source === 'Mutantest Goblin (biotech only)')
+  if (!restricted || augmentationLimitUsed(c) < augmentationLimit(c) - 1) return true
+  const biotech = (candidate?: ContentEntry) => candidate?.traits.some(trait => trait.toLowerCase() === 'biotech')
+  return !!biotech(entry) || (c.augmentations ?? []).some(item => item.slot !== 'exempt'
+    && biotech(entries.find(candidate => candidate.id === item.entryId)))
 }
 export function solarianShield(c: Character): OwnedShield | undefined {
   if (!activeFeatsNamed(c, 'Solar Shield').length) return undefined
@@ -2133,11 +2146,16 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
     ? featsWithTrait(entries, 'ancestry').filter(({ entry }) => entry.name === 'Distant Telepath'
       && entry.systems.includes(c.systems[0]))
     : []
+  const genericExtraLimbFeats = slot.category === 'ancestry'
+    && mutantestMutation({ ...c, level: Math.min(c.level, slot.level) }, 'Extra Limbs')
+    ? featsWithTrait(entries, 'ancestry').filter(({ entry }) => ['All Hands on Deck', 'Double Draw'].includes(entry.name)
+      && entry.systems.includes('sf2e'))
+    : []
   const searchable = slot.category === 'archetype' ? archetypeFeats(entries)
     : slot.category === 'ancestry' && candidateTraits.length === 1
       ? [...new Map([...featsWithTrait(entries, candidateTraits[0])
         .filter(({ entry }) => entry.name !== 'Distant Telepath' || !genericDistantTelepath.length),
-        ...genericDistantTelepath]
+        ...genericDistantTelepath, ...genericExtraLimbFeats]
         .map(item => [item.entry.id, item])).values()]
     : slot.category !== 'bonus' && !classArchetype && candidateTraits.length === 1
       ? featsWithTrait(entries, candidateTraits[0]) : featIndex(entries)
@@ -2145,6 +2163,8 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
     .filter(({ entry: e, traits }) => (!options.name || e.name === options.name)
       && (slot.category === 'bonus' || !!trait && traits.has(trait)
         || slot.category === 'ancestry' && e.name === 'Distant Telepath' && traits.has('ancestry')
+        || slot.category === 'ancestry' && ['All Hands on Deck', 'Double Draw'].includes(e.name)
+          && traits.has('ancestry') && mutantestMutation({ ...c, level: Math.min(c.level, slot.level) }, 'Extra Limbs')
         || ancestryTraits.some((ancestry) => traits.has(ancestry))
         || slot.category === 'archetype' && archetypesOf(e).length > 0
         || !!classArchetypeDedication && !!classArchetype && archetypesOf(e).includes(classArchetype)
@@ -2542,6 +2562,19 @@ function ancestrySkillBefore(c: Character, entries: ContentEntry[], index: numbe
   const feats = c.feats.filter((other, i) => i !== index
     && (featTakenLevel(other) < level || featTakenLevel(other) === level && i < index))
   return ranksAt({ ...c, level, feats }, entries)
+}
+
+export function mutantestSkillChoiceKey(feat: CharacterFeat, index: number) {
+  return `Mutantest Goblin:${feat.slot ?? index}:Chromatophores`
+}
+
+export function mutantestSkillOptions(c: Character, entries: ContentEntry[], index: number) {
+  const feat = c.feats[index]
+  if (!feat || !c.systems.includes('sf2e') || feat.name !== 'Mutantest Goblin'
+    || feat.choice !== 'Chromatophores' || featTakenLevel(feat) > c.level) return []
+  const ranks = ancestrySkillBefore(c, entries, index)
+  const automaticRanks = ancestrySkillBefore({ ...c, skillPicks: [] }, entries, index)
+  return automaticRanks.Stealth ? statDefs(c).filter(stat => stat.kind === 'skill' && !ranks[stat.name]).map(stat => stat.name) : []
 }
 
 export function warmaskAlternateSkills(c: Character, entries: ContentEntry[], index: number) {
@@ -4311,6 +4344,9 @@ export function movementSpeeds(c: Character, entries: ContentEntry[], options: M
     ...(isSpellActive(c, entries, 'Wind Jump') ? [atLandSpeed('Fly', 'Wind Jump')] : []),
     ...(isSpellActive(c, entries, 'Skyfire Wings') ? [{ ...atLandSpeed('Fly', 'Skyfire Wings'), feet: Math.max(20, land) }] : []),
     ...(activeUntamedShiftEffects(c, entries).includes('Wings') ? [fixed('Fly', 30, 'Untamed Shift')] : [])]
+  if (mutantestMutation(c, 'Flight')) movement.push(fixed('Fly', 20, 'Mutantest Goblin'))
+  if (mutantestMutation(c, 'Gills')) movement.push(fixed('Swim', 25, 'Mutantest Goblin'))
+  if (mutantestMutation(c, 'Suckers')) movement.push(fixed('Climb', 20, 'Mutantest Goblin'))
   if (c.systems.includes('sf2e') && c.ancestry === 'Ijtikri') {
     movement.push(fixed('Swim', 10, 'Ijtikri'))
   }
@@ -5791,6 +5827,17 @@ function skillTrainingSkills(c: Character, entries: ContentEntry[]) {
   const skills = new Set(statDefs(c).filter((stat) => stat.kind === 'skill').map((stat) => stat.name))
   const trained = activeFeatsNamed(c, 'Skill Training').flatMap((feat) => feat.choice && skills.has(feat.choice) ? [feat.choice] : [])
   c.feats.forEach((feat, index) => {
+    if (!c.systems.includes('sf2e') || feat.name !== 'Mutantest Goblin'
+      || feat.choice !== 'Chromatophores' || featTakenLevel(feat) > c.level) return
+    const ranks = ancestrySkillBefore(c, entries, index)
+    const automaticRanks = ancestrySkillBefore({ ...c, skillPicks: [] }, entries, index)
+    if (!automaticRanks.Stealth) trained.push('Stealth')
+    else {
+      const choice = c.automaticFeatChoices?.[mutantestSkillChoiceKey(feat, index)]
+      if (choice && skills.has(choice) && !ranks[choice]) trained.push(choice)
+    }
+  })
+  c.feats.forEach((feat, index) => {
     const grant = ancestrySkillGrant(c, entries, feat.name)
     if (!grant || featTakenLevel(feat) > c.level) return
     if (SKILLS_TAB_ANCESTRY_GRANTS.includes(feat.name) && !feat.choice) {
@@ -5910,8 +5957,9 @@ function limitedTelepathy(c: Character, entries: ContentEntry[]) {
   if (!c.systems.includes('sf2e') || c.level < 1 || c.heritage === 'Static Mind Lashunta') return undefined
   const heritages = new Set([c.heritage, ...characterHeritages(c, entries).map(heritage => heritage.name)])
   let telepathy: { feet: number; source: string } | undefined
+  if (mutantestMutation(c, 'Limited Telepathy')) telepathy = { feet: 15, source: 'Mutantest Goblin' }
   if (testSubjectAdaptation(c) === 'Psychic Augmentation') telepathy = { feet: 30, source: 'Test-Subject Ysoki' }
-  if (!telepathy && c.augmentations?.some(augmentation => /^Telepathy Node$/i.test(augmentation.name.trim()))) {
+  if ((!telepathy || telepathy.feet < 30) && c.augmentations?.some(augmentation => /^Telepathy Node$/i.test(augmentation.name.trim()))) {
     telepathy = { feet: 30, source: 'Telepathy Node' }
   }
   for (const heritage of ['Asanan Elf', 'Damai Human', 'Psychic Binnaquid']) {
@@ -5923,7 +5971,7 @@ function limitedTelepathy(c: Character, entries: ContentEntry[]) {
       ? { feet: 120, source: 'Ascendant Psychic Lashunta' } : { feet: 30, source: c.ancestry! }
   }
   for (const feat of ['Super Soul!', "Yaraesa's Antennae"]) {
-    if (!telepathy && activeFeatsNamed(c, feat).length) telepathy = { feet: 30, source: feat }
+    if ((!telepathy || telepathy.feet < 30) && activeFeatsNamed(c, feat).length) telepathy = { feet: 30, source: feat }
   }
   if (activeFeatsNamed(c, 'Eyeswide Detective Dedication').length) {
     telepathy = telepathy ? { feet: telepathy.feet + 30, source: `${telepathy.source}, Eyeswide Detective Dedication` }
@@ -6112,6 +6160,12 @@ export function automaticFeatGrants(c: Character, entries: ContentEntry[]) {
 
 function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
   const grants: { name: string; source: string; level: number; choice?: string; choiceKey?: string; choiceIndex?: number }[] = []
+  for (const feat of c.systems.includes('sf2e') ? activeFeatsNamed(c, 'Mutantest Goblin') : []) {
+    if (feat.choice === 'Chromatophores') grants.push({ name: 'Terrain Stalker', source: 'Mutantest Goblin', level: featTakenLevel(feat) })
+    if (activeFeatsNamed(c, 'Mutanter Goblin').length)
+      grants.push({ name: 'Augmented Body', source: 'Mutantest Goblin', level: Math.max(featTakenLevel(feat),
+        Math.min(...activeFeatsNamed(c, 'Mutanter Goblin').map(featTakenLevel))) })
+  }
   if (c.systems.includes('pf2e') && getSettings().torchGoblinScaldingSpit && isFeatEffectActive(c, 'Torch Goblin')) {
     grants.push({ name: 'Scalding Spit', source: 'Torch Goblin', level: c.level })
   }
@@ -7760,6 +7814,9 @@ function hasShirrenJaws(c: Character, entries: ContentEntry[]) {
 const ijtikriBodySlam: ContentEntry = { ...FIST, id: 'sf2e:ijtikri:body-slam', name: 'Body Slam', systems: ['sf2e'],
   traits: ['Parry', 'Shove', 'Unarmed'], description: 'Ancestral Unarmed Attack grants this body slam unarmed attack.',
   data: { ...FIST.data, damage: '1d6 bludgeoning', url: 'https://2e.aonsrd.com/feats/2331-ancestral-unarmed-attack' } }
+const mutantBioshock: ContentEntry = { ...FIST, id: 'sf2e:goblin:mutant-bioshock', name: 'Bioshock', systems: ['sf2e'],
+  traits: ['Finesse', 'Nonlethal', 'Unarmed'], description: 'Granted by Mutantest Goblin (Bioelectricity).',
+  data: { ...FIST.data, weapon_group: 'Shock', damage: '1d4 electricity' } }
 const lashingLimb: ContentEntry = { ...FIST, id: 'sf2e:ijtikri:lashing-limb', name: 'Lashing Limb', systems: ['sf2e'],
   traits: ['Grapple', 'Unarmed'], description: 'Granted while All-Grabber Stance is active.',
   data: { ...FIST.data, damage: '3d6 bludgeoning', reach: 15, url: 'https://2e.aonsrd.com/feats/1507-all-grabber-stance' } }
@@ -8064,6 +8121,7 @@ export function weaponHeld(c: Character, entries: ContentEntry[], weapon: OwnedW
 export function totalArmHands(c: Character) {
   const additionalArms = activeFeatsNamed(c, 'Additional Arms').length
   return 2 * (1 + Number(testSubjectAdaptation(c) === 'Extra Limbs') + Number(c.systems.includes('sf2e') && c.ancestry === 'Kasatha')
+    + Number(mutantestMutation(c, 'Extra Limbs'))
     + (getSettings().singleAdditionalArms ? Math.min(1, additionalArms) : additionalArms))
 }
 
@@ -8305,7 +8363,7 @@ export function ringCount(c: Character, entries: ContentEntry[]) {
 }
 
 export function totalHandCapacity(c: Character) {
-  const arms = totalArmHands(c)
+  const arms = totalArmHands(c) - 2 * Number(mutantestMutation(c, 'Extra Limbs'))
   const tail = activeFeatsNamed(c, 'Prehensile Tail').length > 0
     || c.systems.includes('sf2e') && c.ancestry === 'Vesk' && c.heritage === 'Horizon Seeker Vesk'
   const limb = activeFeatsNamed(c, 'Prehensile Limbs').length > 0
@@ -8573,6 +8631,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
     ? [ysokiJaws[c.heritage === 'Fierce Ysoki' ? 1 : 0]] : []
   const shirrenAttacks = hasShirrenJaws(c, entries) ? [shirrenJaws] : []
   const goblinAttacks = hasGoblinJaws(c, entries) ? [goblinJaws] : []
+  const mutantAttacks = mutantestMutation(c, 'Bioelectricity') ? [mutantBioshock] : []
   const ijtikriAttacks = hasIjtikriBodySlam(c, entries) ? [ijtikriBodySlam] : []
   const lashingAttacks = c.systems.includes('sf2e') && activeStance(c, entries)?.name === 'All-Grabber Stance' ? [lashingLimb] : []
   const naniteAttacks = hasNaniteAttack(c) ? [naniteAttack] : []
@@ -8601,6 +8660,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
     && (!ysokiJaws.some(entry => entry.id === weapon.id) || nativeJaws.some(entry => entry.id === weapon.id))
     && (weapon.id !== shirrenJaws.id || shirrenAttacks.length > 0)
     && (weapon.id !== goblinJaws.id || goblinAttacks.length > 0)
+    && (weapon.id !== mutantBioshock.id || mutantAttacks.length > 0)
     && (weapon.id !== ijtikriBodySlam.id || ijtikriAttacks.length > 0)
     && (weapon.id !== lashingLimb.id || lashingAttacks.length > 0)
     && (weapon.id !== naniteAttack.id || naniteAttacks.length > 0)
@@ -8617,7 +8677,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
       || [...selectedAttacks, ...untamedAttacks].some((entry) => entry.name === weapon.name)))
     .map((weapon) => weapon.id === 'sf2e:pahtra:claw' && weapon.name !== 'Claws' ? { ...weapon, name: 'Claws' }
       : weapon.id === GAUNTLET.id && gauntlet && weapon.name !== gauntlet.name ? { ...weapon, name: gauntlet.name } : weapon)
-  for (const entry of [...(ironFists ? [IRON_FIST] : []), ...(tusks ? [ORC_TUSKS] : []), ...iruxiAttacks, ...automatonAttacks, ...fadrimAttacks, ...energyBlasts, ...skyfireWings, ...fireTalons, ...stanceSpellAttacks, ...nephilimSelected, ...tenguBite, ...nativeJaws, ...shirrenAttacks, ...goblinAttacks, ...ijtikriAttacks, ...lashingAttacks, ...naniteAttacks, ...brutalAttacks, ...predatoryAttacks, ...witchSelected, ...venomousJaws,
+  for (const entry of [...(ironFists ? [IRON_FIST] : []), ...(tusks ? [ORC_TUSKS] : []), ...iruxiAttacks, ...automatonAttacks, ...fadrimAttacks, ...energyBlasts, ...skyfireWings, ...fireTalons, ...stanceSpellAttacks, ...nephilimSelected, ...tenguBite, ...nativeJaws, ...shirrenAttacks, ...goblinAttacks, ...mutantAttacks, ...ijtikriAttacks, ...lashingAttacks, ...naniteAttacks, ...brutalAttacks, ...predatoryAttacks, ...witchSelected, ...venomousJaws,
     ...(haftStriker ? [HAFT_STRIKER_WEAPON] : []), ...(oversizedThrow ? [OVERSIZED_THROW] : []),
     ...selectedAttacks, ...untamedAttacks, ...cairnAttacks, ...sparkAttacks, ...bestialAttacks, ...(gauntlet ? [{ id: GAUNTLET.id, name: gauntlet.name }] : [])]) {
     if (!available.some((weapon) => entry.id === goblinJaws.id || entry.id === shirrenJaws.id || iruxiAttackIds.has(entry.id) || witchAttackIds.has(entry.id) || pahtraAttacks.some(attack => attack.id === entry.id)
@@ -9045,7 +9105,7 @@ export function activeUntamedShiftEffects(c: Character, entries: ContentEntry[])
 }
 
 export const isAutomaticUnarmed = (name: string) => [FIST.name, IRON_FIST.name, CAIRN_FIST.name, SPARK_FIST.name, ORC_TUSKS.name, ANIMAL_FEATURE_CLAWS.name, ANIMAL_FEATURE_JAWS.name, UNTAMED_CLAWS.name, UNTAMED_JAWS.name].includes(name)
-  || bestialWeapons.some(entry => entry.name === name) || [...graftAttacks, ...ysokiJaws, shirrenJaws, goblinJaws, ijtikriBodySlam, naniteAttack, ...veskAttacks, ...pahtraAttacks.filter(entry => entry.id !== 'sf2e:pahtra:claw'), ...witchAttacks, ...nephilimAttacks, venomousVeskJaws].some(entry => entry.name === name)
+  || bestialWeapons.some(entry => entry.name === name) || [...graftAttacks, ...ysokiJaws, shirrenJaws, goblinJaws, mutantBioshock, ijtikriBodySlam, naniteAttack, ...veskAttacks, ...pahtraAttacks.filter(entry => entry.id !== 'sf2e:pahtra:claw'), ...witchAttacks, ...nephilimAttacks, venomousVeskJaws].some(entry => entry.name === name)
 export const FINESSE_SCIMITAR = { id: 'finesse-scimitar', name: 'Finesse Scimitar', base: 'Dogslicer', counts: 'Scimitar' } as const
 function finesseScimitarEntry(entries: ContentEntry[]): ContentEntry | undefined {
   const base = byName(entries, 'weapon', FINESSE_SCIMITAR.base)
@@ -9141,7 +9201,7 @@ function resolveWeaponEntry(entries: ContentEntry[], name: string, id?: string) 
   if (id === 'sf2e:solarian:twin-weapon' || name === 'Twin Solar Weapon') return solarianWeaponEntry(true)
   if (id === naniteAttack.id || !id && name === naniteAttack.name) return naniteAttack
   if (id === lashingLimb.id || !id && name === lashingLimb.name) return lashingLimb
-  const jaws = [...graftAttacks, ...ysokiJaws, shirrenJaws, goblinJaws, ijtikriBodySlam, ...veskAttacks, ...pahtraAttacks, ...witchAttacks, ...nephilimAttacks, venomousVeskJaws].find(entry => id ? entry.id === id : entry.name === name)
+  const jaws = [...graftAttacks, ...ysokiJaws, shirrenJaws, goblinJaws, mutantBioshock, ijtikriBodySlam, ...veskAttacks, ...pahtraAttacks, ...witchAttacks, ...nephilimAttacks, venomousVeskJaws].find(entry => id ? entry.id === id : entry.name === name)
   if (jaws) return jaws
   const bestial = id ? bestialWeapon(id) : bestialWeapons.find(entry => entry.name === name)
   if (bestial) return bestial

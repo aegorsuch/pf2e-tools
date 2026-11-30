@@ -1,29 +1,45 @@
 import { abilityMod, activeFeatsNamed, byName, weaponAttack } from './builder'
 import type { Character, ContentEntry, OwnedWeapon } from './types'
 
-const GRADES = ['Lesser', 'Moderate', 'Greater', 'Major'] as const
+const DAMAGE_TYPES = 'acid|bleed|bludgeoning|cold|electricity|fire|force|mental|piercing|poison|slashing|sonic|spirit|vitality|void|positive|negative'
+
+function bombRules(entry: ContentEntry) {
+  const paragraphs = entry.description.split(/\n\s*\n/).map(part => part.trim()).filter(Boolean)
+  const separator = paragraphs.indexOf('---')
+  const general = separator >= 0 ? paragraphs[separator + 1] ?? '' : entry.description
+  const variant = paragraphs.findIndex((part, index) => index > separator && part.toLowerCase() === entry.name.toLowerCase())
+  const variantSeparator = variant >= 0 ? paragraphs.indexOf('---', variant) : -1
+  return { general, variant: variantSeparator >= 0 ? paragraphs[variantSeparator + 1] ?? '' : general }
+}
 
 export function alchemicalBombAttacks(c: Character, entries: ContentEntry[]) {
   if (!c.systems.includes('pf2e')) return []
   return c.equipment.flatMap((item, index) => {
     if (item.qty <= 0) return []
-    const match = /^(Alchemist's Fire|Ghost Charge) \((Lesser|Moderate|Greater|Major)\)$/i.exec(item.name)
-    if (!match) return []
     const itemEntry = byName(entries, 'item', item.name)
     if (!itemEntry || itemEntry.deleted || !itemEntry.systems.includes('pf2e')
       || !itemEntry.traits.some(trait => /^bomb$/i.test(trait))) return []
-    const grade = GRADES.findIndex(value => value.toLowerCase() === match[2].toLowerCase())
-    const dice = grade + 1
-    const fire = match[1].toLowerCase() === "alchemist's fire"
-    const type = fire ? 'fire' : 'vitality'
+    const { general, variant } = bombRules(itemEntry)
+    const damagePattern = new RegExp(`\\b(?:bomb deals?|flask filled with corrosive acid deals|target takes|creature hit with the orb takes)\\s+(\\d+(?:d\\d+)?)\\s+(?:nonlethal\\s+)?(${DAMAGE_TYPES})\\s+damage\\b`, 'i')
+    const persistentPattern = new RegExp(`\\b(\\d+(?:d\\d+)?)\\s+persistent\\s+(${DAMAGE_TYPES})\\s+damage\\b`, 'i')
+    const splashPattern = new RegExp(`\\b(\\d+)\\s+(?:nonlethal\\s+)?(${DAMAGE_TYPES})\\s+splash\\s+damage\\b`, 'i')
+    const direct = damagePattern.exec(variant) ?? (variant !== general ? damagePattern.exec(general) : null)
+    const persistent = persistentPattern.exec(variant) ?? (variant !== general ? persistentPattern.exec(general) : null)
+    const splashDamage = splashPattern.exec(variant) ?? (variant !== general ? splashPattern.exec(general) : null)
+    const bonus = Number(/\+(\d+)\s+item bonus to attack rolls/i.exec(variant)?.[1] ?? 0)
+    const range = Number(/range increment of (\d+) feet/i.exec(general)?.[1] ?? 20)
+    const damage = direct ? `${direct[1]} ${direct[2].toLowerCase()}` : undefined
     const weaponEntry: ContentEntry = { ...itemEntry, id: `bomb:${itemEntry.id}`, kind: 'weapon',
       data: { ...itemEntry.data, weapon_category: 'Martial', weapon_group: 'Bomb', weapon_type: 'Ranged',
-        damage: `${dice}d8 ${type}`, range: 20, hands: 1, alchemical_bomb: true } }
-    const weapon: OwnedWeapon = { id: `bomb:${index}`, name: item.name, potency: grade, striking: 0, runes: [] }
-    const attack = weaponAttack(c, [weaponEntry, ...entries], weapon)
-    const calculated = activeFeatsNamed(c, 'Calculated Splash').length > 0
-    const splash = calculated ? Math.max(dice, abilityMod(c.abilities.int), 0) : dice
-    return [{ id: weapon.id, item: itemEntry, attack, damage: `${dice}d8 ${type}`, splash, type,
-      persistent: fire ? dice : undefined, enfeebled: fire ? undefined : grade >= 2 ? 2 : 1, calculated }]
+        damage: damage ?? '', range, hands: 1, alchemical_bomb: true } }
+    const weapon: OwnedWeapon = { id: `bomb:${index}`, name: item.name, potency: bonus, striking: 0, runes: [] }
+    const calculated = !!splashDamage && activeFeatsNamed(c, 'Calculated Splash').length > 0
+    const splash = splashDamage ? Math.max(Number(splashDamage[1]), calculated ? abilityMod(c.abilities.int) : 0) : undefined
+    const areaOnly = /\bthrown up to \d+ feet\b/i.test(general) && /\b(?:burst|emanation)\b/i.test(general)
+      && /\b(?:all|each) creatures?\b/i.test(general)
+    return [{ id: weapon.id, item: itemEntry, attack: areaOnly ? undefined : weaponAttack(c, [weaponEntry, ...entries], weapon),
+      damage, splash, type: splashDamage?.[2].toLowerCase(),
+      persistent: persistent ? `${persistent[1]} ${persistent[2].toLowerCase()}` : undefined,
+      calculated, general, variant, range, areaOnly }]
   })
 }

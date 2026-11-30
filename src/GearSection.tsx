@@ -152,6 +152,13 @@ function WeaponAttackBonuses({ attack, label }: { attack: ReturnType<typeof weap
   </>
 }
 
+function BombDamage({ name, damage, persistent = false }: { name: string; damage: string; persistent?: boolean }) {
+  const dice = /^(\d+)d(\d+)\s+([a-z]+)$/i.exec(damage)
+  if (!dice) return <>{damage.replace(' ', persistent ? ' persistent ' : ' ')}</>
+  return <DamageRoll name={name} toggleResult damage={{ label: persistent ? 'Persistent damage' : 'Damage',
+    dice: Number(dice[1]), sides: Number(dice[2]), type: dice[3] }} />
+}
+
 function AttackUpgrades({ attack }: { attack: ReturnType<typeof weaponAttack> }) {
   if (!attack.upgrades.length) return null
   return <div className="gear-runes">{[...attack.upgrades].sort((a, b) => a.name.localeCompare(b.name)).map(upgrade =>
@@ -205,7 +212,7 @@ export function Augmentations({ c, entries, save }: SectionProps) {
   const apexInstalled = installedApexAugmentations(c)
   const apexActive = activeApexAugmentation(c)
   const isApex = (entry: ContentEntry) => !!APEX_AUGMENTATIONS[entry.name] || entry.traits.some(trait => trait.toLowerCase() === 'apex')
-  const installable = options.filter(entry => canInstallAugmentation(c, entry, 'standard'))
+  const installable = options.filter(entry => canInstallAugmentation(c, entry, 'standard', entries))
   const traits = [...new Map(installable.flatMap(entry => entry.traits.map(value => [value.trim().toLowerCase(), value.trim()] as const))
     .filter(([key]) => key)).entries()].sort((a, b) => a[1].localeCompare(b[1]))
   const shownOptions = installable.filter(entry => (!apexOnly || isApex(entry))
@@ -1362,6 +1369,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           ? Math.max(0, Math.min(capacity, typeof savedLoaded === 'number' && Number.isInteger(savedLoaded) ? savedLoaded : capacity))
           : 0
         const enhanced = effectiveWeapon(c, entries, w)
+        const materialGranted = !!enhanced.material && effectiveWeapon(c, entries, { ...w, material: undefined }).material === enhanced.material
         const runeCapacity = hasWeaponRuneCapacity(c, w, a.entry)
         const alloy = alloyedAttackMaterial(c, entries, enhanced)
         const alloyMaterial = alloy && <div className="gear-runes"><span>Material</span>
@@ -1381,7 +1389,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             : enhanced.name === CLAN_DAGGER_DEXTERITY.name ? CLAN_DAGGER.name
               : baseGradeName ?? specificMagicItemName(a.entry, combinationName(entries, enhanced.name).replace(/ \(Animal Feature\)$/, ''), true)
         const grantedName = a.entry?.id.startsWith('sf2e:vesk:')
-          ? plainName.replace(/\bVesk\b\s*/i, '').replace(/^Claw$/i, 'Claws') : plainName
+          ? plainName.replace(/\bVesk\b\s*/i, '').replace(/^Claw$/i, 'Claws')
+          : a.entry?.id.startsWith('pf2e:graft:') ? plainName.replace(/ \([^()]+\)$/, '') : plainName
         const shieldSource = shieldAttachmentSource(c, w)
         const scaleRunes = scaleOfIgroonWeaponRunes(c, shieldSource, w).map(rune =>
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
@@ -1594,6 +1603,17 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               disabled={form !== activeCombinationForm && !canUseCombinationForm(form)}>{form}</option>)}
           </select>
         </label>
+        const equippedControl = !fixedEquipped && <label onClick={event => event.stopPropagation()} title={legacyPouchWeapon
+          ? 'Retrieve this weapon from your cheek pouch first.' : cannotEquip
+          ? hands === undefined || unknownHands ? 'Weapon hands unavailable; sync weapon content or unequip the unknown weapon.' : undefined
+          : undefined}>
+          <input type="checkbox" aria-label={`Equipped ${displayName}`} checked={equipped}
+            disabled={cannotEquip}
+            onChange={event => {
+              if (event.target.checked && cannotEquip) return
+              update(w.id, { stowed: !event.target.checked, ...(event.target.checked ? { cheekStored: false, cheekHolstered: false } : {}) })
+            }} /> Equipped
+        </label>
         const equipControls = <>
             {namedSource === 'Briar' && <label>Sharpness Points{' '}
               <input aria-label="Briar Sharpness Points" type="number" min={0} max={BRIAR_MAX_SHARPNESS} step={1} value={briarSharpnessPoints(w.briarSharpness)}
@@ -1644,17 +1664,6 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                   </option>)}
                 </select>
               </label>)}
-            {!fixedEquipped && <label title={legacyPouchWeapon
-              ? 'Retrieve this weapon from your cheek pouch first.' : cannotEquip
-              ? hands === undefined || unknownHands ? 'Weapon hands unavailable; sync weapon content or unequip the unknown weapon.' : undefined
-              : undefined}>
-              <input type="checkbox" aria-label={`Equipped ${displayName}`} checked={equipped}
-                disabled={cannotEquip}
-                onChange={event => {
-                  if (event.target.checked && cannotEquip) return
-                  update(w.id, { stowed: !event.target.checked, ...(event.target.checked ? { cheekStored: false, cheekHolstered: false } : {}) })
-                }} /> Equipped
-            </label>}
             {!linkedSource && !shieldSource && hands !== 0 && a.entry && weaponCanUseTwoHands(a.entry) && <label>Hands{' '}
               <select aria-label={`Hands: ${displayName}`} value={hands ?? 1}
                 onChange={event => {
@@ -1706,7 +1715,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           <div className="weapon-offense-header">
             <strong><EntryDescription name={annotatedName} entry={witchAttackEntry(c, entries, w.id, a.entry)}
               buttonSuffix={weaponEquipped(c, entries, w) && hasInvestedTrait(c, a.entry) ? ' (Invested)' : undefined} className="equipment-name" /></strong>
-            {combinationControl}
+            {combinationControl}{equippedControl}
             {w.id === OVERSIZED_THROW.id ? oversizedAction : a.entry?.id === OFFENSIVE_DEFENSE_WEAPON_ID && <> <ActionIcon entry={a.entry} /></>}
             {c.hardpointWeaponId === w.id && hardpointWeaponEligible(c, entries, w) && weaponHeld(c, entries, w)
               && <SourceNote inlineSource={false} source="Hardpoint" note="Integrated weapon: cannot be disarmed, dropped, or stolen until stowed." />}
@@ -1744,7 +1753,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             save({ collapsedWeaponIds: event.currentTarget.open ? collapsed.filter(id => id !== w.id) : [...collapsed, w.id] })
           }}>
             <summary><strong><EntryDescription name={annotatedName} entry={witchAttackEntry(c, entries, w.id, a.entry)}
-              buttonSuffix={weaponEquipped(c, entries, w) && hasInvestedTrait(c, a.entry) ? ' (Invested)' : undefined} className="equipment-name" /></strong>{combinationControl}{oversizedAction}
+              buttonSuffix={weaponEquipped(c, entries, w) && hasInvestedTrait(c, a.entry) ? ' (Invested)' : undefined} className="equipment-name" /></strong>{combinationControl}{equippedControl}{oversizedAction}
               {attackSummaries.length > 1 ? <div className="weapon-form-summaries">
                 {attackSummaries.map(summary => <div key={summary.form ?? 'weapon'}>
                   <small>{attackLine(summary)}</small>
@@ -1843,8 +1852,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 && <SourceNote source={pristineSource} note={pristineNote} />}</span>
                 <Material name={enhanced.material} entries={entries} equipment={plate ? 'Armor' : 'Weapon'}
                   source={plate ? `Inherited from ${plate.name}` : giantWeapon ? 'Granted by Giant Instinct' : innovation ? 'Granted by Weapon Innovation' : livingWeapon ? 'Granted by Living Weapon'
-                    : builtIn?.material === enhanced.material ? `Built into ${namedSource}` : 'Granted by Verdant Weapon'}
-                  onRemove={livingWeapon || plate || innovation || giantWeapon || w.verdantWeapon && canUseVerdantWeapon || builtIn?.material === enhanced.material ? undefined : () =>
+                    : builtIn?.material === enhanced.material ? `Built into ${namedSource}` : materialGranted ? `Granted by ${w.name}` : 'Granted by Verdant Weapon'}
+                  onRemove={materialGranted || livingWeapon || plate || innovation || giantWeapon || w.verdantWeapon && canUseVerdantWeapon || builtIn?.material === enhanced.material ? undefined : () =>
                     update(w.id, { material: undefined, ...(upgradeWeapon ? {} : { runes: w.runes.slice(0, maxPropertyRunes(enhanced.potency, undefined, runeCapacity)) }) })} />
               </div> : plate ? <small>Material: Standard (from {plate.name})</small> : a.entry?.systems.includes('sf2e') || /^spraysling$/i.test(w.name) ? null : <span>Material{' '}
                 <SearchableSelect aria-label="Weapon material" value="" onChange={(e) => {
@@ -1913,12 +1922,13 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         .sort((x, y) => (displayNames.get(String(x?.key)) ?? '').localeCompare(displayNames.get(String(y?.key)) ?? ''))}
       {displayOnly && alchemicalBombAttacks(c, entries).map(bomb => <div key={bomb.id} className="gear-card">
         <div className="weapon-offense-header"><strong><EntryDescription name={bomb.item.name} entry={bomb.item} className="equipment-name" /></strong></div>
-        <small>Ranged (20 feet): Attack <WeaponAttackBonuses label={`${bomb.item.name} attack`} attack={bomb.attack} />,
-          {' '}Damage {bomb.damage}, {bomb.splash} {bomb.type} splash
+        <small>{bomb.attack && <>Ranged ({bomb.range} feet): Attack <WeaponAttackBonuses label={`${bomb.item.name} attack`} attack={bomb.attack} /></>}
+          {bomb.damage && <>{bomb.attack && ', '}{/^\d+d\d+/i.test(bomb.damage) ? '' : 'Damage '}
+            <BombDamage name={bomb.item.name} damage={bomb.damage} /></>}
+          {bomb.splash !== undefined && <>{bomb.attack || bomb.damage ? ', ' : ''}{bomb.splash} {bomb.type} splash</>}
           {bomb.calculated && <SourceNote source="Calculated Splash" note="Uses the higher of the normal splash damage and your Intelligence modifier." />}
-          {bomb.persistent !== undefined && `, ${bomb.persistent} persistent fire`}
-          {bomb.enfeebled !== undefined && <SourceNote source="Ghost Charge"
-            note={`Only harms undead and creatures with void healing. A primary target that takes damage becomes enfeebled ${bomb.enfeebled} until the start of your next turn.`} />}
+          {bomb.persistent && <>, <BombDamage name={bomb.item.name} damage={bomb.persistent} persistent /></>}
+          <SourceNote source={bomb.item.name} note={[bomb.general, bomb.variant !== bomb.general ? bomb.variant : ''].filter(Boolean).join(' ')} />
         </small>
       </div>)}
     </div>

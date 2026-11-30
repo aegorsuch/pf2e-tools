@@ -305,10 +305,10 @@ function ancestryFeatureRows(entry: ContentEntry | undefined) {
     ['Speed', typeof speed === 'number' || (typeof speed === 'string' && /^\d+$/.test(speed.trim()))
       ? `${speed} feet` : typeof speed === 'string' ? speed : undefined],
     ['Traits', entry.traits.join(', ')],
-    ['Vision', entry.data.vision],
+    ['Senses', entry.data.vision],
   ]
   return facts.flatMap(([name, value]) => (typeof value === 'string' || typeof value === 'number') && String(value).trim()
-    ? [{ key: name, name, level: 1, control: <EntryDescription name={`${name} ${value}`}
+    ? [{ key: name, name, level: 1, control: <EntryDescription name={`${name}: ${value}`}
       entry={{ ...entry, name, description: String(value), data: {} }} className="feat-name" /> }]
     : [])
 }

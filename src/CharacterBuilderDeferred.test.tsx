@@ -590,16 +590,16 @@ it('shows ancestry features and feats together when ancestry opens', async () =>
     expect(section.textContent).toContain('Heritage description')
     expect([...section.querySelectorAll('summary')].some(summary => summary.textContent?.includes('Ancestry Feats'))).toBe(false)
     const rows = [...section.querySelectorAll('.feat-slot-list > li.feat-slot-row')].map(row => row.textContent ?? '')
-    for (const text of ['Attribute Boosts Strength, Free', 'Hit Points 8', 'Languages Common, Utopian',
-      'Natural Ambition', 'Size Medium, Small', 'Speed 25 feet', 'Traits Automaton, Construct', 'Vision Darkvision']) {
+    for (const text of ['Attribute Boosts: Strength, Free', 'Hit Points: 8', 'Languages: Common, Utopian',
+      'Natural Ambition', 'Size: Medium, Small', 'Speed: 25 feet', 'Traits: Automaton, Construct', 'Senses: Darkvision']) {
       expect(rows.some(row => row.includes(text))).toBe(true)
     }
-    for (const name of ['Hit Points 8', 'Languages Common, Utopian', 'Size Medium, Small', 'Speed 25 feet']) {
+    for (const name of ['Hit Points: 8', 'Languages: Common, Utopian', 'Size: Medium, Small', 'Speed: 25 feet']) {
       const row = [...section.querySelectorAll('.feat-slot-row')].find(item => item.textContent?.includes(name))!
       expect(row.querySelector('button.feat-name')?.textContent).toBe(name)
       expect(row.querySelector('[aria-label^="Remove"]')).toBeNull()
     }
-    const ordered = ['Hit Points', 'Languages', 'Natural Ambition', 'Size', 'Speed', 'Traits', 'Vision']
+    const ordered = ['Hit Points', 'Languages', 'Natural Ambition', 'Senses', 'Size', 'Speed', 'Traits']
       .map(text => rows.findIndex(row => row.includes(text)))
     expect(ordered).toEqual([...ordered].sort((a, b) => a - b))
 

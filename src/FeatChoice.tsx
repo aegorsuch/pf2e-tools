@@ -1,6 +1,6 @@
 import { adoptedAncestryText, hasWardenChoice, isCompanionAdvancement, isCompanionSpecialization, wardenSpellOptions } from './featChoices'
 import { CANNY_STATS, activeFeatsNamed, cannyAcumenOptions, availableOrders, clanLoreLabel, combinationName, dailyLongevityRanks, enhancedSensesChoice, featChoiceOptions, featSkillChoiceLabel, featTakenLevel, knownSpellNames, nephilimLineageLore, orderMagicOptions, ranksAt, statDefs, subclassOptions, subclassSkillChoice, terrainExpertiseOptions, unconventionalWeaponChoice, weaponEntry } from './builder'
-import { MONK_PATHS, automaticFeatGrants, monkPathOptions } from './builder'
+import { MONK_PATHS, automaticFeatGrants, monkPathOptions, mutantestSkillChoiceKey, mutantestSkillOptions } from './builder'
 import type { SectionProps } from './builder'
 import { DOMAIN_FEATS, QI_SPELL_FEATS, automaticFeatChoiceKey, coreAttunementOptions, featSpellOptions } from './featSpells'
 import { featRarity } from './featAccess'
@@ -196,6 +196,21 @@ export function AutomaticFeatChoice({ c, entries, save, name, source, choice, ch
 export function FeatChoice({ c, entries, save, index }: SectionProps & { index: number }) {
   const feat = c.feats[index]
   if (!feat) return null
+  if (feat.name === 'Mutantest Goblin' && feat.choice === 'Chromatophores') {
+    const options = mutantestSkillOptions(c, entries, index)
+    if (!options.length) return null
+    const key = mutantestSkillChoiceKey(feat, index)
+    const choice = c.automaticFeatChoices?.[key] ?? ''
+    return <SearchableSelect label="Skill" aria-label="Mutantest Goblin skill" value={choice} onChange={event => {
+      const value = event.target.value
+      if (value && !options.includes(value)) return
+      save({ automaticFeatChoices: { ...c.automaticFeatChoices, [key]: value } })
+    }}>
+      <option value="">Choose skill</option>
+      {choice && !options.includes(choice) && <option value={choice} disabled>{choice} (unavailable)</option>}
+      {options.map(skill => <option key={skill} value={skill}>{skill}</option>)}
+    </SearchableSelect>
+  }
   if (feat.name === "Trickster's Ace" && c.className === 'Investigator' && c.systems.includes('pf2e')) return null
   if (feat.name === 'Bloodrager Dedication' && feat.slot === 'class:2:0') {
     const options = featChoiceOptions(feat.name, c, entries, feat.slot, index) ?? []

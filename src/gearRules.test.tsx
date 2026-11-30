@@ -66,6 +66,7 @@ it('scales both explosive dogslicer modes and Swordsgoblin proficiency', () => {
     expect(effectiveWeapon(c, entries, w)).toMatchObject({
       material: 'Orichalcum', runes: ['Flaming (Greater)', 'Ashen (Greater)', 'Grievous', 'Impossible'],
     })
+
     expect(weaponAttack(c, entries, w).rank).toBe(4)
     expect(weaponAttack({ ...c, level: 4 }, entries, w).rank).not.toBe(4)
   }
@@ -73,6 +74,25 @@ it('scales both explosive dogslicer modes and Swordsgoblin proficiency', () => {
   expect(effectiveWeapon({ ...c, level: 10 }, entries, owned).runes).toEqual(['Flaming', 'Ashen', 'Grievous'])
   expect(homebrewCharacterOptions(entries).find(entry => entry.name === 'Swordsgoblin'))
     .toMatchObject({ level: 5, traits: ['Goblin'] })
+  const markup = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [owned] }} entries={entries} save={() => {}} />)
+  expect(markup).not.toContain('aria-label="Remove Orichalcum material"')
+})
+
+it('restricts Mutantest Goblin bonus augmentation capacity to biotech', () => {
+  const c: Character = { ...base, systems: ['sf2e'], level: 9, feats: [
+    { name: 'Mutanter Goblin', type: 'Ancestry Feat', level: 5 },
+    { name: 'Mutantest Goblin', type: 'Ancestry Feat', level: 9, choice: 'Flight' },
+  ], augmentations: Array.from({ length: 4 }, (_, i) => ({
+    id: `i${i}`, entryId: `i${i}`, name: `Implant ${i}`, slot: 'standard',
+  })) }
+  const implant: ContentEntry = { id: 'new', name: 'New Implant', kind: 'item', systems: ['sf2e'],
+    source: 'official', level: 1, traits: [], description: '', data: { item_category: 'Augmentations' }, effects: [], updatedAt: 0 }
+  expect(augmentationLimit(c)).toBe(5)
+  expect(canInstallAugmentation(c, implant, 'standard')).toBe(false)
+  expect(canInstallAugmentation(c, { ...implant, traits: ['Biotech'] }, 'standard')).toBe(true)
+  const priorBiotech = { ...implant, id: 'i0', name: 'Implant 0', traits: ['Biotech'] }
+  expect(canInstallAugmentation(c, implant, 'standard', [priorBiotech])).toBe(true)
+  expect(augmentationLimit({ ...c, level: 8 })).toBe(4)
 })
 
 it.each([
@@ -95,6 +115,9 @@ it.each([
   const extra = weaponAttack(c, entries, attack).additionalDamage.find(item => item.source === 'Bleeding Canines')
   if (name === 'Bleeding Canines') expect(extra).toEqual(expect.objectContaining({ value: '1 persistent bleed (critical hit)' }))
   else expect(extra).toBeUndefined()
+  const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} displayOnly />)
+  expect(markup).not.toContain(`>${attack.name}</button>`)
+  expect(markup).toContain(name.includes('Claws') ? '>Claw</button>' : '>Jaws</button>')
 })
 
 it.each([
@@ -2192,6 +2215,7 @@ it('shows both combination forms with shared runes, modifications, and active fo
   expect(html).toMatch(/Melee: Attack[\s\S]*?>Sweep<\/button>[\s\S]*?Ranged \(120 feet\): Attack[\s\S]*?>Deadly d8<\/button>/)
   const summary = html.split('<details class="gear-card" aria-label="Hammer Gun"')[1]?.match(/<summary>([\s\S]*?)<\/summary>/)?.[1] ?? ''
   expect(summary).toContain('aria-label="Combination form: Hammer Gun"')
+  expect(summary).toContain('aria-label="Equipped Hammer Gun"')
   expect(summary).not.toContain('Impossible')
   const offense = renderToStaticMarkup(<WeaponList c={{ ...character, weapons: [weapon] }} entries={entries} save={() => {}} displayOnly />)
   expect(offense).toContain('>Impossible</button>')

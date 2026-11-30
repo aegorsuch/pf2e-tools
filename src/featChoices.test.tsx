@@ -11,12 +11,13 @@ import { LanguagesSection } from './LanguagesSection'
 import { SpellsSection } from './SpellsSection'
 import { canSelectWardenFeat, compareFeatSelections, featDisplayName, grantedWardenSpells, selectedFeatEntry, spellWardenLabel, wardenSpellOptions } from './featChoices'
 import { featSelectionLevel, featSelectionPrerequisiteChecker, plannedSlots, activeFeatsNamed, classSpellSlots, eligibleFeats, focusSpells, languageAllowance, migrateAncestralLinguistics, wizardArchetypeSpellbookChoices } from './builder'
-import { classSpellcasting, deitySanctification, featChoiceOptions, movementSpeeds, ranksAt, researchedSpellResistanceChoices, resistances, senses, weaponAttack } from './builder'
+import { automaticFeatGrants, classSpellcasting, deitySanctification, featChoiceOptions, movementSpeeds, mutantestSkillChoiceKey, mutantestSkillOptions, ownedWeapons, ranksAt, researchedSpellResistanceChoices, resistances, senses, totalArmHands, totalHandCapacity, weaponAttack } from './builder'
 import { grantedFeatSpells, unresolvedFeatSpells } from './featSpells'
 import type { Character, ContentEntry } from './types'
 import { getSettings, updateSettings } from './settings'
 import { PILOTING_INTERFACES } from './supplemental'
 import { characterHeritages } from './heritages'
+import sf2eSnapshot from '../public/data/aon-sf2e.json?raw'
 
 const spell = (name: string, tier: string): ContentEntry => ({
   id: name, systems: ['pf2e'], kind: 'spell', source: 'official', name, level: tier === 'Initiate' ? 1 : 2,
@@ -35,6 +36,56 @@ it('offers the eight mutant goblin mutations as Mutantest Goblin variants', () =
   const options = ['Bioelectricity', 'Chromatophores', 'Extra Limbs', 'Flight', 'Gills', 'Limited Telepathy', 'Mutant Magic', 'Suckers']
   expect(featChoiceOptions('Mutantest Goblin', c, [], 'ancestry:9:0', 0)).toEqual(options)
   expect(featChoiceOptions('Mutantest Goblin', { ...c, systems: ['pf2e'] }, [], 'ancestry:9:0', 0)).toBeUndefined()
+})
+
+it('applies active Mutantest Goblin mutation effects without activating future choices', () => {
+  const c: Character = { ...base, systems: ['sf2e'], ancestry: 'Goblin', level: 9,
+    feats: [{ name: 'Mutantest Goblin', type: 'Ancestry Feat', level: 9, slot: 'ancestry:9:0', choice: 'Bioelectricity' }] }
+  const variant = (choice: string) => ({ ...c, feats: [{ ...c.feats[0], choice }] })
+  const shock = ownedWeapons(c, []).find(weapon => weapon.name === 'Bioshock')!
+  expect(shock).toBeDefined()
+  expect(weaponAttack(c, [], shock)).toMatchObject({
+    entry: { data: expect.objectContaining({ damage: '1d4 electricity' }) },
+    damage: expect.stringContaining('electricity'),
+  })
+  expect(ownedWeapons({ ...c, level: 8 }, []).some(weapon => weapon.name === 'Bioshock')).toBe(false)
+  expect(movementSpeeds(variant('Flight'), [])).toContainEqual(expect.objectContaining({ name: 'Fly', feet: 20 }))
+  expect(movementSpeeds(variant('Gills'), [])).toContainEqual(expect.objectContaining({ name: 'Swim', feet: 25 }))
+  expect(movementSpeeds(variant('Suckers'), [])).toContainEqual(expect.objectContaining({ name: 'Climb', feet: 20 }))
+  expect(totalArmHands(variant('Extra Limbs'))).toBe(4)
+  expect(totalHandCapacity(variant('Extra Limbs'))).toBe(2)
+  expect(senses(variant('Limited Telepathy'), [])).toContainEqual(expect.objectContaining({ value: 'Limited Telepathy 15 feet' }))
+  const chroma = variant('Chromatophores')
+  expect(ranksAt(chroma, []).Stealth).toBeGreaterThanOrEqual(1)
+  expect(automaticFeatGrants(chroma, [])).toContainEqual(expect.objectContaining({ name: 'Terrain Stalker', source: 'Mutantest Goblin' }))
+  const trained = { ...chroma, className: 'Operative' }
+  const operative: ContentEntry = { ...entries[0], kind: 'class', name: 'Operative', systems: ['sf2e'], data: { skill_proficiency: 'Trained in Stealth' } }
+  expect(mutantestSkillOptions({ ...chroma, skillPicks: ['Stealth'] }, [], 0)).toEqual([])
+  expect(mutantestSkillOptions(trained, [operative], 0)).toContain('Athletics')
+  const key = mutantestSkillChoiceKey(trained.feats[0], 0)
+  expect(ranksAt({ ...trained, automaticFeatChoices: { [key]: 'Athletics' } }, [operative]).Athletics).toBeGreaterThanOrEqual(1)
+})
+
+it('grants the Mutant Magic caustic blast without the manipulate trait', () => {
+  const spell: ContentEntry = { ...entries[0], name: 'Caustic Blast', systems: ['sf2e'], traits: ['Cantrip', 'Manipulate'] }
+  const c: Character = { ...base, systems: ['sf2e'], level: 9,
+    feats: [{ name: 'Mutantest Goblin', type: 'Ancestry Feat', level: 9, choice: 'Mutant Magic' }] }
+  const grant = grantedFeatSpells(c, [spell]).find(item => item.source === 'Mutantest Goblin')
+  expect(grant).toMatchObject({ rank: 5, entry: { name: 'Caustic Blast', traits: ['Cantrip'] }, rule: { tradition: 'primal' } })
+  expect(grantedFeatSpells({ ...c, level: 8 }, [spell])).toHaveLength(0)
+})
+
+it('offers extra-limb ancestry feats only after gaining the mutation', () => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(sf2eSnapshot)
+  const catalog = hits.filter(hit => ['/feats/1060-double-draw', '/feats/1065-all-hands-on-deck']
+    .includes(String(hit._source?.url))).map(hit => mapAonHit(hit, 'sf2e')!)
+  expect(catalog).toHaveLength(2)
+  const c: Character = { ...base, systems: ['sf2e'], ancestry: 'Goblin', level: 13,
+    feats: [{ name: 'Mutantest Goblin', type: 'Ancestry Feat', level: 9, slot: 'ancestry:9:0', choice: 'Extra Limbs' }] }
+  const slot = { key: 'ancestry:13:0', category: 'ancestry' as const, level: 13 }
+  expect(eligibleFeats(catalog, c, slot).map(feat => feat.name)).toEqual(expect.arrayContaining(['All Hands on Deck', 'Double Draw']))
+  expect(eligibleFeats(catalog, c, { ...slot, level: 5, key: 'ancestry:5:0' })).toEqual([])
+  expect(eligibleFeats(catalog, { ...c, feats: [] }, slot)).toEqual([])
 })
 
 it('restricts Beastmaster Warden variants and removes legacy Heal Animal without restricting Ranger Warden choices', () => {

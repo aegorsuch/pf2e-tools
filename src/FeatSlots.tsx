@@ -248,6 +248,16 @@ const FEAT_ACTION_TITLES: Record<string, string> = {
   'Heroic Defiance': 'Activate when you gain doomed; lasts 1 minute. Once per 10 minutes.',
   'Torch Goblin': 'Active while taking persistent fire damage. Roll the recovery flat check each round.',
 }
+const MUTANTEST_NOTES: Record<string, string> = {
+  Bioelectricity: 'Gain a 1d4 electricity bioshock unarmed attack in the shock group with finesse and nonlethal.',
+  Chromatophores: 'Gain Stealth training (or another skill if automatically trained in Stealth) and Terrain Stalker for bright artificial light.',
+  'Extra Limbs': 'Gain a second pair of arms and access to All Hands on Deck and Double Draw.',
+  Flight: 'Gain a 20-foot fly Speed.',
+  Gills: 'Gain a 25-foot swim Speed and breathe underwater for up to 1 minute.',
+  'Limited Telepathy': 'Communicate mentally within 15 feet with creatures that share a language; this cannot read thoughts.',
+  'Mutant Magic': 'Gain caustic blast as a primal innate cantrip without the manipulate trait.',
+  Suckers: 'Gain a 20-foot climb Speed.',
+}
 
 function FeatActionControls({ c, entries, save, entry }: SectionProps & { entry?: ContentEntry }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -1028,11 +1038,15 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                     grantSource={arcanaChoiceEntry ? CLASS_FEAT_GRANTS[selection!.name] === 'Cleric' ? undefined : selection?.name : grantSource}
                     deferDetails={!!onSearch}
                     buttonActions={training?.actions} hideButtonActions={!!solarDamage || showFeatActionControls || showWrathRoll || showRevivifyingMutagen || showRegurgitateMutagen || showTreehealerRoll || showBattlePrayerRoll || showPiercingDoom || showAcidicSpitRoll || showTenthLifeRoll || showDisruptQiRoll || showInscribedBlast || showCoreCannon || showAlterationArray || showNaniteWave || showCorrosiveArray || !!selection && current === 'Whirling Throw' && c.systems.includes('pf2e') && featTakenLevel(selection) <= c.level}
-                    descriptionNote={selection?.name === 'Elemental Wrath' ? 'House rule: grants Caustic Blast with its normal acid damage; no damage type selection.'
+                    descriptionNote={selection?.name === 'Mutantest Goblin' && selection.choice ? MUTANTEST_NOTES[selection.choice]
+                      : selection?.name === 'Elemental Wrath' ? 'House rule: grants Caustic Blast with its normal acid damage; no damage type selection.'
                       : selection?.choice && DOMAIN_FEATS.includes(selection.name)
                         ? domainSpellDescription(c, entries, selection.name, selection.choice)
                         : subclassDescription(selection?.name ?? '', selection?.choice)} />
                   {showFeatActionControls && <FeatActionControls c={c} entries={entries} save={save} entry={currentEntry} />}
+                  {showFeatActionControls && currentEntry?.name === 'Torch Goblin' && c.systems.includes('pf2e')
+                    && <input type="checkbox" aria-label="Torch Goblin active" checked={isFeatEffectActive(c, 'Torch Goblin')}
+                      onChange={event => save(featEffectChange(c, 'Torch Goblin', event.target.checked))} />}
                   {current === 'Whirling Throw' && c.systems.includes('pf2e') && selection
                     && featTakenLevel(selection) <= c.level && <WhirlingThrowRoll c={c} />}
                   {currentEntry?.name === 'Tetrodotoxic Beak' && c.systems.includes('sf2e')
@@ -1203,6 +1217,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
               {featIndex >= 0 && !(classDedication && selection.name.toLowerCase() === 'warrior of legend dedication')
                 && (classDedication && selection.name === 'Bloodrager Dedication' || !selection.choice || selectedChoices === undefined || selection.name === 'Favored Terrain'
                 || ['Bone Magic', 'Reinforced Skeleton'].includes(selection.name)
+                || selection.name === 'Mutantest Goblin' && selection.choice === 'Chromatophores'
                 || selection.name === 'Lizardfolk Lore' && !selectedChoices.includes(selection.choice)
                 || DOMAIN_FEATS.includes(selection.name) && !selectedChoices.some(choice => choice.toLowerCase() === selection.choice?.trim().toLowerCase())
                 || selection.name === 'Mercy' && !selectedChoices.includes(selection.choice)

@@ -7,7 +7,7 @@ import { getSettings } from './settings'
 import { cantripOptions } from './minorMagic'
 import { GODCLAW_DOMAINS, hellknightTrainingBenefit, hellknightTrainingSpellRules } from './hellknight'
 import { spellAccessGranted } from './featAccess'
-import { classSpellcasting, classSpellSlots, featChoiceOptions, loanerSpellIsSlot, investigatorMethodologies, melodicAdaptationRank, spellName, wizardCurriculum } from './builder'
+import { classSpellcasting, classSpellSlots, featChoiceOptions, loanerSpellIsSlot, investigatorMethodologies, melodicAdaptationRank, mutantestMutation, spellName, wizardCurriculum } from './builder'
 
 export const DOMAIN_FEATS = ['Domain Initiate', 'Expanded Domain Initiate', "Deity's Domain", 'Advanced Domain', "Advanced Deity's Domain"]
 export const KITSUNE_SPELL_FAMILIARITY_CANTRIPS = ['Daze', 'Forbidding Ward', 'Ghost Sound']
@@ -559,6 +559,12 @@ export function grantedFeatSpells(c: Character, entries: ContentEntry[]) {
 
 function computeGrantedFeatSpells(c: Character, entries: ContentEntry[], consolidate = true) {
   const out: { entry: ContentEntry; source: string; rule: SpellGrant; rank: number; usageKey: string }[] = []
+  if (mutantestMutation(c, 'Mutant Magic')) {
+    const spell = matchingSpells(entries, 'Caustic Blast').find(entry => entry.systems.includes('sf2e'))
+    if (spell) out.push({ entry: { ...spell, traits: spell.traits.filter(trait => trait.toLowerCase() !== 'manipulate') },
+      source: 'Mutantest Goblin', rule: { kind: 'innate', spells: [spell.name], tradition: 'primal', frequency: 'at will', heightened: true },
+      rank: Math.ceil(c.level / 2), usageKey: JSON.stringify(['feat', 'Mutantest Goblin', spell.name]) })
+  }
   if (investigatorMethodologies(c, entries).includes('Esoterica')) {
     for (const tradition of ['Divine', 'Occult'] as const) {
       const selected = c.investigatorEsotericaSpells?.[tradition]

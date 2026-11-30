@@ -388,6 +388,16 @@ it.each([
   expect(render({ ...c, level: level - 1 })).not.toContain(`aria-label="Roll ${name}: ${label}"`)
 })
 
+it('shows the Torch Goblin activation checkbox beside the feat', () => {
+  const feat: ContentEntry = { id: 'torch-goblin', systems: ['pf2e'], kind: 'feat', source: 'official',
+    name: 'Torch Goblin', level: 5, traits: ['Goblin'], description: '', data: {}, effects: [], updatedAt: 0 }
+  const c: Character = { ...emptyRanger(), level: 5,
+    feats: [{ name: feat.name, type: 'Ancestry Feat', level: 5, slot: 'ancestry:5:0' }] }
+  const markup = renderToStaticMarkup(<FeatSlots c={c} entries={[feat]} categories={['ancestry']} save={() => {}} />)
+  expect(markup).toContain('aria-label="Torch Goblin active"')
+  expect(markup).toMatch(/>Torch Goblin<\/button>[\s\S]*?aria-label="Torch Goblin active"/)
+})
+
 it('rolls Acidic Spit damage at the appropriate level', () => {
   const feat = mapAonHit({ _id: 'acidic-spit', _source: { category: 'feat', name: 'Acidic Spit', level: 13,
     trait: ['Shirren', 'Acid'], markdown: '<actions string="Two Actions" />\n\n---\n\nSpit acid.' } }, 'sf2e')!
