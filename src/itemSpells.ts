@@ -1,5 +1,5 @@
 import type { Character, ContentEntry } from './types'
-import { activeFeatsNamed, armorEntry, automaticSpecificArmorUpgrades, ownedArmors, ownedShields, runeName, shieldEntry, weaponAttack, weaponEntry } from './builder'
+import { activeFeatsNamed, armorEntry, automaticBackpack, automaticSkillItems, automaticSpecificArmorUpgrades, ownedArmors, ownedShields, runeName, shieldEntry, weaponAttack, weaponEntry } from './builder'
 import { withNamedWeaponState } from './namedWeapons'
 import { limitedSpellUses } from './featSpells'
 import { getSettings } from './settings'
@@ -113,8 +113,10 @@ const rankIn = (text: string) => {
 }
 
 export function itemSpells(c: Character, entries: ContentEntry[]): ItemSpell[] {
+  const backpack = automaticBackpack(c, entries)
+  const skillItems = automaticSkillItems(c, entries)
   if (!c.equipment.some(item => item.qty > 0) && !c.weapons?.length && !c.armors?.length && !c.shield && !c.augmentations?.length
-    && !hasMagicWarriorMask(c)) return []
+    && !hasMagicWarriorMask(c) && !backpack && !skillItems.length) return []
   const minimumRank = getSettings().innateAutoHeighten ? Math.ceil(c.level / 2) : 0
   const index = catalog(entries)
   const eligible = (entry?: ContentEntry): entry is ContentEntry => !!entry && !entry.deleted
@@ -122,6 +124,8 @@ export function itemSpells(c: Character, entries: ContentEntry[]): ItemSpell[] {
   const sources = new Map<string, ContentEntry>()
   const automaticArmorSources = new Map<string, string>()
   const add = (entry?: ContentEntry) => { if (eligible(entry) && !sources.has(entry.id)) sources.set(entry.id, entry) }
+  if (backpack) add(entries.find(entry => entry.kind === 'item' && entry.name === backpack && entry.systems.includes('pf2e')))
+  for (const item of skillItems) add(item.entry)
   if (hasMagicWarriorMask(c)) add(entries.find(entry => entry.kind === 'item' && entry.name === SHADOWED_SCALE_MASK && eligible(entry)))
   const addRunes = (runes: string[]) => {
     for (const name of runes) add(entries.find(entry => entry.kind === 'item' && entry.name === runeName(name) && eligible(entry)))
@@ -144,7 +148,8 @@ export function itemSpells(c: Character, entries: ContentEntry[]): ItemSpell[] {
     addRunes(armor.runes)
   }
   for (const shield of ownedShields(c)) add(shieldEntry(entries, shield.name))
-  for (const item of c.equipment) if (item.qty > 0) {
+  for (const [index, item] of c.equipment.entries()) if (item.qty > 0) {
+    if (skillItems.some(automatic => automatic.index === index)) continue
     if (weaponEntry(entries, item.name) || armorEntry(c, entries, item.name)) continue
     add(entries.find(entry => entry.kind === 'item' && entry.name === item.name && eligible(entry)))
   }
@@ -190,6 +195,12 @@ export function itemSpells(c: Character, entries: ContentEntry[]): ItemSpell[] {
       const [rank, dc] = grade === 'Greater' ? [3, 24] : grade === 'Major' ? [5, 30] : grade === 'True' ? [7, 35] : [1, 18]
       if (choice) addSpell(choice, rank, { rank, dc, frequency: 'once per day', usesSpellcasting: false,
         usageKey: JSON.stringify([source.id, 'faith-tattoo']) })
+      continue
+    }
+    if (source.name === "Voyager's Pack" && source.systems.includes('pf2e')) {
+      for (const name of ['Interplanar Teleport', 'Teleport']) addSpell(name, 7, {
+        rank: 7, actions: '10 minutes', usageKey: JSON.stringify([source.id, 'group-voyage']),
+      })
       continue
     }
     if (isHighhelmPlate(source.name)) addSpell('Wall of Stone', undefined, { actions: 'Three Actions' })

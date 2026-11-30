@@ -1,7 +1,7 @@
 import { Children, Fragment, isValidElement, type ReactNode } from 'react'
 import { Info, SourceNote } from './Info'
 import { EntryDescription } from './EntryDescription'
-import { ADVANCED_TYPES, bardingOptions, companionItemName, beastmasterSpecializationKey, companionAdvancement, companionAdvancementFor,
+import { ADVANCED_TYPES, automaticCompanionEquipment, bardingOptions, companionItemName, beastmasterSpecializationKey, companionAdvancement, companionAdvancementFor,
   companionStats, constructCompanionAdvancement, CONSTRUCT_COMPANION_ENTRY, CONSTRUCT_COMPANION_NAME, equippedBarding,
   hasConstructInnovation, isBadgerCompanion, isCompanionEquipmentItem, minionFerocity, specializationOptions } from './companions'
 import { ABILITY_LABEL, ABILITIES, activeFeatsNamed, armorClassBreakdown, classDifficultyClass, maxHp, spellDifficultyClass, classSpellSlots, classSpellcasting, featTakenLevel, isMagicHideActive, knowsSpell, languageAllowance, languageGroups, mechanicExocortexes, migrateAncestralLinguistics, oakenResilience, protectCompanionApplies, ranksAt, savingThrowBreakdown, signed, SWARM_TARGET_ID, spellDCText, summonedMounts, technomancerFirmwareLanguages, type SectionProps, type TotalBreakdown } from './builder'
@@ -499,6 +499,7 @@ export function CompanionEquipmentSlots({ c, companion, entries, save, size }: {
   const selectedOther = Array.isArray(companion.equipment?.Other)
     ? companion.equipment.Other
     : companion.equipment?.Other ? [companion.equipment.Other] : []
+  const automatic = automaticCompanionEquipment(c, entries, companion)
   const bySlot = (slot: CompanionEquipmentSlot, selectedIds: string[] = []) => {
     const matches = options.filter(entry => {
       const text = `${entry.name} ${entry.traits.join(' ')} ${String(entry.data.item_category ?? '')} ${String(entry.data.item_subcategory ?? '')}`
@@ -536,13 +537,14 @@ export function CompanionEquipmentSlots({ c, companion, entries, save, size }: {
     saveEquipment(equipment)
   }
   const itemName = (name: string) => companionItemName(companion.type, name)
-  const itemTag = (slot: CompanionEquipmentSlot, item: CompanionEquipment, entry?: ContentEntry) =>
+  const itemTag = (slot: CompanionEquipmentSlot, item: CompanionEquipment, entry?: ContentEntry, locked = false, inactive = false) =>
     <div key={item.entryId} className="rune">
       <EntryDescription name={itemName(entry?.name ?? item.name)} entry={entry} entries={entries} character={c} />
       {!entry && <span> (unavailable)</span>}
-      <button type="button" aria-label={`Remove ${companion.name || companion.type} ${slot}: ${entry?.name ?? item.name}`}
+      {inactive && <small> (inactive)</small>}
+      {!locked && <button type="button" aria-label={`Remove ${companion.name || companion.type} ${slot}: ${entry?.name ?? item.name}`}
         onClick={() => confirmRemoval(`"${entry?.name ?? item.name}"`, () =>
-          slot === 'Other' ? updateOther(item, false) : update(slot, undefined))}>×</button>
+          slot === 'Other' ? updateOther(item, false) : update(slot, undefined))}>×</button>}
     </div>
   return <section className="col companion-equipment" aria-label={`${companion.name || companion.type} equipment`}>
     <h5>Equipment</h5>
@@ -550,11 +552,13 @@ export function CompanionEquipmentSlots({ c, companion, entries, save, size }: {
       if (slot === 'Other') {
         const selectedIds = selectedOther.map(item => item.entryId)
         const slotOptions = bySlot(slot, selectedIds)
-        const remaining = slotOptions.filter(entry => !selectedIds.includes(entry.id))
+        const granted = automatic.filter(item => item.slot === slot).map(item => item.entry)
+        const remaining = slotOptions.filter(entry => !selectedIds.includes(entry.id) && !granted.some(item => item.name === entry.name))
         return <div key={slot} className="row companion-equipment-slot companion-other-equipment" role="group"
           aria-label={`${companion.name || companion.type} Other equipment`}>
           <strong>Other</strong>
-          {[...selectedOther].sort((a, b) => a.name.localeCompare(b.name))
+          {granted.map(entry => itemTag(slot, { entryId: entry.id, name: entry.name, qty: 1 }, entry, true))}
+          {[...selectedOther].filter(item => !granted.some(entry => entry.name === item.name)).sort((a, b) => a.name.localeCompare(b.name))
             .map(item => itemTag(slot, item, slotOptions.find(entry => entry.id === item.entryId)))}
           {remaining.length > 0 && <SearchableSelect aria-label={`${companion.name || companion.type} Add other equipment`}
             value="" optionCount={remaining.length} optionLevel={value => remaining.find(option => option.id === value)?.level} renderDetails={value => {
@@ -570,6 +574,7 @@ export function CompanionEquipmentSlots({ c, companion, entries, save, size }: {
         </div>
       }
       const selected = companion.equipment?.[slot]
+      const granted = automatic.find(item => item.slot === slot)?.entry
       const slotOptions = bySlot(slot, selected ? [selected.entryId] : [])
       const selectedEntry = selected && (slot === 'Barding'
         ? equippedBarding(entries, c.level, selected, size) : slotOptions.find(entry => entry.id === selected.entryId))
@@ -592,7 +597,10 @@ export function CompanionEquipmentSlots({ c, companion, entries, save, size }: {
         <strong>{slot}</strong>
         {slot === 'Barding'
           ? <>{selected && !selectedEntry && itemTag(slot, selected, selectedEntry)}{picker}</>
-          : selected ? itemTag(slot, selected, selectedEntry) : picker}
+          : granted ? <>{itemTag(slot, { entryId: granted.id, name: granted.name, qty: 1 }, granted, true)}
+            {selected && !(slot === 'Shoes' ? /^Alacritous Horseshoes(?: \(Greater\))?$/.test(selected.name) : selected.name === granted.name)
+              && itemTag(slot, selected, selectedEntry, false, true)}</>
+            : selected ? itemTag(slot, selected, selectedEntry) : picker}
       </div>
     })}
   </section>

@@ -109,6 +109,28 @@ export function minionFerocity(c: Character) {
 export const companionItemName = (type: string, name: string) =>
   /\b(?:horse|pony|ponies|mule|donkey)\b/i.test(type) ? name : name.replace(/\bHorseshoes\b/g, 'Paw Guards')
 
+export function automaticCompanionEquipment(c: Character, entries: ContentEntry[], companion: NonNullable<Character['companions']>[number]) {
+  if (!getSettings().automaticCompanionEquipment || !c.systems.includes('pf2e') || companion.type === CONSTRUCT_COMPANION_NAME) return []
+  const wanted = [
+    { slot: 'Other' as const, name: 'Steadyfoot Tassel', level: 2 },
+    { slot: 'Other' as const, name: 'Hosteling Statuette', level: 4 },
+    { slot: 'Shoes' as const, name: c.level >= 14 ? 'Alacritous Horseshoes (Greater)' : 'Alacritous Horseshoes', level: 7 },
+    { slot: 'Saddle' as const, name: 'Swiftmount Saddle', level: 7 },
+    { slot: 'Collar' as const, name: 'Collar of Empathy', level: 9 },
+  ]
+  return wanted.flatMap(item => {
+    if (c.level < item.level) return []
+    const entry = entries.find(candidate => candidate.name === item.name && !candidate.deleted
+      && candidate.systems.includes('pf2e') && isCompanionEquipmentItem(candidate))
+    return entry ? [{ slot: item.slot, entry }] : []
+  })
+}
+
+export function companionEmpathyBracelets(c: Character, entries: ContentEntry[]) {
+  return (c.companions ?? []).filter(companion => companion.equipment?.Collar?.name === 'Collar of Empathy'
+    || automaticCompanionEquipment(c, entries, companion).some(item => item.slot === 'Collar')).map(companion => companion.id)
+}
+
 const HORSESHOE_EFFECTS: Record<string, { speed: number; athletics: number }> = {
   'Alacritous Horseshoes': { speed: 5, athletics: 2 },
   'Alacritous Horseshoes (Greater)': { speed: 10, athletics: 3 },
@@ -391,7 +413,8 @@ export function companionStats(c: Character, entries: ContentEntry[], type: stri
   const antiDragon = barding?.data.barding_family === 'Anti-Dragon Barding'
     ? { source: barding.name, bonus: level >= 12 ? 4 : 2, damage: level >= 12 ? '3d4' : '1d4' } : undefined
   const shoes = companion?.equipment?.Shoes
-  const shoesEntry = shoes && entries.find(entry => entry.id === shoes.entryId && isCompanionEquipmentItem(entry))
+  const automaticShoes = companion && automaticCompanionEquipment(c, entries, companion).find(item => item.slot === 'Shoes')?.entry
+  const shoesEntry = automaticShoes ?? (shoes && entries.find(entry => entry.id === shoes.entryId && isCompanionEquipmentItem(entry)))
   const horseshoes = shoesEntry && HORSESHOE_EFFECTS[shoesEntry.name]
   if (horseshoes && shoesEntry) speedBonuses.push({ source: companionItemName(type, shoesEntry.name), feet: horseshoes.speed })
   const breed = type === 'Horse' && firstCompanion ? c.feats

@@ -1669,6 +1669,9 @@ it('keeps one familiar while preserving dormant Calistria wasp choices', () => {
 })
 
 it('selects alphabetized companion equipment and allows multiple Other items', () => {
+  const previous = getSettings().automaticCompanionEquipment
+  onTestFinished(() => updateSettings({ automaticCompanionEquipment: previous }))
+  updateSettings({ automaticCompanionEquipment: false })
   const confirm = vi.fn(() => true)
   vi.stubGlobal('window', { confirm })
   let c: Character = {
@@ -1749,6 +1752,34 @@ it('selects alphabetized companion equipment and allows multiple Other items', (
   expect(c.companions?.[0].equipment?.Other).toEqual([
     { entryId: 'statuette', name: 'Hosteling Statuette', qty: 1 },
   ])
+})
+
+it('keeps replaced companion gear inactive without deleting the saved choice', () => {
+  const previous = getSettings().automaticCompanionEquipment
+  onTestFinished(() => updateSettings({ automaticCompanionEquipment: previous }))
+  updateSettings({ automaticCompanionEquipment: true })
+  const item = (id: string, name: string): ContentEntry => ({
+    id, name, kind: 'item', systems: ['pf2e'], source: 'official', level: 1, traits: [],
+    description: '', data: { item_subcategory: 'Companion Items' }, effects: [], updatedAt: 0,
+  })
+  const shoes = item('shoes', 'Alacritous Horseshoes (Greater)')
+  const other = item('other', 'Horseshoes of Speed')
+  const companion = { id: 'bear', type: 'Bear', name: 'Buddy',
+    equipment: { Shoes: { entryId: other.id, name: other.name, qty: 1 } } }
+  const c: Character = { id: 'auto-gear', name: 'Test', systems: ['pf2e'], level: 14,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    companions: [companion] }
+  const tree = () => CompanionEquipmentSlots({ c, companion, entries: [shoes, other], save: () => {} })
+  const html = renderToStaticMarkup(tree())
+  expect(html).toContain('Alacritous Paw Guards (Greater)')
+  expect(html).toContain('Paw Guards of Speed</button>')
+  expect(html).toContain('(inactive)')
+  expect(findButton(tree(), 'Remove Buddy Shoes: Horseshoes of Speed')).toBeDefined()
+  expect(findButton(tree(), 'Remove Buddy Shoes: Alacritous Horseshoes (Greater)')).toBeUndefined()
+  expect(companion.equipment.Shoes.name).toBe('Horseshoes of Speed')
+  updateSettings({ automaticCompanionEquipment: false })
+  expect(renderToStaticMarkup(tree())).not.toContain('(inactive)')
 })
 
 it('makes Badger Rage actionable and tracks it only on Badger companions', () => {

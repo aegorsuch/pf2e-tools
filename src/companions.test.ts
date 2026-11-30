@@ -1,6 +1,6 @@
 import { describe, expect, it, onTestFinished } from 'vitest'
 import { parseCompanion } from './aonQuery'
-import { companionItemName } from './companions'
+import { automaticCompanionEquipment, companionItemName, CONSTRUCT_COMPANION_NAME } from './companions'
 import { eligibleFeats, featChoiceOptions, featSelectionPrerequisiteChecker } from './builder'
 import { bardingOptions, companionAdvancement, companionAdvancementFor, companionStats, equippedBarding, faithfulSteedChange, minionFerocity, specializationOptions } from './companions'
 import { homebrewCompanions } from './supplemental'
@@ -22,6 +22,37 @@ const base: Character = {
 const feat = (name: string, choice?: string, slot?: string) => ({ name, type: 'Class Feat', level: 4, choice, slot })
 
 describe('animal companions', () => {
+  it('grants companion gear at item levels and upgrades paw guards without changing saved gear', () => {
+    const previous = getSettings().automaticCompanionEquipment
+    onTestFinished(() => updateSettings({ automaticCompanionEquipment: previous }))
+    updateSettings({ automaticCompanionEquipment: true })
+    const items = ['Steadyfoot Tassel', 'Hosteling Statuette', 'Alacritous Horseshoes',
+      'Alacritous Horseshoes (Greater)', 'Swiftmount Saddle', 'Collar of Empathy']
+      .map(name => entry('item', name, { item_subcategory: 'Companion Items' }))
+    const companion = { id: 'bear', type: 'Bear', name: '',
+      equipment: { Shoes: { entryId: items[2].id, name: items[2].name, qty: 1 } } }
+    const c: Character = { ...base, companions: [companion] }
+    const names = (level: number) => automaticCompanionEquipment({ ...c, level }, items, companion).map(item => item.entry.name)
+    expect(names(1)).toEqual([])
+    expect(names(2)).toEqual(['Steadyfoot Tassel'])
+    expect(names(4)).toEqual(['Steadyfoot Tassel', 'Hosteling Statuette'])
+    expect(names(7)).toEqual(['Steadyfoot Tassel', 'Hosteling Statuette', 'Alacritous Horseshoes', 'Swiftmount Saddle'])
+    expect(names(9)).toContain('Collar of Empathy')
+    expect(names(14)).toContain('Alacritous Horseshoes (Greater)')
+    expect(names(13)).toContain('Alacritous Horseshoes')
+    expect(companionItemName('Bear', 'Alacritous Horseshoes (Greater)')).toBe('Alacritous Paw Guards (Greater)')
+    expect(companionItemName('Horse', 'Alacritous Horseshoes')).toBe('Alacritous Horseshoes')
+    const stats = companionStats({ ...c, level: 14 }, [bear, ...items], 'Bear')!
+    expect(stats.speed).toBe('45 feet')
+    expect(stats.skills.find(skill => skill.name === 'Athletics')?.note).toContain('+3 circumstance bonus')
+    expect(automaticCompanionEquipment({ ...c, level: 20, systems: ['sf2e'] }, items, companion)).toEqual([])
+    expect(automaticCompanionEquipment({ ...c, level: 20 }, items, { ...companion, type: CONSTRUCT_COMPANION_NAME })).toEqual([])
+    expect(automaticCompanionEquipment({ ...c, level: 20 }, items.map(item => ({ ...item, deleted: true })), companion)).toEqual([])
+    expect(companion.equipment.Shoes.name).toBe('Alacritous Horseshoes')
+    updateSettings({ automaticCompanionEquipment: false })
+    expect(names(20)).toEqual([])
+  })
+
   it('applies Protect Companion to its target without stacking circumstance bonuses', () => {
     const previous = getSettings().protectCompanionAll
     onTestFinished(() => updateSettings({ protectCompanionAll: previous }))

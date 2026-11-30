@@ -65,6 +65,27 @@ it('derives castable equipment spells without changing learned spells or retaini
   expect(itemSpells(c, [{ ...charm, deleted: true }, { ...other, systems: ['sf2e'] }, heal])).toEqual([])
 })
 
+it('gives the automatic voyager pack both seventh-rank travel options', () => {
+  const entries = [official('Fighter'), official("Voyager's Pack"), official('Teleport'), official('Interplanar Teleport')]
+  const spells = itemSpells({ ...base, level: 17 }, entries).filter(spell => spell.source.name === "Voyager's Pack")
+  expect(spells).toMatchObject([
+    { name: 'Interplanar Teleport', rank: 7, actions: '10 minutes' },
+    { name: 'Teleport', rank: 7, actions: '10 minutes' },
+  ])
+  expect(spells[0].usageKey).toBe(spells[1].usageKey)
+  expect(spells.every(spell => !spell.frequency)).toBe(true)
+})
+
+it('uses the automatically upgraded Wildwood Ink as the item spell source', () => {
+  const entries = [official('Ranger'), official('Wildwood Ink'), official('Wildwood Ink (Greater)'),
+    official('Wildwood Ink (Major)'), official('One with Plants')]
+  const c: Character = { ...base, className: 'Ranger', level: 10, skillPicks: ['Stealth'],
+    equipment: [{ name: 'Wildwood Ink', qty: 1 }] }
+  const spells = itemSpells(c, entries).filter(spell => spell.name === 'One with Plants')
+  expect(spells).toHaveLength(1)
+  expect(spells[0]).toMatchObject({ source: { name: 'Wildwood Ink (Greater)' }, frequency: 'once per day', actions: 'Reaction' })
+})
+
 it('adds the selected greater maniacal ring trap spell with shared daily uses', () => {
   const ring = official('Ring of Maniacal Devices (Greater)')
   const entries = [ring, official('Fireball'), official('Howling Blizzard')]

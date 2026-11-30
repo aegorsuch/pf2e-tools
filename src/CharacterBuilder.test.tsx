@@ -13,7 +13,7 @@ import { FeatChoice } from './FeatChoice'
 import { GREATER_CROSS_PLATFORM_APPLICATION_FEAT, VERSATILE_FIRMWARE_FEAT } from './technomancer'
 import { SearchableSelect } from './SearchableSelect'
 import { WitchwarperAnchor } from './WitchwarperFeatures'
-import { armorClass, classDifficultyClass, classLabel, isSpellActive, orphanedArchetypeFeats, plannedSlots, spellActiveChange, subclassOptions, syncClassArchetypeDedication, warriorLegendWeakness } from './builder'
+import { armorClass, automaticBackpack, automaticSkillItems, classDifficultyClass, classLabel, humbugPocketBonus, investedItemCount, isSpellActive, orphanedArchetypeFeats, plannedSlots, spellActiveChange, subclassOptions, syncClassArchetypeDedication, warriorLegendWeakness, wildwoodInkBonus } from './builder'
 import snapshot from '../public/data/aon-pf2e.json?raw'
 import { GearSystemFilter } from './GearSystemFilter'
 import type { GearSystem } from './gearSystem'
@@ -29,6 +29,91 @@ vi.mock('./DeferredDetails', () => ({
 }))
 const CharacterBuilder = (props: Omit<Parameters<typeof Builder>[0], 'catalog'>) =>
   <Builder {...props} catalog={content.entries} />
+
+it('grants locked level-appropriate backpacks without replacing saved equipment', () => {
+  const previous = getSettings()
+  onTestFinished(() => { updateSettings(previous); content.entries = [] })
+  updateSettings({ automaticBackpack: true })
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  const names = ['Ranger', 'Alchemist', 'Investigator', "Vaultbreaker's Harness", "Voyager's Pack",
+    "Alchemist's Haversack", "Red Hand's Satchel"]
+  content.entries = hits.filter(hit => names.includes(String(hit._source?.name))
+    && ['class', 'equipment'].includes(String(hit._source?.category)))
+    .map(hit => mapAonHit(hit, 'pf2e')).filter((entry): entry is ContentEntry => !!entry)
+  const c: Character = { id: 'automatic-backpack', systems: ['pf2e'], name: 'Test', level: 5, className: 'Ranger',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    skillPicks: ['Thievery'], feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const pack = (character: Character) => automaticBackpack(character, content.entries)
+  expect(pack(c)).toBeUndefined()
+  expect(pack({ ...c, level: 6 })).toBe("Vaultbreaker's Harness")
+  expect(pack({ ...c, level: 16 })).toBe("Vaultbreaker's Harness")
+  expect(pack({ ...c, level: 17 })).toBe("Voyager's Pack")
+  expect(pack({ ...c, level: 17, skillPicks: [] })).toBe("Voyager's Pack")
+  expect(pack({ ...c, level: 6, skillPicks: [] })).toBeUndefined()
+  expect(pack({ ...c, level: 10, className: 'Alchemist' })).toBe("Vaultbreaker's Harness")
+  expect(pack({ ...c, level: 11, className: 'Alchemist' })).toBe("Alchemist's Haversack")
+  expect(pack({ ...c, level: 19, className: 'Alchemist' })).toBe("Alchemist's Haversack")
+  expect(pack({ ...c, level: 20, className: 'Alchemist' })).toBe("Red Hand's Satchel")
+  expect(pack({ ...c, level: 11, className: 'Investigator', subclass: 'Alchemical Sciences' })).toBe("Alchemist's Haversack")
+  expect(pack({ ...c, level: 11, feats: [{ name: 'Alchemist Dedication', type: 'Dedication Feat', level: 2 }] })).toBe("Alchemist's Haversack")
+  expect(pack({ ...c, level: 11, feats: [{ name: 'Alchemist Dedication', type: 'Dedication Feat', level: 12 }] })).toBe("Vaultbreaker's Harness")
+  expect(pack({ ...c, level: 20, systems: ['sf2e'] })).toBeUndefined()
+  expect(pack({ ...c, level: 20, className: undefined })).toBeUndefined()
+
+  const ranger = { ...c, level: 17 }
+  const renderGear = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
+    .split('<strong>Equipment</strong>')[1].split('<strong>Formulas</strong>')[0]
+  updateSettings({ automaticBackpack: false })
+  const baseline = investedItemCount(ranger, content.entries)
+  updateSettings({ automaticBackpack: true })
+  const html = renderGear(ranger)
+  expect(html).toContain(`${baseline + 1}/10 Invested`)
+  const backpacks = html.split('<h4>Backpacks</h4>')[1].split('<h4>Belt</h4>')[0]
+  expect(backpacks).toContain('Voyager&#x27;s Pack (Invested)')
+  expect(backpacks).not.toContain('>Remove</button>')
+  const saved = { ...ranger, equipment: [{ name: "Voyager's Pack", qty: 1 }] }
+  expect(investedItemCount(saved, content.entries)).toBe(baseline + 1)
+  expect(renderGear(saved).split('<h4>Backpacks</h4>')[1].split('<h4>Belt</h4>')[0]).not.toContain('>Remove</button>')
+  expect(saved.equipment).toEqual([{ name: "Voyager's Pack", qty: 1 }])
+  updateSettings({ automaticBackpack: false })
+  expect(pack(ranger)).toBeUndefined()
+  expect(renderGear(saved)).toContain('>Remove</button>')
+})
+
+it('automatically scales trained Society and Stealth equipment without changing saved gear', () => {
+  const previous = getSettings()
+  onTestFinished(() => { updateSettings(previous); content.entries = [] })
+  updateSettings({ automaticSkillItems: true, automaticBackpack: false })
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  const names = ['Ranger', 'Wildwood Ink', 'Wildwood Ink (Greater)', 'Wildwood Ink (Major)',
+    'Humbug Pocket', 'Humbug Pocket (Greater)']
+  content.entries = hits.filter(hit => names.includes(String(hit._source?.name))
+    && ['class', 'equipment'].includes(String(hit._source?.category)))
+    .map(hit => mapAonHit(hit, 'pf2e')).filter((entry): entry is ContentEntry => !!entry)
+  const c: Character = { id: 'skill-gear', systems: ['pf2e'], name: 'Test', level: 1, className: 'Ranger',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, skillPicks: ['Stealth', 'Society'],
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const granted = (level: number) => automaticSkillItems({ ...c, level }, content.entries).map(item => item.name)
+  expect(granted(3)).toEqual([])
+  expect(granted(4)).toEqual(['Wildwood Ink'])
+  expect(granted(9)).toEqual(['Wildwood Ink', 'Humbug Pocket'])
+  expect(granted(10)).toEqual(['Wildwood Ink (Greater)', 'Humbug Pocket'])
+  expect(granted(17)).toEqual(['Wildwood Ink (Major)', 'Humbug Pocket (Greater)'])
+  expect(automaticSkillItems({ ...c, level: 20, skillPicks: [] }, content.entries)).toEqual([])
+  expect(automaticSkillItems({ ...c, level: 20, systems: ['sf2e'] }, content.entries)).toEqual([])
+  const saved = { ...c, level: 17, equipment: [{ name: 'Wildwood Ink', qty: 1 }, { name: 'Humbug Pocket', qty: 1 }] }
+  expect(wildwoodInkBonus(saved, content.entries)).toEqual({ source: 'Wildwood Ink (Major)', value: 3 })
+  expect(humbugPocketBonus(saved, content.entries)).toEqual({ source: 'Humbug Pocket (Greater)', value: 3 })
+  expect(investedItemCount(saved, content.entries)).toBe(investedItemCount({ ...saved, equipment: [] }, content.entries))
+  const markup = renderToStaticMarkup(<CharacterBuilder character={saved} onClose={() => {}} />)
+  expect(markup).toContain('Wildwood Ink (Major) (Invested)')
+  expect(markup).toContain('Humbug Pocket (Greater) (Invested)')
+  expect(saved.equipment).toEqual([{ name: 'Wildwood Ink', qty: 1 }, { name: 'Humbug Pocket', qty: 1 }])
+  updateSettings({ automaticSkillItems: false })
+  expect(automaticSkillItems(saved, content.entries)).toEqual([])
+  expect(wildwoodInkBonus(saved, content.entries)).toEqual({ source: 'Wildwood Ink', value: 1 })
+  expect(humbugPocketBonus(saved, content.entries)).toEqual({ source: 'Humbug Pocket', value: 2 })
+})
 
 it('shows active temporary HP in the collapsed Defense summary', () => {
   content.entries = []
@@ -924,6 +1009,7 @@ it('shows the paired Bracelet of Empathy while a companion wears its collar', ()
     const equipment = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
       .split('<strong>Equipment</strong>')[1].split('<strong>Formulas</strong>')[0]
     expect(equipment).toContain('Bracelet of Empathy')
+    expect(equipment).toContain('1/10 Invested')
     expect(equipment.indexOf('Azure Boots')).toBeLessThan(equipment.indexOf('Bracelet of Empathy'))
     expect(equipment.indexOf('Bracelet of Empathy')).toBeLessThan(equipment.indexOf('Zephyr Cloak'))
     expect(equipment).not.toContain('paired with')
@@ -932,6 +1018,30 @@ it('shows the paired Bracelet of Empathy while a companion wears its collar', ()
     expect(renderToStaticMarkup(<CharacterBuilder character={withoutCollar} onClose={() => {}} />))
       .not.toContain('Bracelet of Empathy')
   } finally { content.entries = [] }
+})
+
+it('counts one paired invested bracelet for an automatic companion collar', () => {
+  const previous = getSettings()
+  onTestFinished(() => { updateSettings(previous); content.entries = [] })
+  updateSettings({ automaticCompanionEquipment: true, automaticBackpack: false, automaticSkillItems: false })
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  const hit = hits.find(value => value._source?.name === 'Collar of Empathy')!
+  const collar = mapAonHit(hit, 'pf2e')!
+  content.entries = [collar]
+  const c: Character = { id: 'auto-collar', name: 'Test', systems: ['pf2e'], level: 9,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    companions: [{ id: 'bear', type: 'Bear', name: '' }] }
+  expect(investedItemCount(c, content.entries)).toBe(1)
+  const selected = { ...c, companions: [{ ...c.companions![0], equipment: {
+    Collar: { entryId: collar.id, name: collar.name, qty: 1 },
+  } }] }
+  expect(investedItemCount(selected, content.entries)).toBe(1)
+  expect(renderToStaticMarkup(<CharacterBuilder character={selected} onClose={() => {}} />))
+    .toContain('Bracelet of Empathy (Invested)')
+  updateSettings({ automaticCompanionEquipment: false })
+  expect(investedItemCount(c, content.entries)).toBe(0)
+  expect(investedItemCount(selected, content.entries)).toBe(1)
 })
 
 it('imports druidic orders as subclass descriptions without adding a second primary picker', () => {
