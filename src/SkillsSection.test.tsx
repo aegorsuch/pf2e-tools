@@ -2870,14 +2870,25 @@ it('adds listed or custom Lore, trains it, and removes it using regular skill se
   }
 })
 
-it('does not auto-scale custom Lore before it is trained', () => {
-  const c: Character = { ...base, level: 7, lores: [{ name: 'Sailing Lore', rank: 0 }] }
-  updateSettings({ autoLores: true })
+it('automatically trains and advances added Lore only while the Lore house rule is enabled', () => {
+  const previous = getSettings()
+  const name = 'Realm of the Mammoth Lords Lore'
+  const c: Character = { ...base, level: 1, lores: [{ name, rank: 0 }] }
   try {
-    expect(ranksAt(c, [ranger])['Sailing Lore']).toBe(0)
-    expect(ranksAt({ ...c, skillPicks: ['Sailing Lore'] }, [ranger])['Sailing Lore']).toBe(3)
-  } finally {
+    updateSettings({ autoLores: true })
+    for (const [level, rank] of [[1, 1], [3, 2], [7, 3], [15, 4], [20, 4]]) {
+      expect(ranksAt({ ...c, level }, [ranger])[name]).toBe(rank)
+    }
+    const level7 = { ...c, level: 7 }
+    const html = renderToStaticMarkup(<SkillsSection c={level7} entries={[ranger]} save={() => {}} />)
+    expect(html).toContain(name)
+    expect(findButtons(SkillsSection({ c: level7, entries: [ranger], save: () => {} })).get(`${name} Master`)?.['aria-pressed']).toBe(true)
+    expect(level7.lores).toEqual([{ name, rank: 0 }])
     updateSettings({ autoLores: false })
+    expect(ranksAt(level7, [ranger])[name]).toBe(0)
+    expect(ranksAt({ ...level7, skillPicks: [name] }, [ranger])[name]).toBe(1)
+  } finally {
+    updateSettings(previous)
   }
 })
 

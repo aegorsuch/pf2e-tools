@@ -6358,7 +6358,7 @@ function baseRanks(c: Character, entries: ContentEntry[], beforeLevel = 99) {
   trainedFeatLores({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries).forEach(grant => bump(grant.name))
   deityGrantedLores(c).forEach(bump)
   skillTrainingSkills({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries).forEach(bump)
-  c.lores.forEach((l) => { ranks[l.name] = Math.max(ranks[l.name] ?? 0, l.rank) })
+  c.lores.forEach((l) => { ranks[l.name] = Math.max(ranks[l.name] ?? 0, l.rank, getSettings().autoLores ? 1 : 0) })
   ranks.Perception = rankFromText(klass?.data.perception_proficiency)
   ranks.Fortitude = rankFromText(klass?.data.fortitude_proficiency)
   ranks.Reflex = rankFromText(klass?.data.reflex_proficiency)
