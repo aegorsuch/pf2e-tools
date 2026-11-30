@@ -1765,6 +1765,14 @@ it('rolls Junkify and Scrap Spray damage with heightening', () => {
   expect(spellDamage('Scrap Spray', 3)).toMatchObject([{ dice: 4, sides: 6 }])
 })
 
+it("rolls Wronged Monk's Wrath force and electricity by action count with heightening", () => {
+  expect(spellDamage("Wronged Monk's Wrath", 5).map(damage => `${damage.dice}d${damage.sides}`))
+    .toEqual(['2d6', '2d12', '3d6', '3d12', '4d6', '4d12'])
+  expect(spellDamage("Wronged Monk's Wrath", 7).map(damage => damage.dice)).toEqual([3, 3, 5, 5, 6, 6])
+  expect(spellActionRolls("Wronged Monk's Wrath", 5).map(roll => roll.actions))
+    .toEqual(['One Action', 'One Action', 'Two Actions', 'Two Actions', 'Three Actions', 'Three Actions'])
+})
+
 it('rolls Qi Blast damage by action count with heightening', () => {
   expect(spellDamage('Qi Blast', 3).map(damage => damage.dice)).toEqual([2, 3, 4])
   expect(spellDamage('Qi Blast', 5).map(damage => damage.dice)).toEqual([4, 7, 8])

@@ -458,6 +458,14 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
     case 'Qi Blast':
       return rank >= 3 ? [2 + (rank - 3), 3 + 2 * (rank - 3), 4 + 2 * (rank - 3)]
         .map((dice, index) => ({ label: `${index + 1}-action damage`, dice, sides: 6, type: 'force' })) : []
+    case "Wronged Monk's Wrath": {
+      if (rank < 5) return []
+      const steps = Math.floor((rank - 5) / 2)
+      return [2 + steps, 3 + 2 * steps, 4 + 2 * steps].flatMap((dice, index) => [
+        { label: `${index + 1}-action force damage`, dice, sides: 6, type: 'force' },
+        { label: `${index + 1}-action electricity damage`, dice, sides: 12, type: 'electricity' },
+      ])
+    }
     case 'Eradicate Undeath':
       return rank >= 4 ? [{ label: 'Damage', dice: rank, sides: 12, type: 'vitality' }] : []
     case 'Rebuke Death':
@@ -630,6 +638,7 @@ export function spellActionRolls(name: string, rank: number, entry?: ContentEntr
     { damage: { ...damage, label: '2-action damage' }, actions: 'Two Actions' },
     { damage: { ...damage, label: '3-action damage per target' }, actions: 'Three Actions' },
   ])
+  if (name === "Wronged Monk's Wrath") return rolls.map((damage, index) => ({ damage, actions: ['One Action', 'Two Actions', 'Three Actions'][Math.floor(index / 2)] }))
   if (name === 'Qi Blast') return rolls.map((damage, index) => ({ damage, actions: ['One Action', 'Two Actions', 'Three Actions'][index] }))
   if (name === 'Harm') return rolls.flatMap(damage =>
     ['One Action', 'Two Actions', 'Three Actions'].map((actions, index) =>
