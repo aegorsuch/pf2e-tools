@@ -2,9 +2,56 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
-import { FeatSlots } from './FeatSlots'
+import { FeatSlots, SearchableFeatSlots } from './FeatSlots'
+import * as builder from './builder'
 import { getSettings, updateSettings } from './settings'
 import type { Character, ContentEntry } from './types'
+
+it('reuses closed feat rows during picker interaction and refreshes them for character changes', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const first: ContentEntry = { id: 'first', systems: ['pf2e'], kind: 'feat', source: 'official',
+    name: 'First Feat', level: 1, traits: ['Ranger'], description: '', data: {}, effects: [], updatedAt: 0 }
+  const second: ContentEntry = { ...first, id: 'second', name: 'Second Feat' }
+  const entries = [first, second]
+  const c: Character = { id: 'picker-cache', name: 'Test', systems: ['pf2e'], className: 'Ranger', level: 2,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, equipment: [], lores: [], languages: [],
+    entryIds: [], extraSlots: [], updatedAt: 0,
+    feats: [{ name: first.name, type: 'Class Feat', level: 1, slot: 'class:1:0' }] }
+  const slots = [{ key: 'class:1:0', category: 'class' as const, level: 1 },
+    { key: 'class:2:0', category: 'class' as const, level: 2 }]
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const save = vi.fn()
+  const choices = vi.spyOn(builder, 'featChoiceOptions')
+  const render = (character: Character) => root.render(<SearchableFeatSlots bare c={character}
+    entries={entries} save={save} categories={['class']} plannedFeatSlots={slots} />)
+  try {
+    await act(async () => render(c))
+    const calls = () => choices.mock.calls.filter(call => call[0] === first.name && call[3] === 'class:1:0').length
+    const initialCalls = calls()
+    expect(initialCalls).toBeGreaterThan(0)
+    const picker = container.querySelector<HTMLButtonElement>('[aria-label="L02 Class feat"]')!
+    await act(async () => picker.click())
+    expect(document.querySelector('[aria-label="L02 Class feat picker"]')).not.toBeNull()
+    expect(calls()).toBe(initialCalls)
+    const input = document.querySelector<HTMLInputElement>('[aria-label="Search L02 Class feats"]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'second')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(document.querySelector('[aria-label="L02 Class: Second Feat"]')).not.toBeNull()
+    expect(calls()).toBe(initialCalls)
+    await act(async () => render({ ...c, feats: [{ ...c.feats[0], name: second.name }] }))
+    expect(container.textContent).toContain('Second Feat')
+    expect(container.textContent).not.toContain('First Feat')
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    choices.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})
 
 it.each(['class', 'skill'] as const)('checks large %s sheets after rendering and discards stale checks', async category => {
   vi.useFakeTimers()

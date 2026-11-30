@@ -62,6 +62,7 @@ interface FeatSlotsProps extends SectionProps {
   onSearch?: (key: string, text: string) => void
   pickerEligibility?: (slot: PlannedSlot) => ContentEntry[]
   pickerVariantCache?: Map<string, FeatOption[]>
+  closedRowCache?: Map<string, ReactNode>
   plannedFeatSlots?: PlannedSlot[]
   features?: ContentEntry[]
   prelude?: ReactNode
@@ -294,7 +295,12 @@ export function SearchableFeatSlots(props: Omit<FeatSlotsProps, 'search' | 'onSe
     options: new Map<string, FeatOption[]>(),
   }), [props.c, props.entries, settings])
   const pickerVariantCache = cache.options
-  const body = () => <FeatSlots {...props} bare search={search} pickerEligibility={pickerEligibility} pickerVariantCache={pickerVariantCache}
+  // Reuse closed rows only while parent props and rules are unchanged.
+  const closedRowCache = useMemo(() => ({
+    context: [props, settings] as const,
+    rows: new Map<string, ReactNode>(),
+  }), [props, settings]).rows
+  const body = () => <FeatSlots {...props} bare search={search} pickerEligibility={pickerEligibility} pickerVariantCache={pickerVariantCache} closedRowCache={closedRowCache}
     onSearch={(key, text) => setSearch(previous => ({ ...previous, [key]: text }))} />
   if (props.bare) return body()
   const allSlots = props.plannedFeatSlots ?? plannedSlots(props.c, props.entries)
@@ -400,7 +406,7 @@ export function classArchetypeSlotViews(c: Character, entries: ContentEntry[], s
 const rowCollator = new Intl.Collator()
 
 export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', bare, search = {}, onSearch,
-  pickerEligibility, pickerVariantCache, plannedFeatSlots, features = [], prelude, selectors = [] }: FeatSlotsProps) {
+  pickerEligibility, pickerVariantCache, closedRowCache, plannedFeatSlots, features = [], prelude, selectors = [] }: FeatSlotsProps) {
   const checks = selectedChecks(c, entries)
   const deferSelectedChecks = !!onSearch && c.feats.length >= 80
   const allSlots = plannedFeatSlots ?? plannedSlots(c, entries)
@@ -705,6 +711,10 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
       {prelude}
       <ul className="feat-slot-list">
         {rows.map((row, rowIndex) => {
+          const rowCacheKey = row.kind === 'slot' ? JSON.stringify([row.slot.key, row.slot.displayCategory, rowIndex]) : undefined
+          const cachedRow = row.kind === 'slot' && search[`${row.slot.key}:open`] !== '1' && rowCacheKey
+            ? closedRowCache?.get(rowCacheKey) : undefined
+          if (cachedRow) return cachedRow
           const newLevel = rowIndex === 0 || rows[rowIndex - 1].level !== row.level
           const heading = !multi && newLevel
             ? <li className="feat-level-heading">Level {String(row.level).padStart(2, '0')}</li> : null
@@ -985,7 +995,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
               </li>] : variants.map(popupOption)
             })
           }
-          return (
+          const rendered = (
             <Fragment key={s.key}>
             {heading}
             <li className={`feat-slot-row${multi && rowIndex > 0 && newLevel ? ' feat-level-start' : ''}`}>
@@ -1211,6 +1221,8 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
             </li>
             </Fragment>
           )
+          if (!open && rowCacheKey) closedRowCache?.set(rowCacheKey, rendered)
+          return rendered
         })}
       </ul>
       {aboveLevel.length > 0 && (
