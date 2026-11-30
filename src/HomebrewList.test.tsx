@@ -13,7 +13,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 it.each([false, true])('confirms homebrew deletion before invoking its persistence handler: %s', (accepted) => {
   const entry = homebrewCharacterOptions([])[0]
-  const label = "Paragon's Guard Stance"
+  const label = equipmentDisplayName(entry.name)
   const confirm = vi.fn(() => accepted)
   vi.stubGlobal('window', { confirm })
   const onDelete = vi.fn()

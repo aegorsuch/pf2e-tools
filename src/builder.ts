@@ -9916,7 +9916,7 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
       enhanced = { ...enhanced, material: peachwood }
     }
     if (weapon.inventorInnovation && canBeWeaponInnovation(c, entries, weapon)) enhanced = { ...enhanced, material: 'Orichalcum' }
-    if (isGiantWeapon(c, entries, weapon)) enhanced = { ...enhanced, size: giantWeaponSize(c, entries), material: 'Orichalcum' }
+    if (isGiantWeapon(c, entries, weapon)) enhanced = { ...enhanced, size: giantWeaponSize(c, entries), material: builtIn?.material ?? 'Orichalcum' }
     if (plate) enhanced = { ...enhanced, material: plate.material, potency: weapon.potency, striking: weapon.striking }
     if (builtIn) enhanced = { ...enhanced, potency: Math.max(enhanced.potency, builtIn.potency),
       striking: Math.max(enhanced.striking, builtIn.striking), runes: [...new Set([...builtIn.runes,
