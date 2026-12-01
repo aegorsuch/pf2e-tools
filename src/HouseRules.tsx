@@ -25,7 +25,7 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
   { key: 'butcheringAxeScaling', label: 'Butchering Axe Automatic Enhancements',
     description: 'Butchering axes gain Grievous and Serrating as levels and rune capacity permit, and become orichalcum at level 18.' },
   { key: 'orcKnuckleDagger', label: 'Orc Knuckle Dagger',
-    description: 'Orcs gain an Orc Knuckle Dagger; Orc Knuckle Daggers gain Grievous at level 9 and become orichalcum at level 18.' },
+    description: 'Orcs and Dromaar gain an Orc Knuckle Dagger, except Dromaar Vindicators of Pharasma. Orc Knuckle Daggers gain Wounding and Grievous as levels and rune capacity permit, and become orichalcum at level 18. Bloodragers do not gain Wounding.' },
   { key: 'stabbingShotStance', label: 'Stabbing Shot Stance' },
   { key: 'repeatableDeityDomain', label: "Deity's Domain: Repeatable",
     description: "Deity's Domain and Advanced Deity's Domain can be taken multiple times, each with a different domain." },

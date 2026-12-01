@@ -7992,8 +7992,13 @@ export const armorClass = (c: Character, entries: ContentEntry[]) => armorClassB
 const DWARF_CLAN_PISTOL_ID = 'granted-weapon:dwarf:clan-pistol'
 const DWARF_CLAN_DAGGER_ID = 'granted-weapon:dwarf:clan-dagger'
 const ORC_KNUCKLE_DAGGER_ID = 'granted-weapon:orc:knuckle-dagger'
-const orcKnuckleDaggerAvailable = (c: Character) => getSettings().orcKnuckleDagger
-  && c.systems.includes('pf2e') && c.ancestry?.trim().toLowerCase() === 'orc'
+function orcKnuckleDaggerAvailable(c: Character, entries: ContentEntry[]) {
+  if (!getSettings().orcKnuckleDagger || !c.systems.includes('pf2e')) return false
+  const dromaar = c.heritage?.trim().toLowerCase() === 'dromaar'
+    || characterHeritages(c, entries).some(heritage => heritage.name === 'Dromaar')
+  return (c.ancestry?.trim().toLowerCase() === 'orc' || dromaar)
+    && !(dromaar && isVindicator(c, entries) && c.deity?.trim().toLowerCase() === 'pharasma')
+}
 
 const iruxiAttackIds = new Set([IRUXI_CLAWS.id, IRUXI_FANGS.id, IRUXI_TAIL.id, AUTOMATON_CLAW.id, AUTOMATON_PINCER.id, ...FIRST_WORLD_ARMAMENTS.map(entry => entry.id), ENERGY_BLAST.id, SKYFIRE_WING.id, FIRE_TALON.id, SHADOW_GRASP.id, WIND_CRASH.id, VITALITY_BLAST.id, DEVOURING_TENTACLE.id, CROWN_FANGS.id, FOREST_VINES.id, TENGU_BITE.id, TENGU_DOGFANG_BITE.id])
 const fleshwarpAttackIds = new Set(FLESHWARP_LIVING_WEAPONS.map(entry => entry.id))
@@ -8825,7 +8830,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
   const activeSolarian = c.systems.includes('sf2e') && (solarian || dedication) && attunement !== 'Unattuned'
   const weapons = [...carriedWeapons(c, entries).filter(weapon => weapon.id !== OFFENSIVE_DEFENSE_WEAPON_ID
     && (weapon.id !== DWARF_CLAN_DAGGER_ID || c.systems.includes('pf2e') && c.ancestry?.trim().toLowerCase() === 'dwarf')
-    && (weapon.id !== ORC_KNUCKLE_DAGGER_ID || orcKnuckleDaggerAvailable(c))
+    && (weapon.id !== ORC_KNUCKLE_DAGGER_ID || orcKnuckleDaggerAvailable(c, entries))
     && weapon.attachedTo !== 'granted-shield:solarian'
     && !(weapon.attachedTo && c.shield?.id === weapon.attachedTo && !shieldAllowsAttachments(c.shield))
     && (!SOLARIAN_CRYSTAL_WEAPON_IDS.includes(weapon.id) || activeSolarian
@@ -8903,7 +8908,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
         ...(saved.capacityLoaded !== undefined ? { capacityLoaded: saved.capacityLoaded } : {}) }
     } else weapons.push(grant)
   }
-  if (orcKnuckleDaggerAvailable(c) && !weapons.some(weapon => weapon.id === ORC_KNUCKLE_DAGGER_ID))
+  if (orcKnuckleDaggerAvailable(c, entries) && !weapons.some(weapon => weapon.id === ORC_KNUCKLE_DAGGER_ID))
     weapons.push({ id: ORC_KNUCKLE_DAGGER_ID, name: 'Orc Knuckle Dagger',
       potency: 0, striking: 0, runes: [], stowed: true })
   const ironFists = c.feats.some((feat) => /^Iron Fists?$/i.test(feat.name) && featTakenLevel(feat) <= c.level)
@@ -9491,7 +9496,7 @@ export const isLockedWeapon = (c: Character, name: string, entries: ContentEntry
   || !!id && iruxiAttackIds.has(id)
   || !!id && fleshwarpAttackIds.has(id)
   || id === lashingLimb.id
-  || id === ORC_KNUCKLE_DAGGER_ID && orcKnuckleDaggerAvailable(c)
+  || id === ORC_KNUCKLE_DAGGER_ID && orcKnuckleDaggerAvailable(c, entries)
   || (id ? grantedWeaponIndex(entries).ids.has(id) : grantedWeaponIndex(entries).names.has(name))
   || cachedDwarfClanWeaponGrants(c, entries).some(weapon => weapon.name === name && (!id || weapon.id === id))
 export function weaponEntry(entries: ContentEntry[], name: string, id?: string) {
@@ -10590,9 +10595,13 @@ export function automaticAxeRunes(c: Character, weapon: OwnedWeapon) {
 
 export function orcKnuckleDaggerRunes(c: Character, weapon: OwnedWeapon) {
   if (!c.systems.includes('pf2e') || !getSettings().orcKnuckleDagger
-    || !/^orc knuckle dagger$/i.test(weapon.name) || c.level < 9) return []
+    || !/^orc knuckle dagger$/i.test(weapon.name)) return []
   const potency = Math.max(weapon.potency, automaticWeaponFundamentals(c.level).potency)
-  return maxPropertyRunes(potency, c.level >= 18 ? 'Orichalcum' : weapon.material) > 0 ? ['Grievous'] : []
+  const bloodrager = c.className === 'Barbarian' && (selectedClassArchetype(c)?.name === 'Bloodrager'
+    || activeFeatsNamed(c, 'Bloodrager Dedication').length > 0)
+  const capacity = maxPropertyRunes(potency, c.level >= 18 ? 'Orichalcum' : weapon.material)
+  return [...(c.level >= 9 ? ['Grievous'] : []),
+    ...(c.level >= 7 && capacity >= 2 && !bloodrager ? ['Wounding'] : [])].slice(0, capacity)
 }
 
 const weaponGradeCache = new WeakMap<ContentEntry[], Map<string, ContentEntry[]>>()
