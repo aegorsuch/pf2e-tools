@@ -5,6 +5,19 @@ import { ATTACHED_WEAPONS, HAFT_STRIKER_WEAPON, OVERSIZED_THROW } from './supple
 import type { Character, ContentEntry } from './types'
 
 const equipmentNames = new WeakMap<ContentEntry[], Map<string, ContentEntry[]>>()
+const augmentationEntries = new WeakMap<ContentEntry[], Map<string, ContentEntry | undefined>>()
+
+function augmentationEntry(entries: ContentEntry[], id: string) {
+  let matches = augmentationEntries.get(entries)
+  if (!matches) {
+    matches = new Map()
+    augmentationEntries.set(entries, matches)
+  }
+  if (matches.has(id)) return matches.get(id)
+  const entry = entries.find(candidate => candidate.id === id && !candidate.deleted)
+  if (matches.size < 256) matches.set(id, entry)
+  return entry
+}
 
 function equipmentByName(entries: ContentEntry[]) {
   let names = equipmentNames.get(entries)
@@ -82,7 +95,7 @@ export function carriedBulk(c: Character, entries: ContentEntry[]) {
   if (companionEmpathyBracelets(c, entries).length) unknown = true
   if (c.shield?.attachedWeapon) unknown = true
   for (const augmentation of c.augmentations ?? [])
-    add(entries.find(entry => entry.id === augmentation.entryId && !entry.deleted))
+    add(augmentationEntry(entries, augmentation.entryId))
   if ((c.scrollAdeptPreparations ?? []).some(scroll => scroll && !scroll.used)) unknown = true
   return { bulk: unknown ? undefined : Math.floor(tenths / 10), maximum: bulkLimits(c, entries).maximum }
 }

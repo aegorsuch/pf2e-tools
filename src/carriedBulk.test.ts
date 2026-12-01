@@ -41,6 +41,18 @@ it('preserves equipment priority and system matching across catalog changes', ()
   expect(carriedBulk(c, [item('Shared', 4)]).bulk).toBe(4)
 })
 
+it('resolves augmentation bulk using the first non-deleted entry in each catalog', () => {
+  const implant = item('Implant', 2)
+  const entries = [{ ...implant, deleted: true }, implant, item('Implant', 5)]
+  const c: Character = { ...character, systems: ['sf2e'],
+    augmentations: [{ id: 'installed', entryId: implant.id, name: implant.name, slot: 'standard' }] }
+  expect(carriedBulk(c, entries).bulk).toBe(2)
+  expect(carriedBulk({ ...c, augmentations: [...c.augmentations!, { ...c.augmentations![0], id: 'second' }] }, entries).bulk).toBe(4)
+  expect(carriedBulk(c, [{ ...implant, data: { bulk: 3 } }]).bulk).toBe(3)
+  expect(carriedBulk(c, [{ ...implant, deleted: true }]).bulk).toBeUndefined()
+  expect(carriedBulk(c, []).bulk).toBeUndefined()
+})
+
 it.each(['Bayonet', 'Reinforced Stock'] as const)('counts attached %s as light bulk', attachedWeapon => {
   const gun = item('Rifle', 1, 'weapon')
   const c: Character = { ...character, equipment: [{ name: 'Tool', qty: 9 }],
