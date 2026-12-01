@@ -134,7 +134,7 @@ export function SensesAndSpeedSummary({ c, entries }: Pick<SectionProps, 'c' | '
   const hover = !speeds.some(movement => movement.source?.startsWith('Mounted: ')) && magneticLevitatorsActive(c, entries)
   return <summary className="character-section-summary">
     <strong>Senses and Speed</strong>
-    <span>{characterSenses.map(sense => sense.value).join(', ') || 'No special senses'}; Speed {speeds.map(movement =>
+    <span>{characterSenses.map(sense => formatSenses(sense.value)).join(', ') || 'No special senses'}; Speed {speeds.map(movement =>
       `${movementLabel(movement)}${movement.name === 'Land' && hover ? ' (hover)' : ''}`).join(', ')}
       {squeeze && `; ${squeeze}`}</span>
   </summary>

@@ -241,6 +241,16 @@ it('omits Limited Telepathy from the Senses and Speed section and its summary', 
   expect(builder.senses(c, [])).toContainEqual({ value: 'Limited Telepathy 30 feet', source: 'Lashunta' })
 })
 
+it('formats sense ranges consistently in the summary and expanded section', () => {
+  const c: Character = { ...base, level: 1, className: 'Ranger', activeSpells: ['Keen Smell'],
+    feats: [{ name: 'Initiate Warden', type: 'Class Feat', level: 1, choice: 'Keen Smell' }] }
+  const summary = renderToStaticMarkup(<SensesAndSpeedSummary c={c} entries={[]} />)
+  const detail = renderToStaticMarkup(<SensesAndSpeed c={c} entries={[]} save={() => {}} />)
+  expect(summary).toContain('Scent (Imprecise) 30; Speed')
+  expect(detail).toContain('Scent (Imprecise) 30<button')
+  expect(summary).not.toContain('Scent (imprecise) 30 feet')
+})
+
 it('shows professional weapon toolkit bonuses only while held', () => {
   const tool: ContentEntry = { ...mechanic, id: 'tool', kind: 'weapon', name: 'SLARP Rapid Laser Pistol', level: 4,
     traits: ['Tech'], data: { weapon_type: 'Ranged', weapon_category: 'Martial', hands: 1, damage: '2d6 F',
