@@ -3116,6 +3116,25 @@ it('sorts granted and selected weapon and armor runes together without changing 
   expect(armor.armors?.[0].runes).toEqual(['Shadow'])
 })
 
+it.each(['Melee', 'Ranged'] as const)('shows a melee-only Shockwave rune on both combination weapon views in %s form', form => {
+  const melee: ContentEntry = { ...weapon, name: 'Test Gun (Melee)', traits: ['Combination'],
+    data: { url: 'test-gun', weapon_category: 'Martial', weapon_type: 'Melee', damage: '1d8 bludgeoning' } }
+  const ranged: ContentEntry = { ...melee, id: 'test-ranged', name: 'Test Gun (Ranged)',
+    data: { ...melee.data, weapon_type: 'Ranged', damage: '1d6 piercing', range: 60 } }
+  const shockwave: ContentEntry = { ...shifting, id: 'shockwave', name: 'Shockwave',
+    data: { item_subcategory: 'Weapon Property Runes', usage: 'etched onto a bludgeoning melee weapon' } }
+  const c: Character = { ...character([]), weapons: [{ id: 'combo', name: ranged.name, combinationForm: form,
+    potency: 1, striking: 1, runes: ['Shockwave'] }] }
+  const entries = [melee, ranged, shockwave]
+  for (const displayOnly of [false, true]) {
+    const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} displayOnly={displayOnly} />)
+    expect(markup).toContain('>Shockwave</button>')
+    expect(markup).toMatch(/Melee Damage [^<]*Bludgeoning \(Splash\)/)
+    expect(markup).not.toMatch(/Ranged \(60\) Damage [^<]*Bludgeoning \(Splash\)/)
+  }
+  expect(c.weapons?.[0].runes).toEqual(['Shockwave'])
+})
+
 it('adds free Shifting only when Living Weapon is selected on the weapon', () => {
   const feat = { name: 'Living Weapon', type: 'General Feat', level: 1 }
   const enabled = renderToStaticMarkup(<WeaponList c={character([feat], true)} entries={[weapon, shifting]} save={() => {}} />)

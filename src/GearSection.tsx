@@ -1770,9 +1770,10 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             note={summary.strikeNote} />}{summary.damageRunes.map((rune, runeIndex) => rune.note
               ? <SourceNote key={`${rune.source}:${runeIndex}`} source={rune.source} note={rune.note} inlineSource={rune.source === 'Gravity Weapon' || rune.source === 'Pharasma (Moderate Boon)'} /> : null)}</>}{summary.inactive && ' (inactive)'}
         </>
-        const activeRunes = forms.length || card ? enhanced.runes.filter(rune => weaponRuneApplies(entries, enhanced, rune)) : enhanced.runes
+        const activeRunes = forms.length ? w.runes : card
+          ? enhanced.runes.filter(rune => weaponRuneApplies(entries, enhanced, rune)) : enhanced.runes
         const activeFreeRunes = freeRunes.filter((rune, index) =>
-          (!(forms.length || card) || weaponRuneApplies(entries, enhanced, rune.name))
+          (!card || weaponRuneApplies(entries, enhanced, rune.name))
           && freeRunes.findIndex(other => runeName(other.name) === runeName(rune.name)) === index)
         const combinationControl = activeCombinationForm && <label title="Changing combination forms uses an Interact action."
           onClick={event => event.stopPropagation()}>
@@ -1948,8 +1949,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             <SourceNote source={a.entry?.id === OFFENSIVE_DEFENSE_WEAPON_ID ? 'Offensive Defense' : 'Suppressing Fire / Primary Target'} note={area.note} /></small>)}
           {capacity > 0 && <small>{loaded}/{capacity} loaded</small>}
           {!upgradeWeapon && !fixed && <Runes
-            runes={activeRunes.filter(rune => !activeFreeRunes.some(free => runeName(free.name) === runeName(rune)))}
-            entries={entries} options={[]} limit={0} freeRunes={activeFreeRunes}
+            runes={activeRunes.filter(rune => !activeFreeRunes.some(free => runeBaseName(free.name) === runeBaseName(rune)))}
+            entries={entries} options={[]} limit={0} freeRunes={activeFreeRunes} level={c.level}
             source={strengthSource ? `Animal Strength: ${strengthSource.name}`
               : linkedSource ? `Inherited from ${linkedSource.name}` : unarmed ? `Inherited from ${handwrapItem.name}` : undefined} />}
           <AttackUpgrades attack={a} />

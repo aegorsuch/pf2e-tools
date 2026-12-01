@@ -2460,7 +2460,7 @@ it('shows both combination forms with shared runes, modifications, and active fo
   expect(summary).not.toContain('Impossible')
   const offense = renderToStaticMarkup(<WeaponList c={{ ...character, weapons: [weapon] }} entries={entries} save={() => {}} displayOnly />)
   expect(offense).toContain('>Impossible</button>')
-  expect(offense).not.toContain('>Vorpal</button>')
+  expect(offense).toContain('>Vorpal</button>')
   expect(offense).toMatch(/Melee Attack[\s\S]*?\(inactive\)[\s\S]*?>Sweep<\/button>[\s\S]*?Ranged \(120\) Attack [^<]*[\s\S]*?>Deadly d8<\/button>/)
   const meleeOffense = renderToStaticMarkup(<WeaponList c={{ ...character, weapons: [{ ...weapon, combinationForm: 'Melee' }] }}
     entries={entries} save={() => {}} displayOnly />)
