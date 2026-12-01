@@ -2461,10 +2461,12 @@ it('shows both combination forms with shared runes, modifications, and active fo
   const offense = renderToStaticMarkup(<WeaponList c={{ ...character, weapons: [weapon] }} entries={entries} save={() => {}} displayOnly />)
   expect(offense).toContain('>Impossible</button>')
   expect(offense).toContain('>Vorpal</button>')
-  expect(offense).toMatch(/Melee Attack[\s\S]*?\(inactive\)[\s\S]*?>Sweep<\/button>[\s\S]*?Ranged \(120\) Attack [^<]*[\s\S]*?>Deadly d8<\/button>/)
+  expect(offense).toMatch(/Melee Attack[\s\S]*?>Sweep<\/button>[\s\S]*?Ranged \(120\) Attack [^<]*[\s\S]*?>Deadly d8<\/button>/)
+  expect(offense).not.toContain('(inactive)')
   const meleeOffense = renderToStaticMarkup(<WeaponList c={{ ...character, weapons: [{ ...weapon, combinationForm: 'Melee' }] }}
     entries={entries} save={() => {}} displayOnly />)
-  expect(meleeOffense).toMatch(/Melee Attack[\s\S]*?Ranged \(120\) Attack [^<]*[\s\S]*?\(inactive\)/)
+  expect(meleeOffense).toMatch(/Melee Attack[\s\S]*?Ranged \(120\) Attack /)
+  expect(meleeOffense).not.toContain('(inactive)')
   expect(combinationForms([melee, { ...ranged, data: { ...ranged.data, url: 'different' } }], melee.name)).toEqual([])
 })
 
@@ -2478,7 +2480,8 @@ it.each([false, true])('keeps a thrown combination melee attack distinct from it
   const weapon = { ...main, name: melee.name, combinationForm: 'Ranged' as const }
   const html = renderToStaticMarkup(<WeaponList c={{ ...base, weapons: [weapon] }} entries={[melee, ranged]}
     save={() => {}} displayOnly={displayOnly} />)
-  expect(html).toMatch(/Melee Attack[\s\S]*?\(inactive\)[\s\S]*?>Thrown 20<\/button>[\s\S]*?Thrown \(20\) Attack [^<]*[\s\S]*?\(inactive\)[\s\S]*?>Thrown 20<\/button>[\s\S]*?Ranged \(60\) Attack /)
+  expect(html).toMatch(/Melee Attack[\s\S]*?>Thrown 20<\/button>[\s\S]*?Thrown \(20\) Attack [^<]*[\s\S]*?>Thrown 20<\/button>[\s\S]*?Ranged \(60\) Attack /)
+  expect(html).not.toContain('(inactive)')
   expect(html).toContain('Throwing Gun Thrown attack')
   expect(html).toContain('Throwing Gun Ranged attack')
 })

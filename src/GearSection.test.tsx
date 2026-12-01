@@ -605,7 +605,9 @@ it.each([false, true])('keeps combination melee and Stabbing Shot attacks distin
   expect(html.indexOf('Roll Test Gun Stabbing Shot Melee attack')).toBeLessThan(html.indexOf('Roll Test Gun Ranged attack'))
   expect(html).toMatch(/Stabbing Shot Melee attack[\s\S]*?>Shove<\/button>/)
   const meleeForm = render({ ...c, weapons: [{ ...c.weapons![0], combinationForm: 'Melee' }] })
-  expect(meleeForm).toMatch(/Stabbing Shot Melee attack[\s\S]*?\(inactive\)/)
+  expect(meleeForm).toContain('Roll Test Gun Stabbing Shot Melee attack')
+  expect(meleeForm).not.toContain('(inactive)')
+  expect(html).not.toContain('(inactive)')
 })
 
 function OpenGearSearch({ tab = 'Standard', ...props }: Parameters<typeof Search>[0] & { tab?: 'Standard' | 'Specific' | 'All' }) {

@@ -1728,9 +1728,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               attack: weaponAttack(c, entries, stabbingWeapon, { stabbingShot: true }) }] : [])]
           .map(summary => {
             const boostDamage = boost && boostActive ? weaponBoostDamage(summary.attack.entry, summary.attack.traits) : undefined
-            return { ...summary, inactive: !!forms.length
-            && (summary.form === 'Thrown' ? 'Melee' : summary.form?.endsWith('Melee') && summary.form !== 'Melee'
-              ? 'Ranged' : summary.form) !== activeCombinationForm,
+            return { ...summary,
             attackForm: (summary.form?.endsWith('Melee') ? 'Melee' : summary.form) ?? (summary.attack.entry
             ? isRanged(summary.attack.entry) ? 'Ranged' : 'Melee' : undefined),
             fulminatingShot: fulminatingShotDamage(c, summary.attack.entry),
@@ -1768,7 +1766,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               && <SourceNote source="Emblazon Armament" note="Includes a +1 status bonus to damage with your deity's favored weapon." />}{summary.strikeNote && <SourceNote
             source={String(summary.attack.entry?.data.named_weapon_source ?? summary.attack.entry?.data.special_weapon_source)}
             note={summary.strikeNote} />}{summary.damageRunes.map((rune, runeIndex) => rune.note
-              ? <SourceNote key={`${rune.source}:${runeIndex}`} source={rune.source} note={rune.note} inlineSource={rune.source === 'Gravity Weapon' || rune.source === 'Pharasma (Moderate Boon)'} /> : null)}</>}{summary.inactive && ' (inactive)'}
+              ? <SourceNote key={`${rune.source}:${runeIndex}`} source={rune.source} note={rune.note} inlineSource={rune.source === 'Gravity Weapon' || rune.source === 'Pharasma (Moderate Boon)'} /> : null)}</>}
         </>
         const activeRunes = forms.length ? w.runes : card
           ? enhanced.runes.filter(rune => weaponRuneApplies(entries, enhanced, rune)) : enhanced.runes
