@@ -3,6 +3,22 @@ import { Children, isValidElement, useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ChromaticRayRoll, DamageRoll, MultipleDamageRoll, rollChromaticRay, rollSpellDamage, rollTreehealerHealing, rollWarpWorld, spellActionRolls, spellDamage, SpellActions, SpellDamageRolls, sunBladeDamage, WarpWorldRoll } from './SpellDamage'
 
+it('heightens both Crystallized Vapors damage types every three ranks', () => {
+  expect(spellDamage('Crystallized Vapors', 3)).toEqual([])
+  for (const [rank, dice] of [[4, 1], [6, 1], [7, 2], [10, 3]]) {
+    expect(spellDamage('Crystallized Vapors', rank)[0]).toMatchObject({
+      dice, sides: 12, type: 'bludgeoning', components: [{ dice, sides: 12, type: 'cold' }],
+    })
+  }
+})
+
+it('heightens Murder of Crows damage by 3d4 per rank', () => {
+  expect(spellDamage('Murder of Crows', 1)).toEqual([])
+  for (const [rank, dice] of [[2, 6], [3, 9], [10, 30]]) {
+    expect(spellDamage('Murder of Crows', rank)[0]).toMatchObject({ dice, sides: 4, type: 'piercing' })
+  }
+})
+
 it('scales Draw Blood damage, persistent bleed, and healing by spell rank', () => {
   expect(spellDamage('Draw Blood', 1)).toEqual([])
   for (const rank of [2, 5, 10]) {
@@ -168,7 +184,7 @@ it('rolls Disintegrate damage without applying Fortitude outcomes', () => {
   }
 })
 
-it('rolls Silver Spear piercing and conditional spirit damage at heightened ranks', () => {
+it('rolls Silver Spear base piercing damage at heightened ranks without the fiend note', () => {
   const entry: ContentEntry = { id: 'silver-spear', name: 'Silver Spear', systems: ['pf2e'], kind: 'spell',
     source: 'official', level: 6, traits: ['Attack', 'Metal'], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
   expect(spellDamage('Silver Spear', 5)).toEqual([])
@@ -181,7 +197,8 @@ it('rolls Silver Spear piercing and conditional spirit damage at heightened rank
     expect(rollSpellDamage(damage)).toBe(rank * 2)
     const markup = renderToStaticMarkup(<SpellActions name="Silver Spear" rank={rank} entry={entry} />)
     expect(markup).toContain(`${rank * 2}d6 piercing`)
-    expect(markup).toContain(`Extra damage against fiends: ${rank * 2}d6 spirit`)
+    expect(markup).not.toContain('Extra damage against fiends')
+    expect(markup).not.toContain('spirit')
   }
 })
 

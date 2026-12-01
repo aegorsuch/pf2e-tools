@@ -97,6 +97,55 @@ it('rolls Draw Blood with its heightened persistent bleed and non-stacking Rage 
   } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
 })
 
+it('rolls both heightened Crystallized Vapors damage types with Blood Rage', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const entry: ContentEntry = { id: 'crystallized-vapors', name: 'Crystallized Vapors', systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 4, traits: ['Attack'], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SpellActions name={entry.name} rank={7} entry={entry} damageBonus={8} />))
+    const button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Crystallized Vapors: Damage"]')!
+    expect(button.textContent).toBe('2d12+8 Bludgeoning + 2d12 Cold + 4 Persistent Bleed')
+    await act(async () => button.click())
+    expect(button.textContent?.trim()).toBe('10 Bludgeoning + 2 Cold + 4 Persistent Bleed')
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
+
+it('rolls heightened Murder of Crows damage with Blood Rage', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const entry: ContentEntry = { id: 'murder-of-crows', name: 'Murder of Crows', systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 2, traits: ['Attack'], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SpellActions name={entry.name} rank={3} entry={entry} damageBonus={8} />))
+    const button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Murder of Crows: Damage"]')!
+    expect(button.textContent).toBe('9d4+8 Piercing + 4 Persistent Bleed')
+    await act(async () => button.click())
+    expect(button.textContent?.trim()).toBe('17 Piercing + 4 Persistent Bleed')
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
+
+it('shows only Silver Spear piercing and Blood Rage bleed on its roll', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0.5)
+  for (let i = 0; i < 5; i++) random.mockReturnValueOnce(0.67)
+  const entry: ContentEntry = { id: 'silver-spear', name: 'Silver Spear', systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 6, traits: ['Attack'], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SpellActions name={entry.name} rank={6} entry={entry} damageBonus={8} />))
+    const button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Silver Spear: Damage"]')!
+    expect(button.textContent).toBe('12d6+8 Piercing + 4 Persistent Bleed')
+    await act(async () => button.click())
+    expect(button.textContent?.trim()).toBe('61 Piercing + 4 Persistent Bleed')
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
+
 it('rolls heightened Iron Rain damage and persistent bleed', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.spyOn(Math, 'random').mockReturnValue(0)
@@ -129,20 +178,37 @@ it("rolls heightened Rose's Thorns damage", async () => {
   } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
 })
 
-it('rolls Spiked Carapace without stacking different persistent bleed effects', async () => {
+it('uses the higher Blood Rage bleed roll only while its house rule is enabled', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+  const previous = getSettings().higherBloodRageBleed
+  updateSettings({ higherBloodRageBleed: true })
   const entry: ContentEntry = { id: 'spiked-carapace', name: 'Spiked Carapace', systems: ['pf2e'], kind: 'spell',
     source: 'official', level: 5, traits: ['Attack'], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
   const container = document.createElement('div')
   const root = createRoot(container)
   try {
-    await act(async () => root.render(<SpellActions name={entry.name} rank={7} entry={entry} damageBonus={8} />))
+    await act(async () => root.render(<SpellActions name={entry.name} rank={5} entry={entry} damageBonus={8} />))
     const button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Spiked Carapace: Damage"]')!
-    expect(button.textContent).toBe('7d8+8 Piercing + 2d8 or 4 Persistent Bleed')
+    expect(button.textContent).toBe('5d8+8 Piercing + 1d8 Persistent Bleed (minimum 4)')
     await act(async () => button.click())
-    expect(button.textContent?.trim()).toBe('15 Piercing + 2 Persistent Bleed or 4 Persistent Bleed')
-  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+    expect(button.textContent?.trim()).toBe('13 Piercing + 4 Persistent Bleed')
+    await act(async () => button.click())
+    random.mockReturnValue(0.5)
+    await act(async () => button.click())
+    expect(button.textContent?.trim()).toBe('33 Piercing + 5 Persistent Bleed')
+    await act(async () => { button.click(); updateSettings({ higherBloodRageBleed: false })
+      root.render(<SpellActions name={entry.name} rank={5} entry={entry} damageBonus={8} />) })
+    expect(button.textContent).toBe('5d8+8 Piercing + 1d8 or 4 Persistent Bleed')
+    random.mockReturnValue(0)
+    await act(async () => button.click())
+    expect(button.textContent?.trim()).toBe('13 Piercing + 1 Persistent Bleed or 4 Persistent Bleed')
+  } finally {
+    await act(async () => root.unmount())
+    updateSettings({ higherBloodRageBleed: previous })
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
 })
 
 it('rolls spell attacks with multiple attack penalties and restores the bonus', async () => {
@@ -165,6 +231,35 @@ it('rolls spell attacks with multiple attack penalties and restores the bonus', 
     await act(async () => button.click())
     expect(button.textContent).toBe('AC, +7')
   } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
+
+it('shows Slashing Gust targets according to available hands', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const spell: ContentEntry = { id: 'slashing-gust', name: 'Slashing Gust', systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 1, traits: ['Attack', 'Cantrip'], description: '',
+    data: { tradition: 'Primal', actions: 'Two Actions', targets: '1 or 2 creatures' }, effects: [], updatedAt: 0 }
+  const sword: ContentEntry = { id: 'sword', name: 'Sword', systems: ['pf2e'], kind: 'weapon',
+    source: 'official', level: 0, traits: [], description: '', data: { hands: 1, weapon_category: 'Martial' }, effects: [], updatedAt: 0 }
+  const weapon = { id: 'sword', name: sword.name, potency: 0, striking: 0, runes: [] }
+  const c: Character = { id: 'druid', name: 'Druid', className: 'Druid', systems: ['pf2e'], level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 18, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    spellcasting: { ability: 'wis', tradition: 'Primal', rank: 1, slots: {}, prepared: { '0:0': spell.id } } }
+  const entries = [spell, sword]
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    const render = async (character: Character) => act(async () => root.render(<SpellsSection c={character} entries={entries} save={() => {}} />))
+    await render(c)
+    expect(container.textContent).toContain('1 or 2 creatures')
+    await render({ ...c, weapons: [weapon] })
+    expect(container.textContent).not.toContain('1 or 2 creatures')
+    expect(container.textContent).toContain('1 creature')
+    await render({ ...c, weapons: [weapon, { ...weapon, id: 'other' }] })
+    expect(container.textContent).toContain('Requires a free hand')
+    await render({ ...c, weapons: [{ ...weapon, stowed: true }] })
+    expect(container.textContent).toContain('1 or 2 creatures')
+  } finally { await act(async () => root.unmount()); vi.unstubAllGlobals() }
 })
 
 it('updates signature spell damage when the cast rank changes', async () => {

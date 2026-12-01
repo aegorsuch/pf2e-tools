@@ -11,6 +11,8 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
   { key: 'treeClimberLandSpeed', label: 'Tree Climber Climb Speed Matches Land Speed' },
   { key: 'bloodragerClassFeat', label: 'Bloodrager: Level 2 Class Feat',
     description: 'Bloodragers gain a level 2 class feat in addition to Bloodrager Dedication.' },
+  { key: 'higherBloodRageBleed', label: 'Blood Rage: Higher Spell Bleed',
+    description: 'When Blood Rage and a spell both cause persistent bleed, use the higher rolled amount each turn.' },
   { key: 'gauntletHandwrapRunes', label: 'Gauntlets Inherit Handwrap Property Runes' },
   { key: 'earthbreakerScaling', label: 'Earthbreaker Automatic Enhancements',
     description: 'Earthbreakers gain Crushing, Grievous, Impactful, and Shockwave as levels and rune capacity permit, and become orichalcum at level 18.' },

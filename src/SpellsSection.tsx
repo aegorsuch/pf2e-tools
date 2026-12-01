@@ -2,7 +2,7 @@ import { EntryDescription } from './EntryDescription'
 import { apparitionLimit, attunedApparitions, primaryApparition, type Apparition } from './apparitions'
 import { confirmRemoval } from './confirmRemoval'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { ABILITIES, ABILITY_LABEL, abilityMod, activeAnimalFeatures, activeBattleForm, activeFeatsNamed, activeUntamedShiftEffects, boneShieldActive, boneShieldChange, canopyCrawlerAffects, canopyCrawlerTarget, championDevotionOptions, classSpellcasting, companionSpellTarget, focusSpells, investigatorMethodologies, isMagicHideActive, isSpellActive, knowsSpell, magicHideChange, proficiencyBonus, protectCompanionTarget, protectCompanionTargets, ranksAt, rogueRackets, signed, spellActiveChange, spellRemovalChange, untamedShiftChoices, type SectionProps } from './builder'
+import { ABILITIES, ABILITY_LABEL, abilityMod, activeAnimalFeatures, activeBattleForm, activeFeatsNamed, activeUntamedShiftEffects, boneShieldActive, boneShieldChange, canopyCrawlerAffects, canopyCrawlerTarget, championDevotionOptions, classSpellcasting, companionSpellTarget, equippedHands, focusSpells, investigatorMethodologies, isMagicHideActive, isSpellActive, knowsSpell, magicHideChange, proficiencyBonus, protectCompanionTarget, protectCompanionTargets, ranksAt, rogueRackets, signed, spellActiveChange, spellRemovalChange, totalArmHands, totalHandCapacity, untamedShiftChoices, type SectionProps } from './builder'
 import { ANIMAL_FEATURES, PERSISTENT_SPELLS } from './supplemental'
 import { persistentSpellLocked } from './builder'
 import type { Character, ContentEntry } from './types'
@@ -1283,7 +1283,7 @@ function SpellItem({ c, entries = [], name, nameControl, entry, note, onRemove, 
   attackBonus?: number
   spellcastingModifier?: number
 }) {
-  const metadata = spellMetadata(entry, rank, c)
+  const metadata = spellMetadata(entry, rank, c, entries)
   const activeToggle = onToggle && <label><input type="checkbox" aria-label={`${name} active`} checked={!!active}
     disabled={!!active && persistentSpellLocked(c, name)}
     onChange={(e) => onToggle(e.target.checked)} /> {activeLabel ?? 'Active'}</label>
@@ -1338,12 +1338,12 @@ function heightenedRangeDuration(entry: ContentEntry | undefined, rank: number) 
   return result.duration ? { ...(result.range ? { range: result.range } : {}), duration: result.duration } : undefined
 }
 
-function spellMetadata(entry?: ContentEntry, rank = entry?.level ?? 0, c?: Character) {
-  const base = spellMetadataBase(entry, rank, c)
+function spellMetadata(entry: ContentEntry | undefined, rank: number, c: Character, entries: ContentEntry[]) {
+  const base = spellMetadataBase(entry, rank, c, entries)
   return { ...base, ...heightenedRangeDuration(entry, rank) }
 }
 
-function spellMetadataBase(entry?: ContentEntry, rank = entry?.level ?? 0, c?: Character) {
+function spellMetadataBase(entry: ContentEntry | undefined, rank: number, c: Character, entries: ContentEntry[]) {
   const value = (...keys: string[]) => {
     for (const key of keys) {
       const current = entry?.data[key]
@@ -1363,6 +1363,8 @@ function spellMetadataBase(entry?: ContentEntry, rank = entry?.level ?? 0, c?: C
   const targets = value('area', 'targets', 'target')
   const save = name === 'Supercharge Prism' ? 'Reflex' : value('saving_throw', 'save', 'saving_throw_dc')
   const tracks = name === 'Vanishing Tracks'
+  const slashingGustHands = name === 'Slashing Gust'
+    ? Math.min(totalArmHands(c), totalHandCapacity(c) - equippedHands(c, entries)) : 0
   const instant = [
     'Distracting Decoy', 'Heal Animal', 'Heal Companion', 'Slime Spit', 'Snare Hopping',
     "Hunter's Luck", 'Soothing Mist', 'Threatening Mimicry', 'Mindlink', 'Pulverizing Wake', 'Combustion', 'Terrain Transposition',
@@ -1383,7 +1385,9 @@ function spellMetadataBase(entry?: ContentEntry, rank = entry?.level ?? 0, c?: C
       || tracks && range === '—' ? 'Self'
       : /^\d+$/.test(range) ? Number(range) === 0 ? 'Touch' : `${range} feet` : range.replace(/^touch$/i, 'Touch'),
     save: save === '—' ? /\b(?:basic )?(?:Fortitude|Reflex|Will)(?= (?:saving throws?|saves?))/i.exec(entry?.description ?? '')?.[0] ?? save : save,
-    targets: name === 'Beastmaster Trance' && getSettings().singleAnimalCompanion ? 'Your animal companion'
+    targets: name === 'Slashing Gust' ? slashingGustHands >= 2
+      ? '1 or 2 creatures' : slashingGustHands >= 1 ? '1 creature' : 'Requires a free hand'
+      : name === 'Beastmaster Trance' && getSettings().singleAnimalCompanion ? 'Your animal companion'
       : name === 'Supercharge Prism' ? '20-foot line'
       : name === 'Bramble Bush' ? '5-foot cube'
       : name === 'Magic Passage' ? `5-foot-wide, 10-foot-tall, ${rank >= 7 ? 20 : 10}-foot-deep section of wooden, plaster, or stone wall`
@@ -1511,7 +1515,7 @@ export function WitchwarperRepertoire({ c, entries, save }: SectionProps) {
           const castRank = allowedRanks.includes(requestedRank) ? requestedRank : rank
           const freeSlot = Array.from({ length: slots[castRank] ?? 0 }, (_, index) => `${castRank}:${index}`)
             .find(key => !sc.spentSlots?.includes(key))
-          const metadata = spellMetadata(slot.entry, rank === 0 ? Math.ceil(c.level / 2) : castRank, c)
+          const metadata = spellMetadata(slot.entry, rank === 0 ? Math.ceil(c.level / 2) : castRank, c, entries)
           const value = slot.granted ? slot.entry?.id ?? slot.granted : slot.value
           return <li className="spellbook-row" key={slot.key}>
             <div className="spellbook-slot">
@@ -2042,10 +2046,10 @@ export function AnimistApparitionSpells({ c, entries, save }: SectionProps) {
             </div>
             <span><small>Spell</small>{selectedEntry?.name ?? (selectedValue ? `${selectedValue} (unavailable)` : '—')}</span>
             <span><small>Rank</small>{rank}</span>
-            <span><small>Range</small>{selectedEntry ? spellMetadata(selectedEntry, rank, c).range : '—'}</span>
-            <span><small>Defense</small>{selectedEntry ? spellSave(spellMetadata(selectedEntry, rank, c).save,
+            <span><small>Range</small>{selectedEntry ? spellMetadata(selectedEntry, rank, c, entries).range : '—'}</span>
+            <span><small>Defense</small>{selectedEntry ? spellSave(spellMetadata(selectedEntry, rank, c, entries).save,
               apparitionDC, selectedEntry, apparitionDC === undefined ? undefined : apparitionDC - 10) : '—'}</span>
-            <span><small>Area/Targets</small>{selectedEntry ? spellMetadata(selectedEntry, rank, c).targets : '—'}</span>
+            <span><small>Area/Targets</small>{selectedEntry ? spellMetadata(selectedEntry, rank, c, entries).targets : '—'}</span>
           </li>
         })}</ul>
       </section>
@@ -3216,7 +3220,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
                 && requestedRank >= selectedOption.baseRank
                 && ((automaticSlots[requestedRank] ?? 0) > 0 || requestedRank === libraryScrollRank)
               const castRank = cantrip ? Math.ceil(c.level / 2) : allowedRank ? requestedRank : rank
-              const metadata = spellMetadata(selectedEntry, castRank, c)
+              const metadata = spellMetadata(selectedEntry, castRank, c, entries)
               const displayedSelection = preparedClass && selectedOption && selectedValue === selectedOption.name
                 ? { ...selectedOption, entryId: undefined } : selectedOption
               const showOptions = slotOptions.length <= 10 || preparedSlot === slotKey

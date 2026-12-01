@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { ActionIcon } from './ActionIcon'
+import { getSettings } from './settings'
 import type { ContentEntry } from './types'
 
 type Damage = { label: string; dice: number; sides: number; type: string; bonus?: number; minimum?: number; unrolled?: string[]; targetComponents?: number; bloodRageBleed?: number
-  additional?: { dice: number; sides: number; type: string; label?: string; bonus?: number }; outcomes?: { label: string; dice: number }[]
+  additional?: { dice: number; sides: number; type: string; label?: string; bonus?: number; minimum?: number }; outcomes?: { label: string; dice: number }[]
   components?: { dice: number; sides: number; type: string; displayType?: string; bonus?: number }[]; combineComponents?: boolean; note?: string }
 type DamageResult = number | number[] | { primary: number; additional: number }
 type DamageRollState = DamageResult | { damage: Damage; result: DamageResult }
@@ -16,6 +17,14 @@ const isDragonBreathEnergy = (energy: string | undefined): energy is DragonBreat
 
 export function spellDamage(name: string, rank: number, spellcastingModifier?: number, energyType?: string): Damage[] {
   switch (name) {
+    case 'Crystallized Vapors': {
+      if (rank < 4) return []
+      const dice = 1 + Math.floor((rank - 4) / 3)
+      return [{ label: 'Damage', dice, sides: 12, type: 'bludgeoning',
+        components: [{ dice, sides: 12, type: 'cold' }] }]
+    }
+    case 'Murder of Crows':
+      return rank >= 2 ? [{ label: 'Damage', dice: 3 * rank, sides: 4, type: 'piercing' }] : []
     case 'Spiked Carapace': {
       if (rank < 5) return []
       const heightened = Math.floor((rank - 5) / 2)
@@ -756,16 +765,17 @@ function spellDamageDisplay(damage: Damage): Damage {
       displayType: component.displayType && capitalize(component.displayType) })) }
 }
 
-function mergeFixedBloodRageBleed(damage: Damage): Damage {
+function mergeBloodRageBleed(damage: Damage, higherRolledBleed = false): Damage {
   const extra = damage.additional
-  if (!damage.bloodRageBleed || !extra || extra.label || extra.dice !== 0
+  if (!damage.bloodRageBleed || !extra || extra.label || extra.dice !== 0 && !higherRolledBleed
     || extra.type.toLowerCase() !== 'persistent bleed') return damage
   return { ...damage, bloodRageBleed: undefined,
-    additional: { ...extra, bonus: Math.max(extra.bonus ?? 0, damage.bloodRageBleed) } }
+    additional: extra.dice > 0 ? { ...extra, minimum: Math.max(extra.minimum ?? 0, damage.bloodRageBleed) }
+      : { ...extra, bonus: Math.max(extra.bonus ?? 0, damage.bloodRageBleed) } }
 }
 
-function spellRollFormula(damage: Damage) {
-  const display = spellDamageDisplay(mergeFixedBloodRageBleed(damage))
+function spellRollFormula(damage: Damage, higherRolledBleed = false) {
+  const display = spellDamageDisplay(mergeBloodRageBleed(damage, higherRolledBleed))
   const extra = display.additional
   if (display.bloodRageBleed && extra && !extra.label && extra.dice > 0 && extra.type === 'Persistent Bleed') {
     const primary = damageTitle({ ...display, note: undefined, bloodRageBleed: undefined, additional: undefined })
@@ -776,11 +786,13 @@ function spellRollFormula(damage: Damage) {
   const title = damageTitle({ ...display, note: undefined, bloodRageBleed: undefined,
     additional: display.additional?.label ? undefined : display.additional })
   const formula = damage.label === 'Damage' ? title.replace(/^Damage: /, '') : title
-  return display.bloodRageBleed ? `${formula} + ${display.bloodRageBleed} Persistent Bleed` : formula
+  return display.bloodRageBleed ? `${formula} + ${display.bloodRageBleed} Persistent Bleed`
+    : extra?.minimum !== undefined ? `${formula} (minimum ${extra.minimum})` : formula
 }
 
-function baseSpellDamage(damage: Damage): Damage {
-  const additional = damage.additional?.label && /\bcritical\b/i.test(damage.additional.label) ? undefined : damage.additional
+function baseSpellDamage(damage: Damage, name: string): Damage {
+  const additional = name === 'Silver Spear' || damage.additional?.label && /\bcritical\b/i.test(damage.additional.label)
+    ? undefined : damage.additional
   const components = damage.components?.filter(component => !/\bcritical\b/i.test(component.type))
   return { ...damage, additional, components: components?.length ? components : undefined }
 }
@@ -796,6 +808,7 @@ export function DamageRoll({ name, damage, actions, showLabel, showFormula, disa
   showFormula?: boolean; toggleResult?: boolean; preserveDamage?: boolean; showNote?: boolean; buttonText?: string; buttonLabel?: string; resultOnButton?: boolean; omitDamageLabel?: boolean
 }) {
   const [result, setResult] = useState<DamageRollState>()
+  const { higherBloodRageBleed } = getSettings()
   const snapshot = hasDamageSnapshot(result)
   const displayedDamage = snapshot ? result.damage : damage
   const rawResult = snapshot ? result.result : result
@@ -803,16 +816,18 @@ export function DamageRoll({ name, damage, actions, showLabel, showFormula, disa
     && !displayedDamage.additional.label && displayedDamage.additional.dice > 0
     && displayedDamage.additional.type.toLowerCase() === 'persistent bleed'
     && rawResult && !Array.isArray(rawResult) && typeof rawResult === 'object'
-  const mergedDamage = omitDamageLabel ? mergeFixedBloodRageBleed(displayedDamage) : displayedDamage
+  const mergedDamage = omitDamageLabel ? mergeBloodRageBleed(displayedDamage, higherBloodRageBleed) : displayedDamage
   const displayedResult = rawResult && !Array.isArray(rawResult) && typeof rawResult === 'object'
     && displayedDamage.bloodRageBleed && !mergedDamage.bloodRageBleed
-    ? { ...rawResult, additional: mergedDamage.additional?.bonus ?? rawResult.additional } : rawResult
+    ? { ...rawResult, additional: mergedDamage.additional?.minimum !== undefined
+      ? Math.max(rawResult.additional, mergedDamage.additional.minimum)
+      : mergedDamage.additional?.bonus ?? rawResult.additional } : rawResult
   const title = damageTitle(damage)
   const omitLabel = omitDamageLabel && damage.label === 'Damage'
   const formulaDamage = omitDamageLabel ? spellDamageDisplay(damage) : damage
   const resultDamage = omitDamageLabel ? spellDamageDisplay(mergedDamage) : displayedDamage
   const formulaTitle = damageTitle({ ...damage, note: undefined })
-  const formula = omitDamageLabel ? spellRollFormula(damage)
+  const formula = omitDamageLabel ? spellRollFormula(damage, higherBloodRageBleed)
     : `${formulaTitle}${/\b(?:damage|HP)\b/i.test(damage.type) ? '' : ' damage'}`
   return <span>
     <button type="button" disabled={disabled && !(toggleResult && result !== undefined)} className={actions ? 'spell-action-button' : undefined}
@@ -933,7 +948,7 @@ export function SpellActions({ name, rank, entry, spellcastingModifier, actionOv
   const rawRolls = spellActionRolls(name, rank, entry, spellcastingModifier)
   const allRolls = rawRolls.filter(roll => !/^critical\b/i.test(roll.damage.label)
     || !rawRolls.some(other => !/^critical\b/i.test(other.damage.label))).map(roll => ({
-    ...roll, damage: baseSpellDamage(withBloodRage(roll.damage, damageBonus)),
+    ...roll, damage: baseSpellDamage(withBloodRage(roll.damage, damageBonus), name),
   }))
   const action = actionOverride?.replace(/^Single Action$/i, 'One Action')
   const rolls = ['Heal', 'Rebuke Death'].includes(name) && action && /^(?:One|Two|Three) Actions?$/i.test(action)
@@ -954,5 +969,5 @@ export function SpellDamageRolls({ name, rank, spellcastingModifier, energyType,
   const rolls = spellDamage(name, rank, spellcastingModifier, energyType)
   return <>{rolls.filter(damage => !/^critical\b/i.test(damage.label)
     || !rolls.some(other => !/^critical\b/i.test(other.label))).map((damage) =>
-    <DamageRoll key={`${damage.label}:${damage.dice}`} name={name} damage={baseSpellDamage(withBloodRage(damage, damageBonus))} toggleResult preserveDamage resultOnButton omitDamageLabel />)}</>
+    <DamageRoll key={`${damage.label}:${damage.dice}`} name={name} damage={baseSpellDamage(withBloodRage(damage, damageBonus), name)} toggleResult preserveDamage resultOnButton omitDamageLabel />)}</>
 }
