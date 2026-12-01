@@ -13,6 +13,37 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
+it('refreshes equipment results and character restrictions when reopening cached categories', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const c: Character = { id: 'cache', systems: ['pf2e'], name: 'Test', level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const boots: ContentEntry = { id: 'boots', name: 'Boots', kind: 'item', systems: ['pf2e'],
+    source: 'official', level: 1, traits: [], description: '', data: { usage: 'worn boots' }, effects: [], updatedAt: 0 }
+  const ring: ContentEntry = { ...boots, id: 'ring', name: 'Ring', data: { usage: 'worn ring' } }
+  const entries = [boots, ring]
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const save = vi.fn()
+  try {
+    await act(async () => root.render(<EquipmentSearch c={c} entries={entries} save={save} category="Boots" />))
+    expect(container.querySelector('[aria-label="Add Boots"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="Add Ring"]')).toBeNull()
+    await act(async () => root.render(<EquipmentSearch c={c} entries={entries} save={save} category="Rings" />))
+    expect(container.querySelector<HTMLButtonElement>('[aria-label="Add Ring"]')?.disabled).toBe(false)
+    const full = { ...c, equipment: [{ name: 'Ring', qty: 10, group: 'Rings' as const }] }
+    await act(async () => root.render(<EquipmentSearch c={full} entries={entries} save={save} category="Rings" />))
+    expect(container.querySelector<HTMLButtonElement>('[aria-label="Add Ring"]')?.disabled).toBe(true)
+    await act(async () => root.render(<EquipmentSearch c={c} entries={[ring]} save={save} category="Boots" />))
+    expect(container.querySelector('[aria-label="Add Boots"]')).toBeNull()
+    await act(async () => root.render(<EquipmentSearch c={c} entries={entries} save={save} category="Boots" />))
+    expect(container.querySelector('[aria-label="Add Boots"]')).not.toBeNull()
+  } finally {
+    await act(async () => root.unmount())
+  }
+})
+
 it('pages equipment results while searching and sorting the complete list', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const c: Character = { id: 'pages', systems: ['pf2e'], name: 'Test', level: 1,

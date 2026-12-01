@@ -11,6 +11,38 @@ import { PickerSort, sortPickerOptions, type PickerSortOrder } from './PickerSor
 
 const PAGE = 100
 
+function buildCandidates(entries: SectionProps['entries'], category?: EquipmentGroupName) {
+  return entries.filter(entry => entry.kind === 'item'
+    && !isCompanionEquipmentItem(entry) && isLowestGrade(entries, entry)
+    && (!isKillersBelt(entry.name) || equipmentDisplayName(entry.name) === "Killer's Belt")
+    && (!category || equipmentFitsGroup(entry, category))).map(entry => {
+    const displayName = equipmentDisplayName(gradedItemBase(entry))
+    return {
+      entry,
+      displayName,
+      searchName: entry.name.replace(/[\u2018\u2019]/g, "'").toLowerCase(),
+      searchDisplay: displayName.toLowerCase(),
+      key: entry.source === 'official' && entry.data.url
+        ? `${entry.systems.join(',')}:${entry.data.url}:${entry.level}:${displayName}` : entry.id,
+    }
+  })
+}
+
+const candidateCache = new WeakMap<SectionProps['entries'], Map<EquipmentGroupName | undefined, ReturnType<typeof buildCandidates>>>()
+
+function equipmentCandidates(entries: SectionProps['entries'], category?: EquipmentGroupName) {
+  let categories = candidateCache.get(entries)
+  if (!categories) {
+    categories = new Map()
+    candidateCache.set(entries, categories)
+  }
+  const cached = categories.get(category)
+  if (cached) return cached
+  const candidates = buildCandidates(entries, category)
+  if (categories.size < 12) categories.set(category, candidates)
+  return candidates
+}
+
 export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkill }: SectionProps & {
   category?: EquipmentGroupName; onClose?: () => void; fixedSkill?: string
 }) {
@@ -20,20 +52,7 @@ export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkil
   const [skill, setSkill] = useState('')
   const [limit, setLimit] = useState(PAGE)
   const ringsFull = ringCount(c, entries) >= ringCapacity(c)
-  const candidates = useMemo(() => entries.filter(entry => entry.kind === 'item'
-    && !isCompanionEquipmentItem(entry) && isLowestGrade(entries, entry)
-    && (!isKillersBelt(entry.name) || equipmentDisplayName(entry.name) === "Killer's Belt")
-    && (!category || equipmentFitsGroup(entry, category))).map(entry => {
-    const displayName = equipmentDisplayName(isLowestGrade(entries, entry) ? gradedItemBase(entry) : entry.name)
-    return {
-      entry,
-      displayName,
-      searchName: entry.name.replace(/[\u2018\u2019]/g, "'").toLowerCase(),
-      searchDisplay: displayName.toLowerCase(),
-      key: entry.source === 'official' && entry.data.url
-        ? `${entry.systems.join(',')}:${entry.data.url}:${entry.level}:${displayName}` : entry.id,
-    }
-  }), [category, entries])
+  const candidates = useMemo(() => equipmentCandidates(entries, category), [category, entries])
   const availableSkills = useMemo(() => {
     if (fixedSkill) return []
     const found = new Set<string>()
