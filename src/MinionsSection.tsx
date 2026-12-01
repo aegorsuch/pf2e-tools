@@ -8,6 +8,7 @@ import { ABILITY_LABEL, ABILITIES, activeFeatsNamed, armorClassBreakdown, classD
 import { adoptedAncestryText, isCompanionAdvancement, isCompanionSpecialization, selectedFeatEntry } from './featChoices'
 import { ActiveSpellActions, CompanionSpellOptions, SpiritOfTheBeastOptions } from './SpellsSection'
 import { ActionIcon } from './ActionIcon'
+import { AttackRollButton } from './AttackRollButton'
 import { formatTraitLabel } from './GearTraits'
 import { DamageRoll } from './SpellDamage'
 import { newId } from './db'
@@ -473,7 +474,10 @@ function SortedMinionSections({ children }: { children: ReactNode }) {
   return <>{Children.toArray(children).sort((a, b) => name(a).localeCompare(name(b), undefined, { sensitivity: 'base' }))}</>
 }
 
-function MinionFerocity({ c, ferocity, entries }: { c: Character; ferocity: ReturnType<typeof minionFerocity>; entries?: ContentEntry[] }) {
+function MinionFerocity({ c, ferocity, entries, active, onChange, companionName }: {
+  c: Character; ferocity: ReturnType<typeof minionFerocity>; entries?: ContentEntry[]
+  active?: boolean; onChange?: (active: boolean) => void; companionName?: string
+}) {
   if (!ferocity) return null
   const name = adoptedAncestryText(c, 'Orc Ferocity')
   const description = `Once per day, when reduced to 0 HP but not immediately killed, remain at 1 HP instead of being knocked out; wounded increases by 1. One reaction per round, usable only for ${name}.`
@@ -486,6 +490,8 @@ function MinionFerocity({ c, ferocity, entries }: { c: Character; ferocity: Retu
         traits: [], description, data: { actions: 'Reaction' }, effects: [], updatedAt: 0,
       }} />
       <ActionIcon actions="Reaction" />
+      {onChange && <label><input type="checkbox" aria-label={`${name} on ${companionName} active`}
+        checked={!!active} onChange={event => onChange(event.target.checked)} /> Active</label>}
     </div></div></div> : <div className="companion-action">
       <div className="companion-action-title">
         <ActionIcon actions="Reaction" /><b>{name}</b>
@@ -964,7 +970,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                 stats?.mountedShield && stats.mountedShield >= stats.mountedParry ? 'Mounted Shield' : undefined,
                 stats?.clumsy ? 'Enlarge Companion' : undefined, stats?.badgerRage ? 'Badger Rage' : undefined].filter(Boolean).join(', ')
               const specials = [
-                ...(stats?.mount ? [{ name: 'Mount', note: undefined }] : []),
+                ...(stats?.mount ? [{ name: 'Mount', note: 'While carrying a rider, this companion can use its other Speeds and can move and Support on the same turn. The rider must be at least one size smaller than the companion.' }] : []),
                 ...(stats?.stealthyCompanion ? [{ name: 'Camouflage',
                   note: 'In natural terrain, your companion can Hide and Sneak without cover or concealment.' }] : []),
                 ...(stats?.beastmasterSpecial ?? []),
@@ -1148,18 +1154,21 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                       {[...stats.attacks].sort((a, b) => a.name.localeCompare(b.name)).map(a => {
                         const strikeName = `${comp.name || comp.type} ${a.name}`
                         const strikeDamage = companionStrikeDamage(a.damage)
+                        const kind = a.ranged ? 'Ranged' : 'Melee'
+                        const agile = /\bagile\b/i.test(a.traits)
                         return <div key={a.name} className="companion-action">
                         <div className="companion-action-title">
-                          <DamageRoll name={strikeName} damage={{ label: 'Attack', dice: 1, sides: 20, bonus: a.attack, type: '' }}
-                            actions="Single Action" toggleResult />
-                          {strikeDamage && <DamageRoll name={strikeName} damage={strikeDamage} toggleResult />}
                           <b>{a.name.replace(/\b\w/g, char => char.toUpperCase())}</b>{a.traits && <small>({formatTraitLabel(a.traits)})</small>}
-                          <span>{signed(a.attack)}{a.dexterityBased && clumsyNote
-                            && <SourceNote source="Enlarge Companion" note={clumsyNote} inlineSource={false} />}</span>
-                          <span>— {a.damage}{!a.ranged && enlargeModifierNote
+                          <ActionIcon actions="Single Action" />
+                          <AttackRollButton label={`${strikeName} attack`} bonus={a.attack} penalties={[0, agile ? -4 : -5, agile ? -8 : -10]} kind={kind} />
+                          {a.dexterityBased && clumsyNote
+                            && <SourceNote source="Enlarge Companion" note={clumsyNote} inlineSource={false} />}
+                          {strikeDamage ? <DamageRoll name={strikeName} damage={strikeDamage} toggleResult preserveDamage resultOnButton
+                            buttonLabel={`${kind} Damage`} buttonText={`${kind} Damage ${a.damage}`} /> : <span>{kind} Damage {a.damage}</span>}
+                          {!a.ranged && enlargeModifierNote
                             && <SourceNote source="Enlarge Companion" note={enlargeModifierNote} inlineSource={false} />}
                             {!!a.badgerRageDamage && <SourceNote source="Badger Rage" note={`+${a.badgerRageDamage} damage`} />}
-                            {stats.apex && <SourceNote source="Apex Companion" note="Damage dice increase one step; Deadly d12." inlineSource={false} />}</span>
+                            {stats.apex && <SourceNote source="Apex Companion" note="Damage dice increase one step; Deadly d12." inlineSource={false} />}
                         </div>
                       </div>})}
                   </section>}
@@ -1167,8 +1176,11 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                     <h5>Defenses</h5>
                     <div className="gear-stats">
                       <span><small>Hit Points</small><b>{stats.hp}</b></span>
-                      {stats.temporaryHp > 0 && <span><small>Temporary Hit Points</small><b>{stats.temporaryHp}</b>
-                        <SourceNote source="Apex Companion" note="Gain 30 temporary Hit Points when cast; not added to maximum Hit Points." inlineSource={false} /></span>}
+                      {(stats.temporaryHp > 0 || comp.ferocityActive && !!stats.ferocity?.temporaryHp) && <span><small>Temporary Hit Points</small>
+                        <b>{Math.max(stats.temporaryHp, comp.ferocityActive ? stats.ferocity?.temporaryHp ?? 0 : 0)}</b>
+                        {stats.temporaryHp > 0 && <SourceNote source="Apex Companion" note="Gain 30 temporary Hit Points when cast; not added to maximum Hit Points." inlineSource={false} />}
+                        {comp.ferocityActive && !!stats.ferocity?.temporaryHp && <SourceNote source={adoptedAncestryText(c, 'Orc Ferocity')}
+                          note={`Gain ${stats.ferocity.temporaryHp} temporary Hit Points when using Ferocity; temporary Hit Points do not stack.`} inlineSource={false} />}</span>}
                       <span><small>Armor Class</small><b>{stats.ac}{acNote && <SourceNote source={acSource} note={acNote} inlineSource={false} />}</b></span>
                       <span><small>Fortitude</small>{signed(stats.fortitude)}
                         {stats.antiDragon && <SourceNote source={stats.antiDragon.source}
@@ -1207,7 +1219,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                                 onChange={event => update(comp.id, { badgerRageActive: event.target.checked })} /> Active</label>
                             </ActiveSpellActions>
                             : maneuver.damage ? <DamageRoll key={`${maneuver.damage.dice}d${maneuver.damage.sides}`}
-                            name={maneuver.name} damage={maneuver.damage} actions={maneuver.actions}
+                            name={maneuver.name} damage={maneuver.damage} actions={maneuver.actions} showFormula
                             toggleResult={maneuver.name === 'Primal Howl' || maneuver.name === 'Vicious Rend' || maneuver.name === 'Sinking Jaws'} />
                             : maneuver.actions ? <ActionIcon actions={maneuver.actions} showOther />
                             : <small>Action cost unavailable</small>}
@@ -1216,7 +1228,8 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                       </div>})}
                       </div>
                   </section>}
-                  <MinionFerocity c={c} ferocity={stats.ferocity} entries={entries} />
+                  <MinionFerocity c={c} ferocity={stats.ferocity} entries={entries} active={comp.ferocityActive}
+                    companionName={comp.name || comp.type} onChange={active => update(comp.id, { ferocityActive: active })} />
                   <section className="companion-actions">
                     <h5>Senses</h5>
                     <div><small>Perception</small> <b>{signed(stats.perception)}</b>{stats.senses && <> · {stats.senses}</>}

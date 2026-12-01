@@ -562,8 +562,9 @@ it.each([false, true])('adds a bayonet-based melee form before ranged in Stabbin
   onTestFinished(() => updateSettings(previous))
   updateSettings({ stabbingShotStance: true })
   const bayonet = ATTACHED_WEAPONS.find(entry => entry.name === 'Bayonet')!
-  for (const group of ['Firearm', 'Crossbow']) {
-    const ranged: ContentEntry = { ...weapon, id: group, name: group, traits: ['Fatal d10'],
+  for (const { group, name } of [{ group: 'Firearm', name: 'Firearm' }, { group: 'Crossbow', name: 'Crossbow' },
+    { group: 'Bow', name: 'Composite Longbow' }]) {
+    const ranged: ContentEntry = { ...weapon, id: name, name, traits: ['Fatal d10'],
       data: { ...weapon.data, weapon_type: 'Ranged', weapon_group: group, range: 100, hands: 2 } }
     const owned: OwnedWeapon = { id: 'gun', name: ranged.name, potency: 1, striking: 1, runes: [] }
     const active: Character = { ...character([{ name: 'Stabbing Shot Stance', type: 'Class Feat', level: 1 }]),
@@ -575,15 +576,15 @@ it.each([false, true])('adds a bayonet-based melee form before ranged in Stabbin
     expect(attack.range).toBe(0)
     const render = (c: Character, entry = ranged) => renderToStaticMarkup(<WeaponList c={c} entries={[entry]} save={() => {}} displayOnly={displayOnly} />)
     const markup = render(active)
-    expect(markup).toContain(`Roll ${group} Stabbing Shot Melee attack`)
-    expect(markup.indexOf(`Roll ${group} Stabbing Shot Melee attack`)).toBeLessThan(markup.indexOf(`Roll ${group} attack`))
+    expect(markup).toContain(`Roll ${name} Stabbing Shot Melee attack`)
+    expect(markup.indexOf(`Roll ${name} Stabbing Shot Melee attack`)).toBeLessThan(markup.indexOf(`Roll ${name} attack`))
     expect(markup).toContain('>Shove</button>')
-    expect(render({ ...active, activeStance: undefined })).not.toContain(`Roll ${group} Stabbing Shot Melee attack`)
-    expect(render({ ...active, feats: [] })).not.toContain(`Roll ${group} Stabbing Shot Melee attack`)
-    expect(render({ ...active, systems: ['sf2e'] })).not.toContain(`Roll ${group} Stabbing Shot Melee attack`)
-    expect(render(active, { ...ranged, data: { ...ranged.data, weapon_group: 'Bow' } })).not.toContain(`Roll ${group} Stabbing Shot Melee attack`)
+    expect(render({ ...active, activeStance: undefined })).not.toContain(`Roll ${name} Stabbing Shot Melee attack`)
+    expect(render({ ...active, feats: [] })).not.toContain(`Roll ${name} Stabbing Shot Melee attack`)
+    expect(render({ ...active, systems: ['sf2e'] })).not.toContain(`Roll ${name} Stabbing Shot Melee attack`)
+    expect(render(active, { ...ranged, data: { ...ranged.data, weapon_group: 'Sling' } })).not.toContain(`Roll ${name} Stabbing Shot Melee attack`)
     updateSettings({ stabbingShotStance: false })
-    expect(render(active)).not.toContain(`Roll ${group} Stabbing Shot Melee attack`)
+    expect(render(active)).not.toContain(`Roll ${name} Stabbing Shot Melee attack`)
     updateSettings({ stabbingShotStance: true })
   }
 })
@@ -2100,7 +2101,7 @@ it('uses the attached weapon two-hand die based on its base weapon grip', () => 
   expect(attack().damage).toBe('2d4 piercing')
 })
 
-it.each([false, true])('shows attachment, stance and combination attacks together on their parent (offense %s)', displayOnly => {
+it.each([false, true])('shows attachment and combination attacks without the stance attack (offense %s)', displayOnly => {
   const melee: ContentEntry = { ...weapon, name: 'Combination Gun (Melee)', id: 'combo-melee', traits: ['Combination'],
     data: { weapon_type: 'Melee', weapon_group: 'Hammer', weapon_category: 'Martial', damage: '1d6 bludgeoning', hands: 1, url: 'combo-gun' } }
   const ranged: ContentEntry = { ...weapon, name: 'Combination Gun (Ranged)', id: 'combo-ranged', traits: ['Combination'],
@@ -2110,10 +2111,32 @@ it.each([false, true])('shows attachment, stance and combination attacks togethe
       runes: [], combinationForm: 'Ranged', attachedWeapon: 'Bayonet' }] }
   const markup = renderToStaticMarkup(<WeaponList c={c} entries={[melee, ranged]} save={() => {}} displayOnly={displayOnly} />)
   expect(markup).toContain('Roll Combination Gun Bayonet Melee attack')
-  expect(markup).toContain('Roll Combination Gun Stabbing Shot Melee attack')
+  expect(markup).not.toContain('Roll Combination Gun Stabbing Shot Melee attack')
   expect(markup).not.toContain('Bayonet (Attached to')
   expect(markup).toContain('2d4 P')
   expect(markup.indexOf('Roll Combination Gun Bayonet Melee attack')).toBeLessThan(markup.indexOf('Roll Combination Gun Ranged attack'))
+})
+
+it.each([false, true])('uses attached weapon instead of stance melee only for that weapon (offense %s)', displayOnly => {
+  const arbalest: ContentEntry = { ...weapon, id: 'arbalest', name: 'Arbalest',
+    data: { weapon_type: 'Ranged', weapon_group: 'Crossbow', damage: '1d10 piercing', range: 120, hands: 2 } }
+  const other: ContentEntry = { ...arbalest, id: 'other', name: 'Other Crossbow' }
+  for (const stance of ['Empty Quiver Stance', 'Stabbing Shot Stance']) {
+    for (const attachment of ['Bayonet', 'Reinforced Stock'] as const) {
+      const c: Character = { ...character([{ name: stance, type: 'Class Feat', level: 1 }]), activeStance: stance,
+        weapons: [{ id: 'arbalest', name: arbalest.name, potency: 0, striking: 0, runes: [], attachedWeapon: attachment },
+          { id: 'other', name: other.name, potency: 0, striking: 0, runes: [] }] }
+      const render = (character: Character) => renderToStaticMarkup(<WeaponList c={character} entries={[arbalest, other]}
+        save={() => {}} displayOnly={displayOnly} />)
+      const stanceForm = stance === 'Empty Quiver Stance' ? 'Melee' : 'Stabbing Shot Melee'
+      const markup = render(c)
+      expect(markup).toContain(`Roll Arbalest ${attachment} Melee attack`)
+      expect(markup).not.toContain(`Roll Arbalest ${stanceForm} attack`)
+      expect(markup).toContain(`Roll Other Crossbow ${stanceForm} attack`)
+      const detached = { ...c, weapons: c.weapons!.map(item => ({ ...item, attachedWeapon: undefined })) }
+      expect(render(detached)).toContain(`Roll Arbalest ${stanceForm} attack`)
+    }
+  }
 })
 
 it('syncs Dynamic Weighting grip controls, damage, and hand usage across both weapon views', () => {

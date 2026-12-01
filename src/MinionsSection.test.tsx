@@ -193,10 +193,10 @@ it('rolls animal companion attack and damage and marks the selected mount', () =
     equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const markup = renderToStaticMarkup(<MinionsSection c={c} entries={[dog]} save={() => {}} />)
   expect(markup).toContain('Young Riding Dog (Bristle) (Mounted)')
-  expect(markup).toContain('aria-label="Roll Bristle Jaws: Attack"')
-  expect(markup).toContain('title="Single Action; Attack: 1d20+')
+  expect(markup).toContain('aria-label="Roll Bristle Jaws attack"')
+  expect(markup).toContain('Melee Attack +9/+4/-1')
   expect(markup).toContain('aria-label="Roll Bristle Jaws: Damage"')
-  expect(markup).toContain('title="Damage: 1d8+')
+  expect(markup).toContain('Melee Damage 1d8+3 piercing')
   expect(markup).not.toContain('aria-label="Mounted on Bristle"')
 })
 
@@ -214,6 +214,7 @@ it('opens Sinking Jaws details and rolls its flat piercing damage', () => {
   expect(markup).not.toContain('Sinking Jaws details')
   expect(markup).toContain('aria-label="Roll Sinking Jaws: Damage"')
   expect(markup).toContain('title="Single Action; Damage: 12 piercing"')
+  expect(markup).toMatch(/aria-label="Roll Sinking Jaws: Damage"[^>]*>[\s\S]*?aria-label="Single Action"[\s\S]*?Damage: 12 piercing damage<\/small><\/button>/)
   expect(markup).toContain('This companion has a creature grabbed or restrained with its jaws or fangs')
 })
 
@@ -769,7 +770,7 @@ it('applies familiar ability prerequisites, movement, senses, skills, resistance
     .toContain('cannot select an ability that changes its trait')
 })
 
-it('shows a plain Mount label only when eligible, without Rider helper text or character changes', () => {
+it('shows clickable Mount details only when eligible', () => {
   const c: Character = {
     id: 'rider', systems: ['pf2e'], name: 'Test', level: 1, className: 'Ranger',
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
@@ -793,11 +794,13 @@ it('shows a plain Mount label only when eligible, without Rider helper text or c
   expect(plant).toContain('<span>Minion</span><span>Plant</span>')
   expect(plant).not.toContain('<span>Animal</span>')
   const large = render(c, { ...bird, data: { ...bird.data, size: 'Large' } })
-  expect(large).toContain('<div class="familiar-ability-title">Mount</div>')
+  expect(large).toContain('aria-haspopup="dialog">Mount</button>')
   expect(large).not.toContain('<span>Mount</span>')
   expect(large).not.toContain('full mount special ability')
   expect(render({ ...c, feats: [] })).not.toContain('it can move and Support you on the same turn')
-  expect(render(c, { ...bird, data: { ...bird.data, mount: true } })).toContain('<div class="familiar-ability-title">Mount</div>')
+  expect(render(c, { ...bird, data: { ...bird.data, mount: true } })).toContain('aria-haspopup="dialog">Mount</button>')
+  expect(large).toContain('can move and Support on the same turn')
+  expect(large).toContain('rider must be at least one size smaller')
   expect(render(c, { ...bird, data: { ...bird.data, mount: true } })).not.toContain('it can move and Support you on the same turn')
   expect(JSON.stringify(c)).toBe(before)
 })
@@ -2202,6 +2205,7 @@ it.each([
   expect(html).not.toMatch(/your spell(?:casting)? DC/i)
   expect(html).toContain('aria-label="Roll Primal Howl: Damage"')
   expect(html).toContain(`title="Two Actions; Damage: ${dice}d6 sonic"`)
+  expect(html).toMatch(new RegExp(`aria-label="Roll Primal Howl: Damage"[^>]*>[\\s\\S]*?aria-label="Two Actions"[\\s\\S]*?Damage: ${dice}d6 sonic damage<\\/small><\\/button>`))
   expect(html.match(/aria-label="Roll Primal Howl: Damage"/g)).toHaveLength(1)
   const findHowl = (node: ReactNode): boolean => Children.toArray(node).some(child =>
     isValidElement<Record<string, unknown>>(child) && (child.type === DamageRoll && child.props.name === 'Primal Howl'
@@ -2227,6 +2231,7 @@ it.each([[8, 4], [19, 9], [20, 10]])('rolls Hellfire Gaze at companion level %i'
   expect(markup).toContain('aria-label="Roll Hellfire Gaze: Damage"')
   expect(markup).toContain('>Mount<')
   expect(markup).toContain(`title="Two Actions; Damage: ${dice}d6 fire"`)
+  expect(markup).toContain(`Damage: ${dice}d6 fire damage`)
 })
 
 it.each([[6, 4], [10, 5], [18, 7]])('rolls Riding Tarantula Hair Barrage at companion level %i', (level, dice) => {
@@ -2240,6 +2245,7 @@ it.each([[6, 4], [10, 5], [18, 7]])('rolls Riding Tarantula Hair Barrage at comp
   const markup = renderToStaticMarkup(<MinionsSection c={c} entries={[companion]} save={() => {}} />)
   expect(markup).toContain('aria-label="Roll Hair Barrage: Damage"')
   expect(markup).toContain(`title="Two Actions; Damage: ${dice}d6 piercing"`)
+  expect(markup).toContain(`Damage: ${dice}d6 piercing damage`)
 })
 
 it.each([[2, 1], [8, 4], [19, 9], [20, 10]])('rolls Riding Drake Fire Breath at companion level %i', (level, dice) => {
@@ -2254,6 +2260,7 @@ it.each([[2, 1], [8, 4], [19, 9], [20, 10]])('rolls Riding Drake Fire Breath at 
     renderToStaticMarkup(<MinionsSection c={character} entries={[companion]} save={() => {}} />)
   expect(render(c)).toContain('aria-label="Roll Fire Breath: Damage"')
   expect(render(c)).toContain(`title="Two Actions; Damage: ${dice}d6 fire"`)
+  expect(render(c)).toContain(`Damage: ${dice}d6 fire damage`)
   expect(render({ ...c, level: 1 })).not.toContain('aria-label="Roll Fire Breath: Damage"')
   expect(render(c, { ...drake, data: { ...drake.data, companion_maneuver: 'Other' } }))
     .not.toContain('aria-label="Roll Fire Breath: Damage"')

@@ -10767,7 +10767,7 @@ export const canUseEmptyQuiver = (c: Character, entry: ContentEntry | undefined)
 export const canUseStabbingShot = (c: Character, entry: ContentEntry | undefined) => !!entry && c.systems.includes('pf2e')
   && getSettings().stabbingShotStance && c.activeStance === 'Stabbing Shot Stance'
   && activeFeatsNamed(c, 'Stabbing Shot Stance').length > 0 && isRanged(entry)
-  && /^(?:firearm|crossbow)$/i.test(String(entry.data.weapon_group ?? '').trim())
+  && /^(?:firearm|crossbow|bow)$/i.test(String(entry.data.weapon_group ?? '').trim())
 
 export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeapon, options: { thrown?: boolean; meleeBow?: boolean; stabbingShot?: boolean; skipTailbladeInheritance?: boolean; skipHandInheritance?: boolean; skipRocketFist?: boolean } = {}) {
   const upgrades = installedWeaponUpgrades(c, entries, w)

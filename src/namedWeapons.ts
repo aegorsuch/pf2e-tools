@@ -6,7 +6,7 @@ export function briarSharpnessPoints(value: number | undefined) {
   return value !== undefined && Number.isSafeInteger(value) && value >= 0 ? Math.min(value, BRIAR_MAX_SHARPNESS) : 0
 }
 
-const basePattern = "(?:Composite )?(?:Shortbows?|Longbows?)|Dancer['\u2019]s Spear|Dwarven War ?Axe|Elven Curve Blade|Bastard Sword|Dueling Pistol|Fighting Fan|Light Hammer|Gun Sword|Longsword|Shortsword|Greatsword|Greataxe|Morningstar|Longspear|Guisarme|Glaive|Rapier|Spear|Club|Dart|Hatchet|Spiked Gauntlet"
+const basePattern = "(?:Composite )?(?:Shortbows?|Longbows?)|Dancer['\u2019]s Spear|Dwarven War ?Axe|Elven Curve Blade|Bastard Sword|Dueling Pistol|Fighting Fan|Light Hammer|Gun Sword|Longsword|Shortsword|Greatsword|Greataxe|Morningstar|Longspear|Guisarme|Glaive|Rapier|Spear|Club|Dart|Hatchet|Spiked Gauntlet|Javelin|Harpoon"
 const weaponBase = new RegExp(`\\bBase Weapon\\s+(${basePattern})\\b`, 'i')
 const enchantment = new RegExp(`\\+([1-4])\\s+([^.!?\\n]{0,100}?)\\b(?:${basePattern})\\b`, 'i')
 const BASES: Record<string, string[]> = {
@@ -30,6 +30,8 @@ const BASES: Record<string, string[]> = {
   "Cayden's Tankard": ['Light Hammer'],
   'Coldstar Pistols': ['Dueling Pistol', 'Clan Pistol'],
   'Debilitating Dart': ['Dart'],
+  'Stoneraiser Javelin': ['Javelin'],
+  'Heat-seeking Harpoon': ['Harpoon'],
   "Freedom's Flame": ['Morningstar'],
   "Ghosthand's Comet": ["Ghosthand's Comet"],
   "Hunter's Dawn": ['Gaff', 'War Gavel', 'Javelin'],
@@ -62,6 +64,7 @@ const ACTIONS: Record<string, { name: string; actions: string }[]> = {
   Briar: [{ name: 'Oaken Resilience', actions: 'Single Action' }, { name: 'Wither plant', actions: 'Reaction' },
     { name: 'Save partner', actions: 'Reaction' }, { name: 'Strike Nyrissa', actions: 'Reaction' }],
   'Coldstar Pistols': [{ name: 'Switch form and Feint', actions: 'Single Action' }, { name: 'Twin shots', actions: 'Single Action' }],
+  'Stoneraiser Javelin': [{ name: 'Raise Stalagmites', actions: 'Single Action' }],
 }
 
 const MATERIALS: Record<string, string> = {
@@ -126,7 +129,7 @@ function enhancements(item: ContentEntry, family: ContentEntry[], runes: { name:
     fixed.push('Bane')
     properties = properties.replace(/\b(?:beast-bane|dragon bane)\b/g, ' ')
   }
-  for (const rune of [...runes, ...(item.name === 'Debilitating Dart' ? [{ name: 'Returning' }] : [])].sort((a, b) => b.name.length - a.name.length)) {
+  for (const rune of [...runes, ...(['Debilitating Dart', 'Stoneraiser Javelin'].includes(item.name) ? [{ name: 'Returning' }] : [])].sort((a, b) => b.name.length - a.name.length)) {
     const phrase = rune.name.replace(/^(.+) \((Lesser|Greater|Major|True)\)$/, '$2 $1').toLowerCase()
     if (!properties.includes(` ${phrase} `)) continue
     fixed.push(rune.name)
@@ -425,6 +428,7 @@ export function namedWeaponAbilities(entry?: ContentEntry) {
 export function namedWeaponStrikeNote(entry?: ContentEntry) {
   const source = entry?.data.named_weapon_source ?? entry?.data.special_weapon_source
   if (source === 'Debilitating Dart') return 'A creature struck and damaged takes a -2 status penalty to its next saving throw against a magical effect within 1 round, then becomes immune to this effect for 24 hours. Track the target\'s penalty and immunity manually.'
+  if (source === 'Heat-seeking Harpoon') return 'Against warm-blooded targets, creatures with the fire trait, or targets with unusual heat signatures, attacks ignore underwater penalties and restrictions and concealment from visual barriers such as smoke or darkness.'
   const paragraphs = namedWeaponAbilities(entry).find(ability => ability.name === 'Summary')?.paragraphs ?? []
   const effects = paragraphs.filter(paragraph => /\b(?:on (?:a |an |a critical )?(?:hit|critical hit)|(?:a |the )?(?:creature|target) (?:struck|hit)|(?:when|whenever) [^.]*\b(?:hits?|strikes?)\b|(?:strikes?|critical hits?) (?:with [^.]*? )?(?:deal|deals|cause|causes|inflict|inflicts))\b/i.test(paragraph))
   return effects.length ? effects.join(' ').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*_`]/g, '') : undefined

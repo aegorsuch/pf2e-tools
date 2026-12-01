@@ -734,9 +734,9 @@ function withBloodRage(damage: Damage, bonus: number): Damage {
   return { ...damage, bonus: (damage.bonus ?? 0) + bonus, ...(physical ? { bloodRageBleed: Math.floor(bonus / 2) } : {}) }
 }
 
-export function DamageRoll({ name, damage, actions, showLabel, disabled, onRoll, toggleResult = false, preserveDamage = false, showNote = false, buttonText, buttonLabel, resultOnButton = false }: {
+export function DamageRoll({ name, damage, actions, showLabel, showFormula, disabled, onRoll, toggleResult = false, preserveDamage = false, showNote = false, buttonText, buttonLabel, resultOnButton = false }: {
   name: string; damage: Damage; actions?: string; showLabel?: boolean; disabled?: boolean; onRoll?: () => void
-  toggleResult?: boolean; preserveDamage?: boolean; showNote?: boolean; buttonText?: string; buttonLabel?: string; resultOnButton?: boolean
+  showFormula?: boolean; toggleResult?: boolean; preserveDamage?: boolean; showNote?: boolean; buttonText?: string; buttonLabel?: string; resultOnButton?: boolean
 }) {
   const [result, setResult] = useState<DamageRollState>()
   const snapshot = hasDamageSnapshot(result)
@@ -760,7 +760,8 @@ export function DamageRoll({ name, damage, actions, showLabel, disabled, onRoll,
         ? <span aria-live="polite">{buttonLabel ?? displayedDamage.label}<DamageResultText damage={displayedDamage} separator=" + "
           result={hasDamageSnapshot(result) ? result.result : result} />
           {!!displayedDamage.unrolled?.length && ` + ${displayedDamage.unrolled.join(' + ')}`}</span>
-        : actions ? <><ActionIcon actions={actions} />{showLabel && <small>{damage.label}</small>}</> : buttonText ?? `${damage.label}: ${damageFormula(damage)}`}
+        : actions ? <><ActionIcon actions={actions} />{showFormula ? <small>{title} damage</small> : showLabel && <small>{damage.label}</small>}</>
+          : showFormula ? `${title} damage` : buttonText ?? `${damage.label}: ${damageFormula(damage)}`}
     </button>
     {result !== undefined && !resultOnButton && <output aria-live="polite" aria-label={`${name}: ${displayedDamage.label} result`}>
       <DamageResultText damage={displayedDamage}

@@ -3,7 +3,7 @@ import { Children, isValidElement, type ReactElement, type ReactNode } from 'rea
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { combinationForms, combinationName, effectiveWeapon, equippedHands, gearPickerEntries, isFavoredWeapon, isMagicItem, oakenResilience, resistances, savingThrowBreakdown, unconventionalWeaponChoice, weaponAttack, weaponEntry, weaponEquipped, weaponHands } from './builder'
 import { WeaponList } from './GearSection'
-import { mapAonHit } from './aon'
+import { mapAonHit, mapAonHits } from './aon'
 import pfSnapshot from '../public/data/aon-pf2e.json?raw'
 import { makeNamedWeaponEntries, namedWeaponAbilities, namedWeaponBases, namedWeaponDamage, withNamedWeaponState } from './namedWeapons'
 import { specificMagicItemName } from './equipmentGroups'
@@ -54,6 +54,41 @@ const c: Character = {
   feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
 const owned = (name: string): OwnedWeapon => ({ id: 'bow', name, potency: 0, striking: 0, runes: [] })
+
+it('implements Stoneraiser Javelin and Heat-seeking Harpoon from their official entries', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['equipment-648', 'equipment-5238', 'weapon-429', 'weapon-336']
+    .includes(String(hit._id))), 'pf2e')
+  const javelin = 'Stoneraiser Javelin'
+  const harpoon = 'Heat-seeking Harpoon'
+  const options = gearPickerEntries(entries, 'weapon')
+  expect(options.find(entry => entry.name === javelin)).toMatchObject({
+    level: 11, data: { named_weapon_base: 'Javelin', named_weapon_rules_missing: false },
+  })
+  expect(options.find(entry => entry.name === harpoon)).toMatchObject({
+    level: 5, data: { named_weapon_base: 'Harpoon', named_weapon_rules_missing: false },
+  })
+  expect(effectiveWeapon(c, entries, owned(javelin))).toMatchObject({ potency: 2, striking: 1, runes: ['Returning'] })
+  expect(effectiveWeapon(c, entries, owned(harpoon))).toMatchObject({ potency: 1, striking: 1 })
+  expect(weaponAttack(c, entries, owned(javelin))).toMatchObject({ range: 30, damage: '2d6+2 P' })
+  expect(weaponAttack(c, entries, owned(harpoon))).toMatchObject({ range: 30, damage: '2d8+2 P' })
+  for (const displayOnly of [false, true]) {
+    const render = (name: string) => renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [owned(name)] }}
+      entries={entries} save={() => {}} displayOnly={displayOnly} />)
+    const javelinMarkup = render(javelin)
+    expect(javelinMarkup).toContain('>Returning</button>')
+    expect(javelinMarkup).toContain('Raise Stalagmites')
+    expect(javelinMarkup).toContain('aria-label="Roll Stoneraiser Javelin stalagmites: Damage"')
+    expect(javelinMarkup).toContain('4d4 piercing')
+    expect(javelinMarkup).toContain('DC 28 Reflex')
+    expect(javelinMarkup).toContain('Spend Stoneraiser Javelin use 1')
+    const harpoonMarkup = render(harpoon)
+    expect(harpoonMarkup).toContain('>Tethered</button>')
+    expect(harpoonMarkup).toContain('warm-blooded targets')
+    expect(harpoonMarkup).toContain('concealment from visual barriers')
+    expect(harpoonMarkup).not.toContain('Named weapon enhancement details unavailable')
+  }
+})
 
 it('implements Debilitating Dart as a returning dart with its conditional saving throw penalty', () => {
   const item = mapAonHit({ _id: 'equipment-5017', _source: {

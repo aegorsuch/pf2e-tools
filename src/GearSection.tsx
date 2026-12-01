@@ -19,6 +19,7 @@ import { adoptedAncestryText, hasCyborgHeritage, selectedFeatEntry } from './fea
 import { GearTraits } from './GearTraits'
 import { gearAccess } from './gearAccess'
 import { ActionIcon } from './ActionIcon'
+import { AttackRollButton } from './AttackRollButton'
 import { formulaKey, gadgetLimits, grenadeLimits, isGrenade, withBreachingGrenades, isMunitionsAmmunition, isMunitionsConsumable, knownFormulas, munitionsLimits } from './formulas'
 import { SearchableSelect } from './SearchableSelect'
 import { PickerSort, sortPickerOptions, type PickerSortOrder } from './PickerSort'
@@ -171,19 +172,9 @@ function natural19Matters(c: Character, entries: ContentEntry[], weapon: OwnedWe
 function WeaponAttackBonuses({ attack, label, kind, range, critical19 = false }: {
   attack: ReturnType<typeof weaponAttack>; label: string; kind?: 'Melee' | 'Ranged' | 'Thrown'; range?: number; critical19?: boolean
 }) {
-  const [roll, setRoll] = useState<{ label: string; die: number; totals: number[] }>()
-  const result = roll?.label === label ? roll : undefined
   return <>
-    <span className="weapon-attack-bonuses">
-      <button type="button" aria-label={`${result ? 'Hide' : 'Roll'} ${label}${result ? ' result' : ''}`}
-        onClick={event => {
-          event.stopPropagation()
-          if (result) { setRoll(undefined); return }
-          const die = Math.floor(Math.random() * 20) + 1
-          setRoll({ label, die, totals: attack.multipleAttackPenalties.map(penalty => die + attack.attack + penalty) })
-        }}>{kind && `${kind}${range ? ` (${range})` : ''} `}Attack {result ? <>{result.totals.join('/')}{(result.die === 1 || result.die === 20 || result.die === 19 && critical19) && ` (d20 ${result.die})`}</>
-          : attack.multipleAttackPenalties.map(penalty => signed(attack.attack + penalty)).join('/')}</button>
-    </span>
+    <AttackRollButton label={label} bonus={attack.attack} penalties={attack.multipleAttackPenalties}
+      kind={kind} range={range} critical19={critical19} />
     {attack.huntedPreyMultipleAttackPenalties && <SourceNote source="Flurry"
       note={`Against your hunted prey: ${attack.huntedPreyMultipleAttackPenalties.map(penalty => signed(attack.attack + penalty)).join('/')}.`} />}
   </>
@@ -1711,7 +1702,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           : canThrowMelee(a)
           ? [{ form: 'Melee', weapon: enhanced, attack: a },
             { form: 'Ranged', weapon: enhanced, attack: weaponAttack(c, entries, w, { thrown: true }) }]
-          : canUseEmptyQuiver(c, a.entry)
+          : !attached && canUseEmptyQuiver(c, a.entry)
           ? [{ form: 'Ranged', weapon: enhanced, attack: a },
             { form: 'Melee', weapon: enhanced, attack: weaponAttack(c, entries, w, { meleeBow: true }) }]
           : [{ form: undefined, weapon: enhanced, attack: a },
@@ -1719,7 +1710,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               ? [{ form: 'Thrown', weapon: enhanced, attack: weaponAttack(c, entries, w, { thrown: true }) }] : [])]),
           ...(attached ? [{ form: `${attached.name} Melee`, weapon: effectiveWeapon(c, entries, attached),
             attack: weaponAttack(c, entries, attached) }] : []),
-          ...(stabbingWeapon && canUseStabbingShot(c, stabbingEntry)
+          ...(!attached && stabbingWeapon && canUseStabbingShot(c, stabbingEntry)
             ? [{ form: 'Stabbing Shot Melee', weapon: effectiveWeapon(c, entries, stabbingWeapon),
               attack: weaponAttack(c, entries, stabbingWeapon, { stabbingShot: true }) }] : [])]
           .map(summary => {
@@ -1880,6 +1871,15 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               {namedSource === "Hunter's Dawn" && ability.name === 'Activation 3'
                 && <span onClick={event => event.stopPropagation()}><DamageRoll name="Hunter's Dawn fire" actions={ability.actions ?? 'Single Action'}
                   toggleResult damage={{ label: 'Fire', dice: 6, sides: 6, type: 'fire' }} /></span>}
+              {namedSource === 'Stoneraiser Javelin' && ability.name === 'Raise Stalagmites' && <span onClick={event => event.stopPropagation()}>
+                <DamageRoll name="Stoneraiser Javelin stalagmites" toggleResult
+                  damage={{ label: 'Damage', dice: 4, sides: 4, type: 'piercing' }} />
+                <span className="focus-tracker" role="group" aria-label={`${w.stoneraiserUsed ? 0 : 1} of 1 uses remaining`}>
+                  <button type="button" className="focus-point" aria-pressed={!w.stoneraiserUsed}
+                    aria-label={`${w.stoneraiserUsed ? 'Restore' : 'Spend'} Stoneraiser Javelin use 1`}
+                    onClick={() => update(w.id, { stoneraiserUsed: !w.stoneraiserUsed })} />
+                </span>
+              </span>}
               {namedSource === 'Briar' && ability.name === 'Oaken Resilience' && <label onClick={event => event.stopPropagation()}>
                 {' '}<input type="checkbox" aria-label="Briar Oaken Resilience active" checked={!!w.briarOakenResilienceActive}
                   onChange={event => update(w.id, { briarOakenResilienceActive: event.target.checked })} /> Active
