@@ -31,6 +31,27 @@ vi.mock('./DeferredDetails', () => ({
 const CharacterBuilder = (props: Omit<Parameters<typeof Builder>[0], 'catalog'>) =>
   <Builder {...props} catalog={content.entries} />
 
+it('keeps automatic backpack eligibility current across catalogs and settings', () => {
+  const previous = getSettings()
+  onTestFinished(() => updateSettings(previous))
+  updateSettings({ automaticGear: true })
+  const c: Character = { id: 'pack-index', systems: ['pf2e'], name: 'Test', level: 17, className: 'Ranger',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const ranger: ContentEntry = { id: 'ranger', name: 'Ranger', kind: 'class', source: 'official', systems: ['pf2e'],
+    level: 1, traits: [], description: '', data: {}, effects: [], updatedAt: 0 }
+  const wrongSystem: ContentEntry = { ...ranger, id: 'sf-ranger', systems: ['sf2e'] }
+  const deleted = { ...ranger, id: 'deleted', deleted: true }
+  const catalog = [wrongSystem, deleted, ranger]
+  expect(automaticBackpack(c, catalog)).toBe("Voyager's Pack")
+  expect(automaticBackpack({ ...c, systems: ['sf2e'] }, catalog)).toBeUndefined()
+  expect(automaticBackpack({ ...c, className: 'Wizard' }, catalog)).toBeUndefined()
+  expect(automaticBackpack(c, [wrongSystem, deleted])).toBeUndefined()
+  expect(automaticBackpack({ ...c, level: 5 }, catalog)).toBeUndefined()
+  updateSettings({ automaticGear: false })
+  expect(automaticBackpack(c, catalog)).toBeUndefined()
+})
+
 it('grants locked level-appropriate backpacks without replacing saved equipment', () => {
   const previous = getSettings()
   onTestFinished(() => { updateSettings(previous); content.entries = [] })

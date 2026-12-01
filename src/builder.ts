@@ -8312,10 +8312,26 @@ export function investedHandwraps(c: Character, entries: ContentEntry[]) {
     && (wraps.potency > 0 || wraps.striking > 0 || wraps.runes.length > 0)
 }
 
+const automaticGearCatalogs = new WeakMap<ContentEntry[], Map<string, ContentEntry>>()
+function automaticGearCatalog(entries: ContentEntry[]) {
+  let catalog = automaticGearCatalogs.get(entries)
+  if (!catalog) {
+    catalog = new Map()
+    for (const entry of entries) if (!entry.deleted && (entry.kind === 'item' || entry.kind === 'class')) {
+      for (const system of entry.systems) {
+        const name = entry.kind === 'item' && isKillersBelt(entry.name) ? equipmentDisplayName(entry.name) : entry.name
+        const key = `${system}\0${entry.kind}\0${name}`
+        if (!catalog.has(key)) catalog.set(key, entry)
+      }
+    }
+    automaticGearCatalogs.set(entries, catalog)
+  }
+  return catalog
+}
+
 export function automaticBackpack(c: Character, entries: ContentEntry[]) {
-  if (!getSettings().automaticGear || !c.systems.includes('pf2e') || !c.className
-    || !entries.some(entry => entry.kind === 'class' && entry.name === c.className
-      && !entry.deleted && entry.systems.includes('pf2e'))) return undefined
+  if (!getSettings().automaticGear || !c.systems.includes('pf2e') || !c.className || c.level < 6
+    || !automaticGearCatalog(entries).has(`pf2e\0class\0${c.className}`)) return undefined
   const vials = c.className === 'Alchemist' || investigatorMethodologies(c, entries).includes('Alchemical Sciences')
     || activeFeatsNamed(c, 'Alchemist Dedication').length > 0
   if (vials && c.level >= 20) return "Red Hand's Satchel"
@@ -8330,22 +8346,10 @@ export function automaticBackpackIndex(c: Character, entries: ContentEntry[]) {
   return name ? c.equipment.findIndex(item => item.name === name && item.qty - (item.cheekQty ?? 0) > 0) : -1
 }
 
-const automaticGearCatalogs = new WeakMap<ContentEntry[], Map<string, ContentEntry>>()
 export function automaticSkillItems(c: Character, entries: ContentEntry[]) {
   if (!getSettings().automaticGear || c.level < 4) return []
   const ranks = ranksAt(c, entries)
-  let catalog = automaticGearCatalogs.get(entries)
-  if (!catalog) {
-    catalog = new Map()
-    for (const entry of entries) if (!entry.deleted && (entry.kind === 'item' || entry.kind === 'class')) {
-      for (const system of entry.systems) {
-        const name = entry.kind === 'item' && isKillersBelt(entry.name) ? equipmentDisplayName(entry.name) : entry.name
-        const key = `${system}\0${entry.kind}\0${name}`
-        if (!catalog.has(key)) catalog.set(key, entry)
-      }
-    }
-    automaticGearCatalogs.set(entries, catalog)
-  }
+  const catalog = automaticGearCatalog(entries)
   const pathfinderClass = c.systems.includes('pf2e') && catalog.has(`pf2e\0class\0${c.className}`)
   const starfinderClass = c.systems.includes('sf2e') && catalog.has(`sf2e\0class\0${c.className}`)
   const items = [
