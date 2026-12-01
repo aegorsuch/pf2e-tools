@@ -105,7 +105,8 @@ const aliases: Record<string, string> = {
   'dimension door': 'translocate', 'pass without trace': 'vanishing tracks', regeneration: 'regenerate',
 }
 const catalogs = new WeakMap<ContentEntry[], {
-  names: RegExp; spells: Map<string, ContentEntry[]>; items: Map<string, ContentEntry[]>
+  names: RegExp; nameMatches: Map<string, { name: string; index: number }[]>
+  spells: Map<string, ContentEntry[]>; items: Map<string, ContentEntry[]>
 }>()
 function catalog(entries: ContentEntry[]) {
   let result = catalogs.get(entries)
@@ -123,10 +124,20 @@ function catalog(entries: ContentEntry[]) {
       }
     }
     const names = [...new Set([...spells.keys(), ...Object.keys(aliases)])].sort((a, b) => b.length - a.length)
-    result = { names: new RegExp(`\\b(?:${names.map(escape).join('|')})\\b`, 'gi'), spells, items }
+    result = { names: new RegExp(`\\b(?:${names.map(escape).join('|')})\\b`, 'gi'), nameMatches: new Map(), spells, items }
     catalogs.set(entries, result)
   }
   return result
+}
+
+function matchingSpellNames(index: ReturnType<typeof catalog>, text: string) {
+  let matches = index.nameMatches.get(text)
+  if (!matches) {
+    matches = Array.from(text.matchAll(index.names), match => ({ name: match[0], index: match.index }))
+    if (index.nameMatches.size >= 2048) index.nameMatches.delete(index.nameMatches.keys().next().value!)
+    index.nameMatches.set(text, matches)
+  }
+  return matches
 }
 
 function itemRules(source: ContentEntry, staff: boolean) {
@@ -280,23 +291,23 @@ export function itemSpells(c: Character, entries: ContentEntry[]): ItemSpell[] {
           || /\b(?:when|whenever|after|before)(?:\s+you|\s+they|\s+the wielder)?\s*$/i.test(prefix)
           || !activated && /\b(?:when|whenever|anytime|any time|after|before|have|had)\b/i.test(prefix)) continue
         let previous = 0
-        for (const match of cast[1].matchAll(index.names)) {
+        for (const match of matchingSpellNames(index, cast[1])) {
           const between = cast[1].slice(previous, match.index).trim()
           if (previous ? !/^(?:,?\s*(?:and|or)?\s*)$/i.test(between)
             : !/^(?:(?:a|an|the|rank|level|heightened|version|of)\s+|\d+(?:st|nd|rd|th)?(?:[- ](?:rank|level))?\s*)*$/i.test(between)) break
-          addSpell(match[0], rankIn(between) ?? rankIn(cast[1].slice(match.index + match[0].length)), {
+          addSpell(match.name, rankIn(between) ?? rankIn(cast[1].slice(match.index + match.name.length)), {
             actions: action, frequency, condition, ...(dc ? { dc: Number(dc) } : {}),
             usageKey: JSON.stringify([source.id, activated ? 'activation' : 'description', activation]),
           })
-          previous = match.index + match[0].length
+          previous = match.index + match.name.length
         }
       }
     }
     if (source.data.named_weapon_source === 'Blade of the Black Sovereign' && !out.some(spell => spell.source.id === source.id && normalized(spell.name) === 'electric arc'))
       addSpell('Electric Arc', 8, { actions: 'Two Actions', usageKey: JSON.stringify([source.id, 'activation', 1]) })
     if (staff) for (const list of text.matchAll(/\b(Cantrip|\d+(?:st|nd|rd|th))\s+(.+?)(?=\b(?:Cantrip|\d+(?:st|nd|rd|th))\s+|\n|$)/gi)) {
-      if (!/^(?:Source|Price|Bulk)\b/.test(list[2])) for (const match of list[2].matchAll(index.names)) {
-        addSpell(match[0], /^cantrip$/i.test(list[1]) ? 0 : parseInt(list[1]), { frequency: 'Staff charges' })
+      if (!/^(?:Source|Price|Bulk)\b/.test(list[2])) for (const match of matchingSpellNames(index, list[2])) {
+        addSpell(match.name, /^cantrip$/i.test(list[1]) ? 0 : parseInt(list[1]), { frequency: 'Staff charges' })
       }
     }
   }

@@ -81,6 +81,18 @@ it('resolves item sources by catalog order, active system, and updated catalog',
   expect(itemSpells({ ...c, equipment: [{ name: charm.name, qty: 0 }] }, entries)).toEqual([])
 })
 
+it('reuses spell-name matches without retaining ranks or matches from another catalog', () => {
+  const charm = make('Charm', 'item', 'Activate Two Actions; Effect You cast heal.')
+  const heal = { ...make('Heal', 'spell'), level: 1, traits: ['Cantrip'] }
+  const c: Character = { ...base, level: 4, equipment: [{ name: charm.name, qty: 1 }] }
+  const entries = [charm, heal]
+  expect(itemSpells(c, entries)).toMatchObject([{ name: 'Heal', rank: 2 }])
+  expect(itemSpells({ ...c, level: 10 }, entries)).toMatchObject([{ name: 'Heal', rank: 5 }])
+  expect(itemSpells(c, [charm, make('Fear', 'spell')])).toEqual([])
+  const updated = { ...charm, description: 'Activate Two Actions; Effect You cast fear.' }
+  expect(itemSpells(c, [updated, make('Fear', 'spell')])).toMatchObject([{ name: 'Fear' }])
+})
+
 it('gives the automatic voyager pack both seventh-rank travel options', () => {
   const entries = [official('Fighter'), official("Voyager's Pack"), official('Teleport'), official('Interplanar Teleport')]
   const spells = itemSpells({ ...base, level: 17 }, entries).filter(spell => spell.source.name === "Voyager's Pack")
