@@ -439,6 +439,32 @@ it.each([['Critical failure', 0], ['Failure', 1], ['Success', 2], ['Critical suc
       'Shake It Off save result')).toBeUndefined()
   })
 
+it.each([['Critical failure', 0], ['Failure', 0], ['Success', 2], ['Critical success', 3]] as const)(
+  'applies Powerful Guts on %s', (result, reduction) => {
+    let c: Character = { ...base, level: 5, feats: [{ name: 'Powerful Guts', type: 'Ancestry Feat', level: 5 }],
+      conditions: { sickened: 4, frightened: 1 } }
+    const tree = () => SkillsSection({ c, entries: [], part: 'defense', save: patch => { c = { ...c, ...patch } } })
+    const select = findSelect(tree(), 'Powerful Guts save result')!
+    ;(select.onChange as (event: { target: { value: string } }) => void)({ target: { value: result } })
+    expect(c.conditions).toEqual({ sickened: 4 - reduction, frightened: 1 })
+    expect(findSelect(SkillsSection({ c: { ...c, level: 4 }, entries: [], part: 'defense', save: () => {} }),
+      'Powerful Guts save result')).toBeUndefined()
+  })
+
+it('shows Eerie Compression and active Augment Senses in their relevant summaries', () => {
+  const c: Character = { ...base, level: 13, feats: [
+    { name: 'Eerie Compression', type: 'Ancestry Feat', level: 9 },
+    { name: 'Augment Senses', type: 'Ancestry Feat', level: 13 },
+    { name: 'Slip the Grasp', type: 'Ancestry Feat', level: 9 },
+  ], activeFeatEffects: ['Augment Senses'] }
+  const render = (character: Character) => renderToStaticMarkup(<SensesAndSpeed c={character} entries={[]} save={() => {}} />)
+  expect(render(c)).toContain('move at full Speed while Squeezing')
+  expect(render(c)).toContain('You cannot be flanked')
+  expect(render({ ...c, activeFeatEffects: [] })).not.toContain('You cannot be flanked')
+  expect(renderToStaticMarkup(<SkillsSection c={c} entries={[]} save={() => {}} part="skills" />))
+    .toContain('Increase multiple attack penalty after both actions')
+})
+
 it('reduces enfeebled and frightened with their respective reactions and updates skill totals', () => {
   let c: Character = { ...base, className: 'Barbarian', level: 10, raging: true,
     abilities: { ...base.abilities, str: 18 }, conditions: { enfeebled: 3, frightened: 2 },

@@ -216,6 +216,8 @@ export function SensesAndSpeed({ c, entries, save }: SectionProps) {
         note="Immediately after you Cast a non-cantrip Spell with the shadow or darkness trait, Hide or Sneak as a free action if you meet its normal requirements." />}
       {!!activeFeatsNamed(c, 'Sense Allies').length && <SourceNote source="Sense Allies"
         note="Willing allies you are aware of within 60 feet are hidden instead of undetected; DC 5 flat check to target a hidden willing ally within 60 feet." />}
+      {c.systems.includes('pf2e') && isFeatEffectActive(c, 'Augment Senses') && <SourceNote source="Augment Senses"
+        note="You cannot be flanked. Seek creatures in a 60-foot cone or 30-foot burst; Seek hidden objects in a 15-foot square. Ends at the start of your next turn." />}
       {!!activeFeatsNamed(c, 'Fire Lung').length && <SourceNote source="Fire Lung"
         note="Breathe normally in ash and smoke; ignore concealment from smoke. Recover from persistent fire on DC 10, or DC 5 with particularly effective assistance." />}
       {c.raging && !!activeFeatsNamed(c, 'Supernatural Senses').length && <SourceNote source="Supernatural Senses"
@@ -231,6 +233,8 @@ export function SensesAndSpeed({ c, entries, save }: SectionProps) {
       </span>
     })}{dashSpeeds && <SourceNote source="Uncanny Dash"
       note={`During Uncanny Dash, your conditional Speeds are ${dashSpeeds.map(movement => `${movement.name} ${movement.feet} feet`).join('; ')}.`} />}
+      {c.systems.includes('pf2e') && !!activeFeatsNamed(c, 'Eerie Compression').length && <SourceNote source="Eerie Compression"
+        note="Fit through tight spaces as a Small creature and move at full Speed while Squeezing." />}
       {athlete && <SourceNote source="Raging Athlete"
         note={`High/Long Jump DCs ${athlete.jumpDCAdjustment}; successful Long Jump +${athlete.longJumpExtra} ft.; Leap ${athlete.verticalLeap} ft. vertical${athlete.horizontalLeap ? ` / ${athlete.horizontalLeap} ft. horizontal` : ''}.`} />}
       {c.systems.includes('sf2e') && c.ancestry === 'Vesk' && !!activeFeatsNamed(c, 'Close the Gap').length
@@ -860,6 +864,10 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
           {s.name === 'Fortitude' && c.raging && !!activeFeatsNamed(c, 'Shake It Off').length && <SourceNote source="Shake It Off"
             note={`Reduce frightened by 1, then attempt a Fortitude save at ${signed(savingThrowBreakdown({ ...c, conditions: {
               ...c.conditions, frightened: Math.max(0, conditionValue(c, 'frightened') - 1) } }, entries, 'Fortitude', ranks).total)} against sickened: reduce sickened by 1 on failure, 2 on success, or 3 on critical success; no reduction on critical failure.`} />}
+          {s.name === 'Fortitude' && c.systems.includes('pf2e') && !!activeFeatsNamed(c, 'Powerful Guts').length
+            && <SourceNote source="Powerful Guts" note="A success to reduce sickened reduces it by 2; a critical success reduces it by 3." />}
+          {(s.name === 'Acrobatics' || s.name === 'Athletics') && c.systems.includes('pf2e') && !!activeFeatsNamed(c, 'Slip the Grasp').length
+            && <SourceNote source="Slip the Grasp" note="Escape, then on success Stride, Step, or Strike the creature with a melee unarmed attack; on failure, Escape again. Increase multiple attack penalty after both actions." />}
           {s.name === 'Will' && !!activeFeatsNamed(c, 'Creature Comforts').length && <SourceNote source="Creature Comforts"
             note="When you become frightened while under a morph or polymorph effect, react to reduce frightened by 1, to a minimum of 0." />}
           {s.kind === 'save' && !!activeFeatsNamed(c, 'Blast Resistance').length && <SourceNote inlineSource={false}
@@ -1054,6 +1062,15 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
           </label>)}
           {c.raging && !!activeFeatsNamed(c, 'Inner Strength').length && conditionValue(c, 'enfeebled') > 0
             && <button type="button" aria-label="Inner Strength" onClick={() => save({ conditions: { ...c.conditions, enfeebled: conditionValue(c, 'enfeebled') - 1 } })}>Inner Strength</button>}
+          {c.systems.includes('pf2e') && !!activeFeatsNamed(c, 'Powerful Guts').length && conditionValue(c, 'sickened') > 0
+            && <label>Powerful Guts{' '}
+              <select aria-label="Powerful Guts save result" value="" onChange={event => {
+                const reduction = event.target.value === 'Success' ? 2 : event.target.value === 'Critical success' ? 3 : 0
+                if (reduction) save({ conditions: { ...c.conditions, sickened: Math.max(0, conditionValue(c, 'sickened') - reduction) } })
+              }}>
+                <option value="">Save result</option><option>Failure</option><option>Critical failure</option><option>Success</option><option>Critical success</option>
+              </select>
+            </label>}
           {!!activeFeatsNamed(c, 'Creature Comforts').length && morphActive && conditionValue(c, 'frightened') > 0
             && <button type="button" aria-label="Creature Comforts" onClick={() => save({ conditions: { ...c.conditions, frightened: conditionValue(c, 'frightened') - 1 } })}>Creature Comforts</button>}
           {c.raging && !!activeFeatsNamed(c, 'Shake It Off').length

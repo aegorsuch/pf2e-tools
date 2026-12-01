@@ -16,6 +16,9 @@ const isDragonBreathEnergy = (energy: string | undefined): energy is DragonBreat
 
 export function spellDamage(name: string, rank: number, spellcastingModifier?: number, energyType?: string): Damage[] {
   switch (name) {
+    case 'Slither':
+      return rank >= 5 ? [{ label: 'Damage', dice: 3, sides: 6, type: 'piercing',
+        components: [{ dice: 1 + Math.floor((rank - 5) / 2), sides: 6, type: 'persistent poison' }] }] : []
     case "Garden Of The Green Man's Growth":
     case "Garden of the Green Man's Growth":
       return rank >= 10 ? [

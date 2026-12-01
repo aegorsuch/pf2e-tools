@@ -130,6 +130,7 @@ const spellAlias = (name: string) => name.toLowerCase() === 'pass without trace'
     : name.toLowerCase() === 'ki form' ? 'qi form' : name.toLowerCase() === 'empty body' ? 'embrace nothingness'
     : name.toLowerCase() === 'phantom steed' ? 'marvelous mount'
     : name.toLowerCase() === 'feather fall' ? 'gentle landing'
+    : name.toLowerCase() === 'black tentacles' ? 'slither'
       : name.toLowerCase() === 'sure strike' ? 'true strike'
         : name.toLowerCase() === 'true strike' ? 'sure strike' : name.toLowerCase()
 const matchesSpell = (spell: ContentEntry, name: string) => normalizeSpellName(spell.name) === normalizeSpellName(name)
@@ -1179,7 +1180,8 @@ function computeGrantedFeatSpells(c: Character, entries: ContentEntry[], consoli
         : feat.name === 'Aberration Kinship' && rule.kind === 'innate'
         ? { ...rule, condition: 'Can target only aberrations' }
         : feat.name === 'Spew Tentacles' && rule.kind === 'innate'
-        ? { ...rule, condition: 'Tentacles do not grapple you' } : rule)
+        ? { ...rule, spells: rule.spells.map(name => name.toLowerCase() === 'black tentacles' ? 'Slither' : name),
+          condition: 'Snakes do not grab or restrain you' } : rule)
     const options = featSpellOptions(c, entries, feat)
     if (feat.name === 'Cackle' && c.className === 'Witch' && c.systems.includes('pf2e')) {
       const spell = matchingSpells(entries, 'Cackle')[0]
@@ -1281,6 +1283,10 @@ export function unresolvedFeatSpells(c: Character, entries: ContentEntry[]): { n
   }
   return [...missingBoonSpells, ...missingHeritageSpells, ...c.feats.filter(feat => featTakenLevel(feat) <= c.level).flatMap(feat => {
     const source = featSource(c, entries, feat.name)
+    if (feat.name === 'Spew Tentacles' && c.systems.includes('pf2e')) {
+      return matchingSpells(entries, 'Slither').some(entry => entry.systems.includes('pf2e'))
+        ? [] : [{ name: 'Slither', source, sourceName: feat.name }]
+    }
     if (feat.name === 'Fade Away' && c.systems.includes('pf2e')) {
       return ['Invisibility', 'Misdirection']
         .filter(name => !matchingSpells(entries, name).some(entry => entry.systems.includes('pf2e')))

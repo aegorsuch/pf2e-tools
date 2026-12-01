@@ -98,6 +98,32 @@ it('grants each selected Fleshwarp Living Weapon attack without activating Wild 
   expect(canBeLivingWeapon(c, [sword, ...entries], ordinary)).toBe(false)
 })
 
+it('mutates only selected Living Weapon attacks and stops when the feat or attack is unavailable', () => {
+  const c: Character = { ...base, ancestry: 'Fleshwarp', level: 9, feats: [
+    { name: 'Living Weapon', type: 'Ancestry Feat', level: 1, choice: 'Claws' },
+    { name: 'Living Weapon', type: 'Ancestry Feat', level: 1, choice: 'Tail' },
+    { name: 'Mutate Weapon', type: 'Ancestry Feat', level: 5 },
+  ] }
+  const weapons = ownedWeapons(c, [])
+  const claws = weapons.find(weapon => weapon.id.endsWith('living-weapon-claws'))!
+  const tail = weapons.find(weapon => weapon.id.endsWith('living-weapon-tail'))!
+  const normal = weaponAttack(c, [], claws)
+  const reach = { ...c, mutateWeapon: { [claws.id]: 'reach' as const } }
+  expect(weaponAttack(reach, [], claws).damage).toMatch(/\d+d6/)
+  expect(weaponAttack(reach, [], claws).reach).toBe(10)
+  expect(weaponAttack(reach, [], tail)).toMatchObject({ damage: weaponAttack(c, [], tail).damage, reach: 5 })
+  const accurate = { ...c, mutateWeapon: { [claws.id]: 'attack' as const } }
+  expect(weaponAttack(accurate, [], claws)).toMatchObject({ attack: normal.attack + 1, reach: 5 })
+  expect(weaponAttack(accurate, [], claws).breakdown.parts).toContainEqual({ label: 'Mutate Weapon (status)', value: 1 })
+  const empowered = { ...accurate, spells: [{ name: 'Embodiment of Battle', rank: 4, cantrip: false }],
+    activeSpells: ['Embodiment of Battle'] }
+  expect(weaponAttack(empowered, [], claws).attack).toBe(weaponAttack({ ...empowered, mutateWeapon: {} }, [], claws).attack)
+  expect(weaponAttack(empowered, [], claws).breakdown.parts).not.toContainEqual({ label: 'Mutate Weapon (status)', value: 1 })
+  expect(weaponAttack({ ...accurate, level: 4 }, [], claws)).toMatchObject({ attack: weaponAttack({ ...c, level: 4 }, [], claws).attack, damage: normal.damage })
+  expect(weaponAttack({ ...accurate, feats: c.feats.filter(feat => feat.name !== 'Living Weapon') }, [], claws).attack).toBe(normal.attack)
+  expect(weaponAttack({ ...accurate, mutateWeapon: {} }, [], claws)).toMatchObject({ attack: normal.attack, damage: normal.damage, reach: normal.reach })
+})
+
 it('toggles Torch Goblin fire damage and its granted boiling spit', () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
   const entries = mapAonHits(hits.filter(hit => ['Torch Goblin', 'Scalding Spit'].includes(String(hit._source?.name))), 'pf2e')

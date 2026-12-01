@@ -10960,9 +10960,14 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   const baseDamageDie = isDeadlySimplicityWeapon(c, entries, entry) && (hasFeat(c, 'Deadly Simplicity') || vindicatorDeadlySimplicity(c, entries))
     ? category === 'Unarmed' ? Math.max(baseDie, 6) : dieSteps.find((step) => step > baseDie) ?? baseDie
     : baseDie
+  const mutated = !formAttack && c.systems.includes('pf2e') && activeFeatsNamed(c, 'Mutate Weapon').length > 0
+    && FLESHWARP_LIVING_WEAPONS.some(weapon => weapon.id === w.id && activeFeatsNamed(c, 'Living Weapon')
+      .some(feat => feat.type === 'Ancestry Feat' && feat.choice === weapon.name))
+    ? c.mutateWeapon?.[w.id] : undefined
   const shieldWarfare = activeFeatsNamed(c, 'Shield Warfare').length > 0
     && (String(entry?.data.weapon_group ?? '').toLowerCase() === 'shield' || /^shield (?:bash|boss|spikes)$/i.test(entry?.name ?? ''))
-  const die = shieldWarfare || bestial && c.level >= 7 ? dieSteps.find(step => step > baseDamageDie) ?? baseDamageDie : baseDamageDie
+  const die = mutated ? Math.max(baseDamageDie, dieSteps.find(step => step > baseDie) ?? baseDie)
+    : shieldWarfare || bestial && c.level >= 7 ? dieSteps.find(step => step > baseDamageDie) ?? baseDamageDie : baseDamageDie
   const heart = activeFeatsNamed(c, "Jotun's Heart").length > 0
   const battleStance = activeStance(c, entries)?.name === "Jotun's Battle Stance"
   const hasReachTrait = traits.some(trait => /^reach(?:\s|$)/i.test(trait))
@@ -10971,7 +10976,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     : form?.source === 'Animal Rage' && w.id === 'bestial:Frog:Tongue' ? 15
     : heart ? Math.max(10, baseReach) + (battleStance ? 5 : 0)
     : battleStance && weaponHands(entries, w, c) === 2 && !hasReachTrait ? 10
-    : c.raging && isFeatEffectActive(c, "Giant's Lunge") ? Math.max(10, baseReach) : baseReach
+    : c.raging && isFeatEffectActive(c, "Giant's Lunge") || mutated === 'reach' ? Math.max(10, baseReach) : baseReach
   const stature = giantStatureSize(c, entries)
   const scionTransformation = scionTransformationActive(c)
   const reach = normalReach + (normalReach > 0 && !formAttack
@@ -11093,7 +11098,8 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   const innerBonus = innerUpheaval ? formAttack && untamedBonus && ownUnarmed + untamedBonus > form!.attack + divineAttackBonus ? 0 : 1 : 0
   const battleBonus = embodimentOfBattleBonus(c, entries)
   const battleExtra = Math.max(0, battleBonus - innerBonus)
-  const attack: number = (formAttack && form ? Math.max(form.attack + divineAttackBonus, ownUnarmed + untamedBonus) + desperateWrath - formAttackPenalty : ownAttack) + innerBonus + battleExtra
+  const mutateExtra = mutated === 'attack' ? Math.max(0, 1 - Math.max(innerBonus, battleBonus, divineAttackBonus)) : 0
+  const attack: number = (formAttack && form ? Math.max(form.attack + divineAttackBonus, ownUnarmed + untamedBonus) + desperateWrath - formAttackPenalty : ownAttack) + innerBonus + battleExtra + mutateExtra
   const photonCrystal = isSolarianCrystalWeapon(w) && (c.solarianAttunement ?? 'Graviton') === 'Photon'
     ? upgrades.filter(upgrade => /^photon(?:\s*\(|$)/i.test(upgrade.name)).sort((a, b) => b.level - a.level)[0] : undefined
   const gravitonCrystal = isSolarianCrystalWeapon(w) && (c.solarianAttunement ?? 'Graviton') === 'Graviton'
@@ -11268,6 +11274,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
         ...(divineAttackBonus ? [{ label: 'Iomedae (Major Boon) (status)', value: divineAttackBonus }] : []),
         ...(innerBonus ? [{ label: 'Inner Upheaval (status)', value: innerBonus }] : []),
         ...(battleExtra ? [{ label: 'Embodiment of Battle (status)', value: battleExtra }] : []),
+        ...(mutateExtra ? [{ label: 'Mutate Weapon (status)', value: mutateExtra }] : []),
         ...(desperateWrath ? [{ label: 'Desperate Wrath (circumstance)', value: desperateWrath }] : []),
         ...(attackPenalty ? [{ label: clumsy >= conditionPenalty(c, ability)
           ? `${giantClumsySource(c, entries)}: clumsy (status)`

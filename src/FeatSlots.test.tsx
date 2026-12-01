@@ -31,6 +31,26 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it('shows Fleshwarp action controls only for selected attacks and acquired feats', () => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pfSnapshot)
+  const names = ['Living Weapon', 'Mutate Weapon', 'Gaping Flesh', 'Augment Senses']
+  const entries = names.map(name => mapAonHit(hits.find(hit => hit._source?.name === name)!, 'pf2e')!)
+  const c: Character = { ...emptyRanger(), ancestry: 'Fleshwarp', level: 13, feats: [
+    { name: 'Living Weapon', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0', choice: 'Claws', sourceId: entries[0].id },
+    { name: 'Mutate Weapon', type: 'Ancestry Feat', level: 5, slot: 'ancestry:5:0', sourceId: entries[1].id },
+    { name: 'Gaping Flesh', type: 'Ancestry Feat', level: 5, slot: 'ancestry:9:0', sourceId: entries[2].id },
+    { name: 'Augment Senses', type: 'Ancestry Feat', level: 13, slot: 'ancestry:13:0', sourceId: entries[3].id },
+  ] }
+  const render = (character: Character) => renderToStaticMarkup(
+    <FeatSlots c={character} entries={entries} categories={['ancestry']} save={() => {}} />)
+  const html = render(c)
+  expect(html).toContain('aria-label="Mutate Weapon Claws"')
+  expect(html).not.toContain('aria-label="Mutate Weapon Tail"')
+  expect(html).toContain('aria-label="Gaping Flesh used"')
+  expect(html).toContain('aria-label="Augment Senses active"')
+  expect(render({ ...c, level: 4 })).not.toContain('aria-label="Mutate Weapon Claws"')
+})
+
 it('reuses feat eligibility across slots, but recomputes for another character or rules', () => {
   const c = emptyRanger()
   const entries: ContentEntry[] = []

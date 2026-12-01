@@ -26,7 +26,7 @@ it('grants Fleshwarp innate spells with their individual daily uses and acquisit
   const names = ['Aberration Kinship', 'Captivating Curiosity', 'Spew Tentacles', 'Embodied Dragoon Subjectivity']
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
   const sources = mapAonHits(hits.filter(hit => names.includes(String(hit._source?.name))), 'pf2e')
-  const spells = ['Mindlink', 'Enthrall', 'Black Tentacles', 'Gentle Landing', 'Marvelous Mount']
+  const spells = ['Mindlink', 'Enthrall', 'Slither', 'Gentle Landing', 'Marvelous Mount']
     .map(name => entry(name, 'spell'))
   const c: Character = { ...base, ancestry: 'Fleshwarp', level: 13,
     feats: sources.filter(source => source.kind === 'feat').map(source => ({
@@ -37,13 +37,16 @@ it('grants Fleshwarp innate spells with their individual daily uses and acquisit
   expect(grants.every(grant => grant.rule.tradition?.toLowerCase() === 'occult' && dailyInnateUses(c, grant)?.limit === 1)).toBe(true)
   expect(grants.find(grant => grant.entry.name === 'Enthrall')?.rank).toBe(3)
   expect(grants.find(grant => grant.entry.name === 'Mindlink')?.rule.condition).toBe('Can target only aberrations')
-  expect(grants.find(grant => grant.entry.name === 'Black Tentacles')?.rule.condition).toBe('Tentacles do not grapple you')
+  expect(grants.find(grant => grant.entry.name === 'Slither')?.rule.condition).toBe('Snakes do not grab or restrain you')
   expect(grantedFeatSpells({ ...c, level: 4 }, [...sources, ...spells]).map(grant => grant.entry.name)).toEqual(['Mindlink'])
-  const actual = mapAonHits(hits.filter(hit => ['Mindlink', 'Enthrall', 'Gentle Landing', 'Marvelous Mount']
+  const actual = mapAonHits(hits.filter(hit => ['Mindlink', 'Enthrall', 'Slither', 'Gentle Landing', 'Marvelous Mount']
     .includes(String(hit._source?.name)) && hit._source?.category === 'spell'), 'pf2e')
   const available = grantedFeatSpells(c, [...sources, ...actual])
-  expect(available.map(grant => grant.entry.name)).toEqual(expect.arrayContaining(['Mindlink', 'Enthrall', 'Gentle Landing', 'Marvelous Mount']))
-  expect(unresolvedFeatSpells(c, [...sources, ...actual]).map(item => item.name)).toContain('black tentacles')
+  expect(available.map(grant => grant.entry.name)).toEqual(expect.arrayContaining(['Mindlink', 'Enthrall', 'Slither', 'Gentle Landing', 'Marvelous Mount']))
+  expect(available.find(grant => grant.entry.name === 'Slither')?.rank).toBe(5)
+  expect(unresolvedFeatSpells(c, [...sources, ...actual]).map(item => item.name)).not.toContain('black tentacles')
+  expect(spellActionRolls('Slither', 7, actual.find(spell => spell.name === 'Slither'))[0]?.damage).toMatchObject({ dice: 3, sides: 6,
+    components: [{ dice: 2, sides: 6, type: 'persistent poison' }] })
 })
 beforeEach(() => {
   previousAutoHeighten = getSettings().innateAutoHeighten

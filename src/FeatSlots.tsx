@@ -21,6 +21,7 @@ import { getSettings } from './settings'
 import { TORAG_BOON_FEAT_SLOT } from './divineIntercessions'
 import { hellknightTrainingBenefit, ORDER_TRAINING_FEATS } from './hellknight'
 import { ALTERATION_ARRAY_TRAITS, ENHANCED_ARRAY_TRAITS, ENHANCED_ARRAY_SINGLE_TRAITS, alterationArrayTraits } from './builder'
+import { FLESHWARP_LIVING_WEAPONS } from './supplemental'
 
 function AlterationArrayControls({ c, save }: Pick<SectionProps, 'c' | 'save'>) {
   const config = c.alterationArray ?? {}
@@ -239,7 +240,7 @@ function FeatVariantGroup({ summary, autoOpen, count, renderOptions }: {
   </details>
 }
 
-const FEAT_ACTION_CONTROLS = new Set(["Giant's Lunge", 'Desperate Wrath', 'Come and Get Me', "Giant's Stature", "Infused with Belkzen's Might", 'Heroic Defiance', 'Torch Goblin'])
+const FEAT_ACTION_CONTROLS = new Set(["Giant's Lunge", 'Desperate Wrath', 'Come and Get Me', "Giant's Stature", "Infused with Belkzen's Might", 'Heroic Defiance', 'Torch Goblin', 'Mutate Weapon', 'Augment Senses', 'Gaping Flesh'])
 const FEAT_ACTION_TITLES: Record<string, string> = {
   "Giant's Lunge": 'Melee reach becomes at least 10 feet until Rage ends.',
   'Desperate Wrath': 'Activate when your turn starts at half HP or less; ends above half HP or when Rage ends.',
@@ -247,6 +248,7 @@ const FEAT_ACTION_TITLES: Record<string, string> = {
   "Infused with Belkzen's Might": 'Expend one use of Living History; lasts until the end of your next turn.',
   'Heroic Defiance': 'Activate when you gain doomed; lasts 1 minute. Once per 10 minutes.',
   'Torch Goblin': 'Active while taking persistent fire damage. Roll the recovery flat check each round.',
+  'Augment Senses': 'Ends at the start of your next turn.',
 }
 const MUTANTEST_NOTES: Record<string, string> = {
   Bioelectricity: 'Gain a 1d4 electricity bioshock unarmed attack in the shock group with finesse and nonlethal.',
@@ -276,7 +278,28 @@ function FeatActionControls({ c, entries, save, entry }: SectionProps & { entry?
     <dialog ref={dialog} className="entry-dialog" aria-labelledby={titleId}
       onClick={event => { if (event.target === event.currentTarget) dialog.current?.close() }}>
       <h4 id={titleId} tabIndex={-1}>{name}</h4>
-      {giantStature ? <label>Size{' '}
+      {name === 'Gaping Flesh' ? <label>
+        <input type="checkbox" aria-label="Gaping Flesh used" checked={!!c.dailyFeatUses?.['Gaping Flesh']}
+          onChange={event => save({ dailyFeatUses: { ...c.dailyFeatUses, 'Gaping Flesh': event.target.checked } })} /> Used
+      </label> : name === 'Mutate Weapon' ? <div title="Ends at the end of your turn">
+        {FLESHWARP_LIVING_WEAPONS.filter(weapon => activeFeatsNamed(c, 'Living Weapon')
+          .some(feat => feat.type === 'Ancestry Feat' && feat.choice === weapon.name)).map(weapon =>
+          <label key={weapon.id}>{weapon.name}{' '}
+            <select aria-label={`Mutate Weapon ${weapon.name}`} value={c.mutateWeapon?.[weapon.id] ?? ''}
+              onChange={event => {
+                const value = event.target.value
+                if (value !== '' && value !== 'reach' && value !== 'attack') return
+                const next = { ...c.mutateWeapon }
+                if (value) next[weapon.id] = value
+                else delete next[weapon.id]
+                save({ mutateWeapon: next })
+              }}>
+              <option value="">Inactive</option>
+              <option value="reach">10-foot reach</option>
+              <option value="attack">+1 status to attack</option>
+            </select>
+          </label>)}
+      </div> : giantStature ? <label>Size{' '}
         <select aria-label="Giant's Stature size" value={size ?? ''} disabled={!canGrow || !!size}
           onChange={event => {
             const value = event.target.value
@@ -290,7 +313,7 @@ function FeatActionControls({ c, entries, save, entry }: SectionProps & { entry?
         </select>
       </label> : <label title={FEAT_ACTION_TITLES[name]}>
         <input type="checkbox" aria-label={`${name} active`} checked={isFeatEffectActive(c, name)}
-          disabled={name !== "Infused with Belkzen's Might" && name !== 'Heroic Defiance' && name !== 'Torch Goblin' && !c.raging && !isFeatEffectActive(c, name)}
+          disabled={name !== "Infused with Belkzen's Might" && name !== 'Heroic Defiance' && name !== 'Torch Goblin' && name !== 'Augment Senses' && !c.raging && !isFeatEffectActive(c, name)}
           onChange={event => save(featEffectChange(c, name, event.target.checked))} /> {name} active
       </label>}
       <form method="dialog"><button autoFocus>Close</button></form>
@@ -601,6 +624,10 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
     const visibleKeys = new Set(plannedSlots({ ...next, feats }, entries).map((slot) => slot.key))
     save({
       ...patch, feats, entryIds: next.entryIds.filter((id) => !removedIds.has(id)),
+      ...(next.mutateWeapon && { mutateWeapon: Object.fromEntries(Object.entries(next.mutateWeapon).filter(([id]) =>
+        feats.some(feat => feat.name === 'Mutate Weapon')
+        && FLESHWARP_LIVING_WEAPONS.some(weapon => weapon.id === id
+          && feats.some(feat => feat.name === 'Living Weapon' && feat.type === 'Ancestry Feat' && feat.choice === weapon.name)))) }),
       featAccessOverrides: next.featAccessOverrides?.filter(id => !removedIds.has(id)),
       skippedFeatSlots: next.skippedFeatSlots?.filter(key => !isGrantedSlot(key) || keys.has(key)),
       dismissedFeatSlots: (next.dismissedFeatSlots ?? []).filter((key) => !visibleKeys.has(key) && (!isGrantedSlot(key) || keys.has(key))),
