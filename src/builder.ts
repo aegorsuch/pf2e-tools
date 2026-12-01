@@ -3152,7 +3152,7 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
     const used = new Set([selectedSubclass(c, entries), ...c.feats.flatMap((feat, featIndex) =>
       featIndex !== index && feat.name === name && featTakenLevel(feat) <= c.level && feat.choice ? [feat.choice] : [])])
     return [...new Set(subclassOptions({ ...c, className: 'Gunslinger' }, entries)
-      .filter(way => !used.has(way.name))
+      .filter(way => way.name !== 'Way of the Spellshot' && !used.has(way.name))
       .map(way => way.name))]
   }
   if (name === 'Versatile Envoy' && c.systems.includes('sf2e')) {

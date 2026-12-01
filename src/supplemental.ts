@@ -773,7 +773,7 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
       "Your investigative practice draws on more than one methodology. Choose an investigator methodology you don't already have. You gain its trained skill, skill feat, and special benefits.\n\nSpecial: You can select this feat multiple times, choosing a different methodology each time.",
       { class: 'Investigator', repeatable: true }),
     homebrewFeat('versatile-gunslinger', 'Versatile Gunslinger', 14, ['Gunslinger'],
-      "Your gunslinging practice draws on more than one way. Choose a gunslinger way you don't already have. You gain its trained skill and special benefits, including benefits that improve as you gain levels.\n\nSpecial: You can select this feat multiple times, choosing a different way each time.",
+      "Your gunslinging practice draws on more than one way. Choose a gunslinger way other than the way of the spellshot that you don't already have. You gain its trained skill and special benefits, including benefits that improve as you gain levels.\n\nSpecial: You can select this feat multiple times, choosing a different way each time.",
       { class: 'Gunslinger', repeatable: true }),
     {
       ...homebrewFeat('summertouched-human', 'Summertouched Human', 1, ['Human'],

@@ -1553,6 +1553,19 @@ it('offers a level-14 Versatile Gunslinger way and its selected trained skill', 
   expect(renderToStaticMarkup(tree())).toContain('Versatile Way (Way of the Pistolero - Intimidation)')
 })
 
+it('does not offer Spellshot as a Versatile Way, but preserves an existing selection', () => {
+  const feat: ContentEntry = { id: 'versatile-gunslinger', name: 'Versatile Gunslinger', kind: 'feat', source: 'homebrew',
+    systems: ['pf2e'], level: 14, traits: ['Gunslinger'], description: '', data: { class: 'Gunslinger', repeatable: true }, effects: [], updatedAt: 0 }
+  const spellshot: ContentEntry = { ...feat, id: 'spellshot', kind: 'subclass', name: 'Way of the Spellshot',
+    data: { class: 'Gunslinger', skill: 'Arcana' } }
+  const c: Character = { ...emptyRanger(), className: 'Gunslinger', subclass: 'Way of the Sniper', level: 14 }
+  const render = (character: Character) => renderToStaticMarkup(<FeatSlots c={character} entries={[feat, spellshot]}
+    categories={['class']} save={() => {}} search={{ 'class:14:0:open': '1', 'class:14:0:query': 'spellshot' }} onSearch={() => {}} />)
+  expect(render(c)).not.toContain('L14 Class: Versatile Way (Way of the Spellshot)')
+  const saved = { name: feat.name, type: 'Class Feat', level: 14, slot: 'class:14:0', choice: spellshot.name }
+  expect(render({ ...c, feats: [saved] })).toContain('Versatile Way (Way of the Spellshot)')
+})
+
 it.each([
   { name: 'Unconventional Weaponry', count: 2 },
   { name: 'Unconventional Weaponry', count: 12 },

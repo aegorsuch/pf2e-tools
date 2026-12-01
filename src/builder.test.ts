@@ -1659,6 +1659,7 @@ describe('subclass skill grants', () => {
       entry('subclass', 'Way of the Sniper', { class: 'Gunslinger', skill: 'Stealth' }),
       entry('subclass', 'Way of the Vanguard', { class: 'Gunslinger', skill: 'Athletics' }),
       entry('subclass', 'Way of the Pistolero', { class: 'Gunslinger', skill: 'Deception, Intimidation' }),
+      entry('subclass', 'Way of the Spellshot', { class: 'Gunslinger', skill: 'Arcana' }),
     ]
     const versatile = { name: 'Versatile Gunslinger', type: 'Class Feat', level: 14, slot: 'class:14:0',
       takenLevel: 14, choice: 'Way of the Vanguard' }
@@ -1673,6 +1674,10 @@ describe('subclass skill grants', () => {
       subclassSkillChoices: { 'Gunslinger:Way of the Pistolero': 'Intimidation' } }
     expect(subclassSkillGrants(selected, ways)).toEqual(['Stealth', 'Athletics', 'Intimidation'])
     expect(featChoiceOptions('Versatile Gunslinger', selected, ways, 'class:18:0', -1)).toEqual([])
+
+    const spellshot = { ...gunslinger, subclass: 'Way of the Spellshot', feats: [] }
+    expect(featChoiceOptions('Versatile Gunslinger', spellshot, ways, 'class:14:0', -1))
+      .toEqual(['Way of the Pistolero', 'Way of the Sniper', 'Way of the Vanguard'])
   })
 
   it('parses Starfinder class choice and excludes subclass placeholders', () => {
