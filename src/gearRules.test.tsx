@@ -1900,6 +1900,51 @@ it('uses only the highest owned Tradecraft grade without stacking tattoo copies'
   expect(tradecraftTattooBonus(c, [lesser, greater])?.value).toBe(3)
 })
 
+it('applies Storied Skin to every Lore from equipment or its dedication grant', () => {
+  const tattoo = content('item', 'Storied Skin', { item_category: 'Tattoos' }, 3, ['Magical', 'Invested', 'Tattoo'])
+  const c: Character = { ...base, lores: [{ name: 'Dragon Lore', rank: 1 }, { name: 'Sailing Lore', rank: 1 }],
+    equipment: [{ name: tattoo.name, qty: 1 }] }
+  const row = (character: Character, name: string, entries = [tattoo]) => {
+    const markup = renderToStaticMarkup(<SkillsSection c={character} entries={entries} save={() => {}} />)
+    return markup.split(`class="skill-name">${name} `)[1].split('role="row"')[0]
+  }
+  for (const lore of ['Dragon Lore', 'Sailing Lore']) expect(row(c, lore)).toContain('<small>Item</small>+1')
+  expect(row(c, 'Arcana')).toContain('<small>Item</small>+0')
+  expect(row({ ...c, equipment: [] }, 'Dragon Lore')).toContain('<small>Item</small>+0')
+  expect(row({ ...c, equipment: [{ name: tattoo.name, qty: 0 }] }, 'Dragon Lore')).toContain('<small>Item</small>+0')
+  expect(row(c, 'Dragon Lore', [{ ...tattoo, deleted: true }])).toContain('<small>Item</small>+0')
+  const historian = { ...c, equipment: [], feats: [{ name: 'Tattooed Historian Dedication', type: 'Archetype Feat', level: 2 }] }
+  expect(row(historian, 'Dragon Lore')).toContain('<small>Item</small>+1')
+  expect(row({ ...historian, level: 1 }, 'Dragon Lore')).toContain('<small>Item</small>+0')
+})
+
+it('excludes one invested magical tattoo per two active historian feats from the investment total', () => {
+  const previous = getSettings()
+  updateSettings({ automaticGear: false })
+  try {
+    const skin = content('item', 'Storied Skin', { item_category: 'Tattoos' }, 3, ['Magical', 'Invested', 'Tattoo'])
+    const ink = content('item', 'Other Ink', { item_category: 'Tattoos' }, 3, ['Divine', 'Invested', 'Tattoo'])
+    const mundane = content('item', 'Mundane Ink', { item_category: 'Tattoos' }, 3, ['Invested', 'Tattoo'])
+    const ring = content('item', 'Magic Ring', { item_category: 'Rings' }, 3, ['Magical', 'Invested'])
+    const extra = content('feat', 'Other Historian Feat', { archetype: 'Tattooed Historian' }, 4)
+    const entries = [skin, ink, mundane, ring, extra]
+    const dedication = { name: 'Tattooed Historian Dedication', type: 'Archetype Feat', level: 2 }
+    const feat = { name: extra.name, type: 'Archetype Feat', level: 4 }
+    const third = { name: 'Inked Panoply', type: 'Archetype Feat', level: 6 }
+    const fourth = { name: 'Wrath of the Hold', type: 'Archetype Feat', level: 8 }
+    const c: Character = { ...base, feats: [dedication], equipment: [{ name: ring.name, qty: 1 }] }
+    expect(investedItemCount(c, entries)).toBe(2)
+    expect(investedItemCount({ ...c, feats: [dedication, feat] }, entries)).toBe(1)
+    const more = { ...c, equipment: [...c.equipment, { name: ink.name, qty: 2 }, { name: mundane.name, qty: 1 }],
+      feats: [dedication, feat, third, fourth] }
+    expect(investedItemCount(more, entries)).toBe(3)
+    expect(investedItemCount({ ...more, level: 5 }, entries)).toBe(4)
+    expect(investedItemCount({ ...more, equipment: [...more.equipment, { name: skin.name, qty: 1 }] }, entries)).toBe(3)
+    expect(investedItemCount({ ...more, feats: [feat, third, fourth] }, entries)).toBe(4)
+    expect(investedItemCount({ ...more, systems: ['sf2e'] }, entries)).toBe(0)
+  } finally { updateSettings(previous) }
+})
+
 it.each([[4, -3], [6, -2], [8, -1], [10, 0], [12, 0], [16, 1]] as const)(
   'uses full negative Strength and half positive Strength for propulsive damage (Strength %s)', (strength, bonus) => {
     const bow = content('weapon', 'Composite Bow', {

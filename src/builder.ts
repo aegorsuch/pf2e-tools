@@ -8437,6 +8437,14 @@ export function automaticSkillItems(c: Character, entries: ContentEntry[]) {
 export function investedItemCount(c: Character, entries: ContentEntry[]) {
   if (!c.systems.includes('pf2e')) return 0
   const equipment = c.equipment.reduce((count, item) => count + investedEquipmentQuantity(c, item, byName(entries, 'item', item.name)), 0)
+  const isMagicalTattoo = (entry?: ContentEntry, group?: string) => !!entry
+    && (group === 'Tattoos' || entry.traits.some(trait => /^tattoo$/i.test(trait)))
+    && entry.traits.some(trait => /^(magical|arcane|divine|occult|primal|abjuration|conjuration|divination|enchantment|evocation|illusion|necromancy|transmutation)$/i.test(trait))
+  const equippedTattoos = c.equipment.reduce((count, item) => {
+    const entry = byName(entries, 'item', item.name)
+    return count + (isMagicalTattoo(entry, equipmentGroupName(entry, item.name, item.group))
+      ? investedEquipmentQuantity(c, item, entry) : 0)
+  }, 0)
   const armor = ownedArmors(c, entries).filter(item => item.worn
     && (!item.id.startsWith('eq-') || c.equipment.some(gear => gear.name === item.name && gear.qty > 0))
     && investedArmor(c, entries, item)).length
@@ -8448,10 +8456,20 @@ export function investedItemCount(c: Character, entries: ContentEntry[]) {
   const packAlreadyCounted = packIndex >= 0
     && investedEquipmentQuantity(c, c.equipment[packIndex], byName(entries, 'item', pack)) > 0
   const skillItems = automaticSkillItems(c, entries).filter(item => hasInvestedTrait(c, item.entry) && (item.index < 0
-    || !investedEquipmentQuantity(c, c.equipment[item.index], byName(entries, 'item', c.equipment[item.index].name)))).length
-  return equipment + Number(!!pack && !packAlreadyCounted) + skillItems + companionEmpathyBracelets(c, entries).length
+    || !investedEquipmentQuantity(c, c.equipment[item.index], byName(entries, 'item', c.equipment[item.index].name))))
+  const historian = activeFeatsNamed(c, 'Tattooed Historian Dedication').length > 0
+  const storedSkin = c.equipment.some(item => item.name === 'Storied Skin'
+    && investedEquipmentQuantity(c, item, byName(entries, 'item', item.name)) > 0)
+  const grantedSkin = historian && !storedSkin
+  const historianFeats = historian ? c.feats.filter(feat => featTakenLevel(feat) <= c.level
+    && (['Tattooed Historian Dedication', 'Agent of All Holds', "Infused with Belkzen's Might", 'Inked Panoply',
+      "Inscribed with Elders' Deeds", 'Wrath of the Hold'].includes(feat.name)
+      || archetypesOf(selectedFeatEntry(c, entries, feat.name, feat.sourceId)).includes('Tattooed Historian'))).length : 0
+  const tattoos = equippedTattoos + skillItems.filter(item => isMagicalTattoo(item.entry, item.group)).length + Number(grantedSkin)
+  const freeTattoos = Math.min(tattoos, Math.floor(historianFeats / 2))
+  return equipment + Number(!!pack && !packAlreadyCounted) + skillItems.length + Number(grantedSkin) + companionEmpathyBracelets(c, entries).length
     + armor + Number(investedHandwraps(c, entries)) + weapons
-    + Number(!!shield && hasInvestedTrait(c, shieldEntry(entries, shield.name)))
+    + Number(!!shield && hasInvestedTrait(c, shieldEntry(entries, shield.name))) - freeTattoos
 }
 
 function ownedItemBonus(c: Character, entries: ContentEntry[], bonuses: Record<string, number>) {
