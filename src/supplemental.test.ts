@@ -647,7 +647,7 @@ it('provides Divine homebrew copies of Ignition and Tailwind without changing of
     ...HAFT_STRIKER_WEAPON, id: `official:${index}`, kind: 'spell', name, level: index,
     source: 'official', description: `${name} rules`, data: { tradition: 'Arcane, Occult, Primal' },
   }))
-  const variants = homebrewCharacterOptions(originals).filter(entry => entry.id.endsWith('-divine'))
+  const variants = homebrewCharacterOptions(originals).filter(entry => ['homebrew:ignition-divine', 'homebrew:tailwind-divine'].includes(entry.id))
   expect(variants).toHaveLength(2)
   expect(variants).toMatchObject([
     { id: 'homebrew:ignition-divine', name: 'Ignition', source: 'homebrew', data: { tradition: 'Divine' } },

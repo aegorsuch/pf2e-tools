@@ -293,7 +293,7 @@ it('adds Sarenrae fire damage alongside existing runes in both attack views, inc
     const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} displayOnly={displayOnly} />)
     expect(markup).toContain('This additional fire damage ignores fire resistance.')
     expect(markup).toContain('Sarenrae (Moderate Boon)')
-    expect(markup.match(/1d6 fire/g)?.length).toBeGreaterThanOrEqual(2)
+    expect(markup).toContain('1d6 Fire + 1d6 Fire (Sarenrae (Moderate Boon))')
   }
 })
 

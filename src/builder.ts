@@ -2118,7 +2118,7 @@ function normalizedRules(entry: ContentEntry) {
 }
 
 export function eligibleFeats(entries: ContentEntry[], c: Character, slot: PlannedSlot,
-  options: { includeUnmetPrerequisites?: boolean; name?: string } = {}): ContentEntry[] {
+  options: { includeUnmetPrerequisites?: boolean; name?: string; skillRankPrerequisitesOnly?: boolean } = {}): ContentEntry[] {
   const wanted: Partial<Record<FeatSlotCategory, string | undefined>> = {
     class: c.className, ancestry: c.ancestry, skill: 'skill', general: 'general', archetype: 'archetype',
   }
@@ -2208,6 +2208,8 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
       ? featsWithTrait(entries, candidateTraits[0]) : featIndex(entries)
   const candidates = searchable
     .filter(({ entry: e, traits }) => (!options.name || e.name === options.name)
+      && (!options.skillRankPrerequisitesOnly
+        || /\b(?:trained|expert|master|legendary)\s+(?:in|with)\s+/i.test(String(e.data.prerequisite ?? '')))
       && (slot.category === 'bonus' || !!trait && traits.has(trait)
         || slot.category === 'ancestry' && e.name === 'Distant Telepath' && traits.has('ancestry')
         || slot.category === 'ancestry' && ['All Hands on Deck', 'Double Draw'].includes(e.name)
@@ -11993,7 +11995,7 @@ function skillRequirementSources(c: Character, entries: ContentEntry[]) {
     let found = cache.get(key)
     if (!found) {
       found = eligibleFeats(entries, c, { category, level: c.level, key: `${category}:${c.level}:skill-requirements` },
-        { includeUnmetPrerequisites: true })
+        { includeUnmetPrerequisites: true, skillRankPrerequisitesOnly: true })
       if (cache.size >= 8) cache.delete(cache.keys().next().value!)
       cache.set(key, found)
     }

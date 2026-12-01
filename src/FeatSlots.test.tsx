@@ -2424,7 +2424,7 @@ it('pins prerequisite suggestions before pagination, searches unlocks, and saves
   expect(search['general:3:0:open']).toBe('')
 })
 
-it('unlocks Farabellus Flip for either saved Society membership wording but retains Acrobatics and armor requirements', () => {
+it('allows Farabellus Flip with default or saved Society access while retaining prerequisites', () => {
   const flip: ContentEntry = {
     id: 'flip', name: 'Farabellus Flip', kind: 'feat', systems: ['pf2e'], level: 4,
     traits: ['Ranger', 'Barbarian', 'Fighter', 'Uncommon'], source: 'official', description: '',
@@ -2435,7 +2435,7 @@ it('unlocks Farabellus Flip for either saved Society membership wording but reta
     data: { defense_proficiency: 'Trained in light armor, Trained in medium armor, Trained in unarmored defense' } }
   const c: Character = { ...emptyRanger(), level: 4, skillPicks: ['Acrobatics'] }
   const tree = (character: Character) => <FeatSlots c={character} entries={[flip, ranger]} categories={['class']} save={() => {}} />
-  expect(renderToStaticMarkup(tree(c))).toContain('value="Farabellus Flip" disabled=""')
+  expect(renderToStaticMarkup(tree(c))).not.toContain('value="Farabellus Flip" disabled=""')
   expect(renderToStaticMarkup(tree(c))).not.toContain('GM approval needed')
   for (const membership of ['member of the pathfinder society', 'A character who is a member of the Pathfinder Society has access to this option.']) {
     const saved: Character = JSON.parse(JSON.stringify({ ...c, achievements: [membership] }))

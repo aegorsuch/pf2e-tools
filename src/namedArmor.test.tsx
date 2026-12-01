@@ -555,7 +555,7 @@ it('activates and dismisses the armor avatar with its battle form and specific a
   expect(weaponAttack(transformed, entries, attacks[0])).toMatchObject({ attack: 33, damage: '6d6+6 piercing', reach: 15, thrownRange: 50 })
   expect(weaponAttack(transformed, entries, attacks[1])).toMatchObject({ attack: 33, damage: '1d6+3 piercing', range: 120,
     additionalDamage: expect.arrayContaining([expect.objectContaining({ value: '5d6 poison' })]) })
-  expect(renderToStaticMarkup(<WeaponList c={transformed} entries={entries} save={() => {}} displayOnly />)).toContain('5d6 poison')
+  expect(renderToStaticMarkup(<WeaponList c={transformed} entries={entries} save={() => {}} displayOnly />)).toContain('5d6 Poison')
   expect(activeBattleForm({ ...transformed, ...spellActiveChange(transformed, ANCESTRAL_AVATAR, false) }, entries)).toBeUndefined()
   expect(activeBattleForm({ ...transformed, armors: [{ ...c.armors[0], worn: false }] }, entries)).toBeUndefined()
 })

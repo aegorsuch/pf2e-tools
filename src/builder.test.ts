@@ -498,6 +498,22 @@ it('merges equivalent skill feats without losing clarifications, different rules
   expect(JSON.stringify(selected)).toBe(saved)
 })
 
+it('filters rank-requirement candidates without changing feat eligibility', () => {
+  const feats = [
+    entry('feat', 'First', { prerequisite: 'Expert in Acrobatics' }, 4, ['Fighter']),
+    entry('feat', 'Second', { prerequisite: 'Other Feat; legendary with Athletics' }, 4, ['Fighter']),
+    entry('feat', 'No rank', { prerequisite: 'Other Feat' }, 4, ['Fighter']),
+    entry('feat', 'Wrong class', { prerequisite: 'trained in Nature' }, 4, ['Ranger']),
+    entry('feat', 'Future', { prerequisite: 'master in Society' }, 8, ['Fighter']),
+  ]
+  const c: Character = { ...base, className: 'Fighter', level: 4 }
+  const slot = { category: 'class' as const, level: 4, key: 'class:4:skill-requirements' }
+  const original = eligibleFeats(feats, c, slot, { includeUnmetPrerequisites: true })
+  expect(original.map(feat => feat.name)).toEqual(expect.arrayContaining(['First', 'Second', 'No rank']))
+  expect(eligibleFeats(feats, c, slot, { includeUnmetPrerequisites: true, skillRankPrerequisitesOnly: true }))
+    .toEqual(original.filter(feat => /\b(?:trained|expert|master|legendary)\s+(?:in|with)\s+/i.test(String(feat.data.prerequisite ?? ''))))
+})
+
 it.each([
   ['Arcane Sense', '5119', '761-arcane-sense', {}, {}, []],
   ['Quick Identification', '5195', '861-quick-identification',

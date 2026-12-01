@@ -126,14 +126,14 @@ it('implements Debilitating Dart as a returning dart with its conditional saving
       expect(html).toContain('-2 status penalty to its next saving throw against a magical effect within 1 round')
       expect(html).toContain('immune to this effect for 24 hours')
       expect(html).not.toContain('Named weapon enhancement details unavailable')
-      expect(html).toMatch(/Damage 2d4\+2 P<button[^>]*aria-label="Debilitating Dart note"/)
+      expect(html).toMatch(/Damage 2d4\+2 Piercing<\/button><\/span><\/span><button[^>]*aria-label="Debilitating Dart note"/)
       expect(html.match(/aria-label="Debilitating Dart note"/g)).toHaveLength(1)
       expect(html).not.toContain('<summary>Summary')
       const maxLevel = renderToStaticMarkup(<WeaponList c={{ ...level20, weapons: [owned(item.name)] }} entries={entries} save={() => {}} displayOnly={displayOnly} />)
       expect(maxLevel).toContain('>Impossible</button>')
       expect(maxLevel).toContain('>Cunning</button>')
       expect(maxLevel).toContain('>Impactful (Greater)</button>')
-      expect(maxLevel).toContain('1d6 force')
+      expect(maxLevel).toContain('1d6 Force')
       expect(maxLevel).not.toContain(' + Cunning')
       expect(maxLevel).toContain('>Thrown 40</button>')
       expect(maxLevel).not.toContain('>Orichalcum</button>')
@@ -151,7 +151,7 @@ it('places passive strike effects beside damage and hides duplicate summaries', 
   const entries = [item, bow('Composite Longbow', true)]
   for (const displayOnly of [false, true]) {
     const html = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [owned(item.name)] }} entries={entries} save={() => {}} displayOnly={displayOnly} />)
-    expect(html).toMatch(/Damage 1d8\+1 P<button[^>]*aria-label="Splithead Bow note"/)
+    expect(html).toMatch(/Damage 1d8\+1 Piercing<\/button><\/span><\/span><button[^>]*aria-label="Splithead Bow note"/)
     expect(html).toContain('A creature struck by this bow is dazzled for 1 round.')
     expect(html).toContain('<summary>Dazzling Arrow ')
     expect(html).not.toContain('<summary>Summary')
@@ -203,7 +203,7 @@ it.each([
     expect(markup).not.toContain('<label>Striking')
     expect(markup).not.toContain('aria-label="Fundamental runes"')
     expect(markup).toContain('[Astral](/Equipment.aspx?ID=2832)')
-    expect(markup).toContain('Ranged (60 feet): Attack')
+    expect(markup).toContain('Ranged (60) Attack')
     const javelinAttack = weaponAttack(character, entries, { ...owned("Hunter's Dawn (Javelin)"), id: weapon.id })
     expect(javelinAttack).toMatchObject({
       range: 60,
@@ -279,7 +279,7 @@ it('applies Wintershot fundamental and Frost runes, preserves upgrades, and show
     .toMatchObject({ potency: 3, striking: 3, runes: expect.arrayContaining(['Frost (Greater)', 'Holy', 'Grievous', 'Impossible', 'Frost']) })
   for (const displayOnly of [false, true]) {
     const markup = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [weapon] }} entries={catalog} save={() => {}} displayOnly={displayOnly} />)
-    expect(markup).toContain('1d6 cold')
+    expect(markup).toContain('1d6 Cold')
     const activations = [...markup.matchAll(/<details>([\s\S]*?)<\/details>/g)].map(match => match[1])
       .filter(text => !text.startsWith('<summary>Summary '))
     expect(activations).toHaveLength(3)
@@ -844,7 +844,7 @@ it('keeps Shadowpiercer variants fixed after purchase and scales Astral', () => 
       expect(markup).toContain('>Parrying</button>')
       expect(markup).toContain('>Throwing</button>')
       expect(markup).toContain('>Returning</button>')
-      expect(markup).toMatch(/Melee: Attack[\s\S]*?Ranged \(10 feet\): Attack/)
+      expect(markup).toMatch(/Melee Attack[\s\S]*?Thrown \(10\) Attack/)
     }
   }
   expect(effectiveWeapon({ ...c, level: 14 }, entries, { ...weapon, runes: ['Greater Astral'] }).runes)
@@ -903,15 +903,15 @@ it('shows both Blade of Fallen Stars attacks and lets inventory switch its activ
   let saved: Character = { ...c, weapons: [owned('Blade of Fallen Stars (Melee)')] }
   const save = (patch: Partial<Character>) => { saved = { ...saved, ...patch } }
   const meleeMarkup = renderToStaticMarkup(<WeaponList c={saved} entries={namedCatalog} save={save} />)
-  expect(meleeMarkup).toContain('Melee: Attack')
-  expect(meleeMarkup).toMatch(/Melee: Attack[\s\S]*?Ranged \(30 feet\): Attack[\s\S]*?\(inactive\)/)
+  expect(meleeMarkup).toContain('Melee Attack')
+  expect(meleeMarkup).toMatch(/Melee Attack[\s\S]*?Ranged \(30\) Attack[\s\S]*?\(inactive\)/)
   const label = meleeMarkup.match(/aria-label="(Combination form: [^"]+)"/)?.[1]
   expect(label).toBeTruthy()
   changeControl(WeaponList({ c: saved, entries: namedCatalog, save }), label!, 'Ranged')
   expect(saved.weapons?.[0]).toMatchObject({ combinationForm: 'Ranged' })
   const rangedMarkup = renderToStaticMarkup(<WeaponList c={saved} entries={namedCatalog} save={save} />)
-  expect(rangedMarkup).toContain('Ranged (30 feet): Attack')
-  expect(rangedMarkup).toMatch(/Melee: Attack[\s\S]*?\(inactive\)[\s\S]*?Ranged \(30 feet\): Attack/)
+  expect(rangedMarkup).toContain('Ranged (30) Attack')
+  expect(rangedMarkup).toMatch(/Melee Attack[\s\S]*?\(inactive\)[\s\S]*?Ranged \(30\) Attack/)
 })
 
 it.each([false, true])('shows named weapon properties, action costs, reactions and destruction rules in both views (displayOnly=%s)', displayOnly => {
@@ -923,13 +923,13 @@ it.each([false, true])('shows named weapon properties, action costs, reactions a
   expect(shadow).toContain('aria-label="Reaction"')
   expect(shadow).toContain('+46')
   expect(shadow).toContain('Zon-Kuthon worshippers are drained 4')
-  expect(shadow).toContain('2d6 precision vs. incorporeal or shadow creatures')
+  expect(shadow).toContain('2d6 Precision vs. incorporeal or shadow creatures')
   const sword = render('Callooh Callay (Shortsword)')
   expect(sword).not.toContain(' + Vorpal')
   expect(sword).toContain('<summary>One, Two! ')
   expect(sword).toContain('<summary>Rest Thee by the Tumtum ')
   expect(sword).toContain('Snicker-Snack uses DC 40')
-  expect(sword).toContain('2d6 persistent bleed vs. Tane or linnorms')
+  expect(sword).toContain('2d6 Persistent Bleed vs. Tane or linnorms')
   const gun = render('Blade of Fallen Stars')
   expect(gun).toContain('<summary>Deploy bipod ')
   expect(gun).toContain('<summary>Starlight shot ')
