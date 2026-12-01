@@ -114,6 +114,27 @@ it('rolls both heightened Crystallized Vapors damage types with Blood Rage', asy
   } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
 })
 
+it('adds Blood Rage bleed to the physical Poison Dart attack only while raging', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const entry: ContentEntry = { id: 'poison-dart', name: 'Poison Dart', systems: ['pf2e'], kind: 'spell',
+    source: 'homebrew', level: 1, traits: ['Attack', 'Cantrip'], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SpellActions name={entry.name} rank={5} entry={entry} />))
+    let button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Poison Dart: Damage"]')!
+    expect(button.textContent).toBe('6d4 Poison')
+    await act(async () => root.render(<SpellActions name={entry.name} rank={5} entry={entry} damageBonus={8} />))
+    button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Poison Dart: Damage"]')!
+    expect(button.textContent).toBe('6d4+8 Poison + 4 Persistent Bleed')
+    await act(async () => button.click())
+    expect(button.textContent?.trim()).toBe('14 Poison + 4 Persistent Bleed')
+    await act(async () => root.render(<SpellActions key="camel" name="Camel Spit" rank={1} entry={entry} damageBonus={8} />))
+    expect(container.querySelector<HTMLButtonElement>('[aria-label="Roll Camel Spit: Damage"]')?.textContent).toBe('1d6+8 Acid')
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
+
 it('rolls heightened Camel Spit with Blood Rage', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.spyOn(Math, 'random').mockReturnValue(0)

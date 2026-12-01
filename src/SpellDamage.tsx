@@ -3,7 +3,7 @@ import { ActionIcon } from './ActionIcon'
 import { getSettings } from './settings'
 import type { ContentEntry } from './types'
 
-type Damage = { label: string; dice: number; sides: number; type: string; bonus?: number; minimum?: number; unrolled?: string[]; targetComponents?: number; bloodRageBleed?: number
+type Damage = { label: string; dice: number; sides: number; type: string; bonus?: number; minimum?: number; unrolled?: string[]; targetComponents?: number; bloodRageBleed?: number; physicalAttack?: boolean
   additional?: { dice: number; sides: number; type: string; label?: string; bonus?: number; minimum?: number }; outcomes?: { label: string; dice: number }[]
   components?: { dice: number; sides: number; type: string; displayType?: string; bonus?: number }[]; combineComponents?: boolean; note?: string }
 type DamageResult = number | number[] | { primary: number; additional: number }
@@ -270,6 +270,7 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
     }
     case 'Poison Dart':
       return rank >= 1 ? [{ label: 'Damage', dice: rank + 1, sides: 4, type: 'poison',
+        physicalAttack: true,
         note: 'On a critical hit, the target is knocked prone' }] : []
     case 'Slashing Gust':
       return rank >= 1 ? [{ label: 'Damage', dice: rank + 1, sides: 4, type: 'slashing',
@@ -822,7 +823,7 @@ function baseSpellDamage(damage: Damage, name: string): Damage {
 
 function withBloodRage(damage: Damage, bonus: number): Damage {
   if (!bonus || /persistent|trigger|terrain|dismiss|turn damage|healing/i.test(damage.label)) return damage
-  const physical = /\b(?:bludgeoning|piercing|slashing|b\/p\/s)\b/i.test(damage.type)
+  const physical = damage.physicalAttack || /\b(?:bludgeoning|piercing|slashing|b\/p\/s)\b/i.test(damage.type)
   return { ...damage, bonus: (damage.bonus ?? 0) + bonus, ...(physical ? { bloodRageBleed: Math.floor(bonus / 2) } : {}) }
 }
 
