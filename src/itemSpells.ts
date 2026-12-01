@@ -104,17 +104,26 @@ const aliases: Record<string, string> = {
   barkskin: 'oaken resilience', 'disguise self': 'illusory disguise', 'searing light': 'holy light',
   'dimension door': 'translocate', 'pass without trace': 'vanishing tracks', regeneration: 'regenerate',
 }
-const catalogs = new WeakMap<ContentEntry[], { names: RegExp; spells: Map<string, ContentEntry[]> }>()
+const catalogs = new WeakMap<ContentEntry[], {
+  names: RegExp; spells: Map<string, ContentEntry[]>; items: Map<string, ContentEntry[]>
+}>()
 function catalog(entries: ContentEntry[]) {
   let result = catalogs.get(entries)
   if (!result) {
     const spells = new Map<string, ContentEntry[]>()
-    for (const entry of entries) if (entry.kind === 'spell' && !entry.deleted) {
-      const name = normalized(entry.name)
-      spells.set(name, [...spells.get(name) ?? [], entry])
+    const items = new Map<string, ContentEntry[]>()
+    for (const entry of entries) {
+      if (entry.kind === 'spell' && !entry.deleted) {
+        const name = normalized(entry.name)
+        spells.set(name, [...spells.get(name) ?? [], entry])
+      } else if (entry.kind === 'item') {
+        const named = items.get(entry.name) ?? []
+        named.push(entry)
+        items.set(entry.name, named)
+      }
     }
     const names = [...new Set([...spells.keys(), ...Object.keys(aliases)])].sort((a, b) => b.length - a.length)
-    result = { names: new RegExp(`\\b(?:${names.map(escape).join('|')})\\b`, 'gi'), spells }
+    result = { names: new RegExp(`\\b(?:${names.map(escape).join('|')})\\b`, 'gi'), spells, items }
     catalogs.set(entries, result)
   }
   return result
@@ -149,11 +158,11 @@ export function itemSpells(c: Character, entries: ContentEntry[]): ItemSpell[] {
   const sources = new Map<string, ContentEntry>()
   const automaticArmorSources = new Map<string, string>()
   const add = (entry?: ContentEntry) => { if (eligible(entry) && !sources.has(entry.id)) sources.set(entry.id, entry) }
-  if (backpack) add(entries.find(entry => entry.kind === 'item' && entry.name === backpack && entry.systems.includes('pf2e')))
+  if (backpack) add(index.items.get(backpack)?.find(entry => entry.systems.includes('pf2e')))
   for (const item of skillItems) add(item.entry)
-  if (hasMagicWarriorMask(c)) add(entries.find(entry => entry.kind === 'item' && entry.name === SHADOWED_SCALE_MASK && eligible(entry)))
+  if (hasMagicWarriorMask(c)) add(index.items.get(SHADOWED_SCALE_MASK)?.find(eligible))
   const addRunes = (runes: string[]) => {
-    for (const name of runes) add(entries.find(entry => entry.kind === 'item' && entry.name === runeName(name) && eligible(entry)))
+    for (const name of runes) add(index.items.get(runeName(name))?.find(eligible))
   }
   const weapons = c.weapons ?? c.equipment.filter(item => item.qty > 0).flatMap(item => {
     const entry = weaponEntry(entries, item.name)
@@ -173,10 +182,10 @@ export function itemSpells(c: Character, entries: ContentEntry[]): ItemSpell[] {
     addRunes(armor.runes)
   }
   for (const shield of ownedShields(c)) add(shieldEntry(entries, shield.name))
-  for (const [index, item] of c.equipment.entries()) if (item.qty > 0) {
-    if (skillItems.some(automatic => automatic.index === index)) continue
+  for (const [position, item] of c.equipment.entries()) if (item.qty > 0) {
+    if (skillItems.some(automatic => automatic.index === position)) continue
     if (weaponEntry(entries, item.name) || armorEntry(c, entries, item.name)) continue
-    add(entries.find(entry => entry.kind === 'item' && entry.name === item.name && eligible(entry)))
+    add(index.items.get(item.name)?.find(eligible))
   }
   const out: ItemSpell[] = []
   for (const source of sources.values()) {
@@ -293,8 +302,7 @@ export function itemSpells(c: Character, entries: ContentEntry[]): ItemSpell[] {
   }
   if (c.systems.includes('sf2e')) for (const augmentation of c.augmentations ?? []) {
     if (/^Cloaking Skin(?: \((Commercial|Tactical|Advanced)\))?$/i.test(augmentation.name)) {
-      const source = entries.find(entry => entry.id === augmentation.entryId && entry.name === augmentation.name
-        && entry.kind === 'item' && eligible(entry))
+      const source = index.items.get(augmentation.name)?.find(entry => entry.id === augmentation.entryId && eligible(entry))
       if (!source) continue
       const advanced = /\(Advanced\)$/i.test(source.name)
       const baseLimit = /\((Tactical|Advanced)\)$/i.test(source.name) ? 3 : 1
@@ -308,8 +316,7 @@ export function itemSpells(c: Character, entries: ContentEntry[]): ItemSpell[] {
       continue
     }
     if (augmentation.name !== 'Presence Intensifier') continue
-    const source = entries.find(entry => entry.id === augmentation.entryId && entry.name === augmentation.name
-      && entry.kind === 'item' && eligible(entry))
+    const source = index.items.get(augmentation.name)?.find(entry => entry.id === augmentation.entryId && eligible(entry))
     if (!source) continue
     const houseRule = getSettings().presenceIntensifierDaily
     const tuned = houseRule && activeFeatsNamed(c, 'Finely Tuned').some(feat => feat.choice === augmentation.name)

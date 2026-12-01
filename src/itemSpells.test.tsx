@@ -65,6 +65,22 @@ it('derives castable equipment spells without changing learned spells or retaini
   expect(itemSpells(c, [{ ...charm, deleted: true }, { ...other, systems: ['sf2e'] }, heal])).toEqual([])
 })
 
+it('resolves item sources by catalog order, active system, and updated catalog', () => {
+  const charm = make('Healing Charm', 'item', 'Activate Two Actions; Effect You cast a 3rd-rank heal spell.')
+  const starfinder: ContentEntry = { ...charm, id: 'sf', systems: ['sf2e'] }
+  const deleted = { ...charm, id: 'deleted', deleted: true }
+  const pathfinder = { ...charm, id: 'pf' }
+  const later = { ...charm, id: 'later' }
+  const heal: ContentEntry = { ...make('Heal', 'spell'), systems: ['pf2e', 'sf2e'] }
+  const entries = [starfinder, deleted, pathfinder, later, heal]
+  const c: Character = { ...base, equipment: [{ name: charm.name, qty: 1 }] }
+  expect(itemSpells(c, entries)[0].source.id).toBe('pf')
+  expect(itemSpells({ ...c, systems: ['sf2e'] }, entries)[0].source.id).toBe('sf')
+  expect(itemSpells({ ...c, systems: ['pf2e', 'sf2e'] }, entries)[0].source.id).toBe('sf')
+  expect(itemSpells(c, [later, pathfinder, heal])[0].source.id).toBe('later')
+  expect(itemSpells({ ...c, equipment: [{ name: charm.name, qty: 0 }] }, entries)).toEqual([])
+})
+
 it('gives the automatic voyager pack both seventh-rank travel options', () => {
   const entries = [official('Fighter'), official("Voyager's Pack"), official('Teleport'), official('Interplanar Teleport')]
   const spells = itemSpells({ ...base, level: 17 }, entries).filter(spell => spell.source.name === "Voyager's Pack")
