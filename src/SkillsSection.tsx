@@ -4,7 +4,7 @@ import { resistances, activeBattleForm,
   proficiencyBonus, untrainedSkillProficiency, ranksAt, temporarySkillTrainings, normalizeLongevitySkills, normalizeConditionalSkillChoices, longevityExpertLevel, LONGEVITY_EXPERT_SLOT, officerEducationSlots, mechanicIngenuitySlots, armorSaveBonus, armorClassBreakdown, savingThrowBreakdown, perceptionItemBonus, perceptionCircumstance, raisedShieldBonus, shieldRaised, signed, skillIncreaseLevels, skillRankBudget, statDefs, isSpellActive, oakenResilience, clanDaggerFiligreeBonus, starfinderArmorPenalties, testSubjectAdaptation, offensiveDefenseAttack, ownedWeapons, weaponEquipped, installedWeaponUpgrades, conditionPenalty, conditionValue, selectedSubclass, type SectionProps,
 } from './builder'
 import { killerBeltBonus, wildwoodInkBonus, activeCamouflageBonus, tradecraftTattooBonus, voyagerPackBonus, barbarianInstinct, giantWeaponClumsy, giantStatureSize, giantClumsySource, giantWeaponOptions, selectedGiantWeaponId, isGiantInstinct, withoutBattleForm, enlargedChassisSize, effectiveWeapon, weaponEntry, weaponHeld, datajackBonus } from './builder'
-import { ArmorList, DermalPlatingToggle, ShieldEquipment, WeaponList } from './GearSection'
+import { ArmorList, DermalPlatingToggle, WeaponList } from './GearSection'
 import { SourceNote } from './Info'
 import { EntryDescription } from './EntryDescription'
 import { ActiveSpellActions } from './SpellsSection'
@@ -1063,7 +1063,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
         </div>
         {(['Inner Strength', 'Shake It Off', 'Creature Comforts'].some(name => activeFeatsNamed(c, name).length > 0)
           || !!c.conditions && Object.values(c.conditions).some(value => typeof value === 'number' && value > 0)) && <div className="condition-controls" role="group" aria-label="Conditions">
-          {(['frightened', 'sickened', 'enfeebled', 'doomed'] as const).map(name => <label key={name}>
+          {(['frightened', 'sickened', 'enfeebled', 'doomed', 'drained'] as const).map(name => <label key={name}>
             {name[0].toUpperCase() + name.slice(1)}{' '}
             <input type="number" min="0" step="1" aria-label={`${name[0].toUpperCase() + name.slice(1)} condition`}
               value={conditionValue(c, name)} onChange={event => {
@@ -1153,7 +1153,8 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
         <ArmorProficiency c={c} entries={entries} />
         <h4>Armor</h4>
         <ArmorList c={c} entries={entries} save={save} part="armor" />
-        <ShieldEquipment c={c} entries={entries} save={save} />
+        <h4>Shield</h4>
+        <ArmorList c={c} entries={entries} save={save} part="shield" />
         <DermalPlatingToggle c={c} save={save} context="(defense)" />
         {c.raging && !!activeFeatsNamed(c, 'Ghost Wrangler').length && <label>
           <input type="checkbox" aria-label="Ghost Wrangler active" checked={isFeatEffectActive(c, 'Ghost Wrangler')}

@@ -322,7 +322,7 @@ export interface Character {
   boostedWeaponIds?: string[]
   fulminatingShotActive?: boolean
   fulminatingShotElement?: import('./fulminatingShot.js').FulminatingShotElement
-  conditions?: { frightened?: number; sickened?: number; enfeebled?: number; doomed?: number }
+  conditions?: { frightened?: number; sickened?: number; enfeebled?: number; doomed?: number; drained?: number }
   currentSpell?: 'air' | 'water' | 'air and water'
   hardenFleshActive?: boolean
   focusPointsSpentSinceRefocus?: number

@@ -22,7 +22,7 @@ import { RUNESMITH_RUNES } from './runesmithRunes'
 import { TENGU_BITE, TENGU_DOGFANG_BITE, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, ANIMAL_FEATURES, ARMOR_GAUNTLETS, ATTACHED_WEAPONS, CAIRN_FIST, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, DEVOURING_TENTACLE, CROWN_FANGS, FOREST_VINES, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, CLAN_PISTOL, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_GRADES, IRON_FIST, FIRST_WORLD_ARMAMENTS, FLESHWARP_LIVING_WEAPONS, AUTOMATON_CLAW, AUTOMATON_PINCER, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, ENERGY_BLAST, SKYFIRE_WING, ORC_TUSKS, OVERSIZED_THROW, PERSISTENT_SPELLS, SHIELD_BASH, SPARK_FIST, SUPPLEMENTAL_WEAPONS, UNTAMED_CLAWS, UNTAMED_JAWS } from './supplemental'
 import { warmaskSource, WARMASK_SOURCES } from './warmask'
 import { armorModifications, armorOverdriveActive, inventorArmorResistances } from './inventorArmor'
-import { isAncestralEmbrace, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isLibraryRobes, isNamedArmor, isScaleOfIgroonShield, isSlithermawBane, libraryRobesRank, makeNamedArmorEntries, makeNamedShieldEntry, namedArmorEnhancements, namedArmorRuneLimit, scaleAncestralEmbrace, scaleInheritorPlate, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR } from './namedArmor'
+import { isAncestralEmbrace, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isLibraryRobes, isNamedArmor, isScaleOfIgroonShield, isSlithermawBane, libraryRobesRank, makeNamedArmorEntries, makeNamedShieldEntry, namedArmorEnhancements, namedArmorRuneLimit, scaleAncestralEmbrace, scaleInheritorPlate, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR } from './namedArmor'
 import { hasWeaponRuneCapacity, weaponWithModifications } from './inventorWeapon'
 import { weaponWithMode } from './weaponModes'
 import { MAGIC_TRADITIONS, minorMagicSpells as baseMinorMagicSpells } from './minorMagic'
@@ -66,14 +66,14 @@ export const ABILITY_LABEL: Record<Ability, string> = {
 export const abilityMod = (score: number) => Math.floor((score - 10) / 2)
 export const signed = (n: number) => (n >= 0 ? `+${n}` : String(n))
 
-export function conditionValue(c: Character, name: 'frightened' | 'sickened' | 'enfeebled' | 'doomed') {
+export function conditionValue(c: Character, name: 'frightened' | 'sickened' | 'enfeebled' | 'doomed' | 'drained') {
   const value = c.conditions?.[name]
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : 0
 }
 
 export function conditionPenalty(c: Character, ability?: Ability) {
   return Math.max(conditionValue(c, 'frightened'), conditionValue(c, 'sickened'),
-    ability === 'str' ? conditionValue(c, 'enfeebled') : 0)
+    ability === 'str' ? conditionValue(c, 'enfeebled') : 0, ability === 'con' ? conditionValue(c, 'drained') : 0)
 }
 
 const num = (v: unknown) => (typeof v === 'number' ? v : Number.isFinite(parseFloat(String(v))) ? parseFloat(String(v)) : 0)
@@ -132,7 +132,6 @@ export function maxHp(c: Character, entries: ContentEntry[]) {
   const cls = num(byName(entries, 'class', c.className)?.data.hp)
   return ancestry + (cls + abilityMod(c.abilities.con)) * c.level
     + hitPointBonuses(c, entries).reduce((total, bonus) => total + bonus.value, 0)
-    - (hasDivineIntercession(c, 'Asmodeus', 'major-curse') ? Math.max(1, c.level) * 4 : 0)
 }
 
 export function temporaryHpGrant(c: Character, entries: ContentEntry[]) {
@@ -184,7 +183,9 @@ export function hitPointBonuses(c: Character, entries?: ContentEntry[]) {
   const guardianFeatCount = entries ? c.feats.filter(feat => featTakenLevel(feat) <= c.level
     && archetypesOf(selectedFeatEntry(c, entries, feat.name, feat.sourceId)).includes('Guardian')).length : 0
   const falseVitalityRank = c.falseVitalityRank
+  const drained = Math.max(conditionValue(c, 'drained'), hasDivineIntercession(c, 'Asmodeus', 'major-curse') ? 4 : 0)
   return [
+    ...(drained ? [{ source: 'Drained', value: -drained * Math.max(1, c.level) }] : []),
     ...(activeFeatsNamed(c, 'Thick Hide Mask').length ? [{ source: 'Thick Hide Mask', value: 20 }] : []),
     ...LEVEL_HP_FEATS.flatMap(name => {
       if (c.feats.some(feat => feat.name.toLowerCase() === name.toLowerCase() && featTakenLevel(feat) <= c.level)) {
@@ -741,8 +742,9 @@ export function blessedShieldBenefit(c: Character, shield: ShieldStatsInput, ent
 export function shieldStats(shield: ShieldStatsInput, c?: Character, entries: ContentEntry[] = []) {
   const named = shield.name ? makeNamedShieldEntry(entries, shield.name) : undefined
   const material = shieldAllowsUpgrades(shield) ? shield.material : undefined
-  const hardness = Math.max(material?.hardness ?? shield.hardness, num(named?.data.hardness))
-  const hp = Math.max(material?.hp ?? shield.hp, num(named?.data.hp))
+  const klar = scaleOfIgroonName(shield.name) === SCALE_OF_IGROON_KLAR
+  const hardness = klar ? 10 : Math.max(material?.hardness ?? shield.hardness, num(named?.data.hardness))
+  const hp = klar ? 118 : Math.max(material?.hp ?? shield.hp, num(named?.data.hp))
   const blessing = c && blessedShieldBenefit(c, shield, entries)
   const purchased = shieldAllowsUpgrades(shield) && shield.reinforcingRune && SHIELD_RUNES[shield.reinforcingRune]
   const granted = blessing?.rune && SHIELD_RUNES[blessing.rune]
@@ -4078,7 +4080,7 @@ export function speedBonuses(c: Character, entries: ContentEntry[] = [], options
   ].sort((a, b) => b.feet - a.feet)[0]
   const form = activeBattleForm(c, entries)
   const armorPenalty = form ? 0 : starfinderArmorPenalties(c, entries).speed
-  const fortressShieldPenalty = equippedOtherShield(c)?.name === SCALE_OF_IGROON_FORTRESS ? -10 : 0
+  const fortressShieldPenalty = scaleOfIgroonName(equippedOtherShield(c)?.name) === SCALE_OF_IGROON_FORTRESS ? -10 : 0
   const circumstance = [
     { source: 'Solar Wind (circumstance)', feet: c.systems.includes('sf2e')
       && activeFeatsNamed(c, 'Solar Wind').length && c.solarianAttunement === 'Photon' ? 10 : 0 },
@@ -10331,6 +10333,12 @@ export function installedWeaponUpgrades(c: Character, entries: ContentEntry[], w
 
 export function scaleOfIgroonWeaponRunes(c: Character, shield?: OwnedShield, weapon?: OwnedWeapon) {
   if (!shield || !isScaleOfIgroonShield(shield.name) || !weapon || weapon.name === SHIELD_BASH.name) return []
+  if (scaleOfIgroonName(shield.name) === SCALE_OF_IGROON_KLAR) return [
+    ...(c.level >= 5 ? ['Cunning'] : []),
+    ...(c.level >= 7 ? ['Wounding'] : []),
+    ...(c.level >= 9 ? ['Grievous'] : []),
+    ...(c.level >= 16 ? ['Bloodthirsty'] : []),
+  ]
   return ['Shoving', 'Grievous', ...(c.level >= 10 ? [c.level >= 17 ? 'Impactful (Greater)' : 'Impactful'] : [])]
 }
 
@@ -10411,7 +10419,8 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
   const shield = shieldAttachmentSource(c, weapon)
   if (shield) {
     const generated = shield.id === 'granted-shield:hardwood'
-    const material = isScaleOfIgroonShield(shield.name) && weapon.name !== SHIELD_BASH.name ? 'Orichalcum' : generated
+    const material = scaleOfIgroonName(shield.name) === SCALE_OF_IGROON_KLAR ? 'Bone'
+      : isScaleOfIgroonShield(shield.name) && weapon.name !== SHIELD_BASH.name ? 'Orichalcum' : generated
       ? /High-Grade/.test(shield.name) ? 'Duskwood (High-Grade)' : 'Duskwood (Standard-Grade)'
       : shieldAllowsUpgrades(shield) ? shield.material?.name : undefined
     if (weapon.name === SHIELD_BASH.name) return { ...weapon, material, potency: 0, striking: 0, runes: [] }

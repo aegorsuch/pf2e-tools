@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { Children, isValidElement, type ComponentProps, type ReactNode } from 'react'
 import { expect, it } from 'vitest'
 import { mapAonHit, mapAonHits } from './aon'
-import { activeBattleForm, armorClass, armorClassBreakdown, armorEntry, armorSaveBonus, classExtraSlots, effectiveArmor, gearPickerEntries, movementSpeeds, ownedArmors, ownedWeapons, perceptionItemBonus, resistances, savingThrowBreakdown, shieldAcBonus, shieldEntry, shieldMaterialOptions, shieldStats, speedBonuses, spellActiveChange, temporaryHpGrant, weaponAttack, wornArmor } from './builder'
+import { activeBattleForm, armorClass, armorClassBreakdown, armorEntry, armorSaveBonus, classExtraSlots, effectiveArmor, effectiveWeapon, gearPickerEntries, movementSpeeds, ownedArmors, ownedWeapons, perceptionItemBonus, resistances, savingThrowBreakdown, shieldAcBonus, shieldEntry, shieldMaterialOptions, shieldStats, speedBonuses, spellActiveChange, temporaryHpGrant, weaponAttack, wornArmor } from './builder'
 import { ArmorList, WeaponList } from './GearSection'
 import { ANCESTRAL_AVATAR } from './battleForms'
 import { makeNamedArmorEntries, makeNamedShieldEntry, namedArmorAbilities, SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR } from './namedArmor'
@@ -605,6 +605,12 @@ it('builds a Fortress Shield variant that retains Scale of Igroon effects and ad
   const markup = renderToStaticMarkup(<ArmorList c={c} entries={entries} save={() => {}} part="shield" />)
   expect(markup).toContain('aria-label="Taking Cover behind Fortress Shield"')
   expect(markup).toContain('Take Cover (+1 AC)')
+  expect(markup).toContain('>Scale of Igroon Fortress Shield (Invested)</button>')
+  const legacy = { ...c, shield: { ...shield, name: 'Scale of Igroon (Fortress Shield)' } }
+  expect(makeNamedShieldEntry(entries, legacy.shield.name)?.name).toBe(SCALE_OF_IGROON_FORTRESS)
+  expect(speedBonuses(legacy, entries)).toContainEqual({ source: 'Fortress Shield', feet: -10 })
+  expect(renderToStaticMarkup(<ArmorList c={legacy} entries={entries} save={() => {}} part="shield" />))
+    .toContain('>Scale of Igroon Fortress Shield (Invested)</button>')
 })
 
 it('builds a Klar variant with its integrated slashing or piercing weapon', () => {
@@ -612,18 +618,36 @@ it('builds a Klar variant with its integrated slashing or piercing weapon', () =
     traits: ['Integrated 1d6 S (Versatile P)'], data: { ac: 1, bulk: 1, hands: 1 } }
   const catalog = [...entries, klar]
   const variant = makeNamedShieldEntry(catalog, SCALE_OF_IGROON_KLAR)!
-  expect(variant).toMatchObject({ name: SCALE_OF_IGROON_KLAR, data: { ac: 1, bulk: 1, hardness: 20, hp: 160, bt: 80 } })
+  expect(variant).toMatchObject({ name: SCALE_OF_IGROON_KLAR, data: { ac: 1, bulk: 1, hardness: 10, hp: 118, bt: 59 } })
   expect(gearPickerEntries(catalog, 'shield').map(entry => entry.name)).toContain(SCALE_OF_IGROON_KLAR)
   const owned: OwnedShield = { id: variant.id, name: variant.name, hardness: 20, hp: 160, damage: 0, equipped: true, raised: true }
   const c = { ...character, shield: owned }
   expect(shieldAcBonus(c, catalog)).toBe(1)
+  expect(shieldStats(owned, c, catalog)).toMatchObject({ hardness: 10, hp: 118 })
   const blade = ownedWeapons(c, catalog).find(weapon => weapon.name === 'Klar Blade')!
   expect(blade.attachedTo).toBe(owned.id)
+  for (const [level, runes] of [
+    [4, []], [5, ['Cunning']], [7, ['Cunning', 'Wounding']],
+    [9, ['Cunning', 'Wounding', 'Grievous']], [16, ['Cunning', 'Wounding', 'Grievous', 'Bloodthirsty']],
+  ] as const) {
+    expect(effectiveWeapon({ ...c, level }, catalog, blade).runes).toEqual(runes)
+  }
   expect(weaponAttack(c, catalog, blade)).toMatchObject({ traits: expect.arrayContaining(['Versatile P']) })
   expect(weaponAttack(c, catalog, blade).damage).toMatch(/slashing/i)
   const shieldMarkup = renderToStaticMarkup(<ArmorList c={c} entries={catalog} save={() => {}} part="shield" />)
   expect(shieldMarkup).not.toContain('Attached weapon')
   expect(shieldMarkup).toContain('Recover 4 HP')
+  expect(shieldMarkup).toContain('>Scale of Igroon Klar (Invested)</button>')
+  expect(shieldMarkup).toContain('Hardness 10; Hit Points 118; Broken Threshold 59')
+  expect(shieldMarkup).not.toContain('Shield material')
+  expect(shieldMarkup).not.toContain('Hardness 20, HP 160, BT 80')
+  const legacy = { ...c, shield: { ...owned, name: 'Scale of Igroon (Klar)' } }
+  expect(makeNamedShieldEntry(catalog, legacy.shield.name)?.name).toBe(SCALE_OF_IGROON_KLAR)
+  expect(shieldStats(legacy.shield, legacy, [])).toMatchObject({ hardness: 10, hp: 118 })
+  expect(ownedWeapons(legacy, catalog).some(weapon => weapon.name === 'Klar Blade')).toBe(true)
+  expect(effectiveWeapon(legacy, catalog, ownedWeapons(legacy, catalog).find(weapon => weapon.name === 'Klar Blade')!).material).toBe('Bone')
+  expect(renderToStaticMarkup(<ArmorList c={legacy} entries={catalog} save={() => {}} part="shield" />))
+    .toContain('>Scale of Igroon Klar (Invested)</button>')
   const weaponMarkup = renderToStaticMarkup(<WeaponList c={c} entries={catalog} save={() => {}} />)
   expect(weaponMarkup).toContain('Klar Blade')
   expect(weaponMarkup).toContain('Granted by Scale of Igroon')

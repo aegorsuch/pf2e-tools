@@ -394,6 +394,28 @@ it('applies Bloodrager Rage only to spell attacks at each specialization tier', 
   }
 })
 
+it('applies drained Blood Magic progression only to repertoire spell attacks', () => {
+  const attack: ContentEntry = { ...baseEntry('Gouging Claw'), kind: 'spell', traits: ['Cantrip', 'Attack'],
+    data: { tradition: 'Divine', actions: 'Two Actions' } }
+  const c: Character = { ...base, className: 'Barbarian', subclass: 'Bloodrager', level: 20, raging: true,
+    feats: [
+      { name: 'Bloodrager Dedication', type: 'Class Feat', level: 2, choice: 'Divine' },
+      { name: 'Rising Blood Magic', type: 'Class Feat', level: 4 },
+      { name: 'Surging Blood Magic', type: 'Class Feat', level: 12 },
+      { name: 'Exultant Blood Magic', type: 'Class Feat', level: 18 },
+    ],
+    spellcasting: { ability: 'cha', tradition: 'Divine', rank: 3, slots: { 0: 2 }, prepared: { '0:0': attack.id } } }
+  for (const [drained, feats, bonus] of [
+    [0, c.feats, 8], [1, c.feats, 9], [2, c.feats.slice(0, 2), 9],
+    [2, c.feats.slice(0, 3), 11], [2, c.feats, 16],
+  ] as const) {
+    const html = renderToStaticMarkup(<SpellsSection c={{ ...c, conditions: { drained }, feats: [...feats] }}
+      entries={[attack]} save={() => {}} />)
+    expect(html).toContain(`11d6+${bonus} piercing or slashing`)
+    expect(html).toContain(`Rage: ${Math.floor(bonus / 2)} persistent bleed`)
+  }
+})
+
 it('keeps Bloodrager casting slots independent from repertoire and requires an attack cantrip', () => {
   const c: Character = { ...base, className: 'Barbarian', subclass: 'Bloodrager', level: 18,
     feats: [

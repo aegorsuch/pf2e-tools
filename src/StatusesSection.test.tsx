@@ -1,7 +1,7 @@
 import { Children, isValidElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, onTestFinished } from 'vitest'
-import { activeBattleForm, armorClass, favoredTerrainBenefits, movementSpeeds, ownedWeapons, protectCompanionApplies, protectCompanionTarget, savingThrowBreakdown, temporaryHpGrant, weaponAttack } from './builder'
+import { activeBattleForm, armorClass, favoredTerrainBenefits, maxHp, movementSpeeds, ownedWeapons, protectCompanionApplies, protectCompanionTarget, savingThrowBreakdown, temporaryHpGrant, weaponAttack } from './builder'
 import { DeviseAStratagemToggle, HuntPreyToggle, StatusesContent, StatusesSummary, parryTrait } from './StatusesSection'
 import { ProtectCompanionOptions, SpiritOfTheBeastOptions, ZealousConvictionToggle } from './SpellsSection'
 import { SearchableSelect } from './SearchableSelect'
@@ -273,6 +273,12 @@ it('synchronizes condition and Zealous Conviction state with character statistic
   findInput(StatusesContent({ c, entries: [], save }), 'Frightened status')!({ target: { value: '2' } })
   expect(c.conditions?.frightened).toBe(2)
   expect(savingThrowBreakdown(c, [], 'Will').total).toBe(baseline - 2)
+  const fortitude = savingThrowBreakdown(c, [], 'Fortitude').total
+  const hp = maxHp(c, [])
+  findInput(StatusesContent({ c, entries: [], save }), 'Drained status')!({ target: { value: '3' } })
+  expect(c.conditions?.drained).toBe(3)
+  expect(savingThrowBreakdown(c, [], 'Fortitude').total).toBe(fortitude - 1)
+  expect(maxHp(c, [])).toBe(hp - 60)
   const toggle = ZealousConvictionToggle({ c, save, rank: 10 })
   expect(renderToStaticMarkup(toggle)).toContain('> Zealous Conviction</label>')
   const input = Children.toArray(toggle.props.children).find(child => isValidElement(child) && child.type === 'input')
@@ -281,6 +287,7 @@ it('synchronizes condition and Zealous Conviction state with character statistic
   expect(c.zealousConvictionRank).toBe(10)
   const summary = renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={save} />)
   expect(summary).toContain('Frightened 2')
+  expect(summary).toContain('Drained 3')
   expect(summary).toContain('Zealous Conviction')
   input.props.onChange({ target: { checked: false } })
   expect(c.zealousConvictionRank).toBeUndefined()
@@ -996,8 +1003,8 @@ it('renders each available status in its own alphabetical row', () => {
     activeSpells: ['Tailwind', 'Protect Companion', 'Enduring Might'], zealousConvictionRank: 9,
     companions: [{ id: 'bear', name: 'Bear', type: 'Bear' }] }
   const markup = renderToStaticMarkup(<StatusesContent c={c} entries={[]} save={() => {}} />)
-  expect(markup.match(/class="status-row"/g)).toHaveLength(10)
-  const labels = ['Active stance', 'Doomed status', 'Enduring Might status', 'Enfeebled status', 'Frightened status',
+  expect(markup.match(/class="status-row"/g)).toHaveLength(11)
+  const labels = ['Active stance', 'Doomed status', 'Drained status', 'Enduring Might status', 'Enfeebled status', 'Frightened status',
     'Protect Companion active', 'Rage active (defense)', 'Sickened status', 'Tailwind status', 'Zealous Conviction active on self']
   const positions = labels.map(label => markup.indexOf(label))
   expect(positions.every(position => position >= 0)).toBe(true)

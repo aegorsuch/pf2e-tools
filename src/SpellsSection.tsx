@@ -9,7 +9,7 @@ import type { Character, ContentEntry } from './types'
 import { featTakenLevel, grantedWardenSpells, selectedFeatEntry, spellWardenLabel } from './featChoices'
 import { ActionIcon } from './ActionIcon'
 import { DamageRoll, SpellActions, SpellDamageRolls, spellActionRolls, spellDamage } from './SpellDamage'
-import { barbarianInstinct, intensifiedElementDamage, junkomancerSpellOptions, junkomancerSpellSlots, RESIST_ENERGY_TYPES } from './builder'
+import { barbarianInstinct, conditionValue, intensifiedElementDamage, junkomancerSpellOptions, junkomancerSpellSlots, RESIST_ENERGY_TYPES } from './builder'
 import { companionAdvancementFor, companionStats, effectiveSpiritAspect } from './companions'
 import { classInnateTradition, dailyInnateUses, innateTraditionOptions, gnomeHeritageCantripOptions, gnomeHeritageTradition, grantedFeatSpells, investigatorEsotericaCantripOptions, mageAutomatonOptions, originalNephilimLineage, unresolvedFeatSpells, type limitedSpellUses } from './featSpells'
 import { fiendOptions, plantOptions, undeadOptions, type SummonedFiend } from './summonedFiends'
@@ -1215,9 +1215,13 @@ function spellSave(save: string, dc?: number, entry?: ContentEntry, attackBonus?
   return savingThrow === '—' || /^(?:AC|Armor Class)$/i.test(savingThrow) ? attack : `${attack}; ${savingThrow}`
 }
 
-function bloodRageSpellDamage(c: Character, entries: ContentEntry[], entry?: ContentEntry) {
-  return entry && c.raging && barbarianInstinct(c, entries) === 'bloodrager' && spellResolution(entry).attack
-    ? c.level >= 15 ? 8 : c.level >= 7 ? 4 : 2 : 0
+function bloodRageSpellDamage(c: Character, entries: ContentEntry[], entry?: ContentEntry, repertoire = false) {
+  if (!entry || !c.raging || barbarianInstinct(c, entries) !== 'bloodrager' || !spellResolution(entry).attack) return 0
+  const damage = c.level >= 15 ? 8 : c.level >= 7 ? 4 : 2
+  const drained = conditionValue(c, 'drained')
+  if (!repertoire || !activeFeatsNamed(c, 'Rising Blood Magic').length || !drained) return damage
+  if (drained < 2 || !activeFeatsNamed(c, 'Surging Blood Magic').length) return damage + 1
+  return activeFeatsNamed(c, 'Exultant Blood Magic').length ? damage * 2 : damage + 3
 }
 
 function SpellItem({ c, entries = [], name, nameControl, entry, note, onRemove, active, onToggle, activeLabel, activeActions, children, inlineControls, effectControls, effectRank, rank, saveDC, attackBonus, actionControls, spellcastingModifier }: {
@@ -3264,7 +3268,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
                     ? <SpellEffectActions c={c} entries={entries} save={save} entry={selectedEntry} name={selectedEntry.name} rank={rank} />
                     : <SpellActions name={selectedEntry.name} entry={selectedEntry} rank={cantrip ? Math.ceil(c.level / 2) : rank}
                       spellcastingModifier={castAbility ? abilityMod(c.abilities[castAbility]) : undefined}
-                      damageBonus={bloodRageSpellDamage(c, entries, selectedEntry)} />)}
+                      damageBonus={bloodRageSpellDamage(c, entries, selectedEntry, bloodrager && !extra && valid)} />)}
                   {selectedEntry && valid && <PharasmaSpellBonus c={c} entry={selectedEntry} name={selectedEntry.name} rank={cantrip ? Math.ceil(c.level / 2) : rank} />}
                 </div>
                 <span><small>Duration</small>{metadata.duration}{metadata.durationNote

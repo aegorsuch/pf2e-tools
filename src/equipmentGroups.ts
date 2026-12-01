@@ -83,6 +83,7 @@ export const isKillersBelt = (name: string) =>
 export const killersBeltGrade = (level: number) => level >= 17 ? 3 : level >= 9 ? 2 : 1
 
 export function specificMagicItemName(entry: ContentEntry | undefined, name = entry?.name ?? '', owned = false) {
+  if (entry?.data.named_shield_base) return entry.name
   const sourceName = String(entry?.data.named_weapon_source ?? name)
   if (sourceName === 'Coldstar Pistols')
     return `Coldstar ${entry?.data.named_weapon_base ?? 'Dueling Pistol'}${Number(entry?.data.hands) === 1 ? '' : 's'}`

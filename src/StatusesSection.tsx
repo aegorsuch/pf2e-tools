@@ -125,12 +125,13 @@ export function parryTrait(c: SectionProps['c'], entries: SectionProps['entries'
 }
 
 const CONDITION_RULES = {
+  drained: 'You take a status penalty equal to your drained value on Constitution-based checks, including Fortitude saves. Your maximum and current Hit Points decrease by your level (minimum 1) for each increase in drained. A full night of rest normally reduces drained by 1; reducing drained restores maximum Hit Points, but not current Hit Points.',
   enfeebled: "You're physically weakened. Enfeebled always includes a value. When you are enfeebled, you take a status penalty equal to the condition value to Strength-based rolls and DCs, including Strength-based melee attack rolls, Strength-based damage rolls, and Athletics checks.",
   frightened: "You're gripped by fear and struggle to control your nerves. The frightened condition always includes a value. You take a status penalty equal to this value to all your checks and DCs. Unless specified otherwise, at the end of each of your turns, the value of your frightened condition decreases by 1.",
   sickened: "You feel ill. Sickened always includes a value. You take a status penalty equal to this value on all your checks and DCs. You can't willingly ingest anything\u2014including elixirs and potions\u2014while sickened.\n\nYou can spend a single action retching in an attempt to recover, which lets you immediately attempt a Fortitude save against the DC of the effect that made you sickened. On a success, you reduce your sickened value by 1 (or by 2 on a critical success).",
   doomed: "Your soul has been gripped by a powerful force that calls you closer to death. Doomed always includes a value. The dying value at which you die is reduced by your doomed value. If your maximum dying value is reduced to 0, you instantly die. When you die, you're no longer doomed.\n\nYour doomed value decreases by 1 each time you get a full night's rest.",
 } as const
-const CONDITION_IDS = { doomed: 67, enfeebled: 71, frightened: 76, sickened: 91 } as const
+const CONDITION_IDS = { doomed: 67, drained: 68, enfeebled: 71, frightened: 76, sickened: 91 } as const
 const conditionEntry = (name: keyof typeof CONDITION_RULES): ContentEntry => ({
   id: `condition:${name}`, systems: ['pf2e'], kind: 'item', source: 'official', name: name[0].toUpperCase() + name.slice(1),
   level: 0, traits: [], effects: [], updatedAt: 0, description: CONDITION_RULES[name], data: { url: `/Conditions.aspx?ID=${CONDITION_IDS[name]}` },
@@ -252,7 +253,7 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
       || c.systems.includes('sf2e') && !!activeFeatsNamed(c, name).length),
     ...(c.zealousConvictionRank !== undefined ? ['Zealous Conviction'] : []),
     ...(activeFeatsNamed(c, 'Favored Terrain').length && isFeatEffectActive(c, 'Favored Terrain') ? ['Favored Terrain'] : []),
-    ...(['frightened', 'sickened', 'enfeebled'] as const).flatMap(name =>
+    ...(['frightened', 'sickened', 'enfeebled', 'drained'] as const).flatMap(name =>
       conditionValue(c, name) ? [`${name[0].toUpperCase() + name.slice(1)} ${conditionValue(c, name)}`] : []),
   ]
   const headerToggle = (name: string) => {
@@ -688,7 +689,7 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
         <p>Current bonus: +{defense.parry} circumstance bonus to AC until the start of your next turn.</p>
       </ActiveSpellActions>{' '}(+{defense.parry} AC)
     </> }] : []),
-    ...(['enfeebled', 'frightened', 'sickened', 'doomed'] as const).map(name => ({
+    ...(['enfeebled', 'frightened', 'sickened', 'doomed', 'drained'] as const).map(name => ({
       name, element: <span>
         <EntryDescription name={name[0].toUpperCase() + name.slice(1)} entry={conditionEntry(name)} entries={entries} character={c} />{' '}
         <input type="number" min="0" step="1" aria-label={`${name[0].toUpperCase() + name.slice(1)} status`}

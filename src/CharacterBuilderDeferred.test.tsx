@@ -90,9 +90,9 @@ it('rolls weapon and rune damage together without opening the equipment card', a
     const maulUser: Character = { ...c, weapons: [{ ...c.weapons![0], name: 'Maul', runes: ['Shockwave'] }] }
     await act(async () => root.render(<WeaponList c={maulUser} entries={[maul]} save={() => {}} />))
     const maulRoll = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Maul: Damage"]')!
-    expect(maulRoll.textContent).toBe('Melee Damage 1d8+2 Bludgeoning + 1 Bludgeoning Splash')
+    expect(maulRoll.textContent).toBe('Melee Damage 1d8+3 Bludgeoning (Target) + 1 Bludgeoning (Splash)')
     await act(async () => maulRoll.click())
-    expect(maulRoll.textContent?.trim()).toBe('Melee Damage 3 Bludgeoning + 1 Bludgeoning Splash')
+    expect(maulRoll.textContent?.trim()).toBe('Melee Damage 4 Bludgeoning (Target) + 1 Bludgeoning Splash')
     await act(async () => maulRoll.click())
     const elemental: Character = { ...torch, weapons: [{ ...torch.weapons![0],
       runes: ['Ashen (Greater)', 'Flaming (Greater)', 'Frost', 'Wounding'] }] }

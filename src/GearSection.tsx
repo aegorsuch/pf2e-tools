@@ -7,7 +7,7 @@ import {
 import { newId } from './db'
 import { hasPersonalUpgradeSlot, armorUpgradeEntries, armorUpgradeEntry, automaticArmorUpgradeUsesSlot, blessedShieldBenefit, canEquipShield, canRaiseShield, championBlessings, clanPistolRunes, earthbreakerRunes, explosiveDogslicerRunes, energyShieldingVariantId, equippedHands, equippedOtherShield, forceFieldStats, hasInvestedTrait, investedArmor, investedHandwraps, isEnergyShieldingUpgrade, isFavoredWeapon, isKlarShield, myrmidonPhaseShield, scaleOfIgroonWeaponRunes, shieldAllowsAttachments, shieldAllowsUpgrades, shieldAttachmentOptions, shieldAttachmentSource, shieldBraceEligible, shieldEquipChange, weaponEntry } from './builder'
 import { confirmRemoval } from './confirmRemoval'
-import { isAncestralEmbrace, isBastionNamedArmor, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isIncendiaryArmor, isLibraryRobes, isMountainArmor, isScaleOfIgroonShield, scaledNamedArmorDescription, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS } from './namedArmor'
+import { isAncestralEmbrace, isBastionNamedArmor, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isIncendiaryArmor, isLibraryRobes, isMountainArmor, isScaleOfIgroonShield, scaledNamedArmorDescription, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS } from './namedArmor'
 import { SourceNote } from './Info'
 import { EntryDescription } from './EntryDescription'
 import { damageGroupingType, DamageRoll, MultipleDamageRoll } from './SpellDamage'
@@ -257,10 +257,17 @@ function WeaponDamage({ name, value, minimum, extras, kind, range, scatter = fal
       persistentType(other.displayType) === component.displayType.toLowerCase()
       && !orderedComponents.includes(other)))
   }
+  const splashComponents = orderedComponents.filter(component => /\bsplash\b/i.test(component.type))
+  for (const component of splashComponents) {
+    orderedComponents.splice(orderedComponents.indexOf(component), 1)
+    orderedComponents.push({ ...component, type: component.type.replace(/\s+splash\b/i, ''),
+      displayType: component.displayType.replace(/\s+splash\b/i, ''),
+      formulaType: component.formulaType.replace(/\s+splash\b/i, '') })
+    component.formulaType = component.formulaType.replace(/\s+splash\b/i, ' (Splash)')
+  }
+  orderedComponents.push(...splashComponents)
   if (scatter) {
-    const splashComponents = orderedComponents.filter(component => /\bsplash\b/i.test(component.type))
-    for (const component of splashComponents) orderedComponents.splice(orderedComponents.indexOf(component), 1)
-    orderedComponents.push(...splashComponents, { dice: 0, sides: 0, bonus: primary.dice,
+    orderedComponents.push({ dice: 0, sides: 0, bonus: primary.dice,
       type: `${primary.type} Splash`, displayType: `${primary.type} Splash`, formulaType: `${primary.type} (Splash)` })
   }
   const groups = orderedComponents.reduce<{
@@ -275,14 +282,14 @@ function WeaponDamage({ name, value, minimum, extras, kind, range, scatter = fal
     group.bonus += component.bonus ?? 0
     return result
   }, [])
-  const targetComponents = scatter ? groups.findIndex(group => /\bSplash\b/i.test(group.type)) : -1
+  const targetComponents = groups.findIndex(group => /\bSplash\b/i.test(group.type))
   const formula = [...groups.map((group, index) => {
     const dice = [...group.dice].map(([sides, count]) => `${count}d${sides}`).join('+')
-    return `${dice}${group.bonus ? `${dice && group.bonus > 0 ? '+' : ''}${group.bonus}` : dice ? '' : '0'} ${group.formulaType}${scatter && index < targetComponents ? ' (Target)' : ''}`
+    return `${dice}${group.bonus ? `${dice && group.bonus > 0 ? '+' : ''}${group.bonus}` : dice ? '' : '0'} ${group.formulaType}${targetComponents >= 0 && index < targetComponents ? ' (Target)' : ''}`
   }), ...unrolled].join(' + ')
   return <span onClick={event => { event.preventDefault(); event.stopPropagation() }}><DamageRoll name={name} toggleResult preserveDamage resultOnButton buttonLabel={label} buttonText={`${label} ${formula}`}
     damage={{ label: 'Damage', ...primary, minimum, components: orderedComponents.slice(1), combineComponents: true, unrolled,
-      targetComponents: scatter && targetComponents >= 0 ? targetComponents : undefined }} /></span>
+      targetComponents: targetComponents >= 0 ? targetComponents : undefined }} /></span>
 }
 
 function AttackUpgrades({ attack }: { attack: ReturnType<typeof weaponAttack> }) {
@@ -1463,7 +1470,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
   const sorted = weapons.filter(weapon => !replacedTails.has(weapon.id)
     && (!sparkFist || ![FIST.name, IRON_FIST.name].includes(weapon.name))
     && (!crimsonClaw || weapon.name !== FIST.name && !/^(?:vesk )?claws?$/i.test(weapon.name.trim()))
-    && (!weapon.attachedTo || weaponEquipped(c, entries, weapon)))
+    && (!weapon.attachedTo || !!shieldAttachmentSource(c, weapon) || weaponEquipped(c, entries, weapon)))
     .sort((x, y) => equipmentDisplayName(x.name === SPARK_FIST.name ? FIST.name : x.name)
       .localeCompare(equipmentDisplayName(y.name === SPARK_FIST.name ? FIST.name : y.name)))
   const displayNames = new Map<string, string>([['mechanic-turret-card', turretName(c)]])
@@ -1561,7 +1568,9 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const bowGrip = String(a.entry?.data.hands).trim() === '1+'
         const equipped = weaponEquipped(c, entries, w)
         const linkedSource = shieldSource ? undefined : attachmentSource ?? haft
-        const fixedEquipped = hands === 0 || !!linkedSource || !!w.attachedTo
+        const fixedEquipped = hands === 0 || !!linkedSource || !!w.attachedTo && !shieldSource
+          || !!shieldSource && (['granted-shield:chitinous', 'granted-shield:solarian'].includes(shieldSource.id)
+            || myrmidonPhaseShield(c, shieldSource))
         const legacyPouchWeapon = w.id === `eq-${w.name}` && c.equipment.some(item =>
           item.name === w.name && (item.cheekQty ?? 0) >= item.qty)
         const cannotEquip = !equipped && (shieldSource ? !canEquipShield(c, entries, shieldSource)
@@ -1754,7 +1763,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             disabled={cannotEquip}
             onChange={event => {
               if (event.target.checked && cannotEquip) return
-              update(w.id, { stowed: !event.target.checked, ...(event.target.checked ? { cheekStored: false, cheekHolstered: false } : {}) })
+              if (shieldSource) save(shieldEquipChange(c, shieldSource, event.target.checked))
+              else update(w.id, { stowed: !event.target.checked, ...(event.target.checked ? { cheekStored: false, cheekHolstered: false } : {}) })
             }} /> Equipped
         </label>
         const equipControls = <>
@@ -2614,7 +2624,7 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
               +4 HP
             </button>}
           </div>
-          {shield.name === SCALE_OF_IGROON_FORTRESS && !activeFeatsNamed(c, 'Great Shield Mastery').length && <label>
+          {scaleOfIgroonName(shield.name) === SCALE_OF_IGROON_FORTRESS && !activeFeatsNamed(c, 'Great Shield Mastery').length && <label>
             <input type="checkbox" aria-label="Taking Cover behind Fortress Shield"
               checked={equipped?.id === shield.id && !!shield.takingCover}
               disabled={equipped?.id !== shield.id || !shieldRaised(c)}

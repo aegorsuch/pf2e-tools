@@ -21,6 +21,7 @@ import { ClassFeatures } from './ClassFeatures'
 import { DamageRoll, MultipleDamageRoll } from './SpellDamage'
 import type { GearSystem } from './gearSystem'
 import { InventiveOffensiveOptions, StatusesContent, StatusesSummary } from './StatusesSection'
+import { SkillsSection } from './SkillsSection'
 
 beforeEach(() => vi.stubGlobal('window', { confirm: vi.fn(() => true) }))
 afterEach(() => vi.unstubAllGlobals())
@@ -42,6 +43,35 @@ const character = (feats: Character['feats'], livingWeapon = false): Character =
   abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
   feats, equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
   weapons: [{ id: 'w', name: 'Longsword', potency: 3, striking: 1, runes: ['Wounding', 'Flaming'], livingWeapon }],
+})
+
+it.each([
+  ['Klar', 'Klar Blade', undefined],
+  ['Steel Shield', 'Shield Boss', { id: 'boss', name: 'Shield Boss', potency: 1, striking: 0, runes: [] }],
+] as const)('synchronizes %s and its weapon equipment controls', (name, weaponName, attachedWeapon) => {
+  const shield: OwnedShield = { id: 'shield', name, hardness: 5, hp: 20, damage: 2, raised: true, equipped: true,
+    attachedWeapon: attachedWeapon && { ...attachedWeapon, runes: [...attachedWeapon.runes] } }
+  const attached: ContentEntry = { ...weapon, name: weaponName, data: { hands: 1, damage: '1d6 bludgeoning' } }
+  const shieldEntry: ContentEntry = { ...weapon, kind: 'shield', name, data: { ac: 2, hardness: 5, hp: 20 } }
+  const entries = [{ ...weapon, data: { ...weapon.data, hands: 1 } }, attached, shieldEntry]
+  let c: Character = { ...character([]), shield }
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  const control = (displayOnly: boolean) => findElement(WeaponList({ c, entries, save, displayOnly }),
+    element => String(element.props['aria-label'] ?? '').startsWith(`Equipped ${weaponName} (Attached to `))!
+  expect(renderToStaticMarkup(<SkillsSection c={c} entries={entries} save={save} part="defense" />)).toContain('Hardness')
+  expect(control(false).props.checked).toBe(true)
+  ;(control(false).props.onChange as (event: { target: { checked: boolean } }) => void)({ target: { checked: false } })
+  expect(c.shield).toMatchObject({ equipped: false, raised: false, damage: 2 })
+  expect(control(true).props.checked).toBe(false)
+  ;(control(true).props.onChange as (event: { target: { checked: boolean } }) => void)({ target: { checked: true } })
+  expect(c.shield).toMatchObject({ equipped: true, damage: 2 })
+  expect(c.shield?.attachedWeapon).toEqual(attachedWeapon)
+  c = { ...c, ...shieldEquipChange(c, c.shield!, false),
+    weapons: [{ ...c.weapons![0], handsHeld: 2 }] }
+  const twoHanded = { ...weapon, data: { hands: 2, damage: '1d8 bludgeoning' } }
+  const disabled = findElement(WeaponList({ c, entries: [twoHanded, attached, shieldEntry], save }),
+    element => String(element.props['aria-label'] ?? '').startsWith(`Equipped ${weaponName} (Attached to `))!
+  expect(disabled.props.disabled).toBe(true)
 })
 
 it('shows a clickable weapon group even when the weapon has no traits', () => {
@@ -1216,7 +1246,7 @@ it('caps saved Additional Arms selections without removing them and restores rep
   } finally { updateSettings({ singleAdditionalArms: previous }) }
 })
 
-it.each([false, true])('hides dependent shield attack Equip controls and retains shared shield state (displayOnly=%s)', displayOnly => {
+it.each([false, true])('synchronizes shield attack Equip controls and shared shield state (displayOnly=%s)', displayOnly => {
   const sword = { ...weapon, data: { ...weapon.data, hands: 1 } }
   let c: Character = { ...character([]), weapons: [{ id: 'sword', name: sword.name, potency: 0, striking: 0, runes: [] }],
     shield: { id: 'steel', name: 'Steel Shield', hardness: 5, hp: 20, damage: 0, raised: true, equipped: false,
@@ -1226,10 +1256,10 @@ it.each([false, true])('hides dependent shield attack Equip controls and retains
     element => element.props['aria-label'] === 'Equipped Shield Boss (Attached to Steel Shield)')
   const toggle = (checked: boolean) => save(shieldEquipChange(c, c.shield!, checked))
   const attack = () => ownedWeapons(c, [sword]).find(weapon => weapon.id === 'boss')!
-  expect(control()).toBeUndefined()
+  expect(control()?.props.checked).toBe(false)
   expect(weaponEquipped(c, [sword], attack())).toBe(false)
   toggle(true)
-  expect(control()).toBeUndefined()
+  expect(control()?.props.checked).toBe(true)
   expect(weaponEquipped(c, [sword], attack())).toBe(true)
   expect(equippedShield(c)?.id).toBe('steel')
   expect(equippedHands(c, [sword])).toBe(2)
@@ -1244,7 +1274,7 @@ it.each([false, true])('hides dependent shield attack Equip controls and retains
   expect(equippedHands(c, [sword])).toBe(1)
   c = { ...c, shield: { ...c.shield!, attachedWeapon: undefined } }
   expect(findElement(WeaponList({ c, entries: [sword], save, displayOnly }),
-    element => element.props['aria-label'] === 'Equipped Shield Bash (Attached to Steel Shield)')).toBeUndefined()
+    element => element.props['aria-label'] === 'Equipped Shield Bash (Attached to Steel Shield)')?.props.checked).toBe(false)
   toggle(true)
   const bash = ownedWeapons(c, [sword]).find(weapon => weapon.id === 'shield-bash:steel')!
   expect(weaponEquipped(c, [sword], bash)).toBe(true)
@@ -3091,7 +3121,7 @@ it.each(['Crushing', 'Crushing (Greater)', 'Greater Crushing'])('shows %s critic
     const markup = renderToStaticMarkup(<WeaponList c={c} entries={[maul]} save={() => {}} />)
     const dice = striking + 1
     const severity = rune === 'Crushing' ? 1 : 2
-    expect(withoutDamageRollMarkup(markup)).toContain(`Damage ${dice}d12 Bludgeoning + 1d6 Force + ${dice} Bludgeoning Splash`)
+    expect(withoutDamageRollMarkup(markup)).toContain(`Damage ${dice}d12+${dice} Bludgeoning (Target) + 1d6 Force (Target) + ${dice} Bludgeoning (Splash)`)
     expect(markup).toContain(`Critical hit: clumsy ${severity} and enfeebled ${severity} until the end of your next turn.`)
     expect(markup).toContain('Shockwave splash does not harm you.')
     expect(markup).toContain(`aria-label="Remove ${rune} rune"`)

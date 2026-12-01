@@ -731,7 +731,7 @@ function damageTitle(damage: Damage) {
 function withBloodRage(damage: Damage, bonus: number): Damage {
   if (!bonus || /persistent|trigger|terrain|dismiss|turn damage|healing/i.test(damage.label)) return damage
   const physical = /\b(?:bludgeoning|piercing|slashing|b\/p\/s)\b/i.test(damage.type)
-  return { ...damage, bonus: (damage.bonus ?? 0) + bonus, ...(physical ? { bloodRageBleed: bonus / 2 } : {}) }
+  return { ...damage, bonus: (damage.bonus ?? 0) + bonus, ...(physical ? { bloodRageBleed: Math.floor(bonus / 2) } : {}) }
 }
 
 export function DamageRoll({ name, damage, actions, showLabel, disabled, onRoll, toggleResult = false, preserveDamage = false, showNote = false, buttonText, buttonLabel, resultOnButton = false }: {
