@@ -4,7 +4,7 @@ import { FavoredTerrainSelector, HardenFleshToggle, RageToggle } from './SkillsS
 import { StancesContent } from './StancesSection'
 import { ActiveSpellActions, automatedSpellStatusControls, ProtectCompanionOptions, SpiritOfTheBeastOptions, SpellEffectActions, ZealousConvictionToggle } from './SpellsSection'
 import { EntryDescription } from './EntryDescription'
-import { DermalPlatingToggle, SimplePoisons } from './GearSection'
+import { DermalPlatingToggle, PoisonWeaponCheckbox, SimplePoisons } from './GearSection'
 import { hasDermalPlating } from './builder'
 import { isAncestralEmbrace, isBastionNamedArmor, isImmortalBastion, isIncendiaryArmor, isMountainArmor, mountainPoisonImmunities } from './namedArmor'
 import { DamageRoll } from './SpellDamage'
@@ -293,6 +293,10 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
     const toggle = headerToggle(name)
     if (typeof toggle !== 'string') return toggle
     const entry = headerEntry(name)
+    if (name === 'Poison Weapon') return <span onClick={event => event.stopPropagation()}>
+      <PoisonWeaponCheckbox c={c} save={save} label="Poison Weapon active (status summary)" />{' '}
+      {entry ? <EntryDescription name={name} entry={entry} entries={entries} character={c} hideButtonActions deferDetails /> : name}
+    </span>
     return entry
       ? <span className="status-header-info" onClick={event => event.stopPropagation()}>
         <EntryDescription name={name} entry={entry} entries={entries} character={c} hideButtonActions deferDetails />

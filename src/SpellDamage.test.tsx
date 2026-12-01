@@ -736,14 +736,21 @@ it.each([[1, 1], [2, 1], [3, 3], [5, 4], [7, 5], [9, 6], [10, 6]])('scales Glass
   expect(spellDamage('Glass Shield', rank)[0]).toMatchObject({ dice, sides: 4, type: 'piercing' })
 })
 
-it('shows conditional and alternative damage for cantrips in one action roll', () => {
-  const entry: ContentEntry = { id: 'ignition', name: 'Ignition', systems: ['sf2e'], kind: 'spell',
+it('shows Ignition melee and ranged on separate rows, in alphabetical order', () => {
+  const entry: ContentEntry = { id: 'ignition', name: 'Ignition', systems: ['pf2e'], kind: 'spell',
     source: 'official', level: 1, traits: ['Cantrip'], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 1 }
   expect(spellDamage('Ignition', 3)).toMatchObject([
-    { label: 'Ranged', dice: 4, sides: 4, additional: { dice: 3, sides: 4 } },
     { label: 'Melee', dice: 4, sides: 6, additional: { dice: 3, sides: 6 } },
+    { label: 'Ranged', dice: 4, sides: 4, additional: { dice: 3, sides: 4 } },
   ])
-  expect(renderToStaticMarkup(<SpellActions name="Ignition" rank={3} entry={entry} />).match(/<button /g)).toHaveLength(1)
+  const markup = renderToStaticMarkup(<SpellActions name="Ignition" rank={3} entry={entry} />)
+  expect(markup).toContain('class="weapon-form-summaries"')
+  expect(markup.indexOf('Roll Ignition: Melee')).toBeLessThan(markup.indexOf('Roll Ignition: Ranged'))
+  expect(markup).toContain('Melee: 4d6 Fire')
+  expect(markup).toContain('Ranged: 4d4 Fire')
+})
+
+it('shows conditional and alternative damage for other cantrips', () => {
   expect(spellDamage('Bramble Bush', 5)).toMatchObject([
     { dice: 3, sides: 4 }, { dice: 1, sides: 4, bonus: 2 },
   ])

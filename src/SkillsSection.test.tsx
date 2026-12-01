@@ -762,11 +762,12 @@ it('tracks Divine Insight hourly and marks eligible Recall Knowledge checks', ()
   expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ hourlyFeatUses: { Other: true, 'Divine Insight': false } }))
 })
 
-it('keeps Poison Weapon counts and active state out of the Statuses header', () => {
+it('shows Poison Weapon state without counts in the Statuses header', () => {
   const c: Character = { ...base, level: 20, simplePoisonsSpent: 1, poisonWeaponActive: true,
     feats: [{ name: 'Poison Weapon', type: 'Class Feat', level: 1 }] }
   const html = renderToStaticMarkup(StatusesSummary({ c, entries: [], save: () => {} }))
-  expect(html).toContain('<strong>Statuses</strong><span>Poison Weapon</span>')
+  expect(html).toContain('aria-label="Poison Weapon active (status summary)" checked=""')
+  expect(html).toContain('Poison Weapon')
   expect(html).not.toContain('19/20')
   expect(html).not.toContain('(active)')
 })

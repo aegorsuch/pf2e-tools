@@ -252,7 +252,7 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
       ]
     }
     case 'Ignition':
-      return rank >= 1 ? [4, 6].map(sides => ({
+      return rank >= 1 ? [6, 4].map(sides => ({
         label: sides === 4 ? 'Ranged' : 'Melee', dice: rank + 1, sides, type: 'fire',
         additional: { label: 'Critical hit persistent', dice: rank, sides, type: 'fire' },
       })) : []
@@ -957,6 +957,11 @@ function CurseOfDeathActions({ rank, actions }: { rank: number; actions?: string
 }
 
 export function SpellActions({ name, rank, entry, spellcastingModifier, actionOverride, damageBonus = 0 }: { name: string; rank: number; entry?: ContentEntry; spellcastingModifier?: number; actionOverride?: string; damageBonus?: number }) {
+  if (name === 'Ignition' && rank >= 1)
+    return <span className="weapon-form-summaries">{spellDamage(name, rank).map(damage =>
+      <span key={damage.label}><DamageRoll name={name} damage={baseSpellDamage(withBloodRage(damage, damageBonus), name)}
+        actions={actionOverride ?? (typeof entry?.data.actions === 'string' ? entry.data.actions : 'Two Actions')}
+        toggleResult showFormula preserveDamage resultOnButton omitDamageLabel /></span>)}</span>
   if ((name === 'Comet Charge' || name === 'Comet Charge of Rust') && rank >= 7)
     return <>{spellDamage(name, rank).map(damage => <DamageRoll key={damage.label} name={name}
       damage={withBloodRage(damage, damageBonus)} actions={actionOverride ?? 'Two Actions'}

@@ -1035,12 +1035,14 @@ it.each([
     ], simplePoisonsSpent: 3, equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const content = renderToStaticMarkup(<StatusesContent c={c} entries={[]} save={() => {}} />)
   expect(content).toContain('Poison Weapon')
+  expect(content).toContain('aria-label="Poison Weapon active"')
   expect(content).toContain('aria-label="Poison Weapon uses remaining">5/8</output>')
   expect(content).not.toContain('Spend poison use')
   expect(content).not.toContain('poison damage')
   const summary = renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={() => {}} />)
   expect(summary).not.toContain('Simple poisons')
   expect(summary).toContain('Poison Weapon')
+  expect(summary).toContain('aria-label="Poison Weapon active (status summary)"')
   expect(summary).not.toContain('5/8')
 })
 

@@ -252,17 +252,9 @@ function WeaponDamage({ name, value, minimum, extras, kind, range, scatter = fal
     return [{ ...component, displayType, formulaType }]
   })
   const allComponents = [{ ...primary, displayType: primary.type, formulaType: primary.type }, ...components]
-  const persistentType = (type: string) => /^persistent\s+(.+)$/i.exec(type)?.[1].toLowerCase()
-  const orderedComponents: typeof allComponents = []
-  for (const [index, component] of allComponents.entries()) {
-    const persistent = persistentType(component.displayType)
-    if (index && persistent && allComponents.some(other => other !== component
-      && !persistentType(other.displayType) && other.displayType.toLowerCase() === persistent)) continue
-    orderedComponents.push(component)
-    if (!persistent) orderedComponents.push(...allComponents.slice(1).filter(other =>
-      persistentType(other.displayType) === component.displayType.toLowerCase()
-      && !orderedComponents.includes(other)))
-  }
+  const orderedComponents = [allComponents[0],
+    ...components.filter(component => !/^persistent\b/i.test(component.displayType)),
+    ...components.filter(component => /^persistent\b/i.test(component.displayType))]
   const splashComponents = orderedComponents.filter(component => /\bsplash\b/i.test(component.type))
   for (const component of splashComponents) {
     orderedComponents.splice(orderedComponents.indexOf(component), 1)

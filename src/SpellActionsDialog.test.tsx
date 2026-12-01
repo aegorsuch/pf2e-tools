@@ -39,6 +39,57 @@ it('shows spell damage on the roll button and restores its formula when dismisse
   } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
 })
 
+it('rolls Ignition melee and ranged separately', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const entry: ContentEntry = { id: 'ignition', name: 'Ignition', systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 1, traits: ['Cantrip'], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SpellActions name="Ignition" rank={3} entry={entry} />))
+    const melee = container.querySelector<HTMLButtonElement>('[aria-label="Roll Ignition: Melee"]')!
+    const ranged = container.querySelector<HTMLButtonElement>('[aria-label="Roll Ignition: Ranged"]')!
+    expect(melee.textContent).toBe('Melee: 4d6 Fire')
+    expect(ranged.textContent).toBe('Ranged: 4d4 Fire')
+    await act(async () => melee.click())
+    expect(melee.textContent?.trim()).toBe('Melee 4 Fire')
+    expect(ranged.textContent).toBe('Ranged: 4d4 Fire')
+    await act(async () => ranged.click())
+    expect(ranged.textContent?.trim()).toBe('Ranged 4 Fire')
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
+
+it('keeps Poison Weapon status checkboxes synchronized and spends one dose', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const initial: Character = { id: 'poison', name: 'Test', systems: ['pf2e'], level: 4,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Poison Weapon', type: 'Class Feat', level: 4 }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  let current = initial
+  function Statuses() {
+    const [c, setC] = useState(initial)
+    current = c
+    const save = (patch: Partial<Character>) => setC(previous => ({ ...previous, ...patch }))
+    return <details open><StatusesSummary c={c} entries={[]} save={save} /><StatusesContent c={c} entries={[]} save={save} /></details>
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<Statuses />))
+    const summary = container.querySelector<HTMLInputElement>('[aria-label="Poison Weapon active (status summary)"]')!
+    const status = container.querySelector<HTMLInputElement>('[aria-label="Poison Weapon active"]')!
+    await act(async () => summary.click())
+    expect(current).toMatchObject({ poisonWeaponActive: true, simplePoisonsSpent: 1 })
+    expect(status.checked).toBe(true)
+    expect(container.querySelector('details')?.open).toBe(true)
+    await act(async () => status.click())
+    expect(current).toMatchObject({ poisonWeaponActive: false, simplePoisonsSpent: 1 })
+    expect(summary.checked).toBe(false)
+  } finally { await act(async () => root.unmount()); container.remove(); vi.unstubAllGlobals() }
+})
+
 it('replaces Boil Blood formula with its rolled fire damage', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const random = vi.spyOn(Math, 'random')

@@ -134,11 +134,25 @@ it('rolls weapon and rune damage together without opening the equipment card', a
       runes: ['Ashen (Greater)', 'Flaming (Greater)', 'Frost', 'Wounding'] }] }
     await act(async () => root.render(<WeaponList c={elemental} entries={[sword]} save={() => {}} />))
     const elementalRoll = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Longsword: Damage"]')!
-    expect(elementalRoll.textContent).toBe('Melee Damage 4d8+2 Slashing + 1d6+4 Fire + 1d8 Persistent Fire + 1d6 Cold + 1d6 Persistent Bleed')
+    expect(elementalRoll.textContent).toBe('Melee Damage 4d8+2 Slashing + 1d6+4 Fire + 1d6 Cold + 1d8 Persistent Fire + 1d6 Persistent Bleed')
     await act(async () => elementalRoll.click())
-    expect(elementalRoll.textContent?.trim()).toBe('Melee Damage 6 Slashing + 5 Fire + 1 Persistent Fire + 1 Cold + 1 Persistent Bleed')
+    expect(elementalRoll.textContent?.trim()).toBe('Melee Damage 6 Slashing + 5 Fire + 1 Cold + 1 Persistent Fire + 1 Persistent Bleed')
     await act(async () => elementalRoll.click())
-    expect(elementalRoll.textContent).toContain('1d6+4 Fire + 1d8 Persistent Fire')
+    expect(elementalRoll.textContent).toContain('1d6 Cold + 1d8 Persistent Fire')
+    const force: Character = { ...torch, weapons: [{ ...torch.weapons![0],
+      runes: ['Ashen (Greater)', 'Flaming (Greater)', 'Impactful', 'Wounding'] }] }
+    await act(async () => root.render(<WeaponList c={force} entries={[sword]} save={() => {}} />))
+    expect(elementalRoll.textContent).toBe('Melee Damage 4d8+2 Slashing + 1d6+4 Fire + 1d6 Force + 1d8 Persistent Fire + 1d6 Persistent Bleed')
+    await act(async () => elementalRoll.click())
+    expect(elementalRoll.textContent?.trim()).toBe('Melee Damage 6 Slashing + 5 Fire + 1 Force + 1 Persistent Fire + 1 Persistent Bleed')
+    await act(async () => elementalRoll.click())
+    const reversed: Character = { ...force, weapons: [{ ...force.weapons![0], runes: [...force.weapons![0].runes].reverse() }] }
+    await act(async () => root.render(<WeaponList c={reversed} entries={[sword]} save={() => {}} />))
+    const reversedFormula = elementalRoll.textContent ?? ''
+    expect(reversedFormula.indexOf('Force')).toBeLessThan(reversedFormula.indexOf('Persistent Fire'))
+    await act(async () => elementalRoll.click())
+    const reversedResult = elementalRoll.textContent ?? ''
+    expect(reversedResult.indexOf('Force')).toBeLessThan(reversedResult.indexOf('Persistent Fire'))
   } finally {
     await act(async () => root.unmount())
     container.remove()
