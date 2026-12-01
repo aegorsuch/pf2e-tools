@@ -150,6 +150,29 @@ it('adds the selected greater maniacal ring trap spell with shared daily uses', 
   expect(itemSpells(fire, entries)[0].rank).toBe(7)
 })
 
+it('offers the greater maniacal ring trap for automatically granted equipment', () => {
+  const previous = getSettings()
+  updateSettings({ automaticGear: true })
+  try {
+    const ring = official('Ring of Maniacal Devices (Greater)')
+    const entries = [official('Ring of Maniacal Devices'), ring, official('Fireball'), official('Howling Blizzard')]
+    const c: Character = { ...base, level: 18, skillPicks: ['Thievery'], equipment: [],
+      itemSpellChoices: { [ring.id]: 'Fireball' } }
+    expect(renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />))
+      .toContain('aria-label="Ring of Maniacal Devices spell"')
+    expect(itemSpells(c, entries)).toMatchObject([{ name: 'Fireball', rank: 7, frequency: 'once per day' }])
+    expect(itemSpells({ ...c, level: 17 }, entries)).toMatchObject([{
+      name: 'Fireball', rank: 3, actions: '10 minutes', frequency: 'once per day',
+      source: { name: 'Ring of Maniacal Devices' },
+    }])
+    expect(itemSpells({ ...c, skillPicks: [] }, entries)).toEqual([])
+    updateSettings({ automaticGear: false })
+    expect(itemSpells(c, entries)).toEqual([])
+  } finally {
+    updateSettings(previous)
+  }
+})
+
 it.each([
   ['Faith Tattoo', 1, 18], ['Faith Tattoo (Greater)', 3, 24],
   ['Faith Tattoo (Major)', 5, 30], ['Faith Tattoo (True)', 7, 35],

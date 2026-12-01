@@ -13,7 +13,7 @@ import { FeatChoice } from './FeatChoice'
 import { GREATER_CROSS_PLATFORM_APPLICATION_FEAT, VERSATILE_FIRMWARE_FEAT } from './technomancer'
 import { SearchableSelect } from './SearchableSelect'
 import { WitchwarperAnchor } from './WitchwarperFeatures'
-import { antigravHarnessBonus, armbandsOfAthleticismBonus, armorClass, automaticBackpack, automaticSkillItems, classDifficultyClass, classLabel, daredevilBootsBonus, ephemeralExoskeletonBonus, humbugPocketBonus, investedItemCount, isSpellActive, killerBeltBonus, marvelousMedicinesBonus, messengersRingBonus, orphanedArchetypeFeats, plannedSlots, ringCount, spellActiveChange, subclassOptions, syncClassArchetypeDedication, tradecraftTattooBonus, warriorLegendWeakness, wildwoodInkBonus } from './builder'
+import { antigravHarnessBonus, armbandsOfAthleticismBonus, armorClass, automaticBackpack, automaticSkillItems, classDifficultyClass, classLabel, daredevilBootsBonus, ephemeralExoskeletonBonus, humbugPocketBonus, investedItemCount, isSpellActive, killerBeltBonus, maniacalDevicesBonus, marvelousMedicinesBonus, messengersRingBonus, orphanedArchetypeFeats, plannedSlots, ringCount, spellActiveChange, subclassOptions, syncClassArchetypeDedication, tradecraftTattooBonus, warriorLegendWeakness, wildwoodInkBonus } from './builder'
 import snapshot from '../public/data/aon-pf2e.json?raw'
 import sfSnapshot from '../public/data/aon-sf2e.json?raw'
 import { GearSystemFilter } from './GearSystemFilter'
@@ -260,6 +260,37 @@ it('grants and upgrades Messenger’s Ring for trained Diplomacy', () => {
   updateSettings({ automaticGear: false })
   expect(ring(saved)).toBeUndefined()
   expect(messengersRingBonus(saved, content.entries)?.value).toBe(2)
+})
+
+it('grants and upgrades Ring of Maniacal Devices for trained Thievery', () => {
+  const previous = getSettings()
+  onTestFinished(() => { updateSettings(previous); content.entries = [] })
+  updateSettings({ automaticGear: true })
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  content.entries = hits.filter(hit => ['Ring of Maniacal Devices', 'Ring of Maniacal Devices (Greater)']
+    .includes(String(hit._source?.name)) && hit._source?.category === 'equipment')
+    .map(hit => mapAonHit(hit, 'pf2e')).filter((entry): entry is ContentEntry => !!entry)
+  const c: Character = { id: 'maniacal-ring', systems: ['pf2e'], name: 'Test', level: 11,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, skillPicks: ['Thievery'],
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const ring = (character: Character) => automaticSkillItems(character, content.entries).find(item => item.family === 'Ring of Maniacal Devices')
+  expect(ring({ ...c, level: 10 })).toBeUndefined()
+  expect(ring(c)?.name).toBe('Ring of Maniacal Devices')
+  expect(ring({ ...c, level: 17 })?.name).toBe('Ring of Maniacal Devices')
+  expect(ring({ ...c, level: 18 })?.name).toBe('Ring of Maniacal Devices (Greater)')
+  expect(maniacalDevicesBonus(c, content.entries)?.value).toBe(2)
+  expect(ringCount(c, content.entries)).toBe(1)
+  expect(renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)).toContain('Ring of Maniacal Devices (Invested)')
+  const saved = { ...c, level: 18, equipment: [{ name: 'Ring of Maniacal Devices', qty: 1 }] }
+  expect(maniacalDevicesBonus(saved, content.entries)?.value).toBe(3)
+  expect(ringCount(saved, content.entries)).toBe(1)
+  expect(investedItemCount(saved, content.entries)).toBe(investedItemCount({ ...saved, equipment: [] }, content.entries))
+  expect(saved.equipment[0].name).toBe('Ring of Maniacal Devices')
+  expect(ring({ ...c, skillPicks: [] })).toBeUndefined()
+  expect(ring({ ...c, systems: ['sf2e'] })).toBeUndefined()
+  updateSettings({ automaticGear: false })
+  expect(ring(saved)).toBeUndefined()
+  expect(maniacalDevicesBonus(saved, content.entries)?.value).toBe(2)
 })
 
 it('shows active temporary HP in the collapsed Defense summary', () => {

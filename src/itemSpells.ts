@@ -50,7 +50,10 @@ export const cloakingSkinUsageKey = (id: string) => JSON.stringify([id, 'cloakin
 
 export const MANIACAL_RING_SPELLS = ['Fireball', 'Howling Blizzard'] as const
 export function maniacalRingSource(c: Character, entries: ContentEntry[]) {
-  if (!c.systems.includes('pf2e') || !c.equipment.some(item => item.qty > 0 && item.name === 'Ring of Maniacal Devices (Greater)')) return undefined
+  if (!c.systems.includes('pf2e')) return undefined
+  const automatic = automaticSkillItems(c, entries).find(item => item.name === 'Ring of Maniacal Devices (Greater)')
+  if (automatic) return automatic.entry
+  if (!c.equipment.some(item => item.qty > 0 && item.name === 'Ring of Maniacal Devices (Greater)')) return undefined
   return entries.find(entry => entry.kind === 'item' && !entry.deleted && entry.systems.includes('pf2e')
     && entry.name === 'Ring of Maniacal Devices (Greater)')
 }
@@ -180,10 +183,11 @@ export function itemSpells(c: Character, entries: ContentEntry[]): ItemSpell[] {
         ...(atWill ? { frequency: 'At will' } : {}),
         ...(costOverride ? { actions: ['', 'Single Action', 'Two Actions', 'Three Actions'][Number(costOverride)] } : {}) })
     }
-    if (source.name === 'Ring of Maniacal Devices (Greater)' && source.systems.includes('pf2e')) {
-      const choice = MANIACAL_RING_SPELLS.find(name => name === c.itemSpellChoices?.[source.id])
-      if (choice) addSpell(choice, 7, {
-        rank: 7, actions: '10 minutes', frequency: 'once per day', usesSpellcasting: false,
+    if (/^Ring of Maniacal Devices(?: \(Greater\))?$/.test(source.name) && source.systems.includes('pf2e')) {
+      const greater = source.name.endsWith('(Greater)')
+      const choice = greater ? MANIACAL_RING_SPELLS.find(name => name === c.itemSpellChoices?.[source.id]) : 'Fireball'
+      if (choice) addSpell(choice, greater ? 7 : 3, {
+        rank: greater ? 7 : 3, actions: '10 minutes', frequency: 'once per day', usesSpellcasting: false,
         usageKey: JSON.stringify([source.id, 'rune-trap']),
       })
       continue

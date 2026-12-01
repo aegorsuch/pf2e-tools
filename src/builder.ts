@@ -8343,6 +8343,8 @@ export function automaticSkillItems(c: Character, entries: ContentEntry[]) {
       group: 'Tattoos' as const, system: 'pf2e' as const, eligible: c.systems.includes('pf2e') },
     { family: "Messenger's Ring", skill: 'Diplomacy', level: 9, grade: c.level >= 17 ? ' (Greater)' : '',
       group: 'Rings' as const, system: 'pf2e' as const, eligible: c.systems.includes('pf2e') },
+    { family: 'Ring of Maniacal Devices', skill: 'Thievery', level: 11, grade: c.level >= 18 ? ' (Greater)' : '',
+      group: 'Rings' as const, system: 'pf2e' as const, eligible: c.systems.includes('pf2e') },
     { family: 'Instinct Crown', skill: '', level: 10, grade: '',
       group: 'Headwear' as const, system: 'pf2e' as const, eligible: pathfinderClass && c.className === 'Barbarian' },
     { family: 'Daredevil Boots', skill: 'Acrobatics', level: 10, grade: c.level >= 17 ? ' (Greater)' : '',
@@ -8468,7 +8470,8 @@ export const marvelousMedicinesBonus = (c: Character, entries: ContentEntry[]) =
   return other && other.value > value ? other : { source: automatic.name, value }
 }
 export const maniacalDevicesBonus = (c: Character, entries: ContentEntry[]) =>
-  ownedItemBonus(c, entries, { 'Ring of Maniacal Devices': 2, 'Ring of Maniacal Devices (Greater)': 3 })
+  automaticOrOwnedItemBonus(c, entries, 'Ring of Maniacal Devices',
+    { 'Ring of Maniacal Devices': 2, 'Ring of Maniacal Devices (Greater)': 3 })
 export const humbugPocketBonus = (c: Character, entries: ContentEntry[]) => {
   const automatic = automaticSkillItems(c, entries).find(item => item.family === 'Humbug Pocket')
   const bonuses = { 'Humbug Pocket': 2, 'Humbug Pocket (Greater)': 3 }
