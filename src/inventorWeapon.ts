@@ -42,19 +42,23 @@ export function weaponModificationLabel(name: string) {
   return `${name} (${label} Only)`
 }
 
-export function weaponModificationDescription(name: string, entries: ContentEntry[]): ContentEntry {
+export function innovationModificationDescription(name: string, entries: ContentEntry[], innovationName: 'Weapon' | 'Armor', fallback: string): ContentEntry {
   const innovations = entries.filter(entry => entry.kind === 'subclass' && !entry.deleted
-    && entry.systems.includes('pf2e') && entry.name === 'Weapon' && entry.data.class === 'Inventor')
+    && entry.systems.includes('pf2e') && entry.name === innovationName && entry.data.class === 'Inventor')
   const innovation = innovations.find(entry => /Guns &(?:amp;)? Gears \(Remastered\)/i.test(entry.description)) ?? innovations[0]
   const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const match = innovation?.description.match(new RegExp(
     `(?:^|\\s)-\\s*${escapedName}(?:\\s*\\([^)]*\\))?\\s+([\\s\\S]*?)(?=\\s+-\\s+|\\n\\n|$)`, 'i',
   ))
   return {
-    id: `weapon-modification:${name}`, name, kind: 'trait', source: 'official', systems: ['pf2e'],
-    level: 0, traits: [], description: match?.[1].trim() ?? WEAPON_MODIFICATIONS.find(option => option.name === name)?.note ?? '',
+    id: `${innovationName.toLowerCase()}-modification:${name}`, name, kind: 'trait', source: 'official', systems: ['pf2e'],
+    level: 0, traits: [], description: match?.[1].trim() ?? fallback,
     data: innovation?.data.url ? { url: innovation.data.url } : {}, effects: [], updatedAt: 0,
   }
+}
+
+export function weaponModificationDescription(name: string, entries: ContentEntry[]): ContentEntry {
+  return innovationModificationDescription(name, entries, 'Weapon', WEAPON_MODIFICATIONS.find(option => option.name === name)?.note ?? '')
 }
 
 const slotTier: Record<WeaponModificationSlot, number> = {

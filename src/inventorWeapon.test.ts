@@ -74,6 +74,23 @@ it('applies selected Complex Simplicity damage and traits to weapon calculations
   expect(incomplete.damage).toMatch(/^1d6/)
 })
 
+it('adds Tearing bleed from native traits and Razor Prongs using effective striking', () => {
+  const tearing = entry('Prototype', { weapon_category: 'Simple', damage: '1d6 piercing', hands: 1 }, ['Tearing'])
+  const without = { ...tearing, traits: [] }
+  for (const [level, striking, bleed] of [[1, 0, 1], [11, 0, 1], [12, 0, 2], [19, 0, 2], [1, 2, 2]] as const) {
+    const weapon = { ...item, striking, inventorInnovation: false }
+    expect(weaponAttack({ ...base, level }, [tearing], weapon).additionalDamage)
+      .toContainEqual({ source: 'Tearing', value: `${bleed} persistent bleed`, note: '' })
+  }
+  expect(weaponAttack(base, [without], { ...item, inventorInnovation: false }).additionalDamage)
+    .not.toContainEqual(expect.objectContaining({ source: 'Tearing' }))
+  const modified = { ...item, inventorModifications: { initial: 'Razor Prongs' } }
+  expect(weaponAttack(base, [without], modified).additionalDamage)
+    .toContainEqual({ source: 'Tearing', value: '2 persistent bleed', note: '' })
+  expect(weaponAttack({ ...base, systems: ['sf2e'] }, [{ ...tearing, systems: ['sf2e'] }], item).additionalDamage)
+    .not.toContainEqual(expect.objectContaining({ source: 'Tearing' }))
+})
+
 it.each(['Modular Head', 'Segmented Frame'])('applies %s modular damage and restores base damage when removed', modification => {
   const prototype = entry('Prototype', { weapon_category: 'Simple', damage: '1d6 piercing', hands: 1 })
   const configured: OwnedWeapon = { ...item, weaponMode: 'modular-slashing', inventorModifications: { initial: modification } }

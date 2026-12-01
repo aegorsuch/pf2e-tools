@@ -1,9 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
-import { armorClass, armorEntry, resistances, speed } from './builder'
+import { armorClass, armorEntry, ownedArmors, resistances, runeName, speed } from './builder'
 import { ArmorList } from './GearSection'
 import { INVENTOR_ARMOR_ID } from './grantedArmor'
-import { armorModifications, armorModificationOptions, armorModificationSlots } from './inventorArmor'
+import { armorModificationDescription, armorModifications, armorModificationOptions, armorModificationSlots } from './inventorArmor'
+import { getSettings, updateSettings } from './settings'
 import type { Character, ContentEntry } from './types'
 
 const base: Character = {
@@ -85,8 +86,71 @@ it('omits selected armor-modification helper notes', () => {
       revolutionary: 'Rune Capacity', manifold: 'Phlogistonic Regulator' } }
   const html = renderToStaticMarkup(<ArmorList c={c} entries={[]} save={() => {}} />)
   expect(html).toContain('+5 ft status')
+  expect(html.indexOf('aria-label="Clear Breakthrough armor modification"')).toBeLessThan(html.indexOf('aria-label="Clear Manifold armor modification"'))
+  expect(html.indexOf('aria-label="Clear Manifold armor modification"')).toBeLessThan(html.indexOf('aria-label="Clear Revolutionary armor modification"'))
+  expect(html.indexOf('aria-label="Clear Revolutionary armor modification"')).toBeLessThan(html.indexOf('aria-label="Clear Initial armor modification"'))
+  expect(html).not.toContain('<small>Armor innovation. Accepts fundamental and property runes like ordinary armor.</small>')
   expect(html).not.toContain('Status bonus to Speed; increases during Overdrive.')
   expect(html).not.toContain('Heavy plate armor; uses medium armor proficiency.')
   expect(html).not.toContain('Resistance to cold and fire; increases during Overdrive.')
   expect(html).not.toContain('One extra armor property rune, up to five with Orichalcum.')
+})
+
+it('uses synced armor modification descriptions with an offline fallback', () => {
+  const innovation: ContentEntry = { id: 'armor', name: 'Armor', kind: 'subclass', source: 'official', systems: ['pf2e'],
+    level: 0, traits: [], description: '- Speed Boosters Your armor improves your Speed.\n\nOther details.',
+    data: { class: 'Inventor', url: 'https://example.com' }, effects: [], updatedAt: 0 }
+  expect(armorModificationDescription('Speed Boosters', [innovation]).description).toBe('Your armor improves your Speed.')
+  expect(armorModificationDescription('Speed Boosters', []).description).toContain('Status bonus to Speed')
+})
+
+it.each(['Power Suit', 'Subterfuge Suit'] as const)('scales %s to orichalcum without replacing saved material', suit => {
+  const original = getSettings().inventorArmorScaling
+  const c: Character = { ...base, level: 18, inventorArmorSuit: suit,
+    inventorArmorModifications: { revolutionary: 'Rune Capacity' },
+    armors: [{ id: INVENTOR_ARMOR_ID, name: suit, worn: true, potency: 3, resilient: 0,
+      runes: [], material: 'Duskwood' }] }
+  try {
+    updateSettings({ inventorArmorScaling: true })
+    expect(ownedArmors(c, [])[0].material).toBe('Orichalcum')
+    expect(ownedArmors({ ...c, level: 17 }, [])[0].material).toBe('Duskwood (Standard-Grade)')
+    const html = renderToStaticMarkup(<ArmorList c={c} entries={[]} save={() => {}} />)
+    expect(html).toContain('(Innovation, Invested)')
+    expect(html).toContain('Orichalcum')
+    expect(html).not.toContain('Remove Orichalcum')
+    expect(c.armors?.[0].material).toBe('Duskwood')
+    updateSettings({ inventorArmorScaling: false })
+    expect(ownedArmors(c, [])[0].material).toBe('Duskwood (Standard-Grade)')
+  } finally {
+    updateSettings({ inventorArmorScaling: original })
+  }
+})
+
+it.each(['Power Suit', 'Subterfuge Suit'] as const)('scales %s rune grants within capacity', suit => {
+  const c: Character = { ...base, inventorArmorSuit: suit }
+  for (const [level, runes] of [
+    [4, []], [5, ['Moonweave']], [7, ['Moonweave']], [9, ['Moonweave']],
+    [11, ['Moonweave', 'Portable']], [13, ['Moonweave (Greater)', 'Portable']],
+    [17, ['Moonweave (Major)', 'Portable']], [18, ['Moonweave (Major)', 'Portable', 'Sunweave (Major)', 'Fortification (Greater)']],
+  ] as const) {
+    const character = { ...c, level }
+    expect(ownedArmors(character, [])[0].runes).toEqual(runes)
+    const entry = armorEntry(character, [], suit)
+    expect(entry?.data.bulk).toBe((suit === 'Power Suit' ? 2 : 1) + Number(level >= 18))
+    expect(entry?.data.strength).toBe((suit === 'Power Suit' ? 3 : 0) + Number(level >= 18))
+  }
+  const withCapacity: Character = { ...c, level: 15, inventorArmorModifications: { revolutionary: 'Rune Capacity' } }
+  expect(ownedArmors(withCapacity, [])[0].runes).toEqual(['Moonweave (Greater)', 'Portable', 'Sunweave (Greater)'])
+  const withoutRule = getSettings().inventorArmorScaling
+  try {
+    updateSettings({ inventorArmorScaling: false })
+    expect(ownedArmors({ ...c, level: 20 }, [])[0].runes).toEqual([])
+  } finally { updateSettings({ inventorArmorScaling: withoutRule }) }
+})
+
+it('formats Self-Sealing consistently for imported and saved runes', () => {
+  expect(runeName('Self-sealing')).toBe('Self-Sealing')
+  const c: Character = { ...base, level: 1, armors: [{ id: INVENTOR_ARMOR_ID, name: 'Power Suit',
+    worn: true, potency: 1, resilient: 0, runes: ['Self-sealing'] }] }
+  expect(renderToStaticMarkup(<ArmorList c={c} entries={[]} save={() => {}} />)).toContain('>Self-Sealing</button>')
 })

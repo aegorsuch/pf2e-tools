@@ -40,7 +40,7 @@ import { mechanicClassDC } from './mechanicRules'
 import { boostingTheBasics } from './mechanicMods'
 import { warmaskSource, warmaskItemBonus } from './warmask'
 import { complexSimplicityTraits, hasWeaponRuneCapacity, weaponModificationDescription, weaponModificationLabel, weaponModificationOptions, weaponModificationSlots, type WeaponModificationSlot } from './inventorWeapon'
-import { armorModifications, armorModificationOptions, armorModificationSlots, type ArmorModificationSlot } from './inventorArmor'
+import { armorModificationDescription, armorModifications, armorModificationOptions, armorModificationSlots, type ArmorModificationSlot } from './inventorArmor'
 import { turretName, turretWeapon } from './mechanicTurret'
 import { weaponBoostChange, weaponBoostDamage } from './weaponBoost'
 import { clearItemGlitching, enduringGrenadeMods, enduringWeaponMods, setEnduringMod } from './mechanicEnduring'
@@ -67,12 +67,13 @@ const DERMAL_GRADES: { name: HardlightGrade; level: number; hardness: number }[]
   { name: 'Paragon', level: 19, hardness: 35 },
 ]
 type DamagePart = { source: string; note?: string; value: string }
-// Persistent damage of one type is a single instance, so its dice and flat parts are shown as one total.
+// Tearing and other persistent bleed sources are separate instances.
 const mergePersistentDamage = (parts: DamagePart[]) => {
   const merged: DamagePart[] = []
   for (const part of parts) {
     const match = /^(.+?) (persistent [a-z]+)$/i.exec(part.value)
-    const index = match ? merged.findIndex(other => other.value.toLowerCase().endsWith(` ${match[2].toLowerCase()}`)) : -1
+    const index = match && part.source !== 'Tearing' ? merged.findIndex(other =>
+      other.source !== 'Tearing' && other.value.toLowerCase().endsWith(` ${match[2].toLowerCase()}`)) : -1
     if (!match || index < 0) { merged.push(part); continue }
     const other = merged[index]
     const base = other.value.slice(0, -match[2].length - 1)
@@ -896,7 +897,8 @@ function Runes({ runes, options, entries, limit, freeRunes = [], onChange, sourc
   source?: string
 }) {
   const sortedRunes = [...runes].sort((a, b) => a.localeCompare(b))
-  const shownName = (rune: string) => level === undefined ? rune : upgradeRune(entries, kind, rune, level)
+  const shownName = (rune: string) => (level === undefined ? rune : upgradeRune(entries, kind, rune, level))
+    .replace(/\bself-sealing\b/gi, 'Self-Sealing')
   const choices = lowestRuneGrades(entries, kind, options)
   const hasFamily = (name: string) => runes.some(rune => runeBaseName(rune) === runeBaseName(name))
   const entryFor = (name: string) => propertyRuneEntries(entries).get(runeName(name).split(':')[0])
@@ -2189,6 +2191,14 @@ export function TurretWeapon({ c, entries, save, displayOnly }: SectionProps & {
   </div>
 }
 
+function sortModificationSlots<T>(slots: T[], choice: (slot: T) => string | undefined) {
+  return [...slots].sort((a, b) => {
+    const first = choice(a)
+    const second = choice(b)
+    return first && second ? first.localeCompare(second) : first ? -1 : second ? 1 : 0
+  })
+}
+
 function WeaponModifications({ c, weapon, entry, entries, weaponForms = [], save }: {
   c: Character
   weapon: OwnedWeapon
@@ -2214,7 +2224,7 @@ function WeaponModifications({ c, weapon, entry, entries, weaponForms = [], save
     return name ? optionsForSlot(slot).filter(option => option.name === name) : []
   })
   return <div className="col">
-    {slots.map(slot => {
+    {sortModificationSlots(slots, slot => settings[slot]).map(slot => {
       const options = optionsForSlot(slot)
       const choice = settings[slot] ?? ''
       return <div key={slot} className="row">
@@ -2335,7 +2345,7 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
     ...(c.armors ?? []).filter(armor => isGrantedArmor(armor.id) && !armors.some(current => current.id === armor.id)),
     ...next.map(armor => {
       const saved = c.armors?.find(saved => saved.id === armor.id)
-      const automaticRunes = armor.id === ARMIGER_ARMOR_ID
+      const automaticRunes = armor.id === ARMIGER_ARMOR_ID || armor.id === INVENTOR_ARMOR_ID
         ? automaticArmorPropertyRunes(armorEntry(c, entries, armor.name, armor.id)) : []
       const isAutomaticFamily = (rune: string) => automaticRunes.some(automatic => runeBaseName(automatic) === runeBaseName(rune))
       const isInheritorFamily = (rune: string) => scalingBastionRuneFamilies(armor.name).some(family => family === runeBaseName(rune))
@@ -2343,6 +2353,10 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
       const visibleOtherRunes = armors.find(current => current.id === armor.id)?.runes.filter(rune => !isInheritorFamily(rune)) ?? []
       const runes = armor.id === BONY_PLATES_ID
         ? saved?.runes ?? []
+        : armor.id === INVENTOR_ARMOR_ID && getSettings().inventorArmorScaling
+        ? [...armor.runes.filter(rune => !isAutomaticFamily(rune)),
+          ...savedOtherRunes.filter(isAutomaticFamily),
+          ...savedOtherRunes.filter(rune => !isAutomaticFamily(rune)).slice(visibleOtherRunes.filter(rune => !isAutomaticFamily(rune)).length)]
         : armor.id === ARMIGER_ARMOR_ID
           ? [...armor.runes.filter(rune => !isAutomaticFamily(rune)), ...(saved?.runes.filter(isAutomaticFamily) ?? [])]
           : scalingBastionRuneFamilies(armor.name).length > 0
@@ -2355,6 +2369,8 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
           : armor.runes
       return { ...armor, ...(saved && !isGrantedArmor(armor.id)
         && armorEntry(c, entries, saved.name, saved.id)?.systems.includes('sf2e') ? { name: saved.name } : {}),
+        ...(armor.id === INVENTOR_ARMOR_ID && getSettings().inventorArmorScaling && c.level >= 18
+          ? { material: saved?.material } : {}),
         ...(saved && armorEntry(c, entries, saved.name, saved.id)?.data.named_armor
           && armorEntry(c, entries, saved.name, saved.id)?.data.automatic_fundamentals === true
           ? { potency: saved.potency, resilient: saved.resilient, material: saved.material } : {}),
@@ -2474,7 +2490,8 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
           <article key={a.id} className="gear-card">
             <header className="row">
               <strong><EntryDescription name={displayName} entry={displayEntryWithUnit}
-                buttonSuffix={investedArmor(c, entries, a) ? ' (Invested)' : undefined} className="equipment-name" /></strong>
+                buttonSuffix={a.id === INVENTOR_ARMOR_ID ? ' (Innovation, Invested)'
+                  : investedArmor(c, entries, a) ? ' (Invested)' : undefined} className="equipment-name" /></strong>
               <label><input type="checkbox" aria-label={`Worn ${labelName}`} checked={a.worn} disabled={wornLocked}
                 title={body ? 'Attached to character' : wornLocked ? 'Cannot wear armor over attached body armor' : undefined}
                 onChange={(e) => {
@@ -2490,7 +2507,7 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
               {[...INVENTOR_SUITS].sort((a, b) => a.localeCompare(b)).map(name => <option key={name}>{name}</option>)}
             </SearchableSelect>}
             {a.id === INVENTOR_ARMOR_ID && <ArmorModifications c={c} entries={entries} save={save} />}
-            {displayEntryWithUnit?.description && !entry?.data.named_armor && <small>{displayEntryWithUnit.description}</small>}
+            {a.id !== INVENTOR_ARMOR_ID && displayEntryWithUnit?.description && !entry?.data.named_armor && <small>{displayEntryWithUnit.description}</small>}
             <NamedArmorAbilities entry={displayEntryWithUnit} inlineSummary activations={activations}
               damageRolls={['Rebounding Breastplate', 'Rebounding Full Plate', 'Rebounding Bastion Plate'].includes(a.name) ? {
                 'Kinetic Pulse': { name: 'Kinetic Pulse', damage: { label: 'Damage', dice: 12, sides: 6, type: 'force' },
@@ -2569,9 +2586,11 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
                 : entry?.data.named_armor_material ? <span>Material: {String(entry.data.named_armor_material)}</span>
                 : a.material === 'Orichalcum' && (body || !!entry?.data.fixed_material || isWoodArmor(entries, a)) ? null
                 : a.material ? <div className="gear-runes"><span>Material</span>
-                <Material name={a.material} entries={entries} equipment="Armor" source={body ? 'Attached to character'
+                <Material name={a.material} entries={entries} equipment="Armor" source={a.id === INVENTOR_ARMOR_ID && getSettings().inventorArmorScaling && c.level >= 18 ? 'Armor innovation'
+                  : body ? 'Attached to character'
                   : typeof entry?.data.granted_by === 'string' ? entry.data.granted_by : 'Locked by Wood armor group'}
-                  onRemove={body || !!entry?.data.fixed_material || isWoodArmor(entries, a) ? undefined : () =>
+                  onRemove={body || !!entry?.data.fixed_material || isWoodArmor(entries, a)
+                    || a.id === INVENTOR_ARMOR_ID && getSettings().inventorArmorScaling && c.level >= 18 ? undefined : () =>
                     update(a.id, { material: undefined, runes: a.runes.slice(0, runeLimit(a.potency, undefined)) })} />
               </div> : body || sf2eArmor ? null : <span>Material{' '}
                 <SearchableSelect aria-label="Armor material" value="" onChange={(e) => {
@@ -2615,17 +2634,17 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
                 onChange={(resilient) => update(a.id, { resilient })} />}
             </div>
             {runesAllowed ? <><Runes kind="Armor" level={c.level} runes={bonyPlates ? [] : a.runes.filter(rune => !fixedRunes.includes(rune)
-              && (a.id !== ARMIGER_ARMOR_ID || !automaticRunes.some(fixed => runeBaseName(fixed) === runeBaseName(rune)))
+              && (a.id !== ARMIGER_ARMOR_ID && a.id !== INVENTOR_ARMOR_ID || !automaticRunes.some(fixed => runeBaseName(fixed) === runeBaseName(rune)))
               && !scalingBastionRuneFamilies(a.name).some(family => family === runeBaseName(rune)))} entries={entries}
               freeRunes={[...(named?.runes.map(name => ({ name, source: `Built into ${a.name}` })) ?? []),
                 ...automaticRunes.map(name => ({ name, source: bonyPlates ? 'Granted by Bony Plates'
-                  : `Granted by ${String(entry?.data.granted_by ?? a.name)}`, slotFree: !scalingBastionRuneFamilies(a.name).length }))]}
+                  : `Granted by ${String(entry?.data.granted_by ?? a.name)}`, slotFree: a.id !== INVENTOR_ARMOR_ID && !scalingBastionRuneFamilies(a.name).length }))]}
               options={bonyPlates ? [] : propertyRunes(entries, 'Armor').filter(rune => !fixedRunes.includes(rune.name)
-                && (a.id !== ARMIGER_ARMOR_ID || !automaticRunes.some(fixed => runeBaseName(fixed) === runeBaseName(rune.name)))
+                && (a.id !== ARMIGER_ARMOR_ID && a.id !== INVENTOR_ARMOR_ID || !automaticRunes.some(fixed => runeBaseName(fixed) === runeBaseName(rune.name)))
                 && !scalingBastionRuneFamilies(a.name).some(family => family === runeBaseName(rune.name))
                 && (a.id !== BONY_PLATES_ID || !BONY_PLATE_RUNE_FAMILIES.some(base => base === runeBaseName(rune.name))))}
               limit={bonyPlates ? 0 : Math.max(0, runeLimit(runePotency, a.material) - (named?.runes.length ?? 0)
-                - (scalingBastionRuneFamilies(a.name).length ? automaticRunes.length : 0))}
+                - (scalingBastionRuneFamilies(a.name).length || a.id === INVENTOR_ARMOR_ID ? automaticRunes.length : 0))}
               onChange={bonyPlates ? undefined : (runes) => update(a.id, { runes: [...(named?.runes ?? []), ...runes] })} /></>
               : !sf2eArmor && <small>Armor runes cannot be etched onto this shell.</small>}
             {!granted && <button type="button" className="spell-remove" aria-label={`Remove ${labelName}`} title="Remove"
@@ -2730,7 +2749,7 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
   )
 }
 
-function ArmorModifications({ c, save }: SectionProps) {
+function ArmorModifications({ c, entries, save }: SectionProps) {
   const slots = armorModificationSlots(c)
   const settings = c.inventorArmorModifications ?? {}
   const selected = armorModifications(c)
@@ -2748,19 +2767,24 @@ function ArmorModifications({ c, save }: SectionProps) {
     initial: 'Initial', breakthrough: 'Breakthrough', revolutionary: 'Revolutionary', manifold: 'Manifold', basic: 'Basic',
   }
   return <div className="col">
-    {slots.map(slot => {
+    {sortModificationSlots(slots, slot => settings[slot]).map(slot => {
       const options = armorModificationOptions(c, slot)
       const choice = settings[slot] ?? ''
-      return <label key={slot}>{labels[slot]} modification{' '}
-        <select aria-label={`${labels[slot]} armor modification`} value={choice} onChange={event => {
-          if (event.target.value && !options.some(mod => mod.name === event.target.value)) return
-          set({ [slot]: event.target.value || undefined })
-        }}>
-          <option value="">Choose modification</option>
-          {choice && !options.some(mod => mod.name === choice) && <option value={choice} disabled>{choice} (unavailable)</option>}
+      return <div key={slot} className="row">
+        {choice ? <>
+          <EntryDescription name={choice} entry={armorModificationDescription(choice, entries)} className="feat-name"
+            buttonSuffix={options.some(option => option.name === choice) ? undefined : ' (unavailable)'} deferDetails />
+          <button type="button" className="searchable-select-clear" aria-label={`Clear ${labels[slot]} armor modification`}
+            title="Clear selection" onClick={() => confirmRemoval(`${choice} armor modification`, () => set({ [slot]: undefined }))}>×</button>
+        </> : <SearchableSelect aria-label={`${labels[slot]} armor modification`} value="" alwaysSearchable
+          onChange={event => {
+            if (!options.some(option => option.name === event.target.value)) return
+            set({ [slot]: event.target.value })
+          }}>
+          <option value="" disabled>Choose modification</option>
           {[...options].sort((a, b) => a.name.localeCompare(b.name)).map(mod => <option key={mod.name}>{mod.name}</option>)}
-        </select>
-      </label>
+        </SearchableSelect>}
+      </div>
     })}
     {has('Enhanced Resistance') && target('Enhanced resistance', 'enhanced', initialResistance)}
     {has('Incredible Resistance') && target('Incredible resistance', 'incredible', physicalResistance)}
@@ -2768,7 +2792,6 @@ function ArmorModifications({ c, save }: SectionProps) {
       onChange={event => set({ voidHealing: event.target.checked })} /> Void healing</label>}
     {c.className === 'Inventor' && <label><input type="checkbox" checked={!!settings.overdrive}
       onChange={event => set({ overdrive: event.target.checked })} /> Overdrive active</label>}
-    {selected.filter(mod => mod.note).map(mod => <small key={mod.name}><b>{mod.name}:</b> {mod.note}</small>)}
   </div>
 }
 

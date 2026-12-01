@@ -2812,8 +2812,12 @@ it('allows a fifth Orichalcum rune with Inventor Rune Capacity modification on w
     }],
     inventorArmorModifications: { revolutionary: 'Rune Capacity' },
   }
-  expect(renderToStaticMarkup(<ArmorList c={armorCharacter} entries={[]} save={() => {}} />))
-    .toContain('aria-label="Add property rune"')
+  const previous = getSettings().inventorArmorScaling
+  try {
+    updateSettings({ inventorArmorScaling: false })
+    expect(renderToStaticMarkup(<ArmorList c={armorCharacter} entries={[]} save={() => {}} />))
+      .toContain('aria-label="Add property rune"')
+  } finally { updateSettings({ inventorArmorScaling: previous }) }
 })
 
 it('offers one Grisantian Hide choice and automatically displays its level-appropriate grade', () => {

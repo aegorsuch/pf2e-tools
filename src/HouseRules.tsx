@@ -18,6 +18,8 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
   { key: 'higherBloodRageBleed', label: 'Blood Rage: Higher Spell Bleed',
     description: 'When Blood Rage and a spell both cause persistent bleed, use the higher rolled amount each turn.' },
   { key: 'gauntletHandwrapRunes', label: 'Gauntlets Inherit Handwrap Property Runes' },
+  { key: 'inventorArmorScaling', label: 'Inventor Armor Innovation Automatic Enhancements',
+    description: 'Power Suits and Subterfuge Suits gain Moonweave, Portable, Sunweave, and Fortification as levels and rune capacity permit, and become orichalcum at level 18.' },
   { key: 'earthbreakerScaling', label: 'Earthbreaker Automatic Enhancements',
     description: 'Earthbreakers gain Crushing, Grievous, Impactful, and Shockwave as levels and rune capacity permit, and become orichalcum at level 18.' },
   { key: 'combinationWeaponScaling', label: 'Multipistol and Hammer Gun Automatic Enhancements',

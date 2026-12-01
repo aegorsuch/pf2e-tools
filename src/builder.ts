@@ -9644,7 +9644,26 @@ export function armorEntry(c: Character, entries: ContentEntry[], name: string, 
   const entry = characterArmorGrants(c, entries).find(entry => entry.name === resolvedName && (!armorId || entry.id === armorId))
     ?? byName(entries, 'armor', resolvedName)
     ?? namedArmorEntries(entries).find(entry => entry.name === resolvedName)
-  return scaleInheritorPlate(scaleAncestralEmbrace(entry, c.level), c.level)
+  const scaled = scaleInheritorPlate(scaleAncestralEmbrace(entry, c.level), c.level)
+  if (scaled?.id !== INVENTOR_ARMOR_ID || !getSettings().inventorArmorScaling) return scaled
+  const runes = inventorArmorRunes(c)
+  const fortification = runes.some(rune => runeBaseName(rune) === 'Fortification')
+  return { ...scaled, data: { ...scaled.data, automatic_property_runes: runes.join(';'),
+    ...(fortification ? { bulk: num(scaled.data.bulk) + 1, strength: num(scaled.data.strength) + 1 } : {}) } }
+}
+
+export function inventorArmorRunes(c: Character) {
+  if (!getSettings().inventorArmorScaling) return []
+  const saved = c.armors?.find(armor => armor.id === INVENTOR_ARMOR_ID)
+  const potency = Math.max(saved?.potency ?? 0, automaticArmorFundamentals(c.level).potency)
+  const material = c.level >= 18 ? 'Orichalcum' : saved?.material
+  const capacity = maxPropertyRunes(potency, material, armorModifications(c).some(mod => mod.name === 'Rune Capacity'))
+  return [
+    ...(c.level >= 5 ? [c.level >= 17 ? 'Moonweave (Major)' : c.level >= 13 ? 'Moonweave (Greater)' : 'Moonweave'] : []),
+    ...(c.level >= 9 ? ['Portable'] : []),
+    ...(c.level >= 7 ? [c.level >= 18 ? 'Sunweave (Major)' : c.level >= 11 ? 'Sunweave (Greater)' : 'Sunweave'] : []),
+    ...(c.level >= 12 ? [c.level >= 18 ? 'Fortification (Greater)' : 'Fortification'] : []),
+  ].slice(0, capacity)
 }
 
 function characterArmorGrants(c: Character, entries: ContentEntry[]) {
@@ -9764,17 +9783,23 @@ function effectiveArmorBase(c: Character, entries: ContentEntry[], armor: OwnedA
   const grant = characterArmorGrants(c, entries).find(entry => entry.id === armor.id)
   if (grant) {
     const automatic = automaticArmorFundamentals(c.level, grant)
-    const automaticRunes = automaticArmorPropertyRunes(grant)
+    const automaticRunes = automaticArmorPropertyRunes(source ?? grant)
     const runesAllowed = grant.data.runes_allowed !== false
     const fundamentalsAllowed = runesAllowed && !grant.systems.includes('sf2e')
-    return { ...armor, name: grant.name, material: grant.data.fixed_material === 'Duskwood'
+    const inventorScaling = grant.id === INVENTOR_ARMOR_ID && getSettings().inventorArmorScaling
+    const material = inventorScaling && c.level >= 18
+      ? 'Orichalcum' : grant.data.fixed_material === 'Duskwood'
       ? scaledMaterial('Duskwood', c.level, 'Armor') : grant.data.fixed_material === 'Orichalcum' ? 'Orichalcum' : grant.data.attached ? undefined
-      : scaledMaterial(armor.material, c.level, 'Armor'),
-      potency: fundamentalsAllowed ? Math.max(armor.potency, automatic.potency) : 0,
+      : scaledMaterial(armor.material, c.level, 'Armor')
+    const potency = fundamentalsAllowed ? Math.max(armor.potency, automatic.potency) : 0
+    const otherRunes = armor.runes.filter(rune => grant.id === BONY_PLATES_ID
+      ? !BONY_PLATE_RUNE_FAMILIES.some(base => base === runeBaseName(rune))
+      : !automaticRunes.some(automaticRune => runeBaseName(automaticRune) === runeBaseName(rune)))
+    return { ...armor, name: grant.name, material,
+      potency,
       resilient: fundamentalsAllowed ? Math.max(armor.resilient, automatic.resilient) : 0,
-      runes: runesAllowed ? [...armor.runes.filter(rune => grant.id === BONY_PLATES_ID
-        ? !BONY_PLATE_RUNE_FAMILIES.some(base => base === runeBaseName(rune))
-        : !automaticRunes.some(automaticRune => runeBaseName(automaticRune) === runeBaseName(rune))), ...automaticRunes] : [] }
+      runes: runesAllowed ? [...(inventorScaling ? otherRunes.slice(0, Math.max(0,
+        maxPropertyRunes(potency, material, armorModifications(c).some(mod => mod.name === 'Rune Capacity')) - automaticRunes.length)) : otherRunes), ...automaticRunes] : [] }
   }
   const material = scaledMaterial(isWoodArmor(entries, armor) ? 'Duskwood' : armor.material, c.level, 'Armor')
   const namedEntry = armorEntry(c, entries, armor.name, armor.id)
@@ -9834,6 +9859,7 @@ const ENERGY_TYPES = ['Acid', 'Cold', 'Electricity', 'Fire']
 // Energy-Resistant needs a damage type chosen when crafted, so each type gets its own option.
 // AoN names graded runes "Greater Moonweave"; show them as "Moonweave (Greater)"
 export const runeName = (name: string) => name.replace(/^(Lesser|Greater|Major|True)\s+(.+)$/, '$2 ($1)')
+  .replace(/\bself-sealing\b/gi, 'Self-Sealing')
 const runeContentCache = new WeakMap<ContentEntry[], {
   items: Map<string, ContentEntry>; weapons: Map<string, ContentEntry>
 }>()
@@ -11514,6 +11540,8 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     rageDamage,
     areaAttacks,
     additionalDamage: [...supportDamage,
+      ...(c.systems.includes('pf2e') && traits.includes('tearing')
+        ? [{ source: 'Tearing', value: `${w.striking >= 2 ? 2 : 1} persistent bleed`, note: '' }] : []),
       ...(c.systems.includes('pf2e') && weaponCategory(entry) === 'Unarmed'
         && activeFeatsNamed(c, 'Coating of Slime').length
         ? [{ source: 'Coating of Slime', value: '1d4 persistent acid',
