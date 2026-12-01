@@ -639,7 +639,7 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
       "You've received the basic training developed for all Magewatch recruits. You become an expert in Arcana and gain the Arcane Sense and Quick Identification skill feats.",
       { class: 'Gunslinger, Investigator, Ranger', prerequisite: 'Trained in Arcana' }),
     homebrewFeat('thunder-and-fang', 'Thunder and Fang', 9, ['Human'],
-      'While wielding an earthbreaker in one hand and a klar in the other, your klar is always raised. Your Strikes with its integrated weapon use the multiple attack penalty for an agile weapon.',
+      'While wielding an earthbreaker in one hand and a klar in the other, your klar is always raised and its integrated weapon gains the agile trait. If you are a barbarian, the weapon does not gain agile while you are raging.',
       { prerequisite: 'Shoanti ethnicity; Strength +2' }),
     ...(strongArm ? [{ ...strongArm, id: 'homebrew:strong-arm-ranger-barbarian', source: 'homebrew' as const,
       traits: [...strongArm.traits.filter(trait => trait !== 'Rogue'), 'Ranger', 'Barbarian'],

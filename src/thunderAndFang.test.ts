@@ -32,13 +32,15 @@ it('requires Shoanti ethnicity and Strength, and only appears in an appropriate 
   expect(eligibleFeats(entries, character, { ...slot, level: 5 })).not.toContain(feat)
 })
 
-it('automatically raises an equipped klar and reduces its blade MAP only while wielding an earthbreaker one-handed', () => {
+it('raises a klar and grants its blade Agile only while wielding an earthbreaker one-handed', () => {
   const c: Character = { ...character, feats: [{ name: feat.name, sourceId: feat.id, type: 'Ancestry Feat', level: 9 }] }
   const blade = ownedWeapons(c, entries).find(weapon => weapon.name === 'Klar Blade')!
   expect(shieldAttachmentOptions(shield)).toEqual([])
   expect(shieldRaised(c)).toBe(true)
   expect(weaponAttack(c, entries, blade).multipleAttackPenalties).toEqual([0, -4, -8])
-  expect(weaponAttack(c, entries, blade).traits).not.toContain('Agile')
+  expect(weaponAttack(c, entries, blade).traits).toContain('Agile')
+  expect(weaponAttack({ ...c, feats: [] }, entries, blade).traits).not.toContain('Agile')
+  expect(weaponAttack({ ...c, feats: [] }, entries, blade).multipleAttackPenalties).toEqual([0, -5, -10])
   for (const other of [
     { ...c, weapons: [{ ...hammer, stowed: true }] },
     { ...c, weapons: [{ ...hammer, handsHeld: 2 as const }] },
@@ -49,6 +51,17 @@ it('automatically raises an equipped klar and reduces its blade MAP only while w
     { ...c, level: 8 },
   ]) expect(shieldRaised(other)).toBe(false)
   expect(weaponAttack({ ...c, weapons: [{ ...hammer, stowed: true }] }, entries, blade).multipleAttackPenalties).toEqual([0, -5, -10])
+  const barbarian = { ...c, className: 'Barbarian', raging: false }
+  expect(weaponAttack(barbarian, entries, blade).traits).toContain('Agile')
+  const raging = { ...barbarian, raging: true }
+  const ragingAttack = weaponAttack(raging, entries, blade)
+  expect(shieldRaised(raging)).toBe(true)
+  expect(ragingAttack.traits).not.toContain('Agile')
+  expect(ragingAttack.multipleAttackPenalties).toEqual([0, -5, -10])
+  expect(ragingAttack.rageDamage).toBe(2)
+  expect(weaponAttack({ ...c, raging: true }, entries, blade).traits).toContain('Agile')
+  const graceful = { ...c, feats: [...c.feats, { name: 'Agile Grace', type: 'Class Feat', level: 8 }] }
+  expect(weaponAttack(graceful, entries, blade).multipleAttackPenalties).toEqual([0, -3, -6])
 })
 
 it('scales earthbreaker runes within capacity and becomes orichalcum at level 18', ({ onTestFinished }) => {

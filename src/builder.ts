@@ -10874,6 +10874,9 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
         && weaponCategory(entry) === 'Unarmed' && !isRanged(entry) ? ['Razing'] : []),
       ...(gauntlet ? inheritedGauntletTraits(c, entries).filter(trait => trait.toLowerCase() !== 'finesse') : []),
       ...(shield?.attachedWeapon && isBucklerShield(shield.name) ? ['Finesse'] : []),
+      ...(w.name === KLAR_BLADE.name && thunderAndFangActive(c)
+        && shieldAttachmentSource(c, w)?.id === equippedShield(c)?.id
+        && !(c.className === 'Barbarian' && c.raging) ? ['Agile'] : []),
       ...(/\bgauntlets?\b/i.test(entry.name) && c.feats.some(feat => /^Iron Fists?$/i.test(feat.name)
         && featTakenLevel(feat) <= c.level) ? ['Shove'] : []),
       ...(hydraulicFist ? ['Boost d4', 'Tech'] : []),
@@ -11032,12 +11035,10 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     && (traits.includes('agile') || traits.includes('finesse'))
   const agile = traits.includes('agile')
   const agileGrace = agile && activeFeatsNamed(c, 'Agile Grace').length > 0
-  const thunderAndFang = thunderAndFangActive(c) && w.name === KLAR_BLADE.name
-    && shieldAttachmentSource(c, w)?.id === equippedShield(c)?.id
-  const mapStep = agileGrace ? 3 : agile || thunderAndFang ? 4 : 5
+  const mapStep = agileGrace ? 3 : agile ? 4 : 5
   const flurry = c.className === 'Ranger' && (selectedSubclass(c, entries)?.replace(/ Edge$/, '') === 'Flurry'
     || activeFeatsNamed(c, 'Manifold Edge').some(feat => feat.choice === 'Flurry'))
-  const flurryStep = (c.level >= 17 && rank >= 3 ? 2 : 3) - Number(agile || thunderAndFang)
+  const flurryStep = (c.level >= 17 && rank >= 3 ? 2 : 3) - Number(agile)
   const prof = rank === 0 && martialExperience ? c.level : proficiencyBonus(rank, c.level)
   const m = /(\d+)d(\d+)\s*([A-Za-z]+)?/.exec(String(entry?.data.damage ?? ''))
   const damageType = m?.[3]?.toLowerCase()
@@ -11378,7 +11379,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
           : 'Conditions (status)', value: -attackPenalty }] : []),
       ],
       notes: [
-        `Multiple attack penalty: 0/${signed(-mapStep)}/${signed(-2 * mapStep)}${agileGrace ? ' (Agile Grace)' : agile ? ' (Agile)' : thunderAndFang ? ' (Thunder and Fang)' : ''}.`,
+        `Multiple attack penalty: 0/${signed(-mapStep)}/${signed(-2 * mapStep)}${agileGrace ? ' (Agile Grace)' : agile ? ' (Agile)' : ''}.`,
         ...(w.id === solarianFlare.id && c.systems.includes('sf2e') && activeFeatsNamed(c, 'Homing Mote').length
           ? ['Homing Mote: ignore the target’s concealment and cover within the first range increment.'] : []),
         ...(c.systems.includes('sf2e') && c.className === 'Operative' && !formAttack
