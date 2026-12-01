@@ -9,7 +9,7 @@ import type { Character, ContentEntry } from './types'
 import { featTakenLevel, grantedWardenSpells, selectedFeatEntry, spellWardenLabel } from './featChoices'
 import { ActionIcon } from './ActionIcon'
 import { DamageRoll, SpellActions, SpellDamageRolls, spellActionRolls, spellDamage } from './SpellDamage'
-import { intensifiedElementDamage, junkomancerSpellOptions, junkomancerSpellSlots, RESIST_ENERGY_TYPES } from './builder'
+import { barbarianInstinct, intensifiedElementDamage, junkomancerSpellOptions, junkomancerSpellSlots, RESIST_ENERGY_TYPES } from './builder'
 import { companionAdvancementFor, companionStats, effectiveSpiritAspect } from './companions'
 import { classInnateTradition, dailyInnateUses, innateTraditionOptions, gnomeHeritageCantripOptions, gnomeHeritageTradition, grantedFeatSpells, investigatorEsotericaCantripOptions, mageAutomatonOptions, originalNephilimLineage, unresolvedFeatSpells, type limitedSpellUses } from './featSpells'
 import { fiendOptions, plantOptions, undeadOptions, type SummonedFiend } from './summonedFiends'
@@ -1215,8 +1215,14 @@ function spellSave(save: string, dc?: number, entry?: ContentEntry, attackBonus?
   return savingThrow === '—' || /^(?:AC|Armor Class)$/i.test(savingThrow) ? attack : `${attack}; ${savingThrow}`
 }
 
-function SpellItem({ c, name, nameControl, entry, note, onRemove, active, onToggle, activeLabel, activeActions, children, inlineControls, effectControls, effectRank, rank, saveDC, attackBonus, actionControls, spellcastingModifier }: {
+function bloodRageSpellDamage(c: Character, entries: ContentEntry[], entry?: ContentEntry) {
+  return entry && c.raging && barbarianInstinct(c, entries) === 'bloodrager' && spellResolution(entry).attack
+    ? c.level >= 15 ? 8 : c.level >= 7 ? 4 : 2 : 0
+}
+
+function SpellItem({ c, entries = [], name, nameControl, entry, note, onRemove, active, onToggle, activeLabel, activeActions, children, inlineControls, effectControls, effectRank, rank, saveDC, attackBonus, actionControls, spellcastingModifier }: {
   c: Character
+  entries?: ContentEntry[]
   name: string; entry?: ContentEntry; note?: ReactNode; onRemove?: () => void
   nameControl?: ReactNode
   active?: boolean; onToggle?: (active: boolean) => void
@@ -1252,7 +1258,8 @@ function SpellItem({ c, name, nameControl, entry, note, onRemove, active, onTogg
             'Shield', 'Bone Shield', 'False Vitality', 'Canopy Crawler', 'Enlarge Companion', 'Apex Companion', 'Protect Companion', 'Spirit of the Beast',
             'Summon Undead', 'Marvelous Mount'].includes(name)
             && !(name === 'Animal Form' && activeFeatsNamed(c, 'Ancestral Form').length)
-              && <SpellActions name={name} entry={entry} rank={rank} spellcastingModifier={spellcastingModifier} />)}{inlineControls}
+              && <SpellActions name={name} entry={entry} rank={rank} spellcastingModifier={spellcastingModifier}
+                damageBonus={bloodRageSpellDamage(c, entries, entry)} />)}{inlineControls}
           <PharasmaSpellBonus c={c} entry={entry} name={name} rank={rank} /></div>
         {name === 'Heal' && !!activeFeatsNamed(c, 'Guiding Heal').length && <SourceNote source="Guiding Heal"
           note="After using Guiding Heal, a one- or two-action heal grants its target +1 status to AC, saves, and attack rolls until the end of your next turn. Status bonuses do not stack." />}
@@ -1343,8 +1350,9 @@ function spellMetadataBase(entry?: ContentEntry, rank = entry?.level ?? 0, c?: C
   }
 }
 
-function InnateSpellRow({ c, grant, note, active, onToggle, activeLabel, inlineControls, effectControls, effectRank, actionControls, children, saveDC, attackBonus, spellcastingModifier }: {
+function InnateSpellRow({ c, entries, grant, note, active, onToggle, activeLabel, inlineControls, effectControls, effectRank, actionControls, children, saveDC, attackBonus, spellcastingModifier }: {
   c: Character
+  entries: ContentEntry[]
   grant: ReturnType<typeof grantedFeatSpells>[number]
   note?: ReactNode
   active?: boolean
@@ -1359,7 +1367,7 @@ function InnateSpellRow({ c, grant, note, active, onToggle, activeLabel, inlineC
   attackBonus?: number
   spellcastingModifier?: number
 }) {
-  return <SpellItem c={c} name={grant.entry.name} entry={grant.entry} rank={grant.rank} note={note}
+  return <SpellItem c={c} entries={entries} name={grant.entry.name} entry={grant.entry} rank={grant.rank} note={note}
     active={active} onToggle={onToggle} activeLabel={activeLabel} inlineControls={inlineControls} effectControls={effectControls} effectRank={effectRank} actionControls={actionControls} saveDC={saveDC} attackBonus={attackBonus} spellcastingModifier={spellcastingModifier}>
     {children}
   </SpellItem>
@@ -1518,7 +1526,7 @@ export function WitchwarperRepertoire({ c, entries, save }: SectionProps) {
                 : slot.entry.name === 'Pest Form'
                 ? <PestFormActions c={c} save={save} entry={slot.entry} rank={castRank} disabled={!slot.valid} />
                 : <SpellActions name={slot.entry.name} entry={slot.entry} rank={rank === 0 ? Math.ceil(c.level / 2) : castRank}
-                  spellcastingModifier={castingModifier} />)}
+                  spellcastingModifier={castingModifier} damageBonus={bloodRageSpellDamage(c, entries, slot.entry)} />)}
               {slot.entry && slot.valid && <PharasmaSpellBonus c={c} entry={slot.entry} name={slot.entry.name} rank={rank === 0 ? Math.ceil(c.level / 2) : castRank} />}
             </div>
             <span><small>Duration</small>{metadata.duration}</span>
@@ -1970,7 +1978,8 @@ export function AnimistApparitionSpells({ c, entries, save }: SectionProps) {
                     {rank > entry.level ? ` (+${rank - entry.level})` : ''}</option>)}
                 </SearchableSelect>}
               {selectedEntry && <SpellActions name={selectedEntry.name} entry={selectedEntry} rank={rank}
-                spellcastingModifier={castAbility ? abilityMod(c.abilities[castAbility]) : undefined} />}
+                spellcastingModifier={castAbility ? abilityMod(c.abilities[castAbility]) : undefined}
+                damageBonus={bloodRageSpellDamage(c, entries, selectedEntry)} />}
               {spent && <small role="status">Spent</small>}
             </div>
             <span><small>Spell</small>{selectedEntry?.name ?? (selectedValue ? `${selectedValue} (unavailable)` : '—')}</span>
@@ -2288,6 +2297,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
   const controls = (name: string, rank = Math.ceil(c.level / 2), spellcastingModifier?: number, spell?: ContentEntry) => <>
     {!spellActionRolls(name, rank, spell ?? entries.find(entry => entry.kind === 'spell' && entry.name === name), spellcastingModifier).length
       && <SpellDamageRolls name={name} rank={rank} spellcastingModifier={spellcastingModifier}
+        damageBonus={bloodRageSpellDamage(c, entries, spell ?? entries.find(entry => entry.kind === 'spell' && entry.name === name))}
         energyType={typeof spell?.data.dragon_breath_energy === 'string' ? spell.data.dragon_breath_energy : undefined} />}
   </>
   const effectControls = (name: string) => name === "Silver's Refrain" ? <SilverRefrainCounteract c={c} entries={entries} />
@@ -2361,6 +2371,20 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
   const selectedTradition = traditions.length === 1
     ? traditions[0]
     : traditions.includes(tradition) ? tradition : ''
+  const adaptedFeat = c.systems.includes('pf2e') ? activeFeatsNamed(c, 'Adapted Cantrip')[0] : undefined
+  const adaptedIndex = adaptedFeat ? c.feats.indexOf(adaptedFeat) : -1
+  const adaptedKnown = adaptedFeat && preventDuplicateSpells ? knownSpellNames(c, entries) : undefined
+  const adaptedOptions = adaptedFeat && selectedTradition ? classSpellEntries.filter(entry => {
+    const spellTraditions = String(entry.data.tradition ?? '').toLowerCase().split(/,\s*/).filter(Boolean)
+    return entry.traits.some(trait => trait.toLowerCase() === 'cantrip')
+      && !entry.traits.some(trait => trait.toLowerCase() === 'focus')
+      && spellTraditions.some(value => value !== selectedTradition.toLowerCase())
+      && !spellTraditions.includes(selectedTradition.toLowerCase())
+      && spellAccessGranted(c, entry)
+      && (!preventDuplicateSpells || !selectedGrantNames.has(entry.name.toLowerCase()))
+      && (entry.name === adaptedFeat.choice || !adaptedKnown?.has(entry.name.toLowerCase()))
+  }) : []
+  const adaptedEntry = adaptedOptions.find(entry => entry.name === adaptedFeat?.choice)
 
   const castAbility = casting?.ability ?? sc?.ability
   const mod = casting && castAbility ? abilityMod(c.abilities[castAbility]) + proficiencyBonus(casting.rank, c.level) - spellPenalty(castAbility) : 0
@@ -2500,7 +2524,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
     const ability = inheritsCasting ? casting.ability! : innateSpellAbility(c)
     const modifier = details?.spellcastingModifier ?? abilityMod(c.abilities[ability])
     const dc = details?.dc ?? 10 + modifier + proficiencyBonus(inheritsCasting ? Math.max(1, casting.rank) : 1, c.level) - spellPenalty(ability)
-    if (slot.entry) return <SpellItem c={c} key={slot.key} name={slot.entry.name} entry={slot.entry} rank={slot.rank}
+    if (slot.entry) return <SpellItem c={c} entries={entries} key={slot.key} name={slot.entry.name} entry={slot.entry} rank={slot.rank}
       nameControl={<SelectedSlotSpell name={slot.entry.name} entry={slot.entry} source={slot.label}
         onClear={() => slot.select('')} />}
       note={details?.note} spellcastingModifier={modifier} saveDC={dc} attackBonus={details?.attackBonus ?? dc - 10}
@@ -2592,7 +2616,9 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
     const addDailyPolymathSpell = dailyPolymathBookSpell
       && !listedAvailable.some(spell => spell.name === dailyPolymathBookSpell.name)
       && !forced.some(spell => spell.name === dailyPolymathBookSpell.name) ? [dailyPolymathBookSpell] : []
-    const baseAvailable = [...listedAvailable, ...forced, ...knownBardSpells, ...addDailyPolymathSpell]
+    const adapted = adaptedEntry ? [{ name: adaptedEntry.name, entryId: adaptedEntry.id,
+      rank: adaptedEntry.level, cantrip: true, forced: true }] : []
+    const baseAvailable = [...listedAvailable, ...forced, ...knownBardSpells, ...addDailyPolymathSpell, ...adapted]
     const availableClassSpells = baseAvailable.flatMap(spell => {
       const entry = spell.entryId ? spellIndex.byId.get(spell.entryId) : classSpellByName.get(spell.name.toLowerCase())
       if (classSystem && entry && !entry.systems.includes(classSystem)) return []
@@ -2637,7 +2663,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
     })
   }, [druidAvailable, witchAvailable, dirge, c, entries, warrior, preparedClass, selectedTradition, spellIndex,
     classSpellEntries, classSpellByName, classSystem, extraSlots, bard,
-    bloodrager, avengerCleric, programmedSpellEntries, selectedGrantNames, preventDuplicateSpells])
+    bloodrager, avengerCleric, programmedSpellEntries, selectedGrantNames, preventDuplicateSpells, adaptedEntry])
   const slotIncreaseNotesByRank = useMemo(() => spellSlotIncreaseNotes(c, entries), [c, entries])
   const allFocus = [...otherFocus.map(spell => ({ name: spell.name, entryId: undefined, index: -1 })),
     ...listedSpells.filter(spell => spell.group === 'Focus Spells')].sort((a, b) => a.name.localeCompare(b.name))
@@ -2654,7 +2680,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
         ? Number(spell.group.replace('Rank ', ''))
         : necromancer && !entry?.traits.some(trait => trait.toLowerCase() === 'cantrip')
         ? entry?.level ?? 1 : Math.ceil(c.level / 2)
-      return <SpellItem c={c} key={`${spell.name}-${spell.index}`} name={spell.name} entry={entry} rank={rank} saveDC={classSpellDC}
+      return <SpellItem c={c} entries={entries} key={`${spell.name}-${spell.index}`} name={spell.name} entry={entry} rank={rank} saveDC={classSpellDC}
          attackBonus={classSpellDC === undefined ? undefined : classSpellDC - 10}
          spellcastingModifier={castAbility ? abilityMod(c.abilities[castAbility]) : undefined}
         actionControls={spell.name === 'Summon Undead'
@@ -2804,7 +2830,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
   })
   const renderGrantRow = (grant: typeof special[number], onClear?: () => void, sharedCast?: ReactNode) => {
         const details = grantDetails(grant)
-        return <SpellItem c={c} key={`${grant.usageKey}:${grant.entry.name}`} name={grant.entry.name}
+        return <SpellItem c={c} entries={entries} key={`${grant.usageKey}:${grant.entry.name}`} name={grant.entry.name}
           entry={grant.entry} rank={grant.rank} note={details.note} saveDC={details.dc} attackBonus={details.attackBonus} spellcastingModifier={details.spellcastingModifier}
           nameControl={onClear ? <SelectedSlotSpell name={grant.entry.name} entry={grant.entry} source={grant.source} onClear={onClear} /> : undefined}
           actionControls={grant.entry.name === 'Summon Undead'
@@ -3025,6 +3051,39 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
               {magus && <> <SpellbookRankButton book="Magus" rank={rank} onOpen={rank => openSpellbook('Magus', rank)} /></>}
               {technomancer && <> <SpellbookRankButton book="Spell Database" rank={rank} onOpen={rank => openSpellbook('Technomancer', rank)} /></>}
               {witch && <> <SpellbookRankButton book="Witch" rank={rank} onOpen={rank => openSpellbook('Witch', rank)} /></>}</h5>
+            {cantrip && adaptedFeat && selectedTradition && <label>Adapted Cantrip{' '}
+              <SearchableSelect aria-label="Adapted Cantrip" value={adaptedFeat.choice ?? ''} alwaysSearchable
+                optionSpell={value => adaptedOptions.find(entry => entry.name === value)}
+                onChange={event => {
+                  const value = event.target.value
+                  const entry = adaptedOptions.find(option => option.name === value)
+                  if (value && !entry) return
+                  const previous = adaptedFeat.choice
+                  const prepared = { ...sc.prepared }
+                  for (const [key, spell] of Object.entries(prepared)) {
+                    if (previous && (spell === previous || spellIndex.byId.get(spell)?.name === previous)) delete prepared[key]
+                  }
+                  if (entry && !preparedClass) {
+                    const keys = Array.from({ length: count }, (_, index) => slotKeyForIndex(0, count, index))
+                      .filter(slot => !slot.extra).map(slot => slot.slotKey)
+                    const slot = keys.find(key => !prepared[key]) ?? keys[0]
+                    if (!slot) return
+                    prepared[slot] = entry.id
+                  }
+                  const update = () => save({ feats: c.feats.map((feat, index) => index === adaptedIndex
+                    ? { ...feat, choice: value || undefined } : feat), spellcasting: { ...sc, prepared } })
+                  const displaced = entry && !preparedClass && Object.entries(prepared)
+                    .find(([key, spell]) => spell === entry.id && sc.prepared?.[key]
+                      && sc.prepared[key] !== previous && spellIndex.byId.get(sc.prepared[key])?.name !== previous)
+                  if (displaced) confirmRemoval(`cantrip "${spellIndex.byId.get(sc.prepared![displaced[0]])?.name ?? sc.prepared![displaced[0]]}"`, update)
+                  else if (!value && previous) confirmRemoval(`spell "${previous}"`, update)
+                  else update()
+                }}>
+                <option value="">Choose cantrip</option>
+                {adaptedFeat.choice && !adaptedEntry && <option value={adaptedFeat.choice} disabled>{adaptedFeat.choice} (unavailable)</option>}
+                {[...new Set(adaptedOptions.map(entry => entry.name))].sort().map(name => <option key={name}>{name}</option>)}
+              </SearchableSelect>
+            </label>}
             <SpellColumns />
             <ul>{rows.map(row => {
               if (row.kind === 'choice') return renderChoiceSlot(row.slot)
@@ -3059,7 +3118,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
                     || !!entry && spellResolution(entry).attack)
                 })
               }
-              if (cantrip && preparedClass) {
+              if (cantrip && (preparedClass || !!adaptedEntry)) {
                 const activeKeys = new Set(Array.from({ length: count }, (_, i) => slotKeyForIndex(rank, count, i).slotKey))
                 const taken = new Set(Object.entries(sc.prepared ?? {})
                   .filter(([key, value]) => activeKeys.has(key) && key !== slotKey && value)
@@ -3204,7 +3263,8 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
                     : selectedEntry.name === 'Animal Feature' || selectedEntry.name === 'Untamed Shift' || selectedEntry.name === 'Dinosaur Form'
                     ? <SpellEffectActions c={c} entries={entries} save={save} entry={selectedEntry} name={selectedEntry.name} rank={rank} />
                     : <SpellActions name={selectedEntry.name} entry={selectedEntry} rank={cantrip ? Math.ceil(c.level / 2) : rank}
-                      spellcastingModifier={castAbility ? abilityMod(c.abilities[castAbility]) : undefined} />)}
+                      spellcastingModifier={castAbility ? abilityMod(c.abilities[castAbility]) : undefined}
+                      damageBonus={bloodRageSpellDamage(c, entries, selectedEntry)} />)}
                   {selectedEntry && valid && <PharasmaSpellBonus c={c} entry={selectedEntry} name={selectedEntry.name} rank={cantrip ? Math.ceil(c.level / 2) : rank} />}
                 </div>
                 <span><small>Duration</small>{metadata.duration}{metadata.durationNote
@@ -3300,7 +3360,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
             const grants = item.grants
             const grant = grants[0]
             const details = grantDetails(grant)
-            return <InnateSpellRow c={c} key={grant.usageKey} grant={grant} note={details.note} saveDC={details.dc} attackBonus={details.attackBonus} spellcastingModifier={details.spellcastingModifier}
+            return <InnateSpellRow c={c} entries={entries} key={grant.usageKey} grant={grant} note={details.note} saveDC={details.dc} attackBonus={details.attackBonus} spellcastingModifier={details.spellcastingModifier}
               actionControls={grant.source === 'Heroic Presence' ? <ActiveSpellActions name={grant.entry.name} entry={grant.entry} rank={grant.rank} actions="Single Action">
                 <ZealousConvictionToggle c={c} save={save} rank={grant.rank} />
                 <SourceNote source="Heroic Presence" note="A repugnant command immediately ends the effect on that target." /></ActiveSpellActions>
@@ -3370,7 +3430,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
                 : undefined
               const focusModifier = details?.spellcastingModifier ?? (!casting && beastmasterCasting ? abilityMod(c.abilities.wis)
                 : castAbility ? abilityMod(c.abilities[castAbility]) : undefined)
-              return <SpellItem c={c} key={s.name} entry={entry} name={s.name} rank={Math.ceil(c.level / 2)} inlineControls={inlineControls(s.name)} spellcastingModifier={focusModifier}
+              return <SpellItem c={c} entries={entries} key={s.name} entry={entry} name={s.name} rank={Math.ceil(c.level / 2)} inlineControls={inlineControls(s.name)} spellcastingModifier={focusModifier}
                 note={note} effectControls={effectControls(s.name)}
                 effectRank={activeRank(s.name)}
                 attackBonus={details ? details.attackBonus : !casting && beastmasterCasting
@@ -3411,7 +3471,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
           const messengerRing = /^Messenger's Ring(?: \(Greater\))?$/.test(spell.source.name)
           const note = !messengerRing && (!uses || !/(?:\bper day\b|^once per hour$|^twice per week$)/i.test(spell.frequency ?? '')) ? spell.frequency : undefined
           const detail = messengerRing ? undefined : spell.note
-          return <SpellItem c={c} key={`${spell.source.id}:${index}`}
+          return <SpellItem c={c} entries={entries} key={`${spell.source.id}:${index}`}
           name={spell.name} entry={spell.entry} rank={spell.rank}
           active={spell.name === 'Avatar' && isAncestralEmbrace(spell.source.name) ? !!c.activeSpells?.includes(ANCESTRAL_AVATAR) : undefined}
           onToggle={spell.name === 'Avatar' && isAncestralEmbrace(spell.source.name)
@@ -3438,7 +3498,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
             : spell.actions ? <ActionIcon actions={spell.actions}
             showOther={!/^10 minutes$/i.test(spell.actions.trim()) && !((spell.name === 'Creation'
               || messengerRing && spell.name === 'Animal Messenger') && /^1 minute$/i.test(spell.actions.trim()))} />
-            : <SpellActions name={spell.name} entry={spell.entry} rank={spell.rank}
+            : <SpellActions name={spell.name} entry={spell.entry} rank={spell.rank} damageBonus={bloodRageSpellDamage(c, entries, spell.entry)}
               spellcastingModifier={spell.usesSpellcasting && castAbility ? abilityMod(c.abilities[castAbility]) : undefined} />}
           note={spell.entry ? (detail && note ? `${detail}; ${note}` : detail ?? note) : <>{detail && `${detail}; `}{note && `${note}; `}
             <span role="status">Spell data unavailable. Sync Archives of Nethys content to load it.</span>

@@ -124,6 +124,12 @@ export const SHIELD_BASH: ContentEntry = {
   data: { weapon_category: 'Martial', weapon_group: 'Shield', weapon_type: 'Melee',
     damage: '1d4 bludgeoning', hands: 1, url: 'https://2e.aonprd.com/Weapons.aspx?ID=395' },
 }
+export const KLAR_BLADE: ContentEntry = {
+  ...SHIELD_BASH, id: 'supplemental:klar-blade', name: 'Klar Blade',
+  traits: ['Attached', 'Versatile P'],
+  description: 'The integrated blade of a klar.',
+  data: { ...SHIELD_BASH.data, damage: '1d6 slashing', url: 'https://2e.aonprd.com/Shields.aspx?ID=12' },
+}
 
 export const FIST: ContentEntry = {
   ...HAFT_STRIKER_WEAPON, id: 'supplemental:fist', name: 'Fist',
@@ -632,6 +638,9 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
     homebrewFeat('magewatch-initiate', 'Magewatch Initiate', 4, ['Gunslinger', 'Investigator', 'Ranger', 'Rare'],
       "You've received the basic training developed for all Magewatch recruits. You become an expert in Arcana and gain the Arcane Sense and Quick Identification skill feats.",
       { class: 'Gunslinger, Investigator, Ranger', prerequisite: 'Trained in Arcana' }),
+    homebrewFeat('thunder-and-fang', 'Thunder and Fang', 9, ['Human'],
+      'While wielding an earthbreaker in one hand and a klar in the other, your klar is always raised. Your Strikes with its integrated weapon use the multiple attack penalty for an agile weapon.',
+      { prerequisite: 'Shoanti ethnicity; Strength +2' }),
     ...(strongArm ? [{ ...strongArm, id: 'homebrew:strong-arm-ranger-barbarian', source: 'homebrew' as const,
       traits: [...strongArm.traits.filter(trait => trait !== 'Rogue'), 'Ranger', 'Barbarian'],
       data: { ...Object.fromEntries(Object.entries(strongArm.data).filter(([key]) => !['archetype', 'archetype_levels'].includes(key))), class: 'Ranger, Barbarian' },

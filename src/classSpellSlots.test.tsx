@@ -374,6 +374,26 @@ it('offers Bloodrager repertoire spells from the chosen tradition without manual
   expect(html).not.toContain('Spell slots:')
 })
 
+it('applies Bloodrager Rage only to spell attacks at each specialization tier', () => {
+  const attack: ContentEntry = { ...baseEntry('Gouging Claw'), kind: 'spell', traits: ['Cantrip', 'Attack'],
+    data: { tradition: 'Divine', actions: 'Two Actions' } }
+  const save: ContentEntry = { ...baseEntry('Frostbite'), kind: 'spell', traits: ['Cantrip'],
+    data: { tradition: 'Divine', actions: 'Two Actions', saving_throw: 'Fortitude' } }
+  const c: Character = { ...base, className: 'Barbarian', subclass: 'Bloodrager', level: 2, raging: true,
+    feats: [{ name: 'Bloodrager Dedication', type: 'Class Feat', level: 2, choice: 'Divine' }],
+    spellcasting: { ability: 'cha', tradition: 'Divine', rank: 1, slots: { 0: 2 },
+      prepared: { '0:0': attack.id, '0:1': save.id } } }
+  for (const [level, bonus] of [[2, 2], [7, 4], [15, 8]] as const) {
+    const html = renderToStaticMarkup(<SpellsSection c={{ ...c, level }} entries={[attack, save]} save={() => {}} />)
+    const dice = Math.ceil(level / 2) + 1
+    expect(html).toContain(`${dice}d6+${bonus} piercing or slashing`)
+    expect(html).toContain(`${dice}d4 cold`)
+    expect(html).not.toContain(`${dice}d4+${bonus} cold`)
+    expect(renderToStaticMarkup(<SpellsSection c={{ ...c, level, raging: false }} entries={[attack, save]} save={() => {}} />))
+      .not.toContain(`${dice}d6+${bonus} piercing or slashing`)
+  }
+})
+
 it('keeps Bloodrager casting slots independent from repertoire and requires an attack cantrip', () => {
   const c: Character = { ...base, className: 'Barbarian', subclass: 'Bloodrager', level: 18,
     feats: [

@@ -25,6 +25,19 @@ vi.mock('react', async importOriginal => {
 
 afterEach(() => vi.restoreAllMocks())
 
+it('adds Blood Rage to attack damage without changing later triggered damage', () => {
+  const attack: ContentEntry = { id: 'claw', name: 'Gouging Claw', systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 1, traits: ['Attack', 'Cantrip'], description: '',
+    data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+  const html = renderToStaticMarkup(<SpellActions name={attack.name} entry={attack} rank={1} damageBonus={4} />)
+  expect(html).toContain('2d6+4 piercing or slashing')
+  expect(html).toContain('Rage: 2 persistent bleed')
+  const rend = renderToStaticMarkup(<SpellActions name="Rend Magic" rank={3} damageBonus={4} />)
+  expect(rend).toContain('3d10+4 force')
+  expect(rend).toContain('1d10 force')
+  expect(rend).not.toContain('1d10+4 force')
+})
+
 it('rolls Chromatic Ray colors and heightened intense color without applying hit outcomes', () => {
   const random = vi.spyOn(Math, 'random')
   for (const [index, color, damage] of [[0, 'Red', 30], [1, 'Orange', 40], [2, 'Yellow', 50], [3, 'Green', 25]] as const) {

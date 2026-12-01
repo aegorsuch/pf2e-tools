@@ -22,7 +22,7 @@ import { RUNESMITH_RUNES } from './runesmithRunes'
 import { TENGU_BITE, TENGU_DOGFANG_BITE, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, ANIMAL_FEATURES, ARMOR_GAUNTLETS, ATTACHED_WEAPONS, CAIRN_FIST, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, DEVOURING_TENTACLE, CROWN_FANGS, FOREST_VINES, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, CLAN_PISTOL, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_GRADES, IRON_FIST, FIRST_WORLD_ARMAMENTS, FLESHWARP_LIVING_WEAPONS, AUTOMATON_CLAW, AUTOMATON_PINCER, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, ENERGY_BLAST, SKYFIRE_WING, ORC_TUSKS, OVERSIZED_THROW, PERSISTENT_SPELLS, SHIELD_BASH, SPARK_FIST, SUPPLEMENTAL_WEAPONS, UNTAMED_CLAWS, UNTAMED_JAWS } from './supplemental'
 import { warmaskSource, WARMASK_SOURCES } from './warmask'
 import { armorModifications, armorOverdriveActive, inventorArmorResistances } from './inventorArmor'
-import { isAncestralEmbrace, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isLibraryRobes, isNamedArmor, isScaleOfIgroonShield, isSlithermawBane, libraryRobesRank, makeNamedArmorEntries, makeNamedShieldEntry, namedArmorEnhancements, namedArmorRuneLimit, scaleAncestralEmbrace, scaleInheritorPlate, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS } from './namedArmor'
+import { isAncestralEmbrace, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isLibraryRobes, isNamedArmor, isScaleOfIgroonShield, isSlithermawBane, libraryRobesRank, makeNamedArmorEntries, makeNamedShieldEntry, namedArmorEnhancements, namedArmorRuneLimit, scaleAncestralEmbrace, scaleInheritorPlate, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR } from './namedArmor'
 import { hasWeaponRuneCapacity, weaponWithModifications } from './inventorWeapon'
 import { weaponWithMode } from './weaponModes'
 import { MAGIC_TRADITIONS, minorMagicSpells as baseMinorMagicSpells } from './minorMagic'
@@ -38,7 +38,7 @@ import { boostingTheBasics } from './mechanicMods'
 import { adoptedAncestryText, featDisplayName, isStanceFeat } from './featChoices'
 import { equipmentDisplayName, equipmentGroupName, isKillersBelt, killersBeltGrade } from './equipmentGroups'
 import { divineAttackDamage, hasDivineIntercession, TORAG_BOON_FEAT_SLOT } from './divineIntercessions'
-import { LAMASHTU_MUTATIONS } from './supplemental'
+import { KLAR_BLADE, LAMASHTU_MUTATIONS } from './supplemental'
 import { characterHeritages, characterSize, chosenOfLamashtuHeritages, elfAtavismOptions, isVersatileHeritage, wanderingHeartHeritages } from './heritages'
 import { hasArcaneThesis, selectedArcaneThesis, versatileThesisOptions, VERSATILE_THESIS_FEAT } from './arcaneTheses'
 import { fatalMethodGrants, selectedFatalMethod } from './fatalMethods'
@@ -836,8 +836,19 @@ export function shieldRaisedChange(c: Character, raised: boolean, entries?: Cont
 export const shieldParagonActive = (c: Character) => !!equippedShield(c) && activeFeatsNamed(c, 'Shield Paragon').length > 0
 export const shieldGuardStanceActive = (c: Character) => !!equippedShield(c) && c.activeStance === "Paragon's Guard"
   && activeFeatsNamed(c, "Paragon's Guard").length > 0
+export const isKlarShield = (name?: string) => !!name && /\bklar\b/i.test(name)
+export function thunderAndFangActive(c: Character) {
+  const shield = equippedShield(c)
+  if (!c.systems.includes('pf2e') || !shield || !isKlarShield(shield.name)
+    || !activeFeatsNamed(c, 'Thunder and Fang').length) return false
+  const { hp } = shieldStats(shield, c)
+  if (hp > 0 && shield.damage >= hp - Math.floor(hp / 2)) return false
+  return c.weapons ? c.weapons.some(weapon => /^earthbreaker$/i.test(weapon.name)
+    && !weapon.attachedTo && !weapon.stowed && !weapon.cheekStored && weapon.handsHeld !== 2)
+    : c.equipment.some(item => /^earthbreaker$/i.test(item.name) && item.qty > (item.cheekQty ?? 0))
+}
 export const shieldAlwaysRaisedSource = (c: Character) => shieldParagonActive(c) ? 'Shield Paragon'
-  : shieldGuardStanceActive(c) ? "Paragon's Guard" : undefined
+  : shieldGuardStanceActive(c) ? "Paragon's Guard" : thunderAndFangActive(c) ? 'Thunder and Fang' : undefined
 export const shieldRaised = (c: Character) => !!equippedShield(c) && (!!equippedShield(c)?.raised || !!shieldAlwaysRaisedSource(c))
 export const isFeatEffectActive = (c: Character, name: string) =>
   !!activeFeatsNamed(c, name).length && (!!c.activeFeatEffects?.includes(name)
@@ -9253,11 +9264,13 @@ export function canAttachWeapon(entries: ContentEntry[], weapon: OwnedWeapon) {
 }
 export const SHIELD_ATTACHED_WEAPONS = ['Shield Boss', 'Shield Pistol', 'Shield Spikes'] as const
 export function shieldAttachmentOptions(shield: Pick<OwnedShield, 'name'>) {
-  if (!shieldAllowsAttachments(shield)) return []
+  if (!shieldAllowsAttachments(shield) || isKlarShield(shield.name)) return []
   return SHIELD_ATTACHED_WEAPONS.filter(name => !isScaleOfIgroonShield(shield.name) || name !== 'Shield Pistol')
 }
 function shieldAttachedWeapon(shield: OwnedShield) {
   const weapon = shield.attachedWeapon
+  if (isKlarShield(shield.name)) return weapon?.name === KLAR_BLADE.name ? weapon
+    : { id: `shield-klar:${shield.id}`, name: KLAR_BLADE.name, potency: 0, striking: 0, runes: [] }
   return isScaleOfIgroonShield(shield.name) && weapon && !shieldAttachmentOptions(shield).some(name => name === weapon.name)
     ? undefined : weapon
 }
@@ -9325,6 +9338,7 @@ export function weaponEntry(entries: ContentEntry[], name: string, id?: string) 
 }
 
 function resolveWeaponEntry(entries: ContentEntry[], name: string, id?: string) {
+  if (name === KLAR_BLADE.name) return KLAR_BLADE
   name = name.replace(/\bLaser Focus Rifle$/, 'Focus Rifle').replace(/\bPlasma Sniper Rifle$/, 'Plasma Guide')
   if (id) id = id.replace('plasma-sniper-rifle', 'plasma-guide')
   if (id === solarianFlare.id || name === solarianFlare.name) return solarianFlare
@@ -10340,6 +10354,18 @@ export function explosiveDogslicerRunes(c: Character, weapon: OwnedWeapon) {
   ]
 }
 
+export function earthbreakerRunes(c: Character, weapon: OwnedWeapon) {
+  if (!c.systems.includes('pf2e') || !getSettings().earthbreakerScaling || !/^earthbreaker$/i.test(weapon.name)) return []
+  const potency = Math.max(weapon.potency, automaticWeaponFundamentals(c.level).potency)
+  const material = c.level >= 18 ? 'Orichalcum' : weapon.material
+  return [
+    ...(c.level >= 3 ? [c.level >= 9 ? 'Crushing (Greater)' : 'Crushing'] : []),
+    ...(c.level >= 9 ? ['Grievous'] : []),
+    ...(c.level >= 10 ? [c.level >= 17 ? 'Impactful (Greater)' : 'Impactful'] : []),
+    ...(c.level >= 13 ? ['Shockwave'] : []),
+  ].slice(0, maxPropertyRunes(potency, material))
+}
+
 const weaponGradeCache = new WeakMap<ContentEntry[], Map<string, ContentEntry[]>>()
 export function weaponGradeFamily(entry?: ContentEntry) {
   const family = entry?.data.weapon_grade_family ?? entry?.data.url
@@ -10454,6 +10480,13 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
     const scaled = granted.map(rune => weapon.runes.find(existing =>
       runeBaseName(existing) === runeBaseName(rune) && /\(Greater\)$/i.test(runeName(existing))) ?? rune)
     weapon = { ...weapon, material: 'Orichalcum', runes: [...scaled, ...saved] }
+  }
+  if (c.systems.includes('pf2e') && getSettings().earthbreakerScaling && /^earthbreaker$/i.test(weapon.name)) {
+    const granted = earthbreakerRunes(c, weapon)
+    const saved = weapon.runes.filter(rune => !granted.some(item => runeBaseName(item) === runeBaseName(rune)))
+    const scaled = granted.map(rune => weapon.runes.find(existing =>
+      runeBaseName(existing) === runeBaseName(rune) && /\(Greater\)$/i.test(runeName(existing))) ?? rune)
+    weapon = { ...weapon, material: c.level >= 18 ? 'Orichalcum' : weapon.material, runes: [...scaled, ...saved] }
   }
   if (PLAYING_CARD_WEAPONS.some(card => card.id === weapon.id) && activeFeatsNamed(c, "Fane's Fourberie").length) {
     const shared = c.playingCardEnhancements
@@ -10990,10 +11023,12 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     && (traits.includes('agile') || traits.includes('finesse'))
   const agile = traits.includes('agile')
   const agileGrace = agile && activeFeatsNamed(c, 'Agile Grace').length > 0
-  const mapStep = agileGrace ? 3 : agile ? 4 : 5
+  const thunderAndFang = thunderAndFangActive(c) && w.name === KLAR_BLADE.name
+    && shieldAttachmentSource(c, w)?.id === equippedShield(c)?.id
+  const mapStep = agileGrace ? 3 : agile || thunderAndFang ? 4 : 5
   const flurry = c.className === 'Ranger' && (selectedSubclass(c, entries)?.replace(/ Edge$/, '') === 'Flurry'
     || activeFeatsNamed(c, 'Manifold Edge').some(feat => feat.choice === 'Flurry'))
-  const flurryStep = (c.level >= 17 && rank >= 3 ? 2 : 3) - Number(agile)
+  const flurryStep = (c.level >= 17 && rank >= 3 ? 2 : 3) - Number(agile || thunderAndFang)
   const prof = rank === 0 && martialExperience ? c.level : proficiencyBonus(rank, c.level)
   const m = /(\d+)d(\d+)\s*([A-Za-z]+)?/.exec(String(entry?.data.damage ?? ''))
   const damageType = m?.[3]?.toLowerCase()
@@ -11334,7 +11369,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
           : 'Conditions (status)', value: -attackPenalty }] : []),
       ],
       notes: [
-        `Multiple attack penalty: 0/${signed(-mapStep)}/${signed(-2 * mapStep)}${agileGrace ? ' (Agile Grace)' : agile ? ' (Agile)' : ''}.`,
+        `Multiple attack penalty: 0/${signed(-mapStep)}/${signed(-2 * mapStep)}${agileGrace ? ' (Agile Grace)' : agile ? ' (Agile)' : thunderAndFang ? ' (Thunder and Fang)' : ''}.`,
         ...(w.id === solarianFlare.id && c.systems.includes('sf2e') && activeFeatsNamed(c, 'Homing Mote').length
           ? ['Homing Mote: ignore the target’s concealment and cover within the first range increment.'] : []),
         ...(c.systems.includes('sf2e') && c.className === 'Operative' && !formAttack
@@ -11921,7 +11956,7 @@ export function gearPickerEntries(entries: ContentEntry[], kind: 'weapon' | 'arm
   // Saved gear resolves by name; picker Access and source must use that same first record.
   const pool = baseItems([...entries.filter(entry => entry.kind === kind && !entry.deleted && !entry.data.retired),
     ...(kind === 'armor' ? namedArmorEntries(entries) : kind === 'shield'
-      ? ['Scale of Igroon', SCALE_OF_IGROON_FORTRESS].map(name => makeNamedShieldEntry(entries, name))
+      ? ['Scale of Igroon', SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR].map(name => makeNamedShieldEntry(entries, name))
         .filter((entry): entry is ContentEntry => !!entry) : []),
     ...(kind === 'weapon' ? [...hammerMultipistolEntries(entries), ...[finesseScimitarEntry(entries)].filter((entry): entry is ContentEntry => !!entry),
       ...namedWeaponEntries(entries).filter(entry => !entry.data.named_weapon_resolver_only)] : [])])

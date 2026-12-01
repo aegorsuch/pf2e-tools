@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ActionIcon } from './ActionIcon'
 import type { ContentEntry } from './types'
 
-type Damage = { label: string; dice: number; sides: number; type: string; bonus?: number; minimum?: number; unrolled?: string[]; targetComponents?: number
+type Damage = { label: string; dice: number; sides: number; type: string; bonus?: number; minimum?: number; unrolled?: string[]; targetComponents?: number; bloodRageBleed?: number
   additional?: { dice: number; sides: number; type: string; label?: string; bonus?: number }; outcomes?: { label: string; dice: number }[]
   components?: { dice: number; sides: number; type: string; displayType?: string; bonus?: number }[]; combineComponents?: boolean; note?: string }
 type DamageResult = number | number[] | { primary: number; additional: number }
@@ -642,7 +642,7 @@ export function rollChromaticRay(rank: number) {
   return { color, intense, effect: effects[color] }
 }
 
-export function ChromaticRayRoll({ rank }: { rank: number }) {
+export function ChromaticRayRoll({ rank, damageBonus = 0 }: { rank: number; damageBonus?: number }) {
   const [result, setResult] = useState<ReturnType<typeof rollChromaticRay>>()
   return <span>
     <button type="button" className="spell-action-button" aria-label={result ? 'Hide Chromatic Ray result' : 'Roll Chromatic Ray'}
@@ -650,7 +650,8 @@ export function ChromaticRayRoll({ rank }: { rank: number }) {
       onClick={() => setResult(result ? undefined : rollChromaticRay(rank))}><ActionIcon actions="Two Actions" /></button>
     {result && <output aria-live="polite" aria-label="Chromatic Ray result">
       {' '}{result.intense && <>Intense Color: dazzled until the end of your next turn (blinded on a critical hit); </>}
-      {result.effect}
+      {result.effect.replace(/^(Red|Orange|Yellow|Green): (\d+)/,
+        (_, color: string, value: string) => `${color}: ${Number(value) + damageBonus}`)}
     </output>}
   </span>
 }
@@ -724,7 +725,13 @@ function damageFormula(damage: Damage) {
 }
 
 function damageTitle(damage: Damage) {
-  return `${damage.label}: ${damageFormula(damage)}${damage.additional ? `${damage.additional.label ? `; ${damage.additional.label}: ` : ' + '}${damage.additional.dice ? `${damage.additional.dice}d${damage.additional.sides}${damage.additional.bonus ? `+${damage.additional.bonus}` : ''}` : damage.additional.bonus ?? 0} ${damage.additional.type}` : ''}${damage.components?.map(component => ` + ${damageFormula({ label: '', ...component })}`).join('') ?? ''}${damage.note ? `; ${damage.note}` : ''}`
+  return `${damage.label}: ${damageFormula(damage)}${damage.additional ? `${damage.additional.label ? `; ${damage.additional.label}: ` : ' + '}${damage.additional.dice ? `${damage.additional.dice}d${damage.additional.sides}${damage.additional.bonus ? `+${damage.additional.bonus}` : ''}` : damage.additional.bonus ?? 0} ${damage.additional.type}` : ''}${damage.components?.map(component => ` + ${damageFormula({ label: '', ...component })}`).join('') ?? ''}${damage.bloodRageBleed ? `; Rage: ${damage.bloodRageBleed} persistent bleed` : ''}${damage.note ? `; ${damage.note}` : ''}`
+}
+
+function withBloodRage(damage: Damage, bonus: number): Damage {
+  if (!bonus || /persistent|trigger|terrain|dismiss|turn damage|healing/i.test(damage.label)) return damage
+  const physical = /\b(?:bludgeoning|piercing|slashing|b\/p\/s)\b/i.test(damage.type)
+  return { ...damage, bonus: (damage.bonus ?? 0) + bonus, ...(physical ? { bloodRageBleed: bonus / 2 } : {}) }
 }
 
 export function DamageRoll({ name, damage, actions, showLabel, disabled, onRoll, toggleResult = false, preserveDamage = false, showNote = false, buttonText, buttonLabel, resultOnButton = false }: {
@@ -758,6 +765,7 @@ export function DamageRoll({ name, damage, actions, showLabel, disabled, onRoll,
     {result !== undefined && !resultOnButton && <output aria-live="polite" aria-label={`${name}: ${displayedDamage.label} result`}>
       <DamageResultText damage={displayedDamage}
         result={hasDamageSnapshot(result) ? result.result : result} />
+      {displayedDamage.bloodRageBleed && `; Rage: ${displayedDamage.bloodRageBleed} persistent bleed`}
       {showNote && displayedDamage.note && ` (${displayedDamage.note})`}
     </output>}
   </span>
@@ -773,6 +781,7 @@ export function MultipleDamageRoll({ name, damages, actions, disabled }: { name:
     {rolled && <output aria-live="polite" aria-label={`${name}: Damage results`}>
       {rolled.damages.map((damage, index) => <span key={`${damage.label}:${index}`}>
         {index > 0 && '; '}{damage.label}:<DamageResultText damage={damage} result={rolled.results[index]} showPrimaryLabel={false} />
+        {damage.bloodRageBleed && `; Rage: ${damage.bloodRageBleed} persistent bleed`}
         {damage.note && ` (${damage.note})`}
       </span>)}
     </output>}
@@ -823,12 +832,12 @@ function CurseOfDeathActions({ rank, actions }: { rank: number; actions?: string
   return damage ? <DamageRoll name="Curse of Death" damage={damage} actions={actions} toggleResult /> : null
 }
 
-export function SpellActions({ name, rank, entry, spellcastingModifier, actionOverride }: { name: string; rank: number; entry?: ContentEntry; spellcastingModifier?: number; actionOverride?: string }) {
+export function SpellActions({ name, rank, entry, spellcastingModifier, actionOverride, damageBonus = 0 }: { name: string; rank: number; entry?: ContentEntry; spellcastingModifier?: number; actionOverride?: string; damageBonus?: number }) {
   if (/^Garden of the Green Man's Growth$/i.test(name) && rank >= 10)
     return <>{spellDamage(name, rank).map((damage, index) => <DamageRoll key={damage.label} name={name}
       damage={damage} actions={index === 0 ? actionOverride ?? 'Three Actions' : undefined} toggleResult />)}</>
   if (name === 'Warp World' && rank >= 4) return <WarpWorldRoll rank={rank} />
-  if (name === 'Chromatic Ray' && rank >= 4) return <ChromaticRayRoll rank={rank} />
+  if (name === 'Chromatic Ray' && rank >= 4) return <ChromaticRayRoll rank={rank} damageBonus={damageBonus} />
   if (name === 'Sun Blade' && rank >= 2) return <SunBladeActions rank={rank} />
   if (name === 'Dread Mosquito Storm') return <DreadMosquitoStormActions />
   if (name === 'Curse of Death' && rank >= 5)
@@ -836,10 +845,12 @@ export function SpellActions({ name, rank, entry, spellcastingModifier, actionOv
       actions={actionOverride ?? (typeof entry?.data.actions === 'string' ? entry.data.actions : undefined)} />
   if (name === 'Rend Magic' && rank >= 3) {
     const [initial, triggered] = spellDamage(name, rank)
-    return <><DamageRoll name={name} damage={initial} actions={actionOverride ?? 'Two Actions'} toggleResult />
+    return <><DamageRoll name={name} damage={withBloodRage(initial, damageBonus)} actions={actionOverride ?? 'Two Actions'} toggleResult />
       <DamageRoll name={name} damage={triggered} toggleResult /></>
   }
-  const allRolls = spellActionRolls(name, rank, entry, spellcastingModifier)
+  const allRolls = spellActionRolls(name, rank, entry, spellcastingModifier).map(roll => ({
+    ...roll, damage: withBloodRage(roll.damage, damageBonus),
+  }))
   const action = actionOverride?.replace(/^Single Action$/i, 'One Action')
   const rolls = ['Heal', 'Rebuke Death'].includes(name) && action && /^(?:One|Two|Three) Actions?$/i.test(action)
     ? allRolls.filter(roll => roll.actions.toLowerCase() === action.toLowerCase()) : allRolls
@@ -852,10 +863,10 @@ export function SpellActions({ name, rank, entry, spellcastingModifier, actionOv
       && <small role="status">Spellcasting modifier unavailable.</small>}</>
 }
 
-export function SpellDamageRolls({ name, rank, spellcastingModifier, energyType }: {
-  name: string; rank: number; spellcastingModifier?: number; energyType?: string
+export function SpellDamageRolls({ name, rank, spellcastingModifier, energyType, damageBonus = 0 }: {
+  name: string; rank: number; spellcastingModifier?: number; energyType?: string; damageBonus?: number
 }) {
   if (name === 'Curse of Death' && rank >= 5) return <CurseOfDeathActions rank={rank} />
   return <>{spellDamage(name, rank, spellcastingModifier, energyType).map((damage) =>
-    <DamageRoll key={`${damage.label}:${damage.dice}`} name={name} damage={damage} />)}</>
+    <DamageRoll key={`${damage.label}:${damage.dice}`} name={name} damage={withBloodRage(damage, damageBonus)} />)}</>
 }

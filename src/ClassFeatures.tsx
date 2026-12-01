@@ -297,7 +297,7 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
         {weaponChoice('Osteo Armaments', osteoWeapon?.id, weapon => canBeOsteoArmament(c, entries, weapon),
           id => selectWeapon(id, 'osteoArmament'))}
       </div>}
-      {c.raging && instinct && !['giant', 'fury', 'dragon', 'animal', 'spirit', 'superstition'].includes(instinct) && !(instinct === 'elemental' && elementalType)
+      {c.raging && instinct && !['giant', 'fury', 'dragon', 'animal', 'spirit', 'superstition', 'bloodrager'].includes(instinct) && !(instinct === 'elemental' && elementalType)
         && <small role="status">Only base Rage damage is automated for this instinct; apply its instinct-specific damage benefits separately.</small>}
       {c.className === 'Runesmith' && c.systems.includes('pf2e') && <RunesmithFeatures c={c} entries={entries} save={save} />}
       {c.className === 'Guardian' && features.some(feature => feature.name === 'Reaction Time') && <div className="col">

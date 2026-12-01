@@ -56,8 +56,9 @@ export const scalingBastionRuneFamilies = (name?: string): readonly string[] =>
     : isLibraryRobes(name) || isSlithermawBane(name) ? ['Moonweave', 'Sunweave'] : []
 const BODY = /\n\n-{3,}\s*\n\n/
 export const SCALE_OF_IGROON_FORTRESS = 'Scale of Igroon (Fortress Shield)'
+export const SCALE_OF_IGROON_KLAR = 'Scale of Igroon (Klar)'
 export const isScaleOfIgroonShield = (name?: string) =>
-  name === 'Scale of Igroon' || name === SCALE_OF_IGROON_FORTRESS
+  name === 'Scale of Igroon' || name === SCALE_OF_IGROON_FORTRESS || name === SCALE_OF_IGROON_KLAR
 
 export function isNamedArmor(name: string) {
   return ARMORS.has(name) || isBastionNamedArmor(name) || isScalingPlateVariant(name)
@@ -227,22 +228,24 @@ export function makeNamedShieldEntry(entries: ContentEntry[], name: string): Con
   const item = entries.find(entry => entry.kind === 'item' && !entry.deleted && entry.name === name && entry.systems.includes('pf2e'))
     ?? entries.find(entry => entry.kind === 'item' && !entry.deleted && entry.name === 'Scale of Igroon' && entry.systems.includes('pf2e'))
   const stats = item && /\bHardness (\d+), HP (\d+), BT (\d+)\b/.exec(item.description)
-  const fortress = name === SCALE_OF_IGROON_FORTRESS
-    ? entries.find(entry => entry.kind === 'shield' && !entry.deleted && entry.name === 'Fortress Shield' && entry.systems.includes('pf2e'))
+  const baseName = name === SCALE_OF_IGROON_FORTRESS ? 'Fortress Shield' : name === SCALE_OF_IGROON_KLAR ? 'Klar' : undefined
+  const base = baseName
+    ? entries.find(entry => entry.kind === 'shield' && !entry.deleted && entry.name === baseName && entry.systems.includes('pf2e'))
     : undefined
-  const profile = fortress ? 'Fortress Shield profile: AC Bonus 3 (4 while raised and taking cover); Speed Penalty -10 feet; Bulk 5.' : undefined
+  const profile = baseName === 'Fortress Shield' ? 'Fortress Shield profile: AC Bonus 3 (4 while raised and taking cover); Speed Penalty -10 feet; Bulk 5.'
+    : baseName === 'Klar' ? 'Klar profile: AC Bonus 1; Bulk 1; integrated weapon 1d6 slashing (versatile piercing).' : undefined
   const description = item
     ? profile ? item.description.replace(/\n\n(?:\*\*)?Activate(?:\*\*)?/, `\n\n${profile}\n\nActivate`) : item.description
     : ''
-  const shield = item && stats && (name !== SCALE_OF_IGROON_FORTRESS || fortress) ? {
-    ...item, id: name === SCALE_OF_IGROON_FORTRESS ? `${item.id}:fortress-shield` : item.id,
+  const shield = item && stats && (!baseName || base) ? {
+    ...item, id: baseName ? `${item.id}:${baseName === 'Klar' ? 'klar' : 'fortress-shield'}` : item.id,
     name, kind: 'shield' as const, description,
-    traits: [...new Set([...(fortress?.traits ?? []), ...item.traits])],
+    traits: [...new Set([...(base?.traits ?? []), ...item.traits])],
     data: {
-      ...fortress?.data, ...item.data, named_shield: true,
-      ...(fortress ? { named_shield_base: fortress.name, named_shield_fortress: true,
-        ac: fortress.data.ac, bulk: fortress.data.bulk, speed_penalty: fortress.data.speed_penalty,
-        hands: fortress.data.hands } : {}),
+      ...base?.data, ...item.data, named_shield: true,
+      ...(base ? { named_shield_base: base.name, ...(baseName === 'Fortress Shield' ? { named_shield_fortress: true } : {}),
+        ac: base.data.ac, bulk: base.data.bulk, speed_penalty: base.data.speed_penalty,
+        hands: base.data.hands } : {}),
       hardness: Number(stats[1]), hp: Number(stats[2]), bt: Number(stats[3]),
     },
   } : undefined
@@ -258,6 +261,7 @@ const ACTIONS: Record<string, string[]> = {
   "Slithermaw's Bane (Artifact)": ['Reaction', 'Two Actions', 'Two Actions'],
   'Scale of Igroon': ['Single Action', 'Single Action', 'Free Action'],
   [SCALE_OF_IGROON_FORTRESS]: ['Single Action', 'Single Action', 'Free Action'],
+  [SCALE_OF_IGROON_KLAR]: ['Single Action', 'Single Action', 'Free Action'],
   'Shadowed Scale, the Jungle Secret': ['Single Action', 'Single Action'],
   'Highhelm Stronghold Plate': ['Three Actions'],
   'Highhelm Stronghold Breastplate': ['Three Actions'],
