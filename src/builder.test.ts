@@ -628,6 +628,10 @@ it('returns a training choice when Bloodrager Dedication duplicates background t
   const primal = { ...c, background: herbalist.name, feats: [{ ...c.feats[0], choice: 'Primal' }] }
   expect(additionalSkillCount(primal, [...entries, herbalist])).toBe(additionalSkillCount({ ...primal, feats: [] }, [...entries, herbalist]) + 1)
   expect(ranksAt(primal, [...entries, herbalist], 2).Nature).toBe(1)
+  const occultist = entry('background', 'Occult Student', { skill: 'Occultism' })
+  const occult = { ...c, background: occultist.name, feats: [{ ...c.feats[0], choice: 'Occult' }] }
+  expect(additionalSkillCount(occult, [...entries, occultist])).toBe(additionalSkillCount({ ...occult, feats: [] }, [...entries, occultist]) + 1)
+  expect(ranksAt(occult, [...entries, occultist], 2).Occultism).toBe(1)
 })
 
 it.each([

@@ -1376,6 +1376,23 @@ it.each([
   expect(row(c, 'Medicine')).toContain('<small>Wisdom</small>+4')
 })
 
+it.each([['Arcane', 'Arcana'], ['Divine', 'Religion'], ['Primal', 'Nature'], ['Occult', 'Occultism']])(
+  'refunds prior manual %s Bloodrager training without losing the saved pick', (tradition, skill) => {
+    const barbarian: ContentEntry = { ...ranger, id: 'barbarian', name: 'Barbarian',
+      data: { skill_proficiency: 'Trained in Athletics, Trained in a number of additional skills equal to 3 plus your Intelligence modifier' } }
+    const before: Character = { ...base, level: 2, className: 'Barbarian', subclass: 'Bloodrager', skillPicks: [skill] }
+    const after: Character = { ...before, feats: [
+      { name: 'Bloodrager Dedication', type: 'Class Feat', level: 2, slot: 'class:2:0', choice: tradition },
+    ] }
+    expect(skillRankBudget(after, [barbarian]).trained).toBe(skillRankBudget(before, [barbarian]).trained + 1)
+    expect(ranksAt(after, [barbarian])[skill]).toBe(1)
+    const replacement = { ...after, skillPicks: [...after.skillPicks!, 'Deception'] }
+    expect(skillRankBudget(replacement, [barbarian]).trained).toBe(skillRankBudget(before, [barbarian]).trained)
+    expect(ranksAt(replacement, [barbarian]).Deception).toBe(1)
+    expect(replacement.skillPicks).toEqual([skill, 'Deception'])
+  },
+)
+
 it('scales the Killer belt bonus by character level for all saved variants', () => {
   const ordinary: ContentEntry = { ...KILLERS_BELT_MAJOR, id: 'ordinary-belt', name: "Killer's Belt",
     source: 'official', level: 4, effects: [] }
