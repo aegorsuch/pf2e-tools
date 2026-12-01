@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest'
 import { mapAonHit, mapAonHits } from './aon'
 import snapshot from '../public/data/aon-pf2e.json?raw'
 import sfSnapshot from '../public/data/aon-sf2e.json?raw'
-import { faithTattooOptions, itemSpells, itemSpellUses } from './itemSpells'
+import { faithTattooOptions, faithTattooSources, itemSpells, itemSpellUses } from './itemSpells'
 import { ItemSpellUses, SpellsSection } from './SpellsSection'
 import type { Character, ContentEntry } from './types'
 import { getSettings, updateSettings } from './settings'
@@ -155,13 +155,14 @@ it('offers the greater maniacal ring trap for automatically granted equipment', 
   updateSettings({ automaticGear: true })
   try {
     const ring = official('Ring of Maniacal Devices (Greater)')
-    const entries = [official('Ring of Maniacal Devices'), ring, official('Fireball'), official('Howling Blizzard')]
+    const baseRing = official('Ring of Maniacal Devices')
+    const entries = [baseRing, ring, official('Fireball'), official('Howling Blizzard')]
     const c: Character = { ...base, level: 18, skillPicks: ['Thievery'], equipment: [],
       itemSpellChoices: { [ring.id]: 'Fireball' } }
     expect(renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />))
-      .toContain('aria-label="Ring of Maniacal Devices spell"')
+      .toContain('aria-label="Clear Fireball spell slot"')
     expect(itemSpells(c, entries)).toMatchObject([{ name: 'Fireball', rank: 7, frequency: 'once per day' }])
-    expect(itemSpells({ ...c, level: 17 }, entries)).toMatchObject([{
+    expect(itemSpells({ ...c, level: 17, itemSpellChoices: { [baseRing.id]: 'Fireball' } }, entries)).toMatchObject([{
       name: 'Fireball', rank: 3, actions: '10 minutes', frequency: 'once per day',
       source: { name: 'Ring of Maniacal Devices' },
     }])
@@ -189,6 +190,17 @@ it.each([
   expect(itemSpells({ ...selected, deity: undefined }, entries)).toEqual([])
   updateSettings({ innateAutoHeighten: true })
   expect(itemSpells(selected, entries)[0].rank).toBe(rank)
+})
+
+it('updates faith tattoo sources when equipment or catalog changes', () => {
+  const normal = official('Faith Tattoo')
+  const greater = official('Faith Tattoo (Greater)')
+  const entries = [normal, { ...normal, id: 'duplicate' }, greater]
+  const c: Character = { ...base, equipment: [{ name: normal.name, qty: 1 }] }
+  expect(faithTattooSources(c, entries).map(entry => entry.id)).toEqual([normal.id])
+  expect(faithTattooSources({ ...c, equipment: [{ name: greater.name, qty: 1 }] }, entries).map(entry => entry.id)).toEqual([greater.id])
+  expect(faithTattooSources(c, [greater])).toEqual([])
+  expect(faithTattooSources({ ...c, equipment: [{ name: normal.name, qty: 0 }] }, entries)).toEqual([])
 })
 
 it('grants Shadowed Scale summoning from an active mask feat and avoids duplicate item grants', () => {

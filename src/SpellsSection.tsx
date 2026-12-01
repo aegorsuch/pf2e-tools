@@ -20,7 +20,7 @@ import { canChangeUntamedForm, untamedFormOptions, untamedFormRanks } from './bu
 import { animistApparitionSlots, embodimentOfBattlePenalty, avengerClericSpellSlots, loanerSpellIsSlot, manualLoanerSlotRank, manualSpellcastingDedication, minorMagicInheritedTradition, minorMagicSpells, avengerEldritchCastingClass, classDifficultyClass, classExtraSlots, isSpontaneousClass, classRepertoireRows, classSpellSlots, conditionPenalty, druidSpellList, witchSpellList, giantWeaponClumsy, innateSpellAbility, knownSpellNames, selectedGrantedSpellNames, necromancerDirge, necromancerDirgeLearnChecker, necromancerGrantedDirgeSpells, necromancerSpellList, spellDifficultyClass, spellName, wizardArchetypeSpellbookChoices, wizardCurriculum, wizardSchool, wizardSchoolBookSpells, type Ability } from './builder'
 import { hasDivineIntercession } from './divineIntercessions'
 import { SourceNote } from './Info'
-import { faithTattooOptions, faithTattooSources, itemSpells, itemSpellUses, itemSpellUsesChange, maniacalRingSource, MANIACAL_RING_SPELLS, type ItemSpell } from './itemSpells'
+import { faithTattooOptions, faithTattooRank, faithTattooSources, itemSpells, itemSpellUses, itemSpellUsesChange, maniacalRingSources, MANIACAL_RING_SPELLS, type ItemSpell } from './itemSpells'
 import { DeferredDetails } from './DeferredDetails'
 import { specificMagicItemName } from './equipmentGroups'
 import { getSettings } from './settings'
@@ -1573,7 +1573,18 @@ function spellSummaryData(c: Character, entries: ContentEntry[]) {
   const { spells: focus, points: focusPoints } = focusSpells(c, entries)
   const manualSpells = spells.filter((s) => !granted.some((g) => g.id === s.entryId || g.name === s.name)
     && !focus.some(grant => grant.name === s.name))
-  return { spells, granted, featSpells, innate, special, focus, focusPoints, manualSpells, items: itemSpells(c, entries) }
+  const items = itemSpells(c, entries)
+  const tattoos = faithTattooSources(c, entries)
+  const tattooOptions = tattoos.length ? faithTattooOptions(c, entries) : []
+  const itemChoices = [
+    ...maniacalRingSources(c, entries).map(source => ({
+      source, rank: source.name.endsWith('(Greater)') ? 7 : 3,
+      options: source.name.endsWith('(Greater)') ? [...MANIACAL_RING_SPELLS] : ['Fireball'],
+    })),
+    ...tattoos.map(source => ({ source, rank: faithTattooRank(source.name), options: tattooOptions })),
+  ].map(choice => ({ ...choice, current: c.itemSpellChoices?.[choice.source.id] ?? '',
+    spell: items.find(spell => spell.source.id === choice.source.id) }))
+  return { spells, granted, featSpells, innate, special, focus, focusPoints, manualSpells, items, itemChoices }
 }
 
 export function automatedSpellStatusControls({ c, entries, save }: SectionProps) {
@@ -1722,7 +1733,7 @@ function RitualsContent({ c, entries, save }: SectionProps) {
 }
 
 export function SpellsSummary({ c, entries, data }: Pick<SectionProps, 'c' | 'entries'> & { data?: ReturnType<typeof spellSummaryData> }) {
-  const { manualSpells, granted, featSpells, focus, innate, special, items } = data ?? spellSummaryData(c, entries)
+  const { manualSpells, granted, featSpells, focus, innate, special, items, itemChoices } = data ?? spellSummaryData(c, entries)
   const baseSlots = classSpellSlots(c)
   const benefits = familiarSpellBenefits(c, entries, baseSlots ?? c.spellcasting?.slots ?? {})
   const witchwarper = witchwarperParadox(c)
@@ -1768,7 +1779,7 @@ export function SpellsSummary({ c, entries, data }: Pick<SectionProps, 'c' | 'en
   const minorSelected = minorSlots ? minorMagicSpells(c, entries).length : 0
   const selected = (slots || witchwarper ? choices.filter(Boolean).length : manualSpells.length) + otherSpells + minorSelected
   const total = choices.length + otherSpells + missingFeatChoices + minorSlots + missingEsotericaSlots
-    + missingTricksterAceChoices + missingLoanerSpellChoices
+    + missingTricksterAceChoices + missingLoanerSpellChoices + itemChoices.filter(choice => !choice.spell).length
   return <summary className="character-section-summary">
     <strong>Spells</strong>
     <span>{selected < total ? `${selected}/${total}` : selected} spells
@@ -1778,7 +1789,7 @@ export function SpellsSummary({ c, entries, data }: Pick<SectionProps, 'c' | 'en
 
 type SpellData = ReturnType<typeof spellSummaryData>
 export function spellCategoryAvailability(c: Character, entries: ContentEntry[], data: SpellData) {
-  const { granted, focus, focusPoints, innate, special, items, manualSpells } = data
+  const { granted, focus, focusPoints, innate, special, items, itemChoices, manualSpells } = data
   const casting = classSpellcasting(c, entries)
   const focusOnlyClass = ['Champion', 'Monk', 'Ranger'].includes(c.className ?? '')
   const heritage = c.heritage?.toLowerCase() ?? ''
@@ -1794,14 +1805,14 @@ export function spellCategoryAvailability(c: Character, entries: ContentEntry[],
     || !!activeFeatsNamed(c, 'Desperate Warden').length
   const investigatorClassAvailable = c.className === 'Investigator' && c.systems.includes('pf2e')
     && (investigatorMethodologies(c, entries).includes('Esoterica') || investigatorTricksterAceSlots(c, entries).length > 0)
-  const innateAvailable = innate.some(grant => grant.source !== 'Esoterica') || c.heritage === 'Mage Automaton' && c.level >= 1
+  const innateAvailable = itemChoices.length > 0 || innate.some(grant => grant.source !== 'Esoterica') || c.heritage === 'Mage Automaton' && c.level >= 1
     || c.systems.includes('pf2e') && c.level >= 1 && ['fey-touched gnome', 'wellspring gnome'].includes(heritage)
     || !!activeFeatsNamed(c, 'First World Magic').length
     || c.systems.includes('pf2e') && ['Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos'].some(name => activeFeatsNamed(c, name).length > 0)
     || c.systems.includes('sf2e') && ['Psychic Talent', 'Psychic Master', 'Psychic Mastery', 'Psychic Paragon', 'Magitech Nanites'].some(name => activeFeatsNamed(c, name).length > 0)
   return { class: class_ || investigatorClassAvailable, focus: focusAvailable, innate: innateAvailable,
     feat: special.some(grant => grant.source !== "Trickster's Ace" && grant.source !== 'Loaner Spell' && grant.source !== 'True Shapeshifter'),
-    items: items.length > 0 || !!maniacalRingSource(c, entries) || faithTattooSources(c, entries).length > 0,
+    items: items.some(spell => !itemChoices.some(choice => choice.source.id === spell.source.id)),
     rituals: characterRituals(c, entries).ritualNames.length > 0 }
 }
 
@@ -2232,11 +2243,9 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
       : bookSource === 'Bard' ? rankedPolymathBookOptions : schoolFirst(rankedArcaneBookOptions)
   const filteredBookOptions = bookOptions.filter(entry => matchesSpellTrait(entry, bookTrait))
   const rankedBookOptions = bookSort === 'damage' ? sortSpellsByDamage(filteredBookOptions, entry => entry, entry => entry.name) : filteredBookOptions
-  const { spells, granted, featSpells, innate, special, focus, focusPoints, manualSpells, items } = data ?? spellSummaryData(c, entries)
-  const available = spellCategoryAvailability(c, entries, data ?? spellSummaryData(c, entries))
-  const maniacalRing = maniacalRingSource(c, entries)
-  const tattoos = faithTattooSources(c, entries)
-  const tattooOptions = tattoos.length ? faithTattooOptions(c, entries) : []
+  const spellData = data ?? spellSummaryData(c, entries)
+  const { spells, granted, featSpells, innate, special, focus, focusPoints, manualSpells, items, itemChoices } = spellData
+  const available = spellCategoryAvailability(c, entries, spellData)
   const otherFocus = focus.filter(spell => !granted.some(warden => warden.name === spell.name))
   const grownOfOakSpell = featSpells.find(grant => grant.source === 'Grown of Oak' && grant.entry.name === 'Oaken Resilience')
   const unresolved = unresolvedFeatSpells(c, entries)
@@ -2563,13 +2572,45 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
       <span><small>Save</small>—</span><span><small>Area/Targets</small>—</span>
     </li>
   }
-  const innateGroups: { key: string; tradition: string; rank: number; grants: (typeof innate)[]; choices: typeof choiceSlots }[] = []
+  const renderItemChoice = (slot: typeof itemChoices[number]) => {
+    const label = `${slot.source.name.replace(/ \(Greater\)$/, '')} spell`
+    const select = (value: string) => save({ itemSpellChoices: { ...c.itemSpellChoices, [slot.source.id]: value } })
+    const options = slot.options.filter(name => !getSettings().uniqueInnateSpellChoices || name === slot.current
+      || !(occupiedSpells ??= knownSpellNames(c, entries)).has(spellName(entries, name).toLowerCase())
+        && !itemChoices.some(other => other !== slot && other.spell?.name.toLowerCase() === name.toLowerCase()))
+    if (slot.spell) {
+      const spell = slot.spell
+      return <SpellItem c={c} entries={entries} key={slot.source.id} name={spell.name} entry={spell.entry} rank={spell.rank}
+        nameControl={<SelectedSlotSpell name={spell.name} entry={spell.entry} source={slot.source.name} onClear={() => select('')} />}
+        saveDC={spell.dc} attackBonus={spell.attackBonus}
+        inlineControls={<ItemSpellUses c={c} save={save} spell={spell} />}
+        actionControls={/^Ring of Maniacal Devices/.test(slot.source.name)
+          ? <SpellDamageRolls name={spell.name} rank={spell.rank} />
+          : <SpellActions name={spell.name} entry={spell.entry} rank={spell.rank} actionOverride={spell.actions} />}
+        note={!spell.entry && <span role="status">Spell data unavailable. Sync Archives of Nethys content to load it.</span>} />
+    }
+    return <li className="spellbook-row" key={slot.source.id}>
+      <div className="spellbook-slot"><SearchableSelect aria-label={label} value={slot.current} alwaysSearchable primaryDetails
+        optionSpell={value => spellIndex.byName.get(value)}
+        onChange={event => {
+          if (!event.target.value || options.includes(event.target.value)) select(event.target.value)
+        }}>
+        <option value="">Choose spell</option>
+        {slot.current && !options.includes(slot.current) && <option value={slot.current} disabled>{slot.current} (unavailable)</option>}
+        {options.map(name => <option key={name} value={name}>{name}</option>)}
+      </SearchableSelect>{!slot.options.length && <span role="status"> Select a deity with available spell data.</span>}</div>
+      <span><small>Duration</small>—</span><span><small>Range</small>—</span>
+      <span><small>Save</small>—</span><span><small>Area/Targets</small>—</span>
+    </li>
+  }
+  const innateGroups: { key: string; tradition: string; rank: number; grants: (typeof innate)[];
+    choices: typeof choiceSlots; itemChoices: typeof itemChoices }[] = []
   const innateGroup = (traditionName: string | undefined, rank: number) => {
     const tradition = traditionName ? traditionName[0].toUpperCase() + traditionName.slice(1) : 'Innate'
     const key = `${tradition}:${rank}`
     let group = innateGroups.find(item => item.key === key)
     if (!group) {
-      group = { key, tradition, rank, grants: [], choices: [] }
+      group = { key, tradition, rank, grants: [], choices: [], itemChoices: [] }
       innateGroups.push(group)
     }
     return group
@@ -2579,6 +2620,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
     innateGroup(grant.rule.tradition, grant.rank).grants.push(grants)
   }
   for (const slot of innateChoiceSlots) innateGroup(slot.tradition, slot.rank).choices.push(slot)
+  for (const slot of itemChoices) innateGroup('Innate', slot.rank).itemChoices.push(slot)
   innateGroups.sort((a, b) => a.tradition.localeCompare(b.tradition) || a.rank - b.rank)
   const preparedOptions = useMemo(() => {
     const forced = bard ? extraSlots.flatMap(extra => {
@@ -3358,9 +3400,11 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
           <SpellColumns />
           <ul>{[
             ...group.choices.map(slot => ({ name: slot.current || slot.label, slot })),
+            ...group.itemChoices.map(itemChoice => ({ name: itemChoice.current || itemChoice.source.name, itemChoice })),
             ...group.grants.map(grants => ({ name: grants[0].entry.name, grants })),
           ].sort((a, b) => a.name.localeCompare(b.name)).map(item => {
             if ('slot' in item) return renderChoiceSlot(item.slot)
+            if ('itemChoice' in item) return renderItemChoice(item.itemChoice)
             const grants = item.grants
             const grant = grants[0]
             const details = grantDetails(grant)
@@ -3454,23 +3498,8 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
       <div hidden={activeCategory !== 'items'}>
       {available.items && <section className="innate-spell-group">
         <h5>Item Spells</h5>
-        {maniacalRing && <label>Ring of Maniacal Devices (Greater){' '}
-          <select aria-label="Ring of Maniacal Devices spell" value={c.itemSpellChoices?.[maniacalRing.id] ?? ''}
-            onChange={event => save({ itemSpellChoices: { ...c.itemSpellChoices, [maniacalRing.id]: event.target.value } })}>
-            <option value="">Select spell</option>
-            {MANIACAL_RING_SPELLS.map(name => <option key={name} value={name}>{name}</option>)}
-          </select>
-        </label>}
-        {tattoos.map(tattoo => <label key={tattoo.id}>{tattoo.name}{' '}
-          <select aria-label={`${tattoo.name} spell`} value={tattooOptions.includes(c.itemSpellChoices?.[tattoo.id] ?? '') ? c.itemSpellChoices?.[tattoo.id] : ''}
-            onChange={event => save({ itemSpellChoices: { ...c.itemSpellChoices, [tattoo.id]: event.target.value } })}>
-            <option value="">Select spell</option>
-            {tattooOptions.map(name => <option key={name} value={name}>{name}</option>)}
-          </select>
-          {!tattooOptions.length && <span role="status"> Select a deity with available spell data.</span>}
-        </label>)}
         <SpellColumns />
-        <ul>{items.map((spell, index) => {
+        <ul>{items.filter(spell => !itemChoices.some(choice => choice.source.id === spell.source.id)).map((spell, index) => {
           const uses = itemSpellUses(c, spell)
           const messengerRing = /^Messenger's Ring(?: \(Greater\))?$/.test(spell.source.name)
           const note = !messengerRing && (!uses || !/(?:\bper day\b|^once per hour$|^twice per week$)/i.test(spell.frequency ?? '')) ? spell.frequency : undefined
