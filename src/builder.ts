@@ -38,7 +38,7 @@ import { boostingTheBasics } from './mechanicMods'
 import { adoptedAncestryText, featDisplayName, isStanceFeat } from './featChoices'
 import { equipmentDisplayName, equipmentGroupName, isKillersBelt, killersBeltGrade } from './equipmentGroups'
 import { divineAttackDamage, hasDivineIntercession, TORAG_BOON_FEAT_SLOT } from './divineIntercessions'
-import { KLAR_BLADE, LAMASHTU_MUTATIONS } from './supplemental'
+import { BLOODRAGER_INSIGHTS, KLAR_BLADE, LAMASHTU_MUTATIONS } from './supplemental'
 import { characterHeritages, characterSize, chosenOfLamashtuHeritages, elfAtavismOptions, isVersatileHeritage, wanderingHeartHeritages } from './heritages'
 import { hasArcaneThesis, selectedArcaneThesis, versatileThesisOptions, VERSATILE_THESIS_FEAT } from './arcaneTheses'
 import { fatalMethodGrants, selectedFatalMethod } from './fatalMethods'
@@ -2224,6 +2224,7 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
         : featSelectionLevel(e, c, entries, slot.category, slot)) <= (slot.grantedBy === 'Eldritch Trickster'
       ? slot.maxFeatLevel ?? 2 : Math.min(slot.level, slot.maxFeatLevel ?? slot.level))
       && !(generalOnly && traits.has('skill'))
+      && !(slot.category === 'class' && e.id.startsWith('homebrew:bloodragers-insight-'))
       && !(e.id === 'homebrew:solarian-paragons-guard' && !getSettings().solarianParagonsGuard)
       && !(e.id === 'homebrew:stabbing-shot-stance' && !getSettings().stabbingShotStance)
       && !(getSettings().disableAncientElfMultitalented && ['Ancient Elf', 'Multitalented'].includes(e.name))
@@ -3212,7 +3213,7 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
     return DEVOTED_BLESSINGS.filter((blessing) => !used.includes(blessing))
   }
   if (name === 'Inventor Dedication') return ['Armor', 'Construct', 'Weapon']
-  if (name === 'Bloodrager Dedication' && c.systems.includes('pf2e')) return ['Arcane', 'Divine', 'Primal']
+  if (name === 'Bloodrager Dedication' && c.systems.includes('pf2e')) return ['Arcane', 'Divine', 'Primal', 'Occult']
   if (name === 'Second Innovation' || name === 'Third Innovation') {
     const used = [selectedSubclass(c, entries), ...c.feats.flatMap((feat) =>
       feat.slot !== slotKey && ['Second Innovation', 'Third Innovation'].includes(feat.name) && feat.choice ? [feat.choice] : [])]
@@ -3526,8 +3527,8 @@ const slotTable = (c: Character) => {
 export const isSpontaneousClass = (c: Character) =>
   (c.className === 'Bard' && c.systems.includes('pf2e')) || !!slotTable(c)?.spontaneous || isBloodragerCaster(c)
 
-const isBloodragerTradition = (choice?: string): choice is 'Arcane' | 'Divine' | 'Primal' =>
-  choice === 'Arcane' || choice === 'Divine' || choice === 'Primal'
+const isBloodragerTradition = (choice?: string): choice is 'Arcane' | 'Divine' | 'Primal' | 'Occult' =>
+  choice === 'Arcane' || choice === 'Divine' || choice === 'Primal' || choice === 'Occult'
 
 export const isBloodragerCaster = (c: Character) => c.systems.includes('pf2e') && c.className === 'Barbarian'
   && activeFeatsNamed(c, 'Bloodrager Dedication').some(feat => isBloodragerTradition(feat.choice))
@@ -4929,12 +4930,16 @@ export interface StatDef { name: string; ability: Ability; kind: 'skill' | 'save
 
 export function statDefs(c: Character): StatDef[] {
   const nimble = c.level >= 4 && activeFeatsNamed(c, 'Nimble Athlete').length > 0
+  const insights = selectedClassArchetype(c)?.name === 'Bloodrager'
+    ? new Set(BLOODRAGER_INSIGHTS.filter(({ tradition }) => activeFeatsNamed(c, `Bloodrager's Insight (${tradition})`).length)
+      .map(({ skill }) => skill)) : new Set<string>()
   const skills: [string, Ability][] = [
     ['Acrobatics', 'dex'], ['Arcana', 'int'], ['Athletics', nimble && c.abilities.dex > c.abilities.str ? 'dex' : 'str'], ['Crafting', 'int'], ['Deception', 'cha'],
     ['Diplomacy', 'cha'], ['Intimidation', 'cha'], ['Medicine', 'wis'], ['Nature', 'wis'], ['Occultism', 'int'],
     ['Performance', 'cha'], ['Religion', 'wis'], ['Society', 'int'], ['Stealth', 'dex'], ['Survival', 'wis'],
     ['Thievery', 'dex'],
   ]
+  for (const skill of skills) if (insights.has(skill[0])) skill[1] = 'cha'
   if (c.systems.includes('sf2e')) skills.push(['Computers', 'int'], ['Piloting', 'dex'])
   skills.sort((a, b) => a[0].localeCompare(b[0]))
   return [
@@ -5610,7 +5615,8 @@ export const canIncreaseTo = (level: number, currentRank: number) => currentRank
 export function bloodragerSkill(c: Character) {
   if (!c.systems.includes('pf2e')) return undefined
   const choice = activeFeatsNamed(c, 'Bloodrager Dedication')[0]?.choice
-  return choice === 'Arcane' ? 'Arcana' : choice === 'Divine' ? 'Religion' : choice === 'Primal' ? 'Nature' : undefined
+  return choice === 'Arcane' ? 'Arcana' : choice === 'Divine' ? 'Religion' : choice === 'Primal' ? 'Nature'
+    : choice === 'Occult' ? 'Occultism' : undefined
 }
 
 export const LONGEVITY_EXPERT_SLOT = 'expert-longevity'
@@ -12001,7 +12007,12 @@ export function skillRankRequirements(c: Character, entries: ContentEntry[], ski
     const archetype = source.traits.some(trait => /^archetype$/i.test(trait))
     if (source.traits.some(trait => /^(?:general|dedication)$/i.test(trait)
       || /^skill$/i.test(trait) && !archetype) || /\bdedication$/i.test(source.name)) continue
-    const text = String(source.data.prerequisite ?? '')
+    let text = String(source.data.prerequisite ?? '')
+    if (['Surging Blood Magic', 'Exultant Blood Magic'].includes(source.name)) {
+      const skill = bloodragerSkill(c)
+      text = text.replace(/\b(master|legendary) in Arcana or Religion, depending on your chosen tradition\b/gi,
+        (_, rank: string) => skill ? `${rank} in ${skill}` : '')
+    }
     const clauses = text.matchAll(/\b(trained|expert|master|legendary)\s+(?:in|with)\s+([\s\S]*?)(?=\b(?:untrained|trained|expert|master|legendary)\s+(?:in|with)\s+|$)/gi)
     for (const clause of clauses) {
       const rank = RANKS.findIndex(rank => rank.toLowerCase() === clause[1].toLowerCase())

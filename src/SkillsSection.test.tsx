@@ -1322,6 +1322,60 @@ it('shows archetype skill feat rank requirements before and after selection', ()
   expect(render({ ...selected, level: 3 })).not.toContain('Quick Mount: Cavalier Dedication; Expert in Nature')
 })
 
+it.each([
+  ['Arcane', 'Arcana'],
+  ['Divine', 'Religion'],
+  ['Primal', 'Nature'],
+  ['Occult', 'Occultism'],
+] as const)('shows Blood Magic prerequisites only on the %s tradition skill', (tradition, skill) => {
+  const dedication: ContentEntry = { ...ranger, kind: 'feat', id: 'bloodrager', name: 'Bloodrager Dedication', level: 2,
+    traits: ['Archetype', 'Dedication'], data: { archetype: 'Bloodrager', prerequisite: 'Bloodrager' } }
+  const surging: ContentEntry = { ...dedication, id: 'surging', name: 'Surging Blood Magic', level: 12,
+    traits: ['Archetype'], data: { archetype: 'Bloodrager',
+      prerequisite: 'Rising Blood Magic; master in Arcana or Religion, depending on your chosen tradition' } }
+  const exultant: ContentEntry = { ...surging, id: 'exultant', name: 'Exultant Blood Magic', level: 18,
+    data: { archetype: 'Bloodrager',
+      prerequisite: 'Surging Blood Magic; legendary in Arcana or Religion, depending on your chosen tradition' } }
+  const entries = [ranger, dedication, surging, exultant]
+  const c: Character = { ...base, className: 'Barbarian', subclass: 'Bloodrager', level: 20,
+    feats: [{ name: dedication.name, type: 'Class Feat', level: 2, slot: 'class:2:0', choice: tradition }] }
+  const render = (character: Character) => renderToStaticMarkup(<SkillsSection c={character} entries={entries} save={() => {}} />)
+  for (const character of [c, { ...c, feats: [...c.feats,
+    { name: surging.name, type: 'Class Feat', level: 12, slot: 'class:12:0' }] }]) {
+    const markup = render(character)
+    expect(markup).toContain(`aria-label="${skill} Master prerequisites note"`)
+    expect(markup).toContain(`aria-label="${skill} Legendary prerequisites note"`)
+    expect(markup).toContain(`Surging Blood Magic: Rising Blood Magic; master in ${skill}`)
+    expect(markup).toContain(`Exultant Blood Magic: Surging Blood Magic; legendary in ${skill}`)
+    for (const other of ['Arcana', 'Religion', 'Nature', 'Occultism'].filter(name => name !== skill)) {
+      expect(markup).not.toContain(`aria-label="${other} Master prerequisites note"`)
+      expect(markup).not.toContain(`aria-label="${other} Legendary prerequisites note"`)
+    }
+  }
+  expect(render({ ...c, feats: [{ ...c.feats[0], choice: undefined }] })).not.toContain('Blood Magic:')
+  expect(render({ ...c, level: 11 })).not.toContain('Blood Magic:')
+})
+
+it.each([
+  ['Arcane', 'Arcana', 'Intelligence'],
+  ['Divine', 'Religion', 'Wisdom'],
+  ['Primal', 'Nature', 'Wisdom'],
+  ['Occult', 'Occultism', 'Intelligence'],
+] as const)('uses Charisma for %s Bloodrager Insight skill checks', (tradition, skill, originalAbility) => {
+  const c: Character = { ...base, className: 'Barbarian', subclass: 'Bloodrager', level: 2,
+    abilities: { ...base.abilities, int: 18, wis: 18, cha: 12 }, rankOverrides: { [skill]: 1 },
+    feats: [{ name: `Bloodrager's Insight (${tradition})`, type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' }] }
+  const row = (character: Character, name: string = skill) =>
+    renderToStaticMarkup(<SkillsSection c={character} entries={[ranger]} save={() => {}} />)
+      .split(`class="skill-name">${name}`)[1].split('class="skill-name">')[0]
+  expect(row(c)).toContain('<small>Charisma</small>+1')
+  expect(row(c)).toContain('<b>+5')
+  expect(row({ ...c, feats: [] })).toContain(`<small>${originalAbility}</small>+4`)
+  expect(row({ ...c, subclass: 'Fury' })).toContain(`<small>${originalAbility}</small>+4`)
+  expect(row({ ...c, level: 1 })).toContain(`<small>${originalAbility}</small>+4`)
+  expect(row(c, 'Medicine')).toContain('<small>Wisdom</small>+4')
+})
+
 it('scales the Killer belt bonus by character level for all saved variants', () => {
   const ordinary: ContentEntry = { ...KILLERS_BELT_MAJOR, id: 'ordinary-belt', name: "Killer's Belt",
     source: 'official', level: 4, effects: [] }

@@ -604,7 +604,7 @@ it('uses Bloodrager starting skills and replaces duplicate background training',
   expect(additionalSkillCount({ ...c, subclass: 'Fury' }, [barbarian])).toBe(3)
 })
 
-it.each([['Arcane', 'Arcana', 'Religion'], ['Divine', 'Religion', 'Arcana'], ['Primal', 'Nature', 'Arcana']])(
+it.each([['Arcane', 'Arcana', 'Religion'], ['Divine', 'Religion', 'Arcana'], ['Primal', 'Nature', 'Arcana'], ['Occult', 'Occultism', 'Arcana']])(
   'scales Bloodrager %s tradition skill for free', (choice, skill, other) => {
     const dedication = { name: 'Bloodrager Dedication', type: 'Class Feat', level: 2, slot: 'class:2:0', choice }
     const c: Character = { ...base, className: 'Barbarian', subclass: 'Bloodrager', background: undefined, feats: [dedication] }
@@ -3075,7 +3075,7 @@ describe('ancestryLabel', () => {
         .toMatchObject({ category: 'class' })
     })
 
-    it.each(['Arcane', 'Divine', 'Primal'])('labels Bloodrager by its selected tradition: %s', tradition => {
+    it.each(['Arcane', 'Divine', 'Primal', 'Occult'])('labels Bloodrager by its selected tradition: %s', tradition => {
       const c: Character = { ...base, level: 2, className: 'Barbarian', subclass: 'Bloodrager',
         feats: [{ name: 'Bloodrager Dedication', type: 'Class Feat', level: 2, choice: tradition }] }
       expect(classLabel(c)).toBe(`${tradition} Bloodrager`)

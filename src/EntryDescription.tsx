@@ -122,14 +122,15 @@ function EntryDescriptionContents({ name, entry, choice, prerequisites, access, 
       ?.replace(/;\s*you don['’]t have an animal companion, construct companion, or other companion that functions similarly\.?/i, '')
       .replace(/(?:^|\n\n)Special\s+Once you have a follower, you can never take a feat or class feature that grants an animal companion or another companion that prevents you from having an animal companion\.?/i, '')
   }
-  const primalBloodrager = character?.systems.includes('pf2e') && (active?.name === 'Bloodrager Dedication' && !history.length && choice
-    ? choice === 'Primal' : activeFeatsNamed(character, 'Bloodrager Dedication').some(feat => feat.choice === 'Primal'))
-  if (primalBloodrager && active?.kind === 'feat') {
+  const bloodragerChoice = character?.systems.includes('pf2e') ? active?.name === 'Bloodrager Dedication' && !history.length && choice
+    ? choice : activeFeatsNamed(character, 'Bloodrager Dedication')[0]?.choice : undefined
+  if ((bloodragerChoice === 'Primal' || bloodragerChoice === 'Occult') && active?.kind === 'feat') {
+    const skill = bloodragerChoice === 'Primal' ? 'Nature' : 'Occultism'
     if (active.name === 'Bloodrager Dedication') originalDescription = originalDescription
-      ?.replace(/either the arcane or divine spell list/gi, 'the primal spell list')
-      .replace(/You become trained in Arcana if you chose arcane cantrips or Religion if you chose divine cantrips\./gi, 'You become trained in Nature.')
+      ?.replace(/either the arcane or divine spell list/gi, `the ${bloodragerChoice.toLowerCase()} spell list`)
+      .replace(/You become trained in Arcana if you chose arcane cantrips or Religion if you chose divine cantrips\./gi, `You become trained in ${skill}.`)
     if (['Surging Blood Magic', 'Exultant Blood Magic'].includes(active.name)) originalDescription = originalDescription
-      ?.replace(/(master|legendary) in Arcana or Religion, depending on your chosen tradition/gi, '$1 in Nature')
+      ?.replace(/(master|legendary) in Arcana or Religion, depending on your chosen tradition/gi, `$1 in ${skill}`)
   }
   if (active && ignoresFeatPrerequisites(active) && typeof active.data.prerequisite === 'string') {
     const prerequisite = active.data.prerequisite.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')

@@ -799,6 +799,8 @@ it('checks every Bloodrager feat prerequisite and the selected tradition skill',
     .toEqual({ missing: [], manual: [] })
   expect(featPrerequisiteChecker({ ...primal, rankOverrides: { Arcana: 0, Religion: 0 } }, feats)(byName('Exultant Blood Magic')))
     .toEqual({ missing: [], manual: [] })
+  const occult = { ...dedicated, feats: dedicated.feats.map(feat => feat.name === 'Bloodrager Dedication' ? { ...feat, choice: 'Occult' } : feat) }
+  expect(featPrerequisiteChecker(occult, feats)(byName('Exultant Blood Magic'))).toEqual({ missing: [], manual: [] })
   expect(featPrerequisiteChecker({ ...dedicated, feats: dedicated.feats.map(feat =>
     feat.name === 'Bloodrager Dedication' ? { ...feat, choice: undefined } : feat) }, feats)(byName('Surging Blood Magic')).missing)
     .toContain('master in Arcana or Religion, depending on your chosen tradition')
@@ -806,6 +808,25 @@ it('checks every Bloodrager feat prerequisite and the selected tradition skill',
     .toContain('Rising Blood Magic')
   expect(featPrerequisiteChecker({ ...dedicated, feats: [] }, feats)(byName('Blood Calls Blood')).missing)
     .toContain('Bloodrager Dedication')
+})
+
+it('offers Bloodrager Insight feats only to Bloodrager barbarians', () => {
+  const feats = homebrewCharacterOptions([]).filter(feat => feat.name.startsWith("Bloodrager's Insight ("))
+  expect(feats).toHaveLength(4)
+  const dedication = entry('feat', 'Bloodrager Dedication', { prerequisite: 'Bloodrager', archetype: 'Bloodrager' }, 2, ['Archetype', 'Dedication'])
+  const entries = [dedication, ...feats]
+  const c: Character = { ...base, level: 2, subclass: 'Bloodrager',
+    feats: [{ name: dedication.name, type: 'Class Feat', level: 2, slot: 'class:2:0', choice: 'Occult' }] }
+  const slot = { category: 'archetype' as const, level: 2, key: 'archetype:2:0' }
+  for (const feat of feats) {
+    expect(feat.level).toBe(2)
+    expect(eligibleFeats(entries, c, slot)).toContain(feat)
+    expect(eligibleFeats(entries, { ...c, subclass: 'Fury' }, slot)).not.toContain(feat)
+    expect(eligibleFeats(entries, { ...c, className: 'Ranger' }, slot)).not.toContain(feat)
+    expect(eligibleFeats(entries, { ...c, feats: [] }, slot)).not.toContain(feat)
+    expect(eligibleFeats(entries, c, { ...slot, level: 1 })).not.toContain(feat)
+    expect(eligibleFeats(entries, c, { ...slot, category: 'class', key: 'class:2:bloodrager' })).not.toContain(feat)
+  }
 })
 
 it('offers Bloodrager archetype feats in class slots at their archetype levels', () => {

@@ -20,14 +20,14 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-it('shows Primal Bloodrager homebrew rules in the official feat descriptions', async () => {
+it.each([['Primal', 'Nature'], ['Occult', 'Occultism']])('shows %s Bloodrager homebrew rules in the official feat descriptions', async (tradition, skill) => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pfSnapshot)
   const entries = hits.filter(hit => ['Bloodrager Dedication', 'Surging Blood Magic', 'Exultant Blood Magic'].includes(String(hit._source?.name)))
     .map(hit => mapAonHit(hit, 'pf2e')).filter((entry): entry is ContentEntry => !!entry && entry.kind === 'feat')
   const character: Character = { id: 'barbarian', name: 'Barbarian', className: 'Barbarian', subclass: 'Bloodrager',
     systems: ['pf2e'], level: 20, abilities: { str: 18, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
-    feats: [{ name: 'Bloodrager Dedication', type: 'Class Feat', level: 2, choice: 'Primal' }],
+    feats: [{ name: 'Bloodrager Dedication', type: 'Class Feat', level: 2, choice: tradition }],
     equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const container = document.createElement('div')
   document.body.append(container)
@@ -37,11 +37,11 @@ it('shows Primal Bloodrager homebrew rules in the official feat descriptions', a
       <EntryDescription key={entry.id} name={entry.name} entry={entry} character={character} entries={entries} />)}</>))
     const dialogs = [...container.querySelectorAll('dialog')].map(dialog => dialog.textContent ?? '')
     const dedication = dialogs.find(text => text.includes('You gain a spell repertoire'))!
-    expect(dedication).toContain('from the primal spell list')
-    expect(dedication).toContain('You become trained in Nature.')
+    expect(dedication).toContain(`from the ${tradition.toLowerCase()} spell list`)
+    expect(dedication).toContain(`You become trained in ${skill}.`)
     expect(dedication).not.toContain('either the arcane or divine spell list')
-    expect(dialogs.find(text => text.includes('Your blood courses with magic'))).toContain('master in Nature')
-    expect(dialogs.find(text => text.includes('The magic in your blood sings'))).toContain('legendary in Nature')
+    expect(dialogs.find(text => text.includes('Your blood courses with magic'))).toContain(`master in ${skill}`)
+    expect(dialogs.find(text => text.includes('The magic in your blood sings'))).toContain(`legendary in ${skill}`)
   } finally { await act(async () => root.unmount()) }
 })
 

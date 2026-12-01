@@ -393,6 +393,13 @@ const homebrewFeat = (id: string, name: string, level: number, traits: string[],
   id: `homebrew:${id}`, systems: ['pf2e'], kind: 'feat', source: 'homebrew', name, level, traits, description, data, effects: [], updatedAt: 1,
 })
 
+export const BLOODRAGER_INSIGHTS = [
+  { tradition: 'Arcane', skill: 'Arcana' },
+  { tradition: 'Divine', skill: 'Religion' },
+  { tradition: 'Primal', skill: 'Nature' },
+  { tradition: 'Occult', skill: 'Occultism' },
+] as const
+
 export const PERSISTENT_SPELLS = [
   { name: 'Keen Smell', level: 6 },
   { name: 'Canopy Crawler', level: 8 },
@@ -570,6 +577,10 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
     ...rangerCopies,
     ...familiarFeatCopies,
     ...copiedClassFeats,
+    ...BLOODRAGER_INSIGHTS.map(({ tradition, skill }) =>
+      homebrewFeat(`bloodragers-insight-${tradition.toLowerCase()}`, `Bloodrager's Insight (${tradition})`, 2, ['Archetype'],
+        `Use your Charisma modifier instead of the usual ability modifier for ${skill} checks.`,
+        { archetype: 'Bloodrager', prerequisite: 'Bloodrager' })),
     homebrewFeat('swordsgoblin', 'Swordsgoblin', 5, ['Goblin'],
       'Your proficiency rank with the explosive dogslicer matches your highest weapon or unarmed attack proficiency rank.'),
     homebrewFeat('cave-skitter', 'Cave Skitter', 17, ['Goblin'],

@@ -400,12 +400,15 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
       return evaluate('Warrior of Legend Dedication', level, trail)
     if (['bloodrager', 'vindicator', 'avenger', 'runelord', 'warrior of legend'].includes(name)
       && trail.has(`${name} dedication`)) return resultFor(key(facts.classArchetype ?? '') === name, text)
+    if (name === 'bloodrager' && [...trail].some(feat => /^bloodrager's insight \((?:arcane|divine|primal|occult)\)$/.test(feat)))
+      return resultFor(key(facts.classArchetype ?? '') === 'bloodrager', text)
     const bloodragerSkill = /^(master|legendary) in arcana or religion, depending on your chosen tradition$/.exec(name)
     if (bloodragerSkill && (trail.has('surging blood magic') || trail.has('exultant blood magic'))) {
       const skill = facts.bloodragerTradition === 'Arcane' ? 'Arcana'
-        : facts.bloodragerTradition === 'Divine' ? 'Religion' : facts.bloodragerTradition === 'Primal' ? 'Nature' : undefined
+        : facts.bloodragerTradition === 'Divine' ? 'Religion' : facts.bloodragerTradition === 'Primal' ? 'Nature'
+          : facts.bloodragerTradition === 'Occult' ? 'Occultism' : undefined
       return resultFor(!!skill && (facts.buildSkillRanks ?? facts.ranks)[skill] >= RANKS.indexOf(bloodragerSkill[1]),
-        skill === 'Nature' ? `${bloodragerSkill[1]} in Nature` : text)
+        skill === 'Nature' || skill === 'Occultism' ? `${bloodragerSkill[1]} in ${skill}` : text)
     }
     if (name === 'master in a paradox skill for a paradox other than your chosen paradox') {
       const selected = WITCHWARPER_PARADOXES.find(paradox => key(paradox.name) === key(facts.subclass ?? ''))
