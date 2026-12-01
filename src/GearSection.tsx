@@ -12,7 +12,7 @@ import { SourceNote } from './Info'
 import { EntryDescription } from './EntryDescription'
 import { damageGroupingType, DamageRoll, MultipleDamageRoll } from './SpellDamage'
 import { ABILITY_LABEL, APEX_AUGMENTATIONS, MOBILITY_ENHANCER_SPEEDS, activeApexAugmentation, armorBulk, armorStrengthMet, installedApexAugmentations } from './builder'
-import { barbarianInstinct, classHandwrapKind, isGiantWeapon } from './builder'
+import { barbarianInstinct, canUseEmptyQuiver, classHandwrapKind, isGiantWeapon } from './builder'
 import { addBombEquipment, gradedItemBase, isLowestGrade } from './gradedItems'
 import { equipmentDisplayName, specificMagicItemName } from './equipmentGroups'
 import { adoptedAncestryText, hasCyborgHeritage, selectedFeatEntry } from './featChoices'
@@ -1705,6 +1705,9 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           : canThrowMelee(a)
           ? [{ form: 'Melee', weapon: enhanced, attack: a },
             { form: 'Ranged', weapon: enhanced, attack: weaponAttack(c, entries, w, { thrown: true }) }]
+          : canUseEmptyQuiver(c, a.entry)
+          ? [{ form: 'Ranged', weapon: enhanced, attack: a },
+            { form: 'Melee', weapon: enhanced, attack: weaponAttack(c, entries, w, { meleeBow: true }) }]
           : [{ form: undefined, weapon: enhanced, attack: a },
             ...(c.raging && activeFeatsNamed(c, 'Raging Thrower').length && a.thrownRange > 0
               ? [{ form: 'Thrown', weapon: enhanced, attack: weaponAttack(c, entries, w, { thrown: true }) }] : [])])
@@ -2116,7 +2119,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             critical19={natural19Matters(c, entries, undefined, bomb.attack)} />}
             {bomb.damage && <>{bomb.attack && <br />}
               <BombDamage name={name} damage={bomb.damage} splash={bomb.splash} splashType={bomb.type} persistentDamage={bomb.persistent} range={bomb.attack?.range} /></>}
-            {bomb.splash !== undefined && !bomb.damage && <>{bomb.attack ? ', ' : ''}{bomb.splash} {bomb.type} splash
+            {bomb.splash !== undefined && !bomb.damage && <>{bomb.attack ? ', ' : ''}{bomb.splash} {bomb.type} (Splash)
               {bomb.calculated && <SourceNote source="Calculated Splash" note="Uses the higher of the normal splash damage and your Intelligence modifier." />}</>}
             {bomb.persistent && !bomb.damage && <><br /><BombDamage name={name} damage={bomb.persistent} persistent range={bomb.attack?.range} /></>}
           </small>

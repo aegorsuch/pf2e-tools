@@ -542,6 +542,19 @@ it.each([false, true])('opens parameterized weapon trait definitions in both vie
   expect(markup).toContain('Volley trait rules.')
 })
 
+it('adds a melee Empty Quiver form to a bow row only while the stance is active', () => {
+  const bow: ContentEntry = { ...weapon, id: 'longbow', name: 'Longbow', traits: ['Deadly d10', 'Volley 30 ft.'],
+    data: { ...weapon.data, weapon_type: 'Ranged', weapon_group: 'Bow', range: 100, damage: '1d8 piercing', hands: '1+' } }
+  const base: Character = { ...character([]), className: 'Ranger', feats: [{ name: 'Empty Quiver Stance', type: 'Class Feat', level: 1 }],
+    weapons: [{ id: 'bow', name: bow.name, potency: 0, striking: 0, runes: [] }] }
+  const html = (c: Character) => renderToStaticMarkup(<WeaponList c={c} entries={[bow]} save={() => {}} displayOnly={false} />)
+  expect(html(base)).not.toContain('Roll Longbow Melee attack')
+  const active = html({ ...base, activeStance: 'Empty Quiver Stance' })
+  expect(active).toContain('Roll Longbow Melee attack')
+  expect(active).toContain('Melee Damage')
+  expect(active).toContain('Bludgeoning')
+})
+
 function OpenGearSearch({ tab = 'Standard', ...props }: Parameters<typeof Search>[0] & { tab?: 'Standard' | 'Specific' | 'All' }) {
   const tree = Search(props)
   if (tree.type === 'button' && isValidElement<{ onClick?: () => void }>(tree)) tree.props.onClick?.()

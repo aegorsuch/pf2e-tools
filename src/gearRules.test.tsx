@@ -139,7 +139,7 @@ it('toggles Torch Goblin fire damage and its granted boiling spit', () => {
   expect(weaponAttack(active, entries, spit)).toMatchObject({ damage: expect.stringContaining('fire'), range: 30 })
   expect(weaponAttack(active, entries, spit).additionalDamage.some(item => item.source === 'Torch Goblin')).toBe(false)
   expect(weaponAttack(active, entries, fist).additionalDamage).toContainEqual(
-    expect.objectContaining({ source: 'Torch Goblin', value: '2 fire', note: expect.stringContaining('adjacent') }))
+    expect.objectContaining({ source: 'Torch Goblin', value: '2 fire', note: '' }))
   expect(weaponAttack(c, entries, fist).additionalDamage.some(item => item.source === 'Torch Goblin')).toBe(false)
   const settings = getSettings()
   try {

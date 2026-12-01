@@ -708,7 +708,7 @@ function DamageResultText({ damage, result, showPrimaryLabel = true, separator =
       }, []) : components.map((component, index) => ({ type: component.type, displayType: component.displayType ?? component.type, value: result[index] }))
       if (damage.combineComponents && damage.minimum !== undefined) totals[0].value = Math.max(damage.minimum, totals[0].value)
       return totals.map((component, index) =>
-        <span key={index}>{index > 0 && separator}{component.value} {component.displayType}
+        <span key={index}>{index > 0 && separator}{component.value} {component.displayType.replace(/\s+splash$/i, ' (Splash)')}
           {damage.targetComponents !== undefined && index < damage.targetComponents && ' (Target)'}</span>)
     })()}</>
     : <> {damage.outcomes?.map((outcome, index) =>

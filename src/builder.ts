@@ -10724,7 +10724,11 @@ export function tailbladeInheritance(c: Character, entries: ContentEntry[], weap
   return { traits: [...new Set(traits)], replacedTailIds }
 }
 
-export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeapon, options: { thrown?: boolean; skipTailbladeInheritance?: boolean; skipHandInheritance?: boolean; skipRocketFist?: boolean } = {}) {
+export const canUseEmptyQuiver = (c: Character, entry: ContentEntry | undefined) => !!entry && c.systems.includes('pf2e')
+  && c.activeStance === 'Empty Quiver Stance' && activeFeatsNamed(c, 'Empty Quiver Stance').length > 0
+  && /^(?:bows?|crossbows?)$/i.test(String(entry.data.weapon_group ?? '').trim())
+
+export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeapon, options: { thrown?: boolean; meleeBow?: boolean; skipTailbladeInheritance?: boolean; skipHandInheritance?: boolean; skipRocketFist?: boolean } = {}) {
   const upgrades = installedWeaponUpgrades(c, entries, w)
   w = effectiveWeapon(c, entries, w)
   const propulsiveShield = w.id === solarianFlare.id && c.systems.includes('sf2e')
@@ -10737,6 +10741,11 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   if (entry && w.id === naniteAttack.id && hasNaniteAttack(c)) {
     entry = { ...entry, traits: [...entry.traits, ...alterationArrayTraits(c)],
       data: { ...entry.data, damage: `1d6 ${(c.alterationArray?.damageType ?? 'Bludgeoning').toLowerCase()}` } }
+  }
+  if (entry && options.meleeBow && canUseEmptyQuiver(c, entry)) {
+    entry = { ...entry, traits: ['Finesse', 'Two-Hand d8'],
+      data: { ...entry.data, weapon_type: 'Melee', weapon_category: 'Martial', weapon_group: 'Club', damage: '1d4 bludgeoning',
+        range: 0, thrown_range: 0 } }
   }
   if (entry && isHardlightInheritanceWeapon(entry)) {
     const existingTraits = entry.traits
@@ -11221,7 +11230,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
         ? [{ source: 'Bleeding Canines', value: `${dice} persistent bleed (critical hit)`,
           note: 'On a critical hit, deal 1 persistent bleed damage per weapon damage die.' }] : []),
       ...(c.systems.includes('pf2e') && isFeatEffectActive(c, 'Torch Goblin') && !ranged && dice > 0
-        ? [{ source: 'Torch Goblin', value: `${dice} fire`, note: 'Only against adjacent creatures while taking persistent fire damage.' }] : []),
+        ? [{ source: 'Torch Goblin', value: `${dice} fire`, note: '' }] : []),
       ...(battleBonus ? [{ source: 'Embodiment of Battle (status)', value: `${battleBonus}`, note: '' }] : []),
       ...(innerUpheaval ? [{ source: 'Inner Upheaval',
         value: `${1 + Math.floor((Math.ceil(c.level / 2) - 1) / 4)}d6 ${innerDamageType}`,
