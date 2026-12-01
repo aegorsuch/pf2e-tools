@@ -34,6 +34,21 @@ it('grants Fleshwarp Startling Appearance training and Intimidating Glare', () =
   expect(automaticFeatGrants(vigilante, [])).not.toContainEqual(expect.objectContaining({ name: 'Intimidating Glare' }))
 })
 
+it('grants Fleshwarp skill training, replacement slots, and trained Warfare Lore', () => {
+  const legion = { name: 'Embodied Legionary Subjectivity', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0' }
+  const compliance = { name: 'Transposable Compliance', type: 'Ancestry Feat', level: 5, slot: 'ancestry:5:0' }
+  const c: Character = { ...base, ancestry: 'Fleshwarp', level: 5, className: undefined, background: undefined,
+    feats: [legion, compliance] }
+  expect(ranksAt(c, [])).toMatchObject({ Arcana: 1, Athletics: 1, Medicine: 1, 'Warfare Lore': 1 })
+  expect(trainedFeatLores(c, [])).toContainEqual({ name: 'Warfare Lore', source: legion.name })
+  const background = entry('background', 'Scholar', { skill: 'Arcana, Medicine' })
+  const trained = { ...c, background: background.name, skillPicks: ['Nature', 'Society'] }
+  expect(additionalSkillCount(trained, [background]) - additionalSkillCount({ ...trained, feats: [] }, [background])).toBe(2)
+  expect(ranksAt(trained, [background])).toMatchObject({ Arcana: 1, Athletics: 1, Medicine: 1, Nature: 1, Society: 1 })
+  expect(ranksAt({ ...c, level: 4 }, []).Medicine ?? 0).toBe(0)
+  expect(trainedFeatLores({ ...c, level: 0 }, [])).toEqual([])
+})
+
 it('clears Bone Shield activation and raised state when removed', () => {
   const c: Character = { id: 'bone-shield', name: 'Test', systems: ['pf2e'], level: 1,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],

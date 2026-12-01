@@ -2553,17 +2553,19 @@ const ANCESTRY_SKILL_GRANTS: Record<string, { skill: string; feat?: string }> = 
   'Beastie Blood': { skill: 'Nature', feat: 'Ride' },
   Shiny: { skill: 'Performance' },
   'Startling Appearance (Fleshwarp)': { skill: 'Intimidation', feat: 'Intimidating Glare' },
+  'Transposable Compliance': { skill: 'Medicine' },
 }
 const SKILLS_TAB_ANCESTRY_GRANTS = ['Pitborn', "Caretaker's Intuition", 'Jotunborn Grappler', 'Guardian Dedication',
   'Earned Glory', 'Round Ears', 'Sociable', 'Cite the Deep Lore', "Diplomat's Facade", 'Broken Hand Technique', 'Spelunker',
   'Adroit Manipulation', 'Innocuous', 'Magically Melodious', 'Prairie Rider', 'Overlooked Mastermind',
   'Land Feet First', 'Night Eyes', 'Well-Connected', 'Harmonic Sensitivity', 'Beastie Blood', 'Shiny',
-  'Startling Appearance (Fleshwarp)']
+  'Startling Appearance (Fleshwarp)', 'Transposable Compliance']
 
 function ancestrySkillGrant(c: Character, entries: ContentEntry[], name: string) {
   const grant = ANCESTRY_SKILL_GRANTS[name]
   const system = ['Pitborn', "Caretaker's Intuition", 'Jotunborn Grappler', 'Guardian Dedication', 'Earned Glory', 'Round Ears',
-    'Sociable', 'Adroit Manipulation', 'Innocuous', 'Prairie Rider', 'Overlooked Mastermind', 'Startling Appearance (Fleshwarp)'].includes(name)
+    'Sociable', 'Adroit Manipulation', 'Innocuous', 'Prairie Rider', 'Overlooked Mastermind',
+    'Startling Appearance (Fleshwarp)', 'Transposable Compliance'].includes(name)
     ? 'pf2e' : 'sf2e'
   if (!grant || !c.systems.includes(system)) return undefined
   const source = selectedFeatEntry(c, entries, name)
@@ -5803,6 +5805,8 @@ export function deityLabel(deity: ContentEntry) {
 
 export function trainedFeatLores(c: Character, entries?: ContentEntry[]) {
   return [
+    ...(c.systems.includes('pf2e') && activeFeatsNamed(c, 'Embodied Legionary Subjectivity').length
+      ? [{ name: 'Warfare Lore', source: 'Embodied Legionary Subjectivity' }] : []),
     ...(c.systems.includes('pf2e') && activeFeatsNamed(c, 'Underworld Investigator').length
       ? [{ name: 'Underworld Lore', source: 'Underworld Investigator' }] : []),
     ...(c.systems.includes('sf2e') ? activeFeatsNamed(c, 'Experienced Laborer').flatMap(feat => {
@@ -5843,6 +5847,7 @@ const ANCESTRY_SKILL_ONLY_GRANTS: Record<string, string[]> = {
   'Vandal': ['Thievery'],
   'Bouncy Goblin': ['Acrobatics'],
   'Extra Squishy': ['Acrobatics'],
+  'Embodied Legionary Subjectivity': ['Arcana', 'Athletics'],
 }
 function ancestryLoreGrant(c: Character, entries: ContentEntry[], name: string) {
   if (ANCESTRY_LORE_GRANTS[name]) return ANCESTRY_LORE_GRANTS[name]
@@ -6042,6 +6047,7 @@ export function senses(c: Character, entries: ContentEntry[]) {
     for (const sense of tokens(heritage.data.grants_senses)) addVision(sense, heritage.name)
   }
   if (activeFeatsNamed(c, 'Arcane Eye').length) addVision('Darkvision', 'Arcane Eye')
+  if (c.systems.includes('pf2e') && activeFeatsNamed(c, 'Deepvision').length) addVision('Darkvision', 'Deepvision')
   if (activeFeatsNamed(c, 'Nightvision Adaptation').length) addVision('Darkvision', 'Nightvision Adaptation')
   if (activeFeatsNamed(c, 'Stalking Feline Mask').length) {
     const darkvision = out.findIndex(sense => sense.value.toLowerCase() === 'darkvision')
@@ -6055,6 +6061,11 @@ export function senses(c: Character, entries: ContentEntry[]) {
   }
   if (c.systems.includes('sf2e') && activeFeatsNamed(c, 'Vibration Whiskers').length) {
     addVision('Motion sense (imprecise) 30 feet', 'Vibration Whiskers')
+  }
+  if (c.systems.includes('pf2e') && activeFeatsNamed(c, 'Uncanny Awareness').some(feat =>
+    feat.sourceId ? feat.sourceId === 'feat-2524' || selectedFeatEntry(c, entries, feat.name, feat.sourceId)?.systems.includes('pf2e')
+      : ancestryFeatTraits(c).includes('fleshwarp'))) {
+    addVision('Motion sense (imprecise) 30 feet', 'Uncanny Awareness')
   }
   if (c.systems.includes('sf2e') && activeFeatsNamed(c, 'Sensitive Antennae').length) {
     addVision(`Thoughtsense (${c.level >= 9 ? 'imprecise' : 'vague'}) 30 feet`, 'Sensitive Antennae')
@@ -6387,6 +6398,9 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
     const grant = ancestrySkillGrant(c, entries, feat.name)
     if (grant?.feat && featTakenLevel(feat) <= c.level && !grantedFeats.includes(grant.feat))
       grants.push({ name: grant.feat, source: feat.name, level: featTakenLevel(feat) })
+    if (c.systems.includes('pf2e') && feat.name === 'Embodied Dreadnought Subjectivity'
+      && featTakenLevel(feat) <= c.level && !grantedFeats.includes('Hefty Hauler'))
+      grants.push({ name: 'Hefty Hauler', source: feat.name, level: featTakenLevel(feat) })
     const lore = ancestryLoreGrant(c, entries, feat.name)?.lore
       ?? (feat.name === 'Ancestral Skills' ? ancestralSkillLores(c, entries, [feat])[0] : undefined)
     if (lore && featTakenLevel(feat) <= c.level) grants.push({
@@ -6816,9 +6830,11 @@ export function bulkLimits(c: Character, entries: ContentEntry[]) {
     const increase = /(?:^|[.!?]\s+|\n\s*)Increase your (?:maximum and encumbered|encumbered and maximum) Bulk limits by (\d+)\b/i
       .exec(feat?.description ?? '')
     const value = increase ? Number(increase[1])
-      : name === 'Talon Transporter' && priorHefty || name === 'Adrenaline Rush' && c.raging ? 2 : 0
+      : name === 'Hefty Hauler' || name === 'Talon Transporter' && priorHefty || name === 'Adrenaline Rush' && c.raging ? 2 : 0
     if (value) bonuses.push({ source: name, encumbered: value, maximum: value })
   }
+  if (c.systems.includes('pf2e') && names.has('Embodied Dreadnought Subjectivity'))
+    bonuses.push({ source: 'Embodied Dreadnought Subjectivity', encumbered: 0, maximum: 3 })
   if (classFeatures(entries, c).some(feature => feature.name === 'Walking Armory')) {
     const constitution = abilityMod(c.abilities.con)
     bonuses.push({ source: 'Walking Armory', encumbered: Math.ceil(constitution / 2), maximum: constitution })
@@ -11093,6 +11109,10 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     rageDamage,
     areaAttacks,
     additionalDamage: [...supportDamage,
+      ...(c.systems.includes('pf2e') && weaponCategory(entry) === 'Unarmed'
+        && activeFeatsNamed(c, 'Coating of Slime').length
+        ? [{ source: 'Coating of Slime', value: '1d4 persistent acid (critical hit)',
+          note: 'On a critical hit with an unarmed attack.' }] : []),
       ...(w.id === 'pf2e:graft:bleeding-canines' && dice > 0
         ? [{ source: 'Bleeding Canines', value: `${dice} persistent bleed (critical hit)`,
           note: 'On a critical hit, deal 1 persistent bleed damage per weapon damage die.' }] : []),

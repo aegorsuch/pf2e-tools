@@ -2,6 +2,7 @@ import { Children, isValidElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, expect, it, onTestFinished } from 'vitest'
 import snapshot from '../public/data/aon-sf2e.json?raw'
+import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 import { mapAonHit, mapAonHits } from './aon'
 import { parseFeatSpellGrants } from './aonQuery'
 import { activeFeatsNamed, canChangeUntamedForm, classDifficultyClass, classSpellcasting, eligibleFeats, featChoiceOptions, featSelectionPrerequisiteChecker, focusSpells, hitPointBonuses, knowsSpell, maxHp, movementSpeeds, oakenResilience, ownedWeapons, resistances, savingThrowBreakdown, senses, spellActiveChange, spellDifficultyClass, temporaryHpGrant, untamedFormOptions, weaponAttack } from './builder'
@@ -20,6 +21,30 @@ import { spellActionRolls } from './SpellDamage'
 import { getSettings, updateSettings } from './settings'
 
 let previousAutoHeighten: boolean
+
+it('grants Fleshwarp innate spells with their individual daily uses and acquisition levels', () => {
+  const names = ['Aberration Kinship', 'Captivating Curiosity', 'Spew Tentacles', 'Embodied Dragoon Subjectivity']
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const sources = mapAonHits(hits.filter(hit => names.includes(String(hit._source?.name))), 'pf2e')
+  const spells = ['Mindlink', 'Enthrall', 'Black Tentacles', 'Gentle Landing', 'Marvelous Mount']
+    .map(name => entry(name, 'spell'))
+  const c: Character = { ...base, ancestry: 'Fleshwarp', level: 13,
+    feats: sources.filter(source => source.kind === 'feat').map(source => ({
+      name: source.name, type: 'Ancestry Feat', level: source.level, sourceId: source.id,
+    })) }
+  const grants = grantedFeatSpells(c, [...sources, ...spells])
+  expect(grants.map(grant => grant.entry.name)).toEqual(expect.arrayContaining(spells.map(spell => spell.name)))
+  expect(grants.every(grant => grant.rule.tradition?.toLowerCase() === 'occult' && dailyInnateUses(c, grant)?.limit === 1)).toBe(true)
+  expect(grants.find(grant => grant.entry.name === 'Enthrall')?.rank).toBe(3)
+  expect(grants.find(grant => grant.entry.name === 'Mindlink')?.rule.condition).toBe('Can target only aberrations')
+  expect(grants.find(grant => grant.entry.name === 'Black Tentacles')?.rule.condition).toBe('Tentacles do not grapple you')
+  expect(grantedFeatSpells({ ...c, level: 4 }, [...sources, ...spells]).map(grant => grant.entry.name)).toEqual(['Mindlink'])
+  const actual = mapAonHits(hits.filter(hit => ['Mindlink', 'Enthrall', 'Gentle Landing', 'Marvelous Mount']
+    .includes(String(hit._source?.name)) && hit._source?.category === 'spell'), 'pf2e')
+  const available = grantedFeatSpells(c, [...sources, ...actual])
+  expect(available.map(grant => grant.entry.name)).toEqual(expect.arrayContaining(['Mindlink', 'Enthrall', 'Gentle Landing', 'Marvelous Mount']))
+  expect(unresolvedFeatSpells(c, [...sources, ...actual]).map(item => item.name)).toContain('black tentacles')
+})
 beforeEach(() => {
   previousAutoHeighten = getSettings().innateAutoHeighten
   updateSettings({ innateAutoHeighten: false })
@@ -2091,7 +2116,7 @@ it('applies Untamed Shift selected effects, attack runes, heightening, and form 
   for (const displayOnly of [false, true]) {
     const weapons = renderToStaticMarkup(<WeaponList c={{ ...c, level: 19 }} entries={[]} save={() => {}} displayOnly={displayOnly} />)
     expect(weapons).toContain('aria-haspopup="dialog">Claws</button>')
-    expect(weapons).toContain(' + 4d6 persistent bleed')
+    expect(weapons).toContain(' + 4d6 Persistent Bleed')
     expect(weapons).not.toContain('on a hit (Untamed Shift)')
   }
 })

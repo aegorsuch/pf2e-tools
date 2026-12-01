@@ -20,6 +20,7 @@ import { getSettings } from './settings'
 import { backgroundLoreChoiceOptions, backgroundLoreSlots, backgroundSkillSlots, chosenLoreFeats, normalizeGrantedSkillSpending, skillRankAllocations, skillRankGrantSources, skillRankRequirements, skillTokenPurchase, skillTokenState } from './builder'
 import { SearchableSelect } from './SearchableSelect'
 import { characterHeritages } from './heritages'
+import { selectedFeatEntry } from './featChoices'
 import { divineIntercessionWeaknesses, hasDivineIntercession } from './divineIntercessions'
 import { artifactItemSkillBonus, hunterArrowheadBonus, outwitSkillBonus } from './builder'
 import { ERUDITE_LORE_KEY, eruditeWarrior, isSoldier, soldierStyle } from './soldier'
@@ -749,7 +750,10 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
             source="Rider" note={`${conditionalTotal(1)} to Command an Animal checks for your own animal companion, if a check is required.`} />}
           {s.name === 'Nature' && c.systems.includes('sf2e') && !!activeFeatsNamed(c, 'Beastie Blood').length && <SourceNote inlineSource={false}
             source="Beastie Blood" note={`${conditionalTotal(1)} to Command an Animal when the target is trained as a mount (+1 circumstance; circumstance bonuses do not stack).`} />}
-          {CONDITIONAL_BONUSES.filter(b => b.stats.includes(s.name) && activeFeatsNamed(c, b.feat).length > 0).map(b => <SourceNote key={b.feat} inlineSource={false}
+          {CONDITIONAL_BONUSES.filter(b => b.stats.includes(s.name) && activeFeatsNamed(c, b.feat).some(feat =>
+            b.feat !== 'Uncanny Awareness' || c.systems.includes('sf2e')
+              && (feat.sourceId ? selectedFeatEntry(c, entries, feat.name, feat.sourceId)?.systems.includes('sf2e')
+                : c.ancestry === 'Kasatha'))).map(b => <SourceNote key={b.feat} inlineSource={false}
             source={b.feat} note={`${b.type === 'status' ? signed(total + b.bonus) : conditionalTotal(b.bonus)} ${b.text} (+${b.bonus} ${b.type}).`} />)}
           {s.name === 'Diplomacy' && !!activeFeatsNamed(c, 'Extended Family').length && <SourceNote inlineSource={false}
             source="Extended Family" note={`${conditionalTotal(1)} to Make an Impression or Request against ysoki (+1 circumstance).`} />}

@@ -129,6 +129,7 @@ const spellAlias = (name: string) => name.toLowerCase() === 'pass without trace'
   : name.toLowerCase() === 'goodberry' ? 'cornucopia'
     : name.toLowerCase() === 'ki form' ? 'qi form' : name.toLowerCase() === 'empty body' ? 'embrace nothingness'
     : name.toLowerCase() === 'phantom steed' ? 'marvelous mount'
+    : name.toLowerCase() === 'feather fall' ? 'gentle landing'
       : name.toLowerCase() === 'sure strike' ? 'true strike'
         : name.toLowerCase() === 'true strike' ? 'sure strike' : name.toLowerCase()
 const matchesSpell = (spell: ContentEntry, name: string) => normalizeSpellName(spell.name) === normalizeSpellName(name)
@@ -1174,7 +1175,11 @@ function computeGrantedFeatSpells(c: Character, entries: ContentEntry[], consoli
         ? { ...rule, tradition: gnomeTradition } : rule)
       .map(rule => feat.name === 'Scarlet Strands' && rule.kind === 'innate'
         && rule.spells.some(name => name.toLowerCase() === 'web')
-        ? { ...rule, condition: 'Requires a free hand to pluck and throw hairs' } : rule)
+        ? { ...rule, condition: 'Requires a free hand to pluck and throw hairs' }
+        : feat.name === 'Aberration Kinship' && rule.kind === 'innate'
+        ? { ...rule, condition: 'Can target only aberrations' }
+        : feat.name === 'Spew Tentacles' && rule.kind === 'innate'
+        ? { ...rule, condition: 'Tentacles do not grapple you' } : rule)
     const options = featSpellOptions(c, entries, feat)
     if (feat.name === 'Cackle' && c.className === 'Witch' && c.systems.includes('pf2e')) {
       const spell = matchingSpells(entries, 'Cackle')[0]

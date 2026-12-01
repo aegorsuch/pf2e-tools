@@ -59,6 +59,7 @@ export const CONDITIONAL_BONUSES: ConditionalBonus[] = [
   check('Animal Elocutionist', 'Diplomacy', 1, 'to Make an Impression on animals'),
   check('Pounding Leap', 'Athletics', 2, "to High Jump or Long Jump when attempting the feat's special Strike"),
   check('Folk Healer', 'Medicine', 1, 'to Treat Wounds and Treat Disease'),
+  check('Transposable Compliance', 'Medicine', 1, 'to Administer First Aid or Treat Wounds using your physiology'),
   check('Fey Fellowship', 'Perception', 2, 'against fey'),
   check('Handy with Your Paws', 'Crafting', 1, 'to Repair non-magical items'),
   check('Illusion Sense', 'Perception', 1, 'against illusions'),

@@ -31,6 +31,38 @@ const base: Character = {
   feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
 
+it('applies Fleshwarp senses, movement, slime, and Dreadnought bulk at the acquired level', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const names = ['Deepvision', 'Uncanny Awareness', 'Finned Ridges', 'Gripping Limbs',
+    'Coating of Slime', 'Embodied Dreadnought Subjectivity', 'Hefty Hauler']
+  const entries = mapAonHits(hits.filter(hit => names.includes(String(hit._source?.name))), 'pf2e')
+  const feats = names.slice(0, -1).map(name => {
+    const source = entries.find(entry => entry.kind === 'feat' && entry.name === name)!
+    return { name, type: 'Ancestry Feat', level: source.level, sourceId: source.id }
+  })
+  const c: Character = { ...base, ancestry: 'Fleshwarp', level: 9, feats }
+  expect(senses(c, entries)).toEqual(expect.arrayContaining([
+    { value: 'Darkvision', source: 'Deepvision' }, { value: 'Motion sense (imprecise) 30 feet', source: 'Uncanny Awareness' },
+  ]))
+  expect(movementSpeeds(c, entries)).toEqual(expect.arrayContaining([
+    expect.objectContaining({ name: 'Swim', feet: 15 }), expect.objectContaining({ name: 'Climb', feet: 15 }),
+  ]))
+  expect(automaticFeatGrants(c, entries)).toContainEqual(expect.objectContaining({ name: 'Hefty Hauler', source: 'Embodied Dreadnought Subjectivity' }))
+  const normal = bulkLimits({ ...c, feats: [] }, entries)
+  expect(bulkLimits(c, entries)).toMatchObject({ encumbered: normal.encumbered + 2, maximum: normal.maximum + 5 })
+  const fist: OwnedWeapon = { id: 'supplemental:fist', name: 'Fist', potency: 0, striking: 0, runes: [] }
+  expect(weaponAttack(c, entries, fist).additionalDamage).toContainEqual(expect.objectContaining({
+    source: 'Coating of Slime', value: '1d4 persistent acid (critical hit)',
+  }))
+  const sword = content('weapon', 'Longsword', { weapon_category: 'Martial', weapon_type: 'Melee', damage: '1d8 slashing' })
+  expect(weaponAttack(c, [sword, ...entries], { ...fist, id: 'sword', name: sword.name }).additionalDamage)
+    .not.toContainEqual(expect.objectContaining({ source: 'Coating of Slime' }))
+  const early = { ...c, level: 4 }
+  expect(senses(early, entries)).not.toContainEqual(expect.objectContaining({ source: 'Uncanny Awareness' }))
+  expect(weaponAttack(early, entries, fist).additionalDamage).not.toContainEqual(expect.objectContaining({ source: 'Coating of Slime' }))
+  expect(bulkLimits(early, entries)).toMatchObject(bulkLimits({ ...early, feats: [] }, entries))
+})
+
 it('grants each selected Fleshwarp Living Weapon attack without activating Wild Hunter weapons', () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
   const entries = mapAonHits(hits.filter(hit => hit._id === 'feat-2518'), 'pf2e')
