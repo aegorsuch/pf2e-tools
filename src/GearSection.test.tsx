@@ -3096,6 +3096,26 @@ it('shows rune levels and sorts existing weapon runes alphabetically', () => {
   expect(markup).not.toContain('>Draw</button>')
 })
 
+it('sorts granted and selected weapon and armor runes together without changing ownership', () => {
+  const c = character([{ name: 'Living Weapon', type: 'General Feat', level: 1 }], true)
+  const weaponMarkup = renderToStaticMarkup(<WeaponList c={c} entries={[weapon, shifting]} save={() => {}} />)
+  expect(weaponMarkup.indexOf('>Flaming</button>')).toBeLessThan(weaponMarkup.indexOf('>Shifting *</button>'))
+  expect(weaponMarkup.indexOf('>Shifting *</button>')).toBeLessThan(weaponMarkup.indexOf('>Wounding</button>'))
+  expect(weaponMarkup).toContain('aria-label="Remove Wounding rune"')
+  expect(weaponMarkup).not.toContain('aria-label="Remove Shifting rune"')
+  expect(c.weapons?.[0].runes).toEqual(['Wounding', 'Flaming'])
+
+  const armor: Character = { ...character([]), level: 20, className: 'Inventor', subclass: 'Armor',
+    inventorArmorModifications: { revolutionary: 'Rune Capacity' },
+    armors: [{ id: INVENTOR_ARMOR_ID, name: 'Power Suit', worn: true, potency: 0, resilient: 0, runes: ['Shadow'] }] }
+  const armorMarkup = renderToStaticMarkup(<ArmorList c={armor} entries={[]} save={() => {}} />)
+  expect(armorMarkup.indexOf('>Portable</button>')).toBeLessThan(armorMarkup.indexOf('>Shadow</button>'))
+  expect(armorMarkup.indexOf('>Shadow</button>')).toBeLessThan(armorMarkup.indexOf('>Sunweave (Major)</button>'))
+  expect(armorMarkup).toContain('aria-label="Remove Shadow rune"')
+  expect(armorMarkup).not.toContain('aria-label="Remove Sunweave (Major) rune"')
+  expect(armor.armors?.[0].runes).toEqual(['Shadow'])
+})
+
 it('adds free Shifting only when Living Weapon is selected on the weapon', () => {
   const feat = { name: 'Living Weapon', type: 'General Feat', level: 1 }
   const enabled = renderToStaticMarkup(<WeaponList c={character([feat], true)} entries={[weapon, shifting]} save={() => {}} />)

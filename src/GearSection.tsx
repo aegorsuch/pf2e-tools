@@ -896,18 +896,20 @@ function Runes({ runes, options, entries, limit, freeRunes = [], onChange, sourc
   onChange?: (r: string[]) => void
   source?: string
 }) {
-  const sortedRunes = [...runes].sort((a, b) => a.localeCompare(b))
   const shownName = (rune: string) => (level === undefined ? rune : upgradeRune(entries, kind, rune, level))
     .replace(/\bself-sealing\b/gi, 'Self-Sealing')
+  const sortedRunes = [
+    ...runes.map(rune => ({ name: shownName(rune), savedName: rune, source, slotFree: undefined })),
+    ...freeRunes.map(rune => ({ ...rune, savedName: undefined })),
+  ].sort((a, b) => a.name.localeCompare(b.name))
   const choices = lowestRuneGrades(entries, kind, options)
   const hasFamily = (name: string) => runes.some(rune => runeBaseName(rune) === runeBaseName(name))
   const entryFor = (name: string) => propertyRuneEntries(entries).get(runeName(name).split(':')[0])
   return (
     <div className="gear-runes">
-      {sortedRunes.map((r) => (
-        <GearTag key={r} name={shownName(r)} entry={entryFor(shownName(r))} source={source} onRemove={onChange ? () => onChange(runes.filter((x) => x !== r)) : undefined} />
-      ))}
-      {[...freeRunes].sort((a, b) => a.name.localeCompare(b.name)).map((r) => <GearTag key={r.name} name={r.name} entry={entryFor(r.name)} source={r.source} slotFree={r.slotFree} />)}
+      {sortedRunes.map(rune => <GearTag key={`${rune.savedName === undefined ? 'granted' : 'saved'}:${rune.savedName ?? rune.name}`}
+        name={rune.name} entry={entryFor(rune.name)} source={rune.source} slotFree={rune.slotFree}
+        onRemove={onChange && rune.savedName !== undefined ? () => onChange(runes.filter(name => name !== rune.savedName)) : undefined} />)}
       {onChange && runes.length < limit && choices.some((option) => !hasFamily(option.name)) && (
         <SearchableSelect aria-label="Add property rune" value="" optionLevel={value => choices.find(option => option.name === value)?.level} onChange={(e) => {
           if (choices.some((option) => option.name === e.target.value) && !hasFamily(e.target.value)) {
