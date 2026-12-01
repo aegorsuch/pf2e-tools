@@ -25,3 +25,13 @@ it('reports unknown bulk for missing metadata or uncertain container contents', 
   expect(carriedBulk({ ...character, equipment: [{ name: 'Missing', qty: 1 }] }, []).bulk).toBeUndefined()
   expect(carriedBulk({ ...character, equipment: [{ name: 'Backpack', qty: 1 }] }, [backpack]).bulk).toBeUndefined()
 })
+
+it.each(['Bayonet', 'Reinforced Stock'] as const)('counts attached %s as light bulk', attachedWeapon => {
+  const gun = item('Rifle', 1, 'weapon')
+  const c: Character = { ...character, equipment: [{ name: 'Tool', qty: 9 }],
+    weapons: [{ id: 'gun', name: 'Rifle', potency: 0, striking: 0, runes: [], attachedWeapon }] }
+  const entries = [gun, item('Tool', 0.1)]
+  expect(carriedBulk(c, entries).bulk).toBe(2)
+  expect(carriedBulk({ ...c, weapons: [{ ...c.weapons![0], attachedWeapon: undefined }] }, entries).bulk).toBe(1)
+  expect(carriedBulk(c, [...entries, { ...item(attachedWeapon, 0.1, 'weapon'), data: {} }]).bulk).toBe(2)
+})
