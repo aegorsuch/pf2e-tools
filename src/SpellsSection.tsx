@@ -9,6 +9,8 @@ import type { Character, ContentEntry } from './types'
 import { featTakenLevel, grantedWardenSpells, selectedFeatEntry, spellWardenLabel } from './featChoices'
 import { ActionIcon } from './ActionIcon'
 import { DamageRoll, SpellActions, SpellDamageRolls, spellActionRolls, spellDamage } from './SpellDamage'
+import { matchesSpellSearch } from './spellSearch'
+import { adaptedCantripOptions } from './adaptedCantrip'
 import { barbarianInstinct, conditionValue, intensifiedElementDamage, junkomancerSpellOptions, junkomancerSpellSlots, RESIST_ENERGY_TYPES } from './builder'
 import { companionAdvancementFor, companionStats, effectiveSpiritAspect } from './companions'
 import { classInnateTradition, dailyInnateUses, innateTraditionOptions, gnomeHeritageCantripOptions, gnomeHeritageTradition, grantedFeatSpells, investigatorEsotericaCantripOptions, mageAutomatonOptions, originalNephilimLineage, unresolvedFeatSpells, type limitedSpellUses } from './featSpells'
@@ -2146,7 +2148,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
   const rankedArcaneBookOptions = arcaneBookOptions.filter(entry => (bookRank === 0
     ? entry.traits.some(trait => trait.toLowerCase() === 'cantrip')
     : entry.level === bookRank && !entry.traits.some(trait => trait.toLowerCase() === 'cantrip'))
-    && entry.name.toLowerCase().includes(bookQuery.trim().toLowerCase())
+    && matchesSpellSearch(entry, bookQuery.trim().toLowerCase())
     && matchesGearSystem(entry, bookSystem, c.systems)
     && !knownArcaneSpells.has(entry.name.toLowerCase()))
   const druidList = useMemo(() => druid ? druidSpellList(c, spellIndex.spells)
@@ -2181,14 +2183,14 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
   const rankedDirgeOptions = dirgeOptions.filter(entry => (bookRank === 0
     ? entry.traits.some(trait => trait.toLowerCase() === 'cantrip')
     : entry.level === bookRank && !entry.traits.some(trait => trait.toLowerCase() === 'cantrip'))
-    && entry.name.toLowerCase().includes(bookQuery.trim().toLowerCase())
+    && matchesSpellSearch(entry, bookQuery.trim().toLowerCase())
     && matchesGearSystem(entry, bookSystem, c.systems)
     && !(c.spells ?? []).some(spell => spell.name.toLowerCase() === entry.name.toLowerCase())
     && (!preventDuplicateSpells || !selectedGrantNames.has(entry.name.toLowerCase())))
   const rankedWitchBookOptions = (bookOpen && bookSource === 'Witch' ? witchBookOptions : []).filter(entry => (bookRank === 0
     ? entry.traits.some(trait => trait.toLowerCase() === 'cantrip')
     : entry.level === bookRank && !entry.traits.some(trait => trait.toLowerCase() === 'cantrip'))
-    && entry.name.toLowerCase().includes(bookQuery.trim().toLowerCase())
+    && matchesSpellSearch(entry, bookQuery.trim().toLowerCase())
     && matchesGearSystem(entry, bookSystem, c.systems) && !knownWitchSpells.has(entry.name.toLowerCase())
     && (!preventDuplicateSpells || !selectedGrantNames.has(entry.name.toLowerCase())))
   const bardKnownSpellNames = new Set([
@@ -2201,7 +2203,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
   const rankedPolymathBookOptions = polymathBookOptions.filter(entry => (bookRank === 0
     ? entry.traits.some(trait => trait.toLowerCase() === 'cantrip')
     : entry.level === bookRank && !entry.traits.some(trait => trait.toLowerCase() === 'cantrip'))
-    && entry.name.toLowerCase().includes(bookQuery.trim().toLowerCase())
+    && matchesSpellSearch(entry, bookQuery.trim().toLowerCase())
     && matchesGearSystem(entry, bookSystem, c.systems)
     && !bardKnownSpellNames.has(entry.name.toLowerCase())
     && (!preventDuplicateSpells || !selectedGrantNames.has(entry.name.toLowerCase())))
@@ -2384,18 +2386,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
     ? traditions[0]
     : traditions.includes(tradition) ? tradition : ''
   const adaptedFeat = c.systems.includes('pf2e') ? activeFeatsNamed(c, 'Adapted Cantrip')[0] : undefined
-  const adaptedIndex = adaptedFeat ? c.feats.indexOf(adaptedFeat) : -1
-  const adaptedKnown = adaptedFeat && preventDuplicateSpells ? knownSpellNames(c, entries) : undefined
-  const adaptedOptions = adaptedFeat && selectedTradition ? classSpellEntries.filter(entry => {
-    const spellTraditions = String(entry.data.tradition ?? '').toLowerCase().split(/,\s*/).filter(Boolean)
-    return entry.traits.some(trait => trait.toLowerCase() === 'cantrip')
-      && !entry.traits.some(trait => trait.toLowerCase() === 'focus')
-      && spellTraditions.some(value => value !== selectedTradition.toLowerCase())
-      && !spellTraditions.includes(selectedTradition.toLowerCase())
-      && spellAccessGranted(c, entry)
-      && (!preventDuplicateSpells || !selectedGrantNames.has(entry.name.toLowerCase()))
-      && (entry.name === adaptedFeat.choice || !adaptedKnown?.has(entry.name.toLowerCase()))
-  }) : []
+  const adaptedOptions = adaptedFeat ? adaptedCantripOptions(c, entries, selectedTradition, adaptedFeat.choice) : []
   const adaptedEntry = adaptedOptions.find(entry => entry.name === adaptedFeat?.choice)
 
   const castAbility = casting?.ability ?? sc?.ability
@@ -3096,39 +3087,6 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
               {magus && <> <SpellbookRankButton book="Magus" rank={rank} onOpen={rank => openSpellbook('Magus', rank)} /></>}
               {technomancer && <> <SpellbookRankButton book="Spell Database" rank={rank} onOpen={rank => openSpellbook('Technomancer', rank)} /></>}
               {witch && <> <SpellbookRankButton book="Witch" rank={rank} onOpen={rank => openSpellbook('Witch', rank)} /></>}</h5>
-            {cantrip && adaptedFeat && selectedTradition && <label>Adapted Cantrip{' '}
-              <SearchableSelect aria-label="Adapted Cantrip" value={adaptedFeat.choice ?? ''} alwaysSearchable
-                optionSpell={value => adaptedOptions.find(entry => entry.name === value)}
-                onChange={event => {
-                  const value = event.target.value
-                  const entry = adaptedOptions.find(option => option.name === value)
-                  if (value && !entry) return
-                  const previous = adaptedFeat.choice
-                  const prepared = { ...sc.prepared }
-                  for (const [key, spell] of Object.entries(prepared)) {
-                    if (previous && (spell === previous || spellIndex.byId.get(spell)?.name === previous)) delete prepared[key]
-                  }
-                  if (entry && !preparedClass) {
-                    const keys = Array.from({ length: count }, (_, index) => slotKeyForIndex(0, count, index))
-                      .filter(slot => !slot.extra).map(slot => slot.slotKey)
-                    const slot = keys.find(key => !prepared[key]) ?? keys[0]
-                    if (!slot) return
-                    prepared[slot] = entry.id
-                  }
-                  const update = () => save({ feats: c.feats.map((feat, index) => index === adaptedIndex
-                    ? { ...feat, choice: value || undefined } : feat), spellcasting: { ...sc, prepared } })
-                  const displaced = entry && !preparedClass && Object.entries(prepared)
-                    .find(([key, spell]) => spell === entry.id && sc.prepared?.[key]
-                      && sc.prepared[key] !== previous && spellIndex.byId.get(sc.prepared[key])?.name !== previous)
-                  if (displaced) confirmRemoval(`cantrip "${spellIndex.byId.get(sc.prepared![displaced[0]])?.name ?? sc.prepared![displaced[0]]}"`, update)
-                  else if (!value && previous) confirmRemoval(`spell "${previous}"`, update)
-                  else update()
-                }}>
-                <option value="">Choose cantrip</option>
-                {adaptedFeat.choice && !adaptedEntry && <option value={adaptedFeat.choice} disabled>{adaptedFeat.choice} (unavailable)</option>}
-                {[...new Set(adaptedOptions.map(entry => entry.name))].sort().map(name => <option key={name}>{name}</option>)}
-              </SearchableSelect>
-            </label>}
             <SpellColumns />
             <ul>{rows.map(row => {
               if (row.kind === 'choice') return renderChoiceSlot(row.slot)

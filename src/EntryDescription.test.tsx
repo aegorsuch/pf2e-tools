@@ -7,6 +7,31 @@ import { SearchableSelect } from './SearchableSelect'
 import { HuntPreyToggle } from './StatusesSection'
 import { FeatSlots, SearchableFeatSlots } from './FeatSlots'
 import type { Character, ContentEntry } from './types'
+
+it('searches spell descriptions in spell pickers', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const catalog: ContentEntry[] = [
+    { id: 'curse', name: 'Crimson Curse', kind: 'spell', systems: ['pf2e'], source: 'official', level: 1,
+      traits: [], data: {}, description: 'Causes persistent bleeding.', effects: [], updatedAt: 0 },
+    { id: 'lights', name: 'Dancing Lights', kind: 'spell', systems: ['pf2e'], source: 'official', level: 1,
+      traits: [], data: {}, description: 'Creates light.', effects: [], updatedAt: 0 },
+  ]
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SearchableSelect aria-label="Spell" value="" optionSpell={value => catalog.find(entry => entry.id === value)}>
+      <option value="">Choose</option>{catalog.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+    </SearchableSelect>))
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Spell"]')!.click())
+    const search = document.querySelector<HTMLInputElement>('input[aria-label="Search spell"]')!
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    await act(async () => { setter.call(search, 'BLEEDING'); search.dispatchEvent(new Event('input', { bubbles: true })) })
+    const dialog = document.querySelector('[role="dialog"]')!
+    expect(dialog.textContent).toContain('Crimson Curse')
+    expect(dialog.textContent).not.toContain('Dancing Lights')
+  } finally { await act(async () => root.unmount()); container.remove(); vi.unstubAllGlobals() }
+})
 import { GREATER_CROSS_PLATFORM_APPLICATION_FEAT, TECHNOMANCER_LANGUAGE_RULES, VERSATILE_FIRMWARE_FEAT } from './technomancer'
 import { mapAonHit } from './aon'
 import pfSnapshot from '../public/data/aon-pf2e.json?raw'

@@ -833,7 +833,8 @@ export const isBucklerShield = (name: string) => /buckler/i.test(name)
 export function shieldRaiseLabel(shield?: OwnedShield) {
   return shield?.id === 'granted-shield:solarian' ? 'Raise Solar Shield'
     : shield?.id === 'granted-shield:chitinous' ? 'Raise Chitinous Shield'
-      : shield && isBucklerShield(shield.name) ? 'Raise Buckler' : 'Raise Shield'
+      : shield && isKlarShield(shield.name) ? 'Raise Klar'
+        : shield && isBucklerShield(shield.name) ? 'Raise Buckler' : 'Raise Shield'
 }
 export function showParryControl(c: Character, shield?: OwnedShield) {
   // Keep an existing active parry accessible so it can be cleared.

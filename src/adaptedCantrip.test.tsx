@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, expect, it, vi } from 'vitest'
 import { SpellsSection } from './SpellsSection'
 import { classSpellSlots } from './builder'
+import { FeatChoice } from './FeatChoice'
 import type { Character, ContentEntry } from './types'
 
 const spell = (name: string, tradition: string, traits = ['Cantrip']): ContentEntry => ({
@@ -25,14 +26,14 @@ const character = (className: string): Character => ({
 afterEach(() => { document.body.innerHTML = ''; vi.restoreAllMocks() })
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
-it.each(['Bard', 'Wizard'])('chooses an adapted cantrip without adding a %s casting slot', async className => {
+it.each(['Bard', 'Wizard'])('adds an adapted cantrip to the %s spell list without overwriting slots', async className => {
   const c = character(className)
   const save = vi.fn()
   vi.spyOn(window, 'confirm').mockReturnValue(true)
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root = createRoot(container)
-  await act(async () => root.render(<SpellsSection c={c} entries={entries} save={save} />))
+  await act(async () => root.render(<FeatChoice c={c} entries={entries} save={save} index={0} />))
   const picker = container.querySelector<HTMLSelectElement>('select[aria-label="Adapted Cantrip"]')!
   expect([...picker.options].map(option => option.value)).toContain('Electric Arc')
   expect([...picker.options].map(option => option.value)).not.toContain('Focus Spell')
@@ -41,24 +42,23 @@ it.each(['Bard', 'Wizard'])('chooses an adapted cantrip without adding a %s cast
   expect(save).toHaveBeenCalledOnce()
   const patch = save.mock.calls[0][0]
   expect(patch.feats[0].choice).toBe('Electric Arc')
-  expect(patch.spellcasting.slots).toEqual(classSpellSlots(c))
-  if (className === 'Bard') expect(Object.values(patch.spellcasting.prepared)).toContain('Electric Arc')
-  else expect(Object.values(patch.spellcasting.prepared)).not.toContain('Electric Arc')
+  expect(patch.spellcasting).toBeUndefined()
   const updated = { ...c, ...patch }
+  expect(updated.spellcasting?.prepared).toEqual(c.spellcasting?.prepared)
+  expect(updated.spellcasting?.slots).toEqual(c.spellcasting?.slots)
+  expect(classSpellSlots(updated)).toEqual(classSpellSlots(c))
   await act(async () => root.render(<SpellsSection c={updated} entries={entries} save={save} />))
-  if (className === 'Wizard') expect(container.querySelector('select[aria-label="Cantrip slot 2"]')?.innerHTML).toContain('Electric Arc')
-  else expect(container.textContent).toContain('Electric Arc')
+  expect(container.querySelector('select[aria-label="Cantrip slot 2"]')?.innerHTML).toContain('Electric Arc')
+  expect(container.querySelector('select[aria-label="Adapted Cantrip"]')).toBeNull()
   await act(async () => root.unmount())
 })
 
-it('hides the picker before the feat is active and excludes already known spells', async () => {
+it('excludes cantrips already selected elsewhere', async () => {
   const c = character('Wizard')
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root = createRoot(container)
-  const render = (next: Character) => root.render(<SpellsSection c={next} entries={entries} save={() => {}} />)
-  await act(async () => render({ ...c, feats: [] }))
-  expect(container.querySelector('select[aria-label="Adapted Cantrip"]')).toBeNull()
+  const render = (next: Character) => root.render(<FeatChoice c={next} entries={entries} save={() => {}} index={0} />)
   await act(async () => render({ ...c, spells: [{ name: 'Electric Arc', entryId: 'Electric Arc', rank: 1, cantrip: true }] }))
   const picker = container.querySelector<HTMLSelectElement>('select[aria-label="Adapted Cantrip"]')!
   expect([...picker.options].map(option => option.value)).not.toContain('Electric Arc')

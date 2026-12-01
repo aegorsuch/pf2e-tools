@@ -115,6 +115,12 @@ const PARRY: ContentEntry = {
   data: { url: 'https://2e.aonprd.com/Traits.aspx?ID=667' },
 }
 
+export const RAISE_SHIELD: ContentEntry = {
+  id: 'action:raise-shield', systems: ['pf2e', 'sf2e'], kind: 'classFeature', source: 'official', name: 'Raise a Shield',
+  level: 0, traits: [], effects: [], updatedAt: 0, data: { actions: 'Single Action' },
+  description: 'While wielding a shield, spend one action to raise it. Gain its circumstance bonus to AC until the start of your next turn; the shield is raised during that time.',
+}
+
 export function parryTrait(c: SectionProps['c'], entries: SectionProps['entries']) {
   const entry = entries.find(entry => entry.kind === 'trait' && !entry.deleted && entry.name === 'Parry'
     && entry.systems.some(system => c.systems.includes(system))) ?? PARRY
@@ -296,8 +302,8 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
   const sorted = [...new Set(active)].sort((a, b) => a.localeCompare(b))
   return <summary className="character-section-summary"><strong>Statuses</strong>
     <span>{sorted.length ? sorted.map((name, index) => <Fragment key={name}>{index > 0 && ', '}
-      {name === 'Parry' ? <span onClick={event => event.stopPropagation()}>
-        <EntryDescription name="Parry" entry={parryTrait(c, entries)} entries={entries} character={c} deferDetails />
+      {name === 'Parry' || defense.shield && name === defense.shieldLabel ? <span onClick={event => event.stopPropagation()}>
+        <EntryDescription name={name} entry={name === 'Parry' ? parryTrait(c, entries) : RAISE_SHIELD} entries={entries} character={c} deferDetails />
       </span> : headerContent(name)}</Fragment>) : 'None active'}</span>
   </summary>
 }
@@ -427,6 +433,7 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
   const heroicDefianceEntry = entries.find(entry => entry.kind === 'feat' && !entry.deleted
     && entry.name === 'Heroic Defiance' && entry.systems.some(system => c.systems.includes(system)))
   const cloudArrayEntry = selectedFeatEntry(c, entries, 'Cloud Array')
+  const comeAndGetMeEntry = selectedFeatEntry(c, entries, 'Come and Get Me')
   const zealousEntry = grant?.entry ?? entries.find(entry => entry.kind === 'spell' && !entry.deleted
     && entry.name === 'Zealous Conviction' && entry.systems.some(system => c.systems.includes(system)))
   const zealousRank = grant?.rank ?? c.zealousConvictionRank
@@ -483,6 +490,17 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
       {heroicDefianceEntry && <ActiveSpellActions name="Heroic Defiance" entry={heroicDefianceEntry}>
         <label><input type="checkbox" aria-label="Heroic Defiance active in options" checked={isFeatEffectActive(c, 'Heroic Defiance')}
           onChange={event => save(featEffectChange(c, 'Heroic Defiance', event.target.checked))} /> Heroic Defiance</label>
+      </ActiveSpellActions>}
+    </> }] : []),
+    ...(activeFeatsNamed(c, 'Come and Get Me').length ? [{ name: 'Come and Get Me', element: <>
+      <input type="checkbox" aria-label="Come and Get Me status" checked={isFeatEffectActive(c, 'Come and Get Me')}
+        disabled={!c.raging && !isFeatEffectActive(c, 'Come and Get Me')}
+        onChange={event => save(featEffectChange(c, 'Come and Get Me', event.target.checked))} />{' '}
+      <EntryDescription name="Come and Get Me" entry={comeAndGetMeEntry} entries={entries} character={c} hideButtonActions />{' '}
+      {comeAndGetMeEntry && <ActiveSpellActions name="Come and Get Me" entry={comeAndGetMeEntry}>
+        <label><input type="checkbox" aria-label="Come and Get Me active in options"
+          checked={isFeatEffectActive(c, 'Come and Get Me')} disabled={!c.raging && !isFeatEffectActive(c, 'Come and Get Me')}
+          onChange={event => save(featEffectChange(c, 'Come and Get Me', event.target.checked))} /> Active</label>
       </ActiveSpellActions>}
     </> }] : []),
     ...(c.systems.includes('pf2e') && activeFeatsNamed(c, 'Torch Goblin').length ? [{ name: 'Torch Goblin', element:
@@ -668,10 +686,10 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
         onChange={event => save(featEffectChange(c, 'Thick Hide Mask', event.target.checked))} />
         {' '}Thick Hide Mask resistance</label>,
     }] : []),
-    ...(defense.shield ? [{ name: 'Raise Shield', element: <label title={shieldAlwaysRaisedSource(c) ? `Always raised by ${shieldAlwaysRaisedSource(c)}` : undefined}>
+    ...(defense.shield ? [{ name: 'Raise Shield', element: <span title={shieldAlwaysRaisedSource(c) ? `Always raised by ${shieldAlwaysRaisedSource(c)}` : undefined}>
       <input type="checkbox" aria-label={`${defense.shieldLabel} status`} checked={shieldRaised(c)} disabled={!!shieldAlwaysRaisedSource(c)}
         onChange={event => { if (!shieldAlwaysRaisedSource(c)) save(shieldRaisedChange(c, event.target.checked)) }} />
-      {' '}{defense.shieldLabel} (+{shieldAcBonus(c, entries)} AC)</label> }] : []),
+      {' '}<EntryDescription name={defense.shieldLabel} entry={RAISE_SHIELD} entries={entries} character={c} /> (+{shieldAcBonus(c, entries)} AC)</span> }] : []),
     ...(hasDermalPlating(c) ? [{ name: 'Raise Dermal Plating',
       element: <DermalPlatingToggle c={c} save={save} context="status" /> }] : []),
     ...(defense.boneShield ? [{ name: 'Raise Bone Shield', element: <label><input type="checkbox" aria-label="Raise Bone Shield status"

@@ -8,6 +8,9 @@ import { SearchableSelect } from './SearchableSelect'
 import { isFixedAncestralWeaponFamiliarity } from './weaponFamiliarity'
 import { EntryDescription } from './EntryDescription'
 import { getSettings } from './settings'
+import { classSpellcasting } from './builder'
+import { adaptedCantripOptions } from './adaptedCantrip'
+import { confirmRemoval } from './confirmRemoval'
 
 const repeatableFeatNames = new WeakMap<SectionProps['entries'], Set<string>>()
 const PLANAR_LORE_CHOICES = [
@@ -211,6 +214,25 @@ export function AutomaticFeatChoice({ c, entries, save, name, source, choice, ch
 export function FeatChoice({ c, entries, save, index }: SectionProps & { index: number }) {
   const feat = c.feats[index]
   if (!feat) return null
+  if (feat.name === 'Adapted Cantrip' && c.systems.includes('pf2e')) {
+    const traditions = classSpellcasting(c, entries)?.traditions ?? []
+    const tradition = traditions.length === 1 ? traditions[0] : traditions.includes(c.spellcasting?.tradition ?? '')
+      ? c.spellcasting!.tradition : ''
+    const options = adaptedCantripOptions(c, entries, tradition, feat.choice)
+    return <SearchableSelect label="Cantrip" aria-label="Adapted Cantrip" value={feat.choice ?? ''} alwaysSearchable
+      optionSpell={value => options.find(entry => entry.name === value)} onChange={event => {
+        const choice = event.target.value
+        if (choice && !options.some(entry => entry.name === choice)) return
+        const update = () => save({ feats: c.feats.map((existing, i) => i === index
+          ? { ...existing, choice: choice || undefined } : existing) })
+        if (feat.choice && feat.choice !== choice) confirmRemoval(`adapted cantrip "${feat.choice}"`, update)
+        else update()
+      }}>
+      <option value="">Choose cantrip</option>
+      {feat.choice && !options.some(entry => entry.name === feat.choice) && <option value={feat.choice} disabled>{feat.choice} (unavailable)</option>}
+      {[...new Set(options.map(entry => entry.name))].sort().map(name => <option key={name}>{name}</option>)}
+    </SearchableSelect>
+  }
   if (feat.name === 'Mutantest Goblin' && feat.choice === 'Chromatophores') {
     const options = mutantestSkillOptions(c, entries, index)
     if (!options.length) return null

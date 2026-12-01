@@ -21,7 +21,7 @@ import { DamageRoll } from './SpellDamage'
 import { LanguagesSection } from './LanguagesSection'
 import { ArmorProficiency, WeaponProficiency, RageToggle, ResistanceSummary, SensesAndSpeed, SensesAndSpeedSummary, SkillsSection, SkillsSummary } from './SkillsSection'
 import { SpellsPanel } from './SpellsSection'
-import { AIM, AimToggle, DeviseAStratagemToggle, HuntPreyToggle, StatusesContent, StatusesSummary, parryTrait } from './StatusesSection'
+import { AIM, RAISE_SHIELD, AimToggle, DeviseAStratagemToggle, HuntPreyToggle, StatusesContent, StatusesSummary, parryTrait } from './StatusesSection'
 import { boneShieldActive, canUseGiantStature, hasDermalPlating, isSpellActive, knowsSpell, ringCapacity, ringCount, spellActiveChange, temporaryHpGrant, twinnedDefenseActive } from './builder'
 import { MinionsContent, MinionsSummary } from './MinionsSection'
 import { FormulasContent, FormulasSummary } from './FormulasSection'
@@ -1071,9 +1071,10 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
           </span>
           {(shield || shieldCantrip || boneShield || parry > 0 || hasDermalPlating(c)) && <span className="combat-summary-toggles" onClick={(event) => event.stopPropagation()}>
             <DermalPlatingToggle c={c} save={save} context="(summary)" />
-            {shield && <label title={shieldAlwaysRaisedSource(c) ? `Always raised by ${shieldAlwaysRaisedSource(c)}` : undefined}>
+            {shield && <span title={shieldAlwaysRaisedSource(c) ? `Always raised by ${shieldAlwaysRaisedSource(c)}` : undefined}>
               <input type="checkbox" aria-label={`${raiseShieldLabel} (summary)`} checked={shieldRaised(c)} disabled={!!shieldAlwaysRaisedSource(c)}
-                onChange={(event) => { if (!shieldAlwaysRaisedSource(c)) save(shieldRaisedChange(c, event.target.checked)) }} /> {raiseShieldLabel} (+{shieldAcBonus(c, entries)} AC)</label>}
+                onChange={(event) => { if (!shieldAlwaysRaisedSource(c)) save(shieldRaisedChange(c, event.target.checked)) }} />{' '}
+              <EntryDescription name={raiseShieldLabel} entry={RAISE_SHIELD} character={c} entries={entries} deferDetails /> (+{shieldAcBonus(c, entries)} AC)</span>}
             {boneShield ? <label><input type="checkbox" aria-label="Raise Bone Shield (summary)"
               checked={!!c.boneShieldRaised} onChange={event => save({ boneShieldRaised: event.target.checked })} /> Raise Bone Shield (+2 AC)</label>
             : shieldCantrip && <label><input type="checkbox" aria-label="Raise Shield Cantrip (summary)"

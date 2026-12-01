@@ -3,6 +3,7 @@ import { PickerDialog } from './PickerDialog'
 import { selectOptionCount, selectOptionList } from './searchSelectOptions'
 import { PickerSort, sortPickerOptions, type PickerSortOrder } from './PickerSort'
 import { matchesSpellTrait, spellTraits, SpellTraitFilter } from './SpellTraitFilter'
+import { matchesSpellSearch } from './spellSearch'
 import { GearSystemFilter } from './GearSystemFilter'
 import { matchesGearSystem, type GearSystem } from './gearSystem'
 import { sortSpellsByDamage, spellDamageLabel } from './spellDamageTypes'
@@ -57,9 +58,10 @@ export function SearchableSelect({ label, onPrepare, onClear, optionCount, alway
   const matching: typeof options = []
   const traitEntries: ContentEntry[] = []
   if (open) for (const option of options) {
-    const match = !activeQuery || `${option.label} ${option.value} ${searchText?.(option.value) ?? ''}`.toLowerCase().includes(activeQuery)
-    const needsSpell = optionSpell && !!option.value && (match || option.value === value)
+    const textMatch = !activeQuery || `${option.label} ${option.value} ${searchText?.(option.value) ?? ''}`.toLowerCase().includes(activeQuery)
+    const needsSpell = optionSpell && !!option.value && (textMatch || !!activeQuery || option.value === value)
     const spell = needsSpell ? optionSpell(option.value) : undefined
+    const match = textMatch || !!spell && matchesSpellSearch(spell, activeQuery)
     const traitMatch = !optionSpell || matchesSpellTrait(spell, trait)
     const systemMatch = system === 'both' || (optionSystems ? optionSystems(option.value).includes(system)
       : !optionSpell || !!spell && matchesGearSystem(spell, system, spell.systems))

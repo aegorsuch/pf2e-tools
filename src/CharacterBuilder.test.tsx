@@ -2104,13 +2104,17 @@ it('shows defense summary context toggles only for equipped shields or parry wea
     expect(plain).not.toContain('Parry active (summary)')
     const shielded = renderToStaticMarkup(<CharacterBuilder character={{ ...baseCharacter, shield: { id: 's', name: 'Steel Shield', hardness: 5, hp: 20, damage: 0, raised: false } }} onClose={() => {}} />)
     expect(shielded).toContain('Raise Shield (summary)')
+    expect(shielded).toContain('aria-haspopup="dialog">Raise Shield</button> (+2 AC)')
     const buckler = renderToStaticMarkup(<CharacterBuilder character={{ ...baseCharacter, shield: { id: 'b', name: 'Buckler', hardness: 3, hp: 6, damage: 0, raised: false } }} onClose={() => {}} />)
     expect(buckler).toContain('aria-label="Raise Buckler (summary)"')
-    expect(buckler).toContain('Raise Buckler (+1 AC)')
+    expect(buckler).toContain('aria-haspopup="dialog">Raise Buckler</button> (+1 AC)')
+    const klar = renderToStaticMarkup(<CharacterBuilder character={{ ...baseCharacter, shield: { id: 'k', name: 'Klar', hardness: 3, hp: 12, damage: 0, raised: false } }} onClose={() => {}} />)
+    expect(klar).toContain('aria-label="Raise Klar (summary)"')
+    expect(klar).toContain('aria-haspopup="dialog">Raise Klar</button>')
     const chitin = renderToStaticMarkup(<CharacterBuilder character={{ ...baseCharacter, systems: ['sf2e'], ancestry: 'Shirren',
       feats: [{ name: 'Chitinous Shield', type: 'Ancestry Feat', level: 1 }] }} onClose={() => {}} />)
     expect(chitin).toContain('aria-label="Raise Chitinous Shield (summary)"')
-    expect(chitin).toContain('Raise Chitinous Shield (+2 AC)')
+    expect(chitin).toContain('aria-haspopup="dialog">Raise Chitinous Shield</button> (+2 AC)')
     const locked = renderToStaticMarkup(<CharacterBuilder character={{ ...baseCharacter, level: 20,
       feats: [{ name: 'Shield Paragon', type: 'Class Feat', level: 20 }],
       shield: { id: 's', name: 'Steel Shield', hardness: 5, hp: 20, damage: 0, raised: false } }} onClose={() => {}} />)

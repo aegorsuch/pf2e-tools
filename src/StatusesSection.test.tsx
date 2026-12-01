@@ -57,6 +57,46 @@ it('toggles Torch Goblin from statuses', () => {
   expect(c.activeFeatEffects).not.toContain('Torch Goblin')
 })
 
+it('controls Come and Get Me from statuses while raging', () => {
+  const feat: ContentEntry = { id: 'come-and-get-me', name: 'Come and Get Me', systems: ['pf2e'], kind: 'feat',
+    source: 'official', level: 10, traits: ['Barbarian'], description: 'You become off-guard.',
+    data: { actions: 'Single Action' }, effects: [], updatedAt: 0 }
+  let c: Character = { id: 'barbarian', name: 'Test', systems: ['pf2e'], level: 10, className: 'Barbarian',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, raging: false,
+    feats: [{ name: feat.name, type: 'Class Feat', level: 10, sourceId: feat.id }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  const content = () => StatusesContent({ c, entries: [feat], save })
+  expect(renderToStaticMarkup(content())).toContain('aria-label="Come and Get Me status" disabled=""')
+  expect(renderToStaticMarkup(<StatusesContent c={{ ...c, level: 9 }} entries={[feat]} save={save} />))
+    .not.toContain('Come and Get Me status')
+  c = { ...c, raging: true }
+  findToggle(content(), 'Come and Get Me status')!({ target: { checked: true } })
+  expect(c.activeFeatEffects).toContain(feat.name)
+  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[feat]} save={save} />)).toContain('Come and Get Me')
+  findToggle(content(), 'Come and Get Me status')!({ target: { checked: false } })
+  expect(c.activeFeatEffects).not.toContain(feat.name)
+})
+
+it('shows shield action details and toggles a klar in statuses', () => {
+  let c: Character = { id: 'klar', name: 'Test', systems: ['pf2e'], level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    shield: { id: 'klar', name: 'Klar', hardness: 3, hp: 12, damage: 0, equipped: true, raised: false } }
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  const content = StatusesContent({ c, entries: [], save })
+  const markup = renderToStaticMarkup(content)
+  expect(markup).toContain('aria-label="Raise Klar status"')
+  expect(markup).toContain('aria-haspopup="dialog">Raise Klar</button>')
+  expect(markup).toContain('until the start of your next turn')
+  findToggle(content, 'Raise Klar status')!({ target: { checked: true } })
+  expect(c.shield?.raised).toBe(true)
+  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={save} />))
+    .toContain('aria-haspopup="dialog">Raise Klar</button>')
+  findToggle(StatusesContent({ c, entries: [], save }), 'Raise Klar status')!({ target: { checked: false } })
+  expect(c.shield?.raised).toBe(false)
+})
+
 it('tracks Divine Strike use in statuses without changing other daily uses', () => {
   let c: Character = { id: 'divine-strike', name: 'Test', systems: ['pf2e'], level: 10,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },

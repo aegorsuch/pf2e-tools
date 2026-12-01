@@ -281,7 +281,7 @@ it('resolves levels only for matching or selected options when sorting search re
     .map(item => item.props['aria-label'])).toEqual(['Spell: None', 'Spell: Flame B', 'Spell: Flame A', 'Spell: Shield', 'Spell: Flame C'])
 })
 
-it('resolves trait options only for search matches and the retained selection', () => {
+it('resolves spell descriptions when searching', () => {
   vi.mocked(useState).mockReturnValueOnce(['flame', vi.fn()]).mockReturnValueOnce([true, vi.fn()])
     .mockReturnValueOnce([100, vi.fn()]).mockReturnValueOnce([undefined, vi.fn()]).mockReturnValueOnce(['name', vi.fn()])
     .mockReturnValueOnce(['all', vi.fn()]).mockReturnValueOnce(['both', vi.fn()])
@@ -292,10 +292,10 @@ it('resolves trait options only for search matches and the retained selection', 
   SearchableSelect({ 'aria-label': 'Spell', value: 'shield', alwaysSearchable: true, optionSpell,
     children: <><option value="">None</option><option value="flame">Flame</option>
       <option value="shield">Shield</option><option value="ice">Ice</option></> })
-  expect(optionSpell.mock.calls.map(([value]) => value)).toEqual(['flame', 'shield'])
+  expect(optionSpell.mock.calls.map(([value]) => value)).toEqual(['flame', 'shield', 'ice'])
 })
 
-it('resolves filters for search matches and the retained selection only', () => {
+it('applies filters after searching spell descriptions', () => {
   vi.mocked(useState).mockReturnValueOnce(['flame', vi.fn()]).mockReturnValueOnce([true, vi.fn()])
     .mockReturnValueOnce([100, vi.fn()]).mockReturnValueOnce([undefined, vi.fn()]).mockReturnValueOnce(['name', vi.fn()])
     .mockReturnValueOnce(['attack', vi.fn()]).mockReturnValueOnce(['both', vi.fn()])
@@ -314,7 +314,7 @@ it('resolves filters for search matches and the retained selection only', () => 
   visit(SearchableSelect({ 'aria-label': 'Spell', value: 'shield', alwaysSearchable: true, optionSpell,
     children: <><option value="">None</option><option value="flame">Flame</option>
       <option value="shield">Shield</option><option value="ice">Ice</option></> }))
-  expect(optionSpell.mock.calls.map(([value]) => value)).toEqual(['flame', 'shield'])
+  expect(optionSpell.mock.calls.map(([value]) => value)).toEqual(['flame', 'shield', 'ice'])
   expect(found.filter(item => item.type === 'button' && String(item.props['aria-label']).startsWith('Spell: '))
     .map(item => item.props['aria-label'])).toEqual(['Spell: None', 'Spell: Flame', 'Spell: Shield'])
 })

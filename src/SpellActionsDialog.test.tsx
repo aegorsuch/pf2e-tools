@@ -17,6 +17,43 @@ import { mapAonHit } from './aon'
 import { WhirlingThrowRoll } from './FeatSlots'
 import snapshot from '../public/data/aon-pf2e.json?raw'
 
+it('shows spell damage on the roll button and restores its formula when dismissed', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    const entry: ContentEntry = { id: 'animal-allies', name: 'Animal Allies', systems: ['pf2e'], kind: 'spell',
+      source: 'official', level: 1, traits: [], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+    await act(async () => root.render(<SpellActions name="Animal Allies" rank={1} entry={entry} />))
+    const button = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Animal Allies: Damage"]')!
+    expect(button.textContent).toContain('3d4')
+    await act(async () => button.click())
+    expect(button.textContent).toContain('3 piercing')
+    expect(button.getAttribute('aria-label')).toContain('Hide')
+    expect(container.querySelector('output')).toBeNull()
+    await act(async () => button.click())
+    expect(button.textContent).toContain('3d4')
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
+
+it('shows multiple spell roll results together on the action button', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SpellActions name="Supercharge Prism" rank={5} />))
+    const button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Supercharge Prism: Damage"]')!
+    await act(async () => button.click())
+    expect(button.textContent).toContain('Damage: 6 force')
+    expect(button.textContent).toContain('Temporary HP: 6 temporary HP')
+    expect(container.querySelector('output')).toBeNull()
+    await act(async () => button.click())
+    expect(button.textContent).toContain('6d6')
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
+
 it('rolls Whirling Throw for the chosen distance or maximum distance against a solid obstacle', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.spyOn(Math, 'random').mockReturnValue(0.5)
@@ -261,7 +298,7 @@ it('uses the Technomancer spell database to learn and prepare Starfinder arcane 
     feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const spell = (name: string, tradition: string): ContentEntry => ({ id: name, name, systems: ['sf2e'], kind: 'spell',
     source: 'official', level: 1, traits: [], description: `${name} rules`, data: { tradition }, effects: [], updatedAt: 0 })
-  const entries = [{ ...spell('Arcane Test', 'Arcane'), traits: ['Attack', 'Fire'] },
+  const entries = [{ ...spell('Arcane Test', 'Arcane'), traits: ['Attack', 'Fire'], description: 'Causes persistent bleeding.' },
     { ...spell('Arcane Shield', 'Arcane'), traits: ['Force'] }, spell('Divine Test', 'Divine')]
   let current = initial
   function Sheet() {
@@ -277,6 +314,12 @@ it('uses the Technomancer spell database to learn and prepare Starfinder arcane 
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Open Spell Database rank 1"]')!.click())
     expect(container.querySelector('dialog[open]')?.textContent).toContain('Spell Database')
     expect(container.querySelector('[aria-label="Learn Divine Test"]')).toBeNull()
+    const search = container.querySelector<HTMLInputElement>('[aria-label="Search technomancer spells"]')!
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    await act(async () => { setValue.call(search, 'bleeding'); search.dispatchEvent(new Event('input', { bubbles: true })) })
+    expect(container.querySelector('[aria-label="Learn Arcane Test"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="Learn Arcane Shield"]')).toBeNull()
+    await act(async () => { setValue.call(search, ''); search.dispatchEvent(new Event('input', { bubbles: true })) })
     const filter = container.querySelector<HTMLSelectElement>('[aria-label="Spell trait"]')!
     expect([...filter.options].map(option => option.value)).toContain('attack')
     await act(async () => { filter.value = 'attack'; filter.dispatchEvent(new Event('change', { bubbles: true })) })
@@ -289,7 +332,7 @@ it('uses the Technomancer spell database to learn and prepare Starfinder arcane 
       .find(button => button.textContent === 'Arcane Test')!
     await act(async () => detail.click())
     const description = container.querySelector<HTMLDialogElement>('.dirge-options dialog[open]')!
-    expect(description.textContent).toContain('Arcane Test rules')
+    expect(description.textContent).toContain('Causes persistent bleeding.')
     expect(current.spells).toBeUndefined()
     await act(async () => description.close())
     expect(container.querySelector('.dirge-options dialog')).toBeNull()
@@ -836,7 +879,7 @@ it('rolls and hides requested spell damage', async () => {
       const button = container.querySelector<HTMLButtonElement>(`[aria-label="Roll ${spell.name}: ${spell.label}"]`)!
       expect(button).toBeTruthy()
       await act(async () => button.click())
-      expect(container.querySelector(`[aria-label="${spell.name}: ${spell.label} result"]`)?.textContent).toContain(spell.expected)
+      expect(button.textContent).toContain(spell.expected)
       await act(async () => button.click())
       expect(container.querySelector(`[aria-label="${spell.name}: ${spell.label} result"]`)).toBeNull()
     }
@@ -909,9 +952,9 @@ it('rolls Sun Blade with selected sunlight and target damage, and Lay on Hands h
       await act(async () => input!.click())
     }
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Roll Sun Blade: Damage"]')!.click())
-    expect(container.querySelector('[aria-label="Sun Blade: Damage result"]')?.textContent).toContain('3 fire; 3 good; 3 positive')
+    expect(container.querySelector('[aria-label="Hide Sun Blade: Damage result"]')?.textContent).toContain('3 fire + 3 good + 3 positive')
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Roll Lay on Hands: Healing"]')!.click())
-    expect(container.querySelector('[aria-label="Lay on Hands: Healing result"]')?.textContent).toContain('24 HP')
+    expect(container.querySelector('[aria-label="Hide Lay on Hands: Healing result"]')?.textContent).toContain('24 HP')
   } finally {
     await act(async () => root.unmount())
     container.remove()

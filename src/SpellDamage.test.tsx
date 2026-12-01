@@ -3,6 +3,21 @@ import { Children, isValidElement, useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ChromaticRayRoll, DamageRoll, MultipleDamageRoll, rollChromaticRay, rollSpellDamage, rollTreehealerHealing, rollWarpWorld, spellActionRolls, spellDamage, SpellActions, SpellDamageRolls, sunBladeDamage, WarpWorldRoll } from './SpellDamage'
 
+it('rolls Boil Blood and Lightning Storm at their correct heightened ranks', () => {
+  expect(spellDamage('Boil Blood', 7)).toEqual([])
+  expect(spellDamage('Boil Blood', 8)[0]).toMatchObject({ dice: 10, sides: 10, type: 'fire' })
+  expect(spellDamage('Boil Blood', 10)[0]).toMatchObject({ dice: 12, sides: 10, type: 'fire' })
+  expect(spellDamage('Lightning Storm', 4)).toEqual([])
+  for (const [rank, dice] of [[5, 4], [6, 4], [7, 5], [9, 6]]) {
+    expect(spellDamage('Lightning Storm', rank)[0]).toMatchObject({ dice, sides: 12, type: 'electricity' })
+  }
+  for (const [name, rank, actions] of [['Boil Blood', 8, 'Two Actions'], ['Lightning Storm', 5, 'Three Actions']] as const) {
+    const entry: ContentEntry = { id: name, name, kind: 'spell', systems: ['pf2e'], source: 'official', level: rank,
+      traits: [], data: { actions }, description: '', effects: [], updatedAt: 0 }
+    expect(renderToStaticMarkup(<SpellActions name={name} rank={rank} entry={entry} />)).toContain(`Roll ${name}: Damage`)
+  }
+})
+
 it('rolls each Garden of the Green Man arrival and departure effect separately', () => {
   const name = "Garden Of The Green Man's Growth"
   expect(spellDamage(name, 9)).toEqual([])
