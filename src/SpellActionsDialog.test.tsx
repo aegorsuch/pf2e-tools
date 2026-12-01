@@ -114,6 +114,22 @@ it('rolls both heightened Crystallized Vapors damage types with Blood Rage', asy
   } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
 })
 
+it('shows both Warshard Shot damage types and Blood Rage bleed before and after rolling', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  const entry = mapAonHit(hits.find(hit => hit._id === 'spell-2862')!, 'pf2e')!
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SpellActions name={entry.name} rank={5} entry={entry} damageBonus={8} />))
+    const button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Warshard Shot: Damage"]')!
+    expect(button.textContent).toBe('5d6+8 Piercing + 5d6 Spirit + 4 Persistent Bleed')
+    await act(async () => button.click())
+    expect(button.textContent?.trim()).toBe('13 Piercing + 5 Spirit + 4 Persistent Bleed')
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
+
 it('rolls Boneshaker damage without Blood Rage bonuses on its Fortitude save', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.spyOn(Math, 'random').mockReturnValue(0)

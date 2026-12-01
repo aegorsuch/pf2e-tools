@@ -541,8 +541,8 @@ it('scales Doom Mark void damage by rank', () => {
 })
 
 it('scales Warshard Shot piercing and spirit damage by rank', () => {
-  expect(spellDamage('Warshard Shot', 5)).toMatchObject([{ dice: 5, sides: 6, type: 'piercing', additional: { dice: 5, type: 'spirit' } }])
-  expect(spellDamage('Warshard Shot', 7)).toMatchObject([{ dice: 7, additional: { dice: 7 } }])
+  expect(spellDamage('Warshard Shot', 5)).toMatchObject([{ dice: 5, sides: 6, type: 'piercing', components: [{ dice: 5, type: 'spirit' }] }])
+  expect(spellDamage('Warshard Shot', 7)).toMatchObject([{ dice: 7, components: [{ dice: 7 }] }])
 })
 
 it('scales Vital Seed damage by rank', () => {

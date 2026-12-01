@@ -187,7 +187,7 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
       return rank >= 6 ? [{ label: 'Damage', dice: rank, sides: 8, type: 'void' }] : []
     case 'Warshard Shot':
       return rank >= 5 ? [{ label: 'Damage', dice: rank, sides: 6, type: 'piercing',
-        additional: { label: 'Spirit damage', dice: rank, sides: 6, type: 'spirit' } }] : []
+        components: [{ dice: rank, sides: 6, type: 'spirit' }] }] : []
     case 'Vital Seed':
       return rank >= 4 ? [{ label: 'Damage', dice: 2 + Math.floor((rank - 4) / 2), sides: 12, type: 'void' }] : []
     case 'Moonlight Ray': {
