@@ -46,7 +46,7 @@ it('uses status stacking for boosters and applies heavy construction armor profi
   const rush: Character = { ...c, spells: [{ name: 'Athletic Rush', rank: 1, cantrip: false }], activeSpells: ['Athletic Rush'] }
   expect(speed(rush, [])).toBe(55)
   expect(speed({ ...rush, inventorArmorModifications: { ...c.inventorArmorModifications, overdrive: false } }, [])).toBe(35)
-  expect(renderToStaticMarkup(<ArmorList c={c} entries={[]} save={() => {}} />)).toContain('+30 ft status')
+  expect(renderToStaticMarkup(<ArmorList c={c} entries={[]} save={() => {}} />)).not.toContain('+30 ft status')
   const heavy: Character = { ...c, inventorArmorModifications: { breakthrough: 'Heavy Construction' } }
   expect(armorEntry(heavy, [], 'Power Suit')?.data).toMatchObject({
     ac: 5, dex_cap: 1, check_penalty: -2, speed_penalty: -10, strength: 3, bulk: 3,
@@ -85,7 +85,7 @@ it('omits selected armor-modification helper notes', () => {
     inventorArmorModifications: { initial: 'Speed Boosters', breakthrough: 'Heavy Construction',
       revolutionary: 'Rune Capacity', manifold: 'Phlogistonic Regulator' } }
   const html = renderToStaticMarkup(<ArmorList c={c} entries={[]} save={() => {}} />)
-  expect(html).toContain('+5 ft status')
+  expect(html).not.toContain('+5 ft status')
   expect(html.indexOf('aria-label="Clear Breakthrough armor modification"')).toBeLessThan(html.indexOf('aria-label="Clear Manifold armor modification"'))
   expect(html.indexOf('aria-label="Clear Manifold armor modification"')).toBeLessThan(html.indexOf('aria-label="Clear Revolutionary armor modification"'))
   expect(html.indexOf('aria-label="Clear Revolutionary armor modification"')).toBeLessThan(html.indexOf('aria-label="Clear Initial armor modification"'))
