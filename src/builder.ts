@@ -12,6 +12,7 @@ import { familiarityChoiceOptions, uncommonWeapon, weaponFamiliarity } from './w
 import { armigerArmorEntry, automaticArmorFundamentals, automaticArmorPropertyRunes, BONY_PLATE_RUNE_FAMILIES, BONY_PLATES_ID, canWearWithAttachedArmor, grantedArmorEntries, hardwoodHasShield, INVENTOR_ARMOR_ID, isGrantedArmor } from './grantedArmor'
 export { INITIATE_TRAINING, ancestryFeatTraits, featTakenLevel, hasCyborgHeritage, selectedFeatEntry } from './featChoices'
 import { getSettings } from './settings'
+import { selectedShoantiEmblem } from './shoantiEmblem'
 import { BEASTMASTER_FEATS, beastmasterRequirementMissing } from './beastmasterFeats'
 import { companionAdvancement, companionAdvancementFor, companionEmpathyBracelets } from './companions'
 import { contentAccessGranted, featRarity, spellAccessGranted } from './featAccess'
@@ -8443,17 +8444,59 @@ export function freeTattooInvestments(c: Character, entries: ContentEntry[]) {
   return Math.floor(feats.length / 2)
 }
 
-export function investedItemCount(c: Character, entries: ContentEntry[]) {
-  if (!c.systems.includes('pf2e')) return 0
-  const equipment = c.equipment.reduce((count, item) => count + investedEquipmentQuantity(c, item, byName(entries, 'item', item.name)), 0)
+export function historianEyeSlash(c: Character, entries: ContentEntry[]) {
+  if (!getSettings().historianEyeSlash || !c.systems.includes('pf2e')
+    || !activeFeatsNamed(c, 'Tattooed Historian Dedication').length) return undefined
+  const grades = ['', ' (Greater)', ' (Major)', ' (True)']
+  const index = c.equipment.findIndex(item => /^Eye Slash(?: \((?:Greater|Major|True)\))?$/.test(item.name)
+    && item.qty - (item.cheekQty ?? 0) > 0)
+  const savedGrade = index < 0 ? 0 : grades.findIndex(grade => c.equipment[index].name === `Eye Slash${grade}`)
+  const grade = Math.max(savedGrade, c.level >= 17 ? 3 : c.level >= 9 ? 2 : c.level >= 4 ? 1 : 0)
+  const name = `Eye Slash${grades[grade]}`
+  return { name, index, bonus: grade, entry: byName(entries, 'item', name) }
+}
+
+export function tattooInvestmentDetails(c: Character, entries: ContentEntry[]) {
+  const capacity = freeTattooInvestments(c, entries)
   const isMagicalTattoo = (entry?: ContentEntry, group?: string) => !!entry
     && (group === 'Tattoos' || entry.traits.some(trait => /^tattoo$/i.test(trait)))
     && entry.traits.some(trait => /^(magical|arcane|divine|occult|primal|abjuration|conjuration|divination|enchantment|evocation|illusion|necromancy|transmutation)$/i.test(trait))
-  const equippedTattoos = c.equipment.reduce((count, item) => {
+  const equipment = c.equipment.flatMap((item, index) => {
     const entry = byName(entries, 'item', item.name)
-    return count + (isMagicalTattoo(entry, equipmentGroupName(entry, item.name, item.group))
-      ? investedEquipmentQuantity(c, item, entry) : 0)
-  }, 0)
+    const quantity = isMagicalTattoo(entry, equipmentGroupName(entry, item.name, item.group))
+      ? investedEquipmentQuantity(c, item, entry) : 0
+    return quantity > 0 ? [{ key: `equipment:${index}`, name: item.name, quantity }] : []
+  })
+  const skillItems = automaticSkillItems(c, entries).filter(item => hasInvestedTrait(c, item.entry) && (item.index < 0
+    || !investedEquipmentQuantity(c, c.equipment[item.index], byName(entries, 'item', c.equipment[item.index].name))))
+  const automatic = skillItems.filter(item => isMagicalTattoo(item.entry, item.group))
+    .map(item => ({ key: `skill:${item.name}`, name: item.name, quantity: 1 }))
+  const historian = c.systems.includes('pf2e') && activeFeatsNamed(c, 'Tattooed Historian Dedication').length > 0
+  const storedSkin = c.equipment.some(item => item.name === 'Storied Skin'
+    && investedEquipmentQuantity(c, item, byName(entries, 'item', item.name)) > 0)
+  const grantedSkin = historian && !storedSkin
+  if (grantedSkin) automatic.push({ key: 'storied-skin', name: 'Storied Skin', quantity: 1 })
+  const eye = historianEyeSlash(c, entries)
+  const grantedEye = !!eye && (eye.index < 0
+    || !investedEquipmentQuantity(c, c.equipment[eye.index], byName(entries, 'item', c.equipment[eye.index].name)))
+  if (grantedEye) automatic.push({ key: 'eye-slash', name: eye!.name, quantity: 1 })
+  const emblem = selectedShoantiEmblem(c)
+  const grantedEmblem = !!emblem && !c.equipment.some(item => item.name === emblem
+    && investedEquipmentQuantity(c, item, byName(entries, 'item', item.name)) > 0)
+  if (grantedEmblem) automatic.push({ key: 'shoanti-emblem', name: emblem!, quantity: 1 })
+  const free = new Map<string, number>()
+  let used = 0
+  for (const tattoo of [...equipment, ...automatic].sort((a, b) => a.name.localeCompare(b.name) || a.key.localeCompare(b.key))) {
+    const amount = Math.min(tattoo.quantity, capacity - used)
+    if (amount > 0) free.set(tattoo.key, amount)
+    used += amount
+  }
+  return { capacity, used, free, grantedSkin, grantedEye, grantedEmblem }
+}
+
+export function investedItemCount(c: Character, entries: ContentEntry[]) {
+  if (!c.systems.includes('pf2e')) return 0
+  const equipment = c.equipment.reduce((count, item) => count + investedEquipmentQuantity(c, item, byName(entries, 'item', item.name)), 0)
   const armor = ownedArmors(c, entries).filter(item => item.worn
     && (!item.id.startsWith('eq-') || c.equipment.some(gear => gear.name === item.name && gear.qty > 0))
     && investedArmor(c, entries, item)).length
@@ -8466,15 +8509,11 @@ export function investedItemCount(c: Character, entries: ContentEntry[]) {
     && investedEquipmentQuantity(c, c.equipment[packIndex], byName(entries, 'item', pack)) > 0
   const skillItems = automaticSkillItems(c, entries).filter(item => hasInvestedTrait(c, item.entry) && (item.index < 0
     || !investedEquipmentQuantity(c, c.equipment[item.index], byName(entries, 'item', c.equipment[item.index].name))))
-  const historian = activeFeatsNamed(c, 'Tattooed Historian Dedication').length > 0
-  const storedSkin = c.equipment.some(item => item.name === 'Storied Skin'
-    && investedEquipmentQuantity(c, item, byName(entries, 'item', item.name)) > 0)
-  const grantedSkin = historian && !storedSkin
-  const tattoos = equippedTattoos + skillItems.filter(item => isMagicalTattoo(item.entry, item.group)).length + Number(grantedSkin)
-  const freeTattoos = Math.min(tattoos, freeTattooInvestments(c, entries))
-  return equipment + Number(!!pack && !packAlreadyCounted) + skillItems.length + Number(grantedSkin) + companionEmpathyBracelets(c, entries).length
+  const tattoos = tattooInvestmentDetails(c, entries)
+  return equipment + Number(!!pack && !packAlreadyCounted) + skillItems.length
+    + Number(tattoos.grantedSkin) + Number(tattoos.grantedEye) + Number(tattoos.grantedEmblem) + companionEmpathyBracelets(c, entries).length
     + armor + Number(investedHandwraps(c, entries)) + weapons
-    + Number(!!shield && hasInvestedTrait(c, shieldEntry(entries, shield.name))) - freeTattoos
+    + Number(!!shield && hasInvestedTrait(c, shieldEntry(entries, shield.name))) - tattoos.used
 }
 
 function ownedItemBonus(c: Character, entries: ContentEntry[], bonuses: Record<string, number>) {
@@ -10497,6 +10536,14 @@ export function earthbreakerRunes(c: Character, weapon: OwnedWeapon) {
   ].slice(0, maxPropertyRunes(potency, material))
 }
 
+export function necksplitterRunes(c: Character, weapon: OwnedWeapon) {
+  if (!c.systems.includes('pf2e') || !getSettings().necksplitterScaling || !/^orc necksplitter$/i.test(weapon.name)) return []
+  const potency = Math.max(weapon.potency, automaticWeaponFundamentals(c.level).potency)
+  const material = c.level >= 18 ? 'Orichalcum' : weapon.material
+  return [...(c.level >= 9 ? ['Grievous'] : []), ...(c.level >= 10 ? ['Serrating'] : [])]
+    .slice(0, maxPropertyRunes(potency, material))
+}
+
 const weaponGradeCache = new WeakMap<ContentEntry[], Map<string, ContentEntry[]>>()
 export function weaponGradeFamily(entry?: ContentEntry) {
   const family = entry?.data.weapon_grade_family ?? entry?.data.url
@@ -10619,6 +10666,11 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
     const scaled = granted.map(rune => weapon.runes.find(existing =>
       runeBaseName(existing) === runeBaseName(rune) && /\(Greater\)$/i.test(runeName(existing))) ?? rune)
     weapon = { ...weapon, material: c.level >= 18 ? 'Orichalcum' : weapon.material, runes: [...scaled, ...saved] }
+  }
+  if (c.systems.includes('pf2e') && getSettings().necksplitterScaling && /^orc necksplitter$/i.test(weapon.name)) {
+    const granted = necksplitterRunes(c, weapon)
+    const saved = weapon.runes.filter(rune => !granted.some(item => runeBaseName(item) === runeBaseName(rune)))
+    weapon = { ...weapon, material: c.level >= 18 ? 'Orichalcum' : weapon.material, runes: [...granted, ...saved] }
   }
   if (PLAYING_CARD_WEAPONS.some(card => card.id === weapon.id) && activeFeatsNamed(c, "Fane's Fourberie").length) {
     const shared = c.playingCardEnhancements

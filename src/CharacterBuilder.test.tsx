@@ -160,7 +160,8 @@ it('automatically scales trained Society and Stealth equipment without changing 
   expect(humbugPocketBonus(saved, content.entries)).toEqual({ source: 'Humbug Pocket (Greater)', value: 3 })
   expect(investedItemCount(saved, content.entries)).toBe(investedItemCount({ ...saved, equipment: [] }, content.entries))
   const markup = renderToStaticMarkup(<CharacterBuilder character={saved} onClose={() => {}} />)
-  expect(markup).toContain('Wildwood Ink (Major) (Invested)')
+  expect(markup).toContain('Wildwood Ink (Major)')
+  expect(markup).not.toContain('Wildwood Ink (Major) (Invested)')
   expect(markup).toContain('Humbug Pocket (Greater) (Invested)')
   expect(saved.equipment).toEqual([{ name: 'Wildwood Ink', qty: 1 }, { name: 'Humbug Pocket', qty: 1 }])
   updateSettings({ automaticGear: false })
@@ -203,7 +204,8 @@ it('automatically grants and scales Intimidation and Crafting gear without repla
   expect(investedItemCount(saved, content.entries)).toBe(investedItemCount({ ...saved, equipment: [] }, content.entries))
   const html = render(saved)
   expect(html.match(/>Killer&#x27;s Belt \(Invested\)<\/button>/g)).toHaveLength(1)
-  expect(html).toContain('Tradecraft Tattoo (Greater) (Invested)')
+  expect(html).toContain('Tradecraft Tattoo (Greater)')
+  expect(html).not.toContain('Tradecraft Tattoo (Greater) (Invested)')
   expect(saved.equipment.map(item => item.name)).toEqual(['Greater Killer\u2019s Belt', 'Tradecraft Tattoo'])
   updateSettings({ automaticGear: false })
   expect(grants(17)).toEqual([])
@@ -1410,7 +1412,8 @@ it('counts worn invested equipment and runed armor in the Equipment header', () 
     const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
     expect(render(c)).toContain('4/10 Invested')
     expect(render(c)).toContain('Magic Ring (Invested)')
-    expect(render(c)).toContain('Faith Tattoo (Invested)')
+    expect(render(c)).toContain('Faith Tattoo')
+    expect(render(c)).not.toContain('Faith Tattoo (Invested)')
     expect(render(c)).toContain('Leather Armor (Invested)')
     expect(render(c)).not.toContain('Stored Amulet (Invested)')
     expect(render({ ...c, armors: [{ ...c.armors![0], worn: false }] })).toContain('3/10 Invested')
@@ -1572,12 +1575,65 @@ it('shows a locked Storied Skin tattoo for an active Tattooed Historian without 
       ({ name, type: 'Archetype Feat', level: 4 + 2 * index }))
     const advanced = { ...c, level: 10, feats: [...c.feats, ...additional] }
     expect(render(c)).toContain('<h4>Tattoos</h4>')
-    expect(render({ ...advanced, feats: advanced.feats.slice(0, 2) })).toContain('<h4>Tattoos (1 Free)</h4>')
-    expect(render(advanced)).toContain('<h4>Tattoos (2 Free)</h4>')
+    expect(render({ ...advanced, feats: advanced.feats.slice(0, 2) })).toContain('<h4>Tattoos (1/1 Free)</h4>')
+    expect(render(advanced)).toContain('<h4>Tattoos (2/2 Free)</h4>')
     expect(render({ ...advanced, level: 3 })).toContain('<h4>Tattoos</h4>')
     const picker = renderToStaticMarkup(<EquipmentSearch c={c} entries={[tattoo]} save={() => {}} category="Tattoos" />)
     expect(picker).toMatch(/aria-label="Add Storied Skin" disabled=""/)
   } finally { content.entries = [] }
+})
+
+it('offers Shoanti characters exactly one choice of Unifying Emblem variants', () => {
+  const previous = getSettings()
+  onTestFinished(() => { updateSettings(previous); content.entries = [] })
+  updateSettings({ shoantiUnifyingEmblem: true })
+  const c: Character = { id: 'shoanti-emblem', systems: ['pf2e'], name: 'Test', level: 1, ancestry: 'Human', ethnicity: 'Shoanti',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  content.entries = hits.filter(hit => /^Unifying Emblem \(/.test(String(hit._source?.name)))
+    .map(hit => mapAonHit(hit, 'pf2e')!)
+  const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
+  const selection = render(c).match(/<select[^>]*aria-label="Unifying Emblem"[^>]*>[\s\S]*?<\/select>/)?.[0]
+  expect(selection?.match(/<option /g)).toHaveLength(8)
+  for (const name of ['Lyrune', 'Shadde', 'Shriikirri', 'Shundar', 'Sklar', 'Skoan', 'Tamiir']) {
+    expect(selection).toContain(`Unifying Emblem (${name}-Quah)`)
+  }
+  const chosen = { ...c, shoantiEmblem: 'Unifying Emblem (Sklar-Quah)' }
+  expect(render(chosen)).toContain('value="Unifying Emblem (Sklar-Quah)" selected=""')
+  expect(investedItemCount(chosen, content.entries)).toBe(1)
+  expect(investedItemCount({ ...chosen, equipment: [{ name: chosen.shoantiEmblem, qty: 1 }] }, content.entries)).toBe(1)
+  expect(render({ ...chosen, ethnicity: 'Varisian' })).not.toContain('aria-label="Unifying Emblem"')
+  expect(investedItemCount({ ...chosen, ethnicity: 'Varisian' }, content.entries)).toBe(0)
+  updateSettings({ shoantiUnifyingEmblem: false })
+  expect(render(chosen)).not.toContain('aria-label="Unifying Emblem"')
+  expect(investedItemCount(chosen, content.entries)).toBe(0)
+  expect(chosen.shoantiEmblem).toBe('Unifying Emblem (Sklar-Quah)')
+})
+
+it('marks tattoos using free investment and displays used and total slots', () => {
+  const previous = getSettings()
+  onTestFinished(() => { updateSettings(previous); content.entries = [] })
+  updateSettings({ automaticGear: false, historianEyeSlash: true })
+  const item = (name: string): ContentEntry => ({ id: name, name, kind: 'item', systems: ['pf2e'], source: 'official',
+    level: 1, traits: ['Tattoo', 'Magical', 'Invested'], description: '', data: { item_category: 'Tattoos' }, effects: [], updatedAt: 0 })
+  content.entries = ['Storied Skin', 'Eye Slash (True)', 'Other Tattoo', 'Fourth Tattoo'].map(item)
+  const feats = ['Tattooed Historian Dedication', 'Agent of All Holds', 'Inked Panoply',
+    'Wrath of the Hold', "Infused with Belkzen's Might", "Inscribed with Elders' Deeds"]
+    .map(name => ({ name, type: 'Archetype Feat', level: 2 }))
+  const c: Character = { id: 'historian', systems: ['pf2e'], name: 'Test', level: 20,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats,
+    equipment: [{ name: 'Other Tattoo', qty: 1 }, { name: 'Fourth Tattoo', qty: 1 }],
+    lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
+  const tattoos = markup.slice(markup.indexOf('<h4>Tattoos'), markup.indexOf('<h4>Toolkits</h4>'))
+  expect(tattoos).toContain('<h4>Tattoos (3/3 Free)</h4>')
+  expect(tattoos).toContain('Eye Slash (True)')
+  expect(tattoos.match(/class="source-note-trigger"/g)).toHaveLength(3)
+  expect(tattoos).not.toContain('(Invested)')
+  expect(investedItemCount(c, content.entries)).toBe(1)
+  const fewer = renderToStaticMarkup(<CharacterBuilder character={{ ...c, equipment: [] }} onClose={() => {}} />)
+  expect(fewer).toContain('<h4>Tattoos (2/3 Free)</h4>')
 })
 
 it('groups existing and selectable toolkits separately from other equipment', () => {

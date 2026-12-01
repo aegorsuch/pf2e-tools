@@ -5,6 +5,7 @@ import { limitedSpellUses } from './featSpells'
 import { getSettings } from './settings'
 import { isHighhelmPlate } from './namedArmor'
 import { hasMagicWarriorMask, SHADOWED_SCALE_MASK } from './magicWarriorMasks'
+import { selectedShoantiEmblem, SHOANTI_EMBLEMS } from './shoantiEmblem'
 
 export interface ItemSpell {
   source: ContentEntry
@@ -160,8 +161,9 @@ const rankIn = (text: string) => {
 export function itemSpells(c: Character, entries: ContentEntry[]): ItemSpell[] {
   const backpack = automaticBackpack(c, entries)
   const skillItems = automaticSkillItems(c, entries)
+  const emblem = selectedShoantiEmblem(c)
   if (!c.equipment.some(item => item.qty > 0) && !c.weapons?.length && !c.armors?.length && !c.shield && !c.augmentations?.length
-    && !hasMagicWarriorMask(c) && !backpack && !skillItems.length) return []
+    && !hasMagicWarriorMask(c) && !backpack && !skillItems.length && !emblem) return []
   const minimumRank = getSettings().innateAutoHeighten ? Math.ceil(c.level / 2) : 0
   const index = catalog(entries)
   const eligible = (entry?: ContentEntry): entry is ContentEntry => !!entry && !entry.deleted
@@ -170,6 +172,7 @@ export function itemSpells(c: Character, entries: ContentEntry[]): ItemSpell[] {
   const automaticArmorSources = new Map<string, string>()
   const add = (entry?: ContentEntry) => { if (eligible(entry) && !sources.has(entry.id)) sources.set(entry.id, entry) }
   if (backpack) add(index.items.get(backpack)?.find(entry => entry.systems.includes('pf2e')))
+  if (emblem) add(index.items.get(emblem)?.find(eligible))
   for (const item of skillItems) add(item.entry)
   if (hasMagicWarriorMask(c)) add(index.items.get(SHADOWED_SCALE_MASK)?.find(eligible))
   const addRunes = (runes: string[]) => {
@@ -224,6 +227,11 @@ export function itemSpells(c: Character, entries: ContentEntry[]): ItemSpell[] {
         ...(bladeAttack !== undefined ? { attackBonus: bladeAttack, dc: 10 + bladeAttack, usesSpellcasting: false } : {}),
         ...(atWill ? { frequency: 'At will' } : {}),
         ...(costOverride ? { actions: ['', 'Single Action', 'Two Actions', 'Three Actions'][Number(costOverride)] } : {}) })
+    }
+    if (source.systems.includes('pf2e') && Object.hasOwn(SHOANTI_EMBLEMS, source.name)) {
+      const name = SHOANTI_EMBLEMS[source.name as keyof typeof SHOANTI_EMBLEMS]
+      addSpell(name, undefined, { frequency: 'once per day', usageKey: JSON.stringify([source.id, 'emblem']) })
+      continue
     }
     if (/^Ring of Maniacal Devices(?: \(Greater\))?$/.test(source.name) && source.systems.includes('pf2e')) {
       const greater = source.name.endsWith('(Greater)')

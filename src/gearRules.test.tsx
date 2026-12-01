@@ -18,7 +18,7 @@ import { mapAonHit, mapAonHits } from './aon'
 import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 import type { Character, ContentEntry, HardlightGrade, OwnedWeapon } from './types'
 import { parryBonus, ringCapacity, ringCount, twinnedDefenseActive, whirlwindStanceActive } from './builder'
-import { canBeGiantWeapon, giantWeaponClumsy, investedItemCount, isGiantWeapon, tradecraftTattooBonus } from './builder'
+import { canBeGiantWeapon, giantWeaponClumsy, historianEyeSlash, investedItemCount, isGiantWeapon, tattooInvestmentDetails, tradecraftTattooBonus } from './builder'
 import { GRAPPLING_MODULE, PARRYING_RUNE, SHOVING_MODULE } from './supplemental'
 import { groupHomebrew } from './HomebrewList'
 import { EntryDescription } from './EntryDescription'
@@ -1920,7 +1920,7 @@ it('applies Storied Skin to every Lore from equipment or its dedication grant', 
 
 it('excludes one invested magical tattoo per two active historian feats from the investment total', () => {
   const previous = getSettings()
-  updateSettings({ automaticGear: false })
+  updateSettings({ automaticGear: false, historianEyeSlash: false })
   try {
     const skin = content('item', 'Storied Skin', { item_category: 'Tattoos' }, 3, ['Magical', 'Invested', 'Tattoo'])
     const ink = content('item', 'Other Ink', { item_category: 'Tattoos' }, 3, ['Divine', 'Invested', 'Tattoo'])
@@ -1938,10 +1938,38 @@ it('excludes one invested magical tattoo per two active historian feats from the
     const more = { ...c, equipment: [...c.equipment, { name: ink.name, qty: 2 }, { name: mundane.name, qty: 1 }],
       feats: [dedication, feat, third, fourth] }
     expect(investedItemCount(more, entries)).toBe(3)
+    expect(tattooInvestmentDetails(more, entries).free.get('equipment:1')).toBe(2)
     expect(investedItemCount({ ...more, level: 5 }, entries)).toBe(4)
     expect(investedItemCount({ ...more, equipment: [...more.equipment, { name: skin.name, qty: 1 }] }, entries)).toBe(3)
     expect(investedItemCount({ ...more, feats: [feat, third, fourth] }, entries)).toBe(4)
     expect(investedItemCount({ ...more, systems: ['sf2e'] }, entries)).toBe(0)
+  } finally { updateSettings(previous) }
+})
+
+it('grants and scales Eye Slash for active Tattooed Historians', () => {
+  const previous = getSettings()
+  updateSettings({ historianEyeSlash: true, automaticGear: false })
+  try {
+    const feats = [{ name: 'Tattooed Historian Dedication', type: 'Archetype Feat', level: 2 }]
+    const c: Character = { ...base, feats, equipment: [] }
+    for (const [level, name, bonus] of [[2, 'Eye Slash', 0], [4, 'Eye Slash (Greater)', 1],
+      [9, 'Eye Slash (Major)', 2], [17, 'Eye Slash (True)', 3]] as const) {
+      const character = { ...c, level }
+      const markup = renderToStaticMarkup(<SkillsSection c={character} entries={[]} save={() => {}} part="senses" />)
+      expect(markup).toContain(`aria-label="${name} note"`)
+      expect(markup).toContain('See four times farther')
+      if (bonus) expect(markup).toContain(`+${bonus} item; item bonuses do not stack`)
+    }
+    const trueEye = content('item', 'Eye Slash (True)', { item_category: 'Tattoos' }, 17, ['Magical', 'Invested', 'Tattoo'])
+    const saved = { ...c, className: undefined, level: 4, equipment: [{ name: trueEye.name, qty: 1 }] }
+    expect(historianEyeSlash(saved, [trueEye])).toMatchObject({ name: trueEye.name, index: 0, bonus: 3 })
+    expect(investedItemCount(saved, [trueEye])).toBe(2)
+    expect(investedItemCount(saved, [])).toBe(2)
+    expect(renderToStaticMarkup(<SkillsSection c={{ ...c, level: 1 }} entries={[]} save={() => {}} part="senses" />))
+      .not.toContain('Eye Slash note')
+    updateSettings({ historianEyeSlash: false })
+    expect(renderToStaticMarkup(<SkillsSection c={c} entries={[]} save={() => {}} part="senses" />))
+      .not.toContain('Eye Slash')
   } finally { updateSettings(previous) }
 })
 

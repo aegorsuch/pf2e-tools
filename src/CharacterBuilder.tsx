@@ -26,7 +26,7 @@ import { boneShieldActive, canUseGiantStature, hasDermalPlating, isSpellActive, 
 import { MinionsContent, MinionsSummary } from './MinionsSection'
 import { FormulasContent, FormulasSummary } from './FormulasSection'
 import { companionEmpathyBracelets, constructCompanionChange, faithfulSteedChange } from './companions'
-import { automaticBackpack, automaticBackpackIndex, automaticSkillItems, equippedHands, freeTattooInvestments, hasInvestedTrait, investedEquipmentQuantity, investedItemCount, offensiveDefenseAttack, totalHandCapacity } from './builder'
+import { automaticBackpack, automaticBackpackIndex, automaticSkillItems, equippedHands, historianEyeSlash, hasInvestedTrait, investedEquipmentQuantity, investedItemCount, offensiveDefenseAttack, tattooInvestmentDetails, totalHandCapacity } from './builder'
 import { ethnicityLabel, ethnicityOptions } from './featAccess'
 import { db } from './db'
 import { TotalBreakdown } from './TotalBreakdown'
@@ -58,6 +58,7 @@ import { arcaneThesisOptions, selectedArcaneThesis, VERSATILE_THESIS_FEAT, type 
 import { fatalMethodOptions, selectedFatalMethod, type FatalMethod } from './fatalMethods'
 import { WitchwarperAnchor } from './WitchwarperFeatures'
 import { ScrollAdept, OwnedScrollSpell } from './ScrollsSection'
+import { selectedShoantiEmblem, shoantiEmblemAvailable, SHOANTI_EMBLEMS } from './shoantiEmblem'
 
 const LEVELED_SUBCLASS_CLASSES = ['Alchemist', 'Animist', 'Barbarian', 'Champion', 'Gunslinger', 'Inventor', 'Ranger', 'Rogue']
 
@@ -328,6 +329,28 @@ function scaledKillersBeltEntry(entry: ContentEntry | undefined, level: number) 
       .replace(/\b[123]d6\b/gi, `${grade}d6`) }
 }
 
+export function ShoantiEmblemSlot({ c, entries, save, free = 0 }: SectionProps & { free?: number }) {
+  if (!shoantiEmblemAvailable(c)) return null
+  const selected = selectedShoantiEmblem(c)
+  return <div>
+    <SearchableSelect label="Unifying Emblem" aria-label="Unifying Emblem" value={selected ?? ''}
+      onChange={event => {
+        const value = event.target.value
+        if (value && !Object.hasOwn(SHOANTI_EMBLEMS, value)) return
+        const change = () => save({ shoantiEmblem: value || undefined })
+        if (selected && selected !== value) confirmRemoval(`"${selected}"`, change)
+        else change()
+      }}>
+      <option value="">Choose tattoo</option>
+      {Object.keys(SHOANTI_EMBLEMS).map(name => <option key={name} value={name}>{name}</option>)}
+    </SearchableSelect>
+    {selected && <EntryDescription name={selected}
+      entry={entries.find(entry => entry.kind === 'item' && entry.name === selected
+        && !entry.deleted && entry.systems.includes('pf2e'))} className="equipment-name" />}
+    {selected && free > 0 && <SourceNote source={selected} note="Invested without counting against the investment limit." />}
+  </div>
+}
+
 function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simplePoisons = false, backpack, backpackIndex = -1, skillItems = [] }: SectionProps & {
   group: EquipmentGroupName; rows: EquipmentRow[]; bracelets?: string[]; simplePoisons?: boolean; backpack?: string; backpackIndex?: number
   skillItems?: ReturnType<typeof automaticSkillItems>
@@ -335,9 +358,16 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
   const [adding, setAdding] = useState(false)
   const searchId = useId()
   const addButton = useRef<HTMLButtonElement>(null)
+  const tattoos = group === 'Tattoos' ? tattooInvestmentDetails(c, entries) : undefined
+  const eye = group === 'Tattoos' ? historianEyeSlash(c, entries) : undefined
+  const freeNote = (key: string, name: string) => {
+    const count = tattoos?.free.get(key) ?? 0
+    return count > 0 ? <SourceNote source={name} note={`${count} invested without counting against the investment limit.`} /> : null
+  }
   const displayed = [
     ...rows.map(row => ({ kind: 'item' as const,
-      name: skillItems.find(item => item.index === row.index)?.name ?? equipmentDisplayName(row.item.name), row })),
+      name: (eye?.index === row.index ? eye.name : undefined)
+        ?? skillItems.find(item => item.index === row.index)?.name ?? equipmentDisplayName(row.item.name), row })),
     ...bracelets.map(id => ({ kind: 'bracelet' as const, name: 'Bracelet of Empathy', id })),
     ...(simplePoisons ? [{ kind: 'simple-poisons' as const, name: 'Poison Weapon' }] : []),
     ...(group === 'Other equipment' && c.systems.includes('pf2e') && activeFeatsNamed(c, 'Orc Warmask').length
@@ -348,13 +378,13 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
     ...(group === 'Tattoos' && c.systems.includes('pf2e') && activeFeatsNamed(c, 'Tattooed Historian Dedication').length
       && !c.equipment.some(item => item.name === 'Storied Skin' && item.qty > 0)
       ? [{ kind: 'storied-skin' as const, name: 'Storied Skin' }] : []),
+    ...(eye && eye.index < 0 ? [{ kind: 'eye-slash' as const, name: eye.name }] : []),
     ...(backpack && backpackIndex < 0 ? [{ kind: 'backpack' as const, name: backpack }] : []),
     ...skillItems.filter(item => visibleEquipmentGroup(item.group) === group && item.index < 0)
       .map(item => ({ kind: 'skill-item' as const, name: item.name, entry: item.entry })),
   ].sort((a, b) => a.name.localeCompare(b.name))
   const alwaysAvailable = ['Other equipment', 'Rings', 'Grafts', 'Grenades', 'Scrolls', 'Tattoos', 'Toolkits'].includes(group)
   if (!displayed.length && !alwaysAvailable) return null
-  const freeTattoos = group === 'Tattoos' ? freeTattooInvestments(c, entries) : 0
   const body = displayed.length > 0 && <ul>
     {displayed.map(display => {
       if (display.kind === 'warmask') return <li key="warmask"><WarmaskGear c={c} entries={entries} save={save} /></li>
@@ -362,12 +392,15 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
         entry={entries.find(entry => entry.kind === 'item' && entry.name === display.name && !entry.deleted && entry.systems.includes('pf2e'))}
         buttonSuffix=" (Invested)" className="equipment-name" /></li>
       if (display.kind === 'skill-item') return <li key={display.name}><EntryDescription name={display.name}
-        entry={scaledKillersBeltEntry(display.entry, c.level)} buttonSuffix={hasInvestedTrait(c, display.entry) ? ' (Invested)' : undefined}
+        entry={scaledKillersBeltEntry(display.entry, c.level)} buttonSuffix={group !== 'Tattoos' && hasInvestedTrait(c, display.entry) ? ' (Invested)' : undefined}
         className="equipment-name" /><ActionIcon entry={display.entry} />
+        {freeNote(`skill:${display.name}`, display.name)}
         <KillersBeltRoll name={display.name} entry={display.entry} level={c.level} /></li>
       if (display.kind === 'storied-skin') return <li key="storied-skin"><EntryDescription name="Storied Skin"
         entry={entries.find(entry => entry.kind === 'item' && entry.name === 'Storied Skin' && !entry.deleted && entry.systems.includes('pf2e'))}
-        className="equipment-name" /></li>
+        className="equipment-name" />{freeNote('storied-skin', display.name)}</li>
+      if (display.kind === 'eye-slash') return <li key="eye-slash"><EntryDescription name={display.name}
+        entry={eye?.entry} className="equipment-name" />{freeNote('eye-slash', display.name)}</li>
       if (display.kind === 'magic-warrior-mask') {
         const entry = entries.find(entry => entry.kind === 'item' && entry.name === SHADOWED_SCALE_MASK
           && !entry.deleted && entry.systems.includes('pf2e'))
@@ -380,21 +413,25 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
       const { item, index, entry } = display.row
       const autoSkillItem = skillItems.find(automatic => automatic.index === index)
       const belt = isKillersBelt(item.name)
-      const displayEntry = scaledKillersBeltEntry(autoSkillItem?.entry ?? entry, c.level)
+      const autoEye = eye?.index === index ? eye : undefined
+      const displayEntry = scaledKillersBeltEntry(autoEye?.entry ?? autoSkillItem?.entry ?? entry, c.level)
       const locked = item.name === 'Storied Skin' && c.systems.includes('pf2e')
         && activeFeatsNamed(c, 'Tattooed Historian Dedication').length > 0
         || item.name === SHADOWED_SCALE_MASK && hasMagicWarriorMask(c)
-        || (index === backpackIndex || !!autoSkillItem) && item.qty <= 1
+        || (index === backpackIndex || !!autoSkillItem || !!autoEye) && item.qty <= 1
       return <li key={`${item.name}-${index}`}>
-      <EntryDescription name={autoSkillItem?.name ?? (belt ? "Killer's Belt" : item.name)} entry={withBreachingGrenades(c, displayEntry)}
-        buttonSuffix={autoSkillItem ? hasInvestedTrait(c, autoSkillItem.entry) ? ' (Invested)' : undefined
-          : investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined} className="equipment-name" /> <ActionIcon entry={autoSkillItem?.entry ?? entry} />{item.qty > 1 && <span> x{item.qty}</span>}{' '}
+      <EntryDescription name={autoEye?.name ?? autoSkillItem?.name ?? (belt ? "Killer's Belt" : item.name)} entry={withBreachingGrenades(c, displayEntry)}
+        buttonSuffix={group === 'Tattoos' ? undefined : autoSkillItem ? hasInvestedTrait(c, autoSkillItem.entry) ? ' (Invested)' : undefined
+          : investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined} className="equipment-name" />{freeNote(
+            autoEye && tattoos?.grantedEye ? 'eye-slash' : item.name === 'Storied Skin' && tattoos?.grantedSkin ? 'storied-skin'
+              : autoSkillItem && tattoos?.free.has(`skill:${autoSkillItem.name}`) ? `skill:${autoSkillItem.name}` : `equipment:${index}`, display.name)}
+      <ActionIcon entry={displayEntry} />{item.qty > 1 && <span> x{item.qty}</span>}{' '}
       <KillersBeltRoll name={item.name} entry={entry} level={c.level} />
       {!locked && <button onClick={() => confirmRemoval(`gear "${item.name}"`, () => {
         const nextMods = { ...c.mechanicGrenadeMods }
         delete nextMods[`equipment:${item.name}`]
         save({ ...(c.mechanicEnduringMod?.kind === 'medic' && c.mechanicEnduringMod.item === item.mechanicItemId
-          ? setEnduringMod(c) : {}), equipment: index === backpackIndex || autoSkillItem
+          ? setEnduringMod(c) : {}), equipment: index === backpackIndex || autoSkillItem || autoEye
             ? c.equipment.map((gear, i) => i === index ? { ...gear, qty: gear.qty - 1,
               ...(gear.cheekQty ? { cheekQty: gear.cheekQty - 1 } : {}) } : gear)
             : c.equipment.filter((_, i) => i !== index), mechanicGrenadeMods: nextMods,
@@ -413,7 +450,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
   </ul>
   return <div className="equipment-group">
     <div className="equipment-group-heading">
-      <h4>{group}{freeTattoos > 0 ? ` (${freeTattoos} Free)` : ''}</h4>
+      <h4>{group}{tattoos && tattoos.capacity > 0 ? ` (${tattoos.used}/${tattoos.capacity} Free)` : ''}</h4>
       {group === 'Rings' && <span aria-label="Rings used">{ringCount(c, entries)}/{ringCapacity(c)}</span>}
       <button ref={addButton} type="button" className="icon-button" aria-label={`Add ${group}`} title={`Add ${group}`}
         aria-expanded={adding} aria-controls={searchId} onClick={() => setAdding(!adding)}>+</button>
@@ -425,6 +462,8 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
       }} />}
     </div>
     {group === 'Other equipment' && <HandwrapsGear c={c} entries={entries} save={save} />}
+    {group === 'Tattoos' && <ShoantiEmblemSlot c={c} entries={entries} save={save}
+      free={tattoos?.free.get('shoanti-emblem') ?? 0} />}
     {body}
     {group === 'Scrolls' && <ScrollAdept c={c} entries={entries} save={save} />}
   </div>

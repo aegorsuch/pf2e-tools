@@ -29,6 +29,8 @@ export interface Settings {
   higherBloodRageBleed: boolean
   warriorLegendClearTheWay: boolean
   orcTattooedHistorian: boolean
+  shoantiUnifyingEmblem: boolean
+  historianEyeSlash: boolean
   dwarfStalwartDefender: boolean
   // House rules: Champions, Commanders, Druids, and Rangers get Cavalier Dedication for free at level 2
   championCavalier: boolean
@@ -96,6 +98,7 @@ export interface Settings {
   inventorArmorGauntlets: boolean
   gauntletHandwrapRunes: boolean
   earthbreakerScaling: boolean
+  necksplitterScaling: boolean
   stabbingShotStance: boolean
   bucklerMeleeFinesse: boolean
   freeHandFinesse: boolean
@@ -125,7 +128,7 @@ const DEFAULTS: Settings = {
   disableAncientElfMultitalented: true, disableBeastmasterWardenSpells: true,
   exclusiveCyborgHearts: true, cyberbornTestSubjectFeat: true, autoClassSkills: false, orderExplorerSkills: true,
   autoLores: false, deityLore: true, ysokiAncestralLorePlaces: true, freeArchetype: true, ignoreArchetypeFeatMinimums: true, rangerSnarecrafter: false,
-  bloodragerClassFeat: true, higherBloodRageBleed: true, warriorLegendClearTheWay: true, orcTattooedHistorian: true, dwarfStalwartDefender: true,
+  bloodragerClassFeat: true, higherBloodRageBleed: true, warriorLegendClearTheWay: true, orcTattooedHistorian: true, shoantiUnifyingEmblem: true, historianEyeSlash: true, dwarfStalwartDefender: true,
   bardAnimalTrainer: true, bardBeastmaster: true, bardCavalier: true, envoyFieldAgent: true, envoyAugmented: true, mysticFieldAgent: true,
   mysticXenoDruid: true, mechanicFieldAgent: true, mechanicAugmented: true, mechanicGrenadier: true,
   androidAugmented: true,
@@ -140,7 +143,7 @@ const DEFAULTS: Settings = {
   presenceIntensifierDaily: true,
   testSubjectDatajackScaling: true,
   studentOfApotheosisStrengthWisdom: true, iconFreeBoosts: true, cultistFreeBoosts: true, singleTrainingFeats: true, inventorFirearmAccess: true,
-  inventorArmorGauntlets: true, gauntletHandwrapRunes: true, earthbreakerScaling: true, stabbingShotStance: true, bucklerMeleeFinesse: true, freeHandFinesse: true, staffAcrobatSpear: true,
+  inventorArmorGauntlets: true, gauntletHandwrapRunes: true, earthbreakerScaling: true, necksplitterScaling: true, stabbingShotStance: true, bucklerMeleeFinesse: true, freeHandFinesse: true, staffAcrobatSpear: true,
   staffAcrobatNoPrerequisites: true, whirlwindStanceNoPrerequisites: true, unarmedCountsAsWeapons: true,
   barbarianIgnoreAgile: true, barbarianWarJavelinAccess: true, warmaskScaling: true, automaticGear: true, cyborgTestSubject: true,
   singleAnimalCompanion: true, protectCompanionAll: true, familiarFastMovementAllSpeeds: true, aquaticPetFamiliar: true,

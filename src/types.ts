@@ -210,6 +210,7 @@ export interface Character {
   level: number
   ancestry?: string
   ethnicity?: string
+  shoantiEmblem?: string
   achievements?: string[]
   featAccessOverrides?: string[]
   gearAccessOverrides?: string[]
