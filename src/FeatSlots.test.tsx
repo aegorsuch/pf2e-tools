@@ -418,6 +418,18 @@ it('shows the Torch Goblin activation checkbox beside the feat', () => {
   expect(markup).toMatch(/>Torch Goblin<\/button>[\s\S]*?aria-label="Torch Goblin active"/)
 })
 
+it('shows Come and Get Me activation beside the feat and requires Rage', () => {
+  const feat: ContentEntry = { id: 'come-and-get-me', systems: ['pf2e'], kind: 'feat', source: 'official',
+    name: 'Come and Get Me', level: 10, traits: ['Barbarian'], description: '', data: { actions: 'Single Action' },
+    effects: [], updatedAt: 0 }
+  const c: Character = { ...emptyRanger(), className: 'Barbarian', level: 10, raging: true,
+    feats: [{ name: feat.name, type: 'Class Feat', level: 10, slot: 'class:10:0' }] }
+  const render = (character: Character) => renderToStaticMarkup(<FeatSlots c={character} entries={[feat]} categories={['class']} save={() => {}} />)
+  expect(render(c)).toContain('aria-label="Come and Get Me active (feat)"')
+  expect(render({ ...c, activeFeatEffects: [feat.name] })).toMatch(/aria-label="Come and Get Me active \(feat\)" checked=""/)
+  expect(render({ ...c, raging: false })).toMatch(/aria-label="Come and Get Me active \(feat\)" disabled=""/)
+})
+
 it('rolls Acidic Spit damage at the appropriate level', () => {
   const feat = mapAonHit({ _id: 'acidic-spit', _source: { category: 'feat', name: 'Acidic Spit', level: 13,
     trait: ['Shirren', 'Acid'], markdown: '<actions string="Two Actions" />\n\n---\n\nSpit acid.' } }, 'sf2e')!

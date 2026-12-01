@@ -1077,6 +1077,10 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                   {showFeatActionControls && currentEntry?.name === 'Torch Goblin' && c.systems.includes('pf2e')
                     && <input type="checkbox" aria-label="Torch Goblin active" checked={isFeatEffectActive(c, 'Torch Goblin')}
                       onChange={event => save(featEffectChange(c, 'Torch Goblin', event.target.checked))} />}
+                  {showFeatActionControls && currentEntry?.name === 'Come and Get Me' && c.systems.includes('pf2e')
+                    && <input type="checkbox" aria-label="Come and Get Me active (feat)" checked={isFeatEffectActive(c, 'Come and Get Me')}
+                      disabled={!c.raging && !isFeatEffectActive(c, 'Come and Get Me')}
+                      onChange={event => save(featEffectChange(c, 'Come and Get Me', event.target.checked))} />}
                   {current === 'Whirling Throw' && c.systems.includes('pf2e') && selection
                     && featTakenLevel(selection) <= c.level && <WhirlingThrowRoll c={c} />}
                   {currentEntry?.name === 'Tetrodotoxic Beak' && c.systems.includes('sf2e')
