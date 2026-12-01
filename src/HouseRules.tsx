@@ -22,6 +22,8 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
     description: 'Earthbreakers gain Crushing, Grievous, Impactful, and Shockwave as levels and rune capacity permit, and become orichalcum at level 18.' },
   { key: 'necksplitterScaling', label: 'Orc Necksplitter Automatic Enhancements',
     description: 'Orc necksplitters gain Grievous and Serrating as levels and rune capacity permit, and become orichalcum at level 18.' },
+  { key: 'butcheringAxeScaling', label: 'Butchering Axe Automatic Enhancements',
+    description: 'Butchering axes gain Grievous and Serrating as levels and rune capacity permit, and become orichalcum at level 18.' },
   { key: 'stabbingShotStance', label: 'Stabbing Shot Stance' },
   { key: 'repeatableDeityDomain', label: "Deity's Domain: Repeatable",
     description: "Deity's Domain and Advanced Deity's Domain can be taken multiple times, each with a different domain." },

@@ -10536,8 +10536,15 @@ export function earthbreakerRunes(c: Character, weapon: OwnedWeapon) {
   ].slice(0, maxPropertyRunes(potency, material))
 }
 
-export function necksplitterRunes(c: Character, weapon: OwnedWeapon) {
-  if (!c.systems.includes('pf2e') || !getSettings().necksplitterScaling || !/^orc necksplitter$/i.test(weapon.name)) return []
+export function automaticAxeScaling(c: Character, weapon: OwnedWeapon) {
+  if (!c.systems.includes('pf2e')) return false
+  const settings = getSettings()
+  return /^orc necksplitter$/i.test(weapon.name) && settings.necksplitterScaling
+    || /^butchering axe$/i.test(weapon.name) && settings.butcheringAxeScaling
+}
+
+export function automaticAxeRunes(c: Character, weapon: OwnedWeapon) {
+  if (!automaticAxeScaling(c, weapon)) return []
   const potency = Math.max(weapon.potency, automaticWeaponFundamentals(c.level).potency)
   const material = c.level >= 18 ? 'Orichalcum' : weapon.material
   return [...(c.level >= 9 ? ['Grievous'] : []), ...(c.level >= 10 ? ['Serrating'] : [])]
@@ -10667,8 +10674,8 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
       runeBaseName(existing) === runeBaseName(rune) && /\(Greater\)$/i.test(runeName(existing))) ?? rune)
     weapon = { ...weapon, material: c.level >= 18 ? 'Orichalcum' : weapon.material, runes: [...scaled, ...saved] }
   }
-  if (c.systems.includes('pf2e') && getSettings().necksplitterScaling && /^orc necksplitter$/i.test(weapon.name)) {
-    const granted = necksplitterRunes(c, weapon)
+  if (automaticAxeScaling(c, weapon)) {
+    const granted = automaticAxeRunes(c, weapon)
     const saved = weapon.runes.filter(rune => !granted.some(item => runeBaseName(item) === runeBaseName(rune)))
     weapon = { ...weapon, material: c.level >= 18 ? 'Orichalcum' : weapon.material, runes: [...granted, ...saved] }
   }

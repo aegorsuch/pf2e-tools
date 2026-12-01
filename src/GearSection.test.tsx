@@ -672,6 +672,32 @@ it('scales Orc Necksplitter material and locked property runes', () => {
   expect(effectiveWeapon({ ...c, level: 18 }, entries, owned).material).toBeUndefined()
 })
 
+it('scales Butchering Axe enhancements independently of Orc Necksplitter', () => {
+  const previous = getSettings()
+  onTestFinished(() => updateSettings(previous))
+  updateSettings({ butcheringAxeScaling: true, necksplitterScaling: false })
+  const axe: ContentEntry = { ...weapon, name: 'Butchering Axe', data: { ...weapon.data, weapon_group: 'Axe' } }
+  const owned: OwnedWeapon = { id: 'axe', name: axe.name, potency: 0, striking: 0, runes: ['Serrating', 'Flaming'] }
+  const c: Character = { ...character([]), weapons: [owned] }
+  const entries = [axe, ...['Grievous', 'Serrating', 'Flaming'].map((name, i): ContentEntry =>
+    ({ ...shifting, id: name, name, level: [9, 10, 8][i] }))]
+  expect(effectiveWeapon({ ...c, level: 9 }, entries, { ...owned, runes: [] }).runes).toEqual(['Grievous'])
+  expect(effectiveWeapon({ ...c, level: 10 }, entries, owned).runes).toEqual(['Grievous', 'Serrating', 'Flaming'])
+  expect(effectiveWeapon({ ...c, level: 17 }, entries, owned).material).toBeUndefined()
+  expect(effectiveWeapon({ ...c, level: 18 }, entries, owned).material).toBe('Orichalcum')
+  for (const displayOnly of [false, true]) {
+    const markup = renderToStaticMarkup(<WeaponList c={{ ...c, level: 18 }} entries={entries} save={() => {}} displayOnly={displayOnly} />)
+    expect(markup).toContain('title="Granted by Butchering Axe"')
+    expect(markup).not.toContain('aria-label="Remove Grievous rune"')
+    expect(markup).not.toContain('aria-label="Remove Serrating rune"')
+    expect(markup).not.toContain('Remove Orichalcum material')
+  }
+  expect(owned.runes).toEqual(['Serrating', 'Flaming'])
+  updateSettings({ butcheringAxeScaling: false, necksplitterScaling: true })
+  expect(effectiveWeapon({ ...c, level: 18 }, entries, owned).runes).toEqual(owned.runes)
+  expect(effectiveWeapon({ ...c, level: 18 }, entries, owned).material).toBeUndefined()
+})
+
 it.each(['weapon', 'armor', 'shield'] as const)('filters %s by system while respecting enabled systems', kind => {
   const entries: ContentEntry[] = [
     { ...weapon, kind, id: 'pf', name: 'Pathfinder Gear', systems: ['pf2e'] },
