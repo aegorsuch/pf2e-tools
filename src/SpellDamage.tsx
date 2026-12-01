@@ -15,7 +15,25 @@ type DragonBreathEnergy = 'acid' | 'cold' | 'electricity' | 'fire'
 const isDragonBreathEnergy = (energy: string | undefined): energy is DragonBreathEnergy =>
   energy === 'acid' || energy === 'cold' || energy === 'electricity' || energy === 'fire'
 
+function cometChargeDamage(variant: string): Damage[] {
+  switch (variant) {
+    case 'Acid': return [{ label: 'Damage', dice: 6, sides: 6, type: 'acid',
+      additional: { dice: 4, sides: 6, type: 'persistent acid' } }]
+    case 'Fire': return [{ label: 'Damage', dice: 14, sides: 6, type: 'fire' }]
+    case 'Ice': return [{ label: 'Damage', dice: 12, sides: 6, type: 'cold' }]
+    case 'Lightning': return [{ label: 'Damage', dice: 6, sides: 12, type: 'electricity' }]
+    case 'Rust': return [{ label: 'Damage', dice: 10, sides: 8, type: 'slashing' },
+      { label: 'Damage (metal)', dice: 10, sides: 10, type: 'slashing' }]
+    case 'Splinters': return [{ label: 'Damage', dice: 10, sides: 6, type: 'piercing' }]
+    default: return []
+  }
+}
+
 export function spellDamage(name: string, rank: number, spellcastingModifier?: number, energyType?: string): Damage[] {
+  if (name.startsWith('Comet Charge of ')) return rank >= 7 ? cometChargeDamage(name.slice('Comet Charge of '.length)) : []
+  if (name === 'Comet Charge') return rank >= 7
+    ? ['Acid', 'Fire', 'Ice', 'Lightning', 'Rust', 'Splinters'].flatMap(variant => cometChargeDamage(variant)
+      .map(damage => ({ ...damage, label: `${variant}${damage.label === 'Damage' ? '' : ' (metal)'}` }))) : []
   switch (name) {
     case 'Crystallized Vapors': {
       if (rank < 4) return []
@@ -27,6 +45,8 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
       return rank >= 2 ? [{ label: 'Damage', dice: 3 * rank, sides: 4, type: 'piercing' }] : []
     case 'Briny Bolt':
       return rank >= 1 ? [{ label: 'Damage', dice: 2 * rank, sides: 6, type: 'bludgeoning' }] : []
+    case 'Camel Spit':
+      return rank >= 1 ? [{ label: 'Damage', dice: rank, sides: 6, type: 'acid' }] : []
     case 'Spiked Carapace': {
       if (rank < 5) return []
       const heightened = Math.floor((rank - 5) / 2)
@@ -790,7 +810,7 @@ function spellRollFormula(damage: Damage, higherRolledBleed = false) {
     additional: display.additional?.label ? undefined : display.additional })
   const formula = damage.label === 'Damage' ? title.replace(/^Damage: /, '') : title
   return display.bloodRageBleed ? `${formula} + ${display.bloodRageBleed} Persistent Bleed`
-    : extra?.minimum !== undefined ? `${formula} (minimum ${extra.minimum})` : formula
+    : formula
 }
 
 function baseSpellDamage(damage: Damage, name: string): Damage {
@@ -933,6 +953,10 @@ function CurseOfDeathActions({ rank, actions }: { rank: number; actions?: string
 }
 
 export function SpellActions({ name, rank, entry, spellcastingModifier, actionOverride, damageBonus = 0 }: { name: string; rank: number; entry?: ContentEntry; spellcastingModifier?: number; actionOverride?: string; damageBonus?: number }) {
+  if ((name === 'Comet Charge' || name === 'Comet Charge of Rust') && rank >= 7)
+    return <>{spellDamage(name, rank).map(damage => <DamageRoll key={damage.label} name={name}
+      damage={withBloodRage(damage, damageBonus)} actions={actionOverride ?? 'Two Actions'}
+      toggleResult showFormula preserveDamage resultOnButton omitDamageLabel />)}</>
   if (/^Garden of the Green Man's Growth$/i.test(name) && rank >= 10)
     return <>{spellDamage(name, rank).map((damage, index) => <DamageRoll key={damage.label} name={name}
       damage={damage} actions={index === 0 ? actionOverride ?? 'Three Actions' : undefined} toggleResult showFormula preserveDamage resultOnButton />)}</>

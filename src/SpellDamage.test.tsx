@@ -3,6 +3,27 @@ import { Children, isValidElement, useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ChromaticRayRoll, DamageRoll, MultipleDamageRoll, rollChromaticRay, rollSpellDamage, rollTreehealerHealing, rollWarpWorld, spellActionRolls, spellDamage, SpellActions, SpellDamageRolls, sunBladeDamage, WarpWorldRoll } from './SpellDamage'
 
+it('provides Comet Charge damage for each elemental effect without heightening', () => {
+  const cases = [
+    ['Acid', 6, 6, 'acid'], ['Fire', 14, 6, 'fire'], ['Ice', 12, 6, 'cold'],
+    ['Lightning', 6, 12, 'electricity'], ['Rust', 10, 8, 'slashing'], ['Splinters', 10, 6, 'piercing'],
+  ] as const
+  for (const [variant, dice, sides, type] of cases) {
+    const name = `Comet Charge of ${variant}`
+    expect(spellDamage(name, 6)).toEqual([])
+    for (const rank of [7, 10]) expect(spellDamage(name, rank)[0]).toMatchObject({ dice, sides, type })
+  }
+  expect(spellDamage('Comet Charge of Acid', 7)[0].additional).toMatchObject({ dice: 4, sides: 6, type: 'persistent acid' })
+  expect(spellDamage('Comet Charge of Rust', 7)[1]).toMatchObject({ dice: 10, sides: 10, type: 'slashing' })
+  expect(spellDamage('Comet Charge', 7)).toHaveLength(7)
+})
+
+it('scales Camel Spit damage with spell rank', () => {
+  expect(spellDamage('Camel Spit', 0)).toEqual([])
+  for (const rank of [1, 4, 10])
+    expect(spellDamage('Camel Spit', rank)[0]).toMatchObject({ dice: rank, sides: 6, type: 'acid' })
+})
+
 it('scales Briny Bolt damage with spell rank', () => {
   expect(spellDamage('Briny Bolt', 0)).toEqual([])
   for (const rank of [1, 4, 10]) {

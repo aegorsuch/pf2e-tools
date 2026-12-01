@@ -39,6 +39,7 @@ import { CharacterPictures } from './CharacterPictures'
 import { isGrenade, withBreachingGrenades } from './formulas'
 import { subclassBaseDescription, subclassFeatureRows } from './subclassFeatures'
 import { carriedBulk } from './carriedBulk'
+import { withSpellVariants } from './spellVariants'
 
 import { SubclassSlot } from './SubclassSlot'
 import { MYSTIC_CONNECTIONS } from './mystic'
@@ -465,7 +466,7 @@ function characterCatalog(catalog: ContentEntry[], systemsKey: string) {
   let entries = filtered.get(systemsKey)
   if (!entries) {
     const systems = systemsKey.split(',')
-    entries = catalog.filter(e => e.systems.some(s => systems.includes(s)))
+    entries = withSpellVariants(catalog.filter(e => e.systems.some(s => systems.includes(s))))
     filtered.set(systemsKey, entries)
   }
   return entries

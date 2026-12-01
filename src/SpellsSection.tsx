@@ -37,6 +37,7 @@ import { matchesSpellTrait, spellTraits, SpellTraitFilter } from './SpellTraitFi
 import { PickerSort, type PickerSortOrder } from './PickerSort'
 import { sortSpellsByDamage, spellDamageLabel } from './spellDamageTypes'
 import { spellResolution } from './spellDefense'
+import { relatedSpellNames, withSpellVariants } from './spellVariants'
 import { GearSystemFilter } from './GearSystemFilter'
 import { matchesGearSystem, type GearSystem } from './gearSystem'
 import { FORCE_FIELD_PGA_RESISTANCE_TYPES, TECHNOMANCER_LANGUAGE_RULES } from './technomancer'
@@ -1389,6 +1390,7 @@ function spellMetadataBase(entry: ContentEntry | undefined, rank: number, c: Cha
       ? '1 or 2 creatures' : slashingGustHands >= 1 ? '1 creature' : 'Requires a free hand'
       : name === 'Beastmaster Trance' && getSettings().singleAnimalCompanion ? 'Your animal companion'
       : name === 'Supercharge Prism' ? '20-foot line'
+      : name === 'Crystallized Vapors' ? '15-foot emanation'
       : name === 'Bramble Bush' ? '5-foot cube'
       : name === 'Magic Passage' ? `5-foot-wide, 10-foot-tall, ${rank >= 7 ? 20 : 10}-foot-deep section of wooden, plaster, or stone wall`
       : name === 'Pummeling Rubble' ? '15-foot cone'
@@ -2058,24 +2060,27 @@ export function AnimistApparitionSpells({ c, entries, save }: SectionProps) {
 }
 
 export function SpellsPanel(props: SectionProps) {
-  const data = useMemo(() => spellSummaryData(props.c, props.entries), [props.c, props.entries])
-  const available = spellCategoryAvailability(props.c, props.entries, data)
+  const entries = withSpellVariants(props.entries)
+  const data = useMemo(() => spellSummaryData(props.c, entries), [props.c, entries])
+  const available = spellCategoryAvailability(props.c, entries, data)
   if (!Object.values(available).some(Boolean)) return null
   return <DeferredDetails>
-    <SpellsSummary {...props} data={data} />
-    <SpellsContent {...props} data={data} />
+    <SpellsSummary {...props} entries={entries} data={data} />
+    <SpellsContent {...props} entries={entries} data={data} />
   </DeferredDetails>
 }
 
 export function SpellsSection(props: SectionProps) {
-  const data = useMemo(() => spellSummaryData(props.c, props.entries), [props.c, props.entries])
+  const entries = withSpellVariants(props.entries)
+  const data = useMemo(() => spellSummaryData(props.c, entries), [props.c, entries])
   return <details className="character-section">
-    <SpellsSummary {...props} data={data} />
-    <SpellsContent {...props} data={data} />
+    <SpellsSummary {...props} entries={entries} data={data} />
+    <SpellsContent {...props} entries={entries} data={data} />
   </details>
 }
 
-export function SpellsContent({ c, entries, save, data }: SectionProps & { data?: ReturnType<typeof spellSummaryData> }) {
+export function SpellsContent({ c, entries: catalog, save, data }: SectionProps & { data?: ReturnType<typeof spellSummaryData> }) {
+  const entries = withSpellVariants(catalog)
   const [category, setCategory] = useState<'class' | 'focus' | 'innate' | 'feat' | 'items' | 'rituals'>('class')
   const [tradition, setTradition] = useState(c.spellcasting?.tradition ?? '')
   const [preparedSlot, setPreparedSlot] = useState<string>()
@@ -2187,7 +2192,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
   const selectedGrantNames = useMemo(() => selectedGrantedSpellNames(c, entries), [c, entries])
   const preventDuplicateSpells = getSettings().uniqueInnateSpellChoices
   const knownArcaneSpells = new Set([
-    ...(c.spells ?? []).map(spell => spell.name.toLowerCase()),
+    ...(c.spells ?? []).flatMap(spell => relatedSpellNames(spell.name)),
     ...programmedSpellNames,
     ...(preventDuplicateSpells ? selectedGrantNames : []),
   ])
@@ -2207,10 +2212,10 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
       entry => [...entry.systems].sort().join(','))
     : [], [witch, druidList, c])
   const knownWitchSpells = useMemo(() => {
-    const known = new Set((c.spells ?? []).map(spell => spell.name.toLowerCase()))
+    const known = new Set((c.spells ?? []).flatMap(spell => relatedSpellNames(spell.name)))
     for (const value of Object.values(c.spellcasting?.prepared ?? {})) {
       const entry = spellIndex.byId.get(value) ?? spellIndex.byName.get(value)
-      if (entry) known.add(entry.name.toLowerCase())
+      if (entry) for (const name of relatedSpellNames(entry.name)) known.add(name)
     }
     return known
   }, [c.spells, c.spellcasting?.prepared, spellIndex])
@@ -2231,7 +2236,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
     : entry.level === bookRank && !entry.traits.some(trait => trait.toLowerCase() === 'cantrip'))
     && matchesSpellSearch(entry, bookQuery.trim().toLowerCase())
     && matchesGearSystem(entry, bookSystem, c.systems)
-    && !(c.spells ?? []).some(spell => spell.name.toLowerCase() === entry.name.toLowerCase())
+    && !(c.spells ?? []).some(spell => relatedSpellNames(spell.name).includes(entry.name.toLowerCase()))
     && (!preventDuplicateSpells || !selectedGrantNames.has(entry.name.toLowerCase())))
   const rankedWitchBookOptions = (bookOpen && bookSource === 'Witch' ? witchBookOptions : []).filter(entry => (bookRank === 0
     ? entry.traits.some(trait => trait.toLowerCase() === 'cantrip')
@@ -2676,6 +2681,14 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
       && !isEsotericPolymathBookSpell(spell)),
       ...programmedSpellEntries.map(entry => ({ name: entry.name, entryId: entry.id, rank: entry.level,
         cantrip: entry.traits.some(trait => trait.toLowerCase() === 'cantrip') }))]
+      .flatMap(spell => {
+        const names = relatedSpellNames(spell.name)
+        if (names.length === 1) return [spell]
+        return names.flatMap(name => {
+          const entry = classSpellByName.get(name)
+          return entry ? [{ ...spell, name: entry.name, entryId: entry.id }] : []
+        })
+      })
     const dailyPolymathValue = c.spellcasting?.dailyPolymathSpell
     const dailyPolymathSaved = (c.spells ?? []).find(spell => (spell.entryId ?? spell.name) === dailyPolymathValue
       || spell.name === dailyPolymathValue)
@@ -2736,8 +2749,8 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
         const rank = Number(match[1])
         if (!rank || Number(match[2]) >= (repertoireRows[rank] ?? 0)) continue
         const entry = spellIndex.byId.get(value) ?? spellIndex.byName.get(value)
-        const name = (entry?.name ?? value).toLowerCase()
-        bloodragerKnownRanks.set(name, Math.min(rank, bloodragerKnownRanks.get(name) ?? rank))
+        for (const name of relatedSpellNames(entry?.name ?? value))
+          bloodragerKnownRanks.set(name, Math.min(rank, bloodragerKnownRanks.get(name) ?? rank))
       }
     }
     return Array.from({ length: 11 }, (_, rank) => {

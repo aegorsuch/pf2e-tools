@@ -1,4 +1,5 @@
 import { attunedApparitions, primaryApparition } from './apparitions'
+import { relatedSpellNames } from './spellVariants'
 import type { Character, ContentEntry, FeatSlot, FeatSlotCategory, GameSystem, HardlightGrade, OwnedArmor, OwnedShield, OwnedWeapon } from './types'
 import { ENERGY_SHIELDING_TYPES, WORN_EQUIPMENT_GROUPS } from './types'
 import { ANCESTRAL_AVATAR, BATTLE_FORM_SPELLS, BATTLE_FORM_WEAPONS, ancestralAvatarForm, animalBattleForm, crocodileBattleForm, dinosaurBattleForm, dragonTransformationForm, insectBattleForm, leviathanBattleForm, naknightBattleForm, pestBattleForm } from './battleForms'
@@ -9055,7 +9056,7 @@ export function knownSpellNames(c: Character, entries: ContentEntry[]) {
     ...minorMagicSpells(c, entries).map(spell => spell.name),
     ...focusSpells(c, entries).spells.map(spell => spell.name),
   ]
-  return new Set(names.map(name => spellName(entries, name).trim().toLowerCase()))
+  return new Set(names.flatMap(name => relatedSpellNames(spellName(entries, name))))
 }
 
 export function selectedGrantedSpellNames(c: Character, entries: ContentEntry[]) {
@@ -9069,7 +9070,7 @@ export function selectedGrantedSpellNames(c: Character, entries: ContentEntry[])
     ...minorMagicSpells(c, entries).map(spell => spell.name),
     ...focusSpells(c, entries).spells.map(spell => spell.name),
   ]
-  return new Set(names.map(name => spellName(entries, name).trim().toLowerCase()))
+  return new Set(names.flatMap(name => relatedSpellNames(spellName(entries, name))))
 }
 
 function selectedClassSpellSlots(c: Character) {

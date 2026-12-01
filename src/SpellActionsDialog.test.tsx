@@ -8,7 +8,7 @@ import { StatusesContent, StatusesSummary } from './StatusesSection'
 import { SensesAndSpeedSummary, SkillsSection } from './SkillsSection'
 import { MinionsSection } from './MinionsSection'
 import { WeaponList } from './GearSection'
-import { activeAnimalFeatures, armorClass, focusSpells, movementSpeeds, ownedWeapons, resistances, savingThrowBreakdown, speed, spellDifficultyClass, weaponAttack } from './builder'
+import { activeAnimalFeatures, armorClass, focusSpells, knownSpellNames, movementSpeeds, ownedWeapons, resistances, savingThrowBreakdown, speed, spellDifficultyClass, weaponAttack } from './builder'
 import { OVERSIZED_THROW } from './supplemental'
 import { companionStats } from './companions'
 import type { Character, ContentEntry } from './types'
@@ -16,6 +16,7 @@ import { getSettings, updateSettings } from './settings'
 import { mapAonHit } from './aon'
 import { WhirlingThrowRoll } from './FeatSlots'
 import snapshot from '../public/data/aon-pf2e.json?raw'
+import { withSpellVariants } from './spellVariants'
 
 it('shows spell damage on the roll button and restores its formula when dismissed', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -110,6 +111,22 @@ it('rolls both heightened Crystallized Vapors damage types with Blood Rage', asy
     expect(button.textContent).toBe('2d12+8 Bludgeoning + 2d12 Cold + 4 Persistent Bleed')
     await act(async () => button.click())
     expect(button.textContent?.trim()).toBe('10 Bludgeoning + 2 Cold + 4 Persistent Bleed')
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
+
+it('rolls heightened Camel Spit with Blood Rage', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  const entry = mapAonHit(hits.find(hit => hit._id === 'spell-1948')!, 'pf2e')!
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SpellActions name={entry.name} rank={4} entry={entry} damageBonus={8} />))
+    const button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Camel Spit: Damage"]')!
+    expect(button.textContent).toBe('4d6+8 Acid')
+    await act(async () => button.click())
+    expect(button.textContent?.trim()).toBe('12 Acid')
   } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
 })
 
@@ -222,7 +239,7 @@ it('uses the higher Blood Rage bleed roll only while its house rule is enabled',
   try {
     await act(async () => root.render(<SpellActions name={entry.name} rank={5} entry={entry} damageBonus={8} />))
     const button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Spiked Carapace: Damage"]')!
-    expect(button.textContent).toBe('5d8+8 Piercing + 1d8 Persistent Bleed (minimum 4)')
+    expect(button.textContent).toBe('5d8+8 Piercing + 1d8 Persistent Bleed')
     await act(async () => button.click())
     expect(button.textContent?.trim()).toBe('13 Piercing + 4 Persistent Bleed')
     await act(async () => button.click())
@@ -292,6 +309,88 @@ it('shows Slashing Gust targets according to available hands', async () => {
     await render({ ...c, weapons: [{ ...weapon, stowed: true }] })
     expect(container.textContent).toContain('1 or 2 creatures')
   } finally { await act(async () => root.unmount()); vi.unstubAllGlobals() }
+})
+
+it('shows Crystallized Vapors as a 15-foot emanation', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  const spell = mapAonHit(hits.find(hit => hit._id === 'spell-2667')!, 'pf2e')!
+  const c: Character = { id: 'barbarian', name: 'Bloodrager', className: 'Barbarian', subclass: 'Bloodrager',
+    systems: ['pf2e'], level: 20,
+    abilities: { str: 18, dex: 10, con: 10, int: 10, wis: 10, cha: 18 },
+    feats: [{ name: 'Bloodrager Dedication', type: 'Class Feat', level: 2, choice: 'Primal' },
+      { name: 'Rising Blood Magic', type: 'Class Feat', level: 4 },
+      { name: 'Surging Blood Magic', type: 'Class Feat', level: 12 }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    spellcasting: { ability: 'cha', tradition: 'Primal', rank: 4, slots: {}, prepared: { '4:0': spell.id } } }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SpellsSection c={c} entries={[spell]} save={() => {}} />))
+    expect(container.textContent).toContain('15-foot emanation')
+  } finally { await act(async () => root.unmount()); vi.unstubAllGlobals() }
+})
+
+it('offers Comet Charge variants in the spell picker and restores saved variants', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  const spell = mapAonHit(hits.find(hit => hit._id === 'spell-2658')!, 'pf2e')!
+  const initial: Character = { id: 'barbarian', name: 'Bloodrager', className: 'Barbarian', subclass: 'Bloodrager',
+    systems: ['pf2e'], level: 20, raging: true,
+    abilities: { str: 18, dex: 10, con: 10, int: 10, wis: 10, cha: 18 },
+    feats: [{ name: 'Bloodrager Dedication', type: 'Class Feat', level: 2, choice: 'Primal' },
+      { name: 'Rising Blood Magic', type: 'Class Feat', level: 4 },
+      { name: 'Surging Blood Magic', type: 'Class Feat', level: 12 },
+      { name: 'Exultant Blood Magic', type: 'Class Feat', level: 18 }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const entries = [spell]
+  const variants = withSpellVariants(entries)
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  let saved = initial
+  function Harness() {
+    const [character, setCharacter] = useState(initial)
+    return <SpellsSection c={character} entries={entries} save={patch => setCharacter(previous => {
+      saved = { ...previous, ...patch }; return saved
+    })} />
+  }
+  try {
+    await act(async () => root.render(<Harness />))
+    const picker = container.querySelector<HTMLSelectElement>('select[aria-label="Spell Rank 7 slot 1"]')!
+    for (const variant of ['Acid', 'Fire', 'Ice', 'Lightning', 'Rust', 'Splinters'])
+      expect([...picker.options].some(option => option.textContent?.includes(`Comet Charge of ${variant}`))).toBe(true)
+    const splinters = variants.find(entry => entry.name === 'Comet Charge of Splinters')!
+    await act(async () => { picker.value = splinters.id; picker.dispatchEvent(new Event('change', { bubbles: true })) })
+    let roll = container.querySelector<HTMLButtonElement>('[aria-label="Roll Comet Charge of Splinters: Damage"]')!
+    expect(roll.textContent).toContain('10d6')
+    await act(async () => roll.click())
+    expect(roll.textContent).toContain('Piercing')
+    expect(knownSpellNames(saved, variants)).toContain('comet charge')
+    expect(knownSpellNames(saved, variants)).toContain('comet charge of ice')
+    await act(async () => root.render(<SpellsSection c={saved} entries={entries} save={() => {}} />))
+    roll = container.querySelector<HTMLButtonElement>('[aria-label="Roll Comet Charge of Splinters: Damage"]')!
+    expect(roll.textContent).toContain('10d6')
+    const legacy = { ...saved, spellcasting: { ...saved.spellcasting!, prepared: { '7:0': spell.id } } }
+    await act(async () => root.render(<SpellsSection c={legacy} entries={entries} save={() => {}} />))
+    expect(container.querySelector<HTMLButtonElement>('[aria-label="Roll Comet Charge: Acid"]')).not.toBeNull()
+    const rust = variants.find(entry => entry.name === 'Comet Charge of Rust')!
+    const rustSaved = { ...saved, spellcasting: { ...saved.spellcasting!, prepared: { '7:0': rust.id } } }
+    await act(async () => root.render(<SpellsSection c={rustSaved} entries={entries} save={() => {}} />))
+    const rustRoll = container.querySelector<HTMLButtonElement>('[aria-label="Roll Comet Charge of Rust: Damage"]')!
+    const metalRoll = container.querySelector<HTMLButtonElement>('[aria-label="Roll Comet Charge of Rust: Damage (metal)"]')!
+    expect(rustRoll.textContent).toContain('10d8')
+    expect(metalRoll.textContent).toContain('10d10')
+    await act(async () => metalRoll.click())
+    expect(metalRoll.textContent).toContain('Persistent Bleed')
+    const wizard: Character = { ...initial, className: 'Wizard', subclass: undefined, feats: [], raging: false,
+      spells: [{ name: spell.name, entryId: spell.id, rank: 7, cantrip: false }],
+      spellcasting: { ability: 'int', tradition: 'Arcane', rank: 3, slots: {} } }
+    const wizardEntry: ContentEntry = { ...spell, id: 'wizard', name: 'Wizard', kind: 'class', data: { tradition: 'Arcane' } }
+    await act(async () => root.render(<SpellsSection c={wizard} entries={[...entries, wizardEntry]} save={() => {}} />))
+    const wizardPicker = container.querySelector<HTMLSelectElement>('select[aria-label="Spell Rank 7 slot 1"]')!
+    expect([...wizardPicker.options].some(option => option.value === splinters.id)).toBe(true)
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
 })
 
 it('allows Bloodragers to learn a spell at multiple ranks', async () => {
