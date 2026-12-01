@@ -4,6 +4,23 @@ import { companionEmpathyBracelets } from './companions'
 import { ATTACHED_WEAPONS, HAFT_STRIKER_WEAPON, OVERSIZED_THROW } from './supplemental'
 import type { Character, ContentEntry } from './types'
 
+const equipmentNames = new WeakMap<ContentEntry[], Map<string, ContentEntry[]>>()
+
+function equipmentByName(entries: ContentEntry[]) {
+  let names = equipmentNames.get(entries)
+  if (!names) {
+    names = new Map()
+    for (const entry of entries) {
+      if (entry.deleted || !['item', 'weapon', 'armor', 'shield'].includes(entry.kind)) continue
+      const matches = names.get(entry.name) ?? []
+      matches.push(entry)
+      names.set(entry.name, matches)
+    }
+    equipmentNames.set(entries, names)
+  }
+  return names
+}
+
 export function carriedBulk(c: Character, entries: ContentEntry[]) {
   let tenths = 0
   let unknown = false
@@ -24,11 +41,12 @@ export function carriedBulk(c: Character, entries: ContentEntry[]) {
     tenths += Math.round(value * 10) * (per ? Math.ceil(quantity / Number(per)) : quantity)
     if (/\b(?:bulk|weight).{0,80}(?:don't|doesn't|does not|do not) count\b/i.test(entry?.description ?? '')) unknown = true
   }
+  const equipment = c.equipment.length ? equipmentByName(entries) : undefined
   for (const item of c.equipment) {
-    const entry = entries.find(candidate => !candidate.deleted && candidate.name === item.name
-      && candidate.kind === 'item' && candidate.systems.some(system => c.systems.includes(system)))
-      ?? entries.find(candidate => !candidate.deleted && candidate.name === item.name
-        && ['weapon', 'armor', 'shield'].includes(candidate.kind) && candidate.systems.some(system => c.systems.includes(system)))
+    const matches = equipment?.get(item.name) ?? []
+    const inSystem = (candidate: ContentEntry) => candidate.systems.some(system => c.systems.includes(system))
+    const entry = matches.find(candidate => candidate.kind === 'item' && inSystem(candidate))
+      ?? matches.find(candidate => candidate.kind !== 'item' && inSystem(candidate))
     const quantity = item.qty - (activeFeatsNamed(c, 'Interdimensional Cheek Portal').length ? item.cheekQty ?? 0 : 0)
     if (entry?.kind === 'armor' && c.systems.includes('pf2e')) {
       const armor = !c.armors ? ownedArmors(c, entries).find(owned => owned.name === item.name) : undefined

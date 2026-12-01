@@ -26,6 +26,21 @@ it('reports unknown bulk for missing metadata or uncertain container contents', 
   expect(carriedBulk({ ...character, equipment: [{ name: 'Backpack', qty: 1 }] }, [backpack]).bulk).toBeUndefined()
 })
 
+it('preserves equipment priority and system matching across catalog changes', () => {
+  const weapon = item('Shared', 9, 'weapon')
+  const starfinder = { ...item('Shared', 3), systems: ['sf2e'] as const }
+  const deleted = { ...item('Shared', 8), deleted: true }
+  const pathfinder = item('Shared', 1)
+  const entries: ContentEntry[] = [weapon, { ...starfinder, systems: [...starfinder.systems] }, deleted, pathfinder, item('Shared', 2)]
+  const c: Character = { ...character, equipment: [{ name: 'Shared', qty: 1 }] }
+  expect(carriedBulk(c, entries).bulk).toBe(1)
+  expect(carriedBulk({ ...c, systems: ['sf2e'] }, entries).bulk).toBe(3)
+  expect(carriedBulk({ ...c, systems: ['pf2e', 'sf2e'] }, entries).bulk).toBe(3)
+  expect(carriedBulk({ ...c, equipment: [{ name: 'Shared', qty: 2 }] }, entries).bulk).toBe(2)
+  expect(carriedBulk(c, [weapon, deleted]).bulk).toBe(9)
+  expect(carriedBulk(c, [item('Shared', 4)]).bulk).toBe(4)
+})
+
 it.each(['Bayonet', 'Reinforced Stock'] as const)('counts attached %s as light bulk', attachedWeapon => {
   const gun = item('Rifle', 1, 'weapon')
   const c: Character = { ...character, equipment: [{ name: 'Tool', qty: 9 }],
