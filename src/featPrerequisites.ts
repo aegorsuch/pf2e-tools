@@ -403,8 +403,9 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
     const bloodragerSkill = /^(master|legendary) in arcana or religion, depending on your chosen tradition$/.exec(name)
     if (bloodragerSkill && (trail.has('surging blood magic') || trail.has('exultant blood magic'))) {
       const skill = facts.bloodragerTradition === 'Arcane' ? 'Arcana'
-        : facts.bloodragerTradition === 'Divine' ? 'Religion' : undefined
-      return resultFor(!!skill && (facts.buildSkillRanks ?? facts.ranks)[skill] >= RANKS.indexOf(bloodragerSkill[1]), text)
+        : facts.bloodragerTradition === 'Divine' ? 'Religion' : facts.bloodragerTradition === 'Primal' ? 'Nature' : undefined
+      return resultFor(!!skill && (facts.buildSkillRanks ?? facts.ranks)[skill] >= RANKS.indexOf(bloodragerSkill[1]),
+        skill === 'Nature' ? `${bloodragerSkill[1]} in Nature` : text)
     }
     if (name === 'master in a paradox skill for a paradox other than your chosen paradox') {
       const selected = WITCHWARPER_PARADOXES.find(paradox => key(paradox.name) === key(facts.subclass ?? ''))

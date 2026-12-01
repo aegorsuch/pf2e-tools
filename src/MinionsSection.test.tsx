@@ -1360,8 +1360,8 @@ it('shows specific familiar grants alongside choices without removal controls an
   const entries = [...familiarEntries, familiarAbility('Manual Dexterity', ''), familiarAbility('Speech', ''), wyrm, ink]
   const tree = () => MinionsContent({ c, entries, save: patch => { c = { ...c, ...patch } } })
   findSelect(tree(), 'Specific familiar')!({ target: { value: 'Calligraphy Wyrm' } })
-  expect(renderToStaticMarkup(tree())).not.toContain('<h4>Calligraphy Wyrm</h4>')
-  expect(renderToStaticMarkup(<MinionsSummary c={c} entries={entries} />)).toContain('Familiar (5/10)')
+  expect(renderToStaticMarkup(tree())).toContain('<h4>Calligraphy Wyrm Familiar</h4>')
+  expect(renderToStaticMarkup(<MinionsSummary c={c} entries={entries} />)).toContain('Familiar (11/11)')
   c = { ...c, achievements: ['Trained with the Pathfinder Society'] }
   let html = renderToStaticMarkup(tree())
   expect(html).toContain('<h4>Calligraphy Wyrm Familiar</h4> (11/11)')
@@ -1370,7 +1370,6 @@ it('shows specific familiar grants alongside choices without removal controls an
   const reduced = { ...c, level: 1, familiar: { ...c.familiar, abilities: ['Tough', 'Climber'] } }
   expect(renderToStaticMarkup(<MinionsSummary c={reduced} entries={entries} />)).toContain('Calligraphy Wyrm Familiar (9/9)')
   c = { ...c, achievements: [] }
-  findToggle(tree(), 'GM approved access: Calligraphy Wyrm')!({ target: { checked: true } })
   html = renderToStaticMarkup(tree())
   expect(html).toContain('<h4>Calligraphy Wyrm Familiar</h4> (11/11)')
   expect(html).toContain('Skilled (Arcana, Society)')

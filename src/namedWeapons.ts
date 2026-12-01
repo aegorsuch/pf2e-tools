@@ -288,6 +288,10 @@ export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: Ow
     return { ...entry, data: { ...entry.data, named_weapon_runes: [...new Set([...runes, 'Returning', 'Grievous'])].join(';'),
       named_weapon_material: `Peachwood (${(level ?? entry.level) >= 18 ? 'High' : 'Standard'}-Grade)` } }
   }
+  if (source === 'Stoneraiser Javelin') {
+    const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
+    return { ...entry, data: { ...entry.data, named_weapon_runes: [...new Set([...runes, 'Grievous', 'Impossible'])].join(';') } }
+  }
   if (source === "Hunter's Dawn") {
     const at = level ?? entry.level
     const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)

@@ -615,7 +615,7 @@ export function WarpWorldRoll({ rank }: { rank: number }) {
   return <span>
     <button type="button" className="spell-action-button" aria-label={result ? 'Hide Warp World result' : 'Roll Warp World'}
       title={`Two Actions; roll a Warp World effect and ${rank}d12 damage`}
-      onClick={() => setResult(result ? undefined : rollWarpWorld(rank))}><ActionIcon actions="Two Actions" /></button>
+      onClick={() => setResult(result ? undefined : rollWarpWorld(rank))}><ActionIcon actions="Two Actions" /><small>{rank}d12 damage</small></button>
     {result && effect && <output aria-live="polite" aria-label="Warp World result">
       {' '}{effect.name}: {result.damage} {effect.type}
       {'persistent' in effect && result.persistent !== undefined && <>; {result.persistent} persistent {effect.persistent}</>}
@@ -742,6 +742,7 @@ export function DamageRoll({ name, damage, actions, showLabel, showFormula, disa
   const snapshot = hasDamageSnapshot(result)
   const displayedDamage = snapshot ? result.damage : damage
   const title = damageTitle(damage)
+  const formula = `${damageTitle({ ...damage, note: undefined })}${/\b(?:damage|HP)\b/i.test(damage.type) ? '' : ' damage'}`
   return <span>
     <button type="button" disabled={disabled && !(toggleResult && result !== undefined)} className={actions ? 'spell-action-button' : undefined}
       aria-label={toggleResult && result !== undefined ? `Hide ${name}: ${damage.label} result`
@@ -760,8 +761,8 @@ export function DamageRoll({ name, damage, actions, showLabel, showFormula, disa
         ? <span aria-live="polite">{buttonLabel ?? displayedDamage.label}<DamageResultText damage={displayedDamage} separator=" + "
           result={hasDamageSnapshot(result) ? result.result : result} />
           {!!displayedDamage.unrolled?.length && ` + ${displayedDamage.unrolled.join(' + ')}`}</span>
-        : actions ? <><ActionIcon actions={actions} />{showFormula ? <small>{title} damage</small> : showLabel && <small>{damage.label}</small>}</>
-          : showFormula ? `${title} damage` : buttonText ?? `${damage.label}: ${damageFormula(damage)}`}
+        : actions ? <><ActionIcon actions={actions} />{showFormula ? <small>{formula}</small> : showLabel && <small>{damage.label}</small>}</>
+          : showFormula ? formula : buttonText ?? `${damage.label}: ${damageFormula(damage)}`}
     </button>
     {result !== undefined && !resultOnButton && <output aria-live="polite" aria-label={`${name}: ${displayedDamage.label} result`}>
       <DamageResultText damage={displayedDamage}
@@ -772,13 +773,13 @@ export function DamageRoll({ name, damage, actions, showLabel, showFormula, disa
   </span>
 }
 
-export function MultipleDamageRoll({ name, damages, actions, disabled }: { name: string; damages: Damage[]; actions: string; disabled?: boolean }) {
+export function MultipleDamageRoll({ name, damages, actions, disabled, showFormula }: { name: string; damages: Damage[]; actions: string; disabled?: boolean; showFormula?: boolean }) {
   const [rolled, setRolled] = useState<{ damages: Damage[]; results: DamageResult[] }>()
   return <span>
     <button type="button" className="spell-action-button" disabled={disabled && !rolled}
       aria-label={`${rolled ? 'Hide' : 'Roll'} ${name}${rolled ? ' results' : ': Damage'}`}
       title={`${actions}; ${damages.map(damageTitle).join('; ')}`}
-      onClick={() => { if (rolled) setRolled(undefined); else if (!disabled) setRolled({ damages, results: damages.map(rollDamage) }) }}><ActionIcon actions={actions} /></button>
+      onClick={() => { if (rolled) setRolled(undefined); else if (!disabled) setRolled({ damages, results: damages.map(rollDamage) }) }}><ActionIcon actions={actions} />{showFormula && <small>{damages.map(damage => damageTitle({ ...damage, note: undefined })).join('; ')}</small>}</button>
     {rolled && <output aria-live="polite" aria-label={`${name}: Damage results`}>
       {rolled.damages.map((damage, index) => <span key={`${damage.label}:${index}`}>
         {index > 0 && '; '}{damage.label}:<DamageResultText damage={damage} result={rolled.results[index]} showPrimaryLabel={false} />
@@ -804,7 +805,7 @@ function SunBladeActions({ rank }: { rank: number }) {
   const [evil, setEvil] = useState(false)
   const [undead, setUndead] = useState(false)
   return <span>
-    <DamageRoll key={`${rank}:${sunlight}:${evil}:${undead}`} name="Sun Blade" actions="Two Actions" toggleResult
+    <DamageRoll key={`${rank}:${sunlight}:${evil}:${undead}`} name="Sun Blade" actions="Two Actions" toggleResult showFormula
       damage={sunBladeDamage(rank, sunlight, evil, undead)} />
     <label><input type="checkbox" checked={sunlight} onChange={event => setSunlight(event.target.checked)} /> Bright sunlight</label>
     <label><input type="checkbox" checked={evil} onChange={event => setEvil(event.target.checked)} /> Evil</label>
@@ -816,7 +817,7 @@ function DreadMosquitoStormActions() {
   const [stage, setStage] = useState<1 | 2 | 3>(1)
   return <span>
     <DamageRoll name="Dread Mosquito Storm" damage={{ label: 'Area damage', dice: 0, sides: 0, bonus: 1, type: 'void' }}
-      actions="Three Actions" />
+      actions="Three Actions" showFormula />
     <label>Necrotic Blood stage <select aria-label="Necrotic Blood stage" value={stage}
       onChange={event => setStage(Number(event.target.value) as 1 | 2 | 3)}>
       <option value={1}>Stage 1</option>
@@ -830,13 +831,13 @@ function DreadMosquitoStormActions() {
 
 function CurseOfDeathActions({ rank, actions }: { rank: number; actions?: string }) {
   const damage = spellDamage('Curse of Death', rank)[0]
-  return damage ? <DamageRoll name="Curse of Death" damage={damage} actions={actions} toggleResult /> : null
+  return damage ? <DamageRoll name="Curse of Death" damage={damage} actions={actions} toggleResult showFormula /> : null
 }
 
 export function SpellActions({ name, rank, entry, spellcastingModifier, actionOverride, damageBonus = 0 }: { name: string; rank: number; entry?: ContentEntry; spellcastingModifier?: number; actionOverride?: string; damageBonus?: number }) {
   if (/^Garden of the Green Man's Growth$/i.test(name) && rank >= 10)
     return <>{spellDamage(name, rank).map((damage, index) => <DamageRoll key={damage.label} name={name}
-      damage={damage} actions={index === 0 ? actionOverride ?? 'Three Actions' : undefined} toggleResult />)}</>
+      damage={damage} actions={index === 0 ? actionOverride ?? 'Three Actions' : undefined} toggleResult showFormula />)}</>
   if (name === 'Warp World' && rank >= 4) return <WarpWorldRoll rank={rank} />
   if (name === 'Chromatic Ray' && rank >= 4) return <ChromaticRayRoll rank={rank} damageBonus={damageBonus} />
   if (name === 'Sun Blade' && rank >= 2) return <SunBladeActions rank={rank} />
@@ -846,7 +847,7 @@ export function SpellActions({ name, rank, entry, spellcastingModifier, actionOv
       actions={actionOverride ?? (typeof entry?.data.actions === 'string' ? entry.data.actions : undefined)} />
   if (name === 'Rend Magic' && rank >= 3) {
     const [initial, triggered] = spellDamage(name, rank)
-    return <><DamageRoll name={name} damage={withBloodRage(initial, damageBonus)} actions={actionOverride ?? 'Two Actions'} toggleResult />
+    return <><DamageRoll name={name} damage={withBloodRage(initial, damageBonus)} actions={actionOverride ?? 'Two Actions'} toggleResult showFormula />
       <DamageRoll name={name} damage={triggered} toggleResult /></>
   }
   const allRolls = spellActionRolls(name, rank, entry, spellcastingModifier).map(roll => ({
@@ -858,8 +859,8 @@ export function SpellActions({ name, rank, entry, spellcastingModifier, actionOv
   const groups = new Map<string, Damage[]>()
   for (const { damage, actions } of rolls) groups.set(actions, [...groups.get(actions) ?? [], damage])
   return rolls.length ? <>{[...groups].map(([actions, damages]) => damages.length > 1
-    ? <MultipleDamageRoll key={actions} name={name} damages={damages} actions={actions} />
-    : <DamageRoll key={actions} name={name} damage={damages[0]} actions={actions} toggleResult />)}</>
+    ? <MultipleDamageRoll key={actions} name={name} damages={damages} actions={actions} showFormula />
+    : <DamageRoll key={actions} name={name} damage={damages[0]} actions={actions} toggleResult showFormula />)}</>
     : <><ActionIcon entry={entry} />{rank >= 1 && spellcastingModifier === undefined && ['Ancient Dust', 'Soothe', 'Torturous Trauma'].includes(name)
       && <small role="status">Spellcasting modifier unavailable.</small>}</>
 }

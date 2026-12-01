@@ -10,7 +10,7 @@ import { EquipmentSearch } from './EquipmentSearch'
 export { EquipmentSearch } from './EquipmentSearch'
 import { CLASS_ARCHETYPES, DEVOTED_BLESSINGS, championBlessing, championDevotionOptions, backgroundSkills, DRUID_ORDERS, activeFeatsNamed, armorClassBreakdown, classLabel, selectedClassArchetype, selectedSubclass, subclassOptions, subclassSkillChoice, characterClassSkills, ancestryFlaws, characterAncestryLabel, computeAbilities, defenseSummary, equippedShield, featChoiceOptions, freeHeartBackground, hasCyborgHeritage, hasParryWeapon, heritagesFor, inventiveOffensiveChange, isPioneerHuman, isVersatileHeritage, languageAllowance, migrateAdoptedAncestryChoices, migrateAncestralLinguistics, ownedWeapons, parryValue, plannedSlots, rogueRackets, senses, shieldAcBonus, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldRaiseLabel, showParryControl, activeHomebrewDedications, homebrewDedication, orphanedArchetypeFeats, syncClassArchetypeDedication, syncOrderExplorerFeats, terrainExpertiseOptions, testSubjectAdaptation, unslottedFeats, type SectionProps } from './builder'
 import { featTakenLevel } from './featChoices'
-import { ABILITY_LABEL, WARRIOR_LEGEND_DAMAGE_TYPES, ancestryHitPointBreakdown, deitySanctification, boostSlots, classFeatures, deityFavoredWeapons, deityLabel, hasPersonalUpgradeSlot, warriorLegendWeakness } from './builder'
+import { ABILITY_LABEL, WARRIOR_LEGEND_DAMAGE_TYPES, ancestryHitPointBreakdown, canUseThunderAndFang, deitySanctification, boostSlots, classFeatures, deityFavoredWeapons, deityLabel, hasPersonalUpgradeSlot, warriorLegendWeakness } from './builder'
 import { ClassFeatures } from './ClassFeatures'
 import { classArchetypeSlotViews, featSectionGrants, SearchableFeatSlots } from './FeatSlots'
 import { ArmorList, PersonalUpgradeSlot, Augmentations, BulkLimits, DermalPlatingToggle, Gadgets, GrenadeMods, GrenadeSpecialist, HandwrapsGear, MunitionsCrafter, SimplePoisons, WarmaskGear, WeaponList } from './GearSection'
@@ -517,6 +517,8 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       Object.assign(next, constructCompanionChange(next))
       Object.assign(next, inventiveOffensiveChange(next, entries))
       if (next.activeStance === "Paragon's Guard" && (!equippedShield(next) || !activeFeatsNamed(next, "Paragon's Guard").length))
+        next.activeStance = undefined
+      if (next.activeStance === 'Thunder and Fang' && !canUseThunderAndFang(next))
         next.activeStance = undefined
       if ((!next.systems.includes('pf2e') || next.className !== 'Investigator') && next.deviseAStratagemActive) {
         next.deviseAStratagemActive = undefined

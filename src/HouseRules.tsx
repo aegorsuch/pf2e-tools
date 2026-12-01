@@ -9,6 +9,8 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
   { key: 'calistriaScorpionWhip', label: 'Calistria’s Favored Weapon Is Scorpion Whip',
     description: 'Treat the Scorpion Whip as Calistria’s favored weapon instead of the published weapon.' },
   { key: 'treeClimberLandSpeed', label: 'Tree Climber Climb Speed Matches Land Speed' },
+  { key: 'bloodragerClassFeat', label: 'Bloodrager: Level 2 Class Feat',
+    description: 'Bloodragers gain a level 2 class feat in addition to Bloodrager Dedication.' },
   { key: 'gauntletHandwrapRunes', label: 'Gauntlets Inherit Handwrap Property Runes' },
   { key: 'earthbreakerScaling', label: 'Earthbreaker Automatic Enhancements',
     description: 'Earthbreakers gain Crushing, Grievous, Impactful, and Shockwave as levels and rune capacity permit, and become orichalcum at level 18.' },

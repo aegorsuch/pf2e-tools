@@ -794,6 +794,11 @@ it('checks every Bloodrager feat prerequisite and the selected tradition skill',
   const divine = { ...dedicated, feats: dedicated.feats.map(feat => feat.name === 'Bloodrager Dedication' ? { ...feat, choice: 'Divine' } : feat) }
   expect(featPrerequisiteChecker({ ...divine, rankOverrides: { Arcana: 0, Religion: 4 } }, feats)(byName('Exultant Blood Magic')))
     .toEqual({ missing: [], manual: [] })
+  const primal = { ...dedicated, feats: dedicated.feats.map(feat => feat.name === 'Bloodrager Dedication' ? { ...feat, choice: 'Primal' } : feat) }
+  expect(featPrerequisiteChecker({ ...primal, rankOverrides: { Arcana: 0, Religion: 0 } }, feats)(byName('Surging Blood Magic')))
+    .toEqual({ missing: [], manual: [] })
+  expect(featPrerequisiteChecker({ ...primal, rankOverrides: { Arcana: 0, Religion: 0 } }, feats)(byName('Exultant Blood Magic')))
+    .toEqual({ missing: [], manual: [] })
   expect(featPrerequisiteChecker({ ...dedicated, feats: dedicated.feats.map(feat =>
     feat.name === 'Bloodrager Dedication' ? { ...feat, choice: undefined } : feat) }, feats)(byName('Surging Blood Magic')).missing)
     .toContain('master in Arcana or Religion, depending on your chosen tradition')

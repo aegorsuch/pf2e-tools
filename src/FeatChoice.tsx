@@ -221,7 +221,7 @@ export function FeatChoice({ c, entries, save, index }: SectionProps & { index: 
     }}>
       <option value="">Choose tradition</option>
       {feat.choice && !options.includes(feat.choice) && <option value={feat.choice} disabled>{feat.choice} (unavailable)</option>}
-      {options.map(option => <option key={option}>{option}</option>)}
+      {options.map(option => <option key={option} value={option}>{option === 'Primal' ? 'Primal (Homebrew)' : option}</option>)}
     </SearchableSelect>
   }
   if (c.systems.includes('sf2e') && feat.name === 'Versatile Technomancer') {

@@ -27,7 +27,13 @@ it('tracks each Stoneraiser Javelin activation separately and rolls its damage',
     await act(async () => root.render(<Harness />))
     const uses = container.querySelectorAll<HTMLButtonElement>('[aria-label="Spend Stoneraiser Javelin use 1"]')
     expect(uses).toHaveLength(2)
+    const heading = uses[0].closest('.named-weapon-activation-heading')!
+    const details = uses[0].closest('details')!
+    expect(heading.textContent).toContain('Raise Stalagmites')
+    expect(heading.querySelector('[aria-label="Single Action"]')).not.toBeNull()
+    expect(details.open).toBe(false)
     await act(async () => uses[0].click())
+    expect(details.open).toBe(false)
     expect(container.querySelectorAll('[aria-label="Restore Stoneraiser Javelin use 1"]')).toHaveLength(1)
     expect(container.querySelectorAll('[aria-label="Spend Stoneraiser Javelin use 1"]')).toHaveLength(1)
     const roll = container.querySelector<HTMLButtonElement>('[aria-label="Roll Stoneraiser Javelin stalagmites: Damage"]')!

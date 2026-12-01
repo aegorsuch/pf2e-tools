@@ -301,7 +301,7 @@ it('activates specific familiar grants only with access and remaining ability ca
     feats: [{ name: 'Incredible Familiar', type: 'Class Feat', level: 1 }],
     familiar: { specificFamiliar: specific.name, abilities: ['Tough'] } }
   const entries = [specific, ability('Tough', '')]
-  expect(activeFamiliarAbilities(witch, entries)).toEqual(['Tough'])
+  expect(activeFamiliarAbilities(witch, entries)).toEqual(['Tough', 'Darkvision', 'Flier', 'Skilled', 'Dragon'])
   const approved = { ...witch, featAccessOverrides: [specific.id] }
   expect(activeFamiliarAbilities(approved, entries)).toEqual(['Tough', 'Darkvision', 'Flier', 'Skilled', 'Dragon'])
   const trained = { ...witch, achievements: ['Trained with the Pathfinder Society'] }

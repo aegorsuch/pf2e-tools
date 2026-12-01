@@ -197,6 +197,13 @@ it.each([[2, 2, 4], [3, 3, 6], [10, 10, 20]])(
     expect(markup).toContain(`1-action damage per target: ${single}d6 fire`)
     expect(markup).toContain(`2-action damage per target: ${multiple}d6 fire`)
     expect(markup).toContain(`3-action damage per target: ${multiple}d6 fire`)
+    const buttons = [...markup.matchAll(/<button[^>]*>[\s\S]*?<\/button>/g)]
+      .map(match => match[0].replace(/^<button[^>]*>/, ''))
+    expect(buttons).toHaveLength(3)
+    for (const [index, action] of ['One Action', 'Two Actions', 'Three Actions'].entries()) {
+      expect(buttons[index]).toContain(`aria-label="${action}"`)
+      expect(buttons[index]).toContain(`${index === 0 ? single : multiple}d6 fire`)
+    }
     expect(spellDamage('Blazing Bolt', 1)).toEqual([])
   },
 )
@@ -305,15 +312,17 @@ it.each([[1, 2, 1], [5, 10, 5], [10, 20, 10]])(
     const entry: ContentEntry = { id: 'phantom-pain', name: 'Phantom Pain', systems: ['pf2e', 'sf2e'], kind: 'spell',
       source: 'official', level: 1, traits: [], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 1 }
     const markup = renderToStaticMarkup(<SpellActions name="Phantom Pain" rank={rank} entry={entry} />)
-    expect(markup).toContain(`${initial}d4 mental`)
-    expect(markup).toContain(`${persistent}d4 persistent mental`)
+    const button = markup.match(/<button[^>]*>[\s\S]*?<\/button>/)?.[0].replace(/^<button[^>]*>/, '')
+    expect(button).toContain(`${initial}d4 mental`)
+    expect(button).toContain(`${persistent}d4 persistent mental`)
+    expect(button).toContain('aria-label="Two Actions"')
     const setResult = vi.fn()
     vi.mocked(useState).mockReturnValueOnce([undefined, setResult])
     const tree = DamageRoll({ name: 'Phantom Pain', damage })
-    const button = Children.toArray(tree.props.children).find(child => isValidElement(child) && child.type === 'button')
-    if (!isValidElement<{ onClick: () => void }>(button)) throw new Error('Missing Phantom Pain roll button')
+    const rollButton = Children.toArray(tree.props.children).find(child => isValidElement(child) && child.type === 'button')
+    if (!isValidElement<{ onClick: () => void }>(rollButton)) throw new Error('Missing Phantom Pain roll button')
     vi.spyOn(Math, 'random').mockReturnValue(0)
-    button.props.onClick()
+    rollButton.props.onClick()
     expect(setResult).toHaveBeenCalledWith({ primary: initial, additional: persistent })
   },
 )
@@ -563,6 +572,10 @@ it('offers Quantum Negation damage by target level without calculating save outc
   expect(html).toContain('25d10 untyped damage')
   expect(html).toContain('20d10 untyped damage')
   expect(html.match(/<button /g)).toHaveLength(1)
+  const visible = html.match(/<button[^>]*>[\s\S]*?<\/button>/)?.[0].replace(/^<button[^>]*>/, '')
+  expect(visible).toContain('aria-label="Two Actions"')
+  expect(visible).toContain('25d10 untyped damage')
+  expect(visible).toContain('20d10 untyped damage')
   const damages = rolls.map(roll => roll.damage)
   const setResults = vi.fn()
   vi.mocked(useState).mockReturnValueOnce([undefined, setResults])

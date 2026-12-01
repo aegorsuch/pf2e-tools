@@ -25,6 +25,20 @@ const learn = (entry: ContentEntry): Character['feats'][number] => ({
   name: entry.name, type: 'Class Feat', level: entry.level, sourceId: entry.id,
 })
 
+it('requires a usable klar and one-handed earthbreaker to enter Thunder and Fang', () => {
+  const feat = homebrewCharacterOptions([]).find(entry => entry.name === 'Thunder and Fang')!
+  const c: Character = { ...base, feats: [learn(feat)],
+    weapons: [{ id: 'hammer', name: 'Earthbreaker', potency: 0, striking: 0, runes: [] }],
+    shield: { id: 'klar', name: 'Klar', equipped: true, hardness: 3, hp: 10, damage: 0, raised: false } }
+  const render = (character: Character) => renderToStaticMarkup(<StancesContent c={character} entries={[feat]} save={() => {}} />)
+  expect(render(c)).toContain('aria-label="Use Thunder and Fang Stance"')
+  expect(render(c)).not.toMatch(/aria-label="Use Thunder and Fang Stance" disabled=""/)
+  expect(render({ ...c, weapons: [{ ...c.weapons![0], stowed: true }] }))
+    .toMatch(/aria-label="Use Thunder and Fang Stance" disabled=""/)
+  expect(render({ ...c, shield: { ...c.shield!, damage: 5 } }))
+    .toMatch(/aria-label="Use Thunder and Fang Stance" disabled=""/)
+})
+
 it("offers Paragon's Guard to Solarians and raises their shield only in its stance", ({ onTestFinished }) => {
   const previous = getSettings()
   onTestFinished(() => updateSettings(previous))

@@ -68,15 +68,19 @@ it('implements Stoneraiser Javelin and Heat-seeking Harpoon from their official 
   expect(options.find(entry => entry.name === harpoon)).toMatchObject({
     level: 5, data: { named_weapon_base: 'Harpoon', named_weapon_rules_missing: false },
   })
-  expect(effectiveWeapon(c, entries, owned(javelin))).toMatchObject({ potency: 2, striking: 1, runes: ['Returning'] })
+  expect(effectiveWeapon(c, entries, owned(javelin))).toMatchObject({ potency: 2, striking: 1, runes: ['Returning', 'Grievous', 'Impossible'] })
+  expect(effectiveWeapon(c, entries, { ...owned(javelin), runes: ['Grievous', 'Impossible'] }).runes)
+    .toEqual(['Returning', 'Grievous', 'Impossible'])
   expect(effectiveWeapon(c, entries, owned(harpoon))).toMatchObject({ potency: 1, striking: 1 })
-  expect(weaponAttack(c, entries, owned(javelin))).toMatchObject({ range: 30, damage: '2d6+2 P' })
+  expect(weaponAttack(c, entries, owned(javelin))).toMatchObject({ range: 60, damage: '2d6+2 P' })
   expect(weaponAttack(c, entries, owned(harpoon))).toMatchObject({ range: 30, damage: '2d8+2 P' })
   for (const displayOnly of [false, true]) {
     const render = (name: string) => renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [owned(name)] }}
       entries={entries} save={() => {}} displayOnly={displayOnly} />)
     const javelinMarkup = render(javelin)
     expect(javelinMarkup).toContain('>Returning</button>')
+    expect(javelinMarkup).toContain('>Grievous</button>')
+    expect(javelinMarkup).toContain('>Impossible</button>')
     expect(javelinMarkup).toContain('Raise Stalagmites')
     expect(javelinMarkup).toContain('aria-label="Roll Stoneraiser Javelin stalagmites: Damage"')
     expect(javelinMarkup).toContain('4d4 piercing')

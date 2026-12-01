@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { effectiveWeapon, eligibleFeats, featSelectionPrerequisiteChecker, ownedWeapons, shieldAttachmentOptions, shieldRaised, weaponAttack } from './builder'
+import { availableStances, canUseThunderAndFang, effectiveWeapon, eligibleFeats, featSelectionPrerequisiteChecker, ownedWeapons, shieldAttachmentOptions, shieldRaised, weaponAttack } from './builder'
 import { getSettings, updateSettings } from './settings'
 import { homebrewCharacterOptions } from './supplemental'
 import type { Character, ContentEntry, OwnedShield, OwnedWeapon } from './types'
@@ -33,8 +33,13 @@ it('requires Shoanti ethnicity and Strength, and only appears in an appropriate 
 })
 
 it('raises a klar and grants its blade Agile only while wielding an earthbreaker one-handed', () => {
-  const c: Character = { ...character, feats: [{ name: feat.name, sourceId: feat.id, type: 'Ancestry Feat', level: 9 }] }
+  const c: Character = { ...character, activeStance: 'Thunder and Fang', feats: [{ name: feat.name, sourceId: feat.id, type: 'Ancestry Feat', level: 9 }] }
   const blade = ownedWeapons(c, entries).find(weapon => weapon.name === 'Klar Blade')!
+  expect(availableStances(c, entries)).toContain(feat)
+  expect(feat.data.actions).toBe('Single Action')
+  expect(canUseThunderAndFang(c)).toBe(true)
+  expect(shieldRaised({ ...c, activeStance: undefined })).toBe(false)
+  expect(shieldRaised({ ...c, activeStance: 'Other Stance' })).toBe(false)
   expect(shieldAttachmentOptions(shield)).toEqual([])
   expect(shieldRaised(c)).toBe(true)
   expect(weaponAttack(c, entries, blade).multipleAttackPenalties).toEqual([0, -4, -8])

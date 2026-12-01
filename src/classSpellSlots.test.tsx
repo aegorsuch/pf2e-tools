@@ -374,6 +374,29 @@ it('offers Bloodrager repertoire spells from the chosen tradition without manual
   expect(html).not.toContain('Spell slots:')
 })
 
+it('uses Primal Bloodrager spellcasting, repertoire, attack cantrip rules, and rage damage', () => {
+  const attack: ContentEntry = { ...baseEntry('Gouging Claw'), kind: 'spell', traits: ['Cantrip', 'Attack'],
+    data: { tradition: 'Primal', actions: 'Two Actions' } }
+  const primalSpell: ContentEntry = { ...baseEntry('Primal Spell'), kind: 'spell', data: { tradition: 'Primal' } }
+  const divineSpell: ContentEntry = { ...baseEntry('Divine Spell'), kind: 'spell', data: { tradition: 'Divine' } }
+  const c: Character = { ...base, className: 'Barbarian', subclass: 'Bloodrager', level: 20, raging: true,
+    feats: [
+      { name: 'Bloodrager Dedication', type: 'Class Feat', level: 2, choice: 'Primal' },
+      { name: 'Rising Blood Magic', type: 'Class Feat', level: 4 },
+      { name: 'Surging Blood Magic', type: 'Class Feat', level: 12 },
+      { name: 'Exultant Blood Magic', type: 'Class Feat', level: 18 },
+    ], spellcasting: { ability: 'cha', tradition: 'Divine', rank: 1, slots: {},
+      prepared: { '0:0': attack.id, '1:0': primalSpell.id } } }
+  expect(classSpellcasting(c, [])).toEqual({ traditions: ['Primal'], ability: 'cha', rank: 3 })
+  expect(classSpellSlots(c)).toEqual({ 0: 2, 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 7: 2, 8: 2 })
+  expect(classRepertoireRows(c)).toEqual({ 0: 2, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1 })
+  const html = renderToStaticMarkup(<SpellsSection c={c} entries={[attack, primalSpell, divineSpell]} save={() => {}} />)
+  expect(html).toContain('Primal Spell')
+  expect(html).not.toContain('Divine Spell')
+  expect(html).toContain('11d6+8 piercing or slashing')
+  expect(html).toContain('aria-label="Cast spell slot rank 1 slot 1"')
+})
+
 it('applies Bloodrager Rage only to spell attacks at each specialization tier', () => {
   const attack: ContentEntry = { ...baseEntry('Gouging Claw'), kind: 'spell', traits: ['Cantrip', 'Attack'],
     data: { tradition: 'Divine', actions: 'Two Actions' } }

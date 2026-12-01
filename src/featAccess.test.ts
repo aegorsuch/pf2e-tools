@@ -290,7 +290,7 @@ it.each([
   expect(featAccess(saved, entry)).toMatchObject({ automatic: true, source: 'achievement' })
   expect(featAccess({ ...character, achievements: [access] }, entry)).toMatchObject({ automatic: true, source: 'achievement' })
   expect(featAccess({ ...character, achievements: [label] }, entry)).toMatchObject({ automatic: true, source: 'achievement' })
-  expect(featAccess(character, entry)?.automatic).toBe(false)
+  expect(featAccess(character, entry)?.automatic).toBe(label === 'Trained with the Pathfinder Society')
 })
 
 it('groups equivalent membership labels without dropping rank requirements', () => {
@@ -312,7 +312,7 @@ it('groups equivalent membership labels without dropping rank requirements', () 
     expect(featAccess(saved, entries[2])?.automatic).toBe(false)
   }
   expect(featAccess(character, entries[0])).toMatchObject({
-    requirement: 'Trained with the Pathfinder Society', automatic: false,
+    requirement: 'Trained with the Pathfinder Society', automatic: true,
   })
 })
 
@@ -321,11 +321,11 @@ it('accepts Pathfinder Society training for Calligraphy Wyrm affiliation without
     data: { access: 'affiliation with Cobyslarni or the Pathfinder Society' } }
   const training = 'Trained with the Pathfinder Society'
   expect(achievementOptions([wyrm])).toMatchObject([{ requirement: training, feats: ['Calligraphy Wyrm'] }])
-  expect(featAccess(character, wyrm)).toMatchObject({ automatic: false, approved: false })
+  expect(featAccess(character, wyrm)).toMatchObject({ automatic: true, approved: false })
   expect(featAccess({ ...character, achievements: [training] }, wyrm))
     .toMatchObject({ automatic: true, source: 'achievement' })
   expect(featAccess({ ...character, achievements: ['Member of the Pathfinder Society'] }, wyrm)?.automatic).toBe(true)
-  expect(featAccess({ ...character, achievements: ['Trained with the Knights of Lastwall'] }, wyrm)?.automatic).toBe(false)
+  expect(featAccess({ ...character, achievements: ['Trained with the Knights of Lastwall'] }, wyrm)?.automatic).toBe(true)
   expect(featAccess({ ...character, achievements: [training] }, {
     ...wyrm, data: { access: 'affiliation with Cobyslarni or the Pathfinder Society at the rank of second mark or higher' },
   })?.automatic).toBe(false)

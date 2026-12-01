@@ -604,7 +604,7 @@ it('uses Bloodrager starting skills and replaces duplicate background training',
   expect(additionalSkillCount({ ...c, subclass: 'Fury' }, [barbarian])).toBe(3)
 })
 
-it.each([['Arcane', 'Arcana', 'Religion'], ['Divine', 'Religion', 'Arcana']])(
+it.each([['Arcane', 'Arcana', 'Religion'], ['Divine', 'Religion', 'Arcana'], ['Primal', 'Nature', 'Arcana']])(
   'scales Bloodrager %s tradition skill for free', (choice, skill, other) => {
     const dedication = { name: 'Bloodrager Dedication', type: 'Class Feat', level: 2, slot: 'class:2:0', choice }
     const c: Character = { ...base, className: 'Barbarian', subclass: 'Bloodrager', background: undefined, feats: [dedication] }
@@ -615,6 +615,7 @@ it.each([['Arcane', 'Arcana', 'Religion'], ['Divine', 'Religion', 'Arcana']])(
     }
     expect(ranksAt({ ...c, level: 15, rankOverrides: { [skill]: 0 } }, [])[skill]).toBe(4)
     expect(ranksAt({ ...c, level: 15, systems: ['sf2e'] }, [])[skill] ?? 0).toBe(0)
+    if (choice === 'Primal') expect(ranksAt({ ...c, level: 20 }, []).Religion ?? 0).toBe(0)
   },
 )
 
@@ -623,6 +624,10 @@ it('returns a training choice when Bloodrager Dedication duplicates background t
     feats: [{ name: 'Bloodrager Dedication', type: 'Class Feat', level: 2, slot: 'class:2:0', choice: 'Arcane' }] }
   expect(additionalSkillCount(c, entries)).toBe(additionalSkillCount({ ...c, feats: [] }, entries) + 1)
   expect(ranksAt(c, entries, 2).Arcana).toBe(1)
+  const herbalist = entry('background', 'Herbalist', { skill: 'Nature' })
+  const primal = { ...c, background: herbalist.name, feats: [{ ...c.feats[0], choice: 'Primal' }] }
+  expect(additionalSkillCount(primal, [...entries, herbalist])).toBe(additionalSkillCount({ ...primal, feats: [] }, [...entries, herbalist]) + 1)
+  expect(ranksAt(primal, [...entries, herbalist], 2).Nature).toBe(1)
 })
 
 it.each([
@@ -3012,6 +3017,28 @@ describe('ancestryLabel', () => {
       })
     })
 
+    it('grants Bloodragers a separate level 2 class feat and preserves it when the rule is disabled', ({ onTestFinished }) => {
+        const previous = getSettings()
+        onTestFinished(() => updateSettings(previous))
+        updateSettings({ bloodragerClassFeat: true })
+        const character = { ...base, level: 2, className: 'Barbarian', subclass: 'Bloodrager', feats: [] }
+        const dedicated = { ...character, ...syncClassArchetypeDedication(character, []) }
+        const slots = plannedSlots(dedicated)
+        expect(slots.find(slot => slot.key === 'class:2:0')?.grantedFeat).toBe('Bloodrager Dedication')
+        expect(slots.filter(slot => slot.key === 'class:2:bloodrager')).toHaveLength(1)
+        expect(plannedSlots({ ...dedicated, level: 1 }).some(slot => slot.key === 'class:2:bloodrager')).toBe(false)
+        const feat = { name: 'Test Class Feat', type: 'Class Feat', level: 2, slot: 'class:2:bloodrager' }
+        const selected = { ...dedicated, feats: [...dedicated.feats, feat] }
+        updateSettings({ bloodragerClassFeat: false })
+        expect(plannedSlots(selected).some(slot => slot.key === feat.slot)).toBe(false)
+        const disabled = { ...selected, ...syncClassArchetypeDedication(selected, []) }
+        expect(disabled.feats).not.toContainEqual(feat)
+        updateSettings({ bloodragerClassFeat: true })
+        const restored = { ...disabled, ...syncClassArchetypeDedication(disabled, []) }
+        expect(restored.feats).toContainEqual(feat)
+        expect(syncClassArchetypeDedication(restored, [])).toBeUndefined()
+    })
+
     it('offers imported Warrior of Legend feats despite source capitalization', () => {
       const dedication = { ...entry('feat', 'Warrior Of Legend Dedication', { archetype: 'Warrior Of Legend', prerequisite: 'Warrior of legend' }, 2, ['Archetype', 'Dedication']), id: 'aon:pf2e:feat-7261' }
       const heroic = entry('feat', 'Heroic Defiance', { archetype: 'Warrior Of Legend', prerequisite: 'Warrior Of Legend Dedication' }, 4, ['Archetype'])
@@ -3048,7 +3075,7 @@ describe('ancestryLabel', () => {
         .toMatchObject({ category: 'class' })
     })
 
-    it.each(['Arcane', 'Divine'])('labels Bloodrager by its selected tradition: %s', tradition => {
+    it.each(['Arcane', 'Divine', 'Primal'])('labels Bloodrager by its selected tradition: %s', tradition => {
       const c: Character = { ...base, level: 2, className: 'Barbarian', subclass: 'Bloodrager',
         feats: [{ name: 'Bloodrager Dedication', type: 'Class Feat', level: 2, choice: tradition }] }
       expect(classLabel(c)).toBe(`${tradition} Bloodrager`)

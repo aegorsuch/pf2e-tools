@@ -17,7 +17,7 @@ import { SearchableSelect } from './SearchableSelect'
 import { featSpellOptions } from './featSpells'
 import { MAGIC_TRADITIONS, minorMagicOptions } from './minorMagic'
 import { canChangeUntamedForm, untamedFormOptions, untamedFormRanks } from './builder'
-import { animistApparitionSlots, embodimentOfBattlePenalty, avengerClericSpellSlots, loanerSpellIsSlot, manualLoanerSlotRank, manualSpellcastingDedication, minorMagicInheritedTradition, minorMagicSpells, avengerEldritchCastingClass, classDifficultyClass, classExtraSlots, isSpontaneousClass, classRepertoireRows, classSpellSlots, conditionPenalty, druidSpellList, witchSpellList, giantWeaponClumsy, innateSpellAbility, knownSpellNames, selectedGrantedSpellNames, necromancerDirge, necromancerDirgeLearnChecker, necromancerGrantedDirgeSpells, necromancerSpellList, spellDifficultyClass, spellName, wizardArchetypeSpellbookChoices, wizardCurriculum, wizardSchool, wizardSchoolBookSpells, type Ability } from './builder'
+import { animistApparitionSlots, embodimentOfBattlePenalty, avengerClericSpellSlots, loanerSpellIsSlot, manualLoanerSlotRank, manualSpellcastingDedication, minorMagicInheritedTradition, minorMagicSpells, avengerEldritchCastingClass, classDifficultyClass, classExtraSlots, isBloodragerCaster, isSpontaneousClass, classRepertoireRows, classSpellSlots, conditionPenalty, druidSpellList, witchSpellList, giantWeaponClumsy, innateSpellAbility, knownSpellNames, selectedGrantedSpellNames, necromancerDirge, necromancerDirgeLearnChecker, necromancerGrantedDirgeSpells, necromancerSpellList, spellDifficultyClass, spellName, wizardArchetypeSpellbookChoices, wizardCurriculum, wizardSchool, wizardSchoolBookSpells, type Ability } from './builder'
 import { hasDivineIntercession } from './divineIntercessions'
 import { SourceNote } from './Info'
 import { faithTattooOptions, faithTattooRank, faithTattooSources, itemSpells, itemSpellUses, itemSpellUsesChange, maniacalRingSources, MANIACAL_RING_SPELLS, type ItemSpell } from './itemSpells'
@@ -2059,8 +2059,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
   const bard = automaticSlots !== undefined && isSpontaneousClass(c)
   const polymathTraditions = useMemo(() => bardPolymathTraditions(c, entries), [c, entries])
   const polymathBook = polymathTraditions.length > 0
-  const bloodrager = c.className === 'Barbarian' && c.systems.includes('pf2e')
-    && activeFeatsNamed(c, 'Bloodrager Dedication').some(feat => feat.choice === 'Arcane' || feat.choice === 'Divine')
+  const bloodrager = isBloodragerCaster(c)
   const warrior = c.className === 'Champion' ? activeFeatsNamed(c, 'Divine Warrior')[0]
     : c.className === 'Ranger' ? activeFeatsNamed(c, 'Primal Warrior')[0] : undefined
   const allExtraSlots = automaticSlots !== undefined || technomancer ? classExtraSlots(c, entries) : []

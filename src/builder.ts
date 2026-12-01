@@ -855,7 +855,7 @@ export const shieldParagonActive = (c: Character) => !!equippedShield(c) && acti
 export const shieldGuardStanceActive = (c: Character) => !!equippedShield(c) && c.activeStance === "Paragon's Guard"
   && activeFeatsNamed(c, "Paragon's Guard").length > 0
 export const isKlarShield = (name?: string) => !!name && /\bklar\b/i.test(name)
-export function thunderAndFangActive(c: Character) {
+export function canUseThunderAndFang(c: Character) {
   const shield = equippedShield(c)
   if (!c.systems.includes('pf2e') || !shield || !isKlarShield(shield.name)
     || !activeFeatsNamed(c, 'Thunder and Fang').length) return false
@@ -865,6 +865,8 @@ export function thunderAndFangActive(c: Character) {
     && !weapon.attachedTo && !weapon.stowed && !weapon.cheekStored && weapon.handsHeld !== 2)
     : c.equipment.some(item => /^earthbreaker$/i.test(item.name) && item.qty > (item.cheekQty ?? 0))
 }
+export const thunderAndFangActive = (c: Character) =>
+  c.activeStance === 'Thunder and Fang' && canUseThunderAndFang(c)
 export const shieldAlwaysRaisedSource = (c: Character) => shieldParagonActive(c) ? 'Shield Paragon'
   : shieldGuardStanceActive(c) ? "Paragon's Guard" : thunderAndFangActive(c) ? 'Thunder and Fang' : undefined
 export const shieldRaised = (c: Character) => !!equippedShield(c) && (!!equippedShield(c)?.raised || !!shieldAlwaysRaisedSource(c))
@@ -1037,6 +1039,9 @@ export function plannedSlots(c: Character, entries: ContentEntry[] = []): Planne
       if (!groupOrder.has('class:1')) groupOrder.set('class:1', groupOrder.size)
       slots.push({ key: 'class:1:fury-instinct', category: 'class', level: 1, maxFeatLevel: 1, grantedBy: 'Fury Instinct' })
     }
+  }
+  if (classArchetype?.name === 'Bloodrager' && getSettings().bloodragerClassFeat && c.level >= 2) {
+    slots.push({ key: 'class:2:bloodrager', category: 'class', level: 2, grantedBy: 'Bloodrager' })
   }
   if (getSettings().cyberbornTestSubjectFeat && c.background === 'Cyberborn'
     && c.ancestry === 'Ysoki' && c.heritage === 'Test-Subject Ysoki' && hasCyborgHeritage(c)) {
@@ -3207,7 +3212,7 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
     return DEVOTED_BLESSINGS.filter((blessing) => !used.includes(blessing))
   }
   if (name === 'Inventor Dedication') return ['Armor', 'Construct', 'Weapon']
-  if (name === 'Bloodrager Dedication' && c.systems.includes('pf2e')) return ['Arcane', 'Divine']
+  if (name === 'Bloodrager Dedication' && c.systems.includes('pf2e')) return ['Arcane', 'Divine', 'Primal']
   if (name === 'Second Innovation' || name === 'Third Innovation') {
     const used = [selectedSubclass(c, entries), ...c.feats.flatMap((feat) =>
       feat.slot !== slotKey && ['Second Innovation', 'Third Innovation'].includes(feat.name) && feat.choice ? [feat.choice] : [])]
@@ -3398,7 +3403,7 @@ export function classSpellcasting(c: Character, entries: ContentEntry[]) {
             ? [c.subclassSkillChoices[`Sorcerer:${chosenSubclass?.name}`]] : tokens(klass?.data.tradition)
   const focusOnlyCaster = ['Champion', 'Monk', 'Ranger'].includes(c.className ?? '')
   const bloodrager = !traditions.length && c.systems.includes('pf2e') ? activeFeatsNamed(c, 'Bloodrager Dedication')[0]?.choice : undefined
-  if (bloodrager === 'Arcane' || bloodrager === 'Divine') {
+  if (isBloodragerTradition(bloodrager)) {
     const rank = activeFeatsNamed(c, 'Exultant Blood Magic').length ? 3
       : activeFeatsNamed(c, 'Surging Blood Magic').length ? 2 : 1
     return { traditions: [bloodrager], rank, ability: 'cha' as Ability | undefined }
@@ -3521,8 +3526,11 @@ const slotTable = (c: Character) => {
 export const isSpontaneousClass = (c: Character) =>
   (c.className === 'Bard' && c.systems.includes('pf2e')) || !!slotTable(c)?.spontaneous || isBloodragerCaster(c)
 
-const isBloodragerCaster = (c: Character) => c.systems.includes('pf2e') && c.className === 'Barbarian'
-  && activeFeatsNamed(c, 'Bloodrager Dedication').some(feat => feat.choice === 'Arcane' || feat.choice === 'Divine')
+const isBloodragerTradition = (choice?: string): choice is 'Arcane' | 'Divine' | 'Primal' =>
+  choice === 'Arcane' || choice === 'Divine' || choice === 'Primal'
+
+export const isBloodragerCaster = (c: Character) => c.systems.includes('pf2e') && c.className === 'Barbarian'
+  && activeFeatsNamed(c, 'Bloodrager Dedication').some(feat => isBloodragerTradition(feat.choice))
 
 function bloodragerSpellSlots(c: Character, repertoire = false) {
   const slots: Record<number, number> = { 0: 2 }
@@ -5408,12 +5416,21 @@ function warriorLegendParry(c: Character, entries: ContentEntry[], entry?: Conte
 export function syncClassArchetypeDedication(c: Character, entries: ContentEntry[]): Partial<Character> | undefined {
   const slot = 'class:2:0'
   const archetype = selectedClassArchetype(c, entries)
+  const bonusSlot = 'class:2:bloodrager'
+  const bonusEnabled = archetype?.name === 'Bloodrager' && getSettings().bloodragerClassFeat
   const wanted = archetype ? `${archetype.name} Dedication` : undefined
   let managed = c.classArchetypeDedication
   let feats = [...c.feats]
   let saved = [...c.classArchetypeDisplacedFeats ?? []]
   let entryIds = [...c.entryIds]
   let warriorLegendDamageType = c.warriorLegendDamageType
+  if (!bonusEnabled) {
+    const bonus = feats.find(feat => feat.slot === bonusSlot)
+    if (bonus) {
+      saved.push({ className: 'Barbarian', feat: bonus })
+      feats = feats.filter(feat => feat !== bonus)
+    }
+  }
   if (managed && managed.name !== wanted) {
     const current = feats.find(feat => feat.slot === slot && feat.name === managed!.name)
     if (current) feats = feats.filter(feat => feat !== current)
@@ -5425,7 +5442,8 @@ export function syncClassArchetypeDedication(c: Character, entries: ContentEntry
   }
   const reserved = !!wanted && (c.level >= 2 || !!managed)
   saved = saved.filter(item => {
-    if (item.className !== c.className || reserved && item.feat.slot === slot
+    if (item.className !== c.className || item.feat.slot === bonusSlot && !bonusEnabled
+      || reserved && item.feat.slot === slot
       || item.feat.slot && feats.some(feat => feat.slot === item.feat.slot)) return true
     feats.push(item.feat)
     return false
@@ -5463,7 +5481,7 @@ export function classLabel(c: Character, entries: ContentEntry[] = []) {
   const archetype = selectedClassArchetype(c, entries)
   const bloodragerTradition = c.className === 'Barbarian'
     && (archetype?.name === 'Bloodrager' || selectedSubclass(c, entries) === 'Bloodrager')
-    ? activeFeatsNamed(c, 'Bloodrager Dedication').find(feat => feat.choice === 'Arcane' || feat.choice === 'Divine')?.choice
+    ? activeFeatsNamed(c, 'Bloodrager Dedication').find(feat => isBloodragerTradition(feat.choice))?.choice
     : undefined
   if (bloodragerTradition) return `${bloodragerTradition} Bloodrager`
   if (archetype?.name === 'Warrior of Legend') {
@@ -5592,7 +5610,7 @@ export const canIncreaseTo = (level: number, currentRank: number) => currentRank
 export function bloodragerSkill(c: Character) {
   if (!c.systems.includes('pf2e')) return undefined
   const choice = activeFeatsNamed(c, 'Bloodrager Dedication')[0]?.choice
-  return choice === 'Arcane' ? 'Arcana' : choice === 'Divine' ? 'Religion' : undefined
+  return choice === 'Arcane' ? 'Arcana' : choice === 'Divine' ? 'Religion' : choice === 'Primal' ? 'Nature' : undefined
 }
 
 export const LONGEVITY_EXPERT_SLOT = 'expert-longevity'

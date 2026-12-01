@@ -1,4 +1,4 @@
-import { activeStance, availableStances, conditionValue, ELEMENTAL_MEDICINES, equippedHands, equippedShield, intensifiedElementDamage, tenaciousStanceHasArmor, totalHandCapacity, type SectionProps } from './builder'
+import { activeStance, availableStances, canUseThunderAndFang, conditionValue, ELEMENTAL_MEDICINES, equippedHands, equippedShield, intensifiedElementDamage, tenaciousStanceHasArmor, totalHandCapacity, type SectionProps } from './builder'
 import { EntryDescription } from './EntryDescription'
 import { adoptedAncestryText, featDisplayName } from './featChoices'
 import { DamageRoll } from './SpellDamage'
@@ -22,6 +22,7 @@ export function StancesContent({ c, entries, save }: SectionProps) {
             || entry.name === 'Tenacious Stance' && !tenaciousStanceHasArmor(c, entries)
             || entry.name === 'All-Grabber Stance' && (!!c.dailyFeatUses?.[entry.name] || equippedHands(c, entries) >= totalHandCapacity(c))
             || entry.name === "Paragon's Guard" && !equippedShield(c)
+            || entry.name === 'Thunder and Fang' && !canUseThunderAndFang(c)
             || entry.name === 'Spear of Doom' && conditionValue(c, 'doomed') < 1)}
           onChange={() => save({ activeStance: entry.name,
             ...(entry.name === 'All-Grabber Stance' ? { dailyFeatUses: { ...c.dailyFeatUses, [entry.name]: true } } : {}),

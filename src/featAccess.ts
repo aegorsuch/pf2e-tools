@@ -18,7 +18,7 @@ const narrativeAccess = /\b(?:defeat(?:ed)?|befriend|initiated|trained (?:by|wit
 const LASTWALL_MEMBERSHIP = 'Member of the Knights of Lastwall'
 const LASTWALL_TRAINING = 'Trained with the Knights of Lastwall'
 const PATHFINDER_MEMBERSHIP = 'Member of the Pathfinder Society'
-const PATHFINDER_TRAINING = 'Trained with the Pathfinder Society'
+export const PATHFINDER_TRAINING = 'Trained with the Pathfinder Society'
 const COBYSLARNI_OR_PATHFINDER = /^affiliation with cobyslarni or the pathfinder society[.!?]?$/i
 const SHACKLES_TRAVEL = 'Traveled through the Shackles'
 const TIAN_ELEMENTALISM = 'Tian Xia origin or exposure to Tian elementalism'
@@ -236,6 +236,7 @@ export function featAccess(c: Character, entry: ContentEntry): FeatAccessCheck |
   const ancestry = key === DWARVEN_DEFENDER.toLowerCase() && c.ancestry?.toLowerCase() === 'dwarf'
     || !!heritage && alternatives.some(alternative => alternative.replace(/[.!?]+$/, '') === `${heritage} heritage`)
   const achievements = new Set(c.achievements?.map(achievementKey))
+  achievements.add(achievementKey(PATHFINDER_TRAINING))
   const achievement = (key === ALKENSTAR_OR_MANA_WASTES
     ? achievements.has(key) || achievements.has(achievementKey(ALKENSTAR)) || achievements.has(achievementKey(MANA_WASTES))
       || blackPowderFeat(entry) && achievements.has(achievementKey(NIXBRIX_CHALLENGE))

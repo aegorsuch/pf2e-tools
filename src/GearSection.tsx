@@ -1838,7 +1838,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                   </option>)}
                 </select>
               </label>)}
-            {!linkedSource && !shieldSource && hands !== 0 && a.entry && weaponCanUseTwoHands(a.entry) && <label>Hands{' '}
+            {!linkedSource && !shieldSource && hands !== 0 && a.entry && weaponCanUseTwoHands(a.entry)
+              && (hands === 2 || unknownHands || handsUsed - (equipped ? hands ?? 0 : 0) + 2 <= handLimit) && <label>Hands{' '}
               <select aria-label={`Hands: ${displayName}`} value={hands ?? 1}
                 onChange={event => {
                   const next = Number(event.target.value) as 1 | 2
@@ -1862,7 +1863,15 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           {String(a.entry?.data.named_weapon_source ?? '').startsWith('Wintershot') && abilities.every(ability => ability.name === 'Summary' || ability.name === 'Senses')
             && <small role="status">Wintershot activation details unavailable. Sync content or open its item description.</small>}
           {abilities.filter(ability => ability.name !== 'Summary').map(ability => <details key={ability.name}>
-            <summary>{ability.name} <ActionIcon actions={ability.actions} />
+            <summary>{namedSource === 'Stoneraiser Javelin' && ability.name === 'Raise Stalagmites'
+              ? <span className="named-weapon-activation-heading">{ability.name} <ActionIcon actions={ability.actions} />
+                <span className="focus-tracker" role="group" aria-label={`${w.stoneraiserUsed ? 0 : 1} of 1 uses remaining`}
+                  onClick={event => event.stopPropagation()}>
+                  <button type="button" className="focus-point" aria-pressed={!w.stoneraiserUsed}
+                    aria-label={`${w.stoneraiserUsed ? 'Restore' : 'Spend'} Stoneraiser Javelin use 1`}
+                    onClick={() => update(w.id, { stoneraiserUsed: !w.stoneraiserUsed })} />
+                </span>
+              </span> : <>{ability.name} <ActionIcon actions={ability.actions} /></>}
               {namedSource === "Hunter's Dawn" && ability.name === 'Activation 1' && dawnDamage
                 && <span onClick={event => event.stopPropagation()}><MultipleDamageRoll name="Hunter's Dawn javelin"
                   actions={ability.actions ?? 'Single Action'} damages={[
@@ -1874,11 +1883,6 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               {namedSource === 'Stoneraiser Javelin' && ability.name === 'Raise Stalagmites' && <span onClick={event => event.stopPropagation()}>
                 <DamageRoll name="Stoneraiser Javelin stalagmites" toggleResult
                   damage={{ label: 'Damage', dice: 4, sides: 4, type: 'piercing' }} />
-                <span className="focus-tracker" role="group" aria-label={`${w.stoneraiserUsed ? 0 : 1} of 1 uses remaining`}>
-                  <button type="button" className="focus-point" aria-pressed={!w.stoneraiserUsed}
-                    aria-label={`${w.stoneraiserUsed ? 'Restore' : 'Spend'} Stoneraiser Javelin use 1`}
-                    onClick={() => update(w.id, { stoneraiserUsed: !w.stoneraiserUsed })} />
-                </span>
               </span>}
               {namedSource === 'Briar' && ability.name === 'Oaken Resilience' && <label onClick={event => event.stopPropagation()}>
                 {' '}<input type="checkbox" aria-label="Briar Oaken Resilience active" checked={!!w.briarOakenResilienceActive}

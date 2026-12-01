@@ -1687,7 +1687,7 @@ it.each([false, true])('syncs grip changes between views and preserves over-capa
   const entries = [sword, spear, dagger]
   const tree = (view = displayOnly) => WeaponList({ c, entries, save: patch => { c = { ...c, ...patch } }, displayOnly: view })
   const grip = () => findElement(tree(), e => e.props['aria-label'] === 'Hands: Spear')!
-  expect(findElement(grip(), e => e.type === 'option' && e.props.value === 2)!.props.disabled).toBe(true)
+  expect(grip()).toBeUndefined()
   ;(findElement(tree(), e => e.props['aria-label'] === 'Equipped Dagger')!.props.onChange as (e: { target: { checked: boolean } }) => void)({ target: { checked: false } })
   expect(findElement(grip(), e => e.type === 'option' && e.props.value === 2)!.props.disabled).toBe(false)
   ;(grip().props.onChange as (e: { target: { value: string } }) => void)({ target: { value: '2' } })
@@ -2072,11 +2072,29 @@ it.each(['Longbow', 'Composite Longbow'])('persists %s holding and shooting grip
   }
   c = { ...c, shield: { id: 'shield', name: 'Steel Shield', hardness: 5, hp: 20, raised: false, damage: 0 } }
   for (const view of [false, true]) {
-    const option = findElement(grip(view).props.children as ReactNode, element => element.type === 'option' && element.props.value === 2)!
-    expect(option.props.disabled).toBe(true)
-    ;(grip(view).props.onChange as (event: { target: { value: string } }) => void)({ target: { value: '2' } })
+    expect(findElement(WeaponList({ c, entries, save, displayOnly: view }),
+      element => element.props['aria-label'] === `Hands: ${name}`)).toBeUndefined()
     expect(c.weapons![0].handsHeld).toBe(1)
     expect(equippedHands(c, entries)).toBe(2)
+  }
+})
+
+it('hides variable-grip controls when another equipped weapon occupies the available hand', () => {
+  const hammer: ContentEntry = { ...weapon, name: 'Earthbreaker', traits: ['Two-Hand d10'],
+    data: { hands: 1, weapon_type: 'Melee', weapon_category: 'Martial', damage: '1d6 bludgeoning' } }
+  const sword: ContentEntry = { ...weapon, name: 'Sword', data: { hands: 1, weapon_type: 'Melee', damage: '1d6 slashing' } }
+  const entries = [hammer, sword]
+  const c: Character = { ...character([]), weapons: [
+    { id: 'hammer', name: hammer.name, potency: 0, striking: 0, runes: [], handsHeld: 1 },
+    { id: 'sword', name: sword.name, potency: 0, striking: 0, runes: [] },
+  ] }
+  const hasGrip = (character: Character, displayOnly: boolean) => !!findElement(
+    WeaponList({ c: character, entries, save: () => {}, displayOnly }),
+    element => element.props['aria-label'] === 'Hands: Earthbreaker')
+  for (const view of [false, true]) {
+    expect(hasGrip(c, view)).toBe(false)
+    expect(hasGrip({ ...c, weapons: [c.weapons![0], { ...c.weapons![1], stowed: true }] }, view)).toBe(true)
+    expect(hasGrip({ ...c, weapons: [{ ...c.weapons![0], handsHeld: 2 }, c.weapons![1]] }, view)).toBe(true)
   }
 })
 

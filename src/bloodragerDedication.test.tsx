@@ -3,9 +3,38 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
 import { FeatSlots } from './FeatSlots'
+import { getSettings, updateSettings } from './settings'
 import type { Character, ContentEntry } from './types'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+
+it('allows a level 2 class feat alongside Bloodrager Dedication', async () => {
+  const previous = getSettings()
+  updateSettings({ bloodragerClassFeat: true })
+  const dedication: ContentEntry = { id: 'bloodrager', kind: 'feat', name: 'Bloodrager Dedication', level: 2,
+    traits: ['Archetype', 'Dedication'], source: 'official', systems: ['pf2e'], description: '',
+    data: { prerequisite: 'Bloodrager', archetype: 'Bloodrager' }, effects: [], updatedAt: 0 }
+  const feat: ContentEntry = { ...dedication, id: 'test-barbarian', name: 'Test Barbarian Feat',
+    traits: ['Barbarian'], data: {} }
+  let c: Character = { id: 'barbarian', name: 'Barbarian', className: 'Barbarian', subclass: 'Bloodrager',
+    systems: ['pf2e'], level: 2, abilities: { str: 18, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: dedication.name, type: 'Class Feat', level: 2, slot: 'class:2:0', choice: 'Primal' }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  await act(async () => root.render(<FeatSlots c={c} entries={[dedication, feat]} save={save} categories={['class']} />))
+  const picker = container.querySelector<HTMLSelectElement>('select[aria-label="L02 Class feat"]')!
+  const option = [...picker.options].find(item => item.textContent === feat.name)!
+  expect(option.disabled).toBe(false)
+  await act(async () => { picker.value = option.value; picker.dispatchEvent(new Event('change', { bubbles: true })) })
+  expect(c.feats).toContainEqual(expect.objectContaining({ name: feat.name, slot: 'class:2:bloodrager' }))
+  expect(c.feats).toContainEqual(expect.objectContaining({ name: dedication.name, choice: 'Primal', slot: 'class:2:0' }))
+  await act(async () => root.unmount())
+  container.remove()
+  updateSettings(previous)
+})
 
 it('clears only the required Bloodrager tradition and restores its picker', async () => {
   const dedication: ContentEntry = { id: 'bloodrager', kind: 'feat', name: 'Bloodrager Dedication', level: 2,
@@ -33,10 +62,11 @@ it('clears only the required Bloodrager tradition and restores its picker', asyn
   await act(async () => render())
   const picker = container.querySelector<HTMLSelectElement>('select[aria-label="Bloodrager Dedication tradition"]')!
   expect(picker).not.toBeNull()
-  await act(async () => { picker.value = 'Arcane'; picker.dispatchEvent(new Event('change', { bubbles: true })) })
-  expect(c.feats[0].choice).toBe('Arcane')
+  expect([...picker.options].map(option => [option.value, option.textContent])).toContainEqual(['Primal', 'Primal (Homebrew)'])
+  await act(async () => { picker.value = 'Primal'; picker.dispatchEvent(new Event('change', { bubbles: true })) })
+  expect(c.feats[0].choice).toBe('Primal')
   await act(async () => render())
-  expect(container.textContent).toContain('Bloodrager Dedication (Arcane)')
+  expect(container.textContent).toContain('Bloodrager Dedication (Primal)')
   expect(container.querySelector('select[aria-label="Bloodrager Dedication tradition"]')).toBeNull()
   await act(async () => root.unmount())
   container.remove()
