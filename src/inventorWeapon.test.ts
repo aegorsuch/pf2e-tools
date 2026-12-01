@@ -61,6 +61,16 @@ it('applies selected Complex Simplicity damage and traits to weapon calculations
   expect(incomplete.damage).toMatch(/^1d6/)
 })
 
+it.each(['Modular Head', 'Segmented Frame'])('applies %s modular damage and restores base damage when removed', modification => {
+  const prototype = entry('Prototype', { weapon_category: 'Simple', damage: '1d6 piercing', hands: 1 })
+  const configured: OwnedWeapon = { ...item, weaponMode: 'modular-slashing', inventorModifications: { initial: modification } }
+  const active = weaponAttack({ ...base, level: 1 }, [prototype], configured)
+  expect(active.damage).toBe('1d6+1 slashing')
+  expect(active.traits).toContain('Modular B/P/S')
+  expect(weaponAttack({ ...base, level: 1 }, [prototype], { ...configured, inventorModifications: {} }).damage)
+    .toBe('1d6+1 piercing')
+})
+
 it('applies Dynamic Weighting only in a two-hand grip and counts both occupied hands', () => {
   const prototype = entry('Prototype', { weapon_category: 'Martial', damage: '1d6 piercing', hands: 1 }, ['Thrown 20 feet'])
   const configured: OwnedWeapon = { ...item, striking: 1, inventorModifications: { initial: 'Dynamic Weighting' } }

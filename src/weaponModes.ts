@@ -20,6 +20,42 @@ export function parseWeaponModes(markdown: string): WeaponMode[] {
   })
 }
 
+export function modularDamageModes(entry?: ContentEntry): WeaponMode[] {
+  if (!entry || entry.weaponModes?.length) return []
+  const modular = entry.traits.find(trait => /^modular\b/i.test(trait.trim()))
+  if (!modular) return []
+  if (/^switchscythe$/i.test(entry.name)) return [
+    { id: 'modular-piercing', damageType: 'piercing', traits: ['Grapple'] },
+    { id: 'modular-slashing', damageType: 'slashing', traits: ['Sweep'] },
+  ]
+  const parameter = modular.replace(/^modular\b/i, '').trim().replace(/^\((.*)\)$/, '$1')
+  const types = parameter
+    ? parameter.split(/\s*(?:,|\/|\bor\b)\s*/i).filter(Boolean)
+    : entry.data.modular_damage_types || /\bmodular$/i.test(String(entry.data.damage ?? '').trim())
+      ? String(entry.data.modular_damage_types ?? entry.data.damage_type ?? '').split(/\s*,\s*/) : []
+  const names: Record<string, string> = { b: 'bludgeoning', p: 'piercing', s: 'slashing',
+    bludgeoning: 'bludgeoning', piercing: 'piercing', slashing: 'slashing' }
+  const damageTypes = types.map(type => names[type.trim().toLowerCase()])
+  if (damageTypes.some(type => !type)) return []
+  const unique = [...new Set(damageTypes)]
+  if (unique.length < 2) return []
+  const base = /(?:^|\s)(bludgeoning|piercing|slashing|b|p|s)$/i.exec(String(entry.data.damage ?? '').trim())?.[1]
+  const primary = base && names[base.toLowerCase()]
+  if (!entry.data.modular_damage_types && primary && unique.includes(primary)) {
+    unique.splice(unique.indexOf(primary), 1)
+    unique.unshift(primary)
+  }
+  return unique.map(damageType => ({ id: `modular-${damageType}`, damageType, traits: [] }))
+}
+
+export function weaponWithModularDamage(weapon: OwnedWeapon, entry?: ContentEntry) {
+  const modes = modularDamageModes(entry)
+  if (!entry || !modes.length) return entry
+  const selected = weaponWithMode(weapon, { ...entry, weaponModes: modes })
+  return selected && { ...selected, weaponModes: entry.weaponModes,
+    data: { ...selected.data, modular_damage_types: modes.map(mode => mode.damageType).join(', ') } }
+}
+
 export function weaponWithMode(weapon: OwnedWeapon, entry?: ContentEntry) {
   const modes = entry?.weaponModes
   if (!entry || !modes?.length) return entry

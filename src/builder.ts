@@ -26,7 +26,7 @@ import { warmaskSource, WARMASK_SOURCES } from './warmask'
 import { armorModifications, armorOverdriveActive, inventorArmorResistances } from './inventorArmor'
 import { isAncestralEmbrace, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isLibraryRobes, isNamedArmor, isScaleOfIgroonShield, isSlithermawBane, libraryRobesRank, makeNamedArmorEntries, makeNamedShieldEntry, namedArmorEnhancements, namedArmorRuneLimit, scaleAncestralEmbrace, scaleInheritorPlate, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR } from './namedArmor'
 import { hasWeaponRuneCapacity, weaponWithModifications } from './inventorWeapon'
-import { weaponWithMode } from './weaponModes'
+import { weaponWithMode, weaponWithModularDamage } from './weaponModes'
 import { MAGIC_TRADITIONS, minorMagicSpells as baseMinorMagicSpells } from './minorMagic'
 import { MYSTIC_CONNECTIONS } from './mystic'
 import { STARFINDER_MYSTIC_TRADITIONS, STARFINDER_SUBCLASSES } from './starfinderSubclasses'
@@ -11100,6 +11100,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     }
   }
   entry = weaponWithModifications(c, w, entry)
+  entry = weaponWithModularDamage(w, entry)
   if (entry && isTailblade(entry) && !options.skipTailbladeInheritance) {
     const inherited = tailbladeInheritance(c, entries, w).traits
     const existing = new Set(entry.traits.map(trait => trait.toLowerCase()))

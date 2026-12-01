@@ -137,6 +137,7 @@ export function weaponWithModifications(c: Character, weapon: OwnedWeapon, entry
     'Hampering Spikes': ['Hampering', 'Trip', 'Versatile P'],
     'Hefty Composition': ['Shove', 'Razing', 'Versatile B'],
     'Modular Head': ['Modular B/P/S'],
+    'Segmented Frame': ['Modular B/P/S'],
     'Pacification Tools': ['Disarm', 'Hampering', 'Nonlethal'],
     'Razor Prongs': ['Tearing', 'Trip', 'Versatile S'],
     'Advanced Rangefinder': ['Backstabber'],

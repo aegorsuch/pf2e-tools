@@ -2240,6 +2240,30 @@ it('syncs Dynamic Weighting grip controls, damage, and hand usage across both we
   }
 })
 
+it('persists Modular damage selections across weapon views and rolls', () => {
+  const entry: ContentEntry = { ...weapon, name: 'Bladed Gauntlet', traits: ['Agile', 'Modular'],
+    data: { hands: 1, weapon_type: 'Melee', weapon_category: 'Martial', damage: '1d4 modular',
+      damage_type: 'Bludgeoning, Piercing, Slashing' } }
+  let c: Character = { ...character([]),
+    weapons: [{ id: 'gauntlet', name: entry.name, potency: 0, striking: 1, runes: [] }] }
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  for (const displayOnly of [false, true]) {
+    const select = findElement(WeaponList({ c, entries: [entry], save, displayOnly }),
+      element => element.props['aria-label'] === 'Modular damage: Bladed Gauntlet')!
+    ;(select.props.onChange as (event: { target: { value: string } }) => void)({ target: { value: 'modular-slashing' } })
+    c = JSON.parse(JSON.stringify(c))
+    expect(c.weapons![0].weaponMode).toBe('modular-slashing')
+    for (const view of [false, true]) {
+      const markup = renderToStaticMarkup(<WeaponList c={c} entries={[entry]} save={save} displayOnly={view} />)
+      expect(markup).toContain('2d4 Slashing')
+      expect(markup).toContain('Modular damage: Bladed Gauntlet')
+    }
+    expect(weaponAttack(c, [entry], c.weapons![0]).damage).toBe('2d4 slashing')
+    ;(select.props.onChange as (event: { target: { value: string } }) => void)({ target: { value: 'invalid' } })
+    expect(c.weapons![0].weaponMode).toBe('modular-slashing')
+  }
+})
+
 it.each(['Phase Cutlass', 'Reality Ripper'])('persists %s modes and syncs mode damage and traits in both weapon views', name => {
   const phase = name === 'Phase Cutlass'
   const firstType = phase ? 'slashing' : 'acid'

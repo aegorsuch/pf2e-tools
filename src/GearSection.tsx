@@ -17,6 +17,7 @@ import { addBombEquipment, gradedItemBase, isLowestGrade } from './gradedItems'
 import { equipmentDisplayName, specificMagicItemName } from './equipmentGroups'
 import { adoptedAncestryText, hasCyborgHeritage, selectedFeatEntry } from './featChoices'
 import { GearTraits } from './GearTraits'
+import { modularDamageModes } from './weaponModes'
 import { gearAccess } from './gearAccess'
 import { ActionIcon } from './ActionIcon'
 import { AttackRollButton } from './AttackRollButton'
@@ -1779,6 +1780,19 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               disabled={form !== activeCombinationForm && !canUseCombinationForm(form)}>{form}</option>)}
           </select>
         </label>
+        const modularModes = modularDamageModes(a.entry)
+        const modularMode = modularModes.find(mode => mode.id === w.weaponMode) ?? modularModes[0]
+        const modularControl = modularMode && <label title="Changing modular configurations uses an Interact action."
+          onClick={event => event.stopPropagation()}>
+          <ActionIcon actions="Single Action" />
+          <select aria-label={`Modular damage: ${displayName}`} value={modularMode.id} onChange={event => {
+            if (modularModes.some(mode => mode.id === event.target.value)) update(w.id, { weaponMode: event.target.value })
+          }}>
+            {modularModes.map(mode => <option key={mode.id} value={mode.id}>
+              {mode.damageType[0].toUpperCase() + mode.damageType.slice(1)}
+            </option>)}
+          </select>
+        </label>
         const equippedControl = !fixedEquipped && <label onClick={event => event.stopPropagation()} title={legacyPouchWeapon
           ? 'Retrieve this weapon from your cheek pouch first.' : cannotEquip
           ? hands === undefined || unknownHands ? 'Weapon hands unavailable; sync weapon content or unequip the unknown weapon.' : undefined
@@ -1905,7 +1919,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           <div className="weapon-offense-header">
             <strong><EntryDescription name={annotatedName} entry={witchAttackEntry(c, entries, w.id, a.entry)}
               buttonSuffix={weaponEquipped(c, entries, w) && hasInvestedTrait(c, a.entry) ? ' (Invested)' : undefined} className="equipment-name" /></strong>
-            {combinationControl}{equippedControl}
+            {combinationControl}{modularControl}{equippedControl}
             {w.id === OVERSIZED_THROW.id ? oversizedAction : a.entry?.id === OFFENSIVE_DEFENSE_WEAPON_ID && <> <ActionIcon entry={a.entry} /></>}
             {c.hardpointWeaponId === w.id && hardpointWeaponEligible(c, entries, w) && weaponHeld(c, entries, w)
               && <SourceNote inlineSource={false} source="Hardpoint" note="Integrated weapon: cannot be disarmed, dropped, or stolen until stowed." />}
@@ -1943,7 +1957,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             save({ collapsedWeaponIds: event.currentTarget.open ? collapsed.filter(id => id !== w.id) : [...collapsed, w.id] })
           }}>
             <summary><strong><EntryDescription name={annotatedName} entry={witchAttackEntry(c, entries, w.id, a.entry)}
-              buttonSuffix={weaponEquipped(c, entries, w) && hasInvestedTrait(c, a.entry) ? ' (Invested)' : undefined} className="equipment-name" /></strong>{combinationControl}{equippedControl}{oversizedAction}
+              buttonSuffix={weaponEquipped(c, entries, w) && hasInvestedTrait(c, a.entry) ? ' (Invested)' : undefined} className="equipment-name" /></strong>{combinationControl}{modularControl}{equippedControl}{oversizedAction}
               {attackSummaries.length > 1 ? <div className="weapon-form-summaries">
                 {attackSummaries.map(summary => <div key={summary.form ?? 'weapon'}>
                   <small>{attackLine(summary)}</small>
@@ -2202,21 +2216,20 @@ function WeaponModifications({ c, weapon, entry, weaponForms = [], save }: {
     {slots.map(slot => {
       const options = optionsForSlot(slot)
       const choice = settings[slot] ?? ''
-      return <label key={slot}>{labels[slot]} modification{' '}
-        <select aria-label={`${labels[slot]} weapon modification`} value={choice} onChange={event => {
-          if (event.target.value && !options.some(option => option.name === event.target.value)) return
-          set({ [slot]: event.target.value || undefined })
-        }}>
-          <option value="">Choose modification</option>
+      return <div key={slot} className="row">
+        <span>{labels[slot]} modification</span>
+        <SearchableSelect aria-label={`${labels[slot]} weapon modification`} value={choice} alwaysSearchable
+          onClear={() => confirmRemoval(`${choice} weapon modification`, () => set({ [slot]: undefined }))}
+          onChange={event => {
+            if (!options.some(option => option.name === event.target.value)) return
+            set({ [slot]: event.target.value })
+          }}>
+          <option value="" disabled>Choose modification</option>
           {choice && !options.some(option => option.name === choice) && <option value={choice} disabled>{choice} (unavailable)</option>}
           {[...options].sort((a, b) => a.name.localeCompare(b.name)).map(option => <option key={option.name}>{option.name}</option>)}
-        </select>
-      </label>
+        </SearchableSelect>
+      </div>
     })}
-    {chosen.map(option => <small key={option.name}><b>{option.name}:</b> {option.note}</small>)}
-    {chosen.some(option => option.name === 'Complex Simplicity')
-      && new Set((settings.complexSimplicityTraits ?? []).filter(trait => complexSimplicityTraits().includes(trait))).size < 2
-      && <small role="status">Choose two different traits to apply Complex Simplicity.</small>}
     {chosen.some(option => option.name === 'Complex Simplicity')
       && Array.from({ length: 2 }, (_, index) => {
         const traits = settings.complexSimplicityTraits ?? []

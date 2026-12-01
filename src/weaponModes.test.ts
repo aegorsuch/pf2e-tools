@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { weaponAttack, weaponEntry } from './builder'
-import { parseWeaponModes } from './weaponModes'
+import { modularDamageModes, parseWeaponModes } from './weaponModes'
 import type { Character, ContentEntry, OwnedWeapon } from './types'
 
 const phaseModes = parseWeaponModes('<title level="2">Mode 1</title><traits><trait label="Agile" /><trait label="Finesse" /><trait label="Analog" /><trait label="Sweep" /></traits>\n**Damage** 1d6 S\n'
@@ -24,6 +24,30 @@ const c: Character = {
   feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
 const weapon: OwnedWeapon = { id: 'weapon', name: phase.name, potency: 3, striking: 3, runes: [], upgrades: [] }
+
+it('uses only listed modular damage types and falls back safely from unavailable selections', () => {
+  const entry: ContentEntry = { ...phase, name: 'Modular weapon', systems: ['pf2e'], weaponModes: undefined,
+    traits: ['Modular (P, or S)'], data: { ...phase.data, damage: '1d6 piercing', damage_type: 'Piercing, Slashing, Bludgeoning' } }
+  expect(modularDamageModes(entry).map(mode => mode.damageType)).toEqual(['piercing', 'slashing'])
+  const owned = { ...weapon, name: entry.name, striking: 0, weaponMode: 'modular-slashing' }
+  expect(weaponAttack(c, [entry], owned).damage).toBe('1d6+4 slashing')
+  expect(weaponAttack(c, [entry], { ...owned, weaponMode: 'modular-bludgeoning' }).damage).toBe('1d6+4 piercing')
+  expect(modularDamageModes({ ...entry, traits: ['Modular (P and grapple, or S and sweep)'] })).toEqual([])
+})
+
+it('switches Switchscythe damage and its configuration-specific traits', () => {
+  const entry: ContentEntry = { ...phase, name: 'Switchscythe', systems: ['pf2e'], weaponModes: undefined,
+    traits: ['Fatal d10', 'Modular'], data: { ...phase.data, damage: '1d6 P', damage_type: 'Piercing, Slashing' } }
+  const owned = { ...weapon, name: entry.name, striking: 0 }
+  const piercing = weaponAttack(c, [entry], owned)
+  const slashing = weaponAttack(c, [entry], { ...owned, weaponMode: 'modular-slashing' })
+  expect(piercing.damage).toBe('1d6+4 piercing')
+  expect(piercing.traits).toContain('Grapple')
+  expect(piercing.traits).not.toContain('Sweep')
+  expect(slashing.damage).toBe('1d6+4 slashing')
+  expect(slashing.traits).toContain('Sweep')
+  expect(slashing.traits).not.toContain('Grapple')
+})
 
 it('switches Phase Cutlass damage and powered traits without altering its grade or hand requirements', () => {
   const analog = weaponAttack(c, [phase], weapon)
