@@ -8903,6 +8903,7 @@ function selectedShieldCantrip(c: Character, entries: ContentEntry[]) {
 }
 
 function selectedTailwind(c: Character, entries: ContentEntry[]) {
+  if (!isWitchwarper(c) && c.className !== 'Druid') return false
   const tailwind = entries.filter(entry => entry.kind === 'spell' && entry.name === 'Tailwind' && !entry.deleted
     && entry.systems.some(system => c.systems.includes(system)))
   if (!tailwind.length) return false
@@ -8920,15 +8921,31 @@ function selectedTailwind(c: Character, entries: ContentEntry[]) {
   })
 }
 
+const spellIdCache = new WeakMap<ContentEntry[], Map<string, ContentEntry[]>>()
+function spellsById(entries: ContentEntry[], id: string) {
+  let index = spellIdCache.get(entries)
+  if (!index) {
+    index = new Map()
+    for (const entry of entries) {
+      if (entry.kind !== 'spell' || entry.deleted) continue
+      const matches = index.get(entry.id)
+      if (matches) matches.push(entry)
+      else index.set(entry.id, [entry])
+    }
+    spellIdCache.set(entries, index)
+  }
+  return index.get(id) ?? []
+}
+
 export function knowsSpell(c: Character, entries: ContentEntry[], name: string) {
+  if (c.spells?.some(spell => spell.name === name)) return true
   const warrior = c.className === 'Champion' ? activeFeatsNamed(c, 'Divine Warrior')[0]
     : c.className === 'Ranger' ? activeFeatsNamed(c, 'Primal Warrior')[0] : undefined
   const fixedWarriorSpell = warrior && classExtraSlots(c).some(slot => slot.rank === 0 && slot.spell === name)
   const classSlotSpell = selectedClassSpellSlots(c).some(({ value }) =>
-    value === name || entries.some(entry => entry.kind === 'spell' && !entry.deleted
-      && entry.id === value && entry.name === name && entry.systems.some(system => c.systems.includes(system))))
-  return !!(c.spells?.some((spell) => spell.name === name)
-    || classSlotSpell
+    value === name || spellsById(entries, value).some(entry => entry.name === name
+      && entry.systems.some(system => c.systems.includes(system))))
+  return !!(classSlotSpell
     || fixedWarriorSpell
     || name === 'Shield' && selectedShieldCantrip(c, entries)
     || name === 'Tailwind' && selectedTailwind(c, entries)
@@ -8941,8 +8958,7 @@ export function knowsSpell(c: Character, entries: ContentEntry[], name: string) 
 
 export function knownSpellNames(c: Character, entries: ContentEntry[]) {
   const selected = selectedClassSpellSlots(c).map(({ value }) =>
-    entries.find(entry => entry.kind === 'spell' && !entry.deleted && entry.id === value
-      && entry.systems.some(system => c.systems.includes(system)))?.name ?? value)
+    spellsById(entries, value).find(entry => entry.systems.some(system => c.systems.includes(system)))?.name ?? value)
   const warrior = c.className === 'Champion' ? activeFeatsNamed(c, 'Divine Warrior')[0]
     : c.className === 'Ranger' ? activeFeatsNamed(c, 'Primal Warrior')[0] : undefined
   const names = [

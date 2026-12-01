@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Children, isValidElement, type ReactNode } from 'react'
 import { expect, it, vi } from 'vitest'
-import { classSpellcasting, classSpellSlots, druidSpellList, speed } from './builder'
+import { classSpellcasting, classSpellSlots, druidSpellList, knownSpellNames, knowsSpell, speed } from './builder'
 import { SelectedSlotSpell, SpellsSection, SpellsSummary } from './SpellsSection'
 import type { Character, ContentEntry } from './types'
 
@@ -29,6 +29,24 @@ it('opens Tailwind options and applies its bonus when prepared directly from the
   expect(markup).toContain('aria-label="Tailwind active"')
   expect(speed(c, [tailwind])).toBe(35)
   expect(speed({ ...c, spellcasting: { ...c.spellcasting!, prepared: { '1:9': tailwind.id } } }, [tailwind])).toBe(25)
+})
+
+it('resolves selected spell IDs against the current catalog and game system', () => {
+  const c: Character = { ...base, spellcasting: { ability: 'wis', tradition: 'Primal', rank: 1, slots: {},
+    prepared: { '0:0': 'shared' } } }
+  const pf = { ...spell('Primal Spell', 0), id: 'shared' }
+  const sf = { ...spell('Starfinder Spell', 0), id: 'shared', systems: ['sf2e' as const] }
+  const deleted = { ...spell('Deleted Spell', 0), id: 'shared', deleted: true }
+  const catalog = [deleted, sf, pf]
+  expect(knowsSpell(c, catalog, 'Primal Spell')).toBe(true)
+  expect(knowsSpell(c, catalog, 'Starfinder Spell')).toBe(false)
+  expect(knowsSpell(c, catalog, 'Deleted Spell')).toBe(false)
+  expect(knownSpellNames(c, catalog)).toContain('primal spell')
+  expect(knowsSpell({ ...c, systems: ['sf2e'] }, catalog, 'Starfinder Spell')).toBe(true)
+  const renamed = [{ ...pf, name: 'Updated Spell' }]
+  expect(knowsSpell(c, renamed, 'Updated Spell')).toBe(true)
+  expect(knowsSpell(c, renamed, 'Primal Spell')).toBe(false)
+  expect(knownSpellNames(c, renamed)).toContain('updated spell')
 })
 
 it('shows selected and available spell slots until all are filled', () => {
