@@ -2033,7 +2033,6 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               {c.animalStrengthWeapons?.[w.id] && !strengthSource
                 && <small role="status">Saved Animal Strength weapon unavailable; normal unarmed runes apply. Choose another carried weapon.</small>}
             </>}
-            {enhanced.runes.includes('Shockwave') && <small>Shockwave splash does not harm you.</small>}
             {haft && <>
               {canBeLivingWeapon(c, entries, haft) && <label>
                 <input type="checkbox" aria-label={`Living Weapon: inherited from ${haft.name}`}

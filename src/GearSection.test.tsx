@@ -3345,7 +3345,7 @@ it.each(['Crushing', 'Crushing (Greater)', 'Greater Crushing'])('shows %s critic
     const severity = rune === 'Crushing' ? 1 : 2
     expect(withoutDamageRollMarkup(markup)).toContain(`Damage ${dice}d12+${dice} Bludgeoning (Target) + 1d6 Force (Target) + ${dice} Bludgeoning (Splash)`)
     expect(markup).toContain(`Critical hit: clumsy ${severity} and enfeebled ${severity} until the end of your next turn.`)
-    expect(markup).toContain('Shockwave splash does not harm you.')
+    expect(markup).not.toContain('Shockwave splash does not harm you.')
     expect(markup).toContain(`aria-label="Remove ${rune} rune"`)
     expect(markup).toContain('aria-label="Remove Shockwave rune"')
     expect(/<summary>(.*?)<\/summary>/.exec(markup)?.[1]).not.toMatch(/Crushing|Shockwave/)
