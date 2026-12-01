@@ -294,6 +294,44 @@ it('shows Slashing Gust targets according to available hands', async () => {
   } finally { await act(async () => root.unmount()); vi.unstubAllGlobals() }
 })
 
+it('allows Bloodragers to learn a spell at multiple ranks', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const spell: ContentEntry = { id: 'murder-of-crows', name: 'Murder of Crows', systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 2, traits: ['Attack'], description: '', data: { tradition: 'Primal', actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+  const otherSpell: ContentEntry = { ...spell, id: 'other-spell', name: 'Other Spell' }
+  const nativeSpell: ContentEntry = { ...spell, id: 'rank-eight-spell', name: 'Rank Eight Spell', level: 8 }
+  const initial: Character = { id: 'barbarian', name: 'Bloodrager', className: 'Barbarian', subclass: 'Bloodrager',
+    systems: ['pf2e'], level: 20,
+    abilities: { str: 18, dex: 10, con: 10, int: 10, wis: 10, cha: 18 },
+    feats: [{ name: 'Bloodrager Dedication', type: 'Class Feat', level: 2, choice: 'Primal' },
+      { name: 'Rising Blood Magic', type: 'Class Feat', level: 4 },
+      { name: 'Surging Blood Magic', type: 'Class Feat', level: 12 },
+      { name: 'Exultant Blood Magic', type: 'Class Feat', level: 18 }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    spellcasting: { ability: 'cha', tradition: 'Primal', rank: 3, slots: {}, prepared: { '2:0': spell.id } } }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  function Harness() {
+    const [character, setCharacter] = useState(initial)
+    return <SpellsSection c={character} entries={[spell, otherSpell, nativeSpell]} save={patch => setCharacter(previous => ({ ...previous, ...patch }))} />
+  }
+  try {
+    await act(async () => root.render(<Harness />))
+    const rank1 = container.querySelector<HTMLSelectElement>('select[aria-label="Spell Rank 1 slot 1"]')!
+    const rank8 = container.querySelector<HTMLSelectElement>('select[aria-label="Spell Rank 8 slot 1"]')!
+    expect([...rank1.options].some(option => option.value === spell.id)).toBe(false)
+    expect([...rank8.options].find(option => option.value === spell.id)?.textContent).toContain('+6 Murder of Crows')
+    expect([...rank8.options].some(option => option.value === otherSpell.id)).toBe(false)
+    expect([...rank8.options].some(option => option.value === nativeSpell.id)).toBe(true)
+    await act(async () => { rank8.value = spell.id; rank8.dispatchEvent(new Event('change', { bubbles: true })) })
+    const rolls = [...container.querySelectorAll<HTMLButtonElement>('[aria-label="Roll Murder of Crows: Damage"]')]
+    expect(rolls.map(button => button.textContent)).toEqual(expect.arrayContaining(['6d4 Piercing', '24d4 Piercing']))
+    const saved = { ...initial, spellcasting: { ...initial.spellcasting!, prepared: { '8:0': spell.id } } }
+    await act(async () => root.render(<SpellsSection c={saved} entries={[spell]} save={() => {}} />))
+    expect(container.querySelector<HTMLButtonElement>('[aria-label="Roll Murder of Crows: Damage"]')?.textContent).toBe('24d4 Piercing')
+  } finally { await act(async () => root.unmount()); vi.unstubAllGlobals() }
+})
+
 it('updates signature spell damage when the cast rank changes', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const spell: ContentEntry = { id: 'lightning-storm', name: 'Lightning Storm', systems: ['pf2e'], kind: 'spell',

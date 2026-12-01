@@ -2727,9 +2727,25 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
           ? entry.level : spell.rank
         return { ...spell, baseRank }
       })
+    const bloodragerKnownRanks = new Map<string, number>()
+    if (bloodrager) {
+      const repertoireRows = classRepertoireRows(c) ?? {}
+      for (const [key, value] of Object.entries(c.spellcasting?.prepared ?? {})) {
+        const match = /^(\d+):(\d+)$/.exec(key)
+        if (!match) continue
+        const rank = Number(match[1])
+        if (!rank || Number(match[2]) >= (repertoireRows[rank] ?? 0)) continue
+        const entry = spellIndex.byId.get(value) ?? spellIndex.byName.get(value)
+        const name = (entry?.name ?? value).toLowerCase()
+        bloodragerKnownRanks.set(name, Math.min(rank, bloodragerKnownRanks.get(name) ?? rank))
+      }
+    }
     return Array.from({ length: 11 }, (_, rank) => {
       const options = available
-      .filter(spell => rank === 0 ? spell.cantrip : !spell.cantrip && (bard ? spell.baseRank === rank : spell.rank <= rank))
+      .filter(spell => rank === 0 ? spell.cantrip : !spell.cantrip
+        && (bloodrager ? spell.baseRank === rank || spell.baseRank < rank
+          && (bloodragerKnownRanks.get(spell.name.toLowerCase()) ?? Infinity) <= rank
+          : bard ? spell.baseRank === rank : spell.rank <= rank))
       .filter(spell => {
         const entry = spell.entryId ? spellIndex.byId.get(spell.entryId) : spellIndex.byName.get(spell.name)
         const traditions = String(entry?.data.tradition ?? '').toLowerCase().split(/,\s*/)
