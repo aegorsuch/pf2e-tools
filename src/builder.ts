@@ -8870,8 +8870,7 @@ function selectedShieldCantrip(c: Character, entries: ContentEntry[]) {
   if (!slots || !(slots[0] > 0)) return false
   const saved = c.className === 'Witchwarper' ? c.spellcasting?.repertoire : c.spellcasting?.prepared
   if (!saved) return false
-  const shield = entries.filter(entry => entry.kind === 'spell' && entry.name === 'Shield' && !entry.deleted
-    && entry.systems.some(system => c.systems.includes(system))
+  const shield = spellsByName(entries, 'Shield').filter(entry => entry.systems.some(system => c.systems.includes(system))
     && entry.traits.some(trait => trait.toLowerCase() === 'cantrip'))
   if (!shield.length || !Object.values(saved).some(value => value === 'Shield' || shield.some(entry => entry.id === value))) return false
   const extraCantrip = familiarSpellBenefits(c, entries, slots).cantrip
@@ -8904,8 +8903,7 @@ function selectedShieldCantrip(c: Character, entries: ContentEntry[]) {
 
 function selectedTailwind(c: Character, entries: ContentEntry[]) {
   if (!isWitchwarper(c) && c.className !== 'Druid') return false
-  const tailwind = entries.filter(entry => entry.kind === 'spell' && entry.name === 'Tailwind' && !entry.deleted
-    && entry.systems.some(system => c.systems.includes(system)))
+  const tailwind = spellsByName(entries, 'Tailwind').filter(entry => entry.systems.some(system => c.systems.includes(system)))
   if (!tailwind.length) return false
   if (isWitchwarper(c)) return witchwarperRepertoireSlots(c).some(slot => slot.rank > 0
     && witchwarperSpellOptions(c, tailwind, slot.rank).some(entry => entry.id === slot.value || entry.name === slot.value || entry.name === slot.granted))
@@ -8921,21 +8919,25 @@ function selectedTailwind(c: Character, entries: ContentEntry[]) {
   })
 }
 
-const spellIdCache = new WeakMap<ContentEntry[], Map<string, ContentEntry[]>>()
-function spellsById(entries: ContentEntry[], id: string) {
-  let index = spellIdCache.get(entries)
+const spellIndexCache = new WeakMap<ContentEntry[], { byId: Map<string, ContentEntry[]>; byName: Map<string, ContentEntry[]> }>()
+function spellIndex(entries: ContentEntry[]) {
+  let index = spellIndexCache.get(entries)
   if (!index) {
-    index = new Map()
+    index = { byId: new Map(), byName: new Map() }
     for (const entry of entries) {
       if (entry.kind !== 'spell' || entry.deleted) continue
-      const matches = index.get(entry.id)
-      if (matches) matches.push(entry)
-      else index.set(entry.id, [entry])
+      for (const [map, key] of [[index.byId, entry.id], [index.byName, entry.name]] as const) {
+        const matches = map.get(key)
+        if (matches) matches.push(entry)
+        else map.set(key, [entry])
+      }
     }
-    spellIdCache.set(entries, index)
+    spellIndexCache.set(entries, index)
   }
-  return index.get(id) ?? []
+  return index
 }
+const spellsById = (entries: ContentEntry[], id: string) => spellIndex(entries).byId.get(id) ?? []
+const spellsByName = (entries: ContentEntry[], name: string) => spellIndex(entries).byName.get(name) ?? []
 
 export function knowsSpell(c: Character, entries: ContentEntry[], name: string) {
   if (c.spells?.some(spell => spell.name === name)) return true

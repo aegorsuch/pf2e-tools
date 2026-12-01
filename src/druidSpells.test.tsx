@@ -49,6 +49,20 @@ it('resolves selected spell IDs against the current catalog and game system', ()
   expect(knownSpellNames(c, renamed)).toContain('updated spell')
 })
 
+it('resolves familiar Shield from an eligible, non-deleted catalog entry', () => {
+  const shield = { ...spell('Shield', 0, 'Primal', ['Cantrip']), id: 'shield-spell' }
+  const connection: ContentEntry = { ...spell('Cantrip Connection'), kind: 'familiar',
+    data: { ability_type: 'Master' } }
+  const c: Character = { ...base, feats: [taken('Familiar', 1)], familiar: { abilities: ['Cantrip Connection'] },
+    spellcasting: { ability: 'wis', tradition: 'Primal', rank: 1, slots: {},
+      prepared: { 'familiar-cantrip-connection': shield.id } } }
+  const catalog = [{ ...shield, deleted: true }, { ...shield, systems: ['sf2e' as const] }, shield, connection]
+  expect(knowsSpell(c, catalog, 'Shield')).toBe(true)
+  expect(knownSpellNames(c, catalog)).toContain('shield')
+  expect(knowsSpell(c, catalog.slice(0, 2).concat(connection), 'Shield')).toBe(false)
+  expect(knowsSpell({ ...c, familiar: { abilities: [] } }, catalog, 'Shield')).toBe(false)
+})
+
 it('shows selected and available spell slots until all are filled', () => {
   const summary = (c: Character) => renderToStaticMarkup(<SpellsSummary c={c} entries={[]} />)
   expect(summary(base)).toContain('0/7 spells')
