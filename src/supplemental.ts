@@ -458,13 +458,15 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
     && entry.name === 'Poison Resistance' && entry.level === 2 && entry.traits.includes('Druid'))
   const simplicity = entries.find((entry) => entry.kind === 'feat' && entry.source === 'official' && !entry.deleted
     && entry.name === 'Deadly Simplicity' && entry.traits.includes('Cleric'))
-  const rangerCopies = ['Effortless Concentration', 'Forgotten Presence', 'Timeless Nature'].flatMap(name => {
+  const rangerCopies = ['Effortless Concentration', 'Forgotten Presence', 'Timeless Nature', 'Primal Howl'].flatMap(name => {
     const original = entries.find(entry => entry.kind === 'feat' && entry.source === 'official' && !entry.deleted
       && entry.name === name && entry.traits.includes('Druid'))
     if (!original) return []
     return [{ ...original, id: `homebrew:ranger-${name.toLowerCase().replaceAll(' ', '-')}`, source: 'homebrew' as const,
       traits: [...original.traits.filter(trait => !['Druid', 'Bard', 'Necromancer', 'Sorcerer', 'Summoner', 'Witch', 'Wizard'].includes(trait)), 'Ranger'],
-      data: { ...Object.fromEntries(Object.entries(original.data).filter(([key]) => !['archetype', 'archetype_levels'].includes(key))), class: 'Ranger' },
+      description: name === 'Primal Howl' ? original.description.replaceAll('Incredible Companion (Druid)', 'Incredible Companion (Ranger)') : original.description,
+      data: { ...Object.fromEntries(Object.entries(original.data).filter(([key]) => !['archetype', 'archetype_levels'].includes(key))), class: 'Ranger',
+        ...(name === 'Primal Howl' ? { prerequisite: 'Incredible Companion (Ranger)' } : {}) },
       updatedAt: 1 }]
   })
   const strongArm = entries.find(entry => entry.kind === 'feat' && entry.source === 'official' && !entry.deleted

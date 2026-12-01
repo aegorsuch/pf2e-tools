@@ -12,7 +12,9 @@ import { mapAonHits } from './aon'
 import { sfSpecificWeapons } from './sfSpecificWeapons'
 import { spellResolution } from './spellDefense'
 import { groupHomebrew } from './HomebrewList'
+import { companionStats } from './companions'
 import sf2eSnapshot from '../public/data/aon-sf2e.json?raw'
+import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 
 it('retires Cold Iron Tusks without touching other feats, weapons or character choices', () => {
   const c: Character = { ...base, entryIds: ['homebrew:cold-iron-tusks', 'other'],
@@ -615,6 +617,29 @@ it('provides ranger copies of the druid feats without changing their rules', () 
   expect(eligibleFeats([...originals, ...copies], { ...base, level: 13 }, slot(12)).map(feat => feat.name)).not.toContain('Timeless Nature')
   expect(eligibleFeats([...originals, ...copies], { ...base, level: 14 }, slot(14)).find(feat => feat.name === 'Timeless Nature')?.id)
     .toBe('homebrew:ranger-timeless-nature')
+})
+
+it('offers Primal Howl to Rangers with Incredible Companion at level 10', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const originals = mapAonHits(hits.filter(hit => ['Primal Howl', 'Incredible Companion (Ranger)']
+    .includes(String(hit._source?.name))), 'pf2e')
+  const copy = homebrewCharacterOptions(originals).find(entry => entry.id === 'homebrew:ranger-primal-howl')!
+  const original = originals.find(entry => entry.name === 'Primal Howl')!
+  const entries = [...originals, copy]
+  const c: Character = { ...base, level: 12, feats: [{ name: 'Incredible Companion (Ranger)', type: 'Class Feat', level: 10, slot: 'class:10:0' }] }
+  const slot = { key: 'class:12:0', category: 'class' as const, level: 12 }
+  expect(copy).toMatchObject({ name: original.name, level: 10, source: 'homebrew', traits: ['Ranger'],
+    data: { prerequisite: 'Incredible Companion (Ranger)' } })
+  expect(copy.description).toContain('1d6 sonic damage for every 2 levels')
+  expect(eligibleFeats(entries, c, slot)).toContain(copy)
+  expect(eligibleFeats(entries, { ...c, feats: [] }, slot)).not.toContain(copy)
+  expect(eligibleFeats(entries, { ...c, className: 'Fighter' }, slot)).not.toContain(copy)
+  expect(eligibleFeats(entries, c, { ...slot, key: 'class:8:0', level: 8 })).not.toContain(copy)
+  const cat: ContentEntry = { ...HAFT_STRIKER_WEAPON, id: 'cat', kind: 'companion', name: 'Cat',
+    traits: ['Animal'], data: { size: 'Small', hp: 6 } }
+  const chosen: Character = { ...c, companions: [{ id: 'cat', type: 'Cat', name: '' }],
+    feats: [...c.feats, { name: copy.name, sourceId: copy.id, type: 'Class Feat', level: 10, slot: slot.key }] }
+  expect(companionStats(chosen, [...entries, cat], 'Cat')?.primalHowl).toBe('6d6')
 })
 
 it('provides Divine homebrew copies of Ignition and Tailwind without changing official spells', () => {
