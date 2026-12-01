@@ -2509,9 +2509,20 @@ it('adds Hammer Multipistol as a custom copy of both Mace Multipistol forms', ()
   expect(copies).toHaveLength(2)
   expect(copies.map(entry => combinationName(entries, entry.name))).toEqual(['Hammer Multipistol', 'Hammer Multipistol'])
   expect(copies[0]).toMatchObject({ source: 'homebrew' })
-  expect(copies.every(copy => copy.description.includes('reinforced hammer head') && !/copy of/i.test(copy.description))).toBe(true)
+  expect(copies.map(copy => copy.description)).toEqual([melee.description, ranged.description])
   expect(weaponEntry(entries, copies[0].name)?.data).toEqual(melee.data)
   expect(combinationForms(entries, copies[0].name)).toHaveLength(2)
+  const c: Character = { ...base, level: 20 }
+  for (const form of ['Melee', 'Ranged'] as const) {
+    const mace: OwnedWeapon = { id: 'mace', name: melee.name, potency: 0, striking: 0, runes: [], combinationForm: form }
+    const hammer = { ...mace, id: 'hammer', name: copies[0].name }
+    expect(effectiveWeapon(c, entries, hammer)).toMatchObject({
+      material: effectiveWeapon(c, entries, mace).material, runes: effectiveWeapon(c, entries, mace).runes,
+    })
+    expect(weaponAttack(c, entries, hammer)).toMatchObject({
+      damage: weaponAttack(c, entries, mace).damage, traits: weaponAttack(c, entries, mace).traits,
+    })
+  }
 })
 
 it.each([false, true])('shows Alloyed Attacks as a locked material without renaming unarmed attacks (offense: %s)', displayOnly => {

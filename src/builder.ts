@@ -9620,7 +9620,8 @@ function hammerMultipistolEntries(entries: ContentEntry[]) {
     id: `homebrew:hammer-multipistol-${entry.name.endsWith('(Melee)') ? 'melee' : 'ranged'}`,
     source: 'homebrew' as const,
     name: entry.name.replace(/^Mace Multipistol/, 'Hammer Multipistol'),
-    description: 'A reinforced hammer head is built into this multipistol, letting its wielder switch between crushing melee blows and close-range gunfire.',
+    description: entry.description.replace(/mace multipistol/gi, match =>
+      /^[A-Z]/.test(match) ? 'Hammer Multipistol' : 'hammer multipistol'),
     data: { ...entry.data },
   }))
 }
@@ -10582,7 +10583,7 @@ export function explosiveDogslicerRunes(c: Character, weapon: OwnedWeapon) {
 
 export function combinationWeaponScaling(c: Character, weapon: OwnedWeapon) {
   return c.systems.includes('pf2e') && getSettings().combinationWeaponScaling
-    && /^(?:Mace Multipistol|Hammer Gun)(?: \((?:Melee|Ranged)\))?$/i.test(weapon.name)
+    && /^(?:Mace Multipistol|Hammer Multipistol|Hammer Gun)(?: \((?:Melee|Ranged)\))?$/i.test(weapon.name)
 }
 
 export function combinationWeaponRunes(c: Character, weapon: OwnedWeapon, entries: ContentEntry[]) {
