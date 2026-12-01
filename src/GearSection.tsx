@@ -5,7 +5,7 @@ import {
   activeFeatsNamed, alloyedAttackMaterial, animalStrengthSource, animalStrengthRuneSources, armorProficiencyRank, augmentationLimitUsed, augmentationExemption, augmentationLimit, baseItems, canInstallAugmentation, hasAnimalStrength, hasDailyAugmentationActivation, armorDisplayName, armorEntry, armorGauntlet, automaticHardlightGrade, automaticWeaponFundamentals, isSolarianCrystalWeapon, solarianCoreCrystals, blessedArmamentRune, bulkLimits, canAttachWeapon, canBeLivingWeapon, canBeVerdantWeapon, canBeWeaponInnovation, combinationForms, combinationName, effectiveHandwraps, effectiveWeapon, equippedShield, hardpointWeaponEligible, totalHandCapacity, usesWeaponUpgrades, weaponCanUseTwoHands, weaponEquipped, weaponHeld, weaponHands, ownedShields, shieldChange, hasAutomaticWeaponFundamentals, haftStrikerSource, haftStrikerWeapons, handwrapRuneOptions, isBucklerShield, isGrantedDwarfClanWeapon, isWoodArmor, livingWeaponEnhancements, livingWeaponRunes, PLAYING_CARD_WEAPONS, proficiencyBonus, RANKS, SHIELD_RUNES, shieldAcBonus, shieldMaterial, shieldMaterialOptions, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldStats, speedBonuses, type SectionProps,
 } from './builder'
 import { newId } from './db'
-import { hasPersonalUpgradeSlot, armorUpgradeEntries, armorUpgradeEntry, automaticArmorUpgradeUsesSlot, automaticAxeRunes, automaticAxeScaling, blessedShieldBenefit, canEquipShield, canRaiseShield, championBlessings, clanPistolRunes, earthbreakerRunes, explosiveDogslicerRunes, energyShieldingVariantId, equippedHands, equippedOtherShield, forceFieldStats, hasInvestedTrait, investedArmor, investedHandwraps, isEnergyShieldingUpgrade, isFavoredWeapon, isKlarShield, myrmidonPhaseShield, scaleOfIgroonWeaponRunes, shieldAllowsAttachments, shieldAllowsUpgrades, shieldAttachmentOptions, shieldAttachmentSource, shieldBraceEligible, shieldEquipChange, weaponEntry } from './builder'
+import { hasPersonalUpgradeSlot, armorUpgradeEntries, armorUpgradeEntry, automaticArmorUpgradeUsesSlot, automaticAxeRunes, automaticAxeScaling, blessedShieldBenefit, canEquipShield, canRaiseShield, championBlessings, clanPistolRunes, earthbreakerRunes, explosiveDogslicerRunes, energyShieldingVariantId, equippedHands, equippedOtherShield, forceFieldStats, hasInvestedTrait, investedArmor, investedHandwraps, isEnergyShieldingUpgrade, isFavoredWeapon, isKlarShield, myrmidonPhaseShield, orcKnuckleDaggerRunes, scaleOfIgroonWeaponRunes, shieldAllowsAttachments, shieldAllowsUpgrades, shieldAttachmentOptions, shieldAttachmentSource, shieldBraceEligible, shieldEquipChange, weaponEntry } from './builder'
 import { confirmRemoval } from './confirmRemoval'
 import { isAncestralEmbrace, isBastionNamedArmor, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isIncendiaryArmor, isLibraryRobes, isMountainArmor, isScaleOfIgroonShield, scaledNamedArmorDescription, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS } from './namedArmor'
 import { SourceNote } from './Info'
@@ -1549,7 +1549,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
         const axeGranted = automaticAxeRunes(c, w).map(rune =>
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
-        const grantedWeaponRunes = [...scaleRunes, ...clanRunes, ...dogslicerRunes, ...earthbreakerGranted, ...axeGranted]
+        const grantedWeaponRunes = [...scaleRunes, ...clanRunes, ...dogslicerRunes, ...earthbreakerGranted, ...axeGranted, ...orcKnuckleDaggerRunes(c, w)]
         const sourceWeapon = w.attachedTo ? weapons.find(weapon => weapon.id === w.attachedTo) : undefined
         const attachmentSource = shieldSource ?? sourceWeapon
         const attachmentName = shieldSource ? specificMagicItemName(shieldEntry(entries, shieldSource.name), shieldSource.name, true)
@@ -2039,6 +2039,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               {grantedClanWeapon ? (enhanced.material ?? 'Orichalcum') === 'Orichalcum' ? null : <div className="gear-runes"><span>Material</span>
                 <Material name={enhanced.material ?? 'Orichalcum'} entries={entries} equipment="Weapon" source="Granted Dwarf clan weapon" />
               </div>               : enhanced.material ? enhanced.material === 'Orichalcum' && (livingWeapon || plate || innovation || giantWeapon
+                || materialGranted && /^orc knuckle dagger$/i.test(w.name)
                 || w.verdantWeapon && canUseVerdantWeapon
                 || builtIn?.material === enhanced.material) ? null : <div className="gear-runes"><span>Material{pristineSource && pristineNote
                 && <SourceNote source={pristineSource} note={pristineNote} />}</span>

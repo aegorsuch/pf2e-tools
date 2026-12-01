@@ -799,7 +799,9 @@ export function FeatChoice({ c, entries, save, index }: SectionProps & { index: 
   }
   const selected = new Set(c.feats.flatMap((f, i) => i !== index && hasWardenChoice(f) && f.choice ? [f.choice] : []))
   const available = wardenSpellOptions(feat, entries)
-  const options = available.filter((spell) => !selected.has(spell.name) || spell.name === feat.choice)
+  const allowed = featChoiceOptions(feat.name, c, entries, feat.slot ?? '', index)
+  const options = available.filter((spell) => spell.name === feat.choice
+    || !selected.has(spell.name) && (!allowed || allowed.includes(spell.name)))
   return (
     <span className="feat-choice">
       <SearchableSelect aria-label={`${feat.name} warden spell`} value={feat.choice ?? ''}

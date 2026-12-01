@@ -131,6 +131,51 @@ it('restricts Beastmaster Warden variants and removes legacy Heal Animal without
   } finally { updateSettings({ disableBeastmasterWardenSpells: previous }) }
 })
 
+it('requires independent magic for Beastmaster companion spells without discarding saved choices', () => {
+  const previous = getSettings()
+  try {
+    updateSettings({ beastmasterMagicRequiresSpellcasting: true, disableBeastmasterWardenSpells: true })
+    const dedication: ContentEntry = { ...spell('Beastmaster Dedication', 'Initiate'), kind: 'feat', level: 2,
+      traits: ['Archetype', 'Dedication'], data: { archetype: 'Beastmaster' } }
+    const initiate: ContentEntry = { ...dedication, id: 'initiate', name: 'Initiate Warden', level: 1,
+      traits: ['Ranger'], data: { archetype: 'Beastmaster', archetype_levels: 'Beastmaster: 4', repeatable: true } }
+    const magic = ["Beastmaster's Trance", 'Spirit of the Beast', 'Persistent Spirit of the Beast', 'Spirit of the Alpha']
+      .map((name, index): ContentEntry => ({ ...dedication, id: `magic-${index}`, name, level: 4,
+        traits: ['Archetype'], data: { archetype: 'Beastmaster' } }))
+    const mundane: ContentEntry = { ...dedication, id: 'mundane', name: 'Companion Maneuver', level: 4,
+      traits: ['Archetype'], data: { archetype: 'Beastmaster' } }
+    const catalog = [dedication, initiate, mundane, ...magic, ...entries, spell('Magic Hide', 'Initiate')]
+    const commander: Character = { ...base, className: 'Commander', level: 20,
+      feats: [{ name: dedication.name, type: 'Dedication Feat', level: 2, slot: 'archetype:2:0' }] }
+    const slot = { key: 'archetype:20:0', category: 'archetype' as const, level: 20 }
+    for (const includeUnmetPrerequisites of [false, true]) {
+      const offered = eligibleFeats(catalog, commander, slot, { includeUnmetPrerequisites })
+      expect(offered).toContain(mundane)
+      expect(offered).not.toContain(initiate)
+      for (const feat of magic) expect(offered).not.toContain(feat)
+    }
+    expect(featChoiceOptions(initiate.name, commander, catalog, slot.key)).toEqual([])
+    const saved = { ...commander, feats: [...commander.feats,
+      { name: 'Initiate Warden', choice: 'Magic Hide', type: 'Archetype Feat', level: 4, slot: 'archetype:4:0' },
+      { name: 'Spirit of the Beast', type: 'Archetype Feat', level: 6, slot: 'archetype:6:0' }] }
+    expect(eligibleFeats(catalog, saved, slot, { includeUnmetPrerequisites: true })).not.toContain(magic[0])
+    expect(saved.feats[1].choice).toBe('Magic Hide')
+    const caster = { ...commander, className: 'Champion' }
+    expect(featChoiceOptions(initiate.name, caster, catalog, slot.key)).toEqual(['Heal Companion', 'Magic Hide'])
+    expect(eligibleFeats(catalog, caster, slot, { includeUnmetPrerequisites: true })).toContain(magic[0])
+    const innate = { ...commander, spells: [{ name: 'Light', rank: 0, cantrip: true }] }
+    expect(featChoiceOptions(initiate.name, innate, catalog, slot.key)).toEqual(['Heal Companion', 'Magic Hide'])
+    const ranger = { ...commander, className: 'Ranger', feats: [...commander.feats,
+      { name: 'Initiate Warden', choice: 'Heal Companion', type: 'Class Feat', level: 2, slot: 'class:2:0' }] }
+    expect(featChoiceOptions(initiate.name, ranger, catalog, slot.key)).toContain('Magic Hide')
+    updateSettings({ disableBeastmasterWardenSpells: false })
+    expect(featChoiceOptions(initiate.name, commander, catalog, slot.key)).toEqual(['Gravity Weapon'])
+    updateSettings({ beastmasterMagicRequiresSpellcasting: false })
+    expect(featChoiceOptions(initiate.name, commander, catalog, slot.key)).toEqual(['Gravity Weapon', 'Heal Companion', 'Magic Hide'])
+    expect(eligibleFeats(catalog, commander, slot, { includeUnmetPrerequisites: true })).toContain(magic[0])
+  } finally { updateSettings(previous) }
+})
+
 it('exhausts only allowed Beastmaster Warden choices without consuming them for empty Ranger class slots', () => {
   const previous = getSettings().disableBeastmasterWardenSpells
   const catalog = [...entries, spell('Magic Hide', 'Initiate')]

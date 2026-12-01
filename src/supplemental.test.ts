@@ -1085,10 +1085,10 @@ it('uses Tusks instead of the legacy Tusks-granted Jaws while preserving unrelat
   const otherJaws: ContentEntry = { ...legacyJaws, id: 'other-jaws', data: { ...legacyJaws.data, granted_by_feat: 'Bite' } }
   const c: Character = { ...base, ancestry: 'Orc', feats: [{ name: 'Tusks', type: 'Ancestry Feat', level: 1 }] }
   const saved = { id: legacyJaws.id, name: legacyJaws.name, potency: 0, striking: 0, runes: [] }
-  expect(ownedWeapons(c, [legacyJaws]).map(weapon => weapon.name)).toEqual(['Tusks'])
-  expect(ownedWeapons({ ...c, weapons: [saved] }, [legacyJaws]).map(weapon => weapon.name)).toEqual(['Tusks'])
+  expect(ownedWeapons(c, [legacyJaws]).map(weapon => weapon.name)).toEqual(['Orc Knuckle Dagger', 'Tusks'])
+  expect(ownedWeapons({ ...c, weapons: [saved] }, [legacyJaws]).map(weapon => weapon.name)).toEqual(['Orc Knuckle Dagger', 'Tusks'])
   expect(ownedWeapons({ ...c, feats: [...c.feats, { name: 'Bite', type: 'Ancestry Feat', level: 1 }] },
-    [legacyJaws, otherJaws]).map(weapon => weapon.name)).toEqual(['Jaws', 'Tusks'])
+    [legacyJaws, otherJaws]).map(weapon => weapon.name)).toEqual(['Jaws', 'Orc Knuckle Dagger', 'Tusks'])
 })
 
 it.each(['Gauntlet', 'Spiked Gauntlet', 'Bladed Gauntlet', 'Clawed Gauntlet', 'Custom Gauntlets'])('hides covered fists for %s without hiding other natural attacks or losing saved fist configuration', (name) => {

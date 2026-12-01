@@ -682,17 +682,25 @@ it('toggles Entrench Melee from Statuses and summarizes it while active', () => 
   const entries = [armor, fighter]
   const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
   const markup = renderToStaticMarkup(<StatusesContent c={c} entries={entries} save={save} />)
-  expect(markup).toContain('aria-haspopup="dialog">Entrench Melee</button>')
+  expect(markup).toContain('aria-label="Entrench Melee active: Immortal Bastion Plate" aria-pressed="false"')
   expect(markup).toContain('a +2 circumstance bonus to AC against melee attacks until the start of your next turn')
   expect(markup).toContain('aria-label="Entrench Melee options"')
   expect(markup).toContain('aria-label="Single Action"')
   expect(markup).not.toContain('Entrench Melee: Immortal Bastion Plate')
-  findToggle(StatusesContent({ c, entries, save }), 'Entrench Melee active: Immortal Bastion Plate')!({ target: { checked: true } })
+  findButton(StatusesContent({ c, entries, save }), 'Entrench Melee active: Immortal Bastion Plate')!()
   expect(c.armors?.[0].entrenchMeleeActive).toBe(true)
+  expect(renderToStaticMarkup(<StatusesContent c={c} entries={entries} save={save} />))
+    .toContain('aria-label="Entrench Melee active: Immortal Bastion Plate" aria-pressed="true"')
+  findButton(StatusesContent({ c, entries, save }), 'Entrench Melee active: Immortal Bastion Plate')!()
+  expect(c.armors?.[0].entrenchMeleeActive).toBe(false)
+  findButton(StatusesContent({ c, entries, save }), 'Entrench Melee active: Immortal Bastion Plate')!()
   const summary = StatusesSummary({ c, entries, save })
   expect(renderToStaticMarkup(summary)).toContain('Entrench Melee')
   findButton(summary, 'Entrench Melee')!()
   expect(c.armors?.[0].entrenchMeleeActive).toBe(false)
+  const unworn = { ...c, armors: [{ ...c.armors![0], worn: false }] }
+  expect(renderToStaticMarkup(<StatusesContent c={unworn} entries={entries} save={save} />))
+    .toContain('aria-label="Entrench Melee active: Immortal Bastion Plate" aria-pressed="false" disabled=""')
 })
 
 it('toggles Parry with one control that includes its AC bonus', () => {

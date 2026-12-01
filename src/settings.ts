@@ -10,6 +10,7 @@ export interface Settings {
   singleDistantTelepath: boolean
   disableAncientElfMultitalented: boolean
   disableBeastmasterWardenSpells: boolean
+  beastmasterMagicRequiresSpellcasting: boolean
   exclusiveCyborgHearts: boolean
   cyberbornTestSubjectFeat: boolean
   // House rule: skills a class (or druid order) grants also rank up for free as the level allows
@@ -100,6 +101,7 @@ export interface Settings {
   earthbreakerScaling: boolean
   necksplitterScaling: boolean
   butcheringAxeScaling: boolean
+  orcKnuckleDagger: boolean
   stabbingShotStance: boolean
   bucklerMeleeFinesse: boolean
   freeHandFinesse: boolean
@@ -126,7 +128,7 @@ const KEY = 'app-settings'
 const DEFAULTS: Settings = {
   remasteredArcaneTattoos: true,
   repeatableDeityDomain: true, repeatableAncestralCantrip: true, torchGoblinScaldingSpit: true, singleAdditionalArms: true, singleAugmentedBody: true, singleDistantTelepath: true,
-  disableAncientElfMultitalented: true, disableBeastmasterWardenSpells: true,
+  disableAncientElfMultitalented: true, disableBeastmasterWardenSpells: true, beastmasterMagicRequiresSpellcasting: true,
   exclusiveCyborgHearts: true, cyberbornTestSubjectFeat: true, autoClassSkills: false, orderExplorerSkills: true,
   autoLores: false, deityLore: true, ysokiAncestralLorePlaces: true, freeArchetype: true, ignoreArchetypeFeatMinimums: true, rangerSnarecrafter: false,
   bloodragerClassFeat: true, higherBloodRageBleed: true, warriorLegendClearTheWay: true, orcTattooedHistorian: true, shoantiUnifyingEmblem: true, historianEyeSlash: true, dwarfStalwartDefender: true,
@@ -144,7 +146,7 @@ const DEFAULTS: Settings = {
   presenceIntensifierDaily: true,
   testSubjectDatajackScaling: true,
   studentOfApotheosisStrengthWisdom: true, iconFreeBoosts: true, cultistFreeBoosts: true, singleTrainingFeats: true, inventorFirearmAccess: true,
-  inventorArmorGauntlets: true, gauntletHandwrapRunes: true, earthbreakerScaling: true, necksplitterScaling: true, butcheringAxeScaling: true, stabbingShotStance: true, bucklerMeleeFinesse: true, freeHandFinesse: true, staffAcrobatSpear: true,
+  inventorArmorGauntlets: true, gauntletHandwrapRunes: true, earthbreakerScaling: true, necksplitterScaling: true, butcheringAxeScaling: true, orcKnuckleDagger: true, stabbingShotStance: true, bucklerMeleeFinesse: true, freeHandFinesse: true, staffAcrobatSpear: true,
   staffAcrobatNoPrerequisites: true, whirlwindStanceNoPrerequisites: true, unarmedCountsAsWeapons: true,
   barbarianIgnoreAgile: true, barbarianWarJavelinAccess: true, warmaskScaling: true, automaticGear: true, cyborgTestSubject: true,
   singleAnimalCompanion: true, protectCompanionAll: true, familiarFastMovementAllSpeeds: true, aquaticPetFamiliar: true,

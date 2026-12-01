@@ -2120,6 +2120,22 @@ function normalizedRules(entry: ContentEntry) {
   return rules
 }
 
+const BEASTMASTER_MAGIC_FEATS = new Set(["Beastmaster's Trance", 'Spirit of the Beast',
+  'Persistent Spirit of the Beast', 'Spirit of the Alpha', 'Persistent Magic Hide'])
+const BEASTMASTER_MAGIC_SPELLS = new Set(['Beastmaster Trance', 'Spirit of the Beast', 'Heal Companion', 'Magic Hide'])
+
+function hasIndependentBeastmasterMagic(c: Character, entries: ContentEntry[], level: number) {
+  const character = { ...c, level, feats: c.feats.filter(feat => featTakenLevel(feat) <= level
+    && !(BEASTMASTER_MAGIC_FEATS.has(feat.name) && (feat.name !== 'Persistent Magic Hide' || feat.slot?.startsWith('archetype:')))
+    && !(hasWardenChoice(feat) && feat.slot?.startsWith('archetype:')
+      && feat.choice && BEASTMASTER_MAGIC_SPELLS.has(feat.choice))),
+    spells: c.spells?.filter(spell => !BEASTMASTER_MAGIC_SPELLS.has(spell.name)) }
+  return !!classSpellcasting(character, entries)?.traditions.length
+    || focusSpells(character, entries).points > 0
+    || grantedFeatSpells(character, entries).some(grant => grant.rule.kind === 'innate')
+    || !!character.spells?.length
+}
+
 export function eligibleFeats(entries: ContentEntry[], c: Character, slot: PlannedSlot,
   options: { includeUnmetPrerequisites?: boolean; name?: string; skillRankPrerequisitesOnly?: boolean } = {}): ContentEntry[] {
   const wanted: Partial<Record<FeatSlotCategory, string | undefined>> = {
@@ -2175,6 +2191,8 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
     ? investigatorSkillfulLessonSkills(c, entries, slot.level) : undefined
   const spellcastingDedications = slot.grantedBy === 'Eldritch Trickster' ? eldritchTricksterDedications(entries) : undefined
   const prerequisites = featSelectionPrerequisiteChecker(c, entries, slot)
+  let independentMagic: boolean | undefined
+  const hasIndependentMagic = () => independentMagic ??= hasIndependentBeastmasterMagic(c, entries, slot.level)
   let splendidAvailable: boolean | undefined
   const hasSplendidCompanion = () => splendidAvailable ??= (
     c.feats.some(feat => feat.name === 'Splendid Companion' && feat.slot !== slot.key
@@ -2235,6 +2253,13 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
       && !(getSettings().disableAncientElfMultitalented && ['Ancient Elf', 'Multitalented'].includes(e.name))
       && !(slot.category === 'archetype' && e.source === 'official' && e.name === 'Heal Animal'
         && archetypesOf(e).includes('Beastmaster'))
+      && !(getSettings().beastmasterMagicRequiresSpellcasting && slot.category === 'archetype'
+        && archetypesOf(e).includes('Beastmaster') && BEASTMASTER_MAGIC_FEATS.has(e.name)
+        && !hasIndependentMagic() && !c.feats.some(feat => feat.slot === slot.key && feat.name === e.name))
+      && !(getSettings().beastmasterMagicRequiresSpellcasting && slot.category === 'archetype'
+        && archetypesOf(e).includes('Beastmaster') && hasWardenChoice(e)
+        && !hasIndependentMagic() && !featChoiceOptions(e.name, c, entries, slot.key, undefined, 'archetype')?.length
+        && !c.feats.some(feat => feat.slot === slot.key && feat.name === e.name))
       && !(getSettings().disableBeastmasterWardenSpells && slot.category === 'archetype'
         && archetypesOf(e).includes('Beastmaster') && hasWardenChoice(e)
         && !wardenSpellOptions(e, entries, true).length)
@@ -3231,7 +3256,11 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
     const source = selectedFeatEntry(c, entries, name, selectedIndex === undefined ? undefined : c.feats[selectedIndex]?.sourceId)
     const beastmaster = (category ? category === 'archetype' : slotKey.startsWith('archetype:'))
       && archetypesOf(source).includes('Beastmaster')
-    return wardenSpellOptions({ name }, entries, beastmaster).map((spell) => spell.name).filter((choice) => !selected.has(choice))
+    const level = Number(slotKey.split(':')[1]) || c.level
+    const restricted = beastmaster && getSettings().beastmasterMagicRequiresSpellcasting
+      && !hasIndependentBeastmasterMagic(c, entries, level)
+    return wardenSpellOptions({ name }, entries, beastmaster).map((spell) => spell.name)
+      .filter((choice) => !selected.has(choice) && (!restricted || !BEASTMASTER_MAGIC_SPELLS.has(choice)))
   }
   if (['First World Magic', 'Ancestral Magic', 'Ancestral Cantrip', 'Divine Warrior', 'Primal Warrior'].includes(name)) return undefined
   if (name === 'Bone Magic') return boneMagicChoiceOptions(c, entries, { name, type: '', level: 1 })
@@ -7962,6 +7991,9 @@ export const armorClass = (c: Character, entries: ContentEntry[]) => armorClassB
 // Imported equipment shows up as configurable gear until the player edits it
 const DWARF_CLAN_PISTOL_ID = 'granted-weapon:dwarf:clan-pistol'
 const DWARF_CLAN_DAGGER_ID = 'granted-weapon:dwarf:clan-dagger'
+const ORC_KNUCKLE_DAGGER_ID = 'granted-weapon:orc:knuckle-dagger'
+const orcKnuckleDaggerAvailable = (c: Character) => getSettings().orcKnuckleDagger
+  && c.systems.includes('pf2e') && c.ancestry?.trim().toLowerCase() === 'orc'
 
 const iruxiAttackIds = new Set([IRUXI_CLAWS.id, IRUXI_FANGS.id, IRUXI_TAIL.id, AUTOMATON_CLAW.id, AUTOMATON_PINCER.id, ...FIRST_WORLD_ARMAMENTS.map(entry => entry.id), ENERGY_BLAST.id, SKYFIRE_WING.id, FIRE_TALON.id, SHADOW_GRASP.id, WIND_CRASH.id, VITALITY_BLAST.id, DEVOURING_TENTACLE.id, CROWN_FANGS.id, FOREST_VINES.id, TENGU_BITE.id, TENGU_DOGFANG_BITE.id])
 const fleshwarpAttackIds = new Set(FLESHWARP_LIVING_WEAPONS.map(entry => entry.id))
@@ -8793,6 +8825,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
   const activeSolarian = c.systems.includes('sf2e') && (solarian || dedication) && attunement !== 'Unattuned'
   const weapons = [...carriedWeapons(c, entries).filter(weapon => weapon.id !== OFFENSIVE_DEFENSE_WEAPON_ID
     && (weapon.id !== DWARF_CLAN_DAGGER_ID || c.systems.includes('pf2e') && c.ancestry?.trim().toLowerCase() === 'dwarf')
+    && (weapon.id !== ORC_KNUCKLE_DAGGER_ID || orcKnuckleDaggerAvailable(c))
     && weapon.attachedTo !== 'granted-shield:solarian'
     && !(weapon.attachedTo && c.shield?.id === weapon.attachedTo && !shieldAllowsAttachments(c.shield))
     && (!SOLARIAN_CRYSTAL_WEAPON_IDS.includes(weapon.id) || activeSolarian
@@ -8870,6 +8903,9 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
         ...(saved.capacityLoaded !== undefined ? { capacityLoaded: saved.capacityLoaded } : {}) }
     } else weapons.push(grant)
   }
+  if (orcKnuckleDaggerAvailable(c) && !weapons.some(weapon => weapon.id === ORC_KNUCKLE_DAGGER_ID))
+    weapons.push({ id: ORC_KNUCKLE_DAGGER_ID, name: 'Orc Knuckle Dagger',
+      potency: 0, striking: 0, runes: [], stowed: true })
   const ironFists = c.feats.some((feat) => /^Iron Fists?$/i.test(feat.name) && featTakenLevel(feat) <= c.level)
   const tusks = c.feats.some((feat) => /^Tusks(?: \(Orc\))?$/i.test(feat.name))
   const haftStriker = !!haftStrikerSource(c, entries)
@@ -9455,6 +9491,7 @@ export const isLockedWeapon = (c: Character, name: string, entries: ContentEntry
   || !!id && iruxiAttackIds.has(id)
   || !!id && fleshwarpAttackIds.has(id)
   || id === lashingLimb.id
+  || id === ORC_KNUCKLE_DAGGER_ID && orcKnuckleDaggerAvailable(c)
   || (id ? grantedWeaponIndex(entries).ids.has(id) : grantedWeaponIndex(entries).names.has(name))
   || cachedDwarfClanWeaponGrants(c, entries).some(weapon => weapon.name === name && (!id || weapon.id === id))
 export function weaponEntry(entries: ContentEntry[], name: string, id?: string) {
@@ -10551,6 +10588,13 @@ export function automaticAxeRunes(c: Character, weapon: OwnedWeapon) {
     .slice(0, maxPropertyRunes(potency, material))
 }
 
+export function orcKnuckleDaggerRunes(c: Character, weapon: OwnedWeapon) {
+  if (!c.systems.includes('pf2e') || !getSettings().orcKnuckleDagger
+    || !/^orc knuckle dagger$/i.test(weapon.name) || c.level < 9) return []
+  const potency = Math.max(weapon.potency, automaticWeaponFundamentals(c.level).potency)
+  return maxPropertyRunes(potency, c.level >= 18 ? 'Orichalcum' : weapon.material) > 0 ? ['Grievous'] : []
+}
+
 const weaponGradeCache = new WeakMap<ContentEntry[], Map<string, ContentEntry[]>>()
 export function weaponGradeFamily(entry?: ContentEntry) {
   const family = entry?.data.weapon_grade_family ?? entry?.data.url
@@ -10676,6 +10720,11 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
   }
   if (automaticAxeScaling(c, weapon)) {
     const granted = automaticAxeRunes(c, weapon)
+    const saved = weapon.runes.filter(rune => !granted.some(item => runeBaseName(item) === runeBaseName(rune)))
+    weapon = { ...weapon, material: c.level >= 18 ? 'Orichalcum' : weapon.material, runes: [...granted, ...saved] }
+  }
+  if (c.systems.includes('pf2e') && getSettings().orcKnuckleDagger && /^orc knuckle dagger$/i.test(weapon.name)) {
+    const granted = orcKnuckleDaggerRunes(c, weapon)
     const saved = weapon.runes.filter(rune => !granted.some(item => runeBaseName(item) === runeBaseName(rune)))
     weapon = { ...weapon, material: c.level >= 18 ? 'Orichalcum' : weapon.material, runes: [...granted, ...saved] }
   }

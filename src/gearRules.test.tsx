@@ -3807,6 +3807,33 @@ it('grants a locked Dwarf clan dagger and adds a pistol only with the Clan Pisto
   }
 })
 
+it('grants Orcs a scaling knuckle dagger and scales other owned copies', () => {
+  const previous = getSettings()
+  updateSettings({ orcKnuckleDagger: true })
+  try {
+    const dagger = content('weapon', 'Orc Knuckle Dagger',
+      { weapon_category: 'Martial', weapon_type: 'Melee', damage: '1d6 piercing', hands: 1 }, 0, ['Orc', 'Free-Hand'])
+    const orc: Character = { ...base, ancestry: 'Orc', level: 18 }
+    const granted = ownedWeapons(orc, [dagger]).find(weapon => weapon.id === 'granted-weapon:orc:knuckle-dagger')!
+    expect(granted).toMatchObject({ name: dagger.name, stowed: true })
+    expect(isLockedWeapon(orc, dagger.name, [dagger], granted.id)).toBe(true)
+    expect(effectiveWeapon(orc, [dagger], granted)).toMatchObject({ potency: 3, striking: 2, material: 'Orichalcum', runes: ['Grievous'] })
+    expect(effectiveWeapon({ ...orc, level: 8 }, [dagger], granted).runes).toEqual([])
+    expect(effectiveWeapon({ ...orc, level: 9 }, [dagger], granted).runes).toEqual(['Grievous'])
+    const owned = { ...granted, id: 'purchased', runes: ['Flaming'] }
+    expect(effectiveWeapon({ ...orc, ancestry: 'Human' }, [dagger], owned).material).toBe('Orichalcum')
+    expect(effectiveWeapon(orc, [dagger], { ...owned, runes: ['Grievous', 'Flaming'] }).runes).toEqual(['Grievous', 'Flaming'])
+    expect(effectiveWeapon({ ...orc, level: 17 }, [dagger], owned).material).toBeUndefined()
+    const saved = { ...orc, weapons: [{ ...granted, stowed: false, runes: ['Flaming'] }] }
+    expect(ownedWeapons(saved, [dagger]).filter(weapon => weapon.id === granted.id)).toMatchObject([{ stowed: false, runes: ['Flaming'] }])
+    expect(ownedWeapons({ ...saved, ancestry: 'Human' }, [dagger]).some(weapon => weapon.id === granted.id)).toBe(false)
+    updateSettings({ orcKnuckleDagger: false })
+    expect(ownedWeapons(saved, [dagger]).some(weapon => weapon.id === granted.id)).toBe(false)
+    expect(effectiveWeapon(orc, [dagger], owned).material).toBeUndefined()
+    expect(effectiveWeapon(orc, [dagger], owned).runes).toEqual(['Flaming'])
+  } finally { updateSettings(previous) }
+})
+
 it('retains the Dwarf trait on Clan Pistols from older catalogs', () => {
   const stale = { ...CLAN_PISTOL, traits: CLAN_PISTOL.traits.filter(trait => trait !== 'Dwarf') }
   const c: Character = { ...base, feats: [feat('Clan Pistol', 1)] }

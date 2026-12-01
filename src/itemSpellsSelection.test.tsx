@@ -11,13 +11,13 @@ const entry = (name: string, kind: ContentEntry['kind']): ContentEntry => ({
 })
 
 it.each([
-  { name: 'Ring of Maniacal Devices', options: ['Fireball'], rank: 3 },
-  { name: 'Ring of Maniacal Devices (Greater)', options: ['Fireball', 'Howling Blizzard'], rank: 7 },
-  { name: 'Faith Tattoo', options: ['Heal', 'Breathe Fire'], rank: 1 },
-  { name: 'Faith Tattoo (Greater)', options: ['Heal', 'Breathe Fire'], rank: 3 },
-  { name: 'Faith Tattoo (Major)', options: ['Heal', 'Breathe Fire'], rank: 5 },
-  { name: 'Faith Tattoo (True)', options: ['Heal', 'Breathe Fire'], rank: 7 },
-])('uses an innate spell slot for $name', async ({ name, options, rank }) => {
+  { name: 'Ring of Maniacal Devices', options: ['Fireball'] },
+  { name: 'Ring of Maniacal Devices (Greater)', options: ['Fireball', 'Howling Blizzard'] },
+  { name: 'Faith Tattoo', options: ['Heal', 'Breathe Fire'] },
+  { name: 'Faith Tattoo (Greater)', options: ['Heal', 'Breathe Fire'] },
+  { name: 'Faith Tattoo (Major)', options: ['Heal', 'Breathe Fire'] },
+  { name: 'Faith Tattoo (True)', options: ['Heal', 'Breathe Fire'] },
+])('uses an item spell slot for $name', async ({ name, options }) => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.spyOn(window, 'confirm').mockReturnValue(true)
   const source = entry(name, 'item')
@@ -35,9 +35,9 @@ it.each([
     await act(async () => root.render(<SpellsContent c={c} entries={entries} save={save} />))
     const picker = container.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!
     expect(picker.closest('div[hidden]')).toBeNull()
-    expect(picker.closest('section')?.querySelector('h5')?.textContent).toBe(`Innate Spell Rank ${rank}`)
+    expect(picker.closest('section')?.querySelector('h5')?.textContent).toBe('Item Spells')
     expect([...picker.options].map(option => option.value)).toEqual(['', ...options])
-    expect(container.querySelector('.spell-category-tabs')?.textContent).not.toContain('Item Spells')
+    expect(container.querySelector('.spell-category-tabs')?.textContent).toContain('Item Spells')
     await act(async () => { picker.value = options[0]; picker.dispatchEvent(new Event('change', { bubbles: true })) })
     expect(c.itemSpellChoices?.[source.id]).toBe(options[0])
     expect(container.querySelector('.innate-spell-row .spell-title')?.textContent).toContain(options[0])

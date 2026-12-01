@@ -603,9 +603,9 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
       const update = (entrenchMeleeActive: boolean) => save({ armors: ownedArmors(c, entries).map(current => current.id === armor.id
         ? { ...current, entrenchMeleeActive } : current) })
       return <div key={armor.id} className="status-action-group">
-        <input type="checkbox" aria-label={`Entrench Melee active: ${armor.name}`} checked={active} disabled={disabled}
-          onChange={event => update(event.target.checked)} />
-        <EntryDescription name="Entrench Melee" entry={entrenchMeleeEntry(bonus)} />
+        <button type="button" className={`spell-action-button status-action-button${active ? ' on' : ''}`}
+          aria-label={`Entrench Melee active: ${armor.name}`} aria-pressed={active} disabled={disabled}
+          onClick={() => update(!active)}>{active && <span aria-hidden="true">✓</span>} Entrench Melee</button>
         <ActiveSpellActions name="Entrench Melee" entry={entrenchMeleeEntry(bonus)} actions="Single Action">
           <label><input type="checkbox" aria-label={`Entrench Melee active in options: ${armor.name}`}
             checked={active} disabled={disabled} onChange={event => update(event.target.checked)} /> Active</label>
