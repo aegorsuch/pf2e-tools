@@ -3605,6 +3605,17 @@ it('offers and saves distinct Fleshwarp Living Weapon variants', () => {
   expect(c.feats.map(item => item.choice)).toEqual(['Claws', 'Tail'])
 })
 
+it('offers Quah Bond variants in the ancestry feat picker', () => {
+  let c: Character = { ...emptyRanger(), ancestry: 'Human', className: undefined }
+  const feat: ContentEntry = { id: 'quah', systems: ['pf2e'], kind: 'feat', source: 'official',
+    name: 'Quah Bond', level: 1, traits: ['Human'], description: '', data: {}, effects: [], updatedAt: 0 }
+  const tree = () => FeatSlots({ c, entries: [feat], categories: ['ancestry'],
+    save: patch => { c = { ...c, ...patch } }, search: { 'ancestry:1:0:open': '1' }, onSearch: () => {} })
+  expect(renderToStaticMarkup(tree())).toContain('Quah Bond (Lyrune-Quah)')
+  findButton(tree(), 'L01 Ancestry: Quah Bond (Lyrune-Quah)')!()
+  expect(c.feats).toContainEqual(expect.objectContaining({ sourceId: feat.id, choice: 'Lyrune-Quah' }))
+})
+
 const emptyRanger = (): Character => ({
   id: 'c', systems: ['pf2e'], name: 'Alex', level: 1, className: 'Ranger',
   abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },

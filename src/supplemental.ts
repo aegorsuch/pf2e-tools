@@ -224,6 +224,15 @@ export const FLESHWARP_LIVING_WEAPONS = [
   fleshwarpAttack('Tail', '1d6 bludgeoning', ['Backswing', 'Unarmed']),
 ]
 
+export const LAMASHTU_MUTATIONS: ContentEntry[] = ['bludgeoning', 'piercing', 'slashing'].flatMap(type =>
+  [false, true].map(agile => ({
+    ...FIST, id: `supplemental:lamashtu-mutation-${type}-${agile ? 'agile' : 'strong'}`,
+    name: `Mutation (${agile ? '1d4' : '1d6'} ${type})`, systems: ['pf2e'],
+    traits: agile ? ['Agile', 'Finesse', 'Unarmed'] : ['Unarmed'],
+    description: 'Granted by Lamashtu (Minor Boon).',
+    data: { ...FIST.data, weapon_group: 'Brawling', damage: `${agile ? '1d4' : '1d6'} ${type}` },
+  })))
+
 export const ENERGY_BLAST: ContentEntry = {
   ...FIST, id: 'supplemental:energy-blast', name: 'Energy Blast', systems: ['pf2e'],
   traits: ['Unarmed'],
@@ -950,7 +959,7 @@ export const HARDLIGHT_GRADES: Record<HardlightGrade, { potency: number; strikin
 }
 
 export const SUPPLEMENTAL_WEAPONS = [HAFT_STRIKER_WEAPON, OVERSIZED_THROW, FIST, IRON_FIST, CAIRN_FIST, SPARK_FIST, ORC_TUSKS, TENGU_BITE, TENGU_DOGFANG_BITE,
-  IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, AUTOMATON_CLAW, AUTOMATON_PINCER, ...FIRST_WORLD_ARMAMENTS, ...FLESHWARP_LIVING_WEAPONS, ENERGY_BLAST, SKYFIRE_WING, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, DEVOURING_TENTACLE, CROWN_FANGS, FOREST_VINES,
+  IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, AUTOMATON_CLAW, AUTOMATON_PINCER, ...FIRST_WORLD_ARMAMENTS, ...FLESHWARP_LIVING_WEAPONS, ...LAMASHTU_MUTATIONS, ENERGY_BLAST, SKYFIRE_WING, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, DEVOURING_TENTACLE, CROWN_FANGS, FOREST_VINES,
   CLAN_PISTOL, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, UNTAMED_CLAWS, UNTAMED_JAWS, GAUNTLET]
 
 export function homebrewCompanions(entries: ContentEntry[]): ContentEntry[] {

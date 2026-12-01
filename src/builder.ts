@@ -38,6 +38,7 @@ import { boostingTheBasics } from './mechanicMods'
 import { adoptedAncestryText, featDisplayName, isStanceFeat } from './featChoices'
 import { equipmentDisplayName, equipmentGroupName, isKillersBelt, killersBeltGrade } from './equipmentGroups'
 import { divineAttackDamage, hasDivineIntercession, TORAG_BOON_FEAT_SLOT } from './divineIntercessions'
+import { LAMASHTU_MUTATIONS } from './supplemental'
 import { characterHeritages, characterSize, chosenOfLamashtuHeritages, elfAtavismOptions, isVersatileHeritage, wanderingHeartHeritages } from './heritages'
 import { hasArcaneThesis, selectedArcaneThesis, versatileThesisOptions, VERSATILE_THESIS_FEAT } from './arcaneTheses'
 import { fatalMethodGrants, selectedFatalMethod } from './fatalMethods'
@@ -2582,6 +2583,40 @@ function ancestrySkillBefore(c: Character, entries: ContentEntry[], index: numbe
   return ranksAt({ ...c, level, feats }, entries)
 }
 
+const QUAH_BOND_SKILLS: Record<string, string> = {
+  'Lyrune-Quah': 'Religion', 'Shadde-Quah': 'Athletics', 'Shriikirri-Quah': 'Nature',
+  'Shundar-Quah': 'Diplomacy', 'Sklar-Quah': 'Intimidation', 'Skoan-Quah': 'Medicine',
+  'Tamiir-Quah': 'Acrobatics',
+}
+
+function quahBondOptions(c: Character, entries: ContentEntry[], slotKey: string, index: number) {
+  const level = index >= 0 ? featTakenLevel(c.feats[index]) : Number(slotKey.split(':')[1]) || c.level
+  const candidate: CharacterFeat = { name: 'Quah Bond', type: 'Ancestry Feat', level: 1, takenLevel: level, slot: slotKey }
+  const feats = [...c.feats]
+  if (index >= 0) feats[index] = candidate
+  else feats.push(candidate)
+  const ranks = ancestrySkillBefore({ ...c, feats }, entries, index >= 0 ? index : feats.length - 1)
+  const skills = [...statDefs(c).filter(stat => stat.kind === 'skill').map(stat => stat.name),
+    ...c.lores.map(lore => lore.name).filter(name => /.+\s+lore$/i.test(name))]
+  return Object.entries(QUAH_BOND_SKILLS).flatMap(([quah, skill]) =>
+    ranks[skill] ? [...new Set(skills)].filter(alternate => !ranks[alternate])
+      .map(alternate => `${quah} - ${alternate}`) : [quah])
+}
+
+function quahBondSkill(c: Character, entries: ContentEntry[], index: number) {
+  const feat = c.feats[index]
+  if (!c.systems.includes('pf2e') || feat.name !== 'Quah Bond' || !feat.choice
+    || featTakenLevel(feat) > c.level) return undefined
+  const [quah, alternate] = feat.choice.split(' - ')
+  const base = QUAH_BOND_SKILLS[quah]
+  if (!base) return undefined
+  const ranks = ancestrySkillBefore(c, entries, index)
+  if (!ranks[base]) return alternate ? undefined : base
+  const skills = [...statDefs(c).filter(stat => stat.kind === 'skill').map(stat => stat.name),
+    ...c.lores.map(lore => lore.name).filter(name => /.+\s+lore$/i.test(name))]
+  return alternate && skills.includes(alternate) && !ranks[alternate] ? alternate : undefined
+}
+
 export function mutantestSkillChoiceKey(feat: CharacterFeat, index: number) {
   return `Mutantest Goblin:${feat.slot ?? index}:Chromatophores`
 }
@@ -2698,6 +2733,7 @@ export function augmentationBaseDailyUses(entry: ContentEntry) {
 export function featChoiceOptions(name: string, c: Character, entries: ContentEntry[], slotKey: string, selectedIndex?: number,
   category?: FeatSlotCategory): string[] | undefined {
   const index = selectedIndex ?? c.feats.findIndex((feat) => feat.slot === slotKey)
+  if (name === 'Quah Bond' && c.systems.includes('pf2e')) return quahBondOptions(c, entries, slotKey, index)
   if (name === VERSATILE_THESIS_FEAT.name) return versatileThesisOptions(c, index)
   if (name === 'Adaptive Visual Receptors' && c.systems.includes('sf2e')) {
     const level = index >= 0 ? featTakenLevel(c.feats[index]) : Number(slotKey.split(':')[1]) || c.level
@@ -4360,6 +4396,8 @@ export function movementSpeeds(c: Character, entries: ContentEntry[], options: M
   const atLandSpeed = (name: string, source: string) => ({ name, feet: land, source, status: landStatus })
   const features = activeAnimalFeatures(c, entries)
   const movement: { name: string; feet: number; source: string; status: number }[] = [
+    ...(c.systems.includes('pf2e') && hasDivineIntercession(c, 'Desna', 'major-boon')
+      ? [fixed('Fly', 40, 'Desna (Major Boon)')] : []),
     ...(features.includes('Fish Tail') ? [atLandSpeed('Swim', 'Animal Feature')] : []),
     ...(features.includes('Wings') ? [atLandSpeed('Fly', 'Animal Feature')] : []),
     ...(isSpellActive(c, entries, 'Stormwind Flight') ? [atLandSpeed('Fly', 'Stormwind Flight')] : []),
@@ -5862,11 +5900,16 @@ function ancestryLoreGrant(c: Character, entries: ContentEntry[], name: string) 
     && new RegExp(`\\b${stat.name}\\b`, 'i').test(skillsText)).map(stat => stat.name)
   return skills.length ? { skills, lore } : undefined
 }
-const rankDependentFeats = new Set(['Dwarven Lore', 'Clan Lore', 'Lizardfolk Lore', 'Nephilim Lore', 'Munitions Crafter', 'Eye for Treasure', 'Expressive Face', "Stonemason's Eye", "Officer's Medical Training", 'Rat Retinal HUD', ...Object.keys(ANCESTRY_LORE_GRANTS), ...Object.keys(ANCESTRY_SKILL_ONLY_GRANTS)])
+const rankDependentFeats = new Set(['Quah Bond', 'Dwarven Lore', 'Clan Lore', 'Lizardfolk Lore', 'Nephilim Lore', 'Munitions Crafter', 'Eye for Treasure', 'Expressive Face', "Stonemason's Eye", "Officer's Medical Training", 'Rat Retinal HUD', ...Object.keys(ANCESTRY_LORE_GRANTS), ...Object.keys(ANCESTRY_SKILL_ONLY_GRANTS)])
 
 function skillTrainingSkills(c: Character, entries: ContentEntry[]) {
   const skills = new Set(statDefs(c).filter((stat) => stat.kind === 'skill').map((stat) => stat.name))
   const trained = activeFeatsNamed(c, 'Skill Training').flatMap((feat) => feat.choice && skills.has(feat.choice) ? [feat.choice] : [])
+  c.feats.forEach((feat, index) => {
+    if (feat.name !== 'Quah Bond') return
+    const skill = quahBondSkill(c, entries, index)
+    if (skill) trained.push(skill)
+  })
   c.feats.forEach((feat, index) => {
     if (!c.systems.includes('sf2e') || feat.name !== 'Mutantest Goblin'
       || feat.choice !== 'Chromatophores' || featTakenLevel(feat) > c.level) return
@@ -6383,6 +6426,7 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
       const source = selectedFeatEntry(c, entries, feat.name, feat.sourceId)
       grantedFeats = tokens(source?.data.grants_feats)
       for (const name of grantedFeats) {
+        if (name === 'Assurance' && feat.name === 'Quah Bond' && c.systems.includes('pf2e')) continue
         if (name === 'Adopted Ancestry' && ['Social Chameleon', 'Cultural Adaptability'].includes(feat.name)) continue
         if (name === 'Additional Lore' && (feat.name === 'Ancestral Skills' && ancestralSkillLores(c, entries, [feat]).length
           || feat.name === 'Damaya Self-Perfection' && c.systems.includes('sf2e')
@@ -6406,6 +6450,10 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
     if (lore && featTakenLevel(feat) <= c.level) grants.push({
       name: 'Additional Lore', choice: lore.replace(/ Lore$/, ''), source: feat.name, level: featTakenLevel(feat),
     })
+  }
+  for (const [index, feat] of c.feats.entries()) {
+    const skill = quahBondSkill(c, entries, index)
+    if (skill) grants.push({ name: 'Assurance', choice: skill, source: feat.name, level: featTakenLevel(feat) })
   }
   if (c.systems.includes('sf2e')) for (const feat of activeFeatsNamed(c, 'Xenogourmand')) {
     grants.push({ name: 'Additional Lore', choice: 'Cooking', source: feat.name, level: featTakenLevel(feat) })
@@ -8690,6 +8738,8 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
   const fleshwarpAttacks = c.systems.includes('pf2e') ? activeFeatsNamed(c, 'Living Weapon')
     .filter(feat => feat.type === 'Ancestry Feat')
     .flatMap(feat => FLESHWARP_LIVING_WEAPONS.filter(entry => entry.name === feat.choice)) : []
+  const lamashtuAttacks = c.systems.includes('pf2e') && hasDivineIntercession(c, 'Lamashtu', 'minor-boon')
+    ? LAMASHTU_MUTATIONS.filter(entry => entry.id === c.lamashtuMutation) : []
   const skyfireWings = c.systems.includes('sf2e') && isSpellActive(c, entries, 'Skyfire Wings') ? [SKYFIRE_WING] : []
   const fireTalons = c.systems.includes('pf2e') && c.activeStance === 'Rain of Embers Stance' && activeFeatsNamed(c, 'Rain of Embers Stance').length ? [FIRE_TALON] : []
   const stanceSpellAttacks = c.systems.includes('pf2e') ? [
@@ -8728,6 +8778,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
     && !weapon.id.startsWith('feat-2518:attack:')
     && (!nephilimAttacks.some(entry => entry.id === weapon.id) || nephilimSelected.some(entry => entry.id === weapon.id))
     && (!fleshwarpAttackIds.has(weapon.id) || fleshwarpAttacks.some(entry => entry.id === weapon.id))
+    && (!LAMASHTU_MUTATIONS.some(entry => entry.id === weapon.id) || lamashtuAttacks.some(entry => entry.id === weapon.id))
     && (weapon.name !== IRON_FIST.name || ironFists) && (weapon.name !== ORC_TUSKS.name || tusks)
     && (weapon.name !== CAIRN_FIST.name || cairnAttacks.length > 0)
     && (weapon.name !== SPARK_FIST.name || sparkAttacks.length > 0)
@@ -8756,7 +8807,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
       || [...selectedAttacks, ...untamedAttacks].some((entry) => entry.name === weapon.name)))
     .map((weapon) => weapon.id === 'sf2e:pahtra:claw' && weapon.name !== 'Claws' ? { ...weapon, name: 'Claws' }
       : weapon.id === GAUNTLET.id && gauntlet && weapon.name !== gauntlet.name ? { ...weapon, name: gauntlet.name } : weapon)
-  for (const entry of [...(ironFists ? [IRON_FIST] : []), ...(tusks ? [ORC_TUSKS] : []), ...iruxiAttacks, ...automatonAttacks, ...fadrimAttacks, ...fleshwarpAttacks, ...energyBlasts, ...skyfireWings, ...fireTalons, ...stanceSpellAttacks, ...nephilimSelected, ...tenguBite, ...nativeJaws, ...shirrenAttacks, ...goblinAttacks, ...mutantAttacks, ...ijtikriAttacks, ...lashingAttacks, ...naniteAttacks, ...brutalAttacks, ...predatoryAttacks, ...witchSelected, ...venomousJaws,
+  for (const entry of [...(ironFists ? [IRON_FIST] : []), ...(tusks ? [ORC_TUSKS] : []), ...iruxiAttacks, ...automatonAttacks, ...fadrimAttacks, ...fleshwarpAttacks, ...lamashtuAttacks, ...energyBlasts, ...skyfireWings, ...fireTalons, ...stanceSpellAttacks, ...nephilimSelected, ...tenguBite, ...nativeJaws, ...shirrenAttacks, ...goblinAttacks, ...mutantAttacks, ...ijtikriAttacks, ...lashingAttacks, ...naniteAttacks, ...brutalAttacks, ...predatoryAttacks, ...witchSelected, ...venomousJaws,
     ...(haftStriker ? [HAFT_STRIKER_WEAPON] : []), ...(oversizedThrow ? [OVERSIZED_THROW] : []),
     ...selectedAttacks, ...untamedAttacks, ...cairnAttacks, ...sparkAttacks, ...bestialAttacks, ...(gauntlet ? [{ id: GAUNTLET.id, name: gauntlet.name }] : [])]) {
     if (!available.some((weapon) => entry.id === goblinJaws.id || entry.id === shirrenJaws.id || iruxiAttackIds.has(entry.id) || fleshwarpAttackIds.has(entry.id) || witchAttackIds.has(entry.id) || pahtraAttacks.some(attack => attack.id === entry.id)
@@ -9291,6 +9342,8 @@ function resolveWeaponEntry(entries: ContentEntry[], name: string, id?: string) 
   if (iruxi) return iruxi
   const fleshwarp = id && fleshwarpAttackIds.has(id) ? FLESHWARP_LIVING_WEAPONS.find(entry => entry.id === id) : undefined
   if (fleshwarp) return fleshwarp
+  const mutation = id && LAMASHTU_MUTATIONS.find(entry => entry.id === id)
+  if (mutation) return mutation
   const hammerMultipistol = name.startsWith('Hammer Multipistol')
     ? hammerMultipistolEntries(entries).find(entry => entry.name === name) : undefined
   if (hammerMultipistol) return hammerMultipistol

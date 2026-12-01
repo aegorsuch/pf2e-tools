@@ -1,10 +1,13 @@
 import type { ContentEntry } from './types'
 import { DIVINE_INTERCESSIONS } from './divineIntercessions'
+import { LAMASHTU_MUTATIONS } from './supplemental'
 
-export function DivineIntercessions({ deity, selected, onChange }: {
+export function DivineIntercessions({ deity, selected, onChange, mutation, onMutationChange }: {
   deity: ContentEntry
   selected: string[]
   onChange: (selected: string[]) => void
+  mutation?: string
+  onMutationChange?: (mutation: string) => void
 }) {
   const data = DIVINE_INTERCESSIONS[deity.name]
   if (!data) return null
@@ -21,6 +24,13 @@ export function DivineIntercessions({ deity, selected, onChange }: {
             <input type="checkbox" checked={selected.includes(item.id)} onChange={event => toggle(item.id, event.target.checked)} />
             {' '}<strong>{item.tier} Boon:</strong> {item.description}
           </label>
+          {deity.name === 'Lamashtu' && item.id === 'minor-boon' && selected.includes(item.id) && onMutationChange
+            && <label> Mutation{' '}
+              <select aria-label="Lamashtu mutation" value={mutation ?? ''} onChange={event => onMutationChange(event.target.value)}>
+                <option value="">Choose mutation</option>
+                {LAMASHTU_MUTATIONS.map(attack => <option key={attack.id} value={attack.id}>{attack.name}</option>)}
+              </select>
+            </label>}
         </div>
       })}
       <small><a href={data.source} target="_blank" rel="noreferrer">Archives of Nethys source</a></small>

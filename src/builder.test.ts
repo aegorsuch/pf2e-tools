@@ -16,6 +16,27 @@ import { GREATER_CROSS_PLATFORM_APPLICATION_FEAT, TECHNOMANCER_LANGUAGE_RULES, T
   VERSATILE_FIRMWARE_FEAT } from './technomancer'
 import type { Character, ContentEntry } from './types'
 
+it('offers Quah Bond variants and grants their chosen skill and Assurance', () => {
+  const c: Character = { ...base, ancestry: 'Human', level: 1, className: undefined, background: undefined, feats: [] }
+  const choices = featChoiceOptions('Quah Bond', c, [], 'ancestry:1:0')!
+  expect(choices).toEqual(['Lyrune-Quah', 'Shadde-Quah', 'Shriikirri-Quah',
+    'Shundar-Quah', 'Sklar-Quah', 'Skoan-Quah', 'Tamiir-Quah'])
+  const feat = { name: 'Quah Bond', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0', choice: 'Lyrune-Quah' }
+  const selected = { ...c, feats: [feat] }
+  expect(ranksAt(selected, []).Religion).toBe(1)
+  expect(skillRankGrantSources(selected, []).Religion).toContain('Quah Bond')
+  expect(automaticFeatGrants(selected, [])).toContainEqual({ name: 'Assurance', choice: 'Religion', source: 'Quah Bond', level: 1 })
+  expect(ranksAt({ ...selected, level: 0 }, []).Religion ?? 0).toBe(0)
+  expect(automaticFeatGrants({ ...selected, level: 0 }, [])).toEqual([])
+
+  const background = entry('background', 'Scholar', { skill: 'Religion' })
+  const trained = { ...selected, background: 'Scholar', feats: [{ ...feat, choice: 'Lyrune-Quah - Arcana' }] }
+  expect(featChoiceOptions('Quah Bond', trained, [background], feat.slot, 0)).toContain('Lyrune-Quah - Arcana')
+  expect(ranksAt(trained, [background])).toMatchObject({ Religion: 1, Arcana: 1 })
+  expect(automaticFeatGrants(trained, [background])).toContainEqual({ name: 'Assurance', choice: 'Arcana', source: 'Quah Bond', level: 1 })
+  expect(ranksAt({ ...trained, feats: [{ ...feat, choice: 'Lyrune-Quah - Religion' }] }, [background]).Arcana ?? 0).toBe(0)
+})
+
 it('grants Fleshwarp Startling Appearance training and Intimidating Glare', () => {
   const feat = { name: 'Startling Appearance (Fleshwarp)', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0' }
   const c: Character = { ...base, ancestry: 'Fleshwarp', level: 1, className: undefined, background: undefined, feats: [feat] }

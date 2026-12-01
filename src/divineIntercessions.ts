@@ -58,6 +58,14 @@ export const DIVINE_INTERCESSIONS: Record<string, DeityIntercessions> = {
       intercession('major-boon', 'Major', 'Boon', 'At the end of each of your turns, you can end one effect making you immobilized as a free action, including effects that immobilize you by grabbing or restraining you.'),
     ],
   },
+  Desna: {
+    source: 'https://2e.aonprd.com/Deities.aspx?ID=281',
+    items: [
+      intercession('minor-boon', 'Minor', 'Boon', 'Once after resting, recover all Hit Points, remove negative conditions, and end curses and diseases.'),
+      intercession('moderate-boon', 'Moderate', 'Boon', 'Once per day, reroll a check after seeing its result and use the new result.'),
+      intercession('major-boon', 'Major', 'Boon', 'Butterfly wings grant a fly Speed of 40 feet and shed dim light in a 20-foot radius.'),
+    ],
+  },
   Erastil: {
     source: 'https://2e.aonprd.com/Deities.aspx?ID=282',
     items: [
@@ -97,6 +105,14 @@ export const DIVINE_INTERCESSIONS: Record<string, DeityIntercessions> = {
       intercession('minor-boon', 'Minor', 'Boon', 'Meals taste delicious and have improved nutritional value. This does not protect you from dangerous ingredients or prevent you from tasting them.'),
       intercession('moderate-boon', 'Moderate', 'Boon', 'Once per day, you can cast Liminal Doorway (formerly Rope Trick) as a divine innate spell.'),
       intercession('major-boon', 'Major', 'Boon', 'You and creatures attempting to Aid you can choose to automatically succeed. If you choose to roll, a success becomes a critical success and grants a +4 circumstance bonus, regardless of proficiency.'),
+    ],
+  },
+  Lamashtu: {
+    source: 'https://2e.aonprd.com/Deities.aspx?ID=287',
+    items: [
+      intercession('minor-boon', 'Minor', 'Boon', 'Lamashtu chooses a mutation granting an unarmed attack: 1d6 damage, or 1d4 with agile and finesse. The mutation determines its physical damage type; a replaced limb retains its normal functions.'),
+      intercession('moderate-boon', 'Moderate', 'Boon', 'Cast Confusion once per day as a divine innate spell.'),
+      intercession('major-boon', 'Major', 'Boon', 'Once per day, spend 1 minute to birth a monster of up to your level, chosen by the GM. It acts according to Lamashtu’s will and normally does not attack you. You become drained 3.'),
     ],
   },
   Pharasma: {
@@ -144,6 +160,7 @@ export function divineBoonSpells(c: Character) {
   return [
     { deity: 'Erastil', id: 'major-boon', name: 'Speak with Plants', source: 'Erastil (Major Boon)', frequency: undefined, rank: 4 },
     { deity: 'Kazutal', id: 'moderate-boon', name: 'Liminal Doorway', source: 'Kazutal (Moderate Boon)', frequency: 'once per day' },
+    { deity: 'Lamashtu', id: 'moderate-boon', name: 'Confusion', source: 'Lamashtu (Moderate Boon)', frequency: 'once per day' },
   ].filter(grant => hasDivineIntercession(c, grant.deity, grant.id))
 }
 

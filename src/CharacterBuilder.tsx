@@ -1095,7 +1095,8 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
           <Pick label="Deity" kind="deity" value={c.deity} options={of('deity')} onChange={(v) => save({ deity: v })} />
           <DeityCard deity={deity} favoredWeapon={deityFavoredWeapons(c, entries).join(' or ')} />
           {deity && <DivineIntercessions deity={deity} selected={c.divineIntercessions?.[deity.name] ?? []}
-            onChange={selected => save({ divineIntercessions: { ...c.divineIntercessions, [deity.name]: selected } })} />}
+            onChange={selected => save({ divineIntercessions: { ...c.divineIntercessions, [deity.name]: selected } })}
+            mutation={c.lamashtuMutation} onMutationChange={mutation => save({ lamashtuMutation: mutation })} />}
         </div>
       </DeferredDetails>
 

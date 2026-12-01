@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
-import { activeFeatsNamed, eligibleFeats, maxHp, plannedSlots, resistances, savingThrowBreakdown, senses, weaponAttack } from './builder'
+import { activeFeatsNamed, eligibleFeats, maxHp, movementSpeeds, ownedWeapons, plannedSlots, resistances, savingThrowBreakdown, senses, weaponAttack } from './builder'
 import { DIVINE_INTERCESSIONS, divineIntercessionWeaknesses, hasDivineIntercession, syncDivineBoonFeats, TORAG_BOON_FEAT_SLOT } from './divineIntercessions'
 import { DivineIntercessions } from './intercessionPicker'
 import { SensesAndSpeed, SkillsSection } from './SkillsSection'
@@ -9,6 +9,7 @@ import { SpellsSection } from './SpellsSection'
 import { FeatSlots } from './FeatSlots'
 import { WeaponList } from './GearSection'
 import type { Character, ContentEntry } from './types'
+import { LAMASHTU_MUTATIONS } from './supplemental'
 
 const character = (deity?: string, divineIntercessions?: Character['divineIntercessions']): Character => ({
   id: 'intercessions', systems: ['pf2e'], name: 'Test', level: 1, deity,
@@ -19,6 +20,31 @@ const character = (deity?: string, divineIntercessions?: Character['divineInterc
 const deity = (name: string): ContentEntry => ({
   id: name, systems: ['pf2e'], kind: 'deity', source: 'official', name, level: 0,
   traits: [], description: '', data: {}, effects: [], updatedAt: 0,
+})
+
+it('offers Desna boons and grants her major boon flight only while active', () => {
+  const c = character('Desna', { Desna: ['major-boon'] })
+  expect(DIVINE_INTERCESSIONS.Desna.items?.filter(item => item.kind === 'Boon')).toHaveLength(3)
+  expect(movementSpeeds(c, []).find(speed => speed.name === 'Fly')).toMatchObject({ feet: 40, source: 'Desna (Major Boon)' })
+  expect(movementSpeeds({ ...c, deity: 'Lamashtu' }, []).find(speed => speed.name === 'Fly')).toBeUndefined()
+  expect(movementSpeeds({ ...c, divineIntercessions: {} }, []).find(speed => speed.name === 'Fly')).toBeUndefined()
+})
+
+it('grants Lamashtu mutation and daily Confusion while their boons are active', () => {
+  const confusion = { ...deity('Confusion'), kind: 'spell' as const, level: 4 }
+  const c = { ...character('Lamashtu', { Lamashtu: ['minor-boon', 'moderate-boon'] }),
+    lamashtuMutation: LAMASHTU_MUTATIONS[1].id }
+  expect(DIVINE_INTERCESSIONS.Lamashtu.items?.filter(item => item.kind === 'Boon')).toHaveLength(3)
+  expect(LAMASHTU_MUTATIONS).toHaveLength(6)
+  const mutation = ownedWeapons(c, []).find(weapon => weapon.id === c.lamashtuMutation)!
+  expect(weaponAttack(c, [], mutation)).toMatchObject({ damage: '1d4 bludgeoning', traits: expect.arrayContaining(['Agile', 'Finesse']) })
+  expect(grantedFeatSpells(c, [confusion])).toMatchObject([{ entry: { name: 'Confusion' }, rank: 4,
+    source: 'Lamashtu (Moderate Boon)', rule: { frequency: 'once per day', tradition: 'divine' } }])
+  expect(dailyInnateUses(c, grantedFeatSpells(c, [confusion])[0])?.limit).toBe(1)
+  expect(ownedWeapons({ ...c, divineIntercessions: {} }, []).some(weapon => weapon.id === mutation.id)).toBe(false)
+  expect(grantedFeatSpells({ ...c, deity: 'Desna' }, [confusion])).toEqual([])
+  expect(renderToStaticMarkup(<DivineIntercessions deity={deity('Lamashtu')} selected={['minor-boon']}
+    onChange={() => {}} onMutationChange={() => {}} mutation={c.lamashtuMutation} />)).toContain('aria-label="Lamashtu mutation"')
 })
 
 it('offers Pharasma boons and shows her moderate boon on Strikes and relevant spells', () => {

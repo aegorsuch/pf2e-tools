@@ -277,6 +277,7 @@ export interface Character {
   deity?: string
   divineFont?: 'Heal' | 'Harm'
   divineIntercessions?: Record<string, string[]>
+  lamashtuMutation?: string
   inactiveDivineBoonFeats?: Character['feats']
   blessing?: '' | 'Blessed Armament' | 'Blessed Shield' | 'Blessed Swiftness'
   sanctification?: 'Holy' | 'Unholy'

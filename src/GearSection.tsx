@@ -197,11 +197,11 @@ function BombDamage({ name, damage, persistent = false, persistentDamage, splash
     `${splash} ${splashType} (Splash)`,
   ].map(formatDamageTypes).join(' + ') : [persistent ? damage.replace(' ', ' persistent ') : damage,
     ...(persistentDamage ? [persistentDamage.replace(' ', ' persistent ')] : [])].map(formatDamageTypes).join(' + ')
-  return <DamageRoll name={name} toggleResult preserveDamage resultOnButton buttonLabel={label} buttonText={`${label} ${formula}`}
+  return <span onClick={event => { event.preventDefault(); event.stopPropagation() }}><DamageRoll name={name} toggleResult preserveDamage resultOnButton buttonLabel={label} buttonText={`${label} ${formula}`}
     damage={{ label: persistent ? 'Persistent damage' : 'Damage', dice: Number(match[1] ?? 0), sides: Number(match[2] ?? 0),
       bonus: Number(match[3] ?? 0) + (sameType ? splash : 0),
       type: formatDamageTypes(persistent ? `persistent ${match[4]}` : match[4]), components, combineComponents: true,
-      targetComponents: hasSplash ? 1 + Number(!sameType) + Number(!!persistentComponent) : undefined }} />
+      targetComponents: hasSplash ? 1 + Number(!sameType) + Number(!!persistentComponent) : undefined }} /></span>
 }
 
 function formatDamageTypes(value: string) {
@@ -280,7 +280,7 @@ function WeaponDamage({ name, value, minimum, extras, kind, range, scatter = fal
     const dice = [...group.dice].map(([sides, count]) => `${count}d${sides}`).join('+')
     return `${dice}${group.bonus ? `${dice && group.bonus > 0 ? '+' : ''}${group.bonus}` : dice ? '' : '0'} ${group.formulaType}${scatter && index < targetComponents ? ' (Target)' : ''}`
   }), ...unrolled].join(' + ')
-  return <span onClick={event => event.stopPropagation()}><DamageRoll name={name} toggleResult preserveDamage resultOnButton buttonLabel={label} buttonText={`${label} ${formula}`}
+  return <span onClick={event => { event.preventDefault(); event.stopPropagation() }}><DamageRoll name={name} toggleResult preserveDamage resultOnButton buttonLabel={label} buttonText={`${label} ${formula}`}
     damage={{ label: 'Damage', ...primary, minimum, components: orderedComponents.slice(1), combineComponents: true, unrolled,
       targetComponents: scatter && targetComponents >= 0 ? targetComponents : undefined }} /></span>
 }
