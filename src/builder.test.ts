@@ -1583,6 +1583,12 @@ it('prefers an ancestry-specific Prehensile Tail while preserving existing limb 
   expect(eligibleFeats([tail, limb], chosen, slot).map(feat => feat.name)).toContain('Prehensile Limbs')
   const tailTaken = { ...c, feats: [{ name: 'Prehensile Tail', type: 'Ancestry Feat', level: 5, slot: slot.key }] }
   expect(eligibleFeats([tail, limb], tailTaken, { ...slot, key: 'ancestry:9:0', level: 9 })).toEqual([])
+  const catalog = [tail, limb]
+  expect(eligibleFeats(catalog, c, { ...slot, maxFeatLevel: 1 }).map(feat => feat.name)).toEqual([])
+  expect(eligibleFeats(catalog, { ...c, systems: ['pf2e'] }, slot).map(feat => feat.name))
+    .toEqual(['Prehensile Limbs', 'Prehensile Tail'])
+  expect(eligibleFeats([{ ...tail, deleted: true }, limb], c, slot).map(feat => feat.name)).toEqual(['Prehensile Limbs'])
+  expect(eligibleFeats([limb, { ...tail, level: 9 }], c, slot).map(feat => feat.name)).toEqual(['Prehensile Limbs'])
 })
 
 it("grants Officer's Education benefits twice at their selected levels", () => {

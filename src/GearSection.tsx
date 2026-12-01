@@ -12,7 +12,7 @@ import { SourceNote } from './Info'
 import { EntryDescription } from './EntryDescription'
 import { damageGroupingType, DamageRoll, MultipleDamageRoll } from './SpellDamage'
 import { ABILITY_LABEL, APEX_AUGMENTATIONS, MOBILITY_ENHANCER_SPEEDS, activeApexAugmentation, armorBulk, armorStrengthMet, installedApexAugmentations } from './builder'
-import { barbarianInstinct, canUseEmptyQuiver, classHandwrapKind, isGiantWeapon } from './builder'
+import { barbarianInstinct, canUseEmptyQuiver, canUseStabbingShot, classHandwrapKind, isGiantWeapon } from './builder'
 import { addBombEquipment, gradedItemBase, isLowestGrade } from './gradedItems'
 import { equipmentDisplayName, specificMagicItemName } from './equipmentGroups'
 import { adoptedAncestryText, hasCyborgHeritage, selectedFeatEntry } from './featChoices'
@@ -1683,7 +1683,9 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         </span>
         const dawnJavelin = namedSource === "Hunter's Dawn" ? { ...w, name: "Hunter's Dawn (Javelin)" } : undefined
         const dawnJavelinEntry = dawnJavelin && weaponEntry(entries, dawnJavelin.name, dawnJavelin.id)
-        const attackSummaries = (namedSource === 'Coldstar Pistols' && (!w.coldstarForm || w.coldstarForm === 'Paired')
+        const stabbingWeapon = forms.length ? combinationWeaponForForm('Ranged') : w
+        const stabbingEntry = forms.length && stabbingWeapon ? weaponEntry(entries, stabbingWeapon.name, stabbingWeapon.id) : a.entry
+        const attackSummaries = [...(namedSource === 'Coldstar Pistols' && (!w.coldstarForm || w.coldstarForm === 'Paired')
           ? (['Flame', 'Frost'] as const).map(coldstarForm => {
             const formWeapon = { ...w, coldstarForm }
             return { form: `${coldstarForm} pistol`, weapon: effectiveWeapon(c, entries, formWeapon), attack: weaponAttack(c, entries, formWeapon) }
@@ -1710,12 +1712,15 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             { form: 'Melee', weapon: enhanced, attack: weaponAttack(c, entries, w, { meleeBow: true }) }]
           : [{ form: undefined, weapon: enhanced, attack: a },
             ...(c.raging && activeFeatsNamed(c, 'Raging Thrower').length && a.thrownRange > 0
-              ? [{ form: 'Thrown', weapon: enhanced, attack: weaponAttack(c, entries, w, { thrown: true }) }] : [])])
+              ? [{ form: 'Thrown', weapon: enhanced, attack: weaponAttack(c, entries, w, { thrown: true }) }] : [])]),
+          ...(stabbingWeapon && canUseStabbingShot(c, stabbingEntry)
+            ? [{ form: 'Stabbing Shot Melee', weapon: effectiveWeapon(c, entries, stabbingWeapon),
+              attack: weaponAttack(c, entries, stabbingWeapon, { stabbingShot: true }) }] : [])]
           .map(summary => {
             const boostDamage = boost && boostActive ? weaponBoostDamage(summary.attack.entry, summary.attack.traits) : undefined
             return { ...summary, inactive: !!forms.length
-            && (summary.form === 'Thrown' ? 'Melee' : summary.form) !== activeCombinationForm,
-            attackForm: summary.form ?? (summary.attack.entry
+            && (summary.form === 'Thrown' ? 'Melee' : summary.form === 'Stabbing Shot Melee' ? 'Ranged' : summary.form) !== activeCombinationForm,
+            attackForm: (summary.form === 'Stabbing Shot Melee' ? 'Melee' : summary.form) ?? (summary.attack.entry
             ? isRanged(summary.attack.entry) ? 'Ranged' : 'Melee' : undefined),
             fulminatingShot: fulminatingShotDamage(c, summary.attack.entry),
             strikeNote: namedWeaponStrikeNote(summary.attack.entry), damageRunes: mergePersistentDamage([
@@ -1728,7 +1733,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             ...(intensified ? [{ source: 'Intensified Element Stance', value: `${intensified.dice}d6 ${intensified.type} (conditional)`,
               note: `Only against ${intensified.targets}.` }] : []),
           ]) }
-          })
+          }).sort((left, right) => Number(left.attackForm !== 'Melee') - Number(right.attackForm !== 'Melee'))
         const inlineRange = (summary: (typeof attackSummaries)[number]) =>
           summary.attack.range > 0 && (summary.attackForm === 'Ranged' || summary.attackForm === 'Thrown')
         const attackKind = (summary: (typeof attackSummaries)[number]) =>

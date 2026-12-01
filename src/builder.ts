@@ -2220,6 +2220,7 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
       ? slot.maxFeatLevel ?? 2 : Math.min(slot.level, slot.maxFeatLevel ?? slot.level))
       && !(generalOnly && traits.has('skill'))
       && !(e.id === 'homebrew:solarian-paragons-guard' && !getSettings().solarianParagonsGuard)
+      && !(e.id === 'homebrew:stabbing-shot-stance' && !getSettings().stabbingShotStance)
       && !(getSettings().disableAncientElfMultitalented && ['Ancient Elf', 'Multitalented'].includes(e.name))
       && !(slot.category === 'archetype' && e.source === 'official' && e.name === 'Heal Animal'
         && archetypesOf(e).includes('Beastmaster'))
@@ -2357,10 +2358,9 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
       skillSources.set(equivalence, entry)
     }
   }
-  const specificTail = slot.category === 'ancestry' && !!primaryAncestry && entries.some(entry =>
-    entry.kind === 'feat' && !entry.deleted && entry.name === 'Prehensile Tail'
+  const specificTail = slot.category === 'ancestry' && !!primaryAncestry && featsWithTrait(entries, primaryAncestry).some(({ entry }) =>
+    entry.name === 'Prehensile Tail'
     && entry.systems.some(system => c.systems.includes(system))
-    && entry.traits.some(trait => trait.toLowerCase() === primaryAncestry)
     && featSelectionLevel(entry, c, entries, slot.category, slot) <= Math.min(slot.level, slot.maxFeatLevel ?? slot.level))
   const animalEmpathy = slot.category === 'archetype' ? candidates
     .filter(({ entry }) => entry.source === 'official' && /^Animal Empathy(?: \(|$)/.test(entry.name))
@@ -4698,6 +4698,7 @@ export function availableStances(c: Character, entries: ContentEntry[]) {
   }
   for (const feat of [...c.feats.filter(feat => featTakenLevel(feat) <= c.level), ...automaticFeatGrants(c, entries)]) {
     const entry = selectedFeatEntry(c, entries, feat.name, 'sourceId' in feat ? feat.sourceId : undefined)
+    if (entry?.id === 'homebrew:stabbing-shot-stance' && !getSettings().stabbingShotStance) continue
     if (entry && entry.level <= c.level && isStanceFeat(entry)) {
       const title = featDisplayName(entry)
       if (!stances.has(title) || entry.name === c.activeStance) stances.set(title, entry)
@@ -10760,7 +10761,12 @@ export const canUseEmptyQuiver = (c: Character, entry: ContentEntry | undefined)
   && c.activeStance === 'Empty Quiver Stance' && activeFeatsNamed(c, 'Empty Quiver Stance').length > 0
   && /^(?:bows?|crossbows?)$/i.test(String(entry.data.weapon_group ?? '').trim())
 
-export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeapon, options: { thrown?: boolean; meleeBow?: boolean; skipTailbladeInheritance?: boolean; skipHandInheritance?: boolean; skipRocketFist?: boolean } = {}) {
+export const canUseStabbingShot = (c: Character, entry: ContentEntry | undefined) => !!entry && c.systems.includes('pf2e')
+  && getSettings().stabbingShotStance && c.activeStance === 'Stabbing Shot Stance'
+  && activeFeatsNamed(c, 'Stabbing Shot Stance').length > 0 && isRanged(entry)
+  && /^(?:firearm|crossbow)$/i.test(String(entry.data.weapon_group ?? '').trim())
+
+export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeapon, options: { thrown?: boolean; meleeBow?: boolean; stabbingShot?: boolean; skipTailbladeInheritance?: boolean; skipHandInheritance?: boolean; skipRocketFist?: boolean } = {}) {
   const upgrades = installedWeaponUpgrades(c, entries, w)
   w = effectiveWeapon(c, entries, w)
   const propulsiveShield = w.id === solarianFlare.id && c.systems.includes('sf2e')
@@ -10778,6 +10784,11 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     entry = { ...entry, traits: ['Finesse', 'Two-Hand d8'],
       data: { ...entry.data, weapon_type: 'Melee', weapon_category: 'Martial', weapon_group: 'Club', damage: '1d4 bludgeoning',
         range: 0, thrown_range: 0 } }
+  }
+  if (entry && options.stabbingShot && canUseStabbingShot(c, entry)) {
+    const bayonet = ATTACHED_WEAPONS.find(weapon => weapon.name === 'Bayonet')!
+    entry = { ...entry, traits: [...bayonet.traits, 'Shove'],
+      data: { ...entry.data, ...bayonet.data, range: 0, thrown_range: 0 } }
   }
   if (entry && isHardlightInheritanceWeapon(entry)) {
     const existingTraits = entry.traits

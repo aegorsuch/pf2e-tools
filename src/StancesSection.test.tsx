@@ -60,6 +60,25 @@ it("offers Paragon's Guard to Solarians and raises their shield only in its stan
   expect(eligibleFeats(entries, c, slot)).not.toContain(feat)
 })
 
+it('offers Stabbing Shot Stance to its classes and honors the house rule', ({ onTestFinished }) => {
+  const previous = getSettings()
+  onTestFinished(() => updateSettings(previous))
+  updateSettings({ stabbingShotStance: true })
+  const feat = homebrewCharacterOptions([]).find(entry => entry.name === 'Stabbing Shot Stance')!
+  const slot = { category: 'class' as const, level: 1, key: 'class:1:0' }
+  for (const className of ['Fighter', 'Gunslinger', 'Ranger']) {
+    expect(eligibleFeats([feat], { ...base, level: 1, className }, slot)).toContain(feat)
+  }
+  expect(eligibleFeats([feat], { ...base, level: 1, className: 'Wizard' }, slot)).not.toContain(feat)
+  const learned = { ...base, feats: [learn(feat)], activeStance: feat.name }
+  expect(availableStances(learned, [feat])).toContain(feat)
+  expect(renderToStaticMarkup(<StancesContent c={learned} entries={[feat]} save={() => {}} />))
+    .toContain('aria-label="Use Stabbing Shot Stance"')
+  updateSettings({ stabbingShotStance: false })
+  expect(eligibleFeats([feat], { ...base, level: 1 }, slot)).not.toContain(feat)
+  expect(availableStances(learned, [feat])).toEqual([])
+})
+
 it('shows stance controls and the active stance in statuses', () => {
   const entries = [stance('Foeseeker Stance'), stance('Tiger Stance'), stance('Future Stance', 18)]
   const c = { ...base, feats: entries.map(learn) }

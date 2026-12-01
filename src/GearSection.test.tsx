@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Children, cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import { ArmorList, ArmorUpgrades, PersonalUpgradeSlot, armorUpgradeSlots, Augmentations, BulkLimits, HandwrapsGear, isSpecificGear, Search, ShieldAttachment, ShieldEquipment, WeaponList, WeaponUpgrades } from './GearSection'
 import { AnimalFeatureOptions, ItemSpellUses } from './SpellsSection'
 import { itemSpells, itemSpellUses } from './itemSpells'
@@ -11,7 +11,7 @@ import { activeAnimalFeatures, animalStrengthRuneSources, armorClass, armorDispl
   resistances, senses, spellActiveChange, totalHandCapacity, usesWeaponUpgrades, weaponAttack, weaponEquipped, weaponHands } from './builder'
 import { INVENTOR_ARMOR_ID } from './grantedArmor'
 import type { Character, ContentEntry, OwnedArmor, OwnedShield, OwnedWeapon } from './types'
-import { ARMOR_GAUNTLETS, DISARMING_RUNE, GAUNTLET, GRAPPLING_MODULE, GRAPPLING_RUNE, SHOVING_MODULE, SHOVING_RUNE, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_HANDWRAPS, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, OVERSIZED_THROW, PILOTING_INTERFACES } from './supplemental'
+import { ARMOR_GAUNTLETS, ATTACHED_WEAPONS, DISARMING_RUNE, GAUNTLET, GRAPPLING_MODULE, GRAPPLING_RUNE, SHOVING_MODULE, SHOVING_RUNE, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_HANDWRAPS, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, OVERSIZED_THROW, PILOTING_INTERFACES } from './supplemental'
 import { getSettings, updateSettings } from './settings'
 import { canEquipShield, equippedHands, equippedOtherShield, equippedShield, hardwoodShield, ownedShields, shieldAcBonus, shieldBraceEligible, shieldBraceInstalled, shieldEquipChange, shieldRaisedChange, shieldStats } from './builder'
 import { GearSystemFilter } from './GearSystemFilter'
@@ -542,17 +542,69 @@ it.each([false, true])('opens parameterized weapon trait definitions in both vie
   expect(markup).toContain('Volley trait rules.')
 })
 
-it('adds a melee Empty Quiver form to a bow row only while the stance is active', () => {
+it.each([false, true])('puts Empty Quiver melee before ranged only while the stance is active (offense %s)', displayOnly => {
   const bow: ContentEntry = { ...weapon, id: 'longbow', name: 'Longbow', traits: ['Deadly d10', 'Volley 30 ft.'],
     data: { ...weapon.data, weapon_type: 'Ranged', weapon_group: 'Bow', range: 100, damage: '1d8 piercing', hands: '1+' } }
   const base: Character = { ...character([]), className: 'Ranger', feats: [{ name: 'Empty Quiver Stance', type: 'Class Feat', level: 1 }],
     weapons: [{ id: 'bow', name: bow.name, potency: 0, striking: 0, runes: [] }] }
-  const html = (c: Character) => renderToStaticMarkup(<WeaponList c={c} entries={[bow]} save={() => {}} displayOnly={false} />)
+  const html = (c: Character) => renderToStaticMarkup(<WeaponList c={c} entries={[bow]} save={() => {}} displayOnly={displayOnly} />)
   expect(html(base)).not.toContain('Roll Longbow Melee attack')
   const active = html({ ...base, activeStance: 'Empty Quiver Stance' })
   expect(active).toContain('Roll Longbow Melee attack')
+  expect(active).toContain('Roll Longbow Ranged attack')
+  expect(active.indexOf('Roll Longbow Melee attack')).toBeLessThan(active.indexOf('Roll Longbow Ranged attack'))
   expect(active).toContain('Melee Damage')
   expect(active).toContain('Bludgeoning')
+})
+
+it.each([false, true])('adds a bayonet-based melee form before ranged in Stabbing Shot Stance (offense %s)', displayOnly => {
+  const previous = getSettings()
+  onTestFinished(() => updateSettings(previous))
+  updateSettings({ stabbingShotStance: true })
+  const bayonet = ATTACHED_WEAPONS.find(entry => entry.name === 'Bayonet')!
+  for (const group of ['Firearm', 'Crossbow']) {
+    const ranged: ContentEntry = { ...weapon, id: group, name: group, traits: ['Fatal d10'],
+      data: { ...weapon.data, weapon_type: 'Ranged', weapon_group: group, range: 100, hands: 2 } }
+    const owned: OwnedWeapon = { id: 'gun', name: ranged.name, potency: 1, striking: 1, runes: [] }
+    const active: Character = { ...character([{ name: 'Stabbing Shot Stance', type: 'Class Feat', level: 1 }]),
+      activeStance: 'Stabbing Shot Stance', weapons: [owned] }
+    const attack = weaponAttack(active, [ranged], owned, { stabbingShot: true })
+    expect(attack.damage).toMatch(/^2d4.*piercing/i)
+    expect(attack.traits).toEqual(expect.arrayContaining([...bayonet.traits, 'Shove']))
+    expect(attack.traits).not.toContain('Fatal d10')
+    expect(attack.range).toBe(0)
+    const render = (c: Character, entry = ranged) => renderToStaticMarkup(<WeaponList c={c} entries={[entry]} save={() => {}} displayOnly={displayOnly} />)
+    const markup = render(active)
+    expect(markup).toContain(`Roll ${group} Stabbing Shot Melee attack`)
+    expect(markup.indexOf(`Roll ${group} Stabbing Shot Melee attack`)).toBeLessThan(markup.indexOf(`Roll ${group} attack`))
+    expect(markup).toContain('>Shove</button>')
+    expect(render({ ...active, activeStance: undefined })).not.toContain(`Roll ${group} Stabbing Shot Melee attack`)
+    expect(render({ ...active, feats: [] })).not.toContain(`Roll ${group} Stabbing Shot Melee attack`)
+    expect(render({ ...active, systems: ['sf2e'] })).not.toContain(`Roll ${group} Stabbing Shot Melee attack`)
+    expect(render(active, { ...ranged, data: { ...ranged.data, weapon_group: 'Bow' } })).not.toContain(`Roll ${group} Stabbing Shot Melee attack`)
+    updateSettings({ stabbingShotStance: false })
+    expect(render(active)).not.toContain(`Roll ${group} Stabbing Shot Melee attack`)
+    updateSettings({ stabbingShotStance: true })
+  }
+})
+
+it.each([false, true])('keeps combination melee and Stabbing Shot attacks distinct (offense %s)', displayOnly => {
+  const melee: ContentEntry = { ...weapon, name: 'Test Gun (Melee)', id: 'gun-melee', traits: ['Combination'],
+    data: { weapon_type: 'Melee', weapon_group: 'Hammer', weapon_category: 'Martial', damage: '1d6 bludgeoning', hands: 1, url: 'test-gun' } }
+  const ranged: ContentEntry = { ...weapon, name: 'Test Gun (Ranged)', id: 'gun-ranged', traits: ['Combination'],
+    data: { weapon_type: 'Ranged', weapon_group: 'Firearm', weapon_category: 'Martial', damage: '1d6 piercing', hands: 1, range: 40, url: 'test-gun' } }
+  const c: Character = { ...character([{ name: 'Stabbing Shot Stance', type: 'Class Feat', level: 1 }]),
+    activeStance: 'Stabbing Shot Stance', weapons: [{ id: 'gun', name: melee.name, potency: 0, striking: 0,
+      runes: [], combinationForm: 'Ranged' }] }
+  const render = (character: Character) => renderToStaticMarkup(<WeaponList c={character} entries={[melee, ranged]}
+    save={() => {}} displayOnly={displayOnly} />)
+  const html = render(c)
+  expect(html).toContain('Roll Test Gun Melee attack')
+  expect(html).toContain('Roll Test Gun Stabbing Shot Melee attack')
+  expect(html.indexOf('Roll Test Gun Stabbing Shot Melee attack')).toBeLessThan(html.indexOf('Roll Test Gun Ranged attack'))
+  expect(html).toMatch(/Stabbing Shot Melee attack[\s\S]*?>Shove<\/button>/)
+  const meleeForm = render({ ...c, weapons: [{ ...c.weapons![0], combinationForm: 'Melee' }] })
+  expect(meleeForm).toMatch(/Stabbing Shot Melee attack[\s\S]*?\(inactive\)/)
 })
 
 function OpenGearSearch({ tab = 'Standard', ...props }: Parameters<typeof Search>[0] & { tab?: 'Standard' | 'Specific' | 'All' }) {
