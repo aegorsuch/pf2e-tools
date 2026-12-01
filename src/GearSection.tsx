@@ -64,6 +64,21 @@ const DERMAL_GRADES: { name: HardlightGrade; level: number; hardness: number }[]
   { name: 'Elite', level: 13, hardness: 25 }, { name: 'Ultimate', level: 16, hardness: 30 },
   { name: 'Paragon', level: 19, hardness: 35 },
 ]
+type DamagePart = { source: string; note?: string; value: string }
+// Persistent damage of one type is a single instance, so its dice and flat parts are shown as one total.
+const mergePersistentDamage = (parts: DamagePart[]) => {
+  const merged: DamagePart[] = []
+  for (const part of parts) {
+    const match = /^(.+?) (persistent [a-z]+)$/i.exec(part.value)
+    const index = match ? merged.findIndex(other => other.value.toLowerCase().endsWith(` ${match[2].toLowerCase()}`)) : -1
+    if (!match || index < 0) { merged.push(part); continue }
+    const other = merged[index]
+    const base = other.value.slice(0, -match[2].length - 1)
+    merged[index] = { source: other.source, note: [other.note, part.note].filter(Boolean).join(' '),
+      value: `${base} + ${match[1]} ${match[2]}` }
+  }
+  return merged
+}
 const damageRuneSummary = (weapon: OwnedWeapon, attack: ReturnType<typeof weaponAttack>, entries: ContentEntry[], formSpecific: boolean) => {
   const damageDice = /^(\d+)d/.exec(attack.damage)?.[1]
   return weapon.runes.filter(rune => (!formSpecific || weaponRuneApplies(entries, weapon, rune))
@@ -1700,7 +1715,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             attackForm: summary.form ?? (summary.attack.entry
             ? isRanged(summary.attack.entry) ? 'Ranged' : 'Melee' : undefined),
             fulminatingShot: fulminatingShotDamage(c, summary.attack.entry),
-            strikeNote: namedWeaponStrikeNote(summary.attack.entry), damageRunes: [
+            strikeNote: namedWeaponStrikeNote(summary.attack.entry), damageRunes: mergePersistentDamage([
             ...damageRuneSummary(summary.weapon, summary.attack, entries, !!forms.length || card),
             ...upgradeDamageSummary(summary.attack),
             ...mechanicDamageSummary(c, w, summary.attack),
@@ -1709,7 +1724,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 note: "Applies to the next damaging attack until the end of your next turn; don't double this damage on a critical hit." }] : []),
             ...(intensified ? [{ source: 'Intensified Element Stance', value: `${intensified.dice}d6 ${intensified.type} (conditional)`,
               note: `Only against ${intensified.targets}.` }] : []),
-          ] }
+          ]) }
           })
         const inlineRange = (summary: (typeof attackSummaries)[number]) =>
           summary.attack.range > 0 && (summary.attackForm === 'Ranged' || summary.attackForm === 'Thrown')

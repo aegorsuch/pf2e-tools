@@ -11265,8 +11265,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
       ...(spiritDamage ? [{ source: 'Spirit Rage', value: `${rageDamage} spirit`, note: 'The attack gains ghost touch while using Spirit Rage.' }] : []),
       ...(rageDamage > 0 && physicalTypes.includes(String(modifiedDamageType ?? '').toLowerCase())
         && barbarianInstinct(c, entries) === 'bloodrager'
-        ? [{ source: 'Blood Rage', value: `${Math.floor(rageDamage / 2)} persistent bleed`,
-          note: 'Physical attacks deal persistent bleed damage equal to half your additional Rage damage.' }] : []),
+        ? [{ source: 'Blood Rage', value: `${Math.floor(rageDamage / 2)} persistent bleed`, note: '' }] : []),
       ...(bestial && traits.includes('venomous') ? [{ source: 'Venomous', value: `${w.striking >= 2 ? 2 : 1} persistent poison`,
         note: 'Persistent poison from a venomous unarmed attack.' }] : []),
       ...(c.systems.includes('sf2e') && entry?.data.granted_by_feat === 'Shearing Beak' && entry.name === 'Beak'
