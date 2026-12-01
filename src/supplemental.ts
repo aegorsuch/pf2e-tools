@@ -578,9 +578,9 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
     ...familiarFeatCopies,
     ...copiedClassFeats,
     ...BLOODRAGER_INSIGHTS.map(({ tradition, skill }) =>
-      homebrewFeat(`bloodragers-insight-${tradition.toLowerCase()}`, `Bloodrager's Insight (${tradition})`, 2, ['Archetype'],
+      homebrewFeat(`bloodragers-insight-${tradition.toLowerCase()}`, `Charismatic Bloodrager (${tradition})`, 2, ['Archetype'],
         `Use your Charisma modifier instead of the usual ability modifier for ${skill} checks.`,
-        { archetype: 'Bloodrager', prerequisite: 'Bloodrager' })),
+        { archetype: 'Bloodrager', prerequisite: `${tradition} Bloodrager` })),
     homebrewFeat('swordsgoblin', 'Swordsgoblin', 5, ['Goblin'],
       'Your proficiency rank with the explosive dogslicer matches your highest weapon or unarmed attack proficiency rank.'),
     homebrewFeat('cave-skitter', 'Cave Skitter', 17, ['Goblin'],

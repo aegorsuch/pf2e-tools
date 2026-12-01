@@ -23,15 +23,28 @@ export async function ensureSupplementalContent() {
     DISARMING_RUNE, GRAPPLING_MODULE, GRAPPLING_RUNE, PARRYING_RUNE, THROWING_RUNE,
     SHOVING_MODULE, SHOVING_RUNE, HAFT_STRIKER_WEAPON, HUNTERS_ARROWHEADS, KILLERS_BELT_MAJOR, MAZMEZZ_DEITY,
     PLASMA_ARRAY, SUPERIOR_DATAJACK, GREATER_GENETIC_BACKUP, PILOTING_INTERFACES, ADVANCED_PILOTING_INSTRUMENTS, homebrewCharacterOptions, homebrewCompanions, homebrewWeapons, migrateCopiedFeats, migrateMobileHunt,
-    removeColdIronTusks,
+    removeColdIronTusks, BLOODRAGER_INSIGHTS,
   } = supplemental
   await db.transaction('rw', db.content, db.characters, async () => {
     const tusks = await db.content.get('homebrew:cold-iron-tusks')
     if (tusks && !tusks.deleted) await removeEntry(tusks.id)
     const mobileHunter = await db.content.get('homebrew:mobile-hunter')
+    const bloodragerRenames = new Map<string, { id: string; name: string }>()
+    for (const { tradition } of BLOODRAGER_INSIGHTS) {
+      const id = `homebrew:bloodragers-insight-${tradition.toLowerCase()}`
+      const existing = await db.content.get(id)
+      if (!existing || existing.updatedAt === 1 && !existing.deleted) {
+        bloodragerRenames.set(`Bloodrager's Insight (${tradition})`, { id, name: `Charismatic Bloodrager (${tradition})` })
+      }
+    }
     for (const character of await db.characters.toArray()) {
       const migrated = migrateCopiedFeats(normalizeAcolyte(removeColdIronTusks(character)))
-      const updated = !mobileHunter || mobileHunter.updatedAt === 1 && !mobileHunter.deleted ? migrateMobileHunt(migrated) : migrated
+      const mobile = !mobileHunter || mobileHunter.updatedAt === 1 && !mobileHunter.deleted ? migrateMobileHunt(migrated) : migrated
+      const feats = mobile.feats.map(feat => {
+        const rename = bloodragerRenames.get(feat.name)
+        return rename && (!feat.sourceId || feat.sourceId === rename.id) ? { ...feat, name: rename.name } : feat
+      })
+      const updated = feats.some((feat, index) => feat !== mobile.feats[index]) ? { ...mobile, feats } : mobile
       if (updated !== character) await db.characters.put({ ...updated, updatedAt: Date.now() })
     }
     if (!await db.content.get(HAFT_STRIKER_WEAPON.id)) await db.content.add(HAFT_STRIKER_WEAPON)
@@ -72,7 +85,7 @@ export async function ensureSupplementalContent() {
         'homebrew:persistent-magic-hide', 'homebrew:mobile-hunter', 'homebrew:divine-warrior', 'homebrew:primal-warrior', 'homebrew:instinctive-support',
         'homebrew:ears-of-the-forest-druid', 'homebrew:ears-of-the-forest-ranger', 'homebrew:opening-stance-ranger',
         'homebrew:versatile-envoy', 'homebrew:versatile-operative', PLASMA_ARRAY.id, SUPERIOR_DATAJACK.id, GREATER_GENETIC_BACKUP.id].includes(entry.id)
-        || entry.id.startsWith('homebrew:piloting-interface-')
+        || entry.id.startsWith('homebrew:bloodragers-insight-') || entry.id.startsWith('homebrew:piloting-interface-')
         || entry.id.startsWith('homebrew:laser-focus-rifle') || entry.id.startsWith('homebrew:liminal-focus-rifle'))
         && existing.updatedAt === 1 && !existing.deleted) await db.content.put(entry)
     }

@@ -1364,14 +1364,16 @@ it.each([
 ] as const)('uses Charisma for %s Bloodrager Insight skill checks', (tradition, skill, originalAbility) => {
   const c: Character = { ...base, className: 'Barbarian', subclass: 'Bloodrager', level: 2,
     abilities: { ...base.abilities, int: 18, wis: 18, cha: 12 }, rankOverrides: { [skill]: 1 },
-    feats: [{ name: `Bloodrager's Insight (${tradition})`, type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' }] }
+    feats: [{ name: 'Bloodrager Dedication', type: 'Class Feat', level: 2, slot: 'class:2:0', choice: tradition },
+      { name: `Charismatic Bloodrager (${tradition})`, type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' }] }
   const row = (character: Character, name: string = skill) =>
     renderToStaticMarkup(<SkillsSection c={character} entries={[ranger]} save={() => {}} />)
       .split(`class="skill-name">${name}`)[1].split('class="skill-name">')[0]
   expect(row(c)).toContain('<small>Charisma</small>+1')
   expect(row(c)).toContain('<b>+5')
-  expect(row({ ...c, feats: [] })).toContain(`<small>${originalAbility}</small>+4`)
+  expect(row({ ...c, feats: c.feats.slice(0, 1) })).toContain(`<small>${originalAbility}</small>+4`)
   expect(row({ ...c, subclass: 'Fury' })).toContain(`<small>${originalAbility}</small>+4`)
+  expect(row({ ...c, feats: [{ ...c.feats[0], choice: 'Invalid' }, c.feats[1]] })).toContain(`<small>${originalAbility}</small>+4`)
   expect(row({ ...c, level: 1 })).toContain(`<small>${originalAbility}</small>+4`)
   expect(row(c, 'Medicine')).toContain('<small>Wisdom</small>+4')
 })

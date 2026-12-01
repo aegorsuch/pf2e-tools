@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import type { ContentEntry } from './types'
+import type { Character, ContentEntry } from './types'
 
 const mocks = vi.hoisted(() => {
   const content = {
@@ -106,6 +106,27 @@ it('refreshes an existing Thunder and Fang feat so its stance is visible', async
 
   expect(mocks.content.put).toHaveBeenCalledWith(feat)
   expect(featDisplayName(feat)).toBe('Thunder and Fang Stance')
+})
+
+it('renames bundled Bloodrager feats and saved selections without overwriting edited content', async () => {
+  const feats = homebrewCharacterOptions([]).filter(entry => entry.id.startsWith('homebrew:bloodragers-insight-'))
+  const [arcane, divine] = feats
+  const stale = { ...arcane, name: "Bloodrager's Insight (Arcane)", data: { archetype: 'Bloodrager', prerequisite: 'Bloodrager' } }
+  const edited = { ...divine, name: "Bloodrager's Insight (Divine)", updatedAt: 42 }
+  const character: Character = { id: 'bloodrager', name: 'Test', systems: ['pf2e'], level: 2,
+    className: 'Barbarian', subclass: 'Bloodrager', abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: stale.name, sourceId: stale.id, type: 'Archetype Feat', level: 2 },
+      { name: edited.name, sourceId: edited.id, type: 'Archetype Feat', level: 2 },
+      { name: stale.name, sourceId: 'custom:other', type: 'Archetype Feat', level: 2 }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  mocks.content.get.mockImplementation(async (id: string) => id === stale.id ? stale : id === edited.id ? edited : undefined)
+  mocks.characters.toArray.mockResolvedValueOnce([character])
+  await ensureSupplementalContent()
+  expect(mocks.content.put).toHaveBeenCalledWith(arcane)
+  expect(mocks.content.put).not.toHaveBeenCalledWith(expect.objectContaining({ id: edited.id }))
+  expect(mocks.characters.put).toHaveBeenCalledWith(expect.objectContaining({ feats: [
+    { ...character.feats[0], name: 'Charismatic Bloodrager (Arcane)' }, character.feats[1], character.feats[2],
+  ] }))
 })
 
 it.each([{ updatedAt: 2, deleted: false }, { updatedAt: 1, deleted: true }])(

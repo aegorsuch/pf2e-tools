@@ -810,8 +810,8 @@ it('checks every Bloodrager feat prerequisite and the selected tradition skill',
     .toContain('Bloodrager Dedication')
 })
 
-it('offers Bloodrager Insight feats only to Bloodrager barbarians', () => {
-  const feats = homebrewCharacterOptions([]).filter(feat => feat.name.startsWith("Bloodrager's Insight ("))
+it('offers Charismatic Bloodrager feats only for the matching Bloodrager tradition', () => {
+  const feats = homebrewCharacterOptions([]).filter(feat => feat.name.startsWith('Charismatic Bloodrager ('))
   expect(feats).toHaveLength(4)
   const dedication = entry('feat', 'Bloodrager Dedication', { prerequisite: 'Bloodrager', archetype: 'Bloodrager' }, 2, ['Archetype', 'Dedication'])
   const entries = [dedication, ...feats]
@@ -819,13 +819,17 @@ it('offers Bloodrager Insight feats only to Bloodrager barbarians', () => {
     feats: [{ name: dedication.name, type: 'Class Feat', level: 2, slot: 'class:2:0', choice: 'Occult' }] }
   const slot = { category: 'archetype' as const, level: 2, key: 'archetype:2:0' }
   for (const feat of feats) {
+    const tradition = /\((.+)\)/.exec(feat.name)![1]
+    const matching = { ...c, feats: [{ ...c.feats[0], choice: tradition }] }
     expect(feat.level).toBe(2)
-    expect(eligibleFeats(entries, c, slot)).toContain(feat)
-    expect(eligibleFeats(entries, { ...c, subclass: 'Fury' }, slot)).not.toContain(feat)
-    expect(eligibleFeats(entries, { ...c, className: 'Ranger' }, slot)).not.toContain(feat)
-    expect(eligibleFeats(entries, { ...c, feats: [] }, slot)).not.toContain(feat)
-    expect(eligibleFeats(entries, c, { ...slot, level: 1 })).not.toContain(feat)
-    expect(eligibleFeats(entries, c, { ...slot, category: 'class', key: 'class:2:bloodrager' })).not.toContain(feat)
+    expect(eligibleFeats(entries, matching, slot)).toContain(feat)
+    const other = tradition === 'Occult' ? 'Arcane' : 'Occult'
+    expect(eligibleFeats(entries, { ...c, feats: [{ ...c.feats[0], choice: other }] }, slot)).not.toContain(feat)
+    expect(eligibleFeats(entries, { ...matching, subclass: 'Fury' }, slot)).not.toContain(feat)
+    expect(eligibleFeats(entries, { ...matching, className: 'Ranger' }, slot)).not.toContain(feat)
+    expect(eligibleFeats(entries, { ...matching, feats: [] }, slot)).not.toContain(feat)
+    expect(eligibleFeats(entries, matching, { ...slot, level: 1 })).not.toContain(feat)
+    expect(eligibleFeats(entries, matching, { ...slot, category: 'class', key: 'class:2:bloodrager' })).not.toContain(feat)
   }
 })
 

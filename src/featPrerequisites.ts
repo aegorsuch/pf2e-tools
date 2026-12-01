@@ -400,8 +400,11 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
       return evaluate('Warrior of Legend Dedication', level, trail)
     if (['bloodrager', 'vindicator', 'avenger', 'runelord', 'warrior of legend'].includes(name)
       && trail.has(`${name} dedication`)) return resultFor(key(facts.classArchetype ?? '') === name, text)
-    if (name === 'bloodrager' && [...trail].some(feat => /^bloodrager's insight \((?:arcane|divine|primal|occult)\)$/.test(feat)))
-      return resultFor(key(facts.classArchetype ?? '') === 'bloodrager', text)
+    const bloodragerTradition = /^(arcane|divine|primal|occult) bloodrager$/.exec(name)
+    if (bloodragerTradition && [...trail].some(feat => /^charismatic bloodrager \((?:arcane|divine|primal|occult)\)$/.test(feat)))
+      return resultFor(key(facts.classArchetype ?? '') === 'bloodrager'
+        && key(facts.bloodragerTradition ?? '') === bloodragerTradition[1]
+        && facts.feats.some(feat => key(feat.name) === 'bloodrager dedication' && feat.level <= level), text)
     const bloodragerSkill = /^(master|legendary) in arcana or religion, depending on your chosen tradition$/.exec(name)
     if (bloodragerSkill && (trail.has('surging blood magic') || trail.has('exultant blood magic'))) {
       const skill = facts.bloodragerTradition === 'Arcane' ? 'Arcana'

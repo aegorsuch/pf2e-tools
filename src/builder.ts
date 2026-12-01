@@ -4930,8 +4930,10 @@ export interface StatDef { name: string; ability: Ability; kind: 'skill' | 'save
 
 export function statDefs(c: Character): StatDef[] {
   const nimble = c.level >= 4 && activeFeatsNamed(c, 'Nimble Athlete').length > 0
+  const bloodragerTradition = activeFeatsNamed(c, 'Bloodrager Dedication')[0]?.choice
   const insights = selectedClassArchetype(c)?.name === 'Bloodrager'
-    ? new Set(BLOODRAGER_INSIGHTS.filter(({ tradition }) => activeFeatsNamed(c, `Bloodrager's Insight (${tradition})`).length)
+    ? new Set(BLOODRAGER_INSIGHTS.filter(({ tradition }) => bloodragerTradition === tradition
+      && activeFeatsNamed(c, `Charismatic Bloodrager (${tradition})`).length)
       .map(({ skill }) => skill)) : new Set<string>()
   const skills: [string, Ability][] = [
     ['Acrobatics', 'dex'], ['Arcana', 'int'], ['Athletics', nimble && c.abilities.dex > c.abilities.str ? 'dex' : 'str'], ['Crafting', 'int'], ['Deception', 'cha'],

@@ -9,7 +9,7 @@ import type { Character, ContentEntry } from './types'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
-it('offers Bloodrager Insight feats in the archetype picker, not the class picker', async () => {
+it('offers Charismatic Bloodrager feats in the archetype picker, not the class picker', async () => {
   const previous = getSettings()
   updateSettings({ freeArchetype: true, bloodragerClassFeat: true })
   const dedication: ContentEntry = { id: 'bloodrager', kind: 'feat', name: 'Bloodrager Dedication', level: 2,
@@ -30,9 +30,11 @@ it('offers Bloodrager Insight feats in the archetype picker, not the class picke
     const classPicker = container.querySelector<HTMLSelectElement>('select[aria-label="L02 Class feat"]')!
     const archetypePicker = document.querySelector('[aria-label="L02 Dedication feat picker"]')!
     expect(archetypePicker).not.toBeNull()
-    expect([...classPicker.options].some(option => option.textContent?.includes("Bloodrager's Insight"))).toBe(false)
+    expect([...classPicker.options].some(option => option.textContent?.includes('Charismatic Bloodrager'))).toBe(false)
     for (const tradition of ['Arcane', 'Divine', 'Primal', 'Occult']) {
-      expect(archetypePicker.textContent).toContain(`Bloodrager's Insight (${tradition})`)
+      const option = archetypePicker.querySelector<HTMLButtonElement>(`button[aria-label^="L02 Dedication: Charismatic Bloodrager (${tradition})"]`)!
+      expect(option).not.toBeNull()
+      expect(option.disabled).toBe(tradition !== 'Occult')
     }
   } finally {
     await act(async () => root.unmount())
