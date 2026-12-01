@@ -217,7 +217,7 @@ it.each([[2, 2, 4], [3, 3, 6], [10, 10, 20]])(
     expect(buttons).toHaveLength(3)
     for (const [index, action] of ['One Action', 'Two Actions', 'Three Actions'].entries()) {
       expect(buttons[index]).toContain(`aria-label="${action}"`)
-      expect(buttons[index]).toContain(`${index === 0 ? single : multiple}d6 fire`)
+      expect(buttons[index]).toContain(`${index === 0 ? single : multiple}d6 Fire`)
     }
     expect(spellDamage('Blazing Bolt', 1)).toEqual([])
   },
@@ -328,8 +328,9 @@ it.each([[1, 2, 1], [5, 10, 5], [10, 20, 10]])(
       source: 'official', level: 1, traits: [], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 1 }
     const markup = renderToStaticMarkup(<SpellActions name="Phantom Pain" rank={rank} entry={entry} />)
     const button = markup.match(/<button[^>]*>[\s\S]*?<\/button>/)?.[0].replace(/^<button[^>]*>/, '')
-    expect(button).toContain(`${initial}d4 mental`)
-    expect(button).toContain(`${persistent}d4 persistent mental`)
+    expect(button).toContain(`${initial}d4 Mental`)
+    expect(button).not.toContain(`${persistent}d4 persistent mental`)
+    expect(markup).toContain(`${persistent}d4 persistent mental`)
     expect(button).toContain('aria-label="Two Actions"')
     const setResult = vi.fn()
     vi.mocked(useState).mockReturnValueOnce([undefined, setResult])
@@ -589,8 +590,8 @@ it('offers Quantum Negation damage by target level without calculating save outc
   expect(html.match(/<button /g)).toHaveLength(1)
   const visible = html.match(/<button[^>]*>[\s\S]*?<\/button>/)?.[0].replace(/^<button[^>]*>/, '')
   expect(visible).toContain('aria-label="Two Actions"')
-  expect(visible).toContain('25d10 untyped damage')
-  expect(visible).toContain('20d10 untyped damage')
+  expect(visible).toContain('25d10 Untyped damage')
+  expect(visible).toContain('20d10 Untyped damage')
   const damages = rolls.map(roll => roll.damage)
   const setResults = vi.fn()
   vi.mocked(useState).mockReturnValueOnce([undefined, setResults])

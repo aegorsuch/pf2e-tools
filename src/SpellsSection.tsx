@@ -1054,11 +1054,12 @@ export function TailwindActions({ c, save, entry, rank, disabled }: Pick<Section
   entry: ContentEntry; rank: number; disabled?: boolean
 }) {
   const active = !!c.activeSpells?.includes('Tailwind')
-  return <ActiveSpellActions name="Tailwind" entry={entry} rank={rank}
+  const toggle = (label: string) => <input type="checkbox" aria-label={label} checked={active}
+    disabled={!active && disabled} onChange={event => save(spellActiveChange(c, 'Tailwind', event.target.checked))} />
+  return <>{toggle('Tailwind active (spell)')}<ActiveSpellActions name="Tailwind" entry={entry} rank={rank}
     actions={typeof entry.data.actions === 'string' ? entry.data.actions : 'Two Actions'}>
-    <label><input type="checkbox" aria-label="Tailwind active" checked={active}
-      disabled={!active && disabled} onChange={event => save(spellActiveChange(c, 'Tailwind', event.target.checked))} /> Active</label>
-  </ActiveSpellActions>
+    <label>{toggle('Tailwind active')} Active</label>
+  </ActiveSpellActions></>
 }
 
 export function FalseVitalityActions({ c, save, entry, rank, actions, disabled }: Pick<SectionProps, 'c' | 'save'> & {
@@ -1095,6 +1096,28 @@ function ShieldActions({ c, entries, save, entry, rank, disabled }: SectionProps
       disabled={!active && (disabled || boneShieldActive(c))}
       onChange={event => save(spellActiveChange(c, 'Shield', event.target.checked))} /> Raise Shield Cantrip (+1 AC)</label>
   </ActiveSpellActions>
+}
+
+function SlotSpellStatus({ c, entries, save, entry, rank, disabled }: SectionProps & {
+  entry: ContentEntry; rank: number; disabled?: boolean
+}) {
+  const name = entry.name
+  if (['Tailwind', 'Summon Celestial'].includes(name)
+    || !AUTOMATED_SPELL_EFFECTS.includes(name) && !['Shield', 'Bone Shield', 'False Vitality'].includes(name)) return null
+  const active = name === 'Magic Hide' ? isMagicHideActive(c, entries)
+    : name === 'Bone Shield' ? boneShieldActive(c) : !!c.activeSpells?.includes(name)
+  const blocked = persistentSpellLocked(c, name) || !active && (disabled
+    || name === 'Shield' && boneShieldActive(c)
+    || name === 'False Vitality' && (!Number.isInteger(rank) || rank < 2 || rank > 10))
+  return <input type="checkbox" aria-label={`${name} active (spell)`} checked={active} disabled={!!blocked}
+    onChange={event => {
+      const next = event.target.checked
+      save(name === 'Magic Hide' ? magicHideChange(c, next)
+        : name === 'Bone Shield' ? boneShieldChange(c, next)
+        : name === 'False Vitality' ? { ...spellActiveChange(c, name, next), falseVitalityRank: next ? rank : undefined }
+        : name === 'Oaken Resilience' ? { ...spellActiveChange(c, name, next), ...(next ? { oakenResilienceRank: rank } : {}) }
+        : spellActiveChange(c, name, next))
+    }} />
 }
 
 function EatFireActions({ c, save, entry, rank, disabled }: Pick<SectionProps, 'c' | 'save'> & {
@@ -1156,6 +1179,20 @@ function DirgeIcon() {
   </svg>
 }
 
+function SignatureChoice({ rank, value, options, disabled, onChange }: { rank: number; value: string
+  options: { key: string; name: string }[]; disabled?: boolean; onChange: (value: string) => void }) {
+  return <label>Signature{' '}<select aria-label={`Signature spell rank ${rank}`} value={value}
+    disabled={disabled && !value} onChange={event => {
+      const next = event.target.value
+      if (!next && value) confirmRemoval(`signature spell "${options.find(option => option.key === value)?.name ?? value}"`, () => onChange(next))
+      else onChange(next)
+    }}>
+    <option value="">Not Selected</option>
+    {value && !options.some(option => option.key === value) && <option value={value} disabled>Unavailable</option>}
+    {options.map(option => <option key={option.key} value={option.key}>{option.name}</option>)}
+  </select></label>
+}
+
 function SignatureCast({ name, baseRank, slots, spent, onCast, bonusRank }: { name: string; baseRank: number
   slots: Record<number, number>; spent: string[]; onCast: (key: string) => void; bonusRank?: number }) {
   const availableSlots = bonusRank === undefined ? slots : { ...slots, [bonusRank]: (slots[bonusRank] ?? 0) + 1 }
@@ -1191,7 +1228,7 @@ function SpellbookRankButton({ book, rank, onOpen }: {
 
 function SpellColumns() {
   return <div className="spellbook-columns" aria-hidden="true">
-    <span>Spell</span><span>Duration</span><span>Range</span><span>Save</span><span>Area/Targets</span>
+    <span>Spell</span><span>Duration</span><span>Range</span><span>Defense</span><span>Area/Targets</span>
   </div>
 }
 
@@ -1254,6 +1291,9 @@ function SpellItem({ c, entries = [], name, nameControl, entry, note, onRemove, 
         <div className="spell-title">{nameControl ?? <EntryDescription name={name} entry={entry} />}
           {onRemove && <button type="button" className="spell-remove" aria-label={`Remove ${name}`} title="Remove"
             onClick={() => confirmRemoval(`spell "${name}"`, onRemove)}>×</button>}
+          {onToggle && <input type="checkbox" aria-label={`${name} active (spell)`} checked={!!active}
+            disabled={!!active && persistentSpellLocked(c, name)}
+            onChange={event => onToggle(event.target.checked)} />}
           {onToggle && name === 'Fly' ? <button type="button" className="spell-action-button"
             aria-label={active ? `Deactivate ${name}` : `Activate ${name}`} aria-pressed={!!active}
             onClick={() => onToggle(!active)}><ActionIcon actions={activeActions
@@ -1274,7 +1314,7 @@ function SpellItem({ c, entries = [], name, nameControl, entry, note, onRemove, 
       <span><small>Duration</small>{metadata.duration}{metadata.durationNote
         && <SourceNote source="Persistent Animal Feature" note={metadata.durationNote} inlineSource={false} />}</span>
       <span><small>Range</small>{metadata.range}</span>
-      <span><small>Save</small>{spellSave(metadata.save, saveDC, entry, attackBonus)}</span>
+      <span><small>Defense</small>{spellSave(metadata.save, saveDC, entry, attackBonus)}</span>
       <span><small>Area/Targets</small>{metadata.targets}</span>
       {children && <div className="innate-spell-controls">
         {children}
@@ -1447,6 +1487,10 @@ export function WitchwarperRepertoire({ c, entries, save }: SectionProps) {
         <h5>{title} ({spellSlotCount(selectedCount, count)})
           {slotIncreaseNotesByRank.get(rank)?.length
             && <SourceNote source={sourceLabel} note={slotIncreaseNotesByRank.get(rank)!.join('; ')} />}</h5>
+        {c.level >= 3 && rank > 0 && <SignatureChoice rank={rank} value={sc.signatureSpells?.[rank] ?? ''}
+          options={known.filter(slot => slot.rank === rank && slot.valid && slot.entry)
+            .map(slot => ({ key: slot.key, name: slot.entry!.name }))}
+          onChange={value => setSc({ signatureSpells: { ...sc.signatureSpells, [rank]: value } })} />}
         <SpellColumns />
         <ul>{known.filter(slot => slot.rank === rank).map((slot, index) => ({ slot, index }))
           .sort((a, b) => compareSelectedSpells(a.slot.entry?.name ?? a.slot.granted ?? a.slot.value,
@@ -1500,17 +1544,11 @@ export function WitchwarperRepertoire({ c, entries, save }: SectionProps) {
                 onClick={() => {
                   if (slot.valid && freeSlot) setSc({ spentSlots: [...new Set([...(sc.spentSlots ?? []), freeSlot])] })
                 }}>Cast</button>}
-              {c.level >= 3 && rank > 0 && <button type="button" disabled={!slot.valid}
-                aria-label={`Signature spell rank ${rank} choice ${index + 1}`} aria-pressed={signature}
-                className={signature ? 'on' : ''} onClick={() => {
-                  const select = () => setSc({ signatureSpells: { ...sc.signatureSpells, [rank]: signature ? '' : slot.key } })
-                  if (signature) confirmRemoval(`signature spell "${slot.entry?.name}"`, select)
-                  else select()
-                }}>Signature</button>}
               {signature && <select aria-label={`Cast rank for ${slot.entry?.name}`} value={castRank}
                 onChange={event => setCastRanks({ ...castRanks, [slot.key]: Number(event.target.value) })}>
                 {allowedRanks.map(value => <option key={value} value={value}>Rank {value}</option>)}
               </select>}
+              {slot.entry && <SlotSpellStatus c={c} entries={entries} save={save} entry={slot.entry} rank={castRank} disabled={!slot.valid} />}
               {slot.entry && (slot.entry.name === 'Shield'
                 ? <ShieldActions c={c} entries={entries} save={save} entry={slot.entry} rank={castRank} disabled={!slot.valid} />
                 : slot.entry.name === 'Eat Fire'
@@ -1537,7 +1575,7 @@ export function WitchwarperRepertoire({ c, entries, save }: SectionProps) {
             </div>
             <span><small>Duration</small>{metadata.duration}</span>
             <span><small>Range</small>{metadata.range}</span>
-            <span><small>Save</small>{spellSave(metadata.save, dc, slot.entry, dc === undefined ? undefined : dc - 10)}</span>
+            <span><small>Defense</small>{spellSave(metadata.save, dc, slot.entry, dc === undefined ? undefined : dc - 10)}</span>
             <span><small>Area/Targets</small>{metadata.targets}</span>
             {(slot.value || slot.granted) && !slot.valid
               && <small className="innate-spell-controls" role="status">Selected repertoire spell unavailable for your current spell list or rank.</small>}
@@ -2002,7 +2040,7 @@ export function AnimistApparitionSpells({ c, entries, save }: SectionProps) {
             <span><small>Spell</small>{selectedEntry?.name ?? (selectedValue ? `${selectedValue} (unavailable)` : '—')}</span>
             <span><small>Rank</small>{rank}</span>
             <span><small>Range</small>{selectedEntry ? spellMetadata(selectedEntry, rank, c).range : '—'}</span>
-            <span><small>Save</small>{selectedEntry ? spellSave(spellMetadata(selectedEntry, rank, c).save,
+            <span><small>Defense</small>{selectedEntry ? spellSave(spellMetadata(selectedEntry, rank, c).save,
               spellDifficultyClass(c, entries)) : '—'}</span>
             <span><small>Area/Targets</small>{selectedEntry ? spellMetadata(selectedEntry, rank, c).targets : '—'}</span>
           </li>
@@ -2559,7 +2597,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
         {[...new Set(slot.options.map(entry => entry.name))].map(name => <option key={name}>{name}</option>)}
       </SearchableSelect></div>
       <span><small>Duration</small>—</span><span><small>Range</small>—</span>
-      <span><small>Save</small>—</span><span><small>Area/Targets</small>—</span>
+      <span><small>Defense</small>—</span><span><small>Area/Targets</small>—</span>
     </li>
   }
   const renderItemChoice = (slot: typeof itemChoices[number]) => {
@@ -2590,7 +2628,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
         {options.map(name => <option key={name} value={name}>{name}</option>)}
       </SearchableSelect>{!slot.options.length && <span role="status"> Select a deity with available spell data.</span>}</div>
       <span><small>Duration</small>—</span><span><small>Range</small>—</span>
-      <span><small>Save</small>—</span><span><small>Area/Targets</small>—</span>
+      <span><small>Defense</small>—</span><span><small>Area/Targets</small>—</span>
     </li>
   }
   const innateGroups: { key: string; tradition: string; rank: number; grants: (typeof innate)[];
@@ -3087,6 +3125,18 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
               {magus && <> <SpellbookRankButton book="Magus" rank={rank} onOpen={rank => openSpellbook('Magus', rank)} /></>}
               {technomancer && <> <SpellbookRankButton book="Spell Database" rank={rank} onOpen={rank => openSpellbook('Technomancer', rank)} /></>}
               {witch && <> <SpellbookRankButton book="Witch" rank={rank} onOpen={rank => openSpellbook('Witch', rank)} /></>}</h5>
+            {bard && !cantrip && !activeFeatsNamed(c, 'Ultimate Polymath').length
+              && (bloodrager ? c.level >= 6 && !!activeFeatsNamed(c, 'Rising Blood Magic').length : c.level >= 3)
+              && <SignatureChoice rank={rank} value={sc.signatureSpells?.[rank] ?? ''}
+                options={classRows.filter(row => !row.extra && row.selectedEntry
+                  && options.some(option => (option.entryId ?? option.name) === row.selectedValue || option.name === row.selectedEntry?.name))
+                  .map(row => ({ key: row.slotKey, name: row.selectedEntry!.name }))}
+                disabled={bloodrager && Object.entries(sc.signatureSpells ?? {})
+                  .filter(([spellRank, key]) => Number(spellRank) > 0 && !!sc.prepared?.[key]
+                    && Number(spellRank) in (sc.slots ?? {})).length >= 1
+                    + Number(!!activeFeatsNamed(c, 'Surging Blood Magic').length)
+                    + Number(!!activeFeatsNamed(c, 'Exultant Blood Magic').length)}
+                onChange={value => setSc({ signatureSpells: { ...sc.signatureSpells, [rank]: value } })} />}
             <SpellColumns />
             <ul>{rows.map(row => {
               if (row.kind === 'choice') return renderChoiceSlot(row.slot)
@@ -3174,14 +3224,6 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
                         .find(key => !sc.spentSlots?.includes(key)) : slotKey
                       if (free) setSc({ spentSlots: [...new Set([...(sc.spentSlots ?? []), free])] })
                     }}>Cast</button>}
-                  {bard && (bloodrager ? bloodragerSignatureLimit > 0 : c.level >= 3) && !cantrip && valid && !extra && !activeFeatsNamed(c, 'Ultimate Polymath').length
-                    && <button type="button" className={signature ? 'on' : ''} aria-pressed={signature}
-                      disabled={bloodrager && !signature && bloodragerSignatures.length >= bloodragerSignatureLimit}
-                      aria-label={`Signature spell rank ${rank} choice ${index + 1}`} onClick={() => {
-                        const select = () => setSc({ signatureSpells: { ...sc.signatureSpells, [rank]: signature ? '' : slotKey } })
-                        if (signature) confirmRemoval(`signature spell "${selectedEntry?.name ?? selectedValue}"`, select)
-                        else select()
-                      }}>Signature</button>}
                   {selectedValue ? <SelectedSlotSpell name={selectedSpell?.name ?? selectedEntry?.name ?? selectedValue}
                     entry={selectedEntry} disabled={spent} source={extra?.source}
                     heightened={!cantrip && selectedOption ? Math.max(0, rank - selectedOption.baseRank) : 0}
@@ -3232,6 +3274,8 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
                       {!cantrip && rank > spell.baseRank ? `+${rank - spell.baseRank} ` : ''}{spell.name}
                     </option>)}
                   </SearchableSelect>}
+                  {selectedEntry && <SlotSpellStatus c={c} entries={entries} save={save} entry={selectedEntry}
+                    rank={cantrip ? Math.ceil(c.level / 2) : rank} disabled={!valid} />}
                   {selectedEntry && (selectedEntry.name === 'Shield'
                     ? <ShieldActions c={c} entries={entries} save={save} entry={selectedEntry} rank={cantrip ? Math.ceil(c.level / 2) : rank} disabled={!valid} />
                     : selectedEntry.name === 'Eat Fire'
@@ -3273,7 +3317,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
                 <span><small>Duration</small>{metadata.duration}{metadata.durationNote
                   && <SourceNote source="Persistent Animal Feature" note={metadata.durationNote} inlineSource={false} />}</span>
                 <span><small>Range</small>{metadata.range}</span>
-                <span><small>Save</small>{spellSave(metadata.save, classSpellDC, selectedEntry, classSpellDC === undefined ? undefined : classSpellDC - 10)}</span>
+                <span><small>Defense</small>{spellSave(metadata.save, classSpellDC, selectedEntry, classSpellDC === undefined ? undefined : classSpellDC - 10)}</span>
                 <span><small>Area/Targets</small>{metadata.targets}</span>
                 {selectedValue && !valid && <small className="innate-spell-controls" role="status">
                   Selected spell unavailable for your current spell list or slot rank.

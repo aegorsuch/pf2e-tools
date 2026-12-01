@@ -27,6 +27,8 @@ it('opens Tailwind options and applies its bonus when prepared directly from the
   const markup = render(c, [tailwind])
   expect(markup).toContain('aria-label="Tailwind options"')
   expect(markup).toContain('aria-label="Tailwind active"')
+  expect(markup).toMatch(/aria-label="Tailwind active \(spell\)" checked=""/)
+  expect(render({ ...c, activeSpells: [] }, [tailwind])).toMatch(/aria-label="Tailwind active \(spell\)"(?! checked)/)
   expect(speed(c, [tailwind])).toBe(35)
   expect(speed({ ...c, spellcasting: { ...c.spellcasting!, prepared: { '1:9': tailwind.id } } }, [tailwind])).toBe(25)
 })
@@ -164,7 +166,7 @@ it('prepares accessible primal spells without a manually populated spellbook or 
   expect(html).not.toContain('Spell Rank 1 slot 3')
   expect(html).not.toContain('type="number"')
   expect(html).not.toContain('Filter spells by tradition')
-  expect(html).toContain('<span>Duration</span><span>Range</span><span>Save</span><span>Area/Targets</span>')
+  expect(html).toContain('<span>Duration</span><span>Range</span><span>Defense</span><span>Area/Targets</span>')
 })
 
 it('orders Druid preparation by actual spell rank and labels heightened choices', () => {
@@ -232,7 +234,7 @@ it('retains saved preparations and spent slots while deriving valid current-leve
   expect(html).toContain('disabled="" aria-label="Cast spell slot rank 1 slot 2"')
   expect(html).toContain('Spell Rank 2 slot 2')
   expect(html).not.toContain('Spell Rank 10 slot')
-  expect(html).toContain('<small>Save</small>Will DC 19')
+  expect(html).toContain('<small>Defense</small>Will DC 19')
   expect(JSON.stringify(c)).toBe(before)
 })
 

@@ -602,10 +602,10 @@ it('adds Loaner Spell to Class Spells with a once-daily limit through rank 3 by 
   expect(markup).toContain('Loaner Spell · Spell Rank 2')
   expect(markup).not.toContain('Your allied prepared spellcaster expends a spell slot')
   expect(markup).toContain('aria-label="1 of 1 uses remaining"')
-  expect(markup).toContain(`<small>Save</small>Reflex DC ${classDifficultyClass(c, spells)}`)
+  expect(markup).toContain(`<small>Defense</small>Reflex DC ${classDifficultyClass(c, spells)}`)
   const attackMarkup = renderToStaticMarkup(<SpellsSection
     c={{ ...c, feats: [taken('Loaner Spell', 1, 'Attack spell')] }} entries={spells} save={() => {}} />)
-  expect(attackMarkup).toContain(`<small>Save</small>AC, +${classDifficultyClass(c, spells)! - 10}`)
+  expect(attackMarkup).toContain(`<small>Defense</small>AC, +${classDifficultyClass(c, spells)! - 10}`)
 
   const emptySlot = renderToStaticMarkup(<SpellsSection c={{ ...c, feats: [taken('Loaner Spell')] }} entries={spells} save={() => {}} />)
   expect(emptySlot).toContain('aria-label="Loaner Spell"')
@@ -2173,7 +2173,7 @@ it('shows the class spell attack modifier for Impaling Briars without an Attack 
     feats: [taken(feat.name, 16)] }
   expect(grantedFeatSpells(c, [feat, spell])).toHaveLength(0)
   const html = renderToStaticMarkup(<SpellsSection c={c} entries={[feat, spell]} save={() => {}} />)
-  expect(html).toContain('<small>Save</small>AC, +33; Reflex DC 43')
+  expect(html).toContain('<small>Defense</small>AC, +33; Reflex DC 43')
   expect(html).toContain('Reflex DC 43')
 })
 
@@ -3163,9 +3163,9 @@ it('shows Warden and other focus metadata with class proficiency and source-spec
     abilities: { ...base.abilities, wis: 22, cha: 14 },
     feats: [taken('Initiate Warden', 1, 'Warden Test'), taken(source.name)] }
   const html = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
-  expect(html).toContain('<small>Save</small>Will DC 42')
+  expect(html).toContain('<small>Defense</small>Will DC 42')
   expect(html).not.toContain('Focus Spells Rank')
-  expect(html).toContain('<small>Save</small>Will DC 38')
+  expect(html).toContain('<small>Defense</small>Will DC 38')
   expect(html.match(/<small>Duration<\/small>1 minute/g)).toHaveLength(2)
   expect(html.match(/<small>Range<\/small>30 feet/g)).toHaveLength(2)
   expect(html.match(/<small>Area\/Targets<\/small>One creature/g)).toHaveLength(2)
@@ -3200,7 +3200,7 @@ it('uses class DC and selected slot rank for prepared spell metadata', () => {
   const entries = [fear, tracks, master, entry('Wizard', 'class', { attribute: 'Intelligence', tradition: 'Arcane' })]
   const html = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
   const rows = html.match(/<li class="spellbook-row">[\s\S]*?<\/li>/g)?.filter(row => !row.includes("Cantrip slot"))
-  expect(rows?.[0]).toContain('<small>Save</small>Will DC 44')
+  expect(rows?.[0]).toContain('<small>Defense</small>Will DC 44')
   expect(html).toContain('aria-label="Cast spell slot rank 4 slot 1"')
   const tracksRow = rows?.find(row => row.includes('aria-label="Cast spell slot rank 4 slot 1"'))
   expect(tracksRow).toContain('<small>Duration</small>8 hours')

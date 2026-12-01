@@ -19,7 +19,8 @@ const render = (c: Character, entries: ContentEntry[] = [spell('Fear', 1),
   renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
 
 it('lets a Bard mark a signature spell and cast it at a higher rank', () => {
-  expect(render(bard([]))).toContain('aria-label="Signature spell rank 1 choice 1"')
+  expect(render(bard([]))).toContain('aria-label="Signature spell rank 1"')
+  expect(render(bard([]))).not.toContain('>Signature</button>')
   expect(render(bard([]))).not.toContain('Cast rank for Fear')
   const html = render(bard([], { 1: '1:0' }))
   expect(html).toContain('aria-label="Cast rank for Fear"')

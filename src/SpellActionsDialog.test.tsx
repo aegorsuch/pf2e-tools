@@ -3,7 +3,7 @@ import { act, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { SpellActions } from './SpellDamage'
-import { SpellsSection, SpiritOfTheBeastOptions } from './SpellsSection'
+import { SpellsSection, SpiritOfTheBeastOptions, TailwindActions } from './SpellsSection'
 import { StatusesContent, StatusesSummary } from './StatusesSection'
 import { SensesAndSpeedSummary, SkillsSection } from './SkillsSection'
 import { MinionsSection } from './MinionsSection'
@@ -27,14 +27,102 @@ it('shows spell damage on the roll button and restores its formula when dismisse
       source: 'official', level: 1, traits: [], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
     await act(async () => root.render(<SpellActions name="Animal Allies" rank={1} entry={entry} />))
     const button = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Animal Allies: Damage"]')!
-    expect(button.textContent).toContain('3d4')
+    expect(button.textContent).toContain('3d4 Piercing')
+    expect(button.textContent).not.toContain('Damage')
     await act(async () => button.click())
-    expect(button.textContent).toContain('3 piercing')
+    expect(button.textContent?.trim()).toBe('3 Piercing')
     expect(button.getAttribute('aria-label')).toContain('Hide')
     expect(container.querySelector('output')).toBeNull()
     await act(async () => button.click())
     expect(button.textContent).toContain('3d4')
   } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
+
+it('replaces Boil Blood formula with its rolled fire damage', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const random = vi.spyOn(Math, 'random')
+  for (let i = 0; i < 6; i++) random.mockReturnValueOnce(0.6)
+  for (let i = 0; i < 4; i++) random.mockReturnValueOnce(0.4)
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    const entry: ContentEntry = { id: 'boil-blood', name: 'Boil Blood', systems: ['pf2e'], kind: 'spell',
+      source: 'official', level: 8, traits: [], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+    await act(async () => root.render(<SpellActions name="Boil Blood" rank={8} entry={entry} />))
+    const button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Boil Blood: Damage"]')!
+    expect(button.textContent).toBe('10d10 Fire')
+    await act(async () => button.click())
+    expect(button.textContent?.trim()).toBe('62 Fire')
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
+
+it('shows only the primary formula when spell damage has conditional effects', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    const entry: ContentEntry = { id: 'needle-darts', name: 'Needle Darts', systems: ['pf2e'], kind: 'spell',
+      source: 'official', level: 1, traits: [], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+    await act(async () => root.render(<SpellActions name="Needle Darts" rank={10} entry={entry} damageBonus={8} />))
+    const button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Needle Darts: Damage and Critical hit persistent"]')!
+    expect(button.textContent).toBe('12d4+8 Piercing')
+    expect(button.title).toContain('Critical hit persistent: 10 bleed')
+    expect(button.title).toContain('Rage: 4 persistent bleed')
+  } finally { await act(async () => root.unmount()); vi.unstubAllGlobals() }
+})
+
+it('toggles Tailwind from its spell-row checkbox and keeps the dialog in sync', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const entry: ContentEntry = { id: 'tailwind', name: 'Tailwind', systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 1, traits: [], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+  const initial: Character = { id: 'test', name: 'Test', systems: ['pf2e'], level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 18, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  function Harness() {
+    const [c, setC] = useState(initial)
+    return <TailwindActions c={c} entry={entry} rank={1} save={patch => setC(previous => ({ ...previous, ...patch }))} />
+  }
+  try {
+    await act(async () => root.render(<Harness />))
+    const row = container.querySelector<HTMLInputElement>('[aria-label="Tailwind active (spell)"]')!
+    const dialog = container.querySelector<HTMLInputElement>('[aria-label="Tailwind active"]')!
+    expect(row.checked).toBe(false)
+    await act(async () => row.click())
+    expect(row.checked).toBe(true)
+    expect(dialog.checked).toBe(true)
+    await act(async () => dialog.click())
+    expect(row.checked).toBe(false)
+  } finally { await act(async () => root.unmount()); vi.unstubAllGlobals() }
+})
+
+it('selects a signature spell once per rank without per-spell signature buttons', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const spell: ContentEntry = { id: 'fear', name: 'Fear', systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 1, traits: [], description: '', data: { tradition: 'Occult' }, effects: [], updatedAt: 0 }
+  const classEntry: ContentEntry = { ...spell, id: 'bard', name: 'Bard', kind: 'class', level: 0,
+    data: { tradition: 'Occult', attribute: 'Charisma' } }
+  const initial: Character = { id: 'bard', name: 'Bard', className: 'Bard', systems: ['pf2e'], level: 5,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 18 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    spells: [{ name: 'Fear', entryId: 'fear', rank: 1, cantrip: false }],
+    spellcasting: { ability: 'cha', tradition: 'Occult', rank: 1, slots: {}, prepared: { '1:0': 'fear' } } }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  function Harness() {
+    const [c, setC] = useState(initial)
+    return <SpellsSection c={c} entries={[spell, classEntry]} save={patch => setC(previous => ({ ...previous, ...patch }))} />
+  }
+  try {
+    await act(async () => root.render(<Harness />))
+    const select = container.querySelector<HTMLSelectElement>('[aria-label="Signature spell rank 1"]')!
+    expect(select).toBeTruthy()
+    expect(container.querySelector('[aria-label^="Signature spell rank 1 choice"]')).toBeNull()
+    await act(async () => { select.value = '1:0'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+    expect(select.value).toBe('1:0')
+    expect(container.querySelector('[aria-label="Cast rank for Fear"]')).toBeTruthy()
+  } finally { await act(async () => root.unmount()); vi.unstubAllGlobals() }
 })
 
 it('shows multiple spell roll results together on the action button', async () => {
@@ -46,11 +134,29 @@ it('shows multiple spell roll results together on the action button', async () =
     await act(async () => root.render(<SpellActions name="Supercharge Prism" rank={5} />))
     const button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Supercharge Prism: Damage"]')!
     await act(async () => button.click())
-    expect(button.textContent).toContain('Damage: 6 force')
-    expect(button.textContent).toContain('Temporary HP: 6 temporary HP')
+    expect(button.textContent).toContain('6 Force')
+    expect(button.textContent).not.toContain('Damage:')
+    expect(button.textContent).toContain('Temporary HP: 6 Temporary HP')
     expect(container.querySelector('output')).toBeNull()
     await act(async () => button.click())
     expect(button.textContent).toContain('6d6')
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
+
+it('omits the generic damage label but retains conditional damage details', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    const entry: ContentEntry = { id: 'chilling-darkness', name: 'Chilling Darkness', systems: ['pf2e'], kind: 'spell',
+      source: 'official', level: 3, traits: [], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+    await act(async () => root.render(<SpellActions name="Chilling Darkness" rank={3} entry={entry} />))
+    const button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Chilling Darkness: Damage and Extra damage against holy creatures"]')!
+    await act(async () => button.click())
+    expect(button.textContent?.trim()).toBe('5 Cold; Extra damage against holy creatures: 5 Spirit')
+    await act(async () => button.click())
+    expect(button.textContent).toContain('5d6')
   } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
 })
 
@@ -864,9 +970,9 @@ it('rolls and hides requested spell damage', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.spyOn(Math, 'random').mockReturnValue(0)
   const spells = [
-    { name: 'Animal Allies', rank: 3, actions: 'Two Actions', label: 'Damage', expected: '9 piercing' },
-    { name: 'Armor of Thorn and Claw', rank: 3, actions: 'Two Actions', label: 'Persistent bleed', expected: '2 persistent bleed' },
-    { name: 'Avenging Wildwood', rank: 4, actions: 'Three Actions', label: 'Branches Strike', expected: '3 bludgeoning, piercing, or slashing' },
+    { name: 'Animal Allies', rank: 3, actions: 'Two Actions', label: 'Damage', expected: '9 Piercing' },
+    { name: 'Armor of Thorn and Claw', rank: 3, actions: 'Two Actions', label: 'Persistent bleed', expected: '2 Persistent bleed' },
+    { name: 'Avenging Wildwood', rank: 4, actions: 'Three Actions', label: 'Branches Strike', expected: '3 Bludgeoning, piercing, or slashing' },
   ]
   const container = document.createElement('div')
   document.body.append(container)
@@ -952,7 +1058,7 @@ it('rolls Sun Blade with selected sunlight and target damage, and Lay on Hands h
       await act(async () => input!.click())
     }
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Roll Sun Blade: Damage"]')!.click())
-    expect(container.querySelector('[aria-label="Hide Sun Blade: Damage result"]')?.textContent).toContain('3 fire + 3 good + 3 positive')
+    expect(container.querySelector('[aria-label="Hide Sun Blade: Damage result"]')?.textContent).toContain('3 Fire + 3 Good + 3 Positive')
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Roll Lay on Hands: Healing"]')!.click())
     expect(container.querySelector('[aria-label="Hide Lay on Hands: Healing result"]')?.textContent).toContain('24 HP')
   } finally {
