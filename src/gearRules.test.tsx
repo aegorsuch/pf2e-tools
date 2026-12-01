@@ -4068,7 +4068,7 @@ it.each([[1, 30], [4, 30], [5, 60], [20, 60]])('adds active Keen Smell scent at 
   expect(senses({ ...c, activeSpells: [] }, [])).not.toContainEqual(expected)
   expect(senses({ ...c, feats: [] }, [])).not.toContainEqual(expected)
   const markup = renderToStaticMarkup(<SensesAndSpeed c={c} entries={[]} save={() => {}} />)
-  expect(markup).toContain(`Scent (imprecise) ${range} feet<button`)
+  expect(markup).toContain(`Scent (Imprecise) ${range}<button`)
   expect(markup).toContain('aria-label="Keen Smell note"')
 })
 

@@ -924,9 +924,9 @@ it('applies Briny Beverage wavesense only while its effect is active', () => {
   const c: Character = { ...base, feats: [{ name: 'Briny Beverage', type: 'Ancestry Feat', level: 1 }] }
   const render = (character: Character) => renderToStaticMarkup(<SensesAndSpeed c={character} entries={[ranger]} save={() => {}} />)
   expect(render(c)).toContain('Briny Beverage active')
-  expect(render(c)).not.toContain('Wavesense (imprecise) 20 feet')
-  expect(render({ ...c, activeFeatEffects: ['Briny Beverage'] })).toContain('Wavesense (imprecise) 20 feet')
-  expect(render({ ...c, level: 0, activeFeatEffects: ['Briny Beverage'] })).not.toContain('Wavesense (imprecise) 20 feet')
+  expect(render(c)).not.toContain('Wavesense (Imprecise) 20')
+  expect(render({ ...c, activeFeatEffects: ['Briny Beverage'] })).toContain('Wavesense (Imprecise) 20')
+  expect(render({ ...c, level: 0, activeFeatEffects: ['Briny Beverage'] })).not.toContain('Wavesense (Imprecise) 20')
 })
 
 it('applies mounted Reflex penalties and Born In The Saddle only while mounted', () => {

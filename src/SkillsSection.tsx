@@ -30,6 +30,7 @@ import { mountainPoisonImmunities } from './namedArmor'
 import { antigravHarnessBonus, armbandsOfAthleticismBonus, daredevilBootsBonus, ephemeralExoskeletonBonus,
   marvelousMedicinesBonus, programmersPlushieBonus, maniacalDevicesBonus, humbugPocketBonus, messengersRingBonus } from './builder'
 import { SkillItemPicker } from './SkillItemPicker'
+import { formatSenses } from './senseDisplay'
 
 const RANK_LETTERS = ['T', 'E', 'M', 'L']
 export { commonLoreOptions } from './builder'
@@ -221,7 +222,7 @@ export function SensesAndSpeed({ c, entries, save }: SectionProps) {
   return <>
     <SkillsSection c={c} entries={entries} save={save} part="senses" />
     <small>Senses: {characterSenses.length ? characterSenses.map((sense, index) => <span key={`${sense.value}:${sense.source}`}>
-      {index > 0 && ', '}{sense.value}{sense.source && <SourceNote source={sense.source} note={`Grants ${sense.value}.`} />}
+      {index > 0 && ', '}{formatSenses(sense.value)}{sense.source && <SourceNote source={sense.source} note={`Grants ${sense.value}.`} />}
     </span>) : 'No special senses'}
       {!!activeFeatsNamed(c, 'Vigilant Mask').length && <SourceNote source="Vigilant Mask"
         note="After you Cast a non-cantrip Spell, you can smell ethereal, extradimensional, incorporeal, or otherwise insubstantial creatures and objects as an imprecise sense." />}

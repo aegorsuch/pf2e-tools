@@ -27,7 +27,8 @@ vi.mock('dexie', () => ({
 }))
 
 import { ensureSupplementalContent } from './db'
-import { ADVANCED_PILOTING_INSTRUMENTS, FIST, GREATER_GENETIC_BACKUP, homebrewWeapons, PILOTING_INTERFACES, PLASMA_ARRAY, SUPERIOR_DATAJACK } from './supplemental'
+import { ADVANCED_PILOTING_INSTRUMENTS, FIST, GREATER_GENETIC_BACKUP, homebrewCharacterOptions, homebrewWeapons, PILOTING_INTERFACES, PLASMA_ARRAY, SUPERIOR_DATAJACK } from './supplemental'
+import { featDisplayName } from './featChoices'
 
 const staleVersatileEnvoy = {
   id: 'homebrew:versatile-envoy',
@@ -95,6 +96,28 @@ it('refreshes bundled Versatile Operative metadata in existing installs', async 
     data: expect.objectContaining({ repeatable: true }),
   }))
 })
+
+it('refreshes an existing Thunder and Fang feat so its stance is visible', async () => {
+  const feat = homebrewCharacterOptions([]).find(entry => entry.id === 'homebrew:thunder-and-fang')!
+  const stale = { ...feat, traits: feat.traits.filter(trait => trait !== 'Stance') }
+  mocks.content.get.mockImplementation(async (id: string) => id === feat.id ? stale : undefined)
+
+  await ensureSupplementalContent()
+
+  expect(mocks.content.put).toHaveBeenCalledWith(feat)
+  expect(featDisplayName(feat)).toBe('Thunder and Fang Stance')
+})
+
+it.each([{ updatedAt: 2, deleted: false }, { updatedAt: 1, deleted: true }])(
+  'preserves edited or deleted Thunder and Fang content: %o', async state => {
+    const feat = homebrewCharacterOptions([]).find(entry => entry.id === 'homebrew:thunder-and-fang')!
+    mocks.content.get.mockImplementation(async (id: string) => id === feat.id ? { ...feat, ...state } : undefined)
+
+    await ensureSupplementalContent()
+
+    expect(mocks.content.put).not.toHaveBeenCalledWith(expect.objectContaining({ id: feat.id }))
+  },
+)
 
 it('installs the bundled Plasma Array in existing databases', async () => {
   await ensureSupplementalContent()

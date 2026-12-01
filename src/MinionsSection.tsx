@@ -15,6 +15,7 @@ import { newId } from './db'
 import { getSettings } from './settings'
 import { SearchableSelect } from './SearchableSelect'
 import { confirmRemoval } from './confirmRemoval'
+import { formatSenses } from './senseDisplay'
 import { featAccess } from './featAccess'
 import { activeCatAlly, activeCaypinAlly, activeLashuntaAlly, activeShirrenAlly } from './featSpells'
 import { activeSummonedFiend, summonSpellName, type SummonedFiend } from './summonedFiends'
@@ -351,7 +352,7 @@ function SummonedCreature({ name, displayName = name, protectedByCompanion = fal
         {protectedByCompanion && <SourceNote source="Protect Companion" note="+1 Circumstance (Protect Companion)" inlineSource />}</span>
       {['Fortitude', 'Reflex', 'Will'].map((save, index) => <span key={save}><small>{save}</small>{signed(creature.saves[index])}</span>)}
     </div>{creature.resistances && <div>Resistances {creature.resistances}</div>}</section>
-    <section className="companion-actions"><h5>Senses</h5><div><small>Perception</small> <b>{signed(creature.perception)}</b> · {creature.senses}</div></section>
+    <section className="companion-actions"><h5>Senses</h5><div><small>Perception</small> <b>{signed(creature.perception)}</b> · {formatSenses(creature.senses)}</div></section>
     <section className="companion-actions"><h5>Skills</h5>{creature.skills.map(skill => <div key={skill}>{skill}</div>)}</section>
     <section className="companion-actions"><h5>Speed</h5><div>{creature.speed}</div></section>
     {creature.languages && <section className="companion-actions"><h5>Languages</h5><div>{creature.languages}</div></section>}
@@ -383,7 +384,7 @@ export function SummonedFiendCard({ fiend, save, c, entries = [], plant = false,
       {['Fortitude', 'Reflex', 'Will'].map((name, index) => <span key={name}><small>{name}</small>{bonus(fiend.saves[index])}</span>)}
     </div>{fiend.resistances && <div>Resistances {fiend.resistances}</div>}
       {fiend.weaknesses && <div>Weaknesses {fiend.weaknesses}</div>}</section>
-    <section className="companion-actions"><h5>Senses</h5><div><small>Perception</small> <b>{bonus(fiend.perception)}</b> · {fiend.senses}</div></section>
+    <section className="companion-actions"><h5>Senses</h5><div><small>Perception</small> <b>{bonus(fiend.perception)}</b> · {formatSenses(fiend.senses)}</div></section>
     <section className="companion-actions"><h5>Skills</h5><div>{fiend.skills}</div></section>
     <section className="companion-actions"><h5>Speed</h5><div>{fiend.speed}</div></section>
     <a href={fiend.url} target="_blank" rel="noreferrer">{fiend.name} abilities and statistics</a>
@@ -1232,7 +1233,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                     companionName={comp.name || comp.type} onChange={active => update(comp.id, { ferocityActive: active })} />
                   <section className="companion-actions">
                     <h5>Senses</h5>
-                    <div><small>Perception</small> <b>{signed(stats.perception)}</b>{stats.senses && <> · {stats.senses}</>}
+                    <div><small>Perception</small> <b>{signed(stats.perception)}</b>{stats.senses && <> · {formatSenses(stats.senses)}</>}
                       {stats.apex && <SourceNote source="Apex Companion" note="Grants darkvision." inlineSource={false} />}</div>
                   </section>
                   {stats.skills.length > 0 && <section className="companion-actions">
@@ -1565,7 +1566,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
           </section>
           {(alchemical || familiarEffects.senses.length > 0) && <section className="companion-actions">
             <h5>Senses</h5><div>{alchemical && <>Perception {signed(c.level + spellcastingModifier)}
-              {familiarEffects.senses.length > 0 && ' · '}</>}{familiarEffects.senses.join(', ')}</div>
+              {familiarEffects.senses.length > 0 && ' · '}</>}{formatSenses(familiarEffects.senses.join(', '))}</div>
           </section>}
           {(alchemical || familiarEffects.skilled.length > 0) && <section className="companion-actions">
             <h5>Skills</h5>{alchemical && ['Acrobatics', 'Stealth'].map(skill =>
