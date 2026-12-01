@@ -518,8 +518,8 @@ it('scales Howling Blizzard damage by rank', () => {
 })
 
 it("heightens Deity's Strike at 9th rank", () => {
-  expect(spellDamage("Deity's Strike", 8)).toMatchObject([{ dice: 7, sides: 12, type: 'force', additional: { dice: 5, type: 'spirit' } }])
-  expect(spellDamage("Deity's Strike", 9)).toMatchObject([{ dice: 8, additional: { dice: 6 } }])
+  expect(spellDamage("Deity's Strike", 8)).toMatchObject([{ dice: 7, sides: 12, type: 'force', components: [{ dice: 5, sides: 6, type: 'spirit' }] }])
+  expect(spellDamage("Deity's Strike", 9)).toMatchObject([{ dice: 8, components: [{ dice: 6, sides: 6, type: 'spirit' }] }])
 })
 
 it('rolls Cry of Destruction as d8s, or d12s after already damaging an enemy', () => {

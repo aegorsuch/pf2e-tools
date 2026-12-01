@@ -130,6 +130,26 @@ it('shows both Warshard Shot damage types and Blood Rage bleed before and after 
   } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
 })
 
+it("shows and rolls both Deity's Strike damage components at each heightening", async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const entry: ContentEntry = { id: 'deitys-strike', name: "Deity's Strike", systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 7, traits: ['Attack'], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    for (const [rank, formula, result] of [[7, '7d12 Force + 5d6 Spirit', '7 Force + 5 Spirit'],
+      [9, '8d12 Force + 6d6 Spirit', '8 Force + 6 Spirit']] as const) {
+      await act(async () => root.render(<SpellActions name={entry.name} rank={rank} entry={entry} />))
+      const button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Deity\'s Strike: Damage"]')!
+      expect(button.textContent).toBe(formula)
+      await act(async () => button.click())
+      expect(button.textContent?.trim()).toBe(result)
+      await act(async () => button.click())
+    }
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
+
 it('rolls Boneshaker damage without Blood Rage bonuses on its Fortitude save', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.spyOn(Math, 'random').mockReturnValue(0)
