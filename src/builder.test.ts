@@ -1168,6 +1168,35 @@ describe('replacement slots for redundant fixed feat grants', () => {
     feats: [{ name: 'Broken Hand Technique', type: 'Ancestry Feat', level: 1, slot: 'ancestry:5:0' }] }
   const replacements = (character: Character, catalog = data) => plannedSlots(character, catalog).filter(slot => slot.redundantFeat)
 
+  it('uses the first matching active background for the character system and catalog', () => {
+    const backgrounds = [
+      { ...entry('background', 'Shared', { feat: 'Fleet' }), deleted: true },
+      { ...entry('background', 'Shared', { feat: 'Fleet' }), id: 'sf', systems: ['sf2e' as const] },
+      { ...entry('background', 'Shared', { feat: 'Titan Wrestler' }), id: 'pf' },
+      { ...entry('background', 'Shared', { feat: 'Fleet' }), id: 'pf-later' },
+    ]
+    const catalog = [...backgrounds, ...data.filter(item => item.kind === 'feat')]
+    const character: Character = { ...base, level: 5, background: 'Shared', systems: ['pf2e'], feats: [
+      { name: 'Titan Wrestler', type: 'Skill Feat', level: 1, slot: 'skill:1:0' },
+    ] }
+    const slot = { key: 'general:3:0', category: 'general' as const, level: 3 }
+    expect(eligibleFeats(catalog, character, slot).map(feat => feat.name)).toContain('Fleet')
+    expect(eligibleFeats(catalog, { ...character, feats: [] }, slot).map(feat => feat.name)).not.toContain('Titan Wrestler')
+    expect(eligibleFeats(catalog, { ...character, feats: [] }, { ...slot, grantedFeat: 'Titan Wrestler' }).map(feat => feat.name))
+      .toContain('Titan Wrestler')
+    expect(replacements(character, catalog).map(item => item.redundantFeat)).toContain('Titan Wrestler')
+
+    const starfinder = { ...character, systems: ['sf2e'] as Character['systems'], feats: [] }
+    const mixedCatalog = [...catalog, { ...entry('feat', 'Fleet', {}, 1, ['General']), id: 'sf-fleet', systems: ['sf2e' as const] }]
+    expect(eligibleFeats(mixedCatalog, { ...character, feats: [] }, slot).map(feat => feat.name)).toContain('Fleet')
+    expect(eligibleFeats(mixedCatalog, starfinder, slot).map(feat => feat.id)).not.toContain('sf-fleet')
+    expect(eligibleFeats(catalog, { ...character, background: undefined, feats: [] }, slot).map(feat => feat.name))
+      .toContain('Titan Wrestler')
+    const changedCatalog = [backgrounds[3], ...data.filter(item => item.kind === 'feat')]
+    expect(eligibleFeats(changedCatalog, { ...character, feats: [] }, slot).map(feat => feat.name)).not.toContain('Fleet')
+    expect(replacements(character, changedCatalog)).toEqual([])
+  })
+
   it('uses the duplicate acquisition level and normal category, level and prerequisite rules', () => {
     const [slot] = replacements(c)
     expect(replacements(c)).toHaveLength(1)

@@ -92,6 +92,22 @@ export const byName = (entries: ContentEntry[], kind: ContentEntry['kind'], name
     ? map.get(`${kind}\0Warrior Of Legend Dedication`) : undefined)
 }
 
+const backgroundsByNameCache = new WeakMap<ContentEntry[], Map<string, ContentEntry[]>>()
+function characterBackground(entries: ContentEntry[], c: Character) {
+  if (!c.background) return undefined
+  let names = backgroundsByNameCache.get(entries)
+  if (!names) {
+    names = new Map()
+    for (const entry of entries) if (entry.kind === 'background') {
+      const variants = names.get(entry.name) ?? []
+      variants.push(entry)
+      names.set(entry.name, variants)
+    }
+    backgroundsByNameCache.set(entries, names)
+  }
+  return names.get(c.background)?.find(entry => !entry.deleted && entry.systems.some(system => c.systems.includes(system)))
+}
+
 // Level 1 HP = ancestry HP + class HP + Con; each later level adds class HP + Con
 // Heritages that replace the ancestry's Hit Points
 const HERITAGE_HP: Record<string, number> = {
@@ -1272,8 +1288,7 @@ function redundantFeatSlots(c: Character, entries: ContentEntry[], slots: Planne
   // Replacement selections grant their normal benefits, but cannot create more replacement slots.
   const feats = c.feats.filter(feat => !feat.slot?.includes(':redundant:'))
   const character = feats.length === c.feats.length ? c : { ...c, feats }
-  const background = c.background ? entries.find(entry => entry.kind === 'background' && !entry.deleted && entry.name === c.background
-    && entry.systems.some(system => c.systems.includes(system))) : undefined
+  const background = characterBackground(entries, c)
   const fixedSlots = new Set(slots.filter(slot => slot.grantedFeat).map(slot => slot.key))
   const counts = new Map<string, number>()
   const grants = automaticFeatGrants(character, entries).map(grant => {
@@ -2117,8 +2132,7 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
     ...c.feats.filter(feat => feat.slot !== slot.key
       && CLASS_FEAT_GRANTS[feat.name] && feat.choice).map(feat => feat.choice!),
     ...(c.feats.some(feat => feat.name === 'Greywatch Initiate') ? INITIATE_TRAINING['Greywatch Initiate'].feats.slice(0, 1) : []),
-    ...tokens(entries.find(entry => entry.kind === 'background' && !entry.deleted && entry.name === c.background
-      && entry.systems.some(system => c.systems.includes(system)))?.data.feat).filter(name => name !== slot.grantedFeat),
+    ...tokens(characterBackground(entries, c)?.data.feat).filter(name => name !== slot.grantedFeat),
     ...automaticFeatGrants({ ...c, level: Math.min(c.level, slot.level),
       feats: c.feats.filter((feat) => feat.slot !== slot.key) }, entries).map((feat) => feat.name),
   ])
