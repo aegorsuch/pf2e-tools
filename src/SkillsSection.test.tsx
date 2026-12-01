@@ -458,12 +458,23 @@ it('shows Eerie Compression and active Augment Senses in their relevant summarie
     { name: 'Slip the Grasp', type: 'Ancestry Feat', level: 9 },
   ], activeFeatEffects: ['Augment Senses'] }
   const render = (character: Character) => renderToStaticMarkup(<SensesAndSpeed c={character} entries={[]} save={() => {}} />)
-  expect(render(c)).toContain('move at full Speed while Squeezing')
+  expect(render(c)).toContain('Squeeze 25 (Small)')
   expect(render(c)).toContain('You cannot be flanked')
   expect(render({ ...c, activeFeatEffects: [] })).not.toContain('You cannot be flanked')
   expect(renderToStaticMarkup(<SkillsSection c={c} entries={[]} save={() => {}} part="skills" />))
     .toContain('Increase multiple attack penalty after both actions')
 })
+
+it.each([['Medium', 'Small'], ['Small', 'Small'], ['Tiny', 'Tiny'], ['Medium, Small', 'Small']])(
+  'calculates squeeze size from %s ancestry', (size, expected) => {
+    const c: Character = { ...base, level: 9, ancestry: 'Test',
+      feats: [{ name: 'Eerie Compression', type: 'Ancestry Feat', level: 9 }] }
+    const ancestry: ContentEntry = { id: 'test-ancestry', systems: ['pf2e'], kind: 'ancestry', source: 'official',
+      name: 'Test', level: 1, traits: [], description: '', data: { size, speed: 30 }, effects: [], updatedAt: 0 }
+    const render = (character: Character) => renderToStaticMarkup(<SensesAndSpeedSummary c={character} entries={[ancestry]} />)
+    expect(render(c)).toContain(`Squeeze 30 (${expected})`)
+    expect(render({ ...c, level: 8 })).not.toContain('Squeeze')
+  })
 
 it('reduces enfeebled and frightened with their respective reactions and updates skill totals', () => {
   let c: Character = { ...base, className: 'Barbarian', level: 10, raging: true,

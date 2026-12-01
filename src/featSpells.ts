@@ -1177,11 +1177,8 @@ function computeGrantedFeatSpells(c: Character, entries: ContentEntry[], consoli
       .map(rule => feat.name === 'Scarlet Strands' && rule.kind === 'innate'
         && rule.spells.some(name => name.toLowerCase() === 'web')
         ? { ...rule, condition: 'Requires a free hand to pluck and throw hairs' }
-        : feat.name === 'Aberration Kinship' && rule.kind === 'innate'
-        ? { ...rule, condition: 'Can target only aberrations' }
         : feat.name === 'Spew Tentacles' && rule.kind === 'innate'
-        ? { ...rule, spells: rule.spells.map(name => name.toLowerCase() === 'black tentacles' ? 'Slither' : name),
-          condition: 'Snakes do not grab or restrain you' } : rule)
+        ? { ...rule, spells: rule.spells.map(name => name.toLowerCase() === 'black tentacles' ? 'Slither' : name) } : rule)
     const options = featSpellOptions(c, entries, feat)
     if (feat.name === 'Cackle' && c.className === 'Witch' && c.systems.includes('pf2e')) {
       const spell = matchingSpells(entries, 'Cackle')[0]

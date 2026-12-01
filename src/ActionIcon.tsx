@@ -24,7 +24,7 @@ export function ActionIcon({ entry, actions, showOther = false, compactOther = f
       <span className="action-cost" aria-label={value} title={value}>
         <svg aria-hidden="true" viewBox="0 0 24 24" className="action-icon">
           <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="1.5" />
-          <text x="12" y="15" textAnchor="middle" fill="currentColor" fontSize="7" fontWeight="700">10m</text>
+          <path d="M12 6v6l4 2" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </span>
     )

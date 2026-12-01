@@ -36,8 +36,8 @@ it('grants Fleshwarp innate spells with their individual daily uses and acquisit
   expect(grants.map(grant => grant.entry.name)).toEqual(expect.arrayContaining(spells.map(spell => spell.name)))
   expect(grants.every(grant => grant.rule.tradition?.toLowerCase() === 'occult' && dailyInnateUses(c, grant)?.limit === 1)).toBe(true)
   expect(grants.find(grant => grant.entry.name === 'Enthrall')?.rank).toBe(3)
-  expect(grants.find(grant => grant.entry.name === 'Mindlink')?.rule.condition).toBe('Can target only aberrations')
-  expect(grants.find(grant => grant.entry.name === 'Slither')?.rule.condition).toBe('Snakes do not grab or restrain you')
+  expect(grants.find(grant => grant.entry.name === 'Mindlink')?.rule.condition).toBeUndefined()
+  expect(grants.find(grant => grant.entry.name === 'Slither')?.rule.condition).toBeUndefined()
   expect(grantedFeatSpells({ ...c, level: 4 }, [...sources, ...spells]).map(grant => grant.entry.name)).toEqual(['Mindlink'])
   const actual = mapAonHits(hits.filter(hit => ['Mindlink', 'Enthrall', 'Slither', 'Gentle Landing', 'Marvelous Mount']
     .includes(String(hit._source?.name)) && hit._source?.category === 'spell'), 'pf2e')

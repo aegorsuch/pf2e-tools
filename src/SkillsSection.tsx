@@ -19,7 +19,7 @@ import { confirmRemoval } from './confirmRemoval'
 import { getSettings } from './settings'
 import { backgroundLoreChoiceOptions, backgroundLoreSlots, backgroundSkillSlots, chosenLoreFeats, normalizeGrantedSkillSpending, skillRankAllocations, skillRankGrantSources, skillRankRequirements, skillTokenPurchase, skillTokenState } from './builder'
 import { SearchableSelect } from './SearchableSelect'
-import { characterHeritages } from './heritages'
+import { characterHeritages, characterSize } from './heritages'
 import { selectedFeatEntry } from './featChoices'
 import { divineIntercessionWeaknesses, hasDivineIntercession } from './divineIntercessions'
 import { artifactItemSkillBonus, hunterArrowheadBonus, outwitSkillBonus } from './builder'
@@ -116,14 +116,26 @@ const displayedSenses = (c: SectionProps['c'], entries: SectionProps['entries'])
   senses(c, entries).filter(sense => !/^Limited Telepathy\b/i.test(sense.value)
     && !(sense.source === 'Melodic Adaptation' && /^Detect magic \(30-foot emanation, rank \d+\)$/i.test(sense.value)))
 
+function eerieCompressionLabel(c: SectionProps['c'], entries: SectionProps['entries']) {
+  if (!c.systems.includes('pf2e') || !activeFeatsNamed(c, 'Eerie Compression').length) return undefined
+  const size = giantStatureSize(c, entries) ?? enlargedChassisSize(c, entries)
+    ?? activeBattleForm(c, entries)?.size ?? characterSize(c, entries)
+  const sizes = String(size).match(/tiny|small|medium|large|huge|gargantuan/gi) ?? []
+  const squeezeSizes = [...new Set(sizes.map(value => /^tiny$/i.test(value) ? 'Tiny' : 'Small'))]
+  const landSpeed = movementSpeeds({ ...c, mountedSummon: undefined }, entries).find(movement => movement.name === 'Land')?.feet
+  return `Squeeze${landSpeed === undefined ? '' : ` ${landSpeed}`}${squeezeSizes.length ? ` (${squeezeSizes.join(' or ')})` : ''}`
+}
+
 export function SensesAndSpeedSummary({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
   const characterSenses = displayedSenses(c, entries)
   const speeds = movementSpeeds(c, entries)
+  const squeeze = eerieCompressionLabel(c, entries)
   const hover = !speeds.some(movement => movement.source?.startsWith('Mounted: ')) && magneticLevitatorsActive(c, entries)
   return <summary className="character-section-summary">
     <strong>Senses and Speed</strong>
     <span>{characterSenses.map(sense => sense.value).join(', ') || 'No special senses'}; Speed {speeds.map(movement =>
-      `${movementLabel(movement)}${movement.name === 'Land' && hover ? ' (hover)' : ''}`).join(', ')}</span>
+      `${movementLabel(movement)}${movement.name === 'Land' && hover ? ' (hover)' : ''}`).join(', ')}
+      {squeeze && `; ${squeeze}`}</span>
   </summary>
 }
 
@@ -201,6 +213,7 @@ export function SensesAndSpeed({ c, entries, save }: SectionProps) {
   const terrain = favoredTerrainBenefits(c, entries)
   const characterSenses = displayedSenses(c, entries)
   const speeds = movementSpeeds(c, entries)
+  const squeeze = eerieCompressionLabel(c, entries)
   const dashSpeeds = activeFeatsNamed(c, 'Uncanny Dash').length && activeFeatsNamed(c, 'Gg-os Frame').length
     ? movementSpeeds(c, entries, { includeUncannyDash: true }) : undefined
   const uplifting = activeFeatsNamed(c, 'Uplifting Winds').length
@@ -233,8 +246,7 @@ export function SensesAndSpeed({ c, entries, save }: SectionProps) {
       </span>
     })}{dashSpeeds && <SourceNote source="Uncanny Dash"
       note={`During Uncanny Dash, your conditional Speeds are ${dashSpeeds.map(movement => `${movement.name} ${movement.feet} feet`).join('; ')}.`} />}
-      {c.systems.includes('pf2e') && !!activeFeatsNamed(c, 'Eerie Compression').length && <SourceNote source="Eerie Compression"
-        note="Fit through tight spaces as a Small creature and move at full Speed while Squeezing." />}
+      {squeeze && `; ${squeeze}`}
       {athlete && <SourceNote source="Raging Athlete"
         note={`High/Long Jump DCs ${athlete.jumpDCAdjustment}; successful Long Jump +${athlete.longJumpExtra} ft.; Leap ${athlete.verticalLeap} ft. vertical${athlete.horizontalLeap ? ` / ${athlete.horizontalLeap} ft. horizontal` : ''}.`} />}
       {c.systems.includes('sf2e') && c.ancestry === 'Vesk' && !!activeFeatsNamed(c, 'Close the Gap').length

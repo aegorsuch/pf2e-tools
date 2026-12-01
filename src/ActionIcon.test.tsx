@@ -33,7 +33,8 @@ it('renders compact 10-minute activity icon without changing accessible cast-tim
   const markup = renderToStaticMarkup(<ActionIcon actions="10 minutes" showOther compactOther />)
   expect(markup).toContain('aria-label="10 minutes"')
   expect(markup).toContain('<svg')
-  expect(markup).toContain('10m')
+  expect(markup).toContain('<path')
+  expect(markup).not.toContain('10m')
   expect(markup).not.toContain('>10 minutes<')
 })
 
