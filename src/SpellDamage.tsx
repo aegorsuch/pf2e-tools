@@ -16,6 +16,20 @@ const isDragonBreathEnergy = (energy: string | undefined): energy is DragonBreat
 
 export function spellDamage(name: string, rank: number, spellcastingModifier?: number, energyType?: string): Damage[] {
   switch (name) {
+    case 'Spiked Carapace': {
+      if (rank < 5) return []
+      const heightened = Math.floor((rank - 5) / 2)
+      return [{ label: 'Damage', dice: 5 + 2 * heightened, sides: 8, type: 'piercing',
+        additional: { dice: 1 + heightened, sides: 8, type: 'persistent bleed' } }]
+    }
+    case "Rose's Thorns":
+      return rank >= 6 ? [{ label: 'Damage', dice: rank >= 9 ? 12 : 8, sides: 8, type: 'piercing',
+        note: `The area is hazardous terrain; moving into a square deals ${rank >= 9 ? 8 : 5} piercing damage` }] : []
+    case 'Draw Blood':
+    case 'Iron Rain':
+      return rank >= (name === 'Draw Blood' ? 2 : 3) ? [{ label: 'Damage', dice: 2 * rank, sides: 4, type: 'piercing',
+        additional: { dice: 0, sides: 0, bonus: rank, type: 'persistent bleed' },
+        ...(name === 'Draw Blood' ? { note: `Regain ${rank} HP whenever the target takes bleed damage during the spell's duration` } : {}) }] : []
     case 'Boil Blood':
       return rank >= 8 ? [{ label: 'Damage', dice: 10 + rank - 8, sides: 10, type: 'fire',
         note: 'Fortitude save; creatures without blood are immune; drained 2 on failure, drained 3 on critical failure' }] : []
@@ -734,18 +748,41 @@ function damageTitle(damage: Damage) {
 }
 
 function spellDamageDisplay(damage: Damage): Damage {
-  const capitalize = (value: string) => value.replace(/^./, letter => letter.toUpperCase())
+  const capitalize = (value: string) => /^persistent bleed$/i.test(value)
+    ? 'Persistent Bleed' : value.replace(/^./, letter => letter.toUpperCase())
   return { ...damage, type: capitalize(damage.type),
     additional: damage.additional && { ...damage.additional, type: capitalize(damage.additional.type) },
     components: damage.components?.map(component => ({ ...component, type: capitalize(component.type),
       displayType: component.displayType && capitalize(component.displayType) })) }
 }
 
+function mergeFixedBloodRageBleed(damage: Damage): Damage {
+  const extra = damage.additional
+  if (!damage.bloodRageBleed || !extra || extra.label || extra.dice !== 0
+    || extra.type.toLowerCase() !== 'persistent bleed') return damage
+  return { ...damage, bloodRageBleed: undefined,
+    additional: { ...extra, bonus: Math.max(extra.bonus ?? 0, damage.bloodRageBleed) } }
+}
+
 function spellRollFormula(damage: Damage) {
-  const display = spellDamageDisplay(damage)
+  const display = spellDamageDisplay(mergeFixedBloodRageBleed(damage))
+  const extra = display.additional
+  if (display.bloodRageBleed && extra && !extra.label && extra.dice > 0 && extra.type === 'Persistent Bleed') {
+    const primary = damageTitle({ ...display, note: undefined, bloodRageBleed: undefined, additional: undefined })
+    const formula = damage.label === 'Damage' ? primary.replace(/^Damage: /, '') : primary
+    const bleed = `${extra.dice}d${extra.sides}${extra.bonus ? `+${extra.bonus}` : ''}`
+    return `${formula} + ${bleed} or ${display.bloodRageBleed} Persistent Bleed`
+  }
   const title = damageTitle({ ...display, note: undefined, bloodRageBleed: undefined,
     additional: display.additional?.label ? undefined : display.additional })
-  return damage.label === 'Damage' ? title.replace(/^Damage: /, '') : title
+  const formula = damage.label === 'Damage' ? title.replace(/^Damage: /, '') : title
+  return display.bloodRageBleed ? `${formula} + ${display.bloodRageBleed} Persistent Bleed` : formula
+}
+
+function baseSpellDamage(damage: Damage): Damage {
+  const additional = damage.additional?.label && /\bcritical\b/i.test(damage.additional.label) ? undefined : damage.additional
+  const components = damage.components?.filter(component => !/\bcritical\b/i.test(component.type))
+  return { ...damage, additional, components: components?.length ? components : undefined }
 }
 
 function withBloodRage(damage: Damage, bonus: number): Damage {
@@ -761,10 +798,19 @@ export function DamageRoll({ name, damage, actions, showLabel, showFormula, disa
   const [result, setResult] = useState<DamageRollState>()
   const snapshot = hasDamageSnapshot(result)
   const displayedDamage = snapshot ? result.damage : damage
+  const rawResult = snapshot ? result.result : result
+  const rolledBleed = omitDamageLabel && displayedDamage.bloodRageBleed && displayedDamage.additional
+    && !displayedDamage.additional.label && displayedDamage.additional.dice > 0
+    && displayedDamage.additional.type.toLowerCase() === 'persistent bleed'
+    && rawResult && !Array.isArray(rawResult) && typeof rawResult === 'object'
+  const mergedDamage = omitDamageLabel ? mergeFixedBloodRageBleed(displayedDamage) : displayedDamage
+  const displayedResult = rawResult && !Array.isArray(rawResult) && typeof rawResult === 'object'
+    && displayedDamage.bloodRageBleed && !mergedDamage.bloodRageBleed
+    ? { ...rawResult, additional: mergedDamage.additional?.bonus ?? rawResult.additional } : rawResult
   const title = damageTitle(damage)
   const omitLabel = omitDamageLabel && damage.label === 'Damage'
   const formulaDamage = omitDamageLabel ? spellDamageDisplay(damage) : damage
-  const resultDamage = omitDamageLabel ? spellDamageDisplay(displayedDamage) : displayedDamage
+  const resultDamage = omitDamageLabel ? spellDamageDisplay(mergedDamage) : displayedDamage
   const formulaTitle = damageTitle({ ...damage, note: undefined })
   const formula = omitDamageLabel ? spellRollFormula(damage)
     : `${formulaTitle}${/\b(?:damage|HP)\b/i.test(damage.type) ? '' : ' damage'}`
@@ -784,9 +830,10 @@ export function DamageRoll({ name, damage, actions, showLabel, showFormula, disa
       }}>
       {resultOnButton && result !== undefined
         ? <span aria-live="polite">{buttonLabel ?? (omitLabel ? '' : displayedDamage.label)}<DamageResultText damage={resultDamage} separator=" + " showPrimaryLabel={false}
-          result={hasDamageSnapshot(result) ? result.result : result} />
+          result={displayedResult!} />
           {!!displayedDamage.unrolled?.length && ` + ${displayedDamage.unrolled.join(' + ')}`}
-          {displayedDamage.bloodRageBleed && `; Rage: ${displayedDamage.bloodRageBleed} persistent bleed`}
+          {mergedDamage.bloodRageBleed && (omitDamageLabel
+            ? `${rolledBleed ? ' or ' : ' + '}${mergedDamage.bloodRageBleed} Persistent Bleed` : `; Rage: ${mergedDamage.bloodRageBleed} persistent bleed`)}
           {showNote && displayedDamage.note && ` (${displayedDamage.note})`}</span>
         : actions ? <><ActionIcon actions={actions} />{showFormula ? <small>{formula}</small> : showLabel && <small>{damage.label}</small>}</>
           : showFormula ? formula : buttonText ?? `${omitLabel ? '' : `${damage.label}: `}${damageFormula(formulaDamage)}`}
@@ -805,7 +852,8 @@ export function MultipleDamageRoll({ name, damages, actions, disabled, showFormu
   const result = rolled && <span aria-live="polite">
     {rolled.damages.map((damage, index) => <span key={`${damage.label}:${index}`}>
       {index > 0 && '; '}{!(omitDamageLabel && damage.label === 'Damage') && `${damage.label}:`}<DamageResultText damage={omitDamageLabel ? spellDamageDisplay(damage) : damage} result={rolled.results[index]} showPrimaryLabel={false} />
-      {damage.bloodRageBleed && `; Rage: ${damage.bloodRageBleed} persistent bleed`}
+      {damage.bloodRageBleed && (omitDamageLabel
+        ? ` + ${damage.bloodRageBleed} Persistent Bleed` : `; Rage: ${damage.bloodRageBleed} persistent bleed`)}
       {damage.note && ` (${damage.note})`}
     </span>)}
   </span>
@@ -882,8 +930,10 @@ export function SpellActions({ name, rank, entry, spellcastingModifier, actionOv
     return <><DamageRoll name={name} damage={withBloodRage(initial, damageBonus)} actions={actionOverride ?? 'Two Actions'} toggleResult showFormula preserveDamage resultOnButton />
       <DamageRoll name={name} damage={triggered} toggleResult preserveDamage resultOnButton /></>
   }
-  const allRolls = spellActionRolls(name, rank, entry, spellcastingModifier).map(roll => ({
-    ...roll, damage: withBloodRage(roll.damage, damageBonus),
+  const rawRolls = spellActionRolls(name, rank, entry, spellcastingModifier)
+  const allRolls = rawRolls.filter(roll => !/^critical\b/i.test(roll.damage.label)
+    || !rawRolls.some(other => !/^critical\b/i.test(other.damage.label))).map(roll => ({
+    ...roll, damage: baseSpellDamage(withBloodRage(roll.damage, damageBonus)),
   }))
   const action = actionOverride?.replace(/^Single Action$/i, 'One Action')
   const rolls = ['Heal', 'Rebuke Death'].includes(name) && action && /^(?:One|Two|Three) Actions?$/i.test(action)
@@ -901,6 +951,8 @@ export function SpellDamageRolls({ name, rank, spellcastingModifier, energyType,
   name: string; rank: number; spellcastingModifier?: number; energyType?: string; damageBonus?: number
 }) {
   if (name === 'Curse of Death' && rank >= 5) return <CurseOfDeathActions rank={rank} />
-  return <>{spellDamage(name, rank, spellcastingModifier, energyType).map((damage) =>
-    <DamageRoll key={`${damage.label}:${damage.dice}`} name={name} damage={withBloodRage(damage, damageBonus)} toggleResult preserveDamage resultOnButton omitDamageLabel />)}</>
+  const rolls = spellDamage(name, rank, spellcastingModifier, energyType)
+  return <>{rolls.filter(damage => !/^critical\b/i.test(damage.label)
+    || !rolls.some(other => !/^critical\b/i.test(other.label))).map((damage) =>
+    <DamageRoll key={`${damage.label}:${damage.dice}`} name={name} damage={baseSpellDamage(withBloodRage(damage, damageBonus))} toggleResult preserveDamage resultOnButton omitDamageLabel />)}</>
 }

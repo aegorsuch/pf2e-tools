@@ -8,6 +8,7 @@ import { persistentSpellLocked } from './builder'
 import type { Character, ContentEntry } from './types'
 import { featTakenLevel, grantedWardenSpells, selectedFeatEntry, spellWardenLabel } from './featChoices'
 import { ActionIcon } from './ActionIcon'
+import { AttackRollButton } from './AttackRollButton'
 import { DamageRoll, SpellActions, SpellDamageRolls, spellActionRolls, spellDamage } from './SpellDamage'
 import { matchesSpellSearch } from './spellSearch'
 import { adaptedCantripOptions } from './adaptedCantrip'
@@ -1193,18 +1194,17 @@ function SignatureChoice({ rank, value, options, disabled, onChange }: { rank: n
   </select></label>
 }
 
-function SignatureCast({ name, baseRank, slots, spent, onCast, bonusRank }: { name: string; baseRank: number
-  slots: Record<number, number>; spent: string[]; onCast: (key: string) => void; bonusRank?: number }) {
+function SignatureCast({ name, baseRank, rank, setRank, slots, spent, onCast, bonusRank }: { name: string; baseRank: number
+  rank: number; setRank: (rank: number) => void; slots: Record<number, number>; spent: string[]
+  onCast: (key: string) => void; bonusRank?: number }) {
   const availableSlots = bonusRank === undefined ? slots : { ...slots, [bonusRank]: (slots[bonusRank] ?? 0) + 1 }
   const ranks = Object.keys(availableSlots).map(Number).filter(value => value > 0 && value >= baseRank && availableSlots[value] > 0)
-  const [chosen, setChosen] = useState(baseRank)
-  const rank = ranks.includes(chosen) ? chosen : ranks[0] ?? baseRank
   const free = Array.from({ length: availableSlots[rank] ?? 0 }, (_, index) =>
     rank === bonusRank && index === (slots[rank] ?? 0) ? 'library-robes' : `${rank}:${index}`).find(key => !spent.includes(key))
   return <>
     <button type="button" disabled={!free} aria-label={`Cast signature spell ${name} at rank ${rank}`}
       onClick={() => free && onCast(free)}>Cast</button>
-    <select aria-label={`Cast rank for ${name}`} value={rank} onChange={event => setChosen(Number(event.target.value))}>
+    <select aria-label={`Cast rank for ${name}`} value={rank} onChange={event => setRank(Number(event.target.value))}>
       {ranks.map(value => <option key={value} value={value}>Rank {value}</option>)}
     </select>
   </>
@@ -1250,8 +1250,10 @@ function spellSave(save: string, dc?: number, entry?: ContentEntry, attackBonus?
   const savingThrow = dc !== undefined && /\b(?:Fortitude|Reflex|Will)\b/i.test(save) && !/\bDC\s+\d+/i.test(save)
     ? `${save} DC ${dc}` : save
   if (!entry || !spellResolution(entry).attack) return savingThrow
-  const attack = `AC${attackBonus === undefined ? '' : `, ${signed(attackBonus)}`}`
-  return savingThrow === '—' || /^(?:AC|Armor Class)$/i.test(savingThrow) ? attack : `${attack}; ${savingThrow}`
+  const attack = attackBonus === undefined ? 'AC' : <AttackRollButton label={`${entry.name} spell attack`} bonus={attackBonus}
+    penalties={entry.traits.some(trait => trait.toLowerCase() === 'agile') ? [0, -4, -8] : [0, -5, -10]}
+    prefix="AC," showInitialPenalties={false} />
+  return savingThrow === '—' || /^(?:AC|Armor Class)$/i.test(savingThrow) ? attack : <>{attack}; {savingThrow}</>
 }
 
 function bloodRageSpellDamage(c: Character, entries: ContentEntry[], entry?: ContentEntry, repertoire = false) {
@@ -1941,6 +1943,7 @@ export function AnimistApparitionSpells({ c, entries, save }: SectionProps) {
       ? cantripCount < cantripLimit : entry.level <= highestRank))
     .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name))
   const castAbility = classSpellcasting(c, entries)?.ability
+  const apparitionDC = spellDifficultyClass(c, entries)
   const update = (patch: Partial<NonNullable<Character['spellcasting']>>) =>
     save({ spellcasting: { ...casting, ...patch } })
   const addSpell = (id: string) => {
@@ -2041,7 +2044,7 @@ export function AnimistApparitionSpells({ c, entries, save }: SectionProps) {
             <span><small>Rank</small>{rank}</span>
             <span><small>Range</small>{selectedEntry ? spellMetadata(selectedEntry, rank, c).range : '—'}</span>
             <span><small>Defense</small>{selectedEntry ? spellSave(spellMetadata(selectedEntry, rank, c).save,
-              spellDifficultyClass(c, entries)) : '—'}</span>
+              apparitionDC, selectedEntry, apparitionDC === undefined ? undefined : apparitionDC - 10) : '—'}</span>
             <span><small>Area/Targets</small>{selectedEntry ? spellMetadata(selectedEntry, rank, c).targets : '—'}</span>
           </li>
         })}</ul>
@@ -2072,6 +2075,7 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
   const [category, setCategory] = useState<'class' | 'focus' | 'innate' | 'feat' | 'items' | 'rituals'>('class')
   const [tradition, setTradition] = useState(c.spellcasting?.tradition ?? '')
   const [preparedSlot, setPreparedSlot] = useState<string>()
+  const [signatureCastRanks, setSignatureCastRanks] = useState<Record<string, number>>({})
   const [bookOpen, setBookOpen] = useState(false)
   const [bookSource, setBookSource] = useState<'Dirge' | 'Wizard' | 'Magus' | 'Witch' | 'Technomancer' | 'Bard'>(
     c.className === 'Necromancer' ? 'Dirge' : c.className === 'Magus' ? 'Magus'
@@ -3143,7 +3147,6 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
               if (row.kind === 'grant') return renderMergedGrant(row.grant)
               const { index, extra, slotKey, selectedValue, selectedSpell, selectedEntry } = row
               const restricted = !!extra?.spell
-              const metadata = spellMetadata(selectedEntry, cantrip ? Math.ceil(c.level / 2) : rank, c)
               const spent = !bloodrager && (sc.spentSlots?.includes(slotKey) ?? false)
               const extraOptions = extra?.allowedSpells?.flatMap(name => {
                 const entry = spellIndex.byName.get(name)
@@ -3207,13 +3210,21 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
                 && (!!extra || activeFeatsNamed(c, 'Ultimate Polymath').length > 0 || sc.signatureSpells?.[rank] === slotKey
                   || polymathBook && dailyPolymathIsRepertoire
                     && selectedOption.name === dailyPolymathEntry?.name)
+              const castKey = `${c.id}:${slotKey}:${selectedValue}`
+              const requestedRank = signatureCastRanks[castKey] ?? rank
+              const allowedRank = signature && automaticSlots && selectedOption
+                && requestedRank >= selectedOption.baseRank
+                && ((automaticSlots[requestedRank] ?? 0) > 0 || requestedRank === libraryScrollRank)
+              const castRank = cantrip ? Math.ceil(c.level / 2) : allowedRank ? requestedRank : rank
+              const metadata = spellMetadata(selectedEntry, castRank, c)
               const displayedSelection = preparedClass && selectedOption && selectedValue === selectedOption.name
                 ? { ...selectedOption, entryId: undefined } : selectedOption
               const showOptions = slotOptions.length <= 10 || preparedSlot === slotKey
               return <li className="spellbook-row" key={slotKey}>
                 <div className="spellbook-slot">
                   {signature && automaticSlots && selectedOption
-                    ? <SignatureCast name={selectedOption.name} baseRank={selectedOption.baseRank} slots={automaticSlots}
+                    ? <SignatureCast name={selectedOption.name} baseRank={selectedOption.baseRank} rank={castRank}
+                      setRank={value => setSignatureCastRanks(previous => ({ ...previous, [castKey]: value }))} slots={automaticSlots}
                       bonusRank={libraryScrollRank} spent={sc.spentSlots ?? []}
                       onCast={key => setSc({ spentSlots: [...new Set([...(sc.spentSlots ?? []), key])] })} />
                     : !cantrip && <button type="button" disabled={!valid || spent || exhausted} aria-label={`Cast spell slot rank ${rank} slot ${index + 1}`}
@@ -3275,44 +3286,44 @@ export function SpellsContent({ c, entries, save, data }: SectionProps & { data?
                     </option>)}
                   </SearchableSelect>}
                   {selectedEntry && <SlotSpellStatus c={c} entries={entries} save={save} entry={selectedEntry}
-                    rank={cantrip ? Math.ceil(c.level / 2) : rank} disabled={!valid} />}
+                    rank={castRank} disabled={!valid} />}
                   {selectedEntry && (selectedEntry.name === 'Shield'
-                    ? <ShieldActions c={c} entries={entries} save={save} entry={selectedEntry} rank={cantrip ? Math.ceil(c.level / 2) : rank} disabled={!valid} />
+                    ? <ShieldActions c={c} entries={entries} save={save} entry={selectedEntry} rank={castRank} disabled={!valid} />
                     : selectedEntry.name === 'Eat Fire'
-                    ? <EatFireActions c={c} save={save} entry={selectedEntry} rank={cantrip ? Math.ceil(c.level / 2) : rank} disabled={!valid} />
+                    ? <EatFireActions c={c} save={save} entry={selectedEntry} rank={castRank} disabled={!valid} />
                     : selectedEntry.name === 'Oaken Resilience'
-                    ? <ActiveSpellActions name={selectedEntry.name} entry={selectedEntry} rank={rank}>
-                      <label><input type="checkbox" aria-label={`Oaken Resilience active at rank ${rank}`}
+                    ? <ActiveSpellActions name={selectedEntry.name} entry={selectedEntry} rank={castRank}>
+                      <label><input type="checkbox" aria-label={`Oaken Resilience active at rank ${castRank}`}
                         checked={isSpellActive(c, entries, selectedEntry.name)} disabled={!valid}
                         onChange={event => save({ ...spellActiveChange(c, selectedEntry.name, event.target.checked),
-                          ...(event.target.checked ? { oakenResilienceRank: rank } : {}) })} /> Active</label>
+                          ...(event.target.checked ? { oakenResilienceRank: castRank } : {}) })} /> Active</label>
                     </ActiveSpellActions>
                     : selectedEntry.name === 'Bone Shield'
-                    ? <BoneShieldActions c={c} save={save} entry={selectedEntry} rank={rank} disabled={!valid} />
+                    ? <BoneShieldActions c={c} save={save} entry={selectedEntry} rank={castRank} disabled={!valid} />
                     : selectedEntry.name === 'Summon Undead'
-                    ? <SummonUndeadActions c={c} save={save} entry={selectedEntry} rank={rank} disabled={!valid} />
+                    ? <SummonUndeadActions c={c} save={save} entry={selectedEntry} rank={castRank} disabled={!valid} />
                     : selectedEntry.name === 'Marvelous Mount'
                     ? <MarvelousMountActions c={c} save={save} entry={selectedEntry} disabled={!valid} />
                     : ['Summon Fiend', 'Summon Celestial'].includes(selectedEntry.name)
-                    ? <SummonFiendActions c={c} entries={entries} save={save} entry={selectedEntry} rank={rank} disabled={!valid} />
+                    ? <SummonFiendActions c={c} entries={entries} save={save} entry={selectedEntry} rank={castRank} disabled={!valid} />
                     : selectedEntry.name === 'Summon Plant or Fungus'
-                    ? <SummonPlantActions c={c} save={save} entry={selectedEntry} rank={rank} disabled={!valid} />
+                    ? <SummonPlantActions c={c} save={save} entry={selectedEntry} rank={castRank} disabled={!valid} />
                     : selectedEntry.name === 'False Vitality'
-                    ? <FalseVitalityActions c={c} save={save} entry={selectedEntry} rank={rank} disabled={!valid} />
+                    ? <FalseVitalityActions c={c} save={save} entry={selectedEntry} rank={castRank} disabled={!valid} />
                     : selectedEntry.name === 'Tailwind'
-                    ? <TailwindActions c={c} save={save} entry={selectedEntry} rank={rank} disabled={!valid} />
+                    ? <TailwindActions c={c} save={save} entry={selectedEntry} rank={castRank} disabled={!valid} />
                     : selectedEntry.name === 'Protect Companion'
                     ? <ActiveSpellActions name={selectedEntry.name} entry={selectedEntry} rank={Math.ceil(c.level / 2)}><ProtectCompanionOptions c={c} save={save} disabled={!valid} /></ActiveSpellActions>
                     : selectedEntry.name === 'Spirit of the Beast'
-                    ? <ActiveSpellActions name={selectedEntry.name} entry={selectedEntry} rank={rank}><SpiritOfTheBeastOptions c={c} save={save} disabled={!valid} /></ActiveSpellActions>
+                    ? <ActiveSpellActions name={selectedEntry.name} entry={selectedEntry} rank={castRank}><SpiritOfTheBeastOptions c={c} save={save} disabled={!valid} /></ActiveSpellActions>
                     : selectedEntry.name === 'Pest Form'
-                    ? <PestFormActions c={c} save={save} entry={selectedEntry} rank={rank} disabled={!valid} />
+                    ? <PestFormActions c={c} save={save} entry={selectedEntry} rank={castRank} disabled={!valid} />
                     : selectedEntry.name === 'Animal Feature' || selectedEntry.name === 'Untamed Shift' || selectedEntry.name === 'Dinosaur Form'
-                    ? <SpellEffectActions c={c} entries={entries} save={save} entry={selectedEntry} name={selectedEntry.name} rank={rank} />
-                    : <SpellActions name={selectedEntry.name} entry={selectedEntry} rank={cantrip ? Math.ceil(c.level / 2) : rank}
+                    ? <SpellEffectActions c={c} entries={entries} save={save} entry={selectedEntry} name={selectedEntry.name} rank={castRank} />
+                    : <SpellActions name={selectedEntry.name} entry={selectedEntry} rank={castRank}
                       spellcastingModifier={castAbility ? abilityMod(c.abilities[castAbility]) : undefined}
                       damageBonus={bloodRageSpellDamage(c, entries, selectedEntry, bloodrager && !extra && valid)} />)}
-                  {selectedEntry && valid && <PharasmaSpellBonus c={c} entry={selectedEntry} name={selectedEntry.name} rank={cantrip ? Math.ceil(c.level / 2) : rank} />}
+                  {selectedEntry && valid && <PharasmaSpellBonus c={c} entry={selectedEntry} name={selectedEntry.name} rank={castRank} />}
                 </div>
                 <span><small>Duration</small>{metadata.duration}{metadata.durationNote
                   && <SourceNote source="Persistent Animal Feature" note={metadata.durationNote} inlineSource={false} />}</span>

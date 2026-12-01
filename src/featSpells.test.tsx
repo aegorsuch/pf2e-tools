@@ -605,7 +605,8 @@ it('adds Loaner Spell to Class Spells with a once-daily limit through rank 3 by 
   expect(markup).toContain(`<small>Defense</small>Reflex DC ${classDifficultyClass(c, spells)}`)
   const attackMarkup = renderToStaticMarkup(<SpellsSection
     c={{ ...c, feats: [taken('Loaner Spell', 1, 'Attack spell')] }} entries={spells} save={() => {}} />)
-  expect(attackMarkup).toContain(`<small>Defense</small>AC, +${classDifficultyClass(c, spells)! - 10}`)
+  expect(attackMarkup).toContain(`aria-label="Roll Attack spell spell attack"`)
+  expect(attackMarkup).toContain(`AC, +${classDifficultyClass(c, spells)! - 10}`)
 
   const emptySlot = renderToStaticMarkup(<SpellsSection c={{ ...c, feats: [taken('Loaner Spell')] }} entries={spells} save={() => {}} />)
   expect(emptySlot).toContain('aria-label="Loaner Spell"')
@@ -2173,7 +2174,8 @@ it('shows the class spell attack modifier for Impaling Briars without an Attack 
     feats: [taken(feat.name, 16)] }
   expect(grantedFeatSpells(c, [feat, spell])).toHaveLength(0)
   const html = renderToStaticMarkup(<SpellsSection c={c} entries={[feat, spell]} save={() => {}} />)
-  expect(html).toContain('<small>Defense</small>AC, +33; Reflex DC 43')
+  expect(html).toContain('aria-label="Roll Impaling Briars spell attack"')
+  expect(html).toContain('AC, +33</button></span>; Reflex DC 43')
   expect(html).toContain('Reflex DC 43')
 })
 

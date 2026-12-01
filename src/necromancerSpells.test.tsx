@@ -26,27 +26,27 @@ const taken = (name: string, level: number) => ({ name, level, type: 'Class Feat
 const render = (c: Character, entries: ContentEntry[]) =>
   renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => { throw Error('Rendering must preserve saved data') }} />)
 const renderAtDirgeRank = (c: Character, entries: ContentEntry[], rank: number, query = '', trait = 'all', sort = 'name') => {
-  for (const value of ['class', c.spellcasting?.tradition ?? '', undefined, true, 'Dirge', rank, undefined, query, trait, 'both', sort])
+  for (const value of ['class', c.spellcasting?.tradition ?? '', undefined, {}, true, 'Dirge', rank, undefined, query, trait, 'both', sort])
     vi.mocked(useState).mockReturnValueOnce([value, vi.fn()])
   return render(c, entries)
 }
 const renderAtWizardBookRank = (c: Character, entries: ContentEntry[], rank: number) => {
-  for (const value of ['class', c.spellcasting?.tradition ?? '', undefined, true, 'Wizard', rank, undefined, '', 'all', 'both'])
+  for (const value of ['class', c.spellcasting?.tradition ?? '', undefined, {}, true, 'Wizard', rank, undefined, '', 'all', 'both'])
     vi.mocked(useState).mockReturnValueOnce([value, vi.fn()])
   return render(c, entries)
 }
 const renderAtMagusBookRank = (c: Character, entries: ContentEntry[], rank: number) => {
-  for (const value of ['class', c.spellcasting?.tradition ?? '', undefined, true, 'Magus', rank, undefined, '', 'all', 'both'])
+  for (const value of ['class', c.spellcasting?.tradition ?? '', undefined, {}, true, 'Magus', rank, undefined, '', 'all', 'both'])
     vi.mocked(useState).mockReturnValueOnce([value, vi.fn()])
   return render(c, entries)
 }
 const renderAtWitchBookRank = (c: Character, entries: ContentEntry[], rank: number) => {
-  for (const value of ['class', c.spellcasting?.tradition ?? '', undefined, true, 'Witch', rank, undefined, '', 'all', 'both'])
+  for (const value of ['class', c.spellcasting?.tradition ?? '', undefined, {}, true, 'Witch', rank, undefined, '', 'all', 'both'])
     vi.mocked(useState).mockReturnValueOnce([value, vi.fn()])
   return render(c, entries)
 }
 const renderAtBardBookRank = (c: Character, entries: ContentEntry[], rank: number) => {
-  for (const value of ['class', c.spellcasting?.tradition ?? '', undefined, true, 'Bard', rank, undefined, '', 'all', 'both'])
+  for (const value of ['class', c.spellcasting?.tradition ?? '', undefined, {}, true, 'Bard', rank, undefined, '', 'all', 'both'])
     vi.mocked(useState).mockReturnValueOnce([value, vi.fn()])
   return render(c, entries)
 }
@@ -281,7 +281,7 @@ it.each(['Wizard Dedication', 'Spellshot Dedication'])('opens %s slot books and 
     spellcasting: { ability: 'int', tradition: 'Arcane', rank: 1, slots: {} },
     spells: [{ name: guidance.name, entryId: guidance.id, rank: 0, cantrip: true, bookSlot: 'wizard:0:1' }] }
   const save = vi.fn()
-  const stateValues = ['class', 'Arcane', undefined, true, 'Wizard', 0, 'wizard:0:0', '', 'all', 'both', 'name']
+  const stateValues = ['class', 'Arcane', undefined, {}, true, 'Wizard', 0, 'wizard:0:0', '', 'all', 'both', 'name']
   stateValues.forEach(value => vi.mocked(useState).mockReturnValueOnce([value, vi.fn()]))
   vi.mocked(useMemo).mockImplementation(fn => fn())
   vi.mocked(useRef).mockReturnValue({ current: null })
@@ -397,7 +397,7 @@ it('sorts prepared spells by name within each rank without changing slot identit
   const slots = html.slice(html.indexOf('class="class-spell-slots"'))
   expect(slots.indexOf('>Needle Darts</button>')).toBeLessThan(slots.indexOf('>Zap</button>'))
   expect(slots.indexOf('>Bane</button>')).toBeLessThan(slots.indexOf('>Fear</button>'))
-  expect(slots).toContain('title="Two Actions; Damage: 4d4 piercing; Critical hit persistent: 2 bleed"')
+  expect(slots).toContain('title="Two Actions; Damage: 4d4 piercing"')
   expect(slots).toMatch(/aria-label="Cast spell slot rank 1 slot 1"[^>]*disabled|disabled="" aria-label="Cast spell slot rank 1 slot 1"/)
   expect(slots).toContain('aria-label="Cast spell slot rank 1 slot 2"')
   expect(JSON.stringify(c)).toBe(before)
@@ -626,7 +626,7 @@ it('adds spells with inline plus buttons without opening another picker', () => 
 it('keeps the Dirge editor open when a nested spell description closes', () => {
   const setOpen = vi.fn()
   vi.mocked(useState).mockReturnValueOnce(['class', vi.fn()]).mockReturnValueOnce(['', vi.fn()])
-    .mockReturnValueOnce([undefined, vi.fn()]).mockReturnValueOnce([true, setOpen])
+    .mockReturnValueOnce([undefined, vi.fn()]).mockReturnValueOnce([{}, vi.fn()]).mockReturnValueOnce([true, setOpen])
     .mockReturnValueOnce(['Dirge', vi.fn()]).mockReturnValueOnce([1, vi.fn()])
     .mockReturnValueOnce([undefined, vi.fn()]).mockReturnValueOnce(['fear', vi.fn()])
     .mockReturnValueOnce(['all', vi.fn()]).mockReturnValueOnce(['both', vi.fn()]).mockReturnValueOnce(['name', vi.fn()])

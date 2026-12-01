@@ -3,6 +3,42 @@ import { Children, isValidElement, useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ChromaticRayRoll, DamageRoll, MultipleDamageRoll, rollChromaticRay, rollSpellDamage, rollTreehealerHealing, rollWarpWorld, spellActionRolls, spellDamage, SpellActions, SpellDamageRolls, sunBladeDamage, WarpWorldRoll } from './SpellDamage'
 
+it('scales Draw Blood damage, persistent bleed, and healing by spell rank', () => {
+  expect(spellDamage('Draw Blood', 1)).toEqual([])
+  for (const rank of [2, 5, 10]) {
+    const [damage] = spellDamage('Draw Blood', rank)
+    expect(damage).toMatchObject({ dice: 2 * rank, sides: 4, type: 'piercing',
+      additional: { dice: 0, bonus: rank, type: 'persistent bleed' } })
+    expect(damage.note).toContain(`Regain ${rank} HP`)
+  }
+})
+
+it('scales Iron Rain piercing and persistent bleed damage by spell rank', () => {
+  expect(spellDamage('Iron Rain', 2)).toEqual([])
+  for (const rank of [3, 5, 10]) {
+    expect(spellDamage('Iron Rain', rank)[0]).toMatchObject({ dice: 2 * rank, sides: 4, type: 'piercing',
+      additional: { dice: 0, bonus: rank, type: 'persistent bleed' } })
+  }
+})
+
+it("heightens Rose's Thorns damage at rank 9", () => {
+  expect(spellDamage("Rose's Thorns", 5)).toEqual([])
+  for (const [rank, dice, terrain] of [[6, 8, 5], [8, 8, 5], [9, 12, 8], [10, 12, 8]]) {
+    const [damage] = spellDamage("Rose's Thorns", rank)
+    expect(damage).toMatchObject({ dice, sides: 8, type: 'piercing' })
+    expect(damage.note).toContain(`${terrain} piercing damage`)
+  }
+})
+
+it('heightens Spiked Carapace initial and persistent damage every two ranks', () => {
+  expect(spellDamage('Spiked Carapace', 4)).toEqual([])
+  for (const [rank, dice, bleed] of [[5, 5, 1], [6, 5, 1], [7, 7, 2], [9, 9, 3], [10, 9, 3]]) {
+    expect(spellDamage('Spiked Carapace', rank)[0]).toMatchObject({
+      dice, sides: 8, type: 'piercing', additional: { dice: bleed, sides: 8, type: 'persistent bleed' },
+    })
+  }
+})
+
 it('rolls Boil Blood and Lightning Storm at their correct heightened ranks', () => {
   expect(spellDamage('Boil Blood', 7)).toEqual([])
   expect(spellDamage('Boil Blood', 8)[0]).toMatchObject({ dice: 10, sides: 10, type: 'fire' })
@@ -196,7 +232,7 @@ it('rolls Splinter Volley per target, with critical persistent bleed at heighten
     const markup = renderToStaticMarkup(<SpellActions name="Splinter Volley" rank={rank} />)
     expect(markup).toContain(`2-action damage: ${dice}d6 piercing`)
     expect(markup).toContain(`3-action damage per target: ${dice}d6 piercing`)
-    expect(markup).toContain(`Critical persistent bleed: ${bleed} persistent bleed`)
+    expect(markup).not.toContain('Critical persistent bleed')
   }
 })
 
@@ -1088,7 +1124,7 @@ it.each([[1, 3], [5, 7], [10, 12]])('scales Needle Darts at rank %i to %id4 pier
   const damage = spellDamage(entry.name, rank)[0]
   expect(damage).toMatchObject({ label: 'Damage', dice, sides: 4, type: 'piercing', additional: { bonus: rank } })
   expect(renderToStaticMarkup(<SpellActions name={entry.name} rank={rank} entry={entry} />))
-    .toContain(`Damage: ${dice}d4 piercing; Critical hit persistent: ${rank} bleed`)
+    .toContain(`Damage: ${dice}d4 piercing`)
   vi.spyOn(Math, 'random').mockReturnValue(0)
   expect(rollSpellDamage(damage)).toBe(dice)
   vi.mocked(Math.random).mockReturnValue(0.999999)

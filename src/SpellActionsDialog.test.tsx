@@ -64,10 +64,135 @@ it('shows only the primary formula when spell damage has conditional effects', a
     const entry: ContentEntry = { id: 'needle-darts', name: 'Needle Darts', systems: ['pf2e'], kind: 'spell',
       source: 'official', level: 1, traits: [], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
     await act(async () => root.render(<SpellActions name="Needle Darts" rank={10} entry={entry} damageBonus={8} />))
-    const button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Needle Darts: Damage and Critical hit persistent"]')!
-    expect(button.textContent).toBe('12d4+8 Piercing')
-    expect(button.title).toContain('Critical hit persistent: 10 bleed')
+    const button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Needle Darts: Damage"]')!
+    expect(button.textContent).toBe('12d4+8 Piercing + 4 Persistent Bleed')
+    expect(button.title).not.toContain('Critical hit persistent')
     expect(button.title).toContain('Rage: 4 persistent bleed')
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    await act(async () => button.click())
+    expect(button.textContent?.trim()).toBe('20 Piercing + 4 Persistent Bleed')
+    vi.restoreAllMocks()
+  } finally { await act(async () => root.unmount()); vi.unstubAllGlobals() }
+})
+
+it('rolls Draw Blood with its heightened persistent bleed and non-stacking Rage bleed', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const entry: ContentEntry = { id: 'draw-blood', name: 'Draw Blood', systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 2, traits: ['Attack'], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SpellActions name="Draw Blood" rank={2} entry={entry} damageBonus={8} />))
+    let button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Draw Blood: Damage"]')!
+    expect(button.textContent).toBe('4d4+8 Piercing + 4 Persistent Bleed')
+    await act(async () => button.click())
+    expect(button.textContent?.trim()).toBe('12 Piercing + 4 Persistent Bleed')
+    await act(async () => root.render(<SpellActions name="Draw Blood" rank={5} entry={entry} damageBonus={8} />))
+    await act(async () => button.click())
+    button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Draw Blood: Damage"]')!
+    expect(button.textContent).toBe('10d4+8 Piercing + 5 Persistent Bleed')
+    await act(async () => button.click())
+    expect(button.textContent?.trim()).toBe('18 Piercing + 5 Persistent Bleed')
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
+
+it('rolls heightened Iron Rain damage and persistent bleed', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const entry: ContentEntry = { id: 'iron-rain', name: 'Iron Rain', systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 3, traits: [], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SpellActions name="Iron Rain" rank={5} entry={entry} />))
+    const button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Iron Rain: Damage"]')!
+    expect(button.textContent).toBe('10d4 Piercing + 5 Persistent Bleed')
+    await act(async () => button.click())
+    expect(button.textContent?.trim()).toBe('10 Piercing + 5 Persistent Bleed')
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
+
+it("rolls heightened Rose's Thorns damage", async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const entry: ContentEntry = { id: 'roses-thorns', name: "Rose's Thorns", systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 6, traits: [], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SpellActions name={entry.name} rank={9} entry={entry} />))
+    const button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Rose\'s Thorns: Damage"]')!
+    expect(button.textContent).toBe('12d8 Piercing')
+    await act(async () => button.click())
+    expect(button.textContent?.trim()).toBe('12 Piercing')
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
+
+it('rolls Spiked Carapace without stacking different persistent bleed effects', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const entry: ContentEntry = { id: 'spiked-carapace', name: 'Spiked Carapace', systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 5, traits: ['Attack'], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SpellActions name={entry.name} rank={7} entry={entry} damageBonus={8} />))
+    const button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Spiked Carapace: Damage"]')!
+    expect(button.textContent).toBe('7d8+8 Piercing + 2d8 or 4 Persistent Bleed')
+    await act(async () => button.click())
+    expect(button.textContent?.trim()).toBe('15 Piercing + 2 Persistent Bleed or 4 Persistent Bleed')
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
+
+it('rolls spell attacks with multiple attack penalties and restores the bonus', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0.45)
+  const attack: ContentEntry = { id: 'needle-darts', name: 'Needle Darts', systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 1, traits: ['Attack', 'Cantrip'], description: '', data: { tradition: 'Primal', actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+  const initial: Character = { id: 'druid', name: 'Druid', className: 'Druid', systems: ['pf2e'], level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 18, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    spellcasting: { ability: 'wis', tradition: 'Primal', rank: 1, slots: {}, prepared: { '0:0': attack.id } } }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SpellsSection c={initial} entries={[attack]} save={() => {}} />))
+    const button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Needle Darts spell attack"]')!
+    expect(button.textContent).toBe('AC, +7')
+    await act(async () => button.click())
+    expect(button.textContent).toBe('AC, 17/12/7')
+    await act(async () => button.click())
+    expect(button.textContent).toBe('AC, +7')
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
+
+it('updates signature spell damage when the cast rank changes', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const spell: ContentEntry = { id: 'lightning-storm', name: 'Lightning Storm', systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 5, traits: [], description: '', data: { tradition: 'Primal', actions: 'Three Actions' }, effects: [], updatedAt: 0 }
+  const initial: Character = { id: 'barbarian', name: 'Bloodrager', className: 'Barbarian', subclass: 'Bloodrager',
+    systems: ['pf2e'], level: 20, raging: true,
+    abilities: { str: 18, dex: 10, con: 10, int: 10, wis: 10, cha: 18 },
+    feats: [{ name: 'Bloodrager Dedication', type: 'Class Feat', level: 2, choice: 'Primal' },
+      { name: 'Rising Blood Magic', type: 'Class Feat', level: 4 },
+      { name: 'Surging Blood Magic', type: 'Class Feat', level: 12 },
+      { name: 'Exultant Blood Magic', type: 'Class Feat', level: 18 }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    spellcasting: { ability: 'cha', tradition: 'Primal', rank: 3, slots: {}, prepared: { '5:0': spell.id },
+      signatureSpells: { 5: '5:0' } } }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SpellsSection c={initial} entries={[spell]} save={() => {}} />))
+    const rank = container.querySelector<HTMLSelectElement>('[aria-label="Cast rank for Lightning Storm"]')!
+    const damage = () => container.querySelector<HTMLButtonElement>('[aria-label="Roll Lightning Storm: Damage"]')!
+    expect(rank.value).toBe('5')
+    expect(damage().textContent).toBe('4d12 Electricity')
+    await act(async () => { rank.value = '7'; rank.dispatchEvent(new Event('change', { bubbles: true })) })
+    expect(damage().textContent).toBe('5d12 Electricity')
+    await act(async () => { rank.value = '8'; rank.dispatchEvent(new Event('change', { bubbles: true })) })
+    expect(damage().textContent).toBe('5d12 Electricity')
   } finally { await act(async () => root.unmount()); vi.unstubAllGlobals() }
 })
 
@@ -971,7 +1096,7 @@ it('rolls and hides requested spell damage', async () => {
   vi.spyOn(Math, 'random').mockReturnValue(0)
   const spells = [
     { name: 'Animal Allies', rank: 3, actions: 'Two Actions', label: 'Damage', expected: '9 Piercing' },
-    { name: 'Armor of Thorn and Claw', rank: 3, actions: 'Two Actions', label: 'Persistent bleed', expected: '2 Persistent bleed' },
+    { name: 'Armor of Thorn and Claw', rank: 3, actions: 'Two Actions', label: 'Persistent bleed', expected: '2 Persistent Bleed' },
     { name: 'Avenging Wildwood', rank: 4, actions: 'Three Actions', label: 'Branches Strike', expected: '3 Bludgeoning, piercing, or slashing' },
   ]
   const container = document.createElement('div')
