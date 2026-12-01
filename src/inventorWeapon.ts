@@ -42,6 +42,21 @@ export function weaponModificationLabel(name: string) {
   return `${name} (${label} Only)`
 }
 
+export function weaponModificationDescription(name: string, entries: ContentEntry[]): ContentEntry {
+  const innovations = entries.filter(entry => entry.kind === 'subclass' && !entry.deleted
+    && entry.systems.includes('pf2e') && entry.name === 'Weapon' && entry.data.class === 'Inventor')
+  const innovation = innovations.find(entry => /Guns &(?:amp;)? Gears \(Remastered\)/i.test(entry.description)) ?? innovations[0]
+  const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const match = innovation?.description.match(new RegExp(
+    `(?:^|\\s)-\\s*${escapedName}(?:\\s*\\([^)]*\\))?\\s+([\\s\\S]*?)(?=\\s+-\\s+|\\n\\n|$)`, 'i',
+  ))
+  return {
+    id: `weapon-modification:${name}`, name, kind: 'trait', source: 'official', systems: ['pf2e'],
+    level: 0, traits: [], description: match?.[1].trim() ?? WEAPON_MODIFICATIONS.find(option => option.name === name)?.note ?? '',
+    data: innovation?.data.url ? { url: innovation.data.url } : {}, effects: [], updatedAt: 0,
+  }
+}
+
 const slotTier: Record<WeaponModificationSlot, number> = {
   initial: 0, breakthrough: 1, revolutionary: 2, manifold: 0, basic: 0,
 }

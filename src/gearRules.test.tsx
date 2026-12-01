@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Children, isValidElement, type ReactNode } from 'react'
-import { expect, it } from 'vitest'
+import { expect, it, onTestFinished } from 'vitest'
 import {
   activeAnimalFeatures, animalSkinBenefits, armorClass, armorClassBreakdown, armorRanks, armorSpecialization, augmentationLimit, automaticFeatGrants, automaticHardlightGrade, blessedArmamentRuneOptions, blessedArmamentTargets, canBeLivingWeapon, canBeOsteoArmament, canBeWeaponInnovation, canInstallAugmentation, championBlessings, characterSummary, classDifficultyClass, combinationForms, combinationName, defenseSummary, deitySanctification, dinosaurForm, effectiveHandwraps, effectiveWeapon, eligibleFeats, eligibleWeaponRunes, equippedHands, featEffectChange, gearPickerEntries, hasAutomaticWeaponFundamentals, hasParryWeapon, isLockedWeapon, parryValue, savingThrowBreakdown, spellDifficultyClass,
   featChoiceOptions, heritagesFor, initiativeBonus, magicHideChange, maxPropertyRunes, movementSpeeds, ownedArmors, ownedWeapons, plannedSlots, ragingAthleteBenefits, researchedSpellResistance, resistances, senses, signed, speed, weaponAttack, weaponCanUseTwoHands, weaponEntry, weaponEquipped, weaponHands,
@@ -172,6 +172,52 @@ it('scales both explosive dogslicer modes and Swordsgoblin proficiency', () => {
     .toMatchObject({ level: 5, traits: ['Goblin'] })
   const markup = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [owned] }} entries={entries} save={() => {}} />)
   expect(markup).not.toContain('aria-label="Remove Orichalcum material"')
+})
+
+it.each(['Mace Multipistol', 'Hammer Gun'])('scales %s runes and material in both modes', name => {
+  const previous = getSettings()
+  updateSettings({ combinationWeaponScaling: true })
+  try {
+    const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+    const entries = mapAonHits(hits.filter(hit => String(hit._source?.name).startsWith(`${name} (`)), 'pf2e')
+    const melee = entries.find(entry => entry.name === `${name} (Melee)`)!
+    const ranged = entries.find(entry => entry.name === `${name} (Ranged)`)!
+    expect(melee).toBeDefined()
+    expect(ranged).toBeDefined()
+    const weapon: OwnedWeapon = { id: 'combination', name: melee.name, potency: 0, striking: 0, runes: [] }
+    const c: Character = { ...base, level: 20, weapons: [weapon] }
+    for (const form of ['Melee', 'Ranged'] as const) {
+      const selected = { ...weapon, combinationForm: form }
+      expect(effectiveWeapon(c, entries, selected)).toMatchObject({
+        material: 'Orichalcum', runes: ['Flaming (Greater)', 'Ashen (Greater)', 'Grievous', 'Impossible'],
+      })
+      for (const displayOnly of [false, true]) {
+        const markup = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [selected] }} entries={entries} save={() => {}} displayOnly={displayOnly} />)
+        for (const rune of ['Flaming (Greater)', 'Ashen (Greater)', 'Grievous', 'Impossible'])
+          expect(markup).toContain(`>${rune}</button>`)
+        expect(markup).toContain('1d6 Fire')
+        expect(markup).toContain('1d8 Persistent Fire')
+        expect(markup).not.toContain('Remove Grievous rune')
+      }
+    }
+    for (const [level, runes] of [
+      [7, []], [8, ['Flaming']], [9, ['Flaming']], [10, ['Flaming', 'Ashen']],
+      [15, ['Flaming (Greater)', 'Ashen']], [16, ['Flaming (Greater)', 'Ashen (Greater)', 'Grievous']],
+      [20, ['Flaming (Greater)', 'Ashen (Greater)', 'Grievous', 'Impossible']],
+    ] as const) expect(effectiveWeapon({ ...c, level }, entries, weapon).runes).toEqual(runes)
+    expect(effectiveWeapon({ ...c, level: 17 }, entries, weapon).material).toBeUndefined()
+    expect(effectiveWeapon({ ...c, level: 18 }, entries, weapon).material).toBe('Orichalcum')
+    const innovation = { ...weapon, inventorInnovation: true }
+    const eligibleEntries = entries.map(entry => ({ ...entry, level: 0, data: { ...entry.data, access: '' } }))
+    expect(effectiveWeapon({ ...c, className: 'Inventor', subclass: 'Weapon', level: 9 }, eligibleEntries, innovation).runes)
+      .toEqual(['Flaming', 'Ashen'])
+    const saved = { ...weapon, runes: ['Flaming (Greater)', 'Shock'] }
+    expect(effectiveWeapon({ ...c, level: 8 }, entries, saved).runes).toEqual(['Flaming (Greater)', 'Shock'])
+    expect(saved.runes).toEqual(['Flaming (Greater)', 'Shock'])
+    updateSettings({ combinationWeaponScaling: false })
+    expect(effectiveWeapon(c, entries, weapon).runes).toEqual([])
+    expect(effectiveWeapon(c, entries, weapon).material).toBeUndefined()
+  } finally { updateSettings(previous) }
 })
 
 it('matches Cave Skitter climb speed to the fastest current speed', () => {
@@ -2370,10 +2416,13 @@ it('marks one eligible weapon innovation with scaled fundamentals and locked mat
   expect(weaponAttack(inventor, [weapon, martial], item).rank).toBe(1)
   expect(item.material).toBe('Cold Iron (Low-Grade)')
   expect(renderToStaticMarkup(<WeaponList c={{ ...inventor, weapons: [item] }} entries={[weapon]} save={() => {}} />))
-    .toContain('aria-label="Weapon Innovation: Prototype"')
+    .not.toContain('aria-label="Weapon Innovation: Prototype"')
 })
 
 it('shows both combination forms with shared runes, modifications, and active form', () => {
+  const previous = getSettings()
+  updateSettings({ combinationWeaponScaling: false })
+  onTestFinished(() => updateSettings(previous))
   const melee = content('weapon', 'Hammer Gun (Melee)', { url: 'same', weapon_category: 'Martial', damage: '1d10 slashing' }, 0, ['Combination', 'Uncommon', 'Sweep'])
   const ranged = content('weapon', 'Hammer Gun (Ranged)', { url: 'same', weapon_category: 'Martial', weapon_type: 'Ranged', range: 60, damage: '1d6 piercing' }, 0, ['Combination', 'Uncommon', 'Deadly d8'])
   const impossibleRune = content('item', 'Impossible', { item_subcategory: 'Weapon Property Runes', usage: 'etched onto a ranged weapon' })
@@ -3823,6 +3872,14 @@ it('grants Orcs a scaling knuckle dagger and scales other owned copies', () => {
     expect(effectiveWeapon({ ...orc, level: 7 }, [dagger], { ...granted, potency: 2 }).runes).toEqual(['Wounding'])
     expect(effectiveWeapon({ ...orc, level: 9 }, [dagger], granted).runes).toEqual(['Grievous'])
     expect(effectiveWeapon({ ...orc, level: 10 }, [dagger], granted).runes).toEqual(['Grievous', 'Wounding'])
+    const equipped = { ...orc, weapons: [{ ...granted, stowed: false }] }
+    for (const displayOnly of [false, true]) {
+      const markup = renderToStaticMarkup(<WeaponList c={equipped} entries={[dagger]} save={() => {}} displayOnly={displayOnly} />)
+      expect(markup).toContain('>Wounding</button>')
+      expect(markup).toContain('>Grievous</button>')
+      expect(markup).toContain('1d6 Persistent Bleed')
+      expect(markup).not.toContain('Remove Wounding rune')
+    }
     const owned = { ...granted, id: 'purchased', runes: ['Flaming'] }
     expect(effectiveWeapon({ ...orc, ancestry: 'Human' }, [dagger], owned).material).toBe('Orichalcum')
     expect(effectiveWeapon(orc, [dagger], { ...owned, runes: ['Grievous', 'Wounding', 'Flaming'] }).runes).toEqual(['Grievous', 'Wounding', 'Flaming'])

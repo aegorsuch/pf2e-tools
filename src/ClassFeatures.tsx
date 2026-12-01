@@ -1,5 +1,5 @@
 import { Info } from './Info'
-import { activeFeatsNamed, barbarianInstinct, byName, canBeOsteoArmament, canBeVerdantWeapon, ownedWeapons, weaponEquipped, blessedArmamentRuneOptions, blessedArmamentTargets, championBlessings, classFeatures, runeBaseName, runeName, solarWeaponTraitBudget, solarWeaponTraits, SOLAR_WEAPON_TRAITS, weaponRuneApplies, type SectionProps } from './builder'
+import { activeFeatsNamed, barbarianInstinct, byName, canBeOsteoArmament, canBeVerdantWeapon, canBeWeaponInnovation, hasWeaponInnovation, ownedWeapons, shieldAttachmentSource, weaponEquipped, blessedArmamentRuneOptions, blessedArmamentTargets, championBlessings, classFeatures, runeBaseName, runeName, solarWeaponTraitBudget, solarWeaponTraits, SOLAR_WEAPON_TRAITS, weaponRuneApplies, type SectionProps } from './builder'
 import type { OwnedWeapon } from './types'
 import { HANDWRAPS } from './supplemental'
 import { SearchableSelect } from './SearchableSelect'
@@ -38,14 +38,16 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
   const verdantWeapon = weapons.find(weapon => weapon.verdantWeapon)
   const osteo = c.systems.includes('pf2e') && c.level >= 4 && activeFeatsNamed(c, 'Osteo Armaments').length > 0
   const osteoWeapon = weapons.find(weapon => weapon.osteoArmament)
-  const selectWeapon = (id: string, tag: 'verdantWeapon' | 'osteoArmament') => {
+  const innovation = hasWeaponInnovation(c, entries)
+  const innovationWeapon = weapons.find(weapon => weapon.inventorInnovation)
+  const selectWeapon = (id: string, tag: 'verdantWeapon' | 'osteoArmament' | 'inventorInnovation') => {
     const saved = c.weapons ?? weapons.filter(weapon => !weapon.attachedTo)
     const chosen = weapons.find(weapon => weapon.id === id)
     save({ weapons: [...saved, ...(chosen && !saved.some(weapon => weapon.id === id) ? [chosen] : [])]
       .map(weapon => ({ ...weapon, [tag]: weapon.id === id })) })
   }
   const weaponChoice = (label: string, value: string | undefined, eligible: (weapon: OwnedWeapon) => boolean,
-    onChange: (id: string) => void) => {
+    onChange: (id: string) => void, showEmptyHint = true) => {
     const options = weapons.filter(weapon => eligible(weapon) && weaponEquipped(c, entries, weapon))
       .sort((a, b) => a.name.localeCompare(b.name))
     const saved = weapons.find(weapon => weapon.id === value)
@@ -60,7 +62,7 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
           {options.map(weapon => <option key={weapon.id} value={weapon.id}>{weapon.name}</option>)}
         </SearchableSelect>
       </label>
-      {!options.length && <small role="status">Equip an eligible weapon in Gear to select it here.</small>}
+      {showEmptyHint && !options.length && <small role="status">Equip an eligible weapon in Gear to select it here.</small>}
     </div>
   }
   const runes = target ? blessedArmamentRuneOptions(c, entries).filter((rune) => !target.runes.some((existing) => runeBaseName(existing) === runeBaseName(rune)) && (target.id === HANDWRAPS.id
@@ -292,6 +294,11 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
       {verdant && <div className="col" aria-label="Verdant Weapon selection">
         {weaponChoice('Verdant Weapon', verdantWeapon?.id, weapon => canBeVerdantWeapon(c, entries, weapon),
           id => selectWeapon(id, 'verdantWeapon'))}
+      </div>}
+      {innovation && <div className="col" aria-label="Weapon Innovation selection">
+        {weaponChoice('Weapon Innovation', innovationWeapon?.id,
+          weapon => !weapon.attachedTo && !shieldAttachmentSource(c, weapon) && canBeWeaponInnovation(c, entries, weapon),
+          id => selectWeapon(id, 'inventorInnovation'), false)}
       </div>}
       {osteo && <div className="col" aria-label="Osteo Armaments selection">
         {weaponChoice('Osteo Armaments', osteoWeapon?.id, weapon => canBeOsteoArmament(c, entries, weapon),

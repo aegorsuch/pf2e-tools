@@ -174,6 +174,28 @@ it('moves Verdant choice to Class Features without losing saved enhancements or 
   expect(findControl(tree(), 'Verdant Weapon')?.value).toBe('second')
 })
 
+it('selects one equipped weapon innovation without losing weapon modifications', () => {
+  const spear: ContentEntry = { id: 'spear', name: 'Spear', kind: 'weapon', systems: ['pf2e'], source: 'official',
+    level: 0, traits: [], description: '', data: { weapon_category: 'Simple', hands: 1, damage: '1d6 P' }, effects: [], updatedAt: 1 }
+  const first = { id: 'first', name: spear.name, potency: 1, striking: 1, runes: ['Flaming'], inventorInnovation: true,
+    inventorModifications: { initial: 'Entangling Form' } }
+  const second = { id: 'second', name: spear.name, potency: 0, striking: 0, runes: [] }
+  const stowed = { ...second, id: 'stowed', stowed: true }
+  let c: Character = { id: 'c', systems: ['pf2e'], name: 'Test', level: 10, className: 'Inventor', subclass: 'Weapon',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], weapons: [first, second, stowed], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const tree = () => ClassFeatures({ c, entries: [spear], save: patch => { c = { ...c, ...patch } } })
+  expect(findControl(tree(), 'Weapon Innovation')?.value).toBe('first')
+  findControl(tree(), 'Weapon Innovation')!.onChange!({ target: { value: 'stowed' } })
+  expect(c.weapons).toEqual([first, second, stowed])
+  findControl(tree(), 'Weapon Innovation')!.onChange!({ target: { value: 'second' } })
+  expect(c.weapons).toEqual([{ ...first, inventorInnovation: false }, { ...second, inventorInnovation: true },
+    { ...stowed, inventorInnovation: false }])
+  expect(findControl(tree(), 'Weapon Innovation')?.value).toBe('second')
+  c = { ...c, weapons: c.weapons!.map(weapon => ({ ...weapon, stowed: true })) }
+  expect(findControl(tree(), 'Weapon Innovation')?.value).toBe('second')
+})
+
 it('selects one proficient equipped Osteo Armament while preserving saved gear and stowed choices', () => {
   const spear: ContentEntry = { id: 'spear', name: 'Spear', kind: 'weapon', systems: ['pf2e'], source: 'official',
     level: 0, traits: [], description: '', data: { weapon_category: 'Simple', hands: 1, damage: '1d6 P' }, effects: [], updatedAt: 1 }

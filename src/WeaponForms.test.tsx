@@ -82,6 +82,9 @@ it('changes Modular damage and rolls the selected type without closing the weapo
 
 it('selects and clears inventor modifications with a confirmation, without summaries', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) {
+    this.setAttribute('open', '')
+  } })
   const confirm = vi.spyOn(window, 'confirm')
   const entry: ContentEntry = { id: 'prototype', name: 'Prototype', kind: 'weapon', source: 'official',
     systems: ['pf2e'], level: 0, traits: [], description: '', effects: [], updatedAt: 0,
@@ -107,8 +110,13 @@ it('selects and clears inventor modifications with a confirmation, without summa
     const choice = document.querySelector<HTMLButtonElement>('button[aria-label="Initial weapon modification: Entangling Form (Melee Only)"]')!
     await act(async () => choice.click())
     expect(current.weapons![0].inventorModifications?.initial).toBe('Entangling Form')
-    expect(picker.textContent).toBe('Entangling Form (Melee Only)')
+    expect(container.querySelector('button[aria-label="Initial weapon modification"]')).toBeNull()
+    const selected = [...container.querySelectorAll('button')].find(button => button.textContent === 'Entangling Form (Melee Only)')!
     expect(container.textContent).not.toContain('Melee only. Adds Disarm')
+    expect(container.textContent).not.toContain('Initial modification')
+    await act(async () => selected.click())
+    expect(container.querySelector('dialog[open]')?.textContent).toContain('Melee only. Adds Disarm, Grapple, and Trip.')
+    expect(document.querySelector('button[aria-label="Initial weapon modification: Hampering Spikes (Melee Only)"]')).toBeNull()
     const clear = container.querySelector<HTMLButtonElement>('button[aria-label="Clear Initial weapon modification"]')!
     confirm.mockReturnValueOnce(false)
     await act(async () => clear.click())
@@ -116,10 +124,13 @@ it('selects and clears inventor modifications with a confirmation, without summa
     confirm.mockReturnValueOnce(true)
     await act(async () => clear.click())
     expect(current.weapons![0].inventorModifications?.initial).toBeUndefined()
-    expect(picker.textContent).toBe('Choose modification')
+    expect(container.querySelector('button[aria-label="Initial weapon modification"]')?.textContent).toBe('Choose modification')
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Initial weapon modification"]')!.click())
+    expect(document.querySelector('button[aria-label="Initial weapon modification: Hampering Spikes (Melee Only)"]')).toBeTruthy()
   } finally {
     await act(async () => root.unmount())
     container.remove()
+    Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
   }
@@ -142,13 +153,10 @@ it('labels melee and ranged modifications on combination weapon slots', async ()
   const root = createRoot(container)
   try {
     await act(async () => root.render(<WeaponList c={c} entries={[melee, ranged]} save={() => {}} />))
-    expect(container.querySelector('button[aria-label="Initial weapon modification"]')?.textContent)
-      .toBe('Entangling Form (Melee Only)')
-    expect(container.querySelector('button[aria-label="Breakthrough weapon modification"]')?.textContent)
-      .toBe('Advanced Rangefinder (Ranged Only)')
-    const picker = container.querySelector<HTMLButtonElement>('button[aria-label="Breakthrough weapon modification"]')!
-    await act(async () => picker.click())
-    expect(document.querySelector('button[aria-label="Breakthrough weapon modification: Rope Shot (Ranged Only)"]')).toBeTruthy()
+    const buttons = [...container.querySelectorAll('button')].map(button => button.textContent)
+    expect(buttons).toContain('Entangling Form (Melee Only)')
+    expect(buttons).toContain('Advanced Rangefinder (Ranged Only)')
+    expect(container.querySelector('button[aria-label="Breakthrough weapon modification"]')).toBeNull()
     expect(c.weapons![0].inventorModifications).toEqual({ initial: 'Entangling Form', breakthrough: 'Advanced Rangefinder' })
   } finally {
     await act(async () => root.unmount())

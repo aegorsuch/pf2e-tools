@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
 import { equippedWeaponHands, weaponAttack, weaponHands } from './builder'
-import { weaponModificationOptions, weaponModificationSlots } from './inventorWeapon'
+import { weaponModificationDescription, weaponModificationOptions, weaponModificationSlots } from './inventorWeapon'
+import { mapAonHits } from './aon'
+import pfSnapshot from '../public/data/aon-pf2e.json?raw'
 import type { Character, ContentEntry, OwnedWeapon } from './types'
 
 const entry = (name: string, data: ContentEntry['data'], traits: string[] = []): ContentEntry => ({
@@ -18,6 +20,17 @@ const base: Character = {
 const item: OwnedWeapon = {
   id: 'innovation', name: 'Prototype', potency: 0, striking: 0, runes: [], inventorInnovation: true,
 }
+
+it('shows synced individual modification rules, with a fallback when content is missing', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const innovations = mapAonHits(hits.filter(hit => ['innovation-3', 'innovation-7'].includes(hit._id ?? '')), 'pf2e')
+  const detail = weaponModificationDescription('Entangling Form', innovations)
+  expect(detail.description).toMatch(/disarm/i)
+  expect(detail.description).toMatch(/trip/i)
+  expect(detail.description).not.toContain('Hampering Spikes')
+  expect(detail.data.url).toContain('ID=3')
+  expect(weaponModificationDescription('Entangling Form', []).description).toBe('Melee only. Adds Disarm, Grapple, and Trip.')
+})
 
 it('unlocks weapon innovation modification slots by class level and feats', () => {
   const prototype = entry('Prototype', { weapon_category: 'Simple', damage: '1d6 piercing', hands: 1 })

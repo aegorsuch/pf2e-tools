@@ -490,6 +490,8 @@ it('grants both gauntlets with either worn suit, preserving saved equipment when
   try {
     updateSettings({ inventorArmorGauntlets: true, gauntletHandwrapRunes: true })
     expect(armorGauntlet(c, [])).toMatchObject({ name: 'Bladed Gauntlet', locked: true })
+    expect(renderToStaticMarkup(<WeaponList c={c} entries={[]} save={() => {}} />))
+      .not.toContain('aria-label="Armor gauntlet"')
     expect(ownedWeapons(c, []).filter(weapon => weapon.name === 'Bladed Gauntlet')).toHaveLength(1)
     expect(effectiveWeapon(c, [], c.weapons![0])).toMatchObject({ potency: 2, striking: 1, runes: ['Ghost Touch', 'Grievous'] })
     updateSettings({ gauntletHandwrapRunes: false })

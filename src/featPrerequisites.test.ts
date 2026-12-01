@@ -2287,13 +2287,16 @@ describe('shared prerequisite enforcement', () => {
     expect(check('construct companion', { ...inventor, subclass: 'Armor', feats: [{ ...selected('Second Innovation', 8), choice: 'Construct' }] }).missing).toEqual([])
   })
   it('permits a second Ubiquitous Gadgets only at level 14 or later', () => {
-    const gadget = entry('feat', 'Ubiquitous Gadgets', { prerequisite: 'Gadget Specialist' }, 8, ['Inventor'])
+    const gadget = entry('feat', 'Ubiquitous Gadgets', { prerequisite: 'Gadget Specialist', repeatable: true }, 8, ['Inventor'])
     const inventor: Character = { ...base, className: 'Inventor', level: 16,
       feats: [selected('Gadget Specialist', 4), selected('Ubiquitous Gadgets', 8)] }
     const slot = (level: number) => ({ key: `class:${level}:0`, category: 'class' as const, level })
     expect(eligibleFeats([gadget], inventor, slot(12))).toEqual([])
     expect(eligibleFeats([gadget], inventor, slot(14))).toEqual([gadget])
     expect(eligibleFeats([gadget], { ...inventor, feats: [...inventor.feats, selected('Ubiquitous Gadgets', 14)] }, slot(16))).toEqual([])
+    const planned = { ...inventor, feats: [selected('Gadget Specialist', 4),
+      { ...selected('Ubiquitous Gadgets', 14), slot: 'class:14:0' }] }
+    expect(eligibleFeats([gadget], planned, slot(8))).toEqual([gadget])
   })
   it('permits Rupture Stomp twice, with the second selection at level 16 or later', () => {
     const dedication = entry('feat', 'Stalwart Defender Dedication', { archetype: 'Stalwart Defender' }, 2, ['Archetype', 'Dedication'])

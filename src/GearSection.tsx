@@ -5,7 +5,7 @@ import {
   activeFeatsNamed, alloyedAttackMaterial, animalStrengthSource, animalStrengthRuneSources, armorProficiencyRank, augmentationLimitUsed, augmentationExemption, augmentationLimit, baseItems, canInstallAugmentation, hasAnimalStrength, hasDailyAugmentationActivation, armorDisplayName, armorEntry, armorGauntlet, automaticHardlightGrade, automaticWeaponFundamentals, isSolarianCrystalWeapon, solarianCoreCrystals, blessedArmamentRune, bulkLimits, canAttachWeapon, canBeLivingWeapon, canBeVerdantWeapon, canBeWeaponInnovation, combinationForms, combinationName, effectiveHandwraps, effectiveWeapon, equippedShield, hardpointWeaponEligible, totalHandCapacity, usesWeaponUpgrades, weaponCanUseTwoHands, weaponEquipped, weaponHeld, weaponHands, ownedShields, shieldChange, hasAutomaticWeaponFundamentals, haftStrikerSource, haftStrikerWeapons, handwrapRuneOptions, isBucklerShield, isGrantedDwarfClanWeapon, isWoodArmor, livingWeaponEnhancements, livingWeaponRunes, PLAYING_CARD_WEAPONS, proficiencyBonus, RANKS, SHIELD_RUNES, shieldAcBonus, shieldMaterial, shieldMaterialOptions, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldStats, speedBonuses, type SectionProps,
 } from './builder'
 import { newId } from './db'
-import { hasPersonalUpgradeSlot, armorUpgradeEntries, armorUpgradeEntry, automaticArmorUpgradeUsesSlot, automaticAxeRunes, automaticAxeScaling, blessedShieldBenefit, canEquipShield, canRaiseShield, championBlessings, clanPistolRunes, earthbreakerRunes, explosiveDogslicerRunes, energyShieldingVariantId, equippedHands, equippedOtherShield, forceFieldStats, hasInvestedTrait, investedArmor, investedHandwraps, isEnergyShieldingUpgrade, isFavoredWeapon, isKlarShield, myrmidonPhaseShield, orcKnuckleDaggerRunes, scaleOfIgroonWeaponRunes, shieldAllowsAttachments, shieldAllowsUpgrades, shieldAttachmentOptions, shieldAttachmentSource, shieldBraceEligible, shieldEquipChange, weaponEntry } from './builder'
+import { hasPersonalUpgradeSlot, armorUpgradeEntries, armorUpgradeEntry, automaticArmorUpgradeUsesSlot, automaticAxeRunes, automaticAxeScaling, blessedShieldBenefit, canEquipShield, canRaiseShield, championBlessings, clanPistolRunes, combinationWeaponRunes, earthbreakerRunes, explosiveDogslicerRunes, energyShieldingVariantId, equippedHands, equippedOtherShield, forceFieldStats, hasInvestedTrait, investedArmor, investedHandwraps, isEnergyShieldingUpgrade, isFavoredWeapon, isKlarShield, myrmidonPhaseShield, orcKnuckleDaggerRunes, scaleOfIgroonWeaponRunes, shieldAllowsAttachments, shieldAllowsUpgrades, shieldAttachmentOptions, shieldAttachmentSource, shieldBraceEligible, shieldEquipChange, weaponEntry } from './builder'
 import { confirmRemoval } from './confirmRemoval'
 import { isAncestralEmbrace, isBastionNamedArmor, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isIncendiaryArmor, isLibraryRobes, isMountainArmor, isScaleOfIgroonShield, scaledNamedArmorDescription, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS } from './namedArmor'
 import { SourceNote } from './Info'
@@ -39,7 +39,7 @@ import { ExploitiveAssault } from './ExploitiveAssault'
 import { mechanicClassDC } from './mechanicRules'
 import { boostingTheBasics } from './mechanicMods'
 import { warmaskSource, warmaskItemBonus } from './warmask'
-import { complexSimplicityTraits, hasWeaponRuneCapacity, weaponModificationLabel, weaponModificationOptions, weaponModificationSlots, type WeaponModificationSlot } from './inventorWeapon'
+import { complexSimplicityTraits, hasWeaponRuneCapacity, weaponModificationDescription, weaponModificationLabel, weaponModificationOptions, weaponModificationSlots, type WeaponModificationSlot } from './inventorWeapon'
 import { armorModifications, armorModificationOptions, armorModificationSlots, type ArmorModificationSlot } from './inventorArmor'
 import { turretName, turretWeapon } from './mechanicTurret'
 import { weaponBoostChange, weaponBoostDamage } from './weaponBoost'
@@ -1550,7 +1550,10 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
         const axeGranted = automaticAxeRunes(c, w).map(rune =>
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
-        const grantedWeaponRunes = [...scaleRunes, ...clanRunes, ...dogslicerRunes, ...earthbreakerGranted, ...axeGranted, ...orcKnuckleDaggerRunes(c, w)]
+        const knuckleRunes = orcKnuckleDaggerRunes(c, w)
+        const combinationRunes = combinationWeaponRunes(c, w, entries).map(rune =>
+          enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
+        const grantedWeaponRunes = [...scaleRunes, ...clanRunes, ...dogslicerRunes, ...earthbreakerGranted, ...axeGranted, ...knuckleRunes, ...combinationRunes]
         const sourceWeapon = w.attachedTo ? weapons.find(weapon => weapon.id === w.attachedTo) : undefined
         const attachmentSource = shieldSource ?? sourceWeapon
         const attachmentName = shieldSource ? specificMagicItemName(shieldEntry(entries, shieldSource.name), shieldSource.name, true)
@@ -1635,6 +1638,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           ...dogslicerRunes.map(name => ({ name, source: 'Granted by Explosive Dogslicer' })),
           ...earthbreakerGranted.map(name => ({ name, source: 'Granted by Earthbreaker' })),
           ...axeGranted.map(name => ({ name, source: `Granted by ${w.name}` })),
+          ...knuckleRunes.map(name => ({ name, source: `Granted by ${w.name}` })),
+          ...combinationRunes.map(name => ({ name, source: `Granted by ${w.name}` })),
           ...(freeShifting ? [{ name: 'Shifting', source: 'Granted by Living Weapon', slotFree: true }] : []),
           ...(blessed ? [{ name: blessed, source: 'Granted by Blessed Armament', slotFree: true }] : []),
           ...(iruxiGranted ? [{ name: iruxiRune, source: 'Granted by Iruxi Spirit Strike', slotFree: true }] : []),
@@ -1993,8 +1998,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               <button type="button" aria-label={`Increase ${displayName} loaded ammunition`} disabled={loaded === capacity}
                 onClick={() => update(w.id, { capacityLoaded: loaded + 1 })}>+</button>
             </div>}
-              {gauntlet && w.id === GAUNTLET.id && <label>Armor gauntlet{' '}
-              <select aria-label="Armor gauntlet" value={gauntlet.name} disabled={gauntlet.locked} onChange={(e) => {
+              {gauntlet && !gauntlet.locked && w.id === GAUNTLET.id && <label>Armor gauntlet{' '}
+              <select aria-label="Armor gauntlet" value={gauntlet.name} onChange={(e) => {
                 const choice = ARMOR_GAUNTLETS.find((name) => name === e.target.value)
                 if (choice) save({ armors: ownedArmors(c, entries).map((armor) => armor.id === gauntlet.armor.id ? { ...armor, gauntlet: choice } : armor) })
               }}>
@@ -2119,11 +2124,9 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                   && builtIn?.runes.some(built => runeBaseName(built) === 'Astral')),
               ] })} />}
             <div className="row">
-              {canUseInnovation && <label><input type="checkbox" aria-label={`Weapon Innovation: ${w.name}`} checked={!!w.inventorInnovation}
-                onChange={event => saveWeapons(weapons.map(weapon => ({ ...weapon, inventorInnovation: weapon.id === w.id && event.target.checked })))} /> Weapon Innovation</label>}
               {removeWeapon}
             </div>
-            {innovation && <WeaponModifications c={c} weapon={w} entry={a.entry} weaponForms={forms} save={patch => update(w.id, patch)} />}
+            {innovation && <WeaponModifications c={c} weapon={w} entry={a.entry} entries={entries} weaponForms={forms} save={patch => update(w.id, patch)} />}
           </details>
         )
       }), <TurretWeapon key="mechanic-turret-card" c={c} entries={entries} save={save} displayOnly={displayOnly} />,
@@ -2189,10 +2192,11 @@ export function TurretWeapon({ c, entries, save, displayOnly }: SectionProps & {
   </div>
 }
 
-function WeaponModifications({ c, weapon, entry, weaponForms = [], save }: {
+function WeaponModifications({ c, weapon, entry, entries, weaponForms = [], save }: {
   c: Character
   weapon: OwnedWeapon
   entry?: ContentEntry
+  entries: ContentEntry[]
   weaponForms?: ContentEntry[]
   save: (patch: Partial<OwnedWeapon>) => void
 }) {
@@ -2217,18 +2221,20 @@ function WeaponModifications({ c, weapon, entry, weaponForms = [], save }: {
       const options = optionsForSlot(slot)
       const choice = settings[slot] ?? ''
       return <div key={slot} className="row">
-        <span>{labels[slot]} modification</span>
-        <SearchableSelect aria-label={`${labels[slot]} weapon modification`} value={choice} alwaysSearchable
-          onClear={() => confirmRemoval(`${choice} weapon modification`, () => set({ [slot]: undefined }))}
+        {choice ? <>
+          <EntryDescription name={weaponModificationLabel(choice)} entry={weaponModificationDescription(choice, entries)}
+            className="feat-name" buttonSuffix={options.some(option => option.name === choice) ? undefined : ' (unavailable)'} deferDetails />
+          <button type="button" className="searchable-select-clear" aria-label={`Clear ${labels[slot]} weapon modification`}
+            title="Clear selection" onClick={() => confirmRemoval(`${choice} weapon modification`, () => set({ [slot]: undefined }))}>×</button>
+        </> : <SearchableSelect aria-label={`${labels[slot]} weapon modification`} value="" alwaysSearchable
           onChange={event => {
             if (!options.some(option => option.name === event.target.value)) return
             set({ [slot]: event.target.value })
           }}>
           <option value="" disabled>Choose modification</option>
-          {choice && !options.some(option => option.name === choice) && <option value={choice} disabled>{weaponModificationLabel(choice)} (unavailable)</option>}
           {[...options].sort((a, b) => a.name.localeCompare(b.name)).map(option =>
             <option key={option.name} value={option.name}>{weaponModificationLabel(option.name)}</option>)}
-        </SearchableSelect>
+        </SearchableSelect>}
       </div>
     })}
     {chosen.some(option => option.name === 'Complex Simplicity')

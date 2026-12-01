@@ -2316,6 +2316,9 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
       && (e.name !== "Officer's Education" || c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key).length < 2)
       && (e.name !== 'Adaptive Visual Receptors' || c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key).length < 2)
       && (e.name !== 'Additional Follower' || c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key).length < 3)
+      && (e.name !== 'Ubiquitous Gadgets' || c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key).length < 2
+        && c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key)
+          .every(feat => featTakenLevel(feat) <= slot.level ? slot.level >= 14 : featTakenLevel(feat) >= 14))
       && (!['Commercial Customization', 'Tactical Customization', 'Advanced Customization', 'Superior Customization', 'Superior Drone'].includes(e.name)
         || c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key).length < 3)
       && (e.name !== 'Plentiful Grenades' || !taken.has(e.name) || slot.level >= 14
@@ -10350,12 +10353,15 @@ export function thrashDamage(c: Character, entries: ContentEntry[]) {
   return Math.max(0, abilityMod(c.abilities.str) + specialization + rageDamageBonus(c, entries, fist, [], false))
 }
 
-export function canBeWeaponInnovation(c: Character, entries: ContentEntry[], weapon: OwnedWeapon) {
-  const innovation = c.className === 'Inventor' && selectedSubclass(c, entries) === 'Weapon'
+export function hasWeaponInnovation(c: Character, entries: ContentEntry[]) {
+  return c.systems.includes('pf2e') && (c.className === 'Inventor' && selectedSubclass(c, entries) === 'Weapon'
     || activeFeatsNamed(c, 'Inventor Dedication').some(feat => feat.choice === 'Weapon')
     || c.className === 'Inventor' && ['Second Innovation', 'Third Innovation']
-      .some(name => activeFeatsNamed(c, name).some(feat => feat.choice === 'Weapon'))
-  if (!innovation || !c.systems.includes('pf2e') || weapon.id === OVERSIZED_THROW.id || weapon.name === HAFT_STRIKER_WEAPON.name
+      .some(name => activeFeatsNamed(c, name).some(feat => feat.choice === 'Weapon')))
+}
+
+export function canBeWeaponInnovation(c: Character, entries: ContentEntry[], weapon: OwnedWeapon) {
+  if (!hasWeaponInnovation(c, entries) || weapon.id === OVERSIZED_THROW.id || weapon.name === HAFT_STRIKER_WEAPON.name
     || PLAYING_CARD_WEAPONS.some(card => card.id === weapon.id)) return false
   const entry = weaponEntry(entries, weapon.name)
   if (!entry || entry.level !== 0 || !entry.systems.includes('pf2e') || weaponCategory(entry) === 'Unarmed') return false
@@ -10574,6 +10580,25 @@ export function explosiveDogslicerRunes(c: Character, weapon: OwnedWeapon) {
   ]
 }
 
+export function combinationWeaponScaling(c: Character, weapon: OwnedWeapon) {
+  return c.systems.includes('pf2e') && getSettings().combinationWeaponScaling
+    && /^(?:Mace Multipistol|Hammer Gun)(?: \((?:Melee|Ranged)\))?$/i.test(weapon.name)
+}
+
+export function combinationWeaponRunes(c: Character, weapon: OwnedWeapon, entries: ContentEntry[]) {
+  if (!combinationWeaponScaling(c, weapon)) return []
+  const potency = Math.max(weapon.potency, automaticWeaponFundamentals(c.level).potency)
+  const innovation = weapon.inventorInnovation && canBeWeaponInnovation(c, entries, weapon)
+  const material = c.level >= 18 || innovation ? 'Orichalcum' : weapon.material
+  const runeCapacity = innovation && hasWeaponRuneCapacity(c, weapon, weaponEntry(entries, weapon.name, weapon.id))
+  return [
+    ...(c.level >= 8 ? [c.level >= 15 ? 'Flaming (Greater)' : 'Flaming'] : []),
+    ...(c.level >= 9 ? [c.level >= 16 ? 'Ashen (Greater)' : 'Ashen'] : []),
+    ...(c.level >= 9 ? ['Grievous'] : []),
+    ...(c.level >= 20 ? ['Impossible'] : []),
+  ].slice(0, maxPropertyRunes(potency, material, runeCapacity))
+}
+
 export function earthbreakerRunes(c: Character, weapon: OwnedWeapon) {
   if (!c.systems.includes('pf2e') || !getSettings().earthbreakerScaling || !/^earthbreaker$/i.test(weapon.name)) return []
   const potency = Math.max(weapon.potency, automaticWeaponFundamentals(c.level).potency)
@@ -10727,6 +10752,13 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
     const scaled = granted.map(rune => weapon.runes.find(existing =>
       runeBaseName(existing) === runeBaseName(rune) && /\(Greater\)$/i.test(runeName(existing))) ?? rune)
     weapon = { ...weapon, material: 'Orichalcum', runes: [...scaled, ...saved] }
+  }
+  if (combinationWeaponScaling(c, weapon)) {
+    const granted = combinationWeaponRunes(c, weapon, entries)
+    const saved = weapon.runes.filter(rune => !granted.some(item => runeBaseName(item) === runeBaseName(rune)))
+    const scaled = granted.map(rune => weapon.runes.find(existing =>
+      runeBaseName(existing) === runeBaseName(rune) && /\(Greater\)$/i.test(runeName(existing))) ?? rune)
+    weapon = { ...weapon, material: c.level >= 18 ? 'Orichalcum' : weapon.material, runes: [...scaled, ...saved] }
   }
   if (c.systems.includes('pf2e') && getSettings().earthbreakerScaling && /^earthbreaker$/i.test(weapon.name)) {
     const granted = earthbreakerRunes(c, weapon)
