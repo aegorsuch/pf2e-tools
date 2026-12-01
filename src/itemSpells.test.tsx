@@ -153,6 +153,12 @@ it('grants Messenger’s Ring spells with their separate frequencies', () => {
     expect(message).not.toContain('At will')
     expect(message).toContain('aria-label="Single Action"')
   }
+  updateSettings({ innateAutoHeighten: true })
+  expect(spells({ ...c, level: 17 })).toMatchObject([
+    { name: 'Animal Messenger', rank: 9, frequency: 'once per day' },
+    { name: 'Message', rank: 9, frequency: 'At will' },
+    { name: 'Sending', rank: 9, frequency: 'once per hour' },
+  ])
 })
 
 it('adds the selected greater maniacal ring trap spell with shared daily uses', () => {
@@ -175,6 +181,9 @@ it('adds the selected greater maniacal ring trap spell with shared daily uses', 
   expect(itemSpells({ ...fire, systems: ['sf2e'] }, entries)).toEqual([])
   expect(itemSpells({ ...c, itemSpellChoices: { [ring.id]: 'Invalid' } }, entries)).toEqual([])
   updateSettings({ innateAutoHeighten: true })
+  expect(itemSpells(fire, entries)[0]).toMatchObject({ rank: 10, usageKey: fireSpell.usageKey })
+  expect(itemSpells({ ...fire, level: 4 }, entries)[0].rank).toBe(7)
+  updateSettings({ innateAutoHeighten: false })
   expect(itemSpells(fire, entries)[0].rank).toBe(7)
 })
 
@@ -217,7 +226,7 @@ it.each([
   expect(itemSpells({ ...c, itemSpellChoices: { [tattoo.id]: 'Harm' } }, entries)).toEqual([])
   expect(itemSpells({ ...selected, deity: undefined }, entries)).toEqual([])
   updateSettings({ innateAutoHeighten: true })
-  expect(itemSpells(selected, entries)[0].rank).toBe(rank)
+  expect(itemSpells(selected, entries)[0].rank).toBe(10)
 })
 
 it('updates faith tattoo sources when equipment or catalog changes', () => {

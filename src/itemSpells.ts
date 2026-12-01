@@ -217,10 +217,10 @@ export function itemSpells(c: Character, entries: ContentEntry[]): ItemSpell[] {
       const itemRank = gradeRank ? Number(gradeRank) : rank === 0 || rank === undefined && cantrip ? Math.ceil(c.level / 2) : rank ?? entry?.level ?? 1
       out.push({ source, name: entry?.name ?? name, entry,
         usageKey: JSON.stringify([source.id, 'spell', normalized(entry?.name ?? name)]),
-        rank: Math.max(minimumRank, itemRank),
         usesSpellcasting: staff || source.traits.some(trait => /^(?:wand|scroll|spellheart)$/i.test(trait))
           || /(?:your|wielder's) spell (?:DC|attack)|your spellcasting/i.test(text),
         ...details,
+        rank: Math.max(minimumRank, details.rank ?? itemRank),
         ...(bladeAttack !== undefined ? { attackBonus: bladeAttack, dc: 10 + bladeAttack, usesSpellcasting: false } : {}),
         ...(atWill ? { frequency: 'At will' } : {}),
         ...(costOverride ? { actions: ['', 'Single Action', 'Two Actions', 'Three Actions'][Number(costOverride)] } : {}) })

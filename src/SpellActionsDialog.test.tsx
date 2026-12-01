@@ -373,6 +373,45 @@ it('shows Slashing Gust targets according to available hands', async () => {
   } finally { await act(async () => root.unmount()); vi.unstubAllGlobals() }
 })
 
+it('keeps ring spell choices in item spells and heightens Fireball when enabled', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const previous = getSettings().innateAutoHeighten
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  const official = (name: string) => mapAonHit(hits.find(hit => hit._source?.name === name)!, 'pf2e')!
+  const ring = official('Ring of Maniacal Devices (Greater)')
+  const entries = [ring, official('Fireball'), official('Howling Blizzard')]
+  const c: Character = { id: 'item-caster', name: 'Test', systems: ['pf2e'], level: 20,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],
+    equipment: [{ name: ring.name, qty: 1 }], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    updateSettings({ innateAutoHeighten: true })
+    await act(async () => root.render(<SpellsSection c={c} entries={entries} save={() => {}} />))
+    expect(container.querySelector('[aria-label="Ring of Maniacal Devices spell"]')?.closest('div[hidden]')).toBeNull()
+    expect(container.querySelector('[aria-label="Spell categories"]')?.textContent).toContain('Item Spells')
+    expect(container.querySelector('[aria-label="Spell categories"]')?.textContent).not.toContain('Innate Spells')
+    const selected = { ...c, itemSpellChoices: { [ring.id]: 'Fireball' } }
+    await act(async () => root.render(<SpellsSection c={selected} entries={entries} save={() => {}} />))
+    const roll = container.querySelector<HTMLButtonElement>('[aria-label="Roll Fireball: Damage"]')!
+    expect(roll.closest('div[hidden]')).toBeNull()
+    expect(roll.textContent).toBe('20d6 Fire')
+    expect(container.querySelector('.innate-spell-row')?.textContent).toContain('20-foot burst')
+    await act(async () => roll.click())
+    expect(roll.textContent?.trim()).toBe('20 Fire')
+    await act(async () => roll.click())
+    updateSettings({ innateAutoHeighten: false })
+    await act(async () => root.render(<SpellsSection c={{ ...selected }} entries={entries} save={() => {}} />))
+    expect(container.querySelector<HTMLButtonElement>('[aria-label="Roll Fireball: Damage"]')?.textContent).toBe('14d6 Fire')
+  } finally {
+    updateSettings({ innateAutoHeighten: previous })
+    await act(async () => root.unmount())
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
+})
+
 it('shows Crystallized Vapors as a 15-foot emanation', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)

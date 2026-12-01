@@ -1391,6 +1391,7 @@ function spellMetadataBase(entry: ContentEntry | undefined, rank: number, c: Cha
       : name === 'Beastmaster Trance' && getSettings().singleAnimalCompanion ? 'Your animal companion'
       : name === 'Supercharge Prism' ? '20-foot line'
       : name === 'Crystallized Vapors' ? '15-foot emanation'
+      : name === 'Fireball' ? '20-foot burst'
       : name === 'Bramble Bush' ? '5-foot cube'
       : name === 'Magic Passage' ? `5-foot-wide, 10-foot-tall, ${rank >= 7 ? 20 : 10}-foot-deep section of wooden, plaster, or stone wall`
       : name === 'Pummeling Rubble' ? '15-foot cone'
@@ -1853,14 +1854,14 @@ export function spellCategoryAvailability(c: Character, entries: ContentEntry[],
     || !!activeFeatsNamed(c, 'Desperate Warden').length
   const investigatorClassAvailable = c.className === 'Investigator' && c.systems.includes('pf2e')
     && (investigatorMethodologies(c, entries).includes('Esoterica') || investigatorTricksterAceSlots(c, entries).length > 0)
-  const innateAvailable = itemChoices.length > 0 || innate.some(grant => grant.source !== 'Esoterica') || c.heritage === 'Mage Automaton' && c.level >= 1
+  const innateAvailable = innate.some(grant => grant.source !== 'Esoterica') || c.heritage === 'Mage Automaton' && c.level >= 1
     || c.systems.includes('pf2e') && c.level >= 1 && ['fey-touched gnome', 'wellspring gnome'].includes(heritage)
     || !!activeFeatsNamed(c, 'First World Magic').length
     || c.systems.includes('pf2e') && ['Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos'].some(name => activeFeatsNamed(c, name).length > 0)
     || c.systems.includes('sf2e') && ['Psychic Talent', 'Psychic Master', 'Psychic Mastery', 'Psychic Paragon', 'Magitech Nanites'].some(name => activeFeatsNamed(c, name).length > 0)
   return { class: class_ || investigatorClassAvailable, focus: focusAvailable, innate: innateAvailable,
     feat: special.some(grant => grant.source !== "Trickster's Ace" && grant.source !== 'Loaner Spell' && grant.source !== 'True Shapeshifter'),
-    items: items.some(spell => !itemChoices.some(choice => choice.source.id === spell.source.id)),
+    items: itemChoices.length > 0 || items.length > 0,
     rituals: characterRituals(c, entries).ritualNames.length > 0 }
 }
 
@@ -2645,13 +2646,13 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     </li>
   }
   const innateGroups: { key: string; tradition: string; rank: number; grants: (typeof innate)[];
-    choices: typeof choiceSlots; itemChoices: typeof itemChoices }[] = []
+    choices: typeof choiceSlots }[] = []
   const innateGroup = (traditionName: string | undefined, rank: number) => {
     const tradition = traditionName ? traditionName[0].toUpperCase() + traditionName.slice(1) : 'Innate'
     const key = `${tradition}:${rank}`
     let group = innateGroups.find(item => item.key === key)
     if (!group) {
-      group = { key, tradition, rank, grants: [], choices: [], itemChoices: [] }
+      group = { key, tradition, rank, grants: [], choices: [] }
       innateGroups.push(group)
     }
     return group
@@ -2661,7 +2662,6 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     innateGroup(grant.rule.tradition, grant.rank).grants.push(grants)
   }
   for (const slot of innateChoiceSlots) innateGroup(slot.tradition, slot.rank).choices.push(slot)
-  for (const slot of itemChoices) innateGroup('Innate', slot.rank).itemChoices.push(slot)
   innateGroups.sort((a, b) => a.tradition.localeCompare(b.tradition) || a.rank - b.rank)
   const preparedOptions = useMemo(() => {
     const forced = bard ? extraSlots.flatMap(extra => {
@@ -3445,11 +3445,9 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
           <SpellColumns />
           <ul>{[
             ...group.choices.map(slot => ({ name: slot.current || slot.label, slot })),
-            ...group.itemChoices.map(itemChoice => ({ name: itemChoice.current || itemChoice.source.name, itemChoice })),
             ...group.grants.map(grants => ({ name: grants[0].entry.name, grants })),
           ].sort((a, b) => a.name.localeCompare(b.name)).map(item => {
             if ('slot' in item) return renderChoiceSlot(item.slot)
-            if ('itemChoice' in item) return renderItemChoice(item.itemChoice)
             const grants = item.grants
             const grant = grants[0]
             const details = grantDetails(grant)
@@ -3544,7 +3542,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       {available.items && <section className="innate-spell-group">
         <h5>Item Spells</h5>
         <SpellColumns />
-        <ul>{items.filter(spell => !itemChoices.some(choice => choice.source.id === spell.source.id)).map((spell, index) => {
+        <ul>{itemChoices.map(renderItemChoice)}{items.filter(spell => !itemChoices.some(choice => choice.source.id === spell.source.id)).map((spell, index) => {
           const uses = itemSpellUses(c, spell)
           const messengerRing = /^Messenger's Ring(?: \(Greater\))?$/.test(spell.source.name)
           const note = !messengerRing && (!uses || !/(?:\bper day\b|^once per hour$|^twice per week$)/i.test(spell.frequency ?? '')) ? spell.frequency : undefined
