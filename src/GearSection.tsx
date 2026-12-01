@@ -39,7 +39,7 @@ import { ExploitiveAssault } from './ExploitiveAssault'
 import { mechanicClassDC } from './mechanicRules'
 import { boostingTheBasics } from './mechanicMods'
 import { warmaskSource, warmaskItemBonus } from './warmask'
-import { complexSimplicityTraits, hasWeaponRuneCapacity, weaponModificationOptions, weaponModificationSlots, type WeaponModificationSlot } from './inventorWeapon'
+import { complexSimplicityTraits, hasWeaponRuneCapacity, weaponModificationLabel, weaponModificationOptions, weaponModificationSlots, type WeaponModificationSlot } from './inventorWeapon'
 import { armorModifications, armorModificationOptions, armorModificationSlots, type ArmorModificationSlot } from './inventorArmor'
 import { turretName, turretWeapon } from './mechanicTurret'
 import { weaponBoostChange, weaponBoostDamage } from './weaponBoost'
@@ -2225,8 +2225,9 @@ function WeaponModifications({ c, weapon, entry, weaponForms = [], save }: {
             set({ [slot]: event.target.value })
           }}>
           <option value="" disabled>Choose modification</option>
-          {choice && !options.some(option => option.name === choice) && <option value={choice} disabled>{choice} (unavailable)</option>}
-          {[...options].sort((a, b) => a.name.localeCompare(b.name)).map(option => <option key={option.name}>{option.name}</option>)}
+          {choice && !options.some(option => option.name === choice) && <option value={choice} disabled>{weaponModificationLabel(choice)} (unavailable)</option>}
+          {[...options].sort((a, b) => a.name.localeCompare(b.name)).map(option =>
+            <option key={option.name} value={option.name}>{weaponModificationLabel(option.name)}</option>)}
         </SearchableSelect>
       </div>
     })}

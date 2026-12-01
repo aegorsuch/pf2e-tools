@@ -34,6 +34,14 @@ export const WEAPON_MODIFICATIONS: WeaponModification[] = [
   { name: 'Rune Capacity', tier: 'revolutionary', note: 'Allows one additional property rune, up to five with Orichalcum.' },
 ]
 
+export function weaponModificationLabel(name: string) {
+  const note = WEAPON_MODIFICATIONS.find(option => option.name === name)?.note ?? ''
+  const restriction = /^(melee|ranged|one-handed melee|one-handed|simple weapons|thrown weapons) only\b/i.exec(note)?.[1]
+  if (!restriction) return name
+  const label = restriction.replace(/\b\w/g, letter => letter.toUpperCase())
+  return `${name} (${label} Only)`
+}
+
 const slotTier: Record<WeaponModificationSlot, number> = {
   initial: 0, breakthrough: 1, revolutionary: 2, manifold: 0, basic: 0,
 }

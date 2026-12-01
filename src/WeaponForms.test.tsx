@@ -104,10 +104,10 @@ it('selects and clears inventor modifications with a confirmation, without summa
     const picker = container.querySelector<HTMLButtonElement>('button[aria-label="Initial weapon modification"]')!
     expect(picker.textContent).toBe('Choose modification')
     await act(async () => picker.click())
-    const choice = document.querySelector<HTMLButtonElement>('button[aria-label="Initial weapon modification: Entangling Form"]')!
+    const choice = document.querySelector<HTMLButtonElement>('button[aria-label="Initial weapon modification: Entangling Form (Melee Only)"]')!
     await act(async () => choice.click())
     expect(current.weapons![0].inventorModifications?.initial).toBe('Entangling Form')
-    expect(picker.textContent).toBe('Entangling Form')
+    expect(picker.textContent).toBe('Entangling Form (Melee Only)')
     expect(container.textContent).not.toContain('Melee only. Adds Disarm')
     const clear = container.querySelector<HTMLButtonElement>('button[aria-label="Clear Initial weapon modification"]')!
     confirm.mockReturnValueOnce(false)
@@ -121,6 +121,38 @@ it('selects and clears inventor modifications with a confirmation, without summa
     await act(async () => root.unmount())
     container.remove()
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('labels melee and ranged modifications on combination weapon slots', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const melee: ContentEntry = { id: 'melee-mod', name: 'Prototype (Melee)', kind: 'weapon', source: 'official',
+    systems: ['pf2e'], level: 0, traits: ['Combination'], description: '', effects: [], updatedAt: 0,
+    data: { url: 'prototype', hands: 1, weapon_category: 'Martial', weapon_type: 'Melee', damage: '1d6 bludgeoning' } }
+  const ranged: ContentEntry = { ...melee, id: 'ranged-mod', name: 'Prototype (Ranged)',
+    data: { ...melee.data, weapon_type: 'Ranged', range: 40, damage: '1d6 piercing' } }
+  const c: Character = { id: 'inventor', name: 'Inventor', systems: ['pf2e'], level: 7,
+    className: 'Inventor', subclass: 'Weapon', abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    weapons: [{ id: 'weapon', name: melee.name, potency: 0, striking: 0, runes: [], inventorInnovation: true,
+      inventorModifications: { initial: 'Entangling Form', breakthrough: 'Advanced Rangefinder' } }] }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<WeaponList c={c} entries={[melee, ranged]} save={() => {}} />))
+    expect(container.querySelector('button[aria-label="Initial weapon modification"]')?.textContent)
+      .toBe('Entangling Form (Melee Only)')
+    expect(container.querySelector('button[aria-label="Breakthrough weapon modification"]')?.textContent)
+      .toBe('Advanced Rangefinder (Ranged Only)')
+    const picker = container.querySelector<HTMLButtonElement>('button[aria-label="Breakthrough weapon modification"]')!
+    await act(async () => picker.click())
+    expect(document.querySelector('button[aria-label="Breakthrough weapon modification: Rope Shot (Ranged Only)"]')).toBeTruthy()
+    expect(c.weapons![0].inventorModifications).toEqual({ initial: 'Entangling Form', breakthrough: 'Advanced Rangefinder' })
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
     vi.unstubAllGlobals()
   }
 })
