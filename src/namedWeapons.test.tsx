@@ -554,7 +554,8 @@ it.each([undefined, 'Paired', 'Merged', 'Flame', 'Frost'] as const)(
         entries={[pistol, coldstar, bayonet]} save={() => {}} displayOnly={displayOnly} />)
       const name = !coldstarForm || coldstarForm === 'Paired' ? 'Coldstar Dueling Pistols' : 'Coldstar Dueling Pistol'
       expect(html).toContain(`>${name}</button>`)
-      expect(html).toContain('>Bayonet (Attached to Coldstar Dueling Pistol)</button>')
+      expect(html).not.toContain('Bayonet (Attached to Coldstar Dueling Pistol)')
+      expect(html).toContain(`Roll ${name} Bayonet Melee attack`)
     }
     expect(weapon.name).toBe('Coldstar Pistols')
     expect(weapon.coldstarForm).toBe(coldstarForm)

@@ -572,7 +572,8 @@ export function Search({ c, entries, save, kind, label, onPick }: SectionProps &
   const [system, setSystem] = useState<GearSystem>('both')
   const pickerEntries = useMemo(() => !open ? entries : entries.filter(entry =>
     matchesGearSystem(entry, 'both', c.systems)
-    && (kind !== 'weapon' || entry.kind !== 'weapon' || !isLockedWeapon(c, entry.name, entries))), [c, entries, kind, open])
+    && (kind !== 'weapon' || entry.kind !== 'weapon' || !['Bayonet', 'Reinforced Stock'].includes(entry.name)
+      && !isLockedWeapon(c, entry.name, entries))), [c, entries, kind, open])
   const pool = useMemo(() => open ? [...gearPickerEntries(pickerEntries, kind),
     ...(kind === 'weapon' && c.systems.includes('pf2e') ? pickerEntries.filter(entry => entry.kind === 'item'
       && !entry.deleted && entry.systems.includes('pf2e') && entry.traits.some(trait => /^bomb$/i.test(trait))
@@ -1485,6 +1486,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
   const sorted = weapons.filter(weapon => !replacedTails.has(weapon.id)
     && (!sparkFist || ![FIST.name, IRON_FIST.name].includes(weapon.name))
     && (!crimsonClaw || weapon.name !== FIST.name && !/^(?:vesk )?claws?$/i.test(weapon.name.trim()))
+    && !(weapon.attachedTo && ['Bayonet', 'Reinforced Stock'].includes(weapon.name)
+      && weapons.some(source => source.id === weapon.attachedTo && source.attachedWeapon === weapon.name))
     && (!weapon.attachedTo || !!shieldAttachmentSource(c, weapon) || weaponEquipped(c, entries, weapon)))
     .sort((x, y) => equipmentDisplayName(x.name === SPARK_FIST.name ? FIST.name : x.name)
       .localeCompare(equipmentDisplayName(y.name === SPARK_FIST.name ? FIST.name : y.name)))
@@ -1685,6 +1688,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const dawnJavelinEntry = dawnJavelin && weaponEntry(entries, dawnJavelin.name, dawnJavelin.id)
         const stabbingWeapon = forms.length ? combinationWeaponForForm('Ranged') : w
         const stabbingEntry = forms.length && stabbingWeapon ? weaponEntry(entries, stabbingWeapon.name, stabbingWeapon.id) : a.entry
+        const attached = w.attachedWeapon && weapons.find(weapon => weapon.attachedTo === w.id && weapon.name === w.attachedWeapon)
         const attackSummaries = [...(namedSource === 'Coldstar Pistols' && (!w.coldstarForm || w.coldstarForm === 'Paired')
           ? (['Flame', 'Frost'] as const).map(coldstarForm => {
             const formWeapon = { ...w, coldstarForm }
@@ -1713,14 +1717,17 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           : [{ form: undefined, weapon: enhanced, attack: a },
             ...(c.raging && activeFeatsNamed(c, 'Raging Thrower').length && a.thrownRange > 0
               ? [{ form: 'Thrown', weapon: enhanced, attack: weaponAttack(c, entries, w, { thrown: true }) }] : [])]),
+          ...(attached ? [{ form: `${attached.name} Melee`, weapon: effectiveWeapon(c, entries, attached),
+            attack: weaponAttack(c, entries, attached) }] : []),
           ...(stabbingWeapon && canUseStabbingShot(c, stabbingEntry)
             ? [{ form: 'Stabbing Shot Melee', weapon: effectiveWeapon(c, entries, stabbingWeapon),
               attack: weaponAttack(c, entries, stabbingWeapon, { stabbingShot: true }) }] : [])]
           .map(summary => {
             const boostDamage = boost && boostActive ? weaponBoostDamage(summary.attack.entry, summary.attack.traits) : undefined
             return { ...summary, inactive: !!forms.length
-            && (summary.form === 'Thrown' ? 'Melee' : summary.form === 'Stabbing Shot Melee' ? 'Ranged' : summary.form) !== activeCombinationForm,
-            attackForm: (summary.form === 'Stabbing Shot Melee' ? 'Melee' : summary.form) ?? (summary.attack.entry
+            && (summary.form === 'Thrown' ? 'Melee' : summary.form?.endsWith('Melee') && summary.form !== 'Melee'
+              ? 'Ranged' : summary.form) !== activeCombinationForm,
+            attackForm: (summary.form?.endsWith('Melee') ? 'Melee' : summary.form) ?? (summary.attack.entry
             ? isRanged(summary.attack.entry) ? 'Ranged' : 'Melee' : undefined),
             fulminatingShot: fulminatingShotDamage(c, summary.attack.entry),
             strikeNote: namedWeaponStrikeNote(summary.attack.entry), damageRunes: mergePersistentDamage([

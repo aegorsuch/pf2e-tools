@@ -615,6 +615,15 @@ function OpenGearSearch({ tab = 'Standard', ...props }: Parameters<typeof Search
   return tree
 }
 
+it('offers bayonets and stocks through attachment controls instead of the weapon picker', () => {
+  const entries = [weapon, ...ATTACHED_WEAPONS]
+  const markup = renderToStaticMarkup(<OpenGearSearch c={character([])} entries={entries} save={() => {}} kind="weapon"
+    label="Add Weapon" onPick={() => {}} />)
+  expect(markup).toContain('Longsword')
+  expect(markup).not.toContain('Bayonet')
+  expect(markup).not.toContain('Reinforced Stock')
+})
+
 it('displays Orc Necksplitter Axe while keeping the canonical saved weapon name', () => {
   const axe: ContentEntry = { ...weapon, id: 'necksplitter', name: 'Orc Necksplitter', traits: ['Orc'],
     data: { weapon_category: 'Martial', damage: '1d8 slashing', weapon_group: 'Axe' } }
@@ -1373,7 +1382,7 @@ it.each([false, true])('hides automatic unarmed, Free-Hand and source-dependent 
   expect(JSON.stringify(c)).toBe(before)
 })
 
-it.each([false, true])('hides attached weapon Equip checkboxes while following the parent weapon (displayOnly=%s)', displayOnly => {
+it.each([false, true])('shows an attached bayonet on its parent weapon (displayOnly=%s)', displayOnly => {
   const gun = { ...weapon, id: 'gun', name: 'Rifle', data: { ...weapon.data, hands: 2, weapon_group: 'Firearm', weapon_type: 'Ranged' } }
   const bayonet = { ...weapon, id: 'bayonet', name: 'Bayonet', data: { ...weapon.data, hands: 1 } }
   const c: Character = { ...character([]), weapons: [
@@ -1386,7 +1395,9 @@ it.each([false, true])('hides attached weapon Equip checkboxes while following t
     const markup = renderToStaticMarkup(<WeaponList c={current} entries={entries} save={() => {}} displayOnly={displayOnly} />)
     expect(markup).toContain('aria-label="Equipped Rifle"')
     expect(markup).not.toContain('aria-label="Equipped Bayonet')
-    expect(markup.includes('Bayonet (Attached to Rifle)')).toBe(!stowed)
+    expect(markup).not.toContain('Bayonet (Attached to Rifle)')
+    expect(markup).toContain('Roll Rifle Bayonet Melee attack')
+    expect(markup.indexOf('Roll Rifle Bayonet Melee attack')).toBeLessThan(markup.indexOf('Roll Rifle attack'))
     expect(weaponEquipped(current, entries, attached)).toBe(!stowed)
     expect(equippedWeaponHands(current, entries)).toBe(stowed ? 0 : 2)
   }
@@ -1991,14 +2002,17 @@ it('links attached weapons to their firearm and persists selection without extra
   expect(weaponEquipped(c, entries, attached)).toBe(false)
   select('Reinforced Stock')
   expect(ownedWeapons(c, entries).find(w => w.attachedTo === 'gun')?.name).toBe('Reinforced Stock')
-  expect(renderToStaticMarkup(offense())).not.toContain('Reinforced Stock (Attached to Arbalest)')
-  expect(renderToStaticMarkup(tree())).not.toContain('Reinforced Stock (Attached to Arbalest)')
+  expect(renderToStaticMarkup(offense())).toContain('Roll Arbalest Reinforced Stock Melee attack')
+  expect(renderToStaticMarkup(tree())).toContain('Roll Arbalest Reinforced Stock Melee attack')
   ;(findElement(offense(), e => e.props['aria-label'] === 'Equipped Arbalest')!.props.onChange as
     (e: { target: { checked: boolean } }) => void)({ target: { checked: true } })
-  expect(renderToStaticMarkup(offense())).toContain('Reinforced Stock (Attached to Arbalest)')
-  expect(renderToStaticMarkup(tree())).toContain('Reinforced Stock (Attached to Arbalest)')
+  expect(renderToStaticMarkup(offense())).not.toContain('Reinforced Stock (Attached to Arbalest)')
+  expect(renderToStaticMarkup(tree())).not.toContain('Reinforced Stock (Attached to Arbalest)')
+  expect(renderToStaticMarkup(offense())).toContain('Roll Arbalest Reinforced Stock Melee attack')
+  expect(renderToStaticMarkup(tree())).toContain('Roll Arbalest Reinforced Stock Melee attack')
   select('')
   expect(ownedWeapons(c, entries).some(w => w.attachedTo)).toBe(false)
+  expect(renderToStaticMarkup(tree())).not.toContain('Roll Arbalest Reinforced Stock Melee attack')
 })
 
 it.each(['Katana', 'Claymore'])('changes %s damage with its saved grip in Equipment and Offense', name => {
@@ -2084,6 +2098,22 @@ it('uses the attached weapon two-hand die based on its base weapon grip', () => 
   expect(attack().damage).toBe('2d8 bludgeoning')
   c.weapons![0].attachedWeapon = 'Bayonet'
   expect(attack().damage).toBe('2d4 piercing')
+})
+
+it.each([false, true])('shows attachment, stance and combination attacks together on their parent (offense %s)', displayOnly => {
+  const melee: ContentEntry = { ...weapon, name: 'Combination Gun (Melee)', id: 'combo-melee', traits: ['Combination'],
+    data: { weapon_type: 'Melee', weapon_group: 'Hammer', weapon_category: 'Martial', damage: '1d6 bludgeoning', hands: 1, url: 'combo-gun' } }
+  const ranged: ContentEntry = { ...weapon, name: 'Combination Gun (Ranged)', id: 'combo-ranged', traits: ['Combination'],
+    data: { weapon_type: 'Ranged', weapon_group: 'Firearm', weapon_category: 'Martial', damage: '1d6 piercing', hands: 1, range: 40, url: 'combo-gun' } }
+  const c: Character = { ...character([{ name: 'Stabbing Shot Stance', type: 'Class Feat', level: 1 }]),
+    activeStance: 'Stabbing Shot Stance', weapons: [{ id: 'gun', name: ranged.name, potency: 1, striking: 1,
+      runes: [], combinationForm: 'Ranged', attachedWeapon: 'Bayonet' }] }
+  const markup = renderToStaticMarkup(<WeaponList c={c} entries={[melee, ranged]} save={() => {}} displayOnly={displayOnly} />)
+  expect(markup).toContain('Roll Combination Gun Bayonet Melee attack')
+  expect(markup).toContain('Roll Combination Gun Stabbing Shot Melee attack')
+  expect(markup).not.toContain('Bayonet (Attached to')
+  expect(markup).toContain('2d4 P')
+  expect(markup.indexOf('Roll Combination Gun Bayonet Melee attack')).toBeLessThan(markup.indexOf('Roll Combination Gun Ranged attack'))
 })
 
 it('syncs Dynamic Weighting grip controls, damage, and hand usage across both weapon views', () => {
