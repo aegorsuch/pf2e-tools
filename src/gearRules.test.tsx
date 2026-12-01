@@ -6,7 +6,7 @@ import {
   featChoiceOptions, heritagesFor, initiativeBonus, magicHideChange, maxPropertyRunes, movementSpeeds, ownedArmors, ownedWeapons, plannedSlots, ragingAthleteBenefits, researchedSpellResistance, resistances, senses, signed, speed, weaponAttack, weaponCanUseTwoHands, weaponEntry, weaponEquipped, weaponHands,
 } from './builder'
 import { companionStats } from './companions'
-import { ArmorList, Augmentations, Gadgets, HandwrapsGear, MechanicWeaponMods, ShieldEquipment, SimplePoisons, WeaponList } from './GearSection'
+import { ArmorList, Augmentations, Gadgets, HandwrapsGear, MechanicWeaponMods, PoisonWeaponCheckbox, ShieldEquipment, SimplePoisons, WeaponList } from './GearSection'
 import { ClassFeatures } from './ClassFeatures'
 import { SensesAndSpeed, SkillsSection } from './SkillsSection'
 import { MinionsSection } from './MinionsSection'
@@ -2313,7 +2313,7 @@ it('spends a poison dose on activation and disables activation when exhausted', 
         input = child.props as typeof input
       else visit(child.props.children as ReactNode)
     })
-    visit(SimplePoisons({ c, entries: [], save }))
+    visit(PoisonWeaponCheckbox({ c, save }))
     if (!input) throw new Error('Missing Poison Weapon checkbox')
     return input
   }

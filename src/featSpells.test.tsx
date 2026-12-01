@@ -572,61 +572,6 @@ it("offers Trickster's Ace only single-target spells that meet its preparation r
   expect(emptySlot).toContain('aria-pressed="true">Class Spells</button>')
 })
 
-it('adds Loaner Spell to Class Spells with a once-daily limit through rank 3 by default', () => {
-  const c: Character = { ...base, level: 10, boosts: { class: 'str' }, feats: [taken('Loaner Spell', 1, 'Save spell')] }
-  const fighter = entry('Fighter', 'class', { attribute: 'Strength' })
-  const spells = [
-    { ...entry('Target spell', 'spell', { tradition: 'Arcane', target: '1 creature' }), level: 1 },
-    { ...entry('Area spell', 'spell', { tradition: 'Divine', area: '10-foot burst' }), level: 3 },
-    { ...entry('Save spell', 'spell', { tradition: 'Occult', target: '1 creature', saving_throw: 'Reflex' }), level: 2 },
-    { ...entry('Attack spell', 'spell', { tradition: 'Arcane', target: '1 creature' }, ['Attack']), level: 1 },
-    { ...entry('No-target spell', 'spell', { tradition: 'Occult' }), level: 2 },
-    { ...entry('Cantrip', 'spell', { tradition: 'Primal', target: '1 creature' }, ['Cantrip']), level: 0 },
-    { ...entry('Focus spell', 'spell', { tradition: 'Primal', target: '1 creature' }, ['Focus']), level: 1 },
-    { ...entry('Rank four spell', 'spell', { tradition: 'Arcane', target: '1 creature' }), level: 4 },
-    { ...entry('Starfinder spell', 'spell', { tradition: 'Arcane', target: '1 creature' }), level: 2, systems: ['sf2e' as const] },
-    fighter,
-  ]
-  expect(featSpellOptions(c, spells, c.feats[0])?.map(spell => spell.name))
-    .toEqual(['Area spell', 'Attack spell', 'Save spell', 'Target spell'])
-  const grant = grantedFeatSpells(c, spells)[0]
-  expect(grant).toMatchObject({ entry: { name: 'Save spell' }, source: 'Loaner Spell', rank: 2,
-    rule: { kind: 'feat', frequency: 'once per day', fixedRank: true, dc: 'class' } })
-  expect(dailyInnateUses(c, grant)?.limit).toBe(1)
-  const markup = renderToStaticMarkup(<SpellsSection c={c} entries={spells} save={() => {}} />)
-  expect(markup).toContain('aria-pressed="true">Class Spells</button>')
-  expect(markup).not.toContain('>Loaner Spell</button>')
-  expect(markup.match(/Loaner Spell · Spell Rank 2/g)).toHaveLength(1)
-  expect(markup).not.toContain('>Feat Spells</button>')
-  expect(markup).toContain('aria-label="Loaner Spell"')
-  expect(markup).toContain('Loaner Spell · Spell Rank 2')
-  expect(markup).not.toContain('Your allied prepared spellcaster expends a spell slot')
-  expect(markup).toContain('aria-label="1 of 1 uses remaining"')
-  expect(markup).toContain(`<small>Defense</small>Reflex DC ${classDifficultyClass(c, spells)}`)
-  const attackMarkup = renderToStaticMarkup(<SpellsSection
-    c={{ ...c, feats: [taken('Loaner Spell', 1, 'Attack spell')] }} entries={spells} save={() => {}} />)
-  expect(attackMarkup).toContain(`aria-label="Roll Attack spell spell attack"`)
-  expect(attackMarkup).toContain(`AC, +${classDifficultyClass(c, spells)! - 10}`)
-
-  const emptySlot = renderToStaticMarkup(<SpellsSection c={{ ...c, feats: [taken('Loaner Spell')] }} entries={spells} save={() => {}} />)
-  expect(emptySlot).toContain('aria-label="Loaner Spell"')
-  expect(emptySlot).not.toContain('>Loaner Spell ')
-  expect(emptySlot).toContain('aria-pressed="true">Class Spells</button>')
-  expect(emptySlot).not.toContain('>Loaner Spell</button>')
-})
-
-it('auto-heightens Loaner Spell to half character level, up to rank 10, when enabled', () => {
-  updateSettings({ innateAutoHeighten: true })
-  const c: Character = { ...base, level: 20, feats: [taken('Loaner Spell', 1, 'Save spell')] }
-  const rankTen = { ...entry('Rank ten spell', 'spell', { tradition: 'Divine', target: '1 creature' }), level: 10 }
-  const spells = [
-    { ...entry('Save spell', 'spell', { tradition: 'Occult', target: '1 creature', saving_throw: 'Reflex' }), level: 2 },
-    rankTen,
-  ]
-  expect(featSpellOptions(c, spells, c.feats[0])?.map(spell => spell.name)).toEqual(['Rank ten spell', 'Save spell'])
-  expect(grantedFeatSpells(c, spells)).toMatchObject([{ entry: { name: 'Save spell' }, rank: 10 }])
-})
-
 it('replaces the Loaner Spell picker with an extra slot for archetype casters', () => {
   const loaner = { ...entry('Alpha Loaner', 'spell', { tradition: 'Divine', target: '1 creature' }), level: 2 }
   const c: Character = { ...base, className: 'Rogue', level: 10, feats: [
@@ -3022,28 +2967,6 @@ it('locks innate traditions to class casting only while consolidation is enabled
   expect(renderToStaticMarkup(<SpellsSection c={noncaster} entries={entries} save={() => {}} />)).toContain('Innate spell tradition')
   updateSettings({ consolidateInnateTraditions: false })
   expect(grantedFeatSpells(c, entries).map(grant => grant.rule.tradition)).toEqual(['divine', 'occult'])
-})
-
-it('lets a Rogue Loaner Spell tradition lock innate spells', () => {
-  const previous = getSettings().consolidateInnateTraditions
-  onTestFinished(() => updateSettings({ consolidateInnateTraditions: previous }))
-  updateSettings({ consolidateInnateTraditions: true })
-  const innateFeat: ContentEntry = { ...entry('Arcane Gift', 'feat'),
-    spellGrants: [{ kind: 'innate', spells: ['Arcane spell'], tradition: 'arcane', frequency: 'once per day' }] }
-  const spells = [
-    { ...entry('Arcane spell', 'spell', { tradition: 'Arcane', target: '1 creature' }), level: 1 },
-    { ...entry('Divine spell', 'spell', { tradition: 'Divine', target: '1 creature' }), level: 1 },
-  ]
-  const c: Character = { ...base, className: 'Rogue', feats: [
-    taken('Arcane Gift'), taken('Loaner Spell', 1, 'Divine spell'),
-  ] }
-  const entries = [innateFeat, ...spells]
-  expect(innateTraditionOptions(c, entries)).toEqual(['arcane', 'divine'])
-  const markup = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
-  expect(markup).toContain('aria-label="Innate spell tradition"')
-  expect(markup).toContain('<option value="divine">Divine</option>')
-  expect(grantedFeatSpells({ ...c, innateTradition: 'divine' }, entries)
-    .find(grant => grant.source === 'Arcane Gift')?.rule.tradition).toBe('divine')
 })
 
 it('uses higher class spell proficiency and highest mental attribute for innate spells', () => {

@@ -2177,20 +2177,24 @@ it('uses the attached weapon two-hand die based on its base weapon grip', () => 
   expect(attack().damage).toBe('2d4 piercing')
 })
 
-it.each([false, true])('shows attachment and combination attacks without the stance attack (offense %s)', displayOnly => {
-  const melee: ContentEntry = { ...weapon, name: 'Combination Gun (Melee)', id: 'combo-melee', traits: ['Combination'],
+it.each([false, true])('disallows attached weapons on combination weapons (offense %s)', displayOnly => {
+  const melee: ContentEntry = { ...weapon, name: 'Mace Multipistol (Melee)', id: 'combo-melee', traits: ['Combination'],
     data: { weapon_type: 'Melee', weapon_group: 'Hammer', weapon_category: 'Martial', damage: '1d6 bludgeoning', hands: 1, url: 'combo-gun' } }
-  const ranged: ContentEntry = { ...weapon, name: 'Combination Gun (Ranged)', id: 'combo-ranged', traits: ['Combination'],
+  const ranged: ContentEntry = { ...weapon, name: 'Mace Multipistol (Ranged)', id: 'combo-ranged', traits: ['Combination'],
     data: { weapon_type: 'Ranged', weapon_group: 'Firearm', weapon_category: 'Martial', damage: '1d6 piercing', hands: 1, range: 40, url: 'combo-gun' } }
   const c: Character = { ...character([{ name: 'Stabbing Shot Stance', type: 'Class Feat', level: 1 }]),
     activeStance: 'Stabbing Shot Stance', weapons: [{ id: 'gun', name: ranged.name, potency: 1, striking: 1,
       runes: [], combinationForm: 'Ranged', attachedWeapon: 'Bayonet' }] }
   const markup = renderToStaticMarkup(<WeaponList c={c} entries={[melee, ranged]} save={() => {}} displayOnly={displayOnly} />)
-  expect(markup).toContain('Roll Combination Gun Bayonet Melee attack')
-  expect(markup).not.toContain('Roll Combination Gun Stabbing Shot Melee attack')
-  expect(markup).not.toContain('Bayonet (Attached to')
-  expect(markup).toContain('2d4 P')
-  expect(markup.indexOf('Roll Combination Gun Bayonet Melee attack')).toBeLessThan(markup.indexOf('Roll Combination Gun Ranged attack'))
+  expect(markup).not.toContain('Roll Mace Multipistol Bayonet Melee attack')
+  expect(markup).toContain('Roll Mace Multipistol Stabbing Shot Melee attack')
+  expect(markup).toContain('Roll Mace Multipistol Melee attack')
+  expect(markup).toContain('Roll Mace Multipistol Ranged attack')
+  expect(c.weapons![0].attachedWeapon).toBe('Bayonet')
+  const clean = { ...c, weapons: [{ ...c.weapons![0], attachedWeapon: undefined }] }
+  const cleanMarkup = renderToStaticMarkup(<WeaponList c={clean} entries={[melee, ranged]} save={() => {}} displayOnly={displayOnly} />)
+  expect(cleanMarkup).not.toContain('Attached weapon: Mace Multipistol')
+  if (!displayOnly) expect(markup).toContain('Bayonet (unavailable)')
 })
 
 it.each([false, true])('uses attached weapon instead of stance melee only for that weapon (offense %s)', displayOnly => {

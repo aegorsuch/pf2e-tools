@@ -7,7 +7,7 @@ import { getSettings } from './settings'
 import { cantripOptions } from './minorMagic'
 import { GODCLAW_DOMAINS, hellknightTrainingBenefit, hellknightTrainingSpellRules } from './hellknight'
 import { spellAccessGranted } from './featAccess'
-import { classSpellcasting, classSpellSlots, featChoiceOptions, loanerSpellIsSlot, investigatorMethodologies, melodicAdaptationRank, mutantestMutation, spellName, wizardCurriculum } from './builder'
+import { classSpellcasting, classSpellSlots, featChoiceOptions, investigatorMethodologies, melodicAdaptationRank, mutantestMutation, spellName, wizardCurriculum } from './builder'
 
 export const DOMAIN_FEATS = ['Domain Initiate', 'Expanded Domain Initiate', "Deity's Domain", 'Advanced Domain', "Advanced Deity's Domain"]
 export const KITSUNE_SPELL_FAMILIARITY_CANTRIPS = ['Daze', 'Forbidding Ward', 'Ghost Sound']
@@ -329,17 +329,7 @@ export function featSpellOptions(c: Character, entries: ContentEntry[], feat: Ch
       .sort((a, b) => a.name.localeCompare(b.name))
   }
   if (feat.name === 'Loaner Spell' && c.systems.includes('pf2e')) {
-    if (loanerSpellIsSlot(c)) return undefined
-    const maxRank = getSettings().innateAutoHeighten ? Math.max(3, Math.min(10, Math.ceil(c.level / 2))) : 3
-    return spellIndex(entries).spells.filter(spell => {
-      const hasTargetOrArea = [spell.data.target, spell.data.targets, spell.data.area]
-        .some(value => typeof value === 'string' && !!value.trim() && !/^(?:—|-|none)$/i.test(value.trim()))
-      return spell.systems.includes('pf2e') && spell.level >= 1 && spell.level <= maxRank
-        && !spell.traits.some(trait => /^(?:cantrip|focus)$/i.test(trait))
-        && ['arcane', 'divine', 'occult', 'primal'].some(tradition =>
-          String(spell.data.tradition ?? '').toLowerCase().split(/,\s*/).includes(tradition))
-        && hasTargetOrArea
-    }).sort((a, b) => a.name.localeCompare(b.name))
+    return undefined
   }
   if (feat.name === "Trickster's Ace" && c.className === 'Investigator' && c.systems.includes('pf2e')) {
     return spellIndex(entries).spells.filter(spell => {
@@ -525,11 +515,7 @@ export function innateTraditionOptions(c: Character, entries: ContentEntry[]) {
   if (!options) {
     const innate = computeGrantedFeatSpells(c, entries, false)
       .flatMap(grant => grant.rule.kind === 'innate' && grant.rule.tradition ? [grant.rule.tradition.toLowerCase()] : [])
-    const rogueClassSpells = c.className === 'Rogue'
-      ? grantedFeatSpells(c, entries).filter(grant => grant.source === 'Loaner Spell')
-        .flatMap(grant => String(grant.entry.data.tradition ?? '').toLowerCase().split(/\s*,\s*/))
-      : []
-    byCharacter.set(c, options = [...new Set([...innate, ...rogueClassSpells].filter(Boolean))].sort())
+    byCharacter.set(c, options = [...new Set(innate.filter(Boolean))].sort())
   }
   return options
 }
@@ -760,11 +746,6 @@ function computeGrantedFeatSpells(c: Character, entries: ContentEntry[], consoli
       continue
     }
     if (feat.name === 'Loaner Spell' && c.systems.includes('pf2e')) {
-      if (loanerSpellIsSlot(c)) continue
-      const entry = feat.choice && featSpellOptions(c, entries, feat)?.find(spell => spell.name === feat.choice)
-      if (entry) out.push({ entry, source: feat.name,
-        rule: { kind: 'feat', spells: [entry.name], frequency: 'once per day', fixedRank: true, dc: 'class' },
-        rank: entry.level, usageKey: JSON.stringify([selection, feat.name, entry.name.toLowerCase()]) })
       continue
     }
     if (feat.name === 'Build the First Walls' && c.systems.includes('pf2e')) {
@@ -1237,9 +1218,9 @@ function computeGrantedFeatSpells(c: Character, entries: ContentEntry[], consoli
     }
   }
   return getSettings().innateAutoHeighten
-    ? out.map(grant => grant.rule.kind === 'innate' || grant.source === 'Heroic Presence' || grant.source === 'Loaner Spell'
+    ? out.map(grant => grant.rule.kind === 'innate' || grant.source === 'Heroic Presence'
       ? { ...grant, rank: Math.max(grant.rank,
-        grant.source === 'Heroic Presence' || grant.source === 'Loaner Spell'
+        grant.source === 'Heroic Presence'
           ? Math.min(10, Math.ceil(c.level / 2)) : Math.ceil(c.level / 2)) } : grant)
     : out
 }

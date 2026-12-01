@@ -7,7 +7,7 @@ import { DamageRoll, MultipleDamageRoll, rollSpellDamage, rollTreehealerHealing 
 import { PickerDialog } from './PickerDialog'
 import { DeferredContent, DeferredDetails } from './DeferredDetails'
 import { sortPickerOptions } from './PickerSort'
-import { CLASS_FEAT_GRANTS, MONK_PATHS, MASTERMIND_SKILLS, abilityMod, activeFeatsNamed, ancestryFeatTraits, archetypesOf, automaticFeatGrants, byName, canUseGiantStature, cannyAcumenOptions, clanLoreLabel, conditionValue, eligibleFeats, enhancedSensesChoice, featByName, featChoiceOptions, featSkillChoiceLabel, featEffectChange, featSelectionPrerequisiteChecker, featSelectionLevel, featTakenLevel, featType, giantStatureChange, giantStatureSize, homebrewDedication, investigatorSkillfulLessonSkills, isFeatEffectActive, isGrantedSlot, knownSpellNames, loanerSpellIsSlot, matchesSkill, ownedWeapons, plannedSlots, ranksAt, selectedClassArchetype, selectedFavoredTerrain, selectedFeatEntry, statDefs, subclassOptions, subclassSkillChoice, temporarySkillTrainings, weaponAttack, weaponHeld, type PlannedSlot, type SectionProps } from './builder'
+import { CLASS_FEAT_GRANTS, MONK_PATHS, MASTERMIND_SKILLS, abilityMod, activeFeatsNamed, ancestryFeatTraits, archetypesOf, automaticFeatGrants, byName, canUseGiantStature, cannyAcumenOptions, clanLoreLabel, conditionValue, eligibleFeats, enhancedSensesChoice, featByName, featChoiceOptions, featSkillChoiceLabel, featEffectChange, featSelectionPrerequisiteChecker, featSelectionLevel, featTakenLevel, featType, giantStatureChange, giantStatureSize, homebrewDedication, investigatorSkillfulLessonSkills, isFeatEffectActive, isGrantedSlot, knownSpellNames, matchesSkill, ownedWeapons, plannedSlots, ranksAt, selectedClassArchetype, selectedFavoredTerrain, selectedFeatEntry, statDefs, subclassOptions, subclassSkillChoice, temporarySkillTrainings, weaponAttack, weaponHeld, type PlannedSlot, type SectionProps } from './builder'
 import { AutomaticFeatChoice, CarryTheirMemoriesChoice, FeatChoice, StarfinderFieldAgentLoreChoice } from './FeatChoice'
 import { isFixedAncestralWeaponFamiliarity } from './weaponFamiliarity'
 import { featPrerequisiteSources, featPrerequisiteSuggestions, featSynergySuggestions } from './featPrerequisites'
@@ -22,6 +22,7 @@ import { TORAG_BOON_FEAT_SLOT } from './divineIntercessions'
 import { hellknightTrainingBenefit, ORDER_TRAINING_FEATS } from './hellknight'
 import { ALTERATION_ARRAY_TRAITS, ENHANCED_ARRAY_TRAITS, ENHANCED_ARRAY_SINGLE_TRAITS, alterationArrayTraits } from './builder'
 import { FLESHWARP_LIVING_WEAPONS } from './supplemental'
+import { PoisonWeaponCheckbox } from './GearSection'
 
 function AlterationArrayControls({ c, save }: Pick<SectionProps, 'c' | 'save'>) {
   const config = c.alterationArray ?? {}
@@ -830,7 +831,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
           const featIndex = c.feats.findIndex((f) => f.slot === s.key)
           const selection = c.feats[featIndex]
           const selectedChoices = selection ? featChoiceOptions(selection.name, c, entries, s.key, featIndex, s.category) : undefined
-          const selectedChoice = selection && (selection.name === 'Loaner Spell' && loanerSpellIsSlot(c)
+          const selectedChoice = selection && (selection.name === 'Loaner Spell' && c.systems.includes('pf2e')
             || ['Elemental Wrath', 'Ancestral Linguistics', 'Ancestral Longevity', 'Expert Longevity', 'Tattooed Historian Dedication', 'Captain Dedication', 'Carry Their Memories',
             'Cite the Deep Lore', "Diplomat's Facade", 'Broken Hand Technique', 'Spelunker', 'Core Attunement', 'Divine Warrior', 'Primal Warrior', 'Eye for Treasure', 'Expressive Face', "Officer's Medical Training", 'Shiny', 'Additional Arms', 'Augmented Body', 'Historian', 'Distant Telepath', 'Beastie Blood'].includes(selection.name)
             || c.systems.includes('sf2e') && ['Lashunta', 'Shirren'].includes(c.ancestry ?? '') && ['Creature Shape', 'Creature Ally'].includes(selection.name)
@@ -1081,6 +1082,8 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                     && <input type="checkbox" aria-label="Come and Get Me active (feat)" checked={isFeatEffectActive(c, 'Come and Get Me')}
                       disabled={!c.raging && !isFeatEffectActive(c, 'Come and Get Me')}
                       onChange={event => save(featEffectChange(c, 'Come and Get Me', event.target.checked))} />}
+                  {current === 'Poison Weapon' && c.systems.includes('pf2e') && !!activeFeatsNamed(c, 'Poison Weapon').length
+                    && <PoisonWeaponCheckbox c={c} save={save} label="Poison Weapon active (feat)" />}
                   {current === 'Whirling Throw' && c.systems.includes('pf2e') && selection
                     && featTakenLevel(selection) <= c.level && <WhirlingThrowRoll c={c} />}
                   {currentEntry?.name === 'Tetrodotoxic Beak' && c.systems.includes('sf2e')

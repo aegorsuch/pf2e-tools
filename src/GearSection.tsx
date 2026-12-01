@@ -1039,6 +1039,19 @@ export function HandwrapsGear({ c, entries, save }: SectionProps) {
   )
 }
 
+export function PoisonWeaponCheckbox({ c, save, label = 'Poison Weapon active' }: Pick<SectionProps, 'c' | 'save'> & { label?: string }) {
+  const total = Math.max(0, Math.floor(c.level))
+  const spent = Math.max(0, Math.min(total, Math.floor(c.simplePoisonsSpent ?? 0)))
+  const remaining = total - spent
+  const active = !!c.poisonWeaponActive
+  return <input type="checkbox" aria-label={label} checked={active}
+    disabled={!active && remaining === 0} onChange={event => {
+      if (event.target.checked) {
+        if (remaining > 0) save({ simplePoisonsSpent: spent + 1, poisonWeaponActive: true })
+      } else save({ poisonWeaponActive: false })
+    }} />
+}
+
 export function SimplePoisons({ c, save }: SectionProps) {
   if (!activeFeatsNamed(c, 'Poison Weapon').length) return null
   const total = Math.max(0, Math.floor(c.level))
@@ -1046,12 +1059,7 @@ export function SimplePoisons({ c, save }: SectionProps) {
   const remaining = total - spent
   const active = !!c.poisonWeaponActive
   return <div className="row">
-    <label><input type="checkbox" aria-label="Poison Weapon active" checked={active}
-      disabled={!active && remaining === 0} onChange={event => {
-        if (event.target.checked) {
-          if (remaining > 0) save({ simplePoisonsSpent: spent + 1, poisonWeaponActive: true })
-        } else save({ poisonWeaponActive: false })
-      }} /> <strong>Poison Weapon</strong></label>
+    <label><PoisonWeaponCheckbox c={c} save={save} /> <strong>Poison Weapon</strong></label>
     <output aria-label="Poison Weapon uses remaining">{remaining}/{total}</output>
     <button type="button" className="icon-button" aria-label="Reset Poison Weapon uses"
       title="Daily preparations" disabled={spent === 0 && !active} onClick={() => save({
@@ -1957,7 +1965,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 {typeof a.entry?.data.form_effect === 'string' && a.entry.data.form_effect && <SourceNote source="Untamed Form" note={a.entry.data.form_effect} inlineSource={false} />}
               </small>}{capacity > 0 && <small> · {loaded}/{capacity} loaded</small>}</summary>
             <div className="row">{equipControls}</div>
-            {!attachmentSource && canAttachWeapon(entries, w) && <label>Attached weapon{' '}
+            {!attachmentSource && (canAttachWeapon(entries, w) || w.attachedWeapon) && <label>Attached weapon{' '}
               <select aria-label={`Attached weapon: ${displayName}`} value={w.attachedWeapon ?? ''}
                 onChange={event => {
                   const value = event.target.value
@@ -1967,8 +1975,9 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                   else apply()
                 }}>
                 <option value="">None</option>
-                <option value="Bayonet">Bayonet</option>
-                <option value="Reinforced Stock">Reinforced Stock</option>
+                {!canAttachWeapon(entries, w) && w.attachedWeapon && <option value={w.attachedWeapon} disabled>{w.attachedWeapon} (unavailable)</option>}
+                {canAttachWeapon(entries, w) && <><option value="Bayonet">Bayonet</option>
+                  <option value="Reinforced Stock">Reinforced Stock</option></>}
               </select>
             </label>}
             {capacity > 0 && <div className="row" role="group" aria-label={`${displayName} ammunition`}>

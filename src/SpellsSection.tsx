@@ -20,7 +20,7 @@ import { SearchableSelect } from './SearchableSelect'
 import { featSpellOptions } from './featSpells'
 import { MAGIC_TRADITIONS, minorMagicOptions } from './minorMagic'
 import { canChangeUntamedForm, untamedFormOptions, untamedFormRanks } from './builder'
-import { animistApparitionSlots, embodimentOfBattlePenalty, avengerClericSpellSlots, loanerSpellIsSlot, manualLoanerSlotRank, manualSpellcastingDedication, minorMagicInheritedTradition, minorMagicSpells, avengerEldritchCastingClass, classDifficultyClass, classExtraSlots, isBloodragerCaster, isSpontaneousClass, classRepertoireRows, classSpellSlots, conditionPenalty, druidSpellList, witchSpellList, giantWeaponClumsy, innateSpellAbility, knownSpellNames, selectedGrantedSpellNames, necromancerDirge, necromancerDirgeLearnChecker, necromancerGrantedDirgeSpells, necromancerSpellList, spellDifficultyClass, spellName, wizardArchetypeSpellbookChoices, wizardCurriculum, wizardSchool, wizardSchoolBookSpells, type Ability } from './builder'
+import { animistApparitionSlots, embodimentOfBattlePenalty, avengerClericSpellSlots, manualLoanerSlotRank, manualSpellcastingDedication, minorMagicInheritedTradition, minorMagicSpells, avengerEldritchCastingClass, classDifficultyClass, classExtraSlots, isBloodragerCaster, isSpontaneousClass, classRepertoireRows, classSpellSlots, conditionPenalty, druidSpellList, witchSpellList, giantWeaponClumsy, innateSpellAbility, knownSpellNames, selectedGrantedSpellNames, necromancerDirge, necromancerDirgeLearnChecker, necromancerGrantedDirgeSpells, necromancerSpellList, spellDifficultyClass, spellName, wizardArchetypeSpellbookChoices, wizardCurriculum, wizardSchool, wizardSchoolBookSpells, type Ability } from './builder'
 import { hasDivineIntercession } from './divineIntercessions'
 import { SourceNote } from './Info'
 import { faithTattooOptions, faithTattooRank, faithTattooSources, itemSpells, itemSpellUses, itemSpellUsesChange, maniacalRingSources, MANIACAL_RING_SPELLS, type ItemSpell } from './itemSpells'
@@ -1601,15 +1601,6 @@ function investigatorTricksterAceSlots(c: Character, entries: ContentEntry[]) {
     ? [{ feat, index, options: featSpellOptions(c, entries, feat) ?? [] }] : [])
 }
 
-function loanerSpellSlots(c: Character, entries: ContentEntry[]) {
-  if (!c.systems.includes('pf2e') || loanerSpellIsSlot(c)) return []
-  const traditions = classSpellcasting(c, entries)?.traditions.map(tradition => tradition.toLowerCase()) ?? []
-  return c.feats.flatMap((feat, index) => feat.name === 'Loaner Spell' && featTakenLevel(feat) <= c.level
-    ? [{ feat, index, options: (featSpellOptions(c, entries, feat) ?? []).filter(spell => !traditions.length
-      || String(spell.data.tradition ?? '').toLowerCase().split(/,\s*/).some(value => traditions.includes(value))
-      || spell.name === feat.choice) }] : [])
-}
-
 function spellSummaryData(c: Character, entries: ContentEntry[]) {
   const spells = (c.spells ?? []).map(spell => spell.name.toLowerCase() === 'goodberry'
     ? { ...spell, name: 'Cornucopia', entryId: entries.find(entry => entry.kind === 'spell' && !entry.deleted
@@ -1786,7 +1777,8 @@ export function SpellsSummary({ c, entries, data }: Pick<SectionProps, 'c' | 'en
   const baseSlots = classSpellSlots(c)
   const benefits = familiarSpellBenefits(c, entries, baseSlots ?? c.spellcasting?.slots ?? {})
   const witchwarper = witchwarperParadox(c)
-  const slots = classRepertoireRows(c) ?? (classSpellcasting(c, entries)?.traditions.length ? c.spellcasting?.slots : undefined)
+  const slots = classRepertoireRows(c) ?? (classSpellcasting(c, entries)?.traditions.length
+    ? c.spellcasting?.slots ?? (manualLoanerSlotRank(c) !== undefined ? {} : undefined) : undefined)
   const allExtraSlots = baseSlots !== undefined || c.className === 'Technomancer' ? classExtraSlots(c, entries) : []
   const extraSlots = allExtraSlots.filter(slot => slot.key !== 'library-robes')
   const robes = baseSlots !== undefined ? allExtraSlots.find(slot => slot.key === 'library-robes') : undefined
@@ -1813,8 +1805,6 @@ export function SpellsSummary({ c, entries, data }: Pick<SectionProps, 'c' | 'en
   const tricksterAceSlots = investigatorTricksterAceSlots(c, entries)
   const missingTricksterAceChoices = tricksterAceSlots.filter(slot =>
     !slot.options.some(option => option.name === slot.feat.choice)).length
-  const missingLoanerSpellChoices = loanerSpellSlots(c, entries).filter(slot =>
-    !slot.options.some(option => option.name === slot.feat.choice)).length
   const esotericaSlots = investigatorMethodologies(c, entries).includes('Esoterica') ? 2 : 0
   const selectedEsotericaSlots = featSpells.filter(grant => grant.source === 'Esoterica').length
   const missingEsotericaSlots = Math.max(0, esotericaSlots - selectedEsotericaSlots)
@@ -1828,7 +1818,7 @@ export function SpellsSummary({ c, entries, data }: Pick<SectionProps, 'c' | 'en
   const minorSelected = minorSlots ? minorMagicSpells(c, entries).length : 0
   const selected = (slots || witchwarper ? choices.filter(Boolean).length : manualSpells.length) + otherSpells + minorSelected
   const total = choices.length + otherSpells + missingFeatChoices + minorSlots + missingEsotericaSlots
-    + missingTricksterAceChoices + missingLoanerSpellChoices + itemChoices.filter(choice => !choice.spell).length
+    + missingTricksterAceChoices + itemChoices.filter(choice => !choice.spell).length
   return <summary className="character-section-summary">
     <strong>Spells</strong>
     <span>{selected < total ? `${selected}/${total}` : selected} spells
@@ -1843,7 +1833,7 @@ export function spellCategoryAvailability(c: Character, entries: ContentEntry[],
   const focusOnlyClass = ['Champion', 'Monk', 'Ranger'].includes(c.className ?? '')
   const heritage = c.heritage?.toLowerCase() ?? ''
   const hasMinorMagic = activeFeatsNamed(c, 'Minor Magic').length > 0
-  const hasLoanerSpell = loanerSpellSlots(c, entries).length > 0
+  const hasLoanerSpell = manualLoanerSlotRank(c) !== undefined
   const class_ = hasLoanerSpell || special.some(grant => grant.source === 'True Shapeshifter')
     || classSpellSlots(c) !== undefined || !!witchwarperParadox(c)
     || manualSpells.length > 0 || hasMinorMagic
@@ -2127,7 +2117,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     ability: casting?.ability ?? c.spellcasting?.ability ?? 'int',
     tradition: traditions.length === 1 ? traditions[0] : c.spellcasting?.tradition ?? traditions[0] ?? '',
     rank: casting?.rank ?? c.spellcasting?.rank ?? 1, slots: classRepertoireRows(c) ?? automaticSlots }
-    : c.spellcasting ?? (casting && (avengerCastingClass || manualSpellcastingDedication(c)) ? {
+    : c.spellcasting ?? (casting && (avengerCastingClass || manualSpellcastingDedication(c) || manualLoanerSlotRank(c) !== undefined) ? {
       ability: casting.ability ?? 'int', tradition: traditions.length === 1 ? traditions[0] : '', rank: casting.rank, slots: {},
     } : undefined)
   const legacyScroll = libraryScrollSlot && c.libraryScroll
@@ -2537,7 +2527,6 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     }
   }
   const tricksterAceSlots = investigatorTricksterAceSlots(c, entries)
-  const loanerSpellSlotsForCharacter = loanerSpellSlots(c, entries)
   const inheritedMinorTradition = minorMagicInheritedTradition(c, entries)
   const minorTradition = inheritedMinorTradition ?? c.minorMagic?.tradition
   const minorCharacter = inheritedMinorTradition && c.minorMagic?.tradition !== inheritedMinorTradition
@@ -2569,7 +2558,6 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
   const innateChoiceSlots = choiceSlots.filter(slot => !slot.key.startsWith('Esoterica:')
     && !slot.key.startsWith('Minor Magic:') && !(tattooChoiceSlots.includes(slot) && mergeTattooChoice(slot)))
   const tricksterAceSpells = special.filter(grant => grant.source === "Trickster's Ace")
-  const loanerSpells = special.filter(grant => grant.source === 'Loaner Spell')
   const classFeatSpells = special.filter(grant => grant.source === 'True Shapeshifter')
   const otherSpecialSpells = special.filter(grant => grant.source !== "Trickster's Ace" && grant.source !== 'Loaner Spell'
     && grant.source !== 'True Shapeshifter')
@@ -2676,6 +2664,12 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     const clericSpells = avengerCleric ? classSpellEntries.filter(entry => spellAccessGranted(c, entry)
       && !entry.traits.some(trait => trait.toLowerCase() === 'focus')
       && String(entry.data.tradition ?? '').split(',').some(tradition => tradition.trim().toLowerCase() === 'divine')) : undefined
+    const loanerOnlySpells = c.className === 'Rogue' && manualLoanerSlotRank(c) !== undefined
+      && !manualSpellcastingDedication(c) && !avengerCastingClass
+      ? classSpellEntries.filter(entry => spellAccessGranted(c, entry)
+        && !entry.traits.some(trait => /^(?:cantrip|focus)$/i.test(trait))
+        && String(entry.data.tradition ?? '').toLowerCase().split(/,\s*/).includes(selectedTradition.toLowerCase()))
+      : undefined
     const programmedNames = new Set(programmedSpellEntries.map(entry => entry.name.toLowerCase()))
     const databaseSpells = [...(c.spells ?? []).filter(spell => !programmedNames.has(spell.name.toLowerCase())
       && !isEsotericPolymathBookSpell(spell)),
@@ -2701,7 +2695,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
         cantrip: dailyPolymathEntry.traits.some(trait => trait.toLowerCase() === 'cantrip'), forced: true }
       : undefined
     const grantedDirge = new Set(necromancerGrantedDirgeSpells(c))
-    const listedSpells = (warriorSpells ?? bloodragerSpells ?? bardSpells ?? clericSpells ?? witchAvailable ?? druidAvailable ?? dirge)
+    const listedSpells = (warriorSpells ?? bloodragerSpells ?? bardSpells ?? clericSpells ?? witchAvailable ?? druidAvailable ?? dirge ?? loanerOnlySpells)
     const listedAvailable = listedSpells?.map(entry => ({ name: entry.name, entryId: entry.id,
       rank: entry.level, cantrip: entry.traits.some(trait => trait.toLowerCase() === 'cantrip'), forced: grantedDirge.has(entry.name) })) ?? databaseSpells
       .filter(spell => !forced.some(extra => extra.name === spell.name)).map(spell => ({ ...spell, forced: false }))
@@ -2915,30 +2909,6 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       </SearchableSelect>
     </label>
   })
-  const loanerRank = (feat: Character['feats'][number]) => loanerSpells.find(grant => grant.entry.name === feat.choice)?.entry.level
-  const renderLoanerSpellChoices = (rank?: number) => loanerSpellSlotsForCharacter.map(({ feat, index, options }, slotIndex) => {
-    if (rank !== undefined) {
-      const placed = loanerRank(feat)
-      if (placed !== undefined) return null
-      if (classSlotRanks[0].rank !== rank) return null
-    }
-    const label = `Loaner Spell${loanerSpellSlotsForCharacter.length > 1 ? ` ${slotIndex + 1}` : ''}`
-    return <SearchableSelect key={`loaner-spell:${index}`} aria-label={label} value={feat.choice ?? ''} alwaysSearchable
-        optionSpell={value => options.find(entry => entry.name === value)}
-        onChange={event => {
-          const value = event.target.value
-          if (value && !options.some(entry => entry.name === value)) return
-          const select = () => save({ feats: c.feats.map((existing, i) => i === index
-            ? { ...existing, choice: value || undefined } : existing) })
-          if (!value && feat.choice) confirmRemoval(`spell "${feat.choice}"`, select)
-          else select()
-        }}>
-        <option value="">Choose spell</option>
-        {feat.choice && !options.some(entry => entry.name === feat.choice)
-          && <option value={feat.choice} disabled>{feat.choice} (unavailable)</option>}
-        {[...new Set(options.map(entry => entry.name))].map(name => <option key={name}>{name}</option>)}
-      </SearchableSelect>
-  })
   const renderGrantRow = (grant: typeof special[number], onClear?: () => void, sharedCast?: ReactNode) => {
         const details = grantDetails(grant)
         return <SpellItem c={c} entries={entries} key={`${grant.usageKey}:${grant.entry.name}`} name={grant.entry.name}
@@ -2962,7 +2932,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       <SpellColumns />
       <ul>{grants.filter(grant => grant.source === source).map(grant => renderGrantRow(grant))}</ul>
     </section>)
-  const mergedGrantSources = [...tricksterAceSpells, ...loanerSpells.map(grant => ({ ...grant, rank: grant.entry.level })), ...classFeatSpells]
+  const mergedGrantSources = [...tricksterAceSpells, ...classFeatSpells]
   const mergeIntoClass = !witchwarper && !!sc && traditions.length > 0 && classSlotRanks.length > 0
   const minorMerged = mergeIntoClass && !!inheritedMinorTradition
   const mergedGrants = mergeIntoClass ? mergedGrantSources : []
@@ -2972,7 +2942,8 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
   const slotKeyForIndex = (rank: number, count: number, index: number) => {
     const extras = extraSlots.filter(slot => slot.rank === rank)
     const manualCacheCount = automaticSlots === undefined ? extras.filter(slot => slot.source === 'Cache Caster').length : 0
-    const normalCount = Math.max(0, Math.min(20, Math.trunc(Number(sc?.slots[rank]) || 0))) - extras.length + manualCacheCount
+    const manualLoanerCount = automaticSlots === undefined && manualLoanerSlotRank(c) === rank ? activeFeatsNamed(c, 'Loaner Spell').length : 0
+    const normalCount = Math.max(0, Math.min(20, Math.trunc(Number(sc?.slots[rank]) || 0))) - extras.length + manualCacheCount + manualLoanerCount
     const extra = extras[index - (count - extras.length)]
     const slotKey = extra?.key ?? (rank === libraryScrollRank && index === count - extras.length - 1 ? 'library-robes'
       : index === normalCount && rank === 0 && benefits.cantrip
@@ -2981,19 +2952,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     return { extra, slotKey }
   }
   const renderMergedGrant = (grant: typeof special[number]) => {
-    const slot = grant.source === 'Loaner Spell'
-      ? loanerSpellSlotsForCharacter.find(({ feat }) => feat.choice === grant.entry.name) : undefined
-    const count = classSlotRanks.find(item => item.rank === grant.rank)?.count ?? 0
-    const slots = Array.from({ length: count }, (_, index) => slotKeyForIndex(grant.rank, count, index))
-    const spent = sc?.spentSlots ?? []
-    const exhausted = bard && !!automaticSlots && slots.filter(({ slotKey }) => spent.includes(slotKey)).length
-      >= (automaticSlots[grant.rank] ?? 0) + Number(grant.rank === libraryScrollRank)
-    const free = exhausted ? undefined : slots.find(({ extra, slotKey }) => !spent.includes(slotKey)
-      && !extra?.spell && (!extra?.allowedSpells || extra.allowedSpells.includes(grant.entry.name)))?.slotKey
-    return renderGrantRow(grant, slot ? () => save({ feats: c.feats.map((feat, index) =>
-      index === slot.index ? { ...feat, choice: undefined } : feat) }) : undefined,
-    slot ? <button type="button" disabled={!free} aria-label={`Cast Loaner Spell ${grant.entry.name}`}
-      onClick={() => { if (free) setSc({ spentSlots: [...new Set([...spent, free])] }) }}>Cast</button> : undefined)
+    return renderGrantRow(grant)
   }
   return (
       <div className="character-section-content">
@@ -3034,8 +2993,6 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
         </section></div>}
       {!mergeIntoClass && renderTricksterAceChoices()}
       {renderSpecialGroups(standaloneGrants(tricksterAceSpells))}
-      {!mergeIntoClass && renderLoanerSpellChoices()}
-      {renderSpecialGroups(standaloneGrants(loanerSpells))}
       {renderSpecialGroups(standaloneGrants(classFeatSpells))}
       {(necromancer || wizard || magus || witch || technomancer || polymathBook || wizardSpellbookSlots.length > 0) && c.level >= 1 && <dialog ref={bookDialog}
         className="entry-dialog dirge-dialog" aria-labelledby={bookTitleId}
@@ -3368,7 +3325,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
                 </small>}
               </li>
             })}</ul>
-            {rank === classSlotRanks[0].rank && renderTricksterAceChoices()}{renderLoanerSpellChoices(rank)}
+            {rank === classSlotRanks[0].rank && renderTricksterAceChoices()}
           </section>
         })}
         {extraGrantRanks.map(rank => <section className="spell-slot-group" key={`granted:${rank}`}>
@@ -3376,7 +3333,6 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
           <SpellColumns />
           <ul>{mergedGrants.filter(grant => grant.rank === rank)
             .sort((a, b) => compareSelectedSpells(a.entry.name, b.entry.name)).map(renderMergedGrant)}</ul>
-          {renderLoanerSpellChoices(rank)}
         </section>)}
       </div>}
       </>}

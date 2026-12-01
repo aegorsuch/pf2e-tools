@@ -2,7 +2,7 @@ import { Children, isValidElement, type ReactElement, type ReactNode } from 'rea
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
 import { animistApparitionSlots, classExtraSlots, junkomancerSpellOptions, junkomancerSpellSlots, classRepertoireRows, classSpellcasting, classSpellSlots, eligibleFeats, focusSpells, knowsSpell,
-  languageAllowance, loanerSpellIsSlot } from './builder'
+  languageAllowance, featChoiceOptions } from './builder'
 import { AnimistApparitionSpells, SpellsSection } from './SpellsSection'
 import { SearchableSelect } from './SearchableSelect'
 import { FeatSlots } from './FeatSlots'
@@ -715,13 +715,48 @@ it.each([1, 2, 3])('adds Loaner Spell to the highest available manual dedication
   expect(c.spellcasting?.slots[highest]).toBe(1)
 })
 
-it('keeps the normal Loaner Spell choice until dedication spell slots exist', () => {
+it('provides a class slot without spell variants even before dedication slots exist', () => {
   const c: Character = { ...base, className: 'Rogue', level: 8, feats: [
     { name: 'Druid Dedication', type: 'Archetype Feat', level: 2 },
     { name: 'Basic Druid Spellcasting', type: 'Archetype Feat', level: 10 },
     { name: 'Loaner Spell', type: 'Class Feat', level: 8 },
   ], spellcasting: { ability: 'wis', tradition: 'Primal', rank: 1, slots: { 0: 2, 1: 1 } } }
-  expect(loanerSpellIsSlot(c)).toBe(false)
-  expect(loanerSpellIsSlot({ ...c, feats: c.feats.map(feat => feat.name === 'Basic Druid Spellcasting' ? { ...feat, level: 4 } : feat),
-    spellcasting: { ...c.spellcasting!, slots: { 0: 2, 3: 0 } } })).toBe(false)
+  expect(featChoiceOptions('Loaner Spell', c, [], 'class:8:0')).toBeUndefined()
+  expect(featChoiceOptions('Loaner Spell', { ...c, feats: [] }, [], 'class:8:0')).toBeUndefined()
+  expect(featSpellOptions(c, [], c.feats[2])).toBeUndefined()
+  expect(renderToStaticMarkup(<SpellsSection c={c} entries={[]} save={() => {}} />))
+    .toContain('aria-label="Spell Rank 1 slot 2"')
+  const noSlots = { ...c, spellcasting: { ...c.spellcasting!, slots: { 0: 2, 3: 0 } } }
+  expect(renderToStaticMarkup(<SpellsSection c={noSlots} entries={[]} save={() => {}} />))
+    .toContain('aria-label="Spell Rank 3 slot 1"')
+})
+
+it('adds Loaner Spell to class caster slots without adding spontaneous repertoire entries', () => {
+  const feat = { name: 'Loaner Spell', type: 'Class Feat', level: 8, slot: 'class:8:0' }
+  const wizard: Character = { ...base, className: 'Wizard', level: 10, feats: [feat] }
+  const bard: Character = { ...base, level: 10, feats: [feat] }
+  for (const c of [wizard, bard]) {
+    const without = { ...c, feats: [] }
+    expect(classSpellSlots(c)?.[3]).toBe((classSpellSlots(without)?.[3] ?? 0) + 1)
+  }
+  expect(classRepertoireRows(bard)).toEqual(classRepertoireRows({ ...bard, feats: [] }))
+  expect(classSpellSlots({ ...wizard, level: 7 })?.[3]).toBe(classSpellSlots({ ...wizard, level: 7, feats: [] })?.[3])
+})
+
+it('creates a rank 3 class slot for a character without spellcasting', () => {
+  const c: Character = { ...base, className: 'Rogue', level: 10, feats: [
+    { name: 'Loaner Spell', type: 'Class Feat', level: 8, slot: 'class:8:0', choice: 'Old choice' },
+  ] }
+  const entries = [{ ...baseEntry('Rogue'), kind: 'class' as const },
+    { ...baseEntry('Loaner Spell'), kind: 'feat' as const, level: 8, traits: ['Rogue'] }]
+  const markup = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
+  const feats = renderToStaticMarkup(<FeatSlots c={c} entries={entries} save={() => {}} categories={['class']} title="Class Feats" />)
+  expect(markup).toContain('aria-label="Spell Rank 3 slot 1"')
+  expect(markup).not.toContain('aria-label="Loaner Spell"')
+  expect(feats).not.toContain('Loaner Spell (Old choice)')
+  expect(c.feats[0].choice).toBe('Old choice')
+  const spell = { ...baseEntry('Fireball'), kind: 'spell' as const, level: 3, data: { tradition: 'Arcane' } }
+  const selectedTradition = { ...c, spellcasting: { ability: 'int' as const, tradition: 'Arcane', rank: 1, slots: {} } }
+  const withSpells = renderToStaticMarkup(<SpellsSection c={selectedTradition} entries={[...entries, spell]} save={() => {}} />)
+  expect(withSpells).toContain('value="Fireball"')
 })

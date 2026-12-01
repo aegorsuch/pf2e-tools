@@ -3388,25 +3388,19 @@ export function manualSpellcastingDedication(c: Character) {
   })[0]
 }
 
-// A multiclass caster's Loaner Spell is an extra slot of up to 3rd rank instead of a separate picker.
-function loanerSlotRank(c: Character) {
+function loanerSlotRank(c: Character, slots: Record<number, number> | undefined) {
   if (!c.systems.includes('pf2e') || !activeFeatsNamed(c, 'Loaner Spell').length) return undefined
-  const slots = wizardArchetypeSpellSlots(c) ?? avengerClericSpellSlots(c, [])
-    ?? (manualSpellcastingDedication(c) ? c.spellcasting?.slots : undefined) ?? {}
-  const ranks = Object.entries(slots).filter(([rank, count]) => Number(rank) >= 1 && Number(rank) <= 3 && count > 0)
+  const ranks = Object.entries(slots ?? {}).filter(([rank, count]) => Number(rank) >= 1 && Number(rank) <= 3 && count > 0)
     .map(([rank]) => Number(rank))
-  return ranks.length ? Math.max(...ranks) : undefined
+  return ranks.length ? Math.max(...ranks) : 3
 }
 
-export const loanerSpellIsSlot = (c: Character) => loanerSlotRank(c) !== undefined
 export const manualLoanerSlotRank = (c: Character) =>
-  !wizardArchetypeSpellSlots(c) && !avengerClericSpellSlots(c, []) ? loanerSlotRank(c) : undefined
+  c.systems.includes('pf2e') && activeFeatsNamed(c, 'Loaner Spell').length && baseClassSpellSlots(c) === undefined
+    ? loanerSlotRank(c, c.spellcasting?.slots) : undefined
 
 function dedicationSpellSlots(c: Character) {
-  const slots = wizardArchetypeSpellSlots(c) ?? avengerClericSpellSlots(c, [])
-  const rank = loanerSlotRank(c)
-  if (!slots || rank === undefined) return slots
-  return { ...slots, [rank]: slots[rank] + activeFeatsNamed(c, 'Loaner Spell').length }
+  return wizardArchetypeSpellSlots(c) ?? avengerClericSpellSlots(c, [])
 }
 
 export function minorMagicInheritedTradition(c: Character, entries: ContentEntry[]) {
@@ -3468,7 +3462,12 @@ export function classSpellcasting(c: Character, entries: ContentEntry[]) {
     return { traditions: available.length ? available : c.spellcasting?.tradition ? [c.spellcasting.tradition] : [], rank,
       ability: getSettings().avengerEldritchHighestMental ? highestMentalAbility(c, normal) : normal }
   }
-  if (!traditions.length && !focusOnlyCaster) return undefined
+  if (!traditions.length && !focusOnlyCaster) {
+    if (c.systems.includes('pf2e') && activeFeatsNamed(c, 'Loaner Spell').length)
+      return { traditions: ['Arcane', 'Divine', 'Occult', 'Primal'], rank: c.spellcasting?.rank ?? 1,
+        ability: c.spellcasting?.ability }
+    return undefined
+  }
 
   const progression: Record<string, number> = {
     'expert spellcaster': 2,
@@ -3757,6 +3756,13 @@ export function classExtraSlots(c: Character, entries: ContentEntry[] = []) {
 }
 
 export function classSpellSlots(c: Character): Record<number, number> | undefined {
+  const slots = baseClassSpellSlots(c)
+  const rank = loanerSlotRank(c, slots ?? c.spellcasting?.slots)
+  if (rank === undefined || slots === undefined) return slots
+  return { ...slots, [rank]: (slots[rank] ?? 0) + activeFeatsNamed(c, 'Loaner Spell').length }
+}
+
+function baseClassSpellSlots(c: Character): Record<number, number> | undefined {
   if (c.className === 'Witchwarper') return witchwarperSpellSlots(c)
   if (isBloodragerCaster(c)) return bloodragerSpellSlots(c)
   if (c.systems.includes('pf2e') && (c.className === 'Champion' && activeFeatsNamed(c, 'Divine Warrior').length
@@ -9466,7 +9472,8 @@ export const PLAYING_CARD_WEAPONS = [
 ] as const
 export function canAttachWeapon(entries: ContentEntry[], weapon: OwnedWeapon) {
   const entry = weaponEntry(entries, weapon.name)
-  return !!entry && /^(firearm|crossbow)$/i.test(String(entry.data.weapon_group ?? ''))
+  return !!entry && !entry.traits.some(trait => /^combination$/i.test(trait.trim()))
+    && /^(firearm|crossbow)$/i.test(String(entry.data.weapon_group ?? ''))
 }
 export const SHIELD_ATTACHED_WEAPONS = ['Shield Boss', 'Shield Pistol', 'Shield Spikes'] as const
 export function shieldAttachmentOptions(shield: Pick<OwnedShield, 'name'>) {
