@@ -999,6 +999,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
               : s.grantedFeat === 'Canny Acumen' ? '- empty -' : s.grantedFeat || '- empty -'
           const lastSlot = slots.filter((slot) => slot.category === s.category && slot.level === s.level).length === 1
           const classDedication = s.key === 'class:2:0' && !!s.grantedFeat
+          const resetBloodragerChoice = classDedication && selection?.name === 'Bloodrager Dedication' && !!selection.choice
           const locked = !!houseDedication || classDedication
           const requiredGrant = s.key === 'skill:4:0' || !!s.grantedFeat || !!s.redundantFeat || !!s.grantedAncestry || s.grantedBy === 'Versatile Rogue' || s.grantedBy === 'Versatile Investigator' || s.grantedBy === "Investigator's Skillful Lessons" || s.grantedBy === 'Eldritch Trickster' || s.grantedBy === 'Order Explorer' || s.grantedBy === "Officer's Education" || s.grantedBy === "Mechanic's Ingenuity" || s.grantedBy === "Operative's Specialization" || s.grantedBy === 'Versatile Operative' || s.grantedBy === 'Versatile Thesis' || s.grantedBy === 'Sniper' || ['Social Chameleon', 'Cultural Adaptability'].includes(s.grantedBy ?? '') || s.grantedBy === 'Natural Performer' || s.grantedBy === 'Pitborn' || s.grantedBy === 'Captain Dedication' || s.grantedBy === 'Scion of Many Planes' || s.grantedBy === 'In Another Life'
           const automaticOrderFeat = s.grantedBy === 'Order Explorer' && !!current
@@ -1242,7 +1243,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                 </PickerDialog>
               )}
               {featIndex >= 0 && !(classDedication && selection.name.toLowerCase() === 'warrior of legend dedication')
-                && (classDedication && selection.name === 'Bloodrager Dedication' || !selection.choice || selectedChoices === undefined || selection.name === 'Favored Terrain'
+                && (!selection.choice || selectedChoices === undefined || selection.name === 'Favored Terrain'
                 || ['Bone Magic', 'Reinforced Skeleton'].includes(selection.name)
                 || selection.name === 'Mutantest Goblin' && selection.choice === 'Chromatophores'
                 || selection.name === 'Lizardfolk Lore' && !selectedChoices.includes(selection.choice)
@@ -1266,14 +1267,20 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                       : c.featAccessOverrides?.filter(id => id !== currentEntry.id) })} /> Approve access
                 </label>}
               </div>}
-              {!automaticOrderFeat && !(s.category === 'class' && s.displayCategory === 'archetype' && !current && !s.grantedFeat) && <button type="button" aria-label={classDedication
+              {!automaticOrderFeat && !(s.category === 'class' && s.displayCategory === 'archetype' && !current && !s.grantedFeat) && <button type="button" aria-label={resetBloodragerChoice
+                ? 'Clear Bloodrager Dedication tradition'
+                : classDedication
                 ? `${label}${s.displayCategory === 'archetype' ? '' : ' dedication'} required by class archetype`
                 : locked ? `${label} slot is granted by a house rule`
                 : lastSlot || requiredGrant ? `Clear ${label} feat selection`
                 : `Remove ${label}${extra ? ' extra' : ''} feat slot ${s.key.split(':')[2]}`}
-                title={classDedication ? 'Required by class archetype' : locked ? 'Granted by a house rule' : lastSlot || requiredGrant ? 'Clear selection' : 'Remove slot'}
-                disabled={locked || !current && !extra && (lastSlot || requiredGrant)}
-                onClick={() => removeSlot(s, extra)}>−</button>}
+                title={resetBloodragerChoice ? 'Clear tradition' : classDedication ? 'Required by class archetype' : locked ? 'Granted by a house rule' : lastSlot || requiredGrant ? 'Clear selection' : 'Remove slot'}
+                disabled={!resetBloodragerChoice && (locked || !current && !extra && (lastSlot || requiredGrant))}
+                onClick={() => {
+                  if (resetBloodragerChoice) confirmRemoval(`Bloodrager Dedication tradition "${selection.choice}"`,
+                    () => save({ feats: c.feats.map((feat, index) => index === featIndex ? { ...feat, choice: undefined } : feat) }))
+                  else removeSlot(s, extra)
+                }}>−</button>}
               {!(s.category === 'class' && s.displayCategory === 'archetype' && !current && !s.grantedFeat) && <button type="button" aria-label={`Add ${label} feat slot`}
                 onClick={() => addSlot(s.category, row.level)}>+</button>
               }

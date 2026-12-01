@@ -3401,7 +3401,7 @@ it('lets an existing unassigned Mercy choose an unused option without replacing 
   expect(c.feats.map(feat => feat.choice)).toEqual(['Mercy of the Mind', 'Mercy of Grace'])
 })
 
-it('locks Bloodrager Dedication while allowing its tradition to change', () => {
+it('shows Bloodrager Dedication as its selected tradition variant', () => {
   const dedication: ContentEntry = { id: 'bloodrager', kind: 'feat', name: 'Bloodrager Dedication', level: 2,
     traits: ['Archetype', 'Dedication'], source: 'official', systems: ['pf2e'], description: '',
     data: { prerequisite: 'Bloodrager', archetype: 'Bloodrager' }, effects: [], updatedAt: 0 }
@@ -3409,13 +3409,17 @@ it('locks Bloodrager Dedication while allowing its tradition to change', () => {
     feats: [{ name: dedication.name, type: 'Class Feat', level: 2, slot: 'class:2:0', choice: 'Arcane' }] }
   const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
   const html = renderToStaticMarkup(<FeatSlots c={c} entries={[dedication]} save={save} categories={['archetype']} />)
-  expect(html).toMatch(/aria-label="L02 Dedication required by class archetype"[^>]*disabled/)
-  expect(html).toContain('aria-label="Bloodrager Dedication tradition"')
+  expect(html).toContain('Bloodrager Dedication (Arcane)')
+  expect(html).not.toContain('aria-label="Bloodrager Dedication tradition"')
+  expect(html).toContain('aria-label="Clear Bloodrager Dedication tradition"')
   expect(html).not.toContain('check prerequisites')
   const choice = FeatChoice({ c, entries: [dedication], save, index: 0 })
   expect(choice?.props.onChange).toBeTypeOf('function')
   choice?.props.onChange({ target: { value: 'Divine' } })
   expect(c.feats[0].choice).toBe('Divine')
+  const updated = renderToStaticMarkup(<FeatSlots c={c} entries={[dedication]} save={save} categories={['archetype']} />)
+  expect(updated).toContain('Bloodrager Dedication (Divine)')
+  expect(updated).not.toContain('aria-label="Bloodrager Dedication tradition"')
 })
 
 it('allows correcting a duplicate Mercy choice without offering already-selected options', () => {
