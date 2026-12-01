@@ -1556,7 +1556,7 @@ it('shows a locked Storied Skin tattoo for an active Tattooed Historian without 
     equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const render = (character: Character) => {
     const markup = renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
-    return markup.slice(markup.indexOf('<h4>Tattoos</h4>'), markup.indexOf('<h4>Toolkits</h4>'))
+    return markup.slice(markup.indexOf('<h4>Tattoos'), markup.indexOf('<h4>Toolkits</h4>'))
   }
   try {
     expect(render(c)).toContain('Storied Skin')
@@ -1568,6 +1568,13 @@ it('shows a locked Storied Skin tattoo for an active Tattooed Historian without 
     expect(render(existing).match(/>Storied Skin<\/button>/g)).toHaveLength(1)
     expect(render(existing)).not.toContain('Remove</button>')
     expect(render({ ...existing, feats: [] })).toContain('Remove</button>')
+    const additional = ['Agent of All Holds', 'Inked Panoply', 'Wrath of the Hold'].map((name, index) =>
+      ({ name, type: 'Archetype Feat', level: 4 + 2 * index }))
+    const advanced = { ...c, level: 10, feats: [...c.feats, ...additional] }
+    expect(render(c)).toContain('<h4>Tattoos</h4>')
+    expect(render({ ...advanced, feats: advanced.feats.slice(0, 2) })).toContain('<h4>Tattoos (1 Free)</h4>')
+    expect(render(advanced)).toContain('<h4>Tattoos (2 Free)</h4>')
+    expect(render({ ...advanced, level: 3 })).toContain('<h4>Tattoos</h4>')
     const picker = renderToStaticMarkup(<EquipmentSearch c={c} entries={[tattoo]} save={() => {}} category="Tattoos" />)
     expect(picker).toMatch(/aria-label="Add Storied Skin" disabled=""/)
   } finally { content.entries = [] }

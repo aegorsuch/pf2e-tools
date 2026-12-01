@@ -26,7 +26,7 @@ import { boneShieldActive, canUseGiantStature, hasDermalPlating, isSpellActive, 
 import { MinionsContent, MinionsSummary } from './MinionsSection'
 import { FormulasContent, FormulasSummary } from './FormulasSection'
 import { companionEmpathyBracelets, constructCompanionChange, faithfulSteedChange } from './companions'
-import { automaticBackpack, automaticBackpackIndex, automaticSkillItems, equippedHands, hasInvestedTrait, investedEquipmentQuantity, investedItemCount, offensiveDefenseAttack, totalHandCapacity } from './builder'
+import { automaticBackpack, automaticBackpackIndex, automaticSkillItems, equippedHands, freeTattooInvestments, hasInvestedTrait, investedEquipmentQuantity, investedItemCount, offensiveDefenseAttack, totalHandCapacity } from './builder'
 import { ethnicityLabel, ethnicityOptions } from './featAccess'
 import { db } from './db'
 import { TotalBreakdown } from './TotalBreakdown'
@@ -354,6 +354,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
   ].sort((a, b) => a.name.localeCompare(b.name))
   const alwaysAvailable = ['Other equipment', 'Rings', 'Grafts', 'Grenades', 'Scrolls', 'Tattoos', 'Toolkits'].includes(group)
   if (!displayed.length && !alwaysAvailable) return null
+  const freeTattoos = group === 'Tattoos' ? freeTattooInvestments(c, entries) : 0
   const body = displayed.length > 0 && <ul>
     {displayed.map(display => {
       if (display.kind === 'warmask') return <li key="warmask"><WarmaskGear c={c} entries={entries} save={save} /></li>
@@ -412,7 +413,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
   </ul>
   return <div className="equipment-group">
     <div className="equipment-group-heading">
-      <h4>{group}</h4>
+      <h4>{group}{freeTattoos > 0 ? ` (${freeTattoos} Free)` : ''}</h4>
       {group === 'Rings' && <span aria-label="Rings used">{ringCount(c, entries)}/{ringCapacity(c)}</span>}
       <button ref={addButton} type="button" className="icon-button" aria-label={`Add ${group}`} title={`Add ${group}`}
         aria-expanded={adding} aria-controls={searchId} onClick={() => setAdding(!adding)}>+</button>

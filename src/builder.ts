@@ -8434,6 +8434,15 @@ export function automaticSkillItems(c: Character, entries: ContentEntry[]) {
   })
 }
 
+export function freeTattooInvestments(c: Character, entries: ContentEntry[]) {
+  if (!c.systems.includes('pf2e') || !activeFeatsNamed(c, 'Tattooed Historian Dedication').length) return 0
+  const feats = c.feats.filter(feat => featTakenLevel(feat) <= c.level
+    && (['Tattooed Historian Dedication', 'Agent of All Holds', "Infused with Belkzen's Might", 'Inked Panoply',
+      "Inscribed with Elders' Deeds", 'Wrath of the Hold'].includes(feat.name)
+      || archetypesOf(selectedFeatEntry(c, entries, feat.name, feat.sourceId)).includes('Tattooed Historian')))
+  return Math.floor(feats.length / 2)
+}
+
 export function investedItemCount(c: Character, entries: ContentEntry[]) {
   if (!c.systems.includes('pf2e')) return 0
   const equipment = c.equipment.reduce((count, item) => count + investedEquipmentQuantity(c, item, byName(entries, 'item', item.name)), 0)
@@ -8461,12 +8470,8 @@ export function investedItemCount(c: Character, entries: ContentEntry[]) {
   const storedSkin = c.equipment.some(item => item.name === 'Storied Skin'
     && investedEquipmentQuantity(c, item, byName(entries, 'item', item.name)) > 0)
   const grantedSkin = historian && !storedSkin
-  const historianFeats = historian ? c.feats.filter(feat => featTakenLevel(feat) <= c.level
-    && (['Tattooed Historian Dedication', 'Agent of All Holds', "Infused with Belkzen's Might", 'Inked Panoply',
-      "Inscribed with Elders' Deeds", 'Wrath of the Hold'].includes(feat.name)
-      || archetypesOf(selectedFeatEntry(c, entries, feat.name, feat.sourceId)).includes('Tattooed Historian'))).length : 0
   const tattoos = equippedTattoos + skillItems.filter(item => isMagicalTattoo(item.entry, item.group)).length + Number(grantedSkin)
-  const freeTattoos = Math.min(tattoos, Math.floor(historianFeats / 2))
+  const freeTattoos = Math.min(tattoos, freeTattooInvestments(c, entries))
   return equipment + Number(!!pack && !packAlreadyCounted) + skillItems.length + Number(grantedSkin) + companionEmpathyBracelets(c, entries).length
     + armor + Number(investedHandwraps(c, entries)) + weapons
     + Number(!!shield && hasInvestedTrait(c, shieldEntry(entries, shield.name))) - freeTattoos
