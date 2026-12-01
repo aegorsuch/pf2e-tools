@@ -752,6 +752,21 @@ it.each([
   expect(syncClassArchetypeDedication({ ...synced, level: 1 }, [dedication])).toBeUndefined()
 })
 
+it('resolves class archetype dedications in catalog order and refreshes when the catalog changes', () => {
+  const c: Character = { ...base, className: 'Barbarian', subclass: 'Bloodrager', level: 2, feats: [] }
+  const dedication = entry('feat', 'BLOODRAGER DEDICATION', {}, 2, ['Archetype', 'Dedication'])
+  const deleted = { ...dedication, id: 'deleted', deleted: true }
+  const otherSystem: ContentEntry = { ...dedication, id: 'sf', systems: ['sf2e'] }
+  const first = { ...dedication, id: 'first' }
+  const second = { ...dedication, id: 'second' }
+  const entries = [deleted, otherSystem, first, second]
+  for (const character of [c, { ...c, skillPicks: ['Athletics'] }]) {
+    expect(syncClassArchetypeDedication(character, entries)?.feats?.[0].sourceId).toBe('first')
+  }
+  expect(syncClassArchetypeDedication(c, [second, first])?.feats?.[0].sourceId).toBe('second')
+  expect(syncClassArchetypeDedication(c, [deleted, otherSystem])?.feats?.[0].sourceId).toBeUndefined()
+})
+
 it('preserves displaced feats and previously selected dedication choices when switching archetypes', () => {
   const dedication = entry('feat', 'Bloodrager Dedication', { prerequisite: 'Bloodrager' }, 2, ['Archetype', 'Dedication'])
   const displaced = { name: 'Other Feat', type: 'Class Feat', level: 2, slot: 'class:2:0', choice: 'Choice' }

@@ -5425,6 +5425,19 @@ function warriorLegendParry(c: Character, entries: ContentEntry[], entry?: Conte
     && String(armorCategory ?? '').toLowerCase() !== 'heavy'
 }
 
+const classArchetypeDedicationEntries = new WeakMap<ContentEntry[], Map<string, ContentEntry | undefined>>()
+function classArchetypeDedicationEntry(entries: ContentEntry[], name: string) {
+  let names = classArchetypeDedicationEntries.get(entries)
+  if (!names) classArchetypeDedicationEntries.set(entries, names = new Map())
+  const key = name.toLowerCase()
+  if (!names.has(key)) {
+    if (names.size >= 64) names.delete(names.keys().next().value!)
+    names.set(key, entries.find(candidate => candidate.kind === 'feat' && !candidate.deleted
+      && candidate.systems.includes('pf2e') && candidate.name.toLowerCase() === key))
+  }
+  return names.get(key)
+}
+
 export function syncClassArchetypeDedication(c: Character, entries: ContentEntry[]): Partial<Character> | undefined {
   const slot = 'class:2:0'
   const archetype = selectedClassArchetype(c, entries)
@@ -5465,8 +5478,7 @@ export function syncClassArchetypeDedication(c: Character, entries: ContentEntry
     const existing = inSlot?.name === wanted ? inSlot : feats.find(feat => feat.name === wanted)
     if (!managed) managed = { name: wanted, className: archetype.className, ...(existing ? { previous: existing } : {}) }
     if (inSlot && inSlot !== existing) saved.push({ className: archetype.className, feat: inSlot })
-    const entry = entries.find(candidate => candidate.kind === 'feat' && !candidate.deleted
-      && candidate.systems.includes('pf2e') && candidate.name.toLowerCase() === wanted.toLowerCase())
+    const entry = classArchetypeDedicationEntry(entries, wanted)
     const required = { ...existing, name: wanted, type: 'Class Feat', level: 2, slot,
       ...(wanted === 'Warrior of Legend Dedication' && !existing?.choice && c.warriorLegendDamageType
         ? { choice: c.warriorLegendDamageType } : {}),
