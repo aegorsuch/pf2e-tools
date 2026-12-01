@@ -1459,8 +1459,11 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
             entry: familiarAbilityEntry(porter, familiarAbilityCatalog, c),
             removeLabel: `Remove ${familiarLabel} Porter ability`,
             onRemove: () => saveAbilityOptions({ porter: undefined }) })
-          if (isAquatic) familiarAbilityItems.push({ key: 'aquatic-special', name: 'Aquatic',
-            after: <SourceNote source="Aquatic" note={aquaticNote} inlineSource={false} /> })
+          if (isAquatic) {
+            const entry: ContentEntry = { id: 'aquatic-familiar', systems: c.systems, kind: 'familiar', source: 'homebrew',
+              name: 'Aquatic', level: 1, traits: [], description: aquaticNote, data: {}, effects: [], updatedAt: 0 }
+            familiarAbilityItems.push({ key: entry.id, name: entry.name, entry })
+          }
           if (isWasp) {
             const existingNames = new Set(familiarAbilityItems.map(item => item.name.toLowerCase()))
             familiarAbilityItems.push(...['Burrower', 'Flier'].filter(name => !existingNames.has(name.toLowerCase()))
@@ -1520,8 +1523,6 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
           <summary><h4>{combined ? 'Wasp Familiar' : isAquatic ? 'Aquatic Pet' : activeSpecific ? specificFamiliarHeader(activeSpecific.name) : isWasp ? 'Wasp Familiar' : spiritFamiliar ? 'Spirit Familiar' : isUndead ? 'Undead Familiar' : isLeshy ? 'Leshy Familiar'
             : isCrocodile ? 'Crocodile Familiar' : glyph ? 'Glyph Familiar' : c.className === 'Witch' ? "Witch's Familiar" : 'Familiar'}</h4> ({selectedCount}/{totalCount})</summary>
           <article className="gear-card">
-          {isAquatic && <div className="gear-traits"><span>Aquatic<SourceNote source="Aquatic"
-            note={aquaticNote} /></span></div>}
           {!isWasp && !spiritFamiliar && !isUndead && !familiarSelection(c).alchemical && specificFamiliars.length > 0 && <header className="row">
             <SearchableSelect aria-label="Specific familiar" value={data?.specificFamiliar ?? ''} onChange={event => {
               const selected = specificFamiliars.find(option => option.entry.name === event.target.value)
