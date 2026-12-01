@@ -113,6 +113,38 @@ it('rolls both heightened Crystallized Vapors damage types with Blood Rage', asy
   } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
 })
 
+it('rolls heightened Briny Bolt with Blood Rage', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const entry: ContentEntry = { id: 'briny-bolt', name: 'Briny Bolt', systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 1, traits: ['Attack'], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SpellActions name={entry.name} rank={4} entry={entry} damageBonus={8} />))
+    const button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Briny Bolt: Damage"]')!
+    expect(button.textContent).toBe('8d6+8 Bludgeoning + 4 Persistent Bleed')
+    await act(async () => button.click())
+    expect(button.textContent?.trim()).toBe('16 Bludgeoning + 4 Persistent Bleed')
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
+
+it('formats Gouging Claw damage types consistently before and after rolling', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const entry: ContentEntry = { id: 'gouging-claw', name: 'Gouging Claw', systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 1, traits: ['Attack', 'Cantrip'], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SpellActions name={entry.name} rank={10} entry={entry} damageBonus={8} />))
+    const button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Gouging Claw: Damage"]')!
+    expect(button.textContent).toBe('11d6+8 Piercing/Slashing + 11 Persistent Bleed')
+    await act(async () => button.click())
+    expect(button.textContent?.trim()).toBe('19 Piercing/Slashing + 11 Persistent Bleed')
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
+
 it('rolls heightened Murder of Crows damage with Blood Rage', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.spyOn(Math, 'random').mockReturnValue(0)

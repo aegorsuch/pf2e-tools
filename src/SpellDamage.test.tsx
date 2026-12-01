@@ -3,6 +3,13 @@ import { Children, isValidElement, useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ChromaticRayRoll, DamageRoll, MultipleDamageRoll, rollChromaticRay, rollSpellDamage, rollTreehealerHealing, rollWarpWorld, spellActionRolls, spellDamage, SpellActions, SpellDamageRolls, sunBladeDamage, WarpWorldRoll } from './SpellDamage'
 
+it('scales Briny Bolt damage with spell rank', () => {
+  expect(spellDamage('Briny Bolt', 0)).toEqual([])
+  for (const rank of [1, 4, 10]) {
+    expect(spellDamage('Briny Bolt', rank)[0]).toMatchObject({ dice: 2 * rank, sides: 6, type: 'bludgeoning' })
+  }
+})
+
 it('heightens both Crystallized Vapors damage types every three ranks', () => {
   expect(spellDamage('Crystallized Vapors', 3)).toEqual([])
   for (const [rank, dice] of [[4, 1], [6, 1], [7, 2], [10, 3]]) {

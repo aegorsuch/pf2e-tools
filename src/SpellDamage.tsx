@@ -25,6 +25,8 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
     }
     case 'Murder of Crows':
       return rank >= 2 ? [{ label: 'Damage', dice: 3 * rank, sides: 4, type: 'piercing' }] : []
+    case 'Briny Bolt':
+      return rank >= 1 ? [{ label: 'Damage', dice: 2 * rank, sides: 6, type: 'bludgeoning' }] : []
     case 'Spiked Carapace': {
       if (rank < 5) return []
       const heightened = Math.floor((rank - 5) / 2)
@@ -758,7 +760,8 @@ function damageTitle(damage: Damage) {
 
 function spellDamageDisplay(damage: Damage): Damage {
   const capitalize = (value: string) => /^persistent bleed$/i.test(value)
-    ? 'Persistent Bleed' : value.replace(/^./, letter => letter.toUpperCase())
+    ? 'Persistent Bleed' : /^piercing or slashing$/i.test(value)
+      ? 'Piercing/Slashing' : value.replace(/^./, letter => letter.toUpperCase())
   return { ...damage, type: capitalize(damage.type),
     additional: damage.additional && { ...damage.additional, type: capitalize(damage.additional.type) },
     components: damage.components?.map(component => ({ ...component, type: capitalize(component.type),
