@@ -3162,7 +3162,7 @@ describe('computeAbilities', () => {
     const versatileAvenger = { ...c, level: 10, subclass: 'Thief', feats: [
       { name: 'Versatile Rogue', type: 'Class Feat', level: 10, choice: 'Avenger' },
     ] }
-    expect(boostSlots(versatileAvenger, [rogue]).find(slot => slot.key === 'class')?.options).toEqual(['dex', 'str'])
+    expect(boostSlots(versatileAvenger, [rogue]).find(slot => slot.key === 'class')?.options).toBeUndefined()
     expect(boostSlots({ ...c, subclass: 'Thief' }, [rogue]).find(slot => slot.key === 'class')?.options).toBeUndefined()
   })
 

@@ -1540,6 +1540,9 @@ it('shows and searches distinct Versatile Rogue racket options', () => {
   expect(markup).toContain('L10 Class: Versatile Rogue (Ruffian)')
   expect(detailsMarkup(tree(), 'Versatile Rogue')).toContain('Ruffian racket benefits.')
   expect(markup).not.toContain('L10 Class: Versatile Rogue (Scoundrel)')
+  expect(renderToStaticMarkup(FeatSlots({ c, entries: [feat, racket], categories: ['class'], save,
+    search: { 'class:10:0:open': '1', 'class:10:0:query': 'avenger' }, onSearch: () => {} })))
+    .not.toContain('L10 Class: Versatile Rogue (Avenger)')
   findButton(tree(), 'L10 Class: Versatile Rogue (Ruffian)')!()
   expect(c.feats[0]).toMatchObject({ name: 'Versatile Rogue', choice: 'Ruffian', slot: 'class:10:0' })
   expect(detailsMarkup(tree(), 'Versatile Rogue (Ruffian)')).toContain('Ruffian racket benefits.')

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { armorRanks, classSpellcasting, classSpellSlots, eligibleFeats, featChoiceOptions, featPrerequisiteChecker, featSelectionPrerequisiteChecker, plannedSlots, ranksAt, spellDifficultyClass, weaponAttack, weaponRanks } from './builder'
+import { armorRanks, classSpellcasting, classSpellSlots, eligibleFeats, featChoiceOptions, featPrerequisiteChecker, featSelectionPrerequisiteChecker, plannedSlots, ranksAt, rogueRackets, spellDifficultyClass, weaponAttack, weaponRanks } from './builder'
 import { getSettings, updateSettings } from './settings'
 import { WeaponList } from './GearSection'
 import { SpellsSection } from './SpellsSection'
@@ -103,6 +103,21 @@ it('offers a different repeatable racket and its benefits without an extra skill
   expect(plannedSlots(duplicates).some(slot => slot.grantedBy === 'Versatile Rogue')).toBe(false)
 })
 
+it('preserves a saved secondary Avenger choice without granting its benefits or prerequisites', () => {
+  const c: Character = { ...base, level: 15, deity: 'Deity', feats: [
+    { name: 'Versatile Rogue', type: 'Class Feat', level: 10, slot: 'class:10:0', choice: 'Avenger' },
+  ] }
+  const avengerFeat: ContentEntry = { ...rogue, id: 'avenger-feat', kind: 'feat', name: 'Avenger Feat',
+    traits: ['Rogue'], data: { prerequisite: 'avenger racket' } }
+  const avenger: ContentEntry = { ...rogue, id: 'avenger', kind: 'subclass', name: 'Avenger', data: { class: 'Rogue' } }
+  expect(featChoiceOptions('Versatile Rogue', c, [rogue], 'class:10:0', 0)).not.toContain('Avenger')
+  expect(rogueRackets(c, [rogue])).toEqual(['Thief'])
+  expect(featPrerequisiteChecker(c, [rogue, avenger])(avengerFeat).missing).toContain('avenger racket')
+  expect(c.feats[0].choice).toBe('Avenger')
+  expect(rogueRackets({ ...c, subclass: 'Avenger', feats: [{ ...c.feats[0], choice: 'Ruffian' }] }, [rogue]))
+    .toEqual(['Avenger', 'Ruffian'])
+})
+
 it('grants Avenger divine skill, medium armor and deity-favored weapon proficiency', () => {
   const deity: ContentEntry = { ...rogue, id: 'deity', kind: 'deity', name: 'Deity',
     data: { skill: 'Religion', favored_weapon: 'Sawtooth Saber' } }
@@ -166,7 +181,7 @@ it('trains Intimidation, Religion, and Stealth from the Avenger racket', () => {
   expect(ranksAt(avenger, [rogue])).toMatchObject({ Intimidation: 1, Religion: 1, Stealth: 1 })
 })
 
-it('auto-scales the Avenger deity skill and hides Avenger from the versatile racket picker', () => {
+it('auto-scales the primary Avenger deity skill but does not apply an invalid secondary Avenger', () => {
   const deity: ContentEntry = { ...rogue, id: 'deity', kind: 'deity', name: 'Deity', data: { skill: 'Arcana' } }
   const settings = getSettings()
   try {
@@ -177,9 +192,9 @@ it('auto-scales the Avenger deity skill and hides Avenger from the versatile rac
     const c: Character = { ...base, level: 15, deity: deity.name, feats: [{ name: 'Versatile Rogue',
       type: 'Class Feat', level: 10, slot: 'class:10:0', choice: 'Avenger' }] }
     expect(featChoiceOptions('Versatile Rogue', c, [rogue, deity], 'class:10:0')).not.toContain('Avenger')
-    expect(ranksAt(c, [rogue, deity]).Arcana).toBe(4)
+    expect(ranksAt(c, [rogue, deity]).Arcana).toBeUndefined()
     updateSettings({ autoClassSkills: false })
-    expect(ranksAt(c, [rogue, deity]).Arcana).toBe(1)
+    expect(ranksAt(c, [rogue, deity]).Arcana).toBeUndefined()
   } finally { updateSettings(settings) }
 })
 
