@@ -52,8 +52,11 @@ it('applies Fleshwarp senses, movement, slime, and Dreadnought bulk at the acqui
   expect(bulkLimits(c, entries)).toMatchObject({ encumbered: normal.encumbered + 2, maximum: normal.maximum + 5 })
   const fist: OwnedWeapon = { id: 'supplemental:fist', name: 'Fist', potency: 0, striking: 0, runes: [] }
   expect(weaponAttack(c, entries, fist).additionalDamage).toContainEqual(expect.objectContaining({
-    source: 'Coating of Slime', value: '1d4 persistent acid (critical hit)',
+    source: 'Coating of Slime', value: '1d4 persistent acid',
   }))
+  const damageMarkup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} displayOnly />)
+  expect(damageMarkup).toContain('1d4 Persistent Acid')
+  expect(damageMarkup).not.toContain('Persistent Acid (critical hit)')
   const sword = content('weapon', 'Longsword', { weapon_category: 'Martial', weapon_type: 'Melee', damage: '1d8 slashing' })
   expect(weaponAttack(c, [sword, ...entries], { ...fist, id: 'sword', name: sword.name }).additionalDamage)
     .not.toContainEqual(expect.objectContaining({ source: 'Coating of Slime' }))

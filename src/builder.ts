@@ -11117,7 +11117,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     additionalDamage: [...supportDamage,
       ...(c.systems.includes('pf2e') && weaponCategory(entry) === 'Unarmed'
         && activeFeatsNamed(c, 'Coating of Slime').length
-        ? [{ source: 'Coating of Slime', value: '1d4 persistent acid (critical hit)',
+        ? [{ source: 'Coating of Slime', value: '1d4 persistent acid',
           note: 'On a critical hit with an unarmed attack.' }] : []),
       ...(w.id === 'pf2e:graft:bleeding-canines' && dice > 0
         ? [{ source: 'Bleeding Canines', value: `${dice} persistent bleed (critical hit)`,
