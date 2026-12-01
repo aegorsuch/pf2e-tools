@@ -327,7 +327,8 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
   const c = editingSkills ? normalizeGrantedSkillSpending(normalizeConditionalSkillChoices(normalizeLongevitySkills(original), entries), entries) : original
   const save: SectionProps['save'] = patch => saveOriginal(c === original ? patch : {
     feats: c.feats, skillPicks: c.skillPicks, skillIncreases: c.skillIncreases, skillTokenUpgrades: c.skillTokenUpgrades,
-    warmask: c.warmask, lores: c.lores, skilledHumanSkill: c.skilledHumanSkill, ...patch,
+    warmask: c.warmask, lores: c.lores, skilledHumanSkill: c.skilledHumanSkill,
+    automaticFeatChoices: c.automaticFeatChoices, ...patch,
   })
   const stats = statDefs(c)
   const bg = editingSkills ? entries.find((e) => e.kind === 'background' && e.name === c.background) : undefined

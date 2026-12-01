@@ -3619,14 +3619,34 @@ it('offers and saves distinct Fleshwarp Living Weapon variants', () => {
 })
 
 it('offers Quah Bond variants in the ancestry feat picker', () => {
-  let c: Character = { ...emptyRanger(), ancestry: 'Human', className: undefined }
+  let c: Character = { ...emptyRanger(), ancestry: 'Human', className: undefined, skillPicks: ['Nature'] }
   const feat: ContentEntry = { id: 'quah', systems: ['pf2e'], kind: 'feat', source: 'official',
     name: 'Quah Bond', level: 1, traits: ['Human'], description: '', data: {}, effects: [], updatedAt: 0 }
   const tree = () => FeatSlots({ c, entries: [feat], categories: ['ancestry'],
     save: patch => { c = { ...c, ...patch } }, search: { 'ancestry:1:0:open': '1' }, onSearch: () => {} })
-  expect(renderToStaticMarkup(tree())).toContain('Quah Bond (Lyrune-Quah)')
+  const options = renderToStaticMarkup(tree())
+  expect(options).toContain('Quah Bond (Lyrune-Quah)')
+  expect(options).toContain('Quah Bond (Shriikirri-Quah)')
+  expect(options).not.toContain('Shriikirri-Quah -')
   findButton(tree(), 'L01 Ancestry: Quah Bond (Lyrune-Quah)')!()
   expect(c.feats).toContainEqual(expect.objectContaining({ sourceId: feat.id, choice: 'Lyrune-Quah' }))
+})
+
+it('chooses Quah Bond Assurance from normal replacement training', () => {
+  let c: Character = { ...emptyRanger(), ancestry: 'Human', className: undefined, skillPicks: ['Nature', 'Arcana'],
+    feats: [{ name: 'Quah Bond', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0', choice: 'Shriikirri-Quah' },
+      { name: 'Assurance', type: 'Skill Feat', level: 1, choice: 'Religion' }] }
+  const grants = () => featSectionGrants(c, [], ['skill']).automaticFeats
+  expect(grants()).toContainEqual(expect.objectContaining({ source: 'Quah Bond', name: 'Assurance' }))
+  const control = () => AutomaticFeatChoice({ c, entries: [], save: patch => { c = { ...c, ...patch } },
+    name: 'Assurance', source: 'Quah Bond', choice: grants().find(grant => grant.source === 'Quah Bond')?.choice })
+  expect(renderToStaticMarkup(control())).toContain('Quah Bond Assurance skill')
+  const select = control()
+  expect(select?.type).toBe(SearchableSelect)
+  select?.props.onChange({ target: { value: 'Arcana' } })
+  expect(grants()).toContainEqual(expect.objectContaining({ source: 'Quah Bond', name: 'Assurance', choice: 'Arcana' }))
+  c = { ...c, skillPicks: ['Nature'] }
+  expect(grants().find(grant => grant.source === 'Quah Bond')?.choice).toBeUndefined()
 })
 
 const emptyRanger = (): Character => ({

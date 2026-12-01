@@ -2622,20 +2622,6 @@ const QUAH_BOND_SKILLS: Record<string, string> = {
   'Tamiir-Quah': 'Acrobatics',
 }
 
-function quahBondOptions(c: Character, entries: ContentEntry[], slotKey: string, index: number) {
-  const level = index >= 0 ? featTakenLevel(c.feats[index]) : Number(slotKey.split(':')[1]) || c.level
-  const candidate: CharacterFeat = { name: 'Quah Bond', type: 'Ancestry Feat', level: 1, takenLevel: level, slot: slotKey }
-  const feats = [...c.feats]
-  if (index >= 0) feats[index] = candidate
-  else feats.push(candidate)
-  const ranks = ancestrySkillBefore({ ...c, feats }, entries, index >= 0 ? index : feats.length - 1)
-  const skills = [...statDefs(c).filter(stat => stat.kind === 'skill').map(stat => stat.name),
-    ...c.lores.map(lore => lore.name).filter(name => /.+\s+lore$/i.test(name))]
-  return Object.entries(QUAH_BOND_SKILLS).flatMap(([quah, skill]) =>
-    ranks[skill] ? [...new Set(skills)].filter(alternate => !ranks[alternate])
-      .map(alternate => `${quah} - ${alternate}`) : [quah])
-}
-
 function quahBondSkill(c: Character, entries: ContentEntry[], index: number) {
   const feat = c.feats[index]
   if (!c.systems.includes('pf2e') || feat.name !== 'Quah Bond' || !feat.choice
@@ -2644,10 +2630,26 @@ function quahBondSkill(c: Character, entries: ContentEntry[], index: number) {
   const base = QUAH_BOND_SKILLS[quah]
   if (!base) return undefined
   const ranks = ancestrySkillBefore(c, entries, index)
-  if (!ranks[base]) return alternate ? undefined : base
+  if (!alternate) return base
+  if (!ranks[base]) return undefined
   const skills = [...statDefs(c).filter(stat => stat.kind === 'skill').map(stat => stat.name),
     ...c.lores.map(lore => lore.name).filter(name => /.+\s+lore$/i.test(name))]
   return alternate && skills.includes(alternate) && !ranks[alternate] ? alternate : undefined
+}
+
+export function quahBondNeedsAssuranceChoice(c: Character, entries: ContentEntry[], index: number) {
+  const feat = c.feats[index]
+  if (!feat || !c.systems.includes('pf2e') || feat.name !== 'Quah Bond'
+    || featTakenLevel(feat) > c.level || feat.choice?.includes(' - ')) return false
+  const base = QUAH_BOND_SKILLS[(feat.choice ?? '').split(' - ')[0]]
+  return !!base && (ancestrySkillBefore(c, entries, index)[base] ?? 0) > 0
+}
+
+export function quahBondAssuranceOptions(c: Character, entries: ContentEntry[], index: number) {
+  if (!quahBondNeedsAssuranceChoice(c, entries, index)) return []
+  const base = QUAH_BOND_SKILLS[c.feats[index].choice!]
+  const prior = ancestrySkillBefore({ ...c, skillPicks: [] }, entries, index)
+  return [...new Set(c.skillPicks ?? [])].filter(skill => skill !== base && !(prior[skill] ?? 0))
 }
 
 export function mutantestSkillChoiceKey(feat: CharacterFeat, index: number) {
@@ -2766,7 +2768,7 @@ export function augmentationBaseDailyUses(entry: ContentEntry) {
 export function featChoiceOptions(name: string, c: Character, entries: ContentEntry[], slotKey: string, selectedIndex?: number,
   category?: FeatSlotCategory): string[] | undefined {
   const index = selectedIndex ?? c.feats.findIndex((feat) => feat.slot === slotKey)
-  if (name === 'Quah Bond' && c.systems.includes('pf2e')) return quahBondOptions(c, entries, slotKey, index)
+  if (name === 'Quah Bond' && c.systems.includes('pf2e')) return Object.keys(QUAH_BOND_SKILLS)
   if (name === VERSATILE_THESIS_FEAT.name) return versatileThesisOptions(c, index)
   if (name === 'Adaptive Visual Receptors' && c.systems.includes('sf2e')) {
     const level = index >= 0 ? featTakenLevel(c.feats[index]) : Number(slotKey.split(':')[1]) || c.level
@@ -5826,6 +5828,7 @@ function lizardfolkLoreSelection(feat: Character['feats'][number]) {
 export function normalizeConditionalSkillChoices(c: Character, entries: ContentEntry[]): Character {
   const picks = [...(c.skillPicks ?? [])]
   const lores = [...c.lores]
+  let automaticFeatChoices = c.automaticFeatChoices
   let changed = false
   const add = (skill: string) => {
     if (!picks.includes(skill)) picks.push(skill)
@@ -5835,6 +5838,15 @@ export function normalizeConditionalSkillChoices(c: Character, entries: ContentE
   if (isSkilledHuman(c) && c.skilledHumanSkill) add(c.skilledHumanSkill)
   const feats = c.feats.map((feat, index) => {
     if (featTakenLevel(feat) > c.level) return feat
+    if (feat.name === 'Quah Bond' && feat.choice?.includes(' - ')) {
+      const alternate = quahBondSkill(c, entries, index)
+      const quah = feat.choice.split(' - ')[0]
+      if (alternate) {
+        add(alternate)
+        automaticFeatChoices = { ...automaticFeatChoices, [automaticFeatChoiceKey('Quah Bond', 'Assurance')]: alternate }
+        return { ...feat, choice: quah }
+      }
+    }
     const keep = feat.name === 'Lizardfolk Lore' ? 1 : 0
     if ((feat.replacements?.length ?? 0) > keep) {
       const skills = statDefs(c).filter(stat => stat.kind === 'skill').map(stat => stat.name)
@@ -5854,7 +5866,7 @@ export function normalizeConditionalSkillChoices(c: Character, entries: ContentE
     add(alternate)
     warmask = { ...warmask, alternateSkill: undefined }
   }
-  return changed ? { ...c, feats, warmask, skillPicks: picks, lores,
+  return changed ? { ...c, feats, warmask, skillPicks: picks, lores, automaticFeatChoices,
     ...(isSkilledHuman(c) ? { skilledHumanSkill: undefined } : {}) } : c
 }
 
@@ -6507,7 +6519,13 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
   }
   for (const [index, feat] of c.feats.entries()) {
     const skill = quahBondSkill(c, entries, index)
-    if (skill) grants.push({ name: 'Assurance', choice: skill, source: feat.name, level: featTakenLevel(feat) })
+    if (!skill) continue
+    const base = QUAH_BOND_SKILLS[(feat.choice ?? '').split(' - ')[0]]
+    const duplicate = skill === base && quahBondNeedsAssuranceChoice(c, entries, index)
+    const options = duplicate ? quahBondAssuranceOptions(c, entries, index) : []
+    const selected = c.automaticFeatChoices?.[automaticFeatChoiceKey(feat.name, 'Assurance')]
+    grants.push({ name: 'Assurance', choice: duplicate ? options.find(option => option === selected) : skill,
+      source: feat.name, level: featTakenLevel(feat) })
   }
   if (c.systems.includes('sf2e')) for (const feat of activeFeatsNamed(c, 'Xenogourmand')) {
     grants.push({ name: 'Additional Lore', choice: 'Cooking', source: feat.name, level: featTakenLevel(feat) })
@@ -11662,6 +11680,8 @@ export const additionalSkillCount = (c: Character, entries: ContentEntry[]) =>
         : feat.name === "Officer's Medical Training" ? ['Medicine']
         : feat.name === 'Rat Retinal HUD' ? ['Computers']
         : feat.name === 'Hold Mark' && HOLD_MARK_SKILLS[feat.choice ?? ''] ? [HOLD_MARK_SKILLS[feat.choice!]]
+        : feat.name === 'Quah Bond' && c.systems.includes('pf2e') && !feat.choice?.includes(' - ')
+          && QUAH_BOND_SKILLS[feat.choice ?? ''] ? [QUAH_BOND_SKILLS[feat.choice!]]
         : feat.name === 'Bloodrager Dedication' && bloodragerSkill({ ...c, feats: [feat] }) ? [bloodragerSkill({ ...c, feats: [feat] })!]
         : warmask ? [warmask.skill] : [])
       if (!named.length) return total

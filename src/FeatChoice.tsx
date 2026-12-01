@@ -1,6 +1,6 @@
 import { adoptedAncestryText, hasWardenChoice, isCompanionAdvancement, isCompanionSpecialization, wardenSpellOptions } from './featChoices'
 import { CANNY_STATS, activeFeatsNamed, cannyAcumenOptions, availableOrders, clanLoreLabel, combinationName, dailyLongevityRanks, enhancedSensesChoice, featChoiceOptions, featSkillChoiceLabel, featTakenLevel, knownSpellNames, nephilimLineageLore, orderMagicOptions, ranksAt, statDefs, subclassOptions, subclassSkillChoice, terrainExpertiseOptions, unconventionalWeaponChoice, weaponEntry } from './builder'
-import { MONK_PATHS, automaticFeatGrants, monkPathOptions, mutantestSkillChoiceKey, mutantestSkillOptions } from './builder'
+import { MONK_PATHS, automaticFeatGrants, monkPathOptions, mutantestSkillChoiceKey, mutantestSkillOptions, quahBondAssuranceOptions, quahBondNeedsAssuranceChoice } from './builder'
 import type { SectionProps } from './builder'
 import { DOMAIN_FEATS, QI_SPELL_FEATS, automaticFeatChoiceKey, coreAttunementOptions, featSpellOptions } from './featSpells'
 import { featRarity } from './featAccess'
@@ -69,6 +69,21 @@ export function StarfinderFieldAgentLoreChoice({ c, entries, save }: SectionProp
 export function AutomaticFeatChoice({ c, entries, save, name, source, choice, choiceKey, choiceIndex }: SectionProps & {
   name: string; source: string; choice?: string; choiceKey?: string; choiceIndex?: number
 }) {
+  if (name === 'Assurance' && source === 'Quah Bond') {
+    const index = c.feats.findIndex(feat => feat.name === source && featTakenLevel(feat) <= c.level)
+    if (!quahBondNeedsAssuranceChoice(c, entries, index)) return null
+    const options = quahBondAssuranceOptions(c, entries, index)
+    const key = automaticFeatChoiceKey(source, name)
+    return <SearchableSelect aria-label="Quah Bond Assurance skill" value={choice && options.includes(choice) ? choice : ''}
+      onChange={event => {
+        const selected = event.target.value
+        if (!options.includes(selected)) return
+        save({ automaticFeatChoices: { ...c.automaticFeatChoices, [key]: selected } })
+      }}>
+      <option value="" disabled>Assurance skill</option>
+      {options.map(skill => <option key={skill} value={skill}>{skill}</option>)}
+    </SearchableSelect>
+  }
   if (name === 'Additional Lore') {
     const key = choiceKey ?? automaticFeatChoiceKey(source, name)
     if (source === 'Ancestral Skills' && c.ancestry === 'Ysoki' && c.systems.includes('sf2e')

@@ -394,14 +394,15 @@ export function featSectionGrants(c: Character, entries: ContentEntry[], categor
     ? automaticFeatGrants(c, entries) : []
   const automaticFeats = grants.filter((grant) =>
       (!categories || categories.some(category => grantedType(grant.name) === `${LABEL[category]} Feat`))
-      && (grant.name === 'Additional Lore' || grant.name === 'Augmented Body' && !getSettings().singleAugmentedBody || grant.name === 'Assurance' && (grant.source.startsWith('Exceptional Artisan (') || grant.source === 'Test-Subject Ysoki' || grant.source === 'Gnome Obsession' || grant.source === 'From the Shadows Leadership Perk' || grant.source.startsWith('Effortless Influencer ('))
+      && (grant.name === 'Additional Lore' || grant.name === 'Augmented Body' && !getSettings().singleAugmentedBody || grant.name === 'Assurance' && (grant.source === 'Quah Bond' || grant.source.startsWith('Exceptional Artisan (') || grant.source === 'Test-Subject Ysoki' || grant.source === 'Gnome Obsession' || grant.source === 'From the Shadows Leadership Perk' || grant.source.startsWith('Effortless Influencer ('))
         || !c.feats.some((feat) => feat.name === grant.name && featTakenLevel(feat) <= c.level))
-      && !backgroundFeats.some((feat) => feat.name === grant.name))
+      && (grant.name === 'Assurance' && grant.source === 'Quah Bond'
+        || !backgroundFeats.some((feat) => feat.name === grant.name)))
     .map(grant => ({ ...grant, fixedLore: grant.name === 'Additional Lore' && !!grant.choice
       && !(grant.source === 'Ancestral Skills' && c.ancestry === 'Ysoki' && c.systems.includes('sf2e')
         && getSettings().ysokiAncestralLorePlaces
-        && ['Ysoki', 'Akiton', 'Golarion', 'Absalom Station'].includes(grant.choice)), choice: grant.choice
-      ?? c.automaticFeatChoices?.[grant.choiceKey ?? automaticFeatChoiceKey(grant.source, grant.name)] }))
+        && ['Ysoki', 'Akiton', 'Golarion', 'Absalom Station'].includes(grant.choice)), choice: grant.source === 'Quah Bond' && grant.name === 'Assurance' ? grant.choice
+      : grant.choice ?? c.automaticFeatChoices?.[grant.choiceKey ?? automaticFeatChoiceKey(grant.source, grant.name)] }))
     .filter((grant, index, all) => {
       if (grant.name === 'Shield Block') {
         const earliest = all.filter(other => other.name === grant.name)
@@ -838,6 +839,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
               && getSettings().ysokiAncestralLorePlaces && (!selection.sourceId
                 || entries.some(entry => entry.id === selection.sourceId && entry.traits.some(trait => trait.toLowerCase() === 'ysoki')))
               ? `${c.automaticFeatChoices?.[automaticFeatChoiceKey('Ancestral Skills', 'Additional Lore')] ?? 'Ysoki'} Lore`
+            : selection?.name === 'Quah Bond' ? selection.choice?.split(' - ')[0]
             : selection?.name === 'Adaptive Visual Receptors' ? ['Low-Light Vision', 'Darkvision'].includes(selection.choice ?? '')
               ? selection.choice : selectedChoices?.length === 1 ? selectedChoices[0] : undefined
             : selection?.name === 'Enhanced Senses' ? enhancedSensesChoice(c, entries, featIndex) ?? selection.choice
