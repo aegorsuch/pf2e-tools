@@ -1770,7 +1770,6 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const activeFreeRunes = freeRunes.filter((rune, index) =>
           (!(forms.length || card) || weaponRuneApplies(entries, enhanced, rune.name))
           && freeRunes.findIndex(other => runeName(other.name) === runeName(rune.name)) === index)
-        const crushing = activeRunes.some((rune) => runeName(rune) === 'Crushing (Greater)') ? 2 : activeRunes.includes('Crushing') ? 1 : 0
         const combinationControl = activeCombinationForm && <label title="Changing combination forms uses an Interact action."
           onClick={event => event.stopPropagation()}>
           <ActionIcon actions="Single Action" />
@@ -2016,7 +2015,6 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               </div>)}
             {!solarCrystals && !(upgradeWeapon && a.entry && !linkedSource) && <AttackUpgrades attack={a} />}
             {namedWeaponNotes}
-            {!!crushing && <small>{`Critical hit: clumsy ${crushing} and enfeebled ${crushing} until the end of your next turn.`}</small>}
             {strength && <>
               {!a.upgrades.some(upgrade => upgrade.name === 'Merciful') && <small>Critical hit: 1d6 persistent bleed (Animal Strength).</small>}
                 <SearchableSelect aria-label={`Animal Strength runes: ${displayName}`} value={strengthSelection ?? c.animalStrengthWeapons?.[w.id] ?? ''} onChange={event => {
