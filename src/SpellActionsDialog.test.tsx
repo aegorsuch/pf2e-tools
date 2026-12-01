@@ -114,6 +114,31 @@ it('rolls both heightened Crystallized Vapors damage types with Blood Rage', asy
   } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
 })
 
+it('rolls Boneshaker damage without Blood Rage bonuses on its Fortitude save', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  const spell = mapAonHit(hits.find(hit => hit._id === 'spell-1098')!, 'pf2e')!
+  const c: Character = { id: 'barbarian', name: 'Bloodrager', className: 'Barbarian', subclass: 'Bloodrager',
+    systems: ['pf2e'], level: 20, raging: true,
+    abilities: { str: 18, dex: 10, con: 10, int: 10, wis: 10, cha: 18 },
+    feats: [{ name: 'Bloodrager Dedication', type: 'Class Feat', level: 2, choice: 'Primal' },
+      { name: 'Rising Blood Magic', type: 'Class Feat', level: 4 },
+      { name: 'Surging Blood Magic', type: 'Class Feat', level: 12 }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    spellcasting: { ability: 'cha', tradition: 'Primal', rank: 2, slots: {}, prepared: { '2:0': spell.id } } }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SpellsSection c={c} entries={[spell]} save={() => {}} />))
+    const button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Boneshaker: Damage"]')!
+    expect(button.querySelector('small')?.textContent).toBe('3d8 Bludgeoning')
+    expect(button.querySelector('[aria-label="Two Actions or Three Actions"]')).not.toBeNull()
+    await act(async () => button.click())
+    expect(button.textContent?.trim()).toBe('3 Bludgeoning')
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
+
 it('adds Blood Rage bleed to the physical Poison Dart attack only while raging', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.spyOn(Math, 'random').mockReturnValue(0)

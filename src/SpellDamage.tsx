@@ -47,6 +47,8 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
       return rank >= 1 ? [{ label: 'Damage', dice: 2 * rank, sides: 6, type: 'bludgeoning' }] : []
     case 'Camel Spit':
       return rank >= 1 ? [{ label: 'Damage', dice: rank, sides: 6, type: 'acid' }] : []
+    case 'Boneshaker':
+      return rank >= 2 ? [{ label: 'Damage', dice: 3 * (1 + Math.floor((rank - 2) / 2)), sides: 8, type: 'bludgeoning' }] : []
     case 'Spiked Carapace': {
       if (rank < 5) return []
       const heightened = Math.floor((rank - 5) / 2)
@@ -713,6 +715,7 @@ export function spellActionRolls(name: string, rank: number, entry?: ContentEntr
   if (/^Garden of the Green Man's Growth$/i.test(name))
     return rolls.map(damage => ({ damage, actions: 'Three Actions' }))
   if (name === 'Supercharge Prism') return rolls.map(damage => ({ damage, actions: 'Two Actions' }))
+  if (name === 'Boneshaker') return rolls.map(damage => ({ damage, actions: 'Two Actions or Three Actions' }))
   if (name === 'Sun Blade') return rolls.map(damage => ({ damage, actions: 'Two Actions' }))
   if (name === 'Lay on Hands') return rolls.map(damage => ({ damage, actions: 'Single Action' }))
   if (name === 'Harmonize Self') return rolls.map(damage => ({ damage, actions: 'Single Action' }))

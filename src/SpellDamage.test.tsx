@@ -18,6 +18,12 @@ it('provides Comet Charge damage for each elemental effect without heightening',
   expect(spellDamage('Comet Charge', 7)).toHaveLength(7)
 })
 
+it('heightens Boneshaker damage every two ranks', () => {
+  expect(spellDamage('Boneshaker', 1)).toEqual([])
+  for (const [rank, dice] of [[2, 3], [3, 3], [4, 6], [10, 15]])
+    expect(spellDamage('Boneshaker', rank)[0]).toMatchObject({ dice, sides: 8, type: 'bludgeoning' })
+})
+
 it('scales Camel Spit damage with spell rank', () => {
   expect(spellDamage('Camel Spit', 0)).toEqual([])
   for (const rank of [1, 4, 10])
