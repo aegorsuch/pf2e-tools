@@ -672,6 +672,23 @@ it('builds a Klar variant with its integrated slashing or piercing weapon', () =
   expect(weaponMarkup).toContain('Granted by Scale of Igroon')
 })
 
+it('replaces the Scale Klar blade Wounding grant with Shoving for Bloodragers', () => {
+  const shield: OwnedShield = { id: 'scale-klar', name: SCALE_OF_IGROON_KLAR, hardness: 10, hp: 118, damage: 0,
+    equipped: true, raised: false, attachedWeapon: { id: 'blade', name: 'Klar Blade', potency: 0, striking: 0, runes: [] } }
+  const c: Character = { ...character, className: 'Barbarian', subclass: 'Bloodrager', feats: [], shield }
+  const blade = ownedWeapons(c, entries).find(weapon => weapon.name === 'Klar Blade')!
+  expect(effectiveWeapon({ ...c, level: 6 }, entries, blade).runes).toEqual(['Cunning'])
+  expect(effectiveWeapon({ ...c, level: 7 }, entries, blade).runes).toEqual(['Cunning', 'Shoving'])
+  expect(effectiveWeapon({ ...c, level: 16 }, entries, blade).runes)
+    .toEqual(['Cunning', 'Shoving', 'Grievous', 'Bloodthirsty'])
+  const dedication: Character = { ...c, level: 7, subclass: 'Fury',
+    feats: [{ name: 'Bloodrager Dedication', type: 'Archetype Feat', level: 2 }] }
+  expect(effectiveWeapon(dedication, entries, blade).runes).toEqual(['Cunning', 'Shoving'])
+  const saved = { ...blade, runes: ['Wounding', 'Shoving'] }
+  expect(effectiveWeapon({ ...c, level: 7 }, entries, saved).runes).toEqual(['Wounding', 'Cunning', 'Shoving'])
+  expect(saved.runes).toEqual(['Wounding', 'Shoving'])
+})
+
 it('automatically applies Great Shield Mastery while eligible shields are raised', () => {
   const feat = { name: 'Great Shield Mastery', type: 'Class Feat', level: 20 }
   const tower: ContentEntry = { ...fortressShield, id: 'tower', name: 'Tower Shield', data: { ac: 2 } }

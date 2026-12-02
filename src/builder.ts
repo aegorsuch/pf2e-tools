@@ -10997,7 +10997,7 @@ export function scaleOfIgroonWeaponRunes(c: Character, shield?: OwnedShield, wea
   if (scaleOfIgroonSpikes(shield, weapon)) return ['Bloodthirsty', 'Grievous', 'Shoving', 'Wounding']
   if (scaleOfIgroonName(shield.name) === SCALE_OF_IGROON_KLAR) return [
     ...(c.level >= 5 ? ['Cunning'] : []),
-    ...(c.level >= 7 ? ['Wounding'] : []),
+    ...(c.level >= 7 ? [isBloodrager(c) ? 'Shoving' : 'Wounding'] : []),
     ...(c.level >= 9 ? ['Grievous'] : []),
     ...(scaleOfIgroonBoss(shield, weapon) ? ['Shockwave'] : []),
     ...(c.level >= 16 ? ['Bloodthirsty'] : []),

@@ -2585,7 +2585,8 @@ it('grants Shield Spikes Wounding while preserving saved runes and respecting Bl
   c = { ...c, level: 18, subclass: 'Bloodrager', feats: [],
     shield: { ...c.shield!, name: 'Scale of Igroon (Klar)' } }
   const klarBlade = ownedWeapons(c, entries).find(w => w.name === 'Klar Blade')!
-  expect(effectiveWeapon(c, entries, klarBlade).runes).toContain('Wounding')
+  expect(effectiveWeapon(c, entries, klarBlade).runes).toContain('Shoving')
+  expect(effectiveWeapon(c, entries, klarBlade).runes).not.toContain('Wounding')
   c = { ...c, className: 'Fighter', subclass: undefined, level: 10, shield: { ...c.shield!, name: 'Scale of Igroon' } }
   expect(effective().runes).toEqual(['Shoving', 'Grievous', 'Impactful'])
   c = { ...c, level: 18 }
