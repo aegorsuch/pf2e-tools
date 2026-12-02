@@ -833,7 +833,8 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
               {heading}
               <li className={`feat-slot-row ${background ? 'background' : 'automatic'}-feat-row${multi && rowIndex > 0 && newLevel ? ' feat-level-start' : ''}`}>
                 {background && grantedType(feat.name) !== 'Skill Feat' && multi && <span>L{String(row.level).padStart(2, '0')} Background {grantedType(feat.name)}</span>}
-                {row.kind === 'automatic' && category === 'archetype' && <span>L{String(row.level).padStart(2, '0')} Dedication</span>}
+                {row.kind === 'automatic' && category === 'archetype' && feat.name !== 'Pathfinder Agent Dedication'
+                  && <span>L{String(row.level).padStart(2, '0')} Dedication</span>}
                 {!(row.kind === 'automatic' && feat.name === 'Additional Lore'
                   && (row.feat.source === 'Nephilim Lore' || row.feat.source === 'Ancestral Skills' && !row.feat.fixedLore
                     && c.ancestry === 'Ysoki' && c.systems.includes('sf2e') && getSettings().ysokiAncestralLorePlaces

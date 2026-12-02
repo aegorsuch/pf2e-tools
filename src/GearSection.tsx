@@ -1940,7 +1940,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             }} /> Equipped
         </label>
         const equipControls = <>
-            {namedSource === 'Briar' && <label>Sharpness Points{' '}
+            {namedSource === 'Briar' && !getSettings().briarMaxSharpness && <label>Sharpness Points{' '}
               <input aria-label="Briar Sharpness Points" type="number" min={0} max={BRIAR_MAX_SHARPNESS} step={1} value={briarSharpnessPoints(w.briarSharpness)}
                 onChange={event => {
                   const points = event.target.valueAsNumber

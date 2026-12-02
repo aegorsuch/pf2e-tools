@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Children, isValidElement, type ReactNode } from 'react'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, onTestFinished } from 'vitest'
 import { mapAonHit, mapAonHits } from './aon'
 import snapshot from '../public/data/aon-pf2e.json?raw'
 import sfSnapshot from '../public/data/aon-sf2e.json?raw'
@@ -513,6 +513,9 @@ it.each([['Staff of Healing', 1], ['Staff of Healing (Greater)', 3]] as const)(
   })
 
 it('tracks Briar Oaken Resilience uses at its current sharpness', () => {
+  const previous = getSettings().briarMaxSharpness
+  updateSettings({ briarMaxSharpness: false })
+  onTestFinished(() => updateSettings({ briarMaxSharpness: previous }))
   const entries = [official('Briar'), official('Bastard Sword'), official('Oaken Resilience'), official('Breath of Life')]
   let c: Character = { ...base, equipment: [{ name: 'Briar', qty: 1 }],
     weapons: [{ id: 'briar', name: 'Briar', potency: 0, striking: 0, runes: [], briarSharpness: 4 }] }

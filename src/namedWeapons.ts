@@ -366,7 +366,7 @@ export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: Ow
       data: { ...entry.data, named_weapon_potency: bond + 1, named_weapon_striking: bond + 1 } }
   }
   if (source !== 'Briar') return entry
-  const points = briarSharpnessPoints(weapon.briarSharpness)
+  const points = getSettings().briarMaxSharpness ? BRIAR_MAX_SHARPNESS : briarSharpnessPoints(weapon.briarSharpness)
   const tiers = [...entry.description.matchAll(/(?:^|\n\n)(1|4|8|14|20) Sharpness Points?\b/g)]
   const tier = tiers.filter(match => Number(match[1]) <= points).at(-1)
   const next = tier && tiers[tiers.indexOf(tier) + 1]

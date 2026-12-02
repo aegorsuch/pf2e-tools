@@ -942,6 +942,9 @@ function changeControl(tree: ReactNode, label: string, value: string) {
 }
 
 it.each([false, true])('persists Briar points, rejects invalid inputs, and removes only earned powers on downgrade (%s)', displayOnly => {
+  const previous = getSettings().briarMaxSharpness
+  updateSettings({ briarMaxSharpness: false })
+  onTestFinished(() => updateSettings({ briarMaxSharpness: previous }))
   const briar = specific('Briar', 'Bastard Sword', '+3 greater striking cold iron', [
     '1 Sharpness Point Briar gains shifting.',
     '4 Sharpness Points Briar gains major striking.',
@@ -968,9 +971,35 @@ it.each([false, true])('persists Briar points, rejects invalid inputs, and remov
   expect(saved.weapons[0]).toMatchObject({ id: 'bow', potency: 0, striking: 0, runes: [] })
 })
 
+it.each([false, true])('locks both Briar variants at maximum sharpness and hides the counter (%s)', displayOnly => {
+  const previous = getSettings().briarMaxSharpness
+  onTestFinished(() => updateSettings({ briarMaxSharpness: previous }))
+  const briar = specific('Briar', 'Bastard Sword', '+3 greater striking cold iron', [1, 4, 8, 14, 20]
+    .map(points => `${points} Sharpness Point${points === 1 ? '' : 's'} Briar gains shifting.`))
+  const entries = [...namedCatalog, melee('Greatsword', '1d12 slashing'), briar]
+  for (const name of ['Briar', 'Briar (Greatsword)']) {
+    const weapon = { ...owned(name), briarSharpness: 4 }
+    const character = { ...c, weapons: [weapon] }
+    updateSettings({ briarMaxSharpness: true })
+    expect(effectiveWeapon(character, entries, weapon)).toMatchObject({ potency: 4, striking: 3,
+      runes: ['Keen', 'Vorpal', 'Serrating', 'Grievous'] })
+    expect(withNamedWeaponState(weaponEntry(entries, name), weapon)?.data).toMatchObject({
+      named_weapon_oaken_rank: 8, artifact_activation_actions: 'Single Action;Reaction;Reaction;Reaction',
+    })
+    expect(renderToStaticMarkup(<WeaponList c={character} entries={entries} save={() => {}} displayOnly={displayOnly} />))
+      .not.toContain('Briar Sharpness Points')
+    updateSettings({ briarMaxSharpness: false })
+    expect(effectiveWeapon(character, entries, weapon).potency).toBe(3)
+    expect(renderToStaticMarkup(<WeaponList c={character} entries={entries} save={() => {}} displayOnly={displayOnly} />))
+      .toContain('Briar Sharpness Points')
+    expect(weapon.briarSharpness).toBe(4)
+  }
+})
+
 it('replaces Briar Shifting with Keen at every earned tier without changing saved runes', () => {
-  const previous = getSettings().briarKeen
-  onTestFinished(() => updateSettings({ briarKeen: previous }))
+  const previous = getSettings()
+  updateSettings({ briarMaxSharpness: false })
+  onTestFinished(() => updateSettings({ briarKeen: previous.briarKeen, briarMaxSharpness: previous.briarMaxSharpness }))
   const briar = specific('Briar', 'Bastard Sword', '+3 greater striking cold iron', [1, 4, 8, 14, 20]
     .map(points => `${points} Sharpness Point${points === 1 ? '' : 's'} Briar gains shifting.`))
   const entries = [...namedCatalog, melee('Greatsword', '1d12 slashing'), briar, rune('Keen'), rune('Shifting')]
@@ -991,9 +1020,9 @@ it('replaces Briar Shifting with Keen at every earned tier without changing save
 })
 
 it.each([false, true])('toggles remastered Briar Oaken Resilience at each earned rank without affecting a familiar (%s)', displayOnly => {
-  const previous = getSettings().innateAutoHeighten
-  updateSettings({ innateAutoHeighten: false })
-  onTestFinished(() => updateSettings({ innateAutoHeighten: previous }))
+  const previous = getSettings()
+  updateSettings({ innateAutoHeighten: false, briarMaxSharpness: false })
+  onTestFinished(() => updateSettings({ innateAutoHeighten: previous.innateAutoHeighten, briarMaxSharpness: previous.briarMaxSharpness }))
   const briar = specific('Briar', 'Bastard Sword', '+3 greater striking cold iron', [
     '1 Sharpness Point Briar gains shifting.',
     ...[[4, ''], [8, 'a 4th-level '], [14, 'a 6th-level '], [20, 'an 8th-level ']].flatMap(([points, heightening]) => [
@@ -1042,9 +1071,9 @@ it.each([false, true])('toggles remastered Briar Oaken Resilience at each earned
 })
 
 it.each([[9, 5, 4], [20, 10, 10]])('heightens earned Briar spells and their actual resistance at level %i', (level, rank, resistance) => {
-  const previous = getSettings().innateAutoHeighten
-  updateSettings({ innateAutoHeighten: true })
-  onTestFinished(() => updateSettings({ innateAutoHeighten: previous }))
+  const previous = getSettings()
+  updateSettings({ innateAutoHeighten: true, briarMaxSharpness: false })
+  onTestFinished(() => updateSettings({ innateAutoHeighten: previous.innateAutoHeighten, briarMaxSharpness: previous.briarMaxSharpness }))
   const briar = specific('Briar', 'Bastard Sword', '+3 greater striking cold iron', [
     '1 Sharpness Point Briar gains shifting.',
     '4 Sharpness Points Briar gains powers.',

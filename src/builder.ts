@@ -12732,11 +12732,12 @@ export function skillRankRequirements(c: Character, entries: ContentEntry[], ski
   const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const skillPattern = new RegExp(`\\b(?:${[...skills].sort((a, b) => b.length - a.length).map(escape).join('|')})\\b`, 'gi')
   const sources = new Map<string, ContentEntry>(skillRequirementSources(c, entries).map(source => [source.id, source]))
+  const ancestryTraits = ancestryFeatTraits(c)
   for (const feat of c.feats.filter(feat => featTakenLevel(feat) <= c.level)) {
     const category = feat.slot?.split(':')[0] ?? feat.type.replace(/ Feat$/, '').toLowerCase()
     if (!['class', 'ancestry', 'archetype', 'skill'].includes(category) || /\bdedication$/i.test(feat.name)) continue
     const selectedSources = featPrerequisiteSources(entries, { ...c, name: feat.name,
-      entryIds: feat.sourceId ? [feat.sourceId] : c.entryIds, ancestryTraits: ancestryFeatTraits(c),
+      entryIds: feat.sourceId ? [feat.sourceId] : c.entryIds, ancestryTraits,
       category })
     for (const source of selectedSources) {
       if (category !== 'skill' || source.traits.some(trait => /^archetype$/i.test(trait))) sources.set(source.id, source)

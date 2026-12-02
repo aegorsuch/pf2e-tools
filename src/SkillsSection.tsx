@@ -399,21 +399,25 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
   const armorBonus = part === 'defense' ? armorSaveBonus(c, entries) : 0
   const armorCheck = starfinderArmorPenalties(c, entries).check
   const hazardFinder = activeFeatsNamed(c, 'Hazard Finder').length > 0
+  const expertLevel = editingSkills ? longevityExpertLevel(c) : undefined
+  const expertSlots: { key: string; level: number; skills?: string[] }[] = editingSkills ? [
+    ...(isSkilledHuman(c) && c.level >= 5 ? [{ key: 'skilled-human:5', level: 5 }] : []),
+    ...(expertLevel === undefined ? [] : [{ key: LONGEVITY_EXPERT_SLOT, level: expertLevel }]),
+    ...officerEducationSlots(c),
+    ...signiferExpertSlots(c),
+    ...pathfinderAgentExpertSlots(c),
+    ...augmentationSurgeonExpertSlots(c, entries),
+  ].sort((a, b) => a.level - b.level) : []
+  const increaseSlots = editingSkills ? skillIncreaseLevels(c).map(level =>
+    ({ key: String(level), level, expertOnly: false, restricted: false })) : []
+  const loreIncreaseSlots = editingSkills ? backgroundLoreIncreaseSlots(c, entries) : []
+  const ingenuitySlots = editingSkills ? mechanicIngenuitySlots(c) : []
   const assignRank = (name: string, target: number) => {
     if (hasTokenPurchase(name)) return undefined
     let rank = baseRanks[name] ?? 0
     const next = Object.fromEntries(Object.entries(c.skillIncreases ?? {}).filter(([, skill]) => skill !== name))
     if (target <= rank) return next
     if (rank < 1) return undefined
-    const expertLevel = longevityExpertLevel(c)
-    const expertSlots: { key: string; level: number; skills?: string[] }[] = [
-      ...(isSkilledHuman(c) && c.level >= 5 ? [{ key: 'skilled-human:5', level: 5 }] : []),
-      ...(expertLevel === undefined ? [] : [{ key: LONGEVITY_EXPERT_SLOT, level: expertLevel }]),
-      ...officerEducationSlots(c),
-      ...signiferExpertSlots(c),
-      ...pathfinderAgentExpertSlots(c),
-      ...augmentationSurgeonExpertSlots(c, entries),
-    ].sort((a, b) => a.level - b.level)
     const canUseExpertSlot = (level: number) => canSpendAt(name, level)
       && (ranksAt({ ...c, level, skillIncreases: next, rankOverrides: undefined }, entries, level + 1, false)[name] ?? 0) === 1
     const expert = target === 2 && rank === 1
@@ -422,11 +426,11 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
       next[expert.key] = name
       return next
     }
-    const slots: { key: string; level: number; expertOnly: boolean; restricted: boolean; skills?: string[] }[] = skillIncreaseLevels(c).map(level => ({ key: String(level), level, expertOnly: false, restricted: false }))
+    const slots: { key: string; level: number; expertOnly: boolean; restricted: boolean; skills?: string[] }[] = [...increaseSlots]
     slots.push(...expertSlots.map(slot => ({ ...slot, expertOnly: true, restricted: true })))
-    slots.push(...backgroundLoreIncreaseSlots(c, entries).map(slot => ({ ...slot, expertOnly: false, restricted: true })))
+    slots.push(...loreIncreaseSlots.map(slot => ({ ...slot, expertOnly: false, restricted: true })))
     if (name === 'Computers' || name === 'Crafting')
-      slots.push(...mechanicIngenuitySlots(c).map(slot => ({ ...slot, expertOnly: false, restricted: true })))
+      slots.push(...ingenuitySlots.map(slot => ({ ...slot, expertOnly: false, restricted: true })))
     slots.sort((a, b) => a.level - b.level || Number(b.restricted) - Number(a.restricted))
     for (const slot of slots) {
       if (next[slot.key] || tokenState?.used.has(slot.key) || !canSpendAt(name, slot.level)
