@@ -1117,3 +1117,24 @@ it('resolves Scalding Clawed Gauntlet hands using the actual catalog', () => {
   expect(renderToStaticMarkup(<WeaponList c={char} entries={entries} save={() => {}} displayOnly />))
     .not.toContain('Weapon hands unavailable.')
 })
+
+it.each(['Scalding', 'Corroding', 'Freezing', 'Shocking'])('resolves saved display names for %s Clawed Gauntlet', element => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pfSnapshot)
+  const catalogEntries = hits.filter(hit => ['Tekko-Kagi', 'Scalding Gauntlets', 'Spiked Gauntlet'].includes(String(hit._source?.name)))
+    .map(hit => mapAonHit(hit, 'pf2e')).filter((entry): entry is ContentEntry => !!entry)
+  const entries = [...catalogEntries, ...homebrewWeapons(catalogEntries)]
+  const name = `${element} Clawed Gauntlet`
+  const weapon = owned(name)
+  const character = { ...c, level: 11 }
+  const attack = weaponAttack(character, entries, weapon)
+  const canonical = weaponAttack(character, entries, owned(`${element} Gauntlet (Clawed Gauntlet)`))
+  expect(attack.entry?.data.named_weapon_base).toBe('Clawed Gauntlet')
+  expect(attack.entry?.data.weapon_group).toBeTruthy()
+  expect(attack.entry?.data.hands).toBeTruthy()
+  expect(attack.traits).toEqual(expect.arrayContaining(['Free-Hand']))
+  expect(attack.damage).toMatch(/d\d+/)
+  expect(attack).toMatchObject({ damage: canonical.damage, attack: canonical.attack, traits: canonical.traits })
+  expect(weaponHands(entries, weapon, c)).toBe(0)
+  expect(renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [weapon] }} entries={entries} save={() => {}} />))
+    .toContain(`aria-label="Roll ${name} attack"`)
+})

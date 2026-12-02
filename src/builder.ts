@@ -9708,8 +9708,11 @@ function resolveWeaponEntry(entries: ContentEntry[], name: string, id?: string) 
   const resolvedName = name === 'Shadowpiercer (Broad Spear)' ? 'Shadowpiercer (Broadspear)' : name
   const legacyNamedName = name === 'Wintershot' || /^Wintershot \((?:Shortbow|Longbow)\)$/.test(name)
     ? 'Wintershot (Artifact)' : name.replace(/\s+\([^()]+\)$/, '')
+  const elementalGauntlet = /^(Scalding|Corroding|Freezing|Shocking) ((?:Bladed |Clawed |Spiked )?Gauntlet)$/.exec(name)
   return SUPPLEMENTAL_WEAPONS.find(entry => entry.name === name && (isAutomaticUnarmed(name) || name === HAFT_STRIKER_WEAPON.name))
     ?? byName(entries, 'weapon', name) ?? namedWeapons.find(entry => entry.name === resolvedName)
+    ?? (elementalGauntlet ? namedWeapons.find(entry => entry.data.named_weapon_source === `${elementalGauntlet[1]} Gauntlet`
+      && entry.data.named_weapon_base === elementalGauntlet[2] && !entry.data.named_weapon_resolver_only) : undefined)
     ?? namedWeapons.find(entry => entry.name === legacyNamedName)
     ?? namedWeapons.find(entry => entry.data.named_weapon_source === resolvedName && !entry.data.named_weapon_resolver_only)
     ?? SUPPLEMENTAL_WEAPONS.find(entry => entry.name === name)
