@@ -71,6 +71,7 @@ const ACTIONS: Record<string, { name: string; actions: string }[]> = {
   Briar: [{ name: 'Oaken Resilience', actions: 'Single Action' }, { name: 'Wither plant', actions: 'Reaction' },
     { name: 'Save partner', actions: 'Reaction' }, { name: 'Strike Nyrissa', actions: 'Reaction' }],
   'Coldstar Pistols': [{ name: 'Switch form and Feint', actions: 'Single Action' }, { name: 'Twin shots', actions: 'Single Action' }],
+  'Blade of the Black Sovereign': [{ name: 'Electric Arc', actions: 'Two Actions' }],
   'Stoneraiser Javelin': [{ name: 'Raise Stalagmites', actions: 'Single Action' }],
   "South Wind's Scorch Song": [{ name: 'Warming Zephyr', actions: 'Free Action' }],
   Gearblade: [{ name: 'Grinding Disarm', actions: 'Reaction' }],

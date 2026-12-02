@@ -1317,12 +1317,12 @@ it('implements Blade of the Black Sovereign as a Greatsword or Bastard Sword wit
   const entries = [sword('Greatsword'), sword('Bastard Sword'), item]
   const variants = gearPickerEntries(entries, 'weapon').filter(candidate => candidate.data.named_weapon_source === item.name)
   expect(variants.map(variant => specificMagicItemName(variant)).sort()).toEqual([
-    'Blade of the Black Sovereign Bastard Sword', 'Blade of the Black Sovereign Greatsword',
+    'Bastard Sword of the Black Sovereign', 'Greatsword of the Black Sovereign',
   ])
   for (const [saved, display] of [
-    ['Blade of the Black Sovereign', 'Blade of the Black Sovereign Greatsword'],
-    ['Blade of the Black Sovereign (Greatsword)', 'Blade of the Black Sovereign Greatsword'],
-    ['Blade of the Black Sovereign (Bastard Sword)', 'Blade of the Black Sovereign Bastard Sword'],
+    ['Blade of the Black Sovereign', 'Greatsword of the Black Sovereign'],
+    ['Blade of the Black Sovereign (Greatsword)', 'Greatsword of the Black Sovereign'],
+    ['Blade of the Black Sovereign (Bastard Sword)', 'Bastard Sword of the Black Sovereign'],
   ]) {
     for (const displayOnly of [false, true]) {
       const markup = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [owned(saved)] }} entries={entries}

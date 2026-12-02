@@ -47,8 +47,9 @@ it('tracks each Stoneraiser Javelin activation separately and rolls its damage',
     expect(latest.weapons?.find(weapon => weapon.id === 'second')?.thrownSpent).toEqual([0])
     expect(container.querySelector('[aria-label="1 of 2 Stoneraiser Javelin available"]')).not.toBeNull()
     const roll = container.querySelector<HTMLButtonElement>('[aria-label="Roll Stoneraiser Javelin stalagmites: Damage"]')!
+    expect(roll.textContent).toBe('4d4 Piercing')
     await act(async () => roll.click())
-    expect(container.textContent).toContain('12 piercing')
+    expect(roll.textContent).toBe(' 12 Piercing')
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Restore Stoneraiser Javelin use 1"]')!.click())
     expect(container.querySelectorAll('[aria-label^="Spend Stoneraiser Javelin use"]')).toHaveLength(2)
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Add one Stoneraiser Javelin to stack"]')!.click())
@@ -61,6 +62,62 @@ it('tracks each Stoneraiser Javelin activation separately and rolls its damage',
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Remove one Stoneraiser Javelin from stack"]')!.click())
     expect(latest.weapons?.[0].stoneraiserSpent).toEqual([])
     expect(container.querySelector('[aria-label="1 of 1 uses remaining"]')).not.toBeNull()
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('rolls Clear Cutter activations and the sovereign sword Electric Arc', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0.5)
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
+  const entries = mapAonHits(hits.filter(hit => ['equipment-3598', 'weapon-382', 'equipment-775', 'weapon-379']
+    .includes(String(hit._id))), 'pf2e')
+  const initial: Character = { id: 'c', systems: ['pf2e'], name: 'Test', level: 15,
+    abilities: { str: 14, dex: 16, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    weapons: [{ id: 'axe', name: "Clear Cutter's Hatchet", potency: 0, striking: 0, runes: [], stowed: true, quantity: 2 },
+      { id: 'sword', name: 'Blade of the Black Sovereign', potency: 0, striking: 0, runes: [], stowed: true }] }
+  let latest = initial
+  function Harness() {
+    const [c, setCharacter] = useState(initial)
+    latest = c
+    return <WeaponList c={c} entries={entries} save={patch => setCharacter(current => ({ ...current, ...patch }))} />
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<Harness />))
+    expect(container.textContent).toContain('Greatsword of the Black Sovereign')
+    expect(container.textContent).not.toContain('Activation 1')
+    const tracker = container.querySelector('[aria-label="2 of 2 Mow Down uses remaining"]')
+    expect(tracker).not.toBeNull()
+    const details = tracker!.closest('details')!
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Spend Mow Down use 2"]')!.click())
+    expect(details.open).toBe(false)
+    expect(latest.weapons?.find(weapon => weapon.id === 'axe')?.mowDownSpent).toEqual([1])
+    expect(container.querySelector('[aria-label="1 of 2 Mow Down uses remaining"]')).not.toBeNull()
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Restore Mow Down use 2"]')!.click())
+    expect(container.querySelector('[aria-label="2 of 2 Mow Down uses remaining"]')).not.toBeNull()
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Spend Mow Down use 2"]')!.click())
+    for (const [name, formula, result] of [
+      ['Mow Down', '5d6 Slashing', ' 20 Slashing'],
+      ['Slash and Burn', '1d10 Persistent fire', ' 6 Persistent fire'],
+      ['Electric Arc', '9d4 Electricity', ' 27 Electricity'],
+    ]) {
+      const roll = container.querySelector<HTMLButtonElement>(`[aria-label="Roll ${name}: Damage"]`)!
+      expect(roll.textContent).toBe(formula)
+      await act(async () => roll.click())
+      expect(roll.textContent).toBe(result)
+    }
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Remove one Clear Cutter\'s Hatchet from stack"]')!.click())
+    expect(latest.weapons?.find(weapon => weapon.id === 'axe')?.mowDownSpent).toEqual([])
+    expect(container.querySelector('[aria-label="1 of 1 Mow Down uses remaining"]')).not.toBeNull()
   } finally {
     await act(async () => root.unmount())
     container.remove()

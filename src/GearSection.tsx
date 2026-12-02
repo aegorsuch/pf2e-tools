@@ -10,7 +10,7 @@ import { confirmRemoval } from './confirmRemoval'
 import { isAncestralEmbrace, isBastionNamedArmor, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isIncendiaryArmor, isLibraryRobes, isMountainArmor, isScaleOfIgroonShield, scaledNamedArmorDescription, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS } from './namedArmor'
 import { SourceNote } from './Info'
 import { EntryDescription } from './EntryDescription'
-import { damageGroupingType, DamageRoll, MultipleDamageRoll } from './SpellDamage'
+import { damageGroupingType, DamageRoll, MultipleDamageRoll, spellDamage } from './SpellDamage'
 import { ABILITY_LABEL, APEX_AUGMENTATIONS, MOBILITY_ENHANCER_SPEEDS, activeApexAugmentation, armorBulk, armorStrengthMet, installedApexAugmentations } from './builder'
 import { barbarianInstinct, canUseEmptyQuiver, canUseStabbingShot, classHandwrapKind, giantRageEnlargesWeapon, isGiantWeapon, weaponStackQuantity } from './builder'
 import { addBombEquipment, gradedItemBase, isLowestGrade } from './gradedItems'
@@ -2033,7 +2033,20 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                           : [...(weapon.stoneraiserSpent ?? []), index] })} />
                   })}
                 </span>
-              </span> : <>{ability.name} <ActionIcon actions={ability.actions} /></>}
+              </span> : namedSource === "Clear Cutter's Hatchet" && ability.name === 'Mow Down'
+                ? <span className="named-weapon-activation-heading">{ability.name} <ActionIcon actions={ability.actions} />
+                  <span className="focus-tracker" role="group"
+                    aria-label={`${slots.filter(({ weapon, index }) => !weapon.mowDownSpent?.includes(index)).length} of ${quantity} Mow Down uses remaining`}
+                    onClick={event => event.stopPropagation()}>
+                    {slots.map(({ weapon, index }, position) => {
+                      const spent = weapon.mowDownSpent?.includes(index) ?? false
+                      return <button key={`${weapon.id}:${index}`} type="button" className="focus-point" aria-pressed={!spent}
+                        aria-label={`${spent ? 'Restore' : 'Spend'} Mow Down use ${position + 1}`}
+                        onClick={() => update(weapon.id, { mowDownSpent: spent
+                          ? (weapon.mowDownSpent ?? []).filter(value => value !== index) : [...(weapon.mowDownSpent ?? []), index] })} />
+                    })}
+                  </span>
+                </span> : <>{ability.name} <ActionIcon actions={ability.actions} /></>}
               {namedSource === "Hunter's Dawn" && ability.name === 'Activation 1' && dawnDamage
                 && <span onClick={event => event.stopPropagation()}><MultipleDamageRoll name="Hunter's Dawn javelin"
                   actions={ability.actions ?? 'Single Action'} damages={[
@@ -2043,9 +2056,17 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 && <span onClick={event => event.stopPropagation()}><DamageRoll name="Hunter's Dawn fire" actions={ability.actions ?? 'Single Action'}
                   toggleResult damage={{ label: 'Fire', dice: 6, sides: 6, type: 'fire' }} /></span>}
               {namedSource === 'Stoneraiser Javelin' && ability.name === 'Raise Stalagmites' && <span onClick={event => event.stopPropagation()}>
-                <DamageRoll name="Stoneraiser Javelin stalagmites" toggleResult
+                <DamageRoll name="Stoneraiser Javelin stalagmites" toggleResult resultOnButton omitDamageLabel
                   damage={{ label: 'Damage', dice: 4, sides: 4, type: 'piercing' }} />
               </span>}
+              {namedSource === "Clear Cutter's Hatchet" && ['Mow Down', 'Slash and Burn'].includes(ability.name)
+                && <span onClick={event => event.stopPropagation()}><DamageRoll name={ability.name} toggleResult resultOnButton omitDamageLabel
+                  damage={ability.name === 'Mow Down'
+                    ? { label: 'Damage', dice: 5, sides: 6, type: 'slashing' }
+                    : { label: 'Damage', dice: 1, sides: 10, type: 'persistent fire' }} /></span>}
+              {namedSource === 'Blade of the Black Sovereign' && ability.name === 'Electric Arc'
+                && <span onClick={event => event.stopPropagation()}><DamageRoll name="Electric Arc" toggleResult resultOnButton omitDamageLabel
+                  damage={spellDamage('Electric Arc', 8)[0]} /></span>}
               {namedSource === 'Calamity' && ability.name === 'Shatter Legions' && <span onClick={event => event.stopPropagation()}>
                 <DamageRoll name="Calamity Shatter Legions" actions="Two Actions" toggleResult
                   damage={{ label: 'Piercing', dice: 4, sides: 12, type: 'piercing' }} />
@@ -2148,7 +2169,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                   const count = weaponStackQuantity(last)
                   if (count > 1) update(last.id, { quantity: count - 1,
                     thrownSpent: (last.thrownSpent ?? []).filter(index => index < count - 1),
-                    stoneraiserSpent: (last.stoneraiserSpent ?? []).filter(index => index < count - 1) })
+                    stoneraiserSpent: (last.stoneraiserSpent ?? []).filter(index => index < count - 1),
+                    ...(last.mowDownSpent ? { mowDownSpent: last.mowDownSpent.filter(index => index < count - 1) } : {}) })
                   else saveWeapons(weapons.filter(weapon => weapon.id !== last.id),
                     { ...(c.mechanicEnduringMod?.kind === 'weapon' && c.mechanicEnduringMod.item === last.id ? setEnduringMod(c) : {}),
                       ...clearItemGlitching(c, 'weapon', last.id) })
