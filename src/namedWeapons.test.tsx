@@ -490,6 +490,7 @@ it.each([
   expect(weaponAttack(c, entries, owned(name))).toMatchObject({ damage: '2d8+1 piercing', range })
   expect(effectiveWeapon(c, entries, owned(name))).toMatchObject({ potency, striking: 1, runes: [...runes] })
   if (name === 'Mammoth Bow') {
+    expect(specificMagicItemName(choices[0])).toBe('Mammoth Composite Longbow')
     const attack = weaponAttack(c, entries, owned(name))
     expect(attack.traits).toContain('Volley 50 ft.')
     expect(attack.traits).not.toContain('Volley 30 ft.')
@@ -497,7 +498,7 @@ it.each([
     const character = { ...c, weapons: [owned(name)] }
     for (const displayOnly of [false, true]) {
       const markup = renderToStaticMarkup(<WeaponList c={character} entries={entries} save={() => {}} displayOnly={displayOnly} />)
-      expect(markup).toContain('Mammoth Bow Composite Longbow (Large)')
+      expect(markup).toContain('Mammoth Composite Longbow (Large)')
       expect(markup).toContain('1d6 Force')
     }
     const previous = getSettings().mammothBowRunes

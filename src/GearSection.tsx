@@ -1558,6 +1558,29 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
     && (!weapon.attachedTo || !!shieldAttachmentSource(c, weapon) || weaponEquipped(c, entries, weapon)))
     .sort((x, y) => equipmentDisplayName(x.name === SPARK_FIST.name ? FIST.name : x.name)
       .localeCompare(equipmentDisplayName(y.name === SPARK_FIST.name ? FIST.name : y.name)))
+  const grouped = new Map<string, OwnedWeapon[]>()
+  const displayed: OwnedWeapon[] = []
+  for (const weapon of sorted) {
+    const entry = weaponEntry(entries, weapon.name, weapon.id)
+    const eligible = entry?.data.named_weapon_source === 'Stoneraiser Javelin'
+      && !!c.weapons?.some(saved => saved.id === weapon.id) && !weapon.attachedTo && !weapon.cheekStored
+      && !isLockedWeapon(c, weapon.name, entries, weapon.id)
+    const key = eligible ? JSON.stringify(Object.entries(weapon)
+      .filter(([name]) => !['id', 'stowed', 'quantity', 'thrownSpent', 'stoneraiserUsed', 'stoneraiserSpent'].includes(name))
+      .sort(([a], [b]) => a.localeCompare(b))) : undefined
+    const group = key && grouped.get(key)
+    if (group && !(weaponEquipped(c, entries, weapon) && group.some(other => weaponEquipped(c, entries, other)))) {
+      if (weaponEquipped(c, entries, weapon)) {
+        const previous = group[0]
+        group.unshift(weapon)
+        displayed[displayed.indexOf(previous)] = weapon
+      } else group.push(weapon)
+    } else {
+      displayed.push(weapon)
+      if (key && !group) grouped.set(key, [weapon])
+    }
+  }
+  const memberByLeader = new Map([...grouped.values()].map(group => [group[0].id, group]))
   const displayNames = new Map<string, string>([['mechanic-turret-card', turretName(c)]])
   const handsUsed = equippedHands(c, entries)
   const unknownHands = weapons.some(weapon => !weapon.attachedTo && weapon.name !== HAFT_STRIKER_WEAPON.name
@@ -1574,7 +1597,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
       {showAddWeapon && <Search c={c} save={save} entries={entries} kind="weapon" label="Add Weapon"
         onPick={(e) => e.kind === 'item' ? save({ equipment: addBombEquipment(c, entries, e) })
           : saveWeapons([...savedWeapons, { id: newId(), name: e.name, potency: 0, striking: 0, runes: [], stowed: true }])} />}
-      {[...sorted.map((w) => {
+      {[...displayed.map((w) => {
         const a = weaponAttack(c, entries, w)
         const boostActive = !!c.boostedWeaponIds?.includes(w.id)
         const boost = c.systems.includes('sf2e') ? { active: boostActive, disabled: !boostActive && !weaponHeld(c, entries, w),
@@ -1694,21 +1717,22 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const plate = w.id === GAUNTLET.id ? gauntlet?.armor : undefined
         const builtIn = namedWeaponEnhancements(a.entry)
         const namedSource = String(a.entry?.data.named_weapon_source ?? '')
+        const members = memberByLeader.get(w.id) ?? [w]
         const stackable = !!c.weapons?.some(weapon => weapon.id === w.id) && !attachmentSource && !w.cheekStored
           && !isLockedWeapon(c, w.name, entries, w.id)
           && !!a.entry && weaponCategory(a.entry) !== 'Unarmed'
           && a.entry.traits.some(trait => /^thrown(?:\s|$)/i.test(trait.trim()))
-        const quantity = weaponStackQuantity(w)
-        const thrownSpent = (w.thrownSpent ?? []).filter(index => Number.isInteger(index) && index >= 0 && index < quantity)
-        const thrownPips = stackable && (quantity > 1 || thrownSpent.length > 0) && <span className="focus-tracker" role="group"
-          aria-label={`${quantity - new Set(thrownSpent).size} of ${quantity} ${displayName} available`}
+        const slots = members.flatMap(weapon => Array.from({ length: weaponStackQuantity(weapon) }, (_, index) => ({ weapon, index })))
+        const quantity = slots.length
+        const thrownPips = stackable && (quantity > 1 || slots.some(({ weapon, index }) => weapon.thrownSpent?.includes(index))) && <span className="focus-tracker" role="group"
+          aria-label={`${slots.filter(({ weapon, index }) => !weapon.thrownSpent?.includes(index)).length} of ${quantity} ${displayName} available`}
           onClick={event => event.stopPropagation()}>
-          {Array.from({ length: quantity }, (_, index) => {
-            const spent = thrownSpent.includes(index)
-            const label = `${spent ? 'Restore' : 'Spend'} ${displayName} ${index + 1}`
-            return <button key={index} type="button" className="focus-point" aria-label={label} title={label}
-              aria-pressed={!spent} onClick={() => update(w.id, { thrownSpent: spent
-                ? thrownSpent.filter(value => value !== index) : [...thrownSpent, index] })} />
+          {slots.map(({ weapon, index }, position) => {
+            const spent = weapon.thrownSpent?.includes(index) ?? false
+            const label = `${spent ? 'Restore' : 'Spend'} ${displayName} ${position + 1}`
+            return <button key={`${weapon.id}:${index}`} type="button" className="focus-point" aria-label={label} title={label}
+              aria-pressed={!spent} onClick={() => update(weapon.id, { thrownSpent: spent
+                ? (weapon.thrownSpent ?? []).filter(value => value !== index) : [...(weapon.thrownSpent ?? []), index] })} />
           })}
         </span>
         const automaticFundamentals = hasAutomaticWeaponFundamentals(c, entries, w)
@@ -1997,11 +2021,17 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           {abilities.filter(ability => ability.name !== 'Summary').map(ability => <details key={ability.name}>
             <summary>{namedSource === 'Stoneraiser Javelin' && ability.name === 'Raise Stalagmites'
               ? <span className="named-weapon-activation-heading">{ability.name} <ActionIcon actions={ability.actions} />
-                <span className="focus-tracker" role="group" aria-label={`${w.stoneraiserUsed ? 0 : 1} of 1 uses remaining`}
+                <span className="focus-tracker" role="group" aria-label={`${slots.filter(({ weapon, index }) =>
+                  !(index === 0 && weapon.stoneraiserUsed) && !weapon.stoneraiserSpent?.includes(index)).length} of ${quantity} uses remaining`}
                   onClick={event => event.stopPropagation()}>
-                  <button type="button" className="focus-point" aria-pressed={!w.stoneraiserUsed}
-                    aria-label={`${w.stoneraiserUsed ? 'Restore' : 'Spend'} Stoneraiser Javelin use 1`}
-                    onClick={() => update(w.id, { stoneraiserUsed: !w.stoneraiserUsed })} />
+                  {slots.map(({ weapon, index }, position) => {
+                    const spent = !!(index === 0 && weapon.stoneraiserUsed || weapon.stoneraiserSpent?.includes(index))
+                    return <button key={`${weapon.id}:${index}`} type="button" className="focus-point" aria-pressed={!spent}
+                      aria-label={`${spent ? 'Restore' : 'Spend'} Stoneraiser Javelin use ${position + 1}`}
+                      onClick={() => update(weapon.id, { stoneraiserUsed: index === 0 ? false : weapon.stoneraiserUsed,
+                        stoneraiserSpent: spent ? (weapon.stoneraiserSpent ?? []).filter(value => value !== index)
+                          : [...(weapon.stoneraiserSpent ?? []), index] })} />
+                  })}
                 </span>
               </span> : <>{ability.name} <ActionIcon actions={ability.actions} /></>}
               {namedSource === "Hunter's Dawn" && ability.name === 'Activation 1' && dawnDamage
@@ -2049,7 +2079,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             {ability.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
           </details>)}
         </>
-        const removeWeapon = !attachmentSource && !additionalWeapons.some(extraWeapon => extraWeapon.id === w.id)
+        const removeWeapon = members.length === 1 && !attachmentSource && !additionalWeapons.some(extraWeapon => extraWeapon.id === w.id)
           && !isLockedWeapon(c, w.name, entries, w.id) && <button type="button" className="spell-remove"
             aria-label={`Remove ${displayName}`} title="Remove"
             onClick={() => confirmRemoval(`weapon "${displayName}"`, () => saveWeapons(weapons.filter(x => x.id !== w.id),
@@ -2113,11 +2143,19 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             <div className="row">{equipControls}</div>
             {stackable && <div className="row" role="group" aria-label={`${displayName} quantity`}>
               <button type="button" aria-label={`Remove one ${displayName} from stack`} disabled={quantity <= 1}
-                onClick={() => confirmRemoval(`one ${displayName}`, () => update(w.id, { quantity: quantity - 1,
-                  thrownSpent: thrownSpent.filter(index => index < quantity - 1) }))}>−</button>
+                onClick={() => confirmRemoval(`one ${displayName}`, () => {
+                  const last = members[members.length - 1]
+                  const count = weaponStackQuantity(last)
+                  if (count > 1) update(last.id, { quantity: count - 1,
+                    thrownSpent: (last.thrownSpent ?? []).filter(index => index < count - 1),
+                    stoneraiserSpent: (last.stoneraiserSpent ?? []).filter(index => index < count - 1) })
+                  else saveWeapons(weapons.filter(weapon => weapon.id !== last.id),
+                    { ...(c.mechanicEnduringMod?.kind === 'weapon' && c.mechanicEnduringMod.item === last.id ? setEnduringMod(c) : {}),
+                      ...clearItemGlitching(c, 'weapon', last.id) })
+                })}>−</button>
               <span>{quantity}</span>
               <button type="button" aria-label={`Add one ${displayName} to stack`} disabled={quantity >= 1000}
-                onClick={() => update(w.id, { quantity: quantity + 1 })}>+</button>
+                onClick={() => update(w.id, { quantity: weaponStackQuantity(w) + 1 })}>+</button>
             </div>}
             {!attachmentSource && (canAttachWeapon(entries, w) || w.attachedWeapon) && <label>Attached weapon{' '}
               <select aria-label={`Attached weapon: ${displayName}`} value={w.attachedWeapon ?? ''}

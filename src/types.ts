@@ -93,6 +93,7 @@ export interface OwnedWeapon {
   briarSharpness?: number
   briarOakenResilienceActive?: boolean
   stoneraiserUsed?: boolean
+  stoneraiserSpent?: number[]
   warmingZephyrActive?: boolean
   thunderDanceActive?: boolean
   skyriderFlightActive?: boolean

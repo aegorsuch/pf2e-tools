@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import snapshot from '../public/data/aon-pf2e.json?raw'
 import { mapAonHits } from './aon'
@@ -15,9 +16,11 @@ it('tracks each Stoneraiser Javelin activation separately and rolls its damage',
   const initial: Character = { id: 'c', systems: ['pf2e'], name: 'Test', level: 11,
     abilities: { str: 14, dex: 16, con: 10, int: 10, wis: 10, cha: 10 },
     feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
-    weapons: ['first', 'second'].map(id => ({ id, name: 'Stoneraiser Javelin', potency: 0, striking: 0, runes: [] })) }
+    weapons: ['first', 'second'].map(id => ({ id, name: 'Stoneraiser Javelin', potency: 0, striking: 0, runes: [], stowed: true })) }
+  let latest = initial
   function Harness() {
     const [c, setCharacter] = useState(initial)
+    latest = c
     return <WeaponList c={c} entries={entries} save={patch => setCharacter(current => ({ ...current, ...patch }))} />
   }
   const container = document.createElement('div')
@@ -25,8 +28,10 @@ it('tracks each Stoneraiser Javelin activation separately and rolls its damage',
   const root = createRoot(container)
   try {
     await act(async () => root.render(<Harness />))
-    const uses = container.querySelectorAll<HTMLButtonElement>('[aria-label="Spend Stoneraiser Javelin use 1"]')
+    const uses = container.querySelectorAll<HTMLButtonElement>('[aria-label^="Spend Stoneraiser Javelin use"]')
     expect(uses).toHaveLength(2)
+    expect(container.querySelectorAll('details.gear-card[aria-label="Stoneraiser Javelin"]')).toHaveLength(1)
+    expect(container.querySelector('[aria-label="2 of 2 Stoneraiser Javelin available"]')).not.toBeNull()
     const heading = uses[0].closest('.named-weapon-activation-heading')!
     const details = uses[0].closest('details')!
     expect(heading.textContent).toContain('Raise Stalagmites')
@@ -35,16 +40,47 @@ it('tracks each Stoneraiser Javelin activation separately and rolls its damage',
     await act(async () => uses[0].click())
     expect(details.open).toBe(false)
     expect(container.querySelectorAll('[aria-label="Restore Stoneraiser Javelin use 1"]')).toHaveLength(1)
-    expect(container.querySelectorAll('[aria-label="Spend Stoneraiser Javelin use 1"]')).toHaveLength(1)
+    expect(container.querySelectorAll('[aria-label="Spend Stoneraiser Javelin use 2"]')).toHaveLength(1)
+    expect(latest.weapons?.find(weapon => weapon.id === 'first')?.stoneraiserSpent).toEqual([0])
+    expect(latest.weapons?.find(weapon => weapon.id === 'second')?.stoneraiserSpent).toBeUndefined()
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Spend Stoneraiser Javelin 2"]')!.click())
+    expect(latest.weapons?.find(weapon => weapon.id === 'second')?.thrownSpent).toEqual([0])
+    expect(container.querySelector('[aria-label="1 of 2 Stoneraiser Javelin available"]')).not.toBeNull()
     const roll = container.querySelector<HTMLButtonElement>('[aria-label="Roll Stoneraiser Javelin stalagmites: Damage"]')!
     await act(async () => roll.click())
     expect(container.textContent).toContain('12 piercing')
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Restore Stoneraiser Javelin use 1"]')!.click())
-    expect(container.querySelectorAll('[aria-label="Spend Stoneraiser Javelin use 1"]')).toHaveLength(2)
+    expect(container.querySelectorAll('[aria-label^="Spend Stoneraiser Javelin use"]')).toHaveLength(2)
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Add one Stoneraiser Javelin to stack"]')!.click())
+    expect(container.querySelector('[aria-label="3 of 3 uses remaining"]')).not.toBeNull()
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Spend Stoneraiser Javelin use 2"]')!.click())
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Remove one Stoneraiser Javelin from stack"]')!.click())
+    expect(latest.weapons?.filter(weapon => weapon.name === 'Stoneraiser Javelin').map(weapon => weapon.id)).toEqual(['first'])
+    expect(container.querySelector('[aria-label="1 of 2 uses remaining"]')).not.toBeNull()
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Remove one Stoneraiser Javelin from stack"]')!.click())
+    expect(latest.weapons?.[0].stoneraiserSpent).toEqual([])
+    expect(container.querySelector('[aria-label="1 of 1 uses remaining"]')).not.toBeNull()
   } finally {
     await act(async () => root.unmount())
     container.remove()
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
   }
+})
+
+it('preserves legacy spent uses and separates differently enhanced javelins', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
+  const entries = mapAonHits(hits.filter(hit => ['equipment-648', 'weapon-429'].includes(String(hit._id))), 'pf2e')
+  const javelin = { name: 'Stoneraiser Javelin', potency: 0, striking: 0, runes: [], stowed: true }
+  const c: Character = { id: 'c', systems: ['pf2e'], name: 'Test', level: 11,
+    abilities: { str: 14, dex: 16, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    weapons: [{ ...javelin, id: 'first', quantity: 2, stoneraiserUsed: true },
+      { ...javelin, id: 'second' }, { ...javelin, id: 'different', runes: ['Flaming'] }] }
+  const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} />)
+  expect(markup.match(/aria-label="Stoneraiser Javelin"/g)).toHaveLength(2)
+  expect(markup).toContain('aria-label="2 of 3 uses remaining"')
+  expect(markup).toContain('aria-label="Restore Stoneraiser Javelin use 1"')
+  expect(markup).toContain('aria-label="1 of 1 uses remaining"')
 })
