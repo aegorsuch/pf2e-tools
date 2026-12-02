@@ -11224,13 +11224,19 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   if (formAttack) entry = formAttack
   const animalFeature = animalFeatureWeapon(entries, w)
   if (entry && !formAttack && animalFeature && activeAnimalFeatures(c, entries).includes(animalFeature)) {
+    const finesseJaws = animalFeature === 'Jaws' && getSettings().animalFeatureFinesseJaws
     const spellAttack = animalFeature === 'Claws' ? ANIMAL_FEATURE_CLAWS : ANIMAL_FEATURE_JAWS
+    if (finesseJaws && w.id === ANIMAL_FEATURE_JAWS.id) {
+      entry = { ...entry, description: 'Animal Feature grants a finesse jaws unarmed attack dealing 1d6 piercing damage.',
+        data: { ...entry.data, damage: '1d6 piercing' } }
+    }
     const damage = String(entry.data.damage ?? '')
     const die = damageDie(damage)
-    const minimum = animalFeature === 'Claws' ? 6 : 8
+    const minimum = animalFeature === 'Claws' || finesseJaws ? 6 : 8
     const existingTraits = new Set(entry.traits.map(trait => trait.toLowerCase()))
     entry = { ...entry,
-      traits: [...entry.traits, ...spellAttack.traits.filter(trait => !existingTraits.has(trait.toLowerCase()))],
+      traits: [...entry.traits, ...[...spellAttack.traits, ...(finesseJaws ? ['Finesse'] : [])]
+        .filter(trait => !existingTraits.has(trait.toLowerCase()))],
       data: die && die.size < minimum
         ? { ...entry.data, damage: damage.replace(/^(\d+d)\d+/i, `$1${minimum}`) } : entry.data }
   }

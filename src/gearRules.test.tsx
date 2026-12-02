@@ -3223,7 +3223,7 @@ it('removes irrelevant active toggles while retaining their spell descriptions a
     expect(markup).not.toContain(`aria-label="${name.replaceAll("'", '&#x27;')} active"`)
     expect(markup).toContain(name.replaceAll("'", '&#x27;'))
   }
-  expect(markup).toContain('Critical failure: 4d4 persistent bleed')
+  expect(markup).toContain('4d4 Persistent Bleed')
 })
 
 it('locks eligible Living Weapons to Peachwood without losing dormant Orichalcum configuration', () => {

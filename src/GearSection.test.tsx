@@ -3597,8 +3597,8 @@ it('shows only compatible inherited runes on buff attacks and no removal control
   expect(markup).toContain('Persistent Bleed')
   expect(markup).not.toContain('aria-haspopup="dialog">Jaws</button>')
   const jawsMarkup = renderToStaticMarkup(<WeaponList c={{ ...c, animalFeature: 'Jaws' }} entries={[]} save={() => {}} />)
-  expect(jawsMarkup).toContain('aria-label="Roll Jaws attack"')
-  expect(withoutDamageRollMarkup(jawsMarkup)).toContain('Damage 2d8 Piercing')
+  expect(jawsMarkup).toContain('aria-label="Roll Teeth attack"')
+  expect(withoutDamageRollMarkup(jawsMarkup)).toContain('Damage 2d6 Piercing')
   expect(markup).not.toContain('Claws (Animal Feature)')
   expect(markup).not.toContain('Jaws (Animal Feature)')
   expect(markup).not.toContain('aria-label="Remove Claws"')
@@ -3609,10 +3609,70 @@ it('shows only compatible inherited runes on buff attacks and no removal control
   expect(markup).toContain(`title="Inherited from ${HANDWRAPS.name}"`)
 })
 
+it('uses finesse and d6 for Animal Feature jaws without changing other jaws or saved attacks', () => {
+  const previous = getSettings()
+  onTestFinished(() => updateSettings(previous))
+  updateSettings({ animalFeatureFinesseJaws: true })
+  const c: Character = { ...character([{ name: 'Advanced Warden', type: 'Class Feat', level: 4, choice: 'Animal Feature' }]),
+    abilities: { str: 10, dex: 18, con: 10, int: 10, wis: 10, cha: 10 },
+    activeSpells: ['Animal Feature'], animalFeature: 'Jaws', weapons: [] }
+  const jaws = ownedWeapons(c, []).find(weapon => weapon.name === 'Jaws (Animal Feature)')!
+  const attack = weaponAttack(c, [], jaws)
+  expect(attack.entry?.data.damage).toBe('1d6 piercing')
+  expect(attack.traits).toEqual(expect.arrayContaining(['Finesse', 'Unarmed']))
+  expect(attack.breakdown.parts).toContainEqual({ label: 'Dexterity', value: 4 })
+  expect(renderToStaticMarkup(<AnimalFeatureOptions c={c} entries={[]} save={() => {}} />))
+    .toContain('1d6 piercing; finesse, unarmed')
+  const strong = { ...IRUXI_FANGS, id: 'strong-jaws', name: 'Strong Jaws',
+    traits: ['Unarmed'], data: { ...IRUXI_FANGS.data, damage: '1d10 piercing' } }
+  const weak = { ...strong, id: 'weak-jaws', name: 'Weak Jaws', data: { ...strong.data, damage: '1d4 piercing' } }
+  const natural: OwnedWeapon = { id: strong.id, name: strong.name, potency: 0, striking: 0, runes: [] }
+  const weakNatural: OwnedWeapon = { ...natural, id: weak.id, name: weak.name }
+  expect(weaponAttack(c, [weak], weakNatural).entry?.data.damage).toBe('1d6 piercing')
+  expect(weaponAttack(c, [strong], natural).entry?.data.damage).toBe('1d10 piercing')
+  expect(weaponAttack(c, [strong], natural).traits).toContain('Finesse')
+  expect(weaponAttack({ ...c, activeSpells: [] }, [strong], natural).traits).not.toContain('Finesse')
+  expect(weaponAttack(c, [], { id: 'supplemental:untamed-jaws', name: 'Untamed Jaws', potency: 0, striking: 0, runes: [] })
+    .entry?.data.damage).toBe('1d8 piercing')
+  updateSettings({ animalFeatureFinesseJaws: false })
+  expect(weaponAttack(c, [], jaws).entry?.data.damage).toBe('1d8 piercing')
+  expect(weaponAttack(c, [], jaws).traits).not.toContain('Finesse')
+  expect(weaponAttack(c, [weak], weakNatural).entry?.data.damage).toBe('1d8 piercing')
+  expect(weaponAttack(c, [weak], weakNatural).traits).not.toContain('Finesse')
+  expect(renderToStaticMarkup(<AnimalFeatureOptions c={c} entries={[]} save={() => {}} />))
+    .toContain('1d8 piercing; unarmed')
+  expect(c.weapons).toEqual([])
+})
+
+it('adds Animal Feature finesse to mutated Living Weapon jaws without losing damage or versatility', () => {
+  const previous = getSettings()
+  onTestFinished(() => updateSettings(previous))
+  updateSettings({ animalFeatureFinesseJaws: true })
+  const jawsId = 'supplemental:fleshwarp-living-weapon-jaws'
+  const c: Character = { ...character([
+    { name: 'Living Weapon', type: 'Ancestry Feat', level: 1, choice: 'Jaws' },
+    { name: 'Mutate Weapon', type: 'Ancestry Feat', level: 5 },
+    { name: 'Advanced Warden', type: 'Class Feat', level: 4, choice: 'Animal Feature' },
+  ]), ancestry: 'Fleshwarp', level: 9, weapons: [], activeSpells: ['Animal Feature'], animalFeature: 'Jaws',
+  mutateWeapon: { [jawsId]: 'reach' } }
+  const weapons = ownedWeapons(c, [])
+  const jaws = weapons.find(weapon => weapon.id === jawsId)!
+  expect(weapons.filter(weapon => /jaws/i.test(weapon.name))).toHaveLength(1)
+  const markup = renderToStaticMarkup(<WeaponList c={c} entries={[]} save={() => {}} />)
+  expect(markup).toContain('aria-label="Roll Jaws attack"')
+  expect(markup).not.toContain('aria-label="Roll Teeth attack"')
+  expect(weaponAttack(c, [], jaws).damage).toMatch(/^\d+d8/)
+  expect(weaponAttack(c, [], jaws).traits).toEqual(expect.arrayContaining(['Finesse', 'Unarmed', 'Versatile S']))
+  const inactive = weaponAttack({ ...c, activeSpells: [] }, [], jaws)
+  expect(inactive.damage).toMatch(/^\d+d8/)
+  expect(inactive.traits).toContain('Versatile S')
+  expect(inactive.traits).not.toContain('Finesse')
+})
+
 it.each([
   ['Claws', IRUXI_CLAWS, '1d6 slashing'],
   ['Jaws', { ...IRUXI_FANGS, id: 'existing-jaws', name: 'Custom Jaws',
-    data: { ...IRUXI_FANGS.data, damage: '1d4 piercing' } }, '1d8 piercing'],
+    data: { ...IRUXI_FANGS.data, damage: '1d4 piercing' } }, '1d6 piercing'],
 ] as const)('upgrades existing %s without duplicate attacks or changing saved weapons', (feature, natural, expected) => {
   const owned: OwnedWeapon = { id: natural.id, name: natural.name, potency: 0, striking: 0, runes: [] }
   const c: Character = { ...character([{ name: 'Advanced Warden', type: 'Class Feat', level: 4, choice: 'Animal Feature' }]),

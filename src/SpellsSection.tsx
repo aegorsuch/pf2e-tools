@@ -429,7 +429,8 @@ export function AnimalFeatureOptions({ c, entries, save }: SectionProps) {
               animalFeatures,
               ...spellActiveChange(c, 'Animal Feature', animalFeatures.length > 0),
             })
-          }} /> {feature.name} <small>{feature.effect}{unavailable ? ` (requires rank ${feature.rank}; character level ${feature.rank * 2 - 1})` : ''}</small>
+          }} /> {feature.name} <small>{feature.name === 'Jaws' && getSettings().animalFeatureFinesseJaws
+            ? '1d6 piercing; finesse, unarmed' : feature.effect}{unavailable ? ` (requires rank ${feature.rank}; character level ${feature.rank * 2 - 1})` : ''}</small>
       </label>
     })}
   </fieldset>
