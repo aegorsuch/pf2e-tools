@@ -264,8 +264,8 @@ export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: Ow
     const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
     return { ...entry, data: { ...entry.data,
       named_weapon_potency: at >= 18 ? 3 : 2, named_weapon_striking: at >= 13 ? 2 : 1,
-      named_weapon_runes: [...new Set([...runes.filter(rune => runeBase(rune) !== 'Flaming' && runeBase(rune) !== element),
-        at >= 18 ? `${element} (Greater)` : element, 'Grappling', 'Grievous'])].join(';') } }
+      named_weapon_runes: [...new Set([...runes.filter(rune => !['Flaming', element, 'Grappling', 'Grievous'].includes(runeBase(rune))),
+        at >= 18 ? `${element} (Greater)` : element])].join(';') } }
   }
   if (source === 'Shadowpiercer') {
     const at = level ?? entry.level

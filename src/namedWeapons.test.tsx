@@ -1073,14 +1073,38 @@ it('scales Scalding Gauntlets potency, striking and Flaming with level and hides
   expect(entries.map(entry => entry.name).filter(name => name.startsWith('Freezing')).sort()).toEqual(['Freezing Gauntlet (Bladed Gauntlet)',
     'Freezing Gauntlet (Clawed Gauntlet)', 'Freezing Gauntlet (Gauntlet)', 'Freezing Gauntlet (Spiked Gauntlet)'])
   const shock = entries.find(entry => entry.name === 'Shocking Gauntlet (Clawed Gauntlet)')!
-  expect(withNamedWeaponState(shock, owned(shock.name), 18)?.data.named_weapon_runes).toBe('Shock (Greater);Grappling;Grievous')
+  expect(withNamedWeaponState(shock, owned(shock.name), 18)?.data.named_weapon_runes).toBe('Shock (Greater)')
   expect(specificMagicItemName(shock)).toBe('Shocking Clawed Gauntlet')
   expect(entries.find(entry => entry.name === 'Scalding Gauntlet (Gauntlet)')?.data.named_weapon_base).toBe('Gauntlet')
   const at = (level: number) => withNamedWeaponState(entries[1], owned('Scalding Gauntlet'), level)?.data
   expect(at(11)).toMatchObject({ named_weapon_potency: 2, named_weapon_striking: 1,
-    named_weapon_runes: 'Flaming;Grappling;Grievous', named_weapon_material: 'Orichalcum' })
-  expect(at(13)).toMatchObject({ named_weapon_striking: 2, named_weapon_runes: 'Flaming;Grappling;Grievous' })
-  expect(at(18)).toMatchObject({ named_weapon_potency: 3, named_weapon_runes: 'Flaming (Greater);Grappling;Grievous' })
+    named_weapon_runes: 'Flaming', named_weapon_material: 'Orichalcum' })
+  expect(at(13)).toMatchObject({ named_weapon_striking: 2, named_weapon_runes: 'Flaming' })
+  expect(at(18)).toMatchObject({ named_weapon_potency: 3, named_weapon_runes: 'Flaming (Greater)' })
+})
+
+it('inherits Grappling and Grievous on elemental clawed gauntlets from handwraps rather than building them in', () => {
+  const previous = getSettings()
+  onTestFinished(() => updateSettings(previous))
+  const claw: ContentEntry = { ...bow('Clawed Gauntlet', false, false), traits: ['Agile', 'Free-Hand'],
+    data: { weapon_type: 'Melee', weapon_category: 'Martial', hands: 1, damage: '1d4 slashing' } }
+  const spiked: ContentEntry = { ...claw, name: 'Spiked Gauntlet', id: 'spiked' }
+  const item: ContentEntry = { ...winter, id: 'scalding', name: 'Scalding Gauntlets',
+    description: 'Base Weapon Spiked Gauntlet. These are +2 striking spiked gauntlets.',
+    data: { item_subcategory: 'Specific Magic Weapons' } }
+  const entries = [claw, spiked, item, rune('Flaming'), rune('Grappling'), rune('Grievous')]
+  const gauntlet = owned('Scalding Gauntlet (Clawed Gauntlet)')
+  const char: Character = { ...c, level: 18, weapons: [gauntlet] }
+  updateSettings({ gauntletHandwrapRunes: true })
+  expect(effectiveWeapon(char, entries, gauntlet).runes).toEqual(['Flaming (Greater)', 'Grievous', 'Grappling', 'Shoving'])
+  const markup = renderToStaticMarkup(<WeaponList c={char} entries={entries} save={() => {}} />)
+  expect(markup).toContain('Inherited from Handwraps of Mighty Blows')
+  expect(markup).not.toContain('title="Built into Scalding Gauntlet"><button type="button" aria-haspopup="dialog">Grappling')
+  expect(markup).not.toContain('title="Built into Scalding Gauntlet"><button type="button" aria-haspopup="dialog">Grievous')
+  updateSettings({ gauntletHandwrapRunes: false })
+  expect(effectiveWeapon(char, entries, gauntlet).runes).toEqual(['Flaming (Greater)'])
+  expect(effectiveWeapon(char, entries, { ...gauntlet, runes: ['Grappling', 'Grievous'] }).runes)
+    .toEqual(['Flaming (Greater)', 'Grappling', 'Grievous'])
 })
 
 it('labels Scalding Gauntlet variants without repeating the base', () => {

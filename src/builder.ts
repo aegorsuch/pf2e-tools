@@ -10694,6 +10694,9 @@ export function installedWeaponUpgrades(c: Character, entries: ContentEntry[], w
   return mergeWeaponUpgrades(installed, [...automaticWeaponUpgrades(c, entries, weapon), ...inherited])
 }
 
+const isBloodrager = (c: Character) => c.className === 'Barbarian'
+  && (selectedClassArchetype(c)?.name === 'Bloodrager' || activeFeatsNamed(c, 'Bloodrager Dedication').length > 0)
+
 export function scaleOfIgroonWeaponRunes(c: Character, shield?: OwnedShield, weapon?: OwnedWeapon) {
   if (!shield || !isScaleOfIgroonShield(shield.name) || !weapon || weapon.name === SHIELD_BASH.name) return []
   if (scaleOfIgroonName(shield.name) === SCALE_OF_IGROON_KLAR) return [
@@ -10775,19 +10778,28 @@ export function automaticAxeRunes(c: Character, weapon: OwnedWeapon) {
   if (!automaticAxeScaling(c, weapon)) return []
   const potency = Math.max(weapon.potency, automaticWeaponFundamentals(c.level).potency)
   const material = c.level >= 18 ? 'Orichalcum' : weapon.material
-  return [...(c.level >= 9 ? ['Grievous'] : []), ...(c.level >= 10 ? ['Serrating'] : [])]
+  return [...(c.level >= 9 ? ['Grievous'] : []), ...(c.level >= 10 ? ['Serrating'] : []),
+    ...(/^orc necksplitter$/i.test(weapon.name) && c.level >= 7 && !isBloodrager(c) ? ['Wounding'] : [])]
     .slice(0, maxPropertyRunes(potency, material))
+}
+
+export function shieldSpikesWoundingRunes(c: Character, weapon: OwnedWeapon, shield?: OwnedShield) {
+  if (!c.systems.includes('pf2e') || !getSettings().shieldSpikesWounding || c.level < 7
+    || !/^shield spikes$/i.test(weapon.name) || isBloodrager(c)) return []
+  const reserved = scaleOfIgroonWeaponRunes(c, shield, weapon)
+  if (reserved.some(rune => runeBaseName(rune) === 'Wounding')) return []
+  const material = shield ? isScaleOfIgroonShield(shield.name) ? 'Orichalcum' : shield.material?.name : weapon.material
+  const potency = Math.max(weapon.potency, automaticWeaponFundamentals(c.level).potency)
+  return maxPropertyRunes(potency, material) > reserved.length ? ['Wounding'] : []
 }
 
 export function orcKnuckleDaggerRunes(c: Character, weapon: OwnedWeapon) {
   if (!c.systems.includes('pf2e') || !getSettings().orcKnuckleDagger
     || !/^orc knuckle dagger$/i.test(weapon.name)) return []
   const potency = Math.max(weapon.potency, automaticWeaponFundamentals(c.level).potency)
-  const bloodrager = c.className === 'Barbarian' && (selectedClassArchetype(c)?.name === 'Bloodrager'
-    || activeFeatsNamed(c, 'Bloodrager Dedication').length > 0)
   const capacity = maxPropertyRunes(potency, c.level >= 18 ? 'Orichalcum' : weapon.material)
   return [...(c.level >= 9 ? ['Grievous'] : []),
-    ...(c.level >= 7 && capacity >= 2 && !bloodrager ? ['Wounding'] : [])].slice(0, capacity)
+    ...(c.level >= 7 && capacity >= 2 && !isBloodrager(c) ? ['Wounding'] : [])].slice(0, capacity)
 }
 
 const weaponGradeCache = new WeakMap<ContentEntry[], Map<string, ContentEntry[]>>()
@@ -10841,7 +10853,7 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
       : shieldAllowsUpgrades(shield) ? shield.material?.name : undefined
     if (weapon.name === SHIELD_BASH.name) return { ...weapon, material, potency: 0, striking: 0, runes: [] }
     const automatic = automaticWeaponFundamentals(c.level)
-    const granted = scaleOfIgroonWeaponRunes(c, shield, weapon)
+    const granted = [...scaleOfIgroonWeaponRunes(c, shield, weapon), ...shieldSpikesWoundingRunes(c, weapon, shield)]
     const runes = [...weapon.runes.filter(rune => !granted.some(grant => runeBaseName(grant) === runeBaseName(rune))),
       ...granted.map(rune => rune === 'Impactful' && weapon.runes.some(saved => runeName(saved) === 'Impactful (Greater)')
         ? 'Impactful (Greater)' : rune)]
@@ -10929,6 +10941,10 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
     const granted = automaticAxeRunes(c, weapon)
     const saved = weapon.runes.filter(rune => !granted.some(item => runeBaseName(item) === runeBaseName(rune)))
     weapon = { ...weapon, material: c.level >= 18 ? 'Orichalcum' : weapon.material, runes: [...granted, ...saved] }
+  }
+  const spikesRunes = shieldSpikesWoundingRunes(c, weapon)
+  if (spikesRunes.length) {
+    weapon = { ...weapon, runes: [...spikesRunes, ...weapon.runes.filter(rune => runeBaseName(rune) !== 'Wounding')] }
   }
   if (c.systems.includes('pf2e') && getSettings().orcKnuckleDagger && /^orc knuckle dagger$/i.test(weapon.name)) {
     const granted = orcKnuckleDaggerRunes(c, weapon)

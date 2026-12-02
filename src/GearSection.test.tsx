@@ -57,7 +57,7 @@ it.each([
   let c: Character = { ...character([]), shield }
   const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
   const control = (displayOnly: boolean) => findElement(WeaponList({ c, entries, save, displayOnly }),
-    element => String(element.props['aria-label'] ?? '').startsWith(`Equipped ${weaponName} (Attached to `))!
+    element => element.props['aria-label'] === `Equipped ${weaponName}`)!
   expect(renderToStaticMarkup(<SkillsSection c={c} entries={entries} save={save} part="defense" />)).toContain('Hardness')
   expect(control(false).props.checked).toBe(true)
   ;(control(false).props.onChange as (event: { target: { checked: boolean } }) => void)({ target: { checked: false } })
@@ -70,7 +70,7 @@ it.each([
     weapons: [{ ...c.weapons![0], handsHeld: 2 }] }
   const twoHanded = { ...weapon, data: { hands: 2, damage: '1d8 bludgeoning' } }
   const disabled = findElement(WeaponList({ c, entries: [twoHanded, attached, shieldEntry], save }),
-    element => String(element.props['aria-label'] ?? '').startsWith(`Equipped ${weaponName} (Attached to `))!
+    element => element.props['aria-label'] === `Equipped ${weaponName}`)!
   expect(disabled.props.disabled).toBe(true)
 })
 
@@ -649,22 +649,24 @@ it('scales Orc Necksplitter material and locked property runes', () => {
   const axe: ContentEntry = { ...weapon, name: 'Orc Necksplitter', data: { ...weapon.data, weapon_group: 'Axe' } }
   const owned: OwnedWeapon = { id: 'axe', name: axe.name, potency: 0, striking: 0, runes: ['Flaming'] }
   const c: Character = { ...character([]), weapons: [owned] }
-  const runes = ['Grievous', 'Serrating', 'Flaming'].map((name, i): ContentEntry =>
-    ({ ...shifting, id: name, name, level: [9, 10, 8][i] }))
+  const runes = ['Grievous', 'Serrating', 'Flaming', 'Wounding'].map((name, i): ContentEntry =>
+    ({ ...shifting, id: name, name, level: [9, 10, 8, 7][i] }))
   const entries = [axe, ...runes]
-  expect(effectiveWeapon({ ...c, level: 8 }, entries, owned).runes).toEqual(['Flaming'])
+  expect(effectiveWeapon({ ...c, level: 8 }, entries, owned).runes).toEqual(['Wounding', 'Flaming'])
   expect(effectiveWeapon({ ...c, level: 9 }, entries, owned).runes[0]).toBe('Grievous')
   expect(effectiveWeapon({ ...c, level: 10 }, entries, owned).runes.slice(0, 2)).toEqual(['Grievous', 'Serrating'])
   expect(effectiveWeapon({ ...c, level: 17 }, entries, owned).material).toBeUndefined()
   expect(effectiveWeapon({ ...c, level: 18 }, entries, owned)).toMatchObject({
-    material: 'Orichalcum', runes: ['Grievous', 'Serrating', 'Flaming'],
+    material: 'Orichalcum', runes: ['Grievous', 'Serrating', 'Wounding', 'Flaming'],
   })
   for (const displayOnly of [false, true]) {
     const markup = renderToStaticMarkup(<WeaponList c={{ ...c, level: 18 }} entries={entries} save={() => {}} displayOnly={displayOnly} />)
     expect(markup).toContain('>Grievous</button>')
     expect(markup).toContain('>Serrating</button>')
+    expect(markup).toContain('>Wounding</button>')
     expect(markup).not.toContain('aria-label="Remove Grievous rune"')
     expect(markup).not.toContain('aria-label="Remove Serrating rune"')
+    expect(markup).not.toContain('aria-label="Remove Wounding rune"')
     expect(markup).not.toContain('Weapon material')
     expect(markup).not.toContain('Remove Orichalcum material')
   }
@@ -672,6 +674,22 @@ it('scales Orc Necksplitter material and locked property runes', () => {
   updateSettings({ necksplitterScaling: false })
   expect(effectiveWeapon({ ...c, level: 18 }, entries, owned).runes).toEqual(['Flaming'])
   expect(effectiveWeapon({ ...c, level: 18 }, entries, owned).material).toBeUndefined()
+})
+
+it('omits automatic Necksplitter Wounding for Bloodragers without deleting saved runes', () => {
+  const previous = getSettings()
+  onTestFinished(() => updateSettings(previous))
+  updateSettings({ necksplitterScaling: true })
+  const axe: ContentEntry = { ...weapon, name: 'Orc Necksplitter', data: { ...weapon.data, weapon_group: 'Axe' } }
+  const owned: OwnedWeapon = { id: 'axe', name: axe.name, potency: 0, striking: 0, runes: [] }
+  const c: Character = { ...character([]), className: 'Barbarian', subclass: 'Bloodrager', level: 18 }
+  expect(effectiveWeapon({ ...c, level: 6 }, [axe], owned).runes).toEqual([])
+  expect(effectiveWeapon({ ...c, className: 'Fighter', subclass: undefined, level: 7 }, [axe], owned).runes).toEqual(['Wounding'])
+  expect(effectiveWeapon({ ...c, className: 'Fighter', subclass: undefined, level: 9 }, [axe], owned).runes).toEqual(['Grievous'])
+  expect(effectiveWeapon(c, [axe], owned).runes).toEqual(['Grievous', 'Serrating'])
+  expect(effectiveWeapon(c, [axe], { ...owned, runes: ['Wounding'] }).runes).toEqual(['Grievous', 'Serrating', 'Wounding'])
+  expect(effectiveWeapon({ ...c, subclass: 'Fury', feats: [{ name: 'Bloodrager Dedication', type: 'Archetype Feat', level: 2 }] }, [axe], owned).runes)
+    .toEqual(['Grievous', 'Serrating'])
 })
 
 it('scales Butchering Axe enhancements independently of Orc Necksplitter', () => {
@@ -1388,7 +1406,7 @@ it.each([false, true])('synchronizes shield attack Equip controls and shared shi
       attachedWeapon: { id: 'boss', name: 'Shield Boss', potency: 0, striking: 0, runes: [], attachedTo: 'steel' } } }
   const save = vi.fn((patch: Partial<Character>) => { c = { ...c, ...patch } })
   const control = () => findElement(WeaponList({ c, entries: [sword], save, displayOnly }),
-    element => element.props['aria-label'] === 'Equipped Shield Boss (Attached to Steel Shield)')
+    element => element.props['aria-label'] === 'Equipped Shield Boss')
   const toggle = (checked: boolean) => save(shieldEquipChange(c, c.shield!, checked))
   const attack = () => ownedWeapons(c, [sword]).find(weapon => weapon.id === 'boss')!
   expect(control()?.props.checked).toBe(false)
@@ -1409,7 +1427,7 @@ it.each([false, true])('synchronizes shield attack Equip controls and shared shi
   expect(equippedHands(c, [sword])).toBe(1)
   c = { ...c, shield: { ...c.shield!, attachedWeapon: undefined } }
   expect(findElement(WeaponList({ c, entries: [sword], save, displayOnly }),
-    element => element.props['aria-label'] === 'Equipped Shield Bash (Attached to Steel Shield)')?.props.checked).toBe(false)
+    element => element.props['aria-label'] === 'Equipped Shield Bash')?.props.checked).toBe(false)
   toggle(true)
   const bash = ownedWeapons(c, [sword]).find(weapon => weapon.id === 'shield-bash:steel')!
   expect(weaponEquipped(c, [sword], bash)).toBe(true)
@@ -2056,7 +2074,7 @@ it('links attached weapons to their firearm and persists selection without extra
   expect(equippedWeaponHands(c, entries)).toBe(2)
   expect(weaponEquipped(c, entries, attached)).toBe(true)
   expect(c.weapons?.some(w => w.attachedTo)).toBe(false)
-  const linked = findElement(offense(), e => e.props['aria-label'] === 'Equipped Bayonet (Attached to Arbalest)')
+  const linked = findElement(offense(), e => e.props['aria-label'] === 'Equipped Bayonet')
   expect(linked).toBeUndefined()
   const base = findElement(offense(), e => e.props['aria-label'] === 'Equipped Arbalest')!
   ;(base.props.onChange as (e: { target: { checked: boolean } }) => void)({ target: { checked: false } })
@@ -2464,7 +2482,7 @@ it('automates shield weapon enhancements without helper text and preserves edita
   expect(attachment().name).toBe('Shield Boss')
   expect(equippedWeaponHands(c, entries)).toBe(0)
   expect(weaponEquipped(c, entries, attachment())).toBe(true)
-  const card = findElement(WeaponList({ c, entries, save }), e => e.props['aria-label'] === 'Shield Boss (Attached to Steel Shield)')!
+  const card = findElement(WeaponList({ c, entries, save }), e => e.props['aria-label'] === 'Shield Boss')!
   const runes = findElement(card, e => Array.isArray(e.props.runes) && typeof e.props.onChange === 'function')!
   ;(runes.props.onChange as (value: string[]) => void)(['Flaming'])
   expect(c.shield?.attachedWeapon?.runes).toEqual(['Flaming'])
@@ -2489,6 +2507,54 @@ it('automates shield weapon enhancements without helper text and preserves edita
   select('')
   expect(attachment().name).toBe('Shield Bash')
   expect(c.shield?.attachedWeapon).toBeUndefined()
+})
+
+it('grants Shield Spikes Wounding while preserving saved runes and respecting Bloodrager and shield grants', () => {
+  const previous = getSettings()
+  onTestFinished(() => updateSettings(previous))
+  updateSettings({ shieldSpikesWounding: true })
+  const spikes: ContentEntry = { ...weapon, id: 'spikes', name: 'Shield Spikes', traits: ['Attached'],
+    data: { hands: 1, damage: '1d6 piercing', weapon_group: 'Shield' } }
+  const wounding: ContentEntry = { ...shifting, id: 'wounding', name: 'Wounding', level: 7 }
+  const entries = [spikes, wounding]
+  let c: Character = { ...character([]), level: 7, weapons: [],
+    shield: { id: 'shield', name: 'Steel Shield', hardness: 5, hp: 20, damage: 0, raised: false,
+      attachedWeapon: { id: 'spikes', name: spikes.name, potency: 0, striking: 0, runes: ['Wounding'] } } }
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  const attached = () => ownedWeapons(c, entries).find(w => w.id === 'spikes')!
+  const effective = () => effectiveWeapon(c, entries, attached())
+  expect(effective().runes).toEqual(['Wounding'])
+  expect(effectiveWeapon({ ...c, level: 6 }, entries, { ...attached(), runes: [] }).runes).toEqual([])
+  expect(renderToStaticMarkup(<WeaponList c={c} entries={entries} save={save} />)).toContain('Granted by Shield Spikes')
+  expect(renderToStaticMarkup(<WeaponList c={c} entries={entries} save={save} />)).not.toContain('Remove Wounding rune')
+  expect(renderToStaticMarkup(<WeaponList c={c} entries={entries} save={save} />)).not.toContain('Shield Spikes (Attached to')
+  expect(effectiveWeapon(c, entries, { ...attached(), name: 'Shield Boss', runes: [] }).runes).toEqual([])
+  expect(effectiveWeapon(c, entries, { ...attached(), attachedTo: undefined, runes: [] }).runes).toEqual(['Wounding'])
+  const card = findElement(WeaponList({ c, entries, save }), e => e.props['aria-label'] === 'Shield Spikes')!
+  const controls = findElement(card, e => Array.isArray(e.props.runes) && typeof e.props.onChange === 'function')!
+  ;(controls.props.onChange as (runes: string[]) => void)([])
+  expect(c.shield?.attachedWeapon?.runes).toEqual(['Wounding'])
+  c = { ...c, className: 'Barbarian', subclass: 'Bloodrager' }
+  expect(effective().runes).toEqual(['Wounding'])
+  c = { ...c, shield: { ...c.shield!, attachedWeapon: { ...c.shield!.attachedWeapon!, runes: [] } } }
+  expect(effective().runes).toEqual([])
+  c = { ...c, subclass: 'Fury', feats: [{ name: 'Bloodrager Dedication', type: 'Archetype Feat', level: 2 }] }
+  expect(effective().runes).toEqual([])
+  c = { ...c, level: 18, subclass: 'Bloodrager', feats: [],
+    shield: { ...c.shield!, name: 'Scale of Igroon (Klar)' } }
+  const klarBlade = ownedWeapons(c, entries).find(w => w.name === 'Klar Blade')!
+  expect(effectiveWeapon(c, entries, klarBlade).runes).toContain('Wounding')
+  c = { ...c, className: 'Fighter', subclass: undefined, level: 10, shield: { ...c.shield!, name: 'Scale of Igroon' } }
+  expect(effective().runes).toEqual(['Shoving', 'Grievous', 'Impactful'])
+  c = { ...c, level: 18 }
+  expect(effective().runes).toContain('Wounding')
+  c = { ...c, className: 'Barbarian', subclass: 'Bloodrager',
+    shield: { ...c.shield!, attachedWeapon: { ...c.shield!.attachedWeapon!, runes: ['Wounding'] } } }
+  expect(effective().runes).toContain('Wounding')
+  c = { ...c, className: 'Fighter', subclass: undefined,
+    shield: { ...c.shield!, attachedWeapon: { ...c.shield!.attachedWeapon!, runes: [] } } }
+  updateSettings({ shieldSpikesWounding: false })
+  expect(effective().runes).not.toContain('Wounding')
 })
 
 it.each(['Scale of Igroon', 'Scale of Igroon (Fortress Shield)'])('grants scaling runes to %s attachments without changing saved runes', shieldName => {
@@ -2518,9 +2584,7 @@ it.each(['Scale of Igroon', 'Scale of Igroon (Fortress Shield)'])('grants scalin
     runes: ['Greater Impactful', 'Shoving', 'Flaming'] } } }
   expect(effective().runes).toContain('Impactful (Greater)')
   expect(effective().runes.filter(rune => /Impactful/i.test(rune))).toHaveLength(1)
-  const card = findElement(WeaponList({ c, entries, save }), e => e.props['aria-label'] === `Shield Boss (Attached to ${shieldName} Shield)`)
-    ?? findElement(WeaponList({ c, entries, save }), e => typeof e.props['aria-label'] === 'string'
-      && e.props['aria-label'].startsWith('Shield Boss (Attached to'))
+  const card = findElement(WeaponList({ c, entries, save }), e => e.props['aria-label'] === 'Shield Boss')
   const controls = findElement(card, e => Array.isArray(e.props.runes) && typeof e.props.onChange === 'function')!
   ;(controls.props.onChange as (runes: string[]) => void)([])
   expect(c.shield!.attachedWeapon!.runes).toEqual(['Greater Impactful', 'Shoving'])
@@ -2542,7 +2606,8 @@ it('defaults to Shield Bash without extra hands or weapon enhancements', () => {
   expect(weaponAttack(c, [], bash).damage).toBe('1d4 bludgeoning')
   expect(effectiveWeapon(c, [], bash)).toMatchObject({ potency: 0, striking: 0, runes: [], material: c.shield?.material?.name })
   const gear = renderToStaticMarkup(<WeaponList c={c} entries={[]} save={() => {}} />)
-  expect(gear).toContain('Shield Bash (Attached to Steel Shield)')
+  expect(gear).toContain('Shield Bash')
+  expect(gear).not.toContain('Shield Bash (Attached to Steel Shield)')
   expect(gear).not.toContain('<label>Potency')
   expect(gear).not.toContain('Add rune')
   expect(renderToStaticMarkup(<ArmorList c={c} entries={[]} save={() => {}} part="shield" />))
@@ -2561,7 +2626,7 @@ it('keeps attachments on their own shields when switching to a generated hardwoo
   const spikes = weapons().find(w => w.id === 'spikes')!
   expect(weaponEquipped(c, [], boss)).toBe(false)
   expect(weaponEquipped(c, [], spikes)).toBe(true)
-  expect(effectiveWeapon(c, [], spikes)).toMatchObject({ potency: 2, striking: 1, material: 'Duskwood (Standard-Grade)', runes: ['Flaming'] })
+  expect(effectiveWeapon(c, [], spikes)).toMatchObject({ potency: 2, striking: 1, material: 'Duskwood (Standard-Grade)', runes: ['Flaming', 'Wounding'] })
   c = { ...c, level: 20, hardwoodShield: { ...c.hardwoodShield, equipped: false } }
   expect(weaponEquipped(c, [], spikes)).toBe(false)
   expect(weaponEquipped(c, [], boss)).toBe(true)
