@@ -58,6 +58,46 @@ const c: Character = {
 }
 const owned = (name: string): OwnedWeapon => ({ id: 'bow', name, potency: 0, striking: 0, runes: [] })
 
+it('implements Faultline Hammer and tracks conditional razing against its affected object', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['equipment-3659', 'weapon-281', 'weapon-379'].includes(String(hit._id))), 'pf2e')
+  const item = gearPickerEntries(entries, 'weapon').find(entry => entry.name === 'Faultline Hammer')!
+  expect(item).toMatchObject({ data: { named_weapon_base: 'Earthbreaker', named_weapon_rules_missing: false } })
+  expect(effectiveWeapon(c, entries, owned(item.name))).toMatchObject({ potency: 1, striking: 1 })
+  expect(namedWeaponAbilities(item).find(ability => ability.name === 'Create Faultline'))
+    .toMatchObject({ actions: 'Free Action', paragraphs: [expect.stringContaining('Until the end of your next turn')] })
+  const hammer = { ...owned(item.name), id: 'hammer' }
+  const sword = { ...owned('Greatsword'), id: 'sword', stowed: true }
+  let character: Character = { ...c, weapons: [hammer, sword] }
+  const save = (patch: Partial<Character>) => { character = { ...character, ...patch } }
+  expect(weaponAttack(character, entries, hammer).traits).toContain('Razing')
+  expect(effectiveWeapon(character, entries, hammer)).toMatchObject({ material: 'Orichalcum',
+    runes: ['Crushing (Greater)', 'Grievous', 'Impactful', 'Shockwave'] })
+  expect(weaponAttack(character, entries, sword).traits).not.toContain('Razing')
+  const weaponTree = () => WeaponList({ c: character, entries, save })
+  expect(renderToStaticMarkup(weaponTree())).toMatch(/<summary>[\s\S]*aria-label="Hands: Faultline Hammer Earthbreaker"[\s\S]*<\/summary>/)
+  const toggle = findControl(weaponTree(), 'Create Faultline active')
+  expect(toggle?.props.disabled).toBe(false)
+  if (typeof toggle?.props.onChange !== 'function') throw new Error('Missing Create Faultline toggle')
+  toggle.props.onChange({ target: { checked: true } })
+  expect(weaponAttack(character, entries, sword).traits).toContain('Razing')
+  expect(weaponAttack(character, entries, hammer).traits.filter(trait => trait === 'Razing')).toHaveLength(1)
+  expect(renderToStaticMarkup(<WeaponList c={character} entries={entries} save={save} />)).toContain('Create Faultline')
+  expect(renderToStaticMarkup(<StatusesContent c={character} entries={entries} save={save} />))
+    .toContain('aria-label="Create Faultline active (statuses)" checked=""')
+  expect(renderToStaticMarkup(<details><StatusesSummary c={character} entries={entries} save={save} /></details>))
+    .toContain('>Create Faultline</button>')
+  const pip = findControl(weaponTree(), 'Spend Create Faultline use')
+  if (typeof pip?.props.onClick !== 'function') throw new Error('Missing Create Faultline use')
+  pip.props.onClick()
+  expect(character.weapons?.[0]).toMatchObject({ faultlineActive: true, faultlineUsed: true })
+  const status = findControl(StatusesContent({ c: character, entries, save }), 'Create Faultline active (statuses)')
+  if (typeof status?.props.onChange !== 'function') throw new Error('Missing status toggle')
+  status.props.onChange({ target: { checked: false } })
+  expect(weaponAttack(character, entries, sword).traits).not.toContain('Razing')
+  expect(character.weapons?.[0].faultlineUsed).toBe(true)
+})
+
 it('provides specific greatswords and their built-in enhancements', () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
   const ids = ['equipment-4187', 'equipment-896', 'equipment-1432', 'equipment-1432-1349', 'equipment-1432-1350',
@@ -325,6 +365,9 @@ it('implements Stoneraiser Javelin and Heat-seeking Harpoon from their official 
     level: 5, data: { named_weapon_base: 'Harpoon', named_weapon_rules_missing: false },
   })
   expect(effectiveWeapon(c, entries, owned(javelin))).toMatchObject({ potency: 2, striking: 1, runes: ['Returning', 'Grievous', 'Impossible'] })
+  const withMaterial = { ...owned(javelin), material: 'Cold Iron' }
+  expect(effectiveWeapon(c, entries, withMaterial).material).toBe('Orichalcum')
+  expect(withMaterial.material).toBe('Cold Iron')
   expect(effectiveWeapon(c, entries, { ...owned(javelin), runes: ['Grievous', 'Impossible'] }).runes)
     .toEqual(['Returning', 'Grievous', 'Impossible'])
   for (const [level, impactful] of [[9, undefined], [10, 'Impactful'], [16, 'Impactful'], [17, 'Impactful (Greater)']] as const) {
@@ -346,6 +389,8 @@ it('implements Stoneraiser Javelin and Heat-seeking Harpoon from their official 
     const render = (name: string) => renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [owned(name)] }}
       entries={entries} save={() => {}} displayOnly={displayOnly} />)
     const javelinMarkup = render(javelin)
+    expect(javelinMarkup).not.toContain('aria-label="Weapon material"')
+    expect(javelinMarkup).not.toContain('Add one Stoneraiser Javelin to stack')
     expect(javelinMarkup).toContain('>Returning</button>')
     expect(javelinMarkup).toContain('>Grievous</button>')
     expect(javelinMarkup).toContain('>Impossible</button>')

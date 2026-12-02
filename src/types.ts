@@ -96,6 +96,8 @@ export interface OwnedWeapon {
   stoneraiserSpent?: number[]
   mowDownSpent?: number[]
   warmingZephyrActive?: boolean
+  faultlineActive?: boolean
+  faultlineUsed?: boolean
   thunderDanceActive?: boolean
   skyriderFlightActive?: boolean
   sarenraeScimitar?: boolean

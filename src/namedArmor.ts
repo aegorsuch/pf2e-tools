@@ -72,6 +72,7 @@ export const scaleOfIgroonName = (name?: string) =>
     : name === 'Scale of Igroon (Klar)' ? SCALE_OF_IGROON_KLAR : name
 export const isScaleOfIgroonShield = (name?: string) =>
   ['Scale of Igroon', SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR].includes(scaleOfIgroonName(name) ?? '')
+export const isSanguineKlar = (name?: string) => name === 'Sanguine Klar' || name === 'Sanguine Klar (Greater)'
 
 export function isNamedArmor(name: string) {
   return ARMORS.has(name) || isBastionNamedArmor(name) || isScalingPlateVariant(name)
@@ -242,11 +243,30 @@ export function namedArmorRuneLimit(entry?: ContentEntry) {
 const shieldCache = new WeakMap<ContentEntry[], Map<string, ContentEntry | null>>()
 
 export function makeNamedShieldEntry(entries: ContentEntry[], name: string): ContentEntry | undefined {
-  if (!isScaleOfIgroonShield(name)) return undefined
+  if (!isScaleOfIgroonShield(name) && !isSanguineKlar(name)) return undefined
   name = scaleOfIgroonName(name)!
   let cache = shieldCache.get(entries)
   if (!cache) shieldCache.set(entries, cache = new Map())
   if (cache.has(name)) return cache.get(name) ?? undefined
+  if (isSanguineKlar(name)) {
+    const candidates = entries.filter(entry => entry.kind === 'item' && !entry.deleted && entry.name === name && entry.systems.includes('pf2e'))
+    const item = candidates.find(entry => typeof entry.data.price === 'number') ?? candidates[0]
+    const base = entries.find(entry => entry.kind === 'shield' && !entry.deleted && entry.name === 'Klar' && entry.systems.includes('pf2e'))
+    const activation = item?.description.split('\n\n').find(paragraph => /^Activate\b/.test(paragraph))
+    const greater = name.endsWith('(Greater)')
+    const flavor = item?.description.split('\n\n').find(paragraph => /is built with spikes made of beasts/i.test(paragraph))
+    const summary = greater ? flavor?.replace(/\+1 striking wounding klar\s*\(Hardness 8, HP 64, BT 32\)/i,
+      '+2 greater striking wounding klar (Hardness 13, HP 100, BT 50)') : flavor
+    const shield = item && base && activation ? { ...item, kind: 'shield' as const,
+      traits: [...new Set([...base.traits, ...item.traits])],
+      description: `Base Shield Klar.\n\n---\n\n${summary ?? `${item.name}.`}\n\n${greater
+        ? activation.replace(/within 5 feet/i, 'within 30 feet') : activation}`,
+      data: { ...base.data, ...item.data, named_shield: true, named_shield_base: 'Klar',
+        ac: base.data.ac, bulk: base.data.bulk, speed_penalty: base.data.speed_penalty,
+        hardness: greater ? 13 : 8, hp: greater ? 100 : 64, bt: greater ? 50 : 32 } } : undefined
+    cache.set(name, shield ?? null)
+    return shield
+  }
   const item = entries.find(entry => entry.kind === 'item' && !entry.deleted && entry.name === name && entry.systems.includes('pf2e'))
     ?? entries.find(entry => entry.kind === 'item' && !entry.deleted && entry.name === 'Scale of Igroon' && entry.systems.includes('pf2e'))
   const stats = item && /\bHardness (\d+), HP (\d+), BT (\d+)\b/.exec(item.description)
@@ -288,6 +308,8 @@ const ACTIONS: Record<string, string[]> = {
   'Scale of Igroon': ['Single Action', 'Single Action', 'Free Action'],
   [SCALE_OF_IGROON_FORTRESS]: ['Single Action', 'Single Action', 'Free Action'],
   [SCALE_OF_IGROON_KLAR]: ['Single Action', 'Single Action', 'Free Action'],
+  'Sanguine Klar': ['Free Action'],
+  'Sanguine Klar (Greater)': ['Free Action'],
   'Shadowed Scale, the Jungle Secret': ['Single Action', 'Single Action'],
   'Highhelm Stronghold Plate': ['Three Actions'],
   'Highhelm Stronghold Breastplate': ['Three Actions'],
@@ -329,6 +351,7 @@ export function namedArmorAbilities(entry?: ContentEntry) {
         name: match[1] === 'Destruction' ? 'Destruction'
           : isAncestralEmbrace(entry.name) && index < 3 ? ['Ancestry Feat', 'Collective Memories', 'Avatar'][index]
           : isScaleOfIgroonShield(entry.name) && index < 3 ? ['Hide and Sneak', 'Blinding Light', 'Reflect Energy'][index]
+          : isSanguineKlar(entry.name) ? 'Blood Recovery'
           : named?.[1].trim() ?? `Activation ${index + 1}`,
         actions: match[1] === 'Destruction' ? undefined : ACTIONS[entry.name]?.[index],
         paragraphs: paragraphs(named ? section.slice(named[0].length) : section),

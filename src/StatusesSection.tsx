@@ -34,6 +34,16 @@ function warmingZephyrs(c: SectionProps['c'], entries: SectionProps['entries']) 
   })
 }
 
+function faultlines(c: SectionProps['c'], entries: SectionProps['entries']) {
+  return (c.weapons ?? []).flatMap(weapon => {
+    const entry = weaponEntry(entries, weapon.name, weapon.id)
+    if (entry?.data.named_weapon_source !== 'Faultline Hammer') return []
+    const ability = namedWeaponAbilities(entry).find(item => item.name === 'Create Faultline')
+    return ability ? [{ weapon, entry: { ...entry, name: ability.name, description: ability.paragraphs.join('\n\n'),
+      data: { ...entry.data, actions: ability.actions ?? 'Free Action' } } }] : []
+  })
+}
+
 export function InventiveOffensiveOptions({ c, entries, save }: SectionProps) {
   const weapons = ownedWeapons(c, entries).filter(weapon => {
     const entry = weaponAttack({ ...c, inventiveOffensive: undefined }, entries, weapon).entry
@@ -257,6 +267,7 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
     ...boostWeapons(c, entries).filter(boost => boost.active).map(({ weapon, damage }) => `Boost (${weapon.name}: ${damage})`),
     ...(purifyAirActive(c) ? ['Purify Air'] : []),
     ...(warmingZephyrs(c, entries).some(({ weapon }) => weapon.warmingZephyrActive) ? ['Warming Zephyr'] : []),
+    ...(faultlines(c, entries).some(({ weapon }) => weapon.faultlineActive) ? ['Create Faultline'] : []),
     ...(c.hardenFleshActive && activeFeatsNamed(c, 'Harden Flesh').length ? ['Harden Flesh'] : []),
     ...(c.inventiveOffensive?.traits.length && activeFeatsNamed(c, 'Inventive Offensive').length ? ['Inventive Offensive'] : []),
     ...(c.systems.includes('sf2e') && activeFeatsNamed(c, 'Space Pirate Dedication').length
@@ -311,10 +322,12 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
     const toggle = headerToggle(name)
     if (typeof toggle !== 'string') return toggle
     const entry = name === 'Living Flame' ? LIVING_FLAME : headerEntry(name)
-    if (name === 'Warming Zephyr') {
-      const zephyr = warmingZephyrs(c, entries).find(({ weapon }) => weapon.warmingZephyrActive)
-      return zephyr ? <span onClick={event => event.stopPropagation()}>
-        <EntryDescription name={name} entry={zephyr.entry} entries={entries} character={c} hideButtonActions deferDetails />
+    if (name === 'Warming Zephyr' || name === 'Create Faultline') {
+      const effect = name === 'Warming Zephyr'
+        ? warmingZephyrs(c, entries).find(({ weapon }) => weapon.warmingZephyrActive)
+        : faultlines(c, entries).find(({ weapon }) => weapon.faultlineActive)
+      return effect ? <span onClick={event => event.stopPropagation()}>
+        <EntryDescription name={name} entry={effect.entry} entries={entries} character={c} hideButtonActions deferDetails />
       </span> : name
     }
     if (name === 'Telluric Power' || name === 'Sacred Defense') return <span onClick={event => event.stopPropagation()}>
@@ -483,6 +496,16 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
           onChange={event => save({ weapons: (c.weapons ?? []).map(current => current.id === weapon.id
             ? { ...current, warmingZephyrActive: event.target.checked } : current) })} />{' '}
         <EntryDescription name="Warming Zephyr" entry={entry} entries={entries} character={c} hideButtonActions />{' '}
+        <ActionIcon actions="Free Action" />
+      </>,
+    })),
+    ...faultlines(c, entries).map(({ weapon, entry }) => ({
+      name: `Create Faultline ${weapon.id}`, element: <>
+        <input type="checkbox" aria-label="Create Faultline active (statuses)" checked={!!weapon.faultlineActive}
+          disabled={!weapon.faultlineActive && !weaponHeld(c, entries, weapon)}
+          onChange={event => save({ weapons: (c.weapons ?? []).map(current => current.id === weapon.id
+            ? { ...current, faultlineActive: event.target.checked } : current) })} />{' '}
+        <EntryDescription name="Create Faultline" entry={entry} entries={entries} character={c} hideButtonActions />{' '}
         <ActionIcon actions="Free Action" />
       </>,
     })),

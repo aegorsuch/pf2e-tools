@@ -6,7 +6,7 @@ export function briarSharpnessPoints(value: number | undefined) {
   return value !== undefined && Number.isSafeInteger(value) && value >= 0 ? Math.min(value, BRIAR_MAX_SHARPNESS) : 0
 }
 
-const basePattern = "(?:Composite )?(?:Shortbows?|Longbows?)|Dancer['\u2019]s Spear|Dwarven War ?Axe|Elven Curve Blade|Bastard Sword|Dueling Pistol|Fighting Fan|Light Hammer|Gun Sword|Longsword|Shortsword|Greatsword|Greataxe|Morningstar|Longspear|Guisarme|Glaive|Rapier|Scimitar|Spear|Club|Dart|Hatchet|Spiked Gauntlet|Javelin|Harpoon"
+const basePattern = "(?:Composite )?(?:Shortbows?|Longbows?)|Dancer['\u2019]s Spear|Dwarven War ?Axe|Elven Curve Blade|Bastard Sword|Dueling Pistol|Fighting Fan|Light Hammer|Gun Sword|Longsword|Shortsword|Greatsword|Greataxe|Morningstar|Longspear|Guisarme|Glaive|Rapier|Scimitar|Spear|Club|Dart|Hatchet|Spiked Gauntlet|Javelin|Harpoon|Earthbreaker"
 const weaponBase = new RegExp(`\\bBase Weapon\\s+(${basePattern})\\b`, 'i')
 const enchantment = new RegExp(`\\+([1-4])\\s+([^.!?\\n]{0,100}?)\\b(?:${basePattern})\\b`, 'i')
 const BASES: Record<string, string[]> = {
@@ -34,6 +34,7 @@ const BASES: Record<string, string[]> = {
   'Coldstar Pistols': ['Dueling Pistol', 'Clan Pistol'],
   'Debilitating Dart': ['Dart'],
   'Stoneraiser Javelin': ['Javelin'],
+  'Faultline Hammer': ['Earthbreaker'],
   "South Wind's Scorch Song": ['Scimitar'],
   'Heat-seeking Harpoon': ['Harpoon'],
   "Freedom's Flame": ['Morningstar'],
@@ -73,6 +74,7 @@ const ACTIONS: Record<string, { name: string; actions: string }[]> = {
   'Coldstar Pistols': [{ name: 'Switch form and Feint', actions: 'Single Action' }, { name: 'Twin shots', actions: 'Single Action' }],
   'Blade of the Black Sovereign': [{ name: 'Electric Arc', actions: 'Two Actions' }],
   'Stoneraiser Javelin': [{ name: 'Raise Stalagmites', actions: 'Single Action' }],
+  'Faultline Hammer': [{ name: 'Create Faultline', actions: 'Free Action' }],
   "South Wind's Scorch Song": [{ name: 'Warming Zephyr', actions: 'Free Action' }],
   Gearblade: [{ name: 'Grinding Disarm', actions: 'Reaction' }],
   'Skyrider Sword': [{ name: 'Flight', actions: 'Single Action' }, { name: 'Flying Strike', actions: 'Two Actions' }],
@@ -281,6 +283,12 @@ export function makeNamedWeaponEntries(entries: ContentEntry[], runes: { name: s
 export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: OwnedWeapon, level?: number) {
   if (!entry?.data.named_weapon) return entry
   const source = entry.data.named_weapon_source
+  if (source === 'Faultline Hammer' && getSettings().faultlineHammerEnhancements) {
+    const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
+    return { ...entry, data: { ...entry.data, named_weapon_material: 'Orichalcum',
+      named_weapon_runes: [...new Set([...runes.filter(rune => !['Crushing', 'Grievous', 'Impactful', 'Shockwave']
+        .includes(runeBase(rune))), 'Crushing (Greater)', 'Grievous', 'Impactful', 'Shockwave'])].join(';') } }
+  }
   if (source === 'Mammoth Bow' && getSettings().mammothBowRunes) {
     const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
     return { ...entry, data: { ...entry.data, named_weapon_runes: [...new Set([...runes, 'Grievous', 'Impossible', 'Impactful'])].join(';') } }
@@ -331,7 +339,9 @@ export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: Ow
     const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
     const impactful = at >= 10 ? at >= 17 || weapon.runes.some(rune => /^(?:Greater Impactful|Impactful \(Greater\))$/i.test(rune))
       ? 'Impactful (Greater)' : 'Impactful' : undefined
-    return { ...entry, data: { ...entry.data, named_weapon_runes: [...new Set([
+    return { ...entry, data: { ...entry.data,
+      ...(getSettings().stoneraiserOrichalcum ? { named_weapon_material: 'Orichalcum' } : {}),
+      named_weapon_runes: [...new Set([
       ...runes.filter(rune => !(impactful && runeBase(rune) === 'Impactful')), 'Grievous', 'Impossible',
       ...(impactful ? [impactful] : []),
     ])].join(';') } }

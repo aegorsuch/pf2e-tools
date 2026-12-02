@@ -78,6 +78,41 @@ const character: Character = {
 const owned = (name: string): OwnedArmor => ({ id: name, name, potency: 0, resilient: 0, runes: [], worn: true })
 const shield: OwnedShield = { id: 'scale', name: scale.name, hardness: 0, hp: 0, raised: false, damage: 8 }
 
+it('provides Sanguine Klar grades, integrated Wounding, and scaling reinforcing runes', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const catalog = mapAonHits(hits.filter(hit => ['equipment-1859', 'equipment-1859-1616', 'equipment-1859-1617', 'shield-12']
+    .includes(String(hit._id))), 'pf2e')
+  const options = gearPickerEntries(catalog, 'shield')
+  expect(options.filter(entry => entry.name.startsWith('Sanguine Klar')).map(entry => entry.name))
+    .toEqual(['Sanguine Klar', 'Sanguine Klar (Greater)'])
+  const previous = getSettings().sanguineKlarReinforcing
+  updateSettings({ sanguineKlarReinforcing: true })
+  onTestFinished(() => updateSettings({ sanguineKlarReinforcing: previous }))
+  for (const [name, hardness, hp, potency, range] of [
+    ['Sanguine Klar', 8, 64, 1, '5 feet'],
+    ['Sanguine Klar (Greater)', 13, 100, 2, '30 feet'],
+  ] as const) {
+    const entry = shieldEntry(catalog, name)!
+    expect(entry.data).toMatchObject({ named_shield_base: 'Klar', hardness, hp, ac: 1 })
+    expect(namedArmorAbilities(entry).find(ability => ability.name === 'Blood Recovery')).toMatchObject({
+      actions: 'Free Action', paragraphs: [expect.stringContaining(range)],
+    })
+    const ownedShield: OwnedShield = { id: 'klar', name, hardness, hp, damage: 20, raised: false, equipped: true }
+    const owner = { ...character, level: 1, shield: ownedShield }
+    expect(shieldStats(ownedShield, owner, catalog)).toEqual({ hardness, hp })
+    const blade = ownedWeapons(owner, catalog).find(weapon => weapon.name === 'Klar Blade')!
+    expect(effectiveWeapon(owner, catalog, blade)).toMatchObject({ potency, striking: potency, runes: ['Wounding'] })
+    const markup = renderToStaticMarkup(<ArmorList c={{ ...owner, level: 19 }} entries={catalog} save={() => {}} part="shield" />)
+    expect(markup).toContain('Reinforcing Rune (Supreme)')
+    expect(markup).toContain('Add shield rune')
+    expect(markup).toContain('Sanguine Klar bleed damage')
+    expect(shieldStats(ownedShield, { ...owner, level: 19 }, catalog)).toEqual({ hardness: hardness + 7, hp: Math.min(hp + 108, 160) })
+    updateSettings({ sanguineKlarReinforcing: false })
+    expect(shieldStats(ownedShield, { ...owner, level: 19 }, catalog)).toEqual({ hardness, hp })
+    updateSettings({ sanguineKlarReinforcing: true })
+  }
+})
+
 it('derives named bastion plate profiles and fixed runes even without rune catalog records', () => {
   const found = makeNamedArmorEntries(bastionEntries, [])
   expect(found.map(entry => entry.name)).toEqual([

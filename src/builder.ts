@@ -24,7 +24,7 @@ import { RUNESMITH_RUNES } from './runesmithRunes'
 import { TENGU_BITE, TENGU_DOGFANG_BITE, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, ANIMAL_FEATURES, ARMOR_GAUNTLETS, ATTACHED_WEAPONS, CAIRN_FIST, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, DEVOURING_TENTACLE, CROWN_FANGS, FOREST_VINES, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, CLAN_PISTOL, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_GRADES, IRON_FIST, FIRST_WORLD_ARMAMENTS, FLESHWARP_LIVING_WEAPONS, AUTOMATON_CLAW, AUTOMATON_PINCER, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, ENERGY_BLAST, SKYFIRE_WING, ORC_TUSKS, ORC_KNUCKLE_DAGGER_DEXTERITY, OVERSIZED_THROW, PERSISTENT_SPELLS, SHIELD_BASH, SPARK_FIST, SUPPLEMENTAL_WEAPONS, UNTAMED_CLAWS, UNTAMED_JAWS } from './supplemental'
 import { warmaskSource, WARMASK_SOURCES } from './warmask'
 import { armorModifications, armorOverdriveActive, inventorArmorResistances } from './inventorArmor'
-import { ANCESTRAL_HEAVY_HIDE, HEAVY_HIDE_ARMOR, isAncestralEmbrace, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isLibraryRobes, isNamedArmor, isScaleOfIgroonShield, isSlithermawBane, libraryRobesRank, makeNamedArmorEntries, makeNamedShieldEntry, namedArmorEnhancements, namedArmorRuneLimit, scaleAncestralEmbrace, scaleInheritorPlate, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR } from './namedArmor'
+import { ANCESTRAL_HEAVY_HIDE, HEAVY_HIDE_ARMOR, isAncestralEmbrace, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isLibraryRobes, isNamedArmor, isSanguineKlar, isScaleOfIgroonShield, isSlithermawBane, libraryRobesRank, makeNamedArmorEntries, makeNamedShieldEntry, namedArmorEnhancements, namedArmorRuneLimit, scaleAncestralEmbrace, scaleInheritorPlate, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR } from './namedArmor'
 import { hasWeaponRuneCapacity, weaponWithModifications } from './inventorWeapon'
 import { weaponWithMode, weaponWithModularDamage } from './weaponModes'
 import { MAGIC_TRADITIONS, minorMagicSpells as baseMinorMagicSpells } from './minorMagic'
@@ -757,6 +757,11 @@ export const SHIELD_RUNES = {
   Major: { level: 16, hardness: 5, hp: 84, maxHardness: 17, maxHp: 136 },
   Supreme: { level: 19, hardness: 7, hp: 108, maxHardness: 20, maxHp: 160 },
 } as const
+export function sanguineKlarReinforcing(c: Character, shield: { name?: string }) {
+  if (!c.systems.includes('pf2e') || !isSanguineKlar(shield.name) || !getSettings().sanguineKlarReinforcing) return undefined
+  return (Object.keys(SHIELD_RUNES) as (keyof typeof SHIELD_RUNES)[]).reverse()
+    .find(rank => SHIELD_RUNES[rank].level <= c.level)
+}
 export function inventorBuckler(c: Character): OwnedShield | undefined {
   if (!getSettings().inventorArmorGauntlets || !ownedArmors(c, []).some(armor => armor.id === INVENTOR_ARMOR_ID && armor.worn)) return undefined
   const automatic = (Object.keys(SHIELD_RUNES) as (keyof typeof SHIELD_RUNES)[])
@@ -803,7 +808,8 @@ export function blessedShieldBenefit(c: Character, shield: ShieldStatsInput, ent
   const sturdyRank = sturdy && ranks.find(rank => rank.toLowerCase() === (sturdy[1] ?? 'Minor').toLowerCase())
   const sturdyLevel = sturdy ? byName(entries, 'item', shield.name)?.level ?? (sturdyRank && SHIELD_RUNES[sturdyRank].level) : undefined
   // Scale of Igroon matches a Supreme sturdy shield (20/160), so it always overlaps the blessing's rune.
-  const overlap = !shieldAllowsUpgrades(shield) || shield.reinforcingRune === appropriate || sturdyLevel === SHIELD_RUNES[appropriate].level
+  const overlap = !shieldAllowsUpgrades(shield) || shield.reinforcingRune === appropriate
+    || sanguineKlarReinforcing(c, shield) === appropriate || sturdyLevel === SHIELD_RUNES[appropriate].level
   return { rune: overlap ? undefined : appropriate, hardness: overlap ? 1 : 0 }
 }
 
@@ -815,7 +821,9 @@ export function shieldStats(shield: ShieldStatsInput, c?: Character, entries: Co
   const hp = klar ? 118 : Math.max(material?.hp ?? shield.hp, num(named?.data.hp))
   const blessing = c && blessedShieldBenefit(c, shield, entries)
   const purchased = shieldAllowsUpgrades(shield) && shield.reinforcingRune && SHIELD_RUNES[shield.reinforcingRune]
-  const granted = blessing?.rune && SHIELD_RUNES[blessing.rune]
+  const automatic = c && sanguineKlarReinforcing(c, shield)
+  const grantedRanks = [blessing?.rune, automatic].filter((rank): rank is keyof typeof SHIELD_RUNES => !!rank)
+  const granted = grantedRanks.map(rank => SHIELD_RUNES[rank]).sort((a, b) => b.level - a.level)[0]
   const rune = granted && (!purchased || granted.level > purchased.level) ? granted : purchased
   return {
     hardness: (rune ? Math.max(hardness, Math.min(hardness + rune.hardness, rune.maxHardness)) : hardness) + (blessing?.hardness ?? 0),
@@ -11005,6 +11013,9 @@ export function scaleOfIgroonWeaponRunes(c: Character, shield?: OwnedShield, wea
   return ['Shoving', 'Grievous', ...(c.level >= 10 ? [c.level >= 17 ? 'Impactful (Greater)' : 'Impactful'] : []),
     ...(scaleOfIgroonBoss(shield, weapon) ? ['Shockwave'] : [])]
 }
+export function sanguineKlarWeaponRunes(shield?: OwnedShield, weapon?: OwnedWeapon) {
+  return shield && isSanguineKlar(shield.name) && weapon?.name === KLAR_BLADE.name ? ['Wounding'] : []
+}
 
 export function clanPistolRunes(c: Character, weapon: OwnedWeapon) {
   if (weapon.id !== DWARF_CLAN_PISTOL_ID || !activeFeatsNamed(c, 'Clan Pistol').length) return []
@@ -11165,15 +11176,16 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
       : shieldAllowsUpgrades(shield) ? shield.material?.name : undefined
     if (weapon.name === SHIELD_BASH.name) return { ...weapon, material, potency: 0, striking: 0, runes: [] }
     const automatic = automaticWeaponFundamentals(c.level)
-    const granted = [...scaleOfIgroonWeaponRunes(c, shield, weapon), ...shieldSpikesWoundingRunes(c, weapon, shield)]
+    const granted = [...scaleOfIgroonWeaponRunes(c, shield, weapon), ...shieldSpikesWoundingRunes(c, weapon, shield),
+      ...sanguineKlarWeaponRunes(shield, weapon)]
     const savedRunes = weapon.runes.filter(rune => !granted.some(grant => runeBaseName(grant) === runeBaseName(rune)))
     const runes = [...(scaleOfIgroonBoss(shield, weapon) || scaleOfIgroonSpikes(shield, weapon)
       ? savedRunes.slice(0, Math.max(0, 4 - granted.length)) : savedRunes),
       ...granted.map(rune => rune === 'Impactful' && weapon.runes.some(saved => runeName(saved) === 'Impactful (Greater)')
         ? 'Impactful (Greater)' : rune)]
     return withBlessedArmament(c, entries, { ...weapon, material,
-      potency: Math.max(weapon.potency, automatic.potency),
-      striking: Math.max(weapon.striking, automatic.striking), runes })
+      potency: Math.max(weapon.potency, automatic.potency, isSanguineKlar(shield.name) ? shield.name.endsWith('(Greater)') ? 2 : 1 : 0),
+      striking: Math.max(weapon.striking, automatic.striking, isSanguineKlar(shield.name) ? shield.name.endsWith('(Greater)') ? 2 : 1 : 0), runes })
   }
   if (weapon.attachedTo) {
     const source = ownedWeapons(c, entries).find(candidate => candidate.id === weapon.attachedTo && !candidate.attachedTo)
@@ -11305,12 +11317,16 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
     if (giantRageEnlargesWeapon(c, entries, weapon)) enhanced = { ...enhanced, size: 'Large' }
     if (isGiantWeapon(c, entries, weapon)) enhanced = { ...enhanced, size: giantWeaponSize(c, entries), material: builtIn?.material ?? 'Orichalcum' }
     if (plate) enhanced = { ...enhanced, material: plate.material, potency: weapon.potency, striking: weapon.striking }
+    if (entry?.data.named_weapon_source === 'Stoneraiser Javelin' && getSettings().stoneraiserOrichalcum)
+      enhanced = { ...enhanced, material: 'Orichalcum' }
     if (builtIn) enhanced = { ...enhanced, potency: Math.max(enhanced.potency, builtIn.potency),
       striking: Math.max(enhanced.striking, builtIn.striking), runes: [...new Set([...builtIn.runes,
         ...enhanced.runes.filter(rune => !(
           entry?.data.named_weapon_source === 'Shadowpiercer' && runeBaseName(rune) === 'Astral'
           || entry?.data.named_weapon_source === 'Scalding Gauntlet' && runeBaseName(rune) === 'Ashen'
           || entry?.data.named_weapon_source === 'Stoneraiser Javelin' && runeBaseName(rune) === 'Impactful'
+          || entry?.data.named_weapon_source === 'Faultline Hammer' && getSettings().faultlineHammerEnhancements
+            && ['Crushing', 'Grievous', 'Impactful', 'Shockwave'].includes(runeBaseName(rune))
         ) || !builtIn.runes.some(built => runeBaseName(built) === runeBaseName(rune)))])] }
     if (entry?.data.named_weapon_source === 'Serithtial' && builtIn) {
       enhanced = { ...enhanced, runes: builtIn.runes }
@@ -11677,6 +11693,11 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   }
   entry = weaponWithModifications(c, w, entry)
   entry = weaponWithModularDamage(w, entry)
+  if (entry && weaponCategory(entry) !== 'Unarmed' && !entry.traits.some(trait => /^razing$/i.test(trait))
+    && (c.weapons ?? []).some(weapon => weapon.faultlineActive
+      && weaponEntry(entries, weapon.name, weapon.id)?.data.named_weapon_source === 'Faultline Hammer')) {
+    entry = { ...entry, traits: [...entry.traits, 'Razing'], data: { ...entry.data, faultline_razing: true } }
+  }
   if (entry && isTailblade(entry) && !options.skipTailbladeInheritance) {
     const inherited = tailbladeInheritance(c, entries, w).traits
     const existing = new Set(entry.traits.map(trait => trait.toLowerCase()))
@@ -12858,7 +12879,7 @@ export function gearPickerEntries(entries: ContentEntry[], kind: 'weapon' | 'arm
     ...(kind === 'armor' ? [...(getSettings().heavyHideArmor && entries.some(entry => entry.kind === 'armor'
       && !entry.deleted && entry.systems.includes('pf2e') && entry.name === 'Hide Armor') ? [HEAVY_HIDE_ARMOR] : []),
       ...namedArmorEntries(entries).filter(entry => getSettings().heavyHideArmor || entry.name !== ANCESTRAL_HEAVY_HIDE)] : kind === 'shield'
-      ? ['Scale of Igroon', SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR].map(name => makeNamedShieldEntry(entries, name))
+      ? ['Scale of Igroon', SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR, 'Sanguine Klar', 'Sanguine Klar (Greater)'].map(name => makeNamedShieldEntry(entries, name))
         .filter((entry): entry is ContentEntry => !!entry) : []),
     ...(kind === 'weapon' ? [...hammerMultipistolEntries(entries),
       ...namedWeaponEntries(entries).filter(entry => !entry.data.named_weapon_resolver_only

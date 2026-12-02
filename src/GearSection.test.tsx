@@ -48,13 +48,12 @@ const character = (feats: Character['feats'], livingWeapon = false): Character =
 it('tracks quantities and spent thrown weapons without merging separate weapons', () => {
   const javelin: ContentEntry = { ...weapon, name: 'Javelin', traits: ['Thrown'],
     data: { weapon_category: 'Simple', weapon_type: 'Ranged', damage: '1d6 piercing', hands: 1, range: 30 } }
-  const first: OwnedWeapon = { id: 'first', name: 'Javelin', potency: 1, striking: 0, runes: [] }
-  const second: OwnedWeapon = { ...first, id: 'second', potency: 2 }
+  const first: OwnedWeapon = { id: 'first', name: 'Javelin', potency: 1, striking: 0, runes: [], quantity: 2 }
+  const second: OwnedWeapon = { ...first, id: 'second', potency: 2, quantity: undefined }
   let c: Character = { ...character([]), weapons: [first, second] }
   const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
   const tree = (displayOnly = false) => WeaponList({ c, entries: [javelin], save, displayOnly })
-  const add = findElement(tree(), element => element.props['aria-label'] === 'Add one Javelin to stack')!
-  ;(add.props.onClick as () => void)()
+  expect(findElement(tree(), element => element.props['aria-label'] === 'Add one Javelin to stack')).toBeUndefined()
   expect(c.weapons?.find(w => w.id === 'first')?.quantity).toBe(2)
   expect(c.weapons?.find(w => w.id === 'second')?.quantity).toBeUndefined()
   for (const displayOnly of [false, true]) {
@@ -69,7 +68,7 @@ it('tracks quantities and spent thrown weapons without merging separate weapons'
   const restore = findElement(tree(), element => element.props['aria-label'] === 'Restore Javelin 2')!
   ;(restore.props.onClick as () => void)()
   expect(c.weapons?.find(w => w.id === 'first')?.thrownSpent).toEqual([])
-  const remove = findElement(tree(), element => element.props['aria-label'] === 'Remove one Javelin from stack')!
+  const remove = findElement(tree(), element => element.props['aria-label'] === 'Remove Javelin')!
   ;(remove.props.onClick as () => void)()
   expect(c.weapons?.find(w => w.id === 'first')?.quantity).toBe(1)
   expect(c.weapons?.find(w => w.id === 'second')?.potency).toBe(2)

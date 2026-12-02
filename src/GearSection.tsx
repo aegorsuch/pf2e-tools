@@ -5,9 +5,9 @@ import {
   activeFeatsNamed, alloyedAttackMaterial, animalStrengthSelection, animalStrengthSource, animalStrengthRuneSources, armorProficiencyRank, augmentationLimitUsed, augmentationExemption, augmentationLimit, baseItems, canInstallAugmentation, hasAnimalStrength, hasDailyAugmentationActivation, armorDisplayName, armorEntry, armorGauntlet, automaticHardlightGrade, automaticWeaponFundamentals, isSolarianCrystalWeapon, solarianCoreCrystals, blessedArmamentRune, blessedArmamentRuneOptions, isBlessedArmament, bulkLimits, canAttachWeapon, canBeLivingWeapon, canBeVerdantWeapon, canBeWeaponInnovation, combinationForms, combinationName, effectiveHandwraps, effectiveWeapon, equippedShield, hardpointWeaponEligible, totalHandCapacity, usesWeaponUpgrades, weaponCanUseTwoHands, weaponEquipped, weaponHeld, weaponHands, ownedShields, shieldChange, hasAutomaticWeaponFundamentals, haftStrikerSource, haftStrikerWeapons, handwrapRuneOptions, isBucklerShield, isGrantedDwarfClanWeapon, isWoodArmor, livingWeaponEnhancements, livingWeaponRunes, PLAYING_CARD_WEAPONS, proficiencyBonus, RANKS, SHIELD_RUNES, shieldAcBonus, shieldMaterial, shieldMaterialOptions, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldStats, type SectionProps,
 } from './builder'
 import { newId } from './db'
-import { hasPersonalUpgradeSlot, armorUpgradeEntries, armorUpgradeEntry, automaticArmorUpgradeUsesSlot, automaticAxeRunes, automaticAxeScaling, blessedShieldBenefit, canEquipShield, canRaiseShield, championBlessings, clanPistolRunes, combinationWeaponRunes, compositeLongbowRunes, earthbreakerRunes, explosiveDogslicerRunes, energyShieldingVariantId, equippedHands, equippedOtherShield, forceFieldStats, hasDeityWeaponGrant, hasInvestedTrait, investedArmor, investedHandwraps, isEnergyShieldingUpgrade, isFavoredWeapon, isKlarShield, myrmidonPhaseShield, orcKnuckleDaggerRunes, scaleOfIgroonBoss, scaleOfIgroonSpikes, scaleOfIgroonWeaponRunes, shieldSpikesWoundingRunes, shieldAllowsAttachments, shieldAllowsUpgrades, shieldAttachmentOptions, shieldAttachmentSource, shieldBraceEligible, shieldEquipChange, weaponEntry } from './builder'
+import { hasPersonalUpgradeSlot, armorUpgradeEntries, armorUpgradeEntry, automaticArmorUpgradeUsesSlot, automaticAxeRunes, automaticAxeScaling, blessedShieldBenefit, canEquipShield, canRaiseShield, championBlessings, clanPistolRunes, combinationWeaponRunes, compositeLongbowRunes, earthbreakerRunes, explosiveDogslicerRunes, energyShieldingVariantId, equippedHands, equippedOtherShield, forceFieldStats, hasDeityWeaponGrant, hasInvestedTrait, investedArmor, investedHandwraps, isEnergyShieldingUpgrade, isFavoredWeapon, isKlarShield, myrmidonPhaseShield, orcKnuckleDaggerRunes, sanguineKlarReinforcing, sanguineKlarWeaponRunes, scaleOfIgroonBoss, scaleOfIgroonSpikes, scaleOfIgroonWeaponRunes, shieldSpikesWoundingRunes, shieldAllowsAttachments, shieldAllowsUpgrades, shieldAttachmentOptions, shieldAttachmentSource, shieldBraceEligible, shieldEquipChange, weaponEntry } from './builder'
 import { confirmRemoval } from './confirmRemoval'
-import { isAncestralEmbrace, isBastionNamedArmor, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isIncendiaryArmor, isLibraryRobes, isMountainArmor, isScaleOfIgroonShield, scaledNamedArmorDescription, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS } from './namedArmor'
+import { isAncestralEmbrace, isBastionNamedArmor, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isIncendiaryArmor, isLibraryRobes, isMountainArmor, isSanguineKlar, isScaleOfIgroonShield, scaledNamedArmorDescription, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS } from './namedArmor'
 import { SourceNote } from './Info'
 import { EntryDescription } from './EntryDescription'
 import { damageGroupingType, DamageRoll, MultipleDamageRoll, spellDamage } from './SpellDamage'
@@ -1019,12 +1019,12 @@ function handwrapBlessedOptions(c: Character, entries: ContentEntry[], runes: st
     && !runes.some(existing => runeBaseName(existing) === runeBaseName(rune)))
 }
 
-function ShieldRune({ rune, granted, locked, entries, onChange }: {
-  rune: OwnedShield['reinforcingRune']; granted?: OwnedShield['reinforcingRune']; locked?: boolean; entries: ContentEntry[]; onChange: (rune: OwnedShield['reinforcingRune']) => void
+function ShieldRune({ rune, granted, grantedSource = 'Blessed Shield', locked, entries, onChange }: {
+  rune: OwnedShield['reinforcingRune']; granted?: OwnedShield['reinforcingRune']; grantedSource?: string; locked?: boolean; entries: ContentEntry[]; onChange: (rune: OwnedShield['reinforcingRune']) => void
 }) {
   const automatic = granted && (!rune || SHIELD_RUNES[granted].level > SHIELD_RUNES[rune].level)
-    ? <div className="gear-runes"><span>Blessed Shield</span>
-      <GearTag name={`Reinforcing Rune (${granted})`} source="Granted by Blessed Shield"
+    ? <div className="gear-runes"><span>{grantedSource}</span>
+      <GearTag name={`Reinforcing Rune (${granted})`} source={`Granted by ${grantedSource}`}
         entry={entries.find(entry => entry.kind === 'item' && entry.name === `Reinforcing Rune (${granted})`)} />
     </div> : null
   if (rune) {
@@ -1508,6 +1508,8 @@ function WeaponTraits({ attack, entries, boost, tags = [] }: { attack: ReturnTyp
   return <>
     <GearTraits traits={traits} entries={entries} system={boost ? 'sf2e' : attack.entry?.systems[0]} weaponGroup={weaponGroup}
       boost={weaponBoostDamage(attack.entry, traits) ? boost : undefined} />
+    {!!attack.entry?.data.faultline_razing && <SourceNote source="Create Faultline"
+      note="Razing damage applies only when striking the object affected by Create Faultline; weapons that already have razing do not gain it twice." />}
     {thrown && !range && attack.thrownRangeBonus > 0 && <SourceNote source="Strong Arm" note={`Thrown range increases by ${attack.thrownRangeBonus} feet.`} />}
   </>
 }
@@ -1669,6 +1671,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const scaleRunes = scaleOfIgroonWeaponRunes(c, shieldSource, w).map(rune =>
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
         const spikesRunes = shieldSpikesWoundingRunes(c, w, shieldSource)
+        const sanguineRunes = sanguineKlarWeaponRunes(shieldSource, w)
         const clanRunes = clanPistolRunes(c, w).map(rune =>
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
         const dogslicerRunes = explosiveDogslicerRunes(c, w).map(rune =>
@@ -1683,7 +1686,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const combinationRunes = combinationWeaponRunes(c, w, entries).map(rune =>
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
         const longbowRunes = compositeLongbowRunes(c, w)
-        const grantedWeaponRunes = [...scaleRunes, ...spikesRunes, ...clanRunes, ...dogslicerRunes, ...earthbreakerGranted,
+        const grantedWeaponRunes = [...scaleRunes, ...spikesRunes, ...sanguineRunes, ...clanRunes, ...dogslicerRunes, ...earthbreakerGranted,
           ...scimitarGranted.filter(name => !namedWeaponEnhancements(a.entry)?.runes.some(rune => runeBaseName(rune) === runeBaseName(name))),
           ...axeGranted, ...knuckleRunes, ...combinationRunes, ...longbowRunes]
         const sourceWeapon = w.attachedTo ? weapons.find(weapon => weapon.id === w.attachedTo) : undefined
@@ -1751,15 +1754,24 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           && a.entry.traits.some(trait => /^thrown(?:\s|$)/i.test(trait.trim()))
         const slots = members.flatMap(weapon => Array.from({ length: weaponStackQuantity(weapon) }, (_, index) => ({ weapon, index })))
         const quantity = slots.length
-        const thrownPips = stackable && (quantity > 1 || slots.some(({ weapon, index }) => weapon.thrownSpent?.includes(index))) && <span className="focus-tracker" role="group"
-          aria-label={`${slots.filter(({ weapon, index }) => !weapon.thrownSpent?.includes(index)).length} of ${quantity} ${displayName} available`}
+        const stoneraiserSpent = (weapon: OwnedWeapon, index: number) =>
+          !!(weapon.thrownSpent?.includes(index) || index === 0 && weapon.stoneraiserUsed || weapon.stoneraiserSpent?.includes(index))
+        const updateStoneraiserUse = (weapon: OwnedWeapon, index: number, spent: boolean) => {
+          const change = (values: number[] | undefined) => spent
+            ? [...new Set([...(values ?? []), index])] : (values ?? []).filter(value => value !== index)
+          update(weapon.id, { thrownSpent: change(weapon.thrownSpent), stoneraiserSpent: change(weapon.stoneraiserSpent),
+            ...(index === 0 ? { stoneraiserUsed: false } : {}) })
+        }
+        const thrownPips = stackable && (namedSource === 'Stoneraiser Javelin' || quantity > 1 || slots.some(({ weapon, index }) => weapon.thrownSpent?.includes(index))) && <span className="focus-tracker" role="group"
+          aria-label={`${slots.filter(({ weapon, index }) => namedSource === 'Stoneraiser Javelin' ? !stoneraiserSpent(weapon, index) : !weapon.thrownSpent?.includes(index)).length} of ${quantity} ${displayName} available`}
           onClick={event => event.stopPropagation()}>
           {slots.map(({ weapon, index }, position) => {
-            const spent = weapon.thrownSpent?.includes(index) ?? false
+            const spent = namedSource === 'Stoneraiser Javelin' ? stoneraiserSpent(weapon, index) : weapon.thrownSpent?.includes(index) ?? false
             const label = `${spent ? 'Restore' : 'Spend'} ${displayName} ${position + 1}`
             return <button key={`${weapon.id}:${index}`} type="button" className="focus-point" aria-label={label} title={label}
-              aria-pressed={!spent} onClick={() => update(weapon.id, { thrownSpent: spent
-                ? (weapon.thrownSpent ?? []).filter(value => value !== index) : [...(weapon.thrownSpent ?? []), index] })} />
+              aria-pressed={!spent} onClick={() => namedSource === 'Stoneraiser Javelin'
+                ? updateStoneraiserUse(weapon, index, !spent) : update(weapon.id, { thrownSpent: spent
+                  ? (weapon.thrownSpent ?? []).filter(value => value !== index) : [...(weapon.thrownSpent ?? []), index] })} />
           })}
         </span>
         const automaticFundamentals = hasAutomaticWeaponFundamentals(c, entries, w)
@@ -1787,6 +1799,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           ...gauntletRunes.map(name => ({ name, source: `Inherited from ${handwrapItem.name}`, slotFree: !limitedClawedGauntlet })),
           ...scaleRunes.map(name => ({ name, source: 'Granted by Scale of Igroon' })),
           ...spikesRunes.map(name => ({ name, source: 'Granted by Shield Spikes' })),
+          ...sanguineRunes.map(name => ({ name, source: 'Built into Sanguine Klar' })),
           ...clanRunes.map(name => ({ name, source: 'Granted by Clan Pistol' })),
           ...dogslicerRunes.map(name => ({ name, source: 'Granted by Explosive Dogslicer' })),
           ...earthbreakerGranted.map(name => ({ name, source: 'Granted by Earthbreaker' })),
@@ -1961,6 +1974,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             ...runes, ...w.runes.filter(rune => grantedWeaponRunes.some(grant => runeBaseName(grant) === runeBaseName(rune))),
             ...w.runes.filter(rune => namedSource === 'Shadowpiercer' && runeBaseName(rune) === 'Astral'
               && builtIn?.runes.some(built => runeBaseName(built) === 'Astral')),
+            ...w.runes.filter(rune => (namedSource === 'Faultline Hammer' || namedSource === 'Stoneraiser Javelin')
+              && builtIn?.runes.some(built => runeBaseName(built) === runeBaseName(rune))),
           ] })} />
         const combinationControl = activeCombinationForm && <label title="Changing combination forms uses an Interact action."
           onClick={event => event.stopPropagation()}>
@@ -2001,6 +2016,20 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               else update(w.id, { stowed: !event.target.checked, ...(event.target.checked ? { cheekStored: false, cheekHolstered: false } : {}) })
             }} /> Equipped
         </label>
+        const earthbreaker = /^earthbreaker$/i.test(String(a.entry?.data.named_weapon_base ?? a.entry?.name ?? ''))
+        const handsControl = !linkedSource && !shieldSource && hands !== 0 && a.entry && weaponCanUseTwoHands(a.entry)
+          && (hands === 2 || unknownHands || handsUsed - (equipped ? hands ?? 0 : 0) + 2 <= handLimit) && <label onClick={event => event.stopPropagation()}>Hands{' '}
+            <select aria-label={`Hands: ${displayName}`} value={hands ?? 1}
+              onChange={event => {
+                const next = Number(event.target.value) as 1 | 2
+                if (next !== 1 && next !== 2
+                  || equipped && next > (hands ?? 0) && (unknownHands || handsUsed - (hands ?? 0) + next > handLimit)) return
+                update(w.id, { handsHeld: next })
+              }}>
+              <option value={1}>{bowGrip ? '1 (hold)' : '1'}</option>
+              <option value={2} disabled={equipped && (unknownHands || handsUsed - (hands ?? 0) + 2 > handLimit)}>{bowGrip ? '2 (shoot)' : '2'}</option>
+            </select>
+          </label>
         const equipControls = <>
             {namedSource === 'Briar' && !getSettings().briarMaxSharpness && <label>Sharpness Points{' '}
               <input aria-label="Briar Sharpness Points" type="number" min={0} max={BRIAR_MAX_SHARPNESS} step={1} value={briarSharpnessPoints(w.briarSharpness)}
@@ -2051,19 +2080,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                   </option>)}
                 </select>
               </label>)}
-            {!linkedSource && !shieldSource && hands !== 0 && a.entry && weaponCanUseTwoHands(a.entry)
-              && (hands === 2 || unknownHands || handsUsed - (equipped ? hands ?? 0 : 0) + 2 <= handLimit) && <label>Hands{' '}
-              <select aria-label={`Hands: ${displayName}`} value={hands ?? 1}
-                onChange={event => {
-                  const next = Number(event.target.value) as 1 | 2
-                  if (next !== 1 && next !== 2
-                    || equipped && next > (hands ?? 0) && (unknownHands || handsUsed - (hands ?? 0) + next > handLimit)) return
-                  update(w.id, { handsHeld: next })
-                }}>
-                <option value={1}>{bowGrip ? '1 (hold)' : '1'}</option>
-                <option value={2} disabled={equipped && (unknownHands || handsUsed - (hands ?? 0) + 2 > handLimit)}>{bowGrip ? '2 (shoot)' : '2'}</option>
-              </select>
-            </label>}
+            {!earthbreaker && handsControl}
         </>
         const abilities = namedWeaponAbilities(a.entry)
         const dawnMatch = /^(\d+)d(\d+)([+-]\d+)?/.exec(a.damage)
@@ -2084,15 +2101,13 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             <summary>{namedSource === 'Stoneraiser Javelin' && ability.name === 'Raise Stalagmites'
               ? <span className="named-weapon-activation-heading">{ability.name} <ActionIcon actions={ability.actions} />
                 <span className="focus-tracker" role="group" aria-label={`${slots.filter(({ weapon, index }) =>
-                  !(index === 0 && weapon.stoneraiserUsed) && !weapon.stoneraiserSpent?.includes(index)).length} of ${quantity} uses remaining`}
+                  !stoneraiserSpent(weapon, index)).length} of ${quantity} uses remaining`}
                   onClick={event => event.stopPropagation()}>
                   {slots.map(({ weapon, index }, position) => {
-                    const spent = !!(index === 0 && weapon.stoneraiserUsed || weapon.stoneraiserSpent?.includes(index))
+                    const spent = stoneraiserSpent(weapon, index)
                     return <button key={`${weapon.id}:${index}`} type="button" className="focus-point" aria-pressed={!spent}
                       aria-label={`${spent ? 'Restore' : 'Spend'} Stoneraiser Javelin use ${position + 1}`}
-                      onClick={() => update(weapon.id, { stoneraiserUsed: index === 0 ? false : weapon.stoneraiserUsed,
-                        stoneraiserSpent: spent ? (weapon.stoneraiserSpent ?? []).filter(value => value !== index)
-                          : [...(weapon.stoneraiserSpent ?? []), index] })} />
+                      onClick={() => updateStoneraiserUse(weapon, index, !spent)} />
                   })}
                 </span>
               </span> : namedSource === "Clear Cutter's Hatchet" && ability.name === 'Mow Down'
@@ -2158,21 +2173,42 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                   disabled={!w.warmingZephyrActive && !weaponHeld(c, entries, w)}
                   onChange={event => update(w.id, { warmingZephyrActive: event.target.checked })} /> Active
               </label>}
+              {namedSource === 'Faultline Hammer' && ability.name === 'Create Faultline' && <>
+                <span className="focus-tracker" role="group" aria-label={`${w.faultlineUsed ? 0 : 1} of 1 Create Faultline uses remaining`}
+                  onClick={event => event.stopPropagation()}>
+                  <button type="button" className="focus-point" aria-pressed={!w.faultlineUsed}
+                    aria-label={`${w.faultlineUsed ? 'Restore' : 'Spend'} Create Faultline use`}
+                    onClick={() => update(w.id, { faultlineUsed: !w.faultlineUsed })} />
+                </span>
+                <label onClick={event => event.stopPropagation()}>{' '}
+                  <input type="checkbox" aria-label="Create Faultline active" checked={!!w.faultlineActive}
+                    disabled={!w.faultlineActive && !weaponHeld(c, entries, w)}
+                    onChange={event => update(w.id, { faultlineActive: event.target.checked })} /> Active
+                </label>
+              </>}
             </summary>
             {ability.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
           </details>)}
         </>
-        const removeWeapon = members.length === 1 && !attachmentSource && !additionalWeapons.some(extraWeapon => extraWeapon.id === w.id)
+        const removeWeapon = !attachmentSource && !additionalWeapons.some(extraWeapon => extraWeapon.id === w.id)
           && !isLockedWeapon(c, w.name, entries, w.id) && <button type="button" className="spell-remove"
             aria-label={`Remove ${displayName}`} title="Remove"
-            onClick={() => confirmRemoval(`weapon "${displayName}"`, () => saveWeapons(weapons.filter(x => x.id !== w.id),
-              { ...(c.mechanicEnduringMod?.kind === 'weapon' && c.mechanicEnduringMod.item === w.id ? setEnduringMod(c) : {}),
-                ...clearItemGlitching(c, 'weapon', w.id) }))}>×</button>
+            onClick={() => confirmRemoval(`weapon "${displayName}"`, () => {
+              const last = members[members.length - 1]
+              const count = weaponStackQuantity(last)
+              if (count > 1) update(last.id, { quantity: count - 1,
+                thrownSpent: (last.thrownSpent ?? []).filter(index => index < count - 1),
+                stoneraiserSpent: (last.stoneraiserSpent ?? []).filter(index => index < count - 1),
+                ...(last.mowDownSpent ? { mowDownSpent: last.mowDownSpent.filter(index => index < count - 1) } : {}) })
+              else saveWeapons(weapons.filter(x => x.id !== last.id),
+                { ...(c.mechanicEnduringMod?.kind === 'weapon' && c.mechanicEnduringMod.item === last.id ? setEnduringMod(c) : {}),
+                  ...clearItemGlitching(c, 'weapon', last.id) })
+            })}>×</button>
         if (displayOnly) return <div key={w.id} className="gear-card">
           <div className="weapon-offense-header">
             <strong><EntryDescription name={annotatedName} entry={witchAttackEntry(c, entries, w.id, a.entry)}
               buttonSuffix={weaponEquipped(c, entries, w) && hasInvestedTrait(c, a.entry) ? ' (Invested)' : undefined} className="equipment-name" /></strong>
-            {thrownPips}{combinationControl}{modularControl}{equippedControl}
+            {thrownPips}{combinationControl}{modularControl}{equippedControl}{earthbreaker && handsControl}
             {w.id === OVERSIZED_THROW.id ? oversizedAction : a.entry?.id === OFFENSIVE_DEFENSE_WEAPON_ID && <> <ActionIcon entry={a.entry} /></>}
             {c.hardpointWeaponId === w.id && hardpointWeaponEligible(c, entries, w) && weaponHeld(c, entries, w)
               && <SourceNote inlineSource={false} source="Hardpoint" note="Integrated weapon: cannot be disarmed, dropped, or stolen until stowed." />}
@@ -2210,7 +2246,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             save({ collapsedWeaponIds: event.currentTarget.open ? collapsed.filter(id => id !== w.id) : [...collapsed, w.id] })
           }}>
             <summary><strong><EntryDescription name={annotatedName} entry={witchAttackEntry(c, entries, w.id, a.entry)}
-              buttonSuffix={weaponEquipped(c, entries, w) && hasInvestedTrait(c, a.entry) ? ' (Invested)' : undefined} className="equipment-name" /></strong>{thrownPips}{combinationControl}{modularControl}{equippedControl}{oversizedAction}
+              buttonSuffix={weaponEquipped(c, entries, w) && hasInvestedTrait(c, a.entry) ? ' (Invested)' : undefined} className="equipment-name" /></strong>{thrownPips}{combinationControl}{modularControl}{equippedControl}{earthbreaker && handsControl}{oversizedAction}
               {attackSummaries.length > 1 ? <div className="weapon-form-summaries">
                 {attackSummaries.map(summary => <div key={summary.form ?? 'weapon'}>
                   <small>{attackLine(summary)}</small>
@@ -2224,23 +2260,6 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 {typeof a.entry?.data.form_effect === 'string' && a.entry.data.form_effect && <SourceNote source="Untamed Form" note={a.entry.data.form_effect} inlineSource={false} />}
               </small>}{capacity > 0 && <small> · {loaded}/{capacity} loaded</small>}</summary>
             <div className="row">{equipControls}</div>
-            {stackable && <div className="row" role="group" aria-label={`${displayName} quantity`}>
-              <button type="button" aria-label={`Remove one ${displayName} from stack`} disabled={quantity <= 1}
-                onClick={() => confirmRemoval(`one ${displayName}`, () => {
-                  const last = members[members.length - 1]
-                  const count = weaponStackQuantity(last)
-                  if (count > 1) update(last.id, { quantity: count - 1,
-                    thrownSpent: (last.thrownSpent ?? []).filter(index => index < count - 1),
-                    stoneraiserSpent: (last.stoneraiserSpent ?? []).filter(index => index < count - 1),
-                    ...(last.mowDownSpent ? { mowDownSpent: last.mowDownSpent.filter(index => index < count - 1) } : {}) })
-                  else saveWeapons(weapons.filter(weapon => weapon.id !== last.id),
-                    { ...(c.mechanicEnduringMod?.kind === 'weapon' && c.mechanicEnduringMod.item === last.id ? setEnduringMod(c) : {}),
-                      ...clearItemGlitching(c, 'weapon', last.id) })
-                })}>−</button>
-              <span>{quantity}</span>
-              <button type="button" aria-label={`Add one ${displayName} to stack`} disabled={quantity >= 1000}
-                onClick={() => update(w.id, { quantity: weaponStackQuantity(w) + 1 })}>+</button>
-            </div>}
             {!attachmentSource && (canAttachWeapon(entries, w) || w.attachedWeapon) && <label>Attached weapon{' '}
               <select aria-label={`Attached weapon: ${displayName}`} value={w.attachedWeapon ?? ''}
                 onChange={event => {
@@ -2566,6 +2585,22 @@ function ShieldDurability({ c, entries, shield }: Pick<SectionProps, 'c' | 'entr
   </small>
 }
 
+function SanguineRecovery({ c, entries, save, shield }: SectionProps & { shield: OwnedShield }) {
+  const [bleed, setBleed] = useState(0)
+  const recovery = Math.min(bleed, shieldStats(shield, c, entries).hardness, shield.damage)
+  return <div className="row">
+    <label>Bleed damage <input type="number" min={0} step={1} aria-label="Sanguine Klar bleed damage" value={bleed}
+      onChange={event => {
+        const value = event.target.valueAsNumber
+        setBleed(Number.isSafeInteger(value) && value >= 0 ? value : 0)
+      }} /></label>
+    <button type="button" disabled={recovery <= 0 || equippedShield(c)?.id !== shield.id}
+      onClick={() => save(shieldChange(c, shield, { damage: shield.damage - recovery }))}>
+      Recover {recovery} HP <ActionIcon actions="Free Action" />
+    </button>
+  </div>
+}
+
 export function WarmaskGear({ c, entries }: SectionProps) {
   if (!c.systems.includes('pf2e') || !activeFeatsNamed(c, 'Orc Warmask').length) return null
   const source = warmaskSource(c)
@@ -2633,6 +2668,10 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
   const grantedShields = ownedShields(c).filter(shield => shield.id !== c.shield?.id)
   const equipped = equippedShield(c)
   const materialOptions = part !== 'armor' && shield && !shield.material ? shieldMaterialOptions(entries, shield, c.systems) : []
+  const sanguineRune = shield && sanguineKlarReinforcing(c, shield)
+  const blessingRune = shield && blessedShieldBenefit(c, shield, entries)?.rune
+  const grantedShieldRune = sanguineRune && (!blessingRune || SHIELD_RUNES[sanguineRune].level > SHIELD_RUNES[blessingRune].level)
+    ? sanguineRune : blessingRune
   return (
     <div className="col gear-list">
       {part !== 'shield' && <><Search c={c} save={save} entries={entries} kind="armor" label="Add Armor"
@@ -2931,6 +2970,16 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
                 onChange={(e) => { if (!shieldAlwaysRaisedSource(c)) save(shieldRaisedChange(c, e.target.checked, entries, shield)) }} />
               {isBucklerShield(shield.name) ? 'Raise Buckler' : 'Raised'} (+{shieldAcBonus(c, entries)} AC)</label>
           </header>
+          {isSanguineKlar(shield.name) && <label>Grade{' '}
+            <select aria-label="Sanguine Klar grade" value={shield.name} onChange={event => {
+              const entry = shieldEntry(entries, event.target.value)
+              if (!entry || !isSanguineKlar(entry.name)) return
+              save(shieldChange(c, { ...shield, name: entry.name, hardness: Number(entry.data.hardness), hp: Number(entry.data.hp) }, {}))
+            }}>
+              {['Sanguine Klar', 'Sanguine Klar (Greater)'].filter(name => shieldEntry(entries, name))
+                .map(name => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </label>}
           {shieldAllowsAttachments(shield) && !isKlarShield(shield.name) && <ShieldAttachment c={c} entries={entries} save={save} shield={shield} />}
           {shieldUpgrades && <div className="row">
             {shield.material ? <div className="gear-runes"><span>Material</span>
@@ -2946,7 +2995,8 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
               {materialOptions.map(entry => <option value={entry.id} key={entry.id}>{entry.name} (Level {entry.level})</option>)}
             </SearchableSelect>}
             <ShieldRune rune={shield.reinforcingRune} entries={entries}
-              granted={blessedShieldBenefit(c, shield, entries)?.rune}
+              granted={grantedShieldRune}
+              grantedSource={grantedShieldRune && grantedShieldRune === sanguineRune ? 'Sanguine Klar' : 'Blessed Shield'}
               locked={championBlessings(c).includes('Blessed Shield')}
               onChange={reinforcingRune => save({ shield: { ...shield, reinforcingRune } })} />
           </div>}
@@ -2973,6 +3023,7 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
           </label>}
           <ShieldDurability c={c} entries={entries} shield={shield} />
           <NamedArmorAbilities entry={shieldEntry(entries, shield.name)} />
+          {isSanguineKlar(shield.name) && <SanguineRecovery c={c} entries={entries} save={save} shield={shield} />}
           <button type="button" className="spell-remove" aria-label={`Remove ${shield.name}`} title="Remove"
             onClick={() => confirmRemoval(`shield "${shield.name}"`, () => save({ shield: undefined }))}>×</button>
         </article>
