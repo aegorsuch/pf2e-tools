@@ -122,11 +122,22 @@ it('grants Avenger divine skill, medium armor and deity-favored weapon proficien
   const deity: ContentEntry = { ...rogue, id: 'deity', kind: 'deity', name: 'Deity',
     data: { skill: 'Religion', favored_weapon: 'Sawtooth Saber' } }
   const saber: ContentEntry = { ...dagger, name: 'Sawtooth Saber', data: { ...dagger.data, weapon_category: 'Advanced' } }
+  const klass: ContentEntry = { ...rogue, data: { ...rogue.data, attack_proficiency: 'Trained in simple weapons, trained in martial weapons, trained in unarmed attacks' } }
+  const tricks: ContentEntry = { ...rogue, id: 'tricks', kind: 'classFeature', name: 'Weapon Tricks', level: 5,
+    data: { class: 'Rogue' }, description: 'You gain expert proficiency in simple weapons, martial weapons, and unarmed attacks.' }
+  const master: ContentEntry = { ...tricks, id: 'master-tricks', name: 'Master Tricks', level: 13,
+    description: 'Your proficiency ranks increase to master for all simple weapons, martial weapons, and unarmed attacks.' }
+  const entries = [klass, deity, saber, tricks, master, dagger]
   const c: Character = { ...base, subclass: 'Avenger', deity: deity.name, feats: [] }
   expect(ranksAt(c, [rogue, deity]).Religion).toBe(1)
   expect(armorRanks(c, [rogue]).Medium).toBe(2)
-  expect(weaponAttack(c, [rogue, deity, saber], { id: 'saber', name: saber.name, potency: 0, striking: 0, runes: [] }).rank).toBe(2)
-  expect(weaponAttack({ ...c, level: 9 }, [rogue, deity, saber], { id: 'saber', name: saber.name, potency: 0, striking: 0, runes: [] }).rank).toBe(2)
+  const weapon = { id: 'saber', name: saber.name, potency: 0, striking: 0, runes: [] }
+  for (const [level, rank] of [[1, 1], [5, 2], [13, 3], [19, 3], [20, 3]]) {
+    const character = { ...c, level }
+    expect(weaponAttack(character, entries, weapon).rank).toBe(rank)
+    expect(weaponAttack(character, entries, weapon).attack)
+      .toBe(weaponAttack(character, entries, { ...weapon, name: 'Dagger' }).attack)
+  }
   const withWeapon = { ...c, weapons: [{ id: 'saber', name: saber.name, potency: 0, striking: 0, runes: [] }] }
   const markup = renderToStaticMarkup(createElement(WeaponList, { c: withWeapon, entries: [rogue, deity, saber], save: () => {}, displayOnly: true }))
   expect(markup).not.toContain('sneak attack applies to your prey')

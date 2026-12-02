@@ -427,6 +427,21 @@ it('offers Bloodrager repertoire spells from the chosen tradition without manual
   expect(html).not.toContain('Spell slots:')
 })
 
+it.each(['Bard', 'Bloodrager'])('offers rank 2 Tailwind without a rank 1 selection for %s', className => {
+  const c: Character = className === 'Bard'
+    ? { ...base, level: 8, spellcasting: { ability: 'cha', tradition: 'Occult', rank: 1, slots: { 1: 2, 2: 2 }, prepared: {} } }
+    : { ...base, className: 'Barbarian', subclass: 'Bloodrager', level: 8,
+      feats: [{ name: 'Bloodrager Dedication', type: 'Class Feat', level: 2, choice: 'Occult' },
+        { name: 'Rising Blood Magic', type: 'Class Feat', level: 4 }] }
+  const spell = (name: string): ContentEntry => ({ ...baseEntry(name), kind: 'spell',
+    data: { tradition: 'Occult' } })
+  const entries = [{ ...baseEntry('Bard'), data: { tradition: 'Occult' } }, spell('Tailwind'), spell('Other Spell')]
+  const html = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
+  const picker = /<select[^>]*aria-label="Spell Rank 2 slot 1"[\s\S]*?<\/select>/.exec(html)?.[0]
+  expect(picker).toContain('Tailwind')
+  expect(picker).not.toContain('Other Spell')
+})
+
 it.each(['Primal', 'Occult'])('uses %s Bloodrager spellcasting, repertoire, attack cantrip rules, and rage damage', tradition => {
   const attack: ContentEntry = { ...baseEntry('Gouging Claw'), kind: 'spell', traits: ['Cantrip', 'Attack'],
     data: { tradition, actions: 'Two Actions' } }

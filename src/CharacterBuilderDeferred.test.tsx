@@ -143,7 +143,7 @@ it('rolls weapon and rune damage together without opening the equipment card', a
     await act(async () => root.render(<WeaponList c={spirit} entries={[sword]} save={() => {}} />))
     expect(elementalRoll.textContent).toContain('1d4+1d6 Spirit')
     await act(async () => elementalRoll.click())
-    expect(elementalRoll.textContent?.trim()).toBe('Melee Damage 6 Slashing + 1 Spirit + 1 Spirit')
+    expect(elementalRoll.textContent?.trim()).toBe('Melee Damage 6 Slashing + 2 Spirit')
     await act(async () => elementalRoll.click())
     const force: Character = { ...torch, weapons: [{ ...torch.weapons![0],
       runes: ['Ashen (Greater)', 'Flaming (Greater)', 'Impactful', 'Wounding'] }] }

@@ -5,7 +5,7 @@ import type { ContentEntry } from './types'
 
 type Damage = { label: string; dice: number; sides: number; type: string; bonus?: number; minimum?: number; unrolled?: string[]; targetComponents?: number; bloodRageBleed?: number; physicalAttack?: boolean; hideLabel?: boolean
   additional?: { dice: number; sides: number; type: string; label?: string; bonus?: number; minimum?: number }; outcomes?: { label: string; dice: number }[]
-  components?: { dice: number; sides: number; type: string; displayType?: string; bonus?: number }[]; combineComponents?: boolean; note?: string }
+  components?: { dice: number; sides: number; type: string; displayType?: string; groupType?: string; bonus?: number }[]; combineComponents?: boolean; note?: string }
 type DamageResult = number | number[] | { primary: number; additional: number }
 type DamageRollState = DamageResult | { damage: Damage; result: DamageResult }
 export const damageGroupingType = (type: string) => type.replace(/\s*\((?:[^()]*,\s*)?conditional\)$/i, '').toLowerCase()
@@ -753,11 +753,12 @@ function DamageResultText({ damage, result, showPrimaryLabel = true, separator =
 }) {
   return Array.isArray(result) ? damage.components
     ? <> {(() => {
-      const components = [{ type: damage.type, displayType: damage.type }, ...damage.components]
+      const components = [{ type: damage.type, displayType: damage.type, groupType: damage.type }, ...damage.components]
       const totals = damage.combineComponents ? components.reduce<{ type: string; displayType: string; value: number }[]>((groups, component, index) => {
-        const group = groups.find(item => damageGroupingType(item.type) === damageGroupingType(component.type))
+        const groupType = component.groupType ?? component.type
+        const group = groups.find(item => damageGroupingType(item.type) === damageGroupingType(groupType))
         if (group) group.value += result[index]
-        else groups.push({ type: component.type, displayType: component.displayType ?? component.type, value: result[index] })
+        else groups.push({ type: groupType, displayType: component.displayType ?? component.type, value: result[index] })
         return groups
       }, []) : components.map((component, index) => ({ type: component.type, displayType: component.displayType ?? component.type, value: result[index] }))
       if (damage.combineComponents && damage.minimum !== undefined) totals[0].value = Math.max(damage.minimum, totals[0].value)

@@ -2735,7 +2735,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
         cantrip: entry.traits.some(trait => trait.toLowerCase() === 'cantrip'), forced: false }))
     const available = [...availableClassSpells, ...deitySpells]
       .filter(spell => spell.forced || !preventDuplicateSpells
-        || !selectedGrantNames.has(spell.name.toLowerCase()))
+        || !selectedGrantNames.has(spell.name.toLowerCase()) || spell.name.toLowerCase() === 'tailwind')
       .map(spell => {
         const entry = spell.entryId ? spellIndex.byId.get(spell.entryId) : spellIndex.byName.get(spell.name)
         const baseRank = entry && Number.isInteger(entry.level) && entry.level >= 1 && entry.level <= 10
@@ -2758,9 +2758,12 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     return Array.from({ length: 11 }, (_, rank) => {
       const options = available
       .filter(spell => rank === 0 ? spell.cantrip : !spell.cantrip
-        && (bloodrager ? spell.baseRank === rank || spell.baseRank < rank
+        && (spell.name.toLowerCase() === 'tailwind' && spell.baseRank === 1 && rank === 2
+          || (bloodrager ? spell.baseRank === rank || spell.baseRank < rank
           && (bloodragerKnownRanks.get(spell.name.toLowerCase()) ?? Infinity) <= rank
-          : bard ? spell.baseRank === rank : spell.rank <= rank))
+          : bard ? spell.baseRank === rank : spell.rank <= rank)))
+      .filter(spell => spell.forced || !preventDuplicateSpells || !selectedGrantNames.has(spell.name.toLowerCase())
+        || spell.name.toLowerCase() === 'tailwind' && spell.baseRank === 1 && rank === 2)
       .filter(spell => {
         const entry = spell.entryId ? spellIndex.byId.get(spell.entryId) : spellIndex.byName.get(spell.name)
         const traditions = String(entry?.data.tradition ?? '').toLowerCase().split(/,\s*/)

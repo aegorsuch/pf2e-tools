@@ -86,6 +86,18 @@ it("implements South Wind's Scorch Song with Warming Zephyr and striking-based f
     .toEqual([expect.objectContaining({ source: 'Embodiment of Battle (status)', value: '2' })])
 })
 
+it("uses Avenger's master weapon proficiency for Scorch Song at level 20", () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['equipment-5030', 'weapon-393', 'deity-292', 'class-37',
+    'class-feature-751', 'class-feature-761'].includes(String(hit._id))), 'pf2e')
+  const weapon = owned("South Wind's Scorch Song")
+  const avenger: Character = { ...c, className: 'Rogue', subclass: 'Avenger', deity: 'Sarenrae', level: 20,
+    abilities: { ...c.abilities, str: 10, dex: 24 },
+    feats: [{ name: 'Dervish Dance (Avenger)', type: 'Archetype Feat', level: 2 }],
+    weapons: [weapon] }
+  expect(weaponAttack(avenger, entries, weapon)).toMatchObject({ rank: 3, attack: 36 })
+})
+
 it("displays Scorch Song as a scimitar and marks it favored only for a matching deity", () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
   const entries = mapAonHits(hits.filter(hit => ['equipment-5030', 'weapon-393', 'deity-292']

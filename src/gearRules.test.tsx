@@ -815,12 +815,16 @@ it.each([
   const unholy = content('item', 'Unholy', { item_subcategory: 'Weapon Property Runes' }, 11)
   const astral = content('item', 'Astral', { item_subcategory: 'Weapon Property Runes' }, 9)
   const greaterAstral = content('item', 'Astral (Greater)', { item_subcategory: 'Weapon Property Runes' }, 15)
-  const entries = [klass, sword, favoredDeity, holy, unholy, astral, greaterAstral]
+  const tricks = { ...content('classFeature', 'Weapon Tricks', { class: 'Rogue' }, 5),
+    description: 'You gain expert proficiency in simple weapons, martial weapons, and unarmed attacks.' }
+  const master = { ...content('classFeature', 'Master Tricks', { class: 'Rogue' }, 13),
+    description: 'Your proficiency ranks increase to master for all simple weapons, martial weapons, and unarmed attacks.' }
+  const entries = [klass, sword, favoredDeity, holy, unholy, astral, greaterAstral, tricks, master]
   const weapon = { ...main, potency: 0, striking: 0 }
   const c: Character = { ...base, className, subclass, deity: 'Patron', level: 15, sanctification, weapons: [weapon] }
 
   expect(weaponAttack({ ...c, level: 5 }, entries, weapon).rank).toBe(2)
-  expect(weaponAttack({ ...c, level: 19 }, entries, weapon).rank).toBe(4)
+  expect(weaponAttack({ ...c, level: 19 }, entries, weapon).rank).toBe(className === 'Rogue' ? 3 : 4)
   expect(effectiveWeapon({ ...c, level: 10 }, entries, weapon)).toMatchObject({ material: 'Orichalcum' })
   expect(effectiveWeapon({ ...c, level: 10 }, entries, weapon).runes).not.toContain(sanctification)
   expect(effectiveWeapon(c, entries, weapon)).toMatchObject({

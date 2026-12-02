@@ -298,7 +298,9 @@ function WeaponDamage({ name, value, minimum, extras, kind, range, scatter = fal
     group.bonus += component.bonus ?? 0
     return result
   }, [])
-  const rollGroups = [...new Set(orderedComponents.map(component => damageGroupingType(component.type)))]
+  const rollGroupType = (component: (typeof orderedComponents)[number]) =>
+    /^persistent\b/i.test(component.type) ? component.type : component.formulaType
+  const rollGroups = [...new Set(orderedComponents.map(component => damageGroupingType(rollGroupType(component))))]
   const targetComponents = rollGroups.findIndex(type => /\bsplash\b/i.test(type))
   const order = (group: (typeof groups)[number]) => group.primary ? 0
     : /\bsplash\b/i.test(group.formulaType) ? 3 : /^persistent\b/i.test(group.formulaType) ? 2 : 1
@@ -310,7 +312,9 @@ function WeaponDamage({ name, value, minimum, extras, kind, range, scatter = fal
     return `${dice}${group.bonus ? `${dice && group.bonus > 0 ? '+' : ''}${group.bonus}` : dice ? '' : '0'} ${group.formulaType}${targetComponents >= 0 && !/\bsplash\b/i.test(group.formulaType) ? ' (Target)' : ''}`
   }), ...unrolled].join(' + ')
   return <span onClick={event => { event.preventDefault(); event.stopPropagation() }}><DamageRoll name={name} toggleResult preserveDamage resultOnButton buttonLabel={label} buttonText={`${label} ${formula}`}
-    damage={{ label: 'Damage', ...primary, minimum, components: orderedComponents.slice(1), combineComponents: true, unrolled,
+    damage={{ label: 'Damage', ...primary, minimum,
+      components: orderedComponents.slice(1).map(component => ({ ...component, groupType: rollGroupType(component) })),
+      combineComponents: true, unrolled,
       targetComponents: targetComponents >= 0 ? targetComponents : undefined }} /></span>
 }
 

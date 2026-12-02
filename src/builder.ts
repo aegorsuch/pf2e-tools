@@ -7297,7 +7297,7 @@ function weaponTraining(c: Character, entries: ContentEntry[], weapon: OwnedWeap
   const dedicationBombRank = alchemicalBomb && activeFeatsNamed(c, 'Alchemist Dedication').length ? 1 : 0
   const favoredWeaponRank = c.level >= 19 ? 4 : c.level >= 13 ? 3 : c.level >= 5 ? 2 : 1
   const avengerRank = rogueRackets(c, entries).includes('Avenger') && isFavoredWeapon(c, entries, weapon.name)
-    ? Math.max(favoredWeaponRank, baseWeaponRanks(c, entries).Simple, baseWeaponRanks(c, entries).Martial) : 0
+    ? Math.max(1, baseWeaponRanks(c, entries).Simple, baseWeaponRanks(c, entries).Martial) : 0
   const vindicatorRank = isVindicator(c, entries) && isFavoredWeapon(c, entries, weapon.name)
     ? Math.max(favoredWeaponRank, category === 'Advanced' ? ranks.Martial : 0) : 0
   const martialExperience = activeFeatsNamed(c, 'Martial Experience').length > 0
