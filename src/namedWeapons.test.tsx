@@ -612,7 +612,7 @@ const namedCatalog: ContentEntry[] = [...catalog, rune('Ghost Touch'), rune('Vor
   gunMelee, gunRanged, shadowpiercer, callooh, fallenStars, finalStand,
 ]
 
-it.each([false, true])('locks Greater Astral on every Serithtial blade form (%s)', displayOnly => {
+it.each([false, true])('locks four runes on every Serithtial blade form (%s)', displayOnly => {
   const serithtial = specific('Serithtial', 'Bastard Sword', '+4 major striking holy', [])
   const entries = [...namedCatalog, serithtial, rune('Astral (Greater)'), rune('Grievous')]
   expect(weaponEntry(entries, 'Serithtial')?.data.named_weapon_base).toBe('Longsword')
@@ -621,17 +621,52 @@ it.each([false, true])('locks Greater Astral on every Serithtial blade form (%s)
   expect(forms).toHaveLength(1)
   for (const name of ['Serithtial', 'Serithtial (Longsword)', 'Serithtial (Rapier)']) {
     const weapon = { ...owned(name), runes: ['Flaming'] }
-    expect(effectiveWeapon(c, entries, weapon).runes).toEqual(['Holy', 'Astral (Greater)', 'Grievous', 'Flaming'])
+    expect(effectiveWeapon(c, entries, weapon).runes).toEqual(['Holy', 'Astral (Greater)', 'Grievous', 'Serrating'])
     expect(effectiveWeapon(c, entries, { ...weapon, runes: ['Astral (Greater)'] }).runes)
-      .toEqual(['Holy', 'Astral (Greater)', 'Grievous'])
+      .toEqual(['Holy', 'Astral (Greater)', 'Grievous', 'Serrating'])
     const markup = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [weapon] }} entries={entries}
       save={() => {}} displayOnly={displayOnly} />)
     if (!displayOnly) {
-      expect(markup).toContain('>Astral (Greater)</button>')
-      expect(markup).not.toContain('aria-label="Remove Astral (Greater) rune"')
+      for (const name of ['Astral (Greater)', 'Grievous', 'Serrating', 'Holy']) {
+        expect(markup).toContain(`>${name}</button>`)
+        expect(markup).not.toContain(`aria-label="Remove ${name} rune"`)
+      }
+      expect(markup).not.toContain('aria-label="Add property rune"')
+      expect(markup).not.toContain('>Flaming</button>')
     }
     expect(weapon.runes).toEqual(['Flaming'])
   }
+})
+
+it('gives favored Serithtial a separate Blessed Armament rune with feat-limited options', () => {
+  const serithtial = specific('Serithtial', 'Bastard Sword', '+4 major striking holy', [])
+  const deity: ContentEntry = { ...serithtial, id: 'iomedae', name: 'Iomedae', kind: 'deity',
+    data: { favored_weapon: 'Longsword', sanctification: 'holy', sanctification_required: true } }
+  const entries = [...namedCatalog, serithtial, deity, rune('Serrating'), rune('Fearsome'), rune('Brilliant'), rune('Keen')]
+  const weapon = owned('Serithtial')
+  const champion: Character = { ...c, className: 'Champion', deity: 'Iomedae', level: 20,
+    blessing: 'Blessed Armament', weapons: [weapon] }
+  const render = (character: Character) => renderToStaticMarkup(<WeaponList c={character} entries={entries} save={() => {}} />)
+  const ordinary = render(champion)
+  expect(ordinary).toContain('aria-label="Add blessed armament rune"')
+  expect(ordinary).toContain('>Fearsome</option>')
+  expect(ordinary).not.toContain('>Brilliant</option>')
+  expect(ordinary).not.toContain('aria-label="Add property rune"')
+  const radiant = { ...champion, feats: [{ name: 'Radiant Armament', type: 'Class Feat', level: 10 }] }
+  expect(render(radiant)).toContain('>Brilliant</option>')
+  expect(render(radiant)).not.toContain('>Keen</option>')
+  const paragon = { ...radiant, feats: [...radiant.feats, { name: 'Armament Paragon', type: 'Class Feat', level: 20 }] }
+  expect(render(paragon)).toContain('>Keen</option>')
+  expect(effectiveWeapon({ ...paragon, blessedArmament: { weaponId: weapon.id, rune: 'Keen' } }, entries, weapon).runes)
+    .toEqual(['Holy', 'Astral (Greater)', 'Grievous', 'Serrating', 'Keen'])
+  const selected = { ...radiant, blessedArmament: { weaponId: weapon.id, rune: 'Brilliant' } }
+  expect(effectiveWeapon(selected, entries, weapon).runes).toEqual(['Holy', 'Astral (Greater)', 'Grievous', 'Serrating', 'Brilliant'])
+  expect(render(selected)).toContain('aria-label="Remove Brilliant rune"')
+  expect(render({ ...champion, deity: undefined })).not.toContain('aria-label="Add blessed armament rune"')
+  expect(effectiveWeapon({ ...champion, blessedArmament: { weaponId: weapon.id, rune: 'Flaming' } }, entries, weapon).runes)
+    .toEqual(['Holy', 'Astral (Greater)', 'Grievous', 'Serrating'])
+  expect(effectiveWeapon({ ...paragon, blessedArmament: { weaponId: weapon.id, rune: 'Grievous' } }, entries, weapon).runes)
+    .toEqual(['Holy', 'Astral (Greater)', 'Grievous', 'Serrating'])
 })
 
 it('keeps Serithtial blade selection and item abilities in Equipment only', () => {

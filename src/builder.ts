@@ -6969,6 +6969,7 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
   const pathfinderSlots = pathfinderAgentExpertSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) })
   const surgeonSlots = augmentationSurgeonExpertSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries)
   const backgroundSlots = backgroundLoreIncreaseSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries)
+  const skilledHumanLevel = isSkilledHuman(c) && c.level >= 5 && beforeLevel > 5 ? 5 : undefined
   const increases = new Set(skillIncreaseLevels(c).filter(level => level < beforeLevel))
   // Feat-granted ranks must precede skill increases spent at later levels.
   const levels = [...new Set([...increases, ...(scrapperLevel === undefined ? [] : [scrapperLevel]),
@@ -6978,8 +6979,13 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
     ...(pirateLevel === undefined ? [] : [pirateLevel]), ...(ancestralLevel === undefined ? [] : [ancestralLevel]),
     ...(longevityLevel === undefined ? [] : [longevityLevel]), ...educationSlots.map(slot => slot.level),
     ...ingenuitySlots.map(slot => slot.level), ...signiferSlots.map(slot => slot.level), ...pathfinderSlots.map(slot => slot.level), ...surgeonSlots.map(slot => slot.level),
-    ...backgroundSlots.map(slot => slot.level)])].sort((a, b) => a - b)
+    ...backgroundSlots.map(slot => slot.level), ...(skilledHumanLevel === undefined ? [] : [skilledHumanLevel])])].sort((a, b) => a - b)
   for (const l of levels) {
+    if (l === skilledHumanLevel) {
+      const skill = c.skillIncreases?.['skilled-human:5']
+      if (skill && ranks[skill] === 1 && (statDefs(c).some(stat => stat.kind === 'skill' && stat.name === skill)
+        || /.+\s+lore$/i.test(skill))) ranks[skill] = 2
+    }
     if (l === longevityLevel) {
       const skill = c.skillIncreases?.[LONGEVITY_EXPERT_SLOT]
       if (skill && ranks[skill] === 1) ranks[skill] = 2
@@ -11165,6 +11171,9 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
           || entry?.data.named_weapon_source === 'Shadowpiercer' && runeBaseName(rune) === 'Astral'
           || entry?.data.named_weapon_source === 'Scalding Gauntlet' && runeBaseName(rune) === 'Ashen'
         ) || !builtIn.runes.some(built => runeBaseName(built) === runeBaseName(rune)))])] }
+    if (entry?.data.named_weapon_source === 'Serithtial' && builtIn) {
+      enhanced = { ...enhanced, runes: builtIn.runes }
+    }
     if (weapon.osteoArmament && canBeOsteoArmament(c, entries, weapon)) {
       const decaying = osteoArmamentRune(c, entries, weapon)
       enhanced = { ...enhanced, material: undefined, runes: decaying

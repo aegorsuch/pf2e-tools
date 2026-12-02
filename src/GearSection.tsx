@@ -1720,7 +1720,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const grantedClanWeapon = isGrantedDwarfClanWeapon(c, entries, w)
         const freeShifting = livingWeapon || inheritedLivingWeapon && enhanced.runes.some(rune => runeName(rune) === 'Shifting')
         const blessed = strengthSource ? undefined : blessedArmamentRune(c, entries, { ...enhanced, runes: unarmed ? handwraps?.runes ?? []
-          : livingWeapon ? livingWeaponRunes({ ...w, ...shared }) : haft ? enhanced.runes : [...w.runes, ...grantedWeaponRunes] })
+          : livingWeapon ? livingWeaponRunes({ ...w, ...shared }) : haft ? enhanced.runes
+            : [...(builtIn?.runes ?? []), ...(namedSource === 'Serithtial' ? [] : w.runes), ...grantedWeaponRunes] })
         const uninheritedRunes = getSettings().gauntletHandwrapRunes && /\bgauntlet\b/i.test(enhanced.name)
           ? effectiveWeapon(c, entries, w, false).runes : enhanced.runes
         const gauntletRunes = enhanced.runes.filter(rune => !uninheritedRunes.some(existing => runeBaseName(existing) === runeBaseName(rune)))
@@ -2218,7 +2219,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 && !builtIn?.runes.includes(rune))}
               entries={entries} options={unarmed || linkedSource ? [] : eligibleWeaponRunes(entries, { ...w, runes: [...shared.runes, ...enhanced.runes] }).filter((rune) => (!freeShifting || rune.name !== 'Shifting')
                 && !gauntletRunes.some(grant => runeBaseName(grant) === runeBaseName(rune.name)))}
-              limit={Math.max(0, (limitedClawedGauntlet ? Math.min(4, maxPropertyRunes(enhanced.potency, enhanced.material, runeCapacity))
+              limit={Math.max(0, (limitedClawedGauntlet || namedSource === 'Serithtial' ? Math.min(4, maxPropertyRunes(enhanced.potency, enhanced.material, runeCapacity))
                 : maxPropertyRunes(enhanced.potency, enhanced.material, runeCapacity))
                 - (builtIn?.runes.length ?? 0) - grantedWeaponRunes.length - (limitedClawedGauntlet ? gauntletRunes.length : 0))} freeRunes={freeRunes}
               armament={!displayOnly && !blessed && !unarmed && !strengthSource && isBlessedArmament(c, entries, w) ? {

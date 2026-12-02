@@ -87,8 +87,8 @@ export const ELEMENTAL_GAUNTLET_SOURCES = Object.keys(SCALDING_RUNES)
 const runeBase = (rune: string) => rune.replace(/ \((?:Lesser|Greater|Major|True)\)$/, '')
 
 function artifactRunes(entry: ContentEntry, runes: string) {
+  if (entry.name === 'Serithtial') return 'Holy;Astral (Greater);Grievous;Serrating'
   return [...new Set([...runes.split(';').filter(Boolean),
-    ...(entry.name === 'Serithtial' ? ['Astral (Greater)'] : []),
     ...(entry.name === 'Coldstar Pistols' || entry.data.named_weapon_source === 'Coldstar Pistols' ? ['Impossible'] : []),
     ...(entry.name === 'Wintershot (Artifact)' ? ['Impossible'] : []),
     ...(entry.traits.some(trait => trait.toLowerCase() === 'artifact') ? ['Grievous'] : [])])].join(';')

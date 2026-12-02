@@ -1717,6 +1717,23 @@ it('adds Skilled Human trained and 5th-level expert tokens to standard skill con
   expect(renderToStaticMarkup(tree())).toMatch(/<button type="button" class="on" aria-pressed="true" aria-label="Stealth Trained"/)
 })
 
+it.each([false, true])('spends the Skilled Human expert token on trained Crafting with conversion %s', conversion => {
+  const previous = getSettings().skillTokenConversion
+  updateSettings({ skillTokenConversion: conversion })
+  onTestFinished(() => updateSettings({ skillTokenConversion: previous }))
+  let c: Character = { ...base, level: 5, ancestry: 'Human', heritage: 'Skilled Human',
+    skillPicks: ['Crafting', 'Stealth'], skillIncreases: { 3: 'Nature', 5: 'Stealth' } }
+  const tree = () => SkillsSection({ c, entries: [ranger], save: patch => { c = { ...c, ...patch } }, part: 'skills' })
+  expect(skillRankBudget(c, [ranger]).expert).toBe(1)
+  expect(ranksAt(c, [ranger]).Crafting).toBe(1)
+  const button = findButtons(tree()).get('Crafting Expert')!
+  expect(button.disabled).toBe(false)
+  ;(button.onClick as () => void)()
+  expect(ranksAt(c, [ranger]).Crafting).toBe(2)
+  expect(skillRankBudget(c, [ranger]).expert).toBe(0)
+  expect(ranksAt(c, [ranger], 5).Crafting).toBe(1)
+})
+
 function findSelect(node: ReactNode, label: string): Record<string, unknown> | undefined {
   let found: Record<string, unknown> | undefined
   Children.forEach(node, child => {
