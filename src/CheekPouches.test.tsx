@@ -64,6 +64,13 @@ it('stows weapons and prevents legacy pouch weapons from counting as held', () =
   expect(cheekPouchStatus({ ...legacy, feats: [] }, entries).hasPouches).toBe(false)
 })
 
+it('counts all weapons in a stored stack against pouch capacity', () => {
+  const gun = { id: 'gun', name: 'Gun', potency: 0, striking: 0, runes: [], quantity: 5 }
+  expect(storeCheekItem({ ...base, weapons: [gun] }, entries, 'w:gun'))
+    .toEqual({ error: 'Item exceeds cheek pouch capacity.' })
+  expect(cheekPouchStatus({ ...base, weapons: [{ ...gun, quantity: 3, cheekStored: true }] }, entries).count).toBe(3)
+})
+
 it('unequips a held stack when its last available item is stored', () => {
   const c = { ...base, equipment: [{ name: 'Grenade', qty: 2, equipped: true }] }
   const first = store(c, 'e:0:Grenade')

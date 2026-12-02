@@ -1,5 +1,5 @@
 import { activeFeatsNamed, armorBulk, armorEntry, automaticBackpack, automaticBackpackIndex, automaticSkillItems,
-  bulkLimits, effectiveHandwraps, isGrantedDwarfClanWeapon, isLockedWeapon, ownedArmors, shieldEntry, weaponCategory, weaponEntry } from './builder'
+  bulkLimits, effectiveHandwraps, isGrantedDwarfClanWeapon, isLockedWeapon, ownedArmors, shieldEntry, weaponCategory, weaponEntry, weaponStackQuantity } from './builder'
 import { companionEmpathyBracelets } from './companions'
 import { ATTACHED_WEAPONS, HAFT_STRIKER_WEAPON, OVERSIZED_THROW } from './supplemental'
 import type { Character, ContentEntry } from './types'
@@ -73,7 +73,7 @@ export function carriedBulk(c: Character, entries: ContentEntry[]) {
       || weapon.id === HAFT_STRIKER_WEAPON.id || weapon.id === OVERSIZED_THROW.id
       || isLockedWeapon(c, weapon.name, entries, weapon.id) && !isGrantedDwarfClanWeapon(c, entries, weapon)) continue
     if (weapon.cheekStored && activeFeatsNamed(c, 'Interdimensional Cheek Portal').length) continue
-    add(entry)
+    add(entry, weaponStackQuantity(weapon))
     if (weapon.attachedWeapon) {
       const attachment = weaponEntry(entries, weapon.attachedWeapon)
       const fallback = ATTACHED_WEAPONS.find(candidate => candidate.name === weapon.attachedWeapon)

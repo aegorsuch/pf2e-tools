@@ -1,4 +1,4 @@
-import { activeFeatsNamed, isRanged, weaponEntry, weaponHands } from './builder'
+import { activeFeatsNamed, isRanged, weaponEntry, weaponHands, weaponStackQuantity } from './builder'
 import type { Character, ContentEntry, OwnedWeapon } from './types'
 
 function itemBulk(entry?: ContentEntry) {
@@ -29,7 +29,7 @@ export function cheekPouchStatus(c: Character, entries: ContentEntry[]) {
       invalidQuantity: !Number.isInteger(item.cheekQty) || (item.cheekQty ?? 0) > item.qty
         || (item.cheekPreparedQty ?? 0) > (item.cheekQty ?? 0) }))
   const weapons = (c.weapons ?? []).filter(weapon => weapon.cheekStored)
-    .map(weapon => ({ name: weapon.name, qty: 1, bulk: itemBulk(weaponEntry(entries, weapon.name)), holstered: !!weapon.cheekHolstered,
+    .map(weapon => ({ name: weapon.name, qty: weaponStackQuantity(weapon), bulk: itemBulk(weaponEntry(entries, weapon.name)), holstered: !!weapon.cheekHolstered,
       invalidQuantity: !!weapon.cheekHolstered && !cheekHolsterEligible(c, entries, weapon) }))
   const stored = [...items, ...weapons]
   const count = stored.reduce((sum, item) => sum + item.qty, 0)

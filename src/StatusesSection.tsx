@@ -240,6 +240,7 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
     ...(defense.parryWeapon && defense.parry > 0 && (c.parrying || defense.stanceParry) ? ['Parry'] : []),
     ...(stance ? [stance.name] : []),
     ...(activeFeatsNamed(c, 'Poison Weapon').length ? ['Poison Weapon'] : []),
+    ...(c.systems.includes('pf2e') && activeFeatsNamed(c, 'Sacred Defense').length ? ['Sacred Defense'] : []),
     ...(c.companions ?? []).filter(companion => isBadgerCompanion(companion) && companion.badgerRageActive)
       .map(companion => `Badger Rage (${companion.name || companion.type})`),
     ...(c.companions ?? []).filter(companion => companion.id === c.mountedCompanionId)
@@ -271,7 +272,7 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
       && (c.ancestry === 'Vesk' && c.creatureAllyActive || activeCatAlly(c)
         || c.ancestry === 'Shirren' && c.shirrenCreatureAllyActive
         || c.ancestry === 'Lashunta' && c.lashuntaCreatureAlly) ? ['Summon Animal'] : []),
-    ...(c.activeFeatEffects ?? []).filter(name => name === 'Cloud Array'
+    ...(c.activeFeatEffects ?? []).filter(name => name === 'Sacred Defense' ? false : name === 'Cloud Array'
       ? c.systems.includes('sf2e') && !!activeFeatsNamed(c, name).length
       : name === 'Telluric Power' ? c.systems.includes('pf2e') && !!activeFeatsNamed(c, name).length : true),
     ...(c.zealousConvictionRank !== undefined ? ['Zealous Conviction'] : []),
@@ -316,8 +317,8 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
         <EntryDescription name={name} entry={zephyr.entry} entries={entries} character={c} hideButtonActions deferDetails />
       </span> : name
     }
-    if (name === 'Telluric Power') return <span onClick={event => event.stopPropagation()}>
-      <input type="checkbox" aria-label="Telluric Power active (status summary)" checked
+    if (name === 'Telluric Power' || name === 'Sacred Defense') return <span onClick={event => event.stopPropagation()}>
+      <input type="checkbox" aria-label={`${name} active (status summary)`} checked={isFeatEffectActive(c, name)}
         onChange={event => save(featEffectChange(c, name, event.target.checked))} />{' '}
       <EntryDescription name={name} entry={selectedFeatEntry(c, entries, name)} entries={entries}
         character={c} hideButtonActions deferDetails />
@@ -563,6 +564,12 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
       <input type="checkbox" aria-label="Telluric Power status" checked={isFeatEffectActive(c, 'Telluric Power')}
         onChange={event => save(featEffectChange(c, 'Telluric Power', event.target.checked))} />{' '}
       <EntryDescription name="Telluric Power" entry={telluricPowerEntry} entries={entries} character={c} hideButtonActions />
+    </> }] : []),
+    ...(c.systems.includes('pf2e') && activeFeatsNamed(c, 'Sacred Defense').length ? [{ name: 'Sacred Defense', element: <>
+      <input type="checkbox" aria-label="Sacred Defense status" checked={isFeatEffectActive(c, 'Sacred Defense')}
+        onChange={event => save(featEffectChange(c, 'Sacred Defense', event.target.checked))} />{' '}
+      <EntryDescription name="Sacred Defense" entry={selectedFeatEntry(c, entries, 'Sacred Defense')}
+        entries={entries} character={c} />
     </> }] : []),
     ...(activeFeatsNamed(c, 'Poison Weapon').length
       ? [{ name: 'Poison Weapon', element: <SimplePoisons c={c} entries={entries} save={save} /> }] : []),

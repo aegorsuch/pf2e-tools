@@ -107,6 +107,7 @@ export interface Settings {
   sarenraeScimitar: boolean
   combinationWeaponScaling: boolean
   compositeLongbowScaling: boolean
+  mammothBowRunes: boolean
   spiderLegLivingWeapon: boolean
   animalFeatureFinesseJaws: boolean
   necksplitterScaling: boolean
@@ -122,6 +123,7 @@ export interface Settings {
   unarmedCountsAsWeapons: boolean
   barbarianIgnoreAgile: boolean
   barbarianWarJavelinAccess: boolean
+  giantRageAllWeapons: boolean
   warmaskScaling: boolean
   automaticGear: boolean
   cyborgTestSubject: boolean
@@ -157,7 +159,7 @@ const DEFAULTS: Settings = {
   presenceIntensifierDaily: true,
   testSubjectDatajackScaling: true,
   studentOfApotheosisStrengthWisdom: true, iconFreeBoosts: true, cultistFreeBoosts: true, singleTrainingFeats: true, inventorFirearmAccess: true,
-  inventorArmorGauntlets: true, inventorArmorScaling: true, gauntletHandwrapRunes: true, sparkFistGauntlets: true, earthbreakerScaling: true, scimitarScaling: true, sarenraeScimitar: true, combinationWeaponScaling: true, compositeLongbowScaling: true, spiderLegLivingWeapon: true, animalFeatureFinesseJaws: true, necksplitterScaling: true, shieldSpikesWounding: true, butcheringAxeScaling: true, orcKnuckleDagger: true, stabbingShotStance: true, bucklerMeleeFinesse: true, freeHandFinesse: true, staffAcrobatSpear: true,
+  inventorArmorGauntlets: true, inventorArmorScaling: true, gauntletHandwrapRunes: true, sparkFistGauntlets: true, earthbreakerScaling: true, scimitarScaling: true, sarenraeScimitar: true, combinationWeaponScaling: true, compositeLongbowScaling: true, mammothBowRunes: true, giantRageAllWeapons: true, spiderLegLivingWeapon: true, animalFeatureFinesseJaws: true, necksplitterScaling: true, shieldSpikesWounding: true, butcheringAxeScaling: true, orcKnuckleDagger: true, stabbingShotStance: true, bucklerMeleeFinesse: true, freeHandFinesse: true, staffAcrobatSpear: true,
   staffAcrobatNoPrerequisites: true, whirlwindStanceNoPrerequisites: true, unarmedCountsAsWeapons: true,
   barbarianIgnoreAgile: true, barbarianWarJavelinAccess: true, warmaskScaling: true, automaticGear: true, cyborgTestSubject: true,
   singleAnimalCompanion: true, protectCompanionAll: true, familiarFastMovementAllSpeeds: true, aquaticPetFamiliar: true,

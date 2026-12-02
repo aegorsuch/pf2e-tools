@@ -1207,7 +1207,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
   return (
     <>
       {backgroundLores.map(slot => {
-        const options = backgroundLoreChoiceOptions(slot.background, deityLores, c.deity)
+        const options = backgroundLoreChoiceOptions(slot.background, deityLores, c.deity, entries)
         const used = backgroundLores.filter(other => other.background.name === slot.background.name && other.index !== slot.index)
           .map(other => other.value.toLowerCase())
         const available = options.filter(option => !used.includes(option.toLowerCase()))

@@ -67,6 +67,8 @@ export interface OwnedWeapon {
   potency: number
   striking: number
   runes: string[]
+  quantity?: number
+  thrownSpent?: number[]
   upgrades?: string[]
   material?: string
   size?: 'Small' | 'Medium' | 'Large' | 'Huge' | 'Gargantuan'

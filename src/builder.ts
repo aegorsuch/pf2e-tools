@@ -7,7 +7,7 @@ import { ANIMAL_BRUTALITY_TRAITS, ANIMAL_INSTINCTS, DRAGON_FORMS, DRAGON_INSTINC
 import { INITIATE_TRAINING, alloyedAttackChoice, ancestralUnarmedFeatNames, ancestryFeatTraits, canSelectWardenFeat, companionProgressionStage, featTakenLevel, grantedWardenSpells, hasCyborgHeritage, hasWardenChoice, isCompanionAdvancement, isCompanionSpecialization, isRepeatableCompanionSpecialization, selectedFeatEntry, wardenSpellOptions, wardenTierOf } from './featChoices'
 import { DOMAIN_FEATS, EXTRAPLANAR_SUPPLICATION_SPELLS, KITSUNE_SPELL_FAMILIARITY_CANTRIPS, activeCaypinAlly, activeLashuntaAlly, activeShirrenAlly, ancestralMagicAvailable, automaticFeatChoiceKey, boneMagicChoiceOptions, domainFeatSpells, featSpellOptions, fixedAncestralCantrip, grantedFeatSpells, widespreadFascinationOptions } from './featSpells'
 import { GODCLAW_DOMAINS, HELLKNIGHT_FAVORED_WEAPONS, ORDER_TRAINING_FEATS, PYRE_ENERGY_TYPES, hellknightBenefitActive, hellknightOrder, hellknightSkillNotes, hellknightTrainingBenefit, hellknightTrainingBenefits, orderTrainingChoices } from './hellknight'
-import { backgroundLoreCount, backgroundLoreOptions, isOpenBackgroundLore, PROFESSION_LORES } from './backgrounds'
+import { backgroundLoreCount, backgroundLoreOptions, catalogDeityLores, isOpenBackgroundLore, PROFESSION_LORES } from './backgrounds'
 import { familiarityChoiceOptions, uncommonWeapon, weaponFamiliarity } from './weaponFamiliarity'
 import { armigerArmorEntry, automaticArmorFundamentals, automaticArmorPropertyRunes, BONY_PLATE_RUNE_FAMILIES, BONY_PLATES_ID, canWearWithAttachedArmor, grantedArmorEntries, hardwoodHasShield, INVENTOR_ARMOR_ID, isGrantedArmor } from './grantedArmor'
 export { INITIATE_TRAINING, ancestryFeatTraits, featTakenLevel, hasCyborgHeritage, selectedFeatEntry } from './featChoices'
@@ -5746,14 +5746,15 @@ export const backgroundHasTerrainLore = (bg?: ContentEntry) =>
 
 export type BackgroundVariant = { value: string; background: ContentEntry; terrain?: string; lore?: string; custom?: boolean }
 
-export function backgroundVariants(options: ContentEntry[], deityLores: string[] = []) {
+export function backgroundVariants(options: ContentEntry[], deityLores: string[] = [], deities: ContentEntry[] = []) {
   return options.filter(background => !background.data.background_choice_required)
     .flatMap<BackgroundVariant>(background => {
       const deityRelated = /\b(?:deity|deities|god|religion|cult|philosophy)\b/i.test(String(background.data.skill ?? ''))
-      const available = [...new Set([
+      const available = [...new Map([
         ...backgroundLoreOptions(background),
         ...(deityRelated ? deityLores.filter(lore => /^.+ Lore$/i.test(lore)) : []),
-      ])]
+        ...(background.name === 'Cultist' ? catalogDeityLores(deities, background.systems) : []),
+      ].map(lore => [lore.toLowerCase(), lore])).values()]
       return backgroundLoreCount(background) === 1 && available.length
         ? available.map(lore => ({ value: `${background.name} (${lore})`, background, lore }))
         : [{ value: background.name, background }]
@@ -5973,7 +5974,7 @@ export const CLAN_LORES = [...new Set(Object.values(CLAN_LORE_OPTIONS).map(grant
 
 export const COMMON_LORES = [...new Set([
   'Abadar', 'Erastil', 'Iomedae', 'Demon', 'Giant', 'Vampire', 'Astral Plane', 'Heaven', 'Outer Rifts',
-  'Hellknights', 'Pathfinder Society', 'Absalom', 'Magnimar', 'Mountain', 'River',
+  'Hellknights', 'Pathfinder Society', 'Absalom', 'Magnimar', 'Qadira', 'Mountain', 'River',
   ...FAVORED_TERRAINS, 'Highhelm', 'Necrovite', 'Apostae', 'Heaven',
 ].map(topic => `${topic} Lore`).concat(PROFESSION_LORES, CLAN_LORES))].sort((a, b) => a.localeCompare(b))
 
@@ -5982,7 +5983,7 @@ export function commonLoreOptions(deityLores: string[] = [], deity?: string) {
     .map(lore => [lore.toLowerCase(), lore])).values()].sort((a, b) => a.localeCompare(b))
 }
 
-export function backgroundLoreChoiceOptions(background: ContentEntry, deityLores: string[] = [], deity?: string) {
+export function backgroundLoreChoiceOptions(background: ContentEntry, deityLores: string[] = [], deity?: string, entries: ContentEntry[] = []) {
   const field = String(background.data.skill ?? '')
   const named = backgroundLoreOptions(background)
   let options: string[]
@@ -5992,7 +5993,8 @@ export function backgroundLoreChoiceOptions(background: ContentEntry, deityLores
   } else if (/\b(?:city|cities|settlement)\b/i.test(field)) {
     options = ['Absalom Lore', 'Katapesh Lore', 'Magnimar Lore']
   } else if (/\b(?:deity|deities|god|religion|cult|philosophy)\b/i.test(field)) {
-    options = [...deityLores, ...(deity?.trim() ? [`${deity.trim()} Lore`] : [])]
+    options = [...deityLores, ...(deity?.trim() ? [`${deity.trim()} Lore`] : []),
+      ...(background.name === 'Cultist' ? catalogDeityLores(entries, background.systems) : [])]
   } else if (/\bplane\b/i.test(field)) {
     options = ['Astral Plane Lore', 'Heaven Lore', 'Outer Rifts Lore']
   } else if (/\banimal\b/i.test(field)) {
@@ -8487,6 +8489,10 @@ function carriedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon[] {
     .map((g) => ({ id: `eq-${g.name}`, name: g.name, potency: 0, striking: 0, runes: [] }))
 }
 
+export const weaponStackQuantity = (weapon: OwnedWeapon) =>
+  typeof weapon.quantity === 'number' && Number.isSafeInteger(weapon.quantity) && weapon.quantity > 0
+    ? Math.min(1000, weapon.quantity) : 1
+
 export function animalStrengthWeapons(c: Character, entries: ContentEntry[]) {
   return carriedWeapons(c, entries).filter(weapon => weaponCategory(weaponEntry(entries, weapon.name, weapon.id)) !== 'Unarmed'
     && ![OVERSIZED_THROW.id, HAFT_STRIKER_WEAPON.id].includes(weapon.id))
@@ -10678,8 +10684,15 @@ export function selectedGiantWeaponId(c: Character, entries: ContentEntry[]) {
 export const isGiantWeapon = (c: Character, entries: ContentEntry[], weapon: OwnedWeapon) =>
   canBeGiantWeapon(c, entries, weapon) && selectedGiantWeaponId(c, entries) === weapon.id
 
+export function giantRageEnlargesWeapon(c: Character, entries: ContentEntry[], weapon: OwnedWeapon) {
+  const entry = weaponEntry(entries, weapon.name, weapon.id)
+  return getSettings().giantRageAllWeapons && !!c.raging && isGiantInstinct(c, entries)
+    && !!entry && entry.systems.includes('pf2e') && weaponCategory(entry) !== 'Unarmed'
+    && !entry.traits.some(trait => /^unarmed$/i.test(trait.trim()))
+}
+
 const countsAsGiantWeapon = (c: Character, entries: ContentEntry[], weapon: OwnedWeapon) =>
-  isGiantWeapon(c, entries, weapon) || isGiantInstinct(c, entries)
+  isGiantWeapon(c, entries, weapon) || giantRageEnlargesWeapon(c, entries, weapon) || isGiantInstinct(c, entries)
     && weaponEntry(entries, weapon.name)?.data.named_weapon_source === 'Ridill'
 
 export function enlargedChassisSize(c: Character, entries: ContentEntry[]) {
@@ -11239,6 +11252,7 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
       enhanced = { ...enhanced, material: peachwood }
     }
     if (weapon.inventorInnovation && canBeWeaponInnovation(c, entries, weapon)) enhanced = { ...enhanced, material: 'Orichalcum' }
+    if (giantRageEnlargesWeapon(c, entries, weapon)) enhanced = { ...enhanced, size: 'Large' }
     if (isGiantWeapon(c, entries, weapon)) enhanced = { ...enhanced, size: giantWeaponSize(c, entries), material: builtIn?.material ?? 'Orichalcum' }
     if (plate) enhanced = { ...enhanced, material: plate.material, potency: weapon.potency, striking: weapon.striking }
     if (builtIn) enhanced = { ...enhanced, potency: Math.max(enhanced.potency, builtIn.potency),

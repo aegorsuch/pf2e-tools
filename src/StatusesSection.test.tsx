@@ -149,6 +149,31 @@ it('toggles Telluric Power from statuses and only lists it for an active feat', 
     .not.toContain('Telluric Power status')
 })
 
+it('shows and toggles Sacred Defense in statuses and its header', () => {
+  const feat: ContentEntry = { id: 'sacred-defense', name: 'Sacred Defense', systems: ['pf2e'], kind: 'feat',
+    source: 'official', level: 7, traits: ['General', 'Skill'], description: 'Protective blessing.',
+    data: { actions: 'Single Action' }, effects: [], updatedAt: 0 }
+  let c: Character = { id: 'sacred', name: 'Test', systems: ['pf2e'], level: 7,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: feat.name, type: 'Skill Feat', level: 7, sourceId: feat.id }],
+    activeFeatEffects: ['Other'], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  const content = () => StatusesContent({ c, entries: [feat], save })
+  const summary = () => StatusesSummary({ c, entries: [feat], save })
+  for (const html of [renderToStaticMarkup(content()), renderToStaticMarkup(summary())]) {
+    expect(html).toContain('aria-haspopup="dialog">Sacred Defense')
+  }
+  expect(renderToStaticMarkup(summary())).toContain('aria-label="Sacred Defense active (status summary)"')
+  findToggle(content(), 'Sacred Defense status')!({ target: { checked: true } })
+  expect(c.activeFeatEffects).toEqual(['Other', 'Sacred Defense'])
+  expect(renderToStaticMarkup(summary())).toContain('aria-label="Sacred Defense active (status summary)" checked=""')
+  findToggle(summary(), 'Sacred Defense active (status summary)')!({ target: { checked: false } })
+  expect(c.activeFeatEffects).toEqual(['Other'])
+  const lowerLevel = { ...c, level: 6, activeFeatEffects: ['Sacred Defense'] }
+  expect(renderToStaticMarkup(<StatusesContent c={lowerLevel} entries={[feat]} save={save} />)).not.toContain('Sacred Defense')
+  expect(renderToStaticMarkup(<StatusesSummary c={lowerLevel} entries={[feat]} save={save} />)).not.toContain('Sacred Defense')
+})
+
 it('activates and dismisses Invoke the Leviathan in statuses', () => {
   let c: Character = { id: 'leviathan', name: 'Test', systems: ['sf2e'], level: 17,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },

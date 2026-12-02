@@ -886,6 +886,23 @@ it('keeps deity Lore in the Skills picker and normalizes legacy Acolyte variants
   expect(saved).not.toContain('Acolyte (Zon-Shelyn Lore)')
 })
 
+it('shows a Cultist deity variant from the catalog without a selected character deity', () => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  content.entries = hits.filter(hit => hit._source?.name === 'Cultist' && hit._source?.category === 'background'
+    || hit._source?.name === 'Sarenrae' && hit._source?.category === 'deity')
+    .map(hit => mapAonHit(hit, 'pf2e')).filter((entry): entry is ContentEntry => !!entry)
+  onTestFinished(() => { content.entries = [] })
+  const character: Character = { id: 'cultist', systems: ['pf2e'], name: 'Test', level: 1, background: 'Cultist',
+    backgroundLores: { Cultist: ['Sarenrae Lore'] },
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const markup = renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
+  expect(markup).toContain('<option value="Cultist (Sarenrae Lore)" selected="">Cultist (Sarenrae Lore)</option>')
+  const lorePicker = markup.match(/<select aria-label="Cultist Lore 1"[\s\S]*?<\/select>/)?.[0] ?? ''
+  expect(lorePicker).toContain('<option value="Sarenrae Lore" selected="">Sarenrae Lore</option>')
+  expect(lorePicker).not.toContain('disabled="">Sarenrae Lore')
+})
+
 it.each(['Scout', 'Nomad'])('shows saved %s Lore as a background variant without a separate skill picker', name => {
   content.entries = [{
     id: 'scout', systems: ['pf2e'], kind: 'background', source: 'official', name, level: 1,

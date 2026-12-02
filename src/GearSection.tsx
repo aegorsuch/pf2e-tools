@@ -12,7 +12,7 @@ import { SourceNote } from './Info'
 import { EntryDescription } from './EntryDescription'
 import { damageGroupingType, DamageRoll, MultipleDamageRoll } from './SpellDamage'
 import { ABILITY_LABEL, APEX_AUGMENTATIONS, MOBILITY_ENHANCER_SPEEDS, activeApexAugmentation, armorBulk, armorStrengthMet, installedApexAugmentations } from './builder'
-import { barbarianInstinct, canUseEmptyQuiver, canUseStabbingShot, classHandwrapKind, isGiantWeapon } from './builder'
+import { barbarianInstinct, canUseEmptyQuiver, canUseStabbingShot, classHandwrapKind, giantRageEnlargesWeapon, isGiantWeapon, weaponStackQuantity } from './builder'
 import { addBombEquipment, gradedItemBase, isLowestGrade } from './gradedItems'
 import { equipmentDisplayName, specificMagicItemName } from './equipmentGroups'
 import { adoptedAncestryText, hasCyborgHeritage, selectedFeatEntry } from './featChoices'
@@ -1686,7 +1686,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           ...(hasDeityWeaponGrant(c, entries) && isFavoredWeapon(c, entries, w.name) ? ['Favored'] : []),
           ...(osteoArmament ? ['Osteo'] : []),
           ...(innovation ? ['Innovation'] : []),
-          ...(giantWeapon && enhanced.size ? [enhanced.size] : []),
+          ...((giantWeapon || giantRageEnlargesWeapon(c, entries, w)) && enhanced.size ? [enhanced.size] : a.entry?.data.named_weapon_source === 'Mammoth Bow' ? ['Large'] : []),
         ]
         const scorchFavored = a.entry?.data.named_weapon_source === "South Wind's Scorch Song" && weaponTags.includes('Favored')
         const nameTags = scorchFavored ? weaponTags.filter(tag => tag !== 'Favored') : weaponTags
@@ -1694,6 +1694,23 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const plate = w.id === GAUNTLET.id ? gauntlet?.armor : undefined
         const builtIn = namedWeaponEnhancements(a.entry)
         const namedSource = String(a.entry?.data.named_weapon_source ?? '')
+        const stackable = !!c.weapons?.some(weapon => weapon.id === w.id) && !attachmentSource && !w.cheekStored
+          && !isLockedWeapon(c, w.name, entries, w.id)
+          && !!a.entry && weaponCategory(a.entry) !== 'Unarmed'
+          && a.entry.traits.some(trait => /^thrown(?:\s|$)/i.test(trait.trim()))
+        const quantity = weaponStackQuantity(w)
+        const thrownSpent = (w.thrownSpent ?? []).filter(index => Number.isInteger(index) && index >= 0 && index < quantity)
+        const thrownPips = stackable && (quantity > 1 || thrownSpent.length > 0) && <span className="focus-tracker" role="group"
+          aria-label={`${quantity - new Set(thrownSpent).size} of ${quantity} ${displayName} available`}
+          onClick={event => event.stopPropagation()}>
+          {Array.from({ length: quantity }, (_, index) => {
+            const spent = thrownSpent.includes(index)
+            const label = `${spent ? 'Restore' : 'Spend'} ${displayName} ${index + 1}`
+            return <button key={index} type="button" className="focus-point" aria-label={label} title={label}
+              aria-pressed={!spent} onClick={() => update(w.id, { thrownSpent: spent
+                ? thrownSpent.filter(value => value !== index) : [...thrownSpent, index] })} />
+          })}
+        </span>
         const automaticFundamentals = hasAutomaticWeaponFundamentals(c, entries, w)
         const solarCrystals = c.systems.includes('sf2e') && isSolarianCrystalWeapon(w)
         const lockFundamentals = automaticFundamentals || solarCrystals || !!plate && isGrantedArmor(plate.id)
@@ -2042,7 +2059,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           <div className="weapon-offense-header">
             <strong><EntryDescription name={annotatedName} entry={witchAttackEntry(c, entries, w.id, a.entry)}
               buttonSuffix={weaponEquipped(c, entries, w) && hasInvestedTrait(c, a.entry) ? ' (Invested)' : undefined} className="equipment-name" /></strong>
-            {combinationControl}{modularControl}{equippedControl}
+            {thrownPips}{combinationControl}{modularControl}{equippedControl}
             {w.id === OVERSIZED_THROW.id ? oversizedAction : a.entry?.id === OFFENSIVE_DEFENSE_WEAPON_ID && <> <ActionIcon entry={a.entry} /></>}
             {c.hardpointWeaponId === w.id && hardpointWeaponEligible(c, entries, w) && weaponHeld(c, entries, w)
               && <SourceNote inlineSource={false} source="Hardpoint" note="Integrated weapon: cannot be disarmed, dropped, or stolen until stowed." />}
@@ -2080,7 +2097,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             save({ collapsedWeaponIds: event.currentTarget.open ? collapsed.filter(id => id !== w.id) : [...collapsed, w.id] })
           }}>
             <summary><strong><EntryDescription name={annotatedName} entry={witchAttackEntry(c, entries, w.id, a.entry)}
-              buttonSuffix={weaponEquipped(c, entries, w) && hasInvestedTrait(c, a.entry) ? ' (Invested)' : undefined} className="equipment-name" /></strong>{combinationControl}{modularControl}{equippedControl}{oversizedAction}
+              buttonSuffix={weaponEquipped(c, entries, w) && hasInvestedTrait(c, a.entry) ? ' (Invested)' : undefined} className="equipment-name" /></strong>{thrownPips}{combinationControl}{modularControl}{equippedControl}{oversizedAction}
               {attackSummaries.length > 1 ? <div className="weapon-form-summaries">
                 {attackSummaries.map(summary => <div key={summary.form ?? 'weapon'}>
                   <small>{attackLine(summary)}</small>
@@ -2094,6 +2111,14 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 {typeof a.entry?.data.form_effect === 'string' && a.entry.data.form_effect && <SourceNote source="Untamed Form" note={a.entry.data.form_effect} inlineSource={false} />}
               </small>}{capacity > 0 && <small> · {loaded}/{capacity} loaded</small>}</summary>
             <div className="row">{equipControls}</div>
+            {stackable && <div className="row" role="group" aria-label={`${displayName} quantity`}>
+              <button type="button" aria-label={`Remove one ${displayName} from stack`} disabled={quantity <= 1}
+                onClick={() => confirmRemoval(`one ${displayName}`, () => update(w.id, { quantity: quantity - 1,
+                  thrownSpent: thrownSpent.filter(index => index < quantity - 1) }))}>−</button>
+              <span>{quantity}</span>
+              <button type="button" aria-label={`Add one ${displayName} to stack`} disabled={quantity >= 1000}
+                onClick={() => update(w.id, { quantity: quantity + 1 })}>+</button>
+            </div>}
             {!attachmentSource && (canAttachWeapon(entries, w) || w.attachedWeapon) && <label>Attached weapon{' '}
               <select aria-label={`Attached weapon: ${displayName}`} value={w.attachedWeapon ?? ''}
                 onChange={event => {

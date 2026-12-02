@@ -1484,6 +1484,9 @@ it.each([
   [1, 0, 0, 6], [2, 1, 0, 6], [4, 1, 1, 6], [7, 1, 1, 10], [10, 2, 1, 10],
   [12, 2, 2, 10], [15, 2, 2, 18], [16, 3, 2, 18], [19, 3, 3, 18],
 ])('scales only the selected Giant weapon and its Rage bonus at level %i', (level, potency, striking, rage) => {
+  const previous = getSettings().giantRageAllWeapons
+  onTestFinished(() => updateSettings({ giantRageAllWeapons: previous }))
+  updateSettings({ giantRageAllWeapons: false })
   const blade = content('weapon', 'Bastard Sword', { damage: '1d8 S', hands: 1, weapon_category: 'Martial' }, 0, ['Two-Hand d12'])
   const klass = content('class', 'Barbarian', { attack_proficiency: 'expert in martial weapons' })
   const first: OwnedWeapon = { id: 'first', name: blade.name, potency: 0, striking: 0, material: 'Cold Iron', runes: [], handsHeld: 2 }
@@ -1501,6 +1504,30 @@ it.each([
   expect(weaponAttack(c, entries, second).rageDamage).toBe(2)
   expect(weaponAttack(c, entries, first).traits).toEqual(['Two-Hand d12'])
   expect(JSON.stringify(c)).toBe(before)
+})
+
+it('enlarges Giant Instinct weapons during Rage without enlarging natural attacks', () => {
+  const previous = getSettings().giantRageAllWeapons
+  onTestFinished(() => updateSettings({ giantRageAllWeapons: previous }))
+  updateSettings({ giantRageAllWeapons: true })
+  const dagger = content('weapon', 'Dagger', { damage: '1d4 piercing', hands: 1, weapon_category: 'Simple', weapon_type: 'Melee' })
+  const second: OwnedWeapon = { id: 'dagger', name: 'Dagger', potency: 0, striking: 0, runes: [] }
+  const teeth: ContentEntry = content('weapon', 'Teeth', { damage: '1d6 piercing', hands: 0, weapon_category: 'Unarmed', weapon_type: 'Melee' }, 0, ['Unarmed'])
+  const bite: OwnedWeapon = { ...second, id: 'teeth', name: 'Teeth' }
+  const character: Character = { ...base, className: 'Barbarian', subclass: 'Giant', level: 10,
+    giantWeaponId: main.id, weapons: [main, second, bite], raging: true }
+  const entries = [sword, dagger, teeth]
+  expect(effectiveWeapon(character, entries, second).size).toBe('Large')
+  expect(weaponAttack(character, entries, second).rageDamage).toBe(10)
+  expect(effectiveWeapon(character, entries, bite).size).toBeUndefined()
+  expect(weaponAttack(character, entries, bite).rageDamage).toBe(2)
+  const markup = renderToStaticMarkup(<WeaponList c={character} entries={entries} save={() => {}} />)
+  expect(markup).toContain('Dagger (Large)')
+  expect(markup).not.toContain('Teeth (Large)')
+  expect(effectiveWeapon({ ...character, raging: false }, entries, second).size).toBeUndefined()
+  updateSettings({ giantRageAllWeapons: false })
+  expect(effectiveWeapon(character, entries, second).size).toBeUndefined()
+  expect(weaponAttack(character, entries, second).rageDamage).toBe(2)
 })
 
 it.each([false, true])('includes Giant Rage damage without helper text in weapon displayOnly=%s', displayOnly => {
@@ -2103,9 +2130,9 @@ it('keeps Rage off ordinary ranged Strikes and halves Agile damage only without 
   const agile = { ...sword, traits: ['Agile'] }
   const thrown = content('weapon', 'Javelin', { weapon_type: 'Ranged', damage: '1d6 P', hands: 1 }, 0, ['Thrown'])
   const c: Character = { ...base, className: 'Barbarian', subclass: 'Giant', giantWeaponId: 'other', raging: true, weapons: [main] }
-  const previous = getSettings().barbarianIgnoreAgile
+  const previous = getSettings()
   try {
-    updateSettings({ barbarianIgnoreAgile: false })
+    updateSettings({ barbarianIgnoreAgile: false, giantRageAllWeapons: false })
     expect(weaponAttack(c, [agile], main).rageDamage).toBe(1)
     expect(weaponAttack(c, [agile], main).multipleAttackPenalties).toEqual([0, -4, -8])
     updateSettings({ barbarianIgnoreAgile: true })
@@ -2115,7 +2142,7 @@ it('keeps Rage off ordinary ranged Strikes and halves Agile damage only without 
     expect(weaponAttack(c, [thrown], javelin).rageDamage).toBe(0)
     expect(weaponAttack({ ...c, feats: [feat('Raging Thrower')] }, [thrown], javelin).rageDamage).toBe(2)
     expect(weaponAttack({ ...c, className: 'Fighter' }, [sword], main).rageDamage).toBe(0)
-  } finally { updateSettings({ barbarianIgnoreAgile: previous }) }
+  } finally { updateSettings({ barbarianIgnoreAgile: previous.barbarianIgnoreAgile, giantRageAllWeapons: previous.giantRageAllWeapons }) }
 })
 
 it('makes Parrying optional and applies its AC bonus through the existing Parry switch', () => {

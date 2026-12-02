@@ -45,6 +45,36 @@ const character = (feats: Character['feats'], livingWeapon = false): Character =
   weapons: [{ id: 'w', name: 'Longsword', potency: 3, striking: 1, runes: ['Wounding', 'Flaming'], livingWeapon }],
 })
 
+it('tracks quantities and spent thrown weapons without merging separate weapons', () => {
+  const javelin: ContentEntry = { ...weapon, name: 'Javelin', traits: ['Thrown'],
+    data: { weapon_category: 'Simple', weapon_type: 'Ranged', damage: '1d6 piercing', hands: 1, range: 30 } }
+  const first: OwnedWeapon = { id: 'first', name: 'Javelin', potency: 1, striking: 0, runes: [] }
+  const second: OwnedWeapon = { ...first, id: 'second', potency: 2 }
+  let c: Character = { ...character([]), weapons: [first, second] }
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  const tree = (displayOnly = false) => WeaponList({ c, entries: [javelin], save, displayOnly })
+  const add = findElement(tree(), element => element.props['aria-label'] === 'Add one Javelin to stack')!
+  ;(add.props.onClick as () => void)()
+  expect(c.weapons?.find(w => w.id === 'first')?.quantity).toBe(2)
+  expect(c.weapons?.find(w => w.id === 'second')?.quantity).toBeUndefined()
+  for (const displayOnly of [false, true]) {
+    const markup = renderToStaticMarkup(<WeaponList c={c} entries={[javelin]} save={save} displayOnly={displayOnly} />)
+    expect(markup).toContain('2 of 2 Javelin available')
+    expect(markup).toContain('Spend Javelin 1')
+    expect(markup).toContain('Spend Javelin 2')
+  }
+  const spend = findElement(tree(true), element => element.props['aria-label'] === 'Spend Javelin 2')!
+  ;(spend.props.onClick as () => void)()
+  expect(c.weapons?.find(w => w.id === 'first')?.thrownSpent).toEqual([1])
+  const restore = findElement(tree(), element => element.props['aria-label'] === 'Restore Javelin 2')!
+  ;(restore.props.onClick as () => void)()
+  expect(c.weapons?.find(w => w.id === 'first')?.thrownSpent).toEqual([])
+  const remove = findElement(tree(), element => element.props['aria-label'] === 'Remove one Javelin from stack')!
+  ;(remove.props.onClick as () => void)()
+  expect(c.weapons?.find(w => w.id === 'first')?.quantity).toBe(1)
+  expect(c.weapons?.find(w => w.id === 'second')?.potency).toBe(2)
+})
+
 it.each([
   ['Klar', 'Klar Blade', undefined],
   ['Steel Shield', 'Shield Boss', { id: 'boss', name: 'Shield Boss', potency: 1, striking: 0, runes: [] }],

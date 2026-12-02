@@ -409,6 +409,7 @@ it.each([[3, 1, 2], [4, 3, 6]])('rolls Battle Prayer with Religion rank %i', asy
   const root = createRoot(container)
   try {
     await act(async () => root.render(<FeatSlots c={c} entries={[feat]} categories={['skill']} save={() => {}} search={{}} onSearch={() => {}} />))
+    expect(container.querySelector<HTMLButtonElement>('[aria-label="Roll Battle Prayer"]')!.textContent).toContain('Roll damage')
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Roll Battle Prayer"]')!.click())
     const result = container.querySelector('output[aria-label="Battle Prayer result"]')!
     expect(result.textContent).toContain('Religion d20: 1')

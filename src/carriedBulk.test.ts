@@ -20,6 +20,14 @@ it('sums light bulk before rounding and includes carried armor', () => {
   expect(carriedBulk({ ...c, armors: [{ ...c.armors![0], worn: true }] }, entries).bulk).toBe(2)
 })
 
+it('counts every weapon in a stack without removing spent weapons from inventory', () => {
+  const javelin = item('Javelin', 0.1, 'weapon')
+  const c: Character = { ...character, weapons: [{ id: 'javelin', name: 'Javelin', potency: 0, striking: 0,
+    runes: [], quantity: 10, thrownSpent: [0, 1] }] }
+  expect(carriedBulk(c, [javelin]).bulk).toBe(1)
+  expect(carriedBulk({ ...c, weapons: [{ ...c.weapons![0], quantity: 20 }] }, [javelin]).bulk).toBe(2)
+})
+
 it('reports unknown bulk for missing metadata or uncertain container contents', () => {
   const backpack = { ...item('Backpack', 0), description: "The first 2 Bulk of these items don't count against your Bulk limits." }
   expect(carriedBulk({ ...character, equipment: [{ name: 'Missing', qty: 1 }] }, []).bulk).toBeUndefined()

@@ -476,7 +476,7 @@ it.each([
   ["Horselord's Longbow", 6, 25000, 2, '+1 striking', 1, [], 100],
   ['Splithead Bow', 7, 36000, 2, '+1 striking hauling', 1, ['Hauling'], 100],
   ["Hunter's Anthem", 11, 130000, 2, '+2 striking', 2, [], 100],
-  ['Mammoth Bow', 12, 200000, 4, '+2 striking', 2, [], 180],
+  ['Mammoth Bow', 12, 200000, 4, '+2 striking', 2, ['Grievous', 'Impossible', 'Impactful'], 360],
 ] as const)('implements %s among the four composite longbows without changing its price or magic', (name, level, price, bulk, magic, potency, runes, range) => {
   const item = mapAonHit({ _id: name, _source: {
     name, category: 'equipment', level, price, bulk, item_subcategory: 'Specific Magic Weapons',
@@ -494,6 +494,17 @@ it.each([
     expect(attack.traits).toContain('Volley 50 ft.')
     expect(attack.traits).not.toContain('Volley 30 ft.')
     expect(attack.additionalDamage).toContainEqual(expect.objectContaining({ value: '2d6 piercing' }))
+    const character = { ...c, weapons: [owned(name)] }
+    for (const displayOnly of [false, true]) {
+      const markup = renderToStaticMarkup(<WeaponList c={character} entries={entries} save={() => {}} displayOnly={displayOnly} />)
+      expect(markup).toContain('Mammoth Bow Composite Longbow (Large)')
+      expect(markup).toContain('1d6 Force')
+    }
+    const previous = getSettings().mammothBowRunes
+    onTestFinished(() => updateSettings({ mammothBowRunes: previous }))
+    updateSettings({ mammothBowRunes: false })
+    expect(effectiveWeapon(c, entries, owned(name)).runes).toEqual([])
+    expect(weaponAttack(c, entries, owned(name)).range).toBe(180)
   }
 })
 
@@ -1272,7 +1283,7 @@ it("implements Clear Cutter's Axe as a +1 striking returning hatchet", () => {
     owned("Clear Cutter's Hatchet"))
   expect(weapon).toMatchObject({ potency: 2, striking: 2 })
   const runes = (level: number) => withNamedWeaponState(entry, owned("Clear Cutter's Hatchet"), level)?.data.named_weapon_runes
-  expect([7, 8, 15, 19, 20].map(runes)).toEqual(['Returning;Grievous', 'Returning;Grievous;Flaming', 'Returning;Grievous;Flaming (Greater)', 'Returning;Grievous;Flaming (Greater)', 'Returning;Grievous;Flaming (Greater);Impossible'])
+  expect([7, 8, 15, 16, 20].map(runes)).toEqual(['Returning;Ashen', 'Returning;Ashen;Flaming', 'Returning;Ashen;Flaming (Greater)', 'Returning;Ashen (Greater);Flaming (Greater)', 'Returning;Ashen (Greater);Flaming (Greater);Impossible'])
 })
 
 it('implements Fungicidal Hatchet with scaling Peachwood, Returning, Grievous and poison damage', () => {

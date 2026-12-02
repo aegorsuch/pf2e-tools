@@ -641,7 +641,7 @@ it('offers clan trades in the general Lore picker in alphabetical order', () => 
   const picker = html.match(/<select aria-label="Common Lore"[\s\S]*?<\/select>/)?.[0] ?? ''
   for (const lore of [...builder.CLAN_LORES, 'Brewing Lore', 'Distilling Lore', 'Traps Lore', 'Locks Lore',
     'Runes Lore', 'Highhelm Lore', 'Mortuary Lore', 'Metallurgy Lore', 'Water Filtration Lore',
-    'Aquaculture Lore', 'Lumber Lore', 'Ranching Lore']) {
+    'Aquaculture Lore', 'Lumber Lore', 'Ranching Lore', 'Qadira Lore']) {
     expect(picker).toContain(`>${lore}</option>`)
   }
   const labels = [...picker.matchAll(/<option[^>]*>([^<]+)<\/option>/g)].map(match => match[1]).slice(1)

@@ -77,7 +77,7 @@ const StableStatusesContent = memo(
   },
 )
 
-function Pick({ label, kind, value, options, onChange, ancestry, terrainLore, backgroundLores, deityLores, disabled }: {
+function Pick({ label, kind, value, options, onChange, ancestry, terrainLore, backgroundLores, deityLores, deities, disabled }: {
   label: string
   kind: string
   value?: string
@@ -87,18 +87,19 @@ function Pick({ label, kind, value, options, onChange, ancestry, terrainLore, ba
   terrainLore?: Character['backgroundTerrainLore']
   backgroundLores?: Character['backgroundLores']
   deityLores?: string[]
+  deities?: ContentEntry[]
   disabled?: boolean
 }) {
   const [ready, setReady] = useState(false)
   const [deitySort, setDeitySort] = useState<'name' | 'category'>('name')
   const [backgroundSort, setBackgroundSort] = useState<'name' | 'skill'>('name')
-  const variants = useMemo<BackgroundVariant[]>(() => kind === 'background' ? backgroundVariants(options, deityLores)
-    : options.map(background => ({ value: background.name, background })), [options, kind, deityLores])
+  const variants = useMemo<BackgroundVariant[]>(() => kind === 'background' ? backgroundVariants(options, deityLores, deities)
+    : options.map(background => ({ value: background.name, background })), [options, kind, deityLores, deities])
   const selectedLore = backgroundLores?.[value ?? '']?.[0]
     ?? (terrainLore?.[value ?? ''] ? `${terrainLore[value ?? '']} Lore` : undefined)
   const selectedValue = variants.find(option => option.background.name === value
     && (option.terrain ? option.terrain === terrainLore?.[value ?? '']
-      : option.lore ? option.lore === selectedLore : !option.custom))?.value
+      : option.lore ? option.lore.toLowerCase() === selectedLore?.toLowerCase() : !option.custom))?.value
     ?? variants.find(option => option.background.name === value && option.custom)?.value ?? value
   const byName = useMemo(() => new Map(variants.map(option => [option.value, option.background])), [variants])
   const labels = useMemo(() => new Map(variants.map(option =>
@@ -865,14 +866,14 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         </summary>
         <div className="character-section-content">
           <Pick label="Background" kind="background" value={c.background} options={of('background')} terrainLore={c.backgroundTerrainLore}
-            backgroundLores={c.backgroundLores} deityLores={availableDeityLores}
+            backgroundLores={c.backgroundLores} deityLores={availableDeityLores} deities={of('deity')}
             onChange={(background, terrain, lore, custom) => save({ background, ...(background && terrain
               ? { backgroundTerrainLore: { ...c.backgroundTerrainLore, [background]: terrain } } : {}),
             ...(background && (lore || custom) ? { backgroundLores: { ...c.backgroundLores, [background]: [lore ?? ''] } } : {}) })} />
           {background && <BackgroundDetails entry={background} label={backgroundLabel(background.name)} />}
           {freeHeart && <Pick label="Free Heart background" kind="background" value={freeHeart.choice}
             options={of('background').filter(entry => freeHeartOptions?.has(entry.name))}
-            terrainLore={c.backgroundTerrainLore} backgroundLores={c.backgroundLores} deityLores={availableDeityLores}
+            terrainLore={c.backgroundTerrainLore} backgroundLores={c.backgroundLores} deityLores={availableDeityLores} deities={of('deity')}
             onChange={(choice, terrain, lore, custom) => save({ feats: c.feats.map(feat => feat === freeHeart ? { ...feat, choice } : feat),
               ...(choice && terrain ? { backgroundTerrainLore: { ...c.backgroundTerrainLore, [choice]: terrain } } : {}),
               ...(choice && (lore || custom) ? { backgroundLores: { ...c.backgroundLores, [choice]: [lore ?? ''] } } : {}) })} />}

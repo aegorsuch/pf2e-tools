@@ -280,6 +280,10 @@ export function makeNamedWeaponEntries(entries: ContentEntry[], runes: { name: s
 export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: OwnedWeapon, level?: number) {
   if (!entry?.data.named_weapon) return entry
   const source = entry.data.named_weapon_source
+  if (source === 'Mammoth Bow' && getSettings().mammothBowRunes) {
+    const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
+    return { ...entry, data: { ...entry.data, named_weapon_runes: [...new Set([...runes, 'Grievous', 'Impossible', 'Impactful'])].join(';') } }
+  }
   if (source === "South Wind's Scorch Song" && getSettings().scimitarScaling) {
     const greater = (level ?? entry.level) >= 15
       || weapon.runes.some(rune => /^(?:Greater Flaming|Flaming \(Greater\))$/i.test(rune))
@@ -343,7 +347,7 @@ export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: Ow
   if (source === "Clear Cutter's Hatchet") {
     const at = level ?? entry.level
     const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
-    return { ...entry, data: { ...entry.data, named_weapon_runes: [...new Set([...runes, 'Returning', 'Grievous',
+    return { ...entry, data: { ...entry.data, named_weapon_runes: [...new Set([...runes.filter(rune => runeBase(rune) !== 'Grievous'), 'Returning', at >= 16 ? 'Ashen (Greater)' : 'Ashen',
       ...(at >= 8 ? [at >= 15 ? 'Flaming (Greater)' : 'Flaming'] : []),
       ...(at >= 20 ? ['Impossible'] : [])])].join(';') } }
   }

@@ -165,7 +165,7 @@ function BattlePrayerRoll({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
         const success = rollSpellDamage({ label: 'Damage', dice, sides: 6, type: '' })
         const critical = success + rollSpellDamage({ label: 'Damage', dice, sides: 6, type: '' })
         setResult({ check, success, critical })
-      }}><ActionIcon actions="Single Action" /></button>
+      }}><ActionIcon actions="Single Action" /> {result ? 'Hide damage' : 'Roll damage'}</button>
     {result && <output aria-live="polite" aria-label="Battle Prayer result">
       {' '}Religion d20: {result.check} (add Religion modifier; compare with Will DC); success: {result.success} alignment damage;
       {' '}critical success: {result.critical} alignment damage

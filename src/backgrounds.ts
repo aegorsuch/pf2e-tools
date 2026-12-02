@@ -1,5 +1,5 @@
 import { plain } from './plain.ts'
-import type { Character, ContentEntry } from './types.ts'
+import type { Character, ContentEntry, GameSystem } from './types.ts'
 
 type Link = { name: string; start: number; end: number }
 type Grant = { name: string; choice?: string }
@@ -44,6 +44,12 @@ export function characterDeityLores(characters: Character[], extraLores: string[
   }
   extraLores.forEach(add)
   return [...lores.values()].sort((a, b) => a.localeCompare(b))
+}
+
+export function catalogDeityLores(entries: ContentEntry[], systems: GameSystem[]) {
+  return characterDeityLores([], entries.filter(entry => entry.kind === 'deity' && !entry.deleted
+    && entry.name.trim() && entry.systems.some(system => systems.includes(system)))
+    .map(entry => `${entry.name.trim()} Lore`))
 }
 
 export function normalizeAcolyte(character: Character): Character {

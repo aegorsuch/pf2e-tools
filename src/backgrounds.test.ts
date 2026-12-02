@@ -361,6 +361,28 @@ it('offers Cultist variants for identified deity Lores while preserving saved op
   expect(backgroundSkills(entries[0], { ...c, backgroundLores: { Cultist: ['Arcana', 'Extra Lore'] } })).toEqual(['Occultism'])
 })
 
+it('offers Cultist variants for catalog deities without requiring a selected deity', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const catalog = mapAonHits(hits.filter(hit => hit._source?.name === 'Cultist' && hit._source?.category === 'background'
+    || ['Abadar', 'Sarenrae'].includes(String(hit._source?.name)) && hit._source?.category === 'deity'), 'pf2e')
+  const background = catalog.find(entry => entry.kind === 'background' && entry.name === 'Cultist')!
+  const deities = catalog.filter(entry => entry.kind === 'deity')
+  const sarenrae = deities.find(entry => entry.name === 'Sarenrae')!
+  expect(sarenrae).toBeDefined()
+  const otherSystem = { ...sarenrae, id: 'other-system', name: 'Other System', systems: ['sf2e'] as const }
+  const deleted = { ...sarenrae, id: 'deleted', name: 'Deleted', deleted: true }
+  const all = [...deities, { ...otherSystem, systems: [...otherSystem.systems] }, deleted]
+  const variants = backgroundVariants([background], ['sarenrae Lore'], all)
+  expect(variants.map(option => option.value)).toContain('Cultist (Abadar Lore)')
+  expect(variants.filter(option => option.value.toLowerCase() === 'cultist (sarenrae lore)')).toHaveLength(1)
+  expect(variants.map(option => option.value)).not.toContain('Cultist (Other System Lore)')
+  expect(variants.map(option => option.value)).not.toContain('Cultist (Deleted Lore)')
+  const character = { ...base, background: 'Cultist', backgroundLores: { Cultist: ['Sarenrae Lore'] } }
+  expect(ranksAt(character, catalog)).toMatchObject({ Occultism: 1, 'Sarenrae Lore': 1 })
+  expect(background.data.feat).toBe('Schooled in Secrets')
+  expect(backgroundLoreChoiceOptions(background, [], undefined, all)).toContain('Sarenrae Lore')
+})
+
 it('enforces multiple Lore slots, uniqueness, and Lore-only grants without Additional Lore scaling', () => {
   const entries = compile('Time Traveler', `You are trained in three ${skill('Lore')} skills of your choice.`)
   const previous = { autoLores: getSettings().autoLores, skillTokenConversion: getSettings().skillTokenConversion }
