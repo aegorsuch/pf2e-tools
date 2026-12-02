@@ -418,6 +418,20 @@ it('offers the listed Human ethnicities without catalog data and deduplicates ca
   expect(ethnicityOptions([duplicate], 'Human')).toEqual(listed)
 })
 
+it('keeps ethnicity choices isolated and updates them for a changed catalog', () => {
+  const human = { ...feat, traits: ['Human'], data: { access: 'Kellid ethnicity' } }
+  const orc = { ...feat, id: 'orc', traits: ['Orc'], data: { access: 'Matanji ethnicity' } }
+  const entries = [human, orc]
+  const first = ethnicityOptions(entries, 'Human')
+  expect(first).toContain('Kellid')
+  first.push('Changed')
+  expect(ethnicityOptions(entries, ' human ')).not.toContain('Changed')
+  expect(ethnicityOptions(entries, 'Orc')).toContain('Matanji')
+  expect(ethnicityOptions([orc], 'Human')).not.toContain('Kellid')
+  expect(ethnicityOptions([...entries, { ...human, id: 'new', data: { access: 'Saoc ethnicity' } }], 'Human'))
+    .toContain('Saoc')
+})
+
 it.each([
   ['Isgeri (City)', 'Isgeri'],
   ['Mihrini (Arctic)', 'Mihrini'],

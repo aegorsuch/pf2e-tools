@@ -201,11 +201,21 @@ function accessEthnicities(access: string) {
   })
 }
 
+const ethnicityOptionsCache = new WeakMap<ContentEntry[], Map<string, string[]>>()
+
 export function ethnicityOptions(entries: ContentEntry[], ancestry?: string) {
   const target = ancestry?.trim().toLowerCase()
   if (target === 'dwarf') return Object.keys(DWARF_ETHNICITIES)
   if (target === 'halfling') return Object.keys(HALFLING_ETHNICITIES)
   if (target === 'elf') return Object.keys(ELF_ETHNICITIES)
+  let cached = ethnicityOptionsCache.get(entries)
+  if (!cached) {
+    cached = new Map()
+    ethnicityOptionsCache.set(entries, cached)
+  }
+  const key = target ?? ''
+  const previous = cached.get(key)
+  if (previous) return [...previous]
   const additional = target === 'human' ? [
     'Chelaxian', 'Erutaki', 'Garundi', 'Keleshite', 'Lirgeni', 'Mauxi', 'Nidalese', 'Olehala', 'Shoanti', 'Taldan', 'Tian-Dan', 'Tian-Yae', 'Ulfen', 'Varki', 'Varisian', 'Vudrani',
   ] : target === 'orc' ? ['Belkzen'] : []
@@ -216,7 +226,10 @@ export function ethnicityOptions(entries: ContentEntry[], ancestry?: string) {
     .map(name => ethnicityLabel(name.replace(/\b[a-z]/g, letter => letter.toUpperCase())))]
   const unique = new Map<string, string>()
   for (const name of names) if (!unique.has(name.toLowerCase())) unique.set(name.toLowerCase(), name)
-  return [...unique.values()].sort((a, b) => a.localeCompare(b))
+  const result = [...unique.values()].sort((a, b) => a.localeCompare(b))
+  if (cached.size >= 64) cached.delete(cached.keys().next().value!)
+  cached.set(key, result)
+  return [...result]
 }
 
 export function featRarity(entry: ContentEntry) {
