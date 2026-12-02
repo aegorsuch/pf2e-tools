@@ -8913,14 +8913,24 @@ export function deityWeapon(c: Character, entries: ContentEntry[]) {
   return { entry, id: saved?.id ?? id }
 }
 
-const grantedAttackCache = new WeakMap<ContentEntry[], { heritage: ContentEntry[]; feat: ContentEntry[] }>()
+const grantedAttackCache = new WeakMap<ContentEntry[], {
+  heritage: ContentEntry[]; feat: ContentEntry[]; importedNephilim: Set<string>; legacyTusksJaws: Set<string>
+  torchSpit: Set<ContentEntry>
+}>()
 function grantedAttackEntries(entries: ContentEntry[]) {
   let cached = grantedAttackCache.get(entries)
   if (!cached) {
     const weapons = entries.filter(entry => entry.kind === 'weapon' && !entry.deleted)
+    const feat = weapons.filter(entry => typeof entry.data.granted_by_feat === 'string')
+    const scaldingSpitIds = entries.filter(entry => entry.kind === 'feat' && entry.name === 'Scalding Spit'
+      && entry.traits.some(trait => trait.toLowerCase() === 'goblin')).map(entry => `${entry.id}:attack:`)
     cached = {
       heritage: weapons.filter(entry => typeof entry.data.granted_by_heritage === 'string'),
-      feat: weapons.filter(entry => typeof entry.data.granted_by_feat === 'string'),
+      feat,
+      importedNephilim: new Set(feat.filter(entry => entry.data.granted_by_feat === 'Bestial Manifestation').map(entry => entry.id)),
+      legacyTusksJaws: new Set(feat.filter(entry => entry.data.granted_by_feat === 'Tusks' && entry.name === 'Jaws').map(entry => entry.id)),
+      torchSpit: new Set(feat.filter(entry => entry.data.granted_by_feat === 'Scalding Spit'
+        && scaldingSpitIds.some(id => entry.id.startsWith(id)))),
     }
     grantedAttackCache.set(entries, cached)
   }
@@ -8960,17 +8970,13 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
       weapons.push({ id: entry.id, name: entry.name, potency: 0, striking: 0, runes: [] })
     }
   }
-  const featAttacks = grantedAttackEntries(entries).feat
-  const importedNephilimAttacks = new Set(featAttacks.filter(entry => entry.data.granted_by_feat === 'Bestial Manifestation').map(entry => entry.id))
-  const legacyTusksJaws = new Set(featAttacks.filter(entry => entry.data.granted_by_feat === 'Tusks'
-    && entry.name === 'Jaws').map(entry => entry.id))
+  const { feat: featAttacks, importedNephilim: importedNephilimAttacks, legacyTusksJaws, torchSpit: torchSpitEntries } =
+    grantedAttackEntries(entries)
   for (const entry of featAttacks) {
     if (legacyTusksJaws.has(entry.id) || importedNephilimAttacks.has(entry.id)
       || entry.id.startsWith('feat-2518:attack:') || !entry.systems.some(system => c.systems.includes(system))) continue
     const featName = String(entry.data.granted_by_feat)
-    const torchSpit = featName === 'Scalding Spit' && c.systems.includes('pf2e')
-      && entries.some(feat => feat.kind === 'feat' && feat.name === featName
-        && feat.traits.some(trait => trait.toLowerCase() === 'goblin') && entry.id.startsWith(`${feat.id}:attack:`))
+    const torchSpit = c.systems.includes('pf2e') && torchSpitEntries.has(entry)
     if (torchSpit && !isFeatEffectActive(c, 'Torch Goblin')) continue
     if (featName === 'Iruxi Armaments') continue
     const selectedFeat = activeFeatsNamed(c, featName).find(feat =>

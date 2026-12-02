@@ -206,6 +206,22 @@ it('toggles Torch Goblin fire damage and its granted boiling spit', () => {
   } finally { updateSettings(settings) }
 })
 
+it('refreshes imported Torch Goblin attack classification when the catalog changes', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['Torch Goblin', 'Scalding Spit'].includes(String(hit._source?.name))), 'pf2e')
+  const c: Character = { ...base, level: 9, feats: [
+    { name: 'Torch Goblin', type: 'Ancestry Feat', level: 5 },
+    { name: 'Scalding Spit', type: 'Ancestry Feat', level: 9 },
+  ] }
+  const otherCatalog = entries.map(entry => entry.kind === 'feat' && entry.name === 'Scalding Spit'
+    ? { ...entry, traits: [] } : entry)
+  expect(ownedWeapons(c, entries).some(weapon => weapon.name === 'Boiling Spit')).toBe(false)
+  expect(ownedWeapons(c, otherCatalog).some(weapon => weapon.name === 'Boiling Spit')).toBe(true)
+  expect(ownedWeapons({ ...c, activeFeatEffects: ['Torch Goblin'] }, entries)
+    .some(weapon => weapon.name === 'Boiling Spit')).toBe(true)
+  expect(ownedWeapons(c, entries).some(weapon => weapon.name === 'Boiling Spit')).toBe(false)
+})
+
 it('scales both explosive dogslicer modes and Swordsgoblin proficiency', () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
   const entries = mapAonHits(hits.filter(hit => /^Explosive Dogslicer/.test(String(hit._source?.name))), 'pf2e')
