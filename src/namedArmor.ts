@@ -1,10 +1,20 @@
 import type { Character, ContentEntry, OwnedArmor } from './types'
 import { automaticArmigerRunes } from './grantedArmor'
+import { getSettings } from './settings'
 
 const ANCESTRAL_HIDE = 'Ancestral Embrace Hide Armor'
 const ANCESTRAL_LEATHER = 'Ancestral Embrace Leather Armor'
+export const ANCESTRAL_HEAVY_HIDE = 'Ancestral Embrace Heavy Hide Armor'
+export const HEAVY_HIDE_ARMOR: ContentEntry = {
+  id: 'homebrew:heavy-hide-armor', name: 'Heavy Hide Armor', kind: 'armor', systems: ['pf2e'], source: 'homebrew',
+  level: 1, traits: [], description: 'Homebrew heavy armor made from layered hides.', effects: [], updatedAt: 0,
+  data: { armor_category: 'Heavy', armor_group: 'Leather', ac: 5, dex_cap: 1, strength: 3,
+    check_penalty: -3, speed_penalty: -10, bulk: 3, price: 1300 },
+}
 export const isAncestralEmbrace = (name?: string) =>
-  name === 'Ancestral Embrace' || name === ANCESTRAL_HIDE || name === ANCESTRAL_LEATHER
+  name === 'Ancestral Embrace' || name === ANCESTRAL_HIDE || name === ANCESTRAL_LEATHER || name === ANCESTRAL_HEAVY_HIDE
+export const isAncestralHide = (name?: string) =>
+  name === 'Ancestral Embrace' || name === ANCESTRAL_HIDE || name === ANCESTRAL_HEAVY_HIDE
 const SCALING_PLATE_VARIANTS: Record<string, string[]> = {
   'Rebounding Breastplate': ['Rebounding Breastplate', 'Rebounding Full Plate', 'Rebounding Bastion Plate'],
   'Breastplate of the Mountain': ['Breastplate of the Mountain', 'Full Plate of the Mountain', 'Bastion Plate of the Mountain'],
@@ -24,7 +34,7 @@ export const isMountainArmor = (name?: string) => !!name && PLATE_VARIANTS['Brea
 export const isIncendiaryArmor = (name?: string) => !!name && PLATE_VARIANTS['Incendiary Plate'].includes(name)
 export const mountainPoisonImmunities = (c: Character) =>
   (c.armors ?? []).filter(armor => isMountainArmor(armor.name) && armor.mountainPoisonImmunityActive)
-const ARMORS = new Set(['Ancestral Embrace', ANCESTRAL_HIDE, ANCESTRAL_LEATHER, "Slithermaw's Bane", "Slithermaw's Bane (Artifact)",
+const ARMORS = new Set(['Ancestral Embrace', ANCESTRAL_HIDE, ANCESTRAL_LEATHER, ANCESTRAL_HEAVY_HIDE, "Slithermaw's Bane", "Slithermaw's Bane (Artifact)",
   'Highhelm Stronghold Plate', 'Bastion of the Inheritor', 'Immortal Bastion', 'Library Robes', ...Object.keys(PLATE_VARIANTS)])
 const BASTION_NAMES: Record<string, string> = {
   'Highhelm Stronghold Plate': 'Highhelm Stronghold Bastion Plate',
@@ -67,7 +77,7 @@ export function isNamedArmor(name: string) {
   return ARMORS.has(name) || isBastionNamedArmor(name) || isScalingPlateVariant(name)
 }
 
-const WEAVE_ARMORS = new Set([ANCESTRAL_HIDE, ANCESTRAL_LEATHER, "Slithermaw's Bane"])
+const WEAVE_ARMORS = new Set([ANCESTRAL_HIDE, ANCESTRAL_LEATHER, ANCESTRAL_HEAVY_HIDE, "Slithermaw's Bane"])
 
 function ancestralEmbraceVariants(item: ContentEntry): (ContentEntry & { baseOverride?: string })[] {
   return [
@@ -76,6 +86,10 @@ function ancestralEmbraceVariants(item: ContentEntry): (ContentEntry & { baseOve
       description: item.description.replace(/\bThis brightly colored\b/, 'This')
         .replace(/\bleather armor\b/gi, 'hide armor').replace(/\bBase Armor\s+Leather Armor/i, 'Base Armor Hide Armor')
         .replace(/\n\nThis /, '\n\nFashioned from thick hide, this ') },
+    { ...item, id: `${item.id}:heavy-hide`, name: ANCESTRAL_HEAVY_HIDE, source: 'homebrew', baseOverride: 'Heavy Hide Armor',
+      description: item.description.replace(/\bThis brightly colored\b/, 'This')
+        .replace(/\bleather armor\b/gi, 'heavy hide armor').replace(/\bBase Armor\s+Leather Armor/i, 'Base Armor Heavy Hide Armor')
+        .replace(/\n\nThis /, '\n\nFashioned from layered hide, this ') },
   ]
 }
 
@@ -100,10 +114,12 @@ export function makeNamedArmorEntries(entries: ContentEntry[], runes: { name: st
           && entry.systems.includes('pf2e')) : undefined
       const baseName = item.baseOverride ?? /\bBase Armor\s+([^\n.]+)/i.exec(item.description)?.[1].trim()
         ?? (elven ? /\bis a ([^.]+?) made of/i.exec(elven.description)?.[1] : undefined)
-      const base = baseName && entries.find(entry => entry.kind === 'armor' && !entry.deleted
+      const base = baseName && (entries.find(entry => entry.kind === 'armor' && !entry.deleted
         && entry.systems.includes('pf2e') && entry.name.toLowerCase() === baseName.toLowerCase())
+        ?? (baseName === HEAVY_HIDE_ARMOR.name && entries.some(entry => entry.kind === 'armor'
+          && !entry.deleted && entry.systems.includes('pf2e') && entry.name === 'Hide Armor') ? HEAVY_HIDE_ARMOR : undefined))
       if (!base || /\belven chain\b/i.test(item.description) && !elven) return []
-      const enchantment = /\+([1-4])\s+([^.!?\n]{0,100}?)\b(?:leather armor|hide armor|elven chain|bastion plate|full plate|breastplate|scroll robes)\b/i.exec(item.description)
+      const enchantment = /\+([1-4])\s+([^.!?\n]{0,100}?)\b(?:leather armor|heavy hide armor|hide armor|elven chain|bastion plate|full plate|breastplate|scroll robes)\b/i.exec(item.description)
       if (!enchantment) return []
       let properties = ` ${enchantment[2].toLowerCase()} `
       const fixed: string[] = WEAVE_ARMORS.has(item.name) ? ['Moonweave (Major)', 'Sunweave (Major)'] : []
@@ -182,6 +198,8 @@ export function scaleAncestralEmbrace(entry: ContentEntry | undefined, level: nu
   if (!entry?.data.named_armor || !isAncestralEmbrace(entry.name) || entry.name === 'Ancestral Embrace' || level < 12) return entry
   const runes = String(entry.data.named_armor_runes ?? '').split(';').filter(Boolean)
   return { ...entry, data: { ...entry.data,
+    ...(getSettings().ancestralHideGrisantian && isAncestralHide(entry.name)
+      ? { named_armor_material: `Grisantian Hide (${level >= 19 ? 'High' : 'Standard'}-Grade)` } : {}),
     named_armor_runes: [...runes, level >= 18 ? 'Fortification (Greater)' : 'Fortification'].join(';'),
     bulk: Number(entry.data.bulk) + 1, strength: Number(entry.data.strength) + 1,
   } }

@@ -147,7 +147,7 @@ export function RageToggle({ c, save, summary = false, entries = [] }: Pick<Sect
   const selected = giant ? selectedGiantWeaponId(c, entries) : undefined
   const savedWeapon = c.giantWeaponId ? ownedWeapons(withoutBattleForm(c), entries).find(weapon => weapon.id === c.giantWeaponId) : undefined
   const giantChoices = giant && <div className="col">
-    <label>Giant Instinct weapon{' '}
+    {!getSettings().giantRageAllWeapons && <label>Giant Instinct weapon{' '}
       <SearchableSelect aria-label="Giant Instinct weapon" value={selected ?? ''} onChange={event => {
         if (!event.target.value || options.some(weapon => weapon.id === event.target.value)) save({ giantWeaponId: event.target.value || undefined })
       }}>
@@ -156,7 +156,7 @@ export function RageToggle({ c, save, summary = false, entries = [] }: Pick<Sect
           && <option value={selected} disabled>{savedWeapon ? `${savedWeapon.name} (not equipped or unavailable)` : 'Saved weapon unavailable'}</option>}
         {options.map(weapon => <option key={weapon.id} value={weapon.id}>{weapon.name}</option>)}
       </SearchableSelect>
-    </label>
+    </label>}
     {c.level >= 9 && <label>Raging Resistance{' '}
       <select aria-label="Giant Raging Resistance" value={c.giantRagingResistance ?? ''} onChange={event => {
         const choice = (['Cold', 'Electricity', 'Fire'] as const).find(name => name === event.target.value)

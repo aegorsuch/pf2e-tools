@@ -1,12 +1,13 @@
 import { FeatSlots } from './FeatSlots'
 import { Children, isValidElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { expect, it } from 'vitest'
+import { expect, it, onTestFinished } from 'vitest'
 import { ClassFeatures } from './ClassFeatures'
 import type { Character, ContentEntry } from './types'
 import { effectiveWeapon, selectedGiantWeaponId, syncClassArchetypeDedication, warriorLegendWeakness } from './builder'
 import { RageToggle } from './SkillsSection'
 import { EntryDescription } from './EntryDescription'
+import { getSettings, updateSettings } from './settings'
 
 function findControl(node: ReactNode, label: string): { value?: string; onChange?: (event: { target: { value: string } }) => void } | undefined {
   for (const child of Children.toArray(node)) {
@@ -99,6 +100,8 @@ it('saves an explicit Champion confirmation of legacy Tenets of Good', () => {
 })
 
 it('selects one equipped Giant weapon by id and retains it when stowed or changing class', () => {
+  const previous = getSettings().giantRageAllWeapons
+  onTestFinished(() => updateSettings({ giantRageAllWeapons: previous }))
   const sword: ContentEntry = { id: 'sword', name: 'Bastard Sword', kind: 'weapon', systems: ['pf2e'], source: 'official',
     level: 0, traits: ['Two-Hand d12'], description: '', data: { weapon_category: 'Martial', hands: 1, damage: '1d8 S' }, effects: [], updatedAt: 1 }
   const weapon = { id: 'first', name: sword.name, potency: 0, striking: 0, runes: [], material: 'Cold Iron' }
@@ -112,6 +115,10 @@ it('selects one equipped Giant weapon by id and retains it when stowed or changi
     return isValidElement<{ dialogContent?: ReactNode }>(description) ? description.props.dialogContent : null
   }
   const before = JSON.stringify(c.weapons)
+  updateSettings({ giantRageAllWeapons: true })
+  expect(findControl(tree(), 'Giant Instinct weapon')).toBeUndefined()
+  expect(findControl(tree(), 'Giant Raging Resistance')).toBeDefined()
+  updateSettings({ giantRageAllWeapons: false })
   expect(findControl(ClassFeatures({ c, entries: [sword], save: () => {} }), 'Giant Instinct weapon')).toBeUndefined()
   expect(findControl(ClassFeatures({ c, entries: [sword], save: () => {} }), 'Giant Raging Resistance')).toBeUndefined()
   const markup = renderToStaticMarkup(tree())

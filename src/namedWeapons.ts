@@ -18,7 +18,7 @@ const BASES: Record<string, string[]> = {
   'Callooh Callay': ['Longsword'],
   'Blade of Fallen Stars': ['Gun Sword (Melee)', 'Gun Sword (Ranged)'],
   'Final Stand': ['Rapier'],
-  Briar: ['Bastard Sword'],
+  Briar: ['Bastard Sword', 'Greatsword'],
   'Axe of the Dwarven Lords': ['Dwarven Waraxe'],
   'Azlanti Diamond': ['Longsword'],
   Blackaxe: ['Greataxe'],
@@ -223,7 +223,7 @@ export function makeNamedWeaponEntries(entries: ContentEntry[], runes: { name: s
         named_weapon_material: MATERIALS[item.name] ?? '',
         named_weapon_resolver_only: item.name === 'Serithtial' && !native, ...fixed,
         named_weapon_runes: artifactRunes(item, formRunes) }
-      if (item.data.bulk !== undefined) data.bulk = item.data.bulk
+      if (item.data.bulk !== undefined && !(item.name === 'Briar' && !native)) data.bulk = item.data.bulk
       if (item.name === 'Mammoth Bow') {
         data.range = 180
         traits.splice(0, traits.length, ...traits.filter(trait => !/^volley\b/i.test(trait)), 'Volley 50 ft.')

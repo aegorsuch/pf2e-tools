@@ -2785,6 +2785,8 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
             <div className="row">
               {!slithermawBane && (entry?.data.named_armor_material === 'Keep Stone' ? <div className="gear-runes"><span>Material:</span>
                 <Material name="Keep Stone" entries={entries} equipment="Armor" source="Built into armor" />
+              </div> : isAncestralEmbrace(a.name) && a.material?.startsWith('Grisantian Hide') ? <div className="gear-runes"><span>Material</span>
+                <Material name={a.material} entries={entries} equipment="Armor" source="Built into armor" />
               </div> : isHighhelmPlate(a.name) || isLibraryRobes(a.name) || entry?.data.named_armor_material === 'Orichalcum' ? null
                 : entry?.data.named_armor_material ? <span>Material: {String(entry.data.named_armor_material)}</span>
                 : a.material === 'Orichalcum' && (body || !!entry?.data.fixed_material || isWoodArmor(entries, a)) ? null

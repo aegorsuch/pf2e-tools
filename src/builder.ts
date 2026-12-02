@@ -24,7 +24,7 @@ import { RUNESMITH_RUNES } from './runesmithRunes'
 import { TENGU_BITE, TENGU_DOGFANG_BITE, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, ANIMAL_FEATURES, ARMOR_GAUNTLETS, ATTACHED_WEAPONS, CAIRN_FIST, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, DEVOURING_TENTACLE, CROWN_FANGS, FOREST_VINES, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, CLAN_PISTOL, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_GRADES, IRON_FIST, FIRST_WORLD_ARMAMENTS, FLESHWARP_LIVING_WEAPONS, AUTOMATON_CLAW, AUTOMATON_PINCER, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, ENERGY_BLAST, SKYFIRE_WING, ORC_TUSKS, ORC_KNUCKLE_DAGGER_DEXTERITY, OVERSIZED_THROW, PERSISTENT_SPELLS, SHIELD_BASH, SPARK_FIST, SUPPLEMENTAL_WEAPONS, UNTAMED_CLAWS, UNTAMED_JAWS } from './supplemental'
 import { warmaskSource, WARMASK_SOURCES } from './warmask'
 import { armorModifications, armorOverdriveActive, inventorArmorResistances } from './inventorArmor'
-import { isAncestralEmbrace, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isLibraryRobes, isNamedArmor, isScaleOfIgroonShield, isSlithermawBane, libraryRobesRank, makeNamedArmorEntries, makeNamedShieldEntry, namedArmorEnhancements, namedArmorRuneLimit, scaleAncestralEmbrace, scaleInheritorPlate, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR } from './namedArmor'
+import { ANCESTRAL_HEAVY_HIDE, HEAVY_HIDE_ARMOR, isAncestralEmbrace, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isLibraryRobes, isNamedArmor, isScaleOfIgroonShield, isSlithermawBane, libraryRobesRank, makeNamedArmorEntries, makeNamedShieldEntry, namedArmorEnhancements, namedArmorRuneLimit, scaleAncestralEmbrace, scaleInheritorPlate, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR } from './namedArmor'
 import { hasWeaponRuneCapacity, weaponWithModifications } from './inventorWeapon'
 import { weaponWithMode, weaponWithModularDamage } from './weaponModes'
 import { MAGIC_TRADITIONS, minorMagicSpells as baseMinorMagicSpells } from './minorMagic'
@@ -9954,6 +9954,7 @@ export function armorEntry(c: Character, entries: ContentEntry[], name: string, 
   const entry = characterArmorGrants(c, entries).find(entry => entry.name === resolvedName && (!armorId || entry.id === armorId))
     ?? byName(entries, 'armor', resolvedName)
     ?? namedArmorEntries(entries).find(entry => entry.name === resolvedName)
+    ?? (resolvedName === HEAVY_HIDE_ARMOR.name ? HEAVY_HIDE_ARMOR : undefined)
   const scaled = scaleInheritorPlate(scaleAncestralEmbrace(entry, c.level), c.level)
   if (scaled?.id !== INVENTOR_ARMOR_ID || !getSettings().inventorArmorScaling) return scaled
   const runes = inventorArmorRunes(c)
@@ -10111,8 +10112,12 @@ function effectiveArmorBase(c: Character, entries: ContentEntry[], armor: OwnedA
       runes: runesAllowed ? [...(inventorScaling ? otherRunes.slice(0, Math.max(0,
         maxPropertyRunes(potency, material, armorModifications(c).some(mod => mod.name === 'Rune Capacity')) - automaticRunes.length)) : otherRunes), ...automaticRunes] : [] }
   }
-  const material = scaledMaterial(isWoodArmor(entries, armor) ? 'Duskwood' : armor.material, c.level, 'Armor')
   const namedEntry = armorEntry(c, entries, armor.name, armor.id)
+  const ancestralHideMaterial: OwnedArmor['material'] = isAncestralEmbrace(armor.name)
+    && typeof namedEntry?.data.named_armor_material === 'string'
+    && namedEntry.data.named_armor_material.startsWith('Grisantian Hide')
+    ? c.level >= 19 ? 'Grisantian Hide (High-Grade)' : 'Grisantian Hide (Standard-Grade)' : undefined
+  const material = scaledMaterial(ancestralHideMaterial ?? (isWoodArmor(entries, armor) ? 'Duskwood' : armor.material), c.level, 'Armor')
   const named = namedArmorEnhancements(namedEntry)
   if (named) {
     const families = scalingBastionRuneFamilies(armor.name)
@@ -12786,11 +12791,14 @@ export function gearPickerEntries(entries: ContentEntry[], kind: 'weapon' | 'arm
   const seen = new Set<string>()
   // Saved gear resolves by name; picker Access and source must use that same first record.
   const pool = baseItems([...entries.filter(entry => entry.kind === kind && !entry.deleted && !entry.data.retired),
-    ...(kind === 'armor' ? namedArmorEntries(entries) : kind === 'shield'
+    ...(kind === 'armor' ? [...(getSettings().heavyHideArmor && entries.some(entry => entry.kind === 'armor'
+      && !entry.deleted && entry.systems.includes('pf2e') && entry.name === 'Hide Armor') ? [HEAVY_HIDE_ARMOR] : []),
+      ...namedArmorEntries(entries).filter(entry => getSettings().heavyHideArmor || entry.name !== ANCESTRAL_HEAVY_HIDE)] : kind === 'shield'
       ? ['Scale of Igroon', SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR].map(name => makeNamedShieldEntry(entries, name))
         .filter((entry): entry is ContentEntry => !!entry) : []),
     ...(kind === 'weapon' ? [...hammerMultipistolEntries(entries),
-      ...namedWeaponEntries(entries).filter(entry => !entry.data.named_weapon_resolver_only)] : [])])
+      ...namedWeaponEntries(entries).filter(entry => !entry.data.named_weapon_resolver_only
+        && (getSettings().briarGreatsword || entry.data.named_weapon_source !== 'Briar' || entry.data.named_weapon_base !== 'Greatsword'))] : [])])
   return pool.map(entry => kind === 'weapon' && entry.name === 'Shobhad Longrifle' && entry.source === 'official'
     ? { ...entry, name: `Shobhad Longrifle (${entry.systems.includes('sf2e') ? 'Starfinder' : 'Pathfinder'})` } : entry).filter(entry => {
     if (seen.has(entry.name)) return false

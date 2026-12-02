@@ -1339,6 +1339,27 @@ it('implements Blade of the Black Sovereign as a Greatsword or Bastard Sword wit
   }
 })
 
+it('adds Briar Greatsword while retaining its saved Bastard Sword and sharpness powers', () => {
+  const previous = getSettings().briarGreatsword
+  onTestFinished(() => updateSettings({ briarGreatsword: previous }))
+  updateSettings({ briarGreatsword: true })
+  const bastard: ContentEntry = { ...bow('Bastard Sword', false), data: { damage: '1d8 slashing', hands: 1, weapon_category: 'Martial' } }
+  const greatsword: ContentEntry = { ...bastard, id: 'greatsword', name: 'Greatsword', data: { ...bastard.data, damage: '1d12 slashing', hands: 2, bulk: 2 } }
+  const baseBriar = specific('Briar', 'Bastard Sword', '+3 greater striking cold iron', [
+    '1 Sharpness Point Briar gains shifting.', '4 Sharpness Points Briar gains major striking.',
+  ])
+  const briar = { ...baseBriar, data: { ...baseBriar.data, bulk: 1 } }
+  const entries = [bastard, greatsword, briar]
+  const variant = gearPickerEntries(entries, 'weapon').find(entry => entry.data.named_weapon_source === 'Briar' && entry.data.named_weapon_base === 'Greatsword')!
+  expect(variant).toMatchObject({ source: 'homebrew', data: { damage: '1d12 slashing', hands: 2, bulk: 2 } })
+  expect(specificMagicItemName(variant)).toBe('Briar Greatsword')
+  expect(withNamedWeaponState(variant, { ...owned(variant.name), briarSharpness: 4 })?.data.named_weapon_striking).toBe(3)
+  expect(weaponEntry(entries, 'Briar')?.data.named_weapon_base).toBe('Bastard Sword')
+  updateSettings({ briarGreatsword: false })
+  expect(gearPickerEntries(entries, 'weapon').some(entry => entry.name === variant.name)).toBe(false)
+  expect(weaponEntry(entries, variant.name)?.data.named_weapon_base).toBe('Greatsword')
+})
+
 it.each([false, true])('includes Serrating damage on Briar and both Black Sovereign blades (%s)', displayOnly => {
   const briar = specific('Briar', 'Bastard Sword', '+3 greater striking cold iron', [
     '1 Sharpness Point Briar gains shifting.',
