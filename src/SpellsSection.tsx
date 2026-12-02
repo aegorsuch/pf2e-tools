@@ -20,7 +20,7 @@ import { SearchableSelect } from './SearchableSelect'
 import { featSpellOptions } from './featSpells'
 import { MAGIC_TRADITIONS, minorMagicOptions } from './minorMagic'
 import { canChangeUntamedForm, untamedFormOptions, untamedFormRanks } from './builder'
-import { animistApparitionSlots, embodimentOfBattlePenalty, avengerClericSpellSlots, manualLoanerSlotRank, manualSpellcastingDedication, minorMagicInheritedTradition, minorMagicSpells, avengerEldritchCastingClass, classDifficultyClass, classExtraSlots, isBloodragerCaster, isSpontaneousClass, classRepertoireRows, classSpellSlots, conditionPenalty, druidSpellList, witchSpellList, giantWeaponClumsy, innateSpellAbility, knownSpellNames, selectedGrantedSpellNames, necromancerDirge, necromancerDirgeLearnChecker, necromancerGrantedDirgeSpells, necromancerSpellList, spellDifficultyClass, spellName, wizardArchetypeSpellbookChoices, wizardCurriculum, wizardSchool, wizardSchoolBookSpells, type Ability } from './builder'
+import { animistApparitionSlots, embodimentOfBattlePenalty, avengerClericSpellSlots, manualLoanerSlotRank, manualSpellcastingDedication, minorMagicInheritedTradition, minorMagicSpells, avengerEldritchCastingClass, classDifficultyClass, classExtraSlots, isBloodragerCaster, isSpontaneousClass, classRepertoireRows, classSpellSlots, westyrSlotRank, conditionPenalty, druidSpellList, witchSpellList, giantWeaponClumsy, innateSpellAbility, knownSpellNames, selectedGrantedSpellNames, necromancerDirge, necromancerDirgeLearnChecker, necromancerGrantedDirgeSpells, necromancerSpellList, spellDifficultyClass, spellName, wizardArchetypeSpellbookChoices, wizardCurriculum, wizardSchool, wizardSchoolBookSpells, type Ability } from './builder'
 import { hasDivineIntercession } from './divineIntercessions'
 import { SourceNote } from './Info'
 import { faithTattooOptions, faithTattooRank, faithTattooSources, itemSpells, itemSpellUses, itemSpellUsesChange, maniacalRingSources, MANIACAL_RING_SPELLS, type ItemSpell } from './itemSpells'
@@ -50,7 +50,7 @@ const STATUS_TRACKED_SPELL_EFFECTS = [...AUTOMATED_SPELL_EFFECTS, 'Animal Featur
 const SLOT_INCREASE_FEATS = ['Cantrip Expansion', 'Arcane Breadth', 'Divine Breadth', 'Perfect Encore', 'Deep Lore',
   'Faceless Trickster', "Archwizard's Might", 'Bloodline Perfection', 'Maker of Miracles', 'Mind over Matter',
   'Mortem Ultimatum', 'Oracular Providence', 'Patron\'s Truth', 'Quantum Research', "Hierophant's Power",
-  'Cache Caster', 'Root Access', 'Loaner Spell']
+  'Cache Caster', 'Root Access', 'Loaner Spell', "Westyr's Wayfinder Repository"]
 const ESOTERIC_POLYMATH_BOOK_SLOT = 'esoteric-polymath'
 
 function bardPolymathTraditions(c: Character, entries: ContentEntry[]) {
@@ -74,7 +74,8 @@ const spellSlotCount = (selected: number, total: number) => `${String(selected).
 
 function spellSlotCounts(c: Character, entries: ContentEntry[]) {
   const automatic = classSpellSlots(c)
-  const slots = classRepertoireRows(c) ?? automatic ?? c.spellcasting?.slots ?? {}
+  const slots = isSpontaneousClass(c) ? automatic ?? c.spellcasting?.slots ?? {}
+    : classRepertoireRows(c) ?? automatic ?? c.spellcasting?.slots ?? {}
   const manualCacheSlots = automatic === undefined
     ? classExtraSlots(c, entries).filter(extra => extra.source === 'Cache Caster') : []
   const robes = automatic !== undefined ? classExtraSlots(c, entries).find(extra => extra.key === 'library-robes') : undefined
@@ -84,6 +85,7 @@ function spellSlotCounts(c: Character, entries: ContentEntry[]) {
     counts[rank] = Math.max(0, Math.min(20, Math.trunc(Number(slots[rank]) || 0)))
       + Number(manualCacheSlots.some(extra => extra.rank === rank))
       + (automatic === undefined && manualLoanerSlotRank(c) === rank ? activeFeatsNamed(c, 'Loaner Spell').length : 0)
+      + Number(automatic === undefined && westyrSlotRank(c) === rank)
       + Number(robes?.rank === rank)
       + Number(rank === 0 && benefits.cantrip) + Number(rank === benefits.batteryRank)
   return counts
@@ -1793,9 +1795,10 @@ export function SpellsSummary({ c, entries, data }: Pick<SectionProps, 'c' | 'en
       const extras = extraSlots.filter(slot => slot.rank === rank)
       const manualCacheCount = baseSlots === undefined ? extras.filter(slot => slot.source === 'Cache Caster').length : 0
       const manualLoanerCount = baseSlots === undefined && manualLoanerSlotRank(c) === rank ? activeFeatsNamed(c, 'Loaner Spell').length : 0
-      const count = baseCount + manualCacheCount + manualLoanerCount + Number(rank === 0 && benefits.cantrip) + Number(rank === benefits.batteryRank)
+      const count = baseCount + manualCacheCount + manualLoanerCount + Number(baseSlots === undefined && westyrSlotRank(c) === rank) + Number(rank === 0 && benefits.cantrip) + Number(rank === benefits.batteryRank)
         + Number(robes?.rank === rank)
       const normalCount = baseCount - extras.length + manualCacheCount + manualLoanerCount
+        + Number(baseSlots === undefined && westyrSlotRank(c) === rank)
       return Array.from({ length: count }, (_, index) => {
         const extra = extras[index - (count - extras.length)]
         const key = extra?.key ?? (robes?.rank === rank && index === count - extras.length - 1 ? 'library-robes'
@@ -1816,7 +1819,7 @@ export function SpellsSummary({ c, entries, data }: Pick<SectionProps, 'c' | 'en
   const featChoices = c.feats.filter(feat => featTakenLevel(feat) <= c.level
     && (feat.name === 'First World Magic'
       || ['Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos'].includes(feat.name) && c.systems.includes('pf2e')
-      || ['Wayfinder Resonance Tinkerer', "Westyr's Wayfinder Repository"].includes(feat.name) && c.systems.includes('pf2e')
+      || feat.name === 'Wayfinder Resonance Tinkerer' && c.systems.includes('pf2e')
       || ['Psychic Talent', 'Psychic Master', 'Psychic Mastery', 'Psychic Paragon'].includes(feat.name) && c.systems.includes('sf2e')))
   const missingFeatChoices = featChoices.filter(feat => !innate.some(grant => grant.source === feat.name
     && grant.entry.name === (feat.name === 'Arcane Tattoos' && getSettings().remasteredArcaneTattoos ? feat.spellChoice : feat.choice))).length
@@ -1853,7 +1856,7 @@ export function spellCategoryAvailability(c: Character, entries: ContentEntry[],
   const innateAvailable = innate.some(grant => grant.source !== 'Esoterica') || c.heritage === 'Mage Automaton' && c.level >= 1
     || c.systems.includes('pf2e') && c.level >= 1 && ['fey-touched gnome', 'wellspring gnome'].includes(heritage)
     || !!activeFeatsNamed(c, 'First World Magic').length
-    || c.systems.includes('pf2e') && ['Wayfinder Resonance Tinkerer', "Westyr's Wayfinder Repository"].some(name => activeFeatsNamed(c, name).length > 0)
+    || c.systems.includes('pf2e') && activeFeatsNamed(c, 'Wayfinder Resonance Tinkerer').length > 0
     || c.systems.includes('pf2e') && ['Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos'].some(name => activeFeatsNamed(c, name).length > 0)
     || c.systems.includes('sf2e') && ['Psychic Talent', 'Psychic Master', 'Psychic Mastery', 'Psychic Paragon', 'Magitech Nanites'].some(name => activeFeatsNamed(c, name).length > 0)
   return { class: class_ || investigatorClassAvailable, focus: focusAvailable, innate: innateAvailable,
@@ -2485,6 +2488,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     count: Math.max(0, Math.min(20, Math.trunc(Number(sc?.slots[rank]) || 0)))
       + Number(manualCacheSlots.some(extra => extra.rank === rank))
       + (automaticSlots === undefined && manualLoanerSlotRank(c) === rank ? activeFeatsNamed(c, 'Loaner Spell').length : 0)
+      + Number(automaticSlots === undefined && westyrSlotRank(c) === rank)
       + Number(rank === libraryScrollRank)
       + Number(rank === 0 && benefits.cantrip) + Number(rank === benefits.batteryRank)
       + Number(rank === 0 && !!adaptedFeat && !!sc?.slots[0]),
@@ -2512,21 +2516,19 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       }
       return
     }
-    if (!(feat.name === 'First World Magic' || ['Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos', 'Wayfinder Resonance Tinkerer', "Westyr's Wayfinder Repository"].includes(feat.name) && c.systems.includes('pf2e')
+    if (!(feat.name === 'First World Magic' || ['Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos', 'Wayfinder Resonance Tinkerer'].includes(feat.name) && c.systems.includes('pf2e')
       || ['Psychic Talent', 'Psychic Master', 'Psychic Mastery', 'Psychic Paragon'].includes(feat.name) && c.systems.includes('sf2e'))
       || featTakenLevel(feat) > c.level) return
     const remasteredTattoo = feat.name === 'Arcane Tattoos' && getSettings().remasteredArcaneTattoos
     const current = (remasteredTattoo ? feat.spellChoice : feat.choice) ?? ''
     const featOptions = featSpellOptions(c, entries, feat) ?? []
-    const options = feat.name === "Westyr's Wayfinder Repository"
-      && Object.values(automaticSlots ?? sc?.slots ?? {}).some(count => count > 0)
-      ? featOptions : availableInnateOptions(featOptions, current)
+    const options = availableInnateOptions(featOptions, current)
     const grant = innate.find(item => item.source === feat.name && item.entry.name === current)
-    const tradition = grant?.rule.tradition ?? (['Wayfinder Resonance Tinkerer', "Westyr's Wayfinder Repository"].includes(feat.name) ? 'Innate'
+    const tradition = grant?.rule.tradition ?? (feat.name === 'Wayfinder Resonance Tinkerer' ? 'Innate'
       : ['Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos'].includes(feat.name) ? 'Arcane' : feat.name !== 'First World Magic' ? 'Occult'
       : c.heritage?.toLowerCase() === 'wellspring gnome' ? gnomeHeritageTradition(c) ?? 'Innate' : 'Primal')
     choiceSlots.push({ key: `${feat.name}:${index}`, label: `${feat.name} ${feat.name === 'Wayfinder Resonance Tinkerer' ? 'cantrip' : 'spell'}`, tradition,
-      rank: grant?.rank ?? (feat.name === 'Ornate Tattoo' || feat.name === "Westyr's Wayfinder Repository" ? 1 : feat.name === 'Virtue-Forged Tattoos' ? 3
+      rank: grant?.rank ?? (feat.name === 'Ornate Tattoo' ? 1 : feat.name === 'Virtue-Forged Tattoos' ? 3
         : !getSettings().innateAutoHeighten && ['Psychic Master', 'Psychic Mastery'].includes(feat.name) ? 2
         : !getSettings().innateAutoHeighten && feat.name === 'Psychic Paragon' ? 6 : Math.ceil(c.level / 2)),
       current, options, grant, entry: grant?.entry,
@@ -2976,6 +2978,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     const manualCacheCount = automaticSlots === undefined ? extras.filter(slot => slot.source === 'Cache Caster').length : 0
     const manualLoanerCount = automaticSlots === undefined && manualLoanerSlotRank(c) === rank ? activeFeatsNamed(c, 'Loaner Spell').length : 0
     const normalCount = Math.max(0, Math.min(20, Math.trunc(Number(sc?.slots[rank]) || 0))) - extras.length + manualCacheCount + manualLoanerCount
+      + Number(automaticSlots === undefined && westyrSlotRank(c) === rank)
     const extra = extras[index - (count - extras.length)]
     const slotKey = extra?.key ?? (rank === libraryScrollRank && index === count - extras.length - 1 ? 'library-robes'
       : rank === 0 && adaptedFeat && sc?.slots[0] && index === count - extras.length - 1 ? 'adapted-cantrip'
@@ -3170,7 +3173,8 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
               if (row.kind === 'grant') return renderMergedGrant(row.grant)
               const { index, extra, slotKey, selectedValue, selectedSpell, selectedEntry } = row
               const restricted = !!extra?.spell
-              const spent = !bloodrager && (sc.spentSlots?.includes(slotKey) ?? false)
+              const pooledWestyr = bard && !cantrip && westyrSlotRank(c) === rank
+              const spent = !bloodrager && !pooledWestyr && (sc.spentSlots?.includes(slotKey) ?? false)
               const extraOptions = extra?.allowedSpells?.flatMap(name => {
                 const entry = spellIndex.byName.get(name)
                 const cacheRankAllowed = extra.source !== 'Cache Caster'
@@ -3253,7 +3257,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
                     : !cantrip && <button type="button" disabled={!valid || spent || exhausted} aria-label={`Cast spell slot rank ${rank} slot ${index + 1}`}
                     onClick={() => {
                       if (!valid || spent || exhausted) return
-                      const free = bloodrager ? [...Array.from({ length: automaticSlots?.[rank] ?? 0 }, (_, i) => `${rank}:${i}`),
+                      const free = bloodrager || pooledWestyr ? [...Array.from({ length: automaticSlots?.[rank] ?? 0 }, (_, i) => `${rank}:${i}`),
                         ...(rank === libraryScrollRank ? ['library-robes'] : [])]
                         .find(key => !sc.spentSlots?.includes(key)) : slotKey
                       if (free) setSc({ spentSlots: [...new Set([...(sc.spentSlots ?? []), free])] })

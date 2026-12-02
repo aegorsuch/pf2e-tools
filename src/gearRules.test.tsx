@@ -1509,10 +1509,23 @@ it.each([false, true])('includes Giant Rage damage without helper text in weapon
     giantWeaponId: main.id, weapons: [main] }
   const html = renderToStaticMarkup(<WeaponList c={c} entries={[sword, klass]} save={() => {}} displayOnly={displayOnly} />)
   expect(html).toContain('Damage 3d8+23 S')
-  expect(html).not.toContain('Longsword (Large)')
+  expect(html).toContain('Longsword (Large)')
+  expect(html).not.toContain('Longsword (Giant)')
   expect(effectiveWeapon(c, [sword, klass], main).size).toBe('Large')
   expect(html).not.toContain('Includes +18 Rage damage')
   expect(html).not.toContain('Thrown Strikes require Raging Thrower')
+})
+
+it('labels giant instinct weapons one size above character size', () => {
+  const small = content('ancestry', 'Smallfolk', { size: 'Small' })
+  const character: Character = { ...base, className: 'Barbarian', subclass: 'Giant', ancestry: 'Smallfolk',
+    giantWeaponId: main.id, weapons: [main] }
+  const entries = [sword, small]
+  expect(effectiveWeapon(character, entries, main).size).toBe('Medium')
+  expect(renderToStaticMarkup(<WeaponList c={character} entries={entries} save={() => {}} />)).toContain('Longsword (Medium)')
+  const large = { ...character, raging: true, giantStature: 'Large' as const, feats: [feat("Giant's Stature", 6)] }
+  expect(effectiveWeapon(large, entries, main).size).toBe('Huge')
+  expect(renderToStaticMarkup(<WeaponList c={large} entries={entries} save={() => {}} />)).toContain('Longsword (Huge)')
 })
 
 it('applies Giant clumsy only while wielding the selected weapon, including outside Rage', () => {
@@ -3301,6 +3314,15 @@ it('marks favored weapons without changing their saved names', () => {
     expect(html).toMatch(/class="gear-trait"[^>]*>Favored</)
   }
   expect(c.weapons?.[0].name).toBe('Longsword')
+  for (const [className, subclass] of [['Cleric', undefined], ['Rogue', 'Avenger'], ['Ranger', 'Vindication']] as const) {
+    const html = renderToStaticMarkup(<WeaponList c={{ ...c, className, subclass }} entries={[sword, deity]} save={() => {}} />)
+    expect(html).toContain('Longsword (Favored)')
+  }
+  for (const className of ['Fighter', 'Ranger', 'Wizard']) {
+    const html = renderToStaticMarkup(<WeaponList c={{ ...c, className }} entries={[sword, deity]} save={() => {}} />)
+    expect(html).not.toContain('Longsword (Favored)')
+    expect(html).not.toMatch(/class="gear-trait"[^>]*>Favored</)
+  }
 })
 
 it('retains legacy deity weapons as removable inventory across class changes', () => {

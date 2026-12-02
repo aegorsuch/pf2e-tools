@@ -1,7 +1,7 @@
 import { Children, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, onTestFinished } from 'vitest'
-import { animistApparitionSlots, classExtraSlots, junkomancerSpellOptions, junkomancerSpellSlots, classRepertoireRows, classSpellcasting, classSpellSlots, eligibleFeats, focusSpells, knowsSpell,
+import { animistApparitionSlots, classExtraSlots, junkomancerSpellOptions, junkomancerSpellSlots, classRepertoireRows, classSpellcasting, classSpellSlots, eligibleFeats, featPrerequisiteChecker, focusSpells, knowsSpell,
   languageAllowance, featChoiceOptions } from './builder'
 import { AnimistApparitionSpells, SpellsSection } from './SpellsSection'
 import { SearchableSelect } from './SearchableSelect'
@@ -91,40 +91,85 @@ it.each([
   }
 })
 
-it('keeps Wayfinder spell choices in innate spells for casters and preserves their rules', () => {
+it('keeps Tinkerer innate while Westyr grants a class slot', () => {
   const previous = getSettings().innateAutoHeighten
   updateSettings({ innateAutoHeighten: false })
   onTestFinished(() => updateSettings({ innateAutoHeighten: previous }))
   const cantrip = { ...baseEntry('Guidance'), kind: 'spell' as const, traits: ['Cantrip'], data: { tradition: 'Divine' } }
   const levelOne = { ...baseEntry('Fear'), kind: 'spell' as const, data: { tradition: 'Arcane, Occult' } }
-  const other = { ...levelOne, id: 'Other Spell', name: 'Other Spell' }
   const disguise = { ...levelOne, id: 'Illusory Disguise', name: 'Illusory Disguise' }
   const tinkerer = { name: 'Wayfinder Resonance Tinkerer', type: 'Archetype Feat', level: 4 }
   const repository = { name: "Westyr's Wayfinder Repository", type: 'Archetype Feat', level: 6 }
   const infiltrator = { name: 'Wayfinder Resonance Infiltrator', type: 'Archetype Feat', level: 8 }
-  const entries = [cantrip, levelOne, other, disguise, { ...baseEntry('Wizard'), data: { tradition: 'Arcane' } }]
+  const entries = [cantrip, levelOne, disguise, { ...baseEntry('Wizard'), data: { tradition: 'Arcane' } }]
   const fighter: Character = { ...base, className: 'Fighter', level: 8, feats: [tinkerer, repository, infiltrator] }
   const innateHtml = renderToStaticMarkup(<SpellsSection c={fighter} entries={entries} save={() => {}} />)
   expect(innateHtml).toContain('Innate Spells')
   expect(innateHtml).toContain('aria-label="Wayfinder Resonance Tinkerer cantrip"')
-  expect(innateHtml).toContain('aria-label="Westyr&#x27;s Wayfinder Repository spell"')
+  expect(innateHtml).not.toContain('aria-label="Westyr&#x27;s Wayfinder Repository spell"')
   const disguiseGrant = grantedFeatSpells(fighter, entries).find(grant => grant.source === infiltrator.name)
   expect(disguiseGrant).toMatchObject({ entry: { name: disguise.name }, rank: 2,
     rule: { kind: 'innate', tradition: 'arcane', frequency: 'once per day', fixedRank: true } })
   expect(grantedFeatSpells({ ...fighter, level: 7 }, entries).some(grant => grant.source === infiltrator.name)).toBe(false)
-  expect(featSpellOptions(fighter, entries, repository)?.map(spell => spell.name)).toContain('Fear')
+  expect(featSpellOptions(fighter, entries, repository)).toBeUndefined()
   const caster: Character = { ...fighter, className: 'Wizard', feats: [tinkerer, repository],
     spells: [{ name: levelOne.name, entryId: levelOne.id, rank: 1, cantrip: false }] }
-  expect(featSpellOptions(caster, entries, repository)?.map(spell => spell.name)).toEqual(['Fear'])
+  expect(classSpellSlots(caster)?.[1]).toBe(5)
   const classHtml = renderToStaticMarkup(<SpellsSection c={caster} entries={entries} save={() => {}} />)
   expect(classHtml).toContain('Cantrips (Heightened Level 4) (0/6)')
   expect(classHtml).toContain('Innate Spells')
   expect(classHtml.match(/aria-label="Wayfinder Resonance Tinkerer cantrip"/g)).toHaveLength(2)
-  expect(classHtml.match(/aria-label="Westyr&#x27;s Wayfinder Repository spell"/g)).toHaveLength(2)
+  expect(classHtml).not.toContain('aria-label="Westyr&#x27;s Wayfinder Repository spell"')
+  expect(classHtml).toContain('Spell Rank 1 (0/5)')
   const selected: Character = { ...caster, feats: [{ ...tinkerer, choice: cantrip.name }, { ...repository, choice: levelOne.name }] }
   expect(grantedFeatSpells(selected, entries).map(grant => [grant.entry.name, grant.rank, grant.rule.frequency]))
-    .toEqual([['Guidance', 4, 'at will'], ['Fear', 1, 'once per day']])
+    .toEqual([['Guidance', 4, 'at will']])
   expect(grantedFeatSpells({ ...fighter, level: 3 }, entries)).toEqual([])
+})
+
+it('requires class slots and grants Westyr rank 1 or a cantrip without adding repertoire spells', () => {
+  const repository = { name: "Westyr's Wayfinder Repository", type: 'Archetype Feat', level: 6 }
+  const feat: ContentEntry = { ...baseEntry(repository.name), kind: 'feat' }
+  const caster: Character = { ...base, level: 6, feats: [repository] }
+  expect(classSpellSlots(caster)?.[1]).toBe((classSpellSlots({ ...caster, feats: [] })?.[1] ?? 0) + 1)
+  expect(classRepertoireRows(caster)).toEqual(classRepertoireRows({ ...caster, feats: [] }))
+  expect(classSpellSlots({ ...caster, level: 5 })).toEqual(classSpellSlots({ ...caster, level: 5, feats: [] }))
+  const champion: Character = { ...caster, className: 'Champion', feats: [
+    { name: 'Divine Warrior', type: 'Class Feat', level: 1 }, repository] }
+  expect(classSpellSlots(champion)).toEqual({ 0: 3 })
+  expect(renderToStaticMarkup(<SpellsSection c={champion} entries={[feat]} save={() => {}} />))
+    .toContain('Cantrip slot 1')
+  expect(featPrerequisiteChecker(champion, [feat])(feat).missing).toEqual([])
+  const higherRanksOnly: Character = { ...caster, className: 'Wizard', feats: [
+    { name: 'Flexible Spellcaster Dedication', type: 'Archetype Feat', level: 2 }, repository],
+    spellcasting: { ability: 'int', tradition: 'Arcane', rank: 1, slots: { 0: 5, 2: 2 } } }
+  expect(featPrerequisiteChecker(higherRanksOnly, [feat])(feat).missing).toContain('class spell slots or class cantrip slots')
+  const fighter: Character = { ...caster, className: 'Fighter',
+    spellcasting: { ability: 'int', tradition: 'Arcane', rank: 1, slots: { 0: 2, 1: 1 } } }
+  expect(classSpellSlots(fighter)).toBeUndefined()
+  expect(featPrerequisiteChecker(fighter, [feat])(feat).missing).toContain('class spell slots or class cantrip slots')
+  const flexible: Character = { ...caster, className: 'Wizard', feats: [
+    { name: 'Flexible Spellcaster Dedication', type: 'Archetype Feat', level: 2 }, repository],
+    spellcasting: { ability: 'int', tradition: 'Arcane', rank: 1, slots: { 0: 5, 1: 2 } } }
+  expect(featPrerequisiteChecker(flexible, [feat])(feat).missing).toEqual([])
+  expect(renderToStaticMarkup(<SpellsSection c={flexible} entries={[feat, { ...baseEntry('Wizard'), data: { tradition: 'Arcane' } }]} save={() => {}} />))
+    .toContain('Spell Rank 1 (0/3)')
+})
+
+it('retains the official Westyr feat prerequisites alongside its class-slot requirement', () => {
+  const previous = getSettings().pathfinderAgent
+  updateSettings({ pathfinderAgent: false })
+  onTestFinished(() => updateSettings({ pathfinderAgent: previous }))
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pf2eSnapshot)
+  const entry = mapAonHit(hits.find(hit => hit._id === 'feat-2273')!, 'pf2e')!
+  const entries = [entry, ...['Pathfinder Agent Dedication', 'Wayfinder Resonance Tinkerer']
+    .map(name => ({ ...baseEntry(name), kind: 'feat' as const }))]
+  const caster: Character = { ...base, className: 'Wizard', level: 6, feats: [] }
+  expect(featPrerequisiteChecker(caster, entries)(entry).missing).toEqual(
+    expect.arrayContaining(['Pathfinder Agent Dedication', 'Wayfinder Resonance Tinkerer']))
+  const prerequisites = ['Pathfinder Agent Dedication', 'Wayfinder Resonance Tinkerer']
+    .map(name => ({ name, type: 'Archetype Feat', level: 2 }))
+  expect(featPrerequisiteChecker({ ...caster, feats: prerequisites }, entries)(entry).missing).toEqual([])
 })
 
 it('excludes a feat-granted spell from class spell choices', () => {

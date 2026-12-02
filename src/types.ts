@@ -69,7 +69,7 @@ export interface OwnedWeapon {
   runes: string[]
   upgrades?: string[]
   material?: string
-  size?: 'Small' | 'Large' | 'Huge' | 'Gargantuan'
+  size?: 'Small' | 'Medium' | 'Large' | 'Huge' | 'Gargantuan'
   livingWeapon?: boolean
   verdantWeapon?: boolean
   osteoArmament?: boolean

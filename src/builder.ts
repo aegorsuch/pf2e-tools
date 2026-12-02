@@ -2003,7 +2003,14 @@ export function featPrerequisiteChecker(c: Character, entries: ContentEntry[], l
       captainCheck ??= featPrerequisiteChecker(c, entries, level, excludedIndex, { ...options, captainIntelligence: true })
       return captainCheck(entry)
     }
-    return check(entry)
+    const result = check(entry)
+    if (entry.name === "Westyr's Wayfinder Repository" && entry.systems.includes('pf2e')) {
+      const character = { ...c, level, feats: c.feats.filter((feat, index) =>
+        index !== excludedIndex && featTakenLevel(feat) <= level) }
+      if (westyrBaseSlotRank(character) === undefined)
+        return { ...result, missing: [...result.missing, 'class spell slots or class cantrip slots'] }
+    }
+    return result
   }
 }
 
@@ -3834,8 +3841,27 @@ export function classExtraSlots(c: Character, entries: ContentEntry[] = []) {
 export function classSpellSlots(c: Character): Record<number, number> | undefined {
   const slots = baseClassSpellSlots(c)
   const rank = loanerSlotRank(c, slots ?? c.spellcasting?.slots)
-  if (rank === undefined || slots === undefined) return slots
-  return { ...slots, [rank]: (slots[rank] ?? 0) + activeFeatsNamed(c, 'Loaner Spell').length }
+  if (slots === undefined) return slots
+  const result = { ...slots }
+  if (rank !== undefined) result[rank] = (result[rank] ?? 0) + activeFeatsNamed(c, 'Loaner Spell').length
+  const westyrRank = westyrSlotRank(c)
+  if (westyrRank !== undefined) result[westyrRank] = (result[westyrRank] ?? 0) + 1
+  return result
+}
+
+function westyrBaseSlotRank(c: Character): number | undefined {
+  if (!c.systems.includes('pf2e') || c.level < 1) return undefined
+  const className = c.className ?? ''
+  if (!['Animist', 'Bard', 'Champion', 'Cleric', 'Druid', 'Magus', 'Necromancer', 'Oracle', 'Psychic',
+    'Ranger', 'Sorcerer', 'Summoner', 'Witch', 'Wizard'].includes(className)) return undefined
+  const slots = baseClassSpellSlots(c) ?? (FLEXIBLE_SPELLCASTER_CLASSES.has(className) ? c.spellcasting?.slots : undefined)
+  if ((slots?.[1] ?? 0) > 0) return 1
+  if (Object.entries(slots ?? {}).some(([rank, count]) => Number(rank) > 0 && count > 0)) return undefined
+  return (slots?.[0] ?? 0) > 0 ? 0 : undefined
+}
+
+export function westyrSlotRank(c: Character): number | undefined {
+  return activeFeatsNamed(c, "Westyr's Wayfinder Repository").length ? westyrBaseSlotRank(c) : undefined
 }
 
 function baseClassSpellSlots(c: Character): Record<number, number> | undefined {
@@ -10651,7 +10677,8 @@ export function giantWeaponClumsy(c: Character, entries: ContentEntry[]) {
 
 function giantWeaponSize(c: Character, entries: ContentEntry[]): NonNullable<OwnedWeapon['size']> {
   const size = String(giantStatureSize(c, entries) ?? characterSize(c, entries)).toLowerCase()
-  return size === 'tiny' ? 'Small' : size === 'large' ? 'Huge' : size === 'huge' ? 'Gargantuan' : 'Large'
+  return size === 'tiny' ? 'Small' : size === 'small' ? 'Medium' : size === 'large' ? 'Huge'
+    : size === 'huge' || size === 'gargantuan' ? 'Gargantuan' : 'Large'
 }
 
 function rageDamageBonus(c: Character, entries: ContentEntry[], weapon: OwnedWeapon, traits: string[], ranged: boolean) {

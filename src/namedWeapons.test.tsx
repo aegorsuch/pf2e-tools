@@ -133,13 +133,13 @@ it("displays Scorch Song as a scimitar and marks it favored only for a matching 
   expect(specificMagicItemName(item)).toBe(`${name} Scimitar`)
   for (const displayOnly of [false, true]) {
     const render = (deity?: string) => renderToStaticMarkup(<WeaponList
-      c={{ ...c, deity, weapons: [weapon] }} entries={entries} save={() => {}} displayOnly={displayOnly} />)
+      c={{ ...c, className: 'Cleric', deity, weapons: [weapon] }} entries={entries} save={() => {}} displayOnly={displayOnly} />)
     const favored = render('Sarenrae')
     const ordinary = render()
     expect(favored).toContain('South Wind&#x27;s Scorch Song Scimitar (Favored)')
     expect(ordinary).toContain('South Wind&#x27;s Scorch Song Scimitar')
     expect(ordinary).not.toContain('South Wind&#x27;s Scorch Song Scimitar (Favored)')
-    const living = renderToStaticMarkup(<WeaponList c={{ ...c, deity: 'Sarenrae',
+    const living = renderToStaticMarkup(<WeaponList c={{ ...c, className: 'Cleric', deity: 'Sarenrae',
       feats: [{ name: 'Living Weapon', type: 'Class Feat', level: 1 }],
       weapons: [{ ...weapon, livingWeapon: true }] }} entries={entries} save={() => {}} displayOnly={displayOnly} />)
     expect(living).toContain('South Wind&#x27;s Scorch Song Scimitar (Living) (Favored)')

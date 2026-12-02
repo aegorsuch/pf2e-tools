@@ -28,8 +28,9 @@ export function arcaneTattooSchools(entries: ContentEntry[]) {
   return schools
 }
 export function isInnateSpellChoice(entry: ContentEntry) {
+  if (entry.name === "Westyr's Wayfinder Repository") return false
   return ['Ancestral Cantrip', 'Ancestral Magic', 'Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos', 'Bone Magic', 'Creature Ally', 'Creature Shape',
-    'Dragon Spit', 'First World Magic', 'Kitsune Spell Familiarity', 'Mask of Power', 'Otherworldly Acumen', 'Wayfinder Resonance Tinkerer', "Westyr's Wayfinder Repository",
+    'Dragon Spit', 'First World Magic', 'Kitsune Spell Familiarity', 'Mask of Power', 'Otherworldly Acumen', 'Wayfinder Resonance Tinkerer',
     'Psychic Talent', 'Psychic Master', 'Psychic Mastery', 'Psychic Paragon', 'Magitech Nanites', 'Touch of the Sea'].includes(entry.name)
     || !!entry.spellGrants?.some(grant => grant.kind === 'innate' && grant.choice)
 }
@@ -285,6 +286,7 @@ export function witchLessonOptions(c: Character, entries: ContentEntry[], feat: 
 export const QI_SPELL_FEATS: Record<string, number> = { 'Qi Spells': 1, 'Advanced Qi Spells': 3, 'Master Qi Spells': 8 }
 
 export function featSpellOptions(c: Character, entries: ContentEntry[], feat: Character['feats'][number]) {
+  if (feat.name === "Westyr's Wayfinder Repository" && c.systems.includes('pf2e')) return undefined
   if (['Fiendish Magic', 'Celestial Magic', 'Summon Nephilim Kin'].includes(feat.name)) return undefined
   if (feat.name === 'Wayfinder Resonance Tinkerer' && c.systems.includes('pf2e')) {
     return spellIndex(entries).spells.filter(spell => spell.systems.includes('pf2e')
@@ -292,19 +294,6 @@ export function featSpellOptions(c: Character, entries: ContentEntry[], feat: Ch
       && !spell.traits.some(trait => /^focus$/i.test(trait))
       && String(spell.data.tradition ?? '').split(',').some(tradition => /^(arcane|divine|occult|primal)$/i.test(tradition.trim()))
       && spellAccessGranted(c, spell)).sort((a, b) => a.name.localeCompare(b.name))
-  }
-  if (feat.name === "Westyr's Wayfinder Repository" && c.systems.includes('pf2e')) {
-    const hasClassSpells = Object.values(classSpellSlots(c) ?? c.spellcasting?.slots ?? {}).some(count => count > 0)
-    const known = new Set([
-      ...(c.spells ?? []).filter(spell => !spell.cantrip && spell.rank === 1).map(spell => spell.entryId ?? spell.name),
-      ...Object.entries(c.spellcasting?.prepared ?? {}).filter(([key]) => key.startsWith('1:')).map(([, value]) => value),
-      ...Object.entries(c.spellcasting?.repertoire ?? {}).filter(([key]) => key.startsWith('1:')).map(([, value]) => value),
-    ])
-    return spellIndex(entries).spells.filter(spell => spell.systems.includes('pf2e') && spell.level === 1
-      && !spell.traits.some(trait => /^(?:cantrip|focus)$/i.test(trait))
-      && String(spell.data.tradition ?? '').split(',').some(tradition => /^(arcane|divine|occult|primal)$/i.test(tradition.trim()))
-      && spellAccessGranted(c, spell) && (!hasClassSpells || known.has(spell.id) || known.has(spell.name)))
-      .sort((a, b) => a.name.localeCompare(b.name))
   }
   if (feat.name === 'Magitech Nanites' && c.systems.includes('sf2e')) {
     return spellIndex(entries).spells.filter(spell => spell.systems.includes('sf2e')
@@ -658,13 +647,12 @@ function computeGrantedFeatSpells(c: Character, entries: ContentEntry[], consoli
         rank: 2, usageKey: JSON.stringify([selection, feat.name, 'illusory disguise']) })
       continue
     }
-    if (['Wayfinder Resonance Tinkerer', "Westyr's Wayfinder Repository"].includes(feat.name) && c.systems.includes('pf2e')) {
+    if (feat.name === "Westyr's Wayfinder Repository" && c.systems.includes('pf2e')) continue
+    if (feat.name === 'Wayfinder Resonance Tinkerer' && c.systems.includes('pf2e')) {
       const entry = featSpellOptions(c, entries, feat)?.find(spell => spell.name === feat.choice)
-      const cantrip = feat.name === 'Wayfinder Resonance Tinkerer'
       if (entry) out.push({ entry, source: feat.name,
-        rule: { kind: 'innate', spells: [entry.name], frequency: cantrip ? 'at will' : 'once per day',
-          heightened: cantrip, fixedRank: !cantrip },
-        rank: cantrip ? Math.ceil(c.level / 2) : 1, usageKey: JSON.stringify([selection, feat.name]) })
+        rule: { kind: 'innate', spells: [entry.name], frequency: 'at will', heightened: true },
+        rank: Math.ceil(c.level / 2), usageKey: JSON.stringify([selection, feat.name]) })
       continue
     }
     if (feat.name === 'Fade Away' && c.systems.includes('pf2e')) {
