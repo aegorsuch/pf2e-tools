@@ -29,7 +29,7 @@ export function arcaneTattooSchools(entries: ContentEntry[]) {
 }
 export function isInnateSpellChoice(entry: ContentEntry) {
   return ['Ancestral Cantrip', 'Ancestral Magic', 'Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos', 'Bone Magic', 'Creature Ally', 'Creature Shape',
-    'Dragon Spit', 'First World Magic', 'Kitsune Spell Familiarity', 'Mask of Power', 'Otherworldly Acumen',
+    'Dragon Spit', 'First World Magic', 'Kitsune Spell Familiarity', 'Mask of Power', 'Otherworldly Acumen', 'Wayfinder Resonance Tinkerer', "Westyr's Wayfinder Repository",
     'Psychic Talent', 'Psychic Master', 'Psychic Mastery', 'Psychic Paragon', 'Magitech Nanites', 'Touch of the Sea'].includes(entry.name)
     || !!entry.spellGrants?.some(grant => grant.kind === 'innate' && grant.choice)
 }
@@ -286,6 +286,26 @@ export const QI_SPELL_FEATS: Record<string, number> = { 'Qi Spells': 1, 'Advance
 
 export function featSpellOptions(c: Character, entries: ContentEntry[], feat: Character['feats'][number]) {
   if (['Fiendish Magic', 'Celestial Magic', 'Summon Nephilim Kin'].includes(feat.name)) return undefined
+  if (feat.name === 'Wayfinder Resonance Tinkerer' && c.systems.includes('pf2e')) {
+    return spellIndex(entries).spells.filter(spell => spell.systems.includes('pf2e')
+      && spell.traits.some(trait => /^cantrip$/i.test(trait))
+      && !spell.traits.some(trait => /^focus$/i.test(trait))
+      && String(spell.data.tradition ?? '').split(',').some(tradition => /^(arcane|divine|occult|primal)$/i.test(tradition.trim()))
+      && spellAccessGranted(c, spell)).sort((a, b) => a.name.localeCompare(b.name))
+  }
+  if (feat.name === "Westyr's Wayfinder Repository" && c.systems.includes('pf2e')) {
+    const hasClassSpells = Object.values(classSpellSlots(c) ?? c.spellcasting?.slots ?? {}).some(count => count > 0)
+    const known = new Set([
+      ...(c.spells ?? []).filter(spell => !spell.cantrip && spell.rank === 1).map(spell => spell.entryId ?? spell.name),
+      ...Object.entries(c.spellcasting?.prepared ?? {}).filter(([key]) => key.startsWith('1:')).map(([, value]) => value),
+      ...Object.entries(c.spellcasting?.repertoire ?? {}).filter(([key]) => key.startsWith('1:')).map(([, value]) => value),
+    ])
+    return spellIndex(entries).spells.filter(spell => spell.systems.includes('pf2e') && spell.level === 1
+      && !spell.traits.some(trait => /^(?:cantrip|focus)$/i.test(trait))
+      && String(spell.data.tradition ?? '').split(',').some(tradition => /^(arcane|divine|occult|primal)$/i.test(tradition.trim()))
+      && spellAccessGranted(c, spell) && (!hasClassSpells || known.has(spell.id) || known.has(spell.name)))
+      .sort((a, b) => a.name.localeCompare(b.name))
+  }
   if (feat.name === 'Magitech Nanites' && c.systems.includes('sf2e')) {
     return spellIndex(entries).spells.filter(spell => spell.systems.includes('sf2e')
       && spell.traits.some(trait => /^cantrip$/i.test(trait))
@@ -631,6 +651,22 @@ function computeGrantedFeatSpells(c: Character, entries: ContentEntry[], consoli
     if (featTakenLevel(feat) > c.level) continue
     const selection = feat.slot ?? `${feat.name}:${c.feats.slice(0, index).filter(other => other.name === feat.name).length}`
     const source = featSource(c, entries, feat.name, feat.sourceId)
+    if (feat.name === 'Wayfinder Resonance Infiltrator' && c.systems.includes('pf2e')) {
+      const entry = matchingSpells(entries, 'Illusory Disguise').find(spell => spell.systems.includes('pf2e'))
+      if (entry) out.push({ entry, source: feat.name,
+        rule: { kind: 'innate', spells: [entry.name], tradition: 'arcane', frequency: 'once per day', fixedRank: true },
+        rank: 2, usageKey: JSON.stringify([selection, feat.name, 'illusory disguise']) })
+      continue
+    }
+    if (['Wayfinder Resonance Tinkerer', "Westyr's Wayfinder Repository"].includes(feat.name) && c.systems.includes('pf2e')) {
+      const entry = featSpellOptions(c, entries, feat)?.find(spell => spell.name === feat.choice)
+      const cantrip = feat.name === 'Wayfinder Resonance Tinkerer'
+      if (entry) out.push({ entry, source: feat.name,
+        rule: { kind: 'innate', spells: [entry.name], frequency: cantrip ? 'at will' : 'once per day',
+          heightened: cantrip, fixedRank: !cantrip },
+        rank: cantrip ? Math.ceil(c.level / 2) : 1, usageKey: JSON.stringify([selection, feat.name]) })
+      continue
+    }
     if (feat.name === 'Fade Away' && c.systems.includes('pf2e')) {
       for (const [name, condition] of [['Invisibility', 'You can target only yourself'], ['Misdirection', 'You must be the primary target']] as const) {
         const entry = matchingSpells(entries, name).find(spell => spell.systems.includes('pf2e'))
@@ -1368,9 +1404,10 @@ export function unresolvedFeatSpells(c: Character, entries: ContentEntry[]): { n
       return matchingSpells(entries, 'Plant Form').some(entry => entry.systems.includes('pf2e'))
         ? [] : [{ name: 'Plant Form', source }]
     }
-    if (feat.name === 'Natural Illusionist' || feat.name === 'True Shapeshifter' || feat.name === 'Cautious Curiosity'
+    if (feat.name === 'Natural Illusionist' || feat.name === 'True Shapeshifter' || feat.name === 'Cautious Curiosity' || feat.name === 'Wayfinder Resonance Infiltrator'
       || feat.name === 'Homeward Bound' || feat.name === "Jotun's Transposition") {
       const names = feat.name === 'Natural Illusionist' ? ['Illusory Disguise', 'Item Facade', 'Ventriloquism']
+        : feat.name === 'Wayfinder Resonance Infiltrator' ? ['Illusory Disguise']
         : feat.name === 'True Shapeshifter' ? ['Nature Incarnate']
         : feat.name === 'Homeward Bound' || feat.name === "Jotun's Transposition" ? ['Interplanar Teleport'] : ['Disguise Magic', 'Silence']
       return names.filter(name => !matchingSpells(entries, name).some(entry => entry.systems.includes('pf2e')))

@@ -2,10 +2,10 @@ import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { alchemicalBombAttacks } from './alchemicalBombs'
 import {
   propertyRunes, eligibleWeaponRunes, upgradeRune, lowestRuneGrades, runeBaseName, runeName, canBeOsteoArmament, osteoArmamentRune, activeBattleForm, withoutBattleForm, STRIKING_LABEL, gearPickerEntries, isMagicItem, armorCategory, isRanged, weaponDamage, weaponRuneApplies, maxPropertyRunes, ownedArmors, ownedWeapons, signed, weaponAttack, weaponCategory, isAutomaticUnarmed, isLockedWeapon,
-  activeFeatsNamed, alloyedAttackMaterial, animalStrengthSource, animalStrengthRuneSources, armorProficiencyRank, augmentationLimitUsed, augmentationExemption, augmentationLimit, baseItems, canInstallAugmentation, hasAnimalStrength, hasDailyAugmentationActivation, armorDisplayName, armorEntry, armorGauntlet, automaticHardlightGrade, automaticWeaponFundamentals, isSolarianCrystalWeapon, solarianCoreCrystals, blessedArmamentRune, bulkLimits, canAttachWeapon, canBeLivingWeapon, canBeVerdantWeapon, canBeWeaponInnovation, combinationForms, combinationName, effectiveHandwraps, effectiveWeapon, equippedShield, hardpointWeaponEligible, totalHandCapacity, usesWeaponUpgrades, weaponCanUseTwoHands, weaponEquipped, weaponHeld, weaponHands, ownedShields, shieldChange, hasAutomaticWeaponFundamentals, haftStrikerSource, haftStrikerWeapons, handwrapRuneOptions, isBucklerShield, isGrantedDwarfClanWeapon, isWoodArmor, livingWeaponEnhancements, livingWeaponRunes, PLAYING_CARD_WEAPONS, proficiencyBonus, RANKS, SHIELD_RUNES, shieldAcBonus, shieldMaterial, shieldMaterialOptions, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldStats, type SectionProps,
+  activeFeatsNamed, alloyedAttackMaterial, animalStrengthSelection, animalStrengthSource, animalStrengthRuneSources, armorProficiencyRank, augmentationLimitUsed, augmentationExemption, augmentationLimit, baseItems, canInstallAugmentation, hasAnimalStrength, hasDailyAugmentationActivation, armorDisplayName, armorEntry, armorGauntlet, automaticHardlightGrade, automaticWeaponFundamentals, isSolarianCrystalWeapon, solarianCoreCrystals, blessedArmamentRune, bulkLimits, canAttachWeapon, canBeLivingWeapon, canBeVerdantWeapon, canBeWeaponInnovation, combinationForms, combinationName, effectiveHandwraps, effectiveWeapon, equippedShield, hardpointWeaponEligible, totalHandCapacity, usesWeaponUpgrades, weaponCanUseTwoHands, weaponEquipped, weaponHeld, weaponHands, ownedShields, shieldChange, hasAutomaticWeaponFundamentals, haftStrikerSource, haftStrikerWeapons, handwrapRuneOptions, isBucklerShield, isGrantedDwarfClanWeapon, isWoodArmor, livingWeaponEnhancements, livingWeaponRunes, PLAYING_CARD_WEAPONS, proficiencyBonus, RANKS, SHIELD_RUNES, shieldAcBonus, shieldMaterial, shieldMaterialOptions, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldStats, type SectionProps,
 } from './builder'
 import { newId } from './db'
-import { hasPersonalUpgradeSlot, armorUpgradeEntries, armorUpgradeEntry, automaticArmorUpgradeUsesSlot, automaticAxeRunes, automaticAxeScaling, blessedShieldBenefit, canEquipShield, canRaiseShield, championBlessings, clanPistolRunes, combinationWeaponRunes, earthbreakerRunes, explosiveDogslicerRunes, energyShieldingVariantId, equippedHands, equippedOtherShield, forceFieldStats, hasInvestedTrait, investedArmor, investedHandwraps, isEnergyShieldingUpgrade, isFavoredWeapon, isKlarShield, myrmidonPhaseShield, orcKnuckleDaggerRunes, scaleOfIgroonWeaponRunes, shieldAllowsAttachments, shieldAllowsUpgrades, shieldAttachmentOptions, shieldAttachmentSource, shieldBraceEligible, shieldEquipChange, weaponEntry } from './builder'
+import { hasPersonalUpgradeSlot, armorUpgradeEntries, armorUpgradeEntry, automaticArmorUpgradeUsesSlot, automaticAxeRunes, automaticAxeScaling, blessedShieldBenefit, canEquipShield, canRaiseShield, championBlessings, clanPistolRunes, combinationWeaponRunes, compositeLongbowRunes, earthbreakerRunes, explosiveDogslicerRunes, energyShieldingVariantId, equippedHands, equippedOtherShield, forceFieldStats, hasInvestedTrait, investedArmor, investedHandwraps, isEnergyShieldingUpgrade, isFavoredWeapon, isKlarShield, myrmidonPhaseShield, orcKnuckleDaggerRunes, scaleOfIgroonWeaponRunes, shieldAllowsAttachments, shieldAllowsUpgrades, shieldAttachmentOptions, shieldAttachmentSource, shieldBraceEligible, shieldEquipChange, weaponEntry } from './builder'
 import { confirmRemoval } from './confirmRemoval'
 import { isAncestralEmbrace, isBastionNamedArmor, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isIncendiaryArmor, isLibraryRobes, isMountainArmor, isScaleOfIgroonShield, scaledNamedArmorDescription, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS } from './namedArmor'
 import { SourceNote } from './Info'
@@ -1425,12 +1425,11 @@ function WeaponTraits({ attack, entries, boost, tags = [] }: { attack: ReturnTyp
   const attackTraits = range ? attack.traits.map(trait => /^thrown(?:\s|$)/i.test(trait.trim()) ? `Thrown ${range}` : trait) : attack.traits
   const traits = [...attackTraits, ...tags.filter(tag => !attackTraits.some(trait => trait.toLowerCase() === tag.toLowerCase()))]
   const weaponGroup = typeof attack.entry?.data.weapon_group === 'string' ? attack.entry.data.weapon_group : undefined
-  if (!traits.length && !weaponGroup && !attack.criticalEffects.length) return null
+  if (!traits.length && !weaponGroup) return null
   return <>
     <GearTraits traits={traits} entries={entries} system={boost ? 'sf2e' : attack.entry?.systems[0]} weaponGroup={weaponGroup}
       boost={weaponBoostDamage(attack.entry, traits) ? boost : undefined} />
     {thrown && !range && attack.thrownRangeBonus > 0 && <SourceNote source="Strong Arm" note={`Thrown range increases by ${attack.thrownRangeBonus} feet.`} />}
-    {attack.criticalEffects.map(effect => <SourceNote key={effect.source} source={effect.source} note={effect.note} inlineSource />)}
   </>
 }
 
@@ -1568,7 +1567,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const knuckleRunes = orcKnuckleDaggerRunes(c, w)
         const combinationRunes = combinationWeaponRunes(c, w, entries).map(rune =>
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
-        const grantedWeaponRunes = [...scaleRunes, ...clanRunes, ...dogslicerRunes, ...earthbreakerGranted, ...axeGranted, ...knuckleRunes, ...combinationRunes]
+        const longbowRunes = compositeLongbowRunes(c, w)
+        const grantedWeaponRunes = [...scaleRunes, ...clanRunes, ...dogslicerRunes, ...earthbreakerGranted, ...axeGranted, ...knuckleRunes, ...combinationRunes, ...longbowRunes]
         const sourceWeapon = w.attachedTo ? weapons.find(weapon => weapon.id === w.attachedTo) : undefined
         const attachmentSource = shieldSource ?? sourceWeapon
         const attachmentName = shieldSource ? specificMagicItemName(shieldEntry(entries, shieldSource.name), shieldSource.name, true)
@@ -1590,6 +1590,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const strengthOptions = [{ id: '', name: handwraps ? handwrapItem.name : 'No runes' },
           ...strengthSources.map(source => source.weapon)].sort((a, b) => a.name.localeCompare(b.name))
         const strengthSource = animalStrengthSource(c, entries, w)
+        const savedStrengthSelection = strength ? animalStrengthSelection(c, entries, w) : ''
         const strengthSelection = strengthSource && strengthSources.find(source => source.ids.includes(strengthSource.id))?.weapon.id
         const inherited = !!handwraps && unarmed && !strengthSource
         const shieldBash = !!shieldSource && w.name === 'Shield Bash'
@@ -1655,6 +1656,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           ...axeGranted.map(name => ({ name, source: `Granted by ${w.name}` })),
           ...knuckleRunes.map(name => ({ name, source: `Granted by ${w.name}` })),
           ...combinationRunes.map(name => ({ name, source: `Granted by ${w.name}` })),
+          ...longbowRunes.map(name => ({ name, source: `Granted by ${w.name}` })),
           ...(freeShifting ? [{ name: 'Shifting', source: 'Granted by Living Weapon', slotFree: true }] : []),
           ...(blessed ? [{ name: blessed, source: 'Granted by Blessed Armament', slotFree: true }] : []),
           ...(iruxiGranted ? [{ name: iruxiRune, source: 'Granted by Iruxi Spirit Strike', slotFree: true }] : []),
@@ -2031,19 +2033,17 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             {!solarCrystals && !(upgradeWeapon && a.entry && !linkedSource) && <AttackUpgrades attack={a} />}
             {namedWeaponNotes}
             {strength && <>
-              {!a.upgrades.some(upgrade => upgrade.name === 'Merciful') && <small>Critical hit: 1d6 persistent bleed (Animal Strength).</small>}
-                <SearchableSelect aria-label={`Animal Strength runes: ${displayName}`} value={strengthSelection ?? c.animalStrengthWeapons?.[w.id] ?? ''} onChange={event => {
+                <SearchableSelect aria-label={`Animal Strength runes: ${displayName}`} value={strengthSelection ?? savedStrengthSelection} onChange={event => {
                   if (event.target.value && !strengthSources.some(source => source.weapon.id === event.target.value)) return
                   const sources = { ...c.animalStrengthWeapons }
-                  if (event.target.value) sources[w.id] = event.target.value
-                  else delete sources[w.id]
+                  sources[w.id] = event.target.value
                   save({ animalStrengthWeapons: sources })
                 }}>
-                  {c.animalStrengthWeapons?.[w.id] && !strengthSource
-                    && <option disabled value={c.animalStrengthWeapons[w.id]}>Saved weapon unavailable</option>}
+                  {savedStrengthSelection && !strengthSource
+                    && <option disabled value={savedStrengthSelection}>Saved weapon unavailable</option>}
                   {strengthOptions.map(source => <option key={source.id} value={source.id}>{source.name}</option>)}
                 </SearchableSelect>
-              {c.animalStrengthWeapons?.[w.id] && !strengthSource
+              {savedStrengthSelection && !strengthSource
                 && <small role="status">Saved Animal Strength weapon unavailable; normal unarmed runes apply. Choose another carried weapon.</small>}
             </>}
             {haft && <>

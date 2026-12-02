@@ -31,27 +31,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('shows the free Pathfinder Agent dedication and saves its skill choice', () => {
+it('shows the free Pathfinder Agent dedication without a skill selector', () => {
   const previous = getSettings().pathfinderAgent
   updateSettings({ pathfinderAgent: true })
   onTestFinished(() => updateSettings({ pathfinderAgent: previous }))
-  let c: Character = { ...emptyRanger(), className: 'Fighter', level: 2 }
+  const c: Character = { ...emptyRanger(), className: 'Fighter', level: 2 }
   const grants = () => featSectionGrants(c, [], ['archetype']).automaticFeats
   expect(grants()).toContainEqual(expect.objectContaining({ name: 'Pathfinder Agent Dedication', level: 2 }))
-  const choice = () => AutomaticFeatChoice({ c, entries: [], name: 'Pathfinder Agent Dedication', source: 'Fighter',
-    save: patch => { c = { ...c, ...patch } } })
-  const control = choice()
-  expect(isValidElement<{ onChange: (event: { target: { value: string } }) => void }>(control)).toBe(true)
-  if (!isValidElement<{ onChange: (event: { target: { value: string } }) => void }>(control)) throw new Error('Missing skill selector')
-  control.props.onChange({ target: { value: 'Athletics' } })
-  expect(c.automaticFeatChoices?.[automaticFeatChoiceKey('Pathfinder Agent Dedication', 'Skill')]).toBe('Athletics')
-  expect(ranksAt(c, []).Athletics).toBe(1)
-  expect(grants()).toContainEqual(expect.objectContaining({ name: 'Pathfinder Agent Dedication', choice: 'Athletics' }))
-  c = { ...c, level: 6, feats: [{ name: 'Pathfinder Agent Dedication', type: 'Archetype Feat', level: 2, takenLevel: 6, choice: 'Arcana' }] }
-  expect(grants()).toContainEqual(expect.objectContaining({ name: 'Pathfinder Agent Dedication', level: 2, choice: 'Athletics' }))
-  expect(ranksAt(c, []).Athletics).toBe(1)
-  updateSettings({ pathfinderAgent: false })
-  expect(c.automaticFeatChoices?.[automaticFeatChoiceKey('Pathfinder Agent Dedication', 'Skill')]).toBe('Athletics')
+  expect(AutomaticFeatChoice({ c, entries: [], name: 'Pathfinder Agent Dedication', source: 'Fighter', save: () => {} })).toBeNull()
 })
 
 it('grants Pathfinder Agent to every class in the Pathfinder catalog', () => {
@@ -3695,13 +3682,14 @@ it('offers and saves distinct Fleshwarp Living Weapon variants', () => {
   const tree = (slot: string) => FeatSlots({ c, entries: [feat], categories: ['ancestry'],
     save: patch => { c = { ...c, ...patch } }, search: { [`${slot}:open`]: '1' }, onSearch: () => {} })
   expect(renderToStaticMarkup(tree('ancestry:1:0'))).toContain('Living Weapon (Claws)')
+  expect(renderToStaticMarkup(tree('ancestry:1:0'))).toContain('Living Weapon (Spider Leg)')
   findButton(tree('ancestry:1:0'), 'L01 Ancestry: Living Weapon (Claws)')!()
   expect(c.feats).toContainEqual(expect.objectContaining({ sourceId: feat.id, choice: 'Claws' }))
   const second = renderToStaticMarkup(tree('ancestry:5:0'))
   expect(second).toContain('Living Weapon (Tail)')
   expect(second).not.toContain('L05 Ancestry: Living Weapon (Claws)')
-  findButton(tree('ancestry:5:0'), 'L05 Ancestry: Living Weapon (Tail)')!()
-  expect(c.feats.map(item => item.choice)).toEqual(['Claws', 'Tail'])
+  findButton(tree('ancestry:5:0'), 'L05 Ancestry: Living Weapon (Spider Leg)')!()
+  expect(c.feats.map(item => item.choice)).toEqual(['Claws', 'Spider Leg'])
 })
 
 it('offers Quah Bond variants in the ancestry feat picker', () => {

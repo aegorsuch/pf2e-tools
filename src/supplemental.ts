@@ -234,6 +234,7 @@ const fleshwarpAttack = (name: string, damage: string, traits: string[]): Conten
 })
 export const FLESHWARP_LIVING_WEAPONS = [
   fleshwarpAttack('Claws', '1d4 slashing', ['Agile', 'Finesse', 'Unarmed']),
+  fleshwarpAttack('Spider Leg', '1d4 piercing', ['Finesse', 'Reach', 'Unarmed']),
   fleshwarpAttack('Horn', '1d6 piercing', ['Unarmed', 'Versatile S']),
   fleshwarpAttack('Jaws', '1d6 piercing', ['Unarmed', 'Versatile S']),
   fleshwarpAttack('Tusk', '1d6 piercing', ['Unarmed', 'Versatile S']),

@@ -1,6 +1,6 @@
 import { Children, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { expect, it } from 'vitest'
+import { expect, it, onTestFinished } from 'vitest'
 import { animistApparitionSlots, classExtraSlots, junkomancerSpellOptions, junkomancerSpellSlots, classRepertoireRows, classSpellcasting, classSpellSlots, eligibleFeats, focusSpells, knowsSpell,
   languageAllowance, featChoiceOptions } from './builder'
 import { AnimistApparitionSpells, SpellsSection } from './SpellsSection'
@@ -12,6 +12,7 @@ import { mapAonHit } from './aon'
 import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 import { TECHNOMANCER_LANGUAGE_RULES } from './technomancer'
 import type { Character, ContentEntry } from './types'
+import { getSettings, updateSettings } from './settings'
 
 const base: Character = {
   id: 'caster', name: 'Caster', className: 'Bard', systems: ['pf2e'], level: 1,
@@ -88,6 +89,42 @@ it.each([
     expect(languageAllowance(c, entries).locked).toContain('Wildsong')
     expect(languageAllowance({ ...c, level: 0 }, entries).locked).not.toContain('Wildsong')
   }
+})
+
+it('places Wayfinder spell choices with class spells or innate spells and preserves their rules', () => {
+  const previous = getSettings().innateAutoHeighten
+  updateSettings({ innateAutoHeighten: false })
+  onTestFinished(() => updateSettings({ innateAutoHeighten: previous }))
+  const cantrip = { ...baseEntry('Guidance'), kind: 'spell' as const, traits: ['Cantrip'], data: { tradition: 'Divine' } }
+  const levelOne = { ...baseEntry('Fear'), kind: 'spell' as const, data: { tradition: 'Arcane, Occult' } }
+  const other = { ...levelOne, id: 'Other Spell', name: 'Other Spell' }
+  const disguise = { ...levelOne, id: 'Illusory Disguise', name: 'Illusory Disguise' }
+  const tinkerer = { name: 'Wayfinder Resonance Tinkerer', type: 'Archetype Feat', level: 4 }
+  const repository = { name: "Westyr's Wayfinder Repository", type: 'Archetype Feat', level: 6 }
+  const infiltrator = { name: 'Wayfinder Resonance Infiltrator', type: 'Archetype Feat', level: 8 }
+  const entries = [cantrip, levelOne, other, disguise, { ...baseEntry('Wizard'), data: { tradition: 'Arcane' } }]
+  const fighter: Character = { ...base, className: 'Fighter', level: 8, feats: [tinkerer, repository, infiltrator] }
+  const innateHtml = renderToStaticMarkup(<SpellsSection c={fighter} entries={entries} save={() => {}} />)
+  expect(innateHtml).toContain('Innate Spells')
+  expect(innateHtml).toContain('aria-label="Wayfinder Resonance Tinkerer cantrip"')
+  expect(innateHtml).toContain('aria-label="Westyr&#x27;s Wayfinder Repository spell"')
+  const disguiseGrant = grantedFeatSpells(fighter, entries).find(grant => grant.source === infiltrator.name)
+  expect(disguiseGrant).toMatchObject({ entry: { name: disguise.name }, rank: 2,
+    rule: { kind: 'innate', tradition: 'arcane', frequency: 'once per day', fixedRank: true } })
+  expect(grantedFeatSpells({ ...fighter, level: 7 }, entries).some(grant => grant.source === infiltrator.name)).toBe(false)
+  expect(featSpellOptions(fighter, entries, repository)?.map(spell => spell.name)).toContain('Fear')
+  const caster: Character = { ...fighter, className: 'Wizard', feats: [tinkerer, repository],
+    spells: [{ name: levelOne.name, entryId: levelOne.id, rank: 1, cantrip: false }] }
+  expect(featSpellOptions(caster, entries, repository)?.map(spell => spell.name)).toEqual(['Fear'])
+  const classHtml = renderToStaticMarkup(<SpellsSection c={caster} entries={entries} save={() => {}} />)
+  expect(classHtml).toContain('Cantrips (Heightened Level 4) (0/7)')
+  expect(classHtml).toContain('aria-label="Wayfinder Resonance Tinkerer cantrip"')
+  expect(classHtml).toContain('aria-label="Westyr&#x27;s Wayfinder Repository spell"')
+  expect(classHtml).not.toContain('Innate Spells')
+  const selected: Character = { ...caster, feats: [{ ...tinkerer, choice: cantrip.name }, { ...repository, choice: levelOne.name }] }
+  expect(grantedFeatSpells(selected, entries).map(grant => [grant.entry.name, grant.rank, grant.rule.frequency]))
+    .toEqual([['Guidance', 4, 'at will'], ['Fear', 1, 'once per day']])
+  expect(grantedFeatSpells({ ...fighter, level: 3 }, entries)).toEqual([])
 })
 
 it('excludes a feat-granted spell from class spell choices', () => {

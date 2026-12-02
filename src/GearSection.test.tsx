@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import { ArmorList, ArmorUpgrades, PersonalUpgradeSlot, armorUpgradeSlots, Augmentations, BulkLimits, HandwrapsGear, isSpecificGear, Search, ShieldAttachment, ShieldEquipment, WeaponList, WeaponUpgrades } from './GearSection'
 import { AnimalFeatureOptions, ItemSpellUses } from './SpellsSection'
 import { itemSpells, itemSpellUses } from './itemSpells'
-import { activeAnimalFeatures, animalStrengthRuneSources, armorClass, armorDisplayName, armorUpgradeSlots as resolvedArmorUpgradeSlots,
+import { activeAnimalFeatures, animalStrengthRuneSources, animalStrengthSource, armorClass, armorDisplayName, armorUpgradeSlots as resolvedArmorUpgradeSlots,
   automaticArmorUpgradeSlotsUsed, automaticArmorUpgradeUsesSlot, automaticSpecificArmorUpgrades,
   armorUpgradeEntries, effectiveArmor, effectiveWeapon, equippedWeaponHands, featEffectChange, hardpointWeaponEligible, hasParryWeapon,
   installedWeaponUpgrades, inventiveOffensiveChange, movementSpeeds, ownedWeapons, parryValue,
@@ -3609,7 +3609,47 @@ it('shows only compatible inherited runes on buff attacks and no removal control
   expect(markup).toContain(`title="Inherited from ${HANDWRAPS.name}"`)
 })
 
-it('copies a chosen carried weapon onto Animal Feature attacks instead of handwraps and records critical bleed', () => {
+it.each([
+  ['Claws', IRUXI_CLAWS, '1d6 slashing'],
+  ['Jaws', { ...IRUXI_FANGS, id: 'existing-jaws', name: 'Custom Jaws',
+    data: { ...IRUXI_FANGS.data, damage: '1d4 piercing' } }, '1d8 piercing'],
+] as const)('upgrades existing %s without duplicate attacks or changing saved weapons', (feature, natural, expected) => {
+  const owned: OwnedWeapon = { id: natural.id, name: natural.name, potency: 0, striking: 0, runes: [] }
+  const c: Character = { ...character([{ name: 'Advanced Warden', type: 'Class Feat', level: 4, choice: 'Animal Feature' }]),
+    activeSpells: ['Animal Feature'], animalFeature: feature, weapons: [owned],
+    handwraps: { potency: 1, striking: 1, runes: [] } }
+  const entries = [natural]
+  const available = ownedWeapons(c, entries)
+  expect(available.filter(item => /animal feature/i.test(item.name))).toEqual([])
+  expect(weaponAttack(c, entries, owned).entry?.data.damage).toBe(expected)
+  expect(weaponAttack(c, entries, owned).damage).toMatch(/^2d/)
+  expect(c.weapons).toEqual([owned])
+  const inactive = { ...c, activeSpells: [] }
+  expect(weaponAttack(inactive, entries, owned).entry?.data.damage).toBe(natural.data.damage)
+})
+
+it('preserves stronger claw attacks and inherited Animal Strength rune choices', () => {
+  const natural = { ...IRUXI_CLAWS, id: 'strong-claws', name: 'Strong Claws',
+    traits: ['Unarmed', 'Grapple'], data: { ...IRUXI_CLAWS.data, damage: '1d10 slashing' } }
+  const claws: OwnedWeapon = { id: natural.id, name: natural.name, potency: 0, striking: 0, runes: [] }
+  let c: Character = { ...character([
+    { name: 'Advanced Warden', type: 'Class Feat', level: 4, choice: 'Animal Feature' },
+    { name: 'Animal Strength', type: 'Class Feat', level: 6 },
+  ]), activeSpells: ['Animal Feature'], weapons: [claws, { id: 'w', name: weapon.name, potency: 2, striking: 1, runes: [] }],
+  animalStrengthWeapons: { 'supplemental:animal-feature-claws': 'w' } }
+  const entries = [natural, weapon]
+  const attack = weaponAttack(c, entries, claws)
+  expect(attack.entry?.data.damage).toBe('1d10 slashing')
+  expect(attack.entry?.traits).toEqual(expect.arrayContaining(['Grapple', 'Agile', 'Finesse']))
+  expect(effectiveWeapon(c, entries, claws)).toMatchObject({ potency: 2, striking: 1 })
+  const control = findElement(WeaponList({ c, entries, save: patch => { c = { ...c, ...patch } } }),
+    element => element.props['aria-label'] === 'Animal Strength runes: Strong Claws')!
+  expect(control.props.value).toBe('w')
+  ;(control.props.onChange as (event: { target: { value: string } }) => void)({ target: { value: '' } })
+  expect(animalStrengthSource(c, entries, claws)).toBeUndefined()
+})
+
+it('copies a chosen carried weapon onto Animal Feature attacks instead of handwraps', () => {
   let c: Character = { ...character([
     { name: 'Advanced Warden', type: 'Class Feat', level: 4, choice: 'Animal Feature' },
     { name: 'Animal Strength', type: 'Class Feat', level: 6, slot: 'class:6:0' },
@@ -3622,7 +3662,7 @@ it('copies a chosen carried weapon onto Animal Feature attacks instead of handwr
   const claws = ownedWeapons(c, []).find(attack => attack.name === 'Claws (Animal Feature)')!
   expect(effectiveWeapon(c, [weapon], claws)).toMatchObject({ potency: 2, striking: 1, runes: ['Wounding'] })
   const markup = renderToStaticMarkup(tree())
-  expect(markup).toContain('Critical hit: 1d6 persistent bleed (Animal Strength).')
+  expect(markup).not.toContain('Critical hit: 1d6 persistent bleed (Animal Strength)')
   expect(markup).toContain('title="Animal Strength: Longsword"')
   const withoutFeat = { ...c, feats: c.feats.filter(feat => feat.name !== 'Animal Strength') }
   expect(effectiveWeapon(withoutFeat, [weapon], claws)).toMatchObject({
@@ -3638,6 +3678,9 @@ it('copies a chosen carried weapon onto Animal Feature attacks instead of handwr
 })
 
 it('groups identical transferable Animal Strength runes despite Living Weapon Shifting, preserving distinct fundamentals and saved sources', () => {
+  const previous = getSettings()
+  onTestFinished(() => updateSettings(previous))
+  updateSettings({ compositeLongbowScaling: false })
   const bow = { ...weapon, id: 'bow', name: 'Composite Longbow', data: { weapon_category: 'Martial', damage: '1d8 piercing', range: 100 } }
   const spear = { ...weapon, id: 'spear', name: "Dancer's Spear" }
   const runes = ['Flaming', 'Frost']

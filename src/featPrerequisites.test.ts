@@ -241,6 +241,25 @@ it('ignores Whirlwind Stance prerequisites under its house rule', () => {
   expect(featPrerequisiteChecker(base, [stance], 20)(stance).missing).toContain('trained in Acrobatics')
 })
 
+it('checks Recall Knowledge master prerequisites for Pathfinder Agent feats', () => {
+  const previous = getSettings().pathfinderAgent
+  updateSettings({ pathfinderAgent: true })
+  onTestFinished(() => updateSettings({ pathfinderAgent: previous }))
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  const feats = ['feat-1127', 'feat-2227'].map(id => mapAonHit(hits.find(hit => hit._id === id)!, 'pf2e')!)
+  const dedication = entry('feat', 'Pathfinder Agent Dedication', { archetype: 'Pathfinder Agent' }, 2, ['Archetype', 'Dedication'])
+  const entries = [dedication, ...feats]
+  const slot = { key: 'skill:8:0', category: 'skill' as const, level: 8 }
+  const c: Character = { ...base, className: 'Fighter', level: 8, rankOverrides: { Athletics: 3, Arcana: 2 } }
+  for (const feat of feats) {
+    expect(featSelectionPrerequisiteChecker(c, entries, slot)(feat).missing).toHaveLength(1)
+    expect(featSelectionPrerequisiteChecker({ ...c, rankOverrides: { Nature: 3 } }, entries, slot)(feat))
+      .toEqual({ missing: [], manual: [] })
+    expect(featSelectionPrerequisiteChecker({ ...c, lores: [{ name: 'Dragon Lore', rank: 3 }] }, entries, slot)(feat))
+      .toEqual({ missing: [], manual: [] })
+  }
+})
+
 it('requires matching expert Recall Knowledge skills and Assurance for Automatic Knowledge variants', () => {
   const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
   const knowledge = mapAonHit(hits.find(hit => hit._id === 'feat-5122')!, 'pf2e')!

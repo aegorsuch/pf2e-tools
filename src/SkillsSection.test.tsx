@@ -2248,6 +2248,38 @@ it('keeps replacement training available for stale saved choices', () => {
   expect(skillRankBudget(c, [ranger, background]).trained).toBe(5)
 })
 
+it('spends the Pathfinder Agent expert token using ordinary skill controls at level 2', () => {
+  const previous = getSettings().pathfinderAgent
+  updateSettings({ pathfinderAgent: true })
+  onTestFinished(() => updateSettings({ pathfinderAgent: previous }))
+  let c: Character = { ...base, systems: ['pf2e'], className: 'Fighter', level: 2, skillPicks: ['Athletics'] }
+  const tree = () => SkillsSection({ c, entries: [], save: patch => { c = { ...c, ...patch } } })
+  expect(skillRankBudget(c, []).expert).toBe(1)
+  expect(findButtons(tree()).get('Athletics Expert')?.disabled).toBe(false)
+  expect(findButtons(tree()).get('Acrobatics Expert')?.disabled).toBe(true)
+  ;(findButtons(tree()).get('Athletics Expert')!.onClick as () => void)()
+  expect(c.skillIncreases?.['pathfinder-agent-expert']).toBe('Athletics')
+  expect(ranksAt(c, []).Athletics).toBe(2)
+  expect(skillRankBudget(c, []).expert).toBe(0)
+  ;(findButtons(tree()).get('Athletics Expert')!.onClick as () => void)()
+  expect(ranksAt(c, []).Athletics).toBe(1)
+  expect(skillRankBudget(c, []).expert).toBe(1)
+})
+
+it('preserves a previously selected Pathfinder Agent skill as a refundable expert token', () => {
+  const previous = getSettings().pathfinderAgent
+  updateSettings({ pathfinderAgent: true })
+  onTestFinished(() => updateSettings({ pathfinderAgent: previous }))
+  let c: Character = { ...base, systems: ['pf2e'], className: 'Fighter', level: 2, skillPicks: ['Athletics'],
+    automaticFeatChoices: { [JSON.stringify(['Pathfinder Agent Dedication', 'Skill'])]: 'Athletics' } }
+  const tree = () => SkillsSection({ c, entries: [], save: patch => { c = { ...c, ...patch } } })
+  expect(ranksAt(c, []).Athletics).toBe(2)
+  expect(skillRankBudget(c, []).expert).toBe(0)
+  ;(findButtons(tree()).get('Athletics Expert')!.onClick as () => void)()
+  expect(ranksAt(c, []).Athletics).toBe(1)
+  expect(skillRankBudget(c, []).expert).toBe(1)
+})
+
 it("uses regular skill controls for both Officer's Education selections", () => {
   let c: Character = { ...base, level: 12, skillPicks: ['Athletics', 'Society'],
     feats: [

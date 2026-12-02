@@ -329,6 +329,11 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
   const atom = (text: string, level: number, trail: Set<string>, inheritedRank?: string, survivalForCrafting = false): PrerequisiteCheck | undefined => {
     const facts = context.facts(level)
     const name = key(text).replace(/\.$/, '').replace(/\bki spells\b/, 'qi spells')
+    if (/^master in a (?:recall knowledge skill|skill used to recall knowledge)$/.test(name)) {
+      const skills = new Set(['arcana', 'computers', 'crafting', 'medicine', 'nature', 'occultism', 'religion', 'society'])
+      return resultFor(Object.entries(facts.buildSkillRanks ?? facts.ranks).some(([skill, rank]) =>
+        rank >= 3 && (skills.has(key(skill)) || /.+\s+lore$/i.test(skill))), text)
+    }
     if (name === 'you have no augmentations that count against your augmentation limit')
       return facts.augmentationLimitUsed === undefined ? manual(text) : resultFor(facts.augmentationLimitUsed === 0, text)
     if (name === 'able to create or control undead' || name === 'ability to create or control undead')

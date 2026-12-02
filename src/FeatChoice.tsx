@@ -72,23 +72,7 @@ export function StarfinderFieldAgentLoreChoice({ c, entries, save }: SectionProp
 export function AutomaticFeatChoice({ c, entries, save, name, source, choice, choiceKey, choiceIndex }: SectionProps & {
   name: string; source: string; choice?: string; choiceKey?: string; choiceIndex?: number
 }) {
-  if (name === 'Pathfinder Agent Dedication') {
-    const options = featChoiceOptions(name, c, entries, 'archetype:2:automatic') ?? []
-    const key = automaticFeatChoiceKey(name, 'Skill')
-    const selected = c.automaticFeatChoices?.[key] ?? choice ?? ''
-    return <SearchableSelect aria-label="Pathfinder Agent Dedication skill" value={selected} onChange={event => {
-      const value = event.target.value
-      if (value && !options.includes(value)) return
-      const choices = { ...c.automaticFeatChoices }
-      if (value) choices[key] = value
-      else delete choices[key]
-      save({ automaticFeatChoices: choices })
-    }}>
-      <option value="">Choose skill</option>
-      {selected && !options.includes(selected) && <option value={selected} disabled>{selected}</option>}
-      {options.map(skill => <option key={skill}>{skill}</option>)}
-    </SearchableSelect>
-  }
+  if (name === 'Pathfinder Agent Dedication') return null
   if (name === 'Assurance' && source === 'Quah Bond') {
     const index = c.feats.findIndex(feat => feat.name === source && featTakenLevel(feat) <= c.level)
     if (!quahBondNeedsAssuranceChoice(c, entries, index)) return null

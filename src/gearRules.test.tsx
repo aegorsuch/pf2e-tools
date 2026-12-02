@@ -68,20 +68,15 @@ it('applies Fleshwarp senses, movement, slime, and Dreadnought bulk at the acqui
   expect(bulkLimits(c, entries)).toMatchObject({ encumbered: normal.encumbered + 2, maximum: normal.maximum + 5 })
   const fist: OwnedWeapon = { id: 'supplemental:fist', name: 'Fist', potency: 0, striking: 0, runes: [] }
   expect(weaponAttack(c, entries, fist).additionalDamage).not.toContainEqual(expect.objectContaining({ source: 'Coating of Slime' }))
-  expect(weaponAttack(c, entries, fist).criticalEffects).toContainEqual({
-    source: 'Coating of Slime', note: 'On a critical hit, deal 1d4 persistent acid damage.',
-  })
   const damageMarkup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} displayOnly />)
-  expect(damageMarkup).toContain('On a critical hit, deal 1d4 persistent acid damage.')
+  expect(damageMarkup).not.toContain('Coating of Slime')
   expect(damageMarkup).not.toContain('1d4 Persistent Acid')
   const sword = content('weapon', 'Longsword', { weapon_category: 'Martial', weapon_type: 'Melee', damage: '1d8 slashing' })
   expect(weaponAttack(c, [sword, ...entries], { ...fist, id: 'sword', name: sword.name }).additionalDamage)
     .not.toContainEqual(expect.objectContaining({ source: 'Coating of Slime' }))
-  expect(weaponAttack(c, [sword, ...entries], { ...fist, id: 'sword', name: sword.name }).criticalEffects).toEqual([])
   const early = { ...c, level: 4 }
   expect(senses(early, entries)).not.toContainEqual(expect.objectContaining({ source: 'Uncanny Awareness' }))
   expect(weaponAttack(early, entries, fist).additionalDamage).not.toContainEqual(expect.objectContaining({ source: 'Coating of Slime' }))
-  expect(weaponAttack(early, entries, fist).criticalEffects).toEqual([])
   expect(bulkLimits(early, entries)).toMatchObject(bulkLimits({ ...early, feats: [] }, entries))
 })
 
@@ -91,11 +86,12 @@ it('grants each selected Fleshwarp Living Weapon attack without activating Wild 
   const makeFeat = (choice: string, level = 1) => ({
     name: 'Living Weapon', type: 'Ancestry Feat', level: 1, takenLevel: level, sourceId: 'feat-2518', choice,
   })
-  const c: Character = { ...base, level: 5, ancestry: 'Fleshwarp', feats: [makeFeat('Claws'), makeFeat('Tail', 5)] }
+  const c: Character = { ...base, level: 5, ancestry: 'Fleshwarp', feats: [makeFeat('Claws'), makeFeat('Tail', 5), makeFeat('Spider Leg')] }
   const weapons = ownedWeapons(c, entries)
   for (const [name, damage, traits] of [
     ['Claws', '1d4 slashing', ['Agile', 'Finesse']],
     ['Tail', '1d6 bludgeoning', ['Backswing']],
+    ['Spider Leg', '1d4 piercing', ['Finesse', 'Reach']],
   ] as const) {
     const weapon = weapons.find(item => item.id === `supplemental:fleshwarp-living-weapon-${name.toLowerCase()}`)!
     expect(weapon).toBeDefined()
@@ -115,6 +111,14 @@ it('grants each selected Fleshwarp Living Weapon attack without activating Wild 
   expect(ownedWeapons({ ...c, feats: [], weapons }, entries).some(item => item.id.includes('fleshwarp-living-weapon'))).toBe(false)
   expect(featChoiceOptions('Living Weapon', c, entries, 'ancestry:9:0', undefined, 'ancestry'))
     .toEqual(['Horn', 'Jaws', 'Tusk'])
+  const previous = getSettings()
+  try {
+    updateSettings({ spiderLegLivingWeapon: false })
+    expect(ownedWeapons(c, entries).some(item => item.name === 'Spider Leg')).toBe(false)
+    expect(featChoiceOptions('Living Weapon', { ...c, feats: [] }, entries, 'ancestry:1:0', undefined, 'ancestry'))
+      .not.toContain('Spider Leg')
+    expect(c.feats.some(feat => feat.choice === 'Spider Leg')).toBe(true)
+  } finally { updateSettings(previous) }
   const sword = content('weapon', 'Longsword', { weapon_category: 'Martial', weapon_type: 'Melee', damage: '1d8 slashing' })
   const ordinary: OwnedWeapon = { id: 'sword', name: sword.name, potency: 0, striking: 0, runes: [], livingWeapon: true }
   expect(canBeLivingWeapon(c, [sword, ...entries], ordinary)).toBe(false)
@@ -124,16 +128,21 @@ it('mutates only selected Living Weapon attacks and stops when the feat or attac
   const c: Character = { ...base, ancestry: 'Fleshwarp', level: 9, feats: [
     { name: 'Living Weapon', type: 'Ancestry Feat', level: 1, choice: 'Claws' },
     { name: 'Living Weapon', type: 'Ancestry Feat', level: 1, choice: 'Tail' },
+    { name: 'Living Weapon', type: 'Ancestry Feat', level: 1, choice: 'Spider Leg' },
     { name: 'Mutate Weapon', type: 'Ancestry Feat', level: 5 },
   ] }
   const weapons = ownedWeapons(c, [])
   const claws = weapons.find(weapon => weapon.id.endsWith('living-weapon-claws'))!
   const tail = weapons.find(weapon => weapon.id.endsWith('living-weapon-tail'))!
+  const spiderLeg = weapons.find(weapon => weapon.name === 'Spider Leg')!
+  expect(weaponAttack(c, [], spiderLeg).reach).toBe(10)
+  expect(weaponAttack(c, [], spiderLeg).traits).not.toContain('Agile')
   const normal = weaponAttack(c, [], claws)
   const reach = { ...c, mutateWeapon: { [claws.id]: 'reach' as const } }
   expect(weaponAttack(reach, [], claws).damage).toMatch(/\d+d6/)
   expect(weaponAttack(reach, [], claws).reach).toBe(10)
   expect(weaponAttack(reach, [], tail)).toMatchObject({ damage: weaponAttack(c, [], tail).damage, reach: 5 })
+  expect(weaponAttack({ ...c, mutateWeapon: { [spiderLeg.id]: 'reach' } }, [], spiderLeg).reach).toBe(10)
   const accurate = { ...c, mutateWeapon: { [claws.id]: 'attack' as const } }
   expect(weaponAttack(accurate, [], claws)).toMatchObject({ attack: normal.attack + 1, reach: 5 })
   expect(weaponAttack(accurate, [], claws).breakdown.parts).toContainEqual({ label: 'Mutate Weapon (status)', value: 1 })
@@ -191,6 +200,33 @@ it('scales both explosive dogslicer modes and Swordsgoblin proficiency', () => {
     .toMatchObject({ level: 5, traits: ['Goblin'] })
   const markup = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [owned] }} entries={entries} save={() => {}} />)
   expect(markup).not.toContain('aria-label="Remove Orichalcum material"')
+})
+
+it('scales Composite Longbow runes and material without changing saved gear', () => {
+  const previous = getSettings()
+  updateSettings({ compositeLongbowScaling: true })
+  try {
+    const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+    const entries = mapAonHits(hits.filter(hit => hit._id === 'weapon-434'), 'pf2e')
+    const weapon: OwnedWeapon = { id: 'bow', name: 'Composite Longbow', potency: 0, striking: 0, runes: ['Shock'] }
+    const c: Character = { ...base, level: 20, weapons: [weapon] }
+    for (const [level, runes] of [[8, ['Shock']], [9, ['Grievous', 'Shock']], [20, ['Grievous', 'Impossible', 'Shock']]] as const)
+      expect(effectiveWeapon({ ...c, level }, entries, weapon).runes).toEqual(runes)
+    expect(effectiveWeapon({ ...c, level: 17 }, entries, weapon).material).toBeUndefined()
+    expect(effectiveWeapon({ ...c, level: 18 }, entries, weapon).material).toBe('Orichalcum')
+    expect(weaponAttack(c, entries, weapon).range).toBe(200)
+    const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} />)
+    expect(markup).toContain('>Grievous</button>')
+    expect(markup).toContain('>Impossible</button>')
+    expect(markup).not.toContain('Remove Grievous rune')
+    expect(weapon).toMatchObject({ runes: ['Shock'], potency: 0 })
+    updateSettings({ compositeLongbowScaling: false })
+    expect(effectiveWeapon(c, entries, weapon).runes).toEqual(['Shock'])
+    expect(effectiveWeapon(c, entries, weapon).material).toBeUndefined()
+    updateSettings({ compositeLongbowScaling: true })
+    expect(effectiveWeapon({ ...c, systems: ['sf2e'] }, entries, weapon).runes).toEqual(['Shock'])
+    expect(effectiveWeapon(c, entries, { ...weapon, name: 'Longbow' }).runes).toEqual(['Shock'])
+  } finally { updateSettings(previous) }
 })
 
 it.each(['Mace Multipistol', 'Hammer Gun'])('scales %s runes and material in both modes', name => {

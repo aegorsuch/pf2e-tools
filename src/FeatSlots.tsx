@@ -283,7 +283,7 @@ function FeatActionControls({ c, entries, save, entry }: SectionProps & { entry?
         <input type="checkbox" aria-label="Gaping Flesh used" checked={!!c.dailyFeatUses?.['Gaping Flesh']}
           onChange={event => save({ dailyFeatUses: { ...c.dailyFeatUses, 'Gaping Flesh': event.target.checked } })} /> Used
       </label> : name === 'Mutate Weapon' ? <div title="Ends at the end of your turn">
-        {FLESHWARP_LIVING_WEAPONS.filter(weapon => activeFeatsNamed(c, 'Living Weapon')
+        {FLESHWARP_LIVING_WEAPONS.filter(weapon => (weapon.name !== 'Spider Leg' || getSettings().spiderLegLivingWeapon) && activeFeatsNamed(c, 'Living Weapon')
           .some(feat => feat.type === 'Ancestry Feat' && feat.choice === weapon.name)).map(weapon =>
           <label key={weapon.id}>{weapon.name}{' '}
             <select aria-label={`Mutate Weapon ${weapon.name}`} value={c.mutateWeapon?.[weapon.id] ?? ''}

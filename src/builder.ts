@@ -537,9 +537,7 @@ export const activeFeatsNamed = (c: Character, name: string) => {
   if (name === 'Pathfinder Agent Dedication' && c.systems.includes('pf2e')
     && c.className && PATHFINDER_CLASSES.has(c.className) && getSettings().pathfinderAgent && c.level >= 2
     && !active.some(feat => featTakenLevel(feat) <= 2)) {
-    return [{ name, type: 'Archetype Feat', level: 2,
-      choice: c.automaticFeatChoices?.[automaticFeatChoiceKey(name, 'Skill')]
-        ?? c.feats.find(feat => feat.name === name)?.choice }]
+    return [{ name, type: 'Archetype Feat', level: 2 }]
   }
   const fieldAgentHouseRule = c.className === 'Envoy' && getSettings().envoyFieldAgent
     || c.className === 'Mystic' && getSettings().mysticFieldAgent
@@ -612,6 +610,25 @@ export const SIGNIFER_SKILLS = ['Arcana', 'Nature', 'Occultism', 'Religion']
 export function signiferExpertSlots(c: Character) {
   const feat = activeFeatsNamed(c, 'Hellknight Signifer Preferment')[0]
   return feat ? [{ key: `signifer-preferment:${feat.slot ?? 'unslotted'}`, level: featTakenLevel(feat), skills: SIGNIFER_SKILLS }] : []
+}
+export function pathfinderAgentExpertSlots(c: Character) {
+  if (!c.systems.includes('pf2e')) return []
+  const feat = activeFeatsNamed(c, 'Pathfinder Agent Dedication')[0]
+  return feat ? [{ key: 'pathfinder-agent-expert', level: featTakenLevel(feat) }] : []
+}
+export function normalizePathfinderAgentSkills(c: Character, entries: ContentEntry[]): Character {
+  const slot = pathfinderAgentExpertSlots(c)[0]
+  if (!slot || Object.prototype.hasOwnProperty.call(c.skillIncreases ?? {}, slot.key)) return c
+  const choiceKey = automaticFeatChoiceKey('Pathfinder Agent Dedication', 'Skill')
+  const feat = c.feats.find(item => item.name === 'Pathfinder Agent Dedication')
+  const choice = c.automaticFeatChoices?.[choiceKey] ?? feat?.choice
+  if (!choice) return c
+  const withoutLegacy = { ...c, skillIncreases: { ...c.skillIncreases, [slot.key]: '' } }
+  if (ranksAt(withoutLegacy, entries, slot.level + 1, false)[choice] !== 1) return c
+  const automaticFeatChoices = { ...c.automaticFeatChoices }
+  delete automaticFeatChoices[choiceKey]
+  return { ...c, automaticFeatChoices, skillIncreases: { ...c.skillIncreases, [slot.key]: choice },
+    feats: c.feats.map(item => item === feat ? { ...item, choice: undefined } : item) }
 }
 export function augmentationLimitSources(c: Character) {
   const count = (name: string) => activeFeatsNamed(c, name).length
@@ -2826,15 +2843,7 @@ export function augmentationBaseDailyUses(entry: ContentEntry) {
 export function featChoiceOptions(name: string, c: Character, entries: ContentEntry[], slotKey: string, selectedIndex?: number,
   category?: FeatSlotCategory): string[] | undefined {
   const index = selectedIndex ?? c.feats.findIndex((feat) => feat.slot === slotKey)
-  if (name === 'Pathfinder Agent Dedication' && c.systems.includes('pf2e')) {
-    const level = index >= 0 ? featTakenLevel(c.feats[index]) : 2
-    const prior = { ...c, level: Math.min(c.level, level - 1),
-      feats: c.feats.filter(feat => feat.name !== name) }
-    const ranks = ranksAt(prior, entries, level)
-    return [...new Set([...statDefs(c).filter(stat => stat.kind === 'skill').map(stat => stat.name),
-      ...c.lores.map(lore => lore.name), ...Object.keys(ranks).filter(skill => /.+\s+lore$/i.test(skill)),
-      'Pathfinder Lore'])].filter(skill => (ranks[skill] ?? 0) < 2).sort()
-  }
+  if (name === 'Pathfinder Agent Dedication' && c.systems.includes('pf2e')) return undefined
   if (name === 'Quah Bond' && c.systems.includes('pf2e')) return Object.keys(QUAH_BOND_SKILLS)
   if (name === VERSATILE_THESIS_FEAT.name) return versatileThesisOptions(c, index)
   if (name === 'Adaptive Visual Receptors' && c.systems.includes('sf2e')) {
@@ -3029,7 +3038,8 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
     && (category === 'ancestry' || c.feats[index]?.type === 'Ancestry Feat' || slotKey.startsWith('ancestry:'))) {
     const used = new Set(c.feats.flatMap((feat, featIndex) => featIndex !== index && feat.name === name
       && feat.type === 'Ancestry Feat' && feat.choice ? [feat.choice] : []))
-    return FLESHWARP_LIVING_WEAPONS.map(attack => attack.name).filter(choice => !used.has(choice))
+    return FLESHWARP_LIVING_WEAPONS.map(attack => attack.name)
+      .filter(choice => !used.has(choice) && (choice !== 'Spider Leg' || getSettings().spiderLegLivingWeapon))
   }
   if (name === 'Iruxi Armaments') {
     const used = new Set(c.feats.flatMap((feat, featIndex) =>
@@ -6017,11 +6027,8 @@ export function deityLabel(deity: ContentEntry) {
 
 export function trainedFeatLores(c: Character, entries?: ContentEntry[]) {
   return [
-    ...(c.systems.includes('pf2e') ? activeFeatsNamed(c, 'Pathfinder Agent Dedication').flatMap(feat => [
-      { name: 'Pathfinder Lore', source: feat.name },
-      ...(feat.choice && /.+\s+lore$/i.test(feat.choice) && feat.choice !== 'Pathfinder Lore'
-        ? [{ name: feat.choice, source: feat.name }] : []),
-    ]) : []),
+    ...(c.systems.includes('pf2e') ? activeFeatsNamed(c, 'Pathfinder Agent Dedication').map(feat =>
+      ({ name: 'Pathfinder Lore', source: feat.name })) : []),
     ...(c.systems.includes('pf2e') && activeFeatsNamed(c, 'Embodied Legionary Subjectivity').length
       ? [{ name: 'Warfare Lore', source: 'Embodied Legionary Subjectivity' }] : []),
     ...(c.systems.includes('pf2e') && activeFeatsNamed(c, 'Underworld Investigator').length
@@ -6190,9 +6197,6 @@ export function skillRankGrantSources(c: Character, entries: ContentEntry[]) {
     if (skill) add(skill, heritage.name)
   }
   for (const grant of trainedFeatLores(c, entries)) add(grant.name, grant.source)
-  for (const feat of activeFeatsNamed(c, 'Pathfinder Agent Dedication')) {
-    if (feat.choice) add(feat.choice, feat.name)
-  }
   for (const feature of classFeatures(entries, c)) {
     for (const [skill, rank] of Object.entries(featureRanks([feature]))) {
       if (rank > 0 && statDefs(c).some(stat => stat.kind === 'skill' && stat.name === skill)) add(skill, feature.name)
@@ -6435,8 +6439,7 @@ export function automaticFeatGrants(c: Character, entries: ContentEntry[]) {
 function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
   const grants: { name: string; source: string; level: number; choice?: string; choiceKey?: string; choiceIndex?: number }[] = []
   for (const feat of activeFeatsNamed(c, 'Pathfinder Agent Dedication').filter(feat => !c.feats.includes(feat))) {
-    grants.push({ name: feat.name, source: c.className!, level: 2, ...(feat.choice ? { choice: feat.choice } : {}),
-      choiceKey: automaticFeatChoiceKey(feat.name, 'Skill') })
+    grants.push({ name: feat.name, source: c.className!, level: 2 })
   }
   for (const feat of c.systems.includes('sf2e') ? activeFeatsNamed(c, 'Mutantest Goblin') : []) {
     if (feat.choice === 'Chromatophores') grants.push({ name: 'Terrain Stalker', source: 'Mutantest Goblin', level: featTakenLevel(feat) })
@@ -6867,7 +6870,7 @@ function skillRankForName(ranks: Record<string, number>, skill: string) {
 }
 
 function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: number, withOverrides: boolean) {
-  c = { ...normalizeLongevitySkills({ ...c, level: Math.min(c.level, beforeLevel - 1) }), level: c.level }
+  c = { ...normalizePathfinderAgentSkills(normalizeLongevitySkills({ ...c, level: Math.min(c.level, beforeLevel - 1) }), entries), level: c.level }
   const ranks = baseRanks(c, entries, beforeLevel)
   const autoSkills = autoClassSkills({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries)
   const rankUp = getSettings().autoClassSkills
@@ -6905,10 +6908,7 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
       const prior = { ...c, level: Math.min(c.level, level - 1),
         feats: c.feats.filter(candidate => candidate.name !== feat.name) }
       const previous = ranksAt(prior, entries, level)
-      const skill = feat.choice
-      const valid = skill && (statDefs(c).some(stat => stat.kind === 'skill' && stat.name === skill)
-        || /.+\s+lore$/i.test(skill))
-      return [...new Set(['Pathfinder Lore', ...(valid ? [skill] : [])])].map(name => ({
+      return ['Pathfinder Lore'].map(name => ({
         skill: name, level, rank: Math.min(2, (previous[name] ?? 0) + 1),
       }))
     }) : []
@@ -6931,6 +6931,7 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
   const educationSlots = officerEducationSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) })
   const ingenuitySlots = mechanicIngenuitySlots({ ...c, level: Math.min(c.level, beforeLevel - 1) })
   const signiferSlots = signiferExpertSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) })
+  const pathfinderSlots = pathfinderAgentExpertSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) })
   const backgroundSlots = backgroundLoreIncreaseSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries)
   const increases = new Set(skillIncreaseLevels(c).filter(level => level < beforeLevel))
   // Feat-granted ranks must precede skill increases spent at later levels.
@@ -6940,7 +6941,7 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
     ...augmentationSurgeonGrants.map(grant => grant.level),
     ...(pirateLevel === undefined ? [] : [pirateLevel]), ...(ancestralLevel === undefined ? [] : [ancestralLevel]),
     ...(longevityLevel === undefined ? [] : [longevityLevel]), ...educationSlots.map(slot => slot.level),
-    ...ingenuitySlots.map(slot => slot.level), ...signiferSlots.map(slot => slot.level),
+    ...ingenuitySlots.map(slot => slot.level), ...signiferSlots.map(slot => slot.level), ...pathfinderSlots.map(slot => slot.level),
     ...backgroundSlots.map(slot => slot.level)])].sort((a, b) => a - b)
   for (const l of levels) {
     if (l === longevityLevel) {
@@ -6948,6 +6949,11 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
       if (skill && ranks[skill] === 1) ranks[skill] = 2
     }
     for (const slot of educationSlots.filter(slot => slot.level === l)) {
+      const skill = c.skillIncreases?.[slot.key]
+      if (skill && ranks[skill] === 1 && (statDefs(c).some(stat => stat.kind === 'skill' && stat.name === skill)
+        || /.+\s+lore$/i.test(skill))) ranks[skill] = 2
+    }
+    for (const slot of pathfinderSlots.filter(slot => slot.level === l)) {
       const skill = c.skillIncreases?.[slot.key]
       if (skill && ranks[skill] === 1 && (statDefs(c).some(stat => stat.kind === 'skill' && stat.name === skill)
         || /.+\s+lore$/i.test(skill))) ranks[skill] = 2
@@ -8368,14 +8374,28 @@ export function animalStrengthRuneSources(c: Character, entries: ContentEntry[],
   return [...sources.values()]
 }
 
+function animalFeatureWeapon(entries: ContentEntry[], weapon: OwnedWeapon) {
+  const entry = weaponEntry(entries, weapon.name, weapon.id)
+  if (!entry || weaponCategory(entry) !== 'Unarmed' || isRanged(entry)) return undefined
+  if (/\bclaws?\b/i.test(weapon.name)) return 'Claws'
+  if (/\bjaws?\b/i.test(weapon.name)) return 'Jaws'
+  return undefined
+}
+
 export function hasAnimalStrength(c: Character, entries: ContentEntry[], weapon: OwnedWeapon) {
   return !!activeFeatsNamed(c, 'Animal Strength').length
-    && activeAnimalFeatures(c, entries).some(feature => ['Claws', 'Jaws'].includes(feature) && weapon.name === `${feature} (Animal Feature)`)
+    && activeAnimalFeatures(c, entries).some(feature => feature === animalFeatureWeapon(entries, weapon))
+}
+
+export function animalStrengthSelection(c: Character, entries: ContentEntry[], weapon: OwnedWeapon) {
+  const feature = animalFeatureWeapon(entries, weapon)
+  const legacyId = feature === 'Claws' ? ANIMAL_FEATURE_CLAWS.id : feature === 'Jaws' ? ANIMAL_FEATURE_JAWS.id : ''
+  return c.animalStrengthWeapons?.[weapon.id] ?? c.animalStrengthWeapons?.[legacyId] ?? ''
 }
 
 export function animalStrengthSource(c: Character, entries: ContentEntry[], weapon: OwnedWeapon) {
   return hasAnimalStrength(c, entries, weapon)
-    ? animalStrengthWeapons(c, entries).find(source => source.id === c.animalStrengthWeapons?.[weapon.id]) : undefined
+    ? animalStrengthWeapons(c, entries).find(source => source.id === animalStrengthSelection(c, entries, weapon)) : undefined
 }
 
 export function haftStrikerWeapons(c: Character, entries: ContentEntry[]) {
@@ -9028,7 +9048,8 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
     FIRST_WORLD_ARMAMENTS.filter(entry => entry.name === feat.choice)) : []
   const fleshwarpAttacks = c.systems.includes('pf2e') ? activeFeatsNamed(c, 'Living Weapon')
     .filter(feat => feat.type === 'Ancestry Feat')
-    .flatMap(feat => FLESHWARP_LIVING_WEAPONS.filter(entry => entry.name === feat.choice)) : []
+    .flatMap(feat => FLESHWARP_LIVING_WEAPONS.filter(entry => entry.name === feat.choice
+      && (entry.name !== 'Spider Leg' || getSettings().spiderLegLivingWeapon))) : []
   const lamashtuAttacks = c.systems.includes('pf2e') && hasDivineIntercession(c, 'Lamashtu', 'minor-boon')
     ? LAMASHTU_MUTATIONS.filter(entry => entry.id === c.lamashtuMutation) : []
   const skyfireWings = c.systems.includes('sf2e') && isSpellActive(c, entries, 'Skyfire Wings') ? [SKYFIRE_WING] : []
@@ -9100,7 +9121,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
       : weapon.id === GAUNTLET.id && gauntlet && weapon.name !== gauntlet.name ? { ...weapon, name: gauntlet.name } : weapon)
   for (const entry of [...(ironFists ? [IRON_FIST] : []), ...(tusks ? [ORC_TUSKS] : []), ...iruxiAttacks, ...automatonAttacks, ...fadrimAttacks, ...fleshwarpAttacks, ...lamashtuAttacks, ...energyBlasts, ...skyfireWings, ...fireTalons, ...stanceSpellAttacks, ...nephilimSelected, ...tenguBite, ...nativeJaws, ...shirrenAttacks, ...goblinAttacks, ...mutantAttacks, ...ijtikriAttacks, ...lashingAttacks, ...naniteAttacks, ...brutalAttacks, ...predatoryAttacks, ...witchSelected, ...venomousJaws,
     ...(haftStriker ? [HAFT_STRIKER_WEAPON] : []), ...(oversizedThrow ? [OVERSIZED_THROW] : []),
-    ...selectedAttacks, ...untamedAttacks, ...cairnAttacks, ...sparkAttacks, ...bestialAttacks, ...(gauntlet ? [{ id: GAUNTLET.id, name: gauntlet.name }] : [])]) {
+    ...untamedAttacks, ...cairnAttacks, ...sparkAttacks, ...bestialAttacks, ...(gauntlet ? [{ id: GAUNTLET.id, name: gauntlet.name }] : [])]) {
     if (!available.some((weapon) => entry.id === goblinJaws.id || entry.id === shirrenJaws.id || iruxiAttackIds.has(entry.id) || fleshwarpAttackIds.has(entry.id) || witchAttackIds.has(entry.id) || pahtraAttacks.some(attack => attack.id === entry.id)
       || nephilimAttacks.some(attack => attack.id === entry.id) ? weapon.id === entry.id : weapon.name === entry.name)) {
       available.push({ id: entry.id, name: entry.name, potency: 0, striking: 0, runes: [] })
@@ -9111,6 +9132,16 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
   }
   if (favored && weaponCategory(favored.entry) === 'Unarmed' && !available.some((weapon) => weapon.id === favored.id)) {
     available.push({ id: favored.id, name: favored.entry.name, potency: 0, striking: 0, runes: [] })
+  }
+  for (const entry of selectedAttacks) {
+    const feature = entry === ANIMAL_FEATURE_CLAWS ? 'Claws' : 'Jaws'
+    const existing = available.some(weapon => weapon.id !== entry.id && animalFeatureWeapon(entries, weapon) === feature)
+    if (existing) {
+      const index = available.findIndex(weapon => weapon.id === entry.id)
+      if (index >= 0) available.splice(index, 1)
+    } else if (!available.some(weapon => weapon.id === entry.id)) {
+      available.push({ id: entry.id, name: entry.name, potency: 0, striking: 0, runes: [] })
+    }
   }
   for (const source of [...available]) {
     if (source.attachedWeapon && canAttachWeapon(entries, source)) {
@@ -10721,6 +10752,14 @@ export function earthbreakerRunes(c: Character, weapon: OwnedWeapon) {
   ].slice(0, maxPropertyRunes(potency, material))
 }
 
+export function compositeLongbowRunes(c: Character, weapon: OwnedWeapon) {
+  if (!c.systems.includes('pf2e') || !getSettings().compositeLongbowScaling || !/^composite longbow$/i.test(weapon.name)) return []
+  const potency = Math.max(weapon.potency, automaticWeaponFundamentals(c.level).potency)
+  const material = c.level >= 18 ? 'Orichalcum' : weapon.material
+  return [...(c.level >= 9 ? ['Grievous'] : []), ...(c.level >= 20 ? ['Impossible'] : [])]
+    .slice(0, maxPropertyRunes(potency, material))
+}
+
 export function automaticAxeScaling(c: Character, weapon: OwnedWeapon) {
   if (!c.systems.includes('pf2e')) return false
   const settings = getSettings()
@@ -10869,6 +10908,11 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
     const scaled = granted.map(rune => weapon.runes.find(existing =>
       runeBaseName(existing) === runeBaseName(rune) && /\(Greater\)$/i.test(runeName(existing))) ?? rune)
     weapon = { ...weapon, material: c.level >= 18 ? 'Orichalcum' : weapon.material, runes: [...scaled, ...saved] }
+  }
+  if (c.systems.includes('pf2e') && getSettings().compositeLongbowScaling && /^composite longbow$/i.test(weapon.name)) {
+    const granted = compositeLongbowRunes(c, weapon)
+    const saved = weapon.runes.filter(rune => !granted.some(item => runeBaseName(item) === runeBaseName(rune)))
+    weapon = { ...weapon, material: c.level >= 18 ? 'Orichalcum' : weapon.material, runes: [...granted, ...saved] }
   }
   if (c.systems.includes('pf2e') && getSettings().earthbreakerScaling && /^earthbreaker$/i.test(weapon.name)) {
     const granted = earthbreakerRunes(c, weapon)
@@ -11177,6 +11221,18 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   const form = activeBattleForm(c, entries)
   const formAttack = form?.attacks.find(entry => entry.id === w.id)
   if (formAttack) entry = formAttack
+  const animalFeature = animalFeatureWeapon(entries, w)
+  if (entry && !formAttack && animalFeature && activeAnimalFeatures(c, entries).includes(animalFeature)) {
+    const spellAttack = animalFeature === 'Claws' ? ANIMAL_FEATURE_CLAWS : ANIMAL_FEATURE_JAWS
+    const damage = String(entry.data.damage ?? '')
+    const die = damageDie(damage)
+    const minimum = animalFeature === 'Claws' ? 6 : 8
+    const existingTraits = new Set(entry.traits.map(trait => trait.toLowerCase()))
+    entry = { ...entry,
+      traits: [...entry.traits, ...spellAttack.traits.filter(trait => !existingTraits.has(trait.toLowerCase()))],
+      data: die && die.size < minimum
+        ? { ...entry.data, damage: damage.replace(/^(\d+d)\d+/i, `$1${minimum}`) } : entry.data }
+  }
   const sparkFist = w.name === SPARK_FIST.name && activeFeatsNamed(c, 'Spark Fist').length > 0
   const cairn = w.name === CAIRN_FIST.name || sparkFist ? cairnForm(c, entries) : undefined
   if (cairn) {
@@ -11745,9 +11801,6 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
       || c.systems.includes('sf2e') && c.className === 'Mechanic' && c.level >= 5 && rank >= 2
       || isSoldier(c) && c.level >= 5 && traits.some(trait => /^(?:area|automatic)(?:\s|$)/i.test(trait))),
     propulsiveShield,
-    criticalEffects: c.systems.includes('pf2e') && weaponCategory(entry) === 'Unarmed'
-      && activeFeatsNamed(c, 'Coating of Slime').length
-      ? [{ source: 'Coating of Slime', note: 'On a critical hit, deal 1d4 persistent acid damage.' }] : [],
     criticalNote: w.id === venomousVeskJaws.id ? `${dice} persistent poison damage on a critical hit.`
       : formAttack?.data.critical_bleed ? `${formAttack.data.critical_bleed} persistent bleed on a critical hit.`
       : propulsiveShield && (c.solarianAttunement ?? 'Graviton') === 'Photon'
@@ -12042,7 +12095,7 @@ function trainedSkillFeatBonus(c: Character, entries: ContentEntry[]) {
 }
 
 function baseSkillRankBudget(c: Character, entries: ContentEntry[]) {
-  c = normalizeLongevitySkills(c)
+  c = normalizePathfinderAgentSkills(normalizeLongevitySkills(c), entries)
   let effectivePicks = [...(c.skillPicks ?? [])]
   let currentRanks = effectivePicks.length ? ranksAt({ ...c, skillPicks: effectivePicks }, entries, 99, false) : {}
   for (const skill of c.skillPicks ?? []) {
@@ -12074,6 +12127,7 @@ function skillIncreaseTokens(c: Character, entries: ContentEntry[]): SkillToken[
     ...(isSkilledHuman(c) && c.level >= 5 ? [{ key: 'skilled-human:5', rank: 2, level: 5 }] : []),
     ...(longevityExpertLevel(c) !== undefined ? [{ key: LONGEVITY_EXPERT_SLOT, rank: 2, level: longevityExpertLevel(c)! }] : []),
     ...officerEducationSlots(c).map(slot => ({ key: slot.key, rank: 2, level: slot.level })),
+    ...pathfinderAgentExpertSlots(c).map(slot => ({ key: slot.key, rank: 2, level: slot.level })),
     ...signiferExpertSlots(c).map(slot => ({ key: slot.key, rank: 2, level: slot.level, skills: slot.skills })),
     ...mechanicIngenuitySlots(c).map(slot => ({ key: slot.key, rank: rankCap(slot.level), level: slot.level, skills: ['Computers', 'Crafting'] })),
     ...backgroundLoreIncreaseSlots(c, entries).map(slot => ({ ...slot, rank: rankCap(slot.level) })),
@@ -12265,7 +12319,7 @@ export function skillRankBudget(c: Character, entries: ContentEntry[]) {
 }
 
 export function skillRankAllocations(c: Character, entries: ContentEntry[]) {
-  c = normalizeGrantedSkillSpending(normalizeConditionalSkillChoices(normalizeLongevitySkills(c), entries), entries)
+  c = normalizeGrantedSkillSpending(normalizeConditionalSkillChoices(normalizePathfinderAgentSkills(normalizeLongevitySkills(c), entries), entries), entries)
   const keys = ['trained', 'expert', 'master', 'legendary'] as const
   const remaining = skillRankBudget(c, entries)
   const total = { trained: additionalSkillCount(c, entries), expert: 0, master: 0, legendary: 0 }
