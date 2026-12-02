@@ -103,6 +103,21 @@ it('clears Bone Shield activation and raised state when removed', () => {
   expect(spellRemovalChange(c, 'Bone Shield')).toEqual({ activeSpells: ['Shield'], boneShieldRaised: false })
 })
 
+it('retains one dismissed slot per empty group and recognizes Augmented Body in duplicate selections', () => {
+  const c: Character = { ...base, systems: ['sf2e'], className: 'Fighter', level: 2,
+    extraSlots: [{ category: 'class', level: 2, count: 2 }],
+    dismissedFeatSlots: ['class:2:0', 'class:2:1', 'class:2:2'],
+    feats: [
+      { name: 'Other Feat', type: 'Skill Feat', level: 1, slot: 'skill:2:0' },
+      { name: 'Augmented Body', type: 'General Feat', level: 1, slot: 'skill:2:0' },
+    ] }
+  const slots = plannedSlots(c)
+  expect(slots.filter(slot => slot.category === 'class' && slot.level === 2).map(slot => slot.key)).toEqual(['class:2:0'])
+  expect(slots.find(slot => slot.key === 'skill:2:0')?.displayCategory).toBe('general')
+  const withVisible = plannedSlots({ ...c, dismissedFeatSlots: ['class:2:0', 'class:2:1'] })
+  expect(withVisible.filter(slot => slot.category === 'class' && slot.level === 2).map(slot => slot.key)).toEqual(['class:2:2'])
+})
+
 it('grants Mechanics and Technomancers separate Grenadier Dedication slots at level 2', ({ onTestFinished }) => {
   const previous = getSettings()
   onTestFinished(() => updateSettings(previous))

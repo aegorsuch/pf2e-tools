@@ -1070,8 +1070,9 @@ export function plannedSlots(c: Character, entries: ContentEntry[] = []): Planne
       counters.set(id, n + 1)
       const key = `${id}:${n}`
       const archetype = s.category === 'class' && s.level === 2 && n === 0 ? classArchetype : undefined
-      const selection = c.feats.find(feat => feat.slot === key)
-      const selectedEntry = s.category === 'class' && classArchetype && selection
+      const selection = s.category === 'class' && classArchetype
+        ? c.feats.find(feat => feat.slot === key) : undefined
+      const selectedEntry = selection
         ? selectedFeatEntry(c, entries, selection.name, selection.sourceId) : undefined
       const selectedClassArchetypeFeat = !!classArchetype && !!selectedEntry
         && archetypesOf(selectedEntry).includes(classArchetype.name)
@@ -1280,8 +1281,7 @@ export function plannedSlots(c: Character, entries: ContentEntry[] = []): Planne
       grantedBy: 'Scion of Many Planes' })
   }
   const takenRackets = new Set([selectedSubclass(c)])
-  for (const feat of [...c.feats].sort((a, b) => featTakenLevel(a) - featTakenLevel(b))) {
-    if (feat.name !== 'Versatile Rogue') continue
+  for (const feat of c.feats.filter(feat => feat.name === 'Versatile Rogue').sort((a, b) => featTakenLevel(a) - featTakenLevel(b))) {
     const identity = feat.slot ?? `unslotted-${c.feats.indexOf(feat)}`
     const level = featTakenLevel(feat)
     if (c.className !== 'Rogue' || level > c.level || !feat.choice || takenRackets.has(feat.choice)
@@ -1295,8 +1295,7 @@ export function plannedSlots(c: Character, entries: ContentEntry[] = []): Planne
   }
   let unslottedInvestigator = 0
   const takenMethodologies = new Set([selectedSubclass(c)])
-  for (const feat of [...c.feats].sort((a, b) => featTakenLevel(a) - featTakenLevel(b))) {
-    if (feat.name !== 'Versatile Investigator') continue
+  for (const feat of c.feats.filter(feat => feat.name === 'Versatile Investigator').sort((a, b) => featTakenLevel(a) - featTakenLevel(b))) {
     const identity = feat.slot ?? `unslotted-${unslottedInvestigator++}`
     const level = featTakenLevel(feat)
     if (c.className !== 'Investigator' || level > c.level || !feat.choice || takenMethodologies.has(feat.choice)
@@ -1327,10 +1326,16 @@ export function plannedSlots(c: Character, entries: ContentEntry[] = []): Planne
     || slot.grantedBy === "Officer's Education" || slot.grantedBy === "Mechanic's Ingenuity" || ['Social Chameleon', 'Cultural Adaptability'].includes(slot.grantedBy ?? '')
     || slot.grantedBy === 'Natural Performer' || slot.grantedBy === 'Pitborn' || slot.grantedBy === 'Scion of Many Planes' || slot.grantedBy === 'In Another Life' || slot.grantedBy === "Operative's Specialization"
     || slot.grantedBy === 'Versatile Operative' || slot.grantedBy === 'Versatile Thesis' || slot.grantedBy === 'Sniper' || slot.grantedBy === 'Cyberborn Test-Subject' || !!slot.grantedAncestry)
+  const visibleGroups = new Set(visible.map(slot => `${slot.category}:${slot.level}`))
   for (const slot of slots) {
-    if (!visible.some((other) => other.category === slot.category && other.level === slot.level)) visible.push(slot)
+    const group = `${slot.category}:${slot.level}`
+    if (!visibleGroups.has(group)) {
+      visible.push(slot)
+      visibleGroups.add(group)
+    }
   }
-  return visible.map(slot => slot.category === 'skill' && c.feats.some(feat => feat.slot === slot.key && feat.name === 'Augmented Body')
+  const augmentedBodySlots = new Set(c.feats.filter(feat => feat.name === 'Augmented Body').map(feat => feat.slot))
+  return visible.map(slot => slot.category === 'skill' && augmentedBodySlots.has(slot.key)
     ? { ...slot, displayCategory: 'general' as const } : slot).sort((a, b) => a.level - b.level
     || (groupOrder.get(`${a.category}:${a.level}`) ?? 0) - (groupOrder.get(`${b.category}:${b.level}`) ?? 0))
 }
