@@ -305,8 +305,8 @@ export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: Ow
     const greaterImpactful = (level ?? entry.level) >= 17
       || weapon.runes.some(rune => /^(?:Greater Impactful|Impactful \(Greater\))$/i.test(rune))
     return { ...entry, data: { ...entry.data, named_weapon_runes: [...new Set([
-      ...runes.filter(rune => !/^(?:Greater Impactful|Impactful(?: \(Greater\))?)$/i.test(rune)),
-      'Cunning', greaterImpactful ? 'Impactful (Greater)' : 'Impactful', ...((level ?? entry.level) >= 20 ? ['Impossible'] : []),
+      ...runes.filter(rune => !/^(?:Cunning|Greater Impactful|Impactful(?: \(Greater\))?)$/i.test(rune)),
+      greaterImpactful ? 'Impactful (Greater)' : 'Impactful', ...((level ?? entry.level) >= 20 ? ['Impossible'] : []),
     ])].join(';') } }
   }
   if (source === "Clear Cutter's Hatchet") {
@@ -390,9 +390,8 @@ export function namedWeaponDamage(entry?: ContentEntry) {
     note: 'Additional poison damage on a successful Strike; 1d6 if the target has the fungus trait.' }]
   const conditional = source === 'Axe of the Dwarven Lords' ? '1d6 vs. orcs'
     : source === 'Blackaxe' ? '2d6 vs. plants'
-      : source === 'Serithtial' ? '2d6 vs. worshippers of Zon-Kuthon'
-        : source === 'Ridill' ? '1d6 vs. dragons'
-          : source === "Ghosthand's Comet" ? '1d6 vs. beasts' : undefined
+    : source === 'Ridill' ? '1d6 vs. dragons'
+      : source === "Ghosthand's Comet" ? '1d6 vs. beasts' : undefined
   if (conditional) return [{ source: String(source), value: conditional, note: 'Additional damage applies only against the specified targets. See Properties for full rules.' }]
   return []
 }

@@ -312,11 +312,6 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
           (including Shield Block){features.some(feature => feature.name === 'Ever Ready' || feature.name === "Guardian's Techniques")
             ? ', and you also have it when you roll initiative' : ''}.</Info>
       </div>}
-      {c.className === 'Champion' && activeFeatsNamed(c, 'Dragonslayer Oath').length > 0 && <div className="col">
-        <Info label="Dragonslayer Oath (legacy)">Against dragons, Retributive Strike deals +4 circumstance damage (+6 with master weapon proficiency).
-          Glimpse of Redemption grants resistance {7 + c.level}; Liberating Step grants +4 circumstance to its checks and allows two Steps.
-          These benefits apply only to the corresponding legacy champion reactions; verify legacy prerequisites with your GM.</Info>
-      </div>}
       {c.systems.includes('pf2e') && c.className === 'Cleric' && fontOptions.includes('heal') && fontOptions.includes('harm')
         && <label>Divine Font{' '}<select aria-label="Divine Font" value={c.divineFont ?? ''}
           onChange={event => save({ divineFont: event.target.value === 'Heal' ? 'Heal' : event.target.value === 'Harm' ? 'Harm' : undefined })}>
@@ -338,7 +333,7 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
               {[...targets].sort((a, b) => a.name.localeCompare(b.name)).map((weapon) => <option key={weapon.id} value={weapon.id}>{weapon.name}</option>)}
             </SearchableSelect>
           </span> : target ? <span>Blessed armament: {target.name}</span> : null}
-          <span>Free property rune{' '}
+          {target?.id === HANDWRAPS.id && <span>Free property rune{' '}
             <SearchableSelect aria-label="Blessed armament rune" disabled={!target} value={c.blessedArmament?.rune ?? ''}
               optionLevel={value => entries.find(entry => entry.kind === 'item' && runeName(entry.name) === runeName(value))?.level} onChange={(e) => {
               if (target) save({ blessedArmament: { weaponId: target.id, rune: e.target.value } })
@@ -347,7 +342,7 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
               {c.blessedArmament?.rune && !runes.includes(runeName(c.blessedArmament.rune)) && <option value={c.blessedArmament.rune} disabled>Unavailable: {c.blessedArmament.rune}</option>}
               {runes.map((rune) => <option key={rune}>{rune}</option>)}
             </SearchableSelect>
-          </span>
+          </span>}
         </>}
       </div>}
     </div>

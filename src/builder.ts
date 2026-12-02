@@ -10747,6 +10747,23 @@ export function combinationWeaponRunes(c: Character, weapon: OwnedWeapon, entrie
   ].slice(0, maxPropertyRunes(potency, material, runeCapacity))
 }
 
+export function avengerScimitarScaling(c: Character, weapon: OwnedWeapon, entries: ContentEntry[]) {
+  return c.systems.includes('pf2e') && weapon.name === FINESSE_SCIMITAR.name && c.deity === 'Sarenrae'
+    && rogueRackets(c, entries).includes('Avenger')
+}
+
+export function avengerScimitarRunes(c: Character, weapon: OwnedWeapon, entries: ContentEntry[]) {
+  if (!avengerScimitarScaling(c, weapon, entries)) return []
+  const potency = Math.max(weapon.potency, automaticWeaponFundamentals(c.level).potency)
+  const material = c.level >= 18 ? 'Orichalcum' : weapon.material
+  return [
+    ...(c.level >= 8 ? [c.level >= 15 ? 'Flaming (Greater)' : 'Flaming'] : []),
+    ...(c.level >= 8 ? [c.level >= 15 ? 'Astral (Greater)' : 'Astral'] : []),
+    ...(c.level >= 9 ? [c.level >= 16 ? 'Ashen (Greater)' : 'Ashen'] : []),
+    ...(c.level >= 11 ? ['Holy'] : []),
+  ].slice(0, maxPropertyRunes(potency, material))
+}
+
 export function earthbreakerRunes(c: Character, weapon: OwnedWeapon) {
   if (!c.systems.includes('pf2e') || !getSettings().earthbreakerScaling || !/^earthbreaker$/i.test(weapon.name)) return []
   const potency = Math.max(weapon.potency, automaticWeaponFundamentals(c.level).potency)
@@ -10779,7 +10796,9 @@ export function automaticAxeRunes(c: Character, weapon: OwnedWeapon) {
   const potency = Math.max(weapon.potency, automaticWeaponFundamentals(c.level).potency)
   const material = c.level >= 18 ? 'Orichalcum' : weapon.material
   return [...(c.level >= 9 ? ['Grievous'] : []), ...(c.level >= 10 ? ['Serrating'] : []),
-    ...(/^orc necksplitter$/i.test(weapon.name) && c.level >= 7 && !isBloodrager(c) ? ['Wounding'] : [])]
+    ...(/^orc necksplitter$/i.test(weapon.name) && c.level >= 7 && !isBloodrager(c) ? ['Wounding'] : []),
+    ...(c.level >= 13 ? ['Keen'] : []),
+    ...(/^orc necksplitter$/i.test(weapon.name) && c.level >= 16 ? ['Bloodthirsty'] : [])]
     .slice(0, maxPropertyRunes(potency, material))
 }
 
@@ -10799,7 +10818,10 @@ export function orcKnuckleDaggerRunes(c: Character, weapon: OwnedWeapon) {
   const potency = Math.max(weapon.potency, automaticWeaponFundamentals(c.level).potency)
   const capacity = maxPropertyRunes(potency, c.level >= 18 ? 'Orichalcum' : weapon.material)
   return [...(c.level >= 9 ? ['Grievous'] : []),
-    ...(c.level >= 7 && capacity >= 2 && !isBloodrager(c) ? ['Wounding'] : [])].slice(0, capacity)
+    ...(c.level >= 7 && capacity >= 2 && !isBloodrager(c) ? ['Wounding'] : []),
+    ...(c.level >= 10 ? ['Serrating'] : []),
+    ...(c.level >= 13 ? ['Keen'] : []),
+    ...(c.level >= 16 ? ['Bloodthirsty'] : [])].slice(0, capacity)
 }
 
 const weaponGradeCache = new WeakMap<ContentEntry[], Map<string, ContentEntry[]>>()
@@ -10932,6 +10954,13 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
   }
   if (c.systems.includes('pf2e') && getSettings().earthbreakerScaling && /^earthbreaker$/i.test(weapon.name)) {
     const granted = earthbreakerRunes(c, weapon)
+    const saved = weapon.runes.filter(rune => !granted.some(item => runeBaseName(item) === runeBaseName(rune)))
+    const scaled = granted.map(rune => weapon.runes.find(existing =>
+      runeBaseName(existing) === runeBaseName(rune) && /\(Greater\)$/i.test(runeName(existing))) ?? rune)
+    weapon = { ...weapon, material: c.level >= 18 ? 'Orichalcum' : weapon.material, runes: [...scaled, ...saved] }
+  }
+  if (avengerScimitarScaling(c, weapon, entries)) {
+    const granted = avengerScimitarRunes(c, weapon, entries)
     const saved = weapon.runes.filter(rune => !granted.some(item => runeBaseName(item) === runeBaseName(rune)))
     const scaled = granted.map(rune => weapon.runes.find(existing =>
       runeBaseName(existing) === runeBaseName(rune) && /\(Greater\)$/i.test(runeName(existing))) ?? rune)

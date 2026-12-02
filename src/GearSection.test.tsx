@@ -657,7 +657,7 @@ it('scales Orc Necksplitter material and locked property runes', () => {
   expect(effectiveWeapon({ ...c, level: 10 }, entries, owned).runes.slice(0, 2)).toEqual(['Grievous', 'Serrating'])
   expect(effectiveWeapon({ ...c, level: 17 }, entries, owned).material).toBeUndefined()
   expect(effectiveWeapon({ ...c, level: 18 }, entries, owned)).toMatchObject({
-    material: 'Orichalcum', runes: ['Grievous', 'Serrating', 'Wounding', 'Flaming'],
+    material: 'Orichalcum', runes: ['Grievous', 'Serrating', 'Wounding', 'Keen', 'Flaming'],
   })
   for (const displayOnly of [false, true]) {
     const markup = renderToStaticMarkup(<WeaponList c={{ ...c, level: 18 }} entries={entries} save={() => {}} displayOnly={displayOnly} />)
@@ -686,10 +686,10 @@ it('omits automatic Necksplitter Wounding for Bloodragers without deleting saved
   expect(effectiveWeapon({ ...c, level: 6 }, [axe], owned).runes).toEqual([])
   expect(effectiveWeapon({ ...c, className: 'Fighter', subclass: undefined, level: 7 }, [axe], owned).runes).toEqual(['Wounding'])
   expect(effectiveWeapon({ ...c, className: 'Fighter', subclass: undefined, level: 9 }, [axe], owned).runes).toEqual(['Grievous'])
-  expect(effectiveWeapon(c, [axe], owned).runes).toEqual(['Grievous', 'Serrating'])
-  expect(effectiveWeapon(c, [axe], { ...owned, runes: ['Wounding'] }).runes).toEqual(['Grievous', 'Serrating', 'Wounding'])
+  expect(effectiveWeapon(c, [axe], owned).runes).toEqual(['Grievous', 'Serrating', 'Keen', 'Bloodthirsty'])
+  expect(effectiveWeapon(c, [axe], { ...owned, runes: ['Wounding'] }).runes).toEqual(['Grievous', 'Serrating', 'Keen', 'Bloodthirsty', 'Wounding'])
   expect(effectiveWeapon({ ...c, subclass: 'Fury', feats: [{ name: 'Bloodrager Dedication', type: 'Archetype Feat', level: 2 }] }, [axe], owned).runes)
-    .toEqual(['Grievous', 'Serrating'])
+    .toEqual(['Grievous', 'Serrating', 'Keen', 'Bloodthirsty'])
 })
 
 it('scales Butchering Axe enhancements independently of Orc Necksplitter', () => {
