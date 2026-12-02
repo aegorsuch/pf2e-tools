@@ -255,15 +255,16 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
       && (c.ancestry === 'Vesk' && c.creatureAllyActive || activeCatAlly(c)
         || c.ancestry === 'Shirren' && c.shirrenCreatureAllyActive
         || c.ancestry === 'Lashunta' && c.lashuntaCreatureAlly) ? ['Summon Animal'] : []),
-    ...(c.activeFeatEffects ?? []).filter(name => name !== 'Cloud Array'
-      || c.systems.includes('sf2e') && !!activeFeatsNamed(c, name).length),
+    ...(c.activeFeatEffects ?? []).filter(name => name === 'Cloud Array'
+      ? c.systems.includes('sf2e') && !!activeFeatsNamed(c, name).length
+      : name === 'Telluric Power' ? c.systems.includes('pf2e') && !!activeFeatsNamed(c, name).length : true),
     ...(c.zealousConvictionRank !== undefined ? ['Zealous Conviction'] : []),
     ...(activeFeatsNamed(c, 'Favored Terrain').length && isFeatEffectActive(c, 'Favored Terrain') ? ['Favored Terrain'] : []),
     ...(['frightened', 'sickened', 'enfeebled', 'drained'] as const).flatMap(name =>
       conditionValue(c, name) ? [`${name[0].toUpperCase() + name.slice(1)} ${conditionValue(c, name)}`] : []),
   ]
   const headerToggle = (name: string) => {
-    const toggle = name === 'Cloud Array'
+    const toggle = name === 'Cloud Array' || name === 'Telluric Power'
       ? () => save(featEffectChange(c, name, false))
       : name === 'Cairn Form' || name === 'Mountain Resilience'
       ? () => save(spellActiveChange(c, name, false))
@@ -437,6 +438,7 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
   const heroicDefianceEntry = entries.find(entry => entry.kind === 'feat' && !entry.deleted
     && entry.name === 'Heroic Defiance' && entry.systems.some(system => c.systems.includes(system)))
   const cloudArrayEntry = selectedFeatEntry(c, entries, 'Cloud Array')
+  const telluricPowerEntry = selectedFeatEntry(c, entries, 'Telluric Power')
   const comeAndGetMeEntry = selectedFeatEntry(c, entries, 'Come and Get Me')
   const zealousEntry = grant?.entry ?? entries.find(entry => entry.kind === 'spell' && !entry.deleted
     && entry.name === 'Zealous Conviction' && entry.systems.some(system => c.systems.includes(system)))
@@ -519,6 +521,11 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
         <label><input type="checkbox" aria-label="Cloud Array active in options" checked={isFeatEffectActive(c, 'Cloud Array')}
           onChange={event => save(featEffectChange(c, 'Cloud Array', event.target.checked))} /> Active</label>
       </ActiveSpellActions>}
+    </> }] : []),
+    ...(c.systems.includes('pf2e') && activeFeatsNamed(c, 'Telluric Power').length ? [{ name: 'Telluric Power', element: <>
+      <input type="checkbox" aria-label="Telluric Power status" checked={isFeatEffectActive(c, 'Telluric Power')}
+        onChange={event => save(featEffectChange(c, 'Telluric Power', event.target.checked))} />{' '}
+      <EntryDescription name="Telluric Power" entry={telluricPowerEntry} entries={entries} character={c} hideButtonActions />
     </> }] : []),
     ...(activeFeatsNamed(c, 'Poison Weapon').length
       ? [{ name: 'Poison Weapon', element: <SimplePoisons c={c} entries={entries} save={save} /> }] : []),

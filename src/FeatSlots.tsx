@@ -17,7 +17,7 @@ import { featAccess, featRarity, type FeatAccessCheck } from './featAccess'
 import { DOMAIN_FEATS, QI_SPELL_FEATS, arcaneTattooSchools, automaticFeatChoiceKey, domainSpellDescription, featSpellOptions, fixedAncestralCantrip, isInnateSpellChoice, widespreadFascinationOptions } from './featSpells'
 import type { Character, ContentEntry, FeatSlotCategory } from './types'
 import type { PrerequisiteCheck } from './featPrerequisites'
-import { getSettings } from './settings'
+import { getSettings, updateSettings, useSettings } from './settings'
 import { TORAG_BOON_FEAT_SLOT } from './divineIntercessions'
 import { hellknightTrainingBenefit, ORDER_TRAINING_FEATS } from './hellknight'
 import { ALTERATION_ARRAY_TRAITS, ENHANCED_ARRAY_TRAITS, ENHANCED_ARRAY_SINGLE_TRAITS, alterationArrayTraits } from './builder'
@@ -325,7 +325,7 @@ function FeatActionControls({ c, entries, save, entry }: SectionProps & { entry?
 export function SearchableFeatSlots(props: Omit<FeatSlotsProps, 'search' | 'onSearch' | 'pickerEligibility'>) {
   const [search, setSearch] = useState<Record<string, string>>({})
   const pickerEligibility = useMemo(() => featPickerEligibility(props.c, props.entries), [props.c, props.entries])
-  const settings = JSON.stringify(getSettings())
+  const settings = JSON.stringify(useSettings())
   const cache = useMemo(() => ({
     context: [props.c, props.entries, settings] as const,
     options: new Map<string, FeatOption[]>(),
@@ -915,14 +915,15 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
           const suggestible = ['general', 'skill'].includes(s.category)
           const matchesEntry = (entry: ContentEntry) => matches(entry, slotQuery,
             suggestible ? [...(suggestions.get(entry.name) ?? []), ...(synergies.get(entry.name) ?? [])] : undefined)
-          const meetsOnly = open && search[`${s.key}:meets`] === '1'
+          const meetsOnly = open && getSettings().featPickerEligibleOnly
           const variantCache = new Map<string, FeatOption[]>()
           const variantsFor = (entry: ContentEntry) => {
             let variants = variantCache.get(entry.id)
             if (!variants) {
               variants = cachedOptionsFor(entry, s, skill)
                 .filter(variant => (matchesEntry(entry) || variant.label.toLowerCase().includes(slotQuery))
-                  && (!meetsOnly || variant.prerequisites.missing.length === 0))
+                  && (!meetsOnly || variant.prerequisites.missing.length === 0
+                    && (!variant.access || variant.access.automatic || variant.access.approved)))
               variantCache.set(entry.id, variants)
             }
             return variants
@@ -933,7 +934,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
             && (classArchetype !== 'Warrior of Legend' || s.category !== 'class' || s.grantedFeat || (s.displayCategory === 'archetype'
               ? isClassArchetypeFeat(o) : !isClassArchetypeFeat(o)))
             && (!picksType || (type === 'dedication') === isDedication(o))
-            && (matchesEntry(o) || variantsFor(o).length > 0)
+            && (meetsOnly ? variantsFor(o).length > 0 : matchesEntry(o) || variantsFor(o).length > 0)
             && (!skill || o.name !== 'Skill Training' || cachedOptionsFor(o, s, skill).length > 0))
           const sortValue = search[`${s.key}:sort`]
           const sort = sortValue === 'name' || sortValue === 'level' || sortValue === 'level-desc' ? sortValue
@@ -1082,6 +1083,9 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                     && <input type="checkbox" aria-label="Come and Get Me active (feat)" checked={isFeatEffectActive(c, 'Come and Get Me')}
                       disabled={!c.raging && !isFeatEffectActive(c, 'Come and Get Me')}
                       onChange={event => save(featEffectChange(c, 'Come and Get Me', event.target.checked))} />}
+                  {current === 'Telluric Power' && c.systems.includes('pf2e') && !!activeFeatsNamed(c, current).length
+                    && <input type="checkbox" aria-label="Telluric Power active (feat)" checked={isFeatEffectActive(c, current)}
+                      onChange={event => save(featEffectChange(c, current, event.target.checked))} />}
                   {current === 'Poison Weapon' && c.systems.includes('pf2e') && !!activeFeatsNamed(c, 'Poison Weapon').length
                     && <PoisonWeaponCheckbox c={c} save={save} label="Poison Weapon active (feat)" />}
                   {current === 'Whirling Throw' && c.systems.includes('pf2e') && selection
@@ -1210,9 +1214,9 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                       <option value="level-desc">Level (highest first)</option>
                     </select></label>
                     <label><input type="checkbox" checked={meetsOnly} onChange={event => {
-                      onSearch?.(`${s.key}:meets`, event.target.checked ? '1' : '')
+                      updateSettings({ featPickerEligibleOnly: event.target.checked })
                       onSearch?.(`${s.key}:limit`, '')
-                    }} /> Meets prerequisites</label>
+                    }} /> Has Access / Meets Prerequisites</label>
                     {s.category === 'skill' && <label>Skill{' '}
                       <select aria-label={`Filter ${label} feats by skill`} value={skill} onChange={event => {
                         onSearch?.(`${s.key}:skill`, event.target.value)

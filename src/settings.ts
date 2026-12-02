@@ -75,6 +75,7 @@ export interface Settings {
   // House rule: General feat pickers hide skill feats
   generalFeatsOnly: boolean
   planSkillPrerequisites: boolean
+  featPickerEligibleOnly: boolean
   skillTokenConversion: boolean
   fighterPhysicalSkills: boolean
   innateHighestMental: boolean
@@ -99,6 +100,7 @@ export interface Settings {
   inventorArmorGauntlets: boolean
   inventorArmorScaling: boolean
   gauntletHandwrapRunes: boolean
+  sparkFistGauntlets: boolean
   earthbreakerScaling: boolean
   combinationWeaponScaling: boolean
   necksplitterScaling: boolean
@@ -144,11 +146,11 @@ const DEFAULTS: Settings = {
   commanderBeastmaster: true, druidBeastmaster: true, rangerBeastmaster: true, championFormNoFlight: true,
   generalFeatsOnly: false, planSkillPrerequisites: true, skillTokenConversion: true, fighterPhysicalSkills: true,
   innateHighestMental: true, avengerEldritchHighestMental: true, innateAutoHeighten: true,
-  consolidateInnateTraditions: true,   uniqueInnateSpellChoices: true, automaticSfWeaponUpgrades: true, plasmaTurret: true, rocketFistHandWeapons: true, plasmaCasterOneHanded: true,
+  consolidateInnateTraditions: true,   uniqueInnateSpellChoices: true, featPickerEligibleOnly: false, automaticSfWeaponUpgrades: true, plasmaTurret: true, rocketFistHandWeapons: true, plasmaCasterOneHanded: true,
   presenceIntensifierDaily: true,
   testSubjectDatajackScaling: true,
   studentOfApotheosisStrengthWisdom: true, iconFreeBoosts: true, cultistFreeBoosts: true, singleTrainingFeats: true, inventorFirearmAccess: true,
-  inventorArmorGauntlets: true, inventorArmorScaling: true, gauntletHandwrapRunes: true, earthbreakerScaling: true, combinationWeaponScaling: true, necksplitterScaling: true, butcheringAxeScaling: true, orcKnuckleDagger: true, stabbingShotStance: true, bucklerMeleeFinesse: true, freeHandFinesse: true, staffAcrobatSpear: true,
+  inventorArmorGauntlets: true, inventorArmorScaling: true, gauntletHandwrapRunes: true, sparkFistGauntlets: true, earthbreakerScaling: true, combinationWeaponScaling: true, necksplitterScaling: true, butcheringAxeScaling: true, orcKnuckleDagger: true, stabbingShotStance: true, bucklerMeleeFinesse: true, freeHandFinesse: true, staffAcrobatSpear: true,
   staffAcrobatNoPrerequisites: true, whirlwindStanceNoPrerequisites: true, unarmedCountsAsWeapons: true,
   barbarianIgnoreAgile: true, barbarianWarJavelinAccess: true, warmaskScaling: true, automaticGear: true, cyborgTestSubject: true,
   singleAnimalCompanion: true, protectCompanionAll: true, familiarFastMovementAllSpeeds: true, aquaticPetFamiliar: true,

@@ -135,6 +135,24 @@ it('toggles Cloud Array in statuses only for a character with the active feat', 
   }
 })
 
+it('toggles Telluric Power from statuses and only lists it for an active feat', () => {
+  const feat: ContentEntry = { id: 'telluric', name: 'Telluric Power', systems: ['pf2e'], kind: 'feat',
+    source: 'official', level: 13, traits: ['Dwarf'], description: '', data: {}, effects: [], updatedAt: 0 }
+  let c: Character = { id: 'telluric', name: 'Test', systems: ['pf2e'], level: 13,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: feat.name, type: 'Ancestry Feat', level: 13, sourceId: feat.id }],
+    activeFeatEffects: ['Other'], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  findToggle(StatusesContent({ c, entries: [feat], save }), 'Telluric Power status')!({ target: { checked: true } })
+  expect(c.activeFeatEffects).toEqual(['Other', 'Telluric Power'])
+  const summary = StatusesSummary({ c, entries: [feat], save })
+  expect(renderToStaticMarkup(summary)).toContain('Telluric Power')
+  findButton(summary, 'Telluric Power')!()
+  expect(c.activeFeatEffects).toEqual(['Other'])
+  expect(renderToStaticMarkup(<StatusesContent c={{ ...c, level: 12 }} entries={[feat]} save={save} />))
+    .not.toContain('Telluric Power status')
+})
+
 it('activates and dismisses Invoke the Leviathan in statuses', () => {
   let c: Character = { id: 'leviathan', name: 'Test', systems: ['sf2e'], level: 17,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },

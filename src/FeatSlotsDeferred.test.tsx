@@ -92,6 +92,61 @@ it('finds feats beyond the initial picker page through search and show more', as
   }
 })
 
+it('remembers the access and prerequisites filter across feat pickers', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const previous = getSettings()
+  updateSettings({ featPickerEligibleOnly: false, planSkillPrerequisites: false })
+  const feat = (name: string, data: ContentEntry['data'] = {}, traits = ['Ranger']): ContentEntry => ({
+    id: name, systems: ['pf2e'], kind: 'feat', source: 'official', name, level: 1,
+    traits, description: '', data, effects: [], updatedAt: 0,
+  })
+  const entries = [
+    feat('Available'), feat('Rare but available', {}, ['Ranger', 'Rare']),
+    feat('Needs skill', { prerequisite: 'expert in Crafting' }),
+    feat('Needs access', { access: 'special membership' }),
+    feat('Approved access', { access: 'special membership' }),
+  ]
+  const c: Character = { id: 'filter-test', name: 'Test', systems: ['pf2e'], className: 'Ranger', level: 2,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, equipment: [], lores: [], languages: [],
+    entryIds: [], extraSlots: [], updatedAt: 0, feats: [], featAccessOverrides: ['Approved access'] }
+  const slots = [{ key: 'class:2:0', category: 'class' as const, level: 2 }]
+  const container = document.createElement('div')
+  document.body.append(container)
+  let root = createRoot(container)
+  const render = () => root.render(<SearchableFeatSlots bare c={c} entries={entries} save={() => {}}
+    categories={['class']} plannedFeatSlots={slots} />)
+  const open = async () => act(async () => container.querySelector<HTMLButtonElement>('[aria-label="L02 Class feat"]')!.click())
+  const options = () => [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] .picker-option-row > button')]
+    .map(button => button.textContent ?? '')
+  try {
+    await act(async () => render())
+    await open()
+    expect(options().some(name => name.includes('Needs skill'))).toBe(true)
+    expect(options().some(name => name.includes('Needs access'))).toBe(true)
+    const checkbox = [...document.querySelectorAll<HTMLLabelElement>('[role="dialog"] label')]
+      .find(label => label.textContent?.includes('Has Access / Meets Prerequisites'))!
+      .querySelector<HTMLInputElement>('input')!
+    await act(async () => checkbox.click())
+    expect(options().some(name => name.includes('Needs skill'))).toBe(false)
+    expect(options().some(name => name.includes('Needs access'))).toBe(false)
+    expect(options().some(name => name.includes('Available'))).toBe(true)
+    expect(options().some(name => name.includes('Rare but available'))).toBe(true)
+    expect(options().some(name => name.includes('Approved access'))).toBe(true)
+    expect(JSON.parse(localStorage.getItem('app-settings')!).settings.featPickerEligibleOnly).toBe(true)
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    await act(async () => render())
+    await open()
+    expect(document.querySelector<HTMLInputElement>('[role="dialog"] input[type="checkbox"]')!.checked).toBe(true)
+    expect(options().some(name => name.includes('Needs skill') || name.includes('Needs access'))).toBe(false)
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    updateSettings(previous)
+    vi.unstubAllGlobals()
+  }
+})
+
 it.each(['class', 'skill'] as const)('checks large %s sheets after rendering and discards stale checks', async category => {
   vi.useFakeTimers()
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)

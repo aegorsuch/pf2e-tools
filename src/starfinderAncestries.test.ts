@@ -16,6 +16,25 @@ const base: Character = {
   feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
 
+it('grants Rapid Excavations burrow speed for equipped mining implements', () => {
+  const catalog = mapAonHits(hits.filter(hit => ['Commercial Reaction Breacher', 'Commercial Disintegration Lash',
+    'Commercial Laser Pistol'].includes(String(hit._source?.name))), 'sf2e')
+  const pick: ContentEntry = { id: 'pick', name: 'Mining Pick', systems: ['sf2e'], kind: 'weapon',
+    source: 'official', level: 0, traits: [], description: '', data: { weapon_type: 'Melee', hands: 1 }, effects: [], updatedAt: 0 }
+  catalog.push(pick)
+  const c: Character = { ...base, className: undefined, level: 13,
+    feats: [{ name: 'Rapid Excavations', type: 'Ancestry Feat', level: 13 }] }
+  const burrow = (character: Character) => movementSpeeds(character, catalog).find(move => move.name === 'Burrow')
+  const weapon = (name: string): OwnedWeapon => ({ id: catalog.find(entry => entry.name === name)!.id, name, potency: 0, striking: 0, runes: [] })
+  expect(burrow(c)).toBeUndefined()
+  expect(burrow({ ...c, weapons: [weapon('Mining Pick')] })).toMatchObject({ feet: 15, source: 'Rapid Excavations' })
+  for (const name of ['Commercial Reaction Breacher', 'Commercial Disintegration Lash', 'Commercial Laser Pistol']) {
+    expect(burrow({ ...c, weapons: [weapon(name)] })).toMatchObject({ feet: 20, source: 'Rapid Excavations' })
+    expect(burrow({ ...c, weapons: [{ ...weapon(name), stowed: true }] })).toBeUndefined()
+  }
+  expect(burrow({ ...c, level: 12, weapons: [weapon('Mining Pick')] })).toBeUndefined()
+})
+
 it('grants Xenogourmand Cooking Lore instead of a blank Additional Lore', () => {
   const catalog = mapAonHits(hits.filter(hit => ['Xenogourmand', 'Additional Lore'].includes(String(hit._source?.name))), 'sf2e')
   const feat = catalog.find(entry => entry.name === 'Xenogourmand')!

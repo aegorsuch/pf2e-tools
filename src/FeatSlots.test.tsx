@@ -438,6 +438,17 @@ it('shows Come and Get Me activation beside the feat and requires Rage', () => {
   expect(render({ ...c, raging: false })).toMatch(/aria-label="Come and Get Me active \(feat\)" disabled=""/)
 })
 
+it('shows Telluric Power activation beside the selected feat', () => {
+  const feat: ContentEntry = { id: 'telluric-power', systems: ['pf2e'], kind: 'feat', source: 'official',
+    name: 'Telluric Power', level: 13, traits: ['Dwarf'], description: '', data: {}, effects: [], updatedAt: 0 }
+  const c: Character = { ...emptyRanger(), ancestry: 'Dwarf', level: 13,
+    feats: [{ name: feat.name, type: 'Ancestry Feat', level: 13, slot: 'ancestry:13:0' }] }
+  const render = (character: Character) => renderToStaticMarkup(<FeatSlots c={character} entries={[feat]} categories={['ancestry']} save={() => {}} />)
+  expect(render(c)).toContain('aria-label="Telluric Power active (feat)"')
+  expect(render({ ...c, activeFeatEffects: [feat.name] })).toMatch(/aria-label="Telluric Power active \(feat\)" checked=""/)
+  expect(render({ ...c, level: 12 })).not.toContain('Telluric Power active (feat)')
+})
+
 it('shows Poison Weapon activation beside the feat and respects remaining doses', () => {
   const feat: ContentEntry = { id: 'poison-weapon', systems: ['pf2e'], kind: 'feat', source: 'official',
     name: 'Poison Weapon', level: 4, traits: ['Rogue'], description: '', data: {}, effects: [], updatedAt: 0 }

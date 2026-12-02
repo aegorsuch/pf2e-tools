@@ -31,6 +31,22 @@ const base: Character = {
   feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
 
+it('adds Telluric Power circumstance damage only to active melee Strikes', () => {
+  const sword = content('weapon', 'Longsword', { weapon_category: 'Martial', weapon_type: 'Melee', damage: '1d8 slashing' })
+  const bow = content('weapon', 'Bow', { weapon_category: 'Martial', weapon_type: 'Ranged', damage: '1d8 piercing', range: 60 })
+  const weapon = (entry: ContentEntry): OwnedWeapon => ({ id: entry.name, name: entry.name, potency: 0, striking: 2, runes: [] })
+  const c: Character = { ...base, level: 13, feats: [{ name: 'Telluric Power', type: 'Ancestry Feat', level: 13 }] }
+  const active = { ...c, activeFeatEffects: ['Telluric Power'] }
+  const before = weaponAttack(c, [sword, bow], weapon(sword))
+  const after = weaponAttack(active, [sword, bow], weapon(sword))
+  expect(after.telluricDamage).toBe(3)
+  expect(after.damage).not.toBe(before.damage)
+  expect(weaponAttack(active, [sword, bow], weapon(bow)).telluricDamage).toBe(0)
+  expect(weaponAttack({ ...active, level: 12 }, [sword], weapon(sword)).telluricDamage).toBe(0)
+  expect(renderToStaticMarkup(<WeaponList c={{ ...active, weapons: [weapon(sword)] }} entries={[sword]} save={() => {}} />))
+    .toContain('Telluric Power')
+})
+
 it('applies Fleshwarp senses, movement, slime, and Dreadnought bulk at the acquired level', () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
   const names = ['Deepvision', 'Uncanny Awareness', 'Finned Ridges', 'Gripping Limbs',
@@ -513,6 +529,46 @@ it('hides Fist and Iron Fists only while Spark Fist is available', () => {
     expect(render({ ...c, level: 4 })).toContain('>Fists</button>')
     expect(render({ ...c, feats: [] })).toContain('>Fist</button>')
   }
+})
+
+it('combines Spark Fist with equipped melee gauntlets and scales fire with their damage dice', () => {
+  const previous = getSettings().sparkFistGauntlets
+  updateSettings({ sparkFistGauntlets: true })
+  const gauntlet = content('weapon', 'Bladed Gauntlet', {
+    weapon_category: 'Martial', weapon_type: 'Melee', damage: '1d6 slashing', hands: 1,
+  })
+  const sword = content('weapon', 'Longsword', {
+    weapon_category: 'Martial', weapon_type: 'Melee', damage: '1d8 slashing', hands: 1,
+  })
+  const c: Character = { ...base, className: undefined, level: 5,
+    feats: [{ name: 'Spark Fist', type: 'Ancestry Feat', level: 5 }] }
+  try {
+    for (const [striking, dice] of [[0, 2], [1, 2], [2, 3], [3, 4]] as const) {
+      const weapon: OwnedWeapon = { id: 'gauntlet', name: gauntlet.name, potency: 0, striking, runes: [] }
+      const character = { ...c, weapons: [weapon] }
+      expect(weaponAttack(character, [gauntlet], weapon).additionalDamage).toContainEqual({
+        source: 'Spark Fist', value: `${dice} fire`,
+        note: `Activate with one action, once per minute, until the end of your next turn. Each successful gauntlet Strike also deals ${dice} fire damage to you.`,
+      })
+      for (const displayOnly of [true, false]) {
+        const html = renderToStaticMarkup(<WeaponList c={character} entries={[gauntlet]} save={() => {}} displayOnly={displayOnly} />)
+        expect(html).toContain(`${dice} fire`)
+        expect(html).not.toContain('>Fist</button>')
+      }
+    }
+    const weapon: OwnedWeapon = { id: 'gauntlet', name: gauntlet.name, potency: 0, striking: 1, runes: [], stowed: true }
+    const stowed = { ...c, weapons: [weapon] }
+    expect(renderToStaticMarkup(<WeaponList c={stowed} entries={[gauntlet]} save={() => {}} />)).toContain('>Fist</button>')
+    expect(weaponAttack({ ...c, level: 4 }, [gauntlet], weapon).additionalDamage)
+      .not.toContainEqual(expect.objectContaining({ source: 'Spark Fist' }))
+    expect(weaponAttack(c, [sword], { ...weapon, name: sword.name }).additionalDamage)
+      .not.toContainEqual(expect.objectContaining({ source: 'Spark Fist' }))
+    updateSettings({ sparkFistGauntlets: false })
+    const equipped = { ...c, weapons: [{ ...weapon, stowed: false }] }
+    expect(weaponAttack(equipped, [gauntlet], equipped.weapons[0]).additionalDamage)
+      .not.toContainEqual(expect.objectContaining({ source: 'Spark Fist' }))
+    expect(renderToStaticMarkup(<WeaponList c={equipped} entries={[gauntlet]} save={() => {}} />)).toContain('>Fist</button>')
+  } finally { updateSettings({ sparkFistGauntlets: previous }) }
 })
 
 it('retains Iron Fists traits and Cairn Form dice for Spark Fist', () => {

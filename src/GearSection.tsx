@@ -54,7 +54,7 @@ import { augmentationBaseDailyUses, augmentationLimitSources, hasDermalPlating, 
 import { cloakingSkinUsageKey, itemSpells, itemSpellUses, itemSpellUsesChange, presenceIntensifierUsageKey } from './itemSpells'
 import { AUTOMATIC_JETPACK_ID, armorUpgradeSlots, automaticArmorUpgradeSlotsUsed, automaticSpecificArmorUpgrades, jetpackSpeed } from './builder'
 import { weaponGradeFamily } from './builder'
-import { isDuplicateVeskAttack, tailbladeInheritance } from './builder'
+import { isDuplicateVeskAttack, sparkFistAppliesToGauntlet, tailbladeInheritance } from './builder'
 export { armorUpgradeSlots } from './builder'
 
 const POTENCY = [0, 1, 2, 3]
@@ -1477,10 +1477,13 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
     } else saveWeapons(weapons.map((w) => (w.id === id ? { ...w, ...patch } : w)))
   }
   const sparkFist = weapons.some(weapon => weapon.name === SPARK_FIST.name)
+  const sparkGauntlet = sparkFist && weapons.some(weapon =>
+    weaponEquipped(c, entries, weapon) && sparkFistAppliesToGauntlet(c, weaponEntry(entries, weapon.name, weapon.id)))
   const crimsonClaw = weapons.some(weapon => /^Crimson Claw$/i.test(weapon.name))
   const replacedTails = new Set(weapons.flatMap(weapon => tailbladeInheritance(c, entries, weapon).replacedTailIds))
   const sorted = weapons.filter(weapon => !replacedTails.has(weapon.id)
     && (!sparkFist || ![FIST.name, IRON_FIST.name].includes(weapon.name))
+    && (!sparkGauntlet || weapon.name !== SPARK_FIST.name)
     && (!crimsonClaw || weapon.name !== FIST.name && !/^(?:vesk )?claws?$/i.test(weapon.name.trim()))
     && !(weapon.attachedTo && ['Bayonet', 'Reinforced Stock'].includes(weapon.name)
       && weapons.some(source => source.id === weapon.attachedTo && source.attachedWeapon === weapon.name))
@@ -1763,7 +1766,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             extras={[...summary.damageRunes, ...(summary.fulminatingShot ? [{ source: 'Fulminating Shot', value: summary.fulminatingShot }] : []),
               ...(untamedPersistent ? [{ source: 'Persistent damage', value: untamedPersistent }] : [])]} />{summary.attack.propulsiveShield && <SourceNote
             source="Propulsive Shield" note="+1 damage per weapon damage die while the solar shield is raised." />}{summary.attack.emblazon?.type === 'normal'
-              && <SourceNote source="Emblazon Armament" note="Includes a +1 status bonus to damage with your deity's favored weapon." />}{summary.strikeNote && <SourceNote
+              && <SourceNote source="Emblazon Armament" note="Includes a +1 status bonus to damage with your deity's favored weapon." />}{!!summary.attack.telluricDamage && <SourceNote
+            source="Telluric Power" note={`Includes +${summary.attack.telluricDamage} circumstance damage while you and your target stand on the same earth or stone surface. Circumstance bonuses do not stack.`} />}{summary.strikeNote && <SourceNote
             source={String(summary.attack.entry?.data.named_weapon_source ?? summary.attack.entry?.data.special_weapon_source)}
             note={summary.strikeNote} />}{summary.damageRunes.map((rune, runeIndex) => rune.note
               ? <SourceNote key={`${rune.source}:${runeIndex}`} source={rune.source} note={rune.note} inlineSource={rune.source === 'Gravity Weapon' || rune.source === 'Pharasma (Moderate Boon)'} /> : null)}</>}

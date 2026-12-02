@@ -4609,6 +4609,20 @@ export function movementSpeeds(c: Character, entries: ContentEntry[], options: M
     const feet = Number(/Option\(s\):\s*(\d+)\s*(?:feet|ft)/i.exec(source?.description ?? '')?.[1])
     if (feet > 0) movement.push(fixed('Burrow', feet, 'Burrowing Specialist'))
   }
+  if (c.systems.includes('sf2e') && activeFeatsNamed(c, 'Rapid Excavations').length) {
+    const qualifying = (entry?: ContentEntry) => !!entry && (/\b(?:pick|drill|laser)\b/i.test(entry.name)
+      || entry.traits.some(trait => /^razing$/i.test(trait)))
+    const consumes = (entry: ContentEntry) => !!entry.data.weapon_ammunition
+      || entry.traits.some(trait => /^powered$/i.test(trait))
+      || /\b(?:ammunition|charges?)\b/i.test(String(entry.data.usage ?? ''))
+    const tools = [
+      ...ownedWeapons(c, entries).filter(weapon => weaponEquipped(c, entries, weapon))
+        .map(weapon => weaponEntry(entries, weapon.name, weapon.id)).filter(qualifying),
+      ...c.equipment.filter(item => item.equipped && item.qty > (item.cheekQty ?? 0))
+        .map(item => byName(entries, 'item', item.name)).filter(qualifying),
+    ].filter((entry): entry is ContentEntry => !!entry)
+    if (tools.length) movement.push(fixed('Burrow', tools.some(consumes) ? 20 : 15, 'Rapid Excavations'))
+  }
   if (activeFeatsNamed(c, 'Tree Climber').length && ancestryFeatTraits(c).includes('elf')) {
     movement.push(getSettings().treeClimberLandSpeed ? atLandSpeed('Climb', 'Tree Climber') : fixed('Climb', 10, 'Tree Climber'))
   }
@@ -10939,6 +10953,11 @@ function isFistWeapon(entry: ContentEntry | undefined, weapon: OwnedWeapon) {
     || /\bbattlegloves?$/i.test(entry.name))
 }
 
+export function sparkFistAppliesToGauntlet(c: Character, entry?: ContentEntry) {
+  return getSettings().sparkFistGauntlets && !!activeFeatsNamed(c, 'Spark Fist').length
+    && !!entry && !isRanged(entry) && /\bgauntlets?\b/i.test(entry.name)
+}
+
 function inheritedGauntletTraits(c: Character, entries: ContentEntry[]): string[] {
   const activeCharacter = { ...c, feats: c.feats.filter(feat => featTakenLevel(feat) <= c.level) }
   const unarmed = [
@@ -11437,9 +11456,11 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   const warriorLegendDamage = !formAttack && isWarriorOfLegend(c) && isWarriorLegendWeapon(entry)
     ? conditionValue(c, 'doomed') : 0
   const emblazon = !formAttack ? emblazonWeaponBenefit(c, entries, w) : undefined
+  const telluricDamage = c.systems.includes('pf2e') && !ranged && isFeatEffectActive(c, 'Telluric Power')
+    && activeFeatsNamed(c, 'Telluric Power').length ? dice : 0
   const damageBonus = (formAttack && form ? (formAttack.data.form_damage_bonus === undefined ? form.damageBonus : num(formAttack.data.form_damage_bonus)) + (dragonFormAttack && !dragonDamage && !elementalDamage && !spiritDamage ? rageDamage : 0) : flat + Math.max(mechanicSpecialization, barbarianSpecialization, cairnSpecialization, starfinderSpecialization) + (dragonDamage || elementalDamage || spiritDamage ? 0 : rageDamage)
     + (w.id === 'mechanic:turret' && c.subclass === 'Turret' && mechanicMods?.pinpointShot ? abilityMod(c.abilities.int) : 0)
-  ) + (scionTransformation && !ranged ? 2 : 0) + warriorLegendDamage - damagePenalty + (propulsiveShield ? dice : 0)
+  ) + (scionTransformation && !ranged ? 2 : 0) + warriorLegendDamage - damagePenalty + (propulsiveShield ? dice : 0) + telluricDamage
   + (emblazon?.type === 'normal' ? 1 : 0)
   const livingSource = w.name === HAFT_STRIKER_WEAPON.name ? haftStrikerSource(c, entries) : w
   const jousting = !ranged && num(entry?.data.hands) === 1 && (
@@ -11487,7 +11508,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     ...(drakeSupport ? [{ source: 'Riding Drake Support Benefit',
       value: `${drakeSupport}d4 fire`, note: "Applies while riding the drake when the target is in its reach, until the start of your next turn." }] : []),
     ...(horseSupport ? [{ source: 'Horse Support Benefit',
-      value: `${dice * (horseJousting ? 3 : 2)} (conditional)`,
+      value: `${dice * (horseJousting ? 3 : 2) - telluricDamage} (conditional)`,
       note: `Only if the mounted horse moved at least 10 feet on the action before this melee Strike. ${horseJousting ? 'Includes the jousting bonus; ' : ''}Circumstance bonuses do not stack.` }] : []),
   ]
   const poisonWeaponDice = c.poisonWeaponActive && !formAttack && category !== 'Unarmed'
@@ -11535,6 +11556,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     ? upgrades.filter(upgrade => /^gluon(?:\s*\(|$)/i.test(upgrade.name)).sort((a, b) => b.level - a.level)[0] : undefined
   return {
     entry,
+    telluricDamage,
     emblazon,
     upgrades,
     pristineLivingWeapon,
@@ -11609,8 +11631,8 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
         note: 'Critical hit: 10 persistent fire damage. Striking and property runes have no effect.' }] : []),
       ...(w.id === SKYFIRE_WING.id ? [{ source: 'Skyfire Wings', value: `${2 * skyfireDice(c)} persistent electricity (critical hit)`,
         note: 'On a critical hit, the target takes persistent electricity damage.' }] : []),
-      ...(sparkFist ? [{ source: 'Spark Fist', value: `${dice} fire`,
-        note: `Activate with one action, once per minute, until the end of your next turn. Each successful fist Strike also deals ${dice} fire damage to you.` }] : []),
+      ...(sparkFist || !options.thrown && sparkFistAppliesToGauntlet(c, entry) ? [{ source: 'Spark Fist', value: `${dice} fire`,
+        note: `Activate with one action, once per minute, until the end of your next turn. Each successful ${sparkFist ? 'fist' : 'gauntlet'} Strike also deals ${dice} fire damage to you.` }] : []),
       ...((w.id === 'sf2e:solarian:solar-weapon' || w.id === 'sf2e:solarian:twin-weapon')
         && (c.solarianAttunement ?? 'Graviton') === 'Photon'
         ? [{ source: 'Photon-Attuned', value: `${Math.ceil(c.level / 2)} fire`,
