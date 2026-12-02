@@ -871,16 +871,36 @@ export function ArmorUpgrades({ entries, upgrades, limit, worn, activeJetpack, e
   </div>
 }
 
+const fundamentalRuneName = (name: string) => runeName(name).replace(/^\+(\d+) Weapon Potency$/, 'Weapon Potency (+$1)')
+const gearItemIndex = new WeakMap<ContentEntry[], {
+  names: Map<string, ContentEntry>; materials: Map<string, ContentEntry>; runes: Map<string, ContentEntry>
+}>()
+function gearItemEntries(entries: ContentEntry[]) {
+  let index = gearItemIndex.get(entries)
+  if (!index) {
+    index = { names: new Map(), materials: new Map(), runes: new Map() }
+    for (const entry of entries) {
+      if (entry.kind !== 'item' || entry.deleted) continue
+      if (!index.names.has(entry.name)) index.names.set(entry.name, entry)
+      if (entry.data.item_category === 'Materials' && !index.materials.has(entry.name)) index.materials.set(entry.name, entry)
+      const rune = fundamentalRuneName(entry.name)
+      if (!index.runes.has(rune)) index.runes.set(rune, entry)
+    }
+    gearItemIndex.set(entries, index)
+  }
+  return index
+}
+
 function Material({ name, entries, equipment, onRemove, source }: {
   name: string; entries: ContentEntry[]; equipment: 'Weapon' | 'Armor'; onRemove?: () => void; source?: string
 }) {
   const base = name.replace(/\s*\([^)]+\)$/, '').replace('Grisantian Hide', 'Grisantian Pelt')
     .replace(/^Cold Siccatite$/, 'Siccatite').replace(/^Dawnsilver$/, 'Silver')
   const grade = /\([^)]+\)$/.exec(name)?.[0]
-  const items = entries.filter((entry) => entry.kind === 'item' && !entry.deleted)
-  const entry = (grade ? items.find((entry) => entry.name === `${base} ${equipment} ${grade}`) : undefined)
-    ?? items.find((entry) => entry.name === `${base} ${equipment}`)
-    ?? items.find((entry) => entry.name === base && entry.data.item_category === 'Materials')
+  const items = gearItemEntries(entries)
+  const entry = (grade ? items.names.get(`${base} ${equipment} ${grade}`) : undefined)
+    ?? items.names.get(`${base} ${equipment}`)
+    ?? items.materials.get(base)
   return <GearTag name={name} entry={entry} onRemove={onRemove} source={source} kind="material" />
 }
 
@@ -950,14 +970,13 @@ function Runes({ runes, options, entries, limit, freeRunes = [], onChange, sourc
 
 function WeaponFundamentals({ potency, striking, entries }: { potency: number; striking: number; entries: ContentEntry[] }) {
   const runes = [
-    ...(potency ? [{ name: `+${potency} Potency`, names: [`Weapon Potency (+${potency})`, `+${potency} Weapon Potency`] }] : []),
-    ...(striking ? [{ name: runeName(STRIKING_LABEL[striking]), names: [STRIKING_LABEL[striking]] }] : []),
+    ...(potency ? [{ name: `+${potency} Potency`, lookup: `Weapon Potency (+${potency})` }] : []),
+    ...(striking ? [{ name: runeName(STRIKING_LABEL[striking]), lookup: STRIKING_LABEL[striking] }] : []),
   ]
   if (!runes.length) return null
   return <div className="gear-traits" role="group" aria-label="Fundamental runes">
     {runes.map(rune => <EntryDescription key={rune.name} name={rune.name} className="gear-trait"
-      entry={entries.find(entry => entry.kind === 'item' && !entry.deleted
-        && rune.names.some(name => runeName(entry.name) === runeName(name)))} />)}
+      entry={gearItemEntries(entries).runes.get(fundamentalRuneName(rune.lookup))} />)}
   </div>
 }
 

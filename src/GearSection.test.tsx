@@ -2954,6 +2954,57 @@ it('opens grade-specific weapon and armor material rules with the correct item l
   expect(armor).toContain('aria-label="Remove Grisantian Hide (High-Grade) material"')
 })
 
+it('keeps material precedence and ignores deleted or non-item duplicates across catalog replacements', () => {
+  const item = (name: string, description: string): ContentEntry =>
+    ({ ...shifting, id: description, name, description })
+  const grade = 'Grisantian Pelt Armor (High-Grade)'
+  const entries = [
+    { ...weapon, name: grade, description: 'Not an item.' },
+    { ...item(grade, 'Deleted grade.'), deleted: true },
+    item(grade, 'First active grade.'), item(grade, 'Duplicate grade.'),
+    item('Grisantian Pelt Armor', 'Ungraded armor.'),
+    { ...item('Grisantian Pelt', 'Material fallback.'), data: { item_category: 'Materials' } },
+    item('Grisantian Pelt', 'Not a material.'),
+  ]
+  const c: Character = { ...character([]), level: 19,
+    armors: [{ id: 'armor', name: 'Hide Armor', worn: true, material: 'Grisantian Hide (High-Grade)', potency: 0, resilient: 0, runes: [] }] }
+  const render = (catalog: ContentEntry[]) => renderToStaticMarkup(<ArmorList c={c} entries={catalog} save={() => {}} />)
+  expect(render(entries)).toContain('First active grade.')
+  for (const text of ['Not an item.', 'Deleted grade.', 'Duplicate grade.', 'Ungraded armor.', 'Material fallback.']) {
+    expect(render(entries)).not.toContain(text)
+  }
+  const ungraded = entries.filter(entry => entry.name !== grade)
+  expect(render(ungraded)).toContain('Ungraded armor.')
+  const fallback = ungraded.filter(entry => entry.name !== 'Grisantian Pelt Armor').reverse()
+  expect(render(fallback)).toContain('Material fallback.')
+  expect(render(fallback)).not.toContain('Not a material.')
+  expect(render(entries)).toContain('First active grade.')
+})
+
+it.each([
+  ['+2 Weapon Potency', 'Weapon Potency (+2)'],
+  ['Weapon Potency (+2)', '+2 Weapon Potency'],
+])('keeps the first active fundamental rune when %s precedes %s', (first, second) => {
+  const entries: ContentEntry[] = [
+    { ...weapon, name: first, description: 'Not a rune item.' },
+    { ...shifting, name: first, description: 'Deleted potency.', deleted: true },
+    { ...shifting, name: first, description: 'First potency.' },
+    { ...shifting, name: second, description: 'Later potency.' },
+    { ...shifting, name: 'Greater Striking', description: 'First striking.' },
+    { ...shifting, name: 'Striking (Greater)', description: 'Later striking.' },
+  ]
+  const c: Character = { ...character([]), level: 15, handwraps: { potency: 2, striking: 2, runes: [] } }
+  const render = (catalog: ContentEntry[]) => renderToStaticMarkup(<HandwrapsGear c={c} entries={catalog} save={() => {}} />)
+  const markup = render(entries)
+  expect(markup).toContain('First potency.')
+  expect(markup).toContain('First striking.')
+  for (const text of ['Not a rune item.', 'Deleted potency.', 'Later potency.', 'Later striking.']) expect(markup).not.toContain(text)
+  const updated = entries.map(entry => ({ ...entry, description: `Updated ${entry.description}` }))
+  expect(render(updated)).toContain('Updated First potency.')
+  expect(render(updated)).toContain('Updated First striking.')
+  expect(render(entries)).not.toContain('Updated First potency.')
+})
+
 it('preserves legacy deity weapons when editing other gear and leaves both copies removable', () => {
   const dormant: OwnedWeapon = { id: 'deity-weapon:longsword', name: 'Longsword', potency: 3, striking: 3, runes: ['Flaming'] }
   let c: Character = { ...character([]), deity: 'Iomedae', weapons: [...character([]).weapons!, dormant] }
