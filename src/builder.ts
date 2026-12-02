@@ -10140,7 +10140,11 @@ function weaponRuneRequirements(entries: ContentEntry[], rune: string) {
 
 export function weaponRuneApplies(entries: ContentEntry[], weapon: OwnedWeapon, rune: string) {
   const entry = weaponEntry(entries, weapon.name, weapon.id)
-  const details = entry && weaponRuneDetails(entries, entry)
+  return weaponRuneAppliesToEntry(entries, weapon, rune, entry, entry && weaponRuneDetails(entries, entry))
+}
+
+function weaponRuneAppliesToEntry(entries: ContentEntry[], weapon: OwnedWeapon, rune: string,
+  entry: ContentEntry | undefined, details: ReturnType<typeof weaponRuneDetails> | undefined) {
   const traits = details?.traits ?? []
   const damage = details?.damage ?? ''
   const { name, melee, ranged, thrown, damageTypes, parry, monk, clanDagger, forbidden, withoutDisrupting } =
@@ -10175,10 +10179,14 @@ export function eligibleWeaponRunes(entries: ContentEntry[], weapon: OwnedWeapon
       return entry ? [entry] : []
     }))
   }
-  return propertyRunes(entries, 'Weapon').filter((rune) =>
-    !weapon.runes.some((existing) => runeBaseName(existing) === runeBaseName(rune.name))
-    && (weaponRuneApplies(entries, weapon, rune.name)
-      || forms.some(form => weaponRuneApplies(entries, { ...weapon, name: form.name }, rune.name))))
+  const variants = [weapon, ...forms.map(form => ({ ...weapon, name: form.name }))].map(variant => {
+    const entry = weaponEntry(entries, variant.name, variant.id)
+    return { weapon: variant, entry, details: entry && weaponRuneDetails(entries, entry) }
+  })
+  const selectedFamilies = new Set(weapon.runes.map(runeBaseName))
+  return propertyRunes(entries, 'Weapon').filter(rune =>
+    (!selectedFamilies.size || !selectedFamilies.has(runeBaseName(rune.name)))
+    && variants.some(variant => weaponRuneAppliesToEntry(entries, variant.weapon, rune.name, variant.entry, variant.details)))
 }
 
 const handwrapRuneCache = new WeakMap<ContentEntry[], Map<string, ReturnType<typeof propertyRunes>>>()

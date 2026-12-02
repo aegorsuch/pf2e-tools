@@ -2582,6 +2582,27 @@ it('marks one eligible weapon innovation with scaled fundamentals and locked mat
     .not.toContain('aria-label="Weapon Innovation: Prototype"')
 })
 
+it('rechecks combination weapon rune options when installed runes change', () => {
+  const melee = content('weapon', 'Hammer Gun (Melee)', { url: 'same', weapon_category: 'Martial', damage: '1d10 slashing' }, 0, ['Combination'])
+  const ranged = content('weapon', 'Hammer Gun (Ranged)', { url: 'same', weapon_category: 'Martial',
+    weapon_type: 'Ranged', range: 60, damage: '1d6 piercing' }, 0, ['Combination'])
+  const rune = (name: string, usage: string) => content('item', name, { item_subcategory: 'Weapon Property Runes', usage })
+  const entries = [melee, ranged, rune('Vorpal', 'etched onto a slashing melee weapon'),
+    rune('Returning', 'etched onto a thrown weapon'), rune('Flaming', 'etched onto a weapon'),
+    rune('Greater Flaming', 'etched onto a weapon')]
+  const weapon: OwnedWeapon = { id: 'combo', name: ranged.name, potency: 3, striking: 0, runes: [] }
+  const options = () => eligibleWeaponRunes(entries, weapon).map(option => option.name)
+  expect(options()).toContain('Vorpal')
+  expect(options()).not.toContain('Returning')
+  weapon.runes.push('Throwing', 'Greater Flaming')
+  expect(options()).toContain('Returning')
+  expect(options()).not.toContain('Flaming')
+  expect(options()).not.toContain('Flaming (Greater)')
+  weapon.runes.length = 0
+  expect(options()).not.toContain('Returning')
+  expect(options()).toContain('Flaming (Greater)')
+})
+
 it('shows both combination forms with shared runes, modifications, and active form', () => {
   const previous = getSettings()
   updateSettings({ combinationWeaponScaling: false })
