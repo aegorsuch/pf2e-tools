@@ -91,6 +91,8 @@ export interface OwnedWeapon {
   briarSharpness?: number
   briarOakenResilienceActive?: boolean
   stoneraiserUsed?: boolean
+  warmingZephyrActive?: boolean
+  sarenraeScimitar?: boolean
   coldstarForm?: 'Paired' | 'Flame' | 'Frost' | 'Merged'
   azlantiBond?: 0 | 1 | 2
 }

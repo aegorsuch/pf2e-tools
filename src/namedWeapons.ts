@@ -6,7 +6,7 @@ export function briarSharpnessPoints(value: number | undefined) {
   return value !== undefined && Number.isSafeInteger(value) && value >= 0 ? Math.min(value, BRIAR_MAX_SHARPNESS) : 0
 }
 
-const basePattern = "(?:Composite )?(?:Shortbows?|Longbows?)|Dancer['\u2019]s Spear|Dwarven War ?Axe|Elven Curve Blade|Bastard Sword|Dueling Pistol|Fighting Fan|Light Hammer|Gun Sword|Longsword|Shortsword|Greatsword|Greataxe|Morningstar|Longspear|Guisarme|Glaive|Rapier|Spear|Club|Dart|Hatchet|Spiked Gauntlet|Javelin|Harpoon"
+const basePattern = "(?:Composite )?(?:Shortbows?|Longbows?)|Dancer['\u2019]s Spear|Dwarven War ?Axe|Elven Curve Blade|Bastard Sword|Dueling Pistol|Fighting Fan|Light Hammer|Gun Sword|Longsword|Shortsword|Greatsword|Greataxe|Morningstar|Longspear|Guisarme|Glaive|Rapier|Scimitar|Spear|Club|Dart|Hatchet|Spiked Gauntlet|Javelin|Harpoon"
 const weaponBase = new RegExp(`\\bBase Weapon\\s+(${basePattern})\\b`, 'i')
 const enchantment = new RegExp(`\\+([1-4])\\s+([^.!?\\n]{0,100}?)\\b(?:${basePattern})\\b`, 'i')
 const BASES: Record<string, string[]> = {
@@ -31,6 +31,7 @@ const BASES: Record<string, string[]> = {
   'Coldstar Pistols': ['Dueling Pistol', 'Clan Pistol'],
   'Debilitating Dart': ['Dart'],
   'Stoneraiser Javelin': ['Javelin'],
+  "South Wind's Scorch Song": ['Scimitar'],
   'Heat-seeking Harpoon': ['Harpoon'],
   "Freedom's Flame": ['Morningstar'],
   "Ghosthand's Comet": ["Ghosthand's Comet"],
@@ -65,6 +66,7 @@ const ACTIONS: Record<string, { name: string; actions: string }[]> = {
     { name: 'Save partner', actions: 'Reaction' }, { name: 'Strike Nyrissa', actions: 'Reaction' }],
   'Coldstar Pistols': [{ name: 'Switch form and Feint', actions: 'Single Action' }, { name: 'Twin shots', actions: 'Single Action' }],
   'Stoneraiser Javelin': [{ name: 'Raise Stalagmites', actions: 'Single Action' }],
+  "South Wind's Scorch Song": [{ name: 'Warming Zephyr', actions: 'Free Action' }],
 }
 
 const MATERIALS: Record<string, string> = {
@@ -258,6 +260,13 @@ export function makeNamedWeaponEntries(entries: ContentEntry[], runes: { name: s
 export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: OwnedWeapon, level?: number) {
   if (!entry?.data.named_weapon) return entry
   const source = entry.data.named_weapon_source
+  if (source === "South Wind's Scorch Song" && getSettings().scimitarScaling) {
+    const greater = (level ?? entry.level) >= 15
+      || weapon.runes.some(rune => /^(?:Greater Flaming|Flaming \(Greater\))$/i.test(rune))
+    const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
+    return { ...entry, data: { ...entry.data, named_weapon_runes: [...runes.filter(rune => runeBase(rune) !== 'Flaming'),
+      greater ? 'Flaming (Greater)' : 'Flaming'].join(';') } }
+  }
   if (typeof source === 'string' && SCALDING_RUNES[source]) {
     const at = level ?? entry.level
     const element = SCALDING_RUNES[source]

@@ -44,7 +44,14 @@ export async function ensureSupplementalContent() {
         const rename = bloodragerRenames.get(feat.name)
         return rename && (!feat.sourceId || feat.sourceId === rename.id) ? { ...feat, name: rename.name } : feat
       })
-      const updated = feats.some((feat, index) => feat !== mobile.feats[index]) ? { ...mobile, feats } : mobile
+      const weapons = mobile.weapons?.map(weapon => weapon.name === 'Finesse Scimitar'
+        ? { ...weapon, name: 'Scimitar' } : weapon)
+      const equipment = mobile.equipment.map(item => item.name === 'Finesse Scimitar'
+        ? { ...item, name: 'Scimitar' } : item)
+      const updated = feats.some((feat, index) => feat !== mobile.feats[index])
+        || weapons?.some((weapon, index) => weapon !== mobile.weapons?.[index])
+        || equipment.some((item, index) => item !== mobile.equipment[index])
+        ? { ...mobile, feats, weapons, equipment } : mobile
       if (updated !== character) await db.characters.put({ ...updated, updatedAt: Date.now() })
     }
     if (!await db.content.get(HAFT_STRIKER_WEAPON.id)) await db.content.add(HAFT_STRIKER_WEAPON)
@@ -80,7 +87,7 @@ export async function ensureSupplementalContent() {
         'homebrew:tethered-favored-weapon-vindicator', 'homebrew:tethered-favored-weapon-avenger',
         'homebrew:tethered-favored-weapon', 'homebrew:direwolf-bonded', 'homebrew:rider',
         'homebrew:sarkorian-direwolf', 'homebrew:snow-leopard', 'homebrew:ranger-twinned-defense-stance', 'homebrew:thunder-and-fang',
-        'homebrew:avenger-twin-parry', 'homebrew:avenger-twinned-defense-stance',
+        'homebrew:avenger-twin-parry', 'homebrew:avenger-twinned-defense-stance', 'homebrew:dervish-dance',
         'homebrew:ignition-divine', 'homebrew:tailwind-divine', 'homebrew:poison-dart',
         'homebrew:persistent-magic-hide', 'homebrew:mobile-hunter', 'homebrew:divine-warrior', 'homebrew:primal-warrior', 'homebrew:instinctive-support',
         'homebrew:ears-of-the-forest-druid', 'homebrew:ears-of-the-forest-ranger', 'homebrew:opening-stance-ranger',

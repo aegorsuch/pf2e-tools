@@ -5,7 +5,7 @@ import {
   activeFeatsNamed, alloyedAttackMaterial, animalStrengthSelection, animalStrengthSource, animalStrengthRuneSources, armorProficiencyRank, augmentationLimitUsed, augmentationExemption, augmentationLimit, baseItems, canInstallAugmentation, hasAnimalStrength, hasDailyAugmentationActivation, armorDisplayName, armorEntry, armorGauntlet, automaticHardlightGrade, automaticWeaponFundamentals, isSolarianCrystalWeapon, solarianCoreCrystals, blessedArmamentRune, blessedArmamentRuneOptions, isBlessedArmament, bulkLimits, canAttachWeapon, canBeLivingWeapon, canBeVerdantWeapon, canBeWeaponInnovation, combinationForms, combinationName, effectiveHandwraps, effectiveWeapon, equippedShield, hardpointWeaponEligible, totalHandCapacity, usesWeaponUpgrades, weaponCanUseTwoHands, weaponEquipped, weaponHeld, weaponHands, ownedShields, shieldChange, hasAutomaticWeaponFundamentals, haftStrikerSource, haftStrikerWeapons, handwrapRuneOptions, isBucklerShield, isGrantedDwarfClanWeapon, isWoodArmor, livingWeaponEnhancements, livingWeaponRunes, PLAYING_CARD_WEAPONS, proficiencyBonus, RANKS, SHIELD_RUNES, shieldAcBonus, shieldMaterial, shieldMaterialOptions, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldStats, type SectionProps,
 } from './builder'
 import { newId } from './db'
-import { hasPersonalUpgradeSlot, armorUpgradeEntries, armorUpgradeEntry, automaticArmorUpgradeUsesSlot, automaticAxeRunes, automaticAxeScaling, avengerScimitarRunes, blessedShieldBenefit, canEquipShield, canRaiseShield, championBlessings, clanPistolRunes, combinationWeaponRunes, compositeLongbowRunes, earthbreakerRunes, explosiveDogslicerRunes, energyShieldingVariantId, equippedHands, equippedOtherShield, forceFieldStats, hasInvestedTrait, investedArmor, investedHandwraps, isEnergyShieldingUpgrade, isFavoredWeapon, isKlarShield, myrmidonPhaseShield, orcKnuckleDaggerRunes, scaleOfIgroonWeaponRunes, shieldSpikesWoundingRunes, shieldAllowsAttachments, shieldAllowsUpgrades, shieldAttachmentOptions, shieldAttachmentSource, shieldBraceEligible, shieldEquipChange, weaponEntry } from './builder'
+import { hasPersonalUpgradeSlot, armorUpgradeEntries, armorUpgradeEntry, automaticArmorUpgradeUsesSlot, automaticAxeRunes, automaticAxeScaling, blessedShieldBenefit, canEquipShield, canRaiseShield, championBlessings, clanPistolRunes, combinationWeaponRunes, compositeLongbowRunes, earthbreakerRunes, explosiveDogslicerRunes, energyShieldingVariantId, equippedHands, equippedOtherShield, forceFieldStats, hasInvestedTrait, investedArmor, investedHandwraps, isEnergyShieldingUpgrade, isFavoredWeapon, isKlarShield, myrmidonPhaseShield, orcKnuckleDaggerRunes, scaleOfIgroonWeaponRunes, shieldSpikesWoundingRunes, shieldAllowsAttachments, shieldAllowsUpgrades, shieldAttachmentOptions, shieldAttachmentSource, shieldBraceEligible, shieldEquipChange, weaponEntry } from './builder'
 import { confirmRemoval } from './confirmRemoval'
 import { isAncestralEmbrace, isBastionNamedArmor, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isIncendiaryArmor, isLibraryRobes, isMountainArmor, isScaleOfIgroonShield, scaledNamedArmorDescription, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS } from './namedArmor'
 import { SourceNote } from './Info'
@@ -28,6 +28,7 @@ import { GearSystemFilter } from './GearSystemFilter'
 import { matchesGearSystem, type GearSystem } from './gearSystem'
 import { TotalBreakdown } from './TotalBreakdown'
 import { BRIAR_MAX_SHARPNESS, briarSharpnessPoints, namedWeaponAbilities, namedWeaponEnhancements, namedWeaponStrikeNote } from './namedWeapons'
+import { scimitarRunes } from './builder'
 import { crimsonClawUsesVersatileSlashing, installedHardlightUpgrades, isFeatEffectActive, raptorialEdgeImproved, solarianOrbitalCrystals } from './builder'
 import { getSettings } from './settings'
 import { ARMIGER_ARMOR_ID, automaticArmorFundamentals, automaticArmorPropertyRunes, BONY_PLATE_RUNE_FAMILIES, BONY_PLATES_ID, canWearWithAttachedArmor, INVENTOR_ARMOR_ID, INVENTOR_SUITS, isGrantedArmor } from './grantedArmor'
@@ -1636,7 +1637,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
         const earthbreakerGranted = earthbreakerRunes(c, w).map(rune =>
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
-        const avengerGranted = avengerScimitarRunes(c, w, entries).map(rune =>
+        const scimitarGranted = scimitarRunes(c, w).map(rune =>
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
         const axeGranted = automaticAxeRunes(c, w).map(rune =>
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
@@ -1644,7 +1645,9 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const combinationRunes = combinationWeaponRunes(c, w, entries).map(rune =>
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
         const longbowRunes = compositeLongbowRunes(c, w)
-        const grantedWeaponRunes = [...scaleRunes, ...spikesRunes, ...clanRunes, ...dogslicerRunes, ...earthbreakerGranted, ...avengerGranted, ...axeGranted, ...knuckleRunes, ...combinationRunes, ...longbowRunes]
+        const grantedWeaponRunes = [...scaleRunes, ...spikesRunes, ...clanRunes, ...dogslicerRunes, ...earthbreakerGranted,
+          ...scimitarGranted.filter(name => !namedWeaponEnhancements(a.entry)?.runes.some(rune => runeBaseName(rune) === runeBaseName(name))),
+          ...axeGranted, ...knuckleRunes, ...combinationRunes, ...longbowRunes]
         const sourceWeapon = w.attachedTo ? weapons.find(weapon => weapon.id === w.attachedTo) : undefined
         const attachmentSource = shieldSource ?? sourceWeapon
         const haft = w.name === HAFT_STRIKER_WEAPON.name ? haftStrikerSource(c, entries) : undefined
@@ -1727,7 +1730,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           ...clanRunes.map(name => ({ name, source: 'Granted by Clan Pistol' })),
           ...dogslicerRunes.map(name => ({ name, source: 'Granted by Explosive Dogslicer' })),
           ...earthbreakerGranted.map(name => ({ name, source: 'Granted by Earthbreaker' })),
-          ...avengerGranted.map(name => ({ name, source: 'Granted by Avenger of Sarenrae' })),
+          ...scimitarGranted.filter(name => !builtIn?.runes.some(rune => runeBaseName(rune) === runeBaseName(name)))
+            .map(name => ({ name, source: 'Granted by Scimitar' })),
           ...axeGranted.map(name => ({ name, source: `Granted by ${w.name}` })),
           ...knuckleRunes.map(name => ({ name, source: `Granted by ${w.name}` })),
           ...combinationRunes.map(name => ({ name, source: `Granted by ${w.name}` })),
@@ -2001,6 +2005,11 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               {namedSource === 'Briar' && ability.name === 'Oaken Resilience' && <label onClick={event => event.stopPropagation()}>
                 {' '}<input type="checkbox" aria-label="Briar Oaken Resilience active" checked={!!w.briarOakenResilienceActive}
                   onChange={event => update(w.id, { briarOakenResilienceActive: event.target.checked })} /> Active
+              </label>}
+              {namedSource === "South Wind's Scorch Song" && ability.name === 'Warming Zephyr' && <label onClick={event => event.stopPropagation()}>
+                {' '}<input type="checkbox" aria-label="Warming Zephyr active" checked={!!w.warmingZephyrActive}
+                  disabled={!w.warmingZephyrActive && !weaponHeld(c, entries, w)}
+                  onChange={event => update(w.id, { warmingZephyrActive: event.target.checked })} /> Active
               </label>}
             </summary>
             {ability.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}

@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Children, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { expect, it, onTestFinished, vi } from 'vitest'
-import { combinationForms, combinationName, effectiveWeapon, equippedHands, gearPickerEntries, isFavoredWeapon, isMagicItem, oakenResilience, resistances, savingThrowBreakdown, unconventionalWeaponChoice, weaponAttack, weaponEntry, weaponEquipped, weaponHands } from './builder'
+import { combinationForms, combinationName, effectiveWeapon, equippedHands, gearPickerEntries, isFavoredWeapon, isMagicItem, movementSpeeds, oakenResilience, resistances, savingThrowBreakdown, unconventionalWeaponChoice, weaponAttack, weaponEntry, weaponEquipped, weaponHands } from './builder'
 import { WeaponList } from './GearSection'
 import { mapAonHit, mapAonHits } from './aon'
 import pfSnapshot from '../public/data/aon-pf2e.json?raw'
@@ -54,6 +54,80 @@ const c: Character = {
   feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
 const owned = (name: string): OwnedWeapon => ({ id: 'bow', name, potency: 0, striking: 0, runes: [] })
+
+it("implements South Wind's Scorch Song with Warming Zephyr and striking-based fire damage", () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['equipment-5030', 'weapon-393', 'equipment-2838']
+    .includes(String(hit._id))), 'pf2e')
+  const name = "South Wind's Scorch Song"
+  const choices = gearPickerEntries(entries, 'weapon').filter(entry => entry.name === name)
+  expect(choices).toHaveLength(1)
+  expect(choices[0]).toMatchObject({ data: { named_weapon_base: 'Scimitar', named_weapon_rules_missing: false } })
+  expect(effectiveWeapon(c, entries, owned(name))).toMatchObject({ potency: 1, striking: 1, runes: ['Flaming'] })
+  const weapon = owned(name)
+  const active = { ...c, weapons: [{ ...weapon, warmingZephyrActive: true }] }
+  expect(movementSpeeds(active, entries, { includeStatus: true }).find(speed => speed.name === 'Land')).toMatchObject({ status: 10 })
+  expect(weaponAttack(c, entries, weapon).additionalDamage.some(damage => damage.source.includes('Scorch Song'))).toBe(false)
+  for (const [striking, bonus] of [[1, 2], [2, 3], [3, 4], [4, 4]]) {
+    expect(weaponAttack(active, entries, { ...weapon, striking }).additionalDamage).toContainEqual(
+      expect.objectContaining({ source: "South Wind's Scorch Song (status)", value: `${bonus} fire` }))
+  }
+  const markup = renderToStaticMarkup(<WeaponList c={active} entries={entries} save={() => {}} />)
+  expect(markup).toContain('Warming Zephyr')
+  expect(markup).toContain('aria-label="Warming Zephyr active"')
+  const dancer = { ...active, className: 'Cleric', deity: 'Sarenrae',
+    feats: [{ name: 'Dervish Dance', type: 'Class Feat', level: 1 }] }
+  expect(weaponAttack(dancer, entries, dancer.weapons[0]).traits).toContain('Finesse')
+  const stacked = { ...active, level: 8, spells: [{ name: 'Tailwind', rank: 2, cantrip: false },
+    { name: 'Embodiment of Battle', rank: 4, cantrip: false }], activeSpells: ['Tailwind', 'Embodiment of Battle'] }
+  expect(movementSpeeds(stacked, entries).find(speed => speed.name === 'Land')?.feet).toBe(35)
+  const damage = weaponAttack(stacked, entries, weapon).additionalDamage
+  expect(damage.filter(item => item.source.includes('Scorch Song') || item.source.includes('Embodiment of Battle')))
+    .toEqual([expect.objectContaining({ source: 'Embodiment of Battle (status)', value: '2' })])
+})
+
+it('grants Sarenrae clerics and Avengers a scimitar that becomes Scorch Song at level 10', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['equipment-5030', 'weapon-393', 'equipment-2838']
+    .includes(String(hit._id))), 'pf2e')
+  for (const [className, subclass] of [['Cleric', undefined], ['Rogue', 'Avenger']] as const) {
+    const character = { ...c, className, subclass, deity: 'Sarenrae' }
+    const first = ownedWeapons(character, entries).find(weapon => weapon.name === 'Scimitar')!
+    expect(first).toBeDefined()
+    const upgraded = ownedWeapons({ ...character, level: 10, weapons: [first] }, entries)
+      .find(weapon => weapon.id === first.id)!
+    expect(upgraded.name).toBe("South Wind's Scorch Song")
+    expect(effectiveWeapon({ ...character, level: 10, weapons: [first] }, entries, upgraded))
+      .toMatchObject({ potency: 2, striking: 1 })
+    const saved = { ...first, id: 'my-sword', runes: ['Serrating'], material: 'Silver' }
+    expect(ownedWeapons({ ...character, level: 10, weapons: [saved] }, entries).find(weapon => weapon.id === saved.id))
+      .toMatchObject({ ...saved, name: "South Wind's Scorch Song" })
+    const converted = ownedWeapons({ ...character, level: 10, weapons: [saved] }, entries)
+      .find(weapon => weapon.id === saved.id)!
+    expect(ownedWeapons({ ...character, level: 1, weapons: [converted] }, entries).find(weapon => weapon.id === saved.id))
+      .toMatchObject({ ...saved, name: 'Scimitar' })
+  }
+  expect(ownedWeapons({ ...c, className: 'Cleric', deity: 'Desna' }, entries)
+    .some(weapon => weapon.name === 'Scimitar')).toBe(false)
+})
+
+it('scales both scimitars and Scorch Song without duplicating Flaming', () => {
+  const previous = getSettings().scimitarScaling
+  onTestFinished(() => updateSettings({ scimitarScaling: previous }))
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['equipment-5030', 'weapon-393', 'equipment-2838']
+    .includes(String(hit._id))), 'pf2e')
+  for (const name of ['Scimitar', "South Wind's Scorch Song"]) {
+    const weapon = owned(name)
+    const enhanced = effectiveWeapon({ ...c, level: 18 }, entries, weapon)
+    expect(enhanced.material).toBe('Orichalcum')
+    expect(enhanced.runes).toEqual(expect.arrayContaining(['Flaming (Greater)', 'Ashen (Greater)', 'Grievous', 'Serrating']))
+    expect(enhanced.runes.filter(rune => /flaming/i.test(rune))).toHaveLength(1)
+  }
+  updateSettings({ scimitarScaling: false })
+  expect(effectiveWeapon({ ...c, level: 18 }, entries, owned('Scimitar')).runes).toEqual([])
+  expect(effectiveWeapon({ ...c, level: 18 }, entries, owned("South Wind's Scorch Song")).runes).toEqual(['Flaming'])
+})
 
 it('implements Stoneraiser Javelin and Heat-seeking Harpoon from their official entries', () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)

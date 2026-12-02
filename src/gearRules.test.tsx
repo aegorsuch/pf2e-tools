@@ -57,7 +57,10 @@ it('applies Dervish Dance only to a suitable held scimitar without an occupied o
   expect(attack({ ...c, feats: [] }).traits).not.toContain('Finesse')
   expect(attack({ ...c, feats: [{ ...c.feats[0], takenLevel: 2 }] }).ability).toBe('str')
   expect(attack({ ...c, deity: 'Desna' }).ability).toBe('str')
-  expect(attack({ ...c, className: 'Rogue', subclass: 'Avenger' }).ability).toBe('dex')
+  const avenger = { ...c, level: 2, className: 'Rogue', subclass: 'Avenger',
+    feats: [{ name: 'Dervish Dance (Avenger)', type: 'Archetype Feat', level: 2 }] }
+  expect(attack(avenger).ability).toBe('dex')
+  expect(attack({ ...avenger, level: 1 }).ability).toBe('str')
   expect(attack({ ...c, className: 'Rogue', subclass: 'Thief' }).ability).toBe('str')
   expect(attack({ ...c, weapons: [weapon, { id: 'dagger', name: 'Dagger', potency: 0, striking: 0, runes: [] }] }).ability).toBe('str')
   expect(attack({ ...c, weapons: [weapon, { id: 'dagger', name: 'Dagger', potency: 0, striking: 0, runes: [], stowed: true }] }).ability).toBe('dex')

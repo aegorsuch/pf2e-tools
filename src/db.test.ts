@@ -76,6 +76,32 @@ it('refreshes bundled Versatile Envoy metadata in existing installs', async () =
   }))
 })
 
+it('migrates only legacy Finesse Scimitars while preserving owned weapon fields', async () => {
+  const legacy = { id: 'legacy', name: 'Finesse Scimitar', potency: 2, striking: 1,
+    runes: ['Flaming'], material: 'Silver', handsHeld: 1 as const }
+  const other = { ...legacy, id: 'other', name: 'Scimitar' }
+  const character: Character = { id: 'scimitar', name: 'Test', systems: ['pf2e'], level: 1,
+    className: 'Cleric', abilities: { str: 10, dex: 14, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], weapons: [legacy, other], equipment: [{ name: 'Finesse Scimitar', qty: 2 }, { name: 'Scimitar', qty: 1 }],
+    lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  mocks.characters.toArray.mockResolvedValueOnce([character])
+  await ensureSupplementalContent()
+  expect(mocks.characters.put).toHaveBeenCalledWith(expect.objectContaining({
+    weapons: [{ ...legacy, name: 'Scimitar' }, other],
+    equipment: [{ name: 'Scimitar', qty: 2 }, { name: 'Scimitar', qty: 1 }],
+  }))
+})
+
+it.each([{ updatedAt: 1, deleted: false, refresh: true }, { updatedAt: 2, deleted: false, refresh: false },
+  { updatedAt: 1, deleted: true, refresh: false }])('refreshes only unedited Dervish Dance: %o', async state => {
+  const feat = homebrewCharacterOptions([]).find(entry => entry.id === 'homebrew:dervish-dance')!
+  mocks.content.get.mockImplementation(async (id: string) => id === feat.id
+    ? { ...feat, description: 'old', updatedAt: state.updatedAt, deleted: state.deleted } : undefined)
+  await ensureSupplementalContent()
+  if (state.refresh) expect(mocks.content.put).toHaveBeenCalledWith(feat)
+  else expect(mocks.content.put).not.toHaveBeenCalledWith(expect.objectContaining({ id: feat.id }))
+})
+
 it('preserves user-edited Versatile Envoy content', async () => {
   mocks.content.get.mockResolvedValueOnce(undefined)
   mocks.content.get.mockImplementation(async (id: string) =>

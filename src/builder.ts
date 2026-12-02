@@ -4158,7 +4158,7 @@ export function starfinderArmorPenalties(c: Character, entries: ContentEntry[]) 
   return { check, speed: heavyConstruction && meets ? 0 : Math.min(0, penalty + iron + enhancer + (meets ? mobility ? 10 : 5 : 0)) }
 }
 
-type MovementSpeedOptions = { includeUncannyDash?: boolean; includeUpliftingWinds?: boolean; ignorePenalties?: boolean }
+type MovementSpeedOptions = { includeUncannyDash?: boolean; includeUpliftingWinds?: boolean; ignorePenalties?: boolean; includeStatus?: boolean }
 
 export function speedBonuses(c: Character, entries: ContentEntry[] = [], options: MovementSpeedOptions = {}) {
   const terrain = favoredTerrainBenefits(c, entries)
@@ -4187,6 +4187,8 @@ export function speedBonuses(c: Character, entries: ContentEntry[] = [], options
     { source: 'Tailwind (status)', feet: isSpellActive(c, entries, 'Tailwind') ? 10 : 0 },
     { source: 'Triple Time (status)', feet: isSpellActive(c, entries, 'Triple Time') ? 10 : 0 },
     { source: 'River Carving Mountains (status)', feet: isSpellActive(c, entries, 'River Carving Mountains') ? 10 : 0 },
+    { source: 'Warming Zephyr (status)', feet: (c.weapons ?? []).some(weapon => weapon.warmingZephyrActive
+      && weaponEntry(entries, weapon.name, weapon.id)?.data.named_weapon_source === "South Wind's Scorch Song") ? 10 : 0 },
     { source: 'Quantum Field (status)', feet: witchwarperParadox(c)?.name === 'Precog' && c.witchwarper?.movingInQuantumField ? 5 : 0 },
     { source: 'On the Move (status)', feet: c.systems.includes('sf2e') && c.className === 'Operative' && c.level >= 11
       ? c.level >= 16 ? 10 : 5 : 0 },
@@ -4509,7 +4511,9 @@ export function movementSpeeds(c: Character, entries: ContentEntry[], options: M
     ? c.level >= 16 ? 10 : 5 : 0
   const tripleTime = isSpellActive(c, entries, 'Triple Time') ? 10 : 0
   const riverStatus = isSpellActive(c, entries, 'River Carving Mountains') ? 10 : 0
-  const fixedStatus = Math.max(dash ? 10 : 0, fieldSpeed, skeletonStatus, operativeStatus, tripleTime, riverStatus)
+  const zephyrStatus = (c.weapons ?? []).some(weapon => weapon.warmingZephyrActive
+    && weaponEntry(entries, weapon.name, weapon.id)?.data.named_weapon_source === "South Wind's Scorch Song") ? 10 : 0
+  const fixedStatus = Math.max(dash ? 10 : 0, fieldSpeed, skeletonStatus, operativeStatus, tripleTime, riverStatus, zephyrStatus)
   const fixed = (name: string, feet: number, source: string) => ({
     name, feet: Math.max(5, feet + fixedStatus + armorPenalty), status: fixedStatus,
     source: `${source}${fixedStatus && operativeStatus === fixedStatus ? `, On the Move (+${fixedStatus} status)`
@@ -4517,7 +4521,8 @@ export function movementSpeeds(c: Character, entries: ContentEntry[], options: M
       : fieldSpeed && fixedStatus === fieldSpeed ? ', Quantum Field (+5 status)'
       : skeletonStatus && fixedStatus === skeletonStatus ? ', Reinforced Skeleton (+5 status)'
       : tripleTime && fixedStatus === tripleTime ? ', Triple Time (+10 status)'
-      : riverStatus && fixedStatus === riverStatus ? ', River Carving Mountains (+10 status)' : ''}${armorPenalty ? `, armor (${armorPenalty})` : ''}`,
+      : riverStatus && fixedStatus === riverStatus ? ', River Carving Mountains (+10 status)'
+      : zephyrStatus && fixedStatus === zephyrStatus ? ', Warming Zephyr (+10 status)' : ''}${armorPenalty ? `, armor (${armorPenalty})` : ''}`,
   })
   const atLandSpeed = (name: string, source: string) => ({ name, feet: land, source, status: landStatus })
   const features = activeAnimalFeatures(c, entries)
@@ -4746,8 +4751,9 @@ export function movementSpeeds(c: Character, entries: ContentEntry[], options: M
       ? { ...climb, source: `${climb.source}, Cave Skitter` }
       : { ...fastest, name: 'Climb', source: 'Cave Skitter' })
   }
-  return [{ name: 'Land', feet: land, source: undefined }, ...[...merged.values()]
-    .sort((a, b) => a.name.localeCompare(b.name)).map(({ name, feet, source }) => ({ name, feet, source }))]
+  return [{ name: 'Land', feet: land, source: undefined, ...(options.includeStatus ? { status: landStatus } : {}) }, ...[...merged.values()]
+    .sort((a, b) => a.name.localeCompare(b.name)).map(({ name, feet, source, status }) =>
+      ({ name, feet, source, ...(options.includeStatus ? { status } : {}) }))]
     .map(movement => trailblazing ? { ...movement, feet: movement.feet + trailblazing,
       source: [movement.source, 'Trailblazing Stride (+10 circumstance)'].filter(Boolean).join(', ') } : movement)
 }
@@ -8897,9 +8903,20 @@ export const hasDeityWeaponGrant = (c: Character, entries: ContentEntry[] = []) 
     || rogueRackets(c, entries).includes('Avenger')
     || c.className === 'Ranger' && activeFeatsNamed(c, 'Vindicator Dedication').length > 0)
 
+const sarenraeScimitarEligible = (c: Character, entries: ContentEntry[]) =>
+  c.systems.includes('pf2e') && getSettings().sarenraeScimitar && c.deity === 'Sarenrae'
+  && (c.className === 'Cleric' || rogueRackets(c, entries).includes('Avenger'))
+
 export function deityWeapon(c: Character, entries: ContentEntry[]) {
   if (!hasDeityWeaponGrant(c, entries)) return undefined
   const carried = carriedWeapons(c, entries)
+  if (sarenraeScimitarEligible(c, entries)) {
+    const saved = carried.find(weapon => weapon.id === 'granted-weapon:sarenrae:scimitar' || weapon.sarenraeScimitar)
+      ?? carried.find(weapon => /^(?:Scimitar|South Wind's Scorch Song)$/i.test(weapon.name))
+    const name = c.level >= 10 ? "South Wind's Scorch Song" : 'Scimitar'
+    const entry = weaponEntry(entries, name) ?? weaponEntry(entries, 'Scimitar')
+    if (entry) return { entry, id: saved?.id ?? 'granted-weapon:sarenrae:scimitar' }
+  }
   const gauntlet = armorGauntlet(c, entries)
   const previous = carried.find((weapon) => weapon.id.startsWith('deity-weapon:') && isFavoredWeapon(c, entries, weapon.name))
   const entry = (previous ? weaponEntry(entries, previous.name) : undefined)
@@ -8961,6 +8978,19 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
       && (weapon.id !== solarianFlare.id || solarian || activeFeatsNamed(c, 'Solar Flare').length > 0))
     && !isDuplicateVeskAttack(c, entries, weapon) && !heritageAttacks.some(entry => entry.id === weapon.id)
     && !graftAttacks.some(entry => entry.id === weapon.id))]
+  if (sarenraeScimitarEligible(c, entries)) {
+    const index = weapons.findIndex(weapon => weapon.id === 'granted-weapon:sarenrae:scimitar' || weapon.sarenraeScimitar)
+    const selected = index >= 0 ? index : weapons.findIndex(weapon => /^(?:Scimitar|South Wind's Scorch Song)$/i.test(weapon.name))
+    const target = c.level >= 10 && weaponEntry(entries, "South Wind's Scorch Song")
+      ? "South Wind's Scorch Song" : 'Scimitar'
+    if (selected >= 0) {
+      if (weapons[selected].name === 'Scimitar' || weapons[selected].id === 'granted-weapon:sarenrae:scimitar'
+        || weapons[selected].sarenraeScimitar)
+        weapons[selected] = { ...weapons[selected], name: target, sarenraeScimitar: true }
+    } else if (weaponEntry(entries, target)) {
+      weapons.push({ id: 'granted-weapon:sarenrae:scimitar', name: target, potency: 0, striking: 0, runes: [], stowed: true })
+    }
+  }
   for (const entry of activeGraftAttacks) {
     weapons.push({ id: entry.id, name: entry.name, potency: 0, striking: 0, runes: [] })
   }
@@ -9583,22 +9613,16 @@ export function activeUntamedShiftEffects(c: Character, entries: ContentEntry[])
 
 export const isAutomaticUnarmed = (name: string) => [FIST.name, IRON_FIST.name, CAIRN_FIST.name, SPARK_FIST.name, ORC_TUSKS.name, ANIMAL_FEATURE_CLAWS.name, ANIMAL_FEATURE_JAWS.name, UNTAMED_CLAWS.name, UNTAMED_JAWS.name].includes(name)
   || bestialWeapons.some(entry => entry.name === name) || [...graftAttacks, ...ysokiJaws, shirrenJaws, goblinJaws, mutantBioshock, ijtikriBodySlam, naniteAttack, ...veskAttacks, ...pahtraAttacks.filter(entry => entry.id !== 'sf2e:pahtra:claw'), ...witchAttacks, ...nephilimAttacks, venomousVeskJaws].some(entry => entry.name === name)
-export const FINESSE_SCIMITAR = { id: 'finesse-scimitar', name: 'Finesse Scimitar', base: 'Dogslicer', counts: 'Scimitar' } as const
 export function dervishDanceApplies(c: Character, entries: ContentEntry[], weapon: OwnedWeapon, entry?: ContentEntry) {
-  const base = weapon.name === FINESSE_SCIMITAR.name ? FINESSE_SCIMITAR.counts : entry && namedWeaponBaseName(entry)
+  const base = entry && namedWeaponBaseName(entry)
   const size = activeBattleForm(c, entries)?.size ?? giantStatureSize(c, entries) ?? characterSize(c, entries)
   return c.systems.includes('pf2e') && c.deity === 'Sarenrae'
-    && (c.className === 'Cleric' || rogueRackets(c, entries).includes('Avenger'))
-    && activeFeatsNamed(c, 'Dervish Dance').length > 0 && /^scimitar$/i.test(base ?? '')
+    && (c.className === 'Cleric' || c.level >= 2 && rogueRackets(c, entries).includes('Avenger'))
+    && (activeFeatsNamed(c, 'Dervish Dance').length > 0 || activeFeatsNamed(c, 'Dervish Dance (Avenger)').length > 0)
+    && /^scimitar$/i.test(base ?? '')
     && (!weapon.size || weapon.size.toLowerCase() === String(size).toLowerCase())
     && weaponHands(entries, weapon, c) === 1 && weaponHeld(c, entries, weapon)
     && !equippedShield(c) && equippedHands(c, entries) < totalHandCapacity(c)
-}
-function finesseScimitarEntry(entries: ContentEntry[]): ContentEntry | undefined {
-  const base = byName(entries, 'weapon', FINESSE_SCIMITAR.base)
-  return base ? { ...base, id: FINESSE_SCIMITAR.id, name: FINESSE_SCIMITAR.name,
-    traits: base.traits.filter(trait => !/^(uncommon|goblin)$/i.test(trait.trim())), data: { ...base.data, rarity: 'Common' },
-    description: 'A lighter, finesse version of the scimitar available to Avengers in Sarenrae\'s service. It uses the dogslicer\'s statistics (d6 slashing, agile, backstabber, finesse, 1 Bulk) and counts as a scimitar for Sarenrae\'s favored weapon and for all other purposes.' } : undefined
 }
 export const PLAYING_CARD_WEAPONS = [
   { id: 'playing-card:dagger', name: 'Dagger (Playing Card)', base: 'Dagger' },
@@ -9630,6 +9654,7 @@ export function shieldAttachmentSource(c: Character, weapon: OwnedWeapon) {
   })
 }
 export const isLockedWeapon = (c: Character, name: string, entries: ContentEntry[] = [], id?: string) => id === 'sf2e:pahtra:claw' || isAutomaticUnarmed(name)
+  || id === 'granted-weapon:sarenrae:scimitar' && sarenraeScimitarEligible(c, entries)
   || BATTLE_FORM_WEAPONS.some(entry => entry.name === name)
   || PLAYING_CARD_WEAPONS.some(card => card.name === name && activeFeatsNamed(c, "Fane's Fourberie").length > 0)
   || name === HAFT_STRIKER_WEAPON.name && !!haftStrikerSource(c, entries)
@@ -9727,7 +9752,6 @@ function resolveWeaponEntry(entries: ContentEntry[], name: string, id?: string) 
       && entry.systems.includes(system))
     return variant ? { ...variant, name } : undefined
   }
-  if (name === FINESSE_SCIMITAR.name) return finesseScimitarEntry(entries)
   const card = PLAYING_CARD_WEAPONS.find(option => option.name === name)
   const base = card && byName(entries, 'weapon', card.base)
   if (card && base) return { ...base, id: card.id, name: card.name }
@@ -10249,7 +10273,7 @@ export function isFavoredWeapon(c: Character, entries: ContentEntry[], name: str
   const favored = deityFavoredWeapons(c, entries).map(weapon => weapon.toLowerCase())
   if (!favored.length) return false
   const entry = weaponEntry(entries, name)
-  const base = entry?.data.named_weapon ? namedWeaponBaseName(entry) : name === FINESSE_SCIMITAR.name ? FINESSE_SCIMITAR.counts : name
+  const base = entry?.data.named_weapon ? namedWeaponBaseName(entry) : name
   return favored.includes(base.replace(/ \(Animal Feature\)$/, '')
     .replace(/^(Shobhad Longrifle) \((?:Pathfinder|Starfinder)\)$/, '$1').toLowerCase())
 }
@@ -10822,23 +10846,6 @@ export function combinationWeaponRunes(c: Character, weapon: OwnedWeapon, entrie
   ].slice(0, maxPropertyRunes(potency, material, runeCapacity))
 }
 
-export function avengerScimitarScaling(c: Character, weapon: OwnedWeapon, entries: ContentEntry[]) {
-  return c.systems.includes('pf2e') && weapon.name === FINESSE_SCIMITAR.name && c.deity === 'Sarenrae'
-    && rogueRackets(c, entries).includes('Avenger')
-}
-
-export function avengerScimitarRunes(c: Character, weapon: OwnedWeapon, entries: ContentEntry[]) {
-  if (!avengerScimitarScaling(c, weapon, entries)) return []
-  const potency = Math.max(weapon.potency, automaticWeaponFundamentals(c.level).potency)
-  const material = c.level >= 18 ? 'Orichalcum' : weapon.material
-  return [
-    ...(c.level >= 8 ? [c.level >= 15 ? 'Flaming (Greater)' : 'Flaming'] : []),
-    ...(c.level >= 8 ? [c.level >= 15 ? 'Astral (Greater)' : 'Astral'] : []),
-    ...(c.level >= 9 ? [c.level >= 16 ? 'Ashen (Greater)' : 'Ashen'] : []),
-    ...(c.level >= 11 ? ['Holy'] : []),
-  ].slice(0, maxPropertyRunes(potency, material))
-}
-
 export function earthbreakerRunes(c: Character, weapon: OwnedWeapon) {
   if (!c.systems.includes('pf2e') || !getSettings().earthbreakerScaling || !/^earthbreaker$/i.test(weapon.name)) return []
   const potency = Math.max(weapon.potency, automaticWeaponFundamentals(c.level).potency)
@@ -10849,6 +10856,16 @@ export function earthbreakerRunes(c: Character, weapon: OwnedWeapon) {
     ...(c.level >= 10 ? [c.level >= 17 ? 'Impactful (Greater)' : 'Impactful'] : []),
     ...(c.level >= 13 ? ['Shockwave'] : []),
   ].slice(0, maxPropertyRunes(potency, material))
+}
+
+export function scimitarRunes(c: Character, weapon: OwnedWeapon) {
+  if (!c.systems.includes('pf2e') || !getSettings().scimitarScaling
+    || !/^(?:Scimitar|South Wind's Scorch Song)$/i.test(weapon.name)) return []
+  const potency = Math.max(weapon.potency, automaticWeaponFundamentals(c.level).potency)
+  const material = c.level >= 18 ? 'Orichalcum' : weapon.material
+  return [...(c.level >= 8 ? [c.level >= 15 ? 'Flaming (Greater)' : 'Flaming'] : []),
+    ...(c.level >= 9 ? [c.level >= 16 ? 'Ashen (Greater)' : 'Ashen', 'Grievous'] : []),
+    ...(c.level >= 10 ? ['Serrating'] : [])].slice(0, maxPropertyRunes(potency, material))
 }
 
 export function compositeLongbowRunes(c: Character, weapon: OwnedWeapon) {
@@ -11033,17 +11050,18 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
       runeBaseName(existing) === runeBaseName(rune) && /\(Greater\)$/i.test(runeName(existing))) ?? rune)
     weapon = { ...weapon, material: c.level >= 18 ? 'Orichalcum' : weapon.material, runes: [...scaled, ...saved] }
   }
-  if (avengerScimitarScaling(c, weapon, entries)) {
-    const granted = avengerScimitarRunes(c, weapon, entries)
-    const saved = weapon.runes.filter(rune => !granted.some(item => runeBaseName(item) === runeBaseName(rune)))
-    const scaled = granted.map(rune => weapon.runes.find(existing =>
-      runeBaseName(existing) === runeBaseName(rune) && /\(Greater\)$/i.test(runeName(existing))) ?? rune)
-    weapon = { ...weapon, material: c.level >= 18 ? 'Orichalcum' : weapon.material, runes: [...scaled, ...saved] }
-  }
   if (automaticAxeScaling(c, weapon)) {
     const granted = automaticAxeRunes(c, weapon)
     const saved = weapon.runes.filter(rune => !granted.some(item => runeBaseName(item) === runeBaseName(rune)))
     weapon = { ...weapon, material: c.level >= 18 ? 'Orichalcum' : weapon.material, runes: [...granted, ...saved] }
+  }
+  if (c.systems.includes('pf2e') && getSettings().scimitarScaling
+    && /^(?:Scimitar|South Wind's Scorch Song)$/i.test(weapon.name)) {
+    const granted = scimitarRunes(c, weapon)
+    const saved = weapon.runes.filter(rune => !granted.some(item => runeBaseName(item) === runeBaseName(rune)))
+    const scaled = granted.map(rune => weapon.runes.find(existing =>
+      runeBaseName(existing) === runeBaseName(rune) && /\(Greater\)$/i.test(runeName(existing))) ?? rune)
+    weapon = { ...weapon, material: c.level >= 18 ? 'Orichalcum' : weapon.material, runes: [...scaled, ...saved] }
   }
   const spikesRunes = shieldSpikesWoundingRunes(c, weapon)
   if (spikesRunes.length) {
@@ -11805,6 +11823,10 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   const untamedBonus = form?.source === 'Untamed Form' && ownUnarmed > form.attack ? 2 : 0
   const innerBonus = innerUpheaval ? formAttack && untamedBonus && ownUnarmed + untamedBonus > form!.attack + divineAttackBonus ? 0 : 1 : 0
   const battleBonus = embodimentOfBattleBonus(c, entries)
+  const scorchBonus = !formAttack && entry?.data.named_weapon_source === "South Wind's Scorch Song"
+    && movementSpeeds({ ...c, mountedCompanionId: undefined }, entries, { includeStatus: true })
+      .some(movement => 'status' in movement && typeof movement.status === 'number' && movement.status > 0)
+    ? Math.min(4, 1 + w.striking) : 0
   const battleExtra = Math.max(0, battleBonus - innerBonus)
   const mutateExtra = mutated === 'attack' ? Math.max(0, 1 - Math.max(innerBonus, battleBonus, divineAttackBonus)) : 0
   const attack: number = (formAttack && form ? Math.max(form.attack + divineAttackBonus, ownUnarmed + untamedBonus) + desperateWrath - formAttackPenalty : ownAttack) + innerBonus + battleExtra + mutateExtra
@@ -11831,7 +11853,9 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
           note: 'On a critical hit, deal 1 persistent bleed damage per weapon damage die.' }] : []),
       ...(c.systems.includes('pf2e') && isFeatEffectActive(c, 'Torch Goblin') && !ranged && dice > 0
         ? [{ source: 'Torch Goblin', value: `${dice} fire`, note: '' }] : []),
-      ...(battleBonus ? [{ source: 'Embodiment of Battle (status)', value: `${battleBonus}`, note: '' }] : []),
+      ...(battleBonus && battleBonus >= scorchBonus ? [{ source: 'Embodiment of Battle (status)', value: `${battleBonus}`, note: '' }] : []),
+      ...(scorchBonus > battleBonus ? [{ source: "South Wind's Scorch Song (status)", value: `${scorchBonus} fire`,
+        note: 'Applies when the Strike deals fire damage.' }] : []),
       ...(innerUpheaval ? [{ source: 'Inner Upheaval',
         value: `${1 + Math.floor((Math.ceil(c.level / 2) - 1) / 4)}d6 ${innerDamageType}`,
         note: 'Applies only to the unarmed Strike or Flurry of Blows made as part of casting Inner Upheaval.' }] : []),
@@ -12584,7 +12608,7 @@ export function gearPickerEntries(entries: ContentEntry[], kind: 'weapon' | 'arm
     ...(kind === 'armor' ? namedArmorEntries(entries) : kind === 'shield'
       ? ['Scale of Igroon', SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR].map(name => makeNamedShieldEntry(entries, name))
         .filter((entry): entry is ContentEntry => !!entry) : []),
-    ...(kind === 'weapon' ? [...hammerMultipistolEntries(entries), ...[finesseScimitarEntry(entries)].filter((entry): entry is ContentEntry => !!entry),
+    ...(kind === 'weapon' ? [...hammerMultipistolEntries(entries),
       ...namedWeaponEntries(entries).filter(entry => !entry.data.named_weapon_resolver_only)] : [])])
   return pool.map(entry => kind === 'weapon' && entry.name === 'Shobhad Longrifle' && entry.source === 'official'
     ? { ...entry, name: `Shobhad Longrifle (${entry.systems.includes('sf2e') ? 'Starfinder' : 'Pathfinder'})` } : entry).filter(entry => {

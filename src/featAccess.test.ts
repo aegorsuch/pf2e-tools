@@ -482,7 +482,7 @@ it('preserves ancestry text substitutions in mixed and unrelated text', async ()
     { name: 'Adopted Ancestry', type: 'Ancestry Feat', level: 1, choice: 'Dwarf' },
     { name: 'Adopted Ancestry', type: 'Ancestry Feat', level: 1, choice: 'Orc' },
   ] }
-  expect(adoptedAncestryText(adopted, 'Dwarven Honor, Orc Ferocity, TUSKS, and a Finesse Scimitar'))
+  expect(adoptedAncestryText(adopted, 'Dwarven Honor, Orc Ferocity, TUSKS, and a Scimitar'))
     .toBe('Honor, Ferocity, TEETH, and a Scimitar')
   expect(adoptedAncestryText(adopted, 'Dwarven Lore and Orc weapons')).toBe('Dwarven Lore and Orc weapons')
   expect(adoptedAncestryText({ ...adopted, ancestry: 'Orc' }, 'Orc Ferocity and Tusks')).toBe('Orc Ferocity and Tusks')

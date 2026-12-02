@@ -86,7 +86,6 @@ function adoptedAncestry(c: Character, pattern: RegExp) {
 }
 
 export function adoptedAncestryText(c: Character, text: string) {
-  text = text.replace(/\bFinesse Scimitar\b/g, 'Scimitar')
   if (/\bDwarven (Doughtiness|Reinforcement|Honor|Gravity Hammer|Zero-G Familiarity)\b/.test(text)
     && adoptedAncestry(c, /^dwarf$/i)) text = text.replace(/\bDwarven (Doughtiness|Reinforcement|Honor|Gravity Hammer|Zero-G Familiarity)\b/g, '$1')
   if (!/\bOrc (Ferocity|Superstition|Warmask)\b/.test(text) && !/\btusks?\b/i.test(text)) return text
