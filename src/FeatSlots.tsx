@@ -460,14 +460,24 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
   const checks = selectedChecks(c, entries)
   const deferSelectedChecks = !!onSearch && c.feats.length >= 80
   const allSlots = plannedFeatSlots ?? plannedSlots(c, entries)
+  const allSlotsByKey = new Map<string, PlannedSlot>()
+  for (const slot of allSlots) if (!allSlotsByKey.has(slot.key)) allSlotsByKey.set(slot.key, slot)
+  const featBySlot = new Map<string | undefined, Character['feats'][number]>()
+  const featIndexBySlot = new Map<string | undefined, number>()
+  c.feats.forEach((feat, index) => {
+    if (!featBySlot.has(feat.slot)) {
+      featBySlot.set(feat.slot, feat)
+      featIndexBySlot.set(feat.slot, index)
+    }
+  })
   const featsByName = featByName(entries)
   const { background, backgroundFeats, grants, automaticFeats, memories, grantedType } = featSectionGrants(c, entries, categories, allSlots)
   const slots = [...allSlots, ...(categories?.includes('archetype') ? classArchetypeSlotViews(c, entries, allSlots) : [])]
     .filter((slot) => !categories || categories.includes(slot.displayCategory ?? slot.category))
     .sort((a, b) => {
       if (a.level !== b.level) return a.level - b.level
-      const aFeat = c.feats.find((feat) => feat.slot === a.key)
-      const bFeat = c.feats.find((feat) => feat.slot === b.key)
+      const aFeat = featBySlot.get(a.key)
+      const bFeat = featBySlot.get(b.key)
       if (!aFeat || !bFeat) return Number(!aFeat) - Number(!bFeat)
       return compareFeatSelections(aFeat, bFeat)
     })
@@ -491,8 +501,8 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
   const aboveLevel = c.feats.filter((f) => {
     if (!f.slot) return false
     const category = f.slot.split(':')[0] as FeatSlotCategory
-    return (!categories || categories.includes(allSlots.find(slot => slot.key === f.slot)?.displayCategory ?? category))
-      && !allSlots.some((slot) => slot.key === f.slot)
+    return (!categories || categories.includes(allSlotsByKey.get(f.slot)?.displayCategory ?? category))
+      && !allSlotsByKey.has(f.slot)
   })
   const classNames = classNamesFor(entries)
   const displayName = (name: string) => adoptedAncestryText(c, featDisplayName(featsByName.get(name), name === 'Living Weapon Joust' ? 'Living Weapon Jousting' : name))
@@ -736,8 +746,12 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
     else remove()
   }
 
-  const featBySlot = new Map<string | undefined, Character['feats'][number]>()
-  for (const feat of c.feats) if (!featBySlot.has(feat.slot)) featBySlot.set(feat.slot, feat)
+  const slotCounts = new Map<string, number>()
+  for (const slot of slots) {
+    const key = `${slot.category}:${slot.level}`
+    slotCounts.set(key, (slotCounts.get(key) ?? 0) + 1)
+  }
+  const ancestryTraitsByLevel = new Map<number, string[]>()
   const multi = new Set(slots.map((slot) => slot.category)).size > 1
   const grantedCount = backgroundFeats.length + automaticFeats.length + memories.length
   const rows = [
@@ -839,8 +853,8 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
           }
           const { slot: s } = row
           const houseDedication = homebrewDedication(s.key)
-          const current = c.feats.find((f) => f.slot === s.key)?.name ?? (c.skippedFeatSlots?.includes(s.key) ? 'N/A' : '')
-          const featIndex = c.feats.findIndex((f) => f.slot === s.key)
+          const current = featBySlot.get(s.key)?.name ?? (c.skippedFeatSlots?.includes(s.key) ? 'N/A' : '')
+          const featIndex = featIndexBySlot.get(s.key) ?? -1
           const selection = c.feats[featIndex]
           const selectedChoices = selection ? featChoiceOptions(selection.name, c, entries, s.key, featIndex, s.category) : undefined
           const selectedChoice = selection && (['Loaner Spell', 'Ubiquitous Gadgets', 'Wayfinder Resonance Tinkerer'].includes(selection.name) && c.systems.includes('pf2e')
@@ -867,8 +881,12 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
           const fixedOrSelectedLabel = selection && (fixedLabel(selection.name, selection.sourceId) ?? selectedLabel)
           const selectedName = selection
             ? `${displayName(selection.name)}${fixedOrSelectedLabel ? ` (${fixedOrSelectedLabel})` : ''}` : current
+          const ancestryLevel = Math.min(c.level, s.level)
+          if (selection && s.category === 'ancestry' && !ancestryTraitsByLevel.has(ancestryLevel))
+            ancestryTraitsByLevel.set(ancestryLevel, ancestryFeatTraits({ ...c, level: ancestryLevel }))
           const sources = selection ? featPrerequisiteSources(entries, {
-            ...c, name: current, category: s.category, ancestryTraits: ancestryFeatTraits({ ...c, level: Math.min(c.level, s.level) }),
+            name: current, entryIds: c.entryIds, className: c.className, ancestry: c.ancestry, heritage: c.heritage,
+            category: s.category, ancestryTraits: ancestryTraitsByLevel.get(ancestryLevel),
           }) : []
           const currentEntry = sources.find(source => source.id === selection?.sourceId) ?? sources[0] ?? featByName(entries).get(current)
           const arcanaChoiceEntry = selection && !!CLASS_FEAT_GRANTS[selection.name]
@@ -1013,7 +1031,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
             : grantSource ? `Empty (${grantSource})`
             : s.redundantFeat || s.grantedAncestry && !['Social Chameleon', 'Cultural Adaptability'].includes(s.grantedBy ?? '') ? `Empty (${s.grantedBy})`
               : s.grantedFeat === 'Canny Acumen' ? '- empty -' : s.grantedFeat || '- empty -'
-          const lastSlot = slots.filter((slot) => slot.category === s.category && slot.level === s.level).length === 1
+          const lastSlot = slotCounts.get(`${s.category}:${s.level}`) === 1
           const classDedication = s.key === 'class:2:0' && !!s.grantedFeat
           const resetBloodragerChoice = classDedication && selection?.name === 'Bloodrager Dedication' && !!selection.choice
           const locked = !!houseDedication || classDedication

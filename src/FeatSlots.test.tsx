@@ -89,6 +89,25 @@ it('shows Fleshwarp action controls only for selected attacks and acquired feats
   expect(render({ ...c, level: 4 })).not.toContain('aria-label="Mutate Weapon Claws"')
 })
 
+it('resolves ancestry feat sources using the ancestry choices available at each slot level', () => {
+  const shared: ContentEntry = { id: 'dwarf-shared', systems: ['pf2e'], kind: 'feat', source: 'official',
+    name: 'Shared Test Feat', level: 1, traits: ['Dwarf'], description: 'Dwarf source text.',
+    data: {}, effects: [], updatedAt: 0 }
+  const elf = { ...shared, id: 'elf-shared', traits: ['Elf'], description: 'Elf source text.' }
+  const c: Character = { ...emptyRanger(), ancestry: 'Human', level: 9, feats: [
+    { name: 'Adopted Ancestry', type: 'General Feat', level: 1, takenLevel: 5, choice: 'Elf' },
+    { name: 'Adopted Ancestry', type: 'General Feat', level: 1, takenLevel: 9, choice: 'Dwarf' },
+    { name: shared.name, type: 'Ancestry Feat', level: 1, slot: 'ancestry:5:0' },
+    { name: shared.name, type: 'Ancestry Feat', level: 1, slot: 'ancestry:9:0' },
+  ] }
+  const html = renderToStaticMarkup(<FeatSlots c={c} entries={[shared, elf]} categories={['ancestry']} save={() => {}} />)
+  const level5 = html.split('Level 05')[1]?.split('Level 09')[0]
+  const level9 = html.split('Level 09')[1]
+  expect(level5).toContain('Elf source text.')
+  expect(level5).not.toContain('Dwarf source text.')
+  expect(level9).toContain('Dwarf source text.')
+})
+
 it('reuses feat eligibility across slots, but recomputes for another character or rules', () => {
   const c = emptyRanger()
   const entries: ContentEntry[] = []
