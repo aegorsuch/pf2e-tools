@@ -1700,7 +1700,9 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           ...(innovation ? ['Innovation'] : []),
           ...(giantWeapon ? ['Giant'] : []),
         ]
-        const annotatedName = `${displayName}${weaponTags.length ? ` (${weaponTags.join(', ')})` : ''}`
+        const scorchFavored = a.entry?.data.named_weapon_source === "South Wind's Scorch Song" && weaponTags.includes('Favored')
+        const nameTags = scorchFavored ? weaponTags.filter(tag => tag !== 'Favored') : weaponTags
+        const annotatedName = `${displayName}${nameTags.length ? ` (${nameTags.join(', ')})` : ''}${scorchFavored ? ' (Favored)' : ''}`
         const plate = w.id === GAUNTLET.id ? gauntlet?.armor : undefined
         const builtIn = namedWeaponEnhancements(a.entry)
         const namedSource = String(a.entry?.data.named_weapon_source ?? '')

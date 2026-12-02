@@ -86,6 +86,29 @@ it("implements South Wind's Scorch Song with Warming Zephyr and striking-based f
     .toEqual([expect.objectContaining({ source: 'Embodiment of Battle (status)', value: '2' })])
 })
 
+it("displays Scorch Song as a scimitar and marks it favored only for a matching deity", () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['equipment-5030', 'weapon-393', 'deity-292']
+    .includes(String(hit._id))), 'pf2e')
+  const name = "South Wind's Scorch Song"
+  const weapon = owned(name)
+  const item = gearPickerEntries(entries, 'weapon').find(entry => entry.name === name)!
+  expect(specificMagicItemName(item)).toBe(`${name} Scimitar`)
+  for (const displayOnly of [false, true]) {
+    const render = (deity?: string) => renderToStaticMarkup(<WeaponList
+      c={{ ...c, deity, weapons: [weapon] }} entries={entries} save={() => {}} displayOnly={displayOnly} />)
+    const favored = render('Sarenrae')
+    const ordinary = render()
+    expect(favored).toContain('South Wind&#x27;s Scorch Song Scimitar (Favored)')
+    expect(ordinary).toContain('South Wind&#x27;s Scorch Song Scimitar')
+    expect(ordinary).not.toContain('South Wind&#x27;s Scorch Song Scimitar (Favored)')
+    const living = renderToStaticMarkup(<WeaponList c={{ ...c, deity: 'Sarenrae',
+      feats: [{ name: 'Living Weapon', type: 'Class Feat', level: 1 }],
+      weapons: [{ ...weapon, livingWeapon: true }] }} entries={entries} save={() => {}} displayOnly={displayOnly} />)
+    expect(living).toContain('South Wind&#x27;s Scorch Song Scimitar (Living) (Favored)')
+  }
+})
+
 it('grants Sarenrae clerics and Avengers a scimitar that becomes Scorch Song at level 10', () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
   const entries = mapAonHits(hits.filter(hit => ['equipment-5030', 'weapon-393', 'equipment-2838']
