@@ -129,6 +129,13 @@ export function parryTrait(c: SectionProps['c'], entries: SectionProps['entries'
   return description === entry.description ? entry : { ...entry, description }
 }
 
+export function ShieldCantripDescription({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
+  const entry = entries.find(candidate => candidate.kind === 'spell' && candidate.name === 'Shield' && !candidate.deleted
+    && candidate.systems.some(system => c.systems.includes(system)))
+  return <EntryDescription name="Shield" entry={entry} character={c} entries={entries}
+    buttonLabel="Raise Shield Cantrip" deferDetails />
+}
+
 const CONDITION_RULES = {
   drained: 'You take a status penalty equal to your drained value on Constitution-based checks, including Fortitude saves. Your maximum and current Hit Points decrease by your level (minimum 1) for each increase in drained. A full night of rest normally reduces drained by 1; reducing drained restores maximum Hit Points, but not current Hit Points.',
   enfeebled: "You're physically weakened. Enfeebled always includes a value. When you are enfeebled, you take a status penalty equal to the condition value to Strength-based rolls and DCs, including Strength-based melee attack rolls, Strength-based damage rolls, and Athletics checks.",
@@ -263,7 +270,7 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
       conditionValue(c, name) ? [`${name[0].toUpperCase() + name.slice(1)} ${conditionValue(c, name)}`] : []),
   ]
   const headerToggle = (name: string) => {
-    const toggle = name === 'Cloud Array' || name === 'Telluric Power'
+    const toggle = name === 'Cloud Array'
       ? () => save(featEffectChange(c, name, false))
       : name === 'Cairn Form' || name === 'Mountain Resilience'
       ? () => save(spellActiveChange(c, name, false))
@@ -293,6 +300,15 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
     const toggle = headerToggle(name)
     if (typeof toggle !== 'string') return toggle
     const entry = headerEntry(name)
+    if (name === 'Telluric Power') return <span onClick={event => event.stopPropagation()}>
+      <input type="checkbox" aria-label="Telluric Power active (status summary)" checked
+        onChange={event => save(featEffectChange(c, name, event.target.checked))} />{' '}
+      <EntryDescription name={name} entry={selectedFeatEntry(c, entries, name)} entries={entries}
+        character={c} hideButtonActions deferDetails />
+    </span>
+    if (name === 'Raise Shield Cantrip (+1 AC)') return <span onClick={event => event.stopPropagation()}>
+      <ShieldCantripDescription c={c} entries={entries} /> (+1 AC)
+    </span>
     if (name === 'Poison Weapon') return <span onClick={event => event.stopPropagation()}>
       <PoisonWeaponCheckbox c={c} save={save} label="Poison Weapon active (status summary)" />{' '}
       {entry ? <EntryDescription name={name} entry={entry} entries={entries} character={c} hideButtonActions deferDetails /> : name}
@@ -704,9 +720,10 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
       element: <DermalPlatingToggle c={c} save={save} context="status" /> }] : []),
     ...(defense.boneShield ? [{ name: 'Raise Bone Shield', element: <label><input type="checkbox" aria-label="Raise Bone Shield status"
       checked={!!c.boneShieldRaised} onChange={event => save({ boneShieldRaised: event.target.checked })} /> Raise Bone Shield (+2 AC)</label> }]
-      : defense.cantrip ? [{ name: 'Raise Shield Cantrip', element: <label><input type="checkbox" aria-label="Raise Shield Cantrip status"
+      : defense.cantrip ? [{ name: 'Raise Shield Cantrip', element: <span><input type="checkbox" aria-label="Raise Shield Cantrip status"
         checked={isSpellActive(c, entries, 'Shield')}
-        onChange={event => save(spellActiveChange(c, 'Shield', event.target.checked))} /> Raise Shield Cantrip (+1 AC)</label> }] : []),
+        onChange={event => save(spellActiveChange(c, 'Shield', event.target.checked))} />{' '}
+        <ShieldCantripDescription c={c} entries={entries} /> (+1 AC)</span> }] : []),
     ...(defense.parryWeapon && defense.parry > 0 && showParryControl(c, defense.shield) ? [{ name: 'Parry', element: <>
       <input type="checkbox" aria-label="Parry active" checked={!!c.parrying || defense.stanceParry}
         disabled={defense.stanceParry} onChange={event => save({ parrying: event.target.checked })} />{' '}

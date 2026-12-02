@@ -2211,6 +2211,7 @@ it('offers Shield cantrip in Defense and applies its existing non-stacking AC bo
     const render = (c: Character) => renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
     const html = render(base)
     expect(html).toContain('aria-label="Raise Shield Cantrip (summary)"')
+    expect(html).toContain('aria-label="Raise Shield Cantrip: Shield"')
     const raised = { ...base, ...spellActiveChange(base, 'Shield', true) }
     expect(isSpellActive(raised, content.entries, 'Shield')).toBe(true)
     expect(armorClass(raised, content.entries)).toBe(armorClass(base, content.entries) + 1)

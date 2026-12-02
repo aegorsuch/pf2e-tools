@@ -21,7 +21,7 @@ import { DamageRoll } from './SpellDamage'
 import { LanguagesSection } from './LanguagesSection'
 import { ArmorProficiency, WeaponProficiency, RageToggle, ResistanceSummary, SensesAndSpeed, SensesAndSpeedSummary, SkillsSection, SkillsSummary } from './SkillsSection'
 import { SpellsPanel } from './SpellsSection'
-import { AIM, RAISE_SHIELD, AimToggle, DeviseAStratagemToggle, HuntPreyToggle, StatusesContent, StatusesSummary, parryTrait } from './StatusesSection'
+import { AIM, RAISE_SHIELD, AimToggle, DeviseAStratagemToggle, HuntPreyToggle, ShieldCantripDescription, StatusesContent, StatusesSummary, parryTrait } from './StatusesSection'
 import { boneShieldActive, canUseGiantStature, hasDermalPlating, isSpellActive, knowsSpell, ringCapacity, ringCount, spellActiveChange, temporaryHpGrant, twinnedDefenseActive } from './builder'
 import { MinionsContent, MinionsSummary } from './MinionsSection'
 import { FormulasContent, FormulasSummary } from './FormulasSection'
@@ -1117,9 +1117,10 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
               <EntryDescription name={raiseShieldLabel} entry={RAISE_SHIELD} character={c} entries={entries} deferDetails /> (+{shieldAcBonus(c, entries)} AC)</span>}
             {boneShield ? <label><input type="checkbox" aria-label="Raise Bone Shield (summary)"
               checked={!!c.boneShieldRaised} onChange={event => save({ boneShieldRaised: event.target.checked })} /> Raise Bone Shield (+2 AC)</label>
-            : shieldCantrip && <label><input type="checkbox" aria-label="Raise Shield Cantrip (summary)"
+            : shieldCantrip && <span><input type="checkbox" aria-label="Raise Shield Cantrip (summary)"
               checked={isSpellActive(c, entries, 'Shield')}
-              onChange={event => save(spellActiveChange(c, 'Shield', event.target.checked))} /> Raise Shield Cantrip (+1 AC)</label>}
+              onChange={event => save(spellActiveChange(c, 'Shield', event.target.checked))} />{' '}
+              <ShieldCantripDescription c={c} entries={entries} /> (+1 AC)</span>}
             {parry > 0 && showParryControl(c, shield) && <span><input type="checkbox" aria-label="Parry active (summary)" checked={!!c.parrying || stanceParry}
               disabled={stanceParry} onChange={(event) => { if (!stanceParry) save({ parrying: event.target.checked }) }} />{' '}
               <EntryDescription name="Parry" entry={parryTrait(c, entries, parry)} character={c} entries={entries} deferDetails /> (+{parry} AC)</span>}
