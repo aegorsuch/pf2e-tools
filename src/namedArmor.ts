@@ -328,6 +328,7 @@ export function namedArmorAbilities(entry?: ContentEntry) {
       return {
         name: match[1] === 'Destruction' ? 'Destruction'
           : isAncestralEmbrace(entry.name) && index < 3 ? ['Ancestry Feat', 'Collective Memories', 'Avatar'][index]
+          : isScaleOfIgroonShield(entry.name) && index < 3 ? ['Hide and Sneak', 'Blinding Light', 'Reflect Energy'][index]
           : named?.[1].trim() ?? `Activation ${index + 1}`,
         actions: match[1] === 'Destruction' ? undefined : ACTIONS[entry.name]?.[index],
         paragraphs: paragraphs(named ? section.slice(named[0].length) : section),

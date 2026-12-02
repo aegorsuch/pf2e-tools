@@ -614,6 +614,24 @@ it('builds a Fortress Shield variant that retains Scale of Igroon effects and ad
     .toContain('>Scale of Igroon Fortress Shield (Invested)</button>')
 })
 
+it('names and alphabetizes Scale of Igroon activations for every shield variant', () => {
+  const klar: ContentEntry = { ...fortressShield, id: 'klar', name: 'Klar' }
+  const catalog = [...entries, klar]
+  for (const name of ['Scale of Igroon', SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR]) {
+    const entry = makeNamedShieldEntry(catalog, name)!
+    const abilities = namedArmorAbilities(entry)
+    expect(abilities.map(ability => ability.name)).toEqual([
+      'Summary', 'Blinding Light', 'Hide and Sneak', 'Reflect Energy', 'Destruction',
+    ])
+    expect(abilities.find(ability => ability.name === 'Blinding Light')?.paragraphs.join(' ')).toContain('blinded')
+    expect(abilities.find(ability => ability.name === 'Hide and Sneak')?.paragraphs.join(' ')).toContain('Stealth')
+    expect(abilities.find(ability => ability.name === 'Reflect Energy')?.actions).toBe('Free Action')
+    const markup = renderToStaticMarkup(<NamedArmorAbilities entry={entry} />)
+    expect(markup.indexOf('Blinding Light')).toBeLessThan(markup.indexOf('Hide and Sneak'))
+    expect(markup.indexOf('Hide and Sneak')).toBeLessThan(markup.indexOf('Reflect Energy'))
+  }
+})
+
 it('builds a Klar variant with its integrated slashing or piercing weapon', () => {
   const klar: ContentEntry = { ...fortressShield, id: 'klar', name: 'Klar',
     traits: ['Integrated 1d6 S (Versatile P)'], data: { ac: 1, bulk: 1, hands: 1 } }
