@@ -11089,7 +11089,7 @@ export function automaticAxeRunes(c: Character, weapon: OwnedWeapon) {
   return [...(c.level >= 9 && /^butchering axe$/i.test(weapon.name) ? ['Grievous'] : []), ...(c.level >= 10 ? ['Serrating'] : []),
     ...(/^orc necksplitter$/i.test(weapon.name) && c.level >= 7 && !isBloodrager(c) ? ['Wounding'] : []),
     ...(c.level >= 13 ? ['Keen'] : []),
-    ...(/^orc necksplitter$/i.test(weapon.name) && c.level >= 16 ? ['Bloodthirsty'] : [])]
+    ...(c.level >= 16 ? ['Bloodthirsty'] : [])]
     .slice(0, maxPropertyRunes(potency, material))
 }
 

@@ -733,17 +733,25 @@ it('scales Butchering Axe enhancements independently of Orc Necksplitter', () =>
   const axe: ContentEntry = { ...weapon, name: 'Butchering Axe', data: { ...weapon.data, weapon_group: 'Axe' } }
   const owned: OwnedWeapon = { id: 'axe', name: axe.name, potency: 0, striking: 0, runes: ['Serrating', 'Flaming'] }
   const c: Character = { ...character([]), weapons: [owned] }
-  const entries = [axe, ...['Grievous', 'Serrating', 'Flaming'].map((name, i): ContentEntry =>
-    ({ ...shifting, id: name, name, level: [9, 10, 8][i] }))]
+  const entries = [axe, ...['Grievous', 'Serrating', 'Flaming', 'Bloodthirsty'].map((name, i): ContentEntry =>
+    ({ ...shifting, id: name, name, level: [9, 10, 8, 16][i] }))]
   expect(effectiveWeapon({ ...c, level: 9 }, entries, { ...owned, runes: [] }).runes).toEqual(['Grievous'])
   expect(effectiveWeapon({ ...c, level: 10 }, entries, owned).runes).toEqual(['Grievous', 'Serrating', 'Flaming'])
+  const orichalcum = { ...owned, material: 'Orichalcum', runes: [] }
+  expect(effectiveWeapon({ ...c, level: 15 }, entries, orichalcum).runes).toEqual(['Grievous', 'Serrating', 'Keen'])
+  expect(effectiveWeapon({ ...c, level: 16 }, entries, orichalcum).runes).toEqual(['Grievous', 'Serrating', 'Keen', 'Bloodthirsty'])
+  expect(effectiveWeapon({ ...c, level: 16 }, entries, { ...owned, runes: [] }).runes).toEqual(['Grievous', 'Serrating', 'Keen'])
   expect(effectiveWeapon({ ...c, level: 17 }, entries, owned).material).toBeUndefined()
-  expect(effectiveWeapon({ ...c, level: 18 }, entries, owned).material).toBe('Orichalcum')
+  expect(effectiveWeapon({ ...c, level: 18 }, entries, owned)).toMatchObject({
+    material: 'Orichalcum', runes: ['Grievous', 'Serrating', 'Keen', 'Bloodthirsty', 'Flaming'],
+  })
   for (const displayOnly of [false, true]) {
     const markup = renderToStaticMarkup(<WeaponList c={{ ...c, level: 18 }} entries={entries} save={() => {}} displayOnly={displayOnly} />)
     expect(markup).toContain('title="Granted by Butchering Axe"')
     expect(markup).not.toContain('aria-label="Remove Grievous rune"')
     expect(markup).not.toContain('aria-label="Remove Serrating rune"')
+    expect(markup).toContain('>Bloodthirsty</button>')
+    expect(markup).not.toContain('aria-label="Remove Bloodthirsty rune"')
     expect(markup).not.toContain('Remove Orichalcum material')
   }
   expect(owned.runes).toEqual(['Serrating', 'Flaming'])

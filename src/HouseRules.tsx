@@ -63,7 +63,7 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
   { key: 'scaleIgroonSpikes', label: 'Scale of Igroon Shield Spikes',
     description: 'Shield spikes attached to Scale of Igroon gain Bloodthirsty, Grievous, Shoving, and Wounding.' },
   { key: 'butcheringAxeScaling', label: 'Butchering Axe Automatic Enhancements',
-    description: 'Butchering axes gain Grievous, Serrating, and Keen as levels and rune capacity permit, and become orichalcum at level 18.' },
+    description: 'Butchering axes gain Grievous, Serrating, Keen, and Bloodthirsty as levels and rune capacity permit, and become orichalcum at level 18.' },
   { key: 'orcKnuckleDagger', label: 'Orc Knuckle Dagger',
     description: 'Orcs and Dromaar gain an Orc Knuckle Dagger, except Dromaar Vindicators of Pharasma. Orc Knuckle Daggers gain Grievous, Wounding, Keen, and Bloodthirsty as levels and rune capacity permit, and become orichalcum at level 18. Bloodragers do not gain Wounding.' },
   { key: 'stabbingShotStance', label: 'Stabbing Shot Stance' },
