@@ -414,7 +414,10 @@ it('offers Dervish Dance to qualified clerics and Sarenrae Avengers', () => {
   expect(eligibleFeats(entries, previouslySelected, { category: 'archetype', key: 'archetype:2:0', level: 2 })).not.toContain(avengerFeat)
   const savedLater = { ...withDedication, feats: [...withDedication.feats,
     { name: avengerFeat.name, type: 'Archetype Feat', level: 6, slot: laterSlot.key }] }
-  expect(eligibleFeats(entries, savedLater, laterSlot)).toContain(avengerFeat)
+  expect(eligibleFeats(entries, savedLater, laterSlot)).not.toContain(avengerFeat)
+  expect(eligibleFeats(entries, savedLater, laterSlot, { includeUnmetPrerequisites: true })).not.toContain(avengerFeat)
+  expect(eligibleFeats(entries, withDedication, { category: 'class', key: 'class:6:0', level: 6 },
+    { includeUnmetPrerequisites: true })).not.toContain(avengerFeat)
   expect(avengerResult({ ...avenger, subclass: 'Thief' }).missing).toContain('Avenger racket')
   expect(result({ ...c, deity: 'Desna' }).missing).toContain('worshipper of Sarenrae')
   expect(result({ ...c, abilities: { ...c.abilities, dex: 12 } }).missing).toContain('Dexterity 14')

@@ -767,7 +767,7 @@ it('shows the locked Avenger Dedication under Dedications instead of Class Feats
   const render = (category: 'class' | 'archetype') => renderToStaticMarkup(<FeatSlots c={c} entries={entries} save={() => {}}
     categories={[category]} title={category === 'class' ? 'Class Feats' : 'Dedications'} />)
   expect(render('class')).not.toContain('Avenger Dedication')
-  expect(render('archetype')).toContain('Avenger Dedication')
+  expect(render('archetype')).toContain('Avenger Dedication <small>(Rogue)</small>')
   expect(render('archetype')).toContain('L02 Dedication')
 })
 

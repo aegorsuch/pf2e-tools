@@ -833,6 +833,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
               {heading}
               <li className={`feat-slot-row ${background ? 'background' : 'automatic'}-feat-row${multi && rowIndex > 0 && newLevel ? ' feat-level-start' : ''}`}>
                 {background && grantedType(feat.name) !== 'Skill Feat' && multi && <span>L{String(row.level).padStart(2, '0')} Background {grantedType(feat.name)}</span>}
+                {row.kind === 'automatic' && category === 'archetype' && <span>L{String(row.level).padStart(2, '0')} Dedication</span>}
                 {!(row.kind === 'automatic' && feat.name === 'Additional Lore'
                   && (row.feat.source === 'Nephilim Lore' || row.feat.source === 'Ancestral Skills' && !row.feat.fixedLore
                     && c.ancestry === 'Ysoki' && c.systems.includes('sf2e') && getSettings().ysokiAncestralLorePlaces
@@ -1024,7 +1025,9 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
             ? hellknightTrainingBenefit(c, selection.name, selection.choice) : undefined
           const extra = !standardKeys.has(s.key) && !granted
           const label = `L${String(row.level).padStart(2, '0')} ${LABEL[s.displayCategory ?? s.category]}`
-          const grantSource = s.key === TORAG_BOON_FEAT_SLOT ? 'Torag boon' : s.redundantFeat ? s.grantedBy : undefined
+          const grantSource = s.key === TORAG_BOON_FEAT_SLOT ? 'Torag boon'
+            : s.key === 'class:2:0' && s.grantedBy === 'Avenger' && current === s.grantedFeat ? c.className
+              : s.redundantFeat ? s.grantedBy : undefined
           const requiresAdoptedAncestry = s.category === 'general' && (s.grantedFeat === 'Adopted Ancestry'
             || ['Social Chameleon', 'Cultural Adaptability'].includes(s.grantedBy ?? ''))
           const emptyLabel = requiresAdoptedAncestry ? 'Adopted Ancestry ()'

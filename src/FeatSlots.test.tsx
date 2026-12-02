@@ -39,6 +39,23 @@ it('shows the free Pathfinder Agent dedication without a skill selector', () => 
   const grants = () => featSectionGrants(c, [], ['archetype']).automaticFeats
   expect(grants()).toContainEqual(expect.objectContaining({ name: 'Pathfinder Agent Dedication', level: 2 }))
   expect(AutomaticFeatChoice({ c, entries: [], name: 'Pathfinder Agent Dedication', source: 'Fighter', save: () => {} })).toBeNull()
+  const markup = renderToStaticMarkup(<FeatSlots c={c} entries={[]} categories={['archetype']} save={() => {}} />)
+  expect(markup).toMatch(/<span>L02 Dedication<\/span><button[^>]*>Pathfinder Agent Dedication <small>\(Fighter\)<\/small>/)
+  expect(renderToStaticMarkup(<FeatSlots c={{ ...c, level: 1 }} entries={[]} categories={['archetype']} save={() => {}} />))
+    .not.toContain('Pathfinder Agent Dedication')
+})
+
+it('does not offer a saved level 6 Dervish Dance again in the Avenger picker', () => {
+  const dervish = homebrewCharacterOptions([]).find(entry => entry.name === 'Dervish Dance (Avenger)')!
+  const dedication: ContentEntry = { ...dervish, id: 'avenger-dedication', name: 'Avenger Dedication',
+    traits: ['Archetype', 'Dedication'], data: { archetype: 'Avenger' } }
+  const c: Character = { ...emptyRanger(), className: 'Rogue', subclass: 'Avenger', deity: 'Sarenrae', level: 6,
+    feats: [{ name: dedication.name, type: 'Class Feat', level: 2, slot: 'class:2:0' },
+      { name: dervish.name, type: 'Class Feat', level: 6, slot: 'class:6:0', sourceId: dervish.id }] }
+  const markup = renderToStaticMarkup(<FeatSlots c={c} entries={[dedication, dervish]} categories={['archetype']}
+    save={() => {}} search={{ 'class:6:0:open': '1' }} onSearch={() => {}} />)
+  expect(markup).toContain('Dervish Dance')
+  expect(markup).not.toContain('aria-label="L06 Dedication: Dervish Dance')
 })
 
 it('keeps Wayfinder Resonance Tinkerer spell choices out of feat variants', () => {
