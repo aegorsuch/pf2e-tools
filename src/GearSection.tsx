@@ -2255,8 +2255,6 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               source={strengthSource ? `Animal Strength: ${strengthSource.name}` : linkedSource ? `Inherited from ${linkedSource.name}` : inherited ? `Inherited from ${handwrapItem.name}` : undefined}
               onChange={unarmed || linkedSource ? undefined : (runes) => update(w.id, { runes: [
                 ...runes, ...w.runes.filter(rune => grantedWeaponRunes.some(grant => runeBaseName(grant) === runeBaseName(rune))),
-                ...w.runes.filter(rune => namedSource === 'Debilitating Dart' && runeBaseName(rune) === 'Impactful'
-                  && builtIn?.runes.some(built => runeBaseName(built) === 'Impactful')),
                 ...w.runes.filter(rune => namedSource === 'Shadowpiercer' && runeBaseName(rune) === 'Astral'
                   && builtIn?.runes.some(built => runeBaseName(built) === 'Astral')),
               ] })} />}

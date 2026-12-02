@@ -4,7 +4,7 @@ import { FavoredTerrainSelector, HardenFleshToggle, RageToggle } from './SkillsS
 import { StancesContent } from './StancesSection'
 import { ActiveSpellActions, automatedSpellStatusControls, ProtectCompanionOptions, SpiritOfTheBeastOptions, SpellEffectActions, ZealousConvictionToggle } from './SpellsSection'
 import { EntryDescription } from './EntryDescription'
-import { DermalPlatingToggle, PoisonWeaponCheckbox, SimplePoisons } from './GearSection'
+import { DermalPlatingToggle, SimplePoisons } from './GearSection'
 import { hasDermalPlating } from './builder'
 import { isAncestralEmbrace, isBastionNamedArmor, isImmortalBastion, isIncendiaryArmor, isMountainArmor, mountainPoisonImmunities } from './namedArmor'
 import { DamageRoll } from './SpellDamage'
@@ -241,7 +241,6 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
     ...(stance ? [stance.name] : []),
     ...(activeFeatsNamed(c, 'Poison Weapon').length ? ['Poison Weapon'] : []),
     ...(activeFeatsNamed(c, 'Divine Insight').length && c.hourlyFeatUses?.['Divine Insight'] ? ['Divine Insight used'] : []),
-    ...(activeFeatsNamed(c, 'Divine Strike').length && c.dailyFeatUses?.['Divine Strike'] ? ['Divine Strike used'] : []),
     ...(c.companions ?? []).filter(companion => isBadgerCompanion(companion) && companion.badgerRageActive)
       .map(companion => `Badger Rage (${companion.name || companion.type})`),
     ...(c.companions ?? []).filter(companion => companion.id === c.mountedCompanionId)
@@ -311,7 +310,7 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
   const headerContent = (name: string) => {
     const toggle = headerToggle(name)
     if (typeof toggle !== 'string') return toggle
-    const entry = headerEntry(name)
+    const entry = name === 'Living Flame' ? LIVING_FLAME : headerEntry(name)
     if (name === 'Warming Zephyr') {
       const zephyr = warmingZephyrs(c, entries).find(({ weapon }) => weapon.warmingZephyrActive)
       return zephyr ? <span onClick={event => event.stopPropagation()}>
@@ -326,10 +325,6 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
     </span>
     if (name === 'Raise Shield Cantrip (+1 AC)') return <span onClick={event => event.stopPropagation()}>
       <ShieldCantripDescription c={c} entries={entries} /> (+1 AC)
-    </span>
-    if (name === 'Poison Weapon') return <span onClick={event => event.stopPropagation()}>
-      <PoisonWeaponCheckbox c={c} save={save} label="Poison Weapon active (status summary)" />{' '}
-      {entry ? <EntryDescription name={name} entry={entry} entries={entries} character={c} hideButtonActions deferDetails /> : name}
     </span>
     return entry
       ? <span className="status-header-info" onClick={event => event.stopPropagation()}>
@@ -578,12 +573,6 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
         onClick={() => save({ hourlyFeatUses: { ...c.hourlyFeatUses, 'Divine Insight': !c.hourlyFeatUses?.['Divine Insight'] } })}>
         {c.hourlyFeatUses?.['Divine Insight'] && <span aria-hidden="true">✓</span>} Divine Insight
       </button> }] : []),
-    ...(activeFeatsNamed(c, 'Divine Strike').length ? [{ name: 'Divine Strike', element:
-      <button type="button" className={`spell-action-button status-action-button${c.dailyFeatUses?.['Divine Strike'] ? ' on' : ''}`}
-        aria-label="Divine Strike used" aria-pressed={!!c.dailyFeatUses?.['Divine Strike']}
-        onClick={() => save({ dailyFeatUses: { ...c.dailyFeatUses, 'Divine Strike': !c.dailyFeatUses?.['Divine Strike'] } })}>
-        {c.dailyFeatUses?.['Divine Strike'] && <span aria-hidden="true">✓</span>} Divine Strike <ActionIcon actions="Two Actions" />
-      </button> }] : []),
     ...(canDeviseAStratagem(c)
       ? [{ name: 'Devise a Stratagem', element: <DeviseAStratagemToggle c={c} save={save} /> }] : []),
     ...(canAim(c)
@@ -686,7 +675,6 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
         .map(current => current.id === armor.id ? { ...current, ...patch } : current) })
       const toggle = (checked: boolean) => update({ livingFlameActive: checked, ...(checked ? { livingFlameUsed: true } : {}) })
       const disabled = !active && (!armor.worn || !!armor.livingFlameUsed)
-      const useLabel = `${armor.livingFlameUsed ? 'Restore' : 'Spend'} ${armor.name} Living Flame use 1`
       return <div key={armor.id}>
         <input type="checkbox" aria-label={`Living Flame: ${armor.name} status`} checked={active} disabled={disabled}
           onChange={event => toggle(event.target.checked)} />{' '}
@@ -697,10 +685,8 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
           <DamageRoll name="Living Flame" damage={{ label: 'Damage', dice: 10, sides: 6, type: 'fire',
             note: 'DC 40 basic Reflex save' }} disabled={!active} />
         </ActiveSpellActions>
-        <span className="focus-tracker" role="group" aria-label={`${armor.livingFlameUsed ? 0 : 1} of 1 uses remaining`}>
-          <button type="button" className="focus-point" aria-label={useLabel} title={useLabel}
-            aria-pressed={!armor.livingFlameUsed} onClick={() => update({ livingFlameUsed: !armor.livingFlameUsed })} />
-        </span>
+        {armor.livingFlameUsed && <button type="button" aria-label={`Reset ${armor.name} Living Flame`}
+          onClick={() => update({ livingFlameUsed: false, livingFlameActive: false })}>Daily preparations</button>}
       </div>
     })}</div> }] : []),
     ...(cursedWeakness ? [{ name: 'Cursed Weakness', element: <button type="button" aria-label={`Took ${cursedWeakness.damage} damage`}

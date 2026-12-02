@@ -406,6 +406,15 @@ it('offers Dervish Dance to qualified clerics and Sarenrae Avengers', () => {
   expect(eligibleFeats(entries, avenger, slot)).not.toContain(feat)
   expect(eligibleFeats(entries, { ...avenger, feats: [{ name: dedication.name, type: 'Class Feat', level: 2, slot: 'class:2:0' }] },
     { category: 'archetype', key: 'archetype:2:0', level: 2 })).toContain(avengerFeat)
+  const withDedication = { ...avenger, level: 6, feats: [{ name: dedication.name, type: 'Class Feat', level: 2, slot: 'class:2:0' }] }
+  const laterSlot = { category: 'archetype' as const, key: 'archetype:6:0', level: 6 }
+  expect(eligibleFeats(entries, withDedication, laterSlot)).not.toContain(avengerFeat)
+  const previouslySelected = { ...withDedication, feats: [...withDedication.feats,
+    { name: feat.name, type: 'Class Feat', level: 1, slot: 'class:1:0' }] }
+  expect(eligibleFeats(entries, previouslySelected, { category: 'archetype', key: 'archetype:2:0', level: 2 })).not.toContain(avengerFeat)
+  const savedLater = { ...withDedication, feats: [...withDedication.feats,
+    { name: avengerFeat.name, type: 'Archetype Feat', level: 6, slot: laterSlot.key }] }
+  expect(eligibleFeats(entries, savedLater, laterSlot)).toContain(avengerFeat)
   expect(avengerResult({ ...avenger, subclass: 'Thief' }).missing).toContain('Avenger racket')
   expect(result({ ...c, deity: 'Desna' }).missing).toContain('worshipper of Sarenrae')
   expect(result({ ...c, abilities: { ...c.abilities, dex: 12 } }).missing).toContain('Dexterity 14')

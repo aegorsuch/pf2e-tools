@@ -60,7 +60,7 @@ it('rolls Ignition melee and ranged separately', async () => {
   } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
 })
 
-it('keeps Poison Weapon status checkboxes synchronized and spends one dose', async () => {
+it('keeps Poison Weapon activation in the status body and spends one dose', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const initial: Character = { id: 'poison', name: 'Test', systems: ['pf2e'], level: 4,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
@@ -78,16 +78,44 @@ it('keeps Poison Weapon status checkboxes synchronized and spends one dose', asy
   const root = createRoot(container)
   try {
     await act(async () => root.render(<Statuses />))
-    const summary = container.querySelector<HTMLInputElement>('[aria-label="Poison Weapon active (status summary)"]')!
     const status = container.querySelector<HTMLInputElement>('[aria-label="Poison Weapon active"]')!
-    await act(async () => summary.click())
+    expect(container.querySelector('[aria-label="Poison Weapon active (status summary)"]')).toBeNull()
+    await act(async () => status.click())
     expect(current).toMatchObject({ poisonWeaponActive: true, simplePoisonsSpent: 1 })
     expect(status.checked).toBe(true)
     expect(container.querySelector('details')?.open).toBe(true)
     await act(async () => status.click())
     expect(current).toMatchObject({ poisonWeaponActive: false, simplePoisonsSpent: 1 })
-    expect(summary.checked).toBe(false)
+    expect(status.checked).toBe(false)
   } finally { await act(async () => root.unmount()); container.remove(); vi.unstubAllGlobals() }
+})
+
+it('opens Living Flame details from the status header without toggling the section', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) {
+    this.setAttribute('open', '')
+  } })
+  const c: Character = { id: 'flame', name: 'Test', systems: ['pf2e'], level: 20,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    armors: [{ id: 'armor', name: 'Incendiary Full Plate', worn: true, potency: 0, resilient: 0, runes: [],
+      livingFlameActive: true, livingFlameUsed: true }] }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<details open><StatusesSummary c={c} entries={[]} save={() => {}} /></details>))
+    const button = [...container.querySelectorAll<HTMLButtonElement>('summary button')].find(item => item.textContent === 'Living Flame')!
+    expect(button).toBeDefined()
+    await act(async () => button.click())
+    expect(container.querySelector('dialog[open]')?.textContent).toContain('10d6 fire damage')
+    expect(container.querySelector('details')?.open).toBe(true)
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
+    vi.unstubAllGlobals()
+  }
 })
 
 it('replaces Boil Blood formula with its rolled fire damage', async () => {

@@ -172,6 +172,52 @@ it('retains the official Westyr feat prerequisites alongside its class-slot requ
   expect(featPrerequisiteChecker({ ...caster, feats: prerequisites }, entries)(entry).missing).toEqual([])
 })
 
+it.each(['Wizard', 'Cleric'])('grants Westyr slots from %s dedication spellcasting', dedication => {
+  const repository = { name: "Westyr's Wayfinder Repository", type: 'Archetype Feat', level: 6 }
+  const feat: ContentEntry = { ...baseEntry(repository.name), kind: 'feat' }
+  const dedicationFeat = { name: `${dedication} Dedication`, type: 'Archetype Feat', level: 2 }
+  const basic = { name: `Basic ${dedication} Spellcasting`, type: 'Archetype Feat', level: 4 }
+  const cantrips: Character = { ...base, className: 'Fighter', level: 6, feats: [dedicationFeat, repository] }
+  expect(featPrerequisiteChecker(cantrips, [feat])(feat).missing).toEqual([])
+  expect(classSpellSlots(cantrips)).toEqual({ 0: 3 })
+  expect(renderToStaticMarkup(<SpellsSection c={cantrips} entries={[feat]} save={() => {}} />))
+    .toContain('Cantrip slot 3')
+  const caster = { ...cantrips, feats: [dedicationFeat, basic, repository] }
+  expect(classSpellSlots(caster)).toEqual({ 0: 2, 1: 2, 2: 1 })
+  expect(renderToStaticMarkup(<SpellsSection c={caster} entries={[feat]} save={() => {}} />))
+    .toContain('Spell Rank 1 (0/2)')
+  expect(classSpellSlots({ ...caster, level: 3 })).toEqual({ 0: 2 })
+  expect(featPrerequisiteChecker({ ...caster, feats: [{ ...dedicationFeat, level: 7 }, repository] }, [feat])(feat).missing)
+    .toContain('class spell slots or class cantrip slots')
+})
+
+it('uses manually configured slots for other spellcasting dedications without granting two bonuses', () => {
+  const repository = { name: "Westyr's Wayfinder Repository", type: 'Archetype Feat', level: 6 }
+  const feat: ContentEntry = { ...baseEntry(repository.name), kind: 'feat' }
+  const caster: Character = { ...base, className: 'Fighter', level: 6, feats: [repository,
+    { name: 'Sorcerer Dedication', type: 'Archetype Feat', level: 2 },
+    { name: 'Basic Sorcerer Spellcasting', type: 'Archetype Feat', level: 4 }],
+    spellcasting: { ability: 'cha', tradition: 'Arcane', rank: 1, slots: { 0: 2, 1: 1 } } }
+  expect(featPrerequisiteChecker(caster, [feat])(feat).missing).toEqual([])
+  expect(renderToStaticMarkup(<SpellsSection c={caster} entries={[feat]} save={() => {}} />))
+    .toContain('Spell Rank 1 (0/2)')
+  expect(classSpellSlots({ ...caster, className: 'Bard' })?.[1])
+    .toBe((classSpellSlots({ ...caster, className: 'Bard', feats: caster.feats.slice(1) })?.[1] ?? 0) + 1)
+})
+
+it('heightens Wayfinder Illusory Disguise with the innate heightening house rule', () => {
+  const previous = getSettings().innateAutoHeighten
+  onTestFinished(() => updateSettings({ innateAutoHeighten: previous }))
+  const spell: ContentEntry = { ...baseEntry('Illusory Disguise'), kind: 'spell' }
+  const character: Character = { ...base, level: 8,
+    feats: [{ name: 'Wayfinder Resonance Infiltrator', type: 'Archetype Feat', level: 8 }] }
+  updateSettings({ innateAutoHeighten: true })
+  expect(grantedFeatSpells(character, [spell])[0]?.rank).toBe(4)
+  expect(grantedFeatSpells({ ...character, level: 13 }, [spell])[0]?.rank).toBe(7)
+  updateSettings({ innateAutoHeighten: false })
+  expect(grantedFeatSpells(character, [spell])[0]?.rank).toBe(2)
+})
+
 it('excludes a feat-granted spell from class spell choices', () => {
   const grant: ContentEntry = { ...baseEntry('Tangle Vine Grant'), id: 'tangle-vine-grant', kind: 'feat',
     spellGrants: [{ kind: 'innate', spells: ['Tangle Vine'], tradition: 'primal', frequency: 'at will', heightened: true }] }

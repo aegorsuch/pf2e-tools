@@ -97,19 +97,15 @@ it('shows shield action details and toggles a klar in statuses', () => {
   expect(c.shield?.raised).toBe(false)
 })
 
-it('tracks Divine Strike use in statuses without changing other daily uses', () => {
-  let c: Character = { id: 'divine-strike', name: 'Test', systems: ['pf2e'], level: 10,
+it('omits Divine Strike from statuses even when its use is recorded', () => {
+  const c: Character = { id: 'divine-strike', name: 'Test', systems: ['pf2e'], level: 10,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
     feats: [{ name: 'Divine Strike', type: 'Class Feat', level: 10, slot: 'class:10:0' }],
-    dailyFeatUses: { Other: true }, equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
-  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+    dailyFeatUses: { Other: true, 'Divine Strike': true }, equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const save = () => {}
   expect(renderToStaticMarkup(<SkillsSection c={c} entries={[]} save={save} part="offense" />)).not.toContain('Divine Strike used')
-  expect(renderToStaticMarkup(<StatusesContent c={{ ...c, level: 9 }} entries={[]} save={save} />)).not.toContain('Divine Strike used')
-  findButton(StatusesContent({ c, entries: [], save }), 'Divine Strike used')!()
-  expect(c.dailyFeatUses).toEqual({ Other: true, 'Divine Strike': true })
-  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={save} />)).toContain('Divine Strike used')
-  findButton(StatusesContent({ c, entries: [], save }), 'Divine Strike used')!()
-  expect(c.dailyFeatUses).toEqual({ Other: true, 'Divine Strike': false })
+  expect(renderToStaticMarkup(<StatusesContent c={c} entries={[]} save={save} />)).not.toContain('Divine Strike')
+  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={save} />)).not.toContain('Divine Strike')
 })
 
 it('toggles Cloud Array in statuses only for a character with the active feat', () => {
@@ -988,28 +984,26 @@ it.each(['Incendiary Breastplate', 'Incendiary Full Plate', 'Incendiary Bastion 
     const label = `Living Flame: ${name} status`
     findToggle(content(), label)!({ target: { checked: true } })
     expect(c.armors?.[0]).toMatchObject({ livingFlameActive: true, livingFlameUsed: true, runes: ['Custom Rune'] })
-    expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={save} />)).toContain('Living Flame')
+    expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={save} />)).toContain('>Living Flame</button>')
     const html = renderToStaticMarkup(content())
     expect(html).toContain('aria-label="Living Flame options"')
     expect(html).toContain('>Living Flame</button>')
     expect(html).not.toContain(`>Living Flame: ${name}</button>`)
     expect(html).toContain('aria-label="Roll Living Flame: Damage"')
-    expect(html).toContain(`aria-label="Restore ${name} Living Flame use 1"`)
-    expect(html).not.toContain('Daily preparations')
+    expect(html).not.toContain(`aria-label="Restore ${name} Living Flame use 1"`)
+    expect(html).toContain(`aria-label="Reset ${name} Living Flame"`)
     let reset: (() => void) | undefined
     const visit = (node: ReactNode) => Children.forEach(node, child => {
       if (!isValidElement<Record<string, unknown>>(child)) return
-      if (child.type === 'button' && child.props['aria-label'] === `Restore ${name} Living Flame use 1`)
+      if (child.type === 'button' && child.props['aria-label'] === `Reset ${name} Living Flame`)
         reset = child.props.onClick as () => void
       else visit(child.props.children as ReactNode)
     })
     visit(content())
     expect(reset).toBeTypeOf('function')
     reset!()
-    expect(c.armors?.[0]).toMatchObject({ livingFlameUsed: false, livingFlameActive: true })
-    findToggle(content(), label)!({ target: { checked: false } })
     expect(c.armors?.[0]).toMatchObject({ livingFlameUsed: false, livingFlameActive: false })
-    expect(renderToStaticMarkup(content())).toContain(`aria-label="Spend ${name} Living Flame use 1"`)
+    expect(renderToStaticMarkup(content())).not.toContain(`aria-label="Reset ${name} Living Flame"`)
   })
 
 it('toggles Devise a Stratagem from the class summary and Statuses', () => {
@@ -1060,7 +1054,7 @@ it.each([
   const summary = renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={() => {}} />)
   expect(summary).not.toContain('Simple poisons')
   expect(summary).toContain('Poison Weapon')
-  expect(summary).toContain('aria-label="Poison Weapon active (status summary)"')
+  expect(summary).not.toContain('aria-label="Poison Weapon active (status summary)"')
   expect(summary).not.toContain('5/8')
 })
 

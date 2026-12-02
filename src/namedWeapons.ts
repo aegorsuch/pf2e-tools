@@ -335,11 +335,9 @@ export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: Ow
   }
   if (source === 'Debilitating Dart' && (level ?? entry.level) >= 10) {
     const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
-    const greaterImpactful = (level ?? entry.level) >= 17
-      || weapon.runes.some(rune => /^(?:Greater Impactful|Impactful \(Greater\))$/i.test(rune))
     return { ...entry, data: { ...entry.data, named_weapon_runes: [...new Set([
-      ...runes.filter(rune => !/^(?:Cunning|Greater Impactful|Impactful(?: \(Greater\))?)$/i.test(rune)),
-      greaterImpactful ? 'Impactful (Greater)' : 'Impactful', ...((level ?? entry.level) >= 20 ? ['Impossible'] : []),
+      ...runes.filter(rune => !/^Cunning$/i.test(rune)),
+      ...((level ?? entry.level) >= 20 ? ['Impossible'] : []),
     ])].join(';') } }
   }
   if (source === "Clear Cutter's Hatchet") {

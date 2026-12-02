@@ -271,6 +271,17 @@ it('scales both scimitars and Scorch Song without duplicating Flaming', () => {
     expect(enhanced.runes).toEqual(expect.arrayContaining(['Flaming (Greater)', 'Ashen (Greater)', 'Grievous', 'Serrating']))
     expect(enhanced.runes.filter(rune => /flaming/i.test(rune))).toHaveLength(1)
   }
+  const sarenrae: ContentEntry = { ...bow('Sarenrae', false, false), kind: 'deity',
+    data: { favored_weapon: 'Scimitar', sanctification: 'Holy', sanctification_required: true } }
+  const avenger = { ...c, className: 'Rogue', subclass: 'Avenger', deity: 'Sarenrae', level: 20 }
+  expect(effectiveWeapon(avenger, [...entries, sarenrae], owned("South Wind's Scorch Song")).runes)
+    .toEqual(expect.arrayContaining(['Flaming (Greater)', 'Ashen (Greater)', 'Grievous', 'Serrating']))
+  const avengerRunes = effectiveWeapon(avenger, [...entries, sarenrae], owned("South Wind's Scorch Song")).runes
+  expect(avengerRunes).not.toContain('Holy')
+  expect(avengerRunes).not.toContain('Astral (Greater)')
+  const otherDeity = { ...sarenrae, name: 'Other Deity' }
+  const otherRunes = effectiveWeapon({ ...avenger, deity: otherDeity.name }, [...entries, otherDeity], owned("South Wind's Scorch Song")).runes
+  expect(otherRunes).toEqual(expect.arrayContaining(['Holy', 'Astral (Greater)']))
   updateSettings({ scimitarScaling: false })
   expect(effectiveWeapon({ ...c, level: 18 }, entries, owned('Scimitar')).runes).toEqual([])
   expect(effectiveWeapon({ ...c, level: 18 }, entries, owned("South Wind's Scorch Song")).runes).toEqual(['Flaming'])
@@ -332,14 +343,14 @@ it('implements Debilitating Dart as a returning dart with its conditional saving
     const level19 = { ...c, level: 19 }
     const level20 = { ...c, level: 20 }
     expect(effectiveWeapon({ ...c, level: 9 }, entries, owned(item.name)).runes).toEqual(['Returning'])
-    expect(effectiveWeapon({ ...c, level: 10 }, entries, owned(item.name)).runes).toEqual(['Returning', 'Impactful'])
-    expect(effectiveWeapon({ ...c, level: 16 }, entries, owned(item.name)).runes).toEqual(['Returning', 'Impactful'])
-    expect(effectiveWeapon(level19, entries, owned(item.name)).runes).toEqual(['Returning', 'Impactful (Greater)'])
-    expect(effectiveWeapon(level20, entries, owned(item.name))).toMatchObject({ material: 'Orichalcum', runes: ['Returning', 'Impactful (Greater)', 'Impossible'] })
+    expect(effectiveWeapon({ ...c, level: 10 }, entries, owned(item.name)).runes).toEqual(['Returning'])
+    expect(effectiveWeapon({ ...c, level: 16 }, entries, owned(item.name)).runes).toEqual(['Returning'])
+    expect(effectiveWeapon(level19, entries, owned(item.name)).runes).toEqual(['Returning'])
+    expect(effectiveWeapon(level20, entries, owned(item.name))).toMatchObject({ material: 'Orichalcum', runes: ['Returning', 'Impossible'] })
     expect(weaponAttack(level20, entries, owned(item.name)).range).toBe(40)
-    expect(effectiveWeapon(level20, entries, { ...owned(item.name), runes: ['Impossible'] }).runes).toEqual(['Returning', 'Impactful (Greater)', 'Impossible'])
+    expect(effectiveWeapon(level20, entries, { ...owned(item.name), runes: ['Impossible'] }).runes).toEqual(['Returning', 'Impossible'])
     expect(effectiveWeapon({ ...c, level: 10 }, entries, { ...owned(item.name), runes: ['Greater Impactful'] }).runes)
-      .toEqual(['Returning', 'Impactful (Greater)'])
+      .toEqual(['Returning', 'Greater Impactful'])
     for (const displayOnly of [false, true]) {
       const html = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [owned(item.name)] }} entries={entries} save={() => {}} displayOnly={displayOnly} />)
       expect(html).toContain('>Returning</button>')
@@ -353,8 +364,9 @@ it('implements Debilitating Dart as a returning dart with its conditional saving
       const maxLevel = renderToStaticMarkup(<WeaponList c={{ ...level20, weapons: [owned(item.name)] }} entries={entries} save={() => {}} displayOnly={displayOnly} />)
       expect(maxLevel).toContain('>Impossible</button>')
       expect(maxLevel).not.toContain('>Cunning</button>')
-      expect(maxLevel).toContain('>Impactful (Greater)</button>')
-      expect(maxLevel).toContain('1d6 Force')
+      expect(maxLevel).not.toContain('>Impactful</button>')
+      expect(maxLevel).not.toContain('>Impactful (Greater)</button>')
+      expect(maxLevel).not.toContain('1d6 Force')
       expect(maxLevel).not.toContain(' + Cunning')
       expect(maxLevel).toContain('>Thrown 40</button>')
       expect(maxLevel).not.toContain('>Orichalcum</button>')

@@ -1709,6 +1709,7 @@ const PREREQUISITE_EXCLUSIVE_FEAT_GROUPS = [['Chiardmar Steed', 'Nidarrmar Steed
   ['Hellknight Preferment', 'Hellknight Signifer Preferment', 'Hellknight-Errant']]
 const MUTUALLY_EXCLUSIVE_FEAT_GROUPS = [...PREREQUISITE_EXCLUSIVE_FEAT_GROUPS,
   ['Twin Parry', 'Twin Parry (Avenger)'],
+  ['Dervish Dance', 'Dervish Dance (Avenger)'],
   ['The Hallowed Dead', 'Hallowed Dead', 'The Unholy Dead', 'Unholy Dead'],
   ['Vow of Mortal Defiance', 'Sanctified Soul', 'The Hallowed Dead', 'Hallowed Dead', 'The Unholy Dead', 'Unholy Dead']]
 const CYBORG_HEART_FEATS = ['Machine Heart', 'Mortal Heart']
@@ -2421,6 +2422,8 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
         || c.feats.filter(feat => feat.name === 'Mercy' && feat.slot !== slot.key).length < 3
           && !!featChoiceOptions(e.name, c, entries, slot.key)?.length)
       && (!isCompanionSpecialization(e.name) || specializations < 3)
+      && (e.name !== 'Dervish Dance (Avenger)' || slot.level === 2
+        || c.feats.some(feat => feat.slot === slot.key && feat.name === e.name))
       && MUTUALLY_EXCLUSIVE_FEAT_GROUPS.every((group) => !group.includes(e.name) || !group.some((name) => name !== e.name && taken.has(name)))
       && (!getSettings().exclusiveCyborgHearts || !CYBORG_HEART_FEATS.includes(e.name)
         || !CYBORG_HEART_FEATS.some(name => name !== e.name && taken.has(name)))
@@ -3436,8 +3439,7 @@ export function wizardArchetypeSpellbookChoices(c: Character, extraCantrips = 0)
 export function avengerClericSpellSlots(c: Character, entries: ContentEntry[]) {
   const dedication = c.systems.includes('pf2e') && c.className !== 'Cleric' && c.feats.some(feat => feat.name === 'Cleric Dedication'
     && featTakenLevel(feat) <= c.level)
-  if (!avengerEldritchDedication(c, entries, 'Cleric')
-    && !(dedication && activeFeatsNamed(c, 'Basic Cleric Spellcasting').length)) return undefined
+  if (!avengerEldritchDedication(c, entries, 'Cleric') && !dedication) return undefined
   const slots: Record<number, number> = { 0: 2 + 2 * activeFeatsNamed(c, 'Cantrip Expansion').length }
   if (!activeFeatsNamed(c, 'Basic Cleric Spellcasting').length) return slots
   const basicRank = Math.min(3, Math.floor((c.level - 2) / 2))
@@ -3526,7 +3528,8 @@ export function classSpellcasting(c: Character, entries: ContentEntry[]) {
   if (!traditions.length && avengerClericSpellSlots(c, entries)) return {
     traditions: ['Divine'], rank: activeFeatsNamed(c, 'Master Cleric Spellcasting').length ? 3
       : activeFeatsNamed(c, 'Expert Cleric Spellcasting').length ? 2 : 1,
-    ability: getSettings().avengerEldritchHighestMental ? highestMentalAbility(c, 'wis') : 'wis' as Ability,
+    ability: getSettings().avengerEldritchHighestMental && avengerEldritchDedication(c, entries, 'Cleric')
+      ? highestMentalAbility(c, 'wis') : 'wis' as Ability,
   }
   const manualClass = !traditions.length && (avengerEldritchCastingClass(c, entries) ?? manualSpellcastingDedication(c))
   if (manualClass) {
@@ -3852,9 +3855,8 @@ export function classSpellSlots(c: Character): Record<number, number> | undefine
 function westyrBaseSlotRank(c: Character): number | undefined {
   if (!c.systems.includes('pf2e') || c.level < 1) return undefined
   const className = c.className ?? ''
-  if (!['Animist', 'Bard', 'Champion', 'Cleric', 'Druid', 'Magus', 'Necromancer', 'Oracle', 'Psychic',
-    'Ranger', 'Sorcerer', 'Summoner', 'Witch', 'Wizard'].includes(className)) return undefined
-  const slots = baseClassSpellSlots(c) ?? (FLEXIBLE_SPELLCASTER_CLASSES.has(className) ? c.spellcasting?.slots : undefined)
+  const slots = baseClassSpellSlots(c) ?? (FLEXIBLE_SPELLCASTER_CLASSES.has(className)
+    || manualSpellcastingDedication(c) ? c.spellcasting?.slots : undefined)
   if ((slots?.[1] ?? 0) > 0) return 1
   if (Object.entries(slots ?? {}).some(([rank, count]) => Number(rank) > 0 && count > 0)) return undefined
   return (slots?.[0] ?? 0) > 0 ? 0 : undefined
@@ -10480,6 +10482,8 @@ function hasFavoredWeaponProgression(c: Character, entries: ContentEntry[]) {
 
 function withFavoredWeaponProgression(c: Character, entries: ContentEntry[], weapon: OwnedWeapon): OwnedWeapon {
   if (!hasFavoredWeaponProgression(c, entries) || !isFavoredWeapon(c, entries, weapon.name)) return weapon
+  if (c.deity === 'Sarenrae' && rogueRackets(c, entries).includes('Avenger')
+    && weapon.name === "South Wind's Scorch Song") return weapon
   const sanctification = deitySanctification(c, entries).selected
   if (!sanctification || c.level < 11) return weapon
   const runes = weapon.runes.filter(rune => !['Astral', 'Holy', 'Unholy'].includes(runeBaseName(rune)))
@@ -11230,8 +11234,7 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
     if (builtIn) enhanced = { ...enhanced, potency: Math.max(enhanced.potency, builtIn.potency),
       striking: Math.max(enhanced.striking, builtIn.striking), runes: [...new Set([...builtIn.runes,
         ...enhanced.runes.filter(rune => !(
-          entry?.data.named_weapon_source === 'Debilitating Dart' && runeBaseName(rune) === 'Impactful'
-          || entry?.data.named_weapon_source === 'Shadowpiercer' && runeBaseName(rune) === 'Astral'
+          entry?.data.named_weapon_source === 'Shadowpiercer' && runeBaseName(rune) === 'Astral'
           || entry?.data.named_weapon_source === 'Scalding Gauntlet' && runeBaseName(rune) === 'Ashen'
         ) || !builtIn.runes.some(built => runeBaseName(built) === runeBaseName(rune)))])] }
     if (entry?.data.named_weapon_source === 'Serithtial' && builtIn) {

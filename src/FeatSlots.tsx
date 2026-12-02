@@ -71,6 +71,17 @@ interface FeatSlotsProps extends SectionProps {
   selectors?: { key: string; level: number; name?: string; control: ReactNode }[]
 }
 
+const standardFeatKeysCache = new WeakMap<Character, { settings: ReturnType<typeof getSettings>; keys: Set<string> }>()
+function standardFeatKeys(c: Character) {
+  let cached = standardFeatKeysCache.get(c)
+  const settings = getSettings()
+  if (!cached || cached.settings !== settings) {
+    cached = { settings, keys: new Set(plannedSlots({ ...c, extraSlots: [] }).map(slot => slot.key)) }
+    standardFeatKeysCache.set(c, cached)
+  }
+  return cached.keys
+}
+
 export function WhirlingThrowRoll({ c }: Pick<SectionProps, 'c'>) {
   const strength = abilityMod(c.abilities.str)
   const maximum = Math.max(0, 10 + 5 * strength)
@@ -476,7 +487,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
   const classArchetype = selectedClassArchetype(c, entries)?.name
   const isClassArchetypeFeat = (entry: ContentEntry) => !!classArchetype
     && entry.traits.some(trait => /^archetype$/i.test(trait)) && archetypesOf(entry).includes(classArchetype)
-  const standardKeys = new Set(plannedSlots({ ...c, extraSlots: [] }).map((slot) => slot.key))
+  const standardKeys = standardFeatKeys(c)
   const aboveLevel = c.feats.filter((f) => {
     if (!f.slot) return false
     const category = f.slot.split(':')[0] as FeatSlotCategory
