@@ -121,6 +121,8 @@ export function characterHeritages(c: Character, entries: ContentEntry[]) {
 }
 
 export function characterSize(c: Character, entries: ContentEntry[]) {
+  if (c.systems.includes('pf2e')
+    && c.feats.some(feat => feat.name === "Jotun's Heart" && featTakenLevel(feat) <= c.level)) return 'Huge'
   const heritageSize = characterHeritages(c, entries).find(entry => typeof entry.data.size === 'string')?.data.size
   const ancestrySize = c.ancestry === undefined ? undefined : namedEntries(entries).ancestry.get(c.ancestry)
     ?.find(entry => entry.systems.some(system => c.systems.includes(system)))?.data.size

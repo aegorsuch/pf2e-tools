@@ -1483,6 +1483,15 @@ it("applies Giant's and Titan's Stature size, reach, clumsy, and Rage gating", (
   expect(giantStatureChange({ ...c, activeSpells: ['Untamed Form'] }, 'Large').activeSpells).toEqual([])
 })
 
+it("shows Jotun's Heart size in defense only after the feat is active", () => {
+  const ancestry = content('ancestry', 'Jotunborn', { size: 'Large' })
+  const c: Character = { ...base, level: 17, ancestry: 'Jotunborn', feats: [feat("Jotun's Heart", 17)] }
+  const markup = (character: Character) => renderToStaticMarkup(
+    <SkillsSection c={character} entries={[ancestry]} save={() => {}} part="defense" />)
+  expect(markup(c)).toContain('<small>Size</small><b>Huge</b>')
+  expect(markup({ ...c, level: 16 })).not.toContain('<small>Size</small><b>Huge</b>')
+})
+
 it('applies chosen Giant raging resistance only from level 9 and while raging', () => {
   const c: Character = { ...base, level: 9, className: 'Barbarian', subclass: 'Giant',
     raging: true, giantRagingResistance: 'Fire', abilities: { ...base.abilities, con: 18 } }

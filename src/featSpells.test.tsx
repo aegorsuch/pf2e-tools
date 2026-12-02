@@ -164,7 +164,7 @@ it('auto-heightens fixed-rank Primal Rampage spells and their effects, restoring
   expect(resistances(c, entries)).toContainEqual({ damage: 'Physical (except adamantine)', value: 5, source: 'Mountain Resilience' })
 })
 
-it('shows Build the First Walls as a daily Wall of Stone effect with the feat limits', () => {
+it('shows Build the First Walls as an occult innate spell with the feat limits', () => {
   const wall = { ...entry('Wall of Stone', 'spell', { actions: 'Three Actions', range: 120 }), level: 5,
     description: 'Stone wall: Hardness 14 and 50 Hit Points.' }
   const feat = { ...entry('Build the First Walls', 'feat'), level: 9,
@@ -173,20 +173,20 @@ it('shows Build the First Walls as a daily Wall of Stone effect with the feat li
   const entries = [feat, wall]
   const grants = grantedFeatSpells(c, entries)
   expect(grants).toHaveLength(1)
-  expect(grants[0]).toMatchObject({ source: feat.name, rank: 5, rule: { kind: 'feat', frequency: 'once per day' } })
+  expect(grants[0]).toMatchObject({ source: feat.name, rank: 5, rule: { kind: 'innate', tradition: 'occult', frequency: 'once per day' } })
   expect(grants[0].entry.description).toBe(feat.description)
   expect(dailyInnateUses(c, grants[0])?.limit).toBe(1)
   expect(grantedFeatSpells({ ...c, level: 8 }, entries)).toEqual([])
   expect(unresolvedFeatSpells(c, [feat]).map(item => item.name)).toContain('Wall of Stone')
   const markup = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
-  expect(markup).toContain('Build the First Walls · Spell Rank 5')
+  expect(markup).toContain('Occult Spell Rank 5')
   expect(markup).toContain('Wall of Stone')
   expect(markup).toContain('<small>Duration</small>1 hour')
   expect(markup).toContain('Wall up to 60 feet long and 10 feet high')
   expect(markup).toContain('Hardness 10 and 20 Hit Points')
   expect(markup).not.toContain('Hardness 14 and 50 Hit Points')
   updateSettings({ innateAutoHeighten: true })
-  expect(grantedFeatSpells({ ...c, level: 20 }, entries)[0].rank).toBe(5)
+  expect(grantedFeatSpells({ ...c, level: 20 }, entries)[0].rank).toBe(10)
 })
 
 it('grants Lizardfolk innate spells with fixed ranks and daily use tracking', () => {
@@ -1035,6 +1035,28 @@ it('tracks Homeward Bound twice weekly with its planar restriction and heritage 
   expect(markup).toContain('2 of 2 uses remaining')
   expect(markup).toContain('Only between the First World and the Universe')
   expect(grantedFeatSpells({ ...c, level: 16 }, [teleport])).toEqual([])
+})
+
+it("grants Jotun's Transposition with two weekly uses and its planar restrictions", () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ["Jotun's Transposition", 'Interplanar Teleport']
+    .includes(String(hit._source?.name))), 'pf2e')
+  const source = entries.find(item => item.kind === 'feat' && item.name === "Jotun's Transposition")!
+  const c: Character = { ...base, level: 17, ancestry: 'Jotunborn',
+    feats: [{ ...taken(source.name, 17), sourceId: source.id }] }
+  const grants = grantedFeatSpells(c, entries)
+  expect(grants).toHaveLength(1)
+  const [grant] = grants
+  expect(grant).toMatchObject({ entry: { name: 'Interplanar Teleport' }, source: source.name, rank: 7,
+    rule: { kind: 'innate', tradition: 'occult', frequency: 'twice per week',
+      condition: 'Self only; no planar key required for the Ethereal Plane, Universe, or Fray' } })
+  expect(dailyInnateUses(c, grant)?.limit).toBe(2)
+  expect(dailyInnateUses({ ...c, innateSpellUses: { [grant.usageKey]: [0] } }, grant)?.remaining).toBe(1)
+  const markup = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
+  expect(markup).toContain('2 of 2 uses remaining')
+  expect(grantedFeatSpells({ ...c, level: 16 }, entries)).toEqual([])
+  expect(grantedFeatSpells({ ...c, feats: [] }, entries)).toEqual([])
+  expect(unresolvedFeatSpells(c, [source])).toMatchObject([{ name: 'Interplanar Teleport' }])
 })
 
 it('applies and clears Pyre Resist Energy selections, including heightened defaults', () => {

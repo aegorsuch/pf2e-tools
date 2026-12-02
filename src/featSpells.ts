@@ -759,7 +759,7 @@ function computeGrantedFeatSpells(c: Character, entries: ContentEntry[], consoli
       if (spell) out.push({
         entry: { ...spell, description: source?.description || 'Create a wall of dirt with the effects of Wall of Stone. The wall is up to 60 feet long and 10 feet high, must stand vertically, and lasts 1 hour or until dismissed. Each 10-foot-by-10-foot section has AC 10, Hardness 10, and 20 Hit Points.',
           data: { ...spell.data, actions: 'Three Actions', duration: 3600, area: 'Wall up to 60 feet long and 10 feet high' } },
-        source: feat.name, rule: { kind: 'feat', spells: [spell.name], frequency: 'once per day', fixedRank: true },
+        source: feat.name, rule: { kind: 'innate', spells: [spell.name], tradition: 'occult', frequency: 'once per day', fixedRank: true },
         rank: spell.level, usageKey: JSON.stringify([selection, feat.name, 'wall of stone']),
       })
       continue
@@ -974,6 +974,14 @@ function computeGrantedFeatSpells(c: Character, entries: ContentEntry[], consoli
       if (entry && tradition) out.push({ entry, source: feat.name,
         rule: { kind: 'innate', spells: [entry.name], tradition, frequency: 'twice per week',
           condition: 'Only between the First World and the Universe; no planar key required' },
+        rank: entry.level, usageKey: JSON.stringify([selection, feat.name, 'weekly']) })
+      continue
+    }
+    if (feat.name === "Jotun's Transposition" && c.systems.includes('pf2e')) {
+      const entry = matchingSpells(entries, 'Interplanar Teleport').find(spell => spell.systems.includes('pf2e'))
+      if (entry) out.push({ entry, source: feat.name,
+        rule: { kind: 'innate', spells: [entry.name], tradition: 'occult', frequency: 'twice per week',
+          condition: 'Self only; no planar key required for the Ethereal Plane, Universe, or Fray' },
         rank: entry.level, usageKey: JSON.stringify([selection, feat.name, 'weekly']) })
       continue
     }
@@ -1360,10 +1368,11 @@ export function unresolvedFeatSpells(c: Character, entries: ContentEntry[]): { n
       return matchingSpells(entries, 'Plant Form').some(entry => entry.systems.includes('pf2e'))
         ? [] : [{ name: 'Plant Form', source }]
     }
-    if (feat.name === 'Natural Illusionist' || feat.name === 'True Shapeshifter' || feat.name === 'Cautious Curiosity' || feat.name === 'Homeward Bound') {
+    if (feat.name === 'Natural Illusionist' || feat.name === 'True Shapeshifter' || feat.name === 'Cautious Curiosity'
+      || feat.name === 'Homeward Bound' || feat.name === "Jotun's Transposition") {
       const names = feat.name === 'Natural Illusionist' ? ['Illusory Disguise', 'Item Facade', 'Ventriloquism']
         : feat.name === 'True Shapeshifter' ? ['Nature Incarnate']
-        : feat.name === 'Homeward Bound' ? ['Interplanar Teleport'] : ['Disguise Magic', 'Silence']
+        : feat.name === 'Homeward Bound' || feat.name === "Jotun's Transposition" ? ['Interplanar Teleport'] : ['Disguise Magic', 'Silence']
       return names.filter(name => !matchingSpells(entries, name).some(entry => entry.systems.includes('pf2e')))
         .map(name => ({ name, source }))
     }

@@ -1693,6 +1693,7 @@ export function featPrerequisiteChecker(c: Character, entries: ContentEntry[], l
       let innateGrants: ReturnType<typeof grantedFeatSpells> | undefined
       let casting: boolean | undefined
       let hasFocusPool: boolean | undefined
+      let hasLimitedTelepathy: boolean | undefined
       const getFocus = () => focus ??= focusSpells(character, entries)
       const getInnateGrants = () => innateGrants ??= grantedFeatSpells(character, entries).filter(grant => grant.rule.kind === 'innate')
       const subclass = selectedSubclass(character, entries)
@@ -1912,10 +1913,12 @@ export function featPrerequisiteChecker(c: Character, entries: ContentEntry[], l
           }
           return unknown ? undefined : false
         },
-        limitedTelepathy: character.heritage !== 'Static Mind Lashunta' && (!!limitedTelepathy(character, entries)
-          || features.some(feature => /\blimited telepathy\b/i.test(`${feature.name} ${feature.description}`))
-          || character.feats.some(feat => featTakenLevel(feat) <= character.level
-            && /\byou (?:gain|have) limited telepathy\b/i.test(byName(entries, 'feat', feat.name)?.description ?? ''))),
+        get limitedTelepathy() {
+          return hasLimitedTelepathy ??= character.heritage !== 'Static Mind Lashunta' && (!!limitedTelepathy(character, entries)
+            || features.some(feature => /\blimited telepathy\b/i.test(`${feature.name} ${feature.description}`))
+            || character.feats.some(feat => featTakenLevel(feat) <= character.level
+              && /\byou (?:gain|have) limited telepathy\b/i.test(byName(entries, 'feat', feat.name)?.description ?? '')))
+        },
         constructCompanion: character.className === 'Inventor' && /^construct(?: innovation)?$/i.test(subclass ?? '')
           || character.feats.some(feat => ['Inventor Dedication', 'Second Innovation', 'Third Innovation'].includes(feat.name)
             && /^construct(?: innovation)?$/i.test(feat.choice ?? '')),
@@ -7011,9 +7014,8 @@ export function untrainedSkillProficiency(c: Character) {
 
 export function bulkLimits(c: Character, entries: ContentEntry[]) {
   const strength = abilityMod(c.abilities.str)
-  const size = activeBattleForm(c, entries)?.size ?? giantStatureSize(c, entries) ?? enlargedChassisSize(c, entries) ?? (activeFeatsNamed(c, "Jotun's Heart").length
-    ? 'Huge' : characterSize(c, entries)
-  )
+  const size = activeBattleForm(c, entries)?.size ?? giantStatureSize(c, entries) ?? enlargedChassisSize(c, entries)
+    ?? characterSize(c, entries)
   const sizeMultipliers: Record<string, number> = { tiny: 0.5, large: 2, huge: 4, gargantuan: 8 }
   const sizeMultiplier = sizeMultipliers[size.trim().toLowerCase()] ?? 1
   const bonuses: { source: string; encumbered: number; maximum: number }[] = []
@@ -11424,7 +11426,8 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   const baseReach = num(entry?.data.reach) || (hasReachTrait ? 10 : 5)
   const normalReach = formAttack ? num(formAttack.data.reach) : ranged ? 0
     : form?.source === 'Animal Rage' && w.id === 'bestial:Frog:Tongue' ? 15
-    : heart ? Math.max(10, baseReach) + (battleStance ? 5 : 0)
+    : heart ? 10 + Math.max(0, baseReach - 5)
+      + (battleStance && (category === 'Unarmed' ? w.name === 'Fist' : weaponHeld(c, entries, w)) ? 5 : 0)
     : battleStance && weaponHands(entries, w, c) === 2 && !hasReachTrait ? 10
     : c.raging && isFeatEffectActive(c, "Giant's Lunge") || mutated === 'reach' ? Math.max(10, baseReach) : baseReach
   const stature = giantStatureSize(c, entries)

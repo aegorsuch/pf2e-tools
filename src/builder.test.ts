@@ -4,7 +4,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import * as featChoices from './featChoices'
 import { ancestralSkills, monkPathRanks, movementSpeeds, armorRanks, weaponRanks, featChoiceOptions, enhancedSensesChoice, armorSpecialization, autoClassSkills, automaticFeatGrants, bulkLimits, classLabel, characterAncestryLabel, characterSummary, subclassOptions, subclassSkillChoice, subclassSkillGrants, selectedSubclass, investigatorSkillfulLessonSkills, availableOrders, featLores, trainedFeatLores, senses, additionalSkillCount, ancestryLabel, armorClass, boostSlots, cannyAcumenOptions, classFeatures, classSkills, computeAbilities, baseItems, eligibleFeats, featPrerequisiteChecker, isMagicItem, isVersatileHeritage, heritagesFor, languageAllowance, languageGroups, maxHp, normalizeConditionalSkillChoices, orphanedArchetypeFeats, focusSpells, orderMagicOptions, propertyRunes, resistances, savingThrowBreakdown, starfinderArmorPenalties, automaticSpecificArmorUpgrades, untrainedSkillProficiency, unslottedFeats, speed, initiativeBonus, perceptionCircumstance, plannedSlots, ranksAt, skillRankBudget, weaponAttack, weaponHands, activeFeatsNamed, precisionEdgeDamageDice, enlargedChassisSize, giantWeaponClumsy, giantClumsySource, unconventionalWeaponChoice, weaponAccessSources, spellRemovalChange, syncClassArchetypeDedication, warriorLegendWeakness, parryValue, temporaryHpGrant } from './builder'
 import { getSettings, updateSettings } from './settings'
-import { characterHeritages } from './heritages'
+import { characterHeritages, characterSize } from './heritages'
 import { automaticFeatChoiceKey, coreAttunementOptions, grantedFeatSpells } from './featSpells'
 import { apexSkillBonus, shieldStats, activeHomebrewDedications, homebrewDedication, hitPointBonuses, terrainExpertiseBenefits, terrainExpertiseOptions, normalizeGrantedSkillSpending } from './builder'
 import { characterClassSkills, classExtraSlots, classRepertoireRows, classSpellSlots, classSpellcasting, featSelectionLevel, migrateAdoptedAncestryChoices, skillRankGrantSources, wizardSchoolBookSpells } from './builder'
@@ -766,8 +766,19 @@ it('applies Jotunborn skill grants, senses, resistance, size, and reach', () => 
   expect(resistances(c, entries)).toContainEqual({ damage: 'Cold', value: 2, source: 'Planar Resilience' })
   expect(featChoiceOptions('Planar Resilience', c, entries, 'ancestry:1:0')).toEqual(['Cold', 'Fire'])
   expect(bulkLimits(c, entries).size).toBe('Huge')
+  expect(characterSize(c, entries)).toBe('Huge')
+  expect(characterSize({ ...c, level: 4 }, entries)).toBe('Large')
+  expect(characterSize({ ...c, feats: c.feats.filter(feat => feat.name !== "Jotun's Heart") }, entries)).toBe('Large')
   expect(maxHp(c, entries)).toBe(65)
+  expect(hitPointBonuses(c, entries)).toContainEqual({ source: "Jotun's Heart", value: 5 })
+  expect(weaponAttack({ ...c, activeStance: undefined }, entries, { id: 'sword', name: 'Greatsword', potency: 0, striking: 0, runes: [] }).reach).toBe(10)
   expect(weaponAttack(c, entries, { id: 'sword', name: 'Greatsword', potency: 0, striking: 0, runes: [] }).reach).toBe(15)
+  const polearm = entry('weapon', 'Test Polearm', { weapon_category: 'Martial', weapon_type: 'Melee', damage: '1d8 piercing' }, 1, ['Reach'])
+  const claw = entry('weapon', 'Test Claw', { weapon_category: 'Unarmed', weapon_type: 'Melee', damage: '1d4 slashing' })
+  const weapon = (name: string) => ({ id: name, name, potency: 0, striking: 0, runes: [] })
+  expect(weaponAttack(c, [...entries, polearm], weapon(polearm.name)).reach).toBe(20)
+  expect(weaponAttack(c, [...entries, claw], weapon(claw.name)).reach).toBe(10)
+  expect(weaponAttack(c, entries, { ...weapon('Greatsword'), stowed: true }).reach).toBe(10)
 
   const athlete: Character = { ...base, level: 1,
     feats: [{ name: 'Jotunborn Grappler', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0' }] }

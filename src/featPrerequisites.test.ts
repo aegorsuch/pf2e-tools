@@ -2296,6 +2296,22 @@ describe('shared prerequisite enforcement', () => {
     expect(check('limited telepathy', { ...elf, ancestry: 'Human', heritage: 'Damai Human' }).missing).toEqual([])
     expect(check('limited telepathy', { ...elf, systems: ['pf2e'] }).missing).toEqual(['limited telepathy'])
   })
+  it('only checks selected feat descriptions for telepathy when needed', () => {
+    const description = vi.fn(() => 'You gain limited telepathy.')
+    const source = { ...entry('feat', 'Telepathic Gift'), get description() { return description() } }
+    const character = { ...base, ancestry: 'Human', feats: [selected(source.name)] }
+    const checker = featPrerequisiteChecker(character, [source])
+    expect(checker(target('expert in Crafting')).missing).toContain('expert in Crafting')
+    expect(description).not.toHaveBeenCalled()
+    expect(checker(target('limited telepathy')).missing).toEqual([])
+    expect(description).toHaveBeenCalledOnce()
+    expect(checker(target('limited telepathy')).missing).toEqual([])
+    expect(description).toHaveBeenCalledOnce()
+    expect(check('limited telepathy', { ...character, feats: [selected(source.name, 9)], level: 8 }, [source]).missing)
+      .toEqual(['limited telepathy'])
+    expect(featPrerequisiteChecker(character, [source], character.level, 0)(target('limited telepathy')).missing)
+      .toEqual(['limited telepathy'])
+  })
   it('requires a construct companion for No! No! I Created You!', () => {
     const inventor: Character = { ...base, className: 'Inventor', subclass: 'Construct' }
     expect(check('construct companion', inventor).missing).toEqual([])

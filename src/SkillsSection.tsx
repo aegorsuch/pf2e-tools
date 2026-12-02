@@ -1155,8 +1155,9 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
           {!!activeFeatsNamed(c, 'Towering Transformation').length && <SourceNote source="Towering Transformation"
             note={`When a polymorph increases your size, enemies smaller than your new size within 30 feet attempt Will saves against ${classDifficultyClass(c, entries) ?? 'your class DC'} or your spell DC, whichever is higher. Failure causes frightened 1; critical failure causes frightened 2 and allows you to push the target up to 10 feet.`} />}
         </div>}
-        {(giantStatureSize(c, entries) ?? enlargedChassisSize(c, entries)) && <div className="defense-summary">
-          <span><small>Size</small><b>{giantStatureSize(c, entries) ?? enlargedChassisSize(c, entries)}</b></span>
+        {(giantStatureSize(c, entries) ?? enlargedChassisSize(c, entries)
+          ?? (!form && activeFeatsNamed(c, "Jotun's Heart").length ? characterSize(c, entries) : undefined)) && <div className="defense-summary">
+          <span><small>Size</small><b>{giantStatureSize(c, entries) ?? enlargedChassisSize(c, entries) ?? characterSize(c, entries)}</b></span>
         </div>}
         <ArmorProficiency c={c} entries={entries} />
         <h4>Armor</h4>
