@@ -3,7 +3,7 @@ import { act, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { SpellActions } from './SpellDamage'
-import { SpellsSection, SpiritOfTheBeastOptions, TailwindActions } from './SpellsSection'
+import { AnimalFeatureOptions, SpellsSection, SpiritOfTheBeastOptions, TailwindActions } from './SpellsSection'
 import { StatusesContent, StatusesSummary } from './StatusesSection'
 import { SensesAndSpeedSummary, SkillsSection } from './SkillsSection'
 import { MinionsSection } from './MinionsSection'
@@ -1268,7 +1268,12 @@ it('selects Animal Feature effects from statuses with the active Persistent Anim
     expect(activeAnimalFeatures(current, [spell])).toEqual(['Claws', 'Fish Tail', 'Jaws', 'Owl Eyes', 'Wings'])
     expect(activeAnimalFeatures({ ...current, level: 7 }, [spell])).toEqual(['Wings'])
     await act(async () => container.querySelector<HTMLInputElement>('[aria-label="Animal Feature: Jaws"]')!.click())
-    expect(activeAnimalFeatures(current, [spell])).toContain('Jaws')
+    expect(activeAnimalFeatures(current, [spell])).not.toContain('Jaws')
+    await act(async () => container.querySelector<HTMLInputElement>('[aria-label="Animal Feature: Claws"]')!.click())
+    expect(activeAnimalFeatures(current, [spell])).not.toContain('Claws')
+    await act(async () => container.querySelector<HTMLInputElement>('[aria-label="Animal Feature: Claws"]')!.click())
+    expect(activeAnimalFeatures(current, [spell])).toContain('Claws')
+    expect(container.querySelector<HTMLInputElement>('[aria-label="Animal Feature: Fish Tail"]')!.disabled).toBe(true)
     await act(async () => container.querySelector<HTMLInputElement>('[aria-label="Animal Feature: Wings"]')!.click())
     expect(activeAnimalFeatures(current, [spell])).not.toContain('Wings')
   } finally {
@@ -1278,6 +1283,33 @@ it('selects Animal Feature effects from statuses with the active Persistent Anim
     Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
     vi.unstubAllGlobals()
   }
+})
+
+it('turns the last persistent animal attack off and permits activating another', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const initial: Character = { id: 'animal', name: 'Test', systems: ['pf2e'], level: 8, className: 'Ranger',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Persistent Animal Feature', type: 'Class Feat', level: 8 }],
+    spells: [{ name: 'Animal Feature', rank: 2, cantrip: false }], activeSpells: ['Animal Feature'],
+    animalFeature: 'Claws', equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  let current = initial
+  function Sheet() {
+    const [c, setC] = useState(initial)
+    current = c
+    return <AnimalFeatureOptions c={c} entries={[]} save={patch => setC(previous => ({ ...previous, ...patch }))} />
+  }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<Sheet />))
+    await act(async () => container.querySelector<HTMLInputElement>('[aria-label="Animal Feature: Claws"]')!.click())
+    expect(current.activeSpells).not.toContain('Animal Feature')
+    expect(activeAnimalFeatures(current, [])).toEqual([])
+    await act(async () => container.querySelector<HTMLInputElement>('[aria-label="Animal Feature: Jaws"]')!.click())
+    expect(activeAnimalFeatures(current, [])).toEqual(['Jaws'])
+    await act(async () => container.querySelector<HTMLInputElement>('[aria-label="Animal Feature: Jaws"]')!.click())
+    expect(current.activeSpells).not.toContain('Animal Feature')
+  } finally { await act(async () => root.unmount()); vi.unstubAllGlobals() }
 })
 
 it('opens status options for Hunt Prey and Parry, with Favored Terrain controlled inline', async () => {

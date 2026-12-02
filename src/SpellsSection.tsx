@@ -417,7 +417,7 @@ export function AnimalFeatureOptions({ c, entries, save }: SectionProps) {
       const unavailable = feature.rank > Math.ceil(c.level / 2)
       return <label key={feature.name} className={unavailable ? 'disabled' : undefined}>
         <input type="checkbox" aria-label={`Animal Feature: ${feature.name}`}
-          disabled={unavailable || persistentSpellLocked(c, 'Animal Feature') && feature.name !== 'Wings' && active.includes(feature.name)} checked={active.includes(feature.name)}
+          disabled={unavailable || persistentSpellLocked(c, 'Animal Feature') && !['Claws', 'Jaws', 'Wings'].includes(feature.name) && active.includes(feature.name)} checked={active.includes(feature.name)}
           onChange={(e) => {
             if (unavailable) return
             const selected = isSpellActive(c, entries, 'Animal Feature') ? c.animalFeatures ?? active : []

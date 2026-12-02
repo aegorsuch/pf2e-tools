@@ -2476,8 +2476,8 @@ it.each(['focus', 'innate', 'prepared'] as const)('hides Animal Feature choices 
     const dialog = html.match(new RegExp(`<dialog[^>]*id="${button[1]}"[\\s\\S]*?</dialog>`))?.[0]
     expect(dialog).toBeDefined()
     expect(dialog).not.toMatch(/<dialog[^>]*\bopen(?:=|\s|>)/)
-    expect(dialog).toContain('aria-label="Animal Feature: Claws" disabled="" checked=""')
-    expect(dialog).toContain('aria-label="Animal Feature: Jaws" disabled="" checked=""')
+    expect(dialog).toContain('aria-label="Animal Feature: Claws" checked=""')
+    expect(dialog).toContain('aria-label="Animal Feature: Jaws" checked=""')
     expect(dialog).not.toContain('aria-label="Animal Feature: Wings"')
   }
   const visible = html.replace(/<dialog\b[\s\S]*?<\/dialog>/g, '')
@@ -2645,7 +2645,8 @@ it.each([
 ] as const)('locks active %s with its persistent feat, but permits initial activation', (name, level) => {
   const spell = entry(name, 'spell', { duration: 60 }, ['Focus', 'Ranger'])
   const c: Character = { ...base, className: 'Ranger', level, activeSpells: [name],
-    spells: [{ name, rank: 1, cantrip: false }], feats: [taken(`Persistent ${name}`, level)] }
+    spells: [{ name, rank: 1, cantrip: false }], feats: [taken(`Persistent ${name}`, level)],
+    ...(name === 'Animal Feature' ? { animalFeatures: ['Cat Eyes' as const] } : {}) }
   expect(spellActiveChange(c, name, false).activeSpells).toContain(name)
   expect(spellActiveChange({ ...c, feats: [] }, name, false).activeSpells).not.toContain(name)
   expect(spellActiveChange({ ...c, level: level - 1 }, name, false).activeSpells).not.toContain(name)
@@ -2657,17 +2658,23 @@ it.each([
   }
 })
 
-it('keeps persistent Animal Feature choices but permits removing wings', () => {
+it('locks persistent non-attack Animal Feature choices but permits removing claws, jaws, and wings', () => {
   const c: Character = { ...base, level: 20, activeSpells: ['Animal Feature'],
     feats: [taken('Persistent Animal Feature', 8)], spells: [{ name: 'Animal Feature', rank: 1, cantrip: false }],
-    animalFeatures: ['Claws', 'Wings'] }
+    animalFeatures: ['Claws', 'Jaws', 'Cat Eyes', 'Fish Tail', 'Owl Eyes', 'Wings'] }
   const previous = getSettings().championFormNoFlight
   try {
     updateSettings({ championFormNoFlight: false })
     const html = renderToStaticMarkup(<AnimalFeatureOptions c={c} entries={[]} save={() => {}} />)
-    expect(html).toMatch(/aria-label="Animal Feature: Claws" disabled="" checked=""/)
+    expect(html).toMatch(/aria-label="Animal Feature: Claws" checked=""/)
+    expect(html).toMatch(/aria-label="Animal Feature: Jaws" checked=""/)
     expect(html).toMatch(/aria-label="Animal Feature: Wings" checked=""/)
-    expect(spellActiveChange({ ...c, animalFeatures: ['Wings'] }, 'Animal Feature', false).activeSpells).not.toContain('Animal Feature')
+    for (const feature of ['Cat Eyes', 'Fish Tail', 'Owl Eyes']) {
+      expect(html).toContain(`aria-label="Animal Feature: ${feature}" disabled="" checked=""`)
+    }
+    for (const feature of ['Claws', 'Jaws', 'Wings'] as const) {
+      expect(spellActiveChange({ ...c, animalFeatures: [feature] }, 'Animal Feature', false).activeSpells).not.toContain('Animal Feature')
+    }
   } finally { updateSettings({ championFormNoFlight: previous }) }
 })
 

@@ -9321,7 +9321,8 @@ export function persistentSpellLocked(c: Character, name: string) {
   return c.systems.includes('pf2e') && !!c.activeSpells?.includes(name)
     && PERSISTENT_SPELLS.some(spell => spell.name === name && c.level >= spell.level)
     && activeFeatsNamed(c, `Persistent ${name}`).length > 0
-    && (name !== 'Animal Feature' || (c.animalFeatures ?? [c.animalFeature ?? 'Claws']).some(feature => feature !== 'Wings'))
+    && (name !== 'Animal Feature' || (c.animalFeatures ?? [c.animalFeature ?? 'Claws'])
+      .some(feature => !['Claws', 'Jaws', 'Wings'].includes(feature)))
 }
 
 const skyfireDice = (c: Character) => { const rank = Math.ceil(c.level / 2); return rank >= 9 ? 4 : rank >= 7 ? 3 : rank >= 5 ? 2 : 1 }

@@ -3014,7 +3014,7 @@ it('preserves legacy single Animal Feature when gaining Persistent Animal Featur
   ]), animalFeature: 'Jaws', activeSpells: ['Animal Feature'] }
   expect(activeAnimalFeatures(c, [])).toEqual(['Jaws'])
   expect(renderToStaticMarkup(<AnimalFeatureOptions c={c} entries={[]} save={() => {}} />))
-    .toContain('aria-label="Animal Feature: Jaws" disabled="" checked=""')
+    .toContain('aria-label="Animal Feature: Jaws" checked=""')
 })
 
 it('syncs Living Weapon fundamentals and property edits across weapons and inherited Haft Striker after reload', () => {
