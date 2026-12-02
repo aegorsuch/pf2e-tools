@@ -190,6 +190,31 @@ it('rolls both Magnetic Acceleration damage types at the cast rank', () => {
   }
 })
 
+it('splits Magnetic Acceleration Blood Rage damage between its two damage types', () => {
+  const entry: ContentEntry = { id: 'magnetic-acceleration', name: 'Magnetic Acceleration', systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 3, traits: ['Attack'], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 1 }
+  const props = { name: entry.name, rank: 3, entry, damageBonus: 8 }
+  const markup = renderToStaticMarkup(<SpellActions {...props} />)
+  expect(markup).toContain('3d6+4 Bludgeoning + 3d6+4 Piercing')
+  expect(markup).toContain('4 Persistent Bleed')
+  const odd = renderToStaticMarkup(<SpellActions {...props} damageBonus={7} />)
+  expect(odd).toContain('3d6+4 Bludgeoning + 3d6+3 Piercing')
+  expect(renderToStaticMarkup(<SpellDamageRolls name={entry.name} rank={3} damageBonus={8} />))
+    .toContain('3d6+4 bludgeoning + 3d6+4 piercing')
+
+  const actions = SpellActions(props)
+  const roll = Children.toArray(actions.props.children).find(child => isValidElement(child) && child.type === DamageRoll)
+  if (!isValidElement<Parameters<typeof DamageRoll>[0]>(roll)) throw new Error('Missing Magnetic Acceleration roll')
+  const setResult = vi.fn()
+  vi.mocked(useState).mockReturnValueOnce([undefined, setResult])
+  const tree = DamageRoll(roll.props)
+  const button = Children.toArray(tree.props.children).find(child => isValidElement(child) && child.type === 'button')
+  if (!isValidElement<{ onClick: () => void }>(button)) throw new Error('Missing Magnetic Acceleration roll button')
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  button.props.onClick()
+  expect(setResult).toHaveBeenCalledWith(expect.objectContaining({ result: [7, 7] }))
+})
+
 it('rolls heightened Shadow Strike void damage', () => {
   const entry: ContentEntry = { id: 'shadow-strike', name: 'Shadow Strike', systems: ['pf2e'], kind: 'spell',
     source: 'official', level: 4, traits: [], description: '', data: { actions: 'Three Actions' }, effects: [], updatedAt: 1 }

@@ -825,10 +825,13 @@ function baseSpellDamage(damage: Damage, name: string): Damage {
   return { ...damage, additional, components: components?.length ? components : undefined }
 }
 
-function withBloodRage(damage: Damage, bonus: number): Damage {
+function withBloodRage(damage: Damage, bonus: number, name: string): Damage {
   if (!bonus || /persistent|trigger|terrain|dismiss|turn damage|healing/i.test(damage.label)) return damage
   const physical = damage.physicalAttack || /\b(?:bludgeoning|piercing|slashing|b\/p\/s)\b/i.test(damage.type)
-  return { ...damage, bonus: (damage.bonus ?? 0) + bonus, ...(physical ? { bloodRageBleed: Math.floor(bonus / 2) } : {}) }
+  const split = name === 'Magnetic Acceleration' && damage.components?.length === 1 ? Math.trunc(bonus / 2) : 0
+  return { ...damage, bonus: (damage.bonus ?? 0) + bonus - split,
+    ...(split ? { components: damage.components?.map(component => ({ ...component, bonus: (component.bonus ?? 0) + split })) } : {}),
+    ...(physical ? { bloodRageBleed: Math.floor(bonus / 2) } : {}) }
 }
 
 export function DamageRoll({ name, damage, actions, showLabel, showFormula, disabled, onRoll, toggleResult = false, preserveDamage = false, showNote = false, buttonText, buttonLabel, resultOnButton = false, omitDamageLabel = false }: {
@@ -960,12 +963,12 @@ function CurseOfDeathActions({ rank, actions }: { rank: number; actions?: string
 export function SpellActions({ name, rank, entry, spellcastingModifier, actionOverride, damageBonus = 0 }: { name: string; rank: number; entry?: ContentEntry; spellcastingModifier?: number; actionOverride?: string; damageBonus?: number }) {
   if (name === 'Ignition' && rank >= 1)
     return <span className="weapon-form-summaries">{spellDamage(name, rank).map(damage =>
-      <span key={damage.label}><DamageRoll name={name} damage={baseSpellDamage(withBloodRage(damage, damageBonus), name)}
+      <span key={damage.label}><DamageRoll name={name} damage={baseSpellDamage(withBloodRage(damage, damageBonus, name), name)}
         actions={actionOverride ?? (typeof entry?.data.actions === 'string' ? entry.data.actions : 'Two Actions')}
         toggleResult showFormula preserveDamage resultOnButton omitDamageLabel /></span>)}</span>
   if ((name === 'Comet Charge' || name === 'Comet Charge of Rust') && rank >= 7)
     return <>{spellDamage(name, rank).map(damage => <DamageRoll key={damage.label} name={name}
-      damage={withBloodRage(damage, damageBonus)} actions={actionOverride ?? 'Two Actions'}
+      damage={withBloodRage(damage, damageBonus, name)} actions={actionOverride ?? 'Two Actions'}
       toggleResult showFormula preserveDamage resultOnButton omitDamageLabel />)}</>
   if (/^Garden of the Green Man's Growth$/i.test(name) && rank >= 10)
     return <>{spellDamage(name, rank).map((damage, index) => <DamageRoll key={damage.label} name={name}
@@ -979,13 +982,13 @@ export function SpellActions({ name, rank, entry, spellcastingModifier, actionOv
       actions={actionOverride ?? (typeof entry?.data.actions === 'string' ? entry.data.actions : undefined)} />
   if (name === 'Rend Magic' && rank >= 3) {
     const [initial, triggered] = spellDamage(name, rank)
-    return <><DamageRoll name={name} damage={withBloodRage(initial, damageBonus)} actions={actionOverride ?? 'Two Actions'} toggleResult showFormula preserveDamage resultOnButton />
+    return <><DamageRoll name={name} damage={withBloodRage(initial, damageBonus, name)} actions={actionOverride ?? 'Two Actions'} toggleResult showFormula preserveDamage resultOnButton />
       <DamageRoll name={name} damage={triggered} toggleResult preserveDamage resultOnButton /></>
   }
   const rawRolls = spellActionRolls(name, rank, entry, spellcastingModifier)
   const allRolls = rawRolls.filter(roll => !/^critical\b/i.test(roll.damage.label)
     || !rawRolls.some(other => !/^critical\b/i.test(other.damage.label))).map(roll => ({
-    ...roll, damage: baseSpellDamage(withBloodRage(roll.damage, damageBonus), name),
+    ...roll, damage: baseSpellDamage(withBloodRage(roll.damage, damageBonus, name), name),
   }))
   const action = actionOverride?.replace(/^Single Action$/i, 'One Action')
   const rolls = ['Heal', 'Rebuke Death'].includes(name) && action && /^(?:One|Two|Three) Actions?$/i.test(action)
@@ -1008,5 +1011,5 @@ export function SpellDamageRolls({ name, rank, spellcastingModifier, energyType,
   const rolls = spellDamage(name, rank, spellcastingModifier, energyType)
   return <>{rolls.filter(damage => !/^critical\b/i.test(damage.label)
     || !rolls.some(other => !/^critical\b/i.test(other.label))).map((damage) =>
-    <DamageRoll key={`${damage.label}:${damage.dice}`} name={name} damage={baseSpellDamage(withBloodRage(damage, damageBonus), name)} toggleResult preserveDamage resultOnButton omitDamageLabel />)}</>
+    <DamageRoll key={`${damage.label}:${damage.dice}`} name={name} damage={baseSpellDamage(withBloodRage(damage, damageBonus, name), name)} toggleResult preserveDamage resultOnButton omitDamageLabel />)}</>
 }
