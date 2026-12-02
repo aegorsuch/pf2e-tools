@@ -58,7 +58,7 @@ it('applies Fleshwarp senses, movement, slime, and Dreadnought bulk at the acqui
   })
   const c: Character = { ...base, ancestry: 'Fleshwarp', level: 9, feats }
   expect(senses(c, entries)).toEqual(expect.arrayContaining([
-    { value: 'Darkvision', source: 'Deepvision' }, { value: 'Motion sense (imprecise) 30 feet', source: 'Uncanny Awareness' },
+    { value: 'Darkvision', source: 'Deepvision' }, { value: 'Motion Sense (imprecise) 30 feet', source: 'Uncanny Awareness' },
   ]))
   expect(movementSpeeds(c, entries)).toEqual(expect.arrayContaining([
     expect.objectContaining({ name: 'Swim', feet: 15 }), expect.objectContaining({ name: 'Climb', feet: 15 }),

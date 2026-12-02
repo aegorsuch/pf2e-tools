@@ -6289,12 +6289,12 @@ export function senses(c: Character, entries: ContentEntry[]) {
     addVision('Electromagnetic sense (imprecise) 15 feet', 'Electromagnetic Whiskers')
   }
   if (c.systems.includes('sf2e') && activeFeatsNamed(c, 'Vibration Whiskers').length) {
-    addVision('Motion sense (imprecise) 30 feet', 'Vibration Whiskers')
+    addVision('Motion Sense (imprecise) 30 feet', 'Vibration Whiskers')
   }
   if (c.systems.includes('pf2e') && activeFeatsNamed(c, 'Uncanny Awareness').some(feat =>
     feat.sourceId ? feat.sourceId === 'feat-2524' || selectedFeatEntry(c, entries, feat.name, feat.sourceId)?.systems.includes('pf2e')
       : ancestryFeatTraits(c).includes('fleshwarp'))) {
-    addVision('Motion sense (imprecise) 30 feet', 'Uncanny Awareness')
+    addVision('Motion Sense (imprecise) 30 feet', 'Uncanny Awareness')
   }
   if (c.systems.includes('sf2e') && activeFeatsNamed(c, 'Sensitive Antennae').length) {
     addVision(`Thoughtsense (${c.level >= 9 ? 'imprecise' : 'vague'}) 30 feet`, 'Sensitive Antennae')

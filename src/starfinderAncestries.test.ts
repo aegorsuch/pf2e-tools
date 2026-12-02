@@ -877,7 +877,7 @@ it('grants skill feats, senses and resistances from Pahtra and Kasatha feats', (
     taken('Pulonis Softstep'), taken('Electromagnetic Whiskers'), taken('Vibration Whiskers'), taken('Perfectly Balanced'),
     taken('Ancestral Resistance', { choice: 'Fire' })] }
   expect(automaticFeatGrants(c, entries).map(grant => grant.name)).toEqual(expect.arrayContaining(['Cat Fall', 'Terrain Stalker', 'Streetwise', 'Feather Step']))
-  expect(senses(c, entries).map(sense => sense.value)).toEqual(expect.arrayContaining(['Electromagnetic sense (imprecise) 15 feet', 'Motion sense (imprecise) 30 feet']))
+  expect(senses(c, entries).map(sense => sense.value)).toEqual(expect.arrayContaining(['Electromagnetic sense (imprecise) 15 feet', 'Motion Sense (imprecise) 30 feet']))
   expect(resistances(c, entries)).toEqual(expect.arrayContaining([{ damage: 'Cold', value: 5, source: 'Perfectly Balanced' },
     { damage: 'Fire', value: 5, source: 'Perfectly Balanced' }]))
   const trained = { ...base, feats: [taken('Harmonic Sensitivity')], skillPicks: ['Performance'] }
