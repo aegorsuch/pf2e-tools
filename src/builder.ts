@@ -2230,6 +2230,7 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
       ? featsWithTrait(entries, candidateTraits[0]) : featIndex(entries)
   const candidates = searchable
     .filter(({ entry: e, traits }) => (!options.name || e.name === options.name)
+      && (e.name !== 'Clan Pistol' || c.ancestry?.trim().toLowerCase() === 'dwarf')
       && (!options.skillRankPrerequisitesOnly
         || /\b(?:trained|expert|master|legendary)\s+(?:in|with)\s+/i.test(String(e.data.prerequisite ?? '')))
       && (slot.category === 'bonus' || !!trait && traits.has(trait)
@@ -2867,6 +2868,7 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
     const saved = c.feats[index]?.name === name ? c.feats[index].choice?.trim().replace(/\s+/g, ' ') : undefined
     const lore = saved && !/^lore$/i.test(saved) ? /\s+lore$/i.test(saved) ? saved : `${saved} Lore` : undefined
     return commonLoreOptions([...c.lores.map(item => item.name), ...(lore ? [lore] : [])], c.deity)
+      .filter(option => /ing\s+lore$/i.test(option))
   }
   if (name === 'Finely Tuned' && c.systems.includes('sf2e')) {
     const alreadyChosen = new Set(c.feats.flatMap((feat, featIndex) =>

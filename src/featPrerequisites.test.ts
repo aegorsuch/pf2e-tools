@@ -36,6 +36,23 @@ it('orders eligible feats by level and their displayed names', () => {
     .toEqual(['Zebra', 'Anchoring Rope', 'Anchoring Arrow', 'Aardvark'])
 })
 
+it('restricts Clan Pistol feat selection to actual Dwarves, including bonus slots', () => {
+  const clanPistol = entry('feat', 'Clan Pistol', {}, 1, ['Dwarf', 'Human', 'General'])
+  const entries = [clanPistol]
+  const dwarf = { ...base, ancestry: 'Dwarf' }
+  const human = { ...base, ancestry: 'Human', feats: [
+    { name: 'Adopted Ancestry', type: 'General Feat', level: 1, choice: 'Dwarf' },
+  ] }
+  for (const slot of [
+    { category: 'ancestry' as const, level: 1, key: 'ancestry:1:0' },
+    { category: 'general' as const, level: 3, key: 'general:3:0' },
+    { category: 'bonus' as const, level: 1, key: 'bonus:1:0' },
+  ]) {
+    expect(eligibleFeats(entries, dwarf, slot, { includeUnmetPrerequisites: true })).toContain(clanPistol)
+    expect(eligibleFeats(entries, human, slot, { includeUnmetPrerequisites: true })).not.toContain(clanPistol)
+  }
+})
+
 it('offers Cave Skitter only with Cave Climber and at the correct ancestry feat level', () => {
   const feat = homebrewCharacterOptions([]).find(item => item.name === 'Cave Skitter')!
   const cave = entry('feat', 'Cave Climber', {}, 9, ['Goblin'])
