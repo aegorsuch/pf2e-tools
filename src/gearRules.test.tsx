@@ -3983,7 +3983,7 @@ it('grants Orcs a scaling knuckle dagger and scales other owned copies', () => {
     const granted = ownedWeapons(orc, [dagger]).find(weapon => weapon.id === 'granted-weapon:orc:knuckle-dagger')!
     expect(granted).toMatchObject({ name: dagger.name, stowed: true })
     expect(isLockedWeapon(orc, dagger.name, [dagger], granted.id)).toBe(true)
-    expect(effectiveWeapon(orc, [dagger], granted)).toMatchObject({ potency: 3, striking: 2, material: 'Orichalcum', runes: ['Grievous', 'Wounding', 'Serrating', 'Keen'] })
+    expect(effectiveWeapon(orc, [dagger], granted)).toMatchObject({ potency: 3, striking: 2, material: 'Orichalcum', runes: ['Grievous', 'Wounding', 'Keen', 'Bloodthirsty'] })
     expect(effectiveWeapon({ ...orc, level: 6 }, [dagger], granted).runes).toEqual([])
     expect(effectiveWeapon({ ...orc, level: 7 }, [dagger], granted).runes).toEqual([])
     expect(effectiveWeapon({ ...orc, level: 7 }, [dagger], { ...granted, potency: 2 }).runes).toEqual(['Wounding'])
@@ -3999,7 +3999,7 @@ it('grants Orcs a scaling knuckle dagger and scales other owned copies', () => {
     }
     const owned = { ...granted, id: 'purchased', runes: ['Flaming'] }
     expect(effectiveWeapon({ ...orc, ancestry: 'Human' }, [dagger], owned).material).toBe('Orichalcum')
-    expect(effectiveWeapon(orc, [dagger], { ...owned, runes: ['Grievous', 'Wounding', 'Flaming'] }).runes).toEqual(['Grievous', 'Wounding', 'Serrating', 'Keen', 'Flaming'])
+    expect(effectiveWeapon(orc, [dagger], { ...owned, runes: ['Grievous', 'Wounding', 'Flaming'] }).runes).toEqual(['Grievous', 'Wounding', 'Keen', 'Bloodthirsty', 'Flaming'])
     expect(effectiveWeapon({ ...orc, level: 17 }, [dagger], owned).material).toBeUndefined()
     const saved = { ...orc, weapons: [{ ...granted, stowed: false, runes: ['Flaming'] }] }
     expect(ownedWeapons(saved, [dagger]).filter(weapon => weapon.id === granted.id)).toMatchObject([{ stowed: false, runes: ['Flaming'] }])
@@ -4020,7 +4020,7 @@ it('grants Dromaar a knuckle dagger except Vindicators of Pharasma', () => {
   const granted = ownedWeapons({ ...dromaar, deity: 'Gorum' }, [dagger]).find(weapon => weapon.id === id)!
   expect(granted).toBeDefined()
   expect(isLockedWeapon({ ...dromaar, deity: 'Gorum' }, dagger.name, [dagger], id)).toBe(true)
-  expect(effectiveWeapon(dromaar, [dagger], granted)).toMatchObject({ material: 'Orichalcum', runes: ['Grievous', 'Wounding', 'Serrating', 'Keen'] })
+  expect(effectiveWeapon(dromaar, [dagger], granted)).toMatchObject({ material: 'Orichalcum', runes: ['Grievous', 'Wounding', 'Keen', 'Bloodthirsty'] })
   expect(ownedWeapons(dromaar, [dagger]).some(weapon => weapon.id === id)).toBe(false)
   const saved = { ...dromaar, weapons: [{ ...granted, stowed: false }] }
   expect(ownedWeapons(saved, [dagger]).some(weapon => weapon.id === id)).toBe(false)
@@ -4033,10 +4033,10 @@ it('omits automatic Wounding for Bloodragers without removing saved runes', () =
     { weapon_category: 'Martial', weapon_type: 'Melee', damage: '1d6 piercing', hands: 1 }, 0, ['Orc'])
   const weapon: OwnedWeapon = { id: 'purchased', name: dagger.name, potency: 0, striking: 0, runes: [] }
   const bloodrager: Character = { ...base, className: 'Barbarian', subclass: 'Bloodrager', level: 18 }
-  expect(effectiveWeapon(bloodrager, [dagger], weapon).runes).toEqual(['Grievous', 'Serrating', 'Keen', 'Bloodthirsty'])
+  expect(effectiveWeapon(bloodrager, [dagger], weapon).runes).toEqual(['Grievous', 'Keen', 'Bloodthirsty'])
   expect(effectiveWeapon({ ...bloodrager, level: 9 }, [dagger], weapon).runes).toEqual(['Grievous'])
-  expect(effectiveWeapon(bloodrager, [dagger], { ...weapon, runes: ['Wounding'] }).runes).toEqual(['Grievous', 'Serrating', 'Keen', 'Bloodthirsty', 'Wounding'])
-  expect(effectiveWeapon({ ...bloodrager, subclass: 'Fury' }, [dagger], weapon).runes).toEqual(['Grievous', 'Wounding', 'Serrating', 'Keen'])
+  expect(effectiveWeapon(bloodrager, [dagger], { ...weapon, runes: ['Wounding'] }).runes).toEqual(['Grievous', 'Keen', 'Bloodthirsty', 'Wounding'])
+  expect(effectiveWeapon({ ...bloodrager, subclass: 'Fury' }, [dagger], weapon).runes).toEqual(['Grievous', 'Wounding', 'Keen', 'Bloodthirsty'])
 })
 
 it('retains the Dwarf trait on Clan Pistols from older catalogs', () => {

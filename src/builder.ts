@@ -10819,7 +10819,6 @@ export function orcKnuckleDaggerRunes(c: Character, weapon: OwnedWeapon) {
   const capacity = maxPropertyRunes(potency, c.level >= 18 ? 'Orichalcum' : weapon.material)
   return [...(c.level >= 9 ? ['Grievous'] : []),
     ...(c.level >= 7 && capacity >= 2 && !isBloodrager(c) ? ['Wounding'] : []),
-    ...(c.level >= 10 ? ['Serrating'] : []),
     ...(c.level >= 13 ? ['Keen'] : []),
     ...(c.level >= 16 ? ['Bloodthirsty'] : [])].slice(0, capacity)
 }
