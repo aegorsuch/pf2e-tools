@@ -629,6 +629,15 @@ export function pathfinderAgentExpertSlots(c: Character) {
   const feat = activeFeatsNamed(c, 'Pathfinder Agent Dedication')[0]
   return feat ? [{ key: 'pathfinder-agent-expert', level: featTakenLevel(feat) }] : []
 }
+export function augmentationSurgeonExpertSlots(c: Character, entries: ContentEntry[]) {
+  if (!c.systems.includes('sf2e')) return []
+  const feat = activeFeatsNamed(c, 'Augmentation Surgeon')[0]
+  if (!feat) return []
+  const level = featTakenLevel(feat)
+  const prior = { ...c, feats: c.feats.filter(candidate => candidate !== feat) }
+  return (ranksAt(prior, entries, level).Medicine ?? 0) >= 2
+    ? [{ key: 'augmentation-surgeon-expert', level }] : []
+}
 export function normalizePathfinderAgentSkills(c: Character, entries: ContentEntry[]): Character {
   const slot = pathfinderAgentExpertSlots(c)[0]
   if (!slot || Object.prototype.hasOwnProperty.call(c.skillIncreases ?? {}, slot.key)) return c
@@ -3548,7 +3557,11 @@ export function classSpellcasting(c: Character, entries: ContentEntry[]) {
       }
     }
     return Math.max(best, rank)
-  }, hasLevelBasedRank ? c.level >= 19 ? 4 : c.level >= 15 ? 3 : c.level >= 7 ? 2 : 1 : 1)
+  }, c.systems.includes('pf2e') && c.className === 'Cleric'
+    ? selectedSubclass(c, entries) === 'Cloistered Cleric'
+      ? c.level >= 19 ? 4 : c.level >= 15 ? 3 : c.level >= 7 ? 2 : 1
+      : selectedSubclass(c, entries) === 'Warpriest' ? c.level >= 19 ? 3 : c.level >= 11 ? 2 : 1 : 1
+    : hasLevelBasedRank ? c.level >= 19 ? 4 : c.level >= 15 ? 3 : c.level >= 7 ? 2 : 1 : 1)
   return { traditions, rank, ability: CASTING_ABILITY[c.className ?? ''] as Ability | undefined }
 }
 
@@ -6954,6 +6967,7 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
   const ingenuitySlots = mechanicIngenuitySlots({ ...c, level: Math.min(c.level, beforeLevel - 1) })
   const signiferSlots = signiferExpertSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) })
   const pathfinderSlots = pathfinderAgentExpertSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) })
+  const surgeonSlots = augmentationSurgeonExpertSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries)
   const backgroundSlots = backgroundLoreIncreaseSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries)
   const increases = new Set(skillIncreaseLevels(c).filter(level => level < beforeLevel))
   // Feat-granted ranks must precede skill increases spent at later levels.
@@ -6963,7 +6977,7 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
     ...augmentationSurgeonGrants.map(grant => grant.level),
     ...(pirateLevel === undefined ? [] : [pirateLevel]), ...(ancestralLevel === undefined ? [] : [ancestralLevel]),
     ...(longevityLevel === undefined ? [] : [longevityLevel]), ...educationSlots.map(slot => slot.level),
-    ...ingenuitySlots.map(slot => slot.level), ...signiferSlots.map(slot => slot.level), ...pathfinderSlots.map(slot => slot.level),
+    ...ingenuitySlots.map(slot => slot.level), ...signiferSlots.map(slot => slot.level), ...pathfinderSlots.map(slot => slot.level), ...surgeonSlots.map(slot => slot.level),
     ...backgroundSlots.map(slot => slot.level)])].sort((a, b) => a - b)
   for (const l of levels) {
     if (l === longevityLevel) {
@@ -6975,7 +6989,7 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
       if (skill && ranks[skill] === 1 && (statDefs(c).some(stat => stat.kind === 'skill' && stat.name === skill)
         || /.+\s+lore$/i.test(skill))) ranks[skill] = 2
     }
-    for (const slot of pathfinderSlots.filter(slot => slot.level === l)) {
+    for (const slot of [...pathfinderSlots, ...surgeonSlots].filter(slot => slot.level === l)) {
       const skill = c.skillIncreases?.[slot.key]
       if (skill && ranks[skill] === 1 && (statDefs(c).some(stat => stat.kind === 'skill' && stat.name === skill)
         || /.+\s+lore$/i.test(skill))) ranks[skill] = 2
@@ -7157,7 +7171,7 @@ function groupRanks<G extends string>(c: Character, entries: ContentEntry[], gro
     }
   }
   for (const f of classFeatures(entries, c)) {
-    for (const m of f.description.matchAll(/proficiency ranks? for ([^.]*?) increases? to (expert|master|legendary)/gi)) {
+    for (const m of f.description.matchAll(/proficiency ranks? (?:for|in) ([^.]*?) increases? to (expert|master|legendary)/gi)) {
       if (!applies(m[1])) continue
       const rank = rankFromText(m[2])
       if (restrictWarriorLegendMastery && rank > 2) continue
@@ -7175,6 +7189,14 @@ function groupRanks<G extends string>(c: Character, entries: ContentEntry[], gro
 
 const baseWeaponRanks = (c: Character, entries: ContentEntry[]) => {
   const ranks = groupRanks(c, entries, WEAPON_GROUPS, 'attack_proficiency', (t) => /weapons?|unarmed attacks?/i.test(t))
+  if (c.systems.includes('pf2e') && c.className === 'Cleric') {
+    const doctrine = selectedSubclass(c, entries)
+    if (doctrine === 'Warpriest' && c.level >= 3) ranks.Martial = Math.max(ranks.Martial, c.level >= 7 ? 2 : 1)
+    if (doctrine === 'Warpriest' && c.level >= 7 || doctrine === 'Cloistered Cleric' && c.level >= 11) {
+      ranks.Simple = Math.max(ranks.Simple, 2)
+      ranks.Unarmed = Math.max(ranks.Unarmed, 2)
+    }
+  }
   if (isWitchwarper(c)) {
     for (const category of ['Simple', 'Unarmed'] as const) {
       ranks[category] = Math.max(ranks[category], c.level >= 11 ? 2 : 1)
@@ -7365,6 +7387,10 @@ function weaponTraining(c: Character, entries: ContentEntry[], weapon: OwnedWeap
 
 function baseArmorRanks(c: Character, entries: ContentEntry[]) {
   const ranks = groupRanks(c, entries, ARMOR_GROUPS, 'defense_proficiency', (t) => /armor|unarmored defense/i.test(t))
+  if (c.systems.includes('pf2e') && c.className === 'Cleric' && selectedSubclass(c, entries) === 'Warpriest') {
+    ranks.Light = Math.max(ranks.Light, c.level >= 13 ? 2 : 1)
+    ranks.Medium = Math.max(ranks.Medium, c.level >= 13 ? 2 : 1)
+  }
   if (isWitchwarper(c)) {
     for (const category of ['Light', 'Unarmored'] as const) {
       ranks[category] = Math.max(ranks[category], c.level >= 13 ? 2 : 1)
@@ -11779,12 +11805,18 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   const warriorLegendDamage = !formAttack && isWarriorOfLegend(c) && isWarriorLegendWeapon(entry)
     ? conditionValue(c, 'doomed') : 0
   const emblazon = !formAttack ? emblazonWeaponBenefit(c, entries, w) : undefined
+  const battleBonus = embodimentOfBattleBonus(c, entries)
+  const scorchBonus = !formAttack && entry?.data.named_weapon_source === "South Wind's Scorch Song"
+    && movementSpeeds({ ...c, mountedCompanionId: undefined }, entries, { includeStatus: true })
+      .some(movement => 'status' in movement && typeof movement.status === 'number' && movement.status > 0)
+    ? Math.min(4, 1 + w.striking) : 0
+  const emblazonDamage = emblazon?.type === 'normal' && !battleBonus && !scorchBonus ? 1 : 0
   const telluricDamage = c.systems.includes('pf2e') && !ranged && isFeatEffectActive(c, 'Telluric Power')
     && activeFeatsNamed(c, 'Telluric Power').length ? dice : 0
   const damageBonus = (formAttack && form ? (formAttack.data.form_damage_bonus === undefined ? form.damageBonus : num(formAttack.data.form_damage_bonus)) + (dragonFormAttack && !dragonDamage && !elementalDamage && !spiritDamage ? rageDamage : 0) : flat + Math.max(mechanicSpecialization, barbarianSpecialization, cairnSpecialization, starfinderSpecialization) + (dragonDamage || elementalDamage || spiritDamage ? 0 : rageDamage)
     + (w.id === 'mechanic:turret' && c.subclass === 'Turret' && mechanicMods?.pinpointShot ? abilityMod(c.abilities.int) : 0)
   ) + (scionTransformation && !ranged ? 2 : 0) + warriorLegendDamage - damagePenalty + (propulsiveShield ? dice : 0) + telluricDamage
-  + (emblazon?.type === 'normal' ? 1 : 0)
+  + emblazonDamage
   const livingSource = w.name === HAFT_STRIKER_WEAPON.name ? haftStrikerSource(c, entries) : w
   const jousting = !ranged && num(entry?.data.hands) === 1 && (
     c.level >= 4 && hasActiveFeatVariant(c, 'Favored Weapon Jousting') && isFavoredWeapon(c, entries, livingSource?.name ?? w.name)
@@ -11867,11 +11899,6 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   const formAttackPenalty = conditionPenalty(c, form?.source === 'Naknight Form' && form.name === 'Metal' || ranged ? 'dex' : 'str')
   const untamedBonus = form?.source === 'Untamed Form' && ownUnarmed > form.attack ? 2 : 0
   const innerBonus = innerUpheaval ? formAttack && untamedBonus && ownUnarmed + untamedBonus > form!.attack + divineAttackBonus ? 0 : 1 : 0
-  const battleBonus = embodimentOfBattleBonus(c, entries)
-  const scorchBonus = !formAttack && entry?.data.named_weapon_source === "South Wind's Scorch Song"
-    && movementSpeeds({ ...c, mountedCompanionId: undefined }, entries, { includeStatus: true })
-      .some(movement => 'status' in movement && typeof movement.status === 'number' && movement.status > 0)
-    ? Math.min(4, 1 + w.striking) : 0
   const battleExtra = Math.max(0, battleBonus - innerBonus)
   const mutateExtra = mutated === 'attack' ? Math.max(0, 1 - Math.max(innerBonus, battleBonus, divineAttackBonus)) : 0
   const blessExtra = c.systems.includes('pf2e') && activeFeatsNamed(c, 'Eternal Blessing').length
@@ -11887,7 +11914,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   return {
     entry,
     telluricDamage,
-    emblazon,
+    emblazon, emblazonDamage,
     upgrades,
     pristineLivingWeapon,
     pristineWeapon,
@@ -12338,6 +12365,7 @@ function skillIncreaseTokens(c: Character, entries: ContentEntry[]): SkillToken[
     ...(longevityExpertLevel(c) !== undefined ? [{ key: LONGEVITY_EXPERT_SLOT, rank: 2, level: longevityExpertLevel(c)! }] : []),
     ...officerEducationSlots(c).map(slot => ({ key: slot.key, rank: 2, level: slot.level })),
     ...pathfinderAgentExpertSlots(c).map(slot => ({ key: slot.key, rank: 2, level: slot.level })),
+    ...augmentationSurgeonExpertSlots(c, entries).map(slot => ({ key: slot.key, rank: 2, level: slot.level })),
     ...signiferExpertSlots(c).map(slot => ({ key: slot.key, rank: 2, level: slot.level, skills: slot.skills })),
     ...mechanicIngenuitySlots(c).map(slot => ({ key: slot.key, rank: rankCap(slot.level), level: slot.level, skills: ['Computers', 'Crafting'] })),
     ...backgroundLoreIncreaseSlots(c, entries).map(slot => ({ ...slot, rank: rankCap(slot.level) })),
@@ -12411,6 +12439,8 @@ export function normalizeGrantedSkillSpending(c: Character, entries: ContentEntr
   let next = c
   let state = spendingState(c)
   const accept = (candidate: Character, removed?: SkillTokenUpgrade) => {
+    if (augmentationSurgeonExpertSlots(next, entries).length
+      && !augmentationSurgeonExpertSlots(candidate, entries).length) return
     const after = spendingState(candidate)
     if (Object.entries(state.ranks).some(([skill, rank]) => (after.ranks[skill] ?? 0) < rank)
       || state.active.some(item => item.purchase !== removed && !after.active.some(other => other.purchase === item.purchase))) return

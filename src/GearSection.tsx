@@ -1862,7 +1862,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             scatter={!!summary.attack.entry?.systems.includes('pf2e') && summary.attack.traits.some(trait => /^scatter(?:\s|$)/i.test(trait))}
             extras={[...summary.damageRunes, ...(summary.fulminatingShot ? [{ source: 'Fulminating Shot', value: summary.fulminatingShot }] : []),
               ...(untamedPersistent ? [{ source: 'Persistent damage', value: untamedPersistent }] : [])]} />{summary.attack.propulsiveShield && <SourceNote
-            source="Propulsive Shield" note="+1 damage per weapon damage die while the solar shield is raised." />}{summary.attack.emblazon?.type === 'normal'
+            source="Propulsive Shield" note="+1 damage per weapon damage die while the solar shield is raised." />}{!!summary.attack.emblazonDamage
               && <SourceNote source="Emblazon Armament" note="Includes a +1 status bonus to damage with your deity's favored weapon." />}{!!summary.attack.telluricDamage && <SourceNote
             source="Telluric Power" note={`Includes +${summary.attack.telluricDamage} circumstance damage while you and your target stand on the same earth or stone surface. Circumstance bonuses do not stack.`} />}{summary.strikeNote && <SourceNote
             source={String(summary.attack.entry?.data.named_weapon_source ?? summary.attack.entry?.data.special_weapon_source)}

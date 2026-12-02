@@ -2680,7 +2680,8 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       && !entry.traits.some(trait => trait.toLowerCase() === 'focus')
       && String(entry.data.tradition ?? '').toLowerCase().split(/,\s*/).includes(selectedTradition.toLowerCase())) : undefined
     const warriorSpells = warrior ? featSpellOptions(c, entries, warrior) : undefined
-    const clericSpells = avengerCleric ? classSpellEntries.filter(entry => spellAccessGranted(c, entry)
+    const clericSpells = avengerCleric || c.className === 'Cleric' && c.systems.includes('pf2e')
+      ? classSpellEntries.filter(entry => spellAccessGranted(c, entry)
       && !entry.traits.some(trait => trait.toLowerCase() === 'focus')
       && String(entry.data.tradition ?? '').split(',').some(tradition => tradition.trim().toLowerCase() === 'divine')) : undefined
     const loanerOnlySpells = c.className === 'Rogue' && manualLoanerSlotRank(c) !== undefined
@@ -2732,17 +2733,26 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       if (classSystem && entry && !entry.systems.includes(classSystem)) return []
       return [entry && !spell.entryId ? { ...spell, entryId: entry.id } : spell]
     })
-    const deitySpellNames = new Set<string>()
+    const deitySpellRanks = new Map<string, number>()
+    if (classSystem === 'pf2e' && c.className === 'Cleric') {
+      const deity = entries.find(entry => entry.kind === 'deity' && !entry.deleted
+        && entry.name.toLowerCase() === c.deity?.trim().toLowerCase() && entry.systems.includes('pf2e'))
+      for (const part of String(deity?.data.cleric_spells ?? '').split(';')) {
+        const match = /^\s*(\d+)(?:st|nd|rd|th)?\s*:\s*(.+)$/i.exec(part)
+        if (!match) continue
+        for (const name of match[2].split(/\s*,\s*|\s+or\s+/i)) deitySpellRanks.set(name.trim().toLowerCase(), Number(match[1]))
+      }
+    }
     if (classSystem === 'pf2e' && c.deity?.trim().toLowerCase() === 'calistria' && selectedTradition.toLowerCase() === 'divine') {
       const calistriaSpells = new Set(['gouging claw', 'puff of poison'])
       for (const entry of classSpellEntries) {
-        if (calistriaSpells.has(entry.name.toLowerCase()) && spellAccessGranted(c, entry)) deitySpellNames.add(entry.name.toLowerCase())
+        if (calistriaSpells.has(entry.name.toLowerCase()) && spellAccessGranted(c, entry)) deitySpellRanks.set(entry.name.toLowerCase(), entry.level)
       }
     }
     const availableNames = new Set(availableClassSpells.map(spell => spell.name.toLowerCase()))
-    const deitySpells = classSpellEntries.filter(entry => deitySpellNames.has(entry.name.toLowerCase())
+    const deitySpells = classSpellEntries.filter(entry => deitySpellRanks.has(entry.name.toLowerCase())
       && !availableNames.has(entry.name.toLowerCase()))
-      .map(entry => ({ name: entry.name, entryId: entry.id, rank: entry.level,
+      .map(entry => ({ name: entry.name, entryId: entry.id, rank: Math.max(entry.level, deitySpellRanks.get(entry.name.toLowerCase())!),
         cantrip: entry.traits.some(trait => trait.toLowerCase() === 'cantrip'), forced: false }))
     const available = [...availableClassSpells, ...deitySpells]
       .filter(spell => spell.forced || !preventDuplicateSpells
@@ -2779,7 +2789,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
         const entry = spell.entryId ? spellIndex.byId.get(spell.entryId) : spellIndex.byName.get(spell.name)
         const traditions = String(entry?.data.tradition ?? '').toLowerCase().split(/,\s*/)
         return preparedClass || spell.forced || !selectedTradition || !entry || traditions.includes(selectedTradition.toLowerCase())
-          || deitySpellNames.has(spell.name.toLowerCase())
+          || deitySpellRanks.has(spell.name.toLowerCase())
       })
       .sort((a, b) => (rank === 0 ? 0 : b.baseRank - a.baseRank)
         || a.name.localeCompare(b.name) || (a.entryId ?? '').localeCompare(b.entryId ?? ''))

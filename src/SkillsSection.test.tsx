@@ -2265,6 +2265,22 @@ it('spends the Pathfinder Agent expert token using ordinary skill controls at le
   expect(skillRankBudget(c, []).expert).toBe(1)
 })
 
+it.each([false, true])('spends Augmentation Surgeon replacement expert token through skill controls (conversion %s)', conversion => {
+  const previous = getSettings().skillTokenConversion
+  updateSettings({ skillTokenConversion: conversion })
+  onTestFinished(() => updateSettings({ skillTokenConversion: previous }))
+  let c: Character = { ...base, systems: ['sf2e'], className: 'Mechanic', level: 6,
+    feats: [{ name: 'Augmentation Surgeon', type: 'Archetype Feat', level: 6 }],
+    skillPicks: ['Medicine', 'Athletics'], skillIncreases: { 3: 'Medicine' } }
+  const tree = () => SkillsSection({ c, entries: [mechanic], save: patch => { c = { ...c, ...patch } } })
+  const before = skillRankBudget(c, [mechanic]).expert
+  expect(findButtons(tree()).get('Athletics Expert')?.disabled).toBe(false)
+  ;(findButtons(tree()).get('Athletics Expert')!.onClick as () => void)()
+  expect(c.skillIncreases?.['augmentation-surgeon-expert']).toBe('Athletics')
+  expect(ranksAt(c, [mechanic]).Athletics).toBe(2)
+  expect(skillRankBudget(c, [mechanic]).expert).toBe(before - 1)
+})
+
 it('preserves a previously selected Pathfinder Agent skill as a refundable expert token', () => {
   const previous = getSettings().pathfinderAgent
   updateSettings({ pathfinderAgent: true })

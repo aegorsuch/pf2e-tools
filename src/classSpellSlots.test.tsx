@@ -679,9 +679,11 @@ it('adds Cleric Divine Font slots at the highest spell rank, restricted to Heal 
   ]
   const html = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
   expect(html).toContain('Spell Rank 1 slot 6')
-  expect(html).not.toContain('value="Heal"')
-  expect(html).not.toContain('value="Harm"')
-  expect(html).not.toContain('value="Fear"')
+  const font = /<select[^>]*aria-label="Spell Rank 1 slot 3"[\s\S]*?<\/select>/.exec(html)?.[0]
+  expect(font).toBeDefined()
+  expect(font).not.toContain('value="Heal"')
+  expect(font).not.toContain('value="Harm"')
+  expect(font).not.toContain('value="Fear"')
   expect(classSpellSlots({ ...c, level: 5 })?.[3]).toBe(7)
   expect(classSpellSlots({ ...c, level: 15 })?.[8]).toBe(8)
 })
@@ -706,6 +708,24 @@ it('automatically prepares the chosen divine font and keeps versatile font selec
   const versatile = classExtraSlots({ ...c, level: 2, feats: [{ name: 'Versatile Font', type: 'Class Feat', level: 2 }] }, entries)
     .filter(extra => extra.source === 'Divine Font')
   expect(versatile.every(extra => !extra.spell && extra.allowedSpells?.length === 2)).toBe(true)
+})
+
+it('offers divine spells and deity spells at their granted ranks to clerics', () => {
+  const deity: ContentEntry = { ...baseEntry('Patron'), kind: 'deity',
+    data: { cleric_spells: '1st: Breathe Fire; 3rd: Fireball' } }
+  const entries: ContentEntry[] = [deity, { ...baseEntry('Cleric'), data: { tradition: 'Divine', attribute: 'Wisdom' } },
+    { ...baseEntry('Bless'), kind: 'spell', level: 1, data: { tradition: 'Divine' } },
+    { ...baseEntry('Breathe Fire'), kind: 'spell', level: 1, data: { tradition: 'Arcane, Primal' } },
+    { ...baseEntry('Fireball'), kind: 'spell', level: 2, data: { tradition: 'Arcane, Primal' } },
+    { ...baseEntry('Arcane Only'), kind: 'spell', level: 1, data: { tradition: 'Arcane' } }]
+  const c: Character = { ...base, className: 'Cleric', deity: deity.name, level: 5, systems: ['pf2e'] }
+  const html = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
+  const picker = (rank: number) => new RegExp(`<select[^>]*aria-label="Spell Rank ${rank} slot 1"[\\s\\S]*?<\\/select>`).exec(html)?.[0] ?? ''
+  expect(picker(1)).toContain('Bless')
+  expect(picker(1)).toContain('Breathe Fire')
+  expect(picker(1)).not.toContain('Arcane Only')
+  expect(picker(2)).not.toContain('Fireball')
+  expect(picker(3)).toContain('Fireball')
 })
 
 it('adds Gouging Claw and Puff of Poison to Calistria Divine spell options only', () => {

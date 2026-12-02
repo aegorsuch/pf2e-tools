@@ -23,7 +23,7 @@ import { GRAPPLING_MODULE, PARRYING_RUNE, SHOVING_MODULE } from './supplemental'
 import { groupHomebrew } from './HomebrewList'
 import { EntryDescription } from './EntryDescription'
 import { crocodileBattleForm, insectBattleForm } from './battleForms'
-import { activeBattleForm, animalRageFormChange, bulkLimits, classSpellcasting, dragonTransformationChange, giantStatureChange, giantStatureSize, spellActiveChange, thrashDamage } from './builder'
+import { activeBattleForm, animalRageFormChange, bulkLimits, classSpellcasting, dragonTransformationChange, giantStatureChange, giantStatureSize, spellActiveChange, thrashDamage, weaponRanks } from './builder'
 
 const base: Character = {
   id: 'c', systems: ['pf2e'], name: 'Test', level: 10, className: 'Champion', deity: 'Iomedae',
@@ -811,6 +811,29 @@ it('grants Clerics favored weapon proficiency and advances it with their doctrin
     expect(weaponAttack(c, entries, weapon(other.name)).rank).toBe(0)
     expect(weaponAttack({ ...c, deity: undefined }, entries, weapon(advanced.name)).rank).toBe(0)
   }
+})
+
+it.each([
+  ['Warpriest', 1, 0, 1, 1], ['Warpriest', 3, 1, 1, 1], ['Warpriest', 7, 2, 1, 1],
+  ['Warpriest', 13, 2, 2, 2], ['Warpriest', 19, 2, 2, 3],
+  ['Cloistered Cleric', 6, 0, 0, 1], ['Cloistered Cleric', 7, 0, 0, 2],
+  ['Cloistered Cleric', 15, 0, 0, 3], ['Cloistered Cleric', 19, 0, 0, 4],
+] as const)('advances %s doctrine proficiencies at level %i', (subclass, level, martial, armor, spell) => {
+  const cleric = content('class', 'Cleric', { attack_proficiency: 'Trained in simple weapons, trained in unarmed attacks',
+    defense_proficiency: 'Trained in unarmored defense', tradition: 'Divine', attribute: 'Wisdom' })
+  const c: Character = { ...base, className: 'Cleric', subclass, level, feats: [] }
+  expect(weaponRanks(c, [cleric]).Martial).toBe(martial)
+  expect(armorRanks(c, [cleric]).Light).toBe(armor)
+  expect(armorRanks(c, [cleric]).Medium).toBe(armor)
+  expect(classSpellcasting(c, [cleric])?.rank).toBe(spell)
+})
+
+it('applies Cleric Divine Defense to unarmored defense from official class data', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const entries = mapAonHits(hits.filter(hit => hit._source?.name === 'Cleric' && hit._source?.category === 'class'
+    || hit._source?.name === 'Divine Defense' && hit._source?.class === 'Cleric'), 'pf2e')
+  const c: Character = { ...base, className: 'Cleric', subclass: 'Cloistered Cleric', level: 13, feats: [] }
+  expect(armorRanks(c, entries).Unarmored).toBe(2)
 })
 
 it('grants Vindicator favored weapon proficiency and qualifying Deadly Simplicity at level 1', () => {

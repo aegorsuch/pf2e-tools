@@ -94,6 +94,23 @@ it("implements South Wind's Scorch Song with Warming Zephyr and striking-based f
     .toEqual([expect.objectContaining({ source: 'Embodiment of Battle (status)', value: '2' })])
 })
 
+it("adds Emblazon Armament's damage bonus to South Wind's Scorch Song", () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['equipment-5030', 'weapon-393', 'deity-292']
+    .includes(String(hit._id))), 'pf2e')
+  const weapon = owned("South Wind's Scorch Song")
+  const cleric: Character = { ...c, className: 'Cleric', deity: 'Sarenrae', level: 20, weapons: [weapon],
+    feats: [{ name: 'Emblazon Armament', type: 'Class Feat', level: 2 }] }
+  const attack = weaponAttack(cleric, entries, weapon)
+  expect(attack.emblazon).toEqual({ type: 'normal' })
+  const baseline = weaponAttack({ ...cleric, feats: [] }, entries, weapon)
+  expect(attack.damage).not.toBe(baseline.damage)
+  const zephyr = { ...cleric, weapons: [{ ...weapon, warmingZephyrActive: true }] }
+  const zephyrAttack = weaponAttack(zephyr, entries, zephyr.weapons[0])
+  expect(zephyrAttack.emblazonDamage).toBe(0)
+  expect(zephyrAttack.additionalDamage).toContainEqual(expect.objectContaining({ source: "South Wind's Scorch Song (status)" }))
+})
+
 it("uses Avenger's master weapon proficiency for Scorch Song at level 20", () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
   const entries = mapAonHits(hits.filter(hit => ['equipment-5030', 'weapon-393', 'deity-292', 'class-37',

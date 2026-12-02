@@ -1,4 +1,5 @@
 import { parseClericSpells, parseDeityAbout, parseFeatLanguages } from './aonQuery'
+import * as builder from './builder'
 import { mapAonHit } from './aon'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import * as featChoices from './featChoices'
@@ -228,6 +229,35 @@ it('grants Medicine training or Expert from Augmentation Surgeon at acquisition'
   expect(ranksAt(trained, []).Medicine).toBe(2)
   expect(ranksAt({ ...trained, skillIncreases: { 7: 'Medicine' } }, []).Medicine).toBe(3)
   expect(ranksAt({ ...untrained, systems: ['pf2e'] }, []).Medicine ?? 0).toBe(0)
+})
+
+it('adds an expert skill token when Augmentation Surgeon duplicates prior Medicine expertise', () => {
+  const feat = { name: 'Augmentation Surgeon', type: 'Archetype Feat', level: 6 }
+  const prior: Character = { ...base, systems: ['sf2e'], level: 8, feats: [],
+    skillPicks: ['Medicine', 'Athletics'], skillIncreases: { 3: 'Medicine' } }
+  const surgeon = { ...prior, feats: [feat] }
+  expect(skillRankBudget(surgeon, []).expert).toBe(skillRankBudget(prior, []).expert + 1)
+  expect(ranksAt({ ...surgeon, skillIncreases: { 3: 'Medicine', 'augmentation-surgeon-expert': 'Athletics' } }, []).Athletics).toBe(2)
+  expect(normalizeGrantedSkillSpending(surgeon, []).skillIncreases?.[3]).toBe('Medicine')
+  expect(skillRankBudget({ ...surgeon, level: 5 }, []).expert).toBe(skillRankBudget({ ...prior, level: 5 }, []).expert)
+  expect(skillRankBudget({ ...surgeon, skillIncreases: { 7: 'Medicine' } }, []).expert)
+    .toBe(skillRankBudget({ ...prior, skillIncreases: { 7: 'Medicine' } }, []).expert)
+  expect(skillRankBudget({ ...surgeon, systems: ['pf2e'] }, []).expert)
+    .toBe(skillRankBudget({ ...prior, systems: ['pf2e'] }, []).expert)
+})
+
+it('preserves converted Medicine spending that qualifies for the Surgeon replacement token', () => {
+  const previous = getSettings().skillTokenConversion
+  updateSettings({ skillTokenConversion: true })
+  onTestFinished(() => updateSettings({ skillTokenConversion: previous }))
+  const early: Character = { ...base, systems: ['sf2e'], level: 3, feats: [], skillPicks: ['Medicine'] }
+  const purchases = builder.skillTokenPurchase(early, [], 'Medicine', 2)
+  expect(purchases).toBeDefined()
+  const c: Character = { ...early, level: 6, skillTokenUpgrades: purchases,
+    feats: [{ name: 'Augmentation Surgeon', type: 'Archetype Feat', level: 6 }] }
+  expect(normalizeGrantedSkillSpending(c, []).skillTokenUpgrades).toEqual(purchases)
+  expect(builder.augmentationSurgeonExpertSlots(c, [])).toHaveLength(1)
+  expect(builder.skillTokenState(c, []).active).toHaveLength(1)
 })
 
 const entry = (kind: ContentEntry['kind'], name: string, data: ContentEntry['data'] = {}, level = 1, traits: string[] = []): ContentEntry => ({
