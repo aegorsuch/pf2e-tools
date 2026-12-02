@@ -1854,8 +1854,10 @@ it('renders rank-scaled rollers beside owned spells and omits unavailable spell 
   }
   const markup = renderToStaticMarkup(<SpellsSection c={c} entries={[]} save={() => {}} />)
   expect(markup).toContain('Damage: 20d6 poison')
-  expect(markup).toContain('Contact damage: 5d8 poison')
-  expect(markup).toContain('Critical failure: 9d4 persistent bleed')
+  expect(markup).toContain('title="Damage: 5d8 poison">5d8 Poison</button>')
+  expect(markup).toContain('title="Damage: 9d4 persistent bleed">9d4 Persistent Bleed</button>')
+  expect(markup).not.toContain('Contact damage:')
+  expect(markup).not.toContain('Critical failure:')
   expect(markup).toContain('Sustain damage: 14d6 piercing')
   expect(markup).toContain('Cone: 11d8 sonic')
   expect(markup).toContain('aria-label="Roll Heal Animal: 1-action healing"')

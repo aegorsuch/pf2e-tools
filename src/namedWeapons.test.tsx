@@ -904,14 +904,16 @@ it('shows both Blade of Fallen Stars attacks and lets inventory switch its activ
   const save = (patch: Partial<Character>) => { saved = { ...saved, ...patch } }
   const meleeMarkup = renderToStaticMarkup(<WeaponList c={saved} entries={namedCatalog} save={save} />)
   expect(meleeMarkup).toContain('Melee Attack')
-  expect(meleeMarkup).toMatch(/Melee Attack[\s\S]*?Ranged \(30\) Attack[\s\S]*?\(inactive\)/)
+  expect(meleeMarkup).toMatch(/Melee Attack[\s\S]*?Ranged \(30\) Attack/)
+  expect(meleeMarkup).not.toContain('(inactive)')
   const label = meleeMarkup.match(/aria-label="(Combination form: [^"]+)"/)?.[1]
   expect(label).toBeTruthy()
   changeControl(WeaponList({ c: saved, entries: namedCatalog, save }), label!, 'Ranged')
   expect(saved.weapons?.[0]).toMatchObject({ combinationForm: 'Ranged' })
   const rangedMarkup = renderToStaticMarkup(<WeaponList c={saved} entries={namedCatalog} save={save} />)
   expect(rangedMarkup).toContain('Ranged (30) Attack')
-  expect(rangedMarkup).toMatch(/Melee Attack[\s\S]*?\(inactive\)[\s\S]*?Ranged \(30\) Attack/)
+  expect(rangedMarkup).toMatch(/Melee Attack[\s\S]*?Ranged \(30\) Attack/)
+  expect(rangedMarkup).not.toContain('(inactive)')
 })
 
 it.each([false, true])('shows named weapon properties, action costs, reactions and destruction rules in both views (displayOnly=%s)', displayOnly => {

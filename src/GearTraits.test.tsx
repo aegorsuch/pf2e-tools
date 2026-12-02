@@ -31,6 +31,32 @@ it('uses the equipment system definition and reports missing custom definitions 
   expect(markup).toContain('aria-haspopup="dialog">Custom Trait</button>')
 })
 
+it('keeps cached trait matches separate by system and prefers system matches before longer fallbacks', () => {
+  const entries = [trait('Fatal Aim', 'Pathfinder Fatal Aim rules.'), trait('Fatal', 'Starfinder Fatal rules.', ['sf2e']),
+    { ...trait('Fatal Aim', 'Deleted rules.', ['sf2e']), deleted: true }]
+  const render = (system?: 'pf2e' | 'sf2e') => renderToStaticMarkup(
+    <GearTraits entries={entries} traits={['Fatal Aim d12']} system={system} />)
+  for (let pass = 0; pass < 2; pass++) {
+    expect(render()).toContain('Pathfinder Fatal Aim rules.')
+    expect(render('sf2e')).toContain('Starfinder Fatal rules.')
+    expect(render('sf2e')).not.toContain('Pathfinder Fatal Aim rules.')
+    expect(render('pf2e')).toContain('Pathfinder Fatal Aim rules.')
+    expect(render('sf2e')).not.toContain('Deleted rules.')
+  }
+})
+
+it('refreshes missing definitions and weapon groups when the catalog is replaced', () => {
+  const entries = [trait('Agile', 'Agile rules.')]
+  const render = (catalog: ContentEntry[]) => renderToStaticMarkup(
+    <GearTraits entries={catalog} traits={['Custom Trait']} weaponGroup="Sword" system="sf2e" />)
+  expect(render(entries)).toContain('Description unavailable.')
+  const updated = [...entries, trait('Custom Trait', 'New trait rules.'),
+    { ...trait('Sword', 'New group rules.', ['sf2e']), kind: 'weaponGroup' as const }]
+  expect(render(updated)).toContain('New trait rules.')
+  expect(render(updated)).toContain('New group rules.')
+  expect(render(entries)).not.toContain('New trait rules.')
+})
+
 it('shows weapon groups alongside traits with the correct system critical specialization', () => {
   const entries = [
     { ...trait('Plasma', 'Pathfinder group.'), kind: 'weaponGroup' as const },
