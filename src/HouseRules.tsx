@@ -58,6 +58,8 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
     description: 'Orc necksplitters gain Grievous, Wounding, Keen, and Bloodthirsty as levels and rune capacity permit, and become orichalcum at level 18. Bloodragers do not gain Wounding.' },
   { key: 'shieldSpikesWounding', label: 'Shield Spikes Wounding',
     description: 'Shield spikes gain Wounding at level 7 when rune capacity permits. Bloodragers do not gain Wounding.' },
+  { key: 'scaleIgroonBoss', label: 'Scale of Igroon Shield Boss',
+    description: 'Shield bosses attached to Scale of Igroon have four property rune slots and gain Shockwave.' },
   { key: 'butcheringAxeScaling', label: 'Butchering Axe Automatic Enhancements',
     description: 'Butchering axes gain Grievous, Serrating, and Keen as levels and rune capacity permit, and become orichalcum at level 18.' },
   { key: 'orcKnuckleDagger', label: 'Orc Knuckle Dagger',

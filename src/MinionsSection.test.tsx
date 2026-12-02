@@ -73,6 +73,22 @@ function hasOption(node: ReactNode, value: string): boolean {
 
 afterEach(() => vi.unstubAllGlobals())
 
+it('omits placeholder companion names without hiding real names', () => {
+  const c: Character = { id: 'c', name: 'Test', systems: ['pf2e'], level: 10,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Incredible Companion', type: 'Class Feat', level: 8, choice: 'Savage' }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    companions: [{ id: 'horse', type: 'Horse', name: 'NA' }] }
+  for (const name of ['NA', 'N/A', '']) {
+    const markup = renderToStaticMarkup(<MinionsSummary c={{ ...c, companions: [{ ...c.companions![0], name }] }} />)
+    expect(markup).toContain('Savage Horse')
+    expect(markup).not.toContain('Savage Horse (')
+  }
+  expect(renderToStaticMarkup(<MinionsSummary c={{ ...c, companions: [{ ...c.companions![0], name: 'Thunder' }] }} />))
+    .toContain('Savage Horse (Thunder)')
+  expect(c.companions![0].name).toBe('NA')
+})
+
 it('keeps the alchemical familiar with intelligence-based skills', () => {
   let c: Character = { id: 'alchemical-familiar', name: 'Test', systems: ['pf2e'], level: 8, className: 'Alchemist',
     abilities: { str: 10, dex: 10, con: 10, int: 18, wis: 10, cha: 10 },

@@ -10952,15 +10952,22 @@ export function installedWeaponUpgrades(c: Character, entries: ContentEntry[], w
 const isBloodrager = (c: Character) => c.className === 'Barbarian'
   && (selectedClassArchetype(c)?.name === 'Bloodrager' || activeFeatsNamed(c, 'Bloodrager Dedication').length > 0)
 
+export function scaleOfIgroonBoss(shield?: OwnedShield, weapon?: OwnedWeapon) {
+  return getSettings().scaleIgroonBoss && !!shield && isScaleOfIgroonShield(shield.name)
+    && /^shield boss$/i.test(weapon?.name ?? '')
+}
+
 export function scaleOfIgroonWeaponRunes(c: Character, shield?: OwnedShield, weapon?: OwnedWeapon) {
   if (!shield || !isScaleOfIgroonShield(shield.name) || !weapon || weapon.name === SHIELD_BASH.name) return []
   if (scaleOfIgroonName(shield.name) === SCALE_OF_IGROON_KLAR) return [
     ...(c.level >= 5 ? ['Cunning'] : []),
     ...(c.level >= 7 ? ['Wounding'] : []),
     ...(c.level >= 9 ? ['Grievous'] : []),
+    ...(scaleOfIgroonBoss(shield, weapon) ? ['Shockwave'] : []),
     ...(c.level >= 16 ? ['Bloodthirsty'] : []),
   ]
-  return ['Shoving', 'Grievous', ...(c.level >= 10 ? [c.level >= 17 ? 'Impactful (Greater)' : 'Impactful'] : [])]
+  return ['Shoving', 'Grievous', ...(c.level >= 10 ? [c.level >= 17 ? 'Impactful (Greater)' : 'Impactful'] : []),
+    ...(scaleOfIgroonBoss(shield, weapon) ? ['Shockwave'] : [])]
 }
 
 export function clanPistolRunes(c: Character, weapon: OwnedWeapon) {
@@ -11123,7 +11130,8 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
     if (weapon.name === SHIELD_BASH.name) return { ...weapon, material, potency: 0, striking: 0, runes: [] }
     const automatic = automaticWeaponFundamentals(c.level)
     const granted = [...scaleOfIgroonWeaponRunes(c, shield, weapon), ...shieldSpikesWoundingRunes(c, weapon, shield)]
-    const runes = [...weapon.runes.filter(rune => !granted.some(grant => runeBaseName(grant) === runeBaseName(rune))),
+    const savedRunes = weapon.runes.filter(rune => !granted.some(grant => runeBaseName(grant) === runeBaseName(rune)))
+    const runes = [...(scaleOfIgroonBoss(shield, weapon) ? savedRunes.slice(0, Math.max(0, 4 - granted.length)) : savedRunes),
       ...granted.map(rune => rune === 'Impactful' && weapon.runes.some(saved => runeName(saved) === 'Impactful (Greater)')
         ? 'Impactful (Greater)' : rune)]
     return withBlessedArmament(c, entries, { ...weapon, material,

@@ -2597,7 +2597,7 @@ it.each(['Scale of Igroon', 'Scale of Igroon (Fortress Shield)'])('grants scalin
   const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
   const attached = () => ownedWeapons(c, entries).find(w => w.id === 'boss')!
   const effective = () => effectiveWeapon(c, entries, attached())
-  expect(effective().runes).toEqual(['Flaming', 'Shoving', 'Grievous'])
+  expect(effective().runes).toEqual(['Flaming', 'Shoving', 'Grievous', 'Shockwave'])
   expect(weaponAttack(c, entries, attached()).traits).toContain('Shove')
   const render = (displayOnly = false) => renderToStaticMarkup(<WeaponList c={c} entries={entries} save={save} displayOnly={displayOnly} />)
   expect(render()).toContain('Granted by Scale of Igroon')
@@ -2606,6 +2606,9 @@ it.each(['Scale of Igroon', 'Scale of Igroon (Fortress Shield)'])('grants scalin
   expect(c.shield?.attachedWeapon?.runes).toEqual(['Shoving', 'Flaming'])
   c = { ...c, level: 10 }
   expect(effective().runes).toContain('Impactful')
+  expect(effective().runes).toHaveLength(4)
+  expect(effective().runes).not.toContain('Flaming')
+  expect(c.shield?.attachedWeapon?.runes).toContain('Flaming')
   expect(render(true)).toContain('1d6 Force')
   c = { ...c, level: 17 }
   expect(effective().runes).toContain('Impactful (Greater)')
@@ -2617,12 +2620,43 @@ it.each(['Scale of Igroon', 'Scale of Igroon (Fortress Shield)'])('grants scalin
   const card = findElement(WeaponList({ c, entries, save }), e => e.props['aria-label'] === 'Shield Boss')
   const controls = findElement(card, e => Array.isArray(e.props.runes) && typeof e.props.onChange === 'function')!
   ;(controls.props.onChange as (runes: string[]) => void)([])
-  expect(c.shield!.attachedWeapon!.runes).toEqual(['Greater Impactful', 'Shoving'])
+  expect(c.shield!.attachedWeapon!.runes).toEqual(['Greater Impactful', 'Shoving', 'Flaming'])
   c = { ...c, shield: { ...c.shield!, name: 'Steel Shield' } }
-  expect(effective().runes).toEqual(['Greater Impactful', 'Shoving'])
+  expect(effective().runes).toEqual(['Greater Impactful', 'Shoving', 'Flaming'])
   c = { ...c, shield: { ...c.shield!, name: shieldName, attachedWeapon: undefined } }
   const bash = ownedWeapons(c, entries).find(w => w.attachedTo === 'scale')!
   expect(effectiveWeapon(c, entries, bash).runes).toEqual([])
+})
+
+it('gives Scale shield bosses four slots and Shockwave while preserving inactive saved runes', () => {
+  const boss: ContentEntry = { ...weapon, name: 'Shield Boss', data: { hands: 1, damage: '1d6 bludgeoning', weapon_group: 'Shield' } }
+  const frost = { ...shifting, id: 'frost', name: 'Frost' }
+  let c: Character = { ...character([]), level: 9, weapons: [],
+    shield: { id: 'scale', name: 'Scale of Igroon', hardness: 20, hp: 160, damage: 0, raised: false,
+      attachedWeapon: { id: 'boss', name: boss.name, potency: 0, striking: 0, runes: [] } } }
+  const entries = [boss, frost]
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  const attached = () => ownedWeapons(c, entries).find(item => item.id === 'boss')!
+  const tree = (displayOnly = false) => WeaponList({ c, entries, save, displayOnly })
+  expect(effectiveWeapon(c, entries, attached()).runes).toEqual(['Shoving', 'Grievous', 'Shockwave'])
+  for (const displayOnly of [false, true]) {
+    const markup = renderToStaticMarkup(tree(displayOnly))
+    expect(markup).toContain('aria-label="Add property rune"')
+    expect(markup).toContain('>Shockwave</button>')
+  }
+  const editor = findElement(tree(true), element => Array.isArray(element.props.freeRunes)
+    && element.props.freeRunes.some((rune: { name: string }) => rune.name === 'Shockwave')
+    && typeof element.props.onChange === 'function')!
+  ;(editor.props.onChange as (runes: string[]) => void)(['Frost'])
+  expect(c.shield?.attachedWeapon?.runes).toEqual(['Frost'])
+  expect(effectiveWeapon(c, entries, attached()).runes).toHaveLength(4)
+  c = { ...c, level: 10 }
+  expect(effectiveWeapon(c, entries, attached()).runes).toEqual(['Shoving', 'Grievous', 'Impactful', 'Shockwave'])
+  expect(c.shield?.attachedWeapon?.runes).toEqual(['Frost'])
+  const previous = getSettings().scaleIgroonBoss
+  onTestFinished(() => updateSettings({ scaleIgroonBoss: previous }))
+  updateSettings({ scaleIgroonBoss: false })
+  expect(effectiveWeapon(c, entries, attached()).runes).toEqual(['Frost', 'Shoving', 'Grievous', 'Impactful'])
 })
 
 it('defaults to Shield Bash without extra hands or weapon enhancements', () => {
@@ -2809,9 +2843,59 @@ it('hides fundamental runes and shows weapon property runes in equipment and off
   expect(offense).not.toContain('>+3 Potency</button>')
   expect(offense).not.toContain('>Striking (Greater)</button>')
   expect(offense).toContain('>Shifting</button>')
-  expect(offense).not.toContain('aria-label="Remove Shifting rune"')
+  expect(offense).toContain('aria-label="Remove Shifting rune"')
   expect(offense).not.toContain('aria-label="Add property rune"')
   expect(offense).toContain('3d8')
+})
+
+it('edits normal and Blessed Armament runes from both weapon views', () => {
+  const deity: ContentEntry = { ...weapon, id: 'deity', kind: 'deity', name: 'Iomedae', data: { favored_weapon: 'longsword' } }
+  const frost = { ...shifting, id: 'frost', name: 'Frost' }
+  let c: Character = { ...character([]), className: 'Champion', deity: 'Iomedae', blessing: 'Blessed Armament',
+    weapons: [{ id: 'w', name: weapon.name, potency: 3, striking: 1, runes: [] }] }
+  const entries = [weapon, deity, frost]
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  const tree = (displayOnly: boolean) => WeaponList({ c, entries, save, displayOnly })
+  for (const displayOnly of [false, true]) {
+    const markup = renderToStaticMarkup(tree(displayOnly))
+    expect(markup).toContain('aria-label="Add property rune"')
+    expect(markup).toContain('aria-label="Add blessed armament rune"')
+    expect(markup).not.toContain('Add blessed armament rune…')
+    expect(markup).not.toContain('Add rune…')
+    const editor = findElement(tree(displayOnly), element => Array.isArray(element.props.runes) && !!element.props.armament)!
+    ;(editor.props.armament as { onSelect: (rune: string) => void }).onSelect('Ghost Touch')
+    expect(c.blessedArmament).toEqual({ weaponId: 'w', rune: 'Ghost Touch' })
+    ;(editor.props.onChange as (runes: string[]) => void)(['Frost'])
+    expect(c.weapons?.[0].runes).toEqual(['Frost'])
+    const selected = renderToStaticMarkup(tree(displayOnly))
+    expect(selected).toContain('aria-label="Remove Ghost Touch rune"')
+    expect(selected).toContain('aria-label="Remove Frost rune"')
+    c = { ...c, blessedArmament: undefined, weapons: c.weapons!.map(item => ({ ...item, runes: [] })) }
+  }
+})
+
+it('edits handwrap runes from offense and equipment for a favored unarmed attack', () => {
+  const deity: ContentEntry = { ...weapon, id: 'deity', kind: 'deity', name: 'Claw Deity', data: { favored_weapon: 'claws' } }
+  const frost = { ...shifting, id: 'frost', name: 'Frost' }
+  let c: Character = { ...character([]), className: 'Champion', deity: deity.name, blessing: 'Blessed Armament',
+    weapons: [{ id: IRUXI_CLAWS.id, name: IRUXI_CLAWS.name, potency: 0, striking: 0, runes: [] }],
+    handwraps: { potency: 2, striking: 1, runes: [] } }
+  const entries = [IRUXI_CLAWS, deity, frost]
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  const equipment = () => HandwrapsGear({ c, entries, save })
+  const offense = () => WeaponList({ c, entries, save, displayOnly: true })
+  for (const tree of [equipment, offense]) {
+    const markup = renderToStaticMarkup(tree())
+    expect(markup).toContain('aria-label="Add property rune"')
+    expect(markup).toContain('aria-label="Add blessed armament rune"')
+    const editor = findElement(tree(), element => Array.isArray(element.props.runes) && !!element.props.armament)!
+    ;(editor.props.armament as { onSelect: (rune: string) => void }).onSelect('Ghost Touch')
+    expect(c.blessedArmament).toEqual({ weaponId: HANDWRAPS.id, rune: 'Ghost Touch' })
+    ;(editor.props.onChange as (runes: string[]) => void)(['Frost'])
+    expect(c.handwraps?.runes).toEqual(['Frost'])
+    expect(renderToStaticMarkup(tree())).toContain('aria-label="Remove Ghost Touch rune"')
+    c = { ...c, blessedArmament: undefined, handwraps: { ...c.handwraps!, runes: [] } }
+  }
 })
 
 it('tracks loaded ammunition for capacity weapons and clamps controls to capacity', () => {
@@ -3200,7 +3284,7 @@ it('syncs Living Weapon fundamentals and property edits across weapons and inher
   expect(offense).toContain('title="Granted by Living Weapon"')
   expect(offense).toContain('title="Inherited from Dancer&#x27;s Spear"')
   expect(offense).not.toContain('aria-label="Remove Shifting rune"')
-  expect(offense).not.toContain('aria-label="Add property rune"')
+  expect(offense).toContain('aria-label="Add property rune"')
   propertyEditor()(['Flaming', 'Frost'])
   assertShared(2, 1, ['Flaming', 'Frost'])
   propertyEditor()(['Frost'])
@@ -3986,7 +4070,8 @@ it.each([false, true])('shows active unarmed property runes but hides fundamenta
   expect(markup).not.toContain('aria-label="Fundamental runes"')
   expect(markup).not.toContain('aria-label="Remove Grievous rune"')
   expect(markup).not.toContain('aria-label="Remove Astral rune"')
-  expect(markup).not.toContain('aria-label="Add property rune"')
+  if (displayOnly) expect(markup).toContain('aria-label="Add property rune"')
+  else expect(markup).not.toContain('aria-label="Add property rune"')
 })
 
 it("scales Hunter's Dawn Activation 1 damage and lets Activation 3 hide its roll", () => {

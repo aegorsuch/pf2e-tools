@@ -448,7 +448,8 @@ function companionTitle(c: Character, index: number) {
   const stage = advancement.advanced ?? (advancement.mature
     ? companion.type === CONSTRUCT_COMPANION_NAME ? 'Advanced' : 'Mature'
     : companion.type === CONSTRUCT_COMPANION_NAME ? 'Prototype' : 'Young')
-  return `${stage} ${companion.type}${companion.name && companion.name !== companion.type ? ` (${companion.name})` : ''}`
+  const name = companion.name?.trim()
+  return `${stage} ${companion.type}${name && name !== companion.type && !/^n\/?a$/i.test(name) ? ` (${name})` : ''}`
     + (c.mountedCompanionId === companion.id ? ' (Mounted)' : '')
 }
 

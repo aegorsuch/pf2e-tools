@@ -6,7 +6,48 @@ import { expect, it, vi } from 'vitest'
 import snapshot from '../public/data/aon-pf2e.json?raw'
 import { mapAonHits } from './aon'
 import { WeaponList } from './GearSection'
-import type { Character } from './types'
+import type { Character, ContentEntry } from './types'
+
+it('keeps rune pickers and selections synchronized between equipment and offense', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const sword: ContentEntry = { id: 'sword', systems: ['pf2e'], kind: 'weapon', source: 'official', name: 'Longsword',
+    level: 0, traits: [], description: '', data: { weapon_category: 'Martial', weapon_type: 'Melee', damage: '1d8 slashing', hands: 1 }, effects: [], updatedAt: 0 }
+  const deity: ContentEntry = { ...sword, id: 'deity', kind: 'deity', name: 'Iomedae', data: { favored_weapon: 'longsword' } }
+  const frost: ContentEntry = { ...sword, id: 'frost', kind: 'item', name: 'Frost', level: 8, data: { item_subcategory: 'Weapon Property Runes' } }
+  const entries = [sword, deity, frost]
+  const initial: Character = { id: 'c', systems: ['pf2e'], name: 'Test', level: 10, className: 'Champion', deity: 'Iomedae',
+    blessing: 'Blessed Armament', abilities: { str: 14, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    weapons: [{ id: 'sword', name: 'Longsword', potency: 3, striking: 1, runes: [] }] }
+  function Harness() {
+    const [c, setCharacter] = useState(initial)
+    const save = (patch: Partial<Character>) => setCharacter(current => ({ ...current, ...patch }))
+    return <><section aria-label="Equipment"><WeaponList c={c} entries={entries} save={save} /></section>
+      <section aria-label="Offense"><WeaponList c={c} entries={entries} save={save} displayOnly /></section></>
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<Harness />))
+    const equipment = container.querySelector('[aria-label="Equipment"]')!
+    const offense = container.querySelector('[aria-label="Offense"]')!
+    for (const section of [equipment, offense]) {
+      expect(section.querySelector<HTMLButtonElement>('button[aria-label="Add property rune"]')?.textContent).toBe('+')
+      expect(section.querySelector<HTMLButtonElement>('button[aria-label="Add blessed armament rune"]')?.textContent).toBe('+')
+    }
+    await act(async () => equipment.querySelector<HTMLButtonElement>('button[aria-label="Add property rune"]')!.click())
+    await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label^="Add property rune: Frost"]')!.click())
+    expect(offense.querySelector('[aria-label="Remove Frost rune"]')).not.toBeNull()
+    await act(async () => offense.querySelector<HTMLButtonElement>('button[aria-label="Add blessed armament rune"]')!.click())
+    await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="Add blessed armament rune: Ghost Touch"]')!.click())
+    expect(equipment.querySelector('[aria-label="Remove Ghost Touch rune"]')).not.toBeNull()
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  }
+})
 
 it('tracks each Stoneraiser Javelin activation separately and rolls its damage', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)

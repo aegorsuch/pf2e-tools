@@ -5,7 +5,7 @@ import {
   activeFeatsNamed, alloyedAttackMaterial, animalStrengthSelection, animalStrengthSource, animalStrengthRuneSources, armorProficiencyRank, augmentationLimitUsed, augmentationExemption, augmentationLimit, baseItems, canInstallAugmentation, hasAnimalStrength, hasDailyAugmentationActivation, armorDisplayName, armorEntry, armorGauntlet, automaticHardlightGrade, automaticWeaponFundamentals, isSolarianCrystalWeapon, solarianCoreCrystals, blessedArmamentRune, blessedArmamentRuneOptions, isBlessedArmament, bulkLimits, canAttachWeapon, canBeLivingWeapon, canBeVerdantWeapon, canBeWeaponInnovation, combinationForms, combinationName, effectiveHandwraps, effectiveWeapon, equippedShield, hardpointWeaponEligible, totalHandCapacity, usesWeaponUpgrades, weaponCanUseTwoHands, weaponEquipped, weaponHeld, weaponHands, ownedShields, shieldChange, hasAutomaticWeaponFundamentals, haftStrikerSource, haftStrikerWeapons, handwrapRuneOptions, isBucklerShield, isGrantedDwarfClanWeapon, isWoodArmor, livingWeaponEnhancements, livingWeaponRunes, PLAYING_CARD_WEAPONS, proficiencyBonus, RANKS, SHIELD_RUNES, shieldAcBonus, shieldMaterial, shieldMaterialOptions, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldStats, type SectionProps,
 } from './builder'
 import { newId } from './db'
-import { hasPersonalUpgradeSlot, armorUpgradeEntries, armorUpgradeEntry, automaticArmorUpgradeUsesSlot, automaticAxeRunes, automaticAxeScaling, blessedShieldBenefit, canEquipShield, canRaiseShield, championBlessings, clanPistolRunes, combinationWeaponRunes, compositeLongbowRunes, earthbreakerRunes, explosiveDogslicerRunes, energyShieldingVariantId, equippedHands, equippedOtherShield, forceFieldStats, hasDeityWeaponGrant, hasInvestedTrait, investedArmor, investedHandwraps, isEnergyShieldingUpgrade, isFavoredWeapon, isKlarShield, myrmidonPhaseShield, orcKnuckleDaggerRunes, scaleOfIgroonWeaponRunes, shieldSpikesWoundingRunes, shieldAllowsAttachments, shieldAllowsUpgrades, shieldAttachmentOptions, shieldAttachmentSource, shieldBraceEligible, shieldEquipChange, weaponEntry } from './builder'
+import { hasPersonalUpgradeSlot, armorUpgradeEntries, armorUpgradeEntry, automaticArmorUpgradeUsesSlot, automaticAxeRunes, automaticAxeScaling, blessedShieldBenefit, canEquipShield, canRaiseShield, championBlessings, clanPistolRunes, combinationWeaponRunes, compositeLongbowRunes, earthbreakerRunes, explosiveDogslicerRunes, energyShieldingVariantId, equippedHands, equippedOtherShield, forceFieldStats, hasDeityWeaponGrant, hasInvestedTrait, investedArmor, investedHandwraps, isEnergyShieldingUpgrade, isFavoredWeapon, isKlarShield, myrmidonPhaseShield, orcKnuckleDaggerRunes, scaleOfIgroonBoss, scaleOfIgroonWeaponRunes, shieldSpikesWoundingRunes, shieldAllowsAttachments, shieldAllowsUpgrades, shieldAttachmentOptions, shieldAttachmentSource, shieldBraceEligible, shieldEquipChange, weaponEntry } from './builder'
 import { confirmRemoval } from './confirmRemoval'
 import { isAncestralEmbrace, isBastionNamedArmor, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isIncendiaryArmor, isLibraryRobes, isMountainArmor, isScaleOfIgroonShield, scaledNamedArmorDescription, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS } from './namedArmor'
 import { SourceNote } from './Info'
@@ -977,7 +977,7 @@ function Runes({ runes, options, entries, limit, freeRunes = [], onChange, sourc
         searchText={value => entryFor(value)?.description ?? ''} optionLevel={value => entryFor(value)?.level} onChange={e => {
           if (armament.options.includes(e.target.value)) armament.onSelect(e.target.value)
         }}>
-        <option value="">Add blessed armament rune…</option>
+        <option value="">+</option>
         {armament.options.map(name => <option key={name} value={name}>{name}</option>)}
       </SearchableSelect>}
       {onChange && runes.length < limit && choices.some((option) => !hasFamily(option.name)) && (
@@ -986,7 +986,7 @@ function Runes({ runes, options, entries, limit, freeRunes = [], onChange, sourc
             onChange([...runes, e.target.value].sort((a, b) => a.localeCompare(b)))
           }
         }}>
-          <option value="">Add rune…</option>
+          <option value="">+</option>
           {choices.filter((o) => !hasFamily(o.name)).map((o) => (
             <option key={o.name} value={o.name}>{o.name}{o.level !== undefined ? ` (Level ${o.level})` : ''}</option>
           ))}
@@ -1006,6 +1006,17 @@ function WeaponFundamentals({ potency, striking, entries }: { potency: number; s
     {runes.map(rune => <EntryDescription key={rune.name} name={rune.name} className="gear-trait"
       entry={gearItemEntries(entries).runes.get(fundamentalRuneName(rune.lookup))} />)}
   </div>
+}
+
+function handwrapRuneChange(c: Character, handwraps: NonNullable<Character['handwraps']>, runes: string[]) {
+  const saved = { ...(c.handwraps ?? { potency: handwraps.potency, striking: handwraps.striking, runes: [] }) }
+  delete saved.material
+  return { handwraps: { ...saved, runes } }
+}
+
+function handwrapBlessedOptions(c: Character, entries: ContentEntry[], runes: string[]) {
+  return blessedArmamentRuneOptions(c, entries).filter(rune => !['Returning', 'Shifting'].includes(rune)
+    && !runes.some(existing => runeBaseName(existing) === runeBaseName(rune)))
 }
 
 function ShieldRune({ rune, granted, locked, entries, onChange }: {
@@ -1074,6 +1085,9 @@ export function HandwrapsGear({ c, entries, save }: SectionProps) {
   const automatic = automaticWeaponFundamentals(c.level)
   const minimumGrade = automaticHardlightGrade(c.level)
   const item = handwraps?.kind === 'hardlight' ? HARDLIGHT_HANDWRAPS : HANDWRAPS
+  const blessedWeapon = handwraps && ownedWeapons(c, entries).find(weapon => isBlessedArmament(c, entries, weapon)
+    && weaponCategory(weaponEntry(entries, weapon.name, weapon.id)) === 'Unarmed')
+  const blessed = blessedWeapon && handwraps ? blessedArmamentRune(c, entries, { ...blessedWeapon, runes: handwraps.runes }) : undefined
   const limit = handwraps?.kind === 'hardlight' ? HARDLIGHT_GRADES[handwraps.grade ?? 'Commercial'].upgrades
     : maxPropertyRunes(handwraps?.potency ?? 0, handwraps?.material)
   return (
@@ -1088,7 +1102,12 @@ export function HandwrapsGear({ c, entries, save }: SectionProps) {
             data: { ...HARDLIGHT_HANDWRAPS.data, weapon_type: 'Melee', weapon_group: 'Brawling', bulk: 0.1 } }}
             upgrades={handwraps.upgrades ?? []} limit={limit} effectiveUpgrades={installedHardlightUpgrades(c, entries)}
             onChange={upgrades => updateHandwraps({ upgrades })} />
-        </> : <Runes level={c.level} runes={handwraps.runes} entries={entries} options={handwrapRuneOptions(c, entries)} limit={limit}
+        </> : <Runes level={c.level} runes={handwraps.runes} entries={entries}
+          options={handwrapRuneOptions(c, entries).filter(rune => !blessed || runeBaseName(rune.name) !== runeBaseName(blessed))} limit={limit}
+          freeRunes={blessed ? [{ name: blessed, source: 'Granted by Blessed Armament', slotFree: true,
+            onRemove: () => save({ blessedArmament: { weaponId: HANDWRAPS.id, rune: '' } }) }] : []}
+          armament={blessedWeapon && !blessed ? { options: handwrapBlessedOptions(c, entries, handwraps.runes),
+            onSelect: rune => save({ blessedArmament: { weaponId: HANDWRAPS.id, rune } }) } : undefined}
           onChange={(runes) => updateHandwraps({ runes })} />}
         {!granted && <button type="button" className="spell-remove" aria-label={`Remove ${item.name}`}
           onClick={() => confirmRemoval(`"${item.name}"`, () => save({ handwraps: undefined }))}>×</button>}
@@ -1526,6 +1545,12 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
       patch = { ...patch, runes: [...new Set([...patch.runes, ...hidden])] }
     }
     const shieldSource = weapon && shieldAttachmentSource(c, weapon)
+    if (weapon && patch.runes && scaleOfIgroonBoss(shieldSource, weapon)) {
+      const active = effectiveWeapon(c, entries, weapon).runes
+      const hidden = weapon.runes.filter(rune => !active.some(existing => runeBaseName(existing) === runeBaseName(rune))
+        && !scaleOfIgroonWeaponRunes(c, shieldSource, weapon).some(grant => runeBaseName(grant) === runeBaseName(rune)))
+      patch = { ...patch, runes: [...new Set([...patch.runes, ...hidden])] }
+    }
     if (weapon && shieldSource) {
       const attachedWeapon = { ...(shieldSource.attachedWeapon ?? weapon), ...patch }
       save(shieldChange(c, shieldSource, { attachedWeapon }))
@@ -1639,6 +1664,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           ? plainName.replace(/\bVesk\b\s*/i, '').replace(/^Claw$/i, 'Claws')
           : a.entry?.id.startsWith('pf2e:graft:') ? plainName.replace(/ \([^()]+\)$/, '') : plainName
         const shieldSource = shieldAttachmentSource(c, w)
+        const propertyRuneLimit = (potency: number, material?: OwnedWeapon['material']) => scaleOfIgroonBoss(shieldSource, w)
+          ? 4 : maxPropertyRunes(potency, material, runeCapacity)
         const scaleRunes = scaleOfIgroonWeaponRunes(c, shieldSource, w).map(rune =>
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
         const spikesRunes = shieldSpikesWoundingRunes(c, w, shieldSource)
@@ -1771,7 +1798,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           ...longbowRunes.map(name => ({ name, source: `Granted by ${w.name}` })),
           ...(freeShifting ? [{ name: 'Shifting', source: 'Granted by Living Weapon', slotFree: true }] : []),
           ...(blessed ? [{ name: blessed, source: 'Granted by Blessed Armament', slotFree: true,
-            onRemove: displayOnly ? undefined : () => save({ blessedArmament: { weaponId: w.id, rune: '' } }) }] : []),
+            onRemove: () => save({ blessedArmament: { weaponId: unarmed ? HANDWRAPS.id : w.id, rune: '' } }) }] : []),
           ...(iruxiGranted ? [{ name: iruxiRune, source: 'Granted by Iruxi Spirit Strike', slotFree: true }] : []),
           ...(c.raging && c.spiritRage && barbarianInstinct(c, entries) === 'spirit'
             && !enhanced.runes.some(rune => runeName(rune) === 'Ghost Touch')
@@ -1900,6 +1927,41 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const activeFreeRunes = freeRunes.filter((rune, index) =>
           (!card || weaponRuneApplies(entries, enhanced, rune.name))
           && freeRunes.findIndex(other => runeName(other.name) === runeName(rune.name)) === index)
+        const weaponRuneEditor = !fixed && !upgradeWeapon && !solarCrystals && !(unarmed && handwraps?.kind === 'hardlight' && !iruxiGranted) && <Runes
+          level={c.level} runes={displayOnly && inherited && handwraps?.kind !== 'hardlight' && handwraps
+            ? handwraps.runes : displayOnly && (unarmed || linkedSource)
+            ? activeRunes.filter(rune => !activeFreeRunes.some(free => runeBaseName(free.name) === runeBaseName(rune)))
+            : livingWeapon ? shared.runes.filter((rune) => runeName(rune) !== 'Shifting').slice(0, maxPropertyRunes(shared.potency))
+              : (forms.length ? w.runes : enhanced.runes).filter((rune) => rune !== blessed && (!freeShifting || rune !== 'Shifting')
+                && (!iruxiGranted || runeBaseName(rune) !== 'Astral')
+                && (!decaying || runeBaseName(rune) !== 'Decaying')
+                && !gauntletRunes.some(grant => runeBaseName(grant) === runeBaseName(rune))
+                && !grantedWeaponRunes.some(grant => runeBaseName(grant) === runeBaseName(rune))
+                && !builtIn?.runes.includes(rune))}
+          entries={entries} options={displayOnly && inherited && handwraps?.kind !== 'hardlight'
+            ? handwrapRuneOptions(c, entries).filter(rune => !blessed || runeBaseName(rune.name) !== runeBaseName(blessed))
+            : unarmed || linkedSource ? [] : eligibleWeaponRunes(entries, { ...w, runes: [...shared.runes, ...enhanced.runes] }).filter((rune) => (!freeShifting || rune.name !== 'Shifting')
+            && !gauntletRunes.some(grant => runeBaseName(grant) === runeBaseName(rune.name)))}
+          limit={displayOnly && inherited && handwraps?.kind !== 'hardlight' && handwraps ? maxPropertyRunes(handwraps.potency, handwraps.material)
+            : Math.max(0, (limitedClawedGauntlet || namedSource === 'Serithtial' ? Math.min(4, propertyRuneLimit(enhanced.potency, enhanced.material))
+            : propertyRuneLimit(enhanced.potency, enhanced.material))
+            - (builtIn?.runes.length ?? 0) - grantedWeaponRunes.length - (limitedClawedGauntlet ? gauntletRunes.length : 0))}
+          freeRunes={displayOnly ? activeFreeRunes : freeRunes}
+          armament={!blessed && !strengthSource && isBlessedArmament(c, entries, w) && displayOnly && inherited && handwraps?.kind !== 'hardlight' && handwraps ? {
+            options: handwrapBlessedOptions(c, entries, handwraps.runes),
+            onSelect: rune => save({ blessedArmament: { weaponId: HANDWRAPS.id, rune } }) }
+            : !blessed && !unarmed && !strengthSource && isBlessedArmament(c, entries, w) ? {
+            options: blessedArmamentRuneOptions(c, entries).filter(rune => !enhanced.runes.some(existing => runeBaseName(existing) === runeBaseName(rune))
+              && weaponRuneApplies(entries, enhanced, rune)),
+            onSelect: rune => save({ blessedArmament: { weaponId: w.id, rune } }) } : undefined}
+          source={strengthSource ? `Animal Strength: ${strengthSource.name}` : linkedSource ? `Inherited from ${linkedSource.name}` : inherited ? `Inherited from ${handwrapItem.name}` : undefined}
+          onChange={displayOnly && inherited && handwraps?.kind !== 'hardlight' && handwraps
+            ? runes => save(handwrapRuneChange(c, handwraps, runes))
+            : unarmed || linkedSource ? undefined : (runes) => update(w.id, { runes: [
+            ...runes, ...w.runes.filter(rune => grantedWeaponRunes.some(grant => runeBaseName(grant) === runeBaseName(rune))),
+            ...w.runes.filter(rune => namedSource === 'Shadowpiercer' && runeBaseName(rune) === 'Astral'
+              && builtIn?.runes.some(built => runeBaseName(built) === 'Astral')),
+          ] })} />
         const combinationControl = activeCombinationForm && <label title="Changing combination forms uses an Interact action."
           onClick={event => event.stopPropagation()}>
           <ActionIcon actions="Single Action" />
@@ -2130,7 +2192,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           {a.areaAttacks.map(area => <small key={area.name}>{area.name}: DC {area.dc} Reflex, {area.shape}
             <SourceNote source={a.entry?.id === OFFENSIVE_DEFENSE_WEAPON_ID ? 'Offensive Defense' : 'Suppressing Fire / Primary Target'} note={area.note} /></small>)}
           {capacity > 0 && <small>{loaded}/{capacity} loaded</small>}
-          {!upgradeWeapon && !fixed && <Runes
+          {weaponRuneEditor || !upgradeWeapon && !fixed && <Runes
             runes={activeRunes.filter(rune => !activeFreeRunes.some(free => runeBaseName(free.name) === runeBaseName(rune)))}
             entries={entries} options={[]} limit={0} freeRunes={activeFreeRunes} level={c.level}
             source={strengthSource ? `Animal Strength: ${strengthSource.name}`
@@ -2267,12 +2329,12 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                   source={plate ? `Inherited from ${plate.name}` : giantWeapon ? 'Granted by Giant Instinct' : innovation ? 'Granted by Weapon Innovation' : livingWeapon ? 'Granted by Living Weapon'
                     : builtIn?.material === enhanced.material ? `Built into ${namedSource}` : materialGranted ? `Granted by ${w.name}` : 'Granted by Verdant Weapon'}
                   onRemove={materialGranted || livingWeapon || plate || innovation || giantWeapon || w.verdantWeapon && canUseVerdantWeapon || builtIn?.material === enhanced.material ? undefined : () =>
-                    update(w.id, { material: undefined, ...(upgradeWeapon ? {} : { runes: w.runes.slice(0, maxPropertyRunes(enhanced.potency, undefined, runeCapacity)) }) })} />
+                    update(w.id, { material: undefined, ...(upgradeWeapon ? {} : { runes: w.runes.slice(0, propertyRuneLimit(enhanced.potency)) }) })} />
               </div> : plate ? <small>Material: Standard (from {plate.name})</small> : a.entry?.systems.includes('sf2e') || /^spraysling$/i.test(w.name) ? null : <span>Material{' '}
                 <SearchableSelect aria-label="Weapon material" value="" onChange={(e) => {
                   const material = WEAPON_MATERIALS.find((name) => name === e.target.value)
                   if (!material) return
-                  update(w.id, { material, ...(upgradeWeapon ? {} : { runes: w.runes.slice(0, maxPropertyRunes(enhanced.potency, material, runeCapacity)) }) })
+                  update(w.id, { material, ...(upgradeWeapon ? {} : { runes: w.runes.slice(0, propertyRuneLimit(enhanced.potency, material)) }) })
                 }}>
                   <option value="">Add material...</option>
                   {[...WEAPON_MATERIALS].sort((a, b) => a.localeCompare(b)).map((name) => <option key={name}>{name}</option>)}
@@ -2284,7 +2346,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               {!upgradeWeapon && !lockFundamentals && <Level label="Potency" value={enhanced.potency} options={POTENCY} disabled={!!plate} minimum={plate ? 0 : automatic.potency} format={(n) => (n ? `+${n}` : 'None')}
                 onChange={(potency) => update(w.id, { potency, runes: shared.runes
                   .filter(rune => !decaying || runeBaseName(rune) !== 'Decaying' && enhanced.runes.includes(rune))
-                  .slice(0, maxPropertyRunes(potency, enhanced.material, runeCapacity)) })} />
+                  .slice(0, propertyRuneLimit(potency, enhanced.material)) })} />
               }
               {!upgradeWeapon && !lockFundamentals && <Level label="Striking" value={enhanced.striking} options={POTENCY} disabled={!!plate} minimum={plate ? 0 : automatic.striking} format={(n) => STRIKING_LABEL[n] || 'None'}
                 onChange={(striking) => update(w.id, { striking })} />}
@@ -2305,28 +2367,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 } : undefined}
                 onChange={upgrades => update(w.id, { upgrades })} />
             </>}
-            {!fixed && !upgradeWeapon && !solarCrystals && !(unarmed && handwraps?.kind === 'hardlight' && !iruxiGranted) && <Runes level={c.level} runes={livingWeapon ? shared.runes.filter((rune) => runeName(rune) !== 'Shifting').slice(0, maxPropertyRunes(shared.potency))
-              : (forms.length ? w.runes : enhanced.runes).filter((rune) => rune !== blessed && (!freeShifting || rune !== 'Shifting')
-                && (!iruxiGranted || runeBaseName(rune) !== 'Astral')
-                && (!decaying || runeBaseName(rune) !== 'Decaying')
-                && !gauntletRunes.some(grant => runeBaseName(grant) === runeBaseName(rune))
-                && !grantedWeaponRunes.some(grant => runeBaseName(grant) === runeBaseName(rune))
-                && !builtIn?.runes.includes(rune))}
-              entries={entries} options={unarmed || linkedSource ? [] : eligibleWeaponRunes(entries, { ...w, runes: [...shared.runes, ...enhanced.runes] }).filter((rune) => (!freeShifting || rune.name !== 'Shifting')
-                && !gauntletRunes.some(grant => runeBaseName(grant) === runeBaseName(rune.name)))}
-              limit={Math.max(0, (limitedClawedGauntlet || namedSource === 'Serithtial' ? Math.min(4, maxPropertyRunes(enhanced.potency, enhanced.material, runeCapacity))
-                : maxPropertyRunes(enhanced.potency, enhanced.material, runeCapacity))
-                - (builtIn?.runes.length ?? 0) - grantedWeaponRunes.length - (limitedClawedGauntlet ? gauntletRunes.length : 0))} freeRunes={freeRunes}
-              armament={!displayOnly && !blessed && !unarmed && !strengthSource && isBlessedArmament(c, entries, w) ? {
-                options: blessedArmamentRuneOptions(c, entries).filter(rune => !enhanced.runes.some(existing => runeBaseName(existing) === runeBaseName(rune))
-                  && weaponRuneApplies(entries, enhanced, rune)),
-                onSelect: rune => save({ blessedArmament: { weaponId: w.id, rune } }) } : undefined}
-              source={strengthSource ? `Animal Strength: ${strengthSource.name}` : linkedSource ? `Inherited from ${linkedSource.name}` : inherited ? `Inherited from ${handwrapItem.name}` : undefined}
-              onChange={unarmed || linkedSource ? undefined : (runes) => update(w.id, { runes: [
-                ...runes, ...w.runes.filter(rune => grantedWeaponRunes.some(grant => runeBaseName(grant) === runeBaseName(rune))),
-                ...w.runes.filter(rune => namedSource === 'Shadowpiercer' && runeBaseName(rune) === 'Astral'
-                  && builtIn?.runes.some(built => runeBaseName(built) === 'Astral')),
-              ] })} />}
+            {weaponRuneEditor}
             <div className="row">
               {removeWeapon}
             </div>
