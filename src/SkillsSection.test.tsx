@@ -1,6 +1,6 @@
 import { Children, isValidElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import { ArmorProficiency, RageToggle, SensesAndSpeed, SensesAndSpeedSummary, SkillsSection, SkillsSummary } from './SkillsSection'
 import { FeatChoice } from './FeatChoice'
 import { armorRanks, defenseSummary, initiativeBonus, ranksAt, skillRankBudget, speed, temporaryHpGrant, weaponRanks } from './builder'
@@ -11,6 +11,12 @@ import { ADVANCED_PILOTING_INSTRUMENTS, GREATER_GENETIC_BACKUP, KILLERS_BELT_MAJ
 import { INITIATE_TRAINING } from './featChoices'
 import { SearchableSelect } from './SearchableSelect'
 import { StatusesContent, StatusesSummary } from './StatusesSection'
+
+beforeEach(() => {
+  const previous = getSettings().pathfinderAgent
+  updateSettings({ pathfinderAgent: false })
+  onTestFinished(() => updateSettings({ pathfinderAgent: previous }))
+})
 
 const ranger: ContentEntry = {
   id: 'ranger', systems: ['pf2e'], kind: 'class', source: 'official', name: 'Ranger', level: 1,

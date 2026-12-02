@@ -496,6 +496,10 @@ export const GRANTED_SLOTS: Record<string, { category: FeatSlotCategory; level: 
 }
 
 type CharacterFeat = Character['feats'][number]
+const PATHFINDER_CLASSES = new Set(['Alchemist', 'Animist', 'Barbarian', 'Bard', 'Champion', 'Cleric', 'Commander',
+  'Druid', 'Exemplar', 'Fighter', 'Guardian', 'Gunslinger', 'Inventor', 'Investigator', 'Kineticist', 'Magus',
+  'Monk', 'Necromancer', 'Oracle', 'Psychic', 'Ranger', 'Rogue', 'Runesmith', 'Sorcerer', 'Summoner',
+  'Swashbuckler', 'Thaumaturge', 'Witch', 'Wizard'])
 const activeFeatNameCache = new WeakMap<CharacterFeat[], Map<number, Map<string, CharacterFeat[]>>>()
 
 export function mutantestMutation(c: Character, mutation: string) {
@@ -529,6 +533,13 @@ export const activeFeatsNamed = (c: Character, name: string) => {
   if (name === 'Dragon Spit') {
     active.push(...c.feats.filter(feat => /^Dragon Spit \((?:Acid|Electricity|Fire|Cold)\)$/.test(feat.name)
       && featTakenLevel(feat) <= c.level))
+  }
+  if (name === 'Pathfinder Agent Dedication' && c.systems.includes('pf2e')
+    && c.className && PATHFINDER_CLASSES.has(c.className) && getSettings().pathfinderAgent && c.level >= 2
+    && !active.some(feat => featTakenLevel(feat) <= 2)) {
+    return [{ name, type: 'Archetype Feat', level: 2,
+      choice: c.automaticFeatChoices?.[automaticFeatChoiceKey(name, 'Skill')]
+        ?? c.feats.find(feat => feat.name === name)?.choice }]
   }
   const fieldAgentHouseRule = c.className === 'Envoy' && getSettings().envoyFieldAgent
     || c.className === 'Mystic' && getSettings().mysticFieldAgent
@@ -1393,7 +1404,7 @@ function archetypePrerequisites(c: Character, entries: ContentEntry[], slotKey: 
     const entry = byName(entries, 'feat', f.name)
     return entry && archetypesOf(entry).length ? [{ entry, feat: f }] : []
   })
-  const granted = activeFeatsNamed(c, 'Starfinder Field Agent Dedication')
+  const granted = ['Starfinder Field Agent Dedication', 'Pathfinder Agent Dedication'].flatMap(name => activeFeatsNamed(c, name))
     .filter(feat => !c.feats.includes(feat)).flatMap(feat => {
       const entry = byName(entries, 'feat', feat.name)
       return entry && isDedication(entry) && archetypesOf(entry).length ? [{ entry, feat }] : []
@@ -1440,7 +1451,7 @@ export function orphanedArchetypeFeats(c: Character, entries: ContentEntry[]) {
     ...c, name: f.name, category: f.slot?.split(':')[0] ?? f.type.toLowerCase().split(' ')[0],
     ancestryTraits,
   }) }))
-  const provided = activeFeatsNamed(c, 'Starfinder Field Agent Dedication')
+  const provided = ['Starfinder Field Agent Dedication', 'Pathfinder Agent Dedication'].flatMap(name => activeFeatsNamed(c, name))
     .filter(feat => !c.feats.includes(feat)).flatMap(feat => {
       const entry = byName(entries, 'feat', feat.name)
       return entry && isDedication(entry) ? dedicationArchetypes(entry) : []
@@ -1449,11 +1460,18 @@ export function orphanedArchetypeFeats(c: Character, entries: ContentEntry[]) {
     ...info.flatMap(({ sources }) => sources.flatMap(e => isDedication(e) ? dedicationArchetypes(e) : [])),
     ...provided,
   ])
-  return info.filter(({ f, sources }) => sources.length > 0 && sources.every(e => !isDirectDedicationClassFeat(c, e, f.slot)
+  return info.filter(({ f, sources }) => sources.length > 0 && sources.every(e => !isGuardianSharedClassFeat(c, e, f.slot)
+    && !isDirectDedicationClassFeat(c, e, f.slot)
     && !isDedication(e) && archetypesOf(e).length
     && (e.traits.some(t => t.toLowerCase() === 'archetype') || f.slot?.startsWith('archetype:'))
     && !archetypesOf(e).some(name => dedications.has(name))))
     .map(({ f }) => f)
+}
+
+function isGuardianSharedClassFeat(c: Character, entry: ContentEntry, slotKey?: string) {
+  return c.systems.includes('pf2e') && c.className === 'Guardian' && !!slotKey?.startsWith('class:')
+    && entry.systems.includes('pf2e') && entry.traits.some(trait => trait.toLowerCase() === 'guardian')
+    && ['Mighty Bulwark', 'Shield Salvation'].includes(entry.name)
 }
 
 function isDirectDedicationClassFeat(c: Character, entry: ContentEntry, slotKey?: string) {
@@ -1568,7 +1586,7 @@ function slotDedications(c: Character, entries: ContentEntry[], slot?: { key: st
   dedicationCache.set(c, byEntries)
   const bySlot = byEntries.get(entries) ?? new Map<string, Set<string>>()
   byEntries.set(entries, bySlot)
-  const key = slot ? `${slot.key}|${slot.level}` : ''
+  const key = `${slot ? `${slot.key}|${slot.level}` : ''}|${getSettings().pathfinderAgent}`
   const cached = bySlot.get(key)
   if (cached) return cached
   const dedications = new Set(c.feats.flatMap((feat) => {
@@ -1576,7 +1594,8 @@ function slotDedications(c: Character, entries: ContentEntry[], slot?: { key: st
     const content = featByName(entries).get(feat.name)
     return isDedication(content) ? archetypesOf(content) : []
   }))
-  for (const feat of activeFeatsNamed({ ...c, level: Math.min(c.level, slot?.level ?? c.level) }, 'Starfinder Field Agent Dedication')) {
+  for (const feat of ['Starfinder Field Agent Dedication', 'Pathfinder Agent Dedication']
+    .flatMap(name => activeFeatsNamed({ ...c, level: Math.min(c.level, slot?.level ?? c.level) }, name))) {
     if (slot && feat.slot === slot.key) continue
     const content = featByName(entries).get(feat.name)
     if (isDedication(content)) for (const archetype of archetypesOf(content)) dedications.add(archetype)
@@ -1989,6 +2008,7 @@ export function featSelectionPrerequisiteChecker(c: Character, entries: ContentE
         { ...options, substituteMentalAbility: dedicationAbility })(entry) : unplannedCheck?.(entry) : undefined
     // Future feats can satisfy requirements; unrelated level progression cannot.
     const directClassDedication = slot.category === 'archetype' && isDirectDedicationClassFeat(c, entry, slot.key)
+      || isGuardianSharedClassFeat(c, entry, slot.key)
     const missing = [...result.missing.filter(requirement => !planned || !unplanned
       || planned.missing.includes(requirement) || !unplanned.missing.includes(requirement)), ...(directClassDedication ? [] : isDedication(entry) ? archetype.missing(entry) : plannedArchetype.missing(entry)),
       ...(requirements[entry.name] ?? []).filter((name) => !character.feats.some((feat) => feat.name === name))]
@@ -2806,6 +2826,15 @@ export function augmentationBaseDailyUses(entry: ContentEntry) {
 export function featChoiceOptions(name: string, c: Character, entries: ContentEntry[], slotKey: string, selectedIndex?: number,
   category?: FeatSlotCategory): string[] | undefined {
   const index = selectedIndex ?? c.feats.findIndex((feat) => feat.slot === slotKey)
+  if (name === 'Pathfinder Agent Dedication' && c.systems.includes('pf2e')) {
+    const level = index >= 0 ? featTakenLevel(c.feats[index]) : 2
+    const prior = { ...c, level: Math.min(c.level, level - 1),
+      feats: c.feats.filter(feat => feat.name !== name) }
+    const ranks = ranksAt(prior, entries, level)
+    return [...new Set([...statDefs(c).filter(stat => stat.kind === 'skill').map(stat => stat.name),
+      ...c.lores.map(lore => lore.name), ...Object.keys(ranks).filter(skill => /.+\s+lore$/i.test(skill)),
+      'Pathfinder Lore'])].filter(skill => (ranks[skill] ?? 0) < 2).sort()
+  }
   if (name === 'Quah Bond' && c.systems.includes('pf2e')) return Object.keys(QUAH_BOND_SKILLS)
   if (name === VERSATILE_THESIS_FEAT.name) return versatileThesisOptions(c, index)
   if (name === 'Adaptive Visual Receptors' && c.systems.includes('sf2e')) {
@@ -5988,6 +6017,11 @@ export function deityLabel(deity: ContentEntry) {
 
 export function trainedFeatLores(c: Character, entries?: ContentEntry[]) {
   return [
+    ...(c.systems.includes('pf2e') ? activeFeatsNamed(c, 'Pathfinder Agent Dedication').flatMap(feat => [
+      { name: 'Pathfinder Lore', source: feat.name },
+      ...(feat.choice && /.+\s+lore$/i.test(feat.choice) && feat.choice !== 'Pathfinder Lore'
+        ? [{ name: feat.choice, source: feat.name }] : []),
+    ]) : []),
     ...(c.systems.includes('pf2e') && activeFeatsNamed(c, 'Embodied Legionary Subjectivity').length
       ? [{ name: 'Warfare Lore', source: 'Embodied Legionary Subjectivity' }] : []),
     ...(c.systems.includes('pf2e') && activeFeatsNamed(c, 'Underworld Investigator').length
@@ -6156,6 +6190,9 @@ export function skillRankGrantSources(c: Character, entries: ContentEntry[]) {
     if (skill) add(skill, heritage.name)
   }
   for (const grant of trainedFeatLores(c, entries)) add(grant.name, grant.source)
+  for (const feat of activeFeatsNamed(c, 'Pathfinder Agent Dedication')) {
+    if (feat.choice) add(feat.choice, feat.name)
+  }
   for (const feature of classFeatures(entries, c)) {
     for (const [skill, rank] of Object.entries(featureRanks([feature]))) {
       if (rank > 0 && statDefs(c).some(stat => stat.kind === 'skill' && stat.name === skill)) add(skill, feature.name)
@@ -6397,6 +6434,10 @@ export function automaticFeatGrants(c: Character, entries: ContentEntry[]) {
 
 function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
   const grants: { name: string; source: string; level: number; choice?: string; choiceKey?: string; choiceIndex?: number }[] = []
+  for (const feat of activeFeatsNamed(c, 'Pathfinder Agent Dedication').filter(feat => !c.feats.includes(feat))) {
+    grants.push({ name: feat.name, source: c.className!, level: 2, ...(feat.choice ? { choice: feat.choice } : {}),
+      choiceKey: automaticFeatChoiceKey(feat.name, 'Skill') })
+  }
   for (const feat of c.systems.includes('sf2e') ? activeFeatsNamed(c, 'Mutantest Goblin') : []) {
     if (feat.choice === 'Chromatophores') grants.push({ name: 'Terrain Stalker', source: 'Mutantest Goblin', level: featTakenLevel(feat) })
     if (activeFeatsNamed(c, 'Mutanter Goblin').length)
@@ -6857,6 +6898,20 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
       const priorSociety = ranksAt(prior, entries, level).Society ?? 0
       return priorSociety > 0 ? [{ skill: 'Society', level, rank: 2 }] : []
     }) : []
+  const pathfinderAgentGrants = c.systems.includes('pf2e')
+    ? activeFeatsNamed(c, 'Pathfinder Agent Dedication').flatMap(feat => {
+      const level = featTakenLevel(feat)
+      if (level >= beforeLevel) return []
+      const prior = { ...c, level: Math.min(c.level, level - 1),
+        feats: c.feats.filter(candidate => candidate.name !== feat.name) }
+      const previous = ranksAt(prior, entries, level)
+      const skill = feat.choice
+      const valid = skill && (statDefs(c).some(stat => stat.kind === 'skill' && stat.name === skill)
+        || /.+\s+lore$/i.test(skill))
+      return [...new Set(['Pathfinder Lore', ...(valid ? [skill] : [])])].map(name => ({
+        skill: name, level, rank: Math.min(2, (previous[name] ?? 0) + 1),
+      }))
+    }) : []
   const augmentationSurgeonGrants = c.systems.includes('sf2e')
     ? activeFeatsNamed(c, 'Augmentation Surgeon').flatMap(feat => {
       const level = featTakenLevel(feat)
@@ -6881,6 +6936,7 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
   // Feat-granted ranks must precede skill increases spent at later levels.
   const levels = [...new Set([...increases, ...(scrapperLevel === undefined ? [] : [scrapperLevel]),
     ...initiateGrants.map(grant => grant.level), ...fieldAgentGrants.map(grant => grant.level),
+    ...pathfinderAgentGrants.map(grant => grant.level),
     ...augmentationSurgeonGrants.map(grant => grant.level),
     ...(pirateLevel === undefined ? [] : [pirateLevel]), ...(ancestralLevel === undefined ? [] : [ancestralLevel]),
     ...(longevityLevel === undefined ? [] : [longevityLevel]), ...educationSlots.map(slot => slot.level),
@@ -6926,6 +6982,8 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
     for (const grant of initiateGrants.filter(grant => grant.level === l)) ranks[grant.skill] = Math.max(ranks[grant.skill] ?? 0, 2)
     for (const grant of fieldAgentGrants.filter(grant => grant.level === l))
       ranks[grant.skill] = Math.max(ranks[grant.skill] ?? 0, grant.rank)
+    for (const grant of pathfinderAgentGrants.filter(grant => grant.level === l))
+      ranks[grant.skill] = Math.max(ranks[grant.skill] ?? 0, grant.rank)
     for (const grant of augmentationSurgeonGrants.filter(grant => grant.level === l))
       ranks[grant.skill] = Math.max(ranks[grant.skill] ?? 0, grant.rank)
     if (l === ancestralLevel) for (const name of ancestrySkills) ranks[name] = Math.max(ranks[name] ?? 0, 1)
@@ -6942,6 +7000,7 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
   }
   for (const grant of initiateGrants) ranks[grant.skill] = Math.max(ranks[grant.skill] ?? 0, 2)
   for (const grant of fieldAgentGrants) ranks[grant.skill] = Math.max(ranks[grant.skill] ?? 0, grant.rank)
+  for (const grant of pathfinderAgentGrants) ranks[grant.skill] = Math.max(ranks[grant.skill] ?? 0, grant.rank)
   for (const grant of augmentationSurgeonGrants) ranks[grant.skill] = Math.max(ranks[grant.skill] ?? 0, grant.rank)
   if (pirate) ranks.Piloting = Math.max(ranks.Piloting ?? 0, pirateRank)
   for (const name of ancestrySkills) ranks[name] = Math.max(ranks[name] ?? 0, 1)
@@ -7003,6 +7062,8 @@ export function skillDownload(c: Character, entries: ContentEntry[]) {
 export function untrainedSkillProficiency(c: Character) {
   const eclectic = c.systems.includes('pf2e') && !!activeFeatsNamed(c, 'Eclectic Skill').length
   const clever = !!activeFeatsNamed(c, 'Clever Improviser').length
+  const pathfinder = c.systems.includes('pf2e') && !!activeFeatsNamed(c, 'Pathfinder Agent Dedication').length
+  if (pathfinder && !eclectic) return { bonus: c.level, source: 'Pathfinder Agent Dedication', trainedActions: clever }
   if (!eclectic && !clever && !activeFeatsNamed(c, 'Untrained Improvisation').length) return undefined
   if (eclectic) return { bonus: c.level, source: 'Eclectic Skill', trainedActions: true }
   return {
@@ -11573,10 +11634,6 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     additionalDamage: [...supportDamage,
       ...(c.systems.includes('pf2e') && traits.includes('tearing')
         ? [{ source: 'Tearing', value: `${w.striking >= 2 ? 2 : 1} persistent bleed`, note: '' }] : []),
-      ...(c.systems.includes('pf2e') && weaponCategory(entry) === 'Unarmed'
-        && activeFeatsNamed(c, 'Coating of Slime').length
-        ? [{ source: 'Coating of Slime', value: '1d4 persistent acid',
-          note: 'On a critical hit with an unarmed attack.' }] : []),
       ...(w.id === 'pf2e:graft:bleeding-canines' && dice > 0
         ? [{ source: 'Bleeding Canines', value: `${dice} persistent bleed (critical hit)`,
           note: 'On a critical hit, deal 1 persistent bleed damage per weapon damage die.' }] : []),
@@ -11688,6 +11745,9 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
       || c.systems.includes('sf2e') && c.className === 'Mechanic' && c.level >= 5 && rank >= 2
       || isSoldier(c) && c.level >= 5 && traits.some(trait => /^(?:area|automatic)(?:\s|$)/i.test(trait))),
     propulsiveShield,
+    criticalEffects: c.systems.includes('pf2e') && weaponCategory(entry) === 'Unarmed'
+      && activeFeatsNamed(c, 'Coating of Slime').length
+      ? [{ source: 'Coating of Slime', note: 'On a critical hit, deal 1d4 persistent acid damage.' }] : [],
     criticalNote: w.id === venomousVeskJaws.id ? `${dice} persistent poison damage on a critical hit.`
       : formAttack?.data.critical_bleed ? `${formAttack.data.critical_bleed} persistent bleed on a critical hit.`
       : propulsiveShield && (c.solarianAttunement ?? 'Graviton') === 'Photon'

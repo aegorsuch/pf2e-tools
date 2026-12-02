@@ -1,6 +1,8 @@
 import { updateSettings, useSettings, type Settings } from './settings'
 
 const RULES: { key: keyof Settings; label: string; description?: string }[] = [
+  { key: 'pathfinderAgent', label: 'Pathfinder Agent Dedication',
+    description: 'Pathfinder classes gain Pathfinder Agent Dedication at level 2.' },
   { key: 'remasteredArcaneTattoos', label: 'Arcane Tattoos Use Remastered Wizard Curricula',
     description: 'Choose a wizard curriculum for Arcane Tattoos and its follow-up feats instead of a legacy school of magic.' },
   { key: 'aquaticPetFamiliar', label: 'Friend of the Sea Aquatic Pet Uses Familiar Rules' },

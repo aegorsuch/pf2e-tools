@@ -33,6 +33,20 @@ it('grants access only to uncommon magical orc tattoos from Tattooed Historian',
   expect(gearAccess({ ...c, level: 1 }, [tattoo], tattoo)?.automatic).toBe(false)
 })
 
+it('grants Wayfinder access with Pathfinder Agent Dedication', () => {
+  const previous = getSettings().pathfinderAgent
+  try {
+    updateSettings({ pathfinderAgent: true })
+    const wayfinder = content('Wayfinder', 'item', { access: 'member of the Pathfinder Society' }, ['Uncommon'])
+    expect(gearAccess(character, [wayfinder], wayfinder)).toMatchObject({
+      automatic: true, sources: ['Pathfinder Agent Dedication'],
+    })
+    expect(gearAccess({ ...character, level: 1 }, [wayfinder], wayfinder)?.sources).not.toContain('Pathfinder Agent Dedication')
+    updateSettings({ pathfinderAgent: false })
+    expect(gearAccess(character, [wayfinder], wayfinder)?.sources).not.toContain('Pathfinder Agent Dedication')
+  } finally { updateSettings({ pathfinderAgent: previous }) }
+})
+
 it('remaps Dwarven weapons to scaling category proficiency without changing unrelated weapons or granting universal training', () => {
   const martial = weapon('Long Hammer', 'Martial', ['Dwarf'])
   const advanced = weapon('Dwarven Waraxe', 'Advanced', ['Dwarf'], 'uncommon')

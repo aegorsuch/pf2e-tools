@@ -31,6 +31,44 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it('shows the free Pathfinder Agent dedication and saves its skill choice', () => {
+  const previous = getSettings().pathfinderAgent
+  updateSettings({ pathfinderAgent: true })
+  onTestFinished(() => updateSettings({ pathfinderAgent: previous }))
+  let c: Character = { ...emptyRanger(), className: 'Fighter', level: 2 }
+  const grants = () => featSectionGrants(c, [], ['archetype']).automaticFeats
+  expect(grants()).toContainEqual(expect.objectContaining({ name: 'Pathfinder Agent Dedication', level: 2 }))
+  const choice = () => AutomaticFeatChoice({ c, entries: [], name: 'Pathfinder Agent Dedication', source: 'Fighter',
+    save: patch => { c = { ...c, ...patch } } })
+  const control = choice()
+  expect(isValidElement<{ onChange: (event: { target: { value: string } }) => void }>(control)).toBe(true)
+  if (!isValidElement<{ onChange: (event: { target: { value: string } }) => void }>(control)) throw new Error('Missing skill selector')
+  control.props.onChange({ target: { value: 'Athletics' } })
+  expect(c.automaticFeatChoices?.[automaticFeatChoiceKey('Pathfinder Agent Dedication', 'Skill')]).toBe('Athletics')
+  expect(ranksAt(c, []).Athletics).toBe(1)
+  expect(grants()).toContainEqual(expect.objectContaining({ name: 'Pathfinder Agent Dedication', choice: 'Athletics' }))
+  c = { ...c, level: 6, feats: [{ name: 'Pathfinder Agent Dedication', type: 'Archetype Feat', level: 2, takenLevel: 6, choice: 'Arcana' }] }
+  expect(grants()).toContainEqual(expect.objectContaining({ name: 'Pathfinder Agent Dedication', level: 2, choice: 'Athletics' }))
+  expect(ranksAt(c, []).Athletics).toBe(1)
+  updateSettings({ pathfinderAgent: false })
+  expect(c.automaticFeatChoices?.[automaticFeatChoiceKey('Pathfinder Agent Dedication', 'Skill')]).toBe('Athletics')
+})
+
+it('grants Pathfinder Agent to every class in the Pathfinder catalog', () => {
+  const previous = getSettings().pathfinderAgent
+  updateSettings({ pathfinderAgent: true })
+  onTestFinished(() => updateSettings({ pathfinderAgent: previous }))
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pfSnapshot)
+  const classes = hits.filter(hit => hit._source?.category === 'class')
+    .map(hit => mapAonHit(hit, 'pf2e')!).filter(Boolean)
+  expect(classes.length).toBeGreaterThan(0)
+  for (const klass of classes) {
+    const c: Character = { ...emptyRanger(), systems: ['pf2e', 'sf2e'], className: klass.name, level: 2 }
+    expect(featSectionGrants(c, [klass], ['archetype']).automaticFeats.map(feat => feat.name))
+      .toContain('Pathfinder Agent Dedication')
+  }
+})
+
 it('shows Fleshwarp action controls only for selected attacks and acquired feats', () => {
   const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pfSnapshot)
   const names = ['Living Weapon', 'Mutate Weapon', 'Gaping Flesh', 'Augment Senses']

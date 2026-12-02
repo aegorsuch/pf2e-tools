@@ -11,8 +11,11 @@ export function gearAccess(c: Character, entries: ContentEntry[], entry: Content
     && ['orc', 'tattoo'].every(trait => entry.traits.some(value => value.toLowerCase() === trait))
     && entry.traits.some(value => ['magical', 'arcane', 'divine', 'occult', 'primal'].includes(value.toLowerCase()))
     && activeFeatsNamed(c, 'Tattooed Historian Dedication').length > 0
+  const wayfinder = c.systems.includes('pf2e') && entry.systems.includes('pf2e')
+    && entry.name === 'Wayfinder' && activeFeatsNamed(c, 'Pathfinder Agent Dedication').length > 0
   const sources = [...(entry.kind === 'weapon' ? weaponAccessSources(c, entries, entry) : []),
-    ...(historian ? ['Tattooed Historian Dedication'] : [])]
+    ...(historian ? ['Tattooed Historian Dedication'] : []),
+    ...(wayfinder ? ['Pathfinder Agent Dedication'] : [])]
   const original = entry.data.named_weapon_source
     ? entries.find(candidate => candidate.kind === 'item' && candidate.name === entry.data.named_weapon_source) : undefined
   return {

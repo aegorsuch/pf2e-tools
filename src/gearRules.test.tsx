@@ -67,18 +67,21 @@ it('applies Fleshwarp senses, movement, slime, and Dreadnought bulk at the acqui
   const normal = bulkLimits({ ...c, feats: [] }, entries)
   expect(bulkLimits(c, entries)).toMatchObject({ encumbered: normal.encumbered + 2, maximum: normal.maximum + 5 })
   const fist: OwnedWeapon = { id: 'supplemental:fist', name: 'Fist', potency: 0, striking: 0, runes: [] }
-  expect(weaponAttack(c, entries, fist).additionalDamage).toContainEqual(expect.objectContaining({
-    source: 'Coating of Slime', value: '1d4 persistent acid',
-  }))
+  expect(weaponAttack(c, entries, fist).additionalDamage).not.toContainEqual(expect.objectContaining({ source: 'Coating of Slime' }))
+  expect(weaponAttack(c, entries, fist).criticalEffects).toContainEqual({
+    source: 'Coating of Slime', note: 'On a critical hit, deal 1d4 persistent acid damage.',
+  })
   const damageMarkup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} displayOnly />)
-  expect(damageMarkup).toContain('1d4 Persistent Acid')
-  expect(damageMarkup).not.toContain('Persistent Acid (critical hit)')
+  expect(damageMarkup).toContain('On a critical hit, deal 1d4 persistent acid damage.')
+  expect(damageMarkup).not.toContain('1d4 Persistent Acid')
   const sword = content('weapon', 'Longsword', { weapon_category: 'Martial', weapon_type: 'Melee', damage: '1d8 slashing' })
   expect(weaponAttack(c, [sword, ...entries], { ...fist, id: 'sword', name: sword.name }).additionalDamage)
     .not.toContainEqual(expect.objectContaining({ source: 'Coating of Slime' }))
+  expect(weaponAttack(c, [sword, ...entries], { ...fist, id: 'sword', name: sword.name }).criticalEffects).toEqual([])
   const early = { ...c, level: 4 }
   expect(senses(early, entries)).not.toContainEqual(expect.objectContaining({ source: 'Uncanny Awareness' }))
   expect(weaponAttack(early, entries, fist).additionalDamage).not.toContainEqual(expect.objectContaining({ source: 'Coating of Slime' }))
+  expect(weaponAttack(early, entries, fist).criticalEffects).toEqual([])
   expect(bulkLimits(early, entries)).toMatchObject(bulkLimits({ ...early, feats: [] }, entries))
 })
 
@@ -1212,6 +1215,9 @@ it('applies supported Untamed Form battle statistics and Ferocious Shape without
 })
 
 it('applies and dismisses Pest Form statistics, weaknesses, and Strike restrictions', () => {
+  const previous = getSettings().pathfinderAgent
+  updateSettings({ pathfinderAgent: false })
+  onTestFinished(() => updateSettings({ pathfinderAgent: previous }))
   const c: Character = { ...base, level: 7, spells: [{ name: 'Pest Form', rank: 1, cantrip: false }],
     activeSpells: ['Pest Form'], pestForm: { rank: 1, source: 'Pest Form', flying: true }, weapons: [main] }
   const entries = [sword]

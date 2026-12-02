@@ -378,7 +378,7 @@ export function featSectionGrants(c: Character, entries: ContentEntry[], categor
   const featsByName = featByName(entries)
   const grantedType = (name: string) => {
     const entry = featsByName.get(name)
-    if (name === 'Starfinder Field Agent Dedication') return 'Dedication Feat'
+    if (name === 'Starfinder Field Agent Dedication' || name === 'Pathfinder Agent Dedication') return 'Dedication Feat'
     if (MONK_PATHS.some(path => path.name === name)) return 'Class Feat'
     return entry ? featType(entry, c) : ['Untrained Improvisation', 'Shield Block', 'Augmented Body'].includes(name) ? 'General Feat' : 'Skill Feat'
   }
@@ -396,6 +396,7 @@ export function featSectionGrants(c: Character, entries: ContentEntry[], categor
   const automaticFeats = grants.filter((grant) =>
       (!categories || categories.some(category => grantedType(grant.name) === `${LABEL[category]} Feat`))
       && (grant.name === 'Additional Lore' || grant.name === 'Augmented Body' && !getSettings().singleAugmentedBody || grant.name === 'Assurance' && (grant.source === 'Quah Bond' || grant.source.startsWith('Exceptional Artisan (') || grant.source === 'Test-Subject Ysoki' || grant.source === 'Gnome Obsession' || grant.source === 'From the Shadows Leadership Perk' || grant.source.startsWith('Effortless Influencer ('))
+        || grant.name === 'Pathfinder Agent Dedication' && !c.feats.some(feat => feat.name === grant.name && featTakenLevel(feat) <= grant.level)
         || !c.feats.some((feat) => feat.name === grant.name && featTakenLevel(feat) <= c.level))
       && (grant.name === 'Assurance' && grant.source === 'Quah Bond'
         || !backgroundFeats.some((feat) => feat.name === grant.name)))

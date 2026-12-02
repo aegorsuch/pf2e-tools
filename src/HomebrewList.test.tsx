@@ -163,7 +163,7 @@ it('includes every saved rule in its own searchable category even without homebr
   const render = (search = '') => renderToStaticMarkup(
     <HomebrewList entries={[]} search={search} onEdit={() => {}} onDelete={() => {}} />,
   )
-  expect(render().match(/type="checkbox"/g)).toHaveLength(Object.keys(getSettings()).length)
+  expect(render().match(/type="checkbox"/g)).toHaveLength(Object.keys(getSettings()).filter(key => key !== 'featPickerEligibleOnly').length)
   expect(render()).toContain('id="homebrew-rules"')
   expect(render('Rules')).toContain('Inventor Armor Innovation Gauntlets')
   expect(getSettings().innateAutoHeighten).toBe(true)

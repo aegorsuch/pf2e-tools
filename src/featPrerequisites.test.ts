@@ -661,6 +661,27 @@ it('allows Mighty Bulwark through Stalwart Defender at level 12 or Sentinel at l
   } finally { updateSettings({ dwarfStalwartDefender: previous }) }
 })
 
+it('allows Guardians to select Mighty Bulwark and Shield Salvation as class feats', () => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  const names = ['Mighty Bulwark', 'Shield Salvation', 'Sentinel Dedication', 'Bastion Dedication']
+  const entries = names.map(name => mapAonHit(hits.find(hit => hit._source?.name === name)!, 'pf2e')!)
+  const c: Character = { ...base, className: 'Guardian', level: 10, feats: [] }
+  const slot = (level: number) => ({ key: `class:${level}:0`, category: 'class' as const, level })
+  expect(eligibleFeats(entries, c, slot(8))).toContain(entries[0])
+  expect(eligibleFeats(entries, c, slot(8))).not.toContain(entries[1])
+  expect(eligibleFeats(entries, c, slot(10))).toContain(entries[1])
+  expect(featSelectionPrerequisiteChecker(c, entries, slot(8))(entries[0]).missing).toEqual([])
+  expect(featSelectionPrerequisiteChecker(c, entries, slot(10))(entries[1]).missing).toEqual([])
+  const selectedFeats = entries.slice(0, 2).map((feat, index) => ({
+    name: feat.name, type: 'Class Feat', level: feat.level, slot: `class:${feat.level}:${index}`,
+  }))
+  expect(orphanedArchetypeFeats({ ...c, feats: selectedFeats }, entries)).toEqual([])
+  const archetypeSlot = { key: 'archetype:10:0', category: 'archetype' as const, level: 10 }
+  expect(eligibleFeats(entries, c, archetypeSlot)).not.toContain(entries[0])
+  expect(featSelectionPrerequisiteChecker({ ...c, className: 'Fighter' }, entries, slot(10))(entries[1]).missing)
+    .toContain('Bastion Dedication')
+})
+
 it('allows all Cavaliers to meet Stalwart Standard prerequisites', () => {
   const cavalier = entry('feat', 'Cavalier Dedication', { archetype: 'Cavalier' }, 2, ['Archetype', 'Dedication'])
   const knight = entry('feat', 'Knight Vigilant', { archetype: 'Knight Vigilant' }, 6, ['Archetype', 'Dedication'])
@@ -1904,12 +1925,33 @@ it('requires a master skill for Exceptional Artisan and restricts its bonus feat
 })
 
 it('grants both prescient feats at the level Predictive Purchase is taken', () => {
+  const previous = getSettings().pathfinderAgent
+  updateSettings({ pathfinderAgent: false })
+  onTestFinished(() => updateSettings({ pathfinderAgent: previous }))
   const c: Character = { ...base, level: 10, feats: [selected('Predictive Purchase', 10)] }
   expect(automaticFeatGrants(c, [])).toEqual(expect.arrayContaining([
     { name: 'Prescient Planner', source: 'Predictive Purchase', level: 10 },
     { name: 'Prescient Consumable', source: 'Predictive Purchase', level: 10 },
   ]))
   expect(automaticFeatGrants({ ...c, level: 9 }, [])).toEqual([])
+})
+
+it('recognizes the automatic Pathfinder Agent dedication for prerequisites and dedication limits', () => {
+  const previous = getSettings()
+  updateSettings({ pathfinderAgent: true, ignoreArchetypeFeatMinimums: false, planSkillPrerequisites: false })
+  onTestFinished(() => updateSettings(previous))
+  const dedication = entry('feat', 'Pathfinder Agent Dedication', { archetype: 'Pathfinder Agent' }, 2, ['Archetype', 'Dedication'])
+  const followup = entry('feat', 'Thorough Reports', { archetype: 'Pathfinder Agent', prerequisite: 'Pathfinder Agent Dedication' }, 4, ['Archetype'])
+  const other = entry('feat', 'Medic Dedication', { archetype: 'Medic' }, 2, ['Archetype', 'Dedication'])
+  const entries = [dedication, followup, other]
+  const c: Character = { ...base, className: 'Fighter', level: 4, feats: [] }
+  const slot = { key: 'archetype:4:0', category: 'archetype' as const, level: 4 }
+  expect(featPrerequisiteChecker(c, entries)(followup).missing).toEqual([])
+  expect(featPrerequisiteChecker(c, entries, 1)(followup).missing).toContain('Pathfinder Agent Dedication')
+  expect(featSelectionPrerequisiteChecker(c, entries, slot)(other).missing)
+    .toContain('2 more Pathfinder Agent archetype feats before another dedication')
+  updateSettings({ pathfinderAgent: false })
+  expect(featPrerequisiteChecker(c, entries)(followup).missing).toContain('Pathfinder Agent Dedication')
 })
 
 it('shows Predictive Purchase grants in General Feats, matching their official traits', () => {
@@ -2206,6 +2248,9 @@ describe('shared prerequisite enforcement', () => {
     expect(maxHp({ ...orc, heritage: undefined }, [ancestry])).toBe(10)
   })
   it('grants Forager from the Starfinder Orc Rugged Survivalist, not the Pathfinder archetype', () => {
+    const previous = getSettings().pathfinderAgent
+    updateSettings({ pathfinderAgent: false })
+    onTestFinished(() => updateSettings({ pathfinderAgent: previous }))
     const orc: Character = { ...base, systems: ['sf2e'], ancestry: 'Orc', feats: [selected('Rugged Survivalist', 9)] }
     expect(automaticFeatGrants(orc, [])).toContainEqual({ name: 'Forager', source: 'Rugged Survivalist', level: 9 })
     expect(automaticFeatGrants({ ...orc, level: 8 }, [])).toEqual([])
@@ -2261,6 +2306,9 @@ describe('shared prerequisite enforcement', () => {
     expect(eligibleFeats([ironFists], { ...dromaarHuman, heritage: undefined }, slot)).toEqual([])
   })
   it('grants Beast Trainer and Hold Mark choices only at their acquisition levels', () => {
+    const previous = getSettings().pathfinderAgent
+    updateSettings({ pathfinderAgent: false })
+    onTestFinished(() => updateSettings({ pathfinderAgent: previous }))
     const orc: Character = { ...base, ancestry: 'Orc', feats: [
       { ...selected('Beast Trainer', 5), choice: 'Pet' },
       { ...selected('Hold Mark', 9), choice: 'Empty Hand' },

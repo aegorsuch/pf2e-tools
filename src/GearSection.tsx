@@ -1425,11 +1425,12 @@ function WeaponTraits({ attack, entries, boost, tags = [] }: { attack: ReturnTyp
   const attackTraits = range ? attack.traits.map(trait => /^thrown(?:\s|$)/i.test(trait.trim()) ? `Thrown ${range}` : trait) : attack.traits
   const traits = [...attackTraits, ...tags.filter(tag => !attackTraits.some(trait => trait.toLowerCase() === tag.toLowerCase()))]
   const weaponGroup = typeof attack.entry?.data.weapon_group === 'string' ? attack.entry.data.weapon_group : undefined
-  if (!traits.length && !weaponGroup) return null
+  if (!traits.length && !weaponGroup && !attack.criticalEffects.length) return null
   return <>
     <GearTraits traits={traits} entries={entries} system={boost ? 'sf2e' : attack.entry?.systems[0]} weaponGroup={weaponGroup}
       boost={weaponBoostDamage(attack.entry, traits) ? boost : undefined} />
     {thrown && !range && attack.thrownRangeBonus > 0 && <SourceNote source="Strong Arm" note={`Thrown range increases by ${attack.thrownRangeBonus} feet.`} />}
+    {attack.criticalEffects.map(effect => <SourceNote key={effect.source} source={effect.source} note={effect.note} inlineSource />)}
   </>
 }
 

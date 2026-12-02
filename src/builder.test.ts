@@ -1,6 +1,6 @@
 import { parseClericSpells, parseDeityAbout, parseFeatLanguages } from './aonQuery'
 import { mapAonHit } from './aon'
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import * as featChoices from './featChoices'
 import { ancestralSkills, monkPathRanks, movementSpeeds, armorRanks, weaponRanks, featChoiceOptions, enhancedSensesChoice, armorSpecialization, autoClassSkills, automaticFeatGrants, bulkLimits, classLabel, characterAncestryLabel, characterSummary, subclassOptions, subclassSkillChoice, subclassSkillGrants, selectedSubclass, investigatorSkillfulLessonSkills, availableOrders, featLores, trainedFeatLores, senses, additionalSkillCount, ancestryLabel, armorClass, boostSlots, cannyAcumenOptions, classFeatures, classSkills, computeAbilities, baseItems, eligibleFeats, featPrerequisiteChecker, isMagicItem, isVersatileHeritage, heritagesFor, languageAllowance, languageGroups, maxHp, normalizeConditionalSkillChoices, orphanedArchetypeFeats, focusSpells, orderMagicOptions, propertyRunes, resistances, savingThrowBreakdown, starfinderArmorPenalties, automaticSpecificArmorUpgrades, untrainedSkillProficiency, unslottedFeats, speed, initiativeBonus, perceptionCircumstance, plannedSlots, ranksAt, skillRankBudget, weaponAttack, weaponHands, activeFeatsNamed, precisionEdgeDamageDice, enlargedChassisSize, giantWeaponClumsy, giantClumsySource, unconventionalWeaponChoice, weaponAccessSources, spellRemovalChange, syncClassArchetypeDedication, warriorLegendWeakness, parryValue, temporaryHpGrant } from './builder'
 import { getSettings, updateSettings } from './settings'
@@ -15,6 +15,12 @@ import { STARFINDER_SUBCLASSES } from './starfinderSubclasses'
 import { GREATER_CROSS_PLATFORM_APPLICATION_FEAT, TECHNOMANCER_LANGUAGE_RULES, TECHNOMANCER_PROGRAMMING_LANGUAGES,
   VERSATILE_FIRMWARE_FEAT } from './technomancer'
 import type { Character, ContentEntry } from './types'
+
+beforeEach(() => {
+  const previous = getSettings().pathfinderAgent
+  updateSettings({ pathfinderAgent: false })
+  onTestFinished(() => updateSettings({ pathfinderAgent: previous }))
+})
 
 it('offers Quah Bond variants and grants their chosen skill and Assurance', () => {
   const c: Character = { ...base, ancestry: 'Human', level: 1, className: undefined, background: undefined, feats: [] }
@@ -794,6 +800,43 @@ it('applies Jotunborn skill grants, senses, resistance, size, and reach', () => 
   expect(ranksAt(replacement, [grappler]).Arcana).toBe(1)
   expect(ranksAt({ ...athlete, feats: [{ name: "Caretaker's Intuition", type: 'Ancestry Feat', level: 1 }] },
     [entry('feat', "Caretaker's Intuition")]).Nature).toBe(1)
+})
+
+it('grants Pathfinder Agent Dedication and its skill benefits to Pathfinder classes at level 2', () => {
+  const previous = getSettings()
+  try {
+    updateSettings({ pathfinderAgent: true, autoLores: false })
+    const key = automaticFeatChoiceKey('Pathfinder Agent Dedication', 'Skill')
+    const c: Character = { ...base, systems: ['pf2e'], className: 'Fighter', level: 2,
+      skillPicks: ['Athletics'], lores: [{ name: 'Pathfinder Lore', rank: 1 }],
+      automaticFeatChoices: { [key]: 'Athletics' } }
+    expect(automaticFeatGrants(c, [])).toContainEqual({ name: 'Pathfinder Agent Dedication', source: 'Fighter', level: 2, choice: 'Athletics', choiceKey: key })
+    expect(ranksAt(c, [])).toMatchObject({ Athletics: 2, 'Pathfinder Lore': 2 })
+    expect(untrainedSkillProficiency(c)).toEqual({ bonus: 2, source: 'Pathfinder Agent Dedication', trainedActions: false })
+    expect(activeFeatsNamed({ ...c, level: 1 }, 'Pathfinder Agent Dedication')).toEqual([])
+    expect(activeFeatsNamed({ ...c, systems: ['sf2e'], className: 'Envoy' }, 'Pathfinder Agent Dedication')).toEqual([])
+    expect(activeFeatsNamed({ ...c, systems: ['pf2e', 'sf2e'], className: 'Envoy' }, 'Pathfinder Agent Dedication')).toEqual([])
+    expect(featChoiceOptions('Pathfinder Agent Dedication', c, [], 'archetype:2:automatic')).toContain('Athletics')
+    expect(skillRankGrantSources(c, []).Athletics).toContain('Pathfinder Agent Dedication')
+    expect(ranksAt({ ...c, level: 7, skillIncreases: { 7: 'Athletics' } }, []).Athletics).toBe(3)
+    expect(ranksAt({ ...c, level: 1 }, [])['Pathfinder Lore']).toBe(1)
+    expect(ranksAt({ ...c, lores: [] }, [])['Pathfinder Lore']).toBe(1)
+    expect(untrainedSkillProficiency({ ...c, feats: [{ name: 'Clever Improviser', type: 'Ancestry Feat', level: 5 }], level: 5 })?.trainedActions).toBe(true)
+    const dedication = { name: 'Pathfinder Agent Dedication', type: 'Archetype Feat', level: 2, choice: 'Acrobatics' }
+    const selected = { ...c, feats: [dedication] }
+    expect(activeFeatsNamed(selected, dedication.name)).toHaveLength(1)
+    expect(automaticFeatGrants(selected, []).filter(grant => grant.name === dedication.name)).toEqual([])
+    expect(ranksAt(selected, []).Acrobatics).toBe(1)
+    const late = { ...selected, level: 6, automaticFeatChoices: undefined,
+      feats: [{ ...dedication, takenLevel: 6 }] }
+    expect(ranksAt(late, []).Acrobatics).toBe(1)
+    expect(ranksAt({ ...late, level: 2 }, []).Acrobatics).toBe(1)
+    expect(automaticFeatGrants(late, []).find(grant => grant.name === dedication.name)?.choice).toBe('Acrobatics')
+    updateSettings({ pathfinderAgent: false })
+    expect(activeFeatsNamed(c, 'Pathfinder Agent Dedication')).toEqual([])
+    expect(ranksAt(c, []).Athletics).toBe(1)
+    expect(activeFeatsNamed(selected, dedication.name)).toHaveLength(1)
+  } finally { updateSettings(previous) }
 })
 
 it('applies Guardian Dedication armor and skill training, Guardian Resiliency, and Mighty Bulwark', () => {

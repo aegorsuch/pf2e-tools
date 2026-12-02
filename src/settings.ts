@@ -26,6 +26,7 @@ export interface Settings {
   ignoreArchetypeFeatMinimums: boolean
   // House rule: Rangers get Snarecrafter Dedication for free at level 2, locked in the Dedications section
   rangerSnarecrafter: boolean
+  pathfinderAgent: boolean
   bloodragerClassFeat: boolean
   higherBloodRageBleed: boolean
   warriorLegendClearTheWay: boolean
@@ -134,7 +135,7 @@ const DEFAULTS: Settings = {
   repeatableDeityDomain: true, repeatableAncestralCantrip: true, torchGoblinScaldingSpit: true, singleAdditionalArms: true, singleAugmentedBody: true, singleDistantTelepath: true,
   disableAncientElfMultitalented: true, disableBeastmasterWardenSpells: true, beastmasterMagicRequiresSpellcasting: true,
   exclusiveCyborgHearts: true, cyberbornTestSubjectFeat: true, autoClassSkills: false, orderExplorerSkills: true,
-  autoLores: false, deityLore: true, ysokiAncestralLorePlaces: true, freeArchetype: true, ignoreArchetypeFeatMinimums: true, rangerSnarecrafter: false,
+  autoLores: false, deityLore: true, ysokiAncestralLorePlaces: true, freeArchetype: true, ignoreArchetypeFeatMinimums: true, rangerSnarecrafter: false, pathfinderAgent: true,
   bloodragerClassFeat: true, higherBloodRageBleed: true, warriorLegendClearTheWay: true, orcTattooedHistorian: true, shoantiUnifyingEmblem: true, historianEyeSlash: true, dwarfStalwartDefender: true,
   bardAnimalTrainer: true, bardBeastmaster: true, bardCavalier: true, envoyFieldAgent: true, envoyAugmented: true, mysticFieldAgent: true,
   mysticXenoDruid: true, mechanicFieldAgent: true, mechanicAugmented: true, mechanicGrenadier: true,
