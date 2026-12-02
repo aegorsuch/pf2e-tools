@@ -12,11 +12,13 @@ it.each([false, true])('removes only after confirmation: %s', (accepted) => {
   expect(remove).toHaveBeenCalledTimes(accepted ? 1 : 0)
 })
 
-it('announces confirmed removals so they can be undone', () => {
+it('does not start an undo workflow after confirmation', () => {
   const dispatchEvent = vi.fn()
   vi.stubGlobal('window', { confirm: () => true, dispatchEvent })
-  confirmRemoval('gear "Rope"', vi.fn())
-  expect(dispatchEvent.mock.calls[0][0].detail).toBe('gear "Rope"')
+  const remove = vi.fn()
+  confirmRemoval('gear "Rope"', remove)
+  expect(remove).toHaveBeenCalledOnce()
+  expect(dispatchEvent).not.toHaveBeenCalled()
 })
 
 it('does not hide removal failures after confirmation', () => {

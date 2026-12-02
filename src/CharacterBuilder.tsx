@@ -1,5 +1,5 @@
 import { Info, SourceNote } from './Info'
-import { confirmRemoval, REMOVAL_EVENT } from './confirmRemoval'
+import { confirmRemoval } from './confirmRemoval'
 import { Fragment, memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { AbilitiesContent } from './AbilitiesSection'
@@ -533,19 +533,6 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   }, [baseEntries, c.className, c.systems])
   const deityLoreKey = JSON.stringify(characterDeityLores([c], deityLores))
   const availableDeityLores = useMemo<string[]>(() => JSON.parse(deityLoreKey), [deityLoreKey])
-  const latest = useRef(c)
-  latest.current = c
-  const [undo, setUndo] = useState<{ label: string; snapshot: Character } | null>(null)
-  useEffect(() => {
-    let timer: number | undefined
-    const onRemoval = (event: Event) => {
-      window.clearTimeout(timer)
-      setUndo({ label: String((event as CustomEvent).detail), snapshot: latest.current })
-      timer = window.setTimeout(() => setUndo(null), 10000)
-    }
-    window.addEventListener(REMOVAL_EVENT, onRemoval)
-    return () => { window.removeEventListener(REMOVAL_EVENT, onRemoval); window.clearTimeout(timer) }
-  }, [])
   const save = useCallback((patch: Partial<Character>) => {
     return db.transaction('rw', db.characters, async () => {
       const current = await db.characters.get(c.id)
@@ -807,12 +794,6 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         <h2>{c.name}</h2>
         <button onClick={onClose}>Close</button>
       </div>
-      {undo && <div role="status" className="row">
-        <span>Removed {undo.label}.</span>
-        <button type="button" onClick={() => {
-          void db.characters.put({ ...undo.snapshot, updatedAt: Date.now() }).then(() => setUndo(null))
-        }}>Undo</button>
-      </div>}
       {!entries.some((e) => e.kind === 'class') && <p>No class data yet. Official content is still loading.</p>}
 
       <div className="row">
