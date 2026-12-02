@@ -11310,6 +11310,7 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
         ...enhanced.runes.filter(rune => !(
           entry?.data.named_weapon_source === 'Shadowpiercer' && runeBaseName(rune) === 'Astral'
           || entry?.data.named_weapon_source === 'Scalding Gauntlet' && runeBaseName(rune) === 'Ashen'
+          || entry?.data.named_weapon_source === 'Stoneraiser Javelin' && runeBaseName(rune) === 'Impactful'
         ) || !builtIn.runes.some(built => runeBaseName(built) === runeBaseName(rune)))])] }
     if (entry?.data.named_weapon_source === 'Serithtial' && builtIn) {
       enhanced = { ...enhanced, runes: builtIn.runes }

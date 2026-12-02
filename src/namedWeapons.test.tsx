@@ -327,6 +327,18 @@ it('implements Stoneraiser Javelin and Heat-seeking Harpoon from their official 
   expect(effectiveWeapon(c, entries, owned(javelin))).toMatchObject({ potency: 2, striking: 1, runes: ['Returning', 'Grievous', 'Impossible'] })
   expect(effectiveWeapon(c, entries, { ...owned(javelin), runes: ['Grievous', 'Impossible'] }).runes)
     .toEqual(['Returning', 'Grievous', 'Impossible'])
+  for (const [level, impactful] of [[9, undefined], [10, 'Impactful'], [16, 'Impactful'], [17, 'Impactful (Greater)']] as const) {
+    const runes = effectiveWeapon({ ...c, level }, entries, owned(javelin)).runes
+    expect(runes.filter(name => /Impactful/.test(name))).toEqual(impactful ? [impactful] : [])
+  }
+  for (const savedRune of ['Impactful', 'Impactful (Greater)', 'Greater Impactful']) {
+    const saved = { ...owned(javelin), runes: [savedRune] }
+    const runes = effectiveWeapon({ ...c, level: 17 }, entries, saved).runes
+    expect(runes.filter(name => /Impactful/.test(name))).toEqual(['Impactful (Greater)'])
+    expect(saved.runes).toEqual([savedRune])
+  }
+  expect(effectiveWeapon({ ...c, level: 10 }, entries, { ...owned(javelin), runes: ['Greater Impactful'] }).runes)
+    .toContain('Impactful (Greater)')
   expect(effectiveWeapon(c, entries, owned(harpoon))).toMatchObject({ potency: 1, striking: 1 })
   expect(weaponAttack(c, entries, owned(javelin))).toMatchObject({ range: 60, damage: '2d6+2 P' })
   expect(weaponAttack(c, entries, owned(harpoon))).toMatchObject({ range: 30, damage: '2d8+2 P' })
@@ -342,6 +354,10 @@ it('implements Stoneraiser Javelin and Heat-seeking Harpoon from their official 
     expect(javelinMarkup).toContain('4d4 piercing')
     expect(javelinMarkup).toContain('DC 28 Reflex')
     expect(javelinMarkup).toContain('Spend Stoneraiser Javelin use 1')
+    const scaledMarkup = renderToStaticMarkup(<WeaponList c={{ ...c, level: 17, weapons: [owned(javelin)] }}
+      entries={entries} save={() => {}} displayOnly={displayOnly} />)
+    expect(scaledMarkup).toContain('>Impactful (Greater)</button>')
+    expect(scaledMarkup).toContain('1d6 Force')
     const harpoonMarkup = render(harpoon)
     expect(harpoonMarkup).toContain('>Tethered</button>')
     expect(harpoonMarkup).toContain('warm-blooded targets')

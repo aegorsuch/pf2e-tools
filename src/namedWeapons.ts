@@ -327,8 +327,14 @@ export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: Ow
       named_weapon_material: `Peachwood (${(level ?? entry.level) >= 18 ? 'High' : 'Standard'}-Grade)` } }
   }
   if (source === 'Stoneraiser Javelin') {
+    const at = level ?? entry.level
     const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
-    return { ...entry, data: { ...entry.data, named_weapon_runes: [...new Set([...runes, 'Grievous', 'Impossible'])].join(';') } }
+    const impactful = at >= 10 ? at >= 17 || weapon.runes.some(rune => /^(?:Greater Impactful|Impactful \(Greater\))$/i.test(rune))
+      ? 'Impactful (Greater)' : 'Impactful' : undefined
+    return { ...entry, data: { ...entry.data, named_weapon_runes: [...new Set([
+      ...runes.filter(rune => !(impactful && runeBase(rune) === 'Impactful')), 'Grievous', 'Impossible',
+      ...(impactful ? [impactful] : []),
+    ])].join(';') } }
   }
   if (source === "Hunter's Dawn") {
     const at = level ?? entry.level
