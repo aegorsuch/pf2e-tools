@@ -65,13 +65,14 @@ const LEVELED_SUBCLASS_CLASSES = ['Alchemist', 'Animist', 'Barbarian', 'Champion
 const NONE: ContentEntry[] = []
 
 const StableStatusesContent = memo(
-  ({ c, entries, save }: SectionProps & { settings: ReturnType<typeof getSettings> }) => <StatusesContent c={c} entries={entries} save={save} />,
+  ({ c, entries, save }: SectionProps & { settings: ReturnType<typeof getSettings>; featSlots: ReturnType<typeof plannedSlots> }) =>
+    <StatusesContent c={c} entries={entries} save={save} />,
   (previous, next) => {
     if (previous.entries !== next.entries || previous.save !== next.save || previous.settings !== next.settings) return false
     const statusKey = (c: Character) => JSON.stringify({ ...c, picture: undefined, extraSlots: undefined, updatedAt: undefined })
     if (statusKey(previous.c) !== statusKey(next.c)) return false
-    const before = new Set(plannedSlots(previous.c, previous.entries).map(slot => slot.key))
-    const after = new Set(plannedSlots(next.c, next.entries).map(slot => slot.key))
+    const before = new Set(previous.featSlots.map(slot => slot.key))
+    const after = new Set(next.featSlots.map(slot => slot.key))
     return next.c.feats.every(feat => !feat.slot || before.has(feat.slot) === after.has(feat.slot))
   },
 )
@@ -591,7 +592,8 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const wanted = activeHomebrewDedications(c)
   const missing = wanted.filter((d) => !c.feats.some((f) => f.slot === d.slot) && entries.some((e) => e.kind === 'feat' && e.name === d.name))
   const stale = c.feats.filter((f) => homebrewDedication(f.slot ?? '') && !wanted.some((d) => d.slot === f.slot))
-  const unslotted = unslottedFeats(c, entries)
+  const featSlots = plannedSlots(c, entries)
+  const unslotted = unslottedFeats(c, entries, featSlots)
   const orphaned = [...unslotted, ...orphanedArchetypeFeats({ ...c, feats: c.feats.filter((f) => !unslotted.includes(f)) }, entries)]
   const missingSteed = faithfulSteedChange(c, entries)
   const missingConstruct = constructCompanionChange(c)
@@ -755,7 +757,6 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const handLimit = totalHandCapacity(c)
   const bulk = carriedBulk(c, entries)
   const pairedEmpathyBracelets = companionEmpathyBracelets(c, entries)
-  const featSlots = plannedSlots(c, entries)
   const featGrants = featSectionGrants(c, entries, ['skill', 'general'], featSlots)
   const archetypeGrants = featSectionGrants(c, entries, ['archetype'], featSlots)
   const ancestryGrants = featSectionGrants(c, entries, ['ancestry'], featSlots)
@@ -1218,7 +1219,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       <SpellsPanel {...section} />
       <DeferredDetails>
         <StatusesSummary {...section} />
-        <StableStatusesContent {...section} settings={getSettings()} />
+        <StableStatusesContent {...section} settings={getSettings()} featSlots={featSlots} />
       </DeferredDetails>
     </section>
   )

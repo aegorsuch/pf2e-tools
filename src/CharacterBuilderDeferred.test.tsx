@@ -1243,6 +1243,8 @@ it('skips unchanged statuses for blank slots but refreshes for status and feat-s
     const withSlot: Character = { ...c, extraSlots: [{ category: 'class', level: 2, count: 1 }], updatedAt: 1 }
     await render(withSlot)
     expect(statusRender).toHaveBeenCalledTimes(initial)
+    await render({ ...withSlot, extraSlots: [{ category: 'class', level: 2, count: 2 }], updatedAt: 2 })
+    expect(statusRender).toHaveBeenCalledTimes(initial)
     await render({ ...withSlot, raging: true })
     expect(statusRender.mock.calls.length).toBeGreaterThan(initial)
     const withOrphan: Character = { ...c, feats: [{ name: 'Test', type: 'Class Feat', level: 2, slot: 'class:2:1' }] }
@@ -1250,6 +1252,11 @@ it('skips unchanged statuses for blank slots but refreshes for status and feat-s
     const beforeRestoringSlot = statusRender.mock.calls.length
     await render({ ...withOrphan, extraSlots: withSlot.extraSlots })
     expect(statusRender.mock.calls.length).toBeGreaterThan(beforeRestoringSlot)
+    const restored = statusRender.mock.calls.length
+    await render({ ...withOrphan, extraSlots: [{ category: 'class', level: 2, count: 2 }] })
+    expect(statusRender).toHaveBeenCalledTimes(restored)
+    await render(withOrphan)
+    expect(statusRender.mock.calls.length).toBeGreaterThan(restored)
   } finally {
     await act(async () => root.unmount())
     statusRender.mockRestore()

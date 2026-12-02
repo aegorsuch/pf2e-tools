@@ -1489,8 +1489,8 @@ function archetypePrerequisites(c: Character, entries: ContentEntry[], slotKey: 
 
 // Feats sitting in a slot that no longer exists at the current level (e.g. a Free Archetype slot taken over by a
 // house rule). Slots above the character's level are kept so lowering the level is reversible.
-export function unslottedFeats(c: Character, entries: ContentEntry[] = []) {
-  const keys = new Set(plannedSlots(c, entries).map((s) => s.key))
+export function unslottedFeats(c: Character, entries: ContentEntry[] = [], slots = plannedSlots(c, entries)) {
+  const keys = new Set(slots.map((s) => s.key))
   return c.feats.filter((f) => f.slot && !keys.has(f.slot) && featTakenLevel(f) <= c.level)
 }
 
