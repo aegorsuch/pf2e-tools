@@ -10,7 +10,7 @@ import { EquipmentSearch } from './EquipmentSearch'
 export { EquipmentSearch } from './EquipmentSearch'
 import { CLASS_ARCHETYPES, DEVOTED_BLESSINGS, championBlessing, championDevotionOptions, backgroundSkills, DRUID_ORDERS, activeFeatsNamed, armorClassBreakdown, classLabel, selectedClassArchetype, selectedSubclass, subclassOptions, subclassSkillChoice, characterClassSkills, ancestryFlaws, characterAncestryLabel, computeAbilities, defenseSummary, equippedShield, featChoiceOptions, freeHeartBackground, hasCyborgHeritage, heritagesFor, inventiveOffensiveChange, isPioneerHuman, isVersatileHeritage, languageAllowance, migrateAdoptedAncestryChoices, migrateAncestralLinguistics, ownedWeapons, parryValue, plannedSlots, rogueRackets, senses, shieldAcBonus, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldRaiseLabel, showParryControl, activeHomebrewDedications, homebrewDedication, orphanedArchetypeFeats, syncClassArchetypeDedication, syncOrderExplorerFeats, terrainExpertiseOptions, testSubjectAdaptation, unslottedFeats, type SectionProps } from './builder'
 import { featTakenLevel } from './featChoices'
-import { ABILITY_LABEL, WARRIOR_LEGEND_DAMAGE_TYPES, ancestryHitPointBreakdown, canUseThunderAndFang, deitySanctification, boostSlots, classFeatures, deityFavoredWeapons, deityLabel, hasPersonalUpgradeSlot, warriorLegendWeakness } from './builder'
+import { ABILITY_LABEL, WARRIOR_LEGEND_DAMAGE_TYPES, ancestryHitPointBreakdown, canUseThunderAndFang, deitySanctification, boostSlots, classFeatures, deityFavoredWeapons, deityLabel, divineApexAbilities, hasPersonalUpgradeSlot, warriorLegendWeakness } from './builder'
 import { ClassFeatures } from './ClassFeatures'
 import { classArchetypeSlotViews, featSectionGrants, SearchableFeatSlots } from './FeatSlots'
 import { ArmorList, PersonalUpgradeSlot, Augmentations, BulkLimits, DermalPlatingToggle, Gadgets, GrenadeMods, GrenadeSpecialist, HandwrapsGear, MunitionsCrafter, SimplePoisons, WarmaskGear, WeaponList } from './GearSection'
@@ -522,7 +522,11 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const normalized = useMemo(() => normalizeAcolyte(character), [character])
   const systemsKey = normalized.systems.join()
   const baseEntries = characterCatalog(catalog, systemsKey)
-  const c = useMemo(() => withUpgradedGradedGear(normalized, baseEntries), [normalized, baseEntries])
+  const c = useMemo(() => {
+    const upgraded = withUpgradedGradedGear(normalized, baseEntries)
+    const abilities = divineApexAbilities(upgraded, baseEntries)
+    return abilities === upgraded.abilities ? upgraded : { ...upgraded, abilities }
+  }, [normalized, baseEntries])
   const entries = useMemo(() => {
     if (c.systems.includes('pf2e') && c.className === 'Wizard')
       return baseEntries.some(entry => entry.id === VERSATILE_THESIS_FEAT.id) ? baseEntries : [...baseEntries, VERSATILE_THESIS_FEAT]
@@ -808,7 +812,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       </div>
       <DeferredDetails>
         <summary className="character-section-summary"><strong>Ability Scores</strong></summary>
-        <AbilitiesContent {...section} />
+        <AbilitiesContent {...section} c={{ ...c, abilities: normalized.abilities }} />
       </DeferredDetails>
       <DeferredDetails>
         <summary className="character-section-summary">

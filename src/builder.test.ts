@@ -6,7 +6,7 @@ import { ancestralSkills, monkPathRanks, movementSpeeds, armorRanks, weaponRanks
 import { getSettings, updateSettings } from './settings'
 import { characterHeritages, characterSize } from './heritages'
 import { automaticFeatChoiceKey, coreAttunementOptions, grantedFeatSpells } from './featSpells'
-import { apexSkillBonus, shieldStats, activeHomebrewDedications, homebrewDedication, hitPointBonuses, terrainExpertiseBenefits, terrainExpertiseOptions, normalizeGrantedSkillSpending } from './builder'
+import { apexSkillBonus, divineApexAbilities, shieldStats, activeHomebrewDedications, homebrewDedication, hitPointBonuses, terrainExpertiseBenefits, terrainExpertiseOptions, normalizeGrantedSkillSpending } from './builder'
 import { characterClassSkills, classExtraSlots, classRepertoireRows, classSpellSlots, classSpellcasting, featSelectionLevel, migrateAdoptedAncestryChoices, skillRankGrantSources, wizardSchoolBookSpells } from './builder'
 import { deityFavoredWeapons, fastHealing, hasRemainingFeatSelections, isFavoredWeapon, protectCompanionTarget, protectCompanionTargets } from './builder'
 import { homebrewCharacterOptions } from './supplemental'
@@ -5133,6 +5133,17 @@ describe('apex augmentations', () => {
     expect(apexSkillBonus(c, 'Acrobatics')).toBe(3)
     expect(apexSkillBonus({ ...c, augmentations: [apexAug('p', 'Presence Intensifier')] }, 'Intimidation')).toBe(2)
   })
+})
+
+it('applies Divine Apex to Wisdom unless another apex item is worn', () => {
+  const apex = { ...entry('item', 'Apex Circlet', {}), traits: ['Apex'], data: { item_category: 'Headwear' } }
+  const c: Character = { ...base, level: 20, feats: [{ name: 'Divine Apex', type: 'Class Feat', level: 20 }],
+    abilities: { ...base.abilities, wis: 22 }, equipment: [] }
+  expect(divineApexAbilities(c, [apex]).wis).toBe(24)
+  expect(divineApexAbilities({ ...c, abilities: { ...c.abilities, wis: 12 } }, [apex]).wis).toBe(18)
+  expect(divineApexAbilities({ ...c, level: 19 }, [apex]).wis).toBe(22)
+  expect(divineApexAbilities({ ...c, equipment: [{ name: apex.name, qty: 1, group: 'Headwear' }] }, [apex]).wis).toBe(22)
+  expect(divineApexAbilities({ ...c, equipment: [{ name: apex.name, qty: 1, group: 'Headwear', equipped: false }] }, [apex]).wis).toBe(24)
 })
 
 describe('Bard spellcasting', () => {

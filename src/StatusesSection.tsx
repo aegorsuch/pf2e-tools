@@ -22,6 +22,17 @@ import { AUTOMATIC_JETPACK_ID, armorUpgradeEntries, automaticSpecificArmorUpgrad
 import type { OwnedArmor } from './types'
 import { weaponBoostChange, weaponBoostDamage } from './weaponBoost'
 import { inventiveOffensiveOptions, isRanged, ranksAt, weaponCategory } from './builder'
+import { namedWeaponAbilities } from './namedWeapons'
+
+function warmingZephyrs(c: SectionProps['c'], entries: SectionProps['entries']) {
+  return (c.weapons ?? []).flatMap(weapon => {
+    const entry = weaponEntry(entries, weapon.name, weapon.id)
+    if (entry?.data.named_weapon_source !== "South Wind's Scorch Song") return []
+    const ability = namedWeaponAbilities(entry).find(item => item.name === 'Warming Zephyr')
+    return ability ? [{ weapon, entry: { ...entry, name: ability.name, description: ability.paragraphs.join('\n\n'),
+      data: { ...entry.data, actions: ability.actions ?? 'Free Action' } } }] : []
+  })
+}
 
 export function InventiveOffensiveOptions({ c, entries, save }: SectionProps) {
   const weapons = ownedWeapons(c, entries).filter(weapon => {
@@ -246,6 +257,7 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
     ...(fulminatingShotBonus(c) ? [`Fulminating Shot (${fulminatingShotBonus(c)})`] : []),
     ...boostWeapons(c, entries).filter(boost => boost.active).map(({ weapon, damage }) => `Boost (${weapon.name}: ${damage})`),
     ...(purifyAirActive(c) ? ['Purify Air'] : []),
+    ...(warmingZephyrs(c, entries).some(({ weapon }) => weapon.warmingZephyrActive) ? ['Warming Zephyr'] : []),
     ...(c.hardenFleshActive && activeFeatsNamed(c, 'Harden Flesh').length ? ['Harden Flesh'] : []),
     ...(c.inventiveOffensive?.traits.length && activeFeatsNamed(c, 'Inventive Offensive').length ? ['Inventive Offensive'] : []),
     ...(c.systems.includes('sf2e') && activeFeatsNamed(c, 'Space Pirate Dedication').length
@@ -300,6 +312,12 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
     const toggle = headerToggle(name)
     if (typeof toggle !== 'string') return toggle
     const entry = headerEntry(name)
+    if (name === 'Warming Zephyr') {
+      const zephyr = warmingZephyrs(c, entries).find(({ weapon }) => weapon.warmingZephyrActive)
+      return zephyr ? <span onClick={event => event.stopPropagation()}>
+        <EntryDescription name={name} entry={zephyr.entry} entries={entries} character={c} hideButtonActions deferDetails />
+      </span> : name
+    }
     if (name === 'Telluric Power') return <span onClick={event => event.stopPropagation()}>
       <input type="checkbox" aria-label="Telluric Power active (status summary)" checked
         onChange={event => save(featEffectChange(c, name, event.target.checked))} />{' '}
@@ -463,6 +481,16 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
   const terrainLocked = activeFeatsNamed(c, 'Terrain Master').length > 0
   const controls = [
     { name: 'Active stance', element: <StancesContent c={c} entries={entries} save={save} /> },
+    ...warmingZephyrs(c, entries).map(({ weapon, entry }) => ({
+      name: `Warming Zephyr ${weapon.id}`, element: <>
+        <input type="checkbox" aria-label="Warming Zephyr active (statuses)" checked={!!weapon.warmingZephyrActive}
+          disabled={!weapon.warmingZephyrActive && !weaponHeld(c, entries, weapon)}
+          onChange={event => save({ weapons: (c.weapons ?? []).map(current => current.id === weapon.id
+            ? { ...current, warmingZephyrActive: event.target.checked } : current) })} />{' '}
+        <EntryDescription name="Warming Zephyr" entry={entry} entries={entries} character={c} hideButtonActions />{' '}
+        <ActionIcon actions="Free Action" />
+      </>,
+    })),
     ...(c.systems.includes('sf2e') && activeFeatsNamed(c, 'Invoke the Leviathan').length ? [{
       name: 'Invoke the Leviathan', element: <>
         <button type="button" className={`spell-action-button status-action-button${c.activeSpells?.includes('Invoke the Leviathan') ? ' on' : ''}`}

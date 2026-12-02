@@ -3,7 +3,7 @@ import type { Character, ContentEntry } from './types'
 import type { PrerequisiteCheck } from './featPrerequisites'
 import { ignoresFeatPrerequisites } from './featPrerequisites'
 import type { FeatAccessCheck } from './featAccess'
-import { featRarity } from './featAccess'
+import { featRarity, unrestrictedPathfinderAgent } from './featAccess'
 import { ActionIcon } from './ActionIcon'
 import { adoptedAncestryText, featDisplayName } from './featChoices'
 import { equipmentDisplayName } from './equipmentGroups'
@@ -135,6 +135,10 @@ function EntryDescriptionContents({ name, entry, choice, prerequisites, access, 
   if (active && ignoresFeatPrerequisites(active) && typeof active.data.prerequisite === 'string') {
     const prerequisite = active.data.prerequisite.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')
     originalDescription = originalDescription?.replace(new RegExp(`(?:^|\\n\\n)Prerequisites?\\s*:?\\s*${prerequisite}\\.?(?=\\n\\n|$)`, 'i'), '')
+  }
+  if (active && unrestrictedPathfinderAgent(active) && typeof active.data.access === 'string') {
+    const requirement = active.data.access.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')
+    originalDescription = originalDescription?.replace(new RegExp(`(?:^|\\n\\n)Access\\s*:?\\s*${requirement}\\.?(?=\\n\\n|$)`, 'i'), '')
   }
   if (!history.length && choice) {
     for (const section of active?.choiceDescriptions ?? []) {

@@ -31,6 +31,17 @@ const base: Character = {
   feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
 
+it('applies Eternal Blessing to strikes without stacking other status bonuses', () => {
+  const sword = content('weapon', 'Longsword', { damage: '1d8 slashing', weapon_category: 'Martial', weapon_type: 'Melee', hands: 1 })
+  const weapon: OwnedWeapon = { id: 'sword', name: sword.name, potency: 0, striking: 0, runes: [] }
+  const c: Character = { ...base, level: 20, weapons: [weapon], feats: [{ name: 'Eternal Blessing', type: 'Class Feat', level: 20 }] }
+  const plain = { ...c, feats: [] }
+  expect(weaponAttack(c, [sword], weapon).attack).toBe(weaponAttack(plain, [sword], weapon).attack + 1)
+  expect(weaponAttack({ ...c, level: 19 }, [sword], weapon).attack).toBe(weaponAttack({ ...plain, level: 19 }, [sword], weapon).attack)
+  const boon = { ...c, divineIntercessions: { Iomedae: ['major-boon'] } }
+  expect(weaponAttack(boon, [sword], weapon).attack).toBe(weaponAttack({ ...boon, feats: [] }, [sword], weapon).attack)
+})
+
 it('keeps same-named weapon definitions separate by attack ID and by lookup name', () => {
   const claws = FLESHWARP_LIVING_WEAPONS.find(entry => entry.name === 'Claws')!
   const sword = content('weapon', 'Longsword', { damage: '1d8 slashing', weapon_category: 'Martial' })

@@ -1,4 +1,4 @@
-import { ABILITIES, ABILITY_LABEL, abilityMod, boostSlots, canUseAlternateAncestryBoosts, computeAbilities, duplicateBoosts, signed, type Ability, type BoostSlot, type SectionProps } from './builder'
+import { ABILITIES, ABILITY_LABEL, abilityMod, boostSlots, canUseAlternateAncestryBoosts, computeAbilities, divineApexAbilities, duplicateBoosts, signed, type Ability, type BoostSlot, type SectionProps } from './builder'
 
 const GROUP_TITLE: Record<string, string> = { ancestry: 'Ancestry Boosts', background: 'Background Boosts', class: 'Class Boost', free1: 'L01 Boosts' }
 const groupTitle = (g: string) => GROUP_TITLE[g] ?? `L${g.slice(3).padStart(2, '0')} Boosts`
@@ -26,7 +26,7 @@ export function AbilityBoostChoices({ c, entries, save, groups: visibleGroups }:
   const dupes = duplicateBoosts(c, entries)
   const boosts = c.boosts
   if (!boosts) return null
-  const scores = computeAbilities(c, entries)
+  const scores = divineApexAbilities({ ...c, abilities: computeAbilities(c, entries) }, entries)
   const groupedSlots = slots.reduce((m, s) => m.set(s.group, [...(m.get(s.group) ?? []), s]), new Map<string, BoostSlot[]>())
   const groups = [...groupedSlots].filter(([group]) => visibleGroups.includes(group))
 
@@ -95,7 +95,8 @@ export function AbilitiesSection({ c, entries, save }: SectionProps) {
 export function AbilitiesContent({ c, entries, save }: SectionProps) {
   const slots = boostSlots(c, entries)
   const builderOn = !!c.boosts
-  const scores = computeAbilities(c, entries)
+  const scores = divineApexAbilities({ ...c, abilities: computeAbilities(c, entries) }, entries)
+  const manualScores = divineApexAbilities(c, entries)
   const sharedGroups = [...new Set(slots.map((slot) => slot.group))]
 
   return (
@@ -107,7 +108,7 @@ export function AbilitiesContent({ c, entries, save }: SectionProps) {
                 <span className="ability-name">{ABILITY_LABEL[a]}</span>{' '}
                 <input type="number" min={1} max={30} value={c.abilities[a]}
                   onChange={(e) => save({ abilities: { ...c.abilities, [a]: +e.target.value || 10 } })} />
-                {' '}{signed(abilityMod(c.abilities[a]))}
+                {' '}{signed(abilityMod(manualScores[a]))}
               </label>
             ))}
           </div>

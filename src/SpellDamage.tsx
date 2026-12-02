@@ -994,7 +994,9 @@ export function SpellActions({ name, rank, entry, spellcastingModifier, actionOv
   for (const { damage, actions } of rolls) groups.set(actions, [...groups.get(actions) ?? [], damage])
   return rolls.length ? <>{[...groups].map(([actions, damages]) => damages.length > 1
     ? <MultipleDamageRoll key={actions} name={name} damages={damages} actions={actions} showFormula resultOnButton omitDamageLabel />
-    : <DamageRoll key={actions} name={name} damage={damages[0]} actions={actions} toggleResult showFormula preserveDamage resultOnButton omitDamageLabel />)}</>
+    : <DamageRoll key={actions} name={name}
+      damage={/^[123]-action healing$/.test(damages[0].label) ? { ...damages[0], hideLabel: true } : damages[0]}
+      actions={actions} toggleResult showFormula preserveDamage resultOnButton omitDamageLabel />)}</>
     : <><ActionIcon entry={entry} />{rank >= 1 && spellcastingModifier === undefined && ['Ancient Dust', 'Soothe', 'Torturous Trauma'].includes(name)
       && <small role="status">Spellcasting modifier unavailable.</small>}</>
 }

@@ -122,6 +122,11 @@ function blackPowderFeat(entry: ContentEntry) {
   return entry.source === 'official' && entry.systems.includes('pf2e') && entry.kind === 'feat' && BLACK_POWDER_FEATS.has(entry.name)
 }
 
+export function unrestrictedPathfinderAgent(entry: ContentEntry) {
+  return entry.source === 'official' && entry.systems.includes('pf2e')
+    && entry.kind === 'feat' && entry.name === 'Pathfinder Agent Dedication'
+}
+
 export function achievementOptions(entries: ContentEntry[]) {
   const cached = achievementCache.get(entries)
   if (cached) return cached
@@ -138,7 +143,7 @@ export function achievementOptions(entries: ContentEntry[]) {
       add(achievementKey(PATHFINDER_TRAINING), PATHFINDER_TRAINING, entry.name)
       continue
     }
-    if (entry.deleted || !['feat', 'weapon', 'armor', 'shield'].includes(entry.kind)) continue
+    if (entry.deleted || unrestrictedPathfinderAgent(entry) || !['feat', 'weapon', 'armor', 'shield'].includes(entry.kind)) continue
     const requirement = narrativeRequirement(entry, String(entry.data.access ?? '').trim().replace(/\s+/g, ' '))
     const key = achievementKey(requirement)
     if (key === ALKENSTAR_OR_MANA_WASTES) {
@@ -221,6 +226,7 @@ export function featRarity(entry: ContentEntry) {
 }
 
 export function featAccess(c: Character, entry: ContentEntry): FeatAccessCheck | undefined {
+  if (unrestrictedPathfinderAgent(entry)) return undefined
   const access = String(entry.data.access ?? '').trim().replace(/\s+/g, ' ')
   const narrative = narrativeRequirement(entry, access)
   if ((!access && entry.name !== 'Wukong Extension')

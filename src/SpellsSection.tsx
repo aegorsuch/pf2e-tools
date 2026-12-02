@@ -1248,11 +1248,12 @@ export function SelectedSlotSpell({ name, entry, onClear, disabled = false, sour
   </span>
 }
 
-function spellSave(save: string, dc?: number, entry?: ContentEntry, attackBonus?: number) {
+function spellSave(save: string, dc?: number, entry?: ContentEntry, attackBonus?: number, c?: Character) {
   const savingThrow = dc !== undefined && /\b(?:Fortitude|Reflex|Will)\b/i.test(save) && !/\bDC\s+\d+/i.test(save)
     ? `${save} DC ${dc}` : save
   if (!entry || !spellResolution(entry).attack) return savingThrow
-  const attack = attackBonus === undefined ? 'AC' : <AttackRollButton label={`${entry.name} spell attack`} bonus={attackBonus}
+  const attack = attackBonus === undefined ? 'AC' : <AttackRollButton label={`${entry.name} spell attack`}
+    bonus={attackBonus + (c?.systems.includes('pf2e') && activeFeatsNamed(c, 'Eternal Blessing').length ? 1 : 0)}
     penalties={entry.traits.some(trait => trait.toLowerCase() === 'agile') ? [0, -4, -8] : [0, -5, -10]}
     prefix="AC," showInitialPenalties={false} />
   return savingThrow === '—' || /^(?:AC|Armor Class)$/i.test(savingThrow) ? attack : <>{attack}; {savingThrow}</>
@@ -1318,7 +1319,7 @@ function SpellItem({ c, entries = [], name, nameControl, entry, note, onRemove, 
       <span><small>Duration</small>{metadata.duration}{metadata.durationNote
         && <SourceNote source="Persistent Animal Feature" note={metadata.durationNote} inlineSource={false} />}</span>
       <span><small>Range</small>{metadata.range}</span>
-      <span><small>Defense</small>{spellSave(metadata.save, saveDC, entry, attackBonus)}</span>
+      <span><small>Defense</small>{spellSave(metadata.save, saveDC, entry, attackBonus, c)}</span>
       <span><small>Area/Targets</small>{metadata.targets}</span>
       {children && <div className="innate-spell-controls">
         {children}
@@ -1424,7 +1425,10 @@ function InnateSpellRow({ c, entries, grant, note, active, onToggle, activeLabel
   spellcastingModifier?: number
 }) {
   return <SpellItem c={c} entries={entries} name={grant.entry.name} entry={grant.entry} rank={grant.rank} note={note}
-    active={active} onToggle={onToggle} activeLabel={activeLabel} inlineControls={inlineControls} effectControls={effectControls} effectRank={effectRank} actionControls={actionControls} saveDC={saveDC} attackBonus={attackBonus} spellcastingModifier={spellcastingModifier}>
+    active={active} onToggle={onToggle} activeLabel={activeLabel} inlineControls={inlineControls} effectControls={effectControls} effectRank={effectRank}
+    actionControls={actionControls ?? (grant.source === "Avatar's Audience"
+      ? <ActionIcon actions="1 minute" showOther /> : undefined)}
+    saveDC={saveDC} attackBonus={attackBonus} spellcastingModifier={spellcastingModifier}>
     {children}
   </SpellItem>
 }
@@ -1585,7 +1589,7 @@ export function WitchwarperRepertoire({ c, entries, save }: SectionProps) {
             </div>
             <span><small>Duration</small>{metadata.duration}</span>
             <span><small>Range</small>{metadata.range}</span>
-            <span><small>Defense</small>{spellSave(metadata.save, dc, slot.entry, dc === undefined ? undefined : dc - 10)}</span>
+            <span><small>Defense</small>{spellSave(metadata.save, dc, slot.entry, dc === undefined ? undefined : dc - 10, c)}</span>
             <span><small>Area/Targets</small>{metadata.targets}</span>
             {(slot.value || slot.granted) && !slot.valid
               && <small className="innate-spell-controls" role="status">Selected repertoire spell unavailable for your current spell list or rank.</small>}
@@ -2044,7 +2048,7 @@ export function AnimistApparitionSpells({ c, entries, save }: SectionProps) {
             <span><small>Rank</small>{rank}</span>
             <span><small>Range</small>{selectedEntry ? spellMetadata(selectedEntry, rank, c, entries).range : '—'}</span>
             <span><small>Defense</small>{selectedEntry ? spellSave(spellMetadata(selectedEntry, rank, c, entries).save,
-              apparitionDC, selectedEntry, apparitionDC === undefined ? undefined : apparitionDC - 10) : '—'}</span>
+              apparitionDC, selectedEntry, apparitionDC === undefined ? undefined : apparitionDC - 10, c) : '—'}</span>
             <span><small>Area/Targets</small>{selectedEntry ? spellMetadata(selectedEntry, rank, c, entries).targets : '—'}</span>
           </li>
         })}</ul>
@@ -2822,7 +2826,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
   </section>
   const spellcastingSummary = casting && (c.className === 'Witchwarper' ? casting.ability : sc || casting.ability) && (
     <div className="skill-row with-item spell-dc-row">
-      <span className="skill-name">{selectedTradition && `${selectedTradition} `}DC {10 + mod} <small>(Attack {signed(mod)})</small></span>
+      <span className="skill-name">{selectedTradition && `${selectedTradition} `}DC {10 + mod} <small>(Attack {signed(mod + (c.systems.includes('pf2e') && activeFeatsNamed(c, 'Eternal Blessing').length ? 1 : 0))})</small></span>
       <span className="rank-dots" role="img" aria-label={`Spellcasting proficiency: ${RANK_NAMES[casting.rank]}`} title={RANK_NAMES[casting.rank]}>
         {['T', 'E', 'M', 'L'].map((letter, i) => <button key={letter} type="button" tabIndex={-1} disabled className={casting.rank >= i + 1 ? 'on' : ''}>{letter}</button>)}
       </span>
@@ -3344,7 +3348,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
                 <span><small>Duration</small>{metadata.duration}{metadata.durationNote
                   && <SourceNote source="Persistent Animal Feature" note={metadata.durationNote} inlineSource={false} />}</span>
                 <span><small>Range</small>{metadata.range}</span>
-                <span><small>Defense</small>{spellSave(metadata.save, classSpellDC, selectedEntry, classSpellDC === undefined ? undefined : classSpellDC - 10)}</span>
+                <span><small>Defense</small>{spellSave(metadata.save, classSpellDC, selectedEntry, classSpellDC === undefined ? undefined : classSpellDC - 10, c)}</span>
                 <span><small>Area/Targets</small>{metadata.targets}</span>
                 {selectedValue && !valid && <small className="innate-spell-controls" role="status">
                   Selected spell unavailable for your current spell list or slot rank.

@@ -13,6 +13,16 @@ const feat: ContentEntry = {
   traits: ['Human', 'Uncommon'], data: { access: 'Kellid ethnicity' }, description: '', effects: [], updatedAt: 1,
 }
 
+it('removes Pathfinder Agent Dedication access without changing other access requirements', () => {
+  const dedication: ContentEntry = { ...feat, name: 'Pathfinder Agent Dedication', level: 2,
+    traits: ['Archetype', 'Dedication', 'Uncommon'],
+    data: { access: 'You are from Absalom.', prerequisite: 'member of the Pathfinder Society' } }
+  expect(featAccess(character, dedication)).toBeUndefined()
+  expect(achievementOptions([dedication])).toEqual([])
+  expect(featAccess(character, { ...dedication, source: 'homebrew' })?.automatic).toBe(false)
+  expect(featAccess(character, { ...dedication, name: 'Other Dedication' })?.automatic).toBe(false)
+})
+
 it('grants Spirit Coffin through Bakuwa heritage or Tian Xia origin independently', () => {
   const coffin: ContentEntry = { ...feat, id: 'spirit-coffin', name: 'Spirit Coffin', traits: ['Lizardfolk', 'Uncommon'],
     data: { access: 'bakuwa lizardfolk heritage  or Tian Xia origin' } }

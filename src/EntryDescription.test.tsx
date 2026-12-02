@@ -45,6 +45,21 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
+it('omits Pathfinder Agent Dedication access while retaining its prerequisite', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pfSnapshot)
+  const hit = hits.find(item => item._source?.name === 'Pathfinder Agent Dedication')!
+  const entry = mapAonHit(hit, 'pf2e')!
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<EntryDescription name={entry.name} entry={entry} />))
+    const text = container.querySelector('dialog')!.textContent!
+    expect(text).not.toContain('You are from Absalom')
+    expect(text).toContain('member of the Pathfinder Society')
+  } finally { await act(async () => root.unmount()) }
+})
+
 it.each([['Primal', 'Nature'], ['Occult', 'Occultism']])('shows %s Bloodrager homebrew rules in the official feat descriptions', async (tradition, skill) => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pfSnapshot)

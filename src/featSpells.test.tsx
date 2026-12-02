@@ -1021,6 +1021,19 @@ it('applies Plant and Dragon Shape resistances only while Untamed Form is active
   expect(html).toContain('aria-label="Dragon Shape resistance"')
 })
 
+it("grants Avatar's Audience a daily divine Interplanar Teleport", () => {
+  const teleport = { ...entry('Interplanar Teleport', 'spell', { actions: '10 minutes' }), level: 7 }
+  const c: Character = { ...base, level: 20, feats: [taken("Avatar's Audience", 20)] }
+  const [grant] = grantedFeatSpells(c, [teleport])
+  expect(grant).toMatchObject({ rank: 7, rule: { kind: 'innate', tradition: 'divine',
+    frequency: 'once per day', condition: expect.stringContaining("deity's realm") } })
+  expect(dailyInnateUses(c, grant)?.limit).toBe(1)
+  expect(grantedFeatSpells({ ...c, level: 19 }, [teleport])).toEqual([])
+  expect(unresolvedFeatSpells(c, [])).toMatchObject([{ name: 'Interplanar Teleport' }])
+  const html = renderToStaticMarkup(<SpellsSection c={c} entries={[teleport]} save={() => {}} />)
+  expect(html).toContain('1 minute')
+})
+
 it('tracks Homeward Bound twice weekly with its planar restriction and heritage tradition', () => {
   const teleport = { ...entry('Interplanar Teleport', 'spell'), level: 7 }
   const c: Character = { ...base, level: 17, ancestry: 'Gnome', heritage: 'Wellspring Gnome',
@@ -2144,6 +2157,18 @@ it('shows the class spell attack modifier for Impaling Briars without an Attack 
   expect(html).toContain('aria-label="Roll Impaling Briars spell attack"')
   expect(html).toContain('AC, +33</button></span>; Reflex DC 43')
   expect(html).toContain('Reflex DC 43')
+})
+
+it('applies Eternal Blessing to spell attacks but not spell DCs', () => {
+  const feat = entry('Impaling Briars', 'feat', { grants_focus_spells: 'Impaling Briars' })
+  const spell = { ...entry('Impaling Briars', 'spell', { saving_throw: 'Reflex' }, ['Druid', 'Focus']),
+    description: 'A foe must attempt a Reflex save. Make a spell attack roll.' }
+  const c: Character = { ...base, className: 'Druid', level: 20, abilities: { ...base.abilities, wis: 22 },
+    feats: [taken('Eternal Blessing', 20), taken('Impaling Briars', 16)] }
+  const html = renderToStaticMarkup(<SpellsSection c={c} entries={[feat, spell]} save={() => {}} />)
+  expect(html).toContain('AC, +35</button></span>; Reflex DC 44')
+  const without = renderToStaticMarkup(<SpellsSection c={{ ...c, feats: c.feats.slice(1) }} entries={[feat, spell]} save={() => {}} />)
+  expect(without).toContain('AC, +34</button></span>; Reflex DC 44')
 })
 
 it('shows Combustion as Instant even with incorrect imported duration', () => {

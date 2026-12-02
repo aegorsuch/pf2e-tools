@@ -9,6 +9,7 @@ import { makeNamedWeaponEntries, namedWeaponAbilities, namedWeaponBases, namedWe
 import { specificMagicItemName } from './equipmentGroups'
 import { getSettings, updateSettings } from './settings'
 import { SkillsSection } from './SkillsSection'
+import { StatusesContent, StatusesSummary } from './StatusesSection'
 import { gearAccess } from './gearAccess'
 import { CLAN_PISTOL, HAFT_STRIKER_WEAPON, HUNTERS_ARROWHEADS, homebrewWeapons } from './supplemental'
 import { hunterArrowheadBonus, ownedWeapons } from './builder'
@@ -75,6 +76,13 @@ it("implements South Wind's Scorch Song with Warming Zephyr and striking-based f
   const markup = renderToStaticMarkup(<WeaponList c={active} entries={entries} save={() => {}} />)
   expect(markup).toContain('Warming Zephyr')
   expect(markup).toContain('aria-label="Warming Zephyr active"')
+  const statuses = renderToStaticMarkup(<StatusesContent c={active} entries={entries} save={() => {}} />)
+  expect(statuses).toContain('aria-label="Warming Zephyr active (statuses)" checked=""')
+  const summary = renderToStaticMarkup(<details><StatusesSummary c={active} entries={entries} save={() => {}} /></details>)
+  expect(summary).toContain('aria-haspopup="dialog">Warming Zephyr</button>')
+  const inactive = { ...active, weapons: [weapon] }
+  expect(renderToStaticMarkup(<details><StatusesSummary c={inactive} entries={entries} save={() => {}} /></details>))
+    .not.toContain('>Warming Zephyr</button>')
   const dancer = { ...active, className: 'Cleric', deity: 'Sarenrae',
     feats: [{ name: 'Dervish Dance', type: 'Class Feat', level: 1 }] }
   expect(weaponAttack(dancer, entries, dancer.weapons[0]).traits).toContain('Finesse')
@@ -1217,14 +1225,23 @@ it('inherits Grappling on elemental clawed gauntlets without granting Grievous',
   const char: Character = { ...c, level: 18, weapons: [gauntlet] }
   updateSettings({ gauntletHandwrapRunes: true })
   expect(effectiveWeapon(char, entries, gauntlet).runes).toEqual(['Flaming (Greater)', 'Ashen (Greater)', 'Grappling', 'Shoving'])
+  const overfilled = { ...gauntlet, runes: ['Grievous', 'Ghost Touch'] }
+  expect(effectiveWeapon({ ...char, weapons: [overfilled] }, entries, overfilled).runes)
+    .toEqual(['Flaming (Greater)', 'Ashen (Greater)', 'Grappling', 'Shoving'])
+  expect(overfilled.runes).toEqual(['Grievous', 'Ghost Touch'])
   const markup = renderToStaticMarkup(<WeaponList c={char} entries={entries} save={() => {}} />)
   expect(markup).toContain('Inherited from Handwraps of Mighty Blows')
+  expect(markup).not.toContain('aria-label="Add property rune"')
   expect(markup).not.toContain('title="Built into Scalding Gauntlet"><button type="button" aria-haspopup="dialog">Grappling')
   expect(markup).not.toContain('title="Built into Scalding Gauntlet"><button type="button" aria-haspopup="dialog">Grievous')
   updateSettings({ gauntletHandwrapRunes: false })
   expect(effectiveWeapon(char, entries, gauntlet).runes).toEqual(['Flaming (Greater)', 'Ashen (Greater)'])
   expect(effectiveWeapon(char, entries, { ...gauntlet, runes: ['Grappling', 'Grievous'] }).runes)
     .toEqual(['Flaming (Greater)', 'Ashen (Greater)', 'Grappling', 'Grievous'])
+  const tooMany = { ...gauntlet, runes: ['Grappling', 'Grievous', 'Ghost Touch'] }
+  expect(effectiveWeapon(char, entries, tooMany).runes)
+    .toEqual(['Flaming (Greater)', 'Ashen (Greater)', 'Grappling', 'Grievous'])
+  expect(tooMany.runes).toEqual(['Grappling', 'Grievous', 'Ghost Touch'])
   expect(effectiveWeapon(char, entries, { ...gauntlet, runes: ['Greater Ashen'] }).runes)
     .toEqual(['Flaming (Greater)', 'Ashen (Greater)'])
 })

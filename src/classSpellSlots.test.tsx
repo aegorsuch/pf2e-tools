@@ -679,11 +679,33 @@ it('adds Cleric Divine Font slots at the highest spell rank, restricted to Heal 
   ]
   const html = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
   expect(html).toContain('Spell Rank 1 slot 6')
-  expect(html).toContain('value="Heal"')
-  expect(html).toContain('value="Harm"')
+  expect(html).not.toContain('value="Heal"')
+  expect(html).not.toContain('value="Harm"')
   expect(html).not.toContain('value="Fear"')
   expect(classSpellSlots({ ...c, level: 5 })?.[3]).toBe(7)
   expect(classSpellSlots({ ...c, level: 15 })?.[8]).toBe(8)
+})
+
+it('automatically prepares the chosen divine font and keeps versatile font selectable', () => {
+  const deity: ContentEntry = { ...baseEntry('Patron'), kind: 'deity', data: { divine_font: 'Heal, Harm' } }
+  const spells = ['Heal', 'Harm'].map(name => ({ ...baseEntry(name), kind: 'spell' as const, data: { tradition: 'Divine' } }))
+  const c: Character = { ...base, className: 'Cleric', deity: deity.name, divineFont: 'Heal', level: 1, systems: ['pf2e'] }
+  const entries = [deity, { ...baseEntry('Cleric'), data: { tradition: 'Divine', attribute: 'Wisdom' } }, ...spells]
+  const extras = classExtraSlots(c, entries).filter(extra => extra.source === 'Divine Font')
+  expect(extras).toHaveLength(4)
+  expect(extras.every(extra => extra.spell === 'Heal')).toBe(true)
+  const html = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
+  expect(html).toContain('aria-label="Cast spell slot rank 1 slot 6">Cast</button>')
+  expect(html).not.toContain('aria-label="Remove Heal"')
+  const harm = classExtraSlots({ ...c, divineFont: 'Harm' }, entries).filter(extra => extra.source === 'Divine Font')
+  expect(harm.every(extra => extra.spell === 'Harm')).toBe(true)
+  expect(classExtraSlots({ ...c, divineFont: undefined }, entries).filter(extra => extra.source === 'Divine Font')
+    .every(extra => !extra.spell && extra.allowedSpells?.length === 0)).toBe(true)
+  expect(classExtraSlots({ ...c, divineFont: undefined }, [{ ...deity, data: { divine_font: 'Heal' } }])
+    .filter(extra => extra.source === 'Divine Font').every(extra => extra.spell === 'Heal')).toBe(true)
+  const versatile = classExtraSlots({ ...c, level: 2, feats: [{ name: 'Versatile Font', type: 'Class Feat', level: 2 }] }, entries)
+    .filter(extra => extra.source === 'Divine Font')
+  expect(versatile.every(extra => !extra.spell && extra.allowedSpells?.length === 2)).toBe(true)
 })
 
 it('adds Gouging Claw and Puff of Poison to Calistria Divine spell options only', () => {

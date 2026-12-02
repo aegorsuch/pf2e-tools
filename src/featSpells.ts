@@ -837,6 +837,14 @@ function computeGrantedFeatSpells(c: Character, entries: ContentEntry[], consoli
         rank: Math.ceil(c.level / 2), usageKey: JSON.stringify([selection, feat.name, runic.name.toLowerCase()]) })
       continue
     }
+    if (feat.name === "Avatar's Audience" && c.systems.includes('pf2e')) {
+      const entry = matchingSpells(entries, 'Interplanar Teleport').find(spell => spell.systems.includes('pf2e'))
+      if (entry) out.push({ entry, source: feat.name,
+        rule: { kind: 'innate', spells: [entry.name], tradition: 'divine', frequency: 'once per day', fixedRank: true,
+          condition: "Only to your deity's realm; your religious symbol is a planar key, and you arrive exactly where intended" },
+        rank: entry.level, usageKey: JSON.stringify([selection, feat.name, 'interplanar teleport']) })
+      continue
+    }
     if (feat.name === 'Axial Recall' && c.systems.includes('pf2e')) {
       const entry = ['Interplanar Teleport', 'Plane Shift'].flatMap(name => matchingSpells(entries, name)).find(spell => spell.systems.includes('pf2e'))
       if (entry) out.push({ entry, source: feat.name,
@@ -1405,11 +1413,11 @@ export function unresolvedFeatSpells(c: Character, entries: ContentEntry[]): { n
         ? [] : [{ name: 'Plant Form', source }]
     }
     if (feat.name === 'Natural Illusionist' || feat.name === 'True Shapeshifter' || feat.name === 'Cautious Curiosity' || feat.name === 'Wayfinder Resonance Infiltrator'
-      || feat.name === 'Homeward Bound' || feat.name === "Jotun's Transposition") {
+      || feat.name === 'Homeward Bound' || feat.name === "Jotun's Transposition" || feat.name === "Avatar's Audience") {
       const names = feat.name === 'Natural Illusionist' ? ['Illusory Disguise', 'Item Facade', 'Ventriloquism']
         : feat.name === 'Wayfinder Resonance Infiltrator' ? ['Illusory Disguise']
         : feat.name === 'True Shapeshifter' ? ['Nature Incarnate']
-        : feat.name === 'Homeward Bound' || feat.name === "Jotun's Transposition" ? ['Interplanar Teleport'] : ['Disguise Magic', 'Silence']
+        : feat.name === 'Homeward Bound' || feat.name === "Jotun's Transposition" || feat.name === "Avatar's Audience" ? ['Interplanar Teleport'] : ['Disguise Magic', 'Silence']
       return names.filter(name => !matchingSpells(entries, name).some(entry => entry.systems.includes('pf2e')))
         .map(name => ({ name, source }))
     }

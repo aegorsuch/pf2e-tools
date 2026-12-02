@@ -430,6 +430,19 @@ export function computeAbilities(c: Character, entries: ContentEntry[]): Charact
   return out
 }
 
+export function divineApexAbilities(c: Character, entries: ContentEntry[]): Character['abilities'] {
+  if (!c.systems.includes('pf2e') || !activeFeatsNamed(c, 'Divine Apex').length || activeApexAugmentation(c)) return c.abilities
+  const hasApex = c.equipment.some(item => {
+    const entry = byName(entries, 'item', item.name)
+    const group = equipmentGroupName(entry, item.name, item.group)
+    return item.qty > (item.cheekQty ?? 0) && item.equipped !== false
+      && WORN_EQUIPMENT_GROUPS.some(worn => worn === group)
+      && entry?.traits.some(trait => trait.trim().toLowerCase() === 'apex')
+  })
+  if (hasApex) return c.abilities
+  return { ...c.abilities, wis: 10 + 2 * Math.max(abilityMod(c.abilities.wis) + 1, 4) }
+}
+
 export const APEX_AUGMENTATIONS: Record<string, { ability: Ability; skills?: Record<string, number> }> = {
   'Muscle Invigorator': { ability: 'str', skills: { Athletics: 3 } },
   Hypernerves: { ability: 'dex', skills: { Acrobatics: 3 } },
@@ -3793,10 +3806,13 @@ export function classExtraSlots(c: Character, entries: ContentEntry[] = []) {
   if (c.className === 'Cleric' && c.systems.includes('pf2e') && c.level >= 1) {
     const rank = Math.min(9, Math.ceil(c.level / 2))
     const deityFonts = tokens(byName(entries, 'deity', c.deity)?.data.divine_font).map(font => font.toLowerCase())
-    const fontSpells = c.divineFont && deityFonts.includes('heal') && deityFonts.includes('harm')
-      && !activeFeatsNamed(c, 'Versatile Font').length ? [c.divineFont] : ['Heal', 'Harm']
+    const both = deityFonts.includes('heal') && deityFonts.includes('harm')
+    const fontSpells = both && activeFeatsNamed(c, 'Versatile Font').length ? ['Heal', 'Harm']
+      : both ? c.divineFont ? [c.divineFont] : []
+        : deityFonts.includes('heal') ? ['Heal'] : deityFonts.includes('harm') ? ['Harm'] : []
     extras.push(...Array.from({ length: clericDivineFontSlotCount(c) }, (_, index) => ({
       key: `divine-font:${rank}:${index}`, rank, source: 'Divine Font', allowedSpells: fontSpells,
+      ...(fontSpells.length === 1 ? { spell: fontSpells[0] } : {}),
     })))
   }
   return extras
@@ -11135,10 +11151,26 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
       runes: enhanced.runes.filter((rune) => weaponRuneApplies(entries, enhanced, rune))
         .slice(0, maxPropertyRunes(enhanced.potency, enhanced.material,
           hasWeaponRuneCapacity(c, weapon, weaponEntry(entries, weapon.name)))) } : enhanced))
-    if (!inheritGauntletRunes || !getSettings().gauntletHandwrapRunes || !/\bgauntlet\b/i.test(result.name)) return result
+    const limitedClawedGauntlet = /\bclawed gauntlet\)?$/i.test(result.name)
+    const limit = limitedClawedGauntlet ? Math.min(4, maxPropertyRunes(result.potency, result.material,
+      hasWeaponRuneCapacity(c, weapon, entry))) : undefined
+    if (!inheritGauntletRunes || !getSettings().gauntletHandwrapRunes || !/\bgauntlet\b/i.test(result.name))
+      return limit === undefined ? result : { ...result, runes: result.runes.slice(0, limit) }
     const handwraps = effectiveHandwraps(c, entries)
-    if (!handwraps || handwraps.kind === 'hardlight') return result
-    const runes = [...result.runes]
+    if (!handwraps || handwraps.kind === 'hardlight')
+      return limit === undefined ? result : { ...result, runes: result.runes.slice(0, limit) }
+    const inherited = limitedClawedGauntlet ? handwraps.runes.filter(rune =>
+      weaponRuneApplies(entries, result, rune)) : []
+    const fixed = limitedClawedGauntlet ? result.runes.filter(rune =>
+      builtIn?.runes.some(item => runeBaseName(item) === runeBaseName(rune))) : result.runes
+    const runes = [...fixed]
+    if (limitedClawedGauntlet) {
+      for (const rune of [...inherited, ...result.runes]) {
+        if (!runes.some(existing => runeBaseName(existing) === runeBaseName(rune))
+          && weaponRuneApplies(entries, { ...result, runes }, rune)) runes.push(rune)
+      }
+      return { ...result, runes: runes.slice(0, limit) }
+    }
     for (const rune of handwraps.runes) {
       if (!runes.some(existing => runeBaseName(existing) === runeBaseName(rune))
         && weaponRuneApplies(entries, { ...result, runes }, rune)) runes.push(rune)
@@ -11820,7 +11852,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     ? selectedInnerType as keyof typeof elementalTypes : undefined
   const innerDamageType = innerElement ? elementalTypes[innerElement]
     : innerTypes.find(type => type === selectedInnerType) ?? 'force'
-  const naturalForForm = { ...natural, conditions: undefined,
+  const naturalForForm = { ...natural, conditions: undefined, feats: natural.feats.filter(feat => feat.name !== 'Eternal Blessing'),
     activeSpells: natural.activeSpells?.filter(name => name !== 'Inner Upheaval') }
   const ownUnarmed: number = formAttack && form?.source !== ANCESTRAL_AVATAR ? Math.max(0, ...ownedWeapons(naturalForForm, entries)
     .filter(weapon => weaponCategory(weaponEntry(entries, weapon.name, weapon.id)) === 'Unarmed')
@@ -11842,7 +11874,10 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     ? Math.min(4, 1 + w.striking) : 0
   const battleExtra = Math.max(0, battleBonus - innerBonus)
   const mutateExtra = mutated === 'attack' ? Math.max(0, 1 - Math.max(innerBonus, battleBonus, divineAttackBonus)) : 0
-  const attack: number = (formAttack && form ? Math.max(form.attack + divineAttackBonus, ownUnarmed + untamedBonus) + desperateWrath - formAttackPenalty : ownAttack) + innerBonus + battleExtra + mutateExtra
+  const blessExtra = c.systems.includes('pf2e') && activeFeatsNamed(c, 'Eternal Blessing').length
+    ? Math.max(0, 1 - Math.max(divineAttackBonus, innerBonus, battleBonus, mutateExtra,
+      formAttack && form && ownUnarmed + untamedBonus > form.attack + divineAttackBonus ? untamedBonus : 0)) : 0
+  const attack: number = (formAttack && form ? Math.max(form.attack + divineAttackBonus, ownUnarmed + untamedBonus) + desperateWrath - formAttackPenalty : ownAttack) + innerBonus + battleExtra + mutateExtra + blessExtra
   const photonCrystal = isSolarianCrystalWeapon(w) && (c.solarianAttunement ?? 'Graviton') === 'Photon'
     ? upgrades.filter(upgrade => /^photon(?:\s*\(|$)/i.test(upgrade.name)).sort((a, b) => b.level - a.level)[0] : undefined
   const gravitonCrystal = isSolarianCrystalWeapon(w) && (c.solarianAttunement ?? 'Graviton') === 'Graviton'
@@ -12010,6 +12045,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
           ? [{ label: 'Untamed Form (status)', value: untamedBonus }] : []),
         ...(innerBonus ? [{ label: 'Inner Upheaval (status)', value: innerBonus }] : []),
         ...(battleExtra ? [{ label: 'Embodiment of Battle (status)', value: battleExtra }] : []),
+        ...(blessExtra ? [{ label: 'Eternal Blessing (status)', value: blessExtra }] : []),
       ] : [
         { label: ABILITY_LABEL[ability], value: mod, ...(deviseAStratagem ? { note: 'Devise a Stratagem' } : {}) },
         { label: 'Proficiency', value: prof, note: `${RANKS[rank]} (${proficiencySources.join(', ')})` },
@@ -12018,6 +12054,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
         ...(innerBonus ? [{ label: 'Inner Upheaval (status)', value: innerBonus }] : []),
         ...(battleExtra ? [{ label: 'Embodiment of Battle (status)', value: battleExtra }] : []),
         ...(mutateExtra ? [{ label: 'Mutate Weapon (status)', value: mutateExtra }] : []),
+        ...(blessExtra ? [{ label: 'Eternal Blessing (status)', value: blessExtra }] : []),
         ...(desperateWrath ? [{ label: 'Desperate Wrath (circumstance)', value: desperateWrath }] : []),
         ...(attackPenalty ? [{ label: clumsy >= conditionPenalty(c, ability)
           ? `${giantClumsySource(c, entries)}: clumsy (status)`
