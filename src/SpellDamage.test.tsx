@@ -1788,6 +1788,27 @@ it('shows Warning Stripes damage without a contact label', () => {
   expect(markup).not.toMatch(/contact damage/i)
 })
 
+it('shows compact Bramble Bush formulas without changing terrain damage or accessible labels', () => {
+  const entry: ContentEntry = { id: 'bramble-bush', name: 'Bramble Bush', systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 1, traits: ['Cantrip'], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+  const markup = renderToStaticMarkup(<SpellActions name="Bramble Bush" rank={9} entry={entry} />)
+  expect(markup).toContain('<small>5d4 Piercing; 1d4+4 Piercing</small>')
+  const rollers = renderToStaticMarkup(<SpellDamageRolls name="Bramble Bush" rank={9} />)
+  expect(rollers).toContain('>5d4 Piercing</button>')
+  expect(rollers).toContain('>1d4+4 Piercing</button>')
+  expect(rollers).toContain('aria-label="Roll Bramble Bush: Initial damage"')
+  expect(rollers).toContain('aria-label="Roll Bramble Bush: Hazardous terrain"')
+  const boosted = renderToStaticMarkup(<SpellActions name="Bramble Bush" rank={9} entry={entry} damageBonus={4} />)
+  expect(boosted).toContain('5d4+4 Piercing')
+  expect(boosted).toContain('1d4+4 Piercing')
+  expect(boosted).not.toContain('1d4+8 Piercing')
+  const damages = spellDamage('Bramble Bush', 9)
+  vi.mocked(useState).mockReturnValueOnce([{ damages, results: [10, 7] }, vi.fn()])
+  const result = renderToStaticMarkup(<MultipleDamageRoll name="Bramble Bush" damages={damages}
+    actions="Two Actions" resultOnButton omitDamageLabel />).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()
+  expect(result).toBe('10 Piercing; 7 Piercing')
+})
+
 it('keeps Pulverizing Wake strike bonus fixed while heightening its separate cone roll', () => {
   for (const rank of [5, 6, 10]) {
     expect(spellDamage('Pulverizing Wake', rank)).toEqual([

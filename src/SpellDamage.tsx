@@ -3,7 +3,7 @@ import { ActionIcon } from './ActionIcon'
 import { getSettings } from './settings'
 import type { ContentEntry } from './types'
 
-type Damage = { label: string; dice: number; sides: number; type: string; bonus?: number; minimum?: number; unrolled?: string[]; targetComponents?: number; bloodRageBleed?: number; physicalAttack?: boolean
+type Damage = { label: string; dice: number; sides: number; type: string; bonus?: number; minimum?: number; unrolled?: string[]; targetComponents?: number; bloodRageBleed?: number; physicalAttack?: boolean; hideLabel?: boolean
   additional?: { dice: number; sides: number; type: string; label?: string; bonus?: number; minimum?: number }; outcomes?: { label: string; dice: number }[]
   components?: { dice: number; sides: number; type: string; displayType?: string; bonus?: number }[]; combineComponents?: boolean; note?: string }
 type DamageResult = number | number[] | { primary: number; additional: number }
@@ -247,8 +247,8 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
       if (rank < 1) return []
       const heightened = Math.floor((rank - 1) / 2)
       return [
-        { label: 'Initial damage', dice: 1 + heightened, sides: 4, type: 'piercing' },
-        { label: 'Hazardous terrain', dice: 1, sides: 4, bonus: heightened, type: 'piercing' },
+        { label: 'Initial damage', dice: 1 + heightened, sides: 4, type: 'piercing', hideLabel: true },
+        { label: 'Hazardous terrain', dice: 1, sides: 4, bonus: heightened, type: 'piercing', hideLabel: true },
       ]
     }
     case 'Ignition':
@@ -806,13 +806,13 @@ function spellRollFormula(damage: Damage, higherRolledBleed = false) {
   const extra = display.additional
   if (display.bloodRageBleed && extra && !extra.label && extra.dice > 0 && extra.type === 'Persistent Bleed') {
     const primary = damageTitle({ ...display, note: undefined, bloodRageBleed: undefined, additional: undefined })
-    const formula = damage.label === 'Damage' ? primary.replace(/^Damage: /, '') : primary
+    const formula = damage.label === 'Damage' || damage.hideLabel ? primary.slice(damage.label.length + 2) : primary
     const bleed = `${extra.dice}d${extra.sides}${extra.bonus ? `+${extra.bonus}` : ''}`
     return `${formula} + ${bleed} or ${display.bloodRageBleed} Persistent Bleed`
   }
   const title = damageTitle({ ...display, note: undefined, bloodRageBleed: undefined,
     additional: display.additional?.label ? undefined : display.additional })
-  const formula = damage.label === 'Damage' ? title.replace(/^Damage: /, '') : title
+  const formula = damage.label === 'Damage' || damage.hideLabel ? title.slice(damage.label.length + 2) : title
   return display.bloodRageBleed ? `${formula} + ${display.bloodRageBleed} Persistent Bleed`
     : formula
 }
@@ -850,7 +850,7 @@ export function DamageRoll({ name, damage, actions, showLabel, showFormula, disa
       ? Math.max(rawResult.additional, mergedDamage.additional.minimum)
       : mergedDamage.additional?.bonus ?? rawResult.additional } : rawResult
   const title = damageTitle(damage)
-  const omitLabel = omitDamageLabel && damage.label === 'Damage'
+  const omitLabel = omitDamageLabel && (damage.label === 'Damage' || damage.hideLabel)
   const formulaDamage = omitDamageLabel ? spellDamageDisplay(damage) : damage
   const resultDamage = omitDamageLabel ? spellDamageDisplay(mergedDamage) : displayedDamage
   const formulaTitle = damageTitle({ ...damage, note: undefined })
@@ -893,7 +893,7 @@ export function MultipleDamageRoll({ name, damages, actions, disabled, showFormu
   const [rolled, setRolled] = useState<{ damages: Damage[]; results: DamageResult[] }>()
   const result = rolled && <span aria-live="polite">
     {rolled.damages.map((damage, index) => <span key={`${damage.label}:${index}`}>
-      {index > 0 && '; '}{!(omitDamageLabel && damage.label === 'Damage') && `${damage.label}:`}<DamageResultText damage={omitDamageLabel ? spellDamageDisplay(damage) : damage} result={rolled.results[index]} showPrimaryLabel={false} />
+      {index > 0 && '; '}{!(omitDamageLabel && (damage.label === 'Damage' || damage.hideLabel)) && `${damage.label}:`}<DamageResultText damage={omitDamageLabel ? spellDamageDisplay(damage) : damage} result={rolled.results[index]} showPrimaryLabel={false} />
       {damage.bloodRageBleed && (omitDamageLabel
         ? ` + ${damage.bloodRageBleed} Persistent Bleed` : `; Rage: ${damage.bloodRageBleed} persistent bleed`)}
       {damage.note && ` (${damage.note})`}
