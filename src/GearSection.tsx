@@ -1106,31 +1106,14 @@ export function HandwrapsGear({ c, entries, save }: SectionProps) {
 }
 
 export function PoisonWeaponCheckbox({ c, save, label = 'Poison Weapon active' }: Pick<SectionProps, 'c' | 'save'> & { label?: string }) {
-  const total = Math.max(0, Math.floor(c.level))
-  const spent = Math.max(0, Math.min(total, Math.floor(c.simplePoisonsSpent ?? 0)))
-  const remaining = total - spent
-  const active = !!c.poisonWeaponActive
-  return <input type="checkbox" aria-label={label} checked={active}
-    disabled={!active && remaining === 0} onChange={event => {
-      if (event.target.checked) {
-        if (remaining > 0) save({ simplePoisonsSpent: spent + 1, poisonWeaponActive: true })
-      } else save({ poisonWeaponActive: false })
-    }} />
+  return <input type="checkbox" aria-label={label} checked={!!c.poisonWeaponActive}
+    onChange={event => save({ poisonWeaponActive: event.target.checked })} />
 }
 
 export function SimplePoisons({ c, save }: SectionProps) {
   if (!activeFeatsNamed(c, 'Poison Weapon').length) return null
-  const total = Math.max(0, Math.floor(c.level))
-  const spent = Math.max(0, Math.min(total, Math.floor(c.simplePoisonsSpent ?? 0)))
-  const remaining = total - spent
-  const active = !!c.poisonWeaponActive
   return <div className="row">
     <label><PoisonWeaponCheckbox c={c} save={save} /> <strong>Poison Weapon</strong></label>
-    <output aria-label="Poison Weapon uses remaining">{remaining}/{total}</output>
-    <button type="button" className="icon-button" aria-label="Reset Poison Weapon uses"
-      title="Daily preparations" disabled={spent === 0 && !active} onClick={() => save({
-        simplePoisonsSpent: 0, poisonWeaponActive: false,
-      })}>↻</button>
   </div>
 }
 

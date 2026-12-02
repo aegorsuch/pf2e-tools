@@ -60,7 +60,7 @@ it('rolls Ignition melee and ranged separately', async () => {
   } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
 })
 
-it('keeps Poison Weapon activation in the status body and spends one dose', async () => {
+it('keeps Poison Weapon activation in the status body without tracking doses', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const initial: Character = { id: 'poison', name: 'Test', systems: ['pf2e'], level: 4,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
@@ -81,11 +81,13 @@ it('keeps Poison Weapon activation in the status body and spends one dose', asyn
     const status = container.querySelector<HTMLInputElement>('[aria-label="Poison Weapon active"]')!
     expect(container.querySelector('[aria-label="Poison Weapon active (status summary)"]')).toBeNull()
     await act(async () => status.click())
-    expect(current).toMatchObject({ poisonWeaponActive: true, simplePoisonsSpent: 1 })
+    expect(current).toMatchObject({ poisonWeaponActive: true })
+    expect(current.simplePoisonsSpent).toBeUndefined()
     expect(status.checked).toBe(true)
     expect(container.querySelector('details')?.open).toBe(true)
     await act(async () => status.click())
-    expect(current).toMatchObject({ poisonWeaponActive: false, simplePoisonsSpent: 1 })
+    expect(current).toMatchObject({ poisonWeaponActive: false })
+    expect(current.simplePoisonsSpent).toBeUndefined()
     expect(status.checked).toBe(false)
   } finally { await act(async () => root.unmount()); container.remove(); vi.unstubAllGlobals() }
 })

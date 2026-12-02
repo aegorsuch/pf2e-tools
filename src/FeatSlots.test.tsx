@@ -487,7 +487,7 @@ it('shows Telluric Power activation beside the selected feat', () => {
   expect(render({ ...c, level: 12 })).not.toContain('Telluric Power active (feat)')
 })
 
-it('shows Poison Weapon activation beside the feat and respects remaining doses', () => {
+it('shows Poison Weapon activation beside the feat regardless of saved doses', () => {
   const feat: ContentEntry = { id: 'poison-weapon', systems: ['pf2e'], kind: 'feat', source: 'official',
     name: 'Poison Weapon', level: 4, traits: ['Rogue'], description: '', data: {}, effects: [], updatedAt: 0 }
   const c: Character = { ...emptyRanger(), className: 'Rogue', level: 4,
@@ -495,7 +495,7 @@ it('shows Poison Weapon activation beside the feat and respects remaining doses'
   const render = (character: Character) => renderToStaticMarkup(<FeatSlots c={character} entries={[feat]} categories={['class']} save={() => {}} />)
   expect(render(c)).toMatch(/>Poison Weapon<\/button>[\s\S]*?aria-label="Poison Weapon active \(feat\)"/)
   expect(render({ ...c, poisonWeaponActive: true })).toMatch(/aria-label="Poison Weapon active \(feat\)" checked=""/)
-  expect(render({ ...c, simplePoisonsSpent: 4 })).toMatch(/aria-label="Poison Weapon active \(feat\)" disabled=""/)
+  expect(render({ ...c, simplePoisonsSpent: 4 })).not.toMatch(/aria-label="Poison Weapon active \(feat\)" disabled=""/)
   expect(render({ ...c, level: 3 })).not.toContain('Poison Weapon active (feat)')
 })
 

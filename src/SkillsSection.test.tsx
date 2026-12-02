@@ -728,7 +728,7 @@ it('shows Divine Certitude only on Religion and the selected deity’s divine sk
   expect(render({ ...c, feats: [] })).not.toContain('Divine Certitude note')
 })
 
-it('tracks Divine Insight hourly and marks eligible Recall Knowledge checks', () => {
+it('marks eligible Divine Insight Recall Knowledge checks without showing it in statuses', () => {
   const deity: ContentEntry = { ...ranger, id: 'deity', kind: 'deity', name: 'Example', data: { skill: 'Nature' } }
   const c: Character = { ...base, className: 'Cleric', deity: deity.name,
     lores: [{ name: 'Example Lore', rank: 1 }, { name: 'Other Lore', rank: 1 }],
@@ -745,26 +745,10 @@ it('tracks Divine Insight hourly and marks eligible Recall Knowledge checks', ()
   expect(render({ ...c, feats: [] })).not.toContain('Divine Insight used')
   expect(render({ ...c, level: 0 })).not.toContain('Divine Insight used')
 
+  const used = { ...c, hourlyFeatUses: { Other: true, 'Divine Insight': true } }
   const save = vi.fn()
-  let toggle: (() => void) | undefined
-  const visit = (node: ReactNode) => Children.forEach(node, child => {
-    if (!isValidElement<Record<string, unknown>>(child)) return
-    if (child.type === 'button' && child.props['aria-label'] === 'Divine Insight used') toggle = child.props.onClick as typeof toggle
-    visit(child.props.children as ReactNode)
-  })
-  const statuses = StatusesContent({ c, entries: [deity], save })
-  const statusHtml = renderToStaticMarkup(statuses)
-  expect(statusHtml).toContain('aria-label="Divine Insight used"')
-  expect(statusHtml).toContain('aria-pressed="false"')
-  visit(statuses)
-  if (!toggle) throw new Error('Missing Divine Insight use control')
-  toggle()
-  expect(save).toHaveBeenCalledWith(expect.objectContaining({ hourlyFeatUses: { Other: true, 'Divine Insight': true } }))
-  expect(renderToStaticMarkup(StatusesSummary({ c: { ...c, hourlyFeatUses: { Other: true, 'Divine Insight': true } },
-    entries: [deity], save }))).toContain('Divine Insight used')
-  visit(StatusesContent({ c: { ...c, hourlyFeatUses: { Other: true, 'Divine Insight': true } }, entries: [deity], save }))
-  toggle()
-  expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ hourlyFeatUses: { Other: true, 'Divine Insight': false } }))
+  expect(renderToStaticMarkup(StatusesContent({ c: used, entries: [deity], save }))).not.toContain('Divine Insight')
+  expect(renderToStaticMarkup(StatusesSummary({ c: used, entries: [deity], save }))).not.toContain('Divine Insight')
 })
 
 it('shows Poison Weapon state without counts in the Statuses header', () => {

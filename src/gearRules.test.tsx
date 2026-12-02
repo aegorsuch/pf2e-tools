@@ -2556,14 +2556,13 @@ it('grants Soaring Armor flight only while the innovation is worn and the feat i
   ] }, []).some(speed => speed.name === 'Fly')).toBe(false)
 })
 
-it('tracks Poison Weapon doses and adds its damage while active', () => {
+it('shows Poison Weapon without doses and adds its damage while active', () => {
   const c: Character = { ...base, level: 8, feats: [feat('Poison Weapon', 4), feat('Improved Poison Weapon', 8)], simplePoisonsSpent: 3 }
   const html = renderToStaticMarkup(<SimplePoisons c={c} entries={[]} save={() => {}} />)
   expect(html).toContain('Poison Weapon')
   expect(html).toMatch(/<label><input type="checkbox" aria-label="Poison Weapon active"[^>]*\/> <strong>Poison Weapon<\/strong><\/label>/)
-  expect(html).toContain('aria-label="Poison Weapon uses remaining">5/8</output>')
-  expect(html).toContain('aria-label="Reset Poison Weapon uses"')
-  expect(html).toContain('↻</button>')
+  expect(html).not.toContain('Poison Weapon uses remaining')
+  expect(html).not.toContain('Reset Poison Weapon uses')
   expect(html).not.toContain('Spend poison use')
   expect(html).not.toContain('Restore one use')
   expect(html).not.toContain('critically failed attack does not waste')
@@ -2575,20 +2574,16 @@ it('tracks Poison Weapon doses and adds its damage while active', () => {
     .toContainEqual({ source: 'Poison Weapon', value: '2d4 poison', note: 'While Poison Weapon is active.' })
   const deadly = { ...c, level: 12, feats: [...c.feats, feat('Deadly Poison Weapon', 12)] }
   const deadlyHtml = renderToStaticMarkup(<SimplePoisons c={deadly} entries={[]} save={() => {}} />)
-  expect(deadlyHtml).toContain('aria-label="Poison Weapon uses remaining">9/12</output>')
+  expect(deadlyHtml).not.toContain('Poison Weapon uses remaining')
   expect(weaponAttack({ ...deadly, poisonWeaponActive: true }, [sword],
     { id: 'sword', name: sword.name, potency: 0, striking: 0, runes: [] }).additionalDamage)
     .toContainEqual({ source: 'Poison Weapon', value: '4d4 poison', note: 'While Poison Weapon is active.' })
   expect(deadlyHtml).not.toContain('up to your class DC')
-  expect(renderToStaticMarkup(<SimplePoisons c={{ ...deadly, level: 11 }} entries={[]} save={() => {}} />))
-    .toContain('aria-label="Poison Weapon uses remaining">8/11</output>')
-  expect(renderToStaticMarkup(<SimplePoisons c={{ ...c, level: 7 }} entries={[]} save={() => {}} />))
-    .toContain('aria-label="Poison Weapon uses remaining">4/7</output>')
   expect(renderToStaticMarkup(<SimplePoisons c={{ ...c, feats: [] }} entries={[]} save={() => {}} />)).toBe('')
 })
 
-it('spends a poison dose on activation and disables activation when exhausted', () => {
-  let c: Character = { ...base, level: 2, feats: [feat('Poison Weapon', 1)], simplePoisonsSpent: 1 }
+it('toggles poison without spending or being blocked by saved doses', () => {
+  let c: Character = { ...base, level: 2, feats: [feat('Poison Weapon', 1)], simplePoisonsSpent: 2 }
   const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
   const checkbox = () => {
     let input: { disabled?: boolean; onChange: (event: { target: { checked: boolean } }) => void } | undefined
@@ -2604,10 +2599,10 @@ it('spends a poison dose on activation and disables activation when exhausted', 
   }
   checkbox().onChange({ target: { checked: true } })
   expect(c).toMatchObject({ simplePoisonsSpent: 2, poisonWeaponActive: true })
-  expect(checkbox().disabled).toBe(false)
+  expect(checkbox().disabled).not.toBe(true)
   checkbox().onChange({ target: { checked: false } })
   expect(c).toMatchObject({ simplePoisonsSpent: 2, poisonWeaponActive: false })
-  expect(checkbox().disabled).toBe(true)
+  expect(checkbox().disabled).not.toBe(true)
 })
 
 it('shows Untamed Shift jaws as Jaws in the weapon list', () => {

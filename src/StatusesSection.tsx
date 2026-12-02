@@ -240,7 +240,6 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
     ...(defense.parryWeapon && defense.parry > 0 && (c.parrying || defense.stanceParry) ? ['Parry'] : []),
     ...(stance ? [stance.name] : []),
     ...(activeFeatsNamed(c, 'Poison Weapon').length ? ['Poison Weapon'] : []),
-    ...(activeFeatsNamed(c, 'Divine Insight').length && c.hourlyFeatUses?.['Divine Insight'] ? ['Divine Insight used'] : []),
     ...(c.companions ?? []).filter(companion => isBadgerCompanion(companion) && companion.badgerRageActive)
       .map(companion => `Badger Rage (${companion.name || companion.type})`),
     ...(c.companions ?? []).filter(companion => companion.id === c.mountedCompanionId)
@@ -567,12 +566,6 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
     </> }] : []),
     ...(activeFeatsNamed(c, 'Poison Weapon').length
       ? [{ name: 'Poison Weapon', element: <SimplePoisons c={c} entries={entries} save={save} /> }] : []),
-    ...(activeFeatsNamed(c, 'Divine Insight').length ? [{ name: 'Divine Insight', element:
-      <button type="button" className={`spell-action-button status-action-button${c.hourlyFeatUses?.['Divine Insight'] ? ' on' : ''}`}
-        aria-label="Divine Insight used" aria-pressed={!!c.hourlyFeatUses?.['Divine Insight']}
-        onClick={() => save({ hourlyFeatUses: { ...c.hourlyFeatUses, 'Divine Insight': !c.hourlyFeatUses?.['Divine Insight'] } })}>
-        {c.hourlyFeatUses?.['Divine Insight'] && <span aria-hidden="true">✓</span>} Divine Insight
-      </button> }] : []),
     ...(canDeviseAStratagem(c)
       ? [{ name: 'Devise a Stratagem', element: <DeviseAStratagemToggle c={c} save={save} /> }] : []),
     ...(canAim(c)

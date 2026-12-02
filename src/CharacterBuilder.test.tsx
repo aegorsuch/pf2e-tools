@@ -1528,7 +1528,7 @@ it('orders equipment groups alphabetically and separates grafts and tattoos from
     expect(poisons).toContain('Black Adder Venom')
     expect(poisons).toContain('Poison Weapon')
     expect(poisons.indexOf('Black Adder Venom')).toBeLessThan(poisons.indexOf('Poison Weapon'))
-    expect(poisons).toContain('aria-label="Poison Weapon uses remaining">1/1</output>')
+    expect(poisons).not.toContain('Poison Weapon uses remaining')
     const withoutFeat = renderToStaticMarkup(<CharacterBuilder character={{ ...c, feats: [] }} onClose={() => {}} />)
     const poisonItems = withoutFeat.slice(withoutFeat.indexOf('<h4>Other equipment</h4>'), withoutFeat.indexOf('<h4>Rings</h4>'))
     expect(poisonItems).toContain('Black Adder Venom')

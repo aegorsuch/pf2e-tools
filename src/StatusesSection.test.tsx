@@ -1040,7 +1040,7 @@ it('toggles Devise a Stratagem from the class summary and Statuses', () => {
 it.each([
   { className: 'Rogue', subclass: 'Thief' },
   { className: 'Rogue', subclass: 'Avenger' },
-])('shows Poison Weapon doses in Statuses for $subclass', ({ className, subclass }) => {
+])('shows Poison Weapon toggle without doses in Statuses for $subclass', ({ className, subclass }) => {
   const c: Character = { id: 'poison-status', name: 'Test', systems: ['pf2e'], level: 8, className, subclass,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [
       { name: 'Poison Weapon', type: 'Class Feat', level: 4 },
@@ -1048,7 +1048,7 @@ it.each([
   const content = renderToStaticMarkup(<StatusesContent c={c} entries={[]} save={() => {}} />)
   expect(content).toContain('Poison Weapon')
   expect(content).toContain('aria-label="Poison Weapon active"')
-  expect(content).toContain('aria-label="Poison Weapon uses remaining">5/8</output>')
+  expect(content).not.toContain('Poison Weapon uses remaining')
   expect(content).not.toContain('Spend poison use')
   expect(content).not.toContain('poison damage')
   const summary = renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={() => {}} />)
