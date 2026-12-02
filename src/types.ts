@@ -364,6 +364,7 @@ export interface Character {
   snareFormulaChoices?: string[]
   snareAdvancementFormulaChoices?: string[]
   gadgetFormulaChoices?: string[]
+  gadgetFormulaChoiceCount?: number
   gadgetPreparations?: string[]
   gadgetUsed?: boolean[]
   grenadeFormulaChoices?: string[]

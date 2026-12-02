@@ -2521,6 +2521,27 @@ it('lists only known and craftable gadgets for daily preparations', () => {
   expect(renderToStaticMarkup(<Gadgets c={{ ...c, feats: [] }} entries={entries} save={() => {}} />)).toBe('')
 })
 
+it('scales prepared gadget grades by character level while showing base names only', () => {
+  const name = 'Maelstromic Destabilizer'
+  const entries = [
+    content('item', name, {}, 2, ['Gadget']),
+    content('item', `Lesser ${name}`, {}, 2, ['Gadget']),
+    content('item', `Moderate ${name}`, {}, 7, ['Gadget']),
+    content('item', `Major ${name}`, {}, 17, ['Gadget']),
+  ]
+  const c: Character = { ...base, level: 14, feats: [feat('Gadget Specialist', 4)],
+    gadgetFormulaChoices: [`Lesser ${name}`] }
+  const level14 = renderToStaticMarkup(<Gadgets c={c} entries={entries} save={() => {}} />)
+  expect(level14).toContain(`${name} (Level 7)`)
+  expect(level14).not.toContain('Lesser')
+  expect(level14).not.toContain('Moderate')
+  expect(level14).not.toContain('Major')
+  const level18 = renderToStaticMarkup(<Gadgets c={{ ...c, level: 18 }} entries={entries} save={() => {}} />)
+  expect(level18).toContain(`${name} (Level 17)`)
+  const level4 = renderToStaticMarkup(<Gadgets c={{ ...c, level: 4 }} entries={entries} save={() => {}} />)
+  expect(level4).toContain(`${name} (Level 2)`)
+})
+
 it('marks one eligible weapon innovation with scaled fundamentals and locked material', () => {
   const weapon = content('weapon', 'Prototype', { weapon_category: 'Advanced', damage: '1d8 piercing' }, 0)
   const inventor: Character = { ...base, level: 10, className: 'Inventor', subclass: 'Weapon' }
@@ -2786,8 +2807,12 @@ it('caps Augmented Body capacity at one while enabled and restores saved repeats
 })
 
 it('keeps Augmented Dedication implant increases alongside its granted Augmented Body capacity', () => {
-  const c: Character = { ...base, systems: ['sf2e'], feats: [feat('Augmented Dedication', 2)] }
-  expect(augmentationLimit(c)).toBe(7)
+  const c: Character = { ...base, systems: ['sf2e'], feats: [
+    feat('Augmented Dedication', 2), feat('Adapted Augmentations', 2),
+  ] }
+  expect(augmentationLimit(c)).toBe(8)
+  const markup = renderToStaticMarkup(<Augmentations c={c} entries={[]} save={() => {}} />)
+  expect(markup).toContain('+1 Augmented Adaptations; +2 Augmented Body; +1 Augmented Dedication')
 })
 
 it('blocks installing another grade of an augmentation already installed', () => {
@@ -4036,6 +4061,34 @@ it('grants Orcs a scaling knuckle dagger and scales other owned copies', () => {
     expect(ownedWeapons(saved, [dagger]).some(weapon => weapon.id === granted.id)).toBe(false)
     expect(effectiveWeapon(orc, [dagger], owned).material).toBeUndefined()
     expect(effectiveWeapon(orc, [dagger], owned).runes).toEqual(['Flaming'])
+  } finally { updateSettings(previous) }
+})
+
+it('uses Main-Gauche stats for high-Dexterity Orc and Dromaar knuckle daggers', () => {
+  const previous = getSettings()
+  updateSettings({ orcKnuckleDagger: true })
+  try {
+    const dagger = content('weapon', 'Orc Knuckle Dagger',
+      { weapon_category: 'Martial', weapon_type: 'Melee', damage: '1d6 piercing', hands: 1 }, 0, ['Agile', 'Disarm', 'Orc'])
+    const orc: Character = { ...base, ancestry: 'Orc', level: 1,
+      abilities: { ...base.abilities, dex: 18, str: 10 } }
+    const weapon = ownedWeapons(orc, [dagger]).find(item => item.id === 'granted-weapon:orc:knuckle-dagger')!
+    expect(weaponAttack(orc, [dagger], weapon)).toMatchObject({
+      damage: '1d4 piercing', traits: expect.arrayContaining(['Agile', 'Disarm', 'Finesse', 'Orc', 'Parry', 'Versatile S']),
+    })
+    const scaled = { ...orc, level: 18 }
+    const scaledWeapon = ownedWeapons(scaled, [dagger]).find(item => item.id === weapon.id)!
+    expect(effectiveWeapon(scaled, [dagger], scaledWeapon)).toMatchObject({
+      potency: 3, striking: 2, material: 'Orichalcum', runes: ['Grievous', 'Wounding', 'Keen', 'Bloodthirsty'],
+    })
+    const dromaar: Character = { ...orc, ancestry: 'Human', heritage: 'Dromaar' }
+    const dromaarWeapon = ownedWeapons(dromaar, [dagger]).find(item => item.id === weapon.id)!
+    expect(weaponAttack(dromaar, [dagger], dromaarWeapon).traits).toContain('Finesse')
+    const strengthOrc = { ...orc, abilities: { ...orc.abilities, dex: 10, str: 18 } }
+    const strengthWeapon = ownedWeapons(strengthOrc, [dagger]).find(item => item.id === weapon.id)!
+    expect(weaponAttack(strengthOrc, [dagger], strengthWeapon)).toMatchObject({
+      damage: '1d6+4 piercing', traits: expect.not.arrayContaining(['Finesse']),
+    })
   } finally { updateSettings(previous) }
 })
 

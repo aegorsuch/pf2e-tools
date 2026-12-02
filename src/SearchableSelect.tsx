@@ -13,6 +13,7 @@ type Props = Omit<ComponentPropsWithoutRef<'select'>, 'multiple' | 'defaultValue
   'aria-label': string
   value: string
   label?: string
+  emptyLabel?: string
   onPrepare?: () => void
   onClear?: () => void
   optionCount?: number
@@ -31,7 +32,7 @@ type Props = Omit<ComponentPropsWithoutRef<'select'>, 'multiple' | 'defaultValue
 
 const PAGE = 100
 
-export function SearchableSelect({ label, onPrepare, onClear, optionCount, alwaysSearchable = false, defaultSortOrder = 'name', filters, hasActiveFilters = false, primaryDetails = false, renderDetails, searchText, optionLevel, optionSortName, optionSpell, optionSystems, children, onChange, value, ...props }: Props) {
+export function SearchableSelect({ label, emptyLabel = 'Choose', onPrepare, onClear, optionCount, alwaysSearchable = false, defaultSortOrder = 'name', filters, hasActiveFilters = false, primaryDetails = false, renderDetails, searchText, optionLevel, optionSortName, optionSpell, optionSystems, children, onChange, value, ...props }: Props) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [limit, setLimit] = useState(PAGE)
@@ -104,7 +105,7 @@ export function SearchableSelect({ label, onPrepare, onClear, optionCount, alway
           setLimit(PAGE)
           setContainer(event.currentTarget.closest('dialog[open]') ?? undefined)
           setOpen(true)
-        }}>{options.find(option => option.value === value)?.label ?? (value || 'Choose')}</button>}
+        }}>{options.find(option => option.value === value)?.label ?? (value || emptyLabel)}</button>}
       <select {...props} ref={select} id={searchable ? `${id}-value` : id} value={value} hidden={searchable}
         onChange={event => { onChange?.(event); setQuery('') }}>
         {children}

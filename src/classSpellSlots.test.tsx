@@ -91,7 +91,7 @@ it.each([
   }
 })
 
-it('places Wayfinder spell choices with class spells or innate spells and preserves their rules', () => {
+it('keeps Wayfinder spell choices in innate spells for casters and preserves their rules', () => {
   const previous = getSettings().innateAutoHeighten
   updateSettings({ innateAutoHeighten: false })
   onTestFinished(() => updateSettings({ innateAutoHeighten: previous }))
@@ -117,10 +117,10 @@ it('places Wayfinder spell choices with class spells or innate spells and preser
     spells: [{ name: levelOne.name, entryId: levelOne.id, rank: 1, cantrip: false }] }
   expect(featSpellOptions(caster, entries, repository)?.map(spell => spell.name)).toEqual(['Fear'])
   const classHtml = renderToStaticMarkup(<SpellsSection c={caster} entries={entries} save={() => {}} />)
-  expect(classHtml).toContain('Cantrips (Heightened Level 4) (0/7)')
-  expect(classHtml).toContain('aria-label="Wayfinder Resonance Tinkerer cantrip"')
-  expect(classHtml).toContain('aria-label="Westyr&#x27;s Wayfinder Repository spell"')
-  expect(classHtml).not.toContain('Innate Spells')
+  expect(classHtml).toContain('Cantrips (Heightened Level 4) (0/6)')
+  expect(classHtml).toContain('Innate Spells')
+  expect(classHtml.match(/aria-label="Wayfinder Resonance Tinkerer cantrip"/g)).toHaveLength(2)
+  expect(classHtml.match(/aria-label="Westyr&#x27;s Wayfinder Repository spell"/g)).toHaveLength(2)
   const selected: Character = { ...caster, feats: [{ ...tinkerer, choice: cantrip.name }, { ...repository, choice: levelOne.name }] }
   expect(grantedFeatSpells(selected, entries).map(grant => [grant.entry.name, grant.rank, grant.rule.frequency]))
     .toEqual([['Guidance', 4, 'at will'], ['Fear', 1, 'once per day']])

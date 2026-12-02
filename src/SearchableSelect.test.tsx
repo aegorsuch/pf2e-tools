@@ -92,6 +92,14 @@ it('renders an inline clear control only when configured with a selected value',
   expect(empty).not.toContain('searchable-select-clear')
 })
 
+it('allows gadget formula pickers to use their empty option text as the visible prompt', () => {
+  const markup = renderToStaticMarkup(<SearchableSelect aria-label="Gadget formula 1" emptyLabel="Choose formula" value=""
+    optionLevel={() => undefined}>
+    <option value="">Choose formula</option><option value="Gadget">Gadget</option>
+  </SearchableSelect>)
+  expect(markup).toContain('>Choose formula</button>')
+})
+
 it.each([0, 2, 10, 11])('only uses a popup for long lists with %i choices, excluding the placeholder', count => {
   const markup = renderToStaticMarkup(<SearchableSelect aria-label="Armor material" value="">
     <option value="">Add material</option>

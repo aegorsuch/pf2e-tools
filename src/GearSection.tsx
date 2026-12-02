@@ -21,7 +21,7 @@ import { modularDamageModes } from './weaponModes'
 import { gearAccess } from './gearAccess'
 import { ActionIcon } from './ActionIcon'
 import { AttackRollButton } from './AttackRollButton'
-import { formulaKey, gadgetLimits, grenadeLimits, isGrenade, withBreachingGrenades, isMunitionsAmmunition, isMunitionsConsumable, knownFormulas, munitionsLimits } from './formulas'
+import { formulaKey, gadgetBaseName, gadgetLimits, grenadeLimits, isGadget, isGrenade, withBreachingGrenades, isMunitionsAmmunition, isMunitionsConsumable, knownFormulas, munitionsLimits } from './formulas'
 import { SearchableSelect } from './SearchableSelect'
 import { PickerSort, sortPickerOptions, type PickerSortOrder } from './PickerSort'
 import { GearSystemFilter } from './GearSystemFilter'
@@ -349,6 +349,20 @@ export function Augmentations({ c, entries, save }: SectionProps) {
   ].sort((a, b) => a.item.name.localeCompare(b.item.name))
   const limit = augmentationLimit(c)
   const limitSources = augmentationLimitSources(c)
+  const limitNoteSources = limitSources.flatMap(item => {
+    if (item.source === 'Adapted Augmentations') return [{ ...item, source: 'Augmented Adaptations' }]
+    if (item.source !== 'Augmented Dedication') return [item]
+    const bodyValue = Math.min(item.value, 2 * activeFeatsNamed(c, 'Augmented Dedication').length)
+    return [
+      ...(bodyValue > 0 ? [{ source: 'Augmented Body', value: bodyValue }] : []),
+      ...(item.value > bodyValue ? [{ source: 'Augmented Dedication', value: item.value - bodyValue }] : []),
+    ]
+  }).reduce<{ source: string; value: number }[]>((result, item) => {
+    const existing = result.find(source => source.source === item.source)
+    if (existing) existing.value += item.value
+    else result.push({ ...item })
+    return result
+  }, []).sort((a, b) => a.source.localeCompare(b.source))
   const standardUsed = augmentationLimitUsed(c)
   const options = entries.filter(entry => entry.kind === 'item' && !entry.deleted && entry.systems.includes('sf2e')
     && String(entry.data.item_category).toLowerCase() === 'augmentations'
@@ -365,7 +379,7 @@ export function Augmentations({ c, entries, save }: SectionProps) {
   return <section className="equipment-group" aria-label="Augmentations">
     <h4>Augmentations <small aria-label="Augmentation capacity">{standardUsed}/{limit}</small>
       {limitSources.length > 0 && <SourceNote source="Augmentation slots"
-        note={limitSources.map(item => `+${item.value} ${item.source}`).join('; ')} />}</h4>
+        note={limitNoteSources.map(item => `+${item.value} ${item.source}`).join('; ')} />}</h4>
     {standardUsed > limit && <small role="status">Installed augmentations exceed your current implant limit.</small>}
     <ul>{displayed.map(({ kind, item }) => {
       if (kind === 'granted') return <li key={`granted:${item.source}:${item.name}`}><EntryDescription name={item.name}
@@ -1109,17 +1123,25 @@ export function SimplePoisons({ c, save }: SectionProps) {
 export function Gadgets({ c, entries, save }: SectionProps) {
   const limits = gadgetLimits(c, entries)
   if (!limits) return null
-  const known = new Set(knownFormulas(c, entries).map(formula => formulaKey(formula.name)))
-  const candidates = [...new Map(entries.filter(entry => entry.kind === 'item' && !entry.deleted
-    && entry.systems.some(system => c.systems.includes(system)) && entry.level <= c.level
-    && entry.traits.some(trait => trait.toLowerCase() === 'gadget') && known.has(formulaKey(entry.name)))
-    .map(entry => [formulaKey(entry.name), entry])).values()].sort((a, b) => a.name.localeCompare(b.name))
+  const known = new Set(knownFormulas(c, entries).map(formula => formulaKey(gadgetBaseName(formula.name))))
+  const gadgetNames = [...new Set(entries.filter(entry => isGadget(entry)
+    && entry.systems.some(system => c.systems.includes(system))
+    && entry.level <= c.level && known.has(formulaKey(gadgetBaseName(entry.name))))
+    .map(entry => gadgetBaseName(entry.name)))]
+  const candidates = gadgetNames.flatMap(name => {
+    const variants = entries.filter(entry => isGadget(entry) && entry.level <= c.level
+      && entry.systems.some(system => c.systems.includes(system))
+      && formulaKey(gadgetBaseName(entry.name)) === formulaKey(name))
+      .sort((a, b) => b.level - a.level || Number(formulaKey(a.name) !== formulaKey(name))
+        - Number(formulaKey(b.name) !== formulaKey(name)) || a.name.localeCompare(b.name))
+    return variants[0] ? [{ ...variants[0], name }] : []
+  }).sort((a, b) => a.name.localeCompare(b.name))
   const preparations = c.gadgetPreparations ?? []
   const used = c.gadgetUsed ?? []
   return <div className="col">
     <h4>Gadgets</h4>
     {Array.from({ length: limits.prepared }, (_, index) => {
-      const current = preparations[index] ?? ''
+      const current = gadgetBaseName(preparations[index] ?? '')
       return <div className="row" key={index}>
         <SearchableSelect label={`Gadget ${index + 1}`} aria-label={`Prepared gadget ${index + 1}`} value={current}
           optionLevel={value => candidates.find(entry => entry.name === value)?.level} onChange={event => {

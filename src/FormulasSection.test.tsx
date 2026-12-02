@@ -6,7 +6,7 @@ import { PickerSort } from './PickerSort'
 import { EntryDescription } from './EntryDescription'
 import * as builder from './builder'
 import { GrenadeSpecialist, MunitionsCrafter } from './GearSection'
-import { BLACK_POWDER_FORMULA, formulaGrants, gadgetLimits, grenadeLimits, isInvestigatorAlchemyFormula, knownFormulas, munitionsLimits, snareAdvancements, updateFormulaChoice } from './formulas'
+import { BLACK_POWDER_FORMULA, formulaGrants, gadgetBaseName, gadgetLimits, grenadeLimits, isGadget, isInvestigatorAlchemyFormula, knownFormulas, munitionsLimits, snareAdvancements, updateFormulaChoice } from './formulas'
 import type { Character, ContentEntry } from './types'
 import { mapAonHit } from './aon'
 import pfSnapshot from '../public/data/aon-pf2e.json?raw'
@@ -273,9 +273,40 @@ it('tracks gadget formula and daily preparation limits without deleting dormant 
   const markup = renderToStaticMarkup(<FormulasSection c={character} entries={[gadget]} save={() => {}} />)
   expect(markup).toContain('Gadget formula 6')
   expect(markup).toContain('2/6 choices')
+  expect(markup).not.toContain('<b>Gadget Specialist</b>')
   expect(gadgetLimits({ ...character, rankOverrides: { Crafting: 4 } }, [gadget])).toEqual({ formulas: 9, prepared: 8 })
   expect(knownFormulas({ ...character, rankOverrides: { Crafting: 2 } }, [gadget]).map(formula => formula.name)).not.toContain('Stored')
   expect(character.gadgetFormulaChoices?.[5]).toBe('Stored')
+})
+
+it('groups gadget grades under base formulas and grows formula slots on demand', () => {
+  const baseGadget = item('Maelstromic Destabilizer', 2, ['Gadget', 'Uncommon'])
+  const variants = [
+    item('Lesser Maelstromic Destabilizer', 2, ['Gadget', 'Uncommon']),
+    item('Moderate Maelstromic Destabilizer', 7, ['Gadget', 'Uncommon']),
+    item('Major Maelstromic Destabilizer', 17, ['Gadget', 'Uncommon']),
+  ]
+  const character: Character = { ...c, level: 14, feats: [{ name: 'Gadget Specialist', type: 'Class Feat', level: 4 }],
+    gadgetFormulaChoices: [variants[0].name] }
+  expect(gadgetBaseName(variants[0].name)).toBe(baseGadget.name)
+  expect(gadgetBaseName('Ablative Armor Plating (Lesser)')).toBe('Ablative Armor Plating')
+  expect(isGadget(baseGadget)).toBe(true)
+  expect(knownFormulas(character, [baseGadget, ...variants])).toContainEqual({
+    name: baseGadget.name, source: 'Gadget Specialist',
+  })
+
+  const html = renderToStaticMarkup(<FormulasSection c={character} entries={[...variants, baseGadget]} save={() => {}} />)
+  expect(html).toContain('aria-label="Gadget formula 1"')
+  expect(html).not.toContain('aria-label="Gadget formula 2"')
+  expect(html).toContain('aria-label="Add gadget formula"')
+  expect(html).toContain('aria-label="Clear Gadget formula 1"')
+  expect(html).not.toContain('<b>Gadget Specialist</b>')
+  expect(html).not.toContain('Lesser Maelstromic Destabilizer')
+  expect(html).not.toContain('Moderate Maelstromic Destabilizer')
+  expect(html).not.toContain('Major Maelstromic Destabilizer')
+  const expanded = renderToStaticMarkup(<FormulasSection c={{ ...character, gadgetFormulaChoiceCount: 2 }}
+    entries={[...variants, baseGadget]} save={() => {}} />)
+  expect(expanded).toContain('aria-label="Gadget formula 2"')
 })
 
 it('grants common grenade formulas and scales daily grenades with Crafting and Plentiful Grenades', () => {

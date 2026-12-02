@@ -6,7 +6,7 @@ import { EntryDescription } from './EntryDescription'
 import { SearchableSelect } from './SearchableSelect'
 import { PickerSort, sortPickerOptions, type PickerSortOrder } from './PickerSort'
 import { contentAccessGranted, featRarity } from './featAccess'
-import { formulaGrants, formulaKey as key, isAlchemicalFormula, isAlchemistFieldFormula, isCauldronConsumable, isGrenade, isInvestigatorAlchemyFormula, knownFormulas, munitionsFormulaOptions, STANDARD_SNARE_FORMULAS, updateFormulaChoice } from './formulas'
+import { formulaGrants, formulaKey as key, gadgetBaseName, isAlchemicalFormula, isAlchemistFieldFormula, isCauldronConsumable, isGadget, isGrenade, isInvestigatorAlchemyFormula, knownFormulas, munitionsFormulaOptions, STANDARD_SNARE_FORMULAS, updateFormulaChoice } from './formulas'
 import type { Character, ContentEntry } from './types'
 
 function availableFormulas(c: Character, list: ContentEntry[]) {
@@ -78,11 +78,21 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   const basic = useMemo(() => snares.filter(item => item.level === 1 && !featRarity(item)), [snares])
   const other = sources.brastlewark ? snares.filter(item => item.level <= featTakenLevel(sources.brastlewark!)
     && featRarity(item) === 'Uncommon' && item.traits.some(trait => key(trait) === 'magical')) : []
-  const gadgetOptions = useMemo(() => items.filter(item => item.traits.some(trait => key(trait) === 'gadget')
-    && !['Rare', 'Unique'].includes(featRarity(item) ?? '')), [items])
+  const gadgetOptions = useMemo(() => {
+    const options = new Map<string, ContentEntry>()
+    for (const item of items.filter(item => isGadget(item) && !['Rare', 'Unique'].includes(featRarity(item) ?? ''))) {
+      const name = gadgetBaseName(item.name)
+      const nameKey = key(name)
+      const current = options.get(nameKey)
+      if (!current || item.name === name && current.name !== name || current.name !== name && item.level < current.level) {
+        options.set(nameKey, item)
+      }
+    }
+    return [...options.values()].map(item => ({ ...item, name: gadgetBaseName(item.name) }))
+  }, [items])
   const munitionsOptions = munitions ? munitionsFormulaOptions(items, c.systems) : []
   const options = (field: 'snareFormulaChoices' | 'snareAdvancementFormulaChoices' | 'brastlewarkFormulaChoices'
-    | 'gadgetFormulaChoices' | 'munitionsFormulaChoices' | 'grenadeFormulaChoices' | 'cauldronFormulaChoices' | 'investigatorAlchemicalFormulas'
+    | 'munitionsFormulaChoices' | 'grenadeFormulaChoices' | 'cauldronFormulaChoices' | 'investigatorAlchemicalFormulas'
     | 'alchemistFormulas' | 'alchemistFieldFormulas' | 'alchemicalCraftingFormulas',
     count: number, candidates: ContentEntry[], label: string, offset = 0, distinct = false,
     eligible: (item: ContentEntry, index: number) => boolean = () => true) => {
@@ -125,6 +135,20 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   const vialsSpent = Math.max(0, Math.min(vials, Math.trunc(c.investigatorVialsSpent ?? 0)))
   const selectedTincture = tinctureOptions.find(item => item.name === c.investigatorTinctureFormula)
   const alchemicalOptions = items.filter(item => isAlchemicalFormula(item) && !featRarity(item))
+  const gadgetChoiceValues = c.gadgetFormulaChoices ?? []
+  const gadgetChoiceLimit = gadgets?.formulas ?? 0
+  const lastGadgetChoice = gadgetChoiceValues.slice(0, gadgetChoiceLimit).reduce(
+    (last, value, index) => value ? index + 1 : last, 0)
+  const gadgetChoiceCount = gadgets ? Math.min(gadgetChoiceLimit,
+    Math.max(1, c.gadgetFormulaChoiceCount ?? lastGadgetChoice)) : 0
+  const gadgetChoices = availableFormulas(c, gadgetOptions)
+  const removeGadgetChoice = (index: number) => {
+    const selected = gadgetChoiceValues.slice(0, gadgetChoiceLimit)
+      .filter((value, choiceIndex) => choiceIndex !== index && value)
+    const active = Array.from({ length: gadgetChoiceLimit }, (_, choiceIndex) => selected[choiceIndex] ?? '')
+    save({ gadgetFormulaChoices: [...active, ...gadgetChoiceValues.slice(gadgetChoiceLimit)],
+      gadgetFormulaChoiceCount: Math.max(1, selected.length) })
+  }
   return <div className="character-section-content">
       {alchemist > 0 && <div className="col">
         <b>Alchemist</b>
@@ -190,8 +214,29 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
         </>}
       </div>}
       {gadgets && <div className="col">
-        <b>Gadget Specialist</b>
-        {options('gadgetFormulaChoices', gadgets.formulas, gadgetOptions, 'Gadget formula')}
+        {Array.from({ length: gadgetChoiceCount }, (_, index) => {
+          const current = gadgetBaseName(gadgetChoiceValues[index] ?? '')
+          const choices = gadgetChoices.filter(item => key(item.name) === key(current) || !knownKeys.has(key(item.name)))
+          return <div className="row" key={index}>
+            <SearchableSelect aria-label={`Gadget formula ${index + 1}`} emptyLabel="Choose formula" value={current}
+              optionLevel={value => choices.find(item => item.name === value)?.level}
+              onClear={() => confirmRemoval(`gadget formula "${current}"`, () => removeGadgetChoice(index))}
+              onChange={event => {
+                const value = event.target.value
+                if (value && !choices.some(item => item.name === value)) return
+                save({ gadgetFormulaChoices: updateFormulaChoice(gadgetChoiceValues, index, value),
+                  gadgetFormulaChoiceCount: gadgetChoiceCount })
+              }}>
+              <option value="">Choose formula</option>
+              {current && !choices.some(item => key(item.name) === key(current))
+                && <option value={current} disabled>{current} (unavailable)</option>}
+              {choices.map(item => <option key={item.id} value={item.name}>{item.name} (Level {item.level})</option>)}
+            </SearchableSelect>
+          </div>
+        })}
+        {gadgetChoiceCount < gadgetChoiceLimit && gadgetChoiceValues.slice(0, gadgetChoiceCount).every(Boolean)
+          && <button type="button" className="icon-button" aria-label="Add gadget formula"
+            onClick={() => save({ gadgetFormulaChoiceCount: gadgetChoiceCount + 1 })}>+</button>}
       </div>}
       {munitions && <div className="col">
         <b>Munitions Crafter</b>

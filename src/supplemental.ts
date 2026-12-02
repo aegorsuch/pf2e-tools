@@ -344,6 +344,13 @@ export const CLAN_DAGGER_DEXTERITY: ContentEntry = {
     url: 'https://2e.aonprd.com/Weapons.aspx?ID=387' },
 }
 
+export const ORC_KNUCKLE_DAGGER_DEXTERITY: ContentEntry = {
+  ...CLAN_DAGGER_DEXTERITY, id: 'supplemental:orc-knuckle-dagger-dexterity', name: 'Orc Knuckle Dagger',
+  traits: ['Agile', 'Disarm', 'Finesse', 'Orc', 'Parry', 'Versatile S'],
+  description: 'A finesse version of the Orc Knuckle Dagger modeled on the Main-Gauche.',
+  data: { ...CLAN_DAGGER_DEXTERITY.data, rarity: 'Common' },
+}
+
 export const PLASMA_ARRAY: ContentEntry = {
   id: 'homebrew:plasma-array', systems: ['sf2e'], kind: 'weapon', source: 'homebrew',
   name: 'Plasma Array', level: 0, traits: ['Automatic', 'Tech'],

@@ -6,6 +6,15 @@ export const STANDARD_SNARE_FORMULAS = ['Pit Illusion Snare', 'Shadow Cloak Snar
 export const BLACK_POWDER_FORMULA = 'Black Powder (Dose or Round)'
 export const formulaKey = (name: string) => name.trim().toLowerCase()
 
+export function gadgetBaseName(name: string) {
+  return name.replace(/^(?:lesser|moderate|greater|major|true)\s+/i, '')
+    .replace(/\s+\((?:lesser|moderate|greater|major|true)\)$/i, '').trim()
+}
+
+export function isGadget(entry: ContentEntry) {
+  return !entry.deleted && entry.kind === 'item' && entry.traits.some(trait => formulaKey(trait) === 'gadget')
+}
+
 export function isBlackPowderDose(entry: ContentEntry) {
   const name = formulaKey(entry.name)
   return /^black powder\b/.test(name) && /\b(?:dose|round)\b/.test(name) && !/\b(?:horn|keg)\b/.test(name)
@@ -172,7 +181,7 @@ export function knownFormulas(c: Character, entries: ContentEntry[], grants = fo
     ...snares.map(({ rank }) => ({
       source: 'Snarecrafter Dedication', names: (c.snareAdvancementFormulaChoices ?? []).slice((rank - 2) * 3, (rank - 1) * 3),
     })),
-    { source: 'Gadget Specialist', names: (c.gadgetFormulaChoices ?? []).slice(0, gadgets?.formulas ?? 0) },
+    { source: 'Gadget Specialist', names: (c.gadgetFormulaChoices ?? []).slice(0, gadgets?.formulas ?? 0).map(gadgetBaseName) },
     { source: 'Grenade Specialist', names: (c.grenadeFormulaChoices ?? []).slice(0, grenades?.formulas ?? 0) },
     { source: 'Cauldron', names: (c.cauldronFormulaChoices ?? []).slice(0, cauldron.length) },
     { source: 'Munitions Crafter', names: munitionsCrafter
