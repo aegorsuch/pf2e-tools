@@ -10089,19 +10089,39 @@ const FALLBACK_RUNE_USAGE: Record<string, string> = {
 
 export const runeBaseName = (name: string) => runeName(name).replace(/ \((Lesser|Greater|Major|True)\)(?=:|$)/, '')
 
+const weaponRuneDetailsCache = new WeakMap<ContentEntry[], WeakMap<ContentEntry, {
+  traits: string[]; damage: string; ranged: boolean; unarmed: boolean
+}>>()
+function weaponRuneDetails(entries: ContentEntry[], entry: ContentEntry) {
+  let byEntry = weaponRuneDetailsCache.get(entries)
+  if (!byEntry) weaponRuneDetailsCache.set(entries, byEntry = new WeakMap())
+  let details = byEntry.get(entry)
+  if (!details) {
+    const traits = entry.traits.map(trait => trait.toLowerCase())
+    details = {
+      traits,
+      damage: `${weaponDamage(entry)} ${entry.data.damage_type ?? ''} ${traits.filter(trait => /^(versatile|modular)\b/.test(trait)).join(' ')}`.toLowerCase(),
+      ranged: isRanged(entry), unarmed: weaponCategory(entry) === 'Unarmed',
+    }
+    byEntry.set(entry, details)
+  }
+  return details
+}
+
 export function weaponRuneApplies(entries: ContentEntry[], weapon: OwnedWeapon, rune: string) {
   const entry = weaponEntry(entries, weapon.name, weapon.id)
-  const traits = (entry?.traits ?? []).map((trait) => trait.toLowerCase())
-  const damage = `${weaponDamage(entry)} ${entry?.data.damage_type ?? ''} ${traits.filter((trait) => /^(versatile|modular)\b/.test(trait)).join(' ')}`.toLowerCase()
+  const details = entry && weaponRuneDetails(entries, entry)
+  const traits = details?.traits ?? []
+  const damage = details?.damage ?? ''
   const name = runeBaseName(rune)
   const content = runeContent(entries, rune, 'Weapon')
   const usage = String(content?.data.usage ?? FALLBACK_RUNE_USAGE[name] ?? 'etched onto a weapon').toLowerCase().replace(/\s+/g, ' ')
-  if ((name === 'Shifting' || name === 'Throwing') && weaponCategory(entry) === 'Unarmed') return false
+  if ((name === 'Shifting' || name === 'Throwing') && details?.unarmed) return false
   if (name === 'Hooked' && /\bClawed Gauntlet$/.test(weapon.name)) return false
-  if (/\bmelee\b/.test(usage) && (!entry || isRanged(entry))) return false
-  if (/\branged\b/.test(usage) && !isRanged(entry)) return false
+  if (/\bmelee\b/.test(usage) && (!entry || details?.ranged)) return false
+  if (/\branged\b/.test(usage) && !details?.ranged) return false
   if (/\bthrown\b/.test(usage) && !traits.some((trait) => /^thrown\b/.test(trait))
-    && !(entry && !isRanged(entry) && weaponCategory(entry) !== 'Unarmed'
+    && !(entry && !details?.ranged && !details?.unarmed
       && weapon.runes.some(existing => runeBaseName(existing) === 'Throwing'))) return false
   const damageTypes = [...usage.matchAll(/\b(bludgeoning|piercing|slashing)\b/g)].map((match) => match[1])
   if (damageTypes.length && !damageTypes.some((type) =>

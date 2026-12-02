@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
-import type { Character, ContentEntry } from './types'
+import type { Character, ContentEntry, OwnedWeapon } from './types'
 import { ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, homebrewCharacterOptions, homebrewWeapons, IRON_FIST, migrateMobileHunt, ORC_TUSKS, OVERSIZED_THROW, PLASMA_ARRAY } from './supplemental'
-import { automaticFeatGrants, backgroundSkills, boostSlots, effectiveWeapon, eligibleFeats, eligibleWeaponRunes, featChoiceOptions, gearPickerEntries, handwrapRuneOptions, installedWeaponUpgrades, isLockedWeapon, ownedWeapons, weaponAttack, weaponCategory } from './builder'
+import { automaticFeatGrants, backgroundSkills, boostSlots, effectiveWeapon, eligibleFeats, eligibleWeaponRunes, featChoiceOptions, gearPickerEntries, handwrapRuneOptions, installedWeaponUpgrades, isLockedWeapon, ownedWeapons, weaponAttack, weaponCategory, weaponRuneApplies } from './builder'
 import { getSettings, updateSettings } from './settings'
 import { FeatSlots } from './FeatSlots'
 import { MinionsContent } from './MinionsSection'
@@ -1291,4 +1291,53 @@ it('preserves normalized rune usage, source precedence, and content updates in i
     data: { ...rune.data, usage: 'etched onto a weapon without a decaying rune' } }
   expect(eligibleWeaponRunes([sword, decaying, disrupting], { ...owned, runes: ['Disrupting (Greater)'] })
     .map(option => option.name)).not.toContain('Decaying')
+})
+
+it('rechecks rune dependencies and conflicts when installed runes change on the same weapon', () => {
+  const sword = { ...HAFT_STRIKER_WEAPON, name: 'Sword', traits: [], data: { weapon_type: 'Melee', damage: '1d8 slashing' } }
+  const decaying: ContentEntry = { ...sword, id: 'decaying', kind: 'item', name: 'Decaying',
+    data: { item_subcategory: 'Weapon Property Runes', usage: 'etched onto a weapon without a disrupting rune' } }
+  const disrupting = { ...decaying, id: 'disrupting', name: 'Greater Disrupting',
+    data: { ...decaying.data, usage: 'etched onto a weapon without a decaying rune' } }
+  const entries = [sword, decaying, disrupting]
+  const owned: OwnedWeapon = { id: 'sword', name: sword.name, potency: 3, striking: 0, runes: [] }
+  expect(weaponRuneApplies(entries, owned, 'Returning')).toBe(false)
+  owned.runes.push('Throwing')
+  expect(weaponRuneApplies(entries, owned, 'Returning')).toBe(true)
+  owned.runes.splice(0, 1, 'Holy')
+  expect(weaponRuneApplies(entries, owned, 'Unholy')).toBe(false)
+  owned.runes.splice(0, 1, 'Unholy')
+  expect(weaponRuneApplies(entries, owned, 'Holy')).toBe(false)
+  owned.runes.splice(0, 1, 'Disrupting (Greater)')
+  expect(weaponRuneApplies(entries, owned, 'Decaying')).toBe(false)
+  owned.runes.splice(0, 1, 'Decaying')
+  expect(weaponRuneApplies(entries, owned, 'Disrupting (Greater)')).toBe(false)
+  owned.runes.length = 0
+  for (const rune of ['Holy', 'Unholy', 'Decaying', 'Disrupting (Greater)']) expect(weaponRuneApplies(entries, owned, rune)).toBe(true)
+  expect(weaponRuneApplies(entries, owned, 'Returning')).toBe(false)
+})
+
+it('refreshes rune compatibility when weapon damage, traits, range or category change with the catalog', () => {
+  const club = { ...HAFT_STRIKER_WEAPON, name: 'Club', traits: [], data: { weapon_type: 'Melee', damage: '1d6 bludgeoning' } }
+  const rune = (name: string, usage: string): ContentEntry =>
+    ({ ...club, id: name, kind: 'item', name, data: { item_subcategory: 'Weapon Property Runes', usage } })
+  const runes = [rune('Wounding', 'etched onto a slashing melee weapon'),
+    rune('Deflecting', 'etched onto a weapon with the parry trait'),
+    rune('Flurrying', 'etched onto a melee weapon with the monk trait')]
+  const original = [club, ...runes]
+  const owned: OwnedWeapon = { id: 'club', name: club.name, potency: 3, striking: 0, runes: ['Throwing'] }
+  for (const option of runes) expect(weaponRuneApplies(original, owned, option.name)).toBe(false)
+  const upgraded = { ...club, traits: ['Versatile S', 'Parry', 'Monk'] }
+  const updated = [upgraded, ...runes]
+  for (const option of runes) expect(weaponRuneApplies(updated, owned, option.name)).toBe(true)
+  const ranged = [{ ...upgraded, data: { ...club.data, range: 60 } }, ...runes]
+  expect(weaponRuneApplies(ranged, owned, 'Wounding')).toBe(false)
+  expect(weaponRuneApplies(ranged, owned, 'Flurrying')).toBe(false)
+  expect(weaponRuneApplies(ranged, owned, 'Returning')).toBe(false)
+  const unarmed = [{ ...upgraded, data: { ...club.data, weapon_category: 'Unarmed' } }, ...runes]
+  expect(weaponRuneApplies(unarmed, owned, 'Shifting')).toBe(false)
+  expect(weaponRuneApplies(unarmed, owned, 'Returning')).toBe(false)
+  expect(weaponRuneApplies(updated, owned, 'Shifting')).toBe(true)
+  expect(weaponRuneApplies(updated, owned, 'Returning')).toBe(true)
+  for (const option of runes) expect(weaponRuneApplies(original, owned, option.name)).toBe(false)
 })
