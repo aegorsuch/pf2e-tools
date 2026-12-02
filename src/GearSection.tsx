@@ -2174,6 +2174,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 <Material name={enhanced.material ?? 'Orichalcum'} entries={entries} equipment="Weapon" source="Granted Dwarf clan weapon" />
               </div>               : enhanced.material ? enhanced.material === 'Orichalcum' && (livingWeapon || plate || innovation || giantWeapon
                 || materialGranted && /^orc knuckle dagger$/i.test(w.name)
+                || namedSource === "South Wind's Scorch Song"
                 || w.verdantWeapon && canUseVerdantWeapon
                 || builtIn?.material === enhanced.material) ? null : <div className="gear-runes"><span>Material{pristineSource && pristineNote
                 && <SourceNote source={pristineSource} note={pristineNote} />}</span>

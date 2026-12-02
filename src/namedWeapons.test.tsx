@@ -233,6 +233,30 @@ it("displays Scorch Song as a scimitar and marks it favored only for a matching 
   }
 })
 
+it("hides Scorch Song's orichalcum material without changing its effects", () => {
+  const previous = getSettings().scimitarScaling
+  onTestFinished(() => updateSettings({ scimitarScaling: previous }))
+  updateSettings({ scimitarScaling: true })
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['equipment-5030', 'weapon-393']
+    .includes(String(hit._id))), 'pf2e')
+  const character = { ...c, level: 20 }
+  const weapon = owned("South Wind's Scorch Song")
+  expect(effectiveWeapon(character, entries, weapon).material).toBe('Orichalcum')
+  expect(effectiveWeapon(character, entries, weapon).runes).toEqual(
+    expect.arrayContaining(['Flaming (Greater)', 'Ashen (Greater)', 'Grievous', 'Serrating']))
+  for (const displayOnly of [false, true]) {
+    const render = (name: string, level: number, material?: string) => renderToStaticMarkup(<WeaponList
+      c={{ ...character, level, weapons: [{ ...weapon, name, material }] }}
+      entries={entries} save={() => {}} displayOnly={displayOnly} />)
+    expect(render(weapon.name, 20)).not.toContain('<span>Material</span>')
+    if (!displayOnly) {
+      expect(render('Scimitar', 20)).toContain('<span>Material</span>')
+      expect(render(weapon.name, 10, 'Peachwood')).toContain('<span>Material</span>')
+    }
+  }
+})
+
 it('grants Sarenrae clerics and Avengers a scimitar that becomes Scorch Song at level 10', () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
   const entries = mapAonHits(hits.filter(hit => ['equipment-5030', 'weapon-393', 'equipment-2838']
