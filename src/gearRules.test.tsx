@@ -11,7 +11,7 @@ import { ClassFeatures } from './ClassFeatures'
 import { SensesAndSpeed, SkillsSection } from './SkillsSection'
 import { MinionsSection } from './MinionsSection'
 import { SpellsSection } from './SpellsSection'
-import { homebrewCharacterOptions, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, CLAN_PISTOL, GAUNTLET, HAFT_STRIKER_WEAPON, ORC_TUSKS, OVERSIZED_THROW, UNTAMED_JAWS } from './supplemental'
+import { homebrewCharacterOptions, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, CLAN_PISTOL, FLESHWARP_LIVING_WEAPONS, GAUNTLET, HAFT_STRIKER_WEAPON, IRUXI_CLAWS, ORC_TUSKS, OVERSIZED_THROW, UNTAMED_JAWS } from './supplemental'
 import { getSettings, updateSettings } from './settings'
 import { fetchAonHits } from './aonQuery'
 import { mapAonHit, mapAonHits } from './aon'
@@ -30,6 +30,34 @@ const base: Character = {
   abilities: { str: 12, dex: 18, con: 10, int: 10, wis: 10, cha: 10 },
   feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
+
+it('keeps same-named weapon definitions separate by attack ID and by lookup name', () => {
+  const claws = FLESHWARP_LIVING_WEAPONS.find(entry => entry.name === 'Claws')!
+  const sword = content('weapon', 'Longsword', { damage: '1d8 slashing', weapon_category: 'Martial' })
+  const entries = [sword]
+  for (let pass = 0; pass < 2; pass++) {
+    expect(weaponEntry(entries, 'Claws', claws.id)).toMatchObject({ id: claws.id, data: { damage: '1d4 slashing' } })
+    expect(weaponEntry(entries, 'Claws', IRUXI_CLAWS.id)).toMatchObject({ id: IRUXI_CLAWS.id })
+    expect(weaponEntry(entries, 'Longsword', 'owned')).toMatchObject({ name: 'Longsword', data: { damage: '1d8 slashing' } })
+    expect(weaponEntry(entries, 'Missing Weapon', 'owned')).toBeUndefined()
+    expect(weaponEntry(entries, 'Longsword')).toMatchObject({ name: 'Longsword' })
+  }
+})
+
+it('refreshes repaired weapon traits and missing definitions when the catalog changes', () => {
+  const original = content('weapon', 'Bastard Sword', { damage: '1d8 slashing', url: 'source' }, 0, ['Two-Hand d12'])
+  const custom: ContentEntry = { ...original, id: 'custom', name: 'Custom Sword', source: 'homebrew', traits: ['Two-Hand', 'Versatile'],
+    data: { ...original.data, damage_type: 'Piercing, Slashing' } }
+  const entries = [original, custom]
+  expect(weaponEntry(entries, custom.name)?.traits).toEqual(['Two-Hand d12', 'Versatile P'])
+  expect(weaponEntry(entries, 'New Sword')).toBeUndefined()
+  const updated = [{ ...original, traits: ['Two-Hand d10'] }, custom,
+    content('weapon', 'New Sword', { damage: '1d6 piercing' })]
+  expect(weaponEntry(updated, custom.name)?.traits).toEqual(['Two-Hand d10', 'Versatile P'])
+  expect(weaponEntry(updated, 'New Sword')?.data.damage).toBe('1d6 piercing')
+  expect(weaponEntry(entries, custom.name)?.traits).toEqual(['Two-Hand d12', 'Versatile P'])
+  expect(custom.traits).toEqual(['Two-Hand', 'Versatile'])
+})
 
 it('adds Telluric Power circumstance damage only to active melee Strikes', () => {
   const sword = content('weapon', 'Longsword', { weapon_category: 'Martial', weapon_type: 'Melee', damage: '1d8 slashing' })

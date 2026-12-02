@@ -9625,7 +9625,18 @@ export const isLockedWeapon = (c: Character, name: string, entries: ContentEntry
   || id === ORC_KNUCKLE_DAGGER_ID && orcKnuckleDaggerAvailable(c, entries)
   || (id ? grantedWeaponIndex(entries).ids.has(id) : grantedWeaponIndex(entries).names.has(name))
   || cachedDwarfClanWeaponGrants(c, entries).some(weapon => weapon.name === name && (!id || weapon.id === id))
-export function weaponEntry(entries: ContentEntry[], name: string, id?: string) {
+const weaponEntryCache = new WeakMap<ContentEntry[], Map<string, ContentEntry | undefined>>()
+export function weaponEntry(entries: ContentEntry[], name: string, id?: string): ContentEntry | undefined {
+  let cached = weaponEntryCache.get(entries)
+  if (!cached) weaponEntryCache.set(entries, cached = new Map())
+  const key = `${id ?? ''}\0${name}`
+  if (cached.has(key)) return cached.get(key)
+  const entry = normalizedWeaponEntry(entries, name, id)
+  cached.set(key, entry)
+  return entry
+}
+
+function normalizedWeaponEntry(entries: ContentEntry[], name: string, id?: string) {
   let entry = resolveWeaponEntry(entries, name, id)
   if (entry && isBowStaff(entry) && String(entry.data.hands).trim() !== '2') {
     entry = { ...entry, data: { ...entry.data, hands: 2 } }
