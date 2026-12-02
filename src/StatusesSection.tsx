@@ -121,10 +121,9 @@ export const RAISE_SHIELD: ContentEntry = {
   description: 'While wielding a shield, spend one action to raise it. Gain its circumstance bonus to AC until the start of your next turn; the shield is raised during that time.',
 }
 
-export function parryTrait(c: SectionProps['c'], entries: SectionProps['entries']) {
+export function parryTrait(c: SectionProps['c'], entries: SectionProps['entries'], bonus = parryValue(c, entries)) {
   const entry = entries.find(entry => entry.kind === 'trait' && !entry.deleted && entry.name === 'Parry'
     && entry.systems.some(system => c.systems.includes(system))) ?? PARRY
-  const bonus = parryValue(c, entries)
   if (bonus <= 1) return entry
   const description = entry.description.replace(/\+\d+(?=\s+circumstance bonus to (?:your )?AC\b)/i, `+${bonus}`)
   return description === entry.description ? entry : { ...entry, description }
@@ -181,7 +180,7 @@ function defenseToggles(c: SectionProps['c'], entries: SectionProps['entries']) 
     shield, parry, boneShield,
     shieldLabel: shieldRaiseLabel(shield),
     cantrip: knowsSpell(c, entries, 'Shield'),
-    parryWeapon: hasParryWeapon(c, entries),
+    parryWeapon: whirlwind ? hasParryWeapon(c, entries) : parry > 0,
     stanceParry: twinnedDefenseActive(c, entries) || whirlwind,
   }
 }

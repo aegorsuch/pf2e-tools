@@ -116,6 +116,16 @@ export const ATTACHED_WEAPONS: ContentEntry[] = [
     data: { weapon_category: 'Martial', weapon_group: 'Knife', weapon_type: 'Melee', damage: '1d4 piercing', hands: '1 or 2', bulk: 0.1 } },
   { ...HAFT_STRIKER_WEAPON, id: 'supplemental:reinforced-stock', name: 'Reinforced Stock', traits: ['Attached', 'Finesse', 'Two-Hand d8'],
     data: { weapon_category: 'Martial', weapon_group: 'Club', weapon_type: 'Melee', damage: '1d4 bludgeoning', hands: '1 or 2', bulk: 0.1 } },
+  { ...HAFT_STRIKER_WEAPON, id: 'supplemental:shield-boss', name: 'Shield Boss', traits: ['Attached'], description: '',
+    data: { weapon_category: 'Martial', weapon_group: 'Shield', weapon_type: 'Melee', damage: '1d6 bludgeoning', hands: 1,
+      url: 'https://2e.aonprd.com/Weapons.aspx?ID=396' } },
+  { ...HAFT_STRIKER_WEAPON, id: 'supplemental:shield-pistol', name: 'Shield Pistol', traits: ['Attached', 'Concussive', 'Fatal d8', 'Uncommon'], description: '',
+    data: { weapon_category: 'Simple', weapon_group: 'Firearm', weapon_type: 'Ranged', damage: '1d4 piercing', hands: 1,
+      range: 20, reload: 1, access: 'Second-mark members of the Firebrands have access to this item.',
+      url: 'https://2e.aonprd.com/Weapons.aspx?ID=354' } },
+  { ...HAFT_STRIKER_WEAPON, id: 'supplemental:shield-spikes', name: 'Shield Spikes', traits: ['Attached'], description: '',
+    data: { weapon_category: 'Martial', weapon_group: 'Shield', weapon_type: 'Melee', damage: '1d6 piercing', hands: 1,
+      url: 'https://2e.aonprd.com/Weapons.aspx?ID=397' } },
 ]
 
 export const SHIELD_BASH: ContentEntry = {

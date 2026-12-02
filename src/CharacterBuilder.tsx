@@ -8,7 +8,7 @@ import { EntryDescription } from './EntryDescription'
 import { SearchableSelect } from './SearchableSelect'
 import { EquipmentSearch } from './EquipmentSearch'
 export { EquipmentSearch } from './EquipmentSearch'
-import { CLASS_ARCHETYPES, DEVOTED_BLESSINGS, championBlessing, championDevotionOptions, backgroundSkills, DRUID_ORDERS, activeFeatsNamed, armorClassBreakdown, classLabel, selectedClassArchetype, selectedSubclass, subclassOptions, subclassSkillChoice, characterClassSkills, ancestryFlaws, characterAncestryLabel, computeAbilities, defenseSummary, equippedShield, featChoiceOptions, freeHeartBackground, hasCyborgHeritage, hasParryWeapon, heritagesFor, inventiveOffensiveChange, isPioneerHuman, isVersatileHeritage, languageAllowance, migrateAdoptedAncestryChoices, migrateAncestralLinguistics, ownedWeapons, parryValue, plannedSlots, rogueRackets, senses, shieldAcBonus, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldRaiseLabel, showParryControl, activeHomebrewDedications, homebrewDedication, orphanedArchetypeFeats, syncClassArchetypeDedication, syncOrderExplorerFeats, terrainExpertiseOptions, testSubjectAdaptation, unslottedFeats, type SectionProps } from './builder'
+import { CLASS_ARCHETYPES, DEVOTED_BLESSINGS, championBlessing, championDevotionOptions, backgroundSkills, DRUID_ORDERS, activeFeatsNamed, armorClassBreakdown, classLabel, selectedClassArchetype, selectedSubclass, subclassOptions, subclassSkillChoice, characterClassSkills, ancestryFlaws, characterAncestryLabel, computeAbilities, defenseSummary, equippedShield, featChoiceOptions, freeHeartBackground, hasCyborgHeritage, heritagesFor, inventiveOffensiveChange, isPioneerHuman, isVersatileHeritage, languageAllowance, migrateAdoptedAncestryChoices, migrateAncestralLinguistics, ownedWeapons, parryValue, plannedSlots, rogueRackets, senses, shieldAcBonus, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldRaiseLabel, showParryControl, activeHomebrewDedications, homebrewDedication, orphanedArchetypeFeats, syncClassArchetypeDedication, syncOrderExplorerFeats, terrainExpertiseOptions, testSubjectAdaptation, unslottedFeats, type SectionProps } from './builder'
 import { featTakenLevel } from './featChoices'
 import { ABILITY_LABEL, WARRIOR_LEGEND_DAMAGE_TYPES, ancestryHitPointBreakdown, canUseThunderAndFang, deitySanctification, boostSlots, classFeatures, deityFavoredWeapons, deityLabel, hasPersonalUpgradeSlot, warriorLegendWeakness } from './builder'
 import { ClassFeatures } from './ClassFeatures'
@@ -754,7 +754,6 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const defense = defenseSummary(c, entries)
   const temporaryHp = temporaryHpGrant(c, entries)
   const parry = parryValue(c, entries)
-  const parryWeapon = hasParryWeapon(c, entries)
   const stanceParry = twinnedDefenseActive(c, entries)
   const shield = equippedShield(c)
   const shieldCantrip = knowsSpell(c, entries, 'Shield')
@@ -1121,9 +1120,9 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
             : shieldCantrip && <label><input type="checkbox" aria-label="Raise Shield Cantrip (summary)"
               checked={isSpellActive(c, entries, 'Shield')}
               onChange={event => save(spellActiveChange(c, 'Shield', event.target.checked))} /> Raise Shield Cantrip (+1 AC)</label>}
-            {parryWeapon && parry > 0 && showParryControl(c, shield) && <span><input type="checkbox" aria-label="Parry active (summary)" checked={!!c.parrying || stanceParry}
+            {parry > 0 && showParryControl(c, shield) && <span><input type="checkbox" aria-label="Parry active (summary)" checked={!!c.parrying || stanceParry}
               disabled={stanceParry} onChange={(event) => { if (!stanceParry) save({ parrying: event.target.checked }) }} />{' '}
-              <EntryDescription name="Parry" entry={parryTrait(c, entries)} character={c} entries={entries} deferDetails /> (+{parry} AC)</span>}
+              <EntryDescription name="Parry" entry={parryTrait(c, entries, parry)} character={c} entries={entries} deferDetails /> (+{parry} AC)</span>}
           </span>}
         </summary>
         <div className="character-section-content">

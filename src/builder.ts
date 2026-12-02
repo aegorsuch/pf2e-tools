@@ -4813,9 +4813,9 @@ export function intensifiedElementDamage(c: Character, entries: ContentEntry[]) 
   return { dice: medicine.legendary ? 2 : 1, type, targets }
 }
 
-function twinParryValue(c: Character, entries: ContentEntry[]) {
+function twinParryValue(c: Character, entries: ContentEntry[], weapons?: OwnedWeapon[]) {
   if (!activeFeatsNamed(c, 'Twin Parry').length && !activeFeatsNamed(c, 'Twin Parry (Avenger)').length) return 0
-  const meleeWeapons = ownedWeapons(c, entries).filter(weapon => {
+  const meleeWeapons = (weapons ?? ownedWeapons(c, entries)).filter(weapon => {
     const entry = weaponEntry(entries, weapon.name, weapon.id)
     const melee = /melee/i.test(String(entry?.data.weapon_type ?? '')) || !isRanged(entry)
     return weaponEquipped(c, entries, weapon) && !!entry && weaponCategory(entry) !== 'Unarmed' && melee
@@ -4837,8 +4837,9 @@ function twinParryValue(c: Character, entries: ContentEntry[]) {
 }
 
 export function hasParryWeapon(c: Character, entries: ContentEntry[]) {
-  return ownedWeapons(c, entries).some(weapon => weaponEquipped(c, entries, weapon) && weaponHasParry(c, entries, weapon))
-    || twinParryValue(c, entries) > 0
+  const weapons = ownedWeapons(c, entries)
+  return weapons.some(weapon => weaponEquipped(c, entries, weapon) && weaponHasParry(c, entries, weapon))
+    || twinParryValue(c, entries, weapons) > 0
 }
 
 function parryFeatEntries(c: Character, entries: ContentEntry[]) {
@@ -4846,34 +4847,37 @@ function parryFeatEntries(c: Character, entries: ContentEntry[]) {
 }
 
 export function parryValue(c: Character, entries: ContentEntry[]) {
+  const weapons = ownedWeapons(c, entries)
+  const twinParry = twinParryValue(c, entries, weapons)
+  const hasWeapon = weapons.some(weapon => weaponEquipped(c, entries, weapon) && weaponHasParry(c, entries, weapon))
+    || twinParry > 0
+  if (!hasWeapon) return 0
   const featEntries = parryFeatEntries(c, entries).filter(entry =>
     !['Twin Parry', 'Twin Parry (Avenger)', 'Defensive Gunner'].includes(entry.name))
-  const hasWeapon = hasParryWeapon(c, entries)
-  if (!hasWeapon) return 0
   const featBonus = featEntries.filter(entry => entry.name !== 'Whirlwind Stance')
     .reduce((best, entry) => Math.max(best, parryBonusFromText(entry.description)), 0)
   const raisedHaftBonus = activeFeatsNamed(c, 'Raise Haft').length > 0
-    && ownedWeapons(c, entries).some(weapon => weaponEquipped(c, entries, weapon)
+    && weapons.some(weapon => weaponEquipped(c, entries, weapon)
       && weaponHands(entries, weapon, c) === 2 && hasParryTrait(weaponEntry(entries, weapon.name, weapon.id))) ? 2 : 0
-  const tacticalGrid = ownedWeapons(c, entries).some(weapon => weaponEquipped(c, entries, weapon)
+  const tacticalGrid = weapons.some(weapon => weaponEquipped(c, entries, weapon)
     && [...installedWeaponUpgrades(c, entries, weapon),
       ...(isFistWeapon(weaponEntry(entries, weapon.name, weapon.id), weapon)
         ? installedWeaponUpgrades(c, entries, { id: FIST.id, name: FIST.name, potency: 0, striking: 0, runes: [] }) : []),
     ].some(upgrade => /^Protection Grid \(Tactical\)$/i.test(upgrade.name)))
-  const defensiveGunnerBonus = ownedWeapons(c, entries).some(weapon => {
+  const defensiveGunnerBonus = weapons.some(weapon => {
     const entry = weaponEntry(entries, weapon.name, weapon.id)
     if (!weaponEquipped(c, entries, weapon) || !defensiveGunnerParry(c, entry)) return false
     const enhanced = effectiveWeapon(c, entries, weapon)
     return hasParryTrait(entry) || enhanced.runes.some(rune => runeName(rune) === 'Parrying' && weaponRuneApplies(entries, enhanced, rune))
       || installedWeaponUpgrades(c, entries, weapon).some(upgrade => /^Protection Grid(?:\s*\(|$)/i.test(upgrade.name))
   }) ? 2 : 0
-  const legendBonus = ownedWeapons(c, entries).some(weapon => {
+  const legendBonus = weapons.some(weapon => {
     const entry = weaponEntry(entries, weapon.name, weapon.id)
     return weaponEquipped(c, entries, weapon) && warriorLegendParry(c, entries, entry)
       && (hasParryTrait(entry) || effectiveWeapon(c, entries, weapon).runes.some(rune =>
         runeName(rune) === 'Parrying' && weaponRuneApplies(entries, weapon, rune)))
   }) ? 2 : 0
-  return Math.max(1, featBonus, raisedHaftBonus, twinParryValue(c, entries), tacticalGrid ? 2 : 0, defensiveGunnerBonus, legendBonus)
+  return Math.max(1, featBonus, raisedHaftBonus, twinParry, tacticalGrid ? 2 : 0, defensiveGunnerBonus, legendBonus)
 }
 
 export const twinnedDefenseActive = (c: Character, entries: ContentEntry[]) =>

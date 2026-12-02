@@ -2,7 +2,7 @@ import { Children, isValidElement, type ReactElement, type ReactNode } from 'rea
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
 import { armorClass, armorEntry, armorGauntlet, armorProficiencyRank, armorSpecialization, blessedShieldBenefit, defenseSummary, effectiveWeapon, eligibleFeats, equippedShield, featChoiceOptions, featPrerequisiteChecker, hardwoodShield, inventorBuckler, isLockedWeapon, ownedArmors, ownedWeapons, perceptionItemBonus, shieldChange, shieldEquipChange, shieldMaterial, shieldMaterialOptions, shieldRaisedChange, shieldStats, wornArmor } from './builder'
-import { ArmorList, WeaponList } from './GearSection'
+import { ArmorList, ShieldAttachment, WeaponList } from './GearSection'
 import { SkillsSection } from './SkillsSection'
 import { ARMIGER_ARMOR_ID, BONY_PLATES_ID, grantedArmorEntries, HARDWOOD_ARMOR_ID, INVENTOR_ARMOR_ID } from './grantedArmor'
 import { homebrewCharacterOptions } from './supplemental'
@@ -479,6 +479,33 @@ it.each([
   expect(markup).not.toContain('aria-label="Remove Gauntlet Buckler"')
   expect(renderToStaticMarkup(<WeaponList c={c} entries={[]} save={() => {}} />))
     .not.toContain('aria-label="Remove Bladed Gauntlet"')
+})
+
+it('allows attachments on the Inventor buckler without catalog data and hides its redundant bash', () => {
+  const previous = getSettings().inventorArmorGauntlets
+  updateSettings({ inventorArmorGauntlets: true })
+  let c: Character = { ...base, className: 'Inventor', subclass: 'Armor', level: 8 }
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  try {
+    const markup = () => renderToStaticMarkup(<ArmorList c={c} entries={[]} save={save} part="shield" />)
+    expect(markup()).toContain('>Shield Boss</option>')
+    expect(markup()).toContain('>Shield Pistol</option>')
+    expect(markup()).toContain('>Shield Spikes</option>')
+    expect(markup()).not.toContain('Shield Bash')
+    for (const displayOnly of [false, true]) {
+      expect(renderToStaticMarkup(<WeaponList c={c} entries={[]} save={save} displayOnly={displayOnly} />))
+        .not.toContain('Shield Bash')
+    }
+    const select = find(ShieldAttachment({ c, entries: [], save, shield: inventorBuckler(c)! }),
+      element => element.type === 'select')!
+    ;(select.props.onChange as (event: { target: { value: string } }) => void)({ target: { value: 'Shield Spikes' } })
+    c = JSON.parse(JSON.stringify(c))
+    expect(inventorBuckler(c)?.attachedWeapon?.name).toBe('Shield Spikes')
+    const attachment = ownedWeapons(c, []).find(weapon => weapon.attachedTo === 'granted-shield:inventor')
+    expect(attachment?.name).toBe('Shield Spikes')
+    expect(markup()).toContain('<option selected="">Shield Spikes</option>')
+    expect(renderToStaticMarkup(<WeaponList c={c} entries={[]} save={save} />)).toContain('Shield Spikes')
+  } finally { updateSettings({ inventorArmorGauntlets: previous }) }
 })
 
 it('grants both gauntlets with either worn suit, preserving saved equipment when switched off', () => {

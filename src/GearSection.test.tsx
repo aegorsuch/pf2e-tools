@@ -2570,6 +2570,22 @@ it('keeps attachments on their own shields when switching to a generated hardwoo
   expect(weapons().some(w => w.id === 'boss')).toBe(false)
 })
 
+it('hides only the default shield bash while a gauntlet is equipped', () => {
+  const gauntlet: OwnedWeapon = { id: 'gauntlet', name: 'Bladed Gauntlet', potency: 0, striking: 0, runes: [] }
+  const c: Character = { ...character([]), weapons: [gauntlet], shield: {
+    id: 'shield', name: 'Steel Shield', hardness: 5, hp: 20, damage: 0, raised: false,
+  } }
+  const render = (character: Character, displayOnly: boolean) =>
+    renderToStaticMarkup(<WeaponList c={character} entries={[]} save={() => {}} displayOnly={displayOnly} />)
+  for (const displayOnly of [false, true]) {
+    expect(render(c, displayOnly)).not.toContain('Shield Bash')
+    expect(render({ ...c, weapons: [{ ...gauntlet, stowed: true }] }, displayOnly)).toContain('Shield Bash')
+    expect(render({ ...c, shield: { ...c.shield!, attachedWeapon: {
+      id: 'spikes', name: 'Shield Spikes', potency: 0, striking: 0, runes: [],
+    } } }, displayOnly)).toContain('Shield Spikes')
+  }
+})
+
 it.each([
   [1, 0, 0], [2, 1, 0], [4, 1, 1], [10, 2, 1],
   [12, 2, 2], [16, 3, 2], [19, 3, 3],

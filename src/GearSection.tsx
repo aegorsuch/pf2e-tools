@@ -1433,6 +1433,11 @@ function WeaponTraits({ attack, entries, boost, tags = [] }: { attack: ReturnTyp
   </>
 }
 
+function hasEquippedGauntlet(c: Character, entries: ContentEntry[], weapons = ownedWeapons(c, entries)) {
+  return weapons.some(weapon => !weapon.attachedTo && /\bgauntlets?\b/i.test(weapon.name)
+    && weaponEquipped(c, entries, weapon))
+}
+
 export function WeaponList({ c, entries, save, displayOnly = false, additionalWeapons = [], showAddWeapon = !displayOnly }:
   SectionProps & { displayOnly?: boolean; additionalWeapons?: OwnedWeapon[]; showAddWeapon?: boolean }) {
   const intensified = intensifiedElementDamage(c, entries)
@@ -1477,11 +1482,13 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
     } else saveWeapons(weapons.map((w) => (w.id === id ? { ...w, ...patch } : w)))
   }
   const sparkFist = weapons.some(weapon => weapon.name === SPARK_FIST.name)
+  const equippedGauntlet = hasEquippedGauntlet(c, entries, weapons)
   const sparkGauntlet = sparkFist && weapons.some(weapon =>
     weaponEquipped(c, entries, weapon) && sparkFistAppliesToGauntlet(c, weaponEntry(entries, weapon.name, weapon.id)))
   const crimsonClaw = weapons.some(weapon => /^Crimson Claw$/i.test(weapon.name))
   const replacedTails = new Set(weapons.flatMap(weapon => tailbladeInheritance(c, entries, weapon).replacedTailIds))
   const sorted = weapons.filter(weapon => !replacedTails.has(weapon.id)
+    && !(equippedGauntlet && weapon.name === 'Shield Bash' && !!shieldAttachmentSource(c, weapon))
     && (!sparkFist || ![FIST.name, IRON_FIST.name].includes(weapon.name))
     && (!sparkGauntlet || weapon.name !== SPARK_FIST.name)
     && (!crimsonClaw || weapon.name !== FIST.name && !/^(?:vesk )?claws?$/i.test(weapon.name.trim()))
@@ -2293,7 +2300,9 @@ export function ShieldEquipment({ c, entries, save }: SectionProps) {
 
 export function ShieldAttachment({ c, entries, save, shield }: SectionProps & { shield: OwnedShield }) {
   const current = shield.attachedWeapon
-  const options = shieldAttachmentOptions(shield).filter(name => !!weaponEntry(entries, name))
+  const options = shieldAttachmentOptions(shield).filter(name =>
+    weaponEntry(entries, name)?.systems.some(system => c.systems.includes(system)))
+  const equippedGauntlet = hasEquippedGauntlet(c, entries)
   return <label>Attached weapon{' '}
     <select aria-label={`Attached weapon: ${shield.name}`} value={current?.name ?? ''} onChange={event => {
       const name = options.find(name => name === event.target.value)
@@ -2306,7 +2315,7 @@ export function ShieldAttachment({ c, entries, save, shield }: SectionProps & { 
       if (current) confirmRemoval(`attached weapon "${current.name}"`, apply)
       else apply()
     }}>
-      <option value="">Shield Bash (default)</option>
+      <option value="">{equippedGauntlet ? 'None' : 'Shield Bash (default)'}</option>
       {current && !options.some(name => name === current.name) && <option value={current.name} disabled>{current.name} (unavailable)</option>}
       {options.map(name => <option key={name}>{name}</option>)}
     </select>
