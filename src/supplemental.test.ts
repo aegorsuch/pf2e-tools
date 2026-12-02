@@ -1317,6 +1317,23 @@ it('rechecks rune dependencies and conflicts when installed runes change on the 
   expect(weaponRuneApplies(entries, owned, 'Returning')).toBe(false)
 })
 
+it('keeps cached rune requirements separate across catalogs and grades', () => {
+  const sword = { ...HAFT_STRIKER_WEAPON, name: 'Sword', traits: [], data: { weapon_type: 'Melee', damage: '1d8 slashing' } }
+  const rune: ContentEntry = { ...sword, id: 'flaming', kind: 'item', name: 'Flaming',
+    data: { item_subcategory: 'Weapon Property Runes', usage: 'etched onto a melee weapon' } }
+  const greater = { ...rune, id: 'greater-flaming', name: 'Greater Flaming',
+    data: { ...rune.data, usage: 'etched onto a ranged weapon' } }
+  const original = [sword, rune, greater]
+  const updated = [sword, { ...rune, data: { ...rune.data, usage: 'etched onto a ranged weapon' } },
+    { ...greater, data: { ...greater.data, usage: 'etched onto a melee weapon' } }]
+  const owned: OwnedWeapon = { id: 'sword', name: sword.name, potency: 3, striking: 0, runes: [] }
+  expect(weaponRuneApplies(original, owned, 'Flaming')).toBe(true)
+  expect(weaponRuneApplies(original, owned, 'Flaming (Greater)')).toBe(false)
+  expect(weaponRuneApplies(updated, owned, 'Flaming')).toBe(false)
+  expect(weaponRuneApplies(updated, owned, 'Flaming (Greater)')).toBe(true)
+  expect(weaponRuneApplies(original, owned, 'Flaming')).toBe(true)
+})
+
 it('refreshes rune compatibility when weapon damage, traits, range or category change with the catalog', () => {
   const club = { ...HAFT_STRIKER_WEAPON, name: 'Club', traits: [], data: { weapon_type: 'Melee', damage: '1d6 bludgeoning' } }
   const rune = (name: string, usage: string): ContentEntry =>

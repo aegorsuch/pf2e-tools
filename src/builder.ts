@@ -10108,32 +10108,52 @@ function weaponRuneDetails(entries: ContentEntry[], entry: ContentEntry) {
   return details
 }
 
+const weaponRuneRequirementsCache = new WeakMap<ContentEntry[], Map<string, {
+  name: string; melee: boolean; ranged: boolean; thrown: boolean; damageTypes: RegExp[]
+  parry: boolean; monk: boolean; clanDagger: boolean; forbidden?: string; withoutDisrupting: boolean
+}>>()
+function weaponRuneRequirements(entries: ContentEntry[], rune: string) {
+  let cache = weaponRuneRequirementsCache.get(entries)
+  if (!cache) weaponRuneRequirementsCache.set(entries, cache = new Map())
+  let requirements = cache.get(rune)
+  if (!requirements) {
+    const name = runeBaseName(rune)
+    const content = runeContent(entries, rune, 'Weapon')
+    const usage = String(content?.data.usage ?? FALLBACK_RUNE_USAGE[name] ?? 'etched onto a weapon').toLowerCase().replace(/\s+/g, ' ')
+    requirements = {
+      name, melee: /\bmelee\b/.test(usage), ranged: /\branged\b/.test(usage), thrown: /\bthrown\b/.test(usage),
+      damageTypes: [...usage.matchAll(/\b(bludgeoning|piercing|slashing)\b/g)]
+        .map(match => new RegExp(`\\b(?:${match[1]}|${match[1][0]})\\b`, 'i')),
+      parry: /parry trait/.test(usage), monk: /monk trait/.test(usage), clanDagger: /clan dagger/.test(usage),
+      forbidden: /isn't (unholy|holy)/.exec(usage)?.[1], withoutDisrupting: /without a disrupting rune/.test(usage),
+    }
+    cache.set(rune, requirements)
+  }
+  return requirements
+}
+
 export function weaponRuneApplies(entries: ContentEntry[], weapon: OwnedWeapon, rune: string) {
   const entry = weaponEntry(entries, weapon.name, weapon.id)
   const details = entry && weaponRuneDetails(entries, entry)
   const traits = details?.traits ?? []
   const damage = details?.damage ?? ''
-  const name = runeBaseName(rune)
-  const content = runeContent(entries, rune, 'Weapon')
-  const usage = String(content?.data.usage ?? FALLBACK_RUNE_USAGE[name] ?? 'etched onto a weapon').toLowerCase().replace(/\s+/g, ' ')
+  const { name, melee, ranged, thrown, damageTypes, parry, monk, clanDagger, forbidden, withoutDisrupting } =
+    weaponRuneRequirements(entries, rune)
   if ((name === 'Shifting' || name === 'Throwing') && details?.unarmed) return false
   if (name === 'Hooked' && /\bClawed Gauntlet$/.test(weapon.name)) return false
-  if (/\bmelee\b/.test(usage) && (!entry || details?.ranged)) return false
-  if (/\branged\b/.test(usage) && !details?.ranged) return false
-  if (/\bthrown\b/.test(usage) && !traits.some((trait) => /^thrown\b/.test(trait))
+  if (melee && (!entry || details?.ranged)) return false
+  if (ranged && !details?.ranged) return false
+  if (thrown && !traits.some((trait) => /^thrown\b/.test(trait))
     && !(entry && !details?.ranged && !details?.unarmed
       && weapon.runes.some(existing => runeBaseName(existing) === 'Throwing'))) return false
-  const damageTypes = [...usage.matchAll(/\b(bludgeoning|piercing|slashing)\b/g)].map((match) => match[1])
-  if (damageTypes.length && !damageTypes.some((type) =>
-    new RegExp(`\\b(?:${type}|${type[0]})\\b`, 'i').test(damage))) return false
-  if (/parry trait/.test(usage) && !traits.includes('parry')) return false
-  if (/monk trait/.test(usage) && !traits.includes('monk')) return false
-  if (/clan dagger/.test(usage) && entry?.name.toLowerCase() !== 'clan dagger') return false
-  if (/isn't (unholy|holy)/.test(usage)) {
-    const forbidden = /isn't (unholy|holy)/.exec(usage)![1]
+  if (damageTypes.length && !damageTypes.some(type => type.test(damage))) return false
+  if (parry && !traits.includes('parry')) return false
+  if (monk && !traits.includes('monk')) return false
+  if (clanDagger && entry?.name.toLowerCase() !== 'clan dagger') return false
+  if (forbidden) {
     if (traits.includes(forbidden) || weapon.runes.some((existing) => runeBaseName(existing).toLowerCase() === forbidden)) return false
   }
-  if (/without a disrupting rune/.test(usage) && weapon.runes.some((existing) => runeBaseName(existing) === 'Disrupting')) return false
+  if (withoutDisrupting && weapon.runes.some((existing) => runeBaseName(existing) === 'Disrupting')) return false
   if (weapon.runes.some((existing) => {
     const existingEntry = runeContent(entries, existing)
     return String(existingEntry?.data.usage).toLowerCase().replace(/\s+/g, ' ').includes(`without a ${name.toLowerCase()} rune`)
