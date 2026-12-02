@@ -27,6 +27,10 @@ export function equipmentBonusSkills(entry: ContentEntry) {
   if (cached?.description === entry.description && cached.indexed === entry.data.skill && cached.name === entry.name) return cached.skills
   const skills = new Set<string>()
   const bonuses = new Map<string, Set<number>>()
+  if (!/bonus/i.test(entry.description)) {
+    bonusSkillCache.set(entry, { description: entry.description, indexed: entry.data.skill, name: entry.name, skills, bonuses })
+    return skills
+  }
   for (const match of entry.description.matchAll(/(?:\+(\d+)\s+(?:item\s+)?bonus|\bitem bonus)\s+(?:to|on|when)\s+((?:(?!\band (?:a|an) \+\d+\s+(?:(?:item|circumstance|status)\s+)?bonus\b)[^.;\n]){0,180})/gi)) {
     const target = match[2].split(/\b(?:while|when|if|unless|against|and (?:a|an|you|it|your|use|gain|can|must|attempt|make)\b)/i, 1)[0]
     const matched = new Set<string>()
@@ -46,8 +50,8 @@ export function equipmentBonusSkills(entry: ContentEntry) {
       }
     }
   }
-  const heading = `\n\n${entry.name}\n\n`
-  const variantStart = entry.description.lastIndexOf(heading)
+  const heading = skills.size ? `\n\n${entry.name}\n\n` : ''
+  const variantStart = heading ? entry.description.lastIndexOf(heading) : -1
   if (variantStart >= 0) {
     const variant = entry.description.slice(variantStart + heading.length)
     const separator = variant.indexOf('\n\n---\n\n')

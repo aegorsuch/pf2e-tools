@@ -582,6 +582,7 @@ it('filters equipment by skill item bonuses without treating other bonuses as it
             && select.props['aria-label'] === 'Skill item bonus' && select.props.value !== 'Stealth')
             select.props.onChange?.({ target: { value: 'Stealth' } })
         })
+
       })
     })
     return tree
@@ -590,6 +591,17 @@ it('filters equipment by skill item bonuses without treating other bonuses as it
   expect(markup).toContain('Add Boots')
   expect(markup).toContain('(item 1) (+1)')
   expect(markup).not.toContain('Add Other Boots')
+})
+
+it('refreshes skill bonuses when an item description changes after a no-bonus lookup', () => {
+  const item: ContentEntry = { id: 'item', name: 'Boots', kind: 'item', systems: ['pf2e'], source: 'official',
+    level: 1, traits: [], description: 'Quiet footwear.', data: {}, effects: [], updatedAt: 0 }
+  expect([...equipmentGroups.equipmentBonusSkills(item)]).toEqual([])
+  item.description = 'Gain a +2 ITEM BONUS to Stealth checks.'
+  expect([...equipmentGroups.equipmentBonusSkills(item)]).toEqual(['Stealth'])
+  expect(equipmentGroups.equipmentSkillBonuses(item, 'Stealth')).toEqual([2])
+  item.description = 'Quiet footwear.'
+  expect(equipmentGroups.equipmentSkillBonuses(item, 'Stealth')).toEqual([])
 })
 
 it('shows skill bonuses for official equipment variants', () => {
