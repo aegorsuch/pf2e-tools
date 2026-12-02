@@ -5,7 +5,7 @@ import {
   activeFeatsNamed, alloyedAttackMaterial, animalStrengthSelection, animalStrengthSource, animalStrengthRuneSources, armorProficiencyRank, augmentationLimitUsed, augmentationExemption, augmentationLimit, baseItems, canInstallAugmentation, hasAnimalStrength, hasDailyAugmentationActivation, armorDisplayName, armorEntry, armorGauntlet, automaticHardlightGrade, automaticWeaponFundamentals, isSolarianCrystalWeapon, solarianCoreCrystals, blessedArmamentRune, blessedArmamentRuneOptions, isBlessedArmament, bulkLimits, canAttachWeapon, canBeLivingWeapon, canBeVerdantWeapon, canBeWeaponInnovation, combinationForms, combinationName, effectiveHandwraps, effectiveWeapon, equippedShield, hardpointWeaponEligible, totalHandCapacity, usesWeaponUpgrades, weaponCanUseTwoHands, weaponEquipped, weaponHeld, weaponHands, ownedShields, shieldChange, hasAutomaticWeaponFundamentals, haftStrikerSource, haftStrikerWeapons, handwrapRuneOptions, isBucklerShield, isGrantedDwarfClanWeapon, isWoodArmor, livingWeaponEnhancements, livingWeaponRunes, PLAYING_CARD_WEAPONS, proficiencyBonus, RANKS, SHIELD_RUNES, shieldAcBonus, shieldMaterial, shieldMaterialOptions, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldStats, type SectionProps,
 } from './builder'
 import { newId } from './db'
-import { hasPersonalUpgradeSlot, armorUpgradeEntries, armorUpgradeEntry, automaticArmorUpgradeUsesSlot, automaticAxeRunes, automaticAxeScaling, blessedShieldBenefit, canEquipShield, canRaiseShield, championBlessings, clanPistolRunes, combinationWeaponRunes, compositeLongbowRunes, earthbreakerRunes, explosiveDogslicerRunes, energyShieldingVariantId, equippedHands, equippedOtherShield, forceFieldStats, hasDeityWeaponGrant, hasInvestedTrait, investedArmor, investedHandwraps, isEnergyShieldingUpgrade, isFavoredWeapon, isKlarShield, myrmidonPhaseShield, orcKnuckleDaggerRunes, scaleOfIgroonBoss, scaleOfIgroonWeaponRunes, shieldSpikesWoundingRunes, shieldAllowsAttachments, shieldAllowsUpgrades, shieldAttachmentOptions, shieldAttachmentSource, shieldBraceEligible, shieldEquipChange, weaponEntry } from './builder'
+import { hasPersonalUpgradeSlot, armorUpgradeEntries, armorUpgradeEntry, automaticArmorUpgradeUsesSlot, automaticAxeRunes, automaticAxeScaling, blessedShieldBenefit, canEquipShield, canRaiseShield, championBlessings, clanPistolRunes, combinationWeaponRunes, compositeLongbowRunes, earthbreakerRunes, explosiveDogslicerRunes, energyShieldingVariantId, equippedHands, equippedOtherShield, forceFieldStats, hasDeityWeaponGrant, hasInvestedTrait, investedArmor, investedHandwraps, isEnergyShieldingUpgrade, isFavoredWeapon, isKlarShield, myrmidonPhaseShield, orcKnuckleDaggerRunes, scaleOfIgroonBoss, scaleOfIgroonSpikes, scaleOfIgroonWeaponRunes, shieldSpikesWoundingRunes, shieldAllowsAttachments, shieldAllowsUpgrades, shieldAttachmentOptions, shieldAttachmentSource, shieldBraceEligible, shieldEquipChange, weaponEntry } from './builder'
 import { confirmRemoval } from './confirmRemoval'
 import { isAncestralEmbrace, isBastionNamedArmor, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isIncendiaryArmor, isLibraryRobes, isMountainArmor, isScaleOfIgroonShield, scaledNamedArmorDescription, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS } from './namedArmor'
 import { SourceNote } from './Info'
@@ -1545,7 +1545,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
       patch = { ...patch, runes: [...new Set([...patch.runes, ...hidden])] }
     }
     const shieldSource = weapon && shieldAttachmentSource(c, weapon)
-    if (weapon && patch.runes && scaleOfIgroonBoss(shieldSource, weapon)) {
+    if (weapon && patch.runes && (scaleOfIgroonBoss(shieldSource, weapon) || scaleOfIgroonSpikes(shieldSource, weapon))) {
       const active = effectiveWeapon(c, entries, weapon).runes
       const hidden = weapon.runes.filter(rune => !active.some(existing => runeBaseName(existing) === runeBaseName(rune))
         && !scaleOfIgroonWeaponRunes(c, shieldSource, weapon).some(grant => runeBaseName(grant) === runeBaseName(rune)))
@@ -1664,7 +1664,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           ? plainName.replace(/\bVesk\b\s*/i, '').replace(/^Claw$/i, 'Claws')
           : a.entry?.id.startsWith('pf2e:graft:') ? plainName.replace(/ \([^()]+\)$/, '') : plainName
         const shieldSource = shieldAttachmentSource(c, w)
-        const propertyRuneLimit = (potency: number, material?: OwnedWeapon['material']) => scaleOfIgroonBoss(shieldSource, w)
+        const propertyRuneLimit = (potency: number, material?: OwnedWeapon['material']) => scaleOfIgroonBoss(shieldSource, w) || scaleOfIgroonSpikes(shieldSource, w)
           ? 4 : maxPropertyRunes(potency, material, runeCapacity)
         const scaleRunes = scaleOfIgroonWeaponRunes(c, shieldSource, w).map(rune =>
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)

@@ -46,6 +46,22 @@ it('shows the free Pathfinder Agent dedication without a skill selector', () => 
     .not.toContain('Pathfinder Agent Dedication')
 })
 
+it('labels only the Orc-granted Tattooed Historian dedication with its ancestry', () => {
+  const previous = getSettings().orcTattooedHistorian
+  updateSettings({ orcTattooedHistorian: true })
+  onTestFinished(() => updateSettings({ orcTattooedHistorian: previous }))
+  const feat: ContentEntry = { id: 'historian', systems: ['pf2e'], kind: 'feat', source: 'official',
+    name: 'Tattooed Historian Dedication', level: 2, traits: ['Archetype', 'Dedication'],
+    description: '', data: { archetype: 'Tattooed Historian' }, effects: [], updatedAt: 0 }
+  const c: Character = { ...emptyRanger(), ancestry: 'Orc', level: 2,
+    feats: [{ name: feat.name, type: 'Archetype Feat', level: 2, slot: 'archetype:2:g87' }] }
+  const render = (character: Character) => renderToStaticMarkup(<FeatSlots c={character} entries={[feat]}
+    categories={['archetype']} save={() => {}} />)
+  expect(render(c)).toMatch(/Tattooed Historian Dedication <small>\(Orc\)<\/small>/)
+  const manual = { ...c, ancestry: 'Human', feats: [{ ...c.feats[0], slot: 'archetype:2:0' }] }
+  expect(render(manual)).not.toContain('<small>(Orc)</small>')
+})
+
 it('does not offer a saved level 6 Dervish Dance again in the Avenger picker', () => {
   const dervish = homebrewCharacterOptions([]).find(entry => entry.name === 'Dervish Dance (Avenger)')!
   const dedication: ContentEntry = { ...dervish, id: 'avenger-dedication', name: 'Avenger Dedication',

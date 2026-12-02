@@ -526,16 +526,26 @@ it('offers Mounted Parry as a Cavalier feat requiring its dedication', () => {
   expect(eligibleFeats([mountedParry, dedication], { ...c, feats: [] }, slot)).not.toContain(mountedParry)
 })
 
-it('offers Spirit of the Alpha to Druids without changing its Beastmaster version', () => {
+it('requires Spirit of the Beast for both versions of Spirit of the Alpha', () => {
   const entries = homebrewCharacterOptions([])
   const druidFeat = entries.find(entry => entry.id === 'homebrew:spirit-of-the-alpha-druid')!
   const beastmasterFeat = entries.find(entry => entry.id === 'homebrew:spirit-of-the-alpha')!
   const c: Character = { ...base, className: 'Druid', level: 20, feats: [] }
   const slot = { key: 'class:20:0', category: 'class' as const, level: 20 }
-  expect(eligibleFeats(entries, c, slot)).toContain(druidFeat)
+  expect(eligibleFeats(entries, c, slot, { includeUnmetPrerequisites: true })).not.toContain(druidFeat)
+  const spirit: ContentEntry = { ...druidFeat, id: 'spirit', name: 'Spirit of the Beast', level: 4, data: {} }
+  const trained = { ...c, feats: [{ name: spirit.name, type: 'Archetype Feat', level: 4, slot: 'archetype:4:0' }] }
+  expect(eligibleFeats([...entries, spirit], trained, slot)).toContain(druidFeat)
   expect(eligibleFeats(entries, { ...c, level: 19 }, { ...slot, level: 18 })).not.toContain(druidFeat)
   expect(eligibleFeats(entries, { ...c, className: 'Ranger' }, slot)).not.toContain(druidFeat)
-  expect(beastmasterFeat.data).toMatchObject({ archetype: 'Beastmaster', prerequisite: 'Beastmaster Dedication' })
+  expect(beastmasterFeat.data).toMatchObject({ archetype: 'Beastmaster', prerequisite: 'Beastmaster Dedication; Spirit of the Beast' })
+  const archetypeSlot = { key: 'archetype:20:0', category: 'archetype' as const, level: 20 }
+  expect(eligibleFeats(entries, c, archetypeSlot, { includeUnmetPrerequisites: true })).not.toContain(beastmasterFeat)
+  const dedication: ContentEntry = { ...spirit, id: 'dedication', name: 'Beastmaster Dedication', level: 2,
+    traits: ['Archetype', 'Dedication'], data: { archetype: 'Beastmaster' } }
+  const beastmaster = { ...trained, feats: [...trained.feats,
+    { name: dedication.name, type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' }] }
+  expect(eligibleFeats([...entries, spirit, dedication], beastmaster, archetypeSlot, { includeUnmetPrerequisites: true })).toContain(beastmasterFeat)
   expect(druidFeat.description).toBe(beastmasterFeat.description)
 })
 

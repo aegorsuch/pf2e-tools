@@ -17,7 +17,7 @@ import { INVENTOR_ARMOR_ID } from './grantedArmor'
 import { apexSkillBonus, deityLabel, geneticBackupBonus, pilotingEquipmentBonus, temporaryHpGrant, tenaciousStanceActive, warriorLegendWeakness, wornArmor } from './builder'
 import { confirmRemoval } from './confirmRemoval'
 import { getSettings } from './settings'
-import { backgroundLoreChoiceOptions, backgroundLoreSlots, backgroundSkillSlots, chosenLoreFeats, normalizeGrantedSkillSpending, skillRankAllocations, skillRankGrantSources, skillRankRequirements, skillTokenPurchase, skillTokenState } from './builder'
+import { backgroundLoreChoiceOptions, backgroundLoreSlots, backgroundSkillSlots, chosenLoreFeats, normalizeGrantedSkillSpending, physicalTrainingBonusSlots, skillRankAllocations, skillRankGrantSources, skillRankRequirements, skillTokenPurchaseFromState, skillTokenState } from './builder'
 import { SearchableSelect } from './SearchableSelect'
 import { characterHeritages, characterSize } from './heritages'
 import { selectedFeatEntry } from './featChoices'
@@ -408,8 +408,10 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     ...pathfinderAgentExpertSlots(c),
     ...augmentationSurgeonExpertSlots(c, entries),
   ].sort((a, b) => a.level - b.level) : []
-  const increaseSlots = editingSkills ? skillIncreaseLevels(c).map(level =>
-    ({ key: String(level), level, expertOnly: false, restricted: false })) : []
+  const increaseSlots = editingSkills ? [
+    ...skillIncreaseLevels(c).map(level => ({ key: String(level), level, expertOnly: false, restricted: false })),
+    ...physicalTrainingBonusSlots(c, entries).map(slot => ({ ...slot, expertOnly: false, restricted: true })),
+  ] : []
   const loreIncreaseSlots = editingSkills ? backgroundLoreIncreaseSlots(c, entries) : []
   const ingenuitySlots = editingSkills ? mechanicIngenuitySlots(c) : []
   const assignRank = (name: string, target: number) => {
@@ -426,7 +428,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
       next[expert.key] = name
       return next
     }
-    const slots: { key: string; level: number; expertOnly: boolean; restricted: boolean; skills?: string[] }[] = [...increaseSlots]
+    const slots: { key: string; level: number; expertOnly: boolean; restricted: boolean; skills?: string[]; rank?: number }[] = [...increaseSlots]
     slots.push(...expertSlots.map(slot => ({ ...slot, expertOnly: true, restricted: true })))
     slots.push(...loreIncreaseSlots.map(slot => ({ ...slot, expertOnly: false, restricted: true })))
     if (name === 'Computers' || name === 'Crafting')
@@ -435,15 +437,24 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     for (const slot of slots) {
       if (next[slot.key] || tokenState?.used.has(slot.key) || !canSpendAt(name, slot.level)
         || !!slot.skills && !slot.skills.includes(name)
-        || getSettings().skillTokenConversion && !slot.expertOnly && canIncreaseTo(slot.level, rank + 1)
+        || slot.rank !== undefined && rank !== slot.rank - 1
+        || getSettings().skillTokenConversion && !slot.expertOnly && slot.rank === undefined && canIncreaseTo(slot.level, rank + 1)
         || (slot.expertOnly ? rank !== 1 || !canUseExpertSlot(slot.level) : !canIncreaseTo(slot.level, rank))) continue
       next[slot.key] = name
       if (++rank >= target) return next
     }
+    if (rank === 2 && target === 3) {
+      const slot = increaseSlots.find(candidate => 'rank' in candidate && candidate.rank === 3
+        && !next[candidate.key] && !tokenState?.used.has(candidate.key) && canSpendAt(name, candidate.level))
+      if (slot) {
+        next[slot.key] = name
+        return next
+      }
+    }
     return undefined
   }
   const canReachRank = (name: string, target: number) => !!assignRank(name, target)
-    || !!tokenState && !!skillTokenPurchase(c, entries, name, target, false, tokenState, level => canSpendAt(name, level))
+    || !!tokenState && !!skillTokenPurchaseFromState(c, name, target, false, tokenState, level => canSpendAt(name, level))
   const canPickTraining = () => {
     if (!tokenState || !getSettings().skillTokenConversion) return remaining > 0
     const native = tokenState.split.filter(token => /^trained:\d+$/.test(token.key))
@@ -481,7 +492,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     if (r === 1 && currentRank === 0) {
       if (canPickTraining()) save({ skillPicks: [...picks, name] })
       else {
-        const purchases = tokenState && skillTokenPurchase(c, entries, name, 1, false, tokenState, level => canSpendAt(name, level))
+        const purchases = tokenState && skillTokenPurchaseFromState(c, name, 1, false, tokenState, level => canSpendAt(name, level))
         if (purchases) save({ skillTokenUpgrades: purchases })
       }
       return
@@ -500,7 +511,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
 
     const next = assignRank(name, target)
     if (!next) {
-      const purchases = tokenState && skillTokenPurchase(c, entries, name, target, false, tokenState, level => canSpendAt(name, level))
+      const purchases = tokenState && skillTokenPurchaseFromState(c, name, target, false, tokenState, level => canSpendAt(name, level))
       if (purchases) save({ skillTokenUpgrades: purchases })
       return
     }

@@ -2209,13 +2209,10 @@ const BEASTMASTER_MAGIC_SPELLS = new Set(['Beastmaster Trance', 'Spirit of the B
 function hasIndependentBeastmasterMagic(c: Character, entries: ContentEntry[], level: number) {
   const character = { ...c, level, feats: c.feats.filter(feat => featTakenLevel(feat) <= level
     && !(BEASTMASTER_MAGIC_FEATS.has(feat.name) && (feat.name !== 'Persistent Magic Hide' || feat.slot?.startsWith('archetype:')))
-    && !(hasWardenChoice(feat) && feat.slot?.startsWith('archetype:')
-      && feat.choice && BEASTMASTER_MAGIC_SPELLS.has(feat.choice))),
+    && !(hasWardenChoice(feat) && (feat.slot?.startsWith('archetype:') || /archetype|dedication/i.test(feat.type)))),
     spells: c.spells?.filter(spell => !BEASTMASTER_MAGIC_SPELLS.has(spell.name)) }
   return !!classSpellcasting(character, entries)?.traditions.length
     || focusSpells(character, entries).points > 0
-    || grantedFeatSpells(character, entries).some(grant => grant.rule.kind === 'innate')
-    || !!character.spells?.length
 }
 
 export function eligibleFeats(entries: ContentEntry[], c: Character, slot: PlannedSlot,
@@ -2341,7 +2338,10 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
         && !hasIndependentMagic() && !c.feats.some(feat => feat.slot === slot.key && feat.name === e.name))
       && !(getSettings().beastmasterMagicRequiresSpellcasting && slot.category === 'archetype'
         && archetypesOf(e).includes('Beastmaster') && hasWardenChoice(e)
-        && !hasIndependentMagic() && !featChoiceOptions(e.name, c, entries, slot.key, undefined, 'archetype')?.length
+        && !hasIndependentMagic()
+        && !c.feats.some(feat => feat.slot === slot.key && feat.name === e.name))
+      && !(e.name === 'Spirit of the Alpha'
+        && !c.feats.some(feat => feat.name === 'Spirit of the Beast' && feat.slot !== slot.key)
         && !c.feats.some(feat => feat.slot === slot.key && feat.name === e.name))
       && !(getSettings().disableBeastmasterWardenSpells && slot.category === 'archetype'
         && archetypesOf(e).includes('Beastmaster') && hasWardenChoice(e)
@@ -3349,8 +3349,8 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
     const level = Number(slotKey.split(':')[1]) || c.level
     const restricted = beastmaster && getSettings().beastmasterMagicRequiresSpellcasting
       && !hasIndependentBeastmasterMagic(c, entries, level)
-    return wardenSpellOptions({ name }, entries, beastmaster).map((spell) => spell.name)
-      .filter((choice) => !selected.has(choice) && (!restricted || !BEASTMASTER_MAGIC_SPELLS.has(choice)))
+    return restricted ? [] : wardenSpellOptions({ name }, entries, beastmaster).map((spell) => spell.name)
+      .filter((choice) => !selected.has(choice))
   }
   if (['First World Magic', 'Ancestral Magic', 'Ancestral Cantrip', 'Divine Warrior', 'Primal Warrior'].includes(name)) return undefined
   if (name === 'Bone Magic') return boneMagicChoiceOptions(c, entries, { name, type: '', level: 1 })
@@ -6313,7 +6313,7 @@ export function skillRankGrantSources(c: Character, entries: ContentEntry[]) {
     if (featTakenLevel(feat) > c.level) continue
     const source = selectedFeatEntry(c, entries, feat.name, feat.sourceId)
     if (!rankDependentFeats.has(feat.name) && !EXPERT_GRANT_FEATS[feat.name]
-      && !ancestrySkillGrant(c, entries, feat.name) && !/skill training|ancestral skills|additional lore|technomagical scrapper|space pirate dedication|augmentation surgeon|starfinder field agent dedication/i.test(feat.name)
+      && !ancestrySkillGrant(c, entries, feat.name) && !/skill training|physical training|ancestral skills|additional lore|technomagical scrapper|space pirate dedication|augmentation surgeon|starfinder field agent dedication/i.test(feat.name)
       && !/\b(?:trained|expert|master|legendary|proficiency)\b/i.test(source?.description ?? '')) continue
     const feats = c.feats.filter((_, i) => i !== index)
     const without = ranksAt({ ...c, feats }, entries)
@@ -6943,6 +6943,18 @@ export const EXPERT_GRANT_FEATS: Record<string, { skill: string }> = {
   'Hellknight Signifer Preferment': { skill: 'Intimidation' },
 }
 
+export function physicalTrainingBonusSlots(c: Character, entries: ContentEntry[], history = c) {
+  const feat = c.systems.includes('pf2e') ? activeFeatsNamed(c, 'Physical Training')
+    .sort((a, b) => featTakenLevel(a) - featTakenLevel(b))[0] : undefined
+  if (!feat) return []
+  const level = featTakenLevel(feat)
+  const prior = ranksAt({ ...c, level, feats: c.feats.filter(candidate => candidate.name !== 'Physical Training'),
+    skillTokenUpgrades: history.skillTokenUpgrades?.filter(purchase => purchase.level <= level
+      && !purchase.payment.some(key => key.startsWith('physical-training:'))) }, entries, level + 1)
+  return ['Acrobatics', 'Athletics'].filter(skill => (prior[skill] ?? 0) >= 3)
+    .map(skill => ({ key: `physical-training:${level}:${skill}`, level, rank: 3 }))
+}
+
 export function ranksAt(c: Character, entries: ContentEntry[], beforeLevel = 99, withOverrides = true) {
   const settings = getSettings()
   let cache = rankCaches.get(entries)
@@ -7001,6 +7013,10 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
     const level = Math.min(...activeFeatsNamed(c, name).map(featTakenLevel).filter(level => level < beforeLevel))
     return Number.isFinite(level) ? [{ skill: training.skill, level }] : []
   })
+  const physicalLevel = c.systems.includes('pf2e')
+    ? Math.min(...activeFeatsNamed(c, 'Physical Training').map(featTakenLevel).filter(level => level < beforeLevel))
+    : Infinity
+  const physicalSlots = physicalTrainingBonusSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries)
   const fieldAgentGrants = c.systems.includes('sf2e')
     ? activeFeatsNamed(c, 'Starfinder Field Agent Dedication').flatMap(feat => {
       const level = featTakenLevel(feat)
@@ -7047,12 +7063,15 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
   // Feat-granted ranks must precede skill increases spent at later levels.
   const levels = [...new Set([...increases, ...(scrapperLevel === undefined ? [] : [scrapperLevel]),
     ...initiateGrants.map(grant => grant.level), ...fieldAgentGrants.map(grant => grant.level),
+    ...(Number.isFinite(physicalLevel) ? [physicalLevel] : []), ...physicalSlots.map(slot => slot.level),
     ...pathfinderAgentGrants.map(grant => grant.level),
     ...augmentationSurgeonGrants.map(grant => grant.level),
     ...(pirateLevel === undefined ? [] : [pirateLevel]), ...(ancestralLevel === undefined ? [] : [ancestralLevel]),
     ...(longevityLevel === undefined ? [] : [longevityLevel]), ...educationSlots.map(slot => slot.level),
     ...ingenuitySlots.map(slot => slot.level), ...signiferSlots.map(slot => slot.level), ...pathfinderSlots.map(slot => slot.level), ...surgeonSlots.map(slot => slot.level),
-    ...backgroundSlots.map(slot => slot.level), ...(skilledHumanLevel === undefined ? [] : [skilledHumanLevel])])].sort((a, b) => a - b)
+    ...backgroundSlots.map(slot => slot.level), ...(skilledHumanLevel === undefined ? [] : [skilledHumanLevel]),
+    ...(physicalSlots.length ? [Math.min(c.level, beforeLevel - 1)] : [])])].sort((a, b) => a - b)
+  const spentPhysicalSlots = new Set<string>()
   for (const l of levels) {
     if (l === skilledHumanLevel) {
       const skill = c.skillIncreases?.['skilled-human:5']
@@ -7095,6 +7114,15 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
           && canIncreaseTo(l, ranks[skill])) ranks[skill]++
       }
     }
+    for (const slot of physicalSlots.filter(slot => slot.level <= l && !spentPhysicalSlots.has(slot.key))) {
+      const skill = c.skillIncreases?.[slot.key]
+      if (skill && ranks[skill] === 2) {
+        ranks[skill] = 3
+        spentPhysicalSlots.add(slot.key)
+      }
+    }
+    if (l === physicalLevel) for (const skill of ['Acrobatics', 'Athletics'])
+      ranks[skill] = Math.max(ranks[skill] ?? 0, 3)
     if (l === scrapperLevel) for (const [name, rank] of Object.entries(scrapperGrants)) ranks[name] = Math.max(ranks[name] ?? 0, rank)
     if (l === pirateLevel) {
       ranks.Piloting = Math.max(ranks.Piloting ?? 0, pirateRank)
@@ -7120,6 +7148,8 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
     }
   }
   for (const grant of initiateGrants) ranks[grant.skill] = Math.max(ranks[grant.skill] ?? 0, 2)
+  if (Number.isFinite(physicalLevel)) for (const skill of ['Acrobatics', 'Athletics'])
+    ranks[skill] = Math.max(ranks[skill] ?? 0, 3)
   for (const grant of fieldAgentGrants) ranks[grant.skill] = Math.max(ranks[grant.skill] ?? 0, grant.rank)
   for (const grant of pathfinderAgentGrants) ranks[grant.skill] = Math.max(ranks[grant.skill] ?? 0, grant.rank)
   for (const grant of augmentationSurgeonGrants) ranks[grant.skill] = Math.max(ranks[grant.skill] ?? 0, grant.rank)
@@ -10957,8 +10987,14 @@ export function scaleOfIgroonBoss(shield?: OwnedShield, weapon?: OwnedWeapon) {
     && /^shield boss$/i.test(weapon?.name ?? '')
 }
 
+export function scaleOfIgroonSpikes(shield?: OwnedShield, weapon?: OwnedWeapon) {
+  return getSettings().scaleIgroonSpikes && !!shield && isScaleOfIgroonShield(shield.name)
+    && /^shield spikes$/i.test(weapon?.name ?? '')
+}
+
 export function scaleOfIgroonWeaponRunes(c: Character, shield?: OwnedShield, weapon?: OwnedWeapon) {
   if (!shield || !isScaleOfIgroonShield(shield.name) || !weapon || weapon.name === SHIELD_BASH.name) return []
+  if (scaleOfIgroonSpikes(shield, weapon)) return ['Bloodthirsty', 'Grievous', 'Shoving', 'Wounding']
   if (scaleOfIgroonName(shield.name) === SCALE_OF_IGROON_KLAR) return [
     ...(c.level >= 5 ? ['Cunning'] : []),
     ...(c.level >= 7 ? ['Wounding'] : []),
@@ -11131,7 +11167,8 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
     const automatic = automaticWeaponFundamentals(c.level)
     const granted = [...scaleOfIgroonWeaponRunes(c, shield, weapon), ...shieldSpikesWoundingRunes(c, weapon, shield)]
     const savedRunes = weapon.runes.filter(rune => !granted.some(grant => runeBaseName(grant) === runeBaseName(rune)))
-    const runes = [...(scaleOfIgroonBoss(shield, weapon) ? savedRunes.slice(0, Math.max(0, 4 - granted.length)) : savedRunes),
+    const runes = [...(scaleOfIgroonBoss(shield, weapon) || scaleOfIgroonSpikes(shield, weapon)
+      ? savedRunes.slice(0, Math.max(0, 4 - granted.length)) : savedRunes),
       ...granted.map(rune => rune === 'Impactful' && weapon.runes.some(saved => runeName(saved) === 'Impactful (Greater)')
         ? 'Impactful (Greater)' : rune)]
     return withBlessedArmament(c, entries, { ...weapon, material,
@@ -12445,7 +12482,7 @@ function trainedSkillFeatBonus(c: Character, entries: ContentEntry[]) {
   }, 0)
 }
 
-function baseSkillRankBudget(c: Character, entries: ContentEntry[]) {
+function baseSkillRankBudget(c: Character, entries: ContentEntry[], history = c) {
   c = normalizePathfinderAgentSkills(normalizeLongevitySkills(c), entries)
   let effectivePicks = [...(c.skillPicks ?? [])]
   let currentRanks = effectivePicks.length ? ranksAt({ ...c, skillPicks: effectivePicks }, entries, 99, false) : {}
@@ -12458,7 +12495,7 @@ function baseSkillRankBudget(c: Character, entries: ContentEntry[]) {
     }
   }
   const remaining = { trained: Math.max(0, additionalSkillCount(c, entries) - effectivePicks.length), expert: 0, master: 0, legendary: 0 }
-  for (const token of skillIncreaseTokens(c, entries)) {
+  for (const token of skillIncreaseTokens(c, entries, history)) {
     const skill = c.skillIncreases?.[token.key]
     if (!skill || token.skills && !token.skills.includes(skill)) remaining[(['trained', 'expert', 'master', 'legendary'] as const)[token.rank - 1]]++
   }
@@ -12473,8 +12510,9 @@ interface SkillToken {
   skills?: string[]
 }
 
-function skillIncreaseTokens(c: Character, entries: ContentEntry[]): SkillToken[] {
+function skillIncreaseTokens(c: Character, entries: ContentEntry[], history = c): SkillToken[] {
   return [
+    ...physicalTrainingBonusSlots(c, entries, history),
     ...(isSkilledHuman(c) && c.level >= 5 ? [{ key: 'skilled-human:5', rank: 2, level: 5 }] : []),
     ...(longevityExpertLevel(c) !== undefined ? [{ key: LONGEVITY_EXPERT_SLOT, rank: 2, level: longevityExpertLevel(c)! }] : []),
     ...officerEducationSlots(c).map(slot => ({ key: slot.key, rank: 2, level: slot.level })),
@@ -12487,10 +12525,10 @@ function skillIncreaseTokens(c: Character, entries: ContentEntry[]): SkillToken[
   ]
 }
 
-function unusedSkillTokens(c: Character, entries: ContentEntry[]) {
-  const tokens: SkillToken[] = Array.from({ length: baseSkillRankBudget(c, entries).trained },
+function unusedSkillTokens(c: Character, entries: ContentEntry[], history = c) {
+  const tokens: SkillToken[] = Array.from({ length: baseSkillRankBudget(c, entries, history).trained },
     (_, index) => ({ key: `trained:${index}`, rank: 1, level: 1 }))
-  tokens.push(...skillIncreaseTokens(c, entries).filter(token => !c.skillIncreases?.[token.key]
+  tokens.push(...skillIncreaseTokens(c, entries, history).filter(token => !c.skillIncreases?.[token.key]
     || token.skills && !token.skills.includes(c.skillIncreases[token.key])))
   return tokens
 }
@@ -12550,6 +12588,12 @@ export function normalizeGrantedSkillSpending(c: Character, entries: ContentEntr
   })
   const spendingState = (character: Character) => character.skillTokenUpgrades?.length
     ? calculateSkillTokenState(character, entries) : { ranks: ranksAt(character, entries), active: [] }
+  const physicalFeat = c.systems.includes('pf2e') ? activeFeatsNamed(c, 'Physical Training')
+    .sort((a, b) => featTakenLevel(a) - featTakenLevel(b))[0] : undefined
+  const priorPhysicalRanks = (character: Character) => {
+    const level = featTakenLevel(physicalFeat!)
+    return ranksAt({ ...character, level, feats: character.feats.filter(feat => feat.name !== 'Physical Training') }, entries, level + 1)
+  }
   let next = c
   let state = spendingState(c)
   const accept = (candidate: Character, removed?: SkillTokenUpgrade) => {
@@ -12558,6 +12602,11 @@ export function normalizeGrantedSkillSpending(c: Character, entries: ContentEntr
     const after = spendingState(candidate)
     if (Object.entries(state.ranks).some(([skill, rank]) => (after.ranks[skill] ?? 0) < rank)
       || state.active.some(item => item.purchase !== removed && !after.active.some(other => other.purchase === item.purchase))) return
+    if (physicalFeat) {
+      const before = priorPhysicalRanks(next)
+      const afterPhysical = priorPhysicalRanks(candidate)
+      if (['Acrobatics', 'Athletics'].some(skill => (afterPhysical[skill] ?? 0) < (before[skill] ?? 0))) return
+    }
     for (const requirement of historical) {
       const before = spendingState({ ...next, level: requirement.level }).ranks[requirement.skill] ?? 0
       if (before >= requirement.rank
@@ -12588,7 +12637,7 @@ export function skillTokenState(c: Character, entries: ContentEntry[]) {
 function calculateSkillTokenState(c: Character, entries: ContentEntry[]) {
   const raw = { ...c, skillTokenUpgrades: undefined }
   const ranks = ranksAt(raw, entries)
-  const available = unusedSkillTokens(raw, entries)
+  const available = unusedSkillTokens(raw, entries, c)
   const active: { purchase: SkillTokenUpgrade; index: number }[] = []
   const inactive: { purchase: SkillTokenUpgrade; index: number; reason: string }[] = []
   const used = new Set<string>()
@@ -12611,7 +12660,7 @@ function calculateSkillTokenState(c: Character, entries: ContentEntry[]) {
         ...active.filter(item => item.purchase.skill === purchase.skill).map(item => item.purchase.rank))
       if (prior < purchase.rank - 1) reason = `Requires ${RANKS[purchase.rank - 1]} ${purchase.skill} first.`
     }
-    const sources = !reason ? splitSkillTokens(unusedSkillTokens(atLevel, entries), [...spent, ...purchase.payment]).filter(token =>
+    const sources = !reason ? splitSkillTokens(unusedSkillTokens(atLevel, entries, c), [...spent, ...purchase.payment]).filter(token =>
       ![...spent].some(key => token.key === key || token.key.startsWith(`${key}~`))
       && (!token.skills || token.skills.includes(purchase.skill))) : []
     const payment = !reason && new Set(purchase.payment).size === purchase.payment.length
@@ -12632,6 +12681,11 @@ function calculateSkillTokenState(c: Character, entries: ContentEntry[]) {
 export function skillTokenPurchase(c: Character, entries: ContentEntry[], skill: string, target: number,
   convertOnly = false, state = skillTokenState(c, entries), canSpendAt?: (level: number) => boolean) {
   c = normalizeGrantedSkillSpending(c, entries)
+  return skillTokenPurchaseFromState(c, skill, target, convertOnly, state, canSpendAt)
+}
+
+export function skillTokenPurchaseFromState(c: Character, skill: string, target: number,
+  convertOnly: boolean, state: ReturnType<typeof skillTokenState>, canSpendAt?: (level: number) => boolean) {
   if (!getSettings().skillTokenConversion || !Number.isInteger(target)
     || target < 1 || target > (c.level >= 15 ? 4 : c.level >= 7 ? 3 : c.level >= 3 ? 2 : 1)) return undefined
   const current = state.ranks[skill] ?? 0
@@ -12653,7 +12707,7 @@ export function skillTokenPurchase(c: Character, entries: ContentEntry[], skill:
 }
 
 export function skillTokenPayment(payment: string[], c: Character, entries: ContentEntry[]) {
-  const sources = splitSkillTokens(unusedSkillTokens({ ...c, skillTokenUpgrades: undefined }, entries), payment)
+  const sources = splitSkillTokens(unusedSkillTokens({ ...c, skillTokenUpgrades: undefined }, entries, c), payment)
   return [1, 2, 3, 4].flatMap(rank => {
     const count = payment.filter(key => sources.some(token => token.key === key && token.rank === rank)).length
     return count ? [`${count} ${RANKS[rank]}`] : []
@@ -12663,11 +12717,11 @@ export function skillTokenPayment(payment: string[], c: Character, entries: Cont
 export function skillRankBudget(c: Character, entries: ContentEntry[]) {
   c = normalizeGrantedSkillSpending(c, entries)
   const raw = { ...c, skillTokenUpgrades: undefined }
-  const remaining = baseSkillRankBudget(raw, entries)
+  const remaining = baseSkillRankBudget(raw, entries, c)
   if (!getSettings().skillTokenConversion || !c.skillTokenUpgrades?.length) return remaining
   const state = skillTokenState(c, entries)
   const keys = ['trained', 'expert', 'master', 'legendary'] as const
-  for (const token of unusedSkillTokens(raw, entries)) remaining[keys[token.rank - 1]]--
+  for (const token of unusedSkillTokens(raw, entries, c)) remaining[keys[token.rank - 1]]--
   for (const token of state.available) remaining[keys[token.rank - 1]]++
   return remaining
 }
@@ -12693,7 +12747,7 @@ export function skillRankAllocations(c: Character, entries: ContentEntry[]) {
   }
   for (const token of skillIncreaseTokens(c, entries)) total[keys[token.rank - 1]]++
   if (getSettings().skillTokenConversion && c.skillTokenUpgrades?.length) {
-    for (const token of unusedSkillTokens({ ...c, skillTokenUpgrades: undefined }, entries)) total[keys[token.rank - 1]]--
+    for (const token of unusedSkillTokens({ ...c, skillTokenUpgrades: undefined }, entries, c)) total[keys[token.rank - 1]]--
     for (const token of skillTokenState(c, entries).split) total[keys[token.rank - 1]]++
   }
   for (const training of temporarySkillTrainings(c, entries)) {

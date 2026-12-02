@@ -1063,6 +1063,37 @@ it('converts training recursively at 2:1, persists purchases and refunds them wi
   } finally { vi.unstubAllGlobals() }
 })
 
+it.each([false, true])('spends a Physical Training replacement token from Skills (conversion: %s)', enabled => {
+  const previous = getSettings().skillTokenConversion
+  updateSettings({ skillTokenConversion: enabled })
+  onTestFinished(() => updateSettings({ skillTokenConversion: previous }))
+  let c: Character = { ...base, level: 8, skillPicks: ['Athletics', 'Acrobatics', 'Stealth'],
+    rankOverrides: { Acrobatics: 2 },
+    skillIncreases: { 3: 'Stealth', 5: 'Athletics', 7: 'Athletics' },
+    feats: [{ name: 'Physical Training', type: 'Archetype Feat', level: 8, slot: 'class:8:0' }] }
+  const tree = () => SkillsSection({ c, entries: [ranger], save: patch => { c = { ...c, ...patch } } })
+  const button = findButtons(tree()).get('Stealth Master')!
+  expect(button.disabled).toBeFalsy()
+  ;(button.onClick as () => void)()
+  expect(c.skillIncreases?.['physical-training:8:Athletics']).toBe('Stealth')
+  expect(ranksAt(c, [ranger]).Stealth).toBe(3)
+})
+
+it('spends a Physical Training token on a skill that became expert after the feat', () => {
+  const previous = getSettings().skillTokenConversion
+  updateSettings({ skillTokenConversion: false })
+  onTestFinished(() => updateSettings({ skillTokenConversion: previous }))
+  let c: Character = { ...base, level: 10, skillPicks: ['Athletics', 'Acrobatics', 'Stealth', 'Diplomacy'],
+    rankOverrides: { Acrobatics: 2 },
+    skillIncreases: { 3: 'Athletics', 5: 'Diplomacy', 7: 'Athletics', 9: 'Stealth' },
+    feats: [{ name: 'Physical Training', type: 'Archetype Feat', level: 8, slot: 'class:8:0' }] }
+  const tree = () => SkillsSection({ c, entries: [ranger], save: patch => { c = { ...c, ...patch } } })
+  const button = findButtons(tree()).get('Stealth Master')!
+  expect(button.disabled).toBeFalsy()
+  ;(button.onClick as () => void)()
+  expect(ranksAt(c, [ranger]).Stealth).toBe(3)
+})
+
 it('returns usable change when a Legendary token buys Expert and preserves independent refunds', () => {
   const previous = getSettings().skillTokenConversion
   updateSettings({ skillTokenConversion: true })

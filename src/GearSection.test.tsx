@@ -2542,7 +2542,7 @@ it('automates shield weapon enhancements without helper text and preserves edita
 it('grants Shield Spikes Wounding while preserving saved runes and respecting Bloodrager and shield grants', () => {
   const previous = getSettings()
   onTestFinished(() => updateSettings(previous))
-  updateSettings({ shieldSpikesWounding: true })
+  updateSettings({ shieldSpikesWounding: true, scaleIgroonSpikes: false })
   const spikes: ContentEntry = { ...weapon, id: 'spikes', name: 'Shield Spikes', traits: ['Attached'],
     data: { hands: 1, damage: '1d6 piercing', weapon_group: 'Shield' } }
   const wounding: ContentEntry = { ...shifting, id: 'wounding', name: 'Wounding', level: 7 }
@@ -2585,6 +2585,31 @@ it('grants Shield Spikes Wounding while preserving saved runes and respecting Bl
     shield: { ...c.shield!, attachedWeapon: { ...c.shield!.attachedWeapon!, runes: [] } } }
   updateSettings({ shieldSpikesWounding: false })
   expect(effective().runes).not.toContain('Wounding')
+})
+
+it.each(['Scale of Igroon', 'Scale of Igroon (Fortress Shield)'])('grants four specific runes to %s shield spikes', shieldName => {
+  const previous = getSettings().scaleIgroonSpikes
+  updateSettings({ scaleIgroonSpikes: true })
+  onTestFinished(() => updateSettings({ scaleIgroonSpikes: previous }))
+  const spikes: ContentEntry = { ...weapon, name: 'Shield Spikes', traits: ['Attached'],
+    data: { hands: 1, damage: '1d6 piercing', weapon_group: 'Shield' } }
+  const entries = [spikes]
+  let c: Character = { ...character([]), level: 8, weapons: [],
+    shield: { id: 'scale', name: shieldName, hardness: 20, hp: 160, damage: 0, raised: false,
+      attachedWeapon: { id: 'spikes', name: spikes.name, potency: 0, striking: 0, runes: ['Frost'] } } }
+  const attached = () => ownedWeapons(c, entries).find(item => item.id === 'spikes')!
+  const effective = () => effectiveWeapon(c, entries, attached())
+  expect(effective().runes).toEqual(['Bloodthirsty', 'Grievous', 'Shoving', 'Wounding'])
+  for (const displayOnly of [false, true]) {
+    const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} displayOnly={displayOnly} />)
+    for (const rune of ['Bloodthirsty', 'Grievous', 'Shoving', 'Wounding']) expect(markup).toContain(`>${rune}</button>`)
+  }
+  expect(c.shield?.attachedWeapon?.runes).toEqual(['Frost'])
+  c = { ...c, className: 'Barbarian', subclass: 'Bloodrager', level: 20 }
+  expect(effective().runes).toEqual(['Bloodthirsty', 'Grievous', 'Shoving', 'Wounding'])
+  updateSettings({ scaleIgroonSpikes: false })
+  expect(effective().runes).toContain('Frost')
+  expect(effective().runes).not.toContain('Bloodthirsty')
 })
 
 it.each(['Scale of Igroon', 'Scale of Igroon (Fortress Shield)'])('grants scaling runes to %s attachments without changing saved runes', shieldName => {

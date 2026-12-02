@@ -275,6 +275,52 @@ it('preserves converted Medicine spending that qualifies for the Surgeon replace
   expect(builder.skillTokenState(c, []).active).toHaveLength(1)
 })
 
+it('grants Physical Training at its selected level and replaces only previously mastered skills', () => {
+  const previous = getSettings().skillTokenConversion
+  updateSettings({ skillTokenConversion: false })
+  onTestFinished(() => updateSettings({ skillTokenConversion: previous }))
+  const feat = { name: 'Physical Training', type: 'Archetype Feat', level: 8, slot: 'class:8:0' }
+  const prior: Character = { ...base, level: 10, className: undefined, background: undefined, feats: [],
+    skillPicks: ['Athletics', 'Acrobatics', 'Stealth'],
+    rankOverrides: { Acrobatics: 2 },
+    skillIncreases: { 3: 'Stealth', 5: 'Athletics', 7: 'Athletics' } }
+  const c = { ...prior, feats: [feat] }
+  expect(ranksAt(c, [], 8)).toMatchObject({ Athletics: 3, Acrobatics: 2 })
+  expect(ranksAt(c, [])).toMatchObject({ Athletics: 3, Acrobatics: 3 })
+  expect(builder.physicalTrainingBonusSlots(c, [])).toEqual([{ key: 'physical-training:8:Athletics', level: 8, rank: 3 }])
+  expect(skillRankBudget(c, []).master).toBe(skillRankBudget(prior, []).master + 1)
+  expect(normalizeGrantedSkillSpending(c, []).skillIncreases).toEqual(prior.skillIncreases)
+  const spent = { ...c, skillIncreases: { ...c.skillIncreases, 'physical-training:8:Athletics': 'Stealth' } }
+  expect(ranksAt(spent, []).Stealth).toBe(3)
+  expect(builder.physicalTrainingBonusSlots({ ...c, level: 7 }, [])).toEqual([])
+  expect(builder.physicalTrainingBonusSlots({ ...c, systems: ['sf2e'] }, [])).toEqual([])
+  expect(skillRankGrantSources(c, []).Acrobatics).toContain('Physical Training')
+  expect(ranksAt({ ...c, level: 15, skillIncreases: { ...c.skillIncreases, 15: 'Athletics' } }, []).Athletics).toBe(4)
+
+  const both = { ...c, rankOverrides: { Athletics: 3, Acrobatics: 3 } }
+  expect(builder.physicalTrainingBonusSlots(both, [])).toHaveLength(2)
+  expect(builder.physicalTrainingBonusSlots({ ...both, feats: [] }, [])).toEqual([])
+  expect(builder.physicalTrainingBonusSlots({ ...both, feats: [{ ...feat, slot: 'class:12:0' }] }, []))
+    .toEqual([])
+})
+
+it('keeps converted mastery needed for Physical Training replacement tokens', () => {
+  const previous = getSettings().skillTokenConversion
+  updateSettings({ skillTokenConversion: true })
+  onTestFinished(() => updateSettings({ skillTokenConversion: previous }))
+  const early: Character = { ...base, level: 7, className: undefined, background: undefined, feats: [],
+    skillPicks: ['Athletics', 'Acrobatics'], rankOverrides: { Athletics: 2, Acrobatics: 2 } }
+  const purchases = builder.skillTokenPurchase(early, [], 'Athletics', 3)
+  expect(purchases).toBeDefined()
+  const c: Character = { ...early, level: 8, skillTokenUpgrades: purchases,
+    feats: [{ name: 'Physical Training', type: 'Archetype Feat', level: 8, slot: 'class:8:0' }] }
+  expect(builder.physicalTrainingBonusSlots(c, [])).toHaveLength(1)
+  expect(normalizeGrantedSkillSpending(c, []).skillTokenUpgrades).toEqual(purchases)
+  expect(builder.skillTokenState(c, []).active).toHaveLength(1)
+  expect(builder.skillTokenState(c, []).available).toContainEqual(
+    expect.objectContaining({ key: 'physical-training:8:Athletics', rank: 3 }))
+})
+
 const entry = (kind: ContentEntry['kind'], name: string, data: ContentEntry['data'] = {}, level = 1, traits: string[] = []): ContentEntry => ({
   id: `${kind}:${name}`, systems: ['pf2e'], kind, source: 'official', name, level, traits, description: '', data, effects: [], updatedAt: 1,
 })

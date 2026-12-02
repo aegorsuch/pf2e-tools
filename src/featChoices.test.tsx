@@ -164,12 +164,22 @@ it('requires independent magic for Beastmaster companion spells without discardi
     expect(featChoiceOptions(initiate.name, caster, catalog, slot.key)).toEqual(['Heal Companion', 'Magic Hide'])
     expect(eligibleFeats(catalog, caster, slot, { includeUnmetPrerequisites: true })).toContain(magic[0])
     const innate = { ...commander, spells: [{ name: 'Light', rank: 0, cantrip: true }] }
-    expect(featChoiceOptions(initiate.name, innate, catalog, slot.key)).toEqual(['Heal Companion', 'Magic Hide'])
+    expect(featChoiceOptions(initiate.name, innate, catalog, slot.key)).toEqual([])
+    expect(eligibleFeats(catalog, innate, slot, { includeUnmetPrerequisites: true })).not.toContain(magic[0])
+    const focus: ContentEntry = { ...dedication, id: 'independent-focus', name: 'Independent Focus',
+      data: { grants_focus_spells: 'Other Focus' } }
+    const focused = { ...commander, feats: [...commander.feats,
+      { name: focus.name, type: 'Class Feat', level: 2, slot: 'class:2:0' }] }
+    expect(eligibleFeats([...catalog, focus], focused, slot, { includeUnmetPrerequisites: true })).toContain(magic[0])
     const ranger = { ...commander, className: 'Ranger', feats: [...commander.feats,
       { name: 'Initiate Warden', choice: 'Heal Companion', type: 'Class Feat', level: 2, slot: 'class:2:0' }] }
     expect(featChoiceOptions(initiate.name, ranger, catalog, slot.key)).toContain('Magic Hide')
     updateSettings({ disableBeastmasterWardenSpells: false })
-    expect(featChoiceOptions(initiate.name, commander, catalog, slot.key)).toEqual(['Gravity Weapon'])
+    expect(featChoiceOptions(initiate.name, commander, catalog, slot.key)).toEqual([])
+    expect(eligibleFeats(catalog, commander, slot, { includeUnmetPrerequisites: true })).not.toContain(initiate)
+    const savedWarden = { ...commander, feats: [...commander.feats,
+      { name: 'Initiate Warden', choice: 'Gravity Weapon', type: 'Archetype Feat', level: 4, slot: 'archetype:4:0' }] }
+    expect(eligibleFeats(catalog, savedWarden, slot, { includeUnmetPrerequisites: true })).not.toContain(magic[0])
     updateSettings({ beastmasterMagicRequiresSpellcasting: false })
     expect(featChoiceOptions(initiate.name, commander, catalog, slot.key)).toEqual(['Gravity Weapon', 'Heal Companion', 'Magic Hide'])
     expect(eligibleFeats(catalog, commander, slot, { includeUnmetPrerequisites: true })).toContain(magic[0])

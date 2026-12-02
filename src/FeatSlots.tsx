@@ -1090,7 +1090,8 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
               {houseDedication ? (
                 <SelectedFeatDescription character={c} name={houseDedication.name} entry={currentEntry} entries={entries} className="feat-name"
                   slot={s} checkEntry={prerequisites ? undefined : currentEntry} checks={checks} deferCheck={deferSelectedChecks}
-                  grantSource={'className' in houseDedication ? houseDedication.className : undefined}
+                  grantSource={'className' in houseDedication ? houseDedication.className
+                    : houseDedication.setting === 'orcTattooedHistorian' ? 'Orc' : undefined}
                   prerequisites={prerequisites} access={access} deferDetails={!!onSearch} />
               ) : current ? (
                 current === 'N/A' ? <span>N/A</span> : <>
