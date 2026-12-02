@@ -1309,6 +1309,23 @@ it('shows available Fighter and ancestry skill requirements before selection and
   expect(c.feats).toEqual([])
 })
 
+it('keeps skill ranks and prerequisite notes current when a character picture changes', () => {
+  const fighterFeat: ContentEntry = { ...ranger, kind: 'feat', id: 'fighter-training',
+    name: 'Fighter Training', level: 4, traits: ['Fighter'], data: { prerequisite: 'expert in Crafting' } }
+  const entries = [ranger, fighterFeat]
+  const c: Character = { ...base, level: 5, className: 'Fighter', skillPicks: ['Crafting'] }
+  const render = (character: Character) => renderToStaticMarkup(<SkillsSection c={character} entries={entries} save={() => {}} />)
+  const withPicture = { ...c, picture: { id: 'pic', name: 'Portrait', dataUrl: 'data:image/webp;base64,abc' } }
+  expect(render(withPicture)).toBe(render(c))
+  expect(render(withPicture)).toContain('aria-label="Crafting Expert prerequisites note"')
+  expect(ranksAt(withPicture, entries).Crafting).toBe(1)
+  const changed: Character = { ...withPicture, className: 'Ranger', skillPicks: ['Stealth'],
+    picture: { ...withPicture.picture, dataUrl: 'data:image/webp;base64,xyz' } }
+  expect(render(changed)).not.toContain('aria-label="Crafting Expert prerequisites note"')
+  expect(ranksAt(changed, entries).Crafting ?? 0).toBe(0)
+  expect(ranksAt(changed, entries).Stealth).toBe(1)
+})
+
 it('shows archetype skill feat rank requirements before and after selection', () => {
   const dedication: ContentEntry = { ...ranger, kind: 'feat', id: 'cavalier', name: 'Cavalier Dedication', level: 2,
     traits: ['Archetype', 'Dedication'], data: { archetype: 'Cavalier' } }

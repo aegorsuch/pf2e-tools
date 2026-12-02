@@ -68,7 +68,7 @@ const StableStatusesContent = memo(
   ({ c, entries, save }: SectionProps & { settings: ReturnType<typeof getSettings> }) => <StatusesContent c={c} entries={entries} save={save} />,
   (previous, next) => {
     if (previous.entries !== next.entries || previous.save !== next.save || previous.settings !== next.settings) return false
-    const statusKey = (c: Character) => JSON.stringify({ ...c, extraSlots: undefined, updatedAt: undefined })
+    const statusKey = (c: Character) => JSON.stringify({ ...c, picture: undefined, extraSlots: undefined, updatedAt: undefined })
     if (statusKey(previous.c) !== statusKey(next.c)) return false
     const before = new Set(plannedSlots(previous.c, previous.entries).map(slot => slot.key))
     const after = new Set(plannedSlots(next.c, next.entries).map(slot => slot.key))

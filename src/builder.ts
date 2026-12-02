@@ -6878,7 +6878,7 @@ export function ranksAt(c: Character, entries: ContentEntry[], beforeLevel = 99,
     rankCaches.set(entries, cache)
   }
   // Recursive training grants repeatedly visit the same earlier character state.
-  const key = JSON.stringify([{ ...c, extraSlots: undefined, dismissedFeatSlots: undefined, updatedAt: undefined }, beforeLevel, withOverrides])
+  const key = JSON.stringify([{ ...c, picture: undefined, extraSlots: undefined, dismissedFeatSlots: undefined, updatedAt: undefined }, beforeLevel, withOverrides])
   const cached = cache.values.get(key)
   if (cached) {
     cache.values.delete(key)
@@ -12604,7 +12604,7 @@ const skillRequirementResultCache = new WeakMap<ContentEntry[], Map<string, Map<
 function skillRequirementSources(c: Character, entries: ContentEntry[]) {
   const cache = eligibleSourceCache.get(entries) ?? new Map<string, ContentEntry[]>()
   eligibleSourceCache.set(entries, cache)
-  const { updatedAt: _u, equipment: _e, armors: _a, weapons: _w, spentFocusPoints: _f, innateSpellUses: _i, itemSpellUses: _s,
+  const { picture: _picture, updatedAt: _u, equipment: _e, armors: _a, weapons: _w, spentFocusPoints: _f, innateSpellUses: _i, itemSpellUses: _s,
     extraSlots: _x, skippedFeatSlots: _k, dismissedFeatSlots: _d, ...stable } = c
   const { feats: _feats, entryIds: _ids, ...withoutFeats } = stable
   const sources = new Map<string, ContentEntry>()
@@ -12625,7 +12625,7 @@ function skillRequirementSources(c: Character, entries: ContentEntry[]) {
 export function skillRankRequirements(c: Character, entries: ContentEntry[], skills: string[]) {
   const result = new Map<string, Map<number, string[]>>()
   if (!skills.length) return result
-  const { updatedAt: _u, equipment: _e, armors: _a, weapons: _w, spentFocusPoints: _f, innateSpellUses: _i, itemSpellUses: _s,
+  const { picture: _picture, updatedAt: _u, equipment: _e, armors: _a, weapons: _w, spentFocusPoints: _f, innateSpellUses: _i, itemSpellUses: _s,
     extraSlots: _x, skippedFeatSlots: _k, dismissedFeatSlots: _d, ...stable } = c
   const cache = skillRequirementResultCache.get(entries) ?? new Map<string, Map<string, Map<number, string[]>>>()
   skillRequirementResultCache.set(entries, cache)
