@@ -951,6 +951,8 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
               {s.name === 'Society' && i === 3 && rank >= 3 && c.systems.includes('sf2e')
                 && !!activeFeatsNamed(c, 'Mission Briefing').length && <SourceNote inlineSource={false}
                   source="Mission Briefing" note="Trained in Mission Lore for mission-related Recall Knowledge; a failure grants Dubious Knowledge unless answered during the briefing. Legendary Society increases Mission Lore to expert." />}
+              {s.name === 'Intimidation' && i === 3 && !!activeFeatsNamed(c, 'Raging Intimidation').length
+                && <SourceNote source="Raging Intimidation" note="Gain Scare to Death when you become legendary in Intimidation." />}
               </span>
             )
           })}

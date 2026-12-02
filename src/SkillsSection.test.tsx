@@ -54,6 +54,20 @@ it('marks automatically granted skill ranks and leaves manually trained skills u
   expect(html).toMatch(/aria-label="Nature proficiency note"[\s\S]*?<\/span><b>\+3/)
 })
 
+it('marks legendary Intimidation with the Raging Intimidation feat grant', () => {
+  const c: Character = { ...base, className: 'Barbarian', level: 15, skillPicks: ['Intimidation'],
+    rankOverrides: { Intimidation: 4 },
+    feats: [{ name: 'Raging Intimidation', type: 'Class Feat', level: 1, slot: 'class:1:0' }] }
+  const render = (character: Character) => renderToStaticMarkup(<SkillsSection c={character} entries={[]} save={() => {}} />)
+  const html = render(c)
+  expect(html).toMatch(/aria-label="Intimidation Legendary"[^>]*>L<\/button><button[^>]*aria-label="Raging Intimidation note"/)
+  expect(html).toContain('Gain Scare to Death when you become legendary in Intimidation.')
+  expect(render({ ...c, rankOverrides: { Intimidation: 3 } })).toContain('aria-label="Raging Intimidation note"')
+  expect(render({ ...c, feats: [] })).not.toContain('aria-label="Raging Intimidation note"')
+  expect(render({ ...c, level: 7, feats: [{ ...c.feats[0], slot: 'class:8:0' }] }))
+    .not.toContain('aria-label="Raging Intimidation note"')
+})
+
 it.each([
   ['Ring of Maniacal Devices', 'Thievery', 2],
   ['Ring of Maniacal Devices (Greater)', 'Thievery', 3],
