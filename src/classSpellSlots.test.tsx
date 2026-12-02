@@ -7,7 +7,7 @@ import { AnimistApparitionSpells, SpellsSection } from './SpellsSection'
 import { SearchableSelect } from './SearchableSelect'
 import { FeatSlots } from './FeatSlots'
 import { homebrewCharacterOptions } from './supplemental'
-import { featSpellOptions, grantedFeatSpells } from './featSpells'
+import { arcaneTattooSchools, featSpellOptions, grantedFeatSpells } from './featSpells'
 import { mapAonHit } from './aon'
 import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 import { TECHNOMANCER_LANGUAGE_RULES } from './technomancer'
@@ -156,6 +156,22 @@ it('uses actual Boundary curriculum for tattoo choices', () => {
   const ornate = { name: 'Ornate Tattoo', type: 'Ancestry Feat', level: 5 }
   expect(featSpellOptions(c, entries, ornate)?.map(entry => entry.name))
     .toEqual(['Grim Tendrils', 'Phantasmal Minion', 'Summon Undead'])
+})
+
+it('reuses tattoo school lookups and refreshes them for replacement catalogs', () => {
+  const school = (name: string): ContentEntry => ({ ...baseEntry(name), kind: 'subclass',
+    data: { class: 'Wizard' }, description: 'Curriculum Cantrips: Shield; School Spells' })
+  const entries = [school('School B'), school('School A')]
+  let reads = 0
+  const catalog = new Proxy(entries, { get(target, property, receiver) {
+    if (property === 'filter') reads++
+    return Reflect.get(target, property, receiver)
+  } })
+  expect(arcaneTattooSchools(catalog).map(entry => entry.name)).toEqual(['School A', 'School B'])
+  expect(arcaneTattooSchools(catalog).map(entry => entry.name)).toEqual(['School A', 'School B'])
+  expect(reads).toBe(1)
+  const replacement = [school('School C')]
+  expect(arcaneTattooSchools(replacement).map(entry => entry.name)).toEqual(['School C'])
 })
 
 it('grants Imperial bloodline focus spells when their feats are selected', () => {

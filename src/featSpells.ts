@@ -15,11 +15,17 @@ const ARCANE_TATTOO_SCHOOLS: Record<string, string> = {
   Shield: 'abjuration', 'Tangle Vine': 'conjuration', Daze: 'enchantment', 'Electric Arc': 'evocation',
   Figment: 'illusion', 'Void Warp': 'necromancy', Sigil: 'transmutation',
 }
+const arcaneTattooSchoolsCache = new WeakMap<ContentEntry[], ContentEntry[]>()
 export function arcaneTattooSchools(entries: ContentEntry[]) {
-  return entries.filter(entry => entry.kind === 'subclass' && !entry.deleted && entry.systems.includes('pf2e')
-    && entry.data.class === 'Wizard' && entry.name !== 'School of Thassilonian Rune Magic'
-    && (wizardCurriculum(entry)[0]?.length ?? 0) > 0)
-    .sort((a, b) => a.name.localeCompare(b.name))
+  let schools = arcaneTattooSchoolsCache.get(entries)
+  if (!schools) {
+    schools = entries.filter(entry => entry.kind === 'subclass' && !entry.deleted && entry.systems.includes('pf2e')
+      && entry.data.class === 'Wizard' && entry.name !== 'School of Thassilonian Rune Magic'
+      && (wizardCurriculum(entry)[0]?.length ?? 0) > 0)
+      .sort((a, b) => a.name.localeCompare(b.name))
+    arcaneTattooSchoolsCache.set(entries, schools)
+  }
+  return schools
 }
 export function isInnateSpellChoice(entry: ContentEntry) {
   return ['Ancestral Cantrip', 'Ancestral Magic', 'Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos', 'Bone Magic', 'Creature Ally', 'Creature Shape',
