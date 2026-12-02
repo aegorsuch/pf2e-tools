@@ -7257,9 +7257,16 @@ export function bulkLimits(c: Character, entries: ContentEntry[]) {
     const constitution = abilityMod(c.abilities.con)
     bonuses.push({ source: 'Walking Armory', encumbered: Math.ceil(constitution / 2), maximum: constitution })
   }
+  let encumbered = Math.floor((5 + strength + bonuses.reduce((total, bonus) => total + bonus.encumbered, 0)) * sizeMultiplier)
+  let maximum = Math.floor((10 + strength + bonuses.reduce((total, bonus) => total + bonus.maximum, 0)) * sizeMultiplier)
+  if (c.systems.includes('pf2e') && c.activeSpells?.includes('Ant Haul')) {
+    bonuses.push({ source: 'Ant Haul', encumbered: 3, maximum: 6 })
+    encumbered += 3
+    maximum += 6
+  }
   return {
-    encumbered: Math.floor((5 + strength + bonuses.reduce((total, bonus) => total + bonus.encumbered, 0)) * sizeMultiplier),
-    maximum: Math.floor((10 + strength + bonuses.reduce((total, bonus) => total + bonus.maximum, 0)) * sizeMultiplier),
+    encumbered,
+    maximum,
     strength, size, sizeMultiplier, bonuses,
   }
 }

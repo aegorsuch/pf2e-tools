@@ -4445,6 +4445,14 @@ describe('feat-granted slots', () => {
         .toMatchObject({ encumbered, maximum })
     })
 
+  it('adds Ant Haul after size-adjusting Bulk limits', () => {
+    const ancestry = entry('ancestry', 'Sized Ancestry', { size: 'Large' })
+    const c: Character = { ...base, systems: ['pf2e'], ancestry: ancestry.name,
+      abilities: { ...base.abilities, str: 10 }, activeSpells: ['Ant Haul'] }
+    expect(bulkLimits(c, [ancestry])).toMatchObject({ encumbered: 13, maximum: 26 })
+    expect(bulkLimits({ ...c, activeSpells: [] }, [ancestry])).toMatchObject({ encumbered: 10, maximum: 20 })
+  })
+
   it('applies conditional carrying feats only while raging and Soldier Constitution bonuses only for Walking Armory', () => {
     const c: Character = { ...base, level: 9, abilities: { ...base.abilities, str: 14, con: 16 },
       feats: [{ name: 'Adrenaline Rush', type: 'Class Feat', level: 1 }] }

@@ -45,7 +45,7 @@ import { FORCE_FIELD_PGA_RESISTANCE_TYPES, TECHNOMANCER_LANGUAGE_RULES } from '.
 const RANK_NAMES = ['Untrained', 'Trained', 'Expert', 'Master', 'Legendary']
 const INNER_UPHEAVAL_TYPES = ['force', 'spirit', 'vitality', 'void'] as const
 const ELEMENTAL_FIST_TYPES = ['air', 'earth', 'fire', 'metal', 'water', 'wood'] as const
-const AUTOMATED_SPELL_EFFECTS = ['Athletic Rush', 'Bless', 'Clinging Shadows Stance', 'Qi Form', 'Wild Winds Stance', 'Devouring Dark Form', 'Traveling Workshop', 'Wish Market', 'Embodiment of Battle', 'Crown of Prophets', 'River Carving Mountains', 'Bonding Charge', 'Cairn Form', 'Eat Fire', 'Enduring Might', 'Fly', 'Force-FieldPGA', 'Gravity Weapon', 'Imitate Fauna', 'Inner Upheaval', 'Keen Smell', 'Magnetic Tuning', 'Magic Hide', 'Mountain Resilience', 'Mystic Armor', 'Oaken Resilience', 'Rallying Anthem', 'Repair Protocols', 'Resist Energy', "Silver's Refrain", 'Skyfire Wings', 'Stormwind Flight', 'Supercharge Armor', 'Summon Celestial', 'Tailwind', 'Wind Jump', 'Triple Time']
+const AUTOMATED_SPELL_EFFECTS = ['Ant Haul', 'Athletic Rush', 'Bless', 'Clinging Shadows Stance', 'Qi Form', 'Wild Winds Stance', 'Devouring Dark Form', 'Traveling Workshop', 'Wish Market', 'Embodiment of Battle', 'Crown of Prophets', 'River Carving Mountains', 'Bonding Charge', 'Cairn Form', 'Eat Fire', 'Enduring Might', 'Fly', 'Force-FieldPGA', 'Gravity Weapon', 'Imitate Fauna', 'Inner Upheaval', 'Keen Smell', 'Magnetic Tuning', 'Magic Hide', 'Mountain Resilience', 'Mystic Armor', 'Oaken Resilience', 'Rallying Anthem', 'Repair Protocols', 'Resist Energy', "Silver's Refrain", 'Skyfire Wings', 'Stormwind Flight', 'Supercharge Armor', 'Summon Celestial', 'Tailwind', 'Wind Jump', 'Triple Time']
 const STATUS_TRACKED_SPELL_EFFECTS = [...AUTOMATED_SPELL_EFFECTS, 'Animal Feature', 'Canopy Crawler', 'Heroism', 'Marvelous Mount', 'Speak with Plants', 'Warning Stripes']
 const SLOT_INCREASE_FEATS = ['Cantrip Expansion', 'Arcane Breadth', 'Divine Breadth', 'Perfect Encore', 'Deep Lore',
   'Faceless Trickster', "Archwizard's Might", 'Bloodline Perfection', 'Maker of Miracles', 'Mind over Matter',
@@ -1701,7 +1701,7 @@ export function automatedSpellStatusControls({ c, entries, save }: SectionProps)
     </>
   }
   const controls = STATUS_TRACKED_SPELL_EFFECTS.filter(name => names.has(name)
-    || (name === 'Triple Time' || name === 'Rallying Anthem') && knowsSpell(c, entries, name)).map(name => ({ name, element: statusElement(name,
+    || (name === 'Ant Haul' || name === 'Triple Time' || name === 'Rallying Anthem') && knowsSpell(c, entries, name)).map(name => ({ name, element: statusElement(name,
     <><input type="checkbox" aria-label={`${name} status`} checked={name === 'Magic Hide' ? isMagicHideActive(c, entries) : !!c.activeSpells?.includes(name)}
       disabled={persistentSpellLocked(c, name)}
       onChange={event => save(name === 'Magic Hide' ? magicHideChange(c, event.target.checked) : spellActiveChange(c, name, event.target.checked))} />

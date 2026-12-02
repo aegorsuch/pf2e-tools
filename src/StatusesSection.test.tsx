@@ -1,7 +1,7 @@
 import { Children, isValidElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, onTestFinished } from 'vitest'
-import { activeBattleForm, armorClass, favoredTerrainBenefits, maxHp, movementSpeeds, ownedWeapons, protectCompanionApplies, protectCompanionTarget, savingThrowBreakdown, temporaryHpGrant, weaponAttack } from './builder'
+import { activeBattleForm, armorClass, bulkLimits, favoredTerrainBenefits, maxHp, movementSpeeds, ownedWeapons, protectCompanionApplies, protectCompanionTarget, savingThrowBreakdown, temporaryHpGrant, weaponAttack } from './builder'
 import { DeviseAStratagemToggle, HuntPreyToggle, StatusesContent, StatusesSummary, parryTrait } from './StatusesSection'
 import { ProtectCompanionOptions, SpiritOfTheBeastOptions, ZealousConvictionToggle } from './SpellsSection'
 import { SearchableSelect } from './SearchableSelect'
@@ -44,6 +44,27 @@ function findSelect(node: ReactNode, label: string): ((event: { target: { value:
   })
   return result
 }
+
+it('toggles Ant Haul from statuses and updates both Bulk limits', () => {
+  const spell: ContentEntry = { id: 'ant-haul', name: 'Ant Haul', systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 1, traits: [], description: 'Carry more Bulk.', data: {}, effects: [], updatedAt: 0 }
+  let c: Character = { id: 'ant-haul-test', name: 'Test', systems: ['pf2e'], level: 1, className: 'Druid',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    spellcasting: { ability: 'wis', tradition: 'Primal', rank: 1, slots: {}, prepared: { '1:0': spell.id } },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  const content = () => StatusesContent({ c, entries: [spell], save })
+  expect(bulkLimits(c, [spell])).toMatchObject({ encumbered: 5, maximum: 10 })
+  findToggle(content(), 'Ant Haul status')!({ target: { checked: true } })
+  expect(c.activeSpells).toContain('Ant Haul')
+  expect(bulkLimits(c, [spell])).toMatchObject({ encumbered: 8, maximum: 16,
+    bonuses: [{ source: 'Ant Haul', encumbered: 3, maximum: 6 }] })
+  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[spell]} save={save} />)).toContain('Ant Haul')
+  findToggle(content(), 'Ant Haul status')!({ target: { checked: false } })
+  expect(c.activeSpells).not.toContain('Ant Haul')
+  expect(bulkLimits(c, [spell])).toMatchObject({ encumbered: 5, maximum: 10 })
+  expect(findToggle(StatusesContent({ c: { ...c, spellcasting: undefined }, entries: [spell], save }), 'Ant Haul status')).toBeUndefined()
+})
 
 it('toggles Torch Goblin from statuses', () => {
   let c: Character = { id: 'torch', name: 'Test', systems: ['pf2e'], level: 5,
