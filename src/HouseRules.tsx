@@ -55,7 +55,7 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
   { key: 'animalFeatureFinesseJaws', label: 'Animal Feature Finesse Jaws',
     description: 'Animal Feature jaws deal 1d6 piercing damage and gain finesse; existing jaws keep a higher damage die.' },
   { key: 'necksplitterScaling', label: 'Orc Necksplitter Automatic Enhancements',
-    description: 'Orc necksplitters gain Grievous, Wounding, Keen, and Bloodthirsty as levels and rune capacity permit, and become orichalcum at level 18. Bloodragers do not gain Wounding.' },
+    description: 'Orc necksplitters gain Serrating, Wounding, Keen, and Bloodthirsty as levels and rune capacity permit, and become orichalcum at level 18. Bloodragers do not gain Wounding.' },
   { key: 'shieldSpikesWounding', label: 'Shield Spikes Wounding',
     description: 'Shield spikes gain Wounding at level 7 when rune capacity permits. Bloodragers do not gain Wounding.' },
   { key: 'scaleIgroonBoss', label: 'Scale of Igroon Shield Boss',

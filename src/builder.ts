@@ -11086,7 +11086,7 @@ export function automaticAxeRunes(c: Character, weapon: OwnedWeapon) {
   if (!automaticAxeScaling(c, weapon)) return []
   const potency = Math.max(weapon.potency, automaticWeaponFundamentals(c.level).potency)
   const material = c.level >= 18 ? 'Orichalcum' : weapon.material
-  return [...(c.level >= 9 ? ['Grievous'] : []), ...(c.level >= 10 ? ['Serrating'] : []),
+  return [...(c.level >= 9 && /^butchering axe$/i.test(weapon.name) ? ['Grievous'] : []), ...(c.level >= 10 ? ['Serrating'] : []),
     ...(/^orc necksplitter$/i.test(weapon.name) && c.level >= 7 && !isBloodrager(c) ? ['Wounding'] : []),
     ...(c.level >= 13 ? ['Keen'] : []),
     ...(/^orc necksplitter$/i.test(weapon.name) && c.level >= 16 ? ['Bloodthirsty'] : [])]
