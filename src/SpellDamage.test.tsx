@@ -1776,6 +1776,18 @@ it.each([
   expect(markup).toContain(`aria-label="Roll ${name.replaceAll("'", '&#x27;')}:`)
 })
 
+it("shows Ranger's Bramble damage without a save-outcome label", () => {
+  const markup = renderToStaticMarkup(<SpellDamageRolls name="Ranger's Bramble" rank={3} />)
+  expect(markup).toContain('2d4 Persistent Bleed')
+  expect(markup).not.toMatch(/critical failure/i)
+})
+
+it('shows Warning Stripes damage without a contact label', () => {
+  const markup = renderToStaticMarkup(<SpellDamageRolls name="Warning Stripes" rank={10} />)
+  expect(markup).toContain('5d8 Poison')
+  expect(markup).not.toMatch(/contact damage/i)
+})
+
 it('keeps Pulverizing Wake strike bonus fixed while heightening its separate cone roll', () => {
   for (const rank of [5, 6, 10]) {
     expect(spellDamage('Pulverizing Wake', rank)).toEqual([

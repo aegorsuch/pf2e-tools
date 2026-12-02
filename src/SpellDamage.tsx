@@ -583,9 +583,9 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
         additional: { label: 'Persistent', dice: rank - 5, sides: 6, type: 'persistent acid' } },
       { label: 'Unattended objects', dice: rank - 3, sides: 8, type: 'acid' }] : []
     case 'Warning Stripes':
-      return rank >= 3 ? [{ label: 'Contact damage', dice: 2 + Math.floor((rank - 3) / 2), sides: 8, type: 'poison' }] : []
+      return rank >= 3 ? [{ label: 'Damage', dice: 2 + Math.floor((rank - 3) / 2), sides: 8, type: 'poison' }] : []
     case "Ranger's Bramble":
-      return rank >= 3 ? [{ label: 'Critical failure', dice: 2 + rank - 3, sides: 4, type: 'persistent bleed' }] : []
+      return rank >= 3 ? [{ label: 'Damage', dice: 2 + rank - 3, sides: 4, type: 'persistent bleed' }] : []
     case 'Gluttonous Growth':
       return rank >= 5 ? [{ label: 'Sustain damage', dice: 4 + 2 * (rank - 5), sides: 6, type: 'piercing' }] : []
     case 'Pulverizing Wake':
