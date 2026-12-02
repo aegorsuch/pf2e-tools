@@ -134,7 +134,7 @@ it('toggles Boost from the weapon trait and displays its extra damage', () => {
   expect(c.boostedWeaponIds).toEqual(['caster'])
   expect(boost().active).toBe(true)
   const markup = renderToStaticMarkup(<WeaponList c={c} entries={[caster]} save={save} displayOnly />)
-  expect(withoutDamageRollMarkup(markup)).toContain('+ 2d10')
+  expect(withoutDamageRollMarkup(markup)).toContain('2d8+2d10 Fire')
   expect(markup).toContain('don&#x27;t double this damage on a critical hit')
   boost().toggle()
   expect(c.boostedWeaponIds).toEqual([])
@@ -3404,11 +3404,11 @@ it('shows attack and compact damage including rune damage in the weapon summary'
 })
 
 it('omits rune names from multiple damage notes in editable and display-only views', () => {
-  const c = character([])
-  c.weapons![0].runes = ['Astral (Greater)', 'Holy']
+  const c = { ...character([{ name: 'Poison Weapon', type: 'Class Feat', level: 1 }]), poisonWeaponActive: true }
+  c.weapons![0].runes = ['Astral (Greater)', 'Flaming (Greater)', 'Holy']
   for (const displayOnly of [false, true]) {
     const markup = renderToStaticMarkup(<WeaponList c={c} entries={[weapon]} save={() => {}} displayOnly={displayOnly} />)
-    expect(withoutDamageRollMarkup(markup)).toContain('Damage 2d8 Slashing + 1d6 Spirit + 1d4 Spirit')
+    expect(withoutDamageRollMarkup(markup)).toContain('Damage 2d8 Slashing + 1d6 Fire + 1d4 Poison + 1d4+1d6 Spirit')
     expect(markup).toContain('aria-label="Astral (Greater) note"')
     expect(markup).toContain('aria-label="Holy note"')
     expect(markup).not.toContain('*</button> (Astral (Greater))')
@@ -3579,7 +3579,7 @@ it.each(ARMOR_GAUNTLETS)('inherits plate material and fundamentals for armor-pro
   expect(material()).toBeUndefined()
   expect(renderToStaticMarkup(<WeaponList c={c} entries={[]} save={() => {}} />)).not.toContain('aria-haspopup="dialog">Orichalcum</button>')
   expect(effectiveWeapon(c, [], saved)).toMatchObject({ material: 'Orichalcum', potency: 0, striking: 0,
-    runes: name === 'Gauntlet' ? ['Grievous', 'Grappling'] : ['Grievous'] })
+    runes: name === 'Gauntlet' ? ['Grappling'] : [] })
   const card = findElement(WeaponList({ c, entries: [], save: () => {} }),
     element => element.type === 'details' && element.props['aria-label'] === name)!
   const markup = renderToStaticMarkup(card)
@@ -3590,7 +3590,7 @@ it.each(ARMOR_GAUNTLETS)('inherits plate material and fundamentals for armor-pro
   c = { ...c, armors: c.armors!.map((armor) => ({ ...armor, material: undefined })) }
   expect(material()).toBeUndefined()
   expect(effectiveWeapon(c, [], saved)).toMatchObject({ material: undefined,
-    runes: name === 'Gauntlet' ? ['Grievous', 'Grappling'] : ['Grievous'] })
+    runes: name === 'Gauntlet' ? ['Grappling'] : [] })
   c = { ...c, armors: c.armors!.map((armor) => ({ ...armor, material: 'Duskwood' })) }
   expect(material()).toBeUndefined()
   expect(renderToStaticMarkup(<WeaponList c={c} entries={[]} save={() => {}} />)).toContain('aria-haspopup="dialog">Duskwood (Standard-Grade)</button>')
@@ -3720,7 +3720,7 @@ it('shows only compatible inherited runes on buff attacks and no removal control
   expect(markup).not.toContain('aria-label="Remove Claws"')
   expect(markup).not.toContain('aria-label="Remove Jaws"')
   expect(markup).not.toContain('aria-label="Remove Grievous rune"')
-  expect(renderToStaticMarkup(<HandwrapsGear c={c} entries={[]} save={() => {}} />).match(/aria-label="Remove Grievous rune"/g)).toHaveLength(1)
+  expect(renderToStaticMarkup(<HandwrapsGear c={c} entries={[]} save={() => {}} />)).not.toContain('aria-label="Remove Grievous rune"')
   expect(markup).not.toContain('Granted by Living Weapon')
   expect(markup).toContain(`title="Inherited from ${HANDWRAPS.name}"`)
 })
@@ -3842,13 +3842,13 @@ it('copies a chosen carried weapon onto Animal Feature attacks instead of handwr
   expect(markup).toContain('title="Animal Strength: Longsword"')
   const withoutFeat = { ...c, feats: c.feats.filter(feat => feat.name !== 'Animal Strength') }
   expect(effectiveWeapon(withoutFeat, [weapon], claws)).toMatchObject({
-    potency: 3, striking: 3, runes: ['Grievous', 'Grappling', 'Shoving', 'Flaming'],
+    potency: 3, striking: 3, runes: ['Grappling', 'Shoving', 'Flaming'],
   })
   expect(renderToStaticMarkup(<WeaponList c={withoutFeat} entries={[weapon]} save={() => {}} />))
     .not.toContain('Critical hit: 1d6 persistent bleed')
   c = { ...c, weapons: [] }
   expect(effectiveWeapon(c, [weapon], claws)).toMatchObject({
-    potency: 3, striking: 3, runes: ['Grievous', 'Grappling', 'Shoving', 'Flaming'],
+    potency: 3, striking: 3, runes: ['Grappling', 'Shoving', 'Flaming'],
   })
   expect(renderToStaticMarkup(tree())).toContain('Saved Animal Strength weapon unavailable')
 })
@@ -3951,7 +3951,7 @@ it.each([false, true])('shows active unarmed property runes but hides fundamenta
     { ...shifting, id: 'decaying', name: 'Decaying' }]
   const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} displayOnly={displayOnly} />)
   expect(markup).toContain('>Astral *</button>')
-  expect(markup).toContain('>Grievous</button>')
+  expect(markup).not.toContain('>Grievous</button>')
   expect(markup).toContain('>Decaying</button>')
   expect(markup).not.toContain('aria-label="Fundamental runes"')
   expect(markup).not.toContain('aria-label="Remove Grievous rune"')

@@ -134,11 +134,17 @@ it('rolls weapon and rune damage together without opening the equipment card', a
       runes: ['Ashen (Greater)', 'Flaming (Greater)', 'Frost', 'Wounding'] }] }
     await act(async () => root.render(<WeaponList c={elemental} entries={[sword]} save={() => {}} />))
     const elementalRoll = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Longsword: Damage"]')!
-    expect(elementalRoll.textContent).toBe('Melee Damage 4d8+2 Slashing + 1d6+4 Fire + 1d6 Cold + 1d8 Persistent Fire + 1d6 Persistent Bleed')
+    expect(elementalRoll.textContent).toBe('Melee Damage 4d8+2 Slashing + 1d6 Cold + 1d6+4 Fire + 1d8 Persistent Fire + 1d6 Persistent Bleed')
     await act(async () => elementalRoll.click())
-    expect(elementalRoll.textContent?.trim()).toBe('Melee Damage 6 Slashing + 5 Fire + 1 Cold + 1 Persistent Fire + 1 Persistent Bleed')
+    expect(elementalRoll.textContent?.trim()).toBe('Melee Damage 6 Slashing + 1 Cold + 5 Fire + 1 Persistent Fire + 1 Persistent Bleed')
     await act(async () => elementalRoll.click())
-    expect(elementalRoll.textContent).toContain('1d6 Cold + 1d8 Persistent Fire')
+    expect(elementalRoll.textContent).toContain('1d6 Cold + 1d6+4 Fire + 1d8 Persistent Fire')
+    const spirit: Character = { ...c, level: 20, weapons: [{ ...c.weapons![0], runes: ['Astral (Greater)', 'Holy'] }] }
+    await act(async () => root.render(<WeaponList c={spirit} entries={[sword]} save={() => {}} />))
+    expect(elementalRoll.textContent).toContain('1d4+1d6 Spirit')
+    await act(async () => elementalRoll.click())
+    expect(elementalRoll.textContent?.trim()).toBe('Melee Damage 6 Slashing + 1 Spirit + 1 Spirit')
+    await act(async () => elementalRoll.click())
     const force: Character = { ...torch, weapons: [{ ...torch.weapons![0],
       runes: ['Ashen (Greater)', 'Flaming (Greater)', 'Impactful', 'Wounding'] }] }
     await act(async () => root.render(<WeaponList c={force} entries={[sword]} save={() => {}} />))

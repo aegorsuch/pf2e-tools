@@ -933,7 +933,7 @@ it('copies the specified Tekko-Kagi as Clawed Gauntlet without its Bastet flavor
     traits: expect.arrayContaining(clawed.traits) })
   const regular: Character = { ...c, armors: c.armors!.map((armor) => ({ ...armor, gauntlet: 'Gauntlet' })) }
   const back = ownedWeapons(regular, [clawed]).find((weapon) => weapon.id === GAUNTLET.id)!
-  expect(effectiveWeapon(regular, [clawed], back).runes).toEqual(['Grievous', 'Grappling', 'Shoving', 'Flaming'])
+  expect(effectiveWeapon(regular, [clawed], back).runes).toEqual(['Grappling', 'Shoving', 'Flaming'])
   expect(c.weapons![0].runes).toEqual(['Wounding'])
   expect(homebrewWeapons([{ ...tekko, deleted: true }])).toEqual([])
   expect(homebrewWeapons([{ ...tekko, id: 'aon:pf2e:weapon-101' }])).toEqual([])
@@ -1174,7 +1174,7 @@ it('shares handwrap fundamentals and compatible property runes with current and 
   const c: Character = { ...base, handwraps: { potency: 2, striking: 1, runes: ['Impactful (Greater)', 'Wounding'] } }
   const fist = ownedWeapons(c, [])[0]
   expect(weaponAttack(c, [], fist)).toMatchObject({ attack: 18, item: 2, damage: '2d4+1 bludgeoning' })
-  expect(effectiveWeapon(c, [], fist).runes).toEqual(['Grievous', 'Grappling', 'Impactful (Greater)'])
+  expect(effectiveWeapon(c, [], fist).runes).toEqual(['Grappling', 'Impactful (Greater)'])
   const buffed: Character = {
     ...c, activeSpells: ['Animal Feature'],
     feats: [...['Iron Fists', 'Tusks'].map((name) => ({ name, type: 'Ancestry Feat', level: 1 })),
@@ -1183,7 +1183,9 @@ it('shares handwrap fundamentals and compatible property runes with current and 
   for (const weapon of ownedWeapons(buffed, [])) {
     expect(weaponAttack(buffed, [], weapon).item).toBe(2)
     expect(weaponAttack(buffed, [], weapon).damage).toMatch(/^2d[468]\+1 /)
-    expect(effectiveWeapon(buffed, [], weapon).runes).toEqual(['Grievous', 'Grappling', 'Impactful (Greater)'])
+    expect(effectiveWeapon(buffed, [], weapon).runes).toEqual(
+      /piercing|slashing/i.test(weaponAttack(buffed, [], weapon).damage)
+        ? ['Grappling', 'Impactful (Greater)', 'Wounding'] : ['Grappling', 'Impactful (Greater)'])
     expect(weapon).toMatchObject({ potency: 0, striking: 0, runes: [] })
   }
   const haft = { id: 'haft', name: HAFT_STRIKER_WEAPON.name, potency: 1, striking: 0, runes: [] }
@@ -1211,15 +1213,15 @@ it('does not offer Hooked on a Clawed Gauntlet', () => {
 
 it('ignores directly configured unarmed runes without changing saved data or gauntlet fundamentals', () => {
   const unarmed = { id: FIST.id, name: FIST.name, potency: 3, striking: 3, runes: ['Flaming'] }
-  expect(effectiveWeapon(base, [], unarmed)).toMatchObject({ potency: 2, striking: 1, runes: ['Grievous', 'Grappling'] })
+  expect(effectiveWeapon(base, [], unarmed)).toMatchObject({ potency: 2, striking: 1, runes: ['Grappling'] })
   expect(weaponAttack(base, [], unarmed)).toMatchObject({ item: 2, damage: '2d4+1 bludgeoning' })
   expect(unarmed).toMatchObject({ potency: 3, striking: 3, runes: ['Flaming'] })
   const c: Character = { ...base, handwraps: { potency: 1, striking: 1, runes: ['Impactful'] } }
-  expect(effectiveWeapon(c, [], unarmed)).toMatchObject({ potency: 2, striking: 1, runes: ['Grievous', 'Grappling', 'Impactful'] })
+  expect(effectiveWeapon(c, [], unarmed)).toMatchObject({ potency: 2, striking: 1, runes: ['Grappling', 'Impactful'] })
   expect(effectiveWeapon(c, [], { ...unarmed, name: 'Gauntlet' })).toMatchObject({
-    potency: 3, striking: 3, runes: ['Flaming', 'Grievous', 'Grappling', 'Impactful'],
+    potency: 3, striking: 3, runes: ['Flaming', 'Grappling', 'Impactful'],
   })
-  expect(effectiveWeapon({ ...c, handwraps: undefined }, [], unarmed)).toMatchObject({ potency: 2, striking: 1, runes: ['Grievous', 'Grappling'] })
+  expect(effectiveWeapon({ ...c, handwraps: undefined }, [], unarmed)).toMatchObject({ potency: 2, striking: 1, runes: ['Grappling'] })
 })
 
 it('derives hardlight tracking and damage dice from its automatically upgraded grade, not attack runes', () => {

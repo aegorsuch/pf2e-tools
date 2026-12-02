@@ -10415,7 +10415,7 @@ export function effectiveHandwraps(c: Character, entries: ContentEntry[] = []): 
   }
   const automatic = automaticWeaponFundamentals(c.level)
   const potency = Math.max(handwraps.potency, automatic.potency)
-  const free = ['Grievous', 'Grappling', 'Shoving'].slice(0, potency)
+  const free = [...(potency >= 2 ? ['Grappling'] : []), ...(potency >= 3 ? ['Shoving'] : [])]
   const runeLimit = maxPropertyRunes(potency, 'Orichalcum')
   const runes = free.length
     ? [...free, ...handwraps.runes.filter(rune => !free.includes(runeName(rune)))].slice(0, runeLimit)
@@ -11080,6 +11080,7 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
         ...enhanced.runes.filter(rune => !(
           entry?.data.named_weapon_source === 'Debilitating Dart' && runeBaseName(rune) === 'Impactful'
           || entry?.data.named_weapon_source === 'Shadowpiercer' && runeBaseName(rune) === 'Astral'
+          || entry?.data.named_weapon_source === 'Scalding Gauntlet' && runeBaseName(rune) === 'Ashen'
         ) || !builtIn.runes.some(built => runeBaseName(built) === runeBaseName(rune)))])] }
     if (weapon.osteoArmament && canBeOsteoArmament(c, entries, weapon)) {
       const decaying = osteoArmamentRune(c, entries, weapon)

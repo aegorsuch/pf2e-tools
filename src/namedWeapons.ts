@@ -262,10 +262,14 @@ export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: Ow
     const at = level ?? entry.level
     const element = SCALDING_RUNES[source]
     const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
+    const ashen = source === 'Scalding Gauntlet' && at >= 9
+      ? at >= 16 || weapon.runes.some(rune => /^(?:Greater Ashen|Ashen \(Greater\))$/i.test(rune)) ? 'Ashen (Greater)' : 'Ashen'
+      : undefined
     return { ...entry, data: { ...entry.data,
       named_weapon_potency: at >= 18 ? 3 : 2, named_weapon_striking: at >= 13 ? 2 : 1,
-      named_weapon_runes: [...new Set([...runes.filter(rune => !['Flaming', element, 'Grappling', 'Grievous'].includes(runeBase(rune))),
-        at >= 18 ? `${element} (Greater)` : element])].join(';') } }
+      named_weapon_runes: [...new Set([...runes.filter(rune => !['Flaming', element, 'Grappling', 'Grievous'].includes(runeBase(rune))
+        && !(ashen && /^(?:Greater Ashen|Ashen(?: \(Greater\))?)$/i.test(rune))),
+        at >= 18 ? `${element} (Greater)` : element, ...(ashen ? [ashen] : [])])].join(';') } }
   }
   if (source === 'Shadowpiercer') {
     const at = level ?? entry.level

@@ -267,7 +267,8 @@ function WeaponDamage({ name, value, minimum, extras, kind, range, scatter = fal
   })
   const allComponents = [{ ...primary, displayType: primary.type, formulaType: primary.type }, ...components]
   const orderedComponents = [allComponents[0],
-    ...components.filter(component => !/^persistent\b/i.test(component.displayType)),
+    ...components.filter(component => !/^persistent\b/i.test(component.displayType))
+      .sort((a, b) => a.displayType.localeCompare(b.displayType)),
     ...components.filter(component => /^persistent\b/i.test(component.displayType))]
   const splashComponents = orderedComponents.filter(component => /\bsplash\b/i.test(component.type))
   for (const component of splashComponents) {
@@ -283,21 +284,29 @@ function WeaponDamage({ name, value, minimum, extras, kind, range, scatter = fal
       type: `${primary.type} Splash`, displayType: `${primary.type} Splash`, formulaType: `${primary.type} (Splash)` })
   }
   const groups = orderedComponents.reduce<{
-    type: string; formulaType: string; dice: Map<number, number>; bonus: number
-  }[]>((result, component) => {
-    let group = result.find(item => damageGroupingType(item.type) === damageGroupingType(component.type))
+    key: string; formulaType: string; dice: Map<number, number>; bonus: number; primary: boolean
+  }[]>((result, component, index) => {
+    const key = /^persistent\b/i.test(component.type)
+      ? damageGroupingType(component.type) : damageGroupingType(component.formulaType)
+    let group = result.find(item => item.key === key)
     if (!group) {
-      group = { type: component.type, formulaType: component.formulaType, dice: new Map(), bonus: 0 }
+      group = { key, formulaType: component.formulaType, dice: new Map(), bonus: 0, primary: index === 0 }
       result.push(group)
     }
     if (component.dice) group.dice.set(component.sides, (group.dice.get(component.sides) ?? 0) + component.dice)
     group.bonus += component.bonus ?? 0
     return result
   }, [])
-  const targetComponents = groups.findIndex(group => /\bSplash\b/i.test(group.type))
-  const formula = [...groups.map((group, index) => {
-    const dice = [...group.dice].map(([sides, count]) => `${count}d${sides}`).join('+')
-    return `${dice}${group.bonus ? `${dice && group.bonus > 0 ? '+' : ''}${group.bonus}` : dice ? '' : '0'} ${group.formulaType}${targetComponents >= 0 && index < targetComponents ? ' (Target)' : ''}`
+  const rollGroups = [...new Set(orderedComponents.map(component => damageGroupingType(component.type)))]
+  const targetComponents = rollGroups.findIndex(type => /\bsplash\b/i.test(type))
+  const order = (group: (typeof groups)[number]) => group.primary ? 0
+    : /\bsplash\b/i.test(group.formulaType) ? 3 : /^persistent\b/i.test(group.formulaType) ? 2 : 1
+  groups.sort((a, b) => order(a) - order(b) || (order(a) === 1 ? a.formulaType.localeCompare(b.formulaType) : 0))
+  const formula = [...groups.map(group => {
+    const dice = [...group.dice].sort(([a], [b]) =>
+      group.primary && (a === primary.sides || b === primary.sides) ? Number(b === primary.sides) - Number(a === primary.sides) : a - b)
+      .map(([sides, count]) => `${count}d${sides}`).join('+')
+    return `${dice}${group.bonus ? `${dice && group.bonus > 0 ? '+' : ''}${group.bonus}` : dice ? '' : '0'} ${group.formulaType}${targetComponents >= 0 && !/\bsplash\b/i.test(group.formulaType) ? ' (Target)' : ''}`
   }), ...unrolled].join(' + ')
   return <span onClick={event => { event.preventDefault(); event.stopPropagation() }}><DamageRoll name={name} toggleResult preserveDamage resultOnButton buttonLabel={label} buttonText={`${label} ${formula}`}
     damage={{ label: 'Damage', ...primary, minimum, components: orderedComponents.slice(1), combineComponents: true, unrolled,
