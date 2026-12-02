@@ -508,7 +508,7 @@ it('gives Ancestral Embrace built-in major weave runes and its worn Sunweave Per
   expect(html).not.toContain('Resilient <b>Major</b>')
   expect(html).toContain('major resilient hide armor grants negative resistance 25')
   expect(html).not.toContain('<summary>Summary')
-  expect(html).toContain('<summary>Activation')
+  expect(html).toContain('<summary>Ancestry Feat')
   expect(html).toContain('Moonweave (Major)')
   expect(html).toContain('Sunweave (Major)')
   expect(html).toContain('Fortification (Greater)')
@@ -706,7 +706,7 @@ it('keeps situational effects manual and exposes source activations in expandabl
   expect(html).toContain('Hardness 20; Hit Points 160; Broken Threshold 80')
   expect(html).toContain('Recover 4 HP (start of wielder’s turn)')
   expect(namedArmorAbilities(armorEntry(c, entries, hideEmbraceName)).map(ability => ability.actions))
-    .toEqual([undefined, 'Free Action', 'Free Action', 'Two Actions', undefined])
+    .toEqual([undefined, 'Free Action', 'Two Actions', 'Free Action', undefined])
   expect(namedArmorAbilities(armorEntry(c, entries, bane.name)).find(ability => ability.name === 'Terrain Adaptation')?.paragraphs.join(' '))
     .toContain('10 minutes')
   const maskHtml = renderToStaticMarkup(<NamedArmorAbilities entry={mask} />)
@@ -815,6 +815,24 @@ it('adds Collective Memories while Ancestral hide is worn and preserves manual r
   const c = { ...character, armors: [owned(hideEmbraceName)], rituals: [] }
   updateSettings({ ancestralHideRitual: false })
   expect(renderToStaticMarkup(<SpellsSection c={c} entries={catalog} save={() => {}} />)).not.toContain('<h5>Rituals</h5>')
+})
+
+it('labels Ancestral Embrace activations for every armor variant', () => {
+  for (const name of ['Ancestral Embrace Leather Armor', hideEmbraceName, 'Ancestral Embrace Heavy Hide Armor', 'Ancestral Embrace']) {
+    const entry = armorEntry(character, entries, name)!
+    const abilities = namedArmorAbilities(entry)
+    expect(abilities.find(ability => ability.name === 'Ancestry Feat')?.actions).toBe('Free Action')
+    expect(abilities.some(ability => ability.name === 'Activation 1')).toBe(false)
+    const activation = abilities.find(ability => ability.name === 'Collective Memories')
+    expect(activation?.actions).toBe('Free Action')
+    expect(activation?.paragraphs.join(' ')).toContain('legend lore')
+    expect(abilities.some(ability => ability.name === 'Activation 2')).toBe(false)
+    expect(abilities.find(ability => ability.name === 'Avatar')?.actions).toBe('Two Actions')
+    expect(abilities.some(ability => ability.name === 'Activation 3')).toBe(false)
+    const markup = renderToStaticMarkup(<NamedArmorAbilities entry={entry} avatar={{ active: false, disabled: false, toggle: () => {} }} />)
+    expect(markup).toContain('Collective Memories')
+    expect(markup).toContain('aria-label="Activate Ancestral Embrace Avatar"')
+  }
 })
 
 it.each([

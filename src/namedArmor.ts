@@ -282,6 +282,7 @@ const ACTIONS: Record<string, string[]> = {
   'Ancestral Embrace': ['Free Action', 'Free Action', 'Two Actions'],
   [ANCESTRAL_LEATHER]: ['Free Action', 'Free Action', 'Two Actions'],
   [ANCESTRAL_HIDE]: ['Free Action', 'Free Action', 'Two Actions'],
+  [ANCESTRAL_HEAVY_HIDE]: ['Free Action', 'Free Action', 'Two Actions'],
   "Slithermaw's Bane": ['Reaction', ''],
   "Slithermaw's Bane (Artifact)": ['Reaction', 'Two Actions', 'Two Actions'],
   'Scale of Igroon': ['Single Action', 'Single Action', 'Free Action'],
@@ -325,7 +326,9 @@ export function namedArmorAbilities(entry?: ContentEntry) {
       const section = body.slice(match.index + match[0].length, starts[index + 1]?.index).trim()
       const named = /^[—–-]\s*(.+?)(?=\s+\(|\s+(?:Frequency|Requirements|Trigger|Effect)\b|\s+\d+\s+(?:minutes?|hours?|rounds?)\b)/.exec(section)
       return {
-        name: match[1] === 'Destruction' ? 'Destruction' : named?.[1].trim() ?? `Activation ${index + 1}`,
+        name: match[1] === 'Destruction' ? 'Destruction'
+          : isAncestralEmbrace(entry.name) && index < 3 ? ['Ancestry Feat', 'Collective Memories', 'Avatar'][index]
+          : named?.[1].trim() ?? `Activation ${index + 1}`,
         actions: match[1] === 'Destruction' ? undefined : ACTIONS[entry.name]?.[index],
         paragraphs: paragraphs(named ? section.slice(named[0].length) : section),
       }
