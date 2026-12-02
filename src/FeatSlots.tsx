@@ -777,7 +777,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
   const Wrapper = bare ? 'div' : 'details'
   return (
     <Wrapper className={bare ? undefined : 'character-subsection'}>
-      {!bare && <summary><h4>{title} {slots.filter(slot => c.feats.some(feat => feat.slot === slot.key)).length + grantedCount}/{slots.length + grantedCount}</h4></summary>}
+      {!bare && <summary><h4>{title} {slots.filter(slot => featBySlot.has(slot.key)).length + grantedCount}/{slots.length + grantedCount}</h4></summary>}
       {prelude}
       <ul className="feat-slot-list">
         {rows.map((row, rowIndex) => {
@@ -923,7 +923,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
           const solarDamage = c.systems.includes('sf2e') && currentEntry
             && ['Black Hole', 'Supernova', 'Plasma Ejection', 'Constellation Vortex', 'Big Bang', 'Singularity'].includes(currentEntry.name)
             && activeFeatsNamed(c, currentEntry.name).length ? currentEntry.name : undefined
-          const perfectlyAttuned = c.solarianAttunement !== 'Unattuned' && activeFeatsNamed(c, 'Perfectly-Attuned').length > 0
+          const perfectlyAttuned = !!solarDamage && c.solarianAttunement !== 'Unattuned' && activeFeatsNamed(c, 'Perfectly-Attuned').length > 0
           const attunedTo = (kind: 'Graviton' | 'Photon') => perfectlyAttuned || (c.solarianAttunement ?? 'Graviton') === kind
           const access = currentEntry ? featAccess(c, currentEntry) : undefined
           const ambiguous = new Set(sources.map((entry) => String(entry.data.prerequisite ?? ''))).size > 1

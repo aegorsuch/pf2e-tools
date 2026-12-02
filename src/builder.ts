@@ -1360,7 +1360,12 @@ function redundantFeatSlots(c: Character, entries: ContentEntry[], slots: Planne
     counts.set(identity, index + 1)
     return { ...grant, identity: `grant:${identity}:${index}`, granted: true }
   })
-  const occurrences = [
+  const featsByName = featByName(entries)
+  const occurrences: {
+    name: string; source: string; level: number; identity: string; granted: boolean
+    category: 'skill' | 'general'; featName: string
+  }[] = []
+  for (const occurrence of [
     ...character.feats.filter(feat => !feat.slot || !fixedSlots.has(feat.slot)).map((feat, index) => ({
       name: feat.name, source: feat.name, level: featTakenLevel(feat),
       identity: `selection:${feat.slot ?? index}`, granted: false,
@@ -1369,25 +1374,26 @@ function redundantFeatSlots(c: Character, entries: ContentEntry[], slots: Planne
       name, source: background!.name, level: 1, identity: `background:${background!.id}:${name}`, granted: true,
     })),
     ...grants,
-  ].filter(feat => feat.level <= c.level)
-    .sort((a, b) => a.level - b.level || Number(a.granted) - Number(b.granted) || a.identity.localeCompare(b.identity))
-  const featsByName = featByName(entries)
-  const seen = new Set<string>()
-  const replacements: PlannedSlot[] = []
-  for (const occurrence of occurrences) {
+  ]) {
+    if (!(occurrence.level <= c.level)) continue
     const feat = featsByName.get(occurrence.name)
     if (!feat || feat.deleted || !feat.systems.some(system => c.systems.includes(system)) || feat.data.repeatable === true) continue
     const type = featType(feat, c)
-    const category = type === 'Skill Feat' ? 'skill' : type === 'General Feat' ? 'general' : undefined
-    if (!category) continue
-    if (seen.has(feat.name) && occurrence.granted) replacements.push({
-      key: `${category}:${occurrence.level}:redundant:${encodeURIComponent(occurrence.identity)}`,
-      category, level: occurrence.level, grantedBy: occurrence.source, redundantFeat: feat.name,
+    const category = type === 'Skill Feat' ? 'skill' as const : type === 'General Feat' ? 'general' as const : undefined
+    if (category) occurrences.push({ ...occurrence, category, featName: feat.name })
+  }
+  occurrences.sort((a, b) => a.level - b.level || Number(a.granted) - Number(b.granted) || a.identity.localeCompare(b.identity))
+  const seen = new Set<string>()
+  const replacements: PlannedSlot[] = []
+  for (const occurrence of occurrences) {
+    if (seen.has(occurrence.featName) && occurrence.granted) replacements.push({
+      key: `${occurrence.category}:${occurrence.level}:redundant:${encodeURIComponent(occurrence.identity)}`,
+      category: occurrence.category, level: occurrence.level, grantedBy: occurrence.source, redundantFeat: occurrence.featName,
       ...(occurrence.source === 'Palewatch Initiate' ? { grantedSkill: 'Religion' }
         : occurrence.source === 'Broken Hand Technique' && occurrence.name === 'Titan Wrestler' ? { grantedSkill: 'Athletics' }
         : occurrence.source === 'Rugged Survivalist' && occurrence.name === 'Forager' ? { grantedSkill: 'Survival' } : {}),
     })
-    seen.add(feat.name)
+    seen.add(occurrence.featName)
   }
   return replacements
 }
