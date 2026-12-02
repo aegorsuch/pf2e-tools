@@ -41,6 +41,19 @@ it('shows the free Pathfinder Agent dedication without a skill selector', () => 
   expect(AutomaticFeatChoice({ c, entries: [], name: 'Pathfinder Agent Dedication', source: 'Fighter', save: () => {} })).toBeNull()
 })
 
+it('keeps Wayfinder Resonance Tinkerer spell choices out of feat variants', () => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pfSnapshot)
+  const entries = hits.filter(hit => ['Wayfinder Resonance Tinkerer', 'Guidance'].includes(String(hit._source?.name)))
+    .map(hit => mapAonHit(hit, 'pf2e')).filter((entry): entry is ContentEntry => !!entry)
+  const feat = { name: 'Wayfinder Resonance Tinkerer', type: 'Archetype Feat', level: 4, slot: 'class:4:0', choice: 'Guidance' }
+  const c: Character = { ...emptyRanger(), level: 4, feats: [feat] }
+  expect(featChoiceOptions(feat.name, c, entries, feat.slot)).toBeUndefined()
+  expect(FeatChoice({ c, entries, save: () => {}, index: 0 })).toBeNull()
+  expect(renderToStaticMarkup(<FeatSlots c={c} entries={entries} save={() => {}} categories={['class']} />))
+    .not.toContain('Wayfinder Resonance Tinkerer (Guidance)')
+  expect(grantedFeatSpells(c, entries).some(grant => grant.entry.name === 'Guidance')).toBe(true)
+})
+
 it('grants Pathfinder Agent to every class in the Pathfinder catalog', () => {
   const previous = getSettings().pathfinderAgent
   updateSettings({ pathfinderAgent: true })

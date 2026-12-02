@@ -60,6 +60,45 @@ it.each([
   }
 })
 
+it('sorts chosen item spells with other item spells when choices change', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const ring = entry('Ring of Maniacal Devices (Greater)', 'item')
+  const tattoo = entry('Faith Tattoo', 'item')
+  const deity = { ...entry('Patron', 'deity'), data: { divine_font: 'Heal' } }
+  const charm = { ...entry('Charm', 'item'), spellGrants: [{ kind: 'innate' as const, spells: ['Alarm', 'Haste'], rank: 1 }] }
+  const entries = [ring, tattoo, deity, charm, ...['Alarm', 'Fireball', 'Haste', 'Heal', 'Howling Blizzard']
+    .map(name => entry(name, 'spell'))]
+  let c: Character = { id: 'item-sorting', name: 'Test', systems: ['pf2e'], level: 18, deity: 'Patron',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],
+    equipment: [ring, tattoo, charm].map(item => ({ name: item.name, qty: 1 })),
+    itemSpellChoices: { [tattoo.id]: 'Heal' },
+    lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch }; root.render(<SpellsContent c={c} entries={entries} save={save} />) }
+  const names = () => [...container.querySelectorAll('.innate-spell-row .spell-title')]
+    .map(title => ['Alarm', 'Fireball', 'Haste', 'Heal', 'Howling Blizzard'].find(name => title.textContent?.startsWith(name)))
+  try {
+    await act(async () => root.render(<SpellsContent c={c} entries={entries} save={save} />))
+    expect(names()).toEqual(expect.arrayContaining(['Alarm', 'Haste', 'Heal']))
+    const picker = container.querySelector<HTMLSelectElement>('select[aria-label="Ring of Maniacal Devices spell"]')!
+    await act(async () => { picker.value = 'Fireball'; picker.dispatchEvent(new Event('change', { bubbles: true })) })
+    expect(names()).toEqual(['Alarm', 'Fireball', 'Haste', 'Heal'])
+    const clear = container.querySelector<HTMLButtonElement>('button[aria-label="Clear Fireball spell slot"]')!
+    await act(async () => clear.click())
+    const reopened = container.querySelector<HTMLSelectElement>('select[aria-label="Ring of Maniacal Devices spell"]')!
+    await act(async () => { reopened.value = 'Howling Blizzard'; reopened.dispatchEvent(new Event('change', { bubbles: true })) })
+    expect(names()).toEqual(['Alarm', 'Haste', 'Heal', 'Howling Blizzard'])
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
+})
+
 it('preserves invalid tattoo choices until the deity provides eligible spells', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const tattoo = entry('Faith Tattoo', 'item')

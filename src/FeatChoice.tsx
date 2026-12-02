@@ -694,6 +694,7 @@ export function FeatChoice({ c, entries, save, index }: SectionProps & { index: 
       </SearchableSelect>
     })}</span>
   }
+  if (feat.name === 'Wayfinder Resonance Tinkerer' && c.systems.includes('pf2e')) return null
   const allSpellOptions = featSpellOptions(c, entries, feat)
   const known = getSettings().uniqueInnateSpellChoices && allSpellOptions ? knownSpellNames(c, entries) : undefined
   const spellOptions = allSpellOptions?.filter(spell => (spell.name === feat.choice

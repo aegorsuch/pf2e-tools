@@ -22,7 +22,7 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
   const imported = entries.some((e) => e.kind === 'classFeature')
   const showArmament = c.className === 'Champion' && c.level >= 3 && championBlessings(c).includes('Blessed Armament')
   const targets = showArmament ? blessedArmamentTargets(c, entries) : []
-  const target = c.blessedArmament?.weaponId ? targets.find(weapon => weapon.id === c.blessedArmament?.weaponId) : targets[0]
+  const target = targets.find(weapon => weapon.id === c.blessedArmament?.weaponId) ?? targets[0]
   const fontOptions = String(byName(entries, 'deity', c.deity)?.data.divine_font ?? '').split(/,\s*/).map(font => font.toLowerCase())
   const weapons = ownedWeapons(withoutBattleForm(c), entries)
   const instinct = barbarianInstinct(c, entries)

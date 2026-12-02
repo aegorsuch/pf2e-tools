@@ -3538,7 +3538,9 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       {available.items && <section className="innate-spell-group">
         <h5>Item Spells</h5>
         <SpellColumns />
-        <ul>{itemChoices.map(renderItemChoice)}{items.filter(spell => !itemChoices.some(choice => choice.source.id === spell.source.id)).map((spell, index) => {
+        <ul>{itemChoices.filter(choice => !choice.spell).map(renderItemChoice)}{items.map((spell, index) => {
+          const choice = itemChoices.find(slot => slot.spell === spell)
+          if (choice) return renderItemChoice(choice)
           const uses = itemSpellUses(c, spell)
           const messengerRing = /^Messenger's Ring(?: \(Greater\))?$/.test(spell.source.name)
           const note = !messengerRing && (!uses || !/(?:\bper day\b|^once per hour$|^twice per week$)/i.test(spell.frequency ?? '')) ? spell.frequency : undefined

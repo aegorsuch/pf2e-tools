@@ -2865,7 +2865,7 @@ export function augmentationBaseDailyUses(entry: ContentEntry) {
 export function featChoiceOptions(name: string, c: Character, entries: ContentEntry[], slotKey: string, selectedIndex?: number,
   category?: FeatSlotCategory): string[] | undefined {
   const index = selectedIndex ?? c.feats.findIndex((feat) => feat.slot === slotKey)
-  if (name === 'Pathfinder Agent Dedication' && c.systems.includes('pf2e')) return undefined
+  if (['Pathfinder Agent Dedication', 'Wayfinder Resonance Tinkerer'].includes(name) && c.systems.includes('pf2e')) return undefined
   if (name === 'Quah Bond' && c.systems.includes('pf2e')) return Object.keys(QUAH_BOND_SKILLS)
   if (name === VERSATILE_THESIS_FEAT.name) return versatileThesisOptions(c, index)
   if (name === 'Adaptive Visual Receptors' && c.systems.includes('sf2e')) {
@@ -10391,7 +10391,7 @@ export function blessedArmamentTargets(c: Character, entries: ContentEntry[]) {
 
 export function blessedArmamentTarget(c: Character, entries: ContentEntry[]) {
   const targets = blessedArmamentTargets(c, entries)
-  return c.blessedArmament?.weaponId ? targets.find((weapon) => weapon.id === c.blessedArmament?.weaponId) : targets[0]
+  return targets.find((weapon) => weapon.id === c.blessedArmament?.weaponId) ?? targets[0]
 }
 
 export function deitySanctification(c: Character, entries: ContentEntry[]) {
@@ -10432,7 +10432,7 @@ export function blessedArmamentRuneOptions(c: Character, entries: ContentEntry[]
 }
 
 export function isBlessedArmament(c: Character, entries: ContentEntry[], weapon: OwnedWeapon) {
-  const targetId = c.blessedArmament?.weaponId || blessedArmamentTarget(c, entries)?.id
+  const targetId = blessedArmamentTarget(c, entries)?.id ?? c.blessedArmament?.weaponId
   return weapon.id !== OVERSIZED_THROW.id && championBlessings(c).includes('Blessed Armament')
     && isFavoredWeapon(c, entries, weapon.name)
     && (targetId === weapon.id

@@ -3383,6 +3383,11 @@ it('automatically chooses the deity-favored armament without requiring another w
   expect(weaponAttack(multiple, [sword, deity], main).criticalSpecialization).toBe(true)
   expect(weaponAttack(multiple, [sword, deity], second).criticalSpecialization).toBe(false)
   expect(weaponAttack({ ...multiple, blessedArmament: { weaponId: second.id, rune: 'Ghost Touch' } }, [sword, deity], second).criticalSpecialization).toBe(true)
+  const stale = { ...c, blessedArmament: { weaponId: 'removed-weapon', rune: 'Ghost Touch' } }
+  expect(weaponAttack(stale, [sword, deity], main).criticalSpecialization).toBe(true)
+  expect(effectiveWeapon(stale, [sword, deity], main).runes).toContain('Ghost Touch')
+  expect(renderToStaticMarkup(<ClassFeatures c={stale} entries={[sword, deity]} save={() => {}} />))
+    .toContain('Blessed armament: Longsword')
 })
 
 it('removes irrelevant active toggles while retaining their spell descriptions and damage rolls', () => {
@@ -3431,7 +3436,7 @@ it('grants one Blessed Armament rune beyond full normal capacity only to the sel
     entries={[sword, deity]} save={() => {}} />)
   expect(open).toContain('aria-label="Add blessed armament rune"')
   expect(renderToStaticMarkup(<WeaponList c={{ ...c, blessedArmament: { weaponId: 'other', rune: '' }, weapons: [weapon] }}
-    entries={[sword, deity]} save={() => {}} />)).not.toContain('aria-label="Add blessed armament rune"')
+    entries={[sword, deity]} save={() => {}} />)).toContain('aria-label="Add blessed armament rune"')
 })
 
 it('expands Blessed Armament choices through the required feats, levels, and sanctification', () => {
