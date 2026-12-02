@@ -2560,7 +2560,7 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
                   saveArmors(armors.map((x) => ({ ...x, worn: x.id === a.id ? e.target.checked : attached ? x.worn : e.target.checked ? false : x.worn })))
                 }} /> Worn</label>
             </header>
-            {a.id === INVENTOR_ARMOR_ID && <SearchableSelect label="Innovation armor" aria-label="Inventor armor suit" value={a.name}
+            {a.id === INVENTOR_ARMOR_ID && <SearchableSelect aria-label="Inventor armor suit" value={a.name}
               onChange={event => {
                 const suit = INVENTOR_SUITS.find(name => name === event.target.value)
                 if (suit) save({ inventorArmorSuit: suit })
@@ -2798,9 +2798,9 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
         {grantedShield.id !== 'granted-shield:chitinous' && grantedShield.id !== 'granted-shield:solarian'
           && <ShieldAttachment c={c} entries={entries} save={save} shield={grantedShield} />}
         <ShieldDurability c={c} entries={entries} shield={grantedShield} />
-        {grantedShield.id !== 'granted-shield:chitinous' && shieldAllowsUpgrades(grantedShield) && <ShieldRune rune={grantedShield.reinforcingRune} entries={entries}
+        {!['granted-shield:chitinous', 'granted-shield:inventor'].includes(grantedShield.id) && shieldAllowsUpgrades(grantedShield) && <ShieldRune rune={grantedShield.reinforcingRune} entries={entries}
           granted={blessedShieldBenefit(c, grantedShield, entries)?.rune}
-          locked={grantedShield.id === 'granted-shield:inventor' || championBlessings(c).includes('Blessed Shield')}
+          locked={championBlessings(c).includes('Blessed Shield')}
           onChange={reinforcingRune => save(shieldChange(c, grantedShield, { reinforcingRune }))} />}
         <label>Damage <input type="number" min={0} value={grantedShield.damage}
           onChange={event => save(shieldChange(c, grantedShield, { damage: Math.max(0, +event.target.value || 0) }))} /></label>

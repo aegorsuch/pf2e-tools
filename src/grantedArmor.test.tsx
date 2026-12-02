@@ -444,7 +444,10 @@ it.each([
   expect(ownedArmors(c, [])).toMatchObject([{ id: INVENTOR_ARMOR_ID, name: 'Subterfuge Suit', material: 'Orichalcum', potency: 2, resilient: 2 }])
   expect(c.armors?.[0].runes).toEqual(['Shadow'])
   expect(armorEntry(c, [], 'Subterfuge Suit')?.data).toMatchObject({ ac: 2, dex_cap: 4, armor_group: 'Composite' })
-  expect(renderToStaticMarkup(<ArmorList c={c} entries={[]} save={() => {}} />)).toContain('aria-label="Remove Orichalcum material"')
+  const markup = renderToStaticMarkup(<ArmorList c={c} entries={[]} save={() => {}} />)
+  expect(markup).toContain('aria-label="Remove Orichalcum material"')
+  expect(markup).toContain('aria-label="Inventor armor suit"')
+  expect(markup).not.toContain('Innovation armor')
 })
 
 it('does not grant Inventor armor from other innovations or future feats', () => {
@@ -476,6 +479,10 @@ it.each([
   expect(shieldStats(inventorBuckler(c)!)).toEqual({ hardness, hp })
   const markup = renderToStaticMarkup(<ArmorList c={c} entries={[]} save={() => {}} part="shield" />)
   expect(markup).toContain('Gauntlet Buckler')
+  expect(markup).toContain(`Hardness ${hardness}; Hit Points ${hp}; Broken Threshold ${hp / 2}.`)
+  expect(markup).not.toContain('Shield rune')
+  expect(markup).not.toContain('Reinforcing Rune')
+  expect(markup).not.toContain('Add shield rune')
   expect(markup).not.toContain('aria-label="Remove Gauntlet Buckler"')
   expect(renderToStaticMarkup(<WeaponList c={c} entries={[]} save={() => {}} />))
     .not.toContain('aria-label="Remove Bladed Gauntlet"')
