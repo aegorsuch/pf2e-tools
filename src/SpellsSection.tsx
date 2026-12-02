@@ -2431,8 +2431,14 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     ? traditions[0]
     : traditions.includes(tradition) ? tradition : ''
   const adaptedFeat = c.systems.includes('pf2e') ? activeFeatsNamed(c, 'Adapted Cantrip')[0] : undefined
-  const adaptedOptions = adaptedFeat ? adaptedCantripOptions(c, entries, selectedTradition, adaptedFeat.choice) : []
-  const adaptedEntry = adaptedOptions.find(entry => entry.name === adaptedFeat?.choice)
+  const adaptedOptions = useMemo(() => adaptedFeat
+    ? adaptedCantripOptions(c, entries, selectedTradition, adaptedFeat.choice) : [],
+  [adaptedFeat, c, entries, selectedTradition])
+  const adaptedSelected = !!adaptedFeat?.choice && Object.values(sc?.prepared ?? {}).some(value =>
+    (spellIndex.byId.get(value) ?? spellIndex.byName.get(value))?.name === adaptedFeat.choice)
+  const selectableAdapted = useMemo(() => adaptedSelected
+    ? adaptedOptions.filter(entry => entry.name === adaptedFeat?.choice) : adaptedOptions,
+  [adaptedOptions, adaptedSelected, adaptedFeat?.choice])
 
   const castAbility = casting?.ability ?? sc?.ability
   const mod = casting && castAbility ? abilityMod(c.abilities[castAbility]) + proficiencyBonus(casting.rank, c.level) - spellPenalty(castAbility) : 0
@@ -2476,7 +2482,8 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       + Number(manualCacheSlots.some(extra => extra.rank === rank))
       + (automaticSlots === undefined && manualLoanerSlotRank(c) === rank ? activeFeatsNamed(c, 'Loaner Spell').length : 0)
       + Number(rank === libraryScrollRank)
-      + Number(rank === 0 && benefits.cantrip) + Number(rank === benefits.batteryRank),
+      + Number(rank === 0 && benefits.cantrip) + Number(rank === benefits.batteryRank)
+      + Number(rank === 0 && !!adaptedFeat && !!sc?.slots[0]),
   })).filter(item => item.count > 0)
   const choiceSlots: {
     key: string; label: string; tradition: string; rank: number; current: string; options: ContentEntry[]
@@ -2713,8 +2720,8 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     const addDailyPolymathSpell = dailyPolymathBookSpell
       && !listedAvailable.some(spell => spell.name === dailyPolymathBookSpell.name)
       && !forced.some(spell => spell.name === dailyPolymathBookSpell.name) ? [dailyPolymathBookSpell] : []
-    const adapted = adaptedEntry ? [{ name: adaptedEntry.name, entryId: adaptedEntry.id,
-      rank: adaptedEntry.level, cantrip: true, forced: true }] : []
+    const adapted = selectableAdapted.map(entry => ({ name: entry.name, entryId: entry.id,
+      rank: entry.level, cantrip: true, forced: true }))
     const baseAvailable = [...listedAvailable, ...forced, ...knownBardSpells, ...addDailyPolymathSpell, ...adapted]
     const availableClassSpells = baseAvailable.flatMap(spell => {
       const entry = spell.entryId ? spellIndex.byId.get(spell.entryId) : classSpellByName.get(spell.name.toLowerCase())
@@ -2779,7 +2786,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     })
   }, [druidAvailable, witchAvailable, dirge, c, entries, warrior, preparedClass, selectedTradition, spellIndex,
     classSpellEntries, classSpellByName, classSystem, extraSlots, bard,
-    bloodrager, avengerCleric, programmedSpellEntries, selectedGrantNames, preventDuplicateSpells, adaptedEntry])
+    bloodrager, avengerCleric, programmedSpellEntries, selectedGrantNames, preventDuplicateSpells, selectableAdapted])
   const slotIncreaseNotesByRank = useMemo(() => spellSlotIncreaseNotes(c, entries), [c, entries])
   const allFocus = [...otherFocus.map(spell => ({ name: spell.name, entryId: undefined, index: -1 })),
     ...listedSpells.filter(spell => spell.group === 'Focus Spells')].sort((a, b) => a.name.localeCompare(b.name))
@@ -2957,6 +2964,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     const normalCount = Math.max(0, Math.min(20, Math.trunc(Number(sc?.slots[rank]) || 0))) - extras.length + manualCacheCount + manualLoanerCount
     const extra = extras[index - (count - extras.length)]
     const slotKey = extra?.key ?? (rank === libraryScrollRank && index === count - extras.length - 1 ? 'library-robes'
+      : rank === 0 && adaptedFeat && sc?.slots[0] && index === count - extras.length - 1 ? 'adapted-cantrip'
       : index === normalCount && rank === 0 && benefits.cantrip
       ? 'familiar-cantrip-connection' : index === normalCount && rank === benefits.batteryRank
         ? `familiar-spell-battery:${rank}` : `${rank}:${index}`)
@@ -3166,7 +3174,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
                 : extra ? warrior && fixedOption ? [fixedOption] : options.filter(option => option.name === extra.spell)
                   : preparedClass && baseDisplayedSelection
                     ? choices.map(option => option.name === baseDisplayedSelection.name ? baseDisplayedSelection : option) : choices
-              if (bloodrager && cantrip) {
+              if (bloodrager && cantrip && slotKey !== 'adapted-cantrip') {
                 const other = sc.prepared?.[`0:${index === 0 ? 1 : 0}`]
                 const otherEntry = other ? spellIndex.byId.get(other) ?? spellIndex.byName.get(other) : undefined
                 slotOptions = slotOptions.filter(option => {
@@ -3175,7 +3183,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
                     || !!entry && spellResolution(entry).attack)
                 })
               }
-              if (cantrip && (preparedClass || !!adaptedEntry)) {
+              if (cantrip && (preparedClass || !!adaptedFeat)) {
                 const activeKeys = new Set(Array.from({ length: count }, (_, i) => slotKeyForIndex(rank, count, i).slotKey))
                 const taken = new Set(Object.entries(sc.prepared ?? {})
                   .filter(([key, value]) => activeKeys.has(key) && key !== slotKey && value)
@@ -3272,6 +3280,13 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
                         const prepared = { ...sc.prepared }
                         if (value) prepared[slotKey] = value
                         else delete prepared[slotKey]
+                        const selectedAdapted = selectableAdapted.find(entry => entry.id === value || entry.name === value)
+                        if (selectedAdapted && adaptedFeat) {
+                          save({ spellcasting: { ...sc, prepared },
+                            feats: c.feats.map(feat => feat === adaptedFeat ? { ...feat, choice: selectedAdapted.name } : feat),
+                            ...(selectedEntry && value !== selectedValue ? spellRemovalChange(c, selectedEntry.name) : {}) })
+                          return
+                        }
                         if (selectedEntry && value !== selectedValue) {
                           save({ spellcasting: { ...sc, prepared }, ...spellRemovalChange(c, selectedEntry.name) })
                         } else setSc({ prepared })

@@ -784,6 +784,24 @@ it('marks equipped invested handwraps, weapons and shields but not stowed gear',
   expect(renderToStaticMarkup(<HandwrapsGear c={{ ...c, systems: ['sf2e'] }} entries={[]} save={() => {}} />)).not.toContain('(Invested)')
 })
 
+it('grants Clerics favored weapon proficiency and advances it with their doctrine', () => {
+  const cleric = content('class', 'Cleric', { attack_proficiency: 'Trained in simple weapons' })
+  const advanced = content('weapon', 'Advanced blade', { weapon_category: 'Advanced', damage: '1d8 slashing' })
+  const other = content('weapon', 'Other blade', { weapon_category: 'Advanced', damage: '1d8 slashing' })
+  const favored = { ...deity, data: { favored_weapon: 'advanced blade' } }
+  const entries = [cleric, advanced, other, favored]
+  const weapon = (name: string): OwnedWeapon => ({ id: name, name, potency: 0, striking: 0, runes: [] })
+  for (const [subclass, level, rank] of [
+    ['Warpriest', 1, 1], ['Warpriest', 6, 1], ['Warpriest', 7, 2], ['Warpriest', 18, 2], ['Warpriest', 19, 3],
+    ['Cloistered Cleric', 1, 1], ['Cloistered Cleric', 10, 1], ['Cloistered Cleric', 11, 2], ['Cloistered Cleric', 20, 2],
+  ] as const) {
+    const c: Character = { ...base, className: 'Cleric', subclass, level, feats: [] }
+    expect(weaponAttack(c, entries, weapon(advanced.name)).rank).toBe(rank)
+    expect(weaponAttack(c, entries, weapon(other.name)).rank).toBe(0)
+    expect(weaponAttack({ ...c, deity: undefined }, entries, weapon(advanced.name)).rank).toBe(0)
+  }
+})
+
 it('grants Vindicator favored weapon proficiency and qualifying Deadly Simplicity at level 1', () => {
   const ranger = content('class', 'Ranger', { attack_proficiency: 'Trained in simple weapons, expert in martial weapons' })
   const advanced = content('weapon', 'Advanced blade', { weapon_category: 'Advanced', damage: '1d8 slashing' })

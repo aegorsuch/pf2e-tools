@@ -92,9 +92,10 @@ it('migrates only legacy Finesse Scimitars while preserving owned weapon fields'
   }))
 })
 
-it.each([{ updatedAt: 1, deleted: false, refresh: true }, { updatedAt: 2, deleted: false, refresh: false },
-  { updatedAt: 1, deleted: true, refresh: false }])('refreshes only unedited Dervish Dance: %o', async state => {
-  const feat = homebrewCharacterOptions([]).find(entry => entry.id === 'homebrew:dervish-dance')!
+it.each(['homebrew:dervish-dance', 'homebrew:guardbreak'].flatMap(id =>
+  [{ updatedAt: 1, deleted: false, refresh: true }, { updatedAt: 2, deleted: false, refresh: false },
+    { updatedAt: 1, deleted: true, refresh: false }].map(state => ({ ...state, id }))))('refreshes only unedited bundled feats: %o', async state => {
+  const feat = homebrewCharacterOptions([]).find(entry => entry.id === state.id)!
   mocks.content.get.mockImplementation(async (id: string) => id === feat.id
     ? { ...feat, description: 'old', updatedAt: state.updatedAt, deleted: state.deleted } : undefined)
   await ensureSupplementalContent()

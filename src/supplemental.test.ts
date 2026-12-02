@@ -167,7 +167,7 @@ it('offers Guardbreak at level 4 to Shield Block classes only when its prerequis
   expect(eligibleFeats([feat], { ...fighter, feats: [
     { name: 'Shield Block', type: 'General Feat', level: 1 },
   ] }, slot)).toContain(feat)
-  expect(eligibleFeats([feat], { ...fighter, className: 'Cleric', subclass: 'Warpriest' }, slot)).toContain(feat)
+  expect(eligibleFeats([feat], { ...fighter, className: 'Cleric', subclass: 'Warpriest' }, slot)).not.toContain(feat)
   expect(eligibleFeats([feat], { ...fighter, className: 'Cleric', subclass: 'Cloistered Cleric' }, slot)).not.toContain(feat)
   expect(eligibleFeats(entries, { ...fighter, className: 'Wizard', feats: [
     { name: 'Shield Block', type: 'General Feat', level: 1 },
@@ -178,7 +178,7 @@ it('offers Guardbreak at level 4 to Shield Block classes only when its prerequis
   expect(eligibleFeats([feat], { ...solarian, feats: [
     { name: 'Solar Shield', type: 'Class Feat', level: 1 },
   ] }, slot)).toContain(feat)
-  expect(feat.traits).toEqual(['Champion', 'Cleric', 'Commander', 'Druid', 'Exemplar', 'Fighter', 'Guardian', 'Inventor', 'Runesmith', 'Solarian'])
+  expect(feat.traits).toEqual(['Champion', 'Commander', 'Druid', 'Exemplar', 'Fighter', 'Guardian', 'Inventor', 'Runesmith', 'Solarian'])
 })
 
 it('offers Desperate Warden as a level 1 Druid and Ranger free action', () => {

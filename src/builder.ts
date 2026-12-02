@@ -7298,6 +7298,13 @@ function weaponTraining(c: Character, entries: ContentEntry[], weapon: OwnedWeap
   const favoredWeaponRank = c.level >= 19 ? 4 : c.level >= 13 ? 3 : c.level >= 5 ? 2 : 1
   const avengerRank = rogueRackets(c, entries).includes('Avenger') && isFavoredWeapon(c, entries, weapon.name)
     ? Math.max(1, baseWeaponRanks(c, entries).Simple, baseWeaponRanks(c, entries).Martial) : 0
+  const clericFavored = c.className === 'Cleric' && c.systems.includes('pf2e') && c.level >= 1
+    && isFavoredWeapon(c, entries, weapon.name)
+  const clericDoctrine = clericFavored ? selectedSubclass(c, entries) : undefined
+  const clericRank = clericFavored
+    ? clericDoctrine === 'Warpriest' && c.level >= 19 ? 3
+      : clericDoctrine === 'Warpriest' && c.level >= 7 || clericDoctrine === 'Cloistered Cleric' && c.level >= 11 ? 2 : 1
+    : 0
   const vindicatorRank = isVindicator(c, entries) && isFavoredWeapon(c, entries, weapon.name)
     ? Math.max(favoredWeaponRank, category === 'Advanced' ? ranks.Martial : 0) : 0
   const martialExperience = activeFeatsNamed(c, 'Martial Experience').length > 0
@@ -7311,7 +7318,7 @@ function weaponTraining(c: Character, entries: ContentEntry[], weapon: OwnedWeap
   const rank = Math.max(category === 'Unarmed' ? 1 : 0, ranks[category], familiarCategory ? ranks[familiarCategory] : 0,
     unconventionalCategory ? ranks[unconventionalCategory] : 0, innovationCategory ? ranks[innovationCategory] : 0,
     familiarity?.trained ? 1 : 0, expertise ? Math.max(...Object.values(baseWeaponRanks(c, entries))) : 0,
-    advancedTraining ? c.level >= 11 ? 2 : 1 : 0, groupTraining ? ranks.Martial : 0, avengerRank, vindicatorRank, operativeRank, gunslingerFirearmRank, professionalRank,
+    advancedTraining ? c.level >= 11 ? 2 : 1 : 0, groupTraining ? ranks.Martial : 0, avengerRank, clericRank, vindicatorRank, operativeRank, gunslingerFirearmRank, professionalRank,
     warriorLegendRank, techFirmwareRank, swordsGoblinRank, alchemistBombRank, dedicationBombRank,
     highestRank ? Math.max(...Object.values(ranks)) : 0)
   const proficiencySources = [
@@ -7324,6 +7331,7 @@ function weaponTraining(c: Character, entries: ContentEntry[], weapon: OwnedWeap
     ...(advancedTraining ? [{ name: 'Weapon Proficiency feat', rank: c.level >= 11 ? 2 : 1 }] : []),
     ...(groupTraining ? [{ name: 'Advanced Weapon Training', rank: ranks.Martial }] : []),
     ...(avengerRank ? [{ name: 'Avenger favored weapon', rank: avengerRank }] : []),
+    ...(clericRank ? [{ name: 'Cleric favored weapon', rank: clericRank }] : []),
     ...(vindicatorRank ? [{ name: 'Vindicator favored weapon', rank: vindicatorRank }] : []),
     ...(operativeRank ? [{ name: strikerWeapon ? 'Striker' : 'Operative', rank: operativeRank }] : []),
     ...(gunslingerFirearmRank ? [{ name: 'Gunslinger firearm and crossbow proficiency', rank: gunslingerFirearmRank }] : []),
@@ -9337,11 +9345,16 @@ export function selectedGrantedSpellNames(c: Character, entries: ContentEntry[])
 }
 
 function selectedClassSpellSlots(c: Character) {
-  if (c.className === 'Champion' && activeFeatsNamed(c, 'Divine Warrior').length
-    || c.className === 'Ranger' && activeFeatsNamed(c, 'Primal Warrior').length) return []
   const slots = classSpellSlots(c)
-  if (!slots) return []
+  const adapted = c.systems.includes('pf2e') && activeFeatsNamed(c, 'Adapted Cantrip').length > 0
+    && (slots?.[0] ?? c.spellcasting?.slots[0] ?? 0) > 0
+  if (!slots || c.className === 'Champion' && activeFeatsNamed(c, 'Divine Warrior').length
+    || c.className === 'Ranger' && activeFeatsNamed(c, 'Primal Warrior').length)
+    return adapted && c.spellcasting?.prepared?.['adapted-cantrip']
+    ? [{ rank: 0, value: c.spellcasting.prepared['adapted-cantrip'] }] : []
   return Object.entries({ ...c.spellcasting?.prepared, ...c.spellcasting?.repertoire }).flatMap(([key, value]) => {
+    if (key === 'adapted-cantrip' && adapted)
+      return [{ rank: 0, value }]
     const match = /^(\d+):(\d+)$/.exec(key)
     if (!match) return []
     const rank = Number(match[1])

@@ -411,6 +411,9 @@ it('offers Dervish Dance to qualified clerics and Sarenrae Avengers', () => {
   expect(result({ ...c, abilities: { ...c.abilities, dex: 12 } }).missing).toContain('Dexterity 14')
   expect(result({ ...c, rankOverrides: { Performance: 0 } }).missing).toContain('trained in Performance')
   expect(result(c, [feat, scimitar, deity, { ...cleric, data: { attack_proficiency: 'Trained in simple weapons' } }]).missing)
+    .not.toContain('trained in scimitars')
+  expect(result(c, [feat, scimitar, { ...deity, data: { favored_weapon: 'staff' } },
+    { ...cleric, data: { attack_proficiency: 'Trained in simple weapons' } }]).missing)
     .toContain('trained in scimitars')
 })
 
