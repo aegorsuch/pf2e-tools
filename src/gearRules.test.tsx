@@ -44,6 +44,29 @@ it('keeps same-named weapon definitions separate by attack ID and by lookup name
   }
 })
 
+it('applies Dervish Dance only to a suitable held scimitar without an occupied off hand', () => {
+  const scimitar = content('weapon', 'Scimitar', { weapon_category: 'Martial', weapon_type: 'Melee', damage: '1d6 slashing', hands: 1 })
+  const dagger = content('weapon', 'Dagger', { weapon_category: 'Simple', weapon_type: 'Melee', damage: '1d4 piercing', hands: 1 })
+  const weapon: OwnedWeapon = { id: 'scimitar', name: 'Scimitar', potency: 0, striking: 0, runes: [] }
+  const c: Character = { ...base, level: 1, className: 'Cleric', deity: 'Sarenrae',
+    feats: [{ name: 'Dervish Dance', type: 'Class Feat', level: 1 }], weapons: [weapon] }
+  const entries = [scimitar, dagger]
+  const attack = (character: Character, blade = weapon) => weaponAttack(character, entries, blade)
+  expect(attack(c)).toMatchObject({ ability: 'dex', damage: '1d6+4 slashing' })
+  expect(attack({ ...c, feats: [] })).toMatchObject({ ability: 'str', damage: '1d6+1 slashing' })
+  expect(attack({ ...c, feats: [{ ...c.feats[0], takenLevel: 2 }] }).ability).toBe('str')
+  expect(attack({ ...c, deity: 'Desna' }).ability).toBe('str')
+  expect(attack({ ...c, className: 'Rogue', subclass: 'Avenger' }).ability).toBe('dex')
+  expect(attack({ ...c, className: 'Rogue', subclass: 'Thief' }).ability).toBe('str')
+  expect(attack({ ...c, weapons: [weapon, { id: 'dagger', name: 'Dagger', potency: 0, striking: 0, runes: [] }] }).ability).toBe('str')
+  expect(attack({ ...c, weapons: [weapon, { id: 'dagger', name: 'Dagger', potency: 0, striking: 0, runes: [], stowed: true }] }).ability).toBe('dex')
+  expect(attack({ ...c, shield: { id: 'shield', name: 'Buckler', hardness: 3, hp: 6, damage: 0, raised: false } }).ability).toBe('str')
+  expect(attack(c, { ...weapon, size: 'Large' }).ability).toBe('str')
+  expect(attack(c, { ...weapon, stowed: true }).ability).toBe('str')
+  expect(attack(c, { ...weapon, name: 'Dagger' })).toMatchObject({ ability: 'str', damage: '1d4+1 piercing' })
+  expect(attack({ ...c, abilities: { ...c.abilities, str: 20 } })).toMatchObject({ ability: 'str', damage: '1d6+5 slashing' })
+})
+
 it('refreshes repaired weapon traits and missing definitions when the catalog changes', () => {
   const original = content('weapon', 'Bastard Sword', { damage: '1d8 slashing', url: 'source' }, 0, ['Two-Hand d12'])
   const custom: ContentEntry = { ...original, id: 'custom', name: 'Custom Sword', source: 'homebrew', traits: ['Two-Hand', 'Versatile'],

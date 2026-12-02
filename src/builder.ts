@@ -9584,6 +9584,16 @@ export function activeUntamedShiftEffects(c: Character, entries: ContentEntry[])
 export const isAutomaticUnarmed = (name: string) => [FIST.name, IRON_FIST.name, CAIRN_FIST.name, SPARK_FIST.name, ORC_TUSKS.name, ANIMAL_FEATURE_CLAWS.name, ANIMAL_FEATURE_JAWS.name, UNTAMED_CLAWS.name, UNTAMED_JAWS.name].includes(name)
   || bestialWeapons.some(entry => entry.name === name) || [...graftAttacks, ...ysokiJaws, shirrenJaws, goblinJaws, mutantBioshock, ijtikriBodySlam, naniteAttack, ...veskAttacks, ...pahtraAttacks.filter(entry => entry.id !== 'sf2e:pahtra:claw'), ...witchAttacks, ...nephilimAttacks, venomousVeskJaws].some(entry => entry.name === name)
 export const FINESSE_SCIMITAR = { id: 'finesse-scimitar', name: 'Finesse Scimitar', base: 'Dogslicer', counts: 'Scimitar' } as const
+export function dervishDanceApplies(c: Character, entries: ContentEntry[], weapon: OwnedWeapon, entry?: ContentEntry) {
+  const base = weapon.name === FINESSE_SCIMITAR.name ? FINESSE_SCIMITAR.counts : entry && namedWeaponBaseName(entry)
+  const size = activeBattleForm(c, entries)?.size ?? giantStatureSize(c, entries) ?? characterSize(c, entries)
+  return c.systems.includes('pf2e') && c.deity === 'Sarenrae'
+    && (c.className === 'Cleric' || rogueRackets(c, entries).includes('Avenger'))
+    && activeFeatsNamed(c, 'Dervish Dance').length > 0 && /^scimitar$/i.test(base ?? '')
+    && (!weapon.size || weapon.size.toLowerCase() === String(size).toLowerCase())
+    && weaponHands(entries, weapon, c) === 1 && weaponHeld(c, entries, weapon)
+    && !equippedShield(c) && equippedHands(c, entries) < totalHandCapacity(c)
+}
 function finesseScimitarEntry(entries: ContentEntry[]): ContentEntry | undefined {
   const base = byName(entries, 'weapon', FINESSE_SCIMITAR.base)
   return base ? { ...base, id: FINESSE_SCIMITAR.id, name: FINESSE_SCIMITAR.name,
@@ -11615,7 +11625,8 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   const deviseAStratagem = c.systems.includes('pf2e') && c.className === 'Investigator' && c.deviseAStratagemActive
     && !!entry && (isRanged(entry) || traits.includes('agile') || traits.includes('finesse')
       || namedWeaponBaseName(entry).toLowerCase() === 'sap')
-  const ability: Ability = deviseAStratagem ? 'int' : ranged ? 'dex' : traits.includes('finesse')
+  const dervishDance = !ranged && !formAttack && dervishDanceApplies(c, entries, w, entry)
+  const ability: Ability = deviseAStratagem ? 'int' : ranged ? 'dex' : (traits.includes('finesse') || dervishDance)
     && dex - dexPenalty > str - conditionPenalty(c, 'str') ? 'dex' : 'str'
   const mod = abilityMod(c.abilities[ability])
   const clumsy = ability === 'dex' ? giantWeaponClumsy(c, entries) : 0
@@ -11678,7 +11689,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     + (normalReach > 0 && !formAttack && category !== 'Unarmed'
     && isFeatEffectActive(c, 'Reckless Riding Lunge') && c.mountedCompanionId
     && c.companions?.some(companion => companion.id === c.mountedCompanionId) && weaponHeld(c, entries, w) ? 5 : 0)
-  const thiefDexDamage = !ranged && traits.includes('finesse') && rogueRackets(c, entries).includes('Thief')
+  const thiefDexDamage = !ranged && (dervishDance || traits.includes('finesse') && rogueRackets(c, entries).includes('Thief'))
     && dex > str - conditionValue(c, 'enfeebled')
   const flat = w.id === OFFENSIVE_DEFENSE_WEAPON_ID ? 0 : !ranged || thrown ? thiefDexDamage ? dex : str
     : traits.includes('propulsive') ? str > 0 ? Math.floor(str / 2) : str : 0

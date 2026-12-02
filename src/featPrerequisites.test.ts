@@ -384,6 +384,30 @@ it('checks Divine Strike against its prerequisite feat and deity favored weapon 
   expect(result(c, [strike, staff, cleric]).manual).toContain("expert with your deity's favored weapon")
 })
 
+it('offers Dervish Dance to qualified clerics and Sarenrae Avengers', () => {
+  const feat = homebrewCharacterOptions([]).find(item => item.name === 'Dervish Dance')!
+  const scimitar = entry('weapon', 'Scimitar', { weapon_category: 'Martial', weapon_type: 'Melee', damage: '1d6 slashing', hands: 1 })
+  const deity = entry('deity', 'Sarenrae', { favored_weapon: 'scimitar' })
+  const cleric = entry('class', 'Cleric', { attack_proficiency: 'Trained in martial weapons' })
+  const rogue = entry('class', 'Rogue', { attack_proficiency: 'Trained in martial weapons' })
+  const entries = [feat, scimitar, deity, cleric, rogue]
+  const c: Character = { ...base, level: 1, className: 'Cleric', deity: 'Sarenrae',
+    abilities: { ...base.abilities, dex: 14 }, rankOverrides: { Performance: 1 } }
+  const slot = { category: 'class' as const, key: 'class:1:0', level: 1 }
+  const result = (character: Character, catalog = entries) => featPrerequisiteChecker(character, catalog)(feat)
+  expect(result(c)).toEqual({ missing: [], manual: [] })
+  expect(eligibleFeats(entries, c, slot)).toContain(feat)
+  const avenger = { ...c, className: 'Rogue', subclass: 'Avenger' }
+  expect(result(avenger)).toEqual({ missing: [], manual: [] })
+  expect(eligibleFeats(entries, avenger, slot)).toContain(feat)
+  expect(result({ ...avenger, subclass: 'Thief' }).missing).toContain('avenger racket')
+  expect(result({ ...c, deity: 'Desna' }).missing).toContain('worshipper of Sarenrae')
+  expect(result({ ...c, abilities: { ...c.abilities, dex: 12 } }).missing).toContain('Dexterity 14')
+  expect(result({ ...c, rankOverrides: { Performance: 0 } }).missing).toContain('trained in Performance')
+  expect(result(c, [feat, scimitar, deity, { ...cleric, data: { attack_proficiency: 'Trained in simple weapons' } }]).missing)
+    .toContain('trained in scimitars')
+})
+
 it('does not qualify an Investigator for Blind-Fight until Perception becomes master at level 9', () => {
   const blindFight = entry('feat', 'Blind-Fight', { prerequisite: 'master in Perception' }, 8, ['Investigator'])
   const investigator = entry('class', 'Investigator', { perception_proficiency: 'Expert' })

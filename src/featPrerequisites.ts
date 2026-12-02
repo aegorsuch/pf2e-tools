@@ -361,7 +361,7 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
     const language = /^([^;,]+) programming language$/.exec(name)
     if (language) return resultFor(language[1].split(/\s+or\s+/).some(option => (facts.programmingLanguages ?? []).some(known => key(known) === option)), text)
     if (name === 'you follow a deity') return resultFor(!!facts.deity, text)
-    const worshipper = /^(?:worshipper|worshiper) of (.+)$/.exec(name)
+    const worshipper = /^(?:worshipper|worshiper) of ([^;,]+)$/.exec(name)
     if (worshipper) return resultFor(key(facts.deity ?? '') === worshipper[1], text)
     if (name === 'bloodline spell') return facts.className === 'Sorcerer' && facts.subclass ? met() : missing(text)
     if (name === 'a bloodline that corresponds with a creature trait' || /^a bloodline based on a specific type of creature$/.test(name)) {
@@ -663,8 +663,8 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
         const group = weapon[1] ?? weapon[2]
         return resultFor(rankSatisfied(facts.weapons[group[0].toUpperCase() + group.slice(1)] ?? 0, rank), text)
       }
-      if (subject === 'sawtooth sabers') {
-        const weaponRank = facts.weaponRank?.('Sawtooth Saber')
+      if (subject === 'sawtooth sabers' || subject === 'scimitars') {
+        const weaponRank = facts.weaponRank?.(subject === 'scimitars' ? 'Scimitar' : 'Sawtooth Saber')
         return weaponRank === undefined ? manual(text) : resultFor(rankSatisfied(weaponRank, rank), text)
       }
     }
@@ -690,7 +690,8 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
       const expected = normalize(role[1])
       const known = role[2] === 'order' ? context.knownOrders.some((order) => normalize(order) === expected)
         : knownEntries(role[1]).some((entry) => entry.kind === 'subclass' && entry.data.class === ROLE_CLASSES[role[2]])
-      if (known || role[2] === 'fatal method' && ['puppeteer', 'reaper'].includes(expected)
+      if (known || role[2] === 'racket' && expected === 'avenger'
+        || role[2] === 'fatal method' && ['puppeteer', 'reaper'].includes(expected)
         || role[2] === 'grim fascination' && ['blood', 'bone', 'flesh', 'spirit'].includes(expected)
         || role[2] === 'paradox' && WITCHWARPER_PARADOXES.some(paradox => key(paradox.name) === expected)
         || role[2] === 'cause' && Object.values(CHAMPION_CAUSE_ALIASES).includes(expected)
