@@ -6209,7 +6209,25 @@ function skillTrainingSkills(c: Character, entries: ContentEntry[]) {
   return trained
 }
 
+const skillRankSourceCaches = new WeakMap<ContentEntry[], {
+  settings: ReturnType<typeof getSettings>
+  values: Map<string, Record<string, string[]>>
+}>()
+
 export function skillRankGrantSources(c: Character, entries: ContentEntry[]) {
+  const settings = getSettings()
+  let cache = skillRankSourceCaches.get(entries)
+  if (!cache || cache.settings !== settings) {
+    cache = { settings, values: new Map() }
+    skillRankSourceCaches.set(entries, cache)
+  }
+  const key = JSON.stringify({ ...c, picture: undefined, updatedAt: undefined })
+  const cached = cache.values.get(key)
+  if (cached) {
+    cache.values.delete(key)
+    cache.values.set(key, cached)
+    return Object.fromEntries(Object.entries(cached).map(([skill, sources]) => [skill, [...sources]]))
+  }
   const sources: Record<string, string[]> = {}
   const add = (skill: string, source: string) => {
     const list = sources[skill] ??= []
@@ -6257,6 +6275,10 @@ export function skillRankGrantSources(c: Character, entries: ContentEntry[]) {
     for (const skill of autoClassSkills(c, entries)) if ((base[skill] ?? 0) > 1) add(skill, 'Automatic class skill advancement')
   if (getSettings().autoLores && c.level >= 3)
     for (const skill of Object.keys(base).filter(name => / lore$/i.test(name) && base[name] > 1)) add(skill, 'Automatic Lore advancement')
+  if (key.length <= 64 * 1024) {
+    if (cache.values.size >= 32) cache.values.delete(cache.values.keys().next().value!)
+    cache.values.set(key, Object.fromEntries(Object.entries(sources).map(([skill, names]) => [skill, [...names]])))
+  }
   return sources
 }
 

@@ -660,6 +660,28 @@ const base: Character = {
   feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
 
+it('keeps cached skill-grant sources isolated and current across character and rule changes', () => {
+  const previous = getSettings().autoClassSkills
+  onTestFinished(() => updateSettings({ autoClassSkills: previous }))
+  const ranger = entry('class', 'Ranger', { skill_proficiency: 'Trained in Nature' })
+  const guard = entry('background', 'Guard', { skill: 'Athletics' })
+  const scholar = entry('background', 'Scholar', { skill: 'Arcana' })
+  const catalog = [ranger, guard, scholar]
+  const c: Character = { ...base, level: 7, className: 'Ranger', background: 'Guard' }
+  updateSettings({ autoClassSkills: false })
+  const first = skillRankGrantSources(c, catalog)
+  expect(first.Athletics).toContain('Guard background')
+  first.Athletics.push('Mutated')
+  const withPicture = { ...c, picture: { id: 'pic', name: 'Portrait', dataUrl: 'data:image/webp;base64,abc' } }
+  expect(skillRankGrantSources(withPicture, catalog).Athletics).toEqual(['Guard background'])
+  const changed = skillRankGrantSources({ ...withPicture, background: 'Scholar' }, catalog)
+  expect(changed.Athletics).toBeUndefined()
+  expect(changed.Arcana).toContain('Scholar background')
+  expect(skillRankGrantSources(c, catalog).Nature).not.toContain('Automatic class skill advancement')
+  updateSettings({ autoClassSkills: true })
+  expect(skillRankGrantSources(c, catalog).Nature).toContain('Automatic class skill advancement')
+})
+
 it('uses Bloodrager starting skills and replaces duplicate background training', () => {
   const barbarian = entry('class', 'Barbarian', {
     skill_proficiency: 'Trained in Athletics, Trained in a number of additional skills equal to 3 plus your Intelligence modifier',
