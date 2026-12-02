@@ -3,7 +3,7 @@ import { activeFeatsNamed, armorEntry, automaticBackpack, automaticSkillItems, a
 import { withNamedWeaponState } from './namedWeapons'
 import { limitedSpellUses } from './featSpells'
 import { getSettings } from './settings'
-import { isHighhelmPlate } from './namedArmor'
+import { isAncestralEmbrace, isHighhelmPlate } from './namedArmor'
 import { hasMagicWarriorMask, SHADOWED_SCALE_MASK } from './magicWarriorMasks'
 import { selectedShoantiEmblem, SHOANTI_EMBLEMS } from './shoantiEmblem'
 
@@ -48,6 +48,7 @@ export function itemSpellUsesChange(c: Character, spell: ItemSpell, spent: numbe
 
 export const presenceIntensifierUsageKey = (id: string) => JSON.stringify([id, 'presence-intensifier', 'suggestion'])
 export const cloakingSkinUsageKey = (id: string) => JSON.stringify([id, 'cloaking-skin', 'invisibility'])
+export const ancestralAvatarUsageKey = (id: string) => JSON.stringify([id, 'activation', 3])
 
 export const MANIACAL_RING_SPELLS = ['Fireball', 'Howling Blizzard'] as const
 export function maniacalRingSources(c: Character, entries: ContentEntry[]) {
@@ -309,7 +310,9 @@ export function itemSpells(c: Character, entries: ContentEntry[]): ItemSpell[] {
             : !/^(?:(?:a|an|the|rank|level|heightened|version|of)\s+|\d+(?:st|nd|rd|th)?(?:[- ](?:rank|level))?\s*)*$/i.test(between)) break
           addSpell(match.name, rankIn(between) ?? rankIn(cast[1].slice(match.index + match.name.length)), {
             actions: action, frequency, condition, ...(dc ? { dc: Number(dc) } : {}),
-            usageKey: JSON.stringify([source.id, activated ? 'activation' : 'description', activation]),
+            usageKey: activated && isAncestralEmbrace(source.name) && normalized(match.name) === 'avatar'
+              ? ancestralAvatarUsageKey(source.id)
+              : JSON.stringify([source.id, activated ? 'activation' : 'description', activation]),
           })
           previous = match.index + match.name.length
         }

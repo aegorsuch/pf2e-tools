@@ -52,7 +52,7 @@ import { ANCESTRAL_AVATAR } from './battleForms'
 import { spellActiveChange } from './builder'
 import { shieldEntry } from './builder'
 import { augmentationBaseDailyUses, augmentationLimitSources, hasDermalPlating, intensifiedElementDamage, isQuantumMultitoolAppendage, isQuickChargeHand, testSubjectDatajack } from './builder'
-import { cloakingSkinUsageKey, itemSpells, itemSpellUses, itemSpellUsesChange, presenceIntensifierUsageKey } from './itemSpells'
+import { ancestralAvatarUsageKey, cloakingSkinUsageKey, itemSpells, itemSpellUses, itemSpellUsesChange, presenceIntensifierUsageKey } from './itemSpells'
 import { AUTOMATIC_JETPACK_ID, armorUpgradeSlots, automaticArmorUpgradeSlotsUsed, automaticSpecificArmorUpgrades, jetpackSpeed } from './builder'
 import { weaponGradeFamily } from './builder'
 import { isDuplicateVeskAttack, sparkFistAppliesToGauntlet, tailbladeInheritance } from './builder'
@@ -2707,6 +2707,8 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
         const wall = isHighhelmPlate(a.name)
         const inheritor = isInheritorPlate(a.name)
         const immortal = isImmortalBastion(a.name)
+        const avatarUsageKey = entry && isAncestralEmbrace(entry.name) ? ancestralAvatarUsageKey(entry.id) : undefined
+        const avatarSpent = avatarUsageKey ? (c.itemSpellUses?.[avatarUsageKey] ?? []).includes(0) : false
         const activations: Record<string, { label: string; active?: boolean; disabled?: boolean; toggle: () => void }> | undefined = wall ? {
           'Activation 1': { label: `${a.strongholdWallActive ? 'Dismiss' : 'Activate'} Highhelm wall`,
             active: a.strongholdWallActive, disabled: !a.strongholdWallActive && (!a.worn || !!a.strongholdWallUsed),
@@ -2754,6 +2756,21 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
             {a.id === INVENTOR_ARMOR_ID && <ArmorModifications c={c} entries={entries} save={save} />}
             {a.id !== INVENTOR_ARMOR_ID && displayEntryWithUnit?.description && !entry?.data.named_armor && <small>{displayEntryWithUnit.description}</small>}
             <NamedArmorAbilities entry={displayEntryWithUnit} inlineSummary activations={activations}
+              uses={avatarUsageKey ? {
+                'Ancestry Feat': <span className="focus-tracker" role="group" aria-label={`${a.ancestralFeatUsed ? 0 : 1} of 1 Ancestry Feat uses remaining`}
+                  onClick={event => event.stopPropagation()}>
+                  <button type="button" className="focus-point" aria-pressed={!a.ancestralFeatUsed}
+                    aria-label={`${a.ancestralFeatUsed ? 'Restore' : 'Spend'} Ancestry Feat use`}
+                    onClick={() => update(a.id, { ancestralFeatUsed: !a.ancestralFeatUsed })} />
+                </span>,
+                Avatar: <span className="focus-tracker" role="group" aria-label={`${avatarSpent ? 0 : 1} of 1 Avatar uses remaining`}
+                  onClick={event => event.stopPropagation()}>
+                  <button type="button" className="focus-point" aria-pressed={!avatarSpent}
+                    aria-label={`${avatarSpent ? 'Restore' : 'Spend'} Ancestral Embrace Avatar use`}
+                    onClick={() => save({ itemSpellUses: { ...c.itemSpellUses,
+                      [avatarUsageKey]: avatarSpent ? [] : [0] } })} />
+                </span>,
+              } : undefined}
               damageRolls={['Rebounding Breastplate', 'Rebounding Full Plate', 'Rebounding Bastion Plate'].includes(a.name) ? {
                 'Kinetic Pulse': { name: 'Kinetic Pulse', damage: { label: 'Damage', dice: 12, sides: 6, type: 'force' },
                   disabled: !a.worn, toggleResult: true },

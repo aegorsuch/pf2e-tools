@@ -1,11 +1,14 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { Children, isValidElement, type ReactNode } from 'react'
+import { Children, isValidElement, type ComponentProps, type ReactNode } from 'react'
 import { afterEach, beforeEach, expect, it, onTestFinished } from 'vitest'
 import { mapAonHit, mapAonHits } from './aon'
 import snapshot from '../public/data/aon-pf2e.json?raw'
 import sfSnapshot from '../public/data/aon-sf2e.json?raw'
 import { faithTattooOptions, faithTattooSources, itemSpells, itemSpellUses } from './itemSpells'
 import { ItemSpellUses, SpellsSection } from './SpellsSection'
+import { ArmorList } from './GearSection'
+import { NamedArmorAbilities } from './NamedArmorAbilities'
+import { specificMagicItemName } from './equipmentGroups'
 import type { Character, ContentEntry } from './types'
 import { getSettings, updateSettings } from './settings'
 
@@ -631,11 +634,55 @@ it('provides actionable healing and Ancestral Embrace Avatar in item spells', ()
   const charm = make('Healing Charm', 'item', 'Activate Two Actions; Frequency once per day; Effect You cast a 3rd-rank heal spell.')
   const c: Character = { ...base, equipment: [{ name: charm.name, qty: 1 }],
     armors: [{ id: 'armor', name: embrace.name, worn: true, potency: 0, resilient: 0, runes: [] }] }
+  const avatarGrant = itemSpells(c, [embrace, hide, avatar, charm, heal]).find(spell => spell.name === 'Avatar')!
+  expect(avatarGrant.usageKey).toEqual(JSON.stringify([avatarGrant.source.id, 'activation', 3]))
   const html = renderToStaticMarkup(<SpellsSection c={c} entries={[embrace, hide, avatar, charm, heal]} save={() => {}} />)
   expect(html).toContain('aria-label="Avatar options"')
   expect(html).toContain('aria-label="Avatar active"')
   expect(html).toContain('aria-label="Roll Heal: 2-action healing"')
 })
+
+it.each(['Ancestral Embrace', 'Ancestral Embrace Leather Armor', 'Ancestral Embrace Hide Armor', 'Ancestral Embrace Heavy Hide Armor'])(
+  'tracks Ancestral Embrace activations and synchronizes Avatar uses for %s', name => {
+    const entries = [official('Ancestral Embrace'), official('Hide Armor'), official('Leather Armor'), official('Avatar')]
+    let c: Character = { ...base, armors: [{ id: 'armor', name, worn: true, potency: 0, resilient: 0, runes: [] }] }
+    const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+    const abilities = () => {
+      let props: ComponentProps<typeof NamedArmorAbilities> | undefined
+      const visit = (node: ReactNode) => Children.forEach(node, child => {
+        if (!isValidElement<{ children?: ReactNode }>(child)) return
+        if (child.type === NamedArmorAbilities) props = child.props as ComponentProps<typeof NamedArmorAbilities>
+        else visit(child.props.children)
+      })
+      visit(ArmorList({ c, entries, save, part: 'armor' }))
+      if (!props) throw new Error('Missing armor abilities')
+      return NamedArmorAbilities(props)
+    }
+    const grant = () => itemSpells(c, entries).find(spell => spell.name === 'Avatar')!
+    expect(itemSpellUses(c, grant())?.remaining).toBe(1)
+    findUseButton(abilities(), 'Spend Ancestry Feat use')!()
+    expect(c.armors?.[0].ancestralFeatUsed).toBe(true)
+    findUseButton(abilities(), 'Spend Ancestral Embrace Avatar use')!()
+    expect(itemSpellUses(c, grant())?.remaining).toBe(0)
+    expect(findUseButton(ItemSpellUses({ c, save, spell: grant() }),
+      `Restore Avatar (${specificMagicItemName(grant().source)}) use 1`)).toBeTypeOf('function')
+    findUseButton(ItemSpellUses({ c, save, spell: grant() }),
+      `Restore Avatar (${specificMagicItemName(grant().source)}) use 1`)!()
+    expect(findUseButton(abilities(), 'Spend Ancestral Embrace Avatar use')).toBeTypeOf('function')
+    findUseButton(ItemSpellUses({ c, save, spell: grant() }),
+      `Spend Avatar (${specificMagicItemName(grant().source)}) use 1`)!()
+    expect(findUseButton(abilities(), 'Restore Ancestral Embrace Avatar use')).toBeTypeOf('function')
+    c = { ...c, armors: c.armors!.map(armor => ({ ...armor, worn: false })) }
+    expect(findUseButton(abilities(), 'Restore Ancestry Feat use')).toBeTypeOf('function')
+    expect(findUseButton(abilities(), 'Restore Ancestral Embrace Avatar use')).toBeTypeOf('function')
+    c = { ...c, armors: c.armors!.map(armor => ({ ...armor, worn: true })) }
+    expect(itemSpellUses(c, grant())?.remaining).toBe(0)
+    findUseButton(abilities(), 'Restore Ancestral Embrace Avatar use')!()
+    expect(itemSpellUses(c, grant())?.remaining).toBe(1)
+    findUseButton(abilities(), 'Restore Ancestry Feat use')!()
+    expect(c.armors?.[0].ancestralFeatUsed).toBe(false)
+  },
+)
 
 it('includes spells from worn armor runes and removes them when armor is taken off', () => {
   const rune = make('Spell Rune', 'item', 'Activate Two Actions; Effect You cast a 2nd-rank fear spell.')

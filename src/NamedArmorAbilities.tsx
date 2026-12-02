@@ -1,14 +1,15 @@
-import type { ComponentProps } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import { ActionIcon } from './ActionIcon'
 import { namedArmorAbilities } from './namedArmor'
 import { DamageRoll } from './SpellDamage'
 import type { ContentEntry } from './types'
 
-export function NamedArmorAbilities({ entry, inlineSummary = false, avatar, activations, damageRolls }: {
+export function NamedArmorAbilities({ entry, inlineSummary = false, avatar, activations, damageRolls, uses }: {
   entry?: ContentEntry; inlineSummary?: boolean
   avatar?: { active: boolean; disabled: boolean; toggle: () => void }
   activations?: Record<string, { label: string; active?: boolean; disabled?: boolean; toggle: () => void }>
   damageRolls?: Record<string, Omit<ComponentProps<typeof DamageRoll>, 'actions'>>
+  uses?: Record<string, ReactNode>
 }) {
   const abilities = namedArmorAbilities(entry)
   if (!abilities.length) return null
@@ -28,7 +29,7 @@ export function NamedArmorAbilities({ entry, inlineSummary = false, avatar, acti
           aria-label={`${avatar.active ? 'Dismiss' : 'Activate'} Ancestral Embrace Avatar`}
           aria-pressed={avatar.active} disabled={avatar.disabled}
           onClick={event => { event.preventDefault(); event.stopPropagation(); avatar.toggle() }}><ActionIcon actions={ability.actions} /></button>
-        : <ActionIcon actions={ability.actions} />}</summary>
+        : <ActionIcon actions={ability.actions} />}{uses?.[ability.name]}</summary>
       {ability.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
     </details>)}
   </div>
