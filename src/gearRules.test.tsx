@@ -52,8 +52,9 @@ it('applies Dervish Dance only to a suitable held scimitar without an occupied o
     feats: [{ name: 'Dervish Dance', type: 'Class Feat', level: 1 }], weapons: [weapon] }
   const entries = [scimitar, dagger]
   const attack = (character: Character, blade = weapon) => weaponAttack(character, entries, blade)
-  expect(attack(c)).toMatchObject({ ability: 'dex', damage: '1d6+4 slashing' })
+  expect(attack(c)).toMatchObject({ ability: 'dex', damage: '1d6+1 slashing', traits: expect.arrayContaining(['Finesse']) })
   expect(attack({ ...c, feats: [] })).toMatchObject({ ability: 'str', damage: '1d6+1 slashing' })
+  expect(attack({ ...c, feats: [] }).traits).not.toContain('Finesse')
   expect(attack({ ...c, feats: [{ ...c.feats[0], takenLevel: 2 }] }).ability).toBe('str')
   expect(attack({ ...c, deity: 'Desna' }).ability).toBe('str')
   expect(attack({ ...c, className: 'Rogue', subclass: 'Avenger' }).ability).toBe('dex')
@@ -61,6 +62,7 @@ it('applies Dervish Dance only to a suitable held scimitar without an occupied o
   expect(attack({ ...c, weapons: [weapon, { id: 'dagger', name: 'Dagger', potency: 0, striking: 0, runes: [] }] }).ability).toBe('str')
   expect(attack({ ...c, weapons: [weapon, { id: 'dagger', name: 'Dagger', potency: 0, striking: 0, runes: [], stowed: true }] }).ability).toBe('dex')
   expect(attack({ ...c, shield: { id: 'shield', name: 'Buckler', hardness: 3, hp: 6, damage: 0, raised: false } }).ability).toBe('str')
+  expect(attack({ ...c, shield: { id: 'shield', name: 'Buckler', hardness: 3, hp: 6, damage: 0, raised: false } }).traits).not.toContain('Finesse')
   expect(attack(c, { ...weapon, size: 'Large' }).ability).toBe('str')
   expect(attack(c, { ...weapon, stowed: true }).ability).toBe('str')
   expect(attack(c, { ...weapon, name: 'Dagger' })).toMatchObject({ ability: 'str', damage: '1d4+1 piercing' })

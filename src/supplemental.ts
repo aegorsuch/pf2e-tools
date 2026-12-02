@@ -615,7 +615,7 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
       { class: 'Operative', repeatable: true }), systems: ['sf2e'] },
     homebrewFeat('bony-plates', 'Bony Plates', 1, ['Lizardfolk'], BONY_PLATES_DESCRIPTION),
     homebrewFeat('dervish-dance', 'Dervish Dance', 1, ['Cleric', 'Rogue'],
-      'While wielding a scimitar sized for you in one hand, with your other hand free of weapons and shields, you can use Dexterity instead of Strength for melee attack and damage rolls. For feats and class abilities, the scimitar also counts as a one-handed piercing weapon; its actual damage type does not change.',
+      'While wielding a scimitar sized for you in one hand, with your other hand free of weapons and shields, the scimitar gains the finesse trait.',
       { class: 'Cleric, Rogue', prerequisite: 'worshipper of Sarenrae; Dexterity 14; trained in Performance; trained in scimitars; [Rogue] Avenger racket' }),
     homebrewFeat('incredible-undead-familiar', 'Incredible Undead Familiar', 10, ['Necromancer'],
       'You infuse your undead familiar with even more void energy. You can select five familiar or master abilities each day, instead of three.',

@@ -11470,6 +11470,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   const hydraulicFist = !!entry && /^(?:iron )?fists?$/i.test(entry.name) && !!activeFeatsNamed(c, 'Hydraulic Pistons').length
   const mechanicMods = c.className === 'Mechanic' && c.systems.includes('sf2e') && weaponCategory(entry) !== 'Unarmed'
     ? c.mechanicWeaponMods?.[w.id] : undefined
+  const dervishDance = !!entry && !formAttack && !isRanged(entry) && dervishDanceApplies(c, entries, w, entry)
   if (entry && !isRanged(entry)) {
     const gauntlet = isFistWeapon(entry, w)
     const shield = getSettings().bucklerMeleeFinesse ? shieldAttachmentSource(c, w) : undefined
@@ -11479,6 +11480,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
         && weaponCategory(entry) === 'Unarmed' && !isRanged(entry) ? ['Razing'] : []),
       ...(gauntlet ? inheritedGauntletTraits(c, entries).filter(trait => trait.toLowerCase() !== 'finesse') : []),
       ...(shield?.attachedWeapon && isBucklerShield(shield.name) ? ['Finesse'] : []),
+      ...(dervishDance ? ['Finesse'] : []),
       ...(w.name === KLAR_BLADE.name && thunderAndFangActive(c)
         && shieldAttachmentSource(c, w)?.id === equippedShield(c)?.id
         && !(c.className === 'Barbarian' && c.raging) ? ['Agile'] : []),
@@ -11625,8 +11627,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   const deviseAStratagem = c.systems.includes('pf2e') && c.className === 'Investigator' && c.deviseAStratagemActive
     && !!entry && (isRanged(entry) || traits.includes('agile') || traits.includes('finesse')
       || namedWeaponBaseName(entry).toLowerCase() === 'sap')
-  const dervishDance = !ranged && !formAttack && dervishDanceApplies(c, entries, w, entry)
-  const ability: Ability = deviseAStratagem ? 'int' : ranged ? 'dex' : (traits.includes('finesse') || dervishDance)
+  const ability: Ability = deviseAStratagem ? 'int' : ranged ? 'dex' : traits.includes('finesse')
     && dex - dexPenalty > str - conditionPenalty(c, 'str') ? 'dex' : 'str'
   const mod = abilityMod(c.abilities[ability])
   const clumsy = ability === 'dex' ? giantWeaponClumsy(c, entries) : 0
@@ -11689,7 +11690,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     + (normalReach > 0 && !formAttack && category !== 'Unarmed'
     && isFeatEffectActive(c, 'Reckless Riding Lunge') && c.mountedCompanionId
     && c.companions?.some(companion => companion.id === c.mountedCompanionId) && weaponHeld(c, entries, w) ? 5 : 0)
-  const thiefDexDamage = !ranged && (dervishDance || traits.includes('finesse') && rogueRackets(c, entries).includes('Thief'))
+  const thiefDexDamage = !ranged && traits.includes('finesse') && rogueRackets(c, entries).includes('Thief')
     && dex > str - conditionValue(c, 'enfeebled')
   const flat = w.id === OFFENSIVE_DEFENSE_WEAPON_ID ? 0 : !ranged || thrown ? thiefDexDamage ? dex : str
     : traits.includes('propulsive') ? str > 0 ? Math.floor(str / 2) : str : 0
