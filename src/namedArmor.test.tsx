@@ -821,6 +821,7 @@ it('labels Ancestral Embrace activations for every armor variant', () => {
   for (const name of ['Ancestral Embrace Leather Armor', hideEmbraceName, 'Ancestral Embrace Heavy Hide Armor', 'Ancestral Embrace']) {
     const entry = armorEntry(character, entries, name)!
     const abilities = namedArmorAbilities(entry)
+    expect(abilities.map(ability => ability.name)).toEqual(['Summary', 'Ancestry Feat', 'Avatar', 'Collective Memories', 'Destruction'])
     expect(abilities.find(ability => ability.name === 'Ancestry Feat')?.actions).toBe('Free Action')
     expect(abilities.some(ability => ability.name === 'Activation 1')).toBe(false)
     const activation = abilities.find(ability => ability.name === 'Collective Memories')

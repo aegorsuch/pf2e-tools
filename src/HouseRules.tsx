@@ -46,6 +46,8 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
     description: 'Worn Ancestral Embrace hide armor grants the Collective Memories ritual.' },
   { key: 'briarGreatsword', label: 'Briar Greatsword',
     description: 'Add a greatsword variant of Briar.' },
+  { key: 'briarKeen', label: 'Briar Keen',
+    description: 'Briar gains Keen instead of Shifting at 1 Sharpness Point.' },
   { key: 'spiderLegLivingWeapon', label: 'Fleshwarp Spider Leg',
     description: 'Living Weapon can grant a spider leg unarmed attack: 1d4 piercing, finesse, and reach.' },
   { key: 'animalFeatureFinesseJaws', label: 'Animal Feature Finesse Jaws',

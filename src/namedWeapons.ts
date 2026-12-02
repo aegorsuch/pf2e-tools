@@ -378,13 +378,15 @@ export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: Ow
   const oakenRank = baseOakenRank && level !== undefined && getSettings().innateAutoHeighten
     ? Math.max(baseOakenRank, Math.ceil(level / 2)) : baseOakenRank
   const oakenResistance = 2 * Math.floor(oakenRank / 2)
-  const remastered = active.replace(/\bcasts (?:an? )?(?:[2468](?:nd|th)-level )?barkskin on its partner\.?/gi,
+  const remastered = (getSettings().briarKeen ? active.replace(/\bshifting\b/gi, 'keen') : active)
+    .replace(/\bcasts (?:an? )?(?:[2468](?:nd|th)-level )?barkskin on its partner\.?/gi,
     `casts rank ${oakenRank} Oaken Resilience on its partner. For 10 minutes, the partner gains resistance ${oakenResistance} to bludgeoning and piercing damage and weakness ${oakenResistance * 3 / 2} to fire. After taking fire damage, the partner can Dismiss the spell as a free action triggered by that damage; this does not reduce the triggering damage.`)
     .replace(/\bbarkskin\b/gi, 'Oaken Resilience')
   return { ...entry, description: [intro, remastered, destruction < 0 ? '' : entry.description.slice(destruction)].join('\n\n'),
     traits: [...entry.traits.filter(trait => trait !== 'Intelligent'), ...(points >= 4 ? ['Intelligent'] : [])],
     data: { ...entry.data, named_weapon_potency: points >= 8 ? 4 : 3, named_weapon_striking: points >= 4 ? 3 : 2,
-      named_weapon_runes: artifactRunes(entry, [points >= 1 ? 'Shifting' : '', points >= 20 ? 'Vorpal' : '', 'Serrating'].filter(Boolean).join(';')),
+      named_weapon_runes: artifactRunes(entry, [points >= 1 ? getSettings().briarKeen ? 'Keen' : 'Shifting' : '',
+        points >= 20 ? 'Vorpal' : '', 'Serrating'].filter(Boolean).join(';')),
       named_weapon_oaken_rank: oakenRank,
       artifact_activation_actions: ['Single Action', 'Reaction', 'Reaction', 'Reaction'].slice(0,
         points >= 20 ? 4 : points >= 14 ? 3 : points >= 8 ? 2 : points >= 4 ? 1 : 0).join(';'),

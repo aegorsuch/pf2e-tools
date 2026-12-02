@@ -949,7 +949,7 @@ it.each([false, true])('persists Briar points, rejects invalid inputs, and remov
     '14 Sharpness Points Briar gains conditional vorpal.',
     '20 Sharpness Points Briar gains vorpal.',
   ])
-  const entries = [...namedCatalog, rune('Shifting'), briar]
+  const entries = [...namedCatalog, rune('Keen'), briar]
   let saved = { ...c, weapons: [owned('Briar')] }
   const save = vi.fn((patch: Partial<Character>) => { saved = { ...saved, ...patch } })
   const render = () => WeaponList({ c: saved, entries, save, displayOnly })
@@ -958,7 +958,7 @@ it.each([false, true])('persists Briar points, rejects invalid inputs, and remov
   changeControl(render(), 'Briar Sharpness Points', '25')
   saved = JSON.parse(JSON.stringify(saved))
   expect(saved.weapons[0].briarSharpness).toBe(20)
-  expect(effectiveWeapon(saved, entries, saved.weapons[0]).runes).toEqual(['Shifting', 'Vorpal', 'Serrating', 'Grievous'])
+  expect(effectiveWeapon(saved, entries, saved.weapons[0]).runes).toEqual(['Keen', 'Vorpal', 'Serrating', 'Grievous'])
   saved.weapons[0].briarSharpness = 25
   expect(findControl(render(), 'Briar Sharpness Points')?.props).toMatchObject({ value: 20, max: 20 })
   changeControl(render(), 'Briar Sharpness Points', '19')
@@ -966,6 +966,28 @@ it.each([false, true])('persists Briar points, rejects invalid inputs, and remov
   changeControl(render(), 'Briar Sharpness Points', '0')
   expect(effectiveWeapon(saved, entries, saved.weapons[0])).toMatchObject({ potency: 3, striking: 2, runes: ['Serrating', 'Grievous'] })
   expect(saved.weapons[0]).toMatchObject({ id: 'bow', potency: 0, striking: 0, runes: [] })
+})
+
+it('replaces Briar Shifting with Keen at every earned tier without changing saved runes', () => {
+  const previous = getSettings().briarKeen
+  onTestFinished(() => updateSettings({ briarKeen: previous }))
+  const briar = specific('Briar', 'Bastard Sword', '+3 greater striking cold iron', [1, 4, 8, 14, 20]
+    .map(points => `${points} Sharpness Point${points === 1 ? '' : 's'} Briar gains shifting.`))
+  const entries = [...namedCatalog, melee('Greatsword', '1d12 slashing'), briar, rune('Keen'), rune('Shifting')]
+  for (const name of ['Briar', 'Briar (Greatsword)']) {
+    for (const points of [0, 1, 4, 8, 14, 20]) {
+      const weapon = { ...owned(name), briarSharpness: points }
+      updateSettings({ briarKeen: true })
+      const entry = withNamedWeaponState(weaponEntry(entries, name), weapon)!
+      const runes = effectiveWeapon({ ...c, weapons: [weapon] }, entries, weapon).runes
+      expect(runes.includes('Keen')).toBe(points >= 1)
+      expect(runes).not.toContain('Shifting')
+      if (points >= 1) expect(entry.description).toMatch(/gains keen/i)
+      updateSettings({ briarKeen: false })
+      expect(effectiveWeapon({ ...c, weapons: [weapon] }, entries, weapon).runes.includes('Shifting')).toBe(points >= 1)
+      expect(weapon.runes).toEqual([])
+    }
+  }
 })
 
 it.each([false, true])('toggles remastered Briar Oaken Resilience at each earned rank without affecting a familiar (%s)', displayOnly => {
