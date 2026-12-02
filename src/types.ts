@@ -92,6 +92,8 @@ export interface OwnedWeapon {
   briarOakenResilienceActive?: boolean
   stoneraiserUsed?: boolean
   warmingZephyrActive?: boolean
+  thunderDanceActive?: boolean
+  skyriderFlightActive?: boolean
   sarenraeScimitar?: boolean
   coldstarForm?: 'Paired' | 'Flame' | 'Frost' | 'Merged'
   azlantiBond?: 0 | 1 | 2

@@ -31,7 +31,7 @@ export const usesFullItemRules = (source: Record<string, unknown>) =>
 
 // Retain these legacy oaths because their remaster replacements have different mechanics.
 export const RETAINED_LEGACY_FEAT_IDS = ['feat-219', 'feat-220', 'feat-1669']
-export const RETAINED_LEGACY_EQUIPMENT_IDS = ['equipment-290', 'equipment-291']
+export const RETAINED_LEGACY_EQUIPMENT_IDS = ['equipment-290', 'equipment-291', 'equipment-387']
 
 // Old Ranger snare feats; keep the remastered Snarecrafter archetype instead.
 export const EXCLUDED_LEGACY_RANGER_FEAT_IDS = [

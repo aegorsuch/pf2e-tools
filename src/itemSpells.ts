@@ -104,6 +104,7 @@ const normalized = (text: string) => text.replace(/[\u2018\u2019]/g, "'").toLowe
 const aliases: Record<string, string> = {
   barkskin: 'oaken resilience', 'disguise self': 'illusory disguise', 'searing light': 'holy light',
   'dimension door': 'translocate', 'pass without trace': 'vanishing tracks', regeneration: 'regenerate',
+  'freedom of movement': 'unfettered movement',
 }
 const catalogs = new WeakMap<ContentEntry[], {
   names: RegExp; nameMatches: Map<string, { name: string; index: number }[]>
@@ -218,11 +219,14 @@ export function itemSpells(c: Character, entries: ContentEntry[]): ItemSpell[] {
       const gradeRank = new RegExp(`${escape(name)}(?: spell)? is (\\d+)(?:st|nd|rd|th)[- ]rank`, 'i').exec(text)?.[1]
       const cantrip = entry?.traits.some(trait => /^cantrip$/i.test(trait))
       const itemRank = gradeRank ? Number(gradeRank) : rank === 0 || rank === undefined && cantrip ? Math.ceil(c.level / 2) : rank ?? entry?.level ?? 1
+      const ovinrbaane = source.data.named_weapon_source === 'Ovinrbaane'
       out.push({ source, name: entry?.name ?? name, entry,
         usageKey: JSON.stringify([source.id, 'spell', normalized(entry?.name ?? name)]),
         usesSpellcasting: staff || source.traits.some(trait => /^(?:wand|scroll|spellheart)$/i.test(trait))
           || /(?:your|wielder's) spell (?:DC|attack)|your spellcasting/i.test(text),
         ...details,
+        ...(ovinrbaane ? { condition: [details.condition, 'In combat against a foe of your level or higher'].filter(Boolean).join('; '),
+          ...(key === 'dispel magic' ? { note: 'Counteract modifier +31.' } : {}) } : {}),
         rank: Math.max(minimumRank, details.rank ?? itemRank),
         ...(bladeAttack !== undefined ? { attackBonus: bladeAttack, dc: 10 + bladeAttack, usesSpellcasting: false } : {}),
         ...(atWill ? { frequency: 'At will' } : {}),

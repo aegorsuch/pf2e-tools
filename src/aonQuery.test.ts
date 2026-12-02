@@ -318,10 +318,12 @@ it('retains the two legacy alignment runes referenced by artifacts without enabl
   }
   await fetchAonHits('pf2e', fetchFn)
   expect(queries.find(query => query.category === 'equipment')?.mustNot).toContainEqual({
-    bool: { filter: [{ exists: { field: 'remaster_id' } }], must_not: [{ ids: { values: ['equipment-290', 'equipment-291'] } }] },
+    bool: { filter: [{ exists: { field: 'remaster_id' } }], must_not: [{ ids: { values: ['equipment-290', 'equipment-291', 'equipment-387'] } }] },
   })
   expect(mapAonHit({ _id: 'equipment-290', _source: { name: 'Anarchic', category: 'equipment',
     url: '/Equipment.aspx?ID=290' } }, 'pf2e')?.data.url).toBe('https://2e.aonprd.com/Equipment.aspx?ID=290&NoRedirect=1')
+  expect(mapAonHit({ _id: 'equipment-387', _source: { name: 'Frost Brand', category: 'equipment',
+    url: '/Equipment.aspx?ID=387' } }, 'pf2e')?.data.url).toBe('https://2e.aonprd.com/Equipment.aspx?ID=387&NoRedirect=1')
 })
 
 it('keeps full equipment rules for clickable item descriptions instead of truncated summaries', async () => {

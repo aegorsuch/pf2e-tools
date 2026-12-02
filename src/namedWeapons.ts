@@ -23,9 +23,12 @@ const BASES: Record<string, string[]> = {
   'Azlanti Diamond': ['Longsword'],
   Blackaxe: ['Greataxe'],
   'Blade of the Black Sovereign': ['Greatsword', 'Bastard Sword'],
+  Calamity: ['Greatsword'],
   'Cane of the Maelstrom': ['Club'],
   "Clear Cutter's Axe": ['Hatchet'],
   'Fungicidal Hatchet': ['Hatchet'],
+  'Frost Brand': ['Greatsword'],
+  Gearblade: ['Greatsword', 'Bastard Sword', 'Longsword', 'Shortsword'],
   'Scalding Gauntlets': ['Spiked Gauntlet', 'Gauntlet', 'Bladed Gauntlet', 'Clawed Gauntlet'],
   "Cayden's Tankard": ['Light Hammer'],
   'Coldstar Pistols': ['Dueling Pistol', 'Clan Pistol'],
@@ -42,6 +45,9 @@ const BASES: Record<string, string[]> = {
   Ovinrbaane: ['Greatsword'],
   'Phoenix Fighting Fan': ['Fighting Fan'],
   Ridill: ['Greatsword'],
+  'Skyrider Sword': ['Greatsword'],
+  'Skyrider Sword (Greater)': ['Greatsword'],
+  'Thundering Fury Dadao': ['Greatsword'],
   Serithtial: ['Longsword', 'Bastard Sword', 'Dagger', 'Shortsword', 'Scimitar', 'Falchion', 'Greatsword', 'Rapier'],
   'Soulcutter (Artifact)': ['Elven Curve Blade'],
   "Sorshen's Sinuous Guisarme": ['Guisarme'],
@@ -67,6 +73,9 @@ const ACTIONS: Record<string, { name: string; actions: string }[]> = {
   'Coldstar Pistols': [{ name: 'Switch form and Feint', actions: 'Single Action' }, { name: 'Twin shots', actions: 'Single Action' }],
   'Stoneraiser Javelin': [{ name: 'Raise Stalagmites', actions: 'Single Action' }],
   "South Wind's Scorch Song": [{ name: 'Warming Zephyr', actions: 'Free Action' }],
+  Gearblade: [{ name: 'Grinding Disarm', actions: 'Reaction' }],
+  'Skyrider Sword': [{ name: 'Flight', actions: 'Single Action' }, { name: 'Flying Strike', actions: 'Two Actions' }],
+  'Skyrider Sword (Greater)': [{ name: 'Flight', actions: 'Single Action' }, { name: 'Flying Strike', actions: 'Two Actions' }],
 }
 
 const MATERIALS: Record<string, string> = {
@@ -150,6 +159,8 @@ function enhancements(item: ContentEntry, family: ContentEntry[], runes: { name:
 export function makeNamedWeaponEntries(entries: ContentEntry[], runes: { name: string }[]) {
   const items = entries.filter(entry => entry.kind === 'item' && !entry.deleted
     && entry.name !== 'Wintershot' && !/^Scalding Gauntlets \(/.test(entry.name) && entry.name !== "Meloth's Lifedrinker"
+    && !(entry.id === 'aon:pf2e:equipment-1432'
+      && entries.some(peer => peer.id === 'aon:pf2e:equipment-1432-1349' && !peer.deleted))
     && (entry.data.item_subcategory === 'Specific Magic Weapons' || entry.name === 'Wintershot (Artifact)' || !!BASES[entry.name]))
   const generated = items.flatMap(item => {
     const sourceName = item.name === "Meloth's Lifedrinker (Improved)" ? "Meloth's Lifedrinker"
@@ -163,6 +174,9 @@ export function makeNamedWeaponEntries(entries: ContentEntry[], runes: { name: s
     const composite = /^composite /i.test(originalBase)
     const family = items.filter(peer => peer.data.url && peer.data.url === item.data.url)
     const fixed = enhancements(item, family, runes)
+    if (item.name === 'Gearblade') Object.assign(fixed, {
+      named_weapon_potency: 2, named_weapon_striking: 2, named_weapon_runes: '', named_weapon_rules_missing: false,
+    })
     if (item.name === "Ghosthand's Comet") Object.assign(fixed, {
       named_weapon_potency: 4, named_weapon_striking: 3, named_weapon_runes: 'Bane;Impactful (Greater)', named_weapon_rules_missing: false,
     })
@@ -183,14 +197,20 @@ export function makeNamedWeaponEntries(entries: ContentEntry[], runes: { name: s
         const astral = text.replace(/\[speed\]\(\/Equipment\.aspx\?ID=\d+\)/i, '[Astral](/Equipment.aspx?ID=2832)')
         return astral.replace(/\[ghost touch\]\([^)]+\)/i, 'Returning')
       }
-      const common = replaceDawnRunes(rawCommon)
+      const common = item.name === 'Skyrider Sword (Greater)'
+        ? replaceDawnRunes(rawCommon).replace(/Frequency once per day/i, 'Frequency unlimited')
+          .replace(/for up to 10 minutes/i, 'until dismissed')
+        : replaceDawnRunes(rawCommon)
       const section = replaceDawnRunes(rawSection)
       const native = base.name.replace(/ \((?:Melee|Ranged)\)$/, '').toLowerCase() === originalBase.toLowerCase()
-      const custom = !native && !['Serithtial', "Hunter's Dawn"].includes(item.name)
+      const custom = !native && !['Serithtial', "Hunter's Dawn", 'Gearblade'].includes(item.name)
       const label = /\((Melee|Ranged)\)$/.exec(base.name)?.[1] ?? base.name.replace(/^Composite /i, '')
       const traits = [...new Map([...base.traits.filter(trait => !/^(?:common|uncommon|rare|unique)$/i.test(trait)),
         ...(item.name === 'Scalding Gauntlets' ? ['Free-Hand'] : []),
         ...item.traits].map(trait => [trait.toLowerCase(), trait])).values()]
+      if (item.name === 'Gearblade') {
+        traits.splice(0, traits.length, ...traits.filter(trait => !/^versatile\b/i.test(trait)), 'Disarm', 'Versatile B')
+      }
       const fixedRunes = fixed.named_weapon_runes.split(';').filter(Boolean)
       const formRunes = item.name === "Hunter's Dawn"
         ? [...new Set([...fixedRunes.filter(rune => runeBase(rune) !== 'Ghost Touch'), 'Returning'])].join(';')

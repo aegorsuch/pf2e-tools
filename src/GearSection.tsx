@@ -28,7 +28,7 @@ import { GearSystemFilter } from './GearSystemFilter'
 import { matchesGearSystem, type GearSystem } from './gearSystem'
 import { TotalBreakdown } from './TotalBreakdown'
 import { BRIAR_MAX_SHARPNESS, briarSharpnessPoints, namedWeaponAbilities, namedWeaponEnhancements, namedWeaponStrikeNote } from './namedWeapons'
-import { scimitarRunes } from './builder'
+import { canRideSkyrider, scimitarRunes } from './builder'
 import { crimsonClawUsesVersatileSlashing, installedHardlightUpgrades, isFeatEffectActive, raptorialEdgeImproved, solarianOrbitalCrystals } from './builder'
 import { getSettings } from './settings'
 import { ARMIGER_ARMOR_ID, automaticArmorFundamentals, automaticArmorPropertyRunes, BONY_PLATE_RUNE_FAMILIES, BONY_PLATES_ID, canWearWithAttachedArmor, INVENTOR_ARMOR_ID, INVENTOR_SUITS, isGrantedArmor } from './grantedArmor'
@@ -1536,6 +1536,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
   })
   const update = (id: string, patch: Partial<OwnedWeapon>) => {
     const weapon = weapons.find((weapon) => weapon.id === id)
+    if (patch.stowed || patch.cheekStored) patch = { ...patch, skyriderFlightActive: false }
     if (weapon && patch.runes && osteoArmamentRune(c, entries, weapon)) {
       const enhanced = effectiveWeapon(c, entries, weapon)
       const hidden = weapon.runes.filter(rune => runeBaseName(rune) === 'Decaying' || !enhanced.runes.includes(rune))
@@ -1983,6 +1984,11 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const dawnDamage = dawnMatch ? { dice: Number(dawnMatch[1]), sides: Number(dawnMatch[2]), bonus: Number(dawnMatch[3] ?? 0) } : undefined
         const namedWeaponNotes = <>
           {namedSource === 'Serithtial' && w.stowed && <small>Stowed form: Bastard Sword. Selected blade form resumes when wielded.</small>}
+          {namedSource === 'Calamity' && <SourceNote source="Calamity" note="Gains Sweep against creatures larger than you." />}
+          {namedSource === 'Lamentation of the Faithless' && <DamageRoll name="Lamentation of the Faithless healing" toggleResult
+            damage={{ label: 'Healing', dice: 1, sides: 12, type: 'HP' }} />}
+          {/^Skyrider Sword(?: \(Greater\))?$/.test(namedSource) && w.skyriderFlightActive && canRideSkyrider(c, entries) && weaponHeld(c, entries, w)
+            && <SourceNote source="Skyrider Sword" note="While riding, Strike with this weapon only through its Flying Strike activation." />}
           {a.entry?.data.named_weapon_rules_missing && <small role="status">Named weapon enhancement details unavailable. Configure its runes and consult the item rules.</small>}
           {String(a.entry?.data.named_weapon_source ?? '').startsWith('Wintershot') && <SourceNote source="Wintershot"
             note={`Ignores concealment from mist or precipitation; negates strong-wind attack penalties${a.entry?.data.named_weapon_source === 'Wintershot' ? ' up to -2' : ''}. Activations are tracked manually.`} />}
@@ -2010,6 +2016,26 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 <DamageRoll name="Stoneraiser Javelin stalagmites" toggleResult
                   damage={{ label: 'Damage', dice: 4, sides: 4, type: 'piercing' }} />
               </span>}
+              {namedSource === 'Calamity' && ability.name === 'Shatter Legions' && <span onClick={event => event.stopPropagation()}>
+                <DamageRoll name="Calamity Shatter Legions" actions="Two Actions" toggleResult
+                  damage={{ label: 'Piercing', dice: 4, sides: 12, type: 'piercing' }} />
+              </span>}
+              {namedSource === 'Gearblade' && ability.name === 'Grinding Disarm' && <span onClick={event => event.stopPropagation()}>
+                <DamageRoll name="Gearblade failure" actions="Reaction" toggleResult
+                  damage={{ label: 'Failure', dice: 3, sides: 12, type: 'bludgeoning' }} />
+                <DamageRoll name="Gearblade critical failure" actions="Reaction" toggleResult
+                  damage={{ label: 'Critical failure', dice: 6, sides: 12, type: 'bludgeoning' }} />
+              </span>}
+              {namedSource === 'Thundering Fury Dadao' && ability.name === 'Thunder Dance' && <label onClick={event => event.stopPropagation()}>
+                {' '}<input type="checkbox" aria-label="Thunder Dance active" checked={!!w.thunderDanceActive}
+                  disabled={!w.thunderDanceActive && !weaponHeld(c, entries, w)}
+                  onChange={event => update(w.id, { thunderDanceActive: event.target.checked })} /> Active
+              </label>}
+              {/^Skyrider Sword(?: \(Greater\))?$/.test(namedSource) && ability.name === 'Flight' && <label onClick={event => event.stopPropagation()}>
+                {' '}<input type="checkbox" aria-label="Skyrider flight active" checked={!!w.skyriderFlightActive}
+                  disabled={!w.skyriderFlightActive && (!weaponHeld(c, entries, w) || !canRideSkyrider(c, entries))}
+                  onChange={event => update(w.id, { skyriderFlightActive: event.target.checked })} /> Active
+              </label>}
               {namedSource === 'Briar' && ability.name === 'Oaken Resilience' && <label onClick={event => event.stopPropagation()}>
                 {' '}<input type="checkbox" aria-label="Briar Oaken Resilience active" checked={!!w.briarOakenResilienceActive}
                   onChange={event => update(w.id, { briarOakenResilienceActive: event.target.checked })} /> Active

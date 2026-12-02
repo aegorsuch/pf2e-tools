@@ -4528,10 +4528,18 @@ export function mountedSummonSpeeds(c: Character, entries: ContentEntry[]) {
   return movements.length ? movements : undefined
 }
 
+export function canRideSkyrider(c: Character, entries: ContentEntry[]) {
+  const size = activeBattleForm(c, entries)?.size ?? giantStatureSize(c, entries)
+    ?? enlargedChassisSize(c, entries) ?? characterSize(c, entries)
+  return ['tiny', 'small', 'medium'].includes(String(size).toLowerCase())
+}
+
 export function movementSpeeds(c: Character, entries: ContentEntry[], options: MovementSpeedOptions = {}) {
   const mounted = mountedSummonSpeeds(c, entries)
   if (mounted) return mounted
   if (isFeatEffectActive(c, 'Verdant Metamorphosis')) return [{ name: 'Land', feet: 0, source: 'Verdant Rest', status: 0 }]
+  const skyriderFlying = canRideSkyrider(c, entries) && (c.weapons ?? []).some(weapon => weapon.skyriderFlightActive && weaponHeld(c, entries, weapon)
+    && /^Skyrider Sword(?: \(Greater\))?$/.test(String(weaponEntry(entries, weapon.name, weapon.id)?.data.named_weapon_source)))
   const form = activeBattleForm(c, entries)
   if (form?.source === 'Animal Rage') return movementSpeeds(withoutBattleForm(c), entries, options)
   if (form) {
@@ -4540,10 +4548,12 @@ export function movementSpeeds(c: Character, entries: ContentEntry[], options: M
     const formFlyStatus = 'flyStatus' in form && typeof form.flyStatus === 'number' ? form.flyStatus : 0
     const other = bonuses.reduce((total, bonus) => total + bonus.feet, 0) - status
     const formFly = 'flySpeed' in form && typeof form.flySpeed === 'number' ? form.flySpeed : 0
-    const spellFly = isSpellActive(c, entries, 'Fly') ? Math.max(20, speed(c, entries, options)) : 0
+    const spellFly = Math.max(isSpellActive(c, entries, 'Fly') ? Math.max(20, speed(c, entries, options)) : 0,
+      skyriderFlying ? Math.min(25, speed(c, entries, options)) : 0)
     const useFormFly = formFly >= spellFly
     const flyFeet = useFormFly ? formFly + other + Math.max(status, formFlyStatus) : spellFly
-    const flySource = [formFly ? form.source : '', spellFly ? 'Fly' : ''].filter(Boolean).join(', ')
+    const flySource = [formFly ? form.source : '', isSpellActive(c, entries, 'Fly') ? 'Fly' : '',
+      skyriderFlying ? 'Skyrider Sword' : ''].filter(Boolean).join(', ')
     return [{ name: 'Land', feet: speed(c, entries, options), source: form.source, status },
       ...(form.swimSpeed ? [{ name: 'Swim', feet: Math.max(5, form.swimSpeed + bonuses.reduce((total, bonus) => total + bonus.feet, 0)),
         source: form.source, status }] : []),
@@ -4588,6 +4598,7 @@ export function movementSpeeds(c: Character, entries: ContentEntry[], options: M
     ...(features.includes('Wings') ? [atLandSpeed('Fly', 'Animal Feature')] : []),
     ...(isSpellActive(c, entries, 'Stormwind Flight') ? [atLandSpeed('Fly', 'Stormwind Flight')] : []),
     ...(isSpellActive(c, entries, 'Fly') ? [{ ...atLandSpeed('Fly', 'Fly'), feet: Math.max(20, land) }] : []),
+    ...(skyriderFlying ? [{ ...atLandSpeed('Fly', 'Skyrider Sword'), feet: Math.min(25, land) }] : []),
     ...(isSpellActive(c, entries, 'Qi Form') ? [atLandSpeed('Fly', 'Qi Form')] : []),
     ...(isSpellActive(c, entries, 'Wind Jump') ? [atLandSpeed('Fly', 'Wind Jump')] : []),
     ...(isSpellActive(c, entries, 'Skyfire Wings') ? [{ ...atLandSpeed('Fly', 'Skyfire Wings'), feet: Math.max(20, land) }] : []),
@@ -7767,6 +7778,9 @@ export function resistances(c: Character, entries: ContentEntry[]) {
   ].filter((e): e is ContentEntry => !!e)
   const half = Math.max(1, Math.floor(c.level / 2))
   const out: { damage: string; value: number; source: string }[] = []
+  if (carriedWeapons(c, entries).some(weapon => weaponHeld(c, entries, weapon)
+    && weaponEntry(entries, weapon.name, weapon.id)?.data.named_weapon_source === 'Frost Brand'))
+    out.push({ damage: 'fire', value: 5, source: 'Frost Brand' })
   if (isSpellActive(c, entries, 'Rallying Anthem'))
     out.push({ damage: 'physical', value: Math.floor(Math.max(2, Math.ceil(c.level / 2)) / 2), source: 'Rallying Anthem' })
   const form = activeBattleForm(c, entries)
@@ -11628,6 +11642,8 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
       ...(gauntlet ? inheritedGauntletTraits(c, entries).filter(trait => trait.toLowerCase() !== 'finesse') : []),
       ...(shield?.attachedWeapon && isBucklerShield(shield.name) ? ['Finesse'] : []),
       ...(dervishDance ? ['Finesse'] : []),
+      ...(w.thunderDanceActive && weaponHeld(c, entries, w)
+        && entry.data.named_weapon_source === 'Thundering Fury Dadao' ? ['Agile', 'Forceful'] : []),
       ...(w.name === KLAR_BLADE.name && thunderAndFangActive(c)
         && shieldAttachmentSource(c, w)?.id === equippedShield(c)?.id
         && !(c.className === 'Barbarian' && c.raging) ? ['Agile'] : []),

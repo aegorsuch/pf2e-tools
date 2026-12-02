@@ -4,6 +4,8 @@ import { expect, it, onTestFinished, vi } from 'vitest'
 import { combinationForms, combinationName, effectiveWeapon, equippedHands, gearPickerEntries, isFavoredWeapon, isMagicItem, movementSpeeds, oakenResilience, resistances, savingThrowBreakdown, unconventionalWeaponChoice, weaponAttack, weaponEntry, weaponEquipped, weaponHands } from './builder'
 import { WeaponList } from './GearSection'
 import { mapAonHit, mapAonHits } from './aon'
+import { RETAINED_LEGACY_EQUIPMENT_IDS } from './aonQuery'
+import { itemSpells } from './itemSpells'
 import pfSnapshot from '../public/data/aon-pf2e.json?raw'
 import { makeNamedWeaponEntries, namedWeaponAbilities, namedWeaponBases, namedWeaponDamage, withNamedWeaponState } from './namedWeapons'
 import { specificMagicItemName } from './equipmentGroups'
@@ -55,6 +57,91 @@ const c: Character = {
   feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
 const owned = (name: string): OwnedWeapon => ({ id: 'bow', name, potency: 0, striking: 0, runes: [] })
+
+it('provides specific greatswords and their built-in enhancements', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const ids = ['equipment-4187', 'equipment-896', 'equipment-1432', 'equipment-1432-1349', 'equipment-1432-1350',
+    'equipment-4066', 'weapon-379', 'weapon-370', 'weapon-386', 'weapon-398',
+    'equipment-2847', 'equipment-2847-2680', 'equipment-2850']
+  const entries = mapAonHits(hits.filter(hit => ids.includes(String(hit._id))), 'pf2e')
+  const choices = gearPickerEntries(entries, 'weapon')
+  const find = (name: string) => choices.find(entry => entry.name === name)!
+  for (const [name, potency, striking, runes, display] of [
+    ['Calamity', 1, 1, [], 'Calamity Greatsword'],
+    ['Gearblade (Greatsword)', 2, 2, [], 'Gearblade Greatsword'],
+    ['Skyrider Sword', 2, 2, ['Shock'], 'Skyrider Greatsword'],
+    ['Skyrider Sword (Greater)', 3, 2, ['Shock (Greater)'], 'Skyrider Greatsword (Greater)'],
+    ['Thundering Fury Dadao', 2, 1, ['Thundering'], 'Thundering Fury Dadao Greatsword'],
+  ] as const) {
+    expect(find(name)).toBeDefined()
+    expect(specificMagicItemName(find(name))).toBe(display)
+    expect(effectiveWeapon(c, entries, owned(name))).toMatchObject({ potency, striking, runes })
+  }
+  expect(choices.filter(entry => entry.data.named_weapon_source === 'Skyrider Sword')).toHaveLength(1)
+  expect(find('Skyrider Sword')).toMatchObject({ id: 'aon:pf2e:equipment-1432-1349', data: { price: 450000 } })
+  const greaterFlight = namedWeaponAbilities(find('Skyrider Sword (Greater)')).find(ability => ability.name === 'Flight')!
+  expect(greaterFlight.paragraphs.join(' ')).toContain('Frequency unlimited')
+  expect(greaterFlight.paragraphs.join(' ')).not.toContain('10 minutes')
+  expect(find('Gearblade (Greatsword)').traits).toEqual(expect.arrayContaining(['Disarm', 'Versatile B']))
+  expect(find('Gearblade (Greatsword)').traits).not.toContain('Versatile P')
+  expect(choices.filter(entry => entry.data.named_weapon_source === 'Gearblade')).toHaveLength(4)
+  expect(namedWeaponAbilities(find('Calamity')).map(ability => ability.name)).toContain('Shatter Legions')
+  const flying = { ...owned('Skyrider Sword'), skyriderFlightActive: true }
+  const flyingCharacter = { ...c, weapons: [flying] }
+  expect(movementSpeeds(flyingCharacter, entries).find(speed => speed.name === 'Fly')).toMatchObject({ feet: 25 })
+  expect(movementSpeeds({ ...flyingCharacter, weapons: [{ ...flying, stowed: true }] }, entries)
+    .find(speed => speed.name === 'Fly')).toBeUndefined()
+  for (const [size, speed, expected] of [['Medium', 20, 20], ['Medium', 30, 25], ['Large', 25, undefined]] as const) {
+    const ancestry: ContentEntry = { ...winter, id: `ancestry-${size}-${speed}`, kind: 'ancestry', name: 'Test Ancestry',
+      data: { size, speed }, description: '' }
+    expect(movementSpeeds({ ...flyingCharacter, ancestry: ancestry.name }, [...entries, ancestry])
+      .find(movement => movement.name === 'Fly')?.feet).toBe(expected)
+  }
+  const dancing = { ...owned('Thundering Fury Dadao'), thunderDanceActive: true }
+  expect(weaponAttack({ ...c, weapons: [dancing] }, entries, dancing).traits).toEqual(expect.arrayContaining(['Agile', 'Forceful']))
+  expect(weaponAttack({ ...c, weapons: [{ ...dancing, stowed: true }] }, entries, { ...dancing, stowed: true }).traits)
+    .not.toContain('Agile')
+  const markup = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [owned('Calamity'), flying, dancing] }}
+    entries={entries} save={() => {}} />)
+  expect(markup).toContain('Calamity Shatter Legions')
+  expect(markup).toContain('Skyrider flight active')
+  expect(markup).toContain('Thunder Dance active')
+})
+
+it('retains legacy Frost Brand and applies fire resistance only while held', () => {
+  expect(RETAINED_LEGACY_EQUIPMENT_IDS).toContain('equipment-387')
+  const greatsword: ContentEntry = { ...bow('Greatsword', true), kind: 'weapon',
+    data: { damage: '1d12 slashing', weapon_type: 'Melee', weapon_group: 'Sword', hands: 2, bulk: 2 } }
+  const frost: ContentEntry = { ...winter, id: 'equipment-387', name: 'Frost Brand',
+    description: 'Base Weapon Greatsword. This +2 greater striking greater frost greatsword grants fire resistance 5 while wielded.',
+    data: { item_subcategory: 'Specific Magic Weapons' } }
+  const entries = [greatsword, frost, rune('Frost (Greater)')]
+  const weapon = owned('Frost Brand')
+  expect(specificMagicItemName(weaponEntry(entries, weapon.name))).toBe('Frost Brand Greatsword')
+  expect(effectiveWeapon(c, entries, weapon)).toMatchObject({ potency: 2, striking: 2, runes: ['Frost (Greater)'] })
+  expect(resistances({ ...c, weapons: [weapon] }, entries)).toContainEqual({ damage: 'Fire', value: 5, source: 'Frost Brand' })
+  expect(resistances({ ...c, weapons: [{ ...weapon, stowed: true }] }, entries))
+    .not.toContainEqual(expect.objectContaining({ source: 'Frost Brand' }))
+  expect(resistances({ ...c, equipment: [{ name: 'Frost Brand', qty: 1 }] }, entries))
+    .toContainEqual({ damage: 'Fire', value: 5, source: 'Frost Brand' })
+})
+
+it('preserves existing greatsword artifacts and Ovinrbaane spell activations', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const ids = ['equipment-3852', 'equipment-1748', 'equipment-1473', 'weapon-379', 'equipment-2854',
+    'equipment-2844', 'equipment-2851', 'spell-1451', 'spell-1732', 'spell-1493', 'spell-1692']
+  const entries = mapAonHits(hits.filter(hit => ids.includes(String(hit._id))), 'pf2e')
+  for (const name of ['Lamentation of the Faithless', 'Ovinrbaane', 'Ridill']) {
+    const entry = gearPickerEntries(entries, 'weapon').find(candidate => candidate.name === name)
+    expect(entry).toBeDefined()
+    expect(specificMagicItemName(entry)).toBe(`${name} Greatsword`)
+  }
+  const spells = itemSpells({ ...c, weapons: [owned('Ovinrbaane')] }, entries)
+  expect(spells.map(spell => spell.name).sort()).toEqual(['Bless', 'Dispel Magic', 'Subconscious Suggestion', 'Unfettered Movement'])
+  expect(spells.every(spell => spell.condition?.includes('foe of your level or higher'))).toBe(true)
+  expect(spells.find(spell => spell.name === 'Dispel Magic')).toMatchObject({ rank: 8, note: 'Counteract modifier +31.' })
+  expect(spells.find(spell => spell.name === 'Unfettered Movement')).toMatchObject({ rank: 8, frequency: 'three times per day' })
+})
 
 it("implements South Wind's Scorch Song with Warming Zephyr and striking-based fire damage", () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
@@ -1182,12 +1269,12 @@ it('implements Blade of the Black Sovereign as a Greatsword or Bastard Sword wit
   const entries = [sword('Greatsword'), sword('Bastard Sword'), item]
   const variants = gearPickerEntries(entries, 'weapon').filter(candidate => candidate.data.named_weapon_source === item.name)
   expect(variants.map(variant => specificMagicItemName(variant)).sort()).toEqual([
-    'Bastard Sword of the Black Sovereign', 'Greatsword of the Black Sovereign',
+    'Blade of the Black Sovereign Bastard Sword', 'Blade of the Black Sovereign Greatsword',
   ])
   for (const [saved, display] of [
-    ['Blade of the Black Sovereign', 'Greatsword of the Black Sovereign'],
-    ['Blade of the Black Sovereign (Greatsword)', 'Greatsword of the Black Sovereign'],
-    ['Blade of the Black Sovereign (Bastard Sword)', 'Bastard Sword of the Black Sovereign'],
+    ['Blade of the Black Sovereign', 'Blade of the Black Sovereign Greatsword'],
+    ['Blade of the Black Sovereign (Greatsword)', 'Blade of the Black Sovereign Greatsword'],
+    ['Blade of the Black Sovereign (Bastard Sword)', 'Blade of the Black Sovereign Bastard Sword'],
   ]) {
     for (const displayOnly of [false, true]) {
       const markup = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [owned(saved)] }} entries={entries}
