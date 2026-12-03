@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { armorClassBreakdown, movementSpeeds, ownedWeapons, savingThrowBreakdown, temporaryHpGrant, weaponAttack, weaponEntry } from './builder'
+import { armorClassBreakdown, resistances, movementSpeeds, ownedWeapons, savingThrowBreakdown, temporaryHpGrant, weaponAttack, weaponEntry } from './builder'
 import type { Character } from './types'
 
 const base: Character = {
@@ -28,6 +28,17 @@ describe('active mutagens', () => {
     expect(reflex(c)).toBe(reflex({ ...c, activeMutagen: undefined }) - 2)
     expect(reflex({ ...c, feats: [{ name: 'Perfect Mutagen', type: 'Class Feat', level: 20 }] }))
       .toBe(reflex({ ...c, activeMutagen: undefined }))
+  })
+
+  it('applies Mutant Physique extras', () => {
+    const feats = [{ name: 'Mutant Physique', type: 'Class Feat', level: 8 }]
+    const jugg = withMutagen('Juggernaut Mutagen', { level: 8, feats })
+    expect(resistances(jugg, []).some(r => r.source === 'Mutant Physique' && r.value === 4)).toBe(true)
+    expect(resistances({ ...jugg, feats: [] }, []).some(r => r.source === 'Mutant Physique')).toBe(false)
+    const best = withMutagen('Bestial Mutagen', { level: 8, feats })
+    const claw = ownedWeapons(best, []).find(weapon => weapon.id === 'pf2e:mutagen:bestial-claws-1')!
+    expect(weaponAttack({ ...best, feats: [] }, [], claw).damage).toContain('d6')
+    expect(weaponAttack(best, [], claw).damage).toContain('d8')
   })
 
   it('applies save bonuses, temporary Hit Points, speed and armor class', () => {

@@ -1,3 +1,4 @@
+import { featTakenLevel } from './featChoices'
 import { gradedItemBase } from './gradedItems'
 import type { Character, ContentEntry } from './types'
 
@@ -53,14 +54,23 @@ export function activeMutagen(c: Character) {
     penalty: perfect ? 0 : rules.penalty, perfect, label: item.name }
 }
 
+export const mutantPhysique = (c: Character) => c.feats.some(feat => feat.name === 'Mutant Physique' && featTakenLevel(feat) <= c.level)
+const mutantInnervation = (c: Character) => c.feats.some(feat => feat.name === 'Mutant Innervation' && featTakenLevel(feat) <= c.level)
+const INNERVATION_SKILLS = ['Deception', 'Diplomacy', 'Intimidation', 'Medicine', 'Nature', 'Performance', 'Religion', 'Survival']
+
+export const ownedMutagens = (c: Character) => [...new Set(c.equipment.filter(item => item.qty > 0)
+  .map(item => item.name.replace(/\s*\((?:Lesser|Moderate|Greater|Major)\)$/, '')).filter(name => MUTAGENS[name]))]
+
 const matches = (names: string[] | undefined, stat: string) => !!names?.some(name => name === LORE ? stat.endsWith(LORE) : name === stat)
 
 export function mutagenItemBonus(c: Character, stat: string, kind: 'skill' | 'save' | 'perception') {
   const mutagen = activeMutagen(c)
   if (!mutagen) return undefined
   const { rules } = mutagen
-  const applies = kind === 'skill' ? matches(rules.itemSkills, stat)
-    : kind === 'save' ? matches(rules.itemSaves, stat) : !!rules.itemPerception
+  const extra = kind === 'skill' && (mutagen.name === 'Bestial Mutagen' && mutantPhysique(c) && stat === 'Intimidation'
+    || mutagen.name === 'Cognitive Mutagen' && mutantInnervation(c) && INNERVATION_SKILLS.includes(stat))
+  const applies = extra || (kind === 'skill' ? matches(rules.itemSkills, stat)
+    : kind === 'save' ? matches(rules.itemSaves, stat) : !!rules.itemPerception)
   return applies ? { source: mutagen.label, value: mutagen.bonus } : undefined
 }
 

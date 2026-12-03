@@ -7,6 +7,7 @@ import { EntryDescription } from './EntryDescription'
 import { DermalPlatingToggle, SimplePoisons } from './GearSection'
 import { hasDermalPlating } from './builder'
 import { isAncestralEmbrace, isBastionNamedArmor, isImmortalBastion, isIncendiaryArmor, isMountainArmor, mountainPoisonImmunities } from './namedArmor'
+import { activeMutagen, ownedMutagens } from './mutagens'
 import { DamageRoll } from './SpellDamage'
 import { ANCESTRAL_AVATAR } from './battleForms'
 import { FULMINATING_SHOT_ELEMENTS, fulminatingShotBonus } from './fulminatingShot'
@@ -243,6 +244,7 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
     ...(canAim(c) && c.aimActive ? ['Aim'] : []),
     ...(hasHuntPrey(c, entries) && c.huntPreyActive ? ['Hunt Prey'] : []),
     ...(c.raging ? ['Rage'] : []),
+    ...(activeMutagen(c) ? [activeMutagen(c)!.label] : []),
     ...(defense.shield && shieldRaised(c) ? [defense.shieldLabel] : []),
     ...(hasDermalPlating(c) && c.dermalPlating?.raised && !c.dermalPlating.damaged ? ['Raise Dermal Plating'] : []),
     ...(defense.boneShield ? (c.boneShieldRaised ? ['Raise Bone Shield'] : [])
@@ -309,6 +311,7 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
           && !activeFeatsNamed(c, 'Spirit of the Alpha').length
           ? () => save({ companions: c.companions?.map(companion =>
             spiritAspectStatusName(c, companion) === name ? { ...companion, spiritAspect: undefined } : companion) })
+        : name === activeMutagen(c)?.label ? () => save({ activeMutagen: undefined })
         : name === 'Inventive Offensive' ? () => save({ inventiveOffensive: undefined })
         : name === 'Tenacious Stance' ? () => save({ activeStance: undefined }) : undefined
     if (!toggle) return name
@@ -596,6 +599,10 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
     </> }] : []),
     ...(activeFeatsNamed(c, 'Poison Weapon').length
       ? [{ name: 'Poison Weapon', element: <SimplePoisons c={c} entries={entries} save={save} /> }] : []),
+    ...(c.systems.includes('pf2e') && ownedMutagens(c).length
+      ? [{ name: 'Mutagen', element: <>{ownedMutagens(c).map(name => <label key={name}><input type="checkbox"
+        aria-label={`${name} active (statuses)`} checked={c.activeMutagen === name}
+        onChange={event => save({ activeMutagen: event.target.checked ? name : undefined })} /> {name}</label>)}</> }] : []),
     ...(canDeviseAStratagem(c)
       ? [{ name: 'Devise a Stratagem', element: <DeviseAStratagemToggle c={c} save={save} /> }] : []),
     ...(canAim(c)

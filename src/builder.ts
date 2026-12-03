@@ -22,7 +22,7 @@ import { expansiveArrayChoices } from './mechanicTurret'
 import { DRONE_CUSTOMIZATIONS, droneCustomizations } from './drone'
 import { createFeatPrerequisiteChecker, featPrerequisiteSources, type PrerequisiteFacts } from './featPrerequisites'
 import { RUNESMITH_RUNES } from './runesmithRunes'
-import { MUTAGENS, mutagenAttackModifiers, mutagenArmorClass, mutagenDamage, mutagenItemBonus, mutagenPenalty, mutagenSpeed, mutagenTemporaryHp } from './mutagens'
+import { MUTAGENS, activeMutagen, mutantPhysique, mutagenAttackModifiers, mutagenArmorClass, mutagenDamage, mutagenItemBonus, mutagenPenalty, mutagenSpeed, mutagenTemporaryHp } from './mutagens'
 import { VENOM_SPUR, TENGU_BITE, TENGU_DOGFANG_BITE, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, ANIMAL_FEATURES, ARMOR_GAUNTLETS, ATTACHED_WEAPONS, CAIRN_FIST, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, DEVOURING_TENTACLE, CROWN_FANGS, FOREST_VINES, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, CLAN_PISTOL, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_GRADES, IRON_FIST, FIRST_WORLD_ARMAMENTS, FLESHWARP_LIVING_WEAPONS, AUTOMATON_CLAW, AUTOMATON_PINCER, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, ENERGY_BLAST, SKYFIRE_WING, ORC_TUSKS, ORC_KNUCKLE_DAGGER_DEXTERITY, OVERSIZED_THROW, PERSISTENT_SPELLS, SHIELD_BASH, SPARK_FIST, SUPPLEMENTAL_WEAPONS, UNTAMED_CLAWS, UNTAMED_JAWS } from './supplemental'
 import { warmaskSource, WARMASK_SOURCES } from './warmask'
 import { armorModifications, armorOverdriveActive, inventorArmorResistances } from './inventorArmor'
@@ -163,6 +163,8 @@ export function temporaryHpGrant(c: Character, entries: ContentEntry[]) {
     grants.push({ source: 'Heroic Defiance', value: c.level })
   const mutagenHp = mutagenTemporaryHp(c)
   if (mutagenHp) grants.push(mutagenHp)
+  if (activeMutagen(c) && c.className === 'Alchemist' && selectedSubclass(c, entries) === 'Mutagenist')
+    grants.push({ source: 'Mutagenist', value: Math.max(0, abilityMod(c.abilities.int)) + Math.floor(c.level / 2) })
   if (c.zealousConvictionRank !== undefined && Number.isInteger(c.zealousConvictionRank)
     && c.zealousConvictionRank >= 6 && c.zealousConvictionRank <= 10)
     grants.push({ source: 'Zealous Conviction', value: c.zealousConvictionRank >= 9 ? 18 : 12 })
@@ -7843,6 +7845,8 @@ export function resistances(c: Character, entries: ContentEntry[]) {
   if (carriedWeapons(c, entries).some(weapon => weaponHeld(c, entries, weapon)
     && weaponEntry(entries, weapon.name, weapon.id)?.data.named_weapon_source === 'Frost Brand'))
     out.push({ damage: 'fire', value: 5, source: 'Frost Brand' })
+  if (activeMutagen(c)?.name === 'Juggernaut Mutagen' && mutantPhysique(c))
+    out.push({ damage: 'physical', value: half, source: 'Mutant Physique' })
   if (isSpellActive(c, entries, 'Rallying Anthem'))
     out.push({ damage: 'physical', value: Math.floor(Math.max(2, Math.ceil(c.level / 2)) / 2), source: 'Rallying Anthem' })
   const form = activeBattleForm(c, entries)
@@ -11831,6 +11835,12 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     if (currentRange < 10) entry = { ...entry,
       traits: [...entry.traits.filter(trait => !/^thrown\b/i.test(trait.trim())), 'Thrown 10 ft.'],
       data: { ...entry.data, thrown_range: 10 } }
+  }
+  if (entry?.data.mutagen === 'Bestial Mutagen' && c.systems.includes('pf2e') && mutantPhysique(c)) {
+    const damage = /^(\d+)d(\d+)(.*)$/.exec(String(entry.data.damage ?? ''))
+    const stepped = damage ? [4, 6, 8, 10, 12].find(step => step > Number(damage[2])) : undefined
+    entry = { ...entry, traits: [...entry.traits.filter(trait => !/^deadly\b/i.test(trait.trim())), 'Deadly d10'],
+      data: { ...entry.data, ...(damage && stepped ? { damage: `${damage[1]}d${stepped}${damage[3]}` } : {}) } }
   }
   const deadlyDie = c.systems.includes('pf2e') ? Math.max(
     activeFeatsNamed(c, 'Golden Body').length ? 12 : 0,
