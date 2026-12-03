@@ -361,6 +361,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
   const [adding, setAdding] = useState(false)
   const searchId = useId()
   const addButton = useRef<HTMLButtonElement>(null)
+  const itemButtons = ['Toolkits', 'Tattoos', 'Bombs', 'Mutagens'].includes(group)
   const tattoos = group === 'Tattoos' ? tattooInvestmentDetails(c, entries) : undefined
   const eye = group === 'Tattoos' ? historianEyeSlash(c, entries) : undefined
   const multitool = group === 'Toolkits' && c.systems.includes('sf2e')
@@ -400,7 +401,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
         buttonSuffix=" (Invested)" className="equipment-name" /></li>
       if (display.kind === 'skill-item') return <li key={display.name}><EntryDescription name={display.name}
         entry={scaledKillersBeltEntry(display.entry, c.level)} buttonSuffix={group !== 'Tattoos' && hasInvestedTrait(c, display.entry) ? ' (Invested)' : undefined}
-        className={group === 'Toolkits' || group === 'Tattoos' ? undefined : 'equipment-name'} /><ActionIcon entry={display.entry} />
+        className={itemButtons ? undefined : 'equipment-name'} /><ActionIcon entry={display.entry} />
         {freeNote(`skill:${display.name}`, display.name)}
         <KillersBeltRoll name={display.name} entry={display.entry} level={c.level} /></li>
       if (display.kind === 'multitool') {
@@ -436,7 +437,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
       return <li key={`${item.name}-${index}`}>
       <EntryDescription name={autoEye?.name ?? autoSkillItem?.name ?? (belt ? "Killer's Belt" : item.name)} entry={withBreachingGrenades(c, displayEntry)}
         buttonSuffix={group === 'Tattoos' ? undefined : autoSkillItem ? hasInvestedTrait(c, autoSkillItem.entry) ? ' (Invested)' : undefined
-          : investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined} className={group === 'Toolkits' || group === 'Tattoos' ? undefined : 'equipment-name'} />{freeNote(
+          : investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined} className={itemButtons ? undefined : 'equipment-name'} />{freeNote(
             autoEye && tattoos?.grantedEye ? 'eye-slash' : item.name === 'Storied Skin' && tattoos?.grantedSkin ? 'storied-skin'
               : autoSkillItem && tattoos?.free.has(`skill:${autoSkillItem.name}`) ? `skill:${autoSkillItem.name}` : `equipment:${index}`, display.name)}
       <ActionIcon entry={displayEntry} />{(group === 'Mutagens' || group === 'Bombs') ? <span className="row" role="group" aria-label={`${item.name} quantity`}>
