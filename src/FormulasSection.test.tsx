@@ -261,7 +261,7 @@ it('offers only eligible initial and alternative snares without inventing Brastl
   const character: Character = { ...c, level: 6, feats: [dedication, brastlewark], snareFormulaChoices: ['Alarm Snare'],
     brastlewarkFormulaMode: 'other' }
   const markup = renderToStaticMarkup(<FormulasSection c={character} entries={entries} save={() => {}} />)
-  expect(markup.match(/<select aria-label="Snare Crafting formula \d"/g)).toHaveLength(1)
+  expect(markup.match(/<select aria-label="Snare Crafting formula \d"/g)).toHaveLength(3)
   expect(markup).not.toContain('Choose four common 1st-level snare formulas')
   expect(markup).toContain('>Spike Snare</option>')
   expect(markup).not.toContain('>Rare Snare</option>')
@@ -435,7 +435,7 @@ it('adds Munitions Crafter formulas and prepares bombs or ammunition in daily ba
     { name: bomb.name, source: 'Munitions Crafter' },
   ])
   const formulas = renderToStaticMarkup(<FormulasSection c={character} entries={catalog} save={() => {}} />)
-  expect(formulas.match(/<select aria-label="Munitions Crafter formula \d"/g)).toHaveLength(1)
+  expect(formulas.match(/<select aria-label="Munitions Crafter formula \d"/g)).toHaveLength(2)
   expect(formulas).toContain('2/4')
   expect(formulas).not.toContain('>Rare Bomb</option>')
   expect(formulas).not.toContain('>Greater Alchemical Ammunition</option>')

@@ -97,11 +97,10 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
     if (!count) return []
     const values = c[field] ?? []
     const available = availableFormulas(c, candidates)
-    const firstEmpty = Array.from({ length: count }, (_, i) => i).find(i => !values[i + offset])
     return Array.from({ length: count }, (_, i) => {
       const index = i + offset
       const current = gadgetBaseName(values[index] ?? '')
-      if (current || i !== firstEmpty) return null
+      if (current) return null
       const choices = available.filter(item => eligible(item, index) && (!distinct
         || !values.slice(0, count).some((name, i) => i !== index && typeof name === 'string'
           && key(gadgetBaseName(name)) === key(item.name)))
@@ -259,7 +258,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
         {Array.from({ length: gadgetChoiceCount }, (_, index) => {
           const current = gadgetBaseName(gadgetChoiceValues[index] ?? '')
           const choices = gadgetChoices.filter(item => key(item.name) === key(current) || !knownKeys.has(key(item.name)))
-          if (current || index !== gadgetChoiceValues.slice(0, gadgetChoiceCount).findIndex(value => !value)) return null
+          if (current) return null
           return <div className="formula-choice" key={index}>
             <SearchableSelect aria-label={`Gadget formula ${index + 1}`} emptyLabel="+" value={current}
               alwaysSearchable primaryDetails optionSpell={formulaEntry} buttonClassName={current ? undefined : 'icon-button'}
