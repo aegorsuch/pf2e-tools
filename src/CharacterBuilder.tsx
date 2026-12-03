@@ -26,6 +26,7 @@ import { AIM, RAISE_SHIELD, AimToggle, DeviseAStratagemToggle, HuntPreyToggle, S
 import { boneShieldActive, canUseGiantStature, hasDermalPlating, isSpellActive, knowsSpell, ringCapacity, ringCount, spellActiveChange, temporaryHpGrant, twinnedDefenseActive } from './builder'
 import { MinionsContent, MinionsSummary } from './MinionsSection'
 import { FormulasContent, FormulasSummary } from './FormulasSection'
+import { hasBuiltSnares, SnaresContent, SnaresSummary } from './SnaresSection'
 import { companionEmpathyBracelets, constructCompanionChange, faithfulSteedChange } from './companions'
 import { alchemistFields, automaticBackpack, automaticBackpackIndex, automaticSkillItems, equippedHands, historianEyeSlash, hasInvestedTrait, investedEquipmentQuantity, investedItemCount, isQuantumMultitoolAppendage, ownedArmors, ownedShields, tattooInvestmentDetails, totalHandCapacity } from './builder'
 import { ethnicityLabel, ethnicityOptions } from './featAccess'
@@ -1258,6 +1259,10 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         <FormulasSummary {...section} />
         <FormulasContent {...section} />
       </DeferredDetails>
+      {hasBuiltSnares(section) && <DeferredDetails>
+        <SnaresSummary {...section} />
+        <SnaresContent {...section} />
+      </DeferredDetails>}
       {featSection('general')}
       {c.systems.includes('pf2e') && <DeferredDetails>
         <summary className="character-section-summary"><strong>Grafts</strong><span>{itemCountLabel(groupQuantity('Grafts'))}</span></summary>

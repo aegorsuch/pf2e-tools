@@ -5,7 +5,6 @@ import { ActionIcon } from './ActionIcon'
 import { EntryDescription } from './EntryDescription'
 import { SearchableSelect } from './SearchableSelect'
 import { contentAccessGranted, featRarity } from './featAccess'
-import { DamageRoll } from './SpellDamage'
 import { collapseFormulaGrades, formulaGrants, formulaKey as key, gadgetBaseName, isAlchemicalFormula, isAlchemistFieldFormula, isCauldronConsumable, isGadget, isGrenade, isInvestigatorAlchemyFormula, knownFormulas, munitionsFormulaOptions, STANDARD_SNARE_FORMULAS, updateFormulaChoice } from './formulas'
 import type { Character, ContentEntry } from './types'
 
@@ -35,13 +34,6 @@ export function FormulaSearch({ c, items, knownKeys, allowRestricted, save }: {
     </li>)}</ul>}
     {q.length >= 2 && !matches.length && <small role="status">No matching formulas.</small>}
   </>
-}
-
-function snareDamages(entry: ContentEntry) {
-  const found = new Map<string, { label: string; dice: number; sides: number; type: string }>()
-  for (const match of entry.description.matchAll(/\b(\d+)d(\d+)\s+(acid|bleed|bludgeoning|cold|electricity|fire|force|mental|piercing|poison|slashing|sonic|spirit|vitality|void)\s+damage/gi))
-    found.set(match[0].toLowerCase(), { label: 'Damage', dice: Number(match[1]), sides: Number(match[2]), type: match[3].toLowerCase() })
-  return [...found.values()]
 }
 
 export function FormulasSummary({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
@@ -205,7 +197,6 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   const chips = (category: string) => <div className="gear-traits">{[...(knownGroups.get(category) ?? [])]    .sort((a, b) => a.formula.name.localeCompare(b.formula.name))
     .map(({ formula, entry }) => <span key={key(formula.name)} className="boost-trait">
       <EntryDescription className="gear-trait" name={formula.name} entry={entry} />
-      {category.endsWith('Snares') && entry && snareDamages(entry).map(damage => <DamageRoll key={damage.type + damage.dice + damage.sides} name={`${formula.name} damage`} toggleResult preserveDamage resultOnButton omitDamageLabel damage={damage} />)}
       {(() => {
         const pool = poolOf(category, entry)
         if (!pool) return null

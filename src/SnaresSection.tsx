@@ -1,0 +1,46 @@
+import { classDifficultyClass, type SectionProps } from './builder'
+import { EntryDescription } from './EntryDescription'
+import { formulaKey as key, knownFormulas } from './formulas'
+import { DamageRoll } from './SpellDamage'
+import type { ContentEntry } from './types'
+
+function snareDamages(entry: ContentEntry) {
+  const found = new Map<string, { label: string; dice: number; sides: number; type: string }>()
+  for (const match of entry.description.matchAll(/\b(\d+)d(\d+)\s+(acid|bleed|bludgeoning|cold|electricity|fire|force|mental|piercing|poison|slashing|sonic|spirit|vitality|void)\s+damage/gi))
+    found.set(match[0].toLowerCase(), { label: 'Damage', dice: Number(match[1]), sides: Number(match[2]), type: match[3].toLowerCase() })
+  return [...found.values()]
+}
+
+function builtSnares({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
+  if (!c.systems.includes('pf2e')) return []
+  const batches = c.dailyCrafting ?? {}
+  return knownFormulas(c, entries).flatMap(formula => {
+    const entry = entries.find(item => !item.deleted && key(item.name) === key(formula.name)
+      && item.traits.some(trait => key(trait) === 'snare'))
+    const count = batches[key(formula.name)] ?? 0
+    return entry && count > 0 ? [{ formula, entry, count }] : []
+  }).sort((a, b) => a.formula.name.localeCompare(b.formula.name))
+}
+
+export function SnaresSummary({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
+  const total = builtSnares({ c, entries }).reduce((sum, snare) => sum + snare.count, 0)
+  return <summary className="character-section-summary"><strong>Snares</strong><span>{total}</span></summary>
+}
+
+export function SnaresContent({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
+  const built = builtSnares({ c, entries })
+  const dc = classDifficultyClass(c, entries)
+  return <div className="character-section-content">
+    {built.length > 0 && <ul>{built.map(({ formula, entry, count }) => <li key={key(formula.name)} className="spellbook-row">
+      <EntryDescription name={formula.name} entry={entry} />
+      <span aria-label={`${formula.name} built`}> ×{count}</span>
+      {dc !== undefined && <small aria-label={`${formula.name} DC`}> DC {dc}</small>}
+      {snareDamages(entry).map(damage => <DamageRoll key={damage.type + damage.dice + damage.sides} name={`${formula.name} damage`}
+        toggleResult preserveDamage resultOnButton omitDamageLabel damage={damage} />)}
+    </li>)}</ul>}
+  </div>
+}
+
+export function hasBuiltSnares(props: Pick<SectionProps, 'c' | 'entries'>) {
+  return builtSnares(props).length > 0
+}
