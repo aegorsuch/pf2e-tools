@@ -96,6 +96,10 @@ export async function ensureSupplementalContent() {
         || entry.id.startsWith('homebrew:laser-focus-rifle') || entry.id.startsWith('homebrew:liminal-focus-rifle'))
         && existing.updatedAt === 1 && !existing.deleted) await db.content.put(entry)
     }
+    for (const id of ['homebrew:greater-augmented-body', 'homebrew:major-augmented-body']) {
+      const stale = await db.content.get(id)
+      if (stale && !stale.deleted) await db.content.put({ ...stale, deleted: true, updatedAt: Date.now() })
+    }
   })
 }
 
