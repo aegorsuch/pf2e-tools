@@ -626,6 +626,10 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
     { ...homebrewFeat('solarian-paragons-guard', "Paragon's Guard", 12, ['Solarian', 'Stance'],
       'Requirements: You are wielding a shield. While in this stance, your shield remains raised.',
       { class: 'Solarian', actions: 'Single Action', requirements: 'You are wielding a shield.' }), systems: ['sf2e'] },
+    ...([['greater-augmented-body', 'Greater Augmented Body', 8, 'Augmented Dedication'],
+      ['major-augmented-body', 'Major Augmented Body', 14, 'Greater Augmented Body']] as const).map(([id, name, level, prerequisite]) =>
+      ({ ...homebrewFeat(id, name, level, ['Archetype'], 'You increase your implant limit by 2.',
+        { archetype: 'Augmented', prerequisite }), systems: ['sf2e'] as ContentEntry['systems'] })),
     VERSATILE_THESIS_FEAT,
     { ...homebrewFeat('versatile-envoy', 'Versatile Envoy', 10, ['Envoy'],
       'Choose a different Envoy leadership style you do not already have. You gain its associated trained skill and Leadership Perk.\n\nSpecial: You can select this feat multiple times, choosing a different leadership style each time.',

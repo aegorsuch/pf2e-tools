@@ -472,6 +472,17 @@ it('scales augmentation damage by grade and grants Flaming Module and handwrap-r
   expect(installedWeaponUpgrades(c, mods, eye).map(item => item.name)).toContain('Flaming Module (Commercial)')
 })
 
+it('adds implant slots from higher Augmented archetype feats and grants Venom Spur a Radiation Module', () => {
+  const feat = (name: string, level: number) => ({ name, type: 'Archetype Feat', level, slot: `archetype:${level}:0` })
+  const c: Character = { ...base, systems: ['sf2e'], level: 14, feats: [feat('Greater Augmented Body', 8), feat('Major Augmented Body', 14)] }
+  expect(augmentationLimit(c)).toBe(augmentationLimit({ ...c, feats: [] }) + 4)
+  const rad = { id: 'rad', systems: ['sf2e'], kind: 'item', source: 'official', name: 'Radiation Module (Commerical)', level: 7, traits: [],
+    description: '', data: { item_subcategory: 'Weapon Upgrades' }, effects: [], updatedAt: 1 } as unknown as ContentEntry
+  const spur = { ...c, level: 8, augmentations: [{ id: 'a', entryId: 'a', name: 'Venom Spur', slot: 'standard' }] }
+  const weapon = ownedWeapons(spur, [rad]).find(item => item.id === 'supplemental:venom-spur')!
+  expect(installedWeaponUpgrades(spur, [rad], weapon).map(item => item.name)).toEqual(['Radiation Module (Commerical)'])
+})
+
 it('gives two Bone Blades the Twin trait as separate attacks', () => {
   const blade = (id: string) => ({ id, entryId: id, name: 'Bone Blade', slot: 'standard' })
   const c: Character = { ...base, systems: ['sf2e'], augmentations: [blade('a'), blade('b')] }

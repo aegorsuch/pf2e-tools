@@ -671,6 +671,8 @@ export function augmentationLimitSources(c: Character) {
     { source: 'Easily Augmented', value: count('Easily Augmented') * (c.heritage?.toLowerCase() === 'synthflesh verthani' ? 2 : 1) },
     { source: 'Augmented Dedication', value: 2 * count('Augmented Dedication') },
     { source: 'Augmented Perfection', value: 2 * count('Augmented Perfection') },
+    { source: 'Greater Augmented Body', value: 2 * count('Greater Augmented Body') },
+    { source: 'Major Augmented Body', value: 2 * count('Major Augmented Body') },
     ...[...new Set(body)].map(source => ({ source, value: (getSettings().singleAugmentedBody ? body.slice(0, 1) : body).filter(name => name === source).length })),
     { source: 'Mutantest Goblin (biotech only)', value: Number(mutantBody) },
     { source: 'Adapted Augmentations', value: count('Adapted Augmentations') },
@@ -11045,7 +11047,11 @@ export function installedWeaponUpgrades(c: Character, entries: ContentEntry[], w
       .flatMap(([, id]) => entries.filter(candidate => candidate.id === id && !candidate.deleted))
     const saved = (weapon.upgrades ?? []).flatMap(id => entries.filter(candidate => candidate.id === id && !candidate.deleted
       && candidate.kind === 'item' && candidate.data.item_subcategory === 'Weapon Upgrades'))
-    const laser = String(entry.data.augmentation).toLowerCase() === 'laser eye' ? automaticUpgradeEntries(c, entries, ['Flaming Module']) : []
+    const module = ({ 'laser eye': 'Flaming Module', 'venom spur': 'Radiation Module' } as Record<string, string>)[String(entry.data.augmentation).toLowerCase()]
+    const laser = module && getSettings().automaticSfWeaponUpgrades
+      ? entries.filter(candidate => candidate.kind === 'item' && !candidate.deleted && candidate.systems.includes('sf2e')
+        && candidate.data.item_subcategory === 'Weapon Upgrades' && candidate.name.replace(/\s*\([^)]*\)$/, '') === module && candidate.level <= c.level)
+        .sort((a, b) => b.level - a.level).slice(0, 1) : []
     return mergeWeaponUpgrades(saved, [...laser, ...converted])
   }
   if (unarmed) return animalStrengthSource(c, entries, weapon) ? [] : installedHardlightUpgrades(c, entries)
