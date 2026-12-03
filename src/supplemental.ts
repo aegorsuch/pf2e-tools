@@ -653,7 +653,7 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
     { ...homebrewFeat('solarian-paragons-guard', "Paragon's Guard", 12, ['Solarian', 'Stance'],
       'Requirements: You are wielding a shield. While in this stance, your shield remains raised.',
       { class: 'Solarian', actions: 'Single Action', requirements: 'You are wielding a shield.' }), systems: ['sf2e'] },
-    ...([['tactical', 'Tactical', 2, 'Augmented Dedication'], ['advanced', 'Advanced', 4, 'Augmented Body (Tactical)'],
+    ...([['tactical', 'Tactical', 4, 'Augmented Dedication'], ['advanced', 'Advanced', 4, 'Augmented Body (Tactical)'],
       ['superior', 'Superior', 10, 'Augmented Body (Advanced)'], ['elite', 'Elite', 12, 'Augmented Body (Superior)'],
       ['ultimate', 'Ultimate', 16, 'Augmented Body (Elite)'], ['paragon', 'Paragon', 20, 'Augmented Body (Ultimate)']] as const).map(([id, grade, level, prerequisite]) =>
       ({ ...homebrewFeat(`augmented-body-${id}`, `Augmented Body (${grade})`, level, ['Archetype'],
