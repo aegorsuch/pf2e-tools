@@ -421,6 +421,20 @@ it.each([
 })
 
 it.each([
+  ['Claws (Tactical)', 'sf2e:augmentation:claws', '1d6 slashing', 'Brawling'],
+  ['Bone Blade', 'sf2e:augmentation:bone-blade', '1d6 piercing', 'Knife'],
+  ['Laser eye', 'sf2e:augmentation:laser-eye', '1d4 fire', 'Laser'],
+  ['Hook Claws (Commercial)', 'sf2e:augmentation:hook-claws', '1d6 slashing', 'Brawling'],
+])('grants the unarmed attack from installed %s augmentation', (name, id, damage, group) => {
+  const c: Character = { ...base, systems: ['sf2e'], augmentations: [{ id: 'a', entryId: 'a', name, slot: 'standard' }] }
+  const attack = ownedWeapons(c, []).find(weapon => weapon.id === id)!
+  expect(attack).toBeDefined()
+  expect(weaponEntry([], attack.name, attack.id)?.data).toMatchObject({ damage, weapon_group: group, weapon_category: 'Unarmed' })
+  expect(isLockedWeapon(c, attack.name, [], attack.id)).toBe(true)
+  expect(ownedWeapons({ ...c, augmentations: [] }, []).some(weapon => weapon.id === id)).toBe(false)
+})
+
+it.each([
   ['Claw', '1d4 slashing', ['Agile', 'Finesse', 'Unarmed', 'Versatile P']],
   ['Hoof', '1d6 bludgeoning', ['Finesse', 'Unarmed']],
   ['Jaws', '1d6 piercing', ['Finesse', 'Unarmed']],

@@ -22,6 +22,7 @@ import { expansiveArrayChoices } from './mechanicTurret'
 import { DRONE_CUSTOMIZATIONS, droneCustomizations } from './drone'
 import { createFeatPrerequisiteChecker, featPrerequisiteSources, type PrerequisiteFacts } from './featPrerequisites'
 import { RUNESMITH_RUNES } from './runesmithRunes'
+import { MUTAGENS, mutagenAttackModifiers, mutagenArmorClass, mutagenDamage, mutagenItemBonus, mutagenPenalty, mutagenSpeed, mutagenTemporaryHp } from './mutagens'
 import { VENOM_SPUR, TENGU_BITE, TENGU_DOGFANG_BITE, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, ANIMAL_FEATURES, ARMOR_GAUNTLETS, ATTACHED_WEAPONS, CAIRN_FIST, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, DEVOURING_TENTACLE, CROWN_FANGS, FOREST_VINES, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, CLAN_PISTOL, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_GRADES, IRON_FIST, FIRST_WORLD_ARMAMENTS, FLESHWARP_LIVING_WEAPONS, AUTOMATON_CLAW, AUTOMATON_PINCER, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, ENERGY_BLAST, SKYFIRE_WING, ORC_TUSKS, ORC_KNUCKLE_DAGGER_DEXTERITY, OVERSIZED_THROW, PERSISTENT_SPELLS, SHIELD_BASH, SPARK_FIST, SUPPLEMENTAL_WEAPONS, UNTAMED_CLAWS, UNTAMED_JAWS } from './supplemental'
 import { warmaskSource, WARMASK_SOURCES } from './warmask'
 import { armorModifications, armorOverdriveActive, inventorArmorResistances } from './inventorArmor'
@@ -160,6 +161,8 @@ export function temporaryHpGrant(c: Character, entries: ContentEntry[]) {
   const grants: { source: string; value: number }[] = []
   if (isFeatEffectActive(c, 'Heroic Defiance'))
     grants.push({ source: 'Heroic Defiance', value: c.level })
+  const mutagenHp = mutagenTemporaryHp(c)
+  if (mutagenHp) grants.push(mutagenHp)
   if (c.zealousConvictionRank !== undefined && Number.isInteger(c.zealousConvictionRank)
     && c.zealousConvictionRank >= 6 && c.zealousConvictionRank <= 10)
     grants.push({ source: 'Zealous Conviction', value: c.zealousConvictionRank >= 9 ? 18 : 12 })
@@ -4256,6 +4259,7 @@ export function speedBonuses(c: Character, entries: ContentEntry[] = [], options
     { source: 'Uncanny Dash (status)', feet: dashSpeed },
     { source: 'Reinforced Skeleton (status)', feet: skeletonSpeed },
     { source: 'Athletic Rush (status)', feet: isSpellActive(c, entries, 'Athletic Rush') ? 10 : 0 },
+    { source: `${mutagenSpeed(c)?.source ?? 'Mutagen'} (status)`, feet: mutagenSpeed(c)?.value ?? 0 },
     { source: 'Tailwind (status)', feet: isSpellActive(c, entries, 'Tailwind') ? 10 : 0 },
     { source: 'Triple Time (status)', feet: isSpellActive(c, entries, 'Triple Time') ? 10 : 0 },
     { source: 'River Carving Mountains (status)', feet: isSpellActive(c, entries, 'River Carving Mountains') ? 10 : 0 },
@@ -7616,7 +7620,9 @@ export function savingThrowBreakdown(c: Character, entries: ContentEntry[], name
   const ability = { Fortitude: 'con', Reflex: 'dex', Will: 'wis' } as const
   const rank = ranks[name] ?? 0
   const armor = wornArmor(c, entries)
-  const item = armorSaveBonus(c, entries)
+  const mutagenItem = mutagenItemBonus(c, name, 'save')
+  const mutagenDrawback = mutagenPenalty(c, name, 'save')
+  const item = Math.max(armorSaveBonus(c, entries), mutagenItem?.value ?? 0)
   const researched = researchedSpellResistance(c, entries)
   const mindward = name === 'Will' && c.systems.includes('sf2e') && activeFeatsNamed(c, 'Mindward Shield').length
     && equippedShield(c)?.id === 'granted-shield:solarian' && shieldRaised(c) ? raisedShieldBonus(c, entries) : 0
@@ -7626,6 +7632,7 @@ export function savingThrowBreakdown(c: Character, entries: ContentEntry[], name
     { label: mysticArmor(c, entries) ? 'Mystic Armor (item)' : armor
       ? `${armorDisplayName({ name: armor.name }, armorEntry(c, entries, armor.name, armor.id))} (resilient or grade)` : 'Item', value: item },
   ]
+  if (mutagenDrawback) parts.push({ label: mutagenDrawback.source, value: -mutagenDrawback.value })
   const heroicDefiance = isFeatEffectActive(c, 'Heroic Defiance')
   const rallyingAnthem = isSpellActive(c, entries, 'Rallying Anthem')
   if (heroicDefiance || rallyingAnthem)
@@ -8218,7 +8225,8 @@ export function armorClassBreakdown(c: Character, entries: ContentEntry[]): Tota
   const rank = armorProficiencyRank(c, entries, armor)
   const dexterity = abilityMod(c.abilities.dex)
   const skin = animalSkinBenefits(c, entries)
-  const dexCap = mystic ? 5 : skin?.dexCap ?? (armor ? num(armor.data.dex_cap) : Number.POSITIVE_INFINITY)
+  const drakeheart = mystic ? undefined : mutagenArmorClass(c)
+  const dexCap = Math.min(mystic ? 5 : skin?.dexCap ?? (armor ? num(armor.data.dex_cap) : Number.POSITIVE_INFINITY), drakeheart?.dexCap ?? Number.POSITIVE_INFINITY)
   const raised = shieldRaised(c) ? shieldAcBonus(c, entries) : 0
   const raisedCantrip = isSpellActive(c, entries, 'Shield') ? 1 : 0
   const parry = parryBonus(c, entries)
@@ -8239,6 +8247,7 @@ export function armorClassBreakdown(c: Character, entries: ContentEntry[]): Tota
     { label: worn ? `${armorDisplayName({ name: worn.name }, armorEntry(c, entries, worn.name, worn.id))} potency` : 'Armor potency', value: worn?.potency ?? 0 },
     ...(mystic ? [{ label: 'Mystic Armor (item)', value: mystic.ac }] : []),
     ...(skin ? [{ label: 'Animal Skin (item)', value: skin.itemBonus }] : []),
+    ...(drakeheart && drakeheart.value > num(armor?.data.ac) ? [{ label: `${drakeheart.source} (item)`, value: drakeheart.value - num(armor?.data.ac) }] : []),
     { label: 'Dexterity', value: Math.min(dexterity, dexCap),
       note: Number.isFinite(dexCap) ? `Modifier ${signed(dexterity)}; cap ${signed(dexCap)}` : undefined },
     { label: 'Proficiency', value: proficiencyBonus(rank, c.level), note: `${RANKS[rank]} (${armorCategory})` },
@@ -8311,6 +8320,19 @@ const graftAttacks: ContentEntry[] = [
     traits: ['Unarmed'], data: { ...FIST.data, damage: '1d6 piercing', graft: 'Sharpened Canines' } },
   { ...FIST, id: 'pf2e:graft:bleeding-canines', name: 'Jaws (Bleeding Canines)', systems: ['pf2e'],
     traits: ['Unarmed'], data: { ...FIST.data, damage: '1d8 piercing', graft: 'Bleeding Canines' } },
+  ...[['Claw', 'Agile', 'slashing', 'claws'], ['Jaws', '', 'piercing', 'jaws']].flatMap(([name, trait, type, key]) =>
+    [0, 1, 2, 3].map(grade => ({ ...FIST, id: `pf2e:mutagen:bestial-${key}-${grade}`, name: `${name} (Bestial Mutagen)`, systems: ['pf2e'],
+      traits: [...(trait ? [trait] : []), 'Unarmed'],
+      data: { ...FIST.data, damage: `${MUTAGENS['Bestial Mutagen'][key as 'claws' | 'jaws']![grade]} ${type}`, mutagen: 'Bestial Mutagen' } } as ContentEntry))),
+  { ...FIST, id: 'sf2e:augmentation:claws', name: 'Claw (Claws)', systems: ['sf2e'],
+    traits: ['Agile', 'Finesse', 'Unarmed'], data: { ...FIST.data, weapon_group: 'Brawling', damage: '1d6 slashing', augmentation: 'Claws' } },
+  { ...FIST, id: 'sf2e:augmentation:bone-blade', name: 'Bone Blade', systems: ['sf2e'],
+    traits: ['Agile', 'Finesse', 'Unarmed'], data: { ...FIST.data, weapon_group: 'Knife', damage: '1d6 piercing', augmentation: 'Bone Blade' } },
+  { ...FIST, id: 'sf2e:augmentation:laser-eye', name: 'Laser Eye', systems: ['sf2e'],
+    traits: ['Agile', 'Concealable', 'Fire', 'Tech', 'Unarmed'],
+    data: { ...FIST.data, weapon_group: 'Laser', weapon_type: 'Ranged', damage: '1d4 fire', range: 60, augmentation: 'Laser eye' } },
+  { ...FIST, id: 'sf2e:augmentation:hook-claws', name: 'Claw (Hook Claws)', systems: ['sf2e'],
+    traits: ['Agile', 'Finesse', 'Unarmed'], data: { ...FIST.data, weapon_group: 'Brawling', damage: '1d6 slashing', augmentation: 'Hook Claws' } },
 ]
 const goblinJaws: ContentEntry = { ...shirrenJaws, id: 'sf2e:goblin:jaws',
   data: { ...shirrenJaws.data, url: 'https://2e.aonsrd.com/feats/2246-ancestral-unarmed-attack' } }
@@ -9137,9 +9159,14 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
     .filter(weapon => weaponCategory(weaponEntry(entries, weapon.name, weapon.id)) === 'Unarmed')
   if (form) return form.attacks.map(entry => ({ id: entry.id, name: entry.name, potency: 0, striking: 0, runes: [] }))
   const heritageAttacks = grantedAttackEntries(entries).heritage
-  const activeGraftAttacks = c.systems.includes('pf2e') ? graftAttacks.filter(attack =>
+  const activeGraftAttacks = c.systems.includes('pf2e') ? graftAttacks.filter(attack => attack.data.graft &&
     c.equipment.some(item => item.name === attack.data.graft && item.qty - (item.cheekQty ?? 0) > 0)
-    && entries.some(entry => entry.kind === 'item' && entry.name === attack.data.graft && !entry.deleted && entry.systems.includes('pf2e'))) : []
+    && entries.some(entry => entry.kind === 'item' && entry.name === attack.data.graft && !entry.deleted && entry.systems.includes('pf2e')))
+    : []
+  const bestial = c.systems.includes('pf2e') ? mutagenDamage(c) : undefined
+  const mutagenAttacks = bestial ? graftAttacks.filter(attack => attack.data.mutagen && attack.id.endsWith(`-${bestial.grade}`)) : []
+  const augmentationAttacks = c.systems.includes('sf2e') ? (c.augmentations ?? []).flatMap(item => graftAttacks.filter(attack =>
+    String(attack.data.augmentation ?? '').toLowerCase() === augmentationFamily(item.name))) : []
   const selectedHeritages = new Set(characterHeritages(c, entries).map(heritage => heritage.name))
   const solarian = c.className === 'Solarian'
   const dedication = activeFeatsNamed(c, 'Solarian Dedication').length > 0
@@ -9168,7 +9195,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
       weapons.push({ id: 'granted-weapon:sarenrae:scimitar', name: target, potency: 0, striking: 0, runes: [], stowed: true })
     }
   }
-  for (const entry of activeGraftAttacks) {
+  for (const entry of [...activeGraftAttacks, ...augmentationAttacks, ...mutagenAttacks]) {
     weapons.push({ id: entry.id, name: entry.name, potency: 0, striking: 0, runes: [] })
   }
   for (const entry of heritageAttacks.filter(entry => selectedHeritages.has(String(entry.data.granted_by_heritage))
@@ -12082,7 +12109,9 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
       if (ability === 'dex' && attack.ability !== 'dex' && !attack.traits.some(trait => /^finesse$/i.test(trait))) return 0
       return attack.attack - desperateWrath + abilityMod(c.abilities[ability]) - attack.mod
     })) : 0
-  const ownAttack = mod + prof + w.potency - attackPenalty + divineAttackBonus + desperateWrath
+  const mutagenAttack = mutagenAttackModifiers(c, ranged, category === 'Unarmed', traits.some(trait => /^finesse$/i.test(trait)), ability === 'dex')
+  const mutagenItem = Math.max(0, mutagenAttack.item - w.potency)
+  const ownAttack = mod + prof + w.potency - attackPenalty + divineAttackBonus + desperateWrath + mutagenItem - mutagenAttack.penalty
   const formAttackPenalty = conditionPenalty(c, form?.source === 'Naknight Form' && form.name === 'Metal' || ranged ? 'dex' : 'str')
   const untamedBonus = form?.source === 'Untamed Form' && ownUnarmed > form.attack ? 2 : 0
   const innerBonus = innerUpheaval ? formAttack && untamedBonus && ownUnarmed + untamedBonus > form!.attack + divineAttackBonus ? 0 : 1 : 0
@@ -12266,6 +12295,8 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
         { label: ABILITY_LABEL[ability], value: mod, ...(deviseAStratagem ? { note: 'Devise a Stratagem' } : {}) },
         { label: 'Proficiency', value: prof, note: `${RANKS[rank]} (${proficiencySources.join(', ')})` },
         { label: 'Effective weapon potency (item)', value: w.potency },
+        ...(mutagenItem ? [{ label: `${mutagenAttack.source} (item)`, value: mutagenItem }] : []),
+        ...(mutagenAttack.penalty ? [{ label: `${mutagenAttack.source} (drawback)`, value: -mutagenAttack.penalty }] : []),
         ...(divineAttackBonus ? [{ label: 'Iomedae (Major Boon) (status)', value: divineAttackBonus }] : []),
         ...(innerBonus ? [{ label: 'Inner Upheaval (status)', value: innerBonus }] : []),
         ...(battleExtra ? [{ label: 'Embodiment of Battle (status)', value: battleExtra }] : []),

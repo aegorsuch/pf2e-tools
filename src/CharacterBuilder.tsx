@@ -1,4 +1,5 @@
 import { Info, SourceNote } from './Info'
+import { isSupportedMutagen } from './mutagens'
 import { confirmRemoval } from './confirmRemoval'
 import { Fragment, memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -15,7 +16,7 @@ import { ClassFeatures } from './ClassFeatures'
 import { classArchetypeSlotViews, featSectionGrants, SearchableFeatSlots } from './FeatSlots'
 import { ArmorList, PersonalUpgradeSlot, Augmentations, BulkLimits, DermalPlatingToggle, Gadgets, GrenadeMods, GrenadeSpecialist, HandwrapsGear, MunitionsCrafter, SimplePoisons, WarmaskGear, WeaponList } from './GearSection'
 import { adoptedAncestryText } from './featChoices'
-import { withUpgradedGradedGear } from './gradedItems'
+import { gradedItemBase, withUpgradedGradedGear } from './gradedItems'
 import { ActionIcon } from './ActionIcon'
 import { DamageRoll } from './SpellDamage'
 import { LanguagesSection } from './LanguagesSection'
@@ -429,6 +430,9 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
               : autoSkillItem && tattoos?.free.has(`skill:${autoSkillItem.name}`) ? `skill:${autoSkillItem.name}` : `equipment:${index}`, display.name)}
       <ActionIcon entry={displayEntry} />{item.qty > 1 && <span> x{item.qty}</span>}{' '}
       <KillersBeltRoll name={item.name} entry={entry} level={c.level} />
+      {entry && isSupportedMutagen(entry) && <label><input type="checkbox" aria-label={`Active ${gradedItemBase(entry)}`}
+        checked={c.activeMutagen === gradedItemBase(entry)}
+        onChange={event => save({ activeMutagen: event.target.checked ? gradedItemBase(entry) : undefined })} /> Active</label>}
       {!locked && <button onClick={() => confirmRemoval(`gear "${item.name}"`, () => {
         const nextMods = { ...c.mechanicGrenadeMods }
         delete nextMods[`equipment:${item.name}`]

@@ -331,6 +331,7 @@ export interface Character {
   activeStance?: string
   intensifiedElement?: { element: 'Earth' | 'Fire' | 'Metal' | 'Water' | 'Wood'; legendary?: boolean; used?: boolean }
   activeFeatEffects?: string[]
+  activeMutagen?: string
   mutateWeapon?: Record<string, 'reach' | 'attack'>
   boostedWeaponIds?: string[]
   fulminatingShotActive?: boolean

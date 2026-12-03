@@ -6,6 +6,7 @@ import { resistances, activeBattleForm,
 import { killerBeltBonus, wildwoodInkBonus, activeCamouflageBonus, tradecraftTattooBonus, voyagerPackBonus, historianEyeSlash, barbarianInstinct, giantWeaponClumsy, giantStatureSize, giantClumsySource, giantWeaponOptions, selectedGiantWeaponId, isGiantInstinct, withoutBattleForm, enlargedChassisSize, effectiveWeapon, weaponEntry, weaponHeld, datajackBonus } from './builder'
 import { ArmorList, DermalPlatingToggle, WeaponList } from './GearSection'
 import { SourceNote } from './Info'
+import { mutagenItemBonus, mutagenPenalty } from './mutagens'
 import { EntryDescription } from './EntryDescription'
 import { ActiveSpellActions } from './SpellsSection'
 import { CONDITIONAL_BONUSES } from './conditionalBonuses'
@@ -590,8 +591,11 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
               : s.name === 'Society' ? humbugPocketBonus(c, entries) : undefined
     const pilotingInterface = s.name === 'Piloting' ? pilotingEquipmentBonus(c, entries) : undefined
     const datajack = s.name === 'Computers' ? datajackBonus(c, entries) : undefined
-    const item = s.name === 'Perception' ? perceptionItemBonus(c, entries)
-      : s.kind === 'save' ? armorBonus : Math.max(warmaskBonus, filigreeItem, belt?.value ?? 0, ink?.value ?? 0, camouflage?.value ?? 0, tattoo?.value ?? 0, storiedSkin && lores.includes(s.name) ? 1 : 0, artifact?.value ?? 0, pack?.value ?? 0, skillGear?.value ?? 0, additionalSkillGear?.value ?? 0, pilotingInterface?.value ?? 0, datajack?.bonus ?? 0, apexSkillBonus(c, s.name))
+    const mutagenKind = s.kind === 'save' ? 'save' : s.kind === 'perception' ? 'perception' : 'skill'
+    const mutagenItem = mutagenItemBonus(c, s.name, mutagenKind)
+    const mutagenDrawback = mutagenPenalty(c, s.name, mutagenKind)
+    const item = s.name === 'Perception' ? Math.max(perceptionItemBonus(c, entries), mutagenItem?.value ?? 0)
+      : s.kind === 'save' ? armorBonus : Math.max(mutagenItem?.value ?? 0, warmaskBonus, filigreeItem, belt?.value ?? 0, ink?.value ?? 0, camouflage?.value ?? 0, tattoo?.value ?? 0, storiedSkin && lores.includes(s.name) ? 1 : 0, artifact?.value ?? 0, pack?.value ?? 0, skillGear?.value ?? 0, additionalSkillGear?.value ?? 0, pilotingInterface?.value ?? 0, datajack?.bonus ?? 0, apexSkillBonus(c, s.name))
     const athleticRush = s.name === 'Athletics' && isSpellActive(c, entries, 'Athletic Rush')
     const ferocious = s.name === 'Athletics' && form?.source === 'Untamed Form' && !!activeFeatsNamed(c, 'Ferocious Shape').length
     const meyelsMelody = s.name === 'Performance' && activeFeatsNamed(c, "Meyel's Melody").length > 0
@@ -627,7 +631,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     const total = s.kind === 'save' && (s.name === 'Fortitude' || s.name === 'Reflex' || s.name === 'Will')
       ? savingThrowBreakdown(c, entries, s.name, ranks).total
       : (pest && s.name === 'Athletics' ? -4 : Math.max(ownTotal, formSkill ?? ownTotal))
-        - statusPenalty + status + (circumstance?.value ?? 0)
+        - statusPenalty + status + (circumstance?.value ?? 0) - (mutagenDrawback?.value ?? 0)
     const conditionalTotal = (bonus: number) => signed(total + Math.max(circumstance?.value ?? 0, bonus) - (circumstance?.value ?? 0))
     const itemTotal = (bonus: number) => signed(total + Math.max(0, bonus - item))
     const forestIncrease = ink ? Math.max(item, ink.value + 1) - item : 0
@@ -662,6 +666,8 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
           && <SourceNote inlineSource={false} source={wishMarket ? 'Wish Market' : athleticRush ? 'Athletic Rush' : ferocious ? 'Ferocious Shape' : meyelsMelody ? "Meyel's Melody" : 'Imitate Fauna'}
             note={wishMarket ? '+1 status bonus to Perception checks.' : athleticRush ? '+2 status bonus to Athletics checks.' : ferocious ? '+1 status bonus to Athletics checks.'
               : meyelsMelody ? '+2 status bonus to Performance checks.' : '+4 status bonus when using Impersonate as an animal.'} />}
+          {s.kind !== 'save' && mutagenItem && <SourceNote source={mutagenItem.source} note={`+${mutagenItem.value} item bonus.`} />}
+          {s.kind !== 'save' && mutagenDrawback && <SourceNote source={mutagenDrawback.source} note={`-${mutagenDrawback.value} penalty.`} />}
           {circumstance?.source === 'Hellknight Preferment' && <SourceNote source={circumstance.source}
             note={`+${circumstance.value} circumstance bonus to Intimidation while wearing Hellknight armor.`} />}
           {!!clumsyPenalty && <SourceNote source={`${giantClumsySource(c, entries)}: clumsy 1`}
