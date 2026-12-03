@@ -6947,13 +6947,13 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
   return grants
 }
 
-function baseRanks(c: Character, entries: ContentEntry[], beforeLevel = 99) {
+function baseRanks(c: Character, entries: ContentEntry[], beforeLevel: number, autoSkills: string[], featLoreNames: string[]) {
   const klass = byName(entries, 'class', c.className)
   const ranks: Record<string, number> = {}
   const bump = (n: string) => { ranks[n] = Math.max(ranks[n] ?? 0, 1) }
   if (testSubjectAdaptation(c) === 'Cybernetic Augmentation' && beforeLevel > 1) bump('Computers')
   if (beforeLevel > 1) heritageSkillGrants(c, entries).forEach(bump)
-  autoClassSkills({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries).forEach(bump)
+  autoSkills.forEach(bump)
   const erudite = eruditeWarrior({ ...c, level: Math.min(c.level, beforeLevel - 1) })
   if (erudite) for (const skill of [erudite.skill, ...(erudite.lore ? [erudite.lore] : [])]) {
     ranks[skill] = Math.max(ranks[skill] ?? 0, erudite.rank)
@@ -6962,7 +6962,7 @@ function baseRanks(c: Character, entries: ContentEntry[], beforeLevel = 99) {
   backgroundSkills(freeHeartBackground({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries), c).forEach(bump)
   if (isPioneerHuman(c)) bump('Survival')
   c.skillPicks?.forEach(bump)
-  featLores({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries).forEach(bump)
+  featLoreNames.forEach(bump)
   const educationLevel = Math.min(c.level, beforeLevel - 1)
   for (const name of dongunEducationLores({ ...c, level: educationLevel })) {
     ranks[name] = Math.max(ranks[name] ?? 0, educationLevel >= 15 ? 4 : educationLevel >= 7 ? 3 : educationLevel >= 2 ? 2 : 1)
@@ -7015,7 +7015,11 @@ export function ranksAt(c: Character, entries: ContentEntry[], beforeLevel = 99,
     rankCaches.set(entries, cache)
   }
   // Recursive training grants repeatedly visit the same earlier character state.
-  const key = JSON.stringify([{ ...c, picture: undefined, extraSlots: undefined, dismissedFeatSlots: undefined, updatedAt: undefined }, beforeLevel, withOverrides])
+  const key = JSON.stringify([c, beforeLevel, withOverrides], function (this: unknown, property: string, value: unknown) {
+    if (this === c && (property === 'picture' || property === 'extraSlots'
+      || property === 'dismissedFeatSlots' || property === 'updatedAt')) return undefined
+    return value
+  })
   const cached = cache.values.get(key)
   if (cached) {
     cache.values.delete(key)
@@ -7043,8 +7047,10 @@ function skillRankForName(ranks: Record<string, number>, skill: string) {
 
 function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: number, withOverrides: boolean) {
   c = { ...normalizePathfinderAgentSkills(normalizeLongevitySkills({ ...c, level: Math.min(c.level, beforeLevel - 1) }), entries), level: c.level }
-  const ranks = baseRanks(c, entries, beforeLevel)
-  const autoSkills = autoClassSkills({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries)
+  const effectiveCharacter = { ...c, level: Math.min(c.level, beforeLevel - 1) }
+  const autoSkills = autoClassSkills(effectiveCharacter, entries)
+  const additionalLores = featLores(effectiveCharacter, entries)
+  const ranks = baseRanks(c, entries, beforeLevel, autoSkills, additionalLores)
   const rankUp = getSettings().autoClassSkills
   const loreUp = getSettings().autoLores
   const lores = loreUp ? [...backgroundSkills(byName(entries, 'background', c.background), c).filter((n) => /lore$/i.test(n)), ...c.lores.map((l) => l.name), ...featLores(c, entries), ...autoSkills.filter(name => / lore$/i.test(name))] : []
@@ -7054,7 +7060,6 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
     .flatMap(feat => feat.choice && /.+\s+lore$/i.test(feat.choice) ? [feat.choice] : []))
   if (loreUp) lores.push(...backgroundSkills(freeHeartBackground({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries), c)
     .filter(name => /lore$/i.test(name)))
-  const additionalLores = featLores({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries)
   const scrapper = proficiencyFeats(c, 'Technomagical Scrapper').find(({ feat }) => featTakenLevel(feat) < beforeLevel)
   const scrapperLevel = scrapper ? featTakenLevel(scrapper.feat) : undefined
   const prior = scrapper && scrapperRanksBefore(c, entries, scrapper.feat.slot ?? '', scrapper.index, withOverrides)
@@ -7124,11 +7129,16 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
     ...backgroundSlots.map(slot => slot.level), ...(skilledHumanLevel === undefined ? [] : [skilledHumanLevel]),
     ...(physicalSlots.length ? [Math.min(c.level, beforeLevel - 1)] : [])])].sort((a, b) => a - b)
   const spentPhysicalSlots = new Set<string>()
+  let validSkills: Set<string> | undefined
+  const isSkillOrLore = (skill: string) => {
+    if (/.+\s+lore$/i.test(skill)) return true
+    if (!validSkills) validSkills = new Set(statDefs(c).filter(stat => stat.kind === 'skill').map(stat => stat.name))
+    return validSkills.has(skill)
+  }
   for (const l of levels) {
     if (l === skilledHumanLevel) {
       const skill = c.skillIncreases?.['skilled-human:5']
-      if (skill && ranks[skill] === 1 && (statDefs(c).some(stat => stat.kind === 'skill' && stat.name === skill)
-        || /.+\s+lore$/i.test(skill))) ranks[skill] = 2
+      if (skill && ranks[skill] === 1 && isSkillOrLore(skill)) ranks[skill] = 2
     }
     if (l === longevityLevel) {
       const skill = c.skillIncreases?.[LONGEVITY_EXPERT_SLOT]
@@ -7136,13 +7146,11 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
     }
     for (const slot of educationSlots.filter(slot => slot.level === l)) {
       const skill = c.skillIncreases?.[slot.key]
-      if (skill && ranks[skill] === 1 && (statDefs(c).some(stat => stat.kind === 'skill' && stat.name === skill)
-        || /.+\s+lore$/i.test(skill))) ranks[skill] = 2
+      if (skill && ranks[skill] === 1 && isSkillOrLore(skill)) ranks[skill] = 2
     }
     for (const slot of [...pathfinderSlots, ...surgeonSlots].filter(slot => slot.level === l)) {
       const skill = c.skillIncreases?.[slot.key]
-      if (skill && ranks[skill] === 1 && (statDefs(c).some(stat => stat.kind === 'skill' && stat.name === skill)
-        || /.+\s+lore$/i.test(skill))) ranks[skill] = 2
+      if (skill && ranks[skill] === 1 && isSkillOrLore(skill)) ranks[skill] = 2
     }
     for (const slot of signiferSlots.filter(slot => slot.level === l)) {
       const skill = c.skillIncreases?.[slot.key]
@@ -7190,9 +7198,9 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
     if (l === ancestralLevel) for (const name of ancestrySkills) ranks[name] = Math.max(ranks[name] ?? 0, 1)
   }
   if (withOverrides) {
-    const skillNames = new Set(statDefs(c).filter((stat) => stat.kind === 'skill').map((stat) => stat.name))
+    if (!validSkills) validSkills = new Set(statDefs(c).filter(stat => stat.kind === 'skill').map(stat => stat.name))
     for (const [name, rank] of Object.entries(c.rankOverrides ?? {})) {
-      if (skillNames.has(name)) {
+      if (validSkills.has(name)) {
         const autoFloor = rankUp && autoSkills.includes(name)
           ? Math.max(1, ...[...increases].map(rankCap)) : 0
         ranks[name] = Math.max(rank, scrapperGrants[name] ?? rank, autoFloor)
