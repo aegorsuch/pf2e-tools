@@ -1648,3 +1648,14 @@ it("implements Reaper's Lancet as an Exquisite Sword Cane or its sheath, both +1
   expect(found.map(entry => entry.name)).toEqual(expect.arrayContaining(["Reaper's Lancet", "Reaper's Lancet (Exquisite Sword Cane Sheath)"]))
   expect(found.every(entry => entry.data.named_weapon_potency === 1 && entry.data.named_weapon_striking === 1)).toBe(true)
 })
+
+it('keeps every built-in Bloody Fang rune despite the potency rune cap', () => {
+  const dagger: ContentEntry = { ...bow('Dagger', false, false), traits: ['Agile', 'Finesse', 'Thrown 10 ft.', 'Versatile S'],
+    data: { damage: '1d4 piercing', range: 0, thrown_range: 10, weapon_type: 'Melee', weapon_category: 'Simple', weapon_group: 'Knife', hands: 1, bulk: 'L' } }
+  const item: ContentEntry = { ...winter, id: 'bloody-fang', name: 'Bloody Fang', level: 15, traits: ['Magical', 'Rare'],
+    description: 'Base Weapon Dagger\n\nThis +2 greater striking keen wounding dagger.',
+    data: { item_subcategory: 'Specific Magic Weapons', url: 'https://2e.aonprd.com/Equipment.aspx?ID=3486' } }
+  const catalog = [dagger, item, ...makeNamedWeaponEntries([dagger, item], [{ name: 'Keen' }, { name: 'Wounding' }])]
+  const weapon = effectiveWeapon({ ...c, level: 15, className: 'Fighter' }, catalog, owned('Bloody Fang'))
+  expect(weapon.runes).toEqual(expect.arrayContaining(['Wounding', 'Keen', 'Returning', 'Poison (Greater)']))
+})

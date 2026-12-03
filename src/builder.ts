@@ -11449,8 +11449,8 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
     if (entry?.data.named_weapon_source === "Hunter's Dawn") enhanced = { ...enhanced, material: builtIn?.material }
     const result = withBlessedArmament(c, entries, withFavoredWeaponProgression(c, entries, weapon.id === GAUNTLET.id ? { ...enhanced,
       runes: enhanced.runes.filter((rune) => weaponRuneApplies(entries, enhanced, rune))
-        .slice(0, maxPropertyRunes(enhanced.potency, enhanced.material,
-          hasWeaponRuneCapacity(c, weapon, weaponEntry(entries, weapon.name)))) } : enhanced))
+        .slice(0, Math.max(builtIn?.runes.length ?? 0, maxPropertyRunes(enhanced.potency, enhanced.material,
+          hasWeaponRuneCapacity(c, weapon, weaponEntry(entries, weapon.name))))) } : enhanced))
     const limitedClawedGauntlet = /\bclawed gauntlet\)?$/i.test(result.name)
     const limit = limitedClawedGauntlet ? Math.min(4, maxPropertyRunes(result.potency, result.material,
       hasWeaponRuneCapacity(c, weapon, entry))) : undefined
