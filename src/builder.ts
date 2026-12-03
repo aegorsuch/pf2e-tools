@@ -12,6 +12,7 @@ import { familiarityChoiceOptions, uncommonWeapon, weaponFamiliarity } from './w
 import { armigerArmorEntry, automaticArmorFundamentals, automaticArmorPropertyRunes, BONY_PLATE_RUNE_FAMILIES, BONY_PLATES_ID, canWearWithAttachedArmor, grantedArmorEntries, hardwoodHasShield, INVENTOR_ARMOR_ID, isGrantedArmor } from './grantedArmor'
 export { INITIATE_TRAINING, ancestryFeatTraits, featTakenLevel, hasCyborgHeritage, selectedFeatEntry } from './featChoices'
 import { getSettings } from './settings'
+import { memoForCharacter } from './characterMemo'
 import { selectedShoantiEmblem } from './shoantiEmblem'
 import { BEASTMASTER_FEATS, beastmasterRequirementMissing } from './beastmasterFeats'
 import { companionAdvancement, companionAdvancementFor, companionEmpathyBracelets } from './companions'
@@ -10014,6 +10015,10 @@ export function inventorArmorRunes(c: Character) {
 }
 
 function characterArmorGrants(c: Character, entries: ContentEntry[]) {
+  return [...memoForCharacter(c, entries, 'characterArmorGrants', 'grants', () => computeCharacterArmorGrants(c, entries))]
+}
+
+function computeCharacterArmorGrants(c: Character, entries: ContentEntry[]) {
   const plateRanks = c.heritage === 'Bakuwa Lizardfolk' || activeFeatsNamed(c, 'Bony Plates').length
     ? armorRanks(c, entries) : undefined
   const grants = grantedArmorEntries(c, selectedSubclass(c, entries), plateRanks)

@@ -4,6 +4,7 @@ import { warmaskSource } from './warmask'
 import { characterHeritages } from './heritages'
 import { divineBoonSpells } from './divineIntercessions'
 import { getSettings } from './settings'
+import { memoForCharacter } from './characterMemo'
 import { cantripOptions } from './minorMagic'
 import { GODCLAW_DOMAINS, hellknightTrainingBenefit, hellknightTrainingSpellRules } from './hellknight'
 import { spellAccessGranted } from './featAccess'
@@ -286,6 +287,11 @@ export function witchLessonOptions(c: Character, entries: ContentEntry[], feat: 
 export const QI_SPELL_FEATS: Record<string, number> = { 'Qi Spells': 1, 'Advanced Qi Spells': 3, 'Master Qi Spells': 8 }
 
 export function featSpellOptions(c: Character, entries: ContentEntry[], feat: Character['feats'][number]) {
+  const options = memoForCharacter(c, entries, 'featSpellOptions', feat, () => computeFeatSpellOptions(c, entries, feat))
+  return options && [...options]
+}
+
+function computeFeatSpellOptions(c: Character, entries: ContentEntry[], feat: Character['feats'][number]) {
   if (feat.name === "Westyr's Wayfinder Repository" && c.systems.includes('pf2e')) return undefined
   if (['Fiendish Magic', 'Celestial Magic', 'Summon Nephilim Kin'].includes(feat.name)) return undefined
   if (feat.name === 'Wayfinder Resonance Tinkerer' && c.systems.includes('pf2e')) {

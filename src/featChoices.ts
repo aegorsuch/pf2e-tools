@@ -1,5 +1,6 @@
 import type { Character, ContentEntry } from './types'
 import { getSettings } from './settings'
+import { memoForCharacter } from './characterMemo'
 
 const WARDEN_TIERS: Record<string, string> = {
   'Initiate Warden': 'Initiate',
@@ -97,7 +98,12 @@ export function adoptedAncestryText(c: Character, text: string) {
   })
 }
 
+const NO_ENTRIES: ContentEntry[] = []
 export function ancestryFeatTraits(c: Character) {
+  return [...memoForCharacter(c, NO_ENTRIES, 'ancestryFeatTraits', 'traits', () => computeAncestryFeatTraits(c))]
+}
+
+function computeAncestryFeatTraits(c: Character) {
   const active = c.feats.filter(feat => featTakenLevel(feat) <= c.level)
   const cyborg = c.heritage !== 'Cyborg' && hasCyborgHeritage(c)
   return [c.ancestry, c.heritage, ...(c.heritage?.trim().toLowerCase() === 'dromaar' ? ['Orc'] : []),
