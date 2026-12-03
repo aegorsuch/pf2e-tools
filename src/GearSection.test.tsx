@@ -11,7 +11,7 @@ import { activeAnimalFeatures, animalStrengthRuneSources, animalStrengthSource, 
   resistances, senses, spellActiveChange, totalHandCapacity, usesWeaponUpgrades, weaponAttack, weaponEquipped, weaponHands } from './builder'
 import { INVENTOR_ARMOR_ID } from './grantedArmor'
 import type { Character, ContentEntry, OwnedArmor, OwnedShield, OwnedWeapon } from './types'
-import { ARMOR_GAUNTLETS, ATTACHED_WEAPONS, DISARMING_RUNE, GAUNTLET, GRAPPLING_MODULE, GRAPPLING_RUNE, SHOVING_MODULE, SHOVING_RUNE, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_HANDWRAPS, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, OVERSIZED_THROW, PILOTING_INTERFACES } from './supplemental'
+import { ARMOR_GAUNTLETS, BLEED_MODULE, WOUNDING_MODULE_TACTICAL, ATTACHED_WEAPONS, DISARMING_RUNE, GAUNTLET, GRAPPLING_MODULE, GRAPPLING_RUNE, SHOVING_MODULE, SHOVING_RUNE, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_HANDWRAPS, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, OVERSIZED_THROW, PILOTING_INTERFACES } from './supplemental'
 import { getSettings, updateSettings } from './settings'
 import { canEquipShield, equippedHands, equippedOtherShield, equippedShield, hardwoodShield, ownedShields, shieldAcBonus, shieldBraceEligible, shieldBraceInstalled, shieldEquipChange, shieldRaisedChange, shieldStats } from './builder'
 import { GearSystemFilter } from './GearSystemFilter'
@@ -4923,4 +4923,12 @@ it('keeps weapon upgrade slots free when augmentation attacks inherit hardlight 
   const [blade, eye] = html.split('Laser eye').length > 1 ? [html.slice(0, html.indexOf('Laser eye')), html.slice(html.indexOf('Laser eye'))] : [html, '']
   expect(blade).toContain('Add weapon upgrade')
   expect(eye).not.toContain('Grappling Module')
+})
+
+it('offers Wounding Module on a Bone Blade', () => {
+  const c: Character = { ...character([]), systems: ['sf2e'], level: 10, weapons: [],
+    augmentations: [{ id: 'a', entryId: 'a', name: 'Bone Blade (Tactical)', slot: 'standard' }] }
+  const html = renderToStaticMarkup(<WeaponList c={c} entries={[BLEED_MODULE, WOUNDING_MODULE_TACTICAL]} save={() => {}} />)
+  expect(html).toContain('Add weapon upgrade')
+  expect(html).toContain('Wounding Module (Commercial)')
 })
