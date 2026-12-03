@@ -3537,7 +3537,8 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
           if (choice) return renderItemChoice(choice)
           const uses = itemSpellUses(c, spell)
           const messengerRing = /^Messenger's Ring(?: \(Greater\))?$/.test(spell.source.name)
-          const note = !messengerRing && (!uses || !/(?:\bper day\b|^once per hour$|^twice per week$)/i.test(spell.frequency ?? '')) ? spell.frequency : undefined
+          const hideTangleVineAtWill = spell.name === 'Tangle Vine' && /^at[- ]will$/i.test(spell.frequency?.trim() ?? '')
+          const note = !messengerRing && !hideTangleVineAtWill && (!uses || !/(?:\bper day\b|^once per hour$|^twice per week$)/i.test(spell.frequency ?? '')) ? spell.frequency : undefined
           const detail = messengerRing ? undefined : spell.note
           return <SpellItem c={c} entries={entries} key={`${spell.source.id}:${index}`}
           name={spell.name} entry={spell.entry} rank={spell.rank}

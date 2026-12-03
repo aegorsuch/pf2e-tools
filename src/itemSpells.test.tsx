@@ -645,6 +645,19 @@ it.each(['At will', 'Staff charges', 'once per hour'])('renders %s spells and fa
   if (frequency !== 'once per hour') expect(html).not.toContain('class="focus-point"')
 })
 
+it('hides the Tangle Vine at-will label without changing its item spell frequency', () => {
+  const germinator = { ...make('Tangle Vine Germinator', 'item'), systems: ['sf2e' as const],
+    data: { item_category: 'Augmentations' } }
+  const vine = { ...make('Tangle Vine', 'spell'), systems: ['sf2e' as const], traits: ['Cantrip'] }
+  const c: Character = { ...base, systems: ['sf2e'], augmentations: [
+    { id: 'implant', entryId: germinator.id, name: germinator.name, slot: 'standard' },
+  ] }
+  expect(itemSpells(c, [germinator, vine])[0]).toMatchObject({ name: 'Tangle Vine', frequency: 'At will' })
+  const html = renderToStaticMarkup(<SpellsSection c={c} entries={[germinator, vine]} save={() => {}} />)
+  expect(html).toContain('Tangle Vine')
+  expect(html).not.toContain('At will')
+})
+
 it('provides actionable healing and Ancestral Embrace Avatar in item spells', () => {
   const embrace = official('Ancestral Embrace')
   const avatar = official('Avatar')

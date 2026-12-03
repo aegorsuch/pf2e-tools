@@ -1537,7 +1537,7 @@ it('orders equipment groups alphabetically and separates grafts and tattoos from
     const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
     const equipment = markup.slice(markup.indexOf('<strong>Equipment</strong>'), markup.indexOf('<strong>Formulas</strong>'))
     const headers = [...equipment.matchAll(/<h4>([^<]+)(?:<small\b[^>]*>[^<]*<\/small>)?<\/h4>/g)].map(match => match[1].trim())
-    expect(headers).toEqual(['Armor', 'Augmentations', 'Gadgets', 'Grafts', 'Grenade Specialist', 'Grenades',
+    expect(headers).toEqual(['Armor', 'Gadgets', 'Grafts', 'Grenade Specialist', 'Grenades',
       'Munitions', 'Other equipment', 'Rings', 'Scrolls', 'Shield', 'Tattoos', 'Toolkits', 'Weapons'])
     expect(equipment).not.toContain('Cheek Pouches')
     expect(equipment).not.toContain('Store in cheek pouch')
@@ -2162,7 +2162,7 @@ it('alphabetizes collapsible main sections without showing other feat slots', ()
   const headings = [...markup.matchAll(/<summary class="character-section-summary"><strong>([^<]+)<\/strong>/g)]
     .map((match) => match[1])
   expect(headings).toEqual([
-    'Ability Scores', 'Ancestry', 'Background', 'Class', 'Dedications', 'Defense', 'Deity', 'Equipment', 'Formulas',
+    'Ability Scores', 'Ancestry', ...(getSettings().autorecognitionLens ? ['Augmentations'] : []), 'Background', 'Class', 'Dedications', 'Defense', 'Deity', 'Equipment', 'Formulas',
     'General Feats', 'Languages', 'Minions', 'Offense', 'Picture', 'Senses and Speed', 'Skill Feats', 'Skills', 'Statuses',
   ])
   expect(markup.match(/<details class="character-section">/g)).toHaveLength(headings.length)

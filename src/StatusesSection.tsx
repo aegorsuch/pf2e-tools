@@ -322,6 +322,16 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
     && entry.systems.some(system => c.systems.includes(system))
     && ['spell', 'feat', 'classFeature'].includes(entry.kind))
   const headerContent = (name: string) => {
+    const mutagen = activeMutagen(c)
+    if (mutagen?.label === name) {
+      const entry = entries.find(item => item.kind === 'item' && !item.deleted && item.name === name
+        && item.systems.includes('pf2e'))
+      if (entry) return <span className="status-header-info" onClick={event => event.stopPropagation()}>
+        <input type="checkbox" aria-label={`${name} active (status summary)`} checked
+          onChange={() => save({ activeMutagen: undefined })} />{' '}
+        <EntryDescription name={name} entry={entry} entries={entries} character={c} hideButtonActions deferDetails />
+      </span>
+    }
     const toggle = headerToggle(name)
     if (typeof toggle !== 'string') return toggle
     const entry = name === 'Living Flame' ? LIVING_FLAME : headerEntry(name)

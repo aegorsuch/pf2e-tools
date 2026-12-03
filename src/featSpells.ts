@@ -1244,7 +1244,7 @@ function computeGrantedFeatSpells(c: Character, entries: ContentEntry[], consoli
           || Object.entries(INITIATE_TRAINING).some(([name, training]) => other.name === name
             && training.feats.some(name => name === 'Face in the Crowd'))))
         ? { ...baseRule, frequency: 'twice per day' } : baseRule
-      const names = rule.choice ? options?.filter(spell => spell.name === feat.choice).map(spell => spell.name) ?? [] : rule.spells
+      const names = rule.choice ? [...new Set(options?.filter(spell => spell.name === feat.choice).map(spell => spell.name) ?? [])] : rule.spells
       for (const name of names) {
         const available = matchingSpells(entries, name).filter(spell => spell.systems.some(system => c.systems.includes(system)))
         const entry = available.find(spell => spell.name.toLowerCase() === name.toLowerCase()) ?? available[0]

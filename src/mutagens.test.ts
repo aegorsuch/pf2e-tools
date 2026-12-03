@@ -20,6 +20,7 @@ describe('active mutagens', () => {
   it('grants scaled Bestial Mutagen attacks, an item bonus and the drawback', () => {
     const c = withMutagen('Bestial Mutagen')
     const claw = ownedWeapons(c, []).find(weapon => weapon.id === 'pf2e:mutagen:bestial-claws-1')!
+    expect(claw.name).toBe('Claws')
     expect(weaponEntry([], claw.name, claw.id)?.data.damage).toBe('2d6 slashing')
     expect(ownedWeapons(c, []).some(weapon => weapon.id === 'pf2e:mutagen:bestial-jaws-1')).toBe(true)
     // Item bonuses don't stack: +2 mutagen replaces the +1 automatic potency

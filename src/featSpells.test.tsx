@@ -3057,6 +3057,17 @@ it('requires a valid chosen cantrip and heightens only that choice', () => {
   expect(grantedFeatSpells({ ...c, feats: [taken(grant.name, 1, 'Light')] }, entries)).toMatchObject([{ rank: 3, entry: { name: 'Light' } }])
 })
 
+it('grants a chosen elf cantrip once when both game systems contain it', () => {
+  const grant = feat('Otherworldly Magic', 'Choose one cantrip from the [arcane](/SpellLists.aspx?Tradition=1) spell list. You can cast this cantrip as an arcane innate spell at will.')
+  const claw = entry('Gouging Claw', 'spell', { tradition: 'Arcane, Primal' }, ['Cantrip'])
+  const entries = [grant, claw, { ...claw, id: 'sf2e-claw', systems: ['sf2e' as const] }]
+  const c: Character = { ...base, systems: ['pf2e', 'sf2e'], ancestry: 'Elf', feats: [taken(grant.name, 1, claw.name)] }
+  expect(grantedFeatSpells(c, entries).map(spell => spell.entry.name)).toEqual(['Gouging Claw'])
+  const markup = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
+  expect((markup.match(/aria-label="Clear Gouging Claw spell slot"/g) ?? [])).toHaveLength(1)
+  expect((markup.match(/class="innate-spell-row"/g) ?? [])).toHaveLength(1)
+})
+
 it('lets Otherworldly Acumen choose a common 2nd-level spell for an innate daily grant', () => {
   const acumen = feat('Otherworldly Acumen', 'Choose one common 2nd-level spell from a magical tradition.', 9)
   const arcane = { ...entry('Arcane Choice', 'spell', { tradition: 'Arcane' }), level: 2 }

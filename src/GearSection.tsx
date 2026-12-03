@@ -340,12 +340,12 @@ export function DermalPlatingToggle({ c, save, context }: Pick<SectionProps, 'c'
     {' '}Raise Dermal Plating (+1 AC) <ActionIcon actions="Single Action" /></label>
 }
 
-export function Augmentations({ c, entries, save }: SectionProps) {
+export function Augmentations({ c, entries, save, hideHeading = false }: SectionProps & { hideHeading?: boolean }) {
   const [apexOnly, setApexOnly] = useState(false)
   const [trait, setTrait] = useState('')
   if (!c.systems.includes('sf2e')) {
     if (!getSettings().autorecognitionLens) return null
-    return <section className="equipment-group" aria-label="Augmentations"><h4>Augmentations</h4>
+    return <section className="equipment-group" aria-label="Augmentations">{!hideHeading && <h4>Augmentations</h4>}
       <ul><li><EntryDescription name="Autorecognition Lens" entries={entries}
         entry={entries.find(entry => entry.kind === 'item' && entry.name === 'Autorecognition Lens' && entry.systems.includes('sf2e'))} /></li></ul>
     </section>
@@ -401,7 +401,7 @@ export function Augmentations({ c, entries, save }: SectionProps) {
   const shownOptions = installable.filter(entry => (!apexOnly || isApex(entry))
     && (!trait || entry.traits.some(value => value.trim().toLowerCase() === trait)))
   return <section className="equipment-group" aria-label="Augmentations">
-    <h4>Augmentations <small aria-label="Augmentation capacity">{standardUsed}/{limit}</small>
+    <h4>{!hideHeading && 'Augmentations '}<small aria-label="Augmentation capacity">{standardUsed}/{limit}</small>
       {limitSources.length > 0 && <SourceNote source="Augmentation slots"
         note={limitNoteSources.map(item => `+${item.value} ${item.source}`).join('; ')} />}</h4>
     {standardUsed > limit && <small role="status">Installed augmentations exceed your current implant limit.</small>}

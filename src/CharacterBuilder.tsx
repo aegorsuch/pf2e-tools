@@ -863,6 +863,13 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         </div>}</DeferredContent>
       </DeferredDetails>
 
+      {(c.systems.includes('sf2e') || settings.autorecognitionLens) && <DeferredDetails>
+        <summary className="character-section-summary"><strong>Augmentations</strong></summary>
+        <div className="character-section-content">
+          <Augmentations {...section} hideHeading />
+        </div>
+      </DeferredDetails>}
+
       <DeferredDetails>
         <summary className="character-section-summary">
           <strong>Background</strong>
@@ -1147,7 +1154,6 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
           <ArmorList {...section} part="armor" />
           {hasPersonalUpgradeSlot(c) && <h4>Personal Upgrade</h4>}
           <PersonalUpgradeSlot {...section} />
-          <Augmentations {...section} />
           <Gadgets {...section} />
           <EquipmentGroup {...section} group="Grafts" rows={equipmentGroups.Grafts} />
           <GrenadeSpecialist {...section} />

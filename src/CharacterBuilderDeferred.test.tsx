@@ -1153,6 +1153,45 @@ it('labels Solar Shield and hides inactive Parry in the Defense summary', () => 
   expect(render({ ...c, solarianAttunement: 'Unattuned' })).toContain('aria-label="Parry active (summary)"')
 })
 
+it('places augmentations in their own alphabetized section instead of equipment', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const c: Character = {
+    id: 'augment-section', systems: ['sf2e'], name: 'Test', level: 5,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    augmentations: [{ id: 'implant', name: 'Existing implant', entryId: 'old', slot: 'standard' }],
+  }
+  const option: ContentEntry = { id: 'wings', name: 'Ultralight Wings', systems: ['sf2e'], kind: 'item',
+    source: 'official', level: 1, traits: [], description: '', data: { item_category: 'Augmentations' }, effects: [], updatedAt: 0 }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<CharacterBuilder character={c} catalog={[option]} onClose={() => {}} />))
+    const sections = [...container.querySelectorAll<HTMLDetailsElement>(':scope > section > details')]
+    const heading = (section: Element) => section.querySelector(':scope > summary strong')?.textContent
+    const ancestry = sections.findIndex(section => heading(section) === 'Ancestry')
+    const augmentations = sections.findIndex(section => heading(section) === 'Augmentations')
+    const background = sections.findIndex(section => heading(section) === 'Background')
+    const equipment = sections.find(section => heading(section) === 'Equipment')!
+    expect(augmentations).toBe(ancestry + 1)
+    expect(background).toBe(augmentations + 1)
+    await act(async () => {
+      for (const section of [sections[augmentations], equipment]) {
+        section.open = true
+        section.dispatchEvent(new Event('toggle'))
+      }
+    })
+    expect(sections[augmentations].textContent).toContain('Existing implant')
+    expect(sections[augmentations].querySelector('[aria-label="Add augmentation"]')).not.toBeNull()
+    expect(equipment.querySelector('[aria-label="Augmentations"]')).toBeNull()
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  }
+})
+
 it('updates equipment groups when inventory or catalog changes', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const c: Character = {

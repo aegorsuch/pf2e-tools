@@ -8350,7 +8350,7 @@ const graftAttacks: ContentEntry[] = [
     traits: ['Unarmed'], data: { ...FIST.data, damage: '1d6 piercing', graft: 'Sharpened Canines' } },
   { ...FIST, id: 'pf2e:graft:bleeding-canines', name: 'Jaws (Bleeding Canines)', systems: ['pf2e'],
     traits: ['Unarmed'], data: { ...FIST.data, damage: '1d8 piercing', graft: 'Bleeding Canines' } },
-  ...[['Claw', 'Agile', 'slashing', 'claws'], ['Jaws', '', 'piercing', 'jaws']].flatMap(([name, trait, type, key]) =>
+  ...[['Claws', 'Agile', 'slashing', 'claws'], ['Jaws', '', 'piercing', 'jaws']].flatMap(([name, trait, type, key]) =>
     [0, 1, 2, 3].map(grade => ({ ...FIST, id: `pf2e:mutagen:bestial-${key}-${grade}`, name, systems: ['pf2e'],
       traits: [...(trait ? [trait] : []), 'Unarmed'],
       data: { ...FIST.data, damage: `${MUTAGENS['Bestial Mutagen'][key as 'claws' | 'jaws']![grade]} ${type}`, mutagen: 'Bestial Mutagen' } } as ContentEntry))),
