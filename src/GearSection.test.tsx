@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import { ArmorList, ArmorUpgrades, PersonalUpgradeSlot, armorUpgradeSlots, Augmentations, BulkLimits, HandwrapsGear, isSpecificGear, Search, ShieldAttachment, ShieldEquipment, WeaponList, WeaponUpgrades } from './GearSection'
 import { AnimalFeatureOptions, ItemSpellUses } from './SpellsSection'
 import { itemSpells, itemSpellUses } from './itemSpells'
-import { activeAnimalFeatures, animalStrengthRuneSources, animalStrengthSource, armorClass, armorDisplayName, armorUpgradeSlots as resolvedArmorUpgradeSlots,
+import { activeAnimalFeatures, armorClass, armorDisplayName, armorUpgradeSlots as resolvedArmorUpgradeSlots,
   automaticArmorUpgradeSlotsUsed, automaticArmorUpgradeUsesSlot, automaticSpecificArmorUpgrades,
   armorUpgradeEntries, effectiveArmor, effectiveWeapon, equippedWeaponHands, featEffectChange, hardpointWeaponEligible, hasParryWeapon,
   installedWeaponUpgrades, inventiveOffensiveChange, movementSpeeds, ownedWeapons, parryValue,
@@ -4078,125 +4078,53 @@ it.each([
   expect(weaponAttack(inactive, entries, owned).entry?.data.damage).toBe(natural.data.damage)
 })
 
-it('preserves stronger claw attacks and inherited Animal Strength rune choices', () => {
+it('uses handwrap runes for Animal Feature claws, ignoring saved weapon sources', () => {
   const natural = { ...IRUXI_CLAWS, id: 'strong-claws', name: 'Strong Claws',
     traits: ['Unarmed', 'Grapple'], data: { ...IRUXI_CLAWS.data, damage: '1d10 slashing' } }
   const claws: OwnedWeapon = { id: natural.id, name: natural.name, potency: 0, striking: 0, runes: [] }
-  let c: Character = { ...character([
+  const c: Character = { ...character([
     { name: 'Advanced Warden', type: 'Class Feat', level: 4, choice: 'Animal Feature' },
     { name: 'Animal Strength', type: 'Class Feat', level: 6 },
-  ]), activeSpells: ['Animal Feature'], weapons: [claws, { id: 'w', name: weapon.name, potency: 2, striking: 1, runes: [] }],
-  animalStrengthWeapons: { 'supplemental:animal-feature-claws': 'w' } }
+  ]), activeSpells: ['Animal Feature'], handwraps: { potency: 1, striking: 1, runes: ['Flaming'] },
+    weapons: [claws, { id: 'w', name: weapon.name, potency: 3, striking: 1, runes: ['Wounding'] }],
+    animalStrengthWeapons: { 'supplemental:animal-feature-claws': 'w' } }
   const entries = [natural, weapon]
   const attack = weaponAttack(c, entries, claws)
   expect(attack.entry?.data.damage).toBe('1d10 slashing')
   expect(attack.entry?.traits).toEqual(expect.arrayContaining(['Grapple', 'Agile', 'Finesse']))
-  expect(effectiveWeapon(c, entries, claws)).toMatchObject({ potency: 2, striking: 1 })
-  const control = findElement(WeaponList({ c, entries, save: patch => { c = { ...c, ...patch } } }),
-    element => element.props['aria-label'] === 'Animal Strength runes: Strong Claws')!
-  expect(control.props.value).toBe('w')
-  ;(control.props.onChange as (event: { target: { value: string } }) => void)({ target: { value: '' } })
-  expect(animalStrengthSource(c, entries, claws)).toBeUndefined()
+  const effective = effectiveWeapon(c, entries, claws)
+  expect(effective).toMatchObject({ potency: 2, striking: 1 })
+  expect(effective.runes).toContain('Flaming')
+  expect(effective.runes).not.toContain('Wounding')
+  const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} />)
+  expect(markup).toContain('title="Inherited from Handwraps of Mighty Blows"')
+  expect(markup).not.toContain('Claws and Jaws source')
+  expect(markup).not.toContain('Animal Strength runes')
 })
 
-it('copies a chosen carried weapon onto Animal Feature attacks instead of handwraps', () => {
-  let c: Character = { ...character([
-    { name: 'Advanced Warden', type: 'Class Feat', level: 4, choice: 'Animal Feature' },
-    { name: 'Animal Strength', type: 'Class Feat', level: 6, slot: 'class:6:0' },
-  ]), activeSpells: ['Animal Feature'], handwraps: { potency: 3, striking: 3, runes: ['Flaming'] },
-    weapons: [{ id: 'w', name: 'Longsword', potency: 2, striking: 1, runes: ['Wounding', 'Shifting'] }] }
-  const tree = () => WeaponList({ c, entries: [weapon], save: patch => { c = { ...c, ...patch } } })
-  const control = findElement(tree(), element => element.props['aria-label'] === 'Animal Strength runes: Claws')!
-  ;(control.props.onChange as (event: { target: { value: string } }) => void)({ target: { value: 'w' } })
-  c = JSON.parse(JSON.stringify(c))
-  const claws = ownedWeapons(c, []).find(attack => attack.name === 'Claws (Animal Feature)')!
-  expect(effectiveWeapon(c, [weapon], claws)).toMatchObject({ potency: 2, striking: 1, runes: ['Wounding'] })
-  const markup = renderToStaticMarkup(tree())
-  expect(markup).not.toContain('Critical hit: 1d6 persistent bleed (Animal Strength)')
-  expect(markup).toContain('title="Animal Strength: Longsword"')
-  const withoutFeat = { ...c, feats: c.feats.filter(feat => feat.name !== 'Animal Strength') }
-  expect(effectiveWeapon(withoutFeat, [weapon], claws)).toMatchObject({
-    potency: 3, striking: 3, runes: ['Grappling', 'Shoving', 'Flaming'],
-  })
-  expect(renderToStaticMarkup(<WeaponList c={withoutFeat} entries={[weapon]} save={() => {}} />))
-    .not.toContain('Critical hit: 1d6 persistent bleed')
-  c = { ...c, weapons: [] }
-  expect(effectiveWeapon(c, [weapon], claws)).toMatchObject({
-    potency: 3, striking: 3, runes: ['Grappling', 'Shoving', 'Flaming'],
-  })
-  expect(renderToStaticMarkup(tree())).toContain('Saved Animal Strength weapon unavailable')
-})
-
-it('groups identical transferable Animal Strength runes despite Living Weapon Shifting, preserving distinct fundamentals and saved sources', () => {
-  const previous = getSettings()
-  onTestFinished(() => updateSettings(previous))
-  updateSettings({ compositeLongbowScaling: false })
-  const bow = { ...weapon, id: 'bow', name: 'Composite Longbow', data: { weapon_category: 'Martial', damage: '1d8 piercing', range: 100 } }
-  const spear = { ...weapon, id: 'spear', name: "Dancer's Spear" }
-  const runes = ['Flaming', 'Frost']
-  let c: Character = { ...character([
-    { name: 'Advanced Warden', type: 'Class Feat', level: 4, choice: 'Animal Feature' },
-    { name: 'Animal Strength', type: 'Class Feat', level: 6 },
-    { name: 'Living Weapon', type: 'Class Feat', level: 1 },
-  ]), activeSpells: ['Animal Feature'], weapons: [
-    { id: 'bow', name: bow.name, potency: 2, striking: 1, runes },
-    { id: 'spear', name: spear.name, potency: 2, striking: 1, runes: [...runes].reverse(), livingWeapon: true },
-    { id: 'potency', name: 'Higher Potency', potency: 3, striking: 1, runes },
-    { id: 'striking', name: 'Higher Striking', potency: 2, striking: 2, runes },
-    { id: 'property', name: 'Other Properties', potency: 2, striking: 1, runes: ['Shock'] },
-  ] }
-  const claws = ownedWeapons(c, [bow, spear]).find(attack => attack.name === 'Claws (Animal Feature)')!
-  c = { ...c, animalStrengthWeapons: { [claws.id]: 'spear' } }
-  const save = vi.fn((patch: Partial<Character>) => { c = { ...c, ...patch } })
-  const control = () => findElement(WeaponList({ c, entries: [bow, spear], save }),
-    element => element.props['aria-label'] === 'Animal Strength runes: Claws')!
-  const markup = renderToStaticMarkup(control())
-  expect([...markup.matchAll(/<option[^>]*>([^<]+)<\/option>/g)].map(match => match[1])).toEqual([
-    'Composite Longbow', HANDWRAPS.name, 'Higher Potency', 'Higher Striking', 'Other Properties',
-  ])
-  expect(markup).toContain('>Composite Longbow</option>')
-  expect(markup).not.toContain('value="spear"')
-  for (const id of ['potency', 'striking', 'property']) expect(markup).toContain(`value="${id}"`)
-  expect(control().props.value).toBe('bow')
-  expect(save).not.toHaveBeenCalled()
-  expect(c.animalStrengthWeapons?.[claws.id]).toBe('spear')
-  expect(effectiveWeapon(c, [bow, spear], claws)).toMatchObject({ potency: 2, striking: 1, runes: ['Frost', 'Flaming'] })
-  c = JSON.parse(JSON.stringify(c))
-  c = { ...c, weapons: c.weapons?.filter(source => source.id !== 'bow') }
-  expect(control().props.value).toBe('spear')
-  expect(renderToStaticMarkup(control())).toContain('value="spear"')
-  ;(control().props.onChange as (event: { target: { value: string } }) => void)({ target: { value: 'potency' } })
-  expect(effectiveWeapon(c, [bow, spear], claws).potency).toBe(3)
-})
-
-it('groups Animal Strength rune sources separately for slashing Claws and piercing Jaws', () => {
-  const c: Character = { ...character([{ name: 'Animal Strength', type: 'Class Feat', level: 6 }]), weapons: [
-    { id: 'vorpal', name: weapon.name, potency: 2, striking: 1, runes: ['Flaming', 'Vorpal'] },
-    { id: 'plain', name: weapon.name, potency: 2, striking: 1, runes: ['Flaming'] },
-  ] }
-  const target: OwnedWeapon = { id: 'claws', name: 'Claws (Animal Feature)', potency: 0, striking: 0, runes: [] }
-  expect(animalStrengthRuneSources(c, [weapon], target)).toHaveLength(2)
-  expect(animalStrengthRuneSources(c, [weapon], { ...target, id: 'jaws', name: 'Jaws (Animal Feature)' }))
-    .toMatchObject([{ weapon: { id: 'vorpal' }, ids: ['vorpal', 'plain'] }])
-})
-
-const handwrapSourceCases: [Character['handwraps'], string][] = [
-  [undefined, HANDWRAPS.name],
-  [{ potency: 1, striking: 1, runes: [] }, HANDWRAPS.name],
-  [{ kind: 'hardlight', grade: 'Commercial', potency: 0, striking: 0, runes: [] }, HARDLIGHT_HANDWRAPS.name],
-]
-
-it.each(handwrapSourceCases)('names the default Animal Strength source from equipped handwraps (%j)', (handwraps, label) => {
+it('uses handwraps for Animal Feature Claws and Jaws regardless of saved weapon sources', () => {
   const c: Character = { ...character([
     { name: 'Advanced Warden', type: 'Class Feat', level: 4, choice: 'Animal Feature' },
-    { name: 'Animal Strength', type: 'Class Feat', level: 6 },
-  ]), activeSpells: ['Animal Feature'], handwraps }
-  const tree = WeaponList({ c, entries: [weapon], save: () => {} })
-  const control = findElement(tree, element => element.props['aria-label'] === 'Animal Strength runes: Claws')!
-  expect(renderToStaticMarkup(control)).toContain(`>${label}</option>`)
-  const markup = renderToStaticMarkup(tree)
-  expect(markup).not.toContain('>Normal unarmed runes</option>')
-  expect(markup).not.toContain('<label>Animal Strength runes')
+    { name: 'Animal Strength', type: 'Class Feat', level: 6, slot: 'class:6:0' },
+    { name: 'Persistent Animal Feature', type: 'Class Feat', level: 8 },
+  ]), activeSpells: ['Animal Feature'], animalFeatures: ['Claws', 'Jaws'],
+    handwraps: { potency: 3, striking: 3, runes: ['Flaming'] },
+    weapons: [{ id: 'w', name: 'Longsword', potency: 2, striking: 1, runes: ['Wounding', 'Shifting'] }] }
+  const claws = ownedWeapons(c, []).find(attack => attack.name === 'Claws (Animal Feature)')!
+  const jaws = ownedWeapons(c, []).find(attack => attack.name === 'Jaws (Animal Feature)')!
+  c.animalStrengthWeapons = {
+    'supplemental:animal-feature-claws': 'w',
+    'supplemental:animal-feature-jaws': 'w',
+  }
+  for (const target of [claws, jaws]) {
+    const effective = effectiveWeapon(c, [weapon], target)
+    expect(effective).toMatchObject({ potency: 3, striking: 3 })
+    expect(effective.runes).toContain('Flaming')
+    expect(effective.runes).not.toContain('Wounding')
+  }
+  const markup = renderToStaticMarkup(<WeaponList c={c} entries={[weapon]} save={() => {}} />)
+  expect(markup).not.toContain('Claws and Jaws source')
+  expect(markup).not.toContain('Animal Strength runes')
 })
 
 it('uses automatic handwraps instead of directly configured unarmed runes, potency, or striking', () => {

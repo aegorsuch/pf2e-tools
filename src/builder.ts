@@ -8618,51 +8618,12 @@ export const weaponStackQuantity = (weapon: OwnedWeapon) =>
   typeof weapon.quantity === 'number' && Number.isSafeInteger(weapon.quantity) && weapon.quantity > 0
     ? Math.min(1000, weapon.quantity) : 1
 
-export function animalStrengthWeapons(c: Character, entries: ContentEntry[]) {
-  return carriedWeapons(c, entries).filter(weapon => weaponCategory(weaponEntry(entries, weapon.name, weapon.id)) !== 'Unarmed'
-    && ![OVERSIZED_THROW.id, HAFT_STRIKER_WEAPON.id].includes(weapon.id))
-}
-
-function animalStrengthEnhancements(entries: ContentEntry[], weapon: OwnedWeapon, source: OwnedWeapon): OwnedWeapon {
-  const enhanced = { ...weapon, potency: source.potency, striking: source.striking, runes: source.runes, material: undefined }
-  return { ...enhanced, runes: enhanced.runes.filter(rune => weaponRuneApplies(entries, enhanced, rune)) }
-}
-
-export function animalStrengthRuneSources(c: Character, entries: ContentEntry[], target: OwnedWeapon) {
-  const sources = new Map<string, { weapon: OwnedWeapon; ids: string[] }>()
-  if (!activeFeatsNamed(c, 'Animal Strength').length) return []
-  for (const weapon of animalStrengthWeapons(c, entries)) {
-    const enhanced = animalStrengthEnhancements(entries, target, effectiveWeapon(c, entries, weapon))
-    const key = JSON.stringify([enhanced.potency, enhanced.striking, enhanced.runes.map(rune => runeName(rune).toLowerCase()).sort()])
-    const existing = sources.get(key)
-    if (existing) existing.ids.push(weapon.id)
-    else sources.set(key, { weapon, ids: [weapon.id] })
-  }
-  return [...sources.values()]
-}
-
 function animalFeatureWeapon(entries: ContentEntry[], weapon: OwnedWeapon) {
   const entry = weaponEntry(entries, weapon.name, weapon.id)
   if (!entry || weaponCategory(entry) !== 'Unarmed' || isRanged(entry)) return undefined
   if (/\bclaws?\b/i.test(weapon.name)) return 'Claws'
   if (/\bjaws?\b/i.test(weapon.name)) return 'Jaws'
   return undefined
-}
-
-export function hasAnimalStrength(c: Character, entries: ContentEntry[], weapon: OwnedWeapon) {
-  return !!activeFeatsNamed(c, 'Animal Strength').length
-    && activeAnimalFeatures(c, entries).some(feature => feature === animalFeatureWeapon(entries, weapon))
-}
-
-export function animalStrengthSelection(c: Character, entries: ContentEntry[], weapon: OwnedWeapon) {
-  const feature = animalFeatureWeapon(entries, weapon)
-  const legacyId = feature === 'Claws' ? ANIMAL_FEATURE_CLAWS.id : feature === 'Jaws' ? ANIMAL_FEATURE_JAWS.id : ''
-  return c.animalStrengthWeapons?.[weapon.id] ?? c.animalStrengthWeapons?.[legacyId] ?? ''
-}
-
-export function animalStrengthSource(c: Character, entries: ContentEntry[], weapon: OwnedWeapon) {
-  return hasAnimalStrength(c, entries, weapon)
-    ? animalStrengthWeapons(c, entries).find(source => source.id === animalStrengthSelection(c, entries, weapon)) : undefined
 }
 
 export function haftStrikerWeapons(c: Character, entries: ContentEntry[]) {
@@ -11117,7 +11078,6 @@ export function installedWeaponUpgrades(c: Character, entries: ContentEntry[], w
       ? merged.slice(0, augmentationUpgradeSlots(c, entry)) : merged
   }
   if (unarmed) {
-    if (animalStrengthSource(c, entries, weapon)) return []
     const ysokiWounding = /^sf2e:ysoki:(?:fierce-)?jaws$/.test(weapon.id) && c.ancestry === 'Ysoki'
       ? automaticUpgradeEntries(c, entries, ['Wounding Module']) : []
     return mergeWeaponUpgrades(installedHardlightUpgrades(c, entries), ysokiWounding)
@@ -11521,10 +11481,6 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
         && weaponRuneApplies(entries, { ...result, runes }, rune)) runes.push(rune)
     }
     return { ...result, runes }
-  }
-  const animalSource = animalStrengthSource(c, entries, weapon)
-  if (animalSource) {
-    return withIruxiSpiritStrike(c, animalStrengthEnhancements(entries, weapon, effectiveWeapon(c, entries, animalSource)))
   }
   const fundamentals = effectiveHandwraps(c, entries)
   const enhanced: OwnedWeapon = { ...weapon, material: fundamentals?.material,
