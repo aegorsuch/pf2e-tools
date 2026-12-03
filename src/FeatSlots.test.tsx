@@ -31,6 +31,30 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it('automatically grants Nomad Assurance in Survival without a duplicate legacy slot', () => {
+  const background: ContentEntry = { id: 'nomad', systems: ['pf2e'], kind: 'background', source: 'official',
+    name: 'Nomad', level: 1, traits: [], description: '', data: { skill: 'Survival', feat: 'Assurance' },
+    effects: [], updatedAt: 0 }
+  const assurance: ContentEntry = { id: 'assurance', systems: ['pf2e'], kind: 'feat', source: 'official',
+    name: 'Assurance', level: 1, traits: ['Skill', 'General'], description: '', data: { repeatable: true },
+    effects: [], updatedAt: 0 }
+  const entries = [background, assurance]
+  const legacy = { name: 'Assurance', type: 'Skill Feat', level: 1,
+    slot: 'skill:1:background:Nomad:Assurance', choice: 'Survival' }
+  const c: Character = { ...emptyRanger(), level: 2, background: 'Nomad', feats: [legacy,
+    { name: 'Assurance', type: 'Skill Feat', level: 2, slot: 'skill:2:0', choice: 'Athletics' }] }
+  expect(builder.automaticFeatGrants(c, entries)).toContainEqual(
+    expect.objectContaining({ name: 'Assurance', choice: 'Survival', source: 'Nomad' }))
+  expect(plannedSlots(c, entries).some(slot => slot.key === legacy.slot)).toBe(false)
+  expect(unslottedFeats(c, entries)).not.toContainEqual(legacy)
+  const markup = renderToStaticMarkup(<FeatSlots c={c} entries={entries} categories={['skill']} save={() => {}} />)
+  expect(markup).toContain('Assurance (Survival)')
+  expect(markup).toContain('Assurance (Athletics)')
+  expect(markup).not.toContain('Some feats sit in slots above your current level')
+  expect(builder.automaticFeatGrants({ ...c, background: undefined }, entries).some(grant => grant.source === 'Nomad')).toBe(false)
+  expect(unslottedFeats({ ...c, feats: [{ ...legacy, choice: 'Nature' }] }, entries)).toHaveLength(1)
+})
+
 it('shows the free Pathfinder Agent dedication without a skill selector', () => {
   const previous = getSettings().pathfinderAgent
   updateSettings({ pathfinderAgent: true })

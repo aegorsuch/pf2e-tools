@@ -3,7 +3,7 @@ import { relatedSpellNames } from './spellVariants'
 import type { Character, ContentEntry, FeatSlot, FeatSlotCategory, GameSystem, HardlightGrade, OwnedArmor, OwnedShield, OwnedWeapon } from './types'
 import { ENERGY_SHIELDING_TYPES, WORN_EQUIPMENT_GROUPS } from './types'
 import { ANCESTRAL_AVATAR, BATTLE_FORM_SPELLS, BATTLE_FORM_WEAPONS, ancestralAvatarForm, animalBattleForm, crocodileBattleForm, dinosaurBattleForm, dragonTransformationForm, insectBattleForm, leviathanBattleForm, naknightBattleForm, pestBattleForm } from './battleForms'
-import { ANIMAL_BRUTALITY_TRAITS, ANIMAL_INSTINCTS, DRAGON_FORMS, DRAGON_INSTINCTS, ELEMENTAL_INSTINCTS } from './barbarian'
+import { ANIMAL_BRUTALITY_TRAITS, ANIMAL_INSTINCTS, bestialAttackId, DRAGON_FORMS, DRAGON_INSTINCTS, ELEMENTAL_INSTINCTS } from './barbarian'
 import { INITIATE_TRAINING, alloyedAttackChoice, ancestralUnarmedFeatNames, ancestryFeatTraits, canSelectWardenFeat, companionProgressionStage, featTakenLevel, grantedWardenSpells, hasCyborgHeritage, hasWardenChoice, isCompanionAdvancement, isCompanionSpecialization, isRepeatableCompanionSpecialization, selectedFeatEntry, wardenSpellOptions, wardenTierOf } from './featChoices'
 import { DOMAIN_FEATS, EXTRAPLANAR_SUPPLICATION_SPELLS, KITSUNE_SPELL_FAMILIARITY_CANTRIPS, activeCaypinAlly, activeLashuntaAlly, activeShirrenAlly, ancestralMagicAvailable, automaticFeatChoiceKey, boneMagicChoiceOptions, domainFeatSpells, featSpellOptions, fixedAncestralCantrip, grantedFeatSpells, widespreadFascinationOptions } from './featSpells'
 import { GODCLAW_DOMAINS, HELLKNIGHT_FAVORED_WEAPONS, ORDER_TRAINING_FEATS, PYRE_ENERGY_TYPES, hellknightBenefitActive, hellknightOrder, hellknightSkillNotes, hellknightTrainingBenefit, hellknightTrainingBenefits, orderTrainingChoices } from './hellknight'
@@ -1152,6 +1152,7 @@ export function plannedSlots(c: Character, entries: ContentEntry[] = []): Planne
   if (background && c.level >= 1) {
     for (const name of tokens(background.data.feat)) {
       if (c.systems.includes('pf2e') && background.name === 'Pathfinder Hopeful' && name === 'Additional Lore') continue
+      if (c.systems.includes('pf2e') && background.name === 'Nomad' && name === 'Assurance') continue
       if (slots.some(slot => slot.grantedBy === c.background && slot.grantedFeat === name)) continue
       const feat = entries.find(entry => entry.kind === 'feat' && !entry.deleted && entry.name === name
         && entry.systems.some(system => c.systems.includes(system)))
@@ -1517,9 +1518,14 @@ function archetypePrerequisites(c: Character, entries: ContentEntry[], slotKey: 
 
 // Feats sitting in a slot that no longer exists at the current level (e.g. a Free Archetype slot taken over by a
 // house rule). Slots above the character's level are kept so lowering the level is reversible.
+export const isReplacedNomadAssurance = (c: Character, feat: Character['feats'][number]) =>
+  c.systems.includes('pf2e') && c.background === 'Nomad' && feat.slot === 'skill:1:background:Nomad:Assurance'
+  && feat.name === 'Assurance' && (!feat.choice || feat.choice === 'Survival')
+
 export function unslottedFeats(c: Character, entries: ContentEntry[] = [], slots = plannedSlots(c, entries)) {
   const keys = new Set(slots.map((s) => s.key))
-  return c.feats.filter((f) => f.slot && !keys.has(f.slot) && featTakenLevel(f) <= c.level)
+  return c.feats.filter((f) => f.slot && !keys.has(f.slot) && featTakenLevel(f) <= c.level
+    && !isReplacedNomadAssurance(c, f))
 }
 
 // Archetype feats whose archetype's Dedication isn't taken (e.g. the Dedication was removed or never picked)
@@ -6717,6 +6723,9 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
   }
   if (isPioneerHuman(c)) grants.push({ name: 'Terrain Expertise', source: 'Pioneer Human', level: 1,
     ...(c.pioneerTerrain ? { choice: c.pioneerTerrain } : {}) })
+  if (c.level >= 1 && c.systems.includes('pf2e') && c.background === 'Nomad'
+    && tokens(characterBackground(entries, c)?.data.feat).includes('Assurance'))
+    grants.push({ name: 'Assurance', choice: 'Survival', source: 'Nomad', level: 1 })
   if (testSubjectAdaptation(c) === 'Cybernetic Augmentation') {
     grants.push({ name: 'Assurance', choice: 'Computers', source: 'Test-Subject Ysoki', level: 1 })
   }
@@ -8564,7 +8573,7 @@ const venomousVeskJaws: ContentEntry = { ...FIST, id: 'sf2e:vesk:venomous-jaws',
   systems: ['sf2e'], traits: ['Grapple', 'Unarmed', 'Vesk'],
   data: { ...FIST.data, weapon_group: '', damage: '1d4 poison' } }
 const bestialWeapons: ContentEntry[] = Object.entries(ANIMAL_INSTINCTS).flatMap(([animal, attacks]) => attacks.map(attack => ({
-  ...FIST, id: `bestial:${animal}:${attack.name}`, name: `${attack.name} (${animal} Rage)`,
+  ...FIST, id: bestialAttackId(animal, attack), name: attack.name,
   traits: [...attack.traits, 'Unarmed'],
   description: attack.name === 'Web' ? 'On a hit, the target takes a -10-foot circumstance penalty to Speeds for 1 round. A second hit while penalized immobilizes it until it Escapes against your class DC.' : '',
   data: { ...FIST.data, damage: attack.damage ?? '', weapon_type: attack.range ? 'Ranged' : 'Melee',
@@ -9404,15 +9413,16 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
     && (weapon.id !== OVERSIZED_THROW.id || oversizedThrow)
     && (weapon.id !== GAUNTLET.id || !!gauntlet)
     && (!PLAYING_CARD_WEAPONS.some(card => card.id === weapon.id) || cards.some(card => card.id === weapon.id))
-    && (![...animalAttacks, UNTAMED_CLAWS, UNTAMED_JAWS].some((entry) => entry.name === weapon.name)
+    && (bestialWeapon(weapon.id) || ![...animalAttacks, UNTAMED_CLAWS, UNTAMED_JAWS].some((entry) => entry.name === weapon.name)
       || [...selectedAttacks, ...untamedAttacks].some((entry) => entry.name === weapon.name)))
-    .map((weapon) => weapon.id === 'sf2e:pahtra:claw' && weapon.name !== 'Claws' ? { ...weapon, name: 'Claws' }
+    .map((weapon) => bestialWeapon(weapon.id) ? { ...weapon, name: bestialWeapon(weapon.id)!.name }
+      : weapon.id === 'sf2e:pahtra:claw' && weapon.name !== 'Claws' ? { ...weapon, name: 'Claws' }
       : weapon.id === GAUNTLET.id && gauntlet && weapon.name !== gauntlet.name ? { ...weapon, name: gauntlet.name } : weapon)
   for (const entry of [...(ironFists ? [IRON_FIST] : []), ...(tusks ? [ORC_TUSKS] : []), ...iruxiAttacks, ...automatonAttacks, ...fadrimAttacks, ...fleshwarpAttacks, ...lamashtuAttacks, ...(venomSpur ? [VENOM_SPUR] : []), ...energyBlasts, ...skyfireWings, ...fireTalons, ...stanceSpellAttacks, ...nephilimSelected, ...tenguBite, ...nativeJaws, ...shirrenAttacks, ...goblinAttacks, ...mutantAttacks, ...ijtikriAttacks, ...lashingAttacks, ...naniteAttacks, ...brutalAttacks, ...predatoryAttacks, ...witchSelected, ...venomousJaws,
     ...(haftStriker ? [HAFT_STRIKER_WEAPON] : []), ...(oversizedThrow ? [OVERSIZED_THROW] : []),
     ...untamedAttacks, ...cairnAttacks, ...sparkAttacks, ...bestialAttacks, ...(gauntlet ? [{ id: GAUNTLET.id, name: gauntlet.name }] : [])]) {
     if (!available.some((weapon) => entry.id === goblinJaws.id || entry.id === shirrenJaws.id || iruxiAttackIds.has(entry.id) || fleshwarpAttackIds.has(entry.id) || witchAttackIds.has(entry.id) || pahtraAttacks.some(attack => attack.id === entry.id)
-      || nephilimAttacks.some(attack => attack.id === entry.id) ? weapon.id === entry.id : weapon.name === entry.name)) {
+      || nephilimAttacks.some(attack => attack.id === entry.id) || bestialWeapon(entry.id) ? weapon.id === entry.id : weapon.name === entry.name)) {
       available.push({ id: entry.id, name: entry.name, potency: 0, striking: 0, runes: [] })
     }
   }

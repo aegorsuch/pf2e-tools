@@ -66,7 +66,10 @@ export const ELEMENTAL_INSTINCTS = {
 
 export type ElementalInstinct = keyof typeof ELEMENTAL_INSTINCTS
 
-type AnimalAttack = { name: string; damage?: string; traits: string[]; range?: number }
+type AnimalAttack = { name: string; idName?: string; damage?: string; traits: string[]; range?: number }
+
+export const bestialAttackId = (animal: string, attack: AnimalAttack) =>
+  `bestial:${animal}:${attack.idName ?? attack.name}`
 
 export const ANIMAL_INSTINCTS: Record<string, AnimalAttack[]> = {
   Ape: [{ name: 'Fist', damage: '1d10 B', traits: ['Grapple'] }],
@@ -81,7 +84,7 @@ export const ANIMAL_INSTINCTS: Record<string, AnimalAttack[]> = {
   Ankylosaurus: [{ name: 'Tail', damage: '1d10 B', traits: ['Razing'] }],
   Ant: [{ name: 'Mandibles', damage: '1d10 P', traits: ['Grapple'] }],
   Bat: [{ name: 'Fangs', damage: '1d10 P', traits: [] }, { name: 'Wings', damage: '1d4 P', traits: ['Parry'] }],
-  Bird: [{ name: 'Beak', damage: '1d10 P', traits: [] }, { name: 'Talon', damage: '1d6 S', traits: ['Agile'] }],
+  Bird: [{ name: 'Bite', idName: 'Beak', damage: '1d10 P', traits: [] }, { name: 'Talons', idName: 'Talon', damage: '1d6 S', traits: ['Agile'] }],
   Brontosaurus: [{ name: 'Tail', damage: '1d10 B', traits: ['Trip'] }],
   Crab: [{ name: 'Big Claw', damage: '1d10 B', traits: ['Razing'] }, { name: 'Claw', damage: '1d4 S', traits: ['Parry'] }],
   Crocodile: [{ name: 'Jaws', damage: '1d10 P', traits: [] }, { name: 'Tail', damage: '1d6 B', traits: ['Agile'] }],

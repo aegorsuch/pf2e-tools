@@ -2103,6 +2103,21 @@ it.each([[1, 'd10', 'd6', 2], [7, 'd12', 'd8', 5], [15, 'd12', 'd8', 12]])(
     } finally { updateSettings({ barbarianIgnoreAgile: previous }) }
   })
 
+it('shows plain Bird instinct attack names and preserves saved bite customizations', () => {
+  const c: Character = { ...base, className: 'Barbarian', subclass: 'Animal', level: 8, raging: true,
+    barbarianAnimal: 'Bird', feats: [feat('Animalistic Brutality', 8)],
+    animalisticBrutality: { attack: 'bestial:Bird:Beak', trait: 'Parry' },
+    weapons: [{ id: 'bestial:Bird:Beak', name: 'Beak (Bird Rage)', potency: 0, striking: 0, runes: [] },
+      { id: 'other-bite', name: 'Bite', potency: 0, striking: 0, runes: [] }] }
+  const weapons = ownedWeapons(c, [])
+  const bite = weapons.find(weapon => weapon.id === 'bestial:Bird:Beak')!
+  expect(bite.name).toBe('Bite')
+  expect(weapons.find(weapon => weapon.id === 'bestial:Bird:Talon')?.name).toBe('Talons')
+  expect(weapons.filter(weapon => weapon.name === 'Bite')).toHaveLength(2)
+  expect(weaponAttack(c, [], bite).damage).toContain('d12')
+  expect(weaponAttack(c, [], bite).traits).toContain('Parry')
+})
+
 it('provides spider web and venomous bestial attacks', () => {
   const c: Character = { ...base, className: 'Barbarian', subclass: 'Animal', level: 10, raging: true, barbarianAnimal: 'Spider' }
   const weapons = ownedWeapons(c, [])

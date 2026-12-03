@@ -21,6 +21,7 @@ import { getSettings, updateSettings, useSettings } from './settings'
 import { TORAG_BOON_FEAT_SLOT } from './divineIntercessions'
 import { hellknightTrainingBenefit, ORDER_TRAINING_FEATS } from './hellknight'
 import { ALTERATION_ARRAY_TRAITS, ENHANCED_ARRAY_TRAITS, ENHANCED_ARRAY_SINGLE_TRAITS, alterationArrayTraits } from './builder'
+import { isReplacedNomadAssurance } from './builder'
 import { FLESHWARP_LIVING_WEAPONS } from './supplemental'
 import { PoisonWeaponCheckbox } from './GearSection'
 
@@ -398,6 +399,7 @@ export function featSectionGrants(c: Character, entries: ContentEntry[], categor
     ? background.data.feat.split(',').flatMap((name) => {
       const feat = byName(entries, 'feat', name.trim())
       if (c.systems.includes('pf2e') && background.name === 'Pathfinder Hopeful' && feat?.name === 'Additional Lore') return []
+      if (c.systems.includes('pf2e') && background.name === 'Nomad' && feat?.name === 'Assurance') return []
       return feat && !allSlots.some(slot => slot.grantedBy === background?.name && slot.grantedFeat === feat.name)
         && (!categories || categories.some((category) => featType(feat, c) === `${LABEL[category]} Feat`))
         ? [feat] : []
@@ -406,7 +408,7 @@ export function featSectionGrants(c: Character, entries: ContentEntry[], categor
     ? automaticFeatGrants(c, entries) : []
   const automaticFeats = grants.filter((grant) =>
       (!categories || categories.some(category => grantedType(grant.name) === `${LABEL[category]} Feat`))
-      && (grant.name === 'Additional Lore' || grant.name === 'Augmented Body' && !getSettings().singleAugmentedBody || grant.name === 'Assurance' && (grant.source === 'Quah Bond' || grant.source.startsWith('Exceptional Artisan (') || grant.source === 'Test-Subject Ysoki' || grant.source === 'Gnome Obsession' || grant.source === 'From the Shadows Leadership Perk' || grant.source.startsWith('Effortless Influencer ('))
+      && (grant.name === 'Additional Lore' || grant.name === 'Augmented Body' && !getSettings().singleAugmentedBody || grant.name === 'Assurance' && (grant.source === 'Nomad' || grant.source === 'Quah Bond' || grant.source.startsWith('Exceptional Artisan (') || grant.source === 'Test-Subject Ysoki' || grant.source === 'Gnome Obsession' || grant.source === 'From the Shadows Leadership Perk' || grant.source.startsWith('Effortless Influencer ('))
         || grant.name === 'Pathfinder Agent Dedication' && !c.feats.some(feat => feat.name === grant.name && featTakenLevel(feat) <= grant.level)
         || !c.feats.some((feat) => feat.name === grant.name && featTakenLevel(feat) <= c.level))
       && (grant.name === 'Assurance' && grant.source === 'Quah Bond'
@@ -499,7 +501,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
     && entry.traits.some(trait => /^archetype$/i.test(trait)) && archetypesOf(entry).includes(classArchetype)
   const standardKeys = standardFeatKeys(c)
   const aboveLevel = c.feats.filter((f) => {
-    if (!f.slot) return false
+    if (!f.slot || isReplacedNomadAssurance(c, f)) return false
     const category = f.slot.split(':')[0] as FeatSlotCategory
     return (!categories || categories.includes(allSlotsByKey.get(f.slot)?.displayCategory ?? category))
       && !allSlotsByKey.has(f.slot)

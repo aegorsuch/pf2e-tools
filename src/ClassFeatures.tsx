@@ -9,7 +9,7 @@ import { RunesmithFeatures } from './RunesmithFeatures'
 import { WitchwarperFeatures } from './WitchwarperFeatures'
 import { abilityMod, animalRageFormChange, classDifficultyClass, conditionPenalty, dragonTransformationChange, elementalRageType, isFeatEffectActive, proficiencyBonus, signed, weaponRanks, withoutBattleForm } from './builder'
 import { animalBattleForm } from './battleForms'
-import { ANIMAL_BRUTALITY_TRAITS, ANIMAL_INSTINCTS, DRAGON_FORMS, DRAGON_INSTINCTS, ELEMENTAL_INSTINCTS, type DragonInstinct, type ElementalInstinct } from './barbarian'
+import { ANIMAL_BRUTALITY_TRAITS, ANIMAL_INSTINCTS, bestialAttackId, DRAGON_FORMS, DRAGON_INSTINCTS, ELEMENTAL_INSTINCTS, type DragonInstinct, type ElementalInstinct } from './barbarian'
 import { DamageRoll } from './SpellDamage'
 import { SourceNote } from './Info'
 
@@ -173,12 +173,12 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
             onChange={event => {
               const [attack, selected] = event.target.value.split('|')
               const trait = ANIMAL_BRUTALITY_TRAITS.find(value => value === selected)
-              if (trait && ANIMAL_INSTINCTS[c.barbarianAnimal!].some(option => attack === `bestial:${c.barbarianAnimal}:${option.name}`))
+              if (trait && ANIMAL_INSTINCTS[c.barbarianAnimal!].some(option => attack === bestialAttackId(c.barbarianAnimal!, option)))
                 save({ animalisticBrutality: { attack, trait } })
             }}>
             <option value="">* Choose attack and trait</option>
             {ANIMAL_INSTINCTS[c.barbarianAnimal].flatMap(attack => ANIMAL_BRUTALITY_TRAITS.map(trait =>
-              <option key={`${attack.name}:${trait}`} value={`bestial:${c.barbarianAnimal}:${attack.name}|${trait}`}>{attack.name} - {trait}</option>))}
+              <option key={`${attack.name}:${trait}`} value={`${bestialAttackId(c.barbarianAnimal!, attack)}|${trait}`}>{attack.name} - {trait}</option>))}
           </select>
         </label>}
       </div>}

@@ -18,6 +18,18 @@ function findControl(node: ReactNode, label: string): { value?: string; onChange
   }
 }
 
+it('selects Bird Bite for Animalistic Brutality using its existing attack ID', () => {
+  let c: Character = { id: 'bird', systems: ['pf2e'], name: 'Test', level: 8, className: 'Barbarian',
+    subclass: 'Animal', barbarianAnimal: 'Bird', raging: true,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Animalistic Brutality', type: 'Class Feat', level: 8 }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const tree = () => ClassFeatures({ c, entries: [], save: patch => { c = { ...c, ...patch } } })
+  expect(renderToStaticMarkup(tree())).toContain('>Bite - Parry</option>')
+  findControl(tree(), 'Animalistic Brutality')?.onChange?.({ target: { value: 'bestial:Bird:Beak|Parry' } })
+  expect(c.animalisticBrutality).toEqual({ attack: 'bestial:Bird:Beak', trait: 'Parry' })
+})
+
 it('preserves cursed weakness when the dedication is granted', () => {
   let c: Character = { id: 'warrior', systems: ['pf2e'], name: 'Test', level: 1, className: 'Fighter',
     subclass: 'Warrior of Legend', abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
