@@ -2118,6 +2118,15 @@ it('shows plain Bird instinct attack names and preserves saved bite customizatio
   expect(weaponAttack(c, [], bite).traits).toContain('Parry')
 })
 
+it('gives Bird Teeth finesse when the character has Orc Tusks', () => {
+  const c: Character = { ...base, className: 'Barbarian', subclass: 'Animal', level: 8, raging: true,
+    barbarianAnimal: 'Bird', feats: [feat('Tusks', 1)] }
+  const teeth = ownedWeapons(c, []).find(weapon => weapon.id === 'bestial:Bird:Beak')!
+  expect(weaponAttack(c, [], teeth).traits).toContain('Finesse')
+  const without = { ...c, feats: [] }
+  expect(weaponAttack(without, [], teeth).traits).not.toContain('Finesse')
+})
+
 it('provides spider web and venomous bestial attacks', () => {
   const c: Character = { ...base, className: 'Barbarian', subclass: 'Animal', level: 10, raging: true, barbarianAnimal: 'Spider' }
   const weapons = ownedWeapons(c, [])

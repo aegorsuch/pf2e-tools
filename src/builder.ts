@@ -11733,6 +11733,9 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   if (entry && bestial && brutality?.attack === w.id && activeFeatsNamed(c, 'Animalistic Brutality').length
     && ANIMAL_BRUTALITY_TRAITS.some(trait => trait === brutality.trait)
     && !entry.traits.includes(brutality.trait)) entry = { ...entry, traits: [...entry.traits, brutality.trait] }
+  if (entry && bestial && w.id === 'bestial:Bird:Beak'
+    && c.feats.some(feat => /^Tusks(?: \(Orc\))?$/i.test(feat.name))
+    && !entry.traits.some(trait => trait.toLowerCase() === 'finesse')) entry = { ...entry, traits: [...entry.traits, 'Finesse'] }
   const nephilimBrutality = !!entry && c.systems.includes('pf2e')
     && activeFeatsNamed(c, 'Bestial Brutality').length > 0
     && nephilimAttacks.some(attack => attack.id === w.id
