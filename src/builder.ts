@@ -11068,7 +11068,8 @@ export function installedWeaponUpgrades(c: Character, entries: ContentEntry[], w
       .flatMap(([, id]) => entries.filter(candidate => candidate.id === id && !candidate.deleted))
     const saved = (weapon.upgrades ?? []).flatMap(id => entries.filter(candidate => candidate.id === id && !candidate.deleted
       && candidate.kind === 'item' && candidate.data.item_subcategory === 'Weapon Upgrades'))
-    const module = ({ 'laser eye': 'Flaming Module', 'venom spur': 'Radiation Module' } as Record<string, string>)[String(entry.data.augmentation).toLowerCase()]
+    const module = ({ 'laser eye': 'Flaming Module', 'venom spur': 'Radiation Module',
+      'predator teeth': 'Wounding Module', 'vampiric teeth': 'Wounding Module', claws: 'Wounding Module', 'hook claws': 'Wounding Module' } as Record<string, string>)[String(entry.data.augmentation).toLowerCase()]
     const laser = module && getSettings().automaticSfWeaponUpgrades
       ? entries.filter(candidate => candidate.kind === 'item' && !candidate.deleted && candidate.systems.includes('sf2e')
         && candidate.data.item_subcategory === 'Weapon Upgrades' && candidate.name.replace(/\s*\([^)]*\)$/, '') === module && candidate.level <= c.level)

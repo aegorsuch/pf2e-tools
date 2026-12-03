@@ -4930,6 +4930,13 @@ it.each(['Bone Blade (Tactical)', 'Claws (Tactical)', 'Hook Claws (Tactical)', '
   const c: Character = { ...character([]), systems: ['sf2e'], level: 10, weapons: [],
     augmentations: [{ id: 'a', entryId: 'a', name, slot: 'standard' }] }
   const html = renderToStaticMarkup(<WeaponList c={c} entries={[BLEED_MODULE, WOUNDING_MODULE_TACTICAL]} save={() => {}} />)
-  expect(html).toContain('Add weapon upgrade')
-  expect(html).toContain('Wounding Module (Commercial)')
+  expect(html).toContain('Wounding Module')
+})
+
+it.each(['Claws (Tactical)', 'Hook Claws (Tactical)', 'Predator Teeth (Tactical)', 'Vampiric Teeth (Tactical)'])(
+  'automatically installs Wounding Module on %s', name => {
+  const c: Character = { ...character([]), systems: ['sf2e'], level: 10, weapons: [],
+    augmentations: [{ id: 'a', entryId: 'a', name, slot: 'standard' }] }
+  const html = renderToStaticMarkup(<WeaponList c={c} entries={[BLEED_MODULE, WOUNDING_MODULE_TACTICAL]} save={() => {}} displayOnly />)
+  expect(html).toContain('1d6 persistent bleed')
 })
