@@ -401,6 +401,7 @@ export const CYBERNETIC_GRADES: ContentEntry[] = [
   { name: 'Hook Claws', text: 'You gain a claw unarmed attack and a climb Speed equal to your land Speed.', grades: [['Advanced', 12], ['Superior', 17]] },
   { name: 'Predator Teeth', text: 'You gain a jaws unarmed attack.', grades: [['Advanced', 10], ['Superior', 15]] },
   { name: 'Vampiric Teeth', text: 'You gain a jaws unarmed attack.', grades: [['Advanced', 12], ['Superior', 17]] },
+  { name: 'Venom Spur', text: 'You gain a venom spur unarmed attack.', grades: [['Tactical', 6], ['Advanced', 10], ['Superior', 15]] },
 ].flatMap(({ name, text, grades }) => grades.map(([grade, level]) => ({
   id: `homebrew:cybernetic-${name.toLowerCase().replace(/\s+/g, '-')}-${String(grade).toLowerCase()}`, systems: ['sf2e'], kind: 'item', source: 'homebrew',
   name: `${name} (${grade})`, level: Number(level), traits: name === 'Hook Claws' ? ['Tech', 'Uncommon'] : name === 'Vampiric Teeth' ? ['Necrograft'] : ['Biotech'],
