@@ -1509,8 +1509,6 @@ function WeaponTraits({ attack, entries, boost, tags = [] }: { attack: ReturnTyp
   return <>
     <GearTraits traits={traits} entries={entries} system={boost ? 'sf2e' : attack.entry?.systems[0]} weaponGroup={weaponGroup}
       boost={weaponBoostDamage(attack.entry, traits) ? boost : undefined} />
-    {!!attack.entry?.data.faultline_razing && <SourceNote source="Create Faultline"
-      note="Razing damage applies only when striking the object affected by Create Faultline; weapons that already have razing do not gain it twice." />}
     {thrown && !range && attack.thrownRangeBonus > 0 && <SourceNote source="Strong Arm" note={`Thrown range increases by ${attack.thrownRangeBonus} feet.`} />}
   </>
 }
@@ -2587,19 +2585,13 @@ function ShieldDurability({ c, entries, shield }: Pick<SectionProps, 'c' | 'entr
   </small>
 }
 
-function SanguineRecovery({ c, entries, save, shield }: SectionProps & { shield: OwnedShield }) {
-  const [bleed, setBleed] = useState(0)
-  const recovery = Math.min(bleed, shieldStats(shield, c, entries).hardness, shield.damage)
-  return <div className="row">
-    <label>Bleed damage <input type="number" min={0} step={1} aria-label="Sanguine Klar bleed damage" value={bleed}
-      onChange={event => {
-        const value = event.target.valueAsNumber
-        setBleed(Number.isSafeInteger(value) && value >= 0 ? value : 0)
-      }} /></label>
-    <button type="button" disabled={recovery <= 0 || equippedShield(c)?.id !== shield.id}
-      onClick={() => save(shieldChange(c, shield, { damage: shield.damage - recovery }))}>
-      Recover {recovery} HP <ActionIcon actions="Free Action" />
-    </button>
+function ShieldDamage({ c, save, shield }: Pick<SectionProps, 'c' | 'save'> & { shield: OwnedShield }) {
+  return <div className="row" role="group" aria-label={`${shield.name} damage`}>
+    <span>Damage {shield.damage}</span>
+    <button type="button" aria-label={`Decrease ${shield.name} damage`} disabled={shield.damage <= 0}
+      onClick={() => save(shieldChange(c, shield, { damage: Math.max(0, shield.damage - 1) }))}>−</button>
+    <button type="button" aria-label={`Increase ${shield.name} damage`}
+      onClick={() => save(shieldChange(c, shield, { damage: shield.damage + 1 }))}>+</button>
   </div>
 }
 
@@ -2972,16 +2964,6 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
                 onChange={(e) => { if (!shieldAlwaysRaisedSource(c)) save(shieldRaisedChange(c, e.target.checked, entries, shield)) }} />
               {isBucklerShield(shield.name) ? 'Raise Buckler' : 'Raised'} (+{shieldAcBonus(c, entries)} AC)</label>
           </header>
-          {isSanguineKlar(shield.name) && <label>Grade{' '}
-            <select aria-label="Sanguine Klar grade" value={shield.name} onChange={event => {
-              const entry = shieldEntry(entries, event.target.value)
-              if (!entry || !isSanguineKlar(entry.name)) return
-              save(shieldChange(c, { ...shield, name: entry.name, hardness: Number(entry.data.hardness), hp: Number(entry.data.hp) }, {}))
-            }}>
-              {['Sanguine Klar', 'Sanguine Klar (Greater)'].filter(name => shieldEntry(entries, name))
-                .map(name => <option key={name} value={name}>{name}</option>)}
-            </select>
-          </label>}
           {shieldAllowsAttachments(shield) && !isKlarShield(shield.name) && <ShieldAttachment c={c} entries={entries} save={save} shield={shield} />}
           {shieldUpgrades && <div className="row">
             {!isSanguineKlar(shield.name) && (shield.material ? <div className="gear-runes"><span>Material</span>
@@ -3009,7 +2991,7 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
           {shieldUpgrades && !isSanguineKlar(shield.name) && shield.material && <SourceNote source="Shield material"
             note="Material special effects are not applied automatically." />}
           <div className="row">
-            <label>Damage <input type="number" min={0} value={shield.damage} onChange={(e) => save({ shield: { ...shield, damage: Math.max(0, +e.target.value || 0) } })} /></label>
+            <ShieldDamage c={c} save={save} shield={shield} />
             {isScaleOfIgroonShield(shield.name) && <button type="button"
               aria-label="Recover 4 HP (start of wielder’s turn)" title="Recover 4 HP (start of wielder’s turn)"
               disabled={equipped?.id !== shield.id || shield.damage <= 0}
@@ -3026,7 +3008,6 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
           </label>}
           <ShieldDurability c={c} entries={entries} shield={shield} />
           <NamedArmorAbilities entry={shieldEntry(entries, shield.name)} />
-          {isSanguineKlar(shield.name) && <SanguineRecovery c={c} entries={entries} save={save} shield={shield} />}
           <button type="button" className="spell-remove" aria-label={`Remove ${shield.name}`} title="Remove"
             onClick={() => confirmRemoval(`shield "${shield.name}"`, () => save({ shield: undefined }))}>×</button>
         </article>
@@ -3059,8 +3040,7 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
           granted={blessedShieldBenefit(c, grantedShield, entries)?.rune}
           locked={championBlessings(c).includes('Blessed Shield')}
           onChange={reinforcingRune => save(shieldChange(c, grantedShield, { reinforcingRune }))} />}
-        <label>Damage <input type="number" min={0} value={grantedShield.damage}
-          onChange={event => save(shieldChange(c, grantedShield, { damage: Math.max(0, +event.target.value || 0) }))} /></label>
+        <ShieldDamage c={c} save={save} shield={grantedShield} />
       </article>)}</>}
     </div>
   )

@@ -83,6 +83,8 @@ it('implements Faultline Hammer and tracks conditional razing against its affect
   expect(weaponAttack(character, entries, sword).traits).toContain('Razing')
   expect(weaponAttack(character, entries, hammer).traits.filter(trait => trait === 'Razing')).toHaveLength(1)
   expect(renderToStaticMarkup(<WeaponList c={character} entries={entries} save={save} />)).toContain('Create Faultline')
+  expect(renderToStaticMarkup(<WeaponList c={character} entries={entries} save={save} />))
+    .not.toContain('Razing damage applies only when striking the object affected by Create Faultline')
   expect(renderToStaticMarkup(<StatusesContent c={character} entries={entries} save={save} />))
     .toContain('aria-label="Create Faultline active (statuses)" checked=""')
   expect(renderToStaticMarkup(<details><StatusesSummary c={character} entries={entries} save={save} /></details>))

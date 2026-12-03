@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { Children, isValidElement, type ComponentProps, type ReactNode } from 'react'
 import { expect, it, onTestFinished } from 'vitest'
 import { mapAonHit, mapAonHits } from './aon'
-import { activeBattleForm, armorClass, armorClassBreakdown, armorEntry, armorSaveBonus, classExtraSlots, effectiveArmor, effectiveWeapon, gearPickerEntries, movementSpeeds, ownedArmors, ownedWeapons, perceptionItemBonus, resistances, savingThrowBreakdown, shieldAcBonus, shieldEntry, shieldMaterialOptions, shieldStats, speedBonuses, spellActiveChange, temporaryHpGrant, weaponAttack, wornArmor } from './builder'
+import { activeBattleForm, armorClass, armorClassBreakdown, armorEntry, armorSaveBonus, classExtraSlots, effectiveArmor, effectiveWeapon, gearPickerEntries, movementSpeeds, ownedArmors, ownedShields, ownedWeapons, perceptionItemBonus, resistances, savingThrowBreakdown, shieldAcBonus, shieldEntry, shieldMaterialOptions, shieldStats, speedBonuses, spellActiveChange, temporaryHpGrant, weaponAttack, wornArmor } from './builder'
 import { ArmorList, WeaponList } from './GearSection'
 import { ANCESTRAL_AVATAR } from './battleForms'
 import { makeNamedArmorEntries, makeNamedShieldEntry, namedArmorAbilities, SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR } from './namedArmor'
@@ -84,7 +84,7 @@ it('provides Sanguine Klar grades, integrated Wounding, and scaling reinforcing 
     .includes(String(hit._id))), 'pf2e')
   const options = gearPickerEntries(catalog, 'shield')
   expect(options.filter(entry => entry.name.startsWith('Sanguine Klar')).map(entry => entry.name))
-    .toEqual(['Sanguine Klar', 'Sanguine Klar (Greater)'])
+    .toEqual(['Sanguine Klar'])
   const previous = getSettings().sanguineKlarReinforcing
   updateSettings({ sanguineKlarReinforcing: true })
   onTestFinished(() => updateSettings({ sanguineKlarReinforcing: previous }))
@@ -98,20 +98,54 @@ it('provides Sanguine Klar grades, integrated Wounding, and scaling reinforcing 
       actions: 'Free Action', paragraphs: [expect.stringContaining(range)],
     })
     const ownedShield: OwnedShield = { id: 'klar', name, hardness, hp, damage: 20, raised: false, equipped: true }
-    const owner = { ...character, level: 1, shield: ownedShield }
-    expect(shieldStats(ownedShield, owner, catalog)).toEqual({ hardness, hp })
+    const owner = { ...character, level: name.endsWith('(Greater)') ? 14 : 1, shield: ownedShield }
+    expect(shieldStats(ownedShield, owner, catalog)).toEqual(name.endsWith('(Greater)')
+      ? { hardness: 15, hp: 120 } : { hardness, hp })
     const blade = ownedWeapons(owner, catalog).find(weapon => weapon.name === 'Klar Blade')!
     expect(effectiveWeapon(owner, catalog, blade)).toMatchObject({ potency, striking: potency, runes: ['Wounding'] })
     const markup = renderToStaticMarkup(<ArmorList c={{ ...owner, level: 19 }} entries={catalog} save={() => {}} part="shield" />)
     expect(markup).toContain('Reinforcing Rune (Supreme)')
     expect(markup).not.toContain('Add shield rune')
     expect(markup).not.toContain('Shield material')
-    expect(markup).toContain('Sanguine Klar bleed damage')
-    expect(shieldStats(ownedShield, { ...owner, level: 19 }, catalog)).toEqual({ hardness: hardness + 7, hp: Math.min(hp + 108, 160) })
+    expect(markup).not.toContain('Sanguine Klar bleed damage')
+    expect(shieldStats(ownedShield, { ...owner, level: 19 }, catalog)).toEqual({ hardness: 20, hp: 160 })
     updateSettings({ sanguineKlarReinforcing: false })
-    expect(shieldStats(ownedShield, { ...owner, level: 19 }, catalog)).toEqual({ hardness, hp })
+    expect(shieldStats(ownedShield, { ...owner, level: 19 }, catalog)).toEqual({ hardness: 13, hp: 100 })
     updateSettings({ sanguineKlarReinforcing: true })
   }
+})
+
+it('automatically changes Sanguine Klar grade at level 14 without losing saved state', ({ onTestFinished }) => {
+  const previous = getSettings().sanguineKlarAutoGrade
+  updateSettings({ sanguineKlarAutoGrade: true })
+  onTestFinished(() => updateSettings({ sanguineKlarAutoGrade: previous }))
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const catalog = mapAonHits(hits.filter(hit => ['equipment-1859', 'equipment-1859-1616', 'equipment-1859-1617', 'shield-12']
+    .includes(String(hit._id))), 'pf2e')
+  const shield: OwnedShield = { id: 'klar', name: 'Sanguine Klar', hardness: 8, hp: 64, damage: 5,
+    raised: true, equipped: true, reinforcingRune: 'Lesser' }
+  const owner = { ...character, level: 13, shield }
+  for (const [level, name, hardness, hp, potency, range] of [
+    [13, 'Sanguine Klar', 8, 64, 1, '5 feet'],
+    [14, 'Sanguine Klar (Greater)', 13, 100, 2, '30 feet'],
+  ] as const) {
+    const c = { ...owner, level }
+    const effectiveShield = ownedShields(c).find(item => item.id === shield.id)!
+    expect(effectiveShield).toMatchObject({ name, hardness, hp, damage: 5, raised: true, reinforcingRune: 'Lesser' })
+    const blade = ownedWeapons(c, catalog).find(weapon => weapon.name === 'Klar Blade')!
+    expect(effectiveWeapon(c, catalog, blade)).toMatchObject({ potency: Math.max(potency, level >= 10 ? 2 : 1),
+      striking: Math.max(potency, level >= 12 ? 2 : 1) })
+    expect(namedArmorAbilities(shieldEntry(catalog, effectiveShield.name)).find(ability => ability.name === 'Blood Recovery')
+      ?.paragraphs.join(' ')).toContain(range)
+    const markup = renderToStaticMarkup(<ArmorList c={c} entries={catalog} save={() => {}} part="shield" />)
+    expect(markup).toContain(name)
+    expect(markup).not.toContain('Sanguine Klar grade')
+  }
+  const savedGreater = { ...owner, shield: { ...shield, name: 'Sanguine Klar (Greater)', hardness: 13, hp: 100 } }
+  expect(ownedShields(savedGreater)[0]).toMatchObject({ name: 'Sanguine Klar', hardness: 8, hp: 64, damage: 5 })
+  updateSettings({ sanguineKlarAutoGrade: false })
+  expect(ownedShields(savedGreater)[0]).toMatchObject({ name: 'Sanguine Klar (Greater)', hardness: 13, hp: 100, damage: 5 })
+  expect(shield.name).toBe('Sanguine Klar')
 })
 
 it('shows Sanguine Klar in offense and replaces Wounding for Bloodragers without custom rune or material pickers', () => {

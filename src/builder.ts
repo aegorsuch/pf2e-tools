@@ -778,8 +778,14 @@ export function myrmidonPhaseShield(c: Character, shield?: OwnedShield) {
     && (c.armors ?? []).some(armor => armor.worn
       && /^(?:(?:Commercial|Tactical|Advanced|Superior|Elite|Ultimate|Paragon) )?Myrmidon Siegebreaker Plate$/i.test(armor.name))
 }
+function sanguineKlarAtLevel<T extends { name?: string; hardness: number; hp: number }>(c: Character, shield: T): T {
+  if (!c.systems.includes('pf2e') || !isSanguineKlar(shield.name) || !getSettings().sanguineKlarAutoGrade) return shield
+  const greater = c.level >= 14
+  return { ...shield, name: greater ? 'Sanguine Klar (Greater)' : 'Sanguine Klar',
+    hardness: greater ? 13 : 8, hp: greater ? 100 : 64 }
+}
 export function ownedShields(c: Character): OwnedShield[] {
-  const shield = c.shield && myrmidonPhaseShield(c, c.shield) ? { ...c.shield, equipped: true } : c.shield
+  const shield = c.shield && sanguineKlarAtLevel(c, myrmidonPhaseShield(c, c.shield) ? { ...c.shield, equipped: true } : c.shield)
   return [shield, hardwoodShield(c), inventorBuckler(c), solarianShield(c), chitinousShield(c)].filter((item): item is OwnedShield => !!item)
 }
 export function shieldChange(c: Character, shield: OwnedShield,
@@ -814,6 +820,7 @@ export function blessedShieldBenefit(c: Character, shield: ShieldStatsInput, ent
 }
 
 export function shieldStats(shield: ShieldStatsInput, c?: Character, entries: ContentEntry[] = []) {
+  if (c) shield = sanguineKlarAtLevel(c, shield)
   const named = shield.name ? makeNamedShieldEntry(entries, shield.name) : undefined
   const material = shieldAllowsUpgrades(shield) && !isSanguineKlar(shield.name) ? shield.material : undefined
   const klar = scaleOfIgroonName(shield.name) === SCALE_OF_IGROON_KLAR
@@ -849,7 +856,7 @@ export function equippedOtherShield(c: Character) {
   const generated = shields.find(shield => shield.id !== c.shield?.id && !['granted-shield:chitinous', 'granted-shield:solarian'].includes(shield.id)
     && (shield.equipped ?? !c.shield))
   return generated ? generated
-    : c.shield && c.shield.equipped !== false ? c.shield
+    : c.shield && c.shield.equipped !== false ? shields.find(shield => shield.id === c.shield?.id)
       : shields.find(shield => shield.id === 'granted-shield:chitinous')
 }
 export function equippedShield(c: Character) {
@@ -12888,7 +12895,7 @@ export function gearPickerEntries(entries: ContentEntry[], kind: 'weapon' | 'arm
     ...(kind === 'armor' ? [...(getSettings().heavyHideArmor && entries.some(entry => entry.kind === 'armor'
       && !entry.deleted && entry.systems.includes('pf2e') && entry.name === 'Hide Armor') ? [HEAVY_HIDE_ARMOR] : []),
       ...namedArmorEntries(entries).filter(entry => getSettings().heavyHideArmor || entry.name !== ANCESTRAL_HEAVY_HIDE)] : kind === 'shield'
-      ? ['Scale of Igroon', SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR, 'Sanguine Klar', 'Sanguine Klar (Greater)'].map(name => makeNamedShieldEntry(entries, name))
+      ? ['Scale of Igroon', SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR, 'Sanguine Klar'].map(name => makeNamedShieldEntry(entries, name))
         .filter((entry): entry is ContentEntry => !!entry) : []),
     ...(kind === 'weapon' ? [...hammerMultipistolEntries(entries),
       ...namedWeaponEntries(entries).filter(entry => !entry.data.named_weapon_resolver_only

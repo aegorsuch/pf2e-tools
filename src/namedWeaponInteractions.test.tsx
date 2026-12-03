@@ -8,43 +8,41 @@ import { mapAonHits } from './aon'
 import { ArmorList, WeaponList } from './GearSection'
 import type { Character, ContentEntry } from './types'
 
-it('upgrades Sanguine Klar while preserving its rune and heals from bleed up to its hardness', async () => {
+it('upgrades Sanguine Klar with level and adjusts shield damage', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
   const entries = mapAonHits(hits.filter(hit => ['equipment-1859-1616', 'equipment-1859-1617', 'shield-12']
     .includes(String(hit._id))), 'pf2e')
-  const initial: Character = { id: 'klar', systems: ['pf2e'], name: 'Test', level: 1,
+  const initial: Character = { id: 'klar', systems: ['pf2e'], name: 'Test', level: 13,
     abilities: { str: 14, dex: 16, con: 10, int: 10, wis: 10, cha: 10 },
     feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
-    shield: { id: 'shield', name: 'Sanguine Klar', hardness: 8, hp: 64, damage: 30, raised: false,
+    shield: { id: 'shield', name: 'Sanguine Klar', hardness: 8, hp: 64, damage: 1, raised: false,
       equipped: true, reinforcingRune: 'Lesser' } }
   let latest = initial
   function Harness() {
     const [c, setCharacter] = useState(initial)
     latest = c
-    return <ArmorList c={c} entries={entries} save={patch => setCharacter(current => ({ ...current, ...patch }))} part="shield" />
+    return <><button type="button" onClick={() => setCharacter(current => ({ ...current, level: 14 }))}>Level up</button>
+      <ArmorList c={c} entries={entries} save={patch => setCharacter(current => ({ ...current, ...patch }))} part="shield" /></>
   }
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
   try {
     await act(async () => root.render(<Harness />))
-    const grade = container.querySelector<HTMLSelectElement>('[aria-label="Sanguine Klar grade"]')!
-    await act(async () => {
-      grade.value = 'Sanguine Klar (Greater)'
-      grade.dispatchEvent(new Event('change', { bubbles: true }))
-    })
-    expect(latest.shield).toMatchObject({ name: 'Sanguine Klar (Greater)', hardness: 13, hp: 100,
-      damage: 30, reinforcingRune: 'Lesser' })
-    const bleed = container.querySelector<HTMLInputElement>('[aria-label="Sanguine Klar bleed damage"]')!
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(bleed, '20')
-      bleed.dispatchEvent(new Event('input', { bubbles: true }))
-    })
-    const recover = [...container.querySelectorAll('button')].find(button => button.textContent?.includes('Recover 13 HP'))!
-    expect(recover.disabled).toBe(false)
-    await act(async () => recover.click())
-    expect(latest.shield?.damage).toBe(17)
+    expect(container.querySelector('[aria-label="Sanguine Klar grade"]')).toBeNull()
+    await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Level up')!.click())
+    expect(container.textContent).toContain('Sanguine Klar (Greater)')
+    expect(container.textContent).toContain('within 30 feet')
+    expect(latest.shield).toMatchObject({ name: 'Sanguine Klar', damage: 1, reinforcingRune: 'Lesser' })
+    expect(container.querySelector('[aria-label="Sanguine Klar bleed damage"]')).toBeNull()
+    const decrease = container.querySelector<HTMLButtonElement>('[aria-label="Decrease Sanguine Klar (Greater) damage"]')!
+    const increase = container.querySelector<HTMLButtonElement>('[aria-label="Increase Sanguine Klar (Greater) damage"]')!
+    await act(async () => decrease.click())
+    expect(latest.shield).toMatchObject({ name: 'Sanguine Klar (Greater)', damage: 0, reinforcingRune: 'Lesser' })
+    expect(decrease.disabled).toBe(true)
+    await act(async () => increase.click())
+    expect(latest.shield?.damage).toBe(1)
   } finally {
     await act(async () => root.unmount())
     container.remove()

@@ -2476,8 +2476,9 @@ it('limits Scale of Igroon construction and places compact recovery beside damag
   expect(markup()).not.toContain('Shield Pistol')
   expect(markup()).toContain('>+4 HP</button>')
   const row = () => findElement(ArmorList({ c, entries, save, part: 'shield' }), e =>
-    e.props.className === 'row' && !!findElement(e.props.children as ReactNode, child => child.type === 'input' && child.props.type === 'number'))!
-  const recover = () => findElement(row(), e => e.type === 'button')!
+    e.props.className === 'row' && !!findElement(e.props.children as ReactNode,
+      child => child.props['aria-label'] === 'Recover 4 HP (start of wielder’s turn)'))!
+  const recover = () => findElement(row(), e => e.props['aria-label'] === 'Recover 4 HP (start of wielder’s turn)')!
   const heal = () => (recover().props.onClick as () => void)()
   heal()
   expect(c.shield?.damage).toBe(2)

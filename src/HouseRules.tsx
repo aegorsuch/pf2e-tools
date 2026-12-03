@@ -62,6 +62,8 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
     description: 'Shield spikes gain Wounding at level 7 when rune capacity permits. Bloodragers do not gain Wounding.' },
   { key: 'sanguineKlarReinforcing', label: 'Sanguine Klar Automatic Reinforcing Rune',
     description: 'Sanguine Klar gains the highest-level reinforcing rune available at your level.' },
+  { key: 'sanguineKlarAutoGrade', label: 'Sanguine Klar Automatic Grade',
+    description: 'Sanguine Klar becomes greater at level 14.' },
   { key: 'stoneraiserOrichalcum', label: 'Stoneraiser Javelin Orichalcum',
     description: 'Stoneraiser Javelins are made of orichalcum.' },
   { key: 'scaleIgroonBoss', label: 'Scale of Igroon Shield Boss',
