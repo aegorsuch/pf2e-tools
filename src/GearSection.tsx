@@ -344,7 +344,7 @@ export function Augmentations({ c, entries, save }: SectionProps) {
   if (!c.systems.includes('sf2e')) {
     if (!getSettings().autorecognitionLens) return null
     return <section className="equipment-group" aria-label="Augmentations"><h4>Augmentations</h4>
-      <ul><li><EntryDescription name="Autorecognition Lens" entries={entries} grantSource="House rule"
+      <ul><li><EntryDescription name="Autorecognition Lens" entries={entries}
         entry={entries.find(entry => entry.kind === 'item' && entry.name === 'Autorecognition Lens' && entry.systems.includes('sf2e'))} /></li></ul>
     </section>
   }
@@ -361,7 +361,7 @@ export function Augmentations({ c, entries, save }: SectionProps) {
     ...(hasCyborgHeritage(c) ? [{ name: 'Comm Unit', source: 'Cyborg' }] : []),
     ...(datajack ? [{ name: datajack.name, source: 'Test-Subject Ysoki' }] : []),
     ...(activeFeatsNamed(c, 'Rat Retinal HUD').length ? [{ name: 'Autorecognition Lens', source: 'Rat Retinal HUD' }]
-      : getSettings().autorecognitionLens ? [{ name: 'Autorecognition Lens', source: 'House rule' }] : []),
+      : getSettings().autorecognitionLens ? [{ name: 'Autorecognition Lens', source: '' }] : []),
     ...(activeFeatsNamed(c, 'Thresher Ko-1 Frame').length ? [{ name: `Dermal Plating (${dermalGrade.name})`, source: 'Thresher Ko-1 Frame' }] : []),
     ...(activeFeatsNamed(c, 'Hardpoint').length ? [{ name: 'Hideaway Limb (Tactical)', source: 'Hardpoint' }] : []),
   ]
