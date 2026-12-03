@@ -4,6 +4,7 @@ export interface Settings {
   singleAdditionalArms: boolean
   // House rule: Deity's Domain and Advanced Deity's Domain can be taken repeatedly, each with a different domain
   repeatableDeityDomain: boolean
+  repeatableAncestralCantrip: boolean
   repeatableTouchOfTheSea: boolean
   torchGoblinScaldingSpit: boolean
   singleAugmentedBody: boolean
@@ -155,7 +156,7 @@ export interface Settings {
 const KEY = 'app-settings'
 const DEFAULTS: Settings = {
   remasteredArcaneTattoos: true,
-  repeatableDeityDomain: true, repeatableTouchOfTheSea: true, torchGoblinScaldingSpit: true, singleAdditionalArms: true, singleAugmentedBody: true, singleDistantTelepath: true,
+  repeatableDeityDomain: true, repeatableAncestralCantrip: true, repeatableTouchOfTheSea: true, torchGoblinScaldingSpit: true, singleAdditionalArms: true, singleAugmentedBody: true, singleDistantTelepath: true,
   disableAncientElfMultitalented: true, disableBeastmasterWardenSpells: true, beastmasterMagicRequiresSpellcasting: true,
   exclusiveCyborgHearts: true, cyberbornTestSubjectFeat: true, autoClassSkills: false, orderExplorerSkills: true,
   autoLores: false, deityLore: true, ysokiAncestralLorePlaces: true, freeArchetype: true, ignoreArchetypeFeatMinimums: true, rangerSnarecrafter: false, pathfinderAgent: true,

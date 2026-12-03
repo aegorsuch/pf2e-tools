@@ -353,6 +353,15 @@ export function itemSpells(c: Character, entries: ContentEntry[]): ItemSpell[] {
         rank: Math.max(minimumRank, advanced ? 4 : 2), actions: 'Single Action', frequency, usesSpellcasting: false })
       continue
     }
+    if (augmentation.name === 'Tangle Vine Germinator') {
+      const source = index.items.get(augmentation.name)?.find(entry => entry.id === augmentation.entryId && eligible(entry))
+      if (!source) continue
+      const spell = index.spells.get('tangle vine')?.find(entry => eligible(entry) && entry.systems.includes('sf2e'))
+      out.push({ source, name: spell?.name ?? 'Tangle Vine', entry: spell,
+        usageKey: JSON.stringify([augmentation.id, 'tangle-vine-germinator', 'tangle-vine']),
+        rank: Math.max(minimumRank, Math.ceil(c.level / 2)), actions: 'Two Actions', frequency: 'At will', usesSpellcasting: false })
+      continue
+    }
     if (augmentation.name !== 'Presence Intensifier') continue
     const source = index.items.get(augmentation.name)?.find(entry => entry.id === augmentation.entryId && eligible(entry))
     if (!source) continue

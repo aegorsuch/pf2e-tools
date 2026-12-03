@@ -1340,6 +1340,14 @@ it('shares Presence Intensifier use pips between augmentations and spells', () =
   }
 })
 
+it('lists Tangle Vine as an at-will item spell from a Tangle Vine Germinator', () => {
+  const germinator: ContentEntry = { ...shifting, id: 'germ', name: 'Tangle Vine Germinator', systems: ['sf2e'],
+    level: 6, data: { item_category: 'Augmentations' } }
+  const c: Character = { ...character([]), systems: ['sf2e'], level: 7, weapons: [],
+    augmentations: [{ id: 'installed', entryId: germinator.id, name: germinator.name, slot: 'standard' }] }
+  expect(itemSpells(c, [germinator])).toMatchObject([{ name: 'Tangle Vine', rank: 4, frequency: 'At will' }])
+})
+
 it('shares Tactical Cloaking Skin uses between augmentation and item spell trackers', () => {
   const skin: ContentEntry = { ...shifting, id: 'skin', name: 'Cloaking Skin (Tactical)', systems: ['sf2e'],
     level: 10, data: { item_category: 'Augmentations', item_activation_action_ids: '175-cloak' } }
