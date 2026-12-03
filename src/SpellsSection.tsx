@@ -14,7 +14,7 @@ import { matchesSpellSearch } from './spellSearch'
 import { adaptedCantripOptions } from './adaptedCantrip'
 import { barbarianInstinct, conditionValue, intensifiedElementDamage, junkomancerSpellOptions, junkomancerSpellSlots, RESIST_ENERGY_TYPES } from './builder'
 import { companionAdvancementFor, companionStats, effectiveSpiritAspect } from './companions'
-import { classInnateTradition, dailyInnateUses, innateTraditionOptions, gnomeHeritageCantripOptions, gnomeHeritageTradition, grantedFeatSpells, investigatorEsotericaCantripOptions, mageAutomatonOptions, originalNephilimLineage, unresolvedFeatSpells, type limitedSpellUses } from './featSpells'
+import { classInnateTradition, dailyInnateUses, fixedAncestralCantrip, innateTraditionOptions, gnomeHeritageCantripOptions, gnomeHeritageTradition, grantedFeatSpells, investigatorEsotericaCantripOptions, mageAutomatonOptions, originalNephilimLineage, unresolvedFeatSpells, type limitedSpellUses } from './featSpells'
 import { fiendOptions, plantOptions, undeadOptions, type SummonedFiend } from './summonedFiends'
 import { SearchableSelect } from './SearchableSelect'
 import { featSpellOptions } from './featSpells'
@@ -1820,7 +1820,7 @@ export function SpellsSummary({ c, entries, data }: Pick<SectionProps, 'c' | 'en
   const selectedEsotericaSlots = featSpells.filter(grant => grant.source === 'Esoterica').length
   const missingEsotericaSlots = Math.max(0, esotericaSlots - selectedEsotericaSlots)
   const featChoices = c.feats.filter(feat => featTakenLevel(feat) <= c.level
-    && (feat.name === 'First World Magic'
+    && (feat.name === 'First World Magic' || openCantripFeat(c, entries, feat)
       || ['Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos'].includes(feat.name) && c.systems.includes('pf2e')
       || feat.name === 'Wayfinder Resonance Tinkerer' && c.systems.includes('pf2e')
       || ['Psychic Talent', 'Psychic Master', 'Psychic Mastery', 'Psychic Paragon'].includes(feat.name) && c.systems.includes('sf2e')))
@@ -1836,6 +1836,11 @@ export function SpellsSummary({ c, entries, data }: Pick<SectionProps, 'c' | 'en
     <span>{total > 0 ? `${selected}/${total}` : selected} spells
       {c.className === 'Champion' && c.level >= 1 && !focus.some(spell => spell.source === 'Devotion Spells') && ' · Choose devotion spell'}</span>
   </summary>
+}
+
+function openCantripFeat(c: Character, entries: ContentEntry[], feat: Character['feats'][number]) {
+  return feat.name === 'Ancestral Cantrip' && !fixedAncestralCantrip(c, entries, feat.sourceId)
+    || feat.name === 'Otherworldly Magic' && c.systems.includes('pf2e')
 }
 
 type SpellData = ReturnType<typeof spellSummaryData>
@@ -1859,6 +1864,7 @@ export function spellCategoryAvailability(c: Character, entries: ContentEntry[],
   const innateAvailable = innate.some(grant => grant.source !== 'Esoterica') || c.heritage === 'Mage Automaton' && c.level >= 1
     || c.systems.includes('pf2e') && c.level >= 1 && ['fey-touched gnome', 'wellspring gnome'].includes(heritage)
     || !!activeFeatsNamed(c, 'First World Magic').length
+    || c.feats.some(feat => featTakenLevel(feat) <= c.level && openCantripFeat(c, entries, feat))
     || c.systems.includes('pf2e') && activeFeatsNamed(c, 'Wayfinder Resonance Tinkerer').length > 0
     || c.systems.includes('pf2e') && ['Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos'].some(name => activeFeatsNamed(c, name).length > 0)
     || c.systems.includes('sf2e') && ['Psychic Talent', 'Psychic Master', 'Psychic Mastery', 'Psychic Paragon', 'Magitech Nanites'].some(name => activeFeatsNamed(c, name).length > 0)
@@ -2519,7 +2525,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       }
       return
     }
-    if (!(feat.name === 'First World Magic' || ['Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos', 'Wayfinder Resonance Tinkerer'].includes(feat.name) && c.systems.includes('pf2e')
+    if (!(feat.name === 'First World Magic' || openCantripFeat(c, entries, feat) || ['Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos', 'Wayfinder Resonance Tinkerer'].includes(feat.name) && c.systems.includes('pf2e')
       || ['Psychic Talent', 'Psychic Master', 'Psychic Mastery', 'Psychic Paragon'].includes(feat.name) && c.systems.includes('sf2e'))
       || featTakenLevel(feat) > c.level) return
     const remasteredTattoo = feat.name === 'Arcane Tattoos' && getSettings().remasteredArcaneTattoos
@@ -2527,10 +2533,11 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     const featOptions = featSpellOptions(c, entries, feat) ?? []
     const options = availableInnateOptions(featOptions, current)
     const grant = innate.find(item => item.source === feat.name && item.entry.name === current)
-    const tradition = grant?.rule.tradition ?? (feat.name === 'Wayfinder Resonance Tinkerer' ? 'Innate'
+    const tradition = grant?.rule.tradition ?? (feat.name === 'Wayfinder Resonance Tinkerer' || feat.name === 'Ancestral Cantrip' ? 'Innate'
+      : feat.name === 'Otherworldly Magic' ? 'Arcane'
       : ['Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos'].includes(feat.name) ? 'Arcane' : feat.name !== 'First World Magic' ? 'Occult'
       : c.heritage?.toLowerCase() === 'wellspring gnome' ? gnomeHeritageTradition(c) ?? 'Innate' : 'Primal')
-    choiceSlots.push({ key: `${feat.name}:${index}`, label: `${feat.name} ${feat.name === 'Wayfinder Resonance Tinkerer' ? 'cantrip' : 'spell'}`, tradition,
+    choiceSlots.push({ key: `${feat.name}:${index}`, label: `${feat.name} ${['Wayfinder Resonance Tinkerer', 'Ancestral Cantrip', 'Otherworldly Magic'].includes(feat.name) ? 'cantrip' : 'spell'}`, tradition,
       rank: grant?.rank ?? (feat.name === 'Ornate Tattoo' ? 1 : feat.name === 'Virtue-Forged Tattoos' ? 3
         : !getSettings().innateAutoHeighten && ['Psychic Master', 'Psychic Mastery'].includes(feat.name) ? 2
         : !getSettings().innateAutoHeighten && feat.name === 'Psychic Paragon' ? 6 : Math.ceil(c.level / 2)),

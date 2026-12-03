@@ -27,7 +27,7 @@ export function alchemicalBombAttacks(c: Character, entries: ContentEntry[]) {
     const persistent = persistentPattern.exec(variant) ?? (variant !== general ? persistentPattern.exec(general) : null)
     const splashDamage = splashPattern.exec(variant) ?? (variant !== general ? splashPattern.exec(general) : null)
     const bonus = Number(/\+(\d+)\s+item bonus to attack rolls/i.exec(variant)?.[1] ?? 0)
-    const range = activeFeatsNamed(c, 'Far Lobber').length
+    const range = activeFeatsNamed(c, 'Uncanny Bombs').length ? 60 : activeFeatsNamed(c, 'Far Lobber').length
       ? 30 : Number(/range increment of (\d+) feet/i.exec(general)?.[1] ?? 20)
     const damage = direct ? `${direct[1]} ${direct[2].toLowerCase()}` : undefined
     const weaponEntry: ContentEntry = { ...itemEntry, id: `bomb:${itemEntry.id}`, kind: 'weapon',

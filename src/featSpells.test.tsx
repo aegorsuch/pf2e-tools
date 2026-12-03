@@ -2208,6 +2208,19 @@ it('grants the selected ancestry-specific cantrip at will and heightens it', () 
   expect(renderToStaticMarkup(<SpellsSection c={c} entries={[source, adhere]} save={() => {}} />)).not.toContain('Ancestral Cantrip spell')
 })
 
+it('adds a blank innate cantrip slot for unselected Ancestral Cantrip and Otherworldly Magic', () => {
+  const source = mapAonHit({ _id: 'urog-cantrip', _source: { name: 'Ancestral Cantrip', category: 'feat', level: 1, trait: ['Urog'],
+    markdown: 'Header\n\n---\n\nChoose one cantrip.<br/><br/>**[Option(s)](/feats/1)**: _[guidance](/spells/1)_, or _[measure](/spells/2)_' } }, 'sf2e')!
+  const guidance = { ...entry('Guidance', 'spell', {}, ['Cantrip']), systems: ['sf2e' as const] }
+  const measure = { ...entry('Measure', 'spell', {}, ['Cantrip']), systems: ['sf2e' as const] }
+  const c: Character = { ...base, systems: ['sf2e'], ancestry: 'Urog', feats: [taken(source.name)] }
+  expect(renderToStaticMarkup(<SpellsSection c={c} entries={[source, guidance, measure]} save={() => {}} />)).toContain('Ancestral Cantrip cantrip')
+  const magic = feat('Otherworldly Magic', 'Choose one cantrip from the [arcane](/SpellLists.aspx?Tradition=1) spell list.')
+  const light = entry('Light', 'spell', { tradition: 'Arcane' }, ['Cantrip'])
+  expect(renderToStaticMarkup(<SpellsSection c={{ ...base, feats: [taken(magic.name)] }} entries={[magic, light]} save={() => {}} />))
+    .toContain('Otherworldly Magic cantrip')
+})
+
 it('allows listed ancestral cantrips when the source omits a tradition without inventing one', () => {
   const source = mapAonHit({ _id: 'urog-cantrip', _source: { name: 'Ancestral Cantrip', category: 'feat', level: 1, trait: ['Urog'],
     markdown: 'Header\n\n---\n\nChoose one cantrip.<br/><br/>**[Option(s)](/feats/1)**: _[guidance](/spells/1)_, or _[measure](/spells/2)_' } }, 'sf2e')!

@@ -73,6 +73,13 @@ it('applies Far Lobber only while the feat is active', () => {
     feats: [{ name: 'Far Lobber', type: 'Class Feat', level: 4 }] }, entries)[0].attack?.range).toBe(20)
 })
 
+it('raises bomb range increments to 60 feet with Uncanny Bombs', () => {
+  const entries = bombEntries(["Alchemist's Fire (Lesser)"])
+  const character = { ...c, level: 12, equipment: [{ name: entries[0].name, qty: 1 }],
+    feats: [{ name: 'Far Lobber', type: 'Class Feat', level: 4 }, { name: 'Uncanny Bombs', type: 'Class Feat', level: 12 }] }
+  expect(alchemicalBombAttacks(character, entries)[0]).toMatchObject({ range: 60, attack: { range: 60 } })
+})
+
 it('uses alchemist bomb proficiency at each progression threshold without training other martial weapons', () => {
   const entries = bombEntries(['Acid Flask (Moderate)'])
   const character = { ...c, equipment: [{ name: entries[0].name, qty: 1 }] }
