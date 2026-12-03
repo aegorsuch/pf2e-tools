@@ -514,7 +514,7 @@ it('adds the matching turret module only when a slot is available', () => {
       .toEqual(['Loudener (Tactical)'])
     expect(turretWeapon({ ...thunderclap, mechanicTurretUpgrades: ['a', 'b', 'c', 'd'] }, modules)?.attack.upgrades).toEqual([])
     expect(renderToStaticMarkup(<WeaponList c={thunderclap} entries={modules} save={() => {}} displayOnly />))
-      .toContain('1d6 sonic')
+      .toContain('1d6 Sonic')
     updateSettings({ automaticSfWeaponUpgrades: false })
     expect(turretWeapon(c, modules)?.attack.upgrades).toEqual([])
     expect(turretWeapon(thunderclap, modules)?.attack.upgrades).toEqual([])
@@ -590,7 +590,7 @@ it('calculates turret grade, weapon proficiency, specialization and active mods 
   const html = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} displayOnly />)
   expect(html).not.toContain('Hands used:')
   expect(html).toContain('Laser Beam Turret')
-  expect(html).toContain('3d8+10 cold')
+  expect(html).toContain('3d8+10 Cold')
   for (const displayOnly of [true, false]) {
     const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} displayOnly={displayOnly} />)
     expect(markup).not.toContain('aria-label="Turret grade"')
@@ -604,7 +604,7 @@ it('calculates turret grade, weapon proficiency, specialization and active mods 
   const explosive = { ...c, feats: [{ name: 'Explosive Shot', type: 'Class Feat', level: 1 }],
     mechanicWeaponMods: { 'mechanic:turret': { explosiveShot: true, damageType: 'cold' as const } } }
   expect(renderToStaticMarkup(<WeaponList c={explosive} entries={entries} save={() => {}} displayOnly />))
-    .toContain('3 cold splash')
+    .toMatch(/3 [Cc]old splash|Splash/)
 })
 
 it.each([

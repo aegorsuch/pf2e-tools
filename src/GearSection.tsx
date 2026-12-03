@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { alchemicalBombAttacks } from './alchemicalBombs'
 import {
   propertyRunes, eligibleWeaponRunes, upgradeRune, lowestRuneGrades, runeBaseName, runeName, canBeOsteoArmament, osteoArmamentRune, activeBattleForm, withoutBattleForm, STRIKING_LABEL, gearPickerEntries, isMagicItem, armorCategory, isRanged, weaponDamage, weaponRuneApplies, maxPropertyRunes, ownedArmors, ownedWeapons, signed, weaponAttack, weaponCategory, isAutomaticUnarmed, isLockedWeapon,
@@ -26,7 +26,6 @@ import { SearchableSelect } from './SearchableSelect'
 import { PickerSort, sortPickerOptions, type PickerSortOrder } from './PickerSort'
 import { GearSystemFilter } from './GearSystemFilter'
 import { matchesGearSystem, type GearSystem } from './gearSystem'
-import { TotalBreakdown } from './TotalBreakdown'
 import { BRIAR_MAX_SHARPNESS, briarSharpnessPoints, namedWeaponAbilities, namedWeaponEnhancements, namedWeaponStrikeNote } from './namedWeapons'
 import { canRideSkyrider, scimitarRunes } from './builder'
 import { crimsonClawUsesVersatileSlashing, installedHardlightUpgrades, isFeatEffectActive, raptorialEdgeImproved, solarianOrbitalCrystals } from './builder'
@@ -2474,23 +2473,23 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
   )
 }
 
-export function TurretWeapon({ c, entries, save, displayOnly }: SectionProps & { displayOnly: boolean }) {
+export function TurretWeapon({ c, entries, save }: SectionProps & { displayOnly?: boolean }) {
   const turret = turretWeapon(c, entries)
   if (!turret) return null
   const { entry, weapon, attack } = turret
   const damageUpgrades = [...upgradeDamageSummary(attack), ...mechanicDamageSummary(c, weapon, attack), ...attack.additionalDamage]
   return <div className="gear-card col" aria-label={entry.name}>
     <strong>{entry.name}</strong>
-    <small>Attack <TotalBreakdown label={`${entry.name} attack`} breakdown={attack.breakdown} signedTotal />;
-      Damage {attack.damage}{damageUpgrades.map(upgrade => <Fragment key={upgrade.source}> + {upgrade.value}
-        {upgrade.note ? <SourceNote source={upgrade.source} note={upgrade.note} inlineSource={false} /> : <> ({upgrade.source})</>}</Fragment>)}; range {attack.range} feet.</small>
+    <small>
+      <WeaponAttackBonuses label={`${entry.name} attack`} attack={attack} kind="Ranged" range={attack.range} />
+      {attack.damage && <><br /><WeaponDamage name={entry.name} kind="Ranged" range={attack.range} value={attack.damage}
+        minimum={entry.systems.includes('pf2e') ? 1 : undefined} extras={damageUpgrades} />
+        {damageUpgrades.map(upgrade => upgrade.note ? <SourceNote key={upgrade.source} source={upgrade.source} note={upgrade.note} inlineSource={false} /> : null)}</>}
+    </small>
     <WeaponTraits attack={attack} entries={entries} />
-    {displayOnly && <AttackUpgrades attack={attack} />}
-    {!displayOnly && <>
-      <WeaponUpgrades entries={entries} weapon={entry} upgrades={c.mechanicTurretUpgrades ?? []}
-        effectiveUpgrades={attack.upgrades} limit={Number(entry.data.upgrade_slots)}
-        onChange={upgrades => save({ mechanicTurretUpgrades: upgrades })} />
-    </>}
+    <WeaponUpgrades entries={entries} weapon={entry} upgrades={c.mechanicTurretUpgrades ?? []}
+      effectiveUpgrades={attack.upgrades} limit={Number(entry.data.upgrade_slots)}
+      onChange={upgrades => save({ mechanicTurretUpgrades: upgrades })} />
   </div>
 }
 
