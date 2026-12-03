@@ -1,10 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { mapAonHits } from '../src/aon'
 import { artifactItemSkillBonus, effectiveWeapon, gearPickerEntries, giantWeaponClumsy, maxPropertyRunes, resistances, senses, shieldEntry, shieldStats, weaponAttack, weaponEntry, weaponHands } from '../src/builder'
 import { WeaponList } from '../src/GearSection'
 import { namedWeaponAbilities, namedWeaponBases, namedWeaponEnhancements } from '../src/namedWeapons'
+import { getSettings, updateSettings } from '../src/settings'
 import type { Character, OwnedWeapon } from '../src/types'
 
 const snapshot = 'public/data/aon-pf2e.json'
@@ -71,6 +72,9 @@ describe.skipIf(!existsSync(snapshot))('canonical AoN artifact weapon integratio
   })
 
   it.each([0, 1, 3, 4, 7, 8, 13, 14, 19, 20, 25])('isolates Briar tier at %i points without leaking stronger powers', points => {
+    const previous = getSettings()
+    updateSettings({ briarMaxSharpness: false, briarKeen: false })
+    onTestFinished(() => updateSettings({ briarMaxSharpness: previous.briarMaxSharpness, briarKeen: previous.briarKeen }))
     const weapon = own('Briar', { briarSharpness: points })
     const attack = weaponAttack(c, entries, weapon)
     const effective = effectiveWeapon(c, entries, weapon)
