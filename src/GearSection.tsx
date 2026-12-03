@@ -2230,7 +2230,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           <WeaponUpgrades entries={entries} weapon={a.entry} upgrades={w.upgrades ?? []}
                 effectiveUpgrades={a.upgrades}
                 limit={augmentationUpgradeSlots(c, a.entry) !== undefined
-                  ? augmentationUpgradeSlots(c, a.entry)! + a.upgrades.filter(upgrade => !(w.upgrades ?? []).includes(upgrade.id)
+                  ? augmentationUpgradeSlots(c, a.entry)! + (/^(?:Predator|Vampiric) Teeth$/.test(String(a.entry.data.augmentation)) ? [] : a.upgrades).filter(upgrade => !(w.upgrades ?? []).includes(upgrade.id)
                     && /^(?:Grappling Module|Protection Grid|Shoving Module)$/.test(upgrade.name.replace(/\s*\([^)]*\)$/, ''))).length
                   : (typeof a.entry.data.upgrade_slots === 'number' ? Math.max(0, a.entry.data.upgrade_slots - (a.entry.data.raptorial_edge ? 1 : 0)) : undefined)}
                 raptorialEdgeUpgrade={a.entry.data.raptorial_edge ? {

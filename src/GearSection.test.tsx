@@ -4940,3 +4940,13 @@ it.each(['Claws (Tactical)', 'Hook Claws (Tactical)', 'Predator Teeth (Tactical)
   const html = renderToStaticMarkup(<WeaponList c={c} entries={[BLEED_MODULE, WOUNDING_MODULE_TACTICAL]} save={() => {}} displayOnly />)
   expect(html).toContain('1d6 persistent bleed')
 })
+
+it('counts inherited and automatic upgrades against the 4-slot cap on Predator and Vampiric Teeth', () => {
+  const mod = (id: string, name: string, level: number): ContentEntry => ({ ...GRAPPLING_MODULE, id, name, level })
+  const entries = [GRAPPLING_MODULE, SHOVING_MODULE, BLEED_MODULE, mod('grid', 'Protection Grid (Tactical)', 4)]
+  const c: Character = { ...character([]), systems: ['sf2e'], level: 20, weapons: [],
+    handwraps: { potency: 1, striking: 0, runes: ['Grappling', 'Shoving'], upgrades: ['grid'], kind: 'hardlight' } as Character['handwraps'],
+    augmentations: [{ id: 'a', entryId: 'a', name: 'Predator Teeth (Superior)', slot: 'standard' }] }
+  const html = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} />)
+  expect(html).not.toContain('Add weapon upgrade')
+})
