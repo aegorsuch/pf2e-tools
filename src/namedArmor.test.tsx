@@ -115,6 +115,26 @@ it('provides Sanguine Klar grades, integrated Wounding, and scaling reinforcing 
   }
 })
 
+it('grants Sanguine Klar third property rune when weapon potency reaches +3', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const catalog = mapAonHits(hits.filter(hit => ['equipment-1859-1616', 'equipment-1859-1617', 'shield-12']
+    .includes(String(hit._id))), 'pf2e')
+  const klar = { id: 'klar', name: 'Sanguine Klar (Greater)', hardness: 13, hp: 100,
+    damage: 0, raised: false, equipped: true }
+  const owner = { ...character, shield: klar }
+  const blade = ownedWeapons(owner, catalog).find(weapon => weapon.name === 'Klar Blade')!
+  expect(effectiveWeapon({ ...owner, level: 15 }, catalog, blade).runes).toEqual(['Wounding', 'Keen'])
+  expect(effectiveWeapon(owner, catalog, blade)).toMatchObject({
+    potency: 3, runes: ['Wounding', 'Bloodthirsty', 'Keen'],
+  })
+  const bloodrager = { ...owner, className: 'Barbarian', subclass: 'Bloodrager',
+    feats: [{ name: 'Bloodrager Dedication', type: 'Class Feat', level: 2, choice: 'Divine' }] }
+  const bloodragerBlade = ownedWeapons(bloodrager, catalog).find(weapon => weapon.name === 'Klar Blade')!
+  expect(effectiveWeapon(bloodrager, catalog, bloodragerBlade)).toMatchObject({
+    potency: 3, runes: ['Shoving', 'Bloodthirsty', 'Keen'],
+  })
+})
+
 it('automatically changes Sanguine Klar grade at level 14 without losing saved state', ({ onTestFinished }) => {
   const previous = getSettings().sanguineKlarAutoGrade
   updateSettings({ sanguineKlarAutoGrade: true })
@@ -191,9 +211,9 @@ it('allows disabling the Sanguine Klar Keen house rule', ({ onTestFinished }) =>
     hp: 64, damage: 0, raised: false, equipped: true } }
   const blade = ownedWeapons(c, catalog).find(weapon => weapon.name === 'Klar Blade')!
   updateSettings({ sanguineKlarKeen: true })
-  expect(effectiveWeapon(c, catalog, blade).runes).toEqual(['Wounding', 'Keen'])
+  expect(effectiveWeapon(c, catalog, blade).runes).toEqual(['Wounding', 'Bloodthirsty', 'Keen'])
   updateSettings({ sanguineKlarKeen: false })
-  expect(effectiveWeapon(c, catalog, blade).runes).toEqual(['Wounding'])
+  expect(effectiveWeapon(c, catalog, blade).runes).toEqual(['Wounding', 'Bloodthirsty'])
 })
 
 it('derives named bastion plate profiles and fixed runes even without rune catalog records', () => {
