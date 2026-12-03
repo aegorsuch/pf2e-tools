@@ -1,8 +1,10 @@
 import { useId, type ReactNode } from 'react'
 
-export function SourceNote({ source, note, inlineSource = false }: { source: string; note: string; inlineSource?: boolean }) {
+export function SourceNote({ source, note, inlineSource = false, showSourceInNote = true }: {
+  source: string; note: string; inlineSource?: boolean; showSourceInNote?: boolean
+}) {
   const id = useId()
-  const summary = inlineSource ? note : `${note} (${source})`
+  const summary = inlineSource || !showSourceInNote ? note : `${note} (${source})`
   return <>
     <button type="button" className="source-note-trigger" popoverTarget={id}
       aria-label={`${source} note`} title={summary}>*</button>{inlineSource && ` (${source})`}

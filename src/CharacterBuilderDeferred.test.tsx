@@ -1181,7 +1181,7 @@ it('places augmentations in their own alphabetized section instead of equipment'
     expect(summary.querySelector('[aria-label="Augmentation capacity"]')?.textContent).toBe('1/6')
     const noteButton = summary.querySelector<HTMLButtonElement>('[aria-label="Augmentation slots note"]')!
     expect(noteButton).not.toBeNull()
-    expect(summary.querySelector('[role="note"]')?.textContent).toContain('+2 Augmented Shell')
+    expect(summary.querySelector('[role="note"]')?.textContent).toBe('+2 Augmented Shell')
     await act(async () => noteButton.click())
     expect(sections[augmentations].open).toBe(false)
     await act(async () => {

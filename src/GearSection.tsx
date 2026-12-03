@@ -360,7 +360,8 @@ export function AugmentationCapacity({ c }: Pick<SectionProps, 'c'>) {
   return <>
     <small aria-label="Augmentation capacity">{augmentationLimitUsed(c)}/{augmentationLimit(c)}</small>
     {limitSources.length > 0 && <span onClick={event => event.stopPropagation()}>
-      <SourceNote source="Augmentation slots" note={limitNoteSources.map(item => `+${item.value} ${item.source}`).join('; ')} />
+      <SourceNote source="Augmentation slots" showSourceInNote={false}
+        note={limitNoteSources.map(item => `+${item.value} ${item.source}`).join('; ')} />
     </span>}
   </>
 }
