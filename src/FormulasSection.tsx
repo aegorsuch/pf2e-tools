@@ -87,6 +87,11 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   const knownKeys = new Set(known.map(formula => key(gadgetBaseName(formula.name))))
   const items = useMemo(() => entries.filter(entry => ['item', 'weapon', 'armor', 'shield'].includes(entry.kind)
     && !entry.deleted && entry.systems.some(system => c.systems.includes(system))), [entries, c.systems])
+  const itemsByKey = useMemo(() => {
+    const map = new Map<string, ContentEntry>()
+    for (const item of items) { const k = key(gadgetBaseName(item.name)); if (!map.has(k)) map.set(k, item) }
+    return map
+  }, [items])
   const snares = useMemo(() => items.filter(item => item.traits.some(trait => key(trait) === 'snare')), [items])
   const basic = useMemo(() => snares.filter(item => item.level === 1 && !featRarity(item)), [snares])
   const gadgetOptions = useMemo(() => {
@@ -142,7 +147,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
     })
   }
   const restricted = new Set(STANDARD_SNARE_FORMULAS.map(key))
-  const formulaEntry = (name: string) => items.find(item => key(gadgetBaseName(item.name)) === key(name))
+  const formulaEntry = (name: string) => itemsByKey.get(key(name))
   const investigatorAlchemyOptions = items.filter(item => isInvestigatorAlchemyFormula(item)
     && item.level <= c.level && !featRarity(item))
   const knownInvestigatorAlchemy = (c.investigatorAlchemicalFormulas ?? []).slice(0, investigatorAlchemy?.formulas ?? 0)
@@ -177,7 +182,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   }
   const knownGroups = new Map<string, { formula: typeof known[number]; entry?: ContentEntry }[]>()
   for (const formula of known) {
-    const entry = items.find(item => key(gadgetBaseName(item.name)) === key(formula.name))
+    const entry = itemsByKey.get(key(formula.name))
     const category = categoryOf(formula, entry)
     const group = knownGroups.get(category)
     if (group) group.push({ formula, entry })

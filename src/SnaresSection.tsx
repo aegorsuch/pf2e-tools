@@ -6,20 +6,33 @@ import type { ContentEntry } from './types'
 
 function snareDamages(entry: ContentEntry) {
   const found = new Map<string, { label: string; dice: number; sides: number; type: string }>()
-  for (const match of entry.description.matchAll(/\b(\d+)d(\d+)\s+(acid|bleed|bludgeoning|cold|electricity|fire|force|mental|piercing|poison|slashing|sonic|spirit|vitality|void)\s+damage/gi))
+  for (const match of entry.description.matchAll(/\b(\d+)d(\d+)\s+(?:persistent\s+)?(acid|bleed|bludgeoning|cold|electricity|fire|force|mental|piercing|poison|slashing|sonic|spirit|vitality|void)\s+damage/gi))
     found.set(match[0].toLowerCase(), { label: 'Damage', dice: Number(match[1]), sides: Number(match[2]), type: match[3].toLowerCase() })
   const [first, ...rest] = [...found.values()]
   return first ? [{ ...first, ...(rest.length ? { components: rest.map(({ dice, sides, type }) => ({ dice, sides, type })) } : {}) }] : []
 }
 
+const snareIndexes = new WeakMap<ContentEntry[], Map<string, ContentEntry>>()
+function snareIndex(entries: ContentEntry[]) {
+  let index = snareIndexes.get(entries)
+  if (!index) {
+    index = new Map()
+    for (const item of entries)
+      if (!item.deleted && item.traits.some(trait => key(trait) === 'snare') && !index.has(key(item.name))) index.set(key(item.name), item)
+    snareIndexes.set(entries, index)
+  }
+  return index
+}
+
 function builtSnares({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
   if (!c.systems.includes('pf2e')) return []
   const batches = c.dailyCrafting ?? {}
+  if (!Object.values(batches).some(count => count > 0)) return []
+  const index = snareIndex(entries)
   return knownFormulas(c, entries).flatMap(formula => {
-    const entry = entries.find(item => !item.deleted && key(item.name) === key(formula.name)
-      && item.traits.some(trait => key(trait) === 'snare'))
     const count = batches[key(formula.name)] ?? 0
-    return entry && count > 0 ? [{ formula, entry, count }] : []
+    const entry = count > 0 ? index.get(key(formula.name)) : undefined
+    return entry ? [{ formula, entry, count }] : []
   }).sort((a, b) => a.formula.name.localeCompare(b.formula.name))
 }
 

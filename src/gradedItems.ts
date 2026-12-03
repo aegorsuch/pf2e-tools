@@ -55,8 +55,9 @@ export function addBombEquipment(c: Character, entries: ContentEntry[], bomb: Co
 }
 
 export function setBombEquipmentQty(c: Character, entries: ContentEntry[], bomb: ContentEntry, qty: number) {
-  const have = c.equipment.find(item => entries.some(entry => entry.kind === 'item' && entry.name === item.name
-    && isBomb(entry) && gradedItemBase(entry) === gradedItemBase(bomb)))
+  const base = gradedItemBase(bomb)
+  const names = new Set(entries.filter(entry => entry.kind === 'item' && isBomb(entry) && gradedItemBase(entry) === base).map(entry => entry.name))
+  const have = c.equipment.find(item => names.has(item.name))
   if (!have) return qty > 0 ? [...c.equipment, { name: bomb.name, qty }] : c.equipment
   return qty > 0 ? c.equipment.map(item => item === have ? { ...item, qty } : item) : c.equipment.filter(item => item !== have)
 }
