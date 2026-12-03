@@ -13,6 +13,7 @@ import { SkillsSection } from './SkillsSection'
 import type { Character, ContentEntry, EnergizedSpikesEnergy } from './types'
 import { mapAonHits } from './aon'
 import { withUpgradedGradedGear } from './gradedItems'
+import { makeNamedWeaponEntries } from './namedWeapons'
 import { getSettings, updateSettings } from './settings'
 import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 
@@ -1101,6 +1102,46 @@ it('adds and scales bombs from the offense picker without duplicating inventory'
   }
 })
 
+it("locks Reaper's Lancet sheath when its sword cane is owned", async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const cane: ContentEntry = { id: 'sword-cane', name: 'Exquisite Sword Cane', kind: 'weapon', systems: ['pf2e'],
+    source: 'official', level: 0, traits: [], description: '', data: { weapon_category: 'Martial', damage: '1d6 piercing', hands: 1 },
+    effects: [], updatedAt: 0 }
+  const sheath: ContentEntry = { ...cane, id: 'sword-cane-sheath', name: 'Exquisite Sword Cane Sheath' }
+  const lancet: ContentEntry = { id: 'reapers-lancet', name: "Reaper's Lancet", kind: 'item', systems: ['pf2e'],
+    source: 'official', level: 5, traits: ['Magical', 'Unique'], description: 'Base Weapon Exquisite Sword Cane',
+    data: { item_subcategory: 'Specific Magic Weapons' }, effects: [], updatedAt: 0 }
+  const entries = [cane, sheath, lancet, ...makeNamedWeaponEntries([cane, sheath, lancet], [])]
+  let c: Character = { id: 'reapers-lancet', systems: ['pf2e'], name: 'Test', level: 5, className: 'Fighter',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [], equipment: [], lores: [],
+    languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    weapons: [
+      { id: 'lancet', name: "Reaper's Lancet", potency: 0, striking: 0, runes: [], stowed: true },
+      { id: 'lancet-sheath', name: "Reaper's Lancet (Exquisite Sword Cane Sheath)", potency: 0, striking: 0, runes: [], stowed: true },
+    ] }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const render = () => act(async () => root.render(<WeaponList c={c} entries={entries}
+    save={patch => { c = { ...c, ...patch } }} showAddWeapon />))
+  const button = (label: string) => [...container.querySelectorAll('button')].find(item => item.textContent === label)!
+  try {
+    await render()
+    expect(container.querySelector('button[aria-label="Remove Reaper\'s Lancet (Exquisite Sword Cane Sheath)"]')).toBeNull()
+    await act(async () => button('Add Weapon').click())
+    const specific = [...container.querySelectorAll('[role="tab"]')].find(item => item.textContent === 'Specific')!
+    await act(async () => (specific as HTMLButtonElement).click())
+    const input = container.querySelector<HTMLInputElement>('input[aria-label="Search weapons"]')!
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    await act(async () => { setter.call(input, "Reaper's Lancet (Exquisite Sword Cane Sheath)"); input.dispatchEvent(new Event('input', { bubbles: true })) })
+    expect(container.querySelector('.gear-results')?.textContent).toContain('No weapons match.')
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  }
+})
+
 it('adds bombs through their own picker without duplicating an existing grade', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
@@ -1253,19 +1294,23 @@ it('updates equipment groups when inventory or catalog changes', async () => {
     await render(c, catalog)
     const equipment = [...container.querySelectorAll('details')].find(details =>
       details.querySelector('summary strong')?.textContent === 'Equipment')!
+    const grafts = [...container.querySelectorAll('details')].find(details =>
+      details.querySelector('summary strong')?.textContent === 'Grafts')!
     const tattoos = [...container.querySelectorAll('details')].find(details =>
       details.querySelector('summary strong')?.textContent === 'Tattoos')!
     await act(async () => {
-      for (const section of [equipment, tattoos]) { section.open = true; section.dispatchEvent(new Event('toggle')) }
+      for (const section of [equipment, grafts, tattoos]) { section.open = true; section.dispatchEvent(new Event('toggle')) }
     })
     const group = (name: string) => [...equipment.querySelectorAll('.equipment-group')]
       .find(element => element.querySelector('h4')?.textContent === name)?.textContent ?? ''
     expect(group('Grafts')).not.toContain('Test Item')
     const equipped = { ...c, equipment: [{ name: 'Test Item', qty: 1 }] }
     await render(equipped, catalog)
-    expect(group('Grafts')).toContain('Test Item')
+    expect(grafts.textContent).toContain('Test Item')
+    expect(equipment.textContent).not.toContain('Test Item')
+    expect(equipment.querySelector('summary')?.textContent).toContain('0 Items')
     await render(equipped, [{ ...item, data: { item_category: 'Tattoos' } }])
-    expect(group('Grafts')).not.toContain('Test Item')
+    expect(grafts.textContent).not.toContain('Test Item')
     expect(tattoos.textContent).toContain('Test Item')
   } finally {
     await act(async () => root.unmount())

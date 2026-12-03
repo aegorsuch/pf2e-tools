@@ -9,7 +9,7 @@ import { EntryDescription } from './EntryDescription'
 import { SearchableSelect } from './SearchableSelect'
 import { EquipmentSearch } from './EquipmentSearch'
 export { EquipmentSearch } from './EquipmentSearch'
-import { CLASS_ARCHETYPES, DEVOTED_BLESSINGS, championBlessing, championDevotionOptions, backgroundSkills, DRUID_ORDERS, activeFeatsNamed, armorClassBreakdown, classLabel, selectedClassArchetype, selectedSubclass, subclassOptions, subclassSkillChoice, characterClassSkills, ancestryFlaws, characterAncestryLabel, computeAbilities, defenseSummary, equippedShield, featChoiceOptions, freeHeartBackground, hasCyborgHeritage, heritagesFor, inventiveOffensiveChange, isPioneerHuman, isVersatileHeritage, languageAllowance, migrateAdoptedAncestryChoices, migrateAncestralLinguistics, ownedWeapons, parryValue, plannedSlots, rogueRackets, senses, shieldAcBonus, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldRaiseLabel, showParryControl, activeHomebrewDedications, homebrewDedication, orphanedArchetypeFeats, syncClassArchetypeDedication, syncOrderExplorerFeats, terrainExpertiseOptions, testSubjectAdaptation, unslottedFeats, type SectionProps } from './builder'
+import { CLASS_ARCHETYPES, DEVOTED_BLESSINGS, championBlessing, championDevotionOptions, backgroundSkills, DRUID_ORDERS, activeFeatsNamed, armorClassBreakdown, automaticFeatGrants, classLabel, selectedClassArchetype, selectedSubclass, subclassOptions, subclassSkillChoice, characterClassSkills, ancestryFlaws, characterAncestryLabel, computeAbilities, defenseSummary, equippedShield, featChoiceOptions, freeHeartBackground, hasCyborgHeritage, heritagesFor, inventiveOffensiveChange, isPioneerHuman, isVersatileHeritage, languageAllowance, migrateAdoptedAncestryChoices, migrateAncestralLinguistics, ownedWeapons, parryValue, plannedSlots, rogueRackets, senses, shieldAcBonus, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldRaiseLabel, showParryControl, activeHomebrewDedications, homebrewDedication, orphanedArchetypeFeats, syncClassArchetypeDedication, syncOrderExplorerFeats, terrainExpertiseOptions, testSubjectAdaptation, unslottedFeats, type SectionProps } from './builder'
 import { featTakenLevel } from './featChoices'
 import { ABILITY_LABEL, WARRIOR_LEGEND_DAMAGE_TYPES, ancestryHitPointBreakdown, canUseThunderAndFang, deitySanctification, boostSlots, classFeatures, deityFavoredWeapons, deityLabel, divineApexAbilities, hasPersonalUpgradeSlot, warriorLegendWeakness } from './builder'
 import { ClassFeatures } from './ClassFeatures'
@@ -363,6 +363,12 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
   const searchId = useId()
   const addButton = useRef<HTMLButtonElement>(null)
   const itemButtons = ['Toolkits', 'Tattoos', 'Bombs', 'Mutagens'].includes(group)
+  const snareCrafting = group === 'Toolkits' && c.systems.includes('pf2e')
+    && (activeFeatsNamed(c, 'Snare Crafting').length > 0
+      || automaticFeatGrants(c, entries).some(feat => feat.name === 'Snare Crafting'))
+  const alchemicalCrafting = c.systems.includes('pf2e')
+    && (c.className === 'Alchemist' || activeFeatsNamed(c, 'Alchemical Crafting').length > 0
+      || automaticFeatGrants(c, entries).some(feat => feat.name === 'Alchemical Crafting'))
   const tattoos = group === 'Tattoos' ? tattooInvestmentDetails(c, entries) : undefined
   const eye = group === 'Tattoos' ? historianEyeSlash(c, entries) : undefined
   const multitool = group === 'Toolkits' && c.systems.includes('sf2e')
@@ -430,13 +436,20 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
       const autoSkillItem = skillItems.find(automatic => automatic.index === index)
       const belt = isKillersBelt(item.name)
       const autoEye = eye?.index === index ? eye : undefined
-      const displayEntry = scaledKillersBeltEntry(autoEye?.entry ?? autoSkillItem?.entry ?? entry, c.level)
+      const snareKit = snareCrafting && /^Snare Kit(?: \(Specialist\))?$/.test(item.name)
+      const snareKitName = snareKit && item.name === 'Snare Kit' && c.level >= 3 ? 'Snare Kit (Specialist)' : item.name
+      const snareKitEntry = snareKitName !== item.name
+        ? entries.find(candidate => candidate.kind === 'item' && candidate.name === snareKitName
+          && !candidate.deleted && candidate.systems.includes('pf2e')) : undefined
+      const displayEntry = scaledKillersBeltEntry(autoEye?.entry ?? autoSkillItem?.entry ?? snareKitEntry ?? entry, c.level)
       const locked = item.name === 'Storied Skin' && c.systems.includes('pf2e')
         && activeFeatsNamed(c, 'Tattooed Historian Dedication').length > 0
+        || item.name === "Alchemist's Toolkit" && alchemicalCrafting
+        || snareKit
         || item.name === SHADOWED_SCALE_MASK && hasMagicWarriorMask(c)
         || (index === backpackIndex || !!autoSkillItem || !!autoEye) && item.qty <= 1
       return <li key={`${item.name}-${index}`}>
-      <EntryDescription name={autoEye?.name ?? autoSkillItem?.name ?? (belt ? "Killer's Belt" : item.name)} entry={withBreachingGrenades(c, displayEntry)}
+      <EntryDescription name={snareKitName !== item.name ? snareKitName : autoEye?.name ?? autoSkillItem?.name ?? (belt ? "Killer's Belt" : item.name)} entry={withBreachingGrenades(c, displayEntry)}
         buttonSuffix={group === 'Tattoos' ? undefined : autoSkillItem ? hasInvestedTrait(c, autoSkillItem.entry) ? ' (Invested)' : undefined
           : investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined} className={itemButtons ? undefined : 'equipment-name'} />{freeNote(
             autoEye && tattoos?.grantedEye ? 'eye-slash' : item.name === 'Storied Skin' && tattoos?.grantedSkin ? 'storied-skin'
@@ -794,7 +807,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const grenadePreparationLimit = grenadeLimits(c, entries)?.prepared ?? 0
   const grenadeCount = groupQuantity('Grenades') + (c.grenadePreparations ?? []).slice(0, grenadePreparationLimit).filter(Boolean).length
   const pairedEmpathyBracelets = companionEmpathyBracelets(c, entries)
-  const equipmentCount = (['Grafts', 'Other equipment', 'Rings', 'Scrolls'] as const)
+  const equipmentCount = (['Other equipment', 'Rings', 'Scrolls'] as const)
     .reduce((total, group) => total + groupQuantity(group) + automaticQuantity(group), 0)
     + Number(!!backpack && backpackIndex < 0) + pairedEmpathyBracelets.length + ownedShields(c).length
     + Number(c.systems.includes('pf2e') && activeFeatsNamed(c, 'Orc Warmask').length > 0)
@@ -1224,7 +1237,6 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
           {hasPersonalUpgradeSlot(c) && <h4>Personal Upgrade</h4>}
           <PersonalUpgradeSlot {...section} />
           <Gadgets {...section} />
-          <EquipmentGroup {...section} group="Grafts" rows={equipmentGroups.Grafts} />
           <MunitionsCrafter {...section} />
           <EquipmentGroup {...section} group="Other equipment" rows={equipmentGroups['Other equipment']}
             backpack={backpack} backpackIndex={backpackIndex} bracelets={pairedEmpathyBracelets} skillItems={skillItems}
@@ -1242,6 +1254,12 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         <FormulasContent {...section} />
       </DeferredDetails>
       {featSection('general')}
+      {c.systems.includes('pf2e') && <DeferredDetails>
+        <summary className="character-section-summary"><strong>Grafts</strong><span>{itemCountLabel(groupQuantity('Grafts'))}</span></summary>
+        <div className="character-section-content">
+          <EquipmentGroup {...section} group="Grafts" rows={equipmentGroups.Grafts} hideHeading />
+        </div>
+      </DeferredDetails>}
       <DeferredDetails>
         <summary className="character-section-summary"><strong>Grenades</strong><span>{itemCountLabel(grenadeCount)}</span></summary>
         <div className="character-section-content">

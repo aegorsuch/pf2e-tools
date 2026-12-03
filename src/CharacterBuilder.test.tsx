@@ -1541,10 +1541,12 @@ it('orders equipment groups alphabetically and separates grafts and tattoos from
     const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
     const equipment = markup.slice(markup.indexOf('<strong>Equipment</strong>'), markup.indexOf('<strong>Formulas</strong>'))
     const headers = [...equipment.matchAll(/<h4>([^<]+)(?:<small\b[^>]*>[^<]*<\/small>)?<\/h4>/g)].map(match => match[1].trim())
-    expect(headers).toEqual(['Gadgets', 'Grafts', 'Munitions', 'Other equipment', 'Rings', 'Scrolls', 'Shield'])
+    expect(headers).toEqual(['Gadgets', 'Munitions', 'Other equipment', 'Rings', 'Scrolls', 'Shield'])
     expect(equipment).not.toContain('Cheek Pouches')
     expect(equipment).not.toContain('Store in cheek pouch')
-    expect(equipment.slice(equipment.indexOf('<h4>Grafts</h4>'), equipment.indexOf('<h4>Munitions</h4>'))).toContain('Caligni Eyes')
+    expect(equipment).not.toContain('Caligni Eyes')
+    const grafts = markup.slice(markup.indexOf('<strong>Grafts</strong>'), markup.indexOf('<strong>Grenades</strong>'))
+    expect(grafts).toContain('Caligni Eyes')
     const tattoos = markup.slice(markup.indexOf('<strong>Tattoos</strong>'), markup.indexOf('<strong>Weapons</strong>'))
     expect(tattoos).toContain('Spider Lily')
     expect(tattoos).toMatch(/<button type="button" aria-haspopup="dialog">Spider Lily<\/button>/)
@@ -1598,7 +1600,8 @@ it('keeps empty Equipment categories available with accessible plus controls and
   }
   for (const category of ['Mask', 'Neck', 'Boots', 'Belt', 'Handwraps']) expect(markup).not.toContain(`<h4>${category}</h4>`)
   expect(markup).toContain('<strong>Tattoos</strong>')
-  expect(markup).toContain('<h4>Grafts</h4>')
+  expect(markup).toContain('<strong>Grafts</strong>')
+  expect(markup).not.toContain('<h4>Grafts</h4>')
   expect(markup).not.toContain('do not impose body-slot limits')
   expect(markup).not.toContain('<h4>Worn Items</h4>')
   expect(c.equipment).toEqual([])
@@ -1757,6 +1760,55 @@ it('groups existing and selectable toolkits separately from other equipment', ()
     expect(section).toContain('<span>1 Item</span>')
     expect(section).toMatch(/<button type="button" aria-haspopup="dialog">Hacking Toolkit \(Tactical\)<\/button>/)
     expect(section).toContain('>Remove</button>')
+  } finally { content.entries = [] }
+})
+
+it('locks Alchemist Toolkit removal for Alchemists and Alchemical Crafting', () => {
+  const toolkit: ContentEntry = { id: 'alchemist-toolkit', name: "Alchemist's Toolkit", kind: 'item',
+    systems: ['pf2e'], source: 'official', level: 1, traits: [], description: '',
+    data: { item_category: 'Adventuring Gear' }, effects: [], updatedAt: 0 }
+  const c: Character = { id: 'alchemist-toolkit', systems: ['pf2e'], name: 'Test', level: 1, className: 'Alchemist',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],
+    equipment: [{ name: toolkit.name, qty: 1 }], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  content.entries = [toolkit]
+  try {
+    const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
+    const alchemist = render(c).split('<strong>Toolkits</strong>')[1].split('<strong>Weapons</strong>')[0]
+    const featUser = render({ ...c, className: 'Ranger', feats: [{ name: 'Alchemical Crafting', type: 'Skill Feat', level: 1 }] })
+      .split('<strong>Toolkits</strong>')[1].split('<strong>Weapons</strong>')[0]
+    const otherClass = render({ ...c, className: 'Ranger' }).split('<strong>Toolkits</strong>')[1].split('<strong>Weapons</strong>')[0]
+    expect(alchemist).toContain("Alchemist&#x27;s Toolkit")
+    expect(alchemist).not.toContain('>Remove</button>')
+    expect(featUser).not.toContain('>Remove</button>')
+    expect(otherClass).toContain('>Remove</button>')
+  } finally { content.entries = [] }
+})
+
+it('locks and level-scales Snare Kit for Snare Crafting', () => {
+  const kit: ContentEntry = { id: 'snare-kit', name: 'Snare Kit', kind: 'item', systems: ['pf2e'],
+    source: 'official', level: 0, traits: [], description: 'Tools for creating snares.', data: { item_category: 'Adventuring Gear' },
+    effects: [], updatedAt: 0 }
+  const specialist: ContentEntry = { ...kit, id: 'snare-kit-specialist', name: 'Snare Kit (Specialist)', level: 3,
+    description: 'A specialist snare kit gives you a +1 item bonus to the check.' }
+  const c: Character = { id: 'snare-kit', systems: ['pf2e'], name: 'Test', level: 3, className: 'Ranger',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Snare Crafting', type: 'Skill Feat', level: 1 }], equipment: [{ name: kit.name, qty: 1 }],
+    lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  content.entries = [kit, specialist]
+  try {
+    const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
+      .split('<strong>Toolkits</strong>')[1].split('<strong>Weapons</strong>')[0]
+    const scaled = render(c)
+    expect(scaled).toContain('Snare Kit (Specialist)')
+    expect(scaled).toContain('+1 item bonus')
+    expect(scaled).not.toContain('>Remove</button>')
+    const basic = render({ ...c, level: 2 })
+    expect(basic).toContain('>Snare Kit</button>')
+    expect(basic).not.toContain('>Remove</button>')
+    const unlocked = render({ ...c, feats: [] })
+    expect(unlocked).toContain('>Snare Kit</button>')
+    expect(unlocked).toContain('>Remove</button>')
+    expect(c.equipment[0].name).toBe('Snare Kit')
   } finally { content.entries = [] }
 })
 
@@ -2261,7 +2313,7 @@ it('alphabetizes collapsible main sections without showing other feat slots', ()
     .map((match) => match[1])
   expect(headings).toEqual([
     'Ability Scores', 'Ancestry', 'Armor', ...(getSettings().autorecognitionLens ? ['Augmentations'] : []), 'Background', 'Bombs', 'Class', 'Dedications', 'Defense', 'Deity', 'Equipment', 'Formulas',
-    'General Feats', 'Grenades', 'Languages', 'Minions', 'Mutagens', 'Picture', 'Senses and Speed', 'Skill Feats', 'Skills', 'Statuses', 'Tattoos', 'Toolkits', 'Weapons',
+    'General Feats', 'Grafts', 'Grenades', 'Languages', 'Minions', 'Mutagens', 'Picture', 'Senses and Speed', 'Skill Feats', 'Skills', 'Statuses', 'Tattoos', 'Toolkits', 'Weapons',
   ])
   expect(markup.match(/<details class="character-section">/g)).toHaveLength(headings.length)
   expect(markup).not.toContain('Other Feat Slots')

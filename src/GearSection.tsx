@@ -657,8 +657,9 @@ export function Search({ c, entries, save, kind, label, onPick }: SectionProps &
   const pool = useMemo(() => open ? [...gearPickerEntries(pickerEntries, kind),
     ...(kind === 'weapon' && c.systems.includes('pf2e') ? pickerEntries.filter(entry => entry.kind === 'item'
       && !entry.deleted && entry.systems.includes('pf2e') && entry.traits.some(trait => /^bomb$/i.test(trait))
-      && isLowestGrade(pickerEntries, entry)).map(entry => ({ ...entry,
-        data: { ...entry.data, weapon_category: 'Martial', weapon_group: 'Bomb', weapon_type: 'Ranged', hands: 1 } })) : [])].map(entry => {
+    && isLowestGrade(pickerEntries, entry)).map(entry => ({ ...entry,
+      data: { ...entry.data, weapon_category: 'Martial', weapon_group: 'Bomb', weapon_type: 'Ranged', hands: 1 } })) : [])]
+    .filter(entry => kind !== 'weapon' || !isLockedWeapon(c, entry.name, entries, entry.id)).map(entry => {
     const displayName = equipmentDisplayName(entry.kind === 'item' ? gradedItemBase(entry) : specificMagicItemName(entry))
     return {
       entry,
@@ -666,7 +667,7 @@ export function Search({ c, entries, save, kind, label, onPick }: SectionProps &
       searchText: `${entry.name.replace(/[\u2018\u2019]/g, "'")} ${displayName}`.toLowerCase(),
       filterValues: FILTERS[kind].map(filter => filter.values(entry)),
     }
-  }).sort((a, b) => a.displayName.localeCompare(b.displayName)) : [], [c.systems, kind, open, pickerEntries])
+  }).sort((a, b) => a.displayName.localeCompare(b.displayName)) : [], [c, entries, kind, open, pickerEntries])
   const tabPool = useMemo(() => pool.filter(({ entry }) => inTab(entry, tab)), [pool, tab])
   const filters = useMemo(() => FILTERS[kind].map((filter, index) => ({
     ...filter,

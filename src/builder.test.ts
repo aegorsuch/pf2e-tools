@@ -1980,8 +1980,13 @@ describe('subclass skill grants', () => {
     const methods = ['Forensic Medicine', 'Empiricism', 'Esoterica']
       .map(name => entry('subclass', name, { class: 'Investigator' }))
     const c: Character = { ...base, level: 10, className: 'Investigator', subclass: 'Forensic Medicine',
-      feats: [{ name: 'Versatile Investigator', type: 'Class Feat', level: 10, slot: 'class:10:0', choice: 'Empiricism' }],
+      feats: [
+        { name: 'Versatile Investigator', type: 'Class Feat', level: 10, slot: 'class:10:0', choice: 'Empiricism' },
+        { name: 'Palatine Detective Dedication', type: 'Archetype Feat', level: 2 },
+      ],
       subclassSkillChoices: { 'Investigator:Empiricism': 'Arcana' } }
+    const nonPalatine = { ...c, feats: c.feats.filter(feat => feat.name !== 'Palatine Detective Dedication') }
+    expect(featChoiceOptions('Versatile Investigator', nonPalatine, methods, 'class:10:0', 0)).toEqual(['Empiricism'])
     expect(featChoiceOptions('Versatile Investigator', c, methods, 'class:10:0', 0)).toEqual(['Empiricism', 'Esoterica'])
     expect(subclassSkillGrants(c, methods)).toEqual(['Medicine', 'Arcana'])
     expect(ranksAt(c, methods)).toMatchObject({ Medicine: 1, Arcana: 1 })

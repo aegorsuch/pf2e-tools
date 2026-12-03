@@ -3309,7 +3309,9 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
     const used = new Set([selectedSubclass(c, entries), ...c.feats.flatMap((feat, featIndex) =>
       featIndex !== index && feat.name === name && featTakenLevel(feat) <= c.level && feat.choice ? [feat.choice] : [])])
     return subclassOptions({ ...c, className: 'Investigator' }, entries)
-      .filter(method => method.data.subclass_type !== 'fatal-method' && !used.has(method.name))
+      .filter(method => method.data.subclass_type !== 'fatal-method'
+        && (method.name !== 'Esoterica' || activeFeatsNamed(c, 'Palatine Detective Dedication').length > 0)
+        && !used.has(method.name))
       .map(method => method.name)
   }
   if (name === 'Versatile Researcher') {
@@ -9936,6 +9938,8 @@ export const isLockedWeapon = (c: Character, name: string, entries: ContentEntry
   || id === 'granted-weapon:sarenrae:scimitar' && sarenraeScimitarEligible(c, entries)
   || BATTLE_FORM_WEAPONS.some(entry => entry.name === name)
   || PLAYING_CARD_WEAPONS.some(card => card.name === name && activeFeatsNamed(c, "Fane's Fourberie").length > 0)
+  || name === "Reaper's Lancet (Exquisite Sword Cane Sheath)"
+    && c.weapons?.some(weapon => weapon.name === "Reaper's Lancet") === true
   || name === HAFT_STRIKER_WEAPON.name && !!haftStrikerSource(c, entries)
   || name === OVERSIZED_THROW.name && canOversizedThrow(c, entries)
   || ARMOR_GAUNTLETS.some((option) => option === name) && name === armorGauntlet(c, entries)?.name
