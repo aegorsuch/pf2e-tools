@@ -1,7 +1,32 @@
+import { createHash } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { validateSupabaseKey } from './src/supabaseConfig.ts'
+
+// Identifies the imported catalog: the snapshot files plus every source file the import mapping depends on,
+// so installs only re-download and re-map the catalog when it can actually change.
+function catalogVersion() {
+  const hash = createHash('sha1')
+  const seen = new Set<string>()
+  const visit = (file: string) => {
+    if (seen.has(file) || !existsSync(file)) return
+    seen.add(file)
+    const source = readFileSync(file, 'utf8')
+    hash.update(file.replace(/\\/g, '/').split('/src/')[1] ?? file).update(source)
+    for (const match of source.matchAll(/(?:from|import\()\s*['"](\.[^'"]+)['"]/g)) {
+      const base = resolve(dirname(file), match[1])
+      const target = [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`].find(path => existsSync(path) && statSync(path).isFile())
+      if (target) visit(target)
+    }
+  }
+  visit(resolve('src/aon.ts'))
+  const dataDir = resolve('public/data')
+  if (existsSync(dataDir)) for (const name of readdirSync(dataDir).sort()) hash.update(name).update(readFileSync(join(dataDir, name)))
+  return hash.digest('hex').slice(0, 16)
+}
 
 // Served from https://<user>.github.io/pf2e-tools/ on GitHub Pages
 export default defineConfig(({ mode }) => {
@@ -9,7 +34,7 @@ export default defineConfig(({ mode }) => {
   if (env.VITE_SUPABASE_ANON_KEY) validateSupabaseKey(env.VITE_SUPABASE_ANON_KEY)
   return {
     base: '/pf2e-tools/',
-    define: { __BUILD_ID__: JSON.stringify(String(Date.now())) },
+    define: { __BUILD_ID__: JSON.stringify(catalogVersion()) },
     build: { rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'vendor', test: /node_modules/ }] } } } },
     plugins: [
       react(),
