@@ -76,12 +76,48 @@ it('opens an active mutagen description without deactivating it', async () => {
     expect(container.querySelector('details')?.open).toBe(false)
     expect(save).not.toHaveBeenCalled()
     await act(async () => summary.querySelector<HTMLInputElement>(`[aria-label="${mutagen.name} active (status summary)"]`)!.click())
-    expect(save).toHaveBeenCalledWith({ activeMutagen: undefined })
+    expect(save).toHaveBeenCalledWith({ activeMutagen: undefined, additionalActiveMutagen: undefined })
   } finally {
     await act(async () => root.unmount())
     container.remove()
     if (previous) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', previous)
     else delete (HTMLDialogElement.prototype as { showModal?: () => void }).showModal
+    vi.unstubAllGlobals()
+  }
+})
+
+it('shows each mutagen as a separate status and can activate two', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  let c: Character = { id: 'two-mutagens', name: 'Test', systems: ['pf2e'], className: 'Alchemist',
+    subclass: 'Mutagenist', level: 13, abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], activeMutagen: 'Bestial Mutagen',
+    equipment: [{ name: 'Bestial Mutagen (Moderate)', qty: 1 }, { name: 'Quicksilver Mutagen (Moderate)', qty: 1 }],
+    lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const entries: ContentEntry[] = c.equipment.map(item => ({ id: item.name, name: item.name, kind: 'item',
+    systems: ['pf2e'], source: 'official', level: 3, traits: ['Mutagen'], description: 'Mutagen rules.',
+    data: {}, effects: [], updatedAt: 0 }))
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const render = () => root.render(<details><StatusesSummary c={c} entries={entries} save={save} />
+    <StatusesContent c={c} entries={entries} save={save} /></details>)
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch }; render() }
+  try {
+    await act(async () => render())
+    const best = container.querySelector<HTMLInputElement>('[aria-label="Bestial Mutagen active (statuses)"]')!
+    const quick = container.querySelector<HTMLInputElement>('[aria-label="Quicksilver Mutagen active (statuses)"]')!
+    expect(best.closest('.status-row')).not.toBe(quick.closest('.status-row'))
+    expect(best.closest('.status-row')?.querySelector('[aria-label="Bestial Mutagen options"]')).not.toBeNull()
+    await act(async () => quick.click())
+    expect(c.additionalActiveMutagen).toBe('Quicksilver Mutagen')
+    expect(container.querySelector<HTMLInputElement>('[aria-label="Bestial Mutagen active (statuses)"]')?.checked).toBe(true)
+    expect(container.querySelector<HTMLInputElement>('[aria-label="Quicksilver Mutagen active (statuses)"]')?.checked).toBe(true)
+    await act(async () => container.querySelector<HTMLInputElement>('[aria-label="Bestial Mutagen (Moderate) active (status summary)"]')!.click())
+    expect(c.activeMutagen).toBe('Quicksilver Mutagen')
+    expect(c.additionalActiveMutagen).toBeUndefined()
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
     vi.unstubAllGlobals()
   }
 })

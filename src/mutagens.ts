@@ -42,16 +42,43 @@ export const MUTAGENS: Record<string, MutagenRules> = {
 export const isSupportedMutagen = (entry: ContentEntry) => entry.systems.includes('pf2e')
   && entry.traits.some(trait => trait.toLowerCase() === 'mutagen') && !!MUTAGENS[gradedItemBase(entry)]
 
-export function activeMutagen(c: Character) {
-  if (!c.systems.includes('pf2e') || !c.activeMutagen) return undefined
-  const rules = MUTAGENS[c.activeMutagen]
+export function canUseTwoMutagens(c: Character, entries: ContentEntry[] = []) {
+  if (!c.systems.includes('pf2e') || c.className !== 'Alchemist' || c.level < 13) return false
+  if (c.subclass !== undefined) return c.subclass === 'Mutagenist'
+  const raw = c.imported?.raw
+  const build = raw && typeof raw === 'object' && 'build' in raw ? raw.build : raw
+  const specials = build && typeof build === 'object' && 'class' in build && build.class === c.className
+    && 'specials' in build && Array.isArray(build.specials) ? build.specials : []
+  const names = new Set([...c.feats.flatMap(feat => [feat.name, ...(feat.name === 'Versatile Researcher' ? [] : [feat.choice])]), ...specials])
+  return entries.filter(entry => entry.kind === 'subclass' && !entry.deleted && entry.data.class === 'Alchemist'
+    && entry.systems.some(system => c.systems.includes(system)) && names.has(entry.name))
+    .sort((a, b) => a.name.localeCompare(b.name))[0]?.name === 'Mutagenist'
+}
+
+function resolveMutagen(c: Character, name: string) {
+  const rules = MUTAGENS[name]
   const item = rules && c.equipment.find(owned => owned.qty > 0
-    && owned.name.replace(/\s*\((?:Lesser|Moderate|Greater|Major)\)$/, '') === c.activeMutagen)
+    && owned.name.replace(/\s*\((?:Lesser|Moderate|Greater|Major)\)$/, '') === name)
   if (!item) return undefined
   const grade = Math.max(0, GRADES.findIndex(name => item.name.endsWith(`(${name})`)))
-  const perfect = c.feats.some(feat => feat.name === 'Perfect Mutagen')
-  return { name: c.activeMutagen, grade, rules, bonus: BONUS[grade],
+  const perfect = c.feats.some(feat => feat.name === 'Perfect Mutagen' && featTakenLevel(feat) <= c.level)
+  return { name, grade, rules, bonus: BONUS[grade],
     penalty: perfect ? 0 : rules.penalty, perfect, label: item.name }
+}
+
+export function activeMutagens(c: Character, entries: ContentEntry[] = []) {
+  if (!c.systems.includes('pf2e')) return []
+  const names = [c.activeMutagen, ...(canUseTwoMutagens(c, entries) ? [c.additionalActiveMutagen] : [])]
+  return [...new Set(names)].flatMap(name => name ? resolveMutagen(c, name) ?? [] : [])
+}
+
+export const activeMutagen = (c: Character, entries: ContentEntry[] = []) => activeMutagens(c, entries)[0]
+
+export function mutagenChange(c: Character, entries: ContentEntry[], name: string, active: boolean) {
+  let names = activeMutagens(c, entries).map(mutagen => mutagen.name).filter(current => current !== name)
+  if (active && !canUseTwoMutagens(c, entries)) names = [name]
+  else if (active && names.length < 2) names.push(name)
+  return { activeMutagen: names[0], additionalActiveMutagen: names[1] }
 }
 
 export const mutantPhysique = (c: Character) => c.feats.some(feat => feat.name === 'Mutant Physique' && featTakenLevel(feat) <= c.level)
@@ -63,55 +90,53 @@ export const ownedMutagens = (c: Character) => [...new Set(c.equipment.filter(it
 
 const matches = (names: string[] | undefined, stat: string) => !!names?.some(name => name === LORE ? stat.endsWith(LORE) : name === stat)
 
-export function mutagenItemBonus(c: Character, stat: string, kind: 'skill' | 'save' | 'perception') {
-  const mutagen = activeMutagen(c)
-  if (!mutagen) return undefined
-  const { rules } = mutagen
-  const extra = kind === 'skill' && (mutagen.name === 'Bestial Mutagen' && mutantPhysique(c) && stat === 'Intimidation'
-    || mutagen.name === 'Cognitive Mutagen' && mutantInnervation(c) && INNERVATION_SKILLS.includes(stat))
-  const applies = extra || (kind === 'skill' ? matches(rules.itemSkills, stat)
-    : kind === 'save' ? matches(rules.itemSaves, stat) : !!rules.itemPerception)
-  return applies ? { source: mutagen.label, value: mutagen.bonus } : undefined
+export function mutagenItemBonus(c: Character, stat: string, kind: 'skill' | 'save' | 'perception', entries: ContentEntry[] = []) {
+  return activeMutagens(c, entries).flatMap(mutagen => {
+    const { rules } = mutagen
+    const extra = kind === 'skill' && (mutagen.name === 'Bestial Mutagen' && mutantPhysique(c) && stat === 'Intimidation'
+      || mutagen.name === 'Cognitive Mutagen' && mutantInnervation(c) && INNERVATION_SKILLS.includes(stat))
+    const applies = extra || (kind === 'skill' ? matches(rules.itemSkills, stat)
+      : kind === 'save' ? matches(rules.itemSaves, stat) : !!rules.itemPerception)
+    return applies ? [{ source: mutagen.label, value: mutagen.bonus }] : []
+  }).sort((a, b) => b.value - a.value)[0]
 }
 
-export function mutagenPenalty(c: Character, stat: string, kind: 'skill' | 'save' | 'perception') {
-  const mutagen = activeMutagen(c)
-  if (!mutagen?.penalty) return undefined
-  const { rules } = mutagen
-  const applies = kind === 'skill' ? matches(rules.penaltySkills, stat)
-    : kind === 'save' ? matches(rules.penaltySaves, stat) : !!rules.penaltyPerception
-  return applies ? { source: `${mutagen.label} (drawback)`, value: mutagen.penalty } : undefined
+export function mutagenPenalty(c: Character, stat: string, kind: 'skill' | 'save' | 'perception', entries: ContentEntry[] = []) {
+  const penalties = activeMutagens(c, entries).filter(mutagen => mutagen.penalty && (kind === 'skill' ? matches(mutagen.rules.penaltySkills, stat)
+    : kind === 'save' ? matches(mutagen.rules.penaltySaves, stat) : !!mutagen.rules.penaltyPerception))
+  return penalties.length ? { source: penalties.map(mutagen => `${mutagen.label} (drawback)`).join('; '),
+    value: penalties.reduce((sum, mutagen) => sum + mutagen.penalty, 0) } : undefined
 }
 
-export function mutagenAttackModifiers(c: Character, ranged: boolean, unarmed: boolean, finesse: boolean, dexterity: boolean) {
-  const mutagen = activeMutagen(c)
-  if (!mutagen) return { item: 0, penalty: 0, source: '' }
-  const { rules } = mutagen
-  const item = rules.itemAttack === 'unarmed' && unarmed || rules.itemAttack === 'dexterity' && (dexterity || ranged || finesse)
-    ? mutagen.bonus : 0
-  return { item, penalty: rules.penaltyAttack ? mutagen.penalty : 0, source: mutagen.label }
+export function mutagenAttackModifiers(c: Character, ranged: boolean, unarmed: boolean, finesse: boolean, dexterity: boolean, entries: ContentEntry[] = []) {
+  const mutagens = activeMutagens(c, entries)
+  const bonuses = mutagens.filter(({ rules }) => rules.itemAttack === 'unarmed' && unarmed
+    || rules.itemAttack === 'dexterity' && (dexterity || ranged || finesse)).sort((a, b) => b.bonus - a.bonus)
+  const drawbacks = mutagens.filter(mutagen => mutagen.rules.penaltyAttack && mutagen.penalty)
+  return { item: bonuses[0]?.bonus ?? 0, penalty: drawbacks.reduce((sum, mutagen) => sum + mutagen.penalty, 0),
+    source: bonuses[0]?.label ?? '', penaltySource: drawbacks.map(mutagen => mutagen.label).join('; ') }
 }
 
-export function mutagenArmorClass(c: Character) {
-  const mutagen = activeMutagen(c)
+export function mutagenArmorClass(c: Character, entries: ContentEntry[] = []) {
+  const mutagen = activeMutagens(c, entries).find(item => item.rules.armorClass)
   const value = mutagen?.rules.armorClass?.[mutagen.grade]
   return mutagen && value ? { source: mutagen.label, value, dexCap: 2 } : undefined
 }
 
-export function mutagenTemporaryHp(c: Character) {
-  const mutagen = activeMutagen(c)
+export function mutagenTemporaryHp(c: Character, entries: ContentEntry[] = []) {
+  const mutagen = activeMutagens(c, entries).find(item => item.rules.temporaryHp)
   const value = mutagen?.rules.temporaryHp?.[mutagen.grade]
   return mutagen && value ? { source: mutagen.label, value } : undefined
 }
 
-export function mutagenSpeed(c: Character) {
-  const mutagen = activeMutagen(c)
+export function mutagenSpeed(c: Character, entries: ContentEntry[] = []) {
+  const mutagen = activeMutagens(c, entries).find(item => item.rules.speed)
   const value = mutagen?.rules.speed?.[mutagen.grade]
   return mutagen && value ? { source: mutagen.label, value } : undefined
 }
 
-export function mutagenDamage(c: Character) {
-  const mutagen = activeMutagen(c)
+export function mutagenDamage(c: Character, entries: ContentEntry[] = []) {
+  const mutagen = activeMutagens(c, entries).find(item => item.rules.claws)
   return mutagen?.rules.claws ? { claw: mutagen.rules.claws[mutagen.grade], jaws: mutagen.rules.jaws![mutagen.grade],
     grade: mutagen.grade } : undefined
 }

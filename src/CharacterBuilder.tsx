@@ -1,5 +1,5 @@
 import { Info, SourceNote } from './Info'
-import { isSupportedMutagen } from './mutagens'
+import { activeMutagens, canUseTwoMutagens, isSupportedMutagen, mutagenChange } from './mutagens'
 import { confirmRemoval } from './confirmRemoval'
 import { Fragment, memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -322,7 +322,7 @@ function ancestryFeatureRows(entry: ContentEntry | undefined, c: Character, entr
 
 type EquipmentRow = { item: Character['equipment'][number]; index: number; entry?: ContentEntry }
 const visibleEquipmentGroup = (group: EquipmentGroupName): EquipmentGroupName =>
-  ['Rings', 'Scrolls', 'Tattoos', 'Toolkits', 'Grafts', 'Grenades'].includes(group) ? group : 'Other equipment'
+  ['Rings', 'Scrolls', 'Tattoos', 'Toolkits', 'Grafts', 'Grenades', 'Mutagens'].includes(group) ? group : 'Other equipment'
 
 function scaledKillersBeltEntry(entry: ContentEntry | undefined, level: number) {
   if (!entry || !isKillersBelt(entry.name)) return entry
@@ -386,7 +386,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
     ...skillItems.filter(item => visibleEquipmentGroup(item.group) === group && item.index < 0)
       .map(item => ({ kind: 'skill-item' as const, name: item.name, entry: item.entry })),
   ].sort((a, b) => a.name.localeCompare(b.name))
-  const alwaysAvailable = ['Other equipment', 'Rings', 'Grafts', 'Grenades', 'Scrolls', 'Tattoos', 'Toolkits'].includes(group)
+  const alwaysAvailable = ['Other equipment', 'Rings', 'Grafts', 'Grenades', 'Mutagens', 'Scrolls', 'Tattoos', 'Toolkits'].includes(group)
   if (!displayed.length && !alwaysAvailable) return null
   const body = displayed.length > 0 && <ul>
     {displayed.map(display => {
@@ -428,11 +428,20 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
           : investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined} className="equipment-name" />{freeNote(
             autoEye && tattoos?.grantedEye ? 'eye-slash' : item.name === 'Storied Skin' && tattoos?.grantedSkin ? 'storied-skin'
               : autoSkillItem && tattoos?.free.has(`skill:${autoSkillItem.name}`) ? `skill:${autoSkillItem.name}` : `equipment:${index}`, display.name)}
-      <ActionIcon entry={displayEntry} />{item.qty > 1 && <span> x{item.qty}</span>}{' '}
+      <ActionIcon entry={displayEntry} />{group === 'Mutagens' ? <span className="row" role="group" aria-label={`${item.name} quantity`}>
+        <button type="button" aria-label={`Decrease ${item.name} quantity`} disabled={item.qty <= 1}
+          onClick={() => save({ equipment: c.equipment.map((owned, i) => i === index
+            ? { ...owned, qty: owned.qty - 1, ...(owned.cheekQty ? { cheekQty: Math.min(owned.cheekQty, owned.qty - 1) } : {}) } : owned) })}>−</button>
+        <span>×{item.qty}</span>
+        <button type="button" aria-label={`Increase ${item.name} quantity`}
+          onClick={() => save({ equipment: c.equipment.map((owned, i) => i === index ? { ...owned, qty: owned.qty + 1 } : owned) })}>+</button>
+      </span> : item.qty > 1 && <span> x{item.qty}</span>}{' '}
       <KillersBeltRoll name={item.name} entry={entry} level={c.level} />
       {entry && isSupportedMutagen(entry) && <label><input type="checkbox" aria-label={`Active ${gradedItemBase(entry)}`}
-        checked={c.activeMutagen === gradedItemBase(entry)}
-        onChange={event => save({ activeMutagen: event.target.checked ? gradedItemBase(entry) : undefined })} /> Active</label>}
+        checked={activeMutagens(c, entries).some(mutagen => mutagen.name === gradedItemBase(entry))}
+        disabled={canUseTwoMutagens(c, entries) && activeMutagens(c, entries).length >= 2
+          && !activeMutagens(c, entries).some(mutagen => mutagen.name === gradedItemBase(entry))}
+        onChange={event => save(mutagenChange(c, entries, gradedItemBase(entry), event.target.checked))} /> Active</label>}
       {!locked && <button onClick={() => confirmRemoval(`gear "${item.name}"`, () => {
         const nextMods = { ...c.mechanicGrenadeMods }
         delete nextMods[`equipment:${item.name}`]
@@ -729,7 +738,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const skillItems = useMemo(() => settings.automaticGear ? automaticSkillItems(c, entries) : [], [c, entries, settings])
   const equipmentGroups = useMemo(() => {
     const groups: Record<EquipmentGroupName, EquipmentRow[]> = {
-      Arrows: [], Bolts: [], Bullets: [], Grafts: [], Grenades: [], 'Other equipment': [], Poisons: [], Scrolls: [], Tattoos: [], Toolkits: [],
+      Arrows: [], Bolts: [], Bullets: [], Grafts: [], Grenades: [], Mutagens: [], 'Other equipment': [], Poisons: [], Scrolls: [], Tattoos: [], Toolkits: [],
       Arms: [], Backpacks: [], Belt: [], Body: [], Boots: [], Bracelets: [], Chest: [], Cloaks: [], Clothing: [],
       Eyes: [], Eyewear: [], Face: [], Feet: [], Gloves: [], Hands: [], Handwraps: [], Head: [], Headband: [], Headwear: [],
       Mask: [], Neck: [], Necklaces: [], Rings: [], Shoulders: [], Throat: [], Torso: [], Wrists: [], 'Other Worn Items': [],
@@ -1159,6 +1168,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
           <GrenadeSpecialist {...section} />
           <EquipmentGroup {...section} group="Grenades" rows={equipmentGroups.Grenades} />
           <MunitionsCrafter {...section} />
+          {c.systems.includes('pf2e') && <EquipmentGroup {...section} group="Mutagens" rows={equipmentGroups.Mutagens} />}
           <EquipmentGroup {...section} group="Other equipment" rows={equipmentGroups['Other equipment']}
             backpack={backpack} backpackIndex={backpackIndex} bracelets={pairedEmpathyBracelets} skillItems={skillItems}
             simplePoisons={activeFeatsNamed(c, 'Poison Weapon').length > 0} />

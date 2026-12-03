@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { armorClassBreakdown, resistances, movementSpeeds, ownedWeapons, savingThrowBreakdown, temporaryHpGrant, weaponAttack, weaponEntry } from './builder'
+import { activeMutagens, mutagenAttackModifiers, mutagenChange, mutagenItemBonus, mutagenPenalty } from './mutagens'
 import type { Character } from './types'
 
 const base: Character = {
@@ -27,8 +28,8 @@ describe('active mutagens', () => {
     expect(weaponAttack(c, [], claw).attack - weaponAttack({ ...c, activeMutagen: undefined }, [], claw).attack).toBe(1)
     const reflex = (target: Character) => savingThrowBreakdown(target, [], 'Reflex').total
     expect(reflex(c)).toBe(reflex({ ...c, activeMutagen: undefined }) - 2)
-    expect(reflex({ ...c, feats: [{ name: 'Perfect Mutagen', type: 'Class Feat', level: 20 }] }))
-      .toBe(reflex({ ...c, activeMutagen: undefined }))
+    const perfect = { ...c, level: 20, feats: [{ name: 'Perfect Mutagen', type: 'Class Feat', level: 20 }] }
+    expect(reflex(perfect)).toBe(reflex({ ...perfect, activeMutagen: undefined }))
   })
 
   it('applies Mutant Physique extras', () => {
@@ -38,8 +39,15 @@ describe('active mutagens', () => {
     expect(resistances({ ...jugg, feats: [] }, []).some(r => r.source === 'Mutant Physique')).toBe(false)
     const best = withMutagen('Bestial Mutagen', { level: 8, feats })
     const claw = ownedWeapons(best, []).find(weapon => weapon.id === 'pf2e:mutagen:bestial-claws-1')!
+    const jaws = ownedWeapons(best, []).find(weapon => weapon.id === 'pf2e:mutagen:bestial-jaws-1')!
     expect(weaponAttack({ ...best, feats: [] }, [], claw).damage).toContain('d6')
     expect(weaponAttack(best, [], claw).damage).toContain('d8')
+    expect(weaponAttack(best, [], jaws).damage).toContain('d10')
+    expect(weaponAttack(best, [], claw).traits).toContain('Deadly d10')
+    expect(weaponAttack(best, [], jaws).traits).toContain('Deadly d10')
+    expect(mutagenItemBonus(best, 'Intimidation', 'skill')).toEqual({ source: 'Bestial Mutagen (Moderate)', value: 2 })
+    expect(mutagenItemBonus({ ...best, feats: [] }, 'Intimidation', 'skill')).toBeUndefined()
+    expect(mutagenItemBonus({ ...best, activeMutagen: undefined }, 'Intimidation', 'skill')).toBeUndefined()
   })
 
   it('applies save bonuses, temporary Hit Points, speed and armor class', () => {
@@ -49,5 +57,36 @@ describe('active mutagens', () => {
     expect(movementSpeeds(withMutagen('Quicksilver Mutagen'), [])[0].feet)
       .toBe(movementSpeeds(base, [])[0].feet + 10)
     expect(armorClassBreakdown(withMutagen('Drakeheart Mutagen'), []).total).toBeGreaterThan(armorClassBreakdown(base, []).total)
+  })
+
+  it('applies both mutagens for a level 13 Mutagenist, including both drawbacks', () => {
+    const c: Character = { ...base, level: 13, subclass: 'Mutagenist',
+      feats: [{ name: 'Mutant Physique', type: 'Class Feat', level: 8 }],
+      equipment: [{ name: 'Bestial Mutagen (Moderate)', qty: 1 }, { name: 'Quicksilver Mutagen (Greater)', qty: 1 }],
+      activeMutagen: 'Bestial Mutagen', additionalActiveMutagen: 'Quicksilver Mutagen' }
+    expect(activeMutagens(c).map(mutagen => mutagen.name)).toEqual(['Bestial Mutagen', 'Quicksilver Mutagen'])
+    expect(mutagenItemBonus(c, 'Intimidation', 'skill')?.value).toBe(2)
+    expect(mutagenItemBonus(c, 'Stealth', 'skill')?.value).toBe(3)
+    expect(mutagenPenalty(c, 'Stealth', 'skill')?.value).toBe(2)
+    expect(mutagenPenalty(c, 'Fortitude', 'save')?.value).toBe(2)
+    expect(movementSpeeds(c, [])[0].feet).toBe(movementSpeeds({ ...c, additionalActiveMutagen: undefined }, [])[0].feet + 15)
+    expect(ownedWeapons(c, []).some(weapon => weapon.id === 'pf2e:mutagen:bestial-claws-1')).toBe(true)
+    expect(activeMutagens({ ...c, level: 12 })).toHaveLength(1)
+    expect(activeMutagens({ ...c, subclass: 'Bomber' })).toHaveLength(1)
+    expect(mutagenChange(c, [], 'Bestial Mutagen', false))
+      .toEqual({ activeMutagen: 'Quicksilver Mutagen', additionalActiveMutagen: undefined })
+    const perfect = { ...c, level: 20, feats: [...c.feats, { name: 'Perfect Mutagen', type: 'Class Feat', level: 20 }] }
+    expect(mutagenPenalty(perfect, 'Stealth', 'skill')).toBeUndefined()
+    expect(mutagenPenalty(perfect, 'Fortitude', 'save')).toBeUndefined()
+  })
+
+  it('stacks untyped drawbacks and attributes attack penalties to their mutagen', () => {
+    const c: Character = { ...base, level: 13, subclass: 'Mutagenist',
+      equipment: [{ name: 'Bestial Mutagen (Moderate)', qty: 1 }, { name: 'Cognitive Mutagen (Moderate)', qty: 1 }],
+      activeMutagen: 'Bestial Mutagen', additionalActiveMutagen: 'Cognitive Mutagen' }
+    expect(mutagenPenalty(c, 'Acrobatics', 'skill')?.value).toBe(4)
+    expect(mutagenAttackModifiers(c, false, true, false, false)).toMatchObject({
+      item: 2, source: 'Bestial Mutagen (Moderate)', penalty: 2, penaltySource: 'Cognitive Mutagen (Moderate)',
+    })
   })
 })

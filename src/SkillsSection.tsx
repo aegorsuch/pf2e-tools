@@ -6,7 +6,7 @@ import { resistances, activeBattleForm,
 import { killerBeltBonus, wildwoodInkBonus, activeCamouflageBonus, tradecraftTattooBonus, voyagerPackBonus, historianEyeSlash, barbarianInstinct, giantWeaponClumsy, giantStatureSize, giantClumsySource, giantWeaponOptions, selectedGiantWeaponId, isGiantInstinct, withoutBattleForm, enlargedChassisSize, effectiveWeapon, weaponEntry, weaponHeld, datajackBonus } from './builder'
 import { ArmorList, DermalPlatingToggle, WeaponList } from './GearSection'
 import { SourceNote } from './Info'
-import { mutagenItemBonus, mutagenPenalty } from './mutagens'
+import { activeMutagens, mutantPhysique, mutagenItemBonus, mutagenPenalty } from './mutagens'
 import { EntryDescription } from './EntryDescription'
 import { ActiveSpellActions } from './SpellsSection'
 import { CONDITIONAL_BONUSES } from './conditionalBonuses'
@@ -233,7 +233,9 @@ export function SensesAndSpeed({ c, entries, save }: SectionProps) {
           note={[movement.source, ...(movement.name === 'Land' && form?.source === 'Ancestral Embrace Avatar' ? [form.note] : []),
             ...bonuses.map(bonus => `+${bonus.feet} ${bonus.source}`)].filter(Boolean).join('; ')} />}
       </span>
-    })}{dashSpeeds && <SourceNote source="Uncanny Dash"
+    })}{activeMutagens(c, entries).some(mutagen => mutagen.name === 'Quicksilver Mutagen') && mutantPhysique(c) && <SourceNote source="Mutant Physique"
+      note="Step up to 10 feet; fit through tight spaces as if one size smaller, in addition to the effects of Squeezing." />}
+      {dashSpeeds && <SourceNote source="Uncanny Dash"
       note={`During Uncanny Dash, your conditional Speeds are ${dashSpeeds.map(movement => `${movement.name} ${movement.feet} feet`).join('; ')}.`} />}
       {athlete && <SourceNote source="Raging Athlete"
         note={`High/Long Jump DCs ${athlete.jumpDCAdjustment}; successful Long Jump +${athlete.longJumpExtra} ft.; Leap ${athlete.verticalLeap} ft. vertical${athlete.horizontalLeap ? ` / ${athlete.horizontalLeap} ft. horizontal` : ''}.`} />}
@@ -592,8 +594,8 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     const pilotingInterface = s.name === 'Piloting' ? pilotingEquipmentBonus(c, entries) : undefined
     const datajack = s.name === 'Computers' ? datajackBonus(c, entries) : undefined
     const mutagenKind = s.kind === 'save' ? 'save' : s.kind === 'perception' ? 'perception' : 'skill'
-    const mutagenItem = mutagenItemBonus(c, s.name, mutagenKind)
-    const mutagenDrawback = mutagenPenalty(c, s.name, mutagenKind)
+    const mutagenItem = mutagenItemBonus(c, s.name, mutagenKind, entries)
+    const mutagenDrawback = mutagenPenalty(c, s.name, mutagenKind, entries)
     const item = s.name === 'Perception' ? Math.max(perceptionItemBonus(c, entries), mutagenItem?.value ?? 0)
       : s.kind === 'save' ? armorBonus : Math.max(mutagenItem?.value ?? 0, warmaskBonus, filigreeItem, belt?.value ?? 0, ink?.value ?? 0, camouflage?.value ?? 0, tattoo?.value ?? 0, storiedSkin && lores.includes(s.name) ? 1 : 0, artifact?.value ?? 0, pack?.value ?? 0, skillGear?.value ?? 0, additionalSkillGear?.value ?? 0, pilotingInterface?.value ?? 0, datajack?.bonus ?? 0, apexSkillBonus(c, s.name))
     const athleticRush = s.name === 'Athletics' && isSpellActive(c, entries, 'Athletic Rush')

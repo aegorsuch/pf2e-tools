@@ -1104,6 +1104,29 @@ it('shows the house-rule Autorecognition Lens for Pathfinder characters', () => 
   expect(renderToStaticMarkup(<Augmentations c={c} entries={[]} save={() => {}} />)).toContain('Autorecognition Lens')
 })
 
+it('excludes a granted Autorecognition Lens from augmentation choices', () => {
+  const previous = getSettings().autorecognitionLens
+  const lens: ContentEntry = { ...weapon, id: 'lens', name: 'Autorecognition Lens', kind: 'item',
+    systems: ['sf2e'], level: 1, data: { item_category: 'Augmentations' } }
+  const other = { ...lens, id: 'other', name: 'Other Implant' }
+  const c: Character = { ...character([]), systems: ['sf2e'], augmentations: [] }
+  const markup = (target: Character) => renderToStaticMarkup(<Augmentations c={target} entries={[lens, other]} save={() => {}} />)
+  try {
+    updateSettings({ autorecognitionLens: true })
+    expect(markup(c)).not.toContain('Autorecognition Lens (level')
+    expect(markup(c)).toContain('Other Implant (level')
+    updateSettings({ autorecognitionLens: false })
+    expect(markup(c)).toContain('Autorecognition Lens (level')
+    const feat = { name: 'Rat Retinal HUD', type: 'Ancestry Feat', level: 1 }
+    expect(markup({ ...c, feats: [feat] })).not.toContain('Autorecognition Lens (level')
+    expect(markup({ ...c, feats: [{ ...feat, level: c.level + 1 }] })).toContain('Autorecognition Lens (level')
+    const saved = { ...c, augmentations: [{ id: 'saved', entryId: lens.id, name: lens.name, slot: 'standard' }] }
+    updateSettings({ autorecognitionLens: true })
+    expect(markup(saved)).toContain('Remove Autorecognition Lens augmentation')
+    expect(saved.augmentations).toHaveLength(1)
+  } finally { updateSettings({ autorecognitionLens: previous }) }
+})
+
 it('scales the granted Test-Subject Datajack at its grade levels', () => {
   const previous = getSettings().testSubjectDatajackScaling
   try {

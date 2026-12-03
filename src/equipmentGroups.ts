@@ -155,6 +155,7 @@ export function equipmentFitsGroup(entry: ContentEntry, group: EquipmentGroupNam
 
 export function equipmentGroupName(entry?: ContentEntry, name = entry?.name ?? '', savedGroup?: EquipmentGroupName | 'Belts' | 'Waist'): EquipmentGroupName {
   if (/^Marvelous Medicines(?: \(Greater\))?$/i.test(name)) return 'Toolkits'
+  if (entry?.kind === 'item' && entry.traits.some(trait => trait.toLowerCase() === 'mutagen')) return 'Mutagens'
   if (entry?.kind === 'item' && entry.traits.some(trait => trait.toLowerCase() === 'grenade')) return 'Grenades'
   if ((!savedGroup || savedGroup === 'Other equipment' || savedGroup === 'Scrolls')
     && entry?.kind === 'item' && entry.traits.some(trait => trait.toLowerCase() === 'scroll')) return 'Scrolls'

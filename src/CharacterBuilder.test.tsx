@@ -1525,12 +1525,13 @@ it('orders equipment groups alphabetically and separates grafts and tattoos from
     systems: ['pf2e'], source: 'official', level: 1, traits: [], description: '', data: { item_category: category }, effects: [], updatedAt: 0 })
   content.entries = [item('Caligni Eyes', 'Grafts'), item('Spider Lily', 'Tattoos'), item('Rope', 'Adventuring Gear'),
     { ...item('Frag Grenade', 'Alchemical Items'), traits: ['Grenade'] },
+    { ...item('Bestial Mutagen (Moderate)', 'Alchemical Items'), traits: ['Mutagen'] },
     { ...item('Black Adder Venom', 'Alchemical Items'), traits: ['Poison', 'Injury'] }]
   const c: Character = { id: 'equipment-order', systems: ['pf2e', 'sf2e'], name: 'Test', level: 1,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
     feats: ['Poison Weapon', 'Cheek Pouches', 'Gadget Specialist', 'Grenade Specialist', 'Munitions Crafter']
       .map(name => ({ name, type: 'Class Feat', level: 1 })),
-    equipment: [...['Spider Lily', 'Rope', 'Caligni Eyes', 'Arrows', 'Bolts', 'Bullets', 'Black Adder Venom']
+    equipment: [...['Spider Lily', 'Rope', 'Caligni Eyes', 'Arrows', 'Bolts', 'Bullets', 'Black Adder Venom', 'Bestial Mutagen (Moderate)']
       .map(name => ({ name, qty: 1 })), { name: 'Frag Grenade', qty: 1, group: 'Other equipment' }],
     lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   try {
@@ -1538,7 +1539,7 @@ it('orders equipment groups alphabetically and separates grafts and tattoos from
     const equipment = markup.slice(markup.indexOf('<strong>Equipment</strong>'), markup.indexOf('<strong>Formulas</strong>'))
     const headers = [...equipment.matchAll(/<h4>([^<]+)(?:<small\b[^>]*>[^<]*<\/small>)?<\/h4>/g)].map(match => match[1].trim())
     expect(headers).toEqual(['Armor', 'Gadgets', 'Grafts', 'Grenade Specialist', 'Grenades',
-      'Munitions', 'Other equipment', 'Rings', 'Scrolls', 'Shield', 'Tattoos', 'Toolkits', 'Weapons'])
+      'Munitions', 'Mutagens', 'Other equipment', 'Rings', 'Scrolls', 'Shield', 'Tattoos', 'Toolkits', 'Weapons'])
     expect(equipment).not.toContain('Cheek Pouches')
     expect(equipment).not.toContain('Store in cheek pouch')
     expect(equipment.slice(equipment.indexOf('<h4>Grafts</h4>'), equipment.indexOf('<h4>Grenade Specialist</h4>'))).toContain('Caligni Eyes')
@@ -1559,6 +1560,12 @@ it('orders equipment groups alphabetically and separates grafts and tattoos from
     expect(grenades).toContain('Frag Grenade')
     expect(equipment.slice(equipment.indexOf('<h4>Other equipment</h4>'), equipment.indexOf('<h4>Rings</h4>')))
       .not.toContain('Frag Grenade')
+    const mutagens = equipment.slice(equipment.indexOf('<h4>Mutagens</h4>'), equipment.indexOf('<h4>Other equipment</h4>'))
+    expect(mutagens).toContain('Bestial Mutagen (Moderate)')
+    expect(mutagens).toContain('aria-label="Increase Bestial Mutagen (Moderate) quantity"')
+    expect(mutagens).toContain('aria-label="Decrease Bestial Mutagen (Moderate) quantity" disabled=""')
+    expect(equipment.slice(equipment.indexOf('<h4>Other equipment</h4>'), equipment.indexOf('<h4>Rings</h4>')))
+      .not.toContain('Bestial Mutagen')
   } finally { content.entries = [] }
 })
 
@@ -1568,7 +1575,7 @@ it('keeps empty Equipment categories available with accessible plus controls and
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
     feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
-  for (const category of ['Tattoos', 'Grafts', 'Grenades', 'Toolkits', 'Rings', 'Scrolls', 'Other equipment']) {
+  for (const category of ['Tattoos', 'Grafts', 'Grenades', 'Mutagens', 'Toolkits', 'Rings', 'Scrolls', 'Other equipment']) {
     expect(markup).toContain(`aria-label="Add ${category}" title="Add ${category}" aria-expanded="false"`)
     if (category !== 'Other equipment') expect(markup).not.toContain(`aria-label="Search ${category.toLowerCase()}"`)
   }

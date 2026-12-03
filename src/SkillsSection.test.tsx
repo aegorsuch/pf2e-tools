@@ -2854,6 +2854,19 @@ it('keeps speed bonus sources in a note and omits redundant Initiative helper', 
   expect(initiativeBonus(c, [ranger])).toBe(5)
 })
 
+it('shows Quicksilver Mutant Physique movement benefits only while both effects apply', () => {
+  const c: Character = { ...base, level: 8, feats: [{ name: 'Mutant Physique', type: 'Class Feat', level: 8 }],
+    equipment: [{ name: 'Quicksilver Mutagen (Moderate)', qty: 1 }], activeMutagen: 'Quicksilver Mutagen' }
+  const render = (character: Character) => renderToStaticMarkup(<SensesAndSpeed c={character} entries={[]} save={() => {}} />)
+  expect(render(c)).toContain('aria-label="Mutant Physique note"')
+  expect(render(c)).toContain('Step up to 10 feet; fit through tight spaces as if one size smaller, in addition to the effects of Squeezing.')
+  expect(render({ ...c, level: 13, className: 'Alchemist', subclass: 'Mutagenist',
+    equipment: [{ name: 'Bestial Mutagen (Moderate)', qty: 1 }, ...c.equipment],
+    activeMutagen: 'Bestial Mutagen', additionalActiveMutagen: 'Quicksilver Mutagen' })).toContain('Mutant Physique note')
+  for (const inactive of [{ ...c, feats: [] }, { ...c, level: 7 }, { ...c, activeMutagen: undefined }, { ...c, equipment: [] }])
+    expect(render(inactive)).not.toContain('Mutant Physique note')
+})
+
 it('shows Uncanny Dash speeds in a source note instead of a temporary active toggle', () => {
   const c: Character = { ...base, level: 13, systems: ['sf2e'], feats: [
     { name: 'Gg-os Frame', type: 'Ancestry Feat', level: 1 },
