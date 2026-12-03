@@ -41,7 +41,7 @@ it('adds Alchemist, research field, and Alchemical Crafting choices to known for
     { name: 'Bestial Mutagen', source: 'Alchemical Crafting' },
   ]))
   const markup = renderToStaticMarkup(<FormulasSection c={character} entries={catalog} save={() => {}} />)
-  expect(markup).toContain('<span>3/10</span>')
+  expect(markup).toContain('<span>3/10 Known, 0/2 Prepared</span>')
   expect(markup).toContain('<strong>Formulae</strong>')
   expect(markup).toContain('<b>Bombs')
   expect(markup).not.toContain('Research field formula')
@@ -170,8 +170,8 @@ it('evaluates each proficiency level once per formula summary or editor render',
   const ranks = vi.spyOn(builder, 'ranksAt')
   try {
     const summary = renderToStaticMarkup(<FormulasSummary c={character} entries={entries} />)
-    expect(summary).toContain('<span>2/10</span>')
-    expect(ranks.mock.calls.map(([character]) => character.level)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+    expect(summary).toContain('<span>2/10 Known, 0/6 Prepared</span>')
+    expect(ranks.mock.calls.map(([character]) => character.level)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 8])
     ranks.mockClear()
     const editor = renderToStaticMarkup(<FormulasContent c={character} entries={entries} save={() => {}} />)
     expect(editor).toMatch(/snare formula \d/)

@@ -37,6 +37,17 @@ export function FormulaSearch({ c, items, knownKeys, allowRestricted, save }: {
   </>
 }
 
+function poolLimits(c: Character, entries: ContentEntry[], grenades?: number) {
+  const snared = c.feats.some(feat => feat.name === 'Snarecrafter Dedication' && featTakenLevel(feat) <= c.level)
+  const crafting = snared ? ranksAt(c, entries) : {}
+  const craftRank = Math.max(crafting.Crafting ?? 0, c.className === 'Ranger' ? crafting.Survival ?? 0 : 0)
+  const plentiful = c.feats.some(feat => feat.name === 'Plentiful Snares' && featTakenLevel(feat) <= c.level)
+  return {
+    alchemist: c.className === 'Alchemist' && c.systems.includes('pf2e') ? Math.max(0, c.level + abilityMod(c.abilities.int)) : undefined,
+    snare: snared ? (craftRank >= 4 ? 8 : craftRank >= 3 ? 6 : 4) * (plentiful ? 2 : 1) : undefined,
+    grenade: grenades,
+  }
+}
 export function FormulasSummary({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
   const grants = formulaGrants(c, entries)
   const { sources, gadgets, snares: snareRanks, munitions, grenades, cauldron, investigatorAlchemy, alchemist, alchemistFields, alchemicalCrafting } = grants
@@ -55,7 +66,11 @@ export function FormulasSummary({ c, entries }: Pick<SectionProps, 'c' | 'entrie
     + (c.alchemistFieldFormulas ?? []).slice(0, alchemistFields.length * 2).filter(Boolean).length
     + (c.alchemicalCraftingFormulas ?? []).slice(0, alchemicalCrafting).filter(Boolean).length
     + snareRanks.reduce((sum, { rank }) => sum + (c.snareAdvancementFormulaChoices ?? []).slice((rank - 2) * 3, (rank - 1) * 3).filter(Boolean).length, 0)
-  return <summary className="character-section-summary"><strong>Formulae</strong><span>{slots > 0 ? `${filled}/${slots}` : known.length}</span></summary>
+  const limits = poolLimits(c, entries, grenades?.prepared)
+  const preparedLimit = (limits.alchemist ?? 0) + (limits.snare ?? 0) + (limits.grenade ?? 0)
+  const batchKeys = new Set(known.map(formula => key(formula.name)))
+  const prepared = Object.entries(c.dailyCrafting ?? {}).reduce((sum, [name, count]) => sum + (batchKeys.has(name) ? count : 0), 0)
+  return <summary className="character-section-summary"><strong>Formulae</strong><span>{slots > 0 ? `${filled}/${slots}` : known.length} Known{preparedLimit > 0 && `, ${prepared}/${preparedLimit} Prepared`}</span></summary>
 }
 
 export function FormulasSection(props: SectionProps) {
@@ -121,7 +136,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
         }}>
           <option value="">+</option>
           {current && !choices.some(item => item.name === current) && <option value={current} disabled>{current} (unavailable)</option>}
-          {choices.map(item => <option key={item.id} value={item.name}>{item.traits.some(trait => key(trait) === 'snare') ? `${item.name} (${String(item.level).padStart(2, '0')})` : item.name}</option>)}
+          {choices.map(item => <option key={item.id} value={item.name}>{item.traits.some(trait => ['snare', 'poison'].includes(key(trait))) ? `${item.name} (${String(item.level).padStart(2, '0')})` : item.name}</option>)}
         </SearchableSelect>
       </div>
     })
@@ -181,15 +196,12 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   gadgetChoiceValues.slice(0, gadgetChoiceLimit).forEach((value, index) => {
     if (value) choiceClears.set(key(gadgetBaseName(value)), () => removeGadgetChoice(index))
   })
-  const crafting = ranksAt(c, entries)
-  const craftRank = Math.max(crafting.Crafting ?? 0, c.className === 'Ranger' ? crafting.Survival ?? 0 : 0)
+  const limits = poolLimits(c, entries, grenades?.prepared)
   const pools: { id: string; limit: number; matches: (category: string, entry?: ContentEntry) => boolean }[] = []
-  if (c.className === 'Alchemist' && c.systems.includes('pf2e')) pools.push({ id: 'alchemist',
-    limit: Math.max(0, c.level + abilityMod(c.abilities.int)),
+  if (limits.alchemist !== undefined) pools.push({ id: 'alchemist', limit: limits.alchemist,
     matches: (category, entry) => category !== 'Snares' && category !== 'Special Snares' && category !== 'Grenades' && !!entry && isAlchemicalFormula(entry) })
-  if (c.feats.some(feat => feat.name === 'Snarecrafter Dedication' && featTakenLevel(feat) <= c.level)) pools.push({ id: 'snare',
-    limit: (craftRank >= 4 ? 8 : craftRank >= 3 ? 6 : 4) * (c.feats.some(feat => feat.name === 'Plentiful Snares' && featTakenLevel(feat) <= c.level) ? 2 : 1), matches: category => category === 'Snares' || category === 'Special Snares' })
-  if (grenades) pools.push({ id: 'grenade', limit: grenades.prepared, matches: category => category === 'Grenades' })
+  if (limits.snare !== undefined) pools.push({ id: 'snare', limit: limits.snare, matches: category => category === 'Snares' || category === 'Special Snares' })
+  if (limits.grenade !== undefined) pools.push({ id: 'grenade', limit: limits.grenade, matches: category => category === 'Grenades' })
   const batches = c.dailyCrafting ?? {}
   const poolOf = (category: string, entry?: ContentEntry) => pools.find(pool => pool.matches(category, entry))
   const poolUsed = (pool: typeof pools[number]) => [...knownGroups].reduce((sum, [category, group]) => sum

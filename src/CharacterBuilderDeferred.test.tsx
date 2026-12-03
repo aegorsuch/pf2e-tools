@@ -442,7 +442,7 @@ it('keeps section summaries current without mounting closed section controls', (
     <CharacterBuilder character={character} catalog={[]} onClose={() => {}} />,
   )
   const markup = render(c)
-  expect(markup).toContain('<span>1</span>')
+  expect(markup).toContain('<span>1 Known</span>')
   expect(markup).toContain('Young Wolf (Fang)')
   expect(markup).toContain('<strong>Spells</strong><span>1/11 spells</span>')
   expect(markup).not.toContain('Search formulas')

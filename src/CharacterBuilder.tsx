@@ -786,20 +786,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const raiseShieldLabel = shieldRaiseLabel(shield)
   const groupQuantity = (group: EquipmentGroupName) => equipmentGroups[group].reduce((total, row) => total + Math.max(0, row.item.qty), 0)
   const weaponCount = ownedWeapons(c, entries).length + groupQuantity('Bombs')
-  const consumableGroupSummary = (group: 'Bombs' | 'Mutagens') => {
-    const counts = new Map<string, number>()
-    for (const { item, entry } of equipmentGroups[group]) {
-      if (item.qty <= 0) continue
-      const base = entry ? gradedItemBase(entry) : item.name
-      const name = group === 'Mutagens' ? base.replace(/\s+Mutagen$/i, '') : base
-      counts.set(name, (counts.get(name) ?? 0) + item.qty)
-    }
-    if (!counts.size) return itemCountLabel(0)
-    return [...counts].sort(([a], [b]) => a.localeCompare(b)).map(([name, count]) => {
-      const plural = group === 'Bombs' && count !== 1 && !name.endsWith('s') ? `${name}s` : name
-      return `${count} ${plural}`
-    }).join(', ')
-  }
+  const consumableGroupSummary = (group: 'Bombs' | 'Mutagens') => groupQuantity(group)
   const automaticQuantity = (group: EquipmentGroupName) => skillItems.filter(item => item.index < 0 && visibleEquipmentGroup(item.group) === group).length
   const eye = historianEyeSlash(c, entries)
   const emblem = selectedShoantiEmblem(c)
@@ -1265,13 +1252,13 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       </DeferredDetails>}
       {featSection('general')}
       {c.systems.includes('pf2e') && <DeferredDetails>
-        <summary className="character-section-summary"><strong>Grafts</strong><span>{itemCountLabel(groupQuantity('Grafts'))}</span></summary>
+        <summary className="character-section-summary"><strong>Grafts</strong><span>{groupQuantity('Grafts')}</span></summary>
         <div className="character-section-content">
           <EquipmentGroup {...section} group="Grafts" rows={equipmentGroups.Grafts} hideHeading />
         </div>
       </DeferredDetails>}
       <DeferredDetails>
-        <summary className="character-section-summary"><strong>Grenades</strong><span>{itemCountLabel(grenadeCount)}</span></summary>
+        <summary className="character-section-summary"><strong>Grenades</strong><span>{grenadeCount}</span></summary>
         <div className="character-section-content">
           <GrenadeSpecialist {...section} />
           <EquipmentGroup {...section} group="Grenades" rows={equipmentGroups.Grenades} hideHeading />
@@ -1323,7 +1310,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       </DeferredDetails>
       <DeferredDetails>
         <summary className="character-section-summary"><strong>Tattoos</strong>
-          <span>{itemCountLabel(tattooCount)}{(() => {
+          <span>{tattooCount}{(() => {
             const tattoos = tattooInvestmentDetails(c, entries)
             return tattoos.capacity > 0 ? <>, <span>{tattoos.used}/{tattoos.capacity} Free</span></> : null
           })()}</span>
@@ -1333,7 +1320,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         </div>
       </DeferredDetails>
       <DeferredDetails>
-        <summary className="character-section-summary"><strong>Toolkits</strong><span>{itemCountLabel(toolkitCount)}</span></summary>
+        <summary className="character-section-summary"><strong>Toolkits</strong><span>{toolkitCount}</span></summary>
         <div className="character-section-content">
           <EquipmentGroup {...section} group="Toolkits" rows={equipmentGroups.Toolkits} skillItems={skillItems} hideHeading />
         </div>
