@@ -333,6 +333,19 @@ it.each(['Scout', 'Nomad'])('uses Scout-style terrain variants for %s and keeps 
   expect(backgroundLoreSlots(c, entries).map(slot => slot.value)).toEqual(['Forest Lore'])
 })
 
+it('offers Nomad Desert and Volcanic variants and grants their selected Lore', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const nomad = mapAonHits(hits.filter(hit => hit._source?.name === 'Nomad'
+    && hit._source?.category === 'background'), 'pf2e')[0]
+  expect(backgroundVariants([nomad]).map(option => option.value)).toEqual([
+    'Nomad (Desert)', 'Nomad (Swamp)', 'Nomad (Volcanic)',
+  ])
+  expect(backgroundLoreChoiceOptions(nomad)).toContain('Volcanic Lore')
+  const c = { ...base, background: 'Nomad', backgroundLores: { Nomad: ['Volcanic Lore'] } }
+  expect(backgroundSkills(nomad, c)).toEqual(['Survival', 'Volcanic Lore'])
+  expect(backgroundLoreSlots(c, [nomad]).map(slot => slot.value)).toEqual(['Volcanic Lore'])
+})
+
 it('offers relevant Lore options for open background choices', () => {
   const grifter = compile('Grifter', "You're trained in a Lore skill related to a profession.",
     ['Deception', 'Lore related to a profession'])[0]

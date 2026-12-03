@@ -3206,6 +3206,12 @@ describe('ancestryLabel', () => {
       expect(classLabel({ ...base, className })).toBe(className)
     })
 
+    it('uses selected animal in Barbarian instinct label', () => {
+      expect(classLabel({ ...base, className: 'Barbarian', subclass: 'Animal', barbarianAnimal: 'Bird' }))
+        .toBe('Bird Instinct Barbarian')
+      expect(classLabel({ ...base, className: 'Barbarian', subclass: 'Animal' })).toBe('Animal Instinct Barbarian')
+    })
+
     it('does not repeat class names in selected subclasses', () => {
       expect(classLabel({ ...base, className: 'Cleric', subclass: 'Cloistered Cleric' })).toBe('Cloistered Cleric')
     })

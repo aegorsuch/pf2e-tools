@@ -5761,7 +5761,12 @@ export function classLabel(c: Character, entries: ContentEntry[] = []) {
   if (!subclass) return c.className
   if (c.className === 'Champion') return `Champion of ${subclass}`
   if (c.className === 'Druid') return `Druid of the ${subclass === 'Wild' ? 'Untamed' : subclass} Order`
-  if (c.className === 'Barbarian') return `${subclass.replace(/ Instinct$/, '')} Instinct Barbarian`
+  if (c.className === 'Barbarian') {
+    const instinct = subclass.replace(/ Instinct$/, '')
+    const animal = instinct === 'Animal' && c.barbarianAnimal && ANIMAL_INSTINCTS[c.barbarianAnimal]
+      ? c.barbarianAnimal : instinct
+    return `${animal} Instinct Barbarian`
+  }
   if (c.className === 'Ranger') return `${subclass.replace(/ Edge$/, '')} Edge Ranger`
   if (c.className === 'Rogue') return `${subclass.replace(/ Racket$/, '')} Racket Rogue`
   if (c.className === 'Bard') return `${subclass.replace(/ Muse$/, '')} Muse Bard`
@@ -5802,6 +5807,8 @@ export const backgroundHasTerrainLore = (bg?: ContentEntry) =>
 
 export type BackgroundVariant = { value: string; background: ContentEntry; terrain?: string; lore?: string; custom?: boolean }
 
+const NOMAD_VOLCANIC_LORE = 'Volcanic Lore'
+
 export function backgroundVariants(options: ContentEntry[], deityLores: string[] = [], deities: ContentEntry[] = []) {
   return options.filter(background => !background.data.background_choice_required)
     .flatMap<BackgroundVariant>(background => {
@@ -5811,8 +5818,12 @@ export function backgroundVariants(options: ContentEntry[], deityLores: string[]
         ...(deityRelated ? deityLores.filter(lore => /^.+ Lore$/i.test(lore)) : []),
         ...(background.name === 'Cultist' ? catalogDeityLores(deities, background.systems) : []),
       ].map(lore => [lore.toLowerCase(), lore])).values()]
+      const nomad = background.name === 'Nomad' && available.includes('Desert Lore')
+      if (nomad) available.push(NOMAD_VOLCANIC_LORE)
       return backgroundLoreCount(background) === 1 && available.length
-        ? available.map(lore => ({ value: `${background.name} (${lore})`, background, lore }))
+        ? available.map(lore => ({
+          value: `${background.name} (${nomad ? lore.replace(/ Lore$/i, '') : lore})`, background, lore,
+        }))
         : [{ value: background.name, background }]
     })
 }
@@ -6045,6 +6056,7 @@ export function backgroundLoreChoiceOptions(background: ContentEntry, deityLores
   let options: string[]
   if (/\bterrain\b|wilderness/i.test(field)) {
     options = [...FAVORED_TERRAINS, 'Cave', 'Cavern', 'Hills', 'Jungle', 'River'].map(name => `${name} Lore`)
+    if (background.name === 'Nomad') options.push(NOMAD_VOLCANIC_LORE)
     if (/settlement/i.test(field)) options.push('Absalom Lore', 'Katapesh Lore', 'Magnimar Lore')
   } else if (/\b(?:city|cities|settlement)\b/i.test(field)) {
     options = ['Absalom Lore', 'Katapesh Lore', 'Magnimar Lore']
