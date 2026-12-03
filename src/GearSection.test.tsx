@@ -1096,6 +1096,11 @@ it('lists non-removable granted augmentations without using implant slots', () =
   } finally { updateSettings({ autorecognitionLens: previous }) }
 })
 
+it('shows the house-rule Autorecognition Lens for Pathfinder characters', () => {
+  const c: Character = { ...character([]), systems: ['pf2e'] }
+  expect(renderToStaticMarkup(<Augmentations c={c} entries={[]} save={() => {}} />)).toContain('Autorecognition Lens')
+})
+
 it('scales the granted Test-Subject Datajack at its grade levels', () => {
   const previous = getSettings().testSubjectDatajackScaling
   try {

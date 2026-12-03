@@ -376,6 +376,18 @@ export const SUPERIOR_DATAJACK: ContentEntry = {
   effects: [], updatedAt: 1,
 }
 
+export const CYBERNETIC_GRADES: ContentEntry[] = [
+  { name: 'Claws', text: 'You gain a claw unarmed attack and its critical specialization effect on a critical hit.', grades: [['Advanced', 10], ['Superior', 15]] },
+  { name: 'Bone Blade', text: 'You gain a bone blade unarmed attack that you can extend or retract with a single Interact action.', grades: [['Advanced', 10], ['Superior', 15]] },
+  { name: 'Hook Claws', text: 'You gain a claw unarmed attack and a climb Speed.', grades: [['Advanced', 12], ['Superior', 17]] },
+].flatMap(({ name, text, grades }) => grades.map(([grade, level]) => ({
+  id: `homebrew:cybernetic-${name.toLowerCase().replace(/\s+/g, '-')}-${String(grade).toLowerCase()}`, systems: ['sf2e'], kind: 'item', source: 'homebrew',
+  name: `${name} (${grade})`, level: Number(level), traits: name === 'Hook Claws' ? ['Tech', 'Uncommon'] : ['Biotech'],
+  description: text,
+  data: { item_category: 'Augmentations', item_subcategory: name === 'Hook Claws' ? 'Cybernetics' : 'Biotech', sourceBook: 'Homebrew' },
+  effects: [], updatedAt: 1,
+} as ContentEntry)))
+
 export const GREATER_GENETIC_BACKUP: ContentEntry = {
   id: 'homebrew:greater-genetic-backup', systems: ['sf2e'], kind: 'item', source: 'homebrew',
   name: 'Genetic Backup (Greater)', level: 17, traits: ['Invested', 'Magical', 'Tech'],

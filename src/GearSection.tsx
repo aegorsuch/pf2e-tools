@@ -341,7 +341,13 @@ export function DermalPlatingToggle({ c, save, context }: Pick<SectionProps, 'c'
 export function Augmentations({ c, entries, save }: SectionProps) {
   const [apexOnly, setApexOnly] = useState(false)
   const [trait, setTrait] = useState('')
-  if (!c.systems.includes('sf2e')) return null
+  if (!c.systems.includes('sf2e')) {
+    if (!getSettings().autorecognitionLens) return null
+    return <section className="equipment-group" aria-label="Augmentations"><h4>Augmentations</h4>
+      <ul><li><EntryDescription name="Autorecognition Lens" entries={entries} grantSource="House rule"
+        entry={entries.find(entry => entry.kind === 'item' && entry.name === 'Autorecognition Lens' && entry.systems.includes('sf2e'))} /></li></ul>
+    </section>
+  }
   const installed = c.augmentations ?? []
   const augmentationSpells = installed.some(item => ['Presence Intensifier', 'Regenerative Rune Splice'].includes(item.name)
     || /^Cloaking Skin(?: \(|$)/i.test(item.name))

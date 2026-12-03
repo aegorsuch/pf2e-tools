@@ -17,9 +17,9 @@ import { fetchAonHits } from './aonQuery'
 import { mapAonHit, mapAonHits } from './aon'
 import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 import type { Character, ContentEntry, HardlightGrade, OwnedWeapon } from './types'
-import { parryBonus, usesWeaponUpgrades, ringCapacity, ringCount, twinnedDefenseActive, whirlwindStanceActive } from './builder'
+import { parryBonus, usesWeaponUpgrades, augmentationUpgradeSlots, ringCapacity, ringCount, twinnedDefenseActive, whirlwindStanceActive } from './builder'
 import { canBeGiantWeapon, giantWeaponClumsy, historianEyeSlash, investedItemCount, isGiantWeapon, tattooInvestmentDetails, tradecraftTattooBonus } from './builder'
-import { GRAPPLING_MODULE, PARRYING_RUNE, SHOVING_MODULE } from './supplemental'
+import { CYBERNETIC_GRADES, GRAPPLING_MODULE, PARRYING_RUNE, SHOVING_MODULE } from './supplemental'
 import { groupHomebrew } from './HomebrewList'
 import { EntryDescription } from './EntryDescription'
 import { crocodileBattleForm, insectBattleForm } from './battleForms'
@@ -438,6 +438,14 @@ it.each(['sf2e:augmentation:claws', 'sf2e:augmentation:bone-blade', 'sf2e:augmen
   'uses weapon upgrades, not runes, for %s', id => {
     expect(usesWeaponUpgrades(weaponEntry([], '', id))).toBe(true)
   })
+
+it('offers Advanced and Superior cybernetic grades with matching upgrade slots', () => {
+  const grades = CYBERNETIC_GRADES.map(entry => entry.name)
+  expect(grades).toEqual(expect.arrayContaining(['Claws (Advanced)', 'Bone Blade (Superior)', 'Hook Claws (Superior)']))
+  const c = (name: string): Character => ({ ...base, systems: ['sf2e'], augmentations: [{ id: 'a', entryId: 'a', name, slot: 'standard' }] })
+  const slots = (name: string) => augmentationUpgradeSlots(c(name), weaponEntry([], '', 'sf2e:augmentation:claws'))
+  expect([slots('Claws (Commercial)'), slots('Claws (Tactical)'), slots('Claws (Advanced)'), slots('Claws (Superior)')]).toEqual([1, 2, 3, 4])
+})
 
 it('gives two Bone Blades the Twin trait as separate attacks', () => {
   const blade = (id: string) => ({ id, entryId: id, name: 'Bone Blade', slot: 'standard' })
@@ -2968,7 +2976,7 @@ it('adds granted Augmented Body capacity to the normal limit without rewriting i
   expect(markup).toContain('Dermal Plating')
   expect(c.augmentations?.[0].slot).toBe('body:0')
   expect(JSON.stringify(c)).toBe(saved)
-  expect(renderToStaticMarkup(<Augmentations c={{ ...c, systems: ['pf2e'] }} entries={[]} save={() => {}} />)).toBe('')
+  expect(renderToStaticMarkup(<Augmentations c={{ ...c, systems: ['pf2e'] }} entries={[]} save={() => {}} />)).not.toContain('Augmentation capacity')
 })
 
 it('caps Augmented Body capacity at one while enabled and restores saved repeats when disabled', () => {
