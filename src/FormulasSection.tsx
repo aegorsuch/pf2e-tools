@@ -168,11 +168,11 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
     save({ gadgetFormulaChoices: [...active, ...gadgetChoiceValues.slice(gadgetChoiceLimit)],
       gadgetFormulaChoiceCount: Math.max(1, selected.length) })
   }
-  const CATEGORIES = ['Bombs', 'Grenades', 'Snares', 'Special Snares', 'Healing', 'Mutagens', 'Poisons', 'Other']
+  const CATEGORIES = ['Bombs', 'Grenades', 'Snares', 'Healing', 'Mutagens', 'Poisons', 'Other']
   const FIELD_CATEGORY: Record<string, string> = { Bomber: 'Bombs', Chirurgeon: 'Healing', Mutagenist: 'Mutagens', Toxicologist: 'Poisons' }
   const categoryOf = (formula: { name: string; source: string }, entry?: ContentEntry) => {
     const traits = new Set((entry?.traits ?? []).map(trait => key(trait)))
-    return traits.has('snare') ? (formula.source === 'Brastlewark Snare Engineering' || (entry && featRarity(entry)) ? 'Special Snares' : 'Snares') : traits.has('grenade') ? 'Grenades' : traits.has('bomb') ? 'Bombs' : (traits.has('mutagen') || /mutagen/i.test(formula.name)) ? 'Mutagens'
+    return traits.has('snare') ? 'Snares' : traits.has('grenade') ? 'Grenades' : traits.has('bomb') ? 'Bombs' : (traits.has('mutagen') || /mutagen/i.test(formula.name)) ? 'Mutagens'
       : (traits.has('poison') || /venom|poison/i.test(formula.name)) ? 'Poisons' : traits.has('healing') ? 'Healing' : FIELD_CATEGORY[formula.source] ?? 'Other'
   }
   const knownGroups = new Map<string, { formula: typeof known[number]; entry?: ContentEntry }[]>()
@@ -199,8 +199,8 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   const limits = poolLimits(c, entries, grenades?.prepared)
   const pools: { id: string; limit: number; matches: (category: string, entry?: ContentEntry) => boolean }[] = []
   if (limits.alchemist !== undefined) pools.push({ id: 'alchemist', limit: limits.alchemist,
-    matches: (category, entry) => category !== 'Snares' && category !== 'Special Snares' && category !== 'Grenades' && !!entry && isAlchemicalFormula(entry) })
-  if (limits.snare !== undefined) pools.push({ id: 'snare', limit: limits.snare, matches: category => category === 'Snares' || category === 'Special Snares' })
+    matches: (category, entry) => category !== 'Snares' && category !== 'Grenades' && !!entry && isAlchemicalFormula(entry) })
+  if (limits.snare !== undefined) pools.push({ id: 'snare', limit: limits.snare, matches: category => category === 'Snares' })
   if (limits.grenade !== undefined) pools.push({ id: 'grenade', limit: limits.grenade, matches: category => category === 'Grenades' })
   const batches = c.dailyCrafting ?? {}
   const poolOf = (category: string, entry?: ContentEntry) => pools.find(pool => pool.matches(category, entry))
