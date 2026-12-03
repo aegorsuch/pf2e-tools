@@ -2125,7 +2125,7 @@ it('gives Bird Teeth finesse when the character has Orc Tusks', () => {
   expect(weaponAttack(c, [], teeth).traits).toContain('Finesse')
   const without = { ...c, feats: [] }
   expect(weaponAttack(without, [], teeth).traits).not.toContain('Finesse')
-  const jaws: Character = { ...without, activeSpells: ['Animal Feature'], animalFeature: 'Jaws', level: 9,
+  const jaws: Character = { ...without, raging: false, activeSpells: ['Animal Feature'], animalFeature: 'Jaws', level: 9,
     feats: [feat('Advanced Warden', 4, 'Animal Feature')] }
   const previous = getSettings()
   onTestFinished(() => updateSettings(previous))
@@ -2135,6 +2135,10 @@ it('gives Bird Teeth finesse when the character has Orc Tusks', () => {
   expect(weaponAttack(jaws, [], jawsWeapon!).traits).not.toContain('Finesse')
   const orcJaws = { ...jaws, feats: [...jaws.feats, feat('Tusks', 1)] }
   expect(weaponAttack(orcJaws, [], ownedWeapons(orcJaws, []).find(weapon => weapon.name.startsWith('Jaws'))!).traits).toContain('Finesse')
+  const raging = { ...orcJaws, raging: true } as Character
+  const names = ownedWeapons(raging, []).map(weapon => weapon.id)
+  expect(names).toContain('bestial:Bird:Beak')
+  expect(names).not.toContain('supplemental:animal-feature-jaws')
 })
 
 it('provides spider web and venomous bestial attacks', () => {

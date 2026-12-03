@@ -9435,6 +9435,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
   for (const entry of selectedAttacks) {
     const feature = entry === ANIMAL_FEATURE_CLAWS ? 'Claws' : 'Jaws'
     const existing = available.some(weapon => weapon.id !== entry.id && animalFeatureWeapon(entries, weapon) === feature)
+      || feature === 'Jaws' && available.some(weapon => weapon.id === 'bestial:Bird:Beak')
     if (existing) {
       const index = available.findIndex(weapon => weapon.id === entry.id)
       if (index >= 0) available.splice(index, 1)
