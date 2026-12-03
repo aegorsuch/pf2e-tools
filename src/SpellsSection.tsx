@@ -1840,7 +1840,7 @@ export function SpellsSummary({ c, entries, data }: Pick<SectionProps, 'c' | 'en
 
 function openCantripFeat(c: Character, entries: ContentEntry[], feat: Character['feats'][number]) {
   return feat.name === 'Ancestral Cantrip' && !fixedAncestralCantrip(c, entries, feat.sourceId)
-    || feat.name === 'Otherworldly Magic' && c.systems.includes('pf2e')
+    || ['Otherworldly Magic', 'Otherworldly Acumen'].includes(feat.name) && c.systems.includes('pf2e')
 }
 
 type SpellData = ReturnType<typeof spellSummaryData>
@@ -2533,12 +2533,12 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     const featOptions = featSpellOptions(c, entries, feat) ?? []
     const options = availableInnateOptions(featOptions, current)
     const grant = innate.find(item => item.source === feat.name && item.entry.name === current)
-    const tradition = grant?.rule.tradition ?? (feat.name === 'Wayfinder Resonance Tinkerer' || feat.name === 'Ancestral Cantrip' ? 'Innate'
+    const tradition = grant?.rule.tradition ?? (feat.name === 'Wayfinder Resonance Tinkerer' || feat.name === 'Ancestral Cantrip' || feat.name === 'Otherworldly Acumen' ? 'Innate'
       : feat.name === 'Otherworldly Magic' ? 'Arcane'
       : ['Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos'].includes(feat.name) ? 'Arcane' : feat.name !== 'First World Magic' ? 'Occult'
       : c.heritage?.toLowerCase() === 'wellspring gnome' ? gnomeHeritageTradition(c) ?? 'Innate' : 'Primal')
     choiceSlots.push({ key: `${feat.name}:${index}`, label: `${feat.name} ${['Wayfinder Resonance Tinkerer', 'Ancestral Cantrip', 'Otherworldly Magic'].includes(feat.name) ? 'cantrip' : 'spell'}`, tradition,
-      rank: grant?.rank ?? (feat.name === 'Ornate Tattoo' ? 1 : feat.name === 'Virtue-Forged Tattoos' ? 3
+      rank: grant?.rank ?? (feat.name === 'Ornate Tattoo' ? 1 : feat.name === 'Otherworldly Acumen' ? 2 : feat.name === 'Virtue-Forged Tattoos' ? 3
         : !getSettings().innateAutoHeighten && ['Psychic Master', 'Psychic Mastery'].includes(feat.name) ? 2
         : !getSettings().innateAutoHeighten && feat.name === 'Psychic Paragon' ? 6 : Math.ceil(c.level / 2)),
       current, options, grant, entry: grant?.entry,

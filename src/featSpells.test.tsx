@@ -3432,3 +3432,9 @@ it('does not offer a Qi spell already chosen on another Qi feat', () => {
   expect(featSpellOptions(c, spells, second)?.map(spell => spell.name)).toEqual(['Shrink the Span'])
   expect(featSpellOptions(c, spells, first)?.map(spell => spell.name)).toEqual(['Qi Blast', 'Shrink the Span'])
 })
+
+it('adds a blank innate slot for unselected Otherworldly Acumen', () => {
+  const acumen = feat('Otherworldly Acumen', 'Choose one 2nd-rank spell.')
+  const c = { ...base, feats: [taken(acumen.name)] }
+  expect(renderToStaticMarkup(<SpellsSection c={c} entries={[acumen]} save={() => {}} />)).toContain('Otherworldly Acumen spell')
+})
