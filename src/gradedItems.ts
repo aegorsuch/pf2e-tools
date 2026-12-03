@@ -9,6 +9,10 @@ const ALWAYS_GRADED_TRAITS = ['staff', 'spellheart', 'tattoo']
 const familyCache = new WeakMap<ContentEntry[], { byId: Map<string, ContentEntry[]>; byName: Map<string, ContentEntry[]> }>()
 const isBomb = (entry: ContentEntry) => entry.systems.includes('pf2e')
   && entry.traits.some(trait => trait.toLowerCase() === 'bomb')
+const isMutagen = (entry: ContentEntry) => entry.systems.includes('pf2e')
+  && entry.traits.some(trait => trait.toLowerCase() === 'mutagen')
+// Bombs and mutagens are consumables that still follow character level.
+const levelGraded = (entry: ContentEntry) => isBomb(entry) || isMutagen(entry)
 const hasGrade = (entry: ContentEntry) => GRADED_NAME.test(entry.name) || isBomb(entry) && PREFIX_GRADED_BOMB.test(entry.name)
 
 // Non-consumable items sold in grades (Everair Mask (Lesser), Speed Suspension (Tactical)...) form one family that follows character level.
@@ -19,9 +23,9 @@ function families(entries: ContentEntry[]) {
   for (const entry of entries) {
     if (entry.kind !== 'item' || entry.deleted || entry.source !== 'official'
       && !(entry.id === 'homebrew:superior-datajack' && entry.name === 'Datajack (Superior)')
-      || !GRADED_CATEGORIES.has(String(entry.data.item_category ?? '').toLowerCase()) && !isBomb(entry)
+      || !GRADED_CATEGORIES.has(String(entry.data.item_category ?? '').toLowerCase()) && !levelGraded(entry)
       || entry.traits.some(trait => trait.toLowerCase() === 'consumable')
-        && !isBomb(entry) && !entry.traits.some(trait => ALWAYS_GRADED_TRAITS.includes(trait.toLowerCase()))) continue
+        && !levelGraded(entry) && !entry.traits.some(trait => ALWAYS_GRADED_TRAITS.includes(trait.toLowerCase()))) continue
     const base = gradedItemBase(entry)
     const key = `${[...entry.systems].sort().join(',')}|${String(entry.data.item_category)}|${base}`
     groups.set(key, [...(groups.get(key) ?? []), entry])
@@ -58,7 +62,7 @@ export function isLowestGrade(entries: ContentEntry[], entry: ContentEntry) {
 function upgraded(group: ContentEntry[] | undefined, entry: ContentEntry | undefined, level: number) {
   if (!group || !entry) return entry
   const best = group.filter(candidate => candidate.level <= level).at(-1)
-  return best && (best.level > entry.level || best.level === entry.level && isBomb(entry)
+  return best && (best.level > entry.level || best.level === entry.level && levelGraded(entry)
     && !hasGrade(entry) && hasGrade(best)) ? best : entry
 }
 

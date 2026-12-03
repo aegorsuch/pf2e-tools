@@ -90,4 +90,15 @@ describe('staves, spellhearts and tattoos', () => {
     expect(withUpgradedGradedGear({ ...c, level: 4 }, entries).equipment[2].name).toBe('Moderate Nail Bomb')
     expect(c.equipment[0].name).toBe(fire.name)
   })
+  it('groups and scales mutagen grades by level', () => {
+    const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+    const entries = mapAonHits(hits.filter(hit => /^Bestial Mutagen(?: \((?:Lesser|Moderate|Greater|Major)\))?$/
+      .test(String(hit._source?.name))), 'pf2e')
+    const lowest = entries.filter(entry => isLowestGrade(entries, entry))
+    expect(lowest).toHaveLength(1)
+    const c = { level: 1, systems: ['pf2e'], equipment: [{ name: lowest[0].name, qty: 1 }] } as unknown as Character
+    for (const [level, grade] of [[1, 'Lesser'], [3, 'Moderate'], [11, 'Greater'], [17, 'Major']] as const) {
+      expect(withUpgradedGradedGear({ ...c, level }, entries).equipment[0].name).toBe(`Bestial Mutagen (${grade})`)
+    }
+  })
 })

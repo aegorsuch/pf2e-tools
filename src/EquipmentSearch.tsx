@@ -111,11 +111,11 @@ export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkil
     </div>
     <ul className="gear-results">
       {matches.slice(0, limit).map(g => <li key={g.id}>
-        <EntryDescription name={g.traits.some(trait => /^bomb$/i.test(trait)) ? gradedItemBase(g) : g.name} entry={g} className="equipment-name" deferDetails /> <ActionIcon entry={g} /> ({g.kind}{g.level ? ` ${g.level}` : ''})
+        <EntryDescription name={g.traits.some(trait => /^(?:bomb|mutagen)$/i.test(trait)) && isLowestGrade(entries, g) ? gradedItemBase(g) : g.name} entry={g} className="equipment-name" deferDetails /> <ActionIcon entry={g} /> ({g.kind}{g.level ? ` ${g.level}` : ''})
         {selectedSkill && equipmentSkillBonuses(g, selectedSkill).length > 0
           && <> {'('}{(isKillersBelt(g.name) && selectedSkill === 'Intimidation' ? [killersBeltGrade(c.level)]
             : equipmentSkillBonuses(g, selectedSkill)).map(value => `+${value}`).join('/')}{')'}</>}{' '}
-        <button aria-label={`Add ${equipmentDisplayName(g.traits.some(trait => /^bomb$/i.test(trait)) ? gradedItemBase(g) : g.name)}`} disabled={equipmentGroupName(g) === 'Rings' && ringsFull
+        <button aria-label={`Add ${equipmentDisplayName(g.traits.some(trait => /^(?:bomb|mutagen)$/i.test(trait)) && isLowestGrade(entries, g) ? gradedItemBase(g) : g.name)}`} disabled={equipmentGroupName(g) === 'Rings' && ringsFull
           || g.name === 'Storied Skin' && (c.equipment.some(item => item.name === g.name && item.qty > 0)
             || c.systems.includes('pf2e') && activeFeatsNamed(c, 'Tattooed Historian Dedication').length > 0)}
           title={equipmentGroupName(g) === 'Rings' && ringsFull ? 'Ring capacity reached' : undefined} onClick={() => {
