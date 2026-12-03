@@ -188,7 +188,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
     limit: Math.max(0, c.level + abilityMod(c.abilities.int)),
     matches: (category, entry) => category !== 'Snares' && category !== 'Special Snares' && category !== 'Grenades' && !!entry && isAlchemicalFormula(entry) })
   if (c.feats.some(feat => feat.name === 'Snarecrafter Dedication' && featTakenLevel(feat) <= c.level)) pools.push({ id: 'snare',
-    limit: craftRank >= 4 ? 8 : craftRank >= 3 ? 6 : 4, matches: category => category === 'Snares' || category === 'Special Snares' })
+    limit: (craftRank >= 4 ? 8 : craftRank >= 3 ? 6 : 4) * (c.feats.some(feat => feat.name === 'Plentiful Snares' && featTakenLevel(feat) <= c.level) ? 2 : 1), matches: category => category === 'Snares' || category === 'Special Snares' })
   if (grenades) pools.push({ id: 'grenade', limit: grenades.prepared, matches: category => category === 'Grenades' })
   const batches = c.dailyCrafting ?? {}
   const poolOf = (category: string, entry?: ContentEntry) => pools.find(pool => pool.matches(category, entry))
