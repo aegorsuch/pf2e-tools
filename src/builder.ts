@@ -10987,7 +10987,7 @@ export function automaticWeaponUpgrades(c: Character, entries: ContentEntry[], w
     : name === 'Plasma Caster' || slarpPlasmaCaster ? ["Smuggler's Grip", 'Flaming Module', 'Shock Module', 'Glarecaster']
     : name === 'Rotolaser' ? ['Flaming Module']
     : name === 'Pulse Gauntlet' ? ['Loudener']
-    : /^Tail\s*Blade$/i.test(name) ? [c.className === 'Soldier' ? 'Suppression Matrix' : 'Fear Projector'] : []
+    : /^Tail\s*Blade$/i.test(name) ? [c.className === 'Soldier' ? 'Suppression Matrix' : 'Wounding Module'] : []
   const automatic = automaticUpgradeEntries(c, entries, upgrades)
   const trimmed = name === 'Plasma Caster' || slarpPlasmaCaster || name === 'Plasma Guide' || name === 'Liminal Plasma Guide' || turret || name === 'Phase Cutlass' || !!entry.data.raptorial_edge
   if (!trimmed) return automatic
@@ -11073,9 +11073,9 @@ export function installedWeaponUpgrades(c: Character, entries: ContentEntry[], w
       ? entries.filter(candidate => candidate.kind === 'item' && !candidate.deleted && candidate.systems.includes('sf2e')
         && candidate.data.item_subcategory === 'Weapon Upgrades' && candidate.name.replace(/\s*\([^)]*\)$/, '') === module && candidate.level <= c.level)
         .sort((a, b) => b.level - a.level).slice(0, 1) : []
-    const inherited = installedHardlightUpgrades(c, entries).filter(upgrade =>
+    const inherited = isRanged(entry) ? [] : installedHardlightUpgrades(c, entries).filter(upgrade =>
       /^(?:Grappling Module|Protection Grid|Shoving Module)$/.test(upgrade.name.replace(/\s*\([^)]*\)$/, '')))
-    return mergeWeaponUpgrades(saved, [...laser, ...converted, ...inherited])
+    return mergeWeaponUpgrades(saved, [...laser, ...(isRanged(entry) ? [] : converted), ...inherited])
   }
   if (unarmed) return animalStrengthSource(c, entries, weapon) ? [] : installedHardlightUpgrades(c, entries)
   const inherited = isHardlightUpgradeInheritanceWeapon(entry)

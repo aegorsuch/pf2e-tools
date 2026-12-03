@@ -59,9 +59,15 @@ export const GRAPPLING_MODULE: ContentEntry = {
 }
 
 export const BLEED_MODULE: ContentEntry = {
-  ...GRAPPLING_MODULE, id: 'homebrew:bleed-module', name: 'Bleed Module', level: 7, traits: ['Magical', 'Tech'],
+  ...GRAPPLING_MODULE, id: 'homebrew:bleed-module', name: 'Wounding Module (Commercial)', level: 7, traits: ['Magical', 'Tech'],
   description: 'This weapon upgrade functions as a wounding rune. A creature you hit with the weapon takes 1d6 persistent bleed damage.',
   data: { ...GRAPPLING_MODULE.data, price: 4500 },
+}
+
+export const WOUNDING_MODULE_TACTICAL: ContentEntry = {
+  ...BLEED_MODULE, id: 'homebrew:wounding-module-tactical', name: 'Wounding Module (Tactical)', level: 15,
+  description: 'This weapon upgrade functions as a greater wounding rune. A creature you hit with the weapon takes 2d6 persistent bleed damage.',
+  data: { ...BLEED_MODULE.data, price: 30000 },
 }
 
 export const SHOVING_MODULE: ContentEntry = {

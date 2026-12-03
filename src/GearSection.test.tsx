@@ -190,6 +190,7 @@ it('grants and scales requested Starfinder weapon upgrades without duplicating s
     ['Glarecaster (Commercial)', 5], ['Glarecaster (Tactical)', 12],
     ["Sniper's Scope (Commercial)", 3], ["Sniper's Scope (Tactical)", 10],
     ['Entropic Destabilizer (Commercial)', 8], ['Entropic Destabilizer (Tactical)', 15], ['Fear Projector (Commercial)', 5], ['Fear Projector (Tactical)', 12],
+    ['Wounding Module (Commercial)', 7], ['Wounding Module (Tactical)', 15],
   ].map(([name, level]) => ({ ...shifting, id: String(name), name: String(name), level: Number(level),
     systems: ['sf2e' as const], data: { item_subcategory: 'Weapon Upgrades' } }))
   const sfWeapon = (name: string): ContentEntry => ({ ...weapon, id: name, name, systems: ['sf2e'],
@@ -259,9 +260,10 @@ it('grants and scales requested Starfinder weapon upgrades without duplicating s
     expect(at('Pulse Gauntlet', 8)).toEqual(['Loudener (Commercial)'])
     expect(at('Pulse Gauntlet', 15)).toEqual(['Loudener (Tactical)'])
     expect(at('Tailblade', 4)).toEqual([])
-    expect(at('Tailblade', 5)).toEqual(['Fear Projector (Commercial)'])
-    expect(at('Tailblade', 11)).toEqual(['Fear Projector (Commercial)'])
-    expect(at('Tailblade', 12)).toEqual(['Fear Projector (Tactical)'])
+    expect(at('Tailblade', 6)).toEqual([])
+    expect(at('Tailblade', 7)).toEqual(['Wounding Module (Commercial)'])
+    expect(at('Tailblade', 14)).toEqual(['Wounding Module (Commercial)'])
+    expect(at('Tailblade', 15)).toEqual(['Wounding Module (Tactical)'])
     expect(at('Tailblade', 5, [], 'Soldier')).toEqual(['Suppression Matrix (Commercial)'])
     expect(at('Tailblade', 13, [], 'Soldier')).toEqual(['Suppression Matrix (Commercial)'])
     expect(at('Tailblade', 14, [], 'Soldier')).toEqual(['Suppression Matrix (Tactical)'])
@@ -4910,4 +4912,15 @@ it('combines Cloaking Skin and Cloaking Device invisibility into one pool', () =
     armors: [{ id: 'clandestine', name: suit.name, potency: 0, resilient: 0, runes: [], worn: true }] }
   const spells = itemSpells(c, [skin, suit, device])
   expect(spells.map(spell => [spell.name, spell.frequency])).toEqual([['Invisibility', '4 times per day']])
+})
+
+it('keeps weapon upgrade slots free when augmentation attacks inherit hardlight modules, except for ranged Laser eye', () => {
+  const mod = (id: string, name: string, level: number): ContentEntry => ({ ...GRAPPLING_MODULE, id, name, level })
+  const entries = [GRAPPLING_MODULE, SHOVING_MODULE, mod('flame', 'Flaming Module', 4), mod('sight', 'Sight', 1)]
+  const c: Character = { ...character([]), systems: ['sf2e'], level: 10, weapons: [], handwraps: { potency: 1, striking: 0, runes: ['Grappling', 'Shoving'] } as Character['handwraps'],
+    augmentations: [{ id: 'a', entryId: 'a', name: 'Bone Blade (Tactical)', slot: 'standard' }, { id: 'b', entryId: 'b', name: 'Laser eye (Tactical)', slot: 'standard' }] }
+  const html = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} />)
+  const [blade, eye] = html.split('Laser eye').length > 1 ? [html.slice(0, html.indexOf('Laser eye')), html.slice(html.indexOf('Laser eye'))] : [html, '']
+  expect(blade).toContain('Add weapon upgrade')
+  expect(eye).not.toContain('Grappling Module')
 })

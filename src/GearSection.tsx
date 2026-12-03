@@ -148,7 +148,6 @@ const damageRuneSummary = (weapon: OwnedWeapon, attack: ReturnType<typeof weapon
 export const upgradeDamageSummary = (attack: ReturnType<typeof weaponAttack>) => {
   const damage: Record<string, string> = {
     'Acid Module': '1d6 acid',
-    'Bleed Module': '1d6 persistent bleed',
     'Entropic Destabilizer': '1d4 void',
     'Flaming Module': '1d6 fire',
     'Frost Module': '1d6 cold',
@@ -159,7 +158,7 @@ export const upgradeDamageSummary = (attack: ReturnType<typeof weaponAttack>) =>
   }
   return attack.upgrades.flatMap(upgrade => {
     const base = upgrade.name.replace(/\s*\([^)]*\)$/, '')
-    const value = damage[base]
+    const value = base === 'Wounding Module' ? /\(Tactical\)$/.test(upgrade.name) ? '2d6 persistent bleed' : '1d6 persistent bleed' : damage[base]
     return value ? [{ source: upgrade.name, value, note: upgrade.description || 'Sync official content for upgrade rules.' }] : []
   })
 }
@@ -2402,7 +2401,10 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               {(w.runes.length > 0 || w.potency > 0 || w.striking > 0) && <small role="status">Saved runes are inactive on this weapon.</small>}
               <WeaponUpgrades entries={entries} weapon={a.entry} upgrades={w.upgrades ?? []}
                 effectiveUpgrades={a.upgrades}
-                limit={augmentationUpgradeSlots(c, a.entry) ?? (typeof a.entry.data.upgrade_slots === 'number' ? Math.max(0, a.entry.data.upgrade_slots - (a.entry.data.raptorial_edge ? 1 : 0)) : undefined)}
+                limit={augmentationUpgradeSlots(c, a.entry) !== undefined
+                  ? augmentationUpgradeSlots(c, a.entry)! + a.upgrades.filter(upgrade => !(w.upgrades ?? []).includes(upgrade.id)
+                    && /^(?:Grappling Module|Protection Grid|Shoving Module)$/.test(upgrade.name.replace(/\s*\([^)]*\)$/, ''))).length
+                  : (typeof a.entry.data.upgrade_slots === 'number' ? Math.max(0, a.entry.data.upgrade_slots - (a.entry.data.raptorial_edge ? 1 : 0)) : undefined)}
                 raptorialEdgeUpgrade={a.entry.data.raptorial_edge ? {
                   checked: raptorialEdgeImproved(c, w),
                   disabled: getSettings().automaticSfWeaponUpgrades && c.level >= 15,

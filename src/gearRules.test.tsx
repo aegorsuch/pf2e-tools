@@ -19,6 +19,7 @@ import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 import type { Character, ContentEntry, HardlightGrade, OwnedWeapon } from './types'
 import { installedWeaponUpgrades, parryBonus, usesWeaponUpgrades, augmentationUpgradeSlots, ringCapacity, ringCount, twinnedDefenseActive, whirlwindStanceActive } from './builder'
 import { canBeGiantWeapon, giantWeaponClumsy, historianEyeSlash, investedItemCount, isGiantWeapon, tattooInvestmentDetails, tradecraftTattooBonus } from './builder'
+import { upgradeGradedEntry } from './gradedItems'
 import { CYBERNETIC_GRADES, GRAPPLING_MODULE, PARRYING_RUNE, SHOVING_MODULE } from './supplemental'
 import { groupHomebrew } from './HomebrewList'
 import { EntryDescription } from './EntryDescription'
@@ -472,6 +473,15 @@ it('scales augmentation damage by grade and grants Flaming Module and handwrap-r
   expect(installedWeaponUpgrades(c, mods, blade).map(item => item.name)).toEqual(['Shoving Module'])
   const eye = ownedWeapons(c, mods).find(weapon => weapon.id === 'sf2e:augmentation:laser-eye')!
   expect(installedWeaponUpgrades(c, mods, eye).map(item => item.name)).toContain('Flaming Module (Commercial)')
+})
+
+it('auto-upgrades an installed Venom Spur through its grades with character level', () => {
+  const spur = { id: 'spur', systems: ['sf2e'], kind: 'item', source: 'official', name: 'Venom Spur', level: 2, traits: ['Biotech'],
+    description: '', data: { item_category: 'Augmentations', item_subcategory: 'Biotech' }, effects: [], updatedAt: 1 } as unknown as ContentEntry
+  const entries = [spur, ...CYBERNETIC_GRADES]
+  expect(upgradeGradedEntry(entries, spur, 5).name).toBe('Venom Spur')
+  expect(upgradeGradedEntry(entries, spur, 10).name).toBe('Venom Spur (Advanced)')
+  expect(upgradeGradedEntry(entries, spur, 16).name).toBe('Venom Spur (Superior)')
 })
 
 it('adds implant slots from higher Augmented archetype feats and grants Venom Spur a Radiation Module', () => {
@@ -2482,12 +2492,12 @@ it.each(['Crimson Claw', 'Pulse Gauntlet', 'Battleglove', 'Shock Pad'])(
   },
 )
 
-it('gives Tailblade Hardlight modules and a scaling Fear Projector without inheriting Hardlight traits', () => {
+it('gives Tailblade Hardlight modules and a scaling Wounding Module without inheriting Hardlight traits', () => {
   const tailbladeEntry = { ...content('weapon', 'Tailblade', { weapon_category: 'Advanced', weapon_type: 'Melee',
     damage: '1d6 slashing', upgrade_slots: 4, weapon_tracking: 0 }, 1, ['Tech']), systems: ['sf2e' as const] }
-  const commercialFear = { ...content('item', 'Fear Projector (Commercial)', { item_subcategory: 'Weapon Upgrades' }, 5),
+  const commercialFear = { ...content('item', 'Wounding Module (Commercial)', { item_subcategory: 'Weapon Upgrades' }, 7),
     id: 'fear-commercial', systems: ['sf2e' as const] }
-  const tacticalFear = { ...content('item', 'Fear Projector (Tactical)', { item_subcategory: 'Weapon Upgrades' }, 12),
+  const tacticalFear = { ...content('item', 'Wounding Module (Tactical)', { item_subcategory: 'Weapon Upgrades' }, 15),
     id: 'fear-tactical', systems: ['sf2e' as const] }
   const grid = { ...content('item', 'Protection Grid (Tactical)', { item_subcategory: 'Weapon Upgrades' }, 17),
     id: 'grid', systems: ['sf2e' as const] }
@@ -2498,13 +2508,13 @@ it('gives Tailblade Hardlight modules and a scaling Fear Projector without inher
   const entries = [tailbladeEntry, GRAPPLING_MODULE, SHOVING_MODULE, commercialFear, tacticalFear, grid]
   const attack = weaponAttack(c, entries, weapon)
   expect(attack.upgrades.map(upgrade => upgrade.name)).toEqual(expect.arrayContaining([
-    'Grappling Module', 'Shoving Module', 'Protection Grid (Tactical)', 'Fear Projector (Tactical)',
+    'Grappling Module', 'Shoving Module', 'Protection Grid (Tactical)', 'Wounding Module (Tactical)',
   ]))
   expect(attack.traits).toEqual(expect.arrayContaining(['Grapple', 'Shove']))
   expect(attack.traits).toContain('Parry')
   expect(attack.traits).not.toEqual(expect.arrayContaining(['Agile', 'Finesse', 'Versatile B']))
-  expect(weaponAttack({ ...c, level: 5 }, entries, weapon).upgrades.map(upgrade => upgrade.name))
-    .toContain('Fear Projector (Commercial)')
+  expect(weaponAttack({ ...c, level: 7 }, entries, weapon).upgrades.map(upgrade => upgrade.name))
+    .toContain('Wounding Module (Commercial)')
 })
 
 it('applies grapple and shove modules only to eligible upgraded attacks', () => {
