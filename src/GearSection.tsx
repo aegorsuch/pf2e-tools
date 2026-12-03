@@ -340,7 +340,7 @@ export function DermalPlatingToggle({ c, save, context }: Pick<SectionProps, 'c'
     {' '}Raise Dermal Plating (+1 AC) <ActionIcon actions="Single Action" /></label>
 }
 
-export function AugmentationCapacity({ c }: Pick<SectionProps, 'c'>) {
+export function AugmentationCapacity({ c, includeGranted = false }: Pick<SectionProps, 'c'> & { includeGranted?: boolean }) {
   if (!c.systems.includes('sf2e')) return null
   const limitSources = augmentationLimitSources(c)
   const limitNoteSources = limitSources.flatMap(item => {
@@ -358,7 +358,7 @@ export function AugmentationCapacity({ c }: Pick<SectionProps, 'c'>) {
     return result
   }, []).sort((a, b) => a.source.localeCompare(b.source))
   return <>
-    <small aria-label="Augmentation capacity">{augmentationLimitUsed(c)}/{augmentationLimit(c)}</small>
+    <small aria-label="Augmentation capacity">{augmentationLimitUsed(c) + (includeGranted ? grantedAugmentations(c).filter(item => item.name === 'Autorecognition Lens').length : 0)}/{augmentationLimit(c)}</small>
     {limitSources.length > 0 && <span onClick={event => event.stopPropagation()}>
       <SourceNote source="Augmentation slots" showSourceInNote={false}
         note={limitNoteSources.map(item => `+${item.value} ${item.source}`).join('; ')} />
@@ -2729,7 +2729,7 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
   const automaticShieldRune = championBlessings(c).includes('Blessed Shield')
   return (
     <div className="col gear-list">
-      {part !== 'shield' && <><Search c={c} save={save} entries={entries} kind="armor" label="Add Armor"
+      {part !== 'shield' && <><Search c={c} save={save} entries={entries} kind="armor" label={armors.length ? 'Change Armor' : 'Add Armor'}
         onPick={(e) => saveArmors([...armors, { id: newId(), name: e.name, potency: 0, resilient: 0, runes: [], worn: !armors.some((a) => a.worn) }])} />
       {[...armors].sort((x, y) => x.name.localeCompare(y.name)).map((a) => {
         const entry = armorEntry(c, entries, a.name, a.id)

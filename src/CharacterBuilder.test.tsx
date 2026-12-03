@@ -1037,7 +1037,7 @@ it('shows Cyborg traits and its integrated comm unit without the optional house 
     expect(markup).toMatch(/aria-label="Augmentations"[\s\S]*?Comm Unit[\s\S]*?<\/section>/)
     expect(markup.match(/>Comm Unit <small>\(Cyborg\)<\/small><\/button>/g)).toHaveLength(1)
     expect(markup).not.toContain('Cyborg; integrated, thought-operated')
-    expect(markup).toContain('aria-label="Augmentation capacity">0/8</small>')
+    expect(markup).toContain('aria-label="Augmentation capacity">1/8</small>')
     expect(renderToStaticMarkup(<CharacterBuilder character={{ ...c, heritage: undefined }} onClose={() => {}} />))
       .not.toContain('Cyborg; integrated, thought-operated')
   } finally { updateSettings({ cyborgTestSubject: previous }); content.entries = [] }
@@ -1057,13 +1057,13 @@ it('shows Cyborg benefits for Test-Subject Ysoki only when the house rule is ena
     expect(markup).toContain('>Tech trait</a>')
     expect(markup).toContain('Comm Unit')
     expect(markup).toMatch(/aria-label="Augmentations"[\s\S]*?Comm Unit[\s\S]*?<\/section>/)
-    expect(markup).toContain('aria-label="Augmentation capacity">0/8</small>')
+    expect(markup).toContain('aria-label="Augmentation capacity">1/8</small>')
     expect(markup).toContain('Test-Subject Ysoki (Cybernetic Augmentation)')
     updateSettings({ cyborgTestSubject: false })
     const disabled = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
     expect(disabled).not.toContain('>Cyborg trait</a>')
     expect(disabled).not.toContain('Comm Unit')
-    expect(disabled).toContain('aria-label="Augmentation capacity">0/4</small>')
+    expect(disabled).toContain('aria-label="Augmentation capacity">1/4</small>')
   } finally { updateSettings({ cyborgTestSubject: previous }); content.entries = [] }
 })
 
@@ -1720,8 +1720,8 @@ it('counts equipped inventory, granted augmentations, armor, and prepared grenad
     grenadePreparations: ['Grenade A', 'Grenade B', 'Beyond limit'],
     lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
-  expect(markup).toContain('<strong>Armor</strong><span>1 Item</span>')
-  expect(markup).toContain('<strong>Augmentations</strong><span>3 Items, ')
+  expect(markup).toContain('<strong>Armor</strong><span>Armor</span>')
+  expect(markup).toContain('<strong>Augmentations</strong><span><small aria-label="Augmentation capacity">2/')
   expect(markup).toContain('<strong>Grenades</strong><span>2</span>')
   expect(markup).toMatch(/<strong>Equipment<\/strong><span>2 Items, /)
   expect(markup).toContain('<strong>Toolkits</strong><span>0</span>')

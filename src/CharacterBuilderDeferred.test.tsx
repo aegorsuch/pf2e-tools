@@ -1218,7 +1218,7 @@ it('places augmentations in their own alphabetized section instead of equipment'
     expect(augmentations).toBe(ancestry + 2)
     expect(background).toBe(augmentations + 1)
     const summary = sections[augmentations].querySelector('summary')!
-    expect(summary.querySelector('[aria-label="Augmentation capacity"]')?.textContent).toBe('1/6')
+    expect(summary.querySelector('[aria-label="Augmentation capacity"]')?.textContent).toBe('2/6')
     const noteButton = summary.querySelector<HTMLButtonElement>('[aria-label="Augmentation slots note"]')!
     expect(noteButton).not.toBeNull()
     expect(summary.querySelector('[role="note"]')?.textContent).toBe('+2 Augmented Shell')
@@ -1236,7 +1236,7 @@ it('places augmentations in their own alphabetized section instead of equipment'
     expect(equipment.querySelector('[aria-label="Augmentations"]')).toBeNull()
     await act(async () => root.render(<CharacterBuilder character={{ ...c, feats: [], augmentations: [] }}
       catalog={[option]} onClose={() => {}} />))
-    expect(summary.querySelector('[aria-label="Augmentation capacity"]')?.textContent).toBe('0/4')
+    expect(summary.querySelector('[aria-label="Augmentation capacity"]')?.textContent).toBe('1/4')
     expect(summary.querySelector('[aria-label="Augmentation slots note"]')).toBeNull()
   } finally {
     await act(async () => root.unmount())

@@ -28,7 +28,7 @@ import { MinionsContent, MinionsSummary } from './MinionsSection'
 import { FormulasContent, FormulasSummary } from './FormulasSection'
 import { hasBuiltSnares, SnaresContent, SnaresSummary } from './SnaresSection'
 import { companionEmpathyBracelets, constructCompanionChange, faithfulSteedChange } from './companions'
-import { alchemistFields, automaticBackpack, automaticBackpackIndex, automaticSkillItems, equippedHands, historianEyeSlash, hasInvestedTrait, investedEquipmentQuantity, investedItemCount, isQuantumMultitoolAppendage, ownedArmors, ownedShields, tattooInvestmentDetails, totalHandCapacity } from './builder'
+import { armorDisplayName, armorEntry, investedArmor, wornArmor, alchemistFields, automaticBackpack, automaticBackpackIndex, automaticSkillItems, equippedHands, historianEyeSlash, hasInvestedTrait, investedEquipmentQuantity, investedItemCount, isQuantumMultitoolAppendage, ownedArmors, ownedShields, tattooInvestmentDetails, totalHandCapacity } from './builder'
 import { ethnicityLabel, ethnicityOptions } from './featAccess'
 import { db } from './db'
 import { TotalBreakdown } from './TotalBreakdown'
@@ -325,6 +325,11 @@ function ancestryFeatureRows(entry: ContentEntry | undefined, c: Character, entr
 
 type EquipmentRow = { item: Character['equipment'][number]; index: number; entry?: ContentEntry }
 const itemCountLabel = (count: number) => `${count} ${count === 1 ? 'Item' : 'Items'}`
+function armorHeaderLabel(c: Character, entries: ContentEntry[]) {
+  const worn = wornArmor(c, entries)
+  if (!worn) return itemCountLabel(ownedArmors(c, entries).length)
+  return `${armorDisplayName(worn, armorEntry(c, entries, worn.name, worn.id))}${investedArmor(c, entries, worn) ? ' (Invested)' : ''}`
+}
 const visibleEquipmentGroup = (group: EquipmentGroupName): EquipmentGroupName =>
   ['Rings', 'Scrolls', 'Tattoos', 'Toolkits', 'Grafts', 'Grenades', 'Bombs', 'Mutagens'].includes(group) ? group : 'Other equipment'
 
@@ -914,7 +919,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       </DeferredDetails>
 
       <DeferredDetails>
-        <summary className="character-section-summary"><strong>Armor</strong><span>{itemCountLabel(ownedArmors(c, entries).length)}</span></summary>
+        <summary className="character-section-summary"><strong>Armor</strong><span>{armorHeaderLabel(c, entries)}</span></summary>
         <DeferredContent>{() => <div className="character-section-content">
           <ArmorProficiency c={c} entries={entries} />
           <ArmorList {...section} part="armor" />
@@ -923,7 +928,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
 
       {(c.systems.includes('sf2e') || settings.autorecognitionLens) && <DeferredDetails>
         <summary className="character-section-summary"><strong>Augmentations</strong>
-          <span>{itemCountLabel(augmentationCount(c))}{c.systems.includes('sf2e') && <>, <AugmentationCapacity c={c} /></>}</span></summary>
+          <span>{c.systems.includes('sf2e') ? <AugmentationCapacity c={c} includeGranted /> : augmentationCount(c)}</span></summary>
         <div className="character-section-content">
           <Augmentations {...section} hideHeading />
         </div>

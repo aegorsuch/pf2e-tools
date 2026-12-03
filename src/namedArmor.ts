@@ -58,6 +58,11 @@ export const isHighhelmPlate = (name?: string) =>
   !!name && ['Highhelm Stronghold Bastion Plate', 'Highhelm Stronghold Full Plate',
     'Highhelm Stronghold Breastplate', 'Highhelm Stronghold Plate'].includes(name)
 export const isScalingClothing = (name?: string) => !!name && Object.values(SCALING_CLOTHING).includes(name)
+export const isBoneAccoutrements = (name?: string) => name === 'Accoutrements of Bone'
+export const boneAccoutrementsRunes = (level: number) => [
+  ...automaticArmigerRunes(level).filter(rune => /^(Moonweave|Sunweave)/.test(rune)),
+  ...(level >= 6 ? [level >= 18 ? 'Dread (Greater)' : level >= 12 ? 'Dread (Moderate)' : 'Dread (Lesser)'] : []),
+]
 export const isLibraryRobes = (name?: string) => name === 'Library Robes' || name === 'Library Scroll Robes'
 export const libraryRobesRank = (level: number) => level >= 19 ? 9 : level >= 15 ? 8 : level >= 12 ? 6 : 5
 export const isSlithermawBane = (name?: string) =>
@@ -67,7 +72,7 @@ export const isImmortalBastion = (name?: string) =>
 export const scalingBastionRuneFamilies = (name?: string): readonly string[] =>
   isIncendiaryArmor(name) ? ['Fortification', 'Moonweave', 'Sunweave', 'Energy-Resistant: Fire']
     : isInheritorPlate(name) || isScalingPlateVariant(name) || isSpecialBreastplate(name) ? INHERITOR_RUNE_FAMILIES : isImmortalBastion(name) ? INHERITOR_RUNE_FAMILIES : isHighhelmPlate(name) ? ['Fortification', 'Moonweave', 'Sunweave']
-    : isLibraryRobes(name) || isSlithermawBane(name) ? ['Moonweave', 'Sunweave'] : []
+    : isLibraryRobes(name) || isSlithermawBane(name) ? ['Moonweave', 'Sunweave'] : isBoneAccoutrements(name) ? ['Moonweave', 'Sunweave', 'Dread'] : []
 const BODY = /\n\n-{3,}\s*\n\n/
 export const SCALE_OF_IGROON_FORTRESS = 'Scale of Igroon Fortress Shield'
 export const SCALE_OF_IGROON_KLAR = 'Scale of Igroon Klar'
@@ -226,6 +231,10 @@ export function scaleInheritorPlate(entry: ContentEntry | undefined, level: numb
   const fortification = specialRunes ? specialRunes.some(rune => rune.startsWith('Fortification')) : level >= 12
   const highhelm = isHighhelmPlate(entry.name)
   const immortal = isImmortalBastion(entry.name)
+  if (isBoneAccoutrements(entry.name)) {
+    return { ...entry, data: { ...entry.data,     named_armor_runes: '',
+      automatic_property_runes: boneAccoutrementsRunes(level).join(';') } }
+  }
   if (isLibraryRobes(entry.name)) {
     return { ...entry, data: { ...entry.data, named_armor_runes: '', library_spell_rank: libraryRobesRank(level),
       automatic_property_runes: automaticArmigerRunes(level).filter(rune => /^(Moonweave|Sunweave)/.test(rune)).join(';') } }

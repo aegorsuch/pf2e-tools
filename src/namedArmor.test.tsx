@@ -1160,7 +1160,11 @@ it('scales Cloister Explorer\'s Clothing and Accoutrements of Bone fundamentals 
     for (const [level, potency, resilient] of [[1, 0, 0], [8, 1, 1], [14, 2, 2], [20, 3, 3]] as const) {
       expect(effectiveArmor({ ...character, level, armors: [armor] }, catalog, armor)).toMatchObject({ potency, resilient })
     }
-    expect(effectiveArmor({ ...character, level: 20, armors: [armor] }, catalog, armor).material).toBeUndefined()
+    const top = effectiveArmor({ ...character, level: 20, armors: [armor] }, catalog, armor)
+    if (name === 'Accoutrements of Bone') {
+      expect(top.material).toBe('Grisantian Hide (High-Grade)')
+      expect(top.runes).toEqual(['Moonweave (Major)', 'Sunweave (Major)', 'Dread (Greater)'])
+    } else expect(top.material).toBeUndefined()
   }
 })
 
