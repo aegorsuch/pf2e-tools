@@ -4950,3 +4950,11 @@ it('counts inherited and automatic upgrades against the 4-slot cap on Predator a
   const html = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} />)
   expect(html).not.toContain('Add weapon upgrade')
 })
+
+it('counts inherited upgrades against the 4-slot cap on Bone Blade', () => {
+  const entries = [GRAPPLING_MODULE, SHOVING_MODULE, BLEED_MODULE, { ...GRAPPLING_MODULE, id: 'grid', name: 'Protection Grid (Tactical)', level: 4 }]
+  const c: Character = { ...character([]), systems: ['sf2e'], level: 20, weapons: [],
+    handwraps: { potency: 1, striking: 0, runes: ['Grappling', 'Shoving'], upgrades: ['grid'], kind: 'hardlight' } as Character['handwraps'],
+    augmentations: [{ id: 'a', entryId: 'a', name: 'Bone Blade (Superior)', slot: 'standard' }] }
+  expect(renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} />)).not.toContain('Add weapon upgrade')
+})
