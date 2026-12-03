@@ -1715,6 +1715,27 @@ it('counts equipped inventory, granted augmentations, armor, and prepared grenad
   expect(markup).toContain('<strong>Toolkits</strong><span>0 Items</span>')
 })
 
+it('shows extra research field features at their unlocked levels', () => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  content.entries = hits.filter(hit => ['Alchemist', 'Bomber', 'Chirurgeon'].includes(String(hit._source?.name)))
+    .map(hit => mapAonHit(hit, 'pf2e')).filter((entry): entry is ContentEntry => !!entry)
+  const c: Character = { id: 'researcher', systems: ['pf2e'], name: 'Test', level: 12, className: 'Alchemist', subclass: 'Bomber',
+    abilities: { str: 10, dex: 10, con: 10, int: 18, wis: 10, cha: 10 },
+    feats: [{ name: 'Versatile Researcher', type: 'Class Feat', level: 12, choice: 'Chirurgeon' }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  try {
+    const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
+    const before = render(c)
+    expect(before).toContain('Field Benefit (Chirurgeon)')
+    expect(before).toContain('Field Vials (Chirurgeon)')
+    expect(before).toContain('Field Discovery (Chirurgeon)')
+    expect(before).toContain('Advanced Vials (Chirurgeon)')
+    expect(before).not.toContain('Greater Field Discovery (Chirurgeon)')
+    expect(render({ ...c, level: 13 })).toContain('Greater Field Discovery (Chirurgeon)')
+    expect(render({ ...c, level: 11 })).not.toContain('Field Benefit (Chirurgeon)')
+  } finally { content.entries = [] }
+})
+
 it('groups existing and selectable toolkits separately from other equipment', () => {
   const item = (name: string): ContentEntry => ({ id: name, name, kind: 'item', systems: ['sf2e'], source: 'official',
     level: 1, traits: [], description: '', data: { item_category: 'Adventuring Gear' }, effects: [], updatedAt: 0 })

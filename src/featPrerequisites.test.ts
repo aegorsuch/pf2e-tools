@@ -24,6 +24,17 @@ const target = (prerequisite: string) => entry('feat', 'Target', { prerequisite 
 const check = (prerequisite: string, c = base, entries: ContentEntry[] = [], level = c.level) =>
   featPrerequisiteChecker(c, entries, level)(target(prerequisite))
 
+it('allows Chirurgeon Crafting rank for Medicine prerequisites without changing Medicine proficiency', () => {
+  const c: Character = { ...base, className: 'Alchemist', level: 12, subclass: 'Bomber',
+    rankOverrides: { Crafting: 2, Medicine: 0 },
+    feats: [{ name: 'Versatile Researcher', type: 'Class Feat', level: 12, choice: 'Chirurgeon' }] }
+  expect(check('expert in Medicine', c).missing).toEqual([])
+  expect(ranksAt(c, []).Medicine ?? 0).toBe(0)
+  expect(check('expert in Medicine', { ...c, level: 11 }).missing).toContain('expert in Medicine')
+  expect(check('expert in Medicine', { ...c, feats: [] }).missing).toContain('expert in Medicine')
+  expect(check('expert in Medicine', { ...c, subclass: 'Chirurgeon', feats: [] }).missing).toEqual([])
+})
+
 it('treats every Alchemist as having Advanced Alchemy', () => {
   const entries = [entry('feat', 'Advanced Alchemy', {}, 4, ['Archetype'])]
   expect(check('Advanced Alchemy', { ...base, className: 'Alchemist', subclass: undefined }, entries).missing).toEqual([])

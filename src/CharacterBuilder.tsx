@@ -27,7 +27,7 @@ import { boneShieldActive, canUseGiantStature, hasDermalPlating, isSpellActive, 
 import { MinionsContent, MinionsSummary } from './MinionsSection'
 import { FormulasContent, FormulasSummary } from './FormulasSection'
 import { companionEmpathyBracelets, constructCompanionChange, faithfulSteedChange } from './companions'
-import { automaticBackpack, automaticBackpackIndex, automaticSkillItems, equippedHands, historianEyeSlash, hasInvestedTrait, investedEquipmentQuantity, investedItemCount, isQuantumMultitoolAppendage, ownedArmors, ownedShields, tattooInvestmentDetails, totalHandCapacity } from './builder'
+import { alchemistFields, automaticBackpack, automaticBackpackIndex, automaticSkillItems, equippedHands, historianEyeSlash, hasInvestedTrait, investedEquipmentQuantity, investedItemCount, isQuantumMultitoolAppendage, ownedArmors, ownedShields, tattooInvestmentDetails, totalHandCapacity } from './builder'
 import { ethnicityLabel, ethnicityOptions } from './featAccess'
 import { db } from './db'
 import { TotalBreakdown } from './TotalBreakdown'
@@ -1110,6 +1110,18 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
               }),
               ...additionalInvestigatorMethods.map(entry => ({ entry, label: `${entry.name} Methodology (Versatile Investigator)` })),
               ...additionalEnvoyStyles.map(entry => ({ entry, label: `${entry.name} Leadership Style (Versatile Envoy)` })),
+              ...alchemistFields(c, entries).filter(field => field !== subclassName).flatMap(field => {
+                const entry = subclasses.find(candidate => candidate.name === field)
+                const taken = activeFeatsNamed(c, 'Versatile Researcher')
+                  .filter(feat => feat.choice === field).reduce((level, feat) => Math.min(level, featTakenLevel(feat)), Infinity)
+                return entry && Number.isFinite(taken) ? [
+                  { entry: { ...entry, description: subclassBaseDescription(entry) }, label: `${field} Research Field (Versatile Researcher)`, level: taken },
+                  ...subclassFeatureRows(entry).map(row => ({
+                    entry: { ...entry, description: row.description, data: { ...entry.data, ...(row.actions ? { actions: row.actions } : {}) } },
+                    label: `${row.name} (${field})`, level: Math.max(taken, row.level),
+                  })).filter(row => row.level <= c.level),
+                ] : []
+              }),
               ...c.feats.filter(feat => ['Second Innovation', 'Third Innovation'].includes(feat.name)).flatMap(feat => {
                 const entry = subclasses.find(candidate => candidate.name === feat.choice)
                 return entry ? [{ entry, label: `${entry.name} Innovation (${feat.name})` }] : []

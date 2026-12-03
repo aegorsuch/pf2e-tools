@@ -660,7 +660,7 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
         'Your body supports one additional implant.', { archetype: 'Augmented', prerequisite }), systems: ['sf2e'] as ContentEntry['systems'] })),
     VERSATILE_THESIS_FEAT,
     homebrewFeat('versatile-researcher', 'Versatile Researcher', 12, ['Alchemist'],
-      'Choose a different alchemist research field you do not already have. You gain its field formulas, field benefits and Field Discovery, and you count as having that research field for prerequisites.\n\nSpecial: You can select this feat multiple times, choosing a different research field each time.',
+      'Choose a different alchemist research field you do not already have. You gain its field formulas, field benefit, field vials, Field Discovery and Advanced Vials. At 13th level you also gain its Greater Field Discovery. You count as having that research field for prerequisites.\n\nSpecial: You can select this feat multiple times, choosing a different research field each time.',
       { class: 'Alchemist', repeatable: true }),
     { ...homebrewFeat('versatile-envoy', 'Versatile Envoy', 10, ['Envoy'],
       'Choose a different Envoy leadership style you do not already have. You gain its associated trained skill and Leadership Perk.\n\nSpecial: You can select this feat multiple times, choosing a different leadership style each time.',

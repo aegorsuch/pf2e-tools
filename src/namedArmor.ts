@@ -1,5 +1,5 @@
 import type { Character, ContentEntry, OwnedArmor } from './types'
-import { automaticArmigerRunes } from './grantedArmor'
+import { automaticArmigerRunes, automaticArmorFundamentals } from './grantedArmor'
 import { getSettings } from './settings'
 
 const ANCESTRAL_HIDE = 'Ancestral Embrace Hide Armor'
@@ -20,6 +20,8 @@ const SCALING_PLATE_VARIANTS: Record<string, string[]> = {
   'Breastplate of the Mountain': ['Breastplate of the Mountain', 'Full Plate of the Mountain', 'Bastion Plate of the Mountain'],
   'Incendiary Plate': ['Incendiary Breastplate', 'Incendiary Full Plate', 'Incendiary Bastion Plate'],
 }
+export const isSpecialBreastplate = (name?: string) =>
+  name === 'Numerian Steel Breastplate' || name === 'Pristmastic Breastplate'
 const PLATE_VARIANTS: Record<string, string[]> = {
   ...SCALING_PLATE_VARIANTS,
   'Highhelm Stronghold Plate': ['Highhelm Stronghold Breastplate', 'Highhelm Stronghold Full Plate', 'Highhelm Stronghold Bastion Plate'],
@@ -35,7 +37,7 @@ export const isIncendiaryArmor = (name?: string) => !!name && PLATE_VARIANTS['In
 export const mountainPoisonImmunities = (c: Character) =>
   (c.armors ?? []).filter(armor => isMountainArmor(armor.name) && armor.mountainPoisonImmunityActive)
 const ARMORS = new Set(['Ancestral Embrace', ANCESTRAL_HIDE, ANCESTRAL_LEATHER, ANCESTRAL_HEAVY_HIDE, "Slithermaw's Bane", "Slithermaw's Bane (Artifact)",
-  'Highhelm Stronghold Plate', 'Bastion of the Inheritor', 'Immortal Bastion', 'Library Robes', ...Object.keys(PLATE_VARIANTS)])
+  'Highhelm Stronghold Plate', 'Bastion of the Inheritor', 'Immortal Bastion', 'Library Robes', 'Numerian Steel Breastplate', 'Prismatic Plate', ...Object.keys(PLATE_VARIANTS)])
 const BASTION_NAMES: Record<string, string> = {
   'Highhelm Stronghold Plate': 'Highhelm Stronghold Bastion Plate',
   'Bastion of the Inheritor': 'Bastion Plate of the Inheritor',
@@ -62,7 +64,7 @@ export const isImmortalBastion = (name?: string) =>
   !!name && ['Immortal Bastion Plate', 'Immortal Full Plate', 'Immortal Breastplate', 'Immortal Bastion'].includes(name)
 export const scalingBastionRuneFamilies = (name?: string): readonly string[] =>
   isIncendiaryArmor(name) ? ['Fortification', 'Moonweave', 'Sunweave', 'Energy-Resistant: Fire']
-    : isInheritorPlate(name) || isScalingPlateVariant(name) ? INHERITOR_RUNE_FAMILIES : isImmortalBastion(name) ? INHERITOR_RUNE_FAMILIES : isHighhelmPlate(name) ? ['Fortification', 'Moonweave', 'Sunweave']
+    : isInheritorPlate(name) || isScalingPlateVariant(name) || isSpecialBreastplate(name) ? INHERITOR_RUNE_FAMILIES : isImmortalBastion(name) ? INHERITOR_RUNE_FAMILIES : isHighhelmPlate(name) ? ['Fortification', 'Moonweave', 'Sunweave']
     : isLibraryRobes(name) || isSlithermawBane(name) ? ['Moonweave', 'Sunweave'] : []
 const BODY = /\n\n-{3,}\s*\n\n/
 export const SCALE_OF_IGROON_FORTRESS = 'Scale of Igroon Fortress Shield'
@@ -75,7 +77,7 @@ export const isScaleOfIgroonShield = (name?: string) =>
 export const isSanguineKlar = (name?: string) => name === 'Sanguine Klar' || name === 'Sanguine Klar (Greater)'
 
 export function isNamedArmor(name: string) {
-  return ARMORS.has(name) || isBastionNamedArmor(name) || isScalingPlateVariant(name)
+  return ARMORS.has(name) || isSpecialBreastplate(name) || isBastionNamedArmor(name) || isScalingPlateVariant(name)
 }
 
 const WEAVE_ARMORS = new Set([ANCESTRAL_HIDE, ANCESTRAL_LEATHER, ANCESTRAL_HEAVY_HIDE, "Slithermaw's Bane"])
@@ -144,7 +146,7 @@ export function makeNamedArmorEntries(entries: ContentEntry[], runes: { name: st
         && fixed.some(rune => /^Fortification(?: \(Greater\))?$/.test(rune))
       const traits = [...new Set([...base.traits.filter(trait => !notNoisy || trait.toLowerCase() !== 'noisy'), ...item.traits])]
       return [{
-        ...item, name: item.name === 'Library Robes' ? 'Library Scroll Robes' : BASTION_NAMES[item.name] ?? item.name, kind: 'armor' as const, traits,
+        ...item, name: item.name === 'Library Robes' ? 'Library Scroll Robes' : item.name === 'Prismatic Plate' ? 'Pristmastic Breastplate' : BASTION_NAMES[item.name] ?? item.name, kind: 'armor' as const, traits,
         data: {
           ...base.data, ...item.data, price: item.data.price ?? '', item_subcategory: 'Specific Magic Armor',
           ...(item.baseOverride ? {
@@ -167,7 +169,9 @@ export function makeNamedArmorEntries(entries: ContentEntry[], runes: { name: st
           ...(elven ? { named_armor_elven: true, named_armor_material: /\bhigh-grade elven chain\b/i.test(item.description) ? 'High-grade dawnsilver elven chain' : 'Dawnsilver elven chain' } : {}),
           ...(WEAVE_ARMORS.has(item.name) || isImmortalBastion(item.name) || isInheritorPlate(item.name) || isScalingPlateVariant(item.name) ? { named_armor_material: 'Orichalcum' } : {}),
           ...(isHighhelmPlate(item.name) ? { named_armor_material: 'Keep Stone' } : {}),
-          ...(isImmortalBastion(item.name) || isInheritorPlate(item.name) || isHighhelmPlate(item.name) || isLibraryRobes(item.name) || isScalingPlateVariant(item.name) ? { automatic_fundamentals: true } : {}),
+          ...(isImmortalBastion(item.name) || isInheritorPlate(item.name) || isHighhelmPlate(item.name) || isLibraryRobes(item.name) || isScalingPlateVariant(item.name) || ['Numerian Steel Breastplate', 'Prismatic Plate'].includes(item.name) ? { automatic_fundamentals: true } : {}),
+          ...(item.name === 'Numerian Steel Breastplate' ? { resistances: 'fire=5' } : {}),
+          ...(item.name === 'Prismatic Plate' ? { named_armor_material: 'Dawnsilver', named_armor_runes: [...new Set([...fixed, 'Glamered'])].join(';') } : {}),
           ...(item.name.startsWith('Rebounding ') ? { resistances: 'bludgeoning=5,piercing=5,slashing=5,force=10' } : {}),
           ...(isIncendiaryArmor(item.name) ? { resistances: 'fire=10' } : {}),
         },
@@ -214,7 +218,10 @@ export function scaleInheritorPlate(entry: ContentEntry | undefined, level: numb
     return { ...entry, data: { ...entry.data, named_armor_runes: fixedRunes.join(';'),
       automatic_property_runes: automaticArmigerRunes(level).filter(rune => /^(?:Moonweave|Sunweave)/.test(rune)).join(';') } }
   }
-  const fortification = level >= 12
+  const specialRunes = isSpecialBreastplate(entry.name)
+    ? automaticArmigerRunes(level).slice(0, Math.max(0, automaticArmorFundamentals(level, entry).potency
+      - String(entry.data.named_armor_runes ?? '').split(';').filter(Boolean).length)) : undefined
+  const fortification = specialRunes ? specialRunes.some(rune => rune.startsWith('Fortification')) : level >= 12
   const highhelm = isHighhelmPlate(entry.name)
   const immortal = isImmortalBastion(entry.name)
   if (isLibraryRobes(entry.name)) {
@@ -229,7 +236,7 @@ export function scaleInheritorPlate(entry: ContentEntry | undefined, level: numb
   return { ...entry, data: { ...entry.data,
     ...(isScalingPlateVariant(entry.name) ? { named_armor_runes: '' } : {}),
     ...(highhelm ? { named_armor_runes: '', strength: Number(entry.data.strength) - (fortification ? 0 : 1) } : {}),
-    automatic_property_runes: [...automaticArmigerRunes(level).filter(rune => !(highhelm || isIncendiaryArmor(entry.name)) || !rune.startsWith('Advancing')),
+    automatic_property_runes: [...(specialRunes ?? automaticArmigerRunes(level)).filter(rune => !(highhelm || isIncendiaryArmor(entry.name)) || !rune.startsWith('Advancing')),
       ...(isIncendiaryArmor(entry.name) && level >= 8 ? [`Energy-Resistant${level >= 12 ? ' (Greater)' : ''}: Fire`] : [])].join(';'),
     ...(!highhelm && fortification ? { bulk: Number(entry.data.bulk) + 1, strength: Number(entry.data.strength) + 1 } : {}),
   } }
@@ -332,6 +339,8 @@ const ACTIONS: Record<string, string[]> = {
   'Incendiary Breastplate': ['Two Actions'],
   'Incendiary Full Plate': ['Two Actions'],
   'Incendiary Bastion Plate': ['Two Actions'],
+  'Numerian Steel Breastplate': ['Two Actions'],
+  'Pristmastic Breastplate': ['Two Actions'],
 }
 
 export function namedArmorAbilities(entry?: ContentEntry) {

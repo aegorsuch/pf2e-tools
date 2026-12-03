@@ -3,7 +3,7 @@ import { resistances, activeBattleForm,
   ancestralSkills, trainedFeatLores, deityGrantedLores, FAVORED_TERRAINS, EXPERT_GRANT_FEATS, hellknightArmorWorn, signiferExpertSlots, pathfinderAgentExpertSlots, augmentationSurgeonExpertSlots, backgroundLoreIncreaseSlots, MASTERMIND_SKILLS, favoredTerrainBenefits, favoredTerrainChange, selectedFavoredTerrain, featTakenLevel, hitPointBonuses, isPioneerHuman, maxHp, terrainExpertiseBenefits,
   proficiencyBonus, untrainedSkillProficiency, ranksAt, temporarySkillTrainings, normalizeLongevitySkills, normalizePathfinderAgentSkills, normalizeConditionalSkillChoices, longevityExpertLevel, LONGEVITY_EXPERT_SLOT, isSkilledHuman, officerEducationSlots, mechanicIngenuitySlots, armorSaveBonus, armorClassBreakdown, savingThrowBreakdown, perceptionItemBonus, perceptionCircumstance, raisedShieldBonus, shieldRaised, signed, skillIncreaseLevels, skillRankBudget, statDefs, isSpellActive, oakenResilience, clanDaggerFiligreeBonus, starfinderArmorPenalties, testSubjectAdaptation, offensiveDefenseAttack, ownedWeapons, weaponEquipped, installedWeaponUpgrades, conditionPenalty, conditionValue, selectedSubclass, type SectionProps,
 } from './builder'
-import { killerBeltBonus, wildwoodInkBonus, activeCamouflageBonus, tradecraftTattooBonus, voyagerPackBonus, historianEyeSlash, barbarianInstinct, giantWeaponClumsy, giantStatureSize, giantClumsySource, giantWeaponOptions, selectedGiantWeaponId, isGiantInstinct, withoutBattleForm, enlargedChassisSize, effectiveWeapon, weaponEntry, weaponHeld, datajackBonus } from './builder'
+import { alchemistFields, killerBeltBonus, wildwoodInkBonus, activeCamouflageBonus, tradecraftTattooBonus, voyagerPackBonus, historianEyeSlash, barbarianInstinct, giantWeaponClumsy, giantStatureSize, giantClumsySource, giantWeaponOptions, selectedGiantWeaponId, isGiantInstinct, withoutBattleForm, enlargedChassisSize, effectiveWeapon, weaponEntry, weaponHeld, datajackBonus } from './builder'
 import { ArmorList, DermalPlatingToggle, WeaponList } from './GearSection'
 import { SourceNote } from './Info'
 import { activeMutagens, mutantPhysique, mutagenItemBonus, mutagenPenalty } from './mutagens'
@@ -61,9 +61,9 @@ export function ResistanceSummary({ c, entries }: Pick<SectionProps, 'c' | 'entr
     const note = spec && r.source === `${spec.group} Armor Specialization` ? spec.effect : RESISTANCE_NOTES[r.source]
     const subsets = res.filter(other => other !== r && other.damage.toLowerCase().startsWith(r.damage.toLowerCase())
       && /^(?:\s*\(|\s+(?:(?:damage\s+)?from|against|except|only)\b)/i.test(other.damage.slice(r.damage.length))
-      && (!/ \(radiation only\)$/i.test(other.damage) || other.value > r.value))
+      && other.value > r.value)
     return <span key={`${r.damage}:${r.source}`}>{index > 0 && ', '}{r.damage.replace(/ \(radiation only\)$/i, '')} {r.value}
-      <SourceNote source={r.source} note={note ?? `Grants ${r.damage} resistance ${r.value}.`} />
+      {note && <SourceNote source={r.source} note={note} />}
       {subsets.map(subset => <SourceNote key={`${subset.damage}:${subset.source}`} source={subset.source}
         note={`Grants ${subset.damage} resistance ${subset.value}. ${RESISTANCE_NOTES[subset.source] ?? ''}`.trim()} />)}</span>
   }) : 'None'}
@@ -634,6 +634,15 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
       ? savingThrowBreakdown(c, entries, s.name, ranks).total
       : (pest && s.name === 'Athletics' ? -4 : Math.max(ownTotal, formSkill ?? ownTotal))
         - statusPenalty + status + (circumstance?.value ?? 0) - (mutagenDrawback?.value ?? 0)
+    const chirurgeon = s.name === 'Medicine' && alchemistFields(c, entries).includes('Chirurgeon')
+    const craftingBonus = chirurgeon ? Math.max(item, mutagenItemBonus(c, 'Crafting', 'skill', entries)?.value ?? 0,
+      artifactItemSkillBonus(c, entries, 'Crafting')?.value ?? 0, apexSkillBonus(c, 'Crafting')) : 0
+    const craftingRank = ranks.Crafting ?? 0
+    const craftingDrawback = chirurgeon ? activeMutagens(c, entries).filter(mutagen =>
+      mutagen.rules.penaltySkills?.some(skill => skill === 'Crafting' || skill === 'Medicine'))
+      .reduce((sum, mutagen) => sum + mutagen.penalty, 0) : 0
+    const craftingMedicine = abilityMod(c.abilities.int) + (craftingRank === 0 ? improvisation?.bonus ?? 0 : proficiencyBonus(craftingRank, c.level))
+      + craftingBonus - conditionPenalty(c, 'int') - craftingDrawback
     const conditionalTotal = (bonus: number) => signed(total + Math.max(circumstance?.value ?? 0, bonus) - (circumstance?.value ?? 0))
     const itemTotal = (bonus: number) => signed(total + Math.max(0, bonus - item))
     const forestIncrease = ink ? Math.max(item, ink.value + 1) - item : 0
@@ -758,6 +767,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
           })}
           {!!filigree && s.name === 'Intimidation' && <SourceNote inlineSource={false} source="Trudd's Strength" note={`${itemTotal(filigree)} to Coerce (+${filigree} item bonus).`} />}
           {medicalTraining && <SourceNote inlineSource={false} source="Officer's Medical Training" note="You can use Intelligence instead of Wisdom for Medicine checks." />}
+          {chirurgeon && <SourceNote source="Chirurgeon" note={`You can use Crafting ${signed(craftingMedicine)} for Medicine checks; Crafting proficiency can satisfy Medicine prerequisites.`} />}
           {athleticStrategist && <SourceNote inlineSource={false} source="Athletic Strategist"
             note="When you substitute your Devise a Stratagem roll for an Athletics check made as part of an attack maneuver, use Intelligence instead of Strength." />}
           {temporaryTrainings.filter(training => training.skill === s.name && training.rank > permanentRank).map(training =>

@@ -356,7 +356,7 @@ export interface Character {
   simplePoisonsSpent?: number
   poisonWeaponActive?: boolean
   apexAugmentationId?: string
-  augmentations?: { id: string; entryId: string; name: string; slot: string; speed?: string; deployed?: boolean }[]
+  augmentations?: { id: string; entryId: string; name: string; slot: string; speed?: string; deployed?: boolean; mentalDefenseActive?: boolean }[]
   augmentationDailyUses?: Record<string, boolean>
   augmentationExtraDailyUses?: Record<string, boolean>
   augmentationAdditionalDailyUses?: Record<string, number[]>

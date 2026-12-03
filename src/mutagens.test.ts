@@ -89,4 +89,24 @@ describe('active mutagens', () => {
       item: 2, source: 'Bestial Mutagen (Moderate)', penalty: 2, penaltySource: 'Cognitive Mutagen (Moderate)',
     })
   })
+
+  it('grants the Mutagenist greater discovery through an active Versatile Researcher choice', () => {
+      const c: Character = { ...base, level: 13, subclass: 'Bomber',
+        feats: [{ name: 'Versatile Researcher', type: 'Class Feat', level: 12, choice: 'Mutagenist' }],
+        equipment: [{ name: 'Bestial Mutagen (Moderate)', qty: 1 }, { name: 'Quicksilver Mutagen (Greater)', qty: 1 }],
+        activeMutagen: 'Bestial Mutagen', additionalActiveMutagen: 'Quicksilver Mutagen' }
+      expect(activeMutagens(c)).toHaveLength(2)
+      expect(activeMutagens({ ...c, level: 12 })).toHaveLength(1)
+      expect(activeMutagens({ ...c, feats: [{ ...c.feats[0], level: 14 }] })).toHaveLength(1)
+      expect(activeMutagens({ ...c, feats: [] })).toHaveLength(1)
+    })
+
+  it('grants Toxicologist poison resistance only while the research field is active', () => {
+      const c: Character = { ...base, level: 12, subclass: 'Bomber',
+        feats: [{ name: 'Versatile Researcher', type: 'Class Feat', level: 12, choice: 'Toxicologist' }] }
+      expect(resistances(c, [])).toContainEqual({ damage: 'Poison', value: 6, source: 'Toxicologist Field Discovery' })
+      expect(resistances({ ...c, level: 11 }, [])).not.toContainEqual(expect.objectContaining({ source: 'Toxicologist Field Discovery' }))
+      expect(resistances({ ...c, subclass: 'Toxicologist', feats: [], level: 4 }, []))
+        .not.toContainEqual(expect.objectContaining({ source: 'Toxicologist Field Discovery' }))
+  })
 })

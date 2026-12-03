@@ -26,7 +26,7 @@ import { MUTAGENS, activeMutagen, activeMutagens, mutantPhysique, mutagenAttackM
 import { VENOM_SPUR, TENGU_BITE, TENGU_DOGFANG_BITE, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, ANIMAL_FEATURES, ARMOR_GAUNTLETS, ATTACHED_WEAPONS, CAIRN_FIST, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, DEVOURING_TENTACLE, CROWN_FANGS, FOREST_VINES, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, CLAN_PISTOL, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_GRADES, IRON_FIST, FIRST_WORLD_ARMAMENTS, FLESHWARP_LIVING_WEAPONS, AUTOMATON_CLAW, AUTOMATON_PINCER, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, ENERGY_BLAST, SKYFIRE_WING, ORC_TUSKS, ORC_KNUCKLE_DAGGER_DEXTERITY, OVERSIZED_THROW, PERSISTENT_SPELLS, SHIELD_BASH, SPARK_FIST, SUPPLEMENTAL_WEAPONS, UNTAMED_CLAWS, UNTAMED_JAWS } from './supplemental'
 import { warmaskSource, WARMASK_SOURCES } from './warmask'
 import { armorModifications, armorOverdriveActive, inventorArmorResistances } from './inventorArmor'
-import { ANCESTRAL_HEAVY_HIDE, HEAVY_HIDE_ARMOR, isAncestralEmbrace, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isLibraryRobes, isNamedArmor, isSanguineKlar, isScaleOfIgroonShield, isSlithermawBane, libraryRobesRank, makeNamedArmorEntries, makeNamedShieldEntry, namedArmorEnhancements, namedArmorRuneLimit, scaleAncestralEmbrace, scaleInheritorPlate, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR } from './namedArmor'
+import { ANCESTRAL_HEAVY_HIDE, HEAVY_HIDE_ARMOR, isAncestralEmbrace, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isLibraryRobes, isNamedArmor, isSpecialBreastplate, isSanguineKlar, isScaleOfIgroonShield, isSlithermawBane, libraryRobesRank, makeNamedArmorEntries, makeNamedShieldEntry, namedArmorEnhancements, namedArmorRuneLimit, scaleAncestralEmbrace, scaleInheritorPlate, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR } from './namedArmor'
 import { hasWeaponRuneCapacity, weaponWithModifications } from './inventorWeapon'
 import { weaponWithMode, weaponWithModularDamage } from './weaponModes'
 import { MAGIC_TRADITIONS, minorMagicSpells as baseMinorMagicSpells } from './minorMagic'
@@ -1865,13 +1865,21 @@ export function featPrerequisiteChecker(c: Character, entries: ContentEntry[], l
           ...(character.companions?.length ? ['an animal companion'] : []),
         ] },
         get swimSpeed() { return movementSpeeds(withoutBattleForm(character), entries).some(speed => speed.name === 'Swim' && speed.feet > 0) },
-        get ranks() { return ranks ??= { ...Object.fromEntries(statDefs(character).map((stat) => [stat.name, 0])), ...ranksAt(character, entries) } },
+        get ranks() {
+          if (!ranks) {
+            ranks = { ...Object.fromEntries(statDefs(character).map((stat) => [stat.name, 0])), ...ranksAt(character, entries) }
+            if (alchemistFields(character, entries).includes('Chirurgeon')) ranks.Medicine = Math.max(ranks.Medicine ?? 0, ranks.Crafting ?? 0)
+          }
+          return ranks
+        },
         get buildSkillRanks() {
           if (!options.planSkillPrerequisites) return undefined
           if (!buildSkillRanks) {
             const build = { ...c, feats: c.feats.filter((_feat, index) => index !== excludedIndex) }
             if (build.boosts) build.abilities = computeAbilities(build, entries)
             buildSkillRanks = { ...Object.fromEntries(statDefs(build).map(stat => [stat.name, 0])), ...ranksAt(build, entries) }
+            if (alchemistFields(build, entries).includes('Chirurgeon'))
+              buildSkillRanks.Medicine = Math.max(buildSkillRanks.Medicine ?? 0, buildSkillRanks.Crafting ?? 0)
           }
           return buildSkillRanks
         },
@@ -2894,6 +2902,14 @@ export function hasDailyAugmentationActivation(entry: ContentEntry) {
     || /\b(?:once|twice|(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+times?)\s+per day\b/i
       .test(String(entry.data.markdown ?? ''))
     || actionIds.some(actionId => DAILY_AUGMENTATION_ACTION_IDS.has(actionId))
+}
+
+export function neuralDampener(c: Character) {
+  if (!c.systems.includes('sf2e')) return undefined
+  const augmentation = (c.augmentations ?? []).find(item => /^Neural Dampener(?:\s*\((?:Commercial|Tactical|Advanced)\))?$/i.test(item.name.trim()))
+  if (!augmentation) return undefined
+  const grade = /\((Tactical|Advanced)\)$/i.exec(augmentation.name.trim())?.[1]?.toLowerCase()
+  return { augmentation, bonus: grade === 'advanced' ? 3 : grade === 'tactical' ? 2 : 1 }
 }
 
 export function augmentationBaseDailyUses(entry: ContentEntry) {
@@ -7695,6 +7711,8 @@ export function savingThrowBreakdown(c: Character, entries: ContentEntry[], name
       + (armorEntry(c, entries, armor.name, armor.id)?.traits.some(trait => trait.toLowerCase() === 'bulwark') ? 1 : 0)
     : undefined
   const notes = [
+    ...(name === 'Will' && neuralDampener(c)?.augmentation.mentalDefenseActive
+      ? [`Neural Dampener: ${signed(total + Math.max(0, neuralDampener(c)!.bonus - mindward))} to Will saves and +${neuralDampener(c)!.bonus} circumstance to Will DC against mental effects; circumstance bonuses do not stack.`] : []),
     ...(name === 'Will' && c.zealousConvictionRank !== undefined && Number.isInteger(c.zealousConvictionRank)
       && c.zealousConvictionRank >= 6 && c.zealousConvictionRank <= 10
       ? [`Zealous Conviction: +${c.zealousConvictionRank >= 9 ? 3 : 2} status against mental effects; status bonuses do not stack.`] : []),
@@ -7865,11 +7883,15 @@ export function resistances(c: Character, entries: ContentEntry[]) {
     ...c.feats.filter((feat) => featTakenLevel(feat) <= c.level
       && !['Primal Aegis', 'Harden Flesh', 'Heart of the Kaiju', 'Wasteland Warrior', 'Radiation Resistant', 'Radioactive Resistance', 'Deflective Plating', 'Infernal Bulwark', 'Energy Neutralizer', 'Enhanced Energy Neutralizer', 'Unstoppable Juggernaut', 'Nephilim Resistance', 'Hardened Chassis', 'Magical Resistance', 'Only My Doom May Claim Me'].includes(feat.name))
       .map((feat) => selectedFeatEntry(c, entries, feat.name, feat.sourceId)),
-    ...c.equipment.filter(g => !isNamedArmor(g.name)).map((g) => byName(entries, 'item', g.name)),
+    ...c.equipment.filter(g => !isNamedArmor(g.name) && !/^Neural Dampener(?:\s*\([^)]*\))?$/i.test(g.name)).map((g) => byName(entries, 'item', g.name)),
     wornArmor(c, entries) ? armorEntry(c, entries, wornArmor(c, entries)!.name, wornArmor(c, entries)!.id) : undefined,
   ].filter((e): e is ContentEntry => !!e)
   const half = Math.max(1, Math.floor(c.level / 2))
   const out: { damage: string; value: number; source: string }[] = []
+  const dampener = neuralDampener(c)
+  if (dampener) out.push({ damage: 'mental', value: dampener.bonus * 5, source: dampener.augmentation.name })
+  if (c.level >= 5 && alchemistFields(c, entries).includes('Toxicologist'))
+    out.push({ damage: 'poison', value: Math.floor(c.level / 2), source: 'Toxicologist Field Discovery' })
   if (carriedWeapons(c, entries).some(weapon => weaponHeld(c, entries, weapon)
     && weaponEntry(entries, weapon.name, weapon.id)?.data.named_weapon_source === 'Frost Brand'))
     out.push({ damage: 'fire', value: 5, source: 'Frost Brand' })
@@ -10252,11 +10274,14 @@ function effectiveArmorBase(c: Character, entries: ContentEntry[], armor: OwnedA
         return { ...armor, material, potency, resilient, runes: [...new Set([...builtIn, ...saved, ...fixed])] }
       }
       const automatic = automaticArmorFundamentals(c.level, namedEntry)
-      const fixed = automaticArmorPropertyRunes(namedEntry)
-        const fixedMaterial = isHighhelmPlate(armor.name) ? 'Keep Stone' : isLibraryRobes(armor.name) ? undefined : 'Orichalcum'
-        const remaining = Math.max(0, maxPropertyRunes(automatic.potency, fixedMaterial) - fixed.length)
+      const automaticRunes = automaticArmorPropertyRunes(namedEntry)
+        const fixedMaterial = isHighhelmPlate(armor.name) ? 'Keep Stone' : isLibraryRobes(armor.name) || isSpecialBreastplate(armor.name) ? undefined : 'Orichalcum'
+        const builtIn = isSpecialBreastplate(armor.name) ? named.runes : []
+        const fixed = isSpecialBreastplate(armor.name)
+          ? automaticRunes.slice(0, Math.max(0, maxPropertyRunes(automatic.potency, fixedMaterial) - builtIn.length)) : automaticRunes
+        const remaining = Math.max(0, maxPropertyRunes(automatic.potency, fixedMaterial) - fixed.length - builtIn.length)
         return { ...armor, material: fixedMaterial, ...automatic,
-        runes: [...armor.runes.filter(rune => !families.some(family => family === runeBaseName(rune))).slice(0, remaining), ...fixed] }
+        runes: [...new Set([...builtIn, ...armor.runes.filter(rune => !families.some(family => family === runeBaseName(rune)) && !builtIn.includes(rune)).slice(0, remaining), ...fixed])] }
     }
     const runes = [...new Set([...named.runes, ...armor.runes])]
     const runeLimit = namedArmorRuneLimit(namedEntry)

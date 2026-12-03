@@ -1,7 +1,7 @@
 import { Children, isValidElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, expect, it, onTestFinished, vi } from 'vitest'
-import { ArmorProficiency, RageToggle, SensesAndSpeed, SensesAndSpeedSummary, SkillsSection, SkillsSummary } from './SkillsSection'
+import { ArmorProficiency, RageToggle, ResistanceSummary, SensesAndSpeed, SensesAndSpeedSummary, SkillsSection, SkillsSummary } from './SkillsSection'
 import { FeatChoice } from './FeatChoice'
 import { armorRanks, defenseSummary, initiativeBonus, ranksAt, skillRankBudget, speed, temporaryHpGrant, weaponRanks } from './builder'
 import * as builder from './builder'
@@ -833,7 +833,7 @@ it('shows Blast Resistance save upgrades alongside fire and sonic resistance onl
   const c: Character = { ...base, level: 5, feats: [{ name: 'Blast Resistance', type: 'Ancestry Feat', level: 5 }] }
   const note = 'Against an effect that causes dazzled or deafened, a successful saving throw becomes a critical success.'
   const html = renderToStaticMarkup(<SkillsSection c={c} entries={[ranger]} save={() => {}} part="defense" />)
-  expect(html.match(/aria-label="Blast Resistance note"/g)).toHaveLength(5)
+  expect(html.match(/aria-label="Blast Resistance note"/g)).toHaveLength(3)
   expect(html).toContain(note)
   expect(builder.resistances(c, [ranger])).toEqual([
     { damage: 'Fire', value: 3, source: 'Blast Resistance' },
@@ -1966,7 +1966,7 @@ it("shows Officer's Medical Training using the better Medicine ability and its r
 it('shows Pain Tolerance resistance and conditional save bonus without increasing ordinary saves', () => {
   const c: Character = { ...base, level: 7, feats: [{ name: 'Pain Tolerance', type: 'Class Feat', level: 6, slot: 'class:6:0' }] }
   const markup = renderToStaticMarkup(<SkillsSection c={c} entries={[ranger]} save={() => {}} part="defense" />)
-  expect(markup).toContain('Mental 3<button')
+  expect(markup).toContain('Mental 3</span>')
   expect(markup).toContain('aria-label="Pain Tolerance note"')
   expect(markup).toContain('+12 against effects that would make you clumsy, drained, or enfeebled (+1 circumstance).')
   expect(defenseSummary(c, [ranger])).toEqual(defenseSummary({ ...c, feats: [] }, [ranger]))
@@ -2488,8 +2488,8 @@ it('shows only the highest resistance for each damage type', () => {
   const fire10: ContentEntry = { ...fire5, id: 'fire10', name: 'Fire Ward', data: { resistances: 'fire=10' } }
   const c: Character = { ...base, feats: [fire5, fire10].map(entry => ({ name: entry.name, type: 'Ancestry Feat', level: 1 })) }
   const markup = renderToStaticMarkup(<SkillsSection c={c} entries={[fire5, fire10]} save={() => {}} part="defense" />)
-  expect(markup).toContain('Fire 10<button')
-  expect(markup).toContain('aria-label="Fire Ward note"')
+  expect(markup).toContain('Fire 10</span>')
+  expect(markup).not.toContain('aria-label="Fire Ward note"')
   expect(markup).not.toContain('Fire Guard')
 })
 
@@ -2500,7 +2500,7 @@ it.each([5, 3, 1])('groups radiation-only resistance under general fire resistan
     { name: 'Radioactive Resistance', type: 'Ancestry Feat', level: 1 },
   ] }
   const markup = renderToStaticMarkup(<SkillsSection c={c} entries={[fire]} save={() => {}} part="defense" />)
-  expect(markup).toContain(`Fire ${value}<button`)
+  expect(markup).toContain(`Fire ${value}${value < 3 ? '<button' : '</span>'}`)
   expect(markup).not.toContain(', Fire 3<button')
   if (value < 3) expect(markup).toContain('Grants Fire (radiation only) resistance 3.')
   else expect(markup).not.toContain('Grants Fire (radiation only) resistance 3.')
@@ -2517,7 +2517,7 @@ it.each([10, 7, 5, 1])('groups radiation-only poison resistance under general po
     { name: 'Radioactive Resistance', type: 'Ancestry Feat', level: 1 },
   ] }
   const markup = renderToStaticMarkup(<SkillsSection c={c} entries={[poison]} save={() => {}} part="defense" />)
-  expect(markup).toContain(`Poison ${value}<button`)
+  expect(markup).toContain(`Poison ${value}${value < 7 ? '<button' : '</span>'}`)
   if (value !== 7) expect(markup).not.toContain(', Poison 7<button')
   expect(markup).not.toContain(', Poison 3<button')
   if (value < 7) expect(markup).toContain('Grants Poison (radiation only) resistance 7.')
@@ -2865,6 +2865,23 @@ it('shows Quicksilver Mutant Physique movement benefits only while both effects 
     activeMutagen: 'Bestial Mutagen', additionalActiveMutagen: 'Quicksilver Mutagen' })).toContain('Mutant Physique note')
   for (const inactive of [{ ...c, feats: [] }, { ...c, level: 7 }, { ...c, activeMutagen: undefined }, { ...c, equipment: [] }])
     expect(render(inactive)).not.toContain('Mutant Physique note')
+})
+
+it('does not add a redundant source note to Mutant Physique physical resistance', () => {
+  const c: Character = { ...base, level: 20, feats: [{ name: 'Mutant Physique', type: 'Class Feat', level: 8 }],
+    equipment: [{ name: 'Juggernaut Mutagen (Greater)', qty: 1 }], activeMutagen: 'Juggernaut Mutagen' }
+  const html = renderToStaticMarkup(<ResistanceSummary c={c} entries={[]} />)
+  expect(html).toContain('Physical 10</span>')
+  expect(html).not.toContain('Mutant Physique note')
+})
+
+it('shows Chirurgeon Crafting as an alternative to Medicine without changing its rank', () => {
+  const c: Character = { ...base, level: 12, className: 'Alchemist', subclass: 'Bomber',
+    abilities: { ...base.abilities, int: 18 }, rankOverrides: { Crafting: 2, Medicine: 0 },
+    feats: [{ name: 'Versatile Researcher', type: 'Class Feat', level: 12, choice: 'Chirurgeon' }] }
+  const render = (character: Character) => renderToStaticMarkup(<SkillsSection c={character} entries={[]} save={() => {}} part="skills" />)
+  expect(render(c)).toContain('You can use Crafting +20 for Medicine checks')
+  expect(render({ ...c, level: 11 })).not.toContain('You can use Crafting')
 })
 
 it('shows Uncanny Dash speeds in a source note instead of a temporary active toggle', () => {

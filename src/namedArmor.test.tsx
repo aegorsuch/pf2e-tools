@@ -78,6 +78,32 @@ const character: Character = {
 const owned = (name: string): OwnedArmor => ({ id: name, name, potency: 0, resilient: 0, runes: [], worn: true })
 const shield: OwnedShield = { id: 'scale', name: scale.name, hardness: 0, hp: 0, raised: false, damage: 8 }
 
+it('provides scaling Numerian and Pristmastic breastplates with their original effects', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const catalog = mapAonHits(hits.filter(hit => ['armor-47', 'equipment-811', 'equipment-1383'].includes(String(hit._id))), 'pf2e')
+  const options = gearPickerEntries(catalog, 'armor')
+  for (const name of ['Numerian Steel Breastplate', 'Pristmastic Breastplate']) {
+    expect(options.some(entry => entry.name === name)).toBe(true)
+    const armor = owned(name)
+    const c = { ...character, armors: [armor] }
+    const entry = armorEntry(c, catalog, name)!
+    expect(entry.data.named_armor_base).toBe('Breastplate')
+    expect(namedArmorAbilities(entry).find(ability => ability.actions === 'Two Actions')).toBeDefined()
+    expect(effectiveArmor({ ...c, level: 20 }, catalog, armor).potency)
+      .toBeGreaterThan(effectiveArmor({ ...c, level: 5 }, catalog, armor).potency)
+    if (name === 'Numerian Steel Breastplate') {
+      expect(resistances(c, catalog)).toContainEqual({ damage: 'Fire', value: 5, source: name })
+      expect(entry.description).toContain('1d10 electricity')
+    } else {
+      expect(effectiveArmor(c, catalog, armor).runes).toContain('Glamered')
+      expect(effectiveArmor(c, catalog, armor).runes.length).toBeLessThanOrEqual(3)
+      expect(entry.data.bulk).toBe(1)
+      expect(entry.data.named_armor_material).toBe('Dawnsilver')
+      expect(entry.description).toContain('chromatic wall')
+    }
+  }
+})
+
 it('provides Sanguine Klar grades, integrated Wounding, and scaling reinforcing runes', () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
   const catalog = mapAonHits(hits.filter(hit => ['equipment-1859', 'equipment-1859-1616', 'equipment-1859-1617', 'shield-12']

@@ -446,6 +446,11 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
         ? installed.filter(other => other.name === item.name && other.entryId === item.entryId && other.slot === item.slot).length : 1
       return <li key={item.id}><div className="rune"><EntryDescription name={item.name} entry={entry} entries={entries} />
         {count > 1 && <span aria-label={`${count} ${item.name}`}> ×{count}</span>}
+        {/^\s*Neural Dampener(?:\s*\((?:Commercial|Tactical|Advanced)\))?\s*$/i.test(item.name) && <><label>
+          <input type="checkbox" checked={!!item.mentalDefenseActive}
+            onChange={event => save({ augmentations: installed.map(existing => existing.id === item.id
+              ? { ...existing, mentalDefenseActive: event.target.checked } : existing) })} /> Raise Mental Defenses <ActionIcon actions="Single Action" />
+        </label><SourceNote source="Raise Mental Defenses" note="Once per day, gain a circumstance bonus to Will saves and Will DC against mental effects for 1 minute." /></>}
         {isQuickChargeHand(item.name) && <> <ActionIcon actions="Free Action" /></>}
         {isQuantumMultitoolAppendage(item.name) && <> <ActionIcon actions="Reaction" /></>}
         {spellUses && itemSpell ? <span className="focus-tracker" role="group"

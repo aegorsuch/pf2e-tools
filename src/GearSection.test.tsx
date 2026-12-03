@@ -8,7 +8,7 @@ import { activeAnimalFeatures, animalStrengthRuneSources, animalStrengthSource, 
   automaticArmorUpgradeSlotsUsed, automaticArmorUpgradeUsesSlot, automaticSpecificArmorUpgrades,
   armorUpgradeEntries, effectiveArmor, effectiveWeapon, equippedWeaponHands, featEffectChange, hardpointWeaponEligible, hasParryWeapon,
   installedWeaponUpgrades, inventiveOffensiveChange, movementSpeeds, ownedWeapons, parryValue,
-  resistances, senses, spellActiveChange, totalHandCapacity, usesWeaponUpgrades, weaponAttack, weaponEquipped, weaponHands } from './builder'
+  resistances, savingThrowBreakdown, senses, spellActiveChange, totalHandCapacity, usesWeaponUpgrades, weaponAttack, weaponEquipped, weaponHands } from './builder'
 import { INVENTOR_ARMOR_ID } from './grantedArmor'
 import type { Character, ContentEntry, OwnedArmor, OwnedShield, OwnedWeapon } from './types'
 import { ARMOR_GAUNTLETS, BLEED_MODULE, WOUNDING_MODULE_TACTICAL, ATTACHED_WEAPONS, DISARMING_RUNE, GAUNTLET, GRAPPLING_MODULE, GRAPPLING_RUNE, SHOVING_MODULE, SHOVING_RUNE, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_HANDWRAPS, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, OVERSIZED_THROW, PILOTING_INTERFACES } from './supplemental'
@@ -43,6 +43,24 @@ const character = (feats: Character['feats'], livingWeapon = false): Character =
   abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
   feats, equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
   weapons: [{ id: 'w', name: 'Longsword', potency: 3, striking: 1, runes: ['Wounding', 'Flaming'], livingWeapon }],
+})
+
+it('applies installed Neural Dampener grade resistance and conditional mental defenses', () => {
+  for (const [grade, value] of [['Commercial', 5], ['Tactical', 10], ['Advanced', 15]] as const) {
+    const name = `Neural Dampener (${grade})`
+    const entry: ContentEntry = { ...shifting, id: name, systems: ['sf2e'], name,
+      data: { item_category: 'augmentations', item_activation_action_ids: '292-raise-mental-defenses', resistances: 'mental=5,mental=10,mental=15' } }
+    const item = { id: 'implant', entryId: name, name, slot: 'standard', mentalDefenseActive: true }
+    const c = { ...character([]), systems: ['sf2e'] as Character['systems'], augmentations: [item] }
+    expect(resistances(c, [entry])).toContainEqual({ damage: 'Mental', value, source: name })
+    expect(resistances({ ...c, augmentations: [], equipment: [{ name, qty: 1 }] }, [entry])).toEqual([])
+    expect(savingThrowBreakdown(c, [entry], 'Will').notes?.join(' ')).toContain(`+${value / 5} circumstance to Will DC against mental effects`)
+    expect(savingThrowBreakdown({ ...c, augmentations: [{ ...item, mentalDefenseActive: false }] }, [entry], 'Will').notes?.join(' ') ?? '')
+      .not.toContain('Neural Dampener')
+    const markup = renderToStaticMarkup(<Augmentations c={c} entries={[entry]} save={() => {}} />)
+    expect(markup).toContain('Raise Mental Defenses')
+    expect(markup).toContain(`Spend ${name} use 1`)
+  }
 })
 
 it('tracks quantities and spent thrown weapons without merging separate weapons', () => {

@@ -44,6 +44,8 @@ export const isSupportedMutagen = (entry: ContentEntry) => entry.systems.include
 
 export function canUseTwoMutagens(c: Character, entries: ContentEntry[] = []) {
   if (!c.systems.includes('pf2e') || c.className !== 'Alchemist' || c.level < 13) return false
+  if (c.feats.some(feat => feat.name === 'Versatile Researcher' && feat.choice === 'Mutagenist'
+    && featTakenLevel(feat) <= c.level)) return true
   if (c.subclass !== undefined) return c.subclass === 'Mutagenist'
   const raw = c.imported?.raw
   const build = raw && typeof raw === 'object' && 'build' in raw ? raw.build : raw
