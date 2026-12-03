@@ -319,6 +319,9 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
       return rank >= 1 ? [{ label: 'Damage', dice: rank + 1, sides: 6, type: 'piercing or slashing',
         additional: { dice: 0, sides: 0, bonus: rank + 1, type: 'persistent bleed' },
         note: 'Double damage and bleed on a critical success' }] : []
+    case 'Bone Spray':
+      return rank >= 2 ? [{ label: 'Damage', dice: rank, sides: 10, type: 'piercing',
+        additional: { dice: 0, sides: 0, bonus: rank - 1, type: 'persistent bleed' } }] : []
     case 'Cataclysm':
       return rank >= 10 ? [{ label: 'Damage', dice: 3, sides: 10, type: 'acid', components: [
         { dice: 3, sides: 10, type: 'bludgeoning (grounded)' },

@@ -139,6 +139,16 @@ it('adds Blood Rage to attack damage without changing later triggered damage', (
   expect(rend).not.toContain('1d10+4 force')
 })
 
+it('makes Bone Spray damage rollable and heightens piercing and bleed', () => {
+  const spray: ContentEntry = { id: 'bone-spray', name: 'Bone Spray', systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 2, traits: [], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+  const html = renderToStaticMarkup(<SpellActions name="Bone Spray" entry={spray} rank={4} />)
+  expect(html).toContain('Roll Bone Spray: Damage')
+  expect(html).toContain('4d10 piercing')
+  expect(html).toContain('3 persistent bleed')
+  expect(renderToStaticMarkup(<SpellActions name="Bone Spray" entry={spray} rank={2} />)).toContain('2d10 piercing')
+})
+
 it('rolls Chromatic Ray colors and heightened intense color without applying hit outcomes', () => {
   const random = vi.spyOn(Math, 'random')
   for (const [index, color, damage] of [[0, 'Red', 30], [1, 'Orange', 40], [2, 'Yellow', 50], [3, 'Green', 25]] as const) {
