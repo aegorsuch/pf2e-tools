@@ -644,11 +644,11 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
     { ...homebrewFeat('solarian-paragons-guard', "Paragon's Guard", 12, ['Solarian', 'Stance'],
       'Requirements: You are wielding a shield. While in this stance, your shield remains raised.',
       { class: 'Solarian', actions: 'Single Action', requirements: 'You are wielding a shield.' }), systems: ['sf2e'] },
-    ...([['tactical', 'Tactical', 6, 2, 'Augmented Dedication'], ['advanced', 'Advanced', 10, 3, 'Augmented Body (Tactical)'],
-      ['superior', 'Superior', 14, 4, 'Augmented Body (Advanced)']] as const).map(([id, grade, level, slots, prerequisite]) =>
+    ...([['tactical', 'Tactical', 2, 'Augmented Dedication'], ['advanced', 'Advanced', 4, 'Augmented Body (Tactical)'],
+      ['superior', 'Superior', 10, 'Augmented Body (Advanced)'], ['elite', 'Elite', 12, 'Augmented Body (Superior)'],
+      ['ultimate', 'Ultimate', 16, 'Augmented Body (Elite)'], ['paragon', 'Paragon', 19, 'Augmented Body (Ultimate)']] as const).map(([id, grade, level, prerequisite]) =>
       ({ ...homebrewFeat(`augmented-body-${id}`, `Augmented Body (${grade})`, level, ['Archetype'],
-        `Your body supports ${slots} additional implants. This replaces the implant limit increase from any lower grade of Augmented Body, so your total grade bonus is ${slots}.`,
-        { archetype: 'Augmented', prerequisite }), systems: ['sf2e'] as ContentEntry['systems'] })),
+        'Your body supports one additional implant.', { archetype: 'Augmented', prerequisite }), systems: ['sf2e'] as ContentEntry['systems'] })),
     VERSATILE_THESIS_FEAT,
     homebrewFeat('versatile-researcher', 'Versatile Researcher', 12, ['Alchemist'],
       'Choose a different alchemist research field you do not already have. You gain its field formulas, field benefits and Field Discovery, and you count as having that research field for prerequisites.\n\nSpecial: You can select this feat multiple times, choosing a different research field each time.',

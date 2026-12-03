@@ -477,7 +477,7 @@ it('scales augmentation damage by grade and grants Flaming Module and handwrap-r
 it('adds implant slots from higher Augmented archetype feats and grants Venom Spur a Radiation Module', () => {
   const feat = (name: string, level: number) => ({ name, type: 'Archetype Feat', level, slot: `archetype:${level}:0` })
   const c: Character = { ...base, systems: ['sf2e'], level: 14, feats: [feat('Augmented Body (Tactical)', 6), feat('Augmented Body (Advanced)', 10)] }
-  expect(augmentationLimit(c)).toBe(augmentationLimit({ ...c, feats: [] }) + 3)
+  expect(augmentationLimit(c)).toBe(augmentationLimit({ ...c, feats: [] }) + 2)
   const rad = { id: 'rad', systems: ['sf2e'], kind: 'item', source: 'official', name: 'Radiation Module (Commerical)', level: 7, traits: [],
     description: '', data: { item_subcategory: 'Weapon Upgrades' }, effects: [], updatedAt: 1 } as unknown as ContentEntry
   const spur = { ...c, level: 8, augmentations: [{ id: 'a', entryId: 'a', name: 'Venom Spur', slot: 'standard' }] }
