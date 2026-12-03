@@ -378,8 +378,9 @@ export const SUPERIOR_DATAJACK: ContentEntry = {
 
 export const CYBERNETIC_GRADES: ContentEntry[] = [
   { name: 'Claws', text: 'You gain a claw unarmed attack and its critical specialization effect on a critical hit.', grades: [['Advanced', 10], ['Superior', 15]] },
+  { name: 'Laser eye', text: 'You gain a laser eye ranged unarmed attack.', grades: [['Tactical', 8], ['Advanced', 12], ['Superior', 16]] },
   { name: 'Bone Blade', text: 'You gain a bone blade unarmed attack that you can extend or retract with a single Interact action.', grades: [['Advanced', 10], ['Superior', 15]] },
-  { name: 'Hook Claws', text: 'You gain a claw unarmed attack and a climb Speed.', grades: [['Advanced', 12], ['Superior', 17]] },
+  { name: 'Hook Claws', text: 'You gain a claw unarmed attack and a climb Speed equal to your land Speed.', grades: [['Advanced', 12], ['Superior', 17]] },
 ].flatMap(({ name, text, grades }) => grades.map(([grade, level]) => ({
   id: `homebrew:cybernetic-${name.toLowerCase().replace(/\s+/g, '-')}-${String(grade).toLowerCase()}`, systems: ['sf2e'], kind: 'item', source: 'homebrew',
   name: `${name} (${grade})`, level: Number(level), traits: name === 'Hook Claws' ? ['Tech', 'Uncommon'] : ['Biotech'],

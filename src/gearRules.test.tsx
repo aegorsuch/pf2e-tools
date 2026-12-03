@@ -447,6 +447,17 @@ it('offers Advanced and Superior cybernetic grades with matching upgrade slots',
   expect([slots('Claws (Commercial)'), slots('Claws (Tactical)'), slots('Claws (Advanced)'), slots('Claws (Superior)')]).toEqual([1, 2, 3, 4])
 })
 
+it('gives Hook Claws a climb Speed by grade and Laser eye higher grades', () => {
+  const climb = (name: string) => movementSpeeds({ ...base, systems: ['sf2e'], augmentations: [{ id: 'a', entryId: 'a', name, slot: 'standard' }] }, [])
+    .find(speed => speed.name === 'Climb')?.feet
+  const land = movementSpeeds({ ...base, systems: ['sf2e'] }, [])[0].feet
+  expect([climb('Hook Claws (Commercial)'), climb('Hook Claws (Tactical)'), climb('Hook Claws (Superior)')])
+    .toEqual([15, Math.max(20, land), land])
+  expect(CYBERNETIC_GRADES.map(entry => entry.name)).toEqual(expect.arrayContaining(['Laser eye (Tactical)', 'Laser eye (Superior)']))
+  expect(augmentationUpgradeSlots({ ...base, systems: ['sf2e'], augmentations: [{ id: 'a', entryId: 'a', name: 'Laser eye (Superior)', slot: 'standard' }] },
+    weaponEntry([], '', 'sf2e:augmentation:laser-eye'))).toBe(4)
+})
+
 it('gives two Bone Blades the Twin trait as separate attacks', () => {
   const blade = (id: string) => ({ id, entryId: id, name: 'Bone Blade', slot: 'standard' })
   const c: Character = { ...base, systems: ['sf2e'], augmentations: [blade('a'), blade('b')] }

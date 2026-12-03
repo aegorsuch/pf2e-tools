@@ -4645,6 +4645,11 @@ export function movementSpeeds(c: Character, entries: ContentEntry[], options: M
     const fly = atLandSpeed('Fly', 'Sky Master Mask')
     movement.push({ ...fly, feet: isFeatEffectActive(c, 'Sky Master Mask') ? fly.feet * 2 : fly.feet })
   }
+  for (const item of (c.systems.includes('sf2e') ? c.augmentations ?? [] : []).filter(item => augmentationFamily(item.name) === 'hook claws')) {
+    const grade = /\((Commercial|Tactical|Advanced|Superior)\)$/i.exec(item.name)?.[1]?.toLowerCase()
+    movement.push(grade === 'advanced' || grade === 'superior' ? atLandSpeed('Climb', item.name)
+      : grade === 'tactical' ? fixed('Climb', Math.max(20, land), item.name) : fixed('Climb', 15, item.name))
+  }
   for (const item of c.systems.includes('sf2e') ? c.augmentations ?? [] : []) {
     const entry = entries.find(candidate => candidate.id === item.entryId)
     const fins = /^Fins(?: \((Commercial|Tactical|Advanced|Superior)\))?$/i.exec(item.name)
