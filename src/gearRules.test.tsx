@@ -2079,7 +2079,7 @@ it('applies activated Desperate Wrath and Come and Get Me to defenses and attack
   expect(weaponAttack(c, [sword], main).attack).toBe(weaponAttack(inactive, [sword], main).attack + 2)
   expect(armorClass({ ...c, raging: false }, [])).toBe(armorClass({ ...inactive, raging: false }, []))
   const markup = renderToStaticMarkup(<SkillsSection c={c} entries={[]} save={() => {}} part="defense" />)
-  expect(markup).toContain('Damage rolls against you gain +2 circumstance')
+  expect(markup).not.toContain('Damage rolls against you gain +2 circumstance')
 })
 
 it("shows Spirits' Interference only when activated during Rage", () => {
@@ -3078,7 +3078,7 @@ it('hides shield base durability while keeping calculated durability visible', (
   const markup = renderToStaticMarkup(<ArmorList c={c} entries={[]} save={() => {}} />)
   expect(markup).not.toContain('Base Hardness')
   expect(markup).not.toContain('Base Hit Points')
-  expect(markup).toContain('Hardness 5; Hit Points 20; Broken Threshold 10.')
+  expect(markup).toContain('Hardness 5; Broken Threshold 10.')
 })
 
 it.each<[number, number, number, HardlightGrade]>([

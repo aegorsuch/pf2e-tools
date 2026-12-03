@@ -2591,7 +2591,7 @@ export function ShieldAttachment({ c, entries, save, shield }: SectionProps & { 
 function ShieldDurability({ c, entries, shield }: Pick<SectionProps, 'c' | 'entries'> & { shield: OwnedShield }) {
   const stats = shieldStats(shield, c, entries)
   const blessing = blessedShieldBenefit(c, shield, entries)
-  return <small>Hardness {stats.hardness}; Hit Points {stats.hp}; Broken Threshold {Math.floor(stats.hp / 2)}.
+  return <small>Hardness {stats.hardness}; Broken Threshold {Math.floor(stats.hp / 2)}.
     {blessing && <>{' '}<SourceNote source="Blessed Shield" note={blessing.rune
       ? `Grants ${blessing.rune} reinforcing rune while this shield is wielded; stronger installed reinforcement remains effective.`
       : 'Matching reinforcing rune or sturdy shield grants +1 Hardness instead.'} /></>}
@@ -2602,7 +2602,7 @@ function ShieldHitPoints({ c, entries, save, shield }: SectionProps & { shield: 
   const maximum = shieldStats(shield, c, entries).hp
   const current = Math.max(0, Math.min(maximum, maximum - shield.damage))
   return <div className="row" role="group" aria-label={`${shield.name} hit points`}>
-    <span>HP {current} / {maximum}</span>
+    <span>Hit Points {current} / {maximum}</span>
     <button type="button" aria-label={`Decrease ${shield.name} HP`} disabled={current <= 0}
       onClick={() => save(shieldChange(c, shield, { damage: maximum - current + 1 }))}>−</button>
     <button type="button" aria-label={`Increase ${shield.name} HP`} disabled={current >= maximum}

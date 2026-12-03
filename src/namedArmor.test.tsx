@@ -795,7 +795,7 @@ it('builds a Klar variant with its integrated slashing or piercing weapon', () =
   expect(shieldMarkup).not.toContain('Attached weapon')
   expect(shieldMarkup).toContain('Recover 4 HP')
   expect(shieldMarkup).toContain('>Scale of Igroon Klar (Invested)</button>')
-  expect(shieldMarkup).toContain('Hardness 10; Hit Points 118; Broken Threshold 59')
+  expect(shieldMarkup).toContain('Hardness 10; Broken Threshold 59')
   expect(shieldMarkup).not.toContain('Shield material')
   expect(shieldMarkup).not.toContain('Hardness 20, HP 160, BT 80')
   const legacy = { ...c, shield: { ...owned, name: 'Scale of Igroon (Klar)' } }
@@ -876,7 +876,7 @@ it('keeps situational effects manual and exposes source activations in expandabl
   expect(html).toContain('Counteract rank 9th')
   expect(html).not.toContain('additional +1 item bonus only on saves versus poison')
   expect(html).not.toContain('tracked manually')
-  expect(html).toContain('Hardness 20; Hit Points 160; Broken Threshold 80')
+  expect(html).toContain('Hardness 20; Broken Threshold 80')
   expect(html).toContain('Recover 4 HP (start of wielder’s turn)')
   expect(namedArmorAbilities(armorEntry(c, entries, hideEmbraceName)).map(ability => ability.actions))
     .toEqual([undefined, 'Free Action', 'Two Actions', 'Free Action', undefined])

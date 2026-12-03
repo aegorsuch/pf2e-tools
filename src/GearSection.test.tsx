@@ -1688,7 +1688,7 @@ it('grants Chitinous Shield without occupying a hand and automatically improves 
   expect(ownedShields(c).find(item => item.id === shield.id)).toMatchObject({ hardness: 7, hp: 68, damage: 4, raised: true })
   const markup = renderToStaticMarkup(<ArmorList c={c} entries={[sword]} save={() => {}} part="shield" />)
   expect(markup).toContain('Raise Chitinous Shield')
-  expect(markup).toContain('Hardness 7; Hit Points 68; Broken Threshold 34')
+  expect(markup).toContain('Hardness 7; Broken Threshold 34')
   expect(markup).not.toContain('Grade Advanced')
   expect(markup).not.toContain('aria-label="Chitinous Shield grade"')
   expect(renderToStaticMarkup(<ArmorList c={{ ...c, level: 20 }} entries={[sword]} save={() => {}} part="shield" />))
