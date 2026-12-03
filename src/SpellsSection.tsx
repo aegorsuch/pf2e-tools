@@ -1270,7 +1270,7 @@ function bloodRageSpellDamage(c: Character, entries: ContentEntry[], entry?: Con
   return activeFeatsNamed(c, 'Exultant Blood Magic').length ? damage * 2 : damage + 3
 }
 
-function SpellItem({ c, entries = [], name, nameControl, entry, note, onRemove, active, onToggle, activeLabel, activeActions, children, inlineControls, effectControls, effectRank, rank, saveDC, attackBonus, actionControls, spellcastingModifier }: {
+function SpellItem({ c, entries = [], name, nameControl, entry, note, onRemove, active, onToggle, activeLabel, activeActions, children, inlineControls, effectControls, effectRank, rank, saveDC, attackBonus, actionControls, spellcastingModifier, durationControl }: {
   c: Character
   entries?: ContentEntry[]
   name: string; entry?: ContentEntry; note?: ReactNode; onRemove?: () => void
@@ -1287,6 +1287,7 @@ function SpellItem({ c, entries = [], name, nameControl, entry, note, onRemove, 
   saveDC?: number
   attackBonus?: number
   spellcastingModifier?: number
+  durationControl?: ReactNode
 }) {
   const metadata = spellMetadata(entry, rank, c, entries)
   const activeToggle = onToggle && <label><input type="checkbox" aria-label={`${name} active`} checked={!!active}
@@ -1318,7 +1319,7 @@ function SpellItem({ c, entries = [], name, nameControl, entry, note, onRemove, 
           note="After using Guiding Heal, a one- or two-action heal grants its target +1 status to AC, saves, and attack rolls until the end of your next turn. Status bonuses do not stack." />}
         {note && <small>{note}</small>}
       </div>
-      <span><small>Duration</small>{metadata.duration}{metadata.durationNote
+      <span><small>Duration</small>{durationControl ?? metadata.duration}{!durationControl && metadata.durationNote
         && <SourceNote source="Persistent Animal Feature" note={metadata.durationNote} inlineSource={false} />}</span>
       <span><small>Range</small>{metadata.range}</span>
       <span><small>Defense</small>{spellSave(metadata.save, saveDC, entry, attackBonus, c)}</span>
@@ -1767,6 +1768,14 @@ function RitualsContent({ c, entries, save }: SectionProps) {
       const manuallyAdded = manualNames.some(ritual => ritual.toLowerCase() === key)
       return <SpellItem c={c} key={key} name={entry?.name ?? name} entry={entry} rank={entry?.level ?? 0}
         actionControls={<ActionIcon entry={entry} showOther />}
+        durationControl={key === 'collective memories' ? (() => {
+          const used = !!c.ritualUses?.[key]
+          const label = `${used ? 'Restore' : 'Spend'} ${entry?.name ?? name} use 1`
+          return <span className="focus-tracker" role="group" aria-label={`${used ? 0 : 1} of 1 uses remaining`}>
+            <button type="button" className="focus-point" aria-label={label} title={label} aria-pressed={!used}
+              onClick={() => save({ ritualUses: { ...c.ritualUses, [key]: !used } })} />
+          </span>
+        })() : undefined}
         note={!entry && <span role="status">Ritual data unavailable.</span>}>
         {manuallyAdded && !grantedNames.has(key) && <button type="button" className="spell-remove"
           aria-label={`Remove ritual ${entry?.name ?? name}`} title="Remove" onClick={() => confirmRemoval(`ritual "${name}"`,

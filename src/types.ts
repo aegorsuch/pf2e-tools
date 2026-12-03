@@ -445,6 +445,7 @@ export interface Character {
   munitionsPreparations?: string[]
   munitionsUsed?: boolean[]
   dailyCrafting?: Record<string, number>
+  ritualUses?: Record<string, boolean>
   brastlewarkFormulaMode?: 'standard' | 'other'
   brastlewarkFormulaChoices?: string[]
   // Configured weapons, armor and shield; armor/shield fall back to equipment when unset

@@ -1014,6 +1014,9 @@ it('adds Collective Memories while Ancestral hide is worn and preserves manual r
     const c = { ...character, armors: [owned(name)], rituals: ['Collective Memories'] }
     const html = renderToStaticMarkup(<SpellsSection c={c} entries={catalog} save={() => {}} />)
     expect(html).toContain('aria-haspopup="dialog">Collective Memories</button>')
+    expect(html).toContain('aria-label="1 of 1 uses remaining"')
+    const spent = renderToStaticMarkup(<SpellsSection c={{ ...c, ritualUses: { 'collective memories': true } }} entries={catalog} save={() => {}} />)
+    expect(spent).toContain('aria-label="0 of 1 uses remaining"')
     expect(html).not.toContain('aria-label="Remove ritual Collective Memories"')
     const unworn = renderToStaticMarkup(<SpellsSection c={{ ...c, armors: [{ ...c.armors[0], worn: false }] }} entries={catalog} save={() => {}} />)
     expect(unworn).toContain('aria-label="Remove ritual Collective Memories"')
