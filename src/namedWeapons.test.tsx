@@ -1649,6 +1649,20 @@ it("implements Reaper's Lancet as an Exquisite Sword Cane or its sheath, both +1
   expect(found.every(entry => entry.data.named_weapon_potency === 1 && entry.data.named_weapon_striking === 1)).toBe(true)
 })
 
+it("scales Reaper's Lancet and its sheath with orichalcum and automatic runes", () => {
+  const cane = (name: string): ContentEntry => ({ ...bow(name, false, false), traits: ['Agile', 'Finesse', 'Parry', 'Twin'],
+    data: { damage: '1d6 piercing', range: 0, weapon_type: 'Melee', weapon_category: 'Martial', weapon_group: 'Sword', hands: 1, bulk: 'L' } })
+  const item: ContentEntry = { ...winter, id: 'lancet', name: "Reaper's Lancet", level: 5, traits: ['Magical', 'Poison', 'Unique'],
+    description: 'Base Weapon Exquisite Sword Cane\n\nThis custom +1 striking exquisite sword cane was gilded.',
+    data: { item_subcategory: 'Specific Magic Weapons', url: 'https://2e.aonprd.com/Equipment.aspx?ID=1' } }
+  const catalog = [cane('Exquisite Sword Cane'), cane('Exquisite Sword Cane Sheath'), item,
+    ...makeNamedWeaponEntries([cane('Exquisite Sword Cane'), cane('Exquisite Sword Cane Sheath'), item], [])]
+  const lancet = effectiveWeapon({ ...c, level: 15, className: 'Fighter' }, catalog, owned("Reaper's Lancet"))
+  expect(lancet.runes).toEqual(expect.arrayContaining(['Wounding', 'Poison (Greater)', 'Keen', 'Grievous']))
+  const sheath = effectiveWeapon({ ...c, level: 9, className: 'Fighter' }, catalog, owned("Reaper's Lancet (Exquisite Sword Cane Sheath)"))
+  expect(sheath.runes).toEqual(expect.arrayContaining(['Crushing (Greater)', 'Shockwave', 'Impactful', 'Grievous']))
+})
+
 it('keeps every built-in Bloody Fang rune despite the potency rune cap', () => {
   const dagger: ContentEntry = { ...bow('Dagger', false, false), traits: ['Agile', 'Finesse', 'Thrown 10 ft.', 'Versatile S'],
     data: { damage: '1d4 piercing', range: 0, thrown_range: 10, weapon_type: 'Melee', weapon_category: 'Simple', weapon_group: 'Knife', hands: 1, bulk: 'L' } }

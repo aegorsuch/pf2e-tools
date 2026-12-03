@@ -331,6 +331,15 @@ export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: Ow
       named_weapon_runes: [...new Set([...runes.filter(rune => !['Shock', 'Grievous'].includes(runeBase(rune))),
         at >= 15 ? 'Shock (Greater)' : 'Shock', 'Grievous', 'Serrating'])].join(';') } }
   }
+  if (source === "Reaper's Lancet") {
+    const at = level ?? entry.level
+    const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
+    const sheath = entry.data.named_weapon_base === 'Exquisite Sword Cane Sheath'
+    const granted = sheath ? [at >= 9 ? 'Crushing (Greater)' : 'Crushing', 'Shockwave', 'Impactful', 'Grievous']
+      : ['Wounding', at >= 15 ? 'Poison (Greater)' : 'Poison', 'Keen', 'Grievous']
+    return { ...entry, data: { ...entry.data, named_weapon_material: `Orichalcum (${at >= 18 ? 'High' : 'Standard'}-Grade)`,
+      named_weapon_runes: [...new Set([...runes.filter(rune => !granted.some(grant => runeBase(grant) === runeBase(rune))), ...granted])].join(';') } }
+  }
   if (source === 'Bloody Fang') {
     const at = level ?? entry.level
     const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
