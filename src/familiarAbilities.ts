@@ -56,6 +56,10 @@ export function combineWaspAndAquaticFamiliar(c: Character) {
   return getSettings().combineWaspAndAquaticFamiliar && familiarSelection(c).wasp && aquaticPetFamiliar(c)
 }
 
+export function combineAlchemicalAndAquaticFamiliar(c: Character) {
+  return getSettings().combineAlchemicalAndAquaticFamiliar && familiarSelection(c).alchemical && aquaticPetFamiliar(c)
+}
+
 export function familiarSelection(c: Character) {
   const leshyGrant = activeFeatsNamed(c, 'Leshy Familiar').length > 0
   const undeadGrant = activeFeatsNamed(c, 'Undead Familiar').length > 0
@@ -172,8 +176,10 @@ export function familiarAbilitySlots(c: Character, entries: ContentEntry[], isWa
     activeSpecific, selectableAbilityLimit, emissaryAbility, leshySecret, leshyAbility }
 }
 
-export function combinedWaspAbilityLimit(c: Character, entries: ContentEntry[]) {
-  return Math.max(4, familiarAbilitySlots(c, entries, true).selectableAbilityLimit, c.waspFamiliar?.abilities?.length ?? 0)
+export function combinedWaspAbilityLimit(c: Character, entries: ContentEntry[], wasp = true) {
+  return wasp
+    ? Math.max(4, familiarAbilitySlots(c, entries, true).selectableAbilityLimit, c.waspFamiliar?.abilities?.length ?? 0)
+    : familiarAbilitySlots(c, entries, false).selectableAbilityLimit
 }
 
 export function activeFamiliarAbilities(c: Character, entries: ContentEntry[]) {
@@ -215,7 +221,8 @@ export function activeFamiliarAbilities(c: Character, entries: ContentEntry[]) {
     const others = [...grants, ...(emissaryAbility ? [emissaryAbility] : []), ...choices.filter((_, otherIndex) => otherIndex !== index)]
     return familiarAbilityUnavailableReason(entry, c, others, state.undeadFamiliar, entries, choices.slice(0, index)) ? [] : [entry.name]
   }), ...(emissaryAbility && (key(emissaryAbility) !== 'medic' || familiarMedicRank(c) !== undefined) ? [emissaryAbility] : []),
-  ...(leshySecret ? [leshySecret] : []), ...grants, ...aquaticAbilities]
+  ...(leshySecret ? [leshySecret] : []), ...grants, ...aquaticAbilities,
+  ...(combineAlchemicalAndAquaticFamiliar(c) ? ['Darkvision', 'Tough'] : [])]
 }
 
 export function familiarSpellBenefits(c: Character, entries: ContentEntry[], slots: Record<number, number>) {

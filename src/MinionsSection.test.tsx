@@ -89,6 +89,22 @@ it('omits placeholder companion names without hiding real names', () => {
   expect(c.companions![0].name).toBe('NA')
 })
 
+it('combines the alchemical familiar and aquatic pet into one familiar', () => {
+  const previous = getSettings()
+  onTestFinished(() => updateSettings(previous))
+  updateSettings({ aquaticPetFamiliar: true, combineAlchemicalAndAquaticFamiliar: true })
+  let c: Character = { id: 'alchemical-aquatic', name: 'Test', systems: ['pf2e'], level: 8, className: 'Alchemist',
+    abilities: { str: 10, dex: 10, con: 10, int: 18, wis: 10, cha: 10 },
+    feats: [{ name: 'Alchemical Familiar', type: 'Class Feat', level: 1 }, { name: 'Friend of the Sea', type: 'Class Feat', level: 1 }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    familiar: { abilities: ['Climber'] }, pet: { name: 'Fish', abilities: ['Darkvision', 'Tough'] } }
+  const html = renderToStaticMarkup(<MinionsContent c={c} entries={[]} save={patch => { c = { ...c, ...patch } }} />)
+  expect(html).not.toContain('<h4>Aquatic Pet</h4>')
+  expect(html).toContain('Breathes water instead of air.')
+  updateSettings({ combineAlchemicalAndAquaticFamiliar: false })
+  expect(renderToStaticMarkup(<MinionsContent c={c} entries={[]} save={() => {}} />)).toContain('<h4>Aquatic Pet</h4>')
+})
+
 it('keeps the alchemical familiar with intelligence-based skills', () => {
   let c: Character = { id: 'alchemical-familiar', name: 'Test', systems: ['pf2e'], level: 8, className: 'Alchemist',
     abilities: { str: 10, dex: 10, con: 10, int: 18, wis: 10, cha: 10 },
