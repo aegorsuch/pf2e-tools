@@ -6,7 +6,7 @@ export function briarSharpnessPoints(value: number | undefined) {
   return value !== undefined && Number.isSafeInteger(value) && value >= 0 ? Math.min(value, BRIAR_MAX_SHARPNESS) : 0
 }
 
-const basePattern = "(?:Composite )?(?:Shortbows?|Longbows?)|Dancer['\u2019]s Spear|Dwarven War ?Axe|Elven Curve Blade|Bastard Sword|Dueling Pistol|Fighting Fan|Light Hammer|Gun Sword|Longsword|Shortsword|Greatsword|Greataxe|Morningstar|Longspear|Guisarme|Glaive|Rapier|Scimitar|Spear|Club|Dart|Hatchet|Spiked Gauntlet|Javelin|Harpoon|Earthbreaker"
+const basePattern = "Dagger|(?:Composite )?(?:Shortbows?|Longbows?)|Dancer['\u2019]s Spear|Dwarven War ?Axe|Elven Curve Blade|Bastard Sword|Dueling Pistol|Fighting Fan|Light Hammer|Gun Sword|Longsword|Shortsword|Greatsword|Greataxe|Morningstar|Longspear|Guisarme|Glaive|Rapier|Scimitar|Spear|Club|Dart|Hatchet|Spiked Gauntlet|Javelin|Harpoon|Earthbreaker"
 const weaponBase = new RegExp(`\\bBase Weapon\\s+(${basePattern})\\b`, 'i')
 const enchantment = new RegExp(`\\+([1-4])\\s+([^.!?\\n]{0,100}?)\\b(?:${basePattern})\\b`, 'i')
 const BASES: Record<string, string[]> = {
@@ -27,6 +27,7 @@ const BASES: Record<string, string[]> = {
   'Cane of the Maelstrom': ['Club'],
   "Clear Cutter's Axe": ['Hatchet'],
   'Fungicidal Hatchet': ['Hatchet'],
+  'Bloody Fang': ['Dagger'],
   'Frost Brand': ['Greatsword'],
   Gearblade: ['Greatsword', 'Bastard Sword', 'Longsword', 'Shortsword'],
   'Scalding Gauntlets': ['Spiked Gauntlet', 'Gauntlet', 'Bladed Gauntlet', 'Clawed Gauntlet'],
@@ -328,6 +329,14 @@ export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: Ow
     return { ...entry, data: { ...entry.data, named_weapon_material: `Adamantine (${at >= 17 ? 'High' : 'Standard'}-Grade)`,
       named_weapon_runes: [...new Set([...runes.filter(rune => !['Shock', 'Grievous'].includes(runeBase(rune))),
         at >= 15 ? 'Shock (Greater)' : 'Shock', 'Grievous', 'Serrating'])].join(';') } }
+  }
+  if (source === 'Bloody Fang') {
+    const at = level ?? entry.level
+    const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
+    return { ...entry, data: { ...entry.data,
+      ...(at >= 17 ? { named_weapon_material: `Orichalcum${at >= 18 ? ' (High-Grade)' : ''}` } : {}),
+      named_weapon_runes: [...new Set([...runes.filter(rune => runeBase(rune) !== 'Poison'),
+        'Returning', at >= 15 ? 'Poison (Greater)' : 'Poison'])].join(';') } }
   }
   if (source === 'Fungicidal Hatchet') {
     const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)

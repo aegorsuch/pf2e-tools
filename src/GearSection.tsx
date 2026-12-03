@@ -148,6 +148,7 @@ const damageRuneSummary = (weapon: OwnedWeapon, attack: ReturnType<typeof weapon
 export const upgradeDamageSummary = (attack: ReturnType<typeof weaponAttack>) => {
   const damage: Record<string, string> = {
     'Acid Module': '1d6 acid',
+    'Bleed Module': '1d6 persistent bleed',
     'Entropic Destabilizer': '1d4 void',
     'Flaming Module': '1d6 fire',
     'Frost Module': '1d6 cold',

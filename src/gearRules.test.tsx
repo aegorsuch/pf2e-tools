@@ -5091,3 +5091,9 @@ it('links feat-granted Witch attacks to the granting feat', () => {
   const html = renderToStaticMarkup(<WeaponList c={c} entries={[armaments]} save={() => {}} displayOnly />)
   expect(html).toContain('Your nails grow into claws.')
 })
+
+it.each(['Laser eye', 'Bone Blade'])('treats %s as a fixed unarmed attack with no hand cost', name => {
+  const c: Character = { ...base, systems: ['sf2e'], augmentations: [{ id: 'a', entryId: 'a', name, slot: 'standard' }] }
+  const attack = ownedWeapons(c, []).find(weapon => weapon.name.toLowerCase() === name.toLowerCase())!
+  expect(weaponHands([], attack, c)).toBe(0)
+})

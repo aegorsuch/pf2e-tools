@@ -1415,6 +1415,20 @@ it('implements Fungicidal Hatchet with scaling Peachwood, Returning, Grievous an
   expect(namedWeaponDamage(entry)[0].value).toContain('poison')
 })
 
+it('implements Bloody Fang as a Dagger with scaling Orichalcum and Poison alongside Keen, Wounding and Returning', () => {
+  const dagger: ContentEntry = { ...bow('Dagger', false, false), traits: ['Agile', 'Finesse', 'Thrown 10 ft.', 'Versatile S'],
+    data: { damage: '1d4 piercing', range: 0, thrown_range: 10, weapon_type: 'Melee', weapon_category: 'Simple', weapon_group: 'Knife', hands: 1, bulk: 'L' } }
+  const item: ContentEntry = { ...winter, id: 'bloody-fang', name: 'Bloody Fang', level: 15, traits: ['Magical', 'Rare'],
+    description: 'Base Weapon Dagger\n\nThe bladed inner curve of this +2 greater striking keen wounding dagger has a jagged edge.',
+    data: { item_subcategory: 'Specific Magic Weapons', rarity: 'rare', url: 'https://2e.aonprd.com/Equipment.aspx?ID=3486' } }
+  const [entry] = makeNamedWeaponEntries([dagger, item], [{ name: 'Keen' }, { name: 'Wounding' }])
+  expect(entry).toMatchObject({ name: 'Bloody Fang', data: { named_weapon_potency: 2, named_weapon_striking: 2, named_weapon_runes: 'Wounding;Keen' } })
+  const at = (level: number) => withNamedWeaponState(entry, owned('Bloody Fang'), level)?.data
+  expect(at(15)).toMatchObject({ named_weapon_runes: 'Wounding;Keen;Returning;Poison (Greater)' })
+  expect(at(15)?.named_weapon_material).toBe('')
+  expect([at(17)?.named_weapon_material, at(18)?.named_weapon_material]).toEqual(['Orichalcum', 'Orichalcum (High-Grade)'])
+})
+
 it('implements Blade of the Black Sovereign as a Greatsword or Bastard Sword with scaling Shock, Grievous and Adamantine', () => {
   const sword = (name: string): ContentEntry => ({ ...bow(name, false, false), traits: ['Versatile P'],
     data: { damage: '1d12 slashing', range: 0, weapon_type: 'Melee', weapon_category: 'Martial', weapon_group: 'Sword', hands: 2, bulk: 2 } })

@@ -20,7 +20,7 @@ export async function ensureSupplementalContent() {
     import('./sfSpecificWeapons'),
   ])
   const {
-    DISARMING_RUNE, GRAPPLING_MODULE, GRAPPLING_RUNE, PARRYING_RUNE, THROWING_RUNE,
+    DISARMING_RUNE, BLEED_MODULE, GRAPPLING_MODULE, GRAPPLING_RUNE, PARRYING_RUNE, THROWING_RUNE,
     SHOVING_MODULE, SHOVING_RUNE, POISON_RUNE, GREATER_POISON_RUNE, HAFT_STRIKER_WEAPON, HUNTERS_ARROWHEADS, KILLERS_BELT_MAJOR, MAZMEZZ_DEITY,
     PLASMA_ARRAY, SUPERIOR_DATAJACK, GREATER_GENETIC_BACKUP, PILOTING_INTERFACES, CYBERNETIC_GRADES, ADVANCED_PILOTING_INSTRUMENTS, homebrewCharacterOptions, homebrewCompanions, homebrewWeapons, migrateCopiedFeats, migrateMobileHunt,
     removeColdIronTusks, BLOODRAGER_INSIGHTS,
@@ -77,7 +77,7 @@ export async function ensureSupplementalContent() {
       const group = groups.find(candidate => candidate.id === gear.data.group && candidate.kind === `${gear.kind}Group`)
       if (group && !gear.data[field]) await db.content.put({ ...gear, data: { ...gear.data, [field]: group.name }, updatedAt: Date.now() })
     }
-    for (const entry of [DISARMING_RUNE, GRAPPLING_RUNE, PARRYING_RUNE, THROWING_RUNE, SHOVING_RUNE, POISON_RUNE, GREATER_POISON_RUNE, GRAPPLING_MODULE, SHOVING_MODULE, KILLERS_BELT_MAJOR, MAZMEZZ_DEITY, PLASMA_ARRAY, SUPERIOR_DATAJACK, GREATER_GENETIC_BACKUP, ADVANCED_PILOTING_INSTRUMENTS, ...PILOTING_INTERFACES, ...CYBERNETIC_GRADES, ...HUNTERS_ARROWHEADS, ...homebrewCompanions(bases), ...homebrewWeapons([...bases, ...specificWeapons]), ...specificWeapons, ...homebrewCharacterOptions(bases)]) {
+    for (const entry of [DISARMING_RUNE, GRAPPLING_RUNE, PARRYING_RUNE, THROWING_RUNE, SHOVING_RUNE, POISON_RUNE, GREATER_POISON_RUNE, GRAPPLING_MODULE, SHOVING_MODULE, BLEED_MODULE, KILLERS_BELT_MAJOR, MAZMEZZ_DEITY, PLASMA_ARRAY, SUPERIOR_DATAJACK, GREATER_GENETIC_BACKUP, ADVANCED_PILOTING_INSTRUMENTS, ...PILOTING_INTERFACES, ...CYBERNETIC_GRADES, ...HUNTERS_ARROWHEADS, ...homebrewCompanions(bases), ...homebrewWeapons([...bases, ...specificWeapons]), ...specificWeapons, ...homebrewCharacterOptions(bases)]) {
       const existing = await db.content.get(entry.id)
       if (!existing) await db.content.add(entry)
       else if ((entry.id.startsWith('supplemental:sf2e:') || ['homebrew:clawed-gauntlet', 'homebrew:seax', DISARMING_RUNE.id, GRAPPLING_RUNE.id, PARRYING_RUNE.id, THROWING_RUNE.id, SHOVING_RUNE.id, POISON_RUNE.id, GREATER_POISON_RUNE.id, KILLERS_BELT_MAJOR.id, MAZMEZZ_DEITY.id,

@@ -8666,7 +8666,7 @@ export function weaponCanUseTwoHands(entry: ContentEntry): boolean {
 
 export function weaponHands(entries: ContentEntry[], weapon: OwnedWeapon, c?: Character): number | undefined {
   if (weapon.id === OVERSIZED_THROW.id || weapon.id === OFFENSIVE_DEFENSE_WEAPON_ID) return 0
-  const base = withNamedWeaponState(weaponEntry(entries, weapon.name), weapon)
+  const base = withNamedWeaponState(weaponEntry(entries, weapon.name, weapon.id), weapon)
   const solar = weapon.id === 'sf2e:solarian:solar-weapon' || weapon.id === 'sf2e:solarian:twin-weapon'
   const original = c && base && solar ? { ...base, traits: [...base.traits, ...solarWeaponTraits(c, weapon.id === 'sf2e:solarian:twin-weapon')] } : base
   const entry = c ? weaponWithModifications(c, weapon, original) : original
@@ -10892,7 +10892,7 @@ export function hasAutomaticWeaponFundamentals(c: Character, entries: ContentEnt
       && weapon.id !== OVERSIZED_THROW.id && weapon.name !== SHIELD_BASH.name
       && weapon.name !== HAFT_STRIKER_WEAPON.name
     || !!shieldAttachmentSource(c, weapon) && weapon.name !== SHIELD_BASH.name
-    || ["Hunter's Dawn", "Clear Cutter's Hatchet", 'Fungicidal Hatchet', 'Blade of the Black Sovereign', ...ELEMENTAL_GAUNTLET_SOURCES].includes(String(weaponEntry(entries, weapon.name, weapon.id)?.data.named_weapon_source))
+    || ["Hunter's Dawn", "Clear Cutter's Hatchet", 'Fungicidal Hatchet', 'Bloody Fang', 'Blade of the Black Sovereign', ...ELEMENTAL_GAUNTLET_SOURCES].includes(String(weaponEntry(entries, weapon.name, weapon.id)?.data.named_weapon_source))
     || weapon.name === 'Bladed Gauntlet' && !!armorGauntlet(c, entries)?.locked
     || deityWeapon(c, entries)?.id === weapon.id
     || isGrantedDwarfClanWeapon(c, entries, weapon)

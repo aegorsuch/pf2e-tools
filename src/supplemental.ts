@@ -58,6 +58,12 @@ export const GRAPPLING_MODULE: ContentEntry = {
   effects: [], updatedAt: 1,
 }
 
+export const BLEED_MODULE: ContentEntry = {
+  ...GRAPPLING_MODULE, id: 'homebrew:bleed-module', name: 'Bleed Module', level: 7, traits: ['Magical', 'Tech'],
+  description: 'This weapon upgrade functions as a wounding rune. A creature you hit with the weapon takes 1d6 persistent bleed damage.',
+  data: { ...GRAPPLING_MODULE.data, price: 4500 },
+}
+
 export const SHOVING_MODULE: ContentEntry = {
   ...GRAPPLING_MODULE, id: 'homebrew:shoving-module', name: 'Shoving Module',
   description: 'This weapon upgrade grants the shove trait.',
