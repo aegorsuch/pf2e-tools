@@ -207,7 +207,7 @@ it('rolls Clear Cutter activations and the sovereign sword Electric Arc', async 
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Spend Mow Down use 2"]')!.click())
     for (const [name, formula, result] of [
       ['Mow Down', '5d6 Slashing', ' 20 Slashing'],
-      ['Slash and Burn', '1d10 Persistent fire', ' 6 Persistent fire'],
+      ['Slash and Burn', '1d10 Persistent Fire', ' 6 Persistent Fire'],
       ['Electric Arc', '9d4 Electricity', ' 27 Electricity'],
     ]) {
       const roll = container.querySelector<HTMLButtonElement>(`[aria-label="Roll ${name}: Damage"]`)!

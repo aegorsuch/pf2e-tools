@@ -784,8 +784,8 @@ function damageTitle(damage: Damage) {
 }
 
 function spellDamageDisplay(damage: Damage): Damage {
-  const capitalize = (value: string) => /^persistent bleed$/i.test(value)
-    ? 'Persistent Bleed' : /^piercing or slashing$/i.test(value)
+  const capitalize = (value: string) => /^persistent [a-z]+$/i.test(value)
+    ? value.replace(/\b[a-z]/gi, letter => letter.toUpperCase()) : /^piercing or slashing$/i.test(value)
       ? 'Piercing/Slashing' : value.replace(/^./, letter => letter.toUpperCase())
   return { ...damage, type: capitalize(damage.type),
     additional: damage.additional && { ...damage.additional, type: capitalize(damage.additional.type) },

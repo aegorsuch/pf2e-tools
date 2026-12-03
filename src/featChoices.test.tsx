@@ -816,7 +816,7 @@ it('shows feat grants once without deleting independently added spells', () => {
   const c: Character = { ...base, feats: [{ name: 'Initiate Warden', type: 'Class Feat', level: 1, choice: 'Gravity Weapon' }],
     spells: [{ name: 'Gravity Weapon', rank: 1, cantrip: false, entryId: 'Gravity Weapon' }] }
   const markup = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
-  expect(markup).toContain('<strong>Spells</strong><span>1 spells</span>')
+  expect(markup).toContain('<strong>Spells</strong><span>1/1 spells</span>')
   expect(markup).toContain('Gravity Weapon')
   expect(markup).toContain('<b>Focus Spells</b>')
   expect(markup).not.toContain('Warden feat')
