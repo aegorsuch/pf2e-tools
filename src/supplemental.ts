@@ -310,7 +310,7 @@ export const VENOM_SPUR: ContentEntry = {
   ...FIST, id: 'supplemental:venom-spur', name: 'Venom Spur', systems: ['sf2e'],
   traits: ['Finesse', 'Poison', 'Unarmed'],
   description: 'A retractable spur delivers a poisonous sting: 1d6 piercing plus 1d4 persistent poison damage.',
-  data: { ...FIST.data, weapon_group: 'Brawling', damage: '1d6 piercing' },
+  data: { ...FIST.data, weapon_group: 'Brawling', damage: '1d6 piercing', augmentation: 'Venom Spur' },
 }
 
 export const SKYFIRE_WING: ContentEntry = {

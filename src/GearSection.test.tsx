@@ -1087,7 +1087,13 @@ it('lists non-removable granted augmentations without using implant slots', () =
   expect(markup).not.toContain('Remove</button>')
   const removed = renderToStaticMarkup(<Augmentations c={{ ...c, testSubjectAdaptation: undefined, feats: [] }} entries={[]} save={() => {}} />)
   expect(removed).not.toContain('Datajack')
-  expect(removed).not.toContain('Autorecognition Lens')
+  expect(removed).toContain('(House rule)')
+  const previous = getSettings().autorecognitionLens
+  try {
+    updateSettings({ autorecognitionLens: false })
+    expect(renderToStaticMarkup(<Augmentations c={{ ...c, testSubjectAdaptation: undefined, feats: [] }} entries={[]} save={() => {}} />))
+      .not.toContain('Autorecognition Lens')
+  } finally { updateSettings({ autorecognitionLens: previous }) }
 })
 
 it('scales the granted Test-Subject Datajack at its grade levels', () => {

@@ -8325,10 +8325,10 @@ const graftAttacks: ContentEntry[] = [
   { ...FIST, id: 'pf2e:graft:bleeding-canines', name: 'Jaws (Bleeding Canines)', systems: ['pf2e'],
     traits: ['Unarmed'], data: { ...FIST.data, damage: '1d8 piercing', graft: 'Bleeding Canines' } },
   ...[['Claw', 'Agile', 'slashing', 'claws'], ['Jaws', '', 'piercing', 'jaws']].flatMap(([name, trait, type, key]) =>
-    [0, 1, 2, 3].map(grade => ({ ...FIST, id: `pf2e:mutagen:bestial-${key}-${grade}`, name: `${name} (Bestial Mutagen)`, systems: ['pf2e'],
+    [0, 1, 2, 3].map(grade => ({ ...FIST, id: `pf2e:mutagen:bestial-${key}-${grade}`, name, systems: ['pf2e'],
       traits: [...(trait ? [trait] : []), 'Unarmed'],
       data: { ...FIST.data, damage: `${MUTAGENS['Bestial Mutagen'][key as 'claws' | 'jaws']![grade]} ${type}`, mutagen: 'Bestial Mutagen' } } as ContentEntry))),
-  { ...FIST, id: 'sf2e:augmentation:claws', name: 'Claw (Claws)', systems: ['sf2e'],
+  { ...FIST, id: 'sf2e:augmentation:claws', name: 'Claws', systems: ['sf2e'],
     traits: ['Agile', 'Finesse', 'Unarmed'], data: { ...FIST.data, weapon_group: 'Brawling', damage: '1d6 slashing', augmentation: 'Claws' } },
   ...[1, 2].map(number => ({ ...FIST, id: `sf2e:augmentation:bone-blade-twin-${number}`, name: `Bone Blade (${number})`, systems: ['sf2e'],
     traits: ['Agile', 'Finesse', 'Twin', 'Unarmed'], data: { ...FIST.data, weapon_group: 'Knife', damage: '1d6 piercing', augmentation: `Bone Blade twin ${number}` } } as ContentEntry)),
@@ -8337,7 +8337,7 @@ const graftAttacks: ContentEntry[] = [
   { ...FIST, id: 'sf2e:augmentation:laser-eye', name: 'Laser Eye', systems: ['sf2e'],
     traits: ['Agile', 'Concealable', 'Fire', 'Tech', 'Unarmed'],
     data: { ...FIST.data, weapon_group: 'Laser', weapon_type: 'Ranged', damage: '1d4 fire', range: 60, augmentation: 'Laser eye' } },
-  { ...FIST, id: 'sf2e:augmentation:hook-claws', name: 'Claw (Hook Claws)', systems: ['sf2e'],
+  { ...FIST, id: 'sf2e:augmentation:hook-claws', name: 'Claws', systems: ['sf2e'],
     traits: ['Agile', 'Finesse', 'Unarmed'], data: { ...FIST.data, weapon_group: 'Brawling', damage: '1d6 slashing', augmentation: 'Hook Claws' } },
 ]
 const goblinJaws: ContentEntry = { ...shirrenJaws, id: 'sf2e:goblin:jaws',
@@ -9836,7 +9836,7 @@ export function activeUntamedShiftEffects(c: Character, entries: ContentEntry[])
 }
 
 export const isAutomaticUnarmed = (name: string) => [FIST.name, IRON_FIST.name, CAIRN_FIST.name, SPARK_FIST.name, ORC_TUSKS.name, ANIMAL_FEATURE_CLAWS.name, ANIMAL_FEATURE_JAWS.name, UNTAMED_CLAWS.name, UNTAMED_JAWS.name].includes(name)
-  || bestialWeapons.some(entry => entry.name === name) || [...graftAttacks, ...ysokiJaws, shirrenJaws, goblinJaws, mutantBioshock, ijtikriBodySlam, naniteAttack, ...veskAttacks, ...pahtraAttacks.filter(entry => entry.id !== 'sf2e:pahtra:claw'), ...witchAttacks, ...nephilimAttacks, venomousVeskJaws].some(entry => entry.name === name)
+  || bestialWeapons.some(entry => entry.name === name) || [...graftAttacks.filter(entry => !entry.data.augmentation && !entry.data.mutagen), ...ysokiJaws, shirrenJaws, goblinJaws, mutantBioshock, ijtikriBodySlam, naniteAttack, ...veskAttacks, ...pahtraAttacks.filter(entry => entry.id !== 'sf2e:pahtra:claw'), ...witchAttacks, ...nephilimAttacks, venomousVeskJaws].some(entry => entry.name === name)
 export function dervishDanceApplies(c: Character, entries: ContentEntry[], weapon: OwnedWeapon, entry?: ContentEntry) {
   const base = entry && namedWeaponBaseName(entry)
   const size = activeBattleForm(c, entries)?.size ?? giantStatureSize(c, entries) ?? characterSize(c, entries)
@@ -9877,7 +9877,7 @@ export function shieldAttachmentSource(c: Character, weapon: OwnedWeapon) {
       || !attached && weapon.id === `shield-bash:${shield.id}` && weapon.name === SHIELD_BASH.name)
   })
 }
-export const isLockedWeapon = (c: Character, name: string, entries: ContentEntry[] = [], id?: string) => id === 'sf2e:pahtra:claw' || isAutomaticUnarmed(name)
+export const isLockedWeapon = (c: Character, name: string, entries: ContentEntry[] = [], id?: string) => id === 'sf2e:pahtra:claw' || graftAttacks.some(entry => entry.id === id) || isAutomaticUnarmed(name)
   || id === 'granted-weapon:sarenrae:scimitar' && sarenraeScimitarEligible(c, entries)
   || BATTLE_FORM_WEAPONS.some(entry => entry.name === name)
   || PLAYING_CARD_WEAPONS.some(card => card.name === name && activeFeatsNamed(c, "Fane's Fourberie").length > 0)
@@ -9954,7 +9954,7 @@ function resolveWeaponEntry(entries: ContentEntry[], name: string, id?: string) 
   if (id === 'sf2e:solarian:twin-weapon' || name === 'Twin Solar Weapon') return solarianWeaponEntry(true)
   if (id === naniteAttack.id || !id && name === naniteAttack.name) return naniteAttack
   if (id === lashingLimb.id || !id && name === lashingLimb.name) return lashingLimb
-  const jaws = [...graftAttacks, ...ysokiJaws, shirrenJaws, goblinJaws, mutantBioshock, ijtikriBodySlam, ...veskAttacks, ...pahtraAttacks, ...witchAttacks, ...nephilimAttacks, venomousVeskJaws].find(entry => id ? entry.id === id : entry.name === name)
+  const jaws = [...graftAttacks, ...ysokiJaws, shirrenJaws, goblinJaws, mutantBioshock, ijtikriBodySlam, ...veskAttacks, ...pahtraAttacks, ...witchAttacks, ...nephilimAttacks, venomousVeskJaws].find(entry => id ? entry.id === id : entry.name === name && !entry.data.augmentation && !entry.data.mutagen)
   if (jaws) return jaws
   const bestial = id ? bestialWeapon(id) : bestialWeapons.find(entry => entry.name === name)
   if (bestial) return bestial
@@ -10893,6 +10893,15 @@ export function solarianCoreCrystals(level: number) {
   const potency = [2, 10, 16].filter(at => level >= at).length
   const striking = [4, 12, 19].filter(at => level >= at).length
   return { potency, striking, potencyGrade: grade([2, 10, 16]), strikingGrade: grade([4, 12, 19]) }
+}
+
+export function augmentationUpgradeSlots(c: Character, entry?: ContentEntry) {
+  const family = String(entry?.data.augmentation ?? '').toLowerCase().replace(/ twin \d$/, '')
+  if (!family) return undefined
+  const grades = ['commercial', 'tactical', 'advanced', 'superior']
+  const item = (c.augmentations ?? []).find(candidate => augmentationFamily(candidate.name) === family)
+  const grade = grades.findIndex(name => item?.name.toLowerCase().includes(`(${name})`))
+  return Math.min(4, Math.max(0, grade) + 1)
 }
 
 export function usesWeaponUpgrades(entry?: ContentEntry) {
@@ -11976,7 +11985,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   const modifiedDamageType = c.level >= 5 && chosenDamageType
     && (physicalTypes.includes(damageType ?? '') && physicalTypes.includes(chosenDamageType)
       || energyTypes.includes(damageType ?? '') && energyTypes.includes(chosenDamageType)) ? chosenDamageType : m?.[3]
-  const dice = m ? w.id === ENERGY_BLAST.id || w.id === SKYFIRE_WING.id ? +m[1] : Math.max(cairn || w.id === lashingLimb.id ? Math.max(+m[1], 1 + w.striking) : (+m[1]) * (1 + w.striking), num(entry?.data.named_weapon_damage_dice)) : 0
+  const dice = m ? w.id === ENERGY_BLAST.id || w.id === SKYFIRE_WING.id || entry?.data.mutagen ? +m[1] : Math.max(cairn || w.id === lashingLimb.id ? Math.max(+m[1], 1 + w.striking) : (+m[1]) * (1 + w.striking), num(entry?.data.named_weapon_damage_dice)) : 0
   const attachedSource = w.attachedTo
     ? ownedWeapons(c, entries).find(source => source.id === w.attachedTo && !source.attachedTo) : undefined
   const twoHandDie = weaponHands(entries, attachedSource ?? w, c) === 2
@@ -12218,8 +12227,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
         note: 'On a critical hit, deal 1 persistent poison damage per weapon damage die.' }] : []),
       ...(w.id === ENERGY_BLAST.id ? [{ source: 'Core Cannon', value: '3d6 force',
         note: 'Critical hit: 10 persistent fire damage. Striking and property runes have no effect.' }] : []),
-      ...(w.id === VENOM_SPUR.id ? [{ source: 'Venom Spur', value: '1d4 persistent poison',
-        note: 'The venom spur deals 1d4 persistent poison damage in addition to its piercing damage.' }] : []),
+      ...(w.id === VENOM_SPUR.id ? [{ source: 'Venom Spur', value: '1d4 persistent poison', note: '' }] : []),
       ...(w.id === SKYFIRE_WING.id ? [{ source: 'Skyfire Wings', value: `${2 * skyfireDice(c)} persistent electricity (critical hit)`,
         note: 'On a critical hit, the target takes persistent electricity damage.' }] : []),
       ...(sparkFist || !options.thrown && sparkFistAppliesToGauntlet(c, entry) ? [{ source: 'Spark Fist', value: `${dice} fire`,

@@ -434,7 +434,7 @@ it.each([
   expect(ownedWeapons({ ...c, augmentations: [] }, []).some(weapon => weapon.id === id)).toBe(false)
 })
 
-it.each(['sf2e:augmentation:claws', 'sf2e:augmentation:bone-blade', 'sf2e:augmentation:laser-eye'])(
+it.each(['sf2e:augmentation:claws', 'sf2e:augmentation:bone-blade', 'sf2e:augmentation:laser-eye', 'supplemental:venom-spur'])(
   'uses weapon upgrades, not runes, for %s', id => {
     expect(usesWeaponUpgrades(weaponEntry([], '', id))).toBe(true)
   })

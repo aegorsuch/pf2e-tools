@@ -88,6 +88,7 @@ export interface Settings {
   consolidateInnateTraditions: boolean
   uniqueInnateSpellChoices: boolean
   automaticSfWeaponUpgrades: boolean
+  autorecognitionLens: boolean
   plasmaTurret: boolean
   rocketFistHandWeapons: boolean
   plasmaCasterOneHanded: boolean
@@ -170,7 +171,7 @@ const DEFAULTS: Settings = {
   commanderBeastmaster: true, druidBeastmaster: true, rangerBeastmaster: true, championFormNoFlight: true,
   generalFeatsOnly: false, planSkillPrerequisites: true, skillTokenConversion: true, fighterPhysicalSkills: true,
   innateHighestMental: true, avengerEldritchHighestMental: true, innateAutoHeighten: true,
-  consolidateInnateTraditions: true,   uniqueInnateSpellChoices: true, featPickerEligibleOnly: false, automaticSfWeaponUpgrades: true, plasmaTurret: true, rocketFistHandWeapons: true, plasmaCasterOneHanded: true,
+  consolidateInnateTraditions: true,   uniqueInnateSpellChoices: true, featPickerEligibleOnly: false, automaticSfWeaponUpgrades: true, autorecognitionLens: true, plasmaTurret: true, rocketFistHandWeapons: true, plasmaCasterOneHanded: true,
   presenceIntensifierDaily: true,
   testSubjectDatajackScaling: true,
   studentOfApotheosisStrengthWisdom: true, iconFreeBoosts: true, cultistFreeBoosts: true, singleTrainingFeats: true, inventorFirearmAccess: true,

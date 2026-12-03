@@ -33,7 +33,7 @@ import { crimsonClawUsesVersatileSlashing, installedHardlightUpgrades, isFeatEff
 import { getSettings } from './settings'
 import { ARMIGER_ARMOR_ID, automaticArmorFundamentals, automaticArmorPropertyRunes, BONY_PLATE_RUNE_FAMILIES, BONY_PLATES_ID, canWearWithAttachedArmor, INVENTOR_ARMOR_ID, INVENTOR_SUITS, isGrantedArmor } from './grantedArmor'
 import { ANIMAL_FEATURE_JAWS, ARMOR_GAUNTLETS, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_GRADES, HARDLIGHT_HANDWRAPS, IRON_FIST, OVERSIZED_THROW, SPARK_FIST, UNTAMED_CLAWS } from './supplemental'
-import { OFFENSIVE_DEFENSE_WEAPON_ID, supportsMeleeWeaponUpgrade } from './builder'
+import { augmentationUpgradeSlots, OFFENSIVE_DEFENSE_WEAPON_ID, supportsMeleeWeaponUpgrade } from './builder'
 import { ENERGIZED_SPIKES_ENERGIES, ENERGY_SHIELDING_TYPES, type Character, type ContentEntry, type EnergyShieldingType, type EnergizedSpikesEnergy, type HardlightGrade, type OwnedArmor, type OwnedShield, type OwnedWeapon } from './types'
 import { TransmutativeCasing } from './TransmutativeCasing'
 import { ExploitiveAssault } from './ExploitiveAssault'
@@ -354,7 +354,8 @@ export function Augmentations({ c, entries, save }: SectionProps) {
   const granted = [
     ...(hasCyborgHeritage(c) ? [{ name: 'Comm Unit', source: 'Cyborg' }] : []),
     ...(datajack ? [{ name: datajack.name, source: 'Test-Subject Ysoki' }] : []),
-    ...(activeFeatsNamed(c, 'Rat Retinal HUD').length ? [{ name: 'Autorecognition Lens', source: 'Rat Retinal HUD' }] : []),
+    ...(activeFeatsNamed(c, 'Rat Retinal HUD').length ? [{ name: 'Autorecognition Lens', source: 'Rat Retinal HUD' }]
+      : getSettings().autorecognitionLens ? [{ name: 'Autorecognition Lens', source: 'House rule' }] : []),
     ...(activeFeatsNamed(c, 'Thresher Ko-1 Frame').length ? [{ name: `Dermal Plating (${dermalGrade.name})`, source: 'Thresher Ko-1 Frame' }] : []),
     ...(activeFeatsNamed(c, 'Hardpoint').length ? [{ name: 'Hideaway Limb (Tactical)', source: 'Hardpoint' }] : []),
   ]
@@ -2391,7 +2392,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               {(w.runes.length > 0 || w.potency > 0 || w.striking > 0) && <small role="status">Saved runes are inactive on this weapon.</small>}
               <WeaponUpgrades entries={entries} weapon={a.entry} upgrades={w.upgrades ?? []}
                 effectiveUpgrades={a.upgrades}
-                limit={typeof a.entry.data.upgrade_slots === 'number' ? Math.max(0, a.entry.data.upgrade_slots - (a.entry.data.raptorial_edge ? 1 : 0)) : undefined}
+                limit={augmentationUpgradeSlots(c, a.entry) ?? (typeof a.entry.data.upgrade_slots === 'number' ? Math.max(0, a.entry.data.upgrade_slots - (a.entry.data.raptorial_edge ? 1 : 0)) : undefined)}
                 raptorialEdgeUpgrade={a.entry.data.raptorial_edge ? {
                   checked: raptorialEdgeImproved(c, w),
                   disabled: getSettings().automaticSfWeaponUpgrades && c.level >= 15,
@@ -2467,7 +2468,7 @@ export function TurretWeapon({ c, entries, save, displayOnly }: SectionProps & {
     <strong>{entry.name}</strong>
     <small>Attack <TotalBreakdown label={`${entry.name} attack`} breakdown={attack.breakdown} signedTotal />;
       Damage {attack.damage}{damageUpgrades.map(upgrade => <Fragment key={upgrade.source}> + {upgrade.value}
-        <SourceNote source={upgrade.source} note={upgrade.note} inlineSource={false} /></Fragment>)}; range {attack.range} feet.</small>
+        {upgrade.note ? <SourceNote source={upgrade.source} note={upgrade.note} inlineSource={false} /> : <> ({upgrade.source})</>}</Fragment>)}; range {attack.range} feet.</small>
     <WeaponTraits attack={attack} entries={entries} />
     {displayOnly && <AttackUpgrades attack={attack} />}
     {!displayOnly && <>
