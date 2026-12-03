@@ -184,7 +184,7 @@ it('applies aquatic familiar master abilities independently of the primary famil
 it('combines Calistria’s wasp and aquatic familiar abilities when enabled', () => {
   const previous = getSettings()
   onTestFinished(() => updateSettings(previous))
-  updateSettings({ aquaticPetFamiliar: true, combineWaspAndAquaticFamiliar: true })
+  updateSettings({ aquaticPetFamiliar: true, combineFamiliarAndPet: true })
   const c: Character = { ...character, deity: 'Calistria',
     feats: [{ name: 'Friend of the Sea', type: 'Class Feat', level: 1 }],
     divineIntercessions: { Calistria: ['moderate-boon'] },
@@ -195,7 +195,7 @@ it('combines Calistria’s wasp and aquatic familiar abilities when enabled', ()
   expect(activeFamiliarAbilities(c, entries)).toEqual([
     'Resistance', 'Climber', 'Fast Movement', 'Echolocation', 'Scent', 'Amphibious', 'Darkvision', 'Tough', 'Burrower', 'Flier',
   ])
-  updateSettings({ combineWaspAndAquaticFamiliar: false })
+  updateSettings({ combineFamiliarAndPet: false })
   expect(combineWaspAndAquaticFamiliar(c)).toBe(false)
 })
 

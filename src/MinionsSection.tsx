@@ -25,7 +25,7 @@ import { TurretFeatures } from './MechanicFeatures'
 import { turretName } from './mechanicTurret'
 import { FOLLOWER_STAGES, FOLLOWER_TYPES, followerStage, followerStats } from './followers'
 import { minibotTypes, scaledMinibot, servoShellMinibotMaxHp } from './servoshell'
-import { aquaticPetFamiliar, combineAlchemicalAndAquaticFamiliar, combinedWaspAbilityLimit, FAMILIAR_RESISTANCE_TYPES, FAMILIAR_SKILLS, familiarAbilityEffects, familiarAbilityEntries, familiarAbilitySlots, familiarMedicRank,
+import { aquaticPetFamiliar, combineFamiliarAndPet, combinedWaspAbilityLimit, FAMILIAR_RESISTANCE_TYPES, FAMILIAR_SKILLS, familiarAbilityEffects, familiarAbilityEntries, familiarAbilitySlots, familiarMedicRank,
   familiarAbilityEntry, familiarAbilityUnavailableReason, GLYPH_FAMILIAR_ABILITIES, familiarSelection, combineWaspAndAquaticFamiliar,
   isFamiliarAbilityRepeatable, minionMovementSpeeds,
   isDivineEmissaryAbility, PURIFY_AIR_DESCRIPTION, SQUOX_TRICKS_DESCRIPTION, specificFamiliarAbilityName, specificFamiliarGrantedLabels,
@@ -117,12 +117,13 @@ function minionAbilityPicker({ label, items, optionGroups, onAdd, entries, chara
 
 function familiarDisplayState(c: Character, entries: ContentEntry[], isWasp = false, isAquatic = false, combined = false) {
   const state = familiarSelection(c)
+  const seaPet = activeFeatsNamed(c, 'Friend of the Sea').length > 0
   const baseAbilities = (isWasp ? c.waspFamiliar : c.familiar)?.abilities ?? []
   const baseData = isWasp ? c.waspFamiliar : c.familiar
   const waspLimit = combined ? combinedWaspAbilityLimit(c, entries, isWasp) : 0
   const combinedWasp = combined && isWasp
   const combinedPrimary = combined && !isWasp
-  const aquaticAbilities = (c.pet?.abilities ?? []).filter(ability => !['darkvision', 'tough'].includes(ability.toLowerCase()))
+  const aquaticAbilities = (c.pet?.abilities ?? []).filter(ability => !(seaPet && ['darkvision', 'tough'].includes(ability.toLowerCase())))
   const data = combined ? {
     ...(isWasp ? c.waspFamiliar : c.familiar),
     abilities: [
@@ -149,9 +150,9 @@ function familiarDisplayState(c: Character, entries: ContentEntry[], isWasp = fa
   const selectableAbilityLimit = combined ? waspLimit + 2 : slotState.selectableAbilityLimit
   const glyph = !isWasp && !isAquatic && state.glyph
   const leshy = !isWasp && !isAquatic && state.leshy
-  const grants = isAquatic ? ['Darkvision', 'Tough'] : activeSpecific ? specificFamiliarGrantedLabels(selectedSpecific) : glyph ? [...GLYPH_FAMILIAR_ABILITIES]
+  const grants = isAquatic && (!combined || seaPet) ? ['Darkvision', 'Tough'] : activeSpecific ? specificFamiliarGrantedLabels(selectedSpecific) : glyph ? [...GLYPH_FAMILIAR_ABILITIES]
     : leshyAbility ? [leshyAbility] : []
-  if (combinedPrimary) grants.push('Darkvision', 'Tough')
+  if (combinedPrimary && seaPet) grants.push('Darkvision', 'Tough')
   if (!isWasp && !isAquatic && c.systems.includes('pf2e') && activeFeatsNamed(c, 'Emissary Familiar').length)
     grants.push('Synchronize Spirit')
   const porter = !isWasp && !isAquatic ? homunculusPorter(c, activeSpecific) : undefined
@@ -632,7 +633,7 @@ export function MinionsSummary({ c, entries = [] }: Pick<SectionProps, 'c'> & Pa
   const { companions, leshy, undeadFamiliar, crocodileFamiliar, familiar, wasp, spiritFamiliar, glyph, seaFriend, pet } = minionSummaryData(c)
   const aquaticFamiliar = aquaticPetFamiliar(c)
   const combinedFamiliars = combineWaspAndAquaticFamiliar(c)
-  const combinedAlchemical = combineAlchemicalAndAquaticFamiliar(c)
+  const combinedAlchemical = combineFamiliarAndPet(c)
   const lashuntaAlly = activeLashuntaAlly(c)
   const servoShell = technomancerFirmwareLanguages(c, entries).has('ServoShell')
   const familiarState = familiar ? familiarDisplayState(c, entries, false, false, combinedAlchemical) : undefined
@@ -824,7 +825,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
   const { companions, constructAdvancement, leshy, undeadFamiliar, crocodileFamiliar, familiar, wasp, spiritFamiliar, glyph, seaFriend, pet } = minionSummaryData(c)
   const aquaticFamiliar = aquaticPetFamiliar(c)
   const combinedFamiliars = combineWaspAndAquaticFamiliar(c)
-  const combinedAlchemical = combineAlchemicalAndAquaticFamiliar(c)
+  const combinedAlchemical = combineFamiliarAndPet(c)
   const lashuntaAlly = activeLashuntaAlly(c)
   const ferocity = minionFerocity(c)
   const protectedByCompanion = protectCompanionApplies(c, entries)
@@ -1298,7 +1299,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
           const combined = kind === 'combined' || combinedPrimary
           const isWasp = kind === 'wasp' || kind === 'combined'
           const isAquatic = kind === 'aquatic' || kind === 'combined'
-          const aquaticTraits = isAquatic || combinedPrimary
+          const aquaticTraits = kind === 'aquatic' || combined && (seaFriend || !!c.pet?.aquatic)
           const isLeshy = leshy && !isWasp && !isAquatic
           const isUndead = undeadFamiliar && !isWasp && !isAquatic
           const isCrocodile = crocodileFamiliar && !isWasp && !isAquatic && !isUndead && !isLeshy
@@ -1360,14 +1361,14 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
             const waspLimit = combinedWaspAbilityLimit(c, entries, isWasp)
             const currentWaspAbilities = Array.from({ length: waspLimit }, (_, index) => baseFamiliar?.abilities?.[index] ?? '')
             const currentAquaticChoices = (c.pet?.abilities ?? []).filter(ability =>
-              !['darkvision', 'tough'].includes(ability.toLowerCase()))
+              !(seaFriend && ['darkvision', 'tough'].includes(ability.toLowerCase())))
             const currentAquaticAbilities = Array.from({ length: 2 }, (_, index) => currentAquaticChoices[index] ?? '')
             const combinedAbilities = changes.abilities ?? [...currentWaspAbilities, ...currentAquaticAbilities]
             const waspAbilities = combinedAbilities.slice(0, waspLimit).filter(Boolean)
             const aquaticChoices = combinedAbilities.slice(waspLimit).filter(Boolean)
             const waspFamiliar = { ...baseFamiliar, ...changes, abilities: waspAbilities }
             const pet = { ...c.pet, abilities: [
-              ...(c.pet?.abilities ?? []).filter(ability => ['darkvision', 'tough'].includes(ability.toLowerCase())),
+              ...(c.pet?.abilities ?? []).filter(ability => seaFriend && ['darkvision', 'tough'].includes(ability.toLowerCase())),
               ...aquaticChoices,
             ] }
             if (changes.abilityOptions) {
@@ -1659,7 +1660,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
           <MinionFerocity c={c} ferocity={ferocity} />
           </article>
         </details>})}
-        {pet && !aquaticFamiliar && <details className="character-subsection" data-minion-name={seaFriend ? 'Aquatic Pet' : 'Pet'} open>
+        {pet && !aquaticFamiliar && !combinedFamiliars && !combinedAlchemical && <details className="character-subsection" data-minion-name={seaFriend ? 'Aquatic Pet' : 'Pet'} open>
           <summary><h4>{seaFriend ? 'Aquatic Pet' : 'Pet'}</h4></summary>
           <article className="gear-card">
           {!seaFriend && <label><input type="checkbox" aria-label="Aquatic pet" checked={!!c.pet?.aquatic}

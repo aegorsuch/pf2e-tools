@@ -52,12 +52,16 @@ export function aquaticPetFamiliar(c: Character) {
   return getSettings().aquaticPetFamiliar && activeFeatsNamed(c, 'Friend of the Sea').length > 0
 }
 
-export function combineWaspAndAquaticFamiliar(c: Character) {
-  return getSettings().combineWaspAndAquaticFamiliar && familiarSelection(c).wasp && aquaticPetFamiliar(c)
+function petMergesWithFamiliar(c: Character) {
+  return getSettings().combineFamiliarAndPet && (aquaticPetFamiliar(c) || activeFeatsNamed(c, 'Pet').length > 0)
 }
 
-export function combineAlchemicalAndAquaticFamiliar(c: Character) {
-  return getSettings().combineAlchemicalAndAquaticFamiliar && familiarSelection(c).alchemical && aquaticPetFamiliar(c)
+export function combineWaspAndAquaticFamiliar(c: Character) {
+  return petMergesWithFamiliar(c) && familiarSelection(c).wasp
+}
+
+export function combineFamiliarAndPet(c: Character) {
+  return petMergesWithFamiliar(c) && familiarSelection(c).familiar
 }
 
 export function familiarSelection(c: Character) {
@@ -185,12 +189,12 @@ export function combinedWaspAbilityLimit(c: Character, entries: ContentEntry[], 
 export function activeFamiliarAbilities(c: Character, entries: ContentEntry[]) {
   const state = familiarSelection(c)
   const aquatic = aquaticPetFamiliar(c)
-  const aquaticChoices = aquatic ? (c.pet?.abilities ?? []).filter(name => !!name && !['darkvision', 'tough'].includes(key(name))).slice(0, 2) : []
+  const aquaticChoices = aquatic || combineWaspAndAquaticFamiliar(c) || combineFamiliarAndPet(c) ? (c.pet?.abilities ?? []).filter(name => !!name && !(aquatic && ['darkvision', 'tough'].includes(key(name)))).slice(0, 2) : []
   const catalog = familiarAbilityEntries(entries, c)
   if (combineWaspAndAquaticFamiliar(c)) {
     const waspLimit = combinedWaspAbilityLimit(c, entries)
     const choices = [...(c.waspFamiliar?.abilities ?? []).slice(0, waspLimit), ...aquaticChoices]
-    const grants = ['Darkvision', 'Tough', 'Burrower', 'Flier']
+    const grants = [...(aquatic ? ['Darkvision', 'Tough'] : []), 'Burrower', 'Flier']
     return [...choices.flatMap((name, index) => {
       const entry = familiarAbilityEntry(name, catalog, c)
       if (!entry || /^specific familiar\b/i.test(String(entry.data.ability_type ?? ''))) return []
@@ -222,7 +226,7 @@ export function activeFamiliarAbilities(c: Character, entries: ContentEntry[]) {
     return familiarAbilityUnavailableReason(entry, c, others, state.undeadFamiliar, entries, choices.slice(0, index)) ? [] : [entry.name]
   }), ...(emissaryAbility && (key(emissaryAbility) !== 'medic' || familiarMedicRank(c) !== undefined) ? [emissaryAbility] : []),
   ...(leshySecret ? [leshySecret] : []), ...grants, ...aquaticAbilities,
-  ...(combineAlchemicalAndAquaticFamiliar(c) ? ['Darkvision', 'Tough'] : [])]
+  ...(combineFamiliarAndPet(c) && aquatic ? ['Darkvision', 'Tough'] : [])]
 }
 
 export function familiarSpellBenefits(c: Character, entries: ContentEntry[], slots: Record<number, number>) {

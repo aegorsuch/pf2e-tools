@@ -1051,7 +1051,7 @@ it('reports active fast healing separately from resistances and preserves its co
 it('offers the aquatic familiar as a separate Protect Companion target only while enabled', () => {
   const previous = getSettings()
   onTestFinished(() => updateSettings(previous))
-  updateSettings({ aquaticPetFamiliar: true })
+  updateSettings({ aquaticPetFamiliar: true, combineFamiliarAndPet: false })
   const c: Character = { ...base, feats: [
     { name: 'Familiar', type: 'Class Feat', level: 1 }, { name: 'Friend of the Sea', type: 'Class Feat', level: 1 },
   ], pet: { name: 'Fish' } }
@@ -1088,7 +1088,7 @@ it('uses Scorpion Whip as Calistria’s default favored weapon house rule', () =
 it('uses one Protect Companion target for combined familiars and migrates saved wasp targeting', () => {
   const previous = getSettings()
   onTestFinished(() => updateSettings(previous))
-  updateSettings({ aquaticPetFamiliar: true, combineWaspAndAquaticFamiliar: true })
+  updateSettings({ aquaticPetFamiliar: true, combineFamiliarAndPet: true })
   const c: Character = { ...base, deity: 'Calistria', feats: [
     { name: 'Friend of the Sea', type: 'Class Feat', level: 1 },
   ], divineIntercessions: { Calistria: ['moderate-boon'] },
@@ -1097,7 +1097,7 @@ it('uses one Protect Companion target for combined familiars and migrates saved 
     expect.objectContaining({ familiar: 'aquatic', name: 'Wasp' }),
   ])
   expect(protectCompanionTarget(c)).toMatchObject({ familiar: 'aquatic', name: 'Wasp' })
-  updateSettings({ combineWaspAndAquaticFamiliar: false })
+  updateSettings({ combineFamiliarAndPet: false })
   expect(protectCompanionTargets(c)).toEqual(expect.arrayContaining([
     expect.objectContaining({ familiar: 'wasp', name: 'Wasp' }),
     expect.objectContaining({ familiar: 'aquatic', name: 'Fish' }),

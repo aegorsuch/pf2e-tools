@@ -145,8 +145,7 @@ export interface Settings {
   protectCompanionAll: boolean
   familiarFastMovementAllSpeeds: boolean
   aquaticPetFamiliar: boolean
-  combineWaspAndAquaticFamiliar: boolean
-  combineAlchemicalAndAquaticFamiliar: boolean
+  combineFamiliarAndPet: boolean
   calistriaScorpionWhip: boolean
   treeClimberLandSpeed: boolean
 }
@@ -178,8 +177,7 @@ const DEFAULTS: Settings = {
   staffAcrobatNoPrerequisites: true, whirlwindStanceNoPrerequisites: true, unarmedCountsAsWeapons: true,
   barbarianIgnoreAgile: true, barbarianWarJavelinAccess: true, warmaskScaling: true, automaticGear: true, cyborgTestSubject: true,
   singleAnimalCompanion: true, protectCompanionAll: true, familiarFastMovementAllSpeeds: true, aquaticPetFamiliar: true,
-  combineWaspAndAquaticFamiliar: true,
-  combineAlchemicalAndAquaticFamiliar: true,
+  combineFamiliarAndPet: true,
   calistriaScorpionWhip: true,
   treeClimberLandSpeed: true,
 }

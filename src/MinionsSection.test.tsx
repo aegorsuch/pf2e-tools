@@ -89,10 +89,24 @@ it('omits placeholder companion names without hiding real names', () => {
   expect(c.companions![0].name).toBe('NA')
 })
 
+it('merges the Pet feat pet into the familiar', () => {
+  const previous = getSettings()
+  onTestFinished(() => updateSettings(previous))
+  updateSettings({ combineFamiliarAndPet: true })
+  const c: Character = { id: 'pet-familiar', name: 'Test', systems: ['pf2e'], level: 8, className: 'Alchemist',
+    abilities: { str: 10, dex: 10, con: 10, int: 18, wis: 10, cha: 10 },
+    feats: [{ name: 'Alchemical Familiar', type: 'Class Feat', level: 1 }, { name: 'Pet', type: 'Class Feat', level: 1 }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0, familiar: { abilities: ['Climber'] } }
+  const html = renderToStaticMarkup(<MinionsContent c={c} entries={[]} save={() => {}} />)
+  expect(html).not.toContain('data-minion-name="Pet"')
+  updateSettings({ combineFamiliarAndPet: false })
+  expect(renderToStaticMarkup(<MinionsContent c={c} entries={[]} save={() => {}} />)).toContain('data-minion-name="Pet"')
+})
+
 it('combines the alchemical familiar and aquatic pet into one familiar', () => {
   const previous = getSettings()
   onTestFinished(() => updateSettings(previous))
-  updateSettings({ aquaticPetFamiliar: true, combineAlchemicalAndAquaticFamiliar: true })
+  updateSettings({ aquaticPetFamiliar: true, combineFamiliarAndPet: true })
   let c: Character = { id: 'alchemical-aquatic', name: 'Test', systems: ['pf2e'], level: 8, className: 'Alchemist',
     abilities: { str: 10, dex: 10, con: 10, int: 18, wis: 10, cha: 10 },
     feats: [{ name: 'Alchemical Familiar', type: 'Class Feat', level: 1 }, { name: 'Friend of the Sea', type: 'Class Feat', level: 1 }],
@@ -101,7 +115,7 @@ it('combines the alchemical familiar and aquatic pet into one familiar', () => {
   const html = renderToStaticMarkup(<MinionsContent c={c} entries={[]} save={patch => { c = { ...c, ...patch } }} />)
   expect(html).not.toContain('<h4>Aquatic Pet</h4>')
   expect(html).toContain('Breathes water instead of air.')
-  updateSettings({ combineAlchemicalAndAquaticFamiliar: false })
+  updateSettings({ combineFamiliarAndPet: false })
   expect(renderToStaticMarkup(<MinionsContent c={c} entries={[]} save={() => {}} />)).toContain('<h4>Aquatic Pet</h4>')
 })
 
@@ -988,6 +1002,9 @@ it.each(['Small', 'Medium'])('hides legacy homebrew starting-size prose without 
 })
 
 it('shows granted Ferocity on each eligible minion without consuming familiar or pet choices', () => {
+  const previous = getSettings()
+  onTestFinished(() => updateSettings(previous))
+  updateSettings({ combineFamiliarAndPet: false })
   const c: Character = {
     id: 'ferocious-minions', systems: ['pf2e'], name: 'Test', level: 13, className: 'Ranger',
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
@@ -1162,7 +1179,7 @@ it('alphabetizes chosen Pet abilities with non-removable Friend of the Sea grant
 it('treats the aquatic pet as an independent familiar while preserving legacy abilities', () => {
   const previous = getSettings()
   onTestFinished(() => updateSettings(previous))
-  updateSettings({ aquaticPetFamiliar: true })
+  updateSettings({ aquaticPetFamiliar: true, combineFamiliarAndPet: false })
   vi.stubGlobal('window', { confirm: () => true })
   let c: Character = {
     id: 'aquatic-familiar', systems: ['pf2e'], name: 'Test', level: 8, className: 'Druid',
@@ -1206,7 +1223,7 @@ it('treats the aquatic pet as an independent familiar while preserving legacy ab
 it('combines Calistria’s wasp and aquatic pet into one familiar with shared ability slots', () => {
   const previous = getSettings()
   onTestFinished(() => updateSettings(previous))
-  updateSettings({ aquaticPetFamiliar: true, combineWaspAndAquaticFamiliar: true })
+  updateSettings({ aquaticPetFamiliar: true, combineFamiliarAndPet: true })
   let c: Character = {
     id: 'combined-familiar', systems: ['pf2e'], name: 'Test', level: 8, deity: 'Calistria',
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 18, cha: 10 },
@@ -1243,7 +1260,7 @@ it('combines Calistria’s wasp and aquatic pet into one familiar with shared ab
   expect(html).toContain('<h4>Wasp Familiar</h4> (6/6)')
   expect(html).toContain('Breathes air and water.')
 
-  updateSettings({ combineWaspAndAquaticFamiliar: false })
+  updateSettings({ combineFamiliarAndPet: false })
   html = renderToStaticMarkup(tree())
   expect(html).toContain('<h4>Wasp Familiar</h4>')
   expect(html).toContain('<h4>Aquatic Pet</h4>')

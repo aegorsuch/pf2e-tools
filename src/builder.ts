@@ -33,7 +33,7 @@ import { MYSTIC_CONNECTIONS } from './mystic'
 import { STARFINDER_MYSTIC_TRADITIONS, STARFINDER_SUBCLASSES } from './starfinderSubclasses'
 import { eruditeWarrior, isSoldier, soldierStyle } from './soldier'
 import { isWitchwarper, witchwarperParadox, witchwarperRepertoireSlots, witchwarperSpellcasting, witchwarperSpellOptions, witchwarperSpellSlots } from './witchwarper'
-import { aquaticPetFamiliar, combineAlchemicalAndAquaticFamiliar, combineWaspAndAquaticFamiliar, familiarEnhancedGrants, familiarSelection, familiarSpellBenefits, purifyAirActive } from './familiarAbilities'
+import { aquaticPetFamiliar, combineFamiliarAndPet, combineWaspAndAquaticFamiliar, familiarEnhancedGrants, familiarSelection, familiarSpellBenefits, purifyAirActive } from './familiarAbilities'
 import { DRONE_CHASSIS } from './droneChassis'
 import { energyNeutralizerResistances } from './mechanicEnergy'
 import { FORCE_FIELD_PGA_RESISTANCE_TYPES, greaterCrossPlatformLanguageOptions, TECHNOMANCER_LANGUAGE_RULES, TECHNOMANCER_PROGRAMMING_LANGUAGES, versatileFirmwareLanguageOptions, versatileTechnomancerLanguageOptions } from './technomancer'
@@ -9676,7 +9676,7 @@ export function companionSpellTarget(c: Character, savedId?: string) {
 export function protectCompanionTargets(c: Character) {
   const { familiar, wasp } = familiarSelection(c)
   const combinedFamiliars = combineWaspAndAquaticFamiliar(c)
-  const combinedAlchemical = combineAlchemicalAndAquaticFamiliar(c)
+  const combinedAlchemical = combineFamiliarAndPet(c)
   return [
     ...(c.companions ?? []).map(companion => ({ key: `companion:${companion.id}`, name: companion.name || companion.type,
       companionId: companion.id, familiar: undefined })),
@@ -9696,7 +9696,7 @@ export function protectCompanionTargets(c: Character) {
 export function protectCompanionTarget(c: Character) {
   const targets = protectCompanionTargets(c)
   const savedFamiliar = combineWaspAndAquaticFamiliar(c) && c.protectCompanionFamiliar === 'wasp'
-    ? 'aquatic' : combineAlchemicalAndAquaticFamiliar(c) && c.protectCompanionFamiliar === 'aquatic'
+    ? 'aquatic' : combineFamiliarAndPet(c) && c.protectCompanionFamiliar === 'aquatic'
       ? 'primary' : c.protectCompanionFamiliar
   return targets.find(target => savedFamiliar
     ? target.familiar === savedFamiliar : target.companionId !== undefined && target.companionId === c.protectCompanionId)
