@@ -1158,7 +1158,8 @@ it('places augmentations in their own alphabetized section instead of equipment'
   const c: Character = {
     id: 'augment-section', systems: ['sf2e'], name: 'Test', level: 5,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
-    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    feats: [{ name: 'Augmented Shell', type: 'Ancestry Feat', level: 1 }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
     augmentations: [{ id: 'implant', name: 'Existing implant', entryId: 'old', slot: 'standard' }],
   }
   const option: ContentEntry = { id: 'wings', name: 'Ultralight Wings', systems: ['sf2e'], kind: 'item',
@@ -1176,6 +1177,13 @@ it('places augmentations in their own alphabetized section instead of equipment'
     const equipment = sections.find(section => heading(section) === 'Equipment')!
     expect(augmentations).toBe(ancestry + 1)
     expect(background).toBe(augmentations + 1)
+    const summary = sections[augmentations].querySelector('summary')!
+    expect(summary.querySelector('[aria-label="Augmentation capacity"]')?.textContent).toBe('1/6')
+    const noteButton = summary.querySelector<HTMLButtonElement>('[aria-label="Augmentation slots note"]')!
+    expect(noteButton).not.toBeNull()
+    expect(summary.querySelector('[role="note"]')?.textContent).toContain('+2 Augmented Shell')
+    await act(async () => noteButton.click())
+    expect(sections[augmentations].open).toBe(false)
     await act(async () => {
       for (const section of [sections[augmentations], equipment]) {
         section.open = true
@@ -1183,8 +1191,13 @@ it('places augmentations in their own alphabetized section instead of equipment'
       }
     })
     expect(sections[augmentations].textContent).toContain('Existing implant')
+    expect(sections[augmentations].querySelectorAll('[aria-label="Augmentation capacity"]')).toHaveLength(1)
     expect(sections[augmentations].querySelector('[aria-label="Add augmentation"]')).not.toBeNull()
     expect(equipment.querySelector('[aria-label="Augmentations"]')).toBeNull()
+    await act(async () => root.render(<CharacterBuilder character={{ ...c, feats: [], augmentations: [] }}
+      catalog={[option]} onClose={() => {}} />))
+    expect(summary.querySelector('[aria-label="Augmentation capacity"]')?.textContent).toBe('0/4')
+    expect(summary.querySelector('[aria-label="Augmentation slots note"]')).toBeNull()
   } finally {
     await act(async () => root.unmount())
     container.remove()

@@ -340,6 +340,31 @@ export function DermalPlatingToggle({ c, save, context }: Pick<SectionProps, 'c'
     {' '}Raise Dermal Plating (+1 AC) <ActionIcon actions="Single Action" /></label>
 }
 
+export function AugmentationCapacity({ c }: Pick<SectionProps, 'c'>) {
+  if (!c.systems.includes('sf2e')) return null
+  const limitSources = augmentationLimitSources(c)
+  const limitNoteSources = limitSources.flatMap(item => {
+    if (item.source === 'Adapted Augmentations') return [{ ...item, source: 'Augmented Adaptations' }]
+    if (item.source !== 'Augmented Dedication') return [item]
+    const bodyValue = Math.min(item.value, 2 * activeFeatsNamed(c, 'Augmented Dedication').length)
+    return [
+      ...(bodyValue > 0 ? [{ source: 'Augmented Body', value: bodyValue }] : []),
+      ...(item.value > bodyValue ? [{ source: 'Augmented Dedication', value: item.value - bodyValue }] : []),
+    ]
+  }).reduce<{ source: string; value: number }[]>((result, item) => {
+    const existing = result.find(source => source.source === item.source)
+    if (existing) existing.value += item.value
+    else result.push({ ...item })
+    return result
+  }, []).sort((a, b) => a.source.localeCompare(b.source))
+  return <>
+    <small aria-label="Augmentation capacity">{augmentationLimitUsed(c)}/{augmentationLimit(c)}</small>
+    {limitSources.length > 0 && <span onClick={event => event.stopPropagation()}>
+      <SourceNote source="Augmentation slots" note={limitNoteSources.map(item => `+${item.value} ${item.source}`).join('; ')} />
+    </span>}
+  </>
+}
+
 export function Augmentations({ c, entries, save, hideHeading = false }: SectionProps & { hideHeading?: boolean }) {
   const [apexOnly, setApexOnly] = useState(false)
   const [trait, setTrait] = useState('')
@@ -372,21 +397,6 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
     ...installed.map(item => ({ kind: 'installed' as const, item })),
   ].sort((a, b) => a.item.name.localeCompare(b.item.name))
   const limit = augmentationLimit(c)
-  const limitSources = augmentationLimitSources(c)
-  const limitNoteSources = limitSources.flatMap(item => {
-    if (item.source === 'Adapted Augmentations') return [{ ...item, source: 'Augmented Adaptations' }]
-    if (item.source !== 'Augmented Dedication') return [item]
-    const bodyValue = Math.min(item.value, 2 * activeFeatsNamed(c, 'Augmented Dedication').length)
-    return [
-      ...(bodyValue > 0 ? [{ source: 'Augmented Body', value: bodyValue }] : []),
-      ...(item.value > bodyValue ? [{ source: 'Augmented Dedication', value: item.value - bodyValue }] : []),
-    ]
-  }).reduce<{ source: string; value: number }[]>((result, item) => {
-    const existing = result.find(source => source.source === item.source)
-    if (existing) existing.value += item.value
-    else result.push({ ...item })
-    return result
-  }, []).sort((a, b) => a.source.localeCompare(b.source))
   const standardUsed = augmentationLimitUsed(c)
   const options = entries.filter(entry => entry.kind === 'item' && !entry.deleted && entry.systems.includes('sf2e')
     && String(entry.data.item_category).toLowerCase() === 'augmentations'
@@ -401,9 +411,7 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
   const shownOptions = installable.filter(entry => (!apexOnly || isApex(entry))
     && (!trait || entry.traits.some(value => value.trim().toLowerCase() === trait)))
   return <section className="equipment-group" aria-label="Augmentations">
-    <h4>{!hideHeading && 'Augmentations '}<small aria-label="Augmentation capacity">{standardUsed}/{limit}</small>
-      {limitSources.length > 0 && <SourceNote source="Augmentation slots"
-        note={limitNoteSources.map(item => `+${item.value} ${item.source}`).join('; ')} />}</h4>
+    {!hideHeading && <h4>Augmentations <AugmentationCapacity c={c} /></h4>}
     {standardUsed > limit && <small role="status">Installed augmentations exceed your current implant limit.</small>}
     <ul>{displayed.map(({ kind, item }) => {
       if (kind === 'granted') return <li key={`granted:${item.source}:${item.name}`}><EntryDescription name={item.name}
