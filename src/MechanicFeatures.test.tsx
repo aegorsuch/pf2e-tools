@@ -521,6 +521,30 @@ it('adds the matching turret module only when a slot is available', () => {
   } finally { updateSettings({ automaticSfWeaponUpgrades: previous }) }
 })
 
+it('scales Boom Ripple on turrets without exceeding four total upgrade slots', () => {
+  const previous = getSettings().automaticSfWeaponUpgrades
+  const modules: ContentEntry[] = [
+    ['Boom Ripple (Commercial)', 5], ['Boom Ripple (Tactical)', 12],
+    ['Flaming Module (Commercial)', 8], ['Flaming Module (Tactical)', 15],
+  ].map(([name, level]) => ({ id: String(name), name: String(name), kind: 'item', systems: ['sf2e'],
+    source: 'official', level: Number(level), traits: [], description: '',
+    data: { item_subcategory: 'Weapon Upgrades' }, effects: [], updatedAt: 0 }))
+  const c: Character = { ...mechanic, level: 20, subclass: 'Turret', mechanicTurretArray: 'Laser Beam' }
+  try {
+    updateSettings({ automaticSfWeaponUpgrades: true })
+    const at = (level: number) => turretWeapon({ ...c, level }, modules)!.attack.upgrades.map(upgrade => upgrade.name)
+    expect(at(4)).toEqual([])
+    expect(at(5)).toContain('Boom Ripple (Commercial)')
+    expect(at(12)).toContain('Boom Ripple (Tactical)')
+    expect(turretWeapon(c, modules)!.entry.data.upgrade_slots).toBe(4)
+    const full = { ...c, mechanicTurretUpgrades: ['a', 'b', 'c', 'd', 'e'] }
+    expect(turretWeapon(full, modules)!.weapon.upgrades).toEqual(['a', 'b', 'c', 'd'])
+    expect(turretWeapon(full, modules)!.attack.upgrades).toEqual([])
+    updateSettings({ automaticSfWeaponUpgrades: false })
+    expect(at(20)).toEqual([])
+  } finally { updateSettings({ automaticSfWeaponUpgrades: previous }) }
+})
+
 it('offers only active Expansive Arrays and preserves saved choices across level changes', () => {
   const c: Character = { ...mechanic, level: 14, subclass: 'Mine', mechanicTurretArray: 'Void Array',
     mechanicTurretExtraArrays: ['Mental Array', 'Poison Array', 'Vitality Array', 'Void Array'],
@@ -600,7 +624,7 @@ it('calculates turret grade, weapon proficiency, specialization and active mods 
   expect(turretWeapon({ ...c, subclass: 'Mine' }, entries)).toBeUndefined()
   expect(turretWeapon({ ...c, level: 1, mechanicTurretGrade: 'Commercial', mechanicTurretUpgrades: ['a', 'b', 'c'] }, entries)?.weapon.upgrades)
     .toEqual(['a', 'b'])
-  expect(turretWeapon({ ...c, mechanicTurretGrade: 'Paragon' }, entries)?.entry.data.upgrade_slots).toBe(5)
+  expect(turretWeapon({ ...c, mechanicTurretGrade: 'Paragon' }, entries)?.entry.data.upgrade_slots).toBe(4)
   const explosive = { ...c, feats: [{ name: 'Explosive Shot', type: 'Class Feat', level: 1 }],
     mechanicWeaponMods: { 'mechanic:turret': { explosiveShot: true, damageType: 'cold' as const } } }
   expect(renderToStaticMarkup(<WeaponList c={explosive} entries={entries} save={() => {}} displayOnly />))

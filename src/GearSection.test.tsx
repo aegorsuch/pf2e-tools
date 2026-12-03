@@ -1330,6 +1330,26 @@ it.each([['Commercial', true], ['Tactical', false]] as const)(
     expect(html.includes('aria-label="1 of 1 uses remaining"')).toBe(daily)
   })
 
+it('tracks an extra daily Quantum Multitool Appendage use when selected for Finely Tuned', () => {
+  const augmentation: ContentEntry = { ...shifting, id: 'quantum-tool', name: 'Quantum Multitool Appendage (Commercial)',
+    systems: ['sf2e'], kind: 'item', data: { item_category: 'Augmentations' } }
+  let c: Character = { ...character([{ name: 'Finely Tuned', type: 'Archetype Feat', level: 6, choice: augmentation.name }]),
+    systems: ['sf2e'], augmentations: [{ id: 'installed', entryId: augmentation.id, name: augmentation.name, slot: 'standard' }] }
+  let tree: ReactNode = null
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  const markup = () => {
+    function Inspect() {
+      tree = Augmentations({ c, entries: [augmentation], save })
+      return tree
+    }
+    return renderToStaticMarkup(<Inspect />)
+  }
+  expect(markup()).toContain('aria-label="2 of 2 uses remaining"')
+  ;(findElement(tree, element => element.props['aria-label'] === `Spend ${augmentation.name} use 2`)!.props.onClick as () => void)()
+  expect(c.augmentationExtraDailyUses?.installed).toBe(true)
+  expect(markup()).toContain('aria-label="1 of 2 uses remaining"')
+})
+
 it('shares Presence Intensifier use pips between augmentations and spells', () => {
   const previous = getSettings().presenceIntensifierDaily
   try {
@@ -4948,6 +4968,55 @@ it('keeps weapon upgrade slots free when augmentation attacks inherit hardlight 
   expect(eye).not.toContain('Grappling Module')
 })
 
+it('stacks matching Bone Blades without merging saved attacks or incompatible upgrades', () => {
+  const blade: ContentEntry = { ...shifting, id: 'bone-blade', name: 'Bone Blade (Tactical)', systems: ['sf2e'],
+    data: { item_category: 'Augmentations' } }
+  const c: Character = { ...character([]), systems: ['sf2e'], weapons: [],
+    augmentations: [{ id: 'a', entryId: blade.id, name: blade.name, slot: 'standard' },
+      { id: 'b', entryId: blade.id, name: blade.name, slot: 'standard' }] }
+  const attacks = ownedWeapons(c, [blade]).filter(item => item.id.startsWith('sf2e:augmentation:bone-blade-twin-'))
+  expect(attacks).toHaveLength(2)
+  expect(attacks.every(item => weaponAttack(c, [blade], item).traits.includes('Twin'))).toBe(true)
+  const augmentationHtml = renderToStaticMarkup(<Augmentations c={c} entries={[blade]} save={() => {}} />)
+  expect(augmentationHtml).toContain('aria-label="2 Bone Blade (Tactical)"')
+  for (const displayOnly of [false, true]) {
+    const html = renderToStaticMarkup(<WeaponList c={c} entries={[blade]} save={() => {}} displayOnly={displayOnly} />)
+    expect(html).toContain('aria-label="2 Bone Blade"')
+  }
+  const changed = { ...c, weapons: [{ ...attacks[1], upgrades: [BLEED_MODULE.id] }] }
+  expect(ownedWeapons(changed, [blade, BLEED_MODULE]).find(item => item.id === attacks[1].id)?.upgrades).toEqual([BLEED_MODULE.id])
+  const separate = renderToStaticMarkup(<WeaponList c={changed} entries={[blade, BLEED_MODULE]} save={() => {}} />)
+  expect(separate).not.toContain('aria-label="2 Bone Blade"')
+  let saved: Character = changed
+  let tree: ReactNode = null
+  function Inspect() {
+    tree = Augmentations({ c: saved, entries: [blade], save: patch => { saved = { ...saved, ...patch } } })
+    return tree
+  }
+  renderToStaticMarkup(<Inspect />)
+  ;(findElement(tree, element => element.props['aria-label'] === `Remove ${blade.name} augmentation`)!.props.onClick as () => void)()
+  expect(saved.augmentations?.map(item => item.id)).toEqual(['b'])
+  expect(ownedWeapons(saved, [blade, BLEED_MODULE]).find(item => item.id === 'sf2e:augmentation:bone-blade')?.upgrades)
+    .toEqual([BLEED_MODULE.id])
+})
+
+it.each(['', 'Fierce Ysoki'])('applies automatic Wounding Module to Ysoki %s jaws at eligible levels', heritage => {
+  const previous = getSettings().automaticSfWeaponUpgrades
+  onTestFinished(() => updateSettings({ automaticSfWeaponUpgrades: previous }))
+  updateSettings({ automaticSfWeaponUpgrades: true })
+  const c: Character = { ...character([]), systems: ['sf2e'], ancestry: 'Ysoki', heritage, weapons: [], level: 7 }
+  const catalog = [BLEED_MODULE, WOUNDING_MODULE_TACTICAL]
+  const jaws = ownedWeapons(c, catalog).find(item => item.id === `sf2e:ysoki:${heritage ? 'fierce-' : ''}jaws`)!
+  const upgrades = (level: number) => installedWeaponUpgrades({ ...c, level }, catalog, jaws).map(item => item.name)
+  expect(upgrades(6)).not.toContain('Wounding Module (Commercial)')
+  expect(upgrades(7)).toContain('Wounding Module (Commercial)')
+  expect(upgrades(15)).toContain('Wounding Module (Tactical)')
+  expect(renderToStaticMarkup(<WeaponList c={c} entries={catalog} save={() => {}} displayOnly />))
+    .toContain('1d6 persistent bleed')
+  updateSettings({ automaticSfWeaponUpgrades: false })
+  expect(upgrades(15)).not.toContain('Wounding Module (Tactical)')
+})
+
 it.each(['Bone Blade (Tactical)', 'Claws (Tactical)', 'Hook Claws (Tactical)', 'Predator Teeth (Tactical)', 'Vampiric Teeth (Tactical)', 'Venom Spur'])(
   'offers Wounding Module on %s', name => {
   const c: Character = { ...character([]), systems: ['sf2e'], level: 10, weapons: [],
@@ -4980,6 +5049,24 @@ it('counts inherited upgrades against the 4-slot cap on Bone Blade', () => {
     handwraps: { potency: 1, striking: 0, runes: ['Grappling', 'Shoving'], upgrades: ['grid'], kind: 'hardlight' } as Character['handwraps'],
     augmentations: [{ id: 'a', entryId: 'a', name: 'Bone Blade (Superior)', slot: 'standard' }] }
   expect(renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} />)).not.toContain('Add weapon upgrade')
+})
+
+it('counts inherited and automatic Venom Spur upgrades against its four-slot cap', () => {
+  const previous = getSettings().automaticSfWeaponUpgrades
+  onTestFinished(() => updateSettings({ automaticSfWeaponUpgrades: previous }))
+  updateSettings({ automaticSfWeaponUpgrades: true })
+  const mod = (id: string, name: string, level: number): ContentEntry => ({ ...GRAPPLING_MODULE, id, name, level })
+  const entries = [GRAPPLING_MODULE, SHOVING_MODULE, mod('grid', 'Protection Grid (Tactical)', 4),
+    mod('radiation', 'Radiation Module (Tactical)', 15), mod('other', 'Other Upgrade', 1)]
+  const c: Character = { ...character([]), systems: ['sf2e'], level: 20, weapons: [],
+    handwraps: { potency: 1, striking: 0, runes: ['Grappling', 'Shoving'], upgrades: ['grid'], kind: 'hardlight' } as Character['handwraps'],
+    augmentations: [{ id: 'spur', entryId: 'spur', name: 'Venom Spur (Superior)', slot: 'standard' }] }
+  const spur = ownedWeapons(c, entries).find(item => item.name === 'Venom Spur')!
+  expect(installedWeaponUpgrades(c, entries, spur).map(item => item.name).sort()).toEqual([
+    'Grappling Module', 'Protection Grid (Tactical)', 'Radiation Module (Tactical)', 'Shoving Module',
+  ])
+  const html = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} />)
+  expect(html).not.toContain('Add weapon upgrade')
 })
 
 it('shows graded Venom Spur but hides claws when a Crimson Claw is owned', () => {

@@ -309,8 +309,8 @@ export function SensesAndSpeed({ c, entries, save }: SectionProps) {
   </>
 }
 
-export function SkillsSection({ c: original, entries, save: saveOriginal, part = 'skills', deityLores }: SectionProps & {
-  part?: 'skills' | 'offense' | 'defense' | 'senses'; deityLores?: string[]
+export function SkillsSection({ c: original, entries, save: saveOriginal, part = 'skills', deityLores, editableWeapons = false }: SectionProps & {
+  part?: 'skills' | 'offense' | 'defense' | 'senses'; deityLores?: string[]; editableWeapons?: boolean
 }) {
   const editingSkills = part === 'skills'
   const c = editingSkills ? normalizeGrantedSkillSpending(normalizeConditionalSkillChoices(normalizePathfinderAgentSkills(normalizeLongevitySkills(original), entries), entries), entries) : original
@@ -996,6 +996,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
   if (part === 'offense') {
     const offensiveDefense = offensiveDefenseAttack(c, entries)
     const weaponEntries = offensiveDefense ? [...entries, offensiveDefense.entry] : entries
+    const formActive = !!activeBattleForm(c, entries)
     return (
       <>
         <WeaponProficiency c={c} entries={entries} />
@@ -1009,8 +1010,11 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
             onChange={event => save({ hourlyFeatUses: { ...c.hourlyFeatUses, "Grandmother's Curse": event.target.checked } })} />
           {' '}Grandmother's Curse used <SourceNote inlineSource={false} source="Grandmother's Curse" note="Once per hour. Clear after an hour has passed." />
         </label>}
-        <WeaponList c={c} entries={weaponEntries} save={save} displayOnly showAddWeapon
+        <WeaponList c={c} entries={weaponEntries} save={save} displayOnly={!editableWeapons || formActive} showAddWeapon={!formActive}
           additionalWeapons={offensiveDefense ? [offensiveDefense.weapon] : []} />
+        {editableWeapons && formActive && <details><summary>Manage weapons</summary>
+          <WeaponList c={c} entries={weaponEntries} save={save} additionalWeapons={offensiveDefense ? [offensiveDefense.weapon] : []} />
+        </details>}
       </>
     )
   }

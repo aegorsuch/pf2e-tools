@@ -9239,7 +9239,8 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
     }
   }
   for (const entry of [...activeGraftAttacks, ...augmentationAttacks, ...mutagenAttacks]) {
-    weapons.push({ id: entry.id, name: entry.name, potency: 0, striking: 0, runes: [] })
+    weapons.push(c.weapons?.find(weapon => weapon.id === entry.id)
+      ?? { id: entry.id, name: entry.name, potency: 0, striking: 0, runes: [] })
   }
   for (const entry of heritageAttacks.filter(entry => selectedHeritages.has(String(entry.data.granted_by_heritage))
     && entry.systems.some(system => c.systems.includes(system)))) {
@@ -10931,7 +10932,8 @@ export function augmentationUpgradeSlots(c: Character, entry?: ContentEntry) {
   const family = String(entry?.data.augmentation ?? '').toLowerCase().replace(/ twin \d$/, '')
   if (!family) return undefined
   const grades = ['commercial', 'tactical', 'advanced', 'superior']
-  const item = (c.augmentations ?? []).find(candidate => augmentationFamily(candidate.name) === family)
+  const twin = / twin ([12])$/.exec(String(entry?.data.augmentation ?? '').toLowerCase())
+  const item = (c.augmentations ?? []).filter(candidate => augmentationFamily(candidate.name) === family)[twin ? Number(twin[1]) - 1 : 0]
   const grade = grades.findIndex(name => item?.name.toLowerCase().includes(`(${name})`))
   return Math.min(4, Math.max(0, grade) + 1)
 }
@@ -10970,8 +10972,8 @@ export function automaticWeaponUpgrades(c: Character, entries: ContentEntry[], w
     'Volt Thrower': 'Shock Module', 'Zero Emitter': 'Frost Module',
   }
   const turret = entry.id === 'mechanic:turret'
-  const upgrades = turret ? entry.data.turret_array === 'Plasma' ? ['Flaming Module', 'Shock Module', 'Glarecaster']
-    : [turretModule[String(entry.data.turret_array)]].filter((module): module is string => !!module)
+  const upgrades = turret ? [...(entry.data.turret_array === 'Plasma' ? ['Flaming Module', 'Shock Module', 'Glarecaster']
+    : [turretModule[String(entry.data.turret_array)]].filter((module): module is string => !!module)), 'Boom Ripple']
     : entry.data.special_weapon_source === 'SLARP' || name === 'SLARP Rapid Laser Pistol' ? ["Smuggler's Grip", 'Flaming Module']
     : entry.data.special_weapon_source === 'Starday Night Special' ? ["Smuggler's Grip"]
     : ['Laser Rifle', 'Liminal Laser Rifle', 'Focus Rifle', 'Liminal Focus Rifle'].includes(name)
@@ -11081,9 +11083,16 @@ export function installedWeaponUpgrades(c: Character, entries: ContentEntry[], w
         .sort((a, b) => b.level - a.level).slice(0, 1) : []
     const inherited = isRanged(entry) ? [] : installedHardlightUpgrades(c, entries).filter(upgrade =>
       /^(?:Grappling Module|Protection Grid|Shoving Module)$/.test(upgrade.name.replace(/\s*\([^)]*\)$/, '')))
-    return mergeWeaponUpgrades(saved, [...laser, ...(isRanged(entry) ? [] : converted), ...inherited])
+    const merged = mergeWeaponUpgrades(saved, [...laser, ...(isRanged(entry) ? [] : converted), ...inherited])
+    return String(entry.data.augmentation).toLowerCase() === 'venom spur'
+      ? merged.slice(0, augmentationUpgradeSlots(c, entry)) : merged
   }
-  if (unarmed) return animalStrengthSource(c, entries, weapon) ? [] : installedHardlightUpgrades(c, entries)
+  if (unarmed) {
+    if (animalStrengthSource(c, entries, weapon)) return []
+    const ysokiWounding = /^sf2e:ysoki:(?:fierce-)?jaws$/.test(weapon.id) && c.ancestry === 'Ysoki'
+      ? automaticUpgradeEntries(c, entries, ['Wounding Module']) : []
+    return mergeWeaponUpgrades(installedHardlightUpgrades(c, entries), ysokiWounding)
+  }
   const inherited = isHardlightUpgradeInheritanceWeapon(entry)
     ? installedHardlightUpgrades(c, entries).filter(upgrade =>
       /^(?:Grappling Module|Protection Grid|Shoving Module)$/.test(upgrade.name.replace(/\s*\([^)]*\)$/, '')))

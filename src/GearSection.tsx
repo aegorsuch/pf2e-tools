@@ -395,7 +395,9 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
   ]
   const displayed = [
     ...granted.map(item => ({ kind: 'granted' as const, item })),
-    ...installed.map(item => ({ kind: 'installed' as const, item })),
+    ...installed.filter((item, index) => !/^Bone Blade(?:\s*\([^)]*\))?$/i.test(item.name)
+      || !installed.slice(0, index).some(other => other.name === item.name && other.entryId === item.entryId && other.slot === item.slot))
+      .map(item => ({ kind: 'installed' as const, item })),
   ].sort((a, b) => a.item.name.localeCompare(b.item.name))
   const limit = augmentationLimit(c)
   const standardUsed = augmentationLimitUsed(c)
@@ -430,7 +432,10 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
       const itemSpell = augmentationSpells.find(spell => [presenceIntensifierUsageKey(item.id), cloakingSkinUsageKey(item.id),
         regenerativeRuneSpliceUsageKey(item.id)].includes(spell.usageKey))
       const spellUses = itemSpell && itemSpellUses(c, itemSpell)
+      const count = /^Bone Blade(?:\s*\([^)]*\))?$/i.test(item.name)
+        ? installed.filter(other => other.name === item.name && other.entryId === item.entryId && other.slot === item.slot).length : 1
       return <li key={item.id}><div className="rune"><EntryDescription name={item.name} entry={entry} entries={entries} />
+        {count > 1 && <span aria-label={`${count} ${item.name}`}> ×{count}</span>}
         {isQuickChargeHand(item.name) && <> <ActionIcon actions="Free Action" /></>}
         {isQuantumMultitoolAppendage(item.name) && <> <ActionIcon actions="Reaction" /></>}
         {spellUses && itemSpell ? <span className="focus-tracker" role="group"
@@ -478,7 +483,16 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
             delete itemSpellUses[cloakingSkinUsageKey(item.id)]
             delete itemSpellUses[regenerativeRuneSpliceUsageKey(item.id)]
             const augmentations = installed.filter(existing => existing.id !== item.id)
+            const blades = installed.filter(existing => /^Bone Blade(?:\s*\([^)]*\))?$/i.test(existing.name))
+            const remainingBlade = blades.find(existing => existing.id !== item.id)
+            const bladeWeapons = /^Bone Blade(?:\s*\([^)]*\))?$/i.test(item.name) && blades.length === 2 && remainingBlade
+              ? c.weapons?.find(weapon => weapon.id === `sf2e:augmentation:bone-blade-twin-${blades.indexOf(remainingBlade) + 1}`)
+              : undefined
+            const removingBlade = /^Bone Blade(?:\s*\([^)]*\))?$/i.test(item.name)
             save({ augmentations, augmentationDailyUses, augmentationExtraDailyUses, augmentationAdditionalDailyUses, itemSpellUses,
+              ...(removingBlade && c.weapons ? { weapons: [...c.weapons.filter(weapon =>
+                !/^sf2e:augmentation:bone-blade(?:-twin-[12])?$/.test(weapon.id)),
+              ...(bladeWeapons ? [{ ...bladeWeapons, id: 'sf2e:augmentation:bone-blade', name: 'Bone Blade' }] : [])] } : {}),
               ...(hasDermalPlating(c) && !hasDermalPlating({ ...c, augmentations })
                 ? { dermalPlating: { ...c.dermalPlating, raised: false } } : {}) })
           })}>×</button></div>
@@ -511,7 +525,12 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
       </>} onChange={event => {
       const chosen = installable.find(entry => entry.id === event.target.value)
       if (!chosen) return
-      save({ augmentations: [...installed, { id: newId(), entryId: chosen.id, name: chosen.name, slot: augmentationExemption(chosen) ?? 'standard' }] })
+      const singleBlade = /^Bone Blade(?:\s*\([^)]*\))?$/i.test(chosen.name)
+        && installed.filter(item => /^Bone Blade(?:\s*\([^)]*\))?$/i.test(item.name)).length === 1
+        ? c.weapons?.find(weapon => weapon.id === 'sf2e:augmentation:bone-blade') : undefined
+      save({ augmentations: [...installed, { id: newId(), entryId: chosen.id, name: chosen.name, slot: augmentationExemption(chosen) ?? 'standard' }],
+        ...(singleBlade ? { weapons: [...(c.weapons ?? []).filter(weapon => !/^sf2e:augmentation:bone-blade(?:-twin-[12])?$/.test(weapon.id)),
+          { ...singleBlade, id: 'sf2e:augmentation:bone-blade-twin-1', name: 'Bone Blade (1)' }] } : {}) })
     }}>
       <option value="">+</option>
       {shownOptions.map(entry => <option value={entry.id} key={entry.id}>{entry.name} (level {entry.level})</option>)}
@@ -1607,8 +1626,12 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
       .localeCompare(equipmentDisplayName(y.name === SPARK_FIST.name ? FIST.name : y.name)))
   const grouped = new Map<string, OwnedWeapon[]>()
   const displayed: OwnedWeapon[] = []
+  const boneBlades = (c.augmentations ?? []).filter(item => /^Bone Blade(?:\s*\([^)]*\))?$/i.test(item.name))
+  const matchingBoneBlades = boneBlades.length === 2 && boneBlades[0].name === boneBlades[1].name
+    && boneBlades[0].entryId === boneBlades[1].entryId && boneBlades[0].slot === boneBlades[1].slot
   for (const weapon of sorted) {
     const entry = weaponEntry(entries, weapon.name, weapon.id)
+    const boneTwin = matchingBoneBlades && /^sf2e:augmentation:bone-blade-twin-[12]$/.test(weapon.id)
     const thrown = entry?.traits.some(trait => /^thrown(?:\s|$)/i.test(trait.trim()))
     const eligible = !!entry && weaponCategory(entry) !== 'Unarmed'
       && !!c.weapons?.some(saved => saved.id === weapon.id) && !weapon.attachedTo && !weapon.cheekStored
@@ -1617,7 +1640,9 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
     const builtIn = eligible ? namedWeaponEnhancements(entry) : undefined
     const stoneraiser = entry?.data.named_weapon_source === 'Stoneraiser Javelin'
     const effective = stoneraiser && eligible ? effectiveWeapon(c, entries, weapon) : weapon
-    const key = eligible ? JSON.stringify(Object.entries({ ...weapon,
+    const key = boneTwin ? JSON.stringify(Object.entries({ ...weapon, name: 'Bone Blade' })
+      .filter(([name, value]) => name !== 'id' && value !== undefined)
+      .sort(([a], [b]) => a.localeCompare(b))) : eligible ? JSON.stringify(Object.entries({ ...weapon,
       potency: Math.max(weapon.potency, builtIn?.potency ?? 0), striking: Math.max(weapon.striking, builtIn?.striking ?? 0),
       material: stoneraiser ? effective.material : weapon.material,
       runes: [...(stoneraiser ? effective.runes : weapon.runes)].sort() })
@@ -1625,8 +1650,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         && value !== undefined && value !== false && !(Array.isArray(value) && value.length === 0))
       .sort(([a], [b]) => a.localeCompare(b))) : undefined
     const group = key && grouped.get(key)
-    if (group && !(weaponEquipped(c, entries, weapon) && group.some(other => weaponEquipped(c, entries, other)))) {
-      if (weaponEquipped(c, entries, weapon)) {
+    if (group && (boneTwin || !(weaponEquipped(c, entries, weapon) && group.some(other => weaponEquipped(c, entries, other))))) {
+      if (!boneTwin && weaponEquipped(c, entries, weapon)) {
         const previous = group[0]
         group.unshift(weapon)
         displayed[displayed.indexOf(previous)] = weapon
@@ -1723,7 +1748,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const attachmentSource = shieldSource ?? sourceWeapon
         const haft = w.name === HAFT_STRIKER_WEAPON.name ? haftStrikerSource(c, entries) : undefined
         const haftName = haft ? specificMagicItemName(weaponEntry(entries, haft.name, haft.id), combinationName(entries, haft.name), true) : ''
-        const displayName = `${sanguineBlade ? 'Sanguine Klar' : equipmentDisplayName(adoptedAncestryText(c, grantedName))}${haft ? ` (from ${equipmentDisplayName(adoptedAncestryText(c, haftName))})` : ''}`
+        const displayName = `${sanguineBlade ? 'Sanguine Klar' : equipmentDisplayName(adoptedAncestryText(c,
+          (memberByLeader.get(w.id)?.length ?? 0) > 1 && /^sf2e:augmentation:bone-blade-twin-[12]$/.test(w.id) ? 'Bone Blade' : grantedName))}${haft ? ` (from ${equipmentDisplayName(adoptedAncestryText(c, haftName))})` : ''}`
         displayNames.set(w.id, displayName)
         const forms = combinationForms(entries, w.name)
         const activeCombinationForm = forms.length
@@ -2239,7 +2265,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           <WeaponUpgrades entries={entries} weapon={a.entry} upgrades={w.upgrades ?? []}
                 effectiveUpgrades={a.upgrades}
                 limit={augmentationUpgradeSlots(c, a.entry) !== undefined
-                  ? augmentationUpgradeSlots(c, a.entry)! + (/^(?:Predator Teeth|Vampiric Teeth|Bone Blade(?: twin \d)?)$/.test(String(a.entry.data.augmentation)) ? [] : a.upgrades).filter(upgrade => !(w.upgrades ?? []).includes(upgrade.id)
+                  ? augmentationUpgradeSlots(c, a.entry)! + (/^(?:Predator Teeth|Vampiric Teeth|Venom Spur|Bone Blade(?: twin \d)?)$/.test(String(a.entry.data.augmentation)) ? [] : a.upgrades).filter(upgrade => !(w.upgrades ?? []).includes(upgrade.id)
                     && /^(?:Grappling Module|Protection Grid|Shoving Module)$/.test(upgrade.name.replace(/\s*\([^)]*\)$/, ''))).length
                   : (typeof a.entry.data.upgrade_slots === 'number' ? Math.max(0, a.entry.data.upgrade_slots - (a.entry.data.raptorial_edge ? 1 : 0)) : undefined)}
                 raptorialEdgeUpgrade={a.entry.data.raptorial_edge ? {

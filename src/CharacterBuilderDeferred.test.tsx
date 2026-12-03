@@ -3,7 +3,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
-import { CharacterBuilder, ClassPick, HeritagePick, ShoantiEmblemSlot } from './CharacterBuilder'
+import { CharacterBuilder, ClassPick, EquipmentSearch, HeritagePick, ShoantiEmblemSlot } from './CharacterBuilder'
 import { FeatSlots } from './FeatSlots'
 import { ArmorUpgrades, Augmentations, WeaponList } from './GearSection'
 import { armorClass, equippedHands, plannedSlots, spellActiveChange } from './builder'
@@ -1101,6 +1101,33 @@ it('adds and scales bombs from the offense picker without duplicating inventory'
   }
 })
 
+it('adds bombs through their own picker without duplicating an existing grade', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const entries = mapAonHits(hits.filter(hit => /^Alchemist's Fire \((?:Lesser|Moderate|Greater|Major)\)$/
+    .test(String(hit._source?.name))), 'pf2e')
+  let c: Character = { id: 'bomb-section', systems: ['pf2e'], name: 'Alchemist', level: 11,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],
+    equipment: [{ name: "Alchemist's Fire (Greater)", qty: 1, group: 'Other equipment' }],
+    lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const render = () => root.render(<EquipmentSearch c={c} entries={entries} category="Bombs"
+    save={patch => { c = { ...c, ...patch }; render() }} />)
+  try {
+    await act(async () => render())
+    const add = container.querySelector<HTMLButtonElement>('[aria-label="Add Alchemist\'s Fire"]')!
+    expect(add).not.toBeNull()
+    await act(async () => add.click())
+    expect(c.equipment).toEqual([{ name: "Alchemist's Fire (Greater)", qty: 2, group: 'Other equipment' }])
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  }
+})
+
 it('opens Parry rules from Defense and Statuses summaries without toggling either section', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) {
@@ -1175,7 +1202,8 @@ it('places augmentations in their own alphabetized section instead of equipment'
     const augmentations = sections.findIndex(section => heading(section) === 'Augmentations')
     const background = sections.findIndex(section => heading(section) === 'Background')
     const equipment = sections.find(section => heading(section) === 'Equipment')!
-    expect(augmentations).toBe(ancestry + 1)
+    expect(heading(sections[ancestry + 1])).toBe('Armor')
+    expect(augmentations).toBe(ancestry + 2)
     expect(background).toBe(augmentations + 1)
     const summary = sections[augmentations].querySelector('summary')!
     expect(summary.querySelector('[aria-label="Augmentation capacity"]')?.textContent).toBe('1/6')
@@ -1225,7 +1253,11 @@ it('updates equipment groups when inventory or catalog changes', async () => {
     await render(c, catalog)
     const equipment = [...container.querySelectorAll('details')].find(details =>
       details.querySelector('summary strong')?.textContent === 'Equipment')!
-    await act(async () => { equipment.open = true; equipment.dispatchEvent(new Event('toggle')) })
+    const tattoos = [...container.querySelectorAll('details')].find(details =>
+      details.querySelector('summary strong')?.textContent === 'Tattoos')!
+    await act(async () => {
+      for (const section of [equipment, tattoos]) { section.open = true; section.dispatchEvent(new Event('toggle')) }
+    })
     const group = (name: string) => [...equipment.querySelectorAll('.equipment-group')]
       .find(element => element.querySelector('h4')?.textContent === name)?.textContent ?? ''
     expect(group('Grafts')).not.toContain('Test Item')
@@ -1234,7 +1266,7 @@ it('updates equipment groups when inventory or catalog changes', async () => {
     expect(group('Grafts')).toContain('Test Item')
     await render(equipped, [{ ...item, data: { item_category: 'Tattoos' } }])
     expect(group('Grafts')).not.toContain('Test Item')
-    expect(group('Tattoos')).toContain('Test Item')
+    expect(tattoos.textContent).toContain('Test Item')
   } finally {
     await act(async () => root.unmount())
     container.remove()

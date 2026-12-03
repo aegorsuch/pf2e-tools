@@ -60,16 +60,17 @@ export function turretWeapon(c: Character, entries: ContentEntry[]) {
   const saved = c.mechanicTurretGrade && TURRET_GRADES.includes(c.mechanicTurretGrade) ? c.mechanicTurretGrade : 'Commercial'
   const grade = TURRET_GRADES[Math.max(TURRET_GRADES.indexOf(saved), TURRET_GRADES.indexOf(automaticHardlightGrade(c.level)))]
   const { potency, striking, upgrades } = HARDLIGHT_GRADES[grade]
+  const slots = Math.min(4, 1 + upgrades)
   const entry: ContentEntry = {
     id: 'mechanic:turret', name: turretName(c), kind: 'weapon',
     source: c.mechanicTurretArray === 'Plasma' ? 'homebrew' : 'official', systems: ['sf2e'],
     level: c.level, traits: [array.trait], description: '', effects: [], updatedAt: 0,
     data: { weapon_category: 'Martial', weapon_type: 'Ranged', weapon_group: array.group, turret_array: c.mechanicTurretArray ?? '',
       damage: `${1 + striking}d8 ${array.damage}`, range: array.range, weapon_tracking: potency,
-      upgrade_slots: 1 + upgrades, hands: 0 },
+      upgrade_slots: slots, hands: 0 },
   }
   const weapon: OwnedWeapon = { id: entry.id, name: entry.name, potency: 0, striking: 0, runes: [],
-    upgrades: (c.mechanicTurretUpgrades ?? []).slice(0, 1 + upgrades) }
+    upgrades: (c.mechanicTurretUpgrades ?? []).slice(0, slots) }
   const attack = weaponAttack(c, [...entries, entry], weapon)
   return { entry, weapon, attack, grade }
 }

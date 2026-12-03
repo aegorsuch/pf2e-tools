@@ -119,7 +119,7 @@ export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkil
           || g.name === 'Storied Skin' && (c.equipment.some(item => item.name === g.name && item.qty > 0)
             || c.systems.includes('pf2e') && activeFeatsNamed(c, 'Tattooed Historian Dedication').length > 0)}
           title={equipmentGroupName(g) === 'Rings' && ringsFull ? 'Ring capacity reached' : undefined} onClick={() => {
-          if (!category && g.systems.includes('pf2e') && g.traits.some(trait => /^bomb$/i.test(trait))) {
+          if ((!category || category === 'Bombs') && g.systems.includes('pf2e') && g.traits.some(trait => /^bomb$/i.test(trait))) {
             save({ equipment: addBombEquipment(c, entries, g) })
             onClose?.()
             return
