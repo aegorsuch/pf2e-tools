@@ -77,8 +77,16 @@ export async function ensureSupplementalContent() {
       const group = groups.find(candidate => candidate.id === gear.data.group && candidate.kind === `${gear.kind}Group`)
       if (group && !gear.data[field]) await db.content.put({ ...gear, data: { ...gear.data, [field]: group.name }, updatedAt: Date.now() })
     }
-    for (const entry of [DISARMING_RUNE, GRAPPLING_RUNE, PARRYING_RUNE, THROWING_RUNE, SHOVING_RUNE, POISON_RUNE, GREATER_POISON_RUNE, GRAPPLING_MODULE, SHOVING_MODULE, BLEED_MODULE, WOUNDING_MODULE_TACTICAL, KILLERS_BELT_MAJOR, MAZMEZZ_DEITY, PLASMA_ARRAY, SUPERIOR_DATAJACK, GREATER_GENETIC_BACKUP, ADVANCED_PILOTING_INSTRUMENTS, ...PILOTING_INTERFACES, ...CYBERNETIC_GRADES, ...HUNTERS_ARROWHEADS, ...homebrewCompanions(bases), ...homebrewWeapons([...bases, ...specificWeapons]), ...specificWeapons, ...homebrewCharacterOptions(bases)]) {
+    for (let entry of [DISARMING_RUNE, GRAPPLING_RUNE, PARRYING_RUNE, THROWING_RUNE, SHOVING_RUNE, POISON_RUNE, GREATER_POISON_RUNE, GRAPPLING_MODULE, SHOVING_MODULE, BLEED_MODULE, WOUNDING_MODULE_TACTICAL, KILLERS_BELT_MAJOR, MAZMEZZ_DEITY, PLASMA_ARRAY, SUPERIOR_DATAJACK, GREATER_GENETIC_BACKUP, ADVANCED_PILOTING_INSTRUMENTS, ...PILOTING_INTERFACES, ...CYBERNETIC_GRADES, ...HUNTERS_ARROWHEADS, ...homebrewCompanions(bases), ...homebrewWeapons([...bases, ...specificWeapons]), ...specificWeapons, ...homebrewCharacterOptions(bases)]) {
       const existing = await db.content.get(entry.id)
+      if (entry.id.startsWith('homebrew:cybernetic-')) {
+        const base = entry.name.replace(/\s*\([^)]*\)$/, '').toLowerCase()
+        const official = (await db.content.where('source').equals('official').filter(candidate => candidate.kind === 'item'
+          && candidate.systems.includes('sf2e') && !candidate.deleted && candidate.description.length > 0
+          && candidate.name.replace(/\s*\([^)]*\)$/, '').toLowerCase() === base).toArray()).sort((a, b) => a.level - b.level)[0]
+        if (official) entry = { ...entry, description: official.description,
+          data: { ...entry.data, ...(official.data.url ? { url: official.data.url } : {}) } }
+      }
       if (!existing) await db.content.add(entry)
       else if ((entry.id.startsWith('supplemental:sf2e:') || ['homebrew:clawed-gauntlet', 'homebrew:seax', DISARMING_RUNE.id, GRAPPLING_RUNE.id, PARRYING_RUNE.id, THROWING_RUNE.id, SHOVING_RUNE.id, POISON_RUNE.id, GREATER_POISON_RUNE.id, KILLERS_BELT_MAJOR.id, MAZMEZZ_DEITY.id,
         'homebrew:living-weapon-joust', 'homebrew:favored-weapon-jousting', 'homebrew:favored-weapon-symbol',
