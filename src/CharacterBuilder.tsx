@@ -400,7 +400,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
         buttonSuffix=" (Invested)" className="equipment-name" /></li>
       if (display.kind === 'skill-item') return <li key={display.name}><EntryDescription name={display.name}
         entry={scaledKillersBeltEntry(display.entry, c.level)} buttonSuffix={group !== 'Tattoos' && hasInvestedTrait(c, display.entry) ? ' (Invested)' : undefined}
-        className="equipment-name" /><ActionIcon entry={display.entry} />
+        className={group === 'Toolkits' ? undefined : 'equipment-name'} /><ActionIcon entry={display.entry} />
         {freeNote(`skill:${display.name}`, display.name)}
         <KillersBeltRoll name={display.name} entry={display.entry} level={c.level} /></li>
       if (display.kind === 'multitool') {
@@ -409,8 +409,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
         const bonus = /\(tactical\)$/i.test(multitool?.name ?? '') ? 2 : 1
         return <li key={`multitool:${display.name}`}><EntryDescription name={display.name}
           entry={entry && bonus === 2 ? { ...entry, description: entry.description.replace(/\+1\b/g, '+2') } : entry}
-          grantSource="Quantum Multitool Appendage" descriptionNote={`Transforms into one toolkit at a time with an Interact action. Item bonus: +${bonus}.`}
-          className="equipment-name" /></li>
+          grantSource="Quantum Multitool Appendage" descriptionNote={`Transforms into one toolkit at a time with an Interact action. Item bonus: +${bonus}.`} /></li>
       }
       if (display.kind === 'storied-skin') return <li key="storied-skin"><EntryDescription name="Storied Skin"
         entry={entries.find(entry => entry.kind === 'item' && entry.name === 'Storied Skin' && !entry.deleted && entry.systems.includes('pf2e'))}
@@ -438,7 +437,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
       return <li key={`${item.name}-${index}`}>
       <EntryDescription name={autoEye?.name ?? autoSkillItem?.name ?? (belt ? "Killer's Belt" : item.name)} entry={withBreachingGrenades(c, displayEntry)}
         buttonSuffix={group === 'Tattoos' ? undefined : autoSkillItem ? hasInvestedTrait(c, autoSkillItem.entry) ? ' (Invested)' : undefined
-          : investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined} className="equipment-name" />{freeNote(
+          : investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined} className={group === 'Toolkits' ? undefined : 'equipment-name'} />{freeNote(
             autoEye && tattoos?.grantedEye ? 'eye-slash' : item.name === 'Storied Skin' && tattoos?.grantedSkin ? 'storied-skin'
               : autoSkillItem && tattoos?.free.has(`skill:${autoSkillItem.name}`) ? `skill:${autoSkillItem.name}` : `equipment:${index}`, display.name)}
       <ActionIcon entry={displayEntry} />{(group === 'Mutagens' || group === 'Bombs') ? <span className="row" role="group" aria-label={`${item.name} quantity`}>

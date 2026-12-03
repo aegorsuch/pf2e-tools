@@ -127,6 +127,7 @@ it('automatically grants and upgrades Marvelous Medicines in Toolkits without in
   const markup = renderToStaticMarkup(<CharacterBuilder character={saved} onClose={() => {}} />)
   const toolkits = markup.split('<strong>Toolkits</strong>')[1].split('<strong>Weapons</strong>')[0]
   expect(toolkits).toContain('Marvelous Medicines (Greater)')
+  expect(toolkits).toMatch(/<button type="button" aria-haspopup="dialog">Marvelous Medicines \(Greater\)/)
   expect(toolkits).not.toContain('Marvelous Medicines (Greater) (Invested)')
   expect(toolkits).not.toContain('>Remove</button>')
   expect(saved.equipment[0].name).toBe('Marvelous Medicines')
@@ -1698,6 +1699,8 @@ it('groups existing and selectable toolkits separately from other equipment', ()
     const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
     const section = markup.slice(markup.indexOf('<strong>Toolkits</strong>'), markup.indexOf('<strong>Weapons</strong>'))
     expect(section).toContain('Hacking Toolkit (Tactical)')
+    expect(section).toMatch(/<button type="button" aria-haspopup="dialog">Hacking Toolkit \(Tactical\)<\/button>/)
+    expect(section).toContain('>Remove</button>')
   } finally { content.entries = [] }
 })
 
@@ -1717,6 +1720,9 @@ it.each([['Commercial', 1], ['Tactical', 2]] as const)(
       expect(toolkits).toContain('Infiltrator&#x27;s Toolkit (Tactical)')
       expect(toolkits).toContain('Maker&#x27;s Toolkit (Tactical)')
       expect(toolkits).toContain('Repair Toolkit (Tactical)')
+      expect(toolkits).toMatch(/<button type="button" aria-haspopup="dialog">Infiltrator&#x27;s Toolkit \(Tactical\)/)
+      expect(toolkits).toMatch(/<button type="button" aria-haspopup="dialog">Maker&#x27;s Toolkit \(Tactical\)/)
+      expect(toolkits).toMatch(/<button type="button" aria-haspopup="dialog">Repair Toolkit \(Tactical\)/)
       expect(toolkits).toContain(`Item bonus: +${bonus}.`)
       expect(toolkits).toContain('one toolkit at a time')
       expect(c.equipment).toEqual([])
