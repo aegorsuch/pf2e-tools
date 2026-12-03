@@ -17,6 +17,18 @@ export const GRAPPLING_RUNE: ContentEntry = {
   effects: [], updatedAt: 1,
 }
 
+export const POISON_RUNE: ContentEntry = {
+  ...GRAPPLING_RUNE, id: 'homebrew:poison-rune', name: 'Poison', level: 8, traits: ['Magical', 'Poison'],
+  description: 'Toxic filigree seeps venom along this weapon. Price 500 gp. Usage: etched onto a melee weapon.\n\nThe weapon deals 1d6 additional poison damage on a hit. On a critical hit, it also deals 1d10 persistent poison damage.',
+  data: { ...GRAPPLING_RUNE.data, usage: 'etched onto a melee weapon', price: 50000, rarity: 'common' },
+}
+
+export const GREATER_POISON_RUNE: ContentEntry = {
+  ...POISON_RUNE, id: 'homebrew:poison-rune-greater', name: 'Greater Poison', level: 15,
+  description: 'Toxic filigree seeps virulent venom along this weapon. Price 6,500 gp. Usage: etched onto a melee weapon.\n\nThe weapon deals 1d6 additional poison damage on a hit. On a critical hit, it also deals 2d10 persistent poison damage. Poison damage from this weapon ignores poison resistance.',
+  data: { ...POISON_RUNE.data, price: 650000 },
+}
+
 export const DISARMING_RUNE: ContentEntry = {
   ...GRAPPLING_RUNE, id: 'homebrew:disarming-rune', name: 'Disarming',
   description: "Curved markings guide this weapon around an opponent's grip. Price 140 gp. Usage: etched onto a melee weapon.\n\nThe weapon gains the disarm trait. Attempt Disarm with the weapon's reach without needing a free hand, and add its item bonus to attack rolls to the Athletics check. On a critical failure, you may drop the weapon to take a failure instead.",
@@ -626,11 +638,15 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
     { ...homebrewFeat('solarian-paragons-guard', "Paragon's Guard", 12, ['Solarian', 'Stance'],
       'Requirements: You are wielding a shield. While in this stance, your shield remains raised.',
       { class: 'Solarian', actions: 'Single Action', requirements: 'You are wielding a shield.' }), systems: ['sf2e'] },
-    ...([['greater-augmented-body', 'Greater Augmented Body', 8, 'Augmented Dedication'],
-      ['major-augmented-body', 'Major Augmented Body', 14, 'Greater Augmented Body']] as const).map(([id, name, level, prerequisite]) =>
-      ({ ...homebrewFeat(id, name, level, ['Archetype'], 'You increase your implant limit by 2.',
+    ...([['tactical', 'Tactical', 6, 2, 'Augmented Dedication'], ['advanced', 'Advanced', 10, 3, 'Augmented Body (Tactical)'],
+      ['superior', 'Superior', 14, 4, 'Augmented Body (Advanced)']] as const).map(([id, grade, level, slots, prerequisite]) =>
+      ({ ...homebrewFeat(`augmented-body-${id}`, `Augmented Body (${grade})`, level, ['Archetype'],
+        `Your body supports ${slots} additional implants. This replaces the implant limit increase from any lower grade of Augmented Body, so your total grade bonus is ${slots}.`,
         { archetype: 'Augmented', prerequisite }), systems: ['sf2e'] as ContentEntry['systems'] })),
     VERSATILE_THESIS_FEAT,
+    homebrewFeat('versatile-researcher', 'Versatile Researcher', 12, ['Alchemist'],
+      'Choose a different alchemist research field you do not already have. You gain its field formulas, field benefits and Field Discovery, and you count as having that research field for prerequisites.\n\nSpecial: You can select this feat multiple times, choosing a different research field each time.',
+      { class: 'Alchemist', repeatable: true }),
     { ...homebrewFeat('versatile-envoy', 'Versatile Envoy', 10, ['Envoy'],
       'Choose a different Envoy leadership style you do not already have. You gain its associated trained skill and Leadership Perk.\n\nSpecial: You can select this feat multiple times, choosing a different leadership style each time.',
       { class: 'Envoy', repeatable: true }), systems: ['sf2e'] },

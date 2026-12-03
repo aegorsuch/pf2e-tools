@@ -35,7 +35,7 @@ it('adds Alchemist, research field, and Alchemical Crafting choices to known for
   const character: Character = { ...c, className: 'Alchemist', subclass: 'Bomber', level: 2,
     alchemistFormulas: [names[1]], alchemistFieldFormulas: [names[0]], alchemicalCraftingFormulas: [names[2]] }
   const grants = formulaGrants(character, catalog)
-  expect(grants).toMatchObject({ alchemist: 4, alchemistField: 'Bomber', alchemicalCrafting: 4 })
+  expect(grants).toMatchObject({ alchemist: 4, alchemistFields: ['Bomber'], alchemicalCrafting: 4 })
   expect(knownFormulas(character, catalog)).toEqual(expect.arrayContaining([
     { name: names[1], source: 'Alchemist' },
     { name: names[0], source: 'Alchemist Research Field' },
@@ -47,7 +47,7 @@ it('adds Alchemist, research field, and Alchemical Crafting choices to known for
   expect(field).not.toContain('Giant Centipede Venom')
   expect(field).not.toContain(names[0])
   expect(knownFormulas({ ...character, className: 'Fighter' }, catalog)).toEqual([])
-  expect(formulaGrants({ ...character, subclass: 'Chirurgeon' }, catalog).alchemistField).toBe('Chirurgeon')
+  expect(formulaGrants({ ...character, subclass: 'Chirurgeon' }, catalog).alchemistFields).toEqual(['Chirurgeon'])
 })
 
 it('searches and adds formulas without recalculating other formula grants', () => {
@@ -437,4 +437,11 @@ it('Cauldron grants four 1st-level oil or potion formulas plus one every even le
   expect(markup).toContain('Cauldron level 1 formula 4')
   expect(markup).not.toContain('Rare Oil')
   expect(renderToStaticMarkup(<FormulasSummary c={witch} entries={catalog} />)).toContain('2/6 choices')
+})
+
+it('adds a second research field for Versatile Researcher', () => {
+  const character: Character = { ...c, className: 'Alchemist', subclass: 'Bomber', level: 12,
+    feats: [{ name: 'Versatile Researcher', type: 'Class Feat', level: 12, slot: 'class:12:0', choice: 'Mutagenist' }] }
+  const entries = ['Bomber', 'Mutagenist'].map(name => ({ id: `s:${name}`, name, kind: 'subclass', source: 'official', systems: ['pf2e'], data: { class: 'Alchemist' } }) as unknown as ContentEntry)
+  expect(formulaGrants(character, entries).alchemistFields).toEqual(['Bomber', 'Mutagenist'])
 })

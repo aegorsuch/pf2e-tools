@@ -112,6 +112,8 @@ const damageRuneSummary = (weapon: OwnedWeapon, attack: ReturnType<typeof weapon
         : source === 'Unholy' ? 'Unholy: 2d4 spirit instead against holy targets.'
           : source === 'Astral (Greater)' ? 'Greater Astral: spirit damage ignores spirit resistance.'
             : source === 'Shock' || source === 'Shock (Greater)' ? `1d10 electricity damage on a critical hit, and it arcs to each creature adjacent to the target.${source === 'Shock (Greater)' ? ' Electricity damage from this weapon ignores electricity resistance.' : ''}`
+            : source === 'Poison' ? '1d10 persistent poison damage on a critical hit.'
+              : source === 'Poison (Greater)' ? '2d10 persistent poison damage on a critical hit; poison damage from this weapon ignores poison resistance.'
             : source === 'Flaming' ? '1d10 persistent fire damage on a critical hit.'
               : source === 'Flaming (Greater)' ? '2d10 persistent fire damage on a critical hit; fire damage from this weapon ignores fire resistance.'
                 : source === 'Frost' || source === 'Frost (Greater)' ? `Critical hit: DC ${source === 'Frost' ? 24 : 34} Fortitude or slowed 1 until the end of your next turn.${source === 'Frost (Greater)' ? ' Cold damage from this weapon ignores cold resistance.' : ''}`
@@ -125,6 +127,7 @@ const damageRuneSummary = (weapon: OwnedWeapon, attack: ReturnType<typeof weapon
         : source === 'Axiomatic' ? '1d6 lawful vs. chaotic targets'
         : source === 'Brilliant' || source === 'Brilliant (Greater)' ? '1d4 fire'
         : source === 'Corrosive' || source === 'Corrosive (Greater)' ? '1d6 acid'
+          : source === 'Poison' || source === 'Poison (Greater)' ? '1d6 poison'
           : source === 'Wounding' ? '1d6 persistent bleed'
         : /^(?:Greater )?Impactful(?: \(Greater\))?$/.test(rune) ? '1d6 force'
         : /^Astral(?: \(Greater\))?$/.test(source) ? '1d6 spirit'
@@ -1201,10 +1204,10 @@ export function Gadgets({ c, entries, save }: SectionProps) {
 export function MunitionsCrafter({ c, entries, save }: SectionProps) {
   const limits = munitionsLimits(c)
   if (!limits) return null
-  const known = new Set(knownFormulas(c, entries).map(formula => formulaKey(formula.name)))
+  const known = new Set(knownFormulas(c, entries).map(formula => formulaKey(gadgetBaseName(formula.name))))
   const candidates = [...new Map(entries.filter(entry => isMunitionsConsumable(entry)
     && entry.systems.some(system => c.systems.includes(system)) && entry.level <= c.level
-    && known.has(formulaKey(entry.name)))
+    && known.has(formulaKey(gadgetBaseName(entry.name))))
     .map(entry => [formulaKey(entry.name), entry])).values()].sort((a, b) => a.name.localeCompare(b.name))
   const preparations = c.munitionsPreparations ?? []
   const used = c.munitionsUsed ?? []
@@ -1249,10 +1252,10 @@ export function MunitionsCrafter({ c, entries, save }: SectionProps) {
 export function GrenadeSpecialist({ c, entries, save }: SectionProps) {
   const limits = grenadeLimits(c, entries)
   if (!limits) return null
-  const known = new Set(knownFormulas(c, entries).map(formula => formulaKey(formula.name)))
+  const known = new Set(knownFormulas(c, entries).map(formula => formulaKey(gadgetBaseName(formula.name))))
   const candidates = [...new Map(entries.filter(entry => isGrenade(entry)
     && entry.systems.some(system => c.systems.includes(system)) && entry.level <= c.level
-    && known.has(formulaKey(entry.name))).map(entry => [formulaKey(entry.name), entry])).values()]
+    && known.has(formulaKey(gadgetBaseName(entry.name)))).map(entry => [formulaKey(entry.name), entry])).values()]
     .sort((a, b) => a.name.localeCompare(b.name))
   const preparations = c.grenadePreparations ?? []
   const used = c.grenadeUsed ?? []

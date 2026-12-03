@@ -163,7 +163,7 @@ export function temporaryHpGrant(c: Character, entries: ContentEntry[]) {
     grants.push({ source: 'Heroic Defiance', value: c.level })
   const mutagenHp = mutagenTemporaryHp(c)
   if (mutagenHp) grants.push(mutagenHp)
-  if (activeMutagen(c) && c.className === 'Alchemist' && selectedSubclass(c, entries) === 'Mutagenist')
+  if (activeMutagen(c) && c.className === 'Alchemist' && alchemistFields(c, entries).includes('Mutagenist'))
     grants.push({ source: 'Mutagenist', value: Math.max(0, abilityMod(c.abilities.int)) + Math.floor(c.level / 2) })
   if (c.zealousConvictionRank !== undefined && Number.isInteger(c.zealousConvictionRank)
     && c.zealousConvictionRank >= 6 && c.zealousConvictionRank <= 10)
@@ -671,8 +671,8 @@ export function augmentationLimitSources(c: Character) {
     { source: 'Easily Augmented', value: count('Easily Augmented') * (c.heritage?.toLowerCase() === 'synthflesh verthani' ? 2 : 1) },
     { source: 'Augmented Dedication', value: 2 * count('Augmented Dedication') },
     { source: 'Augmented Perfection', value: 2 * count('Augmented Perfection') },
-    { source: 'Greater Augmented Body', value: 2 * count('Greater Augmented Body') },
-    { source: 'Major Augmented Body', value: 2 * count('Major Augmented Body') },
+    { source: 'Augmented Body grade', value: Math.max(0, ...[['Tactical', 2], ['Advanced', 3], ['Superior', 4]]
+      .filter(([grade]) => count(`Augmented Body (${grade})`) > 0).map(([, value]) => Number(value))) },
     ...[...new Set(body)].map(source => ({ source, value: (getSettings().singleAugmentedBody ? body.slice(0, 1) : body).filter(name => name === source).length })),
     { source: 'Mutantest Goblin (biotech only)', value: Number(mutantBody) },
     { source: 'Adapted Augmentations', value: count('Adapted Augmentations') },
@@ -1802,6 +1802,8 @@ export function featPrerequisiteChecker(c: Character, entries: ContentEntry[], l
         || character.className === 'Gunslinger' && feat.name === 'Versatile Gunslinger'
           && entries.some(entry => !entry.deleted && entry.kind === 'subclass' && entry.name === feat.choice
             && entry.data.class === 'Gunslinger')
+        || character.className === 'Alchemist' && feat.name === 'Versatile Researcher'
+          && entries.some(entry => !entry.deleted && entry.kind === 'subclass' && entry.name === feat.choice && entry.data.class === 'Alchemist')
         || character.className === 'Envoy' && feat.name === 'Versatile Envoy'
           && subclassOptions({ ...character, className: 'Envoy' }, entries).some(entry => entry.name === feat.choice)
         || character.className === 'Operative' && feat.name === 'Versatile Operative'
@@ -2446,6 +2448,8 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
       && !(getSettings().singleAnimalCompanion && /^(?:Additional Companion|Swift Guardian|Beastmaster's Call|Lead the Pack|Pack Takedown)\b/.test(e.name))
       && (e.name !== 'Order Explorer' || orderExplorerOk || c.feats.some((f) => f.slot === slot.key && f.name === e.name))
       && (e.name !== 'Versatile Rogue' || !!featChoiceOptions(e.name, c, entries, slot.key)?.length
+        || c.feats.some(feat => feat.slot === slot.key && feat.name === e.name))
+      && (e.name !== 'Versatile Researcher' || !!featChoiceOptions(e.name, c, entries, slot.key)?.length
         || c.feats.some(feat => feat.slot === slot.key && feat.name === e.name))
       && (e.name !== 'Versatile Envoy' || !!featChoiceOptions(e.name, c, entries, slot.key)?.length
         || c.feats.some(feat => feat.slot === slot.key && feat.name === e.name))
@@ -3287,6 +3291,12 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
     return subclassOptions({ ...c, className: 'Investigator' }, entries)
       .filter(method => method.data.subclass_type !== 'fatal-method' && !used.has(method.name))
       .map(method => method.name)
+  }
+  if (name === 'Versatile Researcher') {
+    const used = new Set([selectedSubclass(c, entries), ...c.feats.flatMap((feat, featIndex) =>
+      featIndex !== index && feat.name === name && featTakenLevel(feat) <= c.level && feat.choice ? [feat.choice] : [])])
+    return [...new Set(subclassOptions({ ...c, className: 'Alchemist' }, entries)
+      .filter(field => !used.has(field.name)).map(field => field.name))]
   }
   if (name === 'Versatile Gunslinger') {
     const used = new Set([selectedSubclass(c, entries), ...c.feats.flatMap((feat, featIndex) =>
@@ -5265,6 +5275,12 @@ function investigatorMethodologySkills(c: Character, methodology: string): strin
   return []
 }
 
+export function alchemistFields(c: Character, entries: ContentEntry[]) {
+  if (!c.systems.includes('pf2e') || c.className !== 'Alchemist' || c.level < 1) return []
+  return [...new Set([selectedSubclass(c, entries), ...activeFeatsNamed(c, 'Versatile Researcher').map(feat => feat.choice)]
+    .filter((field): field is string => !!field && ['Bomber', 'Chirurgeon', 'Mutagenist', 'Toxicologist'].includes(field)))]
+}
+
 export function investigatorMethodologies(c: Character, entries: ContentEntry[]) {
   if (c.systems.includes('pf2e') === false || c.className !== 'Investigator' || c.level < 1) return []
   return [...new Set([
@@ -5564,7 +5580,7 @@ export function selectedSubclass(c: Character, entries: ContentEntry[] = []) {
   const specials = build && typeof build === 'object' && 'class' in build && build.class === c.className
     && 'specials' in build && Array.isArray(build.specials) ? build.specials : []
   const names = new Set([...c.feats.flatMap((feat) => [feat.name,
-    ...(['Second Innovation', 'Third Innovation', 'Versatile Rogue', 'Versatile Investigator', 'Versatile Gunslinger', 'Versatile Envoy', 'Versatile Operative',
+    ...(['Second Innovation', 'Third Innovation', 'Versatile Rogue', 'Versatile Investigator', 'Versatile Gunslinger', 'Versatile Envoy', 'Versatile Operative', 'Versatile Researcher',
       'Multifarious Muse', 'Widespread Fascination'].includes(feat.name) ? [] : [feat.choice])]), ...specials]
     .filter((name): name is string => typeof name === 'string').map((name) => name.replace(/ (?:Instinct|Order)$/, '')))
   if (c.className === 'Druid') {
@@ -10256,7 +10272,7 @@ export function armorGauntlet(c: Character, entries: ContentEntry[]) {
 export const STRIKING_LABEL = ['', 'Striking', 'Greater Striking', 'Major Striking', 'Mythic Striking']
 export const WEAPON_PROPERTY_RUNES = [
   'Ancestral Echoing', 'Anarchic', 'Axiomatic', 'Bane', 'Corrosive', 'Disarming', 'Disrupting', 'Flaming', 'Frost', 'Ghost Touch',
-  'Grappling', 'Grievous', 'Holy', 'Hopeful', 'Impactful', 'Parrying', 'Quickstrike', 'Returning', 'Shifting', 'Shock', 'Shoving', 'Speed', 'Thundering', 'Throwing',
+  'Grappling', 'Grievous', 'Holy', 'Hopeful', 'Impactful', 'Parrying', 'Poison', 'Quickstrike', 'Returning', 'Shifting', 'Shock', 'Shoving', 'Speed', 'Thundering', 'Throwing',
   'Unholy', 'Vorpal', 'Wounding',
 ]
 export const ARMOR_PROPERTY_RUNES = [

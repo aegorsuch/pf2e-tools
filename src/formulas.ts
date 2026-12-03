@@ -1,10 +1,21 @@
-import { abilityMod, automaticFeatGrants, featTakenLevel, investigatorMethodologies, ranksAt, selectedSubclass } from './builder'
+import { abilityMod, alchemistFields, automaticFeatGrants, featTakenLevel, investigatorMethodologies, ranksAt } from './builder'
 import { featRarity } from './featAccess'
 import type { Character, ContentEntry } from './types'
 
 export const STANDARD_SNARE_FORMULAS = ['Pit Illusion Snare', 'Shadow Cloak Snare']
 export const BLACK_POWDER_FORMULA = 'Black Powder (Dose or Round)'
 export const formulaKey = (name: string) => name.trim().toLowerCase()
+
+// A formula covers every grade of its item, so graded items collapse to one lowest-grade choice under the base name.
+export function collapseFormulaGrades<T extends { name: string; level: number }>(items: T[]): T[] {
+  const groups = new Map<string, T>()
+  for (const item of items) {
+    const base = gadgetBaseName(item.name)
+    const current = groups.get(formulaKey(base))
+    if (!current || item.level < current.level) groups.set(formulaKey(base), item)
+  }
+  return [...groups.values()].map(item => gadgetBaseName(item.name) === item.name ? item : { ...item, name: gadgetBaseName(item.name) })
+}
 
 export function gadgetBaseName(name: string) {
   return name.replace(/^(?:lesser|moderate|greater|major|true)\s+/i, '')
@@ -159,22 +170,21 @@ export function formulaGrants(c: Character, entries: ContentEntry[]) {
   const investigatorAlchemy = investigatorMethodologies(c, entries).includes('Alchemical Sciences')
     ? { formulas: c.level + 1, vials: Math.max(0, abilityMod(c.abilities.int)) } : undefined
   const alchemist = c.systems.includes('pf2e') && c.className === 'Alchemist' && c.level >= 1
-  const field = alchemist ? selectedSubclass(c, entries) : undefined
   const alchemicalCrafting = c.systems.includes('pf2e') && (alchemist || !!investigatorAlchemy
     || c.feats.some(feat => feat.name === 'Alchemical Crafting' && featTakenLevel(feat) <= c.level)
     || automaticFeatGrants(c, entries).some(feat => feat.name === 'Alchemical Crafting'))
   return { sources: formulaSources(c, entries), snares: snareAdvancements(c, entries),
     gadgets: gadgetLimits(c, entries), grenades: grenadeLimits(c, entries), munitions: munitionsLimits(c),
     cauldron: cauldronLevels(c), investigatorAlchemy, alchemist: alchemist ? 2 * c.level : 0,
-    alchemistField: field && ['Bomber', 'Chirurgeon', 'Mutagenist', 'Toxicologist'].includes(field) ? field : undefined,
+    alchemistFields: alchemist ? alchemistFields(c, entries) : [],
     alchemicalCrafting: alchemicalCrafting ? 4 : 0 }
 }
 
 export function knownFormulas(c: Character, entries: ContentEntry[], grants = formulaGrants(c, entries)) {
-  const { sources: { snareCrafting, brastlewark, munitionsCrafter }, snares, gadgets, grenades, cauldron, investigatorAlchemy, alchemist, alchemistField, alchemicalCrafting } = grants
+  const { sources: { snareCrafting, brastlewark, munitionsCrafter }, snares, gadgets, grenades, cauldron, investigatorAlchemy, alchemist, alchemistFields: fields, alchemicalCrafting } = grants
   const groups = [
     { source: 'Alchemist', names: (c.alchemistFormulas ?? []).slice(0, alchemist) },
-    { source: 'Alchemist Research Field', names: (c.alchemistFieldFormulas ?? []).slice(0, alchemistField ? 2 : 0) },
+    { source: 'Alchemist Research Field', names: (c.alchemistFieldFormulas ?? []).slice(0, fields.length * 2) },
     { source: 'Alchemical Crafting', names: (c.alchemicalCraftingFormulas ?? []).slice(0, alchemicalCrafting) },
     { source: 'Alchemical Sciences', names: (c.investigatorAlchemicalFormulas ?? []).slice(0, investigatorAlchemy?.formulas ?? 0) },
     { source: 'Snare Crafting', names: snareCrafting ? c.snareFormulaChoices ?? [] : [] },

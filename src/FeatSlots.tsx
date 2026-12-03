@@ -529,7 +529,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
     : name === 'Order Explorer' || name === 'Order Magic' ? `${choice} Order` : featSkillChoiceLabel(name, choice)
   const subclassDescription = (name: string, choice?: string) => {
     const classes: Record<string, string> = { 'Versatile Rogue': 'Rogue', 'Versatile Investigator': 'Investigator', 'Multifarious Muse': 'Bard',
-      'Versatile Gunslinger': 'Gunslinger', 'Versatile Envoy': 'Envoy', 'Versatile Operative': 'Operative',
+      'Versatile Gunslinger': 'Gunslinger', 'Versatile Envoy': 'Envoy', 'Versatile Operative': 'Operative', 'Versatile Researcher': 'Alchemist',
       'Second Innovation': 'Inventor', 'Third Innovation': 'Inventor', 'Order Explorer': 'Druid' }
     const className = classes[name]
     if (!choice || !className) return undefined
