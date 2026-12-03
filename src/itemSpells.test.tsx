@@ -79,17 +79,17 @@ it('grants only the chosen Unifying Emblem spell, including for the Shoanti tatt
     const entries = variants.flatMap(([clan, spell]) => [official(`Unifying Emblem (${clan}-Quah)`), official(spell)])
     for (const [clan, name] of variants) {
       const emblem = `Unifying Emblem (${clan}-Quah)`
-      const c: Character = { ...base, ethnicity: 'Shoanti', shoantiEmblem: emblem }
+      const c: Character = { ...base, ethnicity: 'Shoanti', feats: [{ name: 'Quah Bond', type: 'Ancestry Feat', level: 1, choice: `${clan}-Quah` }] }
       const spells = itemSpells(c, entries)
       expect(spells).toMatchObject([{ name, source: { name: emblem }, frequency: 'once per day' }])
       expect(itemSpells({ ...c, equipment: [{ name: emblem, qty: 1 }] }, entries)).toHaveLength(1)
       expect(itemSpells({ ...c, ethnicity: 'Varisian' }, entries)).toEqual([])
-      expect(itemSpells({ ...c, shoantiEmblem: 'Unifying Emblem' }, entries)).toEqual([])
+      expect(itemSpells({ ...c, feats: [] }, entries)).toEqual([])
       expect(itemSpells({ ...c, ethnicity: 'Varisian', equipment: [{ name: emblem, qty: 1 }] }, entries))
         .toMatchObject([{ name, frequency: 'once per day' }])
     }
     updateSettings({ shoantiUnifyingEmblem: false })
-    expect(itemSpells({ ...base, ethnicity: 'Shoanti', shoantiEmblem: 'Unifying Emblem (Sklar-Quah)' }, entries)).toEqual([])
+    expect(itemSpells({ ...base, ethnicity: 'Shoanti', feats: [{ name: 'Quah Bond', type: 'Ancestry Feat', level: 1, choice: 'Sklar-Quah' }] }, entries)).toEqual([])
   } finally { updateSettings({ shoantiUnifyingEmblem: previous }) }
 })
 

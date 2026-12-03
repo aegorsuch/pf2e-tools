@@ -17,40 +17,19 @@ import { makeNamedWeaponEntries } from './namedWeapons'
 import { getSettings, updateSettings } from './settings'
 import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 
-it('saves Shoanti emblem choices and confirms replacing or clearing them', async () => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+it('shows the Shoanti emblem matching Quah Bond as a button without a selector', () => {
   const previous = getSettings().shoantiUnifyingEmblem
   updateSettings({ shoantiUnifyingEmblem: true })
-  let c: Character = { id: 'shoanti', name: 'Test', systems: ['pf2e'], level: 1, ethnicity: 'Shoanti',
-    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [], equipment: [], lores: [],
-    languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
-  const container = document.createElement('div')
-  const root = createRoot(container)
-  const render = () => root.render(<ShoantiEmblemSlot c={c} entries={[]} save={patch => { c = { ...c, ...patch }; render() }} />)
-  const confirm = vi.spyOn(window, 'confirm')
   try {
-    await act(async () => render())
-    const select = container.querySelector<HTMLSelectElement>('select[aria-label="Unifying Emblem"]')!
-    const choose = async (value: string) => {
-      await act(async () => { select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })) })
-    }
-    await choose('Unifying Emblem (Sklar-Quah)')
-    expect(c.shoantiEmblem).toBe('Unifying Emblem (Sklar-Quah)')
-    confirm.mockReturnValue(false)
-    await choose('Unifying Emblem (Tamiir-Quah)')
-    expect(c.shoantiEmblem).toBe('Unifying Emblem (Sklar-Quah)')
-    confirm.mockReturnValue(true)
-    await choose('Unifying Emblem (Tamiir-Quah)')
-    expect(c.shoantiEmblem).toBe('Unifying Emblem (Tamiir-Quah)')
-    await choose('')
-    expect(c.shoantiEmblem).toBeUndefined()
-    expect(confirm).toHaveBeenCalledTimes(3)
-  } finally {
-    updateSettings({ shoantiUnifyingEmblem: previous })
-    await act(async () => root.unmount())
-    vi.restoreAllMocks()
-    vi.unstubAllGlobals()
-  }
+    const c: Character = { id: 'shoanti', name: 'Test', systems: ['pf2e'], level: 1, ethnicity: 'Shoanti',
+      abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+      feats: [{ name: 'Quah Bond', type: 'Ancestry Feat', level: 1, choice: 'Sklar-Quah' }], equipment: [], lores: [],
+      languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+    const markup = renderToStaticMarkup(<ShoantiEmblemSlot c={c} entries={[]} save={() => {}} />)
+    expect(markup).toContain('Unifying Emblem (Sklar-Quah)')
+    expect(markup).not.toContain('<select')
+    expect(renderToStaticMarkup(<ShoantiEmblemSlot c={{ ...c, feats: [] }} entries={[]} save={() => {}} />)).toBe('')
+  } finally { updateSettings({ shoantiUnifyingEmblem: previous }) }
 })
 
 it('rolls weapon and rune damage together without opening the equipment card', async () => {

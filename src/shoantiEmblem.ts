@@ -17,6 +17,8 @@ export function shoantiEmblemAvailable(c: Character) {
 }
 
 export function selectedShoantiEmblem(c: Character) {
-  return shoantiEmblemAvailable(c) && c.shoantiEmblem && Object.hasOwn(SHOANTI_EMBLEMS, c.shoantiEmblem)
-    ? c.shoantiEmblem : undefined
+  if (!shoantiEmblemAvailable(c)) return undefined
+  const quah = c.feats.find(feat => feat.name === 'Quah Bond' && feat.choice)?.choice?.split(' - ')[0].trim()
+  const emblem = `Unifying Emblem (${quah})`
+  return quah && Object.hasOwn(SHOANTI_EMBLEMS, emblem) ? emblem : undefined
 }

@@ -59,7 +59,7 @@ import { arcaneThesisOptions, selectedArcaneThesis, VERSATILE_THESIS_FEAT, type 
 import { fatalMethodOptions, selectedFatalMethod, type FatalMethod } from './fatalMethods'
 import { WitchwarperAnchor } from './WitchwarperFeatures'
 import { ScrollAdept, OwnedScrollSpell } from './ScrollsSection'
-import { selectedShoantiEmblem, shoantiEmblemAvailable, SHOANTI_EMBLEMS } from './shoantiEmblem'
+import { selectedShoantiEmblem } from './shoantiEmblem'
 
 const LEVELED_SUBCLASS_CLASSES = ['Alchemist', 'Animist', 'Barbarian', 'Champion', 'Gunslinger', 'Inventor', 'Ranger', 'Rogue']
 
@@ -335,26 +335,15 @@ function scaledKillersBeltEntry(entry: ContentEntry | undefined, level: number) 
       .replace(/\b[123]d6\b/gi, `${grade}d6`) }
 }
 
-export function ShoantiEmblemSlot({ c, entries, save, free = 0 }: SectionProps & { free?: number }) {
-  if (!shoantiEmblemAvailable(c)) return null
+export function ShoantiEmblemSlot({ c, entries, free = 0 }: SectionProps & { free?: number }) {
   const selected = selectedShoantiEmblem(c)
-  return <div>
-    <SearchableSelect label="Unifying Emblem" aria-label="Unifying Emblem" value={selected ?? ''}
-      onChange={event => {
-        const value = event.target.value
-        if (value && !Object.hasOwn(SHOANTI_EMBLEMS, value)) return
-        const change = () => save({ shoantiEmblem: value || undefined })
-        if (selected && selected !== value) confirmRemoval(`"${selected}"`, change)
-        else change()
-      }}>
-      <option value="">Choose tattoo</option>
-      {Object.keys(SHOANTI_EMBLEMS).map(name => <option key={name} value={name}>{name}</option>)}
-    </SearchableSelect>
-    {selected && <EntryDescription name={selected}
+  if (!selected) return null
+  return <ul><li>
+    <EntryDescription name={selected}
       entry={entries.find(entry => entry.kind === 'item' && entry.name === selected
-        && !entry.deleted && entry.systems.includes('pf2e'))} className="equipment-name" />}
-    {selected && free > 0 && <SourceNote source={selected} note="Invested without counting against the investment limit." />}
-  </div>
+        && !entry.deleted && entry.systems.includes('pf2e'))} />
+    {free > 0 && <SourceNote source={selected} note="Invested without counting against the investment limit." />}
+  </li></ul>
 }
 
 function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simplePoisons = false, backpack, backpackIndex = -1, skillItems = [], hideHeading = false }: SectionProps & {

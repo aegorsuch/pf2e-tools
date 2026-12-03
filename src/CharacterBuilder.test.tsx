@@ -1657,32 +1657,26 @@ it('shows a locked Storied Skin tattoo for an active Tattooed Historian without 
   } finally { content.entries = [] }
 })
 
-it('offers Shoanti characters exactly one choice of Unifying Emblem variants', () => {
+it('derives the Shoanti Unifying Emblem from the chosen Quah Bond', () => {
   const previous = getSettings()
   onTestFinished(() => { updateSettings(previous); content.entries = [] })
   updateSettings({ shoantiUnifyingEmblem: true })
   const c: Character = { id: 'shoanti-emblem', systems: ['pf2e'], name: 'Test', level: 1, ancestry: 'Human', ethnicity: 'Shoanti',
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
-    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+    feats: [{ name: 'Quah Bond', type: 'Ancestry Feat', level: 1, choice: 'Sklar-Quah' }], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
   content.entries = hits.filter(hit => /^Unifying Emblem \(/.test(String(hit._source?.name)))
     .map(hit => mapAonHit(hit, 'pf2e')!)
   const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
-  const selection = render(c).match(/<select[^>]*aria-label="Unifying Emblem"[^>]*>[\s\S]*?<\/select>/)?.[0]
-  expect(selection?.match(/<option /g)).toHaveLength(8)
-  for (const name of ['Lyrune', 'Shadde', 'Shriikirri', 'Shundar', 'Sklar', 'Skoan', 'Tamiir']) {
-    expect(selection).toContain(`Unifying Emblem (${name}-Quah)`)
-  }
-  const chosen = { ...c, shoantiEmblem: 'Unifying Emblem (Sklar-Quah)' }
-  expect(render(chosen)).toContain('value="Unifying Emblem (Sklar-Quah)" selected=""')
-  expect(investedItemCount(chosen, content.entries)).toBe(1)
-  expect(investedItemCount({ ...chosen, equipment: [{ name: chosen.shoantiEmblem, qty: 1 }] }, content.entries)).toBe(1)
-  expect(render({ ...chosen, ethnicity: 'Varisian' })).not.toContain('aria-label="Unifying Emblem"')
-  expect(investedItemCount({ ...chosen, ethnicity: 'Varisian' }, content.entries)).toBe(0)
+  expect(render(c)).not.toContain('aria-label="Unifying Emblem"')
+  expect(render(c)).toContain('Unifying Emblem (Sklar-Quah)')
+  expect(investedItemCount(c, content.entries)).toBe(1)
+  expect(investedItemCount({ ...c, equipment: [{ name: 'Unifying Emblem (Sklar-Quah)', qty: 1 }] }, content.entries)).toBe(1)
+  expect(investedItemCount({ ...c, ethnicity: 'Varisian' }, content.entries)).toBe(0)
+  expect(investedItemCount({ ...c, feats: [] }, content.entries)).toBe(0)
   updateSettings({ shoantiUnifyingEmblem: false })
-  expect(render(chosen)).not.toContain('aria-label="Unifying Emblem"')
-  expect(investedItemCount(chosen, content.entries)).toBe(0)
-  expect(chosen.shoantiEmblem).toBe('Unifying Emblem (Sklar-Quah)')
+  expect(render(c)).not.toContain('Unifying Emblem (Sklar-Quah)')
+  expect(investedItemCount(c, content.entries)).toBe(0)
 })
 
 it('marks tattoos using free investment and displays used and total slots', () => {
