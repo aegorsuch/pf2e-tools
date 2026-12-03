@@ -4904,8 +4904,9 @@ describe('homebrew feat rules', () => {
   it('grants class-specific Augmented Dedication slots at level 2', ({ onTestFinished }) => {
     const previous = getSettings()
     onTestFinished(() => updateSettings(previous))
-    updateSettings({ envoyAugmented: true, mechanicAugmented: true, technomancerAugmented: true, soldierAugmented: true, freeArchetype: true })
+    updateSettings({ alchemistAugmented: true, envoyAugmented: true, mechanicAugmented: true, technomancerAugmented: true, soldierAugmented: true, freeArchetype: true })
     for (const [className, setting, slot] of [
+      ['Alchemist', 'alchemistAugmented', 'archetype:2:g106'],
       ['Envoy', 'envoyAugmented', 'archetype:2:g102'],
       ['Mechanic', 'mechanicAugmented', 'archetype:2:g83'],
       ['Technomancer', 'technomancerAugmented', 'archetype:2:g82'],

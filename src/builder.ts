@@ -967,6 +967,7 @@ export const HOMEBREW_DEDICATIONS = [
   { setting: 'commanderCaptain', className: 'Commander', name: 'Captain Dedication', slot: 'archetype:2:g85', replacesFreeArchetype: false },
   { setting: 'soldierGrenadier', className: 'Soldier', name: 'Grenadier Dedication', slot: 'archetype:2:g84', replacesFreeArchetype: false },
   { setting: 'soldierAugmented', className: 'Soldier', name: 'Augmented Dedication', slot: 'archetype:2:g105', replacesFreeArchetype: false },
+  { setting: 'alchemistAugmented', className: 'Alchemist', name: 'Augmented Dedication', slot: 'archetype:2:g106', replacesFreeArchetype: false },
   { setting: 'envoyAugmented', className: 'Envoy', name: 'Augmented Dedication', slot: 'archetype:2:g102', replacesFreeArchetype: false },
   { setting: 'mechanicAugmented', className: 'Mechanic', name: 'Augmented Dedication', slot: 'archetype:2:g83', replacesFreeArchetype: false },
   { setting: 'mechanicGrenadier', className: 'Mechanic', name: 'Grenadier Dedication', slot: 'archetype:2:g100', replacesFreeArchetype: false },
@@ -982,7 +983,7 @@ export const HOMEBREW_DEDICATIONS = [
 export const homebrewDedication = (slot: string) => HOMEBREW_DEDICATIONS.find((d) => d.slot === slot)
 export const activeHomebrewDedications = (c: Character) =>
   HOMEBREW_DEDICATIONS.filter((d) => getSettings()[d.setting] && c.level >= 2
-    && (!['envoyAugmented', 'soldierAugmented'].includes(d.setting) || c.systems.includes('sf2e')
+    && (!['envoyAugmented', 'soldierAugmented', 'alchemistAugmented'].includes(d.setting) || c.systems.includes('sf2e')
       && !(c.ancestry === 'Android' && getSettings().androidAugmented))
     && ('className' in d ? c.className === d.className
       : c.ancestry === d.ancestry && c.systems.includes('system' in d ? d.system : 'pf2e'))
