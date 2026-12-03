@@ -4925,9 +4925,10 @@ it('keeps weapon upgrade slots free when augmentation attacks inherit hardlight 
   expect(eye).not.toContain('Grappling Module')
 })
 
-it('offers Wounding Module on a Bone Blade', () => {
+it.each(['Bone Blade (Tactical)', 'Claws (Tactical)', 'Hook Claws (Tactical)', 'Predator Teeth (Tactical)', 'Vampiric Teeth (Tactical)', 'Venom Spur'])(
+  'offers Wounding Module on %s', name => {
   const c: Character = { ...character([]), systems: ['sf2e'], level: 10, weapons: [],
-    augmentations: [{ id: 'a', entryId: 'a', name: 'Bone Blade (Tactical)', slot: 'standard' }] }
+    augmentations: [{ id: 'a', entryId: 'a', name, slot: 'standard' }] }
   const html = renderToStaticMarkup(<WeaponList c={c} entries={[BLEED_MODULE, WOUNDING_MODULE_TACTICAL]} save={() => {}} />)
   expect(html).toContain('Add weapon upgrade')
   expect(html).toContain('Wounding Module (Commercial)')
