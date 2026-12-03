@@ -10,6 +10,39 @@ const entry = (name: string, kind: ContentEntry['kind']): ContentEntry => ({
   traits: [], description: '', data: {}, effects: [], updatedAt: 0,
 })
 
+it('tracks Westyr Bloodrager spell slots through casting and slot controls', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const fear = { ...entry('Fear', 'spell'), data: { tradition: 'Divine' } }
+  let c: Character = { id: 'bloodrager', name: 'Test', systems: ['pf2e'], level: 6,
+    className: 'Barbarian', subclass: 'Bloodrager',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Bloodrager Dedication', type: 'Class Feat', level: 2, choice: 'Divine' },
+      { name: 'Rising Blood Magic', type: 'Class Feat', level: 4 },
+      { name: "Westyr's Wayfinder Repository", type: 'Archetype Feat', level: 6 }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    spellcasting: { ability: 'cha', tradition: 'Divine', rank: 1, slots: {}, prepared: { '1:0': 'Fear' } } }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch }; root.render(<SpellsContent c={c} entries={[fear]} save={save} />) }
+  try {
+    await act(async () => root.render(<SpellsContent c={c} entries={[fear]} save={save} />))
+    const cast = container.querySelector<HTMLButtonElement>('[aria-label="Cast spell slot rank 1 slot 1"]')!
+    await act(async () => cast.click())
+    expect(container.querySelector('[aria-label="1 of 2 rank 1 spell slots remaining"]')).not.toBeNull()
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Spend rank 1 spell slot 2"]')!.click())
+    expect(c.spellcasting?.spentSlots).toEqual(['1:0', '1:1'])
+    expect(cast.disabled).toBe(true)
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Restore rank 1 spell slot 1"]')!.click())
+    expect(container.querySelector('[aria-label="1 of 2 rank 1 spell slots remaining"]')).not.toBeNull()
+    expect(cast.disabled).toBe(false)
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  }
+})
+
 it.each([
   { name: 'Ring of Maniacal Devices', options: ['Fireball'] },
   { name: 'Ring of Maniacal Devices (Greater)', options: ['Fireball', 'Howling Blizzard'] },

@@ -167,9 +167,15 @@ it('adds a rank 1 casting slot, not a repertoire spell, for Bloodrager Westyr', 
   const withSpent = (spentSlots: string[]) => renderToStaticMarkup(<SpellsSection c={{ ...c,
     spellcasting: { ability: 'cha', tradition: 'Divine', rank: 1, slots: {},
       prepared: { '1:0': 'Fear' }, spentSlots } }} entries={[fear]} save={() => {}} />)
+  expect(withSpent([])).toContain('aria-label="2 of 2 rank 1 spell slots remaining"')
+  expect(withSpent(['1:0'])).toContain('aria-label="1 of 2 rank 1 spell slots remaining"')
   expect(withSpent(['1:0'])).toContain('aria-label="Cast spell slot rank 1 slot 1"')
   expect(withSpent(['1:0'])).not.toContain('disabled="" aria-label="Cast spell slot rank 1 slot 1"')
   expect(withSpent(['1:0', '1:1'])).toContain('disabled="" aria-label="Cast spell slot rank 1 slot 1"')
+  const withoutRepository = { ...c, feats: c.feats.filter(feat => feat.name !== "Westyr's Wayfinder Repository") }
+  expect(classSpellSlots(withoutRepository)?.[1]).toBe(1)
+  expect(renderToStaticMarkup(<SpellsSection c={withoutRepository} entries={[fear]} save={() => {}} />))
+    .not.toContain('rank 1 spell slots remaining')
 })
 
 it('retains the official Westyr feat prerequisites alongside its class-slot requirement', () => {

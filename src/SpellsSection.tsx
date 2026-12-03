@@ -3157,7 +3157,20 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
               </>}
               {magus && <> <SpellbookRankButton book="Magus" rank={rank} onOpen={rank => openSpellbook('Magus', rank)} /></>}
               {technomancer && <> <SpellbookRankButton book="Spell Database" rank={rank} onOpen={rank => openSpellbook('Technomancer', rank)} /></>}
-              {witch && <> <SpellbookRankButton book="Witch" rank={rank} onOpen={rank => openSpellbook('Witch', rank)} /></>}</h5>
+              {witch && <> <SpellbookRankButton book="Witch" rank={rank} onOpen={rank => openSpellbook('Witch', rank)} /></>}
+              {bloodrager && rank === 1 && westyrSlotRank(c) === rank && automaticSlots && (() => {
+                const slots = Array.from({ length: automaticSlots[rank] ?? 0 }, (_, index) => `${rank}:${index}`)
+                return <span className="focus-tracker" role="group"
+                  aria-label={`${slots.filter(key => !sc.spentSlots?.includes(key)).length} of ${slots.length} rank ${rank} spell slots remaining`}>
+                  {slots.map((key, index) => {
+                    const spent = !!sc.spentSlots?.includes(key)
+                    const action = `${spent ? 'Restore' : 'Spend'} rank ${rank} spell slot ${index + 1}`
+                    return <button key={key} type="button" className="focus-point" aria-label={action} title={action}
+                      aria-pressed={!spent} onClick={() => setSc({ spentSlots: spent
+                        ? (sc.spentSlots ?? []).filter(slot => slot !== key) : [...(sc.spentSlots ?? []), key] })} />
+                  })}
+                </span>
+              })()}</h5>
             {bard && !cantrip && !activeFeatsNamed(c, 'Ultimate Polymath').length
               && (bloodrager ? c.level >= 6 && !!activeFeatsNamed(c, 'Rising Blood Magic').length : c.level >= 3)
               && <SignatureChoice rank={rank} value={sc.signatureSpells?.[rank] ?? ''}
