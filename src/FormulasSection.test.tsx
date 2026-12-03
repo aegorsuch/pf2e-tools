@@ -445,6 +445,17 @@ it('adds Munitions Crafter formulas and prepares bombs or ammunition in daily ba
   expect(preparation).not.toContain('Firearm Ammunition')
 })
 
+it('Munitions Machinist adds 4 versatile vials and Precious Munitions adds one-piece precious ammunition', () => {
+  const feat = (name: string, level: number) => ({ name, type: 'Class Feat', level, slot: `class:${level}:0` })
+  const character: Character = { ...c, className: 'Gunslinger', level: 16, machinistVialsSpent: 1,
+    feats: [feat('Munitions Crafter', 1), feat('Munitions Machinist', 6), feat('Precious Munitions', 10)] }
+  const html = renderToStaticMarkup(<MunitionsCrafter c={character} entries={[]} save={() => {}} />)
+  expect(html).toContain('Versatile Vials: 3/4')
+  expect(html).toContain('Cold iron ammunition (high-grade) (1 piece)')
+  const early = renderToStaticMarkup(<MunitionsCrafter c={{ ...character, level: 10 }} entries={[]} save={() => {}} />)
+  expect(early).toContain('Silver ammunition (standard-grade) (1 piece)')
+})
+
 it('Cauldron grants four 1st-level oil or potion formulas plus one every even level from 4', () => {
   const witch: Character = { ...c, className: 'Witch', level: 6, feats: [{ name: 'Cauldron', type: 'Class Feat', level: 1 }],
     cauldronFormulaChoices: ['Minor Healing Potion', '', '', '', 'Potion of Swiftness'] }

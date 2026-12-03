@@ -21,7 +21,7 @@ import { modularDamageModes } from './weaponModes'
 import { gearAccess } from './gearAccess'
 import { ActionIcon } from './ActionIcon'
 import { AttackRollButton } from './AttackRollButton'
-import { formulaKey, gadgetBaseName, gadgetLimits, grenadeLimits, isGadget, isGrenade, withBreachingGrenades, isMunitionsAmmunition, isMunitionsConsumable, knownFormulas, munitionsLimits } from './formulas'
+import { formulaKey, gadgetBaseName, gadgetLimits, grenadeLimits, isGadget, isGrenade, withBreachingGrenades, isMunitionsAmmunition, isMunitionsConsumable, knownFormulas, munitionsLimits, munitionsMachinist, preciousMunitions } from './formulas'
 import { SearchableSelect } from './SearchableSelect'
 import { PickerSort, sortPickerOptions, type PickerSortOrder } from './PickerSort'
 import { GearSystemFilter } from './GearSystemFilter'
@@ -1250,17 +1250,25 @@ export function MunitionsCrafter({ c, entries, save }: SectionProps) {
     .map(entry => [formulaKey(entry.name), entry])).values()].sort((a, b) => a.name.localeCompare(b.name))
   const preparations = c.munitionsPreparations ?? []
   const used = c.munitionsUsed ?? []
+  const precious = preciousMunitions(c)
+  const machinist = munitionsMachinist(c)
+  const vialsSpent = Math.max(0, Math.min(4, Math.trunc(c.machinistVialsSpent ?? 0)))
   return <div className="col">
     <h4>Munitions</h4>
+    {machinist && <div className="row">
+      <span>Versatile Vials: {4 - vialsSpent}/4</span>
+      <button type="button" disabled={vialsSpent >= 4} onClick={() => save({ machinistVialsSpent: vialsSpent + 1 })}>Quick Alchemy</button>
+      <button type="button" disabled={!vialsSpent} onClick={() => save({ machinistVialsSpent: 0 })}>Daily preparations</button>
+    </div>}
     {Array.from({ length: limits.prepared }, (_, index) => {
       const current = preparations[index] ?? ''
       const selected = candidates.find(entry => entry.name === current)
-      const quantity = selected ? isMunitionsAmmunition(selected) ? '4 rounds' : '1 item' : ''
+      const quantity = selected ? isMunitionsAmmunition(selected) ? '4 rounds' : '1 item' : precious.includes(current) ? '1 piece' : ''
       return <div className="row" key={index}>
         <SearchableSelect label={`Munitions preparation ${index + 1}`} aria-label={`Prepared munition ${index + 1}`} value={current}
           optionLevel={value => candidates.find(entry => entry.name === value)?.level} onChange={event => {
           const value = event.target.value
-          if (value && !candidates.some(entry => entry.name === value)) return
+          if (value && !candidates.some(entry => entry.name === value) && !precious.includes(value)) return
           const update = () => {
             const next = [...preparations]
             next[index] = value
@@ -1270,7 +1278,8 @@ export function MunitionsCrafter({ c, entries, save }: SectionProps) {
           else update()
         }}>
           <option value="">Choose bomb or ammunition</option>
-          {current && !selected && <option value={current} disabled>{current} (unavailable)</option>}
+          {precious.map(name => <option key={name} value={name}>{name} (1 piece)</option>)}
+          {current && !selected && !precious.includes(current) && <option value={current} disabled>{current} (unavailable)</option>}
           {candidates.map(entry => <option key={entry.id} value={entry.name}>
             {entry.name} (Level {entry.level}; {isMunitionsAmmunition(entry) ? '4 rounds' : '1 item'})
           </option>)}

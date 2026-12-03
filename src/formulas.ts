@@ -66,6 +66,16 @@ export function munitionsLimits(c: Character) {
   return { formulaChoices: 4, prepared: 4 + Math.ceil(c.level / 2) }
 }
 
+const hasFeat = (c: Character, name: string) => c.feats.some(feat => feat.name === name && featTakenLevel(feat) <= c.level)
+
+export const munitionsMachinist = (c: Character) => hasFeat(c, 'Munitions Machinist')
+
+export function preciousMunitions(c: Character) {
+  if (!hasFeat(c, 'Precious Munitions')) return []
+  const grade = c.level >= 15 ? 'high-grade' : 'standard-grade'
+  return ['Adamantine', 'Cold iron', 'Silver'].map(material => `${material} ammunition (${grade})`)
+}
+
 export function updateFormulaChoice(values: string[], index: number, value: string) {
   const next = Array.from({ length: Math.max(values.length, index + 1) }, (_, i) => values[i] ?? '')
   next[index] = value
