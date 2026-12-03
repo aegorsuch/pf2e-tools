@@ -2441,7 +2441,7 @@ it('uses a Fire/Slashing toggle for Crimson Claw without generic powered-mode he
   const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
   const markup = () => renderToStaticMarkup(<WeaponList c={c} entries={[entry]} save={save} />)
   const change = findElement(WeaponList({ c, entries: [entry], save }),
-    element => element.props['aria-label'] === 'Crimson Claw mode: Crimson Claw')!
+    element => element.props['aria-label'] === 'Crimson Claw mode: Crimson Claws')!
   expect(markup()).toContain('> Fire <span class="action-cost"')
   expect(markup()).not.toContain('Powered attacks still require ammunition or charges')
   expect(markup()).not.toContain('>Fist<')
