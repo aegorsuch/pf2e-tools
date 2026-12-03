@@ -16,13 +16,15 @@ it('upgrades Sanguine Klar with level and adjusts shield damage', async () => {
   const initial: Character = { id: 'klar', systems: ['pf2e'], name: 'Test', level: 13,
     abilities: { str: 14, dex: 16, con: 10, int: 10, wis: 10, cha: 10 },
     feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
-    shield: { id: 'shield', name: 'Sanguine Klar', hardness: 8, hp: 64, damage: 1, raised: false,
+    shield: { id: 'shield', name: 'Sanguine Klar', hardness: 8, hp: 64, damage: 0, raised: false,
       equipped: true, reinforcingRune: 'Lesser' } }
   let latest = initial
   function Harness() {
     const [c, setCharacter] = useState(initial)
     latest = c
     return <><button type="button" onClick={() => setCharacter(current => ({ ...current, level: 14 }))}>Level up</button>
+      <button type="button" onClick={() => setCharacter(current => ({ ...current,
+        shield: current.shield && { ...current.shield, damage: 120 } }))}>Break shield</button>
       <ArmorList c={c} entries={entries} save={patch => setCharacter(current => ({ ...current, ...patch }))} part="shield" /></>
   }
   const container = document.createElement('div')
@@ -34,15 +36,24 @@ it('upgrades Sanguine Klar with level and adjusts shield damage', async () => {
     await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Level up')!.click())
     expect(container.textContent).toContain('Sanguine Klar (Greater)')
     expect(container.textContent).toContain('within 30 feet')
-    expect(latest.shield).toMatchObject({ name: 'Sanguine Klar', damage: 1, reinforcingRune: 'Lesser' })
+    expect(latest.shield).toMatchObject({ name: 'Sanguine Klar', damage: 0, reinforcingRune: 'Lesser' })
     expect(container.querySelector('[aria-label="Sanguine Klar bleed damage"]')).toBeNull()
-    const decrease = container.querySelector<HTMLButtonElement>('[aria-label="Decrease Sanguine Klar (Greater) damage"]')!
-    const increase = container.querySelector<HTMLButtonElement>('[aria-label="Increase Sanguine Klar (Greater) damage"]')!
+    const decrease = container.querySelector<HTMLButtonElement>('[aria-label="Decrease Sanguine Klar (Greater) HP"]')!
+    const increase = container.querySelector<HTMLButtonElement>('[aria-label="Increase Sanguine Klar (Greater) HP"]')!
+    expect(container.textContent).toContain('HP 120 / 120')
+    expect(increase.disabled).toBe(true)
     await act(async () => decrease.click())
-    expect(latest.shield).toMatchObject({ name: 'Sanguine Klar (Greater)', damage: 0, reinforcingRune: 'Lesser' })
+    expect(latest.shield).toMatchObject({ name: 'Sanguine Klar (Greater)', damage: 1, reinforcingRune: 'Lesser' })
+    expect(container.textContent).toContain('HP 119 / 120')
+    await act(async () => increase.click())
+    expect(latest.shield?.damage).toBe(0)
+    expect(increase.disabled).toBe(true)
+    await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Break shield')!.click())
+    expect(container.textContent).toContain('HP 0 / 120')
     expect(decrease.disabled).toBe(true)
     await act(async () => increase.click())
-    expect(latest.shield?.damage).toBe(1)
+    expect(latest.shield?.damage).toBe(119)
+    expect(container.textContent).toContain('HP 1 / 120')
   } finally {
     await act(async () => root.unmount())
     container.remove()
@@ -99,7 +110,8 @@ it('tracks each Stoneraiser Javelin activation separately and rolls its damage',
   const initial: Character = { id: 'c', systems: ['pf2e'], name: 'Test', level: 11,
     abilities: { str: 14, dex: 16, con: 10, int: 10, wis: 10, cha: 10 },
     feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
-    weapons: ['first', 'second'].map(id => ({ id, name: 'Stoneraiser Javelin', potency: 0, striking: 0, runes: [], stowed: true })) }
+    weapons: ['first', 'second'].map(id => ({ id, name: 'Stoneraiser Javelin', potency: 0, striking: 0, runes: [], stowed: true,
+      ...(id === 'first' ? { material: 'Cold Iron', handsHeld: 1 as const, runes: ['Returning', 'Grievous', 'Impossible'] } : {}) })) }
   let latest = initial
   function Harness() {
     const [c, setCharacter] = useState(initial)
@@ -144,6 +156,13 @@ it('tracks each Stoneraiser Javelin activation separately and rolls its damage',
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Remove Stoneraiser Javelin"]')!.click())
     expect(latest.weapons?.filter(weapon => weapon.name === 'Stoneraiser Javelin').map(weapon => weapon.id)).toEqual(['first'])
     expect(container.querySelector('[aria-label="1 of 1 uses remaining"]')).not.toBeNull()
+    await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Add Weapon')!.click())
+    await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Specific')!.click())
+    const result = [...container.querySelectorAll('li')].find(item => item.textContent?.includes('Stoneraiser Javelin'))!
+    await act(async () => [...result.querySelectorAll('button')].find(button => button.textContent === 'Add')!.click())
+    expect(container.querySelectorAll('details.gear-card[aria-label="Stoneraiser Javelin"]')).toHaveLength(1)
+    expect(container.querySelector('[aria-label="2 of 2 Stoneraiser Javelin available"]')).not.toBeNull()
+    expect(latest.weapons?.filter(weapon => weapon.name === 'Stoneraiser Javelin')).toHaveLength(2)
   } finally {
     await act(async () => root.unmount())
     container.remove()

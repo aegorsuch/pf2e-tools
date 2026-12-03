@@ -48,6 +48,7 @@ export function itemSpellUsesChange(c: Character, spell: ItemSpell, spent: numbe
 
 export const presenceIntensifierUsageKey = (id: string) => JSON.stringify([id, 'presence-intensifier', 'suggestion'])
 export const cloakingSkinUsageKey = (id: string) => JSON.stringify([id, 'cloaking-skin', 'invisibility'])
+export const regenerativeRuneSpliceUsageKey = (id: string) => JSON.stringify([id, 'regenerative-rune-splice', 'genetic-regeneration'])
 export const ancestralAvatarUsageKey = (id: string) => JSON.stringify([id, 'activation', 3])
 
 export const MANIACAL_RING_SPELLS = ['Fireball', 'Howling Blizzard'] as const
@@ -327,6 +328,17 @@ export function itemSpells(c: Character, entries: ContentEntry[]): ItemSpell[] {
     }
   }
   if (c.systems.includes('sf2e')) for (const augmentation of c.augmentations ?? []) {
+    if (augmentation.name === 'Regenerative Rune Splice') {
+      const source = index.items.get(augmentation.name)?.find(entry => entry.id === augmentation.entryId && eligible(entry))
+      if (!source) continue
+      const tuned = activeFeatsNamed(c, 'Finely Tuned').some(feat => feat.choice === augmentation.name)
+      const spell = index.spells.get('genetic regeneration')?.find(entry => eligible(entry) && entry.systems.includes('sf2e'))
+      out.push({ source, name: spell?.name ?? 'Genetic Regeneration', entry: spell,
+        usageKey: regenerativeRuneSpliceUsageKey(augmentation.id), augmentationUses: { id: augmentation.id, baseLimit: 1 },
+        rank: Math.max(minimumRank, 4), actions: 'Two Actions', frequency: tuned ? 'twice per day' : 'once per day',
+        condition: 'Self only', usesSpellcasting: false })
+      continue
+    }
     if (/^Cloaking Skin(?: \((Commercial|Tactical|Advanced)\))?$/i.test(augmentation.name)) {
       const source = index.items.get(augmentation.name)?.find(entry => entry.id === augmentation.entryId && eligible(entry))
       if (!source) continue

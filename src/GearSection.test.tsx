@@ -74,6 +74,17 @@ it('tracks quantities and spent thrown weapons without merging separate weapons'
   expect(c.weapons?.find(w => w.id === 'second')?.potency).toBe(2)
 })
 
+it('groups matching stowed weapons while keeping equipped and differently enhanced weapons separate', () => {
+  const sword: OwnedWeapon = { id: 'one', name: 'Longsword', potency: 0, striking: 0, runes: [], stowed: true }
+  const c: Character = { ...character([]), weapons: [sword, { ...sword, id: 'two' },
+    { ...sword, id: 'held', stowed: false }, { ...sword, id: 'enhanced', potency: 1 }] }
+  for (const displayOnly of [false, true]) {
+    const markup = renderToStaticMarkup(<WeaponList c={c} entries={[weapon]} save={() => {}} displayOnly={displayOnly} />)
+    expect(markup).toContain('aria-label="2 Longsword"')
+    expect(markup.match(/aria-label="Remove Longsword"/g)).toHaveLength(3)
+  }
+})
+
 it.each([
   ['Klar', 'Klar Blade', undefined],
   ['Steel Shield', 'Shield Boss', { id: 'boss', name: 'Shield Boss', potency: 1, striking: 0, runes: [] }],
@@ -1346,6 +1357,34 @@ it('shares Tactical Cloaking Skin uses between augmentation and item spell track
   expect(c.itemSpellUses).toEqual({})
 })
 
+it('shares Regenerative Rune Splice uses between augmentation and spell trackers', () => {
+  const splice: ContentEntry = { ...shifting, id: 'splice', name: 'Regenerative Rune Splice', systems: ['sf2e'],
+    level: 9, data: { item_category: 'Augmentations', item_activation_action_ids: '178-regenerate' } }
+  let c: Character = { ...character([]), systems: ['sf2e'], weapons: [],
+    augmentations: [{ id: 'installed', entryId: splice.id, name: splice.name, slot: 'standard' }] }
+  let tree: ReactNode = null
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  const markup = () => {
+    function Inspect() {
+      tree = Augmentations({ c, entries: [splice], save })
+      return tree
+    }
+    return renderToStaticMarkup(<Inspect />)
+  }
+  expect(markup()).toContain('aria-label="1 of 1 uses remaining"')
+  ;(findElement(tree, element => element.type === 'button'
+    && element.props['aria-label'] === 'Spend Regenerative Rune Splice use 1')!.props.onClick as () => void)()
+  const spell = itemSpells(c, [splice])[0]
+  expect(itemSpellUses(c, spell)).toMatchObject({ remaining: 0, spent: [0] })
+  const tracker = ItemSpellUses({ c, save, spell })
+  ;(findElement(tracker, element => element.type === 'button'
+    && element.props['aria-label'] === 'Restore Genetic Regeneration (Regenerative Rune Splice) use 1')!.props.onClick as () => void)()
+  expect(markup()).toContain('aria-label="1 of 1 uses remaining"')
+  ;(findElement(tree, element => element.type === 'button'
+    && element.props['aria-label'] === 'Remove Regenerative Rune Splice augmentation')!.props.onClick as () => void)()
+  expect(c.itemSpellUses).toEqual({})
+})
+
 it('omits biotech upgrade helper text from granted and installed augmentations', () => {
   const c: Character = { ...character([
     { name: 'Biotech OS Upgrade', type: 'Class Feat', level: 1 },
@@ -2034,15 +2073,15 @@ it('pairs a prehensile limb with an existing hand without creating a fourth hand
     ] }
   const tree = () => WeaponList({ c, entries: [sword], save: patch => { c = { ...c, ...patch } }, displayOnly: true })
   expect(equippedWeaponHands(c, [sword])).toBe(3)
-  const inputs = (node: ReactNode): ReactElement[] => {
+  const inputs = (node: ReactNode): ReactElement<{ checked?: boolean; disabled?: boolean }>[] => {
     if (!isValidElement(node)) return []
-    const element = node as ReactElement<{ children?: ReactNode; 'aria-label'?: string }>
+    const element = node as ReactElement<{ children?: ReactNode; 'aria-label'?: string; checked?: boolean; disabled?: boolean }>
     return [...(element.props['aria-label'] === 'Equipped Limb sword' ? [element] : []),
       ...Children.toArray(element.props.children).flatMap(inputs)]
   }
   expect(inputs(tree()).at(-1)?.props).toMatchObject({ checked: false, disabled: true })
   c = { ...c, weapons: c.weapons!.map(w => w.id === 'one' ? { ...w, stowed: true } : w) }
-  expect(inputs(tree()).at(-1)?.props).toMatchObject({ checked: false, disabled: false })
+  expect(inputs(tree()).find(input => input.props.checked === false)?.props).toMatchObject({ disabled: false })
 })
 
 it('restricts Hardpoint to eligible owned weapons and marks the drawn weapon as integrated', () => {
@@ -2453,8 +2492,8 @@ it.each(['Lesser', 'Moderate', 'Major'] as const)('protects installed %s reinfor
   const c: Character = { ...character([]), className: 'Champion', level: 10, blessing: 'Blessed Shield',
     shield: { id: 'shield', name: 'Steel Shield', hardness: 5, hp: 20, damage: 0, raised: false, reinforcingRune: rune } }
   const markup = renderToStaticMarkup(<ArmorList c={c} entries={[]} save={() => {}} part="shield" />)
-  expect(markup).toContain(`Reinforcing Rune (${rune})`)
-  expect(markup).toContain('Protected by Blessed Shield')
+  expect(markup).not.toContain(`Reinforcing Rune (${rune})`)
+  expect(c.shield?.reinforcingRune).toBe(rune)
   expect(markup).not.toContain('aria-label="Remove Reinforcing Rune')
   const unblessed = renderToStaticMarkup(<ArmorList c={{ ...c, blessing: 'Blessed Swiftness' }} entries={[]} save={() => {}} part="shield" />)
   expect(unblessed).toContain(`aria-label="Remove Reinforcing Rune (${rune}) rune"`)

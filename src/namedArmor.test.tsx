@@ -102,9 +102,9 @@ it('provides Sanguine Klar grades, integrated Wounding, and scaling reinforcing 
     expect(shieldStats(ownedShield, owner, catalog)).toEqual(name.endsWith('(Greater)')
       ? { hardness: 15, hp: 120 } : { hardness, hp })
     const blade = ownedWeapons(owner, catalog).find(weapon => weapon.name === 'Klar Blade')!
-    expect(effectiveWeapon(owner, catalog, blade)).toMatchObject({ potency, striking: potency, runes: ['Wounding'] })
+    expect(effectiveWeapon(owner, catalog, blade)).toMatchObject({ potency, striking: potency, runes: ['Wounding', 'Keen'] })
     const markup = renderToStaticMarkup(<ArmorList c={{ ...owner, level: 19 }} entries={catalog} save={() => {}} part="shield" />)
-    expect(markup).toContain('Reinforcing Rune (Supreme)')
+    expect(markup).not.toContain('Reinforcing Rune (Supreme)')
     expect(markup).not.toContain('Add shield rune')
     expect(markup).not.toContain('Shield material')
     expect(markup).not.toContain('Sanguine Klar bleed damage')
@@ -159,7 +159,7 @@ it('shows Sanguine Klar in offense and replaces Wounding for Bloodragers without
       attachedWeapon: { id: 'blade', name: 'Klar Blade', potency: 0, striking: 0, runes: ['Wounding'] } }
     const c: Character = { ...character, className: 'Barbarian', subclass: 'Bloodrager', shield }
     const blade = ownedWeapons(c, catalog).find(weapon => weapon.name === 'Klar Blade')!
-    expect(effectiveWeapon(c, catalog, blade)).toMatchObject({ runes: ['Shoving', 'Bloodthirsty'], material: undefined })
+    expect(effectiveWeapon(c, catalog, blade)).toMatchObject({ runes: ['Shoving', 'Bloodthirsty', 'Keen'], material: undefined })
     expect(blade.runes).toEqual(['Wounding'])
     expect(shieldMaterialOptions(catalog, shield, c.systems)).toEqual([])
     expect(shieldStats(shield, c, catalog)).toEqual(shieldStats({ ...shield, material: undefined }, c, catalog))
@@ -170,6 +170,7 @@ it('shows Sanguine Klar in offense and replaces Wounding for Bloodragers without
       const klarMarkup = markup.slice(markup.indexOf('>Sanguine Klar</button>'))
       expect(klarMarkup).toContain('>Shoving</button>')
       expect(klarMarkup).toContain('>Bloodthirsty</button>')
+      expect(klarMarkup).toContain('>Keen</button>')
       expect(klarMarkup).not.toContain('>Wounding</button>')
       expect(klarMarkup).not.toContain('aria-label="Add property rune"')
       expect(klarMarkup).not.toContain('aria-label="Weapon material"')
@@ -178,6 +179,21 @@ it('shows Sanguine Klar in offense and replaces Wounding for Bloodragers without
     expect(markup).not.toContain('Shield material')
     expect(markup).not.toContain('Add shield rune')
   }
+})
+
+it('allows disabling the Sanguine Klar Keen house rule', ({ onTestFinished }) => {
+  const previous = getSettings().sanguineKlarKeen
+  onTestFinished(() => updateSettings({ sanguineKlarKeen: previous }))
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const catalog = mapAonHits(hits.filter(hit => ['equipment-1859-1616', 'equipment-1859-1617', 'shield-12']
+    .includes(String(hit._id))), 'pf2e')
+  const c: Character = { ...character, shield: { id: 'klar', name: 'Sanguine Klar', hardness: 8,
+    hp: 64, damage: 0, raised: false, equipped: true } }
+  const blade = ownedWeapons(c, catalog).find(weapon => weapon.name === 'Klar Blade')!
+  updateSettings({ sanguineKlarKeen: true })
+  expect(effectiveWeapon(c, catalog, blade).runes).toEqual(['Wounding', 'Keen'])
+  updateSettings({ sanguineKlarKeen: false })
+  expect(effectiveWeapon(c, catalog, blade).runes).toEqual(['Wounding'])
 })
 
 it('derives named bastion plate profiles and fixed runes even without rune catalog records', () => {

@@ -314,6 +314,25 @@ it('grants Presence Intensifier Suggestion with its daily house rule and Finely 
   }
 })
 
+it('grants Genetic Regeneration from an installed Regenerative Rune Splice', () => {
+  const splice = officialSf('Regenerative Rune Splice')
+  const regeneration = officialSf('Genetic Regeneration')
+  const entries = [splice, regeneration]
+  let c: Character = { ...base, systems: ['sf2e'], augmentations: [
+    { id: 'splice', entryId: splice.id, name: splice.name, slot: 'standard' },
+  ], augmentationDailyUses: { splice: true }, augmentationExtraDailyUses: { splice: true } }
+  const getSpell = () => itemSpells(c, entries)[0]
+  expect(getSpell()).toMatchObject({ name: 'Genetic Regeneration', entry: { id: regeneration.id }, rank: 4,
+    actions: 'Two Actions', frequency: 'once per day', condition: 'Self only' })
+  expect(itemSpellUses(c, getSpell())).toMatchObject({ limit: 1, remaining: 0 })
+  expect(renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />))
+    .toContain('Genetic Regeneration')
+  c = { ...c, feats: [{ name: 'Finely Tuned', type: 'Archetype Feat', level: 6, choice: splice.name }] }
+  expect(itemSpellUses(c, getSpell())).toMatchObject({ limit: 2, remaining: 0 })
+  expect(itemSpells({ ...c, augmentations: [] }, entries)).toEqual([])
+  expect(itemSpells({ ...c, systems: ['pf2e'] }, entries)).toEqual([])
+})
+
 it.each([
   ['Commercial', 2, 1], ['Tactical', 2, 3], ['Advanced', 4, 3],
 ] as const)('adds %s Cloaking Skin Invisibility with grade-based shared uses', (grade, rank, limit) => {

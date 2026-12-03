@@ -64,6 +64,8 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
     description: 'Sanguine Klar gains the highest-level reinforcing rune available at your level.' },
   { key: 'sanguineKlarAutoGrade', label: 'Sanguine Klar Automatic Grade',
     description: 'Sanguine Klar becomes greater at level 14.' },
+  { key: 'sanguineKlarKeen', label: 'Sanguine Klar Keen',
+    description: 'Sanguine Klar gains the Keen property rune.' },
   { key: 'stoneraiserOrichalcum', label: 'Stoneraiser Javelin Orichalcum',
     description: 'Stoneraiser Javelins are made of orichalcum.' },
   { key: 'scaleIgroonBoss', label: 'Scale of Igroon Shield Boss',

@@ -5,7 +5,7 @@ import {
   activeFeatsNamed, alloyedAttackMaterial, animalStrengthSelection, animalStrengthSource, animalStrengthRuneSources, armorProficiencyRank, augmentationLimitUsed, augmentationExemption, augmentationLimit, baseItems, canInstallAugmentation, hasAnimalStrength, hasDailyAugmentationActivation, armorDisplayName, armorEntry, armorGauntlet, automaticHardlightGrade, automaticWeaponFundamentals, isSolarianCrystalWeapon, solarianCoreCrystals, blessedArmamentRune, blessedArmamentRuneOptions, isBlessedArmament, bulkLimits, canAttachWeapon, canBeLivingWeapon, canBeVerdantWeapon, canBeWeaponInnovation, combinationForms, combinationName, effectiveHandwraps, effectiveWeapon, equippedShield, hardpointWeaponEligible, totalHandCapacity, usesWeaponUpgrades, weaponCanUseTwoHands, weaponEquipped, weaponHeld, weaponHands, ownedShields, shieldChange, hasAutomaticWeaponFundamentals, haftStrikerSource, haftStrikerWeapons, handwrapRuneOptions, isBucklerShield, isGrantedDwarfClanWeapon, isWoodArmor, livingWeaponEnhancements, livingWeaponRunes, PLAYING_CARD_WEAPONS, proficiencyBonus, RANKS, SHIELD_RUNES, shieldAcBonus, shieldMaterial, shieldMaterialOptions, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldStats, type SectionProps,
 } from './builder'
 import { newId } from './db'
-import { hasPersonalUpgradeSlot, armorUpgradeEntries, armorUpgradeEntry, automaticArmorUpgradeUsesSlot, automaticAxeRunes, automaticAxeScaling, blessedShieldBenefit, canEquipShield, canRaiseShield, championBlessings, clanPistolRunes, combinationWeaponRunes, compositeLongbowRunes, earthbreakerRunes, explosiveDogslicerRunes, energyShieldingVariantId, equippedHands, equippedOtherShield, forceFieldStats, hasDeityWeaponGrant, hasInvestedTrait, investedArmor, investedHandwraps, isEnergyShieldingUpgrade, isFavoredWeapon, isKlarShield, myrmidonPhaseShield, orcKnuckleDaggerRunes, sanguineKlarReinforcing, sanguineKlarWeaponRunes, scaleOfIgroonBoss, scaleOfIgroonSpikes, scaleOfIgroonWeaponRunes, shieldSpikesWoundingRunes, shieldAllowsAttachments, shieldAllowsUpgrades, shieldAttachmentOptions, shieldAttachmentSource, shieldBraceEligible, shieldEquipChange, weaponEntry } from './builder'
+import { hasPersonalUpgradeSlot, armorUpgradeEntries, armorUpgradeEntry, automaticArmorUpgradeUsesSlot, automaticAxeRunes, automaticAxeScaling, blessedShieldBenefit, canEquipShield, canRaiseShield, championBlessings, clanPistolRunes, combinationWeaponRunes, compositeLongbowRunes, earthbreakerRunes, explosiveDogslicerRunes, energyShieldingVariantId, equippedHands, equippedOtherShield, forceFieldStats, hasDeityWeaponGrant, hasInvestedTrait, investedArmor, investedHandwraps, isEnergyShieldingUpgrade, isFavoredWeapon, isKlarShield, myrmidonPhaseShield, orcKnuckleDaggerRunes, sanguineKlarWeaponRunes, scaleOfIgroonBoss, scaleOfIgroonSpikes, scaleOfIgroonWeaponRunes, shieldSpikesWoundingRunes, shieldAllowsAttachments, shieldAllowsUpgrades, shieldAttachmentOptions, shieldAttachmentSource, shieldBraceEligible, shieldEquipChange, weaponEntry } from './builder'
 import { confirmRemoval } from './confirmRemoval'
 import { isAncestralEmbrace, isBastionNamedArmor, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isIncendiaryArmor, isLibraryRobes, isMountainArmor, isSanguineKlar, isScaleOfIgroonShield, scaledNamedArmorDescription, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS } from './namedArmor'
 import { SourceNote } from './Info'
@@ -52,7 +52,7 @@ import { ANCESTRAL_AVATAR } from './battleForms'
 import { spellActiveChange } from './builder'
 import { shieldEntry } from './builder'
 import { augmentationBaseDailyUses, augmentationLimitSources, hasDermalPlating, intensifiedElementDamage, isQuantumMultitoolAppendage, isQuickChargeHand, testSubjectDatajack } from './builder'
-import { ancestralAvatarUsageKey, cloakingSkinUsageKey, itemSpells, itemSpellUses, itemSpellUsesChange, presenceIntensifierUsageKey } from './itemSpells'
+import { ancestralAvatarUsageKey, cloakingSkinUsageKey, itemSpells, itemSpellUses, itemSpellUsesChange, presenceIntensifierUsageKey, regenerativeRuneSpliceUsageKey } from './itemSpells'
 import { AUTOMATIC_JETPACK_ID, armorUpgradeSlots, automaticArmorUpgradeSlotsUsed, automaticSpecificArmorUpgrades, jetpackSpeed } from './builder'
 import { weaponGradeFamily } from './builder'
 import { isDuplicateVeskAttack, sparkFistAppliesToGauntlet, tailbladeInheritance } from './builder'
@@ -343,7 +343,8 @@ export function Augmentations({ c, entries, save }: SectionProps) {
   const [trait, setTrait] = useState('')
   if (!c.systems.includes('sf2e')) return null
   const installed = c.augmentations ?? []
-  const augmentationSpells = installed.some(item => item.name === 'Presence Intensifier' || /^Cloaking Skin(?: \(|$)/i.test(item.name))
+  const augmentationSpells = installed.some(item => ['Presence Intensifier', 'Regenerative Rune Splice'].includes(item.name)
+    || /^Cloaking Skin(?: \(|$)/i.test(item.name))
     ? itemSpells(c, entries) : []
   const worn = c.armors?.find(armor => armor.worn)
   const wornEntry = worn && armorEntry(c, entries, worn.name, worn.id)
@@ -408,7 +409,8 @@ export function Augmentations({ c, entries, save }: SectionProps) {
       const extraUsed = !!c.augmentationExtraDailyUses?.[item.id]
       const baseUses = entry ? augmentationBaseDailyUses(entry) : 1
       const additionalUsed = c.augmentationAdditionalDailyUses?.[item.id] ?? []
-      const itemSpell = augmentationSpells.find(spell => [presenceIntensifierUsageKey(item.id), cloakingSkinUsageKey(item.id)].includes(spell.usageKey))
+      const itemSpell = augmentationSpells.find(spell => [presenceIntensifierUsageKey(item.id), cloakingSkinUsageKey(item.id),
+        regenerativeRuneSpliceUsageKey(item.id)].includes(spell.usageKey))
       const spellUses = itemSpell && itemSpellUses(c, itemSpell)
       return <li key={item.id}><div className="rune"><EntryDescription name={item.name} entry={entry} entries={entries} />
         {isQuickChargeHand(item.name) && <> <ActionIcon actions="Free Action" /></>}
@@ -456,6 +458,7 @@ export function Augmentations({ c, entries, save }: SectionProps) {
             const itemSpellUses = { ...c.itemSpellUses }
             delete itemSpellUses[presenceIntensifierUsageKey(item.id)]
             delete itemSpellUses[cloakingSkinUsageKey(item.id)]
+            delete itemSpellUses[regenerativeRuneSpliceUsageKey(item.id)]
             const augmentations = installed.filter(existing => existing.id !== item.id)
             save({ augmentations, augmentationDailyUses, augmentationExtraDailyUses, augmentationAdditionalDailyUses, itemSpellUses,
               ...(hasDermalPlating(c) && !hasDermalPlating({ ...c, augmentations })
@@ -1588,11 +1591,20 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
   const displayed: OwnedWeapon[] = []
   for (const weapon of sorted) {
     const entry = weaponEntry(entries, weapon.name, weapon.id)
-    const eligible = entry?.data.named_weapon_source === 'Stoneraiser Javelin'
+    const thrown = entry?.traits.some(trait => /^thrown(?:\s|$)/i.test(trait.trim()))
+    const eligible = !!entry && weaponCategory(entry) !== 'Unarmed'
       && !!c.weapons?.some(saved => saved.id === weapon.id) && !weapon.attachedTo && !weapon.cheekStored
       && !isLockedWeapon(c, weapon.name, entries, weapon.id)
-    const key = eligible ? JSON.stringify(Object.entries(weapon)
-      .filter(([name]) => !['id', 'stowed', 'quantity', 'thrownSpent', 'stoneraiserUsed', 'stoneraiserSpent'].includes(name))
+      && (thrown || !weaponEquipped(c, entries, weapon))
+    const builtIn = eligible ? namedWeaponEnhancements(entry) : undefined
+    const stoneraiser = entry?.data.named_weapon_source === 'Stoneraiser Javelin'
+    const effective = stoneraiser && eligible ? effectiveWeapon(c, entries, weapon) : weapon
+    const key = eligible ? JSON.stringify(Object.entries({ ...weapon,
+      potency: Math.max(weapon.potency, builtIn?.potency ?? 0), striking: Math.max(weapon.striking, builtIn?.striking ?? 0),
+      material: stoneraiser ? effective.material : weapon.material,
+      runes: [...(stoneraiser ? effective.runes : weapon.runes)].sort() })
+      .filter(([name, value]) => !['id', 'stowed', 'handsHeld', 'handPair', 'quantity', 'thrownSpent', 'stoneraiserUsed', 'stoneraiserSpent'].includes(name)
+        && value !== undefined && value !== false && !(Array.isArray(value) && value.length === 0))
       .sort(([a], [b]) => a.localeCompare(b))) : undefined
     const group = key && grouped.get(key)
     if (group && !(weaponEquipped(c, entries, weapon) && group.some(other => weaponEquipped(c, entries, other)))) {
@@ -1754,6 +1766,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           && a.entry.traits.some(trait => /^thrown(?:\s|$)/i.test(trait.trim()))
         const slots = members.flatMap(weapon => Array.from({ length: weaponStackQuantity(weapon) }, (_, index) => ({ weapon, index })))
         const quantity = slots.length
+        const stackCount = !stackable && quantity > 1 && <span aria-label={`${quantity} ${displayName}`}> ×{quantity}</span>
         const stoneraiserSpent = (weapon: OwnedWeapon, index: number) =>
           !!(weapon.thrownSpent?.includes(index) || index === 0 && weapon.stoneraiserUsed || weapon.stoneraiserSpent?.includes(index))
         const updateStoneraiserUse = (weapon: OwnedWeapon, index: number, spent: boolean) => {
@@ -2208,7 +2221,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           <div className="weapon-offense-header">
             <strong><EntryDescription name={annotatedName} entry={witchAttackEntry(c, entries, w.id, a.entry)}
               buttonSuffix={weaponEquipped(c, entries, w) && hasInvestedTrait(c, a.entry) ? ' (Invested)' : undefined} className="equipment-name" /></strong>
-            {thrownPips}{combinationControl}{modularControl}{equippedControl}{earthbreaker && handsControl}
+            {thrownPips}{stackCount}{combinationControl}{modularControl}{equippedControl}{earthbreaker && handsControl}
             {w.id === OVERSIZED_THROW.id ? oversizedAction : a.entry?.id === OFFENSIVE_DEFENSE_WEAPON_ID && <> <ActionIcon entry={a.entry} /></>}
             {c.hardpointWeaponId === w.id && hardpointWeaponEligible(c, entries, w) && weaponHeld(c, entries, w)
               && <SourceNote inlineSource={false} source="Hardpoint" note="Integrated weapon: cannot be disarmed, dropped, or stolen until stowed." />}
@@ -2246,7 +2259,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             save({ collapsedWeaponIds: event.currentTarget.open ? collapsed.filter(id => id !== w.id) : [...collapsed, w.id] })
           }}>
             <summary><strong><EntryDescription name={annotatedName} entry={witchAttackEntry(c, entries, w.id, a.entry)}
-              buttonSuffix={weaponEquipped(c, entries, w) && hasInvestedTrait(c, a.entry) ? ' (Invested)' : undefined} className="equipment-name" /></strong>{thrownPips}{combinationControl}{modularControl}{equippedControl}{earthbreaker && handsControl}{oversizedAction}
+              buttonSuffix={weaponEquipped(c, entries, w) && hasInvestedTrait(c, a.entry) ? ' (Invested)' : undefined} className="equipment-name" /></strong>{thrownPips}{stackCount}{combinationControl}{modularControl}{equippedControl}{earthbreaker && handsControl}{oversizedAction}
               {attackSummaries.length > 1 ? <div className="weapon-form-summaries">
                 {attackSummaries.map(summary => <div key={summary.form ?? 'weapon'}>
                   <small>{attackLine(summary)}</small>
@@ -2585,13 +2598,15 @@ function ShieldDurability({ c, entries, shield }: Pick<SectionProps, 'c' | 'entr
   </small>
 }
 
-function ShieldDamage({ c, save, shield }: Pick<SectionProps, 'c' | 'save'> & { shield: OwnedShield }) {
-  return <div className="row" role="group" aria-label={`${shield.name} damage`}>
-    <span>Damage {shield.damage}</span>
-    <button type="button" aria-label={`Decrease ${shield.name} damage`} disabled={shield.damage <= 0}
-      onClick={() => save(shieldChange(c, shield, { damage: Math.max(0, shield.damage - 1) }))}>−</button>
-    <button type="button" aria-label={`Increase ${shield.name} damage`}
-      onClick={() => save(shieldChange(c, shield, { damage: shield.damage + 1 }))}>+</button>
+function ShieldHitPoints({ c, entries, save, shield }: SectionProps & { shield: OwnedShield }) {
+  const maximum = shieldStats(shield, c, entries).hp
+  const current = Math.max(0, Math.min(maximum, maximum - shield.damage))
+  return <div className="row" role="group" aria-label={`${shield.name} hit points`}>
+    <span>HP {current} / {maximum}</span>
+    <button type="button" aria-label={`Decrease ${shield.name} HP`} disabled={current <= 0}
+      onClick={() => save(shieldChange(c, shield, { damage: maximum - current + 1 }))}>−</button>
+    <button type="button" aria-label={`Increase ${shield.name} HP`} disabled={current >= maximum}
+      onClick={() => save(shieldChange(c, shield, { damage: maximum - current - 1 }))}>+</button>
   </div>
 }
 
@@ -2662,10 +2677,7 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
   const grantedShields = ownedShields(c).filter(shield => shield.id !== c.shield?.id)
   const equipped = equippedShield(c)
   const materialOptions = part !== 'armor' && shield && !shield.material ? shieldMaterialOptions(entries, shield, c.systems) : []
-  const sanguineRune = shield && sanguineKlarReinforcing(c, shield)
-  const blessingRune = shield && blessedShieldBenefit(c, shield, entries)?.rune
-  const grantedShieldRune = sanguineRune && (!blessingRune || SHIELD_RUNES[sanguineRune].level > SHIELD_RUNES[blessingRune].level)
-    ? sanguineRune : blessingRune
+  const automaticShieldRune = championBlessings(c).includes('Blessed Shield')
   return (
     <div className="col gear-list">
       {part !== 'shield' && <><Search c={c} save={save} entries={entries} kind="armor" label="Add Armor"
@@ -2978,12 +2990,9 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
               <option value="">Add material...</option>
               {materialOptions.map(entry => <option value={entry.id} key={entry.id}>{entry.name} (Level {entry.level})</option>)}
             </SearchableSelect>)}
-            <ShieldRune rune={shield.reinforcingRune} entries={entries}
-              granted={grantedShieldRune}
-              grantedSource={grantedShieldRune && grantedShieldRune === sanguineRune ? 'Sanguine Klar' : 'Blessed Shield'}
-              locked={championBlessings(c).includes('Blessed Shield')}
+            {!automaticShieldRune && !(isSanguineKlar(shield.name) && getSettings().sanguineKlarReinforcing) && <ShieldRune rune={shield.reinforcingRune} entries={entries}
               allowAdd={!isSanguineKlar(shield.name)}
-              onChange={reinforcingRune => save({ shield: { ...shield, reinforcingRune } })} />
+              onChange={reinforcingRune => save({ shield: { ...shield, reinforcingRune } })} />}
           </div>}
           {shieldUpgrades && !isSanguineKlar(shield.name) && !shield.material && !materialOptions.length && <small>No matching materials available. Sync Archives of Nethys content if needed.</small>}
           {shieldUpgrades && !isSanguineKlar(shield.name) && shield.material && (shield.material.hardness === undefined || shield.material.hp === undefined)
@@ -2991,7 +3000,7 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
           {shieldUpgrades && !isSanguineKlar(shield.name) && shield.material && <SourceNote source="Shield material"
             note="Material special effects are not applied automatically." />}
           <div className="row">
-            <ShieldDamage c={c} save={save} shield={shield} />
+            <ShieldHitPoints c={c} entries={entries} save={save} shield={shield} />
             {isScaleOfIgroonShield(shield.name) && <button type="button"
               aria-label="Recover 4 HP (start of wielder’s turn)" title="Recover 4 HP (start of wielder’s turn)"
               disabled={equipped?.id !== shield.id || shield.damage <= 0}
@@ -3036,11 +3045,9 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
         {grantedShield.id !== 'granted-shield:chitinous' && grantedShield.id !== 'granted-shield:solarian'
           && <ShieldAttachment c={c} entries={entries} save={save} shield={grantedShield} />}
         <ShieldDurability c={c} entries={entries} shield={grantedShield} />
-        {!['granted-shield:chitinous', 'granted-shield:inventor'].includes(grantedShield.id) && shieldAllowsUpgrades(grantedShield) && <ShieldRune rune={grantedShield.reinforcingRune} entries={entries}
-          granted={blessedShieldBenefit(c, grantedShield, entries)?.rune}
-          locked={championBlessings(c).includes('Blessed Shield')}
+        {!automaticShieldRune && !['granted-shield:chitinous', 'granted-shield:inventor'].includes(grantedShield.id) && shieldAllowsUpgrades(grantedShield) && <ShieldRune rune={grantedShield.reinforcingRune} entries={entries}
           onChange={reinforcingRune => save(shieldChange(c, grantedShield, { reinforcingRune }))} />}
-        <ShieldDamage c={c} save={save} shield={grantedShield} />
+        <ShieldHitPoints c={c} entries={entries} save={save} shield={grantedShield} />
       </article>)}</>}
     </div>
   )

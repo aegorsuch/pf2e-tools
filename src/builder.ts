@@ -11029,7 +11029,8 @@ export function scaleOfIgroonWeaponRunes(c: Character, shield?: OwnedShield, wea
 }
 export function sanguineKlarWeaponRunes(c: Character, shield?: OwnedShield, weapon?: OwnedWeapon) {
   return shield && isSanguineKlar(shield.name) && weapon?.name === KLAR_BLADE.name
-    ? isBloodrager(c) ? ['Shoving', 'Bloodthirsty'] : ['Wounding'] : []
+    ? [...(isBloodrager(c) ? ['Shoving', 'Bloodthirsty'] : ['Wounding']),
+      ...(getSettings().sanguineKlarKeen ? ['Keen'] : [])] : []
 }
 
 export function clanPistolRunes(c: Character, weapon: OwnedWeapon) {
