@@ -443,7 +443,7 @@ it.each(['sf2e:augmentation:claws', 'sf2e:augmentation:bone-blade', 'sf2e:augmen
 
 it('offers Advanced and Superior cybernetic grades with matching upgrade slots', () => {
   const grades = CYBERNETIC_GRADES.map(entry => entry.name)
-  expect(grades).toEqual(expect.arrayContaining(['Claws (Advanced)', 'Bone Blade (Superior)', 'Hook Claws (Superior)']))
+  expect(grades).toEqual(expect.arrayContaining(['Claws (Advanced)', 'Bone Blade (Superior)', 'Hook Claws (Superior)', 'Predator Teeth (Superior)', 'Vampiric Teeth (Superior)']))
   const c = (name: string): Character => ({ ...base, systems: ['sf2e'], augmentations: [{ id: 'a', entryId: 'a', name, slot: 'standard' }] })
   const slots = (name: string) => augmentationUpgradeSlots(c(name), weaponEntry([], '', 'sf2e:augmentation:claws'))
   expect([slots('Claws (Commercial)'), slots('Claws (Tactical)'), slots('Claws (Advanced)'), slots('Claws (Superior)')]).toEqual([1, 2, 3, 4])

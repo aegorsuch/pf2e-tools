@@ -399,11 +399,13 @@ export const CYBERNETIC_GRADES: ContentEntry[] = [
   { name: 'Laser eye', text: 'You gain a laser eye ranged unarmed attack.', grades: [['Tactical', 8], ['Advanced', 12], ['Superior', 16]] },
   { name: 'Bone Blade', text: 'You gain a bone blade unarmed attack that you can extend or retract with a single Interact action.', grades: [['Advanced', 10], ['Superior', 15]] },
   { name: 'Hook Claws', text: 'You gain a claw unarmed attack and a climb Speed equal to your land Speed.', grades: [['Advanced', 12], ['Superior', 17]] },
+  { name: 'Predator Teeth', text: 'You gain a jaws unarmed attack.', grades: [['Advanced', 10], ['Superior', 15]] },
+  { name: 'Vampiric Teeth', text: 'You gain a jaws unarmed attack.', grades: [['Advanced', 12], ['Superior', 17]] },
 ].flatMap(({ name, text, grades }) => grades.map(([grade, level]) => ({
   id: `homebrew:cybernetic-${name.toLowerCase().replace(/\s+/g, '-')}-${String(grade).toLowerCase()}`, systems: ['sf2e'], kind: 'item', source: 'homebrew',
-  name: `${name} (${grade})`, level: Number(level), traits: name === 'Hook Claws' ? ['Tech', 'Uncommon'] : ['Biotech'],
+  name: `${name} (${grade})`, level: Number(level), traits: name === 'Hook Claws' ? ['Tech', 'Uncommon'] : name === 'Vampiric Teeth' ? ['Necrograft'] : ['Biotech'],
   description: text,
-  data: { item_category: 'Augmentations', item_subcategory: name === 'Hook Claws' ? 'Cybernetics' : 'Biotech', sourceBook: 'Homebrew' },
+  data: { item_category: 'Augmentations', item_subcategory: name === 'Hook Claws' ? 'Cybernetics' : name === 'Vampiric Teeth' ? 'Necrografts' : 'Biotech', sourceBook: 'Homebrew' },
   effects: [], updatedAt: 1,
 } as ContentEntry)))
 
