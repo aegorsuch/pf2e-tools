@@ -1,13 +1,14 @@
 import { classDifficultyClass, type SectionProps } from './builder'
 import { EntryDescription } from './EntryDescription'
 import { formulaKey as key, knownFormulas } from './formulas'
+import { preparedByCategory } from './FormulasSection'
 import { DamageRoll } from './SpellDamage'
 import type { ContentEntry } from './types'
 
 function snareDamages(entry: ContentEntry) {
   const found = new Map<string, { label: string; dice: number; sides: number; type: string }>()
-  for (const match of entry.description.matchAll(/\b(\d+)d(\d+)\s+(?:persistent\s+)?(acid|bleed|bludgeoning|cold|electricity|fire|force|mental|piercing|poison|slashing|sonic|spirit|vitality|void)\s+damage/gi))
-    found.set(match[0].toLowerCase(), { label: 'Damage', dice: Number(match[1]), sides: Number(match[2]), type: match[3].toLowerCase() })
+  for (const match of entry.description.matchAll(/\b(\d+)d(\d+)\s+((?:persistent\s+)?(?:acid|bleed|bludgeoning|cold|electricity|fire|force|mental|piercing|poison|slashing|sonic|spirit|vitality|void))\s+damage/gi))
+    found.set(match[0].toLowerCase(), { label: 'Damage', dice: Number(match[1]), sides: Number(match[2]), type: match[3].toLowerCase().replace(/\s+/g, ' ') })
   const [first, ...rest] = [...found.values()]
   return first ? [{ ...first, ...(rest.length ? { components: rest.map(({ dice, sides, type }) => ({ dice, sides, type })) } : {}) }] : []
 }
@@ -37,8 +38,9 @@ function builtSnares({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
 }
 
 export function SnaresSummary({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
+  const prepared = preparedByCategory(c, entries, 'Snares')
   const total = builtSnares({ c, entries }).reduce((sum, snare) => sum + snare.count, 0)
-  return <summary className="character-section-summary"><strong>Snares</strong><span>{total}</span></summary>
+  return <summary className="character-section-summary"><strong>Snares</strong><span>{prepared ? `${prepared.used}/${prepared.limit} Prepared` : total}</span></summary>
 }
 
 export function SnaresContent({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {

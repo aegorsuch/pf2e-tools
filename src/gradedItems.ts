@@ -54,9 +54,26 @@ export function addBombEquipment(c: Character, entries: ContentEntry[], bomb: Co
     : [...c.equipment, { name: bomb.name, qty: 1 }]
 }
 
+const batchNames = new WeakMap<ContentEntry[], Map<string, Set<string>>>()
+function batchItemNames(entries: ContentEntry[], base: string) {
+  let index = batchNames.get(entries)
+  if (!index) {
+    index = new Map()
+    for (const entry of entries) {
+      if (entry.kind !== 'item' || !(isBomb(entry) || isMutagen(entry))) continue
+      const entryBase = gradedItemBase(entry)
+      const names = index.get(entryBase)
+      if (names) names.add(entry.name)
+      else index.set(entryBase, new Set([entry.name]))
+    }
+    batchNames.set(entries, index)
+  }
+  return index.get(base) ?? new Set<string>()
+}
+
+// Bombs and mutagens prepared as daily batches live in equipment.
 export function setBombEquipmentQty(c: Character, entries: ContentEntry[], bomb: ContentEntry, qty: number) {
-  const base = gradedItemBase(bomb)
-  const names = new Set(entries.filter(entry => entry.kind === 'item' && isBomb(entry) && gradedItemBase(entry) === base).map(entry => entry.name))
+  const names = batchItemNames(entries, gradedItemBase(bomb))
   const have = c.equipment.find(item => names.has(item.name))
   if (!have) return qty > 0 ? [...c.equipment, { name: bomb.name, qty }] : c.equipment
   return qty > 0 ? c.equipment.map(item => item === have ? { ...item, qty } : item) : c.equipment.filter(item => item !== have)

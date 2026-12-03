@@ -48,6 +48,26 @@ function poolLimits(c: Character, entries: ContentEntry[], grenades?: number) {
     grenade: grenades,
   }
 }
+const FIELD_CATEGORY: Record<string, string> = { Bomber: 'Bombs', Chirurgeon: 'Healing', Mutagenist: 'Mutagens', Toxicologist: 'Poisons' }
+export const categoryOf = (formula: { name: string; source: string }, entry?: ContentEntry) => {
+  const traits = new Set((entry?.traits ?? []).map(trait => key(trait)))
+  return traits.has('snare') ? 'Snares' : traits.has('grenade') ? 'Grenades' : traits.has('bomb') ? 'Bombs' : (traits.has('mutagen') || /mutagen/i.test(formula.name)) ? 'Mutagens'
+    : (traits.has('poison') || /venom|poison/i.test(formula.name)) ? 'Poisons' : traits.has('healing') ? 'Healing' : FIELD_CATEGORY[formula.source] ?? 'Other'
+}
+
+export function preparedByCategory(c: Character, entries: ContentEntry[], category: 'Bombs' | 'Grenades' | 'Snares' | 'Mutagens') {
+  if (!c.systems.includes('pf2e')) return undefined
+  const grants = formulaGrants(c, entries)
+  const limits = poolLimits(c, entries, grants.grenades?.prepared)
+  const limit = category === 'Snares' ? limits.snare : category === 'Grenades' ? limits.grenade : limits.alchemist
+  if (limit === undefined) return undefined
+  const batches = c.dailyCrafting ?? {}
+  const items = new Map<string, ContentEntry>()
+  for (const item of entries) if (!item.deleted && ['item', 'weapon'].includes(item.kind)) items.set(key(gadgetBaseName(item.name)), items.get(key(gadgetBaseName(item.name))) ?? item)
+  const used = knownFormulas(c, entries, grants).reduce((sum, formula) =>
+    categoryOf(formula, items.get(key(formula.name))) === category ? sum + (batches[key(formula.name)] ?? 0) : sum, 0)
+  return { used, limit }
+}
 export function FormulasSummary({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
   const grants = formulaGrants(c, entries)
   const { sources, gadgets, snares: snareRanks, munitions, grenades, cauldron, investigatorAlchemy, alchemist, alchemistFields, alchemicalCrafting } = grants
@@ -174,12 +194,6 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
       gadgetFormulaChoiceCount: Math.max(1, selected.length) })
   }
   const CATEGORIES = ['Bombs', 'Grenades', 'Snares', 'Healing', 'Mutagens', 'Poisons', 'Other']
-  const FIELD_CATEGORY: Record<string, string> = { Bomber: 'Bombs', Chirurgeon: 'Healing', Mutagenist: 'Mutagens', Toxicologist: 'Poisons' }
-  const categoryOf = (formula: { name: string; source: string }, entry?: ContentEntry) => {
-    const traits = new Set((entry?.traits ?? []).map(trait => key(trait)))
-    return traits.has('snare') ? 'Snares' : traits.has('grenade') ? 'Grenades' : traits.has('bomb') ? 'Bombs' : (traits.has('mutagen') || /mutagen/i.test(formula.name)) ? 'Mutagens'
-      : (traits.has('poison') || /venom|poison/i.test(formula.name)) ? 'Poisons' : traits.has('healing') ? 'Healing' : FIELD_CATEGORY[formula.source] ?? 'Other'
-  }
   const knownGroups = new Map<string, { formula: typeof known[number]; entry?: ContentEntry }[]>()
   for (const formula of known) {
     const entry = itemsByKey.get(key(formula.name))
@@ -223,9 +237,9 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
         if (!pool) return null
         const count = batches[key(formula.name)] ?? 0
         return <span className="formula-batches">
-          <button type="button" aria-label={`Decrease ${formula.name} batches`} disabled={!count} onClick={() => setBatches(formula.name, count - 1, category === 'Bombs' ? entry : undefined)}>-</button>
+          <button type="button" aria-label={`Decrease ${formula.name} batches`} disabled={!count} onClick={() => setBatches(formula.name, count - 1, category === 'Bombs' || category === 'Mutagens' ? entry : undefined)}>-</button>
           <span aria-label={`Daily ${formula.name} batches`}>{count}</span>
-          <button type="button" aria-label={`Increase ${formula.name} batches`} disabled={poolUsed(pool) >= pool.limit} onClick={() => setBatches(formula.name, count + 1, category === 'Bombs' ? entry : undefined)}>+</button>
+          <button type="button" aria-label={`Increase ${formula.name} batches`} disabled={poolUsed(pool) >= pool.limit} onClick={() => setBatches(formula.name, count + 1, category === 'Bombs' || category === 'Mutagens' ? entry : undefined)}>+</button>
         </span>
       })()}
       {(formula.source === 'Other' || choiceClears.has(key(formula.name))) && <button type="button"

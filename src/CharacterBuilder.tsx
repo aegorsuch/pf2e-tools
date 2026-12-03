@@ -25,7 +25,7 @@ import { SpellsPanel } from './SpellsSection'
 import { AIM, RAISE_SHIELD, AimToggle, DeviseAStratagemToggle, HuntPreyToggle, ShieldCantripDescription, StatusesContent, StatusesSummary, parryTrait } from './StatusesSection'
 import { boneShieldActive, canUseGiantStature, hasDermalPlating, isSpellActive, knowsSpell, ringCapacity, ringCount, spellActiveChange, temporaryHpGrant, twinnedDefenseActive } from './builder'
 import { MinionsContent, MinionsSummary } from './MinionsSection'
-import { FormulasContent, FormulasSummary } from './FormulasSection'
+import { FormulasContent, FormulasSummary, preparedByCategory } from './FormulasSection'
 import { hasBuiltSnares, SnaresContent, SnaresSummary } from './SnaresSection'
 import { companionEmpathyBracelets, constructCompanionChange, faithfulSteedChange } from './companions'
 import { armorDisplayName, armorEntry, investedArmor, wornArmor, alchemistFields, automaticBackpack, automaticBackpackIndex, automaticSkillItems, equippedHands, historianEyeSlash, hasInvestedTrait, investedEquipmentQuantity, investedItemCount, isQuantumMultitoolAppendage, ownedArmors, ownedShields, tattooInvestmentDetails, totalHandCapacity } from './builder'
@@ -791,6 +791,8 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const raiseShieldLabel = shieldRaiseLabel(shield)
   const groupQuantity = (group: EquipmentGroupName) => equipmentGroups[group].reduce((total, row) => total + Math.max(0, row.item.qty), 0)
   const weaponCount = ownedWeapons(c, entries).length + groupQuantity('Bombs')
+  const bombsPrepared = preparedByCategory(c, entries, 'Bombs')
+  const mutagensPrepared = preparedByCategory(c, entries, 'Mutagens')
   const consumableGroupSummary = (group: 'Bombs' | 'Mutagens') => groupQuantity(group)
   const automaticQuantity = (group: EquipmentGroupName) => skillItems.filter(item => item.index < 0 && visibleEquipmentGroup(item.group) === group).length
   const eye = historianEyeSlash(c, entries)
@@ -958,7 +960,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       </DeferredDetails>
 
       {c.systems.includes('pf2e') && <DeferredDetails>
-        <summary className="character-section-summary"><strong>Bombs</strong><span>{consumableGroupSummary('Bombs')}</span></summary>
+        <summary className="character-section-summary"><strong>Bombs</strong><span>{bombsPrepared ? `${bombsPrepared.used}/${bombsPrepared.limit} Prepared` : consumableGroupSummary('Bombs')}</span></summary>
         <div className="character-section-content">
           <EquipmentGroup {...section} group="Bombs" rows={equipmentGroups.Bombs} hideHeading />
         </div>
@@ -1259,7 +1261,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         </div>
       </DeferredDetails>}
       <DeferredDetails>
-        <summary className="character-section-summary"><strong>Grenades</strong><span>{grenadeCount}</span></summary>
+        <summary className="character-section-summary"><strong>Grenades</strong><span>{grenadePreparationLimit > 0 ? `${(c.grenadePreparations ?? []).slice(0, grenadePreparationLimit).filter(Boolean).length}/${grenadePreparationLimit} Prepared` : grenadeCount}</span></summary>
         <div className="character-section-content">
           <GrenadeSpecialist {...section} />
           <EquipmentGroup {...section} group="Grenades" rows={equipmentGroups.Grenades} hideHeading />
@@ -1281,7 +1283,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         <MinionsContent {...section} />
       </DeferredDetails>
       {c.systems.includes('pf2e') && <DeferredDetails>
-        <summary className="character-section-summary"><strong>Mutagens</strong><span>{consumableGroupSummary('Mutagens')}</span></summary>
+        <summary className="character-section-summary"><strong>Mutagens</strong><span>{mutagensPrepared ? `${mutagensPrepared.used}/${mutagensPrepared.limit} Prepared` : consumableGroupSummary('Mutagens')}</span></summary>
         <div className="character-section-content">
           <EquipmentGroup {...section} group="Mutagens" rows={equipmentGroups.Mutagens} hideHeading />
         </div>
