@@ -1637,3 +1637,14 @@ it.each(['Scalding', 'Corroding', 'Freezing', 'Shocking'])('resolves saved displ
   expect(renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [weapon] }} entries={entries} save={() => {}} />))
     .toContain(`aria-label="Roll ${name} attack"`)
 })
+
+it("implements Reaper's Lancet as an Exquisite Sword Cane or its sheath, both +1 striking", () => {
+  const cane = (name: string): ContentEntry => ({ ...bow(name, false, false), traits: ['Agile', 'Finesse', 'Parry', 'Twin'],
+    data: { damage: '1d6 piercing', range: 0, weapon_type: 'Melee', weapon_category: 'Martial', weapon_group: 'Sword', hands: 1, bulk: 'L' } })
+  const item: ContentEntry = { ...winter, id: 'lancet', name: "Reaper's Lancet", level: 5, traits: ['Magical', 'Poison', 'Unique'],
+    description: 'Base Weapon Exquisite Sword Cane\n\nThis custom skull-topped +1 striking exquisite sword cane was gilded.',
+    data: { item_subcategory: 'Specific Magic Weapons', url: 'https://2e.aonprd.com/Equipment.aspx?ID=1' } }
+  const found = makeNamedWeaponEntries([cane('Exquisite Sword Cane'), cane('Exquisite Sword Cane Sheath'), item], [])
+  expect(found.map(entry => entry.name)).toEqual(expect.arrayContaining(["Reaper's Lancet", "Reaper's Lancet (Exquisite Sword Cane Sheath)"]))
+  expect(found.every(entry => entry.data.named_weapon_potency === 1 && entry.data.named_weapon_striking === 1)).toBe(true)
+})
