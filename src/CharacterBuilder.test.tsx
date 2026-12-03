@@ -1544,6 +1544,8 @@ it('orders equipment groups alphabetically and separates grafts and tattoos from
     expect(equipment.slice(equipment.indexOf('<h4>Grafts</h4>'), equipment.indexOf('<h4>Munitions</h4>'))).toContain('Caligni Eyes')
     const tattoos = markup.slice(markup.indexOf('<strong>Tattoos</strong>'), markup.indexOf('<strong>Weapons</strong>'))
     expect(tattoos).toContain('Spider Lily')
+    expect(tattoos).toMatch(/<button type="button" aria-haspopup="dialog">Spider Lily<\/button>/)
+    expect(tattoos).toContain('>Remove</button>')
     const poisons = equipment.slice(equipment.indexOf('<h4>Other equipment</h4>'), equipment.indexOf('<h4>Rings</h4>'))
     expect(poisons).toContain('Black Adder Venom')
     expect(poisons).toContain('Poison Weapon')
@@ -1607,7 +1609,7 @@ it('shows a locked Storied Skin tattoo for an active Tattooed Historian without 
     return markup.slice(markup.indexOf('<strong>Tattoos</strong>'), markup.indexOf('<strong>Weapons</strong>'))
   }
   try {
-    expect(render(c)).toContain('Storied Skin')
+    expect(render(c)).toMatch(/<button type="button" aria-haspopup="dialog">Storied Skin<\/button>/)
     expect(render(c)).not.toContain('Remove</button>')
     expect(c.equipment).toEqual([])
     expect(render({ ...c, level: 1 })).not.toContain('Storied Skin')
@@ -1674,6 +1676,7 @@ it('marks tattoos using free investment and displays used and total slots', () =
   const tattoos = markup.slice(markup.indexOf('<strong>Tattoos</strong>'), markup.indexOf('<strong>Weapons</strong>'))
   expect(tattoos).toContain('<span>3/3 Free</span>')
   expect(tattoos).toContain('Eye Slash (True)')
+  expect(tattoos).toMatch(/<button type="button" aria-haspopup="dialog">Eye Slash \(True\)<\/button>/)
   expect(tattoos.match(/class="source-note-trigger"/g)).toHaveLength(3)
   expect(tattoos).not.toContain('(Invested)')
   expect(investedItemCount(c, content.entries)).toBe(1)
