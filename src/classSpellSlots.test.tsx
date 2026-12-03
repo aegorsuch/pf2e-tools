@@ -156,6 +156,22 @@ it('requires class slots and grants Westyr rank 1 or a cantrip without adding re
     .toContain('Spell Rank 1 (0/3)')
 })
 
+it('adds a rank 1 casting slot, not a repertoire spell, for Bloodrager Westyr', () => {
+  const c: Character = { ...base, className: 'Barbarian', subclass: 'Bloodrager', level: 6,
+    feats: [{ name: 'Bloodrager Dedication', type: 'Class Feat', level: 2, choice: 'Divine' },
+      { name: 'Rising Blood Magic', type: 'Class Feat', level: 4 },
+      { name: "Westyr's Wayfinder Repository", type: 'Archetype Feat', level: 6 }] }
+  expect(classSpellSlots(c)).toEqual({ 0: 2, 1: 2, 2: 1 })
+  expect(classRepertoireRows(c)).toEqual({ 0: 2, 1: 1, 2: 1 })
+  const fear: ContentEntry = { ...baseEntry('Fear'), kind: 'spell', data: { tradition: 'Divine' } }
+  const withSpent = (spentSlots: string[]) => renderToStaticMarkup(<SpellsSection c={{ ...c,
+    spellcasting: { ability: 'cha', tradition: 'Divine', rank: 1, slots: {},
+      prepared: { '1:0': 'Fear' }, spentSlots } }} entries={[fear]} save={() => {}} />)
+  expect(withSpent(['1:0'])).toContain('aria-label="Cast spell slot rank 1 slot 1"')
+  expect(withSpent(['1:0'])).not.toContain('disabled="" aria-label="Cast spell slot rank 1 slot 1"')
+  expect(withSpent(['1:0', '1:1'])).toContain('disabled="" aria-label="Cast spell slot rank 1 slot 1"')
+})
+
 it('retains the official Westyr feat prerequisites alongside its class-slot requirement', () => {
   const previous = getSettings().pathfinderAgent
   updateSettings({ pathfinderAgent: false })

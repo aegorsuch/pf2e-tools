@@ -786,7 +786,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
             ? closedRowCache?.get(rowCacheKey) : undefined
           if (cachedRow) return cachedRow
           const newLevel = rowIndex === 0 || rows[rowIndex - 1].level !== row.level
-          const heading = !multi && newLevel
+          const heading = newLevel
             ? <li className="feat-level-heading">Level {String(row.level).padStart(2, '0')}</li> : null
           if (row.kind === 'memory') return <Fragment key={`memory:${row.index}`}>
             {heading}
@@ -832,9 +832,6 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
             return <Fragment key={`${row.kind}:${feat.name}:${row.kind === 'automatic' ? row.feat.choiceKey ?? `${row.feat.source}:${row.feat.choice ?? ''}` : ''}`}>
               {heading}
               <li className={`feat-slot-row ${background ? 'background' : 'automatic'}-feat-row${multi && rowIndex > 0 && newLevel ? ' feat-level-start' : ''}`}>
-                {background && grantedType(feat.name) !== 'Skill Feat' && multi && <span>L{String(row.level).padStart(2, '0')} Background {grantedType(feat.name)}</span>}
-                {row.kind === 'automatic' && category === 'archetype' && feat.name !== 'Pathfinder Agent Dedication'
-                  && <span>L{String(row.level).padStart(2, '0')} Dedication</span>}
                 {!(row.kind === 'automatic' && feat.name === 'Additional Lore'
                   && (row.feat.source === 'Nephilim Lore' || row.feat.source === 'Ancestral Skills' && !row.feat.fixedLore
                     && c.ancestry === 'Ysoki' && c.systems.includes('sf2e') && getSettings().ysokiAncestralLorePlaces
@@ -1086,7 +1083,6 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
             <Fragment key={s.key}>
             {heading}
             <li className={`feat-slot-row${multi && rowIndex > 0 && newLevel ? ' feat-level-start' : ''}`}>
-              {multi && <span>{label}{s.category === 'skill' ? ' Feats' : ''}</span>}
               {houseDedication ? (
                 <SelectedFeatDescription character={c} name={houseDedication.name} entry={currentEntry} entries={entries} className="feat-name"
                   slot={s} checkEntry={prerequisites ? undefined : currentEntry} checks={checks} deferCheck={deferSelectedChecks}

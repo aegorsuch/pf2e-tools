@@ -768,7 +768,8 @@ it('shows the locked Avenger Dedication under Dedications instead of Class Feats
     categories={[category]} title={category === 'class' ? 'Class Feats' : 'Dedications'} />)
   expect(render('class')).not.toContain('Avenger Dedication')
   expect(render('archetype')).toContain('Avenger Dedication <small>(Rogue)</small>')
-  expect(render('archetype')).toContain('L02 Dedication')
+  expect(render('archetype')).not.toContain('<span>L02 Dedication</span>')
+  expect(render('archetype')).toContain('Level 02')
 })
 
 it('shows the locked Spellshot Dedication under Dedications instead of Class Feats', () => {
@@ -788,7 +789,8 @@ it('shows the locked Spellshot Dedication under Dedications instead of Class Fea
     categories={[category]} title={category === 'class' ? 'Class Feats' : 'Dedications'} />)
   expect(render('class')).not.toContain('Spellshot Dedication')
   expect(render('archetype')).toContain('Spellshot Dedication')
-  expect(render('archetype')).toContain('L02 Dedication')
+  expect(render('archetype')).not.toContain('<span>L02 Dedication</span>')
+  expect(render('archetype')).toContain('Level 02')
 })
 
 it('counts granted feats alongside filled and empty slots in Skill and General headings', () => {
