@@ -255,7 +255,9 @@ it('generates Highhelm, Inheritor, and Immortal armor in Breastplate, Full Plate
     if (armor.name.startsWith('Highhelm')) expect(markup).toContain('aria-label="Activate Highhelm wall"')
     if (armor.name.startsWith('Immortal')) expect(markup).toContain(`Use ${armor.name} survival`)
   }
-  expect(gearPickerEntries(catalog, 'armor').map(entry => entry.name)).toEqual(expect.arrayContaining(names))
+  const choices = gearPickerEntries(catalog, 'armor').map(entry => entry.name)
+  expect(choices).toEqual(expect.arrayContaining(names.filter((_, index) => index % 3 !== 0)))
+  for (const name of names.filter((_, index) => index % 3 === 0)) expect(choices).not.toContain(name)
 })
 
 const bastionPlate: ContentEntry = { ...hide, id: 'bastion', name: 'Bastion Plate', traits: ['Bulwark', 'Entrench'],
@@ -287,7 +289,9 @@ it('creates Incendiary plate variants with scaling runes and the original fire r
   const catalog = [breastplate, fullPlate, bastionPlate, incendiary]
   const names = ['Incendiary Breastplate', 'Incendiary Full Plate', 'Incendiary Bastion Plate']
   expect(makeNamedArmorEntries(catalog, []).map(entry => entry.name)).toEqual(names)
-  expect(gearPickerEntries(catalog, 'armor').map(entry => entry.name)).toEqual(expect.arrayContaining(names))
+  const choices = gearPickerEntries(catalog, 'armor').map(entry => entry.name)
+  expect(choices).toEqual(expect.arrayContaining(names.slice(1)))
+  expect(choices).not.toContain('Incendiary Breastplate')
   for (const [index, name] of names.entries()) {
     const armor = owned(name)
     const c = { ...character, armors: [armor] }
@@ -311,7 +315,7 @@ it('creates Incendiary plate variants with scaling runes and the original fire r
   }
 })
 
-it('offers scaling Rebounding and Mountain armor in each plate profile', () => {
+it('offers Rebounding Breastplate and scaling Mountain armor in each plate profile', () => {
   const breastplate: ContentEntry = { ...hide, id: 'breastplate', name: 'Breastplate', traits: [],
     data: { ...hide.data, ac: 4, dex_cap: 1, strength: 3, armor_category: 'Medium', armor_group: 'Plate', bulk: 2 } }
   const fullPlate: ContentEntry = { ...bastionPlate, id: 'full-plate', name: 'Full Plate', traits: ['Bulwark'],
@@ -333,7 +337,10 @@ it('offers scaling Rebounding and Mountain armor in each plate profile', () => {
     'Breastplate of the Mountain', 'Full Plate of the Mountain', 'Bastion Plate of the Mountain']
   const generated = makeNamedArmorEntries(catalog, [])
   expect(generated.map(entry => entry.name)).toEqual(names)
-  expect(gearPickerEntries(catalog, 'armor').map(entry => entry.name)).toEqual(expect.arrayContaining(names))
+  const choices = gearPickerEntries(catalog, 'armor').map(entry => entry.name)
+  expect(choices).toEqual(expect.arrayContaining(['Rebounding Breastplate', ...names.slice(3)]))
+  expect(choices).not.toContain('Rebounding Full Plate')
+  expect(choices).not.toContain('Rebounding Bastion Plate')
   for (const [index, name] of names.entries()) {
     const armor = owned(name)
     const c = { ...character, level: 20, armors: [armor] }
