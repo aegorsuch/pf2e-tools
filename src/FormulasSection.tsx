@@ -5,6 +5,7 @@ import { ActionIcon } from './ActionIcon'
 import { EntryDescription } from './EntryDescription'
 import { SearchableSelect } from './SearchableSelect'
 import { contentAccessGranted, featRarity } from './featAccess'
+import { spellDamageLabel, spellDamageTypes } from './spellDamageTypes'
 import { collapseFormulaGrades, formulaGrants, formulaKey as key, gadgetBaseName, isAlchemicalFormula, isAlchemistFieldFormula, isCauldronConsumable, isGadget, isGrenade, isInvestigatorAlchemyFormula, knownFormulas, munitionsFormulaOptions, STANDARD_SNARE_FORMULAS, updateFormulaChoice } from './formulas'
 import type { Character, ContentEntry } from './types'
 
@@ -195,6 +196,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   const chips = (category: string) => <div className="gear-traits">{[...(knownGroups.get(category) ?? [])]    .sort((a, b) => a.formula.name.localeCompare(b.formula.name))
     .map(({ formula, entry }) => <span key={key(formula.name)} className="boost-trait">
       <EntryDescription className="gear-trait" name={formula.name} entry={entry} />
+      {category.endsWith('Snares') && spellDamageTypes(entry).length > 0 && <small>{spellDamageLabel(entry)}</small>}
       {(() => {
         const pool = poolOf(category, entry)
         if (!pool) return null
