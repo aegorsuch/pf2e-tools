@@ -11037,6 +11037,17 @@ export function installedWeaponUpgrades(c: Character, entries: ContentEntry[], w
   }
   const entry = weaponEntry(entries, weapon.name, weapon.id)
   const unarmed = weaponCategory(entry) === 'Unarmed'
+  if (unarmed && c.systems.includes('sf2e') && entry?.data.augmentation && !entry.data.mutagen) {
+    const wraps = effectiveHandwraps(c, entries)
+    const runes = wraps && wraps.kind !== 'hardlight' ? wraps.runes.map(runeName) : []
+    const converted = [['Grappling', 'homebrew:grappling-module'], ['Shoving', 'homebrew:shoving-module']]
+      .filter(([rune]) => runes.includes(rune))
+      .flatMap(([, id]) => entries.filter(candidate => candidate.id === id && !candidate.deleted))
+    const saved = (weapon.upgrades ?? []).flatMap(id => entries.filter(candidate => candidate.id === id && !candidate.deleted
+      && candidate.kind === 'item' && candidate.data.item_subcategory === 'Weapon Upgrades'))
+    const laser = String(entry.data.augmentation).toLowerCase() === 'laser eye' ? automaticUpgradeEntries(c, entries, ['Flaming Module']) : []
+    return mergeWeaponUpgrades(saved, [...laser, ...converted])
+  }
   if (unarmed) return animalStrengthSource(c, entries, weapon) ? [] : installedHardlightUpgrades(c, entries)
   const inherited = isHardlightUpgradeInheritanceWeapon(entry)
     ? installedHardlightUpgrades(c, entries).filter(upgrade =>
@@ -11289,6 +11300,8 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
       entry = improved
     }
   }
+  if (c.systems.includes('sf2e') && entry?.data.augmentation && !entry.data.mutagen)
+    weapon = { ...weapon, striking: Math.max(weapon.striking, (augmentationUpgradeSlots(c, entry) ?? 1) - 1) }
   const builtIn = namedWeaponEnhancements(withNamedWeaponState(entry, weapon, c.level))
   if (builtIn?.material) weapon = { ...weapon, material: builtIn.material }
   if (usesWeaponUpgrades(entry) && weaponCategory(entry) !== 'Unarmed') return { ...weapon, potency: Number(entry?.data.weapon_tracking ?? 0), striking: 0, runes: [] }

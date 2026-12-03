@@ -23,6 +23,7 @@ function families(entries: ContentEntry[]) {
   for (const entry of entries) {
     if (entry.kind !== 'item' || entry.deleted || entry.source !== 'official'
       && !(entry.id === 'homebrew:superior-datajack' && entry.name === 'Datajack (Superior)')
+      && !entry.id.startsWith('homebrew:cybernetic-')
       || !GRADED_CATEGORIES.has(String(entry.data.item_category ?? '').toLowerCase()) && !levelGraded(entry)
       || entry.traits.some(trait => trait.toLowerCase() === 'consumable')
         && !levelGraded(entry) && !entry.traits.some(trait => ALWAYS_GRADED_TRAITS.includes(trait.toLowerCase()))) continue

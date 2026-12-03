@@ -17,7 +17,7 @@ import { fetchAonHits } from './aonQuery'
 import { mapAonHit, mapAonHits } from './aon'
 import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 import type { Character, ContentEntry, HardlightGrade, OwnedWeapon } from './types'
-import { parryBonus, usesWeaponUpgrades, augmentationUpgradeSlots, ringCapacity, ringCount, twinnedDefenseActive, whirlwindStanceActive } from './builder'
+import { installedWeaponUpgrades, parryBonus, usesWeaponUpgrades, augmentationUpgradeSlots, ringCapacity, ringCount, twinnedDefenseActive, whirlwindStanceActive } from './builder'
 import { canBeGiantWeapon, giantWeaponClumsy, historianEyeSlash, investedItemCount, isGiantWeapon, tattooInvestmentDetails, tradecraftTattooBonus } from './builder'
 import { CYBERNETIC_GRADES, GRAPPLING_MODULE, PARRYING_RUNE, SHOVING_MODULE } from './supplemental'
 import { groupHomebrew } from './HomebrewList'
@@ -456,6 +456,20 @@ it('gives Hook Claws a climb Speed by grade and Laser eye higher grades', () => 
   expect(CYBERNETIC_GRADES.map(entry => entry.name)).toEqual(expect.arrayContaining(['Laser eye (Tactical)', 'Laser eye (Superior)']))
   expect(augmentationUpgradeSlots({ ...base, systems: ['sf2e'], augmentations: [{ id: 'a', entryId: 'a', name: 'Laser eye (Superior)', slot: 'standard' }] },
     weaponEntry([], '', 'sf2e:augmentation:laser-eye'))).toBe(4)
+})
+
+it('scales augmentation damage by grade and grants Flaming Module and handwrap-rune modules', () => {
+  const mod = (id: string, name: string, level: number) => ({ id, systems: ['sf2e'], kind: 'item', source: 'official', name, level, traits: ['Tech'],
+    description: '', data: { item_subcategory: 'Weapon Upgrades' }, effects: [], updatedAt: 1 }) as unknown as ContentEntry
+  const mods = [mod('homebrew:shoving-module', 'Shoving Module', 8), mod('flame', 'Flaming Module (Commercial)', 8)]
+  const aug = (name: string) => ({ id: 'a', entryId: 'a', name, slot: 'standard' })
+  const c: Character = { ...base, systems: ['sf2e'], level: 10, augmentations: [aug('Bone Blade (Advanced)'), aug('Laser eye (Tactical)')],
+    handwraps: { potency: 1, striking: 0, runes: ['Shoving'] } as Character['handwraps'] }
+  const blade = ownedWeapons(c, mods).find(weapon => weapon.id === 'sf2e:augmentation:bone-blade')!
+  expect(effectiveWeapon(c, mods, blade).striking).toBe(2)
+  expect(installedWeaponUpgrades(c, mods, blade).map(item => item.name)).toEqual(['Shoving Module'])
+  const eye = ownedWeapons(c, mods).find(weapon => weapon.id === 'sf2e:augmentation:laser-eye')!
+  expect(installedWeaponUpgrades(c, mods, eye).map(item => item.name)).toContain('Flaming Module (Commercial)')
 })
 
 it('gives two Bone Blades the Twin trait as separate attacks', () => {

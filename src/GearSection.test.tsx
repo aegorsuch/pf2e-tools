@@ -1087,7 +1087,8 @@ it('lists non-removable granted augmentations without using implant slots', () =
   expect(markup).not.toContain('Remove</button>')
   const removed = renderToStaticMarkup(<Augmentations c={{ ...c, testSubjectAdaptation: undefined, feats: [] }} entries={[]} save={() => {}} />)
   expect(removed).not.toContain('Datajack')
-  expect(removed).toContain('(House rule)')
+  expect(removed).toContain('Autorecognition Lens')
+  expect(removed).not.toContain('(House rule)')
   const previous = getSettings().autorecognitionLens
   try {
     updateSettings({ autorecognitionLens: false })
