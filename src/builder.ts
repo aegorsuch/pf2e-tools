@@ -2471,6 +2471,8 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
         || getSettings().repeatableAncestralCantrip && e.name === 'Ancestral Cantrip'
           && !fixedAncestralCantrip(c, entries, e.id)
           && c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key).length === 1
+        || e.name === 'Improved Invigorating Elixir' && c.systems.includes('pf2e')
+          && c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key).length === 1
         || getSettings().repeatableTouchOfTheSea && e.name === 'Touch of the Sea'
           && c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key).length === 1
         || ['Iruxi Armaments', 'Brutal Anatomy', 'Predatory', 'Ancestral Resistance', "Witch's Armaments", 'Energized Spark'].includes(e.name) && !!featChoiceOptions(e.name, c, entries, slot.key)?.length
@@ -3256,6 +3258,7 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
   if (name === 'Canny Acumen') return [...CANNY_STATS]
   if (name === 'Beast Trainer') return ['Pet', 'Train Animal']
   if (name === 'Touch of the Sea') return ['Gale Blast', 'Spout']
+  if (name === 'Improved Invigorating Elixir' && c.systems.includes('pf2e')) return ['Physical Invigoration', 'Mental Invigoration']
   if (name === 'Free Heart') return [...new Set(entries.filter(entry => entry.kind === 'background' && !entry.deleted
     && entry.systems.some(system => c.systems.includes(system)) && entry.name !== c.background
     && !featRarity(entry)).map(entry => entry.name))].sort((a, b) => a.localeCompare(b))

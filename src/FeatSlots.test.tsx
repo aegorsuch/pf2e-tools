@@ -2031,6 +2031,20 @@ it('provides a daily Assurance choice in Skill Feats at the level Carry Their Me
   expect(loreMarkup).not.toContain('<option>Untrained Lore</option>')
 })
 
+it('offers Improved Invigorating Elixir variants and a second take for the other type', () => {
+  const source: ContentEntry = { id: 'iie', name: 'Improved Invigorating Elixir', kind: 'feat', source: 'official',
+    systems: ['pf2e'], level: 8, traits: ['Alchemist'], description: '', data: {}, effects: [], updatedAt: 0 }
+  let c: Character = { ...emptyRanger(), className: 'Alchemist', level: 16 }
+  const tree = () => FeatSlots({ c, entries: [source], save: patch => { c = { ...c, ...patch } }, categories: ['class'] })
+  const first = renderToStaticMarkup(tree()).split('aria-label="L08 Class feat"')[1].split('</select>')[0]
+  expect(first).toContain('Improved Invigorating Elixir (Physical Invigoration)')
+  expect(first).toContain('Improved Invigorating Elixir (Mental Invigoration)')
+  findSelect(tree(), 'L08 Class feat')!({ target: { value: JSON.stringify([source.name, 'Mental Invigoration']) } })
+  const later = renderToStaticMarkup(tree()).split('aria-label="L10 Class feat"')[1].split('</select>')[0]
+  expect(later).toContain('Improved Invigorating Elixir (Physical Invigoration)')
+  expect(later).not.toContain('Improved Invigorating Elixir (Mental Invigoration)')
+})
+
 it('lets Touch of the Sea be taken twice for the other cantrip', () => {
   const source: ContentEntry = { id: 'sea', name: 'Touch of the Sea', kind: 'feat', source: 'official',
     systems: ['pf2e'], level: 1, traits: ['Elf'], description: '', data: {}, effects: [], updatedAt: 0 }

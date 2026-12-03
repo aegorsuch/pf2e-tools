@@ -581,7 +581,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
     const currentChoice = c.feats.find(feat => feat.slot === slot.key && feat.name === entry.name)?.choice
     const choices = allChoices?.filter(choice => (!QI_SPELL_FEATS[entry.name] || choice === currentChoice
       || !c.feats.some(feat => feat.name === entry.name && feat.slot !== slot.key && feat.choice?.toLowerCase() === choice.toLowerCase()))
-      && (!['Ancestral Cantrip', 'Touch of the Sea'].includes(entry.name) || choice === currentChoice
+      && (!['Ancestral Cantrip', 'Touch of the Sea', 'Improved Invigorating Elixir'].includes(entry.name) || choice === currentChoice
         || !c.feats.some(feat => feat.name === entry.name && feat.slot !== slot.key && feat.choice?.toLowerCase() === choice.toLowerCase()))
       && (!getSettings().uniqueInnateSpellChoices || !isInnateSpellChoice(entry) && !QI_SPELL_FEATS[entry.name]
       || choice === currentChoice || !(knownSpells ??= knownSpellNames(c, entries)).has(choice.replace(/^(?:occult|primal)\|/i, '').toLowerCase()))

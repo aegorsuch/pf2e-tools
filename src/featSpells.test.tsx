@@ -3438,3 +3438,11 @@ it('adds a blank innate slot for unselected Otherworldly Acumen', () => {
   const c = { ...base, feats: [taken(acumen.name)] }
   expect(renderToStaticMarkup(<SpellsSection c={c} entries={[acumen]} save={() => {}} />)).toContain('Otherworldly Acumen spell')
 })
+
+it('shows one innate slot per elf cantrip feat', () => {
+  const names = ['Otherworldly Magic', 'Otherworldly Acumen', 'Ancestral Cantrip', 'Light']
+  const entries = mapAonHits(JSON.parse(pf2eSnapshot).filter((hit: { _source?: { name?: string } }) => names.includes(String(hit._source?.name))), 'pf2e')
+  const c: Character = { ...base, systems: ['pf2e'], ancestry: 'Elf', level: 9, feats: [taken('Otherworldly Magic'), taken('Otherworldly Acumen', 9)] }
+  const m = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
+  expect(m.match(/class="spellbook-row"/g)).toHaveLength(2)
+})
