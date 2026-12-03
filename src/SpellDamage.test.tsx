@@ -434,7 +434,7 @@ it.each([[1, 2, 1], [5, 10, 5], [10, 20, 10]])(
   'rolls initial and persistent Phantom Pain damage at rank %i', (rank, initial, persistent) => {
     const damage = spellDamage('Phantom Pain', rank)[0]
     expect(damage).toEqual({ label: 'Damage', dice: initial, sides: 4, type: 'mental',
-      additional: { label: 'Persistent damage', dice: persistent, sides: 4, type: 'persistent mental' } })
+      additional: { dice: persistent, sides: 4, type: 'persistent mental' } })
     expect(spellDamage('Phantom Pain', 0)).toEqual([])
     const entry: ContentEntry = { id: 'phantom-pain', name: 'Phantom Pain', systems: ['pf2e', 'sf2e'], kind: 'spell',
       source: 'official', level: 1, traits: [], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 1 }
