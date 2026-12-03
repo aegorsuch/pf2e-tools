@@ -7053,7 +7053,9 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
   const ranks = baseRanks(c, entries, beforeLevel, autoSkills, additionalLores)
   const rankUp = getSettings().autoClassSkills
   const loreUp = getSettings().autoLores
-  const lores = loreUp ? [...backgroundSkills(byName(entries, 'background', c.background), c).filter((n) => /lore$/i.test(n)), ...c.lores.map((l) => l.name), ...featLores(c, entries), ...autoSkills.filter(name => / lore$/i.test(name))] : []
+  const lores = loreUp ? [...backgroundSkills(byName(entries, 'background', c.background), c).filter((n) => /lore$/i.test(n)),
+    ...c.lores.map((l) => l.name), ...(effectiveCharacter.level === c.level ? additionalLores : featLores(c, entries)),
+    ...autoSkills.filter(name => / lore$/i.test(name))] : []
   if (loreUp) lores.push(...trainedFeatLores({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries).map(grant => grant.name),
     ...deityGrantedLores(c))
   if (loreUp) lores.push(...activeFeatsNamed({ ...c, level: Math.min(c.level, beforeLevel - 1) }, "Officer's Medical Training")
