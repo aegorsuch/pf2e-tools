@@ -629,9 +629,30 @@ function dropHellknightTrainingPrerequisite(entry: ContentEntry): ContentEntry {
   return { ...entry, data: prerequisite ? { ...data, prerequisite } : data, description }
 }
 
+export async function loadSnapshotHits(system: GameSystem) {
+  const res = await fetch(`${import.meta.env.BASE_URL}data/aon-${system}.json?v=${encodeURIComponent(AON_IMPORT_VERSION)}`)
+  if (!res.ok) return null
+  const hits = (await res.json()) as unknown
+  return Array.isArray(hits) && hits.length ? hits as Hit[] : null
+}
+
+// Parsing and mapping tens of MB of snapshot is done off the main thread when workers are available.
+function mapInWorker(system: GameSystem) {
+  if (typeof Worker === 'undefined') return Promise.resolve<ContentEntry[] | null>(null)
+  return new Promise<ContentEntry[] | null>(resolve => {
+    try {
+      const worker = new Worker(new URL('./aonWorker.ts', import.meta.url), { type: 'module' })
+      const done = (entries: ContentEntry[] | null) => { worker.terminate(); resolve(entries) }
+      worker.onmessage = event => done(Array.isArray(event.data?.entries) ? event.data.entries : null)
+      worker.onerror = () => done(null)
+      worker.postMessage({ system })
+    } catch { resolve(null) }
+  })
+}
+
 // Store every AoN entry as official content (replaces prior AoN copies).
 export async function importFromAon(system: GameSystem, onProgress?: (n: number) => void) {
-  const entries = mapAonHits(await loadHits(system, onProgress), system)
+  const entries = await mapInWorker(system) ?? mapAonHits(await loadHits(system, onProgress), system)
   // Tombstone previously imported entries that are no longer in the (remaster-only) results
   const fresh = new Set(entries.map((e) => e.id))
   const stale = await db.content.where('id').startsWith(`aon:${system}:`).filter((e) => !e.deleted && !fresh.has(e.id)).toArray()
