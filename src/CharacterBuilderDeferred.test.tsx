@@ -1,3 +1,4 @@
+import { addBombEquipment } from './gradedItems'
 // @vitest-environment jsdom
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -1005,25 +1006,17 @@ it('adds and scales bombs from the offense picker without duplicating inventory'
   const button = (label: string) => [...container.querySelectorAll('button')].find(item => item.textContent === label)!
   try {
     await render()
-    const add = async (name: string) => {
-      await act(async () => button('Add Weapon').click())
-      const input = container.querySelector<HTMLInputElement>('input[aria-label="Search weapons"]')!
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
-      await act(async () => { setter.call(input, name); input.dispatchEvent(new Event('input', { bubbles: true })) })
-      const rows = [...container.querySelectorAll('.gear-results > li')].filter(row => row.textContent?.includes(name))
-      expect(rows).toHaveLength(1)
-      await act(async () => [...rows[0].querySelectorAll('button')].find(button => button.textContent === 'Add')!.click())
-    }
     expect(container.textContent).not.toContain('Add Bomb')
-    await add("Alchemist's Fire")
+    const addBomb = async (name: string) => { c = { ...c, equipment: addBombEquipment(c, catalog, catalog.find(entry => entry.name === name)!) } }
+    await addBomb("Alchemist's Fire")
     await render()
     expect(c.equipment).toHaveLength(1)
     expect(container.textContent).toContain('Damage 3d8+3 Fire (Target)')
-    await add("Alchemist's Fire")
+    await addBomb("Alchemist's Fire")
     await render()
     expect(c.equipment).toHaveLength(1)
     expect(c.equipment[0].qty).toBe(2)
-    await add('Ghost Charge')
+    await addBomb('Ghost Charge')
     await render()
     expect(c.equipment).toHaveLength(2)
     expect(container.textContent).toContain('Damage 3d8+3 Vitality (Target)')

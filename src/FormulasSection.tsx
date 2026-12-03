@@ -5,6 +5,7 @@ import { ActionIcon } from './ActionIcon'
 import { EntryDescription } from './EntryDescription'
 import { SearchableSelect } from './SearchableSelect'
 import { contentAccessGranted, featRarity } from './featAccess'
+import { setBombEquipmentQty } from './gradedItems'
 import { collapseFormulaGrades, formulaGrants, formulaKey as key, gadgetBaseName, isAlchemicalFormula, isAlchemistFieldFormula, isCauldronConsumable, isGadget, isGrenade, isInvestigatorAlchemyFormula, knownFormulas, munitionsFormulaOptions, STANDARD_SNARE_FORMULAS, updateFormulaChoice } from './formulas'
 import type { Character, ContentEntry } from './types'
 
@@ -193,7 +194,10 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   const poolOf = (category: string, entry?: ContentEntry) => pools.find(pool => pool.matches(category, entry))
   const poolUsed = (pool: typeof pools[number]) => [...knownGroups].reduce((sum, [category, group]) => sum
     + group.reduce((inner, { formula, entry }) => inner + (poolOf(category, entry) === pool ? batches[key(formula.name)] ?? 0 : 0), 0), 0)
-  const setBatches = (name: string, value: number) => save({ dailyCrafting: { ...batches, [key(name)]: Math.max(0, value) } })
+  const setBatches = (name: string, value: number, bomb?: ContentEntry) => {
+    const next = Math.max(0, value)
+    save({ dailyCrafting: { ...batches, [key(name)]: next }, ...(bomb ? { equipment: setBombEquipmentQty(c, entries, bomb, next * 2) } : {}) })
+  }
   const chips = (category: string) => <div className="gear-traits">{[...(knownGroups.get(category) ?? [])]    .sort((a, b) => a.formula.name.localeCompare(b.formula.name))
     .map(({ formula, entry }) => <span key={key(formula.name)} className="boost-trait">
       <EntryDescription className="gear-trait" name={formula.name} entry={entry} />
@@ -202,9 +206,9 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
         if (!pool) return null
         const count = batches[key(formula.name)] ?? 0
         return <span className="formula-batches">
-          <button type="button" aria-label={`Decrease ${formula.name} batches`} disabled={!count} onClick={() => setBatches(formula.name, count - 1)}>-</button>
+          <button type="button" aria-label={`Decrease ${formula.name} batches`} disabled={!count} onClick={() => setBatches(formula.name, count - 1, category === 'Bombs' ? entry : undefined)}>-</button>
           <span aria-label={`Daily ${formula.name} batches`}>{count}</span>
-          <button type="button" aria-label={`Increase ${formula.name} batches`} disabled={poolUsed(pool) >= pool.limit} onClick={() => setBatches(formula.name, count + 1)}>+</button>
+          <button type="button" aria-label={`Increase ${formula.name} batches`} disabled={poolUsed(pool) >= pool.limit} onClick={() => setBatches(formula.name, count + 1, category === 'Bombs' ? entry : undefined)}>+</button>
         </span>
       })()}
       {(formula.source === 'Other' || choiceClears.has(key(formula.name))) && <button type="button"

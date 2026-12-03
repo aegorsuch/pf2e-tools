@@ -54,6 +54,13 @@ export function addBombEquipment(c: Character, entries: ContentEntry[], bomb: Co
     : [...c.equipment, { name: bomb.name, qty: 1 }]
 }
 
+export function setBombEquipmentQty(c: Character, entries: ContentEntry[], bomb: ContentEntry, qty: number) {
+  const have = c.equipment.find(item => entries.some(entry => entry.kind === 'item' && entry.name === item.name
+    && isBomb(entry) && gradedItemBase(entry) === gradedItemBase(bomb)))
+  if (!have) return qty > 0 ? [...c.equipment, { name: bomb.name, qty }] : c.equipment
+  return qty > 0 ? c.equipment.map(item => item === have ? { ...item, qty } : item) : c.equipment.filter(item => item !== have)
+}
+
 // Lowest grade stands for the whole family in pickers.
 export function isLowestGrade(entries: ContentEntry[], entry: ContentEntry) {
   const family = families(entries).byId.get(entry.id)

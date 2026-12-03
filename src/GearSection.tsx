@@ -654,11 +654,7 @@ export function Search({ c, entries, save, kind, label, onPick }: SectionProps &
     matchesGearSystem(entry, 'both', c.systems)
     && (kind !== 'weapon' || entry.kind !== 'weapon' || !['Bayonet', 'Reinforced Stock'].includes(entry.name)
       && !isLockedWeapon(c, entry.name, entries))), [c, entries, kind, open])
-  const pool = useMemo(() => open ? [...gearPickerEntries(pickerEntries, kind),
-    ...(kind === 'weapon' && c.systems.includes('pf2e') ? pickerEntries.filter(entry => entry.kind === 'item'
-      && !entry.deleted && entry.systems.includes('pf2e') && entry.traits.some(trait => /^bomb$/i.test(trait))
-    && isLowestGrade(pickerEntries, entry)).map(entry => ({ ...entry,
-      data: { ...entry.data, weapon_category: 'Martial', weapon_group: 'Bomb', weapon_type: 'Ranged', hands: 1 } })) : [])]
+  const pool = useMemo(() => open ? [...gearPickerEntries(pickerEntries, kind)]
     .filter(entry => kind !== 'weapon' || !isLockedWeapon(c, entry.name, entries, entry.id)).map(entry => {
     const displayName = equipmentDisplayName(entry.kind === 'item' ? gradedItemBase(entry) : specificMagicItemName(entry))
     return {
