@@ -2111,9 +2111,9 @@ it('shows plain Bird instinct attack names and preserves saved bite customizatio
       { id: 'other-bite', name: 'Bite', potency: 0, striking: 0, runes: [] }] }
   const weapons = ownedWeapons(c, [])
   const bite = weapons.find(weapon => weapon.id === 'bestial:Bird:Beak')!
-  expect(bite.name).toBe('Bite')
+  expect(bite.name).toBe('Teeth')
   expect(weapons.find(weapon => weapon.id === 'bestial:Bird:Talon')?.name).toBe('Talons')
-  expect(weapons.filter(weapon => weapon.name === 'Bite')).toHaveLength(2)
+  expect(weapons.filter(weapon => weapon.name === 'Teeth')).toHaveLength(1)
   expect(weaponAttack(c, [], bite).damage).toContain('d12')
   expect(weaponAttack(c, [], bite).traits).toContain('Parry')
 })

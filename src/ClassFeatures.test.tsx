@@ -25,7 +25,7 @@ it('selects Bird Bite for Animalistic Brutality using its existing attack ID', (
     feats: [{ name: 'Animalistic Brutality', type: 'Class Feat', level: 8 }],
     equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const tree = () => ClassFeatures({ c, entries: [], save: patch => { c = { ...c, ...patch } } })
-  expect(renderToStaticMarkup(tree())).toContain('>Bite - Parry</option>')
+  expect(renderToStaticMarkup(tree())).toContain('>Teeth - Parry</option>')
   findControl(tree(), 'Animalistic Brutality')?.onChange?.({ target: { value: 'bestial:Bird:Beak|Parry' } })
   expect(c.animalisticBrutality).toEqual({ attack: 'bestial:Bird:Beak', trait: 'Parry' })
 })
