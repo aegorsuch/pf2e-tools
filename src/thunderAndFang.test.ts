@@ -69,6 +69,20 @@ it('raises a klar and grants its blade Agile only while wielding an earthbreaker
   expect(weaponAttack(graceful, entries, blade).multipleAttackPenalties).toEqual([0, -3, -6])
 })
 
+it.each(['Sanguine Klar', 'Sanguine Klar (Greater)'])('allows Thunder and Fang with %s and Faultline Hammer', name => {
+  const c: Character = { ...character, activeStance: 'Thunder and Fang',
+    feats: [{ name: feat.name, sourceId: feat.id, type: 'Ancestry Feat', level: 9 }],
+    shield: { ...shield, name, hardness: 8, hp: 64 },
+    weapons: [{ ...hammer, name: 'Faultline Hammer' }] }
+  const blade = ownedWeapons(c, entries).find(weapon => weapon.name === 'Klar Blade')!
+  expect(canUseThunderAndFang(c)).toBe(true)
+  expect(shieldRaised(c)).toBe(true)
+  expect(weaponAttack(c, entries, blade).traits).toContain('Agile')
+  expect(canUseThunderAndFang({ ...c, weapons: [{ ...c.weapons![0], handsHeld: 2 }] })).toBe(false)
+  expect(canUseThunderAndFang({ ...c, weapons: [{ ...c.weapons![0], stowed: true }] })).toBe(false)
+  expect(canUseThunderAndFang({ ...c, shield: { ...c.shield!, damage: 1000 } })).toBe(false)
+})
+
 it('scales earthbreaker runes within capacity and becomes orichalcum at level 18', ({ onTestFinished }) => {
   const previous = getSettings()
   onTestFinished(() => updateSettings(previous))

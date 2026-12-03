@@ -104,12 +104,45 @@ it('provides Sanguine Klar grades, integrated Wounding, and scaling reinforcing 
     expect(effectiveWeapon(owner, catalog, blade)).toMatchObject({ potency, striking: potency, runes: ['Wounding'] })
     const markup = renderToStaticMarkup(<ArmorList c={{ ...owner, level: 19 }} entries={catalog} save={() => {}} part="shield" />)
     expect(markup).toContain('Reinforcing Rune (Supreme)')
-    expect(markup).toContain('Add shield rune')
+    expect(markup).not.toContain('Add shield rune')
+    expect(markup).not.toContain('Shield material')
     expect(markup).toContain('Sanguine Klar bleed damage')
     expect(shieldStats(ownedShield, { ...owner, level: 19 }, catalog)).toEqual({ hardness: hardness + 7, hp: Math.min(hp + 108, 160) })
     updateSettings({ sanguineKlarReinforcing: false })
     expect(shieldStats(ownedShield, { ...owner, level: 19 }, catalog)).toEqual({ hardness, hp })
     updateSettings({ sanguineKlarReinforcing: true })
+  }
+})
+
+it('shows Sanguine Klar in offense and replaces Wounding for Bloodragers without custom rune or material pickers', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const catalog = mapAonHits(hits.filter(hit => ['equipment-1859', 'equipment-1859-1616', 'equipment-1859-1617', 'shield-12']
+    .includes(String(hit._id))), 'pf2e')
+  const material = { name: 'Adamantine Shield (High-Grade)', hardness: 20, hp: 100 }
+  for (const name of ['Sanguine Klar', 'Sanguine Klar (Greater)']) {
+    const shield: OwnedShield = { id: 'klar', name, hardness: name.endsWith('(Greater)') ? 13 : 8,
+      hp: name.endsWith('(Greater)') ? 100 : 64, damage: 0, raised: false, equipped: true, material,
+      attachedWeapon: { id: 'blade', name: 'Klar Blade', potency: 0, striking: 0, runes: ['Wounding'] } }
+    const c: Character = { ...character, className: 'Barbarian', subclass: 'Bloodrager', shield }
+    const blade = ownedWeapons(c, catalog).find(weapon => weapon.name === 'Klar Blade')!
+    expect(effectiveWeapon(c, catalog, blade)).toMatchObject({ runes: ['Shoving', 'Bloodthirsty'], material: undefined })
+    expect(blade.runes).toEqual(['Wounding'])
+    expect(shieldMaterialOptions(catalog, shield, c.systems)).toEqual([])
+    expect(shieldStats(shield, c, catalog)).toEqual(shieldStats({ ...shield, material: undefined }, c, catalog))
+    for (const displayOnly of [false, true]) {
+      const markup = renderToStaticMarkup(<WeaponList c={c} entries={catalog} save={() => {}} displayOnly={displayOnly} />)
+      expect(markup).toContain('>Sanguine Klar</button>')
+      expect(markup).not.toContain('>Klar Blade</button>')
+      const klarMarkup = markup.slice(markup.indexOf('>Sanguine Klar</button>'))
+      expect(klarMarkup).toContain('>Shoving</button>')
+      expect(klarMarkup).toContain('>Bloodthirsty</button>')
+      expect(klarMarkup).not.toContain('>Wounding</button>')
+      expect(klarMarkup).not.toContain('aria-label="Add property rune"')
+      expect(klarMarkup).not.toContain('aria-label="Weapon material"')
+    }
+    const markup = renderToStaticMarkup(<ArmorList c={c} entries={catalog} save={() => {}} part="shield" />)
+    expect(markup).not.toContain('Shield material')
+    expect(markup).not.toContain('Add shield rune')
   }
 })
 

@@ -1019,8 +1019,8 @@ function handwrapBlessedOptions(c: Character, entries: ContentEntry[], runes: st
     && !runes.some(existing => runeBaseName(existing) === runeBaseName(rune)))
 }
 
-function ShieldRune({ rune, granted, grantedSource = 'Blessed Shield', locked, entries, onChange }: {
-  rune: OwnedShield['reinforcingRune']; granted?: OwnedShield['reinforcingRune']; grantedSource?: string; locked?: boolean; entries: ContentEntry[]; onChange: (rune: OwnedShield['reinforcingRune']) => void
+function ShieldRune({ rune, granted, grantedSource = 'Blessed Shield', locked, allowAdd = true, entries, onChange }: {
+  rune: OwnedShield['reinforcingRune']; granted?: OwnedShield['reinforcingRune']; grantedSource?: string; locked?: boolean; allowAdd?: boolean; entries: ContentEntry[]; onChange: (rune: OwnedShield['reinforcingRune']) => void
 }) {
   const automatic = granted && (!rune || SHIELD_RUNES[granted].level > SHIELD_RUNES[rune].level)
     ? <div className="gear-runes"><span>{grantedSource}</span>
@@ -1034,6 +1034,7 @@ function ShieldRune({ rune, granted, grantedSource = 'Blessed Shield', locked, e
         source="Protected by Blessed Shield" onRemove={locked ? undefined : () => onChange(undefined)} />
     </div></>
   }
+  if (!allowAdd) return automatic
   return <>{automatic}<label>{granted ? 'Installed shield rune' : 'Shield rune'}{' '}<SearchableSelect aria-label="Add shield rune" value=""
     optionLevel={value => Object.entries(SHIELD_RUNES).find(([name]) => name === value)?.[1].level} onChange={event => {
     const choice = (['Minor', 'Lesser', 'Moderate', 'Greater', 'Major', 'Supreme'] as const).find(name => name === event.target.value)
@@ -1671,7 +1672,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const scaleRunes = scaleOfIgroonWeaponRunes(c, shieldSource, w).map(rune =>
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
         const spikesRunes = shieldSpikesWoundingRunes(c, w, shieldSource)
-        const sanguineRunes = sanguineKlarWeaponRunes(shieldSource, w)
+        const sanguineRunes = sanguineKlarWeaponRunes(c, shieldSource, w)
+        const sanguineBlade = isSanguineKlar(shieldSource?.name) && w.name === 'Klar Blade'
         const clanRunes = clanPistolRunes(c, w).map(rune =>
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
         const dogslicerRunes = explosiveDogslicerRunes(c, w).map(rune =>
@@ -1693,7 +1695,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const attachmentSource = shieldSource ?? sourceWeapon
         const haft = w.name === HAFT_STRIKER_WEAPON.name ? haftStrikerSource(c, entries) : undefined
         const haftName = haft ? specificMagicItemName(weaponEntry(entries, haft.name, haft.id), combinationName(entries, haft.name), true) : ''
-        const displayName = `${equipmentDisplayName(adoptedAncestryText(c, grantedName))}${haft ? ` (from ${equipmentDisplayName(adoptedAncestryText(c, haftName))})` : ''}`
+        const displayName = `${sanguineBlade ? 'Sanguine Klar' : equipmentDisplayName(adoptedAncestryText(c, grantedName))}${haft ? ` (from ${equipmentDisplayName(adoptedAncestryText(c, haftName))})` : ''}`
         displayNames.set(w.id, displayName)
         const forms = combinationForms(entries, w.name)
         const activeCombinationForm = forms.length
@@ -1955,12 +1957,12 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             ? handwrapRuneOptions(c, entries).filter(rune => !blessed || runeBaseName(rune.name) !== runeBaseName(blessed))
             : unarmed || linkedSource ? [] : eligibleWeaponRunes(entries, { ...w, runes: [...shared.runes, ...enhanced.runes] }).filter((rune) => (!freeShifting || rune.name !== 'Shifting')
             && !gauntletRunes.some(grant => runeBaseName(grant) === runeBaseName(rune.name)))}
-          limit={displayOnly && inherited && handwraps?.kind !== 'hardlight' && handwraps ? maxPropertyRunes(handwraps.potency, handwraps.material)
+          limit={sanguineBlade ? 0 : displayOnly && inherited && handwraps?.kind !== 'hardlight' && handwraps ? maxPropertyRunes(handwraps.potency, handwraps.material)
             : Math.max(0, (limitedClawedGauntlet || namedSource === 'Serithtial' ? Math.min(4, propertyRuneLimit(enhanced.potency, enhanced.material))
             : propertyRuneLimit(enhanced.potency, enhanced.material))
             - (builtIn?.runes.length ?? 0) - grantedWeaponRunes.length - (limitedClawedGauntlet ? gauntletRunes.length : 0))}
           freeRunes={displayOnly ? activeFreeRunes : freeRunes}
-          armament={!blessed && !strengthSource && isBlessedArmament(c, entries, w) && displayOnly && inherited && handwraps?.kind !== 'hardlight' && handwraps ? {
+          armament={sanguineBlade ? undefined : !blessed && !strengthSource && isBlessedArmament(c, entries, w) && displayOnly && inherited && handwraps?.kind !== 'hardlight' && handwraps ? {
             options: handwrapBlessedOptions(c, entries, handwraps.runes),
             onSelect: rune => save({ blessedArmament: { weaponId: HANDWRAPS.id, rune } }) }
             : !blessed && !unarmed && !strengthSource && isBlessedArmament(c, entries, w) ? {
@@ -2982,7 +2984,7 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
           </label>}
           {shieldAllowsAttachments(shield) && !isKlarShield(shield.name) && <ShieldAttachment c={c} entries={entries} save={save} shield={shield} />}
           {shieldUpgrades && <div className="row">
-            {shield.material ? <div className="gear-runes"><span>Material</span>
+            {!isSanguineKlar(shield.name) && (shield.material ? <div className="gear-runes"><span>Material</span>
               <GearTag name={shield.material.name} kind="material"
                 entry={entries.find(entry => entry.kind === 'item' && entry.name === shield.material?.name)}
                 onRemove={() => save({ shield: { ...shield, material: undefined } })} />
@@ -2993,17 +2995,18 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
             }}>
               <option value="">Add material...</option>
               {materialOptions.map(entry => <option value={entry.id} key={entry.id}>{entry.name} (Level {entry.level})</option>)}
-            </SearchableSelect>}
+            </SearchableSelect>)}
             <ShieldRune rune={shield.reinforcingRune} entries={entries}
               granted={grantedShieldRune}
               grantedSource={grantedShieldRune && grantedShieldRune === sanguineRune ? 'Sanguine Klar' : 'Blessed Shield'}
               locked={championBlessings(c).includes('Blessed Shield')}
+              allowAdd={!isSanguineKlar(shield.name)}
               onChange={reinforcingRune => save({ shield: { ...shield, reinforcingRune } })} />
           </div>}
-          {shieldUpgrades && !shield.material && !materialOptions.length && <small>No matching materials available. Sync Archives of Nethys content if needed.</small>}
-          {shieldUpgrades && shield.material && (shield.material.hardness === undefined || shield.material.hp === undefined)
+          {shieldUpgrades && !isSanguineKlar(shield.name) && !shield.material && !materialOptions.length && <small>No matching materials available. Sync Archives of Nethys content if needed.</small>}
+          {shieldUpgrades && !isSanguineKlar(shield.name) && shield.material && (shield.material.hardness === undefined || shield.material.hp === undefined)
             && <small>Material durability unavailable; base shield durability is used.</small>}
-          {shieldUpgrades && shield.material && <SourceNote source="Shield material"
+          {shieldUpgrades && !isSanguineKlar(shield.name) && shield.material && <SourceNote source="Shield material"
             note="Material special effects are not applied automatically." />}
           <div className="row">
             <label>Damage <input type="number" min={0} value={shield.damage} onChange={(e) => save({ shield: { ...shield, damage: Math.max(0, +e.target.value || 0) } })} /></label>

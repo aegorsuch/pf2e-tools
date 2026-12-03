@@ -815,7 +815,7 @@ export function blessedShieldBenefit(c: Character, shield: ShieldStatsInput, ent
 
 export function shieldStats(shield: ShieldStatsInput, c?: Character, entries: ContentEntry[] = []) {
   const named = shield.name ? makeNamedShieldEntry(entries, shield.name) : undefined
-  const material = shieldAllowsUpgrades(shield) ? shield.material : undefined
+  const material = shieldAllowsUpgrades(shield) && !isSanguineKlar(shield.name) ? shield.material : undefined
   const klar = scaleOfIgroonName(shield.name) === SCALE_OF_IGROON_KLAR
   const hardness = klar ? 10 : Math.max(material?.hardness ?? shield.hardness, num(named?.data.hardness))
   const hp = klar ? 118 : Math.max(material?.hp ?? shield.hp, num(named?.data.hp))
@@ -831,7 +831,7 @@ export function shieldStats(shield: ShieldStatsInput, c?: Character, entries: Co
   }
 }
 export function shieldMaterialOptions(entries: ContentEntry[], shield: OwnedShield, systems: Character['systems']) {
-  if (!shieldAllowsUpgrades(shield)) return []
+  if (!shieldAllowsUpgrades(shield) || isSanguineKlar(shield.name)) return []
   const type = /tower shield/i.test(shield.name) ? 'Tower Shield' : /buckler/i.test(shield.name) ? 'Buckler' : 'Shield'
   return entries.filter(entry => entry.kind === 'item' && !entry.deleted && entry.systems.some(system => systems.includes(system))
     && entry.data.item_subcategory === 'Precious Material Shields'
@@ -922,9 +922,9 @@ export function canUseThunderAndFang(c: Character) {
     || !activeFeatsNamed(c, 'Thunder and Fang').length) return false
   const { hp } = shieldStats(shield, c)
   if (hp > 0 && shield.damage >= hp - Math.floor(hp / 2)) return false
-  return c.weapons ? c.weapons.some(weapon => /^earthbreaker$/i.test(weapon.name)
+  return c.weapons ? c.weapons.some(weapon => /^(?:earthbreaker|faultline hammer)$/i.test(weapon.name)
     && !weapon.attachedTo && !weapon.stowed && !weapon.cheekStored && weapon.handsHeld !== 2)
-    : c.equipment.some(item => /^earthbreaker$/i.test(item.name) && item.qty > (item.cheekQty ?? 0))
+    : c.equipment.some(item => /^(?:earthbreaker|faultline hammer)$/i.test(item.name) && item.qty > (item.cheekQty ?? 0))
 }
 export const thunderAndFangActive = (c: Character) =>
   c.activeStance === 'Thunder and Fang' && canUseThunderAndFang(c)
@@ -11020,8 +11020,9 @@ export function scaleOfIgroonWeaponRunes(c: Character, shield?: OwnedShield, wea
   return ['Shoving', 'Grievous', ...(c.level >= 10 ? [c.level >= 17 ? 'Impactful (Greater)' : 'Impactful'] : []),
     ...(scaleOfIgroonBoss(shield, weapon) ? ['Shockwave'] : [])]
 }
-export function sanguineKlarWeaponRunes(shield?: OwnedShield, weapon?: OwnedWeapon) {
-  return shield && isSanguineKlar(shield.name) && weapon?.name === KLAR_BLADE.name ? ['Wounding'] : []
+export function sanguineKlarWeaponRunes(c: Character, shield?: OwnedShield, weapon?: OwnedWeapon) {
+  return shield && isSanguineKlar(shield.name) && weapon?.name === KLAR_BLADE.name
+    ? isBloodrager(c) ? ['Shoving', 'Bloodthirsty'] : ['Wounding'] : []
 }
 
 export function clanPistolRunes(c: Character, weapon: OwnedWeapon) {
@@ -11180,12 +11181,13 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
     const material = scaleOfIgroonName(shield.name) === SCALE_OF_IGROON_KLAR ? 'Bone'
       : isScaleOfIgroonShield(shield.name) && weapon.name !== SHIELD_BASH.name ? 'Orichalcum' : generated
       ? /High-Grade/.test(shield.name) ? 'Duskwood (High-Grade)' : 'Duskwood (Standard-Grade)'
-      : shieldAllowsUpgrades(shield) ? shield.material?.name : undefined
+      : shieldAllowsUpgrades(shield) && !isSanguineKlar(shield.name) ? shield.material?.name : undefined
     if (weapon.name === SHIELD_BASH.name) return { ...weapon, material, potency: 0, striking: 0, runes: [] }
     const automatic = automaticWeaponFundamentals(c.level)
     const granted = [...scaleOfIgroonWeaponRunes(c, shield, weapon), ...shieldSpikesWoundingRunes(c, weapon, shield),
-      ...sanguineKlarWeaponRunes(shield, weapon)]
-    const savedRunes = weapon.runes.filter(rune => !granted.some(grant => runeBaseName(grant) === runeBaseName(rune)))
+      ...sanguineKlarWeaponRunes(c, shield, weapon)]
+    const savedRunes = weapon.runes.filter(rune => !granted.some(grant => runeBaseName(grant) === runeBaseName(rune))
+      && !(isSanguineKlar(shield.name) && weapon.name === KLAR_BLADE.name && isBloodrager(c) && runeBaseName(rune) === 'Wounding'))
     const runes = [...(scaleOfIgroonBoss(shield, weapon) || scaleOfIgroonSpikes(shield, weapon)
       ? savedRunes.slice(0, Math.max(0, 4 - granted.length)) : savedRunes),
       ...granted.map(rune => rune === 'Impactful' && weapon.runes.some(saved => runeName(saved) === 'Impactful (Greater)')

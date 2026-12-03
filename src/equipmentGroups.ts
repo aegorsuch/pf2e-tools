@@ -90,6 +90,7 @@ export function specificMagicItemName(entry: ContentEntry | undefined, name = en
   if (entry?.data.named_shield_base) return entry.name
   const sourceName = String(entry?.data.named_weapon_source ?? name)
   if (sourceName === 'Mammoth Bow') return 'Mammoth Composite Longbow'
+  if (sourceName === 'Faultline Hammer') return 'Faultline Earthbreaker'
   if (sourceName === 'Blade of the Black Sovereign')
     return `${entry?.data.named_weapon_base ?? 'Greatsword'} of the Black Sovereign`
   if (sourceName === 'Coldstar Pistols')

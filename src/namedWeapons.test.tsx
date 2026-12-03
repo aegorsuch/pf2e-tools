@@ -75,7 +75,7 @@ it('implements Faultline Hammer and tracks conditional razing against its affect
     runes: ['Crushing (Greater)', 'Grievous', 'Impactful', 'Shockwave'] })
   expect(weaponAttack(character, entries, sword).traits).not.toContain('Razing')
   const weaponTree = () => WeaponList({ c: character, entries, save })
-  expect(renderToStaticMarkup(weaponTree())).toMatch(/<summary>[\s\S]*aria-label="Hands: Faultline Hammer Earthbreaker"[\s\S]*<\/summary>/)
+  expect(renderToStaticMarkup(weaponTree())).toMatch(/<summary>[\s\S]*aria-label="Hands: Faultline Earthbreaker"[\s\S]*<\/summary>/)
   const toggle = findControl(weaponTree(), 'Create Faultline active')
   expect(toggle?.props.disabled).toBe(false)
   if (typeof toggle?.props.onChange !== 'function') throw new Error('Missing Create Faultline toggle')
