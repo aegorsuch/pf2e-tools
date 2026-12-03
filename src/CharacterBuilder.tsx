@@ -1251,10 +1251,6 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         <FormulasSummary {...section} />
         <FormulasContent {...section} />
       </DeferredDetails>
-      {hasBuiltSnares(section) && <DeferredDetails>
-        <SnaresSummary {...section} />
-        <SnaresContent {...section} />
-      </DeferredDetails>}
       {featSection('general')}
       {c.systems.includes('pf2e') && <DeferredDetails>
         <summary className="character-section-summary"><strong>Grafts</strong><span>{groupQuantity('Grafts')}</span></summary>
@@ -1308,6 +1304,10 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
           <SkillsSection {...section} deityLores={availableDeityLores} />
         </div>
       </DeferredDetails>
+      {hasBuiltSnares(section) && <DeferredDetails>
+        <SnaresSummary {...section} />
+        <SnaresContent {...section} />
+      </DeferredDetails>}
       <SpellsPanel {...section} />
       <DeferredDetails>
         <StatusesSummary {...section} />

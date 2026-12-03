@@ -122,7 +122,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
         && (key(item.name) === key(current) || !knownKeys.has(key(item.name))))
       return <div className="formula-choice" key={index}>
         <SearchableSelect aria-label={`${label} ${i + 1}`} value={current} emptyLabel="+"
-          alwaysSearchable primaryDetails optionSpell={formulaEntry} buttonClassName={current ? undefined : 'icon-button'}
+          alwaysSearchable primaryDetails optionSpell={formulaEntry} optionLevel={value => formulaEntry(value)?.level} buttonClassName={current ? undefined : 'icon-button'}
           onClear={current ? () => confirmRemoval(`formula choice "${current}"`, () =>
             save({ [field]: updateFormulaChoice(values, index, '') })) : undefined}
           onChange={event => {
@@ -286,7 +286,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
           if (current) return null
           return <div className="formula-choice" key={index}>
             <SearchableSelect aria-label={`Gadget formula ${index + 1}`} emptyLabel="+" value={current}
-              alwaysSearchable primaryDetails optionSpell={formulaEntry} buttonClassName={current ? undefined : 'icon-button'}
+              alwaysSearchable primaryDetails optionSpell={formulaEntry} optionLevel={value => formulaEntry(value)?.level} buttonClassName={current ? undefined : 'icon-button'}
               onClear={current ? () => confirmRemoval(`gadget formula "${current}"`, () => removeGadgetChoice(index)) : undefined}
               onChange={event => {
                 const value = event.target.value
