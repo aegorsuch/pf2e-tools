@@ -1659,3 +1659,16 @@ it('keeps every built-in Bloody Fang rune despite the potency rune cap', () => {
   const weapon = effectiveWeapon({ ...c, level: 15, className: 'Fighter' }, catalog, owned('Bloody Fang'))
   expect(weapon.runes).toEqual(expect.arrayContaining(['Wounding', 'Keen', 'Returning', 'Poison (Greater)']))
 })
+
+it('automatically upgrades potency and striking of specific weapons by level', () => {
+  const cane: ContentEntry = { ...bow('Exquisite Sword Cane', false, false), traits: ['Agile', 'Finesse', 'Parry', 'Twin'],
+    data: { damage: '1d6 piercing', range: 0, weapon_type: 'Melee', weapon_category: 'Martial', weapon_group: 'Sword', hands: 1, bulk: 'L' } }
+  const item: ContentEntry = { ...winter, id: 'lancet', name: "Reaper's Lancet", level: 5, traits: ['Magical', 'Poison', 'Unique'],
+    description: 'Base Weapon Exquisite Sword Cane\n\nThis custom +1 striking exquisite sword cane was gilded.',
+    data: { item_subcategory: 'Specific Magic Weapons', url: 'https://2e.aonprd.com/Equipment.aspx?ID=1' } }
+  const catalog = [cane, item, ...makeNamedWeaponEntries([cane, item], [])]
+  const at = (level: number) => effectiveWeapon({ ...c, level, className: 'Fighter' }, catalog, owned("Reaper's Lancet"))
+  expect(at(5)).toMatchObject({ potency: 1, striking: 1 })
+  expect(at(12)).toMatchObject({ potency: 2, striking: 2 })
+  expect(at(19)).toMatchObject({ potency: 3, striking: 3 })
+})
