@@ -495,6 +495,13 @@ it('adds implant slots from higher Augmented archetype feats and grants Venom Sp
   expect(installedWeaponUpgrades(spur, [rad], weapon).map(item => item.name)).toEqual(['Radiation Module (Commerical)'])
 })
 
+it('does not charge an augmentation slot for a second Bone Blade', async () => {
+  const { augmentationLimitUsed } = await import('./builder')
+  const blade = (id: string) => ({ id, entryId: id, name: 'Bone Blade', slot: 'standard' })
+  expect(augmentationLimitUsed({ ...base, augmentations: [blade('a'), blade('b')] })).toBe(1)
+  expect(augmentationLimitUsed({ ...base, augmentations: [blade('a')] })).toBe(1)
+})
+
 it('gives two Bone Blades the Twin trait as separate attacks', () => {
   const blade = (id: string) => ({ id, entryId: id, name: 'Bone Blade', slot: 'standard' })
   const c: Character = { ...base, systems: ['sf2e'], augmentations: [blade('a'), blade('b')] }

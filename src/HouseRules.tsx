@@ -1,6 +1,8 @@
 import { updateSettings, useSettings, type Settings } from './settings'
 
 const RULES: { key: keyof Settings; label: string; description?: string }[] = [
+  { key: 'freeSecondBoneBlade', label: 'Second Bone Blade Is Free',
+    description: 'A second Bone Blade augmentation does not take an augmentation slot.' },
   { key: 'pathfinderAgent', label: 'Pathfinder Agent Dedication',
     description: 'Pathfinder classes gain Pathfinder Agent Dedication at level 2.' },
   { key: 'remasteredArcaneTattoos', label: 'Arcane Tattoos Use Remastered Wizard Curricula',

@@ -689,7 +689,9 @@ export function augmentationLimit(c: Character) {
 }
 export function augmentationLimitUsed(c: Character) {
   // Saved feat-specific slots now count as ordinary implants.
-  return (c.augmentations ?? []).filter(item => item.slot !== 'exempt').length
+  const used = (c.augmentations ?? []).filter(item => item.slot !== 'exempt')
+  const freeBlade = getSettings().freeSecondBoneBlade && used.filter(item => augmentationFamily(item.name) === 'bone blade').length > 1
+  return used.length - (freeBlade ? 1 : 0)
 }
 export function hasDermalPlating(c: Character) {
   return c.systems.includes('sf2e') && (!!activeFeatsNamed(c, 'Thresher Ko-1 Frame').length
@@ -11069,7 +11071,8 @@ export function installedWeaponUpgrades(c: Character, entries: ContentEntry[], w
     const saved = (weapon.upgrades ?? []).flatMap(id => entries.filter(candidate => candidate.id === id && !candidate.deleted
       && candidate.kind === 'item' && candidate.data.item_subcategory === 'Weapon Upgrades'))
     const module = ({ 'laser eye': 'Flaming Module', 'venom spur': 'Radiation Module',
-      'predator teeth': 'Wounding Module', 'vampiric teeth': 'Wounding Module', claws: 'Wounding Module', 'hook claws': 'Wounding Module' } as Record<string, string>)[String(entry.data.augmentation).toLowerCase()]
+      'predator teeth': 'Wounding Module', 'vampiric teeth': 'Wounding Module', claws: 'Wounding Module', 'hook claws': 'Wounding Module',
+      'bone blade': 'Wounding Module', 'bone blade twin 1': 'Wounding Module', 'bone blade twin 2': 'Wounding Module' } as Record<string, string>)[String(entry.data.augmentation).toLowerCase()]
     const laser = module && getSettings().automaticSfWeaponUpgrades
       ? entries.filter(candidate => candidate.kind === 'item' && !candidate.deleted && candidate.systems.includes('sf2e')
         && candidate.data.item_subcategory === 'Weapon Upgrades' && candidate.name.replace(/\s*\([^)]*\)$/, '') === module && candidate.level <= c.level)

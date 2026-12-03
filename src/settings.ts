@@ -8,6 +8,7 @@ export interface Settings {
   repeatableTouchOfTheSea: boolean
   torchGoblinScaldingSpit: boolean
   singleAugmentedBody: boolean
+  freeSecondBoneBlade: boolean
   singleDistantTelepath: boolean
   disableAncientElfMultitalented: boolean
   disableBeastmasterWardenSpells: boolean
@@ -156,7 +157,7 @@ export interface Settings {
 const KEY = 'app-settings'
 const DEFAULTS: Settings = {
   remasteredArcaneTattoos: true,
-  repeatableDeityDomain: true, repeatableAncestralCantrip: true, repeatableTouchOfTheSea: true, torchGoblinScaldingSpit: true, singleAdditionalArms: true, singleAugmentedBody: true, singleDistantTelepath: true,
+  repeatableDeityDomain: true, repeatableAncestralCantrip: true, repeatableTouchOfTheSea: true, torchGoblinScaldingSpit: true, singleAdditionalArms: true, singleAugmentedBody: true, freeSecondBoneBlade: true, singleDistantTelepath: true,
   disableAncientElfMultitalented: true, disableBeastmasterWardenSpells: true, beastmasterMagicRequiresSpellcasting: true,
   exclusiveCyborgHearts: true, cyberbornTestSubjectFeat: true, autoClassSkills: false, orderExplorerSkills: true,
   autoLores: false, deityLore: true, ysokiAncestralLorePlaces: true, freeArchetype: true, ignoreArchetypeFeatMinimums: true, rangerSnarecrafter: false, pathfinderAgent: true,
