@@ -164,13 +164,14 @@ it('toggles Telluric Power from statuses and only lists it for an active feat', 
   expect(c.activeFeatEffects).toEqual(['Other', 'Telluric Power'])
   const summary = StatusesSummary({ c, entries: [feat], save })
   expect(renderToStaticMarkup(summary)).toContain('Telluric Power')
-  findToggle(summary, 'Telluric Power active (status summary)')!({ target: { checked: false } })
+  expect(renderToStaticMarkup(summary)).not.toContain('type="checkbox"')
+  findToggle(StatusesContent({ c, entries: [feat], save }), 'Telluric Power status')!({ target: { checked: false } })
   expect(c.activeFeatEffects).toEqual(['Other'])
   expect(renderToStaticMarkup(<StatusesContent c={{ ...c, level: 12 }} entries={[feat]} save={save} />))
     .not.toContain('Telluric Power status')
 })
 
-it('shows and toggles Sacred Defense in statuses and its header', () => {
+it('shows Sacred Defense in the header and toggles it in statuses', () => {
   const feat: ContentEntry = { id: 'sacred-defense', name: 'Sacred Defense', systems: ['pf2e'], kind: 'feat',
     source: 'official', level: 7, traits: ['General', 'Skill'], description: 'Protective blessing.',
     data: { actions: 'Single Action' }, effects: [], updatedAt: 0 }
@@ -184,11 +185,11 @@ it('shows and toggles Sacred Defense in statuses and its header', () => {
   for (const html of [renderToStaticMarkup(content()), renderToStaticMarkup(summary())]) {
     expect(html).toContain('aria-haspopup="dialog">Sacred Defense')
   }
-  expect(renderToStaticMarkup(summary())).toContain('aria-label="Sacred Defense active (status summary)"')
+  expect(renderToStaticMarkup(summary())).not.toContain('type="checkbox"')
   findToggle(content(), 'Sacred Defense status')!({ target: { checked: true } })
   expect(c.activeFeatEffects).toEqual(['Other', 'Sacred Defense'])
-  expect(renderToStaticMarkup(summary())).toContain('aria-label="Sacred Defense active (status summary)" checked=""')
-  findToggle(summary(), 'Sacred Defense active (status summary)')!({ target: { checked: false } })
+  expect(renderToStaticMarkup(summary())).not.toContain('type="checkbox"')
+  findToggle(content(), 'Sacred Defense status')!({ target: { checked: false } })
   expect(c.activeFeatEffects).toEqual(['Other'])
   const lowerLevel = { ...c, level: 6, activeFeatEffects: ['Sacred Defense'] }
   expect(renderToStaticMarkup(<StatusesContent c={lowerLevel} entries={[feat]} save={save} />)).not.toContain('Sacred Defense')

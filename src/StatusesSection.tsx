@@ -328,8 +328,6 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
       const entry = entries.find(item => item.kind === 'item' && !item.deleted && item.name === name
         && item.systems.includes('pf2e'))
       if (entry) return <span className="status-header-info" onClick={event => event.stopPropagation()}>
-        <input type="checkbox" aria-label={`${name} active (status summary)`} checked
-          onChange={() => save(mutagenChange(c, entries, mutagen.name, false))} />{' '}
         <EntryDescription name={name} entry={entry} entries={entries} character={c} hideButtonActions deferDetails />
       </span>
     }
@@ -345,8 +343,6 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
       </span> : name
     }
     if (name === 'Telluric Power' || name === 'Sacred Defense') return <span onClick={event => event.stopPropagation()}>
-      <input type="checkbox" aria-label={`${name} active (status summary)`} checked={isFeatEffectActive(c, name)}
-        onChange={event => save(featEffectChange(c, name, event.target.checked))} />{' '}
       <EntryDescription name={name} entry={selectedFeatEntry(c, entries, name)} entries={entries}
         character={c} hideButtonActions deferDetails />
     </span>

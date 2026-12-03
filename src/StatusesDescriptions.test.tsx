@@ -39,7 +39,8 @@ it('opens Shield and Telluric Power descriptions separately from their status to
     await act(async () => telluric.click())
     expect([...container.querySelectorAll('dialog[open]')].some(dialog => dialog.textContent?.includes('Telluric feat description.'))).toBe(true)
     expect(save).not.toHaveBeenCalled()
-    const toggle = summary.querySelector<HTMLInputElement>('[aria-label="Telluric Power active (status summary)"]')!
+    expect(summary.querySelector('input[type="checkbox"]')).toBeNull()
+    const toggle = container.querySelector<HTMLInputElement>('[aria-label="Telluric Power status"]')!
     await act(async () => toggle.click())
     expect(save).toHaveBeenCalledWith({ activeFeatEffects: [] })
   } finally {
@@ -75,8 +76,7 @@ it('opens an active mutagen description without deactivating it', async () => {
     expect(container.querySelector('dialog[open]')?.textContent).toContain('Bestial mutagen rules.')
     expect(container.querySelector('details')?.open).toBe(false)
     expect(save).not.toHaveBeenCalled()
-    await act(async () => summary.querySelector<HTMLInputElement>(`[aria-label="${mutagen.name} active (status summary)"]`)!.click())
-    expect(save).toHaveBeenCalledWith({ activeMutagen: undefined, additionalActiveMutagen: undefined })
+    expect(summary.querySelector('input[type="checkbox"]')).toBeNull()
   } finally {
     await act(async () => root.unmount())
     container.remove()
@@ -112,7 +112,8 @@ it('shows each mutagen as a separate status and can activate two', async () => {
     expect(c.additionalActiveMutagen).toBe('Quicksilver Mutagen')
     expect(container.querySelector<HTMLInputElement>('[aria-label="Bestial Mutagen active (statuses)"]')?.checked).toBe(true)
     expect(container.querySelector<HTMLInputElement>('[aria-label="Quicksilver Mutagen active (statuses)"]')?.checked).toBe(true)
-    await act(async () => container.querySelector<HTMLInputElement>('[aria-label="Bestial Mutagen (Moderate) active (status summary)"]')!.click())
+    expect(container.querySelector('summary input[type="checkbox"]')).toBeNull()
+    await act(async () => container.querySelector<HTMLInputElement>('[aria-label="Bestial Mutagen active (statuses)"]')!.click())
     expect(c.activeMutagen).toBe('Quicksilver Mutagen')
     expect(c.additionalActiveMutagen).toBeUndefined()
   } finally {
