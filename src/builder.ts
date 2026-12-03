@@ -6135,7 +6135,8 @@ export function deityGrantedLores(c: Character) {
 }
 
 export function deityLabel(deity: ContentEntry) {
-  const epithet = deity.name === 'Lao Shu Po' && deity.source === 'official' ? 'Grandmother Rat' : deity.data.epithet
+  const epithet = deity.name === 'Lao Shu Po' && deity.source === 'official' ? 'Grandmother Rat'
+    : deity.name === 'Norgorber' && deity.source === 'official' ? 'Father Skinsaw' : deity.data.epithet
   return typeof epithet === 'string' && epithet.trim()
     ? `${deity.name}, ${epithet.trim().replace(/^The /, 'the ')}`
     : deity.name
