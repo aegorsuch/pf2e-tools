@@ -102,7 +102,7 @@ it('provides Sanguine Klar grades, integrated Wounding, and scaling reinforcing 
     expect(shieldStats(ownedShield, owner, catalog)).toEqual(name.endsWith('(Greater)')
       ? { hardness: 15, hp: 120 } : { hardness, hp })
     const blade = ownedWeapons(owner, catalog).find(weapon => weapon.name === 'Klar Blade')!
-    expect(effectiveWeapon(owner, catalog, blade)).toMatchObject({ potency, striking: potency, runes: ['Wounding', 'Keen'] })
+    expect(effectiveWeapon(owner, catalog, blade)).toMatchObject({ potency, striking: potency, runes: ['Wounding', 'Bloodthirsty', 'Keen'] })
     const markup = renderToStaticMarkup(<ArmorList c={{ ...owner, level: 19 }} entries={catalog} save={() => {}} part="shield" />)
     expect(markup).not.toContain('Reinforcing Rune (Supreme)')
     expect(markup).not.toContain('Add shield rune')
@@ -115,7 +115,7 @@ it('provides Sanguine Klar grades, integrated Wounding, and scaling reinforcing 
   }
 })
 
-it('grants Sanguine Klar third property rune when weapon potency reaches +3', () => {
+it('grants Sanguine Klar Bloodthirsty for all wielders', () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
   const catalog = mapAonHits(hits.filter(hit => ['equipment-1859-1616', 'equipment-1859-1617', 'shield-12']
     .includes(String(hit._id))), 'pf2e')
@@ -123,7 +123,7 @@ it('grants Sanguine Klar third property rune when weapon potency reaches +3', ()
     damage: 0, raised: false, equipped: true }
   const owner = { ...character, shield: klar }
   const blade = ownedWeapons(owner, catalog).find(weapon => weapon.name === 'Klar Blade')!
-  expect(effectiveWeapon({ ...owner, level: 15 }, catalog, blade).runes).toEqual(['Wounding', 'Keen'])
+  expect(effectiveWeapon({ ...owner, level: 15 }, catalog, blade).runes).toEqual(['Wounding', 'Bloodthirsty', 'Keen'])
   expect(effectiveWeapon(owner, catalog, blade)).toMatchObject({
     potency: 3, runes: ['Wounding', 'Bloodthirsty', 'Keen'],
   })
