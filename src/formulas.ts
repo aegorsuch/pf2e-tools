@@ -202,8 +202,7 @@ export function knownFormulas(c: Character, entries: ContentEntry[], grants = fo
         ...(c.munitionsFormulaChoices ?? []).slice(0, 4)]
       : [] },
     { source: 'Brastlewark Snare Engineering', names: brastlewark
-      ? c.brastlewarkFormulaMode === 'standard' ? STANDARD_SNARE_FORMULAS : c.brastlewarkFormulaMode === 'other' ? c.brastlewarkFormulaChoices ?? [] : []
-      : [] },
+      ? STANDARD_SNARE_FORMULAS : [] },
     { source: 'Other', names: c.formulas ?? [] },
   ]
   const known = new Map<string, { name: string; source: string }>()

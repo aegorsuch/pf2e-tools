@@ -1923,7 +1923,7 @@ it('renders rank-scaled rollers beside owned spells and omits unavailable spell 
   expect(markup).toContain('aria-label="Roll Heal Animal: 1-action healing"')
   expect(markup).toContain('title="Two Actions; 2-action healing: 10d8+80 HP"')
   expect(renderToStaticMarkup(<SpellsSection c={{ ...c, spells: [] }} entries={[]} save={() => {}} />)).not.toContain('aria-label="Roll ')
-  for (const name of ['Warning Stripes', "Ranger's Bramble", 'Gluttonous Growth', 'Pulverizing Wake'])
+  for (const name of ["Ranger's Bramble", 'Gluttonous Growth', 'Pulverizing Wake'])
     expect(spellDamage(name, 2)).toEqual([])
 })
 

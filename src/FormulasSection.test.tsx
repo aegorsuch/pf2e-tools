@@ -43,7 +43,7 @@ it('adds Alchemist, research field, and Alchemical Crafting choices to known for
   const markup = renderToStaticMarkup(<FormulasSection c={character} entries={catalog} save={() => {}} />)
   expect(markup).toContain('<span>3/10</span>')
   expect(markup).toContain('<strong>Formulae</strong>')
-  expect(markup).toContain('<b>Bombs</b>')
+  expect(markup).toContain('<b>Bombs')
   expect(markup).not.toContain('Research field formula')
   const field = markup.split('aria-label="Bomber formula 2"')[1].split('</select>')[0]
   expect(field).not.toContain('Giant Centipede Venom')
@@ -75,9 +75,9 @@ it('groups alchemist formulas by research field and merges graded choices', () =
 
   const markup = renderToStaticMarkup(<FormulasSection c={character} entries={catalog} save={() => {}} />)
   expect(markup).toContain('<strong>Formulae</strong>')
-  expect(markup).toContain('<b>Poisons</b>')
-  expect(markup).toContain('<b>Bombs</b>')
-  expect(markup).toContain('<b>Mutagens</b>')
+  expect(markup).toContain('<b>Poisons')
+  expect(markup).toContain('<b>Bombs')
+  expect(markup).toContain('<b>Mutagens')
   expect(markup).not.toContain('Research field formula')
   expect(markup).toMatch(/class="feat-picker-button icon-button"[^>]*>\+<\/button>/)
   const choicesFor = (label: string) =>
@@ -175,7 +175,7 @@ it('evaluates each proficiency level once per formula summary or editor render',
     ranks.mockClear()
     const editor = renderToStaticMarkup(<FormulasContent c={character} entries={entries} save={() => {}} />)
     expect(editor).toMatch(/snare formula \d/)
-    expect(ranks.mock.calls.map(([character]) => character.level)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+    expect(ranks.mock.calls.map(([character]) => character.level)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 8])
   } finally { ranks.mockRestore() }
 })
 
@@ -258,18 +258,14 @@ it('retains user choices and derives formulas only while their granting feats ar
 })
 
 it('offers only eligible initial and alternative snares without inventing Brastlewark choices', () => {
-  const character: Character = { ...c, level: 6, feats: [dedication, brastlewark], snareFormulaChoices: ['Alarm Snare'],
-    brastlewarkFormulaMode: 'other' }
+  const character: Character = { ...c, level: 6, feats: [dedication, brastlewark], snareFormulaChoices: ['Alarm Snare'] }
   const markup = renderToStaticMarkup(<FormulasSection c={character} entries={entries} save={() => {}} />)
   expect(markup.match(/<select aria-label="Snare Crafting formula \d"/g)).toHaveLength(3)
   expect(markup).not.toContain('Choose four common 1st-level snare formulas')
   expect(markup).toContain('>Spike Snare</option>')
   expect(markup).not.toContain('>Rare Snare</option>')
   expect(markup).not.toContain('>High Snare</option>')
-  expect(markup).toContain('>Low Snare</option>')
   expect(markup).not.toContain('You must have access to each formula')
-  expect(knownFormulas({ ...character, brastlewarkFormulaMode: undefined }, entries).map(formula => formula.name))
-    .toEqual(['Alarm Snare'])
 })
 
 it('allows formula Access by default without bypassing specific requirements or grant restrictions', () => {
