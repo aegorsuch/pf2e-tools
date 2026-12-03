@@ -1,7 +1,7 @@
-import { Children, memo, useState, type ReactNode } from 'react'
+import { Children, memo, useDeferredValue, useState, type ReactNode } from 'react'
 
 const DeferredBody = memo(function DeferredBody({ children }: { open: boolean; children: ReactNode }) {
-  return children
+  return useDeferredValue(children)
 }, (_previous, next) => !next.open)
 
 export function DeferredContent({ children }: { children: () => ReactNode }) {
