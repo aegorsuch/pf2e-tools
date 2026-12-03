@@ -115,6 +115,17 @@ export const DIVINE_INTERCESSIONS: Record<string, DeityIntercessions> = {
       intercession('major-boon', 'Major', 'Boon', 'Once per day, spend 1 minute to birth a monster of up to your level, chosen by the GM. It acts according to Lamashtu’s will and normally does not attack you. You become drained 3.'),
     ],
   },
+  Norgorber: {
+    source: 'https://2e.aonprd.com/Deities.aspx?ID=289',
+    items: [
+      intercession('minor-boon', 'Minor', 'Boon', 'Once, when you roll a failure at a Deception check to Lie, you get a critical success instead. Norgorber typically grants this boon to protect an extremely consequential lie.'),
+      intercession('moderate-boon', 'Moderate', 'Boon', 'If your Strike with a poisoned weapon critically fails, or succeeds but fails to deal slashing or piercing damage, the poison is not spent. The poison is still spent once successfully applied to a creature.'),
+      intercession('major-boon', 'Major', 'Boon', 'You are immune to divination effects and attempts to magically alter your memory, unless you choose to be affected or those effects come from a deity, artifact, or similarly powerful source. You can never be tricked or forced by mundane means into uttering a secret you wish to keep.'),
+      intercession('minor-curse', 'Minor', 'Curse', 'Whenever you Earn Income, you earn money as if the task were 2 levels lower due to theft, loss, or bad fortune.'),
+      intercession('moderate-curse', 'Moderate', 'Curse', 'When you roll a failure at a Fortitude save against a poison, you get a critical failure instead.'),
+      intercession('major-curse', 'Major', 'Curse', 'Once each day when you awake from rest, roll 1d4. On a 1, you forget the events of the previous day forever. On a 2, you temporarily experience complete retrograde amnesia for that day. On a 3, you temporarily forget a single important subject for that day. On a 4, you temporarily remember false memories on a single important subject for that day.'),
+    ],
+  },
   Pharasma: {
     source: 'https://2e.aonprd.com/Deities.aspx?ID=290',
     items: [

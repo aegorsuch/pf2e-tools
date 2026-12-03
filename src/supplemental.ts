@@ -306,6 +306,13 @@ export const WIND_CRASH: ContentEntry = {
   data: { ...FIST.data, weapon_group: 'Brawling', weapon_type: 'Ranged', damage: '1d6 bludgeoning', range: 30 },
 }
 
+export const VENOM_SPUR: ContentEntry = {
+  ...FIST, id: 'supplemental:venom-spur', name: 'Venom Spur', systems: ['sf2e'],
+  traits: ['Finesse', 'Poison', 'Unarmed'],
+  description: 'A retractable spur delivers a poisonous sting: 1d6 piercing plus 1d4 persistent poison damage.',
+  data: { ...FIST.data, weapon_group: 'Brawling', damage: '1d6 piercing' },
+}
+
 export const SKYFIRE_WING: ContentEntry = {
   ...FIST, id: 'supplemental:skyfire-wing', name: 'Wing', systems: ['sf2e'],
   traits: ['Backswing', 'Reach', 'Unarmed'],
@@ -1011,7 +1018,7 @@ export const HARDLIGHT_GRADES: Record<HardlightGrade, { potency: number; strikin
 }
 
 export const SUPPLEMENTAL_WEAPONS = [HAFT_STRIKER_WEAPON, OVERSIZED_THROW, FIST, IRON_FIST, CAIRN_FIST, SPARK_FIST, ORC_TUSKS, TENGU_BITE, TENGU_DOGFANG_BITE,
-  IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, AUTOMATON_CLAW, AUTOMATON_PINCER, ...FIRST_WORLD_ARMAMENTS, ...FLESHWARP_LIVING_WEAPONS, ...LAMASHTU_MUTATIONS, ENERGY_BLAST, SKYFIRE_WING, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, DEVOURING_TENTACLE, CROWN_FANGS, FOREST_VINES,
+  IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, VENOM_SPUR, AUTOMATON_CLAW, AUTOMATON_PINCER, ...FIRST_WORLD_ARMAMENTS, ...FLESHWARP_LIVING_WEAPONS, ...LAMASHTU_MUTATIONS, ENERGY_BLAST, SKYFIRE_WING, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, DEVOURING_TENTACLE, CROWN_FANGS, FOREST_VINES,
   CLAN_PISTOL, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, UNTAMED_CLAWS, UNTAMED_JAWS, GAUNTLET]
 
 export function homebrewCompanions(entries: ContentEntry[]): ContentEntry[] {

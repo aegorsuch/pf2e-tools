@@ -2911,6 +2911,15 @@ it('grants a fly Speed and a Wing unarmed attack only while Skyfire Wings is act
   expect(movementSpeeds(active, []).find(speed => speed.name === 'Fly')?.feet).toBeGreaterThanOrEqual(20)
 })
 
+it('grants a Venom Spur unarmed attack only while the augmentation is installed', () => {
+  const c: Character = { id: 'spur', name: 'Test', systems: ['sf2e'], level: 3, ancestry: 'Human',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  expect(ownedWeapons(c, []).some(weapon => weapon.name === 'Venom Spur')).toBe(false)
+  const augmented = { ...c, augmentations: [{ id: 'a1', entryId: 'venom-spur', name: 'Venom Spur', slot: 'exempt' }] }
+  expect(ownedWeapons(augmented, []).some(weapon => weapon.name === 'Venom Spur')).toBe(true)
+})
+
 it('grants apparition vessel spell attacks and speed only while active', async () => {
   const c: Character = { id: 'ms', name: 'Test', systems: ['pf2e'], level: 10, ancestry: 'Human',
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],
