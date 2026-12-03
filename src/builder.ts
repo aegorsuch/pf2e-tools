@@ -11068,7 +11068,9 @@ export function installedWeaponUpgrades(c: Character, entries: ContentEntry[], w
       ? entries.filter(candidate => candidate.kind === 'item' && !candidate.deleted && candidate.systems.includes('sf2e')
         && candidate.data.item_subcategory === 'Weapon Upgrades' && candidate.name.replace(/\s*\([^)]*\)$/, '') === module && candidate.level <= c.level)
         .sort((a, b) => b.level - a.level).slice(0, 1) : []
-    return mergeWeaponUpgrades(saved, [...laser, ...converted])
+    const inherited = installedHardlightUpgrades(c, entries).filter(upgrade =>
+      /^(?:Grappling Module|Protection Grid|Shoving Module)$/.test(upgrade.name.replace(/\s*\([^)]*\)$/, '')))
+    return mergeWeaponUpgrades(saved, [...laser, ...converted, ...inherited])
   }
   if (unarmed) return animalStrengthSource(c, entries, weapon) ? [] : installedHardlightUpgrades(c, entries)
   const inherited = isHardlightUpgradeInheritanceWeapon(entry)
