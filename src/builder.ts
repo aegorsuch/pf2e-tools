@@ -9333,7 +9333,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
       && (entry.name !== 'Spider Leg' || getSettings().spiderLegLivingWeapon))) : []
   const lamashtuAttacks = c.systems.includes('pf2e') && hasDivineIntercession(c, 'Lamashtu', 'minor-boon')
     ? LAMASHTU_MUTATIONS.filter(entry => entry.id === c.lamashtuMutation) : []
-  const venomSpur = c.systems.includes('sf2e') && (c.augmentations ?? []).some(item => /^Venom Spur$/i.test(item.name.trim()))
+  const venomSpur = c.systems.includes('sf2e') && (c.augmentations ?? []).some(item => /^Venom Spur(?:\s*\([^)]*\))?$/i.test(item.name.trim()))
   const skyfireWings = c.systems.includes('sf2e') && isSpellActive(c, entries, 'Skyfire Wings') ? [SKYFIRE_WING] : []
   const fireTalons = c.systems.includes('pf2e') && c.activeStance === 'Rain of Embers Stance' && activeFeatsNamed(c, 'Rain of Embers Stance').length ? [FIRE_TALON] : []
   const stanceSpellAttacks = c.systems.includes('pf2e') ? [

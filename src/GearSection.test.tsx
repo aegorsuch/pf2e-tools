@@ -4958,3 +4958,13 @@ it('counts inherited upgrades against the 4-slot cap on Bone Blade', () => {
     augmentations: [{ id: 'a', entryId: 'a', name: 'Bone Blade (Superior)', slot: 'standard' }] }
   expect(renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} />)).not.toContain('Add weapon upgrade')
 })
+
+it('shows graded Venom Spur and augmentation claws even with a Crimson Claw owned', () => {
+  const crimson: OwnedWeapon = { id: 'crimson', name: 'Crimson Claw', potency: 0, striking: 0, runes: [] }
+  const c: Character = { ...character([]), systems: ['sf2e'], level: 10, weapons: [crimson],
+    augmentations: [{ id: 'a', entryId: 'a', name: 'Venom Spur (Tactical)', slot: 'standard' },
+      { id: 'b', entryId: 'b', name: 'Claws (Tactical)', slot: 'standard' }] }
+  const html = renderToStaticMarkup(<WeaponList c={c} entries={[]} save={() => {}} displayOnly />)
+  expect(html).toContain('>Venom Spur<')
+  expect(html).toContain('>Claws<')
+})
