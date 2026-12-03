@@ -1003,7 +1003,6 @@ it('adds and scales bombs from the offense picker without duplicating inventory'
   const root = createRoot(container)
   const render = () => act(async () => root.render(<WeaponList c={withUpgradedGradedGear(c, catalog)} entries={catalog}
     save={patch => { c = { ...c, ...patch } }} displayOnly showAddWeapon />))
-  const button = (label: string) => [...container.querySelectorAll('button')].find(item => item.textContent === label)!
   try {
     await render()
     expect(container.textContent).not.toContain('Add Bomb')
