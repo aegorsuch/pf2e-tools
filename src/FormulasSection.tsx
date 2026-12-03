@@ -107,7 +107,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
         && (key(item.name) === key(current) || !knownKeys.has(key(item.name))))
       return <div className="formula-choice" key={index}>
         <SearchableSelect aria-label={`${label} ${i + 1}`} value={current} emptyLabel="+"
-          alwaysSearchable primaryDetails buttonClassName={current ? undefined : 'icon-button'}
+          alwaysSearchable primaryDetails optionSpell={formulaEntry} buttonClassName={current ? undefined : 'icon-button'}
           onClear={current ? () => confirmRemoval(`formula choice "${current}"`, () =>
             save({ [field]: updateFormulaChoice(values, index, '') })) : undefined}
           onChange={event => {
@@ -127,6 +127,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
     })
   }
   const restricted = new Set(STANDARD_SNARE_FORMULAS.map(key))
+  const formulaEntry = (name: string) => items.find(item => key(gadgetBaseName(item.name)) === key(name))
   const investigatorAlchemyOptions = items.filter(item => isInvestigatorAlchemyFormula(item)
     && item.level <= c.level && !featRarity(item))
   const knownInvestigatorAlchemy = (c.investigatorAlchemicalFormulas ?? []).slice(0, investigatorAlchemy?.formulas ?? 0)
@@ -152,11 +153,11 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
     save({ gadgetFormulaChoices: [...active, ...gadgetChoiceValues.slice(gadgetChoiceLimit)],
       gadgetFormulaChoiceCount: Math.max(1, selected.length) })
   }
-  const CATEGORIES = ['Bombs', 'Snares', 'Healing', 'Mutagens', 'Poisons', 'Other']
+  const CATEGORIES = ['Bombs', 'Grenades', 'Snares', 'Healing', 'Mutagens', 'Poisons', 'Other']
   const FIELD_CATEGORY: Record<string, string> = { Bomber: 'Bombs', Chirurgeon: 'Healing', Mutagenist: 'Mutagens', Toxicologist: 'Poisons' }
   const categoryOf = (formula: { name: string; source: string }, entry?: ContentEntry) => {
     const traits = new Set((entry?.traits ?? []).map(trait => key(trait)))
-    return traits.has('snare') ? 'Snares' : traits.has('bomb') ? 'Bombs' : traits.has('mutagen') ? 'Mutagens'
+    return traits.has('snare') ? 'Snares' : traits.has('grenade') ? 'Grenades' : traits.has('bomb') ? 'Bombs' : traits.has('mutagen') ? 'Mutagens'
       : traits.has('poison') ? 'Poisons' : traits.has('healing') ? 'Healing' : FIELD_CATEGORY[formula.source] ?? 'Other'
   }
   const knownGroups = new Map<string, { formula: typeof known[number]; entry?: ContentEntry }[]>()
@@ -177,7 +178,8 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
           save({ formulas: (c.formulas ?? []).filter(name => typeof name !== 'string'
             || key(gadgetBaseName(name)) !== key(formula.name)) }))}>Remove</button>}
     </span>)}</div>
-  const hasPickers = (category: string) => category === 'Bombs' ? !!grenades || alchemistFields.some(field => FIELD_CATEGORY[field] === 'Bombs')
+  const hasPickers = (category: string) => category === 'Grenades' ? !!grenades
+    : category === 'Bombs' ? alchemistFields.some(field => FIELD_CATEGORY[field] === 'Bombs')
     : category === 'Snares' ? !!sources.snareCrafting || !!sources.brastlewark || snareRanks.length > 0
     : category === 'Other' ? alchemist > 0 || alchemicalCrafting > 0 || !!investigatorAlchemy || !!gadgets || !!munitions
       || cauldron.length > 0 || alchemistFields.some(field => !FIELD_CATEGORY[field])
@@ -253,7 +255,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
           const choices = gadgetChoices.filter(item => key(item.name) === key(current) || !knownKeys.has(key(item.name)))
           return <div className="formula-choice" key={index}>
             <SearchableSelect aria-label={`Gadget formula ${index + 1}`} emptyLabel="+" value={current}
-              alwaysSearchable primaryDetails buttonClassName={current ? undefined : 'icon-button'}
+              alwaysSearchable primaryDetails optionSpell={formulaEntry} buttonClassName={current ? undefined : 'icon-button'}
               onClear={current ? () => confirmRemoval(`gadget formula "${current}"`, () => removeGadgetChoice(index)) : undefined}
               onChange={event => {
                 const value = event.target.value
@@ -276,7 +278,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
         <b>Munitions Crafter</b>
         {options('munitionsFormulaChoices', munitions.formulaChoices, munitionsOptions, 'Munitions Crafter formula', 0, true)}
       </div>}
-      {cat === 'Bombs' && grenades && <div className="col">
+      {cat === 'Grenades' && grenades && <div className="col">
         <b>Grenade Specialist</b>
         {options('grenadeFormulaChoices', grenades.formulas, items.filter(item => isGrenade(item) && !featRarity(item)), 'Grenade formula', 0, true)}
       </div>}
