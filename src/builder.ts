@@ -2769,21 +2769,6 @@ function quahBondSkill(c: Character, entries: ContentEntry[], index: number) {
   return alternate && skills.includes(alternate) && !ranks[alternate] ? alternate : undefined
 }
 
-export function quahBondNeedsAssuranceChoice(c: Character, entries: ContentEntry[], index: number) {
-  const feat = c.feats[index]
-  if (!feat || !c.systems.includes('pf2e') || feat.name !== 'Quah Bond'
-    || featTakenLevel(feat) > c.level || feat.choice?.includes(' - ')) return false
-  const base = QUAH_BOND_SKILLS[(feat.choice ?? '').split(' - ')[0]]
-  return !!base && (ancestrySkillBefore(c, entries, index)[base] ?? 0) > 0
-}
-
-export function quahBondAssuranceOptions(c: Character, entries: ContentEntry[], index: number) {
-  if (!quahBondNeedsAssuranceChoice(c, entries, index)) return []
-  const base = QUAH_BOND_SKILLS[c.feats[index].choice!]
-  const prior = ancestrySkillBefore({ ...c, skillPicks: [] }, entries, index)
-  return [...new Set(c.skillPicks ?? [])].filter(skill => skill !== base && !(prior[skill] ?? 0))
-}
-
 export function mutantestSkillChoiceKey(feat: CharacterFeat, index: number) {
   return `Mutantest Goblin:${feat.slot ?? index}:Chromatophores`
 }
@@ -6062,7 +6047,6 @@ export function normalizeConditionalSkillChoices(c: Character, entries: ContentE
       const quah = feat.choice.split(' - ')[0]
       if (alternate) {
         add(alternate)
-        automaticFeatChoices = { ...automaticFeatChoices, [automaticFeatChoiceKey('Quah Bond', 'Assurance')]: alternate }
         return { ...feat, choice: quah }
       }
     }
@@ -6766,11 +6750,7 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
   for (const [index, feat] of c.feats.entries()) {
     const skill = quahBondSkill(c, entries, index)
     if (!skill) continue
-    const base = QUAH_BOND_SKILLS[(feat.choice ?? '').split(' - ')[0]]
-    const duplicate = skill === base && quahBondNeedsAssuranceChoice(c, entries, index)
-    const options = duplicate ? quahBondAssuranceOptions(c, entries, index) : []
-    const selected = c.automaticFeatChoices?.[automaticFeatChoiceKey(feat.name, 'Assurance')]
-    grants.push({ name: 'Assurance', choice: duplicate ? options.find(option => option === selected) : skill,
+    grants.push({ name: 'Assurance', choice: QUAH_BOND_SKILLS[(feat.choice ?? '').split(' - ')[0]],
       source: feat.name, level: featTakenLevel(feat) })
   }
   if (c.systems.includes('sf2e')) for (const feat of activeFeatsNamed(c, 'Xenogourmand')) {

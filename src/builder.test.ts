@@ -40,25 +40,23 @@ it('offers Quah Bond variants and grants their chosen skill and Assurance', () =
   const trained = { ...selected, background: 'Scholar' }
   expect(featChoiceOptions('Quah Bond', trained, [background], feat.slot, 0)).toEqual(choices)
   expect(skillRankBudget(trained, [background]).trained).toBe(skillRankBudget({ ...trained, feats: [] }, [background]).trained + 1)
-  expect(automaticFeatGrants(trained, [background])).toContainEqual({ name: 'Assurance', choice: undefined, source: 'Quah Bond', level: 1 })
-  const replacement = { ...trained, skillPicks: ['Arcana'],
-    automaticFeatChoices: { [automaticFeatChoiceKey('Quah Bond', 'Assurance')]: 'Arcana' } }
+  expect(automaticFeatGrants(trained, [background])).toContainEqual({ name: 'Assurance', choice: 'Religion', source: 'Quah Bond', level: 1 })
+  const replacement = { ...trained, skillPicks: ['Arcana'] }
   expect(skillRankBudget(replacement, [background]).trained).toBe(skillRankBudget(trained, [background]).trained - 1)
-  expect(automaticFeatGrants(replacement, [background])).toContainEqual({ name: 'Assurance', choice: 'Arcana', source: 'Quah Bond', level: 1 })
-  expect(automaticFeatGrants({ ...replacement, skillPicks: [] }, [background])).toContainEqual({ name: 'Assurance', choice: undefined, source: 'Quah Bond', level: 1 })
+  expect(ranksAt(replacement, [background])).toMatchObject({ Religion: 1, Arcana: 1 })
 
   const manualDuplicate = { ...selected, abilities: { ...selected.abilities, int: 14 }, skillPicks: ['Religion'] }
   expect(skillRankBudget(manualDuplicate, []).trained).toBe(skillRankBudget({ ...manualDuplicate, feats: [] }, []).trained + 1)
-  expect(automaticFeatGrants(manualDuplicate, [])).toContainEqual({ name: 'Assurance', choice: undefined, source: 'Quah Bond', level: 1 })
+  expect(automaticFeatGrants(manualDuplicate, [])).toContainEqual({ name: 'Assurance', choice: 'Religion', source: 'Quah Bond', level: 1 })
 
   const legacy = { ...selected, background: 'Scholar', feats: [{ ...feat, choice: 'Lyrune-Quah - Arcana' }] }
   const migrated = normalizeConditionalSkillChoices(legacy, [background])
   expect(migrated.feats[0].choice).toBe('Lyrune-Quah')
   expect(migrated.skillPicks).toContain('Arcana')
-  expect(automaticFeatGrants(migrated, [background])).toContainEqual({ name: 'Assurance', choice: 'Arcana', source: 'Quah Bond', level: 1 })
+  expect(automaticFeatGrants(migrated, [background])).toContainEqual({ name: 'Assurance', choice: 'Religion', source: 'Quah Bond', level: 1 })
   expect(skillRankBudget(migrated, [background]).trained).toBe(skillRankBudget(legacy, [background]).trained)
   expect(ranksAt(legacy, [background])).toMatchObject({ Religion: 1, Arcana: 1 })
-  expect(automaticFeatGrants(legacy, [background])).toContainEqual({ name: 'Assurance', choice: 'Arcana', source: 'Quah Bond', level: 1 })
+  expect(automaticFeatGrants(legacy, [background])).toContainEqual({ name: 'Assurance', choice: 'Religion', source: 'Quah Bond', level: 1 })
   expect(ranksAt({ ...legacy, feats: [{ ...feat, choice: 'Lyrune-Quah - Religion' }] }, [background]).Arcana ?? 0).toBe(0)
 })
 
