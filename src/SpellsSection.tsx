@@ -3158,7 +3158,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
               {magus && <> <SpellbookRankButton book="Magus" rank={rank} onOpen={rank => openSpellbook('Magus', rank)} /></>}
               {technomancer && <> <SpellbookRankButton book="Spell Database" rank={rank} onOpen={rank => openSpellbook('Technomancer', rank)} /></>}
               {witch && <> <SpellbookRankButton book="Witch" rank={rank} onOpen={rank => openSpellbook('Witch', rank)} /></>}
-              {bloodrager && rank === 1 && westyrSlotRank(c) === rank && automaticSlots && (() => {
+              {bard && !cantrip && westyrSlotRank(c) === rank && automaticSlots && (() => {
                 const slots = Array.from({ length: automaticSlots[rank] ?? 0 }, (_, index) => `${rank}:${index}`)
                 return <span className="focus-tracker" role="group"
                   aria-label={`${slots.filter(key => !sc.spentSlots?.includes(key)).length} of ${slots.length} rank ${rank} spell slots remaining`}>

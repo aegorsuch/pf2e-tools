@@ -983,3 +983,13 @@ it('creates a rank 3 class slot for a character without spellcasting', () => {
   const withSpells = renderToStaticMarkup(<SpellsSection c={selectedTradition} entries={[...entries, spell]} save={() => {}} />)
   expect(withSpells).toContain('value="Fireball"')
 })
+
+it.each(['Bard', 'Sorcerer', 'Oracle', 'Psychic', 'Summoner'])('shows the Westyr bonus slot tracker for spontaneous %s', className => {
+  const repo = { name: "Westyr's Wayfinder Repository", type: 'Archetype Feat', level: 6 }
+  const c: Character = { ...base, className, level: 6, feats: [repo] }
+  const entries = [{ ...baseEntry(className), data: { tradition: 'Arcane' } }]
+  const slots = classSpellSlots(c)![1]
+  const html = (character: Character) => renderToStaticMarkup(<SpellsSection c={character} entries={entries} save={() => {}} />)
+  expect(html(c)).toContain(`aria-label="${slots} of ${slots} rank 1 spell slots remaining"`)
+  expect(html({ ...c, feats: [] })).not.toContain('rank 1 spell slots remaining')
+})
