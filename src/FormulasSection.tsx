@@ -5,7 +5,7 @@ import { ActionIcon } from './ActionIcon'
 import { EntryDescription } from './EntryDescription'
 import { SearchableSelect } from './SearchableSelect'
 import { contentAccessGranted, featRarity } from './featAccess'
-import { spellDamageLabel, spellDamageTypes } from './spellDamageTypes'
+import { DamageRoll } from './SpellDamage'
 import { collapseFormulaGrades, formulaGrants, formulaKey as key, gadgetBaseName, isAlchemicalFormula, isAlchemistFieldFormula, isCauldronConsumable, isGadget, isGrenade, isInvestigatorAlchemyFormula, knownFormulas, munitionsFormulaOptions, STANDARD_SNARE_FORMULAS, updateFormulaChoice } from './formulas'
 import type { Character, ContentEntry } from './types'
 
@@ -35,6 +35,13 @@ export function FormulaSearch({ c, items, knownKeys, allowRestricted, save }: {
     </li>)}</ul>}
     {q.length >= 2 && !matches.length && <small role="status">No matching formulas.</small>}
   </>
+}
+
+function snareDamages(entry: ContentEntry) {
+  const found = new Map<string, { label: string; dice: number; sides: number; type: string }>()
+  for (const match of entry.description.matchAll(/\b(\d+)d(\d+)\s+(acid|bleed|bludgeoning|cold|electricity|fire|force|mental|piercing|poison|slashing|sonic|spirit|vitality|void)\s+damage/gi))
+    found.set(match[0].toLowerCase(), { label: 'Damage', dice: Number(match[1]), sides: Number(match[2]), type: match[3].toLowerCase() })
+  return [...found.values()]
 }
 
 export function FormulasSummary({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
@@ -95,10 +102,12 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
     if (!count) return []
     const values = c[field] ?? []
     const available = availableFormulas(c, candidates)
+    let shown = false
     return Array.from({ length: count }, (_, i) => {
       const index = i + offset
       const current = gadgetBaseName(values[index] ?? '')
-      if (current) return null
+      if (current || shown) return null
+      shown = true
       const choices = available.filter(item => eligible(item, index) && (!distinct
         || !values.slice(0, count).some((name, i) => i !== index && typeof name === 'string'
           && key(gadgetBaseName(name)) === key(item.name)))
@@ -119,7 +128,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
         }}>
           <option value="">+</option>
           {current && !choices.some(item => item.name === current) && <option value={current} disabled>{current} (unavailable)</option>}
-          {choices.map(item => <option key={item.id} value={item.name}>{item.name}</option>)}
+          {choices.map(item => <option key={item.id} value={item.name}>{item.traits.some(trait => key(trait) === 'snare') ? `${item.name} (${String(item.level).padStart(2, '0')})` : item.name}</option>)}
         </SearchableSelect>
       </div>
     })
@@ -196,7 +205,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   const chips = (category: string) => <div className="gear-traits">{[...(knownGroups.get(category) ?? [])]    .sort((a, b) => a.formula.name.localeCompare(b.formula.name))
     .map(({ formula, entry }) => <span key={key(formula.name)} className="boost-trait">
       <EntryDescription className="gear-trait" name={formula.name} entry={entry} />
-      {category.endsWith('Snares') && spellDamageTypes(entry).length > 0 && <small>{spellDamageLabel(entry)}</small>}
+      {category.endsWith('Snares') && entry && snareDamages(entry).map(damage => <DamageRoll key={damage.type + damage.dice + damage.sides} name={`${formula.name} damage`} toggleResult preserveDamage resultOnButton omitDamageLabel damage={damage} />)}
       {(() => {
         const pool = poolOf(category, entry)
         if (!pool) return null
@@ -264,6 +273,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
       </div>}
       {cat === 'Other' && gadgets && <div className="col">
         {Array.from({ length: gadgetChoiceCount }, (_, index) => {
+          if (index !== Array.from({ length: gadgetChoiceCount }, (_, i) => i).find(i => !gadgetChoiceValues[i])) return null
           const current = gadgetBaseName(gadgetChoiceValues[index] ?? '')
           const choices = gadgetChoices.filter(item => key(item.name) === key(current) || !knownKeys.has(key(item.name)))
           if (current) return null
