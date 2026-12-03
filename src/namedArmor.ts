@@ -36,8 +36,9 @@ export const isMountainArmor = (name?: string) => !!name && PLATE_VARIANTS['Brea
 export const isIncendiaryArmor = (name?: string) => !!name && PLATE_VARIANTS['Incendiary Plate'].includes(name)
 export const mountainPoisonImmunities = (c: Character) =>
   (c.armors ?? []).filter(armor => isMountainArmor(armor.name) && armor.mountainPoisonImmunityActive)
+const SCALING_CLOTHING: Record<string, string> = { 'Cloister Robe': "Cloister Explorer's Clothing", 'Accoutrements of Bone': 'Accoutrements of Bone' }
 const ARMORS = new Set(['Ancestral Embrace', ANCESTRAL_HIDE, ANCESTRAL_LEATHER, ANCESTRAL_HEAVY_HIDE, "Slithermaw's Bane", "Slithermaw's Bane (Artifact)",
-  'Highhelm Stronghold Plate', 'Bastion of the Inheritor', 'Immortal Bastion', 'Library Robes', 'Numerian Steel Breastplate', 'Prismatic Plate', ...Object.keys(PLATE_VARIANTS)])
+  'Highhelm Stronghold Plate', 'Bastion of the Inheritor', 'Immortal Bastion', 'Library Robes', ...Object.keys(SCALING_CLOTHING), 'Numerian Steel Breastplate', 'Prismatic Plate', ...Object.keys(PLATE_VARIANTS)])
 const BASTION_NAMES: Record<string, string> = {
   'Highhelm Stronghold Plate': 'Highhelm Stronghold Bastion Plate',
   'Bastion of the Inheritor': 'Bastion Plate of the Inheritor',
@@ -56,6 +57,7 @@ export const isInheritorPlate = (name?: string) =>
 export const isHighhelmPlate = (name?: string) =>
   !!name && ['Highhelm Stronghold Bastion Plate', 'Highhelm Stronghold Full Plate',
     'Highhelm Stronghold Breastplate', 'Highhelm Stronghold Plate'].includes(name)
+export const isScalingClothing = (name?: string) => !!name && Object.values(SCALING_CLOTHING).includes(name)
 export const isLibraryRobes = (name?: string) => name === 'Library Robes' || name === 'Library Scroll Robes'
 export const libraryRobesRank = (level: number) => level >= 19 ? 9 : level >= 15 ? 8 : level >= 12 ? 6 : 5
 export const isSlithermawBane = (name?: string) =>
@@ -122,7 +124,7 @@ export function makeNamedArmorEntries(entries: ContentEntry[], runes: { name: st
         ?? (baseName === HEAVY_HIDE_ARMOR.name && entries.some(entry => entry.kind === 'armor'
           && !entry.deleted && entry.systems.includes('pf2e') && entry.name === 'Hide Armor') ? HEAVY_HIDE_ARMOR : undefined))
       if (!base || /\belven chain\b/i.test(item.description) && !elven) return []
-      const enchantment = /\+([1-4])\s+([^.!?\n]{0,100}?)\b(?:leather armor|heavy hide armor|hide armor|elven chain|bastion plate|full plate|breastplate|scroll robes)\b/i.exec(item.description)
+      const enchantment = /\+([1-4])\s+([^.!?\n]{0,100}?)\b(?:leather armor|heavy hide armor|hide armor|elven chain|bastion plate|full plate|breastplate|scroll robes|explorer.{1,4}s clothing)\b/i.exec(item.description)
       if (!enchantment) return []
       let properties = ` ${enchantment[2].toLowerCase()} `
       const fixed: string[] = WEAVE_ARMORS.has(item.name) ? ['Moonweave (Major)', 'Sunweave (Major)'] : []
@@ -146,7 +148,7 @@ export function makeNamedArmorEntries(entries: ContentEntry[], runes: { name: st
         && fixed.some(rune => /^Fortification(?: \(Greater\))?$/.test(rune))
       const traits = [...new Set([...base.traits.filter(trait => !notNoisy || trait.toLowerCase() !== 'noisy'), ...item.traits])]
       return [{
-        ...item, name: item.name === 'Library Robes' ? 'Library Scroll Robes' : item.name === 'Prismatic Plate' ? 'Pristmastic Breastplate' : BASTION_NAMES[item.name] ?? item.name, kind: 'armor' as const, traits,
+        ...item, name: item.name === 'Library Robes' ? 'Library Scroll Robes' : item.name === 'Prismatic Plate' ? 'Pristmastic Breastplate' : SCALING_CLOTHING[item.name] ?? BASTION_NAMES[item.name] ?? item.name, kind: 'armor' as const, traits,
         data: {
           ...base.data, ...item.data, price: item.data.price ?? '', item_subcategory: 'Specific Magic Armor',
           ...(item.baseOverride ? {
@@ -169,7 +171,7 @@ export function makeNamedArmorEntries(entries: ContentEntry[], runes: { name: st
           ...(elven ? { named_armor_elven: true, named_armor_material: /\bhigh-grade elven chain\b/i.test(item.description) ? 'High-grade dawnsilver elven chain' : 'Dawnsilver elven chain' } : {}),
           ...(WEAVE_ARMORS.has(item.name) || isImmortalBastion(item.name) || isInheritorPlate(item.name) || isScalingPlateVariant(item.name) ? { named_armor_material: 'Orichalcum' } : {}),
           ...(isHighhelmPlate(item.name) ? { named_armor_material: 'Keep Stone' } : {}),
-          ...(isImmortalBastion(item.name) || isInheritorPlate(item.name) || isHighhelmPlate(item.name) || isLibraryRobes(item.name) || isScalingPlateVariant(item.name) || ['Numerian Steel Breastplate', 'Prismatic Plate'].includes(item.name) ? { automatic_fundamentals: true } : {}),
+          ...(isImmortalBastion(item.name) || isInheritorPlate(item.name) || isHighhelmPlate(item.name) || isLibraryRobes(item.name) || isScalingClothing(SCALING_CLOTHING[item.name]) || isScalingPlateVariant(item.name) || ['Numerian Steel Breastplate', 'Prismatic Plate'].includes(item.name) ? { automatic_fundamentals: true } : {}),
           ...(item.name === 'Numerian Steel Breastplate' ? { resistances: 'fire=5' } : {}),
           ...(item.name === 'Prismatic Plate' ? { named_armor_material: 'Dawnsilver', named_armor_runes: [...new Set([...fixed, 'Glamered'])].join(';') } : {}),
           ...(item.name.startsWith('Rebounding ') ? { resistances: 'bludgeoning=5,piercing=5,slashing=5,force=10' } : {}),
@@ -195,7 +197,7 @@ export function scaledNamedArmorDescription(entry: ContentEntry, armor: OwnedArm
   if (entry.data.library_spell_rank) return `Stores one spell of up to rank ${entry.data.library_spell_rank}. ${entry.description}`
   const runes = armor.runes.map(rune => rune.replace(/^(.+) \((Lesser|Greater|Major|True)\)$/, '$2 $1').toLowerCase())
   const enhancements = [armor.potency ? `+${armor.potency}` : '', resilient, ...runes].filter(Boolean).join(' ')
-  return entry.description.replace(/\+[1-4]\s+[^.!?\n]{0,100}?\b(bastion plate|full plate|breastplate)\b/i,
+  return entry.description.replace(/\+[1-4]\s+[^.!?\n]{0,100}?\b(bastion plate|full plate|breastplate|explorer.{1,4}s clothing)\b/i,
     `${enhancements ? `${enhancements} ` : ''}$1`)
 }
 

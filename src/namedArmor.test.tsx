@@ -1145,6 +1145,25 @@ it('scales Library Robes fundamentals and Moonweave/Sunweave runes with level', 
     .toContainEqual({ key: 'library-robes', rank: 9, source: 'Library Scroll Robes' })
 })
 
+it('scales Cloister Explorer\'s Clothing and Accoutrements of Bone fundamentals with level', () => {
+  const clothing: ContentEntry = { ...hide, id: 'explorers-clothing', name: "Explorer's Clothing", traits: [],
+    data: { ...hide.data, ac: 0, dex_cap: 5, strength: 0, armor_category: 'Unarmored', bulk: 0 } }
+  const catalog = [clothing,
+    item('Cloister Robe', ["**Base Armor** [Explorer's Clothing](/Armor.aspx?ID=2)", '---',
+      "The robe is +1 resilient explorer's clothing."].join('\n\n'), { bulk: 1 }),
+    item('Accoutrements of Bone', ["**Base Armor** [Explorer's Clothing](/Armor.aspx?ID=39)", '---',
+      'This set of +1 resilient explorer’s clothing is lined with bones.'].join('\n\n'), { bulk: 0 })]
+  expect(makeNamedArmorEntries(catalog, []).map(entry => entry.name))
+    .toEqual(["Cloister Explorer's Clothing", 'Accoutrements of Bone'])
+  for (const name of ["Cloister Explorer's Clothing", 'Accoutrements of Bone']) {
+    const armor = owned(name)
+    for (const [level, potency, resilient] of [[1, 0, 0], [8, 1, 1], [14, 2, 2], [20, 3, 3]] as const) {
+      expect(effectiveArmor({ ...character, level, armors: [armor] }, catalog, armor)).toMatchObject({ potency, resilient })
+    }
+    expect(effectiveArmor({ ...character, level: 20, armors: [armor] }, catalog, armor).material).toBeUndefined()
+  }
+})
+
 it('imports actual Library Robes and Scroll Robes with scaling enhancements', () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
   const catalog = mapAonHits(hits.filter(hit => hit._source?.name === 'Library Robes'
