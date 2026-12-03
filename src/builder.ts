@@ -6620,7 +6620,7 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
     grants.push({ name: feat.name, source: c.className!, level: 2 })
   }
   for (const feat of c.systems.includes('sf2e') ? activeFeatsNamed(c, 'Mutantest Goblin') : []) {
-    if (feat.choice === 'Chromatophores') grants.push({ name: 'Terrain Stalker', source: 'Mutantest Goblin', level: featTakenLevel(feat) })
+    if (feat.choice === 'Chromatophores') grants.push({ name: 'Terrain Stalker', choice: 'Areas of bright artificial light', source: 'Mutantest Goblin', level: featTakenLevel(feat) })
     if (activeFeatsNamed(c, 'Mutanter Goblin').length)
       grants.push({ name: 'Augmented Body', source: 'Mutantest Goblin', level: Math.max(featTakenLevel(feat),
         Math.min(...activeFeatsNamed(c, 'Mutanter Goblin').map(featTakenLevel))) })
