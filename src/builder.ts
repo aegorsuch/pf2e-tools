@@ -8360,6 +8360,10 @@ const graftAttacks: ContentEntry[] = [
   { ...FIST, id: 'sf2e:augmentation:laser-eye', name: 'Laser Eye', systems: ['sf2e'],
     traits: ['Agile', 'Concealable', 'Fire', 'Tech', 'Unarmed'],
     data: { ...FIST.data, weapon_group: 'Laser', weapon_type: 'Ranged', damage: '1d4 fire', range: 60, augmentation: 'Laser eye' } },
+  { ...FIST, id: 'sf2e:augmentation:predator-teeth', name: 'Jaws', systems: ['sf2e'],
+    traits: ['Grapple', 'Unarmed'], data: { ...FIST.data, weapon_group: 'Brawling', damage: '1d6 piercing', augmentation: 'Predator Teeth' } },
+  { ...FIST, id: 'sf2e:augmentation:vampiric-teeth', name: 'Jaws', systems: ['sf2e'],
+    traits: ['Agile', 'Finesse', 'Unarmed'], data: { ...FIST.data, weapon_group: 'Knife', damage: '1d4 piercing', augmentation: 'Vampiric Teeth' } },
   { ...FIST, id: 'sf2e:augmentation:hook-claws', name: 'Claws', systems: ['sf2e'],
     traits: ['Agile', 'Finesse', 'Unarmed'], data: { ...FIST.data, weapon_group: 'Brawling', damage: '1d6 slashing', augmentation: 'Hook Claws' } },
 ]

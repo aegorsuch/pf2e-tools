@@ -425,6 +425,8 @@ it.each([
   ['Bone Blade', 'sf2e:augmentation:bone-blade', '1d6 piercing', 'Knife'],
   ['Laser eye', 'sf2e:augmentation:laser-eye', '1d4 fire', 'Laser'],
   ['Hook Claws (Commercial)', 'sf2e:augmentation:hook-claws', '1d6 slashing', 'Brawling'],
+  ['Predator Teeth (Commercial)', 'sf2e:augmentation:predator-teeth', '1d6 piercing', 'Brawling'],
+  ['Vampiric Teeth (Tactical)', 'sf2e:augmentation:vampiric-teeth', '1d4 piercing', 'Knife'],
 ])('grants the unarmed attack from installed %s augmentation', (name, id, damage, group) => {
   const c: Character = { ...base, systems: ['sf2e'], augmentations: [{ id: 'a', entryId: 'a', name, slot: 'standard' }] }
   const attack = ownedWeapons(c, []).find(weapon => weapon.id === id)!
@@ -434,7 +436,7 @@ it.each([
   expect(ownedWeapons({ ...c, augmentations: [] }, []).some(weapon => weapon.id === id)).toBe(false)
 })
 
-it.each(['sf2e:augmentation:claws', 'sf2e:augmentation:bone-blade', 'sf2e:augmentation:laser-eye', 'supplemental:venom-spur'])(
+it.each(['sf2e:augmentation:claws', 'sf2e:augmentation:bone-blade', 'sf2e:augmentation:laser-eye', 'sf2e:augmentation:predator-teeth', 'sf2e:augmentation:vampiric-teeth', 'supplemental:venom-spur'])(
   'uses weapon upgrades, not runes, for %s', id => {
     expect(usesWeaponUpgrades(weaponEntry([], '', id))).toBe(true)
   })
