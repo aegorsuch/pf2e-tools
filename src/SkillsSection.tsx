@@ -64,8 +64,14 @@ export function ResistanceSummary({ c, entries }: Pick<SectionProps, 'c' | 'entr
       && other.value > r.value)
     return <span key={`${r.damage}:${r.source}`}>{index > 0 && ', '}{r.damage.replace(/ \(radiation only\)$/i, '')} {r.value}
       {note && <SourceNote source={r.source} note={note} />}
-      {subsets.map(subset => <SourceNote key={`${subset.damage}:${subset.source}`} source={subset.source}
-        note={`Grants ${subset.damage} resistance ${subset.value}. ${RESISTANCE_NOTES[subset.source] ?? ''}`.trim()} />)}</span>
+      {subsets.map(subset => {
+        const subsetNote = RESISTANCE_NOTES[subset.source]
+        const grant = `Grants ${subset.damage} resistance ${subset.value}.`
+        return subsetNote
+          ? <SourceNote key={`${subset.damage}:${subset.source}`} source={subset.source}
+            note={`${grant} ${subsetNote}`} />
+          : <span key={`${subset.damage}:${subset.source}`}>, {grant} ({subset.source})</span>
+      })}</span>
   }) : 'None'}
     {activeFeatsNamed(c, 'Harden Flesh').length > 0 && <>
       {' '}<SourceNote source="Harden Flesh"

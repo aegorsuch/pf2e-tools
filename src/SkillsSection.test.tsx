@@ -2875,6 +2875,20 @@ it('does not add a redundant source note to Mutant Physique physical resistance'
   expect(html).not.toContain('Mutant Physique note')
 })
 
+it('shows unconditional subset resistance and source inline without an asterisk', () => {
+  const slashingWard: ContentEntry = { ...ranger, id: 'slashing-ward', kind: 'feat', name: 'Slashing Ward',
+    data: { resistances: 'Slashing=3' } }
+  const reboundingBreastplate: ContentEntry = { ...ranger, id: 'rebounding-breastplate', kind: 'feat',
+    name: 'Rebounding Breastplate', data: { resistances: 'Slashing (except adamantine)=5' } }
+  const c: Character = { ...base, feats: [
+    { name: slashingWard.name, type: 'General Feat', level: 1 },
+    { name: reboundingBreastplate.name, type: 'General Feat', level: 1 },
+  ] }
+  const html = renderToStaticMarkup(<ResistanceSummary c={c} entries={[slashingWard, reboundingBreastplate]} />)
+  expect(html).toContain('Grants Slashing (except adamantine) resistance 5. (Rebounding Breastplate)')
+  expect(html).not.toContain('aria-label="Rebounding Breastplate note"')
+})
+
 it('shows Chirurgeon Crafting as an alternative to Medicine without changing its rank', () => {
   const c: Character = { ...base, level: 12, className: 'Alchemist', subclass: 'Bomber',
     abilities: { ...base.abilities, int: 18 }, rankOverrides: { Crafting: 2, Medicine: 0 },
