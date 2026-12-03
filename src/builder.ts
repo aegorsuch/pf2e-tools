@@ -1847,6 +1847,7 @@ export function featPrerequisiteChecker(c: Character, entries: ContentEntry[], l
           ...automaticFeatGrants(character, entries).map((feat) => feat.name),
           ...tokens(byName(entries, 'background', character.background)?.data.feat),
           ...(character.className === 'Druid' && (character.order ?? subclass) === 'Animal' ? ['Animal Companion'] : []),
+          ...(character.className === 'Alchemist' && character.systems.includes('pf2e') ? ['Advanced Alchemy'] : []),
           ...(character.companions?.length ? ['an animal companion'] : []),
         ] },
         get swimSpeed() { return movementSpeeds(withoutBattleForm(character), entries).some(speed => speed.name === 'Swim' && speed.feet > 0) },

@@ -24,6 +24,12 @@ const target = (prerequisite: string) => entry('feat', 'Target', { prerequisite 
 const check = (prerequisite: string, c = base, entries: ContentEntry[] = [], level = c.level) =>
   featPrerequisiteChecker(c, entries, level)(target(prerequisite))
 
+it('treats every Alchemist as having Advanced Alchemy', () => {
+  const entries = [entry('feat', 'Advanced Alchemy', {}, 4, ['Archetype'])]
+  expect(check('Advanced Alchemy', { ...base, className: 'Alchemist', subclass: undefined }, entries).missing).toEqual([])
+  expect(check('Advanced Alchemy', base, entries).missing).toContain('Advanced Alchemy')
+})
+
 it('orders eligible feats by level and their displayed names', () => {
   const entries = [
     entry('feat', 'Anchoring Arrow', {}, 2, ['Barbarian']),
