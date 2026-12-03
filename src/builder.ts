@@ -11734,7 +11734,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     && ANIMAL_BRUTALITY_TRAITS.some(trait => trait === brutality.trait)
     && !entry.traits.includes(brutality.trait)) entry = { ...entry, traits: [...entry.traits, brutality.trait] }
   if (entry && bestial && w.id === 'bestial:Bird:Beak'
-    && (c.feats.some(feat => /^Tusks(?: \(Orc\))?$/i.test(feat.name)) || activeAnimalFeatures(c, entries).includes('Jaws'))
+    && c.feats.some(feat => /^Tusks(?: \(Orc\))?$/i.test(feat.name))
     && !entry.traits.some(trait => trait.toLowerCase() === 'finesse')) entry = { ...entry, traits: [...entry.traits, 'Finesse'] }
   const nephilimBrutality = !!entry && c.systems.includes('pf2e')
     && activeFeatsNamed(c, 'Bestial Brutality').length > 0
@@ -11746,7 +11746,8 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   if (formAttack) entry = formAttack
   const animalFeature = animalFeatureWeapon(entries, w)
   if (entry && !formAttack && animalFeature && activeAnimalFeatures(c, entries).includes(animalFeature)) {
-    const finesseJaws = animalFeature === 'Jaws' && getSettings().animalFeatureFinesseJaws
+    const finesseJaws = animalFeature === 'Jaws' && (getSettings().animalFeatureFinesseJaws
+      || c.feats.some(feat => /^Tusks(?: \(Orc\))?$/i.test(feat.name)))
     const spellAttack = animalFeature === 'Claws' ? ANIMAL_FEATURE_CLAWS : ANIMAL_FEATURE_JAWS
     if (finesseJaws && w.id === ANIMAL_FEATURE_JAWS.id) {
       entry = { ...entry, description: 'Animal Feature grants a finesse jaws unarmed attack dealing 1d6 piercing damage.',
