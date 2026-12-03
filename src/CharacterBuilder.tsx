@@ -14,7 +14,7 @@ import { featTakenLevel } from './featChoices'
 import { ABILITY_LABEL, WARRIOR_LEGEND_DAMAGE_TYPES, ancestryHitPointBreakdown, canUseThunderAndFang, deitySanctification, boostSlots, classFeatures, deityFavoredWeapons, deityLabel, divineApexAbilities, hasPersonalUpgradeSlot, warriorLegendWeakness } from './builder'
 import { ClassFeatures } from './ClassFeatures'
 import { classArchetypeSlotViews, featSectionGrants, SearchableFeatSlots } from './FeatSlots'
-import { ArmorList, PersonalUpgradeSlot, AugmentationCapacity, Augmentations, BulkLimits, DermalPlatingToggle, Gadgets, GrenadeMods, GrenadeSpecialist, HandwrapsGear, MunitionsCrafter, SimplePoisons, WarmaskGear } from './GearSection'
+import { ArmorList, PersonalUpgradeSlot, AugmentationCapacity, Augmentations, augmentationCount, BulkLimits, DermalPlatingToggle, Gadgets, GrenadeMods, GrenadeSpecialist, HandwrapsGear, MunitionsCrafter, SimplePoisons, WarmaskGear } from './GearSection'
 import { adoptedAncestryText } from './featChoices'
 import { gradedItemBase, withUpgradedGradedGear } from './gradedItems'
 import { ActionIcon } from './ActionIcon'
@@ -27,7 +27,7 @@ import { boneShieldActive, canUseGiantStature, hasDermalPlating, isSpellActive, 
 import { MinionsContent, MinionsSummary } from './MinionsSection'
 import { FormulasContent, FormulasSummary } from './FormulasSection'
 import { companionEmpathyBracelets, constructCompanionChange, faithfulSteedChange } from './companions'
-import { automaticBackpack, automaticBackpackIndex, automaticSkillItems, equippedHands, historianEyeSlash, hasInvestedTrait, investedEquipmentQuantity, investedItemCount, isQuantumMultitoolAppendage, tattooInvestmentDetails, totalHandCapacity } from './builder'
+import { automaticBackpack, automaticBackpackIndex, automaticSkillItems, equippedHands, historianEyeSlash, hasInvestedTrait, investedEquipmentQuantity, investedItemCount, isQuantumMultitoolAppendage, ownedArmors, ownedShields, tattooInvestmentDetails, totalHandCapacity } from './builder'
 import { ethnicityLabel, ethnicityOptions } from './featAccess'
 import { db } from './db'
 import { TotalBreakdown } from './TotalBreakdown'
@@ -37,7 +37,7 @@ import { clearItemGlitching, setEnduringMod } from './mechanicEnduring'
 import { TechnomancerFeatures } from './TechnomancerFeatures'
 import { GREATER_CROSS_PLATFORM_APPLICATION_FEAT, TECHNOMANCER_LANGUAGE_RULES, TECHNOMANCER_PROGRAMMING_LANGUAGES, VERSATILE_FIRMWARE_FEAT } from './technomancer'
 import { CharacterPictures } from './CharacterPictures'
-import { isGrenade, withBreachingGrenades } from './formulas'
+import { gadgetLimits, grenadeLimits, isGrenade, isMunitionsAmmunition, munitionsLimits, withBreachingGrenades } from './formulas'
 import { subclassBaseDescription, subclassFeatureRows } from './subclassFeatures'
 import { carriedBulk } from './carriedBulk'
 import { withSpellVariants } from './spellVariants'
@@ -321,6 +321,7 @@ function ancestryFeatureRows(entry: ContentEntry | undefined, c: Character, entr
 }
 
 type EquipmentRow = { item: Character['equipment'][number]; index: number; entry?: ContentEntry }
+const itemCountLabel = (count: number) => `${count} ${count === 1 ? 'Item' : 'Items'}`
 const visibleEquipmentGroup = (group: EquipmentGroupName): EquipmentGroupName =>
   ['Rings', 'Scrolls', 'Tattoos', 'Toolkits', 'Grafts', 'Grenades', 'Bombs', 'Mutagens'].includes(group) ? group : 'Other equipment'
 
@@ -779,10 +780,32 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const boneShield = boneShieldActive(c)
   const raiseShieldLabel = shieldRaiseLabel(shield)
   const weaponCount = ownedWeapons(c, entries).length
+  const groupQuantity = (group: EquipmentGroupName) => equipmentGroups[group].reduce((total, row) => total + Math.max(0, row.item.qty), 0)
+  const automaticQuantity = (group: EquipmentGroupName) => skillItems.filter(item => item.index < 0 && visibleEquipmentGroup(item.group) === group).length
+  const eye = historianEyeSlash(c, entries)
+  const emblem = selectedShoantiEmblem(c)
+  const tattooCount = groupQuantity('Tattoos') + automaticQuantity('Tattoos')
+    + Number(c.systems.includes('pf2e') && activeFeatsNamed(c, 'Tattooed Historian Dedication').length > 0
+      && !c.equipment.some(item => item.name === 'Storied Skin' && item.qty > 0))
+    + Number(!!eye && eye.index < 0)
+    + Number(!!emblem && !c.equipment.some(item => item.name === emblem && item.qty > 0))
+  const toolkitCount = groupQuantity('Toolkits') + automaticQuantity('Toolkits')
+    + (c.systems.includes('sf2e') && c.augmentations?.some(item => isQuantumMultitoolAppendage(item.name)) ? 3 : 0)
+  const grenadePreparationLimit = grenadeLimits(c, entries)?.prepared ?? 0
+  const grenadeCount = groupQuantity('Grenades') + (c.grenadePreparations ?? []).slice(0, grenadePreparationLimit).filter(Boolean).length
+  const pairedEmpathyBracelets = companionEmpathyBracelets(c, entries)
+  const equipmentCount = (['Grafts', 'Other equipment', 'Rings', 'Scrolls'] as const)
+    .reduce((total, group) => total + groupQuantity(group) + automaticQuantity(group), 0)
+    + Number(!!backpack && backpackIndex < 0) + pairedEmpathyBracelets.length + ownedShields(c).length
+    + Number(c.systems.includes('pf2e') && activeFeatsNamed(c, 'Orc Warmask').length > 0)
+    + Number(hasMagicWarriorMask(c) && !equipmentGroups['Other equipment'].some(row => row.item.name === SHADOWED_SCALE_MASK && row.item.qty > 0))
+    + (hasPersonalUpgradeSlot(c) ? (c.personalUpgrades?.length ?? 0) : 0)
+    + (c.gadgetPreparations ?? []).slice(0, gadgetLimits(c, entries)?.prepared ?? 0).filter(Boolean).length
+    + (c.munitionsPreparations ?? []).slice(0, munitionsLimits(c)?.prepared ?? 0)
+      .reduce((total, name) => total + (name ? entries.some(entry => entry.name === name && isMunitionsAmmunition(entry)) ? 4 : 1 : 0), 0)
   const handsUsed = equippedHands(c, entries)
   const handLimit = totalHandCapacity(c)
   const bulk = carriedBulk(c, entries)
-  const pairedEmpathyBracelets = companionEmpathyBracelets(c, entries)
   const featGrants = featSectionGrants(c, entries, ['skill', 'general'], featSlots)
   const archetypeGrants = featSectionGrants(c, entries, ['archetype'], featSlots)
   const ancestryGrants = featSectionGrants(c, entries, ['ancestry'], featSlots)
@@ -885,7 +908,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       </DeferredDetails>
 
       <DeferredDetails>
-        <summary className="character-section-summary"><strong>Armor</strong></summary>
+        <summary className="character-section-summary"><strong>Armor</strong><span>{itemCountLabel(ownedArmors(c, entries).length)}</span></summary>
         <DeferredContent>{() => <div className="character-section-content">
           <ArmorProficiency c={c} entries={entries} />
           <ArmorList {...section} part="armor" />
@@ -893,7 +916,8 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       </DeferredDetails>
 
       {(c.systems.includes('sf2e') || settings.autorecognitionLens) && <DeferredDetails>
-        <summary className="character-section-summary"><strong>Augmentations</strong> <AugmentationCapacity c={c} /></summary>
+        <summary className="character-section-summary"><strong>Augmentations</strong>
+          <span>{itemCountLabel(augmentationCount(c))}{c.systems.includes('sf2e') && <>, <AugmentationCapacity c={c} /></>}</span></summary>
         <div className="character-section-content">
           <Augmentations {...section} hideHeading />
         </div>
@@ -923,7 +947,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       </DeferredDetails>
 
       {c.systems.includes('pf2e') && <DeferredDetails>
-        <summary className="character-section-summary"><strong>Bombs</strong></summary>
+        <summary className="character-section-summary"><strong>Bombs</strong><span>{itemCountLabel(groupQuantity('Bombs'))}</span></summary>
         <div className="character-section-content">
           <EquipmentGroup {...section} group="Bombs" rows={equipmentGroups.Bombs} hideHeading />
         </div>
@@ -1181,7 +1205,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       <DeferredDetails>
         <summary className="character-section-summary">
           <strong>Equipment</strong>
-          <span>{bulk.bulk === undefined ? '?' : String(bulk.bulk).padStart(2, '0')}/{bulk.maximum} Bulk, {handsUsed}/{handLimit} Hands{c.systems.includes('pf2e') && `, ${investedItemCount(c, entries)}/10 Invested`}</span>
+          <span>{itemCountLabel(equipmentCount)}, {bulk.bulk === undefined ? '?' : String(bulk.bulk).padStart(2, '0')}/{bulk.maximum} Bulk, {handsUsed}/{handLimit} Hands{c.systems.includes('pf2e') && `, ${investedItemCount(c, entries)}/10 Invested`}</span>
         </summary>
         <DeferredContent>{() => <div className="character-section-content">
           <BulkLimits {...section} />
@@ -1207,7 +1231,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       </DeferredDetails>
       {featSection('general')}
       <DeferredDetails>
-        <summary className="character-section-summary"><strong>Grenades</strong></summary>
+        <summary className="character-section-summary"><strong>Grenades</strong><span>{itemCountLabel(grenadeCount)}</span></summary>
         <div className="character-section-content">
           <GrenadeSpecialist {...section} />
           <EquipmentGroup {...section} group="Grenades" rows={equipmentGroups.Grenades} hideHeading />
@@ -1229,7 +1253,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         <MinionsContent {...section} />
       </DeferredDetails>
       {c.systems.includes('pf2e') && <DeferredDetails>
-        <summary className="character-section-summary"><strong>Mutagens</strong></summary>
+        <summary className="character-section-summary"><strong>Mutagens</strong><span>{itemCountLabel(groupQuantity('Mutagens'))}</span></summary>
         <div className="character-section-content">
           <EquipmentGroup {...section} group="Mutagens" rows={equipmentGroups.Mutagens} hideHeading />
         </div>
@@ -1259,17 +1283,17 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       </DeferredDetails>
       <DeferredDetails>
         <summary className="character-section-summary"><strong>Tattoos</strong>
-          {(() => {
+          <span>{itemCountLabel(tattooCount)}{(() => {
             const tattoos = tattooInvestmentDetails(c, entries)
-            return tattoos.capacity > 0 ? <span>{tattoos.used}/{tattoos.capacity} Free</span> : null
-          })()}
+            return tattoos.capacity > 0 ? <>, <span>{tattoos.used}/{tattoos.capacity} Free</span></> : null
+          })()}</span>
         </summary>
         <div className="character-section-content">
           <EquipmentGroup {...section} group="Tattoos" rows={equipmentGroups.Tattoos} skillItems={skillItems} hideHeading />
         </div>
       </DeferredDetails>
       <DeferredDetails>
-        <summary className="character-section-summary"><strong>Toolkits</strong></summary>
+        <summary className="character-section-summary"><strong>Toolkits</strong><span>{itemCountLabel(toolkitCount)}</span></summary>
         <div className="character-section-content">
           <EquipmentGroup {...section} group="Toolkits" rows={equipmentGroups.Toolkits} skillItems={skillItems} hideHeading />
         </div>

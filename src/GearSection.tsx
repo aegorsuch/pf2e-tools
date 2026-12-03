@@ -366,6 +366,24 @@ export function AugmentationCapacity({ c }: Pick<SectionProps, 'c'>) {
   </>
 }
 
+function grantedAugmentations(c: Character) {
+  const dermalGrade = DERMAL_GRADES.find(grade => grade.name === (c.dermalPlating?.grade ?? 'Commercial')) ?? DERMAL_GRADES[0]
+  const datajack = testSubjectDatajack(c)
+  return [
+    ...(hasCyborgHeritage(c) ? [{ name: 'Comm Unit', source: 'Cyborg' }] : []),
+    ...(datajack ? [{ name: datajack.name, source: 'Test-Subject Ysoki' }] : []),
+    ...(activeFeatsNamed(c, 'Rat Retinal HUD').length ? [{ name: 'Autorecognition Lens', source: 'Rat Retinal HUD' }]
+      : getSettings().autorecognitionLens ? [{ name: 'Autorecognition Lens', source: '' }] : []),
+    ...(activeFeatsNamed(c, 'Thresher Ko-1 Frame').length ? [{ name: `Dermal Plating (${dermalGrade.name})`, source: 'Thresher Ko-1 Frame' }] : []),
+    ...(activeFeatsNamed(c, 'Hardpoint').length ? [{ name: 'Hideaway Limb (Tactical)', source: 'Hardpoint' }] : []),
+  ]
+}
+
+export function augmentationCount(c: Character) {
+  return c.systems.includes('sf2e') ? (c.augmentations?.length ?? 0) + grantedAugmentations(c).length
+    : getSettings().autorecognitionLens ? 1 : 0
+}
+
 export function Augmentations({ c, entries, save, hideHeading = false }: SectionProps & { hideHeading?: boolean }) {
   const [apexOnly, setApexOnly] = useState(false)
   const [trait, setTrait] = useState('')
@@ -384,15 +402,7 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
   const wornEntry = worn && armorEntry(c, entries, worn.name, worn.id)
   const wingsRestricted = !!wornEntry && !['Light', 'Unarmored'].includes(armorCategory(wornEntry) ?? '')
   const dermalGrade = DERMAL_GRADES.find(grade => grade.name === (c.dermalPlating?.grade ?? 'Commercial')) ?? DERMAL_GRADES[0]
-  const datajack = testSubjectDatajack(c)
-  const granted = [
-    ...(hasCyborgHeritage(c) ? [{ name: 'Comm Unit', source: 'Cyborg' }] : []),
-    ...(datajack ? [{ name: datajack.name, source: 'Test-Subject Ysoki' }] : []),
-    ...(activeFeatsNamed(c, 'Rat Retinal HUD').length ? [{ name: 'Autorecognition Lens', source: 'Rat Retinal HUD' }]
-      : getSettings().autorecognitionLens ? [{ name: 'Autorecognition Lens', source: '' }] : []),
-    ...(activeFeatsNamed(c, 'Thresher Ko-1 Frame').length ? [{ name: `Dermal Plating (${dermalGrade.name})`, source: 'Thresher Ko-1 Frame' }] : []),
-    ...(activeFeatsNamed(c, 'Hardpoint').length ? [{ name: 'Hideaway Limb (Tactical)', source: 'Hardpoint' }] : []),
-  ]
+  const granted = grantedAugmentations(c)
   const displayed = [
     ...granted.map(item => ({ kind: 'granted' as const, item })),
     ...installed.filter((item, index) => !/^Bone Blade(?:\s*\([^)]*\))?$/i.test(item.name)

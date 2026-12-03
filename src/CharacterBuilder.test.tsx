@@ -126,6 +126,9 @@ it('automatically grants and upgrades Marvelous Medicines in Toolkits without in
   expect(equipmentGroupName(content.entries.find(entry => entry.name === 'Marvelous Medicines'), 'Marvelous Medicines', 'Other equipment')).toBe('Toolkits')
   const markup = renderToStaticMarkup(<CharacterBuilder character={saved} onClose={() => {}} />)
   const toolkits = markup.split('<strong>Toolkits</strong>')[1].split('<strong>Weapons</strong>')[0]
+  expect(toolkits).toContain('<span>1 Item</span>')
+  expect(renderToStaticMarkup(<CharacterBuilder character={{ ...saved, equipment: [] }} onClose={() => {}} />))
+    .toContain('<strong>Toolkits</strong><span>1 Item</span>')
   expect(toolkits).toContain('Marvelous Medicines (Greater)')
   expect(toolkits).toMatch(/<button type="button" aria-haspopup="dialog">Marvelous Medicines \(Greater\)/)
   expect(toolkits).not.toContain('Marvelous Medicines (Greater) (Invested)')
@@ -1416,10 +1419,10 @@ it('shows carried bulk and shared hand usage in Equipment and Weapons headers', 
   try {
     const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
     const markup = render(c)
-    expect(markup).toContain('<strong>Equipment</strong><span>04/10 Bulk, 2/2 Hands, 0/10 Invested</span>')
+    expect(markup).toContain('<strong>Equipment</strong><span>2 Items, 04/10 Bulk, 2/2 Hands, 0/10 Invested</span>')
     expect(markup).toContain('<strong>Weapons</strong><span>3 Weapons, 2/2 Hands</span>')
     const unequipped = render({ ...c, shield: { ...c.shield!, equipped: false } })
-    expect(unequipped).toContain('<strong>Equipment</strong><span>04/10 Bulk, 1/2 Hands, 0/10 Invested</span>')
+    expect(unequipped).toContain('<strong>Equipment</strong><span>2 Items, 04/10 Bulk, 1/2 Hands, 0/10 Invested</span>')
     expect(unequipped).toContain('<strong>Weapons</strong><span>3 Weapons, 1/2 Hands</span>')
     const defense = markup.slice(markup.indexOf('<strong>Defense</strong>'), markup.indexOf('<strong>Deity</strong>'))
     expect(defense).toContain('aria-label="Equipped Steel Shield" checked=""')
@@ -1473,7 +1476,7 @@ it('does not count generated attacks as carried bulk', () => {
   }
   try {
     const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
-    expect(markup).toContain('<strong>Equipment</strong><span>04/10 Bulk,')
+    expect(markup).toMatch(/<strong>Equipment<\/strong><span>\d+ Items?, 04\/10 Bulk,/)
   } finally { content.entries = [] }
 })
 
@@ -1492,7 +1495,7 @@ it('does not count legacy equipment weapons and armor twice', () => {
   }
   try {
     expect(renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />))
-      .toContain('<strong>Equipment</strong><span>02/10 Bulk,')
+      .toMatch(/<strong>Equipment<\/strong><span>\d+ Items?, 02\/10 Bulk,/)
   } finally { content.entries = [] }
 })
 
@@ -1560,10 +1563,12 @@ it('orders equipment groups alphabetically and separates grafts and tattoos from
     expect(equipment).not.toContain('Add Weapon')
     const grenades = markup.slice(markup.indexOf('<strong>Grenades</strong>'), markup.indexOf('<strong>Languages</strong>'))
     expect(grenades).toContain('Frag Grenade')
+    expect(grenades).toContain('<span>1 Item</span>')
     expect(equipment.slice(equipment.indexOf('<h4>Other equipment</h4>'), equipment.indexOf('<h4>Rings</h4>')))
       .not.toContain('Frag Grenade')
     const mutagens = markup.slice(markup.indexOf('<strong>Mutagens</strong>'), markup.indexOf('<strong>Picture</strong>'))
     expect(mutagens).toContain('Bestial Mutagen (Moderate)')
+    expect(mutagens).toContain('<span>1 Item</span>')
     expect(mutagens).toMatch(/<button type="button" aria-haspopup="dialog">Bestial Mutagen \(Moderate\)<\/button>/)
     expect(mutagens).toContain('aria-label="Increase Bestial Mutagen (Moderate) quantity"')
     expect(mutagens).toContain('aria-label="Decrease Bestial Mutagen (Moderate) quantity" disabled=""')
@@ -1573,6 +1578,7 @@ it('orders equipment groups alphabetically and separates grafts and tattoos from
     expect(mutagens).not.toContain('<h4>Mutagens</h4>')
     const bombs = markup.slice(markup.indexOf('<strong>Bombs</strong>'), markup.indexOf('<strong>Class</strong>'))
     expect(bombs).toContain("Alchemist&#x27;s Fire (Lesser)")
+    expect(bombs).toContain('<span>2 Items</span>')
     expect(bombs).toMatch(/<button type="button" aria-haspopup="dialog">Alchemist&#x27;s Fire \(Lesser\)<\/button>/)
     expect(bombs).toContain('aria-label="Add Bombs"')
     expect(bombs).toContain('quantity"')
@@ -1612,6 +1618,7 @@ it('shows a locked Storied Skin tattoo for an active Tattooed Historian without 
   }
   try {
     expect(render(c)).toMatch(/<button type="button" aria-haspopup="dialog">Storied Skin<\/button>/)
+    expect(render(c)).toContain('<span>2 Items</span>')
     expect(render(c)).not.toContain('Remove</button>')
     expect(c.equipment).toEqual([])
     expect(render({ ...c, level: 1 })).not.toContain('Storied Skin')
@@ -1676,6 +1683,7 @@ it('marks tattoos using free investment and displays used and total slots', () =
     lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
   const tattoos = markup.slice(markup.indexOf('<strong>Tattoos</strong>'), markup.indexOf('<strong>Weapons</strong>'))
+  expect(tattoos).toContain('<span>4 Items, <span>3/3 Free</span></span>')
   expect(tattoos).toContain('<span>3/3 Free</span>')
   expect(tattoos).toContain('Eye Slash (True)')
   expect(tattoos).toMatch(/<button type="button" aria-haspopup="dialog">Eye Slash \(True\)<\/button>/)
@@ -1684,6 +1692,27 @@ it('marks tattoos using free investment and displays used and total slots', () =
   expect(investedItemCount(c, content.entries)).toBe(1)
   const fewer = renderToStaticMarkup(<CharacterBuilder character={{ ...c, equipment: [] }} onClose={() => {}} />)
   expect(fewer).toContain('<span>2/3 Free</span>')
+})
+
+it('counts equipped inventory, granted augmentations, armor, and prepared grenades in section headers', () => {
+  const previous = getSettings()
+  onTestFinished(() => { updateSettings(previous); content.entries = [] })
+  updateSettings({ autorecognitionLens: true, automaticGear: false })
+  const c: Character = { id: 'item-counts', systems: ['sf2e'], name: 'Test', level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Grenade Specialist', type: 'Class Feat', level: 1 }],
+    equipment: [{ name: 'Rope', qty: 2 }],
+    armors: [{ id: 'armor', name: 'Armor', potency: 0, resilient: 0, runes: [], worn: true }],
+    augmentations: [{ id: 'blade1', entryId: 'bone-blade', name: 'Bone Blade', slot: 'standard' },
+      { id: 'blade2', entryId: 'bone-blade', name: 'Bone Blade', slot: 'standard' }],
+    grenadePreparations: ['Grenade A', 'Grenade B', 'Beyond limit'],
+    lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
+  expect(markup).toContain('<strong>Armor</strong><span>1 Item</span>')
+  expect(markup).toContain('<strong>Augmentations</strong><span>3 Items, ')
+  expect(markup).toContain('<strong>Grenades</strong><span>2 Items</span>')
+  expect(markup).toMatch(/<strong>Equipment<\/strong><span>2 Items, /)
+  expect(markup).toContain('<strong>Toolkits</strong><span>0 Items</span>')
 })
 
 it('groups existing and selectable toolkits separately from other equipment', () => {
@@ -1704,6 +1733,7 @@ it('groups existing and selectable toolkits separately from other equipment', ()
     const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
     const section = markup.slice(markup.indexOf('<strong>Toolkits</strong>'), markup.indexOf('<strong>Weapons</strong>'))
     expect(section).toContain('Hacking Toolkit (Tactical)')
+    expect(section).toContain('<span>1 Item</span>')
     expect(section).toMatch(/<button type="button" aria-haspopup="dialog">Hacking Toolkit \(Tactical\)<\/button>/)
     expect(section).toContain('>Remove</button>')
   } finally { content.entries = [] }
@@ -1725,6 +1755,7 @@ it.each([['Commercial', 1], ['Tactical', 2]] as const)(
       expect(toolkits).toContain('Infiltrator&#x27;s Toolkit (Tactical)')
       expect(toolkits).toContain('Maker&#x27;s Toolkit (Tactical)')
       expect(toolkits).toContain('Repair Toolkit (Tactical)')
+      expect(toolkits).toContain('<span>3 Items</span>')
       expect(toolkits).toMatch(/<button type="button" aria-haspopup="dialog">Infiltrator&#x27;s Toolkit \(Tactical\)/)
       expect(toolkits).toMatch(/<button type="button" aria-haspopup="dialog">Maker&#x27;s Toolkit \(Tactical\)/)
       expect(toolkits).toMatch(/<button type="button" aria-haspopup="dialog">Repair Toolkit \(Tactical\)/)
