@@ -784,7 +784,7 @@ export function WeaponUpgrades({ entries, weapon, upgrades, limit, onChange, eff
       optionLevel={value => options.find(entry => entry.id === value)?.level} onChange={event => {
       if (options.some(entry => entry.id === event.target.value)) onChange([...upgrades, event.target.value])
     }}>
-      <option value="">{crystals ? 'Add orbital crystal...' : 'Add weapon upgrade...'}</option>
+      <option value="">+</option>
       {options.map(entry => <option key={entry.id} value={entry.id}>{entry.name} (Level {entry.level})</option>)}
     </SearchableSelect>}
   </div>
@@ -2227,6 +2227,20 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 { ...(c.mechanicEnduringMod?.kind === 'weapon' && c.mechanicEnduringMod.item === last.id ? setEnduringMod(c) : {}),
                   ...clearItemGlitching(c, 'weapon', last.id) })
             })}>×</button>
+        const upgradesEditor = upgradeWeapon && a.entry && !linkedSource ? (
+          <WeaponUpgrades entries={entries} weapon={a.entry} upgrades={w.upgrades ?? []}
+                effectiveUpgrades={a.upgrades}
+                limit={augmentationUpgradeSlots(c, a.entry) !== undefined
+                  ? augmentationUpgradeSlots(c, a.entry)! + a.upgrades.filter(upgrade => !(w.upgrades ?? []).includes(upgrade.id)
+                    && /^(?:Grappling Module|Protection Grid|Shoving Module)$/.test(upgrade.name.replace(/\s*\([^)]*\)$/, ''))).length
+                  : (typeof a.entry.data.upgrade_slots === 'number' ? Math.max(0, a.entry.data.upgrade_slots - (a.entry.data.raptorial_edge ? 1 : 0)) : undefined)}
+                raptorialEdgeUpgrade={a.entry.data.raptorial_edge ? {
+                  checked: raptorialEdgeImproved(c, w),
+                  disabled: getSettings().automaticSfWeaponUpgrades && c.level >= 15,
+                  onChange: improved => update(w.id, { raptorialImproved: improved }),
+                } : undefined}
+                onChange={upgrades => update(w.id, { upgrades })} />
+        ) : null
         if (displayOnly) return <div key={w.id} className="gear-card">
           <div className="weapon-offense-header">
             <strong><EntryDescription name={annotatedName} entry={witchAttackEntry(c, entries, w.id, a.entry)}
@@ -2256,7 +2270,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             entries={entries} options={[]} limit={0} freeRunes={activeFreeRunes} level={c.level}
             source={strengthSource ? `Animal Strength: ${strengthSource.name}`
               : linkedSource ? `Inherited from ${linkedSource.name}` : unarmed ? `Inherited from ${handwrapItem.name}` : undefined} />}
-          <AttackUpgrades attack={a} />
+          {!solarCrystals && upgradesEditor || <AttackUpgrades attack={a} />}
           {namedSource !== 'Serithtial' && namedWeaponNotes}
           {attackSummaries.map(summary => summary.attack.range > 0 && !inlineRange(summary) && !summary.attack.traits.some(trait => /^thrown(?:\s|$)/i.test(trait.trim()))
             && <small key={`${summary.form ?? 'weapon'}-range`}>{summary.form ? `${summary.form} range` : 'Range'} {summary.attack.range} feet</small>)}
@@ -2399,18 +2413,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             </div>}
             {upgradeWeapon && a.entry && !linkedSource && <>
               {(w.runes.length > 0 || w.potency > 0 || w.striking > 0) && <small role="status">Saved runes are inactive on this weapon.</small>}
-              <WeaponUpgrades entries={entries} weapon={a.entry} upgrades={w.upgrades ?? []}
-                effectiveUpgrades={a.upgrades}
-                limit={augmentationUpgradeSlots(c, a.entry) !== undefined
-                  ? augmentationUpgradeSlots(c, a.entry)! + a.upgrades.filter(upgrade => !(w.upgrades ?? []).includes(upgrade.id)
-                    && /^(?:Grappling Module|Protection Grid|Shoving Module)$/.test(upgrade.name.replace(/\s*\([^)]*\)$/, ''))).length
-                  : (typeof a.entry.data.upgrade_slots === 'number' ? Math.max(0, a.entry.data.upgrade_slots - (a.entry.data.raptorial_edge ? 1 : 0)) : undefined)}
-                raptorialEdgeUpgrade={a.entry.data.raptorial_edge ? {
-                  checked: raptorialEdgeImproved(c, w),
-                  disabled: getSettings().automaticSfWeaponUpgrades && c.level >= 15,
-                  onChange: improved => update(w.id, { raptorialImproved: improved }),
-                } : undefined}
-                onChange={upgrades => update(w.id, { upgrades })} />
+              {upgradesEditor}
             </>}
             {weaponRuneEditor}
             <div className="row">
