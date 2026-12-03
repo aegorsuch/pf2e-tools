@@ -792,8 +792,22 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const shieldCantrip = knowsSpell(c, entries, 'Shield')
   const boneShield = boneShieldActive(c)
   const raiseShieldLabel = shieldRaiseLabel(shield)
-  const weaponCount = ownedWeapons(c, entries).length
   const groupQuantity = (group: EquipmentGroupName) => equipmentGroups[group].reduce((total, row) => total + Math.max(0, row.item.qty), 0)
+  const weaponCount = ownedWeapons(c, entries).length + groupQuantity('Bombs')
+  const consumableGroupSummary = (group: 'Bombs' | 'Mutagens') => {
+    const counts = new Map<string, number>()
+    for (const { item, entry } of equipmentGroups[group]) {
+      if (item.qty <= 0) continue
+      const base = entry ? gradedItemBase(entry) : item.name
+      const name = group === 'Mutagens' ? base.replace(/\s+Mutagen$/i, '') : base
+      counts.set(name, (counts.get(name) ?? 0) + item.qty)
+    }
+    if (!counts.size) return itemCountLabel(0)
+    return [...counts].sort(([a], [b]) => a.localeCompare(b)).map(([name, count]) => {
+      const plural = group === 'Bombs' && count !== 1 && !name.endsWith('s') ? `${name}s` : name
+      return `${count} ${plural}`
+    }).join(', ')
+  }
   const automaticQuantity = (group: EquipmentGroupName) => skillItems.filter(item => item.index < 0 && visibleEquipmentGroup(item.group) === group).length
   const eye = historianEyeSlash(c, entries)
   const emblem = selectedShoantiEmblem(c)
@@ -960,7 +974,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       </DeferredDetails>
 
       {c.systems.includes('pf2e') && <DeferredDetails>
-        <summary className="character-section-summary"><strong>Bombs</strong><span>{itemCountLabel(groupQuantity('Bombs'))}</span></summary>
+        <summary className="character-section-summary"><strong>Bombs</strong><span>{consumableGroupSummary('Bombs')}</span></summary>
         <div className="character-section-content">
           <EquipmentGroup {...section} group="Bombs" rows={equipmentGroups.Bombs} hideHeading />
         </div>
@@ -1283,7 +1297,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         <MinionsContent {...section} />
       </DeferredDetails>
       {c.systems.includes('pf2e') && <DeferredDetails>
-        <summary className="character-section-summary"><strong>Mutagens</strong><span>{itemCountLabel(groupQuantity('Mutagens'))}</span></summary>
+        <summary className="character-section-summary"><strong>Mutagens</strong><span>{consumableGroupSummary('Mutagens')}</span></summary>
         <div className="character-section-content">
           <EquipmentGroup {...section} group="Mutagens" rows={equipmentGroups.Mutagens} hideHeading />
         </div>

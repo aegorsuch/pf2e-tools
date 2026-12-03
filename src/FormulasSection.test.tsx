@@ -2,7 +2,6 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { Children, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { expect, it, vi } from 'vitest'
 import { FormulaSearch, FormulasContent, FormulasSection, FormulasSummary } from './FormulasSection'
-import { PickerSort } from './PickerSort'
 import { EntryDescription } from './EntryDescription'
 import * as builder from './builder'
 import { GrenadeSpecialist, MunitionsCrafter } from './GearSection'
@@ -38,16 +37,62 @@ it('adds Alchemist, research field, and Alchemical Crafting choices to known for
   expect(grants).toMatchObject({ alchemist: 4, alchemistFields: ['Bomber'], alchemicalCrafting: 4 })
   expect(knownFormulas(character, catalog)).toEqual(expect.arrayContaining([
     { name: names[1], source: 'Alchemist' },
-    { name: names[0], source: 'Alchemist Research Field' },
-    { name: names[2], source: 'Alchemical Crafting' },
+    { name: "Alchemist's Fire", source: 'Bomber' },
+    { name: 'Bestial Mutagen', source: 'Alchemical Crafting' },
   ]))
   const markup = renderToStaticMarkup(<FormulasSection c={character} entries={catalog} save={() => {}} />)
   expect(markup).toContain('3 known; 3/10 choices')
-  const field = markup.split('aria-label="Research field formula 2"')[1].split('</select>')[0]
+  expect(markup).toContain('<strong>Formulae</strong>')
+  expect(markup).toContain('<b>Bomber</b>')
+  expect(markup).not.toContain('Research field formula')
+  const field = markup.split('aria-label="Bomber formula 2"')[1].split('</select>')[0]
   expect(field).not.toContain('Giant Centipede Venom')
   expect(field).not.toContain(names[0])
   expect(knownFormulas({ ...character, className: 'Fighter' }, catalog)).toEqual([])
   expect(formulaGrants({ ...character, subclass: 'Chirurgeon' }, catalog).alchemistFields).toEqual(['Chirurgeon'])
+})
+
+it('groups alchemist formulas by research field and merges graded choices', () => {
+  const poison = item('Giant Centipede Venom (Lesser)', 1, ['Alchemical', 'Poison'])
+  const strongerPoison = item('Giant Centipede Venom (Moderate)', 3, ['Alchemical', 'Poison'])
+  const otherPoison = item('Black Adder Venom', 1, ['Alchemical', 'Poison'])
+  const bomb = item('Bottled Lightning (Lesser)', 1, ['Alchemical', 'Bomb'])
+  const strongerBomb = item('Bottled Lightning (Moderate)', 3, ['Alchemical', 'Bomb'])
+  const ghostCharge = item('Ghost Charge (Lesser)', 1, ['Alchemical', 'Bomb'])
+  const mutagen = item('Juggernaut Mutagen (Lesser)', 1, ['Alchemical', 'Mutagen'])
+  const bestialMutagen = item('Bestial Mutagen (Lesser)', 1, ['Alchemical', 'Mutagen'])
+  const catalog = [poison, strongerPoison, otherPoison, bomb, strongerBomb, ghostCharge, mutagen, bestialMutagen]
+  const character: Character = { ...c, className: 'Alchemist', subclass: 'Toxicologist', level: 3,
+    feats: [{ name: 'Versatile Researcher', type: 'Class Feat', level: 2, slot: 'class:2:0', choice: 'Bomber' },
+      { name: 'Versatile Researcher', type: 'Class Feat', level: 3, slot: 'class:3:0', choice: 'Mutagenist' }],
+    alchemistFieldFormulas: [poison.name, '', bomb.name, '', mutagen.name, ''] }
+  const known = knownFormulas(character, catalog)
+  expect(known).toEqual(expect.arrayContaining([
+    { name: 'Giant Centipede Venom', source: 'Toxicologist' },
+    { name: 'Bottled Lightning', source: 'Bomber' },
+    { name: 'Juggernaut Mutagen', source: 'Mutagenist' },
+  ]))
+
+  const markup = renderToStaticMarkup(<FormulasSection c={character} entries={catalog} save={() => {}} />)
+  expect(markup).toContain('<strong>Formulae</strong>')
+  expect(markup).toContain('<b>Toxicologist</b>')
+  expect(markup).toContain('<b>Bomber</b>')
+  expect(markup).toContain('<b>Mutagenist</b>')
+  expect(markup).not.toContain('Research field formula')
+  expect(markup).toMatch(/class="feat-picker-button icon-button"[^>]*>\+<\/button>/)
+  const choicesFor = (label: string) =>
+    new RegExp(`<select aria-label="${label}"[^>]*>([\\s\\S]*?)</select>`).exec(markup)?.[1] ?? ''
+  const toxicologistChoices = choicesFor('Toxicologist formula 2')
+  const bomberChoices = choicesFor('Bomber formula 2')
+  const mutagenistChoices = choicesFor('Mutagenist formula 2')
+  expect(toxicologistChoices).toContain('Black Adder Venom')
+  expect(toxicologistChoices).not.toContain('Bottled Lightning')
+  expect(toxicologistChoices).not.toContain('(Level')
+  expect(bomberChoices).toContain('Ghost Charge')
+  expect(bomberChoices).not.toContain('Juggernaut Mutagen')
+  expect(bomberChoices).not.toContain('(Level')
+  expect(mutagenistChoices).toContain('Bestial Mutagen')
+  expect(mutagenistChoices).not.toContain('Bottled Lightning')
 })
 
 it('searches and adds formulas without recalculating other formula grants', () => {
@@ -89,10 +134,10 @@ it('searches and adds formulas without recalculating other formula grants', () =
   } finally { ranks.mockRestore() }
 })
 
-it('sorts matching formulas by name or level before applying the result limit', () => {
+it('sorts matching formulas alphabetically before applying the result limit', () => {
   const items = [item('Snare Zebra', 1, ['Snare']), item('Snare Alpha', 5, ['Snare']),
     item('Snare Beta', 2, ['Snare'])]
-  let phase = 0
+  let typed = false
   const orders: string[][] = []
   function InspectSearch() {
     const tree = FormulaSearch({ c, items, knownKeys: new Set(), allowRestricted: false, save: () => {} })
@@ -103,22 +148,19 @@ it('sorts matching formulas by name or level before applying the result limit', 
       visit(child.props.children as ReactNode)
     })
     visit(tree)
-    if (phase === 0) {
-      phase++
+    if (!typed) {
+      typed = true
       ;(elements.find(element => element.type === 'input')!.props.onChange as (event: unknown) => void)({ target: { value: 'snare' } })
     } else {
       const descriptions = elements.filter(element => element.type === EntryDescription)
       expect(descriptions.every(element => element.props.deferDetails === true)).toBe(true)
       orders.push(descriptions.map(element => String(element.props.name)))
-      if (phase === 1) {
-        phase++
-        ;(elements.find(element => element.type === PickerSort)!.props.onChange as (value: string) => void)('level')
-      }
     }
     return tree
   }
-  renderToStaticMarkup(<InspectSearch />)
-  expect(orders).toEqual([['Snare Alpha', 'Snare Beta', 'Snare Zebra'], ['Snare Zebra', 'Snare Beta', 'Snare Alpha']])
+  const markup = renderToStaticMarkup(<InspectSearch />)
+  expect(markup).not.toContain('Level')
+  expect(orders).toEqual([['Snare Alpha', 'Snare Beta', 'Snare Zebra']])
 })
 
 it('evaluates each proficiency level once per formula summary or editor render', () => {
@@ -221,10 +263,10 @@ it('offers only eligible initial and alternative snares without inventing Brastl
   const markup = renderToStaticMarkup(<FormulasSection c={character} entries={entries} save={() => {}} />)
   expect(markup.match(/<select aria-label="Snare Crafting formula \d"/g)).toHaveLength(4)
   expect(markup).not.toContain('Choose four common 1st-level snare formulas')
-  expect(markup).toContain('Spike Snare (Level 1)')
-  expect(markup).not.toContain('Rare Snare (Level 1)')
-  expect(markup).not.toContain('High Snare (Level 5)')
-  expect(markup).toContain('Low Snare (Level 4)')
+  expect(markup).toContain('>Spike Snare</option>')
+  expect(markup).not.toContain('>Rare Snare</option>')
+  expect(markup).not.toContain('>High Snare</option>')
+  expect(markup).toContain('>Low Snare</option>')
   expect(markup).not.toContain('You must have access to each formula')
   expect(knownFormulas({ ...character, brastlewarkFormulaMode: undefined }, entries).map(formula => formula.name))
     .toEqual(['Alarm Snare'])
@@ -273,7 +315,7 @@ it('tracks gadget formula and daily preparation limits without deleting dormant 
   const markup = renderToStaticMarkup(<FormulasSection c={character} entries={[gadget]} save={() => {}} />)
   expect(markup).toContain('Gadget formula 6')
   expect(markup).toContain('2/6 choices')
-  expect(markup).not.toContain('<b>Gadget Specialist</b>')
+  expect(markup).toContain('<b>Gadget Specialist</b>')
   expect(gadgetLimits({ ...character, rankOverrides: { Crafting: 4 } }, [gadget])).toEqual({ formulas: 9, prepared: 8 })
   expect(knownFormulas({ ...character, rankOverrides: { Crafting: 2 } }, [gadget]).map(formula => formula.name)).not.toContain('Stored')
   expect(character.gadgetFormulaChoices?.[5]).toBe('Stored')
@@ -300,7 +342,7 @@ it('groups gadget grades under base formulas and grows formula slots on demand',
   expect(html).not.toContain('aria-label="Gadget formula 2"')
   expect(html).toContain('aria-label="Add gadget formula"')
   expect(html).toContain('aria-label="Clear Gadget formula 1"')
-  expect(html).not.toContain('<b>Gadget Specialist</b>')
+  expect(html).toContain('<b>Gadget Specialist</b>')
   expect(html).not.toContain('Lesser Maelstromic Destabilizer')
   expect(html).not.toContain('Moderate Maelstromic Destabilizer')
   expect(html).not.toContain('Major Maelstromic Destabilizer')
@@ -408,9 +450,9 @@ it('adds Munitions Crafter formulas and prepares bombs or ammunition in daily ba
   const formulas = renderToStaticMarkup(<FormulasSection c={character} entries={catalog} save={() => {}} />)
   expect(formulas.match(/<select aria-label="Munitions Crafter formula \d"/g)).toHaveLength(4)
   expect(formulas).toContain('2/4 choices')
-  expect(formulas).toContain(`${ammunition.name} (Level 1)`)
-  expect(formulas).not.toContain('Rare Bomb (Level 1)')
-  expect(formulas).not.toContain('Greater Alchemical Ammunition (Level 2)')
+  expect(formulas).toContain(`>${ammunition.name}</option>`)
+  expect(formulas).not.toContain('>Rare Bomb</option>')
+  expect(formulas).not.toContain('>Greater Alchemical Ammunition</option>')
   expect(renderToStaticMarkup(<FormulasSection c={{ ...character, munitionsFormulaChoices: [bomb.name, bomb.name] }}
     entries={catalog} save={() => {}} />))
     .toMatch(/<option value="Bottled Lightning" disabled="" selected="">Bottled Lightning \(unavailable\)<\/option>/)

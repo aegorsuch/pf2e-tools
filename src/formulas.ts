@@ -184,7 +184,9 @@ export function knownFormulas(c: Character, entries: ContentEntry[], grants = fo
   const { sources: { snareCrafting, brastlewark, munitionsCrafter }, snares, gadgets, grenades, cauldron, investigatorAlchemy, alchemist, alchemistFields: fields, alchemicalCrafting } = grants
   const groups = [
     { source: 'Alchemist', names: (c.alchemistFormulas ?? []).slice(0, alchemist) },
-    { source: 'Alchemist Research Field', names: (c.alchemistFieldFormulas ?? []).slice(0, fields.length * 2) },
+    ...fields.map((field, index) => ({
+      source: field, names: (c.alchemistFieldFormulas ?? []).slice(index * 2, index * 2 + 2),
+    })),
     { source: 'Alchemical Crafting', names: (c.alchemicalCraftingFormulas ?? []).slice(0, alchemicalCrafting) },
     { source: 'Alchemical Sciences', names: (c.investigatorAlchemicalFormulas ?? []).slice(0, investigatorAlchemy?.formulas ?? 0) },
     { source: 'Snare Crafting', names: snareCrafting ? c.snareFormulaChoices ?? [] : [] },
@@ -206,7 +208,10 @@ export function knownFormulas(c: Character, entries: ContentEntry[], grants = fo
   ]
   const known = new Map<string, { name: string; source: string }>()
   for (const group of groups) for (const name of group.names) {
-    if (typeof name === 'string' && name.trim() && !known.has(formulaKey(name))) known.set(formulaKey(name), { name, source: group.source })
+    if (typeof name === 'string' && name.trim()) {
+      const formula = gadgetBaseName(name)
+      if (!known.has(formulaKey(formula))) known.set(formulaKey(formula), { name: formula, source: group.source })
+    }
   }
   return [...known.values()].sort((a, b) => a.name.localeCompare(b.name))
 }

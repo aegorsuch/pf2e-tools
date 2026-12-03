@@ -137,7 +137,10 @@ function catalog(entries: ContentEntry[]) {
 function matchingSpellNames(index: ReturnType<typeof catalog>, text: string) {
   let matches = index.nameMatches.get(text)
   if (!matches) {
-    matches = Array.from(text.matchAll(index.names), match => ({ name: match[0], index: match.index }))
+    matches = []
+    index.names.lastIndex = 0
+    let match: RegExpExecArray | null
+    while ((match = index.names.exec(text))) matches.push({ name: match[0], index: match.index })
     if (index.nameMatches.size >= 2048) index.nameMatches.delete(index.nameMatches.keys().next().value!)
     index.nameMatches.set(text, matches)
   }

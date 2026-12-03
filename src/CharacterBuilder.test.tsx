@@ -84,7 +84,7 @@ it('grants locked level-appropriate backpacks without replacing saved equipment'
 
   const ranger = { ...c, level: 17 }
   const renderGear = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
-    .split('<strong>Equipment</strong>')[1].split('<strong>Formulas</strong>')[0]
+    .split('<strong>Equipment</strong>')[1].split('<strong>Formulae</strong>')[0]
   updateSettings({ automaticGear: false })
   const baseline = investedItemCount(ranger, content.entries)
   updateSettings({ automaticGear: true })
@@ -1239,7 +1239,7 @@ it('shows the paired Bracelet of Empathy while a companion wears its collar', ()
   }
   try {
     const equipment = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
-      .split('<strong>Equipment</strong>')[1].split('<strong>Formulas</strong>')[0]
+      .split('<strong>Equipment</strong>')[1].split('<strong>Formulae</strong>')[0]
     expect(equipment).toContain('Bracelet of Empathy')
     expect(equipment).toContain('1/10 Invested')
     expect(equipment.indexOf('Azure Boots')).toBeLessThan(equipment.indexOf('Bracelet of Empathy'))
@@ -1374,7 +1374,7 @@ it('shows ancestry-specific Lore in Skills and feat-adjusted Bulk limits inside 
     for (const label of ['ancestry', 'heritage', 'background', 'class', 'deity'])
       expect(markup).not.toContain(`aria-label="Search ${label}"`)
     expect(markup).toContain('Human Lore')
-    const gear = markup.slice(markup.indexOf('<strong>Equipment</strong>'), markup.indexOf('<strong>Formulas</strong>'))
+    const gear = markup.slice(markup.indexOf('<strong>Equipment</strong>'), markup.indexOf('<strong>Formulae</strong>'))
     expect(gear).toContain('aria-label="Bulk limits"')
     expect(gear).toContain('Encumbered above <b>8</b> Bulk; maximum <b>13</b> Bulk.')
   } finally { content.entries = [] }
@@ -1388,7 +1388,7 @@ it('offers weapon creation in the Weapons section', () => {
     lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
   }
   const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
-  const equipment = markup.slice(markup.indexOf('<strong>Equipment</strong>'), markup.indexOf('<strong>Formulas</strong>'))
+  const equipment = markup.slice(markup.indexOf('<strong>Equipment</strong>'), markup.indexOf('<strong>Formulae</strong>'))
   const weapons = markup.slice(markup.indexOf('<strong>Weapons</strong>'))
   expect(equipment).not.toContain('Add Weapon')
   expect(equipment).not.toContain('Add Armor')
@@ -1527,19 +1527,27 @@ it('orders equipment groups alphabetically and separates grafts and tattoos from
   content.entries = [item('Caligni Eyes', 'Grafts'), item('Spider Lily', 'Tattoos'), item('Rope', 'Adventuring Gear'),
     { ...item('Frag Grenade', 'Alchemical Items'), traits: ['Grenade'] },
     { ...item('Bestial Mutagen (Moderate)', 'Alchemical Items'), traits: ['Mutagen'] },
+    { ...item('Juggernaut Mutagen (Lesser)', 'Alchemical Items'), traits: ['Mutagen'] },
+    { ...item('Juggernaut Mutagen (Moderate)', 'Alchemical Items'), traits: ['Mutagen'] },
+    { ...item('Quicksilver Mutagen (Moderate)', 'Alchemical Items'), traits: ['Mutagen'] },
+    { ...item('Acid Flask (Lesser)', 'Alchemical Items'), traits: ['Bomb'] },
     { ...item("Alchemist's Fire (Lesser)", 'Alchemical Items'), traits: ['Bomb'] },
+    { ...item('Ghost Charge', 'Alchemical Items'), traits: ['Bomb'] },
     { ...item('Black Adder Venom', 'Alchemical Items'), traits: ['Poison', 'Injury'] }]
   const c: Character = { id: 'equipment-order', systems: ['pf2e', 'sf2e'], name: 'Test', level: 1,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
     feats: ['Poison Weapon', 'Cheek Pouches', 'Gadget Specialist', 'Grenade Specialist', 'Munitions Crafter']
       .map(name => ({ name, type: 'Class Feat', level: 1 })),
-    equipment: [...['Spider Lily', 'Rope', 'Caligni Eyes', 'Arrows', 'Bolts', 'Bullets', 'Black Adder Venom', 'Bestial Mutagen (Moderate)']
+    equipment: [...['Spider Lily', 'Rope', 'Caligni Eyes', 'Arrows', 'Bolts', 'Bullets', 'Black Adder Venom', 'Bestial Mutagen (Moderate)',
+      'Juggernaut Mutagen (Lesser)']
       .map(name => ({ name, qty: 1 })), { name: 'Frag Grenade', qty: 1, group: 'Other equipment' },
-      { name: "Alchemist's Fire (Lesser)", qty: 2, group: 'Other equipment' }],
+      { name: 'Juggernaut Mutagen (Moderate)', qty: 2 }, { name: 'Quicksilver Mutagen (Moderate)', qty: 3 },
+      { name: 'Acid Flask (Lesser)', qty: 3 }, { name: "Alchemist's Fire (Lesser)", qty: 2, group: 'Other equipment' },
+      { name: 'Ghost Charge', qty: 3, group: 'Other equipment' }],
     lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   try {
     const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
-    const equipment = markup.slice(markup.indexOf('<strong>Equipment</strong>'), markup.indexOf('<strong>Formulas</strong>'))
+    const equipment = markup.slice(markup.indexOf('<strong>Equipment</strong>'), markup.indexOf('<strong>Formulae</strong>'))
     const headers = [...equipment.matchAll(/<h4>([^<]+)(?:<small\b[^>]*>[^<]*<\/small>)?<\/h4>/g)].map(match => match[1].trim())
     expect(headers).toEqual(['Gadgets', 'Munitions', 'Other equipment', 'Rings', 'Scrolls', 'Shield'])
     expect(equipment).not.toContain('Cheek Pouches')
@@ -1570,7 +1578,7 @@ it('orders equipment groups alphabetically and separates grafts and tattoos from
       .not.toContain('Frag Grenade')
     const mutagens = markup.slice(markup.indexOf('<strong>Mutagens</strong>'), markup.indexOf('<strong>Picture</strong>'))
     expect(mutagens).toContain('Bestial Mutagen (Moderate)')
-    expect(mutagens).toContain('<span>1 Item</span>')
+    expect(mutagens).toContain('<span>1 Bestial, 3 Juggernaut, 3 Quicksilver</span>')
     expect(mutagens).toMatch(/<button type="button" aria-haspopup="dialog">Bestial Mutagen \(Moderate\)<\/button>/)
     expect(mutagens).toContain('aria-label="Increase Bestial Mutagen (Moderate) quantity"')
     expect(mutagens).toContain('aria-label="Decrease Bestial Mutagen (Moderate) quantity" disabled=""')
@@ -1580,10 +1588,11 @@ it('orders equipment groups alphabetically and separates grafts and tattoos from
     expect(mutagens).not.toContain('<h4>Mutagens</h4>')
     const bombs = markup.slice(markup.indexOf('<strong>Bombs</strong>'), markup.indexOf('<strong>Class</strong>'))
     expect(bombs).toContain("Alchemist&#x27;s Fire (Lesser)")
-    expect(bombs).toContain('<span>2 Items</span>')
+    expect(bombs).toContain('<span>3 Acid Flasks, 2 Alchemist&#x27;s Fires, 3 Ghost Charges</span>')
     expect(bombs).toMatch(/<button type="button" aria-haspopup="dialog">Alchemist&#x27;s Fire \(Lesser\)<\/button>/)
     expect(bombs).toContain('aria-label="Add Bombs"')
     expect(bombs).toContain('quantity"')
+    expect(markup).toContain('<span>9 Weapons,')
     expect(equipment).not.toContain("Alchemist&#x27;s Fire")
   } finally { content.entries = [] }
 })
@@ -1846,7 +1855,7 @@ it('shows existing equipment stacks without quantity controls', () => {
     lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const before = JSON.stringify(c)
   const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
-  const equipment = markup.split('<strong>Equipment</strong>')[1].split('<strong>Formulas</strong>')[0]
+  const equipment = markup.split('<strong>Equipment</strong>')[1].split('<strong>Formulae</strong>')[0]
   expect(equipment).not.toContain('type="number"')
   expect(equipment).toContain('x20')
   expect(equipment).not.toContain('x1')
@@ -1864,7 +1873,7 @@ it('opens item details from saved equipment names without changing the stack', (
   const before = JSON.stringify(c)
   try {
     const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
-      .split('<strong>Equipment</strong>')[1].split('<strong>Formulas</strong>')[0]
+      .split('<strong>Equipment</strong>')[1].split('<strong>Formulae</strong>')[0]
     expect(markup).toMatch(/<button[^>]*aria-haspopup="dialog"[^>]*>Rope<\/button>/)
     expect(markup).toContain(item.description)
     expect(markup).toContain(String(item.data.url))
@@ -2033,7 +2042,7 @@ it.each([undefined, 'Gloves', 'Hands'] as const)('separates handwrap inventory a
   content.entries = entries
   try {
     const equipment = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
-      .split('<strong>Equipment</strong>')[1].split('<strong>Formulas</strong>')[0]
+      .split('<strong>Equipment</strong>')[1].split('<strong>Formulae</strong>')[0]
     const handwraps = equipment.split('<h4>Other equipment</h4>')[1].split('<h4>Rings</h4>')[0]
     expect(equipment).not.toContain('<h4>Handwraps</h4>')
     expect(handwraps).toContain('Gloves of Storing')
@@ -2064,7 +2073,7 @@ it('places the personalized Warmask only in Mask, with its bonus inside its deta
     equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   try {
     const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
-    const equipment = markup.split('<strong>Equipment</strong>')[1].split('<strong>Formulas</strong>')[0]
+    const equipment = markup.split('<strong>Equipment</strong>')[1].split('<strong>Formulae</strong>')[0]
     const mask = equipment.split('<h4>Other equipment</h4>')[1].split('<h4>Rings</h4>')[0]
     expect(mask).toContain('aria-haspopup="dialog">Warmask</button>')
     expect(mask).toContain('Power source: The Land (Primal). +1 item bonus to Nature checks.')
@@ -2105,7 +2114,7 @@ it('shows existing equipment in one list while retaining saved placements', () =
   content.entries = [boots]
   try {
     const equipment = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
-      .split('<strong>Equipment</strong>')[1].split('<strong>Formulas</strong>')[0]
+      .split('<strong>Equipment</strong>')[1].split('<strong>Formulae</strong>')[0]
     const other = equipment.split('<h4>Other equipment</h4>')[1].split('<h4>Rings</h4>')[0]
     expect(other.match(/>Azure Boots<\/button>/g)).toHaveLength(2)
     expect(equipment).not.toContain('<h4>Boots</h4>')
@@ -2134,7 +2143,7 @@ it.each([undefined, 'Belt', 'Belts', 'Waist'] as const)('merges automatic and sa
   content.entries = [belt]
   try {
     const equipment = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
-      .split('<strong>Equipment</strong>')[1].split('<strong>Formulas</strong>')[0]
+      .split('<strong>Equipment</strong>')[1].split('<strong>Formulae</strong>')[0]
     expect(equipment).not.toContain('<h4>Belt</h4>')
     expect(equipment).not.toContain('<h4>Belts</h4>')
     expect(equipment).not.toContain('<h4>Waist</h4>')
@@ -2312,7 +2321,7 @@ it('alphabetizes collapsible main sections without showing other feat slots', ()
   const headings = [...markup.matchAll(/<summary class="character-section-summary"><strong>([^<]+)<\/strong>/g)]
     .map((match) => match[1])
   expect(headings).toEqual([
-    'Ability Scores', 'Ancestry', 'Armor', ...(getSettings().autorecognitionLens ? ['Augmentations'] : []), 'Background', 'Bombs', 'Class', 'Dedications', 'Defense', 'Deity', 'Equipment', 'Formulas',
+    'Ability Scores', 'Ancestry', 'Armor', ...(getSettings().autorecognitionLens ? ['Augmentations'] : []), 'Background', 'Bombs', 'Class', 'Dedications', 'Defense', 'Deity', 'Equipment', 'Formulae',
     'General Feats', 'Grafts', 'Grenades', 'Languages', 'Minions', 'Mutagens', 'Picture', 'Senses and Speed', 'Skill Feats', 'Skills', 'Statuses', 'Tattoos', 'Toolkits', 'Weapons',
   ])
   expect(markup.match(/<details class="character-section">/g)).toHaveLength(headings.length)

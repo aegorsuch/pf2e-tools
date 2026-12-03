@@ -14,6 +14,7 @@ type Props = Omit<ComponentPropsWithoutRef<'select'>, 'multiple' | 'defaultValue
   value: string
   label?: string
   emptyLabel?: string
+  buttonClassName?: string
   onPrepare?: () => void
   onClear?: () => void
   optionCount?: number
@@ -32,7 +33,7 @@ type Props = Omit<ComponentPropsWithoutRef<'select'>, 'multiple' | 'defaultValue
 
 const PAGE = 100
 
-export function SearchableSelect({ label, emptyLabel = 'Choose', onPrepare, onClear, optionCount, alwaysSearchable = false, defaultSortOrder = 'name', filters, hasActiveFilters = false, primaryDetails = false, renderDetails, searchText, optionLevel, optionSortName, optionSpell, optionSystems, children, onChange, value, ...props }: Props) {
+export function SearchableSelect({ label, emptyLabel = 'Choose', buttonClassName, onPrepare, onClear, optionCount, alwaysSearchable = false, defaultSortOrder = 'name', filters, hasActiveFilters = false, primaryDetails = false, renderDetails, searchText, optionLevel, optionSortName, optionSpell, optionSystems, children, onChange, value, ...props }: Props) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [limit, setLimit] = useState(PAGE)
@@ -98,7 +99,7 @@ export function SearchableSelect({ label, emptyLabel = 'Choose', onPrepare, onCl
     {label && <label htmlFor={id}>{label}</label>}
     <span className="searchable-select-control">
       {searchable && <button onFocus={onPrepare} onPointerDown={onPrepare}
-        type="button" id={id} className="feat-picker-button" aria-label={props['aria-label']} aria-haspopup="dialog"
+        type="button" id={id} className={`feat-picker-button${buttonClassName ? ` ${buttonClassName}` : ''}`} aria-label={props['aria-label']} aria-haspopup="dialog"
         aria-expanded={open} aria-describedby={props['aria-describedby']} disabled={props.disabled} onClick={event => {
           onPrepare?.()
           setQuery('')

@@ -4,7 +4,6 @@ import { confirmRemoval } from './confirmRemoval'
 import { ActionIcon } from './ActionIcon'
 import { EntryDescription } from './EntryDescription'
 import { SearchableSelect } from './SearchableSelect'
-import { PickerSort, sortPickerOptions, type PickerSortOrder } from './PickerSort'
 import { contentAccessGranted, featRarity } from './featAccess'
 import { collapseFormulaGrades, formulaGrants, formulaKey as key, gadgetBaseName, isAlchemicalFormula, isAlchemistFieldFormula, isCauldronConsumable, isGadget, isGrenade, isInvestigatorAlchemyFormula, knownFormulas, munitionsFormulaOptions, STANDARD_SNARE_FORMULAS, updateFormulaChoice } from './formulas'
 import type { Character, ContentEntry } from './types'
@@ -19,20 +18,19 @@ export function FormulaSearch({ c, items, knownKeys, allowRestricted, save }: {
   c: Character; items: ContentEntry[]; knownKeys: Set<string>; allowRestricted: boolean; save: SectionProps['save']
 }) {
   const [query, setQuery] = useState('')
-  const [sort, setSort] = useState<PickerSortOrder>('name')
   const q = key(query)
   const restricted = new Set(STANDARD_SNARE_FORMULAS.map(key))
-  const matches = q.length < 2 ? [] : sortPickerOptions(availableFormulas(c, items.filter(item => key(item.name).includes(q) && !knownKeys.has(key(item.name))
-    && (allowRestricted || !restricted.has(key(item.name))))), sort, item => item.name, item => item.level).slice(0, 40)
+  const matches = q.length < 2 ? [] : availableFormulas(c, items.filter(item => key(item.name).includes(q) && !knownKeys.has(key(item.name))
+    && (allowRestricted || !restricted.has(key(item.name))))).slice(0, 40)
   return <>
     <label>Search formulas <input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
-    <PickerSort label="Sort formulas by" value={sort} onChange={setSort} />
     {q.length >= 2 && <ul>{matches.map(item => <li key={item.id}>
-      <EntryDescription name={item.name} entry={item} deferDetails /> (Level {item.level}){' '}
-      <button type="button" aria-label={`Add ${item.name} formula`} onClick={() => {
+      <EntryDescription name={item.name} entry={item} deferDetails />{' '}
+      <button type="button" className="icon-button" aria-label={`Add ${item.name} formula`}
+        title={`Add ${item.name} formula`} onClick={() => {
         if (!knownKeys.has(key(item.name))) save({ formulas: [...(c.formulas ?? []), item.name] })
         setQuery('')
-      }}>Add</button>
+      }}>+</button>
     </li>)}</ul>}
     {q.length >= 2 && !matches.length && <small role="status">No matching formulas.</small>}
   </>
@@ -57,7 +55,7 @@ export function FormulasSummary({ c, entries }: Pick<SectionProps, 'c' | 'entrie
     + (c.alchemistFieldFormulas ?? []).slice(0, alchemistFields.length * 2).filter(Boolean).length
     + (c.alchemicalCraftingFormulas ?? []).slice(0, alchemicalCrafting).filter(Boolean).length
     + snareRanks.reduce((sum, { rank }) => sum + (c.snareAdvancementFormulaChoices ?? []).slice((rank - 2) * 3, (rank - 1) * 3).filter(Boolean).length, 0)
-  return <summary className="character-section-summary"><strong>Formulas</strong><span>{known.length} known{slots > 0 && `; ${filled}/${slots} choices`}</span></summary>
+  return <summary className="character-section-summary"><strong>Formulae</strong><span>{known.length} known{slots > 0 && `; ${filled}/${slots} choices`}</span></summary>
 }
 
 export function FormulasSection(props: SectionProps) {
@@ -71,7 +69,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   const grants = formulaGrants(c, entries)
   const { sources, gadgets, munitions, grenades, snares: snareRanks, cauldron, investigatorAlchemy, alchemist, alchemistFields, alchemicalCrafting } = grants
   const known = knownFormulas(c, entries, grants)
-  const knownKeys = new Set(known.map(formula => key(formula.name)))
+  const knownKeys = new Set(known.map(formula => key(gadgetBaseName(formula.name))))
   const items = useMemo(() => entries.filter(entry => ['item', 'weapon', 'armor', 'shield'].includes(entry.kind)
     && !entry.deleted && entry.systems.some(system => c.systems.includes(system))), [entries, c.systems])
   const snares = useMemo(() => items.filter(item => item.traits.some(trait => key(trait) === 'snare')), [items])
@@ -101,13 +99,17 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
     const available = availableFormulas(c, candidates)
     return Array.from({ length: count }, (_, i) => {
       const index = i + offset
-      const current = values[index] ?? ''
+      const current = gadgetBaseName(values[index] ?? '')
       const choices = available.filter(item => eligible(item, index) && (!distinct
-        || !values.slice(0, count).some((name, i) => i !== index && typeof name === 'string' && key(name) === key(item.name)))
+        || !values.slice(0, count).some((name, i) => i !== index && typeof name === 'string'
+          && key(gadgetBaseName(name)) === key(item.name)))
         && (key(item.name) === key(current) || !knownKeys.has(key(item.name))))
-      return <label key={index}>{label} {i + 1}{' '}
-        <SearchableSelect aria-label={`${label} ${i + 1}`} value={current}
-          optionLevel={value => choices.find(item => item.name === value)?.level} onChange={event => {
+      return <div className="formula-choice" key={index}>
+        <SearchableSelect aria-label={`${label} ${i + 1}`} value={current} emptyLabel="+"
+          alwaysSearchable primaryDetails buttonClassName={current ? undefined : 'icon-button'}
+          onClear={current ? () => confirmRemoval(`formula choice "${current}"`, () =>
+            save({ [field]: updateFormulaChoice(values, index, '') })) : undefined}
+          onChange={event => {
           const value = event.target.value
           if (value && !choices.some(item => item.name === value)) return
           const update = () => {
@@ -116,11 +118,11 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
           if (current && current !== value) confirmRemoval(`formula choice "${current}"`, update)
           else update()
         }}>
-          <option value="">Choose formula</option>
+          <option value="">+</option>
           {current && !choices.some(item => item.name === current) && <option value={current} disabled>{current} (unavailable)</option>}
-          {choices.map(item => <option key={item.id} value={item.name}>{item.name} (Level {item.level})</option>)}
+          {choices.map(item => <option key={item.id} value={item.name}>{item.name}</option>)}
         </SearchableSelect>
-      </label>
+      </div>
     })
   }
   const restricted = new Set(STANDARD_SNARE_FORMULAS.map(key))
@@ -149,6 +151,12 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
     save({ gadgetFormulaChoices: [...active, ...gadgetChoiceValues.slice(gadgetChoiceLimit)],
       gadgetFormulaChoiceCount: Math.max(1, selected.length) })
   }
+  const knownGroups = new Map<string, typeof known>()
+  for (const formula of known) {
+    const group = knownGroups.get(formula.source)
+    if (group) group.push(formula)
+    else knownGroups.set(formula.source, [formula])
+  }
   return <div className="character-section-content">
       {alchemist > 0 && <div className="col">
         <b>Alchemist</b>
@@ -158,7 +166,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
       {alchemistFields.map((field, fieldIndex) => <div className="col" key={field}>
         <b>{field}</b>
         {options('alchemistFieldFormulas', 2, alchemicalOptions.filter(item => isAlchemistFieldFormula(item, field)),
-          fieldIndex ? `${field} research field formula` : 'Research field formula', fieldIndex * 2, false, item => item.level === 1)}
+          `${field} formula`, fieldIndex * 2, false, item => item.level === 1)}
       </div>)}
       {alchemicalCrafting > 0 && <div className="col">
         <b>Alchemical Crafting</b>
@@ -214,23 +222,24 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
         </>}
       </div>}
       {gadgets && <div className="col">
+        <b>Gadget Specialist</b>
         {Array.from({ length: gadgetChoiceCount }, (_, index) => {
           const current = gadgetBaseName(gadgetChoiceValues[index] ?? '')
           const choices = gadgetChoices.filter(item => key(item.name) === key(current) || !knownKeys.has(key(item.name)))
-          return <div className="row" key={index}>
-            <SearchableSelect aria-label={`Gadget formula ${index + 1}`} emptyLabel="Choose formula" value={current}
-              optionLevel={value => choices.find(item => item.name === value)?.level}
-              onClear={() => confirmRemoval(`gadget formula "${current}"`, () => removeGadgetChoice(index))}
+          return <div className="formula-choice" key={index}>
+            <SearchableSelect aria-label={`Gadget formula ${index + 1}`} emptyLabel="+" value={current}
+              alwaysSearchable primaryDetails buttonClassName={current ? undefined : 'icon-button'}
+              onClear={current ? () => confirmRemoval(`gadget formula "${current}"`, () => removeGadgetChoice(index)) : undefined}
               onChange={event => {
                 const value = event.target.value
                 if (value && !choices.some(item => item.name === value)) return
                 save({ gadgetFormulaChoices: updateFormulaChoice(gadgetChoiceValues, index, value),
                   gadgetFormulaChoiceCount: gadgetChoiceCount })
               }}>
-              <option value="">Choose formula</option>
+              <option value="">+</option>
               {current && !choices.some(item => key(item.name) === key(current))
                 && <option value={current} disabled>{current} (unavailable)</option>}
-              {choices.map(item => <option key={item.id} value={item.name}>{item.name} (Level {item.level})</option>)}
+              {choices.map(item => <option key={item.id} value={item.name}>{item.name}</option>)}
             </SearchableSelect>
           </div>
         })}
@@ -248,9 +257,9 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
       </div>}
       {cauldron.length > 0 && <div className="col">
         <b>Cauldron</b>
-        {cauldron.map((level, index) => index > 0 && level === 1 ? null : <span key={index}>{options('cauldronFormulaChoices',
+        {cauldron.map((level, index) => index > 0 && level === 1 ? null : options('cauldronFormulaChoices',
           level === 1 ? cauldron.filter(value => value === 1).length : 1,
-          items.filter(item => isCauldronConsumable(item) && item.level <= level), `Cauldron level ${level} formula`, index)}</span>)}
+          items.filter(item => isCauldronConsumable(item) && item.level <= level), `Cauldron level ${level} formula`, index))}
       </div>}
       {snareRanks.map(({ rank, level }) => {
         const title = ['Expert', 'Master', 'Legendary'][rank - 2]
@@ -260,15 +269,19 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
             && (sources.brastlewark || !restricted.has(key(item.name)))), `${title} snare formula`, (rank - 2) * 3)}
         </div>
       })}
-      {known.length > 0 && <ul>{known.map(formula => {
-        const entry = items.find(item => key(item.name) === key(formula.name))
-        return <li key={key(formula.name)}>
-          <EntryDescription name={formula.name} entry={entry} />
-          {formula.source === 'Other' && <button type="button" aria-label={`Remove ${formula.name} formula`}
-            onClick={() => confirmRemoval(`formula "${formula.name}"`, () =>
-              save({ formulas: (c.formulas ?? []).filter(name => key(name) !== key(formula.name)) }))}>Remove</button>}
-        </li>
-      })}</ul>}
+      {[...knownGroups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([source, formulas]) => <div className="col" key={source}>
+        <b>{source}</b>
+        <ul>{formulas.map(formula => {
+          const entry = items.find(item => key(gadgetBaseName(item.name)) === key(formula.name))
+          return <li key={key(formula.name)}>
+            <EntryDescription name={formula.name} entry={entry} />
+            {formula.source === 'Other' && <button type="button" aria-label={`Remove ${formula.name} formula`}
+              onClick={() => confirmRemoval(`formula "${formula.name}"`, () =>
+                save({ formulas: (c.formulas ?? []).filter(name => typeof name !== 'string'
+                  || key(gadgetBaseName(name)) !== key(formula.name)) }))}>Remove</button>}
+          </li>
+        })}</ul>
+      </div>)}
       <FormulaSearch c={c} items={items} knownKeys={knownKeys} allowRestricted={!!sources.brastlewark} save={save} />
     </div>
 }
