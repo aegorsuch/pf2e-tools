@@ -17,7 +17,7 @@ import { fetchAonHits } from './aonQuery'
 import { mapAonHit, mapAonHits } from './aon'
 import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 import type { Character, ContentEntry, HardlightGrade, OwnedWeapon } from './types'
-import { parryBonus, ringCapacity, ringCount, twinnedDefenseActive, whirlwindStanceActive } from './builder'
+import { parryBonus, usesWeaponUpgrades, ringCapacity, ringCount, twinnedDefenseActive, whirlwindStanceActive } from './builder'
 import { canBeGiantWeapon, giantWeaponClumsy, historianEyeSlash, investedItemCount, isGiantWeapon, tattooInvestmentDetails, tradecraftTattooBonus } from './builder'
 import { GRAPPLING_MODULE, PARRYING_RUNE, SHOVING_MODULE } from './supplemental'
 import { groupHomebrew } from './HomebrewList'
@@ -432,6 +432,19 @@ it.each([
   expect(weaponEntry([], attack.name, attack.id)?.data).toMatchObject({ damage, weapon_group: group, weapon_category: 'Unarmed' })
   expect(isLockedWeapon(c, attack.name, [], attack.id)).toBe(true)
   expect(ownedWeapons({ ...c, augmentations: [] }, []).some(weapon => weapon.id === id)).toBe(false)
+})
+
+it.each(['sf2e:augmentation:claws', 'sf2e:augmentation:bone-blade', 'sf2e:augmentation:laser-eye'])(
+  'uses weapon upgrades, not runes, for %s', id => {
+    expect(usesWeaponUpgrades(weaponEntry([], '', id))).toBe(true)
+  })
+
+it('gives two Bone Blades the Twin trait as separate attacks', () => {
+  const blade = (id: string) => ({ id, entryId: id, name: 'Bone Blade', slot: 'standard' })
+  const c: Character = { ...base, systems: ['sf2e'], augmentations: [blade('a'), blade('b')] }
+  const attacks = ownedWeapons(c, []).filter(weapon => weapon.id.includes('bone-blade'))
+  expect(attacks.map(weapon => weapon.id)).toEqual(['sf2e:augmentation:bone-blade-twin-1', 'sf2e:augmentation:bone-blade-twin-2'])
+  expect(attacks.every(weapon => weaponEntry([], weapon.name, weapon.id)?.traits.includes('Twin'))).toBe(true)
 })
 
 it.each([

@@ -704,7 +704,7 @@ export function canInstallAugmentation(c: Character, entry: ContentEntry, slot: 
   if (entry.kind !== 'item' || entry.deleted || !entry.systems.includes('sf2e')
     || String(entry.data.item_category).toLowerCase() !== 'augmentations') return false
   const family = augmentationFamily(entry.name)
-  if ((c.augmentations ?? []).some(item => augmentationFamily(item.name) === family)) return false
+  if ((c.augmentations ?? []).filter(item => augmentationFamily(item.name) === family).length >= (family === 'bone blade' ? 2 : 1)) return false
   if (augmentationExemption(entry) === 'exempt') return true
   if ((slot !== 'standard' && slot !== 'apex') || augmentationLimitUsed(c) >= augmentationLimit(c)) return false
   const restricted = augmentationLimitSources(c).some(source => source.source === 'Mutantest Goblin (biotech only)')
@@ -8330,6 +8330,8 @@ const graftAttacks: ContentEntry[] = [
       data: { ...FIST.data, damage: `${MUTAGENS['Bestial Mutagen'][key as 'claws' | 'jaws']![grade]} ${type}`, mutagen: 'Bestial Mutagen' } } as ContentEntry))),
   { ...FIST, id: 'sf2e:augmentation:claws', name: 'Claw (Claws)', systems: ['sf2e'],
     traits: ['Agile', 'Finesse', 'Unarmed'], data: { ...FIST.data, weapon_group: 'Brawling', damage: '1d6 slashing', augmentation: 'Claws' } },
+  ...[1, 2].map(number => ({ ...FIST, id: `sf2e:augmentation:bone-blade-twin-${number}`, name: `Bone Blade (${number})`, systems: ['sf2e'],
+    traits: ['Agile', 'Finesse', 'Twin', 'Unarmed'], data: { ...FIST.data, weapon_group: 'Knife', damage: '1d6 piercing', augmentation: `Bone Blade twin ${number}` } } as ContentEntry)),
   { ...FIST, id: 'sf2e:augmentation:bone-blade', name: 'Bone Blade', systems: ['sf2e'],
     traits: ['Agile', 'Finesse', 'Unarmed'], data: { ...FIST.data, weapon_group: 'Knife', damage: '1d6 piercing', augmentation: 'Bone Blade' } },
   { ...FIST, id: 'sf2e:augmentation:laser-eye', name: 'Laser Eye', systems: ['sf2e'],
@@ -9169,8 +9171,13 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
     : []
   const bestial = c.systems.includes('pf2e') ? mutagenDamage(c) : undefined
   const mutagenAttacks = bestial ? graftAttacks.filter(attack => attack.data.mutagen && attack.id.endsWith(`-${bestial.grade}`)) : []
-  const augmentationAttacks = c.systems.includes('sf2e') ? (c.augmentations ?? []).flatMap(item => graftAttacks.filter(attack =>
-    String(attack.data.augmentation ?? '').toLowerCase() === augmentationFamily(item.name))) : []
+  const boneBlades = (c.augmentations ?? []).filter(item => augmentationFamily(item.name) === 'bone blade').length
+  const augmentationAttacks = c.systems.includes('sf2e') ? (c.augmentations ?? []).flatMap((item, index, all) => {
+    const family = augmentationFamily(item.name)
+    const twin = family === 'bone blade' && boneBlades > 1
+      ? `bone blade twin ${all.slice(0, index).filter(other => augmentationFamily(other.name) === family).length + 1}` : family
+    return graftAttacks.filter(attack => String(attack.data.augmentation ?? '').toLowerCase() === twin)
+  }) : []
   const selectedHeritages = new Set(characterHeritages(c, entries).map(heritage => heritage.name))
   const solarian = c.className === 'Solarian'
   const dedication = activeFeatsNamed(c, 'Solarian Dedication').length > 0
@@ -10890,6 +10897,7 @@ export function solarianCoreCrystals(level: number) {
 
 export function usesWeaponUpgrades(entry?: ContentEntry) {
   return !!entry?.systems.includes('sf2e') && (entry.traits.some(trait => /^(?:tech|analog)$/i.test(trait.trim()))
+    || !!entry.data.augmentation
     || typeof entry.data.upgrade_slots === 'number' && weaponCategory(entry) !== 'Unarmed'
     || /^Shobhad Longrifle(?: \(Starfinder\))?$/.test(entry.name))
 }
