@@ -2426,6 +2426,15 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                     ? { ...owned, equipped: event.target.checked } : owned) })
                 }} /> Equipped
             </label>
+            <span className="row" role="group" aria-label={`${name} quantity`}>
+              <button type="button" aria-label={`Decrease ${name} quantity`} disabled={item.qty <= 1}
+                onClick={() => save({ equipment: c.equipment.map((owned, index) => index === bomb.index
+                  ? { ...owned, qty: owned.qty - 1, ...(owned.cheekQty ? { cheekQty: Math.min(owned.cheekQty, owned.qty - 1) } : {}) } : owned) })}>−</button>
+              <span>×{item.qty}</span>
+              <button type="button" aria-label={`Increase ${name} quantity`}
+                onClick={() => save({ equipment: c.equipment.map((owned, index) => index === bomb.index
+                  ? { ...owned, qty: owned.qty + 1 } : owned) })}>+</button>
+            </span>
             <button type="button" className="spell-remove" aria-label={`Remove ${name}`} title="Remove"
               onClick={() => confirmRemoval(`weapon "${name}"`, () =>
                 save({ equipment: c.equipment.filter((_, index) => index !== bomb.index) }))}>×</button>

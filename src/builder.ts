@@ -2469,10 +2469,9 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
           && !!featChoiceOptions(e.name, c, entries, slot.key)?.length
         || getSettings().repeatableAncestralCantrip && e.name === 'Ancestral Cantrip'
           && !fixedAncestralCantrip(c, entries, e.id)
-          && c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key).every(feat => !!feat.choice)
-          && (featSpellOptions(c, entries, { name: e.name, type: 'Ancestry Feat', level: e.level, sourceId: e.id, slot: slot.key }) ?? [])
-            .some(spell => !c.feats.some(feat => feat.name === e.name && feat.slot !== slot.key
-              && feat.choice?.toLowerCase() === spell.name.toLowerCase()))
+          && c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key).length === 1
+        || getSettings().repeatableTouchOfTheSea && e.name === 'Touch of the Sea'
+          && c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key).length === 1
         || ['Iruxi Armaments', 'Brutal Anatomy', 'Predatory', 'Ancestral Resistance', "Witch's Armaments", 'Energized Spark'].includes(e.name) && !!featChoiceOptions(e.name, c, entries, slot.key)?.length
         || c.systems.includes('sf2e') && c.className === 'Technomancer'
           && ['Cross-platform Application', 'Advanced Cross-platform Application', 'Versatile Firmware',

@@ -2031,6 +2031,17 @@ it('provides a daily Assurance choice in Skill Feats at the level Carry Their Me
   expect(loreMarkup).not.toContain('<option>Untrained Lore</option>')
 })
 
+it('lets Touch of the Sea be taken twice for the other cantrip', () => {
+  const source: ContentEntry = { id: 'sea', name: 'Touch of the Sea', kind: 'feat', source: 'official',
+    systems: ['pf2e'], level: 1, traits: ['Elf'], description: '', data: {}, effects: [], updatedAt: 0 }
+  let c: Character = { ...emptyRanger(), ancestry: 'Elf', level: 5 }
+  const tree = () => FeatSlots({ c, entries: [source], save: patch => { c = { ...c, ...patch } }, categories: ['ancestry'] })
+  findSelect(tree(), 'L01 Ancestry feat')!({ target: { value: JSON.stringify([source.name, 'Spout']) } })
+  const later = renderToStaticMarkup(tree()).split('aria-label="L05 Ancestry feat"')[1].split('</select>')[0]
+  expect(later).toContain('Touch of the Sea (Gale Blast)')
+  expect(later).not.toContain('Touch of the Sea (Spout)')
+})
+
 it.each(['Gale Blast', 'Spout'])('offers Touch of the Sea (%s) as a distinct ancestry feat', spell => {
   const source: ContentEntry = { id: 'sea', name: 'Touch of the Sea', kind: 'feat', source: 'official',
     systems: ['pf2e'], level: 1, traits: ['Elf'], description: '', data: {}, effects: [], updatedAt: 0 }
@@ -2075,7 +2086,7 @@ it('saves Bone Magic spell and tradition in one variant and grants the selected 
   expect(grantedFeatSpells({ ...c, feats: [{ ...c.feats[0], choice: 'Shared Cantrip' }] }, entries)).toEqual([])
 })
 
-it.each(['listed', 'any'])('offers separate Ancestral Cantrip spell variants for %s choices', mode => {
+it.each(['listed', 'any'])('offers Ancestral Cantrip without spell variants for %s choices', mode => {
   const cantrip = mapAonHit({ _id: 'dwarf-cantrip', _source: { name: 'Ancestral Cantrip', category: 'feat', level: 1, trait: ['Dwarf'],
     markdown: `Header\n\n---\n\nChoose one cantrip.<br/><br/>**[Option(s)](/feats/1)**: primal; ${mode === 'listed'
       ? '_[seek the stars](/spells/1)_, or _[shield](/spells/2)_' : 'any primal cantrip'}` } }, 'sf2e')!
@@ -2090,24 +2101,13 @@ it.each(['listed', 'any'])('offers separate Ancestral Cantrip spell variants for
   const entries = [cantrip, ...spells]
   const tree = () => FeatSlots({ c, entries, categories: ['ancestry'], save: patch => { c = { ...c, ...patch } } })
   const markup = renderToStaticMarkup(tree())
-  expect(markup).toContain('Ancestral Cantrip (Seek The Stars)')
-  expect(markup).toContain('Ancestral Cantrip (Shield)')
-  expect(markup).not.toContain('Ancestral Cantrip (Uncommon Cantrip)')
-  expect(markup).not.toContain('Ancestral Cantrip (Arcane Cantrip)')
-  const early = markup.slice(markup.indexOf('aria-label="L01 Ancestry feat"')).split('</select>')[0]
-  expect(early).toContain('Ancestral Cantrip (Shield)')
-  findSelect(tree(), 'L01 Ancestry feat')!({ target: { value: JSON.stringify([cantrip.name, 'Shield']) } })
-  expect(c.feats.find(feat => feat.name === cantrip.name)).toMatchObject({ choice: 'Shield', slot: 'ancestry:1:0' })
-  c = { ...c, feats: c.feats.filter(feat => feat.name !== cantrip.name), entryIds: [] }
-  findSelect(tree(), 'L05 Ancestry feat')!({ target: { value: JSON.stringify([cantrip.name, 'Shield']) } })
-  c = JSON.parse(JSON.stringify(c)) as Character
-  expect(c.feats.find(feat => feat.name === cantrip.name)).toMatchObject({ choice: 'Shield', slot: 'ancestry:5:0' })
-  expect(grantedFeatSpells(c, entries)).toMatchObject([{ entry: { name: 'Shield' }, rank: 3,
-    rule: { tradition: 'primal', frequency: 'at will' } }])
-  expect(renderToStaticMarkup(tree())).toContain('Ancestral Cantrip (Shield)')
+  expect(markup).not.toContain('Ancestral Cantrip (')
+  findSelect(tree(), 'L01 Ancestry feat')!({ target: { value: cantrip.name } })
+  expect(c.feats.find(feat => feat.name === cantrip.name)).toMatchObject({ slot: 'ancestry:1:0' })
+  expect(c.feats.find(feat => feat.name === cantrip.name)?.choice).toBeUndefined()
 })
 
-it('allows different Ancestral Cantrip variants in separate slots under the house rule', () => {
+it('allows a second Ancestral Cantrip under the house rule', () => {
   const cantrip = mapAonHit({ _id: 'goblin-cantrip', _source: { name: 'Ancestral Cantrip', category: 'feat',
     level: 1, trait: ['Goblin'], markdown: 'Header\n\n---\n\nChoose one cantrip.<br/><br/>**[Option(s)](/feats/1)**: primal; _[adhere](/spells/1)_, or _[caustic blast](/spells/2)_' } }, 'sf2e')!
   const spells: ContentEntry[] = ['Adhere', 'Caustic Blast'].map(name => ({
@@ -2121,20 +2121,16 @@ it('allows different Ancestral Cantrip variants in separate slots under the hous
   const initialUnique = getSettings().uniqueInnateSpellChoices
   try {
     updateSettings({ repeatableAncestralCantrip: true, uniqueInnateSpellChoices: false })
-    findSelect(tree(), 'L01 Ancestry feat')!({ target: { value: JSON.stringify([cantrip.name, 'Adhere']) } })
-    const later = renderToStaticMarkup(tree()).split('aria-label="L05 Ancestry feat"')[1].split('</select>')[0]
-    expect(later).toContain('Ancestral Cantrip (Caustic Blast)')
-    expect(later).not.toContain('Ancestral Cantrip (Adhere)')
-    findSelect(tree(), 'L05 Ancestry feat')!({ target: { value: JSON.stringify([cantrip.name, 'Caustic Blast']) } })
-    expect(grantedFeatSpells(c, entries).map(grant => grant.entry.name).sort()).toEqual(['Adhere', 'Caustic Blast'])
+    findSelect(tree(), 'L01 Ancestry feat')!({ target: { value: cantrip.name } })
+    findSelect(tree(), 'L05 Ancestry feat')!({ target: { value: cantrip.name } })
+    expect(c.feats.filter(feat => feat.name === cantrip.name)).toHaveLength(2)
     updateSettings({ repeatableAncestralCantrip: false })
     const otherSlot = { key: 'ancestry:9:0', category: 'ancestry' as const, level: 9 }
     expect(eligibleFeats(entries, { ...c, level: 9 }, otherSlot)).not.toContain(cantrip)
-    expect(grantedFeatSpells(c, entries).map(grant => grant.entry.name).sort()).toEqual(['Adhere', 'Caustic Blast'])
   } finally { updateSettings({ repeatableAncestralCantrip: initialSetting, uniqueInnateSpellChoices: initialUnique }) }
 })
 
-it('does not repeat a fixed Ancestral Cantrip or an unresolved choice', () => {
+it('does not repeat a fixed Ancestral Cantrip', () => {
   const fixed = mapAonHit({ _id: 'ysoki-cantrip-fixed', _source: { name: 'Ancestral Cantrip', category: 'feat', level: 1,
     trait: ['Ysoki'], markdown: 'Header\n\n---\n\n**[Option(s)](/feats/1)**: occult; _[seek the stars](/spells/1)_' } }, 'sf2e')!
   const spell: ContentEntry = { id: 'seek', name: 'Seek The Stars', kind: 'spell', systems: ['sf2e'],

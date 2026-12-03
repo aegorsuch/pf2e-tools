@@ -686,7 +686,7 @@ export function FeatChoice({ c, entries, save, index }: SectionProps & { index: 
     || !known?.has(spell.name.toLowerCase()))
     && (!QI_SPELL_FEATS[feat.name] || spell.name === feat.choice || !c.feats.some((other, otherIndex) =>
       otherIndex !== index && other.name === feat.name && other.choice?.toLowerCase() === spell.name.toLowerCase())))
-  if (['First World Magic', 'Ancestral Magic', 'Ancestral Cantrip', 'Free Heart', 'Bone Magic', 'Widespread Fascination', 'Psychic Talent', 'Psychic Master', 'Psychic Mastery', 'Psychic Paragon', 'Magitech Nanites', 'Divine Warrior', 'Primal Warrior'].includes(feat.name)) return null
+  if (['First World Magic', 'Ancestral Magic', 'Ancestral Cantrip', 'Otherworldly Magic', 'Otherworldly Acumen', 'Free Heart', 'Bone Magic', 'Widespread Fascination', 'Psychic Talent', 'Psychic Master', 'Psychic Mastery', 'Psychic Paragon', 'Magitech Nanites', 'Divine Warrior', 'Primal Warrior'].includes(feat.name)) return null
   if (spellOptions) return <span className="feat-choice">
     <SearchableSelect aria-label={`${feat.name} spell`} value={feat.choice ?? ''}
       optionLevel={value => spellOptions.find(spell => spell.name === value)?.level}

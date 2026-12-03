@@ -1068,6 +1068,13 @@ it('adds and scales bombs from the offense picker without duplicating inventory'
     expect(names.indexOf("Alchemist's Fire")).toBeLessThan(names.indexOf('Club'))
     expect(names.indexOf('Club')).toBeLessThan(names.indexOf('Ghost Charge'))
     expect(container.querySelector('[aria-label="Alchemist\'s Fire (Greater) note"]')).toBeNull()
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Increase Ghost Charge quantity"]')!.click())
+    await render()
+    expect(c.equipment.find(item => item.name.startsWith('Ghost Charge'))?.qty).toBe(2)
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Decrease Ghost Charge quantity"]')!.click())
+    await render()
+    expect(c.equipment.find(item => item.name.startsWith('Ghost Charge'))?.qty).toBe(1)
+    expect(container.querySelector<HTMLButtonElement>('[aria-label="Decrease Ghost Charge quantity"]')?.disabled).toBe(true)
     const fire = container.querySelector<HTMLInputElement>('input[aria-label="Equipped Alchemist\'s Fire"]')!
     const ghost = container.querySelector<HTMLInputElement>('input[aria-label="Equipped Ghost Charge"]')!
     await act(async () => fire.click())

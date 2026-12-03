@@ -451,7 +451,7 @@ it('does not show a generic choice field for Additional Follower', () => {
 
 it('saves and restores a valid feat spell choice without accepting another tradition', () => {
   const source: ContentEntry = {
-    ...entries[0], id: 'magic', kind: 'feat', name: 'Otherworldly Magic', traits: [], data: {},
+    ...entries[0], id: 'magic', kind: 'feat', name: 'Borrowed Spark', traits: [], data: {},
     spellGrants: [{ kind: 'innate', spells: [], choice: 'cantrip', tradition: 'Arcane', frequency: 'at will', heightened: true }],
   }
   const catalog: ContentEntry[] = [source,

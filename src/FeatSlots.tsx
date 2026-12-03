@@ -570,10 +570,10 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
     const allChoices = ysokiLoreVariants ? ['Ysoki Lore', 'Akiton Lore', 'Golarion Lore', 'Absalom Station Lore']
       : entry.name === 'Arcane Tattoos' && getSettings().remasteredArcaneTattoos
       ? arcaneTattooSchools(entries).map(school => school.name)
-      : ['Ancestral Magic', 'Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos', 'Otherworldly Acumen'].includes(entry.name)
-      || entry.name === 'Ancestral Cantrip' && !fixed
+      : ['Ancestral Magic', 'Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos'].includes(entry.name)
       ? [...new Set((featSpellOptions(c, entries, { name: entry.name, type: 'Ancestry Feat', level: entry.level,
         slot: slot.key, takenLevel: slot.level, sourceId: entry.id }) ?? []).map(spell => spell.name))]
+      : ['Ancestral Cantrip', 'Otherworldly Acumen', 'Otherworldly Magic'].includes(entry.name) ? undefined
       : ['Free Heart', 'Ancestral Linguistics', 'Ancestral Longevity', 'Expert Longevity'].includes(entry.name)
       ? undefined : featChoiceOptions(entry.name, c, entries, slot.key, undefined, slot.category)
     const lessonSkills = slot.grantedBy === "Investigator's Skillful Lessons"
@@ -581,7 +581,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
     const currentChoice = c.feats.find(feat => feat.slot === slot.key && feat.name === entry.name)?.choice
     const choices = allChoices?.filter(choice => (!QI_SPELL_FEATS[entry.name] || choice === currentChoice
       || !c.feats.some(feat => feat.name === entry.name && feat.slot !== slot.key && feat.choice?.toLowerCase() === choice.toLowerCase()))
-      && (entry.name !== 'Ancestral Cantrip' || choice === currentChoice
+      && (!['Ancestral Cantrip', 'Touch of the Sea'].includes(entry.name) || choice === currentChoice
         || !c.feats.some(feat => feat.name === entry.name && feat.slot !== slot.key && feat.choice?.toLowerCase() === choice.toLowerCase()))
       && (!getSettings().uniqueInnateSpellChoices || !isInnateSpellChoice(entry) && !QI_SPELL_FEATS[entry.name]
       || choice === currentChoice || !(knownSpells ??= knownSpellNames(c, entries)).has(choice.replace(/^(?:occult|primal)\|/i, '').toLowerCase()))
