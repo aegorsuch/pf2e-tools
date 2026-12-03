@@ -1249,7 +1249,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
 
   return (
     <>
-      {backgroundLores.map(slot => {
+      {backgroundLores.filter(slot => !(c.systems.includes('pf2e') && slot.background.name === 'Nomad')).map(slot => {
         const options = backgroundLoreChoiceOptions(slot.background, deityLores, c.deity, entries)
         const used = backgroundLores.filter(other => other.background.name === slot.background.name && other.index !== slot.index)
           .map(other => other.value.toLowerCase())
