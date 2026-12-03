@@ -1602,12 +1602,6 @@ export function WitchwarperRepertoire({ c, entries, save }: SectionProps) {
   </div>
 }
 
-function investigatorTricksterAceSlots(c: Character, entries: ContentEntry[]) {
-  if (!c.systems.includes('pf2e') || c.className !== 'Investigator') return []
-  return c.feats.flatMap((feat, index) => feat.name === "Trickster's Ace" && featTakenLevel(feat) <= c.level
-    ? [{ feat, index, options: featSpellOptions(c, entries, feat) ?? [] }] : [])
-}
-
 function spellSummaryData(c: Character, entries: ContentEntry[]) {
   const spells = (c.spells ?? []).map(spell => spell.name.toLowerCase() === 'goodberry'
     ? { ...spell, name: 'Cornucopia', entryId: entries.find(entry => entry.kind === 'spell' && !entry.deleted
@@ -1813,9 +1807,6 @@ export function SpellsSummary({ c, entries, data }: Pick<SectionProps, 'c' | 'en
     }).flat() : []
   const otherSpells = new Set([...granted.map(spell => spell.name), ...focus.map(spell => spell.name)]).size
     + groupedInnateSpells(c, innate).length + special.length + items.length
-  const tricksterAceSlots = investigatorTricksterAceSlots(c, entries)
-  const missingTricksterAceChoices = tricksterAceSlots.filter(slot =>
-    !slot.options.some(option => option.name === slot.feat.choice)).length
   const esotericaSlots = investigatorMethodologies(c, entries).includes('Esoterica') ? 2 : 0
   const selectedEsotericaSlots = featSpells.filter(grant => grant.source === 'Esoterica').length
   const missingEsotericaSlots = Math.max(0, esotericaSlots - selectedEsotericaSlots)
@@ -1823,6 +1814,7 @@ export function SpellsSummary({ c, entries, data }: Pick<SectionProps, 'c' | 'en
     && (feat.name === 'First World Magic' || openCantripFeat(c, entries, feat)
       || ['Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos'].includes(feat.name) && c.systems.includes('pf2e')
       || feat.name === 'Wayfinder Resonance Tinkerer' && c.systems.includes('pf2e')
+      || feat.name === "Trickster's Ace" && c.className === 'Investigator' && c.systems.includes('pf2e')
       || ['Psychic Talent', 'Psychic Master', 'Psychic Mastery', 'Psychic Paragon'].includes(feat.name) && c.systems.includes('sf2e')))
   const missingFeatChoices = featChoices.filter(feat => !innate.some(grant => grant.source === feat.name
     && grant.entry.name === (feat.name === 'Arcane Tattoos' && getSettings().remasteredArcaneTattoos ? feat.spellChoice : feat.choice))).length
@@ -1830,7 +1822,7 @@ export function SpellsSummary({ c, entries, data }: Pick<SectionProps, 'c' | 'en
   const minorSelected = minorSlots ? minorMagicSpells(c, entries).length : 0
   const selected = (slots || witchwarper ? choices.filter(Boolean).length : manualSpells.length) + otherSpells + minorSelected
   const total = choices.length + otherSpells + missingFeatChoices + minorSlots + missingEsotericaSlots
-    + missingTricksterAceChoices + itemChoices.filter(choice => !choice.spell).length
+    + itemChoices.filter(choice => !choice.spell).length
   return <summary className="character-section-summary">
     <strong>Spells</strong>
     <span>{total > 0 ? `${selected}/${total}` : selected} spells
@@ -1860,7 +1852,7 @@ export function spellCategoryAvailability(c: Character, entries: ContentEntry[],
     || (c.className === 'Champion' && c.level >= 1) || !!activeFeatsNamed(c, 'Floral Restoration').length
     || !!activeFeatsNamed(c, 'Desperate Warden').length
   const investigatorClassAvailable = c.className === 'Investigator' && c.systems.includes('pf2e')
-    && (investigatorMethodologies(c, entries).includes('Esoterica') || investigatorTricksterAceSlots(c, entries).length > 0)
+    && investigatorMethodologies(c, entries).includes('Esoterica')
   const innateAvailable = innate.some(grant => grant.source !== 'Esoterica') || c.heritage === 'Mage Automaton' && c.level >= 1
     || c.systems.includes('pf2e') && c.level >= 1 && ['fey-touched gnome', 'wellspring gnome'].includes(heritage)
     || !!activeFeatsNamed(c, 'First World Magic').length
@@ -2525,7 +2517,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       }
       return
     }
-    if (!(feat.name === 'First World Magic' || openCantripFeat(c, entries, feat) || ['Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos', 'Wayfinder Resonance Tinkerer'].includes(feat.name) && c.systems.includes('pf2e')
+    if (!(feat.name === 'First World Magic' || feat.name === "Trickster's Ace" && c.className === 'Investigator' && c.systems.includes('pf2e') || openCantripFeat(c, entries, feat) || ['Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos', 'Wayfinder Resonance Tinkerer'].includes(feat.name) && c.systems.includes('pf2e')
       || ['Psychic Talent', 'Psychic Master', 'Psychic Mastery', 'Psychic Paragon'].includes(feat.name) && c.systems.includes('sf2e'))
       || featTakenLevel(feat) > c.level) return
     const remasteredTattoo = feat.name === 'Arcane Tattoos' && getSettings().remasteredArcaneTattoos
@@ -2556,7 +2548,6 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
         select: value => save({ investigatorEsotericaSpells: { ...c.investigatorEsotericaSpells, [tradition]: value || undefined } }) })
     }
   }
-  const tricksterAceSlots = investigatorTricksterAceSlots(c, entries)
   const inheritedMinorTradition = minorMagicInheritedTradition(c, entries)
   const minorTradition = inheritedMinorTradition ?? c.minorMagic?.tradition
   const minorCharacter = inheritedMinorTradition && c.minorMagic?.tradition !== inheritedMinorTradition
@@ -2588,9 +2579,8 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
   const innateChoiceSlots = choiceSlots.filter(slot => !slot.key.startsWith('Esoterica:')
     && !slot.key.startsWith('Minor Magic:') && !(tattooChoiceSlots.includes(slot) && mergeTattooChoice(slot))
   )
-  const tricksterAceSpells = special.filter(grant => grant.source === "Trickster's Ace")
   const classFeatSpells = special.filter(grant => grant.source === 'True Shapeshifter')
-  const otherSpecialSpells = special.filter(grant => grant.source !== "Trickster's Ace" && grant.source !== 'Loaner Spell'
+  const otherSpecialSpells = special.filter(grant => grant.source !== 'Loaner Spell'
     && grant.source !== 'True Shapeshifter')
   const renderChoiceSlot = (slot: typeof choiceSlots[number]) => {
     const details = slot.grant ? grantDetails(slot.grant) : undefined
@@ -2933,26 +2923,6 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       </li>
     })}</ul>
   }
-  const renderTricksterAceChoices = () => tricksterAceSlots.map(({ feat, index, options }) => {
-    const label = `Trickster's Ace spell${tricksterAceSlots.length > 1 ? ` ${index + 1}` : ''}`
-    return <label key={`trickster-ace:${index}`}>{label}{' '}
-      <SearchableSelect aria-label={label} value={feat.choice ?? ''} alwaysSearchable
-        optionSpell={value => options.find(entry => entry.name === value)}
-        onChange={event => {
-          const value = event.target.value
-          if (value && !options.some(entry => entry.name === value)) return
-          const select = () => save({ feats: c.feats.map((existing, i) => i === index
-            ? { ...existing, choice: value || undefined } : existing) })
-          if (!value && feat.choice) confirmRemoval(`spell "${feat.choice}"`, select)
-          else select()
-        }}>
-        <option value="">Choose spell</option>
-        {feat.choice && !options.some(entry => entry.name === feat.choice)
-          && <option value={feat.choice} disabled>{feat.choice} (unavailable)</option>}
-        {[...new Set(options.map(entry => entry.name))].map(name => <option key={name}>{name}</option>)}
-      </SearchableSelect>
-    </label>
-  })
   const renderGrantRow = (grant: typeof special[number], onClear?: () => void, sharedCast?: ReactNode) => {
         const details = grantDetails(grant)
         return <SpellItem c={c} entries={entries} key={`${grant.usageKey}:${grant.entry.name}`} name={grant.entry.name}
@@ -2976,7 +2946,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       <SpellColumns />
       <ul>{grants.filter(grant => grant.source === source).map(grant => renderGrantRow(grant))}</ul>
     </section>)
-  const mergedGrantSources = [...tricksterAceSpells, ...classFeatSpells]
+  const mergedGrantSources = [...classFeatSpells]
   const mergeIntoClass = !witchwarper && !!sc && traditions.length > 0 && classSlotRanks.length > 0
   const minorMerged = mergeIntoClass && !!inheritedMinorTradition
   const mergedGrants = mergeIntoClass ? mergedGrantSources : []
@@ -3037,8 +3007,6 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
           <SpellColumns />
           <ul>{investigatorClassChoices.map(renderChoiceSlot)}</ul>
         </section></div>}
-      {!mergeIntoClass && renderTricksterAceChoices()}
-      {renderSpecialGroups(standaloneGrants(tricksterAceSpells))}
       {renderSpecialGroups(standaloneGrants(classFeatSpells))}
       {(necromancer || wizard || magus || witch || technomancer || polymathBook || wizardSpellbookSlots.length > 0) && c.level >= 1 && <dialog ref={bookDialog}
         className="entry-dialog dirge-dialog" aria-labelledby={bookTitleId}
@@ -3392,7 +3360,6 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
                 </small>}
               </li>
             })}</ul>
-            {rank === classSlotRanks[0].rank && renderTricksterAceChoices()}
           </section>
         })}
         {extraGrantRanks.map(rank => <section className="spell-slot-group" key={`granted:${rank}`}>

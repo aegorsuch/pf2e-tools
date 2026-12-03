@@ -777,7 +777,7 @@ function computeGrantedFeatSpells(c: Character, entries: ContentEntry[], consoli
     if (feat.name === "Trickster's Ace" && c.className === 'Investigator' && c.systems.includes('pf2e')) {
       const entry = feat.choice && featSpellOptions(c, entries, feat)?.find(spell => spell.name === feat.choice)
       if (entry) out.push({ entry, source: feat.name,
-        rule: { kind: 'feat', spells: [entry.name], frequency: 'once per day', fixedRank: true },
+        rule: { kind: 'innate', spells: [entry.name], tradition: String(entry.data.tradition ?? 'occult').split(/[,;]/)[0].trim().toLowerCase(), frequency: 'once per day', fixedRank: true },
         rank: entry.level, usageKey: JSON.stringify([selection, feat.name, entry.name.toLowerCase()]) })
       continue
     }

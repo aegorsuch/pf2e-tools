@@ -560,16 +560,14 @@ it("offers Trickster's Ace only single-target spells that meet its preparation r
     .toEqual(['Creature-or-object spell', 'Fast spell', 'Self-target spell', 'Ten-minute spell'])
   const grant = grantedFeatSpells(c, spells)[0]
   expect(grant).toMatchObject({ entry: { name: 'Fast spell' }, source: "Trickster's Ace", rank: 2,
-    rule: { kind: 'feat', frequency: 'once per day', fixedRank: true } })
+    rule: { kind: 'innate', frequency: 'once per day', fixedRank: true } })
   expect(dailyInnateUses(c, grant)?.limit).toBe(1)
   const markup = renderToStaticMarkup(<SpellsSection c={c} entries={spells} save={() => {}} />)
-  expect(markup).toContain('Trickster&#x27;s Ace · Spell Rank 2')
-  expect(markup).toContain('aria-pressed="true">Class Spells</button>')
+  expect(markup).toContain('<b>Innate Spells</b>')
+  expect(markup).toContain("title=\"Trickster&#x27;s Ace spell\"")
   expect(markup).not.toContain('>Feat Spells</button>')
-  expect(markup).not.toContain('Choose a trigger during daily preparations')
   const emptySlot = renderToStaticMarkup(<SpellsSection c={{ ...c, feats: [taken("Trickster's Ace", 18)] }} entries={spells} save={() => {}} />)
   expect(emptySlot).toContain('aria-label="Trickster&#x27;s Ace spell"')
-  expect(emptySlot).toContain('aria-pressed="true">Class Spells</button>')
 })
 
 it('replaces the Loaner Spell picker with an extra slot for archetype casters', () => {
