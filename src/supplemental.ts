@@ -66,7 +66,7 @@ export const BLEED_MODULE: ContentEntry = {
 
 export const WOUNDING_MODULE_TACTICAL: ContentEntry = {
   ...BLEED_MODULE, id: 'homebrew:wounding-module-tactical', name: 'Wounding Module (Tactical)', level: 15,
-  description: 'This weapon upgrade functions as a greater wounding rune. A creature you hit with the weapon takes 2d6 persistent bleed damage.',
+  description: 'This weapon upgrade functions as a greater wounding rune. A creature you hit with the weapon takes 1d6 persistent bleed damage. Increase the persistent damage on a critical hit to 2d10. Bleed damage dealt by this weapon (including the persistent bleed damage) ignores the target\'s bleed resistance.',
   data: { ...BLEED_MODULE.data, price: 30000 },
 }
 

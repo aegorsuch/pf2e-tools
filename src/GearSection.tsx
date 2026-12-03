@@ -158,7 +158,7 @@ export const upgradeDamageSummary = (attack: ReturnType<typeof weaponAttack>) =>
   }
   return attack.upgrades.flatMap(upgrade => {
     const base = upgrade.name.replace(/\s*\([^)]*\)$/, '')
-    const value = base === 'Wounding Module' ? /\(Tactical\)$/.test(upgrade.name) ? '2d6 persistent bleed' : '1d6 persistent bleed' : damage[base]
+    const value = base === 'Wounding Module' ? /\(Tactical\)$/.test(upgrade.name) ? '1d6 persistent bleed (2d10 on a critical hit)' : '1d6 persistent bleed' : damage[base]
     return value ? [{ source: upgrade.name, value, note: upgrade.description || 'Sync official content for upgrade rules.' }] : []
   })
 }
