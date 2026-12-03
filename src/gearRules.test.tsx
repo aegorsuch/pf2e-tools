@@ -4611,13 +4611,13 @@ it('keeps movement sources in notes and alphabetizes alternate speeds after land
     activeSpells: ['Animal Feature', 'Canopy Crawler', 'Stormwind Flight'], animalFeatures: ['Fish Tail', 'Wings'] }
   const markup = renderToStaticMarkup(<SensesAndSpeed c={c} entries={[]} save={() => {}} />)
   const text = markup.replace(/<span[^>]*class="source-note"[^>]*>[\s\S]*?<\/span>/g, '').replace(/<[^>]*>/g, '')
-  expect(text).toContain('Speed: 35*; Climbing 35*; Fly 35*; Swim 35*')
+  expect(text).toContain('Speed: 35*; Climb 35*; Fly 35*; Swim 35*')
   for (const source of ['Fleet', 'Primal Nimbleness', 'Canopy Crawler', 'Stormwind Flight', 'Animal Feature']) {
     expect(text).not.toContain(source)
     expect(markup).toContain(source)
   }
   const inactive = renderToStaticMarkup(<SensesAndSpeed c={{ ...c, activeSpells: [] }} entries={[]} save={() => {}} />)
-  expect(inactive).not.toContain('Climbing')
+  expect(inactive).not.toContain('Climb')
   expect(inactive).not.toContain('(Animal Feature)')
 })
 
