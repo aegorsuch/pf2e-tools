@@ -7240,6 +7240,10 @@ export function bulkLimits(c: Character, entries: ContentEntry[]) {
   }
   if (c.systems.includes('pf2e') && names.has('Embodied Dreadnought Subjectivity'))
     bonuses.push({ source: 'Embodied Dreadnought Subjectivity', encumbered: 0, maximum: 3 })
+  if (c.systems.includes('sf2e')) for (const item of c.augmentations ?? []) {
+    const struts = /^Spinal Struts(?:\s*\((Commercial|Tactical)\))?$/i.exec(item.name.trim())
+    if (struts) bonuses.push({ source: item.name, encumbered: /tactical/i.test(struts[1] ?? '') ? 3 : 1, maximum: 0 })
+  }
   if (classFeatures(entries, c).some(feature => feature.name === 'Walking Armory')) {
     const constitution = abilityMod(c.abilities.con)
     bonuses.push({ source: 'Walking Armory', encumbered: Math.ceil(constitution / 2), maximum: constitution })

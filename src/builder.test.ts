@@ -4461,6 +4461,15 @@ describe('feat-granted slots', () => {
     expect(bulkLimits(c, [feature])).toMatchObject({ encumbered: 7, maximum: 12 })
   })
 
+  it('adds Spinal Struts to the encumbered Bulk limit only', () => {
+    const c: Character = { ...base, systems: ['sf2e'], abilities: { ...base.abilities, str: 10 } }
+    const strut = (name: string) => ({ ...c, augmentations: [{ id: 'a', entryId: 'a', name, slot: 'standard' }] })
+    expect(bulkLimits(c, [])).toMatchObject({ encumbered: 5, maximum: 10 })
+    expect(bulkLimits(strut('Spinal Struts'), [])).toMatchObject({ encumbered: 6, maximum: 10 })
+    expect(bulkLimits(strut('Spinal Struts (Commercial)'), [])).toMatchObject({ encumbered: 6, maximum: 10 })
+    expect(bulkLimits(strut('Spinal Struts (Tactical)'), [])).toMatchObject({ encumbered: 8, maximum: 10 })
+  })
+
   it('counts Talon Transporter granted Hefty Hauler once, and grants the additional bonus only when Hefty Hauler was already taken', () => {
     const data = [{ ...entry('feat', 'Hefty Hauler', {}, 1, ['General', 'Skill']), description: 'Increase your maximum and encumbered Bulk limits by 2.' }]
     const talon = { name: 'Talon Transporter', type: 'Ancestry Feat', level: 9, slot: 'ancestry:9:0' }
