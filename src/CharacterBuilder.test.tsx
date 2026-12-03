@@ -921,10 +921,16 @@ it.each(['Scout', 'Nomad'])('shows saved %s Lore as a background variant without
     feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
   expect(markup).toContain(`<span>${name} (Forest Lore)</span>`)
-  expect(markup).toContain(`<option value="${name} (Forest Lore)" selected="">${name} (Forest Lore)</option>`)
+  const variant = name === 'Nomad' ? 'Nomad (Forest)' : `${name} (Forest Lore)`
+  expect(markup).toContain(`<option value="${variant}" selected="">${variant}</option>`)
   expect(markup).not.toContain(`aria-label="${name} terrain Lore"`)
   expect(renderToStaticMarkup(<CharacterBuilder character={{ ...c, backgroundTerrainLore: undefined }} onClose={() => {}} />))
     .toContain(`<option value="${name}" selected="">${name}</option>`)
+  if (name === 'Nomad') {
+    const saved = { ...c, backgroundTerrainLore: undefined, backgroundLores: { Nomad: ['Volcanic Lore'] } }
+    expect(renderToStaticMarkup(<CharacterBuilder character={saved} onClose={() => {}} />))
+      .toContain('<option value="Nomad (Volcanic)" selected="">Nomad (Volcanic)</option>')
+  }
 })
 
 it('shows background rules inline and keeps ancestry and background boost choices in Ability Scores', () => {

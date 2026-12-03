@@ -101,7 +101,9 @@ function Pick({ label, kind, value, options, onChange, ancestry, terrainLore, ba
   const selectedValue = variants.find(option => option.background.name === value
     && (option.terrain ? option.terrain === terrainLore?.[value ?? '']
       : option.lore ? option.lore.toLowerCase() === selectedLore?.toLowerCase() : !option.custom))?.value
-    ?? variants.find(option => option.background.name === value && option.custom)?.value ?? value
+    ?? variants.find(option => option.background.name === value && option.custom)?.value
+    ?? (kind === 'background' && value === 'Nomad' && selectedLore
+      ? `Nomad (${selectedLore.replace(/ Lore$/i, '')})` : value)
   const byName = useMemo(() => new Map(variants.map(option => [option.value, option.background])), [variants])
   const labels = useMemo(() => new Map(variants.map(option =>
     [option.value, kind === 'deity' ? deityLabel(option.background) : option.value])), [variants, kind])

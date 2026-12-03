@@ -324,23 +324,29 @@ You gain ${feat('Titan Wrestler')} if you chose Athletics or ${feat('Train Anima
   expect(backgroundSkills(entries[1])).toEqual(['Athletics'])
 })
 
-it.each(['Scout', 'Nomad'])('uses Scout-style terrain variants for %s and keeps saved choices', name => {
+it.each(['Scout', 'Nomad'])('keeps saved terrain choices for %s', name => {
   const entries = compile(name, `You're trained in ${skill('Survival')} and a ${skill('Lore')} skill related to one terrain.`,
     ['Survival', 'Lore related to one terrain'])
-  expect(backgroundVariants(entries).map(option => option.value)).toEqual([name])
+  if (name === 'Scout') expect(backgroundVariants(entries).map(option => option.value)).toEqual([name])
   const c = { ...base, background: name, backgroundTerrainLore: { [name]: 'Forest' } }
   expect(backgroundSkills(entries[0], JSON.parse(JSON.stringify(c)))).toEqual(['Survival', 'Forest Lore'])
   expect(backgroundLoreSlots(c, entries).map(slot => slot.value)).toEqual(['Forest Lore'])
 })
 
-it('offers Nomad Desert and Volcanic variants and grants their selected Lore', () => {
+it('offers the nine Nomad terrain variants and grants selected Lore', () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
   const nomad = mapAonHits(hits.filter(hit => hit._source?.name === 'Nomad'
     && hit._source?.category === 'background'), 'pf2e')[0]
-  expect(backgroundVariants([nomad]).map(option => option.value)).toEqual([
-    'Nomad (Desert)', 'Nomad (Swamp)', 'Nomad (Volcanic)',
-  ])
-  expect(backgroundLoreChoiceOptions(nomad)).toContain('Volcanic Lore')
+  const terrains = ['Aquatic', 'Arctic', 'Desert', 'Forest', 'Mountain', 'Plains', 'Sky', 'Swamp', 'Underground']
+  const variants = backgroundVariants([nomad])
+  expect(variants.map(option => option.value)).toEqual(terrains.map(terrain => `Nomad (${terrain})`))
+  expect(backgroundLoreChoiceOptions(nomad)).toEqual(terrains.map(terrain => `${terrain} Lore`))
+  for (const option of variants) {
+    const c = { ...base, background: 'Nomad', backgroundLores: { Nomad: [option.lore!] } }
+    expect(backgroundSkills(nomad, c)).toEqual(['Survival', option.lore])
+    expect(backgroundLoreSlots(c, [nomad]).map(slot => slot.value)).toEqual([option.lore])
+  }
+  // Previously selected terrain remains intact even when no longer offered.
   const c = { ...base, background: 'Nomad', backgroundLores: { Nomad: ['Volcanic Lore'] } }
   expect(backgroundSkills(nomad, c)).toEqual(['Survival', 'Volcanic Lore'])
   expect(backgroundLoreSlots(c, [nomad]).map(slot => slot.value)).toEqual(['Volcanic Lore'])
