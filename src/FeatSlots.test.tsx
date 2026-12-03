@@ -2121,7 +2121,7 @@ it.each(['listed', 'any'])('offers Ancestral Cantrip without spell variants for 
   expect(c.feats.find(feat => feat.name === cantrip.name)?.choice).toBeUndefined()
 })
 
-it('allows a second Ancestral Cantrip under the house rule', () => {
+it('allows Ancestral Cantrip only once', () => {
   const cantrip = mapAonHit({ _id: 'goblin-cantrip', _source: { name: 'Ancestral Cantrip', category: 'feat',
     level: 1, trait: ['Goblin'], markdown: 'Header\n\n---\n\nChoose one cantrip.<br/><br/>**[Option(s)](/feats/1)**: primal; _[adhere](/spells/1)_, or _[caustic blast](/spells/2)_' } }, 'sf2e')!
   const spells: ContentEntry[] = ['Adhere', 'Caustic Blast'].map(name => ({
@@ -2131,17 +2131,13 @@ it('allows a second Ancestral Cantrip under the house rule', () => {
   const entries = [cantrip, ...spells]
   let c: Character = { ...emptyRanger(), systems: ['sf2e'], ancestry: 'Goblin', level: 5, feats: [] }
   const tree = () => FeatSlots({ c, entries, categories: ['ancestry'], save: patch => { c = { ...c, ...patch } } })
-  const initialSetting = getSettings().repeatableAncestralCantrip
   const initialUnique = getSettings().uniqueInnateSpellChoices
   try {
-    updateSettings({ repeatableAncestralCantrip: true, uniqueInnateSpellChoices: false })
+    updateSettings({ uniqueInnateSpellChoices: false })
     findSelect(tree(), 'L01 Ancestry feat')!({ target: { value: cantrip.name } })
-    findSelect(tree(), 'L05 Ancestry feat')!({ target: { value: cantrip.name } })
-    expect(c.feats.filter(feat => feat.name === cantrip.name)).toHaveLength(2)
-    updateSettings({ repeatableAncestralCantrip: false })
-    const otherSlot = { key: 'ancestry:9:0', category: 'ancestry' as const, level: 9 }
-    expect(eligibleFeats(entries, { ...c, level: 9 }, otherSlot)).not.toContain(cantrip)
-  } finally { updateSettings({ repeatableAncestralCantrip: initialSetting, uniqueInnateSpellChoices: initialUnique }) }
+    const otherSlot = { key: 'ancestry:5:0', category: 'ancestry' as const, level: 5 }
+    expect(eligibleFeats(entries, c, otherSlot)).not.toContain(cantrip)
+  } finally { updateSettings({ uniqueInnateSpellChoices: initialUnique }) }
 })
 
 it('does not repeat a fixed Ancestral Cantrip', () => {

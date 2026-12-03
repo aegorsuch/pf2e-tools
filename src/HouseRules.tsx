@@ -79,8 +79,6 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
   { key: 'stabbingShotStance', label: 'Stabbing Shot Stance' },
   { key: 'repeatableDeityDomain', label: "Deity's Domain: Repeatable",
     description: "Deity's Domain and Advanced Deity's Domain can be taken multiple times, each with a different domain." },
-  { key: 'repeatableAncestralCantrip', label: 'Ancestral Cantrip: Repeatable',
-    description: 'Take Ancestral Cantrip a second time for another cantrip.' },
   { key: 'repeatableTouchOfTheSea', label: 'Touch of the Sea: Twice',
     description: 'Take Touch of the Sea twice to have both Gale Blast and Spout.' },
   { key: 'torchGoblinScaldingSpit', label: 'Torch Goblin Grants Scalding Spit',
