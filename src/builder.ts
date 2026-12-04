@@ -10460,8 +10460,9 @@ const ENERGY_TYPES = ['Acid', 'Cold', 'Electricity', 'Fire']
 // Property runes come from the synced AoN content (all grades); the built-in lists are the fallback until it has loaded.
 // Energy-Resistant needs a damage type chosen when crafted, so each type gets its own option.
 // AoN names graded runes "Greater Moonweave"; show them as "Moonweave (Greater)"
-export const runeName = (name: string) => name.replace(/^(Lesser|Greater|Major|True)\s+(.+)$/, '$2 ($1)')
-  .replace(/\bself-sealing\b/gi, 'Self-Sealing')
+export const runeName = (name: string) => /^(?:Lesser|Greater|Major|True)\s|\bself-sealing\b/i.test(name)
+  ? name.replace(/^(Lesser|Greater|Major|True)\s+(.+)$/, '$2 ($1)').replace(/\bself-sealing\b/gi, 'Self-Sealing')
+  : name
 const runeContentCache = new WeakMap<ContentEntry[], {
   items: Map<string, ContentEntry>; weapons: Map<string, ContentEntry>
 }>()

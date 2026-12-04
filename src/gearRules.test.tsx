@@ -3,7 +3,7 @@ import { Children, isValidElement, type ReactNode } from 'react'
 import { expect, it, onTestFinished } from 'vitest'
 import {
   activeAnimalFeatures, animalSkinBenefits, armorClass, armorClassBreakdown, armorRanks, armorSpecialization, augmentationLimit, automaticFeatGrants, automaticHardlightGrade, blessedArmamentRuneOptions, blessedArmamentTargets, canBeLivingWeapon, canBeOsteoArmament, canBeWeaponInnovation, canInstallAugmentation, championBlessings, characterSummary, classDifficultyClass, combinationForms, combinationName, defenseSummary, deitySanctification, dinosaurForm, effectiveHandwraps, effectiveWeapon, eligibleFeats, eligibleWeaponRunes, equippedHands, featEffectChange, gearPickerEntries, hasAutomaticWeaponFundamentals, hasParryWeapon, isLockedWeapon, parryValue, savingThrowBreakdown, spellDifficultyClass,
-  featChoiceOptions, heritagesFor, initiativeBonus, magicHideChange, maxPropertyRunes, movementSpeeds, ownedArmors, ownedWeapons, plannedSlots, ragingAthleteBenefits, researchedSpellResistance, resistances, senses, signed, speed, weaponAttack, weaponCanUseTwoHands, weaponEntry, weaponEquipped, weaponHands,
+  featChoiceOptions, heritagesFor, initiativeBonus, magicHideChange, maxPropertyRunes, movementSpeeds, ownedArmors, ownedWeapons, plannedSlots, ragingAthleteBenefits, researchedSpellResistance, resistances, runeName, senses, signed, speed, weaponAttack, weaponCanUseTwoHands, weaponEntry, weaponEquipped, weaponHands,
 } from './builder'
 import { companionStats } from './companions'
 import { ArmorList, Augmentations, Gadgets, HandwrapsGear, MechanicWeaponMods, PoisonWeaponCheckbox, ShieldEquipment, SimplePoisons, WeaponList } from './GearSection'
@@ -31,6 +31,21 @@ const base: Character = {
   abilities: { str: 12, dex: 18, con: 10, int: 10, wis: 10, cha: 10 },
   feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
+
+it.each(['Lesser', 'Greater', 'Major', 'True'])('normalizes %s rune aliases with spaces, tabs or newlines', grade => {
+  for (const whitespace of [' ', '\t', '\n'])
+    expect(runeName(`${grade}${whitespace}Flaming`)).toBe(`Flaming (${grade})`)
+})
+
+it.each([
+  ['', ''],
+  ['Flaming (Greater)', 'Flaming (Greater)'],
+  ['lesser Flaming', 'lesser Flaming'],
+  ['Major self-sealing', 'Self-Sealing (Major)'],
+  ['self-sealing, xself-sealing, self-sealingx', 'Self-Sealing, xself-sealing, self-sealingx'],
+])('preserves rune normalization boundaries and case for %s', (name, expected) => {
+  expect(runeName(name)).toBe(expected)
+})
 
 it('applies Eternal Blessing to strikes without stacking other status bonuses', () => {
   const sword = content('weapon', 'Longsword', { damage: '1d8 slashing', weapon_category: 'Martial', weapon_type: 'Melee', hands: 1 })
