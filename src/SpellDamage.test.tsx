@@ -932,7 +932,7 @@ it.each([[1, 1], [3, 2], [5, 3], [9, 5]])('scales Caustic Blast rank %i to %id8 
     .toContain(`title="Two Actions; Damage: ${dice}d8 acid; Critical failure: ${dice} persistent acid"`)
 })
 
-it('rolls every Cataclysm component once with conditional damage identified', () => {
+it('rolls every Cataclysm component once without helper text', () => {
   const entry: ContentEntry = { id: 'cataclysm', name: 'Cataclysm', systems: ['pf2e'], kind: 'spell',
     source: 'official', level: 10, traits: [], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 1 }
   expect(spellDamage(entry.name, 9)).toEqual([])
@@ -950,9 +950,10 @@ it('rolls every Cataclysm component once with conditional damage identified', ()
   expect(save).toHaveBeenCalledWith([3, 6, 9, 12, 15, 18, 21])
   vi.mocked(useState).mockReturnValueOnce([[3, 6, 9, 12, 15, 18, 21], vi.fn()])
   const html = renderToStaticMarkup(<DamageRoll name={entry.name} damage={rolls[0].damage} actions="Two Actions" />)
-  for (const text of ['3 acid', '6 bludgeoning (grounded)', '9 cold', '12 electricity',
-    '15 bludgeoning (flying)', '18 bludgeoning (tsunami; double if swimming)', '21 fire',
-    'Treat resistances as 10 lower']) expect(html).toContain(text)
+  for (const text of ['3 acid', '6 bludgeoning', '9 cold', '12 electricity',
+    '15 bludgeoning', '18 bludgeoning', '21 fire']) expect(html).toContain(text)
+  for (const text of ['grounded', 'flying', 'tsunami', 'swimming', 'Treat resistances'])
+    expect(html).not.toContain(text)
 })
 
 it.each([

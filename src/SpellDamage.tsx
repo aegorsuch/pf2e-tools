@@ -337,13 +337,13 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
         additional: { dice: 0, sides: 0, bonus: rank - 1, type: 'persistent bleed' } }] : []
     case 'Cataclysm':
       return rank >= 10 ? [{ label: 'Damage', dice: 3, sides: 10, type: 'acid', components: [
-        { dice: 3, sides: 10, type: 'bludgeoning (grounded)' },
+        { dice: 3, sides: 10, type: 'bludgeoning' },
         { dice: 3, sides: 10, type: 'cold' },
         { dice: 3, sides: 10, type: 'electricity' },
-        { dice: 3, sides: 10, type: 'bludgeoning (flying)' },
-        { dice: 3, sides: 10, type: 'bludgeoning (tsunami; double if swimming)' },
+        { dice: 3, sides: 10, type: 'bludgeoning' },
+        { dice: 3, sides: 10, type: 'bludgeoning' },
         { dice: 3, sides: 10, type: 'fire' },
-      ], note: 'Treat resistances as 10 lower' }] : []
+      ] }] : []
     case 'Fireball':
       return rank >= 3 ? [{ label: 'Damage', dice: 6 + 2 * (rank - 3), sides: 6, type: 'fire' }] : []
     case 'Junkify':
