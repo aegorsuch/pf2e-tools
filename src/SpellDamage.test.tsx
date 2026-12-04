@@ -2074,6 +2074,13 @@ it('rolls Junkify and Scrap Spray damage with heightening', () => {
   expect(spellDamage('Junkify', 1)).toMatchObject([{ dice: 1, sides: 8, type: 'acid' }])
   expect(spellDamage('Junkify', 5)).toMatchObject([{ dice: 3, sides: 8 }])
   expect(spellDamage('Scrap Spray', 3)).toMatchObject([{ dice: 4, sides: 6 }])
+  const entry: ContentEntry = { id: 'scrap-spray', name: 'Scrap Spray', systems: ['sf2e'], kind: 'spell',
+    source: 'official', level: 1, traits: [], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 1 }
+  const html = renderToStaticMarkup(<SpellActions name={entry.name} rank={1} entry={entry} />)
+  expect(html).toContain('<small>1d6 Bludgeoning/Slashing/Piercing</small>')
+  vi.mocked(useState).mockReturnValueOnce([4, vi.fn()])
+  expect(renderToStaticMarkup(<DamageRoll name={entry.name} damage={spellDamage(entry.name, 1)[0]}
+    resultOnButton omitDamageLabel />)).toContain('4 Bludgeoning/Slashing/Piercing')
 })
 
 it('rolls apparition vessel spell damage with heightening', () => {
