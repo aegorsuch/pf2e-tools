@@ -2644,7 +2644,11 @@ it('limits Scale of Igroon construction and places compact recovery beside damag
       material: { name: 'Orichalcum' }, reinforcingRune: 'Supreme' } }
   const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
   const markup = () => renderToStaticMarkup(<ArmorList c={c} entries={entries} save={save} part="shield" />)
+  const headers = () => [
+    ArmorList({ c, entries, save, part: 'shield' }), ShieldEquipment({ c, entries, save }),
+  ].map(tree => renderToStaticMarkup(findElement(tree, element => element.type === 'strong')!))
   expect(markup()).toContain('>Scale of Igroon Shield</button>')
+  for (const header of headers()) expect(header).toContain(' 154/160</strong>')
   expect(markup()).not.toContain('Shield material')
   expect(markup()).not.toContain('Reinforcing Rune')
   expect(markup()).not.toContain('Orichalcum')
@@ -2659,8 +2663,10 @@ it('limits Scale of Igroon construction and places compact recovery beside damag
   const heal = () => (recover().props.onClick as () => void)()
   heal()
   expect(c.shield?.damage).toBe(2)
+  for (const header of headers()) expect(header).toContain(' 158/160</strong>')
   heal()
   expect(c.shield?.damage).toBe(0)
+  for (const header of headers()) expect(header).toContain(' 160/160</strong>')
   expect(recover().props.disabled).toBe(true)
   c = { ...c, shield: { ...c.shield!, damage: 8, equipped: false } }
   expect(recover().props.disabled).toBe(true)
@@ -2677,6 +2683,17 @@ it('limits Scale of Igroon construction and places compact recovery beside damag
   c = { ...c, shield: { ...c.shield!, attachedWeapon: { ...c.shield!.attachedWeapon!, name: 'Shield Pistol' } } }
   expect(ownedWeapons(c, entries).find(w => w.attachedTo === 'scale')?.name).toBe('Shield Bash')
 })
+
+it.each([[5, '123/128'], [999, '0/128'], [-5, '128/128']] as const)(
+  'shows effective, clamped shield HP in both headers with damage %i', (damage, hp) => {
+    const c: Character = { ...character([]),
+      shield: { id: 'shield', name: 'Steel Shield', hardness: 5, hp: 20, damage, raised: false, reinforcingRune: 'Supreme' } }
+    const props = { c, entries: [], save: () => {} }
+    for (const tree of [ShieldEquipment(props), ArmorList({ ...props, part: 'shield' })]) {
+      const header = findElement(tree, element => element.type === 'strong')!
+      expect(renderToStaticMarkup(header)).toContain(` ${hp}</strong>`)
+    }
+  })
 
 it('automates shield weapon enhancements without helper text and preserves editable property runes', () => {
   const entries = ['Shield Spikes', 'Shield Pistol', 'Shield Boss'].map(name => ({

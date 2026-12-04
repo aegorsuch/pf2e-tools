@@ -2600,7 +2600,8 @@ export function ShieldEquipment({ c, entries, save }: SectionProps) {
     {shields.map(shield => <div className="row" key={shield.id}>
       <strong><EntryDescription name={specificMagicItemName(shieldEntry(entries, shield.name), shield.name, true)} entry={shieldEntry(entries, shield.name)}
         buttonSuffix={equippedShield(c)?.id === shield.id && hasInvestedTrait(c, shieldEntry(entries, shield.name)) ? ' (Invested)' : undefined}
-        className="equipment-name" /></strong>{shield.id !== 'granted-shield:solarian' && <ShieldEquipped c={c} entries={entries} save={save} shield={shield} />}
+        className="equipment-name" /> <ShieldHitPoints c={c} entries={entries} save={save} shield={shield} compact /></strong>
+      {shield.id !== 'granted-shield:solarian' && <ShieldEquipped c={c} entries={entries} save={save} shield={shield} />}
     </div>)}
   </div>
 }
@@ -2639,9 +2640,10 @@ function ShieldDurability({ c, entries, shield }: Pick<SectionProps, 'c' | 'entr
   </small>
 }
 
-function ShieldHitPoints({ c, entries, save, shield }: SectionProps & { shield: OwnedShield }) {
+function ShieldHitPoints({ c, entries, save, shield, compact = false }: SectionProps & { shield: OwnedShield; compact?: boolean }) {
   const maximum = shieldStats(shield, c, entries).hp
   const current = Math.max(0, Math.min(maximum, maximum - shield.damage))
+  if (compact) return <>{current}/{maximum}</>
   const temporary = shieldTemporaryHp(c, shield)
   return <div className="row" role="group" aria-label={`${shield.name} hit points`}>
     <span>Hit Points {current}{temporary?.value ? `+${temporary.value}` : ''} / {maximum}</span>
@@ -3023,7 +3025,7 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
           <header className="row">
             <strong><EntryDescription name={specificMagicItemName(shieldEntry(entries, shield.name), shield.name, true)} entry={shieldEntry(entries, shield.name)}
               buttonSuffix={equipped?.id === shield.id && hasInvestedTrait(c, shieldEntry(entries, shield.name)) ? ' (Invested)' : undefined}
-              className="equipment-name" /></strong>
+              className="equipment-name" /> <ShieldHitPoints c={c} entries={entries} save={save} shield={shield} compact /></strong>
             {!myrmidonPhaseShield(c, shield) && <ShieldEquipped c={c} entries={entries} save={save} shield={shield} />}
             <label title={shieldAlwaysRaisedSource(c) ? `Always raised by ${shieldAlwaysRaisedSource(c)}` : undefined}>
               <input type="checkbox" checked={equipped?.id === shield.id && shieldRaised(c)}
@@ -3079,7 +3081,8 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
       )}
       {grantedShields.map(grantedShield => <article className="gear-card" key={grantedShield.id}>
         <header className="row"><strong><EntryDescription name={grantedShield.name}
-          entry={entries.find(entry => entry.kind === 'shield' && entry.name === grantedShield.name)} className="equipment-name" /></strong>
+          entry={entries.find(entry => entry.kind === 'shield' && entry.name === grantedShield.name)} className="equipment-name" />{' '}
+          <ShieldHitPoints c={c} entries={entries} save={save} shield={grantedShield} compact /></strong>
           {grantedShield.id !== 'granted-shield:chitinous' && grantedShield.id !== 'granted-shield:solarian'
             && <ShieldEquipped c={c} entries={entries} save={save} shield={grantedShield} />}
           <label><input type="checkbox" checked={equipped?.id === grantedShield.id && shieldRaised(c)}
