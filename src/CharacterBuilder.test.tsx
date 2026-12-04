@@ -1610,7 +1610,7 @@ it('hides empty equipment categories while retaining the general equipment searc
     if (category !== 'Other equipment') expect(markup).not.toContain(`aria-label="Search ${category.toLowerCase()}"`)
   }
   for (const category of ['Mask', 'Neck', 'Boots', 'Belt', 'Handwraps']) expect(markup).not.toContain(`<h4>${category}</h4>`)
-  for (const category of ['Bombs', 'Grafts', 'Grenades', 'Mutagens', 'Scrolls', 'Spell Gems', 'Tattoos', 'Toolkits']) expect(markup).not.toContain(`<strong>${category}</strong>`)
+  for (const category of ['Bombs', 'Crafted Items', 'Grafts', 'Grenades', 'Mutagens', 'Scrolls', 'Spell Gems', 'Tattoos', 'Toolkits']) expect(markup).not.toContain(`<strong>${category}</strong>`)
   expect(markup).not.toContain('<h4>Grafts</h4>')
   expect(markup).not.toContain('do not impose body-slot limits')
   expect(markup).not.toContain('<h4>Worn Items</h4>')
@@ -1632,6 +1632,25 @@ it('shows scroll and spell gem sections only while items remain', () => {
     viperSpellGems: { 1: { ...c.viperSpellGems![1], used: true } } }} onClose={() => {}} />)
   expect(empty).not.toContain('<strong>Scrolls</strong>')
   expect(empty).not.toContain('<strong>Spell Gems</strong>')
+})
+
+it('counts crafted consumables and scrolls separately and hides consumed categories', () => {
+  const prepared = { entryId: 'item', name: 'Potion', quantity: 2, remaining: 2 }
+  const c: Character = { id: 'crafting-items', systems: ['pf2e'], name: 'Test', level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    dailyItemPreparations: { cauldron: [prepared], 'scroll-esoterica': [
+      { entryId: 'fear', name: 'Fear', rank: 1, quantity: 1, remaining: 1 },
+    ] } }
+  const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
+  expect(markup).toContain('<strong>Crafted Items</strong><span>2 Items</span>')
+  expect(markup).toContain('<strong>Scrolls</strong><span>1 Item</span>')
+  expect(markup).toContain('<strong>Equipment</strong><span>3 Items,')
+  const empty = renderToStaticMarkup(<CharacterBuilder character={{ ...c, dailyItemPreparations: {
+    cauldron: [{ ...prepared, remaining: 0 }], 'scroll-esoterica': [],
+  } }} onClose={() => {}} />)
+  expect(empty).not.toContain('<strong>Crafted Items</strong>')
+  expect(empty).not.toContain('<strong>Scrolls</strong>')
 })
 
 it('shows a locked Storied Skin tattoo for an active Tattooed Historian without duplicating saved equipment', () => {

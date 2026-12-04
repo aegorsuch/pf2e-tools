@@ -61,6 +61,8 @@ import { arcaneThesisOptions, selectedArcaneThesis, VERSATILE_THESIS_FEAT, type 
 import { fatalMethodOptions, selectedFatalMethod, type FatalMethod } from './fatalMethods'
 import { WitchwarperAnchor } from './WitchwarperFeatures'
 import { ScrollAdept, OwnedScrollSpell, OwnedSpellChip, ViperSpellGems } from './ScrollsSection'
+import { DailyCraftedInventory, DailyCraftingPreparations } from './DailyCraftingSection'
+import { craftedItemCount } from './dailyCrafting'
 import { selectedShoantiEmblem } from './shoantiEmblem'
 
 const LEVELED_SUBCLASS_CLASSES = ['Alchemist', 'Animist', 'Barbarian', 'Champion', 'Gunslinger', 'Inventor', 'Ranger', 'Rogue']
@@ -820,13 +822,14 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const grenadeCount = groupQuantity('Grenades') + (c.grenadePreparations ?? []).slice(0, grenadePreparationLimit)
     .filter((name, index) => name && !c.grenadeUsed?.[index]).length
   const pairedEmpathyBracelets = companionEmpathyBracelets(c, entries)
-  const preparedScrolls = (c.scrollAdeptPreparations ?? []).filter(scroll => scroll && !scroll.used).length
+  const craftedCount = craftedItemCount(c)
+  const preparedScrolls = (c.scrollAdeptPreparations ?? []).filter(scroll => scroll && !scroll.used).length + craftedItemCount(c, true)
   const preparedGems = Object.values(c.viperSpellGems ?? {}).filter(gem => !gem.used).length
   const scrollCount = groupQuantity('Scrolls') + preparedScrolls
   const gemCount = groupQuantity('Spell Gems') + preparedGems
   const equipmentCount = (['Other equipment', 'Rings', 'Scrolls', 'Spell Gems'] as const)
     .reduce((total, group) => total + groupQuantity(group) + automaticQuantity(group), 0)
-    + preparedScrolls + preparedGems
+    + preparedScrolls + preparedGems + craftedCount
     + Number(!!backpack && backpackIndex < 0) + pairedEmpathyBracelets.length + ownedShields(c).length
     + Number(c.systems.includes('pf2e') && activeFeatsNamed(c, 'Orc Warmask').length > 0)
     + Number(hasMagicWarriorMask(c) && !equipmentGroups['Other equipment'].some(row => row.item.name === SHADOWED_SCALE_MASK && row.item.qty > 0))
@@ -1261,10 +1264,15 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         </div>}</DeferredContent>
       </DeferredDetails>
 
+      {craftedCount > 0 && <DeferredDetails>
+        <summary className="character-section-summary"><strong>Crafted Items</strong><span>{itemCountLabel(craftedCount)}</span></summary>
+        <div className="character-section-content"><DailyCraftedInventory {...section} /></div>
+      </DeferredDetails>}
       <DeferredDetails>
         <FormulasSummary {...section} />
         <FormulasContent {...section} />
         <div className="character-section-content"><ScrollAdept {...section} /><ViperSpellGems {...section} />
+          <DailyCraftingPreparations {...section} />
           {grenadeCount === 0 && <GrenadeSpecialist {...section} />}
         </div>
       </DeferredDetails>
@@ -1319,6 +1327,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         <div className="character-section-content">
           <EquipmentGroup {...section} group="Scrolls" rows={equipmentGroups.Scrolls} hideHeading />
           <ScrollAdept {...section} inventory />
+          <DailyCraftedInventory {...section} scrolls />
         </div>
       </DeferredDetails>}
       <DeferredDetails>

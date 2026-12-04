@@ -7,6 +7,7 @@ import { SearchableSelect } from './SearchableSelect'
 import { contentAccessGranted, featRarity } from './featAccess'
 import { setBombEquipmentQty } from './gradedItems'
 import { activeFamiliarAbilities } from './familiarAbilities'
+import { archetypeAlchemyLimit, dailyCraftingSources } from './dailyCrafting'
 import { collapseFormulaGrades, formulaGrants, formulaKey as key, gadgetBaseName, gadgetLimits, isAlchemicalFormula, isAlchemistFieldFormula, isCauldronConsumable, isGadget, isGrenade, isInvestigatorAlchemyFormula, knownFormulas, munitionsFormulaOptions, munitionEquipment, munitionsMachinist, preciousMunitions, STANDARD_SNARE_FORMULAS, updateFormulaChoice } from './formulas'
 import type { Character, ContentEntry } from './types'
 
@@ -38,18 +39,18 @@ export function FormulaSearch({ c, items, knownKeys, allowRestricted, save }: {
   </>
 }
 
-function poolLimits(c: Character, entries: ContentEntry[], grenades?: number, alchemicalSciences = false) {
+function poolLimits(c: Character, entries: ContentEntry[], grenades?: number) {
   const snared = c.feats.some(feat => feat.name === 'Snarecrafter Dedication' && featTakenLevel(feat) <= c.level)
   const crafting = snared ? ranksAt(c, entries) : {}
   const craftRank = Math.max(crafting.Crafting ?? 0, c.className === 'Ranger' ? crafting.Survival ?? 0 : 0)
   const plentiful = c.feats.some(feat => feat.name === 'Plentiful Snares' && featTakenLevel(feat) <= c.level)
   return {
     alchemist: c.className === 'Alchemist' && c.systems.includes('pf2e')
-      ? Math.max(0, (c.feats.some(feat => feat.name === 'Advanced Efficient Alchemy' && featTakenLevel(feat) <= c.level)
+      ? Math.max(archetypeAlchemyLimit(c, entries) ?? 0, (c.feats.some(feat => feat.name === 'Advanced Efficient Alchemy' && featTakenLevel(feat) <= c.level)
         ? c.level >= 16 ? 10 : 8
         : c.feats.some(feat => feat.name === 'Efficient Alchemy' && featTakenLevel(feat) <= c.level) ? 6 : 4)
         + abilityMod(c.abilities.int) + Number(activeFamiliarAbilities(c, entries).includes('Extra Alchemy')))
-      : alchemicalSciences && c.systems.includes('pf2e') ? Math.max(0, c.level + abilityMod(c.abilities.int)) : undefined,
+      : undefined,
     snare: snared ? (craftRank >= 4 ? 8 : craftRank >= 3 ? 6 : 4) * (plentiful ? 2 : 1) : undefined,
     grenade: grenades,
   }
@@ -98,7 +99,7 @@ type PreparedCategory = typeof PREPARED_CATEGORIES[number]
 
 export function preparedByCategories(c: Character, entries: ContentEntry[]) {
   const grants = formulaGrants(c, entries)
-  const limits = poolLimits(c, entries, grants.grenades?.prepared, !!grants.investigatorAlchemy)
+  const limits = poolLimits(c, entries, grants.grenades?.prepared)
   const munitionsBombs = c.className === 'Gunslinger' && limits.alchemist === undefined ? grants.munitions : undefined
   const categoryLimits = {
     Bombs: munitionsBombs ? munitionsBombs.prepared : limits.alchemist,
@@ -129,11 +130,11 @@ export function preparedByCategory(c: Character, entries: ContentEntry[], catego
 }
 export function FormulasSummary({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
   const grants = formulaGrants(c, entries)
-  const { sources, gadgets, snares: snareRanks, munitions, grenades, cauldron, investigatorAlchemy, alchemist, alchemistFields, alchemicalCrafting } = grants
+  const { sources, gadgets, snares: snareRanks, munitions, grenades, cauldron, investigatorAlchemy, alchemist, alchemistFields, alchemicalCrafting, alchemistDedication, serumCrafting } = grants
   const known = knownFormulas(c, entries, grants)
   const slots = (sources.snareCrafting ? 4 : 0) + (sources.brastlewark ? 2 : 0) + (gadgets?.formulas ?? 0)
     + (munitions ? munitions.formulaChoices : 0) + (grenades?.formulas ?? 0) + snareRanks.length * 3 + cauldron.length
-    + (investigatorAlchemy?.formulas ?? 0) + alchemist + alchemistFields.length * 2 + alchemicalCrafting
+    + (investigatorAlchemy?.formulas ?? 0) + alchemist + alchemistFields.length * 2 + alchemicalCrafting + alchemistDedication + serumCrafting
   const filled = (sources.snareCrafting ? (c.snareFormulaChoices ?? []).slice(0, 4).filter(Boolean).length : 0)
     + (sources.brastlewark ? 2 : 0)
     + (c.gadgetFormulaChoices ?? []).slice(0, gadgets?.formulas ?? 0).filter(Boolean).length
@@ -144,11 +145,16 @@ export function FormulasSummary({ c, entries }: Pick<SectionProps, 'c' | 'entrie
     + (c.alchemistFormulas ?? []).slice(0, alchemist).filter(Boolean).length
     + (c.alchemistFieldFormulas ?? []).slice(0, alchemistFields.length * 2).filter(Boolean).length
     + (c.alchemicalCraftingFormulas ?? []).slice(0, alchemicalCrafting).filter(Boolean).length
+    + (c.alchemistDedicationFormulas ?? []).slice(0, alchemistDedication).filter(Boolean).length
+    + (c.serumFormulas ?? []).slice(0, serumCrafting).filter(Boolean).length
     + snareRanks.reduce((sum, { rank }) => sum + (c.snareAdvancementFormulaChoices ?? []).slice((rank - 2) * 3, (rank - 1) * 3).filter(Boolean).length, 0)
-  const limits = poolLimits(c, entries, grenades?.prepared, !!investigatorAlchemy)
-  const preparedLimit = (limits.alchemist ?? 0) + (limits.snare ?? 0)   + (limits.grenade ?? 0) + (munitions?.prepared ?? 0)
+  const limits = poolLimits(c, entries, grenades?.prepared)
+  const dailySources = dailyCraftingSources(c, entries)
+  const preparedLimit = (limits.alchemist ?? 0) + (limits.snare ?? 0) + (limits.grenade ?? 0) + (munitions?.prepared ?? 0)
+    + dailySources.reduce((sum, source) => sum + source.count, 0)
    const batchKeys = new Set([...known.map(formula => key(formula.name)), ...preciousMunitions(c).map(key)])
   const prepared = Object.entries(c.dailyCrafting ?? {}).reduce((sum, [name, count]) => sum + (batchKeys.has(name) ? count : 0), 0)
+    + dailySources.reduce((sum, source) => sum + (c.dailyItemPreparations?.[source.id] ?? []).filter(Boolean).length, 0)
   return <summary className="character-section-summary"><strong>Formulae</strong><span>{slots > 0 ? `${filled}/${slots}` : known.length} Known{preparedLimit > 0 && `, ${prepared}/${preparedLimit} Prepared`}</span></summary>
 }
 
@@ -161,7 +167,7 @@ export function FormulasSection(props: SectionProps) {
 
 export function FormulasContent({ c, entries, save }: SectionProps) {
   const grants = formulaGrants(c, entries)
-  const { sources, gadgets, munitions, grenades, snares: snareRanks, cauldron, investigatorAlchemy, alchemist, alchemistFields, alchemicalCrafting } = grants
+  const { sources, gadgets, munitions, grenades, snares: snareRanks, cauldron, investigatorAlchemy, alchemist, alchemistFields, alchemicalCrafting, alchemistDedication, serumCrafting } = grants
   const known = knownFormulas(c, entries, grants)
   const knownKeys = new Set(known.map(formula => key(gadgetBaseName(formula.name))))
   const items = useMemo(() => entries.filter(entry => ['item', 'weapon', 'armor', 'shield'].includes(entry.kind)
@@ -188,7 +194,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   const munitionsOptions = munitions ? munitionsFormulaOptions(items, c.systems) : []
   const options = (field: 'snareFormulaChoices' | 'snareAdvancementFormulaChoices' | 'brastlewarkFormulaChoices'
     | 'munitionsFormulaChoices' | 'grenadeFormulaChoices' | 'cauldronFormulaChoices' | 'investigatorAlchemicalFormulas'
-    | 'alchemistFormulas' | 'alchemistFieldFormulas' | 'alchemicalCraftingFormulas',
+    | 'alchemistFormulas' | 'alchemistFieldFormulas' | 'alchemicalCraftingFormulas' | 'alchemistDedicationFormulas' | 'serumFormulas',
     count: number, candidates: ContentEntry[], label: string, offset = 0, distinct = false,
     eligible: (item: ContentEntry, index: number) => boolean = () => true) => {
     if (!count) return []
@@ -274,7 +280,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   const choiceClears = new Map<string, () => void>()
   for (const field of ['snareFormulaChoices', 'snareAdvancementFormulaChoices', 'brastlewarkFormulaChoices', 'munitionsFormulaChoices',
     'grenadeFormulaChoices', 'cauldronFormulaChoices', 'investigatorAlchemicalFormulas', 'alchemistFormulas',
-    'alchemistFieldFormulas', 'alchemicalCraftingFormulas'] as const) {
+    'alchemistFieldFormulas', 'alchemicalCraftingFormulas', 'alchemistDedicationFormulas', 'serumFormulas'] as const) {
     const values = c[field] ?? []
     values.forEach((value, index) => {
       if (typeof value === 'string' && value) choiceClears.set(key(gadgetBaseName(value)),
@@ -284,7 +290,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   gadgetChoiceValues.slice(0, gadgetChoiceLimit).forEach((value, index) => {
     if (value) choiceClears.set(key(gadgetBaseName(value)), () => removeGadgetChoice(index))
   })
-  const limits = poolLimits(c, entries, grenades?.prepared, !!investigatorAlchemy)
+  const limits = poolLimits(c, entries, grenades?.prepared)
   const pools: { id: string; limit: number; matches: (category: string, entry?: ContentEntry) => boolean }[] = []
   if (limits.alchemist !== undefined) pools.push({ id: 'alchemist', limit: limits.alchemist,
     matches: (category, entry) => category !== 'Snares' && category !== 'Grenades' && !!entry && isAlchemicalFormula(entry) })
@@ -331,7 +337,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
     : category === 'Munitions' ? !!munitions
     : category === 'Gadgets' ? !!gadgets
     : category === 'Other' ? alchemist > 0 || alchemicalCrafting > 0 || !!investigatorAlchemy
-      || cauldron.length > 0 || alchemistFields.some(field => !FIELD_CATEGORY[field])
+      || cauldron.length > 0 || alchemistDedication > 0 || serumCrafting > 0 || alchemistFields.some(field => !FIELD_CATEGORY[field])
     : alchemistFields.some(field => FIELD_CATEGORY[field] === category)
   const pickers = (cat: string) => <>
       {cat === 'Other' && alchemist > 0 && <div className="col">
@@ -345,6 +351,14 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
       {cat === 'Other' && alchemicalCrafting > 0 && <div className="col">
         {options('alchemicalCraftingFormulas', alchemicalCrafting, alchemicalOptions, 'Alchemical Crafting formula', 0, true,
           item => item.level === 1)}
+      </div>}
+      {cat === 'Other' && alchemistDedication > 0 && <div className="col">
+        {options('alchemistDedicationFormulas', alchemistDedication, alchemicalOptions.filter(item => !featRarity(item)),
+          'Alchemist Dedication formula', 0, true, item => item.level <= c.level)}
+      </div>}
+      {cat === 'Other' && serumCrafting > 0 && <div className="col">
+        {options('serumFormulas', serumCrafting, items.filter(item => item.traits.some(trait => key(trait) === 'serum')
+          && item.level <= 2 && !featRarity(item)), 'Serum Crafting formula', 0, true)}
       </div>}
       {cat === 'Other' && investigatorAlchemy && <div className="col">
         <p>Versatile Vials: {Math.max(0, vials - vialsSpent)}/{vials}</p>
@@ -436,10 +450,11 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
           const pool = pools.find(p => p.matches(category, group[0]?.entry) || (p.id === 'alchemist' && group.some(({ entry }) => p.matches(category, entry))))
           const shared = pool?.id === 'alchemist'
           const count = (field: keyof Character, size: number) => ((c[field] as unknown[] | undefined) ?? []).slice(0, size).filter(Boolean).length
-          const alchemistSlots = alchemist + alchemistFields.length * 2 + alchemicalCrafting + (investigatorAlchemy?.formulas ?? 0) + cauldron.length
+          const alchemistSlots = alchemist + alchemistFields.length * 2 + alchemicalCrafting + alchemistDedication + serumCrafting + (investigatorAlchemy?.formulas ?? 0) + cauldron.length
           const alchemistFilled = count('alchemistFormulas', alchemist) + count('alchemistFieldFormulas', alchemistFields.length * 2)
             + count('alchemicalCraftingFormulas', alchemicalCrafting) + count('investigatorAlchemicalFormulas', investigatorAlchemy?.formulas ?? 0)
             + count('cauldronFormulaChoices', cauldron.length)
+            + count('alchemistDedicationFormulas', alchemistDedication) + count('serumFormulas', serumCrafting)
           const own = category === 'Snares' ? { filled: (sources.snareCrafting ? count('snareFormulaChoices', 4) : 0) + (sources.brastlewark ? 2 : 0)
               + snareRanks.reduce((sum, { rank }) => sum + (c.snareAdvancementFormulaChoices ?? []).slice((rank - 2) * 3, (rank - 1) * 3).filter(Boolean).length, 0),
               slots: (sources.snareCrafting ? 4 : 0) + (sources.brastlewark ? 2 : 0) + snareRanks.length * 3 }

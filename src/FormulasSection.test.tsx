@@ -517,12 +517,12 @@ it('adds a second research field for Versatile Researcher', () => {
   expect(formulaGrants(character, entries).alchemistFields).toEqual(['Bomber', 'Mutagenist'])
 })
 
-it('shows prepared bomb counts for Munitions Crafter and Alchemical Sciences', () => {
+it('shows Munitions Crafter bomb counts without granting advanced alchemy to Alchemical Sciences', () => {
   const munitions: Character = { ...c, className: 'Gunslinger', level: 4,
     feats: [{ name: 'Munitions Crafter', type: 'Class Feat', level: 2, slot: 'class:2:0' }] }
   expect(preparedByCategory(munitions, entries, 'Bombs')).toEqual({ used: 0, limit: 6 })
   const investigator: Character = { ...c, className: 'Investigator', subclass: 'Alchemical Sciences', abilities: { ...c.abilities, int: 16 } }
-  expect(preparedByCategory(investigator, entries, 'Bombs')).toEqual({ used: 0, limit: 7 })
+  expect(preparedByCategory(investigator, entries, 'Bombs')).toBeUndefined()
 })
 
 it('shares alchemy totals while keeping gadget and grenade pools separate and current', () => {

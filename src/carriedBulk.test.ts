@@ -30,6 +30,19 @@ it('counts only unspent temporary scrolls and gems as light bulk', () => {
   expect(carriedBulk({ ...c, scrollAdeptPreparations: [] }, []).bulk).toBe(0)
 })
 
+it('counts temporary crafting quantities and scroll bulk without counting consumed copies', () => {
+  const potion = item('Potion', 0.1)
+  const c: Character = { ...character, equipment: [{ name: potion.name, qty: 7 }],
+    dailyItemPreparations: { cauldron: [
+      { entryId: potion.id, name: potion.name, quantity: 2, remaining: 2 },
+      { entryId: potion.id, name: potion.name, quantity: 2, remaining: 0 },
+    ], 'scroll-cache': [{ entryId: 'spell', name: 'Spell', rank: 1, quantity: 1, remaining: 1 }] } }
+  expect(carriedBulk(c, [potion]).bulk).toBe(1)
+  const spent: Character = { ...c, dailyItemPreparations: { ...c.dailyItemPreparations,
+    'scroll-cache': [{ ...c.dailyItemPreparations!['scroll-cache'][0]!, remaining: 0 }] } }
+  expect(carriedBulk(spent, [potion]).bulk).toBe(0)
+})
+
 it('counts every weapon in a stack without removing spent weapons from inventory', () => {
   const javelin = item('Javelin', 0.1, 'weapon')
   const c: Character = { ...character, weapons: [{ id: 'javelin', name: 'Javelin', potency: 0, striking: 0,

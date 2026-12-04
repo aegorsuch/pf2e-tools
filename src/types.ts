@@ -383,6 +383,10 @@ export interface Character {
   gadgetUsed?: boolean[]
   grenadeFormulaChoices?: string[]
   cauldronFormulaChoices?: string[]
+  alchemistDedicationFormulas?: string[]
+  serumFormulas?: string[]
+  herbalistWilderness?: boolean
+  dailyItemPreparations?: Record<string, ({ entryId: string; name: string; rank?: number; quantity: number; remaining: number } | null)[]>
   grenadePreparations?: string[]
   grenadeUsed?: boolean[]
   mechanicGrenadeMods?: Record<string, {

@@ -199,24 +199,32 @@ export function formulaGrants(c: Character, entries: ContentEntry[]) {
   const investigatorAlchemy = investigatorMethodologies(c, entries).includes('Alchemical Sciences')
     ? { formulas: c.level + 1, vials: Math.max(0, abilityMod(c.abilities.int)) } : undefined
   const alchemist = c.systems.includes('pf2e') && c.className === 'Alchemist' && c.level >= 1
+  const alchemistDedication = c.systems.includes('pf2e') && hasFeat(c, 'Alchemist Dedication') ? 4 : 0
+  const alchemyArchetype = ['Alchemist Dedication', 'Herbalist Dedication', 'Poisoner Dedication', 'Advanced Alchemy']
+    .some(name => hasFeat(c, name))
+  const serumCrafting = c.systems.includes('sf2e')
+    && (hasFeat(c, 'Serum Crafting') || hasFeat(c, 'Pharmacologist Dedication')) ? 4 : 0
   const alchemicalCrafting = c.systems.includes('pf2e') && (alchemist || !!investigatorAlchemy
+    || alchemyArchetype
     || c.feats.some(feat => feat.name === 'Alchemical Crafting' && featTakenLevel(feat) <= c.level)
     || automaticFeatGrants(c, entries).some(feat => feat.name === 'Alchemical Crafting'))
   return { sources: formulaSources(c, entries), snares: snareAdvancements(c, entries),
     gadgets: gadgetLimits(c, entries), grenades: grenadeLimits(c, entries), munitions: munitionsLimits(c),
     cauldron: cauldronLevels(c), investigatorAlchemy, alchemist: alchemist ? 2 * c.level : 0,
     alchemistFields: alchemist ? alchemistFields(c, entries) : [],
-    alchemicalCrafting: alchemicalCrafting ? 4 : 0 }
+    alchemicalCrafting: alchemicalCrafting ? 4 : 0, alchemistDedication, serumCrafting }
 }
 
 export function knownFormulas(c: Character, entries: ContentEntry[], grants = formulaGrants(c, entries)) {
-  const { sources: { snareCrafting, brastlewark, munitionsCrafter }, snares, gadgets, grenades, cauldron, investigatorAlchemy, alchemist, alchemistFields: fields, alchemicalCrafting } = grants
+  const { sources: { snareCrafting, brastlewark, munitionsCrafter }, snares, gadgets, grenades, cauldron, investigatorAlchemy, alchemist, alchemistFields: fields, alchemicalCrafting, alchemistDedication, serumCrafting } = grants
   const groups = [
     { source: 'Alchemist', names: (c.alchemistFormulas ?? []).slice(0, alchemist) },
     ...fields.map((field, index) => ({
       source: field, names: (c.alchemistFieldFormulas ?? []).slice(index * 2, index * 2 + 2),
     })),
     { source: 'Alchemical Crafting', names: (c.alchemicalCraftingFormulas ?? []).slice(0, alchemicalCrafting) },
+    { source: 'Alchemist Dedication', names: (c.alchemistDedicationFormulas ?? []).slice(0, alchemistDedication) },
+    { source: 'Serum Crafting', names: (c.serumFormulas ?? []).slice(0, serumCrafting) },
     { source: 'Alchemical Sciences', names: (c.investigatorAlchemicalFormulas ?? []).slice(0, investigatorAlchemy?.formulas ?? 0) },
     { source: 'Snare Crafting', names: snareCrafting ? c.snareFormulaChoices ?? [] : [] },
     ...snares.map(({ rank }) => ({

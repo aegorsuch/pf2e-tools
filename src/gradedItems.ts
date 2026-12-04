@@ -8,7 +8,7 @@ const ALWAYS_GRADED_TRAITS = ['staff', 'spellheart', 'tattoo']
 
 const familyCache = new WeakMap<ContentEntry[], { byId: Map<string, ContentEntry[]>; byName: Map<string, ContentEntry[]> }>()
 // Grenades are graded and level-following exactly like bombs.
-const isBomb = (entry: ContentEntry) => entry.traits.some(trait => ['bomb', 'grenade'].includes(trait.toLowerCase()))
+const isBomb = (entry: Pick<ContentEntry, 'traits'>) => entry.traits.some(trait => ['bomb', 'grenade'].includes(trait.toLowerCase()))
 const isMutagen = (entry: ContentEntry) => entry.systems.includes('pf2e')
   && entry.traits.some(trait => trait.toLowerCase() === 'mutagen')
 // Bombs and mutagens are consumables that still follow character level.
@@ -46,7 +46,7 @@ function families(entries: ContentEntry[]) {
   return index
 }
 
-export const gradedItemBase = (entry: ContentEntry) => GRADED_NAME.exec(entry.name)?.[1]
+export const gradedItemBase = (entry: Pick<ContentEntry, 'name' | 'traits'>) => GRADED_NAME.exec(entry.name)?.[1]
   ?? (isBomb(entry) ? PREFIX_GRADED_BOMB.exec(entry.name)?.[2] : undefined) ?? entry.name
 
 export function addBombEquipment(c: Character, entries: ContentEntry[], bomb: ContentEntry) {
