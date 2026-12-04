@@ -1021,7 +1021,14 @@ function Runes({ runes, options, entries, limit, freeRunes = [], onChange, sourc
     ...runes.map(rune => ({ name: shownName(rune), savedName: rune, source, slotFree: undefined, onRemove: undefined as (() => void) | undefined })),
     ...freeRunes.map(rune => ({ ...rune, savedName: undefined })),
   ].sort((a, b) => a.name.localeCompare(b.name))
-  const choices = lowestRuneGrades(entries, kind, options)
+  let choices: typeof options = []
+  if (onChange && runes.length < limit) {
+    choices = lowestRuneGrades(entries, kind, options)
+    if (runes.length) {
+      const families = new Set(runes.map(runeBaseName))
+      choices = choices.filter(option => !families.has(runeBaseName(option.name)))
+    }
+  }
   const hasFamily = (name: string) => runes.some(rune => runeBaseName(rune) === runeBaseName(name))
   const entryFor = (name: string) => propertyRuneEntries(entries).get(runeName(name).split(':')[0])
   return (
@@ -1036,14 +1043,14 @@ function Runes({ runes, options, entries, limit, freeRunes = [], onChange, sourc
         <option value="">+</option>
         {armament.options.map(name => <option key={name} value={name}>{name}</option>)}
       </SearchableSelect>}
-      {onChange && runes.length < limit && choices.some((option) => !hasFamily(option.name)) && (
+      {onChange && runes.length < limit && choices.length > 0 && (
         <SearchableSelect aria-label="Add property rune" value="" searchText={value => entryFor(value)?.description ?? ''} optionLevel={value => choices.find(option => option.name === value)?.level} onChange={(e) => {
           if (choices.some((option) => option.name === e.target.value) && !hasFamily(e.target.value)) {
             onChange([...runes, e.target.value].sort((a, b) => a.localeCompare(b)))
           }
         }}>
           <option value="">+</option>
-          {choices.filter((o) => !hasFamily(o.name)).map((o) => (
+          {choices.map((o) => (
             <option key={o.name} value={o.name}>{o.name}{o.level !== undefined ? ` (Level ${o.level})` : ''}</option>
           ))}
         </SearchableSelect>

@@ -3110,6 +3110,32 @@ it('hides fundamental runes and shows weapon property runes in equipment and off
   expect(offense).toContain('3d8')
 })
 
+it.each(['read-only', 'full'])('skips unused property rune filtering for %s controls', mode => {
+  const tree = HandwrapsGear({ c: character([]), entries: [weapon, shifting], save: () => {} })
+  const editor = findElement(tree, element => Array.isArray(element.props.runes) && Array.isArray(element.props.options))
+  if (!editor) throw new Error('Missing property rune control')
+  let reads = 0
+  const props = {
+    options: [{ get name() { reads++; return 'Frost' }, level: 1 }],
+    runes: mode === 'full' ? ['Shifting'] : [], limit: 1,
+    onChange: mode === 'read-only' ? undefined : vi.fn(),
+    armament: { options: ['Ghost Touch'], onSelect: vi.fn() },
+  }
+  const markup = renderToStaticMarkup(cloneElement(editor, props))
+  expect(reads).toBe(0)
+  expect(markup).not.toContain('aria-label="Add property rune"')
+  expect(markup).toContain('aria-label="Add blessed armament rune"')
+  if (mode === 'full') expect(markup).toContain('>Shifting</button>')
+  const editable = renderToStaticMarkup(cloneElement(editor, { ...props, runes: [], onChange: vi.fn() }))
+  expect(reads).toBeGreaterThan(0)
+  expect(editable).toContain('aria-label="Add property rune"')
+  expect(editable).toContain('Frost (Level 1)')
+  const filtered = renderToStaticMarkup(cloneElement(editor, { ...props, runes: ['Greater Frost'], limit: 2,
+    options: [...props.options, { name: 'Shock', level: 2 }], onChange: vi.fn() }))
+  expect(filtered).not.toContain('Frost (Level 1)')
+  expect(filtered).toContain('Shock (Level 2)')
+})
+
 it('edits normal and Blessed Armament runes from both weapon views', () => {
   const deity: ContentEntry = { ...weapon, id: 'deity', kind: 'deity', name: 'Iomedae', data: { favored_weapon: 'longsword' } }
   const frost = { ...shifting, id: 'frost', name: 'Frost' }
