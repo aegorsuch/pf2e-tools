@@ -1,6 +1,6 @@
 import { describe, expect, it, onTestFinished } from 'vitest'
 import { parseCompanion } from './aonQuery'
-import { automaticCompanionEquipment, companionItemName, CONSTRUCT_COMPANION_NAME } from './companions'
+import { automaticCompanionEquipment, companionItemName, CONSTRUCT_COMPANION_ENTRY, CONSTRUCT_COMPANION_NAME, constructCompanionAdvancement } from './companions'
 import { eligibleFeats, featChoiceOptions, featSelectionPrerequisiteChecker } from './builder'
 import { bardingOptions, companionAdvancement, companionAdvancementFor, companionStats, equippedBarding, faithfulSteedChange, minionFerocity, specializationOptions } from './companions'
 import { homebrewCompanions } from './supplemental'
@@ -1237,5 +1237,27 @@ describe('animal companions', () => {
     expect(specializationOptions(c, [], 1)).toContain('Racer')
     expect(specializationOptions(c, [], 0)).not.toContain('Racer')
     expect(companionAdvancement(c).specializations).toEqual(['Ambusher', 'Racer'])
+  })
+})
+
+describe('construct companions', () => {
+  it('advances through the Advanced, Incredible and Paragon construct feats', () => {
+    const at = (level: number, names: string[]) => {
+      const c: Character = { ...base, level, className: 'Inventor', feats: names.map(name => feat(name)) }
+      const advancement = constructCompanionAdvancement(c)
+      return { advancement, stats: companionStats(c, [CONSTRUCT_COMPANION_ENTRY], CONSTRUCT_COMPANION_NAME, advancement, 'x')! }
+    }
+    const prototype = at(14, [])
+    const advanced = at(14, ['Advanced Construct Companion'])
+    const incredible = at(14, ['Advanced Construct Companion', 'Incredible Construct Companion'])
+    const paragon = at(14, ['Advanced Construct Companion', 'Incredible Construct Companion', 'Paragon Companion'])
+    expect(prototype.advancement.constructStage).toBe(0)
+    expect([advanced, incredible, paragon].map(stage => stage.advancement.constructStage)).toEqual([1, 2, 3])
+    expect(advanced.stats.mods.str - prototype.stats.mods.str).toBe(1)
+    expect(incredible.stats.mods.str - advanced.stats.mods.str).toBe(2)
+    expect(paragon.stats.mods.str - incredible.stats.mods.str).toBe(1)
+    expect(advanced.stats.attacks[0].damage).toMatch(/^2d8/)
+    expect(paragon.stats.attacks[0].damage).toMatch(/^3d8/)
+    expect(paragon.stats.attacks[0].traits).toContain('Magical')
   })
 })

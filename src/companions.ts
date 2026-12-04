@@ -195,6 +195,7 @@ const MESMERIZING_PERFORMANCE = {
   maneuverDescription: 'The companion maintains its performance to captivate a single target within 30 feet that witnessed its successful performance. The target must attempt a Will save. Success: The target is unaffected and temporarily immune for 1 hour. Failure: The target is fascinated by the companion for its next action and then is temporarily immune for 1 hour. Critical Failure: The target is fascinated by the companion for 1 round. While it remains fascinated, it can\'t use reactions.',
 }
 
+export const CONSTRUCT_STAGES = ['Prototype', 'Advanced', 'Incredible', 'Paragon'] as const
 export const ADVANCED_TYPES = ['Nimble', 'Savage'] as const
 
 const SKILL_ABILITY: Record<string, Ability> = { Acrobatics: 'dex', Athletics: 'str', Intimidation: 'cha', Religion: 'wis', Performance: 'cha', Stealth: 'dex', Survival: 'wis', 'Warfare Lore': 'int' }
@@ -234,12 +235,15 @@ export function companionAdvancementFor(c: Character, index: number) {
 
 export function constructCompanionAdvancement(c: Character) {
   const active = c.feats.filter(feat => featTakenLevel(feat) <= c.level)
-  const advanced = active.find(feat => feat.name === 'Advanced Construct Companion')?.choice
-  const validAdvanced = advanced === 'Nimble' || advanced === 'Savage' ? advanced : undefined
+  const has = (name: string) => active.some(feat => feat.name === name)
+  const paragon = has('Paragon Companion') && has('Incredible Construct Companion')
+  const incredible = paragon || has('Incredible Construct Companion')
+  const stage = paragon ? 3 : incredible ? 2 : has('Advanced Construct Companion') || incredible ? 1 : 0
   return {
-    mature: active.some(feat => feat.name === 'Mature Construct Companion') || !!validAdvanced,
-    advanced: validAdvanced,
+    mature: stage >= 1,
+    advanced: undefined as string | undefined,
     specializations: [] as string[],
+    constructStage: stage,
   }
 }
 
@@ -273,10 +277,11 @@ const DEITY_SERVITOR_TYPES: Record<string, 'Angel' | 'Devil' | 'Psychopomp'> = {
   iomedae: 'Angel', sarenrae: 'Angel', asmodeus: 'Devil', pharasma: 'Psychopomp',
 }
 
-export function companionStats(c: Character, entries: ContentEntry[], type: string, advancement = { mature: false, advanced: undefined as string | undefined, specializations: [] as string[] }, companionId = c.companions?.[0]?.id) {
+export function companionStats(c: Character, entries: ContentEntry[], type: string, advancement: { mature: boolean; advanced?: string; specializations: string[]; constructStage?: number } = { mature: false, advanced: undefined, specializations: [] }, companionId = c.companions?.[0]?.id) {
   const entry = byName(entries, 'companion', type)
   if (!entry) return undefined
   const { mature, advanced, specializations } = advancement
+  const constructStage = type === CONSTRUCT_COMPANION_NAME ? advancement.constructStage ?? 0 : 0
   const auspice = specializations.includes('Auspice')
   const peerlessMascot = specializations.includes('Peerless Mascot')
   const companion = c.companions?.find(companion => companion.id === companionId)
@@ -323,11 +328,18 @@ export function companionStats(c: Character, entries: ContentEntry[], type: stri
   if (mature) add({ str: 1, dex: 1, con: 1, wis: 1 })
   if (advanced === 'Nimble') add({ dex: 2, str: 1, con: 1, wis: 1 })
   if (advanced === 'Savage') add({ str: 2, dex: 1, con: 1, wis: 1 })
+  if (constructStage >= 2) add({ str: 2, dex: 2, con: 2, wis: 2 })
+  if (constructStage >= 3) add({ str: 1, dex: 1, con: 1, wis: 1 })
   const specs = specializations.flatMap((s) => (COMPANION_SPECS[s] ? [COMPANION_SPECS[s]] : []))
   for (const s of specs) add(s.mods)
 
   const typeSkills = String(d.skill ?? '').split(',').map((s) => s.trim()).filter(Boolean)
   const rank: Record<string, number> = { Acrobatics: 1, Athletics: 1, Unarmored: 1, Perception: mature ? 2 : 1, Fortitude: mature ? 2 : 1, Reflex: mature ? 2 : 1, Will: mature ? 2 : 1 }
+  if (constructStage >= 2) for (const s of ['Athletics', 'Acrobatics']) rank[s] = Math.max(rank[s], 2)
+  if (constructStage >= 3) {
+    for (const s of ['Athletics', 'Acrobatics', 'Perception', 'Fortitude', 'Reflex', 'Will']) rank[s] = Math.max(rank[s], 3)
+    rank.Unarmored = Math.max(rank.Unarmored, 2)
+  }
   const trainer = firstCompanion && has('Animal Trainer Dedication')
   const trainedMature = trainer && has('Mature Trained Companion')
   const splendid = trainer && has('Splendid Companion')
@@ -378,7 +390,7 @@ export function companionStats(c: Character, entries: ContentEntry[], type: stri
       const riderSize = Math.max(...riderSizes.map(value => SIZES.findIndex(candidate => candidate.toLowerCase() === value.toLowerCase())))
       return SIZES.indexOf(size) > riderSize
     })()
-  const flat = (advanced === 'Savage' ? 3 : advanced === 'Nimble' ? 2 : 0)
+  const flat = (advanced === 'Savage' ? 3 : advanced === 'Nimble' ? 2 : 0) + (constructStage >= 3 ? 4 : constructStage >= 2 ? 2 : 0)
 
   const rawAttacks = String(d.companion_attacks ?? '').split(';').filter(Boolean)
   const beastmaster = beastmasterAbilities(c, level, mods.str, specializations.length > 0, {
@@ -395,12 +407,12 @@ export function companionStats(c: Character, entries: ContentEntry[], type: stri
     const badgerRageDamage = badgerRage ? /^(?:jaws|bite)$/i.test(name.trim()) ? 4 : /^claw$/i.test(name.trim()) ? 2 : 0 : 0
     const bonus = mods[ability] + flat + (!ranged ? enlarge?.damage ?? 0 : 0) + badgerRageDamage
     const die = m && apex ? [4, 6, 8, 10, 12].find(die => die > +m[2]) ?? +m[2] : m?.[2]
-    const text = m ? `${mature ? +m[1] * 2 : m[1]}d${die}${bonus ? signed(bonus) : ''} ${m[3]}`.trim() : damage
+    const text = m ? `${mature ? +m[1] * (constructStage >= 3 ? 3 : 2) : m[1]}d${die}${bonus ? signed(bonus) : ''} ${m[3]}`.trim() : damage
     const apexTraits = apex ? /\bdeadly\s+d\d+\b/i.test(traits)
       ? traits.replace(/\bdeadly\s+d\d+\b/gi, 'Deadly d12') : [traits, 'Deadly d12'].filter(Boolean).join(', ') : traits
-    const strikeTraits = [apexTraits, ...steedTraits.filter((trait) => !traits.split(',').some((value) => value.trim().toLowerCase() === trait.toLowerCase()))]
+    const strikeTraits = [apexTraits, ...(constructStage >= 2 && !/\bmagical\b/i.test(apexTraits) ? ['Magical'] : []), ...steedTraits.filter((trait) => !traits.split(',').some((value) => value.trim().toLowerCase() === trait.toLowerCase()))]
       .filter(Boolean).join(', ')
-    return { name, traits: strikeTraits, attack: mods[ability] + proficiencyBonus(1, level) - (ability === 'dex' ? clumsy : 0),
+    return { name, traits: strikeTraits, attack: mods[ability] + proficiencyBonus(constructStage >= 3 ? 2 : 1, level) - (ability === 'dex' ? clumsy : 0),
       damage: text, dexterityBased: ability === 'dex', ranged, badgerRageDamage }
   })
 

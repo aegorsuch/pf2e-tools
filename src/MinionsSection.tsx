@@ -2,7 +2,7 @@ import { Children, Fragment, isValidElement, type ReactNode } from 'react'
 import { Info, SourceNote } from './Info'
 import { EntryDescription } from './EntryDescription'
 import { ADVANCED_TYPES, automaticCompanionEquipment, bardingOptions, companionItemName, beastmasterSpecializationKey, companionAdvancement, companionAdvancementFor,
-  companionStats, constructCompanionAdvancement, CONSTRUCT_COMPANION_ENTRY, CONSTRUCT_COMPANION_NAME, equippedBarding,
+  companionStats, CONSTRUCT_STAGES, constructCompanionAdvancement, CONSTRUCT_COMPANION_ENTRY, CONSTRUCT_COMPANION_NAME, equippedBarding,
   hasConstructInnovation, isBadgerCompanion, isCompanionEquipmentItem, minionFerocity, specializationOptions } from './companions'
 import { ABILITY_LABEL, ABILITIES, activeFeatsNamed, armorClassBreakdown, classDifficultyClass, maxHp, spellDifficultyClass, classSpellSlots, classSpellcasting, featTakenLevel, isMagicHideActive, knowsSpell, languageAllowance, languageGroups, mechanicExocortexes, migrateAncestralLinguistics, oakenResilience, protectCompanionApplies, ranksAt, savingThrowBreakdown, signed, SWARM_TARGET_ID, spellDCText, summonedMounts, technomancerFirmwareLanguages, type SectionProps, type TotalBreakdown } from './builder'
 import { adoptedAncestryText, isCompanionAdvancement, isCompanionSpecialization, selectedFeatEntry } from './featChoices'
@@ -450,9 +450,8 @@ function companionTitle(c: Character, index: number) {
   const companion = c.companions![index]
   const advancement = companion.type === CONSTRUCT_COMPANION_NAME
     ? constructCompanionAdvancement(c) : companionAdvancementFor(c, index)
-  const stage = advancement.advanced ?? (advancement.mature
-    ? companion.type === CONSTRUCT_COMPANION_NAME ? 'Advanced' : 'Mature'
-    : companion.type === CONSTRUCT_COMPANION_NAME ? 'Prototype' : 'Young')
+  const stage = companion.type === CONSTRUCT_COMPANION_NAME ? CONSTRUCT_STAGES[(advancement as { constructStage?: number }).constructStage ?? 0]
+    : advancement.advanced ?? (advancement.mature ? 'Mature' : 'Young')
   const name = companion.name?.trim()
   return `${stage} ${companion.type}${name && name !== companion.type && !/^n\/?a$/i.test(name) ? ` (${name})` : ''}`
     + (c.mountedCompanionId === companion.id ? ' (Mounted)' : '')
@@ -955,7 +954,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
           {companions.map((comp, index) => {
               const isConstruct = comp.type === CONSTRUCT_COMPANION_NAME
             const companionAdvances = isConstruct ? constructAdvancement : companionAdvancementFor(c, index)
-            const compStage = companionAdvances.advanced ?? (companionAdvances.mature ? isConstruct ? 'Advanced' : 'Mature' : isConstruct ? 'Prototype' : 'Young')
+            const compStage = isConstruct ? CONSTRUCT_STAGES[constructAdvancement.constructStage] : companionAdvances.advanced ?? (companionAdvances.mature ? 'Mature' : 'Young')
               const stats = companionStats(c, companionEntries, comp.type, companionAdvances, comp.id)
               const description = stats?.entry.source === 'homebrew'
                 ? stats.entry.description.replace(/\s*\bStarts (?:Small|Medium)\.\s*$/i, '') : stats?.entry.description
