@@ -169,7 +169,7 @@ function ViperGemRow({ c, entries, rank, current, enabled, inventory, update }: 
   return <div className="row">
     <SearchableSelect aria-label={`Rank ${rank} spell gem`} value={current?.spellId ?? ''}
       alwaysSearchable primaryDetails optionSpell={id => options.find(option => option.id === id)}
-      renderDetails={id => {
+      optionLevel={id => options.find(option => option.id === id)?.level} renderDetails={id => {
         const spell = options.find(option => option.id === id)
         return spell && <EntryDescription name={spell.name} entry={spell} className="picker-details" deferDetails />
       }} onPrepare={() => setReady(true)} disabled={!enabled || !!current?.used} onChange={event => {
@@ -198,7 +198,12 @@ export function OwnedSpellChip({ c, entries, save, index }: SectionProps & { ind
   if (!rank) return null
   const selected = entries.find(spell => spell.kind === 'spell' && spell.id === item.spellChipSpell)
   return <SearchableSelect aria-label={`Spell on ${item.name}`} value={item.spellChipSpell ?? ''}
-    alwaysSearchable onPrepare={() => setReady(true)} onChange={event => {
+    alwaysSearchable primaryDetails onPrepare={() => setReady(true)}
+    optionSpell={id => options.find(option => option.id === id)} optionLevel={id => options.find(option => option.id === id)?.level}
+    renderDetails={id => {
+        const spell = options.find(option => option.id === id)
+        return spell && <EntryDescription name={spell.name} entry={spell} className="picker-details" deferDetails />
+      }} onChange={event => {
       const spell = options.find(option => option.id === event.target.value)
       if (event.target.value && !spell) return
       const apply = () => save({ equipment: c.equipment.map((row, i) => i === index ? { ...row, spellChipSpell: spell?.id } : row) })
@@ -227,7 +232,12 @@ export function OwnedScrollSpell({ c, entries, save, index, entry, gem = false }
     .some(tradition => traditions.some(known => known.toLowerCase() === tradition.toLowerCase()))
   const change = (patch: Partial<typeof item>) => save({ equipment: c.equipment.map((row, i) => i === index ? { ...row, ...patch } : row) })
   return <span className="row">
-    <SearchableSelect aria-label={`Spell on ${item.name}`} value={spellId ?? ''} alwaysSearchable onPrepare={() => setReady(true)}
+    <SearchableSelect aria-label={`Spell on ${item.name}`} value={spellId ?? ''} alwaysSearchable primaryDetails onPrepare={() => setReady(true)}
+      optionSpell={id => options.find(option => option.id === id)} optionLevel={id => options.find(option => option.id === id)?.level}
+      renderDetails={id => {
+        const spell = options.find(option => option.id === id)
+        return spell && <EntryDescription name={spell.name} entry={spell} className="picker-details" deferDetails />
+      }}
       onChange={event => {
         const spell = options.find(option => option.id === event.target.value)
         if (event.target.value && !spell) return
@@ -240,7 +250,7 @@ export function OwnedScrollSpell({ c, entries, save, index, entry, gem = false }
         && <option value={spellId} disabled>{selected?.name ?? spellId}</option>}
       {options.map(spell => <option key={spell.id} value={spell.id}>{spell.name}</option>)}
     </SearchableSelect>
-    {selected && <><EntryDescription name={selected.name} entry={selected} />
+    {selected && <><EntryDescription name={selected.name} entry={selected} buttonSuffix={rank > selected.level ? ` (heightened to rank ${rank})` : ` (rank ${rank})`} />
       <SpellActions name={selected.name} rank={rank} entry={selected}
         spellcastingModifier={abilityMod(c.abilities[c.spellcasting?.ability ?? classSpellcasting(c, entries)?.ability ?? 'int'])} />
       <button type="button" disabled={!canCast} onClick={() => confirmRemoval(`${gem ? 'spell gem' : 'scroll'} "${selected.name}"`, () => {

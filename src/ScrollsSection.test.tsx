@@ -115,7 +115,7 @@ it('groups owned scrolls and casts one from a stack without changing other items
   try {
     await act(async () => root.render(<Sheet />))
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Spell on 1st-rank Scroll"]')!.click())
-    await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Spell on 1st-rank Scroll: Fear"]')!.click())
+    await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Select Fear"]')!.click())
     expect(latest.equipment[0].scrollSpell).toBe('Fear')
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Add 1st-rank Scroll"]')!.click())
     expect(latest.equipment).toHaveLength(3)
@@ -212,7 +212,7 @@ it('records spells in owned spell chips for Viper preparations', async () => {
   try {
     await act(async () => root.render(<Sheet />))
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Spell on 1st-rank spell chip"]')!.click())
-    await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Spell on 1st-rank spell chip: Blast"]')!.click())
+    await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Select Blast"]')!.click())
     expect(latest.equipment[0].spellChipSpell).toBe(blast.id)
   } finally {
     await act(async () => root.unmount())
