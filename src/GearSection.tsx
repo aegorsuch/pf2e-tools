@@ -30,7 +30,7 @@ import { PickerSort, sortPickerOptions, type PickerSortOrder } from './PickerSor
 import { GearSystemFilter } from './GearSystemFilter'
 import { matchesGearSystem, type GearSystem } from './gearSystem'
 import { BRIAR_MAX_SHARPNESS, briarSharpnessPoints, namedWeaponAbilities, namedWeaponEnhancements, namedWeaponStrikeNote } from './namedWeapons'
-import { canRideSkyrider, scimitarRunes } from './builder'
+import { canRideSkyrider, scimitarRunes, trickyPickRunes } from './builder'
 import { crimsonClawUsesVersatileSlashing, installedHardlightUpgrades, isFeatEffectActive, raptorialEdgeImproved, solarianOrbitalCrystals } from './builder'
 import { getSettings } from './settings'
 import { ARMIGER_ARMOR_ID, automaticArmorFundamentals, automaticArmorPropertyRunes, BONY_PLATE_RUNE_FAMILIES, BONY_PLATES_ID, canWearWithAttachedArmor, INVENTOR_ARMOR_ID, INVENTOR_SUITS, isGrantedArmor } from './grantedArmor'
@@ -1685,9 +1685,11 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const combinationRunes = combinationWeaponRunes(c, w, entries).map(rune =>
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
         const longbowRunes = compositeLongbowRunes(c, w)
+        const trickyGranted = trickyPickRunes(c, w).map(rune =>
+          enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
         const grantedWeaponRunes = [...scaleRunes, ...spikesRunes, ...sanguineRunes, ...clanRunes, ...dogslicerRunes, ...earthbreakerGranted,
           ...scimitarGranted.filter(name => !namedWeaponEnhancements(a.entry)?.runes.some(rune => runeBaseName(rune) === runeBaseName(name))),
-          ...axeGranted, ...knuckleRunes, ...combinationRunes, ...longbowRunes]
+          ...axeGranted, ...knuckleRunes, ...combinationRunes, ...longbowRunes, ...trickyGranted]
         const sourceWeapon = w.attachedTo ? weapons.find(weapon => weapon.id === w.attachedTo) : undefined
         const attachmentSource = shieldSource ?? sourceWeapon
         const haft = w.name === HAFT_STRIKER_WEAPON.name ? haftStrikerSource(c, entries) : undefined
@@ -1803,6 +1805,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           ...knuckleRunes.map(name => ({ name, source: `Granted by ${w.name}` })),
           ...combinationRunes.map(name => ({ name, source: `Granted by ${w.name}` })),
           ...longbowRunes.map(name => ({ name, source: `Granted by ${w.name}` })),
+          ...trickyGranted.map(name => ({ name, source: 'Granted by Tricky Pick' })),
           ...(freeShifting ? [{ name: 'Shifting', source: 'Granted by Living Weapon', slotFree: true }] : []),
           ...(blessed ? [{ name: blessed, source: 'Granted by Blessed Armament', slotFree: true,
             onRemove: () => save({ blessedArmament: { weaponId: unarmed ? HANDWRAPS.id : w.id, rune: '' } }) }] : []),

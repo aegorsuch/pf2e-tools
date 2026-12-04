@@ -40,6 +40,8 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
     description: 'Composite longbows gain Grievous and Impossible as levels and rune capacity permit, and become orichalcum at level 18.' },
   { key: 'mammothBowRunes', label: 'Mammoth Bow Additional Runes',
     description: 'Mammoth Bow gains Grievous, Impossible, and Impactful runes.' },
+  { key: 'trickyPickEnhancements', label: 'Tricky Pick Enhancements',
+    description: 'Tricky picks are orichalcum and gain Wounding, Keen, Bloodthirsty, and Impactful runes.' },
   { key: 'giantRageAllWeapons', label: 'Giant Rage Enlarges Weapons',
     description: 'Giant Instinct Barbarians treat their weapons as Large while raging, excluding unarmed attacks.' },
   { key: 'heavyHideArmor', label: 'Heavy Hide Armor',

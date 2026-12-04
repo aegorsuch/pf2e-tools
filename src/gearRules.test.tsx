@@ -396,6 +396,31 @@ it('restricts Mutantest Goblin bonus augmentation capacity to biotech', () => {
   expect(augmentationLimit({ ...c, level: 8 })).toBe(4)
 })
 
+it('grants Tricky Pick orichalcum and four locked property runes without changing saved gear', () => {
+  const settings = { ...getSettings() }
+  onTestFinished(() => updateSettings(settings))
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const entries = mapAonHits(hits.filter(hit => hit._id === 'weapon-481'), 'pf2e')
+  const weapon: OwnedWeapon = { id: 'tricky-pick', name: 'Tricky Pick', potency: 3, striking: 3,
+    runes: ['Impactful (Greater)'], material: 'Silver' }
+  const c: Character = { ...base, level: 20, weapons: [weapon] }
+  expect(effectiveWeapon(c, entries, weapon)).toMatchObject({
+    material: 'Orichalcum', runes: ['Wounding', 'Keen', 'Bloodthirsty', 'Impactful (Greater)'],
+  })
+  expect(weapon).toMatchObject({ material: 'Silver', runes: ['Impactful (Greater)'] })
+  const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} />)
+  for (const rune of ['Wounding', 'Keen', 'Bloodthirsty', 'Impactful (Greater)']) {
+    expect(markup).toContain(`>${rune}</button>`)
+    expect(markup).not.toContain(`aria-label="Remove ${rune} rune"`)
+  }
+  expect(markup).toContain('1d6 Force')
+  expect(markup).toContain('1d6 Persistent Bleed')
+  expect(effectiveWeapon(c, entries, { ...weapon, name: 'Pick', runes: [] }).runes).toEqual([])
+  expect(effectiveWeapon({ ...c, systems: ['sf2e'] }, entries, weapon).material).toBe('Silver')
+  updateSettings({ trickyPickEnhancements: false })
+  expect(effectiveWeapon(c, entries, weapon)).toMatchObject({ material: 'Silver', runes: ['Impactful (Greater)'] })
+})
+
 it.each([
   ['Slashing Claws', '1d4 slashing', ['Agile', 'Finesse', 'Unarmed']],
   ['Deadly Slashing Claws', '1d6 slashing', ['Agile', 'Finesse', 'Deadly d8', 'Unarmed']],

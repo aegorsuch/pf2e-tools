@@ -11304,6 +11304,11 @@ export function earthbreakerRunes(c: Character, weapon: OwnedWeapon) {
   ].slice(0, maxPropertyRunes(potency, material))
 }
 
+export function trickyPickRunes(c: Character, weapon: OwnedWeapon) {
+  return c.systems.includes('pf2e') && getSettings().trickyPickEnhancements && /^tricky pick$/i.test(weapon.name)
+    ? ['Wounding', 'Keen', 'Bloodthirsty', 'Impactful'] : []
+}
+
 export function scimitarRunes(c: Character, weapon: OwnedWeapon) {
   if (!c.systems.includes('pf2e') || !getSettings().scimitarScaling
     || !/^(?:Scimitar|South Wind's Scorch Song)$/i.test(weapon.name)) return []
@@ -11506,6 +11511,13 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
     const granted = automaticAxeRunes(c, weapon)
     const saved = weapon.runes.filter(rune => !granted.some(item => runeBaseName(item) === runeBaseName(rune)))
     weapon = { ...weapon, material: c.level >= 18 ? 'Orichalcum' : weapon.material, runes: [...granted, ...saved] }
+  }
+  const trickyRunes = trickyPickRunes(c, weapon)
+  if (trickyRunes.length) {
+    const saved = weapon.runes.filter(rune => !trickyRunes.some(item => runeBaseName(item) === runeBaseName(rune)))
+    const granted = trickyRunes.map(rune => weapon.runes.find(existing =>
+      runeBaseName(existing) === runeBaseName(rune) && /\(Greater\)$/i.test(runeName(existing))) ?? rune)
+    weapon = { ...weapon, material: 'Orichalcum', runes: [...granted, ...saved] }
   }
   if (c.systems.includes('pf2e') && getSettings().scimitarScaling
     && /^(?:Scimitar|South Wind's Scorch Song)$/i.test(weapon.name)) {
