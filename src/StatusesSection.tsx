@@ -554,8 +554,8 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
   const incendiaryArmors = ownedArmors(c, entries).filter(armor => isIncendiaryArmor(armor.name))
   const cursedWeakness = warriorLegendWeakness(c, entries)
   const ancestralAvatarAvailable = isAncestralEmbrace(wornArmor(c, entries)?.name)
-  const avatarEntry = entries.find(entry => entry.kind === 'spell' && !entry.deleted && entry.name === 'Avatar'
-    && entry.systems.some(system => c.systems.includes(system)))
+  const avatarEntry = ancestralAvatarAvailable ? entries.find(entry => entry.kind === 'spell' && !entry.deleted && entry.name === 'Avatar'
+    && entry.systems.some(system => c.systems.includes(system))) : undefined
   const ancestralAvatarActive = ancestralAvatarAvailable && !!c.activeSpells?.includes(ANCESTRAL_AVATAR)
   const spellControls = automatedSpellStatusControls({ c, entries, save })
     .filter(control => control.name !== 'Shield' || !defense.cantrip || defense.boneShield)
@@ -568,21 +568,22 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
     return fire && slashing ? [{ weapon, modes, fire, slashing }] : []
   })
   const untamedShift = knowsSpell(c, entries, 'Untamed Shift')
-  const shiftEntry = entries.find(entry => entry.kind === 'spell' && !entry.deleted && entry.name === 'Untamed Shift'
-    && entry.systems.some(system => c.systems.includes(system)))
+  const shiftEntry = untamedShift ? entries.find(entry => entry.kind === 'spell' && !entry.deleted && entry.name === 'Untamed Shift'
+    && entry.systems.some(system => c.systems.includes(system))) : undefined
   const shiftActive = isSpellActive(c, entries, 'Untamed Shift')
   const shiftCanRestore = untamedShift && !!c.untamedShiftEffects?.length
     && activeUntamedShiftEffects({ ...c, ...spellActiveChange(c, 'Untamed Shift', true) }, entries).length > 0
   const purifyAirEntry: ContentEntry = { id: 'leshy-secret:Purify Air', systems: c.systems, kind: 'familiar', source: 'official',
     name: 'Purify Air', level: 1, traits: [], description: PURIFY_AIR_DESCRIPTION, data: {}, effects: [], updatedAt: 0 }
-  const heroicDefianceEntry = entries.find(entry => entry.kind === 'feat' && !entry.deleted
-    && entry.name === 'Heroic Defiance' && entry.systems.some(system => c.systems.includes(system)))
+  const heroicDefiance = activeFeatsNamed(c, 'Heroic Defiance').length > 0
+  const heroicDefianceEntry = heroicDefiance ? entries.find(entry => entry.kind === 'feat' && !entry.deleted
+    && entry.name === 'Heroic Defiance' && entry.systems.some(system => c.systems.includes(system))) : undefined
   const cloudArrayEntry = selectedFeatEntry(c, entries, 'Cloud Array')
   const telluricPowerEntry = selectedFeatEntry(c, entries, 'Telluric Power')
   const comeAndGetMeEntry = selectedFeatEntry(c, entries, 'Come and Get Me')
-  const zealousEntry = grant?.entry ?? entries.find(entry => entry.kind === 'spell' && !entry.deleted
-    && entry.name === 'Zealous Conviction' && entry.systems.some(system => c.systems.includes(system)))
   const zealousRank = grant?.rank ?? c.zealousConvictionRank
+  const zealousEntry = zealousRank !== undefined ? grant?.entry ?? entries.find(entry => entry.kind === 'spell' && !entry.deleted
+    && entry.name === 'Zealous Conviction' && entry.systems.some(system => c.systems.includes(system))) : undefined
   const terrainEntry = selectedFeatEntry(c, entries, 'Favored Terrain') ?? FAVORED_TERRAIN
   const terrainActive = isFeatEffectActive(c, 'Favored Terrain')
   const terrainLocked = activeFeatsNamed(c, 'Terrain Master').length > 0
@@ -649,7 +650,7 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
         </label>
       })}
     </div> }] : []),
-    ...(activeFeatsNamed(c, 'Heroic Defiance').length ? [{ name: 'Heroic Defiance', element: <>
+    ...(heroicDefiance ? [{ name: 'Heroic Defiance', element: <>
       <input type="checkbox" aria-label="Heroic Defiance active" checked={isFeatEffectActive(c, 'Heroic Defiance')}
         onChange={event => save(featEffectChange(c, 'Heroic Defiance', event.target.checked))} />{' '}
       <EntryDescription name="Heroic Defiance" entry={heroicDefianceEntry} entries={entries} character={c} hideButtonActions />{' '}

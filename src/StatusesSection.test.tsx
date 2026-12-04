@@ -47,6 +47,23 @@ function findSelect(node: ReactNode, label: string): ((event: { target: { value:
   return result
 }
 
+it.each([
+  ['Avatar', 'spell'], ['Untamed Shift', 'spell'], ['Heroic Defiance', 'feat'], ['Zealous Conviction', 'spell'],
+] as const)('skips unused %s description lookups in statuses', (name, kind) => {
+  let reads = 0
+  const entry: ContentEntry = { id: name, get name() { reads++; return name }, kind,
+    systems: ['pf2e'], source: 'official', level: 1, traits: [], description: '',
+    data: {}, effects: [], updatedAt: 0 }
+  const c: Character = { id: 'hidden-status-work', name: 'Test', systems: ['pf2e'], level: 10,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const props = { c, entries: [entry], save: () => {} }
+  StatusesContent(props)
+  reads = 0
+  StatusesContent(props)
+  expect(reads).toBe(0)
+})
+
 it('toggles Ant Haul from statuses and updates both Bulk limits', () => {
   const spell: ContentEntry = { id: 'ant-haul', name: 'Ant Haul', systems: ['pf2e'], kind: 'spell',
     source: 'official', level: 1, traits: [], description: 'Carry more Bulk.', data: {}, effects: [], updatedAt: 0 }
