@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { armorClassBreakdown, resistances, movementSpeeds, ownedWeapons, savingThrowBreakdown, temporaryHpGrant, weaponAttack, weaponEntry } from './builder'
-import { activeMutagens, mutagenAttackModifiers, mutagenChange, mutagenItemBonus, mutagenPenalty } from './mutagens'
+import { activeEnergyMutagen, activeMutagens, energyMutagenWeaknesses, mutagenAttackModifiers, mutagenChange, mutagenItemBonus, mutagenPenalty } from './mutagens'
+import { mapAonHits } from './aon'
+import { withUpgradedGradedGear, withoutStrayBatchEquipment } from './gradedItems'
+import { FIST } from './supplemental'
 import type { Character } from './types'
+import pfSnapshot from '../public/data/aon-pf2e.json?raw'
 
 const base: Character = {
   id: 'm', systems: ['pf2e'], name: 'Test', level: 3, className: 'Alchemist',
@@ -10,6 +14,93 @@ const base: Character = {
 }
 const withMutagen = (name: string, extra: Partial<Character> = {}): Character => ({
   ...base, equipment: [{ name: `${name} (Moderate)`, qty: 1 }], activeMutagen: name, ...extra })
+
+describe('Energy Mutagen', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = mapAonHits(hits.filter(hit => /^equipment-1962(?:-|$)/.test(hit._id ?? '')
+    || ['Longsword', 'Shortbow'].includes(String(hit._source?.name))), 'pf2e')
+  const sword = { id: entries.find(entry => entry.name === 'Longsword')!.id,
+    name: 'Longsword', potency: 0, striking: 0, runes: [] }
+
+  it.each([
+    ['Lesser', 'Acid', 5, '1'],
+    ['Moderate', 'Cold', 10, '1d4'],
+    ['Greater', 'Electricity', 15, '1d6'],
+    ['Major', 'Fire', 20, '2d6'],
+  ] as const)('applies %s %s resistance, melee weapon damage and the other three weaknesses', (grade, type, resistance, damage) => {
+    const name = `Energy Mutagen (${type})`
+    const c = withMutagen(name, { level: 20, equipment: [{ name: `${name} (${grade})`, qty: 1 }] })
+    expect(entries.some(entry => entry.name === c.equipment[0].name)).toBe(true)
+    expect(resistances(c, entries)).toContainEqual({ damage: type, value: resistance, source: c.equipment[0].name })
+    expect(weaponAttack(c, entries, sword).additionalDamage).toContainEqual({
+      source: c.equipment[0].name, value: `${damage} ${type.toLowerCase()}`, note: '',
+    })
+    const weaknesses = energyMutagenWeaknesses(c, entries)
+    expect(weaknesses).toHaveLength(3)
+    expect(weaknesses.every(weakness => weakness.damage !== type && weakness.value === 5)).toBe(true)
+    expect(energyMutagenWeaknesses({ ...c, feats: [{ name: 'Perfect Mutagen', type: 'Class Feat', level: 20 }] }, entries))
+      .toEqual([])
+  })
+
+  it('does not apply until active and owned, and excludes ranged weapons and unarmed attacks', () => {
+    const c = withMutagen('Energy Mutagen (Fire)')
+    const bow = { ...sword, id: entries.find(entry => entry.name === 'Shortbow')!.id, name: 'Shortbow' }
+    const fist = { ...sword, id: FIST.id, name: FIST.name }
+    for (const weapon of [bow, fist]) expect(weaponAttack(c, entries, weapon).additionalDamage)
+      .not.toContainEqual(expect.objectContaining({ source: c.equipment[0].name }))
+    for (const inactive of [{ ...c, activeMutagen: undefined }, { ...c, equipment: [] }]) {
+      expect(activeEnergyMutagen(inactive, entries)).toBeUndefined()
+      expect(energyMutagenWeaknesses(inactive, entries)).toEqual([])
+      expect(resistances(inactive, entries)).not.toContainEqual(expect.objectContaining({ source: c.equipment[0].name }))
+      expect(weaponAttack(inactive, entries, sword).additionalDamage)
+        .not.toContainEqual(expect.objectContaining({ source: c.equipment[0].name }))
+    }
+  })
+
+  it('upgrades each prepared attunement independently without deleting its inventory', () => {
+    const c = withMutagen('Energy Mutagen (Fire)', { level: 17,
+      dailyCrafting: { 'energy mutagen (fire)': 1, 'energy mutagen (acid)': 2 },
+      equipment: [{ name: 'Energy Mutagen (Fire) (Lesser)', qty: 1 }, { name: 'Energy Mutagen (Acid) (Lesser)', qty: 2 }] })
+    const upgraded = withUpgradedGradedGear(c, entries)
+    expect(upgraded.equipment).toEqual([
+      { name: 'Energy Mutagen (Fire) (Major)', qty: 1 }, { name: 'Energy Mutagen (Acid) (Major)', qty: 2 },
+    ])
+    expect(withoutStrayBatchEquipment(upgraded, entries)).toBeUndefined()
+    expect(activeEnergyMutagen(upgraded, entries)).toMatchObject({ resistance: 20, damage: '2d6' })
+  })
+
+  it.each([
+    [9, 0, 0], [10, 2, 3], [19, 2, 3], [20, 4, 6], [39, 6, 9], [40, 8, 12], [60, 8, 12],
+  ])('uses full ten-minute intervals and caps cone damage with %i minutes remaining', (minutes, greater, major) => {
+    const c = withMutagen('Energy Mutagen (Acid)', { energyMutagenMinutes: minutes })
+    expect(activeEnergyMutagen({ ...c, equipment: [{ name: 'Energy Mutagen (Acid) (Greater)', qty: 1 }] }, entries))
+      .toMatchObject({ breathDice: greater, breathDC: 25 })
+    expect(activeEnergyMutagen({ ...c, equipment: [{ name: 'Energy Mutagen (Acid) (Major)', qty: 1 }] }, entries))
+      .toMatchObject({ breathDice: major, breathDC: 32 })
+    expect(activeEnergyMutagen(c, entries)?.breathDice).toBe(0)
+  })
+
+  it('ends benefits after the cone but retains drawbacks until the mutagen ends', () => {
+    const c = withMutagen('Energy Mutagen (Fire)', { energyMutagenBenefitsEnded: true })
+    expect(resistances(c, entries)).not.toContainEqual(expect.objectContaining({ source: c.equipment[0].name }))
+    expect(weaponAttack(c, entries, sword).additionalDamage)
+      .not.toContainEqual(expect.objectContaining({ source: c.equipment[0].name }))
+    expect(energyMutagenWeaknesses(c, entries)).toHaveLength(3)
+    expect(energyMutagenWeaknesses({ ...c, ...mutagenChange(c, entries, c.activeMutagen!, false) }, entries)).toEqual([])
+    expect(mutagenChange(c, entries, c.activeMutagen!, true))
+      .toMatchObject({ energyMutagenBenefitsEnded: false, energyMutagenMinutes: 60 })
+  })
+
+  it('replaces an energy attunement without dropping a Mutagenist second mutagen', () => {
+    const c = withMutagen('Energy Mutagen (Acid)', { level: 13, subclass: 'Mutagenist',
+      additionalActiveMutagen: 'Quicksilver Mutagen', equipment: [
+        { name: 'Energy Mutagen (Acid) (Greater)', qty: 1 }, { name: 'Energy Mutagen (Fire) (Greater)', qty: 1 },
+        { name: 'Quicksilver Mutagen (Moderate)', qty: 1 },
+      ] })
+    const next = { ...c, ...mutagenChange(c, entries, 'Energy Mutagen (Fire)', true) }
+    expect(activeMutagens(next, entries).map(mutagen => mutagen.name)).toEqual(['Quicksilver Mutagen', 'Energy Mutagen (Fire)'])
+  })
+})
 
 describe('active mutagens', () => {
   it('does nothing until the mutagen is active and owned', () => {

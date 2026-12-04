@@ -1,18 +1,20 @@
 import { useMemo, useState } from 'react'
 import { abilityMod, featTakenLevel, ranksAt, type SectionProps } from './builder'
 import { confirmRemoval } from './confirmRemoval'
-import { ActionIcon } from './ActionIcon'
 import { EntryDescription } from './EntryDescription'
 import { SearchableSelect } from './SearchableSelect'
 import { contentAccessGranted, featRarity } from './featAccess'
-import { setBombEquipmentQty } from './gradedItems'
+import { setBombEquipmentQty, upgradeGradedEntry } from './gradedItems'
 import { activeFamiliarAbilities } from './familiarAbilities'
-import { archetypeAlchemyLimit, dailyCraftingSources } from './dailyCrafting'
-import { collapseFormulaGrades, formulaGrants, formulaKey as key, gadgetBaseName, gadgetLimits, isAlchemicalFormula, isAlchemistFieldFormula, isCauldronConsumable, isGadget, isGrenade, isInvestigatorAlchemyFormula, knownFormulas, munitionsFormulaOptions, munitionEquipment, munitionsMachinist, preciousMunitions, STANDARD_SNARE_FORMULAS, updateFormulaChoice } from './formulas'
+import { archetypeAlchemyLimit, dailyCraftingOptions, dailyCraftingSources, dailyPreparationCount } from './dailyCrafting'
+import { PreparedItemCounter } from './DailyCraftingSection'
+import { energyMutagenType } from './energyMutagen'
+import { collapseFormulaGrades, formulaGrants, formulaKey as key, gadgetBaseName, gadgetLimits, isAlchemicalFormula, isAlchemistFieldFormula, isCauldronConsumable, isGadget, isGrenade, isInvestigatorAlchemyFormula, isMunitionsAmmunition, knownFormulas, munitionsFormulaOptions, munitionEquipment, preciousMunitions, preparationFormulas, STANDARD_SNARE_FORMULAS, updateFormulaChoice } from './formulas'
 import type { Character, ContentEntry } from './types'
 
 function availableFormulas(c: Character, list: ContentEntry[]) {
-  return collapseFormulaGrades([...new Map(list.map(item => [key(item.name), item])).values()])
+  return collapseFormulaGrades([...new Map(list.filter(item => !energyMutagenType(item.name))
+    .map(item => [key(item.name), item])).values()])
     .filter(item => isGadget(item) || contentAccessGranted(c, item) || c.gearAccessOverrides?.includes(item.id))
     .sort((a, b) => a.name.localeCompare(b.name))
 }
@@ -60,20 +62,30 @@ export const categoryOf = (formula: { name: string; source: string }, entry?: Co
   if (formula.source === 'Munitions Crafter' || formula.source === 'Precious Munitions') return 'Munitions'
   if (formula.source === 'Gadget Specialist' || entry && isGadget(entry)) return 'Gadgets'
   const traits = new Set((entry?.traits ?? []).map(trait => key(trait)))
+  if (traits.has('oil')) return 'Oils'
+  if (traits.has('potion')) return 'Potions'
   return traits.has('snare') ? 'Snares' : traits.has('grenade') ? 'Grenades' : traits.has('bomb') ? 'Bombs' : (traits.has('mutagen') || /mutagen/i.test(formula.name)) ? 'Mutagens'
     : (traits.has('poison') || /venom|poison/i.test(formula.name)) ? 'Poisons' : traits.has('healing') ? 'Healing' : FIELD_CATEGORY[formula.source] ?? 'Other'
 }
 export function migrateAlchemyItemCounts(c: Character, entries: ContentEntry[]) {
-  if (c.className !== 'Alchemist' || !c.systems.includes('pf2e') || c.alchemyItemCounts || !entries.length) return undefined
+  const alchemist = c.className === 'Alchemist'
+  const munitions = c.className === 'Gunslinger' && !!formulaGrants(c, entries).munitions
+  if ((!alchemist && !munitions) || !c.systems.includes('pf2e')
+    || (alchemist ? c.alchemyItemCounts : c.munitionsItemCounts) || !entries.length) return undefined
   const counts = { ...c.dailyCrafting }
   for (const formula of knownFormulas(c, entries)) {
     const entry = entries.find(item => !item.deleted && ['item', 'weapon'].includes(item.kind)
       && key(gadgetBaseName(item.name)) === key(formula.name))
     const category = categoryOf(formula, entry)
-    if ((category === 'Bombs' || category === 'Mutagens') && counts[key(formula.name)] !== undefined)
-      counts[key(formula.name)] *= 2
+    const bomb = entry?.traits.some(trait => key(trait) === 'bomb')
+    if (counts[key(formula.name)] !== undefined && (alchemist && (category === 'Bombs' || category === 'Mutagens')
+      || munitions && bomb)) {
+      counts[key(formula.name)] = alchemist ? counts[key(formula.name)] * 2
+        : c.equipment.filter(item => key(gadgetBaseName(item.name)) === key(formula.name))
+          .reduce((sum, item) => sum + item.qty, 0)
+    }
   }
-  return { dailyCrafting: counts, alchemyItemCounts: true as const }
+  return { dailyCrafting: counts, ...(alchemist ? { alchemyItemCounts: true as const } : { munitionsItemCounts: true as const }) }
 }
 
 const sharesPool = (actual: string, category: string) => actual === category
@@ -113,7 +125,7 @@ export function preparedByCategories(c: Character, entries: ContentEntry[]) {
   if (!Object.keys(prepared).length) return prepared
   const batches = c.dailyCrafting ?? {}
   const items = formulaItemIndex(entries)
-  for (const formula of knownFormulas(c, entries, grants)) {
+  for (const formula of preparationFormulas(knownFormulas(c, entries, grants))) {
     const actual = categoryOf(formula, items.get(key(formula.name)))
     const count = batches[key(formula.name)] ?? 0
     for (const category of PREPARED_CATEGORIES) {
@@ -151,10 +163,10 @@ export function FormulasSummary({ c, entries }: Pick<SectionProps, 'c' | 'entrie
   const limits = poolLimits(c, entries, grenades?.prepared)
   const dailySources = dailyCraftingSources(c, entries)
   const preparedLimit = (limits.alchemist ?? 0) + (limits.snare ?? 0) + (limits.grenade ?? 0) + (munitions?.prepared ?? 0)
-    + dailySources.reduce((sum, source) => sum + source.count, 0)
-   const batchKeys = new Set([...known.map(formula => key(formula.name)), ...preciousMunitions(c).map(key)])
+    + dailySources.reduce((sum, source) => sum + source.count * source.quantity, 0)
+   const batchKeys = new Set([...preparationFormulas(known).map(formula => key(formula.name)), ...preciousMunitions(c).map(key)])
   const prepared = Object.entries(c.dailyCrafting ?? {}).reduce((sum, [name, count]) => sum + (batchKeys.has(name) ? count : 0), 0)
-    + dailySources.reduce((sum, source) => sum + (c.dailyItemPreparations?.[source.id] ?? []).filter(Boolean).length, 0)
+    + dailySources.reduce((sum, source) => sum + dailyPreparationCount(c, source), 0)
   return <summary className="character-section-summary"><strong>Formulae</strong><span>{slots > 0 ? `${filled}/${slots}` : known.length} Known{preparedLimit > 0 && `, ${prepared}/${preparedLimit} Prepared`}</span></summary>
 }
 
@@ -174,9 +186,12 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
     && !entry.deleted && entry.systems.some(system => c.systems.includes(system))), [entries, c.systems])
   const itemsByKey = useMemo(() => {
     const map = new Map<string, ContentEntry>()
-    for (const item of items) { const k = key(gadgetBaseName(item.name)); if (!map.has(k)) map.set(k, item) }
+    for (const item of items) {
+      const k = key(gadgetBaseName(item.name))
+      if (!map.has(k)) map.set(k, upgradeGradedEntry(entries, item, c.level))
+    }
     return map
-  }, [items])
+  }, [items, entries, c.level])
   const snares = useMemo(() => items.filter(item => item.traits.some(trait => key(trait) === 'snare')), [items])
   const basic = useMemo(() => snares.filter(item => item.level === 1 && !featRarity(item)), [snares])
   const gadgetOptions = useMemo(() => {
@@ -240,14 +255,6 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   }
   const investigatorAlchemyOptions = items.filter(item => isInvestigatorAlchemyFormula(item)
     && item.level <= c.level && !featRarity(item))
-  const knownInvestigatorAlchemy = (c.investigatorAlchemicalFormulas ?? []).slice(0, investigatorAlchemy?.formulas ?? 0)
-  const tinctureOptions = investigatorAlchemy ? knownInvestigatorAlchemy.flatMap(name => {
-    const item = items.find(entry => key(entry.name) === key(name))
-    return item && isInvestigatorAlchemyFormula(item) ? [item] : []
-  }) : []
-  const vials = investigatorAlchemy?.vials ?? 0
-  const vialsSpent = Math.max(0, Math.min(vials, Math.trunc(c.investigatorVialsSpent ?? 0)))
-  const selectedTincture = tinctureOptions.find(item => item.name === c.investigatorTinctureFormula)
   const alchemicalOptions = items.filter(item => isAlchemicalFormula(item) && !featRarity(item))
   const gadgetChoiceValues = c.gadgetFormulaChoices ?? []
   const gadgetChoiceLimit = gadgets?.formulas ?? 0
@@ -263,10 +270,20 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
     save({ gadgetFormulaChoices: [...active, ...gadgetChoiceValues.slice(gadgetChoiceLimit)],
       gadgetFormulaChoiceCount: Math.max(1, selected.length) })
   }
-  const CATEGORIES = ['Bombs', 'Grenades', 'Munitions', 'Snares', 'Gadgets', 'Healing', 'Mutagens', 'Poisons', 'Other']
+  const cauldronSource = cauldron.length ? dailyCraftingSources(c, entries).find(source => source.id === 'cauldron') : undefined
+  const cauldronItems = new Map<string, ContentEntry>()
+  for (const entry of cauldronSource ? dailyCraftingOptions(c, entries, cauldronSource) : []) {
+    const name = key(gadgetBaseName(entry.name))
+    const current = cauldronItems.get(name)
+    if (!current || entry.level > current.level || entry.level === current.level && current.name === gadgetBaseName(current.name)) {
+      cauldronItems.set(name, entry)
+    }
+  }
+  const CATEGORIES = ['Bombs', 'Grenades', 'Munitions', 'Snares', 'Gadgets', 'Healing', 'Mutagens', 'Poisons', 'Oils', 'Potions', 'Other']
   const knownGroups = new Map<string, { formula: typeof known[number]; entry?: ContentEntry }[]>()
-  for (const formula of known) {
-    const entry = itemsByKey.get(key(formula.name))
+  for (const formula of preparationFormulas(known)) {
+    if (formula.name === 'Energy Mutagen' && !c.dailyCrafting?.['energy mutagen']) continue
+    const entry = cauldronItems.get(key(formula.name)) ?? itemsByKey.get(key(formula.name))
     const category = categoryOf(formula, entry)
     const group = knownGroups.get(category)
     if (group) group.push({ formula, entry })
@@ -299,6 +316,8 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   if (munitions) pools.unshift({ id: 'munitions', limit: munitions.prepared, matches: category => category === 'Munitions' })
   if (limits.snare !== undefined) pools.push({ id: 'snare', limit: limits.snare, matches: category => category === 'Snares' })
   if (limits.grenade !== undefined) pools.push({ id: 'grenade', limit: limits.grenade, matches: category => category === 'Grenades' })
+  if (cauldronSource) pools.push({ id: 'cauldron', limit: cauldronSource.count * cauldronSource.quantity,
+    matches: category => category === 'Oils' || category === 'Potions' })
   const batches = c.dailyCrafting ?? {}
   const poolOf = (category: string, entry?: ContentEntry) => pools.find(pool => pool.matches(category, entry))
   const poolTotals = new Map(pools.map(pool => [pool, 0]))
@@ -306,10 +325,11 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
     const pool = poolOf(category, entry)
     if (pool) poolTotals.set(pool, (poolTotals.get(pool) ?? 0) + (batches[key(formula.name)] ?? 0))
   }
-  const poolUsed = (pool: typeof pools[number]) => poolTotals.get(pool) ?? 0
+  const poolUsed = (pool: typeof pools[number]) => pool.id === 'cauldron' && cauldronSource
+    ? dailyPreparationCount(c, cauldronSource) : poolTotals.get(pool) ?? 0
   const setBatches = (name: string, value: number, bomb?: ContentEntry, munition?: ContentEntry) => {
     const next = Math.max(0, value)
-    const equipment = munition ? munitionEquipment(c, entries, munition, next) : bomb ? setBombEquipmentQty(c, entries, bomb, isGrenade(bomb) || isGadget(bomb) || c.className === 'Alchemist' ? next : next * 2) : undefined
+    const equipment = munition ? munitionEquipment(c, entries, munition, next) : bomb ? setBombEquipmentQty(c, entries, bomb, next) : undefined
     save({ dailyCrafting: { ...batches, [key(name)]: next }, ...(equipment ? { equipment } : {}) })
   }
   const chips = (category: string) => <div className="gear-traits">{[...(knownGroups.get(category) ?? [])]    .sort((a, b) => a.formula.name.localeCompare(b.formula.name))
@@ -318,26 +338,30 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
       {(() => {
         const pool = poolOf(category, entry)
         if (!pool) return null
+        if (pool.id === 'cauldron' && cauldronSource && entry) return <PreparedItemCounter c={c} entries={entries}
+          save={save} source={cauldronSource} item={{ entryId: entry.id, name: entry.name, quantity: 0, remaining: 0 }} />
         const count = batches[key(formula.name)] ?? 0
-        const unit = pool.id === 'alchemist' && c.className === 'Alchemist' ? 'items' : 'batches'
+        const unit = pool.id === 'alchemist' || entry?.traits.some(trait => key(trait) === 'bomb') ? 'items' : 'batches'
         return <span className="formula-batches">
           <button type="button" aria-label={`Decrease ${formula.name} ${unit}`} disabled={!count} onClick={() => setBatches(formula.name, count - 1, ['Bombs', 'Mutagens', 'Grenades', 'Gadgets'].includes(category) ? entry : undefined, category === 'Munitions' ? entry : undefined)}>-</button>
-          <span aria-label={`Daily ${formula.name} ${unit}`}>{c.className !== 'Alchemist' && (category === 'Bombs' || category === 'Mutagens') ? count * 2 : count}</span>
-          <button type="button" aria-label={`Increase ${formula.name} ${unit}`} disabled={poolUsed(pool) >= pool.limit} onClick={() => setBatches(formula.name, count + 1, ['Bombs', 'Mutagens', 'Grenades', 'Gadgets'].includes(category) ? entry : undefined, category === 'Munitions' ? entry : undefined)}>+</button>
+          <span aria-label={`Daily ${formula.name} ${unit}`}>{count * (category === 'Munitions' && entry && isMunitionsAmmunition(entry) ? 4 : 1)}</span>
+          <button type="button" aria-label={`Increase ${formula.name} ${unit}`} disabled={poolUsed(pool) >= pool.limit || formula.name === 'Energy Mutagen'} onClick={() => setBatches(formula.name, count + 1, ['Bombs', 'Mutagens', 'Grenades', 'Gadgets'].includes(category) ? entry : undefined, category === 'Munitions' ? entry : undefined)}>+</button>
         </span>
       })()}
-      {(formula.source === 'Other' || choiceClears.has(key(formula.name))) && <button type="button"
+      {(formula.source === 'Other' || choiceClears.has(key(energyMutagenType(formula.name) ? 'Energy Mutagen' : formula.name))) && <button type="button"
         aria-label={`Remove ${formula.name} formula`} onClick={() => confirmRemoval(`formula "${formula.name}"`, () =>
           formula.source === 'Other' ? save({ formulas: (c.formulas ?? []).filter(name => typeof name !== 'string'
-            || key(gadgetBaseName(name)) !== key(formula.name)) }) : choiceClears.get(key(formula.name))?.())}>×</button>}
+            || key(gadgetBaseName(name)) !== key(energyMutagenType(formula.name) ? 'Energy Mutagen' : formula.name)) })
+            : choiceClears.get(key(energyMutagenType(formula.name) ? 'Energy Mutagen' : formula.name))?.())}>×</button>}
     </span>)}</div>
   const hasPickers = (category: string) => category === 'Grenades' ? !!grenades
     : category === 'Bombs' ? alchemistFields.some(field => FIELD_CATEGORY[field] === 'Bombs')
     : category === 'Snares' ? !!sources.snareCrafting || !!sources.brastlewark || snareRanks.length > 0
     : category === 'Munitions' ? !!munitions
     : category === 'Gadgets' ? !!gadgets
+    : category === 'Oils' || category === 'Potions' ? cauldron.length > 0
     : category === 'Other' ? alchemist > 0 || alchemicalCrafting > 0 || !!investigatorAlchemy
-      || cauldron.length > 0 || alchemistDedication > 0 || serumCrafting > 0 || alchemistFields.some(field => !FIELD_CATEGORY[field])
+      || alchemistDedication > 0 || serumCrafting > 0 || alchemistFields.some(field => !FIELD_CATEGORY[field])
     : alchemistFields.some(field => FIELD_CATEGORY[field] === category)
   const pickers = (cat: string) => <>
       {cat === 'Other' && alchemist > 0 && <div className="col">
@@ -361,32 +385,8 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
           && item.level <= 2 && !featRarity(item)), 'Serum Crafting formula', 0, true)}
       </div>}
       {cat === 'Other' && investigatorAlchemy && <div className="col">
-        <p>Versatile Vials: {Math.max(0, vials - vialsSpent)}/{vials}</p>
         {options('investigatorAlchemicalFormulas', investigatorAlchemy.formulas, investigatorAlchemyOptions,
           'Alchemical Sciences formula', 0, true, (item, index) => index < 2 ? item.level === 1 : item.level <= c.level)}
-        <label>Quick Tincture formula{' '}
-          <SearchableSelect aria-label="Quick Tincture formula" value={selectedTincture?.name ?? ''} onChange={event => {
-            const value = event.target.value
-            if (value && !tinctureOptions.some(item => item.name === value)) return
-            save({ investigatorTinctureFormula: value || undefined, investigatorQuickTincture: undefined })
-          }}>
-            <option value="">Choose known formula</option>
-            {c.investigatorTinctureFormula && !selectedTincture
-              && <option value={c.investigatorTinctureFormula} disabled>{c.investigatorTinctureFormula} (unavailable)</option>}
-            {tinctureOptions.map(item => <option key={item.id} value={item.name}>{item.name}</option>)}
-          </SearchableSelect>
-        </label>
-        <div className="row">
-          <button type="button" className="spell-action-button" aria-label="Create Quick Tincture (One Action)"
-            disabled={!selectedTincture || vialsSpent >= vials} onClick={() => {
-              if (!selectedTincture || vialsSpent >= vials) return
-              save({ investigatorVialsSpent: vialsSpent + 1, investigatorQuickTincture: selectedTincture.name })
-            }}><ActionIcon actions="Single Action" /></button>
-          {c.investigatorQuickTincture && <small>Created: {c.investigatorQuickTincture}</small>}
-          {vialsSpent > 0 && <button type="button" onClick={() => save({
-            investigatorVialsSpent: 0, investigatorQuickTincture: undefined,
-          })}>Reset daily vials</button>}
-        </div>
       </div>}
       {cat === 'Snares' && sources.snareCrafting && <div className="col">
         {options('snareFormulaChoices', 4, basic, 'Snare Crafting formula')}
@@ -420,20 +420,16 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
       </div>}
       {cat === 'Munitions' && munitions && <div className="col">
         {options('munitionsFormulaChoices', munitions.formulaChoices, munitionsOptions, 'Munitions Crafter formula', 0, true)}
-        {munitionsMachinist(c) && <div className="row">
-          <span>Versatile Vials: {4 - Math.max(0, Math.min(4, Math.trunc(c.machinistVialsSpent ?? 0)))}/4</span>
-          <button type="button" disabled={(c.machinistVialsSpent ?? 0) >= 4}
-            onClick={() => save({ machinistVialsSpent: (c.machinistVialsSpent ?? 0) + 1 })}>Quick Alchemy</button>
-          <button type="button" disabled={!c.machinistVialsSpent} onClick={() => save({ machinistVialsSpent: 0 })}>Daily preparations</button>
-        </div>}
       </div>}
       {cat === 'Grenades' && grenades && <div className="col">
         {options('grenadeFormulaChoices', grenades.formulas, items.filter(item => isGrenade(item) && !featRarity(item)), 'Grenade formula', 0, true)}
       </div>}
-      {cat === 'Other' && cauldron.length > 0 && <div className="col">
+      {(cat === 'Oils' || cat === 'Potions') && cauldron.length > 0 && <div className="col">
         {cauldron.map((level, index) => index > 0 && level === 1 ? null : options('cauldronFormulaChoices',
           level === 1 ? cauldron.filter(value => value === 1).length : 1,
-          items.filter(item => isCauldronConsumable(item) && item.level <= level), `Cauldron level ${level} formula`, index))}
+          items.filter(item => isCauldronConsumable(item) && item.level <= level
+            && categoryOf({ name: item.name, source: 'Cauldron' }, item) === cat),
+          `Cauldron level ${level} ${cat === 'Oils' ? 'oil' : 'potion'} formula`, index))}
       </div>}
       {cat === 'Snares' && snareRanks.map(({ rank, level }) => {
         const title = ['Expert', 'Master', 'Legendary'][rank - 2]
@@ -469,6 +465,10 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
         })()}</b>
         {chips(category)}
         {pickers(category)}
+        {category === 'Potions' && cauldronSource && dailyPreparationCount(c, cauldronSource) > 0
+          && <button type="button" aria-label="Reset Cauldron preparations"
+            onClick={() => confirmRemoval('unused Cauldron items at daily preparations', () =>
+              save({ dailyItemPreparations: { ...c.dailyItemPreparations, cauldron: [] } }))}>Daily preparations</button>}
       </div>)}
     </div>
 }

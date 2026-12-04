@@ -4,6 +4,10 @@ import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import { DailyCraftedInventory, DailyCraftingPreparations } from './DailyCraftingSection'
+import { FormulasSection } from './FormulasSection'
+import { ArmorList } from './GearSection'
+import { StatusesContent } from './StatusesSection'
+import { temporaryHpGrant } from './builder'
 import type { Character, ContentEntry } from './types'
 
 const potion: ContentEntry = {
@@ -18,7 +22,66 @@ const character: Character = {
   lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
 
-it('prepares copies, consumes individually, locks used slots, and expires only the chosen temporary source', async () => {
+it('prepares max-level plating with inspectable rules and applies 40 HP to self or shield', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true,
+    value(this: HTMLDialogElement) { this.setAttribute('open', '') } })
+  const entries = ['Armor', 'Shield'].flatMap(target => [
+    { ...potion, id: `${target}:base`, name: `Ablative ${target} Plating`, traits: ['Gadget', 'Consumable'],
+      data: { item_category: 'Gadgets' } },
+    { ...potion, id: `${target}:true`, name: `Ablative ${target} Plating (True)`, level: 19,
+      traits: ['Gadget', 'Consumable'], description: `${target} gains 40 temporary Hit Points.`,
+      data: { item_category: 'Gadgets' } },
+  ])
+  let latest: Character = { ...character, className: 'Inventor', level: 20,
+    feats: [{ name: 'Gadget Specialist', type: 'Class Feat', level: 4 }],
+    gadgetFormulaChoices: ['Ablative Armor Plating', 'Ablative Shield Plating'], equipment: [],
+    shield: { id: 'steel', name: 'Steel Shield', equipped: true, hardness: 5, hp: 115, damage: 0, raised: false } }
+  function Sheet() {
+    const [c, setCharacter] = useState(latest)
+    latest = c
+    const save = (patch: Partial<Character>) => setCharacter(previous => ({ ...previous, ...patch }))
+    return <><FormulasSection c={c} entries={entries} save={save} />
+      <StatusesContent c={c} entries={entries} save={save} />
+      <ArmorList c={c} entries={entries} save={save} part="shield" /></>
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const click = async (label: string) => {
+    const control = container.querySelector<HTMLInputElement | HTMLButtonElement>(`[aria-label="${label}"]`)
+    expect(control).not.toBeNull()
+    await act(async () => control!.click())
+  }
+  try {
+    await act(async () => root.render(<Sheet />))
+    const description = [...container.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="dialog"]')]
+      .find(button => button.textContent === 'Ablative Shield Plating')!
+    await act(async () => description.click())
+    expect(container.querySelector('dialog[open]')?.textContent).toContain('Shield gains 40 temporary Hit Points.')
+    await click('Increase Ablative Shield Plating batches')
+    expect(latest.equipment).toEqual([{ name: 'Ablative Shield Plating (True)', qty: 1 }])
+    await click('Ablative Shield Plating active (statuses)')
+    expect(container.textContent).toContain('Hit Points 115+40 / 115')
+    expect(temporaryHpGrant(latest, entries)).toBeUndefined()
+    await click('Decrease Steel Shield HP')
+    expect(container.textContent).toContain('Hit Points 115+39 / 115')
+    expect(latest.shield?.damage).toBe(0)
+    await click('Increase Ablative Armor Plating batches')
+    await click('Ablative Armor Plating active (statuses)')
+    expect(temporaryHpGrant(latest, entries)?.value).toBe(40)
+    await click('Ablative Shield Plating active (statuses)')
+    expect(container.textContent).toContain('Hit Points 115 / 115')
+    expect(latest.ablativeShieldPlating).toBeUndefined()
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
+    vi.unstubAllGlobals()
+  }
+})
+
+it('syncs prepared copies with inventory consumption and expires only the chosen temporary source', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
   const other = { entryId: 'other', name: 'Other Item', quantity: 1, remaining: 1 }
@@ -27,7 +90,8 @@ it('prepares copies, consumes individually, locks used slots, and expires only t
     const [c, setCharacter] = useState(latest)
     latest = c
     const save = (patch: Partial<Character>) => setCharacter(previous => ({ ...previous, ...patch }))
-    return <><DailyCraftingPreparations c={c} entries={[potion]} save={save} />
+    return <><FormulasSection c={c} entries={[potion]} save={save} />
+      <DailyCraftingPreparations c={c} entries={[potion]} save={save} />
       <DailyCraftedInventory c={c} entries={[potion]} save={save} /></>
   }
   const container = document.createElement('div')
@@ -40,16 +104,15 @@ it('prepares copies, consumes individually, locks used slots, and expires only t
   }
   try {
     await act(async () => root.render(<Sheet />))
-    await click('Cauldron item 1')
-    await click(`Cauldron item 1: ${potion.name}`)
+    await click(`Increase Cauldron ${potion.name} items`)
     expect(latest.dailyItemPreparations?.cauldron[0]).toMatchObject({ name: potion.name, quantity: 2, remaining: 2 })
-    expect(container.textContent).toContain('Potions and Oils')
+    expect(container.textContent).toContain('Potions')
     confirm.mockReturnValueOnce(false)
     await click(`Use crafted ${potion.name}`)
     expect(latest.dailyItemPreparations?.cauldron[0]?.remaining).toBe(2)
     await click(`Use crafted ${potion.name}`)
     expect(latest.dailyItemPreparations?.cauldron[0]?.remaining).toBe(1)
-    expect(container.querySelector<HTMLButtonElement>('[aria-label="Cauldron item 1"]')?.disabled).toBe(true)
+    expect(container.querySelector('[aria-label="Daily Cauldron Healing Potion items"]')?.textContent).toBe('1')
     const reset = [...container.querySelectorAll('button')].find(button => button.textContent === 'Daily preparations')!
     confirm.mockReturnValueOnce(false)
     await act(async () => reset.click())
@@ -58,7 +121,62 @@ it('prepares copies, consumes individually, locks used slots, and expires only t
     expect(latest.dailyItemPreparations?.cauldron).toEqual([])
     expect(latest.dailyItemPreparations?.other).toEqual([other])
     expect(latest.equipment).toEqual(character.equipment)
-    expect(container.textContent).not.toContain('Potions and Oils')
+    expect(container.querySelector(`[aria-label="Use crafted ${potion.name}"]`)).toBeNull()
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    confirm.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})
+
+it.each([1, 2])('shares Witch potion and oil limits and changes preparation counts by %i copies', async step => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const oil: ContentEntry = { ...potion, id: 'oil', name: 'Blessed Oil', traits: ['Oil', 'Consumable'] }
+  const entries = [potion, oil]
+  let latest: Character = { ...character, className: 'Witch', cauldronFormulaChoices: [potion.name, oil.name],
+    feats: [{ name: 'Cauldron', type: 'Class Feat', level: 1 },
+      ...(step === 2 ? [{ name: 'Double, Double', type: 'Class Feat', level: 10 }] : [])],
+    spellcasting: { ability: 'int', tradition: 'Arcane', rank: 3, slots: {} } }
+  function Sheet() {
+    const [c, setCharacter] = useState(latest)
+    latest = c
+    const save = (patch: Partial<Character>) => setCharacter(previous => ({ ...previous, ...patch }))
+    return <><FormulasSection c={c} entries={entries} save={save} />
+      <DailyCraftingPreparations c={c} entries={entries} save={save} />
+      <DailyCraftedInventory c={c} entries={entries} save={save} /></>
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const control = (label: string) => container.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!
+  const click = async (label: string) => {
+    expect(control(label)).not.toBeNull()
+    await act(async () => control(label).click())
+  }
+  const count = () => latest.dailyItemPreparations?.cauldron.reduce((sum, item) => sum + (item?.remaining ?? 0), 0)
+  try {
+    await act(async () => root.render(<Sheet />))
+    expect([...container.querySelectorAll('b')].map(heading => heading.firstChild?.textContent)).toEqual(['Oils', 'Potions'])
+    expect(container.querySelector('[aria-label="Cauldron item 1"]')).toBeNull()
+    await click(`Increase Cauldron ${potion.name} items`)
+    expect(count()).toBe(step)
+    await click(`Increase Cauldron ${oil.name} items`)
+    expect([...container.querySelectorAll('.col > h4')].map(heading => heading.firstChild?.textContent)).toEqual(['Oils', 'Potions'])
+    expect(count()).toBe(step * 2)
+    expect(control(`Increase Cauldron ${potion.name} items`).disabled).toBe(true)
+    expect(control(`Increase Cauldron ${oil.name} items`).disabled).toBe(true)
+    await click(`Decrease Cauldron ${oil.name} items`)
+    expect(count()).toBe(step)
+    expect(container.querySelector(`[aria-label="Use crafted ${oil.name}"]`)).toBeNull()
+    const inventoryIncrease = container.querySelector<HTMLButtonElement>(`.gear-card [aria-label="Increase Cauldron ${potion.name} items"]`)!
+    await act(async () => inventoryIncrease.click())
+    expect(count()).toBe(step * 2)
+    await click(`Use crafted ${potion.name}`)
+    expect(count()).toBe(step * 2 - 1)
+    await click(`Decrease Cauldron ${potion.name} items`)
+    expect(count()).toBe(Math.max(0, step - 1))
   } finally {
     await act(async () => root.unmount())
     container.remove()
@@ -79,6 +197,69 @@ it('retains unavailable saved preparations without allowing preparation from a l
   expect(c.dailyItemPreparations?.cauldron[0]?.remaining).toBe(1)
 })
 
+it('uses shared daily item counters, quantity controls and stacked inventory for archetype Advanced Alchemy', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const elixir = { ...potion, id: 'elixir', name: 'Healing Elixir', traits: ['Alchemical', 'Consumable', 'Healing'] }
+  let latest: Character = { ...character, className: 'Fighter', formulas: [elixir.name],
+    feats: [{ name: 'Alchemist Dedication', type: 'Archetype Feat', level: 2 },
+      { name: 'Advanced Alchemy', type: 'Archetype Feat', level: 4 }],
+    investigatorVialsSpent: 2, investigatorQuickTincture: 'Saved Tincture' }
+  function Sheet() {
+    const [c, setCharacter] = useState(latest)
+    latest = c
+    const save = (patch: Partial<Character>) => setCharacter(previous => ({ ...previous, ...patch }))
+    return <><DailyCraftingPreparations c={c} entries={[elixir]} save={save} />
+      <DailyCraftedInventory c={c} entries={[elixir]} save={save} /></>
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const button = (label: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!
+  const click = async (label: string) => {
+    expect(button(label)).not.toBeNull()
+    await act(async () => button(label).click())
+  }
+  const prepared = () => latest.dailyItemPreparations?.['archetype-alchemy'] ?? []
+  try {
+    await act(async () => root.render(<Sheet />))
+    expect(container.textContent).toContain('0/4 Prepared')
+    await click('Advanced Alchemy item 1')
+    await click(`Advanced Alchemy item 1: ${elixir.name}`)
+    expect(container.textContent).toContain('1/4 Prepared')
+    const increase = `Increase Advanced Alchemy ${elixir.name} items`
+    for (let i = 0; i < 3; i++) await click(increase)
+    expect(button(increase).disabled).toBe(true)
+    expect(container.textContent).toContain('4/4 Prepared')
+    expect(prepared().filter(Boolean)).toHaveLength(4)
+    expect(container.querySelectorAll('.gear-card')).toHaveLength(1)
+    expect(container.querySelector('.gear-card')?.textContent).toContain('4')
+    await click(`Use crafted ${elixir.name}`)
+    expect(prepared().reduce((sum, item) => sum + (item?.remaining ?? 0), 0)).toBe(3)
+    expect(container.textContent).toContain('3/4 Prepared')
+    expect(button(increase).disabled).toBe(false)
+    const decrease = `Decrease Advanced Alchemy ${elixir.name} items`
+    confirm.mockReturnValueOnce(false)
+    await click(decrease)
+    expect(prepared().filter(Boolean)).toHaveLength(3)
+    await click(decrease)
+    expect(prepared().filter(Boolean)).toHaveLength(2)
+    expect(container.textContent).toContain('2/4 Prepared')
+    await click(increase)
+    for (let i = 0; i < 3; i++) await click(`Use crafted ${elixir.name}`)
+    expect(container.querySelectorAll('.gear-card')).toHaveLength(0)
+    expect(container.textContent).toContain('0/4 Prepared')
+    expect(latest.equipment).toEqual(character.equipment)
+    expect(latest.investigatorVialsSpent).toBe(2)
+    expect(latest.investigatorQuickTincture).toBe('Saved Tincture')
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    confirm.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})
+
 it('hides empty inventory categories and keeps scrolls separate from crafted consumables', () => {
   expect(renderToStaticMarkup(<DailyCraftedInventory c={character} entries={[]} save={() => {}} />)).toBe('')
   const c: Character = { ...character, dailyItemPreparations: { 'scroll-cache': [
@@ -87,5 +268,6 @@ it('hides empty inventory categories and keeps scrolls separate from crafted con
   expect(renderToStaticMarkup(<DailyCraftedInventory c={c} entries={[potion]} save={() => {}} />)).toBe('')
   const scrolls = renderToStaticMarkup(<DailyCraftedInventory c={c} entries={[]} save={() => {}} scrolls />)
   expect(scrolls).toContain('Fear (rank 1)')
-  expect(scrolls).not.toContain('Potions and Oils')
+  expect(scrolls).not.toContain('Oils')
+  expect(scrolls).not.toContain('Potions')
 })

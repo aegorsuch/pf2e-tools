@@ -2779,6 +2779,7 @@ it('lists only known and craftable gadgets for daily preparations', () => {
   const html = renderToStaticMarkup(<Gadgets c={c} entries={entries} save={() => {}} />)
   expect(html.match(/aria-label="Prepared gadget \d+ used"/g)).toHaveLength(2)
   expect(html).toContain('Little Gadget (Level 3)')
+  expect(html).toContain('aria-haspopup="dialog">Little Gadget (Level 3)</button>')
   expect(html).not.toContain('Unknown Gadget')
   expect(html).not.toContain('Future Gadget')
   expect(renderToStaticMarkup(<Gadgets c={{ ...c, feats: [] }} entries={entries} save={() => {}} />)).toBe('')
@@ -2803,6 +2804,19 @@ it('scales prepared gadget grades by character level while showing base names on
   expect(level18).toContain(`${name} (Level 17)`)
   const level4 = renderToStaticMarkup(<Gadgets c={{ ...c, level: 4 }} entries={entries} save={() => {}} />)
   expect(level4).toContain(`${name} (Level 2)`)
+})
+
+it('displays shield plating as current HP plus temporary HP without increasing maximum or broken threshold', () => {
+  const c: Character = { ...base, className: 'Fighter', level: 20,
+    equipment: [{ name: 'Ablative Shield Plating (True)', qty: 1 }],
+    activeFeatEffects: ['Ablative Shield Plating'], ablativeShieldPlating: { shieldId: 'steel', remaining: 40 },
+    shield: { id: 'steel', name: 'Steel Shield', equipped: true, hardness: 5, hp: 115, damage: 0, raised: false } }
+  const render = (character: Character) => renderToStaticMarkup(<ArmorList c={character} entries={[]} save={() => {}} part="shield" />)
+  expect(render(c)).toContain('Hit Points 115+40 / 115')
+  expect(render(c)).toContain('Broken Threshold 57')
+  expect(render({ ...c, shield: { ...c.shield!, damage: 15 },
+    ablativeShieldPlating: { shieldId: 'steel', remaining: 25 } })).toContain('Hit Points 100+25 / 115')
+  expect(render({ ...c, activeFeatEffects: [] })).toContain('Hit Points 115 / 115')
 })
 
 it('marks one eligible weapon innovation with scaled fundamentals and locked material', () => {

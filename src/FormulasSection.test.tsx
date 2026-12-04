@@ -4,7 +4,9 @@ import { expect, it, vi } from 'vitest'
 import { FormulaSearch, FormulasContent, FormulasSection, FormulasSummary, migrateAlchemyItemCounts, preparedByCategories, preparedByCategory } from './FormulasSection'
 import { EntryDescription } from './EntryDescription'
 import * as builder from './builder'
-import { BatchStepper, GrenadeSpecialist } from './GearSection'
+import { BatchStepper, EnergyMutagenActions, GrenadeSpecialist } from './GearSection'
+import { DamageRoll } from './SpellDamage'
+import { energyMutagenVariants } from './energyMutagen'
 import { BLACK_POWDER_FORMULA, formulaGrants, gadgetBaseName, gadgetLimits, grenadeLimits, isGadget, isInvestigatorAlchemyFormula, knownFormulas, munitionsLimits, snareAdvancements, updateFormulaChoice } from './formulas'
 import type { Character, ContentEntry } from './types'
 import { mapAonHit } from './aon'
@@ -93,6 +95,49 @@ it('increments prepared alchemist items one at a time and synchronizes equipment
   increase.props.onClick()
   expect(save).toHaveBeenCalledWith({ dailyCrafting: { 'bottled lightning': 2 },
     equipment: [{ name: bomb.name, qty: 2 }] })
+})
+
+it('prepares four energy attunements from one known formula using the shared alchemy pool', () => {
+  const energy = item('Energy Mutagen (Lesser)', 1, ['Alchemical', 'Consumable', 'Mutagen'])
+  const variants = energyMutagenVariants(energy)
+  const catalog = [energy, ...variants]
+  const character: Character = { ...c, className: 'Alchemist', formulas: ['Energy Mutagen'],
+    dailyCrafting: { 'energy mutagen (acid)': 2, 'energy mutagen (cold)': 1 },
+    equipment: [{ name: variants[0].name, qty: 2 }, { name: variants[1].name, qty: 1 }] }
+  expect(knownFormulas(character, catalog)).toEqual([{ name: 'Energy Mutagen', source: 'Other' }])
+  expect(preparedByCategory(character, catalog, 'Mutagens')).toEqual({ used: 3, limit: 4 })
+  expect(preparedByCategory(character, catalog, 'Bombs')).toEqual({ used: 3, limit: 4 })
+  const markup = renderToStaticMarkup(<FormulasSection c={character} entries={catalog} save={() => {}} />)
+  expect(markup).toContain('3/4 Prepared')
+  for (const type of ['Acid', 'Cold', 'Electricity', 'Fire'])
+    expect(markup).toContain(`Increase Energy Mutagen (${type}) items`)
+  expect(markup).not.toContain('Increase Energy Mutagen items')
+  const save = vi.fn()
+  const stepper = BatchStepper({ c: character, entries: catalog, save, entry: variants[3],
+    prepared: preparedByCategory(character, catalog, 'Mutagens') })!
+  const increase = Children.toArray(stepper.props.children).filter(isValidElement)[2] as ReactElement<{ onClick: () => void }>
+  increase.props.onClick()
+  expect(save).toHaveBeenCalledWith({ dailyCrafting: { ...character.dailyCrafting, 'energy mutagen (fire)': 1 },
+    equipment: [...character.equipment, { name: variants[3].name, qty: 1 }] })
+})
+
+it('rolls the Energy Mutagen cone once, preserving its drawbacks and hiding it for lesser grades', () => {
+  const character: Character = { ...c, activeMutagen: 'Energy Mutagen (Fire)', energyMutagenMinutes: 29,
+    equipment: [{ name: 'Energy Mutagen (Fire) (Greater)', qty: 1 }] }
+  const save = vi.fn()
+  const tree = EnergyMutagenActions({ c: character, entries: [], save, name: character.activeMutagen! })!
+  const roll = Children.toArray(tree.props.children).filter(isValidElement).find(child => child.type === DamageRoll) as ReactElement<Parameters<typeof DamageRoll>[0]>
+  expect(roll.props.damage).toMatchObject({ dice: 4, sides: 6, type: 'fire' })
+  expect(roll.props.disabled).toBe(false)
+  roll.props.onRoll!()
+  expect(save).toHaveBeenCalledWith({ energyMutagenBenefitsEnded: true })
+  const ended = EnergyMutagenActions({ c: { ...character, energyMutagenBenefitsEnded: true },
+    entries: [], save, name: character.activeMutagen! })!
+  const disabled = Children.toArray(ended.props.children).filter(isValidElement).find(child => child.type === DamageRoll) as ReactElement<Parameters<typeof DamageRoll>[0]>
+  expect(disabled.props.disabled).toBe(true)
+  expect(renderToStaticMarkup(tree)).toContain('DC 25 basic Reflex save')
+  expect(EnergyMutagenActions({ c: { ...character, equipment: [{ name: 'Energy Mutagen (Fire) (Moderate)', qty: 1 }] },
+    entries: [], save, name: character.activeMutagen! })).toBeNull()
 })
 
 it('groups alchemist formulas by research field and merges graded choices', () => {
@@ -222,7 +267,7 @@ it('evaluates each proficiency level once per formula summary or editor render',
   } finally { ranks.mockRestore() }
 })
 
-it('tracks Alchemical Sciences formula choices, versatile vials, and Quick Tincture creation', () => {
+it('keeps Alchemical Sciences formulas but hides vial and Quick Tincture controls without changing saved data', () => {
   const elixir = item('Elixir One', 1, [], { item_subcategory: 'Alchemical Elixirs' })
   const tool = item('Tool One', 1, [], { item_subcategory: 'Alchemical Tools' })
   const advanced = item('Elixir Two', 2, [], { item_subcategory: 'Alchemical Elixirs' })
@@ -231,7 +276,7 @@ it('tracks Alchemical Sciences formula choices, versatile vials, and Quick Tinct
   const character: Character = { ...c, level: 2, className: 'Investigator', subclass: 'Alchemical Sciences',
     abilities: { ...c.abilities, int: 16 },
     investigatorAlchemicalFormulas: [elixir.name, tool.name, advanced.name],
-    investigatorTinctureFormula: elixir.name, investigatorVialsSpent: 1 }
+    investigatorTinctureFormula: elixir.name, investigatorVialsSpent: 1, investigatorQuickTincture: elixir.name }
   expect(isInvestigatorAlchemyFormula(elixir)).toBe(true)
   expect(isInvestigatorAlchemyFormula(tool)).toBe(true)
   expect(isInvestigatorAlchemyFormula(potion)).toBe(false)
@@ -242,27 +287,14 @@ it('tracks Alchemical Sciences formula choices, versatile vials, and Quick Tinct
     { name: advanced.name, source: 'Alchemical Sciences' },
   ]))
   const save = vi.fn()
-  let clicked = false
-  const find = (node: ReactNode, predicate: (element: ReactElement<Record<string, unknown>>) => boolean): ReactElement<Record<string, unknown>> | undefined => {
-    let result: ReactElement<Record<string, unknown>> | undefined
-    Children.forEach(node, child => {
-      if (result || !isValidElement<Record<string, unknown>>(child)) return
-      result = predicate(child) ? child : find(child.props.children as ReactNode, predicate)
-    })
-    return result
-  }
-  function Inspect() {
-    const tree = FormulasContent({ c: character, entries: catalog, save })
-    const button = find(tree, element => element.props['aria-label'] === 'Create Quick Tincture (One Action)')
-    expect(button?.props.disabled).toBe(false)
-    if (!clicked) {
-      clicked = true
-      ;(button!.props.onClick as () => void)()
-    }
-    return tree
-  }
-  renderToStaticMarkup(<Inspect />)
-  expect(save).toHaveBeenCalledWith({ investigatorVialsSpent: 2, investigatorQuickTincture: elixir.name })
+  const markup = renderToStaticMarkup(<FormulasContent c={character} entries={catalog} save={save} />)
+  expect(markup).toContain(elixir.name)
+  expect(markup).not.toContain('Versatile Vials')
+  expect(markup).not.toContain('Quick Tincture')
+  expect(markup).not.toContain('Reset daily vials')
+  expect(character).toMatchObject({ investigatorTinctureFormula: elixir.name,
+    investigatorVialsSpent: 1, investigatorQuickTincture: elixir.name })
+  expect(save).not.toHaveBeenCalled()
 })
 
 it('does not count proficiency earned before a late dedication as a new formula grant', () => {
@@ -451,7 +483,7 @@ it('clears glitching from freshly prepared grenades even when no grenade was use
   expect(character.mechanicGlitching).toEqual({ 'weapon:other': 1 })
 })
 
-it('adds Munitions Crafter formulas and prepares bombs or ammunition in daily batches', () => {
+it('gates munitions crafting behind its feat and prepares individual bombs or four-piece ammunition batches', () => {
   const powder = item(BLACK_POWDER_FORMULA, 0, ['Alchemical', 'Consumable'])
   const bomb = item('Bottled Lightning', 1, ['Alchemical', 'Bomb'])
   const ammunition: ContentEntry = { ...item('Alchemical Ammunition (10 rounds)', 1, ['Alchemical', 'Consumable', 'Uncommon'],
@@ -479,18 +511,65 @@ it('adds Munitions Crafter formulas and prepares bombs or ammunition in daily ba
   expect(formulas).not.toContain('>Rare Bomb</option>')
   expect(formulas).not.toContain('>Greater Alchemical Ammunition</option>')
   expect(formulas).toContain('Munitions')
-  expect(formulas).toContain('Increase Bottled Lightning batches')
+  expect(formulas).toContain('Increase Bottled Lightning items')
   expect(formulas).toContain('0/6')
   expect(formulas).not.toContain('Black Powder Horn')
   expect(formulas).not.toContain('Firearm Ammunition')
+  expect(munitionsLimits({ ...character, feats: [] })).toBeUndefined()
+  expect(knownFormulas({ ...character, feats: [] }, catalog)).toEqual([])
+  const save = vi.fn()
+  const stepper = BatchStepper({ c: character, entries: catalog, save, entry: bomb,
+    prepared: preparedByCategory(character, catalog, 'Bombs') })!
+  const increase = Children.toArray(stepper.props.children).filter(isValidElement)[2] as ReactElement<{ onClick: () => void }>
+  increase.props.onClick()
+  expect(save).toHaveBeenCalledWith({ dailyCrafting: { 'bottled lightning': 1 },
+    equipment: [{ name: bomb.name, qty: 1 }] })
 })
 
-it('Munitions Machinist adds 4 versatile vials and Precious Munitions adds one-piece precious ammunition', () => {
+it('preserves existing Gunslinger bomb inventory while migrating old double batches to item counters', () => {
+  const bomb = item('Bottled Lightning (Lesser)', 1, ['Alchemical', 'Bomb'])
+  const powder = item(BLACK_POWDER_FORMULA, 0, ['Alchemical', 'Consumable'])
+  const character: Character = { ...c, className: 'Gunslinger',
+    feats: [{ name: 'Munitions Crafter', type: 'Class Feat', level: 1 }],
+    munitionsFormulaChoices: [bomb.name], dailyCrafting: { 'bottled lightning': 1, [BLACK_POWDER_FORMULA.toLowerCase()]: 2 },
+    equipment: [{ name: bomb.name, qty: 2 }, { name: powder.name, qty: 8 }] }
+  const patch = migrateAlchemyItemCounts(character, [bomb, powder])
+  expect(patch).toEqual({ munitionsItemCounts: true,
+    dailyCrafting: { 'bottled lightning': 2, [BLACK_POWDER_FORMULA.toLowerCase()]: 2 } })
+  expect(migrateAlchemyItemCounts({ ...character, ...patch }, [bomb, powder])).toBeUndefined()
+  expect(migrateAlchemyItemCounts({ ...character, feats: [] }, [bomb, powder])).toBeUndefined()
+})
+
+it('synchronizes Munitions Crafter ammunition in four-round increments while counting daily allocations', () => {
+  const ammunition = item('Alchemical Ammunition', 1, ['Alchemical', 'Consumable'], { weapon_category: 'Ammunition' })
+  let character: Character = { ...c, className: 'Gunslinger', munitionsItemCounts: true,
+    feats: [{ name: 'Munitions Crafter', type: 'Class Feat', level: 1 }],
+    munitionsFormulaChoices: [ammunition.name], dailyCrafting: { 'alchemical ammunition': 1 },
+    equipment: [{ name: ammunition.name, qty: 4 }] }
+  const stepper = () => BatchStepper({ c: character, entries: [ammunition],
+    save: patch => { character = { ...character, ...patch } }, entry: ammunition,
+    prepared: preparedByCategory(character, [ammunition], 'Bombs') })!
+  const button = (index: number) => Children.toArray(stepper().props.children).filter(isValidElement)[index] as ReactElement<{ onClick: () => void }>
+  expect(renderToStaticMarkup(stepper())).toContain('aria-label="Daily Alchemical Ammunition batches">4</span>')
+  button(2).props.onClick()
+  expect(character.dailyCrafting?.['alchemical ammunition']).toBe(2)
+  expect(character.equipment).toEqual([{ name: ammunition.name, qty: 8 }])
+  expect(preparedByCategory(character, [ammunition], 'Bombs')).toEqual({ used: 2, limit: 6 })
+  expect(renderToStaticMarkup(<FormulasSection c={character} entries={[ammunition]} save={() => {}} />))
+    .toContain('>8</span>')
+  button(0).props.onClick()
+  expect(character.dailyCrafting?.['alchemical ammunition']).toBe(1)
+  expect(character.equipment).toEqual([{ name: ammunition.name, qty: 4 }])
+})
+
+it('hides Munitions Machinist vial controls while preserving Precious Munitions crafting', () => {
   const feat = (name: string, level: number) => ({ name, type: 'Class Feat', level, slot: `class:${level}:0` })
   const character: Character = { ...c, className: 'Gunslinger', level: 16, machinistVialsSpent: 1,
     feats: [feat('Munitions Crafter', 1), feat('Munitions Machinist', 6), feat('Precious Munitions', 10)] }
   const html = renderToStaticMarkup(<FormulasSection c={character} entries={[]} save={() => {}} />)
-  expect(html).toContain('Versatile Vials: 3/4')
+  expect(html).not.toContain('Versatile Vials')
+  expect(html).not.toContain('Quick Alchemy')
+  expect(character.machinistVialsSpent).toBe(1)
   expect(html).toContain('Cold iron ammunition (high-grade)')
   const early = renderToStaticMarkup(<FormulasSection c={{ ...character, level: 10 }} entries={[]} save={() => {}} />)
   expect(early).toContain('Silver ammunition (standard-grade)')
@@ -505,7 +584,9 @@ it('Cauldron grants four 1st-level oil or potion formulas plus one every even le
   expect(knownFormulas(witch, catalog)).toEqual([{ name: 'Minor Healing Potion', source: 'Cauldron' },
     { name: 'Potion of Swiftness', source: 'Cauldron' }])
   const markup = renderToStaticMarkup(<FormulasContent c={witch} entries={catalog} save={() => {}} />)
-  expect(markup).toMatch(/Cauldron level \d formula \d/)
+  expect(markup).toContain('<b>Oils')
+  expect(markup).toContain('<b>Potions')
+  expect(markup).toMatch(/Cauldron level \d (?:oil|potion) formula \d/)
   expect(markup).not.toContain('Rare Oil')
   expect(renderToStaticMarkup(<FormulasSummary c={witch} entries={catalog} />)).toContain('2/6')
 })

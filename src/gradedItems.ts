@@ -1,7 +1,7 @@
 import type { Character, ContentEntry } from './types'
 
 const GRADED_NAME = /^(.+) \((Lesser|Moderate|Greater|Major|True|Minor|Supreme|Commercial|Tactical|Advanced|Superior|Elite|Ultimate)\)$/
-const PREFIX_GRADED_BOMB = /^(Lesser|Moderate|Greater|Major|Minor|Supreme) (.+)$/
+const PREFIX_GRADED_ITEM = /^(Lesser|Moderate|Greater|Major|True|Minor|Supreme) (.+)$/
 const GRADED_CATEGORIES = new Set(['worn items', 'held items', 'augmentations', 'upgrades', 'magic items', 'adventuring gear',
   'staves', 'spellhearts', 'tattoos'])
 const ALWAYS_GRADED_TRAITS = ['staff', 'spellheart', 'tattoo']
@@ -11,11 +11,12 @@ const familyCache = new WeakMap<ContentEntry[], { byId: Map<string, ContentEntry
 const isBomb = (entry: Pick<ContentEntry, 'traits'>) => entry.traits.some(trait => ['bomb', 'grenade'].includes(trait.toLowerCase()))
 const isMutagen = (entry: ContentEntry) => entry.systems.includes('pf2e')
   && entry.traits.some(trait => trait.toLowerCase() === 'mutagen')
-// Bombs and mutagens are consumables that still follow character level.
-const isGadgetItem = (entry: ContentEntry) => entry.traits.some(trait => trait.toLowerCase() === 'gadget')
+// Daily crafted consumables follow character level.
+const isGadgetItem = (entry: Pick<ContentEntry, 'traits'>) => entry.traits.some(trait => trait.toLowerCase() === 'gadget')
 const isBatchItem = (entry: ContentEntry) => isBomb(entry) || isMutagen(entry) || isGadgetItem(entry)
-const levelGraded = (entry: ContentEntry) => isBomb(entry) || isMutagen(entry)
-const hasGrade = (entry: ContentEntry) => GRADED_NAME.test(entry.name) || isBomb(entry) && PREFIX_GRADED_BOMB.test(entry.name)
+const levelGraded = isBatchItem
+const hasGrade = (entry: ContentEntry) => GRADED_NAME.test(entry.name)
+  || (isBomb(entry) || isGadgetItem(entry)) && PREFIX_GRADED_ITEM.test(entry.name)
 
 // Non-consumable items sold in grades (Everair Mask (Lesser), Speed Suspension (Tactical)...) form one family that follows character level.
 function families(entries: ContentEntry[]) {
@@ -47,7 +48,7 @@ function families(entries: ContentEntry[]) {
 }
 
 export const gradedItemBase = (entry: Pick<ContentEntry, 'name' | 'traits'>) => GRADED_NAME.exec(entry.name)?.[1]
-  ?? (isBomb(entry) ? PREFIX_GRADED_BOMB.exec(entry.name)?.[2] : undefined) ?? entry.name
+  ?? (isBomb(entry) || isGadgetItem(entry) ? PREFIX_GRADED_ITEM.exec(entry.name)?.[2] : undefined) ?? entry.name
 
 export function addBombEquipment(c: Character, entries: ContentEntry[], bomb: ContentEntry) {
   const have = c.equipment.find(item => entries.some(entry => entry.kind === 'item' && entry.name === item.name
@@ -73,12 +74,12 @@ function batchItemNames(entries: ContentEntry[], base: string) {
   return index.get(base) ?? new Set<string>()
 }
 
-// Bombs and mutagens prepared as daily batches live in equipment.
+// Daily crafted batches live in equipment.
 export function setBombEquipmentQty(c: Character, entries: ContentEntry[], bomb: ContentEntry, qty: number) {
   const names = batchItemNames(entries, gradedItemBase(bomb))
   const have = c.equipment.find(item => names.has(item.name))
   if (!have) return qty > 0 ? [...c.equipment, { name: bomb.name, qty }] : c.equipment
-  return qty > 0 ? c.equipment.map(item => item === have ? { ...item, qty } : item) : c.equipment.filter(item => item !== have)
+  return qty > 0 ? c.equipment.map(item => item === have ? { ...item, name: bomb.name, qty } : item) : c.equipment.filter(item => item !== have)
 }
 
 const alchemicalCache = new WeakMap<ContentEntry[], Map<string, string>>()

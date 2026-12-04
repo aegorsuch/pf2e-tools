@@ -11,6 +11,8 @@ import { isAncestralEmbrace, isBastionNamedArmor, isHighhelmPlate, isImmortalBas
 import { SourceNote } from './Info'
 import { EntryDescription } from './EntryDescription'
 import { damageGroupingType, DamageRoll, MultipleDamageRoll, spellDamage } from './SpellDamage'
+import { activeEnergyMutagen } from './mutagens'
+import { shieldDamageChange, shieldTemporaryHp } from './builder'
 import { ABILITY_LABEL, APEX_AUGMENTATIONS, MOBILITY_ENHANCER_SPEEDS, activeApexAugmentation, armorBulk, armorStrengthMet, installedApexAugmentations } from './builder'
 import { barbarianInstinct, canUseEmptyQuiver, canUseStabbingShot, classHandwrapKind, giantRageEnlargesWeapon, isGiantWeapon, weaponStackQuantity } from './builder'
 import { addBombEquipment, gradedItemBase, isLowestGrade, setBombEquipmentQty } from './gradedItems'
@@ -22,7 +24,7 @@ import { modularDamageModes } from './weaponModes'
 import { gearAccess } from './gearAccess'
 import { ActionIcon } from './ActionIcon'
 import { AttackRollButton } from './AttackRollButton'
-import { formulaKey, gadgetBaseName, gadgetLimits, isGadget, preparedGadgets, grenadeLimits, isGrenade, withBreachingGrenades, knownFormulas } from './formulas'
+import { formulaKey, gadgetBaseName, gadgetLimits, isGadget, isMunitionsAmmunition, munitionEquipment, preparedGadgets, grenadeLimits, isGrenade, withBreachingGrenades, knownFormulas } from './formulas'
 import { SearchableSelect } from './SearchableSelect'
 import { PickerSort, sortPickerOptions, type PickerSortOrder } from './PickerSort'
 import { GearSystemFilter } from './GearSystemFilter'
@@ -1196,19 +1198,23 @@ export function Gadgets({ c, entries, save }: SectionProps) {
   const prepared = preparedGadgets(c, entries)
   const used = c.gadgetUsed ?? []
   if (!prepared.length) return null
-  const levelOf = (name: string) => entries.filter(entry => isGadget(entry) && entry.level <= c.level && entry.systems.some(system => c.systems.includes(system))
-    && formulaKey(gadgetBaseName(entry.name)) === formulaKey(name)).reduce<number | undefined>((best, entry) => best === undefined || entry.level > best ? entry.level : best, undefined)
+  const entryOf = (name: string) => entries.filter(entry => !entry.deleted && isGadget(entry) && entry.level <= c.level && entry.systems.some(system => c.systems.includes(system))
+    && formulaKey(gadgetBaseName(entry.name)) === formulaKey(name)).sort((a, b) => b.level - a.level)[0]
   return <div className="col">
     <h4>Gadgets</h4>
-    {prepared.map((name, index) => <div className="row" key={index}>
-      <strong>{name}{levelOf(name) === undefined ? '' : ' (Level ' + levelOf(name) + ')'}</strong>
-      <label><input type="checkbox" aria-label={`Prepared gadget ${index + 1} used`} checked={!!used[index]}
-        onChange={event => {
-          const next = [...used]
-          next[index] = event.target.checked
-          save({ gadgetUsed: next })
-        }} /> Used</label>
-    </div>)}
+    {prepared.map((name, index) => {
+      const entry = entryOf(name)
+      return <div className="row" key={index}>
+        <EntryDescription name={name} entry={entry} entries={entries} character={c} deferDetails
+          buttonSuffix={entry ? ` (Level ${entry.level})` : undefined} className="spell-action-button" />
+        <label><input type="checkbox" aria-label={`Prepared gadget ${index + 1} used`} checked={!!used[index]}
+          onChange={event => {
+            const next = [...used]
+            next[index] = event.target.checked
+            save({ gadgetUsed: next })
+          }} /> Used</label>
+      </div>
+    })}
     <button type="button" disabled={!used.slice(0, prepared.length).some(Boolean)} onClick={() => save({ gadgetUsed: [] })}>Daily preparations</button>
   </div>
 }
@@ -2382,19 +2388,34 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
   )
 }
 
+export function EnergyMutagenActions({ c, entries, save, name }: SectionProps & { name: string }) {
+  const mutagen = activeEnergyMutagen(c, entries)
+  if (!mutagen || mutagen.name !== name || mutagen.grade < 2) return null
+  return <span>
+    <label>Minutes remaining <input type="number" min={0} max={60} value={mutagen.minutes}
+      aria-label="Energy Mutagen minutes remaining" disabled={mutagen.benefitsEnded}
+      onChange={event => save({ energyMutagenMinutes: Math.max(0, Math.min(60, Math.floor(Number(event.target.value)))) })} /></label>{' '}
+    <DamageRoll name="Unleash Energy" actions="Two Actions" showFormula toggleResult preserveDamage
+      disabled={mutagen.benefitsEnded || !mutagen.breathDice}
+      damage={{ label: 'Damage', dice: mutagen.breathDice, sides: 6, type: mutagen.type.toLowerCase() }}
+      onRoll={() => save({ energyMutagenBenefitsEnded: true })} />
+    <SourceNote source="Energy Mutagen" note={`Unleash Energy: 30-foot cone, DC ${mutagen.breathDC} basic Reflex save. Ends the mutagen's benefits, but its weaknesses last until its duration ends.`} />
+  </span>
+}
+
 export function BatchStepper({ c, entries, save, entry, prepared }: SectionProps & { entry: ContentEntry; prepared: ReturnType<typeof preparedByCategory> }) {
   if (!prepared) return null
   const base = gradedItemBase(entry)
   const batchKey = gadgetBaseName(base).trim().toLowerCase()
   const count = c.dailyCrafting?.[batchKey] ?? 0
-  const perBatch = c.className === 'Alchemist' || isGadget(entry) || isGrenade(entry) ? 1 : 2
-  const unit = perBatch === 1 ? 'items' : 'batches'
+  const ammunition = isMunitionsAmmunition(entry)
+  const unit = ammunition ? 'batches' : 'items'
   const change = (next: number) => save({ dailyCrafting: { ...c.dailyCrafting, [batchKey]: next },
-    equipment: setBombEquipmentQty(c, entries, entry, next * perBatch) })
+    equipment: ammunition ? munitionEquipment(c, entries, entry, next) : setBombEquipmentQty(c, entries, entry, next) })
   return <span className="formula-batches">
     <button type="button" aria-label={`Decrease ${base} ${unit}`} disabled={!count} onClick={() => change(count - 1)}>-</button>
-    <span aria-label={`Daily ${base} ${unit}`}>{count * perBatch}</span>
-    <button type="button" aria-label={`Increase ${base} ${unit}`} disabled={prepared.used >= prepared.limit} onClick={() => change(count + 1)}>+</button>
+    <span aria-label={`Daily ${base} ${unit}`}>{count * (ammunition ? 4 : 1)}</span>
+    <button type="button" aria-label={`Increase ${base} ${unit}`} disabled={prepared.used >= prepared.limit || base === 'Energy Mutagen'} onClick={() => change(count + 1)}>+</button>
   </span>
 }
 
@@ -2593,10 +2614,13 @@ function ShieldDurability({ c, entries, shield }: Pick<SectionProps, 'c' | 'entr
 function ShieldHitPoints({ c, entries, save, shield }: SectionProps & { shield: OwnedShield }) {
   const maximum = shieldStats(shield, c, entries).hp
   const current = Math.max(0, Math.min(maximum, maximum - shield.damage))
+  const temporary = shieldTemporaryHp(c, shield)
   return <div className="row" role="group" aria-label={`${shield.name} hit points`}>
-    <span>Hit Points {current} / {maximum}</span>
-    <button type="button" aria-label={`Decrease ${shield.name} HP`} disabled={current <= 0}
-      onClick={() => save(shieldChange(c, shield, { damage: maximum - current + 1 }))}>−</button>
+    <span>Hit Points {current}{temporary?.value ? `+${temporary.value}` : ''} / {maximum}</span>
+    {!!temporary?.value && <SourceNote source={temporary.source}
+      note={`${temporary.value} temporary HP absorbs damage before shield HP. It does not change maximum HP or Broken Threshold.`} />}
+    <button type="button" aria-label={`Decrease ${shield.name} HP`} disabled={current <= 0 && !temporary?.value}
+      onClick={() => save(shieldDamageChange(c, shield, 1))}>−</button>
     <button type="button" aria-label={`Increase ${shield.name} HP`} disabled={current >= maximum}
       onClick={() => save(shieldChange(c, shield, { damage: maximum - current - 1 }))}>+</button>
   </div>

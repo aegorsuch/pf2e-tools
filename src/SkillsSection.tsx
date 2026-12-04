@@ -6,7 +6,7 @@ import { resistances, activeBattleForm,
 import { alchemistFields, killerBeltBonus, wildwoodInkBonus, activeCamouflageBonus, tradecraftTattooBonus, voyagerPackBonus, historianEyeSlash, barbarianInstinct, giantWeaponClumsy, giantStatureSize, giantClumsySource, giantWeaponOptions, selectedGiantWeaponId, isGiantInstinct, withoutBattleForm, enlargedChassisSize, effectiveWeapon, weaponEntry, weaponHeld, datajackBonus } from './builder'
 import { ArmorList, DermalPlatingToggle, WeaponList } from './GearSection'
 import { SourceNote } from './Info'
-import { activeMutagens, mutantPhysique, mutagenItemBonus, mutagenPenalty } from './mutagens'
+import { activeMutagens, energyMutagenWeaknesses, mutantPhysique, mutagenItemBonus, mutagenPenalty } from './mutagens'
 import { EntryDescription } from './EntryDescription'
 import { ActiveSpellActions } from './SpellsSection'
 import { CONDITIONAL_BONUSES } from './conditionalBonuses'
@@ -1041,7 +1041,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     const form = activeBattleForm(c, entries)
     const temporaryHp = temporaryHpGrant(c, entries)
     const oaken = oakenResilience(c, entries)
-    const divineWeaknesses = divineIntercessionWeaknesses(c)
+    const divineWeaknesses = [...divineIntercessionWeaknesses(c), ...energyMutagenWeaknesses(c, entries)]
     const legendWeakness = warriorLegendWeakness(c, entries)
     const ac = armorClassBreakdown(c, entries)
     const acCircumstance = Math.max(0, ...ac.parts.filter(part => part.label.endsWith('(circumstance)')).map(part => part.value))

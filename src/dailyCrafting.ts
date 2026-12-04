@@ -1,7 +1,7 @@
 import { abilityMod, activeFeatsNamed, classSpellcasting, ranksAt } from './builder'
 import { contentAccessGranted, featRarity, spellAccessGranted } from './featAccess'
 import { activeFamiliarAbilities } from './familiarAbilities'
-import { formulaKey, gadgetBaseName, isAlchemicalFormula, knownFormulas } from './formulas'
+import { formulaKey, gadgetBaseName, isAlchemicalFormula, knownFormulas, preparationFormulas } from './formulas'
 import { gradedItemBase } from './gradedItems'
 import type { Character, ContentEntry } from './types'
 
@@ -16,6 +16,21 @@ export type DailyCraftingSource = {
 }
 
 export const isCraftedScroll = (source: string) => source === 'scroll-cache' || source === 'scroll-esoterica'
+export function dailyPreparationCount(c: Character, source: DailyCraftingSource) {
+  const items = c.dailyItemPreparations?.[source.id] ?? []
+  return source.ranks ? items.filter(Boolean).length : items.reduce((sum, item) => sum + (item?.remaining ?? 0), 0)
+}
+
+export function consumeCraftedItem(c: Character, source: string, index: number) {
+  const items = [...(c.dailyItemPreparations?.[source] ?? [])]
+  const item = items[index]
+  if (!item || item.remaining <= 0) throw new Error('Prepared item is no longer available')
+  const remaining = item.remaining - 1
+  items[index] = isCraftedScroll(source) ? { ...item, remaining }
+    : remaining > 0 ? { ...item, quantity: remaining, remaining } : null
+  return { ...c.dailyItemPreparations, [source]: items }
+}
+
 const hasTrait = (entry: ContentEntry, trait: string) => entry.traits.some(value => formulaKey(value) === trait)
 const featCount = (c: Character, name: string) => activeFeatsNamed(c, name).length
 
@@ -80,7 +95,7 @@ export function dailyCraftingOptions(c: Character, entries: ContentEntry[], sour
   const previous = cache.get(cacheKey)
   if (previous) return previous
   const baseKey = (name: string) => formulaKey(gradedItemBase({ name, traits: [] }))
-  const known = new Set(knownFormulas(c, entries).map(formula => baseKey(gadgetBaseName(formula.name))))
+  const known = new Set(preparationFormulas(knownFormulas(c, entries)).map(formula => baseKey(gadgetBaseName(formula.name))))
   const skills = source.kind === 'scroll-cache' ? ranksAt(c, entries) : {}
   const traditionSkills: Record<string, string> = { arcane: 'Arcana', divine: 'Religion', occult: 'Occultism', primal: 'Nature' }
   const dabbler = !!featCount(c, 'Talisman Dabbler Dedication')
@@ -95,6 +110,7 @@ export function dailyCraftingOptions(c: Character, entries: ContentEntry[], sour
         .some(tradition => (skills[traditionSkills[tradition.toLowerCase()]] ?? 0) >= 1)
     }
     if (!['item', 'weapon'].includes(entry.kind) || entry.level > source.maxLevel
+      || gadgetBaseName(entry.name) === 'Energy Mutagen'
       || !contentAccessGranted(c, entry) && !c.gearAccessOverrides?.includes(entry.id)) return false
     const talisman = hasTrait(entry, 'talisman')
     const catalyst = hasTrait(entry, 'catalyst') || /spell catalysts?/i.test(String(entry.data.item_subcategory ?? ''))

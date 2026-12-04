@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { upgradeRune } from './builder'
+import { ablativePlatingChange, temporaryHpGrant, upgradeRune } from './builder'
 import { isLowestGrade, withUpgradedGradedGear } from './gradedItems'
 import { SUPERIOR_DATAJACK } from './supplemental'
 import { mapAonHits } from './aon'
@@ -99,6 +99,27 @@ describe('staves, spellhearts and tattoos', () => {
     const c = { level: 1, systems: ['pf2e'], equipment: [{ name: lowest[0].name, qty: 1 }] } as unknown as Character
     for (const [level, grade] of [[1, 'Lesser'], [3, 'Moderate'], [11, 'Greater'], [17, 'Major']] as const) {
       expect(withUpgradedGradedGear({ ...c, level }, entries).equipment[0].name).toBe(`Bestial Mutagen (${grade})`)
+    }
+  })
+
+  it('scales prepared ablative gadgets to all five grades and grants 40 temporary HP at maximum', () => {
+    const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+    const entries = mapAonHits(hits.filter(hit => /^Ablative (?:Armor|Shield) Plating(?: \(.+\))?$/
+      .test(String(hit._source?.name))), 'pf2e')
+    const original: Character = {
+      id: 'plating', name: 'Plating', systems: ['pf2e'], level: 1,
+      abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+      feats: [], equipment: [{ name: 'Ablative Armor Plating', qty: 2 }, { name: 'Ablative Shield Plating', qty: 1 }],
+      activeFeatEffects: ['Ablative Armor Plating'], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+      shield: { id: 'steel', name: 'Steel Shield', equipped: true, hardness: 5, hp: 20, damage: 0, raised: false },
+    }
+    for (const [level, grade, value] of [[1, 'Lesser', 5], [3, 'Moderate', 10], [7, 'Greater', 20], [13, 'Major', 30], [20, 'True', 40]] as const) {
+      const c = withUpgradedGradedGear({ ...original, level }, entries)
+      expect(c.equipment).toEqual([{ name: `Ablative Armor Plating (${grade})`, qty: 2 },
+        { name: `Ablative Shield Plating (${grade})`, qty: 1 }])
+      expect(temporaryHpGrant(c, [])).toMatchObject({ value })
+      expect(ablativePlatingChange(c, 'Ablative Shield Plating', true).ablativeShieldPlating)
+        .toEqual({ shieldId: 'steel', remaining: value })
     }
   })
 })

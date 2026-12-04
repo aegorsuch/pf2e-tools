@@ -22,7 +22,7 @@ import { expansiveArrayChoices } from './mechanicTurret'
 import { DRONE_CUSTOMIZATIONS, droneCustomizations } from './drone'
 import { createFeatPrerequisiteChecker, featPrerequisiteSources, type PrerequisiteFacts } from './featPrerequisites'
 import { RUNESMITH_RUNES } from './runesmithRunes'
-import { MUTAGENS, activePlatings, activeMutagen, activeMutagens, mutantPhysique, mutagenAttackModifiers, mutagenArmorClass, mutagenDamage, mutagenItemBonus, mutagenPenalty, mutagenSpeed, mutagenTemporaryHp } from './mutagens'
+import { MUTAGENS, activePlatings, ownedPlatings, activeMutagen, activeMutagens, activeEnergyMutagen, mutantPhysique, mutagenAttackModifiers, mutagenArmorClass, mutagenDamage, mutagenItemBonus, mutagenPenalty, mutagenSpeed, mutagenTemporaryHp } from './mutagens'
 import { VENOM_SPUR, TENGU_BITE, TENGU_DOGFANG_BITE, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, ANIMAL_FEATURES, ARMOR_GAUNTLETS, ATTACHED_WEAPONS, CAIRN_FIST, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, DEVOURING_TENTACLE, CROWN_FANGS, FOREST_VINES, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, CLAN_PISTOL, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_GRADES, IRON_FIST, FIRST_WORLD_ARMAMENTS, FLESHWARP_LIVING_WEAPONS, AUTOMATON_CLAW, AUTOMATON_PINCER, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, ENERGY_BLAST, SKYFIRE_WING, ORC_TUSKS, ORC_KNUCKLE_DAGGER_DEXTERITY, OVERSIZED_THROW, PERSISTENT_SPELLS, SHIELD_BASH, SPARK_FIST, SUPPLEMENTAL_WEAPONS, UNTAMED_CLAWS, UNTAMED_JAWS } from './supplemental'
 import { warmaskSource, WARMASK_SOURCES } from './warmask'
 import { armorModifications, armorOverdriveActive, inventorArmorResistances } from './inventorArmor'
@@ -818,6 +818,39 @@ export function shieldAllowsUpgrades(shield: { name?: string }) {
 
 export function shieldAllowsAttachments(shield: { name?: string }) {
   return !/^(?:(?:Commercial|Tactical|Advanced|Superior|Elite|Ultimate|Paragon) )?Phase Shield$|^Solar Shield$/i.test(shield.name ?? '')
+}
+
+export const shieldAllowsPlating = (shield: OwnedShield) =>
+  shieldAllowsAttachments(shield) && !shieldAttachedWeapon(shield)
+
+export function ablativePlatingChange(c: Character, name: string, active: boolean): Partial<Character> {
+  const change = featEffectChange(c, name, active)
+  if (name !== 'Ablative Shield Plating') return change
+  if (!active) return { ...change, ablativeShieldPlating: undefined }
+  const shield = equippedShield(c)
+  const plating = ownedPlatings(c).find(item => item.name === name)
+  if (!shield || !shieldAllowsPlating(shield) || !plating) {
+    throw new Error('Ablative Shield Plating requires owned plating and an equipped shield without another attached item.')
+  }
+  return { ...change, ablativeShieldPlating: { shieldId: shield.id, remaining: plating.value } }
+}
+
+export function shieldTemporaryHp(c: Character, shield: OwnedShield) {
+  const plating = activePlatings(c).find(item => item.name === 'Ablative Shield Plating')
+  if (!plating || !shieldAllowsPlating(shield)) return undefined
+  const state = c.ablativeShieldPlating
+  if ((state?.shieldId ?? equippedShield(c)?.id) !== shield.id) return undefined
+  return { value: Math.max(0, Math.min(plating.value, state?.remaining ?? plating.value)), source: plating.label }
+}
+
+export function shieldDamageChange(c: Character, shield: OwnedShield, damage: number): Partial<Character> {
+  if (!Number.isSafeInteger(damage) || damage < 0) throw new Error('Shield damage must be a nonnegative integer.')
+  const temporary = shieldTemporaryHp(c, shield)?.value ?? 0
+  const absorbed = Math.min(damage, temporary)
+  return {
+    ...(damage > absorbed ? shieldChange(c, shield, { damage: shield.damage + damage - absorbed }) : {}),
+    ...(absorbed > 0 ? { ablativeShieldPlating: { shieldId: shield.id, remaining: temporary - absorbed } } : {}),
+  }
 }
 
 export function blessedShieldBenefit(c: Character, shield: ShieldStatsInput, entries: ContentEntry[] = []) {
@@ -7919,6 +7952,9 @@ export function resistances(c: Character, entries: ContentEntry[]) {
   ].filter((e): e is ContentEntry => !!e)
   const half = Math.max(1, Math.floor(c.level / 2))
   const out: { damage: string; value: number; source: string }[] = []
+  const energyMutagen = activeEnergyMutagen(c, entries)
+  if (energyMutagen && !energyMutagen.benefitsEnded)
+    out.push({ damage: energyMutagen.type.toLowerCase(), value: energyMutagen.resistance, source: energyMutagen.label })
   const dampener = neuralDampener(c)
   if (dampener) out.push({ damage: 'mental', value: dampener.bonus * 5, source: dampener.augmentation.name })
   if (c.level >= 5 && alchemistFields(c, entries).includes('Toxicologist'))
@@ -12237,6 +12273,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     ? upgrades.filter(upgrade => /^graviton(?:\s*\(|$)/i.test(upgrade.name)).sort((a, b) => b.level - a.level)[0] : undefined
   const gluonCrystal = isSolarianCrystalWeapon(w)
     ? upgrades.filter(upgrade => /^gluon(?:\s*\(|$)/i.test(upgrade.name)).sort((a, b) => b.level - a.level)[0] : undefined
+  const energyMutagen = !ranged && category !== 'Unarmed' ? activeEnergyMutagen(c, entries) : undefined
   return {
     entry,
     telluricDamage,
@@ -12247,6 +12284,8 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     rageDamage,
     areaAttacks,
     additionalDamage: [...supportDamage,
+      ...(energyMutagen && !energyMutagen.benefitsEnded
+        ? [{ source: energyMutagen.label, value: `${energyMutagen.damage} ${energyMutagen.type.toLowerCase()}`, note: '' }] : []),
       ...(c.systems.includes('pf2e') && traits.includes('tearing')
         ? [{ source: 'Tearing', value: `${w.striking >= 2 ? 2 : 1} persistent bleed`, note: '' }] : []),
       ...(w.id === 'pf2e:graft:bleeding-canines' && dice > 0

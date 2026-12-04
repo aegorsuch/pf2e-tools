@@ -30,6 +30,8 @@ it('opens Shield and Telluric Power descriptions separately from their status to
       <StatusesContent c={c} entries={[spell, feat]} save={save} /></details>))
     const summary = container.querySelector('summary')!
     const shield = summary.querySelector<HTMLButtonElement>('[aria-label="Raise Shield Cantrip: Shield"]')!
+    expect(shield.textContent).toBe('Raise Shield Cantrip (+1 AC)')
+    expect(shield.classList.contains('spell-action-button')).toBe(true)
     await act(async () => shield.click())
     expect(container.querySelector('dialog[open]')?.textContent).toContain('Shield spell description.')
     expect(container.querySelector('details')?.open).toBe(false)
@@ -43,6 +45,46 @@ it('opens Shield and Telluric Power descriptions separately from their status to
     const toggle = container.querySelector<HTMLInputElement>('[aria-label="Telluric Power status"]')!
     await act(async () => toggle.click())
     expect(save).toHaveBeenCalledWith({ activeFeatEffects: [] })
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    if (previous) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', previous)
+    else delete (HTMLDialogElement.prototype as { showModal?: () => void }).showModal
+    vi.unstubAllGlobals()
+  }
+})
+
+it.each(['Ablative Armor Plating', 'Ablative Shield Plating'])('opens %s rules from the status header without deactivating it', async name => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const previous = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal')
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+    configurable: true, value(this: HTMLDialogElement) { this.open = true },
+  })
+  const entry: ContentEntry = {
+    id: name, name: `${name} (True)`, kind: 'item', systems: ['pf2e'], source: 'official',
+    level: 19, traits: ['Gadget', 'Consumable'], description: 'Grants 40 temporary Hit Points.',
+    data: {}, effects: [], updatedAt: 0,
+  }
+  const c: Character = {
+    id: 'plating', name: 'Plating', systems: ['pf2e'], level: 20,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], activeFeatEffects: [name], equipment: [{ name: entry.name, qty: 1 }],
+    lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+  }
+  const save = vi.fn()
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<details><StatusesSummary c={c} entries={[entry]} save={save} /></details>))
+    const summary = container.querySelector('summary')!
+    expect(summary.querySelectorAll('button')).toHaveLength(1)
+    expect(summary.querySelector('button')?.classList.contains('spell-action-button')).toBe(true)
+    expect(summary.querySelector('.status-header-toggle')).toBeNull()
+    await act(async () => summary.querySelector<HTMLButtonElement>('button')!.click())
+    expect(container.querySelector('dialog[open]')?.textContent).toContain('Grants 40 temporary Hit Points.')
+    expect(save).not.toHaveBeenCalled()
+    expect(container.querySelector('details')?.open).toBe(false)
   } finally {
     await act(async () => root.unmount())
     container.remove()

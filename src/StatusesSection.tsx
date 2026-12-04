@@ -4,10 +4,10 @@ import { FavoredTerrainSelector, HardenFleshToggle, RageToggle } from './SkillsS
 import { StancesContent } from './StancesSection'
 import { ActiveSpellActions, automatedSpellStatusControls, ProtectCompanionOptions, SpiritOfTheBeastOptions, SpellEffectActions, ZealousConvictionToggle } from './SpellsSection'
 import { EntryDescription } from './EntryDescription'
-import { DermalPlatingToggle, SimplePoisons } from './GearSection'
+import { DermalPlatingToggle, EnergyMutagenActions, SimplePoisons } from './GearSection'
 import { hasDermalPlating } from './builder'
 import { isAncestralEmbrace, isBastionNamedArmor, isImmortalBastion, isIncendiaryArmor, isMountainArmor, mountainPoisonImmunities } from './namedArmor'
-import { activeMutagens, activePlatings, canUseTwoMutagens, mutagenChange, ownedMutagens, ownedPlatings } from './mutagens'
+import { ABLATIVE_PLATINGS, activeMutagens, activePlatings, canUseTwoMutagens, mutagenChange, ownedMutagens, ownedPlatings } from './mutagens'
 import { DamageRoll } from './SpellDamage'
 import { ANCESTRAL_AVATAR } from './battleForms'
 import { FULMINATING_SHOT_ELEMENTS, fulminatingShotBonus } from './fulminatingShot'
@@ -24,6 +24,7 @@ import type { OwnedArmor } from './types'
 import { weaponBoostChange, weaponBoostDamage } from './weaponBoost'
 import { inventiveOffensiveOptions, isRanged, ranksAt, weaponCategory } from './builder'
 import { namedWeaponAbilities } from './namedWeapons'
+import { ablativePlatingChange, ownedShields, shieldAllowsPlating, shieldTemporaryHp } from './builder'
 
 function warmingZephyrs(c: SectionProps['c'], entries: SectionProps['entries']) {
   return (c.weapons ?? []).flatMap(weapon => {
@@ -155,7 +156,7 @@ export function ShieldCantripDescription({ c, entries }: Pick<SectionProps, 'c' 
   const entry = entries.find(candidate => candidate.kind === 'spell' && candidate.name === 'Shield' && !candidate.deleted
     && candidate.systems.some(system => c.systems.includes(system)))
   return <EntryDescription name="Shield" entry={entry} character={c} entries={entries}
-    buttonLabel="Raise Shield Cantrip" deferDetails />
+    buttonLabel="Raise Shield Cantrip" buttonSuffix=" (+1 AC)" className="spell-action-button" deferDetails />
 }
 
 const CONDITION_RULES = {
@@ -286,7 +287,8 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
       && (c.ancestry === 'Vesk' && c.creatureAllyActive || activeCatAlly(c)
         || c.ancestry === 'Shirren' && c.shirrenCreatureAllyActive
         || c.ancestry === 'Lashunta' && c.lashuntaCreatureAlly) ? ['Summon Animal'] : []),
-    ...(c.activeFeatEffects ?? []).filter(name => name === 'Sacred Defense' ? false : name === 'Cloud Array'
+    ...(c.activeFeatEffects ?? []).filter(name => !ABLATIVE_PLATINGS.some(plating => plating === name))
+      .filter(name => name === 'Sacred Defense' ? false : name === 'Cloud Array'
       ? c.systems.includes('sf2e') && !!activeFeatsNamed(c, name).length
       : name === 'Telluric Power' ? c.systems.includes('pf2e') && !!activeFeatsNamed(c, name).length : true),
     ...(c.zealousConvictionRank !== undefined ? ['Zealous Conviction'] : []),
@@ -313,7 +315,7 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
           ? () => save({ companions: c.companions?.map(companion =>
             spiritAspectStatusName(c, companion) === name ? { ...companion, spiritAspect: undefined } : companion) })
         : activePlatings(c).some(plating => plating.label === name)
-          ? () => save(featEffectChange(c, activePlatings(c).find(plating => plating.label === name)!.name, false))
+          ? () => save(ablativePlatingChange(c, activePlatings(c).find(plating => plating.label === name)!.name, false))
         : activeMutagens(c, entries).some(mutagen => mutagen.label === name)
           ? () => save(mutagenChange(c, entries, activeMutagens(c, entries).find(mutagen => mutagen.label === name)!.name, false))
         : name === 'Inventive Offensive' ? () => save({ inventiveOffensive: undefined })
@@ -327,11 +329,12 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
     && ['spell', 'feat', 'classFeature'].includes(entry.kind))
   const headerContent = (name: string) => {
     const mutagen = activeMutagens(c, entries).find(item => item.label === name)
-    if (mutagen) {
+    const plating = activePlatings(c).find(item => item.label === name)
+    if (mutagen || plating) {
       const entry = entries.find(item => item.kind === 'item' && !item.deleted && item.name === name
         && item.systems.includes('pf2e'))
-      if (entry) return <span className="status-header-info" onClick={event => event.stopPropagation()}>
-        <EntryDescription name={name} entry={entry} entries={entries} character={c} hideButtonActions deferDetails />
+      return <span className="status-header-info" onClick={event => event.stopPropagation()}>
+        <EntryDescription name={name} entry={entry} entries={entries} character={c} hideButtonActions deferDetails className="spell-action-button" />
       </span>
     }
     const toggle = headerToggle(name)
@@ -350,7 +353,7 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
         character={c} hideButtonActions deferDetails />
     </span>
     if (name === 'Raise Shield Cantrip (+1 AC)') return <span onClick={event => event.stopPropagation()}>
-      <ShieldCantripDescription c={c} entries={entries} /> (+1 AC)
+      <ShieldCantripDescription c={c} entries={entries} />
     </span>
     return entry
       ? <span className="status-header-info" onClick={event => event.stopPropagation()}>
@@ -362,7 +365,8 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
   return <summary className="character-section-summary"><strong>Statuses</strong>
     <span>{sorted.length ? sorted.map((name, index) => <Fragment key={name}>{index > 0 && ', '}
       {name === 'Parry' || defense.shield && name === defense.shieldLabel ? <span onClick={event => event.stopPropagation()}>
-        <EntryDescription name={name} entry={name === 'Parry' ? parryTrait(c, entries) : RAISE_SHIELD} entries={entries} character={c} deferDetails />
+        <EntryDescription name={name} entry={name === 'Parry' ? parryTrait(c, entries) : RAISE_SHIELD} entries={entries} character={c} deferDetails
+          className="spell-action-button" buttonSuffix={name === 'Parry' ? undefined : ` (+${shieldAcBonus(c, entries)} AC)`} />
       </span> : headerContent(name)}</Fragment>) : 'None active'}</span>
   </summary>
 }
@@ -623,17 +627,26 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
         {' '}<ActiveSpellActions name={name} entry={entry}>
           <label><input type="checkbox" aria-label={`${name} active in options`} checked={active} disabled={disabled}
             onChange={event => save(mutagenChange(c, entries, name, event.target.checked))} /> Active</label>
+          <EnergyMutagenActions c={c} entries={entries} save={save} name={name} />
         </ActiveSpellActions>
       </> }
     }) : []),
     ...ownedPlatings(c).map(plating => {
       const active = !!c.activeFeatEffects?.includes(plating.name)
+      const onShield = plating.name === 'Ablative Shield Plating'
+      const target = active && c.ablativeShieldPlating
+        ? ownedShields(c).find(item => item.id === c.ablativeShieldPlating?.shieldId) : defense.shield
+      const unavailable = onShield && (!defense.shield || !shieldAllowsPlating(defense.shield))
+      const temporaryHp = active && onShield ? (target && shieldTemporaryHp(c, target)?.value) ?? 0 : plating.value
       const entry = entries.find(candidate => candidate.kind === 'item' && !candidate.deleted && candidate.name === plating.label
         && candidate.systems.includes('pf2e'))
       return { name: plating.name, element: <>
         <input type="checkbox" aria-label={`${plating.name} active (statuses)`} checked={active}
-          onChange={event => save(featEffectChange(c, plating.name, event.target.checked))} />{' '}
-        <EntryDescription name={plating.label} entry={entry} entries={entries} character={c} hideButtonActions />
+          disabled={!active && unavailable}
+          title={unavailable ? 'Equip a shield without another attached item to apply this plating.' : undefined}
+          onChange={event => save(ablativePlatingChange(c, plating.name, event.target.checked))} />{' '}
+        <EntryDescription name={plating.label} entry={entry} entries={entries} character={c} hideButtonActions className="spell-action-button" />
+        {' '}({temporaryHp} temporary HP{onShield && ` to ${target?.name ?? 'shield'}`})
       </> }
     }),
     ...(canDeviseAStratagem(c)
@@ -792,7 +805,8 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
     ...(defense.shield ? [{ name: 'Raise Shield', element: <span title={shieldAlwaysRaisedSource(c) ? `Always raised by ${shieldAlwaysRaisedSource(c)}` : undefined}>
       <input type="checkbox" aria-label={`${defense.shieldLabel} status`} checked={shieldRaised(c)} disabled={!!shieldAlwaysRaisedSource(c)}
         onChange={event => { if (!shieldAlwaysRaisedSource(c)) save(shieldRaisedChange(c, event.target.checked)) }} />
-      {' '}<EntryDescription name={defense.shieldLabel} entry={RAISE_SHIELD} entries={entries} character={c} /> (+{shieldAcBonus(c, entries)} AC)</span> }] : []),
+      {' '}<EntryDescription name={defense.shieldLabel} entry={RAISE_SHIELD} entries={entries} character={c}
+        buttonSuffix={` (+${shieldAcBonus(c, entries)} AC)`} className="spell-action-button" /></span> }] : []),
     ...(hasDermalPlating(c) ? [{ name: 'Raise Dermal Plating',
       element: <DermalPlatingToggle c={c} save={save} context="status" /> }] : []),
     ...(defense.boneShield ? [{ name: 'Raise Bone Shield', element: <label><input type="checkbox" aria-label="Raise Bone Shield status"
@@ -800,7 +814,7 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
       : defense.cantrip ? [{ name: 'Raise Shield Cantrip', element: <span><input type="checkbox" aria-label="Raise Shield Cantrip status"
         checked={isSpellActive(c, entries, 'Shield')}
         onChange={event => save(spellActiveChange(c, 'Shield', event.target.checked))} />{' '}
-        <ShieldCantripDescription c={c} entries={entries} /> (+1 AC)</span> }] : []),
+        <ShieldCantripDescription c={c} entries={entries} /></span> }] : []),
     ...(defense.parryWeapon && defense.parry > 0 && showParryControl(c, defense.shield) ? [{ name: 'Parry', element: <>
       <input type="checkbox" aria-label="Parry active" checked={!!c.parrying || defense.stanceParry}
         disabled={defense.stanceParry} onChange={event => save({ parrying: event.target.checked })} />{' '}

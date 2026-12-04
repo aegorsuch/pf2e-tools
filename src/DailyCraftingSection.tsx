@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { abilityMod, activeFeatsNamed, classSpellcasting, type SectionProps } from './builder'
 import { confirmRemoval } from './confirmRemoval'
-import { dailyCraftingOptions, dailyCraftingSources, remainingCraftedItems, type DailyCraftingSource } from './dailyCrafting'
+import { consumeCraftedItem, dailyCraftingOptions, dailyCraftingSources, dailyPreparationCount, remainingCraftedItems, type DailyCraftingSource } from './dailyCrafting'
 import { EntryDescription } from './EntryDescription'
 import { SearchableSelect } from './SearchableSelect'
 import { SpellActions } from './SpellDamage'
@@ -47,9 +47,67 @@ function CraftingPicker({ c, entries, save, source, index, current }: SectionPro
   </div>
 }
 
+export function PreparedItemCounter({ c, entries, save, source, item }: SectionProps & {
+  source: DailyCraftingSource; item: NonNullable<Preparation>
+}) {
+  const preparations = c.dailyItemPreparations?.[source.id] ?? []
+  const count = preparations.reduce((sum, current) => sum + (current?.entryId === item.entryId ? current.remaining : 0), 0)
+  const removable = preparations.findLastIndex(current => current?.entryId === item.entryId && current.remaining > 0)
+  const partial = preparations.findIndex((current, index) => index < source.count
+    && current?.entryId === item.entryId && current.remaining > 0 && current.remaining < source.quantity)
+  const firstEmpty = Array.from({ length: source.count }, (_, index) => index)
+    .find(index => !preparations[index]?.remaining)
+  const cauldron = source.id === 'cauldron'
+  const step = cauldron ? source.quantity : 1
+  const existing = preparations.findIndex(current => current?.entryId === item.entryId && current.remaining > 0)
+  const empty = preparations.findIndex(current => !current?.remaining)
+  const target = cauldron ? existing >= 0 ? existing : empty >= 0 ? empty : preparations.length
+    : partial >= 0 ? partial : firstEmpty
+  const allowed = target !== undefined && dailyPreparationCount(c, source) + (cauldron ? step : partial >= 0 ? 1 : source.quantity)
+    <= source.count * source.quantity && dailyCraftingOptions(c, entries, source).some(entry => entry.id === item.entryId)
+  return <span className="formula-batches">
+    <button type="button" aria-label={`Decrease ${source.name} ${item.name} items`} disabled={removable < 0}
+      onClick={() => confirmRemoval(`prepared item "${item.name}"`, () => {
+        let next = c.dailyItemPreparations ?? {}
+        for (let removed = 0; removed < Math.min(step, count); removed++) {
+          const index = next[source.id].findLastIndex(current => current?.entryId === item.entryId && current.remaining > 0)
+          next = consumeCraftedItem({ ...c, dailyItemPreparations: next }, source.id, index)
+        }
+        save({ dailyItemPreparations: next })
+      })}>-</button>
+    <span aria-label={`Daily ${source.name} ${item.name} items`}>{count}</span>
+    <button type="button" aria-label={`Increase ${source.name} ${item.name} items`} disabled={!allowed}
+      onClick={() => {
+        if (target === undefined || !allowed) return
+        const next = [...preparations]
+        const quantity = cauldron ? (preparations[target]?.remaining ?? 0) + step
+          : partial >= 0 ? preparations[partial]!.remaining + 1 : source.quantity
+        next[target] = { ...item, quantity, remaining: quantity }
+        save({ dailyItemPreparations: { ...c.dailyItemPreparations, [source.id]: next } })
+      }}>+</button>
+  </span>
+}
+
+function ItemPreparations({ c, entries, save, source }: SectionProps & { source: DailyCraftingSource }) {
+  const preparations = c.dailyItemPreparations?.[source.id] ?? []
+  const firstEmpty = Array.from({ length: source.count }, (_, index) => index)
+    .find(index => !preparations[index]?.remaining)
+  const groups = new Map(preparations.filter((item): item is NonNullable<Preparation> => !!item && item.remaining > 0)
+    .map(item => [item.entryId, item]))
+  const byId = useMemo(() => new Map(entries.map(entry => [entry.id, entry])), [entries])
+  return <>
+    {[...groups.values()].map(item => <div className="row" key={item.entryId}>
+      <EntryDescription name={item.name} entry={byId.get(item.entryId)} />
+      <PreparedItemCounter c={c} entries={entries} save={save} source={source} item={item} />
+    </div>)}
+    {firstEmpty !== undefined && <CraftingPicker c={c} entries={entries} save={save}
+      source={source} index={firstEmpty} current={null} />}
+  </>
+}
+
 export function DailyCraftingPreparations({ c, entries, save }: SectionProps) {
   const active = dailyCraftingSources(c, entries)
-  const sources = [...active]
+  const sources = active.filter(source => source.id !== 'cauldron')
   for (const [id, items] of Object.entries(c.dailyItemPreparations ?? {})) {
     if (!active.some(source => source.id === id) && items.some(Boolean))
       sources.push({ id, name: id.replaceAll('-', ' '), kind: 'potion', count: 0, quantity: 1, maxLevel: 0 })
@@ -60,11 +118,12 @@ export function DailyCraftingPreparations({ c, entries, save }: SectionProps) {
   </label>}
     {sources.map(source => {
       const preparations = c.dailyItemPreparations?.[source.id] ?? []
-      const prepared = preparations.filter(Boolean).length
+      const prepared = dailyPreparationCount(c, source)
       const firstEmpty = Array.from({ length: source.count }, (_, index) => index).find(index => !preparations[index])
       return <div className="col" key={source.id}>
-        <h4>{source.name} <small>{prepared}/{source.count} Prepared</small></h4>
-        {Array.from({ length: Math.max(source.count, preparations.length) }, (_, index) =>
+        <h4>{source.name} <small>{prepared}/{source.count * source.quantity} Prepared</small></h4>
+        {!source.ranks ? <ItemPreparations c={c} entries={entries} save={save} source={source} />
+          : Array.from({ length: Math.max(source.count, preparations.length) }, (_, index) =>
           !preparations[index] && !source.ranks && index !== firstEmpty ? null
             : <CraftingPicker key={index} c={c} entries={entries} save={save} source={source} index={index} current={preparations[index] ?? null} />)}
         {prepared > 0 && <button type="button" onClick={() => {
@@ -78,7 +137,7 @@ export function DailyCraftingPreparations({ c, entries, save }: SectionProps) {
 }
 
 const GROUPS: Record<DailyCraftingSource['kind'], string> = {
-  potion: 'Potions and Oils', talisman: 'Talismans', catalyst: 'Spell Catalysts',
+  potion: 'Potions', talisman: 'Talismans', catalyst: 'Spell Catalysts',
   healing: 'Herbal Items', medical: 'Medical Items', alchemy: 'Alchemical Items',
   'scroll-cache': 'Scrolls', 'scroll-esoterica': 'Scrolls',
 }
@@ -87,31 +146,45 @@ export function DailyCraftedInventory({ c, entries, save, scrolls = false }: Sec
   const items = remainingCraftedItems(c, scrolls)
   if (!items.length) return null
   const sources = dailyCraftingSources(c, entries)
+  const byId = new Map(entries.filter(entry => !entry.deleted).map(entry => [entry.id, entry]))
   const groups = new Map<string, typeof items>()
   for (const item of items) {
     const source = sources.find(source => source.id === item.source)
-    const group = source ? GROUPS[source.kind] : 'Crafted Items'
+    const group = source?.kind === 'potion' && byId.get(item.item.entryId)?.traits.some(trait => trait.toLowerCase() === 'oil')
+      ? 'Oils' : source ? GROUPS[source.kind] : 'Crafted Items'
     groups.set(group, [...(groups.get(group) ?? []), item])
   }
-  const byId = new Map(entries.filter(entry => !entry.deleted).map(entry => [entry.id, entry]))
   const ability = scrolls ? classSpellcasting(c, entries)?.ability ?? c.spellcasting?.ability : undefined
-  return <>{[...groups].map(([group, prepared]) => <div className="col" key={group}>
-    {!scrolls && <h4>{group}</h4>}
-    {prepared.map(({ source, index, item }) => {
+  return <>{[...groups].sort(([a], [b]) => a.localeCompare(b)).map(([group, prepared]) => {
+    const sourceIds = new Set(prepared.map(row => row.source))
+    const groupSources = sources.filter(source => sourceIds.has(source.id))
+    const limit = groupSources.reduce((sum, source) => sum + source.count * source.quantity, 0)
+    const used = groupSources.reduce((sum, source) => sum + dailyPreparationCount(c, source), 0)
+    const stacks = new Map<string, typeof prepared>()
+    for (const row of prepared) {
+      const key = `${row.source}:${row.item.entryId}:${row.item.rank ?? ''}`
+      const stack = stacks.get(key)
+      if (stack) stack.push(row)
+      else stacks.set(key, [row])
+    }
+    return <div className="col" key={group}>
+    {!scrolls && <h4>{group}{limit > 0 && <small> {used}/{limit} Prepared</small>}</h4>}
+    {[...stacks].map(([key, stack]) => {
+      const { source, index, item } = stack[0]
+      const craftingSource = sources.find(candidate => candidate.id === source)
       const entry = byId.get(item.entryId)
       const name = item.rank ? `${item.name} (rank ${item.rank})` : item.name
-      return <div className="gear-card" key={`${source}:${index}`}>
+      return <div className="gear-card" key={key}>
         <strong><EntryDescription name={name} entry={entry} /></strong>
-        <span>{item.remaining}</span>
+        {!scrolls && craftingSource ? <PreparedItemCounter c={c} entries={entries} save={save} source={craftingSource} item={item} />
+          : <span>{stack.reduce((sum, row) => sum + row.item.remaining, 0)}</span>}
         {item.rank && <SpellActions name={item.name} rank={item.rank} entry={entry}
           spellcastingModifier={ability ? abilityMod(c.abilities[ability]) : undefined} />}
         <button type="button" aria-label={`${scrolls ? 'Cast' : 'Use'} crafted ${name}`}
           onClick={() => confirmRemoval(`crafted item "${name}"`, () => {
-            const next = [...(c.dailyItemPreparations?.[source] ?? [])]
-            next[index] = { ...item, remaining: item.remaining - 1 }
-            save({ dailyItemPreparations: { ...c.dailyItemPreparations, [source]: next } })
+            save({ dailyItemPreparations: consumeCraftedItem(c, source, index) })
           })}>{scrolls ? 'Cast' : 'Use'}</button>
       </div>
     })}
-  </div>)}</>
+  </div>})}</>
 }

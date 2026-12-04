@@ -333,6 +333,8 @@ export interface Character {
   activeFeatEffects?: string[]
   activeMutagen?: string
   additionalActiveMutagen?: string
+  energyMutagenBenefitsEnded?: boolean
+  energyMutagenMinutes?: number
   mutateWeapon?: Record<string, 'reach' | 'attack'>
   boostedWeaponIds?: string[]
   fulminatingShotActive?: boolean
@@ -452,6 +454,7 @@ export interface Character {
   machinistVialsSpent?: number
   dailyCrafting?: Record<string, number>
   alchemyItemCounts?: boolean
+  munitionsItemCounts?: boolean
   ritualUses?: Record<string, boolean>
   brastlewarkFormulaMode?: 'standard' | 'other'
   brastlewarkFormulaChoices?: string[]
@@ -470,6 +473,7 @@ export interface Character {
   }
   warmask?: { worn?: boolean; attuned?: boolean; alternateSkill?: string }
   shield?: OwnedShield
+  ablativeShieldPlating?: { shieldId: string; remaining: number }
   hardwoodShield?: { equipped?: boolean; raised?: boolean; damage?: number; reinforcingRune?: OwnedShield['reinforcingRune']; attachedWeapon?: OwnedWeapon }
   inventorBuckler?: Character['hardwoodShield']
   lores: { name: string; rank: number }[]

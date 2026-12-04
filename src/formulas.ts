@@ -1,11 +1,18 @@
 import { abilityMod, alchemistFields, automaticFeatGrants, featTakenLevel, investigatorMethodologies, ranksAt } from './builder'
 import { featRarity } from './featAccess'
 import { setBombEquipmentQty } from './gradedItems'
+import { ENERGY_MUTAGEN_TYPES } from './energyMutagen'
 import type { Character, ContentEntry } from './types'
 
 export const STANDARD_SNARE_FORMULAS = ['Pit Illusion Snare', 'Shadow Cloak Snare']
 export const BLACK_POWDER_FORMULA = 'Black Powder (Dose or Round)'
 export const formulaKey = (name: string) => name.trim().toLowerCase()
+
+export function preparationFormulas<T extends { name: string }>(formulas: T[]): T[] {
+  return formulas.flatMap(formula => formula.name === 'Energy Mutagen'
+    ? [formula, ...ENERGY_MUTAGEN_TYPES.map(type => ({ ...formula, name: `Energy Mutagen (${type})` }))]
+    : [formula])
+}
 
 // A formula covers every grade of its item, so graded items collapse to one lowest-grade choice under the base name.
 export function collapseFormulaGrades<T extends { name: string; level: number }>(items: T[]): T[] {

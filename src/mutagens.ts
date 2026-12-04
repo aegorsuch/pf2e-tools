@@ -1,5 +1,6 @@
 import { featTakenLevel } from './featChoices'
 import { gradedItemBase } from './gradedItems'
+import { ENERGY_MUTAGEN_TYPES, energyMutagenType } from './energyMutagen'
 import type { Character, ContentEntry } from './types'
 
 const GRADES = ['Lesser', 'Moderate', 'Greater', 'Major'] as const
@@ -26,6 +27,7 @@ interface MutagenRules {
 const RECALL = ['Arcana', 'Crafting', 'Occultism', 'Society', LORE]
 
 export const MUTAGENS: Record<string, MutagenRules> = {
+  ...Object.fromEntries(ENERGY_MUTAGEN_TYPES.map(type => [`Energy Mutagen (${type})`, { penalty: 5 }])),
   'Bestial Mutagen': { itemSkills: ['Athletics'], itemAttack: 'unarmed', penalty: 2,
     penaltySaves: ['Reflex'], penaltySkills: ['Acrobatics', 'Stealth'],
     claws: ['1d4', '2d6', '3d8', '4d8'], jaws: ['1d6', '2d8', '3d10', '4d10'] },
@@ -78,9 +80,29 @@ export const activeMutagen = (c: Character, entries: ContentEntry[] = []) => act
 
 export function mutagenChange(c: Character, entries: ContentEntry[], name: string, active: boolean) {
   let names = activeMutagens(c, entries).map(mutagen => mutagen.name).filter(current => current !== name)
+  const energy = energyMutagenType(name)
+  if (active && energy) names = names.filter(current => !energyMutagenType(current))
   if (active && !canUseTwoMutagens(c, entries)) names = [name]
   else if (active && names.length < 2) names.push(name)
-  return { activeMutagen: names[0], additionalActiveMutagen: names[1] }
+  return { activeMutagen: names[0], additionalActiveMutagen: names[1],
+    ...(energy ? { energyMutagenBenefitsEnded: false, energyMutagenMinutes: 60 } : {}) }
+}
+
+export function activeEnergyMutagen(c: Character, entries: ContentEntry[] = []) {
+  const mutagen = activeMutagens(c, entries).find(item => energyMutagenType(item.name))
+  const type = mutagen && energyMutagenType(mutagen.name)
+  if (!mutagen || !type) return undefined
+  const minutes = Math.max(0, Math.min(60, Math.floor(c.energyMutagenMinutes ?? 60)))
+  return { ...mutagen, type, benefitsEnded: !!c.energyMutagenBenefitsEnded,
+    resistance: [5, 10, 15, 20][mutagen.grade], damage: ['1', '1d4', '1d6', '2d6'][mutagen.grade],
+    minutes, breathDice: mutagen.grade >= 2 ? Math.min(4, Math.floor(minutes / 10)) * (mutagen.grade === 3 ? 3 : 2) : 0,
+    breathDC: mutagen.grade === 3 ? 32 : 25 }
+}
+
+export function energyMutagenWeaknesses(c: Character, entries: ContentEntry[] = []) {
+  const mutagen = activeEnergyMutagen(c, entries)
+  return mutagen && !mutagen.perfect ? ENERGY_MUTAGEN_TYPES.filter(type => type !== mutagen.type)
+    .map(damage => ({ damage, value: 5, source: `${mutagen.label} (drawback)` })) : []
 }
 
 export const mutantPhysique = (c: Character) => c.feats.some(feat => feat.name === 'Mutant Physique' && featTakenLevel(feat) <= c.level)

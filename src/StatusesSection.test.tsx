@@ -10,6 +10,7 @@ import type { Character, ContentEntry } from './types'
 import { getSettings, updateSettings } from './settings'
 import { ANCESTRAL_AVATAR } from './battleForms'
 import { FavoredTerrainSelector, SkillsSection } from './SkillsSection'
+import { ablativePlatingChange, shieldDamageChange, shieldStats, shieldTemporaryHp } from './builder'
 
 function findToggle(node: ReactNode, label: string): ((event: { target: { checked: boolean } }) => void) | undefined {
   let result: ((event: { target: { checked: boolean } }) => void) | undefined
@@ -108,12 +109,12 @@ it('shows shield action details and toggles a klar in statuses', () => {
   const content = StatusesContent({ c, entries: [], save })
   const markup = renderToStaticMarkup(content)
   expect(markup).toContain('aria-label="Raise Klar status"')
-  expect(markup).toContain('aria-haspopup="dialog">Raise Klar</button>')
+  expect(markup).toContain('aria-haspopup="dialog">Raise Klar (+2 AC)</button>')
   expect(markup).toContain('until the start of your next turn')
   findToggle(content, 'Raise Klar status')!({ target: { checked: true } })
   expect(c.shield?.raised).toBe(true)
   expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={save} />))
-    .toContain('aria-haspopup="dialog">Raise Klar</button>')
+    .toContain('aria-haspopup="dialog">Raise Klar (+2 AC)</button>')
   findToggle(StatusesContent({ c, entries: [], save }), 'Raise Klar status')!({ target: { checked: false } })
   expect(c.shield?.raised).toBe(false)
 })
@@ -1139,7 +1140,7 @@ it('lists raised shield, Shield cantrip, Bone Shield and Parry in Statuses', () 
   expect(saved.activeSpells).toEqual(['Shield'])
   const active = { ...c, activeSpells: ['Shield'] }
   const summary = renderToStaticMarkup(StatusesSummary({ c: active, entries, save }))
-  expect(summary).toContain('>Raise Shield Cantrip</button> (+1 AC)')
+  expect(summary).toContain('>Raise Shield Cantrip (+1 AC)</button>')
   expect(summary).toContain('aria-label="Raise Shield Cantrip: Shield"')
   const bone = { ...c, activeSpells: ['Bone Shield'], boneShieldRaised: true }
   expect(findToggle(StatusesContent({ c: bone, entries, save }), 'Raise Bone Shield status')).toBeTypeOf('function')
@@ -1186,4 +1187,63 @@ it('grants temporary HP from an active ablative armor plating', () => {
   const c = { id: 'p', name: 'T', systems: ['pf2e'], level: 5, abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0, equipment: [{ name: 'Ablative Armor Plating (Greater)', qty: 1 }], activeFeatEffects: ['Ablative Armor Plating'] } as unknown as Character
   expect(temporaryHpGrant(c, [])?.value).toBe(20)
   expect(renderToStaticMarkup(StatusesContent({ c, entries: [], save: () => {} }))).toContain('Ablative Armor Plating active (statuses)')
+})
+
+const platingCharacter: Character = {
+  id: 'plating', name: 'Plating', systems: ['pf2e'], level: 20,
+  abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+  feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+  shield: { id: 'steel', name: 'Steel Shield', equipped: true, hardness: 5, hp: 20, damage: 0, raised: false },
+}
+
+it.each([['Lesser', 5], ['Moderate', 10], ['Greater', 20], ['Major', 30], ['True', 40]] as const)(
+  'applies %s plating to self or shield through statuses without combining their temporary HP',
+  (grade, value) => {
+    let c: Character = { ...platingCharacter, equipment: [
+      { name: `Ablative Armor Plating (${grade})`, qty: 1 }, { name: `Ablative Shield Plating (${grade})`, qty: 1 },
+    ] }
+    const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+    findToggle(StatusesContent({ c, entries: [], save }), 'Ablative Armor Plating active (statuses)')!({ target: { checked: true } })
+    expect(temporaryHpGrant(c, [])?.value).toBe(value)
+    findToggle(StatusesContent({ c, entries: [], save }), 'Ablative Shield Plating active (statuses)')!({ target: { checked: true } })
+    expect(c.ablativeShieldPlating).toEqual({ shieldId: 'steel', remaining: value })
+    expect(shieldTemporaryHp(c, c.shield!)?.value).toBe(value)
+    expect(temporaryHpGrant(c, [])?.value).toBe(value)
+    expect(shieldStats(c.shield!, c)).toMatchObject({ hp: 20, hardness: 5 })
+    expect(shieldTemporaryHp(c, { ...c.shield!, id: 'other' })).toBeUndefined()
+    save(ablativePlatingChange(c, 'Ablative Armor Plating', false))
+    expect(temporaryHpGrant(c, [])).toBeUndefined()
+    expect(shieldTemporaryHp(c, c.shield!)?.value).toBe(value)
+  },
+)
+
+it('absorbs shield damage with plating first and never restores temporary HP through shield repair', () => {
+  let c: Character = { ...platingCharacter, equipment: [{ name: 'Ablative Shield Plating (Moderate)', qty: 1 }] }
+  c = { ...c, ...ablativePlatingChange(c, 'Ablative Shield Plating', true) }
+  c = { ...c, ...shieldDamageChange(c, c.shield!, 3) }
+  expect(c.shield?.damage).toBe(0)
+  expect(shieldTemporaryHp(c, c.shield!)?.value).toBe(7)
+  c = { ...c, ...shieldDamageChange(c, c.shield!, 9) }
+  expect(c.shield?.damage).toBe(2)
+  expect(shieldTemporaryHp(c, c.shield!)?.value).toBe(0)
+  c = { ...c, shield: { ...c.shield!, damage: 0 } }
+  expect(shieldTemporaryHp(c, c.shield!)?.value).toBe(0)
+  c = { ...c, ...ablativePlatingChange(c, 'Ablative Shield Plating', false) }
+  expect(c.ablativeShieldPlating).toBeUndefined()
+  expect(shieldTemporaryHp(c, c.shield!)).toBeUndefined()
+})
+
+it('blocks shield plating without an equipped compatible shield or with an attached weapon', () => {
+  const c: Character = { ...platingCharacter, equipment: [{ name: 'Ablative Shield Plating (Lesser)', qty: 1 }] }
+  const variants: Character[] = [
+    { ...c, shield: undefined },
+    { ...c, shield: { ...c.shield!, equipped: false } },
+    { ...c, shield: { ...c.shield!, name: 'Phase Shield' } },
+    { ...c, shield: { ...c.shield!, attachedWeapon: { id: 'boss', name: 'Shield Boss', potency: 0, striking: 0, runes: [] } } },
+  ]
+  for (const invalid of variants) {
+    expect(() => ablativePlatingChange(invalid, 'Ablative Shield Plating', true)).toThrow('equipped shield')
+    expect(renderToStaticMarkup(StatusesContent({ c: invalid, entries: [], save: () => {} })))
+      .toContain('aria-label="Ablative Shield Plating active (statuses)" disabled=""')
+  }
 })

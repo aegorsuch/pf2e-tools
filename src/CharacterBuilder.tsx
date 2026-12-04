@@ -14,9 +14,10 @@ import { featTakenLevel } from './featChoices'
 import { ABILITY_LABEL, WARRIOR_LEGEND_DAMAGE_TYPES, ancestryHitPointBreakdown, canUseThunderAndFang, deitySanctification, boostSlots, classFeatures, deityFavoredWeapons, deityLabel, divineApexAbilities, hasPersonalUpgradeSlot, warriorLegendWeakness } from './builder'
 import { ClassFeatures } from './ClassFeatures'
 import { classArchetypeSlotViews, featSectionGrants, SearchableFeatSlots } from './FeatSlots'
-import { ArmorList, BatchStepper, BombCards, PersonalUpgradeSlot, AugmentationCapacity, Augmentations, augmentationCount, BulkLimits, DermalPlatingToggle, GrenadeMods, GrenadeSpecialist, HandwrapsGear, SimplePoisons, WarmaskGear } from './GearSection'
+import { ArmorList, BatchStepper, BombCards, EnergyMutagenActions, PersonalUpgradeSlot, AugmentationCapacity, Augmentations, augmentationCount, BulkLimits, DermalPlatingToggle, GrenadeMods, GrenadeSpecialist, HandwrapsGear, SimplePoisons, WarmaskGear } from './GearSection'
 import { adoptedAncestryText } from './featChoices'
 import { gradedItemBase, withUpgradedGradedGear, withoutStrayBatchEquipment } from './gradedItems'
+import { gadgetBaseName, isMunitionsAmmunition } from './formulas'
 import { ActionIcon } from './ActionIcon'
 import { DamageRoll } from './SpellDamage'
 import { LanguagesSection } from './LanguagesSection'
@@ -365,6 +366,8 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
   const searchId = useId()
   const addButton = useRef<HTMLButtonElement>(null)
   const itemButtons = ['Toolkits', 'Tattoos', 'Bombs', 'Mutagens'].includes(group)
+  const munitionsPrepared = group === 'Other equipment' && activeFeatsNamed(c, 'Munitions Crafter').length
+    ? preparedByCategory(c, entries, 'Bombs') : undefined
   const snareCrafting = group === 'Toolkits' && c.systems.includes('pf2e')
     && (activeFeatsNamed(c, 'Snare Crafting').length > 0
       || automaticFeatGrants(c, entries).some(feat => feat.name === 'Snare Crafting'))
@@ -452,18 +455,23 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
         || (index === backpackIndex || !!autoSkillItem || !!autoEye) && item.qty <= 1
       return <li key={`${item.name}-${index}`}>
       <EntryDescription name={snareKitName !== item.name ? snareKitName : autoEye?.name ?? autoSkillItem?.name ?? (belt ? "Killer's Belt" : item.name)} entry={withBreachingGrenades(c, displayEntry)}
+        entries={entries} character={entry && isGadget(entry) ? c : undefined} deferDetails={!!entry && isGadget(entry)}
         buttonSuffix={group === 'Tattoos' ? undefined : autoSkillItem ? hasInvestedTrait(c, autoSkillItem.entry) ? ' (Invested)' : undefined
           : entry && isGadget(entry) ? ` (Level ${entry.level})`
-          : investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined} className={itemButtons ? undefined : 'equipment-name'} />{freeNote(
+          : investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined} className={entry && isGadget(entry) ? 'spell-action-button' : itemButtons ? undefined : 'equipment-name'} />{freeNote(
             autoEye && tattoos?.grantedEye ? 'eye-slash' : item.name === 'Storied Skin' && tattoos?.grantedSkin ? 'storied-skin'
               : autoSkillItem && tattoos?.free.has(`skill:${autoSkillItem.name}`) ? `skill:${autoSkillItem.name}` : `equipment:${index}`, display.name)}
       <ActionIcon entry={displayEntry} />      {(group === 'Mutagens' || group === 'Bombs' || entry && isGadget(entry)) ? null : item.qty > 1 && <span> x{item.qty}</span>}{entry && isGadget(entry) && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={prepared} />}<GadgetRoll entry={entry} />{group === 'Mutagens' && entry && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={prepared} />}{' '}
+      {entry && munitionsPrepared && isMunitionsAmmunition(entry)
+        && item.qty === (c.dailyCrafting?.[gadgetBaseName(entry.name).trim().toLowerCase()] ?? 0) * 4
+        && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={munitionsPrepared} />}
       <KillersBeltRoll name={item.name} entry={entry} level={c.level} />
       {entry && isSupportedMutagen(entry) && <label><input type="checkbox" aria-label={`Active ${gradedItemBase(entry)}`}
         checked={activeMutagens(c, entries).some(mutagen => mutagen.name === gradedItemBase(entry))}
         disabled={canUseTwoMutagens(c, entries) && activeMutagens(c, entries).length >= 2
           && !activeMutagens(c, entries).some(mutagen => mutagen.name === gradedItemBase(entry))}
         onChange={event => save(mutagenChange(c, entries, gradedItemBase(entry), event.target.checked))} /> Active</label>}
+      {entry && <EnergyMutagenActions c={c} entries={entries} save={save} name={gradedItemBase(entry)} />}
       {!locked && <button onClick={() => confirmRemoval(`gear "${item.name}"`, () => {
         const nextMods = { ...c.mechanicGrenadeMods }
         delete nextMods[`equipment:${item.name}`]
@@ -1215,13 +1223,14 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
             {shield && <span title={shieldAlwaysRaisedSource(c) ? `Always raised by ${shieldAlwaysRaisedSource(c)}` : undefined}>
               <input type="checkbox" aria-label={`${raiseShieldLabel} (summary)`} checked={shieldRaised(c)} disabled={!!shieldAlwaysRaisedSource(c)}
                 onChange={(event) => { if (!shieldAlwaysRaisedSource(c)) save(shieldRaisedChange(c, event.target.checked)) }} />{' '}
-              <EntryDescription name={raiseShieldLabel} entry={RAISE_SHIELD} character={c} entries={entries} deferDetails /> (+{shieldAcBonus(c, entries)} AC)</span>}
+              <EntryDescription name={raiseShieldLabel} entry={RAISE_SHIELD} character={c} entries={entries} deferDetails
+                buttonSuffix={` (+${shieldAcBonus(c, entries)} AC)`} className="spell-action-button" /></span>}
             {boneShield ? <label><input type="checkbox" aria-label="Raise Bone Shield (summary)"
               checked={!!c.boneShieldRaised} onChange={event => save({ boneShieldRaised: event.target.checked })} /> Raise Bone Shield (+2 AC)</label>
             : shieldCantrip && <span><input type="checkbox" aria-label="Raise Shield Cantrip (summary)"
               checked={isSpellActive(c, entries, 'Shield')}
               onChange={event => save(spellActiveChange(c, 'Shield', event.target.checked))} />{' '}
-              <ShieldCantripDescription c={c} entries={entries} /> (+1 AC)</span>}
+              <ShieldCantripDescription c={c} entries={entries} /></span>}
             {parry > 0 && showParryControl(c, shield) && <span><input type="checkbox" aria-label="Parry active (summary)" checked={!!c.parrying || stanceParry}
               disabled={stanceParry} onChange={(event) => { if (!stanceParry) save({ parrying: event.target.checked }) }} />{' '}
               <EntryDescription name="Parry" entry={parryTrait(c, entries, parry)} character={c} entries={entries} deferDetails /> (+{parry} AC)</span>}

@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { mapAonHit } from './aon'
 import { archetypeAlchemyLimit, craftedItemCount, dailyCraftingOptions, dailyCraftingSources } from './dailyCrafting'
 import { formulaGrants, knownFormulas } from './formulas'
+import { energyMutagenVariants } from './energyMutagen'
 import type { Character, ContentEntry } from './types'
 import pfSnapshot from '../public/data/aon-pf2e.json?raw'
 
@@ -63,6 +64,16 @@ it('offers all known alchemical consumables for Advanced Alchemy but not Quick A
   expect(knownFormulas(c, [bomb])).toContainEqual({ name: bomb.name, source: 'Alchemist Dedication' })
   expect(dailyCraftingOptions(c, [bomb, tool], source(c, 'archetype-alchemy'))).toEqual([bomb])
   expect(dailyCraftingSources({ ...c, feats: [feat('Alchemist Dedication')] }, [])).toEqual([])
+})
+
+it('offers attuned Energy Mutagens from one formula, never an unattuned preparation', () => {
+  const lesser = item('Energy Mutagen (Lesser)', 1, ['Alchemical', 'Consumable', 'Mutagen'])
+  const moderate = item('Energy Mutagen (Moderate)', 3, lesser.traits)
+  const c = { ...character, formulas: ['Energy Mutagen'], feats: [feat('Advanced Alchemy')] }
+  const catalog = [lesser, moderate, ...energyMutagenVariants(lesser), ...energyMutagenVariants(moderate)]
+  const options = dailyCraftingOptions(c, catalog, source(c, 'archetype-alchemy'))
+  expect(options).toHaveLength(8)
+  expect(options.every(entry => entry.data.energy_mutagen_type)).toBe(true)
 })
 
 it('scales talismans independently and honors common automatic formulas and manual rarities', () => {
