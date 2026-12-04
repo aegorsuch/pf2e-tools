@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Children, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { expect, it, vi } from 'vitest'
-import { FormulaSearch, FormulasContent, FormulasSection, FormulasSummary } from './FormulasSection'
+import { FormulaSearch, FormulasContent, FormulasSection, FormulasSummary, preparedByCategory } from './FormulasSection'
 import { EntryDescription } from './EntryDescription'
 import * as builder from './builder'
 import { GrenadeSpecialist } from './GearSection'
@@ -472,4 +472,12 @@ it('adds a second research field for Versatile Researcher', () => {
     feats: [{ name: 'Versatile Researcher', type: 'Class Feat', level: 12, slot: 'class:12:0', choice: 'Mutagenist' }] }
   const entries = ['Bomber', 'Mutagenist'].map(name => ({ id: `s:${name}`, name, kind: 'subclass', source: 'official', systems: ['pf2e'], data: { class: 'Alchemist' } }) as unknown as ContentEntry)
   expect(formulaGrants(character, entries).alchemistFields).toEqual(['Bomber', 'Mutagenist'])
+})
+
+it('shows prepared bomb counts for Munitions Crafter and Alchemical Sciences', () => {
+  const munitions: Character = { ...c, className: 'Gunslinger', level: 4,
+    feats: [{ name: 'Munitions Crafter', type: 'Class Feat', level: 2, slot: 'class:2:0' }] }
+  expect(preparedByCategory(munitions, entries, 'Bombs')).toEqual({ used: 0, limit: 6 })
+  const investigator: Character = { ...c, className: 'Investigator', subclass: 'Alchemical Sciences', abilities: { ...c.abilities, int: 16 } }
+  expect(preparedByCategory(investigator, entries, 'Bombs')).toEqual({ used: 0, limit: 3 })
 })
