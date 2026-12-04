@@ -866,6 +866,31 @@ it('labels Solar Shield and hides inactive Parry without trapping an existing ac
   expect(render(ordinary)).toContain('aria-label="Parry active"')
 })
 
+it('reuses Parry candidates while preserving source order, systems, bonuses and catalog changes', () => {
+  const c: Character = { id: 'parry-index', name: 'Test', systems: ['pf2e'], level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const parry: ContentEntry = { id: 'parry-first', name: 'Parry', systems: ['pf2e'], kind: 'trait',
+    source: 'official', level: 0, traits: [], description: 'Gain a +1 circumstance bonus to AC.',
+    data: {}, effects: [], updatedAt: 0 }
+  let reads = 0
+  const unrelated: ContentEntry = { ...parry, name: 'Unrelated',
+    get kind(): ContentEntry['kind'] { reads++; return 'trait' } }
+  const starfinder: ContentEntry = { ...parry, id: 'sf-parry', systems: ['sf2e'] }
+  const entries: ContentEntry[] = [unrelated, { ...parry, kind: 'spell' }, { ...parry, deleted: true },
+    { ...parry, name: 'parry' }, starfinder, parry, { ...parry, id: 'parry-later' }]
+  expect(parryTrait(c, entries, 1)).toBe(parry)
+  expect(parryTrait({ ...c, systems: ['sf2e'] }, entries, 1)).toBe(starfinder)
+  expect(parryTrait({ ...c, systems: ['pf2e', 'sf2e'] }, entries, 1)).toBe(starfinder)
+  expect(parryTrait(c, entries, 2).description).toContain('+2 circumstance bonus to AC')
+  expect(parryTrait(c, entries, 1)).toBe(parry)
+  expect(parry.description).toContain('+1 circumstance bonus to AC')
+  expect(reads).toBe(1)
+  const replacement = { ...parry, id: 'updated-parry', description: 'Updated: +1 circumstance bonus to AC.' }
+  expect(parryTrait(c, [replacement, ...entries], 1)).toBe(replacement)
+  expect(parryTrait({ ...c, systems: [] }, entries, 2).description).toContain('+2 circumstance bonus to AC')
+})
+
 it('shows Tactical Protection Grid parry as +2 in its rules description', () => {
   const weapon: ContentEntry = { id: 'tech-weapon', name: 'Tech Weapon', systems: ['sf2e'], kind: 'weapon',
     source: 'official', level: 1, traits: ['Tech'], description: '',

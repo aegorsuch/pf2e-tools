@@ -203,9 +203,14 @@ export const RAISE_SHIELD: ContentEntry = {
   description: 'While wielding a shield, spend one action to raise it. Gain its circumstance bonus to AC until the start of your next turn; the shield is raised during that time.',
 }
 
+const parryTraitIndexes = new WeakMap<ContentEntry[], ContentEntry[]>()
 export function parryTrait(c: SectionProps['c'], entries: SectionProps['entries'], bonus = parryValue(c, entries)) {
-  const entry = entries.find(entry => entry.kind === 'trait' && !entry.deleted && entry.name === 'Parry'
-    && entry.systems.some(system => c.systems.includes(system))) ?? PARRY
+  let candidates = parryTraitIndexes.get(entries)
+  if (!candidates) {
+    candidates = entries.filter(entry => entry.kind === 'trait' && !entry.deleted && entry.name === 'Parry')
+    parryTraitIndexes.set(entries, candidates)
+  }
+  const entry = candidates.find(entry => entry.systems.some(system => c.systems.includes(system))) ?? PARRY
   if (bonus <= 1) return entry
   const description = entry.description.replace(/\+\d+(?=\s+circumstance bonus to (?:your )?AC\b)/i, `+${bonus}`)
   return description === entry.description ? entry : { ...entry, description }
