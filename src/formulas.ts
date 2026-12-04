@@ -20,7 +20,7 @@ export function collapseFormulaGrades<T extends { name: string; level: number }>
 
 export function gadgetBaseName(name: string) {
   return name.replace(/^(?:lesser|moderate|greater|major|true)\s+/i, '')
-    .replace(/\s+\((?:lesser|moderate|greater|major|true)\)$/i, '').trim()
+    .replace(/\s+\((?:lesser|moderate|greater|major|true|(?:low|standard|high)-grade)\)$/i, '').trim()
 }
 
 export function isGadget(entry: ContentEntry) {
