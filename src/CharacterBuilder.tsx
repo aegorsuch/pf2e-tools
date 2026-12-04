@@ -38,7 +38,7 @@ import { clearItemGlitching, setEnduringMod } from './mechanicEnduring'
 import { TechnomancerFeatures } from './TechnomancerFeatures'
 import { GREATER_CROSS_PLATFORM_APPLICATION_FEAT, TECHNOMANCER_LANGUAGE_RULES, TECHNOMANCER_PROGRAMMING_LANGUAGES, VERSATILE_FIRMWARE_FEAT } from './technomancer'
 import { CharacterPictures } from './CharacterPictures'
-import { gadgetLimits, grenadeLimits, isGrenade, withBreachingGrenades } from './formulas'
+import { preparedGadgets, grenadeLimits, isGrenade, withBreachingGrenades } from './formulas'
 import { subclassBaseDescription, subclassFeatureRows } from './subclassFeatures'
 import { carriedBulk } from './carriedBulk'
 import { withSpellVariants } from './spellVariants'
@@ -813,7 +813,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
     + Number(c.systems.includes('pf2e') && activeFeatsNamed(c, 'Orc Warmask').length > 0)
     + Number(hasMagicWarriorMask(c) && !equipmentGroups['Other equipment'].some(row => row.item.name === SHADOWED_SCALE_MASK && row.item.qty > 0))
     + (hasPersonalUpgradeSlot(c) ? (c.personalUpgrades?.length ?? 0) : 0)
-    + (c.gadgetPreparations ?? []).slice(0, gadgetLimits(c, entries)?.prepared ?? 0).filter(Boolean).length
+    + preparedGadgets(c, entries).length
   const handsUsed = equippedHands(c, entries)
   const handLimit = totalHandCapacity(c)
   const bulk = carriedBulk(c, entries)

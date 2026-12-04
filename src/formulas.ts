@@ -121,6 +121,16 @@ export function gadgetLimits(c: Character, entries: ContentEntry[]) {
   return { formulas: 3 * (rank - 1), prepared: rank + 2 * extras }
 }
 
+export function preparedGadgets(c: Character, entries: ContentEntry[]) {
+  const limits = gadgetLimits(c, entries)
+  if (!limits) return []
+  const gadgetKeys = new Set(entries.filter(isGadget).map(entry => formulaKey(gadgetBaseName(entry.name))))
+  const batches = c.dailyCrafting ?? {}
+  return knownFormulas(c, entries).filter(formula => gadgetKeys.has(formulaKey(gadgetBaseName(formula.name))))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .flatMap(formula => Array<string>(batches[formulaKey(formula.name)] ?? 0).fill(formula.name)).slice(0, limits.prepared)
+}
+
 export function grenadeLimits(c: Character, entries: ContentEntry[]) {
   if (!c.feats.some(feat => feat.name === 'Grenade Specialist' && featTakenLevel(feat) <= c.level)) return undefined
   const rank = ranksAt(c, entries).Crafting ?? 0

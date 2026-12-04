@@ -2773,11 +2773,11 @@ it('shows Untamed Shift jaws as Jaws in the weapon list', () => {
 })
 
 it('lists only known and craftable gadgets for daily preparations', () => {
-  const c: Character = { ...base, level: 4, feats: [feat('Gadget Specialist', 4)], gadgetFormulaChoices: ['Little Gadget'] }
+  const c: Character = { ...base, level: 4, feats: [feat('Gadget Specialist', 4)], gadgetFormulaChoices: ['Little Gadget'], dailyCrafting: { 'little gadget': 2, 'unknown gadget': 1 } }
   const entries = [content('item', 'Little Gadget', {}, 3, ['Gadget']), content('item', 'Future Gadget', {}, 5, ['Gadget']),
     content('item', 'Unknown Gadget', {}, 1, ['Gadget'])]
   const html = renderToStaticMarkup(<Gadgets c={c} entries={entries} save={() => {}} />)
-  expect(html.match(/aria-label="Prepared gadget \d+"/g)).toHaveLength(4)
+  expect(html.match(/aria-label="Prepared gadget \d+ used"/g)).toHaveLength(2)
   expect(html).toContain('Little Gadget (Level 3)')
   expect(html).not.toContain('Unknown Gadget')
   expect(html).not.toContain('Future Gadget')
@@ -2793,7 +2793,7 @@ it('scales prepared gadget grades by character level while showing base names on
     content('item', `Major ${name}`, {}, 17, ['Gadget']),
   ]
   const c: Character = { ...base, level: 14, feats: [feat('Gadget Specialist', 4)],
-    gadgetFormulaChoices: [`Lesser ${name}`] }
+    gadgetFormulaChoices: [`Lesser ${name}`], dailyCrafting: { [name.toLowerCase()]: 1 } }
   const level14 = renderToStaticMarkup(<Gadgets c={c} entries={entries} save={() => {}} />)
   expect(level14).toContain(`${name} (Level 7)`)
   expect(level14).not.toContain('Lesser')

@@ -21,7 +21,7 @@ import { modularDamageModes } from './weaponModes'
 import { gearAccess } from './gearAccess'
 import { ActionIcon } from './ActionIcon'
 import { AttackRollButton } from './AttackRollButton'
-import { formulaKey, gadgetBaseName, gadgetLimits, grenadeLimits, isGadget, isGrenade, withBreachingGrenades, knownFormulas } from './formulas'
+import { formulaKey, gadgetBaseName, gadgetLimits, isGadget, preparedGadgets, grenadeLimits, isGrenade, withBreachingGrenades, knownFormulas } from './formulas'
 import { SearchableSelect } from './SearchableSelect'
 import { PickerSort, sortPickerOptions, type PickerSortOrder } from './PickerSort'
 import { GearSystemFilter } from './GearSystemFilter'
@@ -1192,51 +1192,23 @@ export function SimplePoisons({ c, save }: SectionProps) {
 export function Gadgets({ c, entries, save }: SectionProps) {
   const limits = gadgetLimits(c, entries)
   if (!limits) return null
-  const known = new Set(knownFormulas(c, entries).map(formula => formulaKey(gadgetBaseName(formula.name))))
-  const gadgetNames = [...new Set(entries.filter(entry => isGadget(entry)
-    && entry.systems.some(system => c.systems.includes(system))
-    && entry.level <= c.level && known.has(formulaKey(gadgetBaseName(entry.name))))
-    .map(entry => gadgetBaseName(entry.name)))]
-  const candidates = gadgetNames.flatMap(name => {
-    const variants = entries.filter(entry => isGadget(entry) && entry.level <= c.level
-      && entry.systems.some(system => c.systems.includes(system))
-      && formulaKey(gadgetBaseName(entry.name)) === formulaKey(name))
-      .sort((a, b) => b.level - a.level || Number(formulaKey(a.name) !== formulaKey(name))
-        - Number(formulaKey(b.name) !== formulaKey(name)) || a.name.localeCompare(b.name))
-    return variants[0] ? [{ ...variants[0], name }] : []
-  }).sort((a, b) => a.name.localeCompare(b.name))
-  const preparations = c.gadgetPreparations ?? []
+  const prepared = preparedGadgets(c, entries)
   const used = c.gadgetUsed ?? []
+  if (!prepared.length) return null
+  const levelOf = (name: string) => entries.filter(entry => isGadget(entry) && entry.level <= c.level && entry.systems.some(system => c.systems.includes(system))
+    && formulaKey(gadgetBaseName(entry.name)) === formulaKey(name)).reduce<number | undefined>((best, entry) => best === undefined || entry.level > best ? entry.level : best, undefined)
   return <div className="col">
     <h4>Gadgets</h4>
-    {Array.from({ length: limits.prepared }, (_, index) => {
-      const current = gadgetBaseName(preparations[index] ?? '')
-      return <div className="row" key={index}>
-        <SearchableSelect label={`Gadget ${index + 1}`} aria-label={`Prepared gadget ${index + 1}`} value={current}
-          optionLevel={value => candidates.find(entry => entry.name === value)?.level} onChange={event => {
-          const value = event.target.value
-          if (value && !candidates.some(entry => entry.name === value)) return
-          const update = () => {
-            const next = [...preparations]
-            next[index] = value
-            save({ gadgetPreparations: next })
-          }
-          if (current && current !== value) confirmRemoval(`prepared gadget "${current}"`, update)
-          else update()
-        }}>
-          <option value="">Choose gadget</option>
-          {current && !candidates.some(entry => entry.name === current) && <option disabled>{current} (unavailable)</option>}
-          {candidates.map(entry => <option key={entry.id} value={entry.name}>{entry.name} (Level {entry.level})</option>)}
-        </SearchableSelect>
-        <label><input type="checkbox" aria-label={`Prepared gadget ${index + 1} used`} checked={!!used[index]} disabled={!current}
-          onChange={event => {
-            const next = [...used]
-            next[index] = event.target.checked
-            save({ gadgetUsed: next })
-          }} /> Used</label>
-      </div>
-    })}
-    <button type="button" disabled={!used.slice(0, limits.prepared).some(Boolean)} onClick={() => save({ gadgetUsed: [] })}>Daily preparations</button>
+    {prepared.map((name, index) => <div className="row" key={index}>
+      <strong>{name}{levelOf(name) === undefined ? '' : ' (Level ' + levelOf(name) + ')'}</strong>
+      <label><input type="checkbox" aria-label={`Prepared gadget ${index + 1} used`} checked={!!used[index]}
+        onChange={event => {
+          const next = [...used]
+          next[index] = event.target.checked
+          save({ gadgetUsed: next })
+        }} /> Used</label>
+    </div>)}
+    <button type="button" disabled={!used.slice(0, prepared.length).some(Boolean)} onClick={() => save({ gadgetUsed: [] })}>Daily preparations</button>
   </div>
 }
 

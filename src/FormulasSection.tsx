@@ -6,7 +6,7 @@ import { EntryDescription } from './EntryDescription'
 import { SearchableSelect } from './SearchableSelect'
 import { contentAccessGranted, featRarity } from './featAccess'
 import { setBombEquipmentQty } from './gradedItems'
-import { collapseFormulaGrades, formulaGrants, formulaKey as key, gadgetBaseName, isAlchemicalFormula, isAlchemistFieldFormula, isCauldronConsumable, isGadget, isGrenade, isInvestigatorAlchemyFormula, knownFormulas, munitionsFormulaOptions, munitionEquipment, munitionsMachinist, preciousMunitions, STANDARD_SNARE_FORMULAS, updateFormulaChoice } from './formulas'
+import { collapseFormulaGrades, formulaGrants, formulaKey as key, gadgetBaseName, gadgetLimits, isAlchemicalFormula, isAlchemistFieldFormula, isCauldronConsumable, isGadget, isGrenade, isInvestigatorAlchemyFormula, knownFormulas, munitionsFormulaOptions, munitionEquipment, munitionsMachinist, preciousMunitions, STANDARD_SNARE_FORMULAS, updateFormulaChoice } from './formulas'
 import type { Character, ContentEntry } from './types'
 
 function availableFormulas(c: Character, list: ContentEntry[]) {
@@ -51,6 +51,7 @@ function poolLimits(c: Character, entries: ContentEntry[], grenades?: number) {
 const FIELD_CATEGORY: Record<string, string> = { Bomber: 'Bombs', Chirurgeon: 'Healing', Mutagenist: 'Mutagens', Toxicologist: 'Poisons' }
 export const categoryOf = (formula: { name: string; source: string }, entry?: ContentEntry) => {
   if (formula.source === 'Munitions Crafter' || formula.source === 'Precious Munitions') return 'Munitions'
+  if (formula.source === 'Gadget Specialist' || entry && isGadget(entry)) return 'Gadgets'
   const traits = new Set((entry?.traits ?? []).map(trait => key(trait)))
   return traits.has('snare') ? 'Snares' : traits.has('grenade') ? 'Grenades' : traits.has('bomb') ? 'Bombs' : (traits.has('mutagen') || /mutagen/i.test(formula.name)) ? 'Mutagens'
     : (traits.has('poison') || /venom|poison/i.test(formula.name)) ? 'Poisons' : traits.has('healing') ? 'Healing' : FIELD_CATEGORY[formula.source] ?? 'Other'
@@ -194,7 +195,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
     save({ gadgetFormulaChoices: [...active, ...gadgetChoiceValues.slice(gadgetChoiceLimit)],
       gadgetFormulaChoiceCount: Math.max(1, selected.length) })
   }
-  const CATEGORIES = ['Bombs', 'Grenades', 'Munitions', 'Snares', 'Healing', 'Mutagens', 'Poisons', 'Other']
+  const CATEGORIES = ['Bombs', 'Grenades', 'Munitions', 'Snares', 'Gadgets', 'Healing', 'Mutagens', 'Poisons', 'Other']
   const knownGroups = new Map<string, { formula: typeof known[number]; entry?: ContentEntry }[]>()
   for (const formula of known) {
     const entry = itemsByKey.get(key(formula.name))
@@ -225,6 +226,8 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   const pools: { id: string; limit: number; matches: (category: string, entry?: ContentEntry) => boolean }[] = []
   if (limits.alchemist !== undefined) pools.push({ id: 'alchemist', limit: limits.alchemist,
     matches: (category, entry) => category !== 'Snares' && category !== 'Grenades' && !!entry && isAlchemicalFormula(entry) })
+  const gadgetLimit = gadgetLimits(c, entries)
+  if (gadgetLimit) pools.push({ id: 'gadget', limit: gadgetLimit.prepared, matches: category => category === 'Gadgets' })
   if (munitions) pools.unshift({ id: 'munitions', limit: munitions.prepared, matches: category => category === 'Munitions' })
   if (limits.snare !== undefined) pools.push({ id: 'snare', limit: limits.snare, matches: category => category === 'Snares' })
   if (limits.grenade !== undefined) pools.push({ id: 'grenade', limit: limits.grenade, matches: category => category === 'Grenades' })
@@ -259,7 +262,8 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
     : category === 'Bombs' ? alchemistFields.some(field => FIELD_CATEGORY[field] === 'Bombs')
     : category === 'Snares' ? !!sources.snareCrafting || !!sources.brastlewark || snareRanks.length > 0
     : category === 'Munitions' ? !!munitions
-    : category === 'Other' ? alchemist > 0 || alchemicalCrafting > 0 || !!investigatorAlchemy || !!gadgets
+    : category === 'Gadgets' ? !!gadgets
+    : category === 'Other' ? alchemist > 0 || alchemicalCrafting > 0 || !!investigatorAlchemy
       || cauldron.length > 0 || alchemistFields.some(field => !FIELD_CATEGORY[field])
     : alchemistFields.some(field => FIELD_CATEGORY[field] === category)
   const pickers = (cat: string) => <>
@@ -306,7 +310,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
       {cat === 'Snares' && sources.snareCrafting && <div className="col">
         {options('snareFormulaChoices', 4, basic, 'Snare Crafting formula')}
       </div>}
-      {cat === 'Other' && gadgets && <div className="col">
+      {cat === 'Gadgets' && gadgets && <div className="col">
         {Array.from({ length: gadgetChoiceCount }, (_, index) => {
           if (index !== Array.from({ length: gadgetChoiceCount }, (_, i) => i).find(i => !gadgetChoiceValues[i])) return null
           const current = gadgetBaseName(gadgetChoiceValues[index] ?? '')
