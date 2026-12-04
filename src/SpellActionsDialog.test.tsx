@@ -16,6 +16,7 @@ import { getSettings, updateSettings } from './settings'
 import { mapAonHit } from './aon'
 import { WhirlingThrowRoll } from './FeatSlots'
 import snapshot from '../public/data/aon-pf2e.json?raw'
+import sfSnapshot from '../public/data/aon-sf2e.json?raw'
 import { withSpellVariants } from './spellVariants'
 
 it('shows spell damage on the roll button and restores its formula when dismissed', async () => {
@@ -488,6 +489,55 @@ it('rolls spell attacks with multiple attack penalties and restores the bonus', 
     await act(async () => button.click())
     expect(button.textContent).toBe('AC, +7')
   } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
+
+it('shows Disintegrate attack roller separately from its basic Fortitude DC', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0.45)
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  const spell = mapAonHit(hits.find(hit => hit._id === 'spell-1492')!, 'pf2e')!
+  const klass: ContentEntry = { ...spell, id: 'wizard-class', name: 'Wizard', kind: 'class', data: { tradition: 'Arcane' } }
+  const c: Character = { id: 'wizard', name: 'Wizard', className: 'Wizard', systems: ['pf2e'], level: 20,
+    abilities: { str: 10, dex: 10, con: 10, int: 24, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    spells: [{ name: spell.name, entryId: spell.id, rank: 6, cantrip: false }],
+    spellcasting: { ability: 'int', tradition: 'Arcane', rank: 4, slots: {}, prepared: { '6:0': spell.id } } }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SpellsSection c={c} entries={[spell, klass]} save={() => {}} />))
+    const attack = container.querySelector<HTMLButtonElement>('[aria-label="Roll Disintegrate spell attack"]')!
+    const defense = attack.closest('.weapon-attack-bonuses')!.parentElement!
+    expect(defense.textContent).toContain('AC, +35 and basic Fortitude DC 45')
+    await act(async () => attack.click())
+    expect(attack.textContent).toBe('AC, 45/40/35')
+    expect(defense.textContent).toContain('and basic Fortitude DC 45')
+    await act(async () => attack.click())
+    expect(attack.textContent).toBe('AC, +35')
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
+
+it.each([
+  ['Lightning Bolt', 'spell-1586', 3, 'pf2e', '120-foot line'],
+  ['Arctic Rift', 'spell-1444', 8, 'pf2e', '120-foot line'],
+  ['Atomic Blast', 'spells--13-atomic-blast', 9, 'sf2e', '100-foot burst'],
+] as const)('shows %s Area/Targets correctly with cached numeric area data', async (name, id, rank, system, area) => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(system === 'sf2e' ? sfSnapshot : snapshot)
+  const spell = mapAonHit(hits.find(hit => hit._id === id)!, system)!
+  const c: Character = { id: 'wizard', name: 'Wizard', className: 'Wizard', systems: [system], level: rank * 2 - 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 18, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    spells: [{ name: spell.name, entryId: spell.id, rank, cantrip: false }],
+    spellcasting: { ability: 'int', tradition: 'Arcane', rank: 1, slots: {}, prepared: { [`${rank}:0`]: spell.id } } }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SpellsSection c={c} entries={[spell]} save={() => {}} />))
+    const row = container.querySelector(`[aria-label="Roll ${name}: Damage"]`)!.closest('.spellbook-row, .innate-spell-row')!
+    expect([...row.querySelectorAll(':scope > span')].find(cell => cell.querySelector('small')?.textContent === 'Area/Targets')?.textContent)
+      .toBe(`Area/Targets${area}`)
+  } finally { await act(async () => root.unmount()); vi.unstubAllGlobals() }
 })
 
 it('shows Slashing Gust targets according to available hands', async () => {

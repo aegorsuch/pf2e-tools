@@ -1232,7 +1232,7 @@ function SpellbookRankButton({ book, rank, onOpen }: {
   return spellbookRankButton(book, rank, onOpen)
 }
 
-function SpellColumns() {
+export function SpellColumns() {
   return <div className="spellbook-columns" aria-hidden="true">
     <span>Spell</span><span>Duration</span><span>Range</span><span>Defense</span><span>Area/Targets</span>
   </div>
@@ -1260,7 +1260,8 @@ function spellSave(save: string, dc?: number, entry?: ContentEntry, attackBonus?
     bonus={attackBonus + (c?.systems.includes('pf2e') && activeFeatsNamed(c, 'Eternal Blessing').length ? 1 : 0)}
     penalties={entry.traits.some(trait => trait.toLowerCase() === 'agile') ? [0, -4, -8] : [0, -5, -10]}
     prefix="AC," showInitialPenalties={false} />
-  return savingThrow === '—' || /^(?:AC|Armor Class)$/i.test(savingThrow) ? attack : <>{attack}; {savingThrow}</>
+  const secondary = savingThrow.replace(/^(?:AC|Armor Class)\s*(?:and|;|,)\s*/i, '')
+  return savingThrow === '—' || /^(?:AC|Armor Class)$/i.test(savingThrow) ? attack : <>{attack} and {secondary}</>
 }
 
 function bloodRageSpellDamage(c: Character, entries: ContentEntry[], entry?: ContentEntry, repertoire = false) {
@@ -1272,7 +1273,7 @@ function bloodRageSpellDamage(c: Character, entries: ContentEntry[], entry?: Con
   return activeFeatsNamed(c, 'Exultant Blood Magic').length ? damage * 2 : damage + 3
 }
 
-function SpellItem({ c, entries = [], name, nameControl, entry, note, onRemove, active, onToggle, activeLabel, activeActions, children, inlineControls, effectControls, effectRank, rank, saveDC, attackBonus, actionControls, spellcastingModifier, durationControl, tradition }: {
+export function SpellItem({ c, entries = [], name, nameControl, entry, note, onRemove, active, onToggle, activeLabel, activeActions, children, inlineControls, effectControls, effectRank, rank, saveDC, attackBonus, actionControls, spellcastingModifier, durationControl, tradition }: {
   c: Character
   entries?: ContentEntry[]
   name: string; entry?: ContentEntry; note?: ReactNode; onRemove?: () => void
@@ -1401,6 +1402,8 @@ function spellMetadataBase(entry: ContentEntry | undefined, rank: number, c: Cha
       : name === 'Supercharge Prism' ? '20-foot line'
       : name === 'Crystallized Vapors' ? '15-foot emanation'
       : name === 'Fireball' ? '20-foot burst'
+      : ['Lightning Bolt', 'Arctic Rift'].includes(name) ? '120-foot line'
+      : name === 'Atomic Blast' ? '100-foot burst'
       : name === 'Bramble Bush' ? '5-foot cube'
       : name === 'Magic Passage' ? `5-foot-wide, 10-foot-tall, ${rank >= 7 ? 20 : 10}-foot-deep section of wooden, plaster, or stone wall`
       : name === 'Pummeling Rubble' ? '15-foot cone'

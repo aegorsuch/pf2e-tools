@@ -186,9 +186,22 @@ it('prepares, uses, and resets Viper gems without overwriting other ranks', asyn
     expect([...heightened.querySelectorAll('button')].map(button => button.textContent)).toContain('Blast')
     await click('Select Blast')
     expect(Object.keys(latest.viperSpellGems ?? {})).toEqual(['1', '2'])
-    await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Use')!.click())
+    const clearGem = (rank: number) => [...container.querySelectorAll('.spell-slot-group')]
+      .find(section => section.querySelector('h5')?.textContent === `Spell Rank ${rank}`)
+      ?.querySelector<HTMLButtonElement>('[aria-label="Clear Blast spell slot"]')
+    expect(clearGem(2)?.textContent).toBe('×')
+    confirm.mockReturnValueOnce(false)
+    await act(async () => clearGem(2)!.click())
+    expect(Object.keys(latest.viperSpellGems ?? {})).toEqual(['1', '2'])
+    await act(async () => clearGem(2)!.click())
+    expect(Object.keys(latest.viperSpellGems ?? {})).toEqual(['1'])
+    expect(clearGem(2)).toBeNull()
+    await click('Rank 2 spell gem')
+    await click('Select Blast')
+    await click('Cast spell gem rank 1')
     expect(latest.viperSpellGems?.[1].used).toBe(true)
     expect(latest.viperSpellGems?.[2].used).toBeUndefined()
+    expect(clearGem(1)?.disabled).toBe(true)
     confirm.mockReturnValueOnce(false)
     await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Daily preparations')!.click())
     expect(Object.keys(latest.viperSpellGems ?? {})).toHaveLength(2)
@@ -202,15 +215,62 @@ it('prepares, uses, and resets Viper gems without overwriting other ranks', asyn
   }
 })
 
+it('uses shared spell rows, heightened damage, and synchronized casting for Viper gems', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const lightning: ContentEntry = { ...spell('Lightning Bolt', 3), systems: ['sf2e'],
+    data: { tradition: 'Arcane', actions: 'Two Actions', saving_throw: 'basic Reflex', area: 120 } }
+  const initial: Character = { ...wizard, systems: ['sf2e'], className: 'Technomancer', level: 7,
+    technomancerProgrammingLanguage: 'Viper', feats: [],
+    spells: [{ name: lightning.name, entryId: lightning.id, rank: 3, cantrip: false }],
+    spellcasting: { ability: 'int', tradition: 'Arcane', rank: 2, slots: { 3: 2, 4: 2 }, prepared: {}, spentSlots: ['3:0'] },
+    viperSpellGems: { 3: { spellId: lightning.id, name: lightning.name }, 4: { spellId: lightning.id, name: lightning.name } } }
+  let latest = initial
+  function Sheet() {
+    const [c, setCharacter] = useState(initial)
+    latest = c
+    const save = (patch: Partial<Character>) => setCharacter(previous => ({ ...previous, ...patch }))
+    return <><ViperSpellGems c={c} entries={[lightning]} save={save} /><ViperSpellGems c={c} entries={[lightning]} save={save} inventory /></>
+  }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<Sheet />))
+    const group = [...container.querySelectorAll('.spell-slot-group')].find(section => section.querySelector('h5')?.textContent === 'Spell Rank 4')!
+    expect(group.querySelector('.spellbook-columns')?.textContent).toBe('SpellDurationRangeDefenseArea/Targets')
+    expect(group.querySelector('.rune')?.textContent).toContain('Lightning Bolt (+1)')
+    expect(group.querySelector('.innate-spell-row')?.textContent).toContain('Basic Reflex DC 25')
+    expect(group.textContent).toContain('120-foot line')
+    const roll = group.querySelector<HTMLButtonElement>('[aria-label="Roll Lightning Bolt: Damage"]')!
+    expect(roll.textContent).toBe('5d12 Electricity')
+    await act(async () => roll.click())
+    expect(roll.textContent?.trim()).toBe('5 Electricity')
+    expect(latest.viperSpellGems?.[4].used).toBeUndefined()
+    const cast = group.querySelector<HTMLButtonElement>('[aria-label="Cast spell gem rank 4"]')!
+    confirm.mockReturnValueOnce(false)
+    await act(async () => cast.click())
+    expect(latest.viperSpellGems?.[4].used).toBeUndefined()
+    await act(async () => cast.click())
+    expect(latest.viperSpellGems?.[4].used).toBe(true)
+    expect(latest.viperSpellGems?.[3].used).toBeUndefined()
+    expect(latest.spellcasting).toEqual(initial.spellcasting)
+    expect(cast.disabled).toBe(true)
+    expect(group.querySelector<HTMLButtonElement>('[aria-label="Clear Lightning Bolt spell slot"]')?.disabled).toBe(true)
+    expect(container.querySelectorAll('[aria-label="Cast spell gem rank 4"]')).toHaveLength(1)
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
+
 it('shows heightening and system labels when selecting a spell for an owned gem', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
   const gem: ContentEntry = { ...scroll, id: 'gem', name: '2nd-rank spell gem', traits: ['Spell Gem'] }
-  let latest: Character = { ...wizard, equipment: [{ name: gem.name, qty: 1 }] }
+  let latest: Character = { ...wizard, equipment: [{ name: gem.name, qty: 2 }] }
   function Sheet() {
     const [c, setCharacter] = useState(latest)
     latest = c
     const save = (patch: Partial<Character>) => setCharacter(previous => ({ ...previous, ...patch }))
-    return <OwnedScrollSpell c={c} entries={[...entries, gem]} save={save} index={0} entry={gem} gem />
+    return c.equipment.length > 0 ? <OwnedScrollSpell c={c} entries={[...entries, gem]} save={save} index={0} entry={gem} gem /> : null
   }
   const container = document.createElement('div')
   document.body.append(container)
@@ -224,9 +284,29 @@ it('shows heightening and system labels when selecting a spell for an owned gem'
     expect(latest.equipment[0].spellGemSpell).toBe(fear.id)
     expect(latest.equipment[0].scrollSpell).toBeUndefined()
     expect(latest.spells).toEqual(wizard.spells)
+    expect(container.querySelector('.innate-spell-row')).not.toBeNull()
+    expect(container.querySelector('.rune')?.textContent).toContain('Fear (+1)')
+    const clear = container.querySelector<HTMLButtonElement>('[aria-label="Clear Fear spell slot"]')!
+    confirm.mockReturnValueOnce(false)
+    await act(async () => clear.click())
+    expect(latest.equipment[0].spellGemSpell).toBe(fear.id)
+    await act(async () => clear.click())
+    expect(latest.equipment[0]).toEqual({ name: gem.name, qty: 2, spellGemSpell: undefined })
+    expect(container.querySelector('[aria-label="Clear Fear spell slot"]')).toBeNull()
+    await act(async () => container.querySelector<HTMLButtonElement>(`[aria-label="Spell on ${gem.name}"]`)!.click())
+    await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Select Fear"]')!.click())
+    const cast = container.querySelector<HTMLButtonElement>('[aria-label="Cast spell gem Fear"]')!
+    confirm.mockReturnValueOnce(false)
+    await act(async () => cast.click())
+    expect(latest.equipment[0].qty).toBe(2)
+    await act(async () => cast.click())
+    expect(latest.equipment[0].qty).toBe(1)
+    await act(async () => cast.click())
+    expect(latest.equipment).toEqual([])
   } finally {
     await act(async () => root.unmount())
     container.remove()
+    confirm.mockRestore()
     vi.unstubAllGlobals()
   }
 })
