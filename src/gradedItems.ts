@@ -79,6 +79,20 @@ export function setBombEquipmentQty(c: Character, entries: ContentEntry[], bomb:
   return qty > 0 ? c.equipment.map(item => item === have ? { ...item, qty } : item) : c.equipment.filter(item => item !== have)
 }
 
+// Bombs and mutagens exist only as prepared daily batches; anything else is stray.
+export function withoutStrayBatchEquipment(c: Character, entries: ContentEntry[]) {
+  const alchemical = new Map<string, string>()
+  for (const entry of entries) {
+    if (entry.kind === 'item' && !entry.deleted && (isBomb(entry) || isMutagen(entry))) alchemical.set(entry.name, gradedItemBase(entry))
+  }
+  const batches = c.dailyCrafting ?? {}
+  const kept = c.equipment.filter(item => {
+    const base = alchemical.get(item.name)
+    return !base || (batches[base.trim().toLowerCase()] ?? 0) > 0
+  })
+  return kept.length === c.equipment.length ? undefined : kept
+}
+
 // Lowest grade stands for the whole family in pickers.
 export function isLowestGrade(entries: ContentEntry[], entry: ContentEntry) {
   const family = families(entries).byId.get(entry.id)

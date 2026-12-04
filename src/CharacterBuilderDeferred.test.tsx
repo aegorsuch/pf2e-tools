@@ -4,7 +4,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
-import { CharacterBuilder, ClassPick, EquipmentSearch, HeritagePick, ShoantiEmblemSlot } from './CharacterBuilder'
+import { CharacterBuilder, ClassPick, HeritagePick, ShoantiEmblemSlot } from './CharacterBuilder'
 import { FeatSlots } from './FeatSlots'
 import { ArmorUpgrades, Augmentations, WeaponList } from './GearSection'
 import { armorClass, equippedHands, plannedSlots, spellActiveChange } from './builder'
@@ -1106,33 +1106,6 @@ it("locks Reaper's Lancet sheath when its sword cane is owned", async () => {
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
     await act(async () => { setter.call(input, "Reaper's Lancet (Exquisite Sword Cane Sheath)"); input.dispatchEvent(new Event('input', { bubbles: true })) })
     expect(container.querySelector('.gear-results')?.textContent).toContain('No weapons match.')
-  } finally {
-    await act(async () => root.unmount())
-    container.remove()
-    vi.unstubAllGlobals()
-  }
-})
-
-it('adds bombs through their own picker without duplicating an existing grade', async () => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
-  const entries = mapAonHits(hits.filter(hit => /^Alchemist's Fire \((?:Lesser|Moderate|Greater|Major)\)$/
-    .test(String(hit._source?.name))), 'pf2e')
-  let c: Character = { id: 'bomb-section', systems: ['pf2e'], name: 'Alchemist', level: 11,
-    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],
-    equipment: [{ name: "Alchemist's Fire (Greater)", qty: 1, group: 'Other equipment' }],
-    lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
-  const container = document.createElement('div')
-  document.body.append(container)
-  const root = createRoot(container)
-  const render = () => root.render(<EquipmentSearch c={c} entries={entries} category="Bombs"
-    save={patch => { c = { ...c, ...patch }; render() }} />)
-  try {
-    await act(async () => render())
-    const add = container.querySelector<HTMLButtonElement>('[aria-label="Add Alchemist\'s Fire"]')!
-    expect(add).not.toBeNull()
-    await act(async () => add.click())
-    expect(c.equipment).toEqual([{ name: "Alchemist's Fire (Greater)", qty: 2, group: 'Other equipment' }])
   } finally {
     await act(async () => root.unmount())
     container.remove()

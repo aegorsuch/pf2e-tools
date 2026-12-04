@@ -21,7 +21,7 @@ import { modularDamageModes } from './weaponModes'
 import { gearAccess } from './gearAccess'
 import { ActionIcon } from './ActionIcon'
 import { AttackRollButton } from './AttackRollButton'
-import { formulaKey, gadgetBaseName, gadgetLimits, grenadeLimits, isGadget, isGrenade, withBreachingGrenades, isMunitionsAmmunition, isMunitionsConsumable, knownFormulas, munitionsLimits, preciousMunitions } from './formulas'
+import { formulaKey, gadgetBaseName, gadgetLimits, grenadeLimits, isGadget, isGrenade, withBreachingGrenades, knownFormulas } from './formulas'
 import { SearchableSelect } from './SearchableSelect'
 import { PickerSort, sortPickerOptions, type PickerSortOrder } from './PickerSort'
 import { GearSystemFilter } from './GearSystemFilter'
@@ -1237,56 +1237,6 @@ export function Gadgets({ c, entries, save }: SectionProps) {
       </div>
     })}
     <button type="button" disabled={!used.slice(0, limits.prepared).some(Boolean)} onClick={() => save({ gadgetUsed: [] })}>Daily preparations</button>
-  </div>
-}
-
-export function MunitionsCrafter({ c, entries, save }: SectionProps) {
-  const limits = munitionsLimits(c)
-  if (!limits) return null
-  const known = new Set(knownFormulas(c, entries).map(formula => formulaKey(gadgetBaseName(formula.name))))
-  const candidates = [...new Map(entries.filter(entry => isMunitionsConsumable(entry)
-    && entry.systems.some(system => c.systems.includes(system)) && entry.level <= c.level
-    && known.has(formulaKey(gadgetBaseName(entry.name))))
-    .map(entry => [formulaKey(entry.name), entry])).values()].sort((a, b) => a.name.localeCompare(b.name))
-  const preparations = c.munitionsPreparations ?? []
-  const used = c.munitionsUsed ?? []
-  const precious = preciousMunitions(c)
-  return <div className="col">
-    <h4>Munitions</h4>
-    {Array.from({ length: limits.prepared }, (_, index) => {
-      const current = preparations[index] ?? ''
-      const selected = candidates.find(entry => entry.name === current)
-      const quantity = selected ? isMunitionsAmmunition(selected) ? '4 rounds' : '1 item' : precious.includes(current) ? '1 piece' : ''
-      return <div className="row" key={index}>
-        <SearchableSelect label={`Munitions preparation ${index + 1}`} aria-label={`Prepared munition ${index + 1}`} value={current}
-          optionLevel={value => candidates.find(entry => entry.name === value)?.level} onChange={event => {
-          const value = event.target.value
-          if (value && !candidates.some(entry => entry.name === value) && !precious.includes(value)) return
-          const update = () => {
-            const next = [...preparations]
-            next[index] = value
-            save({ munitionsPreparations: next })
-          }
-          if (current && current !== value) confirmRemoval(`prepared munition "${current}"`, update)
-          else update()
-        }}>
-          <option value="">Choose bomb or ammunition</option>
-          {precious.map(name => <option key={name} value={name}>{name} (1 piece)</option>)}
-          {current && !selected && !precious.includes(current) && <option value={current} disabled>{current} (unavailable)</option>}
-          {candidates.map(entry => <option key={entry.id} value={entry.name}>
-            {entry.name} (Level {entry.level}; {isMunitionsAmmunition(entry) ? '4 rounds' : '1 item'})
-          </option>)}
-        </SearchableSelect>
-        <span>{quantity}</span>
-        <label><input type="checkbox" aria-label={`Prepared munition ${index + 1} used`} checked={!!used[index]} disabled={!current}
-          onChange={event => {
-            const next = [...used]
-            next[index] = event.target.checked
-            save({ munitionsUsed: next })
-          }} /> Used</label>
-      </div>
-    })}
-    <button type="button" disabled={!used.slice(0, limits.prepared).some(Boolean)} onClick={() => save({ munitionsUsed: [] })}>Daily preparations</button>
   </div>
 }
 

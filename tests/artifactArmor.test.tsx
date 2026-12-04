@@ -23,7 +23,7 @@ it.skipIf(!existsSync(snapshot))('parses actual canonical armor, shield, and mas
   const artifact = "Slithermaw's Bane (Artifact)"
   expect(catalog).toHaveLength(wanted.size)
   const namedArmor = gearPickerEntries(catalog, 'armor').filter(entry => entry.data.named_armor)
-  expect(namedArmor).toHaveLength(5)
+  expect(namedArmor).toHaveLength(4)
   expect(namedArmor.filter(entry => entry.name.startsWith('Ancestral Embrace')).map(entry => entry.data.named_armor_base))
     .toEqual(expect.arrayContaining(['Leather Armor', 'Hide Armor', 'Heavy Hide Armor']))
   expect(effectiveArmor(character, catalog, owned('Ancestral Embrace'))).toMatchObject({ potency: 4, resilient: 3 })

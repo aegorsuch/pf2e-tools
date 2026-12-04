@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest'
 import { FormulaSearch, FormulasContent, FormulasSection, FormulasSummary } from './FormulasSection'
 import { EntryDescription } from './EntryDescription'
 import * as builder from './builder'
-import { GrenadeSpecialist, MunitionsCrafter } from './GearSection'
+import { GrenadeSpecialist } from './GearSection'
 import { BLACK_POWDER_FORMULA, formulaGrants, gadgetBaseName, gadgetLimits, grenadeLimits, isGadget, isInvestigatorAlchemyFormula, knownFormulas, munitionsLimits, snareAdvancements, updateFormulaChoice } from './formulas'
 import type { Character, ContentEntry } from './types'
 import { mapAonHit } from './aon'
@@ -435,14 +435,11 @@ it('adds Munitions Crafter formulas and prepares bombs or ammunition in daily ba
   expect(formulas).toContain('2/4')
   expect(formulas).not.toContain('>Rare Bomb</option>')
   expect(formulas).not.toContain('>Greater Alchemical Ammunition</option>')
-  const preparation = renderToStaticMarkup(<MunitionsCrafter c={character} entries={catalog} save={() => {}} />)
-  expect(preparation.match(/<select aria-label="Prepared munition \d"/g)).toHaveLength(6)
-  expect(preparation).toContain('4 rounds')
-  expect(preparation).toContain(`${powder.name} (Level 0; 4 rounds)`)
-  expect(preparation).toContain('Bottled Lightning (Level 1; 1 item)')
-  expect(preparation).not.toContain('Black Powder Horn')
-  expect(preparation).not.toContain('Black Powder Keg')
-  expect(preparation).not.toContain('Firearm Ammunition')
+  expect(formulas).toContain('Munitions')
+  expect(formulas).toContain('Increase Bottled Lightning batches')
+  expect(formulas).toContain('0/6')
+  expect(formulas).not.toContain('Black Powder Horn')
+  expect(formulas).not.toContain('Firearm Ammunition')
 })
 
 it('Munitions Machinist adds 4 versatile vials and Precious Munitions adds one-piece precious ammunition', () => {
@@ -451,10 +448,9 @@ it('Munitions Machinist adds 4 versatile vials and Precious Munitions adds one-p
     feats: [feat('Munitions Crafter', 1), feat('Munitions Machinist', 6), feat('Precious Munitions', 10)] }
   const html = renderToStaticMarkup(<FormulasSection c={character} entries={[]} save={() => {}} />)
   expect(html).toContain('Versatile Vials: 3/4')
-  const gear = renderToStaticMarkup(<MunitionsCrafter c={character} entries={[]} save={() => {}} />)
-  expect(gear).toContain('Cold iron ammunition (high-grade) (1 piece)')
-  const early = renderToStaticMarkup(<MunitionsCrafter c={{ ...character, level: 10 }} entries={[]} save={() => {}} />)
-  expect(early).toContain('Silver ammunition (standard-grade) (1 piece)')
+  expect(html).toContain('Cold iron ammunition (high-grade)')
+  const early = renderToStaticMarkup(<FormulasSection c={{ ...character, level: 10 }} entries={[]} save={() => {}} />)
+  expect(early).toContain('Silver ammunition (standard-grade)')
 })
 
 it('Cauldron grants four 1st-level oil or potion formulas plus one every even level from 4', () => {

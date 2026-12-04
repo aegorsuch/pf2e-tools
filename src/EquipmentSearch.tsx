@@ -15,7 +15,8 @@ function buildCandidates(entries: SectionProps['entries'], category?: EquipmentG
   return entries.filter(entry => entry.kind === 'item'
     && !isCompanionEquipmentItem(entry) && isLowestGrade(entries, entry)
     && (!isKillersBelt(entry.name) || equipmentDisplayName(entry.name) === "Killer's Belt")
-    && (!category || equipmentFitsGroup(entry, category))).map(entry => {
+    && (!category || equipmentFitsGroup(entry, category))
+    && !entry.traits.some(trait => ['bomb', 'mutagen', 'snare'].includes(trait.toLowerCase()))).map(entry => {
     const displayName = equipmentDisplayName(gradedItemBase(entry))
     return {
       entry,

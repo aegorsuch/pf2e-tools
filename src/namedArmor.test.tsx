@@ -743,14 +743,13 @@ it('shows ordinary armor descriptions without a Summary toggle', () => {
 it('derives named armor bases, fundamental runes, elven construction, and immutable source metadata', () => {
   const before = JSON.stringify(entries)
   expect(gearPickerEntries(entries, 'armor').filter(entry => entry.data.named_armor).map(entry => entry.name))
-    .toEqual(['Ancestral Embrace Leather Armor', hideEmbraceName, 'Ancestral Embrace Heavy Hide Armor', bane.name, artifact.name])
+    .toEqual(['Ancestral Embrace Leather Armor', hideEmbraceName, 'Ancestral Embrace Heavy Hide Armor', artifact.name])
   expect(armorEntry(character, entries, hideEmbraceName)?.data).toMatchObject({
     ac: 3, dex_cap: 2, named_armor_potency: 4, named_armor_resilient: 3,
     named_armor_rune_limit: 3, url: embrace.data.url, price: '',
   })
 
   expect(effectiveArmor(character, entries, owned(hideEmbraceName))).toMatchObject({ potency: 4, resilient: 3 })
-  expect(effectiveArmor(character, entries, owned(bane.name))).toMatchObject({ potency: 2, resilient: 2 })
   const upgraded = { ...owned(artifact.name), potency: 4, runes: ['Shadow', 'Fortification (Greater)'] }
   expect(effectiveArmor(character, entries, upgraded)).toMatchObject({
     potency: 4, resilient: 3, runes: ['Fortification (Greater)', 'Shadow', 'Moonweave (Major)', 'Sunweave (Major)'],
@@ -883,7 +882,7 @@ it('automatically applies Great Shield Mastery while eligible shields are raised
 })
 
 it('applies passive armor defenses only while worn, including legacy equipment-only saves', () => {
-  for (const [name, damage, value, resilient] of [[hideEmbraceName, 'Negative', 25, 3], [bane.name, 'Poison', 10, 2], [artifact.name, 'Poison', 15, 3]] as const) {
+  for (const [name, damage, value, resilient] of [[hideEmbraceName, 'Negative', 25, 3], [artifact.name, 'Poison', 15, 3]] as const) {
     const c = { ...character, armors: [owned(name)], equipment: [{ name, qty: 1 }] }
     expect(resistances(c, entries)).toEqual([{ damage, value, source: name }])
     expect(resistances({ ...c, armors: [{ ...owned(name), worn: false }] }, entries)).toEqual([])
@@ -894,7 +893,7 @@ it('applies passive armor defenses only while worn, including legacy equipment-o
     expect(resistances(legacy, entries)).toEqual([{ damage, value, source: name }])
     expect(armorClass(legacy, entries)).toBe(armorClass(c, entries))
   }
-  const legacy = { ...character, equipment: [{ name: bane.name, qty: 1 }, { name: embrace.name, qty: 1 }] }
+  const legacy = { ...character, equipment: [{ name: artifact.name, qty: 1 }, { name: embrace.name, qty: 1 }] }
   expect(ownedArmors(legacy, entries).find(armor => armor.worn)?.name).toBe(hideEmbraceName)
 })
 
@@ -913,8 +912,6 @@ it('keeps situational effects manual and exposes source activations in expandabl
   expect(html).toContain('Recover 4 HP (start of wielder’s turn)')
   expect(namedArmorAbilities(armorEntry(c, entries, hideEmbraceName)).map(ability => ability.actions))
     .toEqual([undefined, 'Free Action', 'Two Actions', 'Free Action', undefined])
-  expect(namedArmorAbilities(armorEntry(c, entries, bane.name)).find(ability => ability.name === 'Terrain Adaptation')?.paragraphs.join(' '))
-    .toContain('10 minutes')
   const maskHtml = renderToStaticMarkup(<NamedArmorAbilities entry={mask} />)
   expect(maskHtml).not.toContain('Concealment applies only while wearing the mask in a jungle, not everywhere')
   expect(maskHtml).toContain('once per hour')
@@ -925,15 +922,12 @@ it('keeps situational effects manual and exposes source activations in expandabl
 })
 
 it('makes Calistria’s Sting rollable on both Slithermaw armors', () => {
-  for (const name of [bane.name, artifact.name]) {
+  for (const name of [artifact.name]) {
     const html = renderToStaticMarkup(<ArmorList c={{ ...character, armors: [owned(name)] }}
       entries={entries} save={() => {}} part="armor" />)
     expect(html).toContain('aria-label="Roll Calistria’s Sting: Persistent poison"')
     expect(html).toContain('Reaction; Persistent poison: 7d6 persistent poison')
   }
-  const baseArmor = renderToStaticMarkup(<ArmorList c={{ ...character, armors: [owned(bane.name)] }}
-    entries={entries} save={() => {}} part="armor" />)
-  expect(baseArmor).toContain('DC 34 basic Fortitude save')
 })
 
 it('uses source shield durability and preserves saved base stats without material or rune upgrades', () => {
@@ -1081,8 +1075,9 @@ it('preserves displaced saved runes when changing Ancestral Embrace while Fortif
 })
 
 it("labels Slithermaw's Bane as an Elven Chain Shirt", () => {
-  const generated = armorEntry(character, entries, bane.name)!
+  const generated =   armorEntry(character, entries, artifact.name)!
   expect(specificMagicItemName(generated)).toBe("Slithermaw's Bane Elven Chain Shirt")
+    expect(specificMagicItemName(generated, generated.name, true)).toBe("Slithermaw's Bane Elven Chain Shirt")
 })
 
 it("scales Slithermaw's Bane Moonweave and Sunweave runes with character level", () => {
@@ -1093,18 +1088,17 @@ it("scales Slithermaw's Bane Moonweave and Sunweave runes with character level",
     [17, ['Moonweave (Major)', 'Sunweave (Greater)']],
     [18, ['Moonweave (Major)', 'Sunweave (Major)']],
   ] as const
-  for (const name of [bane.name, artifact.name]) {
+  for (const name of [artifact.name]) {
     for (const [level, runes] of cases) {
       const armor = owned(name)
       const effective = effectiveArmor({ ...character, level, armors: [armor] }, entries, armor)
       expect(effective.runes).toEqual([...(name === artifact.name ? ['Fortification (Greater)'] : []), ...runes])
     }
   }
-  expect(armorEntry({ ...character, level: 20 }, entries, bane.name)?.data.named_armor_material).toBe('Orichalcum')
 })
 
 it("hides Speed, material, Potency, and Resilient fields for Slithermaw's Bane", () => {
-  for (const name of [bane.name, artifact.name]) {
+  for (const name of [artifact.name]) {
     const html = renderToStaticMarkup(<ArmorList c={{ ...character, armors: [owned(name)] }}
       entries={entries} save={() => {}} part="armor" />)
     expect(html).not.toContain('<small>Speed</small>')

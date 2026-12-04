@@ -1555,7 +1555,7 @@ it('orders equipment groups alphabetically and separates grafts and tattoos from
     const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
     const equipment = markup.slice(markup.indexOf('<strong>Equipment</strong>'), markup.indexOf('<strong>Formulae</strong>'))
     const headers = [...equipment.matchAll(/<h4>([^<]+)(?:<small\b[^>]*>[^<]*<\/small>)?<\/h4>/g)].map(match => match[1].trim())
-    expect(headers).toEqual(['Gadgets', 'Munitions', 'Other equipment', 'Rings', 'Scrolls', 'Shield'])
+    expect(headers).toEqual(['Gadgets', 'Other equipment', 'Rings', 'Scrolls', 'Shield'])
     expect(equipment).not.toContain('Cheek Pouches')
     expect(equipment).not.toContain('Store in cheek pouch')
     expect(equipment).not.toContain('Caligni Eyes')
@@ -1586,8 +1586,6 @@ it('orders equipment groups alphabetically and separates grafts and tattoos from
     expect(mutagens).toContain('Bestial Mutagen (Moderate)')
     expect(mutagens).toContain('<span>7</span>')
     expect(mutagens).toMatch(/<button type="button" aria-haspopup="dialog">Bestial Mutagen \(Moderate\)<\/button>/)
-    expect(mutagens).toContain('aria-label="Increase Bestial Mutagen (Moderate) quantity"')
-    expect(mutagens).toContain('aria-label="Decrease Bestial Mutagen (Moderate) quantity" disabled=""')
     expect(equipment.slice(equipment.indexOf('<h4>Other equipment</h4>'), equipment.indexOf('<h4>Rings</h4>')))
       .not.toContain('Bestial Mutagen')
     expect(equipment).not.toContain('Bestial Mutagen')
@@ -1596,8 +1594,7 @@ it('orders equipment groups alphabetically and separates grafts and tattoos from
     expect(bombs).toContain("Alchemist&#x27;s Fire (Lesser)")
     expect(bombs).toContain('<span>8</span>')
     expect(bombs).toMatch(/<button type="button" aria-haspopup="dialog">Alchemist&#x27;s Fire \(Lesser\)<\/button>/)
-    expect(bombs).toContain('aria-label="Add Bombs"')
-    expect(bombs).toContain('quantity"')
+    expect(bombs).not.toContain('aria-label="Add Bombs"')
     expect(markup).toContain('<span>9 Weapons,')
     expect(equipment).not.toContain("Alchemist&#x27;s Fire")
   } finally { content.entries = [] }
@@ -1609,7 +1606,7 @@ it('keeps empty Equipment categories available with accessible plus controls and
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
     feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
-  for (const category of ['Tattoos', 'Grafts', 'Grenades', 'Bombs', 'Mutagens', 'Toolkits', 'Rings', 'Scrolls', 'Other equipment']) {
+  for (const category of ['Tattoos', 'Grafts', 'Toolkits', 'Rings', 'Scrolls', 'Other equipment']) {
     expect(markup).toContain(`aria-label="Add ${category}" title="Add ${category}" aria-expanded="false"`)
     if (category !== 'Other equipment') expect(markup).not.toContain(`aria-label="Search ${category.toLowerCase()}"`)
   }

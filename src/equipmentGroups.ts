@@ -104,7 +104,7 @@ export function specificMagicItemName(entry: ContentEntry | undefined, name = en
     ?? (entry?.data.named_shield || sourceName === 'Scale of Igroon' ? 'Shield' : ''))
   const base = !!entry?.data.named_armor_elven && rawBase === 'Chain Shirt' ? 'Elven Chain Shirt' : rawBase
   const source = sourceName === 'Soulcutter (Artifact)' ? 'Soulcutter'
-    : owned ? sourceName.replace(/ \(Artifact\)/gi, '') : sourceName
+    : owned || sourceName === "Slithermaw's Bane (Artifact)" ? sourceName.replace(/ \(Artifact\)/gi, '') : sourceName
   const lowerSource = source.toLowerCase()
   const lowerBase = base.toLowerCase()
   return base && !lowerSource.endsWith(lowerBase) && !lowerSource.startsWith(`${lowerBase} of `)

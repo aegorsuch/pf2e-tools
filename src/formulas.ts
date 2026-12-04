@@ -1,5 +1,6 @@
 import { abilityMod, alchemistFields, automaticFeatGrants, featTakenLevel, investigatorMethodologies, ranksAt } from './builder'
 import { featRarity } from './featAccess'
+import { setBombEquipmentQty } from './gradedItems'
 import type { Character, ContentEntry } from './types'
 
 export const STANDARD_SNARE_FORMULAS = ['Pit Illusion Snare', 'Shadow Cloak Snare']
@@ -69,6 +70,14 @@ export function munitionsLimits(c: Character) {
 const hasFeat = (c: Character, name: string) => c.feats.some(feat => feat.name === name && featTakenLevel(feat) <= c.level)
 
 export const munitionsMachinist = (c: Character) => hasFeat(c, 'Munitions Machinist')
+
+export function munitionEquipment(c: Character, entries: ContentEntry[], entry: ContentEntry, batches: number) {
+  if (!isMunitionsAmmunition(entry)) return setBombEquipmentQty(c, entries, entry, batches)
+  const qty = batches * 4
+  const have = c.equipment.find(item => item.name === entry.name)
+  if (!have) return qty > 0 ? [...c.equipment, { name: entry.name, qty }] : c.equipment
+  return qty > 0 ? c.equipment.map(item => item === have ? { ...item, qty } : item) : c.equipment.filter(item => item !== have)
+}
 
 export function preciousMunitions(c: Character) {
   if (!hasFeat(c, 'Precious Munitions')) return []

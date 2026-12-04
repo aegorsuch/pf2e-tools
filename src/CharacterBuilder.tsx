@@ -14,9 +14,9 @@ import { featTakenLevel } from './featChoices'
 import { ABILITY_LABEL, WARRIOR_LEGEND_DAMAGE_TYPES, ancestryHitPointBreakdown, canUseThunderAndFang, deitySanctification, boostSlots, classFeatures, deityFavoredWeapons, deityLabel, divineApexAbilities, hasPersonalUpgradeSlot, warriorLegendWeakness } from './builder'
 import { ClassFeatures } from './ClassFeatures'
 import { classArchetypeSlotViews, featSectionGrants, SearchableFeatSlots } from './FeatSlots'
-import { ArmorList, PersonalUpgradeSlot, AugmentationCapacity, Augmentations, augmentationCount, BulkLimits, DermalPlatingToggle, Gadgets, GrenadeMods, GrenadeSpecialist, HandwrapsGear, MunitionsCrafter, SimplePoisons, WarmaskGear } from './GearSection'
+import { ArmorList, PersonalUpgradeSlot, AugmentationCapacity, Augmentations, augmentationCount, BulkLimits, DermalPlatingToggle, Gadgets, GrenadeMods, GrenadeSpecialist, HandwrapsGear, SimplePoisons, WarmaskGear } from './GearSection'
 import { adoptedAncestryText } from './featChoices'
-import { gradedItemBase, withUpgradedGradedGear } from './gradedItems'
+import { gradedItemBase, withUpgradedGradedGear, withoutStrayBatchEquipment } from './gradedItems'
 import { ActionIcon } from './ActionIcon'
 import { DamageRoll } from './SpellDamage'
 import { LanguagesSection } from './LanguagesSection'
@@ -38,7 +38,7 @@ import { clearItemGlitching, setEnduringMod } from './mechanicEnduring'
 import { TechnomancerFeatures } from './TechnomancerFeatures'
 import { GREATER_CROSS_PLATFORM_APPLICATION_FEAT, TECHNOMANCER_LANGUAGE_RULES, TECHNOMANCER_PROGRAMMING_LANGUAGES, VERSATILE_FIRMWARE_FEAT } from './technomancer'
 import { CharacterPictures } from './CharacterPictures'
-import { gadgetLimits, grenadeLimits, isGrenade, isMunitionsAmmunition, munitionsLimits, withBreachingGrenades } from './formulas'
+import { gadgetLimits, grenadeLimits, isGrenade, withBreachingGrenades } from './formulas'
 import { subclassBaseDescription, subclassFeatureRows } from './subclassFeatures'
 import { carriedBulk } from './carriedBulk'
 import { withSpellVariants } from './spellVariants'
@@ -451,14 +451,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
           : investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined} className={itemButtons ? undefined : 'equipment-name'} />{freeNote(
             autoEye && tattoos?.grantedEye ? 'eye-slash' : item.name === 'Storied Skin' && tattoos?.grantedSkin ? 'storied-skin'
               : autoSkillItem && tattoos?.free.has(`skill:${autoSkillItem.name}`) ? `skill:${autoSkillItem.name}` : `equipment:${index}`, display.name)}
-      <ActionIcon entry={displayEntry} />{(group === 'Mutagens' || group === 'Bombs') ? <span className="row" role="group" aria-label={`${item.name} quantity`}>
-        <button type="button" aria-label={`Decrease ${item.name} quantity`} disabled={item.qty <= 1}
-          onClick={() => save({ equipment: c.equipment.map((owned, i) => i === index
-            ? { ...owned, qty: owned.qty - 1, ...(owned.cheekQty ? { cheekQty: Math.min(owned.cheekQty, owned.qty - 1) } : {}) } : owned) })}>−</button>
-        <span>×{item.qty}</span>
-        <button type="button" aria-label={`Increase ${item.name} quantity`}
-          onClick={() => save({ equipment: c.equipment.map((owned, i) => i === index ? { ...owned, qty: owned.qty + 1 } : owned) })}>+</button>
-      </span> : item.qty > 1 && <span> x{item.qty}</span>}{' '}
+      <ActionIcon entry={displayEntry} />      {(group === 'Mutagens' || group === 'Bombs') ? <span>×{item.qty}</span> : item.qty > 1 && <span> x{item.qty}</span>}{' '}
       <KillersBeltRoll name={item.name} entry={entry} level={c.level} />
       {entry && isSupportedMutagen(entry) && <label><input type="checkbox" aria-label={`Active ${gradedItemBase(entry)}`}
         checked={activeMutagens(c, entries).some(mutagen => mutagen.name === gradedItemBase(entry))}
@@ -490,8 +483,8 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
     <div className="equipment-group-heading">
       {!hideHeading && <h4>{group}{tattoos && tattoos.capacity > 0 ? ` (${tattoos.used}/${tattoos.capacity} Free)` : ''}</h4>}
       {group === 'Rings' && <span aria-label="Rings used">{ringCount(c, entries)}/{ringCapacity(c)}</span>}
-      <button ref={addButton} type="button" className="icon-button" aria-label={`Add ${group}`} title={`Add ${group}`}
-        aria-expanded={adding} aria-controls={searchId} onClick={() => setAdding(!adding)}>+</button>
+      {!['Bombs', 'Mutagens', 'Grenades'].includes(group) && <button ref={addButton} type="button" className="icon-button" aria-label={`Add ${group}`} title={`Add ${group}`}
+        aria-expanded={adding} aria-controls={searchId} onClick={() => setAdding(!adding)}>+</button>}
     </div>
     <div id={searchId} hidden={!adding}>
       {adding && <EquipmentSearch c={c} entries={entries} save={save} category={group === 'Other equipment' ? undefined : group} onClose={() => {
@@ -789,8 +782,15 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const shieldCantrip = knowsSpell(c, entries, 'Shield')
   const boneShield = boneShieldActive(c)
   const raiseShieldLabel = shieldRaiseLabel(shield)
+  const strayEquipment = useMemo(() => withoutStrayBatchEquipment(c, entries), [c, entries])
+  useEffect(() => {
+    if (strayEquipment) void save({ equipment: strayEquipment })
+  }, [strayEquipment, save])
   const groupQuantity = (group: EquipmentGroupName) => equipmentGroups[group].reduce((total, row) => total + Math.max(0, row.item.qty), 0)
-  const weaponCount = ownedWeapons(c, entries).length + groupQuantity('Bombs')
+  const allOwnedWeapons = ownedWeapons(c, entries)
+  const weaponCount = allOwnedWeapons.filter(weapon => !(weapon.attachedTo && ['Bayonet', 'Reinforced Stock'].includes(weapon.name)
+    && allOwnedWeapons.some(source => source.id === weapon.attachedTo && source.attachedWeapon === weapon.name))).length
+    + groupQuantity('Bombs')
   const bombsPrepared = preparedByCategory(c, entries, 'Bombs')
   const mutagensPrepared = preparedByCategory(c, entries, 'Mutagens')
   const consumableGroupSummary = (group: 'Bombs' | 'Mutagens') => groupQuantity(group)
@@ -814,8 +814,6 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
     + Number(hasMagicWarriorMask(c) && !equipmentGroups['Other equipment'].some(row => row.item.name === SHADOWED_SCALE_MASK && row.item.qty > 0))
     + (hasPersonalUpgradeSlot(c) ? (c.personalUpgrades?.length ?? 0) : 0)
     + (c.gadgetPreparations ?? []).slice(0, gadgetLimits(c, entries)?.prepared ?? 0).filter(Boolean).length
-    + (c.munitionsPreparations ?? []).slice(0, munitionsLimits(c)?.prepared ?? 0)
-      .reduce((total, name) => total + (name ? entries.some(entry => entry.name === name && isMunitionsAmmunition(entry)) ? 4 : 1 : 0), 0)
   const handsUsed = equippedHands(c, entries)
   const handLimit = totalHandCapacity(c)
   const bulk = carriedBulk(c, entries)
@@ -1237,7 +1235,6 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
           {hasPersonalUpgradeSlot(c) && <h4>Personal Upgrade</h4>}
           <PersonalUpgradeSlot {...section} />
           <Gadgets {...section} />
-          <MunitionsCrafter {...section} />
           <EquipmentGroup {...section} group="Other equipment" rows={equipmentGroups['Other equipment']}
             backpack={backpack} backpackIndex={backpackIndex} bracelets={pairedEmpathyBracelets} skillItems={skillItems}
             simplePoisons={activeFeatsNamed(c, 'Poison Weapon').length > 0} />

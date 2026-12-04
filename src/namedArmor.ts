@@ -37,7 +37,7 @@ export const isIncendiaryArmor = (name?: string) => !!name && PLATE_VARIANTS['In
 export const mountainPoisonImmunities = (c: Character) =>
   (c.armors ?? []).filter(armor => isMountainArmor(armor.name) && armor.mountainPoisonImmunityActive)
 const SCALING_CLOTHING: Record<string, string> = { 'Cloister Robe': "Cloister Explorer's Clothing", 'Accoutrements of Bone': 'Accoutrements of Bone' }
-const ARMORS = new Set(['Ancestral Embrace', ANCESTRAL_HIDE, ANCESTRAL_LEATHER, ANCESTRAL_HEAVY_HIDE, "Slithermaw's Bane", "Slithermaw's Bane (Artifact)",
+const ARMORS = new Set(['Ancestral Embrace', ANCESTRAL_HIDE, ANCESTRAL_LEATHER, ANCESTRAL_HEAVY_HIDE, "Slithermaw's Bane (Artifact)",
   'Highhelm Stronghold Plate', 'Bastion of the Inheritor', 'Immortal Bastion', 'Library Robes', ...Object.keys(SCALING_CLOTHING), 'Numerian Steel Breastplate', 'Prismatic Plate', ...Object.keys(PLATE_VARIANTS)])
 const BASTION_NAMES: Record<string, string> = {
   'Highhelm Stronghold Plate': 'Highhelm Stronghold Bastion Plate',
