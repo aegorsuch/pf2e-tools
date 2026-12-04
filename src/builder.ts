@@ -11855,17 +11855,19 @@ export function crimsonClawUsesVersatileSlashing(c: Character, entries: ContentE
     .some(trait => /^versatile s$/i.test(trait))
 }
 
-function inheritedFreeHandManeuvers(c: Character, entries: ContentEntry[], weapon: OwnedWeapon) {
+function inheritedFreeHandManeuvers(c: Character, entries: ContentEntry[], weapon: OwnedWeapon): readonly string[] {
   const entry = weaponEntry(entries, weapon.name, weapon.id)
   if (!entry || isRanged(entry) || !weaponEquipped(c, entries, weapon)
     || !entry.traits.some(trait => /^free[- ]hand$/i.test(trait.trim()))) return []
-  const attacks = ownedWeapons(c, entries).filter(candidate => candidate.id !== weapon.id
-    && weaponCategory(weaponEntry(entries, candidate.name, candidate.id)) === 'Unarmed')
-  if (!attacks.some(attack => attack.id === FIST.id)) {
-    attacks.push({ id: FIST.id, name: FIST.name, potency: 0, striking: 0, runes: [] })
-  }
-  return [...new Set(attacks.flatMap(attack => weaponEntry(entries, attack.name, attack.id)?.traits ?? [])
-    .filter(trait => /^(?:grapple|parry|shove)$/i.test(trait.trim())))]
+  return memoForCharacter(c, entries, 'inheritedFreeHandManeuvers', weapon.id, () => {
+    const attacks = ownedWeapons(c, entries).filter(candidate => candidate.id !== weapon.id
+      && weaponCategory(weaponEntry(entries, candidate.name, candidate.id)) === 'Unarmed')
+    if (!attacks.some(attack => attack.id === FIST.id)) {
+      attacks.push({ id: FIST.id, name: FIST.name, potency: 0, striking: 0, runes: [] })
+    }
+    return [...new Set(attacks.flatMap(attack => weaponEntry(entries, attack.name, attack.id)?.traits ?? [])
+      .filter(trait => /^(?:grapple|parry|shove)$/i.test(trait.trim())))]
+  })
 }
 
 export function tailbladeInheritance(c: Character, entries: ContentEntry[], weapon: OwnedWeapon) {
