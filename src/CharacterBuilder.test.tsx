@@ -1555,7 +1555,7 @@ it('orders equipment groups alphabetically and separates grafts and tattoos from
     const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
     const equipment = markup.slice(markup.indexOf('<strong>Equipment</strong>'), markup.indexOf('<strong>Formulae</strong>'))
     const headers = [...equipment.matchAll(/<h4>([^<]+)(?:<small\b[^>]*>[^<]*<\/small>)?<\/h4>/g)].map(match => match[1].trim())
-    expect(headers).toEqual(['Other equipment', 'Rings', 'Scrolls', 'Shield'])
+    expect(headers).toEqual(['Other equipment', 'Rings', 'Shield'])
     expect(equipment).not.toContain('Cheek Pouches')
     expect(equipment).not.toContain('Store in cheek pouch')
     expect(equipment).not.toContain('Caligni Eyes')
@@ -1599,23 +1599,39 @@ it('orders equipment groups alphabetically and separates grafts and tattoos from
   } finally { content.entries = [] }
 })
 
-it('keeps empty Equipment categories available with accessible plus controls and lazy searches', () => {
+it('hides empty equipment categories while retaining the general equipment search', () => {
   content.entries = []
   const c: Character = { id: 'empty-equipment', systems: ['pf2e'], name: 'Test', level: 1,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
     feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
-  for (const category of ['Tattoos', 'Grafts', 'Toolkits', 'Rings', 'Scrolls', 'Other equipment']) {
+  for (const category of ['Rings', 'Other equipment']) {
     expect(markup).toContain(`aria-label="Add ${category}" title="Add ${category}" aria-expanded="false"`)
     if (category !== 'Other equipment') expect(markup).not.toContain(`aria-label="Search ${category.toLowerCase()}"`)
   }
   for (const category of ['Mask', 'Neck', 'Boots', 'Belt', 'Handwraps']) expect(markup).not.toContain(`<h4>${category}</h4>`)
-  expect(markup).toContain('<strong>Tattoos</strong>')
-  expect(markup).toContain('<strong>Grafts</strong>')
+  for (const category of ['Bombs', 'Grafts', 'Grenades', 'Mutagens', 'Scrolls', 'Spell Gems', 'Tattoos', 'Toolkits']) expect(markup).not.toContain(`<strong>${category}</strong>`)
   expect(markup).not.toContain('<h4>Grafts</h4>')
   expect(markup).not.toContain('do not impose body-slot limits')
   expect(markup).not.toContain('<h4>Worn Items</h4>')
   expect(c.equipment).toEqual([])
+})
+
+it('shows scroll and spell gem sections only while items remain', () => {
+  const c: Character = { id: 'magic-items', systems: ['pf2e', 'sf2e'], name: 'Test', level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [{ name: '1st-rank Scroll', qty: 1 }, { name: '1st-rank spell gem', qty: 2 }],
+    scrollAdeptPreparations: [{ spellId: 'fear', name: 'Fear', rank: 1 }],
+    viperSpellGems: { 1: { spellId: 'delete', name: 'Delete' } },
+    lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
+  expect(markup).toContain('<strong>Scrolls</strong><span>2 Items</span>')
+  expect(markup).toContain('<strong>Spell Gems</strong><span>3 Items</span>')
+  const empty = renderToStaticMarkup(<CharacterBuilder character={{ ...c, equipment: [],
+    scrollAdeptPreparations: [{ ...c.scrollAdeptPreparations![0]!, used: true }],
+    viperSpellGems: { 1: { ...c.viperSpellGems![1], used: true } } }} onClose={() => {}} />)
+  expect(empty).not.toContain('<strong>Scrolls</strong>')
+  expect(empty).not.toContain('<strong>Spell Gems</strong>')
 })
 
 it('shows a locked Storied Skin tattoo for an active Tattooed Historian without duplicating saved equipment', () => {
@@ -1720,7 +1736,7 @@ it('counts equipped inventory, granted augmentations, armor, and prepared grenad
   expect(markup).toContain('<strong>Augmentations</strong><span><small aria-label="Augmentation capacity">2/')
   expect(markup).toContain('<strong>Grenades</strong><span>2/2 Prepared</span>')
   expect(markup).toMatch(/<strong>Equipment<\/strong><span>2 Items, /)
-  expect(markup).toContain('<strong>Toolkits</strong><span>0</span>')
+  expect(markup).not.toContain('<strong>Toolkits</strong>')
 })
 
 it('shows extra research field features at their unlocked levels', () => {
@@ -2317,8 +2333,8 @@ it('alphabetizes collapsible main sections without showing other feat slots', ()
   const headings = [...markup.matchAll(/<summary class="character-section-summary"><strong>([^<]+)<\/strong>/g)]
     .map((match) => match[1])
   expect(headings).toEqual([
-    'Ability Scores', 'Ancestry', 'Armor', ...(getSettings().autorecognitionLens ? ['Augmentations'] : []), 'Background', 'Bombs', 'Class', 'Dedications', 'Defense', 'Deity', 'Equipment', 'Formulae',
-    'General Feats', 'Grafts', 'Grenades', 'Languages', 'Minions', 'Mutagens', 'Picture', 'Senses and Speed', 'Skill Feats', 'Skills', 'Statuses', 'Tattoos', 'Toolkits', 'Weapons',
+    'Ability Scores', 'Ancestry', 'Armor', ...(getSettings().autorecognitionLens ? ['Augmentations'] : []), 'Background', 'Class', 'Dedications', 'Defense', 'Deity', 'Equipment', 'Formulae',
+    'General Feats', 'Languages', 'Minions', 'Picture', 'Senses and Speed', 'Skill Feats', 'Skills', 'Statuses', 'Weapons',
   ])
   expect(markup.match(/<details class="character-section">/g)).toHaveLength(headings.length)
   expect(markup).not.toContain('Other Feat Slots')

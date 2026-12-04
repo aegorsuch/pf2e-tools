@@ -96,6 +96,7 @@ export function carriedBulk(c: Character, entries: ContentEntry[]) {
   if (c.shield?.attachedWeapon) unknown = true
   for (const augmentation of c.augmentations ?? [])
     add(augmentationEntry(entries, augmentation.entryId))
-  if ((c.scrollAdeptPreparations ?? []).some(scroll => scroll && !scroll.used)) unknown = true
+  tenths += (c.scrollAdeptPreparations ?? []).filter(scroll => scroll && !scroll.used).length
+  tenths += Object.values(c.viperSpellGems ?? {}).filter(gem => !gem.used).length
   return { bulk: unknown ? undefined : Math.floor(tenths / 10), maximum: bulkLimits(c, entries).maximum }
 }

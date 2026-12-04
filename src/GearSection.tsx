@@ -2382,8 +2382,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
   )
 }
 
-export function BatchStepper({ c, entries, save, entry, category }: SectionProps & { entry: ContentEntry; category: 'Bombs' | 'Mutagens' }) {
-  const prepared = preparedByCategory(c, entries, category)
+export function BatchStepper({ c, entries, save, entry, prepared }: SectionProps & { entry: ContentEntry; prepared: ReturnType<typeof preparedByCategory> }) {
   if (!prepared) return null
   const base = gradedItemBase(entry)
   const batchKey = gadgetBaseName(base).trim().toLowerCase()
@@ -2398,7 +2397,8 @@ export function BatchStepper({ c, entries, save, entry, category }: SectionProps
   </span>
 }
 
-export function BombCards({ c, entries, save }: SectionProps) {
+export function BombCards({ c, entries, save, prepared }: SectionProps & { prepared?: ReturnType<typeof preparedByCategory> }) {
+  const bombPrepared = prepared ?? preparedByCategory(c, entries, 'Bombs')
   const handsUsed = equippedHands(c, entries)
   const weapons = ownedWeapons(c, entries)
   const unknownHands = weapons.some(weapon => !weapon.attachedTo && weapon.name !== HAFT_STRIKER_WEAPON.name
@@ -2413,7 +2413,7 @@ export function BombCards({ c, entries, save }: SectionProps) {
         return <div key={bomb.id} className="gear-card">
           <div className="weapon-offense-header">
             <strong><EntryDescription name={name} entry={bomb.item} className="equipment-name" /></strong>
-             <BatchStepper c={c} entries={entries} save={save} entry={bomb.item} category="Bombs" />
+             <BatchStepper c={c} entries={entries} save={save} entry={bomb.item} prepared={bombPrepared} />
             <label title={inPouch ? 'Retrieve this weapon from your cheek pouch first.'
               : unknownHands ? 'Weapon hands unavailable; sync weapon content or unequip the unknown weapon.' : undefined}>
               <input type="checkbox" aria-label={`Equipped ${name}`} checked={equipped} disabled={cannotEquip}

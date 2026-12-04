@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import { EquipmentSearch } from './EquipmentSearch'
 import { equipmentGroupName } from './equipmentGroups'
-import { OwnedScrollSpell, ScrollAdept, scrollAdeptLimits, scrollAdeptOptions } from './ScrollsSection'
+import { OwnedScrollSpell, OwnedSpellChip, ScrollAdept, ViperSpellGems, scrollAdeptLimits, scrollAdeptOptions, viperGemOptions, viperGemRanks } from './ScrollsSection'
 import type { Character, ContentEntry } from './types'
 
 const spell = (name: string, level: number, tradition = 'Arcane', traits: string[] = []): ContentEntry => ({
@@ -58,7 +58,8 @@ it('prepares different ranks, consumes scrolls, and resets without losing cancel
   function Sheet() {
     const [character, setCharacter] = useState(wizard)
     latest = character
-    return <ScrollAdept c={character} entries={entries} save={patch => setCharacter(previous => ({ ...previous, ...patch }))} />
+    const save = (patch: Partial<Character>) => setCharacter(previous => ({ ...previous, ...patch }))
+    return <><ScrollAdept c={character} entries={entries} save={save} /><ScrollAdept c={character} entries={entries} save={save} inventory /></>
   }
   const container = document.createElement('div')
   document.body.append(container)
@@ -125,6 +126,97 @@ it('groups owned scrolls and casts one from a stack without changing other items
     await act(async () => root.unmount())
     container.remove()
     confirm.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('provides Viper gems for each castable rank, from the database, spell cache, or owned chips', () => {
+  const blast = { ...spell('Blast', 1), systems: ['sf2e'] as const }
+  const cache = { ...spell('Delete', 1), systems: ['sf2e'] as const }
+  const chipSpell = { ...spell('Healing', 1, 'Divine'), systems: ['sf2e'] as const }
+  const locked = { ...spell('Unknown', 1), systems: ['sf2e'] as const }
+  const junk = { ...spell('Junk Spell', 1), systems: ['sf2e'] as const }
+  const viper: Character = { ...wizard, systems: ['sf2e'], className: 'Technomancer', level: 5,
+    technomancerProgrammingLanguage: 'Viper', feats: [],
+    spells: [{ name: blast.name, entryId: blast.id, rank: 1, cantrip: false }],
+    equipment: [{ name: '1st-rank spell chip', qty: 1, spellChipSpell: chipSpell.id }] }
+  const catalog: ContentEntry[] = [blast, cache, chipSpell, locked, junk].map(entry => ({ ...entry, systems: [...entry.systems] }))
+  expect(viperGemRanks(viper, catalog)).toEqual([1, 2, 3])
+  expect(viperGemOptions(viper, catalog, 1).map(entry => entry.name)).toEqual(['Blast', 'Delete', 'Healing'])
+  expect(viperGemOptions({ ...viper, equipment: [] }, catalog, 1).map(entry => entry.name)).toEqual(['Blast', 'Delete'])
+  const withJunk: Character = { ...viper, feats: [{ name: 'Junkomancer Dedication', type: 'Class Feat', level: 1 }],
+    spells: [...(viper.spells ?? []), { name: junk.name, entryId: junk.id, rank: 1, cantrip: false, bookSlot: 'junk:0' }] }
+  expect(viperGemOptions(withJunk, catalog, 1).map(entry => entry.name)).toContain('Junk Spell')
+  expect(viperGemOptions({ ...withJunk, feats: [] }, catalog, 1).map(entry => entry.name)).not.toContain('Junk Spell')
+  expect(viperGemRanks({ ...viper, technomancerProgrammingLanguage: 'DPS++' }, catalog)).toEqual([])
+  expect(viperGemRanks({ ...viper, level: 19 }, catalog)).toContain(10)
+})
+
+it('prepares, uses, and resets Viper gems without overwriting other ranks', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const blast: ContentEntry = { ...spell('Blast', 1), systems: ['sf2e'] }
+  let latest: Character = { ...wizard, systems: ['sf2e'], className: 'Technomancer', level: 3,
+    technomancerProgrammingLanguage: 'Viper', feats: [],
+    spells: [{ name: blast.name, entryId: blast.id, rank: 1, cantrip: false }] }
+  function Sheet() {
+    const [character, setCharacter] = useState(latest)
+    latest = character
+    const save = (patch: Partial<Character>) => setCharacter(previous => ({ ...previous, ...patch }))
+    return <><ViperSpellGems c={character} entries={[blast]} save={save} /><ViperSpellGems c={character} entries={[blast]} save={save} inventory /></>
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const click = async (label: string) => {
+    const button = document.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)
+    expect(button).not.toBeNull()
+    await act(async () => button!.click())
+  }
+  try {
+    await act(async () => root.render(<Sheet />))
+    await click('Rank 1 spell gem')
+    await click('Select Blast')
+    await click('Rank 2 spell gem')
+    await click('Select Blast')
+    expect(Object.keys(latest.viperSpellGems ?? {})).toEqual(['1', '2'])
+    await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Use')!.click())
+    expect(latest.viperSpellGems?.[1].used).toBe(true)
+    expect(latest.viperSpellGems?.[2].used).toBeUndefined()
+    confirm.mockReturnValueOnce(false)
+    await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Daily preparations')!.click())
+    expect(Object.keys(latest.viperSpellGems ?? {})).toHaveLength(2)
+    await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Daily preparations')!.click())
+    expect(latest.viperSpellGems).toEqual({})
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    confirm.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('records spells in owned spell chips for Viper preparations', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const blast: ContentEntry = { ...spell('Blast', 1), systems: ['sf2e'] }
+  let latest: Character = { ...wizard, systems: ['sf2e'], className: 'Technomancer',
+    technomancerProgrammingLanguage: 'Viper', equipment: [{ name: '1st-rank spell chip', qty: 1 }] }
+  function Sheet() {
+    const [character, setCharacter] = useState(latest)
+    latest = character
+    return <OwnedSpellChip c={character} entries={[blast]} index={0} save={patch => setCharacter(previous => ({ ...previous, ...patch }))} />
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<Sheet />))
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Spell on 1st-rank spell chip"]')!.click())
+    await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Spell on 1st-rank spell chip: Blast"]')!.click())
+    expect(latest.equipment[0].spellChipSpell).toBe(blast.id)
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
     vi.unstubAllGlobals()
   }
 })

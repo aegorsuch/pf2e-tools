@@ -8,6 +8,7 @@ import { ANCESTRAL_AVATAR } from './battleForms'
 import { makeNamedArmorEntries, makeNamedShieldEntry, namedArmorAbilities, SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR } from './namedArmor'
 import { specificMagicItemName } from './equipmentGroups'
 import { NamedArmorAbilities } from './NamedArmorAbilities'
+import { armorHeaderLabel } from './CharacterBuilder'
 import { SkillsSection } from './SkillsSection'
 import { SpellsSection } from './SpellsSection'
 import type { Character, ContentEntry, OwnedArmor, OwnedShield } from './types'
@@ -1078,6 +1079,14 @@ it("labels Slithermaw's Bane as an Elven Chain Shirt", () => {
   const generated =   armorEntry(character, entries, artifact.name)!
   expect(specificMagicItemName(generated)).toBe("Slithermaw's Bane Elven Chain Shirt")
     expect(specificMagicItemName(generated, generated.name, true)).toBe("Slithermaw's Bane Elven Chain Shirt")
+})
+
+it("shows Slithermaw's Bane and investment in the armor header", () => {
+  for (const name of ["Slithermaw's Bane", "Slithermaw's Bane (Artifact)"]) {
+    const c = { ...character, armors: [{ ...owned(name), potency: 1 }] }
+    expect(armorHeaderLabel(c, [chain, elven, bane, artifact]))
+      .toBe("Slithermaw's Bane Elven Chain Shirt (Invested)")
+  }
 })
 
 it("scales Slithermaw's Bane Moonweave and Sunweave runes with character level", () => {

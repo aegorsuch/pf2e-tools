@@ -87,7 +87,7 @@ it('increments prepared alchemist items one at a time and synchronizes equipment
   const character: Character = { ...c, className: 'Alchemist', formulas: [bomb.name], alchemyItemCounts: true,
     dailyCrafting: { 'bottled lightning': 1 }, equipment: [{ name: bomb.name, qty: 1 }] }
   const save = vi.fn()
-  const stepper = BatchStepper({ c: character, entries: [bomb], save, entry: bomb, category: 'Bombs' })!
+  const stepper = BatchStepper({ c: character, entries: [bomb], save, entry: bomb, prepared: preparedByCategory(character, [bomb], 'Bombs') })!
   const buttons = Children.toArray(stepper.props.children).filter(isValidElement)
   const increase = buttons[2] as ReactElement<{ onClick: () => void }>
   increase.props.onClick()

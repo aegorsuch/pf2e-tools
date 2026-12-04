@@ -4,7 +4,7 @@ export const WORN_EQUIPMENT_GROUPS = [
   'Face', 'Feet', 'Gloves', 'Hands', 'Handwraps', 'Head', 'Headband', 'Headwear', 'Mask', 'Neck', 'Necklaces', 'Rings', 'Shoulders',
   'Throat', 'Torso', 'Wrists', 'Other Worn Items',
 ] as const
-export const EQUIPMENT_GROUPS = ['Arrows', 'Bolts', 'Bombs', 'Bullets', 'Grafts', 'Grenades', 'Mutagens', 'Other equipment', 'Poisons', 'Scrolls', 'Tattoos', 'Toolkits', ...WORN_EQUIPMENT_GROUPS] as const
+export const EQUIPMENT_GROUPS = ['Arrows', 'Bolts', 'Bombs', 'Bullets', 'Grafts', 'Grenades', 'Mutagens', 'Other equipment', 'Poisons', 'Scrolls', 'Spell Gems', 'Tattoos', 'Toolkits', ...WORN_EQUIPMENT_GROUPS] as const
 export type EquipmentGroupName = typeof EQUIPMENT_GROUPS[number]
 export type EntryKind =
   | 'feat' | 'weapon' | 'armor' | 'spell' | 'ritual' | 'item' | 'ancestry' | 'class'
@@ -351,8 +351,9 @@ export interface Character {
   classArchetypeDisplacedFeats?: { className: string; feat: Character['feats'][number] }[]
   skippedFeatSlots?: string[]
   dismissedFeatSlots?: string[]
-  equipment: { name: string; qty: number; group?: EquipmentGroupName | 'Belts' | 'Waist'; scrollSpell?: string; cheekQty?: number; cheekPreparedQty?: number; mechanicRigQty?: number; mechanicMedicMods?: MedicMod[]; mechanicItemId?: string; equipped?: boolean }[]
+  equipment: { name: string; qty: number; group?: EquipmentGroupName | 'Belts' | 'Waist'; scrollSpell?: string; spellGemSpell?: string; spellChipSpell?: string; cheekQty?: number; cheekPreparedQty?: number; mechanicRigQty?: number; mechanicMedicMods?: MedicMod[]; mechanicItemId?: string; equipped?: boolean }[]
   scrollAdeptPreparations?: ({ spellId: string; name: string; rank: number; used?: boolean } | null)[]
+  viperSpellGems?: Record<number, { spellId: string; name: string; used?: boolean }>
   simplePoisonsSpent?: number
   poisonWeaponActive?: boolean
   apexAugmentationId?: string

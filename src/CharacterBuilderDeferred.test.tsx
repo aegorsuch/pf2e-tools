@@ -447,7 +447,7 @@ it('keeps section summaries current without mounting closed section controls', (
   expect(markup).not.toContain('Search formulas')
   expect(markup).not.toContain('Companion type')
   expect(markup).not.toContain('Search spells')
-  expect(render({ ...c, formulas: [], companions: [], spells: [] })).toContain('<span>0</span>')
+  expect(render({ ...c, formulas: [], companions: [], spells: [] })).toContain('<span>0 Known</span>')
   expect(render({ ...c, formulas: [], companions: [], spells: [] })).toContain('0 minions')
   expect(render({ ...c, formulas: [], companions: [], spells: [], spellcasting: undefined })).toContain('0/11 spells')
 })
@@ -1150,23 +1150,25 @@ it('updates equipment groups when inventory or catalog changes', async () => {
     await render(c, catalog)
     const equipment = [...container.querySelectorAll('details')].find(details =>
       details.querySelector('summary strong')?.textContent === 'Equipment')!
-    const grafts = [...container.querySelectorAll('details')].find(details =>
-      details.querySelector('summary strong')?.textContent === 'Grafts')!
-    const tattoos = [...container.querySelectorAll('details')].find(details =>
-      details.querySelector('summary strong')?.textContent === 'Tattoos')!
     await act(async () => {
-      for (const section of [equipment, grafts, tattoos]) { section.open = true; section.dispatchEvent(new Event('toggle')) }
+      equipment.open = true; equipment.dispatchEvent(new Event('toggle'))
     })
     const group = (name: string) => [...equipment.querySelectorAll('.equipment-group')]
       .find(element => element.querySelector('h4')?.textContent === name)?.textContent ?? ''
     expect(group('Grafts')).not.toContain('Test Item')
     const equipped = { ...c, equipment: [{ name: 'Test Item', qty: 1 }] }
     await render(equipped, catalog)
+    const grafts = [...container.querySelectorAll('details')].find(details =>
+      details.querySelector('summary strong')?.textContent === 'Grafts')!
+    await act(async () => { grafts.open = true; grafts.dispatchEvent(new Event('toggle')) })
     expect(grafts.textContent).toContain('Test Item')
     expect(equipment.textContent).not.toContain('Test Item')
     expect(equipment.querySelector('summary')?.textContent).toContain('0 Items')
     await render(equipped, [{ ...item, data: { item_category: 'Tattoos' } }])
-    expect(grafts.textContent).not.toContain('Test Item')
+    expect(container.contains(grafts)).toBe(false)
+    const tattoos = [...container.querySelectorAll('details')].find(details =>
+      details.querySelector('summary strong')?.textContent === 'Tattoos')!
+    await act(async () => { tattoos.open = true; tattoos.dispatchEvent(new Event('toggle')) })
     expect(tattoos.textContent).toContain('Test Item')
   } finally {
     await act(async () => root.unmount())

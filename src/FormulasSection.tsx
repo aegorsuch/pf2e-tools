@@ -260,8 +260,12 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   if (limits.grenade !== undefined) pools.push({ id: 'grenade', limit: limits.grenade, matches: category => category === 'Grenades' })
   const batches = c.dailyCrafting ?? {}
   const poolOf = (category: string, entry?: ContentEntry) => pools.find(pool => pool.matches(category, entry))
-  const poolUsed = (pool: typeof pools[number]) => [...knownGroups].reduce((sum, [category, group]) => sum
-    + group.reduce((inner, { formula, entry }) => inner + (poolOf(category, entry) === pool ? batches[key(formula.name)] ?? 0 : 0), 0), 0)
+  const poolTotals = new Map(pools.map(pool => [pool, 0]))
+  for (const [category, group] of knownGroups) for (const { formula, entry } of group) {
+    const pool = poolOf(category, entry)
+    if (pool) poolTotals.set(pool, (poolTotals.get(pool) ?? 0) + (batches[key(formula.name)] ?? 0))
+  }
+  const poolUsed = (pool: typeof pools[number]) => poolTotals.get(pool) ?? 0
   const setBatches = (name: string, value: number, bomb?: ContentEntry, munition?: ContentEntry) => {
     const next = Math.max(0, value)
     const equipment = munition ? munitionEquipment(c, entries, munition, next) : bomb ? setBombEquipmentQty(c, entries, bomb, isGrenade(bomb) || c.className === 'Alchemist' ? next : next * 2) : undefined

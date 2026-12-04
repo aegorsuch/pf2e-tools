@@ -48,6 +48,7 @@ import { MYSTIC_CONNECTIONS } from './mystic'
 import { OPERATIVE_EXPLOITS } from './starfinderSubclasses'
 import type { Character, ContentEntry, EntryKind, TechnomancerProgrammingLanguage } from './types'
 import { equipmentDisplayName, equipmentGroupName, isKillersBelt, killersBeltGrade, type EquipmentGroupName } from './equipmentGroups'
+import { isSlithermawBane } from './namedArmor'
 import { DivineIntercessions } from './intercessionPicker'
 import { syncDivineBoonFeats } from './divineIntercessions'
 import { NamedArmorAbilities } from './NamedArmorAbilities'
@@ -59,7 +60,7 @@ import { getSettings } from './settings'
 import { arcaneThesisOptions, selectedArcaneThesis, VERSATILE_THESIS_FEAT, type ArcaneThesis } from './arcaneTheses'
 import { fatalMethodOptions, selectedFatalMethod, type FatalMethod } from './fatalMethods'
 import { WitchwarperAnchor } from './WitchwarperFeatures'
-import { ScrollAdept, OwnedScrollSpell } from './ScrollsSection'
+import { ScrollAdept, OwnedScrollSpell, OwnedSpellChip, ViperSpellGems } from './ScrollsSection'
 import { selectedShoantiEmblem } from './shoantiEmblem'
 
 const LEVELED_SUBCLASS_CLASSES = ['Alchemist', 'Animist', 'Barbarian', 'Champion', 'Gunslinger', 'Inventor', 'Ranger', 'Rogue']
@@ -325,13 +326,15 @@ function ancestryFeatureRows(entry: ContentEntry | undefined, c: Character, entr
 
 type EquipmentRow = { item: Character['equipment'][number]; index: number; entry?: ContentEntry }
 const itemCountLabel = (count: number) => `${count} ${count === 1 ? 'Item' : 'Items'}`
-function armorHeaderLabel(c: Character, entries: ContentEntry[]) {
+export function armorHeaderLabel(c: Character, entries: ContentEntry[]) {
   const worn = wornArmor(c, entries)
   if (!worn) return itemCountLabel(ownedArmors(c, entries).length)
-  return `${armorDisplayName(worn, armorEntry(c, entries, worn.name, worn.id))}${investedArmor(c, entries, worn) ? ' (Invested)' : ''}`
+  const name = isSlithermawBane(worn.name) ? "Slithermaw's Bane Elven Chain Shirt"
+    : armorDisplayName(worn, armorEntry(c, entries, worn.name, worn.id))
+  return `${name}${investedArmor(c, entries, worn) ? ' (Invested)' : ''}`
 }
 const visibleEquipmentGroup = (group: EquipmentGroupName): EquipmentGroupName =>
-  ['Rings', 'Scrolls', 'Tattoos', 'Toolkits', 'Grafts', 'Grenades', 'Bombs', 'Mutagens'].includes(group) ? group : 'Other equipment'
+  ['Rings', 'Scrolls', 'Spell Gems', 'Tattoos', 'Toolkits', 'Grafts', 'Grenades', 'Bombs', 'Mutagens'].includes(group) ? group : 'Other equipment'
 
 function scaledKillersBeltEntry(entry: ContentEntry | undefined, level: number) {
   if (!entry || !isKillersBelt(entry.name)) return entry
@@ -352,9 +355,9 @@ export function ShoantiEmblemSlot({ c, entries, free = 0 }: SectionProps & { fre
   </li></ul>
 }
 
-function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simplePoisons = false, backpack, backpackIndex = -1, skillItems = [], hideHeading = false }: SectionProps & {
+function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simplePoisons = false, backpack, backpackIndex = -1, skillItems = [], hideHeading = false, prepared }: SectionProps & {
   group: EquipmentGroupName; rows: EquipmentRow[]; bracelets?: string[]; simplePoisons?: boolean; backpack?: string; backpackIndex?: number
-  skillItems?: ReturnType<typeof automaticSkillItems>; hideHeading?: boolean
+  skillItems?: ReturnType<typeof automaticSkillItems>; hideHeading?: boolean; prepared?: ReturnType<typeof preparedByCategory>
 }) {
   const [adding, setAdding] = useState(false)
   const searchId = useId()
@@ -451,7 +454,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
           : investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined} className={itemButtons ? undefined : 'equipment-name'} />{freeNote(
             autoEye && tattoos?.grantedEye ? 'eye-slash' : item.name === 'Storied Skin' && tattoos?.grantedSkin ? 'storied-skin'
               : autoSkillItem && tattoos?.free.has(`skill:${autoSkillItem.name}`) ? `skill:${autoSkillItem.name}` : `equipment:${index}`, display.name)}
-      <ActionIcon entry={displayEntry} />      {(group === 'Mutagens' || group === 'Bombs') ? null : item.qty > 1 && <span> x{item.qty}</span>}{group === 'Mutagens' && entry && <BatchStepper c={c} entries={entries} save={save} entry={entry} category="Mutagens" />}{' '}
+      <ActionIcon entry={displayEntry} />      {(group === 'Mutagens' || group === 'Bombs') ? null : item.qty > 1 && <span> x{item.qty}</span>}{group === 'Mutagens' && entry && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={prepared} />}{' '}
       <KillersBeltRoll name={item.name} entry={entry} level={c.level} />
       {entry && isSupportedMutagen(entry) && <label><input type="checkbox" aria-label={`Active ${gradedItemBase(entry)}`}
         checked={activeMutagens(c, entries).some(mutagen => mutagen.name === gradedItemBase(entry))}
@@ -471,7 +474,9 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
             ? { mechanicEnduringMod: undefined } : {}) })
       })}>Remove</button>}
       <HighTechMedic c={c} save={save} index={index} entry={entry} />
-      {group === 'Scrolls' && <OwnedScrollSpell c={c} entries={entries} save={save} index={index} entry={entry} />}
+      {(group === 'Scrolls' || group === 'Spell Gems') && <OwnedScrollSpell c={c} entries={entries} save={save} index={index} entry={entry} gem={group === 'Spell Gems'} />}
+      {c.systems.includes('sf2e') && group === 'Other equipment' && /^\d+(?:st|nd|rd|th)-rank spell chip$/i.test(item.name)
+        && <OwnedSpellChip c={c} entries={entries} save={save} index={index} />}
       {entry?.name === 'Shadowed Scale, the Jungle Secret' && <NamedArmorAbilities entry={entry} />}
       {entry && isGrenade(entry) && c.className === 'Mechanic' && c.systems.includes('sf2e') && <>
         <GrenadeMods c={c} grenade={entry} label={item.name} itemKey={`equipment:${item.name}`} save={save} />
@@ -495,8 +500,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
     {group === 'Other equipment' && <HandwrapsGear c={c} entries={entries} save={save} />}
     {group === 'Tattoos' && <ShoantiEmblemSlot c={c} entries={entries} save={save}
       free={tattoos?.free.get('shoanti-emblem') ?? 0} />}
-    {group === 'Bombs' ? <BombCards c={c} entries={entries} save={save} /> : body}
-    {group === 'Scrolls' && <ScrollAdept c={c} entries={entries} save={save} />}
+    {group === 'Bombs' ? <BombCards c={c} entries={entries} save={save} prepared={prepared} /> : body}
   </div>
 }
 
@@ -754,7 +758,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const skillItems = useMemo(() => settings.automaticGear ? automaticSkillItems(c, entries) : [], [c, entries, settings])
   const equipmentGroups = useMemo(() => {
     const groups: Record<EquipmentGroupName, EquipmentRow[]> = {
-      Arrows: [], Bolts: [], Bombs: [], Bullets: [], Grafts: [], Grenades: [], Mutagens: [], 'Other equipment': [], Poisons: [], Scrolls: [], Tattoos: [], Toolkits: [],
+      Arrows: [], Bolts: [], Bombs: [], Bullets: [], Grafts: [], Grenades: [], Mutagens: [], 'Other equipment': [], Poisons: [], Scrolls: [], 'Spell Gems': [], Tattoos: [], Toolkits: [],
       Arms: [], Backpacks: [], Belt: [], Body: [], Boots: [], Bracelets: [], Chest: [], Cloaks: [], Clothing: [],
       Eyes: [], Eyewear: [], Face: [], Feet: [], Gloves: [], Hands: [], Handwraps: [], Head: [], Headband: [], Headwear: [],
       Mask: [], Neck: [], Necklaces: [], Rings: [], Shoulders: [], Throat: [], Torso: [], Wrists: [], 'Other Worn Items': [],
@@ -810,10 +814,16 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const toolkitCount = groupQuantity('Toolkits') + automaticQuantity('Toolkits')
     + (c.systems.includes('sf2e') && c.augmentations?.some(item => isQuantumMultitoolAppendage(item.name)) ? 3 : 0)
   const grenadePreparationLimit = grenadeLimits(c, entries)?.prepared ?? 0
-  const grenadeCount = groupQuantity('Grenades') + (c.grenadePreparations ?? []).slice(0, grenadePreparationLimit).filter(Boolean).length
+  const grenadeCount = groupQuantity('Grenades') + (c.grenadePreparations ?? []).slice(0, grenadePreparationLimit)
+    .filter((name, index) => name && !c.grenadeUsed?.[index]).length
   const pairedEmpathyBracelets = companionEmpathyBracelets(c, entries)
-  const equipmentCount = (['Other equipment', 'Rings', 'Scrolls'] as const)
+  const preparedScrolls = (c.scrollAdeptPreparations ?? []).filter(scroll => scroll && !scroll.used).length
+  const preparedGems = Object.values(c.viperSpellGems ?? {}).filter(gem => !gem.used).length
+  const scrollCount = groupQuantity('Scrolls') + preparedScrolls
+  const gemCount = groupQuantity('Spell Gems') + preparedGems
+  const equipmentCount = (['Other equipment', 'Rings', 'Scrolls', 'Spell Gems'] as const)
     .reduce((total, group) => total + groupQuantity(group) + automaticQuantity(group), 0)
+    + preparedScrolls + preparedGems
     + Number(!!backpack && backpackIndex < 0) + pairedEmpathyBracelets.length + ownedShields(c).length
     + Number(c.systems.includes('pf2e') && activeFeatsNamed(c, 'Orc Warmask').length > 0)
     + Number(hasMagicWarriorMask(c) && !equipmentGroups['Other equipment'].some(row => row.item.name === SHADOWED_SCALE_MASK && row.item.qty > 0))
@@ -962,10 +972,10 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         </div>
       </DeferredDetails>
 
-      {c.systems.includes('pf2e') && <DeferredDetails>
+      {c.systems.includes('pf2e') && groupQuantity('Bombs') > 0 && <DeferredDetails>
         <summary className="character-section-summary"><strong>Bombs</strong><span>{bombsPrepared ? `${bombsPrepared.used}/${bombsPrepared.limit} Prepared` : consumableGroupSummary('Bombs')}</span></summary>
         <div className="character-section-content">
-          <EquipmentGroup {...section} group="Bombs" rows={equipmentGroups.Bombs} hideHeading />
+          <EquipmentGroup {...section} group="Bombs" rows={equipmentGroups.Bombs} prepared={bombsPrepared} hideHeading />
         </div>
       </DeferredDetails>}
 
@@ -1244,7 +1254,6 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
             backpack={backpack} backpackIndex={backpackIndex} bracelets={pairedEmpathyBracelets} skillItems={skillItems}
             simplePoisons={activeFeatsNamed(c, 'Poison Weapon').length > 0} />
           <EquipmentGroup {...section} group="Rings" rows={equipmentGroups.Rings} skillItems={skillItems} />
-          <EquipmentGroup {...section} group="Scrolls" rows={equipmentGroups.Scrolls} />
           <h4>Shield</h4>
           <ArmorList {...section} part="shield" />
           <EquipmentSearch {...section} />
@@ -1254,21 +1263,24 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       <DeferredDetails>
         <FormulasSummary {...section} />
         <FormulasContent {...section} />
+        <div className="character-section-content"><ScrollAdept {...section} /><ViperSpellGems {...section} />
+          {grenadeCount === 0 && <GrenadeSpecialist {...section} />}
+        </div>
       </DeferredDetails>
       {featSection('general')}
-      {c.systems.includes('pf2e') && <DeferredDetails>
+      {c.systems.includes('pf2e') && groupQuantity('Grafts') > 0 && <DeferredDetails>
         <summary className="character-section-summary"><strong>Grafts</strong><span>{groupQuantity('Grafts')}</span></summary>
         <div className="character-section-content">
           <EquipmentGroup {...section} group="Grafts" rows={equipmentGroups.Grafts} hideHeading />
         </div>
       </DeferredDetails>}
-      <DeferredDetails>
+      {grenadeCount > 0 && <DeferredDetails>
         <summary className="character-section-summary"><strong>Grenades</strong><span>{grenadePreparationLimit > 0 ? `${Math.max(grenadesPrepared?.used ?? 0, (c.grenadePreparations ?? []).slice(0, grenadePreparationLimit).filter(Boolean).length)}/${grenadePreparationLimit} Prepared` : grenadeCount}</span></summary>
         <div className="character-section-content">
           <GrenadeSpecialist {...section} />
           <EquipmentGroup {...section} group="Grenades" rows={equipmentGroups.Grenades} hideHeading />
         </div>
-      </DeferredDetails>
+      </DeferredDetails>}
       <DeferredDetails>
         <summary className="character-section-summary">
           <strong>Languages</strong>
@@ -1284,10 +1296,10 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         <MinionsSummary {...section} />
         <MinionsContent {...section} />
       </DeferredDetails>
-      {c.systems.includes('pf2e') && <DeferredDetails>
+      {c.systems.includes('pf2e') && groupQuantity('Mutagens') > 0 && <DeferredDetails>
         <summary className="character-section-summary"><strong>Mutagens</strong><span>{mutagensPrepared ? `${mutagensPrepared.used}/${mutagensPrepared.limit} Prepared` : consumableGroupSummary('Mutagens')}</span></summary>
         <div className="character-section-content">
-          <EquipmentGroup {...section} group="Mutagens" rows={equipmentGroups.Mutagens} hideHeading />
+          <EquipmentGroup {...section} group="Mutagens" rows={equipmentGroups.Mutagens} prepared={mutagensPrepared} hideHeading />
         </div>
       </DeferredDetails>}
       <DeferredDetails>
@@ -1295,6 +1307,13 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         <DeferredContent>{() => <CharacterPictures picture={c.picture}
           save={picture => save({ picture })} />}</DeferredContent>
       </DeferredDetails>
+      {scrollCount > 0 && <DeferredDetails>
+        <summary className="character-section-summary"><strong>Scrolls</strong><span>{itemCountLabel(scrollCount)}</span></summary>
+        <div className="character-section-content">
+          <EquipmentGroup {...section} group="Scrolls" rows={equipmentGroups.Scrolls} hideHeading />
+          <ScrollAdept {...section} inventory />
+        </div>
+      </DeferredDetails>}
       <DeferredDetails>
         <SensesAndSpeedSummary {...section} />
         <div className="character-section-content">
@@ -1312,12 +1331,19 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         <SnaresSummary {...section} />
         <SnaresContent {...section} />
       </DeferredDetails>}
+      {gemCount > 0 && <DeferredDetails>
+        <summary className="character-section-summary"><strong>Spell Gems</strong><span>{itemCountLabel(gemCount)}</span></summary>
+        <div className="character-section-content">
+          <EquipmentGroup {...section} group="Spell Gems" rows={equipmentGroups['Spell Gems']} hideHeading />
+          <ViperSpellGems {...section} inventory />
+        </div>
+      </DeferredDetails>}
       <SpellsPanel {...section} />
       <DeferredDetails>
         <StatusesSummary {...section} />
         <StableStatusesContent {...section} settings={getSettings()} featSlots={featSlots} />
       </DeferredDetails>
-      <DeferredDetails>
+      {tattooCount > 0 && <DeferredDetails>
         <summary className="character-section-summary"><strong>Tattoos</strong>
           <span>{tattooCount}{(() => {
             const tattoos = tattooInvestmentDetails(c, entries)
@@ -1327,13 +1353,13 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         <div className="character-section-content">
           <EquipmentGroup {...section} group="Tattoos" rows={equipmentGroups.Tattoos} skillItems={skillItems} hideHeading />
         </div>
-      </DeferredDetails>
-      <DeferredDetails>
+      </DeferredDetails>}
+      {toolkitCount > 0 && <DeferredDetails>
         <summary className="character-section-summary"><strong>Toolkits</strong><span>{toolkitCount}</span></summary>
         <div className="character-section-content">
           <EquipmentGroup {...section} group="Toolkits" rows={equipmentGroups.Toolkits} skillItems={skillItems} hideHeading />
         </div>
-      </DeferredDetails>
+      </DeferredDetails>}
       <DeferredDetails>
         <summary className="character-section-summary"><strong>Weapons</strong>
           <span>{weaponCount} Weapons, {handsUsed}/{handLimit} Hands</span>

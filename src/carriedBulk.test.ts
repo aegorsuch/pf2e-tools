@@ -20,6 +20,16 @@ it('sums light bulk before rounding and includes carried armor', () => {
   expect(carriedBulk({ ...c, armors: [{ ...c.armors![0], worn: true }] }, entries).bulk).toBe(2)
 })
 
+it('counts only unspent temporary scrolls and gems as light bulk', () => {
+  const scroll = { spellId: 'fear', name: 'Fear', rank: 1 }
+  const gem = { spellId: 'fear', name: 'Fear' }
+  const c: Character = { ...character,
+    scrollAdeptPreparations: [...Array.from({ length: 5 }, () => scroll), { ...scroll, used: true }],
+    viperSpellGems: { ...Object.fromEntries(Array.from({ length: 5 }, (_, i) => [i + 1, gem])), 6: { ...gem, used: true } } }
+  expect(carriedBulk(c, []).bulk).toBe(1)
+  expect(carriedBulk({ ...c, scrollAdeptPreparations: [] }, []).bulk).toBe(0)
+})
+
 it('counts every weapon in a stack without removing spent weapons from inventory', () => {
   const javelin = item('Javelin', 0.1, 'weapon')
   const c: Character = { ...character, weapons: [{ id: 'javelin', name: 'Javelin', potency: 0, striking: 0,

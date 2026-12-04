@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
-import { abilityMod, activeFeatsNamed, classSpellcasting, classSpellSlots, wizardArchetypeSpellSlots, wizardSchoolBookSpells, type SectionProps } from './builder'
+import { abilityMod, activeFeatsNamed, classSpellcasting, classSpellSlots, junkomancerSpellSlots, technomancerFirmwareLanguages, wizardArchetypeSpellSlots, wizardSchoolBookSpells, type SectionProps } from './builder'
 import { confirmRemoval } from './confirmRemoval'
 import { EntryDescription } from './EntryDescription'
 import { SearchableSelect } from './SearchableSelect'
 import { SpellActions } from './SpellDamage'
+import { TECHNOMANCER_LANGUAGE_RULES } from './technomancer'
 import type { Character, ContentEntry } from './types'
 
 type Preparation = NonNullable<Character['scrollAdeptPreparations']>[number]
@@ -58,7 +59,7 @@ function AdeptPicker({ index, current, available, disabled, onChange }: {
   </SearchableSelect>
 }
 
-export function ScrollAdept({ c, entries, save }: SectionProps) {
+export function ScrollAdept({ c, entries, save, inventory = false }: SectionProps & { inventory?: boolean }) {
   const limits = scrollAdeptLimits(c, entries)
   const preparations = c.scrollAdeptPreparations ?? []
   if (!limits && !preparations.some(Boolean)) return null
@@ -71,13 +72,18 @@ export function ScrollAdept({ c, entries, save }: SectionProps) {
     save({ scrollAdeptPreparations: next })
   }
   return <div className="col">
-    <h5>Scroll Adept</h5>
+    {!inventory && <h4>Scroll Adept</h4>}
     {Array.from({ length: count }, (_, index) => {
       const current = preparations[index]
       const value = current ? JSON.stringify([current.spellId, current.rank]) : ''
       const available = options.filter(option => !preparations.some((other, otherIndex) =>
         otherIndex !== index && other?.rank === option.rank))
       const selected = entries.find(entry => entry.id === current?.spellId && entry.kind === 'spell')
+      if (inventory) return current && !current.used ? <div className="gear-card" key={index}>
+        <strong><EntryDescription name={`${current.name} (rank ${current.rank})`} entry={selected} /></strong>
+        <SpellActions name={current.name} rank={current.rank} entry={selected} spellcastingModifier={abilityMod(c.abilities.int)} />
+        <button type="button" onClick={() => confirmRemoval(`scroll "${current.name}"`, () => update(index, { ...current, used: true }))}>Cast</button>
+      </div> : null
       return <div className="row" key={index}>
         <AdeptPicker index={index} current={current} available={available}
           disabled={!limits || index >= limits.count || !!current?.used} onChange={nextValue => {
@@ -87,14 +93,10 @@ export function ScrollAdept({ c, entries, save }: SectionProps) {
             if (current && value !== nextValue) confirmRemoval(`prepared scroll "${current.name}"`, () => update(index, next))
             else update(index, next)
           }} />
-        {current && <><span>{current.used ? 'Used' : 'L Bulk'}</span>
-          {!current.used && <><EntryDescription name={current.name} entry={selected} />
-            <SpellActions name={current.name} rank={current.rank} entry={selected} spellcastingModifier={abilityMod(c.abilities.int)} />
-            <button type="button" onClick={() => confirmRemoval(`scroll "${current.name}"`, () => update(index, { ...current, used: true }))}>Cast</button></>}
-        </>}
+        {current?.used && <span>Used</span>}
       </div>
     })}
-    {preparations.some(Boolean) && <button type="button" onClick={() => {
+    {!inventory && preparations.some(Boolean) && <button type="button" onClick={() => {
       const reset = () => save({ scrollAdeptPreparations: [] })
       if (preparations.some(scroll => scroll && !scroll.used)) confirmRemoval('unused Scroll Adept scrolls at daily preparations', reset)
       else reset()
@@ -102,37 +104,146 @@ export function ScrollAdept({ c, entries, save }: SectionProps) {
   </div>
 }
 
-export function OwnedScrollSpell({ c, entries, save, index, entry }: SectionProps & { index: number; entry?: ContentEntry }) {
+export function viperGemRanks(c: Character, entries: ContentEntry[]) {
+  if (!technomancerFirmwareLanguages(c, entries).has('Viper')) return []
+  const slots = classSpellSlots(c) ?? {}
+  return Object.entries(slots).filter(([rank, count]) => Number(rank) > 0 && count > 0)
+    .map(([rank]) => Number(rank)).sort((a, b) => a - b)
+}
+
+export function viperGemOptions(c: Character, entries: ContentEntry[], rank: number) {
+  const junkSlots = new Set(junkomancerSpellSlots(c).map(slot => slot.key))
+  const known = (c.spells ?? []).filter(spell => !spell.cantrip && (!spell.bookSlot || junkSlots.has(spell.bookSlot)))
+  const knownIds = new Set(known
+    .map(spell => spell.entryId).filter(Boolean))
+  const knownNames = new Set(known
+    .map(spell => spell.name.toLowerCase()))
+  const chipIds = new Set(c.equipment.filter(item => item.qty > 0 && /^\d+(?:st|nd|rd|th)-rank spell chip$/i.test(item.name))
+    .map(item => item.spellChipSpell).filter(Boolean))
+  const cache = c.technomancerProgrammingLanguage
+    ? TECHNOMANCER_LANGUAGE_RULES[c.technomancerProgrammingLanguage].spellCache.slice(0, Math.max(0, ...viperGemRanks(c, entries)))
+    : []
+  const cacheNames = new Set(cache.map(name => name.toLowerCase()))
+  return entries.filter(entry => scrollSpell(entry, c) && entry.systems.includes('sf2e') && entry.level <= rank
+    && (knownIds.has(entry.id) || knownNames.has(entry.name.toLowerCase()) || chipIds.has(entry.id)
+      || cacheNames.has(entry.name.toLowerCase())))
+    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+}
+
+export function ViperSpellGems({ c, entries, save, inventory = false }: SectionProps & { inventory?: boolean }) {
+  const ranks = viperGemRanks(c, entries)
+  const preparations = c.viperSpellGems ?? {}
+  const allRanks = [...new Set([...ranks, ...Object.keys(preparations).map(Number)])].sort((a, b) => a - b)
+  if (!allRanks.length) return null
+  const update = (rank: number, value?: { spellId: string; name: string; used?: boolean }) => {
+    const next = { ...preparations }
+    if (value) next[rank] = value
+    else delete next[rank]
+    save({ viperSpellGems: next })
+  }
+  return <div className="col">{!inventory && <h4>Viper Spell Gems</h4>}
+    {allRanks.map(rank => <ViperGemRow key={rank} c={c} entries={entries} rank={rank}
+      current={preparations[rank]} enabled={ranks.includes(rank)} inventory={inventory} update={value => update(rank, value)} />)}
+    {!inventory && Object.keys(preparations).length > 0 && <button type="button" onClick={() => {
+      const reset = () => save({ viperSpellGems: {} })
+      if (Object.values(preparations).some(gem => !gem.used)) confirmRemoval('unused spell gems at daily preparations', reset)
+      else reset()
+    }}>Daily preparations</button>}
+  </div>
+}
+
+function ViperGemRow({ c, entries, rank, current, enabled, inventory, update }: {
+  c: Character; entries: ContentEntry[]; rank: number
+  current?: { spellId: string; name: string; used?: boolean }; enabled: boolean; inventory: boolean
+  update: (value?: { spellId: string; name: string; used?: boolean }) => void
+}) {
+  const [ready, setReady] = useState(false)
+  const options = useMemo(() => enabled && (ready || current) ? viperGemOptions(c, entries, rank) : [],
+    [c, entries, rank, enabled, ready, current])
+  const selected = entries.find(entry => entry.kind === 'spell' && entry.id === current?.spellId)
+  if (inventory) return current && !current.used ? <div className="gear-card">
+    <strong><EntryDescription name={`${current.name} (rank ${rank})`} entry={selected} /></strong>
+    <SpellActions name={current.name} rank={rank} entry={selected} spellcastingModifier={abilityMod(c.abilities.int)} />
+    <button type="button" onClick={() => confirmRemoval(`spell gem "${current.name}"`, () => update({ ...current, used: true }))}>Use</button>
+  </div> : null
+  return <div className="row">
+    <SearchableSelect aria-label={`Rank ${rank} spell gem`} value={current?.spellId ?? ''}
+      alwaysSearchable primaryDetails optionSpell={id => options.find(option => option.id === id)}
+      renderDetails={id => {
+        const spell = options.find(option => option.id === id)
+        return spell && <EntryDescription name={spell.name} entry={spell} buttonLabel="Details" className="picker-details" deferDetails />
+      }} onPrepare={() => setReady(true)} disabled={!enabled || !!current?.used} onChange={event => {
+        const spell = options.find(option => option.id === event.target.value)
+        if (event.target.value && !spell) return
+        const apply = () => update(spell ? { spellId: spell.id, name: spell.name } : undefined)
+        if (current && current.spellId !== event.target.value) confirmRemoval(`spell gem "${current.name}"`, apply)
+        else apply()
+      }}>
+      <option value="">Choose spell</option>
+      {current && !options.some(option => option.id === current.spellId)
+        && <option value={current.spellId} disabled>{current.name} (unavailable)</option>}
+      {options.map(spell => <option key={spell.id} value={spell.id}>{spell.name}</option>)}
+    </SearchableSelect>
+    {current?.used && <span>Used</span>}
+  </div>
+}
+
+export function OwnedSpellChip({ c, entries, save, index }: SectionProps & { index: number }) {
   const [ready, setReady] = useState(false)
   const item = c.equipment[index]
-  const rank = Number(/^(\d+)(?:st|nd|rd|th)-rank Scroll$/i.exec(item.name)?.[1])
+  const rank = Number(/^(\d+)(?:st|nd|rd|th)-rank spell chip$/i.exec(item.name)?.[1])
+  const options = useMemo(() => ready && rank ? entries.filter(spell => scrollSpell(spell, c)
+    && spell.systems.includes('sf2e') && spell.level <= rank).sort((a, b) => a.name.localeCompare(b.name)) : [],
+  [ready, rank, entries, c])
+  if (!rank) return null
+  const selected = entries.find(spell => spell.kind === 'spell' && spell.id === item.spellChipSpell)
+  return <SearchableSelect aria-label={`Spell on ${item.name}`} value={item.spellChipSpell ?? ''}
+    alwaysSearchable onPrepare={() => setReady(true)} onChange={event => {
+      const spell = options.find(option => option.id === event.target.value)
+      if (event.target.value && !spell) return
+      const apply = () => save({ equipment: c.equipment.map((row, i) => i === index ? { ...row, spellChipSpell: spell?.id } : row) })
+      if (item.spellChipSpell && item.spellChipSpell !== event.target.value) confirmRemoval('spell chip spell selection', apply)
+      else apply()
+    }}>
+    <option value="">Choose spell</option>
+    {item.spellChipSpell && !options.some(option => option.id === item.spellChipSpell)
+      && <option value={item.spellChipSpell} disabled>{selected?.name ?? item.spellChipSpell}</option>}
+    {options.map(spell => <option key={spell.id} value={spell.id}>{spell.name}</option>)}
+  </SearchableSelect>
+}
+
+export function OwnedScrollSpell({ c, entries, save, index, entry, gem = false }: SectionProps & { index: number; entry?: ContentEntry; gem?: boolean }) {
+  const [ready, setReady] = useState(false)
+  const item = c.equipment[index]
+  const rank = Number((gem ? /^(\d+)(?:st|nd|rd|th)-rank spell gem$/i : /^(\d+)(?:st|nd|rd|th)-rank Scroll$/i).exec(item.name)?.[1])
   const options = useMemo(() => ready && rank ? entries.filter(spell => scrollSpell(spell, c) && spell.level <= rank)
     .sort((a, b) => a.name.localeCompare(b.name)) : [], [ready, rank, entries, c])
   if (!rank || !entry) return null
-  const selected = entries.find(spell => spell.kind === 'spell' && spell.id === item.scrollSpell)
+  const spellId = gem ? item.spellGemSpell : item.scrollSpell
+  const selected = entries.find(spell => spell.kind === 'spell' && spell.id === spellId)
   const casting = classSpellcasting(c, entries)
   const traditions = [...(casting?.traditions ?? []), ...(wizardArchetypeSpellSlots(c) ? ['Arcane'] : [])]
   const canCast = !!selected && String(selected.data.tradition ?? '').split(/,\s*/)
     .some(tradition => traditions.some(known => known.toLowerCase() === tradition.toLowerCase()))
   const change = (patch: Partial<typeof item>) => save({ equipment: c.equipment.map((row, i) => i === index ? { ...row, ...patch } : row) })
   return <span className="row">
-    <SearchableSelect aria-label={`Spell on ${item.name}`} value={item.scrollSpell ?? ''} alwaysSearchable onPrepare={() => setReady(true)}
+    <SearchableSelect aria-label={`Spell on ${item.name}`} value={spellId ?? ''} alwaysSearchable onPrepare={() => setReady(true)}
       onChange={event => {
         const spell = options.find(option => option.id === event.target.value)
         if (event.target.value && !spell) return
-        const apply = () => change({ scrollSpell: spell?.id })
-        if (item.scrollSpell && item.scrollSpell !== event.target.value) confirmRemoval('scroll spell selection', apply)
+        const apply = () => change(gem ? { spellGemSpell: spell?.id } : { scrollSpell: spell?.id })
+        if (spellId && spellId !== event.target.value) confirmRemoval(`${gem ? 'spell gem' : 'scroll'} spell selection`, apply)
         else apply()
       }}>
       <option value="">Choose spell</option>
-      {item.scrollSpell && !options.some(option => option.id === item.scrollSpell)
-        && <option value={item.scrollSpell} disabled>{selected?.name ?? item.scrollSpell}</option>}
+      {spellId && !options.some(option => option.id === spellId)
+        && <option value={spellId} disabled>{selected?.name ?? spellId}</option>}
       {options.map(spell => <option key={spell.id} value={spell.id}>{spell.name}</option>)}
     </SearchableSelect>
     {selected && <><EntryDescription name={selected.name} entry={selected} />
       <SpellActions name={selected.name} rank={rank} entry={selected}
         spellcastingModifier={abilityMod(c.abilities[c.spellcasting?.ability ?? classSpellcasting(c, entries)?.ability ?? 'int'])} />
-      <button type="button" disabled={!canCast} onClick={() => confirmRemoval(`scroll "${selected.name}"`, () => {
+      <button type="button" disabled={!canCast} onClick={() => confirmRemoval(`${gem ? 'spell gem' : 'scroll'} "${selected.name}"`, () => {
         if (item.qty > 1) change({ qty: item.qty - 1 })
         else save({ equipment: c.equipment.filter((_, i) => i !== index) })
       })}>Cast</button></>}

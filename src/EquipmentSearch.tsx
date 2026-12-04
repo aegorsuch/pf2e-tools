@@ -130,6 +130,8 @@ export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkil
               && entry.systems.includes('pf2e') && entry.traits.some(trait => /^bomb$/i.test(trait))
               && gradedItemBase(entry) === gradedItemBase(g)))
             && (equipmentGroupName(g) !== 'Scrolls' || !item.scrollSpell)
+            && (equipmentGroupName(g) !== 'Spell Gems' || !item.spellGemSpell)
+            && (!/^\d+(?:st|nd|rd|th)-rank spell chip$/i.test(g.name) || !item.spellChipSpell)
             && (!category || equipmentGroupName(g, item.name, item.group) === category))
           save({ equipment: have ? c.equipment.map(item => item === have ? { ...item, qty: item.qty + 1 } : item)
             : [...c.equipment, { name: g.name, qty: 1, ...(category ? { group: category } : {}) }] })
