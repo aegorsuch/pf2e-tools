@@ -11794,16 +11794,18 @@ export function sparkFistAppliesToGauntlet(c: Character, entry?: ContentEntry) {
     && !!entry && !isRanged(entry) && /\bgauntlets?\b/i.test(entry.name)
 }
 
-function inheritedGauntletTraits(c: Character, entries: ContentEntry[]): string[] {
-  const activeCharacter = { ...c, feats: c.feats.filter(feat => featTakenLevel(feat) <= c.level) }
-  const unarmed = [
-    { id: FIST.id, name: FIST.name, potency: 0, striking: 0, runes: [] },
-    ...ownedWeapons(activeCharacter, entries)
-      .filter(weapon => weaponCategory(weaponEntry(entries, weapon.name, weapon.id)) === 'Unarmed'),
-  ]
-  return [...new Set(unarmed.flatMap(weapon => {
-    return weaponAttack(activeCharacter, entries, weapon, { skipRocketFist: true }).traits
-  }).filter(trait => !/^(?:(?:unarmed|free[- ]hand|nonlethal)$|boost(?:\s|$))/i.test(trait.trim())))]
+function inheritedGauntletTraits(c: Character, entries: ContentEntry[]): readonly string[] {
+  return memoForCharacter(c, entries, 'inheritedGauntletTraits', 'traits', () => {
+    const activeCharacter = { ...c, feats: c.feats.filter(feat => featTakenLevel(feat) <= c.level) }
+    const unarmed = [
+      { id: FIST.id, name: FIST.name, potency: 0, striking: 0, runes: [] },
+      ...ownedWeapons(activeCharacter, entries)
+        .filter(weapon => weaponCategory(weaponEntry(entries, weapon.name, weapon.id)) === 'Unarmed'),
+    ]
+    return [...new Set(unarmed.flatMap(weapon => {
+      return weaponAttack(activeCharacter, entries, weapon, { skipRocketFist: true }).traits
+    }).filter(trait => !/^(?:(?:unarmed|free[- ]hand|nonlethal)$|boost(?:\s|$))/i.test(trait.trim())))]
+  })
 }
 
 function isTailblade(entry?: ContentEntry) {

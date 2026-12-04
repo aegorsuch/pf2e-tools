@@ -2669,6 +2669,40 @@ it.each(['Battleglove', 'Gauntlet', 'Spiked Gauntlet'])('inherits unarmed traits
   expect(hasParryWeapon({ ...c, handwraps: undefined }, entries)).toBe(false)
 })
 
+it.each(['Gauntlet', 'Spiked Gauntlet'])('reuses inherited unarmed traits for %s without retaining changed state', name => {
+  let damageReads = 0
+  const claw = content('weapon', 'Test Claw', {
+    weapon_category: 'Unarmed', weapon_type: 'Melee',
+    get damage() { damageReads++; return '1d6 slashing' },
+  }, 0, ['Unarmed', 'Grapple', 'Parry'])
+  const glove = content('weapon', name, { weapon_category: 'Simple', weapon_type: 'Melee', damage: '1d4 piercing' })
+  const weapon: OwnedWeapon = { id: 'glove', name, potency: 0, striking: 0, runes: [] }
+  const c: Character = { ...base, weapons: [weapon, { ...weapon, id: 'claw', name: claw.name }],
+    feats: [{ name: 'Iron Fists', type: 'Ancestry Feat', level: 1, takenLevel: 12 }] }
+  const entries = [glove, claw]
+  const first = weaponAttack(c, entries, weapon)
+  expect(first.traits).toEqual(expect.arrayContaining(['Grapple', 'Parry']))
+  expect(first.traits).not.toContain('Shove')
+  expect(damageReads).toBeGreaterThan(0)
+  first.traits.push('Injected')
+  damageReads = 0
+  const second = weaponAttack(c, entries, weapon)
+  expect(second.traits).toEqual(expect.arrayContaining(['Grapple', 'Parry']))
+  expect(second.traits).not.toContain('Injected')
+  expect(damageReads).toBe(0)
+  expect(weaponAttack({ ...c, weapons: [weapon] }, entries, weapon).traits).not.toContain('Parry')
+  expect(weaponAttack({ ...c, level: 12 }, entries, weapon).traits).toContain('Shove')
+  const updated = [glove, { ...claw, traits: ['Unarmed', 'Disarm'] }]
+  expect(weaponAttack(c, updated, weapon).traits).toContain('Disarm')
+  expect(weaponAttack(c, updated, weapon).traits).not.toContain('Parry')
+  const original = getSettings().gauntletHandwrapRunes
+  onTestFinished(() => updateSettings({ gauntletHandwrapRunes: original }))
+  updateSettings({ gauntletHandwrapRunes: !original })
+  damageReads = 0
+  expect(weaponAttack(c, entries, weapon).traits).toContain('Parry')
+  expect(damageReads).toBeGreaterThan(0)
+})
+
 it('shows loudener damage and merciful restrictions on hardlight attacks', () => {
   const upgrades = ['Loudener (Tactical)', 'Merciful', 'Flaming Module (Commercial)'].map(name => ({
     ...content('item', name, { item_subcategory: 'Weapon Upgrades' }, 8), systems: ['sf2e' as const],
