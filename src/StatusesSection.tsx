@@ -24,7 +24,7 @@ import type { OwnedArmor } from './types'
 import { weaponBoostChange, weaponBoostDamage } from './weaponBoost'
 import { inventiveOffensiveOptions, isRanged, ranksAt, weaponCategory } from './builder'
 import { namedWeaponAbilities } from './namedWeapons'
-import { ablativePlatingChange, ownedShields, shieldAllowsPlating, shieldTemporaryHp } from './builder'
+import { ablativePlatingChange, shieldAllowsPlating } from './builder'
 
 function AblativePlatingToggle({ c, save, name, unavailable }: Pick<SectionProps, 'c' | 'save'> & {
   name: string; unavailable: boolean
@@ -662,18 +662,13 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
       </> }
     }) : []),
     ...ownedPlatings(c).map(plating => {
-      const active = !!c.activeFeatEffects?.includes(plating.name)
       const onShield = plating.name === 'Ablative Shield Plating'
-      const target = active && c.ablativeShieldPlating
-        ? ownedShields(c).find(item => item.id === c.ablativeShieldPlating?.shieldId) : defense.shield
       const unavailable = onShield && (!defense.shield || !shieldAllowsPlating(defense.shield))
-      const temporaryHp = active && onShield ? (target && shieldTemporaryHp(c, target)?.value) ?? 0 : plating.value
       const entry = entries.find(candidate => candidate.kind === 'item' && !candidate.deleted && candidate.name === plating.label
         && candidate.systems.includes('pf2e'))
       return { name: plating.name, element: <>
         <AblativePlatingToggle c={c} save={save} name={plating.name} unavailable={unavailable} />{' '}
         <EntryDescription name={plating.label} entry={entry} entries={entries} character={c} hideButtonActions deferDetails className="spell-action-button" />
-        {' '}({temporaryHp} temporary HP{onShield && ` to ${target?.name ?? 'shield'}`})
       </> }
     }),
     ...(canDeviseAStratagem(c)

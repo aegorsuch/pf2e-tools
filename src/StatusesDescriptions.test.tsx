@@ -119,6 +119,7 @@ it.each(['Ablative Armor Plating', 'Ablative Shield Plating'].flatMap(name =>
   const render = (character: Character) => root.render(<StatusesContent c={character} entries={[entry]} save={save} />)
   try {
     await act(async () => render(c))
+    expect(container.textContent).not.toContain('(40 temporary HP')
     const toggle = container.querySelector<HTMLInputElement>(`[aria-label="${name} active (statuses)"]`)!
     await act(async () => toggle.click())
     expect(toggle.checked).toBe(true)
