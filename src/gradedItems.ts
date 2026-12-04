@@ -7,7 +7,6 @@ const GRADED_CATEGORIES = new Set(['worn items', 'held items', 'augmentations', 
 const ALWAYS_GRADED_TRAITS = ['staff', 'spellheart', 'tattoo']
 
 const familyCache = new WeakMap<ContentEntry[], { byId: Map<string, ContentEntry[]>; byName: Map<string, ContentEntry[]> }>()
-const isGrenade = (entry: ContentEntry) => entry.traits.some(trait => trait.toLowerCase() === 'grenade')
 // Grenades are graded and level-following exactly like bombs.
 const isBomb = (entry: ContentEntry) => entry.systems.includes('pf2e')
   && entry.traits.some(trait => ['bomb', 'grenade'].includes(trait.toLowerCase()))
@@ -85,7 +84,7 @@ export function setBombEquipmentQty(c: Character, entries: ContentEntry[], bomb:
 export function withoutStrayBatchEquipment(c: Character, entries: ContentEntry[]) {
   const alchemical = new Map<string, string>()
   for (const entry of entries) {
-    if (entry.kind === 'item' && !entry.deleted && (isBomb(entry) && !isGrenade(entry) || isMutagen(entry))) alchemical.set(entry.name, gradedItemBase(entry))
+    if (entry.kind === 'item' && !entry.deleted && (isBomb(entry) || isMutagen(entry))) alchemical.set(entry.name, gradedItemBase(entry))
   }
   const batches = c.dailyCrafting ?? {}
   const kept = c.equipment.filter(item => {
