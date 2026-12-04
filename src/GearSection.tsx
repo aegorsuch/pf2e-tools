@@ -50,7 +50,7 @@ import { clearItemGlitching, enduringGrenadeMods, enduringWeaponMods, setEndurin
 import { isSlithermawBane, namedArmorEnhancements, namedArmorRuneLimit } from './namedArmor'
 import { NamedArmorAbilities } from './NamedArmorAbilities'
 import { EPHEMERAL_SHIELD_BASH, isUnifiedLegionShield, UNIFIED_LEGION_SHIELD, unifiedLegionMaterial } from './namedArmor'
-import { unifiedLegionReinforcing, unifiedLegionWeaponRunes } from './builder'
+import { unifiedLegionWeaponRunes } from './builder'
 import { fulminatingShotDamage } from './fulminatingShot'
 import { ANCESTRAL_AVATAR } from './battleForms'
 import { spellActiveChange } from './builder'
@@ -2626,9 +2626,6 @@ export function ShieldSummary({ c, entries, save }: SectionProps) {
           {shield.id === 'granted-shield:chitinous' ? 'Raise Chitinous Shield'
             : isBucklerShield(shield.name) ? 'Raise Buckler' : 'Raised'} (+{shieldAcBonus(c, entries)} AC)
         </label>
-        {isUnifiedLegionShield(shield.name) && equipped?.id === shield.id && shieldRaised(c)
-          && <SourceNote source="Unified Legion ally protection"
-            note="Allies within 30 feet gain this shield's +2 circumstance bonus to AC while it remains raised and they remain in range. Circumstance bonuses do not stack." />}
       </span>
     </> : <span>None</span>}
   </summary>
@@ -2671,11 +2668,8 @@ export function ShieldAttachment({ c, entries, save, shield }: SectionProps & { 
 
 function ShieldDurability({ c, entries, shield }: Pick<SectionProps, 'c' | 'entries'> & { shield: OwnedShield }) {
   const stats = shieldStats(shield, c, entries)
-  const blessing = blessedShieldBenefit(c, shield, entries)
-  const automatic = unifiedLegionReinforcing(c, shield)
+  const blessing = !isUnifiedLegionShield(shield.name) && blessedShieldBenefit(c, shield, entries)
   return <small>Hardness {stats.hardness}; Broken Threshold {Math.floor(stats.hp / 2)}.
-    {automatic && <SourceNote source={`${automatic} Reinforcing`} inlineSource
-      note="Automatic reinforcing rune; durability includes its benefits." />}
     {blessing && <>{' '}<SourceNote source="Blessed Shield" note={blessing.rune
       ? `Grants ${blessing.rune} reinforcing rune while this shield is wielded; stronger installed reinforcement remains effective.`
       : 'Matching reinforcing rune or sturdy shield grants +1 Hardness instead.'} /></>}

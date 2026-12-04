@@ -149,7 +149,13 @@ it('locks the Unified Legion boss, material, and granted runes without overwriti
   const shieldMarkup = renderToStaticMarkup(<ArmorList c={owner} entries={catalog} save={() => {}} part="shield" />)
   expect(shieldMarkup).toContain(EPHEMERAL_SHIELD_BASH)
   expect(shieldMarkup).toContain('Orichalcum (High-Grade)')
-  expect(shieldMarkup).toContain('Supreme Reinforcing')
+  expect(shieldMarkup).not.toContain('Supreme Reinforcing')
+  expect(shieldMarkup).not.toContain('source-note-trigger')
+  expect(shieldMarkup).toContain('Hardness 20; Broken Threshold 80')
+  const championMarkup = renderToStaticMarkup(<ArmorList c={{ ...owner, className: 'Champion', blessing: 'Blessed Shield' }}
+    entries={catalog} save={() => {}} part="shield" />)
+  expect(championMarkup).not.toContain('source-note-trigger')
+  expect(championMarkup).toContain('Hardness 21; Broken Threshold 80')
   expect(shieldMarkup).not.toContain('Attached weapon:')
   expect(shieldMarkup).not.toContain('Shield material')
   expect(shieldMarkup).not.toContain('Add shield rune')
@@ -190,7 +196,7 @@ it('tracks Ephemeral Shield Bash uses and area with force rollers and conditiona
   expect(c.shield?.unifiedLegionUsed).toBe(false)
   expect(activation().disabled).toBe(false)
   markup = renderToStaticMarkup(<ShieldSummary c={c} entries={catalog} save={save} />)
-  expect(markup).toContain('Unified Legion ally protection note')
+  expect(markup).not.toContain('source-note-trigger')
   expect(armorClass(c, catalog) - armorClass({ ...c, shield: { ...c.shield!, raised: false } }, catalog)).toBe(2)
   expect(renderToStaticMarkup(<ShieldSummary c={{ ...c, shield: { ...c.shield!, raised: false } }}
     entries={catalog} save={save} />)).not.toContain('Unified Legion ally protection note')
