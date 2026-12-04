@@ -27,6 +27,16 @@ export const CONSTRUCT_COMPANION_ENTRY: ContentEntry = {
 export const isCompanionEquipmentItem = (entry: ContentEntry) =>
   entry.kind === 'item' && String(entry.data.item_subcategory ?? '').toLowerCase() === 'companion items'
 
+const companionEquipmentCatalogs = new WeakMap<ContentEntry[], ContentEntry[]>()
+export function companionEquipmentEntries(entries: ContentEntry[]): readonly ContentEntry[] {
+  let items = companionEquipmentCatalogs.get(entries)
+  if (!items) {
+    items = entries.filter(entry => !entry.deleted && isCompanionEquipmentItem(entry))
+    companionEquipmentCatalogs.set(entries, items)
+  }
+  return items
+}
+
 export const isBadgerCompanion = (companion: { type: string }) => /^(?:Riding )?Badger$/i.test(companion.type.trim())
 
 const COMPANION_MOUNT_FEATS = ['Cavalier Dedication', 'Mounted Parry', 'Mounted Shield', 'Born In The Saddle',
@@ -121,8 +131,8 @@ export function automaticCompanionEquipment(c: Character, entries: ContentEntry[
   ]
   return wanted.flatMap(item => {
     if (c.level < item.level) return []
-    const entry = entries.find(candidate => candidate.name === item.name && !candidate.deleted
-      && candidate.systems.includes('pf2e') && isCompanionEquipmentItem(candidate))
+    const entry = companionEquipmentEntries(entries).find(candidate => candidate.name === item.name
+      && candidate.systems.includes('pf2e'))
     return entry ? [{ slot: item.slot, entry }] : []
   })
 }

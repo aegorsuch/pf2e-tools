@@ -90,6 +90,25 @@ describe('animal companions', () => {
     expect(names(20)).toEqual([])
   })
 
+  it('keeps automatic companion gear source order and refreshes it when the catalog changes', () => {
+    const previous = getSettings().automaticGear
+    onTestFinished(() => updateSettings({ automaticGear: previous }))
+    updateSettings({ automaticGear: true })
+    const companion = { id: 'bear', type: 'Bear', name: '' }
+    const first = entry('item', 'Steadyfoot Tassel', { item_subcategory: 'Companion Items' })
+    const items: ContentEntry[] = [
+      { ...first, id: 'deleted', deleted: true },
+      { ...first, id: 'starfinder', systems: ['sf2e'] },
+      { ...first, id: 'wrong-category', data: {} },
+      first, { ...first, id: 'later' },
+    ]
+    const c = { ...base, level: 2, companions: [companion] }
+    expect(automaticCompanionEquipment(c, items, companion).map(item => item.entry.id)).toEqual([first.id])
+    const changed = items.map(item => item.id === first.id ? { ...item, deleted: true } : item)
+    expect(automaticCompanionEquipment(c, changed, companion).map(item => item.entry.id)).toEqual(['later'])
+    expect(automaticCompanionEquipment(c, items, companion).map(item => item.entry.id)).toEqual([first.id])
+  })
+
   it('applies Protect Companion to its target without stacking circumstance bonuses', () => {
     const previous = getSettings().protectCompanionAll
     onTestFinished(() => updateSettings({ protectCompanionAll: previous }))

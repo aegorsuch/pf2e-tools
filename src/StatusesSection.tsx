@@ -28,6 +28,24 @@ import { ablativePlatingChange, shieldAllowsPlating } from './builder'
 import { activePotionEffects, availablePotionEffects, potionChange } from './potions'
 import { PotionRolls } from './DailyCraftingSection'
 
+const statusActionIndexes = new WeakMap<ContentEntry[], Map<string, ContentEntry[]>>()
+function statusActionEntry(c: SectionProps['c'], entries: ContentEntry[], name: string) {
+  let index = statusActionIndexes.get(entries)
+  if (!index) {
+    index = new Map()
+    for (const entry of entries) {
+      if (!['feat', 'classFeature'].includes(entry.kind) || entry.deleted || typeof entry.data.actions !== 'string'
+        || !/(?:single|one|two|three) action|free action|reaction/i.test(entry.data.actions)) continue
+      const key = entry.name.toLowerCase()
+      const matches = index.get(key) ?? []
+      matches.push(entry)
+      index.set(key, matches)
+    }
+    statusActionIndexes.set(entries, index)
+  }
+  return index.get(name.toLowerCase())?.find(entry => entry.systems.some(system => c.systems.includes(system)))
+}
+
 function ItemEffectToggle({ c, save, name, change, unavailable = false, title }: Pick<SectionProps, 'c' | 'save'> & {
   name: string; change: typeof ablativePlatingChange; unavailable?: boolean; title?: string
 }) {
@@ -964,10 +982,8 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
   return <div className="character-section-content">
     <div className="condition-controls" role="group" aria-label="Statuses">
       {controls.map(control => {
-        const entry = !['Cloud Array', 'Heroic Defiance', 'Hunt Prey', 'Aim', 'Inventive Offensive'].includes(control.name) && !spellControls.some(spell => spell.name === control.name) && entries.find(candidate => (candidate.kind === 'feat' || candidate.kind === 'classFeature')
-          && !candidate.deleted && candidate.name.toLowerCase() === control.name.toLowerCase()
-          && candidate.systems.some(system => c.systems.includes(system))
-          && typeof candidate.data.actions === 'string' && /(?:single|one|two|three) action|free action|reaction/i.test(candidate.data.actions))
+        const entry = !['Cloud Array', 'Heroic Defiance', 'Hunt Prey', 'Aim', 'Inventive Offensive'].includes(control.name)
+          && !spellControls.some(spell => spell.name === control.name) && statusActionEntry(c, entries, control.name)
         return <div className="status-row" key={control.name}>{entry ? <>
           {control.name === 'Harden Flesh' && <><input type="checkbox" aria-label="Harden Flesh status"
             checked={!!c.hardenFleshActive} onChange={event => save({ hardenFleshActive: event.target.checked })} />{' '}</>}

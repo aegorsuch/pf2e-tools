@@ -492,6 +492,30 @@ it('includes Harden Flesh in the active summary only while the feat is active', 
   expect(renderToStaticMarkup(<StatusesSummary c={{ ...c, hardenFleshActive: false }} entries={[]} save={() => {}} />)).not.toContain('Harden Flesh')
 })
 
+it('keeps indexed status actions source-ordered, system-specific, and current after catalog replacement', () => {
+  const c: Character = { id: 'actions', name: 'Test', systems: ['pf2e'], level: 10,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Harden Flesh', type: 'Class Feat', level: 10 }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const first: ContentEntry = { id: 'first', name: 'harden flesh', kind: 'feat', systems: ['pf2e'], source: 'official',
+    level: 10, traits: [], description: 'First eligible action.', data: { actions: 'Single Action' }, effects: [], updatedAt: 0 }
+  const entries: ContentEntry[] = [
+    { ...first, id: 'deleted', deleted: true, description: 'Deleted action.' },
+    { ...first, id: 'starfinder', systems: ['sf2e'], description: 'Starfinder action.' },
+    { ...first, id: 'item', kind: 'item', description: 'Not an action feat.' },
+    { ...first, id: 'passive', data: {}, description: 'Passive feat.' },
+    first, { ...first, id: 'later', kind: 'classFeature', description: 'Later eligible action.' },
+  ]
+  const markup = (character: Character, catalog = entries) =>
+    renderToStaticMarkup(<StatusesContent c={character} entries={catalog} save={() => {}} />)
+  expect(markup(c)).toContain('First eligible action.')
+  expect(markup(c)).not.toMatch(/Deleted action\.|Starfinder action\.|Not an action feat\.|Passive feat\.|Later eligible action\./)
+  expect(markup({ ...c, systems: ['sf2e'] })).toContain('Starfinder action.')
+  const changed = entries.map(entry => entry.id === first.id ? { ...entry, deleted: true } : entry)
+  expect(markup(c, changed)).toContain('Later eligible action.')
+  expect(markup(c, changed)).not.toContain('First eligible action.')
+})
+
 it('toggles Ancestral Embrace Avatar in statuses and reports its active form', () => {
   let c: Character = { id: 'avatar', name: 'Test', systems: ['pf2e'], level: 20,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],

@@ -3,9 +3,9 @@ import { Info, SourceNote } from './Info'
 import { EntryDescription } from './EntryDescription'
 import { unifiedLegionAllyAcBonus } from './builder'
 import { UNIFIED_LEGION_SHIELD } from './namedArmor'
-import { ADVANCED_TYPES, automaticCompanionEquipment, bardingOptions, companionItemName, beastmasterSpecializationKey, companionAdvancement, companionAdvancementFor,
+import { ADVANCED_TYPES, automaticCompanionEquipment, bardingOptions, companionEquipmentEntries, companionItemName, beastmasterSpecializationKey, companionAdvancement, companionAdvancementFor,
   companionStats, CONSTRUCT_STAGES, constructCompanionAdvancement, CONSTRUCT_COMPANION_ENTRY, CONSTRUCT_COMPANION_NAME, equippedBarding,
-  hasConstructInnovation, isBadgerCompanion, isCompanionEquipmentItem, minionFerocity, specializationOptions } from './companions'
+  hasConstructInnovation, isBadgerCompanion, minionFerocity, specializationOptions } from './companions'
 import { ABILITY_LABEL, ABILITIES, activeFeatsNamed, armorClassBreakdown, classDifficultyClass, maxHp, spellDifficultyClass, classSpellSlots, classSpellcasting, featTakenLevel, isMagicHideActive, knowsSpell, languageAllowance, languageGroups, mechanicExocortexes, migrateAncestralLinguistics, oakenResilience, protectCompanionApplies, ranksAt, savingThrowBreakdown, signed, SWARM_TARGET_ID, spellDCText, summonedMounts, technomancerFirmwareLanguages, type SectionProps, type TotalBreakdown } from './builder'
 import { adoptedAncestryText, isCompanionAdvancement, isCompanionSpecialization, selectedFeatEntry } from './featChoices'
 import { ActiveSpellActions, CompanionSpellOptions, SpiritOfTheBeastOptions } from './SpellsSection'
@@ -529,8 +529,7 @@ export function CompanionEquipmentSlots({ c, companion, entries, save, size }: {
   save: SectionProps['save']
   size?: string
 }) {
-  const available = entries.filter(entry => !entry.deleted && entry.systems.some(system => c.systems.includes(system)))
-  const options = [...available.filter(entry => isCompanionEquipmentItem(entry)
+  const options = [...companionEquipmentEntries(entries).filter(entry => entry.systems.some(system => c.systems.includes(system))
     && (!/\bbarding\b/i.test(entry.name) || /\bsaddle\b/i.test(entry.name))),
     ...bardingOptions(entries, c.level, size).filter(entry => entry.systems.some(system => c.systems.includes(system)))]
   const selectedOther = Array.isArray(companion.equipment?.Other)
