@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { alchemicalBombAttacks } from './alchemicalBombs'
 import {
-  propertyRunes, eligibleWeaponRunes, upgradeRune, lowestRuneGrades, runeBaseName, runeName, canBeOsteoArmament, osteoArmamentRune, activeBattleForm, withoutBattleForm, STRIKING_LABEL, gearPickerEntries, isMagicItem, armorCategory, isRanged, weaponDamage, weaponRuneApplies, weaponRuneActive, maxPropertyRunes, ownedArmors, ownedWeapons, signed, weaponAttack, weaponCategory, isAutomaticUnarmed, isLockedWeapon,
+  propertyRunes, eligibleWeaponRunes, upgradeRune, lowestRuneGrades, runeBaseName, runeName, canBeOsteoArmament, osteoArmamentRune, activeBattleForm, withoutBattleForm, STRIKING_LABEL, gearPickerEntries, isMagicItem, armorCategory, isRanged, weaponDamage, weaponRuneApplies, weaponRuneActive, maxPropertyRunes, ownedArmors, ownedWeapons, signed, weaponAttack, weaponCategory, isAutomaticUnarmed, isLockedWeapon, isGauntletTypeWeapon, hasBuiltInReinforcedStock,
   activeFeatsNamed, alloyedAttackMaterial, armorProficiencyRank, augmentationLimitUsed, augmentationExemption, augmentationLimit, baseItems, canInstallAugmentation, hasDailyAugmentationActivation, armorDisplayName, armorEntry, armorGauntlet, automaticHardlightGrade, automaticWeaponFundamentals, isSolarianCrystalWeapon, solarianCoreCrystals, blessedArmamentRune, blessedArmamentRuneOptions, isBlessedArmament, bulkLimits, canAttachWeapon, canBeLivingWeapon, canBeVerdantWeapon, canBeWeaponInnovation, combinationForms, combinationName, effectiveHandwraps, effectiveWeapon, equippedShield, hardpointWeaponEligible, totalHandCapacity, usesWeaponUpgrades, weaponCanUseTwoHands, weaponEquipped, weaponHeld, weaponHands, ownedShields, shieldChange, hasAutomaticWeaponFundamentals, haftStrikerSource, haftStrikerWeapons, handwrapRuneOptions, isBucklerShield, isGrantedDwarfClanWeapon, isWoodArmor, livingWeaponEnhancements, livingWeaponRunes, PLAYING_CARD_WEAPONS, proficiencyBonus, RANKS, SHIELD_RUNES, shieldAcBonus, shieldMaterial, shieldMaterialOptions, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldStats, type SectionProps,
 } from './builder'
 import { newId } from './db'
@@ -1784,7 +1784,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const blessed = blessedArmamentRune(c, entries, { ...enhanced, runes: unarmed ? handwraps?.runes ?? []
           : livingWeapon ? livingWeaponRunes({ ...w, ...shared }) : haft ? enhanced.runes
             : [...(builtIn?.runes ?? []), ...(namedSource === 'Serithtial' ? [] : w.runes), ...grantedWeaponRunes] })
-        const uninheritedRunes = getSettings().gauntletHandwrapRunes && /\bgauntlet\b/i.test(enhanced.name)
+        const uninheritedRunes = getSettings().gauntletHandwrapRunes && isGauntletTypeWeapon(a.entry, enhanced.name)
           ? effectiveWeapon(c, entries, w, false).runes : enhanced.runes
         const gauntletRunes = enhanced.runes.filter(rune => !uninheritedRunes.some(existing => runeBaseName(existing) === runeBaseName(rune)))
         const limitedClawedGauntlet = /\bclawed gauntlet\)?$/i.test(enhanced.name)
@@ -2032,6 +2032,10 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               <option value={2} disabled={equipped && (unknownHands || handsUsed - (hands ?? 0) + 2 > handLimit)}>{bowGrip ? '2 (shoot)' : '2'}</option>
             </select>
           </label>
+        const livingWeaponControl = canUseLivingWeapon && <label onClick={event => event.stopPropagation()}>
+          <input type="checkbox" aria-label="Living Weapon: grant Shifting rune" checked={!!w.livingWeapon}
+            onChange={event => update(w.id, { livingWeapon: event.target.checked })} /> Living Weapon
+        </label>
         const equipControls = <>
             {namedSource === 'Briar' && !getSettings().briarMaxSharpness && <label>Sharpness Points{' '}
               <input aria-label="Briar Sharpness Points" type="number" min={0} max={BRIAR_MAX_SHARPNESS} step={1} value={briarSharpnessPoints(w.briarSharpness)}
@@ -2088,7 +2092,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const dailyActivation = namedSource === "Shadow's Heart"
           ? { name: 'Shadow Duplicate', field: 'shadowDuplicateSpent' as const }
           : namedSource === "Ugly Cute's Gift" ? { name: "Ugly Cute's Favor", field: 'uglyCuteFavorSpent' as const }
-          : namedSource === 'Skeletal Claw' ? { name: 'Skeletal Claw', ability: 'Activation 1', field: 'skeletalClawSpent' as const }
+          : namedSource === 'Skeletal Claw' ? { name: 'Bolster Undead', field: 'skeletalClawSpent' as const }
           : namedSource === "Clear Cutter's Hatchet" ? { name: 'Mow Down', field: 'mowDownSpent' as const } : undefined
         const dawnMatch = /^(\d+)d(\d+)([+-]\d+)?/.exec(a.damage)
         const dawnDamage = dawnMatch ? { dice: Number(dawnMatch[1]), sides: Number(dawnMatch[2]), bonus: Number(dawnMatch[3] ?? 0) } : undefined
@@ -2099,9 +2103,6 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             damage={{ label: 'Healing', dice: 1, sides: 12, type: 'HP' }} />}
           {namedSource === 'Cinderclaw Gauntlet' && <DamageRoll name="Cinderclaw critical hit" actions="Reaction" showFormula toggleResult resultOnButton omitDamageLabel
             damage={{ label: 'Fire', dice: 1, sides: 6, type: 'fire' }} />}
-          {namedSource === 'Skeletal Claw' && <DamageRoll name={`Skeletal Claw critical hit: ${displayName}`} toggleResult resultOnButton omitDamageLabel
-            disabled={(w.skeletalClawTempHp ?? 0) > 0}
-            damage={{ label: 'Damage', dice: 1, sides: 10, type: 'persistent void vs. living creatures' }} />}
           {/^Skyrider Sword(?: \(Greater\))?$/.test(namedSource) && w.skyriderFlightActive && canRideSkyrider(c, entries) && weaponHeld(c, entries, w)
             && <SourceNote source="Skyrider Sword" note="While riding, Strike with this weapon only through its Flying Strike activation." />}
           {a.entry?.data.named_weapon_rules_missing && <small role="status">Named weapon enhancement details unavailable. Configure its runes and consult the item rules.</small>}
@@ -2122,7 +2123,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                       onClick={() => updateStoneraiserUse(weapon, index, !spent)} />
                   })}
                 </span>
-              </span> : dailyActivation && ability.name === ('ability' in dailyActivation ? dailyActivation.ability : dailyActivation.name)
+              </span> : dailyActivation && ability.name === dailyActivation.name
                 ? <span className="named-weapon-activation-heading">{ability.name} <ActionIcon actions={ability.actions} />
                   <span className="focus-tracker" role="group"
                     aria-label={`${slots.filter(({ weapon, index }) => !weapon[dailyActivation.field]?.includes(index)).length} of ${quantity} ${dailyActivation.name} uses remaining`}
@@ -2183,17 +2184,6 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                   onChange={event => update(w.id, { uglyCuteFavorActive: event.target.checked,
                     ...(event.target.checked ? { uglyCuteFavorSpent: [...new Set([...(w.uglyCuteFavorSpent ?? []), 0])] } : {}) })} /> Active
               </label>}
-              {namedSource === 'Skeletal Claw' && ability.name === 'Activation 1' && <span onClick={event => event.stopPropagation()}>
-                <button type="button" disabled={!!w.skeletalClawSpent?.includes(0) || !weaponHeld(c, entries, w)}
-                  aria-label={`Grant Skeletal Claw temporary HP: ${displayName}`}
-                  onClick={() => update(w.id, { skeletalClawTempHp: 10,
-                    skeletalClawSpent: [...new Set([...(w.skeletalClawSpent ?? []), 0])] })}>Grant 10 temporary HP</button>
-                <label>Summoned undead temporary HP <input type="number" min={0} max={w.skeletalClawTempHp ?? 0}
-                  aria-label={`Skeletal Claw temporary HP: ${displayName}`} value={w.skeletalClawTempHp ?? 0}
-                  disabled={!(w.skeletalClawTempHp ?? 0)}
-                  onChange={event => update(w.id, { skeletalClawTempHp: Math.max(0,
-                    Math.min(w.skeletalClawTempHp ?? 0, Number(event.target.value))) })} /></label>
-              </span>}
               {/^Skyrider Sword(?: \(Greater\))?$/.test(namedSource) && ability.name === 'Flight' && <label onClick={event => event.stopPropagation()}>
                 {' '}<input type="checkbox" aria-label="Skyrider flight active" checked={!!w.skyriderFlightActive}
                   disabled={!w.skyriderFlightActive && (!weaponHeld(c, entries, w) || !canRideSkyrider(c, entries))}
@@ -2260,7 +2250,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           <div className="weapon-offense-header">
             <strong><EntryDescription name={annotatedName} entry={witchAttackEntry(c, entries, w.id, a.entry)}
               buttonSuffix={weaponEquipped(c, entries, w) && hasInvestedTrait(c, a.entry) ? ' (Invested)' : undefined} className="equipment-name" /></strong>
-            {thrownPips}{stackCount}{combinationControl}{modularControl}{equippedControl}{earthbreaker && handsControl}
+            {thrownPips}{stackCount}{combinationControl}{modularControl}{equippedControl}{livingWeaponControl}{earthbreaker && handsControl}
             {w.id === OVERSIZED_THROW.id ? oversizedAction : a.entry?.id === OFFENSIVE_DEFENSE_WEAPON_ID && <> <ActionIcon entry={a.entry} /></>}
             {c.hardpointWeaponId === w.id && hardpointWeaponEligible(c, entries, w) && weaponHeld(c, entries, w)
               && <SourceNote inlineSource={false} source="Hardpoint" note="Integrated weapon: cannot be disarmed, dropped, or stolen until stowed." />}
@@ -2297,7 +2287,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             save({ collapsedWeaponIds: event.currentTarget.open ? collapsed.filter(id => id !== w.id) : [...collapsed, w.id] })
           }}>
             <summary><strong><EntryDescription name={annotatedName} entry={witchAttackEntry(c, entries, w.id, a.entry)}
-              buttonSuffix={weaponEquipped(c, entries, w) && hasInvestedTrait(c, a.entry) ? ' (Invested)' : undefined} className="equipment-name" /></strong>{thrownPips}{stackCount}{combinationControl}{modularControl}{equippedControl}{earthbreaker && handsControl}{oversizedAction}
+              buttonSuffix={weaponEquipped(c, entries, w) && hasInvestedTrait(c, a.entry) ? ' (Invested)' : undefined} className="equipment-name" /></strong>{thrownPips}{stackCount}{combinationControl}{modularControl}{equippedControl}{livingWeaponControl}{earthbreaker && handsControl}{oversizedAction}
               {attackSummaries.length > 1 ? <div className="weapon-form-summaries">
                 {attackSummaries.map(summary => <div key={summary.form ?? 'weapon'}>
                   <small>{attackLine(summary)}</small>
@@ -2311,7 +2301,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 {typeof a.entry?.data.form_effect === 'string' && a.entry.data.form_effect && <SourceNote source="Untamed Form" note={a.entry.data.form_effect} inlineSource={false} />}
               </small>}{capacity > 0 && <small> · {loaded}/{capacity} loaded</small>}</summary>
             <div className="row">{equipControls}</div>
-            {!attachmentSource && (canAttachWeapon(entries, w) || w.attachedWeapon) && <label>Attached weapon{' '}
+            {!attachmentSource && !hasBuiltInReinforcedStock(w) && (canAttachWeapon(entries, w) || w.attachedWeapon) && <label>Attached weapon{' '}
               <select aria-label={`Attached weapon: ${displayName}`} value={w.attachedWeapon ?? ''}
                 onChange={event => {
                   const value = event.target.value
@@ -2397,8 +2387,6 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 </SearchableSelect>
               </span>}
               </>}
-              {canUseLivingWeapon && <label><input type="checkbox" aria-label="Living Weapon: grant Shifting rune" checked={!!w.livingWeapon}
-                onChange={(e) => update(w.id, { livingWeapon: e.target.checked })} /> Living Weapon</label>}
               {!upgradeWeapon && !lockFundamentals && <Level label="Potency" value={enhanced.potency} options={POTENCY} disabled={!!plate} minimum={plate ? 0 : automatic.potency} format={(n) => (n ? `+${n}` : 'None')}
                 onChange={(potency) => update(w.id, { potency, runes: shared.runes
                   .filter(rune => !decaying || runeBaseName(rune) !== 'Decaying' && enhanced.runes.includes(rune))

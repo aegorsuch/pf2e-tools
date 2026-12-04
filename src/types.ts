@@ -100,7 +100,6 @@ export interface OwnedWeapon {
   uglyCuteFavorSpent?: number[]
   uglyCuteFavorActive?: boolean
   skeletalClawSpent?: number[]
-  skeletalClawTempHp?: number
   warmingZephyrActive?: boolean
   faultlineActive?: boolean
   faultlineUsed?: boolean

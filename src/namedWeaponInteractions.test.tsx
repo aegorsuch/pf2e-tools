@@ -9,7 +9,7 @@ import { homebrewWeapons } from './supplemental'
 import { ArmorList, WeaponList } from './GearSection'
 import type { Character, ContentEntry } from './types'
 
-it('tracks Skeletal Claw summon HP, suppresses void, and rolls critical persistent damage', async () => {
+it('tracks Bolster Undead daily use without Skeletal Claw critical or temporary-HP controls', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.spyOn(Math, 'random').mockReturnValue(0.5)
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
@@ -32,27 +32,16 @@ it('tracks Skeletal Claw summon HP, suppresses void, and rolls critical persiste
     await act(async () => root.render(<Harness />))
     const name = 'Skeletal Claw Tekko-Kagi'
     expect(container.textContent).toContain(name)
-    const critical = container.querySelector<HTMLButtonElement>(`[aria-label="Roll Skeletal Claw critical hit: ${name}: Damage"]`)!
-    expect(critical.textContent).toContain('1d10')
-    await act(async () => critical.click())
-    expect(critical.textContent).toContain('6 Persistent void')
-    const grant = container.querySelector<HTMLButtonElement>(`[aria-label="Grant Skeletal Claw temporary HP: ${name}"]`)!
-    await act(async () => grant.click())
-    expect(latest.weapons?.[0]).toMatchObject({ skeletalClawSpent: [0], skeletalClawTempHp: 10 })
-    expect(grant.disabled).toBe(true)
-    expect(container.querySelector('[aria-label="0 of 1 Skeletal Claw uses remaining"]')).not.toBeNull()
-    await act(async () => critical.click())
-    expect(critical.disabled).toBe(true)
-    const hp = container.querySelector<HTMLInputElement>(`[aria-label="Skeletal Claw temporary HP: ${name}"]`)!
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(hp, '0')
-      hp.dispatchEvent(new Event('input', { bubbles: true }))
-    })
-    expect(latest.weapons?.[0].skeletalClawTempHp).toBe(0)
-    expect(critical.disabled).toBe(false)
-    expect(grant.disabled).toBe(true)
-    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Restore Skeletal Claw use 1"]')!.click())
-    expect(grant.disabled).toBe(false)
+    expect(container.querySelector('[aria-label^="Roll Skeletal Claw critical hit"]')).toBeNull()
+    expect(container.querySelector('[aria-label^="Grant Skeletal Claw temporary HP"]')).toBeNull()
+    expect(container.querySelector('[aria-label^="Skeletal Claw temporary HP"]')).toBeNull()
+    expect(container.textContent).not.toContain('vs. living creatures')
+    expect(container.textContent).toContain('Bolster Undead')
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Spend Bolster Undead use 1"]')!.click())
+    expect(latest.weapons?.[0].skeletalClawSpent).toEqual([0])
+    expect(container.querySelector('[aria-label="0 of 1 Bolster Undead uses remaining"]')).not.toBeNull()
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Restore Bolster Undead use 1"]')!.click())
+    expect(latest.weapons?.[0].skeletalClawSpent).toEqual([])
   } finally {
     await act(async () => root.unmount())
     container.remove()

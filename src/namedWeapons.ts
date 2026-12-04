@@ -65,6 +65,7 @@ const BASES: Record<string, string[]> = {
 const DAWN_MELEE_FORMS = ['Gaff', 'War Gavel']
 
 const ACTIONS: Record<string, { name: string; actions: string }[]> = {
+  'Skeletal Claw': [{ name: 'Bolster Undead', actions: 'Free Action' }],
   "Shadow's Heart": [{ name: 'Shadow Duplicate', actions: '' }],
   'Starday Night Special': [{ name: 'Lucky Bullet', actions: 'Free Action' }],
   SLARP: [{ name: 'Sample Return', actions: 'Free Action' }],
@@ -300,9 +301,14 @@ export function kukriEnhancementRunes(level: number) {
 export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: OwnedWeapon, level?: number) {
   if (!entry?.data.named_weapon) return entry
   const source = entry.data.named_weapon_source
-  if (source === 'Skeletal Claw') return { ...entry, data: { ...entry.data,
-    named_weapon_skeletal_claw_suppressed: (weapon.skeletalClawTempHp ?? 0) > 0,
-  } }
+  if (source === 'Skeletal Claw' && getSettings().skeletalClawEnhancements) {
+    const at = level ?? entry.level
+    const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
+    return { ...entry, data: { ...entry.data, named_weapon_material: 'Orichalcum',
+      named_weapon_runes: [...new Set([...runes, ...(at >= 7 ? ['Wounding'] : []),
+        ...(at >= 13 ? ['Keen'] : []), ...(at >= 16 ? ['Bloodthirsty'] : [])])].join(';'),
+    } }
+  }
   if (source === "Ugly Cute's Gift" && weapon.uglyCuteFavorActive) return { ...entry, data: { ...entry.data,
     named_weapon_ugly_cute_active: true,
   } }
@@ -478,8 +484,8 @@ export function namedWeaponEnhancements(entry?: ContentEntry) {
 
 export function namedWeaponDamage(entry?: ContentEntry) {
   const source = entry?.data.named_weapon_source
-  if (source === 'Skeletal Claw') return entry?.data.named_weapon_skeletal_claw_suppressed ? [] : [{
-    source, value: '1d4 persistent void vs. living creatures',
+  if (source === 'Skeletal Claw') return [{
+    source, value: '1d4 persistent void',
     note: 'Against living creatures only. Critical hit: 1d10 persistent void instead. Suppressed while the summoned undead retains temporary HP from this weapon; those HP last 1 minute.',
   }]
   if (source === "Ugly Cute's Gift" && entry?.data.named_weapon_ugly_cute_active) return [{

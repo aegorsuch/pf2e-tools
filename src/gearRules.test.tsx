@@ -5276,6 +5276,34 @@ it.each([
   expect(ownedWeapons({ ...c, activeSpells: [] }, entries).filter(weapon => /jaws|teeth|tusks/i.test(weapon.name))).toHaveLength(1)
 })
 
+it.each([false, true])('unifies Fadrim jaws and adopted Orc teeth with Animal Feature active: %s', active => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['Tusks', 'First World Armaments', 'Fadrim'].includes(String(hit._source?.name))), 'pf2e')
+  const jaws: OwnedWeapon = { id: 'supplemental:first-world-jaws', name: 'Jaws', potency: 0, striking: 0, runes: [] }
+  const c: Character = { ...base, className: 'Ranger', ancestry: 'Human', heritage: 'Fadrim', level: 10,
+    feats: [feat('Tusks', 1), feat('Adopted Ancestry', 1, 'Orc'), feat('First World Armaments', 1, 'Jaws'),
+      feat('Advanced Warden', 4, 'Animal Feature')],
+    activeSpells: active ? ['Animal Feature'] : [], animalFeature: 'Jaws',
+    weapons: [jaws, { ...jaws, id: ANIMAL_FEATURE_JAWS.id, name: ANIMAL_FEATURE_JAWS.name },
+      ...entries.filter(entry => entry.kind === 'weapon' && entry.name === 'Jaws'
+        && entry.data.granted_by_feat === 'First World Armaments').map(entry => ({ ...jaws, id: entry.id }))] }
+  const before = JSON.stringify(c)
+  const mouth = (character: Character) => ownedWeapons(character, entries).filter(w => /jaws|teeth|tusks/i.test(w.name))
+  expect(mouth(c)).toHaveLength(1)
+  expect(mouth(c)[0].name).toBe('Tusks')
+  const attack = weaponAttack(c, entries, mouth(c)[0])
+  expect(attack.traits).toContain('Finesse')
+  expect(attack.damage).toContain('d6')
+  expect(activeAnimalFeatures(c, entries)).toEqual(active ? ['Jaws'] : [])
+  const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} displayOnly />)
+  expect(markup).toContain('>Teeth</button>')
+  expect(markup).not.toContain('>Jaws</button>')
+  const noTusks = { ...c, feats: c.feats.filter(f => f.name !== 'Tusks') }
+  expect(mouth(noTusks)).toEqual([jaws])
+  expect(weaponAttack(noTusks, entries, jaws).damage).toContain('d6')
+  expect(JSON.stringify(c)).toBe(before)
+})
+
 it.each(['Laser eye', 'Bone Blade'])('treats %s as a fixed unarmed attack with no hand cost', name => {
   const c: Character = { ...base, systems: ['sf2e'], augmentations: [{ id: 'a', entryId: 'a', name, slot: 'standard' }] }
   const attack = ownedWeapons(c, []).find(weapon => weapon.name.toLowerCase() === name.toLowerCase())!

@@ -9292,7 +9292,7 @@ export function deityWeapon(c: Character, entries: ContentEntry[]) {
 }
 
 const grantedAttackCache = new WeakMap<ContentEntry[], {
-  heritage: ContentEntry[]; feat: ContentEntry[]; importedNephilim: Set<string>; legacyTusksJaws: Set<string>
+  heritage: ContentEntry[]; feat: ContentEntry[]; importedNephilim: Set<string>; importedFadrim: Set<string>; legacyTusksJaws: Set<string>
   torchSpit: Set<ContentEntry>
 }>()
 function grantedAttackEntries(entries: ContentEntry[]) {
@@ -9306,6 +9306,7 @@ function grantedAttackEntries(entries: ContentEntry[]) {
       heritage: weapons.filter(entry => typeof entry.data.granted_by_heritage === 'string'),
       feat,
       importedNephilim: new Set(feat.filter(entry => entry.data.granted_by_feat === 'Bestial Manifestation').map(entry => entry.id)),
+      importedFadrim: new Set(feat.filter(entry => entry.data.granted_by_feat === 'First World Armaments').map(entry => entry.id)),
       legacyTusksJaws: new Set(feat.filter(entry => entry.data.granted_by_feat === 'Tusks' && entry.name === 'Jaws').map(entry => entry.id)),
       torchSpit: new Set(feat.filter(entry => entry.data.granted_by_feat === 'Scalding Spit'
         && scaldingSpitIds.some(id => entry.id.startsWith(id)))),
@@ -9348,7 +9349,8 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
       && (weapon.id !== 'sf2e:solarian:twin-weapon' || solarian && activeFeatsNamed(c, 'Twin Weapons').length > 0)
       && (weapon.id !== solarianFlare.id || solarian || activeFeatsNamed(c, 'Solar Flare').length > 0))
     && !isDuplicateVeskAttack(c, entries, weapon) && !heritageAttacks.some(entry => entry.id === weapon.id)
-    && !graftAttacks.some(entry => entry.id === weapon.id))]
+    && !graftAttacks.some(entry => entry.id === weapon.id))].map(weapon =>
+      hasBuiltInReinforcedStock(weapon) ? { ...weapon, attachedWeapon: 'Reinforced Stock' as const } : weapon)
   if (sarenraeScimitarEligible(c, entries)) {
     const index = weapons.findIndex(weapon => weapon.id === 'granted-weapon:sarenrae:scimitar' || weapon.sarenraeScimitar)
     const selected = index >= 0 ? index : weapons.findIndex(weapon => /^(?:Scimitar|South Wind's Scorch Song)$/i.test(weapon.name))
@@ -9372,10 +9374,10 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
       weapons.push({ id: entry.id, name: entry.name, potency: 0, striking: 0, runes: [] })
     }
   }
-  const { feat: featAttacks, importedNephilim: importedNephilimAttacks, legacyTusksJaws, torchSpit: torchSpitEntries } =
+  const { feat: featAttacks, importedNephilim: importedNephilimAttacks, importedFadrim, legacyTusksJaws, torchSpit: torchSpitEntries } =
     grantedAttackEntries(entries)
   for (const entry of featAttacks) {
-    if (legacyTusksJaws.has(entry.id) || importedNephilimAttacks.has(entry.id)
+    if (legacyTusksJaws.has(entry.id) || importedNephilimAttacks.has(entry.id) || importedFadrim.has(entry.id)
       || entry.id.startsWith('feat-2518:attack:') || !entry.systems.some(system => c.systems.includes(system))) continue
     const featName = String(entry.data.granted_by_feat)
     const torchSpit = c.systems.includes('pf2e') && torchSpitEntries.has(entry)
@@ -9453,7 +9455,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
   const automatonAttacks = c.systems.includes('pf2e') ? activeFeatsNamed(c, 'Automaton Armament').flatMap(feat =>
     feat.choice === 'Claw' ? [AUTOMATON_CLAW] : feat.choice === 'Pincer' ? [AUTOMATON_PINCER] : []) : []
   const fadrimAttacks = c.systems.includes('pf2e') ? activeFeatsNamed(c, 'First World Armaments').flatMap(feat =>
-    FIRST_WORLD_ARMAMENTS.filter(entry => entry.name === feat.choice)) : []
+    FIRST_WORLD_ARMAMENTS.filter(entry => entry.name === feat.choice && (entry.name !== 'Jaws' || !tusks))) : []
   const fleshwarpAttacks = c.systems.includes('pf2e') ? activeFeatsNamed(c, 'Living Weapon')
     .filter(feat => feat.type === 'Ancestry Feat')
     .flatMap(feat => FLESHWARP_LIVING_WEAPONS.filter(entry => entry.name === feat.choice
@@ -9495,7 +9497,8 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
   const cards = activeFeatsNamed(c, "Fane's Fourberie").length && c.activeStance === "Fane's Fourberie"
     ? PLAYING_CARD_WEAPONS.filter(card => !!byName(entries, 'weapon', card.base)) : []
   const available = weapons.filter((weapon) =>
-    !legacyTusksJaws.has(weapon.id) && !importedNephilimAttacks.has(weapon.id)
+    !legacyTusksJaws.has(weapon.id) && !importedNephilimAttacks.has(weapon.id) && !importedFadrim.has(weapon.id)
+    && (!weapon.id.startsWith('supplemental:first-world-') || fadrimAttacks.some(entry => entry.id === weapon.id))
     && !weapon.id.startsWith('feat-2518:attack:')
     && (!nephilimAttacks.some(entry => entry.id === weapon.id) || nephilimSelected.some(entry => entry.id === weapon.id))
     && (!fleshwarpAttackIds.has(weapon.id) || fleshwarpAttacks.some(entry => entry.id === weapon.id))
@@ -9557,7 +9560,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
     }
   }
   for (const source of [...available]) {
-    if (source.attachedWeapon && canAttachWeapon(entries, source)) {
+    if (source.attachedWeapon && (hasBuiltInReinforcedStock(source) || canAttachWeapon(entries, source))) {
       available.push({ id: `attached:${source.id}`, name: source.attachedWeapon, attachedTo: source.id,
         potency: 0, striking: 0, runes: [] })
     }
@@ -10014,6 +10017,10 @@ export const PLAYING_CARD_WEAPONS = [
   { id: 'playing-card:dagger', name: 'Dagger (Playing Card)', base: 'Dagger' },
   { id: 'playing-card:dart', name: 'Dart (Playing Card)', base: 'Dart' },
 ] as const
+export function hasBuiltInReinforcedStock(weapon: Pick<OwnedWeapon, 'name'>) {
+  return /^Shobhad Longrifle(?: \((?:Pathfinder|Starfinder)\))?$/i.test(weapon.name)
+}
+
 export function canAttachWeapon(entries: ContentEntry[], weapon: OwnedWeapon) {
   const entry = weaponEntry(entries, weapon.name)
   return !!entry && !entry.traits.some(trait => /^combination$/i.test(trait.trim()))
@@ -10055,6 +10062,10 @@ export const isLockedWeapon = (c: Character, name: string, entries: ContentEntry
   || (id ? grantedWeaponIndex(entries).ids.has(id) : grantedWeaponIndex(entries).names.has(name))
   || cachedDwarfClanWeaponGrants(c, entries).some(weapon => weapon.name === name && (!id || weapon.id === id))
 const weaponEntryCache = new WeakMap<ContentEntry[], Map<string, ContentEntry | undefined>>()
+export function isGauntletTypeWeapon(entry: ContentEntry | undefined, name = entry?.name ?? '') {
+  return /\b(?:gauntlets?|tekko-kagi)\b/i.test(String(entry?.data.named_weapon_base ?? name))
+}
+
 export function weaponEntry(entries: ContentEntry[], name: string, id?: string): ContentEntry | undefined {
   let cached = weaponEntryCache.get(entries)
   if (!cached) weaponEntryCache.set(entries, cached = new Map())
@@ -11638,7 +11649,7 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
     const limitedClawedGauntlet = /\bclawed gauntlet\)?$/i.test(result.name)
     const limit = limitedClawedGauntlet ? Math.min(4, maxPropertyRunes(result.potency, result.material,
       hasWeaponRuneCapacity(c, weapon, entry))) : undefined
-    if (!inheritGauntletRunes || !getSettings().gauntletHandwrapRunes || !/\bgauntlet\b/i.test(result.name))
+    if (!inheritGauntletRunes || !getSettings().gauntletHandwrapRunes || !isGauntletTypeWeapon(entry, result.name))
       return limit === undefined ? result : { ...result, runes: result.runes.slice(0, limit) }
     const handwraps = effectiveHandwraps(c, entries)
     if (!handwraps || handwraps.kind === 'hardlight')

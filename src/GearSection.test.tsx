@@ -2216,6 +2216,36 @@ it('upgrades Thresher plating and applies its raised shield bonus only while usa
   expect(armorClass({ ...c, shield }, [])).toBe(armorClass({ ...c, shield, dermalPlating: undefined }, []))
 })
 
+it.each(['Shobhad Longrifle', 'Shobhad Longrifle (Pathfinder)', 'Shobhad Longrifle (Starfinder)'])(
+  'always attaches inherited Reinforced Stock to %s without an attachment selector', name => {
+    const rifle: ContentEntry = { ...weapon, id: 'rifle-pf', name: 'Shobhad Longrifle',
+      data: { weapon_type: 'Ranged', weapon_group: 'Firearm', hands: 2, damage: '1d12 piercing' } }
+    const sfRifle: ContentEntry = { ...rifle, id: 'rifle-sf', systems: ['sf2e'],
+      data: { ...rifle.data, weapon_group: 'Sniper' } }
+    const entries = [rifle, sfRifle]
+    for (const attachedWeapon of [undefined, 'Bayonet', 'Reinforced Stock'] as const) {
+      const source: OwnedWeapon = { id: 'rifle', name, potency: 2, striking: 1,
+        runes: ['Flaming'], material: 'Orichalcum', attachedWeapon }
+      const c: Character = { ...character([]), systems: ['pf2e', 'sf2e'], weapons: [source] }
+      const before = JSON.stringify(c)
+      const stock = ownedWeapons(c, entries).filter(w => w.attachedTo === source.id)
+      expect(stock).toHaveLength(1)
+      expect(stock[0].name).toBe('Reinforced Stock')
+      const enhanced = effectiveWeapon(c, entries, source)
+      expect(effectiveWeapon(c, entries, stock[0])).toMatchObject({
+        potency: enhanced.potency, striking: enhanced.striking, runes: enhanced.runes, material: enhanced.material,
+      })
+      expect(equippedWeaponHands(c, entries)).toBe(2)
+      for (const displayOnly of [false, true]) {
+        const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} displayOnly={displayOnly} />)
+        expect(markup).not.toContain('aria-label="Attached weapon:')
+        expect(markup).toContain('Reinforced Stock Melee attack')
+        expect(markup).not.toContain('Bayonet Melee attack')
+      }
+      expect(JSON.stringify(c)).toBe(before)
+    }
+  })
+
 it('links attached weapons to their firearm and persists selection without extra hands', () => {
   const gun = { ...weapon, name: 'Arbalest', data: { hands: 2, weapon_group: 'Crossbow', weapon_type: 'Ranged' } }
   const sword = { ...weapon, data: { hands: 1 } }
@@ -3602,7 +3632,11 @@ it('adds free Shifting only when Living Weapon is selected on the weapon', () =>
   const feat = { name: 'Living Weapon', type: 'General Feat', level: 1 }
   const enabled = renderToStaticMarkup(<WeaponList c={character([feat], true)} entries={[weapon, shifting]} save={() => {}} />)
   expect(enabled).toContain('aria-label="Living Weapon: grant Shifting rune" checked=""')
-  expect(enabled.indexOf('aria-label="Weapon material"')).toBeLessThan(enabled.indexOf('aria-label="Living Weapon: grant Shifting rune"'))
+  expect(enabled.indexOf('aria-label="Equipped Longsword"')).toBeLessThan(enabled.indexOf('aria-label="Living Weapon: grant Shifting rune"'))
+  expect(enabled.match(/aria-label="Living Weapon: grant Shifting rune"/g)).toHaveLength(1)
+  const summary = findElement(WeaponList({ c: character([feat], true), entries: [weapon, shifting], save: () => {} }),
+    e => e.type === 'summary' && !!findElement(e, child => child.props['aria-label'] === 'Equipped Longsword'))!
+  expect(findElement(summary, e => e.props['aria-label'] === 'Living Weapon: grant Shifting rune')).toBeDefined()
   expect(enabled).not.toContain('<label>Potency')
   expect(enabled).toContain('title="Granted by Living Weapon"')
   expect(enabled).toContain('aria-haspopup="dialog">Shifting *</button>')

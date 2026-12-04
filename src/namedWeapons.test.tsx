@@ -58,7 +58,7 @@ const c: Character = {
 }
 const owned = (name: string): OwnedWeapon => ({ id: 'bow', name, potency: 0, striking: 0, runes: [] })
 
-it('builds Skeletal Claw only as Tekko-Kagi with conditional persistent void and temporary-HP suppression', () => {
+it('builds Skeletal Claw only as Tekko-Kagi with Bolster Undead and clean persistent void damage', () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
   const catalog = mapAonHits(hits.filter(hit => ['Skeletal Claw', 'Tekko-Kagi', 'Tekko-kagi'].includes(String(hit._source?.name))), 'pf2e')
   const entries = [...catalog, ...homebrewWeapons(catalog)]
@@ -67,17 +67,48 @@ it('builds Skeletal Claw only as Tekko-Kagi with conditional persistent void and
   for (const entry of choices) {
     expect(entry.data).toMatchObject({ named_weapon_potency: 1, named_weapon_striking: 1 })
     expect(entry.traits).toEqual(expect.arrayContaining(['Agile', 'Finesse', 'Free-Hand', 'Parry']))
-    expect(namedWeaponAbilities(entry)).toContainEqual(expect.objectContaining({ name: 'Activation 1', actions: 'Free Action' }))
+    expect(namedWeaponAbilities(entry)).toContainEqual(expect.objectContaining({ name: 'Bolster Undead', actions: 'Free Action' }))
     const weapon = { ...owned(entry.name), id: entry.id }
     const attack = weaponAttack({ ...c, level: 9 }, entries, weapon)
-    expect(attack.additionalDamage).toContainEqual(expect.objectContaining({ value: '1d4 persistent void vs. living creatures',
+    expect(attack.additionalDamage).toContainEqual(expect.objectContaining({ value: '1d4 persistent void',
       note: expect.stringContaining('1d10 persistent void instead') }))
     expect(weaponHands(entries, weapon, c)).toBe(0)
-    expect(weaponAttack(c, entries, { ...weapon, skeletalClawTempHp: 10 }).additionalDamage).not.toContainEqual(
-      expect.objectContaining({ source: 'Skeletal Claw' }))
-    expect(weaponAttack(c, entries, { ...weapon, skeletalClawTempHp: 0 }).additionalDamage).toContainEqual(
-      expect.objectContaining({ source: 'Skeletal Claw' }))
   }
+})
+
+it('scales Skeletal Claw runes on Orichalcum and inherits handwrap Grapple and Shove on Tekko-Kagi', () => {
+  const before = getSettings()
+  onTestFinished(() => updateSettings(before))
+  updateSettings({ skeletalClawEnhancements: true, gauntletHandwrapRunes: true })
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['Skeletal Claw', 'Tekko-Kagi'].includes(String(hit._source?.name))), 'pf2e')
+  const entry = weaponEntry(entries, 'Skeletal Claw')!
+  for (const [level, runes] of [
+    [6, []], [7, ['Wounding']], [12, ['Wounding']], [13, ['Wounding', 'Keen']],
+    [15, ['Wounding', 'Keen']], [16, ['Wounding', 'Keen', 'Bloodthirsty']],
+  ] as const) {
+    expect(withNamedWeaponState(entry, owned(entry.name), level)?.data).toMatchObject({
+      named_weapon_material: 'Orichalcum', named_weapon_runes: runes.join(';'),
+    })
+  }
+  const character = { ...c, level: 16 }
+  for (const name of ['Tekko-Kagi', 'Skeletal Claw']) {
+    const weapon = owned(name)
+    const enhanced = effectiveWeapon(character, entries, weapon)
+    expect(enhanced.runes).toEqual(expect.arrayContaining(['Grappling', 'Shoving']))
+    expect(weaponAttack(character, entries, weapon).traits).toEqual(expect.arrayContaining(['Grapple', 'Shove']))
+    const markup = renderToStaticMarkup(<WeaponList c={{ ...character, weapons: [weapon] }} entries={entries} save={() => {}} />)
+    expect(markup).toContain('Inherited from Handwraps of Mighty Blows')
+    expect(weapon.runes).toEqual([])
+  }
+  updateSettings({ gauntletHandwrapRunes: false })
+  expect(effectiveWeapon(character, entries, owned(entry.name)).runes).not.toContain('Grappling')
+  expect(weaponAttack(character, entries, owned(entry.name)).traits).not.toContain('Shove')
+  updateSettings({ skeletalClawEnhancements: false })
+  const native = withNamedWeaponState(entry, owned(entry.name), 20)!
+  expect(native.data).toMatchObject({ named_weapon_potency: 1, named_weapon_striking: 1 })
+  expect(native.data.named_weapon_material || undefined).toBeUndefined()
+  expect(native.data.named_weapon_runes || '').toBe('')
 })
 
 it('retires Clawed Gauntlet picker choices in favor of Tekko-Kagi without breaking saved gauntlets', () => {
