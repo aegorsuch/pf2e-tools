@@ -248,10 +248,22 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
     })
   }
   const restricted = new Set(STANDARD_SNARE_FORMULAS.map(key))
+  const snarePools = [
+    ...(sources.snareCrafting ? [{ field: 'snareFormulaChoices' as const, count: 4, candidates: basic,
+      label: 'Snare Crafting formula', offset: 0 }] : []),
+    ...[...snareRanks].sort((a, b) => a.level - b.level || a.rank - b.rank).map(({ rank, level }) => ({
+      field: 'snareAdvancementFormulaChoices' as const, count: 3, offset: (rank - 2) * 3,
+      candidates: snares.filter(item => item.level <= level && (sources.brastlewark || !restricted.has(key(item.name)))),
+      label: `${['Expert', 'Master', 'Legendary'][rank - 2]} snare formula`,
+    })),
+  ]
+  const nextSnarePool = snarePools.find(pool =>
+    Array.from({ length: pool.count }, (_, index) => c[pool.field]?.[pool.offset + index]).some(value => !value))
   const formulaEntry = (name: string) => itemsByKey.get(key(name))
   const renderFormulaDetails = (value: string) => {
     const entry = formulaEntry(value)
-    return entry && <EntryDescription name={entry.name} entry={entry} entries={entries} character={c}
+    return entry && <EntryDescription name={entry.traits.some(trait => key(trait) === 'snare')
+      ? `${entry.name} (Level ${entry.level})` : entry.name} entry={entry} entries={entries} character={c}
       className="picker-details" deferDetails />
   }
   const investigatorAlchemyOptions = items.filter(item => isInvestigatorAlchemyFormula(item)
@@ -391,8 +403,8 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
         {options('investigatorAlchemicalFormulas', investigatorAlchemy.formulas, investigatorAlchemyOptions,
           'Alchemical Sciences formula', 0, true, (item, index) => index < 2 ? item.level === 1 : item.level <= c.level)}
       </div>}
-      {cat === 'Snares' && sources.snareCrafting && <div className="col">
-        {options('snareFormulaChoices', 4, basic, 'Snare Crafting formula')}
+      {cat === 'Snares' && nextSnarePool && <div className="col">
+        {options(nextSnarePool.field, nextSnarePool.count, nextSnarePool.candidates, nextSnarePool.label, nextSnarePool.offset)}
       </div>}
       {cat === 'Gadgets' && gadgets && <div className="col">
         {Array.from({ length: gadgetChoiceCount }, (_, index) => {
@@ -433,13 +445,6 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
             && categoryOf({ name: item.name, source: 'Cauldron' }, item) === cat),
           `Cauldron level ${cauldron[nextCauldronFormula]} ${cat === 'Oils' ? 'oil' : 'potion'} formula`, nextCauldronFormula)}
       </div>}
-      {cat === 'Snares' && snareRanks.map(({ rank, level }) => {
-        const title = ['Expert', 'Master', 'Legendary'][rank - 2]
-        return <div className="col" key={rank}>
-          {options('snareAdvancementFormulaChoices', 3, snares.filter(item => item.level <= level
-            && (sources.brastlewark || !restricted.has(key(item.name)))), `${title} snare formula`, (rank - 2) * 3)}
-        </div>
-      })}
     </>
   return <div className="character-section-content">
       {CATEGORIES.filter(category => knownGroups.has(category) || hasPickers(category)).map(category => <div className="col" key={category}>

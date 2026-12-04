@@ -262,7 +262,7 @@ it('evaluates each proficiency level once per formula summary or editor render',
     expect(ranks.mock.calls.map(([character]) => character.level)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 8])
     ranks.mockClear()
     const editor = renderToStaticMarkup(<FormulasContent c={character} entries={entries} save={() => {}} />)
-    expect(editor).toMatch(/snare formula \d/)
+    expect(editor).toMatch(/Snare Crafting formula \d/)
     expect(ranks.mock.calls.map(([character]) => character.level)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 8])
   } finally { ranks.mockRestore() }
 })
@@ -346,7 +346,8 @@ it('offers only eligible initial and alternative snares without inventing Brastl
 it('allows formula Access by default without bypassing specific requirements or grant restrictions', () => {
   const restricted = item('Restricted Snare', 1, ['Snare'], { access: 'Kellid ethnicity' })
   const catalog = [...entries, restricted]
-  const character: Character = { ...c, feats: [dedication], skillPicks: ['Survival'], skillIncreases: { 3: 'Survival' } }
+  const character: Character = { ...c, feats: [dedication], skillPicks: ['Survival'], skillIncreases: { 3: 'Survival' },
+    snareFormulaChoices: ['Alarm Snare', 'Spike Snare', 'Saved Common Snare A', 'Saved Common Snare B'] }
   const render = (ethnicity?: string) => renderToStaticMarkup(<FormulasSection c={{ ...character, ethnicity }}
     entries={catalog} save={() => {}} />)
   const markup = render()

@@ -99,7 +99,6 @@ export function specificMagicItemName(entry: ContentEntry | undefined, name = en
   if (/^Skyrider Sword(?: \(Greater\))?$/.test(sourceName) && entry?.data.named_weapon_base)
     return sourceName.replace('Sword', String(entry.data.named_weapon_base))
   if (sourceName === 'Axe of the Dwarven Lords') return sourceName
-  if (/^(?:Scalding|Corroding|Freezing|Shocking) Gauntlet$/.test(sourceName)) return `${sourceName.split(' ')[0]} ${entry?.data.named_weapon_base ?? 'Gauntlet'}`
   const rawBase = String(entry?.data.named_armor_base ?? entry?.data.named_weapon_base
     ?? (entry?.data.named_shield || sourceName === 'Scale of Igroon' ? 'Shield' : ''))
   const base = !!entry?.data.named_armor_elven && rawBase === 'Chain Shirt' ? 'Elven Chain Shirt' : rawBase
@@ -107,6 +106,8 @@ export function specificMagicItemName(entry: ContentEntry | undefined, name = en
     : owned || sourceName === "Slithermaw's Bane (Artifact)" ? sourceName.replace(/ \(Artifact\)/gi, '') : sourceName
   const lowerSource = source.toLowerCase()
   const lowerBase = base.toLowerCase()
+  if (entry?.data.named_weapon_base && /\bGauntlets?$/.test(source) && !lowerSource.endsWith(lowerBase))
+    return source.replace(/\bGauntlets?$/, base)
   return base && !lowerSource.endsWith(lowerBase) && !lowerSource.startsWith(`${lowerBase} of `)
     ? `${source} ${base}` : source
 }

@@ -58,6 +58,40 @@ const c: Character = {
 }
 const owned = (name: string): OwnedWeapon => ({ id: 'bow', name, potency: 0, striking: 0, runes: [] })
 
+it('builds Skeletal Claw only as Tekko-Kagi with conditional persistent void and temporary-HP suppression', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const catalog = mapAonHits(hits.filter(hit => ['Skeletal Claw', 'Tekko-Kagi', 'Tekko-kagi'].includes(String(hit._source?.name))), 'pf2e')
+  const entries = [...catalog, ...homebrewWeapons(catalog)]
+  const choices = gearPickerEntries(entries, 'weapon').filter(entry => entry.data.named_weapon_source === 'Skeletal Claw')
+  expect(choices.map(entry => specificMagicItemName(entry))).toEqual(['Skeletal Claw Tekko-Kagi'])
+  for (const entry of choices) {
+    expect(entry.data).toMatchObject({ named_weapon_potency: 1, named_weapon_striking: 1 })
+    expect(entry.traits).toEqual(expect.arrayContaining(['Agile', 'Finesse', 'Free-Hand', 'Parry']))
+    expect(namedWeaponAbilities(entry)).toContainEqual(expect.objectContaining({ name: 'Activation 1', actions: 'Free Action' }))
+    const weapon = { ...owned(entry.name), id: entry.id }
+    const attack = weaponAttack({ ...c, level: 9 }, entries, weapon)
+    expect(attack.additionalDamage).toContainEqual(expect.objectContaining({ value: '1d4 persistent void vs. living creatures',
+      note: expect.stringContaining('1d10 persistent void instead') }))
+    expect(weaponHands(entries, weapon, c)).toBe(0)
+    expect(weaponAttack(c, entries, { ...weapon, skeletalClawTempHp: 10 }).additionalDamage).not.toContainEqual(
+      expect.objectContaining({ source: 'Skeletal Claw' }))
+    expect(weaponAttack(c, entries, { ...weapon, skeletalClawTempHp: 0 }).additionalDamage).toContainEqual(
+      expect.objectContaining({ source: 'Skeletal Claw' }))
+  }
+})
+
+it('retires Clawed Gauntlet picker choices in favor of Tekko-Kagi without breaking saved gauntlets', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const catalog = mapAonHits(hits.filter(hit => ['Scalding Gauntlets', 'Spiked Gauntlet', 'Tekko-Kagi']
+    .includes(String(hit._source?.name))), 'pf2e')
+  const entries = [...catalog, ...homebrewWeapons(catalog)]
+  const choices = gearPickerEntries(entries, 'weapon')
+  expect(choices.some(entry => entry.name === 'Clawed Gauntlet' || entry.data.named_weapon_base === 'Clawed Gauntlet')).toBe(false)
+  expect(choices.some(entry => entry.name === 'Tekko-Kagi')).toBe(true)
+  expect(choices.map(entry => specificMagicItemName(entry))).toContain('Corroding Tekko-Kagi')
+  expect(weaponEntry(entries, 'Corroding Clawed Gauntlet')?.data.named_weapon_base).toBe('Clawed Gauntlet')
+})
+
 it('implements both named spiked gauntlets and scales Cinderclaw enhancements without losing its critical reaction', () => {
   const before = getSettings().cinderclawEnhancements
   onTestFinished(() => updateSettings({ cinderclawEnhancements: before }))
@@ -66,6 +100,8 @@ it('implements both named spiked gauntlets and scales Cinderclaw enhancements wi
   const entries = mapAonHits(hits.filter(hit => ['Cinderclaw Gauntlet', "Ugly Cute's Gift", 'Spiked Gauntlet']
     .includes(String(hit._source?.name))), 'pf2e')
   const gauntlet = weaponEntry(entries, 'Cinderclaw Gauntlet')!
+  expect(specificMagicItemName(gauntlet)).toBe('Cinderclaw Spiked Gauntlet')
+  expect(specificMagicItemName(gauntlet, 'Cinderclaw Gauntlet', true)).toBe('Cinderclaw Spiked Gauntlet')
   expect(gauntlet.data).toMatchObject({ named_weapon_base: 'Spiked Gauntlet', named_weapon_potency: 1, named_weapon_striking: 1 })
   expect(gauntlet.traits).toContain('Versatile S')
   expect(gearPickerEntries(entries, 'weapon').map(entry => entry.name)).toEqual(expect.arrayContaining(['Cinderclaw Gauntlet', "Ugly Cute's Gift"]))
@@ -83,6 +119,7 @@ it('implements both named spiked gauntlets and scales Cinderclaw enhancements wi
     named_weapon_potency: 1, named_weapon_striking: 1, named_weapon_runes: '',
   })
   const ugly = weaponEntry(entries, "Ugly Cute's Gift")!
+  expect(specificMagicItemName(ugly)).toBe("Ugly Cute's Gift Spiked Gauntlet")
   expect(ugly.data).toMatchObject({ named_weapon_base: 'Spiked Gauntlet', bulk: 1, named_weapon_potency: 1, named_weapon_striking: 0 })
   expect(namedWeaponAbilities(ugly)).toContainEqual(expect.objectContaining({ name: "Ugly Cute's Favor", actions: 'Two Actions' }))
   const weapon = owned(ugly.name)

@@ -8761,7 +8761,7 @@ function animalFeatureWeapon(entries: ContentEntry[], weapon: OwnedWeapon) {
   const entry = weaponEntry(entries, weapon.name, weapon.id)
   if (!entry || weaponCategory(entry) !== 'Unarmed' || isRanged(entry)) return undefined
   if (/\bclaws?\b/i.test(weapon.name)) return 'Claws'
-  if (/\bjaws?\b/i.test(weapon.name)) return 'Jaws'
+  if (/\b(?:jaws?|teeth)\b/i.test(weapon.name)) return 'Jaws'
   return undefined
 }
 
@@ -13203,6 +13203,7 @@ export function gearPickerEntries(entries: ContentEntry[], kind: 'weapon' | 'arm
         && (getSettings().briarGreatsword || entry.data.named_weapon_source !== 'Briar' || entry.data.named_weapon_base !== 'Greatsword'))] : [])])
   return pool.map(entry => kind === 'weapon' && entry.name === 'Shobhad Longrifle' && entry.source === 'official'
     ? { ...entry, name: `Shobhad Longrifle (${entry.systems.includes('sf2e') ? 'Starfinder' : 'Pathfinder'})` } : entry).filter(entry => {
+    if (kind === 'weapon' && (entry.name === 'Clawed Gauntlet' || entry.data.named_weapon_base === 'Clawed Gauntlet')) return false
     if (seen.has(entry.name)) return false
     seen.add(entry.name)
     return true

@@ -99,6 +99,8 @@ export interface OwnedWeapon {
   shadowDuplicateSpent?: number[]
   uglyCuteFavorSpent?: number[]
   uglyCuteFavorActive?: boolean
+  skeletalClawSpent?: number[]
+  skeletalClawTempHp?: number
   warmingZephyrActive?: boolean
   faultlineActive?: boolean
   faultlineUsed?: boolean

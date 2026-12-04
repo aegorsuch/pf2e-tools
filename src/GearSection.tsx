@@ -2088,6 +2088,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const dailyActivation = namedSource === "Shadow's Heart"
           ? { name: 'Shadow Duplicate', field: 'shadowDuplicateSpent' as const }
           : namedSource === "Ugly Cute's Gift" ? { name: "Ugly Cute's Favor", field: 'uglyCuteFavorSpent' as const }
+          : namedSource === 'Skeletal Claw' ? { name: 'Skeletal Claw', ability: 'Activation 1', field: 'skeletalClawSpent' as const }
           : namedSource === "Clear Cutter's Hatchet" ? { name: 'Mow Down', field: 'mowDownSpent' as const } : undefined
         const dawnMatch = /^(\d+)d(\d+)([+-]\d+)?/.exec(a.damage)
         const dawnDamage = dawnMatch ? { dice: Number(dawnMatch[1]), sides: Number(dawnMatch[2]), bonus: Number(dawnMatch[3] ?? 0) } : undefined
@@ -2098,6 +2099,9 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             damage={{ label: 'Healing', dice: 1, sides: 12, type: 'HP' }} />}
           {namedSource === 'Cinderclaw Gauntlet' && <DamageRoll name="Cinderclaw critical hit" actions="Reaction" showFormula toggleResult resultOnButton omitDamageLabel
             damage={{ label: 'Fire', dice: 1, sides: 6, type: 'fire' }} />}
+          {namedSource === 'Skeletal Claw' && <DamageRoll name={`Skeletal Claw critical hit: ${displayName}`} toggleResult resultOnButton omitDamageLabel
+            disabled={(w.skeletalClawTempHp ?? 0) > 0}
+            damage={{ label: 'Damage', dice: 1, sides: 10, type: 'persistent void vs. living creatures' }} />}
           {/^Skyrider Sword(?: \(Greater\))?$/.test(namedSource) && w.skyriderFlightActive && canRideSkyrider(c, entries) && weaponHeld(c, entries, w)
             && <SourceNote source="Skyrider Sword" note="While riding, Strike with this weapon only through its Flying Strike activation." />}
           {a.entry?.data.named_weapon_rules_missing && <small role="status">Named weapon enhancement details unavailable. Configure its runes and consult the item rules.</small>}
@@ -2118,7 +2122,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                       onClick={() => updateStoneraiserUse(weapon, index, !spent)} />
                   })}
                 </span>
-              </span> : dailyActivation && ability.name === dailyActivation.name
+              </span> : dailyActivation && ability.name === ('ability' in dailyActivation ? dailyActivation.ability : dailyActivation.name)
                 ? <span className="named-weapon-activation-heading">{ability.name} <ActionIcon actions={ability.actions} />
                   <span className="focus-tracker" role="group"
                     aria-label={`${slots.filter(({ weapon, index }) => !weapon[dailyActivation.field]?.includes(index)).length} of ${quantity} ${dailyActivation.name} uses remaining`}
@@ -2179,6 +2183,17 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                   onChange={event => update(w.id, { uglyCuteFavorActive: event.target.checked,
                     ...(event.target.checked ? { uglyCuteFavorSpent: [...new Set([...(w.uglyCuteFavorSpent ?? []), 0])] } : {}) })} /> Active
               </label>}
+              {namedSource === 'Skeletal Claw' && ability.name === 'Activation 1' && <span onClick={event => event.stopPropagation()}>
+                <button type="button" disabled={!!w.skeletalClawSpent?.includes(0) || !weaponHeld(c, entries, w)}
+                  aria-label={`Grant Skeletal Claw temporary HP: ${displayName}`}
+                  onClick={() => update(w.id, { skeletalClawTempHp: 10,
+                    skeletalClawSpent: [...new Set([...(w.skeletalClawSpent ?? []), 0])] })}>Grant 10 temporary HP</button>
+                <label>Summoned undead temporary HP <input type="number" min={0} max={w.skeletalClawTempHp ?? 0}
+                  aria-label={`Skeletal Claw temporary HP: ${displayName}`} value={w.skeletalClawTempHp ?? 0}
+                  disabled={!(w.skeletalClawTempHp ?? 0)}
+                  onChange={event => update(w.id, { skeletalClawTempHp: Math.max(0,
+                    Math.min(w.skeletalClawTempHp ?? 0, Number(event.target.value))) })} /></label>
+              </span>}
               {/^Skyrider Sword(?: \(Greater\))?$/.test(namedSource) && ability.name === 'Flight' && <label onClick={event => event.stopPropagation()}>
                 {' '}<input type="checkbox" aria-label="Skyrider flight active" checked={!!w.skyriderFlightActive}
                   disabled={!w.skyriderFlightActive && (!weaponHeld(c, entries, w) || !canRideSkyrider(c, entries))}
@@ -2221,6 +2236,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 stoneraiserSpent: (last.stoneraiserSpent ?? []).filter(index => index < count - 1),
                 ...(last.mowDownSpent ? { mowDownSpent: last.mowDownSpent.filter(index => index < count - 1) } : {}),
                 ...(last.shadowDuplicateSpent ? { shadowDuplicateSpent: last.shadowDuplicateSpent.filter(index => index < count - 1) } : {}),
+                ...(last.skeletalClawSpent ? { skeletalClawSpent: last.skeletalClawSpent.filter(index => index < count - 1) } : {}),
                 ...(last.uglyCuteFavorSpent ? { uglyCuteFavorSpent: last.uglyCuteFavorSpent.filter(index => index < count - 1) } : {}) })
               else saveWeapons(weapons.filter(x => x.id !== last.id),
                 { ...(c.mechanicEnduringMod?.kind === 'weapon' && c.mechanicEnduringMod.item === last.id ? setEnduringMod(c) : {}),

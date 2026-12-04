@@ -5232,6 +5232,23 @@ it.each([false, true])('names Witch Iron Teeth attacks Teeth, including saved at
   expect(html).not.toContain('Jaws')
 })
 
+it.each([false, true])('uses ranger Witch Teeth for Animal Feature instead of adding duplicate Jaws (wild: %s)', wild => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ["Witch's Armaments", "Wild Witch's Armaments"]
+    .includes(String(hit._source?.name))), 'pf2e')
+  const id = wild ? 'witch:jaws:wild' : 'witch:jaws'
+  const c: Character = { ...base, className: 'Ranger', level: 10,
+    feats: [feat("Witch's Armaments", 4, 'Iron Teeth'), feat('Advanced Warden', 4, 'Animal Feature'),
+      ...(wild ? [feat("Wild Witch's Armaments", 6)] : [])],
+    activeSpells: ['Animal Feature'], animalFeature: 'Jaws',
+    weapons: [{ id, name: 'Jaws', potency: 2, striking: 1, runes: [] }] }
+  const mouth = ownedWeapons(c, entries).filter(weapon => /jaws|teeth/i.test(weapon.name))
+  expect(mouth).toEqual([{ id, name: 'Teeth', potency: 2, striking: 1, runes: [] }])
+  const attack = weaponAttack(c, entries, mouth[0])
+  expect(attack.traits).toContain('Finesse')
+  expect(attack.damage).toContain('d8')
+})
+
 it.each(['Laser eye', 'Bone Blade'])('treats %s as a fixed unarmed attack with no hand cost', name => {
   const c: Character = { ...base, systems: ['sf2e'], augmentations: [{ id: 'a', entryId: 'a', name, slot: 'standard' }] }
   const attack = ownedWeapons(c, []).find(weapon => weapon.name.toLowerCase() === name.toLowerCase())!

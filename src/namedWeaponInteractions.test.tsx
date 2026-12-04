@@ -5,8 +5,61 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import snapshot from '../public/data/aon-pf2e.json?raw'
 import { mapAonHits } from './aon'
+import { homebrewWeapons } from './supplemental'
 import { ArmorList, WeaponList } from './GearSection'
 import type { Character, ContentEntry } from './types'
+
+it('tracks Skeletal Claw summon HP, suppresses void, and rolls critical persistent damage', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0.5)
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
+  const catalog = mapAonHits(hits.filter(hit => ['Skeletal Claw', 'Tekko-Kagi'].includes(String(hit._source?.name))), 'pf2e')
+  const entries = [...catalog, ...homebrewWeapons(catalog)]
+  const initial: Character = { id: 'skeletal', name: 'Test', systems: ['pf2e'], level: 9,
+    abilities: { str: 14, dex: 16, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    weapons: [{ id: 'claw', name: 'Skeletal Claw', potency: 0, striking: 0, runes: [] }] }
+  let latest = initial
+  function Harness() {
+    const [c, setCharacter] = useState(initial)
+    latest = c
+    return <WeaponList c={c} entries={entries} save={patch => setCharacter(current => ({ ...current, ...patch }))} />
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<Harness />))
+    const name = 'Skeletal Claw Tekko-Kagi'
+    expect(container.textContent).toContain(name)
+    const critical = container.querySelector<HTMLButtonElement>(`[aria-label="Roll Skeletal Claw critical hit: ${name}: Damage"]`)!
+    expect(critical.textContent).toContain('1d10')
+    await act(async () => critical.click())
+    expect(critical.textContent).toContain('6 Persistent void')
+    const grant = container.querySelector<HTMLButtonElement>(`[aria-label="Grant Skeletal Claw temporary HP: ${name}"]`)!
+    await act(async () => grant.click())
+    expect(latest.weapons?.[0]).toMatchObject({ skeletalClawSpent: [0], skeletalClawTempHp: 10 })
+    expect(grant.disabled).toBe(true)
+    expect(container.querySelector('[aria-label="0 of 1 Skeletal Claw uses remaining"]')).not.toBeNull()
+    await act(async () => critical.click())
+    expect(critical.disabled).toBe(true)
+    const hp = container.querySelector<HTMLInputElement>(`[aria-label="Skeletal Claw temporary HP: ${name}"]`)!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(hp, '0')
+      hp.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(latest.weapons?.[0].skeletalClawTempHp).toBe(0)
+    expect(critical.disabled).toBe(false)
+    expect(grant.disabled).toBe(true)
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Restore Skeletal Claw use 1"]')!.click())
+    expect(grant.disabled).toBe(false)
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
+})
 
 it('rolls Cinderclaw critical fire and tracks Ugly Cute Favor activation, damage, and daily use', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -29,6 +82,9 @@ it('rolls Cinderclaw critical fire and tracks Ugly Cute Favor activation, damage
   const root = createRoot(container)
   try {
     await act(async () => root.render(<Harness />))
+    expect(container.textContent).toContain('Cinderclaw Spiked Gauntlet')
+    expect(container.textContent).not.toContain('Cinderclaw Gauntlet Spiked Gauntlet')
+    expect(container.textContent).toContain("Ugly Cute's Gift Spiked Gauntlet")
     const fire = container.querySelector<HTMLButtonElement>('[aria-label="Roll Cinderclaw critical hit: Fire"]')!
     expect(fire.textContent).toContain('1d6 Fire')
     await act(async () => fire.click())

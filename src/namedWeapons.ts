@@ -6,7 +6,7 @@ export function briarSharpnessPoints(value: number | undefined) {
   return value !== undefined && Number.isSafeInteger(value) && value >= 0 ? Math.min(value, BRIAR_MAX_SHARPNESS) : 0
 }
 
-const basePattern = "Exquisite Sword Cane Sheath|Exquisite Sword Cane|Dagger|(?:Composite )?(?:Shortbows?|Longbows?)|Dancer['\u2019]s Spear|Dwarven War ?Axe|Elven Curve Blade|Bastard Sword|Dueling Pistol|Fighting Fan|Light Hammer|Gun Sword|Longsword|Shortsword|Greatsword|Greataxe|Morningstar|Longspear|Guisarme|Glaive|Rapier|Scimitar|Spear|Club|Dart|Hatchet|Spiked Gauntlet|Javelin|Harpoon|Earthbreaker|Kukri"
+const basePattern = "Exquisite Sword Cane Sheath|Exquisite Sword Cane|Dagger|(?:Composite )?(?:Shortbows?|Longbows?)|Dancer['\u2019]s Spear|Dwarven War ?Axe|Elven Curve Blade|Bastard Sword|Dueling Pistol|Fighting Fan|Light Hammer|Gun Sword|Longsword|Shortsword|Greatsword|Greataxe|Morningstar|Longspear|Guisarme|Glaive|Rapier|Scimitar|Spear|Club|Dart|Hatchet|Spiked Gauntlet|Javelin|Harpoon|Earthbreaker|Kukri|Tekko-Kagi"
 const weaponBase = new RegExp(`\\bBase Weapon\\s+(${basePattern})\\b`, 'i')
 const enchantment = new RegExp(`\\+([1-4])\\s+([^.!?\\n]{0,100}?)\\b(?:${basePattern})\\b`, 'i')
 const BASES: Record<string, string[]> = {
@@ -31,11 +31,12 @@ const BASES: Record<string, string[]> = {
   'Bloodletting Kukri': ['Kukri'],
   'Cinderclaw Gauntlet': ['Spiked Gauntlet'],
   "Ugly Cute's Gift": ['Spiked Gauntlet'],
+  'Skeletal Claw': ['Tekko-Kagi'],
   "Shadow's Heart": ['Kukri'],
   "Reaper's Lancet": ['Exquisite Sword Cane', 'Exquisite Sword Cane Sheath'],
   'Frost Brand': ['Greatsword'],
   Gearblade: ['Greatsword', 'Bastard Sword', 'Longsword', 'Shortsword'],
-  'Scalding Gauntlets': ['Spiked Gauntlet', 'Gauntlet', 'Bladed Gauntlet', 'Clawed Gauntlet'],
+  'Scalding Gauntlets': ['Spiked Gauntlet', 'Gauntlet', 'Bladed Gauntlet', 'Clawed Gauntlet', 'Tekko-Kagi'],
   "Cayden's Tankard": ['Light Hammer'],
   'Coldstar Pistols': ['Dueling Pistol', 'Clan Pistol'],
   'Debilitating Dart': ['Dart'],
@@ -196,10 +197,13 @@ export function makeNamedWeaponEntries(entries: ContentEntry[], runes: { name: s
     let alias = false
     return choices.flatMap(baseName => {
       const base = item.name === "Ghosthand's Comet" ? item : entries.find(entry => entry.kind === 'weapon' && !entry.deleted
+        && entry.name === baseName && entry.systems.some(system => item.systems.includes(system)))
+        ?? entries.find(entry => entry.kind === 'weapon' && !entry.deleted
         && entry.name.toLowerCase() === baseName.toLowerCase()
         && entry.systems.some(system => item.systems.includes(system)))
       if (!base) return []
       const replaceDawnRunes = (text: string) => {
+        if (item.name === 'Skeletal Claw') return text.replace(/\bnegative\b/gi, 'void')
         if (item.name === 'Shadowpiercer') return text
           .replace(/\[ghost touch\]\([^)]+\)/gi, '[Astral](/Equipment.aspx?ID=2832)')
           .replace(/\bghost touch\b/gi, 'Astral')
@@ -296,6 +300,9 @@ export function kukriEnhancementRunes(level: number) {
 export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: OwnedWeapon, level?: number) {
   if (!entry?.data.named_weapon) return entry
   const source = entry.data.named_weapon_source
+  if (source === 'Skeletal Claw') return { ...entry, data: { ...entry.data,
+    named_weapon_skeletal_claw_suppressed: (weapon.skeletalClawTempHp ?? 0) > 0,
+  } }
   if (source === "Ugly Cute's Gift" && weapon.uglyCuteFavorActive) return { ...entry, data: { ...entry.data,
     named_weapon_ugly_cute_active: true,
   } }
@@ -471,6 +478,10 @@ export function namedWeaponEnhancements(entry?: ContentEntry) {
 
 export function namedWeaponDamage(entry?: ContentEntry) {
   const source = entry?.data.named_weapon_source
+  if (source === 'Skeletal Claw') return entry?.data.named_weapon_skeletal_claw_suppressed ? [] : [{
+    source, value: '1d4 persistent void vs. living creatures',
+    note: 'Against living creatures only. Critical hit: 1d10 persistent void instead. Suppressed while the summoned undead retains temporary HP from this weapon; those HP last 1 minute.',
+  }]
   if (source === "Ugly Cute's Gift" && entry?.data.named_weapon_ugly_cute_active) return [{
     source: "Ugly Cute's Favor", value: '2 spirit',
     note: 'For 1 minute, the gauntlet gains Ghost Touch and deals 2 additional spirit damage on a successful Strike.',
