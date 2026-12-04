@@ -273,6 +273,34 @@ it('uses the shared rank book editor for Witch familiar spells and prepares only
   expect(choices(html, 'Spell Rank 1 slot 1')).not.toContain('Grim Tendrils')
 })
 
+it('keeps Witch familiar spells in the picker instead of repeating them below the slots', () => {
+  const patron: ContentEntry = { ...spell('The Resentment'), kind: 'subclass',
+    data: { class: 'Witch', tradition: 'Occult' } }
+  const fear = spell('Fear')
+  const arcane = { ...spell('Fear', 1, 'Arcane'), id: 'arcane-fear' }
+  const cantrip = spell('Detect Magic', 1, 'Occult', ['Cantrip'])
+  const unprepared = spell('Grim Tendrils')
+  const veil = { ...spell('Veil of Broken Reality', 10, 'Arcane, Divine, Occult', ['Unique']), id: 'spell-2874' }
+  const learned = (entry: ContentEntry, rank = 1, bookSlot?: string) =>
+    ({ name: entry.name, entryId: entry.id, rank, cantrip: entry.traits.includes('Cantrip'), bookSlot })
+  const c: Character = { ...base, className: 'Witch', subclass: patron.name, level: 19,
+    spells: [learned(fear), learned(fear, 2), learned(arcane), learned(fear, 1, 'wizard:1:0'),
+      learned(cantrip, 0), learned(unprepared), learned(veil, 10)],
+    spellcasting: { ability: 'int', tradition: 'Occult', rank: 1, slots: {},
+      prepared: { '0:0': cantrip.id, '1:0': fear.id, '1:1': fear.id, '10:0': veil.id } } }
+  const html = render(c, [patron, fear, arcane, cantrip, unprepared, veil])
+  expect((html.match(/aria-label="Clear Fear spell slot"/g) ?? [])).toHaveLength(2)
+  expect(html).toContain('aria-label="Clear Veil of Broken Reality spell slot"')
+  const slotsStart = html.indexOf('<div class="class-spell-slots">')
+  expect(slotsStart).toBeGreaterThan(0)
+  expect((html.slice(0, slotsStart).match(/aria-label="Remove Fear"/g) ?? [])).toHaveLength(4)
+  expect((html.slice(slotsStart).match(/aria-label="Remove Fear"/g) ?? [])).toHaveLength(2)
+  for (const name of [cantrip.name, unprepared.name, veil.name]) {
+    expect(html.slice(0, slotsStart)).toContain(`aria-label="Remove ${name}"`)
+    expect(html.slice(slotsStart)).not.toContain(`aria-label="Remove ${name}"`)
+  }
+})
+
 it.each(['Wizard Dedication', 'Spellshot Dedication'])('opens %s slot books and avoids duplicate spells across slots', dedication => {
   const guidance = spell('Guidance', 0, 'Arcane', ['Cantrip'])
   const detectMagic = spell('Detect Magic', 0, 'Arcane', ['Cantrip'])

@@ -3,6 +3,7 @@ import { contentAccessGranted, featRarity, spellAccessGranted } from './featAcce
 import { activeFamiliarAbilities } from './familiarAbilities'
 import { formulaKey, gadgetBaseName, isAlchemicalFormula, knownFormulas, preparationFormulas } from './formulas'
 import { gradedItemBase } from './gradedItems'
+import { untypedEnergyPotion } from './potions'
 import type { Character, ContentEntry } from './types'
 
 export type DailyCraftingSource = {
@@ -110,7 +111,7 @@ export function dailyCraftingOptions(c: Character, entries: ContentEntry[], sour
         .some(tradition => (skills[traditionSkills[tradition.toLowerCase()]] ?? 0) >= 1)
     }
     if (!['item', 'weapon'].includes(entry.kind) || entry.level > source.maxLevel
-      || gadgetBaseName(entry.name) === 'Energy Mutagen'
+      || gadgetBaseName(entry.name) === 'Energy Mutagen' || untypedEnergyPotion(entry.name)
       || !contentAccessGranted(c, entry) && !c.gearAccessOverrides?.includes(entry.id)) return false
     const talisman = hasTrait(entry, 'talisman')
     const catalyst = hasTrait(entry, 'catalyst') || /spell catalysts?/i.test(String(entry.data.item_subcategory ?? ''))
@@ -143,4 +144,24 @@ export function remainingCraftedItems(c: Character, scrolls = false) {
 
 export function craftedItemCount(c: Character, scrolls = false) {
   return remainingCraftedItems(c, scrolls).reduce((sum, { item }) => sum + item.remaining, 0)
+}
+
+const CRAFTED_GROUPS: Record<DailyCraftingSource['kind'], string> = {
+  potion: 'Potions', talisman: 'Talismans', catalyst: 'Spell Catalysts',
+  healing: 'Herbal Items', medical: 'Medical Items', alchemy: 'Alchemical Items',
+  'scroll-cache': 'Scrolls', 'scroll-esoterica': 'Scrolls',
+}
+
+export function craftedItemGroup(source: DailyCraftingSource | undefined, entry?: ContentEntry) {
+  if (entry?.traits.some(trait => trait.toLowerCase() === 'oil')) return 'Oils'
+  if (entry?.traits.some(trait => trait.toLowerCase() === 'potion')) return 'Potions'
+  return source ? CRAFTED_GROUPS[source.kind] : 'Crafted Items'
+}
+
+export function craftedPotionCount(c: Character, entries: ContentEntry[]) {
+  const items = remainingCraftedItems(c)
+  if (!items.length) return 0
+  const sources = dailyCraftingSources(c, entries)
+  return items.reduce((sum, { source, item }) => sum + (craftedItemGroup(sources.find(candidate => candidate.id === source),
+    entries.find(entry => entry.id === item.entryId && !entry.deleted)) === 'Potions' ? item.remaining : 0), 0)
 }

@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import { abilityMod, activeFeatsNamed, classSpellcasting, type SectionProps } from './builder'
 import { confirmRemoval } from './confirmRemoval'
-import { consumeCraftedItem, dailyCraftingOptions, dailyCraftingSources, dailyPreparationCount, remainingCraftedItems, type DailyCraftingSource } from './dailyCrafting'
+import { consumeCraftedItem, craftedItemGroup, dailyCraftingOptions, dailyCraftingSources, dailyPreparationCount, remainingCraftedItems, type DailyCraftingSource } from './dailyCrafting'
 import { EntryDescription } from './EntryDescription'
 import { SearchableSelect } from './SearchableSelect'
-import { SpellActions } from './SpellDamage'
+import { DamageRoll, SpellActions } from './SpellDamage'
+import { energyPotionTypes, potionChange, potionEffect, potionRoll, untypedEnergyPotion } from './potions'
 import type { Character } from './types'
 
 type Preparation = NonNullable<Character['dailyItemPreparations']>[string][number]
@@ -136,13 +137,27 @@ export function DailyCraftingPreparations({ c, entries, save }: SectionProps) {
   </>
 }
 
-const GROUPS: Record<DailyCraftingSource['kind'], string> = {
-  potion: 'Potions', talisman: 'Talismans', catalyst: 'Spell Catalysts',
-  healing: 'Herbal Items', medical: 'Medical Items', alchemy: 'Alchemical Items',
-  'scroll-cache': 'Scrolls', 'scroll-esoterica': 'Scrolls',
+export function PotionRolls({ name }: { name: string }) {
+  const [energy, setEnergy] = useState('')
+  const damage = potionRoll(name, energy)
+  if (!damage) return null
+  const chooseEnergy = untypedEnergyPotion(name)
+  const healing = damage.label === 'Healing'
+  return <span className="row">
+    {chooseEnergy && <select aria-label={`${name} damage type`} value={energy} onChange={event => setEnergy(event.target.value)}>
+      <option value="">Damage type</option>
+      {energyPotionTypes(name).map(type => <option key={type}>{type}</option>)}
+    </select>}
+    <DamageRoll key={`${name}:${energy}`} name={name} damage={damage} disabled={chooseEnergy && !energy}
+      actions={name.includes('Retaliation') ? undefined : 'Single Action'}
+      showFormula toggleResult preserveDamage resultOnButton omitDamageLabel={!healing}
+      buttonLabel={healing ? 'Healing:' : undefined} />
+  </span>
 }
 
-export function DailyCraftedInventory({ c, entries, save, scrolls = false }: SectionProps & { scrolls?: boolean }) {
+export function DailyCraftedInventory({ c, entries, save, scrolls = false, category, hideHeading = false }: SectionProps & {
+  scrolls?: boolean; category?: 'Potions' | 'Other'; hideHeading?: boolean
+}) {
   const items = remainingCraftedItems(c, scrolls)
   if (!items.length) return null
   const sources = dailyCraftingSources(c, entries)
@@ -150,8 +165,8 @@ export function DailyCraftedInventory({ c, entries, save, scrolls = false }: Sec
   const groups = new Map<string, typeof items>()
   for (const item of items) {
     const source = sources.find(source => source.id === item.source)
-    const group = source?.kind === 'potion' && byId.get(item.item.entryId)?.traits.some(trait => trait.toLowerCase() === 'oil')
-      ? 'Oils' : source ? GROUPS[source.kind] : 'Crafted Items'
+    const group = craftedItemGroup(source, byId.get(item.item.entryId))
+    if (category && (group === 'Potions') !== (category === 'Potions')) continue
     groups.set(group, [...(groups.get(group) ?? []), item])
   }
   const ability = scrolls ? classSpellcasting(c, entries)?.ability ?? c.spellcasting?.ability : undefined
@@ -168,21 +183,23 @@ export function DailyCraftedInventory({ c, entries, save, scrolls = false }: Sec
       else stacks.set(key, [row])
     }
     return <div className="col" key={group}>
-    {!scrolls && <h4>{group}{limit > 0 && <small> {used}/{limit} Prepared</small>}</h4>}
+    {!scrolls && !hideHeading && <h4>{group}{limit > 0 && <small> {used}/{limit} Prepared</small>}</h4>}
     {[...stacks].map(([key, stack]) => {
       const { source, index, item } = stack[0]
       const craftingSource = sources.find(candidate => candidate.id === source)
       const entry = byId.get(item.entryId)
       const name = item.rank ? `${item.name} (rank ${item.rank})` : item.name
       return <div className="gear-card" key={key}>
-        <strong><EntryDescription name={name} entry={entry} /></strong>
+        <strong><EntryDescription name={name} entry={entry} deferDetails /></strong>
         {!scrolls && craftingSource ? <PreparedItemCounter c={c} entries={entries} save={save} source={craftingSource} item={item} />
           : <span>{stack.reduce((sum, row) => sum + row.item.remaining, 0)}</span>}
         {item.rank && <SpellActions name={item.name} rank={item.rank} entry={entry}
           spellcastingModifier={ability ? abilityMod(c.abilities[ability]) : undefined} />}
+        {!scrolls && group === 'Potions' && <PotionRolls name={item.name} />}
         <button type="button" aria-label={`${scrolls ? 'Cast' : 'Use'} crafted ${name}`}
           onClick={() => confirmRemoval(`crafted item "${name}"`, () => {
-            save({ dailyItemPreparations: consumeCraftedItem(c, source, index) })
+            save({ dailyItemPreparations: consumeCraftedItem(c, source, index),
+              ...(potionEffect(item.name) ? potionChange(c, item.name, true) : {}) })
           })}>{scrolls ? 'Cast' : 'Use'}</button>
       </div>
     })}

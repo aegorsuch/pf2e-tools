@@ -4,6 +4,7 @@ import type { ContentEntry, GameSystem } from './types'
 import { isWeaponMode } from './weaponModes'
 import { backgroundEntries, deityBackgroundEntries } from './backgrounds'
 import { energyMutagenVariants } from './energyMutagen'
+import { potionVariants } from './potions'
 
 export const AON_SITES: Record<GameSystem, string> = {
   pf2e: 'https://2e.aonprd.com',
@@ -586,6 +587,7 @@ export function mapAonHits(hits: Hit[], system: GameSystem) {
     else {
       entries.push(adjusted)
       entries.push(...energyMutagenVariants(adjusted))
+      entries.push(...potionVariants(adjusted))
       if (adjusted.kind === 'feat') entries.push(...featAttackEntries(adjusted, text(h._source?.markdown)))
       if (adjusted.kind === 'heritage') entries.push(...heritageAttackEntries(adjusted, text(h._source?.markdown)))
     }

@@ -23,6 +23,7 @@ import { DRONE_CUSTOMIZATIONS, droneCustomizations } from './drone'
 import { createFeatPrerequisiteChecker, featPrerequisiteSources, type PrerequisiteFacts } from './featPrerequisites'
 import { RUNESMITH_RUNES } from './runesmithRunes'
 import { MUTAGENS, activePlatings, ownedPlatings, activeMutagen, activeMutagens, activeEnergyMutagen, mutantPhysique, mutagenAttackModifiers, mutagenArmorClass, mutagenDamage, mutagenItemBonus, mutagenPenalty, mutagenSpeed, mutagenTemporaryHp } from './mutagens'
+import { activePotionEffects } from './potions'
 import { VENOM_SPUR, TENGU_BITE, TENGU_DOGFANG_BITE, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, ANIMAL_FEATURES, ARMOR_GAUNTLETS, ATTACHED_WEAPONS, CAIRN_FIST, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, DEVOURING_TENTACLE, CROWN_FANGS, FOREST_VINES, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, CLAN_PISTOL, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_GRADES, IRON_FIST, FIRST_WORLD_ARMAMENTS, FLESHWARP_LIVING_WEAPONS, AUTOMATON_CLAW, AUTOMATON_PINCER, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, ENERGY_BLAST, SKYFIRE_WING, ORC_TUSKS, ORC_KNUCKLE_DAGGER_DEXTERITY, OVERSIZED_THROW, PERSISTENT_SPELLS, SHIELD_BASH, SPARK_FIST, SUPPLEMENTAL_WEAPONS, UNTAMED_CLAWS, UNTAMED_JAWS } from './supplemental'
 import { warmaskSource, WARMASK_SOURCES } from './warmask'
 import { armorModifications, armorOverdriveActive, inventorArmorResistances } from './inventorArmor'
@@ -4640,6 +4641,9 @@ export function movementSpeeds(c: Character, entries: ContentEntry[], options: M
     && /^Skyrider Sword(?: \(Greater\))?$/.test(String(weaponEntry(entries, weapon.name, weapon.id)?.data.named_weapon_source)))
   const form = activeBattleForm(c, entries)
   if (form?.source === 'Animal Rage') return movementSpeeds(withoutBattleForm(c), entries, options)
+  const potions = activePotionEffects(c)
+  const flyingPotion = potions.find(potion => potion.family === 'Potion of Flying')
+  const swimmingPotion = potions.find(potion => potion.family === 'Potion of Swimming')
   if (form) {
     const bonuses = speedBonuses(c, entries, options)
     const status = bonuses.find(bonus => bonus.source.endsWith('(status)'))?.feet ?? 0
@@ -4647,14 +4651,17 @@ export function movementSpeeds(c: Character, entries: ContentEntry[], options: M
     const other = bonuses.reduce((total, bonus) => total + bonus.feet, 0) - status
     const formFly = 'flySpeed' in form && typeof form.flySpeed === 'number' ? form.flySpeed : 0
     const spellFly = Math.max(isSpellActive(c, entries, 'Fly') ? Math.max(20, speed(c, entries, options)) : 0,
-      skyriderFlying ? Math.min(25, speed(c, entries, options)) : 0)
+      skyriderFlying ? Math.min(25, speed(c, entries, options)) : 0,
+      flyingPotion ? Math.max(5, 40 + other + status) : 0)
     const useFormFly = formFly >= spellFly
     const flyFeet = useFormFly ? formFly + other + Math.max(status, formFlyStatus) : spellFly
     const flySource = [formFly ? form.source : '', isSpellActive(c, entries, 'Fly') ? 'Fly' : '',
-      skyriderFlying ? 'Skyrider Sword' : ''].filter(Boolean).join(', ')
+      skyriderFlying ? 'Skyrider Sword' : '', flyingPotion?.label].filter(Boolean).join(', ')
+    const swimFeet = Math.max(form.swimSpeed ? Math.max(5, form.swimSpeed + other + status) : 0,
+      swimmingPotion ? speed(c, entries, options) : 0)
     return [{ name: 'Land', feet: speed(c, entries, options), source: form.source, status },
-      ...(form.swimSpeed ? [{ name: 'Swim', feet: Math.max(5, form.swimSpeed + bonuses.reduce((total, bonus) => total + bonus.feet, 0)),
-        source: form.source, status }] : []),
+      ...(swimFeet ? [{ name: 'Swim', feet: swimFeet,
+        source: [form.swimSpeed ? form.source : '', swimmingPotion?.label].filter(Boolean).join(', '), status }] : []),
       ...(form.climbSpeed ? [{ name: 'Climb', feet: Math.max(5, form.climbSpeed + bonuses.reduce((total, bonus) => total + bonus.feet, 0)),
         source: form.source, status }] : []),
       ...(Math.max(formFly, spellFly) ? [{ name: 'Fly', feet: Math.max(5, flyFeet), source: flySource,
@@ -4690,6 +4697,8 @@ export function movementSpeeds(c: Character, entries: ContentEntry[], options: M
   const atLandSpeed = (name: string, source: string) => ({ name, feet: land, source, status: landStatus })
   const features = activeAnimalFeatures(c, entries)
   const movement: { name: string; feet: number; source: string; status: number }[] = [
+    ...(swimmingPotion ? [atLandSpeed('Swim', swimmingPotion.label)] : []),
+    ...(flyingPotion ? [fixed('Fly', 40, flyingPotion.label)] : []),
     ...(c.systems.includes('pf2e') && hasDivineIntercession(c, 'Desna', 'major-boon')
       ? [fixed('Fly', 40, 'Desna (Major Boon)')] : []),
     ...(features.includes('Fish Tail') ? [atLandSpeed('Swim', 'Animal Feature')] : []),
@@ -8105,7 +8114,7 @@ export function resistances(c: Character, entries: ContentEntry[]) {
   }
   if (wornArmor(c, entries)?.id === INVENTOR_ARMOR_ID) out.push(...inventorArmorResistances(c))
   const oaken = oakenResilience(c, entries)
-  if (oaken) for (const damage of ['bludgeoning', 'piercing']) out.push({ damage, value: oaken.resistance, source: 'Oaken Resilience' })
+  if (oaken) for (const damage of ['bludgeoning', 'piercing']) out.push({ damage, value: oaken.resistance, source: oaken.source ?? 'Oaken Resilience' })
   const pyre = c.pyreResistEnergy
   if (pyre && PYRE_ENERGY_TYPES.some(type => type === pyre.damage)
     && typeof pyre.value === 'number' && Number.isSafeInteger(pyre.value) && pyre.value > 0
@@ -8228,11 +8237,14 @@ export function oakenResilience(c: Character, entries: ContentEntry[], target: '
   const itemRanks = target === 'character' ? carriedWeapons(c, entries)
     .filter(weapon => weapon.briarOakenResilienceActive)
     .map(weapon => withNamedWeaponState(weaponEntry(entries, weapon.name), weapon, c.level)?.data.named_weapon_oaken_rank) : []
-  const rank = Math.max(0, ...[spellRank, ...itemRanks]
+  const potion = target === 'character' && activePotionEffects(c).find(effect => effect.family === 'Oak Potion')
+  const rank = Math.max(potion ? 2 : 0, ...[spellRank, ...itemRanks]
     .filter((rank): rank is number => typeof rank === 'number' && Number.isInteger(rank) && rank >= 2 && rank <= 10))
   if (!rank) return undefined
   const steps = 1 + Math.floor((rank - 2) / 2)
-  return { rank, resistance: 2 * steps, fireWeakness: 3 * steps }
+  return { rank, resistance: 2 * steps, fireWeakness: 3 * steps,
+    ...(potion && ![spellRank, ...itemRanks].some(value => typeof value === 'number' && value >= 2)
+      ? { source: potion.label } : {}) }
 }
 
 export const wornArmor = (c: Character, entries: ContentEntry[] = []): OwnedArmor | undefined =>

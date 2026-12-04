@@ -2,6 +2,7 @@ import { abilityMod, alchemistFields, automaticFeatGrants, featTakenLevel, inves
 import { featRarity } from './featAccess'
 import { setBombEquipmentQty } from './gradedItems'
 import { ENERGY_MUTAGEN_TYPES } from './energyMutagen'
+import { energyPotionTypes, potionFormulaName } from './potions'
 import type { Character, ContentEntry } from './types'
 
 export const STANDARD_SNARE_FORMULAS = ['Pit Illusion Snare', 'Shadow Cloak Snare']
@@ -11,22 +12,27 @@ export const formulaKey = (name: string) => name.trim().toLowerCase()
 export function preparationFormulas<T extends { name: string }>(formulas: T[]): T[] {
   return formulas.flatMap(formula => formula.name === 'Energy Mutagen'
     ? [formula, ...ENERGY_MUTAGEN_TYPES.map(type => ({ ...formula, name: `Energy Mutagen (${type})` }))]
-    : [formula])
+    : energyPotionTypes(formula.name).length ? [formula, ...energyPotionTypes(formula.name)
+      .map(type => ({ ...formula, name: `${potionFormulaName(formula.name)} (${type})` }))] : [formula])
 }
 
 // A formula covers every grade of its item, so graded items collapse to one lowest-grade choice under the base name.
 export function collapseFormulaGrades<T extends { name: string; level: number }>(items: T[]): T[] {
   const groups = new Map<string, T>()
   for (const item of items) {
-    const base = gadgetBaseName(item.name)
+    const base = potionFormulaName(gadgetBaseName(item.name))
     const current = groups.get(formulaKey(base))
     if (!current || item.level < current.level) groups.set(formulaKey(base), item)
   }
-  return [...groups.values()].map(item => gadgetBaseName(item.name) === item.name ? item : { ...item, name: gadgetBaseName(item.name) })
+  return [...groups.values()].map(item => {
+    const name = potionFormulaName(gadgetBaseName(item.name))
+    return name === item.name ? item : { ...item, name }
+  })
 }
 
 export function gadgetBaseName(name: string) {
-  return name.replace(/^(?:lesser|moderate|greater|major|true)\s+/i, '')
+  const potion = /\bpotion\b/i.test(name) ? name.replace(/^minor\s+|\s+\(minor\)$/i, '') : name
+  return potion.replace(/^(?:lesser|moderate|greater|major|true)\s+/i, '')
     .replace(/\s+\((?:lesser|moderate|greater|major|true|(?:low|standard|high)-grade)\)$/i, '').trim()
 }
 
@@ -252,7 +258,7 @@ export function knownFormulas(c: Character, entries: ContentEntry[], grants = fo
   const known = new Map<string, { name: string; source: string }>()
   for (const group of groups) for (const name of group.names) {
     if (typeof name === 'string' && name.trim()) {
-      const formula = gadgetBaseName(name)
+      const formula = potionFormulaName(gadgetBaseName(name))
       if (!known.has(formulaKey(formula))) known.set(formulaKey(formula), { name: formula, source: group.source })
     }
   }

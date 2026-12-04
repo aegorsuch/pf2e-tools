@@ -8,6 +8,7 @@ import { setBombEquipmentQty, upgradeGradedEntry } from './gradedItems'
 import { activeFamiliarAbilities } from './familiarAbilities'
 import { archetypeAlchemyLimit, dailyCraftingOptions, dailyCraftingSources, dailyPreparationCount } from './dailyCrafting'
 import { PreparedItemCounter } from './DailyCraftingSection'
+import { untypedEnergyPotion } from './potions'
 import { energyMutagenType } from './energyMutagen'
 import { collapseFormulaGrades, formulaGrants, formulaKey as key, gadgetBaseName, gadgetLimits, isAlchemicalFormula, isAlchemistFieldFormula, isCauldronConsumable, isGadget, isGrenade, isInvestigatorAlchemyFormula, isMunitionsAmmunition, knownFormulas, munitionsFormulaOptions, munitionEquipment, preciousMunitions, preparationFormulas, STANDARD_SNARE_FORMULAS, updateFormulaChoice } from './formulas'
 import type { Character, ContentEntry } from './types'
@@ -284,6 +285,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   const knownGroups = new Map<string, { formula: typeof known[number]; entry?: ContentEntry }[]>()
   for (const formula of preparationFormulas(known)) {
     if (formula.name === 'Energy Mutagen' && !c.dailyCrafting?.['energy mutagen']) continue
+    if (untypedEnergyPotion(formula.name)) continue
     const entry = cauldronItems.get(key(formula.name)) ?? itemsByKey.get(key(formula.name))
     const category = categoryOf(formula, entry)
     const group = knownGroups.get(category)
@@ -457,6 +459,8 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
             : category === 'Grenades' ? { filled: count('grenadeFormulaChoices', grenades?.formulas ?? 0), slots: grenades?.formulas ?? 0 }
             : category === 'Munitions' ? { filled: count('munitionsFormulaChoices', munitions?.formulaChoices ?? 0), slots: munitions?.formulaChoices ?? 0 }
             : category === 'Gadgets' ? { filled: count('gadgetFormulaChoices', gadgets?.formulas ?? 0), slots: gadgets?.formulas ?? 0 }
+            : (category === 'Oils' || category === 'Potions') && cauldronSource
+              ? { filled: count('cauldronFormulaChoices', cauldron.length), slots: cauldron.length }
             : undefined
           const slots = shared || !own ? (shared ? alchemistSlots : 0) : own.slots
           const filled = shared ? alchemistFilled : own?.filled ?? 0

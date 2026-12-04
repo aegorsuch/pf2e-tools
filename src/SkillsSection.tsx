@@ -1242,7 +1242,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
         {testSubjectAdaptation(c) === 'Radioactive' && <small>Immunity: sickened from radiation sickness
           <SourceNote source="Test-Subject Ysoki" note="Grants immunity to sickened from radiation sickness." /></small>}
         {oaken && <small>Weakness: Fire {oaken.fireWeakness}
-          <SourceNote source="Oaken Resilience" note={`Grants fire weakness ${oaken.fireWeakness}.`} /></small>}
+          <SourceNote source={oaken.source ?? 'Oaken Resilience'} note={`Grants fire weakness ${oaken.fireWeakness}.`} /></small>}
       </>
     )
   }

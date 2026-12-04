@@ -13,10 +13,11 @@ const isMutagen = (entry: ContentEntry) => entry.systems.includes('pf2e')
   && entry.traits.some(trait => trait.toLowerCase() === 'mutagen')
 // Daily crafted consumables follow character level.
 const isGadgetItem = (entry: Pick<ContentEntry, 'traits'>) => entry.traits.some(trait => trait.toLowerCase() === 'gadget')
+const isPotionItem = (entry: Pick<ContentEntry, 'traits'>) => entry.traits.some(trait => trait.toLowerCase() === 'potion')
 const isBatchItem = (entry: ContentEntry) => isBomb(entry) || isMutagen(entry) || isGadgetItem(entry)
-const levelGraded = isBatchItem
+const levelGraded = (entry: ContentEntry) => isBatchItem(entry) || isPotionItem(entry)
 const hasGrade = (entry: ContentEntry) => GRADED_NAME.test(entry.name)
-  || (isBomb(entry) || isGadgetItem(entry)) && PREFIX_GRADED_ITEM.test(entry.name)
+  || (isBomb(entry) || isGadgetItem(entry) || isPotionItem(entry)) && PREFIX_GRADED_ITEM.test(entry.name)
 
 // Non-consumable items sold in grades (Everair Mask (Lesser), Speed Suspension (Tactical)...) form one family that follows character level.
 function families(entries: ContentEntry[]) {
@@ -48,7 +49,7 @@ function families(entries: ContentEntry[]) {
 }
 
 export const gradedItemBase = (entry: Pick<ContentEntry, 'name' | 'traits'>) => GRADED_NAME.exec(entry.name)?.[1]
-  ?? (isBomb(entry) || isGadgetItem(entry) ? PREFIX_GRADED_ITEM.exec(entry.name)?.[2] : undefined) ?? entry.name
+  ?? (isBomb(entry) || isGadgetItem(entry) || isPotionItem(entry) ? PREFIX_GRADED_ITEM.exec(entry.name)?.[2] : undefined) ?? entry.name
 
 export function addBombEquipment(c: Character, entries: ContentEntry[], bomb: ContentEntry) {
   const have = c.equipment.find(item => entries.some(entry => entry.kind === 'item' && entry.name === item.name
@@ -145,5 +146,16 @@ export function withUpgradedGradedGear(c: Character, entries: ContentEntry[]): C
   })
   const weapons = c.weapons?.map(weapon => weapon.upgrades ? { ...weapon, upgrades: upgradeIds(weapon.upgrades) } : weapon)
   const armors = c.armors?.map(armor => armor.upgrades ? { ...armor, upgrades: upgradeIds(armor.upgrades) } : armor)
-  return changed ? { ...c, equipment, augmentations, weapons, armors } : c
+  const dailyItemPreparations = c.dailyItemPreparations && Object.fromEntries(Object.entries(c.dailyItemPreparations)
+    .map(([source, items]) => [source, items.map(item => {
+      if (!item) return item
+      const group = byId.get(item.entryId) ?? byName.get(item.name)
+      const current = group?.find(entry => entry.id === item.entryId || entry.name === item.name)
+      if (!current || !isPotionItem(current)) return item
+      const best = upgraded(group, current, c.level)
+      if (!best || best.id === item.entryId && best.name === item.name) return item
+      changed = true
+      return { ...item, entryId: best.id, name: best.name }
+    })]))
+  return changed ? { ...c, equipment, augmentations, weapons, armors, dailyItemPreparations } : c
 }

@@ -25,9 +25,11 @@ import { weaponBoostChange, weaponBoostDamage } from './weaponBoost'
 import { inventiveOffensiveOptions, isRanged, ranksAt, weaponCategory } from './builder'
 import { namedWeaponAbilities } from './namedWeapons'
 import { ablativePlatingChange, shieldAllowsPlating } from './builder'
+import { activePotionEffects, availablePotionEffects, potionChange } from './potions'
+import { PotionRolls } from './DailyCraftingSection'
 
-function AblativePlatingToggle({ c, save, name, unavailable }: Pick<SectionProps, 'c' | 'save'> & {
-  name: string; unavailable: boolean
+function ItemEffectToggle({ c, save, name, change, unavailable = false, title }: Pick<SectionProps, 'c' | 'save'> & {
+  name: string; change: typeof ablativePlatingChange; unavailable?: boolean; title?: string
 }) {
   const active = !!c.activeFeatEffects?.includes(name)
   const [pending, setPending] = useState<{ character: SectionProps['c']; value: boolean }>()
@@ -37,14 +39,14 @@ function AblativePlatingToggle({ c, save, name, unavailable }: Pick<SectionProps
     <input type="checkbox" aria-label={`${name} active (statuses)`}
       checked={pending?.character === c ? pending.value : active}
       disabled={saving || !active && unavailable} aria-busy={saving || undefined}
-      title={unavailable ? 'Equip a shield without another attached item to apply this plating.' : undefined}
+      title={title}
       onChange={async event => {
         const value = event.currentTarget.checked
         setPending({ character: c, value })
         setSaving(true)
         setError(undefined)
         try {
-          await save(ablativePlatingChange(c, name, value))
+          await save(change(c, name, value))
         } catch (error) {
           setPending(undefined)
           setError(`Could not update ${name}: ${error instanceof Error ? error.message : String(error)}`)
@@ -360,7 +362,8 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
   const headerContent = (name: string) => {
     const mutagen = activeMutagens(c, entries).find(item => item.label === name)
     const plating = activePlatings(c).find(item => item.label === name)
-    if (mutagen || plating) {
+    const potion = activePotionEffects(c).find(item => item.label === name)
+    if (mutagen || plating || potion) {
       const entry = entries.find(item => item.kind === 'item' && !item.deleted && item.name === name
         && item.systems.includes('pf2e'))
       return <span className="status-header-info" onClick={event => event.stopPropagation()}>
@@ -667,10 +670,20 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
       const entry = entries.find(candidate => candidate.kind === 'item' && !candidate.deleted && candidate.name === plating.label
         && candidate.systems.includes('pf2e'))
       return { name: plating.name, element: <>
-        <AblativePlatingToggle c={c} save={save} name={plating.name} unavailable={unavailable} />{' '}
+        <ItemEffectToggle c={c} save={save} name={plating.name} change={ablativePlatingChange} unavailable={unavailable}
+          title={unavailable ? 'Equip a shield without another attached item to apply this plating.' : undefined} />{' '}
         <EntryDescription name={plating.label} entry={entry} entries={entries} character={c} hideButtonActions deferDetails className="spell-action-button" />
       </> }
     }),
+    ...availablePotionEffects(c).map(potion => ({
+      name: potion.label, element: <>
+        <ItemEffectToggle c={c} save={save} name={potion.label} change={potionChange} />{' '}
+        <EntryDescription name={potion.label} entry={entries.find(entry => entry.kind === 'item' && !entry.deleted
+          && entry.name === potion.label && entry.systems.includes('pf2e'))}
+          entries={entries} character={c} hideButtonActions deferDetails className="spell-action-button" />
+        {c.activeFeatEffects?.includes(potion.label) && <PotionRolls name={potion.label} />}
+      </>,
+    })),
     ...(canDeviseAStratagem(c)
       ? [{ name: 'Devise a Stratagem', element: <DeviseAStratagemToggle c={c} save={save} /> }] : []),
     ...(canAim(c)

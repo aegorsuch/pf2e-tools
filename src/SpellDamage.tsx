@@ -3,7 +3,7 @@ import { ActionIcon } from './ActionIcon'
 import { getSettings } from './settings'
 import type { ContentEntry } from './types'
 
-type Damage = { label: string; dice: number; sides: number; type: string; bonus?: number; minimum?: number; unrolled?: string[]; targetComponents?: number; bloodRageBleed?: number; physicalAttack?: boolean; hideLabel?: boolean
+export type Damage = { label: string; dice: number; sides: number; type: string; bonus?: number; minimum?: number; unrolled?: string[]; targetComponents?: number; bloodRageBleed?: number; physicalAttack?: boolean; hideLabel?: boolean
   additional?: { dice: number; sides: number; type: string; label?: string; bonus?: number; minimum?: number }; outcomes?: { label: string; dice: number }[]
   components?: { dice: number; sides: number; type: string; displayType?: string; groupType?: string; bonus?: number }[]; combineComponents?: boolean; note?: string }
 type DamageResult = number | number[] | { primary: number; additional: number }

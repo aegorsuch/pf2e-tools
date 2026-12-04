@@ -2819,10 +2819,10 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     ['items', 'Item Spells'], ['rituals', 'Rituals']] as const)
     .filter(([value]) => value === 'focus' ? available.focus || allFocus.length > 0 : available[value])
   const activeCategory = categories.some(([value]) => value === category) ? category : categories[0]?.[0]
-  const renderSpellGroup = (group: string) => <section className="innate-spell-group" key={group}>
+  const renderSpellGroup = (group: string, source = listedSpells) => <section className="innate-spell-group" key={group}>
     <h5>{group}</h5>
     <SpellColumns />
-    <ul>{listedSpells.filter(spell => spell.group === group).map(spell => {
+    <ul>{source.filter(spell => spell.group === group).map(spell => {
       const entry = spellEntry(spell.name, spell.entryId)
       const rank = (spell.name === 'False Vitality' || spell.name === 'Pest Form') && spell.group.startsWith('Rank ')
         ? Number(spell.group.replace('Rank ', ''))
@@ -3382,7 +3382,16 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       {c.className === 'Animist' && c.systems.includes('pf2e')
         && <AnimistApparitionSpells c={c} entries={entries} save={save} />}
       {druid && groups.some(group => group !== 'Focus Spells') && <b>Learned spell access</b>}
-      {!necromancer && !wizardBookUser && groups.filter(group => group !== 'Focus Spells').map(renderSpellGroup)}
+      {!necromancer && !wizardBookUser && (() => {
+        const standalone = witch ? listedSpells.filter(spell => {
+          const saved = spells[spell.index]
+          if (!saved || saved.bookSlot) return true
+          return !(druidList ?? []).some(entry => saved.entryId
+            ? entry.id === saved.entryId : entry.name.toLowerCase() === saved.name.toLowerCase())
+        }) : listedSpells
+        return groups.filter(group => group !== 'Focus Spells' && standalone.some(spell => spell.group === group))
+          .map(group => renderSpellGroup(group, standalone))
+      })()}
       </div>
       <div hidden={activeCategory !== 'innate'}>
       {c.systems.includes('pf2e') && c.level >= 1 && ['fey-touched gnome', 'wellspring gnome'].includes(c.heritage?.toLowerCase() ?? '') && (() => {

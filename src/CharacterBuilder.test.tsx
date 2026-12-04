@@ -1527,6 +1527,36 @@ it.each([
   expect(defense).not.toContain('aria-label="Rage active"')
 })
 
+it('separates prepared potions from other crafted items and preserves Oils', () => {
+  const potion: ContentEntry = { id: 'healing', name: 'Healing Potion', kind: 'item',
+    systems: ['pf2e'], source: 'official', level: 1, traits: ['Potion', 'Consumable'],
+    description: '', data: {}, effects: [], updatedAt: 0 }
+  const oil: ContentEntry = { ...potion, id: 'oil', name: 'Blessed Oil', traits: ['Oil', 'Consumable'] }
+  content.entries = [potion, oil]
+  const c: Character = { id: 'potions', systems: ['pf2e'], name: 'Test', level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [], equipment: [],
+    dailyItemPreparations: { cauldron: [
+      { entryId: potion.id, name: potion.name, quantity: 2, remaining: 2 },
+      { entryId: oil.id, name: oil.name, quantity: 1, remaining: 1 },
+    ] }, lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  try {
+    const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
+    const craftedStart = markup.indexOf('<strong>Crafted Items</strong>')
+    const crafted = markup.slice(craftedStart, markup.indexOf('<strong>Formulae</strong>', craftedStart))
+    const potions = markup.slice(markup.indexOf('<strong>Potions</strong>'), markup.indexOf('<strong>Shield</strong>'))
+    expect(potions).toContain('2 Items')
+    expect(potions).toContain('Use crafted Healing Potion')
+    expect(potions).not.toContain('Blessed Oil')
+    expect(crafted).toContain('Use crafted Blessed Oil')
+    expect(crafted).not.toContain('Healing Potion')
+    expect(markup.match(/Use crafted Healing Potion/g)).toHaveLength(1)
+    const empty = renderToStaticMarkup(<CharacterBuilder character={{ ...c, dailyItemPreparations: {} }} onClose={() => {}} />)
+    expect(empty).not.toContain('<strong>Potions</strong>')
+  } finally {
+    content.entries = []
+  }
+})
+
 it('orders equipment groups alphabetically and separates grafts and tattoos from other equipment', () => {
   const item = (name: string, category: string): ContentEntry => ({ id: name, name, kind: 'item',
     systems: ['pf2e'], source: 'official', level: 1, traits: [], description: '', data: { item_category: category }, effects: [], updatedAt: 0 })

@@ -197,6 +197,70 @@ it('retains unavailable saved preparations without allowing preparation from a l
   expect(c.dailyItemPreparations?.cauldron[0]?.remaining).toBe(1)
 })
 
+it('rolls prepared potions inline without consuming and keeps applied Oak after its last bottle', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const entries = ['Healing Potion (Major)', 'Potion of Retaliation (Fire) (Major)', 'Oak Potion', 'Roaring Potion (Greater)']
+    .map(name => ({ ...potion, id: name, name, level: 18 }))
+  let latest: Character = { ...character, level: 20, equipment: [],
+    dailyItemPreparations: { cauldron: entries.map(entry =>
+      ({ entryId: entry.id, name: entry.name, quantity: 1, remaining: 1 })) } }
+  function Sheet() {
+    const [c, setCharacter] = useState(latest)
+    latest = c
+    const save = (patch: Partial<Character>) => setCharacter(previous => ({ ...previous, ...patch }))
+    return <><DailyCraftedInventory c={c} entries={entries} save={save} category="Potions" hideHeading />
+      <StatusesContent c={c} entries={entries} save={save} /></>
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const button = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!
+  try {
+    await act(async () => root.render(<Sheet />))
+    const healing = button('Roll Healing Potion (Major): Healing')
+    expect(healing.textContent).toContain('8d8+30 HP')
+    await act(async () => healing.click())
+    expect(healing.textContent).toContain('Healing: 38 HP')
+    expect(latest.dailyItemPreparations?.cauldron[0]?.remaining).toBe(1)
+    await act(async () => healing.click())
+    expect(healing.textContent).toContain('8d8+30 HP')
+    expect(button('Roll Potion of Retaliation (Fire) (Major): Damage').textContent).toContain('4d8 Fire')
+    const roaring = button('Roll Roaring Potion (Greater): Damage')
+    expect(roaring.textContent).toContain('10d4 Sonic')
+    expect(roaring.title).toContain('DC 38 Fortitude')
+    await act(async () => button('Use crafted Oak Potion').click())
+    expect(latest.dailyItemPreparations?.cauldron[2]).toBeNull()
+    expect(button('Use crafted Oak Potion')).toBeNull()
+    const oak = container.querySelector<HTMLInputElement>('[aria-label="Oak Potion active (statuses)"]')!
+    expect(oak.checked).toBe(true)
+    expect(latest.activeFeatEffects).toContain('Oak Potion')
+    await act(async () => oak.click())
+    expect(latest.activeFeatEffects).not.toContain('Oak Potion')
+    expect(container.querySelector('[aria-label="Oak Potion active (statuses)"]')).toBeNull()
+    await act(async () => button('Use crafted Roaring Potion (Greater)').click())
+    expect(button('Roll Roaring Potion (Greater): Damage')).not.toBeNull()
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    random.mockRestore()
+    confirm.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('shows shared Cauldron known and physical preparation capacity in Potion headings', () => {
+  const entries = ['Healing Potion', 'Oak Potion', 'Potion of Swimming', 'Potion of Flying', 'Roaring Potion']
+    .map(name => ({ ...potion, id: name, name }))
+  const c: Character = { ...character, level: 20, cauldronFormulaChoices: entries.map(entry => entry.name),
+    spellcasting: { ability: 'int', tradition: 'Arcane', rank: 4, slots: {} },
+    dailyItemPreparations: { cauldron: entries.slice(0, 3).map(entry =>
+      ({ entryId: entry.id, name: entry.name, quantity: 2, remaining: 2 })) } }
+  expect(renderToStaticMarkup(<FormulasSection c={c} entries={entries} save={() => {}} />))
+    .toContain('5/13 Known, 6/6 Prepared')
+})
+
 it('uses shared daily item counters, quantity controls and stacked inventory for archetype Advanced Alchemy', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)

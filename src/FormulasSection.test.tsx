@@ -581,7 +581,7 @@ it('Cauldron grants four 1st-level oil or potion formulas plus one every even le
   const catalog = [item('Minor Healing Potion', 1, ['Potion', 'Consumable']), item('Potion of Swiftness', 4, ['Potion']),
     item('Rare Oil', 1, ['Oil', 'Rare']), item('Lesser Potion', 6, ['Potion'])]
   expect(builder.featTakenLevel(witch.feats[0])).toBe(1)
-  expect(knownFormulas(witch, catalog)).toEqual([{ name: 'Minor Healing Potion', source: 'Cauldron' },
+  expect(knownFormulas(witch, catalog)).toEqual([{ name: 'Healing Potion', source: 'Cauldron' },
     { name: 'Potion of Swiftness', source: 'Cauldron' }])
   const markup = renderToStaticMarkup(<FormulasContent c={witch} entries={catalog} save={() => {}} />)
   expect(markup).toContain('<b>Oils')
