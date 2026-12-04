@@ -13,7 +13,8 @@ import { EntryDescription } from './EntryDescription'
 import { damageGroupingType, DamageRoll, MultipleDamageRoll, spellDamage } from './SpellDamage'
 import { ABILITY_LABEL, APEX_AUGMENTATIONS, MOBILITY_ENHANCER_SPEEDS, activeApexAugmentation, armorBulk, armorStrengthMet, installedApexAugmentations } from './builder'
 import { barbarianInstinct, canUseEmptyQuiver, canUseStabbingShot, classHandwrapKind, giantRageEnlargesWeapon, isGiantWeapon, weaponStackQuantity } from './builder'
-import { addBombEquipment, gradedItemBase, isLowestGrade } from './gradedItems'
+import { addBombEquipment, gradedItemBase, isLowestGrade, setBombEquipmentQty } from './gradedItems'
+import { preparedByCategory } from './FormulasSection'
 import { equipmentDisplayName, specificMagicItemName } from './equipmentGroups'
 import { adoptedAncestryText, hasCyborgHeritage, selectedFeatEntry } from './featChoices'
 import { GearTraits } from './GearTraits'
@@ -2381,6 +2382,21 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
   )
 }
 
+export function BatchStepper({ c, entries, save, entry, category }: SectionProps & { entry: ContentEntry; category: 'Bombs' | 'Mutagens' }) {
+  const prepared = preparedByCategory(c, entries, category)
+  if (!prepared) return null
+  const base = gradedItemBase(entry)
+  const batchKey = gadgetBaseName(base).trim().toLowerCase()
+  const count = c.dailyCrafting?.[batchKey] ?? 0
+  const change = (next: number) => save({ dailyCrafting: { ...c.dailyCrafting, [batchKey]: next },
+    equipment: setBombEquipmentQty(c, entries, entry, next * 2) })
+  return <span className="formula-batches">
+    <button type="button" aria-label={`Decrease ${base} batches`} disabled={!count} onClick={() => change(count - 1)}>-</button>
+    <span aria-label={`Daily ${base} batches`}>{count}</span>
+    <button type="button" aria-label={`Increase ${base} batches`} disabled={prepared.used >= prepared.limit} onClick={() => change(count + 1)}>+</button>
+  </span>
+}
+
 export function BombCards({ c, entries, save }: SectionProps) {
   const handsUsed = equippedHands(c, entries)
   const weapons = ownedWeapons(c, entries)
@@ -2395,7 +2411,8 @@ export function BombCards({ c, entries, save }: SectionProps) {
         const cannotEquip = !equipped && (inPouch || unknownHands || handsUsed + 1 > handLimit)
         return <div key={bomb.id} className="gear-card">
           <div className="weapon-offense-header">
-            <strong><EntryDescription name={name} entry={bomb.item} className="equipment-name" /></strong>
+            <strong><EntryDescription name={name} entry={bomb.item} className="equipment-name" /> <small>?{item.qty}</small></strong>
+             <BatchStepper c={c} entries={entries} save={save} entry={bomb.item} category="Bombs" />
             <label title={inPouch ? 'Retrieve this weapon from your cheek pouch first.'
               : unknownHands ? 'Weapon hands unavailable; sync weapon content or unequip the unknown weapon.' : undefined}>
               <input type="checkbox" aria-label={`Equipped ${name}`} checked={equipped} disabled={cannotEquip}

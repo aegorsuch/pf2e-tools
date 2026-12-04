@@ -14,7 +14,7 @@ import { featTakenLevel } from './featChoices'
 import { ABILITY_LABEL, WARRIOR_LEGEND_DAMAGE_TYPES, ancestryHitPointBreakdown, canUseThunderAndFang, deitySanctification, boostSlots, classFeatures, deityFavoredWeapons, deityLabel, divineApexAbilities, hasPersonalUpgradeSlot, warriorLegendWeakness } from './builder'
 import { ClassFeatures } from './ClassFeatures'
 import { classArchetypeSlotViews, featSectionGrants, SearchableFeatSlots } from './FeatSlots'
-import { ArmorList, BombCards, PersonalUpgradeSlot, AugmentationCapacity, Augmentations, augmentationCount, BulkLimits, DermalPlatingToggle, Gadgets, GrenadeMods, GrenadeSpecialist, HandwrapsGear, SimplePoisons, WarmaskGear } from './GearSection'
+import { ArmorList, BatchStepper, BombCards, PersonalUpgradeSlot, AugmentationCapacity, Augmentations, augmentationCount, BulkLimits, DermalPlatingToggle, Gadgets, GrenadeMods, GrenadeSpecialist, HandwrapsGear, SimplePoisons, WarmaskGear } from './GearSection'
 import { adoptedAncestryText } from './featChoices'
 import { gradedItemBase, withUpgradedGradedGear, withoutStrayBatchEquipment } from './gradedItems'
 import { ActionIcon } from './ActionIcon'
@@ -451,7 +451,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
           : investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined} className={itemButtons ? undefined : 'equipment-name'} />{freeNote(
             autoEye && tattoos?.grantedEye ? 'eye-slash' : item.name === 'Storied Skin' && tattoos?.grantedSkin ? 'storied-skin'
               : autoSkillItem && tattoos?.free.has(`skill:${autoSkillItem.name}`) ? `skill:${autoSkillItem.name}` : `equipment:${index}`, display.name)}
-      <ActionIcon entry={displayEntry} />      {(group === 'Mutagens' || group === 'Bombs') ? <span>×{item.qty}</span> : item.qty > 1 && <span> x{item.qty}</span>}{' '}
+      <ActionIcon entry={displayEntry} />      {(group === 'Mutagens' || group === 'Bombs') ? <span>×{item.qty}</span> : item.qty > 1 && <span> x{item.qty}</span>}{group === 'Mutagens' && entry && <BatchStepper c={c} entries={entries} save={save} entry={entry} category="Mutagens" />}{' '}
       <KillersBeltRoll name={item.name} entry={entry} level={c.level} />
       {entry && isSupportedMutagen(entry) && <label><input type="checkbox" aria-label={`Active ${gradedItemBase(entry)}`}
         checked={activeMutagens(c, entries).some(mutagen => mutagen.name === gradedItemBase(entry))}
