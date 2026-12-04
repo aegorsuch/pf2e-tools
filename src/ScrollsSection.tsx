@@ -250,7 +250,7 @@ export function OwnedScrollSpell({ c, entries, save, index, entry, gem = false }
         && <option value={spellId} disabled>{selected?.name ?? spellId}</option>}
       {options.map(spell => <option key={spell.id} value={spell.id}>{spell.name}</option>)}
     </SearchableSelect>
-    {selected && <><EntryDescription name={selected.name} entry={selected} buttonSuffix={rank > selected.level ? ` (heightened to rank ${rank})` : ` (rank ${rank})`} />
+    {selected && <><EntryDescription name={selected.name} entry={selected} buttonSuffix={rank > selected.level ? ` (+${rank - selected.level})` : undefined})` : ` (rank ${rank})`} />
       <SpellActions name={selected.name} rank={rank} entry={selected}
         spellcastingModifier={abilityMod(c.abilities[c.spellcasting?.ability ?? classSpellcasting(c, entries)?.ability ?? 'int'])} />
       <button type="button" disabled={!canCast} onClick={() => confirmRemoval(`${gem ? 'spell gem' : 'scroll'} "${selected.name}"`, () => {
