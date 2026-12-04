@@ -25,7 +25,7 @@ import { SpellsPanel } from './SpellsSection'
 import { AIM, RAISE_SHIELD, AimToggle, DeviseAStratagemToggle, HuntPreyToggle, ShieldCantripDescription, StatusesContent, StatusesSummary, parryTrait } from './StatusesSection'
 import { boneShieldActive, canUseGiantStature, hasDermalPlating, isSpellActive, knowsSpell, ringCapacity, ringCount, spellActiveChange, temporaryHpGrant, twinnedDefenseActive } from './builder'
 import { MinionsContent, MinionsSummary } from './MinionsSection'
-import { FormulasContent, FormulasSummary, preparedByCategory } from './FormulasSection'
+import { FormulasContent, FormulasSummary, migrateAlchemyItemCounts, preparedByCategory } from './FormulasSection'
 import { hasBuiltSnares, SnaresContent, SnaresSummary } from './SnaresSection'
 import { companionEmpathyBracelets, constructCompanionChange, faithfulSteedChange } from './companions'
 import { armorDisplayName, armorEntry, investedArmor, wornArmor, alchemistFields, automaticBackpack, automaticBackpackIndex, automaticSkillItems, equippedHands, historianEyeSlash, hasInvestedTrait, investedEquipmentQuantity, investedItemCount, isQuantumMultitoolAppendage, ownedArmors, ownedShields, tattooInvestmentDetails, totalHandCapacity } from './builder'
@@ -786,6 +786,10 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   useEffect(() => {
     if (strayEquipment) void save({ equipment: strayEquipment })
   }, [strayEquipment, save])
+  const alchemyMigration = useMemo(() => migrateAlchemyItemCounts(c, entries), [c, entries])
+  useEffect(() => {
+    if (alchemyMigration) void save(alchemyMigration)
+  }, [alchemyMigration, save])
   const groupQuantity = (group: EquipmentGroupName) => equipmentGroups[group].reduce((total, row) => total + Math.max(0, row.item.qty), 0)
   const allOwnedWeapons = ownedWeapons(c, entries)
   const weaponCount = allOwnedWeapons.filter(weapon => !(weapon.attachedTo && ['Bayonet', 'Reinforced Stock'].includes(weapon.name)

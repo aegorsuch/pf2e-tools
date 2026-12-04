@@ -446,6 +446,7 @@ export interface Character {
   munitionsUsed?: boolean[]
   machinistVialsSpent?: number
   dailyCrafting?: Record<string, number>
+  alchemyItemCounts?: boolean
   ritualUses?: Record<string, boolean>
   brastlewarkFormulaMode?: 'standard' | 'other'
   brastlewarkFormulaChoices?: string[]

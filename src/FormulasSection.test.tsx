@@ -1,10 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Children, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { expect, it, vi } from 'vitest'
-import { FormulaSearch, FormulasContent, FormulasSection, FormulasSummary, preparedByCategory } from './FormulasSection'
+import { FormulaSearch, FormulasContent, FormulasSection, FormulasSummary, migrateAlchemyItemCounts, preparedByCategory } from './FormulasSection'
 import { EntryDescription } from './EntryDescription'
 import * as builder from './builder'
-import { GrenadeSpecialist } from './GearSection'
+import { BatchStepper, GrenadeSpecialist } from './GearSection'
 import { BLACK_POWDER_FORMULA, formulaGrants, gadgetBaseName, gadgetLimits, grenadeLimits, isGadget, isInvestigatorAlchemyFormula, knownFormulas, munitionsLimits, snareAdvancements, updateFormulaChoice } from './formulas'
 import type { Character, ContentEntry } from './types'
 import { mapAonHit } from './aon'
@@ -41,7 +41,7 @@ it('adds Alchemist, research field, and Alchemical Crafting choices to known for
     { name: 'Bestial Mutagen', source: 'Alchemical Crafting' },
   ]))
   const markup = renderToStaticMarkup(<FormulasSection c={character} entries={catalog} save={() => {}} />)
-  expect(markup).toContain('<span>3/10 Known, 0/2 Prepared</span>')
+  expect(markup).toContain('<span>3/10 Known, 0/4 Prepared</span>')
   expect(markup).toContain('<strong>Formulae</strong>')
   expect(markup).toContain('<b>Bombs')
   expect(markup).not.toContain('Research field formula')
@@ -50,6 +50,49 @@ it('adds Alchemist, research field, and Alchemical Crafting choices to known for
   expect(field).not.toContain(names[0])
   expect(knownFormulas({ ...character, className: 'Fighter' }, catalog)).toEqual([])
   expect(formulaGrants({ ...character, subclass: 'Chirurgeon' }, catalog).alchemistFields).toEqual(['Chirurgeon'])
+})
+
+it('uses remastered advanced alchemy limits and active familiar abilities', () => {
+  const extra: ContentEntry = { ...item('Extra Alchemy', 1, []), kind: 'familiar', data: { ability_type: 'Master' } }
+  const alchemist: Character = { ...c, className: 'Alchemist', level: 20,
+    abilities: { ...c.abilities, int: 24 }, feats: [{ name: 'Alchemical Familiar', type: 'Class Feat', level: 1 }],
+    familiar: { abilities: ['Extra Alchemy'] } }
+  const catalog = [extra]
+  const limit = (character: Character) => preparedByCategory(character, catalog, 'Bombs')?.limit
+  expect(limit(alchemist)).toBe(12)
+  expect(limit({ ...alchemist, familiar: { abilities: [] } })).toBe(11)
+  const efficient = { ...alchemist, feats: [...alchemist.feats, { name: 'Efficient Alchemy', type: 'Class Feat', level: 4 }] }
+  expect(limit(efficient)).toBe(14)
+  const advanced = { ...efficient, feats: [...efficient.feats, { name: 'Advanced Efficient Alchemy', type: 'Class Feat', level: 10 }] }
+  expect(limit(advanced)).toBe(18)
+  expect(limit({ ...advanced, level: 15 })).toBe(16)
+  expect(limit({ ...advanced, level: 9 })).toBe(14)
+})
+
+it('converts old bomb and mutagen batches to item counts without changing other preparations', () => {
+  const bomb = item('Bottled Lightning (Lesser)', 1, ['Alchemical', 'Bomb'])
+  const mutagen = item('Bestial Mutagen (Lesser)', 1, ['Alchemical', 'Mutagen'])
+  const snare = item('Spike Snare', 1, ['Snare'])
+  const character: Character = { ...c, className: 'Alchemist', formulas: [bomb.name, mutagen.name, snare.name],
+    dailyCrafting: { 'bottled lightning': 2, 'bestial mutagen': 3, 'spike snare': 1 } }
+  const migration = migrateAlchemyItemCounts(character, [bomb, mutagen, snare])
+  expect(migration).toEqual({ alchemyItemCounts: true, dailyCrafting: {
+    'bottled lightning': 4, 'bestial mutagen': 6, 'spike snare': 1,
+  } })
+  expect(migrateAlchemyItemCounts({ ...character, ...migration }, [bomb, mutagen, snare])).toBeUndefined()
+})
+
+it('increments prepared alchemist items one at a time and synchronizes equipment', () => {
+  const bomb = item('Bottled Lightning (Lesser)', 1, ['Alchemical', 'Bomb'])
+  const character: Character = { ...c, className: 'Alchemist', formulas: [bomb.name], alchemyItemCounts: true,
+    dailyCrafting: { 'bottled lightning': 1 }, equipment: [{ name: bomb.name, qty: 1 }] }
+  const save = vi.fn()
+  const stepper = BatchStepper({ c: character, entries: [bomb], save, entry: bomb, category: 'Bombs' })!
+  const buttons = Children.toArray(stepper.props.children).filter(isValidElement)
+  const increase = buttons[2] as ReactElement<{ onClick: () => void }>
+  increase.props.onClick()
+  expect(save).toHaveBeenCalledWith({ dailyCrafting: { 'bottled lightning': 2 },
+    equipment: [{ name: bomb.name, qty: 2 }] })
 })
 
 it('groups alchemist formulas by research field and merges graded choices', () => {

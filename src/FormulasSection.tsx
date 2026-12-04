@@ -6,6 +6,7 @@ import { EntryDescription } from './EntryDescription'
 import { SearchableSelect } from './SearchableSelect'
 import { contentAccessGranted, featRarity } from './featAccess'
 import { setBombEquipmentQty } from './gradedItems'
+import { activeFamiliarAbilities } from './familiarAbilities'
 import { collapseFormulaGrades, formulaGrants, formulaKey as key, gadgetBaseName, gadgetLimits, isAlchemicalFormula, isAlchemistFieldFormula, isCauldronConsumable, isGadget, isGrenade, isInvestigatorAlchemyFormula, knownFormulas, munitionsFormulaOptions, munitionEquipment, munitionsMachinist, preciousMunitions, STANDARD_SNARE_FORMULAS, updateFormulaChoice } from './formulas'
 import type { Character, ContentEntry } from './types'
 
@@ -43,7 +44,12 @@ function poolLimits(c: Character, entries: ContentEntry[], grenades?: number, al
   const craftRank = Math.max(crafting.Crafting ?? 0, c.className === 'Ranger' ? crafting.Survival ?? 0 : 0)
   const plentiful = c.feats.some(feat => feat.name === 'Plentiful Snares' && featTakenLevel(feat) <= c.level)
   return {
-    alchemist: (c.className === 'Alchemist' || alchemicalSciences) && c.systems.includes('pf2e') ? Math.max(0, c.level + abilityMod(c.abilities.int)) : undefined,
+    alchemist: c.className === 'Alchemist' && c.systems.includes('pf2e')
+      ? Math.max(0, (c.feats.some(feat => feat.name === 'Advanced Efficient Alchemy' && featTakenLevel(feat) <= c.level)
+        ? c.level >= 16 ? 10 : 8
+        : c.feats.some(feat => feat.name === 'Efficient Alchemy' && featTakenLevel(feat) <= c.level) ? 6 : 4)
+        + abilityMod(c.abilities.int) + Number(activeFamiliarAbilities(c, entries).includes('Extra Alchemy')))
+      : alchemicalSciences && c.systems.includes('pf2e') ? Math.max(0, c.level + abilityMod(c.abilities.int)) : undefined,
     snare: snared ? (craftRank >= 4 ? 8 : craftRank >= 3 ? 6 : 4) * (plentiful ? 2 : 1) : undefined,
     grenade: grenades,
   }
@@ -55,6 +61,18 @@ export const categoryOf = (formula: { name: string; source: string }, entry?: Co
   const traits = new Set((entry?.traits ?? []).map(trait => key(trait)))
   return traits.has('snare') ? 'Snares' : traits.has('grenade') ? 'Grenades' : traits.has('bomb') ? 'Bombs' : (traits.has('mutagen') || /mutagen/i.test(formula.name)) ? 'Mutagens'
     : (traits.has('poison') || /venom|poison/i.test(formula.name)) ? 'Poisons' : traits.has('healing') ? 'Healing' : FIELD_CATEGORY[formula.source] ?? 'Other'
+}
+export function migrateAlchemyItemCounts(c: Character, entries: ContentEntry[]) {
+  if (c.className !== 'Alchemist' || !c.systems.includes('pf2e') || c.alchemyItemCounts || !entries.length) return undefined
+  const counts = { ...c.dailyCrafting }
+  for (const formula of knownFormulas(c, entries)) {
+    const entry = entries.find(item => !item.deleted && ['item', 'weapon'].includes(item.kind)
+      && key(gadgetBaseName(item.name)) === key(formula.name))
+    const category = categoryOf(formula, entry)
+    if ((category === 'Bombs' || category === 'Mutagens') && counts[key(formula.name)] !== undefined)
+      counts[key(formula.name)] *= 2
+  }
+  return { dailyCrafting: counts, alchemyItemCounts: true as const }
 }
 
 const sharesPool = (actual: string, category: string) => actual === category
@@ -246,7 +264,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
     + group.reduce((inner, { formula, entry }) => inner + (poolOf(category, entry) === pool ? batches[key(formula.name)] ?? 0 : 0), 0), 0)
   const setBatches = (name: string, value: number, bomb?: ContentEntry, munition?: ContentEntry) => {
     const next = Math.max(0, value)
-    const equipment = munition ? munitionEquipment(c, entries, munition, next) : bomb ? setBombEquipmentQty(c, entries, bomb, isGrenade(bomb) ? next : next * 2) : undefined
+    const equipment = munition ? munitionEquipment(c, entries, munition, next) : bomb ? setBombEquipmentQty(c, entries, bomb, isGrenade(bomb) || c.className === 'Alchemist' ? next : next * 2) : undefined
     save({ dailyCrafting: { ...batches, [key(name)]: next }, ...(equipment ? { equipment } : {}) })
   }
   const chips = (category: string) => <div className="gear-traits">{[...(knownGroups.get(category) ?? [])]    .sort((a, b) => a.formula.name.localeCompare(b.formula.name))
@@ -256,10 +274,11 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
         const pool = poolOf(category, entry)
         if (!pool) return null
         const count = batches[key(formula.name)] ?? 0
+        const unit = pool.id === 'alchemist' && c.className === 'Alchemist' ? 'items' : 'batches'
         return <span className="formula-batches">
-          <button type="button" aria-label={`Decrease ${formula.name} batches`} disabled={!count} onClick={() => setBatches(formula.name, count - 1, ['Bombs', 'Mutagens', 'Grenades'].includes(category) ? entry : undefined, category === 'Munitions' ? entry : undefined)}>-</button>
-          <span aria-label={`Daily ${formula.name} batches`}>{category === 'Bombs' || category === 'Mutagens' ? count * 2 : count}</span>
-          <button type="button" aria-label={`Increase ${formula.name} batches`} disabled={poolUsed(pool) >= pool.limit} onClick={() => setBatches(formula.name, count + 1, ['Bombs', 'Mutagens', 'Grenades'].includes(category) ? entry : undefined, category === 'Munitions' ? entry : undefined)}>+</button>
+          <button type="button" aria-label={`Decrease ${formula.name} ${unit}`} disabled={!count} onClick={() => setBatches(formula.name, count - 1, ['Bombs', 'Mutagens', 'Grenades'].includes(category) ? entry : undefined, category === 'Munitions' ? entry : undefined)}>-</button>
+          <span aria-label={`Daily ${formula.name} ${unit}`}>{c.className !== 'Alchemist' && (category === 'Bombs' || category === 'Mutagens') ? count * 2 : count}</span>
+          <button type="button" aria-label={`Increase ${formula.name} ${unit}`} disabled={poolUsed(pool) >= pool.limit} onClick={() => setBatches(formula.name, count + 1, ['Bombs', 'Mutagens', 'Grenades'].includes(category) ? entry : undefined, category === 'Munitions' ? entry : undefined)}>+</button>
         </span>
       })()}
       {(formula.source === 'Other' || choiceClears.has(key(formula.name))) && <button type="button"
