@@ -63,7 +63,7 @@ import { fatalMethodOptions, selectedFatalMethod, type FatalMethod } from './fat
 import { WitchwarperAnchor } from './WitchwarperFeatures'
 import { ScrollAdept, OwnedScrollSpell, OwnedSpellChip, ViperSpellGems } from './ScrollsSection'
 import { DailyCraftedInventory, DailyCraftingPreparations } from './DailyCraftingSection'
-import { craftedItemCount, craftedPotionCount, dailyCraftingSources, dailyPreparationCount } from './dailyCrafting'
+import { craftedItemCount, craftedPotionCount, dailyCraftingSources, dailyPreparationCount, withUpgradedCraftedTalismans } from './dailyCrafting'
 import { selectedShoantiEmblem } from './shoantiEmblem'
 
 const LEVELED_SUBCLASS_CLASSES = ['Alchemist', 'Animist', 'Barbarian', 'Champion', 'Gunslinger', 'Inventor', 'Ranger', 'Rogue']
@@ -569,7 +569,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const systemsKey = normalized.systems.join()
   const baseEntries = characterCatalog(catalog, systemsKey)
   const c = useMemo(() => {
-    const upgraded = withUpgradedGradedGear(normalized, baseEntries)
+    const upgraded = withUpgradedCraftedTalismans(withUpgradedGradedGear(normalized, baseEntries), baseEntries)
     const abilities = divineApexAbilities(upgraded, baseEntries)
     return abilities === upgraded.abilities ? upgraded : { ...upgraded, abilities }
   }, [normalized, baseEntries])

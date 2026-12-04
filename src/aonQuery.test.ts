@@ -2,6 +2,27 @@ import { expect, it } from 'vitest'
 import { fetchAonHits, parseCompanion, parseFeatFocus, parseFeatSpellGrants } from './aonQuery'
 import { mapAonHit, mapAonHits } from './aon'
 
+it.each([true, false])('imports implement actions and rejects missing action rules: present=%s', async present => {
+  const fetchFn: typeof fetch = async (_input, init) => {
+    const body = JSON.parse(String(init?.body))
+    if (body.query.ids) return new Response(JSON.stringify({ hits: { hits: present ? [
+      { _id: 'action-3548', _source: { markdown: 'Amulet Abeyance grants resistance.' } },
+    ] : [] } }))
+    const category = body.query.bool.filter[0].term.category
+    return new Response(JSON.stringify({ hits: { hits: category === 'implement' ? [{
+      _id: 'implement-17', _source: { category, name: 'Amulet', level: 1,
+        markdown: '**Initiate Benefit**\n\n<document level="2" id="action-3548" />' },
+    }] : [] } }))
+  }
+  if (!present) {
+    await expect(fetchAonHits('pf2e', fetchFn)).rejects.toThrow('AoN implement action missing: action-3548')
+    return
+  }
+  const entries = mapAonHits(await fetchAonHits('pf2e', fetchFn), 'pf2e')
+  expect(entries.find(entry => entry.kind === 'implement' && entry.name === 'Amulet')?.description)
+    .toContain('Amulet Abeyance grants resistance.')
+})
+
 it('imports verified legacy schools for remastered low-rank spells', async () => {
   const fetchFn: typeof fetch = async (_input, init) => {
     const body = JSON.parse(String(init?.body))

@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { alchemicalBombAttacks } from './alchemicalBombs'
 import {
-  propertyRunes, eligibleWeaponRunes, upgradeRune, lowestRuneGrades, runeBaseName, runeName, canBeOsteoArmament, osteoArmamentRune, activeBattleForm, withoutBattleForm, STRIKING_LABEL, gearPickerEntries, isMagicItem, armorCategory, isRanged, weaponDamage, weaponRuneApplies, maxPropertyRunes, ownedArmors, ownedWeapons, signed, weaponAttack, weaponCategory, isAutomaticUnarmed, isLockedWeapon,
+  propertyRunes, eligibleWeaponRunes, upgradeRune, lowestRuneGrades, runeBaseName, runeName, canBeOsteoArmament, osteoArmamentRune, activeBattleForm, withoutBattleForm, STRIKING_LABEL, gearPickerEntries, isMagicItem, armorCategory, isRanged, weaponDamage, weaponRuneApplies, weaponRuneActive, maxPropertyRunes, ownedArmors, ownedWeapons, signed, weaponAttack, weaponCategory, isAutomaticUnarmed, isLockedWeapon,
   activeFeatsNamed, alloyedAttackMaterial, armorProficiencyRank, augmentationLimitUsed, augmentationExemption, augmentationLimit, baseItems, canInstallAugmentation, hasDailyAugmentationActivation, armorDisplayName, armorEntry, armorGauntlet, automaticHardlightGrade, automaticWeaponFundamentals, isSolarianCrystalWeapon, solarianCoreCrystals, blessedArmamentRune, blessedArmamentRuneOptions, isBlessedArmament, bulkLimits, canAttachWeapon, canBeLivingWeapon, canBeVerdantWeapon, canBeWeaponInnovation, combinationForms, combinationName, effectiveHandwraps, effectiveWeapon, equippedShield, hardpointWeaponEligible, totalHandCapacity, usesWeaponUpgrades, weaponCanUseTwoHands, weaponEquipped, weaponHeld, weaponHands, ownedShields, shieldChange, hasAutomaticWeaponFundamentals, haftStrikerSource, haftStrikerWeapons, handwrapRuneOptions, isBucklerShield, isGrantedDwarfClanWeapon, isWoodArmor, livingWeaponEnhancements, livingWeaponRunes, PLAYING_CARD_WEAPONS, proficiencyBonus, RANKS, SHIELD_RUNES, shieldAcBonus, shieldMaterial, shieldMaterialOptions, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldStats, type SectionProps,
 } from './builder'
 import { newId } from './db'
@@ -99,7 +99,8 @@ const mergePersistentDamage = (parts: DamagePart[]) => {
 }
 const damageRuneSummary = (weapon: OwnedWeapon, attack: ReturnType<typeof weaponAttack>, entries: ContentEntry[], formSpecific: boolean) => {
   const damageDice = /^(\d+)d/.exec(attack.damage)?.[1]
-  return weapon.runes.filter(rune => (!formSpecific || weaponRuneApplies(entries, weapon, rune))
+  const selectedMode = !!weapon.weaponMode || modularDamageModes(attack.entry).length > 0
+  return weapon.runes.filter(rune => (!(formSpecific || selectedMode) || weaponRuneActive(entries, weapon, rune))
     && !/^(?:Bloodthirsty|Cunning)$/i.test(runeBaseName(rune))
     && !['Animated', 'Disarming', 'Parrying', 'Throwing', 'Fearsome', 'Fearsome (Greater)', 'Ghost Touch', 'Grappling', 'Grievous', 'Hooked', 'Keen', 'Returning', 'Shifting', 'Shoving', 'Crushing', 'Crushing (Greater)', 'Vorpal', 'Speed', 'Quickstrike', 'Spell Reservoir', 'Bane'].includes(runeName(rune))
     && !/^Impossible(?: Alloy)?$/i.test(runeName(rune))).sort((x, y) => x.localeCompare(y))
@@ -179,7 +180,7 @@ const mechanicModDuration = (c: Character) => `${activeFeatsNamed(c, 'Steady Mod
 
 function natural19Matters(c: Character, entries: ContentEntry[], weapon: OwnedWeapon | undefined, attack: ReturnType<typeof weaponAttack>) {
   const keen = !!weapon && weapon.runes.some(rune => runeBaseName(rune) === 'Keen'
-    && weaponRuneApplies(entries, weapon, rune))
+    && weaponRuneActive(entries, weapon, rune))
   const quasar = attack.upgrades.some(upgrade => upgrade.name === 'Quasar')
   const legendary = attack.rank >= 4
   const gun = /^(?:Firearm|Crossbow)$/i.test(String(attack.entry?.data.weapon_group ?? ''))
@@ -1934,10 +1935,11 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             note={summary.strikeNote} />}{summary.damageRunes.map((rune, runeIndex) => rune.note
               ? <SourceNote key={`${rune.source}:${runeIndex}`} source={rune.source} note={rune.note} inlineSource={rune.source === 'Gravity Weapon' || rune.source === 'Pharasma (Moderate Boon)'} /> : null)}</>}
         </>
+        const selectedDamageMode = !!w.weaponMode || modularDamageModes(a.entry).length > 0
         const activeRunes = forms.length ? w.runes : card
           ? enhanced.runes.filter(rune => weaponRuneApplies(entries, enhanced, rune)) : enhanced.runes
         const activeFreeRunes = freeRunes.filter((rune, index) =>
-          (!card || weaponRuneApplies(entries, enhanced, rune.name))
+          (!(card || selectedDamageMode) || weaponRuneActive(entries, enhanced, rune.name))
           && freeRunes.findIndex(other => runeName(other.name) === runeName(rune.name)) === index)
         const weaponRuneEditor = !fixed && !upgradeWeapon && !solarCrystals && !(unarmed && handwraps?.kind === 'hardlight' && !iruxiGranted) && <Runes
           level={c.level} runes={displayOnly && inherited && handwraps?.kind !== 'hardlight' && handwraps
@@ -1945,6 +1947,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             ? activeRunes.filter(rune => !activeFreeRunes.some(free => runeBaseName(free.name) === runeBaseName(rune)))
             : livingWeapon ? shared.runes.filter((rune) => runeName(rune) !== 'Shifting').slice(0, maxPropertyRunes(shared.potency))
               : (forms.length ? w.runes : enhanced.runes).filter((rune) => rune !== blessed && (!freeShifting || rune !== 'Shifting')
+                && (!displayOnly || !selectedDamageMode || weaponRuneActive(entries, enhanced, rune))
                 && (!iruxiGranted || runeBaseName(rune) !== 'Astral')
                 && (!decaying || runeBaseName(rune) !== 'Decaying')
                 && !gauntletRunes.some(grant => runeBaseName(grant) === runeBaseName(rune))
@@ -2082,6 +2085,10 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             {!earthbreaker && handsControl}
         </>
         const abilities = namedWeaponAbilities(a.entry)
+        const dailyActivation = namedSource === "Shadow's Heart"
+          ? { name: 'Shadow Duplicate', field: 'shadowDuplicateSpent' as const }
+          : namedSource === "Ugly Cute's Gift" ? { name: "Ugly Cute's Favor", field: 'uglyCuteFavorSpent' as const }
+          : namedSource === "Clear Cutter's Hatchet" ? { name: 'Mow Down', field: 'mowDownSpent' as const } : undefined
         const dawnMatch = /^(\d+)d(\d+)([+-]\d+)?/.exec(a.damage)
         const dawnDamage = dawnMatch ? { dice: Number(dawnMatch[1]), sides: Number(dawnMatch[2]), bonus: Number(dawnMatch[3] ?? 0) } : undefined
         const namedWeaponNotes = <>
@@ -2089,6 +2096,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           {namedSource === 'Calamity' && <SourceNote source="Calamity" note="Gains Sweep against creatures larger than you." />}
           {namedSource === 'Lamentation of the Faithless' && <DamageRoll name="Lamentation of the Faithless healing" toggleResult
             damage={{ label: 'Healing', dice: 1, sides: 12, type: 'HP' }} />}
+          {namedSource === 'Cinderclaw Gauntlet' && <DamageRoll name="Cinderclaw critical hit" actions="Reaction" showFormula toggleResult resultOnButton omitDamageLabel
+            damage={{ label: 'Fire', dice: 1, sides: 6, type: 'fire' }} />}
           {/^Skyrider Sword(?: \(Greater\))?$/.test(namedSource) && w.skyriderFlightActive && canRideSkyrider(c, entries) && weaponHeld(c, entries, w)
             && <SourceNote source="Skyrider Sword" note="While riding, Strike with this weapon only through its Flying Strike activation." />}
           {a.entry?.data.named_weapon_rules_missing && <small role="status">Named weapon enhancement details unavailable. Configure its runes and consult the item rules.</small>}
@@ -2109,20 +2118,26 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                       onClick={() => updateStoneraiserUse(weapon, index, !spent)} />
                   })}
                 </span>
-              </span> : namedSource === "Clear Cutter's Hatchet" && ability.name === 'Mow Down'
+              </span> : dailyActivation && ability.name === dailyActivation.name
                 ? <span className="named-weapon-activation-heading">{ability.name} <ActionIcon actions={ability.actions} />
                   <span className="focus-tracker" role="group"
-                    aria-label={`${slots.filter(({ weapon, index }) => !weapon.mowDownSpent?.includes(index)).length} of ${quantity} Mow Down uses remaining`}
+                    aria-label={`${slots.filter(({ weapon, index }) => !weapon[dailyActivation.field]?.includes(index)).length} of ${quantity} ${dailyActivation.name} uses remaining`}
                     onClick={event => event.stopPropagation()}>
                     {slots.map(({ weapon, index }, position) => {
-                      const spent = weapon.mowDownSpent?.includes(index) ?? false
+                      const spent = weapon[dailyActivation.field]?.includes(index) ?? false
                       return <button key={`${weapon.id}:${index}`} type="button" className="focus-point" aria-pressed={!spent}
-                        aria-label={`${spent ? 'Restore' : 'Spend'} Mow Down use ${position + 1}`}
-                        onClick={() => update(weapon.id, { mowDownSpent: spent
-                          ? (weapon.mowDownSpent ?? []).filter(value => value !== index) : [...(weapon.mowDownSpent ?? []), index] })} />
+                        aria-label={`${spent ? 'Restore' : 'Spend'} ${dailyActivation.name} use ${position + 1}`}
+                        onClick={() => update(weapon.id, { [dailyActivation.field]: spent
+                          ? (weapon[dailyActivation.field] ?? []).filter(value => value !== index) : [...(weapon[dailyActivation.field] ?? []), index] })} />
                     })}
                   </span>
                 </span> : <>{ability.name} <ActionIcon actions={ability.actions} /></>}
+              {namedSource === "Shadow's Heart" && ability.name === 'Shadow Duplicate'
+                && <span onClick={event => event.stopPropagation()}>
+                  <AttackRollButton label="Shadow Duplicate attack" bonus={28} penalties={[0]} kind="Melee" />
+                  <DamageRoll name="Shadow Duplicate" toggleResult resultOnButton omitDamageLabel
+                    damage={{ label: 'Damage', dice: 3, sides: 6, bonus: 16, type: 'slashing' }} />
+                </span>}
               {namedSource === "Hunter's Dawn" && ability.name === 'Activation 1' && dawnDamage
                 && <span onClick={event => event.stopPropagation()}><MultipleDamageRoll name="Hunter's Dawn javelin"
                   actions={ability.actions ?? 'Single Action'} damages={[
@@ -2157,6 +2172,12 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 {' '}<input type="checkbox" aria-label="Thunder Dance active" checked={!!w.thunderDanceActive}
                   disabled={!w.thunderDanceActive && !weaponHeld(c, entries, w)}
                   onChange={event => update(w.id, { thunderDanceActive: event.target.checked })} /> Active
+              </label>}
+              {namedSource === "Ugly Cute's Gift" && ability.name === "Ugly Cute's Favor" && <label onClick={event => event.stopPropagation()}>
+                {' '}<input type="checkbox" aria-label="Ugly Cute's Favor active" checked={!!w.uglyCuteFavorActive}
+                  disabled={!w.uglyCuteFavorActive && (!!w.uglyCuteFavorSpent?.includes(0) || !weaponHeld(c, entries, w))}
+                  onChange={event => update(w.id, { uglyCuteFavorActive: event.target.checked,
+                    ...(event.target.checked ? { uglyCuteFavorSpent: [...new Set([...(w.uglyCuteFavorSpent ?? []), 0])] } : {}) })} /> Active
               </label>}
               {/^Skyrider Sword(?: \(Greater\))?$/.test(namedSource) && ability.name === 'Flight' && <label onClick={event => event.stopPropagation()}>
                 {' '}<input type="checkbox" aria-label="Skyrider flight active" checked={!!w.skyriderFlightActive}
@@ -2198,7 +2219,9 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               if (count > 1) update(last.id, { quantity: count - 1,
                 thrownSpent: (last.thrownSpent ?? []).filter(index => index < count - 1),
                 stoneraiserSpent: (last.stoneraiserSpent ?? []).filter(index => index < count - 1),
-                ...(last.mowDownSpent ? { mowDownSpent: last.mowDownSpent.filter(index => index < count - 1) } : {}) })
+                ...(last.mowDownSpent ? { mowDownSpent: last.mowDownSpent.filter(index => index < count - 1) } : {}),
+                ...(last.shadowDuplicateSpent ? { shadowDuplicateSpent: last.shadowDuplicateSpent.filter(index => index < count - 1) } : {}),
+                ...(last.uglyCuteFavorSpent ? { uglyCuteFavorSpent: last.uglyCuteFavorSpent.filter(index => index < count - 1) } : {}) })
               else saveWeapons(weapons.filter(x => x.id !== last.id),
                 { ...(c.mechanicEnduringMod?.kind === 'weapon' && c.mechanicEnduringMod.item === last.id ? setEnduringMod(c) : {}),
                   ...clearItemGlitching(c, 'weapon', last.id) })

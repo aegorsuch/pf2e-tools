@@ -7,6 +7,9 @@ import { getSettings, updateSettings } from './settings'
 import { mapAonHits } from './aon'
 import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 import type { Character, ContentEntry } from './types'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createElement } from 'react'
+import { MinionsContent } from './MinionsSection'
 
 const character: Character = {
   id: 'familiar-rules', systems: ['pf2e'], name: 'Test', level: 8,
@@ -283,6 +286,21 @@ it('offers feat variants with spell-slot prerequisites and applies Radiant resis
   const druid: Character = { ...witch, className: 'Druid', level: 3 }
   expect(featChoiceOptions('Leshy Familiar Secrets', druid, [], '')).toEqual(['Grasping Tendrils', 'Purify Air', 'Verdant Burst'])
   expect(featChoiceOptions('Leshy Familiar Secrets', { ...druid, level: 1 }, [], '')).not.toContain('Verdant Burst')
+})
+
+it('shows Nosoi poison and remastered void resistance in familiar defenses, scaling without stacking', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['familiar-specific-11', 'familiar-ability-75', 'familiar-ability-76']
+    .includes(String(hit._id))), 'pf2e')
+  const c: Character = { ...character, className: 'Thaumaturge', familiar: { specificFamiliar: 'Nosoi' },
+    feats: [{ name: 'Familiar', type: 'Class Feat', level: 1 }, { name: 'Incredible Familiar', type: 'Class Feat', level: 8 }] }
+  const html = renderToStaticMarkup(createElement(MinionsContent, { c, entries, save: () => {} }))
+  const defenses = html.slice(html.indexOf('<h5>Defenses</h5>')).split('</section>', 1)[0]
+  expect(defenses).toContain('void 4, poison 4')
+  expect(familiarAbilityEffects(['Nosoi Resistance'], 7).resistances)
+    .toEqual([{ damage: 'void', value: 3 }, { damage: 'poison', value: 3 }])
+  expect(familiarAbilityEffects(['Nosoi Resistance', 'Greater Resistance'], 8, { resistance: ['poison'] }).resistances)
+    .toEqual([{ damage: 'poison', value: 7 }, { damage: 'void', value: 4 }])
 })
 
 it('gives Glyph Familiar one daily ability plus fixed Construct, Flier and Tough', () => {

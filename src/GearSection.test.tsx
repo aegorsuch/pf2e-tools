@@ -8,7 +8,7 @@ import { activeAnimalFeatures, armorClass, armorDisplayName, armorUpgradeSlots a
   automaticArmorUpgradeSlotsUsed, automaticArmorUpgradeUsesSlot, automaticSpecificArmorUpgrades,
   armorUpgradeEntries, effectiveArmor, effectiveWeapon, equippedWeaponHands, featEffectChange, hardpointWeaponEligible, hasParryWeapon,
   installedWeaponUpgrades, inventiveOffensiveChange, movementSpeeds, ownedWeapons, parryValue,
-  resistances, savingThrowBreakdown, senses, spellActiveChange, totalHandCapacity, usesWeaponUpgrades, weaponAttack, weaponEquipped, weaponHands } from './builder'
+  resistances, savingThrowBreakdown, senses, spellActiveChange, totalHandCapacity, usesWeaponUpgrades, weaponAttack, weaponEquipped, weaponHands, weaponRuneActive, weaponRuneApplies } from './builder'
 import { INVENTOR_ARMOR_ID } from './grantedArmor'
 import type { Character, ContentEntry, OwnedArmor, OwnedShield, OwnedWeapon } from './types'
 import { ARMOR_GAUNTLETS, BLEED_MODULE, WOUNDING_MODULE_TACTICAL, ATTACHED_WEAPONS, DISARMING_RUNE, GAUNTLET, GRAPPLING_MODULE, GRAPPLING_RUNE, SHOVING_MODULE, SHOVING_RUNE, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_HANDWRAPS, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, OVERSIZED_THROW, PILOTING_INTERFACES } from './supplemental'
@@ -2444,6 +2444,31 @@ it('persists Modular damage selections across weapon views and rolls', () => {
     expect(weaponAttack(c, [entry], c.weapons![0]).damage).toBe('2d4 slashing')
     ;(select.props.onChange as (event: { target: { value: string } }) => void)({ target: { value: 'invalid' } })
     expect(c.weapons![0].weaponMode).toBe('modular-slashing')
+  }
+})
+
+it('disables damage-type-dependent runes in bludgeoning Modular mode without removing them', () => {
+  const entry: ContentEntry = { ...weapon, name: 'Bladed Gauntlet', traits: ['Agile', 'Modular (B, P, S)'],
+    data: { hands: 1, weapon_type: 'Melee', weapon_category: 'Martial', damage: '1d4 bludgeoning' } }
+  const runes = ['Bloodthirsty', 'Keen', 'Wounding', 'Serrating', 'Frost']
+  const c: Character = { ...character([]), level: 16,
+    weapons: [{ id: 'gauntlet', name: entry.name, potency: 3, striking: 2, runes }] }
+  for (const [mode, active] of [
+    ['bludgeoning', ['Frost']],
+    ['piercing', ['Bloodthirsty', 'Keen', 'Wounding', 'Frost']],
+    ['slashing', runes],
+    ['bludgeoning', ['Frost']],
+  ] as const) {
+    const w = { ...c.weapons![0], weaponMode: `modular-${mode}` }
+    expect(runes.filter(rune => weaponRuneActive([entry], w, rune))).toEqual(active)
+    expect(runes.every(rune => weaponRuneApplies([entry], w, rune))).toBe(true)
+    const tree = WeaponList({ c: { ...c, weapons: [w] }, entries: [entry], save: () => {}, displayOnly: true })
+    const attack = findElement(tree, element => element.type instanceof Function && element.type.name === 'WeaponAttackBonuses')
+    expect(attack?.props.critical19).toBe(mode !== 'bludgeoning')
+    const markup = renderToStaticMarkup(tree)
+    expect(markup.includes('1d6 Persistent Bleed')).toBe(mode !== 'bludgeoning')
+    expect(markup).toContain('1d6 Cold')
+    expect(w.runes).toEqual(runes)
   }
 })
 

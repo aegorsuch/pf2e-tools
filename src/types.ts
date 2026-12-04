@@ -9,7 +9,8 @@ export type EquipmentGroupName = typeof EQUIPMENT_GROUPS[number]
 export type EntryKind =
   | 'feat' | 'weapon' | 'armor' | 'spell' | 'ritual' | 'item' | 'ancestry' | 'class'
   | 'shield' | 'armorGroup' | 'weaponGroup' | 'background' | 'heritage' | 'deity' | 'classFeature' | 'language'
-  | 'companion' | 'companionSpec' | 'companionAdv' | 'subclass' | 'familiar' | 'trait'
+  | 'companion' | 'companionSpec' | 'companionAdv' | 'subclass' | 'familiar' | 'trait' | 'implement'
+export type ThaumaturgeImplement = 'Amulet' | 'Bell' | 'Censer' | 'Chalice' | 'Lantern' | 'Mirror' | 'Regalia' | 'Shield' | 'Tome' | 'Wand' | 'Weapon'
 export type Source = 'official' | 'homebrew'
 export type WeaponMode = { id: string; damageType: string; traits: string[] }
 export type HardlightGrade = 'Commercial' | 'Tactical' | 'Advanced' | 'Superior' | 'Elite' | 'Ultimate' | 'Paragon'
@@ -95,6 +96,9 @@ export interface OwnedWeapon {
   stoneraiserUsed?: boolean
   stoneraiserSpent?: number[]
   mowDownSpent?: number[]
+  shadowDuplicateSpent?: number[]
+  uglyCuteFavorSpent?: number[]
+  uglyCuteFavorActive?: boolean
   warmingZephyrActive?: boolean
   faultlineActive?: boolean
   faultlineUsed?: boolean
@@ -270,6 +274,39 @@ export interface Character {
     weaponGroup?: string
   }
   solarianShield?: { equipped?: boolean; raised?: boolean; damage?: number }
+  thaumaturge?: {
+    implements?: (ThaumaturgeImplement | '')[]
+    adept?: ThaumaturgeImplement
+    paragon?: ThaumaturgeImplement
+    held?: ThaumaturgeImplement[]
+    weaponId?: string
+    shieldId?: string
+    tomeSkills?: (string | undefined)[]
+    wandTypes?: ('cold' | 'electricity' | 'fire')[]
+    wandType?: 'cold' | 'electricity' | 'fire'
+    wandBoost?: boolean
+    wandRecharge?: number
+    otherHeldItem?: boolean
+    esotericaUnavailable?: boolean
+    target?: string
+    targetLevel?: number
+    exploitDie?: number
+    exploitResult?: 'Critical Success' | 'Success' | 'Failure' | 'Critical Failure'
+    exploitation?: 'Personal Antithesis' | 'Mortal Weakness'
+    mortalWeakness?: number
+    mortalDamage?: string
+    intensified?: ThaumaturgeImplement
+    exploitUsed?: boolean
+    exploitOffGuard?: boolean
+    intensifyUsed?: boolean
+    chaliceDrained?: boolean
+    chaliceUsed?: boolean
+    chaliceEmpowered?: boolean
+    mirrorActive?: boolean
+    lanternLit?: boolean
+    censerLit?: boolean
+    censerUsed?: boolean
+  }
   chitinousShield?: { equipped?: boolean; raised?: boolean; damage?: number; grade?: HardlightGrade }
   // Druidic order, which grants a skill
   order?: string

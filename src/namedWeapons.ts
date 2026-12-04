@@ -29,6 +29,8 @@ const BASES: Record<string, string[]> = {
   'Fungicidal Hatchet': ['Hatchet'],
   'Bloody Fang': ['Dagger'],
   'Bloodletting Kukri': ['Kukri'],
+  'Cinderclaw Gauntlet': ['Spiked Gauntlet'],
+  "Ugly Cute's Gift": ['Spiked Gauntlet'],
   "Shadow's Heart": ['Kukri'],
   "Reaper's Lancet": ['Exquisite Sword Cane', 'Exquisite Sword Cane Sheath'],
   'Frost Brand': ['Greatsword'],
@@ -62,6 +64,7 @@ const BASES: Record<string, string[]> = {
 const DAWN_MELEE_FORMS = ['Gaff', 'War Gavel']
 
 const ACTIONS: Record<string, { name: string; actions: string }[]> = {
+  "Shadow's Heart": [{ name: 'Shadow Duplicate', actions: '' }],
   'Starday Night Special': [{ name: 'Lucky Bullet', actions: 'Free Action' }],
   SLARP: [{ name: 'Sample Return', actions: 'Free Action' }],
   'Liminal Laser Rifle': [{ name: 'Liminal Lock', actions: 'Single Action' }],
@@ -240,6 +243,7 @@ export function makeNamedWeaponEntries(entries: ContentEntry[], runes: { name: s
         traits.push('Thrown 30 ft.')
       }
       if (item.name === "Freedom's Flame") traits.push('Razing')
+      if (item.name === 'Cinderclaw Gauntlet') traits.push('Versatile S')
       if (item.name === "Sorshen's Sinuous Guisarme") {
         traits.push('Twin')
       }
@@ -292,6 +296,19 @@ export function kukriEnhancementRunes(level: number) {
 export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: OwnedWeapon, level?: number) {
   if (!entry?.data.named_weapon) return entry
   const source = entry.data.named_weapon_source
+  if (source === "Ugly Cute's Gift" && weapon.uglyCuteFavorActive) return { ...entry, data: { ...entry.data,
+    named_weapon_ugly_cute_active: true,
+  } }
+  if (source === 'Cinderclaw Gauntlet' && getSettings().cinderclawEnhancements) {
+    const at = level ?? entry.level
+    const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
+    return { ...entry, data: { ...entry.data,
+      ...(at >= 18 ? { named_weapon_material: 'Orichalcum' } : {}),
+      named_weapon_runes: [...new Set([...runes, ...(at >= 7 ? ['Wounding'] : []),
+        ...(at >= 8 ? [at >= 15 ? 'Flaming (Greater)' : 'Flaming'] : []),
+        ...(at >= 9 ? [at >= 16 ? 'Ashen (Greater)' : 'Ashen'] : [])])].join(';'),
+    } }
+  }
   if ((source === 'Bloodletting Kukri' || source === "Shadow's Heart") && getSettings().kukriEnhancements) {
     const at = level ?? entry.level
     const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
@@ -454,6 +471,10 @@ export function namedWeaponEnhancements(entry?: ContentEntry) {
 
 export function namedWeaponDamage(entry?: ContentEntry) {
   const source = entry?.data.named_weapon_source
+  if (source === "Ugly Cute's Gift" && entry?.data.named_weapon_ugly_cute_active) return [{
+    source: "Ugly Cute's Favor", value: '2 spirit',
+    note: 'For 1 minute, the gauntlet gains Ghost Touch and deals 2 additional spirit damage on a successful Strike.',
+  }]
   if (source === 'Mammoth Bow') return [{
     source, value: '2d6 piercing', note: 'Additional draw-power damage. Requires a Large or larger wielder.',
   }]

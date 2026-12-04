@@ -32,6 +32,7 @@ import { antigravHarnessBonus, armbandsOfAthleticismBonus, daredevilBootsBonus, 
   marvelousMedicinesBonus, programmersPlushieBonus, maniacalDevicesBonus, humbugPocketBonus, messengersRingBonus } from './builder'
 import { SkillItemPicker } from './SkillItemPicker'
 import { formatSenses } from './senseDisplay'
+import { isThaumaturge, regaliaSkillBonus, thaumaturgeSkillSlots } from './thaumaturge'
 
 const RANK_LETTERS = ['T', 'E', 'M', 'L']
 export { commonLoreOptions } from './builder'
@@ -372,7 +373,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
       : 'Check the hazard\'s proficiency requirements. At Master Survival, you qualify for requirements of Master or lower in Athletics or Thievery.')
   const skills = [
     ...stats.filter((stat) => stat.kind === 'skill'),
-    ...lores.map((name) => ({ name, ability: 'int' as const, kind: 'skill' as const })),
+    ...lores.map((name) => ({ name, ability: name === 'Esoteric Lore' && isThaumaturge(c) ? 'cha' as const : 'int' as const, kind: 'skill' as const })),
   ].sort((a, b) => a.name.localeCompare(b.name))
   const deityEntry = byName(entries, 'deity', c.deity)
   const divineSkill = deityEntry?.data.skill
@@ -421,7 +422,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     ...skillIncreaseLevels(c).map(level => ({ key: String(level), level, expertOnly: false, restricted: false })),
     ...physicalTrainingBonusSlots(c, entries).map(slot => ({ ...slot, expertOnly: false, restricted: true })),
   ] : []
-  const loreIncreaseSlots = editingSkills ? backgroundLoreIncreaseSlots(c, entries) : []
+  const loreIncreaseSlots = editingSkills ? [...backgroundLoreIncreaseSlots(c, entries), ...thaumaturgeSkillSlots(c)] : []
   const ingenuitySlots = editingSkills ? mechanicIngenuitySlots(c) : []
   const assignRank = (name: string, target: number) => {
     if (hasTokenPurchase(name)) return undefined
@@ -494,6 +495,13 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
         || ['cha', 'int', 'wis'].includes(skills.find(skill => skill.name === name)?.ability ?? (/ lore$/i.test(name) ? 'int' : ''))))
     if (temporary || availableTraining && currentRank < r) {
       const selected = temporary ?? availableTraining!
+      if (selected.feat.slot?.startsWith('thaumaturge:tome:')) {
+        const index = Number(selected.feat.slot.split(':')[2])
+        const skills = [...(c.thaumaturge?.tomeSkills ?? [])]
+        skills[index] = temporary ? undefined : name
+        save({ thaumaturge: { ...c.thaumaturge, tomeSkills: skills } })
+        return
+      }
       save({ feats: c.feats.map(feat => feat === selected.feat
         ? { ...feat, choice: temporary ? undefined : name } : feat) })
       return
@@ -625,7 +633,9 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     const outwitInTotal = !!outwit && ['Deception', 'Intimidation', 'Stealth'].includes(s.name)
     const circumstance = s.kind === 'perception' ? perceptionCircumstance(c)
       : s.kind === 'save' ? undefined
-        : [armorSkill, assistant, preferment, holoRoger, outwitInTotal ? { source: 'Outwit Edge', value: outwit } : undefined]
+        : [armorSkill, assistant, preferment, holoRoger,
+          regaliaSkillBonus(c, entries, s.name, rank) ? { source: 'Regalia', value: regaliaSkillBonus(c, entries, s.name, rank) } : undefined,
+          outwitInTotal ? { source: 'Outwit Edge', value: outwit } : undefined]
           .filter((bonus): bonus is { source: string; value: number } => !!bonus)
           .sort((a, b) => b.value - a.value)[0]
     const clumsyPenalty = ability === 'dex' ? clumsy : 0

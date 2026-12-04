@@ -438,6 +438,10 @@ export function familiarAbilityEffects(abilities: string[], level: number,
       : has('Resistance') ? Math.max(1, Math.floor(level / 2)) : 0
   const resistanceTypes = (options?.resistance ?? []).filter((type): type is typeof FAMILIAR_RESISTANCE_TYPES[number] =>
     FAMILIAR_RESISTANCE_TYPES.includes(type as typeof FAMILIAR_RESISTANCE_TYPES[number]))
+  const resistances = new Map<string, number>(resistanceTypes.map(type => [type, resistanceRank]))
+  for (const damage of [...(has('Radiant') ? ['evil', 'negative'] : []),
+    ...(has('Nosoi Resistance') ? ['void', 'poison'] : [])])
+    resistances.set(damage, Math.max(resistances.get(damage) ?? 0, Math.floor(level / 2)))
   const skillModifier = level + spellcastingModifier
   return {
     hitPoints: level * (5 + (has('Tough') ? 2 : 0)),
@@ -452,8 +456,7 @@ export function familiarAbilityEffects(abilities: string[], level: number,
       ...(has('Tremorsense') ? ['Tremorsense (imprecise, 30 feet)'] : []),
       ...(has('Wavesense') ? ['Wavesense (imprecise, 30 feet)'] : []),
     ],
-    resistances: [...resistanceTypes.map(type => ({ damage: type, value: resistanceRank })),
-      ...(has('Radiant') ? ['evil', 'negative'].map(damage => ({ damage, value: Math.floor(level / 2) })) : [])],
+    resistances: [...resistances].map(([damage, value]) => ({ damage, value })),
     skilled: (options?.skilled ?? []).filter(skill => [...FAMILIAR_SKILLS, 'Perception'].includes(skill))
       .map(skill => ({ skill, modifier: skillModifier })),
   }

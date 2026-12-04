@@ -70,6 +70,7 @@ export const CATEGORY_TO_KIND: Record<string, EntryKind> = {
   trait: 'trait',
   deity: 'deity',
   'class-feature': 'classFeature',
+  implement: 'implement',
   language: 'language',
   'armor-group': 'armorGroup',
   'weapon-group': 'weaponGroup',
@@ -418,7 +419,7 @@ export async function fetchAonHits(system: GameSystem, fetchFn: typeof fetch, on
           if (comp.maneuver) s.companion_maneuver = comp.maneuver
           if (comp.maneuverActionUrl) s.companion_maneuver_action_url = comp.maneuverActionUrl
         }
-        if (!['feat', 'heritage', 'background', 'spell', 'trait', 'class-feature', 'armor-group', 'weapon-group', 'animal-companion-specialization', 'animal-companion-advanced', 'familiar-ability', 'familiar-specific'].includes(category) && !SUBCLASS_CLASSES[category]
+        if (!['feat', 'heritage', 'background', 'spell', 'trait', 'class-feature', 'implement', 'armor-group', 'weapon-group', 'animal-companion-specialization', 'animal-companion-advanced', 'familiar-ability', 'familiar-specific'].includes(category) && !SUBCLASS_CLASSES[category]
           && !usesFullItemRules(s)) delete s.markdown
       }
       hits.push(hit)
@@ -510,6 +511,23 @@ export async function fetchAonHits(system: GameSystem, fetchFn: typeof fetch, on
       const description = plain((body || markdown).replace(/^\*\*Requirements\*\*[^\n]*\n?/i, ''))
       if (description) source.companion_maneuver_description = description
     }
+  }
+  const implementDocuments = [...new Set(hits.flatMap(hit => hit._source?.category === 'implement'
+    && typeof hit._source.markdown === 'string'
+    ? [...hit._source.markdown.matchAll(/<document\b[^>]*\bid="(action-\d+)"[^>]*\/>/g)].map(match => match[1]) : []))]
+  if (implementDocuments.length) {
+    const response = await fetchFn(AON_ENDPOINTS[system], {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ size: implementDocuments.length, query: { ids: { values: implementDocuments } }, _source: ['markdown'] }),
+    })
+    if (!response.ok) throw new Error(`AoN implement actions: HTTP ${response.status}`)
+    const json = await response.json() as { hits?: { hits?: Hit[] } }
+    const actions = new Map((json.hits?.hits ?? []).map(hit => [hit._id, hit._source?.markdown]))
+    for (const id of implementDocuments) if (typeof actions.get(id) !== 'string')
+      throw new Error(`AoN implement action missing: ${id}`)
+    for (const hit of hits) if (hit._source?.category === 'implement' && typeof hit._source.markdown === 'string')
+      hit._source.markdown = hit._source.markdown.replace(/<document\b[^>]*\bid="(action-\d+)"[^>]*\/>/g,
+        (document, id: string) => typeof actions.get(id) === 'string' ? String(actions.get(id)) : document)
   }
   return hits
 }

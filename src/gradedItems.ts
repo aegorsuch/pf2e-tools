@@ -2,6 +2,7 @@ import type { Character, ContentEntry } from './types'
 
 const GRADED_NAME = /^(.+) \((Lesser|Moderate|Greater|Major|True|Minor|Supreme|Commercial|Tactical|Advanced|Superior|Elite|Ultimate)\)$/
 const PREFIX_GRADED_ITEM = /^(Lesser|Moderate|Greater|Major|True|Minor|Supreme) (.+)$/
+const TALISMAN_GRADE = /^(.+) \((?:Low-Grade|Standard-Grade|High-Grade|Standard|Amateur|Professional|Renowned)\)$/
 const GRADED_CATEGORIES = new Set(['worn items', 'held items', 'augmentations', 'upgrades', 'magic items', 'adventuring gear',
   'staves', 'spellhearts', 'tattoos'])
 const ALWAYS_GRADED_TRAITS = ['staff', 'spellheart', 'tattoo']
@@ -14,10 +15,12 @@ const isMutagen = (entry: ContentEntry) => entry.systems.includes('pf2e')
 // Daily crafted consumables follow character level.
 const isGadgetItem = (entry: Pick<ContentEntry, 'traits'>) => entry.traits.some(trait => trait.toLowerCase() === 'gadget')
 const isPotionItem = (entry: Pick<ContentEntry, 'traits'>) => entry.traits.some(trait => trait.toLowerCase() === 'potion')
+const isTalismanItem = (entry: Pick<ContentEntry, 'traits'>) => entry.traits.some(trait => trait.toLowerCase() === 'talisman')
 const isBatchItem = (entry: ContentEntry) => isBomb(entry) || isMutagen(entry) || isGadgetItem(entry)
-const levelGraded = (entry: ContentEntry) => isBatchItem(entry) || isPotionItem(entry)
+const levelGraded = (entry: ContentEntry) => isBatchItem(entry) || isPotionItem(entry) || isTalismanItem(entry)
 const hasGrade = (entry: ContentEntry) => GRADED_NAME.test(entry.name)
-  || (isBomb(entry) || isGadgetItem(entry) || isPotionItem(entry)) && PREFIX_GRADED_ITEM.test(entry.name)
+  || isTalismanItem(entry) && TALISMAN_GRADE.test(entry.name)
+  || (isBomb(entry) || isGadgetItem(entry) || isPotionItem(entry) || isTalismanItem(entry)) && PREFIX_GRADED_ITEM.test(entry.name)
 
 // Non-consumable items sold in grades (Everair Mask (Lesser), Speed Suspension (Tactical)...) form one family that follows character level.
 function families(entries: ContentEntry[]) {
@@ -49,7 +52,9 @@ function families(entries: ContentEntry[]) {
 }
 
 export const gradedItemBase = (entry: Pick<ContentEntry, 'name' | 'traits'>) => GRADED_NAME.exec(entry.name)?.[1]
-  ?? (isBomb(entry) || isGadgetItem(entry) || isPotionItem(entry) ? PREFIX_GRADED_ITEM.exec(entry.name)?.[2] : undefined) ?? entry.name
+  ?? (isTalismanItem(entry) ? TALISMAN_GRADE.exec(entry.name)?.[1] : undefined)
+  ?? (isBomb(entry) || isGadgetItem(entry) || isPotionItem(entry) || isTalismanItem(entry)
+    ? PREFIX_GRADED_ITEM.exec(entry.name)?.[2] : undefined) ?? entry.name
 
 export function addBombEquipment(c: Character, entries: ContentEntry[], bomb: ContentEntry) {
   const have = c.equipment.find(item => entries.some(entry => entry.kind === 'item' && entry.name === item.name

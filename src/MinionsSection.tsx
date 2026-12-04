@@ -1329,7 +1329,8 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
           const castingAbility = alchemical
             ? 'int' : classSpellcasting(c, entries)?.ability ?? c.spellcasting?.ability
           const spellcastingModifier = castingAbility ? Math.floor((c.abilities[castingAbility] - 10) / 2) : 0
-          const movementAbilities = [...activeAbilities, ...grantedNames]
+          const movementAbilities = [...activeAbilities, ...grantedNames,
+            ...(activeSpecific?.name === 'Nosoi' ? ['Nosoi Resistance'] : [])]
           const grantedSkills = grants.filter(grant => /^skilled\s*\(/i.test(grant) && !/choice/i.test(grant))
             .flatMap(grant => skillNames.filter(skill => new RegExp(`\\b${skill}\\b`, 'i').test(grant)))
           const grantedSkillChoices = grants.filter(grant => /^skilled\s*\(/i.test(grant) && /choice/i.test(grant))

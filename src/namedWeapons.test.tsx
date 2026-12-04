@@ -58,6 +58,42 @@ const c: Character = {
 }
 const owned = (name: string): OwnedWeapon => ({ id: 'bow', name, potency: 0, striking: 0, runes: [] })
 
+it('implements both named spiked gauntlets and scales Cinderclaw enhancements without losing its critical reaction', () => {
+  const before = getSettings().cinderclawEnhancements
+  onTestFinished(() => updateSettings({ cinderclawEnhancements: before }))
+  updateSettings({ cinderclawEnhancements: true })
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['Cinderclaw Gauntlet', "Ugly Cute's Gift", 'Spiked Gauntlet']
+    .includes(String(hit._source?.name))), 'pf2e')
+  const gauntlet = weaponEntry(entries, 'Cinderclaw Gauntlet')!
+  expect(gauntlet.data).toMatchObject({ named_weapon_base: 'Spiked Gauntlet', named_weapon_potency: 1, named_weapon_striking: 1 })
+  expect(gauntlet.traits).toContain('Versatile S')
+  expect(gearPickerEntries(entries, 'weapon').map(entry => entry.name)).toEqual(expect.arrayContaining(['Cinderclaw Gauntlet', "Ugly Cute's Gift"]))
+  for (const [level, runes] of [
+    [5, []], [7, ['Wounding']], [8, ['Wounding', 'Flaming']], [9, ['Wounding', 'Flaming', 'Ashen']],
+    [15, ['Wounding', 'Flaming (Greater)', 'Ashen']], [16, ['Wounding', 'Flaming (Greater)', 'Ashen (Greater)']],
+    [18, ['Wounding', 'Flaming (Greater)', 'Ashen (Greater)']],
+  ] as const) {
+    const enhanced = withNamedWeaponState(gauntlet, owned(gauntlet.name), level)!
+    expect(enhanced.data.named_weapon_runes).toBe(runes.join(';'))
+    expect(enhanced.data.named_weapon_material || undefined).toBe(level >= 18 ? 'Orichalcum' : undefined)
+  }
+  updateSettings({ cinderclawEnhancements: false })
+  expect(withNamedWeaponState(gauntlet, owned(gauntlet.name), 20)?.data).toMatchObject({
+    named_weapon_potency: 1, named_weapon_striking: 1, named_weapon_runes: '',
+  })
+  const ugly = weaponEntry(entries, "Ugly Cute's Gift")!
+  expect(ugly.data).toMatchObject({ named_weapon_base: 'Spiked Gauntlet', bulk: 1, named_weapon_potency: 1, named_weapon_striking: 0 })
+  expect(namedWeaponAbilities(ugly)).toContainEqual(expect.objectContaining({ name: "Ugly Cute's Favor", actions: 'Two Actions' }))
+  const weapon = owned(ugly.name)
+  expect(weaponAttack(c, entries, weapon).additionalDamage).not.toContainEqual(expect.objectContaining({ source: "Ugly Cute's Favor" }))
+  const active = { ...weapon, uglyCuteFavorActive: true }
+  expect(effectiveWeapon(c, entries, active).runes).not.toContain('Ghost Touch')
+  expect(weaponAttack(c, entries, active).additionalDamage).toContainEqual(expect.objectContaining({
+    source: "Ugly Cute's Favor", value: '2 spirit', note: expect.stringContaining('Ghost Touch'),
+  }))
+})
+
 it.each(['Bloodletting Kukri', "Shadow's Heart"])('scales %s runes and material while preserving named abilities', name => {
   const settings = { ...getSettings() }
   onTestFinished(() => updateSettings(settings))
@@ -1553,7 +1589,11 @@ it('scales Scalding Gauntlets potency, striking and Flaming with level and hides
     description: 'Base Weapon Spiked Gauntlet\n\nThe gauntlets are a +2 greater striking flaming spiked gauntlet.' }
   const plain: ContentEntry = { ...gauntlet, id: 'gauntlet', name: 'Gauntlet', data: { ...gauntlet.data, damage: '1d4 bludgeoning' } }
   const bladed: ContentEntry = { ...gauntlet, id: 'bladed', name: 'Bladed Gauntlet', data: { ...gauntlet.data, damage: '1d4 slashing' } }
-  const entries = makeNamedWeaponEntries([gauntlet, plain, bladed, { ...gauntlet, id: 'clawed', name: 'Clawed Gauntlet' }, item, greater], [{ name: 'Flaming' }])
+  const catalog = [gauntlet, plain, bladed, { ...gauntlet, id: 'clawed', name: 'Clawed Gauntlet' }, item, greater]
+  const entries = makeNamedWeaponEntries(catalog, [{ name: 'Flaming' }])
+  expect(gearPickerEntries(catalog, 'weapon').filter(entry => entry.data.named_weapon_source === 'Scalding Gauntlet')
+    .map(entry => entry.data.named_weapon_base)).toEqual(['Spiked Gauntlet'])
+  expect(weaponEntry(catalog, 'Scalding Gauntlet (Clawed Gauntlet)')?.data.named_weapon_base).toBe('Clawed Gauntlet')
   expect(entries.map(entry => entry.name).filter(name => name.startsWith('Scalding')).sort()).toEqual(['Scalding Gauntlet (Bladed Gauntlet)', 'Scalding Gauntlet (Clawed Gauntlet)',
     'Scalding Gauntlet (Gauntlet)', 'Scalding Gauntlet (Spiked Gauntlet)', 'Scalding Gauntlets'])
   expect(entries.map(entry => entry.name).filter(name => name.startsWith('Freezing')).sort()).toEqual(['Freezing Gauntlet (Bladed Gauntlet)',

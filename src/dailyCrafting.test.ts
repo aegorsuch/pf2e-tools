@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { mapAonHit } from './aon'
-import { archetypeAlchemyLimit, craftedItemCount, dailyCraftingOptions, dailyCraftingSources } from './dailyCrafting'
+import { archetypeAlchemyLimit, craftedItemCount, dailyCraftingOptions, dailyCraftingSources, withUpgradedCraftedTalismans } from './dailyCrafting'
+import { gradedItemBase, isLowestGrade, withUpgradedGradedGear } from './gradedItems'
 import { formulaGrants, knownFormulas } from './formulas'
 import { energyMutagenVariants } from './energyMutagen'
 import type { Character, ContentEntry } from './types'
@@ -110,6 +111,29 @@ it('recognizes real catalog talismans, catalysts, and graded formula families', 
   expect(catalysts.length).toBeGreaterThan(5)
   expect(catalysts.every(entry => entry.level <= 10)).toBe(true)
   expect(dailyCraftingOptions(c, catalog, source(c, 'practical-magic'))).toBe(catalysts)
+})
+
+it('combines talisman grades under family titles and scales only to the source item-level limit', () => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pfSnapshot)
+  const entries = hits.filter(hit => /^(?:Exquisite )?Alloy Orb(?: \(|$)|^Conrasu Coin \(/.test(String(hit._source?.name)))
+    .map(hit => mapAonHit(hit, 'pf2e')).filter((entry): entry is ContentEntry => !!entry)
+  const orbs = entries.filter(entry => gradedItemBase(entry) === 'Alloy Orb')
+  expect(orbs.filter(entry => isLowestGrade(entries, entry))).toHaveLength(1)
+  expect(entries.filter(entry => entry.name.startsWith('Conrasu Coin')).map(gradedItemBase))
+    .toEqual(expect.arrayContaining(['Conrasu Coin (Arbiter)', 'Conrasu Coin (Bythos)']))
+  const first = orbs.find(entry => entry.name === 'Alloy Orb (Low-Grade)')!
+  for (const [level, name] of [[6, 'Alloy Orb (Low-Grade)'], [16, 'Alloy Orb (Standard-Grade)'], [20, 'Alloy Orb (Standard-Grade)']] as const) {
+    const c: Character = { ...character, level, feats: [feat('Talisman Esoterica')], dailyItemPreparations: {
+      'talisman-esoterica': [{ entryId: first.id, name: first.name, quantity: 2, remaining: 1 }],
+    } }
+    const options = dailyCraftingOptions(c, entries, source(c, 'talisman-esoterica'))
+      .filter(entry => gradedItemBase(entry) === 'Alloy Orb')
+    expect(options.map(entry => entry.name)).toEqual([name])
+    expect(withUpgradedCraftedTalismans(c, entries).dailyItemPreparations?.['talisman-esoterica']?.[0])
+      .toMatchObject({ name, quantity: 2, remaining: 1 })
+  }
+  const owned = { ...character, level: 16, equipment: [{ name: first.name, qty: 2 }] }
+  expect(withUpgradedGradedGear(owned, entries).equipment).toEqual([{ name: 'Alloy Orb (High-Grade)', qty: 2 }])
 })
 
 it('grants independent scroll cache and esoterica ranks through level 20', () => {

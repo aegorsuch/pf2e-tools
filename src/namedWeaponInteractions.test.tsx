@@ -8,6 +8,100 @@ import { mapAonHits } from './aon'
 import { ArmorList, WeaponList } from './GearSection'
 import type { Character, ContentEntry } from './types'
 
+it('rolls Cinderclaw critical fire and tracks Ugly Cute Favor activation, damage, and daily use', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0.5)
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
+  const entries = mapAonHits(hits.filter(hit => ['Cinderclaw Gauntlet', "Ugly Cute's Gift", 'Spiked Gauntlet']
+    .includes(String(hit._source?.name))), 'pf2e')
+  const initial: Character = { id: 'gauntlets', name: 'Test', systems: ['pf2e'], level: 18,
+    abilities: { str: 14, dex: 16, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    weapons: ['Cinderclaw Gauntlet', "Ugly Cute's Gift"].map(name => ({ id: name, name, potency: 0, striking: 0, runes: [] })) }
+  let latest = initial
+  function Harness() {
+    const [c, setCharacter] = useState(initial)
+    latest = c
+    return <WeaponList c={c} entries={entries} save={patch => setCharacter(current => ({ ...current, ...patch }))} />
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<Harness />))
+    const fire = container.querySelector<HTMLButtonElement>('[aria-label="Roll Cinderclaw critical hit: Fire"]')!
+    expect(fire.textContent).toContain('1d6 Fire')
+    await act(async () => fire.click())
+    expect(fire.textContent).toContain('4 Fire')
+    const active = container.querySelector<HTMLInputElement>('[aria-label="Ugly Cute\'s Favor active"]')!
+    expect(active.disabled).toBe(false)
+    await act(async () => active.click())
+    expect(latest.weapons?.[1]).toMatchObject({ uglyCuteFavorActive: true, uglyCuteFavorSpent: [0] })
+    expect(container.querySelector('[aria-label="0 of 1 Ugly Cute\'s Favor uses remaining"]')).not.toBeNull()
+    expect(container.textContent).toContain('2 Spirit')
+    await act(async () => active.click())
+    expect(active.disabled).toBe(true)
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Restore Ugly Cute\'s Favor use 1"]')!.click())
+    expect(active.disabled).toBe(false)
+    expect(latest.weapons?.[1].uglyCuteFavorSpent).toEqual([])
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('names Shadow Duplicate, persists its daily usage pip, and rolls its own attack and damage', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0.5)
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
+  const entries = mapAonHits(hits.filter(hit => ['equipment-1786', 'weapon-413']
+    .includes(String(hit._id))), 'pf2e')
+  const initial: Character = { id: 'shadow', name: 'Test', systems: ['pf2e'], level: 18,
+    abilities: { str: 14, dex: 16, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    weapons: [{ id: 'kukri', name: "Shadow's Heart", potency: 0, striking: 0, runes: [] }] }
+  let latest = initial
+  function Harness() {
+    const [c, setCharacter] = useState(initial)
+    latest = c
+    return <><button type="button" onClick={() => setCharacter(current => JSON.parse(JSON.stringify(current)))}>Reload</button>
+      <WeaponList c={c} entries={entries} save={patch => setCharacter(current => ({ ...current, ...patch }))} /></>
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<Harness />))
+    expect(container.textContent).toContain('Shadow Duplicate')
+    expect(container.textContent).not.toContain('Activation 1')
+    expect(container.querySelector('[aria-label="1 of 1 Shadow Duplicate uses remaining"]')).not.toBeNull()
+    const spend = container.querySelector<HTMLButtonElement>('[aria-label="Spend Shadow Duplicate use 1"]')!
+    const details = spend.closest('details')!
+    await act(async () => spend.click())
+    expect(details.open).toBe(false)
+    expect(latest.weapons?.[0].shadowDuplicateSpent).toEqual([0])
+    await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Reload')!.click())
+    expect(container.querySelector('[aria-label="0 of 1 Shadow Duplicate uses remaining"]')).not.toBeNull()
+    const attack = container.querySelector<HTMLButtonElement>('[aria-label="Roll Shadow Duplicate attack"]')!
+    expect(attack.textContent).toBe('Melee Attack +28')
+    await act(async () => attack.click())
+    expect(attack.textContent).toBe('Melee Attack 39')
+    const damage = container.querySelector<HTMLButtonElement>('[aria-label="Roll Shadow Duplicate: Damage"]')!
+    expect(damage.textContent).toBe('3d6+16 Slashing')
+    await act(async () => damage.click())
+    expect(damage.textContent).toBe(' 28 Slashing')
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Restore Shadow Duplicate use 1"]')!.click())
+    expect(latest.weapons?.[0].shadowDuplicateSpent).toEqual([])
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
+})
+
 it('upgrades Sanguine Klar with level and adjusts shield damage', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)

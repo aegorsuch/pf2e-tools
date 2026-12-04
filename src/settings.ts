@@ -114,6 +114,7 @@ export interface Settings {
   mammothBowRunes: boolean
   trickyPickEnhancements: boolean
   kukriEnhancements: boolean
+  cinderclawEnhancements: boolean
   spiderLegLivingWeapon: boolean
   animalFeatureFinesseJaws: boolean
   necksplitterScaling: boolean
@@ -176,6 +177,7 @@ const DEFAULTS: Settings = {
   innateHighestMental: true, avengerEldritchHighestMental: true, innateAutoHeighten: true,
   consolidateInnateTraditions: true,   uniqueInnateSpellChoices: true, featPickerEligibleOnly: false, automaticSfWeaponUpgrades: true, autorecognitionLens: true, plasmaTurret: true, rocketFistHandWeapons: true, plasmaCasterOneHanded: true,
   presenceIntensifierDaily: true,
+  cinderclawEnhancements: true,
   testSubjectDatajackScaling: true,
   studentOfApotheosisStrengthWisdom: true, iconFreeBoosts: true, cultistFreeBoosts: true, singleTrainingFeats: true, inventorFirearmAccess: true,
   inventorArmorGauntlets: true, inventorArmorScaling: true, gauntletHandwrapRunes: true, sparkFistGauntlets: true, earthbreakerScaling: true, faultlineHammerEnhancements: true, scimitarScaling: true, sarenraeScimitar: true, combinationWeaponScaling: true, compositeLongbowScaling: true, mammothBowRunes: true, trickyPickEnhancements: true, kukriEnhancements: true, giantRageAllWeapons: true, spiderLegLivingWeapon: true, animalFeatureFinesseJaws: true, necksplitterScaling: true, shieldSpikesWounding: true, sanguineKlarReinforcing: true, sanguineKlarAutoGrade: true, sanguineKlarKeen: true, stoneraiserOrichalcum: true, butcheringAxeScaling: true, orcKnuckleDagger: true, stabbingShotStance: true, bucklerMeleeFinesse: true, freeHandFinesse: true, staffAcrobatSpear: true,

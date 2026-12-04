@@ -86,6 +86,37 @@ it('offers the copied Opening Stance as a Ranger homebrew feat at level 14', () 
   expect(eligibleFeats(entries, { ...ranger, className: 'Fighter' }, slot)).not.toContain(copy)
 })
 
+it('hides stale Enhanced Familiar copies for Thaumaturges while preserving saved selections', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const official = mapAonHits(hits.filter(hit => hit._source?.name === 'Enhanced Familiar'), 'pf2e')
+  const copy = homebrewCharacterOptions([]).find(entry => entry.name === 'Enhanced Familiar' && entry.systems.includes('pf2e'))!
+  const c: Character = { ...base, className: 'Thaumaturge', level: 2,
+    feats: [{ name: 'Familiar', type: 'Class Feat', level: 1 }] }
+  const slot = { category: 'class' as const, level: 2, key: 'class:2:0' }
+  const options = (character: Character, entries = [...official, copy]) =>
+    eligibleFeats(entries, character, slot).filter(entry => entry.name === 'Enhanced Familiar')
+  expect(options(c).map(entry => entry.id)).toEqual([official[0].id])
+  const saved = { ...c, feats: [...c.feats, { name: copy.name, sourceId: copy.id, type: 'Class Feat', level: 2, slot: slot.key }] }
+  expect(options(saved).map(entry => entry.id)).toEqual([copy.id])
+  expect(options(c, [copy]).map(entry => entry.id)).toEqual([copy.id])
+})
+
+it.each(['Improved Familiar', 'Incredible Familiar'])('shows only one %s when old generated copies remain', name => {
+  const first = homebrewCharacterOptions([]).find(entry => entry.name === name && entry.systems.includes('pf2e'))!
+  const prefix = name.toLowerCase().replaceAll(' ', '-')
+  const second = { ...first, id: `homebrew:${prefix}-thaumaturge-wizard`, traits: ['Thaumaturge', 'Wizard'] }
+  const third = { ...first, id: `homebrew:${prefix}-thaumaturge`, traits: ['Thaumaturge'] }
+  const c: Character = { ...base, className: 'Thaumaturge', level: 8,
+    feats: [{ name: 'Familiar', type: 'Class Feat', level: 1 }, { name: 'Enhanced Familiar', type: 'Class Feat', level: 2 }] }
+  const slot = { category: 'class' as const, level: 8, key: 'class:8:0' }
+  const options = (character: Character) => eligibleFeats([first, second, third], character, slot)
+    .filter(entry => entry.name === name)
+  expect(options(c).map(entry => entry.id)).toEqual([first.id])
+  expect(options({ ...c, feats: [...c.feats,
+    { name: second.name, sourceId: second.id, type: 'Class Feat', level: 8, slot: slot.key }] }).map(entry => entry.id))
+    .toEqual([second.id])
+})
+
 it('provides missing familiar feats without duplicating class equivalents', () => {
   const classFeat = (name: string, system: 'pf2e' | 'sf2e', className: string, level: number): ContentEntry => ({
     id: `${system}:${className}:${name}`, systems: [system], kind: 'feat', source: 'official', name, level,

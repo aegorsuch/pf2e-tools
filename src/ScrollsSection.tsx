@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { abilityMod, activeFeatsNamed, classSpellcasting, classSpellSlots, junkomancerSpellSlots, spellDifficultyClass, technomancerFirmwareLanguages, wizardArchetypeSpellSlots, wizardSchoolBookSpells, type SectionProps } from './builder'
+import { abilityMod, activeFeatsNamed, classDifficultyClass, classSpellcasting, classSpellSlots, junkomancerSpellSlots, spellDifficultyClass, technomancerFirmwareLanguages, wizardArchetypeSpellSlots, wizardSchoolBookSpells, type SectionProps } from './builder'
+import { scrollThaumaturgy } from './thaumaturge'
 import { confirmRemoval } from './confirmRemoval'
 import { EntryDescription } from './EntryDescription'
 import { SearchableSelect } from './SearchableSelect'
@@ -239,8 +240,9 @@ export function OwnedScrollSpell({ c, entries, save, index, entry, gem = false }
   const selected = entries.find(spell => spell.kind === 'spell' && spell.id === spellId)
   const casting = classSpellcasting(c, entries)
   const traditions = [...(casting?.traditions ?? []), ...(wizardArchetypeSpellSlots(c) ? ['Arcane'] : [])]
-  const canCast = !!selected && String(selected.data.tradition ?? '').split(/,\s*/)
-    .some(tradition => traditions.some(known => known.toLowerCase() === tradition.toLowerCase()))
+  const thaumaturgy = !gem && scrollThaumaturgy(c)
+  const canCast = !!selected && (thaumaturgy || String(selected.data.tradition ?? '').split(/,\s*/)
+    .some(tradition => traditions.some(known => known.toLowerCase() === tradition.toLowerCase())))
   const change = (patch: Partial<typeof item>) => save({ equipment: c.equipment.map((row, i) => i === index ? { ...row, ...patch } : row) })
   const picker = <SearchableSelect aria-label={`Spell on ${item.name}`} value={spellId ?? ''} alwaysSearchable primaryDetails onPrepare={() => setReady(true)}
       optionSpell={id => options.find(option => option.id === id)} optionLevel={id => options.find(option => option.id === id)?.level}
@@ -268,18 +270,18 @@ export function OwnedScrollSpell({ c, entries, save, index, entry, gem = false }
       else save({ equipment: c.equipment.filter((_, i) => i !== index) })
     })
   }
-  if (gem) {
-    const dc = spellDifficultyClass(c, entries)
+  if (gem || thaumaturgy) {
+    const dc = thaumaturgy ? classDifficultyClass(c, entries) : spellDifficultyClass(c, entries)
     return <section className="spell-slot-group">
       <h5>Spell Rank {rank}</h5>
       <SpellColumns />
       <ul><SpellItem c={c} entries={entries} name={selected?.name ?? spellId ?? ''} entry={selected} rank={rank}
         saveDC={dc} attackBonus={dc === undefined ? undefined : dc - 10}
-        spellcastingModifier={abilityMod(c.abilities[c.spellcasting?.ability ?? casting?.ability ?? 'int'])}
+        spellcastingModifier={abilityMod(c.abilities[thaumaturgy ? 'cha' : c.spellcasting?.ability ?? casting?.ability ?? 'int'])}
         nameControl={<>
-          <button type="button" aria-label={`Cast spell gem ${selected?.name ?? item.name}`} disabled={!canCast} onClick={cast}>Cast</button>
+          <button type="button" aria-label={`Cast ${gem ? 'spell gem' : 'scroll'} ${selected?.name ?? item.name}`} disabled={!canCast} onClick={cast}>Cast</button>
           {spellId ? <SelectedSlotSpell name={selected?.name ?? spellId} entry={selected}
-            heightened={selected ? Math.max(0, rank - selected.level) : 0} onClear={() => change({ spellGemSpell: undefined })} /> : picker}
+            heightened={selected ? Math.max(0, rank - selected.level) : 0} onClear={() => change(gem ? { spellGemSpell: undefined } : { scrollSpell: undefined })} /> : picker}
         </>} /></ul>
     </section>
   }

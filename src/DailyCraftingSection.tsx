@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react'
-import { abilityMod, activeFeatsNamed, classSpellcasting, type SectionProps } from './builder'
+import { abilityMod, activeFeatsNamed, classDifficultyClass, classSpellcasting, type SectionProps } from './builder'
+import { scrollThaumaturgy } from './thaumaturge'
+import { SpellColumns, SpellItem } from './SpellsSection'
 import { confirmRemoval } from './confirmRemoval'
 import { consumeCraftedItem, craftedItemGroup, dailyCraftingOptions, dailyCraftingSources, dailyPreparationCount, remainingCraftedItems, type DailyCraftingSource } from './dailyCrafting'
 import { EntryDescription } from './EntryDescription'
 import { SearchableSelect } from './SearchableSelect'
 import { DamageRoll, SpellActions } from './SpellDamage'
 import { energyPotionTypes, potionChange, potionEffect, potionRoll, untypedEnergyPotion } from './potions'
+import { gradedItemBase } from './gradedItems'
 import type { Character } from './types'
 
 type Preparation = NonNullable<Character['dailyItemPreparations']>[string][number]
@@ -41,8 +44,9 @@ function CraftingPicker({ c, entries, save, source, index, current }: SectionPro
       }}>
       <option value="">{rank ? `Rank ${rank} scroll` : 'Choose item'}</option>
       {current && !options.some(entry => entry.id === current.entryId)
-        && <option value={current.entryId} disabled={!available}>{current.name}{available ? '' : ' (unavailable)'}</option>}
-      {options.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+        && <option value={current.entryId} disabled={!available}>{source.kind === 'talisman'
+          ? gradedItemBase({ name: current.name, traits: ['Talisman'] }) : current.name}{available ? '' : ' (unavailable)'}</option>}
+      {options.map(entry => <option key={entry.id} value={entry.id}>{source.kind === 'talisman' ? gradedItemBase(entry) : entry.name}</option>)}
     </SearchableSelect>
     {current && <span>{current.remaining}/{current.quantity}</span>}
   </div>
@@ -98,7 +102,8 @@ function ItemPreparations({ c, entries, save, source }: SectionProps & { source:
   const byId = useMemo(() => new Map(entries.map(entry => [entry.id, entry])), [entries])
   return <>
     {[...groups.values()].map(item => <div className="row" key={item.entryId}>
-      <EntryDescription name={item.name} entry={byId.get(item.entryId)} />
+      <EntryDescription name={source.kind === 'talisman' ? gradedItemBase({ name: item.name, traits: ['Talisman'] }) : item.name}
+        entry={byId.get(item.entryId)} />
       <PreparedItemCounter c={c} entries={entries} save={save} source={source} item={item} />
     </div>)}
     {firstEmpty !== undefined && <CraftingPicker c={c} entries={entries} save={save}
@@ -187,7 +192,22 @@ export function DailyCraftedInventory({ c, entries, save, scrolls = false, categ
       const { source, index, item } = stack[0]
       const craftingSource = sources.find(candidate => candidate.id === source)
       const entry = byId.get(item.entryId)
-      const name = item.rank ? `${item.name} (rank ${item.rank})` : item.name
+      const name = item.rank ? `${item.name} (rank ${item.rank})` : group === 'Talismans'
+        ? gradedItemBase({ name: item.name, traits: ['Talisman'] }) : item.name
+      if (scrolls && scrollThaumaturgy(c) && entry && item.rank) {
+        const dc = classDifficultyClass(c, entries)
+        return <section className="spell-slot-group" key={key}>
+          <h5>Spell Rank {item.rank}</h5><SpellColumns />
+          <ul><SpellItem c={c} entries={entries} name={item.name} entry={entry} rank={item.rank}
+            saveDC={dc} attackBonus={dc === undefined ? undefined : dc - 10} spellcastingModifier={abilityMod(c.abilities.cha)}
+            nameControl={<>
+              <button type="button" aria-label={`Cast crafted ${name}`}
+                onClick={() => confirmRemoval(`crafted scroll "${name}"`, () =>
+                  save({ dailyItemPreparations: consumeCraftedItem(c, source, index) }))}>Cast</button>
+              <EntryDescription name={item.name} entry={entry} deferDetails />
+            </>} /></ul>
+        </section>
+      }
       return <div className={!scrolls && group === 'Potions' ? 'row' : 'gear-card'} key={key}>
         <strong><EntryDescription name={name} entry={entry} deferDetails /></strong>
         {!scrolls && craftingSource ? <PreparedItemCounter c={c} entries={entries} save={save} source={craftingSource} item={item} individual={group === 'Potions'} />

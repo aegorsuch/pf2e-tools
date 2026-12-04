@@ -95,7 +95,7 @@ export function dailyCraftingOptions(c: Character, entries: ContentEntry[], sour
   const cacheKey = `${source.id}:${source.maxLevel}:${rank ?? ''}`
   const previous = cache.get(cacheKey)
   if (previous) return previous
-  const baseKey = (name: string) => formulaKey(gradedItemBase({ name, traits: [] }))
+  const baseKey = (name: string) => formulaKey(gradedItemBase({ name, traits: source.kind === 'talisman' ? ['Talisman'] : [] }))
   const known = new Set(preparationFormulas(knownFormulas(c, entries)).map(formula => baseKey(gadgetBaseName(formula.name))))
   const skills = source.kind === 'scroll-cache' ? ranksAt(c, entries) : {}
   const traditionSkills: Record<string, string> = { arcane: 'Arcana', divine: 'Religion', occult: 'Occultism', primal: 'Nature' }
@@ -130,11 +130,34 @@ export function dailyCraftingOptions(c: Character, entries: ContentEntry[], sour
   })
   const graded = new Set(result.filter(entry => entry.name !== gradedItemBase(entry)).map(entry => baseKey(entry.name)))
   const distinct = new Map(result.filter(entry => entry.name !== gradedItemBase(entry) || !graded.has(baseKey(entry.name)))
-    .map(entry => [`${formulaKey(entry.name)}:${entry.level}`, entry]))
+    .sort((a, b) => a.level - b.level)
+    .map(entry => [source.kind === 'talisman' ? baseKey(entry.name) : `${formulaKey(entry.name)}:${entry.level}`, entry]))
   const options = [...distinct.values()]
     .sort((a, b) => a.name.localeCompare(b.name) || a.level - b.level || a.id.localeCompare(b.id))
   cache.set(cacheKey, options)
   return options
+}
+
+export function withUpgradedCraftedTalismans(c: Character, entries: ContentEntry[]) {
+  const sources = dailyCraftingSources(c, entries).filter(source => source.kind === 'talisman')
+  if (!sources.length || !c.dailyItemPreparations) return c
+  let changed = false
+  const preparations = { ...c.dailyItemPreparations }
+  for (const source of sources) {
+    const current = preparations[source.id]
+    if (!current?.some(item => !!item)) continue
+    const options = dailyCraftingOptions(c, entries, source)
+    preparations[source.id] = current.map(item => {
+      if (!item) return item
+      const base = gradedItemBase({ name: item.name, traits: ['Talisman'] })
+      const best = options.find(entry => gradedItemBase(entry) === base)
+      const existing = entries.find(entry => entry.id === item.entryId)
+      if (!best || existing && best.level < existing.level || best.id === item.entryId) return item
+      changed = true
+      return { ...item, entryId: best.id, name: best.name }
+    })
+  }
+  return changed ? { ...c, dailyItemPreparations: preparations } : c
 }
 
 export function remainingCraftedItems(c: Character, scrolls = false) {

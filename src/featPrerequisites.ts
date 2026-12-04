@@ -747,7 +747,7 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
       })
       return checks.find(satisfied) ?? checks[0]
     }
-    if (reference === 'tusks unarmed attack' || reference === 'divine insight' && trail.has('divine certitude')
+    if (reference === 'exploit vulnerability' || reference === 'tusks unarmed attack' || reference === 'divine insight' && trail.has('divine certitude')
       || ['channel smite', 'sacred strike'].includes(reference) && trail.has('divine strike')) return missing(text)
     if (content.some((entry) => entry.kind === 'feat' || entry.kind === 'classFeature')) return missing(text)
     if (name === 'a sense with a listed range') {

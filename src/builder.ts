@@ -1,4 +1,5 @@
 import { attunedApparitions, primaryApparition } from './apparitions'
+import { esotericLoreRank, isThaumaturge, regaliaDamageBonus, thaumaturgeEmpowerment, thaumaturgeImplementHands, thaumaturgeImplements, thaumaturgePrerequisiteFeatures, thaumaturgeSkillSlots, thaumaturgeTomeTrainings } from './thaumaturge'
 import { relatedSpellNames } from './spellVariants'
 import type { Character, ContentEntry, FeatSlot, FeatSlotCategory, GameSystem, HardlightGrade, OwnedArmor, OwnedShield, OwnedWeapon } from './types'
 import { ENERGY_SHIELDING_TYPES, WORN_EQUIPMENT_GROUPS } from './types'
@@ -29,7 +30,7 @@ import { warmaskSource, WARMASK_SOURCES } from './warmask'
 import { armorModifications, armorOverdriveActive, inventorArmorResistances } from './inventorArmor'
 import { ANCESTRAL_HEAVY_HIDE, HEAVY_HIDE_ARMOR, isAncestralEmbrace, isBoneAccoutrements, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isLibraryRobes, isNamedArmor, isScalingClothing, isSpecialBreastplate, isSanguineKlar, isScaleOfIgroonShield, isSlithermawBane, libraryRobesRank, makeNamedArmorEntries, makeNamedShieldEntry, namedArmorEnhancements, namedArmorRuneLimit, scaleAncestralEmbrace, scaleInheritorPlate, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR } from './namedArmor'
 import { hasWeaponRuneCapacity, weaponWithModifications } from './inventorWeapon'
-import { weaponWithMode, weaponWithModularDamage } from './weaponModes'
+import { modularDamageModes, weaponWithMode, weaponWithModularDamage } from './weaponModes'
 import { MAGIC_TRADITIONS, minorMagicSpells as baseMinorMagicSpells } from './minorMagic'
 import { MYSTIC_CONNECTIONS } from './mystic'
 import { STARFINDER_MYSTIC_TRADITIONS, STARFINDER_SUBCLASSES } from './starfinderSubclasses'
@@ -1903,6 +1904,7 @@ export function featPrerequisiteChecker(c: Character, entries: ContentEntry[], l
         get stalwartDefenderGranted() { return activeHomebrewDedications(character).some(rule => rule.name === 'Stalwart Defender Dedication') },
         get cavalierGranted() { return activeHomebrewDedications(character).some(rule => rule.name === 'Cavalier Dedication') },
         get features() { return featureNames ??= [...features.map((feature) => feature.name), ...museFeats,
+          ...thaumaturgePrerequisiteFeatures(character),
           ...fatalMethodGrants(character).features,
           ...automaticFeatGrants(character, entries).map((feat) => feat.name),
           ...tokens(byName(entries, 'background', character.background)?.data.feat),
@@ -2343,18 +2345,19 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
   const specializations = c.feats.filter((feat) => feat.slot !== slot.key && isCompanionSpecialization(feat.name)).length
   const generalOnly = slot.category === 'general' && getSettings().generalFeatsOnly
   const classTrait = c.className?.toLowerCase()
-  const improvedFamiliarCopy = (entry: ContentEntry) => entry.name === 'Improved Familiar'
-    && entry.source === 'homebrew' && entry.updatedAt === 1 && entry.id.startsWith('homebrew:improved-familiar-')
-  const nativeImprovedFamiliar = slot.category === 'class' && classTrait
-    ? featsWithTrait(entries, classTrait).find(({ entry }) => entry.source === 'official'
-      && entry.systems.some(system => c.systems.includes(system))
-      && ['Improved Familiar', 'Improved Familiar (Witch)'].includes(entry.name))?.entry : undefined
-  const savedImprovedFamiliar = nativeImprovedFamiliar && c.feats.find(feat => feat.slot === slot.key
-    && feat.name === 'Improved Familiar')
-  const savedImprovedCopy = savedImprovedFamiliar && classTrait ? featsWithTrait(entries, classTrait)
-    .find(({ entry }) => improvedFamiliarCopy(entry) && (!savedImprovedFamiliar.sourceId
-      || entry.id === savedImprovedFamiliar.sourceId))?.entry : undefined
-  const preferredImprovedFamiliar = savedImprovedCopy?.id ?? nativeImprovedFamiliar?.id
+  const familiarFeatName = (name: string) => name === 'Improved Familiar (Witch)' ? 'Improved Familiar' : name
+  const familiarFeatCopy = (entry: ContentEntry) => entry.source === 'homebrew' && entry.updatedAt === 1
+    && /^homebrew:(?:enhanced|improved|incredible)-familiar-/.test(entry.id)
+  const preferredFamiliarFeats = new Map(['Enhanced Familiar', 'Improved Familiar', 'Incredible Familiar'].map(name => {
+    const candidates = slot.category === 'class' && classTrait ? featsWithTrait(entries, classTrait)
+      .filter(({ entry }) => familiarFeatName(entry.name) === name
+        && entry.systems.some(system => c.systems.includes(system))) : []
+    const native = candidates.find(({ entry }) => entry.source === 'official')?.entry
+    const saved = c.feats.find(feat => feat.slot === slot.key && familiarFeatName(feat.name) === name)
+    const copy = saved && candidates.find(({ entry }) => familiarFeatCopy(entry)
+      && (!saved.sourceId || entry.id === saved.sourceId))?.entry
+    return [name, copy?.id ?? native?.id ?? candidates.find(({ entry }) => familiarFeatCopy(entry))?.entry.id]
+  }))
   const classArchetype = slot.category === 'class' ? selectedClassArchetype(c, entries)?.name : undefined
   const classArchetypeDedication = classArchetype && c.feats.some(feat => feat.name === `${classArchetype} Dedication`
     && feat.slot !== slot.key && featTakenLevel(feat) <= Math.min(c.level, slot.level))
@@ -2415,8 +2418,8 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
       ? featsWithTrait(entries, candidateTraits[0]) : featIndex(entries)
   const candidates = searchable
     .filter(({ entry: e, traits }) => (!options.name || e.name === options.name)
-      && !(preferredImprovedFamiliar && (e.id === nativeImprovedFamiliar?.id || improvedFamiliarCopy(e))
-        && e.id !== preferredImprovedFamiliar)
+      && !(preferredFamiliarFeats.get(familiarFeatName(e.name)) && (e.source === 'official' || familiarFeatCopy(e))
+        && e.id !== preferredFamiliarFeats.get(familiarFeatName(e.name)))
       && (e.name !== 'Clan Pistol' || c.ancestry?.trim().toLowerCase() === 'dwarf')
       && (!options.skillRankPrerequisitesOnly
         || /\b(?:trained|expert|master|legendary)\s+(?:in|with)\s+/i.test(String(e.data.prerequisite ?? '')))
@@ -5684,7 +5687,8 @@ export function autoClassSkills(c: Character, entries: ContentEntry[]) {
     ...(rackets.includes('Avenger') ? ['Intimidation', 'Religion', 'Stealth'] : []),
   ]
   const apparitionSkills = attunedApparitions(c).flatMap(apparition => apparition.skills)
-  return [...new Set([...fixed, ...(picked ? [picked] : []), ...subclassSkillGrants(c, entries), ...explored, ...divine, ...racketSkills, ...apparitionSkills])]
+  return [...new Set([...fixed, ...(picked ? [picked] : []), ...subclassSkillGrants(c, entries), ...explored, ...divine, ...racketSkills, ...apparitionSkills,
+    ...(isThaumaturge(c) ? ['Esoteric Lore'] : [])])]
 }
 
 export function selectedSubclass(c: Character, entries: ContentEntry[] = []) {
@@ -6703,6 +6707,15 @@ export function automaticFeatGrants(c: Character, entries: ContentEntry[]) {
 
 function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
   const grants: { name: string; source: string; level: number; choice?: string; choiceKey?: string; choiceIndex?: number }[] = []
+  if (isThaumaturge(c)) {
+    grants.push({ name: 'Dubious Knowledge', source: 'Esoteric Lore', level: 1 })
+    if (thaumaturgeImplements(c).includes('Shield')) grants.push({
+      name: 'Shield Block', source: 'Shield Implement', level: c.thaumaturge?.implements?.indexOf('Shield') === 2 ? 15
+        : c.thaumaturge?.implements?.indexOf('Shield') === 1 ? 5 : 1,
+    })
+  }
+  for (const feat of activeFeatsNamed(c, "Thaumaturge's Investiture"))
+    grants.push({ name: 'Incredible Investiture', source: feat.name, level: featTakenLevel(feat) })
   for (const feat of activeFeatsNamed(c, 'Pathfinder Agent Dedication').filter(feat => !c.feats.includes(feat))) {
     grants.push({ name: feat.name, source: c.className!, level: 2 })
   }
@@ -7220,7 +7233,8 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
   const signiferSlots = signiferExpertSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) })
   const pathfinderSlots = pathfinderAgentExpertSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) })
   const surgeonSlots = augmentationSurgeonExpertSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries)
-  const backgroundSlots = backgroundLoreIncreaseSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries)
+  const backgroundSlots = [...backgroundLoreIncreaseSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries),
+    ...thaumaturgeSkillSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) })]
   const skilledHumanLevel = isSkilledHuman(c) && c.level >= 5 && beforeLevel > 5 ? 5 : undefined
   const increases = new Set(skillIncreaseLevels(c).filter(level => level < beforeLevel))
   // Feat-granted ranks must precede skill increases spent at later levels.
@@ -7330,6 +7344,8 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
     ...skillTrainingSkills({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries),
   ]) ranks[name] = Math.max(1, ranks[name] ?? 0)
   const effectiveLevel = Math.min(c.level, beforeLevel - 1)
+  if (isThaumaturge({ ...c, level: effectiveLevel }))
+    ranks['Esoteric Lore'] = Math.max(ranks['Esoteric Lore'] ?? 0, esotericLoreRank(effectiveLevel))
   const bloodrager = bloodragerSkill({ ...c, level: effectiveLevel })
   if (bloodrager) ranks[bloodrager] = Math.max(ranks[bloodrager] ?? 0,
     effectiveLevel >= 15 ? 4 : effectiveLevel >= 7 ? 3 : effectiveLevel >= 3 ? 2 : 1)
@@ -7352,7 +7368,7 @@ export function dailyLongevityRanks(c: Character, entries: ContentEntry[]) {
 export function temporarySkillTrainings(c: Character, entries: ContentEntry[]) {
   const feats = [...activeFeatsNamed(c, 'Skill Download'), ...activeFeatsNamed(c, 'Consult the Stars'),
     ...(isFeatEffectActive(c, 'Eclectic Obsession') ? activeFeatsNamed(c, 'Eclectic Obsession') : [])]
-  return feats.map(feat => {
+  return [...feats.map(feat => {
     const skill = feat.choice
     const stat = skill ? statDefs(c).find(candidate => candidate.kind === 'skill' && candidate.name === skill) : undefined
     const valid = !!skill && (!!stat || c.lores.some(lore => lore.name === skill)
@@ -7368,7 +7384,7 @@ export function temporarySkillTrainings(c: Character, entries: ContentEntry[]) {
       feat, rank: feat.name === 'Consult the Stars' || feat.name === 'Eclectic Obsession' ? 1 : c.level >= 17 ? 3 : c.level >= 9 ? 2 : 1,
       ...(skill && valid && allowed ? { skill } : {}),
     }
-  })
+  }), ...thaumaturgeTomeTrainings(c)]
 }
 
 export function skillDownload(c: Character, entries: ContentEntry[]) {
@@ -8364,7 +8380,10 @@ export function armorClassBreakdown(c: Character, entries: ContentEntry[]): Tota
     ...(c.raging && c.systems.includes('pf2e') && c.className !== 'Barbarian' && activeFeatsNamed(c, 'Barbarian Dedication').length
       ? [{ label: 'Barbarian Dedication: Rage', value: -1 }] : []),
     ...(c.raging && isFeatEffectActive(c, 'Desperate Wrath') ? [{ label: 'Desperate Wrath', value: -1 }] : []),
-    ...(c.raging && isFeatEffectActive(c, 'Come and Get Me') ? [{ label: 'Come and Get Me: off-guard (circumstance)', value: -2 }] : []),
+    ...(isThaumaturge(c) && c.thaumaturge?.exploitOffGuard
+      || c.raging && isFeatEffectActive(c, 'Come and Get Me')
+      ? [{ label: isThaumaturge(c) && c.thaumaturge?.exploitOffGuard
+        ? 'Exploit Vulnerability: off-guard (circumstance)' : 'Come and Get Me: off-guard (circumstance)', value: -2 }] : []),
   ]
   const ragePenalty = ragePenalties.reduce((sum, part) => sum + part.value, 0)
   if (isFeatEffectActive(c, 'Verdant Metamorphosis')) {
@@ -9172,13 +9191,13 @@ export function equippedWeaponHands(c: Character, entries: ContentEntry[]): numb
 }
 export function equippedHands(c: Character, entries: ContentEntry[]): number {
   const shield = equippedOtherShield(c)
-  return equippedWeaponHands(c, entries) + Number(!!shield && !['granted-shield:chitinous', 'granted-shield:solarian'].includes(shield.id)
+  return thaumaturgeImplementHands(c) + equippedWeaponHands(c, entries) + Number(!!shield && !['granted-shield:chitinous', 'granted-shield:solarian'].includes(shield.id)
     && !isBucklerShield(shield.name) && !myrmidonPhaseShield(c, shield) && !shieldBraceInstalled(c, entries, shield))
 }
 export function canEquipShield(c: Character, entries: ContentEntry[], shield: OwnedShield): boolean {
   if (['granted-shield:chitinous', 'granted-shield:solarian'].includes(shield.id) || myrmidonPhaseShield(c, shield)) return true
   return (shieldBraceInstalled(c, entries, shield)
-    || equippedWeaponHands(c, entries) + Number(!isBucklerShield(shield.name)) <= totalHandCapacity(c))
+    || thaumaturgeImplementHands(c) + equippedWeaponHands(c, entries) + Number(!isBucklerShield(shield.name)) <= totalHandCapacity(c))
     && !ownedWeapons(c, entries).some(weapon => !weapon.attachedTo && weapon.name !== HAFT_STRIKER_WEAPON.name
       && weaponEquipped(c, entries, weapon) && weaponHands(entries, weapon, c) === undefined)
 }
@@ -10498,6 +10517,8 @@ const FALLBACK_RUNE_USAGE: Record<string, string> = {
   Throwing: 'etched onto a melee weapon',
   Grappling: 'etched onto a melee weapon',
   Shoving: 'etched onto a melee weapon',
+  Bloodthirsty: 'etched onto a piercing or slashing melee weapon',
+  Serrating: 'etched onto a slashing melee weapon',
   Wounding: 'etched onto a piercing or slashing melee weapon',
   Keen: 'etched onto a piercing or slashing melee weapon',
   Returning: 'etched onto a thrown weapon',
@@ -10557,6 +10578,16 @@ function weaponRuneRequirements(entries: ContentEntry[], rune: string) {
 export function weaponRuneApplies(entries: ContentEntry[], weapon: OwnedWeapon, rune: string) {
   const entry = weaponEntry(entries, weapon.name, weapon.id)
   return weaponRuneAppliesToEntry(entries, weapon, rune, entry, entry && weaponRuneDetails(entries, entry))
+}
+
+export function weaponRuneActive(entries: ContentEntry[], weapon: OwnedWeapon, rune: string) {
+  if (!weaponRuneApplies(entries, weapon, rune)) return false
+  const entry = weaponEntry(entries, weapon.name, weapon.id)
+  if (!entry?.weaponModes?.length && !modularDamageModes(entry).length) return true
+  const selected = weaponWithModularDamage(weapon, weaponWithMode(weapon, entry))
+  const damage = `${selected && weaponDamage(selected)} ${selected?.data.damage_type ?? ''}`
+  const { damageTypes } = weaponRuneRequirements(entries, rune)
+  return !damageTypes.length || damageTypes.some(type => type.test(damage))
 }
 
 function weaponRuneAppliesToEntry(entries: ContentEntry[], weapon: OwnedWeapon, rune: string,
@@ -12236,6 +12267,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   const cairnSpecialization = cairn && rank >= 2
     ? classFeatures(entries, c).some(feature => /^greater weapon specialization$/i.test(feature.name)) ? rank * 2
       : classFeatures(entries, c).some(feature => /^weapon specialization$/i.test(feature.name)) ? rank : 0 : 0
+  const thaumaturgeSpecialization = isThaumaturge(c) && c.level >= 7 && rank >= 2 ? rank * (c.level >= 15 ? 2 : 1) : 0
   const dragonFormAttack = !!formAttack && form?.source === 'Dragon Transformation'
   const rageDamage = formAttack && !dragonFormAttack ? 0 : rageDamageBonus(c, entries, w, traits, ranged)
   const dragonDamage = rageDamage && barbarianInstinct(c, entries) === 'dragon' && c.draconicRage && c.barbarianDragon
@@ -12250,10 +12282,12 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     && movementSpeeds({ ...c, mountedCompanionId: undefined }, entries, { includeStatus: true })
       .some(movement => 'status' in movement && typeof movement.status === 'number' && movement.status > 0)
     ? Math.min(4, 1 + w.striking) : 0
-  const emblazonDamage = emblazon?.type === 'normal' && !battleBonus && !scorchBonus ? 1 : 0
+  const regaliaBonus = regaliaDamageBonus(c, entries)
+  const empowerment = !formAttack ? thaumaturgeEmpowerment(c, entries, w, dice) : 0
+  const emblazonDamage = emblazon?.type === 'normal' && !battleBonus && !scorchBonus && !regaliaBonus ? 1 : 0
   const telluricDamage = c.systems.includes('pf2e') && !ranged && isFeatEffectActive(c, 'Telluric Power')
     && activeFeatsNamed(c, 'Telluric Power').length ? dice : 0
-  const damageBonus = (formAttack && form ? (formAttack.data.form_damage_bonus === undefined ? form.damageBonus : num(formAttack.data.form_damage_bonus)) + (dragonFormAttack && !dragonDamage && !elementalDamage && !spiritDamage ? rageDamage : 0) : flat + Math.max(mechanicSpecialization, barbarianSpecialization, cairnSpecialization, starfinderSpecialization) + (dragonDamage || elementalDamage || spiritDamage ? 0 : rageDamage)
+  const damageBonus = (formAttack && form ? (formAttack.data.form_damage_bonus === undefined ? form.damageBonus : num(formAttack.data.form_damage_bonus)) + (dragonFormAttack && !dragonDamage && !elementalDamage && !spiritDamage ? rageDamage : 0) : flat + Math.max(mechanicSpecialization, barbarianSpecialization, cairnSpecialization, starfinderSpecialization, thaumaturgeSpecialization) + (dragonDamage || elementalDamage || spiritDamage ? 0 : rageDamage)
     + (w.id === 'mechanic:turret' && c.subclass === 'Turret' && mechanicMods?.pinpointShot ? abilityMod(c.abilities.int) : 0)
   ) + (scionTransformation && !ranged ? 2 : 0) + warriorLegendDamage - damagePenalty + (propulsiveShield ? dice : 0) + telluricDamage
   + emblazonDamage
@@ -12364,6 +12398,8 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     rageDamage,
     areaAttacks,
     additionalDamage: [...supportDamage,
+      ...(empowerment ? [{ source: "Implement's Empowerment", value: String(empowerment),
+        note: '2 additional damage per weapon damage die while holding an implement and only a single one-handed weapon, implements, or esoterica.' }] : []),
       ...(energyMutagen && !energyMutagen.benefitsEnded
         ? [{ source: energyMutagen.label, value: `${energyMutagen.damage} ${energyMutagen.type.toLowerCase()}`, note: '' }] : []),
       ...(c.systems.includes('pf2e') && traits.includes('tearing')
@@ -12373,8 +12409,9 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
           note: 'On a critical hit, deal 1 persistent bleed damage per weapon damage die.' }] : []),
       ...(c.systems.includes('pf2e') && isFeatEffectActive(c, 'Torch Goblin') && !ranged && dice > 0
         ? [{ source: 'Torch Goblin', value: `${dice} fire`, note: '' }] : []),
-      ...(battleBonus && battleBonus >= scorchBonus ? [{ source: 'Embodiment of Battle (status)', value: `${battleBonus}`, note: '' }] : []),
-      ...(scorchBonus > battleBonus ? [{ source: "South Wind's Scorch Song (status)", value: `${scorchBonus} fire`,
+      ...(regaliaBonus > Math.max(battleBonus, scorchBonus) ? [{ source: 'Regalia (status)', value: String(regaliaBonus), note: '' }] : []),
+      ...(battleBonus && battleBonus >= Math.max(scorchBonus, regaliaBonus) ? [{ source: 'Embodiment of Battle (status)', value: `${battleBonus}`, note: '' }] : []),
+      ...(scorchBonus > battleBonus && scorchBonus >= regaliaBonus ? [{ source: "South Wind's Scorch Song (status)", value: `${scorchBonus} fire`,
         note: 'Applies when the Strike deals fire damage.' }] : []),
       ...(innerUpheaval ? [{ source: 'Inner Upheaval',
         value: `${1 + Math.floor((Math.ceil(c.level / 2) - 1) / 4)}d6 ${innerDamageType}`,
@@ -12480,6 +12517,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
       || c.level >= 7 && (w.id === 'sf2e:solarian:solar-weapon' || w.id === 'sf2e:solarian:twin-weapon' || w.id === solarianFlare.id)
       || c.systems.includes('sf2e') && c.className === 'Operative' && c.level >= 5 && rank >= 2
       || c.systems.includes('sf2e') && c.className === 'Mechanic' && c.level >= 5 && rank >= 2
+      || isThaumaturge(c) && c.level >= 5 && thaumaturgeImplements(c).includes('Weapon') && c.thaumaturge?.weaponId === w.id
       || isSoldier(c) && c.level >= 5 && traits.some(trait => /^(?:area|automatic)(?:\s|$)/i.test(trait))),
     propulsiveShield,
     criticalNote: w.id === venomousVeskJaws.id ? `${dice} persistent poison damage on a critical hit.`
@@ -12818,6 +12856,7 @@ function skillIncreaseTokens(c: Character, entries: ContentEntry[], history = c)
     ...signiferExpertSlots(c).map(slot => ({ key: slot.key, rank: 2, level: slot.level, skills: slot.skills })),
     ...mechanicIngenuitySlots(c).map(slot => ({ key: slot.key, rank: rankCap(slot.level), level: slot.level, skills: ['Computers', 'Crafting'] })),
     ...backgroundLoreIncreaseSlots(c, entries).map(slot => ({ ...slot, rank: rankCap(slot.level) })),
+    ...thaumaturgeSkillSlots(c).map(slot => ({ ...slot, rank: rankCap(slot.level) })),
     ...skillIncreaseLevels(c).map(level => ({ key: String(level), rank: rankCap(level), level })),
   ]
 }
@@ -13160,6 +13199,7 @@ export function gearPickerEntries(entries: ContentEntry[], kind: 'weapon' | 'arm
         .filter((entry): entry is ContentEntry => !!entry) : []),
     ...(kind === 'weapon' ? [...hammerMultipistolEntries(entries),
       ...namedWeaponEntries(entries).filter(entry => !entry.data.named_weapon_resolver_only
+        && (entry.data.named_weapon_source !== 'Scalding Gauntlet' || entry.data.named_weapon_base === 'Spiked Gauntlet')
         && (getSettings().briarGreatsword || entry.data.named_weapon_source !== 'Briar' || entry.data.named_weapon_base !== 'Greatsword'))] : [])])
   return pool.map(entry => kind === 'weapon' && entry.name === 'Shobhad Longrifle' && entry.source === 'official'
     ? { ...entry, name: `Shobhad Longrifle (${entry.systems.includes('sf2e') ? 'Starfinder' : 'Pathfinder'})` } : entry).filter(entry => {
