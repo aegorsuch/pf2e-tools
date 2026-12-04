@@ -58,7 +58,6 @@ export const categoryOf = (formula: { name: string; source: string }, entry?: Co
 }
 
 export function preparedByCategory(c: Character, entries: ContentEntry[], category: 'Bombs' | 'Grenades' | 'Snares' | 'Mutagens') {
-  if (!c.systems.includes('pf2e')) return undefined
   const grants = formulaGrants(c, entries)
   const limits = poolLimits(c, entries, grants.grenades?.prepared, !!grants.investigatorAlchemy)
   const munitionsBombs = category === 'Bombs' && c.className === 'Gunslinger' && limits.alchemist === undefined ? grants.munitions : undefined
