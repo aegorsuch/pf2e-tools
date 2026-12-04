@@ -719,6 +719,35 @@ const base: Character = {
   feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
 
+it.each([
+  { field: 'attack_proficiency', group: 'Martial', ranker: weaponRanks, text: 'Trained in martial weapons',
+    feature: 'Your proficiency ranks for martial weapons increase to expert.' },
+  { field: 'defense_proficiency', group: 'Medium', ranker: armorRanks, text: 'Trained in medium armor',
+    feature: 'Your proficiency ranks for medium armor increase to expert.' },
+])('reuses parsed $field without stale or shared ranks', ({ field, group, ranker, text, feature }) => {
+  let reads = 0
+  const klass = entry('class', 'Ranger', { get [field]() { reads++; return text } })
+  const expertise = { ...entry('classFeature', 'Expertise', { class: 'Ranger' }, 5), description: feature }
+  const catalog = [klass, expertise]
+  const c: Character = { ...base, className: 'Ranger' }
+  const first = ranker(c, catalog)
+  expect(first).toMatchObject({ [group]: 1 })
+  expect(reads).toBeGreaterThan(0)
+  Object.assign(first, { [group]: 4 })
+  reads = 0
+  expect(ranker(c, catalog)).toMatchObject({ [group]: 1 })
+  expect(reads).toBe(0)
+  expect(ranker({ ...c, level: 5 }, catalog)).toMatchObject({ [group]: 2 })
+  const replacement = [{ ...klass, data: { [field]: text.replace('Trained', 'Expert') } }]
+  expect(ranker(c, replacement)).toMatchObject({ [group]: 2 })
+  const previous = getSettings().autoClassSkills
+  onTestFinished(() => updateSettings({ autoClassSkills: previous }))
+  updateSettings({ autoClassSkills: !previous })
+  reads = 0
+  expect(ranker(c, catalog)).toMatchObject({ [group]: 1 })
+  expect(reads).toBeGreaterThan(0)
+})
+
 it('keeps cached skill-grant sources isolated and current across character and rule changes', () => {
   const previous = getSettings().autoClassSkills
   onTestFinished(() => updateSettings({ autoClassSkills: previous }))

@@ -7466,43 +7466,47 @@ export const ARMOR_GROUPS = ['Light', 'Medium', 'Heavy', 'Unarmored'] as const
 
 // Class text such as "Trained in simple weapons" plus feature text such as
 // "Your proficiency ranks for light armor and unarmored defense increase to expert"
-function groupRanks<G extends string>(c: Character, entries: ContentEntry[], groups: readonly G[], field: string, applies: (text: string) => boolean) {
-  const ranks = Object.fromEntries(groups.map((g) => [g, 0])) as Record<G, number>
-  const restrictWarriorLegendMastery = field === 'attack_proficiency' && isWarriorOfLegend(c)
-  const mentioned = (text: string) => groups.filter((g) =>
-    (new RegExp(`\\b${g}\\b`, 'i').test(text)
-      && !(field === 'attack_proficiency' && g === 'Advanced'
-        && /\badvanced\s+(?:firearms?|crossbows?)\b/i.test(text) && !/\badvanced\s+weapons?\b/i.test(text)))
-    || field === 'defense_proficiency' && /\ball armor\b/i.test(text) && g !== 'Unarmored')
-  const klass = byName(entries, 'class', c.className)
-  const base = klass?.data[field]
-  if (typeof base === 'string') {
-    for (const m of base.matchAll(/(untrained|trained|expert|master|legendary) in ([^,]+)/gi)) {
-      if (!applies(m[2])) continue
-      const rank = rankFromText(m[1])
-      if (restrictWarriorLegendMastery && rank > 2) continue
-      for (const g of mentioned(m[2])) ranks[g] = Math.max(ranks[g], rank)
+function groupRanks<G extends string>(c: Character, entries: ContentEntry[], groups: readonly G[], field: 'attack_proficiency' | 'defense_proficiency') {
+  const parsed = memoForCharacter(c, entries, `groupRanks:${field}`, groups, () => {
+    const ranks = Object.fromEntries(groups.map((g) => [g, 0])) as Record<G, number>
+    const applies = field === 'attack_proficiency' ? /weapons?|unarmed attacks?/i : /armor|unarmored defense/i
+    const restrictWarriorLegendMastery = field === 'attack_proficiency' && isWarriorOfLegend(c)
+    const mentioned = (text: string) => groups.filter((g) =>
+      (new RegExp(`\\b${g}\\b`, 'i').test(text)
+        && !(field === 'attack_proficiency' && g === 'Advanced'
+          && /\badvanced\s+(?:firearms?|crossbows?)\b/i.test(text) && !/\badvanced\s+weapons?\b/i.test(text)))
+      || field === 'defense_proficiency' && /\ball armor\b/i.test(text) && g !== 'Unarmored')
+    const klass = byName(entries, 'class', c.className)
+    const base = klass?.data[field]
+    if (typeof base === 'string') {
+      for (const m of base.matchAll(/(untrained|trained|expert|master|legendary) in ([^,]+)/gi)) {
+        if (!applies.test(m[2])) continue
+        const rank = rankFromText(m[1])
+        if (restrictWarriorLegendMastery && rank > 2) continue
+        for (const g of mentioned(m[2])) ranks[g] = Math.max(ranks[g], rank)
+      }
     }
-  }
-  for (const f of classFeatures(entries, c)) {
-    for (const m of f.description.matchAll(/proficiency ranks? (?:for|in) ([^.]*?) increases? to (expert|master|legendary)/gi)) {
-      if (!applies(m[1])) continue
-      const rank = rankFromText(m[2])
-      if (restrictWarriorLegendMastery && rank > 2) continue
-      for (const g of mentioned(m[1])) ranks[g] = Math.max(ranks[g], rank)
+    for (const f of classFeatures(entries, c)) {
+      for (const m of f.description.matchAll(/proficiency ranks? (?:for|in) ([^.]*?) increases? to (expert|master|legendary)/gi)) {
+        if (!applies.test(m[1])) continue
+        const rank = rankFromText(m[2])
+        if (restrictWarriorLegendMastery && rank > 2) continue
+        for (const g of mentioned(m[1])) ranks[g] = Math.max(ranks[g], rank)
+      }
+      for (const m of f.description.matchAll(/(?:gain (expert|master|legendary) proficiency in|proficiency ranks? increases? to (expert|master|legendary) for) ([^.]+)/gi)) {
+        if (!applies.test(m[3])) continue
+        const rank = rankFromText(m[1] || m[2])
+        if (restrictWarriorLegendMastery && rank > 2) continue
+        for (const g of mentioned(m[3])) ranks[g] = Math.max(ranks[g], rank)
+      }
     }
-    for (const m of f.description.matchAll(/(?:gain (expert|master|legendary) proficiency in|proficiency ranks? increases? to (expert|master|legendary) for) ([^.]+)/gi)) {
-      if (!applies(m[3])) continue
-      const rank = rankFromText(m[1] || m[2])
-      if (restrictWarriorLegendMastery && rank > 2) continue
-      for (const g of mentioned(m[3])) ranks[g] = Math.max(ranks[g], rank)
-    }
-  }
-  return ranks
+    return ranks
+  })
+  return { ...parsed }
 }
 
 const baseWeaponRanks = (c: Character, entries: ContentEntry[]) => {
-  const ranks = groupRanks(c, entries, WEAPON_GROUPS, 'attack_proficiency', (t) => /weapons?|unarmed attacks?/i.test(t))
+  const ranks = groupRanks(c, entries, WEAPON_GROUPS, 'attack_proficiency')
   if (c.systems.includes('pf2e') && c.className === 'Cleric') {
     const doctrine = selectedSubclass(c, entries)
     if (doctrine === 'Warpriest' && c.level >= 3) ranks.Martial = Math.max(ranks.Martial, c.level >= 7 ? 2 : 1)
@@ -7700,7 +7704,7 @@ function weaponTraining(c: Character, entries: ContentEntry[], weapon: OwnedWeap
 }
 
 function baseArmorRanks(c: Character, entries: ContentEntry[]) {
-  const ranks = groupRanks(c, entries, ARMOR_GROUPS, 'defense_proficiency', (t) => /armor|unarmored defense/i.test(t))
+  const ranks = groupRanks(c, entries, ARMOR_GROUPS, 'defense_proficiency')
   if (c.systems.includes('pf2e') && c.className === 'Cleric' && selectedSubclass(c, entries) === 'Warpriest') {
     ranks.Light = Math.max(ranks.Light, c.level >= 13 ? 2 : 1)
     ranks.Medium = Math.max(ranks.Medium, c.level >= 13 ? 2 : 1)
@@ -7730,7 +7734,7 @@ export function armorRanks(c: Character, entries: ContentEntry[]) {
   if (activeFeatsNamed(c, 'Animal Skin').length) ranks.Unarmored = Math.max(ranks.Unarmored, 2)
   if (activeFeatsNamed(c, 'Invulnerable Rager').length) {
     const barbarianMedium = c.className === 'Barbarian'
-      ? groupRanks(c, entries, ARMOR_GROUPS, 'defense_proficiency', text => /armor|unarmored defense/i.test(text)).Medium : 0
+      ? groupRanks(c, entries, ARMOR_GROUPS, 'defense_proficiency').Medium : 0
     ranks.Heavy = Math.max(ranks.Heavy, 1, barbarianMedium >= 2 ? barbarianMedium : 0)
   }
   const mountainSkin = activeFeatsNamed(c, 'Mountain Skin')[0]
