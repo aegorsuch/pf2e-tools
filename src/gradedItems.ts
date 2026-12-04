@@ -79,11 +79,16 @@ export function setBombEquipmentQty(c: Character, entries: ContentEntry[], bomb:
   return qty > 0 ? c.equipment.map(item => item === have ? { ...item, qty } : item) : c.equipment.filter(item => item !== have)
 }
 
+const alchemicalCache = new WeakMap<ContentEntry[], Map<string, string>>()
 // Bombs and mutagens exist only as prepared daily batches; anything else is stray.
 export function withoutStrayBatchEquipment(c: Character, entries: ContentEntry[]) {
-  const alchemical = new Map<string, string>()
-  for (const entry of entries) {
-    if (entry.kind === 'item' && !entry.deleted && (isBomb(entry) || isMutagen(entry))) alchemical.set(entry.name, gradedItemBase(entry))
+  let alchemical = alchemicalCache.get(entries)
+  if (!alchemical) {
+    alchemical = new Map()
+    for (const entry of entries) {
+      if (entry.kind === 'item' && !entry.deleted && (isBomb(entry) || isMutagen(entry))) alchemical.set(entry.name, gradedItemBase(entry))
+    }
+    alchemicalCache.set(entries, alchemical)
   }
   const batches = c.dailyCrafting ?? {}
   const kept = c.equipment.filter(item => {

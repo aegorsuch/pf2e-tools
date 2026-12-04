@@ -78,6 +78,21 @@ export function migrateAlchemyItemCounts(c: Character, entries: ContentEntry[]) 
 const sharesPool = (actual: string, category: string) => actual === category
   || !['Snares', 'Grenades', 'Munitions', 'Gadgets'].includes(category) && !['Snares', 'Grenades', 'Munitions', 'Gadgets'].includes(actual)
 
+const itemIndexCache = new WeakMap<ContentEntry[], Map<string, ContentEntry>>()
+function formulaItemIndex(entries: ContentEntry[]) {
+  let items = itemIndexCache.get(entries)
+  if (!items) {
+    items = new Map()
+    for (const item of entries) {
+      if (item.deleted || !['item', 'weapon'].includes(item.kind)) continue
+      const name = key(gadgetBaseName(item.name))
+      if (!items.has(name)) items.set(name, item)
+    }
+    itemIndexCache.set(entries, items)
+  }
+  return items
+}
+
 export function preparedByCategory(c: Character, entries: ContentEntry[], category: 'Bombs' | 'Grenades' | 'Snares' | 'Mutagens') {
   const grants = formulaGrants(c, entries)
   const limits = poolLimits(c, entries, grants.grenades?.prepared, !!grants.investigatorAlchemy)
@@ -86,8 +101,7 @@ export function preparedByCategory(c: Character, entries: ContentEntry[], catego
     : munitionsBombs ? munitionsBombs.prepared : limits.alchemist
   if (limit === undefined) return undefined
   const batches = c.dailyCrafting ?? {}
-  const items = new Map<string, ContentEntry>()
-  for (const item of entries) if (!item.deleted && ['item', 'weapon'].includes(item.kind)) items.set(key(gadgetBaseName(item.name)), items.get(key(gadgetBaseName(item.name))) ?? item)
+  const items = formulaItemIndex(entries)
   const used = knownFormulas(c, entries, grants).reduce((sum, formula) =>
     sharesPool(categoryOf(formula, items.get(key(formula.name))), munitionsBombs ? 'Munitions' : category) ? sum + (batches[key(formula.name)] ?? 0) : sum, 0)
   return { used, limit }
