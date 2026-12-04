@@ -1197,15 +1197,15 @@ const platingCharacter: Character = {
 }
 
 it.each([['Lesser', 5], ['Moderate', 10], ['Greater', 20], ['Major', 30], ['True', 40]] as const)(
-  'applies %s plating to self or shield through statuses without combining their temporary HP',
+  'grants %s plating to self or shield without combining their temporary HP',
   (grade, value) => {
     let c: Character = { ...platingCharacter, equipment: [
       { name: `Ablative Armor Plating (${grade})`, qty: 1 }, { name: `Ablative Shield Plating (${grade})`, qty: 1 },
     ] }
     const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
-    findToggle(StatusesContent({ c, entries: [], save }), 'Ablative Armor Plating active (statuses)')!({ target: { checked: true } })
+    save(ablativePlatingChange(c, 'Ablative Armor Plating', true))
     expect(temporaryHpGrant(c, [])?.value).toBe(value)
-    findToggle(StatusesContent({ c, entries: [], save }), 'Ablative Shield Plating active (statuses)')!({ target: { checked: true } })
+    save(ablativePlatingChange(c, 'Ablative Shield Plating', true))
     expect(c.ablativeShieldPlating).toEqual({ shieldId: 'steel', remaining: value })
     expect(shieldTemporaryHp(c, c.shield!)?.value).toBe(value)
     expect(temporaryHpGrant(c, [])?.value).toBe(value)

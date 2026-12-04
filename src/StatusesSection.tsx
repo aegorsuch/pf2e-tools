@@ -14,7 +14,7 @@ import { FULMINATING_SHOT_ELEMENTS, fulminatingShotBonus } from './fulminatingSh
 import { confirmRemoval } from './confirmRemoval'
 import { PURIFY_AIR_DESCRIPTION, purifyAirActive, purifyAirAvailable } from './familiarAbilities'
 import { summonSpellName } from './summonedFiends'
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import type { ContentEntry } from './types'
 import { companionAdvancementFor, companionStats, constructCompanionAdvancement, CONSTRUCT_COMPANION_NAME, effectiveSpiritAspect,
   hasCompanionMountOption, isBadgerCompanion } from './companions'
@@ -25,6 +25,36 @@ import { weaponBoostChange, weaponBoostDamage } from './weaponBoost'
 import { inventiveOffensiveOptions, isRanged, ranksAt, weaponCategory } from './builder'
 import { namedWeaponAbilities } from './namedWeapons'
 import { ablativePlatingChange, ownedShields, shieldAllowsPlating, shieldTemporaryHp } from './builder'
+
+function AblativePlatingToggle({ c, save, name, unavailable }: Pick<SectionProps, 'c' | 'save'> & {
+  name: string; unavailable: boolean
+}) {
+  const active = !!c.activeFeatEffects?.includes(name)
+  const [pending, setPending] = useState<{ character: SectionProps['c']; value: boolean }>()
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string>()
+  return <>
+    <input type="checkbox" aria-label={`${name} active (statuses)`}
+      checked={pending?.character === c ? pending.value : active}
+      disabled={saving || !active && unavailable} aria-busy={saving || undefined}
+      title={unavailable ? 'Equip a shield without another attached item to apply this plating.' : undefined}
+      onChange={async event => {
+        const value = event.currentTarget.checked
+        setPending({ character: c, value })
+        setSaving(true)
+        setError(undefined)
+        try {
+          await save(ablativePlatingChange(c, name, value))
+        } catch (error) {
+          setPending(undefined)
+          setError(`Could not update ${name}: ${error instanceof Error ? error.message : String(error)}`)
+        } finally {
+          setSaving(false)
+        }
+      }} />
+    {error && <span role="alert">{error}</span>}
+  </>
+}
 
 function warmingZephyrs(c: SectionProps['c'], entries: SectionProps['entries']) {
   return (c.weapons ?? []).flatMap(weapon => {
@@ -641,11 +671,8 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
       const entry = entries.find(candidate => candidate.kind === 'item' && !candidate.deleted && candidate.name === plating.label
         && candidate.systems.includes('pf2e'))
       return { name: plating.name, element: <>
-        <input type="checkbox" aria-label={`${plating.name} active (statuses)`} checked={active}
-          disabled={!active && unavailable}
-          title={unavailable ? 'Equip a shield without another attached item to apply this plating.' : undefined}
-          onChange={event => save(ablativePlatingChange(c, plating.name, event.target.checked))} />{' '}
-        <EntryDescription name={plating.label} entry={entry} entries={entries} character={c} hideButtonActions className="spell-action-button" />
+        <AblativePlatingToggle c={c} save={save} name={plating.name} unavailable={unavailable} />{' '}
+        <EntryDescription name={plating.label} entry={entry} entries={entries} character={c} hideButtonActions deferDetails className="spell-action-button" />
         {' '}({temporaryHp} temporary HP{onShield && ` to ${target?.name ?? 'shield'}`})
       </> }
     }),

@@ -2813,6 +2813,7 @@ it('displays shield plating as current HP plus temporary HP without increasing m
     shield: { id: 'steel', name: 'Steel Shield', equipped: true, hardness: 5, hp: 115, damage: 0, raised: false } }
   const render = (character: Character) => renderToStaticMarkup(<ArmorList c={character} entries={[]} save={() => {}} part="shield" />)
   expect(render(c)).toContain('Hit Points 115+40 / 115')
+  expect(render(c)).not.toContain('temporary HP absorbs damage before shield HP')
   expect(render(c)).toContain('Broken Threshold 57')
   expect(render({ ...c, shield: { ...c.shield!, damage: 15 },
     ablativeShieldPlating: { shieldId: 'steel', remaining: 25 } })).toContain('Hit Points 100+25 / 115')

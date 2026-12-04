@@ -94,6 +94,58 @@ it.each(['Ablative Armor Plating', 'Ablative Shield Plating'])('opens %s rules f
   }
 })
 
+it.each(['Ablative Armor Plating', 'Ablative Shield Plating'].flatMap(name =>
+  ['success', 'failure'].map(outcome => ({ name, outcome }))))('updates $name immediately while persistence is pending ($outcome)', async ({ name, outcome }) => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  let finish!: () => void
+  let fail!: (error: Error) => void
+  const persisted = new Promise<void>((resolve, reject) => { finish = resolve; fail = reject })
+  const save = vi.fn((_patch: Partial<Character>) => persisted)
+  const entry: ContentEntry = {
+    id: name, name: `${name} (True)`, kind: 'item', systems: ['pf2e'], source: 'official',
+    level: 19, traits: ['Gadget', 'Consumable'], description: 'Plating rules loaded only on demand.',
+    data: {}, effects: [], updatedAt: 0,
+  }
+  const c: Character = {
+    id: 'plating-pending', name: 'Plating', systems: ['pf2e'], level: 20,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [{ name: entry.name, qty: 1 }],
+    shield: { id: 'steel', name: 'Steel Shield', hardness: 5, hp: 20, damage: 0, raised: false },
+    lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const render = (character: Character) => root.render(<StatusesContent c={character} entries={[entry]} save={save} />)
+  try {
+    await act(async () => render(c))
+    const toggle = container.querySelector<HTMLInputElement>(`[aria-label="${name} active (statuses)"]`)!
+    await act(async () => toggle.click())
+    expect(toggle.checked).toBe(true)
+    expect(toggle.disabled).toBe(true)
+    expect(container.textContent).not.toContain(entry.description)
+    if (outcome === 'failure') {
+      await act(async () => fail(new Error('Storage unavailable')))
+      expect(toggle.checked).toBe(false)
+      expect(toggle.disabled).toBe(false)
+      expect(container.querySelector('[role="alert"]')?.textContent).toContain(`Could not update ${name}: Storage unavailable`)
+      return
+    }
+    await act(async () => finish())
+    expect(toggle.checked).toBe(true)
+    await act(async () => render({ ...c, ...save.mock.calls[0][0] }))
+    expect(toggle.checked).toBe(true)
+    expect(toggle.disabled).toBe(false)
+    await act(async () => toggle.click())
+    expect(toggle.checked).toBe(false)
+    expect(save.mock.calls.at(-1)?.[0].activeFeatEffects).toEqual([])
+  } finally {
+    await act(async () => { finish(); root.unmount() })
+    container.remove()
+    vi.unstubAllGlobals()
+  }
+})
+
 it('opens an active mutagen description without deactivating it', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const previous = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal')

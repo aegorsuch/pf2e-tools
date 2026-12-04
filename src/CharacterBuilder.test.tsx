@@ -1425,10 +1425,10 @@ it('shows carried bulk and shared hand usage in Equipment and Weapons headers', 
   try {
     const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
     const markup = render(c)
-    expect(markup).toContain('<strong>Equipment</strong><span>2 Items, 04/10 Bulk, 2/2 Hands, 0/10 Invested</span>')
+    expect(markup).toContain('<strong>Equipment</strong><span>1 Item, 04/10 Bulk, 2/2 Hands, 0/10 Invested</span>')
     expect(markup).toContain('<strong>Weapons</strong><span>3 Weapons, 2/2 Hands</span>')
     const unequipped = render({ ...c, shield: { ...c.shield!, equipped: false } })
-    expect(unequipped).toContain('<strong>Equipment</strong><span>2 Items, 04/10 Bulk, 1/2 Hands, 0/10 Invested</span>')
+    expect(unequipped).toContain('<strong>Equipment</strong><span>1 Item, 04/10 Bulk, 1/2 Hands, 0/10 Invested</span>')
     expect(unequipped).toContain('<strong>Weapons</strong><span>3 Weapons, 1/2 Hands</span>')
     const defense = markup.slice(markup.indexOf('<strong>Defense</strong>'), markup.indexOf('<strong>Deity</strong>'))
     expect(defense).toContain('aria-label="Equipped Steel Shield" checked=""')
@@ -1554,8 +1554,9 @@ it('orders equipment groups alphabetically and separates grafts and tattoos from
   try {
     const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
     const equipment = markup.slice(markup.indexOf('<strong>Equipment</strong>'), markup.indexOf('<strong>Formulae</strong>'))
+    const shield = markup.slice(markup.indexOf('<strong>Shield</strong>'), markup.indexOf('<strong>Skill Feats</strong>'))
     const headers = [...equipment.matchAll(/<h4>([^<]+)(?:<small\b[^>]*>[^<]*<\/small>)?<\/h4>/g)].map(match => match[1].trim())
-    expect(headers).toEqual(['Other equipment', 'Rings', 'Shield'])
+    expect(headers).toEqual(['Other equipment', 'Rings'])
     expect(equipment).not.toContain('Cheek Pouches')
     expect(equipment).not.toContain('Store in cheek pouch')
     expect(equipment).not.toContain('Caligni Eyes')
@@ -1575,7 +1576,15 @@ it('orders equipment groups alphabetically and separates grafts and tattoos from
     expect(poisonItems).toContain('Black Adder Venom')
     expect(poisonItems).not.toContain('Poison Weapon')
     expect(equipment).not.toContain('Add Armor')
-    expect(equipment).toContain('Add Shield')
+    expect(equipment).not.toContain('Add Shield')
+    expect(shield).toContain('Add Shield')
+    const withShield = renderToStaticMarkup(<CharacterBuilder character={{ ...c, shield: {
+      id: 'steel', name: 'Steel Shield', hardness: 5, hp: 20, damage: 0, raised: false, equipped: false,
+    } }} onClose={() => {}} />)
+    const shieldCategory = withShield.slice(withShield.indexOf('<strong>Shield</strong>'), withShield.indexOf('<strong>Skill Feats</strong>'))
+    expect(shieldCategory).toContain('Steel Shield')
+    expect(shieldCategory).toContain('Change Shield')
+    expect(shieldCategory).not.toContain('Add Shield')
     expect(equipment).not.toContain('Add Weapon')
     const grenades = markup.slice(markup.indexOf('<strong>Grenades</strong>'), markup.indexOf('<strong>Languages</strong>'))
     expect(grenades).toContain('Frag Grenade')
@@ -2353,7 +2362,7 @@ it('alphabetizes collapsible main sections without showing other feat slots', ()
     .map((match) => match[1])
   expect(headings).toEqual([
     'Ability Scores', 'Ancestry', 'Armor', ...(getSettings().autorecognitionLens ? ['Augmentations'] : []), 'Background', 'Class', 'Dedications', 'Defense', 'Deity', 'Equipment', 'Formulae',
-    'General Feats', 'Languages', 'Minions', 'Picture', 'Senses and Speed', 'Skill Feats', 'Skills', 'Statuses', 'Weapons',
+    'General Feats', 'Languages', 'Minions', 'Picture', 'Senses and Speed', 'Shield', 'Skill Feats', 'Skills', 'Statuses', 'Weapons',
   ])
   expect(markup.match(/<details class="character-section">/g)).toHaveLength(headings.length)
   expect(markup).not.toContain('Other Feat Slots')

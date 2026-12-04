@@ -2617,8 +2617,6 @@ function ShieldHitPoints({ c, entries, save, shield }: SectionProps & { shield: 
   const temporary = shieldTemporaryHp(c, shield)
   return <div className="row" role="group" aria-label={`${shield.name} hit points`}>
     <span>Hit Points {current}{temporary?.value ? `+${temporary.value}` : ''} / {maximum}</span>
-    {!!temporary?.value && <SourceNote source={temporary.source}
-      note={`${temporary.value} temporary HP absorbs damage before shield HP. It does not change maximum HP or Broken Threshold.`} />}
     <button type="button" aria-label={`Decrease ${shield.name} HP`} disabled={current <= 0 && !temporary?.value}
       onClick={() => save(shieldDamageChange(c, shield, 1))}>−</button>
     <button type="button" aria-label={`Increase ${shield.name} HP`} disabled={current >= maximum}
@@ -2978,7 +2976,21 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
           </article>
         )
       })}</>}
-      {part !== 'armor' && <>{shield ? (
+      {part !== 'armor' && <>
+        <Search c={c} save={save} entries={entries} kind="shield" label={shield || grantedShields.length ? 'Change Shield' : 'Add Shield'}
+          onPick={(e) => {
+            const change = () => {
+              const next = { ...c, shield: undefined }
+              const added: OwnedShield = {
+                id: newId(), name: e.name, raised: false, damage: 0,
+                hardness: parseFloat(String(e.data.hardness)) || 0, hp: parseFloat(String(e.data.hp)) || 0,
+              }
+              save(shieldEquipChange(next, added, canEquipShield(next, entries, added)))
+            }
+            if (shield) confirmRemoval(`shield "${shield.name}"`, change)
+            else change()
+          }} />
+      {shield && (
         <article className="gear-card">
           <header className="row">
             <strong><EntryDescription name={specificMagicItemName(shieldEntry(entries, shield.name), shield.name, true)} entry={shieldEntry(entries, shield.name)}
@@ -3036,15 +3048,6 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
           <button type="button" className="spell-remove" aria-label={`Remove ${shield.name}`} title="Remove"
             onClick={() => confirmRemoval(`shield "${shield.name}"`, () => save({ shield: undefined }))}>×</button>
         </article>
-      ) : (
-        <Search c={c} save={save} entries={entries} kind="shield" label="Add Shield"
-          onPick={(e) => {
-            const added: OwnedShield = {
-              id: newId(), name: e.name, raised: false, damage: 0,
-              hardness: parseFloat(String(e.data.hardness)) || 0, hp: parseFloat(String(e.data.hp)) || 0,
-            }
-            save(shieldEquipChange(c, added, canEquipShield(c, entries, added)))
-          }} />
       )}
       {grantedShields.map(grantedShield => <article className="gear-card" key={grantedShield.id}>
         <header className="row"><strong><EntryDescription name={grantedShield.name}

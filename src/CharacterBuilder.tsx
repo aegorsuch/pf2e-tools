@@ -838,7 +838,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const equipmentCount = (['Other equipment', 'Rings', 'Scrolls', 'Spell Gems'] as const)
     .reduce((total, group) => total + groupQuantity(group) + automaticQuantity(group), 0)
     + preparedScrolls + preparedGems + craftedCount
-    + Number(!!backpack && backpackIndex < 0) + pairedEmpathyBracelets.length + ownedShields(c).length
+    + Number(!!backpack && backpackIndex < 0) + pairedEmpathyBracelets.length
     + Number(c.systems.includes('pf2e') && activeFeatsNamed(c, 'Orc Warmask').length > 0)
     + Number(hasMagicWarriorMask(c) && !equipmentGroups['Other equipment'].some(row => row.item.name === SHADOWED_SCALE_MASK && row.item.qty > 0))
     + (hasPersonalUpgradeSlot(c) ? (c.personalUpgrades?.length ?? 0) : 0)
@@ -1267,8 +1267,6 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
             backpack={backpack} backpackIndex={backpackIndex} bracelets={pairedEmpathyBracelets} skillItems={skillItems}
             simplePoisons={activeFeatsNamed(c, 'Poison Weapon').length > 0} />
           <EquipmentGroup {...section} group="Rings" rows={equipmentGroups.Rings} skillItems={skillItems} />
-          <h4>Shield</h4>
-          <ArmorList {...section} part="shield" />
           <EquipmentSearch {...section} />
         </div>}</DeferredContent>
       </DeferredDetails>
@@ -1344,6 +1342,12 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         <div className="character-section-content">
           <SensesAndSpeed {...section} />
         </div>
+      </DeferredDetails>
+      <DeferredDetails>
+        <summary className="character-section-summary"><strong>Shield</strong><span>{shield?.name ?? ownedShields(c)[0]?.name ?? 'None'}</span></summary>
+        <DeferredContent>{() => <div className="character-section-content">
+          <ArmorList {...section} part="shield" />
+        </div>}</DeferredContent>
       </DeferredDetails>
       {featSection('skill')}
       <DeferredDetails>

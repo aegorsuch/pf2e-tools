@@ -2839,6 +2839,36 @@ it('defaults to Shield Bash without extra hands or weapon enhancements', () => {
   expect(ownedWeapons({ ...c, shield: undefined }, []).some(w => w.name === 'Shield Bash')).toBe(false)
 })
 
+it('offers a shield picker for empty, owned, and granted shields and confirms replacements', () => {
+  const entry: ContentEntry = { ...weapon, id: 'buckler', kind: 'shield', name: 'Buckler', data: { hardness: 3, hp: 6 } }
+  let c: Character = { ...character([]), weapons: [] }
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  const picker = () => findElement(ArmorList({ c, entries: [entry], save, part: 'shield' }),
+    element => element.type === Search && element.props.kind === 'shield')!
+  const pick = () => (picker().props.onPick as (entry: ContentEntry) => void)(entry)
+  expect(picker().props.label).toBe('Add Shield')
+  pick()
+  expect(c.shield).toMatchObject({ name: 'Buckler', hardness: 3, hp: 6, damage: 0 })
+  expect(window.confirm).not.toHaveBeenCalled()
+  c = { ...c, shield: { id: 'steel', name: 'Steel Shield', hardness: 5, hp: 20, damage: 7, raised: true } }
+  expect(picker().props.label).toBe('Change Shield')
+  vi.mocked(window.confirm).mockReturnValueOnce(false)
+  pick()
+  expect(c.shield?.name).toBe('Steel Shield')
+  expect(window.confirm).toHaveBeenLastCalledWith('Remove shield "Steel Shield"?')
+  pick()
+  expect(c.shield?.id).not.toBe('steel')
+  expect(equippedShield(c)).toMatchObject({ name: 'Buckler', hp: 6, damage: 0, raised: false })
+  c = { ...c, shield: undefined, className: 'Druid',
+    feats: [{ name: 'Hardwood Armor', type: 'Class Feat', level: 1 }],
+    hardwoodShield: { equipped: true, damage: 3 } }
+  expect(picker().props.label).toBe('Change Shield')
+  pick()
+  expect(equippedShield(c)?.name).toBe('Buckler')
+  expect(c.hardwoodShield).toMatchObject({ equipped: false, damage: 3 })
+  expect(ownedShields(c)).toHaveLength(2)
+})
+
 it('keeps attachments on their own shields when switching to a generated hardwood shield', () => {
   const attachedWeapon: OwnedWeapon = { id: 'boss', name: 'Shield Boss', potency: 1, striking: 1, runes: ['Flaming'] }
   let c: Character = { ...character([{ name: 'Hardwood Armor', type: 'Class Feat', level: 1 }]), className: 'Druid',
