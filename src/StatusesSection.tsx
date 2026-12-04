@@ -267,6 +267,7 @@ function defenseToggles(c: SectionProps['c'], entries: SectionProps['entries']) 
   const boneShield = boneShieldActive(c)
   return {
     shield, parry, boneShield,
+    parryDescriptionBonus: whirlwind ? undefined : parry,
     shieldLabel: shieldRaiseLabel(shield),
     cantrip: knowsSpell(c, entries, 'Shield'),
     parryWeapon: whirlwind ? hasParryWeapon(c, entries) : parry > 0,
@@ -438,7 +439,7 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
   return <summary className="character-section-summary"><strong>Statuses</strong>
     <span>{sorted.length ? sorted.map((name, index) => <Fragment key={name}>{index > 0 && ', '}
       {name === 'Parry' || defense.shield && name === defense.shieldLabel ? <span onClick={event => event.stopPropagation()}>
-        <EntryDescription name={name} entry={name === 'Parry' ? parryTrait(c, entries) : RAISE_SHIELD} entries={entries} character={c} deferDetails
+        <EntryDescription name={name} entry={name === 'Parry' ? parryTrait(c, entries, defense.parryDescriptionBonus) : RAISE_SHIELD} entries={entries} character={c} deferDetails
           className="spell-action-button" buttonSuffix={name === 'Parry' ? undefined : ` (+${shieldAcBonus(c, entries)} AC)`} />
       </span> : headerContent(name)}</Fragment>) : 'None active'}</span>
   </summary>
@@ -481,6 +482,8 @@ export function HuntPreyToggle({ c, entries, save, summary = false }: SectionPro
 
 export function StatusesContent({ c, entries, save }: SectionProps) {
   const defense = defenseToggles(c, entries)
+  const parryEntry = defense.parryWeapon && defense.parry > 0 && showParryControl(c, defense.shield)
+    ? parryTrait(c, entries, defense.parryDescriptionBonus) : undefined
   const armorDevices = armorDeviceStatuses(c, entries)
   const updateArmorDevice = (patch: Pick<OwnedArmor, 'activeJetpack' | 'activeForceField'>) => {
     const armor = armorDevices.armor
@@ -915,11 +918,11 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
         checked={isSpellActive(c, entries, 'Shield')}
         onChange={event => save(spellActiveChange(c, 'Shield', event.target.checked))} />{' '}
         <ShieldCantripDescription c={c} entries={entries} /></span> }] : []),
-    ...(defense.parryWeapon && defense.parry > 0 && showParryControl(c, defense.shield) ? [{ name: 'Parry', element: <>
+    ...(parryEntry ? [{ name: 'Parry', element: <>
       <input type="checkbox" aria-label="Parry active" checked={!!c.parrying || defense.stanceParry}
         disabled={defense.stanceParry} onChange={event => save({ parrying: event.target.checked })} />{' '}
-      <EntryDescription name="Parry" entry={parryTrait(c, entries)} entries={entries} character={c} />{' '}
-      <ActiveSpellActions name="Parry" entry={parryTrait(c, entries)} actions="Single Action">
+      <EntryDescription name="Parry" entry={parryEntry} entries={entries} character={c} />{' '}
+      <ActiveSpellActions name="Parry" entry={parryEntry} actions="Single Action">
         <label><input type="checkbox" aria-label="Parry active in options" checked={!!c.parrying || defense.stanceParry}
           disabled={defense.stanceParry} onChange={event => save({ parrying: event.target.checked })} /> Parry</label>
         <p>Current bonus: +{defense.parry} circumstance bonus to AC until the start of your next turn.</p>

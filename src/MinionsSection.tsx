@@ -839,6 +839,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
   const aquaticFamiliar = aquaticPetFamiliar(c)
   const combinedFamiliars = combineWaspAndAquaticFamiliar(c)
   const combinedAlchemical = combineFamiliarAndPet(c)
+  const showPet = pet && !aquaticFamiliar && !combinedFamiliars && !combinedAlchemical
   const lashuntaAlly = activeLashuntaAlly(c)
   const ferocity = minionFerocity(c)
   const protectedByCompanion = protectCompanionApplies(c, entries)
@@ -885,7 +886,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
     ?? (PET_ABILITY_NOTES[ability] ? { id: `pet:${ability}`, name: ability, kind: 'familiar' as const,
       systems: c.systems, source: 'official' as const, level: 1, traits: [], description: PET_ABILITY_NOTES[ability],
       data: {}, effects: [], updatedAt: 0 } : undefined)
-  const petAbilityItems = displayedPetAbilities.map(({ ability, index, granted }) => ({
+  const petAbilityItems = showPet ? displayedPetAbilities.map(({ ability, index, granted }) => ({
     key: `${granted ? 'granted' : index}:${ability}`,
     name: ability,
     entry: petAbilityEntry(ability),
@@ -893,12 +894,12 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
     confirmation: `pet ability "${ability}"`,
     onRemove: !granted && index !== undefined ? () => save({ pet: { ...c.pet,
       abilities: petAbilities.map((value, i) => i === index ? '' : value) } }) : undefined,
-  }))
-  const petAbilityOptionGroups = [{
+  })) : []
+  const petAbilityOptionGroups = showPet ? [{
     options: PET_ABILITIES.filter(ability => !chosenPetAbilities.some(chosen => chosen.ability === ability)
       && !grantedPetAbilities.includes(ability))
       .map(ability => ({ value: ability, label: ability, entry: petAbilityEntry(ability) })),
-  }]
+  }] : []
   const addPetAbility = (ability: string) => {
     const index = [0, 1].find(i => !petAbilities[i] || grantedPetAbilities.includes(petAbilities[i]))
     if (index === undefined || !PET_ABILITIES.includes(ability) || chosenPetAbilities.some(item => item.ability === ability)
@@ -1681,7 +1682,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
           <MinionFerocity c={c} ferocity={ferocity} />
           </article>
         </details>})}
-        {pet && !aquaticFamiliar && !combinedFamiliars && !combinedAlchemical && <details className="character-subsection" data-minion-name={seaFriend ? 'Aquatic Pet' : 'Pet'} open>
+        {showPet && <details className="character-subsection" data-minion-name={seaFriend ? 'Aquatic Pet' : 'Pet'} open>
           <summary><h4>{seaFriend ? 'Aquatic Pet' : 'Pet'}</h4></summary>
           <article className="gear-card">
           {!seaFriend && <label><input type="checkbox" aria-label="Aquatic pet" checked={!!c.pet?.aquatic}

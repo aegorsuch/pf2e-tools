@@ -1,6 +1,7 @@
 import { Children, isValidElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { expect, it, onTestFinished } from 'vitest'
+import { expect, it, onTestFinished, vi } from 'vitest'
+import * as builder from './builder'
 import { activeBattleForm, armorClass, bulkLimits, favoredTerrainBenefits, maxHp, movementSpeeds, ownedWeapons, protectCompanionApplies, protectCompanionTarget, savingThrowBreakdown, temporaryHpGrant, weaponAttack } from './builder'
 import { DeviseAStratagemToggle, HuntPreyToggle, StatusesContent, StatusesSummary, parryTrait } from './StatusesSection'
 import { ProtectCompanionOptions, SpiritOfTheBeastOptions, ZealousConvictionToggle } from './SpellsSection'
@@ -790,6 +791,8 @@ it('toggles Entrench Melee from Statuses and summarizes it while active', () => 
 })
 
 it('toggles Parry with one control that includes its AC bonus', () => {
+  const parry = vi.spyOn(builder, 'parryValue')
+  onTestFinished(() => parry.mockRestore())
   const weapon: ContentEntry = { id: 'parrying-weapon', name: 'Parrying Weapon', systems: ['pf2e'], kind: 'weapon',
     source: 'official', level: 1, traits: ['Parry'], description: '', data: { weapon_type: 'Melee', hands: 2 },
     effects: [], updatedAt: 1 }
@@ -800,6 +803,7 @@ it('toggles Parry with one control that includes its AC bonus', () => {
     lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
   const content = StatusesContent({ c, entries: [weapon], save })
+  expect(parry).toHaveBeenCalledTimes(1)
   const markup = renderToStaticMarkup(content)
   expect(markup).toContain('aria-label="Parry active"')
   expect(markup).toContain('aria-label="Single Action"')

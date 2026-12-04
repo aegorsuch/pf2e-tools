@@ -18,6 +18,25 @@ import { FeatSlots } from './FeatSlots'
 import { normalizeFiends } from './summonedFiends'
 import { StatusesContent } from './StatusesSection'
 
+it('resolves pet ability choices only when a standalone pet is displayed', () => {
+  const name = vi.fn(() => 'Flier')
+  const ability: ContentEntry = { id: 'pet-flier', get name() { return name() }, kind: 'familiar',
+    systems: ['pf2e'], source: 'official', level: 1, traits: [], description: 'Pet flight.',
+    data: { ability_type: 'Pet' }, effects: [], updatedAt: 0 }
+  const c: Character = { id: 'pet-work', name: 'Test', systems: ['pf2e'], level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const entries = [ability]
+  const render = (character: Character) =>
+    renderToStaticMarkup(<MinionsContent c={character} entries={entries} save={() => {}} />)
+  render(c)
+  name.mockClear()
+  expect(render(c)).not.toContain('data-minion-name="Pet"')
+  expect(name).not.toHaveBeenCalled()
+  expect(render({ ...c, feats: [{ name: 'Pet', type: 'General Feat', level: 1 }] })).toContain('data-minion-name="Pet"')
+  expect(name).toHaveBeenCalled()
+})
+
 function findSelect(node: ReactNode, label: string): ((event: { target: { value: string } }) => void) | undefined {
   let found: ((event: { target: { value: string } }) => void) | undefined
   Children.forEach(node, (child) => {
