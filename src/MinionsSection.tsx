@@ -750,16 +750,19 @@ export function ServoShellMinibot({ c, entries, save }: SectionProps) {
 }
 
 export function FollowerCards({ c, entries, save }: SectionProps) {
+  const count = followerCount(c)
+  if (!count) return []
   const protectedByCompanion = protectCompanionApplies(c, entries)
-  const ancestries = [...new Set(entries.filter(entry => entry.kind === 'ancestry' && !entry.deleted
-    && entry.systems.includes('pf2e')).map(entry => entry.name))].sort((a, b) => a.localeCompare(b))
+  const chooseAncestry = activeFeatsNamed(c, 'Leader of All').length > 0
+  const ancestries = chooseAncestry ? [...new Set(entries.filter(entry => entry.kind === 'ancestry' && !entry.deleted
+    && entry.systems.includes('pf2e')).map(entry => entry.name))].sort((a, b) => a.localeCompare(b)) : []
   const update = (index: number, patch: Partial<NonNullable<Character['followers']>[number]>) => {
     const followers = [...(c.followers ?? [])]
     while (followers.length <= index) followers.push({})
     followers[index] = { ...followers[index], ...patch }
     save({ followers })
   }
-  return Array.from({ length: followerCount(c) }, (_, index) => {
+  return Array.from({ length: count }, (_, index) => {
     const follower = c.followers?.[index]
     const typeIndex = FOLLOWER_TYPES.indexOf(follower?.type ?? '')
     const stage = followerStage(c)
@@ -804,7 +807,7 @@ export function FollowerCards({ c, entries, save }: SectionProps) {
         onChange={event => update(index, { type: event.target.value || undefined })}>
         <option value="">Choose follower...</option>{FOLLOWER_TYPES.map(type => <option key={type}>{type}</option>)}
       </select>
-      {!!activeFeatsNamed(c, 'Leader of All').length && <SearchableSelect aria-label={`Follower ${index + 1} ancestry`}
+      {chooseAncestry && <SearchableSelect aria-label={`Follower ${index + 1} ancestry`}
         value={follower?.ancestry ?? 'Human'} onChange={event => update(index, { ancestry: event.target.value })}>
         {[...new Set(['Human', follower?.ancestry].filter((name): name is string => !!name && !ancestries.includes(name)))]
           .map(name => <option key={name}>{name}</option>)}

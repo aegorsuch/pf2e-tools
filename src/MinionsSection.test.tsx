@@ -314,6 +314,22 @@ it('opens Sinking Jaws details and rolls its flat piercing damage', () => {
   expect(markup).toContain('This companion has a creature grabbed or restrained with its jaws or fangs')
 })
 
+it.each([false, true])('skips follower ancestry catalog work when no picker is shown (captain=%s)', captain => {
+  let reads = 0
+  const elf: ContentEntry = { id: 'elf', name: 'Elf', systems: ['pf2e'], source: 'official',
+    get kind(): ContentEntry['kind'] { reads++; return 'ancestry' },
+    level: 1, traits: [], description: '', data: {}, effects: [], updatedAt: 0 }
+  const c: Character = { id: 'follower-work', name: 'Test', systems: ['pf2e'], level: 4,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: captain ? [{ name: 'Captain Dedication', type: 'Archetype Feat', level: 2 }] : [],
+    followers: [{ type: 'Scout', ancestry: 'Elf' }], equipment: [], lores: [], languages: [],
+    entryIds: [], extraSlots: [], updatedAt: 0 }
+  const tree = FollowerCards({ c, entries: [elf], save: () => {} })
+  expect(tree).toHaveLength(captain ? 1 : 0)
+  expect(findSelect(tree, 'Follower 1 ancestry')).toBeUndefined()
+  expect(reads).toBe(0)
+})
+
 it('grants saved followers and permits ancestry selection only with Leader of All', () => {
   const elf: ContentEntry = { id: 'elf', name: 'Elf', kind: 'ancestry', systems: ['pf2e'], source: 'official',
     level: 1, traits: [], description: '', data: {}, effects: [], updatedAt: 0 }
