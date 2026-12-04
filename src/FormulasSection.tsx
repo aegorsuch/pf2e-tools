@@ -209,7 +209,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   const renderFormulaDetails = (value: string) => {
     const entry = formulaEntry(value)
     return entry && <EntryDescription name={entry.name} entry={entry} entries={entries} character={c}
-      buttonLabel="Details" className="picker-details" deferDetails />
+      className="picker-details" deferDetails />
   }
   const investigatorAlchemyOptions = items.filter(item => isInvestigatorAlchemyFormula(item)
     && item.level <= c.level && !featRarity(item))

@@ -171,7 +171,7 @@ function ViperGemRow({ c, entries, rank, current, enabled, inventory, update }: 
       alwaysSearchable primaryDetails optionSpell={id => options.find(option => option.id === id)}
       renderDetails={id => {
         const spell = options.find(option => option.id === id)
-        return spell && <EntryDescription name={spell.name} entry={spell} buttonLabel="Details" className="picker-details" deferDetails />
+        return spell && <EntryDescription name={spell.name} entry={spell} className="picker-details" deferDetails />
       }} onPrepare={() => setReady(true)} disabled={!enabled || !!current?.used} onChange={event => {
         const spell = options.find(option => option.id === event.target.value)
         if (event.target.value && !spell) return
