@@ -2902,6 +2902,28 @@ it('marks one eligible weapon innovation with scaled fundamentals and locked mat
     .not.toContain('aria-label="Weapon Innovation: Prototype"')
 })
 
+it('reuses rune eligibility without sharing result arrays or stale weapon and catalog state', () => {
+  let reads = 0
+  const sword = content('weapon', 'Sword', { weapon_type: 'Melee', damage: '1d8 slashing' })
+  const flaming = content('item', 'Flaming', { item_subcategory: 'Weapon Property Runes',
+    get usage() { reads++; return 'etched onto a weapon without a frost rune' } })
+  const frost = content('item', 'Frost', { item_subcategory: 'Weapon Property Runes' })
+  const shock = content('item', 'Shock', { item_subcategory: 'Weapon Property Runes' })
+  const entries = [sword, flaming, frost, shock]
+  const weapon: OwnedWeapon = { id: 'sword', name: sword.name, potency: 1, striking: 0, runes: ['Flaming'] }
+  const first = eligibleWeaponRunes(entries, weapon)
+  expect(first.map(rune => rune.name)).toEqual(['Shock'])
+  expect(reads).toBeGreaterThan(0)
+  first.length = 0
+  reads = 0
+  expect(eligibleWeaponRunes(entries, { ...weapon }).map(rune => rune.name)).toEqual(['Shock'])
+  expect(reads).toBe(0)
+  weapon.runes.length = 0
+  expect(eligibleWeaponRunes(entries, weapon).map(rune => rune.name)).toEqual(['Flaming', 'Frost', 'Shock'])
+  const replacement = [sword, { ...flaming, data: { ...flaming.data, usage: 'etched onto a weapon' } }, frost, shock]
+  expect(eligibleWeaponRunes(replacement, { ...weapon, runes: ['Flaming'] }).map(rune => rune.name)).toEqual(['Frost', 'Shock'])
+})
+
 it('rechecks combination weapon rune options when installed runes change', () => {
   const melee = content('weapon', 'Hammer Gun (Melee)', { url: 'same', weapon_category: 'Martial', damage: '1d10 slashing' }, 0, ['Combination'])
   const ranged = content('weapon', 'Hammer Gun (Ranged)', { url: 'same', weapon_category: 'Martial',

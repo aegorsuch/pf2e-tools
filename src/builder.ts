@@ -10646,7 +10646,13 @@ function weaponRuneAppliesToEntry(entries: ContentEntry[], weapon: OwnedWeapon, 
   return true
 }
 
+const eligibleWeaponRuneCache = new WeakMap<ContentEntry[], Map<string, ReturnType<typeof propertyRunes>>>()
 export function eligibleWeaponRunes(entries: ContentEntry[], weapon: OwnedWeapon) {
+  let cache = eligibleWeaponRuneCache.get(entries)
+  if (!cache) eligibleWeaponRuneCache.set(entries, cache = new Map())
+  const key = JSON.stringify([weapon.id, weapon.name, weapon.runes])
+  const cached = cache.get(key)
+  if (cached) return [...cached]
   const forms = [...combinationForms(entries, weapon.name)]
   if (PLAYING_CARD_WEAPONS.some(card => card.id === weapon.id)) {
     forms.push(...PLAYING_CARD_WEAPONS.flatMap(card => {
@@ -10659,9 +10665,12 @@ export function eligibleWeaponRunes(entries: ContentEntry[], weapon: OwnedWeapon
     return { weapon: variant, entry, details: entry && weaponRuneDetails(entries, entry) }
   })
   const selectedFamilies = new Set(weapon.runes.map(runeBaseName))
-  return propertyRunes(entries, 'Weapon').filter(rune =>
+  const result = propertyRunes(entries, 'Weapon').filter(rune =>
     (!selectedFamilies.size || !selectedFamilies.has(runeBaseName(rune.name)))
     && variants.some(variant => weaponRuneAppliesToEntry(entries, variant.weapon, rune.name, variant.entry, variant.details)))
+  if (cache.size >= 256) cache.delete(cache.keys().next().value!)
+  cache.set(key, result)
+  return [...result]
 }
 
 const handwrapRuneCache = new WeakMap<ContentEntry[], Map<string, ReturnType<typeof propertyRunes>>>()
