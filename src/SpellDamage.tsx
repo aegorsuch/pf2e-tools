@@ -350,6 +350,8 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
       return rank >= 1 ? [{ label: 'Damage', dice: 1 + Math.floor((rank - 1) / 2), sides: 8, type: 'acid' }] : []
     case 'Scrap Spray':
       return rank >= 1 ? [{ label: 'Damage', dice: 1 + 3 * Math.floor((rank - 1) / 2), sides: 6, type: 'bludgeoning, slashing, or piercing' }] : []
+    case 'Lightning Bolt':
+      return rank >= 3 ? [{ label: 'Damage', dice: rank + 1, sides: 12, type: 'electricity' }] : []
     case 'Chain Lightning':
       return rank >= 6 ? [{ label: 'Damage', dice: rank + 2, sides: 12, type: 'electricity' }] : []
     case 'Howling Blizzard':

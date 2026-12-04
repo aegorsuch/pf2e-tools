@@ -1126,6 +1126,18 @@ it('rolls Inject Nanobots acid damage and heightens by 2d6 per rank', () => {
   expect(spellDamage('Inject Nanobots', 5)).toMatchObject([{ dice: 10, sides: 6 }])
 })
 
+it.each([3, 4, 10])('rolls Lightning Bolt electricity damage at rank %i', rank => {
+  const entry: ContentEntry = { id: 'lightning-bolt', name: 'Lightning Bolt', systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 3, traits: [], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 1 }
+  expect(spellDamage(entry.name, 2)).toEqual([])
+  expect(spellActionRolls(entry.name, rank, entry)).toEqual([{
+    actions: 'Two Actions', damage: { label: 'Damage', dice: rank + 1, sides: 12, type: 'electricity' },
+  }])
+  const html = renderToStaticMarkup(<SpellActions name={entry.name} rank={rank} entry={entry} />)
+  expect(html).toContain('aria-label="Roll Lightning Bolt: Damage"')
+  expect(html).toContain(`title="Two Actions; Damage: ${rank + 1}d12 electricity"`)
+})
+
 it('rolls verified Fireball, Void Warp, and Deathly Scream formulas at heightened ranks', () => {
   const fireball: ContentEntry = { id: 'fireball', name: 'Fireball', systems: ['pf2e'], kind: 'spell',
     source: 'official', level: 3, traits: [], data: { actions: 'Two Actions' }, effects: [], updatedAt: 1,
