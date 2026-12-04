@@ -121,6 +121,23 @@ it('reuses spell-name matches without retaining ranks or matches from another ca
   expect(itemSpells(c, [updated, make('Fear', 'spell')])).toMatchObject([{ name: 'Fear' }])
 })
 
+it.each(['letters', 'digits', 'unicode'])('preserves longest spell names, boundaries and aliases (initials=%s)', initials => {
+  const extra = initials === 'letters' ? [] : ['3-D Vision', ...(initials === 'unicode' ? ['Élan'] : [])]
+  const suffix = initials === 'letters' ? '' : `, 3-D Vision${initials === 'unicode' ? ', xÉLAN' : ''}`
+  const names = ['Alarm', 'Alarm Light', 'Light', 'Heal', 'Translocate', ...extra]
+  const staff = { ...make('Test Staff', 'item',
+    `1st ALARM LIGHT, Heal, Dimension Door, preheal${suffix}.`), traits: ['Staff'] }
+  const entries = [staff, ...names.map(name => make(name, 'spell'))]
+  const c: Character = { ...base, equipment: [{ name: staff.name, qty: 1 }] }
+  const expected = ['Alarm Light', 'Heal', 'Translocate', ...extra]
+    .sort((a, b) => a.localeCompare(b))
+  for (let pass = 0; pass < 2; pass++) {
+    const spells = itemSpells(c, entries)
+    expect(spells.map(spell => spell.name)).toEqual(expected)
+    expect(spells.every(spell => spell.rank === 1 && spell.frequency === 'Staff charges')).toBe(true)
+  }
+})
+
 it('gives the automatic voyager pack both seventh-rank travel options', () => {
   const entries = [official('Fighter'), official("Voyager's Pack"), official('Teleport'), official('Interplanar Teleport')]
   const spells = itemSpells({ ...base, level: 17 }, entries).filter(spell => spell.source.name === "Voyager's Pack")

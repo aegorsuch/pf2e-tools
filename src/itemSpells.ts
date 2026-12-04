@@ -109,7 +109,7 @@ const aliases: Record<string, string> = {
   'freedom of movement': 'unfettered movement',
 }
 const catalogs = new WeakMap<ContentEntry[], {
-  names: RegExp; nameMatches: Map<string, { name: string; index: number }[]>
+  names: RegExp | Map<string, RegExp>; nameMatches: Map<string, { name: string; index: number }[]>
   spells: Map<string, ContentEntry[]>; items: Map<string, ContentEntry[]>
 }>()
 function catalog(entries: ContentEntry[]) {
@@ -128,7 +128,19 @@ function catalog(entries: ContentEntry[]) {
       }
     }
     const names = [...new Set([...spells.keys(), ...Object.keys(aliases)])].sort((a, b) => b.length - a.length)
-    result = { names: new RegExp(`\\b(?:${names.map(escape).join('|')})\\b`, 'gi'), nameMatches: new Map(), spells, items }
+    let matchers: RegExp | Map<string, RegExp>
+    // Other initials retain the original boundary and case-folding rules.
+    if (names.every(name => /^\w/.test(name))) {
+      const groups = new Map<string, string[]>()
+      for (const name of names) {
+        const group = groups.get(name[0]) ?? []
+        group.push(name)
+        groups.set(name[0], group)
+      }
+      matchers = new Map([...groups].map(([initial, group]) =>
+        [initial, new RegExp(`\\b(?:${group.map(escape).join('|')})\\b`, 'iy')]))
+    } else matchers = new RegExp(`\\b(?:${names.map(escape).join('|')})\\b`, 'gi')
+    result = { names: matchers, nameMatches: new Map(), spells, items }
     catalogs.set(entries, result)
   }
   return result
@@ -138,9 +150,24 @@ function matchingSpellNames(index: ReturnType<typeof catalog>, text: string) {
   let matches = index.nameMatches.get(text)
   if (!matches) {
     matches = []
-    index.names.lastIndex = 0
-    let match: RegExpExecArray | null
-    while ((match = index.names.exec(text))) matches.push({ name: match[0], index: match.index })
+    if (index.names instanceof Map) {
+      const starts = /\b\w/g
+      let start: RegExpExecArray | null
+      while ((start = starts.exec(text))) {
+        const matcher = index.names.get(start[0].toLowerCase())
+        if (!matcher) continue
+        matcher.lastIndex = start.index
+        const match = matcher.exec(text)
+        if (match) {
+          matches.push({ name: match[0], index: match.index })
+          starts.lastIndex = match.index + match[0].length
+        }
+      }
+    } else {
+      index.names.lastIndex = 0
+      let match: RegExpExecArray | null
+      while ((match = index.names.exec(text))) matches.push({ name: match[0], index: match.index })
+    }
     if (index.nameMatches.size >= 2048) index.nameMatches.delete(index.nameMatches.keys().next().value!)
     index.nameMatches.set(text, matches)
   }
