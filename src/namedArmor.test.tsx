@@ -793,14 +793,14 @@ it('names and alphabetizes Scale of Igroon activations for every shield variant'
     const entry = makeNamedShieldEntry(catalog, name)!
     const abilities = namedArmorAbilities(entry)
     expect(abilities.map(ability => ability.name)).toEqual([
-      'Summary', 'Blinding Light', 'Hide and Sneak', 'Reflect Energy', 'Destruction',
+      'Summary', 'Reflect Energy', 'Reflect Light', 'Refract Light', 'Destruction',
     ])
-    expect(abilities.find(ability => ability.name === 'Blinding Light')?.paragraphs.join(' ')).toContain('blinded')
-    expect(abilities.find(ability => ability.name === 'Hide and Sneak')?.paragraphs.join(' ')).toContain('Stealth')
+    expect(abilities.find(ability => ability.name === 'Reflect Light')?.paragraphs.join(' ')).toContain('blinded')
+    expect(abilities.find(ability => ability.name === 'Refract Light')?.paragraphs.join(' ')).toContain('Stealth')
     expect(abilities.find(ability => ability.name === 'Reflect Energy')?.actions).toBe('Free Action')
     const markup = renderToStaticMarkup(<NamedArmorAbilities entry={entry} />)
-    expect(markup.indexOf('Blinding Light')).toBeLessThan(markup.indexOf('Hide and Sneak'))
-    expect(markup.indexOf('Hide and Sneak')).toBeLessThan(markup.indexOf('Reflect Energy'))
+    expect(markup.indexOf('Reflect Energy')).toBeLessThan(markup.indexOf('Reflect Light'))
+    expect(markup.indexOf('Reflect Light')).toBeLessThan(markup.indexOf('Refract Light'))
   }
 })
 
