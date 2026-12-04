@@ -999,8 +999,9 @@ it('toggles Red Cloak of the Inheritor from Statuses without offering Entrench M
   findToggle(content(), label)!({ target: { checked: true } })
   expect(c.armors?.[0]).toMatchObject({ inheritorCloakRed: true, entrenchMeleeActive: false, runes: ['Custom Rune'] })
   const summary = StatusesSummary({ c, entries, save })
-  expect(renderToStaticMarkup(summary)).toContain('Red Cloak of the Inheritor</button>')
-  findButton(summary, 'Red Cloak of the Inheritor')!()
+  expect(renderToStaticMarkup(summary)).toContain('class="spell-action-button" aria-haspopup="dialog">Red Cloak of the Inheritor</button>')
+  expect(findButton(summary, 'Red Cloak of the Inheritor')).toBeUndefined()
+  findToggle(content(), label)!({ target: { checked: false } })
   expect(c.armors?.[0].inheritorCloakRed).toBe(false)
   c = { ...c, armors: [{ ...c.armors![0], worn: false }] }
   expect(renderToStaticMarkup(content())).toContain(`aria-label="${label}" disabled=""`)

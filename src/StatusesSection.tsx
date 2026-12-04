@@ -137,6 +137,17 @@ const spiritAspectStatusName = (c: SectionProps['c'], companion: NonNullable<Sec
   return aspect === 'Alpha' ? 'Aspect of the Alpha'
     : aspect ? `Spirit of the Beast (${companionLabel(companion)}: Aspect of ${aspect})` : undefined
 }
+const alphaAspectEntry = (c: SectionProps['c'], entries: ContentEntry[]) =>
+  selectedFeatEntry(c, entries, 'Spirit of the Alpha')
+    ?? entries.find(entry => entry.kind === 'spell' && !entry.deleted && entry.name === 'Spirit of the Beast'
+      && entry.systems.some(system => c.systems.includes(system)))
+
+function inheritorCloakEntry(c: SectionProps['c'], entries: ContentEntry[], armor: OwnedArmor) {
+  const entry = armorEntry(c, entries, armor.name, armor.id)
+  const ability = namedArmorAbilities(entry).find(ability => ability.name === RED_CLOAK_OF_THE_INHERITOR)
+  return entry && { ...entry, name: RED_CLOAK_OF_THE_INHERITOR,
+    description: ability?.paragraphs.join('\n\n') ?? entry.description }
+}
 
 export const canAim = (c: SectionProps['c']) => c.systems.includes('sf2e') && c.className === 'Operative'
 
@@ -336,9 +347,6 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
       : name === 'Entrench Melee'
         ? () => save({ armors: ownedArmors(c, entries).map(armor => armor.entrenchMeleeActive
           ? { ...armor, entrenchMeleeActive: false } : armor) })
-        : name === RED_CLOAK_OF_THE_INHERITOR
-          ? () => save({ armors: (c.armors ?? ownedArmors(c, entries)).map(armor => isInheritorPlate(armor.name)
-            ? { ...armor, inheritorCloakRed: false } : armor) })
         : name.startsWith('Badger Rage (')
           ? () => save({ companions: c.companions?.map(companion =>
             `Badger Rage (${companion.name || companion.type})` === name
@@ -363,10 +371,17 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
     && entry.systems.some(system => c.systems.includes(system))
     && ['spell', 'feat', 'classFeature'].includes(entry.kind))
   const headerContent = (name: string) => {
-    if (name === 'Aspect of the Alpha') return <span onClick={event => event.stopPropagation()}>
-      <EntryDescription name={name} entry={selectedFeatEntry(c, entries, 'Spirit of the Alpha') ?? headerEntry('Spirit of the Beast')}
-        entries={entries} character={c} hideButtonActions deferDetails />
+    if (name === 'Aspect of the Alpha') return <span className="status-header-info" onClick={event => event.stopPropagation()}>
+      <EntryDescription name={name} entry={alphaAspectEntry(c, entries)}
+        entries={entries} character={c} hideButtonActions deferDetails className="spell-action-button" />
     </span>
+    if (name === RED_CLOAK_OF_THE_INHERITOR) {
+      const armor = ownedArmors(c, entries).find(armor => isInheritorPlate(armor.name) && armor.worn && armor.inheritorCloakRed)
+      return <span className="status-header-info" onClick={event => event.stopPropagation()}>
+        <EntryDescription name={name} entry={armor && inheritorCloakEntry(c, entries, armor)}
+          entries={entries} character={c} hideButtonActions deferDetails className="spell-action-button" />
+      </span>
+    }
     const mutagen = activeMutagens(c, entries).find(item => item.label === name)
     const plating = activePlatings(c).find(item => item.label === name)
     const potion = activePotionEffects(c).find(item => item.label === name)
@@ -731,9 +746,11 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
       name: effectiveSpiritAspect(c, companion) === 'Alpha'
         ? `Aspect of the Alpha (${companionLabel(companion)})` : `Spirit of the Beast (${companionLabel(companion)})`,
       element: <>
-        {effectiveSpiritAspect(c, companion) === 'Alpha' && <input type="checkbox" checked disabled
-          aria-label={`Aspect of the Alpha: ${companionLabel(companion)} status`} />}
-        <SpiritOfTheBeastOptions c={c} save={save} companionId={companion.id} />
+        {effectiveSpiritAspect(c, companion) === 'Alpha' ? <>
+          <input type="checkbox" checked disabled aria-label={`Aspect of the Alpha: ${companionLabel(companion)} status`} />{' '}
+          <EntryDescription name="Aspect of the Alpha" entry={alphaAspectEntry(c, entries)}
+            entries={entries} character={c} hideButtonActions deferDetails className="spell-action-button" />
+        </> : <SpiritOfTheBeastOptions c={c} save={save} companionId={companion.id} />}
       </>,
     })) : []),
     ...(c.companions ?? []).filter(isBadgerCompanion).map(companion => {
@@ -763,10 +780,7 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
       <SpellEffectActions c={c} entries={entries} save={save} entry={shiftEntry} name="Untamed Shift" />
     </> }] : []),
     ...(inheritorArmors.length ? [{ name: RED_CLOAK_OF_THE_INHERITOR, element: <div>{inheritorArmors.map(armor => {
-      const entry = armorEntry(c, entries, armor.name, armor.id)
-      const ability = namedArmorAbilities(entry).find(ability => ability.name === RED_CLOAK_OF_THE_INHERITOR)
-      const cloakEntry = entry && { ...entry, name: RED_CLOAK_OF_THE_INHERITOR,
-        description: ability?.paragraphs.join('\n\n') ?? entry.description }
+      const cloakEntry = inheritorCloakEntry(c, entries, armor)
       const active = !!armor.inheritorCloakRed
       const disabled = !active && !armor.worn
       const toggle = (checked: boolean) => save({ armors: (c.armors ?? ownedArmors(c, entries))
@@ -774,7 +788,8 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
       return <div key={armor.id}>
         <input type="checkbox" aria-label={`${RED_CLOAK_OF_THE_INHERITOR}: ${armor.name} status`}
           checked={active} disabled={disabled} onChange={event => toggle(event.target.checked)} />{' '}
-        <EntryDescription name={RED_CLOAK_OF_THE_INHERITOR} entry={cloakEntry} hideButtonActions />{' '}
+        <EntryDescription name={RED_CLOAK_OF_THE_INHERITOR} entry={cloakEntry} hideButtonActions
+          className="spell-action-button" deferDetails />{' '}
         <ActiveSpellActions name={RED_CLOAK_OF_THE_INHERITOR} entry={cloakEntry} actions="Single Action">
           <label><input type="checkbox" aria-label={`${RED_CLOAK_OF_THE_INHERITOR}: ${armor.name} active`}
             checked={active} disabled={disabled} onChange={event => toggle(event.target.checked)} /> Active</label>

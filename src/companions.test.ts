@@ -111,6 +111,43 @@ describe('animal companions', () => {
     expect(stats(c, 'other').ac).toBe(stats(baseline, 'other').ac + 2)
   })
 
+  it('shares Unified Legion with unmounted animal and construct companions only while its shield is raised and equipped', () => {
+    const c: Character = { ...base, level: 8,
+      companions: [{ id: 'bear', type: 'Bear', name: '' },
+        { id: 'construct', type: CONSTRUCT_COMPANION_NAME, name: '' }],
+      shield: { id: 'legion', name: 'Steel Shield of the Unified Legion', hardness: 16, hp: 64,
+        damage: 0, raised: true, equipped: true } }
+    const catalog = [bear, CONSTRUCT_COMPANION_ENTRY]
+    for (const companion of c.companions!) {
+      const stats = (character: Character) => companionStats(character, catalog, companion.type, undefined, companion.id)!
+      const baseline = stats({ ...c, shield: undefined }).ac
+      expect(stats(c).unifiedLegionShield).toBe(2)
+      expect(stats(c).ac).toBe(baseline + 2)
+      expect(stats({ ...c, mountedCompanionId: companion.id }).ac).toBe(baseline + 2)
+      expect(stats({ ...c, shield: { ...c.shield!, name: 'Shield of the Unified Legion' } }).ac).toBe(baseline + 2)
+      expect(stats({ ...c, shield: { ...c.shield!, raised: false } }).ac).toBe(baseline)
+      expect(stats({ ...c, shield: { ...c.shield!, equipped: false } }).ac).toBe(baseline)
+      expect(stats({ ...c, shield: { ...c.shield!, name: 'Steel Shield' } }).ac).toBe(baseline)
+      expect(stats({ ...c, level: 20, shield: { ...c.shield!, raised: false },
+        feats: [{ ...feat('Shield Paragon'), level: 20 }] }).unifiedLegionShield).toBe(2)
+    }
+  })
+
+  it('does not stack Unified Legion with Protect Companion, Mounted Shield, or Mounted Parry', () => {
+    const weapon = entry('weapon', 'Parrying Sword', { weapon_type: 'Melee', hands: 1 }, 0, ['Parry'])
+    const c: Character = { ...base, level: 8, mountedCompanionId: 'bear', parrying: true,
+      feats: [{ ...feat('Mounted Shield'), level: 6 }, { ...feat('Mounted Parry'), level: 6 }],
+      weapons: [{ id: 'sword', name: weapon.name, potency: 0, striking: 0, runes: [] }],
+      spells: [{ name: 'Protect Companion', rank: 0, cantrip: true }], activeSpells: ['Protect Companion'],
+      protectCompanionId: 'bear', companions: [{ id: 'bear', type: 'Bear', name: '' }],
+      shield: { id: 'legion', name: 'Steel Shield of the Unified Legion', hardness: 16, hp: 64, damage: 0, raised: true } }
+    const catalog = [bear, weapon]
+    const baseline = companionStats({ ...c, shield: undefined, parrying: false, activeSpells: [] }, catalog, 'Bear')!
+    const stats = companionStats(c, catalog, 'Bear')!
+    expect(stats).toMatchObject({ protectCompanion: 1, mountedShield: 2, mountedParry: 1, unifiedLegionShield: 2 })
+    expect(stats.ac).toBe(baseline.ac + 2)
+  })
+
   it('limits shared Beastmaster advancement to earned feats and per-companion choices', () => {
     const c: Character = { ...base, level: 16, feats: [
       { ...feat('Mature Beastmaster Companion'), level: 4 },

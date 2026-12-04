@@ -1,6 +1,8 @@
 import { Children, Fragment, isValidElement, type ReactNode } from 'react'
 import { Info, SourceNote } from './Info'
 import { EntryDescription } from './EntryDescription'
+import { unifiedLegionAllyAcBonus } from './builder'
+import { UNIFIED_LEGION_SHIELD } from './namedArmor'
 import { ADVANCED_TYPES, automaticCompanionEquipment, bardingOptions, companionItemName, beastmasterSpecializationKey, companionAdvancement, companionAdvancementFor,
   companionStats, CONSTRUCT_STAGES, constructCompanionAdvancement, CONSTRUCT_COMPANION_ENTRY, CONSTRUCT_COMPANION_NAME, equippedBarding,
   hasConstructInnovation, isBadgerCompanion, isCompanionEquipmentItem, minionFerocity, specializationOptions } from './companions'
@@ -282,6 +284,19 @@ function SummonedMountToggle({ c, entries, save, mountKey }: SectionProps & { mo
       ...(event.target.checked ? { mountedCompanionId: undefined } : {}) })} /> Mounted</label>
 }
 
+function MinionArmorClass({ c, entries = [], ac, protectedByCompanion = false, showProtectSource = true }: {
+  c?: Character; entries?: ContentEntry[]; ac?: number | null; protectedByCompanion?: boolean; showProtectSource?: boolean
+}) {
+  const aura = c ? unifiedLegionAllyAcBonus(c, entries) : 0
+  const bonus = Math.max(aura, Number(protectedByCompanion))
+  const source = aura ? UNIFIED_LEGION_SHIELD : 'Protect Companion'
+  return <span><small>Armor Class</small><b>{ac == null ? '—' : ac + bonus}</b>
+    {!!bonus && (aura > 0 || showProtectSource) && <SourceNote source={source}
+      note={`+${bonus} Circumstance (${source})${aura ? '; while the shield is raised and this minion is within 30 feet.' : ''}`}
+      inlineSource />}
+  </span>
+}
+
 function SwarmkeeperSwarm({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
   const has = (name: string) => activeFeatsNamed(c, name).length > 0
   const dc = Math.max(classDifficultyClass(c, entries) ?? 0, spellDifficultyClass(c, entries) ?? 0)
@@ -318,8 +333,8 @@ function SwarmkeeperSwarm({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
     <section className="companion-actions"><h5>Defenses</h5>
       <div className="gear-stats">
         <span><small>Hit Points</small><b>{maxHp(c, entries)}</b></span>
-        <span><small>Armor Class</small><b>{base(armorClassBreakdown(c, entries)) + (isMagicHideActive(c, entries, SWARM_TARGET_ID) ? 1 : 0)
-          + (protectCompanionApplies(c, entries, { companionId: SWARM_TARGET_ID }) ? 1 : 0)}</b></span>
+        <MinionArmorClass c={c} entries={entries} ac={base(armorClassBreakdown(c, entries)) + (isMagicHideActive(c, entries, SWARM_TARGET_ID) ? 1 : 0)}
+          protectedByCompanion={protectCompanionApplies(c, entries, { companionId: SWARM_TARGET_ID })} showProtectSource={false} />
         <span><small>Fortitude</small>{signed(base(savingThrowBreakdown(c, entries, 'Fortitude', ranks)))}</span>
         <span><small>Reflex</small>{signed(base(savingThrowBreakdown(c, entries, 'Reflex', ranks)))}</span>
         <span><small>Will</small>{signed(base(savingThrowBreakdown(c, entries, 'Will', ranks)))}</span>
@@ -353,8 +368,8 @@ function SummonedCreature({ name, displayName = name, protectedByCompanion = fal
       </div>)}
     </section>
     <section className="companion-actions"><h5>Defenses</h5><div className="gear-stats">
-      <span><small>Hit Points</small><b>{creature.hp}</b></span><span><small>Armor Class</small><b>{creature.ac + Number(protectedByCompanion)}</b>
-        {protectedByCompanion && <SourceNote source="Protect Companion" note="+1 Circumstance (Protect Companion)" inlineSource />}</span>
+      <span><small>Hit Points</small><b>{creature.hp}</b></span>
+      <MinionArmorClass c={c} entries={entries} ac={creature.ac} protectedByCompanion={protectedByCompanion} />
       {['Fortitude', 'Reflex', 'Will'].map((save, index) => <span key={save}><small>{save}</small>{signed(creature.saves[index])}</span>)}
     </div>{creature.resistances && <div>Resistances {creature.resistances}</div>}</section>
     <section className="companion-actions"><h5>Senses</h5><div><small>Perception</small> <b>{signed(creature.perception)}</b> · {formatSenses(creature.senses)}</div></section>
@@ -384,8 +399,8 @@ export function SummonedFiendCard({ fiend, save, c, entries = [], plant = false,
     <section className="companion-actions"><h5>Attacks</h5>{fiend.attacks.map((attack, index) =>
       <div key={index} className="companion-action"><ActionIcon actions="Single Action" /> {attack}</div>)}</section>
     <section className="companion-actions"><h5>Defenses</h5><div className="gear-stats">
-      <span><small>Hit Points</small><b>{fiend.hp ?? '—'}</b></span><span><small>Armor Class</small><b>{fiend.ac == null ? '—' : fiend.ac + Number(protectedByCompanion)}</b>
-        {protectedByCompanion && <SourceNote source="Protect Companion" note="+1 Circumstance (Protect Companion)" inlineSource />}</span>
+      <span><small>Hit Points</small><b>{fiend.hp ?? '—'}</b></span>
+      <MinionArmorClass c={c} entries={entries} ac={fiend.ac} protectedByCompanion={protectedByCompanion} />
       {['Fortitude', 'Reflex', 'Will'].map((name, index) => <span key={name}><small>{name}</small>{bonus(fiend.saves[index])}</span>)}
     </div>{fiend.resistances && <div>Resistances {fiend.resistances}</div>}
       {fiend.weaknesses && <div>Weaknesses {fiend.weaknesses}</div>}</section>
@@ -802,8 +817,8 @@ export function FollowerCards({ c, entries, save }: SectionProps) {
               follower?.energyTypes?.slice(0, stage >= 2 ? 3 : 2).filter(Boolean).join(' / ').toLowerCase() || 'chosen energy')}</span>
           </div>{stage >= 2 && <small>Magical for overcoming resistances</small>}</div>)}</section>
         <section className="companion-actions"><h5>Defenses</h5><div className="gear-stats">
-          <span><small>Hit Points</small><b>{stats.hp}</b></span><span><small>Armor Class</small><b>{stats.ac + Number(protectedByCompanion)}</b>
-            {protectedByCompanion && <SourceNote source="Protect Companion" note="+1 Circumstance (Protect Companion)" inlineSource />}</span>
+          <span><small>Hit Points</small><b>{stats.hp}</b></span>
+          <MinionArmorClass c={c} entries={entries} ac={stats.ac} protectedByCompanion={protectedByCompanion} />
           {['Fortitude', 'Reflex', 'Will'].map((name, i) => <span key={name}><small>{name}</small>{signed(stats.saves[i])}</span>)}
         </div><div>Kit armor +{stats.armor}, Dexterity cap +{stats.dexCap}</div></section>
         <section className="companion-actions"><h5>Senses</h5><div>Perception {signed(stats.perception)}</div></section>
@@ -918,7 +933,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
           <div className="gear-traits"><span>Large</span></div>
           <SummonedMountToggle c={c} entries={entries} save={save} mountKey="spell:Marvelous Mount" />
           <section className="companion-actions"><h5>Defenses</h5><div className="gear-stats">
-            <span><small>Hit Points</small><b>10</b></span><span><small>Armor Class</small><b>20</b></span></div>
+            <span><small>Hit Points</small><b>10</b></span><MinionArmorClass c={c} entries={entries} ac={20} /></div>
             <div>Automatically fails all saves; disappears at 0 Hit Points.</div></section>
           <section className="companion-actions"><h5>Speed</h5><div>40 feet</div></section>
           <a href="https://2e.aonprd.com/Spells.aspx?ID=1594" target="_blank" rel="noreferrer">Marvelous Mount spell</a>
@@ -967,15 +982,19 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
               const clumsyNote = stats?.clumsy ? '-1 Status (clumsy 1)' : undefined
               const acNote = [stats?.barding ? `+${stats.barding.data.ac} Item (${stats.barding.name}); Dexterity cap +${stats.barding.data.dex_cap}` : undefined,
                 stats?.magicHide ? '+1 Status (Magic Hide)' : undefined,
-                stats?.protectCompanion ? '+1 Circumstance (Protect Companion)' : undefined,
-                stats?.mountedParry && stats.mountedParry >= stats.mountedShield ? `+${stats.mountedParry} Circumstance (Mounted Parry)` : undefined,
-                stats?.mountedShield && stats.mountedShield >= stats.mountedParry ? `+${stats.mountedShield} Circumstance (Mounted Shield)` : undefined,
+                stats?.protectCompanion && stats.protectCompanion > stats.unifiedLegionShield ? '+1 Circumstance (Protect Companion)' : undefined,
+                stats?.mountedParry && stats.mountedParry >= stats.mountedShield && stats.mountedParry > stats.unifiedLegionShield ? `+${stats.mountedParry} Circumstance (Mounted Parry)` : undefined,
+                stats?.mountedShield && stats.mountedShield >= stats.mountedParry && stats.mountedShield > stats.unifiedLegionShield ? `+${stats.mountedShield} Circumstance (Mounted Shield)` : undefined,
+                stats?.unifiedLegionShield && stats.unifiedLegionShield >= Math.max(stats.mountedParry, stats.mountedShield, stats.protectCompanion)
+                  ? `+${stats.unifiedLegionShield} Circumstance (${UNIFIED_LEGION_SHIELD}; within 30 feet while raised)` : undefined,
                 stats?.clumsy ? '-1 Status (clumsy 1; Enlarge Companion)' : undefined,
                 stats?.badgerRage ? '-1 (Badger Rage)' : undefined].filter(Boolean).join('; ') || undefined
               const acSource = [stats?.barding?.name, stats?.magicHide ? 'Magic Hide' : undefined,
-                stats?.protectCompanion ? 'Protect Companion' : undefined,
-                stats?.mountedParry && stats.mountedParry >= stats.mountedShield ? 'Mounted Parry' : undefined,
-                stats?.mountedShield && stats.mountedShield >= stats.mountedParry ? 'Mounted Shield' : undefined,
+                stats?.protectCompanion && stats.protectCompanion > stats.unifiedLegionShield ? 'Protect Companion' : undefined,
+                stats?.mountedParry && stats.mountedParry >= stats.mountedShield && stats.mountedParry > stats.unifiedLegionShield ? 'Mounted Parry' : undefined,
+                stats?.mountedShield && stats.mountedShield >= stats.mountedParry && stats.mountedShield > stats.unifiedLegionShield ? 'Mounted Shield' : undefined,
+                stats?.unifiedLegionShield && stats.unifiedLegionShield >= Math.max(stats.mountedParry, stats.mountedShield, stats.protectCompanion)
+                  ? UNIFIED_LEGION_SHIELD : undefined,
                 stats?.clumsy ? 'Enlarge Companion' : undefined, stats?.badgerRage ? 'Badger Rage' : undefined].filter(Boolean).join(', ')
               const specials = [
                 ...(stats?.mount ? [{ name: 'Mount', note: 'While carrying a rider, this companion can use its other Speeds and can move and Support on the same turn. The rider must be at least one size smaller than the companion.' }] : []),
@@ -1566,7 +1585,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
             <div className="gear-stats">
               <span><small>Hit Points</small><b>{familiarEffects.hitPoints}</b></span>
               {minionDefense && <>
-                <span><small>Armor Class</small><b>{minionDefense.ac + Number(protectedFamiliar)}</b></span>
+                <MinionArmorClass c={c} entries={entries} ac={minionDefense.ac} protectedByCompanion={protectedFamiliar} showProtectSource={false} />
                 <span><small>Fortitude</small>{signed(minionDefense.fortitude)}</span>
                 <span><small>Reflex</small>{signed(minionDefense.reflex)}</span>
                 <span><small>Will</small>{signed(minionDefense.will)}</span>
@@ -1676,8 +1695,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
             <h5>Defenses</h5>
             <div className="gear-stats"><span><small>Hit Points</small><b>{c.level * (petAbilities.includes('Tough') || seaFriend ? 7 : 5)}</b></span>
               {minionDefense && <>
-                <span><small>Armor Class</small><b>{minionDefense.ac + Number(protectedByCompanion)}</b>
-                  {protectedByCompanion && <SourceNote source="Protect Companion" note="+1 Circumstance (Protect Companion)" inlineSource />}</span>
+                <MinionArmorClass c={c} entries={entries} ac={minionDefense.ac} protectedByCompanion={protectedByCompanion} />
                 <span><small>Fortitude</small>{signed(minionDefense.fortitude)}</span>
                 <span><small>Reflex</small>{signed(minionDefense.reflex)}</span>
                 <span><small>Will</small>{signed(minionDefense.will)}</span>

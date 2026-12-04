@@ -5,6 +5,67 @@ import { expect, it, vi } from 'vitest'
 import { StatusesContent, StatusesSummary } from './StatusesSection'
 import type { Character, ContentEntry } from './types'
 
+it.each(['Red Cloak of the Inheritor', 'Aspect of the Alpha'])('opens %s rules from both status buttons without changing effects', async name => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const previous = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal')
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+    configurable: true, value(this: HTMLDialogElement) { this.open = true },
+  })
+  const armor: ContentEntry = { id: 'inheritor', name: 'Bastion Plate of the Inheritor', kind: 'armor',
+    systems: ['pf2e'], source: 'official', level: 12, traits: [], effects: [], updatedAt: 0,
+    description: 'Activate (concentrate) Effect The armor cloak becomes red for 1 minute.',
+    data: { named_armor: true, ac: 6, armor_category: 'Heavy' } }
+  const alpha: ContentEntry = { ...armor, id: 'alpha', name: 'Spirit of the Alpha', kind: 'feat',
+    level: 20, description: 'Permanent Alpha aspect rules.', data: {} }
+  const spell: ContentEntry = { ...alpha, id: 'spirit', name: 'Spirit of the Beast', kind: 'spell', level: 2 }
+  const c: Character = { id: 'status-buttons', name: 'Test', systems: ['pf2e'], level: 20,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Cavalier Dedication', type: 'Archetype Feat', level: 2 },
+      { name: alpha.name, type: 'Archetype Feat', level: 20, sourceId: alpha.id }],
+    spells: [{ name: spell.name, rank: 2, cantrip: false }],
+    companions: [{ id: 'bear', type: 'Bear', name: 'Bristle' }],
+    armors: [{ id: armor.id, name: armor.name, worn: true, potency: 0, resilient: 0,
+      runes: ['Custom Rune'], inheritorCloakRed: true }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const entries = [armor, alpha, spell]
+  const save = vi.fn()
+  const snapshot = structuredClone(c)
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<details><StatusesSummary c={c} entries={entries} save={save} />
+      <StatusesContent c={c} entries={entries} save={save} /></details>))
+    const buttons = [...container.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="dialog"]')]
+      .filter(button => button.textContent === name)
+    expect(buttons).toHaveLength(2)
+    expect(container.querySelector('summary')?.contains(buttons[0])).toBe(true)
+    for (const button of buttons) {
+      expect(button.disabled).toBe(false)
+      expect(button.classList.contains('spell-action-button')).toBe(true)
+      await act(async () => button.click())
+      const dialog = container.querySelector<HTMLDialogElement>('dialog[open]')!
+      expect(dialog).not.toBeNull()
+      expect(dialog.textContent).toContain(name === 'Aspect of the Alpha'
+        ? alpha.description : 'The armor cloak becomes red for 1 minute.')
+      expect(container.querySelector('details')?.open).toBe(false)
+      expect(save).not.toHaveBeenCalled()
+      await act(async () => { dialog.open = false; dialog.dispatchEvent(new Event('close')) })
+    }
+    const checkbox = container.querySelector<HTMLInputElement>('[aria-label="Aspect of the Alpha: Bristle status"]')!
+    expect(checkbox.checked).toBe(true)
+    expect(checkbox.disabled).toBe(true)
+    expect(container.querySelector('[aria-label="Spirit of the Beast aspect on Bristle"]')).toBeNull()
+    expect(c).toEqual(snapshot)
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    if (previous) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', previous)
+    else delete (HTMLDialogElement.prototype as { showModal?: () => void }).showModal
+    vi.unstubAllGlobals()
+  }
+})
+
 it('opens Shield and Telluric Power descriptions separately from their status toggles', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const previous = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal')

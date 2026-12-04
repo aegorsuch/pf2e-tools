@@ -995,6 +995,8 @@ export const thunderAndFangActive = (c: Character) =>
 export const shieldAlwaysRaisedSource = (c: Character) => shieldParagonActive(c) ? 'Shield Paragon'
   : shieldGuardStanceActive(c) ? "Paragon's Guard" : thunderAndFangActive(c) ? 'Thunder and Fang' : undefined
 export const shieldRaised = (c: Character) => !!equippedShield(c) && (!!equippedShield(c)?.raised || !!shieldAlwaysRaisedSource(c))
+export const unifiedLegionAllyAcBonus = (c: Character, entries: ContentEntry[]) =>
+  isUnifiedLegionShield(equippedShield(c)?.name) && shieldRaised(c) ? raisedShieldBonus(c, entries) : 0
 export const isFeatEffectActive = (c: Character, name: string) =>
   !!activeFeatsNamed(c, name).length && (!!c.activeFeatEffects?.includes(name)
     || name === 'Favored Terrain' && !!activeFeatsNamed(c, 'Terrain Master').length)
