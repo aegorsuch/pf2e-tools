@@ -960,6 +960,19 @@ it.each([[1, 1], [3, 2], [5, 3], [9, 5]])('scales Caustic Blast rank %i to %id8 
     .toContain(`title="Two Actions; Damage: ${dice}d8 acid; Critical failure: ${dice} persistent acid"`)
 })
 
+it.each([9, 10])('rolls both Atomic Blast damage components without heightening at rank %i', rank => {
+  const entry: ContentEntry = { id: 'atomic-blast', name: 'Atomic Blast', systems: ['sf2e'], kind: 'spell',
+    source: 'official', level: 9, traits: [], description: '', data: { actions: 'Three Actions' }, effects: [], updatedAt: 1 }
+  expect(spellDamage(entry.name, 8)).toEqual([])
+  expect(spellActionRolls(entry.name, rank, entry)).toEqual([{
+    actions: 'Three Actions', damage: { label: 'Damage', dice: 5, sides: 12, type: 'bludgeoning',
+      components: [{ dice: 5, sides: 12, type: 'fire' }] },
+  }])
+  const html = renderToStaticMarkup(<SpellActions name={entry.name} rank={rank} entry={entry} />)
+  expect(html).toContain('aria-label="Roll Atomic Blast: Damage"')
+  expect(html).toContain('<small>5d12 Bludgeoning + 5d12 Fire</small>')
+})
+
 it('rolls every Cataclysm component once without helper text', () => {
   const entry: ContentEntry = { id: 'cataclysm', name: 'Cataclysm', systems: ['pf2e'], kind: 'spell',
     source: 'official', level: 10, traits: [], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 1 }
