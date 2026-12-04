@@ -58,6 +58,37 @@ const c: Character = {
 }
 const owned = (name: string): OwnedWeapon => ({ id: 'bow', name, potency: 0, striking: 0, runes: [] })
 
+it.each(['Bloodletting Kukri', "Shadow's Heart"])('scales %s runes and material while preserving named abilities', name => {
+  const settings = { ...getSettings() }
+  onTestFinished(() => updateSettings(settings))
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['weapon-413', 'equipment-2862', 'equipment-1786'].includes(String(hit._id))), 'pf2e')
+  const entry = gearPickerEntries(entries, 'weapon').find(candidate => candidate.name === name)!
+  expect(entry).toMatchObject({ kind: 'weapon', data: { named_weapon_base: 'Kukri', named_weapon_rules_missing: false } })
+  expect(entry.traits).toEqual(expect.arrayContaining(['Agile', 'Finesse', 'Trip']))
+  expect(entry.description).toContain(name === 'Bloodletting Kukri' ? 'temporary Hit Points' : 'teleport')
+  for (const [level, runes] of [
+    [6, []], [7, ['Wounding']], [10, ['Wounding', 'Serrating']],
+    [13, ['Wounding', 'Serrating', 'Keen']], [16, ['Wounding', 'Serrating', 'Keen', 'Bloodthirsty']],
+  ] as const) {
+    expect(withNamedWeaponState(entry, owned(name), level)?.data.named_weapon_runes).toBe(runes.join(';'))
+  }
+  const weapon = { ...owned(name), runes: ['Flaming'] }
+  const character = { ...c, level: 20, weapons: [weapon] }
+  expect(effectiveWeapon(character, entries, weapon)).toMatchObject({
+    material: 'Orichalcum', potency: 3, striking: 3, runes: ['Wounding', 'Serrating', 'Keen', 'Bloodthirsty', 'Flaming'],
+  })
+  const markup = renderToStaticMarkup(<WeaponList c={character} entries={entries} save={() => {}} />)
+  for (const rune of ['Wounding', 'Serrating', 'Keen', 'Bloodthirsty']) {
+    expect(markup).toContain(`>${rune}</button>`)
+    expect(markup).not.toContain(`aria-label="Remove ${rune} rune"`)
+  }
+  expect(weapon).toMatchObject({ runes: ['Flaming'], potency: 0 })
+  updateSettings({ kukriEnhancements: false })
+  expect(effectiveWeapon(character, entries, weapon).material).toBeUndefined()
+  expect(effectiveWeapon(character, entries, weapon).runes).toEqual(['Flaming'])
+})
+
 it('implements Faultline Hammer and tracks conditional razing against its affected object', () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
   const entries = mapAonHits(hits.filter(hit => ['equipment-3659', 'weapon-281', 'weapon-379'].includes(String(hit._id))), 'pf2e')
