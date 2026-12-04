@@ -39,6 +39,24 @@ it('shows spell damage on the roll button and restores its formula when dismisse
   } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
 })
 
+it('rolls heightened Personal Blizzard cold damage inline using its official action', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  const entry = mapAonHit(hits.find(hit => hit._id === 'spell-1883')!, 'pf2e')!
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SpellActions name={entry.name} rank={5} entry={entry} />))
+    const button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Personal Blizzard: Damage"]')!
+    expect(button.textContent).toContain('1d6+2 Cold')
+    await act(async () => button.click())
+    expect(button.textContent?.trim()).toBe('3 Cold')
+    await act(async () => button.click())
+    expect(button.textContent).toContain('1d6+2 Cold')
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
+
 it('requires Dragon Turret tradition and resets its result when damage type changes', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.spyOn(Math, 'random').mockReturnValue(0)

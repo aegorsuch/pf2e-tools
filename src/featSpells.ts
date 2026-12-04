@@ -273,6 +273,50 @@ export function widespreadFascinationOptions(c: Character, entries: ContentEntry
 
 const WITCH_LESSON_RANKS: Record<string, number> = { 'Basic Lesson': 1, 'Greater Lesson': 3, 'Major Lesson': 5 }
 
+function witchLessonHex(c: Character, entries: ContentEntry[], feat: Character['feats'][number]) {
+  const maxRank = WITCH_LESSON_RANKS[feat.name]
+  if (!maxRank || c.className !== 'Witch' || !c.systems.includes('pf2e') || !feat.choice) return undefined
+  return spellIndex(entries).spells.find(spell => !spell.deleted && spell.systems.includes('pf2e')
+    && spell.name.toLowerCase() === feat.choice!.toLowerCase() && typeof spell.data.witch_lesson === 'string'
+    && spell.traits.some(trait => trait.toLowerCase() === 'hex') && spell.level <= maxRank)
+}
+
+const WITCH_LESSON_SPELLS: Record<string, string[]> = {
+  'lesson of the elements': ['Breathe Fire', 'Gust of Wind', 'Hydraulic Push', 'Pummeling Rubble'],
+  'lesson of calamity': ['Ill Omen'],
+  'lesson of the frozen queen': ['Wall of Ice'],
+  'lesson of favors': ['Mind of Menace'],
+}
+
+export function witchLessonFamiliarSpells(c: Character, entries: ContentEntry[]) {
+  const granted: ContentEntry[] = []
+  const choices: { key: string; entries: ContentEntry[] }[] = []
+  if (c.className !== 'Witch' || !c.systems.includes('pf2e')) return { granted, choices }
+  for (const feat of c.feats) {
+    if (featTakenLevel(feat) > c.level) continue
+    const hex = witchLessonHex(c, entries, feat)
+    if (!hex) continue
+    const lesson = String(hex.data.witch_lesson).toLowerCase()
+    const fallback = WITCH_LESSON_SPELLS[lesson]
+    const candidates = spellIndex(entries).spells.filter(spell => !spell.deleted && spell.systems.includes('pf2e')
+      && !spell.traits.some(trait => trait.toLowerCase() === 'focus')
+      && (fallback ? fallback.some(name => name.toLowerCase() === spell.name.toLowerCase())
+        : String(spell.data.witch_lesson ?? '').toLowerCase() === lesson))
+    if (fallback && fallback.length > 1) {
+      const key = `witch-lesson:${feat.slot ?? hex.name.toLowerCase()}`
+      const selected = c.spells?.find(spell => spell.bookSlot === key)
+      const selectedEntry = candidates.find(spell => spell.id === selected?.entryId
+        || !selected?.entryId && spell.name === selected?.name)
+      if (selectedEntry) granted.push(selectedEntry)
+      else choices.push({ key, entries: candidates })
+    } else {
+      const first = candidates[0]
+      if (first) granted.push(first)
+    }
+  }
+  return { granted, choices }
+}
+
 export function witchLessonOptions(c: Character, entries: ContentEntry[], feat: Character['feats'][number]) {
   const maxRank = WITCH_LESSON_RANKS[feat.name]
   if (!maxRank || c.className !== 'Witch' || !c.systems.includes('pf2e')) return []
@@ -1220,7 +1264,7 @@ function computeGrantedFeatSpells(c: Character, entries: ContentEntry[], consoli
       continue
     }
     if (feat.name in WITCH_LESSON_RANKS && feat.choice) {
-      const spell = witchLessonOptions(c, entries, feat).find(option => option.name === feat.choice)
+      const spell = witchLessonHex(c, entries, feat)
       if (spell) out.push({ entry: spell, source: feat.name, rule: { kind: 'focus', spells: [spell.name], heightened: true },
         rank: Math.ceil(c.level / 2), usageKey: JSON.stringify([selection, feat.name, 'lesson', spell.name.toLowerCase()]) })
       continue

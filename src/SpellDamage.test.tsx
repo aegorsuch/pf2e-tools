@@ -1724,6 +1724,20 @@ it.each([3, 5, 10])('rolls Soul Cutter at rank %i for each action count without 
   })
 })
 
+it.each([3, 4, 10])('rolls Personal Blizzard success damage with flat heightening at rank %i', rank => {
+  const entry: ContentEntry = { id: 'personal-blizzard', name: 'Personal Blizzard', systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 3, traits: ['Cold', 'Focus', 'Hex', 'Witch'], description: '',
+    data: { actions: 'Single Action' }, effects: [], updatedAt: 1 }
+  const damage = { label: 'Damage', dice: 1, sides: 6, bonus: rank - 3, type: 'cold' }
+  expect(spellActionRolls(entry.name, rank, entry)).toEqual([{ actions: 'Single Action', damage }])
+  const html = renderToStaticMarkup(<SpellActions name={entry.name} rank={rank} entry={entry} />)
+  expect(html).toContain(`title="Single Action; Damage: 1d6${rank > 3 ? `+${rank - 3}` : ''} cold"`)
+  expect(html).not.toContain('persistent')
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  expect(rollSpellDamage(damage)).toBe(1 + rank - 3)
+  expect(spellDamage(entry.name, 2)).toEqual([])
+})
+
 it('rolls only Tear the Veil success damage without other save outcomes', () => {
   const entry: ContentEntry = { id: 'tear', name: 'Tear the Veil', systems: ['pf2e'], kind: 'spell',
     source: 'official', level: 10, traits: [], description: '', data: { actions: 'Three Actions' }, effects: [], updatedAt: 1 }

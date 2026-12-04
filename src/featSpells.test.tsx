@@ -8,7 +8,7 @@ import { parseFeatSpellGrants } from './aonQuery'
 import { activeFeatsNamed, canChangeUntamedForm, classDifficultyClass, classSpellcasting, eligibleFeats, featChoiceOptions, featSelectionPrerequisiteChecker, focusSpells, hitPointBonuses, knowsSpell, maxHp, movementSpeeds, oakenResilience, ownedWeapons, resistances, savingThrowBreakdown, senses, spellActiveChange, spellDifficultyClass, temporaryHpGrant, untamedFormOptions, weaponAttack } from './builder'
 import { grantedWardenSpells } from './featChoices'
 import { hellknightTrainingBenefit } from './hellknight'
-import { automaticFeatChoiceKey, boneMagicChoiceOptions, dailyInnateUses, featSpellOptions, grantedFeatSpells, innateTraditionOptions, investigatorEsotericaCantripOptions, unresolvedFeatSpells, refocusRecovery } from './featSpells'
+import { automaticFeatChoiceKey, boneMagicChoiceOptions, dailyInnateUses, featSpellOptions, grantedFeatSpells, innateTraditionOptions, investigatorEsotericaCantripOptions, unresolvedFeatSpells, refocusRecovery, witchLessonFamiliarSpells } from './featSpells'
 import { AnimalFeatureOptions, automatedSpellStatusControls, BoneShieldActions, CompanionSpellOptions, CrocodileFormToggle, DevotionSpellChoice, DinosaurFormOptions, EnergizedFont, FalseVitalityActions, FloralRestoration, FocusPointTracker, InnateSpellUses, PestFormActions, PyreResistEnergyActions, RapidShapeActions, SpellsSection, UntamedFormOptions } from './SpellsSection'
 import { ClassFeatures } from './ClassFeatures'
 import { WeaponList } from './GearSection'
@@ -3430,6 +3430,31 @@ it('grants Witch patron hex cantrip, Cackle and chosen lesson hexes as focus spe
   expect(focusSpells(c, all).points).toBe(3)
   expect(featSpellOptions(c, all, c.feats[1])?.map(spell => spell.name)).toEqual(['Veil of Dreams'])
   expect(featSpellOptions(c, all, c.feats[2])?.map(spell => spell.name)).toEqual(['Personal Blizzard'])
+})
+
+it('derives learned spells from the selected Witch lessons, including out-of-tradition and higher-rank spells', () => {
+  const names = ['Veil of Dreams', 'Sleep', 'Personal Blizzard', 'Wall of Wind', 'Curse of Death', 'Raise Dead',
+    'Return the Favor', 'Mind of Menace', 'Elemental Betrayal', 'Breathe Fire', 'Gust of Wind', 'Hydraulic Push', 'Pummeling Rubble']
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const entries = mapAonHits(hits.filter(hit => names.includes(String(hit._source?.name)) && hit._source?.category === 'spell'), 'pf2e')
+  const c: Character = { ...base, className: 'Witch', level: 10, feats: [
+    { name: 'Basic Lesson', type: 'Class Feat', level: 2, choice: 'Veil of Dreams', slot: 'class:2:0' },
+    { name: 'Greater Lesson', type: 'Class Feat', level: 6, choice: 'Personal Blizzard', slot: 'class:6:0' },
+    { name: 'Major Lesson', type: 'Class Feat', level: 10, choice: 'Curse of Death', slot: 'class:10:0' },
+    { name: 'Major Lesson', type: 'Class Feat', level: 14, choice: 'Return the Favor', slot: 'class:14:0' },
+  ] }
+  expect(witchLessonFamiliarSpells(c, entries).granted.map(entry => entry.name).sort())
+    .toEqual(['Raise Dead', 'Sleep', 'Wall of Wind'])
+  expect(knowsSpell(c, entries, 'Wall of Wind')).toBe(true)
+  expect(witchLessonFamiliarSpells({ ...c, level: 14 }, entries).granted.map(entry => entry.name)).toContain('Mind of Menace')
+  expect(focusSpells(c, entries).spells.map(spell => spell.name)).toEqual(expect.arrayContaining(['Veil of Dreams', 'Personal Blizzard', 'Curse of Death']))
+  const elements = { ...c, feats: [{ ...c.feats[0], choice: 'Elemental Betrayal' }] }
+  const choices = witchLessonFamiliarSpells(elements, entries).choices
+  expect(choices[0].entries.map(entry => entry.name).sort()).toEqual(['Breathe Fire', 'Gust of Wind', 'Hydraulic Push', 'Pummeling Rubble'])
+  const wind = choices[0].entries.find(entry => entry.name === 'Gust of Wind')!
+  const chosen = { ...elements, spells: [{ name: wind.name, entryId: wind.id, rank: wind.level, cantrip: false, bookSlot: choices[0].key }] }
+  expect(witchLessonFamiliarSpells(chosen, entries).granted.map(entry => entry.name)).toEqual(['Gust of Wind'])
+  expect(witchLessonFamiliarSpells(chosen, entries).choices).toEqual([])
 })
 
 it('does not offer a Qi spell already chosen on another Qi feat', () => {

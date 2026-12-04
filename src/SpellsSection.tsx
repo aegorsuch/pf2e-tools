@@ -14,7 +14,7 @@ import { matchesSpellSearch } from './spellSearch'
 import { adaptedCantripOptions } from './adaptedCantrip'
 import { barbarianInstinct, conditionValue, intensifiedElementDamage, junkomancerSpellOptions, junkomancerSpellSlots, RESIST_ENERGY_TYPES } from './builder'
 import { companionAdvancementFor, companionStats, effectiveSpiritAspect } from './companions'
-import { classInnateTradition, dailyInnateUses, fixedAncestralCantrip, innateTraditionOptions, gnomeHeritageCantripOptions, gnomeHeritageTradition, grantedFeatSpells, investigatorEsotericaCantripOptions, mageAutomatonOptions, originalNephilimLineage, unresolvedFeatSpells, type limitedSpellUses } from './featSpells'
+import { classInnateTradition, dailyInnateUses, fixedAncestralCantrip, innateTraditionOptions, gnomeHeritageCantripOptions, gnomeHeritageTradition, grantedFeatSpells, investigatorEsotericaCantripOptions, mageAutomatonOptions, originalNephilimLineage, unresolvedFeatSpells, witchLessonFamiliarSpells, type limitedSpellUses } from './featSpells'
 import { fiendOptions, plantOptions, undeadOptions, type SummonedFiend } from './summonedFiends'
 import { SearchableSelect } from './SearchableSelect'
 import { featSpellOptions } from './featSpells'
@@ -2220,21 +2220,26 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     && !knownArcaneSpells.has(entry.name.toLowerCase()))
   const druidList = useMemo(() => druid ? druidSpellList(c, spellIndex.spells)
     : witch ? witchSpellList(c, entries) : undefined,
-    [druid, witch, c.className, c.subclass, c.level, c.feats, c.systems, spellIndex, entries])
+    [druid, witch, c.className, c.subclass, c.level, c.feats, c.spells, c.systems, spellIndex, entries])
   const druidAvailable = useMemo(() => druid ? druidList?.filter(entry => spellAccessGranted(c, entry)) : undefined,
     [druidList, c.spells, c.ancestry, c.ethnicity, c.background, c.achievements, c.featAccessOverrides])
+  const witchLessons = useMemo(() => witch ? witchLessonFamiliarSpells(c, entries) : { granted: [], choices: [] },
+    [witch, c, entries])
+  const lessonNames = useMemo(() => new Set([...witchLessons.granted, ...witchLessons.choices.flatMap(choice => choice.entries)]
+    .map(entry => entry.name.toLowerCase())), [witchLessons])
   const witchBookOptions = useMemo(() => witch
-    ? uniqueSpellVariants((druidList ?? []).filter(entry => spellAccessGranted(c, entry)),
+    ? uniqueSpellVariants((druidList ?? []).filter(entry => lessonNames.has(entry.name.toLowerCase()) || spellAccessGranted(c, entry)),
       entry => [...entry.systems].sort().join(','))
-    : [], [witch, druidList, c])
+    : [], [witch, druidList, c, lessonNames])
   const knownWitchSpells = useMemo(() => {
     const known = new Set((c.spells ?? []).flatMap(spell => relatedSpellNames(spell.name)))
+    for (const entry of witchLessons.granted) for (const name of relatedSpellNames(entry.name)) known.add(name)
     for (const value of Object.values(c.spellcasting?.prepared ?? {})) {
       const entry = spellIndex.byId.get(value) ?? spellIndex.byName.get(value)
       if (entry) for (const name of relatedSpellNames(entry.name)) known.add(name)
     }
     return known
-  }, [c.spells, c.spellcasting?.prepared, spellIndex])
+  }, [c.spells, c.spellcasting?.prepared, spellIndex, witchLessons])
   const witchAvailable = useMemo(() => witch
     ? witchBookOptions.filter(entry => knownWitchSpells.has(entry.name.toLowerCase()))
     : undefined, [witch, witchBookOptions, knownWitchSpells])
@@ -2480,6 +2485,9 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     ...dirge?.filter(entry => !c.spells?.some(spell => spell.name === entry.name))
       .map(entry => ({ name: entry.name, entryId: entry.id,
         group: groupLabel(entry.name, entry.id, entry.level, entry.traits.some(trait => trait.toLowerCase() === 'cantrip')), index: -1 })) ?? [],
+    ...witchLessons.granted.filter(entry => !c.spells?.some(spell => spell.name.toLowerCase() === entry.name.toLowerCase()))
+      .map(entry => ({ name: entry.name, entryId: entry.id,
+        group: groupLabel(entry.name, entry.id, entry.level, entry.traits.some(trait => trait.toLowerCase() === 'cantrip')), index: -1 })),
     ...spells.flatMap((s, index) => manualSpells.includes(s) && !programmedSpellNames.has(s.name.toLowerCase())
       && (!druid || !isCommonSpell(spellEntry(s.name, s.entryId)))
       ? [{ name: s.name, entryId: s.entryId, group: groupLabel(s.name, s.entryId, s.rank, s.cantrip), index }] : []),
@@ -2732,9 +2740,11 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
         cantrip: dailyPolymathEntry.traits.some(trait => trait.toLowerCase() === 'cantrip'), forced: true }
       : undefined
     const grantedDirge = new Set(necromancerGrantedDirgeSpells(c))
+    const grantedLesson = new Set(witchLessons.granted.map(entry => entry.name.toLowerCase()))
     const listedSpells = (warriorSpells ?? bloodragerSpells ?? bardSpells ?? clericSpells ?? witchAvailable ?? druidAvailable ?? dirge ?? loanerOnlySpells)
     const listedAvailable = listedSpells?.map(entry => ({ name: entry.name, entryId: entry.id,
-      rank: entry.level, cantrip: entry.traits.some(trait => trait.toLowerCase() === 'cantrip'), forced: grantedDirge.has(entry.name) })) ?? databaseSpells
+      rank: entry.level, cantrip: entry.traits.some(trait => trait.toLowerCase() === 'cantrip'),
+      forced: grantedDirge.has(entry.name) || grantedLesson.has(entry.name.toLowerCase()) })) ?? databaseSpells
       .filter(spell => !forced.some(extra => extra.name === spell.name)).map(spell => ({ ...spell, forced: false }))
     const knownBardSpells = bard ? databaseSpells.filter(spell =>
       !listedAvailable.some(available => available.name.toLowerCase() === spell.name.toLowerCase()))
@@ -2817,7 +2827,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     })
   }, [druidAvailable, witchAvailable, dirge, c, entries, warrior, preparedClass, selectedTradition, spellIndex,
     classSpellEntries, classSpellByName, classSystem, extraSlots, bard,
-    bloodrager, avengerCleric, programmedSpellEntries, selectedGrantNames, preventDuplicateSpells, selectableAdapted])
+    bloodrager, avengerCleric, programmedSpellEntries, selectedGrantNames, preventDuplicateSpells, selectableAdapted, witchLessons])
   const slotIncreaseNotesByRank = useMemo(() => spellSlotIncreaseNotes(c, entries), [c, entries])
   const allFocus = [...otherFocus.map(spell => ({ name: spell.name, entryId: undefined, index: -1 })),
     ...listedSpells.filter(spell => spell.group === 'Focus Spells')].sort((a, b) => a.name.localeCompare(b.name))
@@ -2892,6 +2902,12 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     if (bookSource === 'Bard') {
       save({ spells: [...(c.spells ?? []), { name: entry.name, entryId: entry.id, rank: entry.level,
         cantrip: entry.traits.some(trait => trait.toLowerCase() === 'cantrip'), bookSlot: ESOTERIC_POLYMATH_BOOK_SLOT }] })
+      return
+    }
+    if (bookSource === 'Witch') {
+      const choice = witchLessons.choices.find(choice => choice.entries.some(option => option.id === entry.id))
+      save({ spells: [...(c.spells ?? []), { name: entry.name, entryId: entry.id, rank: entry.level,
+        cantrip: entry.traits.some(trait => trait.toLowerCase() === 'cantrip'), ...(choice ? { bookSlot: choice.key } : {}) }] })
       return
     }
     const rankSlots = wizardSpellbookSlots.filter(candidate => candidate.rank === bookRank)
@@ -3394,7 +3410,8 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       {!necromancer && !wizardBookUser && (() => {
         const standalone = witch ? listedSpells.filter(spell => {
           const saved = spells[spell.index]
-          if (!saved || saved.bookSlot) return true
+          if (!saved) return !witchLessons.granted.some(entry => entry.name === spell.name)
+          if (saved.bookSlot && !saved.bookSlot.startsWith('witch-lesson:')) return true
           return !(druidList ?? []).some(entry => saved.entryId
             ? entry.id === saved.entryId : entry.name.toLowerCase() === saved.name.toLowerCase())
         }) : listedSpells

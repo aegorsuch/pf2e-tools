@@ -273,6 +273,21 @@ it('uses the shared rank book editor for Witch familiar spells and prepares only
   expect(choices(html, 'Spell Rank 1 slot 1')).not.toContain('Grim Tendrils')
 })
 
+it('lets a Witch prepare a lesson spell outside the patron tradition without repeating it below the slots', () => {
+  const patron: ContentEntry = { ...spell('The Resentment'), kind: 'subclass', data: { class: 'Witch', tradition: 'Occult' } }
+  const hex = { ...spell('Personal Blizzard', 3, '', ['Focus', 'Hex']), data: { witch_lesson: 'Lesson of Snow' } }
+  const wind = { ...spell('Wall of Wind', 3, 'Primal'), data: { tradition: 'Primal', witch_lesson: 'Lesson of Snow' } }
+  const c: Character = { ...base, className: 'Witch', subclass: patron.name, level: 6,
+    feats: [{ ...taken('Greater Lesson', 6), choice: hex.name, slot: 'class:6:0' }],
+    spellcasting: { ability: 'int', tradition: 'Occult', rank: 1, slots: {} } }
+  const html = renderAtWitchBookRank(c, [patron, hex, wind], 3)
+  expect(choices(html, 'Spell Rank 3 slot 1')).toContain('Wall of Wind')
+  expect(html).not.toContain('aria-label="Learn Wall of Wind"')
+  expect(html.slice(html.indexOf('<div class="class-spell-slots">'))).not.toContain('aria-label="Remove Wall of Wind"')
+  const before = render({ ...c, level: 5 }, [patron, hex, wind])
+  expect(choices(before, 'Spell Rank 3 slot 1')).not.toContain('Wall of Wind')
+})
+
 it.each([['Arcane', 'force'], ['Divine', 'spirit'], ['Occult', 'mental'], ['Primal', 'fire']])(
   'uses Witch prepared casting tradition %s for Dragon Turret (%s)', (tradition, type) => {
     const patron: ContentEntry = { ...spell('Dragon Patron'), kind: 'subclass', data: { class: 'Witch', tradition } }

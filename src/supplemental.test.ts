@@ -130,6 +130,27 @@ it('provides missing familiar feats without duplicating class equivalents', () =
   { category: 'class', level: 8, key: 'class:8:0' })).toContain(incredible)
 })
 
+it('offers only the native Witch Improved Familiar despite stale supplemental copies', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const official = mapAonHits(hits.filter(hit => /^Improved Familiar(?: \(Witch\))?$/.test(String(hit._source?.name))), 'pf2e')
+  const stale = homebrewCharacterOptions([]).find(entry => entry.name === 'Improved Familiar' && entry.systems.includes('pf2e'))!
+  const entries = [...official, stale, ...homebrewCharacterOptions(official)]
+  const native = official.find(entry => entry.name === 'Improved Familiar (Witch)')!
+  const witch: Character = { ...base, className: 'Witch', level: 8 }
+  const slot = { category: 'class' as const, level: 4, key: 'class:4:0' }
+  const choices = (c: Character, level = 4) => eligibleFeats(entries, c, { ...slot, level },
+    { includeUnmetPrerequisites: true }).filter(entry => entry.name.startsWith('Improved Familiar'))
+  expect(choices(witch)).toEqual([native])
+  expect(choices({ ...witch, feats: [{ name: stale.name, sourceId: stale.id, type: 'Class Feat', level: 4, slot: slot.key }] }))
+    .toEqual([stale])
+  expect(choices({ ...witch, feats: [{ name: stale.name, type: 'Class Feat', level: 4, slot: slot.key }] }))
+    .toEqual([stale])
+  for (const name of [native.name, stale.name]) {
+    expect(choices({ ...witch, feats: [{ name, type: 'Class Feat', level: 2, slot: 'other' }] }, 8)).toEqual([])
+  }
+  expect(choices({ ...witch, className: 'Wizard' })).toContain(stale)
+})
+
 it('creates SLARP Plasma Caster grades with the specific weapon upgrade family', () => {
   const slarp: ContentEntry = { id: 'slarp', systems: ['sf2e'], kind: 'item', source: 'official', name: 'Slarp',
     level: 0, traits: [], description: '', data: { price: 2500 }, effects: [], updatedAt: 0 }

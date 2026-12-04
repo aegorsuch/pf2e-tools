@@ -5,7 +5,7 @@ import { ENERGY_SHIELDING_TYPES, WORN_EQUIPMENT_GROUPS } from './types'
 import { ANCESTRAL_AVATAR, BATTLE_FORM_SPELLS, BATTLE_FORM_WEAPONS, ancestralAvatarForm, animalBattleForm, crocodileBattleForm, dinosaurBattleForm, dragonTransformationForm, insectBattleForm, leviathanBattleForm, naknightBattleForm, pestBattleForm } from './battleForms'
 import { ANIMAL_BRUTALITY_TRAITS, ANIMAL_INSTINCTS, bestialAttackId, DRAGON_FORMS, DRAGON_INSTINCTS, ELEMENTAL_INSTINCTS } from './barbarian'
 import { INITIATE_TRAINING, alloyedAttackChoice, ancestralUnarmedFeatNames, ancestryFeatTraits, canSelectWardenFeat, companionProgressionStage, featTakenLevel, grantedWardenSpells, hasCyborgHeritage, hasWardenChoice, isCompanionAdvancement, isCompanionSpecialization, isRepeatableCompanionSpecialization, selectedFeatEntry, wardenSpellOptions, wardenTierOf } from './featChoices'
-import { DOMAIN_FEATS, EXTRAPLANAR_SUPPLICATION_SPELLS, KITSUNE_SPELL_FAMILIARITY_CANTRIPS, activeCaypinAlly, activeLashuntaAlly, activeShirrenAlly, ancestralMagicAvailable, automaticFeatChoiceKey, boneMagicChoiceOptions, domainFeatSpells, featSpellOptions, fixedAncestralCantrip, grantedFeatSpells, widespreadFascinationOptions } from './featSpells'
+import { DOMAIN_FEATS, EXTRAPLANAR_SUPPLICATION_SPELLS, KITSUNE_SPELL_FAMILIARITY_CANTRIPS, activeCaypinAlly, activeLashuntaAlly, activeShirrenAlly, ancestralMagicAvailable, automaticFeatChoiceKey, boneMagicChoiceOptions, domainFeatSpells, featSpellOptions, fixedAncestralCantrip, grantedFeatSpells, widespreadFascinationOptions, witchLessonFamiliarSpells } from './featSpells'
 import { GODCLAW_DOMAINS, HELLKNIGHT_FAVORED_WEAPONS, ORDER_TRAINING_FEATS, PYRE_ENERGY_TYPES, hellknightBenefitActive, hellknightOrder, hellknightSkillNotes, hellknightTrainingBenefit, hellknightTrainingBenefits, orderTrainingChoices } from './hellknight'
 import { backgroundLoreCount, backgroundLoreOptions, catalogDeityLores, isOpenBackgroundLore, PROFESSION_LORES } from './backgrounds'
 import { familiarityChoiceOptions, uncommonWeapon, weaponFamiliarity } from './weaponFamiliarity'
@@ -2320,6 +2320,8 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
     ...automaticFeatGrants({ ...c, level: Math.min(c.level, slot.level),
       feats: c.feats.filter((feat) => feat.slot !== slot.key) }, entries).map((feat) => feat.name),
   ])
+  if (taken.has('Improved Familiar')) taken.add('Improved Familiar (Witch)')
+  if (taken.has('Improved Familiar (Witch)')) taken.add('Improved Familiar')
   const captainPrior = slot.grantedBy === 'Captain Dedication'
     ? new Set([
       ...c.feats.filter(feat => feat.slot !== slot.key && featTakenLevel(feat) <= slot.level).map(feat => feat.name),
@@ -2329,6 +2331,18 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
   const specializations = c.feats.filter((feat) => feat.slot !== slot.key && isCompanionSpecialization(feat.name)).length
   const generalOnly = slot.category === 'general' && getSettings().generalFeatsOnly
   const classTrait = c.className?.toLowerCase()
+  const improvedFamiliarCopy = (entry: ContentEntry) => entry.name === 'Improved Familiar'
+    && entry.source === 'homebrew' && entry.updatedAt === 1 && entry.id.startsWith('homebrew:improved-familiar-')
+  const nativeImprovedFamiliar = slot.category === 'class' && classTrait
+    ? featsWithTrait(entries, classTrait).find(({ entry }) => entry.source === 'official'
+      && entry.systems.some(system => c.systems.includes(system))
+      && ['Improved Familiar', 'Improved Familiar (Witch)'].includes(entry.name))?.entry : undefined
+  const savedImprovedFamiliar = nativeImprovedFamiliar && c.feats.find(feat => feat.slot === slot.key
+    && feat.name === 'Improved Familiar')
+  const savedImprovedCopy = savedImprovedFamiliar && classTrait ? featsWithTrait(entries, classTrait)
+    .find(({ entry }) => improvedFamiliarCopy(entry) && (!savedImprovedFamiliar.sourceId
+      || entry.id === savedImprovedFamiliar.sourceId))?.entry : undefined
+  const preferredImprovedFamiliar = savedImprovedCopy?.id ?? nativeImprovedFamiliar?.id
   const classArchetype = slot.category === 'class' ? selectedClassArchetype(c, entries)?.name : undefined
   const classArchetypeDedication = classArchetype && c.feats.some(feat => feat.name === `${classArchetype} Dedication`
     && feat.slot !== slot.key && featTakenLevel(feat) <= Math.min(c.level, slot.level))
@@ -2389,6 +2403,8 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
       ? featsWithTrait(entries, candidateTraits[0]) : featIndex(entries)
   const candidates = searchable
     .filter(({ entry: e, traits }) => (!options.name || e.name === options.name)
+      && !(preferredImprovedFamiliar && (e.id === nativeImprovedFamiliar?.id || improvedFamiliarCopy(e))
+        && e.id !== preferredImprovedFamiliar)
       && (e.name !== 'Clan Pistol' || c.ancestry?.trim().toLowerCase() === 'dwarf')
       && (!options.skillRankPrerequisitesOnly
         || /\b(?:trained|expert|master|legendary)\s+(?:in|with)\s+/i.test(String(e.data.prerequisite ?? '')))
@@ -4139,9 +4155,13 @@ export function necromancerDirge(c: Character, entries: ContentEntry[]) {
 export function witchSpellList(c: Character, entries: ContentEntry[]) {
   if (c.className !== 'Witch' || !c.systems.includes('pf2e')) return []
   const traditions = new Set((classSpellcasting(c, entries)?.traditions ?? []).map(tradition => tradition.toLowerCase()))
+  const lesson = witchLessonFamiliarSpells(c, entries)
+  const lessonNames = new Set([...lesson.granted, ...lesson.choices.flatMap(choice => choice.entries)]
+    .map(entry => entry.name.toLowerCase()))
   return entries.filter(entry => entry.kind === 'spell' && !entry.deleted && entry.systems.includes('pf2e')
     && !entry.traits.some(trait => trait.toLowerCase() === 'focus')
-    && tokens(entry.data.tradition).some(tradition => traditions.has(tradition.toLowerCase())))
+    && (lessonNames.has(entry.name.toLowerCase())
+      || tokens(entry.data.tradition).some(tradition => traditions.has(tradition.toLowerCase()))))
     .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
 }
 
@@ -9611,6 +9631,7 @@ export function knowsSpell(c: Character, entries: ContentEntry[], name: string) 
     || name === 'Shield' && selectedShieldCantrip(c, entries)
     || name === 'Tailwind' && selectedTailwind(c, entries)
     || necromancerGrantedDirgeSpells(c).includes(name)
+    || witchLessonFamiliarSpells(c, entries).granted.some(spell => spell.name === name)
     || c.feats.some(feat => featTakenLevel(feat) <= c.level && hasWardenChoice(feat) && feat.choice === name)
     || grantedFeatSpells(c, entries).some(grant => grant.entry.name === name)
     || minorMagicSpells(c, entries).some(spell => spell.name === name)
@@ -9628,6 +9649,7 @@ export function knownSpellNames(c: Character, entries: ContentEntry[]) {
     ...(selectedShieldCantrip(c, entries) ? ['Shield'] : []),
     ...(selectedTailwind(c, entries) ? ['Tailwind'] : []),
     ...necromancerGrantedDirgeSpells(c),
+    ...witchLessonFamiliarSpells(c, entries).granted.map(spell => spell.name),
     ...grantedWardenSpells(c, entries).map(spell => spell.name),
     ...grantedFeatSpells(c, entries).map(grant => grant.entry.name),
     ...minorMagicSpells(c, entries).map(spell => spell.name),
