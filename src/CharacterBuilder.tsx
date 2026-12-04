@@ -1382,7 +1382,8 @@ function GadgetRoll({ entry }: { entry?: ContentEntry }) {
   if (!entry || !isGadget(entry)) return null
   const match = /\bdealing (\d+)d(\d+) ([a-z]+) damage/i.exec(entry.description)
   return match ? <DamageRoll name={entry.name} actions={String(entry.data.actions ?? '') || undefined}
-    damage={{ label: 'Damage', dice: Number(match[1]), sides: Number(match[2]), type: match[3].toLowerCase() }} /> : null
+    damage={{ label: 'Damage', dice: Number(match[1]), sides: Number(match[2]), type: match[3].toLowerCase() }}
+    toggleResult showFormula preserveDamage resultOnButton omitDamageLabel /> : null
 }
 
 function KillersBeltRoll({ name, entry, level }: { name: string; entry?: ContentEntry; level: number }) {
