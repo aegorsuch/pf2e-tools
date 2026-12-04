@@ -1216,16 +1216,21 @@ export function GrenadeSpecialist({ c, entries, save }: SectionProps) {
   const limits = grenadeLimits(c, entries)
   if (!limits) return null
   const known = new Set(knownFormulas(c, entries).map(formula => formulaKey(gadgetBaseName(formula.name))))
-  const candidates = [...new Map(entries.filter(entry => isGrenade(entry)
-    && entry.systems.some(system => c.systems.includes(system)) && entry.level <= c.level
-    && known.has(formulaKey(gadgetBaseName(entry.name)))).map(entry => [formulaKey(entry.name), entry])).values()]
+  const best = new Map<string, ContentEntry>()
+  for (const entry of entries.filter(entry => isGrenade(entry) && entry.systems.some(system => c.systems.includes(system))
+    && entry.level <= c.level && known.has(formulaKey(gadgetBaseName(entry.name))))) {
+    const base = formulaKey(gadgetBaseName(entry.name))
+    const current = best.get(base)
+    if (!current || entry.level > current.level) best.set(base, entry)
+  }
+  const candidates = [...best.values()].map(entry => ({ ...entry, name: gadgetBaseName(entry.name) }))
     .sort((a, b) => a.name.localeCompare(b.name))
   const preparations = c.grenadePreparations ?? []
   const used = c.grenadeUsed ?? []
   return <div className="col">
     <h4>Grenade Specialist <small aria-label="Prepared grenades">{preparations.slice(0, limits.prepared).filter(Boolean).length}/{limits.prepared}</small></h4>
     {Array.from({ length: limits.prepared }, (_, index) => {
-      const current = preparations[index] ?? ''
+      const current = gadgetBaseName(preparations[index] ?? '')
       const grenade = candidates.find(entry => entry.name === current)
       const key = `prepared:${index}`
       return <div className="col" key={index}><div className="row">

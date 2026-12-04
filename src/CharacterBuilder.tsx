@@ -793,6 +793,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
     + groupQuantity('Bombs')
   const bombsPrepared = preparedByCategory(c, entries, 'Bombs')
   const mutagensPrepared = preparedByCategory(c, entries, 'Mutagens')
+  const grenadesPrepared = preparedByCategory(c, entries, 'Grenades')
   const consumableGroupSummary = (group: 'Bombs' | 'Mutagens') => groupQuantity(group)
   const automaticQuantity = (group: EquipmentGroupName) => skillItems.filter(item => item.index < 0 && visibleEquipmentGroup(item.group) === group).length
   const eye = historianEyeSlash(c, entries)
@@ -1258,7 +1259,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         </div>
       </DeferredDetails>}
       <DeferredDetails>
-        <summary className="character-section-summary"><strong>Grenades</strong><span>{grenadePreparationLimit > 0 ? `${(c.grenadePreparations ?? []).slice(0, grenadePreparationLimit).filter(Boolean).length}/${grenadePreparationLimit} Prepared` : grenadeCount}</span></summary>
+        <summary className="character-section-summary"><strong>Grenades</strong><span>{grenadePreparationLimit > 0 ? `${Math.max(grenadesPrepared?.used ?? 0, (c.grenadePreparations ?? []).slice(0, grenadePreparationLimit).filter(Boolean).length)}/${grenadePreparationLimit} Prepared` : grenadeCount}</span></summary>
         <div className="character-section-content">
           <GrenadeSpecialist {...section} />
           <EquipmentGroup {...section} group="Grenades" rows={equipmentGroups.Grenades} hideHeading />
