@@ -1638,6 +1638,23 @@ function spellSummaryData(c: Character, entries: ContentEntry[]) {
   return { spells, granted, featSpells, innate, special, focus, focusPoints, manualSpells, items, itemChoices }
 }
 
+const spellStatusIndexes = new WeakMap<ContentEntry[], Map<string, ContentEntry[]>>()
+function spellStatusEntry(c: Character, entries: ContentEntry[], name: string) {
+  let index = spellStatusIndexes.get(entries)
+  if (!index) {
+    index = new Map()
+    for (const entry of entries) {
+      if (entry.kind !== 'spell' || entry.deleted) continue
+      const key = entry.name.toLowerCase()
+      const matches = index.get(key) ?? []
+      matches.push(entry)
+      index.set(key, matches)
+    }
+    spellStatusIndexes.set(entries, index)
+  }
+  return index.get(name.toLowerCase())?.find(entry => entry.systems.some(system => c.systems.includes(system)))
+}
+
 export function automatedSpellStatusControls({ c, entries, save }: SectionProps) {
   const data = spellSummaryData(c, entries)
   const names = new Set([
@@ -1648,16 +1665,13 @@ export function automatedSpellStatusControls({ c, entries, save }: SectionProps)
     ...data.items.map(spell => spell.name),
     ...c.activeSpells ?? [],
   ])
-  const spellStatusName = (name: string) => {
-    const entry = entries.find(candidate => candidate.kind === 'spell' && !candidate.deleted
-      && candidate.name.toLowerCase() === name.toLowerCase() && candidate.systems.some(system => c.systems.includes(system)))
+  const spellStatusName = (name: string, entry = spellStatusEntry(c, entries, name)) => {
     return entry ? <EntryDescription name={name} entry={entry} entries={entries} character={c} /> : name
   }
   const statusElement = (name: string, toggle: ReactNode) => {
-    const entry = entries.find(candidate => candidate.kind === 'spell' && !candidate.deleted
-      && candidate.name.toLowerCase() === name.toLowerCase() && candidate.systems.some(system => c.systems.includes(system)))
+    const entry = spellStatusEntry(c, entries, name)
     const actions = name === 'Heroism' ? 'Two Actions' : typeof entry?.data.actions === 'string' ? entry.data.actions : ''
-    return <>{toggle}{' '}{spellStatusName(name)}
+    return <>{toggle}{' '}{spellStatusName(name, entry)}
       {name === 'Qi Form' && !!c.activeSpells?.includes(name) && <label> Damage type{' '}
         <select aria-label="Qi Form damage type" value={INNER_UPHEAVAL_TYPES.find(type => type === c.qiFormType) ?? 'force'}
           onChange={event => {

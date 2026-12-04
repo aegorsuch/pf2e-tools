@@ -4,7 +4,7 @@ import { expect, it, onTestFinished, vi } from 'vitest'
 import * as builder from './builder'
 import { activeBattleForm, armorClass, bulkLimits, favoredTerrainBenefits, maxHp, movementSpeeds, ownedWeapons, protectCompanionApplies, protectCompanionTarget, savingThrowBreakdown, temporaryHpGrant, weaponAttack } from './builder'
 import { DeviseAStratagemToggle, HuntPreyToggle, StatusesContent, StatusesSummary, parryTrait } from './StatusesSection'
-import { ProtectCompanionOptions, SpiritOfTheBeastOptions, ZealousConvictionToggle } from './SpellsSection'
+import { automatedSpellStatusControls, ProtectCompanionOptions, SpiritOfTheBeastOptions, ZealousConvictionToggle } from './SpellsSection'
 import { SearchableSelect } from './SearchableSelect'
 import { fulminatingShotBonus } from './fulminatingShot'
 import type { Character, ContentEntry } from './types'
@@ -491,6 +491,37 @@ it('includes Harden Flesh in the active summary only while the feat is active', 
   expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={() => {}} />)).toContain('Harden Flesh')
   expect(renderToStaticMarkup(<StatusesSummary c={{ ...c, feats: [] }} entries={[]} save={() => {}} />)).not.toContain('Harden Flesh')
   expect(renderToStaticMarkup(<StatusesSummary c={{ ...c, hardenFleshActive: false }} entries={[]} save={() => {}} />)).not.toContain('Harden Flesh')
+})
+
+it('reuses spell status lookups while preserving source order, systems, and catalog changes', () => {
+  let reads = 0
+  const c: Character = { id: 'spell-status-index', name: 'Test', systems: ['pf2e'], level: 5,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],
+    spells: [{ name: 'Athletic Rush', rank: 1, cantrip: false }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const first: ContentEntry = { id: 'first', get name() { reads++; return 'athletic rush' },
+    kind: 'spell', systems: ['pf2e'], source: 'official', level: 1, traits: [],
+    description: 'First eligible spell.', data: { actions: 'Single Action' }, effects: [], updatedAt: 0 }
+  const entries: ContentEntry[] = [
+    { ...first, id: 'deleted', deleted: true, description: 'Deleted spell.' },
+    { ...first, id: 'starfinder', systems: ['sf2e'], description: 'Starfinder spell.' },
+    { ...first, id: 'feat', kind: 'feat', description: 'Not a spell.' },
+    first, { ...first, id: 'later', description: 'Later eligible spell.' },
+  ]
+  const controls = (character = c, catalog = entries) =>
+    automatedSpellStatusControls({ c: character, entries: catalog, save: () => {} })
+  controls()
+  reads = 0
+  controls()
+  expect(reads).toBe(0)
+  const markup = (character = c, catalog = entries) =>
+    renderToStaticMarkup(<>{controls(character, catalog).map(control => <span key={control.name}>{control.element}</span>)}</>)
+  expect(markup()).toContain('First eligible spell.')
+  expect(markup()).not.toMatch(/Deleted spell\.|Starfinder spell\.|Not a spell\.|Later eligible spell\./)
+  expect(markup({ ...c, systems: ['sf2e'] })).toContain('Starfinder spell.')
+  const changed = entries.map(entry => entry.id === first.id ? { ...entry, deleted: true } : entry)
+  expect(markup(c, changed)).toContain('Later eligible spell.')
+  expect(markup(c, changed)).not.toContain('First eligible spell.')
 })
 
 it('keeps indexed status actions source-ordered, system-specific, and current after catalog replacement', () => {
