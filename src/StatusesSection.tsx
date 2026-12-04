@@ -7,7 +7,7 @@ import { EntryDescription } from './EntryDescription'
 import { DermalPlatingToggle, SimplePoisons } from './GearSection'
 import { hasDermalPlating } from './builder'
 import { isAncestralEmbrace, isBastionNamedArmor, isImmortalBastion, isIncendiaryArmor, isMountainArmor, mountainPoisonImmunities } from './namedArmor'
-import { activeMutagens, canUseTwoMutagens, mutagenChange, ownedMutagens } from './mutagens'
+import { activeMutagens, activePlatings, canUseTwoMutagens, mutagenChange, ownedMutagens, ownedPlatings } from './mutagens'
 import { DamageRoll } from './SpellDamage'
 import { ANCESTRAL_AVATAR } from './battleForms'
 import { FULMINATING_SHOT_ELEMENTS, fulminatingShotBonus } from './fulminatingShot'
@@ -245,6 +245,7 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
     ...(hasHuntPrey(c, entries) && c.huntPreyActive ? ['Hunt Prey'] : []),
     ...(c.raging ? ['Rage'] : []),
     ...activeMutagens(c, entries).map(mutagen => mutagen.label),
+    ...activePlatings(c).map(plating => plating.label),
     ...(defense.shield && shieldRaised(c) ? [defense.shieldLabel] : []),
     ...(hasDermalPlating(c) && c.dermalPlating?.raised && !c.dermalPlating.damaged ? ['Raise Dermal Plating'] : []),
     ...(defense.boneShield ? (c.boneShieldRaised ? ['Raise Bone Shield'] : [])
@@ -311,6 +312,8 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
           && !activeFeatsNamed(c, 'Spirit of the Alpha').length
           ? () => save({ companions: c.companions?.map(companion =>
             spiritAspectStatusName(c, companion) === name ? { ...companion, spiritAspect: undefined } : companion) })
+        : activePlatings(c).some(plating => plating.label === name)
+          ? () => save(featEffectChange(c, activePlatings(c).find(plating => plating.label === name)!.name, false))
         : activeMutagens(c, entries).some(mutagen => mutagen.label === name)
           ? () => save(mutagenChange(c, entries, activeMutagens(c, entries).find(mutagen => mutagen.label === name)!.name, false))
         : name === 'Inventive Offensive' ? () => save({ inventiveOffensive: undefined })
@@ -623,6 +626,16 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
         </ActiveSpellActions>
       </> }
     }) : []),
+    ...ownedPlatings(c).map(plating => {
+      const active = !!c.activeFeatEffects?.includes(plating.name)
+      const entry = entries.find(candidate => candidate.kind === 'item' && !candidate.deleted && candidate.name === plating.label
+        && candidate.systems.includes('pf2e'))
+      return { name: plating.name, element: <>
+        <input type="checkbox" aria-label={`${plating.name} active (statuses)`} checked={active}
+          onChange={event => save(featEffectChange(c, plating.name, event.target.checked))} />{' '}
+        <EntryDescription name={plating.label} entry={entry} entries={entries} character={c} hideButtonActions />
+      </> }
+    }),
     ...(canDeviseAStratagem(c)
       ? [{ name: 'Devise a Stratagem', element: <DeviseAStratagemToggle c={c} save={save} /> }] : []),
     ...(canAim(c)

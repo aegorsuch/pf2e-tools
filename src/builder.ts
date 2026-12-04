@@ -22,7 +22,7 @@ import { expansiveArrayChoices } from './mechanicTurret'
 import { DRONE_CUSTOMIZATIONS, droneCustomizations } from './drone'
 import { createFeatPrerequisiteChecker, featPrerequisiteSources, type PrerequisiteFacts } from './featPrerequisites'
 import { RUNESMITH_RUNES } from './runesmithRunes'
-import { MUTAGENS, activeMutagen, activeMutagens, mutantPhysique, mutagenAttackModifiers, mutagenArmorClass, mutagenDamage, mutagenItemBonus, mutagenPenalty, mutagenSpeed, mutagenTemporaryHp } from './mutagens'
+import { MUTAGENS, activePlatings, activeMutagen, activeMutagens, mutantPhysique, mutagenAttackModifiers, mutagenArmorClass, mutagenDamage, mutagenItemBonus, mutagenPenalty, mutagenSpeed, mutagenTemporaryHp } from './mutagens'
 import { VENOM_SPUR, TENGU_BITE, TENGU_DOGFANG_BITE, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, ANIMAL_FEATURES, ARMOR_GAUNTLETS, ATTACHED_WEAPONS, CAIRN_FIST, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, DEVOURING_TENTACLE, CROWN_FANGS, FOREST_VINES, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, CLAN_PISTOL, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_GRADES, IRON_FIST, FIRST_WORLD_ARMAMENTS, FLESHWARP_LIVING_WEAPONS, AUTOMATON_CLAW, AUTOMATON_PINCER, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, ENERGY_BLAST, SKYFIRE_WING, ORC_TUSKS, ORC_KNUCKLE_DAGGER_DEXTERITY, OVERSIZED_THROW, PERSISTENT_SPELLS, SHIELD_BASH, SPARK_FIST, SUPPLEMENTAL_WEAPONS, UNTAMED_CLAWS, UNTAMED_JAWS } from './supplemental'
 import { warmaskSource, WARMASK_SOURCES } from './warmask'
 import { armorModifications, armorOverdriveActive, inventorArmorResistances } from './inventorArmor'
@@ -161,6 +161,8 @@ export function temporaryHpGrant(c: Character, entries: ContentEntry[]) {
   const grants: { source: string; value: number }[] = []
   if (isFeatEffectActive(c, 'Heroic Defiance'))
     grants.push({ source: 'Heroic Defiance', value: c.level })
+  const platingHp = activePlatings(c).find(plating => plating.name === 'Ablative Armor Plating')
+  if (platingHp) grants.push({ source: platingHp.label, value: platingHp.value })
   const mutagenHp = mutagenTemporaryHp(c, entries)
   if (mutagenHp) grants.push(mutagenHp)
   if (activeMutagen(c, entries) && c.className === 'Alchemist' && alchemistFields(c, entries).includes('Mutagenist'))

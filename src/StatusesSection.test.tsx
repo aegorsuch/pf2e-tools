@@ -1181,3 +1181,9 @@ it('activates armor Jetpack and treats Paragon Force Field as always active', ()
   expect(renderToStaticMarkup(StatusesContent({ c, entries: lowerGradeEntries, save }))).toContain('aria-label="Force Field (Superior) options"')
   expect(temporaryHpGrant(c, lowerGradeEntries)).toBeUndefined()
 })
+
+it('grants temporary HP from an active ablative armor plating', () => {
+  const c = { id: 'p', name: 'T', systems: ['pf2e'], level: 5, abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0, equipment: [{ name: 'Ablative Armor Plating (Greater)', qty: 1 }], activeFeatEffects: ['Ablative Armor Plating'] } as unknown as Character
+  expect(temporaryHpGrant(c, [])?.value).toBe(20)
+  expect(renderToStaticMarkup(StatusesContent({ c, entries: [], save: () => {} }))).toContain('Ablative Armor Plating active (statuses)')
+})

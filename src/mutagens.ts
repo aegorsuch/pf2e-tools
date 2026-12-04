@@ -125,6 +125,19 @@ export function mutagenArmorClass(c: Character, entries: ContentEntry[] = []) {
   return mutagen && value ? { source: mutagen.label, value, dexCap: 2 } : undefined
 }
 
+export const ABLATIVE_PLATINGS = ['Ablative Armor Plating', 'Ablative Shield Plating'] as const
+const PLATING_HP: Record<string, number> = { Lesser: 5, Moderate: 10, Greater: 20, Major: 30, True: 40 }
+
+export function ownedPlatings(c: Character) {
+  return ABLATIVE_PLATINGS.flatMap(name => {
+    const item = c.equipment.find(owned => owned.qty > 0 && owned.name.startsWith(name))
+    const grade = /\((Lesser|Moderate|Greater|Major|True)\)$/.exec(item?.name ?? '')?.[1] ?? 'Lesser'
+    return item ? [{ name, label: item.name, value: PLATING_HP[grade] }] : []
+  })
+}
+
+export const activePlatings = (c: Character) => ownedPlatings(c).filter(plating => c.activeFeatEffects?.includes(plating.name))
+
 export function mutagenTemporaryHp(c: Character, entries: ContentEntry[] = []) {
   const mutagen = activeMutagens(c, entries).find(item => item.rules.temporaryHp)
   const value = mutagen?.rules.temporaryHp?.[mutagen.grade]
