@@ -1153,6 +1153,7 @@ it('updates equipment groups when inventory or catalog changes', async () => {
     await act(async () => {
       equipment.open = true; equipment.dispatchEvent(new Event('toggle'))
     })
+
     const group = (name: string) => [...equipment.querySelectorAll('.equipment-group')]
       .find(element => element.querySelector('h4')?.textContent === name)?.textContent ?? ''
     expect(group('Grafts')).not.toContain('Test Item')
@@ -1170,6 +1171,42 @@ it('updates equipment groups when inventory or catalog changes', async () => {
       details.querySelector('summary strong')?.textContent === 'Tattoos')!
     await act(async () => { tattoos.open = true; tattoos.dispatchEvent(new Event('toggle')) })
     expect(tattoos.textContent).toContain('Test Item')
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('keeps gadget steppers synchronized with their shared preparation limit', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const names = ['Clockwork Goggles', 'Magnetic Climber']
+  const catalog: ContentEntry[] = names.map(name => ({
+    id: name, name, kind: 'item', systems: ['pf2e'], source: 'official', level: 1,
+    traits: ['Gadget'], description: '', data: {}, effects: [], updatedAt: 0,
+  }))
+  const c: Character = {
+    id: 'gadget-steppers', systems: ['pf2e'], name: 'Test', level: 4, className: 'Fighter',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Gadget Specialist', type: 'Class Feat', level: 4, slot: 'class:4:0' }],
+    equipment: names.map(name => ({ name, qty: 1 })), gadgetFormulaChoices: names,
+    dailyCrafting: { 'clockwork goggles': 1, 'magnetic climber': 1 },
+    lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<CharacterBuilder character={c} catalog={catalog} onClose={() => {}} />))
+    const gadgets = [...container.querySelectorAll('details')].find(details =>
+      details.querySelector('summary strong')?.textContent === 'Gadgets')!
+    await act(async () => { gadgets.open = true; gadgets.dispatchEvent(new Event('toggle')) })
+    for (const name of names) {
+      expect(gadgets.querySelector<HTMLButtonElement>(`[aria-label="Increase ${name} items"]`)?.disabled).toBe(true)
+    }
+    await act(async () => root.render(<CharacterBuilder character={{ ...c,
+      equipment: [c.equipment[1]], dailyCrafting: { 'magnetic climber': 1 } }} catalog={catalog} onClose={() => {}} />))
+    expect(gadgets.querySelector<HTMLButtonElement>('[aria-label="Increase Magnetic Climber items"]')?.disabled).toBe(false)
   } finally {
     await act(async () => root.unmount())
     container.remove()

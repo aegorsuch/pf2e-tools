@@ -93,19 +93,39 @@ function formulaItemIndex(entries: ContentEntry[]) {
   return items
 }
 
-export function preparedByCategory(c: Character, entries: ContentEntry[], category: 'Bombs' | 'Grenades' | 'Snares' | 'Mutagens' | 'Gadgets') {
+const PREPARED_CATEGORIES = ['Bombs', 'Grenades', 'Snares', 'Mutagens', 'Gadgets'] as const
+type PreparedCategory = typeof PREPARED_CATEGORIES[number]
+
+export function preparedByCategories(c: Character, entries: ContentEntry[]) {
   const grants = formulaGrants(c, entries)
   const limits = poolLimits(c, entries, grants.grenades?.prepared, !!grants.investigatorAlchemy)
-  const munitionsBombs = category === 'Bombs' && c.className === 'Gunslinger' && limits.alchemist === undefined ? grants.munitions : undefined
-  const limit = category === 'Snares' ? limits.snare : category === 'Grenades' ? limits.grenade
-    : category === 'Gadgets' ? gadgetLimits(c, entries)?.prepared
-    : munitionsBombs ? munitionsBombs.prepared : limits.alchemist
-  if (limit === undefined) return undefined
+  const munitionsBombs = c.className === 'Gunslinger' && limits.alchemist === undefined ? grants.munitions : undefined
+  const categoryLimits = {
+    Bombs: munitionsBombs ? munitionsBombs.prepared : limits.alchemist,
+    Grenades: limits.grenade, Snares: limits.snare, Mutagens: limits.alchemist, Gadgets: grants.gadgets?.prepared,
+  }
+  const prepared: Partial<Record<PreparedCategory, { used: number; limit: number }>> = {}
+  for (const category of PREPARED_CATEGORIES) {
+    const limit = categoryLimits[category]
+    if (limit !== undefined) prepared[category] = { used: 0, limit }
+  }
+  if (!Object.keys(prepared).length) return prepared
   const batches = c.dailyCrafting ?? {}
   const items = formulaItemIndex(entries)
-  const used = knownFormulas(c, entries, grants).reduce((sum, formula) =>
-    sharesPool(categoryOf(formula, items.get(key(formula.name))), munitionsBombs ? 'Munitions' : category) ? sum + (batches[key(formula.name)] ?? 0) : sum, 0)
-  return { used, limit }
+  for (const formula of knownFormulas(c, entries, grants)) {
+    const actual = categoryOf(formula, items.get(key(formula.name)))
+    const count = batches[key(formula.name)] ?? 0
+    for (const category of PREPARED_CATEGORIES) {
+      const pool = prepared[category]
+      if (pool && sharesPool(actual, category === 'Bombs' && munitionsBombs ? 'Munitions' : category))
+        pool.used += count
+    }
+  }
+  return prepared
+}
+
+export function preparedByCategory(c: Character, entries: ContentEntry[], category: PreparedCategory) {
+  return preparedByCategories(c, entries)[category]
 }
 export function FormulasSummary({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
   const grants = formulaGrants(c, entries)

@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Children, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { expect, it, vi } from 'vitest'
-import { FormulaSearch, FormulasContent, FormulasSection, FormulasSummary, migrateAlchemyItemCounts, preparedByCategory } from './FormulasSection'
+import { FormulaSearch, FormulasContent, FormulasSection, FormulasSummary, migrateAlchemyItemCounts, preparedByCategories, preparedByCategory } from './FormulasSection'
 import { EntryDescription } from './EntryDescription'
 import * as builder from './builder'
 import { BatchStepper, GrenadeSpecialist } from './GearSection'
@@ -523,4 +523,27 @@ it('shows prepared bomb counts for Munitions Crafter and Alchemical Sciences', (
   expect(preparedByCategory(munitions, entries, 'Bombs')).toEqual({ used: 0, limit: 6 })
   const investigator: Character = { ...c, className: 'Investigator', subclass: 'Alchemical Sciences', abilities: { ...c.abilities, int: 16 } }
   expect(preparedByCategory(investigator, entries, 'Bombs')).toEqual({ used: 0, limit: 7 })
+})
+
+it('shares alchemy totals while keeping gadget and grenade pools separate and current', () => {
+  const bomb = item('Fire Bomb', 1, ['Alchemical', 'Bomb'])
+  const mutagen = item('Bestial Mutagen (Lesser)', 1, ['Alchemical', 'Mutagen'])
+  const gadget = item('Clockwork Goggles', 3, ['Gadget'])
+  const grenade = item('Frag Grenade', 1, ['Grenade'])
+  const catalog = [bomb, mutagen, gadget, grenade]
+  const character: Character = { ...c, className: 'Alchemist', level: 4, subclass: 'Bomber',
+    feats: [{ name: 'Gadget Specialist', type: 'Class Feat', level: 4 },
+      { name: 'Grenade Specialist', type: 'Class Feat', level: 4 }],
+    formulas: catalog.map(entry => entry.name),
+    dailyCrafting: { 'fire bomb': 2, 'bestial mutagen': 1, 'clockwork goggles': 1, 'frag grenade': 1, unknown: 9 } }
+  const counts = preparedByCategories(character, catalog)
+  expect(counts.Bombs).toEqual({ used: 3, limit: 4 })
+  expect(counts.Mutagens).toEqual({ used: 3, limit: 4 })
+  expect(counts.Gadgets).toMatchObject({ used: 1 })
+  expect(counts.Grenades).toMatchObject({ used: 1 })
+  expect(counts.Snares).toBeUndefined()
+  expect(preparedByCategories({ ...character, dailyCrafting: { 'fire bomb': 4 } }, catalog).Bombs)
+    .toEqual({ used: 4, limit: 4 })
+  expect(preparedByCategories({ ...character, className: 'Fighter', feats: [] }, catalog)).toEqual({})
+  expect(counts.Bombs).toEqual({ used: 3, limit: 4 })
 })

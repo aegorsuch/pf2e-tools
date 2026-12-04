@@ -185,7 +185,7 @@ export function isAlchemistFieldFormula(entry: ContentEntry, field: string) {
 
 export function formulaSources(c: Character, entries: ContentEntry[]) {
   const active = c.feats.filter(feat => featTakenLevel(feat) <= c.level)
-  const background = entries.find(entry => entry.kind === 'background' && entry.name === c.background)
+  const background = c.background ? entries.find(entry => entry.kind === 'background' && entry.name === c.background) : undefined
   const backgroundFeats = String(background?.data.feat ?? '').split(',').map(formulaKey)
   const snareCrafting = active.some(feat => feat.name === 'Snare Crafting')
     || automaticFeatGrants(c, entries).some(feat => feat.name === 'Snare Crafting')

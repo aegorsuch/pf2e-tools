@@ -25,7 +25,7 @@ import { SpellsPanel } from './SpellsSection'
 import { AIM, RAISE_SHIELD, AimToggle, DeviseAStratagemToggle, HuntPreyToggle, ShieldCantripDescription, StatusesContent, StatusesSummary, parryTrait } from './StatusesSection'
 import { boneShieldActive, canUseGiantStature, hasDermalPlating, isSpellActive, knowsSpell, ringCapacity, ringCount, spellActiveChange, temporaryHpGrant, twinnedDefenseActive } from './builder'
 import { MinionsContent, MinionsSummary } from './MinionsSection'
-import { FormulasContent, FormulasSummary, migrateAlchemyItemCounts, preparedByCategory } from './FormulasSection'
+import { FormulasContent, FormulasSummary, migrateAlchemyItemCounts, preparedByCategories, preparedByCategory } from './FormulasSection'
 import { hasBuiltSnares, SnaresContent, SnaresSummary } from './SnaresSection'
 import { companionEmpathyBracelets, constructCompanionChange, faithfulSteedChange } from './companions'
 import { armorDisplayName, armorEntry, investedArmor, wornArmor, alchemistFields, automaticBackpack, automaticBackpackIndex, automaticSkillItems, equippedHands, historianEyeSlash, hasInvestedTrait, investedEquipmentQuantity, investedItemCount, isQuantumMultitoolAppendage, ownedArmors, ownedShields, tattooInvestmentDetails, totalHandCapacity } from './builder'
@@ -455,7 +455,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
           : investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined} className={itemButtons ? undefined : 'equipment-name'} />{freeNote(
             autoEye && tattoos?.grantedEye ? 'eye-slash' : item.name === 'Storied Skin' && tattoos?.grantedSkin ? 'storied-skin'
               : autoSkillItem && tattoos?.free.has(`skill:${autoSkillItem.name}`) ? `skill:${autoSkillItem.name}` : `equipment:${index}`, display.name)}
-      <ActionIcon entry={displayEntry} />      {(group === 'Mutagens' || group === 'Bombs' || entry && isGadget(entry)) ? null : item.qty > 1 && <span> x{item.qty}</span>}{entry && isGadget(entry) && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={preparedByCategory(c, entries, 'Gadgets')} />}<GadgetRoll entry={entry} />{group === 'Mutagens' && entry && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={prepared} />}{' '}
+      <ActionIcon entry={displayEntry} />      {(group === 'Mutagens' || group === 'Bombs' || entry && isGadget(entry)) ? null : item.qty > 1 && <span> x{item.qty}</span>}{entry && isGadget(entry) && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={prepared} />}<GadgetRoll entry={entry} />{group === 'Mutagens' && entry && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={prepared} />}{' '}
       <KillersBeltRoll name={item.name} entry={entry} level={c.level} />
       {entry && isSupportedMutagen(entry) && <label><input type="checkbox" aria-label={`Active ${gradedItemBase(entry)}`}
         checked={activeMutagens(c, entries).some(mutagen => mutagen.name === gradedItemBase(entry))}
@@ -800,10 +800,11 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const weaponCount = allOwnedWeapons.filter(weapon => !(weapon.attachedTo && ['Bayonet', 'Reinforced Stock'].includes(weapon.name)
     && allOwnedWeapons.some(source => source.id === weapon.attachedTo && source.attachedWeapon === weapon.name))).length
     + groupQuantity('Bombs')
-  const bombsPrepared = preparedByCategory(c, entries, 'Bombs')
-  const mutagensPrepared = preparedByCategory(c, entries, 'Mutagens')
-  const grenadesPrepared = preparedByCategory(c, entries, 'Grenades')
-  const gadgetsPrepared = preparedByCategory(c, entries, 'Gadgets')
+  const preparationCounts = preparedByCategories(c, entries)
+  const bombsPrepared = preparationCounts.Bombs
+  const mutagensPrepared = preparationCounts.Mutagens
+  const grenadesPrepared = preparationCounts.Grenades
+  const gadgetsPrepared = preparationCounts.Gadgets
   const consumableGroupSummary = (group: 'Bombs' | 'Mutagens') => groupQuantity(group)
   const automaticQuantity = (group: EquipmentGroupName) => skillItems.filter(item => item.index < 0 && visibleEquipmentGroup(item.group) === group).length
   const eye = historianEyeSlash(c, entries)
@@ -1284,7 +1285,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       {groupQuantity('Gadgets') > 0 && <DeferredDetails>
         <summary className="character-section-summary"><strong>Gadgets</strong><span>{gadgetsPrepared ? `${gadgetsPrepared.used}/${gadgetsPrepared.limit} Prepared` : groupQuantity('Gadgets')}</span></summary>
         <div className="character-section-content">
-          <EquipmentGroup {...section} group="Gadgets" rows={equipmentGroups.Gadgets} hideHeading />
+          <EquipmentGroup {...section} group="Gadgets" rows={equipmentGroups.Gadgets} prepared={gadgetsPrepared} hideHeading />
         </div>
       </DeferredDetails>}
       <DeferredDetails>
