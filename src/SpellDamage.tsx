@@ -46,6 +46,8 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
         ({ label: `${index + 1}-action damage`, dice, sides: 6, type: 'spirit' })) : []
     case 'Personal Blizzard':
       return rank >= 3 ? [{ label: 'Damage', dice: 1, sides: 6, bonus: rank - 3, type: 'cold' }] : []
+    case 'Glacial Heart':
+      return rank >= 5 ? [{ label: 'Damage', dice: 2 * rank, sides: 6, type: 'cold' }] : []
     case 'Crystallized Vapors': {
       if (rank < 4) return []
       const dice = 1 + Math.floor((rank - 4) / 3)

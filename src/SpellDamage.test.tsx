@@ -1724,6 +1724,17 @@ it.each([3, 5, 10])('rolls Soul Cutter at rank %i for each action count without 
   })
 })
 
+it.each([5, 6, 10])('rolls Glacial Heart cold damage at rank %i without save multipliers', rank => {
+  const entry: ContentEntry = { id: 'glacial-heart', name: 'Glacial Heart', systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 5, traits: ['Focus', 'Hex', 'Witch'], description: '',
+    data: { actions: 'Two Actions' }, effects: [], updatedAt: 1 }
+  const damage = { label: 'Damage', dice: 2 * rank, sides: 6, type: 'cold' }
+  expect(spellActionRolls(entry.name, rank, entry)).toEqual([{ actions: 'Two Actions', damage }])
+  const html = renderToStaticMarkup(<SpellActions name={entry.name} rank={rank} entry={entry} />)
+  expect(html).toContain(`title="Two Actions; Damage: ${2 * rank}d6 cold"`)
+  expect(spellDamage(entry.name, 4)).toEqual([])
+})
+
 it.each([3, 4, 10])('rolls Personal Blizzard success damage with flat heightening at rank %i', rank => {
   const entry: ContentEntry = { id: 'personal-blizzard', name: 'Personal Blizzard', systems: ['pf2e'], kind: 'spell',
     source: 'official', level: 3, traits: ['Cold', 'Focus', 'Hex', 'Witch'], description: '',

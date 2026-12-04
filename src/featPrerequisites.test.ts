@@ -53,6 +53,39 @@ it('orders eligible feats by level and their displayed names', () => {
     .toEqual(['Zebra', 'Anchoring Rope', 'Anchoring Arrow', 'Aardvark'])
 })
 
+it.each([false, true])('allows three Major Lessons at minimum levels 10, 14, and 18 (repeatable metadata: %s)', repeatable => {
+  const lesson = entry('feat', 'Major Lesson', { repeatable }, 10, ['Witch'])
+  const c: Character = { ...base, className: 'Witch', feats: [] }
+  const slot = (level: number) => ({ key: `class:${level}:0`, category: 'class' as const, level })
+  const first = { ...selected(lesson.name, 10), choice: 'Curse of Death' }
+  const second = { ...selected(lesson.name, 14), choice: 'Return the Favor' }
+  const third = { ...selected(lesson.name, 18), choice: 'Glacial Heart' }
+  const once = { ...c, feats: [first] }
+  const twice = { ...c, feats: [first, second] }
+  const thrice = { ...c, feats: [first, second, third] }
+  expect(eligibleFeats([lesson], c, slot(8))).not.toContain(lesson)
+  expect(eligibleFeats([lesson], c, slot(10))).toContain(lesson)
+  expect(eligibleFeats([lesson], once, slot(12))).not.toContain(lesson)
+  expect(eligibleFeats([lesson], once, slot(14))).toContain(lesson)
+  expect(eligibleFeats([lesson], twice, slot(16))).not.toContain(lesson)
+  expect(eligibleFeats([lesson], twice, slot(18))).toContain(lesson)
+  expect(eligibleFeats([lesson], thrice, slot(20))).not.toContain(lesson)
+  expect(featSelectionLevel(lesson, c, [lesson], 'class', slot(10))).toBe(10)
+  expect(featSelectionLevel(lesson, once, [lesson], 'class', slot(14))).toBe(14)
+  expect(featSelectionLevel(lesson, twice, [lesson], 'class', slot(18))).toBe(18)
+  for (const level of [10, 14, 18]) {
+    expect(eligibleFeats([lesson], thrice, slot(level))).toContain(lesson)
+    expect(featSelectionLevel(lesson, thrice, [lesson], 'class', slot(level))).toBe(level)
+  }
+  expect(eligibleFeats([lesson], { ...c, feats: [second, third] }, slot(10))).toContain(lesson)
+  expect(featSelectionPrerequisiteChecker(once, [lesson], slot(12))(lesson).missing).toContain('Level 14')
+  expect(featSelectionPrerequisiteChecker(twice, [lesson], slot(16))(lesson).missing).toContain('Level 18')
+  expect(featSelectionPrerequisiteChecker(thrice, [lesson], slot(20))(lesson).missing)
+    .toContain('Major Lesson can only be selected three times')
+  const duplicate = { ...twice, feats: [first, { ...second, choice: first.choice }] }
+  expect(featSelectionPrerequisiteChecker(duplicate, [lesson], slot(14))(lesson).missing).toContain('a different lesson')
+})
+
 it('restricts Clan Pistol feat selection to actual Dwarves, including bonus slots', () => {
   const clanPistol = entry('feat', 'Clan Pistol', {}, 1, ['Dwarf', 'Human', 'General'])
   const entries = [clanPistol]

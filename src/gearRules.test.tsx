@@ -5162,6 +5162,20 @@ it('links feat-granted Witch attacks to the granting feat', () => {
   expect(html).toContain('Your nails grow into claws.')
 })
 
+it.each([false, true])('names Witch Iron Teeth attacks Teeth, including saved attacks (wild: %s)', wild => {
+  const id = wild ? 'witch:jaws:wild' : 'witch:jaws'
+  const c: Character = { ...base, className: 'Witch', level: 6,
+    feats: [feat("Witch's Armaments", 1, 'Iron Teeth'), ...(wild ? [feat("Wild Witch's Armaments", 6)] : [])] }
+  expect(ownedWeapons(c, []).find(weapon => weapon.id === id)?.name).toBe('Teeth')
+  const saved = { ...c, weapons: [{ id, name: 'Jaws', potency: 2, striking: 2, runes: [] }] }
+  const attacks = ownedWeapons(saved, []).filter(weapon => weapon.id === id)
+  expect(attacks).toEqual([{ id, name: 'Teeth', potency: 2, striking: 2, runes: [] }])
+  expect(weaponAttack(saved, [], attacks[0]).damage).toContain('d8')
+  const html = renderToStaticMarkup(<WeaponList c={saved} entries={[]} save={() => {}} displayOnly />)
+  expect(html).toContain('Teeth')
+  expect(html).not.toContain('Jaws')
+})
+
 it.each(['Laser eye', 'Bone Blade'])('treats %s as a fixed unarmed attack with no hand cost', name => {
   const c: Character = { ...base, systems: ['sf2e'], augmentations: [{ id: 'a', entryId: 'a', name, slot: 'standard' }] }
   const attack = ownedWeapons(c, []).find(weapon => weapon.name.toLowerCase() === name.toLowerCase())!

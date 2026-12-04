@@ -63,7 +63,7 @@ import { fatalMethodOptions, selectedFatalMethod, type FatalMethod } from './fat
 import { WitchwarperAnchor } from './WitchwarperFeatures'
 import { ScrollAdept, OwnedScrollSpell, OwnedSpellChip, ViperSpellGems } from './ScrollsSection'
 import { DailyCraftedInventory, DailyCraftingPreparations } from './DailyCraftingSection'
-import { craftedItemCount, craftedPotionCount } from './dailyCrafting'
+import { craftedItemCount, craftedPotionCount, dailyCraftingSources, dailyPreparationCount } from './dailyCrafting'
 import { selectedShoantiEmblem } from './shoantiEmblem'
 
 const LEVELED_SUBCLASS_CLASSES = ['Alchemist', 'Animist', 'Barbarian', 'Champion', 'Gunslinger', 'Inventor', 'Ranger', 'Rogue']
@@ -831,6 +831,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
     .filter((name, index) => name && !c.grenadeUsed?.[index]).length
   const pairedEmpathyBracelets = companionEmpathyBracelets(c, entries)
   const potionCount = craftedPotionCount(c, entries)
+  const potionSource = dailyCraftingSources(c, entries).find(source => source.kind === 'potion')
   const craftedCount = craftedItemCount(c) - potionCount
   const preparedScrolls = (c.scrollAdeptPreparations ?? []).filter(scroll => scroll && !scroll.used).length + craftedItemCount(c, true)
   const preparedGems = Object.values(c.viperSpellGems ?? {}).filter(gem => !gem.used).length
@@ -1331,7 +1332,9 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
           save={picture => save({ picture })} />}</DeferredContent>
       </DeferredDetails>
       {potionCount > 0 && <DeferredDetails>
-        <summary className="character-section-summary"><strong>Potions</strong><span>{itemCountLabel(potionCount)}</span></summary>
+        <summary className="character-section-summary"><strong>Potions</strong><span>{potionSource
+          ? `${dailyPreparationCount(c, potionSource)}/${potionSource.count * potionSource.quantity} Prepared`
+          : itemCountLabel(potionCount)}</span></summary>
         <DeferredContent>{() => <div className="character-section-content">
           <DailyCraftedInventory {...section} category="Potions" hideHeading />
         </div>}</DeferredContent>

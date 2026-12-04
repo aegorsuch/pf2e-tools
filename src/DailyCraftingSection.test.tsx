@@ -107,12 +107,16 @@ it('syncs prepared copies with inventory consumption and expires only the chosen
     await click(`Increase Cauldron ${potion.name} items`)
     expect(latest.dailyItemPreparations?.cauldron[0]).toMatchObject({ name: potion.name, quantity: 2, remaining: 2 })
     expect(container.textContent).toContain('Potions')
+    const inventoryControl = (action: string) => container.querySelectorAll<HTMLButtonElement>(
+      `[aria-label="${action} Cauldron ${potion.name} items"]`)[1]
+    expect(container.querySelector(`[aria-label="Use crafted ${potion.name}"]`)).toBeNull()
     confirm.mockReturnValueOnce(false)
-    await click(`Use crafted ${potion.name}`)
+    await act(async () => inventoryControl('Decrease').click())
     expect(latest.dailyItemPreparations?.cauldron[0]?.remaining).toBe(2)
-    await click(`Use crafted ${potion.name}`)
+    await act(async () => inventoryControl('Decrease').click())
     expect(latest.dailyItemPreparations?.cauldron[0]?.remaining).toBe(1)
     expect(container.querySelector('[aria-label="Daily Cauldron Healing Potion items"]')?.textContent).toBe('1')
+    expect([...container.querySelectorAll('[aria-label="Daily Cauldron Healing Potion items"]')].map(node => node.textContent)).toEqual(['1', '1'])
     const reset = [...container.querySelectorAll('button')].find(button => button.textContent === 'Daily preparations')!
     confirm.mockReturnValueOnce(false)
     await act(async () => reset.click())
@@ -170,13 +174,63 @@ it.each([1, 2])('shares Witch potion and oil limits and changes preparation coun
     await click(`Decrease Cauldron ${oil.name} items`)
     expect(count()).toBe(step)
     expect(container.querySelector(`[aria-label="Use crafted ${oil.name}"]`)).toBeNull()
-    const inventoryIncrease = container.querySelector<HTMLButtonElement>(`.gear-card [aria-label="Increase Cauldron ${potion.name} items"]`)!
+    const inventoryControl = (action: string) => container.querySelectorAll<HTMLButtonElement>(
+      `[aria-label="${action} Cauldron ${potion.name} items"]`)[1]
+    const inventoryIncrease = inventoryControl('Increase')
     await act(async () => inventoryIncrease.click())
-    expect(count()).toBe(step * 2)
-    await click(`Use crafted ${potion.name}`)
-    expect(count()).toBe(step * 2 - 1)
+    expect(count()).toBe(step + 1)
+    await act(async () => inventoryControl('Decrease').click())
+    expect(count()).toBe(step)
     await click(`Decrease Cauldron ${potion.name} items`)
-    expect(count()).toBe(Math.max(0, step - 1))
+    expect(count()).toBe(0)
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    confirm.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('syncs single-bottle potion counters with Formulae prepared totals and keeps each potion on one row', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  let latest: Character = { ...character, className: 'Witch', level: 20,
+    spellcasting: { ability: 'int', tradition: 'Arcane', rank: 4, slots: {} },
+    dailyItemPreparations: { cauldron: [{ entryId: potion.id, name: potion.name, quantity: 6, remaining: 6 }] } }
+  function Sheet() {
+    const [c, setCharacter] = useState(latest)
+    latest = c
+    const save = (patch: Partial<Character>) => setCharacter(previous => ({ ...previous, ...patch }))
+    return <><FormulasSection c={c} entries={[potion]} save={save} />
+      <DailyCraftedInventory c={c} entries={[potion]} save={save} category="Potions" hideHeading /></>
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const inventoryButton = (action: string) => container.querySelectorAll<HTMLButtonElement>(
+    `[aria-label="${action} Cauldron ${potion.name} items"]`)[1]
+  const expectCount = (count: number) => {
+    expect(container.querySelector('[aria-label="Formula counts"]')?.textContent).toContain(`${count}/6 Prepared`)
+    expect([...container.querySelectorAll('[aria-label="Daily Cauldron Healing Potion items"]')].map(node => node.textContent))
+      .toEqual([String(count), String(count)])
+  }
+  try {
+    await act(async () => root.render(<Sheet />))
+    expectCount(6)
+    expect(inventoryButton('Increase').disabled).toBe(true)
+    await act(async () => inventoryButton('Decrease').click())
+    expectCount(5)
+    expect(inventoryButton('Increase').disabled).toBe(false)
+    await act(async () => inventoryButton('Increase').click())
+    expectCount(6)
+    const formulaDecrease = container.querySelector<HTMLButtonElement>(`[aria-label="Decrease Cauldron ${potion.name} items"]`)!
+    await act(async () => formulaDecrease.click())
+    expectCount(4)
+    const row = [...container.querySelectorAll('strong')].find(element => element.textContent === potion.name)?.parentElement
+    expect(row?.className).toBe('row')
+    expect(row?.querySelector('[aria-label="Roll Healing Potion: Healing"]')).not.toBeNull()
+    expect(row?.querySelector('[aria-label="Increase Cauldron Healing Potion items"]')).not.toBeNull()
+    expect(row?.querySelector('button[aria-label^="Use crafted"]')).toBeNull()
   } finally {
     await act(async () => root.unmount())
     container.remove()
@@ -220,26 +274,30 @@ it('rolls prepared potions inline without consuming and keeps applied Oak after 
   try {
     await act(async () => root.render(<Sheet />))
     const healing = button('Roll Healing Potion (Major): Healing')
-    expect(healing.textContent).toContain('8d8+30 HP')
+    expect(healing.textContent?.trim()).toBe('8d8+30')
     await act(async () => healing.click())
-    expect(healing.textContent).toContain('Healing: 38 HP')
+    expect(healing.textContent?.trim()).toBe('38')
     expect(latest.dailyItemPreparations?.cauldron[0]?.remaining).toBe(1)
     await act(async () => healing.click())
-    expect(healing.textContent).toContain('8d8+30 HP')
+    expect(healing.textContent?.trim()).toBe('8d8+30')
+    expect(container.querySelector('button[aria-label^="Use crafted"]')).toBeNull()
     expect(button('Roll Potion of Retaliation (Fire) (Major): Damage').textContent).toContain('4d8 Fire')
     const roaring = button('Roll Roaring Potion (Greater): Damage')
     expect(roaring.textContent).toContain('10d4 Sonic')
     expect(roaring.title).toContain('DC 38 Fortitude')
-    await act(async () => button('Use crafted Oak Potion').click())
-    expect(latest.dailyItemPreparations?.cauldron[2]).toBeNull()
-    expect(button('Use crafted Oak Potion')).toBeNull()
     const oak = container.querySelector<HTMLInputElement>('[aria-label="Oak Potion active (statuses)"]')!
+    await act(async () => oak.click())
+    expect(latest.activeFeatEffects).toContain('Oak Potion')
+    await act(async () => button('Decrease Cauldron Oak Potion items').click())
+    expect(latest.dailyItemPreparations?.cauldron[2]).toBeNull()
     expect(oak.checked).toBe(true)
     expect(latest.activeFeatEffects).toContain('Oak Potion')
     await act(async () => oak.click())
     expect(latest.activeFeatEffects).not.toContain('Oak Potion')
     expect(container.querySelector('[aria-label="Oak Potion active (statuses)"]')).toBeNull()
-    await act(async () => button('Use crafted Roaring Potion (Greater)').click())
+    const roaringEffect = container.querySelector<HTMLInputElement>('[aria-label="Roaring Potion (Greater) active (statuses)"]')!
+    await act(async () => roaringEffect.click())
+    expect(latest.activeFeatEffects).toContain('Roaring Potion (Greater)')
     expect(button('Roll Roaring Potion (Greater): Damage')).not.toBeNull()
   } finally {
     await act(async () => root.unmount())

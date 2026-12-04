@@ -152,6 +152,14 @@ export function ViperSpellGems({ c, entries, save, inventory = false }: SectionP
   </div>
 }
 
+function SpellGemDetails({ spell, rank }: { spell: ContentEntry; rank: number }) {
+  return <span className="picker-spell-name">
+    {rank > spell.level ? `+${rank - spell.level} ` : ''}
+    <EntryDescription name={spell.name} entry={spell} deferDetails />
+    {' '}<small>{spell.systems.map(system => system.toUpperCase()).join(' / ')}</small>
+  </span>
+}
+
 function ViperGemRow({ c, entries, rank, current, enabled, inventory, update }: {
   c: Character; entries: ContentEntry[]; rank: number
   current?: { spellId: string; name: string; used?: boolean }; enabled: boolean; inventory: boolean
@@ -171,7 +179,7 @@ function ViperGemRow({ c, entries, rank, current, enabled, inventory, update }: 
       alwaysSearchable primaryDetails optionSpell={id => options.find(option => option.id === id)}
       optionLevel={id => options.find(option => option.id === id)?.level} renderDetails={id => {
         const spell = options.find(option => option.id === id)
-        return spell && <EntryDescription name={spell.name} entry={spell} className="picker-details" deferDetails />
+        return spell && <SpellGemDetails spell={spell} rank={rank} />
       }} onPrepare={() => setReady(true)} disabled={!enabled || !!current?.used} onChange={event => {
         const spell = options.find(option => option.id === event.target.value)
         if (event.target.value && !spell) return
@@ -236,7 +244,8 @@ export function OwnedScrollSpell({ c, entries, save, index, entry, gem = false }
       optionSpell={id => options.find(option => option.id === id)} optionLevel={id => options.find(option => option.id === id)?.level}
       renderDetails={id => {
         const spell = options.find(option => option.id === id)
-        return spell && <EntryDescription name={spell.name} entry={spell} className="picker-details" deferDetails />
+        return spell && (gem ? <SpellGemDetails spell={spell} rank={rank} />
+          : <EntryDescription name={spell.name} entry={spell} className="picker-details" deferDetails />)
       }}
       onChange={event => {
         const spell = options.find(option => option.id === event.target.value)

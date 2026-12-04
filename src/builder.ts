@@ -1751,6 +1751,10 @@ export function migrateAdoptedAncestryChoices(c: Character): Partial<Character> 
 
 export function featSelectionLevel(entry: ContentEntry, c: Character, entries: ContentEntry[], category: FeatSlotCategory,
   slot?: { key: string; level: number }) {
+  if (entry.name === 'Major Lesson' && entry.systems.includes('pf2e') && slot) {
+    const prior = c.feats.filter(feat => feat.name === entry.name && feat.slot !== slot.key && featTakenLevel(feat) <= slot.level).length
+    entry = { ...entry, level: Math.max(entry.level, 10 + 4 * prior) }
+  }
   if (entry.name === 'Ancestral Magic' && category === 'ancestry' && slot) {
     return slot.level >= 17 ? 17 : slot.level >= 13 ? 13 : slot.level >= 9 ? 9 : entry.level
   }
@@ -2151,6 +2155,14 @@ export function featSelectionPrerequisiteChecker(c: Character, entries: ContentE
     const missing = [...result.missing.filter(requirement => !planned || !unplanned
       || planned.missing.includes(requirement) || !unplanned.missing.includes(requirement)), ...(directClassDedication ? [] : isDedication(entry) ? archetype.missing(entry) : plannedArchetype.missing(entry)),
       ...(requirements[entry.name] ?? []).filter((name) => !character.feats.some((feat) => feat.name === name))]
+    if (entry.name === 'Major Lesson' && entry.systems.includes('pf2e')) {
+      const requiredLevel = featSelectionLevel(entry, c, entries, slot.category, slot)
+      const others = c.feats.filter(feat => feat.name === entry.name && feat.slot !== slot.key)
+      const selected = c.feats.find(feat => feat.name === entry.name && feat.slot === slot.key)
+      if (slot.level < requiredLevel) missing.push(`Level ${requiredLevel}`)
+      if (others.length >= 3) missing.push('Major Lesson can only be selected three times')
+      if (selected?.choice && others.some(feat => feat.choice === selected.choice)) missing.push('a different lesson')
+    }
     if (entry.id === 'homebrew:guardbreak' && !c.feats.some(feat => feat.slot !== slot.key && feat.name === 'Shield Block')
       && !automaticFeatGrants(character, entries).some(feat => feat.name === 'Shield Block')
       && !tokens(byName(entries, 'background', character.background)?.data.feat).includes('Shield Block')
@@ -2495,6 +2507,10 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
       && (e.name !== "Officer's Education" || c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key).length < 2)
       && (e.name !== 'Adaptive Visual Receptors' || c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key).length < 2)
       && (e.name !== 'Additional Follower' || c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key).length < 3)
+      && (e.name !== 'Major Lesson' || !e.systems.includes('pf2e')
+        || c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key).length < 3
+          && [...c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key).map(featTakenLevel), slot.level]
+            .sort((a, b) => a - b).every((level, index) => level >= 10 + 4 * index))
       && (e.name !== 'Ubiquitous Gadgets' || c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key).length < 2
         && c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key)
           .every(feat => featTakenLevel(feat) <= slot.level ? slot.level >= 14 : featTakenLevel(feat) >= 14))
@@ -2537,7 +2553,8 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
       && (!getSettings().exclusiveCyborgHearts || !CYBORG_HEART_FEATS.includes(e.name)
         || !CYBORG_HEART_FEATS.some(name => name !== e.name && taken.has(name)))
       && (!/^Mortification \(/.test(e.name) || ![...taken].some(name => /^Mortification \(/.test(name)))
-      && (!taken.has(e.name) || e.name === 'Ubiquitous Gadgets' && slot.level >= 14
+      && (!taken.has(e.name) || e.name === 'Major Lesson' && e.systems.includes('pf2e')
+        || e.name === 'Ubiquitous Gadgets' && slot.level >= 14
         && c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key && featTakenLevel(feat) <= slot.level).length === 1
         || e.name === 'Rupture Stomp' && slot.level >= 16
         && c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key && featTakenLevel(feat) <= slot.level).length === 1
@@ -3912,6 +3929,12 @@ export function classExtraSlots(c: Character, entries: ContentEntry[] = []) {
   const extras: ClassSpellSlotExtra[] = c.className === 'Bard' && c.systems.includes('pf2e')
     ? bardRepertoire(c).extras : necromancerExtraSlots(c)
   extras.push(...wizardCurriculumExtras(c, entries), ...bloodlineExtras(c, entries))
+  if (c.className === 'Witch' && c.systems.includes('pf2e') && c.level >= 6
+    && activeFeatsNamed(c, 'Ceremonial Knife').length && carriedWeapons(c, entries).some(weapon => {
+      const entry = weaponEntry(entries, weapon.name, weapon.id)
+      return entry && !entry.deleted && entry.systems.includes('pf2e') && weaponCategory(entry) !== 'Unarmed'
+        && String(entry.data.weapon_group ?? '').trim().toLowerCase() === 'knife'
+    })) extras.push({ key: 'ceremonial-knife', rank: Math.min(8, 1 + Math.floor((c.level - 6) / 2)), source: 'Ceremonial Knife' })
   if (c.className === 'Technomancer' && c.systems.includes('sf2e') && activeFeatsNamed(c, 'Cache Caster').length) {
     const slots = classSpellSlots(c) ?? c.spellcasting?.slots ?? {}
     const rank = Math.max(0, ...Object.entries(slots)
@@ -8609,9 +8632,9 @@ const WITCH_BASE = { ...FIST, systems: ['pf2e' as const] }
 const witchNails = (wild: boolean): ContentEntry => ({ ...WITCH_BASE, id: wild ? 'witch:nails:wild' : 'witch:nails', name: 'Nails',
   traits: ['Agile', 'Unarmed'], data: { ...FIST.data, damage: '1d6 slashing' },
   description: wild ? "If you hit the same enemy with two consecutive nails Strikes, that enemy takes additional slashing damage equal to half your level on the second Strike." : '' })
-const witchJaws = (wild: boolean): ContentEntry => ({ ...WITCH_BASE, id: wild ? 'witch:jaws:wild' : 'witch:jaws', name: 'Jaws',
+const witchJaws = (wild: boolean): ContentEntry => ({ ...WITCH_BASE, id: wild ? 'witch:jaws:wild' : 'witch:jaws', name: 'Teeth',
   traits: ['Unarmed'], data: { ...FIST.data, damage: '1d8 piercing' },
-  description: wild ? 'A creature you critically hit with a jaws Strike must succeed at a Fortitude save against the higher of your class DC or spell DC or become sickened 1.' : '' })
+  description: wild ? 'A creature you critically hit with a teeth Strike must succeed at a Fortitude save against the higher of your class DC or spell DC or become sickened 1.' : '' })
 const witchHair = (deadly: boolean, hexed: boolean, demon: boolean): ContentEntry => {
   const step = (deadly ? 1 : 0) + (demon ? 1 : 0)
   return { ...WITCH_BASE, id: `witch:hair:${+deadly}${+hexed}${+demon}`, name: 'Hair',
@@ -9487,6 +9510,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
       || [...selectedAttacks, ...untamedAttacks].some((entry) => entry.name === weapon.name)))
     .map((weapon) => bestialWeapon(weapon.id) ? { ...weapon, name: bestialWeapon(weapon.id)!.name }
       : weapon.id === 'sf2e:pahtra:claw' && weapon.name !== 'Claws' ? { ...weapon, name: 'Claws' }
+      : ['witch:jaws', 'witch:jaws:wild'].includes(weapon.id) ? { ...weapon, name: 'Teeth' }
       : weapon.id === GAUNTLET.id && gauntlet && weapon.name !== gauntlet.name ? { ...weapon, name: gauntlet.name } : weapon)
   for (const entry of [...(ironFists ? [IRON_FIST] : []), ...(tusks ? [ORC_TUSKS] : []), ...iruxiAttacks, ...automatonAttacks, ...fadrimAttacks, ...fleshwarpAttacks, ...lamashtuAttacks, ...(venomSpur ? [VENOM_SPUR] : []), ...energyBlasts, ...skyfireWings, ...fireTalons, ...stanceSpellAttacks, ...nephilimSelected, ...tenguBite, ...nativeJaws, ...shirrenAttacks, ...goblinAttacks, ...mutantAttacks, ...ijtikriAttacks, ...lashingAttacks, ...naniteAttacks, ...brutalAttacks, ...predatoryAttacks, ...witchSelected, ...venomousJaws,
     ...(haftStriker ? [HAFT_STRIKER_WEAPON] : []), ...(oversizedThrow ? [OVERSIZED_THROW] : []),

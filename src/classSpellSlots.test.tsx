@@ -33,6 +33,24 @@ const findElement = (node: ReactNode, type: unknown, label: string): ReactElemen
   return found
 }
 
+it.each([[6, 1], [7, 1], [8, 2], [9, 2], [10, 3], [18, 7], [19, 7], [20, 8]])(
+  'grants one Ceremonial Knife slot at level %i with rank %i', (level, rank) => {
+    const dagger: ContentEntry = { ...baseEntry('Dagger'), kind: 'weapon', data: { weapon_group: 'Knife' } }
+    const c: Character = { ...base, className: 'Witch', level,
+      feats: [{ name: 'Ceremonial Knife', type: 'Class Feat', level: 6 }],
+      weapons: ['first', 'second'].map(id => ({ id, name: dagger.name, potency: 0, striking: 0, runes: [] })) }
+    const slots = (character: Character, entries = [dagger]) =>
+      classExtraSlots(character, entries).filter(slot => slot.source === 'Ceremonial Knife')
+    expect(slots(c)).toEqual([{ key: 'ceremonial-knife', rank, source: 'Ceremonial Knife' }])
+    expect(slots({ ...c, weapons: [] })).toEqual([])
+    expect(slots({ ...c, feats: [] })).toEqual([])
+    expect(slots({ ...c, className: 'Wizard' })).toEqual([])
+    expect(slots({ ...c, level: 5 })).toEqual([])
+    expect(slots(c, [{ ...dagger, data: { weapon_group: 'Sword' } }])).toEqual([])
+    expect(slots(c, [{ ...dagger, data: { weapon_group: 'Knife', weapon_category: 'Unarmed' } }])).toEqual([])
+    expect(slots({ ...c, weapons: undefined, equipment: [{ name: 'Dagger', qty: 1 }] })).toHaveLength(1)
+  })
+
 it.each([
   ['Champion', 'Divine Warrior', 'Divine', 'cha'],
   ['Ranger', 'Primal Warrior', 'Primal', 'wis'],

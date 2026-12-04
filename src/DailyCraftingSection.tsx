@@ -48,8 +48,8 @@ function CraftingPicker({ c, entries, save, source, index, current }: SectionPro
   </div>
 }
 
-export function PreparedItemCounter({ c, entries, save, source, item }: SectionProps & {
-  source: DailyCraftingSource; item: NonNullable<Preparation>
+export function PreparedItemCounter({ c, entries, save, source, item, individual = false }: SectionProps & {
+  source: DailyCraftingSource; item: NonNullable<Preparation>; individual?: boolean
 }) {
   const preparations = c.dailyItemPreparations?.[source.id] ?? []
   const count = preparations.reduce((sum, current) => sum + (current?.entryId === item.entryId ? current.remaining : 0), 0)
@@ -59,7 +59,7 @@ export function PreparedItemCounter({ c, entries, save, source, item }: SectionP
   const firstEmpty = Array.from({ length: source.count }, (_, index) => index)
     .find(index => !preparations[index]?.remaining)
   const cauldron = source.id === 'cauldron'
-  const step = cauldron ? source.quantity : 1
+  const step = cauldron && !individual ? source.quantity : 1
   const existing = preparations.findIndex(current => current?.entryId === item.entryId && current.remaining > 0)
   const empty = preparations.findIndex(current => !current?.remaining)
   const target = cauldron ? existing >= 0 ? existing : empty >= 0 ? empty : preparations.length
@@ -148,10 +148,9 @@ export function PotionRolls({ name }: { name: string }) {
       <option value="">Damage type</option>
       {energyPotionTypes(name).map(type => <option key={type}>{type}</option>)}
     </select>}
-    <DamageRoll key={`${name}:${energy}`} name={name} damage={damage} disabled={chooseEnergy && !energy}
+    <DamageRoll key={`${name}:${energy}`} name={name} damage={healing ? { ...damage, hideLabel: true, type: '' } : damage} disabled={chooseEnergy && !energy}
       actions={name.includes('Retaliation') ? undefined : 'Single Action'}
-      showFormula toggleResult preserveDamage resultOnButton omitDamageLabel={!healing}
-      buttonLabel={healing ? 'Healing:' : undefined} />
+      showFormula toggleResult preserveDamage resultOnButton omitDamageLabel />
   </span>
 }
 
@@ -189,18 +188,18 @@ export function DailyCraftedInventory({ c, entries, save, scrolls = false, categ
       const craftingSource = sources.find(candidate => candidate.id === source)
       const entry = byId.get(item.entryId)
       const name = item.rank ? `${item.name} (rank ${item.rank})` : item.name
-      return <div className="gear-card" key={key}>
+      return <div className={!scrolls && group === 'Potions' ? 'row' : 'gear-card'} key={key}>
         <strong><EntryDescription name={name} entry={entry} deferDetails /></strong>
-        {!scrolls && craftingSource ? <PreparedItemCounter c={c} entries={entries} save={save} source={craftingSource} item={item} />
+        {!scrolls && craftingSource ? <PreparedItemCounter c={c} entries={entries} save={save} source={craftingSource} item={item} individual={group === 'Potions'} />
           : <span>{stack.reduce((sum, row) => sum + row.item.remaining, 0)}</span>}
         {item.rank && <SpellActions name={item.name} rank={item.rank} entry={entry}
           spellcastingModifier={ability ? abilityMod(c.abilities[ability]) : undefined} />}
         {!scrolls && group === 'Potions' && <PotionRolls name={item.name} />}
-        <button type="button" aria-label={`${scrolls ? 'Cast' : 'Use'} crafted ${name}`}
+        {(scrolls || group !== 'Potions') && <button type="button" aria-label={`${scrolls ? 'Cast' : 'Use'} crafted ${name}`}
           onClick={() => confirmRemoval(`crafted item "${name}"`, () => {
             save({ dailyItemPreparations: consumeCraftedItem(c, source, index),
               ...(potionEffect(item.name) ? potionChange(c, item.name, true) : {}) })
-          })}>{scrolls ? 'Cast' : 'Use'}</button>
+          })}>{scrolls ? 'Cast' : 'Use'}</button>}
       </div>
     })}
   </div>})}</>

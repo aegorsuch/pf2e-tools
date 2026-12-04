@@ -176,8 +176,14 @@ it('prepares, uses, and resets Viper gems without overwriting other ranks', asyn
   try {
     await act(async () => root.render(<Sheet />))
     await click('Rank 1 spell gem')
+    const firstOption = document.querySelector('.picker-option-row')!
+    expect(firstOption.querySelector('.picker-add')?.textContent).toBe('+')
+    expect(firstOption.querySelector('.picker-spell-name')?.textContent).toBe('Blast SF2E')
     await click('Select Blast')
     await click('Rank 2 spell gem')
+    const heightened = document.querySelector('.picker-spell-name')!
+    expect(heightened.textContent).toBe('+1 Blast SF2E')
+    expect([...heightened.querySelectorAll('button')].map(button => button.textContent)).toContain('Blast')
     await click('Select Blast')
     expect(Object.keys(latest.viperSpellGems ?? {})).toEqual(['1', '2'])
     await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Use')!.click())
@@ -192,6 +198,35 @@ it('prepares, uses, and resets Viper gems without overwriting other ranks', asyn
     await act(async () => root.unmount())
     container.remove()
     confirm.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('shows heightening and system labels when selecting a spell for an owned gem', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const gem: ContentEntry = { ...scroll, id: 'gem', name: '2nd-rank spell gem', traits: ['Spell Gem'] }
+  let latest: Character = { ...wizard, equipment: [{ name: gem.name, qty: 1 }] }
+  function Sheet() {
+    const [c, setCharacter] = useState(latest)
+    latest = c
+    const save = (patch: Partial<Character>) => setCharacter(previous => ({ ...previous, ...patch }))
+    return <OwnedScrollSpell c={c} entries={[...entries, gem]} save={save} index={0} entry={gem} gem />
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<Sheet />))
+    await act(async () => container.querySelector<HTMLButtonElement>(`[aria-label="Spell on ${gem.name}"]`)!.click())
+    const row = [...document.querySelectorAll('.picker-option-row')].find(row => row.textContent?.includes('Fear'))!
+    expect(row.querySelector('.picker-spell-name')?.textContent).toBe('+1 Fear PF2E')
+    await act(async () => row.querySelector<HTMLButtonElement>('[aria-label="Select Fear"]')!.click())
+    expect(latest.equipment[0].spellGemSpell).toBe(fear.id)
+    expect(latest.equipment[0].scrollSpell).toBeUndefined()
+    expect(latest.spells).toEqual(wizard.spells)
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
     vi.unstubAllGlobals()
   }
 })

@@ -1545,11 +1545,22 @@ it('separates prepared potions from other crafted items and preserves Oils', () 
     const crafted = markup.slice(craftedStart, markup.indexOf('<strong>Formulae</strong>', craftedStart))
     const potions = markup.slice(markup.indexOf('<strong>Potions</strong>'), markup.indexOf('<strong>Shield</strong>'))
     expect(potions).toContain('2 Items')
-    expect(potions).toContain('Use crafted Healing Potion')
+    expect(potions).toContain('Roll Healing Potion: Healing')
+    expect(potions).not.toContain('Use crafted')
     expect(potions).not.toContain('Blessed Oil')
     expect(crafted).toContain('Use crafted Blessed Oil')
     expect(crafted).not.toContain('Healing Potion')
-    expect(markup.match(/Use crafted Healing Potion/g)).toHaveLength(1)
+    expect(markup.match(/Roll Healing Potion: Healing/g)).toHaveLength(1)
+    const prepared = renderToStaticMarkup(<CharacterBuilder character={{ ...c, className: 'Witch', level: 20,
+      feats: [{ name: 'Cauldron', type: 'Class Feat', level: 1 }, { name: 'Double, Double', type: 'Class Feat', level: 10 }],
+      cauldronFormulaChoices: [potion.name, oil.name],
+      spellcasting: { ability: 'int', tradition: 'Arcane', rank: 4, slots: {} },
+      dailyItemPreparations: { cauldron: [
+        { entryId: potion.id, name: potion.name, quantity: 4, remaining: 4 },
+        { entryId: oil.id, name: oil.name, quantity: 1, remaining: 1 },
+      ] },
+    }} onClose={() => {}} />)
+    expect(prepared).toContain('<strong>Potions</strong><span>5/6 Prepared</span>')
     const empty = renderToStaticMarkup(<CharacterBuilder character={{ ...c, dailyItemPreparations: {} }} onClose={() => {}} />)
     expect(empty).not.toContain('<strong>Potions</strong>')
   } finally {

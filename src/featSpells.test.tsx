@@ -3457,6 +3457,22 @@ it('derives learned spells from the selected Witch lessons, including out-of-tra
   expect(witchLessonFamiliarSpells(chosen, entries).choices).toEqual([])
 })
 
+it.each([
+  ['Curse of Death', 'Raise Dead'],
+  ['Glacial Heart', 'Wall of Ice'],
+  ['Restorative Moment', 'Field of Life'],
+])('grants the major lesson hex %s and teaches the familiar %s', (hex, learned) => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const entries = mapAonHits(hits.filter(hit => [hex, learned].includes(String(hit._source?.name))
+    && hit._source?.category === 'spell'), 'pf2e')
+  const c: Character = { ...base, className: 'Witch', level: 10,
+    feats: [{ name: 'Major Lesson', type: 'Class Feat', level: 10, choice: hex, slot: 'class:10:0' }] }
+  expect(focusSpells(c, entries).spells.map(spell => spell.name)).toContain(hex)
+  expect(witchLessonFamiliarSpells(c, entries).granted.map(spell => spell.name)).toEqual([learned])
+  expect(knowsSpell(c, entries, learned)).toBe(true)
+  expect(witchLessonFamiliarSpells({ ...c, level: 9 }, entries).granted).toEqual([])
+})
+
 it('does not offer a Qi spell already chosen on another Qi feat', () => {
   const spells = [{ ...entry('Qi Blast', 'spell', {}, ['Focus', 'Monk']), level: 3 },
     { ...entry('Shrink the Span', 'spell', {}, ['Focus', 'Monk']), level: 3 }]

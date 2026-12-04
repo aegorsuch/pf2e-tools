@@ -76,9 +76,10 @@ function spellSlotCounts(c: Character, entries: ContentEntry[]) {
   const automatic = classSpellSlots(c)
   const slots = isSpontaneousClass(c) ? automatic ?? c.spellcasting?.slots ?? {}
     : classRepertoireRows(c) ?? automatic ?? c.spellcasting?.slots ?? {}
+  const extras = classExtraSlots(c, entries)
   const manualCacheSlots = automatic === undefined
-    ? classExtraSlots(c, entries).filter(extra => extra.source === 'Cache Caster') : []
-  const robes = automatic !== undefined ? classExtraSlots(c, entries).find(extra => extra.key === 'library-robes') : undefined
+    ? extras.filter(extra => extra.source === 'Cache Caster') : []
+  const robes = automatic !== undefined ? extras.find(extra => extra.key === 'library-robes') : undefined
   const benefits = familiarSpellBenefits(c, entries, automatic ?? slots)
   const counts: Record<number, number> = {}
   for (let rank = 0; rank <= 10; rank++)
@@ -87,6 +88,7 @@ function spellSlotCounts(c: Character, entries: ContentEntry[]) {
       + (automatic === undefined && manualLoanerSlotRank(c) === rank ? activeFeatsNamed(c, 'Loaner Spell').length : 0)
       + Number(automatic === undefined && westyrSlotRank(c) === rank)
       + Number(robes?.rank === rank)
+      + Number(extras.some(extra => extra.key === 'ceremonial-knife' && extra.rank === rank))
       + Number(rank === 0 && benefits.cantrip) + Number(rank === benefits.batteryRank)
   return counts
 }
@@ -1796,7 +1798,7 @@ export function SpellsSummary({ c, entries, data }: Pick<SectionProps, 'c' | 'en
   const witchwarper = witchwarperParadox(c)
   const slots = classRepertoireRows(c) ?? (classSpellcasting(c, entries)?.traditions.length
     ? c.spellcasting?.slots ?? (manualLoanerSlotRank(c) !== undefined ? {} : undefined) : undefined)
-  const allExtraSlots = baseSlots !== undefined || c.className === 'Technomancer' ? classExtraSlots(c, entries) : []
+  const allExtraSlots = baseSlots !== undefined || c.className === 'Witch' || c.className === 'Technomancer' ? classExtraSlots(c, entries) : []
   const extraSlots = allExtraSlots.filter(slot => slot.key !== 'library-robes')
   const robes = baseSlots !== undefined ? allExtraSlots.find(slot => slot.key === 'library-robes') : undefined
   const choices = witchwarper ? witchwarperRepertoireSlots(c, benefits.cantrip).map(slot => !!(slot.granted || slot.value))
@@ -1805,9 +1807,10 @@ export function SpellsSummary({ c, entries, data }: Pick<SectionProps, 'c' | 'en
       const extras = extraSlots.filter(slot => slot.rank === rank)
       const manualCacheCount = baseSlots === undefined ? extras.filter(slot => slot.source === 'Cache Caster').length : 0
       const manualLoanerCount = baseSlots === undefined && manualLoanerSlotRank(c) === rank ? activeFeatsNamed(c, 'Loaner Spell').length : 0
-      const count = baseCount + manualCacheCount + manualLoanerCount + Number(baseSlots === undefined && westyrSlotRank(c) === rank) + Number(rank === 0 && benefits.cantrip) + Number(rank === benefits.batteryRank)
+      const knifeCount = Number(extras.some(extra => extra.key === 'ceremonial-knife'))
+      const count = baseCount + manualCacheCount + manualLoanerCount + knifeCount + Number(baseSlots === undefined && westyrSlotRank(c) === rank) + Number(rank === 0 && benefits.cantrip) + Number(rank === benefits.batteryRank)
         + Number(robes?.rank === rank)
-      const normalCount = baseCount - extras.length + manualCacheCount + manualLoanerCount
+      const normalCount = baseCount - extras.length + manualCacheCount + manualLoanerCount + knifeCount
         + Number(baseSlots === undefined && westyrSlotRank(c) === rank)
       return Array.from({ length: count }, (_, index) => {
         const extra = extras[index - (count - extras.length)]
@@ -2131,7 +2134,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
   const bloodrager = isBloodragerCaster(c)
   const warrior = c.className === 'Champion' ? activeFeatsNamed(c, 'Divine Warrior')[0]
     : c.className === 'Ranger' ? activeFeatsNamed(c, 'Primal Warrior')[0] : undefined
-  const allExtraSlots = automaticSlots !== undefined || technomancer ? classExtraSlots(c, entries) : []
+  const allExtraSlots = automaticSlots !== undefined || witch || technomancer ? classExtraSlots(c, entries) : []
   const libraryScrollSlot = allExtraSlots.find(slot => slot.key === 'library-robes')
   const extraSlots = allExtraSlots.filter(slot => slot.key !== 'library-robes')
   const avengerTraditionSwitch = !avengerCastingClass && !!c.spellcasting && rogueRackets(c, entries).includes('Avenger')
@@ -2513,6 +2516,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       + (automaticSlots === undefined && manualLoanerSlotRank(c) === rank ? activeFeatsNamed(c, 'Loaner Spell').length : 0)
       + Number(automaticSlots === undefined && westyrSlotRank(c) === rank)
       + Number(rank === libraryScrollRank)
+      + Number(extraSlots.some(extra => extra.key === 'ceremonial-knife' && extra.rank === rank))
       + Number(rank === 0 && benefits.cantrip) + Number(rank === benefits.batteryRank)
       + Number(rank === 0 && !!adaptedFeat && !!sc?.slots[0]),
   })).filter(item => item.count > 0)
@@ -2991,6 +2995,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     const manualCacheCount = automaticSlots === undefined ? extras.filter(slot => slot.source === 'Cache Caster').length : 0
     const manualLoanerCount = automaticSlots === undefined && manualLoanerSlotRank(c) === rank ? activeFeatsNamed(c, 'Loaner Spell').length : 0
     const normalCount = Math.max(0, Math.min(20, Math.trunc(Number(sc?.slots[rank]) || 0))) - extras.length + manualCacheCount + manualLoanerCount
+      + Number(extras.some(extra => extra.key === 'ceremonial-knife'))
       + Number(automaticSlots === undefined && westyrSlotRank(c) === rank)
     const extra = extras[index - (count - extras.length)]
     const slotKey = extra?.key ?? (rank === libraryScrollRank && index === count - extras.length - 1 ? 'library-robes'
@@ -3213,7 +3218,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
               const baseDisplayedSelection = preparedClass && baseSelectedOption && selectedValue === baseSelectedOption.name
                 ? { ...baseSelectedOption, entryId: undefined } : baseSelectedOption
               let slotOptions: { name: string; entryId?: string; baseRank: number; cantrip: boolean }[] = extra?.allowedSpells ? extraOptions
-                : extra ? warrior && fixedOption ? [fixedOption] : options.filter(option => option.name === extra.spell)
+                : extra?.spell ? warrior && fixedOption ? [fixedOption] : options.filter(option => option.name === extra.spell)
                   : preparedClass && baseDisplayedSelection
                     ? choices.map(option => option.name === baseDisplayedSelection.name ? baseDisplayedSelection : option) : choices
               if (bloodrager && cantrip && slotKey !== 'adapted-cantrip') {
