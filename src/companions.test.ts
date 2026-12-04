@@ -94,8 +94,9 @@ describe('animal companions', () => {
     const previous = getSettings().protectCompanionAll
     onTestFinished(() => updateSettings({ protectCompanionAll: previous }))
     updateSettings({ protectCompanionAll: false })
-    const c: Character = { ...base, className: 'Champion', level: 8,
-      feats: [{ ...feat('Divine Warrior'), level: 1 }, { ...feat('Mounted Shield'), level: 6 }],
+    const c: Character = { ...base, className: 'Ranger', level: 8,
+      feats: [{ ...feat('Mounted Shield'), level: 6 }],
+      spells: [{ name: 'Protect Companion', rank: 0, cantrip: true }],
       companions: [{ id: 'bear', type: 'Bear', name: '' }, { id: 'other', type: 'Bear', name: '' }],
       protectCompanionId: 'other', activeSpells: ['Protect Companion'], mountedCompanionId: 'other',
       shield: { id: 's', name: 'Steel Shield', hardness: 5, hp: 20, damage: 0, raised: true } }
@@ -104,7 +105,7 @@ describe('animal companions', () => {
     expect(stats(c, 'bear').ac).toBe(stats(baseline, 'bear').ac + 1)
     expect(stats({ ...c, shield: undefined }, 'other').ac).toBe(stats(baseline, 'other').ac + 1)
     expect(stats(c, 'other').ac).toBe(stats(baseline, 'other').ac + 2)
-    expect(stats({ ...c, feats: [] }, 'other').protectCompanion).toBe(0)
+    expect(stats({ ...c, spells: [] }, 'other').protectCompanion).toBe(0)
     updateSettings({ protectCompanionAll: true })
     expect(stats(c, 'bear').ac).toBe(stats(baseline, 'bear').ac + 1)
     expect(stats(c, 'other').ac).toBe(stats(baseline, 'other').ac + 2)

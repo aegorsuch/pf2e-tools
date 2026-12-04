@@ -1505,7 +1505,7 @@ export function WitchwarperRepertoire({ c, entries, save }: SectionProps) {
     {[...new Set(known.map(slot => slot.rank))].sort((a, b) => a - b).map(rank => {
       const count = (slots[rank] ?? 0) + Number(rank === 0 && benefits.cantrip)
       const selectedCount = known.filter(slot => slot.rank === rank && (slot.granted || slot.value)).length
-      const title = rank === 0 ? `Cantrips (Heightened Level ${Math.ceil(c.level / 2)})`
+      const title = rank === 0 ? 'Cantrips'
         : `Spell Rank ${rank}`
       const sourceLabel = rank === 0 ? 'Cantrip slots' : `Rank ${rank} slots`
       return <section className="spell-slot-group" key={rank}>
@@ -2012,7 +2012,7 @@ export function AnimistApparitionSpells({ c, entries, save }: SectionProps) {
           <EntryDescription name={entry.name} entry={entry} entries={entries} character={c} />
         </div>
         <span><small>Spell</small>{entry.traits.some(trait => trait.toLowerCase() === 'cantrip')
-          ? `Cantrip (Heightened Level ${Math.ceil(c.level / 2)})` : `Rank ${entry.level}`}</span>
+          ? 'Cantrip' : `Rank ${entry.level}`}</span>
         {!grantedIds.has(entry.id) && <button type="button" className="spell-remove" aria-label={`Remove apparition spell ${entry.name}`}
           onClick={() => confirmRemoval(`apparition spell "${entry.name}"`, () => removeSpell(entry))}>×</button>}
       </li>)}</ul>
@@ -3028,7 +3028,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       <div hidden={activeCategory !== 'class'}>
       {!!activeFeatsNamed(c, 'Minor Magic').length && !minorMerged && <div className="class-spell-slots">
         <section className="spell-slot-group">
-          <h5>Minor Magic · Cantrips (Heightened Level {Math.ceil(c.level / 2)})</h5>
+          <h5>Minor Magic · Cantrips</h5>
           <label>Tradition{' '}<select aria-label="Minor Magic tradition" value={c.minorMagic?.tradition ?? ''} onChange={event => {
             const tradition = MAGIC_TRADITIONS.find(value => value === event.target.value)
             save({ minorMagic: { ...c.minorMagic, tradition } })
@@ -3044,7 +3044,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       {investigatorClassChoices.length > 0
         && (!sc || traditions.length === 0 || !classSlotRanks.some(({ rank }) => rank === 0))
         && <div className="class-spell-slots"><section className="spell-slot-group">
-          <h5>Cantrips (Heightened Level {Math.ceil(c.level / 2)})</h5>
+          <h5>Cantrips</h5>
           <SpellColumns />
           <ul>{investigatorClassChoices.map(renderChoiceSlot)}</ul>
         </section></div>}
@@ -3136,7 +3136,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
         </div>}
         {classSlotRanks.map(({ rank, count }) => {
           const cantrip = rank === 0
-          const title = cantrip ? `Cantrips (Heightened Level ${Math.ceil(c.level / 2)})` : `Spell Rank ${rank}`
+          const title = cantrip ? 'Cantrips' : `Spell Rank ${rank}`
           const { options, choices } = preparedOptions[rank]
           const extras = extraSlots.filter(slot => slot.rank === rank)
           const selectedCount = Array.from({ length: count }, (_, index) => {

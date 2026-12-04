@@ -63,6 +63,7 @@ it.each([
   const entries = [feat, spell('Guidance', 'Divine, Primal'), spell('Test Cantrip', tradition), spell('Bramble Bush', 'Primal'),
     spell('Protect Companion', 'Divine, Primal'), spell('Divine Lance', 'Divine'), spell('Poison Dart', 'Divine, Primal'),
     spell('Electric Arc', 'Arcane, Primal'), spell('Ignition', 'Arcane, Primal'),
+    spell('Needle Darts', 'Arcane, Divine, Occult'),
     spell('Other Tradition', tradition === 'Divine' ? 'Primal' : 'Divine'),
     spell('Focus Cantrip', tradition, ['Cantrip', 'Focus']), spell('Ranked Spell', tradition, [])]
   const c: Character = { ...base, className, level: 5, abilities: { ...base.abilities, wis: 16 },
@@ -70,12 +71,11 @@ it.each([
   expect(eligibleFeats(entries, { ...c, feats: [] }, { key: 'class:1:0', category: 'class', level: 1 })).toContain(feat)
   expect(classSpellSlots(c)).toEqual({ 0: 2 })
   expect(classExtraSlots(c, entries).filter(slot => slot.source === name).map(slot => slot.spell))
-    .toEqual(name === 'Primal Warrior' ? ['Electric Arc', 'Ignition'] : ['Divine Lance', 'Protect Companion'])
+    .toEqual(name === 'Primal Warrior' ? ['Electric Arc', 'Ignition'] : ['Divine Lance', 'Needle Darts'])
   expect(classSpellcasting(c, entries)).toMatchObject({ traditions: [tradition], ability })
   const html = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
   expect(html).toContain('Class Spells')
-  expect(html.includes('Protect Companion')).toBe(name === 'Divine Warrior')
-  expect(html.includes('aria-label="Protect Companion options"')).toBe(name === 'Divine Warrior')
+  expect(html).not.toContain('Protect Companion')
   expect(html).not.toContain('Clear Protect Companion spell slot')
   if (name === 'Primal Warrior') {
     expect(feat.description).toContain('electric arc and ignition cantrips')
@@ -88,6 +88,9 @@ it.each([
     expect(html).not.toContain('Cantrip slot 1')
     expect(html).not.toContain('Clear Bramble Bush spell slot')
   } else {
+    expect(feat.description).toContain('divine lance and needle darts cantrips')
+    expect(html).toContain('Needle Darts')
+    expect(html).not.toContain('Clear Needle Darts spell slot')
     expect(html).toContain('Divine Lance')
     expect(html).not.toContain('Clear Divine Lance spell slot')
     expect(html).not.toContain('Cantrip slot 1')
@@ -99,7 +102,8 @@ it.each([
   expect(html).toContain(`${tradition} DC ${ability === 'cha' ? 21 : 20}`)
   const selected: Character = { ...c, spellcasting: { ability, tradition, rank: 1, slots: {},
     prepared: { '0:0': 'Guidance', '0:1': 'Test Cantrip' } } }
-  expect(knowsSpell(selected, entries, 'Protect Companion')).toBe(name === 'Divine Warrior')
+  expect(knowsSpell(selected, entries, 'Protect Companion')).toBe(false)
+  expect(knowsSpell(selected, entries, 'Needle Darts')).toBe(name === 'Divine Warrior')
   expect(knowsSpell(selected, entries, 'Electric Arc')).toBe(name === 'Primal Warrior')
   expect(knowsSpell(selected, entries, 'Ignition')).toBe(name === 'Primal Warrior')
   expect(knowsSpell(selected, entries, 'Poison Dart')).toBe(false)
@@ -108,7 +112,8 @@ it.each([
   expect(knowsSpell(selected, entries, 'Test Cantrip')).toBe(false)
   expect(knowsSpell({ ...selected, feats: [] }, entries, 'Guidance')).toBe(false)
   const selectedHtml = renderToStaticMarkup(<SpellsSection c={selected} entries={entries} save={() => {}} />)
-  expect(selectedHtml).toContain('Cantrips (Heightened Level 3)')
+  expect(selectedHtml).toContain('Cantrips')
+  expect(selectedHtml).not.toContain('Heightened Level')
   expect(selectedHtml).not.toContain('Clear Protect Companion spell slot')
   expect(selectedHtml).not.toContain('Clear Guidance spell slot')
   if (name === 'Divine Warrior') expect(selectedHtml).not.toContain('Clear Divine Lance spell slot')
@@ -145,7 +150,7 @@ it('keeps Tinkerer innate while Westyr grants a class slot', () => {
     spells: [{ name: levelOne.name, entryId: levelOne.id, rank: 1, cantrip: false }] }
   expect(classSpellSlots(caster)?.[1]).toBe(5)
   const classHtml = renderToStaticMarkup(<SpellsSection c={caster} entries={entries} save={() => {}} />)
-  expect(classHtml).toContain('Cantrips (Heightened Level 4) (0/6)')
+  expect(classHtml).toContain('Cantrips (0/6)')
   expect(classHtml).toContain('Innate Spells')
   expect(classHtml.match(/aria-label="Wayfinder Resonance Tinkerer cantrip"/g)).toHaveLength(2)
   expect(classHtml).not.toContain('aria-label="Westyr&#x27;s Wayfinder Repository spell"')
@@ -695,7 +700,7 @@ it('shows selected spell slots and combines slot increase sources under one note
   const selectedSpell: ContentEntry = { ...baseEntry('Selected Spell'), kind: 'spell', level: 1, data: { tradition: 'Occult' } }
   const entries = [{ ...baseEntry('Bard'), data: { tradition: 'Occult' } }, cantripConnection, selectedSpell]
   const html = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
-  expect(html).toContain('Cantrips (Heightened Level 1) (0/8)')
+  expect(html).toContain('Cantrips (0/8)')
   expect(html).toContain('Spell Rank 1 (1/3)')
   expect(html).toContain('title="+2 Cantrip Expansion; +1 Cantrip Connection (Cantrip slots)"')
   expect(html).toContain('aria-label="Cantrip slots note"')
