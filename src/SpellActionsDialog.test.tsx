@@ -39,6 +39,33 @@ it('shows spell damage on the roll button and restores its formula when dismisse
   } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
 })
 
+it('requires Dragon Turret tradition and resets its result when damage type changes', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SpellActions name="Dragon Turret" rank={10} />))
+    const select = container.querySelector<HTMLSelectElement>('[aria-label="Dragon Turret casting tradition"]')!
+    const roll = () => container.querySelector<HTMLButtonElement>('[aria-label="Roll Dragon Turret: Damage"]')!
+    expect(roll().disabled).toBe(true)
+    for (const [tradition, type] of [['arcane', 'Force'], ['divine', 'Spirit'], ['occult', 'Mental'], ['primal', 'Fire']]) {
+      await act(async () => {
+        select.value = tradition
+        select.dispatchEvent(new Event('change', { bubbles: true }))
+      })
+      const button = roll()
+      expect(button.disabled).toBe(false)
+      expect(button.textContent).toContain(`13d8 ${type}`)
+      await act(async () => button.click())
+      expect(button.textContent?.trim()).toBe(`13 ${type}`)
+    }
+    await act(async () => root.render(<SpellActions name="Dragon Turret" rank={10} tradition="Divine" />))
+    expect(container.querySelector('select')).toBeNull()
+    expect(roll().textContent).toContain('13d8 Spirit')
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
+
 it('rolls Ignition melee and ranged separately', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.spyOn(Math, 'random').mockReturnValue(0)
@@ -1656,9 +1683,9 @@ it('rolls and hides familiar and companion ability results', async () => {
     const shed = container.querySelector<HTMLButtonElement>('[aria-label="Roll Shed Spirit: Damage"]')!
     expect(shed).toBeTruthy()
     await act(async () => shed.click())
-    expect(container.querySelector('[aria-label="Shed Spirit: Damage result"]')?.textContent).toContain('8 spirit')
+    expect(shed.textContent?.trim()).toBe('8 Spirit')
     await act(async () => shed.click())
-    expect(container.querySelector('[aria-label="Shed Spirit: Damage result"]')).toBeNull()
+    expect(shed.textContent).toContain('8d6 Spirit')
   } finally {
     await act(async () => root.unmount())
     container.remove()

@@ -273,6 +273,22 @@ it('uses the shared rank book editor for Witch familiar spells and prepares only
   expect(choices(html, 'Spell Rank 1 slot 1')).not.toContain('Grim Tendrils')
 })
 
+it.each([['Arcane', 'force'], ['Divine', 'spirit'], ['Occult', 'mental'], ['Primal', 'fire']])(
+  'uses Witch prepared casting tradition %s for Dragon Turret (%s)', (tradition, type) => {
+    const patron: ContentEntry = { ...spell('Dragon Patron'), kind: 'subclass', data: { class: 'Witch', tradition } }
+    const dragon = { ...spell('Dragon Turret', 10, 'Arcane, Divine, Occult, Primal'), data: { actions: 'Three Actions', tradition: 'Arcane, Divine, Occult, Primal' } }
+    const c: Character = { ...base, className: 'Witch', subclass: patron.name, level: 20,
+      spells: [{ name: dragon.name, entryId: dragon.id, rank: 10, cantrip: false }],
+      spellcasting: { ability: 'int', tradition, rank: 4, slots: {}, prepared: { '10:0': dragon.id } } }
+    const html = render(c, [patron, dragon])
+    const slotsStart = html.indexOf('<div class="class-spell-slots">')
+    expect(slotsStart).toBeGreaterThan(0)
+    const slots = html.slice(slotsStart)
+    expect(slots.match(/aria-label="Roll Dragon Turret: Damage"/g)).toHaveLength(1)
+    expect(slots).toContain(`Damage: 13d8 ${type};`)
+    expect(html).not.toContain('aria-label="Dragon Turret casting tradition"')
+  })
+
 it('keeps Witch familiar spells in the picker instead of repeating them below the slots', () => {
   const patron: ContentEntry = { ...spell('The Resentment'), kind: 'subclass',
     data: { class: 'Witch', tradition: 'Occult' } }

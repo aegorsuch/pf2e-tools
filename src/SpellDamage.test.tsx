@@ -1687,31 +1687,66 @@ it('shows Phantasmal Calamity damage without save outcomes', () => {
   expect(spellDamage('Phantasmal Calamity', 5)).toEqual([])
 })
 
-it('rolls Tear the Veil once and shows damage for each save', () => {
+it.each([['Arcane', 'force'], ['Divine', 'spirit'], ['Occult', 'mental'], ['Primal', 'fire']])(
+  'rolls Dragon Turret as 13d8 %s tradition damage (%s)', (tradition, type) => {
+    const damage = { label: 'Damage', dice: 13, sides: 8, type }
+    expect(spellDamage('Dragon Turret', 10, undefined, undefined, tradition)).toEqual([damage])
+    expect(spellActionRolls('Dragon Turret', 10, undefined, undefined, tradition))
+      .toEqual([{ damage, actions: 'Three Actions' }])
+    const html = renderToStaticMarkup(<SpellActions name="Dragon Turret" rank={10} tradition={tradition} />)
+    expect(html).toContain(`title="Three Actions; Damage: 13d8 ${type};`)
+    expect(html).not.toContain('Dragon Turret casting tradition')
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    expect(rollSpellDamage(damage)).toBe(13)
+    expect(spellDamage('Dragon Turret', 9, undefined, undefined, tradition)).toEqual([])
+  })
+
+it('does not guess Dragon Turret damage type when casting tradition is unknown', () => {
+  expect(spellDamage('Dragon Turret', 10)).toEqual([])
+  const html = renderToStaticMarkup(<SpellActions name="Dragon Turret" rank={10} />)
+  expect(html).toContain('aria-label="Dragon Turret casting tradition"')
+  expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-label="Roll Dragon Turret: Damage"/)
+})
+
+it.each([3, 5, 10])('rolls Soul Cutter at rank %i for each action count without hit outcomes', rank => {
+  expect(spellDamage('Soul Cutter', 2)).toEqual([])
+  const rolls = spellActionRolls('Soul Cutter', rank)
+  expect(rolls).toEqual(['One Action', 'Two Actions', 'Three Actions'].map((actions, index) => ({
+    actions, damage: { label: `${index + 1}-action damage`, dice: index === 0 ? rank : 2 * rank, sides: 6, type: 'spirit' },
+  })))
+  const html = renderToStaticMarkup(<SpellActions name="Soul Cutter" rank={rank} />)
+  expect(html.match(/<button /g)).toHaveLength(3)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  rolls.forEach(({ damage, actions }, index) => {
+    const dice = index === 0 ? rank : 2 * rank
+    expect(rollSpellDamage(damage)).toBe(dice)
+    expect(html).toContain(`title="${actions}; ${index + 1}-action damage: ${dice}d6 spirit"`)
+  })
+})
+
+it('rolls only Tear the Veil success damage without other save outcomes', () => {
   const entry: ContentEntry = { id: 'tear', name: 'Tear the Veil', systems: ['pf2e'], kind: 'spell',
     source: 'official', level: 10, traits: [], description: '', data: { actions: 'Three Actions' }, effects: [], updatedAt: 1 }
   const rolls = spellActionRolls(entry.name, 10, entry)
   expect(rolls).toHaveLength(1)
+  expect(rolls[0].damage).toEqual({ label: 'Damage', dice: 5, sides: 12, type: 'void' })
   const markup = renderToStaticMarkup(<SpellActions name={entry.name} rank={10} entry={entry} />)
   expect(markup.match(/<button /g)).toHaveLength(1)
-  expect(markup).toContain('title="Three Actions; Damage: 5d12 / 10d12 / 20d12 void"')
+  expect(markup).toContain('title="Three Actions; Damage: 5d12 void"')
   const save = vi.fn()
   vi.mocked(useState).mockReturnValueOnce([undefined, save])
   const tree = DamageRoll({ name: entry.name, damage: rolls[0].damage, actions: rolls[0].actions })
   const button = Children.toArray(tree.props.children).find(child => isValidElement(child) && child.type === 'button')
   if (!isValidElement<{ onClick: () => void }>(button)) throw Error('Missing Tear the Veil roll')
-  const random = vi.spyOn(Math, 'random')
-  for (let i = 0; i < 5; i++) random.mockReturnValueOnce(0)
-  for (let i = 0; i < 5; i++) random.mockReturnValueOnce(1 / 12)
-  for (let i = 0; i < 10; i++) random.mockReturnValueOnce(2 / 12)
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0)
   button.props.onClick()
-  expect(random).toHaveBeenCalledTimes(20)
-  expect(save).toHaveBeenCalledWith([5, 15, 45])
-  vi.mocked(useState).mockReturnValueOnce([[5, 15, 45], vi.fn()])
+  expect(random).toHaveBeenCalledTimes(5)
+  expect(save).toHaveBeenCalledWith(5)
+  vi.mocked(useState).mockReturnValueOnce([5, vi.fn()])
   const output = renderToStaticMarkup(<DamageRoll name={entry.name} damage={rolls[0].damage} actions="Three Actions" />)
-  expect(output).toContain('Success: 5 void')
-  expect(output).toContain('Failure: 15 void')
-  expect(output).toContain('Critical failure: 45 void')
+  expect(output).toContain('5 void</output>')
+  expect(output).not.toContain('Failure')
+  expect(output).not.toContain('Critical failure')
   expect(spellDamage(entry.name, 9)).toEqual([])
 })
 
@@ -1720,28 +1755,27 @@ it.each([[4, 2], [5, 2], [6, 3], [10, 5]])('rolls Whispers of the Void at rank %
     source: 'official', level: 4, traits: [], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 1 }
   const rolls = spellActionRolls(entry.name, rank, entry)
   expect(rolls).toHaveLength(1)
-  expect(rolls[0].damage).toMatchObject({ dice: 2 * successDice, sides: 8, type: 'persistent void',
-    outcomes: [{ label: 'Success', dice: successDice }, { label: 'Failure or critical failure', dice: 2 * successDice }] })
+  expect(rolls[0].damage).toEqual({ label: 'Damage', dice: successDice, sides: 8, type: 'persistent void' })
   expect(renderToStaticMarkup(<SpellActions name={entry.name} rank={rank} entry={entry} />))
-    .toContain(`title="Two Actions; Damage: ${successDice}d8 / ${2 * successDice}d8 persistent void"`)
+    .toContain(`title="Two Actions; Damage: ${successDice}d8 persistent void"`)
   expect(spellDamage(entry.name, 3)).toEqual([])
 })
 
-it('rolls both Whispers of the Void damage pools with one action', () => {
+it('rolls only Whispers of the Void success damage', () => {
   const damage = spellDamage('Whispers of the Void', 4)[0]
   const save = vi.fn()
   vi.mocked(useState).mockReturnValueOnce([undefined, save])
   const tree = DamageRoll({ name: 'Whispers of the Void', damage, actions: 'Two Actions' })
   const button = Children.toArray(tree.props.children).find(child => isValidElement(child) && child.type === 'button')
   if (!isValidElement<{ onClick: () => void }>(button)) throw Error('Missing Whispers of the Void roll')
-  vi.spyOn(Math, 'random').mockReturnValueOnce(0).mockReturnValueOnce(0)
-    .mockReturnValueOnce(0.999999).mockReturnValueOnce(0.999999)
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0)
   button.props.onClick()
-  expect(save).toHaveBeenCalledWith([2, 18])
-  vi.mocked(useState).mockReturnValueOnce([[2, 18], vi.fn()])
+  expect(random).toHaveBeenCalledTimes(2)
+  expect(save).toHaveBeenCalledWith(2)
+  vi.mocked(useState).mockReturnValueOnce([2, vi.fn()])
   const markup = renderToStaticMarkup(<DamageRoll name="Whispers of the Void" damage={damage} actions="Two Actions" />)
-  expect(markup).toContain('Success: 2 persistent void')
-  expect(markup).toContain('Failure or critical failure: 18 persistent void')
+  expect(markup).toContain('2 persistent void</output>')
+  expect(markup).not.toContain('Failure or critical failure')
 })
 
 it.each([[5, 10], [7, 14], [10, 20]])('rolls Grisly Growths at rank %i as %id6 piercing', (rank, dice) => {
