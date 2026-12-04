@@ -93,11 +93,12 @@ function formulaItemIndex(entries: ContentEntry[]) {
   return items
 }
 
-export function preparedByCategory(c: Character, entries: ContentEntry[], category: 'Bombs' | 'Grenades' | 'Snares' | 'Mutagens') {
+export function preparedByCategory(c: Character, entries: ContentEntry[], category: 'Bombs' | 'Grenades' | 'Snares' | 'Mutagens' | 'Gadgets') {
   const grants = formulaGrants(c, entries)
   const limits = poolLimits(c, entries, grants.grenades?.prepared, !!grants.investigatorAlchemy)
   const munitionsBombs = category === 'Bombs' && c.className === 'Gunslinger' && limits.alchemist === undefined ? grants.munitions : undefined
   const limit = category === 'Snares' ? limits.snare : category === 'Grenades' ? limits.grenade
+    : category === 'Gadgets' ? gadgetLimits(c, entries)?.prepared
     : munitionsBombs ? munitionsBombs.prepared : limits.alchemist
   if (limit === undefined) return undefined
   const batches = c.dailyCrafting ?? {}

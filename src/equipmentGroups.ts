@@ -162,6 +162,7 @@ export function equipmentGroupName(entry?: ContentEntry, name = entry?.name ?? '
   if (entry?.kind === 'item' && entry.traits.some(trait => trait.toLowerCase() === 'bomb')) return 'Bombs'
   if (entry?.kind === 'item' && entry.traits.some(trait => trait.toLowerCase() === 'mutagen')) return 'Mutagens'
   if (entry?.kind === 'item' && entry.traits.some(trait => trait.toLowerCase() === 'grenade')) return 'Grenades'
+  if (entry?.kind === 'item' && entry.traits.some(trait => trait.toLowerCase() === 'gadget')) return 'Gadgets'
   if ((!savedGroup || savedGroup === 'Other equipment') && entry?.kind === 'item'
     && String(entry.data.item_category ?? '').trim().toLowerCase() === 'tattoos') return 'Tattoos'
   if ((!savedGroup || savedGroup === 'Other equipment' || savedGroup === 'Scrolls')

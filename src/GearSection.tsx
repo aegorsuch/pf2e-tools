@@ -2387,12 +2387,13 @@ export function BatchStepper({ c, entries, save, entry, prepared }: SectionProps
   const base = gradedItemBase(entry)
   const batchKey = gadgetBaseName(base).trim().toLowerCase()
   const count = c.dailyCrafting?.[batchKey] ?? 0
-  const unit = c.className === 'Alchemist' ? 'items' : 'batches'
+  const perBatch = c.className === 'Alchemist' || isGadget(entry) || isGrenade(entry) ? 1 : 2
+  const unit = perBatch === 1 ? 'items' : 'batches'
   const change = (next: number) => save({ dailyCrafting: { ...c.dailyCrafting, [batchKey]: next },
-    equipment: setBombEquipmentQty(c, entries, entry, c.className === 'Alchemist' ? next : next * 2) })
+    equipment: setBombEquipmentQty(c, entries, entry, next * perBatch) })
   return <span className="formula-batches">
     <button type="button" aria-label={`Decrease ${base} ${unit}`} disabled={!count} onClick={() => change(count - 1)}>-</button>
-    <span aria-label={`Daily ${base} ${unit}`}>{c.className === 'Alchemist' ? count : count * 2}</span>
+    <span aria-label={`Daily ${base} ${unit}`}>{count * perBatch}</span>
     <button type="button" aria-label={`Increase ${base} ${unit}`} disabled={prepared.used >= prepared.limit} onClick={() => change(count + 1)}>+</button>
   </span>
 }

@@ -38,7 +38,7 @@ import { clearItemGlitching, setEnduringMod } from './mechanicEnduring'
 import { TechnomancerFeatures } from './TechnomancerFeatures'
 import { GREATER_CROSS_PLATFORM_APPLICATION_FEAT, TECHNOMANCER_LANGUAGE_RULES, TECHNOMANCER_PROGRAMMING_LANGUAGES, VERSATILE_FIRMWARE_FEAT } from './technomancer'
 import { CharacterPictures } from './CharacterPictures'
-import { grenadeLimits, isGrenade, withBreachingGrenades } from './formulas'
+import { grenadeLimits, isGadget, isGrenade, withBreachingGrenades } from './formulas'
 import { subclassBaseDescription, subclassFeatureRows } from './subclassFeatures'
 import { carriedBulk } from './carriedBulk'
 import { withSpellVariants } from './spellVariants'
@@ -334,7 +334,7 @@ export function armorHeaderLabel(c: Character, entries: ContentEntry[]) {
   return `${name}${investedArmor(c, entries, worn) ? ' (Invested)' : ''}`
 }
 const visibleEquipmentGroup = (group: EquipmentGroupName): EquipmentGroupName =>
-  ['Rings', 'Scrolls', 'Spell Gems', 'Tattoos', 'Toolkits', 'Grafts', 'Grenades', 'Bombs', 'Mutagens'].includes(group) ? group : 'Other equipment'
+  ['Rings', 'Scrolls', 'Spell Gems', 'Tattoos', 'Toolkits', 'Grafts', 'Gadgets', 'Grenades', 'Bombs', 'Mutagens'].includes(group) ? group : 'Other equipment'
 
 function scaledKillersBeltEntry(entry: ContentEntry | undefined, level: number) {
   if (!entry || !isKillersBelt(entry.name)) return entry
@@ -398,7 +398,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
     ...(multitool ? ["Infiltrator's Toolkit (Tactical)", "Maker's Toolkit (Tactical)", 'Repair Toolkit (Tactical)']
       .map(name => ({ kind: 'multitool' as const, name })) : []),
   ].sort((a, b) => a.name.localeCompare(b.name))
-  const alwaysAvailable = ['Other equipment', 'Rings', 'Grafts', 'Grenades', 'Bombs', 'Mutagens', 'Scrolls', 'Tattoos', 'Toolkits'].includes(group)
+  const alwaysAvailable = ['Other equipment', 'Rings', 'Grafts', 'Gadgets', 'Grenades', 'Bombs', 'Mutagens', 'Scrolls', 'Tattoos', 'Toolkits'].includes(group)
   if (!displayed.length && !alwaysAvailable) return null
   const body = displayed.length > 0 && <ul>
     {displayed.map(display => {
@@ -451,10 +451,11 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
       return <li key={`${item.name}-${index}`}>
       <EntryDescription name={snareKitName !== item.name ? snareKitName : autoEye?.name ?? autoSkillItem?.name ?? (belt ? "Killer's Belt" : item.name)} entry={withBreachingGrenades(c, displayEntry)}
         buttonSuffix={group === 'Tattoos' ? undefined : autoSkillItem ? hasInvestedTrait(c, autoSkillItem.entry) ? ' (Invested)' : undefined
+          : entry && isGadget(entry) ? ` (Level ${entry.level})`
           : investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined} className={itemButtons ? undefined : 'equipment-name'} />{freeNote(
             autoEye && tattoos?.grantedEye ? 'eye-slash' : item.name === 'Storied Skin' && tattoos?.grantedSkin ? 'storied-skin'
               : autoSkillItem && tattoos?.free.has(`skill:${autoSkillItem.name}`) ? `skill:${autoSkillItem.name}` : `equipment:${index}`, display.name)}
-      <ActionIcon entry={displayEntry} />      {(group === 'Mutagens' || group === 'Bombs') ? null : item.qty > 1 && <span> x{item.qty}</span>}{group === 'Mutagens' && entry && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={prepared} />}{' '}
+      <ActionIcon entry={displayEntry} />      {(group === 'Mutagens' || group === 'Bombs' || entry && isGadget(entry)) ? null : item.qty > 1 && <span> x{item.qty}</span>}{entry && isGadget(entry) && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={preparedByCategory(c, entries, 'Gadgets')} />}<GadgetRoll entry={entry} />{group === 'Mutagens' && entry && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={prepared} />}{' '}
       <KillersBeltRoll name={item.name} entry={entry} level={c.level} />
       {entry && isSupportedMutagen(entry) && <label><input type="checkbox" aria-label={`Active ${gradedItemBase(entry)}`}
         checked={activeMutagens(c, entries).some(mutagen => mutagen.name === gradedItemBase(entry))}
@@ -488,7 +489,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
     <div className="equipment-group-heading">
       {!hideHeading && <h4>{group}{tattoos && tattoos.capacity > 0 ? ` (${tattoos.used}/${tattoos.capacity} Free)` : ''}</h4>}
       {group === 'Rings' && <span aria-label="Rings used">{ringCount(c, entries)}/{ringCapacity(c)}</span>}
-      {!['Bombs', 'Mutagens', 'Grenades'].includes(group) && <button ref={addButton} type="button" className="icon-button" aria-label={`Add ${group}`} title={`Add ${group}`}
+      {!['Bombs', 'Mutagens', 'Grenades', 'Gadgets'].includes(group) && <button ref={addButton} type="button" className="icon-button" aria-label={`Add ${group}`} title={`Add ${group}`}
         aria-expanded={adding} aria-controls={searchId} onClick={() => setAdding(!adding)}>+</button>}
     </div>
     <div id={searchId} hidden={!adding}>
@@ -758,7 +759,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const skillItems = useMemo(() => settings.automaticGear ? automaticSkillItems(c, entries) : [], [c, entries, settings])
   const equipmentGroups = useMemo(() => {
     const groups: Record<EquipmentGroupName, EquipmentRow[]> = {
-      Arrows: [], Bolts: [], Bombs: [], Bullets: [], Grafts: [], Grenades: [], Mutagens: [], 'Other equipment': [], Poisons: [], Scrolls: [], 'Spell Gems': [], Tattoos: [], Toolkits: [],
+      Arrows: [], Bolts: [], Bombs: [], Bullets: [], Gadgets: [], Grafts: [], Grenades: [], Mutagens: [], 'Other equipment': [], Poisons: [], Scrolls: [], 'Spell Gems': [], Tattoos: [], Toolkits: [],
       Arms: [], Backpacks: [], Belt: [], Body: [], Boots: [], Bracelets: [], Chest: [], Cloaks: [], Clothing: [],
       Eyes: [], Eyewear: [], Face: [], Feet: [], Gloves: [], Hands: [], Handwraps: [], Head: [], Headband: [], Headwear: [],
       Mask: [], Neck: [], Necklaces: [], Rings: [], Shoulders: [], Throat: [], Torso: [], Wrists: [], 'Other Worn Items': [],
@@ -802,6 +803,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const bombsPrepared = preparedByCategory(c, entries, 'Bombs')
   const mutagensPrepared = preparedByCategory(c, entries, 'Mutagens')
   const grenadesPrepared = preparedByCategory(c, entries, 'Grenades')
+  const gadgetsPrepared = preparedByCategory(c, entries, 'Gadgets')
   const consumableGroupSummary = (group: 'Bombs' | 'Mutagens') => groupQuantity(group)
   const automaticQuantity = (group: EquipmentGroupName) => skillItems.filter(item => item.index < 0 && visibleEquipmentGroup(item.group) === group).length
   const eye = historianEyeSlash(c, entries)
@@ -1279,6 +1281,12 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
           <EquipmentGroup {...section} group="Grenades" rows={equipmentGroups.Grenades} hideHeading />
         </div>
       </DeferredDetails>}
+      {groupQuantity('Gadgets') > 0 && <DeferredDetails>
+        <summary className="character-section-summary"><strong>Gadgets</strong><span>{gadgetsPrepared ? `${gadgetsPrepared.used}/${gadgetsPrepared.limit} Prepared` : groupQuantity('Gadgets')}</span></summary>
+        <div className="character-section-content">
+          <EquipmentGroup {...section} group="Gadgets" rows={equipmentGroups.Gadgets} hideHeading />
+        </div>
+      </DeferredDetails>}
       <DeferredDetails>
         <summary className="character-section-summary">
           <strong>Languages</strong>
@@ -1368,6 +1376,13 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       </DeferredDetails>
     </section>
   )
+}
+
+function GadgetRoll({ entry }: { entry?: ContentEntry }) {
+  if (!entry || !isGadget(entry)) return null
+  const match = /\bdealing (\d+)d(\d+) ([a-z]+) damage/i.exec(entry.description)
+  return match ? <DamageRoll name={entry.name} actions={String(entry.data.actions ?? '') || undefined}
+    damage={{ label: 'Damage', dice: Number(match[1]), sides: Number(match[2]), type: match[3].toLowerCase() }} /> : null
 }
 
 function KillersBeltRoll({ name, entry, level }: { name: string; entry?: ContentEntry; level: number }) {
