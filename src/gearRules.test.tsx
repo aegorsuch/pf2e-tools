@@ -11,7 +11,7 @@ import { ClassFeatures } from './ClassFeatures'
 import { SensesAndSpeed, SkillsSection } from './SkillsSection'
 import { MinionsSection } from './MinionsSection'
 import { SpellsSection } from './SpellsSection'
-import { homebrewCharacterOptions, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, CLAN_PISTOL, FLESHWARP_LIVING_WEAPONS, GAUNTLET, HAFT_STRIKER_WEAPON, IRUXI_CLAWS, ORC_TUSKS, OVERSIZED_THROW, UNTAMED_JAWS } from './supplemental'
+import { homebrewCharacterOptions, ANIMAL_FEATURE_JAWS, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, CLAN_PISTOL, FLESHWARP_LIVING_WEAPONS, GAUNTLET, HAFT_STRIKER_WEAPON, IRUXI_CLAWS, ORC_TUSKS, OVERSIZED_THROW, UNTAMED_JAWS } from './supplemental'
 import { getSettings, updateSettings } from './settings'
 import { fetchAonHits } from './aonQuery'
 import { mapAonHit, mapAonHits } from './aon'
@@ -2190,7 +2190,9 @@ it('gives Bird Teeth finesse when the character has Orc Tusks', () => {
   expect(jawsWeapon).toBeDefined()
   expect(weaponAttack(jaws, [], jawsWeapon!).traits).not.toContain('Finesse')
   const orcJaws = { ...jaws, feats: [...jaws.feats, feat('Tusks', 1)] }
-  expect(weaponAttack(orcJaws, [], ownedWeapons(orcJaws, []).find(weapon => weapon.name.startsWith('Jaws'))!).traits).toContain('Finesse')
+  const orcWeapons = ownedWeapons(orcJaws, [])
+  expect(orcWeapons.some(weapon => weapon.id === ANIMAL_FEATURE_JAWS.id)).toBe(false)
+  expect(weaponAttack(orcJaws, [], orcWeapons.find(weapon => weapon.id === ORC_TUSKS.id)!).traits).toContain('Finesse')
   const raging = { ...orcJaws, raging: true } as Character
   const names = ownedWeapons(raging, []).map(weapon => weapon.id)
   expect(names).toContain('bestial:Bird:Beak')
@@ -5247,6 +5249,31 @@ it.each([false, true])('uses ranger Witch Teeth for Animal Feature instead of ad
   const attack = weaponAttack(c, entries, mouth[0])
   expect(attack.traits).toContain('Finesse')
   expect(attack.damage).toContain('d8')
+})
+
+it.each([
+  ['Human', 'Tusks', false],
+  ['Human', 'Tusks', true],
+  ['Human', 'Tusks (Orc)', true],
+  ['Orc', 'Tusks', false],
+] as const)('uses %s %s for Animal Feature without duplicate Jaws (saved: %s)', (ancestry, tusksFeat, saved) => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const entries = mapAonHits(hits.filter(hit => hit._source?.name === 'Tusks'), 'pf2e')
+  const tusks: OwnedWeapon = { id: ORC_TUSKS.id, name: ORC_TUSKS.name, potency: 2, striking: 1, runes: ['Wounding'] }
+  const c: Character = { ...base, className: 'Ranger', ancestry, level: 10,
+    feats: [feat(tusksFeat, 1), feat('Advanced Warden', 4, 'Animal Feature'),
+      ...(ancestry === 'Human' ? [feat('Adopted Ancestry', 1, 'Orc')] : [])],
+    activeSpells: ['Animal Feature'], animalFeature: 'Jaws',
+    weapons: saved ? [tusks, { id: ANIMAL_FEATURE_JAWS.id, name: ANIMAL_FEATURE_JAWS.name, potency: 0, striking: 0, runes: [] }] : [] }
+  const mouth = ownedWeapons(c, entries).filter(weapon => /jaws|teeth|tusks/i.test(weapon.name))
+  expect(mouth).toHaveLength(1)
+  expect(mouth[0].name).toBe('Tusks')
+  if (saved) expect(mouth[0]).toEqual(tusks)
+  expect(weaponAttack(c, entries, mouth[0]).traits).toContain('Finesse')
+  const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} displayOnly />)
+  expect(markup).toContain(`>${ancestry === 'Human' ? 'Teeth' : 'Tusks'}</button>`)
+  expect(markup).not.toContain('>Jaws</button>')
+  expect(ownedWeapons({ ...c, activeSpells: [] }, entries).filter(weapon => /jaws|teeth|tusks/i.test(weapon.name))).toHaveLength(1)
 })
 
 it.each(['Laser eye', 'Bone Blade'])('treats %s as a fixed unarmed attack with no hand cost', name => {

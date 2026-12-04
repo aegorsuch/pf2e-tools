@@ -8761,7 +8761,7 @@ function animalFeatureWeapon(entries: ContentEntry[], weapon: OwnedWeapon) {
   const entry = weaponEntry(entries, weapon.name, weapon.id)
   if (!entry || weaponCategory(entry) !== 'Unarmed' || isRanged(entry)) return undefined
   if (/\bclaws?\b/i.test(weapon.name)) return 'Claws'
-  if (/\b(?:jaws?|teeth)\b/i.test(weapon.name)) return 'Jaws'
+  if (/\b(?:jaws?|teeth|tusks?)\b/i.test(weapon.name)) return 'Jaws'
   return undefined
 }
 
