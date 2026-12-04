@@ -57,6 +57,9 @@ export const categoryOf = (formula: { name: string; source: string }, entry?: Co
     : (traits.has('poison') || /venom|poison/i.test(formula.name)) ? 'Poisons' : traits.has('healing') ? 'Healing' : FIELD_CATEGORY[formula.source] ?? 'Other'
 }
 
+const sharesPool = (actual: string, category: string) => actual === category
+  || !['Snares', 'Grenades', 'Munitions', 'Gadgets'].includes(category) && !['Snares', 'Grenades', 'Munitions', 'Gadgets'].includes(actual)
+
 export function preparedByCategory(c: Character, entries: ContentEntry[], category: 'Bombs' | 'Grenades' | 'Snares' | 'Mutagens') {
   const grants = formulaGrants(c, entries)
   const limits = poolLimits(c, entries, grants.grenades?.prepared, !!grants.investigatorAlchemy)
@@ -68,7 +71,7 @@ export function preparedByCategory(c: Character, entries: ContentEntry[], catego
   const items = new Map<string, ContentEntry>()
   for (const item of entries) if (!item.deleted && ['item', 'weapon'].includes(item.kind)) items.set(key(gadgetBaseName(item.name)), items.get(key(gadgetBaseName(item.name))) ?? item)
   const used = knownFormulas(c, entries, grants).reduce((sum, formula) =>
-    categoryOf(formula, items.get(key(formula.name))) === (munitionsBombs ? 'Munitions' : category) ? sum + (batches[key(formula.name)] ?? 0) : sum, 0)
+    sharesPool(categoryOf(formula, items.get(key(formula.name))), munitionsBombs ? 'Munitions' : category) ? sum + (batches[key(formula.name)] ?? 0) : sum, 0)
   return { used, limit }
 }
 export function FormulasSummary({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
