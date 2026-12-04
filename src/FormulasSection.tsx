@@ -6,7 +6,7 @@ import { EntryDescription } from './EntryDescription'
 import { SearchableSelect } from './SearchableSelect'
 import { contentAccessGranted, featRarity } from './featAccess'
 import { setBombEquipmentQty } from './gradedItems'
-import { collapseFormulaGrades, formulaGrants, formulaKey as key, gadgetBaseName, isAlchemicalFormula, isAlchemistFieldFormula, isCauldronConsumable, isGadget, isGrenade, isInvestigatorAlchemyFormula, knownFormulas, munitionsFormulaOptions, STANDARD_SNARE_FORMULAS, updateFormulaChoice } from './formulas'
+import { collapseFormulaGrades, formulaGrants, formulaKey as key, gadgetBaseName, isAlchemicalFormula, isAlchemistFieldFormula, isCauldronConsumable, isGadget, isGrenade, isInvestigatorAlchemyFormula, knownFormulas, munitionsFormulaOptions, munitionsMachinist, preciousMunitions, STANDARD_SNARE_FORMULAS, updateFormulaChoice } from './formulas'
 import type { Character, ContentEntry } from './types'
 
 function availableFormulas(c: Character, list: ContentEntry[]) {
@@ -326,6 +326,13 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
       </div>}
       {cat === 'Other' && munitions && <div className="col">
         {options('munitionsFormulaChoices', munitions.formulaChoices, munitionsOptions, 'Munitions Crafter formula', 0, true)}
+        {munitionsMachinist(c) && <div className="row">
+          <span>Versatile Vials: {4 - Math.max(0, Math.min(4, Math.trunc(c.machinistVialsSpent ?? 0)))}/4</span>
+          <button type="button" disabled={(c.machinistVialsSpent ?? 0) >= 4}
+            onClick={() => save({ machinistVialsSpent: (c.machinistVialsSpent ?? 0) + 1 })}>Quick Alchemy</button>
+          <button type="button" disabled={!c.machinistVialsSpent} onClick={() => save({ machinistVialsSpent: 0 })}>Daily preparations</button>
+        </div>}
+        {preciousMunitions(c).map(name => <p key={name}>{name}</p>)}
       </div>}
       {cat === 'Grenades' && grenades && <div className="col">
         {options('grenadeFormulaChoices', grenades.formulas, items.filter(item => isGrenade(item) && !featRarity(item)), 'Grenade formula', 0, true)}

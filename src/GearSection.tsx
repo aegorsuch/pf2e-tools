@@ -21,7 +21,7 @@ import { modularDamageModes } from './weaponModes'
 import { gearAccess } from './gearAccess'
 import { ActionIcon } from './ActionIcon'
 import { AttackRollButton } from './AttackRollButton'
-import { formulaKey, gadgetBaseName, gadgetLimits, grenadeLimits, isGadget, isGrenade, withBreachingGrenades, isMunitionsAmmunition, isMunitionsConsumable, knownFormulas, munitionsLimits, munitionsMachinist, preciousMunitions } from './formulas'
+import { formulaKey, gadgetBaseName, gadgetLimits, grenadeLimits, isGadget, isGrenade, withBreachingGrenades, isMunitionsAmmunition, isMunitionsConsumable, knownFormulas, munitionsLimits, preciousMunitions } from './formulas'
 import { SearchableSelect } from './SearchableSelect'
 import { PickerSort, sortPickerOptions, type PickerSortOrder } from './PickerSort'
 import { GearSystemFilter } from './GearSystemFilter'
@@ -1251,15 +1251,8 @@ export function MunitionsCrafter({ c, entries, save }: SectionProps) {
   const preparations = c.munitionsPreparations ?? []
   const used = c.munitionsUsed ?? []
   const precious = preciousMunitions(c)
-  const machinist = munitionsMachinist(c)
-  const vialsSpent = Math.max(0, Math.min(4, Math.trunc(c.machinistVialsSpent ?? 0)))
   return <div className="col">
     <h4>Munitions</h4>
-    {machinist && <div className="row">
-      <span>Versatile Vials: {4 - vialsSpent}/4</span>
-      <button type="button" disabled={vialsSpent >= 4} onClick={() => save({ machinistVialsSpent: vialsSpent + 1 })}>Quick Alchemy</button>
-      <button type="button" disabled={!vialsSpent} onClick={() => save({ machinistVialsSpent: 0 })}>Daily preparations</button>
-    </div>}
     {Array.from({ length: limits.prepared }, (_, index) => {
       const current = preparations[index] ?? ''
       const selected = candidates.find(entry => entry.name === current)

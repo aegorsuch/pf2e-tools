@@ -449,9 +449,10 @@ it('Munitions Machinist adds 4 versatile vials and Precious Munitions adds one-p
   const feat = (name: string, level: number) => ({ name, type: 'Class Feat', level, slot: `class:${level}:0` })
   const character: Character = { ...c, className: 'Gunslinger', level: 16, machinistVialsSpent: 1,
     feats: [feat('Munitions Crafter', 1), feat('Munitions Machinist', 6), feat('Precious Munitions', 10)] }
-  const html = renderToStaticMarkup(<MunitionsCrafter c={character} entries={[]} save={() => {}} />)
+  const html = renderToStaticMarkup(<FormulasSection c={character} entries={[]} save={() => {}} />)
   expect(html).toContain('Versatile Vials: 3/4')
-  expect(html).toContain('Cold iron ammunition (high-grade) (1 piece)')
+  const gear = renderToStaticMarkup(<MunitionsCrafter c={character} entries={[]} save={() => {}} />)
+  expect(gear).toContain('Cold iron ammunition (high-grade) (1 piece)')
   const early = renderToStaticMarkup(<MunitionsCrafter c={{ ...character, level: 10 }} entries={[]} save={() => {}} />)
   expect(early).toContain('Silver ammunition (standard-grade) (1 piece)')
 })
