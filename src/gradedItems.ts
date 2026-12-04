@@ -12,6 +12,8 @@ const isBomb = (entry: ContentEntry) => entry.traits.some(trait => ['bomb', 'gre
 const isMutagen = (entry: ContentEntry) => entry.systems.includes('pf2e')
   && entry.traits.some(trait => trait.toLowerCase() === 'mutagen')
 // Bombs and mutagens are consumables that still follow character level.
+const isGadgetItem = (entry: ContentEntry) => entry.traits.some(trait => trait.toLowerCase() === 'gadget')
+const isBatchItem = (entry: ContentEntry) => isBomb(entry) || isMutagen(entry) || isGadgetItem(entry)
 const levelGraded = (entry: ContentEntry) => isBomb(entry) || isMutagen(entry)
 const hasGrade = (entry: ContentEntry) => GRADED_NAME.test(entry.name) || isBomb(entry) && PREFIX_GRADED_BOMB.test(entry.name)
 
@@ -60,7 +62,7 @@ function batchItemNames(entries: ContentEntry[], base: string) {
   if (!index) {
     index = new Map()
     for (const entry of entries) {
-      if (entry.kind !== 'item' || !(isBomb(entry) || isMutagen(entry))) continue
+      if (entry.kind !== 'item' || !isBatchItem(entry)) continue
       const entryBase = gradedItemBase(entry)
       const names = index.get(entryBase)
       if (names) names.add(entry.name)
@@ -86,7 +88,7 @@ export function withoutStrayBatchEquipment(c: Character, entries: ContentEntry[]
   if (!alchemical) {
     alchemical = new Map()
     for (const entry of entries) {
-      if (entry.kind === 'item' && !entry.deleted && (isBomb(entry) || isMutagen(entry))) alchemical.set(entry.name, gradedItemBase(entry))
+      if (entry.kind === 'item' && !entry.deleted && isBatchItem(entry)) alchemical.set(entry.name, gradedItemBase(entry))
     }
     alchemicalCache.set(entries, alchemical)
   }

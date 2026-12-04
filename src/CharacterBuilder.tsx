@@ -14,7 +14,7 @@ import { featTakenLevel } from './featChoices'
 import { ABILITY_LABEL, WARRIOR_LEGEND_DAMAGE_TYPES, ancestryHitPointBreakdown, canUseThunderAndFang, deitySanctification, boostSlots, classFeatures, deityFavoredWeapons, deityLabel, divineApexAbilities, hasPersonalUpgradeSlot, warriorLegendWeakness } from './builder'
 import { ClassFeatures } from './ClassFeatures'
 import { classArchetypeSlotViews, featSectionGrants, SearchableFeatSlots } from './FeatSlots'
-import { ArmorList, BatchStepper, BombCards, PersonalUpgradeSlot, AugmentationCapacity, Augmentations, augmentationCount, BulkLimits, DermalPlatingToggle, Gadgets, GrenadeMods, GrenadeSpecialist, HandwrapsGear, SimplePoisons, WarmaskGear } from './GearSection'
+import { ArmorList, BatchStepper, BombCards, PersonalUpgradeSlot, AugmentationCapacity, Augmentations, augmentationCount, BulkLimits, DermalPlatingToggle, GrenadeMods, GrenadeSpecialist, HandwrapsGear, SimplePoisons, WarmaskGear } from './GearSection'
 import { adoptedAncestryText } from './featChoices'
 import { gradedItemBase, withUpgradedGradedGear, withoutStrayBatchEquipment } from './gradedItems'
 import { ActionIcon } from './ActionIcon'
@@ -38,7 +38,7 @@ import { clearItemGlitching, setEnduringMod } from './mechanicEnduring'
 import { TechnomancerFeatures } from './TechnomancerFeatures'
 import { GREATER_CROSS_PLATFORM_APPLICATION_FEAT, TECHNOMANCER_LANGUAGE_RULES, TECHNOMANCER_PROGRAMMING_LANGUAGES, VERSATILE_FIRMWARE_FEAT } from './technomancer'
 import { CharacterPictures } from './CharacterPictures'
-import { preparedGadgets, grenadeLimits, isGrenade, withBreachingGrenades } from './formulas'
+import { grenadeLimits, isGrenade, withBreachingGrenades } from './formulas'
 import { subclassBaseDescription, subclassFeatureRows } from './subclassFeatures'
 import { carriedBulk } from './carriedBulk'
 import { withSpellVariants } from './spellVariants'
@@ -828,7 +828,6 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
     + Number(c.systems.includes('pf2e') && activeFeatsNamed(c, 'Orc Warmask').length > 0)
     + Number(hasMagicWarriorMask(c) && !equipmentGroups['Other equipment'].some(row => row.item.name === SHADOWED_SCALE_MASK && row.item.qty > 0))
     + (hasPersonalUpgradeSlot(c) ? (c.personalUpgrades?.length ?? 0) : 0)
-    + preparedGadgets(c, entries).length
   const handsUsed = equippedHands(c, entries)
   const handLimit = totalHandCapacity(c)
   const bulk = carriedBulk(c, entries)
@@ -1249,7 +1248,6 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
           <BulkLimits {...section} />
           {hasPersonalUpgradeSlot(c) && <h4>Personal Upgrade</h4>}
           <PersonalUpgradeSlot {...section} />
-          <Gadgets {...section} />
           <EquipmentGroup {...section} group="Other equipment" rows={equipmentGroups['Other equipment']}
             backpack={backpack} backpackIndex={backpackIndex} bracelets={pairedEmpathyBracelets} skillItems={skillItems}
             simplePoisons={activeFeatsNamed(c, 'Poison Weapon').length > 0} />
