@@ -591,6 +591,16 @@ it('Cauldron grants four 1st-level oil or potion formulas plus one every even le
   expect(renderToStaticMarkup(<FormulasSummary c={witch} entries={catalog} />)).toContain('2/6')
 })
 
+it('shows only one Cauldron add-formula button beneath each category at level 20', () => {
+  const witch: Character = { ...c, className: 'Witch', level: 20,
+    feats: [{ name: 'Cauldron', type: 'Class Feat', level: 1 }] }
+  const catalog = [item('Healing Potion', 1, ['Potion']), item('Blessed Oil', 1, ['Oil'])]
+  const render = (character: Character) => renderToStaticMarkup(<FormulasContent c={character} entries={catalog} save={() => {}} />)
+  expect(render(witch).match(/<button[^>]*aria-label="Cauldron level \d+ (?:oil|potion) formula \d+"/g)).toHaveLength(2)
+  const initialFilled = { ...witch, cauldronFormulaChoices: ['First', 'Second', 'Third', 'Fourth'] }
+  expect(render(initialFilled).match(/<button[^>]*aria-label="Cauldron level 4 (?:oil|potion) formula 1"/g)).toHaveLength(2)
+})
+
 it('adds a second research field for Versatile Researcher', () => {
   const character: Character = { ...c, className: 'Alchemist', subclass: 'Bomber', level: 12,
     feats: [{ name: 'Versatile Researcher', type: 'Class Feat', level: 12, slot: 'class:12:0', choice: 'Mutagenist' }] }

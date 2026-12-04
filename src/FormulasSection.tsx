@@ -271,6 +271,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
       gadgetFormulaChoiceCount: Math.max(1, selected.length) })
   }
   const cauldronSource = cauldron.length ? dailyCraftingSources(c, entries).find(source => source.id === 'cauldron') : undefined
+  const nextCauldronFormula = cauldron.findIndex((_, index) => !c.cauldronFormulaChoices?.[index])
   const cauldronItems = new Map<string, ContentEntry>()
   for (const entry of cauldronSource ? dailyCraftingOptions(c, entries, cauldronSource) : []) {
     const name = key(gadgetBaseName(entry.name))
@@ -424,12 +425,11 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
       {cat === 'Grenades' && grenades && <div className="col">
         {options('grenadeFormulaChoices', grenades.formulas, items.filter(item => isGrenade(item) && !featRarity(item)), 'Grenade formula', 0, true)}
       </div>}
-      {(cat === 'Oils' || cat === 'Potions') && cauldron.length > 0 && <div className="col">
-        {cauldron.map((level, index) => index > 0 && level === 1 ? null : options('cauldronFormulaChoices',
-          level === 1 ? cauldron.filter(value => value === 1).length : 1,
-          items.filter(item => isCauldronConsumable(item) && item.level <= level
+      {(cat === 'Oils' || cat === 'Potions') && nextCauldronFormula >= 0 && <div className="col">
+        {options('cauldronFormulaChoices', 1,
+          items.filter(item => isCauldronConsumable(item) && item.level <= cauldron[nextCauldronFormula]
             && categoryOf({ name: item.name, source: 'Cauldron' }, item) === cat),
-          `Cauldron level ${level} ${cat === 'Oils' ? 'oil' : 'potion'} formula`, index))}
+          `Cauldron level ${cauldron[nextCauldronFormula]} ${cat === 'Oils' ? 'oil' : 'potion'} formula`, nextCauldronFormula)}
       </div>}
       {cat === 'Snares' && snareRanks.map(({ rank, level }) => {
         const title = ['Expert', 'Master', 'Legendary'][rank - 2]

@@ -1398,6 +1398,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
             const label = `${used ? 'Restore' : 'Spend'} ${familiarLabel} ${ability} use 1`
             return <>
               <DamageRoll name={ability} actions={ability === 'Medic' ? 'Single Action' : 'Two Actions'} toggleResult
+                showFormula preserveDamage resultOnButton buttonLabel="Healing:"
                 damage={{ label: 'Healing', dice, sides: 8, type: 'HP' }} />
               <span className="focus-tracker" role="group" aria-label={`${used ? 0 : 1} of 1 uses remaining`}>
                 <button type="button" className="focus-point" aria-label={label} title={label} aria-pressed={!used}
@@ -1517,8 +1518,10 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
               const source = entries.find(entry => entry.kind === 'feat' && !entry.deleted && entry.name === feat.name)
               const entry: ContentEntry = { id: `familiar-activity:${activity.name}`, systems: c.systems, kind: 'familiar', source: 'official',
                 name: activity.name, level: feat.level, traits: [], description: source?.description ?? '', data: {}, effects: [], updatedAt: 0 }
+              const inlineRoll = activity.name === 'Shed Spirit'
               familiarAbilityItems.push({ key: entry.id, name: activity.name, entry,
-                after: <DamageRoll name={activity.name} actions="Two Actions" toggleResult={activity.name === 'Shed Spirit'}
+                after: <DamageRoll name={activity.name} actions="Two Actions" toggleResult={inlineRoll}
+                  showFormula={inlineRoll} preserveDamage={inlineRoll} resultOnButton={inlineRoll} omitDamageLabel={inlineRoll}
                   damage={{ label: 'Damage', dice: activity.dice, sides: activity.sides, type: activity.damage }} /> })
             }
           }
