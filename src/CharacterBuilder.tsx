@@ -14,7 +14,7 @@ import { featTakenLevel } from './featChoices'
 import { ABILITY_LABEL, WARRIOR_LEGEND_DAMAGE_TYPES, ancestryHitPointBreakdown, canUseThunderAndFang, deitySanctification, boostSlots, classFeatures, deityFavoredWeapons, deityLabel, divineApexAbilities, hasPersonalUpgradeSlot, warriorLegendWeakness } from './builder'
 import { ClassFeatures } from './ClassFeatures'
 import { classArchetypeSlotViews, featSectionGrants, SearchableFeatSlots } from './FeatSlots'
-import { ArmorList, BatchStepper, BombCards, EnergyMutagenActions, PersonalUpgradeSlot, AugmentationCapacity, Augmentations, augmentationCount, BulkLimits, DermalPlatingToggle, GrenadeMods, GrenadeSpecialist, HandwrapsGear, SimplePoisons, WarmaskGear } from './GearSection'
+import { ArmorList, BatchStepper, BombCards, EnergyMutagenActions, PersonalUpgradeSlot, AugmentationCapacity, Augmentations, augmentationCount, BulkLimits, DermalPlatingToggle, GrenadeMods, GrenadeSpecialist, HandwrapsGear, ShieldSummary, SimplePoisons, WarmaskGear } from './GearSection'
 import { adoptedAncestryText } from './featChoices'
 import { gradedItemBase, withUpgradedGradedGear, withoutStrayBatchEquipment } from './gradedItems'
 import { gadgetBaseName, isMunitionsAmmunition } from './formulas'
@@ -29,7 +29,7 @@ import { MinionsContent, MinionsSummary } from './MinionsSection'
 import { FormulasContent, FormulasSummary, migrateAlchemyItemCounts, preparedByCategories, preparedByCategory } from './FormulasSection'
 import { hasBuiltSnares, SnaresContent, SnaresSummary } from './SnaresSection'
 import { companionEmpathyBracelets, constructCompanionChange, faithfulSteedChange } from './companions'
-import { armorDisplayName, armorEntry, investedArmor, wornArmor, alchemistFields, automaticBackpack, automaticBackpackIndex, automaticSkillItems, equippedHands, historianEyeSlash, hasInvestedTrait, investedEquipmentQuantity, investedItemCount, isQuantumMultitoolAppendage, ownedArmors, ownedShields, tattooInvestmentDetails, totalHandCapacity } from './builder'
+import { armorDisplayName, armorEntry, investedArmor, wornArmor, alchemistFields, automaticBackpack, automaticBackpackIndex, automaticSkillItems, equippedHands, historianEyeSlash, hasInvestedTrait, investedEquipmentQuantity, investedItemCount, isQuantumMultitoolAppendage, ownedArmors, tattooInvestmentDetails, totalHandCapacity } from './builder'
 import { ethnicityLabel, ethnicityOptions } from './featAccess'
 import { db } from './db'
 import { TotalBreakdown } from './TotalBreakdown'
@@ -1354,9 +1354,9 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         </div>
       </DeferredDetails>
       <DeferredDetails>
-        <summary className="character-section-summary"><strong>Shield</strong><span>{shield?.name ?? ownedShields(c)[0]?.name ?? 'None'}</span></summary>
+        <ShieldSummary {...section} />
         <DeferredContent>{() => <div className="character-section-content">
-          <ArmorList {...section} part="shield" />
+          <ArmorList {...section} part="shield" hideSummaryShieldHeader />
         </div>}</DeferredContent>
       </DeferredDetails>
       {featSection('skill')}

@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { act } from 'react'
+import { act, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import { CharacterBuilder, ClassPick, HeritagePick, ShoantiEmblemSlot } from './CharacterBuilder'
 import { FeatSlots } from './FeatSlots'
-import { ArmorUpgrades, Augmentations, BombCards, WeaponList } from './GearSection'
+import { ArmorList, ArmorUpgrades, Augmentations, BombCards, ShieldSummary, WeaponList } from './GearSection'
 import { armorClass, plannedSlots, spellActiveChange } from './builder'
 import { StatusesContent, StatusesSummary } from './StatusesSection'
 import * as statuses from './StatusesSection'
@@ -16,6 +16,134 @@ import { withUpgradedGradedGear } from './gradedItems'
 import { makeNamedWeaponEntries } from './namedWeapons'
 import { getSettings, updateSettings } from './settings'
 import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
+
+it('shows shield name, effective HP and controls in the collapsed outer section', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const c: Character = { id: 'shield-summary', name: 'Test', systems: ['pf2e'], level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    shield: { id: 'scale', name: 'Scale of Igroon', hp: 160, hardness: 20, damage: 6, raised: false } }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<CharacterBuilder character={c} catalog={[]} onClose={() => {}} />))
+    const section = [...container.querySelectorAll('details')].find(details =>
+      details.querySelector(':scope > summary > strong')?.textContent === 'Shield')!
+    const summary = section.querySelector(':scope > summary')!
+    expect(section.open).toBe(false)
+    expect(summary.textContent).toContain('Scale of Igroon Shield 154/160')
+    expect(summary.querySelector('[aria-label="Equipped Scale of Igroon (header)"]')).not.toBeNull()
+    expect(summary.querySelector('[aria-label="Raise Scale of Igroon (header)"]')).not.toBeNull()
+    expect(section.querySelector('.character-section-content')).toBeNull()
+    await act(async () => { section.open = true; section.dispatchEvent(new Event('toggle')) })
+    expect(section.querySelectorAll('input[aria-label^="Equipped "]')).toHaveLength(1)
+    expect(section.querySelector('.gear-card > header')).toBeNull()
+    expect(section.querySelector('select[aria-label="Attached weapon: Scale of Igroon"]')).not.toBeNull()
+    expect(section.textContent).not.toContain('Attached weapon')
+    await act(async () => root.render(<CharacterBuilder character={{ ...c, shield: { ...c.shield!, damage: 0 } }}
+      catalog={[]} onClose={() => {}} />))
+    expect(summary.textContent).toContain('Scale of Igroon Shield 160/160')
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('equips and raises shields from the header without opening their section', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  let saved: Character = { id: 'shield-controls', name: 'Test', systems: ['pf2e'], level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    shield: { id: 'scale', name: 'Scale of Igroon', hp: 160, hardness: 20, damage: 0, raised: false, equipped: false } }
+  function Harness() {
+    const [c, setCharacter] = useState(saved)
+    const save = (patch: Partial<Character>) => { saved = { ...c, ...patch }; setCharacter(saved) }
+    return <details><ShieldSummary c={c} entries={[]} save={save} />
+      <ArmorList c={c} entries={[]} save={save} part="shield" hideSummaryShieldHeader /></details>
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<Harness />))
+    const section = container.querySelector('details')!
+    const equip = section.querySelector<HTMLInputElement>('[aria-label="Equipped Scale of Igroon (header)"]')!
+    const raise = section.querySelector<HTMLInputElement>('[aria-label="Raise Scale of Igroon (header)"]')!
+    expect(raise.disabled).toBe(true)
+    await act(async () => equip.click())
+    expect(saved.shield?.equipped).toBe(true)
+    expect(raise.disabled).toBe(false)
+    expect(section.open).toBe(false)
+    await act(async () => raise.click())
+    expect(saved.shield?.raised).toBe(true)
+    expect(raise.checked).toBe(true)
+    expect(section.open).toBe(false)
+    await act(async () => equip.click())
+    expect(saved.shield?.equipped).toBe(false)
+    expect(raise.disabled).toBe(true)
+    expect(raise.checked).toBe(false)
+    expect(section.open).toBe(false)
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('loads offense weapon and rune descriptions only when opened and refreshes closed descriptions', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal')
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) {
+    this.setAttribute('open', '')
+  } })
+  const c: Character = { id: 'offense-dialogs', name: 'Test', systems: ['pf2e'], level: 8,
+    abilities: { str: 14, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    weapons: [{ id: 'sword', name: 'Longsword', potency: 1, striking: 1, runes: ['Flaming'] }] }
+  const sword: ContentEntry = { id: 'sword', name: 'Longsword', kind: 'weapon', systems: ['pf2e'],
+    source: 'official', level: 0, traits: [], description: 'Sword rules.', data: { weapon_category: 'Martial', damage: '1d8 slashing' },
+    effects: [], updatedAt: 0 }
+  const rune: ContentEntry = { ...sword, id: 'flaming', name: 'Flaming', kind: 'item', level: 8,
+    description: 'Original flaming rune rules.', data: { item_subcategory: 'Weapon Property Runes' } }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const render = (entry: ContentEntry) => act(async () => root.render(
+    <WeaponList c={c} entries={[sword, entry]} save={() => {}} displayOnly />))
+  try {
+    await render(rune)
+    const weaponName = [...container.querySelectorAll<HTMLButtonElement>('.weapon-offense-header .equipment-name')]
+      .find(button => button.textContent === 'Longsword')!
+    const runeName = () => [...container.querySelectorAll<HTMLButtonElement>('.gear-runes .rune > button')]
+      .find(button => button.textContent === 'Flaming')!
+    expect(weaponName.parentElement?.querySelector('dialog')).toBeNull()
+    expect(runeName().parentElement?.querySelector('dialog')).toBeNull()
+    await act(async () => weaponName.click())
+    const weaponDialog = weaponName.parentElement!.querySelector('dialog')!
+    expect(weaponDialog.open).toBe(true)
+    expect(weaponDialog.textContent).toContain('Sword rules.')
+    await act(async () => weaponDialog.dispatchEvent(new Event('close')))
+    expect(weaponName.parentElement?.querySelector('dialog')).toBeNull()
+    await act(async () => runeName().click())
+    const runeDialog = runeName().parentElement!.querySelector('dialog')!
+    expect(runeDialog.open).toBe(true)
+    expect(runeDialog.textContent).toContain('Original flaming rune rules.')
+    expect(document.activeElement).toBe(runeDialog.querySelector('h4'))
+    await act(async () => runeDialog.dispatchEvent(new Event('close')))
+    await render({ ...rune, description: 'Updated flaming rune rules.' })
+    expect(runeName().parentElement?.querySelector('dialog')).toBeNull()
+    await act(async () => runeName().click())
+    expect(runeName().parentElement?.querySelector('dialog')?.textContent).toContain('Updated flaming rune rules.')
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    if (originalShowModal) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', originalShowModal)
+    else Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
+    vi.unstubAllGlobals()
+  }
+})
 
 it('shows the Shoanti emblem matching Quah Bond as a button without a selector', () => {
   const previous = getSettings().shoantiUnifyingEmblem

@@ -747,12 +747,13 @@ export function Search({ c, entries, save, kind, label, onPick }: SectionProps &
   )
 }
 
-function GearTag({ name, entry, onRemove, source = 'Granted by Living Weapon', kind = 'rune', dialogContent, slotFree }: {
+function GearTag({ name, entry, onRemove, source = 'Granted by Living Weapon', kind = 'rune', dialogContent, slotFree, deferDetails }: {
   name: string; entry?: ContentEntry; onRemove?: () => void; source?: string; kind?: 'rune' | 'material' | 'upgrade'; dialogContent?: ReactNode; slotFree?: boolean
+  deferDetails?: boolean
 }) {
   return (
     <div className="rune" title={onRemove ? undefined : source}>
-      <EntryDescription name={name} entry={entry} buttonSuffix={slotFree ? ' *' : undefined} dialogContent={dialogContent} />
+      <EntryDescription name={name} entry={entry} buttonSuffix={slotFree ? ' *' : undefined} dialogContent={dialogContent} deferDetails={deferDetails} />
       {onRemove && <button type="button" aria-label={`Remove ${name} ${kind}`} onClick={() => confirmRemoval(`"${name}" ${kind}`, onRemove)}>×</button>}
     </div>
   )
@@ -999,7 +1000,7 @@ function propertyRuneEntries(entries: ContentEntry[]) {
   return index
 }
 
-function Runes({ runes, options, entries, limit, freeRunes = [], onChange, source, kind = 'Weapon', level, armament }: {
+function Runes({ runes, options, entries, limit, freeRunes = [], onChange, source, kind = 'Weapon', level, armament, deferDetails }: {
   kind?: 'Armor' | 'Weapon'
   level?: number
   runes: string[]
@@ -1010,6 +1011,7 @@ function Runes({ runes, options, entries, limit, freeRunes = [], onChange, sourc
   onChange?: (r: string[]) => void
   source?: string
   armament?: { options: string[]; onSelect: (rune: string) => void }
+  deferDetails?: boolean
 }) {
   const shownName = (rune: string) => (level === undefined ? rune : upgradeRune(entries, kind, rune, level))
     .replace(/\bself-sealing\b/gi, 'Self-Sealing')
@@ -1023,7 +1025,7 @@ function Runes({ runes, options, entries, limit, freeRunes = [], onChange, sourc
   return (
     <div className="gear-runes">
       {sortedRunes.map(rune => <GearTag key={`${rune.savedName === undefined ? 'granted' : 'saved'}:${rune.savedName ?? rune.name}`}
-        name={rune.name} entry={entryFor(rune.name)} source={rune.source} slotFree={rune.slotFree}
+        name={rune.name} entry={entryFor(rune.name)} source={rune.source} slotFree={rune.slotFree} deferDetails={deferDetails}
         onRemove={rune.savedName === undefined ? rune.onRemove : onChange ? () => onChange(runes.filter(name => name !== rune.savedName)) : undefined} />)}
       {armament && armament.options.length > 0 && <SearchableSelect aria-label="Add blessed armament rune" value=""
         searchText={value => entryFor(value)?.description ?? ''} optionLevel={value => entryFor(value)?.level} onChange={e => {
@@ -1941,7 +1943,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const activeFreeRunes = freeRunes.filter((rune, index) =>
           (!(card || selectedDamageMode) || weaponRuneActive(entries, enhanced, rune.name))
           && freeRunes.findIndex(other => runeName(other.name) === runeName(rune.name)) === index)
-        const weaponRuneEditor = !fixed && !upgradeWeapon && !solarCrystals && !(unarmed && handwraps?.kind === 'hardlight' && !iruxiGranted) && <Runes
+        const weaponRuneEditor = !fixed && !upgradeWeapon && !solarCrystals && !(unarmed && handwraps?.kind === 'hardlight' && !iruxiGranted) && <Runes deferDetails={displayOnly}
           level={c.level} runes={displayOnly && inherited && handwraps?.kind !== 'hardlight' && handwraps
             ? handwraps.runes : displayOnly && (unarmed || linkedSource)
             ? activeRunes.filter(rune => !activeFreeRunes.some(free => runeBaseName(free.name) === runeBaseName(rune)))
@@ -2248,7 +2250,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         ) : null
         if (displayOnly) return <div key={w.id} className="gear-card">
           <div className="weapon-offense-header">
-            <strong><EntryDescription name={annotatedName} entry={witchAttackEntry(c, entries, w.id, a.entry)}
+            <strong><EntryDescription name={annotatedName} entry={witchAttackEntry(c, entries, w.id, a.entry)} deferDetails
               buttonSuffix={weaponEquipped(c, entries, w) && hasInvestedTrait(c, a.entry) ? ' (Invested)' : undefined} className="equipment-name" /></strong>
             {thrownPips}{stackCount}{combinationControl}{modularControl}{equippedControl}{livingWeaponControl}{earthbreaker && handsControl}
             {w.id === OVERSIZED_THROW.id ? oversizedAction : a.entry?.id === OFFENSIVE_DEFENSE_WEAPON_ID && <> <ActionIcon entry={a.entry} /></>}
@@ -2272,7 +2274,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           {capacity > 0 && <small>{loaded}/{capacity} loaded</small>}
           {weaponRuneEditor || !upgradeWeapon && !fixed && <Runes
             runes={activeRunes.filter(rune => !activeFreeRunes.some(free => runeBaseName(free.name) === runeBaseName(rune)))}
-            entries={entries} options={[]} limit={0} freeRunes={activeFreeRunes} level={c.level}
+            entries={entries} options={[]} limit={0} freeRunes={activeFreeRunes} level={c.level} deferDetails
             source={linkedSource ? `Inherited from ${linkedSource.name}` : unarmed ? `Inherited from ${handwrapItem.name}` : undefined} />}
           {!solarCrystals && upgradesEditor || <AttackUpgrades attack={a} />}
           {namedSource !== 'Serithtial' && namedWeaponNotes}
@@ -2301,8 +2303,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 {typeof a.entry?.data.form_effect === 'string' && a.entry.data.form_effect && <SourceNote source="Untamed Form" note={a.entry.data.form_effect} inlineSource={false} />}
               </small>}{capacity > 0 && <small> · {loaded}/{capacity} loaded</small>}</summary>
             <div className="row">{equipControls}</div>
-            {!attachmentSource && !hasBuiltInReinforcedStock(w) && (canAttachWeapon(entries, w) || w.attachedWeapon) && <label>Attached weapon{' '}
-              <select aria-label={`Attached weapon: ${displayName}`} value={w.attachedWeapon ?? ''}
+            {!attachmentSource && !hasBuiltInReinforcedStock(w) && (canAttachWeapon(entries, w) || w.attachedWeapon)
+              && <select aria-label={`Attached weapon: ${displayName}`} value={w.attachedWeapon ?? ''}
                 onChange={event => {
                   const value = event.target.value
                   if (value !== '' && value !== 'Bayonet' && value !== 'Reinforced Stock') return
@@ -2314,8 +2316,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 {!canAttachWeapon(entries, w) && w.attachedWeapon && <option value={w.attachedWeapon} disabled>{w.attachedWeapon} (unavailable)</option>}
                 {canAttachWeapon(entries, w) && <><option value="Bayonet">Bayonet</option>
                   <option value="Reinforced Stock">Reinforced Stock</option></>}
-              </select>
-            </label>}
+              </select>}
             {capacity > 0 && <div className="row" role="group" aria-label={`${displayName} ammunition`}>
               <button type="button" aria-label={`Decrease ${displayName} loaded ammunition`} disabled={loaded === 0}
                 onClick={() => update(w.id, { capacityLoaded: loaded - 1 })}>−</button>
@@ -2582,15 +2583,47 @@ function WeaponModifications({ c, weapon, entry, entries, weaponForms = [], save
   </div>
 }
 
-function ShieldEquipped({ c, entries, save, shield }: SectionProps & { shield: OwnedShield }) {
+function ShieldEquipped({ c, entries, save, shield, context = '' }: SectionProps & { shield: OwnedShield; context?: string }) {
   const equipped = equippedOtherShield(c)?.id === shield.id
   const blocked = !equipped && !canEquipShield(c, entries, shield)
   return <label title={blocked ? 'No free hand to equip this shield.' : undefined}>
-    <input type="checkbox" aria-label={`Equipped ${shield.name}`} checked={equipped} disabled={blocked}
+    <input type="checkbox" aria-label={`Equipped ${shield.name}${context}`} checked={equipped} disabled={blocked}
       onChange={event => {
         if (!event.target.checked || !blocked) save(shieldEquipChange(c, shield, event.target.checked))
       }} /> Equipped
   </label>
+}
+
+export function ShieldSummary({ c, entries, save }: SectionProps) {
+  const equipped = equippedShield(c)
+  const shield = equipped ?? ownedShields(c)[0]
+  const entry = shield && shieldEntry(entries, shield.name)
+  const alwaysRaised = shieldAlwaysRaisedSource(c)
+  return <summary className="character-section-summary">
+    <strong>Shield</strong>
+    {shield ? <>
+      <span onClick={event => {
+        if (event.target instanceof Element && event.target.closest('button')) event.stopPropagation()
+      }}>
+        <EntryDescription name={specificMagicItemName(entry, shield.name, true)} entry={entry} deferDetails
+          buttonSuffix={equipped?.id === shield.id && hasInvestedTrait(c, entry) ? ' (Invested)' : undefined}
+          className="equipment-name" /> <ShieldHitPoints c={c} entries={entries} save={save} shield={shield} compact />
+      </span>
+      <span className="combat-summary-toggles" onClick={event => event.stopPropagation()}>
+        {!myrmidonPhaseShield(c, shield) && !['granted-shield:chitinous', 'granted-shield:solarian'].includes(shield.id)
+          && <ShieldEquipped c={c} entries={entries} save={save} shield={shield} context=" (header)" />}
+        <label title={alwaysRaised ? `Always raised by ${alwaysRaised}` : undefined}>
+          <input type="checkbox" aria-label={`Raise ${shield.name} (header)`}
+            checked={equipped?.id === shield.id && shieldRaised(c)}
+            disabled={(shield.id === 'granted-shield:solarian' ? !shield.equipped : equippedOtherShield(c)?.id !== shield.id)
+              || !!alwaysRaised && equipped?.id === shield.id || !shield.raised && !canRaiseShield(c, entries, shield)}
+            onChange={event => { if (!alwaysRaised) save(shieldRaisedChange(c, event.target.checked, entries, shield)) }} />
+          {shield.id === 'granted-shield:chitinous' ? 'Raise Chitinous Shield'
+            : isBucklerShield(shield.name) ? 'Raise Buckler' : 'Raised'} (+{shieldAcBonus(c, entries)} AC)
+        </label>
+      </span>
+    </> : <span>None</span>}
+  </summary>
 }
 
 export function ShieldEquipment({ c, entries, save }: SectionProps) {
@@ -2611,8 +2644,7 @@ export function ShieldAttachment({ c, entries, save, shield }: SectionProps & { 
   const options = shieldAttachmentOptions(shield).filter(name =>
     weaponEntry(entries, name)?.systems.some(system => c.systems.includes(system)))
   const equippedGauntlet = hasEquippedGauntlet(c, entries)
-  return <label>Attached weapon{' '}
-    <select aria-label={`Attached weapon: ${shield.name}`} value={current?.name ?? ''} onChange={event => {
+  return <select aria-label={`Attached weapon: ${shield.name}`} value={current?.name ?? ''} onChange={event => {
       const name = options.find(name => name === event.target.value)
       if (event.target.value && !name) return
       if (name === current?.name) return
@@ -2627,7 +2659,6 @@ export function ShieldAttachment({ c, entries, save, shield }: SectionProps & { 
       {current && !options.some(name => name === current.name) && <option value={current.name} disabled>{current.name} (unavailable)</option>}
       {options.map(name => <option key={name}>{name}</option>)}
     </select>
-  </label>
 }
 
 function ShieldDurability({ c, entries, shield }: Pick<SectionProps, 'c' | 'entries'> & { shield: OwnedShield }) {
@@ -2674,7 +2705,9 @@ export function PersonalUpgradeSlot({ c, entries, save }: SectionProps) {
     onToggleJetpack={() => undefined} onChange={personalUpgrades => save({ personalUpgrades })} />
 }
 
-export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { part?: 'armor' | 'shield' | 'all' }) {
+export function ArmorList({ c, entries, save, part = 'all', hideSummaryShieldHeader = false }: SectionProps & {
+  part?: 'armor' | 'shield' | 'all'; hideSummaryShieldHeader?: boolean
+}) {
   const armors = ownedArmors(c, entries)
   const attached = armors.map(armor => armorEntry(c, entries, armor.name, armor.id)).find(entry => entry?.data.attached)
   const saveArmors = (next: OwnedArmor[], extra?: Partial<Character>) => save({ armors: [
@@ -2720,6 +2753,7 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
   const shieldUpgrades = !shield || shieldAllowsUpgrades(shield)
   const grantedShields = ownedShields(c).filter(shield => shield.id !== c.shield?.id)
   const equipped = equippedShield(c)
+  const summaryShieldId = hideSummaryShieldHeader ? (equipped ?? ownedShields(c)[0])?.id : undefined
   const materialOptions = part !== 'armor' && shield && !shield.material ? shieldMaterialOptions(entries, shield, c.systems) : []
   const automaticShieldRune = championBlessings(c).includes('Blessed Shield')
   return (
@@ -3022,7 +3056,7 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
           }} />
       {shield && (
         <article className="gear-card">
-          <header className="row">
+          {summaryShieldId !== shield.id && <header className="row">
             <strong><EntryDescription name={specificMagicItemName(shieldEntry(entries, shield.name), shield.name, true)} entry={shieldEntry(entries, shield.name)}
               buttonSuffix={equipped?.id === shield.id && hasInvestedTrait(c, shieldEntry(entries, shield.name)) ? ' (Invested)' : undefined}
               className="equipment-name" /> <ShieldHitPoints c={c} entries={entries} save={save} shield={shield} compact /></strong>
@@ -3033,7 +3067,7 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
                   || !shield.raised && !canRaiseShield(c, entries, shield)}
                 onChange={(e) => { if (!shieldAlwaysRaisedSource(c)) save(shieldRaisedChange(c, e.target.checked, entries, shield)) }} />
               {isBucklerShield(shield.name) ? 'Raise Buckler' : 'Raised'} (+{shieldAcBonus(c, entries)} AC)</label>
-          </header>
+          </header>}
           {shieldAllowsAttachments(shield) && !isKlarShield(shield.name) && <ShieldAttachment c={c} entries={entries} save={save} shield={shield} />}
           {shieldUpgrades && <div className="row">
             {!isSanguineKlar(shield.name) && (shield.material ? <div className="gear-runes"><span>Material</span>
@@ -3080,7 +3114,7 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
         </article>
       )}
       {grantedShields.map(grantedShield => <article className="gear-card" key={grantedShield.id}>
-        <header className="row"><strong><EntryDescription name={grantedShield.name}
+        {summaryShieldId !== grantedShield.id && <header className="row"><strong><EntryDescription name={grantedShield.name}
           entry={entries.find(entry => entry.kind === 'shield' && entry.name === grantedShield.name)} className="equipment-name" />{' '}
           <ShieldHitPoints c={c} entries={entries} save={save} shield={grantedShield} compact /></strong>
           {grantedShield.id !== 'granted-shield:chitinous' && grantedShield.id !== 'granted-shield:solarian'
@@ -3091,7 +3125,7 @@ export function ArmorList({ c, entries, save, part = 'all' }: SectionProps & { p
             onChange={event => { if (!shieldAlwaysRaisedSource(c)) save(shieldRaisedChange(c, event.target.checked, entries, grantedShield)) }} />
             {grantedShield.id === 'granted-shield:chitinous' ? 'Raise Chitinous Shield'
               : isBucklerShield(grantedShield.name) ? 'Raise Buckler' : 'Raised'} (+{shieldAcBonus(c, entries)} AC)</label>
-        </header>
+        </header>}
         {grantedShield.id !== 'granted-shield:chitinous' && grantedShield.id !== 'granted-shield:solarian'
           && <ShieldAttachment c={c} entries={entries} save={save} shield={grantedShield} />}
         <ShieldDurability c={c} entries={entries} shield={grantedShield} />
