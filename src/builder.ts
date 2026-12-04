@@ -47,7 +47,7 @@ import { BLOODRAGER_INSIGHTS, KLAR_BLADE, LAMASHTU_MUTATIONS } from './supplemen
 import { characterHeritages, characterSize, chosenOfLamashtuHeritages, elfAtavismOptions, isVersatileHeritage, wanderingHeartHeritages } from './heritages'
 import { hasArcaneThesis, selectedArcaneThesis, versatileThesisOptions, VERSATILE_THESIS_FEAT } from './arcaneTheses'
 import { fatalMethodGrants, selectedFatalMethod } from './fatalMethods'
-import { ELEMENTAL_GAUNTLET_SOURCES, makeNamedWeaponEntries, namedWeaponBaseName, namedWeaponDamage, namedWeaponEnhancements, withNamedWeaponState } from './namedWeapons'
+import { ELEMENTAL_GAUNTLET_SOURCES, kukriEnhancementRunes, makeNamedWeaponEntries, namedWeaponBaseName, namedWeaponDamage, namedWeaponEnhancements, withNamedWeaponState } from './namedWeapons'
 export { heritagesFor, isVersatileHeritage } from './heritages'
 
 export type Ability = keyof Character['abilities']
@@ -11309,6 +11309,11 @@ export function trickyPickRunes(c: Character, weapon: OwnedWeapon) {
     ? ['Wounding', 'Keen', 'Bloodthirsty', 'Impactful'] : []
 }
 
+export function kukriRunes(c: Character, weapon: OwnedWeapon) {
+  return c.systems.includes('pf2e') && getSettings().kukriEnhancements && /^kukri$/i.test(weapon.name)
+    ? kukriEnhancementRunes(c.level) : []
+}
+
 export function scimitarRunes(c: Character, weapon: OwnedWeapon) {
   if (!c.systems.includes('pf2e') || !getSettings().scimitarScaling
     || !/^(?:Scimitar|South Wind's Scorch Song)$/i.test(weapon.name)) return []
@@ -11518,6 +11523,11 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
     const granted = trickyRunes.map(rune => weapon.runes.find(existing =>
       runeBaseName(existing) === runeBaseName(rune) && /\(Greater\)$/i.test(runeName(existing))) ?? rune)
     weapon = { ...weapon, material: 'Orichalcum', runes: [...granted, ...saved] }
+  }
+  if (c.systems.includes('pf2e') && getSettings().kukriEnhancements && /^kukri$/i.test(weapon.name)) {
+    const granted = kukriRunes(c, weapon)
+    const saved = weapon.runes.filter(rune => !granted.some(item => runeBaseName(item) === runeBaseName(rune)))
+    weapon = { ...weapon, material: c.level >= 18 ? 'Orichalcum' : weapon.material, runes: [...granted, ...saved] }
   }
   if (c.systems.includes('pf2e') && getSettings().scimitarScaling
     && /^(?:Scimitar|South Wind's Scorch Song)$/i.test(weapon.name)) {

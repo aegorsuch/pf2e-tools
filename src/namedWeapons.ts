@@ -284,6 +284,11 @@ export function makeNamedWeaponEntries(entries: ContentEntry[], runes: { name: s
   }))]
 }
 
+export function kukriEnhancementRunes(level: number) {
+  return [...(level >= 7 ? ['Wounding'] : []), ...(level >= 10 ? ['Serrating'] : []),
+    ...(level >= 13 ? ['Keen'] : []), ...(level >= 16 ? ['Bloodthirsty'] : [])]
+}
+
 export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: OwnedWeapon, level?: number) {
   if (!entry?.data.named_weapon) return entry
   const source = entry.data.named_weapon_source
@@ -292,10 +297,7 @@ export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: Ow
     const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
     return { ...entry, data: { ...entry.data,
       ...(at >= 18 ? { named_weapon_material: 'Orichalcum' } : {}),
-      named_weapon_runes: [...new Set([...runes,
-        ...(at >= 7 ? ['Wounding'] : []), ...(at >= 10 ? ['Serrating'] : []),
-        ...(at >= 13 ? ['Keen'] : []), ...(at >= 16 ? ['Bloodthirsty'] : []),
-      ])].join(';') } }
+      named_weapon_runes: [...new Set([...runes, ...kukriEnhancementRunes(at)])].join(';') } }
   }
   if (source === 'Faultline Hammer' && getSettings().faultlineHammerEnhancements) {
     const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)

@@ -396,6 +396,37 @@ it('restricts Mutantest Goblin bonus augmentation capacity to biotech', () => {
   expect(augmentationLimit({ ...c, level: 8 })).toBe(4)
 })
 
+it('scales regular Kukri like named kukris and locks only granted runes', () => {
+  const settings = { ...getSettings() }
+  onTestFinished(() => updateSettings(settings))
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const entries = mapAonHits(hits.filter(hit => hit._id === 'weapon-413'), 'pf2e')
+  const weapon: OwnedWeapon = { id: 'kukri', name: 'Kukri', potency: 0, striking: 0, runes: ['Flaming'], material: 'Silver' }
+  const c: Character = { ...base, level: 20, weapons: [weapon] }
+  for (const [level, runes] of [
+    [6, []], [7, ['Wounding']], [10, ['Wounding', 'Serrating']],
+    [13, ['Wounding', 'Serrating', 'Keen']], [16, ['Wounding', 'Serrating', 'Keen', 'Bloodthirsty']],
+  ] as const) {
+    expect(effectiveWeapon({ ...c, level }, entries, weapon).runes).toEqual([...runes, 'Flaming'])
+  }
+  expect(effectiveWeapon({ ...c, level: 17 }, entries, weapon).material).toBe('Silver')
+  expect(effectiveWeapon(c, entries, weapon)).toMatchObject({
+    material: 'Orichalcum', potency: 3, striking: 3, runes: ['Wounding', 'Serrating', 'Keen', 'Bloodthirsty', 'Flaming'],
+  })
+  expect(effectiveWeapon(c, entries, { ...weapon, runes: ['Wounding', 'Serrating'] }).runes)
+    .toEqual(['Wounding', 'Serrating', 'Keen', 'Bloodthirsty'])
+  const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} />)
+  for (const rune of ['Wounding', 'Serrating', 'Keen', 'Bloodthirsty']) {
+    expect(markup).toContain(`>${rune}</button>`)
+    expect(markup).not.toContain(`aria-label="Remove ${rune} rune"`)
+  }
+  expect(markup).toContain('aria-label="Remove Flaming rune"')
+  expect(weapon).toMatchObject({ material: 'Silver', runes: ['Flaming'] })
+  expect(effectiveWeapon({ ...c, systems: ['sf2e'] }, entries, weapon).runes).toEqual(['Flaming'])
+  updateSettings({ kukriEnhancements: false })
+  expect(effectiveWeapon(c, entries, weapon)).toMatchObject({ material: 'Silver', runes: ['Flaming'] })
+})
+
 it('grants Tricky Pick orichalcum and four locked property runes without changing saved gear', () => {
   const settings = { ...getSettings() }
   onTestFinished(() => updateSettings(settings))
