@@ -365,7 +365,8 @@ it('offers Rebounding Breastplate and scaling Mountain armor in each plate profi
   const generated = makeNamedArmorEntries(catalog, [])
   expect(generated.map(entry => entry.name)).toEqual(names)
   const choices = gearPickerEntries(catalog, 'armor').map(entry => entry.name)
-  expect(choices).toEqual(expect.arrayContaining(['Rebounding Breastplate', ...names.slice(3)]))
+  expect(choices).toEqual(expect.arrayContaining(['Rebounding Breastplate', ...names.slice(4)]))
+  expect(choices).not.toContain('Breastplate of the Mountain')
   expect(choices).not.toContain('Rebounding Full Plate')
   expect(choices).not.toContain('Rebounding Bastion Plate')
   for (const [index, name] of names.entries()) {

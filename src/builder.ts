@@ -13154,7 +13154,7 @@ export function gearPickerEntries(entries: ContentEntry[], kind: 'weapon' | 'arm
     ...(kind === 'armor' ? [...(getSettings().heavyHideArmor && entries.some(entry => entry.kind === 'armor'
       && !entry.deleted && entry.systems.includes('pf2e') && entry.name === 'Hide Armor') ? [HEAVY_HIDE_ARMOR] : []),
       ...namedArmorEntries(entries).filter(entry => (getSettings().heavyHideArmor || entry.name !== ANCESTRAL_HEAVY_HIDE)
-        && !['Rebounding Full Plate', 'Rebounding Bastion Plate', 'Breastplate of the Inheritor',
+        && !['Rebounding Full Plate', 'Rebounding Bastion Plate', 'Breastplate of the Mountain', 'Breastplate of the Inheritor',
           'Highhelm Stronghold Breastplate', 'Immortal Breastplate', 'Incendiary Breastplate'].includes(entry.name))] : kind === 'shield'
       ? ['Scale of Igroon', SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR, 'Sanguine Klar'].map(name => makeNamedShieldEntry(entries, name))
         .filter((entry): entry is ContentEntry => !!entry) : []),
