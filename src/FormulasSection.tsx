@@ -258,7 +258,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
         const count = batches[key(formula.name)] ?? 0
         return <span className="formula-batches">
           <button type="button" aria-label={`Decrease ${formula.name} batches`} disabled={!count} onClick={() => setBatches(formula.name, count - 1, ['Bombs', 'Mutagens', 'Grenades'].includes(category) ? entry : undefined, category === 'Munitions' ? entry : undefined)}>-</button>
-          <span aria-label={`Daily ${formula.name} batches`}>{count}</span>
+          <span aria-label={`Daily ${formula.name} batches`}>{category === 'Bombs' || category === 'Mutagens' ? count * 2 : count}</span>
           <button type="button" aria-label={`Increase ${formula.name} batches`} disabled={poolUsed(pool) >= pool.limit} onClick={() => setBatches(formula.name, count + 1, ['Bombs', 'Mutagens', 'Grenades'].includes(category) ? entry : undefined, category === 'Munitions' ? entry : undefined)}>+</button>
         </span>
       })()}

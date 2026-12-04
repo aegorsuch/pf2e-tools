@@ -2392,7 +2392,7 @@ export function BatchStepper({ c, entries, save, entry, category }: SectionProps
     equipment: setBombEquipmentQty(c, entries, entry, next * 2) })
   return <span className="formula-batches">
     <button type="button" aria-label={`Decrease ${base} batches`} disabled={!count} onClick={() => change(count - 1)}>-</button>
-    <span aria-label={`Daily ${base} batches`}>{count}</span>
+    <span aria-label={`Daily ${base} batches`}>{count * 2}</span>
     <button type="button" aria-label={`Increase ${base} batches`} disabled={prepared.used >= prepared.limit} onClick={() => change(count + 1)}>+</button>
   </span>
 }

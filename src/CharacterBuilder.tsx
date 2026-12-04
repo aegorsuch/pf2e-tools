@@ -451,7 +451,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
           : investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined} className={itemButtons ? undefined : 'equipment-name'} />{freeNote(
             autoEye && tattoos?.grantedEye ? 'eye-slash' : item.name === 'Storied Skin' && tattoos?.grantedSkin ? 'storied-skin'
               : autoSkillItem && tattoos?.free.has(`skill:${autoSkillItem.name}`) ? `skill:${autoSkillItem.name}` : `equipment:${index}`, display.name)}
-      <ActionIcon entry={displayEntry} />      {(group === 'Mutagens' || group === 'Bombs') ? <span>×{item.qty}</span> : item.qty > 1 && <span> x{item.qty}</span>}{group === 'Mutagens' && entry && <BatchStepper c={c} entries={entries} save={save} entry={entry} category="Mutagens" />}{' '}
+      <ActionIcon entry={displayEntry} />      {(group === 'Mutagens' || group === 'Bombs') ? null : item.qty > 1 && <span> x{item.qty}</span>}{group === 'Mutagens' && entry && <BatchStepper c={c} entries={entries} save={save} entry={entry} category="Mutagens" />}{' '}
       <KillersBeltRoll name={item.name} entry={entry} level={c.level} />
       {entry && isSupportedMutagen(entry) && <label><input type="checkbox" aria-label={`Active ${gradedItemBase(entry)}`}
         checked={activeMutagens(c, entries).some(mutagen => mutagen.name === gradedItemBase(entry))}
