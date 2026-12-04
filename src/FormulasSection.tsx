@@ -150,7 +150,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
         && (key(item.name) === key(current) || !knownKeys.has(key(item.name))))
       return <div className="formula-choice" key={index}>
         <SearchableSelect aria-label={`${label} ${i + 1}`} value={current} emptyLabel="+"
-          alwaysSearchable primaryDetails optionSpell={formulaEntry} optionLevel={value => formulaEntry(value)?.level} buttonClassName={current ? undefined : 'icon-button'}
+          alwaysSearchable primaryDetails optionSpell={formulaEntry} renderDetails={renderFormulaDetails} optionLevel={value => formulaEntry(value)?.level} buttonClassName={current ? undefined : 'icon-button'}
           onClear={current ? () => confirmRemoval(`formula choice "${current}"`, () =>
             save({ [field]: updateFormulaChoice(values, index, '') })) : undefined}
           onChange={event => {
@@ -171,6 +171,11 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   }
   const restricted = new Set(STANDARD_SNARE_FORMULAS.map(key))
   const formulaEntry = (name: string) => itemsByKey.get(key(name))
+  const renderFormulaDetails = (value: string) => {
+    const entry = formulaEntry(value)
+    return entry && <EntryDescription name={entry.name} entry={entry} entries={entries} character={c}
+      buttonLabel="Details" className="picker-details" deferDetails />
+  }
   const investigatorAlchemyOptions = items.filter(item => isInvestigatorAlchemyFormula(item)
     && item.level <= c.level && !featRarity(item))
   const knownInvestigatorAlchemy = (c.investigatorAlchemicalFormulas ?? []).slice(0, investigatorAlchemy?.formulas ?? 0)
@@ -319,7 +324,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
           if (current) return null
           return <div className="formula-choice" key={index}>
             <SearchableSelect aria-label={`Gadget formula ${index + 1}`} emptyLabel="+" value={current}
-              alwaysSearchable primaryDetails optionSpell={formulaEntry} optionLevel={value => formulaEntry(value)?.level} buttonClassName={current ? undefined : 'icon-button'}
+              alwaysSearchable primaryDetails optionSpell={formulaEntry} renderDetails={renderFormulaDetails} optionLevel={value => formulaEntry(value)?.level} buttonClassName={current ? undefined : 'icon-button'}
               onClear={current ? () => confirmRemoval(`gadget formula "${current}"`, () => removeGadgetChoice(index)) : undefined}
               onChange={event => {
                 const value = event.target.value
@@ -365,8 +370,27 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
     </>
   return <div className="character-section-content">
       {CATEGORIES.filter(category => knownGroups.has(category) || hasPickers(category)).map(category => <div className="col" key={category}>
-        <b>{category}{(() => { const pool = pools.find(p => p.matches(category, knownGroups.get(category)?.[0]?.entry) || (p.id === 'alchemist' && (knownGroups.get(category) ?? []).some(({ entry }) => p.matches(category, entry))))
-          return pool ? <small aria-label="Daily batches"> {poolUsed(pool)}/{pool.limit}</small> : null })()}</b>
+        <b>{category}{(() => {
+          const group = knownGroups.get(category) ?? []
+          const pool = pools.find(p => p.matches(category, group[0]?.entry) || (p.id === 'alchemist' && group.some(({ entry }) => p.matches(category, entry))))
+          const shared = pool?.id === 'alchemist'
+          const count = (field: keyof Character, size: number) => ((c[field] as unknown[] | undefined) ?? []).slice(0, size).filter(Boolean).length
+          const alchemistSlots = alchemist + alchemistFields.length * 2 + alchemicalCrafting + (investigatorAlchemy?.formulas ?? 0) + cauldron.length
+          const alchemistFilled = count('alchemistFormulas', alchemist) + count('alchemistFieldFormulas', alchemistFields.length * 2)
+            + count('alchemicalCraftingFormulas', alchemicalCrafting) + count('investigatorAlchemicalFormulas', investigatorAlchemy?.formulas ?? 0)
+            + count('cauldronFormulaChoices', cauldron.length)
+          const own = category === 'Snares' ? { filled: (sources.snareCrafting ? count('snareFormulaChoices', 4) : 0) + (sources.brastlewark ? 2 : 0)
+              + snareRanks.reduce((sum, { rank }) => sum + (c.snareAdvancementFormulaChoices ?? []).slice((rank - 2) * 3, (rank - 1) * 3).filter(Boolean).length, 0),
+              slots: (sources.snareCrafting ? 4 : 0) + (sources.brastlewark ? 2 : 0) + snareRanks.length * 3 }
+            : category === 'Grenades' ? { filled: count('grenadeFormulaChoices', grenades?.formulas ?? 0), slots: grenades?.formulas ?? 0 }
+            : category === 'Munitions' ? { filled: count('munitionsFormulaChoices', munitions?.formulaChoices ?? 0), slots: munitions?.formulaChoices ?? 0 }
+            : category === 'Gadgets' ? { filled: count('gadgetFormulaChoices', gadgets?.formulas ?? 0), slots: gadgets?.formulas ?? 0 }
+            : undefined
+          const slots = shared || !own ? (shared ? alchemistSlots : 0) : own.slots
+          const filled = shared ? alchemistFilled : own?.filled ?? 0
+          const known = slots > 0 ? `${filled}/${slots}` : String(group.length)
+          return <small aria-label="Formula counts"> {known} Known{pool && `, ${poolUsed(pool)}/${pool.limit} Prepared`}</small>
+        })()}</b>
         {chips(category)}
         {pickers(category)}
       </div>)}
