@@ -174,16 +174,26 @@ function matchingSpellNames(index: ReturnType<typeof catalog>, text: string) {
   return matches
 }
 
+// State-specific weapon entries can be new objects with identical rule text.
+const itemRuleCache = new Map<string, { description: string; staff: boolean; text: string }>()
 function itemRules(source: ContentEntry, staff: boolean) {
-  const text = source.description.replace(/[\u2018\u2019]/g, "'")
-  const family = source.name.replace(/[\u2018\u2019]/g, "'").replace(/\s+\([^)]*\)$/, '')
+  const { name, description } = source
+  const cached = itemRuleCache.get(name)
+  if (cached?.description === description && cached.staff === staff) return cached.text
+  const text = description.replace(/[\u2018\u2019]/g, "'")
+  const family = name.replace(/[\u2018\u2019]/g, "'").replace(/\s+\([^)]*\)$/, '')
   const headers = [...text.matchAll(new RegExp(`(?:^|\\n\\n)(${escape(family)}(?: \\([^\\n]+\\))?)(?=\\n\\n|$)`, 'gi'))]
     .filter(match => match.index > 0)
-  const selected = headers.findIndex(match => normalized(match[1]) === normalized(source.name))
-  if (!headers.length || selected < 0) return text
-  const common = text.slice(0, headers[0].index)
-  const section = (index: number) => text.slice(headers[index].index, headers[index + 1]?.index)
-  return [common, ...(staff ? headers.slice(0, selected + 1).map((_, index) => section(index)) : [section(selected)])].join('\n\n')
+  const selected = headers.findIndex(match => normalized(match[1]) === normalized(name))
+  let rules = text
+  if (headers.length && selected >= 0) {
+    const common = text.slice(0, headers[0].index)
+    const section = (index: number) => text.slice(headers[index].index, headers[index + 1]?.index)
+    rules = [common, ...(staff ? headers.slice(0, selected + 1).map((_, index) => section(index)) : [section(selected)])].join('\n\n')
+  }
+  if (!cached && itemRuleCache.size >= 256) itemRuleCache.delete(itemRuleCache.keys().next().value!)
+  itemRuleCache.set(name, { description, staff, text: rules })
+  return rules
 }
 
 const rankIn = (text: string) => {

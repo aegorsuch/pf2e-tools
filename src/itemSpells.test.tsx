@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Children, isValidElement, type ComponentProps, type ReactNode } from 'react'
-import { afterEach, beforeEach, expect, it, onTestFinished } from 'vitest'
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import { mapAonHit, mapAonHits } from './aon'
 import snapshot from '../public/data/aon-pf2e.json?raw'
 import sfSnapshot from '../public/data/aon-sf2e.json?raw'
@@ -119,6 +119,42 @@ it('reuses spell-name matches without retaining ranks or matches from another ca
   expect(itemSpells(c, [charm, make('Fear', 'spell')])).toEqual([])
   const updated = { ...charm, description: 'Activate Two Actions; Effect You cast fear.' }
   expect(itemSpells(c, [updated, make('Fear', 'spell')])).toMatchObject([{ name: 'Fear' }])
+})
+
+it('reuses unchanged item rules across source objects without retaining ranks or stale descriptions', () => {
+  const charm = make('Cached Rules Charm', 'item', 'Activate Two Actions; Effect You cast heal.')
+  const heal = { ...make('Heal', 'spell'), traits: ['Cantrip'] }
+  const fear = make('Fear', 'spell')
+  const c: Character = { ...base, level: 4, equipment: [{ name: charm.name, qty: 1 }] }
+  const scan = vi.spyOn(String.prototype, 'matchAll')
+  onTestFinished(() => scan.mockRestore())
+  const scans = () => scan.mock.calls.filter(([pattern]) =>
+    pattern instanceof RegExp && pattern.source.includes(charm.name)).length
+  expect(itemSpells(c, [charm, heal, fear])).toMatchObject([{ name: 'Heal', rank: 2 }])
+  const clone = { ...charm, id: 'cloned-charm', data: { state: 'changed' } }
+  expect(itemSpells({ ...c, level: 10 }, [clone, heal, fear]))
+    .toMatchObject([{ name: 'Heal', rank: 5, source: { id: clone.id } }])
+  expect(scans()).toBe(1)
+  const changed = { ...clone, description: 'Activate Two Actions; Effect You cast a 3rd-rank fear spell.' }
+  expect(itemSpells(c, [changed, heal, fear])).toMatchObject([{ name: 'Fear', rank: 3 }])
+  expect(scans()).toBe(2)
+  expect(itemSpells(c, [charm, heal, fear])).toMatchObject([{ name: 'Heal', rank: 2 }])
+})
+
+it('keeps cached rule sections specific to item grade and staff inheritance', () => {
+  const description = 'An enchanted item.\n\nCached Test Staff\n\nActivate Two Actions; Effect You cast heal.'
+    + '\n\nCached Test Staff (Greater)\n\nActivate Two Actions; Effect You cast fear.'
+    + '\n\nCached Test Staff (Major)\n\nActivate Two Actions; Effect You cast fly.'
+  const source = make('Cached Test Staff (Greater)', 'item', description)
+  const spells = ['Heal', 'Fear', 'Fly'].map(name => make(name, 'spell'))
+  const names = (name: string, staff: boolean) => itemSpells(
+    { ...base, equipment: [{ name, qty: 1 }] }, [{ ...source, name, traits: staff ? ['Staff'] : [] }, ...spells])
+    .map(spell => spell.name)
+  expect(names(source.name, false)).toEqual(['Fear'])
+  expect(names(source.name, true)).toEqual(['Fear', 'Heal'])
+  expect(names(source.name, false)).toEqual(['Fear'])
+  expect(names('Cached Test Staff (Major)', false)).toEqual(['Fly'])
+  expect(names('Cached Test Staff', true)).toEqual(['Heal'])
 })
 
 it.each(['letters', 'digits', 'unicode'])('preserves longest spell names, boundaries and aliases (initials=%s)', initials => {
