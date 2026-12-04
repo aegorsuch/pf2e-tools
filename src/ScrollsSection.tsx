@@ -141,7 +141,7 @@ export function ViperSpellGems({ c, entries, save, inventory = false }: SectionP
     else delete next[rank]
     save({ viperSpellGems: next })
   }
-  return <div className="col">{!inventory && <h4>Viper Spell Gems</h4>}
+  return <div className="col">{!inventory && <h4>Spell Gems</h4>}
     {allRanks.map(rank => <ViperGemRow key={rank} c={c} entries={entries} rank={rank}
       current={preparations[rank]} enabled={ranks.includes(rank)} inventory={inventory} update={value => update(rank, value)} />)}
     {!inventory && Object.keys(preparations).length > 0 && <button type="button" onClick={() => {
