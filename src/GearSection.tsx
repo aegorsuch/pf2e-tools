@@ -388,7 +388,6 @@ export function augmentationCount(c: Character) {
 }
 
 export function Augmentations({ c, entries, save, hideHeading = false }: SectionProps & { hideHeading?: boolean }) {
-  const [apexOnly, setApexOnly] = useState(false)
   const [trait, setTrait] = useState('')
   if (!c.systems.includes('sf2e')) {
     if (!getSettings().autorecognitionLens) return null
@@ -420,12 +419,10 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
     .sort((a, b) => a.name.localeCompare(b.name) || a.level - b.level)
   const apexInstalled = installedApexAugmentations(c)
   const apexActive = activeApexAugmentation(c)
-  const isApex = (entry: ContentEntry) => !!APEX_AUGMENTATIONS[entry.name] || entry.traits.some(trait => trait.toLowerCase() === 'apex')
   const installable = options.filter(entry => canInstallAugmentation(c, entry, 'standard', entries))
   const traits = [...new Map(installable.flatMap(entry => entry.traits.map(value => [value.trim().toLowerCase(), value.trim()] as const))
     .filter(([key]) => key)).entries()].sort((a, b) => a[1].localeCompare(b[1]))
-  const shownOptions = installable.filter(entry => (!apexOnly || isApex(entry))
-    && (!trait || entry.traits.some(value => value.trim().toLowerCase() === trait)))
+  const shownOptions = installable.filter(entry => !trait || entry.traits.some(value => value.trim().toLowerCase() === trait))
   return <section className="equipment-group" aria-label="Augmentations">
     {!hideHeading && <h4>Augmentations <AugmentationCapacity c={c} /></h4>}
     {standardUsed > limit && <small role="status">Installed augmentations exceed your current implant limit.</small>}
@@ -527,7 +524,7 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
       </li>
     })}</ul>
     {installable.length > 0 && <div className="augmentation-add"><SearchableSelect aria-label="Add augmentation" value="" primaryDetails
-      hasActiveFilters={apexOnly || !!trait}
+      hasActiveFilters={!!trait}
       optionLevel={value => shownOptions.find(entry => entry.id === value)?.level}
       renderDetails={value => {
         const entry = shownOptions.find(option => option.id === value)
@@ -539,7 +536,6 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
           <option value="">All traits</option>
           {traits.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
         </select></label>
-        {installable.some(isApex) && <label><input type="checkbox" checked={apexOnly} onChange={event => setApexOnly(event.target.checked)} /> Apex only</label>}
       </>} onChange={event => {
       const chosen = installable.find(entry => entry.id === event.target.value)
       if (!chosen) return
