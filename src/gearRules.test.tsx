@@ -24,7 +24,7 @@ import { CYBERNETIC_GRADES, GRAPPLING_MODULE, PARRYING_RUNE, SHOVING_MODULE } fr
 import { groupHomebrew } from './HomebrewList'
 import { EntryDescription } from './EntryDescription'
 import { crocodileBattleForm, insectBattleForm } from './battleForms'
-import { activeBattleForm, animalRageFormChange, bulkLimits, classSpellcasting, dragonTransformationChange, giantStatureChange, giantStatureSize, spellActiveChange, thrashDamage, weaponRanks } from './builder'
+import { activeBattleForm, animalRageFormChange, bulkLimits, classSpellcasting, dragonTransformationChange, giantStatureChange, giantStatureSize, isBlessedArmament, spellActiveChange, thrashDamage, weaponRanks } from './builder'
 
 const base: Character = {
   id: 'c', systems: ['pf2e'], name: 'Test', level: 10, className: 'Champion', deity: 'Iomedae',
@@ -3635,6 +3635,19 @@ it('locks Wood-group armor to level-scaled Duskwood without changing stored mate
   expect(ownedArmors(c, [metal])[0].material).toBe('Orichalcum')
   expect(ownedArmors({ ...c, armors: undefined, equipment: [{ name: wood.name, qty: 1 }] }, [wood])[0].material)
     .toBe('Duskwood (Standard-Grade)')
+})
+
+it.each([
+  { id: 'not-champion', className: 'Ranger', blessing: 'Blessed Armament', name: 'Longsword' },
+  { id: 'other-blessing', className: 'Champion', blessing: 'Blessed Shield', name: 'Longsword' },
+  { id: 'not-favored', className: 'Champion', blessing: 'Blessed Armament', name: 'Dagger' },
+  { id: OVERSIZED_THROW.id, className: 'Champion', blessing: 'Blessed Armament', name: 'Longsword' },
+] as const)('skips armament target resolution for ineligible weapon $id', ({ id, className, blessing, name }) => {
+  let reads = 0
+  const weapon = { ...main, id, name }
+  const c: Character = { ...base, className, blessing, get weapons() { reads++; return [weapon] } }
+  expect(isBlessedArmament(c, [sword, deity], weapon)).toBe(false)
+  expect(reads).toBe(0)
 })
 
 it('automatically chooses the deity-favored armament without requiring another weapon selection', () => {

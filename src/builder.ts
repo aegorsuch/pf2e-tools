@@ -10833,11 +10833,11 @@ export function blessedArmamentRuneOptions(c: Character, entries: ContentEntry[]
 }
 
 export function isBlessedArmament(c: Character, entries: ContentEntry[], weapon: OwnedWeapon) {
+  if (weapon.id === OVERSIZED_THROW.id || !championBlessings(c).includes('Blessed Armament')
+    || !isFavoredWeapon(c, entries, weapon.name)) return false
   const targetId = blessedArmamentTarget(c, entries)?.id ?? c.blessedArmament?.weaponId
-  return weapon.id !== OVERSIZED_THROW.id && championBlessings(c).includes('Blessed Armament')
-    && isFavoredWeapon(c, entries, weapon.name)
-    && (targetId === weapon.id
-      || !!effectiveHandwraps(c, entries) && targetId === HANDWRAPS.id && weaponCategory(weaponEntry(entries, weapon.name)) === 'Unarmed')
+  return targetId === weapon.id
+    || !!effectiveHandwraps(c, entries) && targetId === HANDWRAPS.id && weaponCategory(weaponEntry(entries, weapon.name)) === 'Unarmed'
 }
 
 export function blessedArmamentRune(c: Character, entries: ContentEntry[], weapon: OwnedWeapon) {
