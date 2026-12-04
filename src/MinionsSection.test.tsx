@@ -37,6 +37,37 @@ it('resolves pet ability choices only when a standalone pet is displayed', () =>
   expect(name).toHaveBeenCalled()
 })
 
+it('reuses raw pet ability lookups without losing source priority, systems, or fallback notes', () => {
+  let reads = 0
+  const first: ContentEntry = { id: 'pet-first', get name() { reads++; return 'flier' }, kind: 'familiar',
+    systems: ['pf2e'], source: 'official', level: 1, traits: [], description: 'First pet flight.',
+    data: { ability_type: 'Pet' }, effects: [], updatedAt: 0 }
+  const entries: ContentEntry[] = [
+    { ...first, id: 'deleted', deleted: true, description: 'Deleted pet flight.' },
+    { ...first, id: 'starfinder', systems: ['sf2e'], description: 'Starfinder pet flight.' },
+    { ...first, id: 'feat', kind: 'feat', description: 'Not a pet ability.' },
+    first, { ...first, id: 'later', description: 'Later pet flight.' },
+  ]
+  const c: Character = { id: 'pet-lookup', name: 'Test', systems: ['pf2e'], level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Pet', type: 'General Feat', level: 1 }], pet: { abilities: ['Flier', 'Climber'] },
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const tree = (character = c, catalog = entries) =>
+    MinionsContent({ c: character, entries: catalog, save: () => {} })
+  tree()
+  reads = 0
+  tree()
+  expect(reads).toBe(0)
+  const markup = (character = c, catalog = entries) => renderToStaticMarkup(tree(character, catalog))
+  expect(markup()).toContain('First pet flight.')
+  expect(markup()).toContain('Climb Speed 25 feet.')
+  expect(markup()).not.toMatch(/Deleted pet flight\.|Starfinder pet flight\.|Not a pet ability\.|Later pet flight\./)
+  expect(markup({ ...c, systems: ['sf2e'] })).toContain('Starfinder pet flight.')
+  const changed = entries.map(entry => entry.id === first.id ? { ...entry, deleted: true } : entry)
+  expect(markup(c, changed)).toContain('Later pet flight.')
+  expect(markup(c, changed)).not.toContain('First pet flight.')
+})
+
 function findSelect(node: ReactNode, label: string): ((event: { target: { value: string } }) => void) | undefined {
   let found: ((event: { target: { value: string } }) => void) | undefined
   Children.forEach(node, (child) => {

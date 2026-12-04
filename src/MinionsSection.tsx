@@ -57,6 +57,26 @@ const PET_ABILITY_NOTES: Record<string, string> = {
   Scent: 'Imprecise scent within 30 feet.',
 }
 
+const petAbilityIndexes = new WeakMap<ContentEntry[], Map<string, ContentEntry[]>>()
+function petAbilityEntry(c: Character, entries: ContentEntry[], ability: string): ContentEntry | undefined {
+  let index = petAbilityIndexes.get(entries)
+  if (!index) {
+    index = new Map()
+    for (const entry of entries) {
+      if (entry.kind !== 'familiar' || entry.deleted) continue
+      const key = entry.name.toLowerCase()
+      const matches = index.get(key) ?? []
+      matches.push(entry)
+      index.set(key, matches)
+    }
+    petAbilityIndexes.set(entries, index)
+  }
+  return index.get(ability.toLowerCase())?.find(entry => entry.systems.some(system => c.systems.includes(system)))
+    ?? (PET_ABILITY_NOTES[ability] ? { id: `pet:${ability}`, name: ability, kind: 'familiar',
+      systems: c.systems, source: 'official', level: 1, traits: [], description: PET_ABILITY_NOTES[ability],
+      data: {}, effects: [], updatedAt: 0 } : undefined)
+}
+
 type MinionAbilityOption = { value: string; label: string; entry?: ContentEntry }
 type MinionAbilityPickerItem = {
   key: string
@@ -880,16 +900,10 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
     ...chosenPetAbilities.map(item => ({ ...item, granted: false as const })),
     ...grantedPetAbilities.map(ability => ({ ability, index: undefined, granted: true as const })),
   ].sort((a, b) => a.ability.localeCompare(b.ability, undefined, { sensitivity: 'base' }))
-  const petAbilityEntry = (ability: string): ContentEntry | undefined => entries.find(candidate => candidate.kind === 'familiar'
-    && !candidate.deleted && candidate.name.toLowerCase() === ability.toLowerCase()
-    && candidate.systems.some(system => c.systems.includes(system)))
-    ?? (PET_ABILITY_NOTES[ability] ? { id: `pet:${ability}`, name: ability, kind: 'familiar' as const,
-      systems: c.systems, source: 'official' as const, level: 1, traits: [], description: PET_ABILITY_NOTES[ability],
-      data: {}, effects: [], updatedAt: 0 } : undefined)
   const petAbilityItems = showPet ? displayedPetAbilities.map(({ ability, index, granted }) => ({
     key: `${granted ? 'granted' : index}:${ability}`,
     name: ability,
-    entry: petAbilityEntry(ability),
+    entry: petAbilityEntry(c, entries, ability),
     removeLabel: index === undefined ? undefined : `Remove Pet ability ${index + 1}`,
     confirmation: `pet ability "${ability}"`,
     onRemove: !granted && index !== undefined ? () => save({ pet: { ...c.pet,
@@ -898,7 +912,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
   const petAbilityOptionGroups = showPet ? [{
     options: PET_ABILITIES.filter(ability => !chosenPetAbilities.some(chosen => chosen.ability === ability)
       && !grantedPetAbilities.includes(ability))
-      .map(ability => ({ value: ability, label: ability, entry: petAbilityEntry(ability) })),
+      .map(ability => ({ value: ability, label: ability, entry: petAbilityEntry(c, entries, ability) })),
   }] : []
   const addPetAbility = (ability: string) => {
     const index = [0, 1].find(i => !petAbilities[i] || grantedPetAbilities.includes(petAbilities[i]))
