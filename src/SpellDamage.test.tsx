@@ -1142,6 +1142,18 @@ it('rolls Inject Nanobots acid damage and heightens by 2d6 per rank', () => {
   expect(spellDamage('Inject Nanobots', 5)).toMatchObject([{ dice: 10, sides: 6 }])
 })
 
+it.each([[5, 8], [6, 10], [10, 18]])('rolls Impaling Spike piercing damage at rank %i', (rank, dice) => {
+  const entry: ContentEntry = { id: 'impaling-spike', name: 'Impaling Spike', systems: ['pf2e', 'sf2e'], kind: 'spell',
+    source: 'official', level: 5, traits: [], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 1 }
+  expect(spellDamage(entry.name, 4)).toEqual([])
+  expect(spellActionRolls(entry.name, rank, entry)).toEqual([{
+    actions: 'Two Actions', damage: { label: 'Damage', dice, sides: 6, type: 'piercing' },
+  }])
+  const html = renderToStaticMarkup(<SpellActions name={entry.name} rank={rank} entry={entry} />)
+  expect(html).toContain('aria-label="Roll Impaling Spike: Damage"')
+  expect(html).toContain(`title="Two Actions; Damage: ${dice}d6 piercing"`)
+})
+
 it.each([3, 4, 10])('rolls Lightning Bolt electricity damage at rank %i', rank => {
   const entry: ContentEntry = { id: 'lightning-bolt', name: 'Lightning Bolt', systems: ['pf2e'], kind: 'spell',
     source: 'official', level: 3, traits: [], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 1 }
