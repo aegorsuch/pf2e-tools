@@ -37,6 +37,22 @@ it('scales Briny Bolt damage with spell rank', () => {
   }
 })
 
+it.each([[2, 3, 1], [3, 3, 1], [4, 5, 2], [5, 5, 2], [10, 11, 5]])(
+  'rolls Caustic Conversion initial and persistent acid at rank %i', (rank, initial, persistent) => {
+    const entry: ContentEntry = { id: 'caustic-conversion', name: 'Caustic Conversion', systems: ['sf2e'], kind: 'spell',
+      source: 'official', level: 2, traits: ['Attack', 'Acid'], description: '', data: { actions: 'Two Actions' },
+      effects: [], updatedAt: 1 }
+    expect(spellDamage(entry.name, 1)).toEqual([])
+    expect(spellActionRolls(entry.name, rank, entry)).toEqual([{
+      actions: 'Two Actions', damage: { label: 'Damage', dice: initial, sides: 8, type: 'acid',
+        additional: { dice: persistent, sides: 6, type: 'persistent acid' } },
+    }])
+    const html = renderToStaticMarkup(<SpellActions name={entry.name} rank={rank} entry={entry} />)
+    expect(html).toContain('aria-label="Roll Caustic Conversion: Damage"')
+    expect(html).toContain(`title="Two Actions; Damage: ${initial}d8 acid + ${persistent}d6 persistent acid"`)
+  },
+)
+
 it('heightens both Crystallized Vapors damage types every three ranks', () => {
   expect(spellDamage('Crystallized Vapors', 3)).toEqual([])
   for (const [rank, dice] of [[4, 1], [6, 1], [7, 2], [10, 3]]) {

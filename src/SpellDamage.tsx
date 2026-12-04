@@ -592,6 +592,12 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
     case 'Inject Nanobot':
       return rank >= 2 ? [{ label: 'Damage', dice: 2 * rank, sides: 6, type: 'acid',
         note: 'Critical hit: double damage' }] : []
+    case 'Caustic Conversion': {
+      if (rank < 2) return []
+      const heightened = Math.floor((rank - 2) / 2)
+      return [{ label: 'Damage', dice: 3 + 2 * heightened, sides: 8, type: 'acid',
+        additional: { dice: 1 + heightened, sides: 6, type: 'persistent acid' } }]
+    }
     case 'Corrosive Haze':
       return rank >= 6 ? [{ label: 'Damage', dice: rank, sides: 8, type: 'acid',
         additional: { label: 'Persistent', dice: rank - 5, sides: 6, type: 'persistent acid' } },
