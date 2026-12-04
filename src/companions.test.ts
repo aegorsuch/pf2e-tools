@@ -94,8 +94,8 @@ describe('animal companions', () => {
     const previous = getSettings().protectCompanionAll
     onTestFinished(() => updateSettings({ protectCompanionAll: previous }))
     updateSettings({ protectCompanionAll: false })
-    const c: Character = { ...base, className: 'Ranger', level: 8,
-      feats: [{ ...feat('Primal Warrior'), level: 1 }, { ...feat('Mounted Shield'), level: 6 }],
+    const c: Character = { ...base, className: 'Champion', level: 8,
+      feats: [{ ...feat('Divine Warrior'), level: 1 }, { ...feat('Mounted Shield'), level: 6 }],
       companions: [{ id: 'bear', type: 'Bear', name: '' }, { id: 'other', type: 'Bear', name: '' }],
       protectCompanionId: 'other', activeSpells: ['Protect Companion'], mountedCompanionId: 'other',
       shield: { id: 's', name: 'Steel Shield', hardness: 5, hp: 20, damage: 0, raised: true } }

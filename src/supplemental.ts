@@ -780,7 +780,7 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
       'You learn the divine lance and protect companion cantrips. They count as paladin spells for you, and Charisma is your spellcasting ability for them.',
       { class: 'Champion' }),
     homebrewFeat('primal-warrior', 'Primal Warrior', 1, ['Ranger'],
-      'You learn the bramble bush and protect companion cantrips. They count as ranger spells for you, and Wisdom is your spellcasting ability for them.\n\nYou learn the Wildsong language, and you are bound by the druid’s anathema.',
+      'You learn the electric arc and ignition cantrips. They count as ranger spells for you, and Wisdom is your spellcasting ability for them.\n\nYou learn the Wildsong language, and you are bound by the druid’s anathema.',
       { class: 'Ranger', grants_languages: 'Wildsong' }),
     homebrewFeat('quick-shift', 'Quick Shift', 2, ['Gunslinger', 'Ranger', 'Rogue'],
       'You shift your weapon and attack with the same motion. You Interact to shift a weapon, then Strike with that weapon.',

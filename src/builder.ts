@@ -3955,8 +3955,8 @@ export function classExtraSlots(c: Character, entries: ContentEntry[] = []) {
     extras.push({ key: 'divine-warrior:divine-lance', rank: 0, spell: 'Divine Lance', source: 'Divine Warrior' },
       { key: 'divine-warrior:protect-companion', rank: 0, spell: 'Protect Companion', source: 'Divine Warrior' })
   if (c.systems.includes('pf2e') && c.className === 'Ranger' && activeFeatsNamed(c, 'Primal Warrior').length)
-    extras.push({ key: 'primal-warrior:bramble-bush', rank: 0, spell: 'Bramble Bush', source: 'Primal Warrior' },
-      { key: 'primal-warrior:protect-companion', rank: 0, spell: 'Protect Companion', source: 'Primal Warrior' })
+    extras.push({ key: 'primal-warrior:electric-arc', rank: 0, spell: 'Electric Arc', source: 'Primal Warrior' },
+      { key: 'primal-warrior:ignition', rank: 0, spell: 'Ignition', source: 'Primal Warrior' })
   const robes = c.systems.includes('pf2e') ? wornArmor(c, entries) : undefined
   if (robes && isLibraryRobes(robes.name)) {
     const maxRank = libraryRobesRank(c.level)

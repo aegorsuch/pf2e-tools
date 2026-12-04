@@ -61,22 +61,30 @@ it.each([
     traits, data: { tradition: spellTradition }, description: '', effects: [], updatedAt: 0,
   })
   const entries = [feat, spell('Guidance', 'Divine, Primal'), spell('Test Cantrip', tradition), spell('Bramble Bush', 'Primal'),
-    spell('Protect Companion', 'Divine, Primal'), spell('Divine Lance', 'Divine'),
+    spell('Protect Companion', 'Divine, Primal'), spell('Divine Lance', 'Divine'), spell('Poison Dart', 'Divine, Primal'),
+    spell('Electric Arc', 'Arcane, Primal'), spell('Ignition', 'Arcane, Primal'),
     spell('Other Tradition', tradition === 'Divine' ? 'Primal' : 'Divine'),
     spell('Focus Cantrip', tradition, ['Cantrip', 'Focus']), spell('Ranked Spell', tradition, [])]
   const c: Character = { ...base, className, level: 5, abilities: { ...base.abilities, wis: 16 },
     feats: [{ name, type: 'Class Feat', level: 1, sourceId: feat.id, slot: 'class:1:0' }] }
   expect(eligibleFeats(entries, { ...c, feats: [] }, { key: 'class:1:0', category: 'class', level: 1 })).toContain(feat)
   expect(classSpellSlots(c)).toEqual({ 0: 2 })
+  expect(classExtraSlots(c, entries).filter(slot => slot.source === name).map(slot => slot.spell))
+    .toEqual(name === 'Primal Warrior' ? ['Electric Arc', 'Ignition'] : ['Divine Lance', 'Protect Companion'])
   expect(classSpellcasting(c, entries)).toMatchObject({ traditions: [tradition], ability })
   const html = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
   expect(html).toContain('Class Spells')
-  expect(html).toContain('Protect Companion')
-  expect(html).toContain('aria-label="Protect Companion options"')
+  expect(html.includes('Protect Companion')).toBe(name === 'Divine Warrior')
+  expect(html.includes('aria-label="Protect Companion options"')).toBe(name === 'Divine Warrior')
   expect(html).not.toContain('Clear Protect Companion spell slot')
   if (name === 'Primal Warrior') {
-    expect(html).toContain('Bramble Bush')
-    expect(html).toContain('5-foot cube')
+    expect(feat.description).toContain('electric arc and ignition cantrips')
+    expect(html).toContain('Electric Arc')
+    expect(html).toContain('Ignition')
+    expect(html).not.toContain('Poison Dart')
+    expect(html).not.toContain('Bramble Bush')
+    expect(html).not.toContain('Clear Electric Arc spell slot')
+    expect(html).not.toContain('Clear Ignition spell slot')
     expect(html).not.toContain('Cantrip slot 1')
     expect(html).not.toContain('Clear Bramble Bush spell slot')
   } else {
@@ -91,9 +99,12 @@ it.each([
   expect(html).toContain(`${tradition} DC ${ability === 'cha' ? 21 : 20}`)
   const selected: Character = { ...c, spellcasting: { ability, tradition, rank: 1, slots: {},
     prepared: { '0:0': 'Guidance', '0:1': 'Test Cantrip' } } }
-  expect(knowsSpell(selected, entries, 'Protect Companion')).toBe(true)
+  expect(knowsSpell(selected, entries, 'Protect Companion')).toBe(name === 'Divine Warrior')
+  expect(knowsSpell(selected, entries, 'Electric Arc')).toBe(name === 'Primal Warrior')
+  expect(knowsSpell(selected, entries, 'Ignition')).toBe(name === 'Primal Warrior')
+  expect(knowsSpell(selected, entries, 'Poison Dart')).toBe(false)
   expect(knowsSpell(selected, entries, 'Guidance')).toBe(false)
-  expect(knowsSpell(selected, entries, 'Bramble Bush')).toBe(name === 'Primal Warrior')
+  expect(knowsSpell(selected, entries, 'Bramble Bush')).toBe(false)
   expect(knowsSpell(selected, entries, 'Test Cantrip')).toBe(false)
   expect(knowsSpell({ ...selected, feats: [] }, entries, 'Guidance')).toBe(false)
   const selectedHtml = renderToStaticMarkup(<SpellsSection c={selected} entries={entries} save={() => {}} />)
