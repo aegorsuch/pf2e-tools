@@ -479,5 +479,5 @@ it('shows prepared bomb counts for Munitions Crafter and Alchemical Sciences', (
     feats: [{ name: 'Munitions Crafter', type: 'Class Feat', level: 2, slot: 'class:2:0' }] }
   expect(preparedByCategory(munitions, entries, 'Bombs')).toEqual({ used: 0, limit: 6 })
   const investigator: Character = { ...c, className: 'Investigator', subclass: 'Alchemical Sciences', abilities: { ...c.abilities, int: 16 } }
-  expect(preparedByCategory(investigator, entries, 'Bombs')).toEqual({ used: 0, limit: 3 })
+  expect(preparedByCategory(investigator, entries, 'Bombs')).toEqual({ used: 0, limit: 7 })
 })

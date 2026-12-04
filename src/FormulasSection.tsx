@@ -37,13 +37,13 @@ export function FormulaSearch({ c, items, knownKeys, allowRestricted, save }: {
   </>
 }
 
-function poolLimits(c: Character, entries: ContentEntry[], grenades?: number, vials?: number) {
+function poolLimits(c: Character, entries: ContentEntry[], grenades?: number, alchemicalSciences = false) {
   const snared = c.feats.some(feat => feat.name === 'Snarecrafter Dedication' && featTakenLevel(feat) <= c.level)
   const crafting = snared ? ranksAt(c, entries) : {}
   const craftRank = Math.max(crafting.Crafting ?? 0, c.className === 'Ranger' ? crafting.Survival ?? 0 : 0)
   const plentiful = c.feats.some(feat => feat.name === 'Plentiful Snares' && featTakenLevel(feat) <= c.level)
   return {
-    alchemist: c.className === 'Alchemist' && c.systems.includes('pf2e') ? Math.max(0, c.level + abilityMod(c.abilities.int)) : vials,
+    alchemist: (c.className === 'Alchemist' || alchemicalSciences) && c.systems.includes('pf2e') ? Math.max(0, c.level + abilityMod(c.abilities.int)) : undefined,
     snare: snared ? (craftRank >= 4 ? 8 : craftRank >= 3 ? 6 : 4) * (plentiful ? 2 : 1) : undefined,
     grenade: grenades,
   }
@@ -60,8 +60,8 @@ export const categoryOf = (formula: { name: string; source: string }, entry?: Co
 export function preparedByCategory(c: Character, entries: ContentEntry[], category: 'Bombs' | 'Grenades' | 'Snares' | 'Mutagens') {
   if (!c.systems.includes('pf2e')) return undefined
   const grants = formulaGrants(c, entries)
-  const limits = poolLimits(c, entries, grants.grenades?.prepared, grants.investigatorAlchemy?.vials)
-  const munitionsBombs = category === 'Bombs' && limits.alchemist === undefined ? grants.munitions : undefined
+  const limits = poolLimits(c, entries, grants.grenades?.prepared, !!grants.investigatorAlchemy)
+  const munitionsBombs = category === 'Bombs' && c.className === 'Gunslinger' && limits.alchemist === undefined ? grants.munitions : undefined
   const limit = category === 'Snares' ? limits.snare : category === 'Grenades' ? limits.grenade
     : munitionsBombs ? munitionsBombs.prepared : limits.alchemist
   if (limit === undefined) return undefined
@@ -90,7 +90,7 @@ export function FormulasSummary({ c, entries }: Pick<SectionProps, 'c' | 'entrie
     + (c.alchemistFieldFormulas ?? []).slice(0, alchemistFields.length * 2).filter(Boolean).length
     + (c.alchemicalCraftingFormulas ?? []).slice(0, alchemicalCrafting).filter(Boolean).length
     + snareRanks.reduce((sum, { rank }) => sum + (c.snareAdvancementFormulaChoices ?? []).slice((rank - 2) * 3, (rank - 1) * 3).filter(Boolean).length, 0)
-  const limits = poolLimits(c, entries, grenades?.prepared, investigatorAlchemy?.vials)
+  const limits = poolLimits(c, entries, grenades?.prepared, !!investigatorAlchemy)
   const preparedLimit = (limits.alchemist ?? 0) + (limits.snare ?? 0)   + (limits.grenade ?? 0) + (munitions?.prepared ?? 0)
    const batchKeys = new Set([...known.map(formula => key(formula.name)), ...preciousMunitions(c).map(key)])
   const prepared = Object.entries(c.dailyCrafting ?? {}).reduce((sum, [name, count]) => sum + (batchKeys.has(name) ? count : 0), 0)
@@ -224,7 +224,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   gadgetChoiceValues.slice(0, gadgetChoiceLimit).forEach((value, index) => {
     if (value) choiceClears.set(key(gadgetBaseName(value)), () => removeGadgetChoice(index))
   })
-  const limits = poolLimits(c, entries, grenades?.prepared, investigatorAlchemy?.vials)
+  const limits = poolLimits(c, entries, grenades?.prepared, !!investigatorAlchemy)
   const pools: { id: string; limit: number; matches: (category: string, entry?: ContentEntry) => boolean }[] = []
   if (limits.alchemist !== undefined) pools.push({ id: 'alchemist', limit: limits.alchemist,
     matches: (category, entry) => category !== 'Snares' && category !== 'Grenades' && !!entry && isAlchemicalFormula(entry) })
