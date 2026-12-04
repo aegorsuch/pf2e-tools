@@ -444,7 +444,8 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
       return rank >= 3 ? [{ label: '10-minute healing', dice: rank - 1, sides: 4, type: 'HP',
         additional: { label: 'Treat Wounds bonus', dice: 2 * (rank - 1), sides: 4, type: 'HP' } }] : []
     case 'Grim Tendrils':
-      return rank >= 1 ? [{ label: 'Damage', dice: 2 * rank, sides: 4, type: 'void' }] : []
+      return rank >= 1 ? [{ label: 'Damage', dice: 2 * rank, sides: 4, type: 'void',
+        additional: { dice: 0, sides: 0, bonus: rank, type: 'persistent bleed' } }] : []
     case 'Shadow Army':
       return rank >= 10 ? [{ label: 'Damage', dice: 3, sides: 10, type: 'mental',
         additional: { dice: 3, sides: 10, type: 'bludgeoning' } }] : []

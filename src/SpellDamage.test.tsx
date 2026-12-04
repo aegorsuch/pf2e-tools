@@ -1429,24 +1429,27 @@ it("rolls Moth's Supper healing independently with one click", () => {
   expect(markup).toContain('10-minute healing: 2 HP; Treat Wounds bonus: 16 HP')
 })
 
-it.each([[1, 2], [4, 8], [10, 20]])('rolls Grim Tendrils rank %i as %id4 void', (rank, dice) => {
+it.each([[1, 2], [4, 8], [10, 20]])('rolls Grim Tendrils rank %i as %id4 void plus persistent bleed', (rank, dice) => {
   const entry: ContentEntry = { id: 'grim', name: 'Grim Tendrils', systems: ['pf2e'], kind: 'spell',
     source: 'official', level: 1, traits: [], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 1 }
   const damage = spellDamage(entry.name, rank)[0]
-  expect(damage).toEqual({ label: 'Damage', dice, sides: 4, type: 'void' })
+  expect(damage).toEqual({ label: 'Damage', dice, sides: 4, type: 'void',
+    additional: { dice: 0, sides: 0, bonus: rank, type: 'persistent bleed' } })
   expect(renderToStaticMarkup(<SpellActions name={entry.name} rank={rank} entry={entry} />))
-    .toContain(`title="Two Actions; Damage: ${dice}d4 void"`)
+    .toContain(`Damage: ${dice}d4 void`)
   vi.spyOn(Math, 'random').mockReturnValue(0)
   expect(rollSpellDamage(damage)).toBe(dice)
   vi.mocked(Math.random).mockReturnValue(0.999999)
   expect(rollSpellDamage(damage)).toBe(dice * 4)
 })
 
-it('shows only rolled Grim Tendrils damage', () => {
+it('shows Grim Tendrils void and persistent bleed without save outcome calculations', () => {
   vi.mocked(useState).mockReturnValueOnce([7, vi.fn()])
   const html = renderToStaticMarkup(<DamageRoll name="Grim Tendrils" damage={spellDamage('Grim Tendrils', 3)[0]} actions="Two Actions" />)
-  expect(html).toContain('7 void</output>')
-  expect(html).not.toContain('persistent bleed')
+  expect(html).toContain('7 void')
+  expect(html).toContain('3 persistent bleed')
+  expect(html).not.toContain('Half')
+  expect(html).not.toContain('Double')
   expect(spellDamage('Grim Tendrils', 0)).toEqual([])
 })
 
