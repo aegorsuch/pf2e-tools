@@ -14,7 +14,7 @@ import { featTakenLevel } from './featChoices'
 import { ABILITY_LABEL, WARRIOR_LEGEND_DAMAGE_TYPES, ancestryHitPointBreakdown, canUseThunderAndFang, deitySanctification, boostSlots, classFeatures, deityFavoredWeapons, deityLabel, divineApexAbilities, hasPersonalUpgradeSlot, warriorLegendWeakness } from './builder'
 import { ClassFeatures } from './ClassFeatures'
 import { classArchetypeSlotViews, featSectionGrants, SearchableFeatSlots } from './FeatSlots'
-import { ArmorList, PersonalUpgradeSlot, AugmentationCapacity, Augmentations, augmentationCount, BulkLimits, DermalPlatingToggle, Gadgets, GrenadeMods, GrenadeSpecialist, HandwrapsGear, SimplePoisons, WarmaskGear } from './GearSection'
+import { ArmorList, BombCards, PersonalUpgradeSlot, AugmentationCapacity, Augmentations, augmentationCount, BulkLimits, DermalPlatingToggle, Gadgets, GrenadeMods, GrenadeSpecialist, HandwrapsGear, SimplePoisons, WarmaskGear } from './GearSection'
 import { adoptedAncestryText } from './featChoices'
 import { gradedItemBase, withUpgradedGradedGear, withoutStrayBatchEquipment } from './gradedItems'
 import { ActionIcon } from './ActionIcon'
@@ -495,7 +495,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
     {group === 'Other equipment' && <HandwrapsGear c={c} entries={entries} save={save} />}
     {group === 'Tattoos' && <ShoantiEmblemSlot c={c} entries={entries} save={save}
       free={tattoos?.free.get('shoanti-emblem') ?? 0} />}
-    {body}
+    {group === 'Bombs' ? <BombCards c={c} entries={entries} save={save} /> : body}
     {group === 'Scrolls' && <ScrollAdept c={c} entries={entries} save={save} />}
   </div>
 }

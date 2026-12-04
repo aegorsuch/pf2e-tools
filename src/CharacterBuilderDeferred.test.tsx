@@ -1,4 +1,3 @@
-import { addBombEquipment } from './gradedItems'
 // @vitest-environment jsdom
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -6,8 +5,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import { CharacterBuilder, ClassPick, HeritagePick, ShoantiEmblemSlot } from './CharacterBuilder'
 import { FeatSlots } from './FeatSlots'
-import { ArmorUpgrades, Augmentations, WeaponList } from './GearSection'
-import { armorClass, equippedHands, plannedSlots, spellActiveChange } from './builder'
+import { ArmorUpgrades, Augmentations, BombCards, WeaponList } from './GearSection'
+import { armorClass, plannedSlots, spellActiveChange } from './builder'
 import { StatusesContent, StatusesSummary } from './StatusesSection'
 import * as statuses from './StatusesSection'
 import { SkillsSection } from './SkillsSection'
@@ -251,7 +250,7 @@ it('includes splash in target damage and also shows splash separately', async ()
   document.body.append(container)
   const root = createRoot(container)
   try {
-    await act(async () => root.render(<WeaponList c={c} entries={entries} save={() => {}} displayOnly />))
+    await act(async () => root.render(<BombCards c={c} entries={entries} save={() => {}} />))
     const attack = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Fire Bomb attack"]')!
     expect(attack.textContent).toBe('Ranged (20) Attack +0/-5/-10')
     expect(container.querySelector('button[aria-label="Fire Bomb attack +0: show breakdown"]')).toBeNull()
@@ -282,7 +281,7 @@ it('includes splash in target damage and also shows splash separately', async ()
     }
     const calculated: Character = { ...c, abilities: { ...c.abilities, int: 24 },
       feats: [{ name: 'Calculated Splash', type: 'Class Feat', level: 1 }] }
-    await act(async () => root.render(<WeaponList c={calculated} entries={entries} save={() => {}} displayOnly />))
+    await act(async () => root.render(<BombCards c={calculated} entries={entries} save={() => {}} />))
     const fireRoll = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Fire Bomb: Damage"]')!
     expect(fireRoll.textContent).toContain('7 Fire (Splash)')
     expect(fireRoll.closest('small')?.textContent).not.toContain('7 fire splash')
@@ -308,7 +307,7 @@ it('keeps Acid Flask splash inside the damage button', async () => {
   document.body.append(container)
   const root = createRoot(container)
   try {
-    await act(async () => root.render(<WeaponList c={withUpgradedGradedGear(c, entries)} entries={entries} save={() => {}} displayOnly />))
+    await act(async () => root.render(<BombCards c={withUpgradedGradedGear(c, entries)} entries={entries} save={() => {}} />))
     const roll = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Acid Flask: Damage"]')!
     expect(roll.textContent).toContain('7 Acid (Splash)')
     expect(roll.closest('small')?.textContent).not.toContain('7 acid splash')
@@ -982,93 +981,6 @@ it('shows ancestry HP after an active additional heritage replaces it', async ()
     container.remove()
     if (originalShowModal) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', originalShowModal)
     else Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
-    vi.unstubAllGlobals()
-  }
-})
-
-it('adds and scales bombs from the offense picker without duplicating inventory', async () => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  let c: Character = { id: 'bomb-picker', systems: ['pf2e'], name: 'Alchemist', level: 11,
-    abilities: { str: 10, dex: 16, con: 10, int: 18, wis: 10, cha: 10 },
-    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
-  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
-  const bombs = mapAonHits(hits.filter(hit => /^(?:Alchemist's Fire|Ghost Charge)(?: \((?:Lesser|Moderate|Greater|Major)\))?$/
-    .test(String(hit._source?.name))), 'pf2e')
-  const club: ContentEntry = { id: 'club', name: 'Club', kind: 'weapon', systems: ['pf2e'], source: 'official',
-    level: 0, traits: [], description: '', data: { weapon_category: 'Simple', hands: 1 }, effects: [], updatedAt: 0 }
-  const catalog = [...bombs, club]
-  c.weapons = [{ id: 'club', name: 'Club', potency: 0, striking: 0, runes: [], stowed: true }]
-  const container = document.createElement('div')
-  document.body.append(container)
-  const root = createRoot(container)
-  const render = () => act(async () => root.render(<WeaponList c={withUpgradedGradedGear(c, catalog)} entries={catalog}
-    save={patch => { c = { ...c, ...patch } }} displayOnly showAddWeapon />))
-  try {
-    await render()
-    expect(container.textContent).not.toContain('Add Bomb')
-    const addBomb = async (name: string) => { c = { ...c, equipment: addBombEquipment(c, catalog, catalog.find(entry => entry.name === name)!) } }
-    await addBomb("Alchemist's Fire")
-    await render()
-    expect(c.equipment).toHaveLength(1)
-    expect(container.textContent).toContain('Damage 3d8+3 Fire (Target)')
-    await addBomb("Alchemist's Fire")
-    await render()
-    expect(c.equipment).toHaveLength(1)
-    expect(c.equipment[0].qty).toBe(2)
-    await addBomb('Ghost Charge')
-    await render()
-    expect(c.equipment).toHaveLength(2)
-    expect(container.textContent).toContain('Damage 3d8+3 Vitality (Target)')
-    c = { ...c, abilities: { ...c.abilities, int: 24 },
-      feats: [{ name: 'Calculated Splash', type: 'Class Feat', level: 1 }] }
-    await render()
-    const ghostDamage = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Ghost Charge: Damage"]')!
-    expect(ghostDamage.textContent).toContain('7 Vitality (Splash)')
-    expect(ghostDamage.closest('small')?.textContent).not.toContain('7 vitality splash')
-    expect(ghostDamage.closest('small')?.querySelector('[aria-label="Calculated Splash note"]')).toBeNull()
-    const random = vi.spyOn(Math, 'random').mockReturnValue(0)
-    await act(async () => ghostDamage.click())
-    expect(ghostDamage.textContent?.trim()).toBe('Ranged (20) Damage 10 Vitality (Target) + 7 Vitality (Splash)')
-    await act(async () => ghostDamage.click())
-    random.mockRestore()
-    c = { ...c, feats: [{ name: 'Far Lobber', type: 'Class Feat', level: 1 }] }
-    await render()
-    expect(container.querySelector<HTMLButtonElement>('button[aria-label="Roll Ghost Charge attack"]')?.textContent)
-      .toContain('Ranged (30) Attack')
-    const cards = [...container.querySelectorAll('.gear-list > .gear-card')]
-    const names = cards.map(card => card.querySelector('button[title="Remove"]')?.getAttribute('aria-label')?.replace(/^Remove /, ''))
-    expect(names.indexOf("Alchemist's Fire")).toBeLessThan(names.indexOf('Club'))
-    expect(names.indexOf('Club')).toBeLessThan(names.indexOf('Ghost Charge'))
-    expect(container.querySelector('[aria-label="Alchemist\'s Fire (Greater) note"]')).toBeNull()
-    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Increase Ghost Charge quantity"]')!.click())
-    await render()
-    expect(c.equipment.find(item => item.name.startsWith('Ghost Charge'))?.qty).toBe(2)
-    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Decrease Ghost Charge quantity"]')!.click())
-    await render()
-    expect(c.equipment.find(item => item.name.startsWith('Ghost Charge'))?.qty).toBe(1)
-    expect(container.querySelector<HTMLButtonElement>('[aria-label="Decrease Ghost Charge quantity"]')?.disabled).toBe(true)
-    const fire = container.querySelector<HTMLInputElement>('input[aria-label="Equipped Alchemist\'s Fire"]')!
-    const ghost = container.querySelector<HTMLInputElement>('input[aria-label="Equipped Ghost Charge"]')!
-    await act(async () => fire.click())
-    await render()
-    expect(c.equipment[0].equipped).toBe(true)
-    expect(equippedHands(withUpgradedGradedGear(c, catalog), catalog)).toBe(1)
-    await act(async () => ghost.click())
-    await render()
-    expect(equippedHands(withUpgradedGradedGear(c, catalog), catalog)).toBe(2)
-    expect(container.querySelector<HTMLInputElement>('input[aria-label="Equipped Club"]')?.disabled).toBe(true)
-    const confirm = vi.fn(() => false)
-    vi.stubGlobal('confirm', confirm)
-    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Remove Alchemist\'s Fire"]')!.click())
-    expect(c.equipment).toHaveLength(2)
-    confirm.mockReturnValue(true)
-    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Remove Alchemist\'s Fire"]')!.click())
-    await render()
-    expect(c.equipment).toHaveLength(1)
-    expect(equippedHands(withUpgradedGradedGear(c, catalog), catalog)).toBe(1)
-  } finally {
-    await act(async () => root.unmount())
-    container.remove()
     vi.unstubAllGlobals()
   }
 })

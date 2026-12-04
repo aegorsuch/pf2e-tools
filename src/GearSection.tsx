@@ -2398,14 +2398,24 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             {innovation && <WeaponModifications c={c} weapon={w} entry={a.entry} entries={entries} weaponForms={forms} save={patch => update(w.id, patch)} />}
           </details>
         )
-      }), <TurretWeapon key="mechanic-turret-card" c={c} entries={entries} save={save} displayOnly={displayOnly} />,
-      ...alchemicalBombAttacks(c, entries).map(bomb => {
+      }), <TurretWeapon key="mechanic-turret-card" c={c} entries={entries} save={save} displayOnly={displayOnly} />]
+        .sort((x, y) => (displayNames.get(String(x?.key)) ?? '').localeCompare(displayNames.get(String(y?.key)) ?? ''))}
+    </div>
+  )
+}
+
+export function BombCards({ c, entries, save }: SectionProps) {
+  const handsUsed = equippedHands(c, entries)
+  const weapons = ownedWeapons(c, entries)
+  const unknownHands = weapons.some(weapon => !weapon.attachedTo && weapon.name !== HAFT_STRIKER_WEAPON.name
+    && weaponEquipped(c, entries, weapon) && weaponHands(entries, weapon, c) === undefined)
+  const handLimit = totalHandCapacity(c)
+  return <>{alchemicalBombAttacks(c, entries).map(bomb => {
         const name = gradedItemBase(bomb.item)
         const item = c.equipment[bomb.index]
         const inPouch = (item.cheekQty ?? 0) >= item.qty
         const equipped = !!item.equipped && !inPouch
         const cannotEquip = !equipped && (inPouch || unknownHands || handsUsed + 1 > handLimit)
-        displayNames.set(bomb.id, equipmentDisplayName(name))
         return <div key={bomb.id} className="gear-card">
           <div className="weapon-offense-header">
             <strong><EntryDescription name={name} entry={bomb.item} className="equipment-name" /></strong>
@@ -2418,18 +2428,6 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                     ? { ...owned, equipped: event.target.checked } : owned) })
                 }} /> Equipped
             </label>
-            <span className="row" role="group" aria-label={`${name} quantity`}>
-              <button type="button" aria-label={`Decrease ${name} quantity`} disabled={item.qty <= 1}
-                onClick={() => save({ equipment: c.equipment.map((owned, index) => index === bomb.index
-                  ? { ...owned, qty: owned.qty - 1, ...(owned.cheekQty ? { cheekQty: Math.min(owned.cheekQty, owned.qty - 1) } : {}) } : owned) })}>−</button>
-              <span>×{item.qty}</span>
-              <button type="button" aria-label={`Increase ${name} quantity`}
-                onClick={() => save({ equipment: c.equipment.map((owned, index) => index === bomb.index
-                  ? { ...owned, qty: owned.qty + 1 } : owned) })}>+</button>
-            </span>
-            <button type="button" className="spell-remove" aria-label={`Remove ${name}`} title="Remove"
-              onClick={() => confirmRemoval(`weapon "${name}"`, () =>
-                save({ equipment: c.equipment.filter((_, index) => index !== bomb.index) }))}>×</button>
           </div>
           {cannotEquip && (inPouch || unknownHands) && <small>{inPouch
             ? 'Retrieve this weapon from your cheek pouch first.' : 'Weapon hands unavailable.'}</small>}
@@ -2444,10 +2442,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           {bomb.attack && <WeaponTraits attack={bomb.attack} entries={entries} />}
           </div>
         </div>
-      })]
-        .sort((x, y) => (displayNames.get(String(x?.key)) ?? '').localeCompare(displayNames.get(String(y?.key)) ?? ''))}
-    </div>
-  )
+      })}</>
 }
 
 export function TurretWeapon({ c, entries, save }: SectionProps & { displayOnly?: boolean }) {
