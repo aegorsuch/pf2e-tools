@@ -3,7 +3,41 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
 import { SpellsContent } from './SpellsSection'
+import { mapAonHits } from './aon'
 import type { Character, ContentEntry } from './types'
+import snapshot from '../public/data/aon-pf2e.json?raw'
+
+it('shows Wall of Wind in the familiar and preparation pickers with older cached spell metadata', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: vi.fn() })
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
+  const entries = mapAonHits(hits.filter(hit => ['Personal Blizzard', 'Wall of Wind'].includes(String(hit._source?.name))), 'pf2e')
+  const wind = entries.find(entry => entry.name === 'Wall of Wind')!
+  delete wind.data.witch_lesson
+  const patron: ContentEntry = { id: 'patron', name: 'The Resentment', kind: 'subclass', systems: ['pf2e'],
+    source: 'official', level: 1, traits: [], description: '', data: { class: 'Witch', tradition: 'Occult' }, effects: [], updatedAt: 0 }
+  entries.push(patron)
+  const c: Character = { id: 'snow', name: 'Snow', className: 'Witch', subclass: patron.name, systems: ['pf2e'], level: 6,
+    abilities: { str: 10, dex: 10, con: 10, int: 18, wis: 10, cha: 10 },
+    feats: [{ name: 'Greater Lesson', type: 'Class Feat', level: 6, choice: 'Personal Blizzard', slot: 'class:6:0' }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    spellcasting: { ability: 'int', tradition: 'Occult', rank: 1, slots: {} } }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SpellsContent c={c} entries={entries} save={vi.fn()} />))
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Open Witch rank 3"]')!.click())
+    expect(container.querySelector('dialog .dirge-rank:not([hidden])')?.textContent).toContain('Wall of Wind')
+    expect(container.querySelector('[aria-label="Learn Wall of Wind"]')).toBeNull()
+    const picker = container.querySelector<HTMLSelectElement>('select[aria-label="Spell Rank 3 slot 1"]')!
+    expect([...picker.options].map(option => option.textContent)).toContain('Wall of Wind')
+    expect(container.querySelector('[aria-label="Remove Wall of Wind"]')).toBeNull()
+  } finally {
+    await act(async () => root.unmount())
+    delete (HTMLDialogElement.prototype as { showModal?: unknown }).showModal
+    vi.unstubAllGlobals()
+  }
+})
 
 it('saves an elemental lesson choice through the familiar picker and makes it preparable', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)

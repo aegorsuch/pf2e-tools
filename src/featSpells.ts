@@ -284,6 +284,7 @@ function witchLessonHex(c: Character, entries: ContentEntry[], feat: Character['
 const WITCH_LESSON_SPELLS: Record<string, string[]> = {
   'lesson of the elements': ['Breathe Fire', 'Gust of Wind', 'Hydraulic Push', 'Pummeling Rubble'],
   'lesson of calamity': ['Ill Omen'],
+  'lesson of snow': ['Wall of Wind'],
   'lesson of the frozen queen': ['Wall of Ice'],
   'lesson of favors': ['Mind of Menace'],
 }
