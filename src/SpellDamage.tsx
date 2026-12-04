@@ -48,6 +48,8 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
       return rank >= 3 ? [{ label: 'Damage', dice: 1, sides: 6, bonus: rank - 3, type: 'cold' }] : []
     case 'Glacial Heart':
       return rank >= 5 ? [{ label: 'Damage', dice: 2 * rank, sides: 6, type: 'cold' }] : []
+    case 'Arctic Rift':
+      return rank >= 8 ? [{ label: 'Damage', dice: 12 + rank - 8, sides: 8, type: 'cold' }] : []
     case 'Crystallized Vapors': {
       if (rank < 4) return []
       const dice = 1 + Math.floor((rank - 4) / 3)

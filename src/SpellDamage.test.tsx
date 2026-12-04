@@ -563,6 +563,18 @@ it('rolls Burstmoji damage and shows heightened hazardous terrain damage', () =>
   }
 })
 
+it.each([[8, 12], [9, 13], [10, 14]])('rolls Arctic Rift cold damage at rank %i', (rank, dice) => {
+  const entry: ContentEntry = { id: 'arctic-rift', name: 'Arctic Rift', systems: ['pf2e', 'sf2e'], kind: 'spell',
+    source: 'official', level: 8, traits: [], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 1 }
+  expect(spellDamage(entry.name, 7)).toEqual([])
+  expect(spellActionRolls(entry.name, rank, entry)).toEqual([{
+    actions: 'Two Actions', damage: { label: 'Damage', dice, sides: 8, type: 'cold' },
+  }])
+  const html = renderToStaticMarkup(<SpellActions name={entry.name} rank={rank} entry={entry} />)
+  expect(html).toContain('aria-label="Roll Arctic Rift: Damage"')
+  expect(html).toContain(`<small>${dice}d8 Cold</small>`)
+})
+
 it('scales Howling Blizzard damage by rank', () => {
   expect(spellDamage('Howling Blizzard', 5)).toMatchObject([{ dice: 10, sides: 6, type: 'cold' }])
   expect(spellDamage('Howling Blizzard', 7)).toMatchObject([{ dice: 14, sides: 6, type: 'cold' }])
