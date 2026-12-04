@@ -12,7 +12,7 @@ import type { Character, ContentEntry } from './types'
 
 function availableFormulas(c: Character, list: ContentEntry[]) {
   return collapseFormulaGrades([...new Map(list.map(item => [key(item.name), item])).values()])
-    .filter(item => contentAccessGranted(c, item) || c.gearAccessOverrides?.includes(item.id))
+    .filter(item => isGadget(item) || contentAccessGranted(c, item) || c.gearAccessOverrides?.includes(item.id))
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 
