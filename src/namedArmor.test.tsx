@@ -3,7 +3,7 @@ import { Children, isValidElement, type ComponentProps, type ReactNode } from 'r
 import { expect, it, onTestFinished } from 'vitest'
 import { mapAonHit, mapAonHits } from './aon'
 import { activeBattleForm, armorClass, armorClassBreakdown, armorEntry, armorSaveBonus, classExtraSlots, effectiveArmor, effectiveWeapon, gearPickerEntries, movementSpeeds, ownedArmors, ownedShields, ownedWeapons, perceptionItemBonus, resistances, savingThrowBreakdown, shieldAcBonus, shieldEntry, shieldMaterialOptions, shieldStats, speedBonuses, spellActiveChange, temporaryHpGrant, weaponAttack, wornArmor } from './builder'
-import { ArmorList, WeaponList } from './GearSection'
+import { ArmorList, ShieldSummary, UnifiedLegionAbilities, WeaponList } from './GearSection'
 import { ANCESTRAL_AVATAR } from './battleForms'
 import { makeNamedArmorEntries, makeNamedShieldEntry, namedArmorAbilities, SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR } from './namedArmor'
 import { specificMagicItemName } from './equipmentGroups'
@@ -13,6 +13,7 @@ import { SkillsSection } from './SkillsSection'
 import { SpellsSection } from './SpellsSection'
 import type { Character, ContentEntry, OwnedArmor, OwnedShield } from './types'
 import { getSettings, updateSettings } from './settings'
+import { EPHEMERAL_SHIELD_BASH, UNIFIED_LEGION_SHIELD } from './namedArmor'
 import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 
 const item = (name: string, markdown: string, extra: Record<string, unknown> = {}) => mapAonHit({
@@ -78,6 +79,125 @@ const character: Character = {
 }
 const owned = (name: string): OwnedArmor => ({ id: name, name, potency: 0, resilient: 0, runes: [], worn: true })
 const shield: OwnedShield = { id: 'scale', name: scale.name, hardness: 0, hp: 0, raised: false, damage: 8 }
+
+const legionCatalog = () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  return mapAonHits(hits.filter(hit => ['equipment-671', 'shield-19', 'weapon-396', 'equipment-2841',
+    'equipment-2848', 'equipment-4990', 'equipment-4990-4543'].includes(String(hit._id))), 'pf2e')
+}
+
+it('provides Unified Legion aliases, automatic progression, and original rules when enhancements are disabled', () => {
+  const previous = getSettings().unifiedLegionEnhancements
+  onTestFinished(() => updateSettings({ unifiedLegionEnhancements: previous }))
+  updateSettings({ unifiedLegionEnhancements: true })
+  const catalog = legionCatalog()
+  expect(gearPickerEntries(catalog, 'shield').filter(entry => entry.name.includes('Unified Legion')).map(entry => entry.name))
+    .toEqual([UNIFIED_LEGION_SHIELD])
+  for (const name of [UNIFIED_LEGION_SHIELD, 'Shield of the Unified Legion']) {
+    const entry = shieldEntry(catalog, name)!
+    expect(entry).toMatchObject({ name: UNIFIED_LEGION_SHIELD, kind: 'shield', level: 20,
+      data: { ac: 2, hardness: 16, hp: 64, bt: 32, named_shield_base: 'Steel Shield' } })
+    expect(namedArmorAbilities(entry).find(ability => ability.name === EPHEMERAL_SHIELD_BASH))
+      .toMatchObject({ actions: 'Two Actions', paragraphs: [expect.stringContaining('once per minute')] })
+    const saved: OwnedShield = { id: 'legion', name, hardness: 16, hp: 64, damage: 0, raised: false }
+    for (const [level, potency, striking, hardness, hp, runes] of [
+      [1, 0, 0, 16, 64, []],
+      [3, 1, 0, 16, 64, []],
+      [4, 1, 1, 16, 64, ['Shoving']],
+      [8, 1, 1, 16, 80, ['Shoving']],
+      [9, 1, 1, 16, 80, ['Grievous', 'Shoving']],
+      [10, 2, 1, 16, 104, ['Grievous', 'Impactful', 'Shoving']],
+      [12, 2, 2, 16, 104, ['Grievous', 'Impactful', 'Shoving']],
+      [13, 2, 2, 16, 120, ['Grievous', 'Impactful', 'Shockwave', 'Shoving']],
+      [16, 3, 2, 17, 136, ['Grievous', 'Impactful', 'Shockwave', 'Shoving']],
+      [17, 3, 2, 17, 136, ['Grievous', 'Impactful (Greater)', 'Shockwave', 'Shoving']],
+      [18, 3, 2, 17, 136, ['Grievous', 'Impactful (Greater)', 'Shockwave', 'Shoving']],
+      [19, 3, 3, 20, 160, ['Grievous', 'Impactful (Greater)', 'Shockwave', 'Shoving']],
+    ] as const) {
+      const owner = { ...character, level, shield: saved }
+      const boss = ownedWeapons(owner, catalog).find(weapon => weapon.attachedTo === saved.id)!
+      expect(boss.name).toBe('Shield Boss')
+      expect(effectiveWeapon(owner, catalog, boss)).toMatchObject({ potency, striking, runes,
+        material: `Orichalcum (${level >= 18 ? 'High' : 'Standard'}-Grade)` })
+      expect(shieldStats(saved, owner, catalog)).toEqual({ hardness, hp })
+      expect(ownedShields(owner)[0].name).toBe(UNIFIED_LEGION_SHIELD)
+      expect(saved.name).toBe(name)
+    }
+    updateSettings({ unifiedLegionEnhancements: false })
+    const owner = { ...character, level: 1, shield: saved }
+    const boss = ownedWeapons(owner, catalog).find(weapon => weapon.attachedTo === saved.id)!
+    expect(effectiveWeapon(owner, catalog, boss))
+      .toMatchObject({ potency: 3, striking: 3, runes: [], material: 'Orichalcum (High-Grade)' })
+    expect(shieldStats(saved, owner, catalog)).toEqual({ hardness: 16, hp: 64 })
+    updateSettings({ unifiedLegionEnhancements: true })
+  }
+})
+
+it('locks the Unified Legion boss, material, and granted runes without overwriting dormant saved equipment', () => {
+  const previous = getSettings().unifiedLegionEnhancements
+  onTestFinished(() => updateSettings({ unifiedLegionEnhancements: previous }))
+  updateSettings({ unifiedLegionEnhancements: true })
+  const catalog = legionCatalog()
+  const saved: OwnedShield = { id: 'legion', name: 'Shield of the Unified Legion', hardness: 16, hp: 64,
+    damage: 0, raised: true, material: { name: 'Custom material', hardness: 50, hp: 500 },
+    attachedWeapon: { id: 'old-attachment', name: 'Shield Pistol', potency: 1, striking: 0, runes: ['Flaming'] } }
+  const owner = { ...character, shield: saved, weapons: [{ ...saved.attachedWeapon!, attachedTo: saved.id }] }
+  const snapshot = structuredClone(owner)
+  const attached = ownedWeapons(owner, catalog).filter(weapon => weapon.attachedTo === saved.id)
+  expect(attached).toHaveLength(1)
+  expect(attached[0].name).toBe('Shield Boss')
+  const shieldMarkup = renderToStaticMarkup(<ArmorList c={owner} entries={catalog} save={() => {}} part="shield" />)
+  expect(shieldMarkup).toContain(EPHEMERAL_SHIELD_BASH)
+  expect(shieldMarkup).toContain('Orichalcum (High-Grade)')
+  expect(shieldMarkup).toContain('Supreme Reinforcing')
+  expect(shieldMarkup).not.toContain('Attached weapon:')
+  expect(shieldMarkup).not.toContain('Shield material')
+  expect(shieldMarkup).not.toContain('Add shield rune')
+  const weaponMarkup = renderToStaticMarkup(<WeaponList c={owner} entries={catalog} save={() => {}} />)
+  for (const name of ['Grievous', 'Impactful (Greater)', 'Shockwave', 'Shoving']) expect(weaponMarkup).toContain(name)
+  expect(weaponMarkup).not.toContain('Remove Shield Boss')
+  expect(weaponMarkup).not.toContain('Add weapon rune')
+  expect(weaponMarkup).toContain('Built into Steel Shield of the Unified Legion')
+  expect(owner).toEqual(snapshot)
+})
+
+it('tracks Ephemeral Shield Bash uses and area with force rollers and conditional ally protection', () => {
+  const catalog = legionCatalog()
+  let c: Character = { ...character, shield: { id: 'legion', name: UNIFIED_LEGION_SHIELD, hardness: 16,
+    hp: 64, damage: 0, raised: true, equipped: true } }
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  const tree = () => UnifiedLegionAbilities({ c, entries: catalog, save, shield: c.shield! })
+  const activation = () => tree().props.activations[EPHEMERAL_SHIELD_BASH]
+  expect(activation().disabled).toBe(false)
+  let markup = renderToStaticMarkup(tree())
+  expect(markup).toContain(`Roll ${EPHEMERAL_SHIELD_BASH} (90-foot line)`)
+  expect(markup).toMatch(/Damage [^<]*Force/)
+  const controls = tree().props.uses[EPHEMERAL_SHIELD_BASH]
+  for (const child of Children.toArray(controls.props.children)) {
+    if (isValidElement<{ onChange: (event: { target: { value: string } }) => void }>(child) && child.type === 'select')
+      child.props.onChange({ target: { value: 'Cone' } })
+  }
+  expect(c.shield?.unifiedLegionArea).toBe('Cone')
+  expect(renderToStaticMarkup(tree())).toContain(`Roll ${EPHEMERAL_SHIELD_BASH} (60-foot cone)`)
+  activation().toggle()
+  expect(c.shield?.unifiedLegionUsed).toBe(true)
+  expect(activation().disabled).toBe(true)
+  const spentControls = tree().props.uses[EPHEMERAL_SHIELD_BASH]
+  for (const child of Children.toArray(spentControls.props.children)) {
+    if (isValidElement<{ onClick: (event: { preventDefault: () => void }) => void }>(child) && child.type === 'button')
+      child.props.onClick({ preventDefault() {} })
+  }
+  expect(c.shield?.unifiedLegionUsed).toBe(false)
+  expect(activation().disabled).toBe(false)
+  markup = renderToStaticMarkup(<ShieldSummary c={c} entries={catalog} save={save} />)
+  expect(markup).toContain('Unified Legion ally protection note')
+  expect(armorClass(c, catalog) - armorClass({ ...c, shield: { ...c.shield!, raised: false } }, catalog)).toBe(2)
+  expect(renderToStaticMarkup(<ShieldSummary c={{ ...c, shield: { ...c.shield!, raised: false } }}
+    entries={catalog} save={save} />)).not.toContain('Unified Legion ally protection note')
+  c = { ...c, shield: { ...c.shield!, equipped: false } }
+  expect(activation().disabled).toBe(true)
+  expect(renderToStaticMarkup(tree())).not.toContain(`Roll ${EPHEMERAL_SHIELD_BASH}`)
+})
 
 it('provides scaling Numerian and Pristmastic breastplates with their original effects', () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
@@ -274,7 +394,7 @@ it('generates Highhelm, Inheritor, and Immortal armor in Breastplate, Full Plate
     'Breastplate', 'Full Plate', 'Bastion Plate',
   ])
   for (const armor of generated) {
-    expect(namedArmorAbilities(armor).find(ability => ability.name.startsWith('Activation'))?.actions)
+    expect(namedArmorAbilities(armor).find(ability => ability.name.startsWith('Activation') || ability.name === 'Red Cloak of the Inheritor')?.actions)
       .toBe(armor.name.startsWith('Highhelm') ? 'Three Actions'
         : armor.name.startsWith('Immortal') ? 'Reaction' : 'Single Action')
     const markup = renderToStaticMarkup(<ArmorList c={{ ...character, armors: [owned(armor.name)] }}
@@ -314,11 +434,12 @@ it('creates Incendiary plate variants with scaling runes and the original fire r
   const fullPlate: ContentEntry = { ...bastionPlate, id: 'full', name: 'Full Plate',
     data: { ...bastionPlate.data, bulk: 4 } }
   const catalog = [breastplate, fullPlate, bastionPlate, incendiary]
-  const names = ['Incendiary Breastplate', 'Incendiary Full Plate', 'Incendiary Bastion Plate']
+  const names = ['Incendiary Breastplate', 'Incendiary Full Plate']
   expect(makeNamedArmorEntries(catalog, []).map(entry => entry.name)).toEqual(names)
   const choices = gearPickerEntries(catalog, 'armor').map(entry => entry.name)
   expect(choices).toEqual(expect.arrayContaining(names.slice(1)))
   expect(choices).not.toContain('Incendiary Breastplate')
+  expect(choices).not.toContain('Incendiary Bastion Plate')
   for (const [index, name] of names.entries()) {
     const armor = owned(name)
     const c = { ...character, armors: [armor] }
@@ -338,11 +459,10 @@ it('creates Incendiary plate variants with scaling runes and the original fire r
     const markup = renderToStaticMarkup(<ArmorList c={c} entries={catalog} save={() => {}} part="armor" />)
     expect(markup).toContain('aria-label="Roll Living Flame: Damage"')
     expect(markup).not.toContain('Material: Orichalcum')
-    if (index === 2) expect(markup).toContain('Entrench Melee')
   }
 })
 
-it('offers Rebounding Breastplate and scaling Mountain armor in each plate profile', () => {
+it('offers Rebounding armor in each plate profile but only breastplate and full plate Mountain armor', () => {
   const breastplate: ContentEntry = { ...hide, id: 'breastplate', name: 'Breastplate', traits: [],
     data: { ...hide.data, ac: 4, dex_cap: 1, strength: 3, armor_category: 'Medium', armor_group: 'Plate', bulk: 2 } }
   const fullPlate: ContentEntry = { ...bastionPlate, id: 'full-plate', name: 'Full Plate', traits: ['Bulwark'],
@@ -361,12 +481,13 @@ it('offers Rebounding Breastplate and scaling Mountain armor in each plate profi
   ].join('\n\n'), { bulk: 2 })
   const catalog = [breastplate, fullPlate, bastionPlate, rebounding, mountain, fortification]
   const names = ['Rebounding Breastplate', 'Rebounding Full Plate', 'Rebounding Bastion Plate',
-    'Breastplate of the Mountain', 'Full Plate of the Mountain', 'Bastion Plate of the Mountain']
+    'Breastplate of the Mountain', 'Full Plate of the Mountain']
   const generated = makeNamedArmorEntries(catalog, [])
   expect(generated.map(entry => entry.name)).toEqual(names)
   const choices = gearPickerEntries(catalog, 'armor').map(entry => entry.name)
   expect(choices).toEqual(expect.arrayContaining(['Rebounding Breastplate', ...names.slice(4)]))
   expect(choices).not.toContain('Breastplate of the Mountain')
+  expect(choices).not.toContain('Bastion Plate of the Mountain')
   expect(choices).not.toContain('Rebounding Full Plate')
   expect(choices).not.toContain('Rebounding Bastion Plate')
   for (const [index, name] of names.entries()) {
@@ -621,9 +742,19 @@ it('shows Inheritor Diplomacy only with its white cloak and grants melee protect
   const c = { ...character, className: 'Fighter', armors: [armor] }
   const render = (value: Character) => renderToStaticMarkup(<SkillsSection c={value} entries={data} save={() => {}} />)
   expect(render(c)).toContain('to Make an Impression against targets without enmity toward Iomedae')
+  const entry = armorEntry(c, data, armor.name)!
+  expect(entry.traits).not.toContain('Entrench')
+  expect(namedArmorAbilities(entry).find(ability => ability.name === 'Red Cloak of the Inheritor')?.actions).toBe('Single Action')
+  const markup = renderToStaticMarkup(<ArmorList c={c} entries={data} save={() => {}} part="armor" />)
+  expect(markup).toContain('aria-label="Activate Red Cloak of the Inheritor"')
+  expect(markup).not.toContain('Entrench')
+  expect(armorClassBreakdown({ ...c, armors: [{ ...armor, entrenchMeleeActive: true }] }, data).notes?.join(' '))
+    .not.toContain('Entrench')
   const red = { ...c, armors: [{ ...armor, inheritorCloakRed: true }] }
   expect(render(red)).not.toContain('to Make an Impression against targets without enmity toward Iomedae')
   expect(armorClassBreakdown(red, data).notes?.join(' ')).toContain('against melee attacks (+1 circumstance')
+  expect(armorClassBreakdown(red, data).notes?.join(' ')).toContain('Red Cloak of the Inheritor: AC')
+  expect(armorClassBreakdown(red, data).notes?.join(' ')).not.toContain('Entrench')
   expect(render({ ...c, armors: [{ ...armor, worn: false }] })).not.toContain('to Make an Impression against targets')
 })
 

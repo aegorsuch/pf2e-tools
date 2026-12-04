@@ -76,6 +76,8 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
     description: 'Sanguine Klar becomes greater at level 14.' },
   { key: 'sanguineKlarKeen', label: 'Sanguine Klar Keen',
     description: 'Sanguine Klar gains the Keen property rune.' },
+  { key: 'unifiedLegionEnhancements', label: 'Unified Legion Automatic Enhancements',
+    description: 'Steel Shield of the Unified Legion gains level-appropriate reinforcing runes. Its locked Shield Boss gains automatic fundamental runes, Shoving at level 4, Grievous at 9, Impactful at 10 (greater at 17), and Shockwave at 13. Its orichalcum advances from standard to high grade at level 18.' },
   { key: 'stoneraiserOrichalcum', label: 'Stoneraiser Javelin Orichalcum',
     description: 'Stoneraiser Javelins are made of orichalcum.' },
   { key: 'scaleIgroonBoss', label: 'Scale of Igroon Shield Boss',

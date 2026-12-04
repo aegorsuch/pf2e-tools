@@ -6,7 +6,7 @@ import { ActiveSpellActions, automatedSpellStatusControls, ProtectCompanionOptio
 import { EntryDescription } from './EntryDescription'
 import { DermalPlatingToggle, EnergyMutagenActions, SimplePoisons } from './GearSection'
 import { hasDermalPlating } from './builder'
-import { isAncestralEmbrace, isBastionNamedArmor, isImmortalBastion, isIncendiaryArmor, isMountainArmor, mountainPoisonImmunities } from './namedArmor'
+import { hasArmorEntrenchMelee, isAncestralEmbrace, isImmortalBastion, isIncendiaryArmor, isInheritorPlate, isMountainArmor, mountainPoisonImmunities, namedArmorAbilities, RED_CLOAK_OF_THE_INHERITOR } from './namedArmor'
 import { ABLATIVE_PLATINGS, activeMutagens, activePlatings, canUseTwoMutagens, mutagenChange, ownedMutagens, ownedPlatings } from './mutagens'
 import { DamageRoll } from './SpellDamage'
 import { ANCESTRAL_AVATAR } from './battleForms'
@@ -134,10 +134,8 @@ const companionLabel = (companion: NonNullable<SectionProps['c']['companions']>[
   companion.name || companion.type
 const spiritAspectStatusName = (c: SectionProps['c'], companion: NonNullable<SectionProps['c']['companions']>[number]) => {
   const aspect = effectiveSpiritAspect(c, companion)
-  return aspect
-    ? `Spirit of the Beast (${companionLabel(companion)}: ${aspect === 'Alpha'
-      ? 'Aspect of the Alpha' : `Aspect of ${aspect}`})`
-    : undefined
+  return aspect === 'Alpha' ? 'Aspect of the Alpha'
+    : aspect ? `Spirit of the Beast (${companionLabel(companion)}: Aspect of ${aspect})` : undefined
 }
 
 export const canAim = (c: SectionProps['c']) => c.systems.includes('sf2e') && c.className === 'Operative'
@@ -227,7 +225,7 @@ const HOLO_ROGER: ContentEntry = {
 
 function entrenchMeleeActive(c: SectionProps['c'], entries: SectionProps['entries']) {
   return ownedArmors(c, entries).some(armor => {
-    if (!isBastionNamedArmor(armor.name) || !armor.entrenchMeleeActive || !armor.worn || armor.inheritorCloakRed) return false
+    if (!hasArmorEntrenchMelee(armor.name) || !armor.entrenchMeleeActive || !armor.worn || armor.inheritorCloakRed) return false
     const entry = armorEntry(c, entries, armor.name, armor.id)
     return !!entry && armorProficiencyRank(c, entries, entry) > 0
   })
@@ -294,6 +292,8 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
     ...(knowsSpell(c, entries, 'Spirit of the Beast')
       ? (c.companions ?? []).flatMap(companion => spiritAspectStatusName(c, companion) ?? []) : []),
     ...(entrenchMeleeActive(c, entries) ? ['Entrench Melee'] : []),
+    ...(ownedArmors(c, entries).some(armor => isInheritorPlate(armor.name) && armor.worn && armor.inheritorCloakRed)
+      ? [RED_CLOAK_OF_THE_INHERITOR] : []),
     ...(armorDevices.jetpackActive && armorDevices.jetpack ? [armorDevices.jetpack.name] : []),
     ...(armorDevices.forceFieldActive && armorDevices.forceFieldStats
       ? [`Force Field (+${armorDevices.forceFieldStats.hitPoints} HP)`] : []),
@@ -336,6 +336,9 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
       : name === 'Entrench Melee'
         ? () => save({ armors: ownedArmors(c, entries).map(armor => armor.entrenchMeleeActive
           ? { ...armor, entrenchMeleeActive: false } : armor) })
+        : name === RED_CLOAK_OF_THE_INHERITOR
+          ? () => save({ armors: (c.armors ?? ownedArmors(c, entries)).map(armor => isInheritorPlate(armor.name)
+            ? { ...armor, inheritorCloakRed: false } : armor) })
         : name.startsWith('Badger Rage (')
           ? () => save({ companions: c.companions?.map(companion =>
             `Badger Rage (${companion.name || companion.type})` === name
@@ -360,6 +363,10 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
     && entry.systems.some(system => c.systems.includes(system))
     && ['spell', 'feat', 'classFeature'].includes(entry.kind))
   const headerContent = (name: string) => {
+    if (name === 'Aspect of the Alpha') return <span onClick={event => event.stopPropagation()}>
+      <EntryDescription name={name} entry={selectedFeatEntry(c, entries, 'Spirit of the Alpha') ?? headerEntry('Spirit of the Beast')}
+        entries={entries} character={c} hideButtonActions deferDetails />
+    </span>
     const mutagen = activeMutagens(c, entries).find(item => item.label === name)
     const plating = activePlatings(c).find(item => item.label === name)
     const potion = activePotionEffects(c).find(item => item.label === name)
@@ -500,7 +507,8 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
   const grant = grantedFeatSpells(c, entries).find(spell => spell.source === 'Heroic Presence')
   const summonedUndead = c.summonedUndead
   const summonedFiend = c.summonedFiend
-  const entrenchArmors = ownedArmors(c, entries).filter(armor => isBastionNamedArmor(armor.name))
+  const entrenchArmors = ownedArmors(c, entries).filter(armor => hasArmorEntrenchMelee(armor.name))
+  const inheritorArmors = ownedArmors(c, entries).filter(armor => isInheritorPlate(armor.name))
   const mountainArmors = ownedArmors(c, entries).filter(armor => isMountainArmor(armor.name))
   const incendiaryArmors = ownedArmors(c, entries).filter(armor => isIncendiaryArmor(armor.name))
   const cursedWeakness = warriorLegendWeakness(c, entries)
@@ -720,8 +728,13 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
           ...(event.target.checked ? { mountedSummon: undefined } : {}) })} /> Mounted</label>,
     })),
     ...(knowsSpell(c, entries, 'Spirit of the Beast') ? companionStatuses.map(({ companion }) => ({
-      name: `Spirit of the Beast (${companionLabel(companion)})`,
-      element: <SpiritOfTheBeastOptions c={c} save={save} companionId={companion.id} />,
+      name: effectiveSpiritAspect(c, companion) === 'Alpha'
+        ? `Aspect of the Alpha (${companionLabel(companion)})` : `Spirit of the Beast (${companionLabel(companion)})`,
+      element: <>
+        {effectiveSpiritAspect(c, companion) === 'Alpha' && <input type="checkbox" checked disabled
+          aria-label={`Aspect of the Alpha: ${companionLabel(companion)} status`} />}
+        <SpiritOfTheBeastOptions c={c} save={save} companionId={companion.id} />
+      </>,
     })) : []),
     ...(c.companions ?? []).filter(isBadgerCompanion).map(companion => {
       const name = companion.name || companion.type
@@ -749,6 +762,25 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
       <EntryDescription name="Untamed Shift" entry={shiftEntry} entries={entries} character={c} />{' '}
       <SpellEffectActions c={c} entries={entries} save={save} entry={shiftEntry} name="Untamed Shift" />
     </> }] : []),
+    ...(inheritorArmors.length ? [{ name: RED_CLOAK_OF_THE_INHERITOR, element: <div>{inheritorArmors.map(armor => {
+      const entry = armorEntry(c, entries, armor.name, armor.id)
+      const ability = namedArmorAbilities(entry).find(ability => ability.name === RED_CLOAK_OF_THE_INHERITOR)
+      const cloakEntry = entry && { ...entry, name: RED_CLOAK_OF_THE_INHERITOR,
+        description: ability?.paragraphs.join('\n\n') ?? entry.description }
+      const active = !!armor.inheritorCloakRed
+      const disabled = !active && !armor.worn
+      const toggle = (checked: boolean) => save({ armors: (c.armors ?? ownedArmors(c, entries))
+        .map(current => current.id === armor.id ? { ...current, inheritorCloakRed: checked, entrenchMeleeActive: false } : current) })
+      return <div key={armor.id}>
+        <input type="checkbox" aria-label={`${RED_CLOAK_OF_THE_INHERITOR}: ${armor.name} status`}
+          checked={active} disabled={disabled} onChange={event => toggle(event.target.checked)} />{' '}
+        <EntryDescription name={RED_CLOAK_OF_THE_INHERITOR} entry={cloakEntry} hideButtonActions />{' '}
+        <ActiveSpellActions name={RED_CLOAK_OF_THE_INHERITOR} entry={cloakEntry} actions="Single Action">
+          <label><input type="checkbox" aria-label={`${RED_CLOAK_OF_THE_INHERITOR}: ${armor.name} active`}
+            checked={active} disabled={disabled} onChange={event => toggle(event.target.checked)} /> Active</label>
+        </ActiveSpellActions>
+      </div>
+    })}</div> }] : []),
     ...(entrenchArmors.length ? [{ name: 'Entrench Melee', element: <div className="status-action-group">{entrenchArmors.map(armor => {
       const entry = armorEntry(c, entries, armor.name, armor.id)
       const disabled = !armor.worn || !entry || !armorProficiencyRank(c, entries, entry) || !!armor.inheritorCloakRed

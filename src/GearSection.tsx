@@ -7,7 +7,7 @@ import {
 import { newId } from './db'
 import { hasPersonalUpgradeSlot, armorUpgradeEntries, armorUpgradeEntry, automaticArmorUpgradeUsesSlot, automaticAxeRunes, automaticAxeScaling, blessedShieldBenefit, canEquipShield, canRaiseShield, championBlessings, clanPistolRunes, combinationWeaponRunes, compositeLongbowRunes, earthbreakerRunes, explosiveDogslicerRunes, energyShieldingVariantId, equippedHands, equippedOtherShield, forceFieldStats, hasDeityWeaponGrant, hasInvestedTrait, investedArmor, investedHandwraps, isEnergyShieldingUpgrade, isFavoredWeapon, isKlarShield, myrmidonPhaseShield, orcKnuckleDaggerRunes, sanguineKlarWeaponRunes, scaleOfIgroonBoss, scaleOfIgroonSpikes, scaleOfIgroonWeaponRunes, shieldSpikesWoundingRunes, shieldAllowsAttachments, shieldAllowsUpgrades, shieldAttachmentOptions, shieldAttachmentSource, shieldBraceEligible, shieldEquipChange, weaponEntry } from './builder'
 import { confirmRemoval } from './confirmRemoval'
-import { isAncestralEmbrace, isBastionNamedArmor, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isIncendiaryArmor, isLibraryRobes, isMountainArmor, isSanguineKlar, isScaleOfIgroonShield, scaledNamedArmorDescription, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS } from './namedArmor'
+import { hasArmorEntrenchMelee, isAncestralEmbrace, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isIncendiaryArmor, isLibraryRobes, isMountainArmor, isSanguineKlar, isScaleOfIgroonShield, RED_CLOAK_OF_THE_INHERITOR, scaledNamedArmorDescription, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS } from './namedArmor'
 import { SourceNote } from './Info'
 import { EntryDescription } from './EntryDescription'
 import { damageGroupingType, DamageRoll, MultipleDamageRoll, spellDamage } from './SpellDamage'
@@ -49,6 +49,8 @@ import { weaponBoostChange, weaponBoostDamage } from './weaponBoost'
 import { clearItemGlitching, enduringGrenadeMods, enduringWeaponMods, setEnduringMod } from './mechanicEnduring'
 import { isSlithermawBane, namedArmorEnhancements, namedArmorRuneLimit } from './namedArmor'
 import { NamedArmorAbilities } from './NamedArmorAbilities'
+import { EPHEMERAL_SHIELD_BASH, isUnifiedLegionShield, UNIFIED_LEGION_SHIELD, unifiedLegionMaterial } from './namedArmor'
+import { unifiedLegionReinforcing, unifiedLegionWeaponRunes } from './builder'
 import { fulminatingShotDamage } from './fulminatingShot'
 import { ANCESTRAL_AVATAR } from './battleForms'
 import { spellActiveChange } from './builder'
@@ -1667,12 +1669,14 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           ? plainName.replace(/\bVesk\b\s*/i, '').replace(/^Claw$/i, 'Claws')
           : a.entry?.id.startsWith('pf2e:graft:') ? plainName.replace(/ \([^()]+\)$/, '') : plainName
         const shieldSource = shieldAttachmentSource(c, w)
-        const propertyRuneLimit = (potency: number, material?: OwnedWeapon['material']) => scaleOfIgroonBoss(shieldSource, w) || scaleOfIgroonSpikes(shieldSource, w)
+        const unifiedBoss = isUnifiedLegionShield(shieldSource?.name)
+        const propertyRuneLimit = (potency: number, material?: OwnedWeapon['material']) => unifiedBoss || scaleOfIgroonBoss(shieldSource, w) || scaleOfIgroonSpikes(shieldSource, w)
           ? 4 : maxPropertyRunes(potency, material, runeCapacity)
         const scaleRunes = scaleOfIgroonWeaponRunes(c, shieldSource, w).map(rune =>
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
         const spikesRunes = shieldSpikesWoundingRunes(c, w, shieldSource)
         const sanguineRunes = sanguineKlarWeaponRunes(c, shieldSource, w)
+        const unifiedRunes = unifiedLegionWeaponRunes(c, shieldSource, w)
         const sanguineBlade = isSanguineKlar(shieldSource?.name) && w.name === 'Klar Blade'
         const clanRunes = clanPistolRunes(c, w).map(rune =>
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
@@ -1691,7 +1695,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const trickyGranted = trickyPickRunes(c, w).map(rune =>
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
         const kukriGranted = kukriRunes(c, w)
-        const grantedWeaponRunes = [...scaleRunes, ...spikesRunes, ...sanguineRunes, ...clanRunes, ...dogslicerRunes, ...earthbreakerGranted,
+        const grantedWeaponRunes = [...scaleRunes, ...spikesRunes, ...sanguineRunes, ...unifiedRunes, ...clanRunes, ...dogslicerRunes, ...earthbreakerGranted,
           ...scimitarGranted.filter(name => !namedWeaponEnhancements(a.entry)?.runes.some(rune => runeBaseName(rune) === runeBaseName(name))),
           ...axeGranted, ...knuckleRunes, ...combinationRunes, ...longbowRunes, ...trickyGranted, ...kukriGranted]
         const sourceWeapon = w.attachedTo ? weapons.find(weapon => weapon.id === w.attachedTo) : undefined
@@ -1776,11 +1780,11 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         </span>
         const automaticFundamentals = hasAutomaticWeaponFundamentals(c, entries, w)
         const solarCrystals = c.systems.includes('sf2e') && isSolarianCrystalWeapon(w)
-        const lockFundamentals = automaticFundamentals || solarCrystals || !!plate && isGrantedArmor(plate.id)
+        const lockFundamentals = unifiedBoss || automaticFundamentals || solarCrystals || !!plate && isGrantedArmor(plate.id)
           && armorEntry(c, entries, plate.name, plate.id)?.data.automatic_fundamentals !== false
         const automaticBase = automaticFundamentals ? automaticWeaponFundamentals(c.level) : { potency: 0, striking: 0 }
-        const automatic = { potency: Math.max(automaticBase.potency, builtIn?.potency ?? 0),
-          striking: Math.max(automaticBase.striking, builtIn?.striking ?? 0) }
+        const automatic = { potency: Math.max(automaticBase.potency, builtIn?.potency ?? 0, unifiedBoss ? enhanced.potency : 0),
+          striking: Math.max(automaticBase.striking, builtIn?.striking ?? 0, unifiedBoss ? enhanced.striking : 0) }
         const grantedClanWeapon = isGrantedDwarfClanWeapon(c, entries, w)
         const freeShifting = livingWeapon || inheritedLivingWeapon && enhanced.runes.some(rune => runeName(rune) === 'Shifting')
         const blessed = blessedArmamentRune(c, entries, { ...enhanced, runes: unarmed ? handwraps?.runes ?? []
@@ -1800,6 +1804,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           ...scaleRunes.map(name => ({ name, source: 'Granted by Scale of Igroon' })),
           ...spikesRunes.map(name => ({ name, source: 'Granted by Shield Spikes' })),
           ...sanguineRunes.map(name => ({ name, source: 'Built into Sanguine Klar' })),
+          ...unifiedRunes.map(name => ({ name, source: `Built into ${UNIFIED_LEGION_SHIELD}` })),
           ...clanRunes.map(name => ({ name, source: 'Granted by Clan Pistol' })),
           ...dogslicerRunes.map(name => ({ name, source: 'Granted by Explosive Dogslicer' })),
           ...earthbreakerGranted.map(name => ({ name, source: 'Granted by Earthbreaker' })),
@@ -1955,11 +1960,11 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 && !gauntletRunes.some(grant => runeBaseName(grant) === runeBaseName(rune))
                 && !grantedWeaponRunes.some(grant => runeBaseName(grant) === runeBaseName(rune))
                 && !builtIn?.runes.includes(rune))}
-          entries={entries} options={displayOnly && inherited && handwraps?.kind !== 'hardlight'
+          entries={entries} options={unifiedBoss ? [] : displayOnly && inherited && handwraps?.kind !== 'hardlight'
             ? handwrapRuneOptions(c, entries).filter(rune => !blessed || runeBaseName(rune.name) !== runeBaseName(blessed))
             : unarmed || linkedSource ? [] : eligibleWeaponRunes(entries, { ...w, runes: [...shared.runes, ...enhanced.runes] }).filter((rune) => (!freeShifting || rune.name !== 'Shifting')
             && !gauntletRunes.some(grant => runeBaseName(grant) === runeBaseName(rune.name)))}
-          limit={sanguineBlade ? 0 : displayOnly && inherited && handwraps?.kind !== 'hardlight' && handwraps ? maxPropertyRunes(handwraps.potency, handwraps.material)
+          limit={unifiedBoss || sanguineBlade ? 0 : displayOnly && inherited && handwraps?.kind !== 'hardlight' && handwraps ? maxPropertyRunes(handwraps.potency, handwraps.material)
             : Math.max(0, (limitedClawedGauntlet || namedSource === 'Serithtial' ? Math.min(4, propertyRuneLimit(enhanced.potency, enhanced.material))
             : propertyRuneLimit(enhanced.potency, enhanced.material))
             - (builtIn?.runes.length ?? 0) - grantedWeaponRunes.length - (limitedClawedGauntlet ? gauntletRunes.length : 0))}
@@ -1972,7 +1977,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               && weaponRuneApplies(entries, enhanced, rune)),
             onSelect: rune => save({ blessedArmament: { weaponId: w.id, rune } }) } : undefined}
           source={linkedSource ? `Inherited from ${linkedSource.name}` : inherited ? `Inherited from ${handwrapItem.name}` : undefined}
-          onChange={displayOnly && inherited && handwraps?.kind !== 'hardlight' && handwraps
+          onChange={unifiedBoss ? undefined : displayOnly && inherited && handwraps?.kind !== 'hardlight' && handwraps
             ? runes => save(handwrapRuneChange(c, handwraps, runes))
             : unarmed || linkedSource ? undefined : (runes) => update(w.id, { runes: [
             ...runes, ...w.runes.filter(rune => grantedWeaponRunes.some(grant => runeBaseName(grant) === runeBaseName(rune))),
@@ -2621,6 +2626,9 @@ export function ShieldSummary({ c, entries, save }: SectionProps) {
           {shield.id === 'granted-shield:chitinous' ? 'Raise Chitinous Shield'
             : isBucklerShield(shield.name) ? 'Raise Buckler' : 'Raised'} (+{shieldAcBonus(c, entries)} AC)
         </label>
+        {isUnifiedLegionShield(shield.name) && equipped?.id === shield.id && shieldRaised(c)
+          && <SourceNote source="Unified Legion ally protection"
+            note="Allies within 30 feet gain this shield's +2 circumstance bonus to AC while it remains raised and they remain in range. Circumstance bonuses do not stack." />}
       </span>
     </> : <span>None</span>}
   </summary>
@@ -2664,11 +2672,48 @@ export function ShieldAttachment({ c, entries, save, shield }: SectionProps & { 
 function ShieldDurability({ c, entries, shield }: Pick<SectionProps, 'c' | 'entries'> & { shield: OwnedShield }) {
   const stats = shieldStats(shield, c, entries)
   const blessing = blessedShieldBenefit(c, shield, entries)
+  const automatic = unifiedLegionReinforcing(c, shield)
   return <small>Hardness {stats.hardness}; Broken Threshold {Math.floor(stats.hp / 2)}.
+    {automatic && <SourceNote source={`${automatic} Reinforcing`} inlineSource
+      note="Automatic reinforcing rune; durability includes its benefits." />}
     {blessing && <>{' '}<SourceNote source="Blessed Shield" note={blessing.rune
       ? `Grants ${blessing.rune} reinforcing rune while this shield is wielded; stronger installed reinforcement remains effective.`
       : 'Matching reinforcing rune or sturdy shield grants +1 Hardness instead.'} /></>}
   </small>
+}
+
+export function UnifiedLegionAbilities({ c, entries, save, shield }: SectionProps & { shield: OwnedShield }) {
+  const boss = ownedWeapons(c, entries).find(weapon => weapon.attachedTo === shield.id && weapon.name === 'Shield Boss')
+  const attack = boss && weaponAttack(c, entries, boss)
+  const enhanced = boss && effectiveWeapon(c, entries, boss)
+  const area = shield.unifiedLegionArea ?? 'Line'
+  const available = equippedShield(c)?.id === shield.id && shield.damage < shieldStats(shield, c, entries).hp / 2
+  const label = `${EPHEMERAL_SHIELD_BASH} (${area === 'Line' ? '90-foot line' : '60-foot cone'})`
+  const forceDamage = (damage: string) => damage.replace(/\b(?:bludgeoning|piercing|slashing|b|p|s)\b/gi, 'force')
+  return <NamedArmorAbilities entry={shieldEntry(entries, shield.name)}
+    activations={{ [EPHEMERAL_SHIELD_BASH]: {
+      label: `Activate ${EPHEMERAL_SHIELD_BASH}`, active: !!shield.unifiedLegionUsed,
+      disabled: !available || !!shield.unifiedLegionUsed,
+      toggle: () => save(shieldChange(c, shield, { unifiedLegionUsed: true })),
+    } }}
+    uses={{ [EPHEMERAL_SHIELD_BASH]: <span onClick={event => event.stopPropagation()}>
+      {' '}<button type="button" className="focus-point" aria-pressed={!shield.unifiedLegionUsed}
+        aria-label={`${shield.unifiedLegionUsed ? 'Restore' : 'Spend'} ${EPHEMERAL_SHIELD_BASH} use`}
+        title={shield.unifiedLegionUsed ? 'Restore after 1 minute' : 'Once per minute'}
+        onClick={event => { event.preventDefault(); save(shieldChange(c, shield, { unifiedLegionUsed: !shield.unifiedLegionUsed })) }} />
+      {' '}<select aria-label={`${EPHEMERAL_SHIELD_BASH} area`} value={area} disabled={!available}
+        onChange={event => {
+          if (event.target.value === 'Line' || event.target.value === 'Cone')
+            save(shieldChange(c, shield, { unifiedLegionArea: event.target.value }))
+        }}>
+        <option value="Line">90-foot line</option><option value="Cone">60-foot cone</option>
+      </select>
+      {available && attack && enhanced && <>
+        {' '}<AttackRollButton label={label} bonus={attack.attack} penalties={attack.multipleAttackPenalties} />
+        {' '}<WeaponDamage name={label} value={forceDamage(attack.damage)} minimum={1}
+          extras={damageRuneSummary(enhanced, attack, entries, false).map(extra => ({ ...extra, value: forceDamage(extra.value) }))} />
+      </>}
+    </span> }} />
 }
 
 function ShieldHitPoints({ c, entries, save, shield, compact = false }: SectionProps & { shield: OwnedShield; compact?: boolean }) {
@@ -2839,7 +2884,7 @@ export function ArmorList({ c, entries, save, part = 'all', hideSummaryShieldHea
               ? { ...armor, worn: !!a.strongholdWallActive, strongholdWallActive: !a.strongholdWallActive, strongholdWallUsed: true }
               : a.strongholdWallActive ? { ...armor, worn: false } : armor)) },
         } : inheritor ? {
-          'Activation 1': { label: `${a.inheritorCloakRed ? 'End' : 'Activate'} red cloak`,
+          [RED_CLOAK_OF_THE_INHERITOR]: { label: `${a.inheritorCloakRed ? 'End' : 'Activate'} ${RED_CLOAK_OF_THE_INHERITOR}`,
             active: a.inheritorCloakRed, disabled: !a.worn,
             toggle: () => update(a.id, { inheritorCloakRed: !a.inheritorCloakRed, entrenchMeleeActive: false }) },
         } : immortal ? {
@@ -2909,7 +2954,7 @@ export function ArmorList({ c, entries, save, part = 'all', hideSummaryShieldHea
               disabled: !a.worn,
               toggle: () => save(spellActiveChange(c, ANCESTRAL_AVATAR, !c.activeSpells?.includes(ANCESTRAL_AVATAR))),
             } : undefined} />
-            {isBastionNamedArmor(a.name) && <div className="row">
+            {hasArmorEntrenchMelee(a.name) && <div className="row">
               <button type="button" className={`spell-action-button${a.entrenchMeleeActive ? ' on' : ''}`}
                 aria-label={`${a.entrenchMeleeActive ? 'End' : 'Activate'} Entrench Melee: ${labelName}`}
                 aria-pressed={!!a.entrenchMeleeActive} disabled={!a.worn || !acRank || !!a.inheritorCloakRed}
@@ -3068,7 +3113,11 @@ export function ArmorList({ c, entries, save, part = 'all', hideSummaryShieldHea
                 onChange={(e) => { if (!shieldAlwaysRaisedSource(c)) save(shieldRaisedChange(c, e.target.checked, entries, shield)) }} />
               {isBucklerShield(shield.name) ? 'Raise Buckler' : 'Raised'} (+{shieldAcBonus(c, entries)} AC)</label>
           </header>}
-          {shieldAllowsAttachments(shield) && !isKlarShield(shield.name) && <ShieldAttachment c={c} entries={entries} save={save} shield={shield} />}
+          {shieldAllowsAttachments(shield) && !isKlarShield(shield.name) && !isUnifiedLegionShield(shield.name)
+            && <ShieldAttachment c={c} entries={entries} save={save} shield={shield} />}
+          {isUnifiedLegionShield(shield.name) && <div className="gear-runes"><span>Material</span>
+            <GearTag name={unifiedLegionMaterial(getSettings().unifiedLegionEnhancements ? c.level : 20)} kind="material" />
+          </div>}
           {shieldUpgrades && <div className="row">
             {!isSanguineKlar(shield.name) && (shield.material ? <div className="gear-runes"><span>Material</span>
               <GearTag name={shield.material.name} kind="material"
@@ -3108,7 +3157,8 @@ export function ArmorList({ c, entries, save, part = 'all', hideSummaryShieldHea
             Take Cover (+1 AC)
           </label>}
           <ShieldDurability c={c} entries={entries} shield={shield} />
-          <NamedArmorAbilities entry={shieldEntry(entries, shield.name)} />
+          {isUnifiedLegionShield(shield.name) ? <UnifiedLegionAbilities c={c} entries={entries} save={save} shield={shield} />
+            : <NamedArmorAbilities entry={shieldEntry(entries, shield.name)} />}
           <button type="button" className="spell-remove" aria-label={`Remove ${shield.name}`} title="Remove"
             onClick={() => confirmRemoval(`shield "${shield.name}"`, () => save({ shield: undefined }))}>×</button>
         </article>

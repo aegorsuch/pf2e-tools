@@ -13,6 +13,7 @@ import { familiarityChoiceOptions, uncommonWeapon, weaponFamiliarity } from './w
 import { armigerArmorEntry, automaticArmorFundamentals, automaticArmorPropertyRunes, BONY_PLATE_RUNE_FAMILIES, BONY_PLATES_ID, canWearWithAttachedArmor, grantedArmorEntries, hardwoodHasShield, INVENTOR_ARMOR_ID, isGrantedArmor } from './grantedArmor'
 export { INITIATE_TRAINING, ancestryFeatTraits, featTakenLevel, hasCyborgHeritage, selectedFeatEntry } from './featChoices'
 import { getSettings } from './settings'
+import { isUnifiedLegionShield, UNIFIED_LEGION_SHIELD, unifiedLegionMaterial } from './namedArmor'
 import { memoForCharacter } from './characterMemo'
 import { selectedShoantiEmblem } from './shoantiEmblem'
 import { BEASTMASTER_FEATS, beastmasterRequirementMissing } from './beastmasterFeats'
@@ -28,7 +29,7 @@ import { activePotionEffects } from './potions'
 import { VENOM_SPUR, TENGU_BITE, TENGU_DOGFANG_BITE, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, ANIMAL_FEATURES, ARMOR_GAUNTLETS, ATTACHED_WEAPONS, CAIRN_FIST, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, DEVOURING_TENTACLE, CROWN_FANGS, FOREST_VINES, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, CLAN_PISTOL, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_GRADES, IRON_FIST, FIRST_WORLD_ARMAMENTS, FLESHWARP_LIVING_WEAPONS, AUTOMATON_CLAW, AUTOMATON_PINCER, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, ENERGY_BLAST, SKYFIRE_WING, ORC_TUSKS, ORC_KNUCKLE_DAGGER_DEXTERITY, OVERSIZED_THROW, PERSISTENT_SPELLS, SHIELD_BASH, SPARK_FIST, SUPPLEMENTAL_WEAPONS, UNTAMED_CLAWS, UNTAMED_JAWS } from './supplemental'
 import { warmaskSource, WARMASK_SOURCES } from './warmask'
 import { armorModifications, armorOverdriveActive, inventorArmorResistances } from './inventorArmor'
-import { ANCESTRAL_HEAVY_HIDE, HEAVY_HIDE_ARMOR, isAncestralEmbrace, isBoneAccoutrements, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isLibraryRobes, isNamedArmor, isScalingClothing, isSpecialBreastplate, isSanguineKlar, isScaleOfIgroonShield, isSlithermawBane, libraryRobesRank, makeNamedArmorEntries, makeNamedShieldEntry, namedArmorEnhancements, namedArmorRuneLimit, scaleAncestralEmbrace, scaleInheritorPlate, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR } from './namedArmor'
+import { ANCESTRAL_HEAVY_HIDE, hasArmorEntrenchMelee, HEAVY_HIDE_ARMOR, isAncestralEmbrace, isBoneAccoutrements, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isLibraryRobes, isNamedArmor, isScalingClothing, isSpecialBreastplate, isSanguineKlar, isScaleOfIgroonShield, isSlithermawBane, libraryRobesRank, makeNamedArmorEntries, makeNamedShieldEntry, namedArmorEnhancements, namedArmorRuneLimit, RED_CLOAK_OF_THE_INHERITOR, scaleAncestralEmbrace, scaleInheritorPlate, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR } from './namedArmor'
 import { hasWeaponRuneCapacity, weaponWithModifications } from './inventorWeapon'
 import { modularDamageModes, weaponWithMode, weaponWithModularDamage } from './weaponModes'
 import { MAGIC_TRADITIONS, minorMagicSpells as baseMinorMagicSpells } from './minorMagic'
@@ -778,6 +779,11 @@ export function sanguineKlarReinforcing(c: Character, shield: { name?: string })
   return (Object.keys(SHIELD_RUNES) as (keyof typeof SHIELD_RUNES)[]).reverse()
     .find(rank => SHIELD_RUNES[rank].level <= c.level)
 }
+export function unifiedLegionReinforcing(c: Character, shield: { name?: string }) {
+  if (!c.systems.includes('pf2e') || !isUnifiedLegionShield(shield.name) || !getSettings().unifiedLegionEnhancements) return undefined
+  return (Object.keys(SHIELD_RUNES) as (keyof typeof SHIELD_RUNES)[]).reverse()
+    .find(rank => SHIELD_RUNES[rank].level <= c.level)
+}
 export function inventorBuckler(c: Character): OwnedShield | undefined {
   if (!getSettings().inventorArmorGauntlets || !ownedArmors(c, []).some(armor => armor.id === INVENTOR_ARMOR_ID && armor.worn)) return undefined
   const automatic = (Object.keys(SHIELD_RUNES) as (keyof typeof SHIELD_RUNES)[])
@@ -801,11 +807,12 @@ function sanguineKlarAtLevel<T extends { name?: string; hardness: number; hp: nu
     hardness: greater ? 13 : 8, hp: greater ? 100 : 64 }
 }
 export function ownedShields(c: Character): OwnedShield[] {
-  const shield = c.shield && sanguineKlarAtLevel(c, myrmidonPhaseShield(c, c.shield) ? { ...c.shield, equipped: true } : c.shield)
+  let shield = c.shield && sanguineKlarAtLevel(c, myrmidonPhaseShield(c, c.shield) ? { ...c.shield, equipped: true } : c.shield)
+  if (shield && isUnifiedLegionShield(shield.name)) shield = { ...shield, name: UNIFIED_LEGION_SHIELD }
   return [shield, hardwoodShield(c), inventorBuckler(c), solarianShield(c), chitinousShield(c)].filter((item): item is OwnedShield => !!item)
 }
 export function shieldChange(c: Character, shield: OwnedShield,
-  patch: Partial<Pick<OwnedShield, 'equipped' | 'raised' | 'takingCover' | 'damage' | 'reinforcingRune' | 'attachedWeapon'>>): Partial<Character> {
+  patch: Partial<Pick<OwnedShield, 'equipped' | 'raised' | 'takingCover' | 'damage' | 'reinforcingRune' | 'attachedWeapon' | 'unifiedLegionUsed' | 'unifiedLegionArea'>>): Partial<Character> {
   if (shield.id === 'granted-shield:hardwood') return { hardwoodShield: { ...c.hardwoodShield, ...patch } }
   if (shield.id === 'granted-shield:inventor') return { inventorBuckler: { ...c.inventorBuckler, ...patch } }
   if (shield.id === 'granted-shield:solarian') return { solarianShield: { ...c.solarianShield, ...patch } }
@@ -815,7 +822,8 @@ export function shieldChange(c: Character, shield: OwnedShield,
 type ShieldStatsInput = Pick<OwnedShield, 'hardness' | 'hp' | 'material' | 'reinforcingRune'> & Partial<Pick<OwnedShield, 'id' | 'name'>>
 
 export function shieldAllowsUpgrades(shield: { name?: string }) {
-  return !isScaleOfIgroonShield(shield.name) && !/^(?:(?:Commercial|Tactical|Advanced|Superior|Elite|Ultimate|Paragon) )?Phase Shield$|^Solar Shield$/i.test(shield.name ?? '')
+  return !isScaleOfIgroonShield(shield.name) && !isUnifiedLegionShield(shield.name)
+    && !/^(?:(?:Commercial|Tactical|Advanced|Superior|Elite|Ultimate|Paragon) )?Phase Shield$|^Solar Shield$/i.test(shield.name ?? '')
 }
 
 export function shieldAllowsAttachments(shield: { name?: string }) {
@@ -877,7 +885,7 @@ export function shieldStats(shield: ShieldStatsInput, c?: Character, entries: Co
   const hp = klar ? 118 : Math.max(material?.hp ?? shield.hp, num(named?.data.hp))
   const blessing = c && blessedShieldBenefit(c, shield, entries)
   const purchased = shieldAllowsUpgrades(shield) && shield.reinforcingRune && SHIELD_RUNES[shield.reinforcingRune]
-  const automatic = c && sanguineKlarReinforcing(c, shield)
+  const automatic = c && (sanguineKlarReinforcing(c, shield) ?? unifiedLegionReinforcing(c, shield))
   const grantedRanks = [blessing?.rune, automatic].filter((rank): rank is keyof typeof SHIELD_RUNES => !!rank)
   const granted = grantedRanks.map(rank => SHIELD_RUNES[rank]).sort((a, b) => b.level - a.level)[0]
   const rune = granted && (!purchased || granted.level > purchased.level) ? granted : purchased
@@ -8460,9 +8468,10 @@ export function armorClassBreakdown(c: Character, entries: ContentEntry[]): Tota
   if (currentSpell) notes.push(`Current Spell: AC ${parts.reduce((sum, part) => sum + part.value, 0) + Math.max(0, 2 - best)} against ranged attacks; circumstance bonuses do not stack.`)
   if (c.systems.includes('pf2e') && isSpellActive(c, entries, 'Wild Winds Stance'))
     notes.push(`Wild Winds Stance: AC ${parts.reduce((sum, part) => sum + part.value, 0) + Math.max(0, 2 - best)} against ranged attacks (+2 circumstance; circumstance bonuses do not stack).`)
-  if (worn && rank > 0 && (worn.entrenchMeleeActive || isInheritorPlate(worn.name) && worn.inheritorCloakRed)) {
+  const redCloak = worn && isInheritorPlate(worn.name) && worn.inheritorCloakRed
+  if (worn && rank > 0 && (hasArmorEntrenchMelee(worn.name) && worn.entrenchMeleeActive || redCloak)) {
     const bonus = isImmortalBastion(worn.name) ? 2 : 1
-    notes.push(`Entrench Melee: AC ${parts.reduce((sum, part) => sum + part.value, 0) + Math.max(0, bonus - best)} against melee attacks (+${bonus} circumstance; circumstance bonuses do not stack).`)
+    notes.push(`${redCloak ? RED_CLOAK_OF_THE_INHERITOR : 'Entrench Melee'}: AC ${parts.reduce((sum, part) => sum + part.value, 0) + Math.max(0, bonus - best)} against melee attacks (+${bonus} circumstance; circumstance bonuses do not stack).`)
   }
   notes.push(...hellknightSkillNotes(c, 'AC').map(benefit => `${benefit.name}: ${benefit.description} Circumstance bonuses do not stack.`))
   return { total: parts.reduce((sum, part) => sum + part.value, 0), parts, notes }
@@ -9344,7 +9353,8 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
     && (weapon.id !== DWARF_CLAN_DAGGER_ID || c.systems.includes('pf2e') && c.ancestry?.trim().toLowerCase() === 'dwarf')
     && (weapon.id !== ORC_KNUCKLE_DAGGER_ID || orcKnuckleDaggerAvailable(c, entries))
     && weapon.attachedTo !== 'granted-shield:solarian'
-    && !(weapon.attachedTo && c.shield?.id === weapon.attachedTo && !shieldAllowsAttachments(c.shield))
+    && !(weapon.attachedTo && c.shield?.id === weapon.attachedTo
+      && (!shieldAllowsAttachments(c.shield) || isUnifiedLegionShield(c.shield.name)))
     && (!SOLARIAN_CRYSTAL_WEAPON_IDS.includes(weapon.id) || activeSolarian
       && (weapon.id !== 'sf2e:solarian:twin-weapon' || solarian && activeFeatsNamed(c, 'Twin Weapons').length > 0)
       && (weapon.id !== solarianFlare.id || solarian || activeFeatsNamed(c, 'Solar Flare').length > 0))
@@ -10028,11 +10038,14 @@ export function canAttachWeapon(entries: ContentEntry[], weapon: OwnedWeapon) {
 }
 export const SHIELD_ATTACHED_WEAPONS = ['Shield Boss', 'Shield Pistol', 'Shield Spikes'] as const
 export function shieldAttachmentOptions(shield: Pick<OwnedShield, 'name'>) {
-  if (!shieldAllowsAttachments(shield) || isKlarShield(shield.name)) return []
+  if (!shieldAllowsAttachments(shield) || isKlarShield(shield.name) || isUnifiedLegionShield(shield.name)) return []
   return SHIELD_ATTACHED_WEAPONS.filter(name => !isScaleOfIgroonShield(shield.name) || name !== 'Shield Pistol')
 }
 function shieldAttachedWeapon(shield: OwnedShield) {
   const weapon = shield.attachedWeapon
+  if (isUnifiedLegionShield(shield.name)) return {
+    id: `shield-unified-boss:${shield.id}`, name: 'Shield Boss', potency: 0, striking: 0, runes: [],
+  }
   if (isKlarShield(shield.name)) return weapon?.name === KLAR_BLADE.name ? weapon
     : { id: `shield-klar:${shield.id}`, name: KLAR_BLADE.name, potency: 0, striking: 0, runes: [] }
   return isScaleOfIgroonShield(shield.name) && weapon && !shieldAttachmentOptions(shield).some(name => name === weapon.name)
@@ -11294,6 +11307,16 @@ export function sanguineKlarWeaponRunes(c: Character, shield?: OwnedShield, weap
     ? [...(isBloodrager(c) ? ['Shoving'] : ['Wounding']), 'Bloodthirsty',
       ...(getSettings().sanguineKlarKeen ? ['Keen'] : [])] : []
 }
+export function unifiedLegionWeaponRunes(c: Character, shield?: OwnedShield, weapon?: OwnedWeapon) {
+  if (!c.systems.includes('pf2e') || !isUnifiedLegionShield(shield?.name)
+    || weapon?.name !== 'Shield Boss' || !getSettings().unifiedLegionEnhancements) return []
+  return [
+    ...(c.level >= 9 ? ['Grievous'] : []),
+    ...(c.level >= 10 ? [c.level >= 17 ? 'Impactful (Greater)' : 'Impactful'] : []),
+    ...(c.level >= 13 ? ['Shockwave'] : []),
+    ...(c.level >= 4 ? ['Shoving'] : []),
+  ]
+}
 
 export function clanPistolRunes(c: Character, weapon: OwnedWeapon) {
   if (weapon.id !== DWARF_CLAN_PISTOL_ID || !activeFeatsNamed(c, 'Clan Pistol').length) return []
@@ -11459,11 +11482,18 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
   if (shield) {
     const generated = shield.id === 'granted-shield:hardwood'
     const material = scaleOfIgroonName(shield.name) === SCALE_OF_IGROON_KLAR ? 'Bone'
+      : isUnifiedLegionShield(shield.name)
+        ? unifiedLegionMaterial(getSettings().unifiedLegionEnhancements ? c.level : 20)
       : isScaleOfIgroonShield(shield.name) && weapon.name !== SHIELD_BASH.name ? 'Orichalcum' : generated
       ? /High-Grade/.test(shield.name) ? 'Duskwood (High-Grade)' : 'Duskwood (Standard-Grade)'
       : shieldAllowsUpgrades(shield) && !isSanguineKlar(shield.name) ? shield.material?.name : undefined
     if (weapon.name === SHIELD_BASH.name) return { ...weapon, material, potency: 0, striking: 0, runes: [] }
     const automatic = automaticWeaponFundamentals(c.level)
+    if (isUnifiedLegionShield(shield.name)) return withBlessedArmament(c, entries, {
+      ...weapon, material,
+      ...(getSettings().unifiedLegionEnhancements ? automatic : { potency: 3, striking: 3 }),
+      runes: unifiedLegionWeaponRunes(c, shield, weapon),
+    })
     const granted = [...scaleOfIgroonWeaponRunes(c, shield, weapon), ...shieldSpikesWoundingRunes(c, weapon, shield),
       ...sanguineKlarWeaponRunes(c, shield, weapon)]
     const savedRunes = weapon.runes.filter(rune => !granted.some(grant => runeBaseName(grant) === runeBaseName(rune))
@@ -13206,7 +13236,7 @@ export function gearPickerEntries(entries: ContentEntry[], kind: 'weapon' | 'arm
       ...namedArmorEntries(entries).filter(entry => (getSettings().heavyHideArmor || entry.name !== ANCESTRAL_HEAVY_HIDE)
         && !['Rebounding Full Plate', 'Rebounding Bastion Plate', 'Breastplate of the Mountain', 'Breastplate of the Inheritor',
           'Highhelm Stronghold Breastplate', 'Immortal Breastplate', 'Incendiary Breastplate'].includes(entry.name))] : kind === 'shield'
-      ? ['Scale of Igroon', SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR, 'Sanguine Klar'].map(name => makeNamedShieldEntry(entries, name))
+      ? ['Scale of Igroon', SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR, 'Sanguine Klar', UNIFIED_LEGION_SHIELD].map(name => makeNamedShieldEntry(entries, name))
         .filter((entry): entry is ContentEntry => !!entry) : []),
     ...(kind === 'weapon' ? [...hammerMultipistolEntries(entries),
       ...namedWeaponEntries(entries).filter(entry => !entry.data.named_weapon_resolver_only

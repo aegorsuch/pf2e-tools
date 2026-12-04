@@ -962,13 +962,48 @@ it('shows Mounted and Spirit of the Beast in Statuses for eligible companions', 
   c = { ...c, level: 20, feats: [...c.feats, { name: 'Spirit of the Alpha', type: 'Archetype Feat', level: 20 }],
     companions: [{ ...c.companions![0], spiritAspect: 'Might' }] }
   const upgraded = StatusesSummary({ c, entries, save })
-  expect(renderToStaticMarkup(upgraded)).toContain('Spirit of the Beast (Bristle: Aspect of the Alpha)')
+  expect(renderToStaticMarkup(upgraded)).toContain('aria-haspopup="dialog">Aspect of the Alpha</button>')
+  expect(renderToStaticMarkup(upgraded)).not.toContain('Spirit of the Beast (Bristle:')
   const choices = renderToStaticMarkup(SpiritOfTheBeastOptions({ c, save, companionId: 'bear' }))
   expect(choices).toContain('<option value="Alpha" selected="">Aspect of the Alpha</option>')
   expect(choices).not.toContain('Aspect of Might')
-  expect(findButton(upgraded, 'Spirit of the Beast (Bristle: Aspect of the Alpha)')).toBeUndefined()
+  const alphaInput = renderToStaticMarkup(content()).match(/<input[^>]*aria-label="Aspect of the Alpha: Bristle status"[^>]*>/)![0]
+  expect(alphaInput).toContain('disabled=""')
+  expect(alphaInput).toContain('checked=""')
+  const rush: ContentEntry = { ...spell, id: 'rush', name: 'Athletic Rush' }
+  const alphaAndRush = renderToStaticMarkup(StatusesContent({
+    c: { ...c, spells: [...c.spells!, { name: 'Athletic Rush', rank: 1, cantrip: false }] }, entries: [...entries, rush], save,
+  }))
+  expect(alphaAndRush).toContain('Athletic Rush')
+  expect(alphaAndRush.indexOf('Aspect of the Alpha: Bristle status')).toBeLessThan(alphaAndRush.indexOf('Athletic Rush'))
   expect(renderToStaticMarkup(StatusesContent({ c: { ...c, spells: [] }, entries, save })))
     .not.toContain('Spirit of the Beast aspect on Bristle')
+})
+
+it('toggles Red Cloak of the Inheritor from Statuses without offering Entrench Melee', () => {
+  const armor: ContentEntry = { id: 'inheritor', name: 'Bastion Plate of the Inheritor', kind: 'armor',
+    systems: ['pf2e'], source: 'official', level: 12, traits: [], effects: [], updatedAt: 0,
+    description: 'Activate (concentrate) Effect The armor cloak becomes red for 1 minute.',
+    data: { named_armor: true, ac: 6, armor_category: 'Heavy' } }
+  let c: Character = { id: 'red-cloak', name: 'Test', systems: ['pf2e'], level: 20,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [], equipment: [],
+    lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    armors: [{ id: 'inheritor', name: armor.name, worn: true, potency: 0, resilient: 0,
+      runes: ['Custom Rune'], entrenchMeleeActive: true }] }
+  const entries = [armor]
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  const content = () => StatusesContent({ c, entries, save })
+  const label = 'Red Cloak of the Inheritor: Bastion Plate of the Inheritor status'
+  expect(renderToStaticMarkup(content())).not.toContain('Entrench Melee')
+  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={entries} save={save} />)).not.toContain('Entrench Melee')
+  findToggle(content(), label)!({ target: { checked: true } })
+  expect(c.armors?.[0]).toMatchObject({ inheritorCloakRed: true, entrenchMeleeActive: false, runes: ['Custom Rune'] })
+  const summary = StatusesSummary({ c, entries, save })
+  expect(renderToStaticMarkup(summary)).toContain('Red Cloak of the Inheritor</button>')
+  findButton(summary, 'Red Cloak of the Inheritor')!()
+  expect(c.armors?.[0].inheritorCloakRed).toBe(false)
+  c = { ...c, armors: [{ ...c.armors![0], worn: false }] }
+  expect(renderToStaticMarkup(content())).toContain(`aria-label="${label}" disabled=""`)
 })
 
 it('shows Heroism in Statuses with a clickable two-action icon', () => {
@@ -987,7 +1022,7 @@ it('shows Heroism in Statuses with a clickable two-action icon', () => {
   expect(c.activeSpells).toContain('Heroism')
 })
 
-it.each(['Breastplate of the Mountain', 'Full Plate of the Mountain', 'Bastion Plate of the Mountain'])(
+it.each(['Breastplate of the Mountain', 'Full Plate of the Mountain'])(
   'tracks %s poison immunity through use, removal, and daily preparations', name => {
     let c: Character = { id: 'mountain', name: 'Test', systems: ['pf2e'], level: 20,
       abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],
@@ -1021,7 +1056,7 @@ it.each(['Breastplate of the Mountain', 'Full Plate of the Mountain', 'Bastion P
     expect(renderToStaticMarkup(content())).not.toContain(`aria-label="${label}" disabled=""`)
   })
 
-it.each(['Incendiary Breastplate', 'Incendiary Full Plate', 'Incendiary Bastion Plate'])(
+it.each(['Incendiary Breastplate', 'Incendiary Full Plate'])(
   'tracks %s Living Flame activation and daily use', name => {
     let c: Character = { id: 'flame', name: 'Test', systems: ['pf2e'], level: 20,
       abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],

@@ -17,8 +17,8 @@ export const isAncestralHide = (name?: string) =>
   name === 'Ancestral Embrace' || name === ANCESTRAL_HIDE || name === ANCESTRAL_HEAVY_HIDE
 const SCALING_PLATE_VARIANTS: Record<string, string[]> = {
   'Rebounding Breastplate': ['Rebounding Breastplate', 'Rebounding Full Plate', 'Rebounding Bastion Plate'],
-  'Breastplate of the Mountain': ['Breastplate of the Mountain', 'Full Plate of the Mountain', 'Bastion Plate of the Mountain'],
-  'Incendiary Plate': ['Incendiary Breastplate', 'Incendiary Full Plate', 'Incendiary Bastion Plate'],
+  'Breastplate of the Mountain': ['Breastplate of the Mountain', 'Full Plate of the Mountain'],
+  'Incendiary Plate': ['Incendiary Breastplate', 'Incendiary Full Plate'],
 }
 export const isSpecialBreastplate = (name?: string) =>
   name === 'Numerian Steel Breastplate' || name === 'Pristmastic Breastplate'
@@ -49,11 +49,14 @@ export const isBastionNamedArmor = (name?: string) =>
     || ['Highhelm Stronghold Breastplate', 'Highhelm Stronghold Full Plate',
       'Breastplate of the Inheritor', 'Full Plate of the Inheritor',
       'Immortal Breastplate', 'Immortal Full Plate'].includes(name)
-    || name === 'Rebounding Bastion Plate' || name === 'Bastion Plate of the Mountain' || name === 'Incendiary Bastion Plate')
+    || name === 'Rebounding Bastion Plate')
 export const INHERITOR_RUNE_FAMILIES = ['Advancing', 'Fortification', 'Moonweave', 'Sunweave'] as const
 export const isInheritorPlate = (name?: string) =>
   !!name && ['Bastion Plate of the Inheritor', 'Full Plate of the Inheritor',
     'Breastplate of the Inheritor', 'Bastion of the Inheritor'].includes(name)
+export const RED_CLOAK_OF_THE_INHERITOR = 'Red Cloak of the Inheritor'
+export const hasArmorEntrenchMelee = (name?: string) =>
+  isBastionNamedArmor(name) && name !== 'Bastion Plate of the Inheritor' && name !== 'Bastion of the Inheritor'
 export const isHighhelmPlate = (name?: string) =>
   !!name && ['Highhelm Stronghold Bastion Plate', 'Highhelm Stronghold Full Plate',
     'Highhelm Stronghold Breastplate', 'Highhelm Stronghold Plate'].includes(name)
@@ -82,6 +85,11 @@ export const scaleOfIgroonName = (name?: string) =>
 export const isScaleOfIgroonShield = (name?: string) =>
   ['Scale of Igroon', SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR].includes(scaleOfIgroonName(name) ?? '')
 export const isSanguineKlar = (name?: string) => name === 'Sanguine Klar' || name === 'Sanguine Klar (Greater)'
+export const UNIFIED_LEGION_SHIELD = 'Steel Shield of the Unified Legion'
+export const EPHEMERAL_SHIELD_BASH = 'Ephemeral Shield Bash'
+export const isUnifiedLegionShield = (name?: string) =>
+  name === UNIFIED_LEGION_SHIELD || name === 'Shield of the Unified Legion'
+export const unifiedLegionMaterial = (level: number) => `Orichalcum (${level >= 18 ? 'High' : 'Standard'}-Grade)`
 
 export function isNamedArmor(name: string) {
   return ARMORS.has(name) || isSpecialBreastplate(name) || isBastionNamedArmor(name) || isScalingPlateVariant(name)
@@ -152,6 +160,7 @@ export function makeNamedArmorEntries(entries: ContentEntry[], runes: { name: st
       const hasFortification = !isScalingPlateFamilyVariant(item.name)
         && fixed.some(rune => /^Fortification(?: \(Greater\))?$/.test(rune))
       const traits = [...new Set([...base.traits.filter(trait => !notNoisy || trait.toLowerCase() !== 'noisy'), ...item.traits])]
+        .filter(trait => !isInheritorPlate(item.name) || hasArmorEntrenchMelee(item.name) || !/^entrench\b/i.test(trait))
       return [{
         ...item, name: item.name === 'Library Robes' ? 'Library Scroll Robes' : item.name === 'Prismatic Plate' ? 'Pristmastic Breastplate' : SCALING_CLOTHING[item.name] ?? BASTION_NAMES[item.name] ?? item.name, kind: 'armor' as const, traits,
         data: {
@@ -261,11 +270,23 @@ export function namedArmorRuneLimit(entry?: ContentEntry) {
 const shieldCache = new WeakMap<ContentEntry[], Map<string, ContentEntry | null>>()
 
 export function makeNamedShieldEntry(entries: ContentEntry[], name: string): ContentEntry | undefined {
-  if (!isScaleOfIgroonShield(name) && !isSanguineKlar(name)) return undefined
-  name = scaleOfIgroonName(name)!
+  if (!isScaleOfIgroonShield(name) && !isSanguineKlar(name) && !isUnifiedLegionShield(name)) return undefined
+  name = isUnifiedLegionShield(name) ? UNIFIED_LEGION_SHIELD : scaleOfIgroonName(name)!
   let cache = shieldCache.get(entries)
   if (!cache) shieldCache.set(entries, cache = new Map())
   if (cache.has(name)) return cache.get(name) ?? undefined
+  if (isUnifiedLegionShield(name)) {
+    const item = entries.find(entry => entry.kind === 'item' && !entry.deleted
+      && entry.name === 'Shield of the Unified Legion' && entry.systems.includes('pf2e'))
+    const base = entries.find(entry => entry.kind === 'shield' && !entry.deleted
+      && entry.name === 'Steel Shield' && entry.systems.includes('pf2e'))
+    const shield = item && base ? { ...item, name, kind: 'shield' as const,
+      traits: [...new Set([...base.traits, ...item.traits])],
+      data: { ...base.data, ...item.data, named_shield: true, named_shield_base: 'Steel Shield',
+        ac: 2, hardness: 16, hp: 64, bt: 32, speed_penalty: base.data.speed_penalty } } : undefined
+    cache.set(name, shield ?? null)
+    return shield
+  }
   if (isSanguineKlar(name)) {
     const candidates = entries.filter(entry => entry.kind === 'item' && !entry.deleted && entry.name === name && entry.systems.includes('pf2e'))
     const item = candidates.find(entry => typeof entry.data.price === 'number') ?? candidates[0]
@@ -317,6 +338,8 @@ export function makeNamedShieldEntry(entries: ContentEntry[], name: string): Con
 }
 
 const ACTIONS: Record<string, string[]> = {
+  [UNIFIED_LEGION_SHIELD]: ['Two Actions'],
+  'Shield of the Unified Legion': ['Two Actions'],
   'Ancestral Embrace': ['Free Action', 'Free Action', 'Two Actions'],
   [ANCESTRAL_LEATHER]: ['Free Action', 'Free Action', 'Two Actions'],
   [ANCESTRAL_HIDE]: ['Free Action', 'Free Action', 'Two Actions'],
@@ -346,10 +369,8 @@ const ACTIONS: Record<string, string[]> = {
   'Rebounding Bastion Plate': ['Single Action'],
   'Breastplate of the Mountain': ['Two Actions', 'Single Action', 'Reaction'],
   'Full Plate of the Mountain': ['Two Actions', 'Single Action', 'Reaction'],
-  'Bastion Plate of the Mountain': ['Two Actions', 'Single Action', 'Reaction'],
   'Incendiary Breastplate': ['Two Actions'],
   'Incendiary Full Plate': ['Two Actions'],
-  'Incendiary Bastion Plate': ['Two Actions'],
   'Numerian Steel Breastplate': ['Two Actions'],
   'Pristmastic Breastplate': ['Two Actions'],
 }
@@ -372,6 +393,8 @@ export function namedArmorAbilities(entry?: ContentEntry) {
           : isAncestralEmbrace(entry.name) && index < 3 ? ['Ancestry Feat', 'Collective Memories', 'Avatar'][index]
           : isScaleOfIgroonShield(entry.name) && index < 3 ? ['Refract Light', 'Reflect Light', 'Reflect Energy'][index]
           : isSanguineKlar(entry.name) ? 'Blood Recovery'
+          : isInheritorPlate(entry.name) && index === 0 ? RED_CLOAK_OF_THE_INHERITOR
+          : isUnifiedLegionShield(entry.name) && index === 0 ? EPHEMERAL_SHIELD_BASH
           : named?.[1].trim() ?? `Activation ${index + 1}`,
         actions: match[1] === 'Destruction' ? undefined : ACTIONS[entry.name]?.[index],
         paragraphs: paragraphs(named ? section.slice(named[0].length) : section),

@@ -123,6 +123,7 @@ export interface Settings {
   sanguineKlarReinforcing: boolean
   sanguineKlarAutoGrade: boolean
   sanguineKlarKeen: boolean
+  unifiedLegionEnhancements: boolean
   stoneraiserOrichalcum: boolean
   faultlineHammerEnhancements: boolean
   scaleIgroonBoss: boolean
@@ -180,6 +181,7 @@ const DEFAULTS: Settings = {
   presenceIntensifierDaily: true,
   cinderclawEnhancements: true,
   skeletalClawEnhancements: true,
+  unifiedLegionEnhancements: true,
   testSubjectDatajackScaling: true,
   studentOfApotheosisStrengthWisdom: true, iconFreeBoosts: true, cultistFreeBoosts: true, singleTrainingFeats: true, inventorFirearmAccess: true,
   inventorArmorGauntlets: true, inventorArmorScaling: true, gauntletHandwrapRunes: true, sparkFistGauntlets: true, earthbreakerScaling: true, faultlineHammerEnhancements: true, scimitarScaling: true, sarenraeScimitar: true, combinationWeaponScaling: true, compositeLongbowScaling: true, mammothBowRunes: true, trickyPickEnhancements: true, kukriEnhancements: true, giantRageAllWeapons: true, spiderLegLivingWeapon: true, animalFeatureFinesseJaws: true, necksplitterScaling: true, shieldSpikesWounding: true, sanguineKlarReinforcing: true, sanguineKlarAutoGrade: true, sanguineKlarKeen: true, stoneraiserOrichalcum: true, butcheringAxeScaling: true, orcKnuckleDagger: true, stabbingShotStance: true, bucklerMeleeFinesse: true, freeHandFinesse: true, staffAcrobatSpear: true,

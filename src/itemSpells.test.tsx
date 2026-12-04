@@ -453,7 +453,7 @@ it('lists the Highhelm wall effect without a separate spell use', () => {
     .toMatchObject([{ name: 'Wall of Stone' }])
 })
 
-it.each(['Breastplate of the Mountain', 'Full Plate of the Mountain', 'Bastion Plate of the Mountain'])(
+it.each(['Breastplate of the Mountain', 'Full Plate of the Mountain'])(
   'lists the %s Regenerate activation and scales its rank', name => {
     const entries = [official('Breastplate of the Mountain'), official('Breastplate'), official('Full Plate'),
       official('Bastion Plate'), official('Regenerate')]

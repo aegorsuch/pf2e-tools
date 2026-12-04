@@ -162,6 +162,8 @@ export interface OwnedShield {
   damage: number
   raised: boolean
   takingCover?: boolean
+  unifiedLegionUsed?: boolean
+  unifiedLegionArea?: 'Line' | 'Cone'
   attachedWeapon?: OwnedWeapon
   material?: { name: string; hardness?: number; hp?: number }
   reinforcingRune?: 'Minor' | 'Lesser' | 'Moderate' | 'Greater' | 'Major' | 'Supreme'
