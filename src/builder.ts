@@ -784,8 +784,10 @@ export function unifiedLegionReinforcing(c: Character, shield: { name?: string }
   return (Object.keys(SHIELD_RUNES) as (keyof typeof SHIELD_RUNES)[]).reverse()
     .find(rank => SHIELD_RUNES[rank].level <= c.level)
 }
+const INVENTOR_BUCKLER_CATALOG: ContentEntry[] = []
 export function inventorBuckler(c: Character): OwnedShield | undefined {
-  if (!getSettings().inventorArmorGauntlets || !ownedArmors(c, []).some(armor => armor.id === INVENTOR_ARMOR_ID && armor.worn)) return undefined
+  if (!getSettings().inventorArmorGauntlets || !memoForCharacter(c, INVENTOR_BUCKLER_CATALOG, 'inventorBuckler', 'wornArmor',
+    () => ownedArmors(c, INVENTOR_BUCKLER_CATALOG).some(armor => armor.id === INVENTOR_ARMOR_ID && armor.worn))) return undefined
   const automatic = (Object.keys(SHIELD_RUNES) as (keyof typeof SHIELD_RUNES)[])
     .reverse().find(rank => SHIELD_RUNES[rank].level <= c.level)
   const installed = c.inventorBuckler?.reinforcingRune

@@ -467,6 +467,36 @@ it('provides the configured gauntlet for a worn Power Suit only', () => {
   } finally { updateSettings({ inventorArmorGauntlets: previous }) }
 })
 
+it.each([false, true])('reuses buckler eligibility for worn armor %s without caching mutable shield state', worn => {
+  const previous = getSettings().inventorArmorGauntlets
+  let reads = 0
+  const armors = [{ id: INVENTOR_ARMOR_ID, name: 'Power Suit', worn, potency: 0, resilient: 0, runes: [] }]
+  const c: Character = { ...base, className: 'Inventor', subclass: 'Armor',
+    get armors() { reads++; return armors },
+    inventorBuckler: { damage: 2, raised: true, equipped: true } }
+  try {
+    updateSettings({ inventorArmorGauntlets: true })
+    const first = inventorBuckler(c)
+    expect(!!first).toBe(worn)
+    expect(reads).toBeGreaterThan(0)
+    if (first) first.damage = 99
+    reads = 0
+    const second = inventorBuckler(c)
+    expect(reads).toBe(0)
+    if (worn) {
+      expect(second).toMatchObject({ damage: 2, raised: true, equipped: true })
+      expect(second).not.toBe(first)
+    }
+    expect(!!inventorBuckler({ ...c, armors: armors.map(armor => ({ ...armor, worn: !worn })) })).toBe(!worn)
+    updateSettings({ inventorArmorGauntlets: false })
+    expect(inventorBuckler(c)).toBeUndefined()
+    reads = 0
+    updateSettings({ inventorArmorGauntlets: true })
+    expect(!!inventorBuckler(c)).toBe(worn)
+    expect(reads).toBeGreaterThan(0)
+  } finally { updateSettings({ inventorArmorGauntlets: previous }) }
+})
+
 it.each([
   [1, 0, 0, 3, 6], [2, 1, 0, 3, 6], [4, 1, 1, 6, 50],
   [12, 2, 2, 6, 70], [19, 3, 3, 10, 114],
