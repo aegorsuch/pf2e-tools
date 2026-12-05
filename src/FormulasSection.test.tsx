@@ -28,7 +28,7 @@ const entries = [
 const dedication = { name: 'Snarecrafter Dedication', type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' }
 const brastlewark = { name: 'Brastlewark Snare Engineering', type: 'Archetype Feat', level: 4, slot: 'archetype:4:0' }
 
-it('shows only Thaumaturge preparation totals and hides automatic talisman formula chips', () => {
+it('hides Formulae for automatic esoterica but preserves other Thaumaturge formula features', () => {
   const talisman = item('Jade Cat', 2, ['Talisman'], { sourceBook: 'GM Core' })
   const character: Character = { ...c, className: 'Thaumaturge', level: 20, feats: [
     { name: 'Talisman Esoterica', type: 'Class Feat', level: 2 },
@@ -39,11 +39,14 @@ it('shows only Thaumaturge preparation totals and hides automatic talisman formu
     { name: 'Grand Scroll Esoterica', type: 'Class Feat', level: 18 },
   ] }
   const html = renderToStaticMarkup(<FormulasSection c={character} entries={[talisman]} save={() => {}} />)
-  expect(html).toContain('<span>0/13 Prepared</span>')
-  expect(html).not.toContain('Known')
-  expect(html).not.toContain('<b>Other')
-  expect(html).not.toContain('Jade Cat')
+  expect(html).toBe('')
   expect(knownFormulas(character, [talisman])).toContainEqual({ name: 'Jade Cat', source: 'Talisman Esoterica' })
+  const otherCrafting = renderToStaticMarkup(<FormulasSection c={{ ...character,
+    feats: [...character.feats, { name: 'Alchemical Crafting', type: 'Skill Feat', level: 2 }],
+  }} entries={[talisman]} save={() => {}} />)
+  expect(otherCrafting).toContain('<strong>Formulae</strong><span>0/13 Prepared</span>')
+  expect(otherCrafting).not.toContain('Known')
+  expect(otherCrafting).not.toContain('Jade Cat')
 })
 
 it('adds Alchemist, research field, and Alchemical Crafting choices to known formulas', () => {

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { abilityMod, featTakenLevel, ranksAt, type SectionProps } from './builder'
+import { abilityMod, activeFeatsNamed, featTakenLevel, ranksAt, type SectionProps } from './builder'
 import { confirmRemoval } from './confirmRemoval'
 import { EntryDescription } from './EntryDescription'
 import { SearchableSelect } from './SearchableSelect'
@@ -173,7 +173,19 @@ export function FormulasSummary({ c, entries }: Pick<SectionProps, 'c' | 'entrie
     : <>{slots > 0 ? `${filled}/${slots}` : known.length} Known{preparedLimit > 0 && `, ${prepared}/${preparedLimit} Prepared`}</>}</span></summary>
 }
 
+export function hasFormulaSection(c: Character, entries: ContentEntry[]) {
+  if (c.className !== 'Thaumaturge') return true
+  const grants = formulaGrants(c, entries)
+  const { sources, ...choices } = grants
+  return activeFeatsNamed(c, 'Scroll Adept').length > 0 || (c.scrollAdeptPreparations ?? []).some(Boolean)
+    || Object.values(sources).some(Boolean)
+    || Object.values(choices).some(choice => Array.isArray(choice) ? choice.length > 0 : !!choice)
+    || knownFormulas(c, entries, grants).some(formula => formula.source !== 'Talisman Esoterica')
+    || dailyCraftingSources(c, entries).some(source => source.kind !== 'talisman' && !source.ranks)
+}
+
 export function FormulasSection(props: SectionProps) {
+  if (!hasFormulaSection(props.c, props.entries)) return null
   return <details className="character-section">
     <FormulasSummary {...props} />
     <FormulasContent {...props} />

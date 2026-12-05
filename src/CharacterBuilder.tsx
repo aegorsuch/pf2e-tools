@@ -30,7 +30,7 @@ import { SpellsPanel } from './SpellsSection'
 import { AIM, RAISE_SHIELD, AimToggle, DeviseAStratagemToggle, HuntPreyToggle, ShieldCantripDescription, StatusesContent, StatusesSummary, parryTrait } from './StatusesSection'
 import { boneShieldActive, canUseGiantStature, hasDermalPlating, isSpellActive, knowsSpell, ringCapacity, ringCount, spellActiveChange, temporaryHpGrant, twinnedDefenseActive } from './builder'
 import { MinionsContent, MinionsSummary } from './MinionsSection'
-import { FormulasContent, FormulasSummary, migrateAlchemyItemCounts, preparedByCategories, preparedByCategory } from './FormulasSection'
+import { FormulasContent, FormulasSummary, hasFormulaSection, migrateAlchemyItemCounts, preparedByCategories, preparedByCategory } from './FormulasSection'
 import { hasBuiltSnares, SnaresContent, SnaresSummary } from './SnaresSection'
 import { companionEmpathyBracelets, constructCompanionChange, faithfulSteedChange } from './companions'
 import { armorDisplayName, armorEntry, investedArmor, wornArmor, alchemistFields, automaticBackpack, automaticBackpackIndex, automaticSkillItems, equippedHands, historianEyeSlash, hasInvestedTrait, investedEquipmentQuantity, investedItemCount, isQuantumMultitoolAppendage, ownedArmors, tattooInvestmentDetails, totalHandCapacity } from './builder'
@@ -68,7 +68,7 @@ import { arcaneThesisOptions, selectedArcaneThesis, VERSATILE_THESIS_FEAT, type 
 import { fatalMethodOptions, selectedFatalMethod, type FatalMethod } from './fatalMethods'
 import { WitchwarperAnchor } from './WitchwarperFeatures'
 import { ScrollAdept, OwnedScrollSpell, OwnedSpellChip, ViperSpellGems } from './ScrollsSection'
-import { DailyCraftedInventory, DailyCraftingPreparations } from './DailyCraftingSection'
+import { DailyCraftedInventory, DailyCraftingAdd, DailyCraftingPreparations } from './DailyCraftingSection'
 import { craftedItemCount, craftedPotionCount, dailyCraftingSources, dailyPreparationCount, withUpgradedCraftedTalismans } from './dailyCrafting'
 import { selectedShoantiEmblem } from './shoantiEmblem'
 
@@ -839,6 +839,9 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const potionCount = craftedPotionCount(c, entries)
   const craftingSources = dailyCraftingSources(c, entries)
   const potionSource = craftingSources.find(source => source.kind === 'potion')
+  const talismanSources = craftingSources.filter(source => source.kind === 'talisman')
+  const talismanPreparationLimit = talismanSources.reduce((sum, source) => sum + source.count * source.quantity, 0)
+  const talismansPrepared = talismanSources.reduce((sum, source) => sum + dailyPreparationCount(c, source), 0)
   const scrollSources = craftingSources.filter(source => source.ranks)
   const scrollPreparationLimit = scrollSources.reduce((sum, source) => sum + source.count * source.quantity, 0)
   const craftedCount = craftedItemCount(c) - potionCount
@@ -1287,15 +1290,21 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         </div>}</DeferredContent>
       </DeferredDetails>
 
-      {craftedCount > 0 && <DailyCraftedInventory {...section} category="Other" sectioned />}
-      <DeferredDetails>
+      {craftedCount > talismansPrepared && <DailyCraftedInventory {...section} category="Other" sectioned />}
+      {hasFormulaSection(c, entries) && <DeferredDetails>
         <FormulasSummary {...section} />
         <FormulasContent {...section} />
         <div className="character-section-content"><ScrollAdept {...section} /><ViperSpellGems {...section} />
-          <DailyCraftingPreparations {...section} />
+          <DailyCraftingPreparations {...section} excludeDirect />
           {grenadeCount === 0 && <GrenadeSpecialist {...section} />}
         </div>
-      </DeferredDetails>
+      </DeferredDetails>}
+      {groupQuantity('Gadgets') > 0 && <DeferredDetails>
+        <summary className="character-section-summary"><strong>Gadgets</strong><span>{gadgetsPrepared ? `${gadgetsPrepared.used}/${gadgetsPrepared.limit} Prepared` : groupQuantity('Gadgets')}</span></summary>
+        <div className="character-section-content">
+          <EquipmentGroup {...section} group="Gadgets" rows={equipmentGroups.Gadgets} prepared={gadgetsPrepared} hideHeading />
+        </div>
+      </DeferredDetails>}
       {featSection('general')}
       {c.systems.includes('pf2e') && groupQuantity('Grafts') > 0 && <DeferredDetails>
         <summary className="character-section-summary"><strong>Grafts</strong><span>{groupQuantity('Grafts')}</span></summary>
@@ -1308,12 +1317,6 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         <div className="character-section-content">
           <GrenadeSpecialist {...section} />
           <EquipmentGroup {...section} group="Grenades" rows={equipmentGroups.Grenades} hideHeading />
-        </div>
-      </DeferredDetails>}
-      {groupQuantity('Gadgets') > 0 && <DeferredDetails>
-        <summary className="character-section-summary"><strong>Gadgets</strong><span>{gadgetsPrepared ? `${gadgetsPrepared.used}/${gadgetsPrepared.limit} Prepared` : groupQuantity('Gadgets')}</span></summary>
-        <div className="character-section-content">
-          <EquipmentGroup {...section} group="Gadgets" rows={equipmentGroups.Gadgets} prepared={gadgetsPrepared} hideHeading />
         </div>
       </DeferredDetails>}
       <DeferredDetails>
@@ -1350,10 +1353,14 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
           <DailyCraftedInventory {...section} category="Potions" hideHeading />
         </div>}</DeferredContent>
       </DeferredDetails>}
-      {scrollCount > 0 && <DeferredDetails>
+      {(scrollCount > 0 || scrollPreparationLimit > 0) && <DeferredDetails>
         <summary className="character-section-summary"><strong>Scrolls</strong><span>{scrollPreparationLimit > 0
           ? `${scrollSources.reduce((sum, source) => sum + dailyPreparationCount(c, source), 0)}/${scrollPreparationLimit} Prepared`
-          : itemCountLabel(scrollCount)}</span></summary>
+          : itemCountLabel(scrollCount)}</span>
+          {scrollSources.length > 0 && <span onClick={event => event.stopPropagation()}>
+            {scrollSources.map(source => <DailyCraftingAdd {...section} key={source.id} source={source} />)}
+          </span>}
+        </summary>
         <div className="character-section-content">
           <EquipmentGroup {...section} group="Scrolls" rows={equipmentGroups.Scrolls} hideHeading />
           <ScrollAdept {...section} inventory />
@@ -1404,6 +1411,17 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         </summary>
         <div className="character-section-content">
           <EquipmentGroup {...section} group="Tattoos" rows={equipmentGroups.Tattoos} skillItems={skillItems} hideHeading />
+        </div>
+      </DeferredDetails>}
+      {talismanPreparationLimit > 0 && <DeferredDetails>
+        <summary className="character-section-summary"><strong>Talismans</strong>
+          <span>{talismansPrepared}/{talismanPreparationLimit} Prepared</span>
+          <span onClick={event => event.stopPropagation()}>
+            {talismanSources.map(source => <DailyCraftingAdd {...section} key={source.id} source={source} />)}
+          </span>
+        </summary>
+        <div className="character-section-content">
+          <DailyCraftedInventory {...section} category="Talismans" hideHeading />
         </div>
       </DeferredDetails>}
       {toolkitCount > 0 && <DeferredDetails>

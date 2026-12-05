@@ -67,13 +67,13 @@ it('resolves familiar Shield from an eligible, non-deleted catalog entry', () =>
 
 it('shows selected and available spell slots until all are filled', () => {
   const summary = (c: Character) => renderToStaticMarkup(<SpellsSummary c={c} entries={[]} />)
-  expect(summary(base)).toContain('0/7 spells')
+  expect(summary(base)).toContain('<span>0/7</span>')
   const spellcasting = { ability: 'wis' as const, tradition: 'Primal', rank: 1, slots: {},
     prepared: { '0:0': 'Light', '0:1': 'Light', '1:0': 'Heal', '1:9': 'Stale' } }
-  expect(summary({ ...base, spellcasting })).toContain('3/7 spells')
+  expect(summary({ ...base, spellcasting })).toContain('<span>3/7</span>')
   expect(summary({ ...base, spellcasting: { ...spellcasting, prepared: {
     '0:0': 'Light', '0:1': 'Light', '0:2': 'A', '0:3': 'B', '0:4': 'C', '1:0': 'Heal', '1:1': 'Heal',
-  } } })).toContain('7 spells')
+  } } })).toContain('<span>7/7</span>')
 })
 
 it('opens selected spells by name and confirms clearing without affecting locked slots', () => {

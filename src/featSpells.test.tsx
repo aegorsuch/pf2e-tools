@@ -791,7 +791,7 @@ it('offers Psychic Talent occult cantrips in Innate Spells and heightens the sel
   expect(markup).toContain('aria-label="Psychic Talent spell"')
   expect(markup).toContain('Occult Spell Rank 4')
   expect(markup).toContain('class="spellbook-row"')
-  expect(markup).toContain('0/1 spells')
+  expect(markup).toContain('<span>0/1</span>')
   expect(markup).toContain('Uncommon Occult')
   expect(markup).not.toContain('Arcane Only')
   expect(markup).not.toContain('Restricted Occult')
@@ -800,7 +800,7 @@ it('offers Psychic Talent occult cantrips in Innate Spells and heightens the sel
     rule: { kind: 'innate', tradition: 'occult', frequency: 'at will', heightened: true } }])
   const selectedMarkup = renderToStaticMarkup(<SpellsSection c={selected} entries={entries} save={() => {}} />)
   expect(selectedMarkup).toContain('Clear Daze spell slot')
-  expect(selectedMarkup).toContain('1 spells')
+  expect(selectedMarkup).toContain('<span>1/1</span>')
   expect(selectedMarkup).not.toContain('aria-label="Psychic Talent spell"')
   expect((selectedMarkup.match(/class="innate-spell-row"/g) ?? [])).toHaveLength(1)
   expect(grantedFeatSpells({ ...c, feats: [taken(talent.name, 1, 'Arcane Only')] }, entries)).toEqual([])
@@ -824,7 +824,7 @@ it.each([['Psychic Mastery', 'Lashunta'], ['Psychic Master', 'Shirren']])(
     const empty = renderToStaticMarkup(<SpellsSection c={c} entries={spells} save={() => {}} />)
     expect(empty).toContain('Occult Spell Rank 2')
     expect(empty).toContain(`aria-label="${name} spell"`)
-    expect(empty).toContain('0/1 spells')
+    expect(empty).toContain('<span>0/1</span>')
     const selected = { ...c, feats: [taken(name, 9, 'Mind Spell')] }
     const [grant] = grantedFeatSpells(selected, spells)
     expect(grant).toMatchObject({ source: name, rank: 2,

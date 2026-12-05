@@ -111,6 +111,13 @@ it('shows compact talisman counts and a plus-only picker until preparations are 
     expect(container.querySelector('button[aria-label="Add talisman"]')).toBeNull()
     expect(container.textContent).not.toContain('Daily preparations')
     expect(latest.dailyItemPreparations?.['talisman-esoterica']).toHaveLength(6)
+    const inventory = document.createElement('div')
+    inventory.innerHTML = renderToStaticMarkup(<DailyCraftedInventory c={latest} entries={[talisman]} save={() => {}} />)
+    const row = inventory.querySelector('.daily-talisman-row')!
+    expect(row.querySelector('strong button')?.textContent).toBe(talisman.name)
+    expect(row.querySelector('.formula-batches')).not.toBeNull()
+    expect(inventory.querySelector('[aria-label^="Use crafted "]')).toBeNull()
+    expect(inventory.querySelector('.gear-card')).toBeNull()
   } finally {
     await act(async () => root.unmount())
     container.remove()

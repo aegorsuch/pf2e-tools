@@ -816,7 +816,7 @@ it('shows feat grants once without deleting independently added spells', () => {
   const c: Character = { ...base, feats: [{ name: 'Initiate Warden', type: 'Class Feat', level: 1, choice: 'Gravity Weapon' }],
     spells: [{ name: 'Gravity Weapon', rank: 1, cantrip: false, entryId: 'Gravity Weapon' }] }
   const markup = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
-  expect(markup).toContain('<strong>Spells</strong><span>1/1 spells</span>')
+  expect(markup).toContain('<strong>Spells</strong><span>1/1</span>')
   expect(markup).toContain('Gravity Weapon')
   expect(markup).toContain('<b>Focus Spells</b>')
   expect(markup).not.toContain('Warden feat')
@@ -1329,7 +1329,7 @@ it('hides manual casting configuration for noncasters and collapses the spell se
   }]
   const markup = renderToStaticMarkup(<SpellsSection c={noncaster} entries={classes} save={() => {}} />)
   expect(markup).toContain('<details class="character-section">')
-  expect(markup).toContain('<strong>Spells</strong><span>0 spells</span>')
+  expect(markup).toContain('<strong>Spells</strong><span>0</span>')
   expect(markup).not.toContain('Casting ability')
   expect(markup).not.toContain('Spell slots:')
   expect(markup).not.toContain('Spellcasting Trained')

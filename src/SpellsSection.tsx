@@ -1896,7 +1896,7 @@ export function SpellsSummary({ c, entries, data }: Pick<SectionProps, 'c' | 'en
     + itemChoices.filter(choice => !choice.spell).length
   return <summary className="character-section-summary">
     <strong>Spells</strong>
-    <span>{total > 0 ? `${selected}/${total}` : selected} spells
+    <span>{total > 0 ? `${selected}/${total}` : selected}
       {c.className === 'Champion' && c.level >= 1 && !focus.some(spell => spell.source === 'Devotion Spells') && ' · Choose devotion spell'}</span>
   </summary>
 }

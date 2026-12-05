@@ -17,10 +17,12 @@ import { makeNamedWeaponEntries } from './namedWeapons'
 import { getSettings, updateSettings } from './settings'
 import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 
-it('gives prepared talismans and scrolls their own counted sections without a Crafted Items wrapper', () => {
+it('adds esoterica directly in counted Talismans and Scrolls sections without Formulae or Crafted Items wrappers', () => {
   const talisman: ContentEntry = { id: 'jade-cat', name: 'Jade Cat', kind: 'item', level: 2, traits: ['Talisman'],
     systems: ['pf2e'], source: 'official', description: '', data: { sourceBook: 'GM Core' }, effects: [], updatedAt: 0 }
   const spell: ContentEntry = { ...talisman, id: 'fear', name: 'Fear', kind: 'spell', level: 1, traits: [] }
+  const tattoo: ContentEntry = { ...talisman, id: 'tattoo', name: 'Test Tattoo', traits: ['Tattoo'] }
+  const gadget: ContentEntry = { ...talisman, id: 'gadget', name: 'Test Gadget', traits: ['Gadget'] }
   const c: Character = { id: 'prepared-sections', name: 'Test', systems: ['pf2e'], className: 'Thaumaturge', level: 20,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 18 },
     feats: [
@@ -30,15 +32,29 @@ it('gives prepared talismans and scrolls their own counted sections without a Cr
       { name: 'Scroll Esoterica', type: 'Class Feat', level: 6 },
       { name: 'Elaborate Scroll Esoterica', type: 'Class Feat', level: 12 },
       { name: 'Grand Scroll Esoterica', type: 'Class Feat', level: 18 },
-    ], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    ], equipment: [{ name: tattoo.name, qty: 1 }, { name: gadget.name, qty: 1 }],
+    lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
     dailyItemPreparations: {
       'talisman-esoterica': [{ entryId: talisman.id, name: talisman.name, quantity: 1, remaining: 1 }],
       'scroll-esoterica': [{ entryId: spell.id, name: spell.name, rank: 1, quantity: 1, remaining: 1 }],
     } }
-  const html = renderToStaticMarkup(<CharacterBuilder character={c} catalog={[talisman, spell]} onClose={() => {}} />)
+  const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character}
+    catalog={[talisman, spell, tattoo, gadget]} onClose={() => {}} />)
+  const html = render(c)
   expect(html).toContain('<strong>Talismans</strong><span>1/6 Prepared</span>')
   expect(html).toContain('<strong>Scrolls</strong><span>1/7 Prepared</span>')
   expect(html).not.toContain('<strong>Crafted Items</strong>')
+  expect(html).not.toContain('<strong>Formulae</strong>')
+  expect(html.indexOf('<strong>Talismans</strong>')).toBeGreaterThan(html.indexOf('<strong>Tattoos</strong>'))
+  expect(html.indexOf('<strong>Gadgets</strong>')).toBeLessThan(html.indexOf('<strong>General Feats</strong>'))
+  const empty = render({ ...c, dailyItemPreparations: {} })
+  expect(empty).toContain('<strong>Talismans</strong><span>0/6 Prepared</span>')
+  expect(empty).toContain('<strong>Scrolls</strong><span>0/7 Prepared</span>')
+  const sheet = document.createElement('div')
+  sheet.innerHTML = empty
+  expect(sheet.querySelector('button[aria-label="Add talisman"]')?.textContent).toBe('+')
+  expect(sheet.querySelector('button[aria-label="Add scroll"]')?.textContent).toBe('+')
+  expect(empty).not.toContain('<strong>Formulae</strong>')
 })
 
 it('shows shield name, effective HP and controls in the collapsed outer section', async () => {
@@ -595,13 +611,13 @@ it('keeps section summaries current without mounting closed section controls', (
   const markup = render(c)
   expect(markup).toContain('<span>1 Known</span>')
   expect(markup).toContain('Young Wolf (Fang)')
-  expect(markup).toContain('<strong>Spells</strong><span>1/11 spells</span>')
+  expect(markup).toContain('<strong>Spells</strong><span>1/11</span>')
   expect(markup).not.toContain('Search formulas')
   expect(markup).not.toContain('Companion type')
   expect(markup).not.toContain('Search spells')
   expect(render({ ...c, formulas: [], companions: [], spells: [] })).toContain('<span>0 Known</span>')
   expect(render({ ...c, formulas: [], companions: [], spells: [] })).toContain('0 minions')
-  expect(render({ ...c, formulas: [], companions: [], spells: [], spellcasting: undefined })).toContain('0/11 spells')
+  expect(render({ ...c, formulas: [], companions: [], spells: [], spellcasting: undefined })).toContain('<span>0/11</span>')
 })
 
 it('updates resistance values and opens their notes without toggling Defense', async () => {

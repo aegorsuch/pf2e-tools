@@ -34,12 +34,12 @@ it('grants two distinct eligible cantrips and retains dormant tradition choices'
   expect(html).not.toContain('Innate Spells')
   expect(html).toContain('Clear Light spell slot')
   expect(html).toContain('Clear Daze spell slot')
-  expect(html).toContain('2 spells')
+  expect(html).toContain('<span>2/2</span>')
   expect(html).toContain('DC 20')
   const empty = renderToStaticMarkup(<SpellsSection c={{ ...c, minorMagic: { tradition: 'Occult' } }} entries={entries} save={() => {}} />)
   expect(empty).toContain('aria-label="Minor Magic cantrip 1"')
   expect(empty).toContain('aria-label="Minor Magic cantrip 2"')
-  expect(empty).toContain('0/2 spells')
+  expect(empty).toContain('<span>0/2</span>')
 })
 
 it('alphabetizes merged Minor Magic and Cleric Dedication cantrips together', () => {
@@ -83,7 +83,7 @@ it('gives Mage Automaton one saved arcane innate cantrip slot with automatic hei
   expect(html).toContain('<option selected="">Light</option>')
   expect(html).toContain('Arcane Spell Rank 3')
   expect(html).toContain('Innate Spells')
-  expect(html).toContain('1 spells')
+  expect(html).toContain('<span>1/1</span>')
   expect(renderToStaticMarkup(<SpellsSection c={{ ...mage, mageAutomatonCantrip: undefined }} entries={catalog} save={() => {}} />))
     .toContain('aria-label="Mage Automaton cantrip"')
 })
