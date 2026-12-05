@@ -5,6 +5,8 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
     description: 'A second Bone Blade augmentation does not take an augmentation slot.' },
   { key: 'pathfinderAgent', label: 'Pathfinder Agent Dedication',
     description: 'Pathfinder classes gain Pathfinder Agent Dedication at level 2.' },
+  { key: 'tangleVineMentalAttack', label: 'Tangle Vine Germinator Mental Attack',
+    description: 'Tangle Vine Germinator uses your highest mental ability and class DC proficiency for its attack.' },
   { key: 'remasteredArcaneTattoos', label: 'Arcane Tattoos Use Remastered Wizard Curricula',
     description: 'Choose a wizard curriculum for Arcane Tattoos and its follow-up feats instead of a legacy school of magic.' },
   { key: 'aquaticPetFamiliar', label: 'Friend of the Sea Aquatic Pet Uses Familiar Rules' },

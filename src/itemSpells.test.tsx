@@ -716,24 +716,44 @@ it.each(['At will', 'Staff charges', 'once per hour'])('renders %s spells and fa
   if (frequency !== 'once per hour') expect(html).not.toContain('class="focus-point"')
 })
 
-it('hides the Tangle Vine at-will label without changing its item spell frequency', () => {
+it('uses highest mental ability and class proficiency for Germinator Tangle Vine', () => {
+  const previous = getSettings()
+  onTestFinished(() => updateSettings(previous))
+  updateSettings({ tangleVineMentalAttack: true })
   const germinator = { ...make('Tangle Vine Germinator', 'item'), systems: ['sf2e' as const],
     data: { item_category: 'Augmentations' } }
   const vine = officialSf('Tangle Vine')
-  const c: Character = { ...base, systems: ['sf2e'], augmentations: [
+  const klass = { ...make('Operative', 'class'), systems: ['sf2e' as const] }
+  const expert = { ...make('Operative Expertise', 'classFeature'), systems: ['sf2e' as const], level: 9,
+    description: 'Your proficiency rank for your operative class DC increases to expert.', data: { class: 'Operative' } }
+  const master = { ...expert, id: 'master', name: 'Operative Mastery', level: 17,
+    description: 'Your proficiency rank for your operative class DC increases to master.' }
+  const entries = [germinator, vine, klass, expert, master]
+  const c: Character = { ...base, systems: ['sf2e'], className: 'Operative', level: 5,
+    abilities: { str: 10, dex: 20, con: 10, int: 18, wis: 12, cha: 14 }, augmentations: [
     { id: 'implant', entryId: germinator.id, name: germinator.name, slot: 'standard' },
   ] }
-  expect(itemSpells(c, [germinator, vine])[0]).toMatchObject({ name: 'Tangle Vine', frequency: 'At will' })
-  const html = renderToStaticMarkup(<SpellsSection c={c} entries={[germinator, vine]} save={() => {}} />)
-  expect(html).toContain('Tangle Vine')
-  expect(html).not.toContain('At will')
-  const fist = { id: FIST.id, name: FIST.name, potency: 0, striking: 0, runes: [] }
-  for (const character of [c, { ...c, level: 5, abilities: { ...c.abilities, dex: 18 } }]) {
-    const attack = weaponAttack(character, [germinator, vine], fist)
-    const markup = renderToStaticMarkup(<SpellsSection c={character} entries={[germinator, vine]} save={() => {}} />)
-    expect(markup).toContain('aria-label="Roll Tangle Vine Fist Strike"')
-    expect(markup).toContain(`AC, +${attack.attack}`)
+  expect(itemSpells(c, entries)[0]).toMatchObject({ name: 'Tangle Vine', frequency: 'At will' })
+  for (const [character, bonus] of [
+    [c, 11],
+    [{ ...c, level: 10, abilities: { ...c.abilities, wis: 20 } }, 19],
+    [{ ...c, level: 10, conditions: { frightened: 2 } }, 16],
+    [{ ...c, level: 20, abilities: { ...c.abilities, cha: 22 } }, 32],
+  ] as const) {
+    const markup = renderToStaticMarkup(<SpellsSection c={character} entries={entries} save={() => {}} />)
+    expect(markup).not.toContain('At will')
+    expect(markup).toContain('aria-label="Roll Tangle Vine spell attack"')
+    expect(markup).toContain(`AC, +${bonus}`)
   }
+  const missingClass = renderToStaticMarkup(<SpellsSection c={c} entries={[germinator, vine]} save={() => {}} />)
+  expect(missingClass).not.toContain('Roll Tangle Vine spell attack')
+  const missingSpell = renderToStaticMarkup(<SpellsSection c={c} entries={[germinator, klass]} save={() => {}} />)
+  expect(missingSpell).toContain('AC, +11')
+  updateSettings({ tangleVineMentalAttack: false })
+  const fist = { id: FIST.id, name: FIST.name, potency: 0, striking: 0, runes: [] }
+  const fallback = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
+  expect(fallback).toContain('aria-label="Roll Tangle Vine Fist Strike"')
+  expect(fallback).toContain(`AC, +${weaponAttack(c, entries, fist).attack}`)
 })
 
 it('provides actionable healing and Ancestral Embrace Avatar in item spells', () => {

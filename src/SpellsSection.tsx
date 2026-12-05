@@ -3,7 +3,7 @@ import { ritualChoiceOptions, ritualChoiceSlots } from './ritualChoices'
 import { apparitionLimit, attunedApparitions, primaryApparition, type Apparition } from './apparitions'
 import { confirmRemoval } from './confirmRemoval'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { ABILITIES, ABILITY_LABEL, abilityMod, activeAnimalFeatures, activeBattleForm, activeFeatsNamed, activeUntamedShiftEffects, boneShieldActive, boneShieldChange, canopyCrawlerAffects, canopyCrawlerTarget, championDevotionOptions, classSpellcasting, companionSpellTarget, equippedHands, focusSpells, investigatorMethodologies, isMagicHideActive, isSpellActive, knowsSpell, magicHideChange, proficiencyBonus, protectCompanionTarget, protectCompanionTargets, ranksAt, rogueRackets, signed, spellActiveChange, spellRemovalChange, totalArmHands, totalHandCapacity, untamedShiftChoices, weaponAttack, type SectionProps } from './builder'
+import { ABILITIES, ABILITY_LABEL, abilityMod, activeAnimalFeatures, activeBattleForm, activeFeatsNamed, activeUntamedShiftEffects, boneShieldActive, boneShieldChange, canopyCrawlerAffects, canopyCrawlerTarget, championDevotionOptions, classProficiencyRank, classSpellcasting, companionSpellTarget, equippedHands, focusSpells, investigatorMethodologies, isMagicHideActive, isSpellActive, knowsSpell, magicHideChange, proficiencyBonus, protectCompanionTarget, protectCompanionTargets, ranksAt, rogueRackets, signed, spellActiveChange, spellRemovalChange, totalArmHands, totalHandCapacity, untamedShiftChoices, weaponAttack, type SectionProps } from './builder'
 import { ANIMAL_FEATURES, FIST, PERSISTENT_SPELLS } from './supplemental'
 import { persistentSpellLocked } from './builder'
 import type { Character, ContentEntry } from './types'
@@ -1244,13 +1244,13 @@ export function SelectedSlotSpell({ name, entry, onClear, disabled = false, sour
 }
 
 function spellSave(save: string, dc?: number, entry?: ContentEntry, attackBonus?: number, c?: Character,
-  unarmedAttack?: ReturnType<typeof weaponAttack>) {
+  unarmedAttack?: ReturnType<typeof weaponAttack>, germinatorAttack = false) {
   const savingThrow = dc !== undefined && /\b(?:Fortitude|Reflex|Will)\b/i.test(save) && !/\bDC\s+\d+/i.test(save)
     ? `${save} DC ${dc}` : save
-  if (!unarmedAttack && (!entry || !spellResolution(entry).attack)) return savingThrow
+  if (!germinatorAttack && !unarmedAttack && (!entry || !spellResolution(entry).attack)) return savingThrow
   const attack = unarmedAttack ? <AttackRollButton label="Tangle Vine Fist Strike"
     bonus={unarmedAttack.attack} penalties={unarmedAttack.multipleAttackPenalties} prefix="AC," showInitialPenalties={false} />
-    : attackBonus === undefined ? 'AC' : <AttackRollButton label={`${entry?.name} spell attack`}
+    : attackBonus === undefined ? 'AC' : <AttackRollButton label={`${entry?.name ?? 'Tangle Vine'} spell attack`}
     bonus={attackBonus + (c?.systems.includes('pf2e') && activeFeatsNamed(c, 'Eternal Blessing').length ? 1 : 0)}
     penalties={entry?.traits.some(trait => trait.toLowerCase() === 'agile') ? [0, -4, -8] : [0, -5, -10]}
     prefix="AC," showInitialPenalties={false} />
@@ -1267,7 +1267,7 @@ function bloodRageSpellDamage(c: Character, entries: ContentEntry[], entry?: Con
   return activeFeatsNamed(c, 'Exultant Blood Magic').length ? damage * 2 : damage + 3
 }
 
-export function SpellItem({ c, entries = [], name, nameControl, entry, note, onRemove, active, onToggle, activeLabel, activeActions, children, inlineControls, effectControls, effectRank, rank, saveDC, attackBonus, unarmedAttack, actionControls, spellcastingModifier, durationControl, tradition }: {
+export function SpellItem({ c, entries = [], name, nameControl, entry, note, onRemove, active, onToggle, activeLabel, activeActions, children, inlineControls, effectControls, effectRank, rank, saveDC, attackBonus, unarmedAttack, germinatorAttack, actionControls, spellcastingModifier, durationControl, tradition }: {
   c: Character
   entries?: ContentEntry[]
   name: string; entry?: ContentEntry; note?: ReactNode; onRemove?: () => void
@@ -1284,6 +1284,7 @@ export function SpellItem({ c, entries = [], name, nameControl, entry, note, onR
   saveDC?: number
   attackBonus?: number
   unarmedAttack?: ReturnType<typeof weaponAttack>
+  germinatorAttack?: boolean
   spellcastingModifier?: number
   durationControl?: ReactNode
   tradition?: string
@@ -1322,7 +1323,7 @@ export function SpellItem({ c, entries = [], name, nameControl, entry, note, onR
       <span><small>Duration</small>{durationControl ?? metadata.duration}{!durationControl && metadata.durationNote
         && <SourceNote source="Persistent Animal Feature" note={metadata.durationNote} inlineSource={false} />}</span>
       <span><small>Range</small>{metadata.range}</span>
-      <span><small>Defense</small>{spellSave(metadata.save, saveDC, entry, attackBonus, c, unarmedAttack)}</span>
+      <span><small>Defense</small>{spellSave(metadata.save, saveDC, entry, attackBonus, c, unarmedAttack, germinatorAttack)}</span>
       <span><small>Area/Targets</small>{metadata.targets}</span>
       {children && <div className="innate-spell-controls">
         {children}
@@ -3668,7 +3669,13 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
           const hideTangleVineAtWill = spell.name === 'Tangle Vine' && /^at[- ]will$/i.test(spell.frequency?.trim() ?? '')
           const note = !messengerRing && !hideTangleVineAtWill && (!uses || !/(?:\bper day\b|^once per hour$|^twice per week$)/i.test(spell.frequency ?? '')) ? spell.frequency : undefined
           const detail = messengerRing ? undefined : spell.note
-          const germinatorStrike = spell.name === 'Tangle Vine' && spell.source.name === 'Tangle Vine Germinator'
+          const germinator = spell.name === 'Tangle Vine' && spell.source.name === 'Tangle Vine Germinator'
+          const mentalAttack = germinator && getSettings().tangleVineMentalAttack
+          const classRank = mentalAttack ? classProficiencyRank(c, entries) : undefined
+          const mentalBonus = classRank === undefined ? undefined
+            : abilityMod(Math.max(c.abilities.int, c.abilities.wis, c.abilities.cha))
+              + proficiencyBonus(classRank, c.level) - conditionPenalty(c)
+          const germinatorStrike = germinator && !mentalAttack
             ? weaponAttack(c, entries, c.weapons?.find(weapon => weapon.id === FIST.id)
               ?? { id: FIST.id, name: FIST.name, potency: 0, striking: 0, runes: [] }) : undefined
           return <SpellItem c={c} entries={entries} key={`${spell.source.id}:${index}`}
@@ -3678,8 +3685,9 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
             ? active => save(spellActiveChange(c, ANCESTRAL_AVATAR, active)) : undefined}
           activeActions={spell.name === 'Avatar' && isAncestralEmbrace(spell.source.name) ? spell.actions : undefined}
           saveDC={spell.dc ?? (spell.usesSpellcasting ? classSpellDC : undefined)}
-          attackBonus={spell.attackBonus ?? (spell.usesSpellcasting && classSpellDC !== undefined ? classSpellDC - 10 : undefined)}
+          attackBonus={mentalAttack ? mentalBonus : spell.attackBonus ?? (spell.usesSpellcasting && classSpellDC !== undefined ? classSpellDC - 10 : undefined)}
           unarmedAttack={germinatorStrike}
+          germinatorAttack={mentalAttack}
           inlineControls={<ItemSpellUses c={c} save={save} spell={spell} />}
           actionControls={spell.name === 'Bone Shield'
             ? <BoneShieldActions c={c} save={save} entry={spell.entry} rank={spell.rank} actions={spell.actions} />

@@ -3556,18 +3556,22 @@ export function classFeatures(entries: ContentEntry[], c: Character) {
   return features
 }
 
-export function classDifficultyClass(c: Character, entries: ContentEntry[]) {
-  const klass = byName(entries, 'class', c.className)
-  if (!klass || c.level < 1) return undefined
-  const slot = boostSlots(c, entries).find(candidate => candidate.key === 'class')
-  const ability = slot?.fixed ?? (c.boosts ? c.boosts.class : c.classKeyAbility)
-  if (!ability || slot?.options && !slot.options.includes(ability)) return undefined
-  const rank = classFeatures(entries, c).reduce((best, feature) => {
+export function classProficiencyRank(c: Character, entries: ContentEntry[]) {
+  if (!byName(entries, 'class', c.className) || c.level < 1) return undefined
+  return classFeatures(entries, c).reduce((best, feature) => {
     for (const match of feature.description.matchAll(/proficiency(?: ranks?)? (?:for|in) ([^.]*?) increases? to (expert|master|legendary)/gi)) {
       if (/\bclass DCs?\b/i.test(match[1])) best = Math.max(best, rankFromText(match[2]))
     }
     return best
   }, 1)
+}
+
+export function classDifficultyClass(c: Character, entries: ContentEntry[]) {
+  const rank = classProficiencyRank(c, entries)
+  if (rank === undefined) return undefined
+  const slot = boostSlots(c, entries).find(candidate => candidate.key === 'class')
+  const ability = slot?.fixed ?? (c.boosts ? c.boosts.class : c.classKeyAbility)
+  if (!ability || slot?.options && !slot.options.includes(ability)) return undefined
   return 10 + abilityMod(c.abilities[ability]) + proficiencyBonus(rank, c.level)
     - Math.max(conditionPenalty(c, ability), ability === 'dex' ? giantWeaponClumsy(c, entries) : 0)
 }
