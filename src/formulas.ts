@@ -253,6 +253,11 @@ export function knownFormulas(c: Character, entries: ContentEntry[], grants = fo
       : [] },
     { source: 'Brastlewark Snare Engineering', names: brastlewark
       ? STANDARD_SNARE_FORMULAS : [] },
+    { source: 'Talisman Esoterica', names: c.systems.includes('pf2e') && hasFeat(c, 'Talisman Esoterica')
+      ? entries.filter(entry => entry.kind === 'item' && !entry.deleted && entry.level <= c.level
+        && entry.systems.includes('pf2e') && !featRarity(entry)
+        && entry.traits.some(trait => formulaKey(trait) === 'talisman')
+        && /GM Core/i.test(String(entry.data.sourceBook ?? ''))).map(entry => entry.name) : [] },
     { source: 'Other', names: c.formulas ?? [] },
   ]
   const known = new Map<string, { name: string; source: string }>()

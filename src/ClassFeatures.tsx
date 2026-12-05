@@ -13,6 +13,7 @@ import { animalBattleForm } from './battleForms'
 import { ANIMAL_BRUTALITY_TRAITS, ANIMAL_INSTINCTS, bestialAttackId, DRAGON_FORMS, DRAGON_INSTINCTS, ELEMENTAL_INSTINCTS, type DragonInstinct, type ElementalInstinct } from './barbarian'
 import { DamageRoll } from './SpellDamage'
 import { SourceNote } from './Info'
+import { ClassChoiceSlot } from './ClassChoiceSlot'
 
 const SCOURING_DAMAGE_TYPES = ['acid', 'bludgeoning', 'cold', 'electricity', 'fire', 'force', 'mental',
   'piercing', 'poison', 'slashing', 'sonic', 'spirit', 'vitality', 'void']
@@ -153,15 +154,11 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
         </>}
       </div>}
       {instinct === 'animal' && <div className="col" aria-label="Animal Instinct">
-        <label>Animal{' '}
-          <select aria-label="Animal Instinct animal" value={c.barbarianAnimal ?? ''} disabled={!!c.raging || !!c.animalRageForm} onChange={event => {
-            const animal = Object.keys(ANIMAL_INSTINCTS).find(name => name === event.target.value)
+        <ClassChoiceSlot c={c} entries={entries} label="Animal Instinct animal" value={c.barbarianAnimal}
+          options={Object.keys(ANIMAL_INSTINCTS).sort()} disabled={!!c.raging || !!c.animalRageForm} onChange={value => {
+            const animal = Object.keys(ANIMAL_INSTINCTS).find(name => name === value)
             save({ barbarianAnimal: animal })
-          }}>
-            <option value="">* Choose animal</option>
-            {Object.keys(ANIMAL_INSTINCTS).sort().map(animal => <option key={animal}>{animal}</option>)}
-          </select>
-        </label>
+          }} />
         {c.raging && <SourceNote source="Bestial Rage" note="You cannot use weapons while raging." />}
         {c.raging && !!activeFeatsNamed(c, 'Animal Rage').length && <label>
           <input type="checkbox" aria-label="Animal Rage form active" checked={!!c.animalRageForm}
@@ -185,15 +182,11 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
         </label>}
       </div>}
       {instinct === 'dragon' && <div className="col" aria-label="Dragon Instinct">
-        <label>Dragon{' '}
-          <select aria-label="Dragon Instinct dragon" value={c.barbarianDragon ?? ''} disabled={!!c.raging} onChange={event => {
-            const choice = (Object.keys(DRAGON_INSTINCTS) as DragonInstinct[]).find(name => name === event.target.value)
+        <ClassChoiceSlot c={c} entries={entries} label="Dragon Instinct dragon" value={c.barbarianDragon}
+          options={Object.keys(DRAGON_INSTINCTS)} disabled={!!c.raging} onChange={value => {
+            const choice = (Object.keys(DRAGON_INSTINCTS) as DragonInstinct[]).find(name => name === value)
             save({ barbarianDragon: choice })
-          }}>
-            <option value="">* Choose dragon</option>
-            {(Object.keys(DRAGON_INSTINCTS) as DragonInstinct[]).map(name => <option key={name}>{name}</option>)}
-          </select>
-        </label>
+          }} />
         {c.barbarianDragon && DRAGON_INSTINCTS[c.barbarianDragon] && <>
           <label><input type="checkbox" aria-label="Use Draconic Rage" checked={!!c.draconicRage} disabled={!!c.raging}
             onChange={event => save({ draconicRage: event.target.checked })} /> Use Draconic Rage</label>
@@ -237,35 +230,24 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
           <SourceNote source="Spirit's Wrath" note="Melee wisp rush against a target within 120 feet. Uses and increases your multiple attack penalty. On a critical hit, deal double damage and inflict frightened 1. Apply other applicable status and circumstance modifiers." />
         </span>}
       </div>}
-      {instinct === 'superstition' && c.level >= 9 && <label>Raging Resistance{' '}
-        <select aria-label="Superstition Raging Resistance" value={c.superstitionTraditions ?? ''} disabled={!!c.raging} onChange={event => {
+      {instinct === 'superstition' && c.level >= 9 && <ClassChoiceSlot c={c} entries={entries}
+        label="Superstition Raging Resistance" value={c.superstitionTraditions} disabled={!!c.raging}
+        options={['Arcane and Occult', 'Arcane and Primal', 'Divine and Occult', 'Divine and Primal']} onChange={value => {
           const choice = (['Arcane and Occult', 'Arcane and Primal', 'Divine and Occult', 'Divine and Primal'] as const)
-            .find(value => value === event.target.value)
+            .find(option => option === value)
           save({ superstitionTraditions: choice })
-        }}>
-          <option value="">* Choose traditions</option>
-          {['Arcane and Occult', 'Arcane and Primal', 'Divine and Occult', 'Divine and Primal'].map(value => <option key={value}>{value}</option>)}
-        </select>
-      </label>}
+        }} />}
       {instinct === 'elemental' && <div className="col" aria-label="Elemental Instinct">
-        <label>Element{' '}
-          <select aria-label="Elemental Instinct element" value={c.barbarianElement ?? ''} disabled={!!c.raging} onChange={event => {
-            const choice = (Object.keys(ELEMENTAL_INSTINCTS) as ElementalInstinct[]).find(name => name === event.target.value)
+        <ClassChoiceSlot c={c} entries={entries} label="Elemental Instinct element" value={c.barbarianElement}
+          options={Object.keys(ELEMENTAL_INSTINCTS)} disabled={!!c.raging} onChange={value => {
+            const choice = (Object.keys(ELEMENTAL_INSTINCTS) as ElementalInstinct[]).find(name => name === value)
             save({ barbarianElement: choice, elementalDamage: undefined, elementalUseEvolution: false })
-          }}>
-            <option value="">* Choose element</option>
-            {(Object.keys(ELEMENTAL_INSTINCTS) as ElementalInstinct[]).map(name => <option key={name}>{name}</option>)}
-          </select>
-        </label>
-        {element && <label>Elemental damage{' '}
-          <select aria-label="Elemental Instinct damage" value={c.elementalDamage ?? ''} disabled={!!c.raging} onChange={event => {
-            const damage = element.damage.find(value => value === event.target.value)
+          }} />
+        {element && <ClassChoiceSlot c={c} entries={entries} label="Elemental Instinct damage" value={c.elementalDamage}
+          options={element.damage} disabled={!!c.raging} onChange={value => {
+            const damage = element.damage.find(option => option === value)
             save({ elementalDamage: damage, elementalUseEvolution: false })
-          }}>
-            <option value="">* Choose damage</option>
-            {element.damage.map(damage => <option key={damage} value={damage}>{damage}</option>)}
-          </select>
-        </label>}
+          }} />}
         {element && c.elementalDamage && !!activeFeatsNamed(c, 'Elemental Evolution')[0]?.choice && <label>
           <input type="checkbox" aria-label="Use Elemental Evolution" checked={!!c.elementalUseEvolution} disabled={!!c.raging}
             onChange={event => save({ elementalUseEvolution: event.target.checked })} /> Use Elemental Evolution
@@ -315,10 +297,8 @@ export function ClassFeatures({ c, entries, save }: SectionProps) {
             ? ', and you also have it when you roll initiative' : ''}.</Info>
       </div>}
       {c.systems.includes('pf2e') && c.className === 'Cleric' && fontOptions.includes('heal') && fontOptions.includes('harm')
-        && <label>Divine Font{' '}<select aria-label="Divine Font" value={c.divineFont ?? ''}
-          onChange={event => save({ divineFont: event.target.value === 'Heal' ? 'Heal' : event.target.value === 'Harm' ? 'Harm' : undefined })}>
-          <option value="">* Choose font</option><option>Heal</option><option>Harm</option>
-        </select></label>}
+        && <ClassChoiceSlot c={c} entries={entries} label="Divine Font" value={c.divineFont} options={['Heal', 'Harm']}
+          onChange={value => save({ divineFont: value === 'Heal' ? 'Heal' : value === 'Harm' ? 'Harm' : undefined })} />}
       {c.className === 'Champion' && c.level >= 1 && !championCauseTenets(c.subclass) && <label>
         <input type="checkbox" aria-label="Confirm legacy Tenets of Good" checked={!!c.legacyTenetsOfGood}
           onChange={event => save({ legacyTenetsOfGood: event.target.checked })} /> Confirm legacy Tenets of Good

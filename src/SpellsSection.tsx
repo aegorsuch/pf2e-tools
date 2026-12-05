@@ -1,4 +1,6 @@
 import { EntryDescription } from './EntryDescription'
+import { ClassChoiceSlot } from './ClassChoiceSlot'
+import { ritualChoiceOptions, ritualChoiceSlots } from './ritualChoices'
 import { apparitionLimit, attunedApparitions, primaryApparition, type Apparition } from './apparitions'
 import { confirmRemoval } from './confirmRemoval'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
@@ -931,9 +933,9 @@ export function CompanionSpellOptions({ c, entries, save, name, companionId, tog
 
 export function ProtectCompanionOptions({ c, save, companionId, familiarTarget, disabled, entries, showDetails }: Pick<SectionProps, 'c' | 'save'>
   & { companionId?: string; familiarTarget?: 'primary' | 'wasp'; disabled?: boolean; entries?: ContentEntry[]; showDetails?: boolean }) {
-  const targets = protectCompanionTargets(c)
-  const target = protectCompanionTarget(c)
   const allTargets = getSettings().protectCompanionAll
+  const targets = !allTargets || companionId !== undefined || familiarTarget !== undefined ? protectCompanionTargets(c) : []
+  const target = allTargets ? undefined : protectCompanionTarget(c, targets)
   const active = !!c.activeSpells?.includes('Protect Companion')
   const specificTarget = targets.find(item => companionId !== undefined ? item.companionId === companionId
     : familiarTarget !== undefined && item.familiar === familiarTarget)
@@ -1764,6 +1766,12 @@ export function automatedSpellStatusControls({ c, entries, save }: SectionProps)
 function characterRituals(c: Character, entries: ContentEntry[]) {
   const manualNames = c.rituals ?? []
   const grantedNames = new Set<string>()
+  const ritualSlots = ritualChoiceSlots(c)
+  const ritualOptions = ritualSlots.length ? ritualChoiceOptions(c, entries) : []
+  for (const slot of ritualSlots) {
+    const choice = c.automaticFeatChoices?.[slot.key]
+    if (choice && ritualOptions.some(entry => entry.name === choice)) grantedNames.add(choice.toLowerCase())
+  }
   for (const feat of c.feats.filter(feat => featTakenLevel(feat) <= c.level)) {
     const source = selectedFeatEntry(c, entries, feat.name, feat.sourceId)
     for (const name of source?.ritualGrants ?? []) grantedNames.add(name.toLowerCase())
@@ -1773,17 +1781,24 @@ function characterRituals(c: Character, entries: ContentEntry[]) {
     grantedNames.add('collective memories')
   const ritualNames = [...new Map([...manualNames, ...grantedNames].map(name => [name.toLowerCase(), name])).values()]
     .sort((a, b) => a.localeCompare(b))
-  return { manualNames, grantedNames, ritualNames }
+  return { manualNames, grantedNames, ritualNames, ritualSlots, ritualOptions }
 }
 
 function RitualsContent({ c, entries, save }: SectionProps) {
-  const { manualNames, grantedNames, ritualNames } = characterRituals(c, entries)
+  const { manualNames, grantedNames, ritualNames, ritualSlots, ritualOptions } = characterRituals(c, entries)
   const rituals = entries.filter(entry => entry.kind === 'ritual' && !entry.deleted
     && entry.systems.some(system => c.systems.includes(system))).sort((a, b) => a.name.localeCompare(b.name))
-  if (!ritualNames.length) return null
+  if (!ritualNames.length && !ritualSlots.length) return null
   const saveManualNames = (names: string[]) => save({ rituals: names })
   return <section className="innate-spell-group">
     <h5>Rituals</h5>
+    {ritualSlots.map(slot => <div key={slot.key} className="feat-row">
+      <ClassChoiceSlot c={c} entries={entries} label={slot.label} value={c.automaticFeatChoices?.[slot.key]}
+        options={ritualOptions.filter(entry => entry.name === c.automaticFeatChoices?.[slot.key]
+          || !ritualNames.some(name => name.toLowerCase() === entry.name.toLowerCase())).map(entry => entry.name)}
+        entryFor={name => ritualOptions.find(entry => entry.name === name)}
+        onChange={value => save({ automaticFeatChoices: { ...c.automaticFeatChoices, [slot.key]: value } })} />
+    </div>)}
     <SpellColumns />
     <ul>{ritualNames.map(name => {
       const key = name.toLowerCase()
@@ -1896,7 +1911,7 @@ export function spellCategoryAvailability(c: Character, entries: ContentEntry[],
   return { class: class_ || investigatorClassAvailable, focus: focusAvailable, innate: innateAvailable,
     feat: special.some(grant => grant.source !== "Trickster's Ace" && grant.source !== 'Loaner Spell' && grant.source !== 'True Shapeshifter'),
     items: itemChoices.length > 0 || items.length > 0,
-    rituals: characterRituals(c, entries).ritualNames.length > 0 }
+    rituals: ritualChoiceSlots(c).length > 0 || characterRituals(c, entries).ritualNames.length > 0 }
 }
 
 function ApparitionAttunement({ c, save }: Pick<SectionProps, 'c' | 'save'>) {

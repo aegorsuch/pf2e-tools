@@ -583,6 +583,23 @@ it('toggles Ancestral Embrace Avatar in statuses and reports its active form', (
   expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={save} />)).not.toContain('Avatar')
 })
 
+it.each([false, true])('avoids unused or repeated Protect Companion target derivation (all targets=%s)', allTargets => {
+  const previous = getSettings().protectCompanionAll
+  onTestFinished(() => updateSettings({ protectCompanionAll: previous }))
+  updateSettings({ protectCompanionAll: allTargets })
+  let reads = 0
+  const c: Character = { id: 'protect-target-work', name: 'Test', systems: ['pf2e'], level: 5,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    get companions() { reads++; return [{ id: 'bear', type: 'Bear', name: '' }] } }
+  const tree = ProtectCompanionOptions({ c, save: () => {} })
+  expect(findToggle(tree, 'Protect Companion active')).toBeDefined()
+  expect(reads).toBe(allTargets ? 0 : 1)
+  const specific = ProtectCompanionOptions({ c, save: () => {}, companionId: 'bear' })
+  expect(findToggle(specific, 'Protect Companion on Bear')).toBeDefined()
+  expect(reads).toBe(allTargets ? 1 : 2)
+})
+
 it('synchronizes Protect Companion target and active state', () => {
   const previous = getSettings().protectCompanionAll
   onTestFinished(() => updateSettings({ protectCompanionAll: previous }))

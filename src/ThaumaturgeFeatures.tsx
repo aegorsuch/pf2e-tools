@@ -1,6 +1,7 @@
 import { activeFeatsNamed, byName, classDifficultyClass, equippedHands, ownedShields, ownedWeapons,
   signed, statDefs, totalHandCapacity, weaponHands, type SectionProps } from './builder'
 import { ActionIcon } from './ActionIcon'
+import { ClassChoiceSlot } from './ClassChoiceSlot'
 import { AttackRollButton } from './AttackRollButton'
 import { confirmRemoval } from './confirmRemoval'
 import { EntryDescription } from './EntryDescription'
@@ -47,14 +48,11 @@ export function ThaumaturgeFeatures({ c, entries, save }: SectionProps) {
     <div className="row">
       {Array.from({ length: thaumaturgeImplementSlots(c) }, (_, index) => {
         const name = state.implements?.[index] ?? ''
-        return <label key={index}>{['First', 'Second', 'Third'][index]} Implement{' '}
-          <SearchableSelect aria-label={`${['First', 'Second', 'Third'][index]} Implement`} value={name}
-            renderDetails={value => {
-              const entry = entries.find(entry => entry.kind === 'implement' && entry.name === value && !entry.deleted)
-              return entry && <EntryDescription name={entry.name} entry={entry} deferDetails />
-            }}
-            onChange={event => {
-              const next = event.target.value
+        return <div key={index} className="feat-slot-row"><span>{['First', 'Second', 'Third'][index]} Implement</span>
+          <ClassChoiceSlot c={c} entries={entries} label={`${['First', 'Second', 'Third'][index]} Implement`} value={name}
+            entryFor={value => entries.find(entry => entry.kind === 'implement' && entry.name === value && !entry.deleted)}
+            options={THAUMATURGE_IMPLEMENTS.filter(option => option === name || !state.implements?.includes(option))}
+            onChange={next => {
               if (next && !THAUMATURGE_IMPLEMENTS.some(name => name === next)) return
               const change = () => {
                 const chosen = [...(state.implements ?? [])]
@@ -62,25 +60,23 @@ export function ThaumaturgeFeatures({ c, entries, save }: SectionProps) {
                 update({ implements: chosen, held: state.held?.filter(held => held !== name), intensified: undefined,
                   ...(state.adept === name ? { adept: undefined } : {}), ...(state.paragon === name ? { paragon: undefined } : {}) })
               }
-              if (name && name !== next) confirmRemoval(`${name} implement`, change)
+              if (name && next && name !== next) confirmRemoval(`${name} implement`, change)
               else change()
-            }}>
-            <option value="">Choose implement</option>
-            {THAUMATURGE_IMPLEMENTS.filter(option => option === name || !state.implements?.includes(option))
-              .map(option => <option key={option}>{option}</option>)}
-          </SearchableSelect>
-        </label>
+            }} />
+        </div>
       })}
-      {c.level >= 7 && c.level < 11 && <label>Adept{' '}
-        <select aria-label="Adept implement" value={state.adept ?? ''} onChange={event => update({
-          adept: selectedImplements.find(name => name === event.target.value),
-        })}><option value="">Choose implement</option>{selectedImplements.slice(0, 2).map(name => <option key={name}>{name}</option>)}</select>
-      </label>}
-      {c.level >= 17 && <label>Paragon{' '}
-        <select aria-label="Paragon implement" value={state.paragon ?? ''} onChange={event => update({
-          paragon: selectedImplements.find(name => name === event.target.value && spellResult(name) >= 2),
-        })}><option value="">Choose implement</option>{selectedImplements.filter(name => spellResult(name) >= 2).map(name => <option key={name}>{name}</option>)}</select>
-      </label>}
+      {c.level >= 7 && c.level < 11 && <div className="feat-slot-row"><span>Adept</span>
+        <ClassChoiceSlot c={c} entries={entries} label="Adept implement" value={state.adept}
+          options={selectedImplements.slice(0, 2)}
+          entryFor={name => entries.find(entry => entry.kind === 'implement' && entry.name === name && !entry.deleted)}
+          onChange={value => update({ adept: selectedImplements.find(name => name === value) })} />
+      </div>}
+      {c.level >= 17 && <div className="feat-slot-row"><span>Paragon</span>
+        <ClassChoiceSlot c={c} entries={entries} label="Paragon implement" value={state.paragon}
+          options={selectedImplements.filter(name => spellResult(name) >= 2)}
+          entryFor={name => entries.find(entry => entry.kind === 'implement' && entry.name === name && !entry.deleted)}
+          onChange={value => update({ paragon: selectedImplements.find(name => name === value && spellResult(name) >= 2) })} />
+      </div>}
     </div>
     <div className="row">
       <AttackRollButton label="Esoteric Lore" prefix="Esoteric Lore" bonus={recallBonus} penalties={[0]} />

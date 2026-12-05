@@ -1773,6 +1773,8 @@ export function featSelectionLevel(entry: ContentEntry, c: Character, entries: C
   }
   if (entry.name === 'Ubiquitous Gadgets' && category === 'class' && slot && slot.level >= 14
     && c.feats.filter(feat => feat.name === entry.name && feat.slot !== slot.key && featTakenLevel(feat) <= slot.level).length === 1) return 14
+  if (entry.name === 'Elaborate Talisman Esoterica' && entry.systems.includes('pf2e') && slot
+    && c.feats.some(feat => feat.name === entry.name && feat.slot !== slot.key && featTakenLevel(feat) <= slot.level)) return 14
   if (entry.name === 'Exocortex Experimenter' && entry.systems.includes('sf2e') && category === 'class' && slot
     && c.feats.some(feat => feat.name === entry.name && feat.slot !== slot.key && featTakenLevel(feat) <= slot.level)) return 12
   if (entry.name === 'Plentiful Grenades' && entry.systems.includes('sf2e') && category === 'class' && slot
@@ -2529,6 +2531,11 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
       && (e.name !== 'Ubiquitous Gadgets' || c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key).length < 2
         && c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key)
           .every(feat => featTakenLevel(feat) <= slot.level ? slot.level >= 14 : featTakenLevel(feat) >= 14))
+      && (e.name !== 'Talisman Esoterica' || !taken.has(e.name))
+      && (e.name !== 'Elaborate Talisman Esoterica'
+        || c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key).length < 2
+          && [...c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key).map(featTakenLevel), slot.level]
+            .sort((a, b) => a - b).every((level, index) => level >= (index ? 14 : 8)))
       && (!['Commercial Customization', 'Tactical Customization', 'Advanced Customization', 'Superior Customization', 'Superior Drone'].includes(e.name)
         || c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key).length < 3)
       && (e.name !== 'Plentiful Grenades' || !taken.has(e.name) || slot.level >= 14
@@ -2569,6 +2576,7 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
         || !CYBORG_HEART_FEATS.some(name => name !== e.name && taken.has(name)))
       && (!/^Mortification \(/.test(e.name) || ![...taken].some(name => /^Mortification \(/.test(name)))
       && (!taken.has(e.name) || e.name === 'Major Lesson' && e.systems.includes('pf2e')
+        || e.name === 'Elaborate Talisman Esoterica'
         || e.name === 'Ubiquitous Gadgets' && slot.level >= 14
         && c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key && featTakenLevel(feat) <= slot.level).length === 1
         || e.name === 'Rupture Stomp' && slot.level >= 16
@@ -9028,6 +9036,13 @@ export function tattooInvestmentDetails(c: Character, entries: ContentEntry[]) {
   return { capacity, used, free, grantedSkin, grantedEye, grantedEmblem }
 }
 
+export function investedItemLimit(c: Character) {
+  if (!c.systems.includes('pf2e')) return 0
+  if (activeFeatsNamed(c, "Thaumaturge's Investiture").length)
+    return Math.min(20, 12 + 2 * Math.max(0, abilityMod(c.abilities.cha) - 3))
+  return activeFeatsNamed(c, 'Incredible Investiture').length ? 12 : 10
+}
+
 export function investedItemCount(c: Character, entries: ContentEntry[]) {
   if (!c.systems.includes('pf2e')) return 0
   const equipment = c.equipment.reduce((count, item) => count + investedEquipmentQuantity(c, item, byName(entries, 'item', item.name)), 0)
@@ -9920,8 +9935,7 @@ export function protectCompanionTargets(c: Character) {
   ]
 }
 
-export function protectCompanionTarget(c: Character) {
-  const targets = protectCompanionTargets(c)
+export function protectCompanionTarget(c: Character, targets = protectCompanionTargets(c)) {
   const savedFamiliar = combineWaspAndAquaticFamiliar(c) && c.protectCompanionFamiliar === 'wasp'
     ? 'aquatic' : combineFamiliarAndPet(c) && c.protectCompanionFamiliar === 'aquatic'
       ? 'primary' : c.protectCompanionFamiliar

@@ -1,4 +1,4 @@
-import { abilityMod, activeFeatsNamed, classSpellcasting, ranksAt } from './builder'
+import { abilityMod, activeFeatsNamed, classSpellcasting, featTakenLevel, ranksAt } from './builder'
 import { contentAccessGranted, featRarity, spellAccessGranted } from './featAccess'
 import { activeFamiliarAbilities } from './familiarAbilities'
 import { formulaKey, gadgetBaseName, isAlchemicalFormula, knownFormulas, preparationFormulas } from './formulas'
@@ -66,7 +66,9 @@ export function dailyCraftingSources(c: Character, entries: ContentEntry[]) {
         2 + 2 * Math.min(2, featCount(c, 'Deeper Dabbler')), Math.floor(c.level / 2))
     if (featCount(c, 'Talisman Esoterica'))
       add('talisman-esoterica', 'Talisman Esoterica', 'talisman',
-        2 + 2 * Math.min(2, featCount(c, 'Elaborate Talisman Esoterica')), Math.floor(c.level / 2))
+        2 + 2 * Math.min(2, activeFeatsNamed(c, 'Elaborate Talisman Esoterica').map(featTakenLevel)
+          .filter(level => level >= 8).sort((a, b) => a - b).filter((level, index) => !index || level >= 14).length),
+        Math.floor(c.level / 2))
     if (featCount(c, 'Practical Magic')) add('practical-magic', 'Practical Magic', 'catalyst', 2, Math.floor(c.level / 2))
     if (featCount(c, 'Herbal Forager')) add('herbal-forager', 'Herbal Forager', 'healing', 1)
     const alchemy = archetypeAlchemyLimit(c, entries)

@@ -1,4 +1,4 @@
-import { SearchableSelect } from './SearchableSelect'
+import { ClassChoiceSlot } from './ClassChoiceSlot'
 import { confirmRemoval } from './confirmRemoval'
 import { RUNESMITH_RUNES, maxEtchedRunes, runicRepertoireSize } from './runesmithRunes'
 import { ranksAt, type SectionProps } from './builder'
@@ -42,11 +42,14 @@ export function RunesmithFeatures({ c, entries, save }: SectionProps) {
         onClick={() => confirmRemoval(`${name} from your repertoire`, () => save({
           runicRepertoire: known.filter(rune => rune !== name), etchedRunes: etched.filter(rune => rune !== name) }))}>×</button>
     </div>)}
-    {known.length < capacity && <SearchableSelect aria-label="Add rune to repertoire" value=""
-      onChange={event => { if (event.target.value) save({ runicRepertoire: [...known, event.target.value] }) }}>
-      <option value="">Add rune</option>
-      {available.map(rune => <option key={rune.name} value={rune.name}>{rune.name} ({rune.level})</option>)}
-    </SearchableSelect>}
+    {known.length < capacity && <ClassChoiceSlot c={c} entries={entries} label="Add rune to repertoire"
+      options={available.map(rune => rune.name)}
+      entryFor={name => {
+        const rune = available.find(option => option.name === name)
+        return rune ? { id: `rune:${name}`, name, kind: 'classFeature', source: 'official', systems: ['pf2e'],
+          level: rune.level, traits: rune.traits, description: rune.description, data: {}, effects: [], updatedAt: 0 } : undefined
+      }}
+      onChange={value => { if (value) save({ runicRepertoire: [...known, value] }) }} />}
     <h4>Etched Runes ({etched.length}/{maxEtched})</h4>
     {etched.map(name => <div key={name} className="gear-traits">
       <RuneDetails name={name} tradition={c.runeTraditions?.[name]} />

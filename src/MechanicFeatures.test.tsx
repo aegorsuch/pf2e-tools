@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { isValidElement, type ReactNode } from 'react'
+import { Children, isValidElement, type ReactNode } from 'react'
+import { ClassChoiceSlot } from './ClassChoiceSlot'
 import { expect, it } from 'vitest'
 import { MechanicFeatures, TurretFeatures, mechanicMineDamage, mechanicMineState } from './MechanicFeatures'
 import { DroneFeatures } from './DroneFeatures'
@@ -545,6 +546,13 @@ it('scales Boom Ripple on turrets without exceeding four total upgrade slots', (
   } finally { updateSettings({ automaticSfWeaponUpgrades: previous }) }
 })
 
+function classChoices(node: ReactNode): Parameters<typeof ClassChoiceSlot>[0][] {
+  return Children.toArray(node).flatMap(child => {
+    if (!isValidElement<Parameters<typeof ClassChoiceSlot>[0] & { children?: ReactNode }>(child)) return []
+    return child.type === ClassChoiceSlot ? [child.props] : classChoices(child.props.children)
+  })
+}
+
 it('offers only active Expansive Arrays and preserves saved choices across level changes', () => {
   const c: Character = { ...mechanic, level: 14, subclass: 'Mine', mechanicTurretArray: 'Void Array',
     mechanicTurretExtraArrays: ['Mental Array', 'Poison Array', 'Vitality Array', 'Void Array'],
@@ -558,7 +566,7 @@ it('offers only active Expansive Arrays and preserves saved choices across level
   expect(renderToStaticMarkup(<FeatChoice c={c} entries={mechanicFeatCatalog} save={() => {}} index={1} />)).toBe('')
   const html = renderToStaticMarkup(<MinionsSection c={c} entries={[]} save={() => {}} />)
   expect(html).toContain('data-minion-name="Void Array Turret"')
-  expect(html).toContain('aria-label="Expansive Array 4"')
+  expect(html).toContain('aria-label="Clear Expansive Array 4"')
   expect(renderToStaticMarkup(<MinionsSummary c={c} entries={[]} />)).toContain('Turret')
   expect(turretArrays({ ...c, level: 10 }).slice(-2)).toEqual(['Mental Array', 'Poison Array'])
   expect(turretWeapon({ ...c, level: 10 }, [])).toBeUndefined()
@@ -805,10 +813,8 @@ it('grants customization slots once per drone grade plus repeatable customizatio
   const markup = renderToStaticMarkup(<DroneFeatures c={c} entries={[]} save={() => {}} />)
   expect(markup).toContain('Commercial customizations (4)')
   expect(markup).toContain('Superior customizations (3)')
-  expect(markup).toContain('Integrated Weapon Mount')
-  expect(markup).toContain('Hardened Chassis')
-  expect(markup).toContain('Resistant Panels')
-  expect(markup).toContain('Speedster')
+  const options = classChoices(DroneFeatures({ c, entries: [], save: () => {} })).flatMap(slot => slot.options)
+  expect(options).toEqual(expect.arrayContaining(['Integrated Weapon Mount', 'Hardened Chassis', 'Resistant Panels', 'Speedster']))
   expect(renderToStaticMarkup(<MinionsSection c={c} entries={[]} save={() => {}} />)).toContain('Drone exocortex')
 })
 
@@ -835,11 +841,12 @@ it('restricts drone customization choices to valid distinct skills, maneuvers an
       Tactical: [{ name: 'Assistant' }, { name: 'High Speed' }],
       Advanced: [{ name: 'Maneuver Module', choice: 'Trip', choice2: 'Shove' }, { name: 'Maneuver Module' }],
     } }
-  const html = renderToStaticMarkup(<DroneFeatures c={c} entries={[]} save={() => {}} />)
-  expect(html).toContain('<option disabled="">Computers</option>')
-  expect(html).toContain('<option disabled="">Fly</option>')
-  expect(html).toContain('<option disabled="">Trip</option>')
-  expect(html).toContain('<option value="Linguistic Upload" disabled="">Linguistic Upload</option>')
+  const choices = classChoices(DroneFeatures({ c, entries: [], save: () => {} }))
+  const options = (label: string) => choices.find(choice => choice.label === label)!.options
+  expect(options('Commercial customization 2 choice')).not.toContain('Computers')
+  expect(options('Tactical customization 2 choice')).not.toContain('Fly')
+  expect(options('Advanced customization 2 choice')).not.toContain('Trip')
+  expect(options('Commercial drone customization 2')).not.toContain('Linguistic Upload')
 })
 
 it('calculates drone advancement and selected customization effects', () => {

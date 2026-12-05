@@ -22,6 +22,45 @@ const character: Character = {
   lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
 
+it('prepares Scroll Esoterica without formulas and casts the resulting temporary scroll', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const spell: ContentEntry = { ...potion, id: 'fear', name: 'Fear', kind: 'spell', traits: [], data: { tradition: 'Occult' } }
+  let latest: Character = { ...character, className: 'Thaumaturge', level: 6, formulas: [],
+    feats: [{ name: 'Scroll Esoterica', type: 'Class Feat', level: 6 },
+      { name: 'Scroll Thaumaturgy', type: 'Class Feat', level: 1 }], equipment: [] }
+  function Sheet() {
+    const [c, setCharacter] = useState(latest)
+    latest = c
+    const save = (patch: Partial<Character>) => setCharacter(previous => ({ ...previous, ...patch }))
+    return <><DailyCraftingPreparations c={c} entries={[spell]} save={save} />
+      <DailyCraftedInventory c={c} entries={[spell]} save={save} scrolls /></>
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const click = async (label: string) => {
+    const button = document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
+    expect(button).not.toBeNull()
+    await act(async () => button!.click())
+  }
+  try {
+    await act(async () => root.render(<Sheet />))
+    await click('Scroll Esoterica rank 1 scroll')
+    await click('Scroll Esoterica rank 1 scroll: Fear')
+    expect(latest.dailyItemPreparations?.['scroll-esoterica']?.[0]).toMatchObject({ entryId: spell.id, rank: 1, remaining: 1 })
+    await click('Cast crafted Fear (rank 1)')
+    expect(latest.dailyItemPreparations?.['scroll-esoterica']?.[0]?.remaining).toBe(0)
+    expect(latest.formulas).toEqual([])
+    expect(latest.equipment).toEqual([])
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    confirm.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})
+
 it('prepares max-level plating with inspectable rules and applies 40 HP to self or shield', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true,

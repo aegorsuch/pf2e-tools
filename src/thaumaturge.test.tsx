@@ -9,6 +9,7 @@ import { familiarSelection } from './familiarAbilities'
 import { SkillsSection } from './SkillsSection'
 import { OwnedScrollSpell } from './ScrollsSection'
 import { ThaumaturgeFeatures } from './ThaumaturgeFeatures'
+import { ClassChoiceSlot } from './ClassChoiceSlot'
 import { esotericLoreBaseBonus, exploitVulnerabilityDC, exploitVulnerabilityResult, heldThaumaturgeImplements,
   personalAntithesisWeakness, regaliaDamageBonus, regaliaSkillBonus, thaumaturgeChalice, thaumaturgeImplementRank,
   thaumaturgeImplements, thaumaturgeSkillSlots, thaumaturgeTomeTrainings, thaumaturgeWand } from './thaumaturge'
@@ -173,8 +174,16 @@ function control(node: ReactNode, label: string): Control | undefined {
 it('persists implement choices and renders class controls with official rule descriptions', () => {
   let c: Character = { ...base, level: 15 }
   const tree = () => ThaumaturgeFeatures({ c, entries, save: patch => { c = { ...c, ...patch } } })
-  control(tree(), 'First Implement')?.onChange?.({ target: { value: 'Tome' } })
-  control(tree(), 'Second Implement')?.onChange?.({ target: { value: 'Wand' } })
+  const choose = (label: string, value: string) => {
+    const find = (node: ReactNode): boolean => Children.toArray(node).some(child => {
+      if (!isValidElement<Parameters<typeof ClassChoiceSlot>[0] & { children?: ReactNode }>(child)) return false
+      if (child.type === ClassChoiceSlot && child.props.label === label) { child.props.onChange(value); return true }
+      return find(child.props.children)
+    })
+    expect(find(tree())).toBe(true)
+  }
+  choose('First Implement', 'Tome')
+  choose('Second Implement', 'Wand')
   expect(c.thaumaturge?.implements).toEqual(['Tome', 'Wand'])
   const html = renderToStaticMarkup(tree())
   expect(html).toContain('Third Implement')

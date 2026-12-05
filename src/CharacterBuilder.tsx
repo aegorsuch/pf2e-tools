@@ -45,6 +45,8 @@ import { carriedBulk } from './carriedBulk'
 import { withSpellVariants } from './spellVariants'
 
 import { SubclassSlot } from './SubclassSlot'
+import { ClassChoiceSlot } from './ClassChoiceSlot'
+import { investedItemLimit } from './builder'
 import { MYSTIC_CONNECTIONS } from './mystic'
 import { OPERATIVE_EXPLOITS } from './starfinderSubclasses'
 import type { Character, ContentEntry, EntryKind, TechnomancerProgrammingLanguage } from './types'
@@ -1007,7 +1009,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
           <div className="row">
             <ClassPick c={c} entries={entries} save={save} options={of('class')} />
           </div>
-          <WitchwarperAnchor c={c} save={save} />
+          <WitchwarperAnchor c={c} entries={entries} save={save} />
           <TechnomancerFeatures {...section} />
           {characterClassSkills(c, entries).choices.length > 0 && (
               <SearchableSelect label="Class skill" aria-label="Class skill" value={c.classSkill ?? ''} onChange={(e) => save({ classSkill: e.target.value || undefined })}>
@@ -1113,9 +1115,11 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
               ...((c.className === 'Druid' || c.className === 'Investigator' && (subclasses.length > 0 || !!subclassName) || c.className === 'Necromancer')
               ? [{ key: 'class-choice', level: 1, control: <>
           {c.className === 'Investigator' && (subclasses.length > 0 || !!subclassName) && <>
-            {c.className === 'Investigator' ? <SearchableSelect label="Methodology" aria-label="Methodology"
-              value={methodPickerValue} disabled={!!selectedClassArchetype(c, entries)} onChange={event => {
-                const value = event.target.value
+            {c.className === 'Investigator' ? <ClassChoiceSlot c={c} entries={entries} label="Methodology"
+              value={methodPickerValue} options={investigatorMethodVariants.map(option => option.value)}
+              displayName={value => investigatorMethodVariants.find(option => option.value === value)?.label ?? value}
+              entryFor={value => subclasses.find(entry => entry.name === value.split('|')[0])}
+              disabled={!!selectedClassArchetype(c, entries)} onChange={value => {
                 const separator = value.indexOf('|')
                 const method = separator < 0 ? value : value.slice(0, separator)
                 const skill = separator < 0 ? undefined : value.slice(separator + 1)
@@ -1125,22 +1129,21 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
                 save({ subclass: method, ...(choice ? {
                   subclassSkillChoices: { ...c.subclassSkillChoices, [choice.key]: skill ?? '' },
                 } : {}) })
-              }}>
-              <option value="">No methodology</option>
-              {methodPickerValue && !investigatorMethodVariants.some(option => option.value === methodPickerValue)
-                && <option value={methodPickerValue} disabled>{subclassName}{subclassChoice?.options.length ? ' (choose skill)' : ''}</option>}
-              {investigatorMethodVariants.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </SearchableSelect> : null}
+              }} /> : null}
           </>}
           {c.className === 'Necromancer' && <>
-            <Pick label="Fatal Method" kind="fatal method" value={fatalMethod} options={fatalMethods}
-              onChange={value => save({ fatalMethod: value as FatalMethod | undefined })} />
+            <ClassChoiceSlot c={c} entries={entries} label="Fatal Method" value={fatalMethod}
+              options={fatalMethods.map(entry => entry.name)} entryFor={name => fatalMethods.find(entry => entry.name === name)}
+              onChange={value => save({ fatalMethod: value ? value as FatalMethod : undefined })} />
           </>}
           {c.className === 'Druid' && (
-              <SearchableSelect label="Druidic Order" aria-label="Druidic Order" value={subclassName ?? ''} onChange={(e) => save({ order: e.target.value })}>
-                <option value="">No order</option>
-                {Object.keys(DRUID_ORDERS).filter((o) => o === subclassName || !c.feats.some((f) => f.name === 'Order Explorer' && (f.choice === o || o === 'Wild' && f.choice === 'Untamed'))).sort((a, b) => (a === 'Wild' ? 'Untamed' : a).localeCompare(b === 'Wild' ? 'Untamed' : b)).map((o) => <option key={o} value={o}>{o === 'Wild' ? 'Untamed' : o}</option>)}
-              </SearchableSelect>
+              <ClassChoiceSlot c={c} entries={entries} label="Druidic Order" value={subclassName}
+                options={Object.keys(DRUID_ORDERS).filter(o => o === subclassName || !c.feats.some(f => f.name === 'Order Explorer'
+                  && (f.choice === o || o === 'Wild' && f.choice === 'Untamed')))
+                  .sort((a, b) => (a === 'Wild' ? 'Untamed' : a).localeCompare(b === 'Wild' ? 'Untamed' : b))}
+                displayName={name => name === 'Wild' ? 'Untamed' : name}
+                entryFor={name => subclasses.find(entry => entry.name === name || name === 'Wild' && entry.name === 'Untamed')}
+                onChange={value => save({ order: value })} />
           )}
             </> }] : []),
             ]}
@@ -1259,7 +1262,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       <DeferredDetails>
         <summary className="character-section-summary">
           <strong>Equipment</strong>
-          <span>{itemCountLabel(equipmentCount)}, {bulk.bulk === undefined ? '?' : String(bulk.bulk).padStart(2, '0')}/{bulk.maximum} Bulk, {handsUsed}/{handLimit} Hands{c.systems.includes('pf2e') && `, ${investedItemCount(c, entries)}/10 Invested`}</span>
+          <span>{itemCountLabel(equipmentCount)}, {bulk.bulk === undefined ? '?' : String(bulk.bulk).padStart(2, '0')}/{bulk.maximum} Bulk, {handsUsed}/{handLimit} Hands{c.systems.includes('pf2e') && `, ${investedItemCount(c, entries)}/${investedItemLimit(c)} Invested`}</span>
         </summary>
         <DeferredContent>{() => <div className="character-section-content">
           <BulkLimits {...section} />

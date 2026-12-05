@@ -20,11 +20,16 @@ it('selects unique extra arrays and rolls both Self-destruct damage types', asyn
   const render = () => root.render(<TurretFeatures c={c} entries={[]} save={patch => { c = { ...c, ...patch } }} />)
   try {
     await act(async () => render())
-    const select = container.querySelector<HTMLSelectElement>('[aria-label="Expansive Array 1"]')!
-    await act(async () => { select.value = 'Mental Array'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Expansive Array 1 feat"]')!.click())
+    const picker = document.querySelector('[aria-label="Expansive Array 1 feat picker"]')!
+    await act(async () => [...picker.querySelectorAll<HTMLButtonElement>('.feat-modal-list button')]
+      .find(button => button.textContent === 'Mental Array')!.click())
     expect(c.mechanicTurretExtraArrays).toEqual(['Mental Array'])
     await act(async () => render())
-    expect(container.querySelector<HTMLOptionElement>('[aria-label="Expansive Array 2"] option[value="Mental Array"]')?.disabled).toBe(true)
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Expansive Array 2 feat"]')!.click())
+    const secondPicker = document.querySelector('[aria-label="Expansive Array 2 feat picker"]')!
+    expect([...secondPicker.querySelectorAll('.feat-modal-list button')].some(button => button.textContent === 'Mental Array')).toBe(false)
+    await act(async () => secondPicker.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
     const array = container.querySelector<HTMLSelectElement>('[aria-label="Turret array"]')!
     await act(async () => { array.value = 'Mental Array'; array.dispatchEvent(new Event('change', { bubbles: true })) })
     expect(turretWeapon(c, [])?.entry.data.damage).toBe('2d8 mental')

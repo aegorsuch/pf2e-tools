@@ -11,6 +11,7 @@ import type { Character, MechanicMine } from './types'
 import { boostingTheBasics } from './mechanicMods'
 import { TurretWeapon } from './GearSection'
 import { DamageRoll } from './SpellDamage'
+import { ClassChoiceSlot } from './ClassChoiceSlot'
 
 const MEDIC_MINE_MODS = ['Numbing Analgesic', 'Powerful Stimulant', 'Protective Excretions', 'Restorative Boost'] as const
 
@@ -49,19 +50,15 @@ export function TurretFeatures({ c, entries, save }: SectionProps) {
   const dice = 2 + Math.floor(Math.max(0, c.level - 4) / 4)
   return <div className="col">
     {expansive.flatMap((feat, featIndex) => activeExpansive.has(feat) && !feat.choice
-      ? [featIndex * 2, featIndex * 2 + 1] : []).map(index => <label key={index}>Expansive Array {index + 1}{' '}
-      <select aria-label={`Expansive Array ${index + 1}`} value={choices[index] ?? ''} onChange={event => {
-        const selected = EXTRA_TURRET_NAMES.find(name => name === event.target.value)
-        if (event.target.value && (!selected || turretArrays(c).some(name => name === selected && choices[index] !== selected))) return
+      ? [featIndex * 2, featIndex * 2 + 1] : []).map(index => <ClassChoiceSlot key={index} c={c} entries={entries}
+      label={`Expansive Array ${index + 1}`} value={choices[index] ?? ''}
+      options={EXTRA_TURRET_NAMES.filter(name => choices[index] === name || !turretArrays(c).includes(name))} onChange={value => {
+        const selected = EXTRA_TURRET_NAMES.find(name => name === value)
+        if (value && (!selected || turretArrays(c).some(name => name === selected && choices[index] !== selected))) return
         const next = [...choices]
         next[index] = selected ?? null
         save({ mechanicTurretExtraArrays: next })
-      }}>
-        <option value="">* Choose array</option>
-        {EXTRA_TURRET_NAMES.map(name => <option key={name} value={name}
-          disabled={turretArrays(c).includes(name) && choices[index] !== name}>{name}</option>)}
-      </select>
-    </label>)}
+      }} />)}
     <label>Turret array{' '}
       <select aria-label="Turret array" value={c.mechanicTurretArray ?? ''} onChange={event => {
         const selected = turretArrays(c).find(name => name === event.target.value)

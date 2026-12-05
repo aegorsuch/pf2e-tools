@@ -11,6 +11,7 @@ import { setEnduringMod } from './mechanicEnduring'
 import { ItemTroubleshoot } from './ItemTroubleshoot'
 import type { DroneCustomization, DroneCustomizationGrade } from './types'
 import { Info, SourceNote } from './Info'
+import { ClassChoiceSlot } from './ClassChoiceSlot'
 
 const GRADES: DroneCustomizationGrade[] = ['Commercial', 'Tactical', 'Advanced', 'Superior']
 
@@ -38,16 +39,14 @@ export function DroneFeatures({ c, entries, save }: SectionProps) {
   const droneSize = c.mechanicDroneSize && sizes.includes(c.mechanicDroneSize) ? c.mechanicDroneSize : undefined
   return <div className="col">
     <strong>Drone exocortex</strong>
-    <label>{configured ? 'Base chassis' : 'Chassis'}{' '}<select aria-label="Drone chassis" value={base ?? ''} onChange={event => {
-      const chassis = DRONE_CHASSIS.find(option => option === event.target.value && !alternates.includes(option))
+    <ClassChoiceSlot c={c} entries={entries} label="Drone chassis" value={base}
+      options={DRONE_CHASSIS.filter(chassis => !alternates.includes(chassis))} onChange={value => {
+      const chassis = DRONE_CHASSIS.find(option => option === value && !alternates.includes(option))
       if (chassis) {
         if (configured && c.mechanicDroneChassis) save({ ...switchDroneChassis(c, chassis), mechanicDroneBaseChassis: chassis })
         else save({ mechanicDroneChassis: chassis, ...(configured ? { mechanicDroneBaseChassis: chassis } : {}) })
-      } else if (!event.target.value && !configured) save({ mechanicDroneChassis: undefined })
-    }}>
-      <option value="">* Choose chassis</option>
-      {DRONE_CHASSIS.map(name => <option key={name} disabled={alternates.includes(name)}>{name}</option>)}
-    </select></label>
+      } else if (!value) save({ mechanicDroneChassis: undefined, mechanicDroneBaseChassis: undefined })
+    }} />
     {configured && base && <label>Active chassis{' '}
       <select aria-label="Active drone chassis" value={c.mechanicDroneChassis ?? base} onChange={event => {
         const chassis = [base, ...alternates].find(option => option === event.target.value)
@@ -60,16 +59,11 @@ export function DroneFeatures({ c, entries, save }: SectionProps) {
     </label>}
     {alternates.length > 0 && <small>Mobile Reconfiguration: your drone spends two actions to switch chassis.</small>}
     {configured && base && !stats && <small role="status">Select an available chassis to restore drone statistics.</small>}
-    {stats && <label>Drone size{' '}
-      <select aria-label="Drone size" value={droneSize ?? ''} onChange={event => {
+    {stats && <ClassChoiceSlot c={c} entries={entries} label="Drone size" value={droneSize} options={sizes} onChange={value => {
         const choice = ['Tiny', 'Small', 'Medium', 'Large', 'Huge', 'Gargantuan'] as const
-        const size = choice.find(option => option === event.target.value && sizes.includes(option))
-        if (!event.target.value || size) save({ mechanicDroneSize: size })
-      }}>
-        <option value="">* Choose size</option>
-        {sizes.map(size => <option key={size}>{size}</option>)}
-      </select>
-    </label>}
+        const size = choice.find(option => option === value && sizes.includes(option))
+        if (!value || size) save({ mechanicDroneSize: size })
+      }} />}
     {c.mechanicDroneChassis === 'Imitator' && <div className="col">
       {(['species', 'attack', 'damageType'] as const).map(field => <label key={field}>
         {field === 'species' ? 'Imitated species' : field === 'attack' ? 'Imitated attack' : 'Attack damage type'}{' '}
@@ -131,16 +125,12 @@ export function DroneFeatures({ c, entries, save }: SectionProps) {
         Spin to Win (two actions): melee Strike each enemy within a 15-foot emanation.
         Each attack counts toward multiple attack penalty, which increases after all attacks.
       </small>}
-      {stats.specs.includes('Racer') && <label>Racer speed{' '}
-        <select aria-label="Drone Racer speed" value={c.mechanicDroneRacerSpeed ?? ''} onChange={event => {
-          const value = ['Land', 'Swim', 'Fly'] as const
-          const choice = value.find(option => option === event.target.value && stats.speed[option] > 0)
-          if (!event.target.value || choice) save({ mechanicDroneRacerSpeed: choice })
-        }}>
-          <option value="">* Choose speed</option>
-          {(['Land', 'Swim', 'Fly'] as const).filter(name => stats.speed[name] > 0).map(name => <option key={name}>{name}</option>)}
-        </select>
-      </label>}
+      {stats.specs.includes('Racer') && <ClassChoiceSlot c={c} entries={entries} label="Drone Racer speed"
+        value={c.mechanicDroneRacerSpeed} options={['Land', 'Swim', 'Fly'].filter(name => stats.speed[name] > 0)} onChange={value => {
+          const choices = ['Land', 'Swim', 'Fly'] as const
+          const choice = choices.find(option => option === value && stats.speed[option] > 0)
+          if (!value || choice) save({ mechanicDroneRacerSpeed: choice })
+        }} />}
     </>}
     {stats && <DroneHealth c={c} entries={entries} save={save} />}
     {active.some(item => item.name === 'Assistant' && item.choice) && <label>
@@ -227,55 +217,40 @@ export function DroneFeatures({ c, entries, save }: SectionProps) {
           return true
         }
         return <div className="col" key={index}>
-          {feat?.choice ? <strong>{grade} customization {index + 1}: {selected?.name}</strong> : <label>{grade} customization {index + 1}{' '}
-            <select aria-label={`${grade} drone customization ${index + 1}`} value={selected?.name ?? ''} onChange={event => {
-              const name = event.target.value
+          {feat?.choice ? <strong>{grade} customization {index + 1}: {selected?.name}</strong> : <ClassChoiceSlot c={c} entries={entries}
+            label={`${grade} drone customization ${index + 1}`} value={selected?.name}
+            options={options.filter(option => option.name === selected?.name || (
+              (option.repeatable || !active.some(item => item.name === option.name))
+              && (!['Linguistic Upload', 'Glow Up'].includes(option.name)
+                || other.some(item => item.name === 'Artificial Personality' || item.name === 'Sapient')))).map(option => option.name)}
+            entryFor={name => ({ description: options.find(option => option.name === name)?.description ?? '' })}
+            onChange={name => {
               const option = options.find(item => item.name === name)
               if (!name || option && (option.repeatable || !active.some(item => item.name === name))) {
                 const apply = () => update(grade, storageIndex, { name })
-                if (selected?.name && name !== selected.name) confirmRemoval(`drone customization "${selected.name}"`, apply)
+                if (name && selected?.name && name !== selected.name) confirmRemoval(`drone customization "${selected.name}"`, apply)
                 else apply()
               }
-            }}>
-              <option value="">* Choose customization</option>
-              {selected?.name && !customization && <option value={selected.name} disabled>{selected.name} (unavailable)</option>}
-              {options.map(option => <option key={option.name} value={option.name}
-                disabled={option.name !== selected?.name && (
-                  !option.repeatable && active.some(item => item.name === option.name)
-                  || (option.name === 'Linguistic Upload' || option.name === 'Glow Up')
-                    && !other.some(item => item.name === 'Artificial Personality' || item.name === 'Sapient'))}>
-                {option.name}
-              </option>)}
-            </select>
-          </label>}
+            }} />}
           {customization && <>
             <Info label="Customization details">{customization.description}</Info>
             {!valid && <small role="status">This customization cannot be selected more than once.</small>}
             {needsPersonality && !hasPersonality && <small role="status">Requires Artificial Personality or Sapient.</small>}
-            {customization.choices && <label>Choice{' '}
-              <select aria-label={`${grade} customization ${index + 1} choice`} value={selected?.choice ?? ''}
-                onChange={event => {
-                  const choice = event.target.value
+            {customization.choices && <ClassChoiceSlot c={c} entries={entries} label={`${grade} customization ${index + 1} choice`}
+              value={selected?.choice} options={customization.choices.filter(choiceAllowed)}
+                onChange={choice => {
                   if (!choice || choiceAllowed(choice)) update(grade, storageIndex, { ...selected!, choice: choice || undefined,
                     ...(selected?.name === 'Maneuver Module' && selected.choice2 === choice ? { choice2: undefined } : {}) })
-                }}>
-                <option value="">Choose</option>
-                {customization.choices.map(choice => <option key={choice} disabled={!choiceAllowed(choice)}>{choice}</option>)}
-              </select>
-            </label>}
+                }} />}
             {customization.choices && selected?.choice && !choiceAllowed(selected.choice)
               && <small role="status">Saved choice does not currently meet this customization's requirements.</small>}
-            {selected?.name === 'Maneuver Module' && <label>Second maneuver{' '}
-              <select aria-label={`${grade} customization ${index + 1} second choice`} value={selected.choice2 ?? ''}
-                onChange={event => {
-                  const choice = event.target.value
+            {selected?.name === 'Maneuver Module' && <ClassChoiceSlot c={c} entries={entries}
+              label={`${grade} customization ${index + 1} second choice`} value={selected.choice2}
+              options={(customization.choices ?? []).filter(choice => choice !== selected.choice && choiceAllowed(choice))}
+                onChange={choice => {
                   if (!choice || choice !== selected.choice && choiceAllowed(choice))
                     update(grade, storageIndex, { ...selected, choice2: choice || undefined })
-                }}>
-                <option value="">Choose</option>
-                {customization.choices?.map(choice => <option key={choice} disabled={choice === selected.choice || !choiceAllowed(choice)}>{choice}</option>)}
-              </select>
-            </label>}
+                }} />}
             {selected?.name === 'Linguistic Upload' && <>
               {(['choice', 'choice2'] as const).map((field, languageIndex) => <label key={field}>Language {languageIndex + 1}{' '}
                 <input aria-label={`Drone language ${languageIndex + 1}`} value={selected[field] ?? ''}

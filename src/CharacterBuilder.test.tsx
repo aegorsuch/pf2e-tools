@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { CharacterBuilder as Builder, ClassPick, EquipmentSearch } from './CharacterBuilder'
-import { Children, isValidElement, type ChangeEvent, type ReactNode } from 'react'
+import { Children, isValidElement, type ReactNode } from 'react'
 import { mapAonHit } from './aon'
 import { fetchAonHits } from './aonQuery'
 import { getSettings, updateSettings } from './settings'
@@ -11,7 +11,7 @@ import * as equipmentGroups from './equipmentGroups'
 import { classArchetypeSlotViews, FeatSlots } from './FeatSlots'
 import { FeatChoice } from './FeatChoice'
 import { GREATER_CROSS_PLATFORM_APPLICATION_FEAT, VERSATILE_FIRMWARE_FEAT } from './technomancer'
-import { SearchableSelect } from './SearchableSelect'
+import { ClassChoiceSlot } from './ClassChoiceSlot'
 import { WitchwarperAnchor } from './WitchwarperFeatures'
 import { antigravHarnessBonus, armbandsOfAthleticismBonus, armorClass, automaticBackpack, automaticSkillItems, classDifficultyClass, classLabel, daredevilBootsBonus, ephemeralExoskeletonBonus, humbugPocketBonus, investedItemCount, isSpellActive, killerBeltBonus, maniacalDevicesBonus, marvelousMedicinesBonus, messengersRingBonus, orphanedArchetypeFeats, plannedSlots, ringCount, spellActiveChange, subclassOptions, syncClassArchetypeDedication, tradecraftTattooBonus, warriorLegendWeakness, wildwoodInkBonus } from './builder'
 import snapshot from '../public/data/aon-pf2e.json?raw'
@@ -852,22 +852,19 @@ it('shows Witchwarper anchor selection alongside class choices even without a pa
     feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
   const markup = render(c)
-  expect(markup).toContain('aria-label="Anchor"')
-  expect(markup).toContain('>Core Memories</option>')
-  expect(markup).toContain('>Focal Point</option>')
-  expect(markup).toContain('>Tangible Object</option>')
-  expect(markup.indexOf('aria-label="Anchor"')).toBeLessThan(markup.indexOf('aria-label="L01 Class feat"'))
+  expect(markup).toContain('aria-label="Anchor feat"')
+  expect(markup.indexOf('aria-label="Anchor feat"')).toBeLessThan(markup.indexOf('aria-label="L01 Class feat"'))
   expect(render({ ...c, subclass: 'Analyst', witchwarper: { anchor: 'Focal Point' } }))
-    .toContain('<option selected="">Focal Point</option>')
-  expect(render({ ...c, className: 'Mystic' })).not.toContain('aria-label="Anchor"')
+    .toContain('Focal Point')
+  expect(render({ ...c, className: 'Mystic' })).not.toContain('aria-label="Anchor feat"')
   const save = vi.fn()
-  const tree = WitchwarperAnchor({ c: { ...c, witchwarper: { coreMemorySkill: 'Computers' } }, save })!
-  const select = Children.toArray(tree.props.children).find(child =>
-    isValidElement<Parameters<typeof SearchableSelect>[0]>(child) && child.type === SearchableSelect)
-  if (!isValidElement<Parameters<typeof SearchableSelect>[0]>(select)) throw new Error('Anchor selector missing')
-  select.props.onChange!({ target: { value: 'Core Memories' } } as ChangeEvent<HTMLSelectElement>)
+  const tree = WitchwarperAnchor({ c: { ...c, witchwarper: { coreMemorySkill: 'Computers' } }, entries: [], save })!
+  const select = tree
+  if (!isValidElement<Parameters<typeof ClassChoiceSlot>[0]>(select)) throw new Error('Anchor selector missing')
+  expect(select.props.options).toEqual(['Core Memories', 'Focal Point', 'Tangible Object'])
+  select.props.onChange('Core Memories')
   expect(save).toHaveBeenCalledWith({ witchwarper: { anchor: 'Core Memories', coreMemorySkill: 'Computers' } })
-  select.props.onChange!({ target: { value: '' } } as ChangeEvent<HTMLSelectElement>)
+  select.props.onChange('')
   expect(save).toHaveBeenLastCalledWith({ witchwarper: { anchor: undefined, coreMemorySkill: 'Computers' } })
 })
 
@@ -1085,7 +1082,7 @@ it('shows persisted subclass choices and Starfinder subclass pickers', () => {
     feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   content.entries = []
   const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
-  expect(markup).toContain('aria-label="Methodology"')
+  expect(markup).toContain('aria-label="Clear Methodology"')
   expect(markup).toContain('Empiricism (Lore)')
   expect(markup).not.toContain('aria-label="Methodology skill"')
   expect(markup).toContain('aria-label="Methodology skill specialty"')
@@ -1147,8 +1144,8 @@ it('shows Versatile Investigator methodology benefits and skill choices in Class
   try {
     const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
     expect(markup).toContain('Empiricism Methodology (Versatile Investigator)')
-    expect(markup).toContain('aria-label="Methodology"')
-    expect(markup).toContain('Empiricism (Arcana)')
+    expect(markup).toContain('aria-label="Clear Methodology"')
+    expect(markup).toContain('Forensic Medicine')
     expect(markup).not.toContain('aria-label="Empiricism methodology skill"')
   } finally { content.entries = [] }
 })
@@ -1292,7 +1289,7 @@ it('imports druidic orders as subclass descriptions without adding a second prim
     feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   try {
     const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
-    expect(markup).toContain('aria-label="Druidic Order"')
+    expect(markup).toContain('aria-label="Clear Druidic Order"')
     expect(markup).not.toContain('aria-label="Subclass"')
     expect(markup).toContain('Animal')
   } finally { content.entries = [] }
@@ -2643,10 +2640,10 @@ it('keeps Fatal Method separate from Grim Fascination and displays the persisted
     feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
   expect(markup).toContain('aria-label="Clear Grim Fascination"')
-  expect(markup).toContain('aria-label="Fatal Method"')
-  expect(markup).toContain('<option value="Reaper" selected="">Reaper</option>')
+  expect(markup).toContain('aria-label="Clear Fatal Method"')
+  expect(markup).toContain('Reaper')
   expect(renderToStaticMarkup(<CharacterBuilder character={{ ...c, className: 'Wizard' }} onClose={() => {}} />))
-    .not.toContain('aria-label="Fatal Method"')
+    .not.toContain('aria-label="Clear Fatal Method"')
   content.entries = []
 })
 
