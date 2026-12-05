@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { Children, isValidElement, type ComponentProps, type ReactNode } from 'react'
 import { expect, it, onTestFinished } from 'vitest'
 import { mapAonHit, mapAonHits } from './aon'
-import { activeBattleForm, armorClass, armorClassBreakdown, armorEntry, armorSaveBonus, classExtraSlots, effectiveArmor, effectiveWeapon, gearPickerEntries, movementSpeeds, ownedArmors, ownedShields, ownedWeapons, perceptionItemBonus, resistances, savingThrowBreakdown, shieldAcBonus, shieldEntry, shieldMaterialOptions, shieldStats, speedBonuses, spellActiveChange, temporaryHpGrant, weaponAttack, wornArmor } from './builder'
+import { activeBattleForm, armorClass, armorClassBreakdown, armorEntry, armorSaveBonus, classExtraSlots, effectiveArmor, effectiveWeapon, gearPickerEntries, movementSpeeds, ownedArmors, ownedShields, ownedWeapons, perceptionItemBonus, propertyRunes, resistances, savingThrowBreakdown, shieldAcBonus, shieldEntry, shieldMaterialOptions, shieldStats, speedBonuses, spellActiveChange, temporaryHpGrant, weaponAttack, wornArmor } from './builder'
 import { ArmorList, ShieldSummary, UnifiedLegionAbilities, WeaponList } from './GearSection'
 import { ANCESTRAL_AVATAR } from './battleForms'
 import { makeNamedArmorEntries, makeNamedShieldEntry, namedArmorAbilities, scaledNamedArmorDescription, SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR } from './namedArmor'
@@ -40,10 +40,24 @@ const scalingHideSources = ['Aurochs Hide Armor', 'Frost Furs', 'Ghoul Hide', 'O
   'Trollhound Vest', 'Wolfjaw Armor', 'Zeto Geki Hide Armor']
 const scalingHideArmorNames = ['Aurochs Hide Armor', 'Frost Furs Hide Armor', 'Ghoul Hide Armor', 'Onslaught Hide Armor',
   'Troll Hide Armor', 'Trollhound Hide Armor', 'Wolfjaw Hide Armor', 'Zeto Geki Hide Armor']
+const scalingGrisantianSources = ['Ankhrav Carapace', 'Arachnid Harness', "Assassin's Skin", 'Buoyant Buckle',
+  'Crafting Leathers', 'Crushing Coils', 'Deep Pockets', "Dragonaut's Wingsuit", 'Eagle Wing', 'Electric Eelskin',
+  'Lifting Leather', "Lion's Pelt", 'Ooze Skin', 'Scarab Cuirass', 'Shadow Shroud']
+const scalingGrisantianArmorNames = ['Ancestral Embrace Leather Armor', ...scalingGrisantianSources,
+  "Lion's Pelt (Chain Shirt)"]
 const scalingHideCatalog = () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
   return mapAonHits(hits.filter(hit => scalingHideSources.includes(String(hit._source?.name))
     || hit._source?.category === 'armor' && hit._source.name === 'Hide Armor'), 'pf2e')
+}
+const scalingGrisantianCatalog = () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const named = new Set(['Ancestral Embrace', ...scalingGrisantianSources])
+  const runeNames = ['Greater Slick', 'Raiment', 'Deathless', 'Shadow']
+  const catalog = mapAonHits(hits.filter(hit => named.has(String(hit._source?.name))
+    || runeNames.includes(String(hit._source?.name))
+    || hit._source?.category === 'armor' && ['Leather Armor', 'Chain Shirt'].includes(String(hit._source.name))), 'pf2e')
+  return [...catalog, ...runeNames.map(name => item(name, '', { item_subcategory: 'Armor Property Runes' }))]
 }
 const bane = item("Slithermaw's Bane", [
   '**Base Armor** [Chain Shirt](/Armor.aspx?ID=6)', '---',
@@ -816,21 +830,22 @@ it('shows active Immortal Bastion temporary HP beside HP without stacking grants
   expect(temporaryHpGrant({ ...c, armors: [{ ...armor, entrenchMeleeActive: false }] }, data)).toBeUndefined()
 })
 
-it('gives Ancestral Embrace built-in major weave runes and its worn Sunweave Perception bonus', () => {
+it('scales Ancestral Embrace weave runes and its worn Sunweave Perception bonus', () => {
   const c = { ...character, armors: [owned(ancestralArmorName)] }
-  expect(effectiveArmor(c, entries, c.armors[0]).runes).toEqual(['Moonweave (Major)', 'Sunweave (Major)', 'Fortification (Greater)'])
+  expect(effectiveArmor(c, entries, c.armors[0]).runes).toEqual(['Moonweave (Major)', 'Sunweave (Major)', 'Invisibility'])
   expect(perceptionItemBonus(c, entries)).toBe(3)
   expect(perceptionItemBonus({ ...c, armors: [{ ...c.armors[0], worn: false }] }, entries)).toBe(0)
   const html = renderToStaticMarkup(<ArmorList c={c} entries={entries} save={() => {}} part="armor" />)
   expect(html).toContain('>Ancestral Embrace Leather Armor (Invested)</button>')
   expect(html).not.toContain('Potency <b>+4</b>')
   expect(html).not.toContain('Resilient <b>Major</b>')
-  expect(html).toContain('major resilient leather armor grants negative resistance 25')
+  expect(html).toContain('major resilient major moonweave major sunweave invisibility leather armor grants negative resistance 25')
   expect(html).not.toContain('<summary>Summary')
   expect(html).toContain('<summary>Ancestry Feat')
   expect(html).toContain('Moonweave (Major)')
   expect(html).toContain('Sunweave (Major)')
-  expect(html).toContain('Fortification (Greater)')
+  expect(html).toContain('Invisibility')
+  expect(html).not.toContain('Fortification')
   expect(html).not.toContain('aria-label="Remove Moonweave (Major) rune"')
   expect(html).not.toContain('aria-label="Remove Sunweave (Major) rune"')
   expect(c.armors[0].name).toBe(ancestralArmorName)
@@ -1101,16 +1116,14 @@ it('keeps only Ancestral Embrace Leather Armor', () => {
   const leatherEmbrace = armors.find(a => a.name === ancestralArmorName)!
   expect(leatherEmbrace.data.named_armor_base).toBe('Leather Armor')
   expect(leatherEmbrace.traits).toContain('Artifact')
-  expect(String(leatherEmbrace.data.named_armor_runes).split(';')).toEqual([
-    'Moonweave (Major)', 'Sunweave (Major)',
-  ])
+  expect(leatherEmbrace.data.named_armor_runes).toBe('')
   expect(leatherEmbrace.description).toMatch(/brightly colored/i)
   expect(leatherEmbrace.description).toMatch(/leather armor/i)
   const c = { ...character, armors: [{ ...owned(ancestralArmorName), material: 'Grisantian Hide' as const }] }
   const html = renderToStaticMarkup(<ArmorList c={c} entries={entries} save={() => {}} part="armor" />)
   expect(html).toContain(`>${ancestralArmorName} (Invested)</button>`)
   expect(effectiveArmor(c, entries, { ...c.armors[0], runes: ['Shadow', 'Acid Resistant'] }).runes)
-    .toEqual(['Moonweave (Major)', 'Sunweave (Major)', 'Fortification (Greater)'])
+    .toEqual(['Shadow', 'Moonweave (Major)', 'Sunweave (Major)', 'Invisibility'])
 })
 
 it('keeps generic Heavy Hide Armor but removes Ancestral Embrace hide variants', () => {
@@ -1178,6 +1191,48 @@ it('adds named hide armors with automatic Grisantian Hide and property-rune prog
     .toMatchObject({ potency: 2, resilient: 2, runes: ['Cold Resistant'] })
 })
 
+it('scales Grisantian leather armors and skips Invisibility when an armor has a built-in property rune', () => {
+  const catalog = scalingGrisantianCatalog()
+  const armors = makeNamedArmorEntries(catalog, propertyRunes(catalog, 'Armor'))
+  expect([...new Set(armors.map(armor => armor.name))].sort()).toEqual([...scalingGrisantianArmorNames].sort())
+  expect(gearPickerEntries(catalog, 'armor').filter(armor => scalingGrisantianArmorNames.includes(armor.name))
+    .map(armor => armor.name).sort()).toEqual([...scalingGrisantianArmorNames].sort())
+  for (const name of scalingGrisantianArmorNames) {
+    expect(armors.find(armor => armor.name === name)?.data).toMatchObject({
+      named_armor: true, named_armor_base: name === "Lion's Pelt (Chain Shirt)" ? 'Chain Shirt' : 'Leather Armor',
+      named_armor_material: 'Grisantian Hide',
+      automatic_fundamentals: true,
+    })
+  }
+  const level20 = { ...character, level: 20 }
+  const builtInRunes: Record<string, string[]> = {
+    'Electric Eelskin': ['Slick (Greater)'],
+    "Lion's Pelt": ['Raiment'],
+    "Lion's Pelt (Chain Shirt)": ['Raiment'],
+    'Scarab Cuirass': ['Deathless'],
+    'Shadow Shroud': ['Shadow'],
+  }
+  for (const name of scalingGrisantianArmorNames) {
+    const armor = effectiveArmor(level20, catalog, owned(name))
+    const builtIn = builtInRunes[name] ?? []
+    expect(armor).toMatchObject({ material: 'Grisantian Hide (High-Grade)',
+      potency: name === ancestralArmorName ? 4 : 3, resilient: 3 })
+    expect(armor.runes).toEqual([...builtIn, 'Moonweave (Major)', 'Sunweave (Major)',
+      ...(builtIn.length ? [] : ['Invisibility'])])
+  }
+  const craftingLeathers = armors.find(armor => armor.name === 'Crafting Leathers')!
+  expect(scaledNamedArmorDescription(craftingLeathers,
+    effectiveArmor(level20, catalog, owned(craftingLeathers.name)))).toContain('This armor has +3 major resilient')
+  expect(effectiveArmor({ ...character, level: 7 }, catalog, owned('Ankhrav Carapace')).runes)
+    .toEqual(['Moonweave', 'Sunweave'])
+  expect(effectiveArmor({ ...character, level: 8 }, catalog, owned('Ankhrav Carapace')).runes)
+    .toEqual(['Moonweave', 'Sunweave', 'Invisibility'])
+  expect(effectiveArmor({ ...character, level: 8 }, catalog, owned('Electric Eelskin')).runes)
+    .toEqual(['Slick (Greater)', 'Moonweave', 'Sunweave'])
+  expect(effectiveArmor({ ...character, level: 18 }, catalog, owned('Ankhrav Carapace')).material)
+    .toBe('Grisantian Hide (Standard-Grade)')
+})
+
 it('does not grant a hide-only ritual from removed Ancestral Embrace variants', () => {
   const ritual: ContentEntry = { ...leather, id: 'collective-memories', kind: 'ritual', name: 'Collective Memories', level: 7 }
   const catalog = [...entries, ritual]
@@ -1205,17 +1260,18 @@ it('labels Ancestral Embrace activations for leather armor and its legacy alias'
 })
 
 it.each([
-  [11, undefined, 1, 0],
-  [12, 'Fortification', 2, 1],
-  [17, 'Fortification', 2, 1],
-  [18, 'Fortification (Greater)', 2, 1],
-])('scales Ancestral Embrace Fortification at level %i without changing saved runes', (level, rune, bulk, strength) => {
+  [11, ['Moonweave', 'Sunweave (Greater)', 'Invisibility']],
+  [12, ['Moonweave', 'Sunweave (Greater)', 'Invisibility']],
+  [17, ['Moonweave (Major)', 'Sunweave (Greater)', 'Invisibility']],
+  [18, ['Moonweave (Major)', 'Sunweave (Major)', 'Invisibility']],
+] as const)('scales Ancestral Embrace runes at level %i without changing saved runes', (level, runes) => {
   const armor = { ...owned(ancestralArmorName), runes: ['Shadow'] }
   const c = { ...character, level, armors: [armor] }
   const entry = armorEntry(c, entries, armor.name)!
-  expect(entry.data).toMatchObject({ bulk, strength })
+  expect(entry.data).toMatchObject({ bulk: 1, strength: 0, named_armor_material: 'Grisantian Hide',
+    automatic_property_runes: runes.join(';') })
   expect(effectiveArmor(c, entries, armor).runes)
-    .toEqual(['Moonweave (Major)', 'Sunweave (Major)', rune ?? 'Shadow'])
+    .toEqual(['Shadow', ...runes])
   expect(armor.runes).toEqual(['Shadow'])
 })
 

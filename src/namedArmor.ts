@@ -26,6 +26,23 @@ const SCALING_HIDE_BUILT_IN_RUNES: Record<string, string[]> = {
 }
 const scalingHideArmorNames = new Set([...Object.keys(SCALING_HIDE_ARMORS), ...Object.values(SCALING_HIDE_ARMORS)])
 export const isScalingHideArmor = (name?: string) => !!name && scalingHideArmorNames.has(name)
+const SCALING_GRISANTIAN_ARMORS = new Set([
+  ANCESTRAL_LEATHER, 'Ankhrav Carapace', 'Arachnid Harness', "Assassin's Skin", 'Buoyant Buckle',
+  'Crafting Leathers', 'Crushing Coils', 'Deep Pockets', "Dragonaut's Wingsuit", 'Eagle Wing',
+  'Electric Eelskin', 'Lifting Leather', "Lion's Pelt", "Lion's Pelt (Chain Shirt)", 'Ooze Skin',
+  'Scarab Cuirass', 'Shadow Shroud',
+])
+const SCALING_GRISANTIAN_BASE_VARIANTS: Record<string, string[]> = {
+  "Lion's Pelt": ['Leather Armor', 'Chain Shirt'],
+}
+const SCALING_GRISANTIAN_BUILT_IN_RUNES: Record<string, string[]> = {
+  'Electric Eelskin': ['Slick (Greater)'],
+  "Lion's Pelt": ['Raiment'],
+  "Lion's Pelt (Chain Shirt)": ['Raiment'],
+  'Scarab Cuirass': ['Deathless'],
+  'Shadow Shroud': ['Shadow'],
+}
+export const isScalingGrisantianArmor = (name?: string) => !!name && SCALING_GRISANTIAN_ARMORS.has(name)
 const SCALING_PLATE_VARIANTS: Record<string, string[]> = {
   'Rebounding Breastplate': ['Rebounding Breastplate', 'Rebounding Full Plate', 'Rebounding Bastion Plate'],
   'Breastplate of the Mountain': ['Breastplate of the Mountain', 'Full Plate of the Mountain'],
@@ -48,7 +65,7 @@ export const isIncendiaryArmor = (name?: string) => !!name && PLATE_VARIANTS['In
 export const mountainPoisonImmunities = (c: Character) =>
   (c.armors ?? []).filter(armor => isMountainArmor(armor.name) && armor.mountainPoisonImmunityActive)
 const SCALING_CLOTHING: Record<string, string> = { 'Cloister Robe': "Cloister Explorer's Clothing", 'Accoutrements of Bone': 'Accoutrements of Bone' }
-const ARMORS = new Set(['Ancestral Embrace', ANCESTRAL_LEATHER, ...scalingHideArmorNames, "Slithermaw's Bane (Artifact)",
+const ARMORS = new Set(['Ancestral Embrace', ...scalingHideArmorNames, ...SCALING_GRISANTIAN_ARMORS, "Slithermaw's Bane (Artifact)",
   'Highhelm Stronghold Plate', 'Bastion of the Inheritor', 'Immortal Bastion', 'Library Robes', ...Object.keys(SCALING_CLOTHING), 'Numerian Steel Breastplate', 'Prismatic Plate', ...Object.keys(PLATE_VARIANTS)])
 const BASTION_NAMES: Record<string, string> = {
   'Highhelm Stronghold Plate': 'Highhelm Stronghold Bastion Plate',
@@ -85,6 +102,8 @@ export const isImmortalBastion = (name?: string) =>
   !!name && ['Immortal Bastion Plate', 'Immortal Full Plate', 'Immortal Breastplate', 'Immortal Bastion'].includes(name)
 export const scalingBastionRuneFamilies = (name?: string): readonly string[] =>
   name && isScalingHideArmor(name) ? ['Fortification', 'Moonweave', 'Sunweave', ...(SCALING_HIDE_BUILT_IN_RUNES[name] ?? [])]
+    : name && isScalingGrisantianArmor(name) ? ['Moonweave', 'Sunweave', 'Invisibility',
+      ...(SCALING_GRISANTIAN_BUILT_IN_RUNES[name] ?? []).map(rune => rune.replace(/ \((?:Lesser|Greater|Major|True)\)$/, ''))]
     : isIncendiaryArmor(name) ? ['Fortification', 'Moonweave', 'Sunweave', 'Energy-Resistant: Fire']
     : isInheritorPlate(name) || isScalingPlateVariant(name) || isSpecialBreastplate(name) ? INHERITOR_RUNE_FAMILIES : isImmortalBastion(name) ? INHERITOR_RUNE_FAMILIES : isHighhelmPlate(name) ? ['Fortification', 'Moonweave', 'Sunweave']
     : isLibraryRobes(name) || isSlithermawBane(name) ? ['Moonweave', 'Sunweave'] : isBoneAccoutrements(name) ? ['Moonweave', 'Sunweave', 'Dread'] : []
@@ -107,7 +126,7 @@ export function isNamedArmor(name: string) {
   return ARMORS.has(name) || isSpecialBreastplate(name) || isBastionNamedArmor(name) || isScalingPlateVariant(name)
 }
 
-const WEAVE_ARMORS = new Set([ANCESTRAL_LEATHER, "Slithermaw's Bane"])
+const WEAVE_ARMORS = new Set(["Slithermaw's Bane"])
 
 function ancestralEmbraceVariants(item: ContentEntry): (ContentEntry & { baseOverride?: string })[] {
   return [{ ...item, id: `${item.id}:leather`, name: ANCESTRAL_LEATHER, baseOverride: 'Leather Armor' }]
@@ -115,6 +134,13 @@ function ancestralEmbraceVariants(item: ContentEntry): (ContentEntry & { baseOve
 
 function scalingHideArmorVariant(item: ContentEntry): ContentEntry & { baseOverride: string } {
   return { ...item, id: `${item.id}:hide`, name: SCALING_HIDE_ARMORS[item.name], baseOverride: 'Hide Armor' }
+}
+
+function scalingGrisantianArmorVariants(item: ContentEntry): (ContentEntry & { baseOverride: string })[] {
+  return SCALING_GRISANTIAN_BASE_VARIANTS[item.name].map((baseOverride, index) => ({
+    ...item, ...(index ? { id: `${item.id}:${baseOverride.toLowerCase().replaceAll(' ', '-')}`,
+      name: `${item.name} (${baseOverride})` } : {}), baseOverride,
+  }))
 }
 
 function plateVariants(item: ContentEntry): (ContentEntry & { baseOverride?: string })[] {
@@ -132,6 +158,7 @@ export function makeNamedArmorEntries(entries: ContentEntry[], runes: { name: st
   return entries.filter(item => item.kind === 'item' && !item.deleted && item.systems.includes('pf2e') && ARMORS.has(item.name))
     .flatMap(item => item.name === 'Ancestral Embrace' ? ancestralEmbraceVariants(item)
       : SCALING_HIDE_ARMORS[item.name] ? [scalingHideArmorVariant(item)]
+      : SCALING_GRISANTIAN_BASE_VARIANTS[item.name] ? scalingGrisantianArmorVariants(item)
       : PLATE_VARIANTS[item.name] ? plateVariants(item) : [item])
     .flatMap((item: ContentEntry & { baseOverride?: string }) => {
       const elven = /\belven chain\b/i.test(item.description)
@@ -145,7 +172,7 @@ export function makeNamedArmorEntries(entries: ContentEntry[], runes: { name: st
           && !entry.deleted && entry.systems.includes('pf2e') && entry.name === 'Hide Armor') ? HEAVY_HIDE_ARMOR : undefined))
       const enchantment = /\+([1-4])\s+([^.!?\n]{0,100}?)\b(?:leather armor|heavy hide armor|hide armor|elven chain|bastion plate|full plate|breastplate|scroll robes|explorer.{1,4}s clothing)\b/i.exec(item.description)
       if (!base || /\belven chain\b/i.test(item.description) && !elven
-        || !enchantment && !isScalingHideArmor(item.name)) return []
+        || !enchantment && !isScalingHideArmor(item.name) && !isScalingGrisantianArmor(item.name)) return []
       let properties = ` ${enchantment?.[2].toLowerCase() ?? ''} `
       const scalingHideName = SCALING_HIDE_ARMORS[item.name] ?? (isScalingHideArmor(item.name) ? item.name : undefined)
       const fixed: string[] = [
@@ -161,6 +188,9 @@ export function makeNamedArmorEntries(entries: ContentEntry[], runes: { name: st
         if (!properties.includes(` ${phrase} `)) continue
         fixed.push(rune.name)
         properties = properties.replace(` ${phrase} `, ' ')
+      }
+      for (const rune of SCALING_GRISANTIAN_BUILT_IN_RUNES[item.name] ?? []) {
+        if (!fixed.includes(rune)) fixed.push(rune)
       }
       const quiet = !!elven && /\bno check penalty\b/i.test(elven.description)
       const notNoisy = !!elven && /doesn[’']t have the noisy trait/i.test(elven.description)
@@ -189,7 +219,8 @@ export function makeNamedArmorEntries(entries: ContentEntry[], runes: { name: st
             : /\bgreater resilient\b/i.test(enchantment?.[2] ?? '') ? 2 : /\bresilient\b/i.test(enchantment?.[2] ?? '') ? 1 : 0,
           named_armor_runes: fixed.join(';'),
           ...(isAncestralEmbrace(item.name) ? { named_armor_rune_limit: 3 } : {}),
-          ...(scalingHideName ? { named_armor_material: 'Grisantian Hide', automatic_fundamentals: true } : {}),
+          ...(scalingHideName || isScalingGrisantianArmor(item.name)
+            ? { named_armor_material: 'Grisantian Hide', automatic_fundamentals: true } : {}),
           ...(quiet ? { check_penalty: 0 } : {}),
           ...(hasFortification ? { bulk: Number(item.baseOverride ? base.data.bulk : item.data.bulk ?? base.data.bulk)
             + Number(thickening?.[1] ?? 1),
@@ -223,19 +254,11 @@ export function scaledNamedArmorDescription(entry: ContentEntry, armor: OwnedArm
   if (entry.data.library_spell_rank) return `Stores one spell of up to rank ${entry.data.library_spell_rank}. ${entry.description}`
   const runes = armor.runes.map(rune => rune.replace(/^(.+) \((Lesser|Greater|Major|True)\)$/, '$2 $1').toLowerCase())
   const enhancements = [armor.potency ? `+${armor.potency}` : '', resilient, ...runes].filter(Boolean).join(' ')
-  const scaled = entry.description.replace(/\+[1-4]\s+[^.!?\n]{0,100}?\b(bastion plate|full plate|breastplate|hide armor|explorer.{1,4}s clothing)\b/i,
+  const scaled = entry.description.replace(/\+[1-4]\s+[^.!?\n]{0,100}?\b(bastion plate|full plate|breastplate|hide armor|leather armor|chain shirt|explorer.{1,4}s clothing)\b/gi,
     `${enhancements ? `${enhancements} ` : ''}$1`)
   return scaled !== entry.description ? scaled
-    : isScalingHideArmor(entry.name) && enhancements ? `This hide armor has ${enhancements}.\n\n${entry.description}` : entry.description
-}
-
-export function scaleAncestralEmbrace(entry: ContentEntry | undefined, level: number) {
-  if (!entry?.data.named_armor || !isAncestralEmbrace(entry.name) || entry.name === 'Ancestral Embrace' || level < 12) return entry
-  const runes = String(entry.data.named_armor_runes ?? '').split(';').filter(Boolean)
-  return { ...entry, data: { ...entry.data,
-    named_armor_runes: [...runes, level >= 18 ? 'Fortification (Greater)' : 'Fortification'].join(';'),
-    bulk: Number(entry.data.bulk) + 1, strength: Number(entry.data.strength) + 1,
-  } }
+    : (isScalingHideArmor(entry.name) || isScalingGrisantianArmor(entry.name)) && enhancements
+      ? `This ${isScalingHideArmor(entry.name) ? 'hide armor' : 'armor'} has ${enhancements}.\n\n${entry.description}` : entry.description
 }
 
 export function scaleInheritorPlate(entry: ContentEntry | undefined, level: number) {
@@ -269,6 +292,14 @@ export function scaleInheritorPlate(entry: ContentEntry | undefined, level: numb
     const builtInRunes = String(entry.data.named_armor_runes ?? '').split(';').filter(Boolean)
     const automaticRunes = automaticArmigerRunes(level).filter(rune => /^(?:Moonweave|Sunweave)/.test(rune))
     if (!builtInRunes.length && level >= 12) automaticRunes.push(level >= 18 ? 'Fortification (Greater)' : 'Fortification')
+    return { ...entry, data: { ...entry.data, named_armor_material: 'Grisantian Hide',
+      automatic_fundamentals: true, automatic_property_runes: automaticRunes.join(';') } }
+  }
+  if (isScalingGrisantianArmor(entry.name)) {
+    const builtInRunes = String(entry.data.named_armor_runes ?? '').split(';').filter(Boolean)
+    const hasBuiltInRune = builtInRunes.some(rune => !/^(?:Moonweave|Sunweave)(?: \((?:Lesser|Greater|Major|True)\))?$/.test(rune))
+    const automaticRunes = automaticArmigerRunes(level).filter(rune => /^(?:Moonweave|Sunweave)/.test(rune))
+    if (!hasBuiltInRune && level >= 8) automaticRunes.push('Invisibility')
     return { ...entry, data: { ...entry.data, named_armor_material: 'Grisantian Hide',
       automatic_fundamentals: true, automatic_property_runes: automaticRunes.join(';') } }
   }
