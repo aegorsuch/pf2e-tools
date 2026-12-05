@@ -738,6 +738,35 @@ it('scales Orc Necksplitter material and locked property runes', () => {
   expect(effectiveWeapon({ ...c, level: 18 }, entries, owned).material).toBeUndefined()
 })
 
+it('scales Aldori Dueling Sword runes and material without changing saved gear', () => {
+  const previous = getSettings()
+  onTestFinished(() => updateSettings(previous))
+  updateSettings({ aldoriDuelingSwordScaling: true })
+  const sword: ContentEntry = { ...weapon, name: 'Aldori Dueling Sword' }
+  const owned: OwnedWeapon = { id: 'sword', name: sword.name, potency: 0, striking: 0, runes: [] }
+  const c: Character = { ...character([]), weapons: [owned] }
+  const entries = [sword, ...['Wounding', 'Serrating', 'Keen', 'Bloodthirsty']
+    .map(name => ({ ...shifting, id: name, name }))]
+  for (const [level, runes] of [
+    [6, []], [7, ['Wounding']], [10, ['Wounding', 'Serrating']],
+    [13, ['Wounding', 'Serrating']], [16, ['Wounding', 'Serrating', 'Keen']],
+    [18, ['Wounding', 'Serrating', 'Keen', 'Bloodthirsty']],
+  ] as const) {
+    expect(effectiveWeapon({ ...c, level }, entries, owned).runes).toEqual(runes)
+  }
+  expect(effectiveWeapon({ ...c, level: 18 }, entries, owned))
+    .toMatchObject({ material: 'Orichalcum', potency: 3, striking: 2 })
+  const markup = renderToStaticMarkup(<WeaponList c={{ ...c, level: 18 }} entries={entries} save={() => {}} />)
+  for (const rune of ['Wounding', 'Serrating', 'Keen', 'Bloodthirsty']) {
+    expect(markup).toContain(`>${rune}</button>`)
+    expect(markup).not.toContain(`Remove ${rune} rune`)
+  }
+  expect(owned.runes).toEqual([])
+  updateSettings({ aldoriDuelingSwordScaling: false })
+  expect(effectiveWeapon({ ...c, level: 18 }, entries, owned).runes).toEqual([])
+  expect(effectiveWeapon({ ...c, level: 18 }, entries, owned).material).toBeUndefined()
+})
+
 it('omits automatic Necksplitter Wounding for Bloodragers without deleting saved runes', () => {
   const previous = getSettings()
   onTestFinished(() => updateSettings(previous))

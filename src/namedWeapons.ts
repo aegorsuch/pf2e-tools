@@ -306,7 +306,7 @@ export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: Ow
     const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
     return { ...entry, data: { ...entry.data, named_weapon_material: 'Orichalcum',
       named_weapon_runes: [...new Set([...runes, ...(at >= 7 ? ['Wounding'] : []),
-        ...(at >= 13 ? ['Keen'] : []), ...(at >= 16 ? ['Bloodthirsty'] : [])])].join(';'),
+        ...(at >= 16 ? ['Bloodthirsty'] : [])])].join(';'),
     } }
   }
   if (source === "Ugly Cute's Gift" && weapon.uglyCuteFavorActive) return { ...entry, data: { ...entry.data,

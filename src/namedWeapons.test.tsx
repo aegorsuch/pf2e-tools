@@ -101,8 +101,8 @@ it('scales Skeletal Claw runes on Orichalcum and inherits handwrap Grapple and S
   const entries = mapAonHits(hits.filter(hit => ['Skeletal Claw', 'Tekko-Kagi'].includes(String(hit._source?.name))), 'pf2e')
   const entry = weaponEntry(entries, 'Skeletal Claw')!
   for (const [level, runes] of [
-    [6, []], [7, ['Wounding']], [12, ['Wounding']], [13, ['Wounding', 'Keen']],
-    [15, ['Wounding', 'Keen']], [16, ['Wounding', 'Keen', 'Bloodthirsty']],
+    [6, []], [7, ['Wounding']], [12, ['Wounding']], [13, ['Wounding']],
+    [15, ['Wounding']], [16, ['Wounding', 'Bloodthirsty']],
   ] as const) {
     expect(withNamedWeaponState(entry, owned(entry.name), level)?.data).toMatchObject({
       named_weapon_material: 'Orichalcum', named_weapon_runes: runes.join(';'),
@@ -113,6 +113,9 @@ it('scales Skeletal Claw runes on Orichalcum and inherits handwrap Grapple and S
     const weapon = owned(name)
     const enhanced = effectiveWeapon(character, entries, weapon)
     expect(enhanced.runes).toEqual(expect.arrayContaining(['Grappling', 'Shoving']))
+    expect(enhanced.runes).not.toContain('Keen')
+    expect(effectiveWeapon({ ...character, handwraps: { potency: 3, striking: 3, runes: ['Keen'] } },
+      entries, weapon).runes).not.toContain('Keen')
     expect(weaponAttack(character, entries, weapon).traits).toEqual(expect.arrayContaining(['Grapple', 'Shove']))
     const markup = renderToStaticMarkup(<WeaponList c={{ ...character, weapons: [weapon] }} entries={entries} save={() => {}} />)
     expect(markup).toContain('Inherited from Handwraps of Mighty Blows')
@@ -819,6 +822,8 @@ it('resolves former Wintershot bow names to the artifact composite longbow', () 
   expect(weaponEntry(entries, 'Wintershot (Artifact)')?.level).toBe(20)
   expect(gearPickerEntries(entries, 'weapon').filter(entry => entry.data.named_weapon_source === 'Wintershot (Artifact)'))
     .toHaveLength(1)
+  expect(specificMagicItemName(gearPickerEntries(entries, 'weapon')
+    .find(entry => entry.data.named_weapon_source === 'Wintershot (Artifact)'))).toBe('Wintershot Composite Longbow')
   for (const displayOnly of [false, true]) {
     const html = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [owned('Wintershot (Artifact) (Longbow)')] }}
       entries={entries} save={() => {}} displayOnly={displayOnly} />)

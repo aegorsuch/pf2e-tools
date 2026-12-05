@@ -11,6 +11,8 @@ import { NamedArmorAbilities } from './NamedArmorAbilities'
 import { specificMagicItemName } from './equipmentGroups'
 import type { Character, ContentEntry } from './types'
 import { getSettings, updateSettings } from './settings'
+import { weaponAttack } from './builder'
+import { FIST } from './supplemental'
 
 let previousAutoHeighten: boolean
 beforeEach(() => {
@@ -717,7 +719,7 @@ it.each(['At will', 'Staff charges', 'once per hour'])('renders %s spells and fa
 it('hides the Tangle Vine at-will label without changing its item spell frequency', () => {
   const germinator = { ...make('Tangle Vine Germinator', 'item'), systems: ['sf2e' as const],
     data: { item_category: 'Augmentations' } }
-  const vine = { ...make('Tangle Vine', 'spell'), systems: ['sf2e' as const], traits: ['Cantrip'] }
+  const vine = officialSf('Tangle Vine')
   const c: Character = { ...base, systems: ['sf2e'], augmentations: [
     { id: 'implant', entryId: germinator.id, name: germinator.name, slot: 'standard' },
   ] }
@@ -725,6 +727,13 @@ it('hides the Tangle Vine at-will label without changing its item spell frequenc
   const html = renderToStaticMarkup(<SpellsSection c={c} entries={[germinator, vine]} save={() => {}} />)
   expect(html).toContain('Tangle Vine')
   expect(html).not.toContain('At will')
+  const fist = { id: FIST.id, name: FIST.name, potency: 0, striking: 0, runes: [] }
+  for (const character of [c, { ...c, level: 5, abilities: { ...c.abilities, dex: 18 } }]) {
+    const attack = weaponAttack(character, [germinator, vine], fist)
+    const markup = renderToStaticMarkup(<SpellsSection c={character} entries={[germinator, vine]} save={() => {}} />)
+    expect(markup).toContain('aria-label="Roll Tangle Vine Fist Strike"')
+    expect(markup).toContain(`AC, +${attack.attack}`)
+  }
 })
 
 it('provides actionable healing and Ancestral Embrace Avatar in item spells', () => {

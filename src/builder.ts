@@ -11470,6 +11470,15 @@ export function compositeLongbowRunes(c: Character, weapon: OwnedWeapon) {
     .slice(0, maxPropertyRunes(potency, material))
 }
 
+export function aldoriDuelingSwordRunes(c: Character, weapon: OwnedWeapon) {
+  if (!c.systems.includes('pf2e') || !getSettings().aldoriDuelingSwordScaling || !/^aldori dueling sword$/i.test(weapon.name)) return []
+  const potency = Math.max(weapon.potency, automaticWeaponFundamentals(c.level).potency)
+  const material = c.level >= 18 ? 'Orichalcum' : weapon.material
+  return [...(c.level >= 7 ? ['Wounding'] : []), ...(c.level >= 10 ? ['Serrating'] : []),
+    ...(c.level >= 13 ? ['Keen'] : []), ...(c.level >= 16 ? ['Bloodthirsty'] : [])]
+    .slice(0, maxPropertyRunes(potency, material))
+}
+
 export function automaticAxeScaling(c: Character, weapon: OwnedWeapon) {
   if (!c.systems.includes('pf2e')) return false
   const settings = getSettings()
@@ -11650,6 +11659,11 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
     const saved = weapon.runes.filter(rune => !granted.some(item => runeBaseName(item) === runeBaseName(rune)))
     weapon = { ...weapon, material: c.level >= 18 ? 'Orichalcum' : weapon.material, runes: [...granted, ...saved] }
   }
+  if (c.systems.includes('pf2e') && getSettings().aldoriDuelingSwordScaling && /^aldori dueling sword$/i.test(weapon.name)) {
+    const granted = aldoriDuelingSwordRunes(c, weapon)
+    const saved = weapon.runes.filter(rune => !granted.some(item => runeBaseName(item) === runeBaseName(rune)))
+    weapon = { ...weapon, material: c.level >= 18 ? 'Orichalcum' : weapon.material, runes: [...granted, ...saved] }
+  }
   if (c.systems.includes('pf2e') && getSettings().earthbreakerScaling && /^earthbreaker$/i.test(weapon.name)) {
     const granted = earthbreakerRunes(c, weapon)
     const saved = weapon.runes.filter(rune => !granted.some(item => runeBaseName(item) === runeBaseName(rune)))
@@ -11770,7 +11784,8 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
       return { ...result, runes: runes.slice(0, limit) }
     }
     for (const rune of handwraps.runes) {
-      if (!runes.some(existing => runeBaseName(existing) === runeBaseName(rune))
+      if (!(/^tekko-kagi$/i.test(entry ? namedWeaponBaseName(entry) : result.name) && runeBaseName(rune) === 'Keen')
+        && !runes.some(existing => runeBaseName(existing) === runeBaseName(rune))
         && weaponRuneApplies(entries, { ...result, runes }, rune)) runes.push(rune)
     }
     return { ...result, runes }
