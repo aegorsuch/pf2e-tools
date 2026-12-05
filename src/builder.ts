@@ -649,6 +649,18 @@ export function augmentationSurgeonExpertSlots(c: Character, entries: ContentEnt
   return (ranksAt(prior, entries, level).Medicine ?? 0) >= 2
     ? [{ key: 'augmentation-surgeon-expert', level }] : []
 }
+export function greenwatchExpertSlots(c: Character, entries: ContentEntry[], history = c) {
+  const feat = c.systems.includes('pf2e') ? activeFeatsNamed(c, 'Greenwatch Initiate')[0] : undefined
+  if (!feat) return []
+  const level = featTakenLevel(feat)
+  const key = 'greenwatch-expert'
+  const skillIncreases = { ...c.skillIncreases }
+  delete skillIncreases[key]
+  const prior = { ...c, level, feats: c.feats.filter(candidate => candidate.name !== 'Greenwatch Initiate'),
+    skillIncreases, skillTokenUpgrades: history.skillTokenUpgrades?.filter(purchase => purchase.level <= level
+      && !purchase.payment.some(payment => payment === key || payment.startsWith(`${key}~`))) }
+  return (ranksAt(prior, entries, level + 1).Survival ?? 0) >= 2 ? [{ key, level }] : []
+}
 export function normalizePathfinderAgentSkills(c: Character, entries: ContentEntry[]): Character {
   const slot = pathfinderAgentExpertSlots(c)[0]
   if (!slot || Object.prototype.hasOwnProperty.call(c.skillIncreases ?? {}, slot.key)) return c
@@ -7255,6 +7267,7 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
   const signiferSlots = signiferExpertSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) })
   const pathfinderSlots = pathfinderAgentExpertSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) })
   const surgeonSlots = augmentationSurgeonExpertSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries)
+  const greenwatchSlots = greenwatchExpertSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries)
   const backgroundSlots = [...backgroundLoreIncreaseSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries),
     ...thaumaturgeSkillSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) })]
   const skilledHumanLevel = isSkilledHuman(c) && c.level >= 5 && beforeLevel > 5 ? 5 : undefined
@@ -7267,7 +7280,7 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
     ...augmentationSurgeonGrants.map(grant => grant.level),
     ...(pirateLevel === undefined ? [] : [pirateLevel]), ...(ancestralLevel === undefined ? [] : [ancestralLevel]),
     ...(longevityLevel === undefined ? [] : [longevityLevel]), ...educationSlots.map(slot => slot.level),
-    ...ingenuitySlots.map(slot => slot.level), ...signiferSlots.map(slot => slot.level), ...pathfinderSlots.map(slot => slot.level), ...surgeonSlots.map(slot => slot.level),
+    ...ingenuitySlots.map(slot => slot.level), ...signiferSlots.map(slot => slot.level), ...pathfinderSlots.map(slot => slot.level), ...surgeonSlots.map(slot => slot.level), ...greenwatchSlots.map(slot => slot.level),
     ...backgroundSlots.map(slot => slot.level), ...(skilledHumanLevel === undefined ? [] : [skilledHumanLevel]),
     ...(physicalSlots.length ? [Math.min(c.level, beforeLevel - 1)] : [])])].sort((a, b) => a - b)
   const spentPhysicalSlots = new Set<string>()
@@ -7290,7 +7303,7 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
       const skill = c.skillIncreases?.[slot.key]
       if (skill && ranks[skill] === 1 && isSkillOrLore(skill)) ranks[skill] = 2
     }
-    for (const slot of [...pathfinderSlots, ...surgeonSlots].filter(slot => slot.level === l)) {
+    for (const slot of [...pathfinderSlots, ...surgeonSlots, ...greenwatchSlots].filter(slot => slot.level === l)) {
       const skill = c.skillIncreases?.[slot.key]
       if (skill && ranks[skill] === 1 && isSkillOrLore(skill)) ranks[skill] = 2
     }
@@ -12941,6 +12954,7 @@ function skillIncreaseTokens(c: Character, entries: ContentEntry[], history = c)
     ...officerEducationSlots(c).map(slot => ({ key: slot.key, rank: 2, level: slot.level })),
     ...pathfinderAgentExpertSlots(c).map(slot => ({ key: slot.key, rank: 2, level: slot.level })),
     ...augmentationSurgeonExpertSlots(c, entries).map(slot => ({ key: slot.key, rank: 2, level: slot.level })),
+    ...greenwatchExpertSlots(c, entries, history).map(slot => ({ key: slot.key, rank: 2, level: slot.level })),
     ...signiferExpertSlots(c).map(slot => ({ key: slot.key, rank: 2, level: slot.level, skills: slot.skills })),
     ...mechanicIngenuitySlots(c).map(slot => ({ key: slot.key, rank: rankCap(slot.level), level: slot.level, skills: ['Computers', 'Crafting'] })),
     ...backgroundLoreIncreaseSlots(c, entries).map(slot => ({ ...slot, rank: rankCap(slot.level) })),
@@ -13023,6 +13037,7 @@ export function normalizeGrantedSkillSpending(c: Character, entries: ContentEntr
   const accept = (candidate: Character, removed?: SkillTokenUpgrade) => {
     if (augmentationSurgeonExpertSlots(next, entries).length
       && !augmentationSurgeonExpertSlots(candidate, entries).length) return
+    if (greenwatchExpertSlots(next, entries).length && !greenwatchExpertSlots(candidate, entries).length) return
     const after = spendingState(candidate)
     if (Object.entries(state.ranks).some(([skill, rank]) => (after.ranks[skill] ?? 0) < rank)
       || state.active.some(item => item.purchase !== removed && !after.active.some(other => other.purchase === item.purchase))) return

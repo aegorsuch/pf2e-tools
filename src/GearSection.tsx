@@ -1569,12 +1569,17 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
   const sparkGauntlet = sparkFist && weapons.some(weapon =>
     weaponEquipped(c, entries, weapon) && sparkFistAppliesToGauntlet(c, weaponEntry(entries, weapon.name, weapon.id)))
   const crimsonClaw = weapons.some(weapon => /^Crimson Claw$/i.test(weapon.name))
+  const tekkoKagi = savedWeapons.some(weapon => {
+    const entry = weaponEntry(entries, weapon.name, weapon.id)
+    return /^tekko-kagi$/i.test(String(entry?.data.named_weapon_base ?? entry?.name ?? weapon.name).trim())
+  })
   const replacedTails = new Set(weapons.flatMap(weapon => tailbladeInheritance(c, entries, weapon).replacedTailIds))
   const sorted = weapons.filter(weapon => !replacedTails.has(weapon.id)
     && !(equippedGauntlet && weapon.name === 'Shield Bash' && !!shieldAttachmentSource(c, weapon))
     && (!sparkFist || ![FIST.name, IRON_FIST.name].includes(weapon.name))
     && (!sparkGauntlet || weapon.name !== SPARK_FIST.name)
     && (!crimsonClaw || weapon.name !== FIST.name && !/^(?:vesk )?claws?$/i.test(weapon.name.trim()))
+    && (!tekkoKagi || weapon.name !== FIST.name)
     && !(weapon.attachedTo && ['Bayonet', 'Reinforced Stock'].includes(weapon.name)
       && weapons.some(source => source.id === weapon.attachedTo && source.attachedWeapon === weapon.name))
     && (!weapon.attachedTo || !!shieldAttachmentSource(c, weapon) || weaponEquipped(c, entries, weapon)))

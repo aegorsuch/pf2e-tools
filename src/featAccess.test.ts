@@ -1,7 +1,8 @@
-import { expect, it } from 'vitest'
+import { expect, it, onTestFinished } from 'vitest'
 import { achievementKey, achievementOptions, ethnicityLabel, ethnicityOptions, featAccess, featRarity } from './featAccess'
 import { eligibleFeats, featSelectionPrerequisiteChecker } from './builder'
 import type { Character, ContentEntry } from './types'
+import { getSettings, updateSettings } from './settings'
 
 const character: Character = {
   id: 'c', systems: ['pf2e'], name: 'Test', level: 1, ethnicity: 'Kellid', featAccessOverrides: [],
@@ -208,7 +209,7 @@ it('shares Nidalese Horselords training across both steeds and Born In The Saddl
     expect(featAccess(c, steed)).toMatchObject({ automatic: true, source: 'achievement' })
     expect(featAccess(c, { ...steed, data: { ...steed.data, access: 'You\ufffdre from Nidal.' } }))
       .toMatchObject({ requirement: label, automatic: true })
-    expect(featAccess({ ...c, achievements: [] }, steed)?.automatic).toBe(false)
+    expect(featAccess({ ...c, className: 'Druid', achievements: [] }, steed)?.automatic).toBe(false)
   }
   for (const saved of ['Nidal origin or exposure to Nidalese husbandry', 'Trained with Nidalese Horselords',
     'member of the nidalese horselords', label]) {
@@ -284,6 +285,32 @@ it('groups Lastwall membership access wordings into one named achievement and pr
   expect(featAccess(character, entries[0])).toMatchObject({
     requirement: 'Trained with the Knights of Lastwall', automatic: false,
   })
+})
+
+it('grants Rangers Lastwall, College of Mysteries, and Nidalese Horselords training without satisfying unrelated requirements', () => {
+  const previous = getSettings().rangerTrainingAchievements
+  onTestFinished(() => updateSettings({ rangerTrainingAchievements: previous }))
+  updateSettings({ rangerTrainingAchievements: true })
+  const ranger = { ...character, className: 'Ranger' }
+  const lastwall = { ...feat, data: { access: 'Member of the Knights of Lastwall.' } }
+  const ranked = { ...feat, data: { access: 'Member of the Knights of Lastwall of knight rank.' } }
+  const college = { ...feat, data: { access: 'You are a member of the College of Mysteries' } }
+  const steed = { ...feat, name: 'Chiardmar Steed', data: { access: 'You’re from Nidal.', prerequisite: 'horse animal companion' } }
+  expect(featAccess(ranger, lastwall)).toMatchObject({ automatic: true, source: 'achievement' })
+  expect(featAccess(ranger, college)).toMatchObject({ automatic: true, source: 'achievement' })
+  expect(featAccess(ranger, steed)).toMatchObject({ automatic: true, source: 'achievement' })
+  expect(featSelectionPrerequisiteChecker(ranger, [steed], { key: 'class:6:0', category: 'class', level: 6 })(steed).missing)
+    .toContain('horse animal companion')
+  expect(featAccess(ranger, ranked)?.automatic).toBe(false)
+  expect(featAccess({ ...ranger, className: 'Druid' }, lastwall)?.automatic).toBe(false)
+  expect(featAccess({ ...ranger, className: 'Druid' }, college)?.automatic).toBe(false)
+  expect(featAccess({ ...ranger, className: 'Druid' }, steed)?.automatic).toBe(false)
+  expect(featAccess({ ...ranger, systems: ['sf2e'] }, lastwall)?.automatic).toBe(false)
+  updateSettings({ rangerTrainingAchievements: false })
+  expect(featAccess(ranger, lastwall)?.automatic).toBe(false)
+  expect(featAccess(ranger, college)?.automatic).toBe(false)
+  expect(featAccess(ranger, steed)?.automatic).toBe(false)
+  expect(featAccess({ ...ranger, achievements: ['Trained with the Knights of Lastwall'] }, lastwall)?.automatic).toBe(true)
 })
 
 it.each([

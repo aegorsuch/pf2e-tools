@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { expect, it, vi } from 'vitest'
+import { expect, it, onTestFinished, vi } from 'vitest'
 import { Achievements } from './Achievements'
 import type { Character } from './types'
+import { getSettings, updateSettings } from './settings'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -22,6 +23,46 @@ it('shows Pathfinder Society training checked and locked even without loaded ach
   expect(checkbox.closest('label')?.textContent).toContain('Trained with the Pathfinder Society')
   expect(checkbox.checked).toBe(true)
   expect(checkbox.disabled).toBe(true)
+  expect(save).not.toHaveBeenCalled()
+  await act(async () => root.unmount())
+  container.remove()
+})
+
+it('shows automatic Lastwall training for Rangers and preserves manually selected training', async () => {
+  const previous = getSettings().rangerTrainingAchievements
+  onTestFinished(() => updateSettings({ rangerTrainingAchievements: previous }))
+  updateSettings({ rangerTrainingAchievements: true })
+  const c: Character = { id: 'ranger', name: 'Ranger', className: 'Ranger', systems: ['pf2e'], level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const lastwall = { id: 'lastwall', name: 'Everstand Stance', kind: 'feat' as const, systems: ['pf2e'] as Character['systems'],
+    source: 'official' as const, level: 1, traits: [], description: '', effects: [], updatedAt: 0,
+    data: { access: 'Member of the Knights of Lastwall.' } }
+  const save = vi.fn()
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  await act(async () => root.render(<Achievements c={c} entries={[lastwall]} save={save} />))
+  const details = container.querySelector('details')!
+  await act(async () => { details.open = true; details.dispatchEvent(new Event('toggle')) })
+  const checkbox = () => [...container.querySelectorAll<HTMLInputElement>('input[type=checkbox]')]
+    .find(input => input.closest('label')?.textContent?.includes('Trained with the Knights of Lastwall'))!
+  expect(checkbox().checked).toBe(true)
+  expect(checkbox().disabled).toBe(true)
+  const college = [...container.querySelectorAll<HTMLInputElement>('input[type=checkbox]')]
+    .find(input => input.closest('label')?.textContent?.includes('Trained with the College of Mysteries'))!
+  expect(college.checked).toBe(true)
+  expect(college.disabled).toBe(true)
+  const horselords = () => [...container.querySelectorAll<HTMLInputElement>('input[type=checkbox]')]
+    .find(input => input.closest('label')?.textContent?.includes('Trained with the Nidalese Horselords'))!
+  expect(horselords().checked).toBe(true)
+  expect(horselords().disabled).toBe(true)
+  await act(async () => updateSettings({ rangerTrainingAchievements: false }))
+  expect(checkbox().checked).toBe(false)
+  expect(checkbox().disabled).toBe(false)
+  await act(async () => root.render(<Achievements c={{ ...c, achievements: ['Trained with the Knights of Lastwall'] }} entries={[lastwall]} save={save} />))
+  expect(checkbox().checked).toBe(true)
+  expect(checkbox().disabled).toBe(false)
   expect(save).not.toHaveBeenCalled()
   await act(async () => root.unmount())
   container.remove()

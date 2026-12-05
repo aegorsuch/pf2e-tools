@@ -1,4 +1,5 @@
 import type { Character, ContentEntry } from './types'
+import { getSettings } from './settings'
 
 export interface FeatAccessCheck {
   requirement: string
@@ -16,9 +17,15 @@ interface AchievementOption {
 const achievementCache = new WeakMap<ContentEntry[], AchievementOption[]>()
 const narrativeAccess = /\b(?:defeat(?:ed)?|befriend|initiated|trained (?:by|with)|defender training|attended|encountered|invited|executed|mission|help|side with|permission|exposure to|members?|attendant rank|knights of lastwall|tian xia origin)\b/i
 const LASTWALL_MEMBERSHIP = 'Member of the Knights of Lastwall'
-const LASTWALL_TRAINING = 'Trained with the Knights of Lastwall'
+export const LASTWALL_TRAINING = 'Trained with the Knights of Lastwall'
+export const MYSTERIES_TRAINING = 'Trained with the College of Mysteries'
 const PATHFINDER_MEMBERSHIP = 'Member of the Pathfinder Society'
 export const PATHFINDER_TRAINING = 'Trained with the Pathfinder Society'
+export function automaticAchievements(c: Character) {
+  return [PATHFINDER_TRAINING,
+    ...(c.systems.includes('pf2e') && c.className === 'Ranger' && getSettings().rangerTrainingAchievements
+      ? [LASTWALL_TRAINING, MYSTERIES_TRAINING, NIDALESE_HORSELORDS] : [])]
+}
 const COBYSLARNI_OR_PATHFINDER = /^affiliation with cobyslarni or the pathfinder society[.!?]?$/i
 const SHACKLES_TRAVEL = 'Traveled through the Shackles'
 const TIAN_ELEMENTALISM = 'Tian Xia origin or exposure to Tian elementalism'
@@ -255,7 +262,7 @@ export function featAccess(c: Character, entry: ContentEntry): FeatAccessCheck |
   const ancestry = key === DWARVEN_DEFENDER.toLowerCase() && c.ancestry?.toLowerCase() === 'dwarf'
     || !!heritage && alternatives.some(alternative => alternative.replace(/[.!?]+$/, '') === `${heritage} heritage`)
   const achievements = new Set(c.achievements?.map(achievementKey))
-  achievements.add(achievementKey(PATHFINDER_TRAINING))
+  for (const training of automaticAchievements(c)) achievements.add(achievementKey(training))
   const achievement = (key === ALKENSTAR_OR_MANA_WASTES
     ? achievements.has(key) || achievements.has(achievementKey(ALKENSTAR)) || achievements.has(achievementKey(MANA_WASTES))
       || blackPowderFeat(entry) && achievements.has(achievementKey(NIXBRIX_CHALLENGE))

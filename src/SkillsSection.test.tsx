@@ -2344,6 +2344,22 @@ it.each([false, true])('spends Augmentation Surgeon replacement expert token thr
   expect(skillRankBudget(c, [mechanic]).expert).toBe(before - 1)
 })
 
+it.each([false, true])('spends Greenwatch replacement expert token through skill controls (conversion %s)', conversion => {
+  const previous = getSettings().skillTokenConversion
+  updateSettings({ skillTokenConversion: conversion })
+  onTestFinished(() => updateSettings({ skillTokenConversion: previous }))
+  let c: Character = { ...base, systems: ['pf2e'], className: 'Ranger', level: 4,
+    feats: [{ name: 'Greenwatch Initiate', type: 'Class Feat', level: 4, slot: 'class:4:0' }],
+    skillPicks: ['Survival', 'Athletics'], skillIncreases: { 3: 'Survival' } }
+  const tree = () => SkillsSection({ c, entries: [ranger], save: patch => { c = { ...c, ...patch } } })
+  const before = skillRankBudget(c, [ranger]).expert
+  expect(findButtons(tree()).get('Athletics Expert')?.disabled).toBe(false)
+  ;(findButtons(tree()).get('Athletics Expert')!.onClick as () => void)()
+  expect(c.skillIncreases?.['greenwatch-expert']).toBe('Athletics')
+  expect(ranksAt(c, [ranger]).Athletics).toBe(2)
+  expect(skillRankBudget(c, [ranger]).expert).toBe(before - 1)
+})
+
 it('preserves a previously selected Pathfinder Agent skill as a refundable expert token', () => {
   const previous = getSettings().pathfinderAgent
   updateSettings({ pathfinderAgent: true })
@@ -2610,13 +2626,16 @@ it.each(Object.entries(INITIATE_TRAINING))('returns redundant Expert spending fr
   const before = JSON.stringify(c)
   expect(skillRankBudget(c, [ranger]).expert).toBe(1)
   expect(ranksAt(c, [ranger])[skill]).toBe(3)
-  expect(builder.normalizeGrantedSkillSpending(c, [ranger]).skillIncreases).toEqual({ 5: 'Nature', 7: skill })
+  expect(builder.normalizeGrantedSkillSpending(c, [ranger]).skillIncreases)
+    .toEqual(source === 'Greenwatch Initiate' ? c.skillIncreases : { 5: 'Nature', 7: skill })
   expect(JSON.stringify(c)).toBe(before)
   expect(skillRankBudget({ ...c, feats: [] }, [ranger]).expert).toBe(0)
   expect(skillRankBudget({ ...c, level: 3 }, [ranger]).expert).toBe(0)
   const tree = SkillsSection({ c, entries: [ranger], save: patch => { c = { ...c, ...patch } } })
   ;(findButtons(tree).get('Athletics Expert')!.onClick as () => void)()
-  expect(c.skillIncreases).toEqual({ 3: 'Athletics', 5: 'Nature', 7: skill })
+  expect(c.skillIncreases).toEqual(source === 'Greenwatch Initiate'
+    ? { 3: skill, 5: 'Nature', 7: skill, 'greenwatch-expert': 'Athletics' }
+    : { 3: 'Athletics', 5: 'Nature', 7: skill })
   expect(ranksAt(c, [ranger])).toMatchObject({ [skill]: 3, Athletics: 2 })
   expect(skillRankBudget(c, [ranger]).expert).toBe(0)
 })

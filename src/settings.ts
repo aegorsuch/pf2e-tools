@@ -28,6 +28,7 @@ export interface Settings {
   ignoreArchetypeFeatMinimums: boolean
   // House rule: Rangers get Snarecrafter Dedication for free at level 2, locked in the Dedications section
   rangerSnarecrafter: boolean
+  rangerTrainingAchievements: boolean
   pathfinderAgent: boolean
   bloodragerClassFeat: boolean
   higherBloodRageBleed: boolean
@@ -163,7 +164,7 @@ const DEFAULTS: Settings = {
   repeatableDeityDomain: true, repeatableAncestralCantrip: true, repeatableTouchOfTheSea: true, torchGoblinScaldingSpit: true, singleAdditionalArms: true, singleAugmentedBody: true, freeSecondBoneBlade: true, singleDistantTelepath: true,
   disableAncientElfMultitalented: true, disableBeastmasterWardenSpells: true, beastmasterMagicRequiresSpellcasting: true,
   exclusiveCyborgHearts: true, cyberbornTestSubjectFeat: true, autoClassSkills: false, orderExplorerSkills: true,
-  autoLores: false, deityLore: true, ysokiAncestralLorePlaces: true, freeArchetype: true, ignoreArchetypeFeatMinimums: true, rangerSnarecrafter: false, pathfinderAgent: true,
+  autoLores: false, deityLore: true, ysokiAncestralLorePlaces: true, freeArchetype: true, ignoreArchetypeFeatMinimums: true, rangerSnarecrafter: false, rangerTrainingAchievements: true, pathfinderAgent: true,
   bloodragerClassFeat: true, higherBloodRageBleed: true, warriorLegendClearTheWay: true, orcTattooedHistorian: true, shoantiUnifyingEmblem: true, historianEyeSlash: true, dwarfStalwartDefender: true,
   bardAnimalTrainer: true, bardBeastmaster: true, bardCavalier: true, envoyFieldAgent: true, envoyAugmented: true, mysticFieldAgent: true,
   mysticXenoDruid: true, mechanicFieldAgent: true, mechanicAugmented: true, alchemistAugmented: true, mechanicGrenadier: true,

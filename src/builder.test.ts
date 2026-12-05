@@ -273,6 +273,39 @@ it('preserves converted Medicine spending that qualifies for the Surgeon replace
   expect(builder.skillTokenState(c, []).active).toHaveLength(1)
 })
 
+it('adds a Greenwatch expert token only when Survival was already expert at acquisition', () => {
+  const feat = { name: 'Greenwatch Initiate', type: 'Class Feat', level: 4, slot: 'class:4:0' }
+  const prior: Character = { ...base, level: 8, className: undefined, background: undefined,
+    feats: [], skillPicks: ['Survival', 'Athletics'], skillIncreases: { 3: 'Survival' } }
+  const c = { ...prior, feats: [feat] }
+  expect(builder.greenwatchExpertSlots(c, [])).toEqual([{ key: 'greenwatch-expert', level: 4 }])
+  expect(skillRankBudget(c, []).expert).toBe(skillRankBudget(prior, []).expert + 1)
+  expect(normalizeGrantedSkillSpending(c, []).skillIncreases?.[3]).toBe('Survival')
+  expect(ranksAt({ ...c, skillIncreases: { 3: 'Survival', 'greenwatch-expert': 'Athletics' } }, []).Athletics).toBe(2)
+  expect(builder.greenwatchExpertSlots({ ...c, level: 3 }, [])).toEqual([])
+  expect(builder.greenwatchExpertSlots({ ...c, skillIncreases: { 7: 'Survival' } }, [])).toEqual([])
+  expect(builder.greenwatchExpertSlots({ ...c, systems: ['sf2e'] }, [])).toEqual([])
+})
+
+it('preserves converted Survival expertise that qualifies for Greenwatch replacement', () => {
+  const previous = getSettings().skillTokenConversion
+  updateSettings({ skillTokenConversion: true })
+  onTestFinished(() => updateSettings({ skillTokenConversion: previous }))
+  const early: Character = { ...base, level: 3, className: undefined, background: undefined,
+    feats: [], skillPicks: ['Survival', 'Athletics'] }
+  const purchases = builder.skillTokenPurchase(early, [], 'Survival', 2)
+  expect(purchases).toBeDefined()
+  const c: Character = { ...early, level: 4, skillTokenUpgrades: purchases,
+    feats: [{ name: 'Greenwatch Initiate', type: 'Class Feat', level: 4 }] }
+  expect(builder.greenwatchExpertSlots(c, [])).toHaveLength(1)
+  expect(normalizeGrantedSkillSpending(c, []).skillTokenUpgrades).toEqual(purchases)
+  expect(builder.skillTokenState(c, []).available).toContainEqual(
+    expect.objectContaining({ key: 'greenwatch-expert', rank: 2 }))
+  const spent = { ...c, skillIncreases: { 'greenwatch-expert': 'Athletics' } }
+  expect(ranksAt(spent, []).Athletics).toBe(2)
+  expect(builder.skillTokenState(spent, []).inactive).toEqual([])
+})
+
 it('grants Physical Training at its selected level and replaces only previously mastered skills', () => {
   const previous = getSettings().skillTokenConversion
   updateSettings({ skillTokenConversion: false })

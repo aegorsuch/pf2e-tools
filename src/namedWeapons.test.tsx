@@ -76,6 +76,23 @@ it('builds Skeletal Claw only as Tekko-Kagi with Bolster Undead and clean persis
   }
 })
 
+it('hides Fist when a Tekko-Kagi is owned, including named and stowed variants', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['Skeletal Claw', 'Tekko-Kagi'].includes(String(hit._source?.name))), 'pf2e')
+  for (const displayOnly of [false, true]) {
+    const render = (weapons: OwnedWeapon[]) => renderToStaticMarkup(
+      <WeaponList c={{ ...c, weapons }} entries={entries} save={() => {}} displayOnly={displayOnly} />)
+    expect(render([])).toContain('>Fist<')
+    for (const name of ['Tekko-Kagi', 'Skeletal Claw']) {
+      const weapon = { ...owned(name), stowed: true }
+      const html = render([weapon])
+      expect(html).not.toContain('>Fist<')
+      expect(html).toContain('Tekko-Kagi')
+      expect(weapon.name).toBe(name)
+    }
+  }
+})
+
 it('scales Skeletal Claw runes on Orichalcum and inherits handwrap Grapple and Shove on Tekko-Kagi', () => {
   const before = getSettings()
   onTestFinished(() => updateSettings(before))
@@ -773,6 +790,20 @@ it('applies Wintershot fundamental and Frost runes, preserves upgrades, and show
     }
   }
   expect(weapon.runes).toEqual([])
+})
+
+it('omits the Wintershot summary strike asterisk while retaining its abilities', () => {
+  const artifact = { ...winterArtifact, description: winterArtifact.description.replace(
+    'This +3 major striking greater frost holy composite shortbow ignores mist and precipitation.',
+    'Wintershot is a +3 major striking greater frost holy composite shortbow. When making a Strike with Wintershot, targets don’t gain concealment from the effects of mist or precipitation, and circumstance penalties to attacks imparted from strong winds are negated.') }
+  const entries = catalog.map(entry => entry.id === artifact.id ? artifact : entry)
+  for (const displayOnly of [false, true]) {
+    const markup = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [owned('Wintershot (Artifact)')] }}
+      entries={entries} save={() => {}} displayOnly={displayOnly} />)
+    expect(markup).not.toContain('Wintershot (Artifact) note')
+    expect(markup).toContain('Ignores concealment from mist or precipitation')
+    expect(markup).toContain('Auroral Shine')
+  }
 })
 
 it('resolves former Wintershot bow names to the artifact composite longbow', () => {

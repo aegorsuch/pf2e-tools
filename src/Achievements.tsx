@@ -1,18 +1,23 @@
 import { useMemo, useState } from 'react'
-import { achievementDisplayKey, achievementKey, achievementOptions, PATHFINDER_TRAINING } from './featAccess'
+import { achievementDisplayKey, achievementKey, achievementOptions, automaticAchievements } from './featAccess'
+import { useSettings } from './settings'
 import type { SectionProps } from './builder'
 
 export function Achievements({ c, entries, save }: SectionProps) {
   const [opened, setOpened] = useState(false)
   const [query, setQuery] = useState('')
-  const options = useMemo(() => {
-    const available = achievementOptions(entries)
-    const key = achievementDisplayKey(PATHFINDER_TRAINING)
-    return available.some(option => option.key === key) ? available
-      : [...available, { key, requirement: PATHFINDER_TRAINING, feats: [] }].sort((a, b) => a.requirement.localeCompare(b.requirement))
-  }, [entries])
+  useSettings()
+  const automatic = automaticAchievements(c)
+  const available = useMemo(() => achievementOptions(entries), [entries])
+  const options = [...available]
+  for (const requirement of automatic) {
+    const key = achievementDisplayKey(requirement)
+    if (!options.some(option => option.key === key)) options.push({ key, requirement, feats: [] })
+  }
+  options.sort((a, b) => a.requirement.localeCompare(b.requirement))
+  const automaticKeys = new Set(automatic.map(achievementDisplayKey))
   const selected = new Set((c.achievements ?? []).map(achievementDisplayKey))
-  selected.add(achievementDisplayKey(PATHFINDER_TRAINING))
+  for (const key of automaticKeys) selected.add(key)
   const q = query.trim().toLowerCase()
   const shown = options.filter(option => !q || [option.requirement, ...option.feats].some(text => text.toLowerCase().includes(q)))
   return (
@@ -27,7 +32,7 @@ export function Achievements({ c, entries, save }: SectionProps) {
         <ul className="achievement-list">
           {shown.map(option => <li key={option.key}>
             <label>
-              <input type="checkbox" checked={selected.has(option.key)} disabled={option.key === achievementDisplayKey(PATHFINDER_TRAINING)} onChange={event => {
+              <input type="checkbox" checked={selected.has(option.key)} disabled={automaticKeys.has(option.key)} onChange={event => {
                 const next = new Set((c.achievements ?? []).map(achievementKey))
                 if (event.target.checked) next.add(option.key)
                 else for (const key of next) if (achievementDisplayKey(key) === option.key) next.delete(key)
