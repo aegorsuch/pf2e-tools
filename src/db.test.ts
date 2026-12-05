@@ -92,6 +92,26 @@ it('migrates only legacy Finesse Scimitars while preserving owned weapon fields'
   }))
 })
 
+it('removes retired Ancestral Embrace hide armor from saved gear but keeps the item', async () => {
+  const leather = { id: 'leather', name: 'Ancestral Embrace Leather Armor', potency: 0, resilient: 0, runes: [], worn: true }
+  const hide = { ...leather, id: 'hide', name: 'Ancestral Embrace Hide Armor' }
+  const heavyHide = { ...leather, id: 'heavy-hide', name: 'Ancestral Embrace Heavy Hide Armor' }
+  const alias = { ...leather, id: 'alias', name: 'Ancestral Embrace' }
+  const character: Character = { id: 'ancestral-armor', name: 'Test', systems: ['pf2e'], level: 1,
+    className: 'Cleric', abilities: { str: 10, dex: 14, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], armors: [leather, hide, heavyHide, alias],
+    equipment: [{ name: 'Ancestral Embrace', qty: 1 }, { name: hide.name, qty: 1 }, { name: heavyHide.name, qty: 1 }],
+    lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  mocks.characters.toArray.mockResolvedValueOnce([character])
+
+  await ensureSupplementalContent()
+
+  expect(mocks.characters.put).toHaveBeenCalledWith(expect.objectContaining({
+    armors: [leather],
+    equipment: [{ name: 'Ancestral Embrace', qty: 1 }],
+  }))
+})
+
 it.each(['homebrew:dervish-dance', 'homebrew:guardbreak'].flatMap(id =>
   [{ updatedAt: 1, deleted: false, refresh: true }, { updatedAt: 2, deleted: false, refresh: false },
     { updatedAt: 1, deleted: true, refresh: false }].map(state => ({ ...state, id }))))('refreshes only unedited bundled feats: %o', async state => {

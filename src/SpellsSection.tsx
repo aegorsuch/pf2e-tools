@@ -3,7 +3,7 @@ import { ritualChoiceOptions, ritualChoiceSlots } from './ritualChoices'
 import { apparitionLimit, attunedApparitions, primaryApparition, type Apparition } from './apparitions'
 import { confirmRemoval } from './confirmRemoval'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { ABILITIES, ABILITY_LABEL, abilityMod, activeAnimalFeatures, activeBattleForm, activeFeatsNamed, activeUntamedShiftEffects, boneShieldActive, boneShieldChange, canopyCrawlerAffects, canopyCrawlerTarget, championDevotionOptions, classSpellcasting, companionSpellTarget, equippedHands, focusSpells, investigatorMethodologies, investedArmor, isMagicHideActive, isSpellActive, knowsSpell, magicHideChange, proficiencyBonus, protectCompanionTarget, protectCompanionTargets, ranksAt, rogueRackets, signed, spellActiveChange, spellRemovalChange, totalArmHands, totalHandCapacity, untamedShiftChoices, wornArmor, type SectionProps } from './builder'
+import { ABILITIES, ABILITY_LABEL, abilityMod, activeAnimalFeatures, activeBattleForm, activeFeatsNamed, activeUntamedShiftEffects, boneShieldActive, boneShieldChange, canopyCrawlerAffects, canopyCrawlerTarget, championDevotionOptions, classSpellcasting, companionSpellTarget, equippedHands, focusSpells, investigatorMethodologies, isMagicHideActive, isSpellActive, knowsSpell, magicHideChange, proficiencyBonus, protectCompanionTarget, protectCompanionTargets, ranksAt, rogueRackets, signed, spellActiveChange, spellRemovalChange, totalArmHands, totalHandCapacity, untamedShiftChoices, type SectionProps } from './builder'
 import { ANIMAL_FEATURES, PERSISTENT_SPELLS } from './supplemental'
 import { persistentSpellLocked } from './builder'
 import type { Character, ContentEntry } from './types'
@@ -30,7 +30,7 @@ import { getSettings } from './settings'
 import { witchwarperParadox, witchwarperRepertoireSlots, witchwarperSpellOptions } from './witchwarper'
 import { spellAccessGranted } from './featAccess'
 import { ANCESTRAL_AVATAR, ANIMAL_FORMS, CAYPIN_FORM, LASHUNTA_CREATURE_FORMS, animalBattleForm, crocodileBattleForm, DINOSAUR_FORMS, INSECT_FORMS, insectBattleForm } from './battleForms'
-import { isAncestralEmbrace, isAncestralHide } from './namedArmor'
+import { isAncestralEmbrace } from './namedArmor'
 import { familiarSpellBenefits } from './familiarAbilities'
 import { PYRE_ENERGY_TYPES } from './hellknight'
 import { matchesSpellTrait, spellTraits, SpellTraitFilter } from './SpellTraitFilter'
@@ -1770,9 +1770,6 @@ function characterRituals(c: Character, entries: ContentEntry[]) {
     const source = selectedFeatEntry(c, entries, feat.name, feat.sourceId)
     for (const name of source?.ritualGrants ?? []) grantedNames.add(name.toLowerCase())
   }
-  const armor = wornArmor(c, entries)
-  if (getSettings().ancestralHideRitual && armor && isAncestralHide(armor.name) && investedArmor(c, entries, armor))
-    grantedNames.add('collective memories')
   const ritualNames = [...new Map([...manualNames, ...grantedNames, ...selectedNames].map(name => [name.toLowerCase(), name])).values()]
     .sort((a, b) => a.localeCompare(b))
   const selected = new Set(grantedNames)

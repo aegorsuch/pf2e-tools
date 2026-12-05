@@ -14,6 +14,16 @@ db.version(1).stores({
 
 export const newId = () => crypto.randomUUID()
 
+const removedAncestralArmorNames = new Set([
+  'Ancestral Embrace',
+  'Ancestral Embrace Hide Armor',
+  'Ancestral Embrace Heavy Hide Armor',
+])
+const removedAncestralEquipmentNames = new Set([
+  'Ancestral Embrace Hide Armor',
+  'Ancestral Embrace Heavy Hide Armor',
+])
+
 export async function ensureSupplementalContent() {
   const [supplemental, { sfSpecificWeapons }] = await Promise.all([
     import('./supplemental'),
@@ -46,12 +56,16 @@ export async function ensureSupplementalContent() {
       })
       const weapons = mobile.weapons?.map(weapon => weapon.name === 'Finesse Scimitar'
         ? { ...weapon, name: 'Scimitar' } : weapon)
-      const equipment = mobile.equipment.map(item => item.name === 'Finesse Scimitar'
-        ? { ...item, name: 'Scimitar' } : item)
+      const armors = mobile.armors?.filter(armor => !removedAncestralArmorNames.has(armor.name))
+      const equipment = mobile.equipment
+        .filter(item => !removedAncestralEquipmentNames.has(item.name))
+        .map(item => item.name === 'Finesse Scimitar' ? { ...item, name: 'Scimitar' } : item)
+      const armorChanged = !!armors && armors.length !== mobile.armors?.length
       const updated = feats.some((feat, index) => feat !== mobile.feats[index])
         || weapons?.some((weapon, index) => weapon !== mobile.weapons?.[index])
+        || armorChanged || equipment.length !== mobile.equipment.length
         || equipment.some((item, index) => item !== mobile.equipment[index])
-        ? { ...mobile, feats, weapons, equipment } : mobile
+        ? { ...mobile, feats, weapons, equipment, ...(armorChanged ? { armors } : {}) } : mobile
       if (updated !== character) await db.characters.put({ ...updated, updatedAt: Date.now() })
     }
     if (!await db.content.get(HAFT_STRIKER_WEAPON.id)) await db.content.add(HAFT_STRIKER_WEAPON)

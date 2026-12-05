@@ -141,8 +141,6 @@ export interface Settings {
   barbarianWarJavelinAccess: boolean
   giantRageAllWeapons: boolean
   heavyHideArmor: boolean
-  ancestralHideGrisantian: boolean
-  ancestralHideRitual: boolean
   briarGreatsword: boolean
   briarKeen: boolean
   briarMaxSharpness: boolean
@@ -185,7 +183,7 @@ const DEFAULTS: Settings = {
   testSubjectDatajackScaling: true,
   studentOfApotheosisStrengthWisdom: true, iconFreeBoosts: true, cultistFreeBoosts: true, singleTrainingFeats: true, inventorFirearmAccess: true,
   inventorArmorGauntlets: true, inventorArmorScaling: true, gauntletHandwrapRunes: true, sparkFistGauntlets: true, earthbreakerScaling: true, faultlineHammerEnhancements: true, scimitarScaling: true, sarenraeScimitar: true, combinationWeaponScaling: true, compositeLongbowScaling: true, mammothBowRunes: true, trickyPickEnhancements: true, kukriEnhancements: true, giantRageAllWeapons: true, spiderLegLivingWeapon: true, animalFeatureFinesseJaws: true, necksplitterScaling: true, shieldSpikesWounding: true, sanguineKlarReinforcing: true, sanguineKlarAutoGrade: true, sanguineKlarKeen: true, stoneraiserOrichalcum: true, butcheringAxeScaling: true, orcKnuckleDagger: true, stabbingShotStance: true, bucklerMeleeFinesse: true, freeHandFinesse: true, staffAcrobatSpear: true,
-  heavyHideArmor: true, ancestralHideGrisantian: true, ancestralHideRitual: true, briarGreatsword: true, briarKeen: true, briarMaxSharpness: true, scaleIgroonBoss: true, scaleIgroonSpikes: true,
+  heavyHideArmor: true, briarGreatsword: true, briarKeen: true, briarMaxSharpness: true, scaleIgroonBoss: true, scaleIgroonSpikes: true,
   staffAcrobatNoPrerequisites: true, whirlwindStanceNoPrerequisites: true, unarmedCountsAsWeapons: true,
   barbarianIgnoreAgile: true, barbarianWarJavelinAccess: true, warmaskScaling: true, automaticGear: true, cyborgTestSubject: true,
   singleAnimalCompanion: true, protectCompanionAll: true, familiarFastMovementAllSpeeds: true, aquaticPetFamiliar: true,

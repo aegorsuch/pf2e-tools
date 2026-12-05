@@ -569,7 +569,7 @@ it('toggles Ancestral Embrace Avatar in statuses and reports its active form', (
   let c: Character = { id: 'avatar', name: 'Test', systems: ['pf2e'], level: 20,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],
     equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
-    armors: [{ id: 'armor', name: 'Ancestral Embrace Hide Armor', worn: true, potency: 0, resilient: 0, runes: [] }] }
+    armors: [{ id: 'armor', name: 'Ancestral Embrace Leather Armor', worn: true, potency: 0, resilient: 0, runes: [] }] }
   const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
   const content = () => StatusesContent({ c, entries: [], save })
   expect(renderToStaticMarkup(content())).toContain('aria-label="Avatar status"')

@@ -719,15 +719,16 @@ it('provides actionable healing and Ancestral Embrace Avatar in item spells', ()
   const charm = make('Healing Charm', 'item', 'Activate Two Actions; Frequency once per day; Effect You cast a 3rd-rank heal spell.')
   const c: Character = { ...base, equipment: [{ name: charm.name, qty: 1 }],
     armors: [{ id: 'armor', name: embrace.name, worn: true, potency: 0, resilient: 0, runes: [] }] }
-  const avatarGrant = itemSpells(c, [embrace, hide, avatar, charm, heal]).find(spell => spell.name === 'Avatar')!
+  const avatarEntries = [embrace, hide, official('Leather Armor'), avatar, charm, heal]
+  const avatarGrant = itemSpells(c, avatarEntries).find(spell => spell.name === 'Avatar')!
   expect(avatarGrant.usageKey).toEqual(JSON.stringify([avatarGrant.source.id, 'activation', 3]))
-  const html = renderToStaticMarkup(<SpellsSection c={c} entries={[embrace, hide, avatar, charm, heal]} save={() => {}} />)
+  const html = renderToStaticMarkup(<SpellsSection c={c} entries={avatarEntries} save={() => {}} />)
   expect(html).toContain('aria-label="Avatar options"')
   expect(html).toContain('aria-label="Avatar active"')
   expect(html).toContain('aria-label="Roll Heal: 2-action healing"')
 })
 
-it.each(['Ancestral Embrace', 'Ancestral Embrace Leather Armor', 'Ancestral Embrace Hide Armor', 'Ancestral Embrace Heavy Hide Armor'])(
+it.each(['Ancestral Embrace', 'Ancestral Embrace Leather Armor'])(
   'tracks Ancestral Embrace activations and synchronizes Avatar uses for %s', name => {
     const entries = [official('Ancestral Embrace'), official('Hide Armor'), official('Leather Armor'), official('Avatar')]
     let c: Character = { ...base, armors: [{ id: 'armor', name, worn: true, potency: 0, resilient: 0, runes: [] }] }
