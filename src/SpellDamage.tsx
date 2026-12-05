@@ -607,6 +607,12 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
         { label: '1-action healing', dice: rank, sides: name === 'Heal Animal' ? 8 : 10, type: 'HP' },
         { label: '2-action healing', dice: rank, sides: name === 'Heal Animal' ? 8 : 10, bonus: 8 * rank, type: 'HP' },
       ] : []
+    case 'Soothing Mist':
+      return rank >= 2 ? [
+        { label: 'Healing', dice: rank, sides: 8, type: 'HP' },
+        { label: 'Undead damage', dice: rank, sides: 8, type: 'vitality' },
+        { label: 'Persistent damage', dice: 0, sides: 0, bonus: rank, type: 'persistent vitality' },
+      ] : []
     case 'Slime Spit':
       return rank >= 1 ? [{ label: 'Damage', dice: 2 * rank, sides: 6, type: 'poison' }] : []
     case 'Inject Nanobots':
@@ -1032,6 +1038,9 @@ function DragonTurretActions({ tradition, actions, damageBonus }: { tradition?: 
 }
 
 export function SpellActions({ c, name, rank, entry, spellcastingModifier, actionOverride, damageBonus = 0, tradition }: { c?: Character; name: string; rank: number; entry?: ContentEntry; spellcastingModifier?: number; actionOverride?: string; damageBonus?: number; tradition?: string }) {
+  if (['Warning Stripes', 'Soothing Mist', "Ranger's Bramble", 'Gluttonous Growth', 'Pulverizing Wake'].includes(name))
+    return <><ActionIcon entry={entry} actions={actionOverride ?? (name === 'Warning Stripes' ? 'Single Action' : 'Two Actions')} />
+      <SpellDamageRolls c={c} name={name} rank={rank} damageBonus={damageBonus} /></>
   if (name === 'Dragon Turret' && rank >= 10)
     return <DragonTurretActions tradition={tradition} actions={actionOverride ?? 'Three Actions'} damageBonus={damageBonus} />
   if (name === 'Ignition' && rank >= 1)

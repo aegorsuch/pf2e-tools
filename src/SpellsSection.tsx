@@ -2438,7 +2438,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     }
   }
   const controls = (name: string, rank = Math.ceil(c.level / 2), spellcastingModifier?: number, spell?: ContentEntry) => <>
-    {name !== 'Dragon Turret' && !spellActionRolls(name, rank, spell ?? entries.find(entry => entry.kind === 'spell' && entry.name === name), spellcastingModifier).length
+    {!['Dragon Turret', 'Warning Stripes', 'Soothing Mist', "Ranger's Bramble", 'Gluttonous Growth', 'Pulverizing Wake'].includes(name) && !spellActionRolls(name, rank, spell ?? entries.find(entry => entry.kind === 'spell' && entry.name === name), spellcastingModifier).length
       && <SpellDamageRolls c={c} name={name} rank={rank} spellcastingModifier={spellcastingModifier}
         damageBonus={bloodRageSpellDamage(c, entries, spell ?? entries.find(entry => entry.kind === 'spell' && entry.name === name))}
         energyType={typeof spell?.data.dragon_breath_energy === 'string' ? spell.data.dragon_breath_energy : undefined} />}
@@ -3702,7 +3702,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
             : spell.name === 'Summon Plant or Fungus'
             ? <SummonPlantActions c={c} save={save} entry={spell.entry} rank={spell.rank} actions={spell.actions}
               slainCreatureRank={/^Shadowed Scale, the Jungle Secret$/i.test(spell.source.name)} />
-            : spell.name === 'Soothe' || spell.name === 'Heal' || spell.name === 'Electric Arc'
+            : ['Soothe', 'Heal', 'Electric Arc', 'Warning Stripes', 'Soothing Mist', "Ranger's Bramble", 'Gluttonous Growth', 'Pulverizing Wake'].includes(spell.name)
             ? <SpellActions c={c} name={spell.name} entry={spell.entry} rank={spell.rank} actionOverride={spell.actions} />
             : spell.actions ? <ActionIcon actions={spell.actions}
             showOther={!/^10 minutes$/i.test(spell.actions.trim()) && !((spell.name === 'Creation'

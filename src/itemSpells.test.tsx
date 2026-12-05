@@ -716,6 +716,16 @@ it.each(['At will', 'Staff charges', 'once per hour'])('renders %s spells and fa
   if (frequency !== 'once per hour') expect(html).not.toContain('class="focus-point"')
 })
 
+it('shows a separate Warning Stripes damage roll for item spells with an activation action', () => {
+  const source = make('Poison Charm', 'item', 'Activate Two Actions; Frequency once per day; Effect You cast a 3rd-rank warning stripes spell.')
+  const spell = { ...make('Warning Stripes', 'spell'), level: 3, data: { actions: 'Single Action' } }
+  const c: Character = { ...base, equipment: [{ name: source.name, qty: 1 }] }
+  const markup = renderToStaticMarkup(<SpellsSection c={c} entries={[source, spell]} save={() => {}} />)
+  expect(markup).toContain('aria-label="Two Actions"')
+  expect(markup).toContain('aria-label="Roll Warning Stripes: Damage"')
+  expect(markup).toContain('>2d8 Poison</button>')
+})
+
 it('uses highest mental ability and class proficiency for Germinator Tangle Vine', () => {
   const previous = getSettings()
   onTestFinished(() => updateSettings(previous))

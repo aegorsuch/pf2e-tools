@@ -1236,7 +1236,7 @@ it('uses a spell action icon for a supported damage roll and keeps non-rolling s
   expect(passive).toContain('aria-label="Two Actions"')
   expect(passive).not.toContain('<button')
   const multiple = renderToStaticMarkup(<SpellActions name="Pulverizing Wake" rank={7} entry={entry} />)
-  expect(multiple.match(/<button /g)).toHaveLength(1)
+  expect(multiple.match(/<button /g)).toHaveLength(2)
   expect(multiple).toContain('Strike bonus')
   expect(multiple).toContain('Cone')
   expect(multiple).toContain('3d8 sonic')
@@ -2039,6 +2039,78 @@ it('shows Warning Stripes damage without a contact label', () => {
   const markup = renderToStaticMarkup(<SpellDamageRolls name="Warning Stripes" rank={10} />)
   expect(markup).toContain('5d8 Poison')
   expect(markup).not.toMatch(/contact damage/i)
+})
+
+it('rolls Warning Stripes damage separately from casting for granted and manually added spells', () => {
+  const spell: ContentEntry = { id: 'warning-stripes', name: 'Warning Stripes', systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 3, traits: ['Focus', 'Ranger'], description: '',
+    data: { actions: 'Single Action', warden_spell_tier: 'Master' }, effects: [], updatedAt: 0 }
+  const c: Character = { id: 'ranger', systems: ['pf2e'], name: 'Test', level: 9, className: 'Ranger',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Masterful Warden', type: 'Class Feat', level: 8, choice: spell.name }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const cases: [Character, ContentEntry[]][] = [
+    [c, [spell]],
+    [{ ...c, feats: [], spells: [{ name: spell.name, rank: 3, cantrip: false }] }, [spell]],
+    [{ ...c, feats: [], spells: [{ name: spell.name, rank: 3, cantrip: false }] }, []],
+  ]
+  for (const [character, entries] of cases) {
+    const markup = renderToStaticMarkup(<SpellsSection c={character} entries={entries} save={() => {}} />)
+    expect(markup).toContain('aria-label="Single Action"')
+    expect(markup).toContain('aria-label="Roll Warning Stripes: Damage"')
+    expect(markup).toContain('>3d8 Poison</button>')
+    expect(markup.match(/aria-label="Roll Warning Stripes: Damage"/g)).toHaveLength(1)
+  }
+  const setResult = vi.fn()
+  vi.mocked(useState).mockReturnValueOnce([undefined, setResult])
+  const roll = DamageRoll({ name: spell.name, damage: spellDamage(spell.name, 5)[0], toggleResult: true })
+  const button = Children.toArray(roll.props.children).find(child => isValidElement(child) && child.type === 'button')
+  if (!isValidElement<{ onClick: () => void }>(button)) throw new Error('Missing Warning Stripes damage roll')
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  button.props.onClick()
+  expect(setResult).toHaveBeenCalledWith(3)
+})
+
+it('rolls Soothing Mist healing and undead damage separately at heightened ranks', () => {
+  expect(spellDamage('Soothing Mist', 1)).toEqual([])
+  for (const rank of [2, 5, 10]) {
+    expect(spellDamage('Soothing Mist', rank)).toEqual([
+      { label: 'Healing', dice: rank, sides: 8, type: 'HP' },
+      { label: 'Undead damage', dice: rank, sides: 8, type: 'vitality' },
+      { label: 'Persistent damage', dice: 0, sides: 0, bonus: rank, type: 'persistent vitality' },
+    ])
+    const spell: ContentEntry = { id: 'mist', name: 'Soothing Mist', systems: ['pf2e'], kind: 'spell',
+      source: 'official', level: 2, traits: ['Focus', 'Ranger'], description: '',
+      data: { actions: 'Two Actions', warden_spell_tier: 'Advanced' }, effects: [], updatedAt: 0 }
+    const c: Character = { id: 'ranger', systems: ['pf2e'], name: 'Test', level: Math.max(4, 2 * rank - 1), className: 'Ranger',
+      abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+      feats: [{ name: 'Advanced Warden', type: 'Class Feat', level: 4, choice: spell.name }],
+      equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+    const markup = renderToStaticMarkup(<SpellsSection c={c} entries={[spell]} save={() => {}} />)
+    for (const label of ['Healing', 'Undead damage', 'Persistent damage'])
+      expect(markup).toContain(`aria-label="Roll Soothing Mist: ${label}"`)
+    expect(markup).toContain(`${rank}d8 HP`)
+    expect(markup).toContain(`${rank}d8 Vitality`)
+    expect(markup).toContain(`${rank} Persistent Vitality`)
+  }
+})
+
+it.each([
+  ["Ranger's Bramble", ['Damage']],
+  ['Gluttonous Growth', ['Sustain damage']],
+  ['Pulverizing Wake', ['Strike bonus', 'Cone']],
+] as const)('shows independent %s damage rolls beside its casting action', (name, labels) => {
+  const entry: ContentEntry = { id: name, name, systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 3, traits: ['Focus', 'Ranger'], description: '',
+    data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+  const c: Character = { id: 'ranger', systems: ['pf2e'], name: 'Test', level: 19, className: 'Ranger',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], spells: [{ name, rank: 3, cantrip: false }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const markup = renderToStaticMarkup(<SpellsSection c={c} entries={[entry]} save={() => {}} />)
+  expect(markup).toContain('aria-label="Two Actions"')
+  for (const label of labels)
+    expect(markup.match(new RegExp(`aria-label="Roll ${name.replace("'", '&#x27;')}: ${label}"`, 'g'))).toHaveLength(1)
 })
 
 it('shows compact Bramble Bush formulas without changing terrain damage or accessible labels', () => {
