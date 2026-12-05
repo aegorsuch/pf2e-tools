@@ -6734,8 +6734,10 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
         : c.thaumaturge?.implements?.indexOf('Shield') === 1 ? 5 : 1,
     })
   }
-  for (const feat of activeFeatsNamed(c, "Thaumaturge's Investiture"))
-    grants.push({ name: 'Incredible Investiture', source: feat.name, level: featTakenLevel(feat) })
+  for (const feat of activeFeatsNamed(c, "Thaumaturge's Investiture")) {
+    if (!tokens(selectedFeatEntry(c, entries, feat.name, feat.sourceId)?.data.grants_feats).includes('Incredible Investiture'))
+      grants.push({ name: 'Incredible Investiture', source: feat.name, level: featTakenLevel(feat) })
+  }
   for (const feat of activeFeatsNamed(c, 'Pathfinder Agent Dedication').filter(feat => !c.feats.includes(feat))) {
     grants.push({ name: feat.name, source: c.className!, level: 2 })
   }

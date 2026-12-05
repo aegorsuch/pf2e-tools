@@ -1,9 +1,11 @@
 import { expect, it } from 'vitest'
-import { eligibleFeats, featSelectionLevel, investedItemLimit } from './builder'
+import { automaticFeatGrants, eligibleFeats, featSelectionLevel, investedItemLimit, plannedSlots } from './builder'
+import { mapAonHit } from './aon'
 import { dailyCraftingOptions, dailyCraftingSources } from './dailyCrafting'
 import { knownFormulas } from './formulas'
 import { ritualChoiceOptions, ritualChoiceSlots } from './ritualChoices'
 import type { Character, ContentEntry } from './types'
+import pfSnapshot from '../public/data/aon-pf2e.json?raw'
 
 const base: Character = { id: 'thaumaturge', name: 'Thaumaturge', className: 'Thaumaturge', systems: ['pf2e'], level: 20,
   abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 18 },
@@ -21,6 +23,27 @@ it('uses Incredible Investiture and scales Thaumaturge investiture with Charisma
   for (const [cha, limit] of [[16, 12], [18, 14], [20, 16], [22, 18], [24, 20], [28, 20]])
     expect(investedItemLimit({ ...c, abilities: { ...base.abilities, cha } })).toBe(limit)
   expect(investedItemLimit({ ...c, level: 9 })).toBe(10)
+})
+
+it.each([false, true])('grants Incredible Investiture once without a spurious replacement slot (catalog grant %s)', catalogGrant => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pfSnapshot)
+  const entries = hits.filter(hit => ["Thaumaturge's Investiture", 'Incredible Investiture'].includes(String(hit._source?.name)))
+    .map(hit => mapAonHit(hit, 'pf2e')).filter((entry): entry is ContentEntry => !!entry)
+    .map(entry => entry.name === "Thaumaturge's Investiture" && !catalogGrant
+      ? { ...entry, data: { ...entry.data, grants_feats: '' } } : entry)
+  expect(entries).toHaveLength(2)
+  if (catalogGrant) expect(entries.find(entry => entry.name === "Thaumaturge's Investiture")?.data.grants_feats)
+    .toBe('Incredible Investiture')
+  const c = { ...base, feats: [feat("Thaumaturge's Investiture", 10)] }
+  expect(automaticFeatGrants(c, entries).filter(grant => grant.name === 'Incredible Investiture'))
+    .toEqual([{ name: 'Incredible Investiture', source: "Thaumaturge's Investiture", level: 10 }])
+  expect(plannedSlots(c, entries).filter(slot => slot.redundantFeat === 'Incredible Investiture')).toHaveLength(0)
+  const alreadyKnown = { ...c, feats: [
+    { ...feat('Incredible Investiture', 11), type: 'General Feat', slot: 'general:11:0' },
+    feat("Thaumaturge's Investiture", 12),
+  ] }
+  expect(plannedSlots(alreadyKnown, entries).filter(slot => slot.redundantFeat === 'Incredible Investiture'))
+    .toHaveLength(1)
 })
 
 it.each([false, true])('limits Elaborate Talisman Esoterica to two selections, second at fourteen (metadata %s)', repeatable => {
