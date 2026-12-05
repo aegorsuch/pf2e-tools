@@ -274,6 +274,11 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
         { label: 'Hazardous terrain', dice: 1, sides: 4, bonus: heightened, type: 'piercing', hideLabel: true },
       ]
     }
+    case 'Sticky Fire': {
+      const dice = 1 + Math.floor((rank - 2) / 2)
+      return rank >= 2 ? [{ label: 'Damage', dice, sides: 8, type: 'fire',
+        additional: { label: 'Persistent', dice, sides: 8, type: 'persistent fire' } }] : []
+    }
     case 'Ignition':
       return rank >= 1 ? [6, 4].map(sides => ({
         label: sides === 4 ? 'Ranged' : 'Melee', dice: rank + 1, sides, type: 'fire',
