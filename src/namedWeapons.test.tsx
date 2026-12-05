@@ -73,6 +73,12 @@ it('builds Skeletal Claw only as Tekko-Kagi with Bolster Undead and clean persis
     expect(attack.additionalDamage).toContainEqual(expect.objectContaining({ value: '1d4 persistent void',
       note: expect.stringContaining('1d10 persistent void instead') }))
     expect(weaponHands(entries, weapon, c)).toBe(0)
+    for (const displayOnly of [false, true]) {
+      const markup = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [weapon] }} entries={entries} save={() => {}} displayOnly={displayOnly} />)
+      expect(markup).not.toContain('title="This +1 striking tekko-kagi')
+      expect(markup).toContain('1d4 Persistent Void')
+      expect(markup).toContain('Bolster Undead')
+    }
   }
 })
 
