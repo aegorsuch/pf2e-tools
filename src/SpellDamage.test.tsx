@@ -2035,6 +2035,12 @@ it("shows Ranger's Bramble damage without a save-outcome label", () => {
   expect(markup).not.toMatch(/critical failure/i)
 })
 
+it('shows only the Gluttonous Growth damage formula on its roll button', () => {
+  const markup = renderToStaticMarkup(<SpellDamageRolls name="Gluttonous Growth" rank={5} />)
+  expect(markup).toContain('>4d6 Piercing</button>')
+  expect(markup).not.toContain('Sustain')
+})
+
 it('shows Warning Stripes damage without a contact label', () => {
   const markup = renderToStaticMarkup(<SpellDamageRolls name="Warning Stripes" rank={10} />)
   expect(markup).toContain('5d8 Poison')
@@ -2097,7 +2103,7 @@ it('rolls Soothing Mist healing and undead damage separately at heightened ranks
 
 it.each([
   ["Ranger's Bramble", ['Damage']],
-  ['Gluttonous Growth', ['Sustain damage']],
+  ['Gluttonous Growth', ['Damage']],
   ['Pulverizing Wake', ['Strike bonus', 'Cone']],
 ] as const)('shows independent %s damage rolls beside its casting action', (name, labels) => {
   const entry: ContentEntry = { id: name, name, systems: ['pf2e'], kind: 'spell',
@@ -2204,7 +2210,7 @@ it('renders rank-scaled rollers beside owned spells and omits unavailable spell 
   expect(markup).toContain('title="Damage: 9d4 persistent bleed">9d4 Persistent Bleed</button>')
   expect(markup).not.toContain('Contact damage:')
   expect(markup).not.toContain('Critical failure:')
-  expect(markup).toContain('Sustain damage: 14d6 piercing')
+  expect(markup).toContain('title="Damage: 14d6 piercing">14d6 Piercing</button>')
   expect(markup).toContain('Cone: 11d8 sonic')
   expect(markup).toContain('aria-label="Roll Heal Animal: 1-action healing"')
   expect(markup).toContain('title="Two Actions; 2-action healing: 10d8+80 HP"')

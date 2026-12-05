@@ -634,7 +634,7 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
     case "Ranger's Bramble":
       return rank >= 3 ? [{ label: 'Damage', dice: 2 + rank - 3, sides: 4, type: 'persistent bleed' }] : []
     case 'Gluttonous Growth':
-      return rank >= 5 ? [{ label: 'Sustain damage', dice: 4 + 2 * (rank - 5), sides: 6, type: 'piercing' }] : []
+      return rank >= 5 ? [{ label: 'Damage', dice: 4 + 2 * (rank - 5), sides: 6, type: 'piercing' }] : []
     case 'Pulverizing Wake':
       return rank >= 5 ? [
         { label: 'Strike bonus', dice: 3, sides: 8, type: 'sonic' },
