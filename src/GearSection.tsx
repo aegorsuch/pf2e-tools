@@ -2127,8 +2127,6 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           {/^Skyrider Sword(?: \(Greater\))?$/.test(namedSource) && w.skyriderFlightActive && canRideSkyrider(c, entries) && weaponHeld(c, entries, w)
             && <SourceNote source="Skyrider Sword" note="While riding, Strike with this weapon only through its Flying Strike activation." />}
           {a.entry?.data.named_weapon_rules_missing && <small role="status">Named weapon enhancement details unavailable. Configure its runes and consult the item rules.</small>}
-          {String(a.entry?.data.named_weapon_source ?? '').startsWith('Wintershot') && <SourceNote source="Wintershot"
-            note={`Ignores concealment from mist or precipitation; negates strong-wind attack penalties${a.entry?.data.named_weapon_source === 'Wintershot' ? ' up to -2' : ''}. Activations are tracked manually.`} />}
           {String(a.entry?.data.named_weapon_source ?? '').startsWith('Wintershot') && abilities.every(ability => ability.name === 'Summary' || ability.name === 'Senses')
             && <small role="status">Wintershot activation details unavailable. Sync content or open its item description.</small>}
           {abilities.filter(ability => ability.name !== 'Summary').map(ability => <details key={ability.name}>

@@ -782,9 +782,7 @@ it('applies Wintershot fundamental and Frost runes, preserves upgrades, and show
     expect(activations[2]).toContain('<summary>Signal Flare ')
     expect(activations[2]).toContain('Counteract rank 9')
     expect(markup).not.toContain('Wintershot activation details unavailable.')
-    expect(markup).toContain('Ignores concealment from mist or precipitation')
-    expect(markup).not.toContain('up to -2')
-    expect(markup).toContain('Activations are tracked manually')
+    expect(markup).not.toContain('aria-label="Wintershot note"')
     expect(markup).toContain('1 (hold)')
     expect(markup).toContain('2 (shoot)')
     if (!displayOnly) {
@@ -804,7 +802,7 @@ it('omits the Wintershot summary strike asterisk while retaining its abilities',
     const markup = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [owned('Wintershot (Artifact)')] }}
       entries={entries} save={() => {}} displayOnly={displayOnly} />)
     expect(markup).not.toContain('Wintershot (Artifact) note')
-    expect(markup).toContain('Ignores concealment from mist or precipitation')
+    expect(markup).not.toContain('aria-label="Wintershot note"')
     expect(markup).toContain('Auroral Shine')
   }
 })
