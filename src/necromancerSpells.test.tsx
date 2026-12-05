@@ -508,24 +508,24 @@ it.each([
 
 it('shows only spell categories the character has, and no spell section without spells', () => {
   const html = render(base, [spell('Harm')])
-  expect(html).toContain('aria-pressed="true">Class Spells</button>')
+  expect(html).toMatch(/aria-pressed="true">Class Spells \d+\/\d+<\/button>/)
   for (const label of ['Innate Spells', 'Item Spells'])
-    expect(html).not.toContain(`>${label}</button>`)
+    expect(html).not.toContain(`>${label} `)
   expect(html).not.toContain('>Rituals ')
   const champion = render({ ...base, className: 'Champion' }, [])
-  expect(champion).not.toContain('>Class Spells</button>')
-  expect(champion).toContain('aria-pressed="true">Focus Spells</button>')
+  expect(champion).not.toContain('>Class Spells ')
+  expect(champion).toContain('aria-pressed="true">Focus Spells 0/1</button>')
   for (const className of ['Monk', 'Ranger', 'Fighter'])
     expect(renderToStaticMarkup(<SpellsPanel c={{ ...base, className }} entries={[]} save={() => {}} />)).toBe('')
 })
 
 it('hides class spells for focus-only classes', () => {
-  expect(render({ ...base, className: 'Druid' }, [])).toContain('aria-pressed="true">Class Spells</button>')
+  expect(render({ ...base, className: 'Druid' }, [])).toMatch(/aria-pressed="true">Class Spells \d+\/\d+<\/button>/)
   expect(render({ ...base, className: 'Champion', spellcasting: {
     ability: 'cha', tradition: 'Divine', rank: 1, slots: { 1: 2 },
-  } }, [])).not.toContain('>Class Spells</button>')
+  } }, [])).not.toContain('>Class Spells ')
   expect(render({ ...base, className: 'Champion', spells: [{ name: 'Fear', rank: 1, cantrip: false }] }, [spell('Fear')]))
-    .toContain('aria-pressed="true">Class Spells</button>')
+    .toContain('aria-pressed="true">Class Spells 1/1</button>')
 })
 
 it('shows ritual tab for known or feat-granted rituals and falls back when none remain', () => {
@@ -535,7 +535,7 @@ it('shows ritual tab for known or feat-granted rituals and falls back when none 
   expect(render({ ...champion, feats: [taken('Undead Creator', 1)] }, [creator])).toContain('>Rituals 1/1</button>')
   expect(render({ ...champion, feats: [taken('Undead Creator', 2)] }, [creator])).not.toContain('>Rituals ')
   vi.mocked(useState).mockReturnValueOnce(['rituals', vi.fn()])
-  expect(render(champion, [])).toContain('aria-pressed="true">Focus Spells</button>')
+  expect(render(champion, [])).toContain('aria-pressed="true">Focus Spells 0/1</button>')
 })
 
 it('shows the same tradition and spellcasting DC in class and focus tabs', () => {

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import { ClassChoiceSlot } from './ClassChoiceSlot'
 import { SpellsContent } from './SpellsSection'
@@ -13,6 +14,43 @@ import type { Character, ContentEntry } from './types'
 const base: Character = { id: 'choices', name: 'Choices', className: 'Thaumaturge', systems: ['pf2e'], level: 17,
   abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 18 },
   feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+
+it('counts selected spells and available choices in every spell subcategory', () => {
+  const entry = (name: string, kind: ContentEntry['kind'], traits: string[] = []): ContentEntry => ({
+    id: name, name, kind, systems: ['pf2e'], source: 'official', level: 1, traits,
+    description: '', data: { tradition: 'Arcane' }, effects: [], updatedAt: 0,
+  })
+  const entries: ContentEntry[] = [
+    entry('Light', 'spell', ['Cantrip']), entry('Fear', 'spell'), entry('Focus Spell', 'spell', ['Focus']),
+    { ...entry('Innate Grant', 'feat'), spellGrants: [{ kind: 'innate', spells: ['Light'], rank: 1, tradition: 'Arcane' }] },
+    { ...entry('Feat Grant', 'feat'), spellGrants: [{ kind: 'feat', spells: ['Fear'], rank: 1, tradition: 'Arcane' }] },
+    { ...entry('Charm', 'item'), spellGrants: [{ kind: 'innate', spells: ['Light', 'Fear'], rank: 1 }] },
+  ]
+  const c: Character = { ...base, className: 'Fighter',
+    feats: ['Innate Grant', 'Feat Grant'].map(name => ({ name, type: 'Class Feat', level: 1 })),
+    spells: [{ name: 'Focus Spell', rank: 1, cantrip: false }], equipment: [{ name: 'Charm', qty: 1 }],
+    spellcasting: { ability: 'int', tradition: 'Arcane', rank: 1, slots: { 0: 2, 1: 1 },
+      prepared: { '0:0': 'Light', '1:0': 'Fear' } } }
+  const render = (c: Character) => renderToStaticMarkup(<SpellsContent c={c} entries={entries} save={() => {}} />)
+  const html = render(c)
+  for (const label of ['Class Spells 2/3', 'Focus Spells 1/1', 'Innate Spells 1/1', 'Feat Spells 1/1', 'Item Spells 2/2'])
+    expect(html).toContain(`>${label}</button>`)
+  expect(render({ ...c, spellcasting: { ...c.spellcasting!, spentSlots: ['1:0'] } }))
+    .toContain('>Class Spells 2/3</button>')
+  expect(render({ ...c, spellcasting: { ...c.spellcasting!, prepared: { '0:0': 'Light' } } }))
+    .toContain('>Class Spells 1/3</button>')
+})
+
+it.each(['Mage Automaton', 'Fey-Touched Gnome', 'Wellspring Gnome'])('counts empty and selected %s innate choices once', heritage => {
+  const light: ContentEntry = { id: 'light', name: 'Light', kind: 'spell', systems: ['pf2e'], source: 'official',
+    level: 0, traits: ['Cantrip'], description: '', data: { tradition: 'Arcane, Primal' }, effects: [], updatedAt: 0 }
+  const c = { ...base, heritage }
+  const render = (c: Character) => renderToStaticMarkup(<SpellsContent c={c} entries={[light]} save={() => {}} />)
+  expect(render(c)).toContain('>Innate Spells 0/1</button>')
+  expect(render({ ...c, mageAutomatonCantrip: 'Light',
+    gnomeHeritageMagic: { tradition: 'Arcane', cantrips: { Arcane: 'Light', Primal: 'Light' } } }))
+    .toContain('>Innate Spells 1/1</button>')
+})
 
 it('uses searchable implement slots, excludes duplicates and confirms clearing dependent choices', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)

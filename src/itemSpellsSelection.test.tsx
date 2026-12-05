@@ -70,17 +70,20 @@ it.each([
     expect(picker.closest('div[hidden]')).toBeNull()
     expect(picker.closest('section')?.querySelector('h5')?.textContent).toBe('Item Spells')
     expect([...picker.options].map(option => option.value)).toEqual(['', ...options])
-    expect(container.querySelector('.spell-category-tabs')?.textContent).toContain('Item Spells')
+    expect(container.querySelector('.spell-category-tabs')?.textContent).toContain('Item Spells 0/1')
     await act(async () => { picker.value = options[0]; picker.dispatchEvent(new Event('change', { bubbles: true })) })
     expect(c.itemSpellChoices?.[source.id]).toBe(options[0])
+    expect(container.querySelector('.spell-category-tabs')?.textContent).toContain('Item Spells 1/1')
     expect(container.querySelector('.innate-spell-row .spell-title')?.textContent).toContain(options[0])
     expect(container.querySelectorAll('.innate-spell-row')).toHaveLength(1)
     const use = container.querySelector<HTMLButtonElement>(`button[aria-label^="Spend ${options[0]} ("]`)!
     await act(async () => use.click())
     expect(container.querySelector('[aria-label="0 of 1 uses remaining"]')).not.toBeNull()
+    expect(container.querySelector('.spell-category-tabs')?.textContent).toContain('Item Spells 1/1')
     const clear = container.querySelector<HTMLButtonElement>(`button[aria-label="Clear ${options[0]} spell slot"]`)!
     await act(async () => clear.click())
     expect(c.itemSpellChoices?.[source.id]).toBe('')
+    expect(container.querySelector('.spell-category-tabs')?.textContent).toContain('Item Spells 0/1')
     const reopened = container.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!
     await act(async () => { reopened.value = options.at(-1)!; reopened.dispatchEvent(new Event('change', { bubbles: true })) })
     expect(container.querySelector('.innate-spell-row .spell-title')?.textContent).toContain(options.at(-1))

@@ -2879,11 +2879,6 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
   const slotIncreaseNotesByRank = useMemo(() => spellSlotIncreaseNotes(c, entries), [c, entries])
   const allFocus = [...otherFocus.map(spell => ({ name: spell.name, entryId: undefined, index: -1 })),
     ...listedSpells.filter(spell => spell.group === 'Focus Spells')].sort((a, b) => a.name.localeCompare(b.name))
-  const rituals = characterRituals(c, entries)
-  const categories = ([['class', 'Class Spells'], ['focus', 'Focus Spells'], ['innate', 'Innate Spells'], ['feat', 'Feat Spells'],
-    ['items', 'Item Spells'], ['rituals', `Rituals ${rituals.ritualNames.length}/${rituals.ritualNames.length + rituals.emptySlots.length}`]] as const)
-    .filter(([value]) => value === 'focus' ? available.focus || allFocus.length > 0 : available[value])
-  const activeCategory = categories.some(([value]) => value === category) ? category : categories[0]?.[0]
   const renderSpellGroup = (group: string, source = listedSpells) => <section className="innate-spell-group" key={group}>
     <h5>{group}</h5>
     <SpellColumns />
@@ -3053,6 +3048,39 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
   const renderMergedGrant = (grant: typeof special[number]) => {
     return renderGrantRow(grant)
   }
+  const classSelections = [
+    ...(witchwarper ? witchwarperRepertoireSlots(c, benefits.cantrip).map(slot => !!(slot.granted || slot.value))
+      : classSlotRanks.flatMap(({ rank, count }) => Array.from({ length: count }, (_, index) => {
+        const { extra, slotKey } = slotKeyForIndex(rank, count, index)
+        return !!(extra?.spell || sc?.prepared?.[slotKey] || slotKey === 'library-robes' && c.libraryScroll?.spell)
+      }))),
+    ...(!witchwarper && !classSlotRanks.length ? listedSpells.filter(spell => spell.group !== 'Focus Spells').map(() => true) : []),
+    ...investigatorClassChoices.map(slot => !!slot.entry),
+    ...Array.from({ length: activeFeatsNamed(c, 'Minor Magic').length ? 2 : 0 }, (_, index) => !!minorMagicChoiceSlots[index]?.entry),
+    ...tattooChoiceSlots.filter(mergeTattooChoice).map(slot => !!slot.entry),
+    ...classFeatSpells.map(() => true),
+  ]
+  const innateSelections = innateGroups.flatMap(group => [
+    ...group.grants.map(() => true), ...group.choices.map(slot => !!slot.entry),
+  ])
+  if (c.systems.includes('pf2e') && c.level >= 1
+    && (c.heritage === 'Mage Automaton' || ['fey-touched gnome', 'wellspring gnome'].includes(c.heritage?.toLowerCase() ?? ''))
+    && !innate.some(grant => grant.source === c.heritage)) innateSelections.push(false)
+  const missingDevotion = Number(c.className === 'Champion' && c.level >= 1
+    && !focus.some(spell => spell.source === 'Devotion Spells'))
+  const rituals = characterRituals(c, entries)
+  const categoryCounts = {
+    class: [classSelections.filter(Boolean).length, classSelections.length],
+    focus: [allFocus.length, allFocus.length + missingDevotion],
+    innate: [innateSelections.filter(Boolean).length, innateSelections.length],
+    feat: [otherSpecialSpells.length, otherSpecialSpells.length],
+    items: [items.length, items.length + itemChoices.filter(choice => !choice.spell).length],
+    rituals: [rituals.ritualNames.length, rituals.ritualNames.length + rituals.emptySlots.length],
+  }
+  const categories = ([['class', 'Class Spells'], ['focus', 'Focus Spells'], ['innate', 'Innate Spells'], ['feat', 'Feat Spells'],
+    ['items', 'Item Spells'], ['rituals', 'Rituals']] as const)
+    .filter(([value]) => value === 'focus' ? available.focus || allFocus.length > 0 : available[value])
+  const activeCategory = categories.some(([value]) => value === category) ? category : categories[0]?.[0]
   return (
       <div className="character-section-content">
       {intensified && <span><DamageRoll name="Intensified Element Stance"
@@ -3062,7 +3090,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       <div className="gear-tabs spell-category-tabs" role="group" aria-label="Spell categories">
         {categories.map(([value, label]) =>
           <button key={value} type="button" className={activeCategory === value ? 'on' : ''}
-            aria-pressed={activeCategory === value} onClick={() => setCategory(value)}>{label}</button>)}
+            aria-pressed={activeCategory === value} onClick={() => setCategory(value)}>{label} {categoryCounts[value].join('/')}</button>)}
       </div>
       <div hidden={activeCategory !== 'feat'}>
         {renderSpecialGroups(otherSpecialSpells)}
