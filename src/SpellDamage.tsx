@@ -227,6 +227,8 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
       return rank >= 5 ? [{ label: 'Damage', dice: 10 + 2 * (rank - 5), sides: 6, type: 'cold' }] : []
     case 'Wall of Fire':
       return rank >= 4 ? [{ label: 'Damage', dice: rank, sides: 6, type: 'fire' }] : []
+    case 'Wall of Ice':
+      return rank >= 5 ? [{ label: 'Terrain damage', dice: 2 + Math.floor((rank - 5) / 2), sides: 6, type: 'cold', hideLabel: true }] : []
     case 'Blazing Bolt':
       return rank >= 2 ? [1, 2, 3].map(actions => ({
         label: `${actions}-action damage per target`, dice: actions === 1 ? rank : 2 * rank, sides: 6, type: 'fire',
@@ -1034,8 +1036,8 @@ function DragonTurretActions({ tradition, actions, damageBonus }: { tradition?: 
 }
 
 export function SpellActions({ c, name, rank, entry, spellcastingModifier, actionOverride, damageBonus = 0, tradition }: { c?: Character; name: string; rank: number; entry?: ContentEntry; spellcastingModifier?: number; actionOverride?: string; damageBonus?: number; tradition?: string }) {
-  if (['Warning Stripes', 'Soothing Mist', "Ranger's Bramble", 'Gluttonous Growth', 'Pulverizing Wake'].includes(name))
-    return <><ActionIcon entry={entry} actions={actionOverride ?? (name === 'Warning Stripes' ? 'Single Action' : 'Two Actions')} />
+  if (['Warning Stripes', 'Soothing Mist', "Ranger's Bramble", 'Gluttonous Growth', 'Pulverizing Wake', 'Wall of Ice'].includes(name))
+    return <><ActionIcon entry={entry} actions={actionOverride ?? (name === 'Warning Stripes' ? 'Single Action' : name === 'Wall of Ice' ? 'Three Actions' : 'Two Actions')} />
       <SpellDamageRolls c={c} name={name} rank={rank} damageBonus={damageBonus} /></>
   if (name === 'Dragon Turret' && rank >= 10)
     return <DragonTurretActions tradition={tradition} actions={actionOverride ?? 'Three Actions'} damageBonus={damageBonus} />

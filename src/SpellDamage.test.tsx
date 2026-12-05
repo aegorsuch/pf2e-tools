@@ -2041,6 +2041,25 @@ it('shows only the Gluttonous Growth damage formula on its roll button', () => {
   expect(markup).not.toContain('Sustain')
 })
 
+it('rolls Wall of Ice terrain damage separately and heightens every two ranks', () => {
+  expect(spellDamage('Wall of Ice', 4)).toEqual([])
+  for (const [rank, dice] of [[5, 2], [6, 2], [7, 3], [9, 4], [10, 4]]) {
+    const damage = spellDamage('Wall of Ice', rank)[0]
+    expect(damage).toMatchObject({ label: 'Terrain damage', dice, sides: 6, type: 'cold' })
+    const markup = renderToStaticMarkup(<SpellActions name="Wall of Ice" rank={rank} damageBonus={4} />)
+    expect(markup).toContain('aria-label="Three Actions"')
+    expect(markup).toContain(`>${dice}d6 Cold</button>`)
+  }
+  const setResult = vi.fn()
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  vi.mocked(useState).mockReturnValueOnce([undefined, setResult])
+  const roll = DamageRoll({ name: 'Wall of Ice', damage: spellDamage('Wall of Ice', 7)[0], toggleResult: true })
+  const button = Children.toArray(roll.props.children).find(child => isValidElement(child) && child.type === 'button')
+  if (!isValidElement<{ onClick: () => void }>(button)) throw new Error('Missing Wall of Ice damage roll')
+  button.props.onClick()
+  expect(setResult).toHaveBeenCalledWith(3)
+})
+
 it('shows Warning Stripes damage without a contact label', () => {
   const markup = renderToStaticMarkup(<SpellDamageRolls name="Warning Stripes" rank={10} />)
   expect(markup).toContain('5d8 Poison')

@@ -519,6 +519,9 @@ it.each(['Frost Furs', 'Frost Furs Hide Armor'])('provides both Frost Furs spell
   ])
   expect(spells[0].usageKey).not.toBe(spells[1].usageKey)
   expect(spells.map(spell => itemSpellUses(c, spell)?.remaining)).toEqual([1, 1])
+  const markup = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
+  expect(markup).toContain('aria-label="Roll Wall of Ice: Terrain damage"')
+  expect(markup).toContain('>2d6 Cold</button>')
   const used = { ...c, itemSpellUses: { [spells[0].usageKey]: [0] } }
   expect(spells.map(spell => itemSpellUses(used, spell)?.remaining)).toEqual([0, 1])
   expect(itemSpells({ ...c, armors: [{ ...armor, worn: false }] }, entries)).toEqual([])
