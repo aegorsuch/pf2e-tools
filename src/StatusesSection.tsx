@@ -548,10 +548,11 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
   const grant = grantedFeatSpells(c, entries).find(spell => spell.source === 'Heroic Presence')
   const summonedUndead = c.summonedUndead
   const summonedFiend = c.summonedFiend
-  const entrenchArmors = ownedArmors(c, entries).filter(armor => hasArmorEntrenchMelee(armor.name))
-  const inheritorArmors = ownedArmors(c, entries).filter(armor => isInheritorPlate(armor.name))
-  const mountainArmors = ownedArmors(c, entries).filter(armor => isMountainArmor(armor.name))
-  const incendiaryArmors = ownedArmors(c, entries).filter(armor => isIncendiaryArmor(armor.name))
+  const statusArmors = ownedArmors(c, entries)
+  const entrenchArmors = statusArmors.filter(armor => hasArmorEntrenchMelee(armor.name))
+  const inheritorArmors = statusArmors.filter(armor => isInheritorPlate(armor.name))
+  const mountainArmors = statusArmors.filter(armor => isMountainArmor(armor.name))
+  const incendiaryArmors = statusArmors.filter(armor => isIncendiaryArmor(armor.name))
   const cursedWeakness = warriorLegendWeakness(c, entries)
   const ancestralAvatarAvailable = isAncestralEmbrace(wornArmor(c, entries)?.name)
   const avatarEntry = ancestralAvatarAvailable ? entries.find(entry => entry.kind === 'spell' && !entry.deleted && entry.name === 'Avatar'
