@@ -146,9 +146,9 @@ it('reports no matches even when the selected option remains visible', () => {
 })
 
 it.each([
-  ['name', ['Alpha', 'Beta', 'Unknown']],
-  ['level', ['Beta', 'Alpha', 'Unknown']],
-  ['level-desc', ['Alpha', 'Beta', 'Unknown']],
+  ['name', ['Alpha', 'Beta', 'Gamma', 'Unknown']],
+  ['level', ['Alpha', 'Gamma', 'Beta', 'Unknown']],
+  ['level-desc', ['Beta', 'Gamma', 'Alpha', 'Unknown']],
 ] as const)('sorts picker options by %s before pagination', (sort, expected) => {
   const setSort = vi.fn()
   const setLimit = vi.fn()
@@ -164,9 +164,9 @@ it.each([
     found.push({ type: child.type, props: child.props })
     visit(child.props.children as ReactNode)
   })
-  visit(SearchableSelect({ 'aria-label': 'Rune', value: '', optionLevel: value => ({ alpha: 10, beta: 2 } as Record<string, number>)[value],
+  visit(SearchableSelect({ 'aria-label': 'Rune', value: '', optionLevel: value => ({ alpha: 2, beta: 10, gamma: 5 } as Record<string, number>)[value],
     children: <><option value="">Choose rune</option><option value="alpha">Alpha</option>
-      <option value="beta">Beta</option><option value="unknown" disabled>Unknown</option></> }))
+      <option value="beta">Beta</option><option value="gamma">Gamma</option><option value="unknown" disabled>Unknown</option></> }))
   const buttons = found.filter(item => item.type === 'button' && String(item.props['aria-label']).startsWith('Rune: '))
   expect(buttons.map(item => String(item.props['aria-label']).replace('Rune: ', '')).slice(1)).toEqual(expected)
   expect(buttons.at(-1)?.props.disabled).toBe(true)

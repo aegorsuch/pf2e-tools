@@ -419,7 +419,7 @@ export async function fetchAonHits(system: GameSystem, fetchFn: typeof fetch, on
           if (comp.maneuver) s.companion_maneuver = comp.maneuver
           if (comp.maneuverActionUrl) s.companion_maneuver_action_url = comp.maneuverActionUrl
         }
-        if (!['feat', 'heritage', 'background', 'spell', 'trait', 'class-feature', 'implement', 'armor-group', 'weapon-group', 'animal-companion-specialization', 'animal-companion-advanced', 'familiar-ability', 'familiar-specific'].includes(category) && !SUBCLASS_CLASSES[category]
+        if (!['feat', 'heritage', 'background', 'spell', 'ritual', 'trait', 'class-feature', 'implement', 'armor-group', 'weapon-group', 'animal-companion-specialization', 'animal-companion-advanced', 'familiar-ability', 'familiar-specific'].includes(category) && !SUBCLASS_CLASSES[category]
           && !usesFullItemRules(s)) delete s.markdown
       }
       hits.push(hit)

@@ -48,7 +48,7 @@ export function SearchableSelect({ label, emptyLabel = 'Choose', buttonClassName
   const searchable = useMemo(() => alwaysSearchable || !!optionLevel || !!optionSpell || (optionCount ?? selectOptionCount(children)) > 10, [children, optionCount, alwaysSearchable, optionLevel, optionSpell])
   const options = useMemo(() => selectOptionList(children), [children])
   const levelFor = useMemo(() => {
-    if (!optionLevel || !open || sort !== 'level') return undefined
+    if (!optionLevel || !open || sort !== 'level' && sort !== 'level-desc') return undefined
     const levels = new Map<string, number | undefined>()
     return (value: string) => {
       if (!levels.has(value)) levels.set(value, optionLevel(value))

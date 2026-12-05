@@ -100,7 +100,7 @@ it('adds rituals through one plus button until full and frees confirmed removals
     feats: [{ name: 'Thaumaturgic Ritualist', type: 'Class Feat', level: 4 }] }
   const rituals: ContentEntry[] = Array.from({ length: 7 }, (_, index) => ({
     id: `ritual-${index}`, name: `Uncommon Ritual ${index + 1}`, kind: 'ritual', systems: ['pf2e'],
-    source: 'official', level: 4, traits: ['Uncommon'], description: 'Ritual rules.',
+    source: 'official', level: index === 0 ? 2 : 4, traits: ['Uncommon'], description: 'Ritual rules.',
     data: { primary_check: 'Religion (trained)' }, effects: [], updatedAt: 0,
   }))
   const entries = [...rituals, { ...rituals[0], id: 'duplicate-ritual' }]
@@ -122,11 +122,18 @@ it('adds rituals through one plus button until full and frees confirmed removals
       expect(add.textContent).toBe('+')
       await act(async () => add.click())
       const dialog = document.querySelector('[aria-label="Add ritual picker"]')!
-      expect(dialog.querySelector('[aria-label="Sort Add ritual by"]')).not.toBeNull()
+      const sort = dialog.querySelector<HTMLSelectElement>('[aria-label="Sort Add ritual by"]')!
+      if (index === 0) {
+        expect(sort.value).toBe('level-desc')
+        expect(dialog.querySelector('.picker-spell-name')?.textContent).toBe('Uncommon Ritual 2 (04)')
+        await act(async () => { sort.value = 'level'; sort.dispatchEvent(new Event('change', { bubbles: true })) })
+        expect(dialog.querySelector('.picker-spell-name')?.textContent).toBe('Uncommon Ritual 1 (02)')
+        await act(async () => { sort.value = 'name'; sort.dispatchEvent(new Event('change', { bubbles: true })) })
+      }
       const options = [...dialog.querySelectorAll<HTMLButtonElement>('.picker-add')]
       expect(options).toHaveLength(7 - index)
       const name = dialog.querySelector('.picker-spell-name')!
-      expect(name.textContent).toBe(`${rituals[index].name} (04)`)
+      expect(name.textContent).toBe(`${rituals[index].name} (${String(rituals[index].level).padStart(2, '0')})`)
       expect(name.querySelector('button[aria-haspopup="dialog"]')).not.toBeNull()
       await act(async () => options[0].click())
       await render()
@@ -148,8 +155,8 @@ it('adds rituals through one plus button until full and frees confirmed removals
     expect(c.automaticFeatChoices?.[slots[0].key]).toBe('')
     expect(heading()?.textContent).toContain('Rituals 5/6')
     await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Add ritual"]')!.click())
-    const replacement = document.querySelector<HTMLButtonElement>('[aria-label="Add ritual picker"] .picker-add')!
-    expect(replacement.getAttribute('aria-label')).toBe(`Select ${rituals[0].name} (04)`)
+    const replacement = document.querySelector<HTMLButtonElement>(`[aria-label="Add ritual picker"] [aria-label="Select ${rituals[0].name} (02)"]`)!
+    expect(replacement.getAttribute('aria-label')).toBe(`Select ${rituals[0].name} (02)`)
     await act(async () => replacement.click())
     await render()
     expect(c.automaticFeatChoices?.[slots[0].key]).toBe(rituals[0].name)

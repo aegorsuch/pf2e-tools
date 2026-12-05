@@ -43,6 +43,28 @@ it('imports verified legacy schools for remastered low-rank spells', async () =>
   expect(entries.find(entry => entry.name === 'New Spell')?.data.school).toBeUndefined()
 })
 
+it('retains full ritual rules through fetching and mapping instead of the search summary', async () => {
+  const markdown = '**Cast** 1 day\n\n**Primary Check** Religion (trained)\n\n---\n\n'
+    + 'Full ritual procedure.\n\n**Critical Success** Complete ritual benefit.\n\n'
+    + '**Success** Normal ritual benefit.\n\n**Failure** Ritual fails.\n\n**Critical Failure** Ritual backfires.'
+  const fetchFn: typeof fetch = async (_input, init) => {
+    const body = JSON.parse(String(init?.body))
+    const category = body.query.bool.filter[0].term.category
+    return new Response(JSON.stringify({ hits: { hits: category === 'ritual' ? [{
+      _id: 'ritual-full', _source: { category, name: 'Full Ritual', level: 2,
+        summary: 'Short search summary.', markdown },
+    }] : [] } }))
+  }
+  const hits = await fetchAonHits('pf2e', fetchFn)
+  expect(hits.find(hit => hit._id === 'ritual-full')?._source?.markdown).toBe(markdown)
+  const ritual = mapAonHits(hits, 'pf2e').find(entry => entry.kind === 'ritual')!
+  expect(ritual.description).toContain('Full ritual procedure.')
+  expect(ritual.description).toContain('Primary Check Religion (trained)')
+  for (const outcome of ['Complete ritual benefit.', 'Normal ritual benefit.', 'Ritual fails.', 'Ritual backfires.'])
+    expect(ritual.description).toContain(outcome)
+  expect(ritual.description).not.toContain('Short search summary.')
+})
+
 it('extracts legacy ki spell grants such as Empty Body', () => {
   const md = 'x\n---\nYou gain the [_empty body_](/Spells.aspx?ID=483) ki spell. Increase the number of Focus Points in your focus pool by 1.'
   expect(parseFeatFocus(md)).toMatchObject({ spells: 'empty body', point: true })
