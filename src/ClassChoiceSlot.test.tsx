@@ -93,40 +93,79 @@ it('preserves string variants sharing source metadata and confirms clearing save
   }
 })
 
-it('shows empty granted ritual slots, persists choices and keeps duplicate rituals out of other slots', async () => {
+it('adds rituals through one plus button until full and frees confirmed removals for reuse', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  let c: Character = { ...base, level: 8, skillPicks: ['Religion'],
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  let c: Character = { ...base, level: 20, skillPicks: ['Religion'],
     feats: [{ name: 'Thaumaturgic Ritualist', type: 'Class Feat', level: 4 }] }
-  const ritual: ContentEntry = { id: 'ritual', name: 'Uncommon Ritual', kind: 'ritual', systems: ['pf2e'],
+  const rituals: ContentEntry[] = Array.from({ length: 7 }, (_, index) => ({
+    id: `ritual-${index}`, name: `Uncommon Ritual ${index + 1}`, kind: 'ritual', systems: ['pf2e'],
     source: 'official', level: 4, traits: ['Uncommon'], description: 'Ritual rules.',
-    data: { primary_check: 'Religion (trained)' }, effects: [], updatedAt: 0 }
+    data: { primary_check: 'Religion (trained)' }, effects: [], updatedAt: 0,
+  }))
+  const entries = [...rituals, { ...rituals[0], id: 'duplicate-ritual' }]
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
-  const render = () => act(async () => root.render(<SpellsContent c={c} entries={[ritual]}
+  const render = () => act(async () => root.render(<SpellsContent c={c} entries={entries}
     save={patch => { c = { ...c, ...patch } }} />))
+  const heading = () => [...container.querySelectorAll('h5')].find(node => node.textContent?.startsWith('Rituals '))
   try {
     await render()
     expect([...container.querySelectorAll('.spell-category-tabs button')].map(button => button.textContent)).toContain('Rituals')
     const slots = ritualChoiceSlots(c)
-    await act(async () => container.querySelector<HTMLButtonElement>(`[aria-label="${slots[0].label} feat"]`)!.click())
-    const dialog = document.querySelector(`[aria-label="${slots[0].label} feat picker"]`)!
-    expect(dialog.querySelector('.feat-modal-list button')?.textContent).toBe('Uncommon Ritual (04)')
-    await act(async () => dialog.querySelector<HTMLButtonElement>('.feat-modal-list button')!.click())
+    expect(heading()?.textContent).toContain('Rituals 0/6')
+    expect(container.textContent).not.toContain('Choose Thaumaturgic Ritualist')
+    for (let index = 0; index < 6; index++) {
+      expect(container.querySelectorAll('button[aria-label="Add ritual"]')).toHaveLength(1)
+      const add = container.querySelector<HTMLButtonElement>('button[aria-label="Add ritual"]')!
+      expect(add.textContent).toBe('+')
+      await act(async () => add.click())
+      const dialog = document.querySelector('[aria-label="Add ritual picker"]')!
+      expect(dialog.querySelector('[aria-label="Sort Add ritual by"]')).not.toBeNull()
+      const options = [...dialog.querySelectorAll<HTMLButtonElement>('.picker-add')]
+      expect(options).toHaveLength(7 - index)
+      const name = dialog.querySelector('.picker-spell-name')!
+      expect(name.textContent).toBe(`${rituals[index].name} (04)`)
+      expect(name.querySelector('button[aria-haspopup="dialog"]')).not.toBeNull()
+      await act(async () => options[0].click())
+      await render()
+      expect(document.querySelector('[aria-label="Add ritual picker"]')).toBeNull()
+      expect(c.automaticFeatChoices?.[slots[index].key]).toBe(rituals[index].name)
+      expect(heading()?.textContent).toContain(`Rituals ${index + 1}/6`)
+      expect(container.querySelectorAll('.spell-title')).toHaveLength(index + 1)
+    }
+    expect(heading()?.textContent).toBe('Rituals 6/6')
+    expect(container.querySelector('button[aria-label="Add ritual"]')).toBeNull()
+    const remove = container.querySelector<HTMLButtonElement>('[aria-label="Remove ritual Uncommon Ritual 1"]')!
+    await act(async () => remove.click())
     await render()
-    expect(c.automaticFeatChoices?.[slots[0].key]).toBe(ritual.name)
-    expect(container.querySelector(`[aria-label="Clear ${slots[0].label}"]`)?.closest('.feat-choice')
-      ?.querySelector('.feat-name')?.textContent).toContain('Uncommon Ritual (04)')
-    expect(container.querySelector('.spell-title')?.textContent).toContain('Uncommon Ritual (04)')
-    await act(async () => container.querySelector<HTMLButtonElement>(`[aria-label="${slots[1].label} feat"]`)!.click())
-    expect(document.querySelector(`[aria-label="${slots[1].label} feat picker"] .feat-modal-list button`)).toBeNull()
+    expect(heading()?.textContent).toBe('Rituals 6/6')
+    confirm.mockReturnValue(true)
+    await act(async () => remove.click())
+    await render()
+    expect(confirm).toHaveBeenCalledTimes(2)
+    expect(c.automaticFeatChoices?.[slots[0].key]).toBe('')
+    expect(heading()?.textContent).toContain('Rituals 5/6')
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Add ritual"]')!.click())
+    const replacement = document.querySelector<HTMLButtonElement>('[aria-label="Add ritual picker"] .picker-add')!
+    expect(replacement.getAttribute('aria-label')).toBe(`Select ${rituals[0].name} (04)`)
+    await act(async () => replacement.click())
+    await render()
+    expect(c.automaticFeatChoices?.[slots[0].key]).toBe(rituals[0].name)
+    expect(heading()?.textContent).toBe('Rituals 6/6')
+    const savedChoices = c.automaticFeatChoices
     c = { ...c, level: 3 }
     await render()
-    expect(container.querySelector('.innate-spell-group h5')?.textContent).not.toBe('Rituals')
-    expect(c.automaticFeatChoices?.[slots[0].key]).toBe(ritual.name)
+    expect(heading()).toBeUndefined()
+    expect(c.automaticFeatChoices).toEqual(savedChoices)
+    c = { ...c, level: 20 }
+    await render()
+    expect(heading()?.textContent).toBe('Rituals 6/6')
   } finally {
     await act(async () => root.unmount())
     container.remove()
+    confirm.mockRestore()
     vi.unstubAllGlobals()
   }
 })

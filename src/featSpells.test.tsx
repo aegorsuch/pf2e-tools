@@ -3375,7 +3375,7 @@ it('shows feat-granted and manual rituals as spell rows below focus and innate s
   const character: Character = { ...base, className: 'Necromancer', level: 2,
     feats: [taken('Undead Creator', 2), taken(magic.name)], rituals: ['Awaken Animal'] }
   const html = renderToStaticMarkup(<SpellsSection c={character} entries={entries} save={() => {}} />)
-  const ritualHeading = html.indexOf('<h5>Rituals</h5>')
+  const ritualHeading = html.indexOf('<h5>Rituals 2/2')
   expect(ritualHeading).toBeGreaterThan(html.indexOf('<b>Focus Spells</b>'))
   expect(ritualHeading).toBeGreaterThan(html.indexOf('<b>Innate Spells</b>'))
   const rituals = html.slice(ritualHeading)
@@ -3391,7 +3391,7 @@ it('shows feat-granted and manual rituals as spell rows below focus and innate s
   expect(rituals).toContain('aria-label="Remove ritual Awaken Animal"')
   expect(rituals).not.toContain('aria-label="Remove ritual Create Undead"')
   const empty = renderToStaticMarkup(<SpellsSection c={{ ...character, rituals: [], feats: [] }} entries={entries} save={() => {}} />)
-  expect(empty).not.toContain('<h5>Rituals</h5>')
+  expect(empty).not.toContain('<h5>Rituals ')
 })
 
 it('grants Creature Ally and Creature Shape as daily innate spells from common summon and polymorph spells', () => {

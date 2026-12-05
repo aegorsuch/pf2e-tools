@@ -1,5 +1,4 @@
 import { EntryDescription } from './EntryDescription'
-import { ClassChoiceSlot } from './ClassChoiceSlot'
 import { ritualChoiceOptions, ritualChoiceSlots } from './ritualChoices'
 import { apparitionLimit, attunedApparitions, primaryApparition, type Apparition } from './apparitions'
 import { confirmRemoval } from './confirmRemoval'
@@ -1768,10 +1767,10 @@ function characterRituals(c: Character, entries: ContentEntry[]) {
   const grantedNames = new Set<string>()
   const ritualSlots = ritualChoiceSlots(c)
   const ritualOptions = ritualSlots.length ? ritualChoiceOptions(c, entries) : []
-  for (const slot of ritualSlots) {
+  const selectedNames = ritualSlots.flatMap(slot => {
     const choice = c.automaticFeatChoices?.[slot.key]
-    if (choice && ritualOptions.some(entry => entry.name === choice)) grantedNames.add(choice.toLowerCase())
-  }
+    return choice && ritualOptions.some(entry => entry.name === choice) ? [choice] : []
+  })
   for (const feat of c.feats.filter(feat => featTakenLevel(feat) <= c.level)) {
     const source = selectedFeatEntry(c, entries, feat.name, feat.sourceId)
     for (const name of source?.ritualGrants ?? []) grantedNames.add(name.toLowerCase())
@@ -1779,7 +1778,7 @@ function characterRituals(c: Character, entries: ContentEntry[]) {
   const armor = wornArmor(c, entries)
   if (getSettings().ancestralHideRitual && armor && isAncestralHide(armor.name) && investedArmor(c, entries, armor))
     grantedNames.add('collective memories')
-  const ritualNames = [...new Map([...manualNames, ...grantedNames].map(name => [name.toLowerCase(), name])).values()]
+  const ritualNames = [...new Map([...manualNames, ...grantedNames, ...selectedNames].map(name => [name.toLowerCase(), name])).values()]
     .sort((a, b) => a.localeCompare(b))
   return { manualNames, grantedNames, ritualNames, ritualSlots, ritualOptions }
 }
@@ -1789,25 +1788,42 @@ function RitualsContent({ c, entries, save }: SectionProps) {
   const rituals = entries.filter(entry => entry.kind === 'ritual' && !entry.deleted
     && entry.systems.some(system => c.systems.includes(system))).sort((a, b) => a.name.localeCompare(b.name))
   if (!ritualNames.length && !ritualSlots.length) return null
-  const saveManualNames = (names: string[]) => save({ rituals: names })
+  const selected = new Set(grantedNames)
+  const emptySlots = ritualSlots.filter(slot => {
+    const choice = c.automaticFeatChoices?.[slot.key]
+    if (!choice || !ritualOptions.some(entry => entry.name === choice) || selected.has(choice.toLowerCase())) return true
+    selected.add(choice.toLowerCase())
+    return false
+  })
+  const nextSlot = emptySlots[0]
+  const options = uniqueSpellVariants(ritualOptions, () => 'pf2e')
+    .filter(entry => !ritualNames.some(name => name.toLowerCase() === entry.name.toLowerCase()))
   return <section className="innate-spell-group">
-    <h5>Rituals</h5>
-    {ritualSlots.map(slot => <div key={slot.key} className="feat-row">
-      <ClassChoiceSlot c={c} entries={entries} label={slot.label} value={c.automaticFeatChoices?.[slot.key]}
-        options={ritualOptions.filter(entry => entry.name === c.automaticFeatChoices?.[slot.key]
-          || !ritualNames.some(name => name.toLowerCase() === entry.name.toLowerCase())).map(entry => entry.name)}
-        entryFor={name => ritualOptions.find(entry => entry.name === name)}
-        displayName={name => {
-          const entry = rituals.find(entry => entry.name === name)
-          return entry ? `${name} (${String(entry.level).padStart(2, '0')})` : name
+    <h5>{`Rituals ${ritualNames.length}/${ritualNames.length + emptySlots.length}`}
+      {nextSlot && <> <SearchableSelect aria-label="Add ritual" title="Add ritual" value="" alwaysSearchable primaryDetails
+        defaultSortOrder="level-desc" optionLevel={value => options.find(entry => entry.id === value)?.level}
+        optionSortName={value => options.find(entry => entry.id === value)?.name}
+        optionSpell={value => options.find(entry => entry.id === value)}
+        renderDetails={value => {
+          const entry = options.find(entry => entry.id === value)
+          return entry && <span className="picker-spell-name">
+            <EntryDescription name={`${entry.name} (${String(entry.level).padStart(2, '0')})`} entry={entry} deferDetails />
+          </span>
         }}
-        onChange={value => save({ automaticFeatChoices: { ...c.automaticFeatChoices, [slot.key]: value } })} />
-    </div>)}
+        onChange={event => {
+          const entry = options.find(entry => entry.id === event.target.value)
+          if (entry) save({ automaticFeatChoices: { ...c.automaticFeatChoices, [nextSlot.key]: entry.name } })
+        }}>
+        <option value="">+</option>
+        {options.map(entry => <option key={entry.id} value={entry.id}>{entry.name} ({String(entry.level).padStart(2, '0')})</option>)}
+      </SearchableSelect></>}
+    </h5>
     <SpellColumns />
     <ul>{ritualNames.map(name => {
       const key = name.toLowerCase()
       const entry = rituals.find(ritual => ritual.name.toLowerCase() === key)
       const manuallyAdded = manualNames.some(ritual => ritual.toLowerCase() === key)
+      const selectedSlots = ritualSlots.filter(slot => c.automaticFeatChoices?.[slot.key]?.toLowerCase() === key)
       return <SpellItem c={c} key={key} name={entry?.name ?? name} entry={entry} rank={entry?.level ?? 0}
         nameControl={entry && <EntryDescription name={`${entry.name} (${String(entry.level).padStart(2, '0')})`} entry={entry} />}
         actionControls={<ActionIcon entry={entry} showOther />}
@@ -1820,9 +1836,13 @@ function RitualsContent({ c, entries, save }: SectionProps) {
           </span>
         })() : undefined}
         note={!entry && <span role="status">Ritual data unavailable.</span>}>
-        {manuallyAdded && !grantedNames.has(key) && <button type="button" className="spell-remove"
+        {(manuallyAdded || selectedSlots.length > 0) && !grantedNames.has(key) && <button type="button" className="spell-remove"
           aria-label={`Remove ritual ${entry?.name ?? name}`} title="Remove" onClick={() => confirmRemoval(`ritual "${name}"`,
-            () => saveManualNames(manualNames.filter(ritual => ritual.toLowerCase() !== key)))}>×</button>}
+            () => save({
+              ...(manuallyAdded ? { rituals: manualNames.filter(ritual => ritual.toLowerCase() !== key) } : {}),
+              ...(selectedSlots.length ? { automaticFeatChoices: { ...c.automaticFeatChoices,
+                ...Object.fromEntries(selectedSlots.map(slot => [slot.key, ''])) } } : {}),
+            }))}>×</button>}
       </SpellItem>
     })}</ul>
   </section>
