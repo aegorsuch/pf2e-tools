@@ -26,6 +26,7 @@ const SCALING_HIDE_BUILT_IN_RUNES: Record<string, string[]> = {
 }
 const scalingHideArmorNames = new Set([...Object.keys(SCALING_HIDE_ARMORS), ...Object.values(SCALING_HIDE_ARMORS)])
 export const isScalingHideArmor = (name?: string) => !!name && scalingHideArmorNames.has(name)
+export const scalingHideArmorName = (name: string) => SCALING_HIDE_ARMORS[name] ?? name
 const SCALING_GRISANTIAN_ARMORS = new Set([
   ANCESTRAL_LEATHER, 'Ankhrav Carapace', 'Arachnid Harness', "Assassin's Skin", 'Buoyant Buckle',
   'Crafting Leathers', 'Crushing Coils', 'Deep Pockets', "Dragonaut's Wingsuit", 'Eagle Wing',
@@ -101,7 +102,9 @@ export const isSlithermawBane = (name?: string) =>
 export const isImmortalBastion = (name?: string) =>
   !!name && ['Immortal Bastion Plate', 'Immortal Full Plate', 'Immortal Breastplate', 'Immortal Bastion'].includes(name)
 export const scalingBastionRuneFamilies = (name?: string): readonly string[] =>
-  name && isScalingHideArmor(name) ? ['Fortification', 'Moonweave', 'Sunweave', ...(SCALING_HIDE_BUILT_IN_RUNES[name] ?? [])]
+  name && isScalingHideArmor(name) ? ['Fortification', 'Moonweave', 'Sunweave',
+    ...(SCALING_HIDE_BUILT_IN_RUNES[scalingHideArmorName(name)] ?? []).flatMap(rune =>
+      [rune, `Energy-Resistant: ${rune.replace(/ Resistant$/, '')}`])]
     : name && isScalingGrisantianArmor(name) ? ['Moonweave', 'Sunweave', 'Invisibility',
       ...(SCALING_GRISANTIAN_BUILT_IN_RUNES[name] ?? []).map(rune => rune.replace(/ \((?:Lesser|Greater|Major|True)\)$/, ''))]
     : isIncendiaryArmor(name) ? ['Fortification', 'Moonweave', 'Sunweave', 'Energy-Resistant: Fire']
@@ -293,6 +296,8 @@ export function scaleInheritorPlate(entry: ContentEntry | undefined, level: numb
     const automaticRunes = automaticArmigerRunes(level).filter(rune => /^(?:Moonweave|Sunweave)/.test(rune))
     if (!builtInRunes.length && level >= 12) automaticRunes.push(level >= 18 ? 'Fortification (Greater)' : 'Fortification')
     return { ...entry, data: { ...entry.data, named_armor_material: 'Grisantian Hide',
+      named_armor_runes: builtInRunes.map(rune => level >= 12 && /^(Cold|Fire) Resistant$/.test(rune)
+        ? `Energy-Resistant (Greater): ${rune.replace(/ Resistant$/, '')}` : rune).join(';'),
       automatic_fundamentals: true, automatic_property_runes: automaticRunes.join(';') } }
   }
   if (isScalingGrisantianArmor(entry.name)) {

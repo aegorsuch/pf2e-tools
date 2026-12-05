@@ -506,6 +506,22 @@ it('lists the Highhelm wall effect without a separate spell use', () => {
     .toMatchObject([{ name: 'Wall of Stone' }])
 })
 
+it.each(['Frost Furs', 'Frost Furs Hide Armor'])('provides both Frost Furs spells for %s', name => {
+  const entries = [official('Frost Furs'), official('Hide Armor'), official('Environmental Endurance'), official('Wall of Ice')]
+  const armor = { id: 'frost', name, worn: true, potency: 0, resilient: 0, runes: [] }
+  const c: Character = { ...base, armors: [armor] }
+  const spells = itemSpells(c, entries)
+  expect(spells).toMatchObject([
+    { name: 'Environmental Endurance', rank: 5, actions: 'Three Actions', frequency: 'once per day' },
+    { name: 'Wall of Ice', rank: 5, actions: 'Three Actions', frequency: 'once per day' },
+  ])
+  expect(spells[0].usageKey).not.toBe(spells[1].usageKey)
+  expect(spells.map(spell => itemSpellUses(c, spell)?.remaining)).toEqual([1, 1])
+  const used = { ...c, itemSpellUses: { [spells[0].usageKey]: [0] } }
+  expect(spells.map(spell => itemSpellUses(used, spell)?.remaining)).toEqual([0, 1])
+  expect(itemSpells({ ...c, armors: [{ ...armor, worn: false }] }, entries)).toEqual([])
+})
+
 it.each(['Breastplate of the Mountain', 'Full Plate of the Mountain'])(
   'lists the %s Regenerate activation and scales its rank', name => {
     const entries = [official('Breastplate of the Mountain'), official('Breastplate'), official('Full Plate'),

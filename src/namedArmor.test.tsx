@@ -1156,13 +1156,13 @@ it('adds named hide armors with automatic Grisantian Hide and property-rune prog
   const characterAt20 = { ...character, level: 20 }
   for (const [name, builtIn] of [
     ['Aurochs Hide Armor', []],
-    ['Frost Furs Hide Armor', ['Cold Resistant']],
+    ['Frost Furs Hide Armor', ['Energy-Resistant (Greater): Cold']],
     ['Ghoul Hide Armor', []],
     ['Onslaught Hide Armor', []],
     ['Troll Hide Armor', []],
     ['Trollhound Hide Armor', []],
     ['Wolfjaw Hide Armor', []],
-    ['Zeto Geki Hide Armor', ['Fire Resistant']],
+    ['Zeto Geki Hide Armor', ['Energy-Resistant (Greater): Fire']],
   ] as const) {
     const armor = effectiveArmor(characterAt20, catalog, owned(name))
     expect(armor).toMatchObject({ material: 'Grisantian Hide (High-Grade)', potency: 3, resilient: 3 })
@@ -1189,6 +1189,38 @@ it('adds named hide armors with automatic Grisantian Hide and property-rune prog
   }
   expect(effectiveArmor({ ...character, level: 1 }, catalog, owned('Frost Furs Hide Armor')))
     .toMatchObject({ potency: 2, resilient: 2, runes: ['Cold Resistant'] })
+})
+
+it('hides material display for scaling hide armors without changing their material', () => {
+  const catalog = scalingHideCatalog()
+  for (const name of scalingHideArmorNames) {
+    const armor = { ...owned(name), material: 'Duskwood' as const }
+    const c = { ...character, level: 20, armors: [armor] }
+    expect(effectiveArmor(c, catalog, armor).material).toBe('Grisantian Hide (High-Grade)')
+    const markup = renderToStaticMarkup(<ArmorList c={c} entries={catalog} save={() => {}} part="armor" />)
+    expect(markup).not.toContain('Material: Grisantian Hide')
+    expect(markup).not.toContain('<span>Material</span>')
+    expect(markup).not.toContain('aria-label="Armor material"')
+    expect(armor.material).toBe('Duskwood')
+  }
+})
+
+it.each([
+  ['Frost Furs Hide Armor', 'Cold'],
+  ['Zeto Geki Hide Armor', 'Fire'],
+])('upgrades the built-in resistance on %s at level 12', (name, damage) => {
+  const catalog = scalingHideCatalog()
+  for (const [level, rune, value] of [
+    [11, `${damage} Resistant`, 5],
+    [12, `Energy-Resistant (Greater): ${damage}`, 10],
+    [20, `Energy-Resistant (Greater): ${damage}`, 10],
+  ] as const) {
+    const armor = { ...owned(name), runes: [`${damage} Resistant`, `Energy-Resistant: ${damage}`] }
+    const c = { ...character, level, armors: [armor] }
+    const effective = effectiveArmor(c, catalog, armor)
+    expect(effective.runes.filter(r => r.includes('Resistant'))).toEqual([rune])
+    expect(resistances(c, catalog)).toContainEqual({ damage, value, source: `${rune} rune` })
+  }
 })
 
 it('scales Grisantian leather armors and skips Invisibility when an armor has a built-in property rune', () => {

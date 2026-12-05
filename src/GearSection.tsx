@@ -47,7 +47,7 @@ import { armorModificationDescription, armorModifications, armorModificationOpti
 import { turretName, turretWeapon } from './mechanicTurret'
 import { weaponBoostChange, weaponBoostDamage } from './weaponBoost'
 import { clearItemGlitching, enduringGrenadeMods, enduringWeaponMods, setEnduringMod } from './mechanicEnduring'
-import { isSlithermawBane, namedArmorEnhancements, namedArmorRuneLimit } from './namedArmor'
+import { isScalingHideArmor, isSlithermawBane, namedArmorEnhancements, namedArmorRuneLimit } from './namedArmor'
 import { NamedArmorAbilities } from './NamedArmorAbilities'
 import { EPHEMERAL_SHIELD_BASH, isUnifiedLegionShield, UNIFIED_LEGION_SHIELD, unifiedLegionMaterial } from './namedArmor'
 import { unifiedLegionWeaponRunes } from './builder'
@@ -3010,7 +3010,7 @@ export function ArmorList({ c, entries, save, part = 'all', hideSummaryShieldHea
               </div>
             )}
             <div className="row">
-              {!slithermawBane && (entry?.data.named_armor_material === 'Keep Stone' ? <div className="gear-runes"><span>Material:</span>
+              {!slithermawBane && !isScalingHideArmor(a.name) && (entry?.data.named_armor_material === 'Keep Stone' ? <div className="gear-runes"><span>Material:</span>
                 <Material name="Keep Stone" entries={entries} equipment="Armor" source="Built into armor" />
               </div> : isAncestralEmbrace(a.name) && a.material?.startsWith('Grisantian Hide') ? <div className="gear-runes"><span>Material</span>
                 <Material name={a.material} entries={entries} equipment="Armor" source="Built into armor" />

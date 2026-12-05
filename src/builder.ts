@@ -29,7 +29,7 @@ import { activePotionEffects } from './potions'
 import { VENOM_SPUR, TENGU_BITE, TENGU_DOGFANG_BITE, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, ANIMAL_FEATURES, ARMOR_GAUNTLETS, ATTACHED_WEAPONS, CAIRN_FIST, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, DEVOURING_TENTACLE, CROWN_FANGS, FOREST_VINES, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, CLAN_PISTOL, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_GRADES, IRON_FIST, FIRST_WORLD_ARMAMENTS, FLESHWARP_LIVING_WEAPONS, AUTOMATON_CLAW, AUTOMATON_PINCER, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, ENERGY_BLAST, SKYFIRE_WING, ORC_TUSKS, ORC_KNUCKLE_DAGGER_DEXTERITY, OVERSIZED_THROW, PERSISTENT_SPELLS, SHIELD_BASH, SPARK_FIST, SUPPLEMENTAL_WEAPONS, UNTAMED_CLAWS, UNTAMED_JAWS } from './supplemental'
 import { warmaskSource, WARMASK_SOURCES } from './warmask'
 import { armorModifications, armorOverdriveActive, inventorArmorResistances } from './inventorArmor'
-import { hasArmorEntrenchMelee, HEAVY_HIDE_ARMOR, isAncestralEmbrace, isBoneAccoutrements, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isLibraryRobes, isNamedArmor, isScalingClothing, isScalingGrisantianArmor, isScalingHideArmor, isSpecialBreastplate, isSanguineKlar, isScaleOfIgroonShield, isSlithermawBane, libraryRobesRank, makeNamedArmorEntries, makeNamedShieldEntry, namedArmorEnhancements, namedArmorRuneLimit, RED_CLOAK_OF_THE_INHERITOR, scaleInheritorPlate, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR } from './namedArmor'
+import { hasArmorEntrenchMelee, HEAVY_HIDE_ARMOR, isAncestralEmbrace, isBoneAccoutrements, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isLibraryRobes, isNamedArmor, isScalingClothing, isScalingGrisantianArmor, isScalingHideArmor, isSpecialBreastplate, isSanguineKlar, isScaleOfIgroonShield, isSlithermawBane, libraryRobesRank, makeNamedArmorEntries, makeNamedShieldEntry, namedArmorEnhancements, namedArmorRuneLimit, RED_CLOAK_OF_THE_INHERITOR, scaleInheritorPlate, scaleOfIgroonName, scalingBastionRuneFamilies, scalingHideArmorName, SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR } from './namedArmor'
 import { hasWeaponRuneCapacity, weaponWithModifications } from './inventorWeapon'
 import { modularDamageModes, weaponWithMode, weaponWithModularDamage } from './weaponModes'
 import { MAGIC_TRADITIONS, minorMagicSpells as baseMinorMagicSpells } from './minorMagic'
@@ -10245,7 +10245,7 @@ export function armorDisplayName(armor: Pick<OwnedArmor, 'name' | 'material'>, e
 export function armorEntry(c: Character, entries: ContentEntry[], name: string, armorId?: string) {
   const variant = /^(.*Stormbreaker Armor) \((Cold|Fire)\)$/i.exec(name)
   const resolvedName = name === 'Ancestral Embrace' ? 'Ancestral Embrace Leather Armor'
-    : name === 'Library Robes' ? 'Library Scroll Robes' : variant ? variant[1] : name
+    : name === 'Library Robes' ? 'Library Scroll Robes' : variant ? variant[1] : scalingHideArmorName(name)
   const entry = characterArmorGrants(c, entries).find(entry => entry.name === resolvedName && (!armorId || entry.id === armorId))
     ?? byName(entries, 'armor', resolvedName)
     ?? namedArmorEntries(entries).find(entry => entry.name === resolvedName)
@@ -10426,7 +10426,8 @@ function effectiveArmorBase(c: Character, entries: ContentEntry[], armor: OwnedA
         const fixed = automaticArmorPropertyRunes(namedEntry)
         const remaining = Math.max(0, maxPropertyRunes(potency, fixedMaterial) - builtIn.length - fixed.length)
         const saved = armor.runes.filter(rune => !families.some(family => family === runeBaseName(rune))).slice(0, remaining)
-        return { ...armor, material: fixedMaterial, potency, resilient,
+        return { ...armor, name: isScalingHideArmor(armor.name) ? scalingHideArmorName(armor.name) : armor.name,
+          material: fixedMaterial, potency, resilient,
           runes: [...new Set([...builtIn, ...saved, ...fixed])] }
       }
       if (isSlithermawBane(armor.name)) {
