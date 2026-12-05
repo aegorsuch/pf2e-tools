@@ -300,6 +300,10 @@ function splitOutside(text: string, separator: RegExp) {
   return parts.filter(Boolean)
 }
 
+export function isSnarecrafterFeat(entry: ContentEntry) {
+  return String(entry.data.archetype ?? '').split(',').some(archetype => key(archetype) === 'snarecrafter')
+}
+
 export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: {
   level: number
   entryIds: string[]
@@ -312,8 +316,6 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
   const index = contentIndex(entries)
   const knownEntries = (text: string) => index.named.get(key(text)) ?? []
   const resultFor = (yes: boolean, text: string) => yes ? met() : missing(text)
-  const snarecrafter = (entry: ContentEntry) =>
-    String(entry.data.archetype ?? '').split(',').some(archetype => key(archetype) === 'snarecrafter')
   const associatedNephilimLineage = (facts: PrerequisiteFacts, text: string, associated: string[], unrelated: string[]) => {
     if (facts.feats.some(feat => associated.includes(key(feat.name)))) return met()
     const uncertain = facts.feats.filter(feat => !unrelated.includes(key(feat.name))).some(feat => {
@@ -743,7 +745,7 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
         })
         const requirements = [...new Set(sources.map(prerequisiteText))]
         return requirements.length > 1 ? manual(`Verify source version of ${text}`)
-          : evaluate(requirements[0] ?? '', feat.level, next, undefined, sources.some(snarecrafter))
+          : evaluate(requirements[0] ?? '', feat.level, next, undefined, sources.some(isSnarecrafterFeat))
       })
       return checks.find(satisfied) ?? checks[0]
     }
@@ -810,7 +812,7 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
     let result = results.get(entry)
     if (!result) {
       result = evaluate(prerequisiteText(entry), context.level,
-        new Set([key(entry.name)]), undefined, snarecrafter(entry))
+        new Set([key(entry.name)]), undefined, isSnarecrafterFeat(entry))
       results.set(entry, result)
     }
     return result

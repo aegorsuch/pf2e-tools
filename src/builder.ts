@@ -1,6 +1,7 @@
 import { attunedApparitions, primaryApparition } from './apparitions'
 import { esotericLoreRank, isThaumaturge, regaliaDamageBonus, thaumaturgeEmpowerment, thaumaturgeImplementHands, thaumaturgeImplements, thaumaturgePrerequisiteFeatures, thaumaturgeSkillSlots, thaumaturgeTomeTrainings } from './thaumaturge'
 import { relatedSpellNames } from './spellVariants'
+import { itemSpells } from './itemSpells'
 import type { Character, ContentEntry, FeatSlot, FeatSlotCategory, GameSystem, HardlightGrade, OwnedArmor, OwnedShield, OwnedWeapon } from './types'
 import { ENERGY_SHIELDING_TYPES, WORN_EQUIPMENT_GROUPS } from './types'
 import { ANCESTRAL_AVATAR, BATTLE_FORM_SPELLS, BATTLE_FORM_WEAPONS, ancestralAvatarForm, animalBattleForm, crocodileBattleForm, dinosaurBattleForm, dragonTransformationForm, insectBattleForm, leviathanBattleForm, naknightBattleForm, pestBattleForm } from './battleForms'
@@ -22,7 +23,7 @@ import { contentAccessGranted, featRarity, spellAccessGranted } from './featAcce
 import { spellResolution } from './spellDefense'
 import { expansiveArrayChoices } from './mechanicTurret'
 import { DRONE_CUSTOMIZATIONS, droneCustomizations } from './drone'
-import { createFeatPrerequisiteChecker, featPrerequisiteSources, type PrerequisiteFacts } from './featPrerequisites'
+import { createFeatPrerequisiteChecker, featPrerequisiteSources, isSnarecrafterFeat, type PrerequisiteFacts } from './featPrerequisites'
 import { RUNESMITH_RUNES } from './runesmithRunes'
 import { MUTAGENS, activePlatings, ownedPlatings, activeMutagen, activeMutagens, activeEnergyMutagen, mutantPhysique, mutagenAttackModifiers, mutagenArmorClass, mutagenDamage, mutagenItemBonus, mutagenPenalty, mutagenSpeed, mutagenTemporaryHp } from './mutagens'
 import { activePotionEffects } from './potions'
@@ -8323,7 +8324,7 @@ export function cairnForm(c: Character, entries: ContentEntry[]) {
 }
 
 export function oakenResilience(c: Character, entries: ContentEntry[], target: 'character' | 'familiar' = 'character') {
-  const preparedRanks = selectedClassSpellSlots(c).flatMap(({ rank, value }) =>
+  const preparedRanks = selectedClassSpellSlots(c, entries).flatMap(({ rank, value }) =>
     value === 'Oaken Resilience' || entries.some(entry => entry.kind === 'spell' && !entry.deleted
       && entry.id === value && entry.name === 'Oaken Resilience' && entry.systems.some(system => c.systems.includes(system)))
       ? [rank] : [])
@@ -9717,7 +9718,7 @@ export function knowsSpell(c: Character, entries: ContentEntry[], name: string) 
   const warrior = c.className === 'Champion' ? activeFeatsNamed(c, 'Divine Warrior')[0]
     : c.className === 'Ranger' ? activeFeatsNamed(c, 'Primal Warrior')[0] : undefined
   const fixedWarriorSpell = warrior && classExtraSlots(c).some(slot => slot.rank === 0 && slot.spell === name)
-  const classSlotSpell = selectedClassSpellSlots(c).some(({ value }) =>
+  const classSlotSpell = selectedClassSpellSlots(c, entries).some(({ value }) =>
     value === name || spellsById(entries, value).some(entry => entry.name === name
       && entry.systems.some(system => c.systems.includes(system))))
   return !!(classSlotSpell
@@ -9733,7 +9734,7 @@ export function knowsSpell(c: Character, entries: ContentEntry[], name: string) 
 }
 
 export function knownSpellNames(c: Character, entries: ContentEntry[]) {
-  const selected = selectedClassSpellSlots(c).map(({ value }) =>
+  const selected = selectedClassSpellSlots(c, entries).map(({ value }) =>
     spellsById(entries, value).find(entry => entry.systems.some(system => c.systems.includes(system)))?.name ?? value)
   const warrior = c.className === 'Champion' ? activeFeatsNamed(c, 'Divine Warrior')[0]
     : c.className === 'Ranger' ? activeFeatsNamed(c, 'Primal Warrior')[0] : undefined
@@ -9748,6 +9749,7 @@ export function knownSpellNames(c: Character, entries: ContentEntry[]) {
     ...grantedFeatSpells(c, entries).map(grant => grant.entry.name),
     ...minorMagicSpells(c, entries).map(spell => spell.name),
     ...focusSpells(c, entries).spells.map(spell => spell.name),
+    ...itemSpellNames(c, entries),
   ]
   return new Set(names.flatMap(name => relatedSpellNames(spellName(entries, name))))
 }
@@ -9762,21 +9764,36 @@ export function selectedGrantedSpellNames(c: Character, entries: ContentEntry[])
     ...grantedFeatSpells(c, entries).map(grant => grant.entry.name),
     ...minorMagicSpells(c, entries).map(spell => spell.name),
     ...focusSpells(c, entries).spells.map(spell => spell.name),
+    ...itemSpellNames(c, entries),
   ]
   return new Set(names.flatMap(name => relatedSpellNames(spellName(entries, name))))
 }
 
-function selectedClassSpellSlots(c: Character) {
-  const slots = classSpellSlots(c)
+function itemSpellNames(c: Character, entries: ContentEntry[]) {
+  return memoForCharacter(c, entries, 'item-spell-names', '', () => itemSpells(c, entries).map(spell => spell.name))
+}
+
+function selectedClassSpellSlots(c: Character, entries: ContentEntry[]) {
+  const automatic = classSpellSlots(c)
+  const slots = classRepertoireRows(c) ?? automatic
+    ?? (classSpellcasting(c, entries)?.traditions.length ? c.spellcasting?.slots : undefined)
   const adapted = c.systems.includes('pf2e') && activeFeatsNamed(c, 'Adapted Cantrip').length > 0
     && (slots?.[0] ?? c.spellcasting?.slots[0] ?? 0) > 0
   if (!slots || c.className === 'Champion' && activeFeatsNamed(c, 'Divine Warrior').length
     || c.className === 'Ranger' && activeFeatsNamed(c, 'Primal Warrior').length)
     return adapted && c.spellcasting?.prepared?.['adapted-cantrip']
     ? [{ rank: 0, value: c.spellcasting.prepared['adapted-cantrip'] }] : []
-  return Object.entries({ ...c.spellcasting?.prepared, ...c.spellcasting?.repertoire }).flatMap(([key, value]) => {
+  const benefits = familiarSpellBenefits(c, entries, automatic ?? slots)
+  const extras = classExtraSlots(c, entries)
+  const values = isWitchwarper(c) ? c.spellcasting?.repertoire : c.spellcasting?.prepared
+  return Object.entries(values ?? {}).flatMap(([key, value]) => {
     if (key === 'adapted-cantrip' && adapted)
       return [{ rank: 0, value }]
+    if (key === 'familiar-cantrip-connection' && benefits.cantrip) return [{ rank: 0, value }]
+    if (key === `familiar-spell-battery:${benefits.batteryRank}` && benefits.batteryRank !== undefined)
+      return [{ rank: benefits.batteryRank, value }]
+    const extra = extras.find(slot => slot.key === key)
+    if (extra) return [{ rank: extra.rank, value }]
     const match = /^(\d+):(\d+)$/.exec(key)
     if (!match) return []
     const rank = Number(match[1])
@@ -13254,6 +13271,9 @@ export function skillRankRequirements(c: Character, entries: ContentEntry[], ski
       text = text.replace(/\b(master|legendary) in Arcana or Religion, depending on your chosen tradition\b/gi,
         (_, rank: string) => skill ? `${rank} in ${skill}` : '')
     }
+    const survivalForCrafting = c.className === 'Ranger' && isSnarecrafterFeat(source)
+    const noteText = survivalForCrafting ? text.replace(/\b((?:in|with)\s+)Crafting\b/gi, '$1Survival (or Crafting)') : text
+    if (survivalForCrafting) text = text.replace(/\b((?:in|with)\s+)Crafting\b/gi, '$1Survival')
     const clauses = text.matchAll(/\b(trained|expert|master|legendary)\s+(?:in|with)\s+([\s\S]*?)(?=\b(?:untrained|trained|expert|master|legendary)\s+(?:in|with)\s+|$)/gi)
     for (const clause of clauses) {
       const rank = RANKS.findIndex(rank => rank.toLowerCase() === clause[1].toLowerCase())
@@ -13261,7 +13281,7 @@ export function skillRankRequirements(c: Character, entries: ContentEntry[], ski
         const skill = skills.find(skill => skill.toLowerCase() === match[0].toLowerCase())!
         const ranks = result.get(skill) ?? new Map<number, string[]>()
         const notes = ranks.get(rank) ?? []
-        const note = `${source.name}: ${text}`
+        const note = `${source.name}: ${noteText}`
         if (!notes.includes(note)) notes.push(note)
         ranks.set(rank, notes)
         result.set(skill, ranks)

@@ -287,6 +287,40 @@ it('excludes a feat-granted spell from class spell choices', () => {
   expect(cantripPicker).not.toContain('Tangle Vine')
 })
 
+it('excludes item and class spells from other Witchwarper and innate choices', () => {
+  const previous = getSettings().uniqueInnateSpellChoices
+  onTestFinished(() => updateSettings({ uniqueInnateSpellChoices: previous }))
+  updateSettings({ uniqueInnateSpellChoices: true })
+  const spell = (name: string): ContentEntry => ({ ...baseEntry(name), id: name.toLowerCase(), kind: 'spell',
+    systems: ['sf2e'], traits: ['Cantrip'], data: { tradition: 'Arcane' } })
+  const vine = spell('Tangle Vine')
+  const frostbite = spell('Frostbite')
+  const other = spell('Other Cantrip')
+  const germinator: ContentEntry = { ...baseEntry('Tangle Vine Germinator'), id: 'germinator',
+    kind: 'item', systems: ['sf2e'], data: { item_category: 'Augmentations' } }
+  const nanites: ContentEntry = { ...baseEntry('Magitech Nanites'), id: 'nanites', kind: 'feat', systems: ['sf2e'] }
+  const entries = [vine, frostbite, other, germinator, nanites]
+  const c: Character = { ...base, className: 'Witchwarper', systems: ['sf2e'], subclass: 'Analyst',
+    boosts: { class: 'int' }, feats: [{ name: nanites.name, type: 'Ancestry Feat', level: 1 }],
+    augmentations: [{ id: 'implant', entryId: germinator.id, name: germinator.name, slot: 'standard' }],
+    spellcasting: { ability: 'int', tradition: 'Arcane', rank: 1, slots: {}, repertoire: { '0:1': frostbite.id } } }
+  const picker = (html: string, label: string) =>
+    new RegExp(`<select[^>]*aria-label="${label}"[\\s\\S]*?</select>`).exec(html)?.[0] ?? ''
+  const render = (character: Character) => renderToStaticMarkup(<SpellsSection c={character} entries={entries} save={() => {}} />)
+  const html = render(c)
+  const innate = picker(html, 'Magitech Nanites cantrip 1')
+  const classPicker = picker(html, 'Witchwarper cantrip 3')
+  expect(innate).toContain('Other Cantrip')
+  expect(innate).not.toContain('Frostbite')
+  expect(innate).not.toContain('Tangle Vine')
+  expect(classPicker).toContain('Other Cantrip')
+  expect(classPicker).not.toContain('Tangle Vine')
+  expect(render({ ...c, augmentations: [] })).toContain('Tangle Vine')
+  updateSettings({ uniqueInnateSpellChoices: false })
+  expect(picker(render(c), 'Magitech Nanites cantrip 1')).toContain('Frostbite')
+  expect(picker(render(c), 'Witchwarper cantrip 3')).toContain('Tangle Vine')
+})
+
 it('shows remastered tattoo spells alongside class spells with separate innate uses', () => {
   const feat: ContentEntry = { ...baseEntry('Arcane Tattoos'), kind: 'feat', traits: ['Human'] }
   const school: ContentEntry = { ...baseEntry('School of the Boundary'), kind: 'subclass',

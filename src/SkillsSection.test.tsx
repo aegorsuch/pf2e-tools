@@ -1305,6 +1305,22 @@ it('puts selected feat requirements on their exact rank buttons without granting
     .not.toContain('prerequisites note')
 })
 
+it('shows Ranger Snarecrafter Crafting requirements on Survival instead', () => {
+  const snare: ContentEntry = { ...ranger, id: 'lightning-snares', kind: 'feat', name: 'Lightning Snares',
+    level: 12, traits: ['Archetype'], data: { archetype: 'Snarecrafter', prerequisite: 'Snarecrafter Dedication; Master in Crafting' } }
+  const character: Character = { ...base, level: 12, className: 'Ranger', rankOverrides: { Survival: 2 },
+    feats: [{ name: 'Snarecrafter Dedication', type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' },
+      { name: snare.name, type: 'Archetype Feat', level: 12, slot: 'archetype:12:0' }] }
+  const render = (c: Character) => renderToStaticMarkup(<SkillsSection c={c} entries={[ranger, snare]} save={() => {}} />)
+  const markup = render(character)
+  expect(markup).toContain('aria-label="Survival Master prerequisites note"')
+  expect(markup).toContain('Lightning Snares: Snarecrafter Dedication; Master in Survival (or Crafting). Current rank: Expert.')
+  expect(markup).not.toContain('aria-label="Crafting Master prerequisites note"')
+  const other = render({ ...character, className: 'Fighter' })
+  expect(other).toContain('aria-label="Crafting Master prerequisites note"')
+  expect(other).not.toContain('aria-label="Survival Master prerequisites note"')
+})
+
 it('shows available Fighter and ancestry skill requirements before selection and only includes owned archetypes', () => {
   const feat: ContentEntry = { ...ranger, kind: 'feat', id: 'flip', name: 'Farabellus Flip', level: 4, traits: ['Fighter'],
     data: { prerequisite: 'trained in Acrobatics; trained in medium armor' } }

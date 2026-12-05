@@ -1,9 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Children, isValidElement, type ReactNode } from 'react'
-import { expect, it, vi } from 'vitest'
+import { expect, it, onTestFinished, vi } from 'vitest'
 import { classSpellcasting, classSpellSlots, druidSpellList, knownSpellNames, knowsSpell, speed } from './builder'
 import { SelectedSlotSpell, SpellsSection, SpellsSummary } from './SpellsSection'
 import type { Character, ContentEntry } from './types'
+import { getSettings, updateSettings } from './settings'
 
 const base: Character = {
   id: 'druid', name: 'Druid', className: 'Druid', systems: ['pf2e'], level: 1,
@@ -63,6 +64,60 @@ it('resolves familiar Shield from an eligible, non-deleted catalog entry', () =>
   expect(knownSpellNames(c, catalog)).toContain('shield')
   expect(knowsSpell(c, catalog.slice(0, 2).concat(connection), 'Shield')).toBe(false)
   expect(knowsSpell({ ...c, familiar: { abilities: [] } }, catalog, 'Shield')).toBe(false)
+})
+
+it('excludes class and familiar cantrips from innate choices without losing saved selections', () => {
+  const previous = getSettings().uniqueInnateSpellChoices
+  onTestFinished(() => updateSettings({ uniqueInnateSpellChoices: previous }))
+  updateSettings({ uniqueInnateSpellChoices: true })
+  const frostbite = spell('Frostbite', 0, 'Arcane, Primal', ['Cantrip'])
+  const other = spell('Other Cantrip', 0, 'Arcane, Primal', ['Cantrip'])
+  const connection: ContentEntry = { ...spell('Cantrip Connection'), kind: 'familiar', data: { ability_type: 'Master' } }
+  const c: Character = { ...base, heritage: 'Mage Automaton', feats: [taken('Familiar', 1)],
+    familiar: { abilities: ['Cantrip Connection'] },
+    spellcasting: { ability: 'wis', tradition: 'Primal', rank: 1, slots: {}, prepared: { '0:0': frostbite.id } } }
+  const entries = [frostbite, other, connection]
+  const innate = (character: Character) => choices(render(character, entries), 'Mage Automaton cantrip')
+  expect(innate(c)).toContain('Other Cantrip')
+  expect(innate(c)).not.toContain('Frostbite')
+  const familiar = { ...c, spellcasting: { ...c.spellcasting!, prepared: { 'familiar-cantrip-connection': frostbite.id } } }
+  expect(innate(familiar)).not.toContain('Frostbite')
+  expect(innate({ ...c, mageAutomatonCantrip: 'Frostbite' })).toContain('Frostbite')
+  updateSettings({ uniqueInnateSpellChoices: false })
+  expect(innate(c)).toContain('Frostbite')
+})
+
+it('excludes an item-granted cantrip from prepared class and innate choices', () => {
+  const previous = getSettings().uniqueInnateSpellChoices
+  onTestFinished(() => updateSettings({ uniqueInnateSpellChoices: previous }))
+  updateSettings({ uniqueInnateSpellChoices: true })
+  const vine: ContentEntry = { ...spell('Tangle Vine', 0, 'Arcane, Primal', ['Cantrip']), systems: ['pf2e', 'sf2e'] }
+  const other = spell('Other Cantrip', 0, 'Arcane, Primal', ['Cantrip'])
+  const germinator: ContentEntry = { ...spell('Tangle Vine Germinator'), kind: 'item', systems: ['sf2e'],
+    data: { item_category: 'Augmentations' } }
+  const c: Character = { ...base, systems: ['pf2e', 'sf2e'], heritage: 'Mage Automaton',
+    augmentations: [{ id: 'implant', entryId: germinator.id, name: germinator.name, slot: 'standard' }] }
+  const entries = [vine, other, germinator]
+  const html = render(c, entries)
+  expect(choices(html, 'Cantrip slot 1')).toContain('Other Cantrip')
+  expect(choices(html, 'Cantrip slot 1')).not.toContain('Tangle Vine')
+  expect(choices(html, 'Mage Automaton cantrip')).not.toContain('Tangle Vine')
+  expect(choices(render({ ...c, augmentations: [] }, entries), 'Cantrip slot 1')).toContain('Tangle Vine')
+})
+
+it('keeps an existing prepared spell usable when an item grants the same spell', () => {
+  const previous = getSettings().uniqueInnateSpellChoices
+  onTestFinished(() => updateSettings({ uniqueInnateSpellChoices: previous }))
+  updateSettings({ uniqueInnateSpellChoices: true })
+  const fear = spell('Fear', 1)
+  const charm: ContentEntry = { ...spell('Charm'), kind: 'item',
+    spellGrants: [{ kind: 'innate', spells: ['Fear'], rank: 1 }] }
+  const c: Character = { ...base, equipment: [{ name: charm.name, qty: 1 }],
+    spellcasting: { ability: 'wis', tradition: 'Primal', rank: 1, slots: {}, prepared: { '1:0': fear.id } } }
+  const html = render(c, [fear, charm])
+  expect(html).toMatch(/<button type="button" aria-label="Cast spell slot rank 1 slot 1"/)
+  expect(html).toContain('Clear Fear spell slot')
+  expect(choices(html, 'Spell Rank 1 slot 2')).not.toContain('Fear')
 })
 
 it('shows selected and available spell slots until all are filled', () => {

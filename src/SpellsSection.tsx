@@ -1473,6 +1473,7 @@ export function WitchwarperRepertoire({ c, entries, save }: SectionProps) {
   if (!paradox || !casting?.ability || !baseSlots) return null
   const castingModifier = abilityMod(c.abilities[casting.ability])
   const benefits = familiarSpellBenefits(c, entries, baseSlots)
+  const grantedNames = getSettings().uniqueInnateSpellChoices ? selectedGrantedSpellNames(c, entries) : undefined
   const slots = { ...baseSlots }
   if (benefits.batteryRank !== undefined) slots[benefits.batteryRank] = (slots[benefits.batteryRank] ?? 0) + 1
   const sc = { ...c.spellcasting, ability: casting.ability, tradition: paradox.tradition, rank: casting.rank, slots: baseSlots }
@@ -1516,6 +1517,7 @@ export function WitchwarperRepertoire({ c, entries, save }: SectionProps) {
             ...(slot.entry && options[rank].some(entry => entry.id === slot.entry?.id) ? [slot.entry] : []),
             ...options[rank].filter(entry => !known.some(other => other.key !== slot.key
               && other.rank === rank && other.valid && other.entry?.name === entry.name)
+              && !grantedNames?.has(entry.name.toLowerCase())
               && entry.id !== slot.entry?.id),
           ], entry => [...entry.systems].sort().join(','))
           const signature = c.level >= 3 && rank > 0 && sc.signatureSpells?.[rank] === slot.key && slot.valid
@@ -2830,8 +2832,6 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       .map(entry => ({ name: entry.name, entryId: entry.id, rank: Math.max(entry.level, deitySpellRanks.get(entry.name.toLowerCase())!),
         cantrip: entry.traits.some(trait => trait.toLowerCase() === 'cantrip'), forced: false }))
     const available = [...availableClassSpells, ...deitySpells]
-      .filter(spell => spell.forced || !preventDuplicateSpells
-        || !selectedGrantNames.has(spell.name.toLowerCase()) || spell.name.toLowerCase() === 'tailwind')
       .map(spell => {
         const entry = spell.entryId ? spellIndex.byId.get(spell.entryId) : spellIndex.byName.get(spell.name)
         const baseRank = entry && Number.isInteger(entry.level) && entry.level >= 1 && entry.level <= 10
@@ -2858,8 +2858,6 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
           || (bloodrager ? spell.baseRank === rank || spell.baseRank < rank
           && (bloodragerKnownRanks.get(spell.name.toLowerCase()) ?? Infinity) <= rank
           : bard ? spell.baseRank === rank : spell.rank <= rank)))
-      .filter(spell => spell.forced || !preventDuplicateSpells || !selectedGrantNames.has(spell.name.toLowerCase())
-        || spell.name.toLowerCase() === 'tailwind' && spell.baseRank === 1 && rank === 2)
       .filter(spell => {
         const entry = spell.entryId ? spellIndex.byId.get(spell.entryId) : spellIndex.byName.get(spell.name)
         const traditions = String(entry?.data.tradition ?? '').toLowerCase().split(/,\s*/)
@@ -3292,6 +3290,11 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
                 : extra?.spell ? warrior && fixedOption ? [fixedOption] : options.filter(option => option.name === extra.spell)
                   : preparedClass && baseDisplayedSelection
                     ? choices.map(option => option.name === baseDisplayedSelection.name ? baseDisplayedSelection : option) : choices
+              if (preventDuplicateSpells) slotOptions = slotOptions.filter(option =>
+                (option.entryId ?? option.name) === selectedValue || option.name === selectedSpell?.name
+                || !selectedGrantNames.has(option.name.toLowerCase())
+                || options.some(candidate => candidate.name === option.name && candidate.forced)
+                || option.name.toLowerCase() === 'tailwind' && option.baseRank === 1 && rank === 2)
               if (bloodrager && cantrip && slotKey !== 'adapted-cantrip') {
                 const other = sc.prepared?.[`0:${index === 0 ? 1 : 0}`]
                 const otherEntry = other ? spellIndex.byId.get(other) ?? spellIndex.byName.get(other) : undefined
