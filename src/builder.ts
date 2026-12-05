@@ -11767,20 +11767,21 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
       runes: enhanced.runes.filter((rune) => weaponRuneApplies(entries, enhanced, rune))
         .slice(0, Math.max(builtIn?.runes.length ?? 0, maxPropertyRunes(enhanced.potency, enhanced.material,
           hasWeaponRuneCapacity(c, weapon, weaponEntry(entries, weapon.name))))) } : enhanced))
-    const limitedClawedGauntlet = /\bclawed gauntlet\)?$/i.test(result.name)
-    const limit = limitedClawedGauntlet ? Math.min(4, maxPropertyRunes(result.potency, result.material,
+    const limitedGauntletRunes = /\bclawed gauntlet\)?$/i.test(result.name) || entry?.data.named_weapon_source === 'Skeletal Claw'
+    const limit = limitedGauntletRunes ? Math.min(4, maxPropertyRunes(result.potency, result.material,
       hasWeaponRuneCapacity(c, weapon, entry))) : undefined
     if (!inheritGauntletRunes || !getSettings().gauntletHandwrapRunes || !isGauntletTypeWeapon(entry, result.name))
       return limit === undefined ? result : { ...result, runes: result.runes.slice(0, limit) }
     const handwraps = effectiveHandwraps(c, entries)
     if (!handwraps || handwraps.kind === 'hardlight')
       return limit === undefined ? result : { ...result, runes: result.runes.slice(0, limit) }
-    const inherited = limitedClawedGauntlet ? handwraps.runes.filter(rune =>
-      weaponRuneApplies(entries, result, rune)) : []
-    const fixed = limitedClawedGauntlet ? result.runes.filter(rune =>
+    const inherited = limitedGauntletRunes ? handwraps.runes.filter(rune =>
+      !(entry?.data.named_weapon_source === 'Skeletal Claw' && runeBaseName(rune) === 'Keen')
+      && weaponRuneApplies(entries, result, rune)) : []
+    const fixed = limitedGauntletRunes ? result.runes.filter(rune =>
       builtIn?.runes.some(item => runeBaseName(item) === runeBaseName(rune))) : result.runes
     const runes = [...fixed]
-    if (limitedClawedGauntlet) {
+    if (limitedGauntletRunes) {
       for (const rune of [...inherited, ...result.runes]) {
         if (!runes.some(existing => runeBaseName(existing) === runeBaseName(rune))
           && weaponRuneApplies(entries, { ...result, runes }, rune)) runes.push(rune)

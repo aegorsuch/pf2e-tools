@@ -137,6 +137,34 @@ it('scales Skeletal Claw runes on Orichalcum and inherits handwrap Grapple and S
   expect(native.data.named_weapon_runes || '').toBe('')
 })
 
+it('counts Skeletal Claw inherited runes against its four property slots', () => {
+  const before = getSettings()
+  onTestFinished(() => updateSettings(before))
+  updateSettings({ skeletalClawEnhancements: true, gauntletHandwrapRunes: true })
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['Skeletal Claw', 'Tekko-Kagi'].includes(String(hit._source?.name))), 'pf2e')
+  const weapon = { ...owned('Skeletal Claw'), runes: ['Flaming'] }
+  const character = { ...c, level: 20, weapons: [weapon] }
+  expect(effectiveWeapon(character, entries, weapon).runes).toEqual(['Wounding', 'Bloodthirsty', 'Grappling', 'Shoving'])
+  expect(weapon.runes).toEqual(['Flaming'])
+  for (const displayOnly of [false, true]) {
+    const markup = renderToStaticMarkup(<WeaponList c={character} entries={entries} save={() => {}} displayOnly={displayOnly} />)
+    expect(markup).not.toContain('aria-label="Add property rune"')
+    expect(markup).not.toContain('>Grappling *</button>')
+    expect(markup).not.toContain('>Shoving *</button>')
+    expect(markup).not.toContain('>Flaming</button>')
+    for (const rune of ['Bloodthirsty', 'Grappling', 'Shoving', 'Wounding']) expect(markup).toContain(`>${rune}</button>`)
+  }
+  const duplicate = { ...weapon, runes: ['Grappling', 'Flaming'] }
+  expect(effectiveWeapon({ ...character, weapons: [duplicate] }, entries, duplicate).runes)
+    .toEqual(['Wounding', 'Bloodthirsty', 'Grappling', 'Shoving'])
+  expect(duplicate.runes).toEqual(['Grappling', 'Flaming'])
+  updateSettings({ gauntletHandwrapRunes: false })
+  expect(effectiveWeapon(character, entries, weapon).runes).toContain('Flaming')
+  expect(renderToStaticMarkup(<WeaponList c={character} entries={entries} save={() => {}} />))
+    .toContain('aria-label="Add property rune"')
+})
+
 it('retires Clawed Gauntlet picker choices in favor of Tekko-Kagi without breaking saved gauntlets', () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
   const catalog = mapAonHits(hits.filter(hit => ['Scalding Gauntlets', 'Spiked Gauntlet', 'Tekko-Kagi']

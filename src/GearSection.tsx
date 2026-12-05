@@ -1806,14 +1806,14 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const uninheritedRunes = getSettings().gauntletHandwrapRunes && isGauntletTypeWeapon(a.entry, enhanced.name)
           ? effectiveWeapon(c, entries, w, false).runes : enhanced.runes
         const gauntletRunes = enhanced.runes.filter(rune => !uninheritedRunes.some(existing => runeBaseName(existing) === runeBaseName(rune)))
-        const limitedClawedGauntlet = /\bclawed gauntlet\)?$/i.test(enhanced.name)
+        const limitedGauntletRunes = /\bclawed gauntlet\)?$/i.test(enhanced.name) || namedSource === 'Skeletal Claw'
         const iruxiGranted = unarmed && c.ancestry === 'Lizardfolk' && activeFeatsNamed(c, 'Iruxi Spirit Strike').length > 0
           && !effectiveWeapon({ ...c, feats: c.feats.filter(feat => feat.name !== 'Iruxi Spirit Strike') }, entries, w)
             .runes.some(rune => runeBaseName(rune) === 'Astral')
         const iruxiRune = c.level >= 15 ? 'Astral (Greater)' : 'Astral'
         const ghostWrangler = !!c.raging && /^fist$/i.test(w.name) && isFeatEffectActive(c, 'Ghost Wrangler')
         const freeRunes = [...(builtIn?.runes.map(name => ({ name, source: `Built into ${String(a.entry?.data.named_weapon_source)}` })) ?? []),
-          ...gauntletRunes.map(name => ({ name, source: `Inherited from ${handwrapItem.name}`, slotFree: !limitedClawedGauntlet })),
+          ...gauntletRunes.map(name => ({ name, source: `Inherited from ${handwrapItem.name}`, slotFree: !limitedGauntletRunes })),
           ...scaleRunes.map(name => ({ name, source: 'Granted by Scale of Igroon' })),
           ...spikesRunes.map(name => ({ name, source: 'Granted by Shield Spikes' })),
           ...sanguineRunes.map(name => ({ name, source: 'Built into Sanguine Klar' })),
@@ -1979,9 +1979,9 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             : unarmed || linkedSource ? [] : eligibleWeaponRunes(entries, { ...w, runes: [...shared.runes, ...enhanced.runes] }).filter((rune) => (!freeShifting || rune.name !== 'Shifting')
             && !gauntletRunes.some(grant => runeBaseName(grant) === runeBaseName(rune.name)))}
           limit={unifiedBoss || sanguineBlade ? 0 : displayOnly && inherited && handwraps?.kind !== 'hardlight' && handwraps ? maxPropertyRunes(handwraps.potency, handwraps.material)
-            : Math.max(0, (limitedClawedGauntlet || namedSource === 'Serithtial' ? Math.min(4, propertyRuneLimit(enhanced.potency, enhanced.material))
+            : Math.max(0, (limitedGauntletRunes || namedSource === 'Serithtial' ? Math.min(4, propertyRuneLimit(enhanced.potency, enhanced.material))
             : propertyRuneLimit(enhanced.potency, enhanced.material))
-            - (builtIn?.runes.length ?? 0) - grantedWeaponRunes.length - (limitedClawedGauntlet ? gauntletRunes.length : 0))}
+            - (builtIn?.runes.length ?? 0) - grantedWeaponRunes.length - (limitedGauntletRunes ? gauntletRunes.length : 0))}
           freeRunes={displayOnly ? activeFreeRunes : freeRunes}
           armament={sanguineBlade ? undefined : !blessed && isBlessedArmament(c, entries, w) && displayOnly && inherited && handwraps?.kind !== 'hardlight' && handwraps ? {
             options: handwrapBlessedOptions(c, entries, handwraps.runes),
