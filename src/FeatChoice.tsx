@@ -1,5 +1,5 @@
 import { adoptedAncestryText, hasWardenChoice, isCompanionAdvancement, isCompanionSpecialization, wardenSpellOptions } from './featChoices'
-import { CANNY_STATS, activeFeatsNamed, cannyAcumenOptions, availableOrders, clanLoreLabel, combinationName, dailyLongevityRanks, enhancedSensesChoice, featChoiceOptions, featSkillChoiceLabel, featTakenLevel, knownSpellNames, nephilimLineageLore, orderMagicOptions, ranksAt, statDefs, subclassOptions, subclassSkillChoice, terrainExpertiseOptions, unconventionalWeaponChoice, weaponEntry } from './builder'
+import { CANNY_STATS, activeFeatsNamed, cannyAcumenOptions, availableOrders, classSpellcasting, clanLoreLabel, combinationName, dailyLongevityRanks, enhancedSensesChoice, featChoiceOptions, featSkillChoiceLabel, featTakenLevel, knownSpellNames, nephilimLineageLore, orderMagicOptions, ranksAt, statDefs, subclassOptions, subclassSkillChoice, terrainExpertiseOptions, unconventionalWeaponChoice, weaponEntry } from './builder'
 import { MONK_PATHS, automaticFeatGrants, monkPathOptions, mutantestSkillChoiceKey, mutantestSkillOptions } from './builder'
 import type { SectionProps } from './builder'
 import { DOMAIN_FEATS, QI_SPELL_FEATS, automaticFeatChoiceKey, coreAttunementOptions, featSpellOptions } from './featSpells'
@@ -8,6 +8,7 @@ import { SearchableSelect } from './SearchableSelect'
 import { isFixedAncestralWeaponFamiliarity } from './weaponFamiliarity'
 import { EntryDescription } from './EntryDescription'
 import { getSettings } from './settings'
+import { adaptiveAdeptOptions } from './adaptedCantrip'
 
 const repeatableFeatNames = new WeakMap<SectionProps['entries'], Set<string>>()
 const PLANAR_LORE_CHOICES = [
@@ -198,6 +199,21 @@ export function FeatChoice({ c, entries, save, index }: SectionProps & { index: 
   const feat = c.feats[index]
   if (!feat) return null
   if (feat.name === 'Adapted Cantrip' && c.systems.includes('pf2e')) return null
+  if (feat.name === 'Adaptive Adept' && c.systems.includes('pf2e')) {
+    if (getSettings().adaptiveAdeptBonusSlot) return null
+    const traditions = classSpellcasting(c, entries)?.traditions ?? []
+    const tradition = traditions.length === 1 ? traditions[0] : c.spellcasting?.tradition ?? ''
+    const adapted = activeFeatsNamed(c, 'Adapted Cantrip')[0]
+    const options = adaptiveAdeptOptions(c, entries, tradition, adapted?.choice, feat.choice)
+    return <SearchableSelect aria-label="Adaptive Adept spell" value={feat.choice ?? ''} onChange={event => {
+      const choice = options.find(entry => entry.name === event.target.value)?.name
+      save({ feats: c.feats.map((existing, i) => i === index ? { ...existing, choice } : existing) })
+    }}>
+      <option value="">Choose spell</option>
+      {feat.choice && !options.some(entry => entry.name === feat.choice) && <option value={feat.choice} disabled>{feat.choice}</option>}
+      {options.map(entry => <option key={entry.id} value={entry.name}>{entry.name}</option>)}
+    </SearchableSelect>
+  }
   if (feat.name === 'Mutantest Goblin' && feat.choice === 'Chromatophores') {
     const options = mutantestSkillOptions(c, entries, index)
     if (!options.length) return null

@@ -12,7 +12,7 @@ import { ActionIcon } from './ActionIcon'
 import { AttackRollButton } from './AttackRollButton'
 import { DamageRoll, SpellActions, SpellDamageRolls, spellActionRolls } from './SpellDamage'
 import { matchesSpellSearch } from './spellSearch'
-import { adaptedCantripOptions } from './adaptedCantrip'
+import { adaptedCantripOptions, adaptiveAdeptOptions } from './adaptedCantrip'
 import { barbarianInstinct, conditionValue, intensifiedElementDamage, junkomancerSpellOptions, junkomancerSpellSlots, RESIST_ENERGY_TYPES } from './builder'
 import { companionAdvancementFor, companionStats, effectiveSpiritAspect } from './companions'
 import { classInnateTradition, dailyInnateUses, fixedAncestralCantrip, innateTraditionOptions, gnomeHeritageCantripOptions, gnomeHeritageTradition, grantedFeatSpells, investigatorEsotericaCantripOptions, mageAutomatonOptions, originalNephilimLineage, unresolvedFeatSpells, witchLessonFamiliarSpells, type limitedSpellUses } from './featSpells'
@@ -21,7 +21,7 @@ import { SearchableSelect } from './SearchableSelect'
 import { featSpellOptions } from './featSpells'
 import { MAGIC_TRADITIONS, minorMagicOptions } from './minorMagic'
 import { canChangeUntamedForm, untamedFormOptions, untamedFormRanks } from './builder'
-import { animistApparitionSlots, embodimentOfBattlePenalty, avengerClericSpellSlots, manualLoanerSlotRank, manualSpellcastingDedication, minorMagicInheritedTradition, minorMagicSpells, avengerEldritchCastingClass, classDifficultyClass, classExtraSlots, isBloodragerCaster, isSpontaneousClass, classRepertoireRows, classSpellSlots, westyrSlotRank, conditionPenalty, druidSpellList, witchSpellList, giantWeaponClumsy, innateSpellAbility, knownSpellNames, selectedGrantedSpellNames, necromancerDirge, necromancerDirgeLearnChecker, necromancerGrantedDirgeSpells, necromancerSpellList, spellDifficultyClass, spellName, wizardArchetypeSpellbookChoices, wizardCurriculum, wizardSchool, wizardSchoolBookSpells, type Ability } from './builder'
+import { adaptiveAdeptSlotRank, animistApparitionSlots, embodimentOfBattlePenalty, avengerClericSpellSlots, manualLoanerSlotRank, manualSpellcastingDedication, minorMagicInheritedTradition, minorMagicSpells, avengerEldritchCastingClass, classDifficultyClass, classExtraSlots, isBloodragerCaster, isSpontaneousClass, classRepertoireRows, classSpellSlots, westyrSlotRank, conditionPenalty, druidSpellList, witchSpellList, giantWeaponClumsy, innateSpellAbility, knownSpellNames, selectedGrantedSpellNames, necromancerDirge, necromancerDirgeLearnChecker, necromancerGrantedDirgeSpells, necromancerSpellList, spellDifficultyClass, spellName, wizardArchetypeSpellbookChoices, wizardCurriculum, wizardSchool, wizardSchoolBookSpells, type Ability } from './builder'
 import { SourceNote } from './Info'
 import { faithTattooOptions, faithTattooRank, faithTattooSources, itemSpells, itemSpellUses, itemSpellUsesChange, maniacalRingSources, MANIACAL_RING_SPELLS, type ItemSpell } from './itemSpells'
 import { DeferredDetails } from './DeferredDetails'
@@ -2521,6 +2521,11 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     ? traditions[0]
     : traditions.includes(tradition) ? tradition : ''
   const adaptedFeat = c.systems.includes('pf2e') ? activeFeatsNamed(c, 'Adapted Cantrip')[0] : undefined
+  const adeptFeat = c.systems.includes('pf2e') ? activeFeatsNamed(c, 'Adaptive Adept')[0] : undefined
+  const adeptRank = adaptiveAdeptSlotRank(c)
+  const adeptOptions = useMemo(() => adeptFeat && adaptedFeat
+    ? adaptiveAdeptOptions(c, entries, selectedTradition, adaptedFeat.choice, adeptFeat.choice) : [],
+  [adeptFeat, adaptedFeat, c, entries, selectedTradition])
   const adaptedOptions = useMemo(() => adaptedFeat
     ? adaptedCantripOptions(c, entries, selectedTradition, adaptedFeat.choice) : [],
   [adaptedFeat, c, entries, selectedTradition])
@@ -2578,6 +2583,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       + Number(rank === libraryScrollRank)
       + Number(extraSlots.some(extra => extra.key === 'ceremonial-knife' && extra.rank === rank))
       + Number(rank === 0 && benefits.cantrip) + Number(rank === benefits.batteryRank)
+      + Number(rank === adeptRank)
       + Number(rank === 0 && !!adaptedFeat && !!sc?.slots[0]),
   })).filter(item => item.count > 0)
   const choiceSlots: {
@@ -2815,7 +2821,11 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       && !forced.some(spell => spell.name === dailyPolymathBookSpell.name) ? [dailyPolymathBookSpell] : []
     const adapted = selectableAdapted.map(entry => ({ name: entry.name, entryId: entry.id,
       rank: entry.level, cantrip: true, forced: true }))
-    const baseAvailable = [...listedAvailable, ...forced, ...knownBardSpells, ...addDailyPolymathSpell, ...adapted]
+    const adeptKnown = !getSettings().adaptiveAdeptBonusSlot
+      ? adeptOptions.filter(entry => entry.name === adeptFeat?.choice).map(entry => ({ name: entry.name, entryId: entry.id,
+        rank: entry.level, cantrip: entry.traits.some(trait => trait.toLowerCase() === 'cantrip'), forced: true }))
+      : []
+    const baseAvailable = [...listedAvailable, ...forced, ...knownBardSpells, ...addDailyPolymathSpell, ...adapted, ...adeptKnown]
     const availableClassSpells = baseAvailable.flatMap(spell => {
       const entry = spell.entryId ? spellIndex.byId.get(spell.entryId) : classSpellByName.get(spell.name.toLowerCase())
       if (classSystem && entry && !entry.systems.includes(classSystem)) return []
@@ -2865,6 +2875,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     return Array.from({ length: 11 }, (_, rank) => {
       const options = available
       .filter(spell => rank === 0 ? spell.cantrip : !spell.cantrip
+        && !(adeptKnown.some(entry => entry.name === spell.name) && rank !== 1)
         && (spell.name.toLowerCase() === 'tailwind' && spell.baseRank === 1 && rank === 2
           || (bloodrager ? spell.baseRank === rank || spell.baseRank < rank
           && (bloodragerKnownRanks.get(spell.name.toLowerCase()) ?? Infinity) <= rank
@@ -2884,7 +2895,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     })
   }, [druidAvailable, witchAvailable, dirge, c, entries, warrior, preparedClass, selectedTradition, spellIndex,
     classSpellEntries, classSpellByName, classSystem, extraSlots, bard,
-    bloodrager, avengerCleric, programmedSpellEntries, selectedGrantNames, preventDuplicateSpells, selectableAdapted, witchLessons])
+    bloodrager, avengerCleric, programmedSpellEntries, selectedGrantNames, preventDuplicateSpells, selectableAdapted, adeptOptions, adeptFeat, witchLessons])
   const slotIncreaseNotesByRank = useMemo(() => spellSlotIncreaseNotes(c, entries), [c, entries])
   const allFocus = [...otherFocus.map(spell => ({ name: spell.name, entryId: undefined, index: -1 })),
     ...listedSpells.filter(spell => spell.group === 'Focus Spells')].sort((a, b) => a.name.localeCompare(b.name))
@@ -3050,6 +3061,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       + Number(automaticSlots === undefined && westyrSlotRank(c) === rank)
     const extra = extras[index - (count - extras.length)]
     const slotKey = extra?.key ?? (rank === libraryScrollRank && index === count - extras.length - 1 ? 'library-robes'
+      : rank === adeptRank && index === count - extras.length - 1 - Number(rank === libraryScrollRank) ? 'adaptive-adept'
       : rank === 0 && adaptedFeat && sc?.slots[0] && index === count - extras.length - 1 ? 'adapted-cantrip'
       : index === normalCount && rank === 0 && benefits.cantrip
       ? 'familiar-cantrip-connection' : index === normalCount && rank === benefits.batteryRank
@@ -3283,7 +3295,8 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
               const { index, extra, slotKey, selectedValue, selectedSpell, selectedEntry } = row
               const restricted = !!extra?.spell
               const pooledWestyr = bard && !cantrip && westyrSlotRank(c) === rank
-              const spent = !bloodrager && !pooledWestyr && (sc.spentSlots?.includes(slotKey) ?? false)
+              const adeptCantrip = slotKey === 'adaptive-adept' && !!selectedEntry?.traits.some(trait => trait.toLowerCase() === 'cantrip')
+              const spent = !bloodrager && !pooledWestyr && !adeptCantrip && (sc.spentSlots?.includes(slotKey) ?? false)
               const extraOptions = extra?.allowedSpells?.flatMap(name => {
                 const entry = spellIndex.byName.get(name)
                 const cacheRankAllowed = extra.source !== 'Cache Caster'
@@ -3299,6 +3312,8 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
                 ? { ...baseSelectedOption, entryId: undefined } : baseSelectedOption
               let slotOptions: { name: string; entryId?: string; baseRank: number; cantrip: boolean }[] = extra?.allowedSpells ? extraOptions
                 : extra?.spell ? warrior && fixedOption ? [fixedOption] : options.filter(option => option.name === extra.spell)
+                  : slotKey === 'adaptive-adept' ? adeptOptions.map(entry => ({ name: entry.name, entryId: entry.id,
+                    baseRank: entry.level, cantrip: entry.traits.some(trait => trait.toLowerCase() === 'cantrip') }))
                   : preparedClass && baseDisplayedSelection
                     ? choices.map(option => option.name === baseDisplayedSelection.name ? baseDisplayedSelection : option) : choices
               if (preventDuplicateSpells) slotOptions = slotOptions.filter(option =>
@@ -3334,7 +3349,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
               }
               const selectedOption = slotOptions.find(spell => (spell.entryId ?? spell.name) === selectedValue
                 || selectedSpell && !selectedSpell.entryId && spell.name === selectedSpell.name)
-              const exhausted = bard && !spent && !!automaticSlots && (sc.spentSlots ?? [])
+              const exhausted = slotKey !== 'adaptive-adept' && bard && !spent && !!automaticSlots && (sc.spentSlots ?? [])
                 .filter(key => /^\d+:\d+$/.test(key) ? key.startsWith(`${rank}:`)
                   : key === 'library-robes' ? rank === libraryScrollRank : extras.some(slot => slot.key === key)).length
                 >= (automaticSlots[rank] ?? 0) + Number(rank === libraryScrollRank)
@@ -3346,7 +3361,9 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
                 .filter(([spellRank, key]) => Number(spellRank) > 0 && !!sc.prepared?.[key]
                   && Number(spellRank) in (sc.slots ?? {}))
                 .slice(0, bloodragerSignatureLimit).map(([, key]) => key)
-              const signature = bard && (bloodrager ? bloodragerSignatureLimit > 0 : c.level >= 3) && !cantrip && valid
+              const signature = slotKey !== 'adaptive-adept'
+                && !(adeptFeat?.choice === selectedOption?.name && !getSettings().adaptiveAdeptBonusSlot)
+                && bard && (bloodrager ? bloodragerSignatureLimit > 0 : c.level >= 3) && !cantrip && valid
                 && (!bloodrager || bloodragerSignatures.includes(slotKey))
                 && (!!extra || activeFeatsNamed(c, 'Ultimate Polymath').length > 0 || sc.signatureSpells?.[rank] === slotKey
                   || polymathBook && dailyPolymathIsRepertoire
@@ -3356,7 +3373,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
               const allowedRank = signature && automaticSlots && selectedOption
                 && requestedRank >= selectedOption.baseRank
                 && ((automaticSlots[requestedRank] ?? 0) > 0 || requestedRank === libraryScrollRank)
-              const castRank = cantrip ? Math.ceil(c.level / 2) : allowedRank ? requestedRank : rank
+              const castRank = cantrip || adeptCantrip ? Math.ceil(c.level / 2) : allowedRank ? requestedRank : rank
               const metadata = spellMetadata(selectedEntry, castRank, c, entries)
               const displayedSelection = preparedClass && selectedOption && selectedValue === selectedOption.name
                 ? { ...selectedOption, entryId: undefined } : selectedOption
@@ -3368,17 +3385,17 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
                       setRank={value => setSignatureCastRanks(previous => ({ ...previous, [castKey]: value }))} slots={automaticSlots}
                       bonusRank={libraryScrollRank} spent={sc.spentSlots ?? []}
                       onCast={key => setSc({ spentSlots: [...new Set([...(sc.spentSlots ?? []), key])] })} />
-                    : !cantrip && <button type="button" disabled={!valid || spent || exhausted} aria-label={`Cast spell slot rank ${rank} slot ${index + 1}`}
+                    : !cantrip && !adeptCantrip && <button type="button" disabled={!valid || spent || exhausted} aria-label={`Cast spell slot rank ${rank} slot ${index + 1}`}
                     onClick={() => {
                       if (!valid || spent || exhausted) return
-                      const free = bloodrager || pooledWestyr ? [...Array.from({ length: automaticSlots?.[rank] ?? 0 }, (_, i) => `${rank}:${i}`),
+                      const free = slotKey !== 'adaptive-adept' && (bloodrager || pooledWestyr) ? [...Array.from({ length: automaticSlots?.[rank] ?? 0 }, (_, i) => `${rank}:${i}`),
                         ...(rank === libraryScrollRank ? ['library-robes'] : [])]
                         .find(key => !sc.spentSlots?.includes(key)) : slotKey
                       if (free) setSc({ spentSlots: [...new Set([...(sc.spentSlots ?? []), free])] })
                     }}>Cast</button>}
                   {selectedValue ? <SelectedSlotSpell name={selectedSpell?.name ?? selectedEntry?.name ?? selectedValue}
-                    entry={selectedEntry} disabled={spent} source={extra?.source}
-                    heightened={!cantrip && selectedOption ? Math.max(0, rank - selectedOption.baseRank) : 0}
+                    entry={selectedEntry} disabled={spent} source={slotKey === 'adaptive-adept' ? 'Adaptive Adept' : extra?.source}
+                    heightened={!cantrip && !adeptCantrip && selectedOption ? Math.max(0, rank - selectedOption.baseRank) : 0}
                     onClear={restricted ? undefined : () => {
                       const prepared = { ...sc.prepared }
                       delete prepared[slotKey]
@@ -3397,12 +3414,12 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
                       const option = slotOptions.find(spell => (spell.entryId ?? spell.name) === value)
                       const entry = option && spellEntry(option.name, option.entryId)
                       return entry && <span className="picker-spell-name">
-                        {!cantrip && rank > option.baseRank ? `+${rank - option.baseRank} ` : ''}
+                        {!cantrip && !option.cantrip && rank > option.baseRank ? `+${rank - option.baseRank} ` : ''}
                         <EntryDescription name={entry.name} entry={entry} deferDetails />
                         {' '}<small>{entry.systems.map(system => system.toUpperCase()).join(' / ')}</small>
                       </span>
                     }}
-                    title={extra?.source} onPrepare={() => setPreparedSlot(slotKey)}
+                    title={slotKey === 'adaptive-adept' ? 'Adaptive Adept' : extra?.source} onPrepare={() => setPreparedSlot(slotKey)}
                     onChange={event => {
                       if (restricted) return
                       const value = event.target.value
@@ -3413,6 +3430,13 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
                         if (value) prepared[slotKey] = value
                         else delete prepared[slotKey]
                         const selectedAdapted = selectableAdapted.find(entry => entry.id === value || entry.name === value)
+                        if (slotKey === 'adaptive-adept' && adeptFeat) {
+                          const selected = adeptOptions.find(entry => entry.id === value || entry.name === value)
+                          save({ spellcasting: { ...sc, prepared },
+                            feats: c.feats.map(feat => feat === adeptFeat ? { ...feat, choice: selected?.name } : feat),
+                            ...(selectedEntry && value !== selectedValue ? spellRemovalChange(c, selectedEntry.name) : {}) })
+                          return
+                        }
                         if (selectedAdapted && adaptedFeat) {
                           save({ spellcasting: { ...sc, prepared },
                             feats: c.feats.map(feat => feat === adaptedFeat ? { ...feat, choice: selectedAdapted.name } : feat),
@@ -3430,7 +3454,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
                     {selectedValue && (!valid || !showOptions || (displayedSelection?.entryId ?? displayedSelection?.name) !== selectedValue)
                       && <option value={selectedValue} disabled={!valid}>{selectedSpell?.name ?? selectedEntry?.name ?? selectedValue}{!valid && ' (unavailable)'}</option>}
                     {showOptions && slotOptions.map(spell => <option key={spell.entryId ?? spell.name} value={spell.entryId ?? spell.name}>
-                      {!cantrip && rank > spell.baseRank ? `+${rank - spell.baseRank} ` : ''}{spell.name}
+                      {!cantrip && !spell.cantrip && rank > spell.baseRank ? `+${rank - spell.baseRank} ` : ''}{spell.name}
                     </option>)}
                   </SearchableSelect>}
                   {selectedEntry && <SlotSpellStatus c={c} entries={entries} save={save} entry={selectedEntry}

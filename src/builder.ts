@@ -9793,6 +9793,12 @@ function selectedClassSpellSlots(c: Character, entries: ContentEntry[]) {
   return Object.entries(values ?? {}).flatMap(([key, value]) => {
     if (key === 'adapted-cantrip' && adapted)
       return [{ rank: 0, value }]
+    if (key === 'adaptive-adept') {
+      const rank = adaptiveAdeptSlotRank(c)
+      const spell = [...spellsById(entries, value), ...spellsByName(entries, value)]
+        .find(entry => entry.systems.some(system => c.systems.includes(system)))
+      return rank === undefined ? [] : [{ rank: spell?.traits.some(trait => trait.toLowerCase() === 'cantrip') ? 0 : rank, value }]
+    }
     if (key === 'familiar-cantrip-connection' && benefits.cantrip) return [{ rank: 0, value }]
     if (key === `familiar-spell-battery:${benefits.batteryRank}` && benefits.batteryRank !== undefined)
       return [{ rank: benefits.batteryRank, value }]
@@ -9804,6 +9810,15 @@ function selectedClassSpellSlots(c: Character, entries: ContentEntry[]) {
     const index = Number(match[2])
     return index < (slots[rank] ?? 0) ? [{ rank, value }] : []
   })
+}
+
+export function adaptiveAdeptSlotRank(c: Character) {
+  if (!c.systems.includes('pf2e') || !getSettings().adaptiveAdeptBonusSlot
+    || !activeFeatsNamed(c, 'Adapted Cantrip').length || !activeFeatsNamed(c, 'Adaptive Adept').length) return undefined
+  const slots = classSpellSlots(c) ?? c.spellcasting?.slots
+  const rank = Math.max(0, ...Object.entries(slots ?? {}).filter(([value, count]) => Number(value) > 0 && count > 0)
+    .map(([value]) => Number(value)))
+  return rank >= 3 ? rank : undefined
 }
 
 export function dailySpellAvailableRank(c: Character, entries: ContentEntry[], name: string) {
