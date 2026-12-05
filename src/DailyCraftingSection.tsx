@@ -219,33 +219,35 @@ export function DailyCraftedInventory({ c, entries, save, scrolls = false, categ
       const entry = byId.get(item.entryId)
       const name = item.rank ? `${item.name} (rank ${item.rank})` : group === 'Talismans'
         ? gradedItemBase({ name: item.name, traits: ['Talisman'] }) : item.name
+      const removeScroll = scrolls && <button type="button" className="spell-remove"
+        aria-label={`Remove prepared scroll ${name}`} title="Clear slot"
+        onClick={() => confirmRemoval(`prepared scroll "${name}"`, () => {
+          const preparations = [...(c.dailyItemPreparations?.[source] ?? [])]
+          preparations[index] = null
+          save({ dailyItemPreparations: { ...c.dailyItemPreparations, [source]: preparations } })
+        })}>×</button>
       if (scrolls && scrollThaumaturgy(c) && entry && item.rank) {
         const dc = classDifficultyClass(c, entries)
         return <section className="spell-slot-group" key={key}>
           <h5>Spell Rank {item.rank}</h5><SpellColumns />
           <ul><SpellItem c={c} entries={entries} name={item.name} entry={entry} rank={item.rank}
             saveDC={dc} attackBonus={dc === undefined ? undefined : dc - 10} spellcastingModifier={abilityMod(c.abilities.cha)}
-            nameControl={<>
-              <button type="button" aria-label={`Cast crafted ${name}`}
-                onClick={() => confirmRemoval(`crafted scroll "${name}"`, () =>
-                  save({ dailyItemPreparations: consumeCraftedItem(c, source, index) }))}>Cast</button>
-              <EntryDescription name={item.name} entry={entry} deferDetails />
-            </>} /></ul>
+            nameControl={<><EntryDescription name={item.name} entry={entry} deferDetails />{removeScroll}</>} /></ul>
         </section>
       }
       return <div className={!scrolls && group === 'Talismans' ? 'daily-talisman-row'
         : !scrolls && group === 'Potions' ? 'row' : 'gear-card'} key={key}>
-        <strong><EntryDescription name={name} entry={entry} deferDetails /></strong>
+        <strong><EntryDescription name={name} entry={entry} deferDetails />{removeScroll}</strong>
         {!scrolls && craftingSource ? <PreparedItemCounter c={c} entries={entries} save={save} source={craftingSource} item={item} individual={group === 'Potions'} />
           : <span>{stack.reduce((sum, row) => sum + row.item.remaining, 0)}</span>}
         {item.rank && <SpellActions name={item.name} rank={item.rank} entry={entry}
           spellcastingModifier={ability ? abilityMod(c.abilities[ability]) : undefined} />}
         {!scrolls && group === 'Potions' && <PotionRolls name={item.name} />}
-        {(scrolls || !['Potions', 'Talismans'].includes(group)) && <button type="button" aria-label={`${scrolls ? 'Cast' : 'Use'} crafted ${name}`}
+        {!scrolls && !['Potions', 'Talismans'].includes(group) && <button type="button" aria-label={`Use crafted ${name}`}
           onClick={() => confirmRemoval(`crafted item "${name}"`, () => {
             save({ dailyItemPreparations: consumeCraftedItem(c, source, index),
               ...(potionEffect(item.name) ? potionChange(c, item.name, true) : {}) })
-          })}>{scrolls ? 'Cast' : 'Use'}</button>}
+          })}>Use</button>}
       </div>
     })
     return sectioned ? <DeferredDetails key={group}>

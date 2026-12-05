@@ -269,7 +269,7 @@ it('rolls Disintegrate damage without applying Fortitude outcomes', () => {
   }
 })
 
-it('rolls Silver Spear base piercing damage at heightened ranks without the fiend note', () => {
+it('rolls Silver Spear piercing and spirit damage at heightened ranks while preserving its fiend condition', () => {
   const entry: ContentEntry = { id: 'silver-spear', name: 'Silver Spear', systems: ['pf2e'], kind: 'spell',
     source: 'official', level: 6, traits: ['Attack', 'Metal'], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
   expect(spellDamage('Silver Spear', 5)).toEqual([])
@@ -282,8 +282,8 @@ it('rolls Silver Spear base piercing damage at heightened ranks without the fien
     expect(rollSpellDamage(damage)).toBe(rank * 2)
     const markup = renderToStaticMarkup(<SpellActions name="Silver Spear" rank={rank} entry={entry} />)
     expect(markup).toContain(`${rank * 2}d6 piercing`)
-    expect(markup).not.toContain('Extra damage against fiends')
-    expect(markup).not.toContain('spirit')
+    expect(markup).toContain(`<small>${rank * 2}d6 Piercing + ${rank * 2}d6 Spirit</small>`)
+    expect(markup).toContain('Spear is silver; Extra damage against fiends')
   }
 })
 
@@ -547,6 +547,55 @@ it('rolls Holy Light fire damage with extra spirit damage against unholy', () =>
   expect(spellDamage('Holy Light', 2)).toEqual([])
   expect(spellDamage('Holy Light', 5)).toEqual([{ label: 'Damage', dice: 9, sides: 6, type: 'fire',
     additional: { label: 'Extra damage against unholy', dice: 9, sides: 6, type: 'spirit' } }])
+})
+
+it.each([
+  ['Holy Light', 3, 5, 5, 'Fire', 'unholy'],
+  ['Moonlight Ray', 3, 5, 5, 'Cold', 'unholy'],
+  ['Silver Spear', 6, 12, 12, 'Piercing', 'fiends'],
+  ['Holy Cascade', 4, 3, 6, 'Bludgeoning', 'unholy'],
+] as const)('shows and rolls both %s damage components with heightening', (name, baseRank, baseDice, baseSpirit, type, condition) => {
+  const entry: ContentEntry = { id: name, name, systems: ['pf2e'], kind: 'spell', source: 'official',
+    level: baseRank, traits: [], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+  expect(spellDamage(name, baseRank - 1)).toEqual([])
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  for (const rank of [baseRank, baseRank + 2]) {
+    const dice = baseDice + (rank - baseRank) * (name === 'Holy Cascade' ? 1 : 2)
+    const spirit = baseSpirit + (rank - baseRank) * 2
+    const formula = `${dice}d6 ${type} + ${spirit}d6 Spirit`
+    const markup = renderToStaticMarkup(<SpellActions name={name} rank={rank} entry={entry} />)
+    expect(markup).toContain(`<small>${formula}</small>`)
+    expect(markup).toContain(`Extra damage against ${condition}`)
+    expect(renderToStaticMarkup(<SpellDamageRolls name={name} rank={rank} />)).toContain(formula)
+    const tree = SpellActions({ name, rank, entry })
+    const roll = Children.toArray(tree.props.children).find(child => isValidElement(child) && child.type === DamageRoll)
+    if (!isValidElement<Parameters<typeof DamageRoll>[0]>(roll)) throw new Error('Missing combined damage roll')
+    const setResult = vi.fn()
+    vi.mocked(useState).mockReturnValueOnce([undefined, setResult])
+    const buttonTree = DamageRoll(roll.props)
+    const button = Children.toArray(buttonTree.props.children).find(child => isValidElement(child) && child.type === 'button')
+    if (!isValidElement<{ onClick: () => void }>(button)) throw new Error('Missing damage button')
+    button.props.onClick()
+    expect(setResult).toHaveBeenCalledWith({ damage: roll.props.damage, result: { primary: dice, additional: spirit } })
+    vi.mocked(useState).mockReturnValueOnce([setResult.mock.calls[0][0], vi.fn()])
+    const rolled = renderToStaticMarkup(<DamageRoll {...roll.props} />).replace(/<[^>]*>/g, '')
+    expect(rolled).toContain(`${dice} ${type} + ${spirit} Spirit`)
+  }
+})
+
+it('rolls Sacred Nimbus spirit damage with heightening and preserves its timing and target restrictions', () => {
+  expect(spellDamage('Sacred Nimbus', 3)).toEqual([])
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const entry: ContentEntry = { id: 'sacred-nimbus', name: 'Sacred Nimbus', systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 4, traits: ['Holy'], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+  for (const [rank, dice] of [[4, 5], [5, 6], [10, 11]]) {
+    const [damage] = spellDamage(entry.name, rank)
+    expect(damage).toMatchObject({ dice, sides: 6, type: 'spirit' })
+    expect(rollSpellDamage(damage)).toBe(dice)
+    const markup = renderToStaticMarkup(<SpellActions name={entry.name} rank={rank} entry={entry} />)
+    expect(markup).toContain(`<small>${dice}d6 Spirit</small>`)
+    expect(markup).toContain('At the end of your turn; fiends, undead, and creatures with a weakness to spirit damage')
+  }
 })
 
 it('rolls Blazing Blade fire plus good damage with heightened critical persistent damage', () => {

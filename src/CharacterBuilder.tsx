@@ -364,9 +364,9 @@ export function ShoantiEmblemSlot({ c, entries, free = 0 }: SectionProps & { fre
   </li></ul>
 }
 
-function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simplePoisons = false, backpack, backpackIndex = -1, skillItems = [], hideHeading = false, prepared }: SectionProps & {
+function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simplePoisons = false, backpack, backpackIndex = -1, skillItems = [], hideHeading = false, hideAdd = false, prepared }: SectionProps & {
   group: EquipmentGroupName; rows: EquipmentRow[]; bracelets?: string[]; simplePoisons?: boolean; backpack?: string; backpackIndex?: number
-  skillItems?: ReturnType<typeof automaticSkillItems>; hideHeading?: boolean; prepared?: ReturnType<typeof preparedByCategory>
+  skillItems?: ReturnType<typeof automaticSkillItems>; hideHeading?: boolean; hideAdd?: boolean; prepared?: ReturnType<typeof preparedByCategory>
 }) {
   const [adding, setAdding] = useState(false)
   const searchId = useId()
@@ -505,7 +505,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
     <div className="equipment-group-heading">
       {!hideHeading && <h4>{group}{tattoos && tattoos.capacity > 0 ? ` (${tattoos.used}/${tattoos.capacity} Free)` : ''}</h4>}
       {group === 'Rings' && <span aria-label="Rings used">{ringCount(c, entries)}/{ringCapacity(c)}</span>}
-      {!['Bombs', 'Mutagens', 'Grenades', 'Gadgets'].includes(group) && <button ref={addButton} type="button" className="icon-button" aria-label={`Add ${group}`} title={`Add ${group}`}
+      {!hideAdd && !['Bombs', 'Mutagens', 'Grenades', 'Gadgets'].includes(group) && <button ref={addButton} type="button" className="icon-button" aria-label={`Add ${group}`} title={`Add ${group}`}
         aria-expanded={adding} aria-controls={searchId} onClick={() => setAdding(!adding)}>+</button>}
     </div>
     <div id={searchId} hidden={!adding}>
@@ -1356,15 +1356,12 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       {(scrollCount > 0 || scrollPreparationLimit > 0) && <DeferredDetails>
         <summary className="character-section-summary"><strong>Scrolls</strong><span>{scrollPreparationLimit > 0
           ? `${scrollSources.reduce((sum, source) => sum + dailyPreparationCount(c, source), 0)}/${scrollPreparationLimit} Prepared`
-          : itemCountLabel(scrollCount)}</span>
-          {scrollSources.length > 0 && <span onClick={event => event.stopPropagation()}>
-            {scrollSources.map(source => <DailyCraftingAdd {...section} key={source.id} source={source} />)}
-          </span>}
-        </summary>
+          : itemCountLabel(scrollCount)}</span></summary>
         <div className="character-section-content">
-          <EquipmentGroup {...section} group="Scrolls" rows={equipmentGroups.Scrolls} hideHeading />
+          <EquipmentGroup {...section} group="Scrolls" rows={equipmentGroups.Scrolls} hideHeading hideAdd={scrollSources.length > 0} />
           <ScrollAdept {...section} inventory />
           <DailyCraftedInventory {...section} scrolls />
+          {scrollSources.map(source => <DailyCraftingAdd {...section} key={source.id} source={source} />)}
         </div>
       </DeferredDetails>}
       <DeferredDetails>
@@ -1402,6 +1399,15 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         <StatusesSummary {...section} />
         <StableStatusesContent {...section} settings={getSettings()} featSlots={featSlots} />
       </DeferredDetails>
+      {talismanPreparationLimit > 0 && <DeferredDetails>
+        <summary className="character-section-summary"><strong>Talismans</strong>
+          <span>{talismansPrepared}/{talismanPreparationLimit} Prepared</span>
+        </summary>
+        <div className="character-section-content">
+          <DailyCraftedInventory {...section} category="Talismans" hideHeading />
+          {talismanSources.map(source => <DailyCraftingAdd {...section} key={source.id} source={source} />)}
+        </div>
+      </DeferredDetails>}
       {tattooCount > 0 && <DeferredDetails>
         <summary className="character-section-summary"><strong>Tattoos</strong>
           <span>{tattooCount}{(() => {
@@ -1411,17 +1417,6 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         </summary>
         <div className="character-section-content">
           <EquipmentGroup {...section} group="Tattoos" rows={equipmentGroups.Tattoos} skillItems={skillItems} hideHeading />
-        </div>
-      </DeferredDetails>}
-      {talismanPreparationLimit > 0 && <DeferredDetails>
-        <summary className="character-section-summary"><strong>Talismans</strong>
-          <span>{talismansPrepared}/{talismanPreparationLimit} Prepared</span>
-          <span onClick={event => event.stopPropagation()}>
-            {talismanSources.map(source => <DailyCraftingAdd {...section} key={source.id} source={source} />)}
-          </span>
-        </summary>
-        <div className="character-section-content">
-          <DailyCraftedInventory {...section} category="Talismans" hideHeading />
         </div>
       </DeferredDetails>}
       {toolkitCount > 0 && <DeferredDetails>

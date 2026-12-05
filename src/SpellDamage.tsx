@@ -30,6 +30,7 @@ function cometChargeDamage(variant: string): Damage[] {
 }
 
 const DRAGON_TURRET_DAMAGE = new Map([['arcane', 'force'], ['divine', 'spirit'], ['occult', 'mental'], ['primal', 'fire']])
+const COMBINED_CONDITIONAL_SPELLS = new Set(['Holy Cascade', 'Holy Light', 'Moonlight Ray', 'Silver Spear'])
 
 export function spellDamage(name: string, rank: number, spellcastingModifier?: number, energyType?: string, tradition?: string): Damage[] {
   if (name.startsWith('Comet Charge of ')) return rank >= 7 ? cometChargeDamage(name.slice('Comet Charge of '.length)) : []
@@ -166,6 +167,12 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
     case 'Flense':
       return rank >= 1 ? [{ label: 'Damage', dice: 2 * rank, sides: 6, type: 'slashing',
         additional: { label: 'Persistent bleed (living creature, critical hit)', dice: rank, sides: 4, type: 'persistent bleed' } }] : []
+    case 'Holy Cascade':
+      return rank >= 4 ? [{ label: 'Damage', dice: rank - 1, sides: 6, type: 'bludgeoning',
+        additional: { label: 'Extra damage against unholy', dice: 2 * (rank - 1), sides: 6, type: 'spirit' } }] : []
+    case 'Sacred Nimbus':
+      return rank >= 4 ? [{ label: 'Damage', dice: rank + 1, sides: 6, type: 'spirit',
+        note: 'At the end of your turn; fiends, undead, and creatures with a weakness to spirit damage' }] : []
     case 'Holy Light': {
       if (rank < 3) return []
       const dice = 5 + 2 * (rank - 3)
@@ -849,10 +856,13 @@ function spellRollFormula(damage: Damage, higherRolledBleed = false) {
 }
 
 function baseSpellDamage(damage: Damage, name: string): Damage {
-  const additional = name === 'Silver Spear' || damage.additional?.label && /\bcritical\b/i.test(damage.additional.label)
+  const additional = damage.additional?.label && /\bcritical\b/i.test(damage.additional.label)
     ? undefined : damage.additional
   const components = damage.components?.filter(component => !/\bcritical\b/i.test(component.type))
-  return { ...damage, additional, components: components?.length ? components : undefined }
+  const combined = COMBINED_CONDITIONAL_SPELLS.has(name)
+  return { ...damage, additional: combined && additional ? { ...additional, label: undefined } : additional,
+    ...(combined && additional?.label ? { note: [damage.note, additional.label].filter(Boolean).join('; ') } : {}),
+    components: components?.length ? components : undefined }
 }
 
 function withBloodRage(damage: Damage, bonus: number, name: string): Damage {
@@ -1063,5 +1073,7 @@ export function SpellDamageRolls({ name, rank, spellcastingModifier, energyType,
   const rolls = spellDamage(name, rank, spellcastingModifier, energyType, tradition)
   return <>{rolls.filter(damage => !/^critical\b/i.test(damage.label)
     || !rolls.some(other => !/^critical\b/i.test(other.label))).map((damage) =>
-    <DamageRoll key={`${damage.label}:${damage.dice}`} name={name} damage={baseSpellDamage(withBloodRage(damage, damageBonus, name), name)} toggleResult preserveDamage resultOnButton omitDamageLabel />)}</>
+    <DamageRoll key={`${damage.label}:${damage.dice}`} name={name}
+      damage={baseSpellDamage(withBloodRage(damage, damageBonus, name), name)} showFormula={COMBINED_CONDITIONAL_SPELLS.has(name)}
+      toggleResult preserveDamage resultOnButton omitDamageLabel />)}</>
 }

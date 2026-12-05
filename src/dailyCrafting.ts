@@ -104,10 +104,14 @@ export function dailyCraftingOptions(c: Character, entries: ContentEntry[], sour
   const dabbler = !!featCount(c, 'Talisman Dabbler Dedication')
   const esoterica = !!featCount(c, 'Talisman Esoterica')
   const catalysts = !!featCount(c, 'Practical Magic')
+  const selectedScrollNames = new Set(source.ranks ? Object.entries(c.dailyItemPreparations ?? {})
+    .filter(([id]) => isCraftedScroll(id))
+    .flatMap(([id, items]) => items.flatMap((item, index) =>
+      item && !(id === source.id && source.ranks?.[index] === rank) ? [formulaKey(item.name)] : [])) : [])
   const result = entries.filter(entry => {
     if (entry.deleted || !entry.systems.some(system => c.systems.includes(system))) return false
     if (source.ranks) {
-      if (entry.kind !== 'spell' || !rank || entry.level < 1 || entry.level > rank
+      if (entry.kind !== 'spell' || !rank || entry.level < 1 || entry.level > rank || selectedScrollNames.has(formulaKey(entry.name))
         || entry.traits.some(trait => /^(cantrip|focus)$/i.test(trait)) || !spellAccessGranted(c, entry)) return false
       return source.kind !== 'scroll-cache' || String(entry.data.tradition ?? '').split(/,\s*/)
         .some(tradition => (skills[traditionSkills[tradition.toLowerCase()]] ?? 0) >= 1)

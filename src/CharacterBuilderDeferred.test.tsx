@@ -17,11 +17,12 @@ import { makeNamedWeaponEntries } from './namedWeapons'
 import { getSettings, updateSettings } from './settings'
 import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 
-it('adds esoterica directly in counted Talismans and Scrolls sections without Formulae or Crafted Items wrappers', () => {
+it('adds esoterica directly in counted Talismans and Scrolls sections without Formulae or Crafted Items wrappers', async () => {
   const talisman: ContentEntry = { id: 'jade-cat', name: 'Jade Cat', kind: 'item', level: 2, traits: ['Talisman'],
     systems: ['pf2e'], source: 'official', description: '', data: { sourceBook: 'GM Core' }, effects: [], updatedAt: 0 }
   const spell: ContentEntry = { ...talisman, id: 'fear', name: 'Fear', kind: 'spell', level: 1, traits: [] }
-  const tattoo: ContentEntry = { ...talisman, id: 'tattoo', name: 'Test Tattoo', traits: ['Tattoo'] }
+  const tattoo: ContentEntry = { ...talisman, id: 'tattoo', name: 'Test Tattoo', traits: ['Tattoo'],
+    data: { item_category: 'Tattoos' } }
   const gadget: ContentEntry = { ...talisman, id: 'gadget', name: 'Test Gadget', traits: ['Gadget'] }
   const c: Character = { id: 'prepared-sections', name: 'Test', systems: ['pf2e'], className: 'Thaumaturge', level: 20,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 18 },
@@ -38,23 +39,57 @@ it('adds esoterica directly in counted Talismans and Scrolls sections without Fo
       'talisman-esoterica': [{ entryId: talisman.id, name: talisman.name, quantity: 1, remaining: 1 }],
       'scroll-esoterica': [{ entryId: spell.id, name: spell.name, rank: 1, quantity: 1, remaining: 1 }],
     } }
-  const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character}
-    catalog={[talisman, spell, tattoo, gadget]} onClose={() => {}} />)
+  const sheetElement = (character: Character) => <CharacterBuilder character={character}
+    catalog={[talisman, spell, tattoo, gadget]} onClose={() => {}} />
+  const render = (character: Character) => renderToStaticMarkup(sheetElement(character))
   const html = render(c)
   expect(html).toContain('<strong>Talismans</strong><span>1/6 Prepared</span>')
   expect(html).toContain('<strong>Scrolls</strong><span>1/7 Prepared</span>')
   expect(html).not.toContain('<strong>Crafted Items</strong>')
   expect(html).not.toContain('<strong>Formulae</strong>')
-  expect(html.indexOf('<strong>Talismans</strong>')).toBeGreaterThan(html.indexOf('<strong>Tattoos</strong>'))
+  expect(html.indexOf('<strong>Talismans</strong>')).toBeLessThan(html.indexOf('<strong>Tattoos</strong>'))
   expect(html.indexOf('<strong>Gadgets</strong>')).toBeLessThan(html.indexOf('<strong>General Feats</strong>'))
   const empty = render({ ...c, dailyItemPreparations: {} })
   expect(empty).toContain('<strong>Talismans</strong><span>0/6 Prepared</span>')
   expect(empty).toContain('<strong>Scrolls</strong><span>0/7 Prepared</span>')
   const sheet = document.createElement('div')
   sheet.innerHTML = empty
-  expect(sheet.querySelector('button[aria-label="Add talisman"]')?.textContent).toBe('+')
-  expect(sheet.querySelector('button[aria-label="Add scroll"]')?.textContent).toBe('+')
+  expect(sheet.querySelector('button[aria-label="Add talisman"]')).toBeNull()
+  expect(sheet.querySelector('button[aria-label="Add scroll"]')).toBeNull()
   expect(empty).not.toContain('<strong>Formulae</strong>')
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(sheetElement(c)))
+    const scrolls = [...container.querySelectorAll('details')].find(details =>
+      details.querySelector(':scope > summary > strong')?.textContent === 'Scrolls')!
+    expect(scrolls.querySelector('summary button[aria-label="Add scroll"]')).toBeNull()
+    await act(async () => { scrolls.open = true; scrolls.dispatchEvent(new Event('toggle')) })
+    const add = scrolls.querySelector<HTMLButtonElement>('button[aria-label="Add scroll"]')!
+    expect(add.textContent).toBe('+')
+    expect([...scrolls.querySelectorAll('button')].filter(button => button.textContent === '+')).toHaveLength(1)
+    expect(scrolls.querySelector('button[aria-label="Add Scrolls"]')).toBeNull()
+    const remove = scrolls.querySelector('button[aria-label^="Remove prepared scroll"]')!
+    expect(remove.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(scrolls.querySelector('button[aria-label^="Cast crafted"]')).toBeNull()
+    const talismans = [...container.querySelectorAll('details')].find(details =>
+      details.querySelector(':scope > summary > strong')?.textContent === 'Talismans')!
+    expect(talismans.querySelector('summary button[aria-label="Add talisman"]')).toBeNull()
+    await act(async () => { talismans.open = true; talismans.dispatchEvent(new Event('toggle')) })
+    const addTalisman = talismans.querySelector<HTMLButtonElement>('button[aria-label="Add talisman"]')!
+    expect(addTalisman.textContent).toBe('+')
+    expect(talismans.querySelector('.daily-talisman-row')!
+      .compareDocumentPosition(addTalisman) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await act(async () => root.render(sheetElement({ ...c, dailyItemPreparations: {} })))
+    expect(scrolls.querySelector('button[aria-label="Add scroll"]')?.textContent).toBe('+')
+    expect(talismans.querySelector('button[aria-label="Add talisman"]')?.textContent).toBe('+')
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  }
 })
 
 it('shows shield name, effective HP and controls in the collapsed outer section', async () => {

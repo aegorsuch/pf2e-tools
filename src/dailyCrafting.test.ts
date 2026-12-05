@@ -161,6 +161,25 @@ it('requires a trained matching tradition skill only for Scroll Cache and exclud
   expect(dailyCraftingOptions(c, [inaccessible], source(c, 'scroll-esoterica'), 1)).toEqual([])
 })
 
+it('blocks already selected scroll names across ranks and sources until the slot is cleared', () => {
+  const fear: ContentEntry = { ...item('Fear', 1, []), kind: 'spell', data: { tradition: 'Arcane' } }
+  const alias = { ...fear, id: 'another-fear', name: ' FEAR ' }
+  const heal = { ...fear, id: 'heal', name: 'Heal' }
+  const other = { ...fear, id: 'other', name: 'Other Spell' }
+  const catalog = [fear, alias, heal, other]
+  const c: Character = { ...character, level: 20, skillPicks: ['Arcana'],
+    feats: [feat('Basic Scroll Cache'), feat('Scroll Esoterica'), feat('Elaborate Scroll Esoterica')],
+    dailyItemPreparations: {
+      'scroll-esoterica': [{ entryId: fear.id, name: fear.name, rank: 1, quantity: 1, remaining: 1 }],
+      'scroll-cache': [{ entryId: heal.id, name: heal.name, rank: 1, quantity: 1, remaining: 0 }],
+    } }
+  expect(dailyCraftingOptions(c, catalog, source(c, 'scroll-esoterica'), 3)).toEqual([other])
+  expect(dailyCraftingOptions(c, catalog, source(c, 'scroll-cache'), 1)).not.toContainEqual(fear)
+  expect(dailyCraftingOptions(c, catalog, source(c, 'scroll-esoterica'), 1)).toContainEqual(alias)
+  const cleared = { ...c, dailyItemPreparations: { ...c.dailyItemPreparations, 'scroll-esoterica': [null] } }
+  expect(dailyCraftingOptions(cleared, catalog, source(cleared, 'scroll-esoterica'), 3)).toEqual([alias, other])
+})
+
 it('limits foraged healing and scales pharmacology with the inherited serum formulas', () => {
   const healing = item('Herbal Medicine', 9, ['Alchemical', 'Consumable', 'Healing'])
   const potion = item('Magic Medicine', 1, ['Potion', 'Healing'])

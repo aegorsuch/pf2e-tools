@@ -22,10 +22,12 @@ const character: Character = {
   lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
 
-it.each([6, 20])('prepares Scroll Esoterica through one plus at level %i without formulas and casts the temporary scroll', async level => {
+it.each([6, 20])('prepares Scroll Esoterica through one plus at level %i without formulas and clears a scroll slot', async level => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
   const spell: ContentEntry = { ...potion, id: 'fear', name: 'Fear', kind: 'spell', traits: [], data: { tradition: 'Occult' } }
+  const spells = [spell, ...Array.from({ length: 6 }, (_, index) =>
+    ({ ...spell, id: `scroll-${index + 2}`, name: `Test Spell ${index + 2}` }))]
   let latest: Character = { ...character, className: 'Thaumaturge', level, formulas: [],
     feats: [{ name: 'Scroll Esoterica', type: 'Class Feat', level: 6 },
       { name: 'Elaborate Scroll Esoterica', type: 'Class Feat', level: 12 },
@@ -35,8 +37,8 @@ it.each([6, 20])('prepares Scroll Esoterica through one plus at level %i without
     const [c, setCharacter] = useState(latest)
     latest = c
     const save = (patch: Partial<Character>) => setCharacter(previous => ({ ...previous, ...patch }))
-    return <><DailyCraftingPreparations c={c} entries={[spell]} save={save} />
-      <DailyCraftedInventory c={c} entries={[spell]} save={save} scrolls /></>
+    return <><DailyCraftingPreparations c={c} entries={spells} save={save} />
+      <DailyCraftedInventory c={c} entries={spells} save={save} scrolls /></>
   }
   const container = document.createElement('div')
   document.body.append(container)
@@ -55,14 +57,29 @@ it.each([6, 20])('prepares Scroll Esoterica through one plus at level %i without
       expect(add).toHaveLength(1)
       expect(add[0].textContent).toBe('+')
       await click('Add scroll')
-      await click(`Add scroll: Fear (${String(rank).padStart(2, '0')})`)
+      for (const selected of latest.dailyItemPreparations?.['scroll-esoterica'] ?? []) {
+        if (selected) expect(document.querySelector(`button[aria-label^="Add scroll: ${selected.name} ("]`)).toBeNull()
+      }
+      await click(`Add scroll: ${spells[rank - 1].name} (${String(rank).padStart(2, '0')})`)
       expect(latest.dailyItemPreparations?.['scroll-esoterica']?.[rank - 1]?.rank).toBe(rank)
     }
     expect(container.querySelector('button[aria-label="Add scroll"]')).toBeNull()
     expect(latest.dailyItemPreparations?.['scroll-esoterica']?.[0]).toMatchObject({ entryId: spell.id, rank: 1, remaining: 1 })
-    await click('Cast crafted Fear (rank 1)')
-    expect(latest.dailyItemPreparations?.['scroll-esoterica']?.[0]?.remaining).toBe(0)
-    expect(container.querySelector('button[aria-label="Add scroll"]')).toBeNull()
+    expect(container.querySelector('button[aria-label^="Cast crafted"]')).toBeNull()
+    const remove = container.querySelector('button[aria-label="Remove prepared scroll Fear (rank 1)"]')!
+    expect(remove.textContent).toBe('×')
+    expect(remove.closest('.spell-title')?.textContent).toContain('Fear')
+    confirm.mockReturnValueOnce(false)
+    await click('Remove prepared scroll Fear (rank 1)')
+    expect(latest.dailyItemPreparations?.['scroll-esoterica']?.[0]?.entryId).toBe(spell.id)
+    const otherSlots = latest.dailyItemPreparations?.['scroll-esoterica']?.slice(1)
+    await click('Remove prepared scroll Fear (rank 1)')
+    expect(latest.dailyItemPreparations?.['scroll-esoterica']?.[0]).toBeNull()
+    expect(latest.dailyItemPreparations?.['scroll-esoterica']?.slice(1)).toEqual(otherSlots)
+    expect(container.querySelector('button[aria-label="Add scroll"]')).not.toBeNull()
+    await click('Add scroll')
+    await click('Add scroll: Fear (01)')
+    expect(latest.dailyItemPreparations?.['scroll-esoterica']?.[0]).toMatchObject({ entryId: spell.id, rank: 1, remaining: 1 })
     expect(latest.formulas).toEqual([])
     expect(latest.equipment).toEqual([])
   } finally {
