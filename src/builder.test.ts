@@ -2495,10 +2495,15 @@ describe('official passive feat mechanics', () => {
   })
 
   it('applies Mystic Armor to AC and saves only while active', () => {
+    const previous = getSettings().dailySpellStatuses
+    onTestFinished(() => updateSettings({ dailySpellStatuses: previous }))
+    updateSettings({ dailySpellStatuses: false })
     const c: Character = { ...base, level: 12, spells: [{ name: 'Mystic Armor', rank: 6, cantrip: false }], activeSpells: ['Mystic Armor'] }
     const on = armorClass(c, []), off = armorClass({ ...c, activeSpells: [] }, [])
     expect(on - off).toBe(2)
     expect(savingThrowBreakdown(c, [], 'Will').parts.find(part => part.label === 'Mystic Armor (item)')?.value).toBe(1)
+    updateSettings({ dailySpellStatuses: true })
+    expect(armorClass({ ...c, activeSpells: [] }, [])).toBe(on)
   })
 
   it('grants Stormwind Flight Speed only while the known spell is active', () => {

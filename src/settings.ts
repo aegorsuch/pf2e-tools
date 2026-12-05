@@ -87,6 +87,7 @@ export interface Settings {
   tangleVineMentalAttack: boolean
   avengerEldritchHighestMental: boolean
   innateAutoHeighten: boolean
+  dailySpellStatuses: boolean
   remasteredArcaneTattoos: boolean
   consolidateInnateTraditions: boolean
   uniqueInnateSpellChoices: boolean
@@ -177,7 +178,7 @@ const DEFAULTS: Settings = {
   commanderCaptain: true, druidCavalier: false, rangerCavalier: true, championBeastmaster: true,
   commanderBeastmaster: true, druidBeastmaster: true, rangerBeastmaster: true, championFormNoFlight: true,
   generalFeatsOnly: false, planSkillPrerequisites: true, skillTokenConversion: true, fighterPhysicalSkills: true,
-  innateHighestMental: true, tangleVineMentalAttack: true, avengerEldritchHighestMental: true, innateAutoHeighten: true,
+  innateHighestMental: true, tangleVineMentalAttack: true, avengerEldritchHighestMental: true, innateAutoHeighten: true, dailySpellStatuses: true,
   consolidateInnateTraditions: true,   uniqueInnateSpellChoices: true, featPickerEligibleOnly: false, automaticSfWeaponUpgrades: true, autorecognitionLens: true, plasmaTurret: true, rocketFistHandWeapons: true, plasmaCasterOneHanded: true,
   presenceIntensifierDaily: true,
   cinderclawEnhancements: true,

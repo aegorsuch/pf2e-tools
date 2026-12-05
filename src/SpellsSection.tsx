@@ -5,7 +5,7 @@ import { confirmRemoval } from './confirmRemoval'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { ABILITIES, ABILITY_LABEL, abilityMod, activeAnimalFeatures, activeBattleForm, activeFeatsNamed, activeUntamedShiftEffects, boneShieldActive, boneShieldChange, canopyCrawlerAffects, canopyCrawlerTarget, championDevotionOptions, classProficiencyRank, classSpellcasting, companionSpellTarget, equippedHands, focusSpells, investigatorMethodologies, isMagicHideActive, isSpellActive, knowsSpell, magicHideChange, proficiencyBonus, protectCompanionTarget, protectCompanionTargets, ranksAt, rogueRackets, signed, spellActiveChange, spellRemovalChange, totalArmHands, totalHandCapacity, untamedShiftChoices, weaponAttack, type SectionProps } from './builder'
 import { ANIMAL_FEATURES, FIST, PERSISTENT_SPELLS } from './supplemental'
-import { persistentSpellLocked } from './builder'
+import { dailySpellAvailableRank, persistentSpellLocked } from './builder'
 import type { Character, ContentEntry } from './types'
 import { featTakenLevel, grantedWardenSpells, selectedFeatEntry, spellWardenLabel } from './featChoices'
 import { ActionIcon } from './ActionIcon'
@@ -45,7 +45,7 @@ import { FORCE_FIELD_PGA_RESISTANCE_TYPES, TECHNOMANCER_LANGUAGE_RULES } from '.
 const RANK_NAMES = ['Untrained', 'Trained', 'Expert', 'Master', 'Legendary']
 const INNER_UPHEAVAL_TYPES = ['force', 'spirit', 'vitality', 'void'] as const
 const ELEMENTAL_FIST_TYPES = ['air', 'earth', 'fire', 'metal', 'water', 'wood'] as const
-const AUTOMATED_SPELL_EFFECTS = ['Ant Haul', 'Athletic Rush', 'Bless', 'Clinging Shadows Stance', 'Qi Form', 'Wild Winds Stance', 'Devouring Dark Form', 'Traveling Workshop', 'Wish Market', 'Embodiment of Battle', 'Crown of Prophets', 'River Carving Mountains', 'Bonding Charge', 'Cairn Form', 'Eat Fire', 'Enduring Might', 'Fly', 'Force-FieldPGA', 'Gravity Weapon', 'Imitate Fauna', 'Inner Upheaval', 'Keen Smell', 'Magnetic Tuning', 'Magic Hide', 'Mountain Resilience', 'Mystic Armor', 'Oaken Resilience', 'Rallying Anthem', 'Repair Protocols', 'Resist Energy', "Silver's Refrain", 'Skyfire Wings', 'Stormwind Flight', 'Supercharge Armor', 'Summon Celestial', 'Tailwind', 'Wind Jump', 'Triple Time']
+const AUTOMATED_SPELL_EFFECTS = ['Ant Haul', 'Athletic Rush', 'Bless', 'Clinging Shadows Stance', 'Qi Form', 'Wild Winds Stance', 'Devouring Dark Form', 'Traveling Workshop', 'Wish Market', 'Embodiment of Battle', 'Crown of Prophets', 'River Carving Mountains', 'Bonding Charge', 'Cairn Form', 'Eat Fire', 'Enduring Might', 'Environmental Endurance', 'Fly', 'Force-FieldPGA', 'Gravity Weapon', 'Imitate Fauna', 'Inner Upheaval', 'Keen Smell', 'Magnetic Tuning', 'Magic Hide', 'Mountain Resilience', 'Mystic Armor', 'Oaken Resilience', 'Rallying Anthem', 'Repair Protocols', 'Resist Energy', "Silver's Refrain", 'Skyfire Wings', 'Stormwind Flight', 'Supercharge Armor', 'Summon Celestial', 'Tailwind', 'Wind Jump', 'Triple Time']
 const STATUS_TRACKED_SPELL_EFFECTS = [...AUTOMATED_SPELL_EFFECTS, 'Animal Feature', 'Canopy Crawler', 'Heroism', 'Marvelous Mount', 'Speak with Plants', 'Warning Stripes']
 const SLOT_INCREASE_FEATS = ['Cantrip Expansion', 'Arcane Breadth', 'Divine Breadth', 'Perfect Encore', 'Deep Lore',
   'Faceless Trickster', "Archwizard's Might", 'Bloodline Perfection', 'Maker of Miracles', 'Mind over Matter',
@@ -1291,7 +1291,7 @@ export function SpellItem({ c, entries = [], name, nameControl, entry, note, onR
 }) {
   const metadata = spellMetadata(entry, rank, c, entries)
   const activeToggle = onToggle && <label><input type="checkbox" aria-label={`${name} active`} checked={!!active}
-    disabled={!!active && persistentSpellLocked(c, name)}
+    disabled={!!active && persistentSpellLocked(c, name, entries)}
     onChange={(e) => onToggle(e.target.checked)} /> {activeLabel ?? 'Active'}</label>
   return (
     <li className="innate-spell-row">
@@ -1300,7 +1300,7 @@ export function SpellItem({ c, entries = [], name, nameControl, entry, note, onR
           {onRemove && <button type="button" className="spell-remove" aria-label={`Remove ${name}`} title="Remove"
             onClick={() => confirmRemoval(`spell "${name}"`, onRemove)}>×</button>}
           {onToggle && <input type="checkbox" aria-label={`${name} active (spell)`} checked={!!active}
-            disabled={!!active && persistentSpellLocked(c, name)}
+            disabled={!!active && persistentSpellLocked(c, name, entries)}
             onChange={event => onToggle(event.target.checked)} />}
           {onToggle && name === 'Fly' ? <button type="button" className="spell-action-button"
             aria-label={active ? `Deactivate ${name}` : `Activate ${name}`} aria-pressed={!!active}
@@ -1673,8 +1673,12 @@ export function automatedSpellStatusControls({ c, entries, save }: SectionProps)
   }
   const statusElement = (name: string, toggle: ReactNode) => {
     const entry = spellStatusEntry(c, entries, name)
+    const environmentalRank = name === 'Environmental Endurance' && isSpellActive(c, entries, name)
+      ? dailySpellAvailableRank(c, entries, name) : undefined
     const actions = name === 'Heroism' ? 'Two Actions' : typeof entry?.data.actions === 'string' ? entry.data.actions : ''
     return <>{toggle}{' '}{spellStatusName(name, entry)}
+      {environmentalRank !== undefined && <> (rank {environmentalRank}: {environmentalRank >= 5
+        ? 'severe and extreme cold and heat' : environmentalRank >= 3 ? 'severe cold and heat' : 'severe cold or heat'})</>}
       {name === 'Qi Form' && !!c.activeSpells?.includes(name) && <label> Damage type{' '}
         <select aria-label="Qi Form damage type" value={INNER_UPHEAVAL_TYPES.find(type => type === c.qiFormType) ?? 'force'}
           onChange={event => {
@@ -1721,10 +1725,11 @@ export function automatedSpellStatusControls({ c, entries, save }: SectionProps)
         </ActiveSpellActions></>}
     </>
   }
-  const controls = STATUS_TRACKED_SPELL_EFFECTS.filter(name => names.has(name)
+  const controls = STATUS_TRACKED_SPELL_EFFECTS.filter(name => names.has(name) || dailySpellAvailableRank(c, entries, name) !== undefined
     || (name === 'Ant Haul' || name === 'Triple Time' || name === 'Rallying Anthem') && knowsSpell(c, entries, name)).map(name => ({ name, element: statusElement(name,
-    <><input type="checkbox" aria-label={`${name} status`} checked={name === 'Magic Hide' ? isMagicHideActive(c, entries) : !!c.activeSpells?.includes(name)}
-      disabled={persistentSpellLocked(c, name)}
+    <><input type="checkbox" aria-label={`${name} status`} checked={name === 'Magic Hide' ? isMagicHideActive(c, entries)
+      : ['Environmental Endurance', 'Mystic Armor'].includes(name) ? isSpellActive(c, entries, name) : !!c.activeSpells?.includes(name)}
+      disabled={persistentSpellLocked(c, name, entries)}
       onChange={event => save(name === 'Magic Hide' ? magicHideChange(c, event.target.checked) : spellActiveChange(c, name, event.target.checked))} />
 </>) }))
   if (names.has('Summon Animal') || knowsSpell(c, entries, 'Summon Animal')) {
@@ -2433,7 +2438,8 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       && ['Vesk', 'Shirren', 'Lashunta', 'Pahtra'].includes(c.ancestry ?? '')
     if (specialAlly || name !== 'Summon Animal' && !AUTOMATED_SPELL_EFFECTS.includes(name)) return {}
     return {
-      active: name === 'Magic Hide' ? isMagicHideActive(c, entries) : c.activeSpells?.includes(name),
+      active: name === 'Magic Hide' ? isMagicHideActive(c, entries)
+        : ['Environmental Endurance', 'Mystic Armor'].includes(name) ? isSpellActive(c, entries, name) : c.activeSpells?.includes(name),
       onToggle: (active: boolean) => save(name === 'Magic Hide' ? magicHideChange(c, active) : spellActiveChange(c, name, active)),
     }
   }
@@ -3680,10 +3686,12 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
               ?? { id: FIST.id, name: FIST.name, potency: 0, striking: 0, runes: [] }) : undefined
           return <SpellItem c={c} entries={entries} key={`${spell.source.id}:${index}`}
           name={spell.name} entry={spell.entry} rank={spell.rank}
-          active={spell.name === 'Avatar' && isAncestralEmbrace(spell.source.name) ? !!c.activeSpells?.includes(ANCESTRAL_AVATAR) : undefined}
+          active={spell.name === 'Avatar' && isAncestralEmbrace(spell.source.name) ? !!c.activeSpells?.includes(ANCESTRAL_AVATAR)
+            : ['Environmental Endurance', 'Mystic Armor'].includes(spell.name) ? isSpellActive(c, entries, spell.name) : undefined}
           onToggle={spell.name === 'Avatar' && isAncestralEmbrace(spell.source.name)
-            ? active => save(spellActiveChange(c, ANCESTRAL_AVATAR, active)) : undefined}
-          activeActions={spell.name === 'Avatar' && isAncestralEmbrace(spell.source.name) ? spell.actions : undefined}
+            ? active => save(spellActiveChange(c, ANCESTRAL_AVATAR, active))
+            : ['Environmental Endurance', 'Mystic Armor'].includes(spell.name) ? active => save(spellActiveChange(c, spell.name, active)) : undefined}
+          activeActions={spell.actions}
           saveDC={spell.dc ?? (spell.usesSpellcasting ? classSpellDC : undefined)}
           attackBonus={mentalAttack ? mentalBonus : spell.attackBonus ?? (spell.usesSpellcasting && classSpellDC !== undefined ? classSpellDC - 10 : undefined)}
           unarmedAttack={germinatorStrike}

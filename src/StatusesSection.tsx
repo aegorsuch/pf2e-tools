@@ -1,4 +1,4 @@
-import { activeFeatsNamed, activeStance, activeUntamedShiftEffects, armorEntry, armorProficiencyRank, boneShieldActive, conditionValue, crimsonClawUsesVersatileSlashing, equippedShield, featEffectChange, hasHuntPrey, hasParryWeapon, isFeatEffectActive, isSpellActive, knowsSpell, ownedArmors, ownedWeapons, parryValue, selectedFeatEntry, shieldAcBonus, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldRaiseLabel, showParryControl, spellActiveChange, twinnedDefenseActive, warriorLegendWeakness, weaponAttack, weaponEntry, weaponHeld, whirlwindStanceActive, wornArmor, type SectionProps } from './builder'
+import { activeFeatsNamed, activeStance, activeUntamedShiftEffects, armorEntry, armorProficiencyRank, boneShieldActive, conditionValue, crimsonClawUsesVersatileSlashing, dailySpellRank, equippedShield, featEffectChange, hasHuntPrey, hasParryWeapon, isFeatEffectActive, isSpellActive, knowsSpell, ownedArmors, ownedWeapons, parryValue, selectedFeatEntry, shieldAcBonus, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldRaiseLabel, showParryControl, spellActiveChange, twinnedDefenseActive, warriorLegendWeakness, weaponAttack, weaponEntry, weaponHeld, whirlwindStanceActive, wornArmor, type SectionProps } from './builder'
 import { activeCatAlly, grantedFeatSpells } from './featSpells'
 import { FavoredTerrainSelector, HardenFleshToggle, RageToggle } from './SkillsSection'
 import { StancesContent } from './StancesSection'
@@ -343,11 +343,14 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
     ...(c.inventiveOffensive?.traits.length && activeFeatsNamed(c, 'Inventive Offensive').length ? ['Inventive Offensive'] : []),
     ...(c.systems.includes('sf2e') && activeFeatsNamed(c, 'Space Pirate Dedication').length
       && c.holoRogerActive ? ['Holo-Roger'] : []),
-    ...(c.activeSpells ?? []).flatMap(name => name === 'Shield' && defense.cantrip && !defense.boneShield
+    ...(c.activeSpells ?? []).flatMap(name => ['Environmental Endurance', 'Mystic Armor'].includes(name) && !isSpellActive(c, entries, name)
+      ? []
+      : name === 'Shield' && defense.cantrip && !defense.boneShield
       ? []
       : name === ANCESTRAL_AVATAR
         ? isAncestralEmbrace(wornArmor(c, entries)?.name) ? ['Avatar'] : []
         : [name]),
+    ...['Environmental Endurance', 'Mystic Armor'].filter(name => dailySpellRank(c, entries, name) !== undefined),
     ...(c.summonedUndead ? ['Summon Undead'] : []),
     ...(c.summonedFiend ? [summonSpellName(c.summonedFiend)] : []),
     ...(c.systems.includes('sf2e') && activeFeatsNamed(c, 'Creature Ally').length

@@ -7823,7 +7823,7 @@ export function armorRanks(c: Character, entries: ContentEntry[]) {
 // Mystic Armor replaces worn armor while active: item bonus to AC, Dex cap +5, unarmored proficiency
 export function mysticArmor(c: Character, entries: ContentEntry[]) {
   if (!c.systems.includes('pf2e') || !isSpellActive(c, entries, 'Mystic Armor')) return undefined
-  const rank = Math.max(1, Math.min(10, Math.ceil(c.level / 2)))
+  const rank = Math.max(1, Math.min(10, dailySpellAvailableRank(c, entries, 'Mystic Armor') ?? Math.ceil(c.level / 2)))
   return { rank, ac: rank >= 10 ? 3 : rank >= 6 ? 2 : 1, save: c.level >= 4 && rank >= 4 ? rank >= 10 ? 3 : rank >= 8 ? 2 : 1 : 0 }
 }
 
@@ -9806,11 +9806,33 @@ function selectedClassSpellSlots(c: Character, entries: ContentEntry[]) {
   })
 }
 
-export const isSpellActive = (c: Character, entries: ContentEntry[], name: string) =>
-  !!c.activeSpells?.includes(name) && knowsSpell(c, entries, name)
+export function dailySpellAvailableRank(c: Character, entries: ContentEntry[], name: string) {
+  if (!c.systems.includes('pf2e')
+    || !['Environmental Endurance', 'Mystic Armor'].includes(name)) return undefined
+  return memoForCharacter(c, entries, 'daily-spell-rank', name, () => {
+    const entry = spellsByName(entries, name).find(spell => spell.systems.includes('pf2e'))
+    const duration = entry?.data.duration_text
+    if (typeof duration === 'string' && !/^until (?:your|the target's|the next) (?:next )?daily preparations/i.test(duration)) return undefined
+    const ranks = [
+      ...(c.spells ?? []).filter(spell => spell.name === name).map(spell => Math.max(spell.rank, Math.ceil(c.level / 2))),
+      ...selectedClassSpellSlots(c, entries).filter(slot => slot.value === name || spellsById(entries, slot.value).some(spell => spell.name === name)).map(slot => slot.rank),
+      ...grantedFeatSpells(c, entries).filter(grant => grant.entry.name === name).map(grant => grant.rank),
+      ...itemSpells(c, entries).filter(spell => spell.name === name
+        && (name === 'Mystic Armor' || /^Frost Furs(?: Hide Armor)?$/.test(spell.source.name))).map(spell => spell.rank),
+    ].filter(rank => rank >= (entry?.level ?? (name === 'Environmental Endurance' ? 2 : 1)))
+    return ranks.length ? Math.max(...ranks) : undefined
+  })
+}
 
-export function persistentSpellLocked(c: Character, name: string) {
-  return c.systems.includes('pf2e') && !!c.activeSpells?.includes(name)
+export const dailySpellRank = (c: Character, entries: ContentEntry[], name: string) =>
+  getSettings().dailySpellStatuses ? dailySpellAvailableRank(c, entries, name) : undefined
+
+export const isSpellActive = (c: Character, entries: ContentEntry[], name: string) =>
+  dailySpellRank(c, entries, name) !== undefined || !!c.activeSpells?.includes(name)
+    && (knowsSpell(c, entries, name) || dailySpellAvailableRank(c, entries, name) !== undefined)
+
+export function persistentSpellLocked(c: Character, name: string, entries?: ContentEntry[]) {
+  return !!entries && dailySpellRank(c, entries, name) !== undefined || c.systems.includes('pf2e') && !!c.activeSpells?.includes(name)
     && PERSISTENT_SPELLS.some(spell => spell.name === name && c.level >= spell.level)
     && activeFeatsNamed(c, `Persistent ${name}`).length > 0
     && (name !== 'Animal Feature' || (c.animalFeatures ?? [c.animalFeature ?? 'Claws'])

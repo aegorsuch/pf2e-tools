@@ -11,7 +11,8 @@ import { NamedArmorAbilities } from './NamedArmorAbilities'
 import { specificMagicItemName } from './equipmentGroups'
 import type { Character, ContentEntry } from './types'
 import { getSettings, updateSettings } from './settings'
-import { weaponAttack } from './builder'
+import { dailySpellRank, isSpellActive, weaponAttack } from './builder'
+import { StatusesContent, StatusesSummary } from './StatusesSection'
 import { FIST } from './supplemental'
 
 let previousAutoHeighten: boolean
@@ -525,6 +526,27 @@ it.each(['Frost Furs', 'Frost Furs Hide Armor'])('provides both Frost Furs spell
   const used = { ...c, itemSpellUses: { [spells[0].usageKey]: [0] } }
   expect(spells.map(spell => itemSpellUses(used, spell)?.remaining)).toEqual([0, 1])
   expect(itemSpells({ ...c, armors: [{ ...armor, worn: false }] }, entries)).toEqual([])
+})
+
+it('keeps Frost Furs environmental protection active only while worn and heightens it', () => {
+  const previous = getSettings().dailySpellStatuses
+  onTestFinished(() => updateSettings({ dailySpellStatuses: previous }))
+  updateSettings({ dailySpellStatuses: true })
+  const entries = [official('Frost Furs'), official('Hide Armor'), official('Environmental Endurance'), official('Wall of Ice')]
+  const armor = { id: 'frost', name: 'Frost Furs Hide Armor', worn: true, potency: 0, resilient: 0, runes: [] }
+  const c: Character = { ...base, armors: [armor] }
+  const props = { c, entries, save: () => {} }
+  expect(dailySpellRank(c, entries, 'Environmental Endurance')).toBe(5)
+  expect(renderToStaticMarkup(<StatusesContent {...props} />)).toContain('rank 5: severe and extreme cold and heat')
+  expect(renderToStaticMarkup(<StatusesContent {...props} />)).toMatch(/aria-label="Environmental Endurance status"[^>]*disabled=""[^>]*checked=""/)
+  expect(renderToStaticMarkup(<StatusesSummary {...props} />)).toContain('Environmental Endurance')
+  expect(renderToStaticMarkup(<SpellsSection {...props} />)).toMatch(/aria-label="Environmental Endurance active \(spell\)"[^>]*disabled=""[^>]*checked=""/)
+  updateSettings({ innateAutoHeighten: true })
+  expect(dailySpellRank(c, entries, 'Environmental Endurance')).toBe(10)
+  expect(isSpellActive({ ...c, armors: [{ ...armor, worn: false }] }, entries, 'Environmental Endurance')).toBe(false)
+  updateSettings({ dailySpellStatuses: false })
+  expect(isSpellActive(c, entries, 'Environmental Endurance')).toBe(false)
+  expect(isSpellActive({ ...c, activeSpells: ['Environmental Endurance'] }, entries, 'Environmental Endurance')).toBe(true)
 })
 
 it.each(['Breastplate of the Mountain', 'Full Plate of the Mountain'])(
