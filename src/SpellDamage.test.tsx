@@ -2077,13 +2077,11 @@ it('rolls Warning Stripes damage separately from casting for granted and manuall
   expect(setResult).toHaveBeenCalledWith(3)
 })
 
-it('rolls Soothing Mist healing and undead damage separately at heightened ranks', () => {
+it('uses one Soothing Mist roll for healing or damage at heightened ranks', () => {
   expect(spellDamage('Soothing Mist', 1)).toEqual([])
   for (const rank of [2, 5, 10]) {
     expect(spellDamage('Soothing Mist', rank)).toEqual([
-      { label: 'Healing', dice: rank, sides: 8, type: 'HP' },
-      { label: 'Undead damage', dice: rank, sides: 8, type: 'vitality' },
-      { label: 'Persistent damage', dice: 0, sides: 0, bonus: rank, type: 'persistent vitality' },
+      { label: 'Healing or damage', dice: rank, sides: 8, type: '', hideLabel: true },
     ])
     const spell: ContentEntry = { id: 'mist', name: 'Soothing Mist', systems: ['pf2e'], kind: 'spell',
       source: 'official', level: 2, traits: ['Focus', 'Ranger'], description: '',
@@ -2093,12 +2091,15 @@ it('rolls Soothing Mist healing and undead damage separately at heightened ranks
       feats: [{ name: 'Advanced Warden', type: 'Class Feat', level: 4, choice: spell.name }],
       equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
     const markup = renderToStaticMarkup(<SpellsSection c={c} entries={[spell]} save={() => {}} />)
-    for (const label of ['Healing', 'Undead damage', 'Persistent damage'])
-      expect(markup).toContain(`aria-label="Roll Soothing Mist: ${label}"`)
-    expect(markup).toContain(`${rank}d8 HP`)
-    expect(markup).toContain(`${rank}d8 Vitality`)
-    expect(markup).toContain(`${rank} Persistent Vitality`)
+    expect(markup.match(/aria-label="Roll Soothing Mist:/g)).toHaveLength(1)
+    expect(markup).toContain('aria-label="Roll Soothing Mist: Healing or damage"')
+    expect(markup).toContain(`>${rank}d8</button>`)
+    expect(markup).not.toContain('Persistent damage:')
   }
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  expect(rollSpellDamage(spellDamage('Soothing Mist', 10)[0])).toBe(10)
+  expect(renderToStaticMarkup(<SpellActions name="Soothing Mist" rank={10} damageBonus={4} />))
+    .toContain('>10d8</button>')
 })
 
 it.each([

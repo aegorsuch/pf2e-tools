@@ -608,11 +608,7 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
         { label: '2-action healing', dice: rank, sides: name === 'Heal Animal' ? 8 : 10, bonus: 8 * rank, type: 'HP' },
       ] : []
     case 'Soothing Mist':
-      return rank >= 2 ? [
-        { label: 'Healing', dice: rank, sides: 8, type: 'HP' },
-        { label: 'Undead damage', dice: rank, sides: 8, type: 'vitality' },
-        { label: 'Persistent damage', dice: 0, sides: 0, bonus: rank, type: 'persistent vitality' },
-      ] : []
+      return rank >= 2 ? [{ label: 'Healing or damage', dice: rank, sides: 8, type: '', hideLabel: true }] : []
     case 'Slime Spit':
       return rank >= 1 ? [{ label: 'Damage', dice: 2 * rank, sides: 6, type: 'poison' }] : []
     case 'Inject Nanobots':
@@ -828,10 +824,10 @@ function DamageResultText({ damage, result, showPrimaryLabel = true, separator =
 }
 
 function damageFormula(damage: Damage) {
-  return damage.outcomes ? `${damage.outcomes.map(outcome => `${outcome.dice}d${damage.sides}`).join(' / ')} ${damage.type}`
+  return (damage.outcomes ? `${damage.outcomes.map(outcome => `${outcome.dice}d${damage.sides}`).join(' / ')} ${damage.type}`
     : damage.dice > 0
     ? `${damage.dice}d${damage.sides}${damage.bonus ? `${damage.bonus > 0 ? '+' : ''}${damage.bonus}` : ''} ${damage.type}`
-    : `${damage.bonus ?? 0} ${damage.type}`
+    : `${damage.bonus ?? 0} ${damage.type}`).trimEnd()
 }
 
 function damageTitle(damage: Damage) {
