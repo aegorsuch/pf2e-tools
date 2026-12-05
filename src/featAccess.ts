@@ -24,7 +24,7 @@ export const PATHFINDER_TRAINING = 'Trained with the Pathfinder Society'
 export function automaticAchievements(c: Character) {
   return [PATHFINDER_TRAINING,
     ...(c.systems.includes('pf2e') && c.className === 'Ranger' && getSettings().rangerTrainingAchievements
-      ? [LASTWALL_TRAINING, MYSTERIES_TRAINING, NIDALESE_HORSELORDS] : [])]
+      ? [LASTWALL_TRAINING, MYSTERIES_TRAINING, NIDALESE_HORSELORDS, TIAN_ELEMENTALISM_TRAINING] : [])]
 }
 const COBYSLARNI_OR_PATHFINDER = /^affiliation with cobyslarni or the pathfinder society[.!?]?$/i
 const SHACKLES_TRAVEL = 'Traveled through the Shackles'

@@ -38,11 +38,13 @@ it('shows automatic Lastwall training for Rangers and preserves manually selecte
   const lastwall = { id: 'lastwall', name: 'Everstand Stance', kind: 'feat' as const, systems: ['pf2e'] as Character['systems'],
     source: 'official' as const, level: 1, traits: [], description: '', effects: [], updatedAt: 0,
     data: { access: 'Member of the Knights of Lastwall.' } }
+  const elemental = { ...lastwall, id: 'elemental', name: 'Intensified Element Stance', data: { access: 'Tian Xia origin' } }
+  const entries = [lastwall, elemental]
   const save = vi.fn()
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root = createRoot(container)
-  await act(async () => root.render(<Achievements c={c} entries={[lastwall]} save={save} />))
+  await act(async () => root.render(<Achievements c={c} entries={entries} save={save} />))
   const details = container.querySelector('details')!
   await act(async () => { details.open = true; details.dispatchEvent(new Event('toggle')) })
   const checkbox = () => [...container.querySelectorAll<HTMLInputElement>('input[type=checkbox]')]
@@ -57,12 +59,20 @@ it('shows automatic Lastwall training for Rangers and preserves manually selecte
     .find(input => input.closest('label')?.textContent?.includes('Trained with the Nidalese Horselords'))!
   expect(horselords().checked).toBe(true)
   expect(horselords().disabled).toBe(true)
+  const tian = () => [...container.querySelectorAll<HTMLInputElement>('input[type=checkbox]')]
+    .find(input => input.closest('label')?.textContent?.includes('Trained in Tian Xia elementalism'))!
+  expect(tian().checked).toBe(true)
+  expect(tian().disabled).toBe(true)
   await act(async () => updateSettings({ rangerTrainingAchievements: false }))
   expect(checkbox().checked).toBe(false)
   expect(checkbox().disabled).toBe(false)
-  await act(async () => root.render(<Achievements c={{ ...c, achievements: ['Trained with the Knights of Lastwall'] }} entries={[lastwall]} save={save} />))
+  expect(tian().checked).toBe(false)
+  expect(tian().disabled).toBe(false)
+  await act(async () => root.render(<Achievements c={{ ...c, achievements: ['Trained with the Knights of Lastwall', 'Trained in Tian Xia elementalism'] }} entries={entries} save={save} />))
   expect(checkbox().checked).toBe(true)
   expect(checkbox().disabled).toBe(false)
+  expect(tian().checked).toBe(true)
+  expect(tian().disabled).toBe(false)
   expect(save).not.toHaveBeenCalled()
   await act(async () => root.unmount())
   container.remove()

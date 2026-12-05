@@ -180,7 +180,7 @@ it('shares Tian elementalism access with Intensified Element Stance without bypa
   expect(featAccess({ ...c, achievements: ['Tian Xia origin'] }, intensified)?.automatic).toBe(true)
   expect(eligibleFeats([intensified], c, slot)).toContain(intensified)
   expect(eligibleFeats([intensified], { ...c, skillPicks: [] }, slot)).not.toContain(intensified)
-  expect(featAccess({ ...c, achievements: [] }, intensified)?.automatic).toBe(false)
+  expect(featAccess({ ...c, className: 'Druid', achievements: [] }, intensified)?.automatic).toBe(false)
 })
 
 it('uses Tian Xia origin or familiarity with Sun Wukong for Wukong Extension', () => {
@@ -287,7 +287,7 @@ it('groups Lastwall membership access wordings into one named achievement and pr
   })
 })
 
-it('grants Rangers Lastwall, College of Mysteries, and Nidalese Horselords training without satisfying unrelated requirements', () => {
+it('grants Ranger training achievements without satisfying unrelated requirements', () => {
   const previous = getSettings().rangerTrainingAchievements
   onTestFinished(() => updateSettings({ rangerTrainingAchievements: previous }))
   updateSettings({ rangerTrainingAchievements: true })
@@ -296,20 +296,29 @@ it('grants Rangers Lastwall, College of Mysteries, and Nidalese Horselords train
   const ranked = { ...feat, data: { access: 'Member of the Knights of Lastwall of knight rank.' } }
   const college = { ...feat, data: { access: 'You are a member of the College of Mysteries' } }
   const steed = { ...feat, name: 'Chiardmar Steed', data: { access: 'You’re from Nidal.', prerequisite: 'horse animal companion' } }
+  const elemental = { ...feat, name: 'Intensified Element Stance', data: { access: 'Tian Xia origin', prerequisite: 'trained in Medicine' } }
+  const vanguard = { ...feat, name: 'Five-breath Vanguard Dedication', data: { access: 'Tian Xia origin or exposure to Tian elementalism' } }
   expect(featAccess(ranger, lastwall)).toMatchObject({ automatic: true, source: 'achievement' })
   expect(featAccess(ranger, college)).toMatchObject({ automatic: true, source: 'achievement' })
   expect(featAccess(ranger, steed)).toMatchObject({ automatic: true, source: 'achievement' })
+  expect(featAccess(ranger, elemental)).toMatchObject({ automatic: true, source: 'achievement' })
+  expect(featAccess(ranger, vanguard)).toMatchObject({ automatic: true, source: 'achievement' })
+  expect(featSelectionPrerequisiteChecker(ranger, [elemental], { key: 'class:6:0', category: 'class', level: 6 })(elemental).missing)
+    .toContain('trained in Medicine')
   expect(featSelectionPrerequisiteChecker(ranger, [steed], { key: 'class:6:0', category: 'class', level: 6 })(steed).missing)
     .toContain('horse animal companion')
   expect(featAccess(ranger, ranked)?.automatic).toBe(false)
   expect(featAccess({ ...ranger, className: 'Druid' }, lastwall)?.automatic).toBe(false)
   expect(featAccess({ ...ranger, className: 'Druid' }, college)?.automatic).toBe(false)
   expect(featAccess({ ...ranger, className: 'Druid' }, steed)?.automatic).toBe(false)
+  expect(featAccess({ ...ranger, className: 'Druid' }, elemental)?.automatic).toBe(false)
   expect(featAccess({ ...ranger, systems: ['sf2e'] }, lastwall)?.automatic).toBe(false)
   updateSettings({ rangerTrainingAchievements: false })
   expect(featAccess(ranger, lastwall)?.automatic).toBe(false)
   expect(featAccess(ranger, college)?.automatic).toBe(false)
   expect(featAccess(ranger, steed)?.automatic).toBe(false)
+  expect(featAccess(ranger, elemental)?.automatic).toBe(false)
+  expect(featAccess({ ...ranger, achievements: ['Trained in Tian Xia elementalism'] }, elemental)?.automatic).toBe(true)
   expect(featAccess({ ...ranger, achievements: ['Trained with the Knights of Lastwall'] }, lastwall)?.automatic).toBe(true)
 })
 
