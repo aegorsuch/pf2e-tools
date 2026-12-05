@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
-import { TurretFeatures } from './MechanicFeatures'
+import { TurretFeatures, turretBuildChoices } from './MechanicFeatures'
 import { turretWeapon } from './mechanicTurret'
 import type { Character } from './types'
 
@@ -17,7 +17,11 @@ it('selects unique extra arrays and rolls both Self-destruct damage types', asyn
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
-  const render = () => root.render(<TurretFeatures c={c} entries={[]} save={patch => { c = { ...c, ...patch } }} />)
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  const render = () => root.render(<>
+    {turretBuildChoices({ c, entries: [], save }).map(row => <div key={row.key}>{row.control}</div>)}
+    <TurretFeatures c={c} entries={[]} save={save} />
+  </>)
   try {
     await act(async () => render())
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Expansive Array 1 feat"]')!.click())

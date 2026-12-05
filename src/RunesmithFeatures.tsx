@@ -1,4 +1,4 @@
-import { ClassChoiceSlot } from './ClassChoiceSlot'
+import { ClassChoiceSlot, type ClassChoiceRow } from './ClassChoiceSlot'
 import { confirmRemoval } from './confirmRemoval'
 import { RUNESMITH_RUNES, maxEtchedRunes, runicRepertoireSize } from './runesmithRunes'
 import { ranksAt, type SectionProps } from './builder'
@@ -16,6 +16,32 @@ function RuneDetails({ name, faded, tradition }: { name: string; faded?: boolean
   </details>
 }
 
+export function runesmithBuildChoices({ c, entries, save }: SectionProps): ClassChoiceRow[] {
+  if (c.className !== 'Runesmith' || !c.systems.includes('pf2e')) return []
+  const known = c.runicRepertoire ?? []
+  return Array.from({ length: runicRepertoireSize(c.level) }, (_, index) => ({
+    key: `runesmith:repertoire:${index}`, level: index < 4 ? 1 : 5 + 4 * Math.floor((index - 4) / 2),
+    name: known[index] ?? `Runic Repertoire ${index + 1}`,
+    control: <ClassChoiceSlot c={c} entries={entries} label={`Runic Repertoire ${index + 1}`} value={known[index]}
+      options={RUNESMITH_RUNES.filter(rune => rune.level <= c.level
+        && !known.some((name, other) => other !== index && name === rune.name)).map(rune => rune.name)}
+      entryFor={name => {
+        const rune = RUNESMITH_RUNES.find(option => option.name === name)
+        return rune ? { level: rune.level, traits: rune.traits, description: rune.description } : undefined
+      }}
+      onChange={value => {
+        const change = () => {
+          const next = [...known]
+          next[index] = value
+          save({ runicRepertoire: next.filter(Boolean),
+            etchedRunes: c.etchedRunes?.filter(name => name !== known[index]) })
+        }
+        if (value && known[index] && value !== known[index]) confirmRemoval(`${known[index]} from your repertoire`, change)
+        else change()
+      }} />,
+  }))
+}
+
 export function RunesmithFeatures({ c, entries, save }: SectionProps) {
   const ranks = ranksAt(c, entries)
   const traditions = RUNE_TRADITIONS.filter(([, skill]) => (ranks[skill] ?? 0) >= 1).map(([tradition]) => tradition)
@@ -30,7 +56,6 @@ export function RunesmithFeatures({ c, entries, save }: SectionProps) {
   const etched = (c.etchedRunes ?? []).filter(name => known.includes(name))
   const capacity = runicRepertoireSize(c.level)
   const maxEtched = maxEtchedRunes(c.level)
-  const available = RUNESMITH_RUNES.filter(rune => rune.level <= c.level && !known.includes(rune.name))
   return <div className="col" aria-label="Runesmith runes">
     <h4>Runic Repertoire ({known.length}/{capacity})</h4>
     {known.map(name => <div key={name} className="gear-traits">
@@ -38,18 +63,7 @@ export function RunesmithFeatures({ c, entries, save }: SectionProps) {
       {traditionSelect(name)}
       <button type="button" aria-label={`Etch ${name}`} disabled={etched.includes(name)}
         onClick={() => save({ etchedRunes: [...etched, name].slice(-maxEtched) })}>Etch</button>
-      <button type="button" aria-label={`Remove ${name} from repertoire`}
-        onClick={() => confirmRemoval(`${name} from your repertoire`, () => save({
-          runicRepertoire: known.filter(rune => rune !== name), etchedRunes: etched.filter(rune => rune !== name) }))}>×</button>
     </div>)}
-    {known.length < capacity && <ClassChoiceSlot c={c} entries={entries} label="Add rune to repertoire"
-      options={available.map(rune => rune.name)}
-      entryFor={name => {
-        const rune = available.find(option => option.name === name)
-        return rune ? { id: `rune:${name}`, name, kind: 'classFeature', source: 'official', systems: ['pf2e'],
-          level: rune.level, traits: rune.traits, description: rune.description, data: {}, effects: [], updatedAt: 0 } : undefined
-      }}
-      onChange={value => { if (value) save({ runicRepertoire: [...known, value] }) }} />}
     <h4>Etched Runes ({etched.length}/{maxEtched})</h4>
     {etched.map(name => <div key={name} className="gear-traits">
       <RuneDetails name={name} tradition={c.runeTraditions?.[name]} />

@@ -4,8 +4,10 @@ import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
 import { ClassChoiceSlot } from './ClassChoiceSlot'
 import { SpellsContent } from './SpellsSection'
-import { ThaumaturgeFeatures } from './ThaumaturgeFeatures'
+import { thaumaturgeBuildChoices } from './ThaumaturgeFeatures'
 import { ritualChoiceSlots } from './ritualChoices'
+import { runesmithBuildChoices } from './RunesmithFeatures'
+import { RUNESMITH_RUNES } from './runesmithRunes'
 import type { Character, ContentEntry } from './types'
 
 const base: Character = { id: 'choices', name: 'Choices', className: 'Thaumaturge', systems: ['pf2e'], level: 17,
@@ -20,8 +22,8 @@ it('uses searchable implement slots, excludes duplicates and confirms clearing d
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
-  const render = () => act(async () => root.render(<ThaumaturgeFeatures c={c} entries={[]}
-    save={patch => { c = { ...c, ...patch } }} />))
+  const render = () => act(async () => root.render(<>{thaumaturgeBuildChoices({ c, entries: [],
+    save: patch => { c = { ...c, ...patch } } }).map(row => <div key={row.key}>{row.control}</div>)}</>))
   const click = async (label: string) => {
     const button = document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
     expect(button).not.toBeNull()
@@ -93,10 +95,10 @@ it('preserves string variants sharing source metadata and confirms clearing save
 
 it('shows empty granted ritual slots, persists choices and keeps duplicate rituals out of other slots', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  let c: Character = { ...base, level: 4, skillPicks: ['Religion'],
+  let c: Character = { ...base, level: 8, skillPicks: ['Religion'],
     feats: [{ name: 'Thaumaturgic Ritualist', type: 'Class Feat', level: 4 }] }
   const ritual: ContentEntry = { id: 'ritual', name: 'Uncommon Ritual', kind: 'ritual', systems: ['pf2e'],
-    source: 'official', level: 2, traits: ['Uncommon'], description: 'Ritual rules.',
+    source: 'official', level: 4, traits: ['Uncommon'], description: 'Ritual rules.',
     data: { primary_check: 'Religion (trained)' }, effects: [], updatedAt: 0 }
   const container = document.createElement('div')
   document.body.append(container)
@@ -109,9 +111,13 @@ it('shows empty granted ritual slots, persists choices and keeps duplicate ritua
     const slots = ritualChoiceSlots(c)
     await act(async () => container.querySelector<HTMLButtonElement>(`[aria-label="${slots[0].label} feat"]`)!.click())
     const dialog = document.querySelector(`[aria-label="${slots[0].label} feat picker"]`)!
+    expect(dialog.querySelector('.feat-modal-list button')?.textContent).toBe('Uncommon Ritual (04)')
     await act(async () => dialog.querySelector<HTMLButtonElement>('.feat-modal-list button')!.click())
     await render()
     expect(c.automaticFeatChoices?.[slots[0].key]).toBe(ritual.name)
+    expect(container.querySelector(`[aria-label="Clear ${slots[0].label}"]`)?.closest('.feat-choice')
+      ?.querySelector('.feat-name')?.textContent).toContain('Uncommon Ritual (04)')
+    expect(container.querySelector('.spell-title')?.textContent).toContain('Uncommon Ritual (04)')
     await act(async () => container.querySelector<HTMLButtonElement>(`[aria-label="${slots[1].label} feat"]`)!.click())
     expect(document.querySelector(`[aria-label="${slots[1].label} feat picker"] .feat-modal-list button`)).toBeNull()
     c = { ...c, level: 3 }
@@ -121,6 +127,40 @@ it('shows empty granted ritual slots, persists choices and keeps duplicate ritua
   } finally {
     await act(async () => root.unmount())
     container.remove()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('clears repertoire selections only after confirmation and removes their etched copies', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  const names = RUNESMITH_RUNES.filter(rune => rune.level <= 1).slice(0, 2).map(rune => rune.name)
+  let c: Character = { ...base, className: 'Runesmith', level: 5, runicRepertoire: names, etchedRunes: [names[0]] }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const render = () => act(async () => root.render(<>{runesmithBuildChoices({ c, entries: [],
+    save: patch => { c = { ...c, ...patch } } }).map(row => <div key={row.key}>{row.control}</div>)}</>))
+  try {
+    await render()
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Clear Runic Repertoire 1"]')!.click())
+    expect(c.runicRepertoire).toEqual(names)
+    expect(c.etchedRunes).toEqual([names[0]])
+    confirm.mockReturnValue(true)
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Clear Runic Repertoire 1"]')!.click())
+    expect(confirm).toHaveBeenCalledTimes(2)
+    expect(c.runicRepertoire).toEqual([names[1]])
+    expect(c.etchedRunes).toEqual([])
+    await render()
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Runic Repertoire 2 feat"]')!.click())
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Runic Repertoire 2 feat picker"] .feat-modal-list button')]
+    expect(buttons.some(button => button.textContent === names[1])).toBe(false)
+    await act(async () => buttons.find(button => button.textContent === names[0])!.click())
+    expect(c.runicRepertoire).toEqual([names[1], names[0]])
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    confirm.mockRestore()
     vi.unstubAllGlobals()
   }
 })

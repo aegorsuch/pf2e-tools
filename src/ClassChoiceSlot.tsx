@@ -1,7 +1,10 @@
 import { confirmRemoval } from './confirmRemoval'
+import type { ReactNode } from 'react'
 import { SubclassSlot } from './SubclassSlot'
 import type { SectionProps } from './builder'
 import type { ContentEntry } from './types'
+
+export type ClassChoiceRow = { key: string; level: number; name?: string; control: ReactNode }
 
 export function ClassChoiceSlot({ c, entries, label, value, options, entryFor, displayName = name => name, disabled, onChange }:
   Pick<SectionProps, 'c' | 'entries'> & {

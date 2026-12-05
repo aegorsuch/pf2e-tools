@@ -2,8 +2,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { Children, isValidElement, type ReactNode } from 'react'
 import { ClassChoiceSlot } from './ClassChoiceSlot'
 import { expect, it } from 'vitest'
-import { MechanicFeatures, TurretFeatures, mechanicMineDamage, mechanicMineState } from './MechanicFeatures'
-import { DroneFeatures } from './DroneFeatures'
+import { MechanicFeatures, TurretFeatures, turretBuildChoices, mechanicMineDamage, mechanicMineState } from './MechanicFeatures'
+import { DroneFeatures, droneBuildChoices } from './DroneFeatures'
 import { MinionsSection, MinionsSummary } from './MinionsSection'
 import { SensesAndSpeed, SkillsSection } from './SkillsSection'
 import { magneticLevitatorsActive, movementSpeeds, resistances, subclassOptions } from './builder'
@@ -566,7 +566,11 @@ it('offers only active Expansive Arrays and preserves saved choices across level
   expect(renderToStaticMarkup(<FeatChoice c={c} entries={mechanicFeatCatalog} save={() => {}} index={1} />)).toBe('')
   const html = renderToStaticMarkup(<MinionsSection c={c} entries={[]} save={() => {}} />)
   expect(html).toContain('data-minion-name="Void Array Turret"')
-  expect(html).toContain('aria-label="Clear Expansive Array 4"')
+  expect(html).not.toContain('aria-label="Clear Expansive Array 4"')
+  const choices = turretBuildChoices({ c, entries: [], save: () => {} })
+  expect(choices.map(row => row.level)).toEqual([8, 8, 14, 14])
+  expect(renderToStaticMarkup(<>{choices.map(row => <div key={row.key}>{row.control}</div>)}</>))
+    .toContain('aria-label="Clear Expansive Array 4"')
   expect(renderToStaticMarkup(<MinionsSummary c={c} entries={[]} />)).toContain('Turret')
   expect(turretArrays({ ...c, level: 10 }).slice(-2)).toEqual(['Mental Array', 'Poison Array'])
   expect(turretWeapon({ ...c, level: 10 }, [])).toBeUndefined()
@@ -811,9 +815,12 @@ it('grants customization slots once per drone grade plus repeatable customizatio
   expect(droneCustomizationSlots({ ...c, level: 3 })).toEqual({ Commercial: 4, Tactical: 0, Advanced: 0, Superior: 0 })
   expect(droneCustomizationSlots({ ...c, subclass: 'Turret' })).toBeUndefined()
   const markup = renderToStaticMarkup(<DroneFeatures c={c} entries={[]} save={() => {}} />)
-  expect(markup).toContain('Commercial customizations (4)')
-  expect(markup).toContain('Superior customizations (3)')
-  const options = classChoices(DroneFeatures({ c, entries: [], save: () => {} })).flatMap(slot => slot.options)
+  expect(markup).not.toContain('Commercial drone customization')
+  expect(markup).not.toContain('Superior drone customization')
+  const rows = droneBuildChoices({ c, entries: [], save: () => {} })
+  expect(rows.filter(row => row.key.startsWith('drone:Commercial:')).map(row => row.level)).toEqual([1, 1, 1, 1])
+  expect(rows.filter(row => row.key.startsWith('drone:Superior:')).map(row => row.level)).toEqual([14, 14, 16])
+  const options = classChoices(rows.map(row => row.control)).flatMap(slot => slot.options)
   expect(options).toEqual(expect.arrayContaining(['Integrated Weapon Mount', 'Hardened Chassis', 'Resistant Panels', 'Speedster']))
   expect(renderToStaticMarkup(<MinionsSection c={c} entries={[]} save={() => {}} />)).toContain('Drone exocortex')
 })
@@ -841,7 +848,7 @@ it('restricts drone customization choices to valid distinct skills, maneuvers an
       Tactical: [{ name: 'Assistant' }, { name: 'High Speed' }],
       Advanced: [{ name: 'Maneuver Module', choice: 'Trip', choice2: 'Shove' }, { name: 'Maneuver Module' }],
     } }
-  const choices = classChoices(DroneFeatures({ c, entries: [], save: () => {} }))
+  const choices = classChoices(droneBuildChoices({ c, entries: [], save: () => {} }).map(row => row.control))
   const options = (label: string) => choices.find(choice => choice.label === label)!.options
   expect(options('Commercial customization 2 choice')).not.toContain('Computers')
   expect(options('Tactical customization 2 choice')).not.toContain('Fly')
@@ -980,7 +987,9 @@ it('uses configured imitated species movement and unarmed attack', () => {
   expect(stats?.attacks[0]).toMatchObject({ name: 'Jaws', damage: '1d4+2 piercing' })
   const html = renderToStaticMarkup(<DroneFeatures c={c} entries={[]} save={() => {}} />)
   expect(html).toContain('Size: Small')
-  expect(html).toContain('Wolf')
+  expect(html).not.toContain('Imitated species')
+  expect(renderToStaticMarkup(<>{droneBuildChoices({ c, entries: [], save: () => {} })
+    .map(row => <div key={row.key}>{row.control}</div>)}</>)).toContain('Wolf')
 })
 
 it('applies Modify to drone unarmed attacks without altering character weapons', () => {

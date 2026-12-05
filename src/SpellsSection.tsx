@@ -1797,6 +1797,10 @@ function RitualsContent({ c, entries, save }: SectionProps) {
         options={ritualOptions.filter(entry => entry.name === c.automaticFeatChoices?.[slot.key]
           || !ritualNames.some(name => name.toLowerCase() === entry.name.toLowerCase())).map(entry => entry.name)}
         entryFor={name => ritualOptions.find(entry => entry.name === name)}
+        displayName={name => {
+          const entry = rituals.find(entry => entry.name === name)
+          return entry ? `${name} (${String(entry.level).padStart(2, '0')})` : name
+        }}
         onChange={value => save({ automaticFeatChoices: { ...c.automaticFeatChoices, [slot.key]: value } })} />
     </div>)}
     <SpellColumns />
@@ -1805,6 +1809,7 @@ function RitualsContent({ c, entries, save }: SectionProps) {
       const entry = rituals.find(ritual => ritual.name.toLowerCase() === key)
       const manuallyAdded = manualNames.some(ritual => ritual.toLowerCase() === key)
       return <SpellItem c={c} key={key} name={entry?.name ?? name} entry={entry} rank={entry?.level ?? 0}
+        nameControl={entry && <EntryDescription name={`${entry.name} (${String(entry.level).padStart(2, '0')})`} entry={entry} />}
         actionControls={<ActionIcon entry={entry} showOther />}
         durationControl={key === 'collective memories' ? (() => {
           const used = !!c.ritualUses?.[key]

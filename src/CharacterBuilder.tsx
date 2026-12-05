@@ -1,7 +1,7 @@
 import { Info, SourceNote } from './Info'
 import { activeMutagens, canUseTwoMutagens, isSupportedMutagen, mutagenChange } from './mutagens'
 import { confirmRemoval } from './confirmRemoval'
-import { Fragment, memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { AbilitiesContent } from './AbilitiesSection'
 import { Achievements } from './Achievements'
@@ -12,7 +12,11 @@ export { EquipmentSearch } from './EquipmentSearch'
 import { CLASS_ARCHETYPES, DEVOTED_BLESSINGS, championBlessing, championDevotionOptions, backgroundSkills, DRUID_ORDERS, activeFeatsNamed, armorClassBreakdown, automaticFeatGrants, classLabel, selectedClassArchetype, selectedSubclass, subclassOptions, subclassSkillChoice, characterClassSkills, ancestryFlaws, characterAncestryLabel, computeAbilities, defenseSummary, equippedShield, featChoiceOptions, freeHeartBackground, hasCyborgHeritage, heritagesFor, inventiveOffensiveChange, isPioneerHuman, isVersatileHeritage, languageAllowance, migrateAdoptedAncestryChoices, migrateAncestralLinguistics, ownedWeapons, parryValue, plannedSlots, rogueRackets, senses, shieldAcBonus, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldRaiseLabel, showParryControl, activeHomebrewDedications, homebrewDedication, orphanedArchetypeFeats, syncClassArchetypeDedication, syncOrderExplorerFeats, terrainExpertiseOptions, testSubjectAdaptation, unslottedFeats, type SectionProps } from './builder'
 import { featTakenLevel } from './featChoices'
 import { ABILITY_LABEL, WARRIOR_LEGEND_DAMAGE_TYPES, ancestryHitPointBreakdown, canUseThunderAndFang, deitySanctification, boostSlots, classFeatures, deityFavoredWeapons, deityLabel, divineApexAbilities, hasPersonalUpgradeSlot, warriorLegendWeakness } from './builder'
-import { ClassFeatures } from './ClassFeatures'
+import { ClassFeatures, classFeatureBuildChoices } from './ClassFeatures'
+import { thaumaturgeBuildChoices } from './ThaumaturgeFeatures'
+import { droneBuildChoices } from './DroneFeatures'
+import { turretBuildChoices } from './MechanicFeatures'
+import { runesmithBuildChoices } from './RunesmithFeatures'
 import { classArchetypeSlotViews, featSectionGrants, SearchableFeatSlots } from './FeatSlots'
 import { ArmorList, BatchStepper, BombCards, EnergyMutagenActions, PersonalUpgradeSlot, AugmentationCapacity, Augmentations, augmentationCount, BulkLimits, DermalPlatingToggle, GrenadeMods, GrenadeSpecialist, HandwrapsGear, ShieldSummary, SimplePoisons, WarmaskGear } from './GearSection'
 import { adoptedAncestryText } from './featChoices'
@@ -1009,66 +1013,70 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
           <div className="row">
             <ClassPick c={c} entries={entries} save={save} options={of('class')} />
           </div>
-          <WitchwarperAnchor c={c} entries={entries} save={save} />
           <TechnomancerFeatures {...section} />
-          {characterClassSkills(c, entries).choices.length > 0 && (
-              <SearchableSelect label="Class skill" aria-label="Class skill" value={c.classSkill ?? ''} onChange={(e) => save({ classSkill: e.target.value || undefined })}>
-                <option value="">* Choose skill</option>
-                {[...characterClassSkills(c, entries).choices].sort((a, b) => a.localeCompare(b)).map((s) => <option key={s}>{s}</option>)}
-              </SearchableSelect>
-          )}
-          {subclassChoice && <>
-            {c.className !== 'Investigator' && subclassChoice.options.length > 0 && <SearchableSelect label={subclassChoice.label} aria-label={subclassChoice.label}
-              value={choiceValue} onChange={event => {
-                const value = event.target.value
-                if (value && !subclassChoice.options.includes(value)) return
-                save({ subclassSkillChoices: { ...c.subclassSkillChoices, [subclassChoice.key]: value } })
-              }}>
-              <option value="">* Choose {subclassChoice.label}</option>
-              {choiceValue && !subclassChoice.options.includes(choiceValue) && <option disabled>{choiceValue}</option>}
-              {subclassChoice.options.map(value => <option key={value}>{value}</option>)}
-            </SearchableSelect>}
-            {(subclassChoice.options.length === 0 || choiceValue === 'Lore') && <label>Lore specialty{' '}
-              <input aria-label={`${subclassChoice.label} specialty`}
-                key={`${subclassChoice.key}:${choiceValue}`}
-                defaultValue={c.subclassSkillChoices?.[subclassChoice.options.length ? `${subclassChoice.key}:lore` : subclassChoice.key]?.replace(/ Lore$/i, '') ?? ''}
-                onBlur={event => {
-                  const name = event.target.value.trim().replace(/\s+Lore$/i, '')
-                  const key = subclassChoice.options.length ? `${subclassChoice.key}:lore` : subclassChoice.key
-                  save({ subclassSkillChoices: { ...c.subclassSkillChoices, [key]: name ? `${name} Lore` : '' } })
-                }} />
-            </label>}
-          </>}
-          {additionalInvestigatorMethods.map(method => {
-            const choice = subclassSkillChoice({ ...c, subclass: method.name }, entries)
-            const value = choice ? c.subclassSkillChoices?.[choice.key] ?? '' : ''
-            return <Fragment key={method.id}>
-              {choice && (choice.options.length === 0 || value === 'Lore') && <label>{method.name} Lore specialty{' '}
-                <input aria-label={`${method.name} methodology Lore specialty`}
-                  key={`${choice.key}:${value}`}
-                  defaultValue={c.subclassSkillChoices?.[choice.options.length ? `${choice.key}:lore` : choice.key]?.replace(/ Lore$/i, '') ?? ''}
-                  onBlur={event => {
-                    const name = event.target.value.trim().replace(/\s+Lore$/i, '')
-                    const key = choice.options.length ? `${choice.key}:lore` : choice.key
-                    save({ subclassSkillChoices: { ...c.subclassSkillChoices, [key]: name ? `${name} Lore` : '' } })
-                  }} />
-              </label>}
-            </Fragment>
-          })}
           {klass && c.className !== 'Barbarian' && <Info label={klass.name}>{detail(klass)}</Info>}
-          {!c.boosts && (() => {
-            const choices = boostSlots(c, entries).find(slot => slot.key === 'class')?.options
-            return choices && <label>Class key attribute <select aria-label="Class key attribute"
-              value={c.classKeyAbility ?? ''} onChange={event => {
-                const ability = choices.find(option => option === event.target.value)
-                save({ classKeyAbility: ability })
-              }}>
-              <option value="">* Choose attribute</option>
-              {choices.map(ability => <option key={ability} value={ability}>{ABILITY_LABEL[ability]}</option>)}
-            </select></label>
-          })()}
           <SearchableFeatSlots {...section} categories={['class']} title="Class Features & Feats" bare plannedFeatSlots={featSlots}
             selectors={[
+              ...thaumaturgeBuildChoices(section),
+              ...classFeatureBuildChoices(section),
+              ...droneBuildChoices(section),
+              ...turretBuildChoices(section),
+              ...runesmithBuildChoices(section),
+              ...(c.className === 'Witchwarper' && c.systems.includes('sf2e') ? [{
+                key: 'witchwarper:anchor', level: 1, name: c.witchwarper?.anchor ?? 'Anchor',
+                control: <WitchwarperAnchor {...section} />,
+              }] : []),
+              ...(characterClassSkills(c, entries).choices.length ? [{ key: 'class:skill', level: 1, name: 'Class skill',
+                control: <ClassChoiceSlot {...section} label="Class skill" value={c.classSkill}
+                  options={[...characterClassSkills(c, entries).choices].sort((a, b) => a.localeCompare(b))}
+                  onChange={value => save({ classSkill: value || undefined })} />,
+              }] : []),
+              ...(subclassChoice && (c.className !== 'Investigator' || !subclassChoice.options.length || choiceValue === 'Lore') ? [{
+                key: 'subclass:skill', level: 1, name: subclassChoice.label, control: <>
+                  {c.className !== 'Investigator' && subclassChoice.options.length > 0
+                    && <ClassChoiceSlot {...section} label={subclassChoice.label} value={choiceValue}
+                      options={subclassChoice.options}
+                      onChange={value => save({ subclassSkillChoices: { ...c.subclassSkillChoices, [subclassChoice.key]: value } })} />}
+                  {(subclassChoice.options.length === 0 || choiceValue === 'Lore') && <label>Lore specialty{' '}
+                    <input aria-label={`${subclassChoice.label} specialty`} key={`${subclassChoice.key}:${choiceValue}`}
+                      defaultValue={c.subclassSkillChoices?.[subclassChoice.options.length ? `${subclassChoice.key}:lore` : subclassChoice.key]?.replace(/ Lore$/i, '') ?? ''}
+                      onBlur={event => {
+                        const name = event.target.value.trim().replace(/\s+Lore$/i, '')
+                        const key = subclassChoice.options.length ? `${subclassChoice.key}:lore` : subclassChoice.key
+                        save({ subclassSkillChoices: { ...c.subclassSkillChoices, [key]: name ? `${name} Lore` : '' } })
+                      }} />
+                  </label>}
+                </>,
+              }] : []),
+              ...additionalInvestigatorMethods.flatMap(method => {
+                const choice = subclassSkillChoice({ ...c, subclass: method.name }, entries)
+                const value = choice ? c.subclassSkillChoices?.[choice.key] ?? '' : ''
+                if (!choice || choice.options.length && value !== 'Lore') return []
+                const level = Math.min(...activeFeatsNamed(c, 'Versatile Investigator')
+                  .filter(feat => feat.choice?.split('|')[0] === method.name).map(featTakenLevel))
+                return [{ key: `methodology:lore:${method.id}`, level, name: `${method.name} Lore specialty`,
+                  control: <label>{method.name} Lore specialty{' '}
+                    <input aria-label={`${method.name} methodology Lore specialty`} key={`${choice.key}:${value}`}
+                      defaultValue={c.subclassSkillChoices?.[choice.options.length ? `${choice.key}:lore` : choice.key]?.replace(/ Lore$/i, '') ?? ''}
+                      onBlur={event => {
+                        const name = event.target.value.trim().replace(/\s+Lore$/i, '')
+                        const key = choice.options.length ? `${choice.key}:lore` : choice.key
+                        save({ subclassSkillChoices: { ...c.subclassSkillChoices, [key]: name ? `${name} Lore` : '' } })
+                      }} />
+                  </label>,
+                }]
+              }),
+              ...(!c.boosts ? (() => {
+                const choices = boostSlots(c, entries).find(slot => slot.key === 'class')?.options
+                return choices ? [{ key: 'class:key-attribute', level: 1, name: 'Class key attribute',
+                  control: <ClassChoiceSlot {...section} label="Class key attribute" value={c.classKeyAbility} options={choices}
+                    displayName={ability => {
+                      const choice = choices.find(choice => choice === ability)
+                      return choice ? ABILITY_LABEL[choice] : ability
+                    }}
+                    onChange={value => save({ classKeyAbility: choices.find(ability => ability === value) })} />,
+                }] : []
+              })() : []),
               ...(c.className === 'Technomancer' && c.systems.includes('sf2e') && c.technomancerProgrammingLanguage && c.level >= 3
                 ? [{ key: 'jailbreak', level: 3, name: 'Jailbreak', control: <span className="feat-name">
                   <strong>Jailbreak</strong>: {TECHNOMANCER_LANGUAGE_RULES[c.technomancerProgrammingLanguage].jailbreak}

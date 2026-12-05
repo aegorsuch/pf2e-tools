@@ -1,4 +1,4 @@
-import { abilityMod, activeFeatsNamed, mechanicExocortexes, proficiencyBonus, signed, type SectionProps } from './builder'
+import { abilityMod, activeFeatsNamed, featTakenLevel, mechanicExocortexes, proficiencyBonus, signed, type SectionProps } from './builder'
 import { confirmRemoval } from './confirmRemoval'
 import { EXTRA_TURRET_NAMES, turretArray, turretArrays } from './mechanicTurret'
 import { mechanicClassDC } from './mechanicRules'
@@ -11,7 +11,7 @@ import type { Character, MechanicMine } from './types'
 import { boostingTheBasics } from './mechanicMods'
 import { TurretWeapon } from './GearSection'
 import { DamageRoll } from './SpellDamage'
-import { ClassChoiceSlot } from './ClassChoiceSlot'
+import { ClassChoiceSlot, type ClassChoiceRow } from './ClassChoiceSlot'
 
 const MEDIC_MINE_MODS = ['Numbing Analgesic', 'Powerful Stimulant', 'Protective Excretions', 'Restorative Boost'] as const
 
@@ -37,6 +37,26 @@ export function mechanicMineDamage(c: Character, mine: MechanicMine) {
   }
 }
 
+export function turretBuildChoices({ c, entries, save }: SectionProps): ClassChoiceRow[] {
+  if (!c.systems.includes('sf2e') || !mechanicExocortexes(c).includes('Turret')) return []
+  const choices = c.mechanicTurretExtraArrays ?? []
+  const active = new Set(activeFeatsNamed(c, 'Expansive Array'))
+  return c.feats.filter(feat => feat.name === 'Expansive Array').flatMap((feat, featIndex) =>
+    active.has(feat) && !feat.choice ? [0, 1].map(offset => {
+      const index = featIndex * 2 + offset
+      return { key: `mechanic:array:${index}`, level: featTakenLevel(feat), name: `Expansive Array ${index + 1}`,
+        control: <ClassChoiceSlot c={c} entries={entries} label={`Expansive Array ${index + 1}`} value={choices[index] ?? ''}
+          options={EXTRA_TURRET_NAMES.filter(name => choices[index] === name || !turretArrays(c).includes(name))}
+          onChange={value => {
+            const selected = EXTRA_TURRET_NAMES.find(name => name === value)
+            if (value && (!selected || turretArrays(c).some(name => name === selected && choices[index] !== selected))) return
+            const next = [...choices]
+            next[index] = selected ?? null
+            save({ mechanicTurretExtraArrays: next })
+          }} /> }
+    }) : [])
+}
+
 export function TurretFeatures({ c, entries, save }: SectionProps) {
   if (!c.systems.includes('sf2e') || !mechanicExocortexes(c).includes('Turret')) return null
   const intelligence = abilityMod(c.abilities.int)
@@ -44,21 +64,8 @@ export function TurretFeatures({ c, entries, save }: SectionProps) {
   const rank = c.level >= 15 ? 3 : c.level >= 10 ? 2 : 1
   const maxHp = 10 + (2 + intelligence) * c.level
   const array = turretArray(c)
-  const choices = c.mechanicTurretExtraArrays ?? []
-  const expansive = c.feats.filter(feat => feat.name === 'Expansive Array')
-  const activeExpansive = new Set(activeFeatsNamed(c, 'Expansive Array'))
   const dice = 2 + Math.floor(Math.max(0, c.level - 4) / 4)
   return <div className="col">
-    {expansive.flatMap((feat, featIndex) => activeExpansive.has(feat) && !feat.choice
-      ? [featIndex * 2, featIndex * 2 + 1] : []).map(index => <ClassChoiceSlot key={index} c={c} entries={entries}
-      label={`Expansive Array ${index + 1}`} value={choices[index] ?? ''}
-      options={EXTRA_TURRET_NAMES.filter(name => choices[index] === name || !turretArrays(c).includes(name))} onChange={value => {
-        const selected = EXTRA_TURRET_NAMES.find(name => name === value)
-        if (value && (!selected || turretArrays(c).some(name => name === selected && choices[index] !== selected))) return
-        const next = [...choices]
-        next[index] = selected ?? null
-        save({ mechanicTurretExtraArrays: next })
-      }} />)}
     <label>Turret array{' '}
       <select aria-label="Turret array" value={c.mechanicTurretArray ?? ''} onChange={event => {
         const selected = turretArrays(c).find(name => name === event.target.value)

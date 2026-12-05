@@ -481,8 +481,8 @@ it('uses the chosen Fighter key attribute for Warrior of Legend class DC', () =>
   expect(classDifficultyClass({ ...manual, classKeyAbility: 'wis' }, entries)).toBeUndefined()
   content.entries = entries
   const markup = renderToStaticMarkup(<CharacterBuilder character={manual} onClose={() => {}} />)
-  expect(markup).toContain('aria-label="Class key attribute"')
-  expect(markup).toContain('<option value="str" selected="">Strength</option>')
+  expect(markup).toContain('aria-label="Clear Class key attribute"')
+  expect(markup).toContain('>Strength<')
   content.entries = []
 })
 

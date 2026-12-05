@@ -8,7 +8,7 @@ import { dailyCraftingSources } from './dailyCrafting'
 import { familiarSelection } from './familiarAbilities'
 import { SkillsSection } from './SkillsSection'
 import { OwnedScrollSpell } from './ScrollsSection'
-import { ThaumaturgeFeatures } from './ThaumaturgeFeatures'
+import { ThaumaturgeFeatures, thaumaturgeBuildChoices } from './ThaumaturgeFeatures'
 import { ClassChoiceSlot } from './ClassChoiceSlot'
 import { esotericLoreBaseBonus, exploitVulnerabilityDC, exploitVulnerabilityResult, heldThaumaturgeImplements,
   personalAntithesisWeakness, regaliaDamageBonus, regaliaSkillBonus, thaumaturgeChalice, thaumaturgeImplementRank,
@@ -180,13 +180,15 @@ it('persists implement choices and renders class controls with official rule des
       if (child.type === ClassChoiceSlot && child.props.label === label) { child.props.onChange(value); return true }
       return find(child.props.children)
     })
-    expect(find(tree())).toBe(true)
+    expect(find(thaumaturgeBuildChoices({ c, entries, save: patch => { c = { ...c, ...patch } } })
+      .map(row => row.control))).toBe(true)
   }
   choose('First Implement', 'Tome')
   choose('Second Implement', 'Wand')
   expect(c.thaumaturge?.implements).toEqual(['Tome', 'Wand'])
   const html = renderToStaticMarkup(tree())
-  expect(html).toContain('Third Implement')
+  expect(html).not.toContain('Third Implement')
+  expect(thaumaturgeBuildChoices({ c, entries, save: () => {} }).map(row => row.level)).toEqual([1, 5, 15])
   expect(html).toContain('Tome (Adept)')
   expect(html).toContain('Wand (Adept)')
   expect(html).toContain('Tome skill 1')

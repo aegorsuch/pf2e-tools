@@ -1,5 +1,5 @@
 import { DRONE_CUSTOMIZATIONS, droneCustomizationSlots, droneCustomizations, droneStats } from './drone'
-import { activeFeatsNamed, ranksAt, signed, type SectionProps } from './builder'
+import { activeFeatsNamed, featTakenLevel, ranksAt, signed, type SectionProps } from './builder'
 import { confirmRemoval } from './confirmRemoval'
 import { DroneEquipment } from './DroneEquipment'
 import { DroneHealth } from './DroneHealth'
@@ -9,15 +9,23 @@ import { DebilitatingExocortex } from './DebilitatingExocortex'
 import { EnergyNeutralizer } from './EnergyNeutralizer'
 import { setEnduringMod } from './mechanicEnduring'
 import { ItemTroubleshoot } from './ItemTroubleshoot'
-import type { DroneCustomization, DroneCustomizationGrade } from './types'
+import type { Character, DroneCustomization, DroneCustomizationGrade } from './types'
 import { Info, SourceNote } from './Info'
-import { ClassChoiceSlot } from './ClassChoiceSlot'
+import { ClassChoiceSlot, type ClassChoiceRow } from './ClassChoiceSlot'
 
 const GRADES: DroneCustomizationGrade[] = ['Commercial', 'Tactical', 'Advanced', 'Superior']
 
-export function DroneFeatures({ c, entries, save }: SectionProps) {
+function droneSizeOptions(c: Character) {
   const slots = droneCustomizationSlots(c)
-  if (!slots) return null
+  return c.mechanicDroneChassis === 'Agile' ? ['Small', 'Medium', ...(slots?.Tactical ? ['Large'] : [])]
+    : c.mechanicDroneChassis === 'Surveillance' ? ['Small', ...(slots?.Tactical ? ['Medium'] : []), ...(slots?.Advanced ? ['Large'] : [])]
+      : c.mechanicDroneChassis === 'Powerful' || c.mechanicDroneChassis === 'Tank' ? ['Medium', 'Large']
+        : c.mechanicDroneChassis === 'Imitator' ? ['Tiny', 'Small', 'Medium', 'Large', 'Huge', 'Gargantuan'] : []
+}
+
+export function droneBuildChoices({ c, entries, save }: SectionProps): ClassChoiceRow[] {
+  const slots = droneCustomizationSlots(c)
+  if (!slots) return []
   const saved = c.mechanicDroneCustomizations ?? {}
   const stats = droneStats(c, entries)
   const convertible = activeFeatsNamed(c, 'Convertible Chassis')
@@ -32,13 +40,13 @@ export function DroneFeatures({ c, entries, save }: SectionProps) {
     save({ mechanicDroneCustomizations: { ...saved, [grade]: values } })
   }
   const hasPersonality = active.some(option => option.name === 'Artificial Personality' || option.name === 'Sapient')
-  const sizes = c.mechanicDroneChassis === 'Agile' ? ['Small', 'Medium', ...(slots.Tactical ? ['Large'] : [])]
-    : c.mechanicDroneChassis === 'Surveillance' ? ['Small', ...(slots.Tactical ? ['Medium'] : []), ...(slots.Advanced ? ['Large'] : [])]
-      : c.mechanicDroneChassis === 'Powerful' || c.mechanicDroneChassis === 'Tank' ? ['Medium', 'Large']
-        : c.mechanicDroneChassis === 'Imitator' ? ['Tiny', 'Small', 'Medium', 'Large', 'Huge', 'Gargantuan'] : []
+  const sizes = droneSizeOptions(c)
   const droneSize = c.mechanicDroneSize && sizes.includes(c.mechanicDroneSize) ? c.mechanicDroneSize : undefined
-  return <div className="col">
-    <strong>Drone exocortex</strong>
+  const acquired = c.subclass === 'Drone' ? 1 : Math.min(c.level,
+    ...activeFeatsNamed(c, 'Exocortex Experimenter').filter(feat => feat.choice === 'Drone').map(featTakenLevel))
+  const gradeLevel = (grade: DroneCustomizationGrade) => grade === 'Commercial' ? acquired
+    : Math.max(acquired, Math.min(...activeFeatsNamed(c, `${grade} Drone`).map(featTakenLevel)))
+  const rows: ClassChoiceRow[] = [{ key: 'drone:chassis', level: acquired, name: 'Drone chassis', control:
     <ClassChoiceSlot c={c} entries={entries} label="Drone chassis" value={base}
       options={DRONE_CHASSIS.filter(chassis => !alternates.includes(chassis))} onChange={value => {
       const chassis = DRONE_CHASSIS.find(option => option === value && !alternates.includes(option))
@@ -46,25 +54,15 @@ export function DroneFeatures({ c, entries, save }: SectionProps) {
         if (configured && c.mechanicDroneChassis) save({ ...switchDroneChassis(c, chassis), mechanicDroneBaseChassis: chassis })
         else save({ mechanicDroneChassis: chassis, ...(configured ? { mechanicDroneBaseChassis: chassis } : {}) })
       } else if (!value) save({ mechanicDroneChassis: undefined, mechanicDroneBaseChassis: undefined })
-    }} />
-    {configured && base && <label>Active chassis{' '}
-      <select aria-label="Active drone chassis" value={c.mechanicDroneChassis ?? base} onChange={event => {
-        const chassis = [base, ...alternates].find(option => option === event.target.value)
-        if (chassis && chassis !== c.mechanicDroneChassis) save(switchDroneChassis(c, chassis))
-      }}>
-        {c.mechanicDroneChassis && ![base, ...alternates].includes(c.mechanicDroneChassis)
-          && <option value={c.mechanicDroneChassis} disabled>{c.mechanicDroneChassis} (unavailable)</option>}
-        {[base, ...alternates].map(chassis => <option key={chassis}>{chassis}</option>)}
-      </select>
-    </label>}
-    {alternates.length > 0 && <small>Mobile Reconfiguration: your drone spends two actions to switch chassis.</small>}
-    {configured && base && !stats && <small role="status">Select an available chassis to restore drone statistics.</small>}
-    {stats && <ClassChoiceSlot c={c} entries={entries} label="Drone size" value={droneSize} options={sizes} onChange={value => {
+    }} /> }]
+  if (stats) rows.push({ key: 'drone:size', level: acquired, name: 'Drone size',
+    control: <ClassChoiceSlot c={c} entries={entries} label="Drone size" value={droneSize} options={sizes} onChange={value => {
         const choice = ['Tiny', 'Small', 'Medium', 'Large', 'Huge', 'Gargantuan'] as const
         const size = choice.find(option => option === value && sizes.includes(option))
         if (!value || size) save({ mechanicDroneSize: size })
-      }} />}
-    {c.mechanicDroneChassis === 'Imitator' && <div className="col">
+      }} /> })
+  if (c.mechanicDroneChassis === 'Imitator') rows.push({ key: 'drone:imitation', level: acquired, name: 'Imitated species',
+    control: <div className="col">
       {(['species', 'attack', 'damageType'] as const).map(field => <label key={field}>
         {field === 'species' ? 'Imitated species' : field === 'attack' ? 'Imitated attack' : 'Attack damage type'}{' '}
         <input aria-label={field === 'species' ? 'Imitated species' : field === 'attack' ? 'Imitated attack' : 'Attack damage type'}
@@ -81,7 +79,117 @@ export function DroneFeatures({ c, entries, save }: SectionProps) {
               speed: { ...c.mechanicDroneImitator?.speed, [name]: value } } })
           }} />
       </label>)}
-    </div>}
+    </div> })
+  const racer = activeFeatsNamed(c, 'Superior Drone').find(feat => feat.choice === 'Racer')
+  if (stats?.specs.includes('Racer') && racer) rows.push({ key: 'drone:racer', level: Math.max(acquired, featTakenLevel(racer)), name: 'Racer speed',
+    control: <ClassChoiceSlot c={c} entries={entries} label="Drone Racer speed" value={c.mechanicDroneRacerSpeed}
+      options={['Land', 'Swim', 'Fly'].filter(name => stats.speed[name] > 0)} onChange={value => {
+        const choices = ['Land', 'Swim', 'Fly'] as const
+        const choice = choices.find(option => option === value && stats.speed[option] > 0)
+        if (!value || choice) save({ mechanicDroneRacerSpeed: choice })
+      }} /> })
+  for (const grade of GRADES) for (let index = 0; index < slots[grade]; index++) {
+    const selected = droneCustomizations(c, grade)[index]
+    const baseCount = grade === 'Commercial' ? 3 : 2
+    const feat = index >= baseCount ? activeFeatsNamed(c, `${grade} Customization`)[index - baseCount] : undefined
+    const storageIndex = feat ? baseCount + c.feats.filter(item => item.name === feat.name).indexOf(feat) : index
+    const options = DRONE_CUSTOMIZATIONS[grade]
+    const customization = options.find(option => option.name === selected?.name)
+    const used = active.filter(item => item.name === selected?.name)
+    const valid = !customization || customization.repeatable || used.length <= 1
+    const needsPersonality = selected?.name === 'Linguistic Upload' || selected?.name === 'Glow Up'
+    const other = GRADES.flatMap(otherGrade => droneCustomizations(c, otherGrade)
+      .filter((_, otherIndex) => otherGrade !== grade || otherIndex !== index))
+    const withoutCurrent = { ...saved, [grade]: (saved[grade] ?? []).map((item, i) => i === storageIndex ? { name: '' } : item) }
+    const otherStats = droneStats({ ...c, mechanicDroneCustomizations: withoutCurrent,
+      feats: feat ? c.feats.map(item => item === feat ? { ...item, choice: undefined } : item) : c.feats }, entries)
+    const otherChoices = other.filter(item => item.name === selected?.name).flatMap(item => [item.choice, item.choice2])
+    const characterRanks = selected?.name === 'Assistant' ? ranksAt(c, entries) : undefined
+    const choiceAllowed = (choice: string) => {
+      if (selected?.name === 'Skill Module' && otherChoices.includes(choice)) return false
+      if (selected?.name === 'Expertise Module' && (otherChoices.includes(choice) || !otherStats?.ranks[choice])) return false
+      if (selected?.name === 'Assistant' && (!otherStats?.ranks[choice] || !characterRanks?.[choice])) return false
+      if (selected?.name === 'High Speed' && !otherStats?.speed[choice]) return false
+      if (selected?.name === 'Maneuver Module' && otherChoices.includes(choice)) return false
+      return true
+    }
+    rows.push({ key: `drone:${grade}:${storageIndex}`, level: feat ? Math.max(acquired, featTakenLevel(feat)) : gradeLevel(grade),
+      name: `${grade} customization ${index + 1}`, control: <div className="col">
+        {feat?.choice ? <strong>{grade} customization {index + 1}: {selected?.name}</strong> : <ClassChoiceSlot c={c} entries={entries}
+          label={`${grade} drone customization ${index + 1}`} value={selected?.name}
+          options={options.filter(option => option.name === selected?.name || (
+            (option.repeatable || !active.some(item => item.name === option.name))
+            && (!['Linguistic Upload', 'Glow Up'].includes(option.name)
+              || other.some(item => item.name === 'Artificial Personality' || item.name === 'Sapient')))).map(option => option.name)}
+          entryFor={name => ({ description: options.find(option => option.name === name)?.description ?? '' })}
+          onChange={name => {
+            const option = options.find(item => item.name === name)
+            if (!name || option && (option.repeatable || !active.some(item => item.name === name))) {
+              const apply = () => update(grade, storageIndex, { name })
+              if (name && selected?.name && name !== selected.name) confirmRemoval(`drone customization "${selected.name}"`, apply)
+              else apply()
+            }
+          }} />}
+        {customization && <>
+          <Info label="Customization details">{customization.description}</Info>
+          {!valid && <small role="status">This customization cannot be selected more than once.</small>}
+          {needsPersonality && !hasPersonality && <small role="status">Requires Artificial Personality or Sapient.</small>}
+          {customization.choices && <ClassChoiceSlot c={c} entries={entries} label={`${grade} customization ${index + 1} choice`}
+            value={selected?.choice} options={customization.choices.filter(choiceAllowed)}
+            onChange={choice => {
+              if (!choice || choiceAllowed(choice)) update(grade, storageIndex, { ...selected!, choice: choice || undefined,
+                ...(selected?.name === 'Maneuver Module' && selected.choice2 === choice ? { choice2: undefined } : {}) })
+            }} />}
+          {customization.choices && selected?.choice && !choiceAllowed(selected.choice)
+            && <small role="status">Saved choice does not currently meet this customization's requirements.</small>}
+          {selected?.name === 'Maneuver Module' && <ClassChoiceSlot c={c} entries={entries}
+            label={`${grade} customization ${index + 1} second choice`} value={selected.choice2}
+            options={(customization.choices ?? []).filter(choice => choice !== selected.choice && choiceAllowed(choice))}
+            onChange={choice => {
+              if (!choice || choice !== selected.choice && choiceAllowed(choice))
+                update(grade, storageIndex, { ...selected, choice2: choice || undefined })
+            }} />}
+          {selected?.name === 'Linguistic Upload' && <>
+            {(['choice', 'choice2'] as const).map((field, languageIndex) => <label key={field}>Language {languageIndex + 1}{' '}
+              <input aria-label={`Drone language ${languageIndex + 1}`} value={selected[field] ?? ''}
+                onChange={event => update(grade, storageIndex, { ...selected, [field]: event.target.value })} />
+            </label>)}
+          </>}
+          {selected?.name === 'Camoflage' && <label>Biome{' '}
+            <input aria-label="Drone camouflage biome" value={selected.choice ?? ''}
+              onChange={event => update(grade, storageIndex, { ...selected, choice: event.target.value })} />
+          </label>}
+        </>}
+      </div> })
+  }
+  return rows
+}
+
+export function DroneFeatures({ c, entries, save }: SectionProps) {
+  const slots = droneCustomizationSlots(c)
+  if (!slots) return null
+  const stats = droneStats(c, entries)
+  const convertible = activeFeatsNamed(c, 'Convertible Chassis')
+  const base = c.mechanicDroneBaseChassis ?? c.mechanicDroneChassis
+  const alternates = DRONE_CHASSIS.filter(chassis => chassis !== base && convertible.some(feat => feat.choice === chassis))
+  const configured = !!c.mechanicDroneBaseChassis || convertible.length > 0
+  const active = GRADES.flatMap(grade => droneCustomizations(c, grade))
+  const sizes = droneSizeOptions(c)
+  const droneSize = c.mechanicDroneSize && sizes.includes(c.mechanicDroneSize) ? c.mechanicDroneSize : undefined
+  return <div className="col">
+    <strong>Drone exocortex</strong>
+    {configured && base && <label>Active chassis{' '}
+      <select aria-label="Active drone chassis" value={c.mechanicDroneChassis ?? base} onChange={event => {
+        const chassis = [base, ...alternates].find(option => option === event.target.value)
+        if (chassis && chassis !== c.mechanicDroneChassis) save(switchDroneChassis(c, chassis))
+      }}>
+        {c.mechanicDroneChassis && ![base, ...alternates].includes(c.mechanicDroneChassis)
+          && <option value={c.mechanicDroneChassis} disabled>{c.mechanicDroneChassis} (unavailable)</option>}
+        {[base, ...alternates].map(chassis => <option key={chassis}>{chassis}</option>)}
+      </select>
+    </label>}
+    {alternates.length > 0 && <small>Mobile Reconfiguration: your drone spends two actions to switch chassis.</small>}
+    {configured && base && !stats && <small role="status">Select an available chassis to restore drone statistics.</small>}
     <small>Control range 150 feet. Command with one action for two drone actions, or two actions for three.
       At 0 HP, the drone shuts down and reboots to 1 HP after one minute.</small>
     {slots.Tactical > 0 && <small>Without a Command, the tactical drone can Stride or Strike once on your turn.</small>}
@@ -125,12 +233,6 @@ export function DroneFeatures({ c, entries, save }: SectionProps) {
         Spin to Win (two actions): melee Strike each enemy within a 15-foot emanation.
         Each attack counts toward multiple attack penalty, which increases after all attacks.
       </small>}
-      {stats.specs.includes('Racer') && <ClassChoiceSlot c={c} entries={entries} label="Drone Racer speed"
-        value={c.mechanicDroneRacerSpeed} options={['Land', 'Swim', 'Fly'].filter(name => stats.speed[name] > 0)} onChange={value => {
-          const choices = ['Land', 'Swim', 'Fly'] as const
-          const choice = choices.find(option => option === value && stats.speed[option] > 0)
-          if (!value || choice) save({ mechanicDroneRacerSpeed: choice })
-        }} />}
     </>}
     {stats && <DroneHealth c={c} entries={entries} save={save} />}
     {active.some(item => item.name === 'Assistant' && item.choice) && <label>
@@ -189,82 +291,6 @@ export function DroneFeatures({ c, entries, save }: SectionProps) {
       && <small role="status">Choose Burly or Deft in the Advanced Drone feat.</small>}
     {activeFeatsNamed(c, 'Superior Drone').some(feat => !feat.choice)
       && <small role="status">Choose a specialization in each Superior Drone feat.</small>}
-    {GRADES.map(grade => slots[grade] > 0 && <div className="col" key={grade}>
-      <strong>{grade} customizations ({slots[grade]})</strong>
-      {Array.from({ length: slots[grade] }, (_, index) => {
-        const selected = droneCustomizations(c, grade)[index]
-        const base = grade === 'Commercial' ? 3 : 2
-        const feat = index >= base ? activeFeatsNamed(c, `${grade} Customization`)[index - base] : undefined
-        const storageIndex = feat ? base + c.feats.filter(item => item.name === feat.name).indexOf(feat) : index
-        const options = DRONE_CUSTOMIZATIONS[grade]
-        const customization = options.find(option => option.name === selected?.name)
-        const used = active.filter(item => item.name === selected?.name)
-        const valid = !customization || customization.repeatable || used.length <= 1
-        const needsPersonality = selected?.name === 'Linguistic Upload' || selected?.name === 'Glow Up'
-        const other = GRADES.flatMap(otherGrade => droneCustomizations(c, otherGrade)
-          .filter((_, otherIndex) => otherGrade !== grade || otherIndex !== index))
-        const withoutCurrent = { ...saved, [grade]: (saved[grade] ?? []).map((item, i) => i === storageIndex ? { name: '' } : item) }
-        const otherStats = droneStats({ ...c, mechanicDroneCustomizations: withoutCurrent,
-          feats: feat ? c.feats.map(item => item === feat ? { ...item, choice: undefined } : item) : c.feats }, entries)
-        const otherChoices = other.filter(item => item.name === selected?.name).flatMap(item => [item.choice, item.choice2])
-        const characterRanks = selected?.name === 'Assistant' ? ranksAt(c, entries) : undefined
-        const choiceAllowed = (choice: string) => {
-          if (selected?.name === 'Skill Module' && otherChoices.includes(choice)) return false
-          if (selected?.name === 'Expertise Module' && (otherChoices.includes(choice) || !otherStats?.ranks[choice])) return false
-          if (selected?.name === 'Assistant' && (!otherStats?.ranks[choice] || !characterRanks?.[choice])) return false
-          if (selected?.name === 'High Speed' && !otherStats?.speed[choice]) return false
-          if (selected?.name === 'Maneuver Module' && otherChoices.includes(choice)) return false
-          return true
-        }
-        return <div className="col" key={index}>
-          {feat?.choice ? <strong>{grade} customization {index + 1}: {selected?.name}</strong> : <ClassChoiceSlot c={c} entries={entries}
-            label={`${grade} drone customization ${index + 1}`} value={selected?.name}
-            options={options.filter(option => option.name === selected?.name || (
-              (option.repeatable || !active.some(item => item.name === option.name))
-              && (!['Linguistic Upload', 'Glow Up'].includes(option.name)
-                || other.some(item => item.name === 'Artificial Personality' || item.name === 'Sapient')))).map(option => option.name)}
-            entryFor={name => ({ description: options.find(option => option.name === name)?.description ?? '' })}
-            onChange={name => {
-              const option = options.find(item => item.name === name)
-              if (!name || option && (option.repeatable || !active.some(item => item.name === name))) {
-                const apply = () => update(grade, storageIndex, { name })
-                if (name && selected?.name && name !== selected.name) confirmRemoval(`drone customization "${selected.name}"`, apply)
-                else apply()
-              }
-            }} />}
-          {customization && <>
-            <Info label="Customization details">{customization.description}</Info>
-            {!valid && <small role="status">This customization cannot be selected more than once.</small>}
-            {needsPersonality && !hasPersonality && <small role="status">Requires Artificial Personality or Sapient.</small>}
-            {customization.choices && <ClassChoiceSlot c={c} entries={entries} label={`${grade} customization ${index + 1} choice`}
-              value={selected?.choice} options={customization.choices.filter(choiceAllowed)}
-                onChange={choice => {
-                  if (!choice || choiceAllowed(choice)) update(grade, storageIndex, { ...selected!, choice: choice || undefined,
-                    ...(selected?.name === 'Maneuver Module' && selected.choice2 === choice ? { choice2: undefined } : {}) })
-                }} />}
-            {customization.choices && selected?.choice && !choiceAllowed(selected.choice)
-              && <small role="status">Saved choice does not currently meet this customization's requirements.</small>}
-            {selected?.name === 'Maneuver Module' && <ClassChoiceSlot c={c} entries={entries}
-              label={`${grade} customization ${index + 1} second choice`} value={selected.choice2}
-              options={(customization.choices ?? []).filter(choice => choice !== selected.choice && choiceAllowed(choice))}
-                onChange={choice => {
-                  if (!choice || choice !== selected.choice && choiceAllowed(choice))
-                    update(grade, storageIndex, { ...selected, choice2: choice || undefined })
-                }} />}
-            {selected?.name === 'Linguistic Upload' && <>
-              {(['choice', 'choice2'] as const).map((field, languageIndex) => <label key={field}>Language {languageIndex + 1}{' '}
-                <input aria-label={`Drone language ${languageIndex + 1}`} value={selected[field] ?? ''}
-                  onChange={event => update(grade, storageIndex, { ...selected, [field]: event.target.value })} />
-              </label>)}
-            </>}
-            {selected?.name === 'Camoflage' && <label>Biome{' '}
-              <input aria-label="Drone camouflage biome" value={selected.choice ?? ''}
-                onChange={event => update(grade, storageIndex, { ...selected, choice: event.target.value })} />
-            </label>}
-          </>}
-        </div>
-      })}
-    </div>)}
     {stats && <DroneEquipment c={c} entries={entries} save={save} />}
   </div>
 }

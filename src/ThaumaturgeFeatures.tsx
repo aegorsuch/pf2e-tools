@@ -1,7 +1,7 @@
 import { activeFeatsNamed, byName, classDifficultyClass, equippedHands, ownedShields, ownedWeapons,
   signed, statDefs, totalHandCapacity, weaponHands, type SectionProps } from './builder'
 import { ActionIcon } from './ActionIcon'
-import { ClassChoiceSlot } from './ClassChoiceSlot'
+import { ClassChoiceSlot, type ClassChoiceRow } from './ClassChoiceSlot'
 import { AttackRollButton } from './AttackRollButton'
 import { confirmRemoval } from './confirmRemoval'
 import { EntryDescription } from './EntryDescription'
@@ -12,6 +12,43 @@ import { esotericLoreBaseBonus, exploitVulnerabilityDC, rollExploitVulnerability
   isThaumaturge, personalAntithesisWeakness, THAUMATURGE_IMPLEMENTS, thaumaturgeChalice, thaumaturgeImplementRank,
   thaumaturgeImplements, thaumaturgeImplementSlots, thaumaturgeTomeTrainings, thaumaturgeWand } from './thaumaturge'
 import type { Character, ThaumaturgeImplement } from './types'
+
+export function thaumaturgeBuildChoices({ c, entries, save }: SectionProps): ClassChoiceRow[] {
+  if (!isThaumaturge(c)) return []
+  const state = c.thaumaturge ?? {}
+  const update = (patch: Partial<NonNullable<Character['thaumaturge']>>) => save({ thaumaturge: { ...state, ...patch } })
+  const selected = thaumaturgeImplements(c)
+  const rows: ClassChoiceRow[] = Array.from({ length: thaumaturgeImplementSlots(c) }, (_, index) => {
+    const name = state.implements?.[index] ?? ''
+    const label = `${['First', 'Second', 'Third'][index]} Implement`
+    return { key: `thaumaturge:implement:${index}`, level: [1, 5, 15][index], name: name || label,
+      control: <ClassChoiceSlot c={c} entries={entries} label={label} value={name}
+        entryFor={value => entries.find(entry => entry.kind === 'implement' && entry.name === value && !entry.deleted)}
+        options={THAUMATURGE_IMPLEMENTS.filter(option => option === name || !state.implements?.includes(option))}
+        onChange={next => {
+          if (next && !THAUMATURGE_IMPLEMENTS.some(name => name === next)) return
+          const change = () => {
+            const chosen = [...(state.implements ?? [])]
+            chosen[index] = next as ThaumaturgeImplement | ''
+            update({ implements: chosen, held: state.held?.filter(held => held !== name), intensified: undefined,
+              ...(state.adept === name ? { adept: undefined } : {}), ...(state.paragon === name ? { paragon: undefined } : {}) })
+          }
+          if (name && next && name !== next) confirmRemoval(`${name} implement`, change)
+          else change()
+        }} /> }
+  })
+  if (c.level >= 7 && c.level < 11) rows.push({ key: 'thaumaturge:adept', level: 7, name: 'Adept Implement',
+    control: <ClassChoiceSlot c={c} entries={entries} label="Adept implement" value={state.adept}
+      options={selected.slice(0, 2)}
+      entryFor={name => entries.find(entry => entry.kind === 'implement' && entry.name === name && !entry.deleted)}
+      onChange={value => update({ adept: selected.find(name => name === value) })} /> })
+  if (c.level >= 17) rows.push({ key: 'thaumaturge:paragon', level: 17, name: 'Paragon Implement',
+    control: <ClassChoiceSlot c={c} entries={entries} label="Paragon implement" value={state.paragon}
+      options={selected.filter(name => thaumaturgeImplementRank(c, name) >= 2)}
+      entryFor={name => entries.find(entry => entry.kind === 'implement' && entry.name === name && !entry.deleted)}
+      onChange={value => update({ paragon: selected.find(name => name === value && thaumaturgeImplementRank(c, name) >= 2) })} /> })
+  return rows
+}
 
 export function ThaumaturgeFeatures({ c, entries, save }: SectionProps) {
   if (!isThaumaturge(c)) return null
@@ -45,39 +82,6 @@ export function ThaumaturgeFeatures({ c, entries, save }: SectionProps) {
     exploitOffGuard: false, chaliceUsed: false, chaliceEmpowered: false, mirrorActive: false,
     wandRecharge: Math.max(0, (state.wandRecharge ?? 0) - 1), censerUsed: spellResult('Censer') >= 3 ? false : state.censerUsed })
   return <div className="col" aria-label="Thaumaturge features">
-    <div className="row">
-      {Array.from({ length: thaumaturgeImplementSlots(c) }, (_, index) => {
-        const name = state.implements?.[index] ?? ''
-        return <div key={index} className="feat-slot-row"><span>{['First', 'Second', 'Third'][index]} Implement</span>
-          <ClassChoiceSlot c={c} entries={entries} label={`${['First', 'Second', 'Third'][index]} Implement`} value={name}
-            entryFor={value => entries.find(entry => entry.kind === 'implement' && entry.name === value && !entry.deleted)}
-            options={THAUMATURGE_IMPLEMENTS.filter(option => option === name || !state.implements?.includes(option))}
-            onChange={next => {
-              if (next && !THAUMATURGE_IMPLEMENTS.some(name => name === next)) return
-              const change = () => {
-                const chosen = [...(state.implements ?? [])]
-                chosen[index] = next as ThaumaturgeImplement | ''
-                update({ implements: chosen, held: state.held?.filter(held => held !== name), intensified: undefined,
-                  ...(state.adept === name ? { adept: undefined } : {}), ...(state.paragon === name ? { paragon: undefined } : {}) })
-              }
-              if (name && next && name !== next) confirmRemoval(`${name} implement`, change)
-              else change()
-            }} />
-        </div>
-      })}
-      {c.level >= 7 && c.level < 11 && <div className="feat-slot-row"><span>Adept</span>
-        <ClassChoiceSlot c={c} entries={entries} label="Adept implement" value={state.adept}
-          options={selectedImplements.slice(0, 2)}
-          entryFor={name => entries.find(entry => entry.kind === 'implement' && entry.name === name && !entry.deleted)}
-          onChange={value => update({ adept: selectedImplements.find(name => name === value) })} />
-      </div>}
-      {c.level >= 17 && <div className="feat-slot-row"><span>Paragon</span>
-        <ClassChoiceSlot c={c} entries={entries} label="Paragon implement" value={state.paragon}
-          options={selectedImplements.filter(name => spellResult(name) >= 2)}
-          entryFor={name => entries.find(entry => entry.kind === 'implement' && entry.name === name && !entry.deleted)}
-          onChange={value => update({ paragon: selectedImplements.find(name => name === value && spellResult(name) >= 2) })} />
-      </div>}
-    </div>
     <div className="row">
       <AttackRollButton label="Esoteric Lore" prefix="Esoteric Lore" bonus={recallBonus} penalties={[0]} />
       {activeFeatsNamed(c, 'Diverse Lore').length > 0 && <AttackRollButton label="Diverse Lore" prefix="Diverse Lore" bonus={recallBonus - 2} penalties={[0]} />}
