@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
 import { ActionIcon } from './ActionIcon'
 import { getSettings } from './settings'
 import { hasDivineIntercession } from './divineIntercessions'
@@ -948,7 +948,7 @@ export function DamageRoll({ name, damage, actions, showLabel, showFormula, disa
   </span>
 }
 
-export function MultipleDamageRoll({ name, damages, actions, disabled, showFormula, resultOnButton = false, omitDamageLabel = false }: { name: string; damages: Damage[]; actions: string; disabled?: boolean; showFormula?: boolean; resultOnButton?: boolean; omitDamageLabel?: boolean }) {
+export function MultipleDamageRoll({ name, damages, actions, disabled, showFormula, resultOnButton = false, omitDamageLabel = false }: { name: string; damages: Damage[]; actions?: string; disabled?: boolean; showFormula?: boolean; resultOnButton?: boolean; omitDamageLabel?: boolean }) {
   const [rolled, setRolled] = useState<{ damages: Damage[]; results: DamageResult[] }>()
   const result = rolled && <span aria-live="polite">
     {rolled.damages.map((damage, index) => <span key={`${damage.label}:${index}`}>
@@ -959,11 +959,11 @@ export function MultipleDamageRoll({ name, damages, actions, disabled, showFormu
     </span>)}
   </span>
   return <span>
-    <button type="button" className="spell-action-button" disabled={disabled && !rolled}
+    <button type="button" className={actions ? 'spell-action-button' : undefined} disabled={disabled && !rolled}
       aria-label={`${rolled ? 'Hide' : 'Roll'} ${name}${rolled ? ' results' : ': Damage'}`}
-      title={`${actions}; ${damages.map(damageTitle).join('; ')}`}
+      title={`${actions ? `${actions}; ` : ''}${damages.map(damageTitle).join('; ')}`}
       onClick={() => { if (rolled) setRolled(undefined); else if (!disabled) setRolled({ damages, results: damages.map(rollDamage) }) }}>
-      {resultOnButton && rolled ? result : <><ActionIcon actions={actions} />{showFormula && <small>{damages.map(damage => {
+      {resultOnButton && rolled ? result : <>{actions && <ActionIcon actions={actions} />}{showFormula && <small>{damages.map(damage => {
         return omitDamageLabel ? spellRollFormula(damage) : damageTitle({ ...damage, note: undefined })
       }).join('; ')}</small>}</>}
     </button>
@@ -1090,10 +1090,12 @@ export function SpellDamageRolls({ c, name, rank, spellcastingModifier, energyTy
   if (name === 'Curse of Death' && rank >= 5) return <CurseOfDeathActions rank={rank} />
   const rolls = spellDamage(name, rank, spellcastingModifier, energyType, tradition)
     .map(damage => withPharasmaBoon(damage, name, rank, c))
+  if (name === 'Pulverizing Wake' && rolls.length)
+    return <MultipleDamageRoll name={name} damages={rolls.map(damage => baseSpellDamage(withBloodRage(damage, damageBonus, name), name))}
+      showFormula resultOnButton omitDamageLabel />
   return <>{rolls.filter(damage => !/^critical\b/i.test(damage.label)
-    || !rolls.some(other => !/^critical\b/i.test(other.label))).map((damage, index) =>
-    <Fragment key={`${damage.label}:${damage.dice}`}>{name === 'Pulverizing Wake' && index > 0 && '; '}
-    <DamageRoll name={name}
+    || !rolls.some(other => !/^critical\b/i.test(other.label))).map((damage) =>
+    <DamageRoll key={`${damage.label}:${damage.dice}`} name={name}
       damage={baseSpellDamage(withBloodRage(damage, damageBonus, name), name)} showFormula={COMBINED_CONDITIONAL_SPELLS.has(name)}
-      toggleResult preserveDamage resultOnButton omitDamageLabel /></Fragment>)}</>
+      toggleResult preserveDamage resultOnButton omitDamageLabel />)}</>
 }

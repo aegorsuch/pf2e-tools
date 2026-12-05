@@ -1236,7 +1236,7 @@ it('uses a spell action icon for a supported damage roll and keeps non-rolling s
   expect(passive).toContain('aria-label="Two Actions"')
   expect(passive).not.toContain('<button')
   const multiple = renderToStaticMarkup(<SpellActions name="Pulverizing Wake" rank={7} entry={entry} />)
-  expect(multiple.match(/<button /g)).toHaveLength(2)
+  expect(multiple.match(/<button /g)).toHaveLength(1)
   expect(multiple).toContain('Strike bonus')
   expect(multiple).toContain('Cone')
   expect(multiple).toContain('3d8 sonic')
@@ -2105,7 +2105,7 @@ it('uses one Soothing Mist roll for healing or damage at heightened ranks', () =
 it.each([
   ["Ranger's Bramble", ['Damage']],
   ['Gluttonous Growth', ['Damage']],
-  ['Pulverizing Wake', ['Strike bonus', 'Cone']],
+  ['Pulverizing Wake', ['Damage']],
 ] as const)('shows independent %s damage rolls beside its casting action', (name, labels) => {
   const entry: ContentEntry = { id: name, name, systems: ['pf2e'], kind: 'spell',
     source: 'official', level: 3, traits: ['Focus', 'Ranger'], description: '',
@@ -2141,17 +2141,26 @@ it('shows compact Bramble Bush formulas without changing terrain damage or acces
   expect(result).toBe('10 Piercing; 7 Piercing')
 })
 
-it('keeps Pulverizing Wake strike bonus fixed while heightening its separate cone roll', () => {
+it('rolls Pulverizing Wake strike and heightened cone damage together', () => {
   for (const rank of [5, 6, 10]) {
     expect(spellDamage('Pulverizing Wake', rank)).toEqual([
       { label: 'Strike bonus', dice: 3, sides: 8, type: 'sonic', hideLabel: true },
       { label: 'Cone', dice: 6 + rank - 5, sides: 8, type: 'sonic', hideLabel: true },
     ])
     const markup = renderToStaticMarkup(<SpellDamageRolls name="Pulverizing Wake" rank={rank} />)
-    expect(markup).toContain('aria-label="Roll Pulverizing Wake: Strike bonus"')
-    expect(markup).toContain('aria-label="Roll Pulverizing Wake: Cone"')
+    expect(markup.match(/<button /g)).toHaveLength(1)
+    expect(markup).toContain('aria-label="Roll Pulverizing Wake: Damage"')
     expect(markup.replace(/<[^>]*>/g, '')).toBe(`3d8 Sonic; ${6 + rank - 5}d8 Sonic`)
   }
+  const damages = spellDamage('Pulverizing Wake', 10)
+  const setResult = vi.fn()
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  vi.mocked(useState).mockReturnValueOnce([undefined, setResult])
+  const roll = MultipleDamageRoll({ name: 'Pulverizing Wake', damages, showFormula: true, resultOnButton: true, omitDamageLabel: true })
+  const button = Children.toArray(roll.props.children).find(child => isValidElement(child) && child.type === 'button')
+  if (!isValidElement<{ onClick: () => void }>(button)) throw new Error('Missing Pulverizing Wake damage roll')
+  button.props.onClick()
+  expect(setResult).toHaveBeenCalledWith({ damages, results: [3, 11] })
 })
 
 it('rolls every damage die, includes endpoints, and returns only the total', () => {
