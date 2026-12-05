@@ -33,12 +33,13 @@ it('counts selected spells and available choices in every spell subcategory', ()
       prepared: { '0:0': 'Light', '1:0': 'Fear' } } }
   const render = (c: Character) => renderToStaticMarkup(<SpellsContent c={c} entries={entries} save={() => {}} />)
   const html = render(c)
-  for (const label of ['Class Spells 2/3', 'Focus Spells 1/1', 'Innate Spells 1/1', 'Feat Spells 1/1', 'Item Spells 2/2'])
+  for (const label of ['Class Spells 3/4', 'Focus Spells 1/1', 'Innate Spells 1/1', 'Item Spells 2/2'])
     expect(html).toContain(`>${label}</button>`)
+  expect(html).not.toContain('Feat Spells')
   expect(render({ ...c, spellcasting: { ...c.spellcasting!, spentSlots: ['1:0'] } }))
-    .toContain('>Class Spells 2/3</button>')
+    .toContain('>Class Spells 3/4</button>')
   expect(render({ ...c, spellcasting: { ...c.spellcasting!, prepared: { '0:0': 'Light' } } }))
-    .toContain('>Class Spells 1/3</button>')
+    .toContain('>Class Spells 2/4</button>')
 })
 
 it.each(['Mage Automaton', 'Fey-Touched Gnome', 'Wellspring Gnome'])('counts empty and selected %s innate choices once', heritage => {
@@ -50,6 +51,19 @@ it.each(['Mage Automaton', 'Fey-Touched Gnome', 'Wellspring Gnome'])('counts emp
   expect(render({ ...c, mageAutomatonCantrip: 'Light',
     gnomeHeritageMagic: { tradition: 'Arcane', cantrips: { Arcane: 'Light', Primal: 'Light' } } }))
     .toContain('>Innate Spells 1/1</button>')
+})
+
+it('routes focus-trait grants to Focus Spells instead of Class or Feat Spells', () => {
+  const focus: ContentEntry = { id: 'focus', name: 'Granted Focus Spell', kind: 'spell', systems: ['pf2e'],
+    source: 'official', level: 1, traits: ['Focus'], description: '', data: {}, effects: [], updatedAt: 0 }
+  const source: ContentEntry = { ...focus, id: 'focus-grant', name: 'Focus Grant', kind: 'feat', traits: [],
+    spellGrants: [{ kind: 'feat', spells: [focus.name], rank: 1 }] }
+  const c = { ...base, feats: [{ name: source.name, type: 'Class Feat', level: 1 }] }
+  const html = renderToStaticMarkup(<SpellsContent c={c} entries={[focus, source]} save={() => {}} />)
+  expect(html).toContain('aria-pressed="true">Focus Spells 1/1</button>')
+  expect(html).toContain('Granted Focus Spell</button>')
+  expect(html).not.toContain('>Class Spells ')
+  expect(html).not.toContain('Feat Spells')
 })
 
 it('uses searchable implement slots, excludes duplicates and confirms clearing dependent choices', async () => {

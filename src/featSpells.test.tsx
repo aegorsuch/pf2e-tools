@@ -935,6 +935,10 @@ it('adds Tengu Feather Fan spells with Wind God\'s and Thunder God\'s Fan sharin
   expect(names({ ...base, level: 13, feats: [fan, taken("Wind God's Fan", 9), taken("Thunder God's Fan", 13)] }))
     .toEqual(['Gust of Wind:1:3', 'Wall of Wind:3:3', 'Lightning Bolt:5:3'])
   expect(names({ ...base, level: 13, feats: [fan, taken("Thunder God's Fan", 13)] })).toEqual(['Gust of Wind:1:2', 'Lightning Bolt:5:2'])
+  const html = renderToStaticMarkup(<SpellsSection c={{ ...base, level: 5, feats: [fan] }} entries={entries} save={() => {}} />)
+  expect(html).toContain('aria-pressed="true">Item Spells 1/1</button>')
+  expect(html).not.toContain('Feat Spells')
+  expect(html).toContain('1 of 1 uses remaining')
 })
 
 it('grants Hurricane Swing a choice of 6th-rank lightning bolt or gust of wind in one daily pool', () => {
@@ -944,6 +948,9 @@ it('grants Hurricane Swing a choice of 6th-rank lightning bolt or gust of wind i
   expect(grants.map(grant => [grant.entry.name, grant.rank])).toEqual([['Lightning Bolt', 6], ['Gust of Wind', 6]])
   expect(new Set(grants.map(grant => grant.usageKey)).size).toBe(1)
   expect(dailyInnateUses(c, grants[0])?.limit).toBe(1)
+  const html = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
+  expect(html).toContain('aria-pressed="true">Class Spells 2/2</button>')
+  expect(html).not.toContain('Feat Spells')
 })
 
 it('grants Trickster Tengu a choice of 7th-rank aerial form or cursed metamorphosis in one daily pool', () => {
