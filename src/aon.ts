@@ -394,9 +394,9 @@ export function mapAonHit(hit: Hit, system: GameSystem, normalizeParagraph = pla
     if (name === 'Operative') data.attribute = 'Dexterity'
     if (name === 'Witchwarper') data.attribute = 'Intelligence, Charisma'
   }
-  if (kind === 'spell') {
+  if (kind === 'spell' || kind === 'ritual') {
     const header = text(s.markdown).split(/\n\s*---\s*\n/, 1)[0]
-    for (const field of ['duration', 'range']) {
+    for (const field of ['duration', 'range', 'area']) {
       const match = new RegExp(`\\*\\*${field}\\*\\*[ \\t]*([^\\r\\n]*)`, 'i').exec(header)
       const value = match ? plain(match[1]) : ''
       if (value) data[`${field}_text`] = value

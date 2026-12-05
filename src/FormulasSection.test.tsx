@@ -28,6 +28,24 @@ const entries = [
 const dedication = { name: 'Snarecrafter Dedication', type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' }
 const brastlewark = { name: 'Brastlewark Snare Engineering', type: 'Archetype Feat', level: 4, slot: 'archetype:4:0' }
 
+it('shows only Thaumaturge preparation totals and hides automatic talisman formula chips', () => {
+  const talisman = item('Jade Cat', 2, ['Talisman'], { sourceBook: 'GM Core' })
+  const character: Character = { ...c, className: 'Thaumaturge', level: 20, feats: [
+    { name: 'Talisman Esoterica', type: 'Class Feat', level: 2 },
+    { name: 'Elaborate Talisman Esoterica', type: 'Class Feat', level: 8 },
+    { name: 'Elaborate Talisman Esoterica', type: 'Class Feat', level: 14 },
+    { name: 'Scroll Esoterica', type: 'Class Feat', level: 6 },
+    { name: 'Elaborate Scroll Esoterica', type: 'Class Feat', level: 12 },
+    { name: 'Grand Scroll Esoterica', type: 'Class Feat', level: 18 },
+  ] }
+  const html = renderToStaticMarkup(<FormulasSection c={character} entries={[talisman]} save={() => {}} />)
+  expect(html).toContain('<span>0/13 Prepared</span>')
+  expect(html).not.toContain('Known')
+  expect(html).not.toContain('<b>Other')
+  expect(html).not.toContain('Jade Cat')
+  expect(knownFormulas(character, [talisman])).toContainEqual({ name: 'Jade Cat', source: 'Talisman Esoterica' })
+})
+
 it('adds Alchemist, research field, and Alchemical Crafting choices to known formulas', () => {
   const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pfSnapshot)
   const names = ["Alchemist's Fire (Lesser)", 'Elixir of Life (Minor)', 'Bestial Mutagen (Lesser)', 'Giant Centipede Venom']

@@ -22,12 +22,14 @@ const character: Character = {
   lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
 
-it('prepares Scroll Esoterica without formulas and casts the resulting temporary scroll', async () => {
+it.each([6, 20])('prepares Scroll Esoterica through one plus at level %i without formulas and casts the temporary scroll', async level => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
   const spell: ContentEntry = { ...potion, id: 'fear', name: 'Fear', kind: 'spell', traits: [], data: { tradition: 'Occult' } }
-  let latest: Character = { ...character, className: 'Thaumaturge', level: 6, formulas: [],
+  let latest: Character = { ...character, className: 'Thaumaturge', level, formulas: [],
     feats: [{ name: 'Scroll Esoterica', type: 'Class Feat', level: 6 },
+      { name: 'Elaborate Scroll Esoterica', type: 'Class Feat', level: 12 },
+      { name: 'Grand Scroll Esoterica', type: 'Class Feat', level: 18 },
       { name: 'Scroll Thaumaturgy', type: 'Class Feat', level: 1 }], equipment: [] }
   function Sheet() {
     const [c, setCharacter] = useState(latest)
@@ -46,17 +48,72 @@ it('prepares Scroll Esoterica without formulas and casts the resulting temporary
   }
   try {
     await act(async () => root.render(<Sheet />))
-    await click('Scroll Esoterica rank 1 scroll')
-    await click('Scroll Esoterica rank 1 scroll: Fear')
+    const ranks = level === 20 ? [7, 1, 2, 3, 4, 5, 6] : [1]
+    for (const [prepared, rank] of ranks.entries()) {
+      expect(container.querySelector('h4')?.textContent).toBe(`Scrolls ${prepared}/${ranks.length}`)
+      const add = container.querySelectorAll('button[aria-label="Add scroll"]')
+      expect(add).toHaveLength(1)
+      expect(add[0].textContent).toBe('+')
+      await click('Add scroll')
+      await click(`Add scroll: Fear (${String(rank).padStart(2, '0')})`)
+      expect(latest.dailyItemPreparations?.['scroll-esoterica']?.[rank - 1]?.rank).toBe(rank)
+    }
+    expect(container.querySelector('button[aria-label="Add scroll"]')).toBeNull()
     expect(latest.dailyItemPreparations?.['scroll-esoterica']?.[0]).toMatchObject({ entryId: spell.id, rank: 1, remaining: 1 })
     await click('Cast crafted Fear (rank 1)')
     expect(latest.dailyItemPreparations?.['scroll-esoterica']?.[0]?.remaining).toBe(0)
+    expect(container.querySelector('button[aria-label="Add scroll"]')).toBeNull()
     expect(latest.formulas).toEqual([])
     expect(latest.equipment).toEqual([])
   } finally {
     await act(async () => root.unmount())
     container.remove()
     confirm.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('shows compact talisman counts and a plus-only picker until preparations are full', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const talisman: ContentEntry = { ...potion, id: 'jade-bauble', name: 'Jade Bauble', traits: ['Talisman', 'Consumable'],
+    data: { sourceBook: 'GM Core' } }
+  let latest: Character = { ...character, className: 'Thaumaturge', level: 20,
+    feats: [{ name: 'Talisman Esoterica', type: 'Class Feat', level: 2 },
+      { name: 'Elaborate Talisman Esoterica', type: 'Class Feat', level: 8 },
+      { name: 'Elaborate Talisman Esoterica', type: 'Class Feat', level: 14 }] }
+  function Sheet() {
+    const [c, setCharacter] = useState(latest)
+    latest = c
+    return <DailyCraftingPreparations c={c} entries={[talisman]}
+      save={patch => setCharacter(previous => ({ ...previous, ...patch }))} />
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const click = async (label: string) => {
+    const button = document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
+    expect(button).not.toBeNull()
+    await act(async () => button!.click())
+  }
+  try {
+    await act(async () => root.render(<Sheet />))
+    for (let count = 0; count < 6; count++) {
+      expect(container.querySelector('h4')?.textContent).toBe(`Talismans ${count}/6`)
+      const add = container.querySelectorAll('button[aria-label="Add talisman"]')
+      expect(add).toHaveLength(1)
+      expect(add[0].textContent).toBe('+')
+      expect(container.textContent).not.toContain('Choose item')
+      expect(container.textContent).not.toContain('Prepared')
+      await click('Add talisman')
+      await click('Add talisman: Jade Bauble (01)')
+    }
+    expect(container.querySelector('h4')?.textContent).toBe('Talismans 6/6')
+    expect(container.querySelector('button[aria-label="Add talisman"]')).toBeNull()
+    expect(container.textContent).not.toContain('Daily preparations')
+    expect(latest.dailyItemPreparations?.['talisman-esoterica']).toHaveLength(6)
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
     vi.unstubAllGlobals()
   }
 })

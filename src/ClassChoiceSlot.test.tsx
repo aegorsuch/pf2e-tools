@@ -101,7 +101,7 @@ it('adds rituals through one plus button until full and frees confirmed removals
   const rituals: ContentEntry[] = Array.from({ length: 7 }, (_, index) => ({
     id: `ritual-${index}`, name: `Uncommon Ritual ${index + 1}`, kind: 'ritual', systems: ['pf2e'],
     source: 'official', level: index === 0 ? 2 : 4, traits: ['Uncommon'], description: 'Ritual rules.',
-    data: { primary_check: 'Religion (trained)' }, effects: [], updatedAt: 0,
+    data: { primary_check: 'Religion (trained)', actions: index % 2 ? '1 week' : '1 day' }, effects: [], updatedAt: 0,
   }))
   const entries = [...rituals, { ...rituals[0], id: 'duplicate-ritual' }]
   const container = document.createElement('div')
@@ -141,6 +141,12 @@ it('adds rituals through one plus button until full and frees confirmed removals
       expect(c.automaticFeatChoices?.[slots[index].key]).toBe(rituals[index].name)
       expect(heading()?.textContent).toContain(`Rituals ${index + 1}/6`)
       expect(container.querySelectorAll('.spell-title')).toHaveLength(index + 1)
+      const title = container.querySelectorAll('.spell-title')[index]
+      expect(title.querySelector('button[aria-haspopup="dialog"]')?.textContent).toBe(rituals[index].name)
+      expect(title.querySelector(`[aria-label="Remove ritual ${rituals[index].name}"]`)).not.toBeNull()
+      expect([...title.childNodes].filter(node => node.nodeName !== 'DIALOG').map(node => node.textContent).join(''))
+        .toBe(`${rituals[index].name}×`)
+      expect(title.closest('li')?.querySelector('.innate-spell-controls')).toBeNull()
     }
     expect(heading()?.textContent).toBe('Rituals 6/6')
     expect(container.querySelector('button[aria-label="Add ritual"]')).toBeNull()

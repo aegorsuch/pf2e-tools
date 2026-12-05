@@ -1372,7 +1372,7 @@ function spellMetadataBase(entry: ContentEntry | undefined, rank: number, c: Cha
   const unit = seconds ? ([[86400, 'day'], [3600, 'hour'], [60, 'minute'], [6, 'round'], [1, 'second']] as const)
     .find(([size]) => seconds % size === 0) : undefined
   const range = value('range_text', 'range')
-  const targets = value('area', 'targets', 'target')
+  const targets = value('area_text', 'area', 'targets', 'target')
   const save = name === 'Supercharge Prism' ? 'Reflex' : value('saving_throw', 'save', 'saving_throw_dc')
   const tracks = name === 'Vanishing Tracks'
   const slashingGustHands = name === 'Slashing Gust'
@@ -1825,8 +1825,7 @@ function RitualsContent({ c, entries, save }: SectionProps) {
       const manuallyAdded = manualNames.some(ritual => ritual.toLowerCase() === key)
       const selectedSlots = ritualSlots.filter(slot => c.automaticFeatChoices?.[slot.key]?.toLowerCase() === key)
       return <SpellItem c={c} key={key} name={entry?.name ?? name} entry={entry} rank={entry?.level ?? 0}
-        nameControl={entry && <EntryDescription name={`${entry.name} (${String(entry.level).padStart(2, '0')})`} entry={entry} />}
-        actionControls={<ActionIcon entry={entry} showOther />}
+        actionControls={false}
         durationControl={key === 'collective memories' ? (() => {
           const used = !!c.ritualUses?.[key]
           const label = `${used ? 'Restore' : 'Spend'} ${entry?.name ?? name} use 1`
@@ -1835,15 +1834,14 @@ function RitualsContent({ c, entries, save }: SectionProps) {
               onClick={() => save({ ritualUses: { ...c.ritualUses, [key]: !used } })} />
           </span>
         })() : undefined}
-        note={!entry && <span role="status">Ritual data unavailable.</span>}>
-        {(manuallyAdded || selectedSlots.length > 0) && !grantedNames.has(key) && <button type="button" className="spell-remove"
+        note={!entry && <span role="status">Ritual data unavailable.</span>}
+        inlineControls={(manuallyAdded || selectedSlots.length > 0) && !grantedNames.has(key) && <button type="button" className="spell-remove"
           aria-label={`Remove ritual ${entry?.name ?? name}`} title="Remove" onClick={() => confirmRemoval(`ritual "${name}"`,
             () => save({
               ...(manuallyAdded ? { rituals: manualNames.filter(ritual => ritual.toLowerCase() !== key) } : {}),
               ...(selectedSlots.length ? { automaticFeatChoices: { ...c.automaticFeatChoices,
                 ...Object.fromEntries(selectedSlots.map(slot => [slot.key, ''])) } } : {}),
-            }))}>×</button>}
-      </SpellItem>
+            }))}>×</button>} />
     })}</ul>
   </section>
 }

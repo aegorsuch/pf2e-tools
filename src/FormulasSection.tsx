@@ -168,7 +168,9 @@ export function FormulasSummary({ c, entries }: Pick<SectionProps, 'c' | 'entrie
    const batchKeys = new Set([...preparationFormulas(known).map(formula => key(formula.name)), ...preciousMunitions(c).map(key)])
   const prepared = Object.entries(c.dailyCrafting ?? {}).reduce((sum, [name, count]) => sum + (batchKeys.has(name) ? count : 0), 0)
     + dailySources.reduce((sum, source) => sum + dailyPreparationCount(c, source), 0)
-  return <summary className="character-section-summary"><strong>Formulae</strong><span>{slots > 0 ? `${filled}/${slots}` : known.length} Known{preparedLimit > 0 && `, ${prepared}/${preparedLimit} Prepared`}</span></summary>
+  return <summary className="character-section-summary"><strong>Formulae</strong><span>{c.className === 'Thaumaturge'
+    ? `${preparedLimit > 0 ? `${prepared}/${preparedLimit}` : prepared} Prepared`
+    : <>{slots > 0 ? `${filled}/${slots}` : known.length} Known{preparedLimit > 0 && `, ${prepared}/${preparedLimit} Prepared`}</>}</span></summary>
 }
 
 export function FormulasSection(props: SectionProps) {
@@ -296,6 +298,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   const CATEGORIES = ['Bombs', 'Grenades', 'Munitions', 'Snares', 'Gadgets', 'Healing', 'Mutagens', 'Poisons', 'Oils', 'Potions', 'Other']
   const knownGroups = new Map<string, { formula: typeof known[number]; entry?: ContentEntry }[]>()
   for (const formula of preparationFormulas(known)) {
+    if (formula.source === 'Talisman Esoterica') continue
     if (formula.name === 'Energy Mutagen' && !c.dailyCrafting?.['energy mutagen']) continue
     if (untypedEnergyPotion(formula.name)) continue
     const entry = cauldronItems.get(key(formula.name)) ?? itemsByKey.get(key(formula.name))
@@ -470,7 +473,9 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
           const slots = shared || !own ? (shared ? alchemistSlots : 0) : own.slots
           const filled = shared ? alchemistFilled : own?.filled ?? 0
           const known = slots > 0 ? `${filled}/${slots}` : String(group.length)
-          return <small aria-label="Formula counts"> {known} Known{pool && `, ${poolUsed(pool)}/${pool.limit} Prepared`}</small>
+          return c.className === 'Thaumaturge'
+            ? pool && <small aria-label="Formula counts"> {poolUsed(pool)}/{pool.limit} Prepared</small>
+            : <small aria-label="Formula counts"> {known} Known{pool && `, ${poolUsed(pool)}/${pool.limit} Prepared`}</small>
         })()}</b>
         {chips(category)}
         {pickers(category)}

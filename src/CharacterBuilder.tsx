@@ -837,7 +837,10 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
     .filter((name, index) => name && !c.grenadeUsed?.[index]).length
   const pairedEmpathyBracelets = companionEmpathyBracelets(c, entries)
   const potionCount = craftedPotionCount(c, entries)
-  const potionSource = dailyCraftingSources(c, entries).find(source => source.kind === 'potion')
+  const craftingSources = dailyCraftingSources(c, entries)
+  const potionSource = craftingSources.find(source => source.kind === 'potion')
+  const scrollSources = craftingSources.filter(source => source.ranks)
+  const scrollPreparationLimit = scrollSources.reduce((sum, source) => sum + source.count * source.quantity, 0)
   const craftedCount = craftedItemCount(c) - potionCount
   const preparedScrolls = (c.scrollAdeptPreparations ?? []).filter(scroll => scroll && !scroll.used).length + craftedItemCount(c, true)
   const preparedGems = Object.values(c.viperSpellGems ?? {}).filter(gem => !gem.used).length
@@ -1284,10 +1287,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         </div>}</DeferredContent>
       </DeferredDetails>
 
-      {craftedCount > 0 && <DeferredDetails>
-        <summary className="character-section-summary"><strong>Crafted Items</strong><span>{itemCountLabel(craftedCount)}</span></summary>
-        <div className="character-section-content"><DailyCraftedInventory {...section} category="Other" /></div>
-      </DeferredDetails>}
+      {craftedCount > 0 && <DailyCraftedInventory {...section} category="Other" sectioned />}
       <DeferredDetails>
         <FormulasSummary {...section} />
         <FormulasContent {...section} />
@@ -1351,7 +1351,9 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         </div>}</DeferredContent>
       </DeferredDetails>}
       {scrollCount > 0 && <DeferredDetails>
-        <summary className="character-section-summary"><strong>Scrolls</strong><span>{itemCountLabel(scrollCount)}</span></summary>
+        <summary className="character-section-summary"><strong>Scrolls</strong><span>{scrollPreparationLimit > 0
+          ? `${scrollSources.reduce((sum, source) => sum + dailyPreparationCount(c, source), 0)}/${scrollPreparationLimit} Prepared`
+          : itemCountLabel(scrollCount)}</span></summary>
         <div className="character-section-content">
           <EquipmentGroup {...section} group="Scrolls" rows={equipmentGroups.Scrolls} hideHeading />
           <ScrollAdept {...section} inventory />

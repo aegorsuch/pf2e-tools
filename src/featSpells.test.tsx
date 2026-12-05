@@ -3380,11 +3380,11 @@ it('shows feat-granted and manual rituals as spell rows below focus and innate s
   expect(ritualHeading).toBeGreaterThan(html.indexOf('<b>Innate Spells</b>'))
   const rituals = html.slice(ritualHeading)
   expect(rituals).toContain('class="spellbook-columns"')
-  expect(rituals).toContain('aria-haspopup="dialog">Create Undead (02)</button>')
+  expect(rituals).toContain('aria-haspopup="dialog">Create Undead</button>')
   expect(rituals).not.toContain('Granted by')
   expect(rituals).not.toContain('Add ritual')
   expect(rituals).not.toContain('Choose ritual')
-  expect(rituals).toContain('aria-haspopup="dialog">Awaken Animal (01)</button>')
+  expect(rituals).toContain('aria-haspopup="dialog">Awaken Animal</button>')
   expect(rituals).toContain('<small>Range</small>10 feet')
   expect(rituals).toContain('<small>Area/Targets</small>1 dead creature')
   expect(rituals).toContain('1 day')
@@ -3392,6 +3392,19 @@ it('shows feat-granted and manual rituals as spell rows below focus and innate s
   expect(rituals).not.toContain('aria-label="Remove ritual Create Undead"')
   const empty = renderToStaticMarkup(<SpellsSection c={{ ...character, rituals: [], feats: [] }} entries={entries} save={() => {}} />)
   expect(empty).not.toContain('<h5>Rituals ')
+})
+
+it.each([
+  ['Control Weather', 10560, '2-mile-radius circle centered on you'],
+  ['Encroaching Woods', 0, 'a section of forest no larger than 1,000 square feet'],
+] as const)('shows the full ritual area of %s rather than its numeric search index', (name, indexedArea, area) => {
+  const ritual = mapAonHit({ _id: `ritual-${name}`, _source: {
+    name, category: 'ritual', level: 8, area: [indexedArea],
+    markdown: `**Area** ${area}\n\n---\n\nRitual rules.`,
+  } }, 'pf2e')!
+  const html = renderToStaticMarkup(<SpellsSection c={{ ...base, rituals: [name] }} entries={[ritual]} save={() => {}} />)
+  expect(ritual.data.area_text).toBe(area)
+  expect(html).toContain(`<small>Area/Targets</small>${area.replace(/^[a-z]/, initial => initial.toUpperCase())}`)
 })
 
 it('grants Creature Ally and Creature Shape as daily innate spells from common summon and polymorph spells', () => {

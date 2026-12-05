@@ -5,6 +5,7 @@ import { SpellColumns, SpellItem } from './SpellsSection'
 import { confirmRemoval } from './confirmRemoval'
 import { consumeCraftedItem, craftedItemGroup, dailyCraftingOptions, dailyCraftingSources, dailyPreparationCount, remainingCraftedItems, type DailyCraftingSource } from './dailyCrafting'
 import { EntryDescription } from './EntryDescription'
+import { DeferredDetails } from './DeferredDetails'
 import { SearchableSelect } from './SearchableSelect'
 import { DamageRoll, SpellActions } from './SpellDamage'
 import { energyPotionTypes, potionChange, potionEffect, potionRoll, untypedEnergyPotion } from './potions'
@@ -18,35 +19,50 @@ function CraftingPicker({ c, entries, save, source, index, current }: SectionPro
 }) {
   const [ready, setReady] = useState(false)
   const rank = source.ranks?.[index]
-  const options = useMemo(() => ready ? dailyCraftingOptions(c, entries, source, rank) : [],
-    [c, entries, source, rank, ready])
-  const byId = useMemo(() => new Map(options.map(entry => [entry.id, entry])), [options])
-  const label = `${source.name} ${rank ? `rank ${rank} scroll` : `item ${index + 1}`}`
+  const options = useMemo(() => {
+    if (!ready) return []
+    const indices = !current && source.ranks
+      ? source.ranks.flatMap((_, slot) => slot < source.count && !c.dailyItemPreparations?.[source.id]?.[slot] ? [slot] : [])
+      : [index]
+    return indices.flatMap(slot => {
+      const rank = source.ranks?.[slot]
+      return dailyCraftingOptions(c, entries, source, rank).map(entry => ({
+        entry, rank, index: slot, value: !current && source.ranks ? `${slot}:${entry.id}` : entry.id,
+      }))
+    })
+  }, [c, entries, source, index, current, ready])
+  const byId = useMemo(() => new Map(options.map(option => [option.value, option])), [options])
+  const label = !current && source.ranks ? 'Add scroll' : source.kind === 'talisman' && !current ? 'Add talisman'
+    : `${source.name} ${rank ? `rank ${rank} scroll` : `item ${index + 1}`}`
   const used = !!current && current.remaining < current.quantity
-  const available = !!current && (!ready || options.some(entry => entry.id === current.entryId))
-  const update = (next: Preparation) => {
+  const available = !!current && (!ready || options.some(option => option.entry.id === current.entryId))
+  const update = (next: Preparation, slot = index) => {
     const items = [...(c.dailyItemPreparations?.[source.id] ?? [])]
-    while (items.length <= index) items.push(null)
-    items[index] = next
+    while (items.length <= slot) items.push(null)
+    items[slot] = next
     save({ dailyItemPreparations: { ...c.dailyItemPreparations, [source.id]: items } })
   }
   return <div className="row">
     <SearchableSelect aria-label={label} value={current?.entryId ?? ''} alwaysSearchable
-      optionSpell={value => byId.get(value)} optionLevel={value => byId.get(value)?.level}
+      optionSpell={value => byId.get(value)?.entry}
+      optionLevel={value => byId.get(value)?.rank ?? byId.get(value)?.entry.level}
       onPrepare={() => setReady(true)} disabled={index >= source.count || used}
       onChange={event => {
         if (index >= source.count || used) return
-        const entry = options.find(option => option.id === event.target.value)
-        if (event.target.value && !entry) return
-        const next = entry ? { entryId: entry.id, name: entry.name, rank, quantity: source.quantity, remaining: source.quantity } : null
+        const option = byId.get(event.target.value)
+        if (event.target.value && !option) return
+        const next = option ? { entryId: option.entry.id, name: option.entry.name, rank: option.rank,
+          quantity: source.quantity, remaining: source.quantity } : null
         if (current && current.entryId !== next?.entryId) confirmRemoval(`prepared item "${current.name}"`, () => update(next))
-        else if (!current) update(next)
+        else if (!current) update(next, option?.index)
       }}>
-      <option value="">{rank ? `Rank ${rank} scroll` : 'Choose item'}</option>
-      {current && !options.some(entry => entry.id === current.entryId)
+      <option value="">{source.kind === 'talisman' || !current && source.ranks ? '+' : rank ? `Rank ${rank} scroll` : 'Choose item'}</option>
+      {current && !options.some(option => option.entry.id === current.entryId)
         && <option value={current.entryId} disabled={!available}>{source.kind === 'talisman'
           ? gradedItemBase({ name: current.name, traits: ['Talisman'] }) : current.name}{available ? '' : ' (unavailable)'}</option>}
-      {options.map(entry => <option key={entry.id} value={entry.id}>{source.kind === 'talisman' ? gradedItemBase(entry) : entry.name}</option>)}
+      {options.map(({ entry, rank, value }) => <option key={value} value={value}>{source.kind === 'talisman'
+        ? `${gradedItemBase(entry)} (${String(entry.level).padStart(2, '0')})`
+        : !current && source.ranks ? `${entry.name} (${String(rank).padStart(2, '0')})` : entry.name}</option>)}
     </SearchableSelect>
     {current && <span>{current.remaining}/{current.quantity}</span>}
   </div>
@@ -127,12 +143,12 @@ export function DailyCraftingPreparations({ c, entries, save }: SectionProps) {
       const prepared = dailyPreparationCount(c, source)
       const firstEmpty = Array.from({ length: source.count }, (_, index) => index).find(index => !preparations[index])
       return <div className="col" key={source.id}>
-        <h4>{source.name} <small>{prepared}/{source.count * source.quantity} Prepared</small></h4>
+        <h4>{source.kind === 'talisman' ? 'Talismans' : source.ranks ? 'Scrolls' : source.name} <small>{prepared}/{source.count * source.quantity}{source.kind !== 'talisman' && !source.ranks && ' Prepared'}</small></h4>
         {!source.ranks ? <ItemPreparations c={c} entries={entries} save={save} source={source} />
           : Array.from({ length: Math.max(source.count, preparations.length) }, (_, index) =>
-          !preparations[index] && !source.ranks && index !== firstEmpty ? null
+          !preparations[index] && index !== firstEmpty ? null
             : <CraftingPicker key={index} c={c} entries={entries} save={save} source={source} index={index} current={preparations[index] ?? null} />)}
-        {prepared > 0 && <button type="button" onClick={() => {
+        {source.kind !== 'talisman' && prepared > 0 && <button type="button" onClick={() => {
           const reset = () => save({ dailyItemPreparations: { ...c.dailyItemPreparations, [source.id]: [] } })
           if (preparations.some(item => item && item.remaining > 0)) confirmRemoval(`unused ${source.name} items at daily preparations`, reset)
           else reset()
@@ -159,13 +175,13 @@ export function PotionRolls({ name }: { name: string }) {
   </span>
 }
 
-export function DailyCraftedInventory({ c, entries, save, scrolls = false, category, hideHeading = false }: SectionProps & {
-  scrolls?: boolean; category?: 'Potions' | 'Other'; hideHeading?: boolean
+export function DailyCraftedInventory({ c, entries, save, scrolls = false, category, hideHeading = false, sectioned = false }: SectionProps & {
+  scrolls?: boolean; category?: 'Potions' | 'Other'; hideHeading?: boolean; sectioned?: boolean
 }) {
+  const byId = useMemo(() => new Map(entries.filter(entry => !entry.deleted).map(entry => [entry.id, entry])), [entries])
   const items = remainingCraftedItems(c, scrolls)
   if (!items.length) return null
   const sources = dailyCraftingSources(c, entries)
-  const byId = new Map(entries.filter(entry => !entry.deleted).map(entry => [entry.id, entry]))
   const groups = new Map<string, typeof items>()
   for (const item of items) {
     const source = sources.find(source => source.id === item.source)
@@ -186,9 +202,7 @@ export function DailyCraftedInventory({ c, entries, save, scrolls = false, categ
       if (stack) stack.push(row)
       else stacks.set(key, [row])
     }
-    return <div className="col" key={group}>
-    {!scrolls && !hideHeading && <h4>{group}{limit > 0 && <small> {used}/{limit} Prepared</small>}</h4>}
-    {[...stacks].map(([key, stack]) => {
+    const inventory = [...stacks].map(([key, stack]) => {
       const { source, index, item } = stack[0]
       const craftingSource = sources.find(candidate => candidate.id === source)
       const entry = byId.get(item.entryId)
@@ -221,6 +235,14 @@ export function DailyCraftedInventory({ c, entries, save, scrolls = false, categ
               ...(potionEffect(item.name) ? potionChange(c, item.name, true) : {}) })
           })}>{scrolls ? 'Cast' : 'Use'}</button>}
       </div>
-    })}
-  </div>})}</>
+    })
+    return sectioned ? <DeferredDetails key={group}>
+      <summary className="character-section-summary"><strong>{group}</strong><span>{limit > 0
+        ? `${used}/${limit} Prepared` : prepared.reduce((sum, row) => sum + row.item.remaining, 0)}</span></summary>
+      <div className="character-section-content">{inventory}</div>
+    </DeferredDetails> : <div className="col" key={group}>
+      {!scrolls && !hideHeading && <h4>{group}{limit > 0 && <small> {used}/{limit} Prepared</small>}</h4>}
+      {inventory}
+    </div>
+  })}</>
 }

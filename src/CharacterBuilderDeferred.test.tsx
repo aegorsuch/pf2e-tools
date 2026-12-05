@@ -17,6 +17,30 @@ import { makeNamedWeaponEntries } from './namedWeapons'
 import { getSettings, updateSettings } from './settings'
 import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 
+it('gives prepared talismans and scrolls their own counted sections without a Crafted Items wrapper', () => {
+  const talisman: ContentEntry = { id: 'jade-cat', name: 'Jade Cat', kind: 'item', level: 2, traits: ['Talisman'],
+    systems: ['pf2e'], source: 'official', description: '', data: { sourceBook: 'GM Core' }, effects: [], updatedAt: 0 }
+  const spell: ContentEntry = { ...talisman, id: 'fear', name: 'Fear', kind: 'spell', level: 1, traits: [] }
+  const c: Character = { id: 'prepared-sections', name: 'Test', systems: ['pf2e'], className: 'Thaumaturge', level: 20,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 18 },
+    feats: [
+      { name: 'Talisman Esoterica', type: 'Class Feat', level: 2 },
+      { name: 'Elaborate Talisman Esoterica', type: 'Class Feat', level: 8 },
+      { name: 'Elaborate Talisman Esoterica', type: 'Class Feat', level: 14 },
+      { name: 'Scroll Esoterica', type: 'Class Feat', level: 6 },
+      { name: 'Elaborate Scroll Esoterica', type: 'Class Feat', level: 12 },
+      { name: 'Grand Scroll Esoterica', type: 'Class Feat', level: 18 },
+    ], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    dailyItemPreparations: {
+      'talisman-esoterica': [{ entryId: talisman.id, name: talisman.name, quantity: 1, remaining: 1 }],
+      'scroll-esoterica': [{ entryId: spell.id, name: spell.name, rank: 1, quantity: 1, remaining: 1 }],
+    } }
+  const html = renderToStaticMarkup(<CharacterBuilder character={c} catalog={[talisman, spell]} onClose={() => {}} />)
+  expect(html).toContain('<strong>Talismans</strong><span>1/6 Prepared</span>')
+  expect(html).toContain('<strong>Scrolls</strong><span>1/7 Prepared</span>')
+  expect(html).not.toContain('<strong>Crafted Items</strong>')
+})
+
 it('shows shield name, effective HP and controls in the collapsed outer section', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const c: Character = { id: 'shield-summary', name: 'Test', systems: ['pf2e'], level: 1,
