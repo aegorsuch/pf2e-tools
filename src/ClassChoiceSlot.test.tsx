@@ -112,7 +112,7 @@ it('adds rituals through one plus button until full and frees confirmed removals
   const heading = () => [...container.querySelectorAll('h5')].find(node => node.textContent?.startsWith('Rituals '))
   try {
     await render()
-    expect([...container.querySelectorAll('.spell-category-tabs button')].map(button => button.textContent)).toContain('Rituals')
+    expect([...container.querySelectorAll('.spell-category-tabs button')].map(button => button.textContent)).toContain('Rituals 0/6')
     const slots = ritualChoiceSlots(c)
     expect(heading()?.textContent).toContain('Rituals 0/6')
     expect(container.textContent).not.toContain('Choose Thaumaturgic Ritualist')
@@ -149,6 +149,7 @@ it('adds rituals through one plus button until full and frees confirmed removals
       expect(title.closest('li')?.querySelector('.innate-spell-controls')).toBeNull()
     }
     expect(heading()?.textContent).toBe('Rituals 6/6')
+    expect([...container.querySelectorAll('.spell-category-tabs button')].map(button => button.textContent)).toContain('Rituals 6/6')
     expect(container.querySelector('button[aria-label="Add ritual"]')).toBeNull()
     const remove = container.querySelector<HTMLButtonElement>('[aria-label="Remove ritual Uncommon Ritual 1"]')!
     await act(async () => remove.click())
@@ -160,6 +161,7 @@ it('adds rituals through one plus button until full and frees confirmed removals
     expect(confirm).toHaveBeenCalledTimes(2)
     expect(c.automaticFeatChoices?.[slots[0].key]).toBe('')
     expect(heading()?.textContent).toContain('Rituals 5/6')
+    expect([...container.querySelectorAll('.spell-category-tabs button')].map(button => button.textContent)).toContain('Rituals 5/6')
     await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Add ritual"]')!.click())
     const replacement = document.querySelector<HTMLButtonElement>(`[aria-label="Add ritual picker"] [aria-label="Select ${rituals[0].name} (02)"]`)!
     expect(replacement.getAttribute('aria-label')).toBe(`Select ${rituals[0].name} (02)`)

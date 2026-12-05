@@ -47,11 +47,13 @@ it('grants Lamashtu mutation and daily Confusion while their boons are active', 
     onChange={() => {}} onMutationChange={() => {}} mutation={c.lamashtuMutation} />)).toContain('aria-label="Lamashtu mutation"')
 })
 
-it('offers Pharasma boons and shows her moderate boon on Strikes and relevant spells', () => {
+it('offers Pharasma boons and preserves her Strike benefit without spell helper text', () => {
   const c: Character = { ...character('Pharasma', { Pharasma: ['moderate-boon'] }), level: 5,
-    spells: [{ name: 'Vitality Lash', rank: 1, cantrip: true }, { name: 'Fireball', rank: 3, cantrip: false }] }
+    spells: [{ name: 'Vitality Lash', rank: 1, cantrip: true }, { name: 'Fireball', rank: 3, cantrip: false },
+      { name: 'Heal', rank: 1, cantrip: false }] }
   const spell: ContentEntry = { ...deity('Vitality Lash'), kind: 'spell', traits: ['Cantrip'], level: 1 }
   const fire: ContentEntry = { ...deity('Fireball'), kind: 'spell', level: 3 }
+  const heal: ContentEntry = { ...deity('Heal'), kind: 'spell', level: 1, data: { actions: 'Two Actions' } }
   const sword: ContentEntry = { ...deity('Longsword'), kind: 'weapon',
     data: { weapon_category: 'Martial', damage: '1d8 slashing' } }
   const owned = { id: 'sword', name: sword.name, potency: 0, striking: 0, runes: [] }
@@ -64,9 +66,11 @@ it('offers Pharasma boons and shows her moderate boon on Strikes and relevant sp
     source: 'Pharasma (Moderate Boon)', value: '1 vitality vs. undead',
   }))
   expect(weaponAttack(c, [sword], { ...owned, id: 'mechanic:turret' }).additionalDamage).toEqual([])
-  const markup = renderToStaticMarkup(<SpellsSection c={c} entries={[spell, fire]} save={() => {}} />)
-  expect(markup).toContain('+3 status')
-  expect(markup).toContain('vitality damage against undead or Hit Points restored to living creatures')
+  const markup = renderToStaticMarkup(<SpellsSection c={c} entries={[spell, fire, heal]} save={() => {}} />)
+  expect(markup).toContain('3d8+3 HP')
+  expect(markup).toContain('3d8+27 HP')
+  expect(markup).not.toContain('+3 status')
+  expect(markup).not.toContain('Pharasma (Moderate Boon)')
   const inactive = { ...c, divineIntercessions: {} }
   expect(weaponAttack(inactive, [sword], owned).additionalDamage).toEqual([])
   expect(renderToStaticMarkup(<SpellsSection c={inactive} entries={[spell, fire]} save={() => {}} />))

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { ActionIcon } from './ActionIcon'
 import { getSettings } from './settings'
-import type { ContentEntry } from './types'
+import { hasDivineIntercession } from './divineIntercessions'
+import type { Character, ContentEntry } from './types'
 
 export type Damage = { label: string; dice: number; sides: number; type: string; bonus?: number; minimum?: number; unrolled?: string[]; targetComponents?: number; bloodRageBleed?: number; physicalAttack?: boolean; hideLabel?: boolean
   additional?: { dice: number; sides: number; type: string; label?: string; bonus?: number; minimum?: number }; outcomes?: { label: string; dice: number }[]
@@ -744,9 +745,16 @@ export function ChromaticRayRoll({ rank, damageBonus = 0 }: { rank: number; dama
   </span>
 }
 
-export function spellActionRolls(name: string, rank: number, entry?: ContentEntry, spellcastingModifier?: number, tradition?: string) {
+function withPharasmaBoon(damage: Damage, name: string, rank: number, c?: Character): Damage {
+  if (!c || rank < 1 || !hasDivineIntercession(c, 'Pharasma', 'moderate-boon')
+    || !/^(?:HP|vitality)$/i.test(damage.type) || name === 'Repair Protocols') return damage
+  return { ...damage, bonus: (damage.bonus ?? 0) + rank }
+}
+
+export function spellActionRolls(name: string, rank: number, entry?: ContentEntry, spellcastingModifier?: number, tradition?: string, c?: Character) {
   const rolls = spellDamage(name, rank, spellcastingModifier,
     typeof entry?.data.dragon_breath_energy === 'string' ? entry.data.dragon_breath_energy : undefined, tradition)
+    .map(damage => withPharasmaBoon(damage, name, rank, c))
   if (name === 'Dragon Turret') return rolls.map(damage => ({ damage, actions: 'Three Actions' }))
   if (/^Garden of the Green Man's Growth$/i.test(name))
     return rolls.map(damage => ({ damage, actions: 'Three Actions' }))
@@ -1018,7 +1026,7 @@ function DragonTurretActions({ tradition, actions, damageBonus }: { tradition?: 
   </>
 }
 
-export function SpellActions({ name, rank, entry, spellcastingModifier, actionOverride, damageBonus = 0, tradition }: { name: string; rank: number; entry?: ContentEntry; spellcastingModifier?: number; actionOverride?: string; damageBonus?: number; tradition?: string }) {
+export function SpellActions({ c, name, rank, entry, spellcastingModifier, actionOverride, damageBonus = 0, tradition }: { c?: Character; name: string; rank: number; entry?: ContentEntry; spellcastingModifier?: number; actionOverride?: string; damageBonus?: number; tradition?: string }) {
   if (name === 'Dragon Turret' && rank >= 10)
     return <DragonTurretActions tradition={tradition} actions={actionOverride ?? 'Three Actions'} damageBonus={damageBonus} />
   if (name === 'Ignition' && rank >= 1)
@@ -1045,7 +1053,7 @@ export function SpellActions({ name, rank, entry, spellcastingModifier, actionOv
     return <><DamageRoll name={name} damage={withBloodRage(initial, damageBonus, name)} actions={actionOverride ?? 'Two Actions'} toggleResult showFormula preserveDamage resultOnButton />
       <DamageRoll name={name} damage={triggered} toggleResult preserveDamage resultOnButton /></>
   }
-  const rawRolls = spellActionRolls(name, rank, entry, spellcastingModifier, tradition)
+  const rawRolls = spellActionRolls(name, rank, entry, spellcastingModifier, tradition, c)
   const allRolls = rawRolls.filter(roll => !/^critical\b/i.test(roll.damage.label)
     || !rawRolls.some(other => !/^critical\b/i.test(other.damage.label))).map(roll => ({
     ...roll, damage: baseSpellDamage(withBloodRage(roll.damage, damageBonus, name), name),
@@ -1064,13 +1072,14 @@ export function SpellActions({ name, rank, entry, spellcastingModifier, actionOv
       && <small role="status">Spellcasting modifier unavailable.</small>}</>
 }
 
-export function SpellDamageRolls({ name, rank, spellcastingModifier, energyType, damageBonus = 0, tradition }: {
-  name: string; rank: number; spellcastingModifier?: number; energyType?: string; damageBonus?: number; tradition?: string
+export function SpellDamageRolls({ c, name, rank, spellcastingModifier, energyType, damageBonus = 0, tradition }: {
+  c?: Character; name: string; rank: number; spellcastingModifier?: number; energyType?: string; damageBonus?: number; tradition?: string
 }) {
   if (name === 'Dragon Turret' && rank >= 10)
     return <DragonTurretActions tradition={tradition} damageBonus={damageBonus} />
   if (name === 'Curse of Death' && rank >= 5) return <CurseOfDeathActions rank={rank} />
   const rolls = spellDamage(name, rank, spellcastingModifier, energyType, tradition)
+    .map(damage => withPharasmaBoon(damage, name, rank, c))
   return <>{rolls.filter(damage => !/^critical\b/i.test(damage.label)
     || !rolls.some(other => !/^critical\b/i.test(other.label))).map((damage) =>
     <DamageRoll key={`${damage.label}:${damage.dice}`} name={name}

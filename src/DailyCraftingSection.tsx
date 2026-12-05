@@ -240,7 +240,7 @@ export function DailyCraftedInventory({ c, entries, save, scrolls = false, categ
         <strong><EntryDescription name={name} entry={entry} deferDetails />{removeScroll}</strong>
         {!scrolls && craftingSource ? <PreparedItemCounter c={c} entries={entries} save={save} source={craftingSource} item={item} individual={group === 'Potions'} />
           : <span>{stack.reduce((sum, row) => sum + row.item.remaining, 0)}</span>}
-        {item.rank && <SpellActions name={item.name} rank={item.rank} entry={entry}
+        {item.rank && <SpellActions c={c} name={item.name} rank={item.rank} entry={entry}
           spellcastingModifier={ability ? abilityMod(c.abilities[ability]) : undefined} />}
         {!scrolls && group === 'Potions' && <PotionRolls name={item.name} />}
         {!scrolls && !['Potions', 'Talismans'].includes(group) && <button type="button" aria-label={`Use crafted ${name}`}

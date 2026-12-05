@@ -509,8 +509,9 @@ it.each([
 it('shows only spell categories the character has, and no spell section without spells', () => {
   const html = render(base, [spell('Harm')])
   expect(html).toContain('aria-pressed="true">Class Spells</button>')
-  for (const label of ['Innate Spells', 'Item Spells', 'Rituals'])
+  for (const label of ['Innate Spells', 'Item Spells'])
     expect(html).not.toContain(`>${label}</button>`)
+  expect(html).not.toContain('>Rituals ')
   const champion = render({ ...base, className: 'Champion' }, [])
   expect(champion).not.toContain('>Class Spells</button>')
   expect(champion).toContain('aria-pressed="true">Focus Spells</button>')
@@ -530,9 +531,9 @@ it('hides class spells for focus-only classes', () => {
 it('shows ritual tab for known or feat-granted rituals and falls back when none remain', () => {
   const creator: ContentEntry = { ...spell('Undead Creator'), kind: 'feat', ritualGrants: ['Create Undead'] }
   const champion = { ...base, className: 'Champion' }
-  expect(render({ ...champion, rituals: ['Awaken Animal'] }, [])).toContain('>Rituals</button>')
-  expect(render({ ...champion, feats: [taken('Undead Creator', 1)] }, [creator])).toContain('>Rituals</button>')
-  expect(render({ ...champion, feats: [taken('Undead Creator', 2)] }, [creator])).not.toContain('>Rituals</button>')
+  expect(render({ ...champion, rituals: ['Awaken Animal'] }, [])).toContain('>Rituals 1/1</button>')
+  expect(render({ ...champion, feats: [taken('Undead Creator', 1)] }, [creator])).toContain('>Rituals 1/1</button>')
+  expect(render({ ...champion, feats: [taken('Undead Creator', 2)] }, [creator])).not.toContain('>Rituals ')
   vi.mocked(useState).mockReturnValueOnce(['rituals', vi.fn()])
   expect(render(champion, [])).toContain('aria-pressed="true">Focus Spells</button>')
 })

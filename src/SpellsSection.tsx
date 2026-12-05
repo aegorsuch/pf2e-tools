@@ -10,7 +10,7 @@ import type { Character, ContentEntry } from './types'
 import { featTakenLevel, grantedWardenSpells, selectedFeatEntry, spellWardenLabel } from './featChoices'
 import { ActionIcon } from './ActionIcon'
 import { AttackRollButton } from './AttackRollButton'
-import { DamageRoll, SpellActions, SpellDamageRolls, spellActionRolls, spellDamage } from './SpellDamage'
+import { DamageRoll, SpellActions, SpellDamageRolls, spellActionRolls } from './SpellDamage'
 import { matchesSpellSearch } from './spellSearch'
 import { adaptedCantripOptions } from './adaptedCantrip'
 import { barbarianInstinct, conditionValue, intensifiedElementDamage, junkomancerSpellOptions, junkomancerSpellSlots, RESIST_ENERGY_TYPES } from './builder'
@@ -22,7 +22,6 @@ import { featSpellOptions } from './featSpells'
 import { MAGIC_TRADITIONS, minorMagicOptions } from './minorMagic'
 import { canChangeUntamedForm, untamedFormOptions, untamedFormRanks } from './builder'
 import { animistApparitionSlots, embodimentOfBattlePenalty, avengerClericSpellSlots, manualLoanerSlotRank, manualSpellcastingDedication, minorMagicInheritedTradition, minorMagicSpells, avengerEldritchCastingClass, classDifficultyClass, classExtraSlots, isBloodragerCaster, isSpontaneousClass, classRepertoireRows, classSpellSlots, westyrSlotRank, conditionPenalty, druidSpellList, witchSpellList, giantWeaponClumsy, innateSpellAbility, knownSpellNames, selectedGrantedSpellNames, necromancerDirge, necromancerDirgeLearnChecker, necromancerGrantedDirgeSpells, necromancerSpellList, spellDifficultyClass, spellName, wizardArchetypeSpellbookChoices, wizardCurriculum, wizardSchool, wizardSchoolBookSpells, type Ability } from './builder'
-import { hasDivineIntercession } from './divineIntercessions'
 import { SourceNote } from './Info'
 import { faithTattooOptions, faithTattooRank, faithTattooSources, itemSpells, itemSpellUses, itemSpellUsesChange, maniacalRingSources, MANIACAL_RING_SPELLS, type ItemSpell } from './itemSpells'
 import { DeferredDetails } from './DeferredDetails'
@@ -126,15 +125,6 @@ function spellSlotIncreaseNotes(c: Character, entries: ContentEntry[]) {
   for (const [source, ranks] of extraSources)
     for (const [rank, count] of ranks) add(rank, `+${count} ${source}`)
   return notes
-}
-
-function PharasmaSpellBonus({ c, entry, name, rank }: { c: Character; entry?: ContentEntry; name: string; rank: number }) {
-  if (!hasDivineIntercession(c, 'Pharasma', 'moderate-boon') || rank < 1) return null
-  const rolls = spellDamage(name, rank)
-  const relevant = name === 'Heal' || rolls.some(roll => /^(?:HP|vitality\b)/i.test(roll.type))
-    || /\bvitality damage\b|\b(?:heals?|restores?|regains?)\b[^.]*\b(?:HP|Hit Points)\b/i.test(entry?.description ?? '')
-  return relevant ? <small>+{rank} status <SourceNote source="Pharasma (Moderate Boon)"
-    note="Applies to vitality damage against undead or Hit Points restored to living creatures; status bonuses do not stack. Not included in rolls." inlineSource /></small> : null
 }
 
 const isCommonSpell = (entry?: ContentEntry) => !!entry && !entry.traits.some(trait => /^(?:uncommon|rare|unique)$/i.test(trait))
@@ -1317,10 +1307,10 @@ export function SpellItem({ c, entries = [], name, nameControl, entry, note, onR
             'Shield', 'Bone Shield', 'False Vitality', 'Canopy Crawler', 'Enlarge Companion', 'Apex Companion', 'Protect Companion', 'Spirit of the Beast',
             'Summon Undead', 'Marvelous Mount'].includes(name)
             && !(name === 'Animal Form' && activeFeatsNamed(c, 'Ancestral Form').length)
-              && <SpellActions name={name} entry={entry} rank={rank} spellcastingModifier={spellcastingModifier}
+              && <SpellActions c={c} name={name} entry={entry} rank={rank} spellcastingModifier={spellcastingModifier}
                 tradition={tradition ?? c.spellcasting?.tradition}
                 damageBonus={bloodRageSpellDamage(c, entries, entry)} />)}{inlineControls}
-          <PharasmaSpellBonus c={c} entry={entry} name={name} rank={rank} /></div>
+        </div>
         {name === 'Heal' && !!activeFeatsNamed(c, 'Guiding Heal').length && <SourceNote source="Guiding Heal"
           note="After using Guiding Heal, a one- or two-action heal grants its target +1 status to AC, saves, and attack rolls until the end of your next turn. Status bonuses do not stack." />}
         {note && <small>{note}</small>}
@@ -1595,10 +1585,9 @@ export function WitchwarperRepertoire({ c, entries, save }: SectionProps) {
                 ? <TailwindActions c={c} save={save} entry={slot.entry} rank={castRank} disabled={!slot.valid} />
                 : slot.entry.name === 'Pest Form'
                 ? <PestFormActions c={c} save={save} entry={slot.entry} rank={castRank} disabled={!slot.valid} />
-                : <SpellActions name={slot.entry.name} entry={slot.entry} rank={rank === 0 ? Math.ceil(c.level / 2) : castRank}
+                : <SpellActions c={c} name={slot.entry.name} entry={slot.entry} rank={rank === 0 ? Math.ceil(c.level / 2) : castRank}
                   tradition={sc.tradition}
                   spellcastingModifier={castingModifier} damageBonus={bloodRageSpellDamage(c, entries, slot.entry)} />)}
-              {slot.entry && slot.valid && <PharasmaSpellBonus c={c} entry={slot.entry} name={slot.entry.name} rank={rank === 0 ? Math.ceil(c.level / 2) : castRank} />}
             </div>
             <span><small>Duration</small>{metadata.duration}</span>
             <span><small>Range</small>{metadata.range}</span>
@@ -1780,14 +1769,6 @@ function characterRituals(c: Character, entries: ContentEntry[]) {
     grantedNames.add('collective memories')
   const ritualNames = [...new Map([...manualNames, ...grantedNames, ...selectedNames].map(name => [name.toLowerCase(), name])).values()]
     .sort((a, b) => a.localeCompare(b))
-  return { manualNames, grantedNames, ritualNames, ritualSlots, ritualOptions }
-}
-
-function RitualsContent({ c, entries, save }: SectionProps) {
-  const { manualNames, grantedNames, ritualNames, ritualSlots, ritualOptions } = characterRituals(c, entries)
-  const rituals = entries.filter(entry => entry.kind === 'ritual' && !entry.deleted
-    && entry.systems.some(system => c.systems.includes(system))).sort((a, b) => a.name.localeCompare(b.name))
-  if (!ritualNames.length && !ritualSlots.length) return null
   const selected = new Set(grantedNames)
   const emptySlots = ritualSlots.filter(slot => {
     const choice = c.automaticFeatChoices?.[slot.key]
@@ -1795,6 +1776,14 @@ function RitualsContent({ c, entries, save }: SectionProps) {
     selected.add(choice.toLowerCase())
     return false
   })
+  return { manualNames, grantedNames, ritualNames, ritualSlots, ritualOptions, emptySlots }
+}
+
+function RitualsContent({ c, entries, save }: SectionProps) {
+  const { manualNames, grantedNames, ritualNames, ritualSlots, ritualOptions, emptySlots } = characterRituals(c, entries)
+  const rituals = entries.filter(entry => entry.kind === 'ritual' && !entry.deleted
+    && entry.systems.some(system => c.systems.includes(system))).sort((a, b) => a.name.localeCompare(b.name))
+  if (!ritualNames.length && !ritualSlots.length) return null
   const nextSlot = emptySlots[0]
   const options = uniqueSpellVariants(ritualOptions, () => 'pf2e')
     .filter(entry => !ritualNames.some(name => name.toLowerCase() === entry.name.toLowerCase()))
@@ -2114,7 +2103,7 @@ export function AnimistApparitionSpells({ c, entries, save }: SectionProps) {
                   {options.map(entry => <option key={entry.id} value={entry.id}>{entry.name}
                     {rank > entry.level ? ` (+${rank - entry.level})` : ''}</option>)}
                 </SearchableSelect>}
-              {selectedEntry && <SpellActions name={selectedEntry.name} entry={selectedEntry} rank={rank}
+              {selectedEntry && <SpellActions c={c} name={selectedEntry.name} entry={selectedEntry} rank={rank}
                 tradition="Divine"
                 spellcastingModifier={castAbility ? abilityMod(c.abilities[castAbility]) : undefined}
                 damageBonus={bloodRageSpellDamage(c, entries, selectedEntry)} />}
@@ -2440,7 +2429,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
   }
   const controls = (name: string, rank = Math.ceil(c.level / 2), spellcastingModifier?: number, spell?: ContentEntry) => <>
     {name !== 'Dragon Turret' && !spellActionRolls(name, rank, spell ?? entries.find(entry => entry.kind === 'spell' && entry.name === name), spellcastingModifier).length
-      && <SpellDamageRolls name={name} rank={rank} spellcastingModifier={spellcastingModifier}
+      && <SpellDamageRolls c={c} name={name} rank={rank} spellcastingModifier={spellcastingModifier}
         damageBonus={bloodRageSpellDamage(c, entries, spell ?? entries.find(entry => entry.kind === 'spell' && entry.name === name))}
         energyType={typeof spell?.data.dragon_breath_energy === 'string' ? spell.data.dragon_breath_energy : undefined} />}
   </>
@@ -2718,8 +2707,8 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
         saveDC={spell.dc} attackBonus={spell.attackBonus}
         inlineControls={<ItemSpellUses c={c} save={save} spell={spell} />}
         actionControls={/^Ring of Maniacal Devices/.test(slot.source.name)
-          ? <SpellDamageRolls name={spell.name} rank={spell.rank} />
-          : <SpellActions name={spell.name} entry={spell.entry} rank={spell.rank} actionOverride={spell.actions} />}
+          ? <SpellDamageRolls c={c} name={spell.name} rank={spell.rank} />
+          : <SpellActions c={c} name={spell.name} entry={spell.entry} rank={spell.rank} actionOverride={spell.actions} />}
         note={!spell.entry && <span role="status">Spell data unavailable. Sync Archives of Nethys content to load it.</span>} />
     }
     return <li className="spellbook-row" key={slot.source.id}>
@@ -2890,8 +2879,9 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
   const slotIncreaseNotesByRank = useMemo(() => spellSlotIncreaseNotes(c, entries), [c, entries])
   const allFocus = [...otherFocus.map(spell => ({ name: spell.name, entryId: undefined, index: -1 })),
     ...listedSpells.filter(spell => spell.group === 'Focus Spells')].sort((a, b) => a.name.localeCompare(b.name))
+  const rituals = characterRituals(c, entries)
   const categories = ([['class', 'Class Spells'], ['focus', 'Focus Spells'], ['innate', 'Innate Spells'], ['feat', 'Feat Spells'],
-    ['items', 'Item Spells'], ['rituals', 'Rituals']] as const)
+    ['items', 'Item Spells'], ['rituals', `Rituals ${rituals.ritualNames.length}/${rituals.ritualNames.length + rituals.emptySlots.length}`]] as const)
     .filter(([value]) => value === 'focus' ? available.focus || allFocus.length > 0 : available[value])
   const activeCategory = categories.some(([value]) => value === category) ? category : categories[0]?.[0]
   const renderSpellGroup = (group: string, source = listedSpells) => <section className="innate-spell-group" key={group}>
@@ -3438,11 +3428,10 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
                     ? <PestFormActions c={c} save={save} entry={selectedEntry} rank={castRank} disabled={!valid} />
                     : selectedEntry.name === 'Animal Feature' || selectedEntry.name === 'Untamed Shift' || selectedEntry.name === 'Dinosaur Form'
                     ? <SpellEffectActions c={c} entries={entries} save={save} entry={selectedEntry} name={selectedEntry.name} rank={castRank} />
-                    : <SpellActions name={selectedEntry.name} entry={selectedEntry} rank={castRank}
+                    : <SpellActions c={c} name={selectedEntry.name} entry={selectedEntry} rank={castRank}
                       tradition={sc.tradition}
                       spellcastingModifier={castAbility ? abilityMod(c.abilities[castAbility]) : undefined}
                       damageBonus={bloodRageSpellDamage(c, entries, selectedEntry, bloodrager && !extra && valid)} />)}
-                  {selectedEntry && valid && <PharasmaSpellBonus c={c} entry={selectedEntry} name={selectedEntry.name} rank={castRank} />}
                 </div>
                 <span><small>Duration</small>{metadata.duration}{metadata.durationNote
                   && <SourceNote source="Persistent Animal Feature" note={metadata.durationNote} inlineSource={false} />}</span>
@@ -3667,11 +3656,11 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
             ? <SummonPlantActions c={c} save={save} entry={spell.entry} rank={spell.rank} actions={spell.actions}
               slainCreatureRank={/^Shadowed Scale, the Jungle Secret$/i.test(spell.source.name)} />
             : spell.name === 'Soothe' || spell.name === 'Heal' || spell.name === 'Electric Arc'
-            ? <SpellActions name={spell.name} entry={spell.entry} rank={spell.rank} actionOverride={spell.actions} />
+            ? <SpellActions c={c} name={spell.name} entry={spell.entry} rank={spell.rank} actionOverride={spell.actions} />
             : spell.actions ? <ActionIcon actions={spell.actions}
             showOther={!/^10 minutes$/i.test(spell.actions.trim()) && !((spell.name === 'Creation'
               || messengerRing && spell.name === 'Animal Messenger') && /^1 minute$/i.test(spell.actions.trim()))} />
-            : <SpellActions name={spell.name} entry={spell.entry} rank={spell.rank} damageBonus={bloodRageSpellDamage(c, entries, spell.entry)}
+            : <SpellActions c={c} name={spell.name} entry={spell.entry} rank={spell.rank} damageBonus={bloodRageSpellDamage(c, entries, spell.entry)}
               spellcastingModifier={spell.usesSpellcasting && castAbility ? abilityMod(c.abilities[castAbility]) : undefined} />}
           note={spell.entry ? (detail && note ? `${detail}; ${note}` : detail ?? note) : <>{detail && `${detail}; `}{note && `${note}; `}
             <span role="status">Spell data unavailable. Sync Archives of Nethys content to load it.</span>

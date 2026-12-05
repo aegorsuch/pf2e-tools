@@ -83,7 +83,7 @@ export function ScrollAdept({ c, entries, save, inventory = false }: SectionProp
       const selected = entries.find(entry => entry.id === current?.spellId && entry.kind === 'spell')
       if (inventory) return current && !current.used ? <div className="gear-card" key={index}>
         <strong><EntryDescription name={`${current.name} (rank ${current.rank})`} entry={selected} /></strong>
-        <SpellActions name={current.name} rank={current.rank} entry={selected} spellcastingModifier={abilityMod(c.abilities.int)} />
+        <SpellActions c={c} name={current.name} rank={current.rank} entry={selected} spellcastingModifier={abilityMod(c.abilities.int)} />
         <button type="button" onClick={() => confirmRemoval(`scroll "${current.name}"`, () => update(index, { ...current, used: true }))}>Cast</button>
       </div> : null
       return <div className="row" key={index}>
@@ -288,7 +288,7 @@ export function OwnedScrollSpell({ c, entries, save, index, entry, gem = false }
   return <span className="row">
     {picker}
     {selected && <><EntryDescription name={selected.name} entry={selected} buttonSuffix={rank > selected.level ? ` (+${rank - selected.level})` : undefined} />
-      <SpellActions name={selected.name} rank={rank} entry={selected}
+      <SpellActions c={c} name={selected.name} rank={rank} entry={selected}
         spellcastingModifier={abilityMod(c.abilities[c.spellcasting?.ability ?? classSpellcasting(c, entries)?.ability ?? 'int'])} />
       <button type="button" disabled={!canCast} onClick={cast}>Cast</button></>}
   </span>

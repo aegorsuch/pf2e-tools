@@ -142,6 +142,43 @@ vi.mock('react', async importOriginal => {
 
 afterEach(() => vi.restoreAllMocks())
 
+it('includes Pharasma moderate boon in healing and vitality formulas and rolled totals only while active', () => {
+  const c: Character = { id: 'pharasma-rolls', name: 'Test', systems: ['pf2e'], level: 5, deity: 'Pharasma',
+    divineIntercessions: { Pharasma: ['moderate-boon'] },
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const entry: ContentEntry = { id: 'heal', name: 'Heal', kind: 'spell', systems: ['pf2e'], source: 'official',
+    level: 1, traits: [], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  for (const rank of [1, 3]) {
+    const rolls = spellActionRolls('Heal', rank, entry, undefined, undefined, c)
+    expect(rolls.map(roll => roll.damage.bonus)).toEqual([rank, rank * 9, rank])
+    const markup = renderToStaticMarkup(<SpellActions c={c} name="Heal" rank={rank} entry={entry} />)
+    expect(markup).toContain(`${rank}d8+${rank} HP`)
+    expect(markup).toContain(`${rank}d8+${rank * 9} HP`)
+    expect(renderToStaticMarkup(<SpellDamageRolls c={c} name="Heal" rank={rank} />)).toContain(`${rank}d8+${rank} HP`)
+    const setResult = vi.fn()
+    vi.mocked(useState).mockReturnValueOnce([undefined, setResult])
+    const tree = DamageRoll({ name: 'Heal', damage: rolls[0].damage })
+    const button = Children.toArray(tree.props.children).find(child => isValidElement(child) && child.type === 'button')
+    if (!isValidElement<{ onClick: () => void }>(button)) throw new Error('Missing healing roll button')
+    button.props.onClick()
+    expect(setResult).toHaveBeenCalledWith(rank * 2)
+  }
+  expect(spellActionRolls('Soothe', 3, entry, 4, undefined, c)[0].damage.bonus).toBe(7)
+  expect(spellActionRolls('Lay on Hands', 3, entry, undefined, undefined, c)[0].damage.bonus).toBe(21)
+  expect(spellActionRolls('Vitality Lash', 3, entry, undefined, undefined, c)[0].damage.bonus).toBe(3)
+  expect(spellActionRolls('Fireball', 3, entry, undefined, undefined, c)[0].damage.bonus).toBeUndefined()
+  expect(spellActionRolls('Repair Protocols', 1, entry, undefined, undefined, c).map(roll => roll.damage.bonus))
+    .toEqual([undefined, undefined])
+  for (const inactive of [{ ...c, divineIntercessions: {} }, { ...c, deity: 'Torag' }]) {
+    expect(spellActionRolls('Heal', 1, entry, undefined, undefined, inactive).map(roll => roll.damage.bonus))
+      .toEqual([undefined, 8, undefined])
+    expect(renderToStaticMarkup(<SpellActions c={inactive} name="Heal" rank={1} entry={entry} />))
+      .not.toContain('1d8+1 HP')
+  }
+})
+
 it('adds Blood Rage to attack damage without changing later triggered damage', () => {
   const attack: ContentEntry = { id: 'claw', name: 'Gouging Claw', systems: ['pf2e'], kind: 'spell',
     source: 'official', level: 1, traits: ['Attack', 'Cantrip'], description: '',
