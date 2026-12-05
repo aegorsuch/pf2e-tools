@@ -46,7 +46,7 @@ export function SearchableSelect({ label, emptyLabel = 'Choose', buttonClassName
   const id = props.id ?? generatedId
   const searchLabel = `Search ${props['aria-label'].replace(/^(?:add|choose)\s+/i, '').toLowerCase()}`
   const searchable = useMemo(() => alwaysSearchable || !!optionLevel || !!optionSpell || (optionCount ?? selectOptionCount(children)) > 10, [children, optionCount, alwaysSearchable, optionLevel, optionSpell])
-  const options = useMemo(() => selectOptionList(children), [children])
+  const options = useMemo(() => searchable ? selectOptionList(children) : [], [children, searchable])
   const levelFor = useMemo(() => {
     if (!optionLevel || !open || sort !== 'level' && sort !== 'level-desc') return undefined
     const levels = new Map<string, number | undefined>()

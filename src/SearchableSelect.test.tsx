@@ -1,7 +1,25 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { expect, it } from 'vitest'
+import { expect, it, onTestFinished, vi } from 'vitest'
 import { SearchableSelect } from './SearchableSelect'
+import * as optionHelpers from './searchSelectOptions'
 import { searchSelectOptions, selectOptionList } from './searchSelectOptions'
+
+it('only builds popup options for searchable selects', () => {
+  const list = vi.spyOn(optionHelpers, 'selectOptionList')
+  onTestFinished(() => list.mockRestore())
+  const children = <><option value="">Choose</option><option value="bear">Bear</option></>
+  const native = renderToStaticMarkup(<SearchableSelect aria-label="Companion" value="bear" optionCount={1}>
+    {children}
+  </SearchableSelect>)
+  expect(native).toContain('<option value="bear" selected="">Bear</option>')
+  expect(list).not.toHaveBeenCalled()
+  const popup = renderToStaticMarkup(<SearchableSelect aria-label="Companion" value="bear" optionCount={11}>
+    {children}
+  </SearchableSelect>)
+  expect(popup).toContain('aria-haspopup="dialog"')
+  expect(popup).toContain('>Bear</button>')
+  expect(list).toHaveBeenCalledTimes(1)
+})
 
 it('searches deity names and epithets while preserving canonical values and saved selections', () => {
   const options = <>
