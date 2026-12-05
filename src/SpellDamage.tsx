@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { ActionIcon } from './ActionIcon'
 import { getSettings } from './settings'
 import { hasDivineIntercession } from './divineIntercessions'
@@ -637,8 +637,8 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
       return rank >= 5 ? [{ label: 'Damage', dice: 4 + 2 * (rank - 5), sides: 6, type: 'piercing' }] : []
     case 'Pulverizing Wake':
       return rank >= 5 ? [
-        { label: 'Strike bonus', dice: 3, sides: 8, type: 'sonic' },
-        { label: 'Cone', dice: 6 + rank - 5, sides: 8, type: 'sonic' },
+        { label: 'Strike bonus', dice: 3, sides: 8, type: 'sonic', hideLabel: true },
+        { label: 'Cone', dice: 6 + rank - 5, sides: 8, type: 'sonic', hideLabel: true },
       ] : []
     default:
       return cantripDamage(name, rank)
@@ -1095,8 +1095,9 @@ export function SpellDamageRolls({ c, name, rank, spellcastingModifier, energyTy
   const rolls = spellDamage(name, rank, spellcastingModifier, energyType, tradition)
     .map(damage => withPharasmaBoon(damage, name, rank, c))
   return <>{rolls.filter(damage => !/^critical\b/i.test(damage.label)
-    || !rolls.some(other => !/^critical\b/i.test(other.label))).map((damage) =>
-    <DamageRoll key={`${damage.label}:${damage.dice}`} name={name}
+    || !rolls.some(other => !/^critical\b/i.test(other.label))).map((damage, index) =>
+    <Fragment key={`${damage.label}:${damage.dice}`}>{name === 'Pulverizing Wake' && index > 0 && '; '}
+    <DamageRoll name={name}
       damage={baseSpellDamage(withBloodRage(damage, damageBonus, name), name)} showFormula={COMBINED_CONDITIONAL_SPELLS.has(name)}
-      toggleResult preserveDamage resultOnButton omitDamageLabel />)}</>
+      toggleResult preserveDamage resultOnButton omitDamageLabel /></Fragment>)}</>
 }

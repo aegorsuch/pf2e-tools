@@ -2143,12 +2143,13 @@ it('shows compact Bramble Bush formulas without changing terrain damage or acces
 it('keeps Pulverizing Wake strike bonus fixed while heightening its separate cone roll', () => {
   for (const rank of [5, 6, 10]) {
     expect(spellDamage('Pulverizing Wake', rank)).toEqual([
-      { label: 'Strike bonus', dice: 3, sides: 8, type: 'sonic' },
-      { label: 'Cone', dice: 6 + rank - 5, sides: 8, type: 'sonic' },
+      { label: 'Strike bonus', dice: 3, sides: 8, type: 'sonic', hideLabel: true },
+      { label: 'Cone', dice: 6 + rank - 5, sides: 8, type: 'sonic', hideLabel: true },
     ])
     const markup = renderToStaticMarkup(<SpellDamageRolls name="Pulverizing Wake" rank={rank} />)
     expect(markup).toContain('aria-label="Roll Pulverizing Wake: Strike bonus"')
     expect(markup).toContain('aria-label="Roll Pulverizing Wake: Cone"')
+    expect(markup.replace(/<[^>]*>/g, '')).toBe(`3d8 Sonic; ${6 + rank - 5}d8 Sonic`)
   }
 })
 
