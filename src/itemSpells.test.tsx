@@ -5,7 +5,7 @@ import { mapAonHit, mapAonHits } from './aon'
 import snapshot from '../public/data/aon-pf2e.json?raw'
 import sfSnapshot from '../public/data/aon-sf2e.json?raw'
 import { faithTattooOptions, faithTattooSources, itemSpells, itemSpellUses } from './itemSpells'
-import { ItemSpellUses, SpellsSection } from './SpellsSection'
+import { ItemSpellUses, SpellItem, SpellsSection } from './SpellsSection'
 import { ArmorList } from './GearSection'
 import { NamedArmorAbilities } from './NamedArmorAbilities'
 import { specificMagicItemName } from './equipmentGroups'
@@ -76,6 +76,10 @@ it('provides Spiral Athame item spells for owned and upgraded daggers', () => {
   onTestFinished(() => updateSettings({ pharasmaSpiralAthame: previous }))
   updateSettings({ pharasmaSpiralAthame: true })
   const entries = ['Spiral Athame', 'Dagger', 'Peaceful Rest', 'Circle of Protection'].map(official)
+  expect(renderToStaticMarkup(<SpellItem c={base} name="Peaceful Rest" entry={entries[2]} rank={4} />))
+    .not.toContain('<small>Duration</small>Unlimited')
+  expect(renderToStaticMarkup(<SpellItem c={base} name="Peaceful Rest" entry={entries[2]} rank={5} />))
+    .toContain('<small>Duration</small>Unlimited')
   const dagger = { id: 'dagger', name: 'Dagger', potency: 0, striking: 0, runes: [] }
   const vindicator: Character = { ...base, className: 'Ranger', subclass: 'Vindication', deity: 'Pharasma', weapons: [dagger] }
   const direct: Character = { ...base, weapons: [{ ...dagger, name: 'Spiral Athame' }] }
@@ -96,7 +100,10 @@ it('provides Spiral Athame item spells for owned and upgraded daggers', () => {
     const markup = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
     expect(markup).toContain('Peaceful Rest')
     expect(markup).toContain('Circle of Protection')
-    expect(markup).toContain('Wards against undead instead of an alignment')
+    expect(markup).not.toContain('Wards against undead instead of an alignment')
+    expect(markup).not.toContain('Targets a corpse within 30 feet')
+    expect(markup).not.toContain('At will')
+    expect(markup).toMatch(/Peaceful Rest[\s\S]*?<small>Duration<\/small>Unlimited/)
   }
   expect(itemSpells({ ...vindicator, level: 19 }, entries)).toEqual([])
   expect(itemSpells({ ...vindicator, deity: 'Desna' }, entries)).toEqual([])

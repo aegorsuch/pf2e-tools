@@ -1382,6 +1382,7 @@ function spellMetadataBase(entry: ContentEntry | undefined, rank: number, c: Cha
   if (tracks && rank >= 4) return { duration: '8 hours', range: '20 feet', save, targets: 'Up to 10 creatures' }
   return {
     duration: persistent ? 'Until next daily preparations'
+      : name === 'Peaceful Rest' && rank >= 5 ? 'Unlimited'
       : instant ? 'Instant' : tracks && rank >= 2 || name === 'Speak with Plants' && rank >= 4 ? '8 hours'
       : name === 'Canopy Crawler' && rank >= 5 ? '1 hour'
       : name === 'Speak with Stones' && rank >= 6 ? '8 hours'
@@ -3699,9 +3700,10 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
           if (choice) return renderItemChoice(choice)
           const uses = itemSpellUses(c, spell)
           const messengerRing = /^Messenger's Ring(?: \(Greater\))?$/.test(spell.source.name)
+          const spiralAthame = spell.source.data.named_weapon_source === 'Spiral Athame'
           const hideTangleVineAtWill = spell.name === 'Tangle Vine' && /^at[- ]will$/i.test(spell.frequency?.trim() ?? '')
-          const note = !messengerRing && !hideTangleVineAtWill && (!uses || !/(?:\bper day\b|^once per hour$|^twice per week$)/i.test(spell.frequency ?? '')) ? spell.frequency : undefined
-          const detail = messengerRing ? undefined : spell.note
+          const note = !messengerRing && !spiralAthame && !hideTangleVineAtWill && (!uses || !/(?:\bper day\b|^once per hour$|^twice per week$)/i.test(spell.frequency ?? '')) ? spell.frequency : undefined
+          const detail = messengerRing || spiralAthame ? undefined : spell.note
           const germinator = spell.name === 'Tangle Vine' && spell.source.name === 'Tangle Vine Germinator'
           const mentalAttack = germinator && getSettings().tangleVineMentalAttack
           const classRank = mentalAttack ? classProficiencyRank(c, entries) : undefined

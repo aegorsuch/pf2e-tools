@@ -60,6 +60,7 @@ it.each([
     id: spellName, name: spellName, kind: 'spell', systems: ['pf2e'], source: 'official', level: 1,
     traits, data: { tradition: spellTradition }, description: '', effects: [], updatedAt: 0,
   })
+
   const entries = [feat, spell('Guidance', 'Divine, Primal'), spell('Test Cantrip', tradition), spell('Bramble Bush', 'Primal'),
     spell('Protect Companion', 'Divine, Primal'), spell('Divine Lance', 'Divine'), spell('Poison Dart', 'Divine, Primal'),
     spell('Electric Arc', 'Arcane, Primal'), spell('Ignition', 'Arcane, Primal'),
@@ -123,6 +124,28 @@ it.each([
     expect(languageAllowance(c, entries).locked).toContain('Wildsong')
     expect(languageAllowance({ ...c, level: 0 }, entries).locked).not.toContain('Wildsong')
   }
+})
+
+it('replaces Electric Arc with Vitality Lash for Pharasma vindicators with Primal Warrior', () => {
+  const feat = homebrewCharacterOptions([]).find(entry => entry.name === 'Primal Warrior')!
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pf2eSnapshot)
+  const entries = [feat, ...hits.filter(hit => ['Ignition', 'Electric Arc', 'Vitality Lash'].includes(String(hit._source?.name)))
+    .map(hit => mapAonHit(hit, 'pf2e')!)]
+  const c: Character = { ...base, className: 'Ranger', subclass: 'Vindication', deity: 'Pharasma', level: 5,
+    feats: [{ name: feat.name, type: 'Class Feat', level: 1, sourceId: feat.id }] }
+  const fixed = (character: Character) => classExtraSlots(character, entries)
+    .filter(slot => slot.source === 'Primal Warrior').map(slot => slot.spell)
+  expect(fixed(c)).toEqual(['Vitality Lash', 'Ignition'])
+  expect(knowsSpell(c, entries, 'Vitality Lash')).toBe(true)
+  expect(knowsSpell(c, entries, 'Electric Arc')).toBe(false)
+  const html = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
+  expect(html).toContain('Vitality Lash')
+  expect(html).toContain('Ignition')
+  expect(html).not.toContain('Electric Arc')
+  expect(html).not.toContain('Clear Vitality Lash spell slot')
+  expect(fixed({ ...c, deity: 'Desna' })).toEqual(['Electric Arc', 'Ignition'])
+  expect(fixed({ ...c, subclass: 'Precision' })).toEqual(['Electric Arc', 'Ignition'])
+  expect(fixed({ ...c, feats: [] })).toEqual([])
 })
 
 it('keeps Tinkerer innate while Westyr grants a class slot', () => {

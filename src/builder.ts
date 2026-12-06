@@ -4009,9 +4009,13 @@ export function classExtraSlots(c: Character, entries: ContentEntry[] = []) {
   if (c.systems.includes('pf2e') && c.className === 'Champion' && activeFeatsNamed(c, 'Divine Warrior').length)
     extras.push({ key: 'divine-warrior:divine-lance', rank: 0, spell: 'Divine Lance', source: 'Divine Warrior' },
       { key: 'divine-warrior:needle-darts', rank: 0, spell: 'Needle Darts', source: 'Divine Warrior' })
-  if (c.systems.includes('pf2e') && c.className === 'Ranger' && activeFeatsNamed(c, 'Primal Warrior').length)
-    extras.push({ key: 'primal-warrior:electric-arc', rank: 0, spell: 'Electric Arc', source: 'Primal Warrior' },
-      { key: 'primal-warrior:ignition', rank: 0, spell: 'Ignition', source: 'Primal Warrior' })
+  if (c.systems.includes('pf2e') && c.className === 'Ranger' && activeFeatsNamed(c, 'Primal Warrior').length) {
+    const pharasmaVindicator = isVindicator(c, entries) && /^Pharasma$/i.test(c.deity ?? '')
+    extras.push(pharasmaVindicator
+      ? { key: 'primal-warrior:vitality-lash', rank: 0, spell: 'Vitality Lash', source: 'Primal Warrior' }
+      : { key: 'primal-warrior:electric-arc', rank: 0, spell: 'Electric Arc', source: 'Primal Warrior' },
+    { key: 'primal-warrior:ignition', rank: 0, spell: 'Ignition', source: 'Primal Warrior' })
+  }
   const robes = c.systems.includes('pf2e') ? wornArmor(c, entries) : undefined
   if (robes && isLibraryRobes(robes.name)) {
     const maxRank = libraryRobesRank(c.level)
@@ -9771,7 +9775,7 @@ export function knowsSpell(c: Character, entries: ContentEntry[], name: string) 
   if (c.spells?.some(spell => spell.name === name)) return true
   const warrior = c.className === 'Champion' ? activeFeatsNamed(c, 'Divine Warrior')[0]
     : c.className === 'Ranger' ? activeFeatsNamed(c, 'Primal Warrior')[0] : undefined
-  const fixedWarriorSpell = warrior && classExtraSlots(c).some(slot => slot.rank === 0 && slot.spell === name)
+  const fixedWarriorSpell = warrior && classExtraSlots(c, entries).some(slot => slot.rank === 0 && slot.spell === name)
   const classSlotSpell = selectedClassSpellSlots(c, entries).some(({ value }) =>
     value === name || spellsById(entries, value).some(entry => entry.name === name
       && entry.systems.some(system => c.systems.includes(system))))
@@ -9794,7 +9798,7 @@ export function knownSpellNames(c: Character, entries: ContentEntry[]) {
     : c.className === 'Ranger' ? activeFeatsNamed(c, 'Primal Warrior')[0] : undefined
   const names = [
     ...(c.spells ?? []).map(spell => spell.name), ...selected,
-    ...(warrior ? classExtraSlots(c).flatMap(slot => slot.spell ? [slot.spell] : []) : []),
+    ...(warrior ? classExtraSlots(c, entries).flatMap(slot => slot.spell ? [slot.spell] : []) : []),
     ...(selectedShieldCantrip(c, entries) ? ['Shield'] : []),
     ...(selectedTailwind(c, entries) ? ['Tailwind'] : []),
     ...necromancerGrantedDirgeSpells(c),
@@ -9812,7 +9816,7 @@ export function selectedGrantedSpellNames(c: Character, entries: ContentEntry[])
   const warrior = c.className === 'Champion' ? activeFeatsNamed(c, 'Divine Warrior')[0]
     : c.className === 'Ranger' ? activeFeatsNamed(c, 'Primal Warrior')[0] : undefined
   const names = [
-    ...(warrior ? classExtraSlots(c).flatMap(slot => slot.spell ? [slot.spell] : []) : []),
+    ...(warrior ? classExtraSlots(c, entries).flatMap(slot => slot.spell ? [slot.spell] : []) : []),
     ...necromancerGrantedDirgeSpells(c),
     ...grantedWardenSpells(c, entries).map(spell => spell.name),
     ...grantedFeatSpells(c, entries).map(grant => grant.entry.name),
