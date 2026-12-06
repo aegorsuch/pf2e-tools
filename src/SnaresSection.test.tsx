@@ -1,11 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { expect, it, onTestFinished } from 'vitest'
+import { expect, it } from 'vitest'
 import { SnaresContent, hasBuiltSnares } from './SnaresSection'
 import { FormulasContent, FormulasSummary, preparedByCategory } from './FormulasSection'
 import { bombSnareVariants } from './bombSnares'
 import { knownFormulas } from './formulas'
 import { mapAonHits } from './aon'
-import { getSettings, updateSettings } from './settings'
 import snapshot from '../public/data/aon-pf2e.json?raw'
 import type { Character, ContentEntry } from './types'
 
@@ -24,9 +23,6 @@ it('lists built snares with count and damage roll', () => {
 })
 
 it('offers bomb snare variants using triple level-3 bomb damage at every character level', () => {
-  const previous = getSettings().persistentBombSnareDamage
-  updateSettings({ persistentBombSnareDamage: true })
-  onTestFinished(() => updateSettings({ persistentBombSnareDamage: previous }))
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
   const entries = mapAonHits(hits.filter(hit => /^(?:Bomb Snare|(?:Alchemist's Fire|Ghost Charge|Bottled Lightning|Acid Flask|Dwarven Daisy|Alignment Ampoule|Blood Bomb) \((?:Lesser|Moderate|Greater|Major)\))$/.test(String(hit._source?.name))), 'pf2e')
   const character: Character = { ...c, level: 20, className: 'Ranger', skillPicks: ['Survival'],
@@ -40,12 +36,14 @@ it('offers bomb snare variants using triple level-3 bomb damage at every charact
   expect(variant(10, 'Ghost Charge Bomb Snare')?.data.bomb_snare_damage).toBe('6d8 vitality')
   expect(variant(11, 'Ghost Charge Bomb Snare')?.data.bomb_snare_damage).toBe('6d8 vitality')
   expect(variant(20, 'Bottled Lightning Bomb Snare')?.data.bomb_snare_damage).toBe('6d6 electricity')
-  expect(variant(20, 'Acid Flask Bomb Snare')?.data.bomb_snare_damage).toBe('6d6 persistent acid')
+  expect(variant(20, 'Acid Flask Bomb Snare')?.data.bomb_snare_damage).toBe('3 acid')
+  expect(variant(20, 'Acid Flask Bomb Snare')?.data.bomb_snare_persistent).toBe('2d6 persistent acid')
   expect(variant(6, 'Dwarven Daisy Bomb Snare')?.data.bomb_snare_damage).toBe('6d6 fire')
   expect(variant(6, 'Alignment Ampoule Bomb Snare')?.data.bomb_snare_damage).toBe('3d4 alignment (conditional)')
   expect(variant(6, 'Ghost Charge Bomb Snare')?.data.bomb_snare_bomb).toBe('Ghost Charge (Moderate)')
   expect(variant(6, 'Blood Bomb Snare')?.data.bomb_snare_bomb).toBe('Blood Bomb (Moderate)')
-  expect(variant(6, 'Blood Bomb Snare')?.data.bomb_snare_damage).toBe('6d6 persistent bleed')
+  expect(variant(6, 'Blood Bomb Snare')?.data.bomb_snare_damage).toBe('3 slashing')
+  expect(variant(6, 'Blood Bomb Snare')?.data.bomb_snare_persistent).toBe('2d6 persistent bleed')
   expect(variant(6, 'Blood Bomb Bomb Snare')).toBeUndefined()
   const html = renderToStaticMarkup(<FormulasContent c={character} entries={entries} save={() => {}} />)
   expect(html).toContain('Bomb Snare (06)')
@@ -94,11 +92,11 @@ it('offers bomb snare variants using triple level-3 bomb damage at every charact
   expect(knownFormulas(bloodSelected, entries)).toContainEqual({ name: 'Blood Bomb Snare', source: 'Other' })
   const acid = { ...built, dailyCrafting: { 'acid flask bomb snare': 1 } }
   const acidHtml = renderToStaticMarkup(<SnaresContent c={acid} entries={entries} save={() => {}} />)
-  expect(acidHtml).toContain('6d6 Persistent Acid')
-  expect(acidHtml).not.toContain('3 Acid')
+  expect(acidHtml).toContain('2d6 Persistent Acid')
+  expect(acidHtml).toContain('3 Acid')
+  expect(acidHtml).toContain('Roll Acid Flask Bomb Snare persistent damage (failed save)')
   const bloodHtml = renderToStaticMarkup(<SnaresContent c={bloodLegacy} entries={entries} save={() => {}} />)
-  expect(bloodHtml).toContain('6d6 Persistent Bleed')
-  updateSettings({ persistentBombSnareDamage: false })
-  expect(bombSnareVariants(acid, entries).find(entry => entry.name === 'Acid Flask Bomb Snare')?.data.bomb_snare_damage).toBe('3 acid')
-  expect(bombSnareVariants(bloodLegacy, entries).find(entry => entry.name === 'Blood Bomb Snare')?.data.bomb_snare_damage).toBe('3 slashing')
+  expect(bloodHtml).toContain('3 Slashing')
+  expect(bloodHtml).toContain('2d6 Persistent Bleed')
+  expect(bloodHtml).toContain('Roll Blood Bomb Snare persistent damage (failed save)')
 })

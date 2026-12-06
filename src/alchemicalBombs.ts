@@ -22,6 +22,13 @@ export function bombDirectDamage(entry: ContentEntry, includeGeneric = false) {
   return alignment ? `${alignment[1]} alignment (conditional)` : undefined
 }
 
+export function bombPersistentDamage(entry: ContentEntry) {
+  const { general, variant } = bombRules(entry)
+  const pattern = new RegExp(`\\b(\\d+(?:d\\d+)?)\\s+persistent\\s+(${DAMAGE_TYPES})\\s+damage\\b`, 'i')
+  const persistent = pattern.exec(variant) ?? (variant !== general ? pattern.exec(general) : null)
+  return persistent ? `${persistent[1]} persistent ${persistent[2].toLowerCase()}` : undefined
+}
+
 export function alchemicalBombAttacks(c: Character, entries: ContentEntry[]) {
   if (!c.systems.includes('pf2e')) return []
   return c.equipment.flatMap((item, index) => {
@@ -30,9 +37,8 @@ export function alchemicalBombAttacks(c: Character, entries: ContentEntry[]) {
     if (!itemEntry || itemEntry.deleted || !itemEntry.systems.includes('pf2e')
       || !itemEntry.traits.some(trait => /^bomb$/i.test(trait))) return []
     const { general, variant } = bombRules(itemEntry)
-    const persistentPattern = new RegExp(`\\b(\\d+(?:d\\d+)?)\\s+persistent\\s+(${DAMAGE_TYPES})\\s+damage\\b`, 'i')
     const splashPattern = new RegExp(`\\b(\\d+)\\s+(?:nonlethal\\s+)?(${DAMAGE_TYPES})\\s+splash\\s+damage\\b`, 'i')
-    const persistent = persistentPattern.exec(variant) ?? (variant !== general ? persistentPattern.exec(general) : null)
+    const persistent = bombPersistentDamage(itemEntry)
     const splashDamage = splashPattern.exec(variant) ?? (variant !== general ? splashPattern.exec(general) : null)
     const bonus = Number(/\+(\d+)\s+item bonus to attack rolls/i.exec(variant)?.[1] ?? 0)
     const range = activeFeatsNamed(c, 'Uncanny Bombs').length ? 60 : activeFeatsNamed(c, 'Far Lobber').length
@@ -48,7 +54,7 @@ export function alchemicalBombAttacks(c: Character, entries: ContentEntry[]) {
       && /\b(?:all|each) creatures?\b/i.test(general)
     return [{ id: weapon.id, index, item: itemEntry, attack: areaOnly ? undefined : weaponAttack(c, [weaponEntry, ...entries], weapon),
       damage, splash, type: splashDamage?.[2].toLowerCase(),
-      persistent: persistent ? `${persistent[1]} ${persistent[2].toLowerCase()}` : undefined,
+      persistent: persistent?.replace(' persistent ', ' '),
       calculated, general, variant, range, areaOnly }]
   })
 }

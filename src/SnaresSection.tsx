@@ -8,9 +8,15 @@ import type { ContentEntry } from './types'
 
 function snareDamages(entry: ContentEntry) {
   const bombDamage = /^(\d+)(?:d(\d+))? (.+)$/.exec(String(entry.data.bomb_snare_damage ?? ''))
-  if (bombDamage) return [{ label: 'Damage', dice: bombDamage[2] ? Number(bombDamage[1]) : 0,
-    sides: bombDamage[2] ? Number(bombDamage[2]) : 0, ...(!bombDamage[2] ? { bonus: Number(bombDamage[1]) } : {}),
-    type: bombDamage[3] }]
+  if (bombDamage) {
+    const persistent = /^(\d+)(?:d(\d+))? (persistent .+)$/.exec(String(entry.data.bomb_snare_persistent ?? ''))
+    return [{ label: 'damage', dice: bombDamage[2] ? Number(bombDamage[1]) : 0,
+      sides: bombDamage[2] ? Number(bombDamage[2]) : 0, ...(!bombDamage[2] ? { bonus: Number(bombDamage[1]) } : {}),
+      type: bombDamage[3] },
+    ...(persistent ? [{ label: 'persistent damage (failed save)', dice: persistent[2] ? Number(persistent[1]) : 0,
+      sides: persistent[2] ? Number(persistent[2]) : 0, ...(!persistent[2] ? { bonus: Number(persistent[1]) } : {}),
+      type: persistent[3] }] : [])]
+  }
   const found = new Map<string, { label: string; dice: number; sides: number; type: string }>()
   for (const match of entry.description.matchAll(/\b(\d+)d(\d+)\s+((?:persistent\s+)?(?:acid|bleed|bludgeoning|cold|electricity|fire|force|mental|piercing|poison|slashing|sonic|spirit|vitality|void))\s+damage/gi))
     found.set(match[0].toLowerCase(), { label: 'Damage', dice: Number(match[1]), sides: Number(match[2]), type: match[3].toLowerCase().replace(/\s+/g, ' ') })
@@ -67,7 +73,7 @@ export function SnaresContent({ c, entries, save }: Pick<SectionProps, 'c' | 'en
           onClick={() => save({ dailyCrafting: updateSnareBatches(batches, formula.name, count + 1, entry, aliases) })}>+</button>
       </span>
       {dc !== undefined && <small aria-label={`${formula.name} DC`}> DC {dc}</small>}
-      {snareDamages(entry).map(damage => <DamageRoll key={damage.type} name={`${formula.name} damage`}
+      {snareDamages(entry).map(damage => <DamageRoll key={damage.type} name={`${formula.name} ${damage.label.toLowerCase()}`}
         toggleResult preserveDamage resultOnButton omitDamageLabel damage={damage} />)}
     </li>)}</ul>}
   </div>

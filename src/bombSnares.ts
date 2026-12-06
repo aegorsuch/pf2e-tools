@@ -1,19 +1,15 @@
-import { bombDirectDamage, bombRules } from './alchemicalBombs'
+import { bombDirectDamage, bombPersistentDamage, bombRules } from './alchemicalBombs'
 import { contentAccessGranted, featRarity } from './featAccess'
 import { gradedItemBase } from './gradedItems'
-import { getSettings } from './settings'
 import type { Character, ContentEntry } from './types'
 
-const cache = new WeakMap<Character, WeakMap<ContentEntry[], Map<boolean, ContentEntry[]>>>()
+const cache = new WeakMap<Character, WeakMap<ContentEntry[], ContentEntry[]>>()
 const aliasCache = new WeakMap<Character, WeakMap<ContentEntry[], Map<string, string>>>()
 export function bombSnareVariants(c: Character, entries: ContentEntry[]) {
   if (!c.systems.includes('pf2e') || c.level < 3) return []
   let catalogs = cache.get(c)
   if (!catalogs) cache.set(c, catalogs = new WeakMap())
-  let variants = catalogs.get(entries)
-  if (!variants) catalogs.set(entries, variants = new Map())
-  const persistentDamage = getSettings().persistentBombSnareDamage
-  const cached = variants.get(persistentDamage)
+  const cached = catalogs.get(entries)
   if (cached) return cached
   const snare = entries.find(entry => entry.kind === 'item' && !entry.deleted
     && entry.systems.includes('pf2e') && entry.name === 'Bomb Snare')
@@ -33,19 +29,18 @@ export function bombSnareVariants(c: Character, entries: ContentEntry[]) {
     const bloodBomb = base.toLowerCase() === 'blood bomb'
     const direct = bombDirectDamage(bomb, true)!
     const match = /^(\d+)(?:d(\d+))? (.+)$/.exec(direct)!
-    const persistentType = persistentDamage ? base.toLowerCase() === 'acid flask' ? 'acid' : bloodBomb ? 'bleed' : undefined : undefined
-    const damage = persistentType ? `6d6 persistent ${persistentType}`
-      : match[2] ? `${Number(match[1]) * 3}d${match[2]} ${match[3]}` : `${Number(match[1]) * 3} ${match[3]}`
+    const damage = match[2] ? `${Number(match[1]) * 3}d${match[2]} ${match[3]}` : `${Number(match[1]) * 3} ${match[3]}`
+    const persistent = bombPersistentDamage(bomb)
     const { general, variant } = bombRules(bomb)
     const rarity = featRarity(bomb)
     return { ...snare, id: `bomb-snare:${base.toLowerCase()}`,
       name: bloodBomb ? `${base} Snare` : `${base} Bomb Snare`,
       traits: rarity ? [...snare.traits, rarity] : snare.traits,
-      description: `Three ${bomb.name} explode. Creatures in the triggering and adjacent squares attempt a Reflex save against ${damage} damage; no splash damage applies. Critical success: no effect. Success: half damage. Failure: full damage${persistentType ? '' : ' and the direct-hit effects of one bomb'}. Critical failure: double damage${persistentType ? '' : ' and the direct-hit effects of one bomb'}.\n\n${general}${variant !== general ? `\n\n${variant}` : ''}`,
-      data: { ...snare.data, bomb_snare_damage: damage, bomb_snare_bomb: bomb.name,
+      description: `Three ${bomb.name} explode. Creatures in the triggering and adjacent squares attempt a Reflex save against ${damage} damage; no splash damage applies. Critical success: no effect. Success: half damage. Failure: full damage and the direct-hit effects of one bomb. Critical failure: double damage and the direct-hit effects of one bomb.\n\n${general}${variant !== general ? `\n\n${variant}` : ''}`,
+      data: { ...snare.data, bomb_snare_damage: damage, ...(persistent ? { bomb_snare_persistent: persistent } : {}), bomb_snare_bomb: bomb.name,
         bomb_snare_legacy: bloodBomb ? `${base} Bomb Snare` : `${base} Snare` } }
   })
-  variants.set(persistentDamage, result)
+  catalogs.set(entries, result)
   return result
 }
 

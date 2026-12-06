@@ -11,7 +11,6 @@ import { PreparedItemCounter } from './DailyCraftingSection'
 import { untypedEnergyPotion } from './potions'
 import { energyMutagenType } from './energyMutagen'
 import { bombSnareAliases, bombSnareVariants, snareBatchCount, updateSnareBatches } from './bombSnares'
-import { getSettings } from './settings'
 import { collapseFormulaGrades, formulaGrants, formulaKey as key, gadgetBaseName, gadgetLimits, isAlchemicalFormula, isAlchemistFieldFormula, isCauldronConsumable, isGadget, isGrenade, isInvestigatorAlchemyFormula, isMunitionsAmmunition, knownFormulas, munitionsFormulaOptions, munitionEquipment, preciousMunitions, preparationFormulas, STANDARD_SNARE_FORMULAS, updateFormulaChoice } from './formulas'
 import type { Character, ContentEntry } from './types'
 
@@ -205,9 +204,8 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   const { sources, gadgets, munitions, grenades, snares: snareRanks, cauldron, investigatorAlchemy, alchemist, alchemistFields, alchemicalCrafting, alchemistDedication, serumCrafting } = grants
   const known = knownFormulas(c, entries, grants)
   const knownKeys = new Set(known.map(formula => key(gadgetBaseName(formula.name))))
-  const persistentDamage = getSettings().persistentBombSnareDamage
   const items = useMemo(() => [...entries.filter(entry => ['item', 'weapon', 'armor', 'shield'].includes(entry.kind)
-    && !entry.deleted && entry.systems.some(system => c.systems.includes(system))), ...bombSnareVariants(c, entries)], [entries, c, persistentDamage])
+    && !entry.deleted && entry.systems.some(system => c.systems.includes(system))), ...bombSnareVariants(c, entries)], [entries, c])
   const itemsByKey = useMemo(() => {
     const map = new Map<string, ContentEntry>()
     for (const item of items) {
