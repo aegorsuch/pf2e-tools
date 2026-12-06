@@ -11860,6 +11860,7 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
         : enhanced.runes }
     }
     if (entry?.data.named_weapon_source === "Hunter's Dawn") enhanced = { ...enhanced, material: builtIn?.material }
+    if (entry?.data.named_weapon_source === 'Spiral Athame') enhanced = { ...enhanced, runes: enhanced.runes.slice(0, 3) }
     const result = withBlessedArmament(c, entries, withFavoredWeaponProgression(c, entries, weapon.id === GAUNTLET.id ? { ...enhanced,
       runes: enhanced.runes.filter((rune) => weaponRuneApplies(entries, enhanced, rune))
         .slice(0, Math.max(builtIn?.runes.length ?? 0, maxPropertyRunes(enhanced.potency, enhanced.material,

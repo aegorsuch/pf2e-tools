@@ -396,7 +396,7 @@ export function WeaponDamage({ name, value, minimum, extras, kind, range, scatte
       .map(([sides, count]) => `${count}d${sides}`).join('+')
     return `${dice}${group.bonus ? `${dice && group.bonus > 0 ? '+' : ''}${group.bonus}` : dice ? '' : '0'} ${group.formulaType}${!critical && targetComponents >= 0 && !/\bsplash\b/i.test(group.formulaType) ? ' (Target)' : ''}`
   }), ...unrolled].join(' + ')
-  return <span onClick={event => { event.preventDefault(); event.stopPropagation() }}><DamageRoll name={name} toggleResult preserveDamage resultOnButton buttonLabel={label} buttonText={`${label} ${formula}`}
+  return <span onClick={event => { event.preventDefault(); event.stopPropagation() }}><DamageRoll name={name} toggleResult preserveDamage resultOnButton hideTitle={!!critical} buttonLabel={label} buttonText={`${label} ${formula}`}
     damage={{ label: critical ? 'Crit Damage' : 'Damage', ...rolledComponents[0], minimum: critical && minimum !== undefined ? minimum * 2 : minimum,
       components: rolledComponents.slice(1).map(component => ({ ...component, groupType: rollGroupType(component) })),
       combineComponents: true, unrolled,
@@ -1765,7 +1765,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const shieldSource = shieldAttachmentSource(c, w)
         const unifiedBoss = isUnifiedLegionShield(shieldSource?.name)
         const propertyRuneLimit = (potency: number, material?: OwnedWeapon['material']) => unifiedBoss || scaleOfIgroonBoss(shieldSource, w) || scaleOfIgroonSpikes(shieldSource, w)
-          ? 4 : maxPropertyRunes(potency, material, runeCapacity)
+          ? 4 : a.entry?.data.named_weapon_source === 'Spiral Athame'
+          ? Math.min(3, maxPropertyRunes(potency, material, runeCapacity)) : maxPropertyRunes(potency, material, runeCapacity)
         const scaleRunes = scaleOfIgroonWeaponRunes(c, shieldSource, w).map(rune =>
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
         const spikesRunes = shieldSpikesWoundingRunes(c, w, shieldSource)

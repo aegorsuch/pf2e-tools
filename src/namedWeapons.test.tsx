@@ -131,7 +131,7 @@ it('provides Spiral Athame Dagger with scaled runes, skills, and Pharasma lifese
   onTestFinished(() => updateSettings(previous))
   updateSettings({ spiralAthameRunes: true })
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
-  const entries = mapAonHits(hits.filter(hit => ['Spiral Athame', 'Dagger', 'Vitalizing', 'Astral', 'Returning', 'Ghost Touch']
+  const entries = mapAonHits(hits.filter(hit => ['Spiral Athame', 'Dagger', 'Vitalizing', 'Astral', 'Returning', 'Ghost Touch', 'Flaming']
     .includes(String(hit._source?.name))), 'pf2e')
   const entry = gearPickerEntries(entries, 'weapon').find(item => item.data.named_weapon_source === 'Spiral Athame')!
   expect(specificMagicItemName(entry)).toBe('Spiral Athame Dagger')
@@ -154,15 +154,22 @@ it('provides Spiral Athame Dagger with scaled runes, skills, and Pharasma lifese
   expect(skills).toContain('Midwifery Lore')
   expect(skills.match(/\+4 <small>\(Spiral Athame\)<\/small>/g)).toHaveLength(2)
   const attack = weaponAttack(character, entries, weapon)
-  expect(attack.additionalDamage).toContainEqual(expect.objectContaining({ source: 'Spiral Athame', value: '1d8 vitality vs. eligible targets' }))
+  expect(attack.additionalDamage).not.toContainEqual(expect.objectContaining({ source: 'Spiral Athame' }))
   for (const displayOnly of [false, true]) {
     const markup = renderToStaticMarkup(<WeaponList c={character} entries={entries} save={() => {}} displayOnly={displayOnly} />)
     expect(markup).toContain('Spiral Athame Dagger')
     expect(markup).toContain('2d6 Persistent Vitality')
+    expect(markup).not.toContain('1d8 Vitality vs. eligible targets')
     expect(markup).toContain('Ward Against Undead')
     expect(markup).not.toContain('aria-label="Spiral Athame note"')
     expect(markup).toMatch(/<details><summary>Summary\s*<\/summary>[\s\S]*?The pommel of this[\s\S]*?worshippers of Urgathoa[\s\S]*?<\/details>/)
   }
+  const cappedWeapon = { ...weapon, runes: ['Flaming'] }
+  const topLevel = { ...character, level: 20, weapons: [cappedWeapon] }
+  expect(effectiveWeapon(topLevel, entries, cappedWeapon).runes)
+    .toEqual(['Vitalizing (Greater)', 'Astral (Greater)', 'Returning'])
+  expect(renderToStaticMarkup(<WeaponList c={{ ...topLevel, weapons: [weapon] }} entries={entries} save={() => {}} />))
+    .not.toContain('aria-label="Add property rune"')
   updateSettings({ spiralAthameRunes: false })
   expect(String(withNamedWeaponState(entry, weapon, 20)?.data.named_weapon_runes)).not.toContain('Returning')
 })

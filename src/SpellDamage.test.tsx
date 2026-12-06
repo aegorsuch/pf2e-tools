@@ -163,7 +163,9 @@ it('rolls doubled critical dice independently, with undoubled deadly, fatal, and
   button.props.onClick()
   expect(setResult).toHaveBeenCalledWith(expect.objectContaining({ result: [47, 7, 1, 11, 10, 1] }))
   expect(random).toHaveBeenCalledTimes(13)
-  expect(renderToStaticMarkup(element)).toContain('title="Crit Damage: 6d12+8 Piercing')
+  expect(renderToStaticMarkup(element)).not.toContain('title=')
+  expect(renderToStaticMarkup(WeaponDamage({ name: 'Test', value: '1d6 piercing', extras: [] })))
+    .toContain('title="Damage: 1d6 Piercing"')
   const oneHand = WeaponDamage({ name: 'Test', value: '1d6 piercing', extras: [],
     critical: { traits: ['Fatal Aim d12'], striking: 0, hands: 1, animalStrength: false } })
   const twoHands = WeaponDamage({ name: 'Test', value: '1d6 piercing', extras: [],

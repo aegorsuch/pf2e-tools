@@ -897,9 +897,9 @@ function withBloodRage(damage: Damage, bonus: number, name: string): Damage {
     ...(physical ? { bloodRageBleed: Math.floor(bonus / 2) } : {}) }
 }
 
-export function DamageRoll({ name, damage, actions, showLabel, showFormula, disabled, onRoll, toggleResult = false, preserveDamage = false, showNote = false, buttonText, buttonLabel, resultOnButton = false, omitDamageLabel = false }: {
+export function DamageRoll({ name, damage, actions, showLabel, showFormula, disabled, onRoll, toggleResult = false, preserveDamage = false, showNote = false, buttonText, buttonLabel, resultOnButton = false, omitDamageLabel = false, hideTitle = false }: {
   name: string; damage: Damage; actions?: string; showLabel?: boolean; disabled?: boolean; onRoll?: () => void
-  showFormula?: boolean; toggleResult?: boolean; preserveDamage?: boolean; showNote?: boolean; buttonText?: string; buttonLabel?: string; resultOnButton?: boolean; omitDamageLabel?: boolean
+  showFormula?: boolean; toggleResult?: boolean; preserveDamage?: boolean; showNote?: boolean; buttonText?: string; buttonLabel?: string; resultOnButton?: boolean; omitDamageLabel?: boolean; hideTitle?: boolean
 }) {
   const [result, setResult] = useState<DamageRollState>()
   const { higherBloodRageBleed } = getSettings()
@@ -926,7 +926,7 @@ export function DamageRoll({ name, damage, actions, showLabel, showFormula, disa
   return <span>
     <button type="button" disabled={disabled && !(toggleResult && result !== undefined)} className={actions ? 'spell-action-button' : undefined}
       aria-label={toggleResult && result !== undefined ? `Hide ${name}: ${damage.label} result`
-        : `Roll ${name}: ${damage.label}${damage.additional?.label ? ` and ${damage.additional.label}` : ''}`} title={`${actions ? `${actions}; ` : ''}${title}`}
+        : `Roll ${name}: ${damage.label}${damage.additional?.label ? ` and ${damage.additional.label}` : ''}`} title={hideTitle ? undefined : `${actions ? `${actions}; ` : ''}${title}`}
       onClick={() => {
         if (toggleResult && result !== undefined) {
           setResult(undefined)

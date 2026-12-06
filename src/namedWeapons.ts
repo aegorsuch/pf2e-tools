@@ -502,10 +502,6 @@ export function namedWeaponEnhancements(entry?: ContentEntry) {
 
 export function namedWeaponDamage(entry?: ContentEntry) {
   const source = entry?.data.named_weapon_source
-  if (source === 'Spiral Athame') return [{
-    source, value: '1d8 vitality vs. eligible targets',
-    note: 'Only against worshippers of Urgathoa or creatures that have created or summoned undead.',
-  }]
   if (source === 'Skeletal Claw') return [{
     source, value: '1d4 persistent void',
     note: 'Against living creatures only. Critical hit: 1d10 persistent void instead. Suppressed while the summoned undead retains temporary HP from this weapon; those HP last 1 minute.',
