@@ -8827,6 +8827,8 @@ export const weaponStackQuantity = (weapon: OwnedWeapon) =>
 
 function animalFeatureWeapon(entries: ContentEntry[], weapon: OwnedWeapon) {
   const entry = weaponEntry(entries, weapon.name, weapon.id)
+  if (entry && getSettings().animalFeatureTekkoKagi && entry.systems.includes('pf2e')
+    && /^tekko-kagi$/i.test(namedWeaponBaseName(entry))) return 'Claws'
   if (!entry || weaponCategory(entry) !== 'Unarmed' || isRanged(entry)) return undefined
   if (/\bclaws?\b/i.test(weapon.name)) return 'Claws'
   if (/\b(?:jaws?|teeth|tusks?)\b/i.test(weapon.name)) return 'Jaws'
@@ -12103,7 +12105,8 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   const formAttack = form?.attacks.find(entry => entry.id === w.id)
   if (formAttack) entry = formAttack
   const animalFeature = animalFeatureWeapon(entries, w)
-  if (entry && !formAttack && animalFeature && activeAnimalFeatures(c, entries).includes(animalFeature)) {
+  const animalFeatureActive = !!entry && !formAttack && !!animalFeature && activeAnimalFeatures(c, entries).includes(animalFeature)
+  if (entry && animalFeature && animalFeatureActive) {
     const finesseJaws = animalFeature === 'Jaws' && (getSettings().animalFeatureFinesseJaws
       || c.feats.some(feat => /^Tusks(?: \(Orc\))?$/i.test(feat.name)))
     const spellAttack = animalFeature === 'Claws' ? ANIMAL_FEATURE_CLAWS : ANIMAL_FEATURE_JAWS
@@ -12117,6 +12120,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     const existingTraits = new Set(entry.traits.map(trait => trait.toLowerCase()))
     entry = { ...entry,
       traits: [...entry.traits, ...[...spellAttack.traits, ...(finesseJaws ? ['Finesse'] : [])]
+        .filter(trait => trait !== 'Unarmed' || weaponCategory(entry) === 'Unarmed')
         .filter(trait => !existingTraits.has(trait.toLowerCase()))],
       data: die && die.size < minimum
         ? { ...entry.data, damage: damage.replace(/^(\d+d)\d+/i, `$1${minimum}`) } : entry.data }
@@ -12726,6 +12730,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
       || c.systems.includes('sf2e') && c.className === 'Mechanic' && c.level >= 5 && rank >= 2
       || isThaumaturge(c) && c.level >= 5 && thaumaturgeImplements(c).includes('Weapon') && c.thaumaturge?.weaponId === w.id
       || isSoldier(c) && c.level >= 5 && traits.some(trait => /^(?:area|automatic)(?:\s|$)/i.test(trait))),
+    animalStrengthCritical: animalFeatureActive && activeFeatsNamed(c, 'Animal Strength').length > 0,
     propulsiveShield,
     criticalNote: w.id === venomousVeskJaws.id ? `${dice} persistent poison damage on a critical hit.`
       : formAttack?.data.critical_bleed ? `${formAttack.data.critical_bleed} persistent bleed on a critical hit.`

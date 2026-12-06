@@ -14,7 +14,7 @@ import { damageGroupingType, DamageRoll, MultipleDamageRoll, spellDamage } from 
 import { activeEnergyMutagen } from './mutagens'
 import { shieldDamageChange, shieldTemporaryHp } from './builder'
 import { ABILITY_LABEL, APEX_AUGMENTATIONS, MOBILITY_ENHANCER_SPEEDS, activeApexAugmentation, armorBulk, armorStrengthMet, installedApexAugmentations } from './builder'
-import { barbarianInstinct, canUseEmptyQuiver, canUseStabbingShot, classHandwrapKind, giantRageEnlargesWeapon, isGiantWeapon, weaponStackQuantity } from './builder'
+import { activeAnimalFeatures, barbarianInstinct, canUseEmptyQuiver, canUseStabbingShot, classDifficultyClass, classHandwrapKind, giantRageEnlargesWeapon, isGiantWeapon, weaponStackQuantity } from './builder'
 import { addBombEquipment, gradedItemBase, isLowestGrade, setBombEquipmentQty } from './gradedItems'
 import { preparedByCategory } from './FormulasSection'
 import { equipmentDisplayName, specificMagicItemName } from './equipmentGroups'
@@ -121,7 +121,7 @@ const damageRuneSummary = (weapon: OwnedWeapon, attack: ReturnType<typeof weapon
               : source === 'Poison (Greater)' ? '2d10 persistent poison damage on a critical hit; poison damage from this weapon ignores poison resistance.'
             : source === 'Flaming' ? '1d10 persistent fire damage on a critical hit.'
               : source === 'Flaming (Greater)' ? '2d10 persistent fire damage on a critical hit; fire damage from this weapon ignores fire resistance.'
-                : source === 'Frost' || source === 'Frost (Greater)' ? `Critical hit: DC ${source === 'Frost' ? 24 : 34} Fortitude or slowed 1 until the end of your next turn.${source === 'Frost (Greater)' ? ' Cold damage from this weapon ignores cold resistance.' : ''}`
+                : source === 'Frost' || source === 'Frost (Greater)' ? `Critical hit: DC ${source === 'Frost' ? 24 : 34} Fortitude or slowed 1 until the end of your next turn.`
                 : source === 'Ashen' ? 'On hit, target must attempt a DC 25 Will save or be confused for 1 round.'
                   : source === 'Ashen (Greater)' ? 'On hit, target must attempt a DC 35 Will save or be confused for 1 round; critical failure extends confusion to 1 minute.'
                     : source === 'Decaying' || source === 'Decaying (Greater)'
@@ -237,6 +237,35 @@ function formatDamageTypes(value: string) {
   const physical: Record<string, string> = { b: 'Bludgeoning', p: 'Piercing', s: 'Slashing', e: 'Electricity', f: 'Fire' }
   return value.replace(/\b(?:b|p|s|e|f|bludgeoning|piercing|slashing|acid|bleed|cold|electricity|fire|force|mental|poison|sonic|spirit|vitality|void|positive|negative|precision|persistent|splash)\b/gi,
     type => physical[type.toLowerCase()] ?? type[0].toUpperCase() + type.slice(1).toLowerCase())
+}
+
+function weaponCriticalDetails(parts: DamagePart[], animalStrength: boolean, brawlingEffect?: string) {
+  const criticalParts = parts.filter(part => /\bcritical hit\b/i.test(part.note ?? ''))
+  if (!criticalParts.length && !animalStrength && !brawlingEffect) return undefined
+  const damage = parts.flatMap(part => {
+    const note = part.note ?? ''
+    const critical = /\bcritical hit:\s*(\d+(?:d\d+)?\s+(?:persistent\s+)?\w+)\s+(?:damage|instead)/i.exec(note)
+      ?? /\b(\d+(?:d\d+)?\s+(?:persistent\s+)?\w+)\s+damage on a critical hit/i.exec(note)
+    if (critical) return [formatDamageTypes(critical[1])]
+    return /^\d+(?:d\d+)?\s+persistent\s+\w+$/i.test(part.value) ? [formatDamageTypes(part.value)] : []
+  })
+  if (animalStrength) damage.push('1d6 Persistent Bleed')
+  const groupedDamage = new Map<string, string[]>()
+  for (const value of damage) {
+    const persistent = /\bpersistent\b/i.test(value)
+    const type = persistent ? value.replace(/^\d+(?:d\d+)?\s+/i, '') : value
+    const values = groupedDamage.get(type) ?? []
+    if (!persistent || !values.includes(value)) groupedDamage.set(type, [...values, value])
+  }
+  const uniqueDamage = [...groupedDamage].sort(([a], [b]) =>
+    a.replace(/^persistent\s+/i, '').localeCompare(b.replace(/^persistent\s+/i, '')))
+    .map(([type, values]) => values.join(/^persistent\b/i.test(type) ? ' or ' : ' + '))
+  const notes = criticalParts.map(part => `${part.source}: ${part.note}`)
+  if (animalStrength) notes.push('Animal Strength: 1d6 persistent bleed on a critical hit.')
+  return [
+    ...(uniqueDamage.length ? [`Crit Damage: ${uniqueDamage.join(' + ')}.`] : []),
+    ...((brawlingEffect || notes.length) ? [`Crit Effects: ${[brawlingEffect, ...notes].filter(Boolean).join(' ')}`] : []),
+  ].join(' ')
 }
 
 function parseWeaponDamage(value: string, baseType: string) {
@@ -1573,6 +1602,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
     const entry = weaponEntry(entries, weapon.name, weapon.id)
     return /^tekko-kagi$/i.test(String(entry?.data.named_weapon_base ?? entry?.name ?? weapon.name).trim())
   })
+  const mergedAnimalClaws = tekkoKagi && getSettings().animalFeatureTekkoKagi
+    && activeAnimalFeatures(c, entries).includes('Claws')
   const replacedTails = new Set(weapons.flatMap(weapon => tailbladeInheritance(c, entries, weapon).replacedTailIds))
   const sorted = weapons.filter(weapon => !replacedTails.has(weapon.id)
     && !(equippedGauntlet && weapon.name === 'Shield Bash' && !!shieldAttachmentSource(c, weapon))
@@ -1580,6 +1611,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
     && (!sparkGauntlet || weapon.name !== SPARK_FIST.name)
     && (!crimsonClaw || weapon.name !== FIST.name && !/^(?:vesk )?claws?$/i.test(weapon.name.trim()))
     && (!tekkoKagi || weapon.name !== FIST.name)
+    && !(mergedAnimalClaws && /\bclaws?\b/i.test(weapon.name)
+      && weaponCategory(weaponEntry(entries, weapon.name, weapon.id)) === 'Unarmed')
     && !(weapon.attachedTo && ['Bayonet', 'Reinforced Stock'].includes(weapon.name)
       && weapons.some(source => source.id === weapon.attachedTo && source.attachedWeapon === weapon.name))
     && (!weapon.attachedTo || !!shieldAttachmentSource(c, weapon) || weaponEquipped(c, entries, weapon)))
@@ -1915,20 +1948,21 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               attack: weaponAttack(c, entries, stabbingWeapon, { stabbingShot: true }) }] : [])]
           .map(summary => {
             const boostDamage = boost && boostActive ? weaponBoostDamage(summary.attack.entry, summary.attack.traits) : undefined
+            const damageParts = [
+              ...damageRuneSummary(summary.weapon, summary.attack, entries, !!forms.length || card),
+              ...upgradeDamageSummary(summary.attack),
+              ...mechanicDamageSummary(c, w, summary.attack),
+              ...(boostDamage
+                ? [{ source: 'Boost', value: boostDamage,
+                  note: "Applies to the next damaging attack until the end of your next turn; don't double this damage on a critical hit." }] : []),
+              ...(intensified ? [{ source: 'Intensified Element Stance', value: `${intensified.dice}d6 ${intensified.type} (conditional)`,
+                note: `Only against ${intensified.targets}.` }] : []),
+            ]
             return { ...summary,
             attackForm: (summary.form?.endsWith('Melee') ? 'Melee' : summary.form) ?? (summary.attack.entry
             ? isRanged(summary.attack.entry) ? 'Ranged' : 'Melee' : undefined),
             fulminatingShot: fulminatingShotDamage(c, summary.attack.entry),
-            strikeNote: namedWeaponStrikeNote(summary.attack.entry), damageRunes: mergePersistentDamage([
-            ...damageRuneSummary(summary.weapon, summary.attack, entries, !!forms.length || card),
-            ...upgradeDamageSummary(summary.attack),
-            ...mechanicDamageSummary(c, w, summary.attack),
-            ...(boostDamage
-              ? [{ source: 'Boost', value: boostDamage,
-                note: "Applies to the next damaging attack until the end of your next turn; don't double this damage on a critical hit." }] : []),
-            ...(intensified ? [{ source: 'Intensified Element Stance', value: `${intensified.dice}d6 ${intensified.type} (conditional)`,
-              note: `Only against ${intensified.targets}.` }] : []),
-          ]) }
+            strikeNote: namedWeaponStrikeNote(summary.attack.entry), damageParts, damageRunes: mergePersistentDamage(damageParts) }
           }).sort((left, right) => Number(left.attackForm !== 'Melee') - Number(right.attackForm !== 'Melee'))
         const inlineRange = (summary: (typeof attackSummaries)[number]) =>
           summary.attack.range > 0 && (summary.attackForm === 'Ranged' || summary.attackForm === 'Thrown')
@@ -1937,7 +1971,12 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             || summary.attackForm === 'Ranged' && (summary.attack.entry && !isRanged(summary.attack.entry)
               || summary.attack.traits.some(trait => /^thrown(?:\s|$)/i.test(trait))) ? 'Thrown'
             : summary.attackForm ? 'Ranged' : undefined
-        const attackLine = (summary: (typeof attackSummaries)[number]) => <>
+        const attackLine = (summary: (typeof attackSummaries)[number]) => {
+          const tekko = /^tekko-kagi$/i.test(String(summary.attack.entry?.data.named_weapon_base ?? summary.attack.entry?.name ?? '').trim())
+          const dc = classDifficultyClass(c, entries)
+          const brawling = tekko ? `Brawling critical specialization (when available): Fortitude ${dc === undefined ? 'save against your class DC' : `DC ${dc}`} or slowed 1 until the end of your next turn.` : undefined
+          const critical = weaponCriticalDetails(summary.damageParts, summary.attack.animalStrengthCritical, brawling)
+          return <>
           <WeaponAttackBonuses label={`${displayName} ${summary.form ? `${summary.form} ` : ''}attack`} attack={summary.attack}
             kind={attackKind(summary)} range={inlineRange(summary) ? summary.attack.range : undefined}
             critical19={natural19Matters(c, entries, summary.weapon, summary.attack)} />
@@ -1953,9 +1992,12 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               && <SourceNote source="Emblazon Armament" note="Includes a +1 status bonus to damage with your deity's favored weapon." />}{!!summary.attack.telluricDamage && <SourceNote
             source="Telluric Power" note={`Includes +${summary.attack.telluricDamage} circumstance damage while you and your target stand on the same earth or stone surface. Circumstance bonuses do not stack.`} />}{summary.strikeNote && <SourceNote
             source={String(summary.attack.entry?.data.named_weapon_source ?? summary.attack.entry?.data.special_weapon_source)}
-            note={summary.strikeNote} />}{summary.damageRunes.map((rune, runeIndex) => rune.note
-              ? <SourceNote key={`${rune.source}:${runeIndex}`} source={rune.source} note={rune.note} inlineSource={rune.source === 'Gravity Weapon' || rune.source === 'Pharasma (Moderate Boon)'} /> : null)}</>}
+            note={summary.strikeNote} />}{summary.damageParts.map((rune, runeIndex) => rune.note
+              && !/\bcritical hit\b/i.test(rune.note)
+              ? <SourceNote key={`${rune.source}:${runeIndex}`} source={rune.source} note={rune.note} inlineSource={rune.source === 'Gravity Weapon' || rune.source === 'Pharasma (Moderate Boon)'} /> : null)}
+            {critical && <SourceNote source="Critical" note={critical} showSourceInNote={false} />}</>}
         </>
+        }
         const selectedDamageMode = !!w.weaponMode || modularDamageModes(a.entry).length > 0
         const activeRunes = forms.length ? w.runes : card
           ? enhanced.runes.filter(rune => weaponRuneApplies(entries, enhanced, rune)) : enhanced.runes

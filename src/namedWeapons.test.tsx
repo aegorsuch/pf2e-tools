@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Children, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { expect, it, onTestFinished, vi } from 'vitest'
-import { combinationForms, combinationName, effectiveWeapon, equippedHands, gearPickerEntries, isFavoredWeapon, isMagicItem, movementSpeeds, oakenResilience, resistances, savingThrowBreakdown, unconventionalWeaponChoice, weaponAttack, weaponEntry, weaponEquipped, weaponHands } from './builder'
+import { classDifficultyClass, combinationForms, combinationName, effectiveWeapon, equippedHands, gearPickerEntries, isFavoredWeapon, isMagicItem, movementSpeeds, oakenResilience, resistances, savingThrowBreakdown, unconventionalWeaponChoice, weaponAttack, weaponEntry, weaponEquipped, weaponHands } from './builder'
 import { WeaponList } from './GearSection'
 import { mapAonHit, mapAonHits } from './aon'
 import { RETAINED_LEGACY_EQUIPMENT_IDS } from './aonQuery'
@@ -13,7 +13,7 @@ import { getSettings, updateSettings } from './settings'
 import { SkillsSection } from './SkillsSection'
 import { StatusesContent, StatusesSummary } from './StatusesSection'
 import { gearAccess } from './gearAccess'
-import { CLAN_PISTOL, HAFT_STRIKER_WEAPON, HUNTERS_ARROWHEADS, homebrewWeapons } from './supplemental'
+import { CLAN_PISTOL, HAFT_STRIKER_WEAPON, HUNTERS_ARROWHEADS, IRUXI_CLAWS, homebrewWeapons } from './supplemental'
 import { hunterArrowheadBonus, ownedWeapons } from './builder'
 import type { Character, ContentEntry, OwnedWeapon } from './types'
 
@@ -96,6 +96,75 @@ it('hides Fist when a Tekko-Kagi is owned, including named and stowed variants',
       expect(html).toContain('Tekko-Kagi')
       expect(weapon.name).toBe(name)
     }
+  }
+})
+
+it('merges Animal Feature claws into tekko-kagi and combines critical damage and effects', () => {
+  const previous = getSettings()
+  onTestFinished(() => updateSettings(previous))
+  updateSettings({ animalFeatureTekkoKagi: true, skeletalClawEnhancements: true, gauntletHandwrapRunes: true })
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = [...mapAonHits(hits.filter(hit => ['Skeletal Claw', 'Tekko-Kagi', 'Fighter'].includes(String(hit._source?.name))), 'pf2e'), IRUXI_CLAWS]
+  const feats = [{ name: 'Advanced Warden', type: 'Class Feat', level: 4, choice: 'Animal Feature' },
+    { name: 'Animal Strength', type: 'Class Feat', level: 6 }]
+  const saved = owned('Skeletal Claw')
+  const hero: Character = { ...c, level: 9, classKeyAbility: 'str', feats,
+    weapons: [saved], activeSpells: ['Animal Feature'], animalFeature: 'Claws' }
+  const attack = weaponAttack(hero, entries, saved)
+  expect(attack.entry?.data.damage).toBe('1d6 S')
+  expect(attack.damage).toMatch(/^2d6/)
+  expect(attack.animalStrengthCritical).toBe(true)
+  expect(attack.traits).not.toContain('Unarmed')
+  expect(ownedWeapons(hero, entries).some(item => item.name === 'Claws (Animal Feature)')).toBe(false)
+  expect(weaponAttack(hero, entries, owned('Tekko-Kagi')).entry?.data.damage).toBe('1d6 S')
+  for (const displayOnly of [false, true]) {
+    const markup = renderToStaticMarkup(<WeaponList c={hero} entries={entries} save={() => {}} displayOnly={displayOnly} />)
+    expect(markup).toContain('Skeletal Claw Tekko-Kagi')
+    expect(markup).not.toContain('aria-label="Roll Claws attack"')
+    expect(markup).toContain('Crit Damage: 1d6 Persistent Bleed + 1d10 Persistent Void.')
+    expect(markup).toContain(`Fortitude DC ${classDifficultyClass(hero, entries)}`)
+    expect(markup).toContain('or slowed 1 until the end of your next turn')
+    expect(markup).toContain('Brawling critical specialization (when available)')
+    expect(markup).toContain('Against living creatures only')
+  }
+  expect(hero.weapons).toEqual([saved])
+  const claws = { ...owned('Claws'), id: IRUXI_CLAWS.id }
+  const withClaws = { ...hero, weapons: [saved, claws] }
+  expect(renderToStaticMarkup(<WeaponList c={withClaws} entries={entries} save={() => {}} />))
+    .not.toContain('aria-label="Roll Claws attack"')
+  expect(renderToStaticMarkup(<WeaponList c={{ ...withClaws, activeSpells: [] }} entries={entries} save={() => {}} />))
+    .toContain('aria-label="Roll Claws attack"')
+  expect(withClaws.weapons).toEqual([saved, claws])
+  const inactive = { ...hero, activeSpells: [] }
+  expect(weaponAttack(inactive, entries, saved).entry?.data.damage).toBe('1d4 S')
+  expect(weaponAttack(inactive, entries, saved).animalStrengthCritical).toBe(false)
+  expect(weaponAttack({ ...hero, feats: feats.slice(0, 1) }, entries, saved).animalStrengthCritical).toBe(false)
+  updateSettings({ animalFeatureTekkoKagi: false })
+  expect(weaponAttack(hero, entries, saved).entry?.data.damage).toBe('1d4 S')
+  expect(ownedWeapons(hero, entries).some(item => item.name === 'Claws (Animal Feature)')).toBe(true)
+})
+
+it('keeps greater frost critical effect without a cold resistance note', () => {
+  const weapon = { ...owned('Tekko-Kagi'), runes: ['Frost (Greater)'] }
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = mapAonHits(hits.filter(hit => hit._source?.name === 'Tekko-Kagi'), 'pf2e')
+  const markup = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [weapon] }} entries={entries} save={() => {}} />)
+  expect(markup).toContain('Critical hit: DC 34 Fortitude or slowed 1')
+  expect(markup).not.toContain('Cold damage from this weapon ignores cold resistance.')
+})
+
+it('shows Animal Strength critical bleed on unmerged claws and jaws only while active', () => {
+  const hero: Character = { ...c, level: 9, feats: [
+    { name: 'Advanced Warden', type: 'Class Feat', level: 4, choice: 'Animal Feature' },
+    { name: 'Animal Strength', type: 'Class Feat', level: 6 },
+  ], activeSpells: ['Animal Feature'], animalFeature: 'Claws', weapons: [] }
+  for (const feature of ['Claws', 'Jaws'] as const) {
+    const character = { ...hero, animalFeature: feature }
+    const attack = ownedWeapons(character, []).find(item => item.name === `${feature} (Animal Feature)`)!
+    expect(weaponAttack(character, [], attack).animalStrengthCritical).toBe(true)
+    expect(renderToStaticMarkup(<WeaponList c={character} entries={[]} save={() => {}} />))
+      .toContain('Crit Damage: 1d6 Persistent Bleed.')
+    expect(weaponAttack({ ...character, feats: hero.feats.slice(0, 1) }, [], attack).animalStrengthCritical).toBe(false)
   }
 })
 

@@ -66,6 +66,8 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
     description: 'Living Weapon can grant a spider leg unarmed attack: 1d4 piercing, finesse, and reach.' },
   { key: 'animalFeatureFinesseJaws', label: 'Animal Feature Finesse Jaws',
     description: 'Animal Feature jaws deal 1d6 piercing damage and gain finesse; existing jaws keep a higher damage die.' },
+  { key: 'animalFeatureTekkoKagi', label: 'Animal Feature Claws Enhance Tekko-Kagi',
+    description: 'Active Animal Feature claws merge with tekko-kagi and raise their damage die to at least d6.' },
   { key: 'necksplitterScaling', label: 'Orc Necksplitter Automatic Enhancements',
     description: 'Orc necksplitters gain Serrating, Wounding, Keen, and Bloodthirsty as levels and rune capacity permit, and become orichalcum at level 18. Bloodragers do not gain Wounding.' },
   { key: 'shieldSpikesWounding', label: 'Shield Spikes Wounding',

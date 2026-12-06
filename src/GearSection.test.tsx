@@ -3813,8 +3813,13 @@ it.each([
   expect(withoutDamageRollMarkup(markup)).toContain(`Damage 2d8 Slashing + ${formattedDamage}`)
   expect(markup).not.toContain('class="gear-damage"')
   if (note) {
-    expect(markup).toContain(`title="${note} (${rune})"`)
-    expect(markup).toContain(`aria-label="${rune} note"`)
+    if (/critical hit/i.test(note)) {
+      expect(markup).toContain(`${rune}: ${note}`)
+      expect(markup).toContain('aria-label="Critical note"')
+    } else {
+      expect(markup).toContain(`title="${note} (${rune})"`)
+      expect(markup).toContain(`aria-label="${rune} note"`)
+    }
     expect(markup).not.toContain(`*</button> (${rune})`)
     expect(markup).toContain('popover="auto"')
   }
