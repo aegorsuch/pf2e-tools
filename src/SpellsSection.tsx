@@ -778,6 +778,14 @@ export function SummonPlantActions({ c, save, entry, rank, disabled, slainCreatu
   </>
 }
 
+function ZealousConvictionCheckbox({ c, save, rank, disabled = false }: Pick<SectionProps, 'c' | 'save'> & {
+  rank: number; disabled?: boolean
+}) {
+  const active = c.zealousConvictionRank !== undefined
+  return <input type="checkbox" aria-label="Zealous Conviction active (spell)" checked={active} disabled={!active && disabled}
+    onChange={event => save({ zealousConvictionRank: event.target.checked ? rank : undefined })} />
+}
+
 export function ZealousConvictionToggle({ c, save, rank }: Pick<SectionProps, 'c' | 'save'> & { rank: number }) {
   return <label><input type="checkbox" aria-label="Zealous Conviction active on self" checked={c.zealousConvictionRank !== undefined}
     onChange={event => save({ zealousConvictionRank: event.target.checked ? rank : undefined })} /> Zealous Conviction</label>
@@ -1100,6 +1108,7 @@ function SlotSpellStatus({ c, entries, save, entry, rank, disabled }: SectionPro
   entry: ContentEntry; rank: number; disabled?: boolean
 }) {
   const name = entry.name
+  if (name === 'Zealous Conviction') return <ZealousConvictionCheckbox c={c} save={save} rank={rank} disabled={disabled} />
   if (['Tailwind', 'Summon Celestial'].includes(name)
     || !AUTOMATED_SPELL_EFFECTS.includes(name) && !['Shield', 'Bone Shield', 'False Vitality'].includes(name)) return null
   const active = name === 'Magic Hide' ? isMagicHideActive(c, entries)
@@ -1269,7 +1278,7 @@ function bloodRageSpellDamage(c: Character, entries: ContentEntry[], entry?: Con
   return activeFeatsNamed(c, 'Exultant Blood Magic').length ? damage * 2 : damage + 3
 }
 
-export function SpellItem({ c, entries = [], name, nameControl, entry, note, onRemove, active, onToggle, activeLabel, activeActions, children, inlineControls, effectControls, effectRank, rank, saveDC, attackBonus, unarmedAttack, germinatorAttack, actionControls, spellcastingModifier, durationControl, tradition }: {
+export function SpellItem({ c, entries = [], name, nameControl, entry, note, onRemove, active, onToggle, activeLabel, activeActions, children, inlineControls, statusControl, effectControls, effectRank, rank, saveDC, attackBonus, unarmedAttack, germinatorAttack, actionControls, spellcastingModifier, durationControl, tradition }: {
   c: Character
   entries?: ContentEntry[]
   name: string; entry?: ContentEntry; note?: ReactNode; onRemove?: () => void
@@ -1279,6 +1288,7 @@ export function SpellItem({ c, entries = [], name, nameControl, entry, note, onR
   activeActions?: string
   children?: ReactNode
   inlineControls?: ReactNode
+  statusControl?: ReactNode
   effectControls?: ReactNode
   effectRank?: number
   actionControls?: ReactNode
@@ -1299,6 +1309,7 @@ export function SpellItem({ c, entries = [], name, nameControl, entry, note, onR
     <li className="innate-spell-row">
       <div className="innate-spell-name">
         <div className="spell-title">{nameControl ?? <EntryDescription name={name} entry={entry} />}
+          {statusControl}
           {onRemove && <button type="button" className="spell-remove" aria-label={`Remove ${name}`} title="Remove"
             onClick={() => confirmRemoval(`spell "${name}"`, onRemove)}>×</button>}
           {onToggle && <input type="checkbox" aria-label={`${name} active (spell)`} checked={!!active}
@@ -1416,7 +1427,7 @@ function spellMetadataBase(entry: ContentEntry | undefined, rank: number, c: Cha
   }
 }
 
-function InnateSpellRow({ c, entries, grant, note, active, onToggle, activeLabel, inlineControls, effectControls, effectRank, actionControls, children, saveDC, attackBonus, spellcastingModifier }: {
+function InnateSpellRow({ c, entries, grant, note, active, onToggle, activeLabel, inlineControls, statusControl, effectControls, effectRank, actionControls, children, saveDC, attackBonus, spellcastingModifier }: {
   c: Character
   entries: ContentEntry[]
   grant: ReturnType<typeof grantedFeatSpells>[number]
@@ -1425,6 +1436,7 @@ function InnateSpellRow({ c, entries, grant, note, active, onToggle, activeLabel
   onToggle?: (value: boolean) => void
   activeLabel?: string
   inlineControls?: ReactNode
+  statusControl?: ReactNode
   effectControls?: ReactNode
   effectRank?: number
   actionControls?: ReactNode
@@ -1435,7 +1447,7 @@ function InnateSpellRow({ c, entries, grant, note, active, onToggle, activeLabel
 }) {
   return <SpellItem c={c} entries={entries} name={grant.entry.name} entry={grant.entry} rank={grant.rank} note={note}
     tradition={grant.rule.tradition}
-    active={active} onToggle={onToggle} activeLabel={activeLabel} inlineControls={inlineControls} effectControls={effectControls} effectRank={effectRank}
+    active={active} onToggle={onToggle} activeLabel={activeLabel} inlineControls={inlineControls} statusControl={statusControl} effectControls={effectControls} effectRank={effectRank}
     actionControls={actionControls ?? (grant.source === "Avatar's Audience"
       ? <ActionIcon actions="1 minute" showOther /> : undefined)}
     saveDC={saveDC} attackBonus={attackBonus} spellcastingModifier={spellcastingModifier}>
@@ -2437,7 +2449,8 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       spellcastingModifier: ability ? abilityMod(c.abilities[ability]) : undefined,
       note: notes.length ? <>{notes.map((note, index) => <span key={index}>{index > 0 && '; '}{note}</span>)}</> : undefined }
   }
-  const buffProps = (name: string, source?: string) => {
+  const buffProps = (name: string, source?: string, rank = Math.ceil(c.level / 2)) => {
+    if (name === 'Zealous Conviction') return { statusControl: <ZealousConvictionCheckbox c={c} save={save} rank={rank} /> }
     const specialAlly = name === 'Summon Animal' && source === 'Creature Ally' && c.systems.includes('sf2e')
       && ['Vesk', 'Shirren', 'Lashunta', 'Pahtra'].includes(c.ancestry ?? '')
     if (specialAlly || name !== 'Summon Animal' && !AUTOMATED_SPELL_EFFECTS.includes(name)) return {}
@@ -2694,7 +2707,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       inlineControls={<>{inlineControls(slot.entry.name, slot.rank, slot.grant?.source)}
         {slot.grant?.rule.kind === 'innate' && <InnateSpellUses c={c} save={save} grant={slot.grant} />}</>}
       effectControls={effectControls(slot.entry.name)} effectRank={activeRank(slot.entry.name)}
-      {...buffProps(slot.entry.name, slot.grant?.source)}>
+      {...buffProps(slot.entry.name, slot.grant?.source, slot.rank)}>
       {controls(slot.entry.name, slot.rank, modifier)}
     </SpellItem>
     return <li className="spellbook-row" key={slot.key}>
@@ -2923,7 +2936,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
           : ['Summon Fiend', 'Summon Celestial'].includes(spell.name) ? <SummonFiendActions c={c} entries={entries} save={save} entry={entry} rank={rank} />
           : spell.name === 'Summon Plant or Fungus' ? <SummonPlantActions c={c} save={save} entry={entry} rank={rank} /> : undefined}
         inlineControls={inlineControls(spell.name, rank)} effectControls={effectControls(spell.name)}
-        effectRank={activeRank(spell.name)} {...buffProps(spell.name)}
+        effectRank={activeRank(spell.name)} {...buffProps(spell.name, undefined, rank)}
         onRemove={spell.index >= 0 ? () => save({ spells: spells.filter((saved, index) => necromancer
           ? saved.name.toLowerCase() !== spell.name.toLowerCase() : index !== spell.index),
           ...spellRemovalChange(c, spell.name) }) : undefined}>
@@ -3038,7 +3051,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
               : grant.entry.name === 'Summon Plant or Fungus' ? <SummonPlantActions c={c} save={save} entry={grant.entry} rank={grant.rank} /> : undefined}
           inlineControls={<>{inlineControls(grant.entry.name, grant.rank, grant.source)}
             {sharedCast ?? <InnateSpellUses c={c} save={save} grant={grant} />}</>}
-          effectControls={effectControls(grant.entry.name)} effectRank={activeRank(grant.entry.name)} {...buffProps(grant.entry.name, grant.source)}>
+          effectControls={effectControls(grant.entry.name)} effectRank={activeRank(grant.entry.name)} {...buffProps(grant.entry.name, grant.source, grant.rank)}>
           {controls(grant.entry.name, grant.rank, details.spellcastingModifier, grant.entry)}
         </SpellItem>
       }
@@ -3646,7 +3659,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
                 additionalGrants={grants.slice(1)} /></>}
               effectControls={effectControls(grant.entry.name)}
               effectRank={activeRank(grant.entry.name)}
-              {...buffProps(grant.entry.name, grant.source)}>
+              {...buffProps(grant.entry.name, grant.source, grant.rank)}>
               {controls(grant.entry.name, grant.rank, details.spellcastingModifier, grant.entry)}
             </InnateSpellRow>
           })}</ul>
@@ -3679,7 +3692,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
                 attackBonus={details ? details.attackBonus : !casting && beastmasterCasting
                   ? abilityMod(c.abilities.wis) + proficiencyBonus(beastmasterCasting, c.level) - spellPenalty('wis')
                   : classSpellDC === undefined ? undefined : classSpellDC - 10}
-                saveDC={details ? details.dc : !casting && beastmasterCasting ? 10 + abilityMod(c.abilities.wis) + proficiencyBonus(beastmasterCasting, c.level) - spellPenalty('wis') : classSpellDC} {...buffProps(s.name)}
+                saveDC={details ? details.dc : !casting && beastmasterCasting ? 10 + abilityMod(c.abilities.wis) + proficiencyBonus(beastmasterCasting, c.level) - spellPenalty('wis') : classSpellDC} {...buffProps(s.name, undefined, Math.ceil(c.level / 2))}
                 onRemove={s.index >= 0 ? () => save({ spells: spells.filter((_, index) => index !== s.index),
                   ...spellRemovalChange(c, s.name) }) : undefined}>
                 {controls(s.name, Math.ceil(c.level / 2), focusModifier)}
@@ -3715,6 +3728,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
               ?? { id: FIST.id, name: FIST.name, potency: 0, striking: 0, runes: [] }) : undefined
           return <SpellItem c={c} entries={entries} key={`${spell.source.id}:${index}`}
           name={spell.name} entry={spell.entry} rank={spell.rank}
+          statusControl={spell.name === 'Zealous Conviction' ? <ZealousConvictionCheckbox c={c} save={save} rank={spell.rank} /> : undefined}
           active={spell.name === 'Avatar' && isAncestralEmbrace(spell.source.name) ? !!c.activeSpells?.includes(ANCESTRAL_AVATAR)
             : ['Environmental Endurance', 'Mystic Armor', 'Speak with Plants', 'Vanishing Tracks'].includes(spell.name) ? isSpellActive(c, entries, spell.name) : undefined}
           onToggle={spell.name === 'Avatar' && isAncestralEmbrace(spell.source.name)

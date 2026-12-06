@@ -164,6 +164,10 @@ it('provides Spiral Athame Dagger with scaled runes, skills, and Pharasma lifese
     expect(markup).toContain('Ward Against Undead')
     expect(markup).not.toContain('aria-label="Spiral Athame note"')
     expect(markup).toMatch(/<details><summary>Summary\s*<\/summary>[\s\S]*?The pommel of this[\s\S]*?worshippers of Urgathoa[\s\S]*?<\/details>/)
+    const headings = ['Destruction', 'Peaceful Rest', 'Summary', 'Ward Against Undead']
+      .map(name => markup.indexOf(`<details><summary>${name}`))
+    expect(headings.every(index => index >= 0)).toBe(true)
+    expect(headings).toEqual([...headings].sort((a, b) => a - b))
   }
   const cappedWeapon = { ...weapon, runes: ['Flaming'] }
   const topLevel = { ...character, level: 20, weapons: [cappedWeapon] }
@@ -1209,6 +1213,15 @@ const namedCatalog: ContentEntry[] = [...catalog, rune('Ghost Touch'), rune('Vor
   melee('Rapier', '1d6 piercing', ['Finesse', 'Deadly d8', 'Disarm']),
   gunMelee, gunRanged, shadowpiercer, callooh, fallenStars, finalStand,
 ]
+
+it.each([false, true])('alphabetizes named weapon sections in both views (%s)', displayOnly => {
+  const markup = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [owned('Shadowpiercer')] }}
+    entries={namedCatalog} save={() => {}} displayOnly={displayOnly} />)
+  const headings = ['Absorb Shadows', 'Destruction', 'Rebuff Gloom']
+    .map(name => markup.indexOf(`<details><summary>${name}`))
+  expect(headings.every(index => index >= 0)).toBe(true)
+  expect(headings).toEqual([...headings].sort((a, b) => a - b))
+})
 
 it.each([false, true])('locks four runes on every Serithtial blade form (%s)', displayOnly => {
   const serithtial = specific('Serithtial', 'Bastard Sword', '+4 major striking holy', [])

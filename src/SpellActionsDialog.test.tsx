@@ -19,6 +19,39 @@ import snapshot from '../public/data/aon-pf2e.json?raw'
 import sfSnapshot from '../public/data/aon-sf2e.json?raw'
 import { withSpellVariants } from './spellVariants'
 
+it('toggles Heroic Presence Zealous Conviction from the spell row at its granted rank', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const previous = getSettings().innateAutoHeighten
+  updateSettings({ innateAutoHeighten: true })
+  let current: Character = { id: 'heroic-presence', name: 'Test', systems: ['pf2e'], level: 17,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Heroic Presence', type: 'Class Feat', level: 17 }], equipment: [], lores: [],
+    languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const spell: ContentEntry = { id: 'zealous-conviction', name: 'Zealous Conviction', systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 6, traits: [], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  const render = () => root.render(<SpellsSection c={current} entries={[spell]} save={patch => {
+    current = { ...current, ...patch }
+    render()
+  }} />)
+  try {
+    await act(async () => render())
+    const checkbox = container.querySelector<HTMLInputElement>('[aria-label="Zealous Conviction active (spell)"]')!
+    expect(checkbox.checked).toBe(false)
+    await act(async () => checkbox.click())
+    expect(current.zealousConvictionRank).toBe(9)
+    expect(checkbox.checked).toBe(true)
+    await act(async () => checkbox.click())
+    expect(current.zealousConvictionRank).toBeUndefined()
+    expect(checkbox.checked).toBe(false)
+  } finally {
+    await act(async () => root.unmount())
+    updateSettings({ innateAutoHeighten: previous })
+    vi.unstubAllGlobals()
+  }
+})
+
 it('shows spell damage on the roll button and restores its formula when dismissed', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.spyOn(Math, 'random').mockReturnValue(0)

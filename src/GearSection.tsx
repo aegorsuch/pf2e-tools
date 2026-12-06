@@ -2242,7 +2242,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           {a.entry?.data.named_weapon_rules_missing && <small role="status">Named weapon enhancement details unavailable. Configure its runes and consult the item rules.</small>}
           {String(a.entry?.data.named_weapon_source ?? '').startsWith('Wintershot') && abilities.every(ability => ability.name === 'Summary' || ability.name === 'Senses')
             && <small role="status">Wintershot activation details unavailable. Sync content or open its item description.</small>}
-          {abilities.filter(ability => ability.name !== 'Summary' || namedSource === 'Spiral Athame').map(ability => <details key={ability.name}>
+          {abilities.filter(ability => ability.name !== 'Summary' || namedSource === 'Spiral Athame')
+            .sort((a, b) => a.name.localeCompare(b.name)).map(ability => <details key={ability.name}>
             <summary>{namedSource === 'Stoneraiser Javelin' && ability.name === 'Raise Stalagmites'
               ? <span className="named-weapon-activation-heading">{ability.name} <ActionIcon actions={ability.actions} />
                 <span className="focus-tracker" role="group" aria-label={`${slots.filter(({ weapon, index }) =>
