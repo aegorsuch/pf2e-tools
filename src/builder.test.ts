@@ -3416,12 +3416,13 @@ describe('ancestryLabel', () => {
         .toMatchObject({ displayCategory: 'archetype', grantedFeat: 'Vindicator Dedication' })
     })
 
-    it('shows selected Vindicator archetype feats in the archetype section without changing their class slot', () => {
+    it('keeps selected Vindicator archetype feats in their class slot', () => {
       const domainInitiate = entry('feat', 'Domain Initiate', { archetype: 'Vindicator' }, 4, ['Archetype'])
       const ranger = { ...base, level: 4, className: 'Ranger', subclass: 'Vindication',
         feats: [{ name: domainInitiate.name, type: 'Class Feat', level: 4, slot: 'class:4:0' }] }
       const slot = plannedSlots(ranger, [domainInitiate]).find(item => item.key === 'class:4:0')
-      expect(slot).toMatchObject({ category: 'class', displayCategory: 'archetype' })
+      expect(slot).toMatchObject({ category: 'class' })
+      expect(slot?.displayCategory).toBeUndefined()
       expect(plannedSlots({ ...ranger, feats: [] }, [domainInitiate]).find(item => item.key === 'class:4:0'))
         .toMatchObject({ category: 'class' })
     })

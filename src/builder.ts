@@ -1168,7 +1168,7 @@ export function plannedSlots(c: Character, entries: ContentEntry[] = []): Planne
         && archetypesOf(selectedEntry).includes(classArchetype.name)
       slots.push({ key, category: s.category, level: s.level,
         ...(archetype && ['Avenger', 'Spellshot', 'Vindicator', 'Warrior of Legend'].includes(archetype.name)
-          || selectedClassArchetypeFeat
+          || selectedClassArchetypeFeat && classArchetype?.name !== 'Vindicator'
           ? { displayCategory: 'archetype' as const } : {}),
         ...(archetype ? { grantedBy: archetype.name, grantedFeat: `${archetype.name} Dedication` } : {}) })
     }

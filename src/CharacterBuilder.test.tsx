@@ -512,9 +512,9 @@ it('offers Warrior of Legend archetype feats only in Dedications while using cla
 
 it('does not duplicate Vindicator class slots as dedication slots', () => {
   const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
-  const entries = ['Vindicator Dedication', 'Interrogate'].map(name =>
+  const entries = ['Vindicator Dedication', 'Interrogate', 'Call The Hunt'].map(name =>
     mapAonHit(hits.find(hit => hit._source?.name === name)!, 'pf2e')!)
-  const initial: Character = { id: 'vindicator-slots', name: 'Test', systems: ['pf2e'], level: 6,
+  const initial: Character = { id: 'vindicator-slots', name: 'Test', systems: ['pf2e'], level: 12,
     className: 'Ranger', subclass: 'Vindication',
     abilities: { str: 10, dex: 18, con: 10, int: 10, wis: 14, cha: 10 },
     feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
@@ -531,12 +531,17 @@ it('does not duplicate Vindicator class slots as dedication slots', () => {
         search={{ 'class:6:0:open': '1' }} onSearch={() => {}} />)
     expect(render('class')).toContain('L06 Class: Interrogate')
     expect(render('archetype')).not.toContain('L06 Dedication: Interrogate')
-    const selected = { ...c, feats: [...c.feats, { name: 'Interrogate', type: 'Class Feat', level: 6, slot: 'class:6:0' }] }
-    expect(render('archetype', selected)).toContain('Interrogate')
-    expect(render('class', selected)).not.toContain('Interrogate')
+    const selected = { ...c, feats: [...c.feats,
+      { name: 'Interrogate', type: 'Class Feat', level: 6, slot: 'class:6:0' },
+      { name: 'Call The Hunt', type: 'Class Feat', level: 12, slot: 'class:12:0' }] }
+    expect(render('class', selected)).toContain('Interrogate')
+    expect(render('class', selected)).toContain('Call The Hunt')
+    expect(render('archetype', selected)).not.toContain('Interrogate')
+    expect(render('archetype', selected)).not.toContain('Call The Hunt')
+    expect(plannedSlots(selected, entries).find(slot => slot.key === 'class:12:0')?.displayCategory).toBeUndefined()
     updateSettings({ freeArchetype: true })
     expect(plannedSlots(c, entries).filter(slot => slot.category === 'archetype').map(slot => slot.key))
-      .toEqual(['archetype:2:0', 'archetype:4:0', 'archetype:6:0'])
+      .toEqual(['archetype:2:0', 'archetype:4:0', 'archetype:6:0', 'archetype:8:0', 'archetype:10:0', 'archetype:12:0'])
     expect(classArchetypeSlotViews(c, entries, plannedSlots(c, entries))).toEqual([])
   } finally { updateSettings(previous) }
 })
