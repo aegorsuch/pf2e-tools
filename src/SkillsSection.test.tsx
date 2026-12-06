@@ -1170,7 +1170,7 @@ it.each<{ level: number; increases: Record<string, string>; payment: string[]; c
 it('keeps split trained tokens restricted to their source skills', () => {
   const c: Character = { ...base, systems: ['sf2e'], className: 'Mechanic', level: 15,
     skillIncreases: { 3: 'Computers', 5: 'Computers', 7: 'Computers', 9: 'Computers', 11: 'Computers',
-      13: 'Computers', 15: 'Computers', 'mechanic-ingenuity:3': 'Computers', 'mechanic-ingenuity:7': 'Computers' } }
+      13: 'Computers', 15: 'Medicine', 'mechanic-ingenuity:3': 'Computers', 'mechanic-ingenuity:7': 'Computers' } }
   const purchase = builder.skillTokenPurchase(c, [mechanic], 'Crafting', 1)
   expect(purchase?.[0].payment).toEqual(['mechanic-ingenuity:15~0~0~0'])
   expect(builder.skillTokenPurchase(c, [mechanic], 'Athletics', 1)).toBeUndefined()
@@ -2784,17 +2784,6 @@ it('allocates paid increases after Scrapper grants instead of spending earlier i
   ;(findButtons(tree()).get('Crafting Master')!.onClick as () => void)()
   expect(c.skillIncreases).toEqual({ 7: 'Crafting' })
   expect(ranksAt(c, [ranger]).Crafting).toBe(3)
-})
-
-it("marks trained Crafting as enabling Scrapper's Expert benefit", () => {
-  const c: Character = { ...base, level: 5, skillPicks: ['Crafting'],
-    feats: [{ name: 'Technomagical Scrapper', type: 'Ancestry Feat', level: 5, slot: 'ancestry:5:0' }] }
-  const render = (character: Character) => renderToStaticMarkup(<SkillsSection c={character} entries={[ranger]} save={() => {}} />)
-  const html = render(c)
-  expect(html).toMatch(/aria-label="Crafting Trained"[^>]*>T<\/button><button[^>]*aria-label="Crafting Trained prerequisites note"/)
-  expect(html).toContain('Technomagical Scrapper: trained in Crafting from another source enables Expert proficiency. Current rank: Expert.')
-  expect(render({ ...c, level: 4 })).not.toContain('Technomagical Scrapper: trained in Crafting')
-  expect(render({ ...c, feats: [] })).not.toContain('Technomagical Scrapper: trained in Crafting')
 })
 
 it.each([

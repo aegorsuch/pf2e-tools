@@ -13188,7 +13188,8 @@ export function normalizeGrantedSkillSpending(c: Character, entries: ContentEntr
   if (!spending.length) return c
   const free = ranksAt({ ...c, skillIncreases: {}, rankOverrides: undefined, skillTokenUpgrades: undefined }, entries)
   const skills = [...new Set(spending.filter(skill => (free[skill] ?? 0) >= 2))]
-  if (!skills.length) return c
+  const legendaryTokens = skillIncreaseTokens(c, entries).filter(token => token.rank === 4 && c.skillIncreases?.[token.key])
+  if (!skills.length && !legendaryTokens.length) return c
   const historical = getSettings().planSkillPrerequisites ? [] : c.feats.flatMap(feat => {
     const level = featTakenLevel(feat)
     if (level > c.level) return []
@@ -13240,6 +13241,16 @@ export function normalizeGrantedSkillSpending(c: Character, entries: ContentEntr
     const skillIncreases = { ...next.skillIncreases }
     delete skillIncreases[token.key]
     accept({ ...next, skillIncreases })
+  }
+  for (const token of legendaryTokens.reverse()) {
+    const skill = next.skillIncreases?.[token.key]
+    if (!skill || next.rankOverrides?.[skill] !== undefined) continue
+    const skillIncreases = { ...next.skillIncreases }
+    delete skillIncreases[token.key]
+    const candidate = { ...next, skillIncreases }
+    const before = spendingState({ ...next, level: token.level }).ranks[skill] ?? 0
+    const after = spendingState({ ...candidate, level: token.level }).ranks[skill] ?? 0
+    if (after >= before) accept(candidate)
   }
   return next
 }

@@ -982,9 +982,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
               ? trainedDisabled
               : target < baseRank || (target > permanentRank && !canReachRank(s.name, target))))
               || hasTokenPurchase(s.name) && target < permanentRank && !canRefundTokens(s.name, target)
-            const required = [...(requirements?.get(s.name)?.get(i + 1) ?? []),
-              ...(s.name === 'Crafting' && i === 0 && activeFeatsNamed(c, 'Technomagical Scrapper').length
-                ? ['Technomagical Scrapper: trained in Crafting from another source enables Expert proficiency'] : [])]
+            const required = requirements?.get(s.name)?.get(i + 1)
             return (
               <span className="rank-choice" key={letter}>
               <button

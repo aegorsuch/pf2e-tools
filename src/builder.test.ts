@@ -356,6 +356,19 @@ const entry = (kind: ContentEntry['kind'], name: string, data: ContentEntry['dat
   id: `${kind}:${name}`, systems: ['pf2e'], kind, source: 'official', name, level, traits, description: '', data, effects: [], updatedAt: 1,
 })
 
+it('does not consume a legendary skill increase on an already legendary skill', () => {
+  const c: Character = { ...base, level: 20, skillPicks: ['Athletics', 'Stealth'],
+    skillIncreases: { 3: 'Athletics', 5: 'Stealth', 7: 'Athletics', 9: 'Stealth',
+      15: 'Athletics', 17: 'Stealth', 19: 'Athletics' } }
+  const normalized = normalizeGrantedSkillSpending(c, [])
+  expect(ranksAt(normalized, [])).toMatchObject({ Athletics: 4, Stealth: 4 })
+  expect(normalized.skillIncreases?.[19]).toBeUndefined()
+  expect(builder.skillRankAllocations(c, []).find(allocation => allocation.rank === 'Legendary'))
+    .toMatchObject({ used: 2, total: 3 })
+  expect(normalizeGrantedSkillSpending({ ...c, rankOverrides: { Athletics: 4 } }, []).skillIncreases?.[19])
+    .toBe('Athletics')
+})
+
 it('matches named Clawed Gauntlet variants to their Unconventional Weaponry base', () => {
   const claw = entry('weapon', 'Clawed Gauntlet', { weapon_type: 'Melee', weapon_category: 'Martial', damage: '1d4 slashing' }, 1, ['Uncommon'])
   const variant = (prefix: string) => entry('weapon', `${prefix} Clawed Gauntlet`, {
