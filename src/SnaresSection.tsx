@@ -18,7 +18,7 @@ function snareDamages(entry: ContentEntry) {
       type: persistent[3] }] : [])]
   }
   const found = new Map<string, { label: string; dice: number; sides: number; type: string }>()
-  for (const match of entry.description.matchAll(/\b(\d+)d(\d+)\s+((?:persistent\s+)?(?:acid|bleed|bludgeoning|cold|electricity|fire|force|mental|piercing|poison|slashing|sonic|spirit|vitality|void))\s+damage/gi))
+  for (const match of entry.description.matchAll(/\b(\d+)d(\d+)\s+((?:acid|bleed|bludgeoning|cold|electricity|fire|force|mental|piercing|poison|slashing|sonic|spirit|vitality|void))\s+damage/gi))
     found.set(match[0].toLowerCase(), { label: 'Damage', dice: Number(match[1]), sides: Number(match[2]), type: match[3].toLowerCase().replace(/\s+/g, ' ') })
   const [first, ...rest] = [...found.values()]
   return first ? [{ ...first, ...(rest.length ? { components: rest.map(({ dice, sides, type }) => ({ dice, sides, type })) } : {}) }] : []
