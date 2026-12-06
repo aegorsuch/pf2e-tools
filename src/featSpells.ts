@@ -225,6 +225,13 @@ function featSource(c: Character, entries: ContentEntry[], name: string, sourceI
   return selectedFeatEntry(c, entries, name, sourceId)
 }
 
+function rangerForgottenPresenceRules(c: Character, feat: Character['feats'][number]): SpellGrant[] {
+  if (!c.systems.includes('pf2e') || c.className !== 'Ranger' || feat.name !== 'Forgotten Presence'
+    || feat.sourceId && feat.sourceId !== 'homebrew:ranger-forgotten-presence'
+    || !feat.sourceId && (feat.type !== 'Class Feat' || !!feat.slot && !feat.slot.startsWith('class:'))) return []
+  return [{ kind: 'innate', spells: ['Rewrite Memory'], tradition: 'primal', rank: 4, frequency: 'once per day' }]
+}
+
 function ancestralCantripRules(c: Character, entries: ContentEntry[], sourceId?: string) {
   const source = featSource(c, entries, 'Ancestral Cantrip', sourceId)
   const options = ancestralOptions(c, source)
@@ -1240,7 +1247,7 @@ function computeGrantedFeatSpells(c: Character, entries: ContentEntry[], consoli
         ['pass without trace', 'vanishing tracks'].includes(name.toLowerCase())))
       ? [{ kind: 'innate', spells: ['Pass Without Trace'], tradition: 'primal', frequency: 'once per day', heightened: true }]
       : []
-    const rules = [...source?.spellGrants ?? [], ...unseenPassageGrant, ...orderTrainingRules(c, entries, feat)]
+    const rules = [...source?.spellGrants ?? [], ...unseenPassageGrant, ...rangerForgottenPresenceRules(c, feat), ...orderTrainingRules(c, entries, feat)]
       .filter(rule => !(c.heritage?.toLowerCase() === 'wellspring gnome' && !gnomeTradition
         && source?.traits.some(trait => trait.toLowerCase() === 'gnome')
         && rule.kind === 'innate' && rule.tradition?.toLowerCase() === 'primal'))
@@ -1472,7 +1479,7 @@ export function unresolvedFeatSpells(c: Character, entries: ContentEntry[]): { n
       && entry.name === 'Caustic Blast' && entry.systems.some(system => c.systems.includes(system)))) {
       return [{ name: 'Caustic Blast', source }]
     }
-    return [...source?.spellGrants ?? [], ...orderTrainingRules(c, entries, feat)].flatMap(rule => (rule.choice ? feat.choice ? [feat.choice] : [] : rule.spells)
+    return [...source?.spellGrants ?? [], ...rangerForgottenPresenceRules(c, feat), ...orderTrainingRules(c, entries, feat)].flatMap(rule => (rule.choice ? feat.choice ? [feat.choice] : [] : rule.spells)
       .filter(name => !matchingSpells(entries, name).some(entry => entry.systems.some(system => c.systems.includes(system))))
       .map(name => ({ name, source })))
   })]

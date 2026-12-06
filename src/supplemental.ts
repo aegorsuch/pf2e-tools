@@ -536,7 +536,9 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
     if (!original) return []
     return [{ ...original, id: `homebrew:ranger-${name.toLowerCase().replaceAll(' ', '-')}`, source: 'homebrew' as const,
       traits: [...original.traits.filter(trait => !['Druid', 'Bard', 'Necromancer', 'Sorcerer', 'Summoner', 'Witch', 'Wizard'].includes(trait)), 'Ranger'],
-      description: name === 'Primal Howl' ? original.description.replaceAll('Incredible Companion (Druid)', 'Incredible Companion (Ranger)') : original.description,
+      description: name === 'Primal Howl' ? original.description.replaceAll('Incredible Companion (Druid)', 'Incredible Companion (Ranger)')
+        : name === 'Forgotten Presence' ? `${original.description} You can cast rewrite memory as a 4th-rank primal innate spell once per day.`
+          : original.description,
       data: { ...Object.fromEntries(Object.entries(original.data).filter(([key]) => !['archetype', 'archetype_levels'].includes(key))), class: 'Ranger',
         ...(name === 'Primal Howl' ? { prerequisite: 'Incredible Companion (Ranger)' } : {}) },
       updatedAt: 1 }]

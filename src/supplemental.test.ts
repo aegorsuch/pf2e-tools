@@ -663,7 +663,7 @@ it('offers Weapon Innovation Jousting to Inventors with an acquired weapon innov
   expect(eligibleFeats(entries, secondary, { ...slot, key: 'class:8:0', level: 8 })).toContain(feat)
 })
 
-it('provides ranger copies of the druid feats without changing their rules', () => {
+it('provides ranger copies of the druid feats with the Forgotten Presence innate spell', () => {
   const originals: ContentEntry[] = ['Effortless Concentration', 'Forgotten Presence', 'Timeless Nature'].map((name, index) => ({
     ...HAFT_STRIKER_WEAPON, id: `official:${index}`, kind: 'feat', name, level: [16, 8, 14][index],
     traits: ['Druid', 'Uncommon'], description: `${name} rules`, data: { class: 'Druid', archetype: 'Other' },
@@ -672,7 +672,9 @@ it('provides ranger copies of the druid feats without changing their rules', () 
   expect(copies).toHaveLength(3)
   for (const [index, copy] of copies.entries()) {
     expect(copy).toMatchObject({ name: originals[index].name, level: originals[index].level, source: 'homebrew',
-      description: originals[index].description, traits: ['Uncommon', 'Ranger'], data: { class: 'Ranger' } })
+      traits: ['Uncommon', 'Ranger'], data: { class: 'Ranger' } })
+    expect(copy.description).toBe(originals[index].description + (copy.name === 'Forgotten Presence'
+      ? ' You can cast rewrite memory as a 4th-rank primal innate spell once per day.' : ''))
     expect(copy.data.archetype).toBeUndefined()
   }
   const slot = (level: number) => ({ key: `class:${level}:0`, category: 'class' as const, level })

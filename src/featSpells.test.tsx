@@ -414,6 +414,32 @@ const feat = (name: string, markdown: string, level = 1) => mapAonHit({
 }, 'pf2e')!
 const taken = (name: string, level = 1, choice?: string) => ({ name, type: 'Ancestry Feat', level, choice })
 
+it('grants the Ranger Forgotten Presence feat Rewrite Memory as a primal innate spell', () => {
+  const previous = getSettings()
+  onTestFinished(() => updateSettings(previous))
+  updateSettings({ consolidateInnateTraditions: false, innateAutoHeighten: false })
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const originals = mapAonHits(hits.filter(hit => ['Forgotten Presence', 'Rewrite Memory'].includes(String(hit._source?.name))), 'pf2e')
+  const copy = homebrewCharacterOptions(originals).find(item => item.id === 'homebrew:ranger-forgotten-presence')!
+  const entries = [...originals, copy]
+  const feat = { name: 'Forgotten Presence', type: 'Class Feat', level: 8, slot: 'class:8:0', sourceId: copy.id }
+  const c: Character = { ...base, systems: ['pf2e'], className: 'Ranger', level: 8, feats: [feat] }
+  const grants = grantedFeatSpells(c, entries)
+  expect(grants).toHaveLength(1)
+  expect(grants[0]).toMatchObject({ source: 'Forgotten Presence', entry: { name: 'Rewrite Memory' }, rank: 4,
+    rule: { kind: 'innate', tradition: 'primal', frequency: 'once per day' } })
+  expect(dailyInnateUses(c, grants[0])?.limit).toBe(1)
+  expect(renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />))
+    .toContain('Rewrite Memory')
+  expect(grantedFeatSpells({ ...c, level: 7 }, entries)).toEqual([])
+  expect(grantedFeatSpells({ ...c, feats: [{ ...feat, sourceId: undefined }] }, entries)).toHaveLength(1)
+  expect(grantedFeatSpells({ ...c, className: 'Druid', feats: [{ ...feat, sourceId: originals.find(item => item.kind === 'feat')?.id }] }, entries)).toEqual([])
+  expect(grantedFeatSpells({ ...c, feats: [{ ...feat, sourceId: originals.find(item => item.kind === 'feat')?.id }] }, entries)).toEqual([])
+  expect(unresolvedFeatSpells(c, [copy])).toContainEqual(expect.objectContaining({ name: 'Rewrite Memory' }))
+  updateSettings({ innateAutoHeighten: true })
+  expect(grantedFeatSpells({ ...c, level: 16 }, entries)[0].rank).toBe(8)
+})
+
 it('provides two distinct common arcane cantrips for Magitech Nanites', () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
   const source = mapAonHits(hits.filter(hit => hit._source?.name === 'Magitech Nanites'), 'sf2e')[0]
