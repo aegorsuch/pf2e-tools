@@ -2024,13 +2024,15 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const attackLine = (summary: (typeof attackSummaries)[number]) => {
           const tekko = /^tekko-kagi$/i.test(String(summary.attack.entry?.data.named_weapon_base ?? summary.attack.entry?.name ?? '').trim())
           const dc = classDifficultyClass(c, entries)
-          const brawling = tekko ? `Fortitude ${dc === undefined ? 'save against your class DC' : `DC ${dc}`} or slowed 1 until the end of your next turn.` : undefined
-          const knifeSpecialization = c.systems.includes('pf2e') && summary.attack.entry?.systems.includes('pf2e')
-            && /^knife$/i.test(String(summary.attack.entry.data.weapon_group ?? '').trim())
+          const specialization = c.systems.includes('pf2e') && summary.attack.entry?.systems.includes('pf2e')
             && (summary.attack.criticalSpecialization
               || c.className === 'Ranger' && c.level >= 5 && c.huntPreyActive
                 && ['Simple', 'Martial', 'Unarmed'].includes(weaponCategory(summary.attack.entry))
               || c.className === 'Fighter' && summary.attack.rank >= 3)
+          const group = String(summary.attack.entry?.data.weapon_group ?? '').trim()
+          const brawling = tekko || specialization && /^brawling$/i.test(group)
+            ? `Fortitude ${dc === undefined ? 'save against your class DC' : `DC ${dc}`} or slowed 1 until the end of your next turn.` : undefined
+          const knifeSpecialization = specialization && /^knife$/i.test(group)
           const critical = weaponCriticalDetails(summary.damageParts, summary.attack.animalStrengthCritical, brawling)
           return <>
           <WeaponAttackBonuses label={`${displayName} ${summary.form ? `${summary.form} ` : ''}attack`} attack={summary.attack}

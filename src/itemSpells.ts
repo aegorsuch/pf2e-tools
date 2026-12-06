@@ -1,5 +1,5 @@
 import type { Character, ContentEntry } from './types'
-import { activeFeatsNamed, armorEntry, automaticBackpack, automaticSkillItems, automaticSpecificArmorUpgrades, ownedArmors, ownedShields, runeName, shieldEntry, weaponAttack, weaponEntry } from './builder'
+import { activeFeatsNamed, armorEntry, automaticBackpack, automaticSkillItems, automaticSpecificArmorUpgrades, ownedArmors, ownedShields, runeName, shieldEntry, weaponAttack, weaponEntry, withPharasmaDagger } from './builder'
 import { withNamedWeaponState } from './namedWeapons'
 import { limitedSpellUses } from './featSpells'
 import { getSettings } from './settings'
@@ -221,10 +221,10 @@ export function itemSpells(c: Character, entries: ContentEntry[]): ItemSpell[] {
   const addRunes = (runes: string[]) => {
     for (const name of runes) add(index.items.get(runeName(name))?.find(eligible))
   }
-  const weapons = c.weapons ?? c.equipment.filter(item => item.qty > 0).flatMap(item => {
+  const weapons = withPharasmaDagger(c, entries, c.weapons ?? c.equipment.filter(item => item.qty > 0).flatMap(item => {
     const entry = weaponEntry(entries, item.name)
     return entry ? [{ id: `eq-${item.name}`, name: item.name, potency: 0, striking: 0, runes: [] }] : []
-  })
+  }))
   for (const weapon of weapons) {
     add(withNamedWeaponState(weaponEntry(entries, weapon.name), weapon, c.level))
     addRunes(weapon.runes)
@@ -273,6 +273,13 @@ export function itemSpells(c: Character, entries: ContentEntry[]): ItemSpell[] {
         ...(bladeAttack !== undefined ? { attackBonus: bladeAttack, dc: 10 + bladeAttack, usesSpellcasting: false } : {}),
         ...(atWill ? { frequency: 'At will' } : {}),
         ...(costOverride ? { actions: ['', 'Single Action', 'Two Actions', 'Three Actions'][Number(costOverride)] } : {}) })
+    }
+    if (source.data.named_weapon_source === 'Spiral Athame') {
+      addSpell('Peaceful Rest', 5, { actions: 'Two Actions', frequency: 'At will',
+        note: 'Targets a corpse within 30 feet.' })
+      addSpell('Circle of Protection', 3, { actions: 'Two Actions', frequency: 'At will',
+        note: 'Wards against undead instead of an alignment; emanation is centered on the Spiral Athame.' })
+      continue
     }
     if (source.systems.includes('pf2e') && Object.hasOwn(SHOANTI_EMBLEMS, source.name)) {
       const name = SHOANTI_EMBLEMS[source.name as keyof typeof SHOANTI_EMBLEMS]

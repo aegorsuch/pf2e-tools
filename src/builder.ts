@@ -8823,7 +8823,7 @@ function carriedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon[] {
     .map((g) => ({ id: `eq-${g.name}`, name: g.name, potency: 0, striking: 0, runes: [] }))
 }
 
-function withPharasmaDagger(c: Character, entries: ContentEntry[], weapons: OwnedWeapon[]) {
+export function withPharasmaDagger(c: Character, entries: ContentEntry[], weapons: OwnedWeapon[]) {
   const enabled = getSettings().pharasmaSpiralAthame && isVindicator(c, entries)
     && /^Pharasma$/i.test(c.deity?.trim() ?? '')
   const selected = weapons.findIndex(weapon => weapon.pharasmaDagger)

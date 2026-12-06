@@ -71,6 +71,43 @@ it('derives castable equipment spells without changing learned spells or retaini
   expect(itemSpells(c, [{ ...charm, deleted: true }, { ...other, systems: ['sf2e'] }, heal])).toEqual([])
 })
 
+it('provides Spiral Athame item spells for owned and upgraded daggers', () => {
+  const previous = getSettings().pharasmaSpiralAthame
+  onTestFinished(() => updateSettings({ pharasmaSpiralAthame: previous }))
+  updateSettings({ pharasmaSpiralAthame: true })
+  const entries = ['Spiral Athame', 'Dagger', 'Peaceful Rest', 'Circle of Protection'].map(official)
+  const dagger = { id: 'dagger', name: 'Dagger', potency: 0, striking: 0, runes: [] }
+  const vindicator: Character = { ...base, className: 'Ranger', subclass: 'Vindication', deity: 'Pharasma', weapons: [dagger] }
+  const direct: Character = { ...base, weapons: [{ ...dagger, name: 'Spiral Athame' }] }
+  for (const c of [vindicator, direct]) {
+    const spells = itemSpells(c, entries)
+    expect(spells).toEqual(expect.arrayContaining([
+      expect.objectContaining(
+      { name: 'Peaceful Rest', rank: 5, actions: 'Two Actions', frequency: 'At will',
+        note: 'Targets a corpse within 30 feet.', entry: expect.objectContaining({ name: 'Peaceful Rest' }) }),
+      expect.objectContaining(
+      { name: 'Circle of Protection', rank: 3, actions: 'Two Actions', frequency: 'At will',
+        note: 'Wards against undead instead of an alignment; emanation is centered on the Spiral Athame.',
+        entry: expect.objectContaining({ name: 'Circle of Protection' }) }),
+    ]))
+    expect(spells).toHaveLength(2)
+    expect(new Set(spells.map(spell => spell.usageKey)).size).toBe(2)
+    expect(spells.map(spell => itemSpellUses(c, spell))).toEqual([undefined, undefined])
+    const markup = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
+    expect(markup).toContain('Peaceful Rest')
+    expect(markup).toContain('Circle of Protection')
+    expect(markup).toContain('Wards against undead instead of an alignment')
+  }
+  expect(itemSpells({ ...vindicator, level: 19 }, entries)).toEqual([])
+  expect(itemSpells({ ...vindicator, deity: 'Desna' }, entries)).toEqual([])
+  expect(itemSpells({ ...vindicator, weapons: [] }, entries)).toEqual([])
+  updateSettings({ innateAutoHeighten: true })
+  expect(itemSpells(direct, entries).map(spell => spell.rank)).toEqual([10, 10])
+  updateSettings({ pharasmaSpiralAthame: false })
+  expect(itemSpells(vindicator, entries)).toEqual([])
+  expect(itemSpells(direct, entries)).toHaveLength(2)
+})
+
 it('grants only the chosen Unifying Emblem spell, including for the Shoanti tattoo slot', () => {
   const previous = getSettings().shoantiUnifyingEmblem
   updateSettings({ shoantiUnifyingEmblem: true })

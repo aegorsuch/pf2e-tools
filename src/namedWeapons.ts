@@ -115,7 +115,8 @@ function artifactRunes(entry: ContentEntry, runes: string) {
   return [...new Set([...runes.split(';').filter(Boolean),
     ...(entry.name === 'Coldstar Pistols' || entry.data.named_weapon_source === 'Coldstar Pistols' ? ['Impossible'] : []),
     ...(entry.name === 'Wintershot (Artifact)' ? ['Impossible'] : []),
-    ...(entry.traits.some(trait => trait.toLowerCase() === 'artifact') ? ['Grievous'] : [])])].join(';')
+    ...(entry.name !== 'Spiral Athame' && entry.data.named_weapon_source !== 'Spiral Athame'
+      && entry.traits.some(trait => trait.toLowerCase() === 'artifact') ? ['Grievous'] : [])])].join(';')
 }
 
 export function namedWeaponBases(entry?: ContentEntry) {

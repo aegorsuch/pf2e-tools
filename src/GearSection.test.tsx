@@ -143,6 +143,18 @@ it('shows a clickable weapon group even when the weapon has no traits', () => {
   }
 })
 
+it('shows brawling critical effects against hunted prey when ranger specialization is available', () => {
+  const brawling = { ...weapon, name: 'Knuckles', data: { weapon_category: 'Simple', weapon_group: 'Brawling', damage: '1d4 bludgeoning' } }
+  const c: Character = { ...character([]), className: 'Ranger', level: 5, huntPreyActive: true,
+    weapons: [{ id: 'knuckles', name: brawling.name, potency: 0, striking: 0, runes: [] }] }
+  for (const displayOnly of [false, true]) {
+    const render = (hero: Character) => renderToStaticMarkup(<WeaponList c={hero} entries={[brawling]} save={() => {}} displayOnly={displayOnly} />)
+    expect(render(c)).toContain('or slowed 1 until the end of your next turn.')
+    expect(render({ ...c, huntPreyActive: false })).not.toContain('or slowed 1 until the end of your next turn.')
+    expect(render({ ...c, level: 4 })).not.toContain('or slowed 1 until the end of your next turn.')
+  }
+})
+
 it('omits the redundant attack stats for ordinary weapons while retaining traits', () => {
   const markup = renderToStaticMarkup(<WeaponList c={character([])} entries={[weapon]} save={() => {}} />)
   expect(markup).not.toContain('class="gear-stats"')

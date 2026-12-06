@@ -137,6 +137,7 @@ it('provides Spiral Athame Dagger with scaled runes, skills, and Pharasma lifese
   expect(specificMagicItemName(entry)).toBe('Spiral Athame Dagger')
   expect(entry.data).toMatchObject({ named_weapon_base: 'Dagger', named_weapon_potency: 4,
     named_weapon_striking: 3, named_weapon_material: 'Silver (High-Grade)' })
+  expect(String(entry.data.named_weapon_runes).split(';')).not.toContain('Grievous')
   const weapon = owned('Spiral Athame')
   for (const [level, vitalizing, astral] of [[7, 'Vitalizing', 'Ghost Touch'], [8, 'Vitalizing', 'Astral'],
     [14, 'Vitalizing (Greater)', 'Astral'], [15, 'Vitalizing (Greater)', 'Astral (Greater)']] as const) {
@@ -184,6 +185,7 @@ it('upgrades one Pharasma vindicator dagger to Spiral Athame at level 20', () =>
   expect(dagger.name).toBe('Dagger')
   expect(effectiveWeapon(hero, entries, upgraded)).toMatchObject({ potency: 4, striking: 3,
     material: 'Silver (High-Grade)', runes: expect.arrayContaining(['Vitalizing (Greater)', 'Astral (Greater)', 'Returning']) })
+  expect(effectiveWeapon(hero, entries, upgraded).runes).not.toContain('Grievous')
   expect(senses(hero, entries)).toContainEqual({ value: 'Lifesense (imprecise) 60 feet', source: 'Spiral Athame' })
   const skills = renderToStaticMarkup(<SkillsSection c={hero} entries={entries} save={() => {}} />)
   expect(skills).toContain('Midwifery Lore')
