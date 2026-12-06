@@ -633,7 +633,7 @@ it('scales Highhelm fundamentals and property runes with fixed Keep Stone', () =
     })
     expect(armorEntry(c, bastionEntries, armor.name)?.data.strength).toBe(level >= 12 ? 5 : 4)
     const html = renderToStaticMarkup(<ArmorList c={c} entries={bastionEntries} save={() => {}} part="armor" />)
-    expect(html).toContain('Material:</span>')
+    expect(html).not.toContain('Material:</span>')
     expect(html).toContain('>Keep Stone</button>')
     if (potency) expect(html).not.toContain(`<span>+${potency} Potency</span>`)
     if (resilient) expect(html).not.toContain(`<span>${['', 'Resilient', 'Greater Resilient', 'Major Resilient'][resilient]}</span>`)

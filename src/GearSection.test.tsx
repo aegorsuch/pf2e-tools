@@ -161,10 +161,10 @@ it('counts equipped bombs against weapon and shield hand capacity', () => {
   expect(equippedHands({ ...c, equipment: [{ ...c.equipment[0], cheekQty: 2 }] }, [sword, bomb])).toBe(1)
 })
 
-it('shows Cooperative Nature as a conditional bonus to Aid with a weapon', () => {
+it('does not show the Cooperative Nature Aid note on weapon attacks', () => {
   const c = character([{ name: 'Cooperative Nature', type: 'Ancestry Feat', level: 1 }])
   const render = (character: Character) => renderToStaticMarkup(<WeaponList c={character} entries={[weapon]} save={() => {}} />)
-  expect(render(c)).toContain('+4 circumstance to checks to Aid')
+  expect(render(c)).not.toContain('+4 circumstance to checks to Aid')
   expect(render({ ...c, feats: [] })).not.toContain('Cooperative Nature note')
 })
 

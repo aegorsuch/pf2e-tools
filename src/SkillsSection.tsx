@@ -23,7 +23,7 @@ import { SearchableSelect } from './SearchableSelect'
 import { characterHeritages, characterSize } from './heritages'
 import { selectedFeatEntry } from './featChoices'
 import { divineIntercessionWeaknesses, hasDivineIntercession } from './divineIntercessions'
-import { artifactItemSkillBonus, hunterArrowheadBonus, outwitSkillBonus } from './builder'
+import { artifactItemSkillBonus, hasSpiralAthame, hunterArrowheadBonus, outwitSkillBonus } from './builder'
 import { ERUDITE_LORE_KEY, eruditeWarrior, isSoldier, soldierStyle } from './soldier'
 import { isWitchwarper } from './witchwarper'
 import { hellknightBenefitActive, hellknightSkillNotes, hellknightTrainingBenefits } from './hellknight'
@@ -342,7 +342,8 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
   if (c.systems.includes('pf2e') && isSpellActive(c, entries, 'Traveling Workshop'))
     for (const skill of ['Crafting', 'Thievery']) ranks[skill] = Math.max(ranks[skill] ?? 0, 1)
   const trainedLores = trainedFeatLores(c, entries)
-  const lores = editingSkills ? [...new Set([...c.lores.map((l) => l.name), ...(nomadLore ? [nomadLore] : []), ...featLores(c, entries), ...trainedLores.map(grant => grant.name), ...deityGrantedLores(c), ...autoClassSkills(c, entries).filter((s) => / lore$/i.test(s)), ...activeFeatsNamed(c, "Officer's Medical Training").flatMap(feat => feat.choice && /.+\s+lore$/i.test(feat.choice) && (ranks[feat.choice] ?? 0) > 0 ? [feat.choice] : []), ...backgroundSkills(bg, c).filter((s) => /lore$/i.test(s)), ...extraBackgroundSkills.filter(s => /lore$/i.test(s))])] : []
+  const spiralAthame = editingSkills && hasSpiralAthame(c, entries)
+  const lores = editingSkills ? [...new Set([...c.lores.map((l) => l.name), ...(spiralAthame && !c.lores.some(lore => /^Midwifery Lore$/i.test(lore.name)) ? ['Midwifery Lore'] : []), ...(nomadLore ? [nomadLore] : []), ...featLores(c, entries), ...trainedLores.map(grant => grant.name), ...deityGrantedLores(c), ...autoClassSkills(c, entries).filter((s) => / lore$/i.test(s)), ...activeFeatsNamed(c, "Officer's Medical Training").flatMap(feat => feat.choice && /.+\s+lore$/i.test(feat.choice) && (ranks[feat.choice] ?? 0) > 0 ? [feat.choice] : []), ...backgroundSkills(bg, c).filter((s) => /lore$/i.test(s)), ...extraBackgroundSkills.filter(s => /lore$/i.test(s))])] : []
   const storiedSkinEntry = byName(entries, 'item', 'Storied Skin')
   const eyeSlash = historianEyeSlash(c, entries)
   const storiedSkin = c.systems.includes('pf2e') && (!!activeFeatsNamed(c, 'Tattooed Historian Dedication').length
@@ -636,6 +637,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     const circumstance = s.kind === 'perception' ? perceptionCircumstance(c)
       : s.kind === 'save' ? undefined
         : [armorSkill, assistant, preferment, holoRoger,
+          spiralAthame && /^(?:Medicine|Midwifery Lore)$/i.test(s.name) ? { source: 'Spiral Athame', value: 4 } : undefined,
           regaliaSkillBonus(c, entries, s.name, rank) ? { source: 'Regalia', value: regaliaSkillBonus(c, entries, s.name, rank) } : undefined,
           outwitInTotal ? { source: 'Outwit Edge', value: outwit } : undefined]
           .filter((bonus): bonus is { source: string; value: number } => !!bonus)

@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { Children, isValidElement, useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ChromaticRayRoll, DamageRoll, MultipleDamageRoll, rollChromaticRay, rollSpellDamage, rollTreehealerHealing, rollWarpWorld, spellActionRolls, spellDamage, SpellActions, SpellDamageRolls, sunBladeDamage, WarpWorldRoll } from './SpellDamage'
+import { WeaponDamage } from './GearSection'
 
 it('provides Comet Charge damage for each elemental effect without heightening', () => {
   const cases = [
@@ -141,6 +142,34 @@ vi.mock('react', async importOriginal => {
 })
 
 afterEach(() => vi.restoreAllMocks())
+
+it('rolls critical weapon damage once doubled, with undoubled deadly, fatal, and persistent damage', () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const critical = { traits: ['Fatal d12', 'Deadly d10'], striking: 2, hands: 2, animalStrength: true }
+  const element = WeaponDamage({ name: 'Test', value: '3d6+4 piercing', minimum: 1, critical,
+    extras: [{ source: 'Flaming', value: '1d6 fire' },
+      { source: 'Skeletal Claw', value: '1d4 persistent void',
+        note: 'Critical hit: 1d10 persistent void instead.' }] })
+  const roll = element.props.children
+  expect(roll.props.buttonText).toContain('2 × (3d12+4)')
+  expect(roll.props.buttonText).toContain('1d12 Piercing')
+  expect(roll.props.buttonText).toContain('2d10 Piercing')
+  expect(roll.props.buttonText).toContain('1d10 Persistent Void')
+  const setResult = vi.fn()
+  vi.mocked(useState).mockReturnValueOnce([undefined, setResult])
+  const tree = DamageRoll(roll.props)
+  const button = Children.toArray(tree.props.children).find(child => isValidElement(child) && child.type === 'button')
+  if (!isValidElement<{ onClick: () => void }>(button)) throw new Error('Missing critical roll button')
+  button.props.onClick()
+  expect(setResult).toHaveBeenCalledWith(expect.objectContaining({ result: [14, 2, 1, 2, 1, 1] }))
+  expect(renderToStaticMarkup(element)).toContain('title="Crit Damage: 2 × (3d12+4 Piercing)')
+  const oneHand = WeaponDamage({ name: 'Test', value: '1d6 piercing', extras: [],
+    critical: { traits: ['Fatal Aim d12'], striking: 0, hands: 1, animalStrength: false } })
+  const twoHands = WeaponDamage({ name: 'Test', value: '1d6 piercing', extras: [],
+    critical: { traits: ['Fatal Aim d12'], striking: 0, hands: 2, animalStrength: false } })
+  expect(oneHand.props.children.props.buttonText).toContain('2 × (1d6)')
+  expect(twoHands.props.children.props.buttonText).toContain('2 × (1d12)')
+})
 
 it('includes Pharasma moderate boon in healing and vitality formulas and rolled totals only while active', () => {
   const c: Character = { id: 'pharasma-rolls', name: 'Test', systems: ['pf2e'], level: 5, deity: 'Pharasma',

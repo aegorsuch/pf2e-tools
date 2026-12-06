@@ -28,6 +28,7 @@ const BASES: Record<string, string[]> = {
   "Clear Cutter's Axe": ['Hatchet'],
   'Fungicidal Hatchet': ['Hatchet'],
   'Bloody Fang': ['Dagger'],
+  'Spiral Athame': ['Dagger'],
   'Bloodletting Kukri': ['Kukri'],
   'Cinderclaw Gauntlet': ['Spiked Gauntlet'],
   "Ugly Cute's Gift": ['Spiked Gauntlet'],
@@ -66,6 +67,7 @@ const DAWN_MELEE_FORMS = ['Gaff', 'War Gavel']
 
 const ACTIONS: Record<string, { name: string; actions: string }[]> = {
   'Skeletal Claw': [{ name: 'Bolster Undead', actions: 'Free Action' }],
+  'Spiral Athame': [{ name: 'Peaceful Rest', actions: 'Two Actions' }, { name: 'Ward Against Undead', actions: 'Two Actions' }],
   "Shadow's Heart": [{ name: 'Shadow Duplicate', actions: '' }],
   'Starday Night Special': [{ name: 'Lucky Bullet', actions: 'Free Action' }],
   SLARP: [{ name: 'Sample Return', actions: 'Free Action' }],
@@ -97,6 +99,7 @@ const MATERIALS: Record<string, string> = {
   'Blade of Fallen Stars': 'Cold Siccatite (High-Grade)',
   'Debilitating Dart': 'Orichalcum', Shadowpiercer: 'Orichalcum',
   'Phoenix Fighting Fan': 'Silver', "Sorshen's Sinuous Guisarme": 'Dawnsilver (High-Grade)',
+  'Spiral Athame': 'Silver (High-Grade)',
 }
 
 const ELEMENTAL_GAUNTLETS: Record<string, { rune: string; damage: string }> = {
@@ -192,6 +195,9 @@ export function makeNamedWeaponEntries(entries: ContentEntry[], runes: { name: s
     if (item.name === "Ghosthand's Comet") Object.assign(fixed, {
       named_weapon_potency: 4, named_weapon_striking: 3, named_weapon_runes: 'Bane;Impactful (Greater)', named_weapon_rules_missing: false,
     })
+    if (item.name === 'Spiral Athame') Object.assign(fixed, {
+      named_weapon_potency: 4, named_weapon_striking: 3, named_weapon_runes: 'Vitalizing;Ghost Touch', named_weapon_rules_missing: false,
+    })
     const choices = BASES[item.name] ?? (/^(?:Composite )?(?:Shortbow|Longbow)$/i.test(originalBase)
       ? ['Composite Longbow'] : ['Shortbow', 'Longbow'].map(type => `${composite ? 'Composite ' : ''}${type}`))
     const { common: rawCommon, section: rawSection } = sections(item, family)
@@ -205,6 +211,8 @@ export function makeNamedWeaponEntries(entries: ContentEntry[], runes: { name: s
       if (!base) return []
       const replaceDawnRunes = (text: string) => {
         if (item.name === 'Skeletal Claw') return text.replace(/\bnegative\b/gi, 'void')
+        if (item.name === 'Spiral Athame') return text.replace(/\bpositive\b/gi, 'vitality')
+          .replace(/\bnegative\b/gi, 'void').replace(/\bgentle repose\b/gi, 'Peaceful Rest')
         if (item.name === 'Shadowpiercer') return text
           .replace(/\[ghost touch\]\([^)]+\)/gi, '[Astral](/Equipment.aspx?ID=2832)')
           .replace(/\bghost touch\b/gi, 'Astral')
@@ -301,6 +309,15 @@ export function kukriEnhancementRunes(level: number) {
 export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: OwnedWeapon, level?: number) {
   if (!entry?.data.named_weapon) return entry
   const source = entry.data.named_weapon_source
+  if (source === 'Spiral Athame' && getSettings().spiralAthameRunes) {
+    const at = level ?? entry.level
+    const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
+    return { ...entry, data: { ...entry.data, named_weapon_runes: [...new Set([
+      ...runes.filter(rune => !/^(?:Ghost Touch|(?:Greater )?(?:Astral|Vitalizing)(?: \(Greater\))?)$/i.test(rune)),
+      at >= 14 ? 'Vitalizing (Greater)' : 'Vitalizing',
+      at >= 15 ? 'Astral (Greater)' : at >= 8 ? 'Astral' : 'Ghost Touch', 'Returning',
+    ])].join(';') } }
+  }
   if (source === 'Skeletal Claw' && getSettings().skeletalClawEnhancements) {
     const at = level ?? entry.level
     const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
@@ -484,6 +501,10 @@ export function namedWeaponEnhancements(entry?: ContentEntry) {
 
 export function namedWeaponDamage(entry?: ContentEntry) {
   const source = entry?.data.named_weapon_source
+  if (source === 'Spiral Athame') return [{
+    source, value: '1d8 vitality vs. eligible targets',
+    note: 'Only against worshippers of Urgathoa or creatures that have created or summoned undead.',
+  }]
   if (source === 'Skeletal Claw') return [{
     source, value: '1d4 persistent void',
     note: 'Against living creatures only. Critical hit: 1d10 persistent void instead. Suppressed while the summoned undead retains temporary HP from this weapon; those HP last 1 minute.',

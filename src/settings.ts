@@ -126,6 +126,8 @@ export interface Settings {
   spiderLegLivingWeapon: boolean
   animalFeatureFinesseJaws: boolean
   animalFeatureTekkoKagi: boolean
+  lethalFistTekkoKagi: boolean
+  spiralAthameRunes: boolean
   necksplitterScaling: boolean
   shieldSpikesWounding: boolean
   sanguineKlarReinforcing: boolean
@@ -185,7 +187,7 @@ const DEFAULTS: Settings = {
   innateHighestMental: true, tangleVineMentalAttack: true, avengerEldritchHighestMental: true, innateAutoHeighten: true, dailySpellStatuses: true, explorationSpellStatuses: true, adaptiveAdeptBonusSlot: true,
   consolidateInnateTraditions: true,   uniqueInnateSpellChoices: true, featPickerEligibleOnly: false, automaticSfWeaponUpgrades: true, autorecognitionLens: true, plasmaTurret: true, rocketFistHandWeapons: true, plasmaCasterOneHanded: true,
   presenceIntensifierDaily: true,
-  animalFeatureTekkoKagi: true, cinderclawEnhancements: true,
+  animalFeatureTekkoKagi: true, lethalFistTekkoKagi: true, spiralAthameRunes: true, cinderclawEnhancements: true,
   skeletalClawEnhancements: true,
   unifiedLegionEnhancements: true,
   testSubjectDatajackScaling: true,

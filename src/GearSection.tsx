@@ -14,7 +14,7 @@ import { damageGroupingType, DamageRoll, MultipleDamageRoll, spellDamage } from 
 import { activeEnergyMutagen } from './mutagens'
 import { shieldDamageChange, shieldTemporaryHp } from './builder'
 import { ABILITY_LABEL, APEX_AUGMENTATIONS, MOBILITY_ENHANCER_SPEEDS, activeApexAugmentation, armorBulk, armorStrengthMet, installedApexAugmentations } from './builder'
-import { activeAnimalFeatures, barbarianInstinct, canUseEmptyQuiver, canUseStabbingShot, classDifficultyClass, classHandwrapKind, giantRageEnlargesWeapon, isGiantWeapon, weaponStackQuantity } from './builder'
+import { activeAnimalFeatures, barbarianInstinct, canUseEmptyQuiver, canUseStabbingShot, classDifficultyClass, classHandwrapKind, giantRageEnlargesWeapon, isGiantWeapon, lethalFistTekkoKagi, weaponStackQuantity } from './builder'
 import { addBombEquipment, gradedItemBase, isLowestGrade, setBombEquipmentQty } from './gradedItems'
 import { preparedByCategory } from './FormulasSection'
 import { equipmentDisplayName, specificMagicItemName } from './equipmentGroups'
@@ -71,7 +71,7 @@ const DERMAL_GRADES: { name: HardlightGrade; level: number; hardness: number }[]
   { name: 'Elite', level: 13, hardness: 25 }, { name: 'Ultimate', level: 16, hardness: 30 },
   { name: 'Paragon', level: 19, hardness: 35 },
 ]
-type DamagePart = { source: string; note?: string; value: string }
+type DamagePart = { source: string; note?: string; value: string; criticalBonus?: boolean; multiplier?: number }
 // Tearing and other persistent bleed sources are separate instances.
 const mergePersistentDamage = (parts: DamagePart[]) => {
   const merged: DamagePart[] = []
@@ -115,6 +115,8 @@ const damageRuneSummary = (weapon: OwnedWeapon, attack: ReturnType<typeof weapon
         ? `Additional 1d4 spirit against fiends and 1d4 vitality against undead. Critical hit: DC ${source === 'Brilliant' ? 29 : 41} Fortitude or blinded for 1 round.${source === 'Brilliant (Greater)' ? ' Damage ignores fire, spirit, and vitality resistance.' : ''}`
         : source === 'Holy' ? 'Holy: 2d4 spirit instead against unholy targets.'
         : source === 'Unholy' ? 'Unholy: 2d4 spirit instead against holy targets.'
+          : source === 'Vitalizing' ? 'Only against undead. On a critical hit, the target is enfeebled 1 until the end of your next turn.'
+            : source === 'Vitalizing (Greater)' ? 'Only against undead. On a critical hit, the target is enfeebled 1 and stupefied 1 while the persistent damage lasts.'
           : source === 'Astral (Greater)' ? 'Greater Astral: spirit damage ignores spirit resistance.'
             : source === 'Shock' || source === 'Shock (Greater)' ? `1d10 electricity damage on a critical hit, and it arcs to each creature adjacent to the target.${source === 'Shock (Greater)' ? ' Electricity damage from this weapon ignores electricity resistance.' : ''}`
             : source === 'Poison' ? '1d10 persistent poison damage on a critical hit.'
@@ -128,6 +130,7 @@ const damageRuneSummary = (weapon: OwnedWeapon, attack: ReturnType<typeof weapon
                       ? `Critical hit: ${source === 'Decaying (Greater)' ? '4d4' : '2d4'} persistent void damage, also affecting a raised shield. This void damage can damage objects and constructs.${source === 'Decaying (Greater)' ? ' Void damage ignores void resistance and immunity.' : ''}`
                     : undefined
       const value = source === 'Serrating' ? `1d4 slashing${/\b(?:slashing|s)\b/i.test(attack.damage) ? '' : ' (slashing only)'}`
+        : source === 'Vitalizing' || source === 'Vitalizing (Greater)' ? `${source === 'Vitalizing' ? 1 : 2}d6 persistent vitality (conditional)`
         : source === 'Anarchic' ? '1d6 chaotic vs. lawful targets'
         : source === 'Axiomatic' ? '1d6 lawful vs. chaotic targets'
         : source === 'Brilliant' || source === 'Brilliant (Greater)' ? '1d4 fire'
@@ -260,8 +263,7 @@ function weaponCriticalDetails(parts: DamagePart[], animalStrength: boolean, bra
   const uniqueDamage = [...groupedDamage].sort(([a], [b]) =>
     a.replace(/^persistent\s+/i, '').localeCompare(b.replace(/^persistent\s+/i, '')))
     .map(([type, values]) => values.join(/^persistent\b/i.test(type) ? ' or ' : ' + '))
-  const notes = criticalParts.map(part => `${part.source}: ${part.note}`)
-  if (animalStrength) notes.push('Animal Strength: 1d6 persistent bleed on a critical hit.')
+  const notes = criticalParts.filter(part => part.source !== 'Skeletal Claw').map(part => `${part.source}: ${part.note}`)
   return [
     ...(uniqueDamage.length ? [`Crit Damage: ${uniqueDamage.join(' + ')}.`] : []),
     ...((brawlingEffect || notes.length) ? [`Crit Effects: ${[brawlingEffect, ...notes].filter(Boolean).join(' ')}`] : []),
@@ -276,17 +278,53 @@ function parseWeaponDamage(value: string, baseType: string) {
   return { dice: Number(match[1] ?? 0), sides: Number(match[2] ?? 0), bonus: Number(match[3] ?? match[4] ?? 0), type }
 }
 
-function WeaponDamage({ name, value, minimum, extras, kind, range, scatter = false }: {
-  name: string; value: string; minimum?: number; extras: { source: string; value: string; note?: string }[]; kind?: 'Melee' | 'Ranged' | 'Thrown'; range?: number; scatter?: boolean
+function criticalDamageParts(parts: DamagePart[], animalStrength: boolean) {
+  const seen = new Set<string>()
+  const result = parts.flatMap(part => {
+    const note = part.note ?? ''
+    const critical = /\bcritical hit:\s*(\d+(?:d\d+)?\s+(?:persistent\s+)?\w+)\s+(?:damage|instead)/i.exec(note)
+      ?? /\b(\d+(?:d\d+)?\s+(?:persistent\s+)?\w+)\s+damage on a critical hit/i.exec(note)
+    const persistent = /^(\d+(?:d\d+)?\s+persistent\s+\w+)$/i.test(part.value)
+    const value = persistent && critical ? critical[1] : part.value
+    const add = (value: string, criticalBonus = false): DamagePart[] => {
+      const key = value.toLowerCase()
+      if (/\bpersistent\b/i.test(value)) {
+        if (seen.has(key)) return []
+        seen.add(key)
+      }
+      return [{ ...part, value, criticalBonus, multiplier: criticalBonus || /\bpersistent\b|\bsplash\b/i.test(value)
+        || part.source === 'Boost' ? 1 : 2 }]
+    }
+    return [...add(value), ...(critical && !persistent ? add(critical[1], true) : [])]
+  })
+  if (animalStrength && !seen.has('1d6 persistent bleed'))
+    result.push({ source: 'Animal Strength', value: '1d6 persistent bleed', multiplier: 1, criticalBonus: true })
+  return result
+}
+
+export function WeaponDamage({ name, value, minimum, extras, kind, range, scatter = false, critical }: {
+  name: string; value: string; minimum?: number; extras: DamagePart[]; kind?: 'Melee' | 'Ranged' | 'Thrown'; range?: number; scatter?: boolean
+  critical?: { traits: string[]; striking: number; hands: number | undefined; animalStrength: boolean }
 }) {
-  const label = `${kind ? `${kind}${range ? ` (${range})` : ''} ` : ''}Damage`
+  const label = critical ? 'Crit Damage' : `${kind ? `${kind}${range ? ` (${range})` : ''} ` : ''}Damage`
   const originalFormula = [value, ...extras.map(extra => extra.value)]
     .map(item => formatDamageTypes(item).replace(/\s*\(conditional\)/ig, '')).join(' + ')
   const primary = parseWeaponDamage(value, '')
   if (!primary || !primary.dice) return <>{label} {originalFormula}</>
+  const fatal = critical && Math.max(0, ...critical.traits.map(trait => {
+    const match = /^fatal(?:\s+(aim))?\s+(?:1)?d(4|6|8|10|12)$/i.exec(trait.trim())
+    return match && (!match[1] || critical.hands === 2) ? Number(match[2]) : 0
+  }))
+  if (fatal) primary.sides = fatal
   if (scatter) primary.bonus += primary.dice
   const unrolled: string[] = []
-  const components = extras.flatMap(extra => {
+  const parts = critical ? criticalDamageParts(extras, critical.animalStrength) : extras
+  if (critical && fatal) parts.push({ source: 'Fatal', value: `1d${fatal} ${primary.type}`, criticalBonus: true, multiplier: 1 })
+  if (critical) {
+    const deadly = Math.max(0, ...critical.traits.map(trait => Number(/^deadly\s+(?:1)?d(4|6|8|10|12)$/i.exec(trait.trim())?.[1] ?? 0)))
+    if (deadly) parts.push({ source: 'Deadly', value: `${Math.max(1, critical.striking)}d${deadly} ${primary.type}`, criticalBonus: true, multiplier: 1 })
+  }
+  const components = parts.flatMap(extra => {
     const component = parseWeaponDamage(extra.value, primary.type)
     if (!component) { unrolled.push(formatDamageTypes(extra.value)); return [] }
     const formulaType = component.type.replace(/\s*\(conditional\)/ig, '')
@@ -301,9 +339,9 @@ function WeaponDamage({ name, value, minimum, extras, kind, range, scatter = fal
     if (!conditional && /\b(?:ignores|ignore)\s+(?:\w+\s+)?resistance\b/i.test(extra.note ?? '')
       && !/\bdamage from this weapon ignores\b/i.test(extra.note ?? ''))
       component.type += ` (${extra.source})`
-    return [{ ...component, displayType, formulaType }]
+    return [{ ...component, displayType, formulaType, multiplier: extra.multiplier, criticalBonus: extra.criticalBonus }]
   })
-  const allComponents = [{ ...primary, displayType: primary.type, formulaType: primary.type }, ...components]
+  const allComponents = [{ ...primary, displayType: primary.type, formulaType: primary.type, multiplier: critical ? 2 : undefined, criticalBonus: false }, ...components]
   const orderedComponents = [allComponents[0],
     ...components.filter(component => !/^persistent\b/i.test(component.displayType))
       .sort((a, b) => a.displayType.localeCompare(b.displayType)),
@@ -319,7 +357,8 @@ function WeaponDamage({ name, value, minimum, extras, kind, range, scatter = fal
   orderedComponents.push(...splashComponents)
   if (scatter) {
     orderedComponents.push({ dice: 0, sides: 0, bonus: primary.dice,
-      type: `${primary.type} Splash`, displayType: `${primary.type} Splash`, formulaType: `${primary.type} (Splash)` })
+      type: `${primary.type} Splash`, displayType: `${primary.type} Splash`, formulaType: `${primary.type} (Splash)`,
+      multiplier: critical ? 1 : undefined, criticalBonus: false })
   }
   const groups = orderedComponents.reduce<{
     key: string; formulaType: string; dice: Map<number, number>; bonus: number; primary: boolean
@@ -342,14 +381,18 @@ function WeaponDamage({ name, value, minimum, extras, kind, range, scatter = fal
   const order = (group: (typeof groups)[number]) => group.primary ? 0
     : /\bsplash\b/i.test(group.formulaType) ? 3 : /^persistent\b/i.test(group.formulaType) ? 2 : 1
   groups.sort((a, b) => order(a) - order(b) || (order(a) === 1 ? a.formulaType.localeCompare(b.formulaType) : 0))
-  const formula = [...groups.map(group => {
+  const formula = critical ? orderedComponents.map(component => {
+    const dice = component.dice ? `${component.dice}d${component.sides}` : ''
+    const amount = `${dice}${component.bonus ? `${dice && component.bonus > 0 ? '+' : ''}${component.bonus}` : dice ? '' : '0'}`
+    return `${component.multiplier === 2 ? `2 × (${amount})` : amount} ${component.formulaType}`
+  }).concat(unrolled).join(' + ') : [...groups.map(group => {
     const dice = [...group.dice].sort(([a], [b]) =>
       group.primary && (a === primary.sides || b === primary.sides) ? Number(b === primary.sides) - Number(a === primary.sides) : a - b)
       .map(([sides, count]) => `${count}d${sides}`).join('+')
     return `${dice}${group.bonus ? `${dice && group.bonus > 0 ? '+' : ''}${group.bonus}` : dice ? '' : '0'} ${group.formulaType}${targetComponents >= 0 && !/\bsplash\b/i.test(group.formulaType) ? ' (Target)' : ''}`
   }), ...unrolled].join(' + ')
   return <span onClick={event => { event.preventDefault(); event.stopPropagation() }}><DamageRoll name={name} toggleResult preserveDamage resultOnButton buttonLabel={label} buttonText={`${label} ${formula}`}
-    damage={{ label: 'Damage', ...primary, minimum,
+    damage={{ label: critical ? 'Crit Damage' : 'Damage', ...primary, multiplier: critical ? 2 : undefined, minimum: critical && minimum !== undefined ? minimum * 2 : minimum,
       components: orderedComponents.slice(1).map(component => ({ ...component, groupType: rollGroupType(component) })),
       combineComponents: true, unrolled,
       targetComponents: targetComponents >= 0 ? targetComponents : undefined }} /></span>
@@ -1611,6 +1654,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
     && (!sparkGauntlet || weapon.name !== SPARK_FIST.name)
     && (!crimsonClaw || weapon.name !== FIST.name && !/^(?:vesk )?claws?$/i.test(weapon.name.trim()))
     && (!tekkoKagi || weapon.name !== FIST.name)
+    && !(tekkoKagi && lethalFistTekkoKagi(c, entries) && weapon.name === IRON_FIST.name)
     && !(mergedAnimalClaws && /\bclaws?\b/i.test(weapon.name)
       && weaponCategory(weaponEntry(entries, weapon.name, weapon.id)) === 'Unarmed')
     && !(weapon.attachedTo && ['Bayonet', 'Reinforced Stock'].includes(weapon.name)
@@ -1693,7 +1737,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const materialGranted = !!enhanced.material && effectiveWeapon(c, entries, { ...w, material: undefined }).material === enhanced.material
         const runeCapacity = hasWeaponRuneCapacity(c, w, a.entry)
         const alloy = alloyedAttackMaterial(c, entries, enhanced)
-        const alloyMaterial = alloy && <div className="gear-runes"><span>Material</span>
+        const alloyMaterial = alloy && <div className="gear-runes">
           <Material name={alloy} entries={entries} equipment="Weapon" source="Granted by Alloyed Attacks" />
         </div>
         const unarmed = weaponCategory(a.entry) === 'Unarmed'
@@ -1949,7 +1993,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           .map(summary => {
             const boostDamage = boost && boostActive ? weaponBoostDamage(summary.attack.entry, summary.attack.traits) : undefined
             const damageParts = [
-              ...damageRuneSummary(summary.weapon, summary.attack, entries, !!forms.length || card),
+              ...damageRuneSummary(summary.weapon, summary.attack, entries, !!forms.length || card)
+                .map(part => part.source === 'Pharasma (Moderate Boon)' ? { ...part, value: '1 vitality' } : part),
               ...upgradeDamageSummary(summary.attack),
               ...mechanicDamageSummary(c, w, summary.attack),
               ...(boostDamage
@@ -1974,14 +2019,12 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const attackLine = (summary: (typeof attackSummaries)[number]) => {
           const tekko = /^tekko-kagi$/i.test(String(summary.attack.entry?.data.named_weapon_base ?? summary.attack.entry?.name ?? '').trim())
           const dc = classDifficultyClass(c, entries)
-          const brawling = tekko ? `Brawling critical specialization (when available): Fortitude ${dc === undefined ? 'save against your class DC' : `DC ${dc}`} or slowed 1 until the end of your next turn.` : undefined
+          const brawling = tekko ? `Fortitude ${dc === undefined ? 'save against your class DC' : `DC ${dc}`} or slowed 1 until the end of your next turn.` : undefined
           const critical = weaponCriticalDetails(summary.damageParts, summary.attack.animalStrengthCritical, brawling)
           return <>
           <WeaponAttackBonuses label={`${displayName} ${summary.form ? `${summary.form} ` : ''}attack`} attack={summary.attack}
             kind={attackKind(summary)} range={inlineRange(summary) ? summary.attack.range : undefined}
             critical19={natural19Matters(c, entries, summary.weapon, summary.attack)} />
-          {!!activeFeatsNamed(c, 'Cooperative Nature').length && <SourceNote source="Cooperative Nature"
-            note="+4 circumstance to checks to Aid; circumstance bonuses do not stack." />}
           {summary.attack.damage && <><br /><WeaponDamage name={`${displayName}${summary.form ? ` ${summary.form}` : ''}`} kind={attackKind(summary)}
             range={inlineRange(summary) ? summary.attack.range : undefined}
             value={summary.attack.damage} minimum={summary.attack.entry?.systems.includes('pf2e') ? 1 : undefined}
@@ -1993,9 +2036,20 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             source="Telluric Power" note={`Includes +${summary.attack.telluricDamage} circumstance damage while you and your target stand on the same earth or stone surface. Circumstance bonuses do not stack.`} />}{summary.strikeNote && <SourceNote
             source={String(summary.attack.entry?.data.named_weapon_source ?? summary.attack.entry?.data.special_weapon_source)}
             note={summary.strikeNote} />}{summary.damageParts.map((rune, runeIndex) => rune.note
+              && !['Riding Drake Support Benefit', 'Pharasma (Moderate Boon)'].includes(rune.source)
               && !/\bcritical hit\b/i.test(rune.note)
               ? <SourceNote key={`${rune.source}:${runeIndex}`} source={rune.source} note={rune.note} inlineSource={rune.source === 'Gravity Weapon' || rune.source === 'Pharasma (Moderate Boon)'} /> : null)}
-            {critical && <SourceNote source="Critical" note={critical} showSourceInNote={false} />}</>}
+            {(critical || summary.attack.entry?.systems.includes('pf2e')) && <SourceNote source="Critical"
+              note={critical ?? 'Critical damage'} showSourceInNote={false}>
+              {summary.attack.entry?.systems.includes('pf2e') ? <>
+                <WeaponDamage name={displayName} value={summary.attack.damage} minimum={1}
+                  extras={[...summary.damageParts, ...(summary.fulminatingShot ? [{ source: 'Fulminating Shot', value: summary.fulminatingShot }] : []),
+                    ...(untamedPersistent ? [{ source: 'Persistent damage', value: untamedPersistent }] : [])]}
+                  critical={{ traits: summary.attack.traits, striking: summary.weapon.striking,
+                    hands: weaponHands(entries, summary.weapon, c), animalStrength: summary.attack.animalStrengthCritical }} />
+                {critical?.includes('Crit Effects: ') && <><br />Crit Effects: {critical.split('Crit Effects: ')[1]}</>}
+              </> : critical}
+            </SourceNote>}</>}
         </>
         }
         const selectedDamageMode = !!w.weaponMode || modularDamageModes(a.entry).length > 0
@@ -2414,29 +2468,29 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             </>}
             {automaticAxeScaling(c, w) && (/^orc necksplitter$/i.test(w.name)
               || c.level >= 18 && enhanced.material === 'Orichalcum') ? null
-              : shieldSource ? null : fixed ? enhanced.material && !/^Orichalcum/.test(enhanced.material) && namedSource !== "Hunter's Dawn" ? <div className="gear-runes"><span>Material</span>
+              : shieldSource ? null : fixed ? enhanced.material && !/^Orichalcum/.test(enhanced.material) && namedSource !== "Hunter's Dawn" ? <div className="gear-runes">
               <Material name={enhanced.material} entries={entries} equipment="Weapon"
                 source={`Built into ${namedSource || w.name.split(' (')[0]}`} />
             </div> : null : haft ? null : linkedSource ? enhanced.material === 'Orichalcum' ? null
-              : <small>Material: {enhanced.material ?? 'Standard'} (from {linkedSource.name})</small>
+              : <small>{enhanced.material ?? 'Standard'} (from {linkedSource.name})</small>
               : namedSource === "Hunter's Dawn" ? null
             : unarmed ? alloyMaterial : <div className="row">
               {osteoArmament || namedSource === 'Blade of the Black Sovereign' && a.entry?.data.named_weapon_base === 'Bastard Sword'
-                ? null : card ? <small>Material: playing cards</small> : <>
-              {grantedClanWeapon ? (enhanced.material ?? 'Orichalcum') === 'Orichalcum' ? null : <div className="gear-runes"><span>Material</span>
+                ? null : card ? <small>playing cards</small> : <>
+              {grantedClanWeapon ? (enhanced.material ?? 'Orichalcum') === 'Orichalcum' ? null : <div className="gear-runes">
                 <Material name={enhanced.material ?? 'Orichalcum'} entries={entries} equipment="Weapon" source="Granted Dwarf clan weapon" />
               </div>               : enhanced.material ? enhanced.material === 'Orichalcum' && (livingWeapon || plate || innovation || giantWeapon
                 || materialGranted && /^orc knuckle dagger$/i.test(w.name)
                 || namedSource === "South Wind's Scorch Song"
                 || w.verdantWeapon && canUseVerdantWeapon
-                || builtIn?.material === enhanced.material) ? null : <div className="gear-runes"><span>Material{pristineSource && pristineNote
-                && <SourceNote source={pristineSource} note={pristineNote} />}</span>
+                || builtIn?.material === enhanced.material) ? null : <div className="gear-runes">{pristineSource && pristineNote
+                && <SourceNote source={pristineSource} note={pristineNote} />}
                 <Material name={enhanced.material} entries={entries} equipment={plate ? 'Armor' : 'Weapon'}
                   source={plate ? `Inherited from ${plate.name}` : giantWeapon ? 'Granted by Giant Instinct' : innovation ? 'Granted by Weapon Innovation' : livingWeapon ? 'Granted by Living Weapon'
                     : builtIn?.material === enhanced.material ? `Built into ${namedSource}` : materialGranted ? `Granted by ${w.name}` : 'Granted by Verdant Weapon'}
                   onRemove={materialGranted || livingWeapon || plate || innovation || giantWeapon || w.verdantWeapon && canUseVerdantWeapon || builtIn?.material === enhanced.material ? undefined : () =>
                     update(w.id, { material: undefined, ...(upgradeWeapon ? {} : { runes: w.runes.slice(0, propertyRuneLimit(enhanced.potency)) }) })} />
-              </div> : plate ? <small>Material: Standard (from {plate.name})</small> : a.entry?.systems.includes('sf2e') || /^spraysling$/i.test(w.name) ? null : <span>Material{' '}
+              </div> : plate ? <small>Standard (from {plate.name})</small> : a.entry?.systems.includes('sf2e') || /^spraysling$/i.test(w.name) ? null : <span>Material{' '}
                 <SearchableSelect aria-label="Weapon material" value="" onChange={(e) => {
                   const material = WEAPON_MATERIALS.find((name) => name === e.target.value)
                   if (!material) return
@@ -3057,14 +3111,14 @@ export function ArmorList({ c, entries, save, part = 'all', hideSummaryShieldHea
               </div>
             )}
             <div className="row">
-              {!slithermawBane && !isScalingHideArmor(a.name) && (entry?.data.named_armor_material === 'Keep Stone' ? <div className="gear-runes"><span>Material:</span>
+              {!slithermawBane && !isScalingHideArmor(a.name) && (entry?.data.named_armor_material === 'Keep Stone' ? <div className="gear-runes">
                 <Material name="Keep Stone" entries={entries} equipment="Armor" source="Built into armor" />
-              </div> : isAncestralEmbrace(a.name) && a.material?.startsWith('Grisantian Hide') ? <div className="gear-runes"><span>Material</span>
+              </div> : isAncestralEmbrace(a.name) && a.material?.startsWith('Grisantian Hide') ? <div className="gear-runes">
                 <Material name={a.material} entries={entries} equipment="Armor" source="Built into armor" />
               </div> : isHighhelmPlate(a.name) || isLibraryRobes(a.name) || entry?.data.named_armor_material === 'Orichalcum' ? null
-                : entry?.data.named_armor_material ? <span>Material: {String(entry.data.named_armor_material)}</span>
+                : entry?.data.named_armor_material ? <span>{String(entry.data.named_armor_material)}</span>
                 : a.material === 'Orichalcum' && (body || !!entry?.data.fixed_material || isWoodArmor(entries, a)) ? null
-                : a.material ? <div className="gear-runes"><span>Material</span>
+                : a.material ? <div className="gear-runes">
                 <Material name={a.material} entries={entries} equipment="Armor" source={a.id === INVENTOR_ARMOR_ID && getSettings().inventorArmorScaling && c.level >= 18 ? 'Armor innovation'
                   : body ? 'Attached to character'
                   : typeof entry?.data.granted_by === 'string' ? entry.data.granted_by : 'Locked by Wood armor group'}
@@ -3163,11 +3217,11 @@ export function ArmorList({ c, entries, save, part = 'all', hideSummaryShieldHea
           </header>}
           {shieldAllowsAttachments(shield) && !isKlarShield(shield.name) && !isUnifiedLegionShield(shield.name)
             && <ShieldAttachment c={c} entries={entries} save={save} shield={shield} />}
-          {isUnifiedLegionShield(shield.name) && <div className="gear-runes"><span>Material</span>
+          {isUnifiedLegionShield(shield.name) && <div className="gear-runes">
             <GearTag name={unifiedLegionMaterial(getSettings().unifiedLegionEnhancements ? c.level : 20)} kind="material" />
           </div>}
           {shieldUpgrades && <div className="row">
-            {!isSanguineKlar(shield.name) && (shield.material ? <div className="gear-runes"><span>Material</span>
+            {!isSanguineKlar(shield.name) && (shield.material ? <div className="gear-runes">
               <GearTag name={shield.material.name} kind="material"
                 entry={entries.find(entry => entry.kind === 'item' && entry.name === shield.material?.name)}
                 onRemove={() => save({ shield: { ...shield, material: undefined } })} />

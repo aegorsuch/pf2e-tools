@@ -6609,6 +6609,8 @@ export function senses(c: Character, entries: ContentEntry[]) {
   }
   if (['Sense Ki', 'Sense Qi'].some(name => activeFeatsNamed(c, name).length)) addVision('Lifesense (imprecise) 30 feet', 'Sense Ki')
   if (activeFeatsNamed(c, 'Necromantic Lifesense').length) addVision('Lifesense (imprecise) 30 feet', 'Necromantic Lifesense')
+  if (/^Pharasma$/i.test(c.deity ?? '') && hasSpiralAthame(c, entries, true))
+    addVision('Lifesense (imprecise) 60 feet', 'Spiral Athame')
   if (c.systems.includes('sf2e') && activeFeatsNamed(c, 'Electromagnetic Whiskers').length) {
     addVision('Electromagnetic sense (imprecise) 15 feet', 'Electromagnetic Whiskers')
   }
@@ -8819,6 +8821,12 @@ function carriedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon[] {
   return c.weapons ?? c.equipment
     .filter((g) => g.qty > 0 && weaponEntry(entries, g.name))
     .map((g) => ({ id: `eq-${g.name}`, name: g.name, potency: 0, striking: 0, runes: [] }))
+}
+
+export function hasSpiralAthame(c: Character, entries: ContentEntry[], held = false) {
+  return carriedWeapons(c, entries).some(weapon =>
+    weaponEntry(entries, weapon.name, weapon.id)?.data.named_weapon_source === 'Spiral Athame'
+    && (!held || weaponHeld(c, entries, weapon)))
 }
 
 export const weaponStackQuantity = (weapon: OwnedWeapon) =>
@@ -11969,6 +11977,12 @@ function isHandCoverWeapon(entry?: ContentEntry) {
   return !!entry && entry.systems.includes('sf2e') && /\b(?:pulse gauntlet|crimson claw)\b/i.test(entry.name)
 }
 
+export function lethalFistTekkoKagi(c: Character, entries: ContentEntry[]) {
+  return getSettings().lethalFistTekkoKagi && c.systems.includes('pf2e')
+    && (activeFeatsNamed(c, 'Iron Fists').length > 0 || activeFeatsNamed(c, 'Iron Fist').length > 0
+      || isSpellActive(c, entries, 'Qi Form'))
+}
+
 function inheritedHandWeaponTraits(c: Character, entries: ContentEntry[], weapon: OwnedWeapon, anyClawDie = false) {
   if (!weaponEquipped(c, entries, weapon)) return []
   const handAttacks = ownedWeapons(c, entries).filter(candidate => /\b(?:fists?|claws?)\b/i.test(candidate.name)
@@ -12124,6 +12138,10 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
         .filter(trait => !existingTraits.has(trait.toLowerCase()))],
       data: die && die.size < minimum
         ? { ...entry.data, damage: damage.replace(/^(\d+d)\d+/i, `$1${minimum}`) } : entry.data }
+  }
+  if (entry && !formAttack && /^tekko-kagi$/i.test(namedWeaponBaseName(entry))
+    && lethalFistTekkoKagi(c, entries) && !entry.traits.some(trait => /^versatile\s+b$/i.test(trait.trim()))) {
+    entry = { ...entry, traits: [...entry.traits, 'Versatile B'] }
   }
   const sparkFist = w.name === SPARK_FIST.name && activeFeatsNamed(c, 'Spark Fist').length > 0
   const cairn = w.name === CAIRN_FIST.name || sparkFist ? cairnForm(c, entries) : undefined

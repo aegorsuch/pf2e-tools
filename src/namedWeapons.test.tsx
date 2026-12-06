@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Children, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { expect, it, onTestFinished, vi } from 'vitest'
-import { classDifficultyClass, combinationForms, combinationName, effectiveWeapon, equippedHands, gearPickerEntries, isFavoredWeapon, isMagicItem, movementSpeeds, oakenResilience, resistances, savingThrowBreakdown, unconventionalWeaponChoice, weaponAttack, weaponEntry, weaponEquipped, weaponHands } from './builder'
+import { classDifficultyClass, combinationForms, combinationName, effectiveWeapon, equippedHands, gearPickerEntries, isFavoredWeapon, isMagicItem, movementSpeeds, oakenResilience, resistances, savingThrowBreakdown, senses, unconventionalWeaponChoice, weaponAttack, weaponEntry, weaponEquipped, weaponHands } from './builder'
 import { WeaponList } from './GearSection'
 import { mapAonHit, mapAonHits } from './aon'
 import { RETAINED_LEGACY_EQUIPMENT_IDS } from './aonQuery'
@@ -99,6 +99,69 @@ it('hides Fist when a Tekko-Kagi is owned, including named and stowed variants',
   }
 })
 
+it('merges lethal fists into tekko-kagi as versatile bludgeoning', () => {
+  const previous = getSettings()
+  onTestFinished(() => updateSettings(previous))
+  updateSettings({ lethalFistTekkoKagi: true })
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['Skeletal Claw', 'Tekko-Kagi'].includes(String(hit._source?.name))), 'pf2e')
+  const iron = { name: 'Iron Fists', type: 'Ancestry Feat', level: 1 }
+  for (const name of ['Tekko-Kagi', 'Skeletal Claw']) {
+    const weapon = owned(name)
+    const character = { ...c, feats: [iron], weapons: [weapon] }
+    expect(weaponAttack(character, entries, weapon).traits).toContain('Versatile B')
+    for (const displayOnly of [false, true]) {
+      const markup = renderToStaticMarkup(<WeaponList c={character} entries={entries} save={() => {}} displayOnly={displayOnly} />)
+      expect(markup).not.toContain('aria-label="Roll Fists attack"')
+      expect(markup).toContain('>Versatile B</button>')
+    }
+    expect(weaponAttack({ ...character, feats: [] }, entries, weapon).traits).not.toContain('Versatile B')
+    expect(weaponAttack({ ...character, feats: [{ ...iron, level: 5 }] }, entries, weapon).traits).not.toContain('Versatile B')
+  }
+  updateSettings({ lethalFistTekkoKagi: false })
+  const weapon = owned('Tekko-Kagi')
+  const character = { ...c, feats: [iron], weapons: [weapon] }
+  expect(weaponAttack(character, entries, weapon).traits).not.toContain('Versatile B')
+  expect(renderToStaticMarkup(<WeaponList c={character} entries={entries} save={() => {}} />))
+    .toContain('aria-label="Roll Fists attack"')
+})
+
+it('provides Spiral Athame Dagger with scaled runes, skills, and Pharasma lifesense', () => {
+  const previous = getSettings()
+  onTestFinished(() => updateSettings(previous))
+  updateSettings({ spiralAthameRunes: true })
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['Spiral Athame', 'Dagger', 'Vitalizing', 'Astral', 'Returning', 'Ghost Touch']
+    .includes(String(hit._source?.name))), 'pf2e')
+  const entry = gearPickerEntries(entries, 'weapon').find(item => item.data.named_weapon_source === 'Spiral Athame')!
+  expect(specificMagicItemName(entry)).toBe('Spiral Athame Dagger')
+  expect(entry.data).toMatchObject({ named_weapon_base: 'Dagger', named_weapon_potency: 4,
+    named_weapon_striking: 3, named_weapon_material: 'Silver (High-Grade)' })
+  const weapon = owned('Spiral Athame')
+  for (const [level, vitalizing, astral] of [[7, 'Vitalizing', 'Ghost Touch'], [8, 'Vitalizing', 'Astral'],
+    [14, 'Vitalizing (Greater)', 'Astral'], [15, 'Vitalizing (Greater)', 'Astral (Greater)']] as const) {
+    const runes = String(withNamedWeaponState(entry, weapon, level)?.data.named_weapon_runes).split(';')
+    expect(runes).toEqual(expect.arrayContaining([vitalizing, astral, 'Returning']))
+  }
+  const character: Character = { ...c, level: 15, deity: 'Pharasma', weapons: [weapon] }
+  expect(senses(character, entries)).toContainEqual({ value: 'Lifesense (imprecise) 60 feet', source: 'Spiral Athame' })
+  expect(senses({ ...character, weapons: [{ ...weapon, stowed: true }] }, entries))
+    .not.toContainEqual(expect.objectContaining({ source: 'Spiral Athame' }))
+  expect(senses({ ...character, deity: 'Desna' }, entries))
+    .not.toContainEqual(expect.objectContaining({ source: 'Spiral Athame' }))
+  const skills = renderToStaticMarkup(<SkillsSection c={character} entries={entries} save={() => {}} />)
+  expect(skills).toContain('Midwifery Lore')
+  expect(skills.match(/\+4 <small>\(Spiral Athame\)<\/small>/g)).toHaveLength(2)
+  const attack = weaponAttack(character, entries, weapon)
+  expect(attack.additionalDamage).toContainEqual(expect.objectContaining({ source: 'Spiral Athame', value: '1d8 vitality vs. eligible targets' }))
+  const markup = renderToStaticMarkup(<WeaponList c={character} entries={entries} save={() => {}} />)
+  expect(markup).toContain('Spiral Athame Dagger')
+  expect(markup).toContain('2d6 Persistent Vitality')
+  expect(markup).toContain('Ward Against Undead')
+  updateSettings({ spiralAthameRunes: false })
+  expect(String(withNamedWeaponState(entry, weapon, 20)?.data.named_weapon_runes)).not.toContain('Returning')
+})
+
 it('merges Animal Feature claws into tekko-kagi and combines critical damage and effects', () => {
   const previous = getSettings()
   onTestFinished(() => updateSettings(previous))
@@ -124,8 +187,9 @@ it('merges Animal Feature claws into tekko-kagi and combines critical damage and
     expect(markup).toContain('Crit Damage: 1d6 Persistent Bleed + 1d10 Persistent Void.')
     expect(markup).toContain(`Fortitude DC ${classDifficultyClass(hero, entries)}`)
     expect(markup).toContain('or slowed 1 until the end of your next turn')
-    expect(markup).toContain('Brawling critical specialization (when available)')
-    expect(markup).toContain('Against living creatures only')
+    expect(markup).not.toContain('Brawling critical specialization (when available)')
+    expect(markup).not.toContain('Skeletal Claw: Against living creatures only')
+    expect(markup).not.toContain('Animal Strength: 1d6 persistent bleed on a critical hit.')
   }
   expect(hero.weapons).toEqual([saved])
   const claws = { ...owned('Claws'), id: IRUXI_CLAWS.id }
@@ -551,8 +615,8 @@ it("hides Scorch Song's orichalcum material without changing its effects", () =>
       entries={entries} save={() => {}} displayOnly={displayOnly} />)
     expect(render(weapon.name, 20)).not.toContain('<span>Material</span>')
     if (!displayOnly) {
-      expect(render('Scimitar', 20)).toContain('<span>Material</span>')
-      expect(render(weapon.name, 10, 'Peachwood')).toContain('<span>Material</span>')
+      expect(render('Scimitar', 20)).not.toContain('<span>Material</span>')
+      expect(render(weapon.name, 10, 'Peachwood')).toContain('>Peachwood (Standard-Grade)</button>')
     }
   }
 })

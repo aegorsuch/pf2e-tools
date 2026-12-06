@@ -4,9 +4,9 @@ import { getSettings } from './settings'
 import { hasDivineIntercession } from './divineIntercessions'
 import type { Character, ContentEntry } from './types'
 
-export type Damage = { label: string; dice: number; sides: number; type: string; bonus?: number; minimum?: number; unrolled?: string[]; targetComponents?: number; bloodRageBleed?: number; physicalAttack?: boolean; hideLabel?: boolean
+export type Damage = { label: string; dice: number; sides: number; type: string; bonus?: number; minimum?: number; multiplier?: number; unrolled?: string[]; targetComponents?: number; bloodRageBleed?: number; physicalAttack?: boolean; hideLabel?: boolean
   additional?: { dice: number; sides: number; type: string; label?: string; bonus?: number; minimum?: number }; outcomes?: { label: string; dice: number }[]
-  components?: { dice: number; sides: number; type: string; displayType?: string; groupType?: string; bonus?: number }[]; combineComponents?: boolean; note?: string }
+  components?: { dice: number; sides: number; type: string; displayType?: string; groupType?: string; bonus?: number; multiplier?: number; criticalBonus?: boolean }[]; combineComponents?: boolean; note?: string }
 type DamageResult = number | number[] | { primary: number; additional: number }
 type DamageRollState = DamageResult | { damage: Damage; result: DamageResult }
 export const damageGroupingType = (type: string) => type.replace(/\s*\((?:[^()]*,\s*)?conditional\)$/i, '').toLowerCase()
@@ -796,8 +796,9 @@ function rollDamage(damage: Damage): DamageResult {
     const dice = Array.from({ length: damage.dice }, () => Math.floor(Math.random() * damage.sides) + 1)
     return damage.outcomes.map(outcome => dice.slice(0, outcome.dice).reduce((sum, roll) => sum + roll, 0))
   }
-  const primary = rollSpellDamage(damage.combineComponents ? { ...damage, minimum: undefined } : damage)
-  if (damage.components) return [primary, ...damage.components.map(component => rollSpellDamage({ label: damage.label, ...component }))]
+  const primary = rollSpellDamage(damage.combineComponents ? { ...damage, minimum: undefined } : damage) * (damage.multiplier ?? 1)
+  if (damage.components) return [primary, ...damage.components.map(component =>
+    rollSpellDamage({ label: damage.label, ...component }) * (component.multiplier ?? 1))]
   return damage.additional ? { primary, additional: rollSpellDamage({ label: damage.label, ...damage.additional }) } : primary
 }
 
@@ -806,15 +807,19 @@ function DamageResultText({ damage, result, showPrimaryLabel = true, separator =
 }) {
   return Array.isArray(result) ? damage.components
     ? <> {(() => {
-      const components = [{ type: damage.type, displayType: damage.type, groupType: damage.type }, ...damage.components]
-      const totals = damage.combineComponents ? components.reduce<{ type: string; displayType: string; value: number }[]>((groups, component, index) => {
+      const components = [{ type: damage.type, displayType: damage.type, groupType: damage.type, criticalBonus: false }, ...damage.components]
+      const totals = damage.combineComponents ? components.reduce<{ type: string; displayType: string; value: number; criticalBonus: number }[]>((groups, component, index) => {
         const groupType = component.groupType ?? component.type
         const group = groups.find(item => damageGroupingType(item.type) === damageGroupingType(groupType))
-        if (group) group.value += result[index]
-        else groups.push({ type: groupType, displayType: component.displayType ?? component.type, value: result[index] })
+        if (group) {
+          group.value += result[index]
+          if (component.criticalBonus) group.criticalBonus += result[index]
+        } else groups.push({ type: groupType, displayType: component.displayType ?? component.type,
+          value: result[index], criticalBonus: component.criticalBonus ? result[index] : 0 })
         return groups
-      }, []) : components.map((component, index) => ({ type: component.type, displayType: component.displayType ?? component.type, value: result[index] }))
-      if (damage.combineComponents && damage.minimum !== undefined) totals[0].value = Math.max(damage.minimum, totals[0].value)
+      }, []) : components.map((component, index) => ({ type: component.type, displayType: component.displayType ?? component.type, value: result[index], criticalBonus: 0 }))
+      if (damage.combineComponents && damage.minimum !== undefined)
+        totals[0].value = Math.max(damage.minimum, totals[0].value - totals[0].criticalBonus) + totals[0].criticalBonus
       return totals.map((component, index) =>
         <span key={index}>{index > 0 && separator}{component.value} {component.displayType.replace(/\s+splash$/i, ' (Splash)')}
           {damage.targetComponents !== undefined && index < damage.targetComponents && ' (Target)'}</span>)
@@ -826,10 +831,11 @@ function DamageResultText({ damage, result, showPrimaryLabel = true, separator =
 }
 
 function damageFormula(damage: Damage) {
-  return (damage.outcomes ? `${damage.outcomes.map(outcome => `${outcome.dice}d${damage.sides}`).join(' / ')} ${damage.type}`
+  const formula = (damage.outcomes ? `${damage.outcomes.map(outcome => `${outcome.dice}d${damage.sides}`).join(' / ')} ${damage.type}`
     : damage.dice > 0
     ? `${damage.dice}d${damage.sides}${damage.bonus ? `${damage.bonus > 0 ? '+' : ''}${damage.bonus}` : ''} ${damage.type}`
     : `${damage.bonus ?? 0} ${damage.type}`).trimEnd()
+  return damage.multiplier && damage.multiplier !== 1 ? `${damage.multiplier} × (${formula})` : formula
 }
 
 function damageTitle(damage: Damage) {
