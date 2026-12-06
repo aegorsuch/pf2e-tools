@@ -6,6 +6,7 @@ import { EntryDescription } from './EntryDescription'
 import { SearchableSelect } from './SearchableSelect'
 import { HuntPreyToggle } from './StatusesSection'
 import { FeatSlots, SearchableFeatSlots } from './FeatSlots'
+import { WeaponList } from './GearSection'
 import type { Character, ContentEntry } from './types'
 
 it('searches spell descriptions in spell pickers', async () => {
@@ -43,6 +44,61 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   document.body.replaceChildren()
+})
+
+it('opens deferred Witch attack details from its granting feat', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) {
+    this.setAttribute('open', '')
+  } })
+  const armaments: ContentEntry = { id: 'wa', systems: ['pf2e'], kind: 'feat', source: 'official', name: "Witch's Armaments", level: 1,
+    traits: [], data: {}, description: 'Your nails grow into claws.', effects: [], updatedAt: 0 }
+  const c: Character = { id: 'witch', name: 'Witch', systems: ['pf2e'], className: 'Witch', level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: armaments.name, type: 'Class Feat', level: 1, choice: 'Eldritch Nails' }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<WeaponList c={c} entries={[armaments]} save={() => {}} displayOnly />))
+    const button = [...container.querySelectorAll<HTMLButtonElement>('button')].find(item => item.textContent === 'Nails')!
+    expect(button.nextElementSibling?.tagName).not.toBe('DIALOG')
+    await act(async () => button.click())
+    expect(button.nextElementSibling?.textContent).toContain('Your nails grow into claws.')
+  } finally { await act(async () => root.unmount()) }
+})
+
+it.each([
+  ['Shadowpiercer', 'Spear', 'Zon-Kuthon worshippers are drained 4 while wielding it.'],
+  ['Final Stand', 'Rapier', 'Attempt a DC 11 flat check; you cannot regain HP.'],
+  ['Blade of Fallen Stars', 'Gun Sword (Melee)', 'Made from high-grade cold siccatite.'],
+])('opens deferred %s details in the offense view', async (name, base, description) => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) {
+    this.setAttribute('open', '')
+  } })
+  const weapon: ContentEntry = { id: 'weapon', name: base, systems: ['pf2e'], kind: 'weapon', source: 'official',
+    level: 0, traits: [], data: { damage: '1d6 piercing', hands: 1, weapon_type: 'Melee', weapon_category: 'Simple', weapon_group: 'Spear' },
+    description: '', effects: [], updatedAt: 0 }
+  const artifact: ContentEntry = { ...weapon, id: 'artifact', name, kind: 'item', level: 23, traits: ['Artifact'],
+    data: { item_category: 'Artifacts' },
+    description: `Base Weapon ${base.replace(' (Melee)', '')}. A +4 major striking weapon. ${description}` }
+  const c: Character = { id: 'fighter', name: 'Fighter', systems: ['pf2e'], className: 'Fighter', level: 20,
+    abilities: { str: 18, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], weapons: [{ id: 'artifact-owned', name, potency: 0, striking: 0, runes: [] }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<WeaponList c={c} entries={[weapon, artifact]} save={() => {}} displayOnly />))
+    const button = [...container.querySelectorAll<HTMLButtonElement>('button')].find(item => item.textContent?.includes(name))!
+    expect(button).toBeDefined()
+    expect(container.textContent).not.toContain(description)
+    await act(async () => button.click())
+    expect(button.nextElementSibling?.textContent).toContain(description)
+  } finally { await act(async () => root.unmount()) }
 })
 
 it('omits Pathfinder Agent Dedication access while retaining its prerequisite', async () => {

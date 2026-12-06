@@ -447,7 +447,7 @@ it('grants Tricky Pick orichalcum and four locked property runes without changin
   onTestFinished(() => updateSettings(settings))
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
   const entries = mapAonHits(hits.filter(hit => hit._id === 'weapon-481'), 'pf2e')
-  const weapon: OwnedWeapon = { id: 'tricky-pick', name: 'Tricky Pick', potency: 3, striking: 3,
+  const weapon: OwnedWeapon = { id: 'tricky-pick', name: 'Tricky Pick', potency: 3, striking: 3, weaponMode: 'modular-piercing',
     runes: ['Impactful (Greater)'], material: 'Silver' }
   const c: Character = { ...base, level: 20, weapons: [weapon] }
   expect(effectiveWeapon(c, entries, weapon)).toMatchObject({
@@ -461,6 +461,9 @@ it('grants Tricky Pick orichalcum and four locked property runes without changin
   }
   expect(markup).toContain('1d6 Force')
   expect(markup).toContain('1d6 Persistent Bleed')
+  const bludgeoning = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [{ ...weapon, weaponMode: 'modular-bludgeoning' }] }}
+    entries={entries} save={() => {}} />)
+  expect(bludgeoning).not.toContain('1d6 Persistent Bleed')
   expect(effectiveWeapon(c, entries, { ...weapon, name: 'Pick', runes: [] }).runes).toEqual([])
   expect(effectiveWeapon({ ...c, systems: ['sf2e'] }, entries, weapon).material).toBe('Silver')
   updateSettings({ trickyPickEnhancements: false })
@@ -5268,12 +5271,14 @@ it('makes Primal Nimbleness available to both classes and scales heritage and Ra
   expect(druidPoison.traits).toEqual(['Alchemist', 'Druid'])
 })
 
-it('keeps other poison resistance sources in notes without borrowing the feat saving throw note', () => {
+it('does not attach the Poison Resistance feat note to other poison resistance sources', () => {
   const poison = content('feat', 'Venom Ward', { resistances: 'poison=5' })
-  const markup = renderToStaticMarkup(<SkillsSection c={{ ...base, feats: [feat(poison.name)] }}
+  const c = { ...base, feats: [feat(poison.name)] }
+  const markup = renderToStaticMarkup(<SkillsSection c={c}
     entries={[poison]} save={() => {}} part="defense" />)
-  expect(markup).toContain('Poison 5<button')
-  expect(markup).toContain('aria-label="Venom Ward note"')
+  expect(resistances(c, [poison])).toContainEqual({ damage: 'Poison', value: 5, source: 'Venom Ward' })
+  expect(markup).toContain('Poison 5')
+  expect(markup).not.toContain('aria-label="Venom Ward note"')
   expect(markup).not.toContain('bonus to saving throws against poisons')
 })
 
@@ -5328,14 +5333,6 @@ it('applies the Bloodrager instinct rage damage, bleed, resistances and dedicati
   const dedicated = { ...c, feats: [{ ...feat('Bloodrager Dedication', 2), choice: 'Divine' }] }
   expect(classSpellcasting(dedicated, [])).toEqual({ traditions: ['Divine'], rank: 1, ability: 'cha' })
   expect(classSpellcasting(c, [])).toBeUndefined()
-})
-
-it('links feat-granted Witch attacks to the granting feat', () => {
-  const armaments: ContentEntry = { id: 'wa', systems: ['pf2e'], kind: 'feat', source: 'official', name: "Witch's Armaments", level: 1,
-    traits: [], data: {}, description: 'Your nails grow into claws.', effects: [], updatedAt: 0 }
-  const c: Character = { ...base, className: 'Witch', level: 1, feats: [feat("Witch's Armaments", 1, 'Eldritch Nails')] }
-  const html = renderToStaticMarkup(<WeaponList c={c} entries={[armaments]} save={() => {}} displayOnly />)
-  expect(html).toContain('Your nails grow into claws.')
 })
 
 it.each([false, true])('names Witch Iron Teeth attacks Teeth, including saved attacks (wild: %s)', wild => {
