@@ -2936,6 +2936,14 @@ function scrapperRanksBefore(c: Character, entries: ContentEntry[], slotKey: str
   }, entries, level + 1, withOverrides)
 }
 
+function scrapperCraftingWithout(c: Character, entries: ContentEntry[], withOverrides = true) {
+  const prefix = 'scrapper-expert:'
+  return ranksAt({ ...c, feats: c.feats.filter(feat => feat.name !== 'Technomagical Scrapper'),
+    skillIncreases: Object.fromEntries(Object.entries(c.skillIncreases ?? {}).filter(([key]) => !key.startsWith(prefix))),
+    skillTokenUpgrades: c.skillTokenUpgrades?.filter(purchase => !purchase.payment.some(key => key.startsWith(prefix))),
+  }, entries, c.level + 1, withOverrides).Crafting ?? 0
+}
+
 function scrapperVariants(ranks: Record<string, number>) {
   const rank = SCRAPPER_SKILLS.every(skill => (ranks[skill] ?? 0) >= 1) ? 2 : 1
   return SCRAPPER_SKILLS.filter(skill => (ranks[skill] ?? 0) < rank)
@@ -2953,11 +2961,18 @@ export function scrapperExpertSlots(c: Character, entries: ContentEntry[], histo
     purchase.level <= level && !purchase.payment.some(key => key.startsWith(prefix))) }
   const prior = scrapperRanksBefore(priorCharacter, entries, selected.feat.slot ?? '', selected.index)
   const savedSkill = SCRAPPER_SKILLS.find(skill => selected.feat.choice === skill || selected.feat.choice === `${skill} to Expert`)
-  const duplicates = [
-    ...((prior.Crafting ?? 0) >= 2 ? ['crafting'] : []),
-    ...(SCRAPPER_SKILLS.every(skill => (prior[skill] ?? 0) >= 2) ? [(savedSkill ?? 'Arcana').toLowerCase()] : []),
+  const craftingHistory = { ...priorCharacter, skillTokenUpgrades: history.skillTokenUpgrades?.filter(purchase =>
+    !purchase.payment.some(key => key.startsWith(prefix))) }
+  const craftingAtFeat = scrapperCraftingWithout({ ...craftingHistory, level }, entries)
+  const craftingLevel = craftingAtFeat !== 1 && scrapperCraftingWithout(craftingHistory, entries) >= 2
+    ? Array.from({ length: c.level - level + 1 }, (_, index) => level + index)
+      .find(candidate => scrapperCraftingWithout({ ...craftingHistory, level: candidate }, entries) >= 2)
+    : undefined
+  return [
+    ...(craftingLevel === undefined ? [] : [{ key: `${prefix}crafting:0`, level: craftingLevel }]),
+    ...(SCRAPPER_SKILLS.every(skill => (prior[skill] ?? 0) >= 2)
+      ? [{ key: `${prefix}${(savedSkill ?? 'Arcana').toLowerCase()}:0`, level }] : []),
   ]
-  return duplicates.map(skill => ({ key: `${prefix}${skill}:0`, level }))
 }
 
 const NEPHILIM_RESISTANCE_TYPES = ['Acid', 'Cold', 'Electricity', 'Fire', 'Sonic']
@@ -7248,6 +7263,8 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
   const scrapper = proficiencyFeats(c, 'Technomagical Scrapper').find(({ feat }) => featTakenLevel(feat) < beforeLevel)
   const scrapperLevel = scrapper ? featTakenLevel(scrapper.feat) : undefined
   const prior = scrapper && scrapperRanksBefore(c, entries, scrapper.feat.slot ?? '', scrapper.index, withOverrides)
+  const effectiveLevel = Math.min(c.level, beforeLevel - 1)
+  const scrapperCrafting = scrapper ? Math.min(2, scrapperCraftingWithout({ ...c, level: effectiveLevel }, entries, withOverrides) + 1) : 0
   const scrapperGrants: Record<string, number> = prior ? { Crafting: Math.min(2, (prior.Crafting ?? 0) + 1) } : {}
   const variant = prior && scrapperVariants(prior).find(option => option.label === scrapper?.feat.choice || option.skill === scrapper?.feat.choice)
   if (variant) scrapperGrants[variant.skill] = variant.rank
@@ -7405,6 +7422,7 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
   for (const grant of fieldAgentGrants) ranks[grant.skill] = Math.max(ranks[grant.skill] ?? 0, grant.rank)
   for (const grant of pathfinderAgentGrants) ranks[grant.skill] = Math.max(ranks[grant.skill] ?? 0, grant.rank)
   for (const grant of augmentationSurgeonGrants) ranks[grant.skill] = Math.max(ranks[grant.skill] ?? 0, grant.rank)
+  if (scrapper) ranks.Crafting = Math.max(ranks.Crafting ?? 0, scrapperCrafting)
   if (pirate) ranks.Piloting = Math.max(ranks.Piloting ?? 0, pirateRank)
   for (const name of ancestrySkills) ranks[name] = Math.max(ranks[name] ?? 0, 1)
   for (const name of [
@@ -7415,7 +7433,6 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
     ...(isSkilledHuman(c) && c.skilledHumanSkill ? [c.skilledHumanSkill] : []),
     ...skillTrainingSkills({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries),
   ]) ranks[name] = Math.max(1, ranks[name] ?? 0)
-  const effectiveLevel = Math.min(c.level, beforeLevel - 1)
   if (isThaumaturge({ ...c, level: effectiveLevel }))
     ranks['Esoteric Lore'] = Math.max(ranks['Esoteric Lore'] ?? 0, esotericLoreRank(effectiveLevel))
   const bloodrager = bloodragerSkill({ ...c, level: effectiveLevel })

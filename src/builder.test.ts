@@ -2907,6 +2907,49 @@ it('keeps Mission Lore trained until Society becomes legendary', () => {
     expect(ranksAt(futureTraining, []).Religion).toBe(1)
   })
 
+  it('upgrades Crafting trained after Scrapper and grants a token only for independent Expert proficiency', () => {
+    const previous = getSettings().scrapperExpertTokens
+    updateSettings({ scrapperExpertTokens: true })
+    onTestFinished(() => updateSettings({ scrapperExpertTokens: previous }))
+    const scrapper = selected('Technomagical Scrapper', 5, 'Nature to Trained', 'ancestry:5:0')
+    const c: Character = { ...base, systems: ['sf2e'], level: 9, skillPicks: ['Athletics'],
+      feats: [scrapper, selected('Skill Training', 7, 'Crafting')] }
+    expect(ranksAt({ ...c, level: 5 }, []).Crafting).toBe(1)
+    expect(ranksAt(c, []).Crafting).toBe(2)
+    expect(builder.scrapperExpertSlots(c, [])).toEqual([])
+    const expert = { ...c, skillIncreases: { 9: 'Crafting' } }
+    expect(ranksAt(expert, []).Crafting).toBe(2)
+    expect(builder.scrapperExpertSlots(expert, [])).toEqual([{ key: 'scrapper-expert:crafting:0', level: 9 }])
+    expect(builder.scrapperExpertSlots({ ...expert, level: 8 }, [])).toEqual([])
+    const spent = { ...expert, skillIncreases: { ...expert.skillIncreases, 'scrapper-expert:crafting:0': 'Athletics' } }
+    expect(ranksAt(spent, [])).toMatchObject({ Crafting: 2, Athletics: 2 })
+    expect(builder.scrapperExpertSlots(spent, [])).toEqual([{ key: 'scrapper-expert:crafting:0', level: 9 }])
+    const laterMaster = { ...c, skillPicks: ['Crafting'], feats: [scrapper], skillIncreases: { 7: 'Crafting' } }
+    expect(ranksAt(laterMaster, []).Crafting).toBe(3)
+    expect(builder.scrapperExpertSlots(laterMaster, [])).toEqual([])
+  })
+
+  it('upgrades Crafting trained with converted tokens after Scrapper without refunding its training', () => {
+    const previous = { skillTokenConversion: getSettings().skillTokenConversion, scrapperExpertTokens: getSettings().scrapperExpertTokens }
+    updateSettings({ skillTokenConversion: true, scrapperExpertTokens: true })
+    onTestFinished(() => updateSettings(previous))
+    const before: Character = { ...base, systems: ['sf2e'], level: 20, feats: [] }
+    const purchases = builder.skillTokenPurchase(before, [], 'Crafting', 1)
+    expect(purchases).toBeDefined()
+    const c = { ...before, skillTokenUpgrades: purchases,
+      feats: [selected('Technomagical Scrapper', 5, 'Nature to Trained', 'ancestry:5:0')] }
+    expect(ranksAt(c, [], 20).Crafting).toBe(1)
+    expect(ranksAt(c, []).Crafting).toBe(2)
+    expect(normalizeGrantedSkillSpending(c, []).skillTokenUpgrades).toEqual(purchases)
+    expect(builder.scrapperExpertSlots(c, [])).toEqual([])
+    const expertPurchases = builder.skillTokenPurchase({ ...before, skillTokenUpgrades: purchases }, [], 'Crafting', 2)
+    expect(expertPurchases).toHaveLength(2)
+    const expert = { ...c, skillTokenUpgrades: expertPurchases }
+    expect(ranksAt(expert, []).Crafting).toBe(2)
+    expect(builder.scrapperExpertSlots(expert, [])).toEqual([{ key: 'scrapper-expert:crafting:0', level: 20 }])
+    expect(normalizeGrantedSkillSpending(expert, []).skillTokenUpgrades).toEqual(expertPurchases)
+  })
+
   it('honors existing ranks without lowering higher ranks, self-promoting, or accepting unrelated skill variants', () => {
     const c: Character = { ...base, level: 5, feats: [selected('Technomagical Scrapper', 5, 'Nature to Expert', 'ancestry:5:0')],
       rankOverrides: { Crafting: 3, Arcana: 4, Nature: 1, Occultism: 1, Religion: 1 } }
