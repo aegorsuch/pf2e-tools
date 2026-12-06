@@ -1720,6 +1720,7 @@ export function automatedSpellStatusControls({ c, entries, save }: SectionProps)
           {RESIST_ENERGY_TYPES.map(type => <option key={type} value={type}>{type[0].toUpperCase() + type.slice(1)}</option>)}
         </select>
       </label>}
+      {name === 'Warning Stripes' && <> <SpellDamageRolls c={c} name={name} rank={Math.max(3, Math.ceil(c.level / 2))} /></>}
       {name === 'Animal Feature'
         ? <> <SpellEffectActions c={c} entries={entries} save={save} entry={entry} name="Animal Feature" rank={Math.ceil(c.level / 2)} /></>
         : actions && <> <ActiveSpellActions name={name} entry={entry} actions={actions}>{toggle}
