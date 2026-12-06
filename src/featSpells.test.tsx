@@ -2166,7 +2166,7 @@ it('shows the class spell attack modifier for Impaling Briars without an Attack 
   expect(grantedFeatSpells(c, [feat, spell])).toHaveLength(0)
   const html = renderToStaticMarkup(<SpellsSection c={c} entries={[feat, spell]} save={() => {}} />)
   expect(html).toContain('aria-label="Roll Impaling Briars spell attack"')
-  expect(html).toContain('AC, +33</button></span>; Reflex DC 43')
+  expect(html).toContain('AC, +33</button></span> and Reflex DC 43')
   expect(html).toContain('Reflex DC 43')
 })
 
@@ -2177,9 +2177,9 @@ it('applies Eternal Blessing to spell attacks but not spell DCs', () => {
   const c: Character = { ...base, className: 'Druid', level: 20, abilities: { ...base.abilities, wis: 22 },
     feats: [taken('Eternal Blessing', 20), taken('Impaling Briars', 16)] }
   const html = renderToStaticMarkup(<SpellsSection c={c} entries={[feat, spell]} save={() => {}} />)
-  expect(html).toContain('AC, +35</button></span>; Reflex DC 44')
+  expect(html).toContain('AC, +35</button></span> and Reflex DC 44')
   const without = renderToStaticMarkup(<SpellsSection c={{ ...c, feats: c.feats.slice(1) }} entries={[feat, spell]} save={() => {}} />)
-  expect(without).toContain('AC, +34</button></span>; Reflex DC 44')
+  expect(without).toContain('AC, +34</button></span> and Reflex DC 44')
 })
 
 it('shows Combustion as Instant even with incorrect imported duration', () => {

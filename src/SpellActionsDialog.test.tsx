@@ -420,7 +420,7 @@ it('rolls heightened Murder of Crows damage with Blood Rage', async () => {
   } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
 })
 
-it('shows only Silver Spear piercing and Blood Rage bleed on its roll', async () => {
+it('rolls Silver Spear piercing, conditional spirit, and Blood Rage bleed', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const random = vi.spyOn(Math, 'random').mockReturnValue(0.5)
   for (let i = 0; i < 5; i++) random.mockReturnValueOnce(0.67)
@@ -431,9 +431,10 @@ it('shows only Silver Spear piercing and Blood Rage bleed on its roll', async ()
   try {
     await act(async () => root.render(<SpellActions name={entry.name} rank={6} entry={entry} damageBonus={8} />))
     const button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Silver Spear: Damage"]')!
-    expect(button.textContent).toBe('12d6+8 Piercing + 4 Persistent Bleed')
+    expect(button.textContent).toBe('12d6+8 Piercing + 12d6 Spirit + 4 Persistent Bleed')
+    expect(button.title).toContain('Extra damage against fiends')
     await act(async () => button.click())
-    expect(button.textContent?.trim()).toBe('61 Piercing + 4 Persistent Bleed')
+    expect(button.textContent?.trim()).toBe('61 Piercing + 48 Spirit + 4 Persistent Bleed')
   } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
 })
 
