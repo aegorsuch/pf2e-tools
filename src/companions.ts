@@ -44,6 +44,21 @@ const COMPANION_MOUNT_FEATS = ['Cavalier Dedication', 'Mounted Parry', 'Mounted 
 export const hasCompanionMountOption = (c: Character, nativeMount?: boolean) =>
   !!nativeMount || COMPANION_MOUNT_FEATS.some(name => activeFeatsNamed(c, name).length > 0)
 
+export function mountedSupportBenefit(entries: ContentEntry[], type: string) {
+  const support = String(byName(entries, 'companion', type)?.data.companion_support ?? '')
+  return /\b(?:while|when|if)\s+(?:you(?:'re|’re| are)\s+)?(?:riding|mounted)\b/i.test(support)
+}
+
+export function mountedCompanionChange(c: Character, entries: ContentEntry[], id: string | undefined): Partial<Character> {
+  const companions = c.companions?.map(companion => {
+    if (!mountedSupportBenefit(entries, companion.type)) return companion
+    if (companion.id === id) return { ...companion, supportActive: true }
+    if (companion.id === c.mountedCompanionId) return { ...companion, supportActive: false }
+    return companion
+  })
+  return { mountedCompanionId: id, ...(id ? { mountedSummon: undefined } : {}), ...(companions ? { companions } : {}) }
+}
+
 export function effectiveSpiritAspect(c: Character, companion: NonNullable<Character['companions']>[number]) {
   const aspect = companion.spiritAspect
   const hasAlpha = activeFeatsNamed(c, 'Spirit of the Alpha').length > 0

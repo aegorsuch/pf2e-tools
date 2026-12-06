@@ -12580,10 +12580,10 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     companion.type === 'Thruneosaurus Rex' && companion.supportActive
       ? Math.max(dice, !!companionAdvancementFor(c, index).advanced ? 2 : 1) : dice, 0)
   const drakeSupport = !ranged && (c.companions ?? []).reduce((dice, companion, index) =>
-    companion.type === 'Riding Drake' && companion.supportActive
+    companion.type === 'Riding Drake' && companion.id === c.mountedCompanionId
       ? Math.max(dice, !!companionAdvancementFor(c, index).advanced ? 2 : 1) : dice, 0)
   const horseSupport = !ranged && dice > 0 && c.companions?.some(companion =>
-    companion.id === c.mountedCompanionId && companion.type === 'Horse' && companion.supportActive)
+    companion.id === c.mountedCompanionId && companion.type === 'Horse')
   const horseJousting = jousting || traits.some(trait => /^jousting\b/i.test(trait))
   const supportDamage = [
     ...(thruneosaurusSupport ? [{ source: 'Thruneosaurus Support Benefit',

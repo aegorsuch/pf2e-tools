@@ -17,7 +17,7 @@ import { summonSpellName } from './summonedFiends'
 import { Fragment, useState } from 'react'
 import type { ContentEntry } from './types'
 import { companionAdvancementFor, companionStats, constructCompanionAdvancement, CONSTRUCT_COMPANION_NAME, effectiveSpiritAspect,
-  hasCompanionMountOption, isBadgerCompanion } from './companions'
+  hasCompanionMountOption, isBadgerCompanion, mountedCompanionChange } from './companions'
 import { ActionIcon } from './ActionIcon'
 import { AUTOMATIC_JETPACK_ID, armorUpgradeEntries, automaticSpecificArmorUpgrades, forceFieldAlwaysActive, forceFieldStats, jetpackSpeed } from './builder'
 import type { OwnedArmor } from './types'
@@ -380,7 +380,7 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
             `Badger Rage (${companion.name || companion.type})` === name
               ? { ...companion, badgerRageActive: false } : companion) })
         : name.startsWith('Mounted (')
-          ? () => save({ mountedCompanionId: undefined })
+          ? () => save(mountedCompanionChange(c, entries, undefined))
         : name.startsWith('Spirit of the Beast (') && !activeFeatsNamed(c, 'Persistent Spirit of the Beast').length
           && !activeFeatsNamed(c, 'Spirit of the Alpha').length
           ? () => save({ companions: c.companions?.map(companion =>
@@ -771,8 +771,7 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
       name: `Mounted (${companionLabel(companion)})`,
       element: <label><input type="checkbox" aria-label={`Mounted on ${companionLabel(companion)}`}
         checked={c.mountedCompanionId === companion.id}
-        onChange={event => save({ mountedCompanionId: event.target.checked ? companion.id : undefined,
-          ...(event.target.checked ? { mountedSummon: undefined } : {}) })} /> Mounted</label>,
+        onChange={event => save(mountedCompanionChange(c, entries, event.target.checked ? companion.id : undefined))} /> Mounted</label>,
     })),
     ...(knowsSpell(c, entries, 'Spirit of the Beast') ? companionStatuses.map(({ companion }) => ({
       name: effectiveSpiritAspect(c, companion) === 'Alpha'

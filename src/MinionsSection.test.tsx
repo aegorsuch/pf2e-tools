@@ -8,7 +8,7 @@ import { activeBattleForm, armorClass, eligibleFeats, featChoiceOptions, featPre
 import { familiarAbilityEffects, familiarAbilityUnavailableReason, minionMovementSpeeds } from './familiarAbilities'
 import { EntryDescription } from './EntryDescription'
 import { DamageRoll } from './SpellDamage'
-import { bardingOptions, companionAdvancement, CONSTRUCT_COMPANION_ENTRY, CONSTRUCT_COMPANION_NAME } from './companions'
+import { bardingOptions, companionAdvancement, CONSTRUCT_COMPANION_ENTRY, CONSTRUCT_COMPANION_NAME, mountedSupportBenefit } from './companions'
 import { getSettings, updateSettings } from './settings'
 import type { Character, ContentEntry } from './types'
 import { homebrewCharacterOptions } from './supplemental'
@@ -16,7 +16,7 @@ import { featSpellOptions, grantedFeatSpells, unresolvedFeatSpells } from './fea
 import { FeatChoice } from './FeatChoice'
 import { FeatSlots } from './FeatSlots'
 import { normalizeFiends } from './summonedFiends'
-import { StatusesContent } from './StatusesSection'
+import { StatusesContent, StatusesSummary } from './StatusesSection'
 
 it('resolves pet ability choices only when a standalone pet is displayed', () => {
   const name = vi.fn(() => 'Flier')
@@ -106,7 +106,8 @@ function findButton(node: ReactNode, label: string): (() => void) | undefined {
   Children.forEach(node, (child) => {
     if (found || !isValidElement<Record<string, unknown>>(child)) return
     found = child.type === 'button' && child.props['aria-label'] === label
-      ? child.props.onClick as () => void
+      ? () => (child.props.onClick as (event: { preventDefault: () => void; stopPropagation: () => void }) => void)(
+        { preventDefault() {}, stopPropagation() {} })
       : findButton(child.props.children as ReactNode, label)
   })
   return found
@@ -2467,6 +2468,47 @@ it('persists Support Benefit activation separately for each companion and resets
   findSelect(content(), 'Companion type')!({ target: { value: 'Wolf' } })
   expect(c.companions?.[0]).toMatchObject({ type: 'Wolf', supportActive: false })
   expect(renderToStaticMarkup(content())).toContain('Tears at a foe.')
+})
+
+it('synchronizes mounted-only support benefits with mounted controls', () => {
+  const drake: ContentEntry = { ...CONSTRUCT_COMPANION_ENTRY, id: 'drake', name: 'Riding Drake', traits: ['Dragon'],
+    data: { size: 'Large', hp: 8, mount: true, companion_support: 'Each time you Strike while riding the drake, deal fire damage.' } }
+  const horse: ContentEntry = { ...drake, id: 'horse', name: 'Horse',
+    data: { ...drake.data, companion_support: "If you’re mounted on your horse, add damage." } }
+  const tarantula: ContentEntry = { ...drake, id: 'tarantula', name: 'Riding Tarantula',
+    data: { ...drake.data, companion_support: 'If you hit a creature your riding tarantula threatens, it loses focus.' } }
+  const entries = [drake, horse, tarantula]
+  expect(entries.map(entry => mountedSupportBenefit(entries, entry.name))).toEqual([true, true, false])
+  let c: Character = { id: 'mounted-support', systems: ['pf2e'], name: 'Test', level: 4, className: 'Ranger',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    companions: [{ id: 'a', type: 'Riding Drake', name: 'A' }, { id: 'b', type: 'Horse', name: 'B' },
+      { id: 'c', type: 'Riding Tarantula', name: 'C' }] }
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  const minions = () => MinionsContent({ c, entries, save })
+  const statuses = () => StatusesContent({ c, entries, save })
+  expect(renderToStaticMarkup(MinionsContent({ c: { ...c, mountedCompanionId: 'a' }, entries, save })))
+    .toContain('aria-label="Support Benefit on A" checked=""')
+  expect(renderToStaticMarkup(MinionsContent({ c: { ...c, companions: c.companions?.map(companion =>
+    companion.id === 'a' ? { ...companion, supportActive: true } : companion) }, entries, save })))
+    .not.toContain('aria-label="Support Benefit on A" checked=""')
+  findToggle(statuses(), 'Mounted on A')!({ target: { checked: true } })
+  expect(c.mountedCompanionId).toBe('a')
+  expect(c.companions?.[0].supportActive).toBe(true)
+  expect(renderToStaticMarkup(minions())).toContain('aria-label="Support Benefit on A" checked=""')
+  findToggle(statuses(), 'Mounted on B')!({ target: { checked: true } })
+  expect(c.mountedCompanionId).toBe('b')
+  expect(c.companions?.map(companion => companion.supportActive)).toEqual([false, true, undefined])
+  findToggle(minions(), 'Support Benefit on B')!({ target: { checked: false } })
+  expect(c.mountedCompanionId).toBeUndefined()
+  findToggle(minions(), 'Support Benefit on A')!({ target: { checked: true } })
+  expect(c.mountedCompanionId).toBe('a')
+  findButton(StatusesSummary({ c, entries, save }), 'Mounted (A)')!()
+  expect(c.mountedCompanionId).toBeUndefined()
+  expect(c.companions?.[0].supportActive).toBe(false)
+  findToggle(minions(), 'Support Benefit on C')!({ target: { checked: true } })
+  expect(c.mountedCompanionId).toBeUndefined()
+  expect(c.companions?.[2].supportActive).toBe(true)
 })
 
 it('syncs companion spell toggles in both directions, persists targets, and gates heightened choices', () => {

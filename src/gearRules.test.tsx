@@ -693,7 +693,8 @@ it('applies mounted Horse support to melee damage, including the jousting bonus'
     .toContainEqual(expect.objectContaining({ source: 'Horse Support Benefit', value: '6 (conditional)' }))
   expect(extra(c, { ...weapon, id: 'bow', name: 'Bow' })).toEqual([])
   expect(extra({ ...c, mountedCompanionId: undefined })).toEqual([])
-  expect(extra({ ...c, companions: [{ ...horse, supportActive: false }] })).toEqual([])
+  expect(extra({ ...c, companions: [{ ...horse, supportActive: false }] }))
+    .toContainEqual(expect.objectContaining({ source: 'Horse Support Benefit' }))
 })
 
 it('adds active Riding Drake support damage only to melee strikes while riding and in reach', () => {
@@ -704,7 +705,7 @@ it('adds active Riding Drake support damage only to melee strikes while riding a
   const blade: OwnedWeapon = { id: 'blade', name: 'Blade', potency: 0, striking: 0, runes: [] }
   const bow: OwnedWeapon = { ...blade, id: 'bow', name: 'Bow' }
   const drake = { id: 'drake', type: 'Riding Drake', name: '', supportActive: true }
-  const c: Character = { ...base, companions: [drake], weapons: [blade, bow] }
+  const c: Character = { ...base, companions: [drake], mountedCompanionId: drake.id, weapons: [blade, bow] }
   const entries = [melee, ranged, thrown]
   const damage = (character: Character, weapon = blade) => weaponAttack(character, entries, weapon).additionalDamage
   expect(damage(c, blade)).toMatchObject([{ source: 'Riding Drake Support Benefit',
@@ -718,7 +719,9 @@ it('adds active Riding Drake support damage only to melee strikes while riding a
     expect(damage(advanced)).toMatchObject([{ value: '2d4 fire' }])
     expect(renderToStaticMarkup(<WeaponList c={advanced} entries={entries} save={() => {}} displayOnly />)).toContain('2d4 Fire')
   }
-  expect(damage({ ...c, companions: [{ ...drake, supportActive: false }] })).toEqual([])
+  expect(damage({ ...c, mountedCompanionId: undefined })).toEqual([])
+  expect(damage({ ...c, companions: [{ ...drake, supportActive: false }] }))
+    .toMatchObject([{ source: 'Riding Drake Support Benefit' }])
   expect(damage({ ...c, companions: [{ ...drake, type: 'Wolf' }] })).toEqual([])
   expect(damage({ ...c, companions: [{ ...drake, id: 'other', type: 'Bear', supportActive: false }, drake],
     feats: [{ name: 'Incredible Companion', type: 'Class Feat', level: 8, choice: 'Nimble' }] }))

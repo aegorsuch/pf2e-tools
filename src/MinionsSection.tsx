@@ -5,7 +5,7 @@ import { unifiedLegionAllyAcBonus } from './builder'
 import { UNIFIED_LEGION_SHIELD } from './namedArmor'
 import { ADVANCED_TYPES, automaticCompanionEquipment, bardingOptions, companionEquipmentEntries, companionItemName, beastmasterSpecializationKey, companionAdvancement, companionAdvancementFor,
   companionStats, CONSTRUCT_STAGES, constructCompanionAdvancement, CONSTRUCT_COMPANION_ENTRY, CONSTRUCT_COMPANION_NAME, equippedBarding,
-  hasConstructInnovation, isBadgerCompanion, minionFerocity, specializationOptions } from './companions'
+  hasConstructInnovation, isBadgerCompanion, minionFerocity, mountedCompanionChange, mountedSupportBenefit, specializationOptions } from './companions'
 import { ABILITY_LABEL, ABILITIES, activeFeatsNamed, armorClassBreakdown, classDifficultyClass, maxHp, spellDifficultyClass, classSpellSlots, classSpellcasting, featTakenLevel, isMagicHideActive, knowsSpell, languageAllowance, languageGroups, mechanicExocortexes, migrateAncestralLinguistics, oakenResilience, protectCompanionApplies, ranksAt, savingThrowBreakdown, signed, SWARM_TARGET_ID, spellDCText, summonedMounts, technomancerFirmwareLanguages, type SectionProps, type TotalBreakdown } from './builder'
 import { adoptedAncestryText, isCompanionAdvancement, isCompanionSpecialization, selectedFeatEntry } from './featChoices'
 import { ActiveSpellActions, CompanionSpellOptions, SpiritOfTheBeastOptions } from './SpellsSection'
@@ -300,8 +300,8 @@ function SummonedMountToggle({ c, entries, save, mountKey }: SectionProps & { mo
   const mount = summonedMounts(c, entries).find(candidate => candidate.key === mountKey)
   if (!mount) return null
   return <label><input type="checkbox" aria-label={`Mounted on ${mount.name}`} checked={c.mountedSummon === mountKey}
-    onChange={event => save({ mountedSummon: event.target.checked ? mountKey : undefined,
-      ...(event.target.checked ? { mountedCompanionId: undefined } : {}) })} /> Mounted</label>
+    onChange={event => save({ ...(event.target.checked ? mountedCompanionChange(c, entries, undefined) : {}),
+      mountedSummon: event.target.checked ? mountKey : undefined })} /> Mounted</label>
 }
 
 function MinionArmorClass({ c, entries = [], ac, protectedByCompanion = false, showProtectSource = true }: {
@@ -1076,7 +1076,10 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                 </span>}
               <article className="gear-card">
                 <header className="row">
-                  <SearchableSelect aria-label="Companion type" value={comp.type} onChange={(e) => update(comp.id, { type: e.target.value, supportActive: false })}>
+                  <SearchableSelect aria-label="Companion type" value={comp.type} onChange={(e) => {
+                    update(comp.id, { type: e.target.value,
+                      supportActive: c.mountedCompanionId === comp.id && mountedSupportBenefit(entries, e.target.value) })
+                  }}>
                     {types.map((t) => <option key={t.id} value={t.name}>{t.name}{t.data.rarity && t.data.rarity !== 'common' ? ` (${t.data.rarity})` : ''}</option>)}
                   </SearchableSelect>
                 </header>
@@ -1316,7 +1319,11 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                           entries={entries} character={c} />
                         <ActionIcon actions="Single Action" />
                         <label><input type="checkbox" aria-label={`Support Benefit on ${comp.name || comp.type}`}
-                          checked={!!comp.supportActive} onChange={event => update(comp.id, { supportActive: event.target.checked })} /> Active</label>
+                          checked={mountedSupportBenefit(entries, comp.type) ? c.mountedCompanionId === comp.id : !!comp.supportActive} onChange={event => {
+                            if (mountedSupportBenefit(entries, comp.type) && (event.target.checked || c.mountedCompanionId === comp.id))
+                              save(mountedCompanionChange(c, entries, event.target.checked ? comp.id : undefined))
+                            else update(comp.id, { supportActive: event.target.checked })
+                          }} /> Active</label>
                       </div>
                     </div>
                   </section>}
