@@ -10,7 +10,8 @@ import { archetypeAlchemyLimit, dailyCraftingOptions, dailyCraftingSources, dail
 import { PreparedItemCounter } from './DailyCraftingSection'
 import { untypedEnergyPotion } from './potions'
 import { energyMutagenType } from './energyMutagen'
-import { bombSnareAliases, bombSnareLegacyKey, bombSnareVariants, snareBatchCount } from './bombSnares'
+import { bombSnareAliases, bombSnareVariants, snareBatchCount, updateSnareBatches } from './bombSnares'
+import { getSettings } from './settings'
 import { collapseFormulaGrades, formulaGrants, formulaKey as key, gadgetBaseName, gadgetLimits, isAlchemicalFormula, isAlchemistFieldFormula, isCauldronConsumable, isGadget, isGrenade, isInvestigatorAlchemyFormula, isMunitionsAmmunition, knownFormulas, munitionsFormulaOptions, munitionEquipment, preciousMunitions, preparationFormulas, STANDARD_SNARE_FORMULAS, updateFormulaChoice } from './formulas'
 import type { Character, ContentEntry } from './types'
 
@@ -204,8 +205,9 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   const { sources, gadgets, munitions, grenades, snares: snareRanks, cauldron, investigatorAlchemy, alchemist, alchemistFields, alchemicalCrafting, alchemistDedication, serumCrafting } = grants
   const known = knownFormulas(c, entries, grants)
   const knownKeys = new Set(known.map(formula => key(gadgetBaseName(formula.name))))
+  const persistentDamage = getSettings().persistentBombSnareDamage
   const items = useMemo(() => [...entries.filter(entry => ['item', 'weapon', 'armor', 'shield'].includes(entry.kind)
-    && !entry.deleted && entry.systems.some(system => c.systems.includes(system))), ...bombSnareVariants(c, entries)], [entries, c])
+    && !entry.deleted && entry.systems.some(system => c.systems.includes(system))), ...bombSnareVariants(c, entries)], [entries, c, persistentDamage])
   const itemsByKey = useMemo(() => {
     const map = new Map<string, ContentEntry>()
     for (const item of items) {
@@ -369,9 +371,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   const setBatches = (name: string, value: number, bomb?: ContentEntry, munition?: ContentEntry) => {
     const next = Math.max(0, value)
     const equipment = munition ? munitionEquipment(c, entries, munition, next) : bomb ? setBombEquipmentQty(c, entries, bomb, next) : undefined
-    const dailyCrafting = { ...batches, [key(name)]: next }
-    const legacy = bombSnareLegacyKey(itemsByKey.get(key(name)))
-    if (legacy && aliases.get(legacy) === name) delete dailyCrafting[legacy]
+    const dailyCrafting = updateSnareBatches(batches, name, next, itemsByKey.get(key(name)), aliases)
     save({ dailyCrafting, ...(equipment ? { equipment } : {}) })
   }
   const chips = (category: string) => <div className="gear-traits">{[...(knownGroups.get(category) ?? [])]    .sort((a, b) => a.formula.name.localeCompare(b.formula.name))

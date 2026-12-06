@@ -3,6 +3,7 @@ import { act, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
 import { FormulasContent } from './FormulasSection'
+import { SnaresContent } from './SnaresSection'
 import type { Character, ContentEntry } from './types'
 
 it('shows snare levels and one add control, filling restricted slots before higher-level choices', async () => {
@@ -82,7 +83,8 @@ it('prepares unlocked bomb snare variants and preserves previously named prepara
   function Harness() {
     const [c, setCharacter] = useState(initial)
     latest = c
-    return <FormulasContent c={c} entries={entries} save={patch => setCharacter(current => ({ ...current, ...patch }))} />
+    const save = (patch: Partial<Character>) => setCharacter(current => ({ ...current, ...patch }))
+    return <><FormulasContent c={c} entries={entries} save={save} /><SnaresContent c={c} entries={entries} save={save} /></>
   }
   const container = document.createElement('div')
   document.body.append(container)
@@ -94,6 +96,23 @@ it('prepares unlocked bomb snare variants and preserves previously named prepara
     await act(async () => increase.click())
     expect(latest.dailyCrafting).toEqual({ 'bottled lightning bomb snare': 3 })
     expect(container.querySelector('[aria-label="Daily Bottled Lightning Bomb Snare batches"]')?.textContent).toBe('3')
+    const builtCount = () => container.querySelector('[aria-label="Bottled Lightning Bomb Snare built"]')?.textContent
+    const builtIncrease = () => container.querySelector<HTMLButtonElement>('[aria-label="Increase Bottled Lightning Bomb Snare built"]')!
+    const builtDecrease = () => container.querySelector<HTMLButtonElement>('[aria-label="Decrease Bottled Lightning Bomb Snare built"]')!
+    expect(builtCount()).toBe('3')
+    await act(async () => builtIncrease().click())
+    expect(builtCount()).toBe('4')
+    expect(container.querySelector('[aria-label="Daily Bottled Lightning Bomb Snare batches"]')?.textContent).toBe('4')
+    await act(async () => builtIncrease().click())
+    await act(async () => builtIncrease().click())
+    expect(builtCount()).toBe('6')
+    expect(builtIncrease().disabled).toBe(true)
+    for (let count = 6; count > 0; count--) await act(async () => builtDecrease().click())
+    expect(container.querySelector('[aria-label="Bottled Lightning Bomb Snare built"]')).toBeNull()
+    expect(latest.dailyCrafting).toEqual({ 'bottled lightning bomb snare': 0 })
+    expect(container.querySelector('[aria-label="Daily Bottled Lightning Bomb Snare batches"]')?.textContent).toBe('0')
+    await act(async () => increase.click())
+    expect(builtCount()).toBe('1')
   } finally {
     await act(async () => root.unmount())
     container.remove()

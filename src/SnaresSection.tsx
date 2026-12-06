@@ -3,7 +3,7 @@ import { EntryDescription } from './EntryDescription'
 import { formulaKey as key, knownFormulas } from './formulas'
 import { preparedByCategory } from './FormulasSection'
 import { DamageRoll } from './SpellDamage'
-import { bombSnareAliases, bombSnareVariants, snareBatchCount } from './bombSnares'
+import { bombSnareAliases, bombSnareVariants, snareBatchCount, updateSnareBatches } from './bombSnares'
 import type { ContentEntry } from './types'
 
 function snareDamages(entry: ContentEntry) {
@@ -50,13 +50,22 @@ export function SnaresSummary({ c, entries }: Pick<SectionProps, 'c' | 'entries'
   return <summary className="character-section-summary"><strong>Snares</strong><span>{prepared ? `${prepared.used}/${prepared.limit} Prepared` : total}</span></summary>
 }
 
-export function SnaresContent({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
+export function SnaresContent({ c, entries, save }: Pick<SectionProps, 'c' | 'entries' | 'save'>) {
   const built = builtSnares({ c, entries })
   const dc = classDifficultyClass(c, entries)
+  const prepared = preparedByCategory(c, entries, 'Snares')
+  const aliases = bombSnareAliases(c, entries)
+  const batches = c.dailyCrafting ?? {}
   return <div className="character-section-content">
     {built.length > 0 && <ul>{built.map(({ formula, entry, count }) => <li key={key(formula.name)} className="spellbook-row">
       <EntryDescription name={formula.name} entry={entry} />
-      <span aria-label={`${formula.name} built`}> ×{count}</span>
+      <span className="formula-batches">
+        <button type="button" aria-label={`Decrease ${formula.name} built`}
+          onClick={() => save({ dailyCrafting: updateSnareBatches(batches, formula.name, count - 1, entry, aliases) })}>-</button>
+        <span aria-label={`${formula.name} built`}>{count}</span>
+        <button type="button" aria-label={`Increase ${formula.name} built`} disabled={!!prepared && prepared.used >= prepared.limit}
+          onClick={() => save({ dailyCrafting: updateSnareBatches(batches, formula.name, count + 1, entry, aliases) })}>+</button>
+      </span>
       {dc !== undefined && <small aria-label={`${formula.name} DC`}> DC {dc}</small>}
       {snareDamages(entry).map(damage => <DamageRoll key={damage.type} name={`${formula.name} damage`}
         toggleResult preserveDamage resultOnButton omitDamageLabel damage={damage} />)}

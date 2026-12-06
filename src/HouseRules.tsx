@@ -235,6 +235,8 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
     description: 'Choose a skill rank to combine unused choices automatically. Two Trained choices buy Expert, two Expert tokens buy Master, and two Master tokens buy Legendary. Higher tokens can be split into two of the next lower rank, including Trained. From Trained: 2 / 6 / 14 Trained choices total. Expert requires level 3, Master 7, Legendary 15. Existing proficiencies and source restrictions remain. Click a purchased rank again to refund it. Disabling preserves purchases.' },
   { key: 'scrapperExpertTokens', label: 'Technomagical Scrapper Expert Tokens',
     description: 'Gain one Expert skill token if Crafting is already Expert, and one if Arcana, Nature, Occultism, and Religion are all already Expert.' },
+  { key: 'persistentBombSnareDamage', label: 'Persistent Bomb Snare Damage',
+    description: 'Acid Flask and Blood Bomb Snares deal 6d6 persistent acid or bleed damage instead of direct-hit damage.' },
   { key: 'studentOfApotheosisStrengthWisdom', label: 'Student of Apotheosis: Two Free Boosts',
     description: 'The background grants two free attribute boosts instead of requiring Intelligence or Charisma for one.' },
   { key: 'iconFreeBoosts', label: 'Icon: Two Free Boosts',

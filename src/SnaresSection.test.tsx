@@ -1,10 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { expect, it } from 'vitest'
+import { expect, it, onTestFinished } from 'vitest'
 import { SnaresContent, hasBuiltSnares } from './SnaresSection'
 import { FormulasContent, FormulasSummary, preparedByCategory } from './FormulasSection'
 import { bombSnareVariants } from './bombSnares'
 import { knownFormulas } from './formulas'
 import { mapAonHits } from './aon'
+import { getSettings, updateSettings } from './settings'
 import snapshot from '../public/data/aon-pf2e.json?raw'
 import type { Character, ContentEntry } from './types'
 
@@ -14,17 +15,20 @@ const c = { systems: ['pf2e'], level: 1, feats: [], formulas: ['Spike Snare'], d
 
 it('lists built snares with count and damage roll', () => {
   expect(hasBuiltSnares({ c, entries: [snare] })).toBe(true)
-  const markup = renderToStaticMarkup(<SnaresContent c={c} entries={[snare]} />)
+  const markup = renderToStaticMarkup(<SnaresContent c={c} entries={[snare]} save={() => {}} />)
   expect(markup).toContain('Spike Snare')
-  expect(markup).toContain('×2')
+  expect(markup).toContain('aria-label="Spike Snare built">2')
   expect(markup).toContain('Roll Spike Snare damage')
   expect(hasBuiltSnares({ c: { ...c, dailyCrafting: {} }, entries: [snare] })).toBe(false)
   expect(hasBuiltSnares({ c: { ...c, dailyCrafting: { 'unrelated item': 1 } }, entries: [snare] })).toBe(false)
 })
 
 it('offers bomb snare variants using triple level-3 bomb damage at every character level', () => {
+  const previous = getSettings().persistentBombSnareDamage
+  updateSettings({ persistentBombSnareDamage: true })
+  onTestFinished(() => updateSettings({ persistentBombSnareDamage: previous }))
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
-  const entries = mapAonHits(hits.filter(hit => /^(?:Bomb Snare|(?:Alchemist's Fire|Ghost Charge|Bottled Lightning|Acid Flask|Dwarven Daisy|Alignment Ampoule) \((?:Lesser|Moderate|Greater|Major)\))$/.test(String(hit._source?.name))), 'pf2e')
+  const entries = mapAonHits(hits.filter(hit => /^(?:Bomb Snare|(?:Alchemist's Fire|Ghost Charge|Bottled Lightning|Acid Flask|Dwarven Daisy|Alignment Ampoule|Blood Bomb) \((?:Lesser|Moderate|Greater|Major)\))$/.test(String(hit._source?.name))), 'pf2e')
   const character: Character = { ...c, level: 20, className: 'Ranger', skillPicks: ['Survival'],
     skillIncreases: { 3: 'Survival', 7: 'Survival' },
     feats: [{ name: 'Snarecrafter Dedication', type: 'Archetype Feat', level: 2 }],
@@ -36,40 +40,65 @@ it('offers bomb snare variants using triple level-3 bomb damage at every charact
   expect(variant(10, 'Ghost Charge Bomb Snare')?.data.bomb_snare_damage).toBe('6d8 vitality')
   expect(variant(11, 'Ghost Charge Bomb Snare')?.data.bomb_snare_damage).toBe('6d8 vitality')
   expect(variant(20, 'Bottled Lightning Bomb Snare')?.data.bomb_snare_damage).toBe('6d6 electricity')
-  expect(variant(20, 'Acid Flask Bomb Snare')?.data.bomb_snare_damage).toBe('3 acid')
+  expect(variant(20, 'Acid Flask Bomb Snare')?.data.bomb_snare_damage).toBe('6d6 persistent acid')
   expect(variant(6, 'Dwarven Daisy Bomb Snare')?.data.bomb_snare_damage).toBe('6d6 fire')
   expect(variant(6, 'Alignment Ampoule Bomb Snare')?.data.bomb_snare_damage).toBe('3d4 alignment (conditional)')
   expect(variant(6, 'Ghost Charge Bomb Snare')?.data.bomb_snare_bomb).toBe('Ghost Charge (Moderate)')
+  expect(variant(6, 'Blood Bomb Snare')?.data.bomb_snare_bomb).toBe('Blood Bomb (Moderate)')
+  expect(variant(6, 'Blood Bomb Snare')?.data.bomb_snare_damage).toBe('6d6 persistent bleed')
+  expect(variant(6, 'Blood Bomb Bomb Snare')).toBeUndefined()
   const html = renderToStaticMarkup(<FormulasContent c={character} entries={entries} save={() => {}} />)
   expect(html).toContain('Bomb Snare (06)')
   expect(html).not.toContain('Bottled Lightning Bomb Snare (06)')
+  expect(html).not.toContain('Blood Bomb Snare (06)')
   const built = { ...character, formulas: ['Bomb Snare'], dailyCrafting: { 'bottled lightning bomb snare': 2 } }
   const known = knownFormulas(built, entries)
   for (const entry of bombSnareVariants(built, entries))
     expect(known).toContainEqual({ name: entry.name, source: 'Bomb Snare' })
   expect(known).toContainEqual({ name: 'Bottled Lightning Bomb Snare', source: 'Bomb Snare' })
   expect(known).toContainEqual({ name: 'Ghost Charge Bomb Snare', source: 'Bomb Snare' })
+  expect(known).toContainEqual({ name: 'Blood Bomb Snare', source: 'Bomb Snare' })
   const formulas = renderToStaticMarkup(<FormulasContent c={built} entries={entries} save={() => {}} />)
   expect(formulas).toContain('Daily Bottled Lightning Bomb Snare batches')
   expect(formulas).toContain('Daily Ghost Charge Bomb Snare batches')
-  const snares = renderToStaticMarkup(<SnaresContent c={built} entries={entries} />)
+  expect(formulas).toContain('Daily Blood Bomb Snare batches')
+  const snares = renderToStaticMarkup(<SnaresContent c={built} entries={entries} save={() => {}} />)
   expect(snares).toContain('6d6 Electricity')
-  expect(snares).toContain('×2')
+  expect(snares).toContain('aria-label="Bottled Lightning Bomb Snare built">2')
   expect(snares).not.toContain('Ghost Charge Bomb Snare')
   expect(snares).not.toContain("Alchemist&#x27;s Fire Bomb Snare")
   expect(preparedByCategory(built, entries, 'Snares')?.used).toBe(2)
   expect(hasBuiltSnares({ c: { ...built, formulas: [] }, entries })).toBe(false)
   const selected = { ...built, formulas: [], snareAdvancementFormulaChoices: ['E', 'F', 'G', 'Bomb Snare'] }
-  expect(renderToStaticMarkup(<SnaresContent c={selected} entries={entries} />)).toContain('6d6 Electricity')
+  expect(renderToStaticMarkup(<SnaresContent c={selected} entries={entries} save={() => {}} />)).toContain('6d6 Electricity')
   expect(preparedByCategory(selected, entries, 'Snares')?.used).toBe(2)
   expect(variant(20, 'Bottled Lightning Bomb Snare')?.data.bomb_snare_bomb).toBe('Bottled Lightning (Moderate)')
   const legacy = { ...character, formulas: ['Bottled Lightning Snare'], dailyCrafting: { 'bottled lightning snare': 2 } }
   expect(knownFormulas(legacy, entries)).toContainEqual({ name: 'Bottled Lightning Bomb Snare', source: 'Other' })
-  expect(renderToStaticMarkup(<SnaresContent c={legacy} entries={entries} />)).toContain('6d6 Electricity')
+  expect(renderToStaticMarkup(<SnaresContent c={legacy} entries={entries} save={() => {}} />)).toContain('6d6 Electricity')
   expect(preparedByCategory(legacy, entries, 'Snares')?.used).toBe(2)
   expect(renderToStaticMarkup(<FormulasSummary c={legacy} entries={entries} />)).toContain('2/6 Prepared')
   const both = { ...built, formulas: ['Bomb Snare', 'Bottled Lightning Snare'],
     dailyCrafting: { 'bottled lightning snare': 2, 'bottled lightning bomb snare': 1 } }
   expect(knownFormulas(both, entries).filter(formula => formula.name === 'Bottled Lightning Bomb Snare')).toHaveLength(1)
   expect(preparedByCategory(both, entries, 'Snares')?.used).toBe(3)
+  const bloodLegacy = { ...character, formulas: ['Blood Bomb Bomb Snare'], dailyCrafting: { 'blood bomb bomb snare': 2 } }
+  expect(knownFormulas(bloodLegacy, entries)).toContainEqual({ name: 'Blood Bomb Snare', source: 'Other' })
+  expect(renderToStaticMarkup(<SnaresContent c={bloodLegacy} entries={entries} save={() => {}} />)).toContain('Blood Bomb Snare')
+  expect(preparedByCategory(bloodLegacy, entries, 'Snares')?.used).toBe(2)
+  const bloodPrepared = { ...built, dailyCrafting: { 'blood bomb bomb snare': 1 } }
+  expect(knownFormulas(bloodPrepared, entries)).toContainEqual({ name: 'Blood Bomb Snare', source: 'Bomb Snare' })
+  expect(preparedByCategory(bloodPrepared, entries, 'Snares')?.used).toBe(1)
+  expect(knownFormulas({ ...bloodPrepared, dailyCrafting: {} }, entries)).toContainEqual({ name: 'Blood Bomb Snare', source: 'Bomb Snare' })
+  const bloodSelected = { ...built, formulas: ['Bomb Snare', 'Blood Bomb Snare'], dailyCrafting: {} }
+  expect(knownFormulas(bloodSelected, entries)).toContainEqual({ name: 'Blood Bomb Snare', source: 'Other' })
+  const acid = { ...built, dailyCrafting: { 'acid flask bomb snare': 1 } }
+  const acidHtml = renderToStaticMarkup(<SnaresContent c={acid} entries={entries} save={() => {}} />)
+  expect(acidHtml).toContain('6d6 Persistent Acid')
+  expect(acidHtml).not.toContain('3 Acid')
+  const bloodHtml = renderToStaticMarkup(<SnaresContent c={bloodLegacy} entries={entries} save={() => {}} />)
+  expect(bloodHtml).toContain('6d6 Persistent Bleed')
+  updateSettings({ persistentBombSnareDamage: false })
+  expect(bombSnareVariants(acid, entries).find(entry => entry.name === 'Acid Flask Bomb Snare')?.data.bomb_snare_damage).toBe('3 acid')
+  expect(bombSnareVariants(bloodLegacy, entries).find(entry => entry.name === 'Blood Bomb Snare')?.data.bomb_snare_damage).toBe('3 slashing')
 })
