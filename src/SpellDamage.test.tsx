@@ -187,6 +187,27 @@ it('doubles critical modifiers and ordinary damage while leaving splash and pers
   ]))
 })
 
+it('adds knife specialization bleed without doubling it or merging distinct persistent bleed effects', () => {
+  const makeDamage = (knifeBleed: number) => WeaponDamage({ name: 'Knife', value: '1d4 piercing',
+    extras: [{ source: 'Wounding', value: '1d6 persistent bleed' }],
+    critical: { traits: [], striking: 0, hands: 1, animalStrength: false, knifeBleed } }).props.children.props
+  expect(makeDamage(0).buttonText.match(/1d6 Persistent Bleed/g)).toHaveLength(1)
+  const roll = makeDamage(3)
+  expect(roll.buttonText).toContain('1d6+3 Persistent Bleed')
+  expect(roll.damage.components).toEqual(expect.arrayContaining([
+    expect.objectContaining({ dice: 1, sides: 6, bonus: 3, criticalBonus: true,
+      groupType: 'Persistent Bleed (Knife critical specialization)' }),
+  ]))
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const setResult = vi.fn()
+  vi.mocked(useState).mockReturnValueOnce([undefined, setResult])
+  const tree = DamageRoll(roll)
+  const button = Children.toArray(tree.props.children).find(child => isValidElement(child) && child.type === 'button')
+  if (!isValidElement<{ onClick: () => void }>(button)) throw new Error('Missing critical roll button')
+  button.props.onClick()
+  expect(setResult).toHaveBeenCalledWith(expect.objectContaining({ result: [2, 1, 4] }))
+})
+
 it('includes Pharasma moderate boon in healing and vitality formulas and rolled totals only while active', () => {
   const c: Character = { id: 'pharasma-rolls', name: 'Test', systems: ['pf2e'], level: 5, deity: 'Pharasma',
     divineIntercessions: { Pharasma: ['moderate-boon'] },

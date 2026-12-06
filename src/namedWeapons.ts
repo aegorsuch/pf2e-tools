@@ -576,7 +576,7 @@ export function namedWeaponAbilities(entry?: ContentEntry) {
 
 export function namedWeaponStrikeNote(entry?: ContentEntry) {
   const source = entry?.data.named_weapon_source ?? entry?.data.special_weapon_source
-  if (source === 'Wintershot (Artifact)' || source === 'Skeletal Claw') return undefined
+  if (source === 'Wintershot (Artifact)' || source === 'Skeletal Claw' || source === 'Spiral Athame') return undefined
   if (source === 'Debilitating Dart') return 'A creature struck and damaged takes a -2 status penalty to its next saving throw against a magical effect within 1 round, then becomes immune to this effect for 24 hours. Track the target\'s penalty and immunity manually.'
   if (source === 'Heat-seeking Harpoon') return 'Against warm-blooded targets, creatures with the fire trait, or targets with unusual heat signatures, attacks ignore underwater penalties and restrictions and concealment from visual barriers such as smoke or darkness.'
   const paragraphs = namedWeaponAbilities(entry).find(ability => ability.name === 'Summary')?.paragraphs ?? []

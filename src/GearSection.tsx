@@ -278,7 +278,7 @@ function parseWeaponDamage(value: string, baseType: string) {
   return { dice: Number(match[1] ?? 0), sides: Number(match[2] ?? 0), bonus: Number(match[3] ?? match[4] ?? 0), type }
 }
 
-function criticalDamageParts(parts: DamagePart[], animalStrength: boolean) {
+function criticalDamageParts(parts: DamagePart[], animalStrength: boolean, knifeBleed?: number) {
   const seen = new Set<string>()
   const result = parts.flatMap(part => {
     const note = part.note ?? ''
@@ -299,12 +299,17 @@ function criticalDamageParts(parts: DamagePart[], animalStrength: boolean) {
   })
   if (animalStrength && !seen.has('1d6 persistent bleed'))
     result.push({ source: 'Animal Strength', value: '1d6 persistent bleed', multiplier: 1, criticalBonus: true })
+  if (knifeBleed !== undefined) {
+    const value = `1d6${knifeBleed > 0 ? `+${knifeBleed}` : ''} persistent bleed`
+    if (!seen.has(value.toLowerCase()) && !(animalStrength && knifeBleed === 0))
+      result.push({ source: 'Knife critical specialization', value, multiplier: 1, criticalBonus: true })
+  }
   return result
 }
 
 export function WeaponDamage({ name, value, minimum, extras, kind, range, scatter = false, critical }: {
   name: string; value: string; minimum?: number; extras: DamagePart[]; kind?: 'Melee' | 'Ranged' | 'Thrown'; range?: number; scatter?: boolean
-  critical?: { traits: string[]; striking: number; hands: number | undefined; animalStrength: boolean }
+  critical?: { traits: string[]; striking: number; hands: number | undefined; animalStrength: boolean; knifeBleed?: number }
 }) {
   const label = critical ? 'Crit Damage' : `${kind ? `${kind}${range ? ` (${range})` : ''} ` : ''}Damage`
   const originalFormula = [value, ...extras.map(extra => extra.value)]
@@ -318,7 +323,7 @@ export function WeaponDamage({ name, value, minimum, extras, kind, range, scatte
   if (fatal) primary.sides = fatal
   if (scatter) primary.bonus += primary.dice
   const unrolled: string[] = []
-  const parts = critical ? criticalDamageParts(extras, critical.animalStrength) : extras
+  const parts = critical ? criticalDamageParts(extras, critical.animalStrength, critical.knifeBleed) : extras
   if (critical && fatal) parts.push({ source: 'Fatal', value: `1d${fatal} ${primary.type}`, criticalBonus: true, multiplier: 1 })
   if (critical) {
     const deadly = Math.max(0, ...critical.traits.map(trait => Number(/^deadly\s+(?:1)?d(4|6|8|10|12)$/i.exec(trait.trim())?.[1] ?? 0)))
@@ -2020,6 +2025,12 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           const tekko = /^tekko-kagi$/i.test(String(summary.attack.entry?.data.named_weapon_base ?? summary.attack.entry?.name ?? '').trim())
           const dc = classDifficultyClass(c, entries)
           const brawling = tekko ? `Fortitude ${dc === undefined ? 'save against your class DC' : `DC ${dc}`} or slowed 1 until the end of your next turn.` : undefined
+          const knifeSpecialization = c.systems.includes('pf2e') && summary.attack.entry?.systems.includes('pf2e')
+            && /^knife$/i.test(String(summary.attack.entry.data.weapon_group ?? '').trim())
+            && (summary.attack.criticalSpecialization
+              || c.className === 'Ranger' && c.level >= 5 && c.huntPreyActive
+                && ['Simple', 'Martial', 'Unarmed'].includes(weaponCategory(summary.attack.entry))
+              || c.className === 'Fighter' && summary.attack.rank >= 3)
           const critical = weaponCriticalDetails(summary.damageParts, summary.attack.animalStrengthCritical, brawling)
           return <>
           <WeaponAttackBonuses label={`${displayName} ${summary.form ? `${summary.form} ` : ''}attack`} attack={summary.attack}
@@ -2046,7 +2057,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                   extras={[...summary.damageParts, ...(summary.fulminatingShot ? [{ source: 'Fulminating Shot', value: summary.fulminatingShot }] : []),
                     ...(untamedPersistent ? [{ source: 'Persistent damage', value: untamedPersistent }] : [])]}
                   critical={{ traits: summary.attack.traits, striking: summary.weapon.striking,
-                    hands: weaponHands(entries, summary.weapon, c), animalStrength: summary.attack.animalStrengthCritical }} />
+                    hands: weaponHands(entries, summary.weapon, c), animalStrength: summary.attack.animalStrengthCritical,
+                    knifeBleed: knifeSpecialization ? summary.attack.item : undefined }} />
                 {critical?.includes('Crit Effects: ') && <><br />Crit Effects: {critical.split('Crit Effects: ')[1]}</>}
               </> : critical}
             </SourceNote>}</>}
