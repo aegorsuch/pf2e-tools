@@ -159,6 +159,7 @@ it('provides Spiral Athame Dagger with scaled runes, skills, and Pharasma lifese
     const markup = renderToStaticMarkup(<WeaponList c={character} entries={entries} save={() => {}} displayOnly={displayOnly} />)
     expect(markup).toContain('Spiral Athame Dagger')
     expect(markup).toContain('2d6 Persistent Vitality')
+    expect(markup).toContain('Vitalizing (Greater): Target is enfeebled 1 and stupefied 1 while the persistent damage lasts.')
     expect(markup).not.toContain('1d8 Vitality vs. eligible targets')
     expect(markup).toContain('Ward Against Undead')
     expect(markup).not.toContain('aria-label="Spiral Athame note"')
