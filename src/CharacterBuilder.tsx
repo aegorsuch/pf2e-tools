@@ -9,7 +9,7 @@ import { EntryDescription } from './EntryDescription'
 import { SearchableSelect } from './SearchableSelect'
 import { EquipmentSearch } from './EquipmentSearch'
 export { EquipmentSearch } from './EquipmentSearch'
-import { CLASS_ARCHETYPES, DEVOTED_BLESSINGS, championBlessing, championDevotionOptions, backgroundSkills, DRUID_ORDERS, activeFeatsNamed, armorClassBreakdown, automaticFeatGrants, classLabel, selectedClassArchetype, selectedSubclass, subclassOptions, subclassSkillChoice, characterClassSkills, ancestryFlaws, characterAncestryLabel, computeAbilities, defenseSummary, equippedShield, featChoiceOptions, freeHeartBackground, hasCyborgHeritage, heritagesFor, inventiveOffensiveChange, isPioneerHuman, isVersatileHeritage, languageAllowance, migrateAdoptedAncestryChoices, migrateAncestralLinguistics, ownedWeapons, parryValue, plannedSlots, rogueRackets, senses, shieldAcBonus, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldRaiseLabel, showParryControl, activeHomebrewDedications, homebrewDedication, orphanedArchetypeFeats, syncClassArchetypeDedication, syncOrderExplorerFeats, terrainExpertiseOptions, testSubjectAdaptation, unslottedFeats, type SectionProps } from './builder'
+import { CLASS_ARCHETYPES, DEVOTED_BLESSINGS, championBlessing, championDevotionOptions, backgroundSkills, DRUID_ORDERS, activeFeatsNamed, armorClassBreakdown, automaticFeatGrants, classLabel, selectedClassArchetype, selectedSubclass, subclassOptions, subclassSkillChoice, characterClassSkills, ancestryFlaws, characterAncestryLabel, computeAbilities, defenseSummary, equippedShield, featChoiceOptions, freeHeartBackground, hasCyborgHeritage, heritagesFor, inventiveOffensiveChange, isPioneerHuman, isVersatileHeritage, languageAllowance, migrateAdoptedAncestryChoices, migrateAncestralLinguistics, ownedWeapons, parryValue, plannedSlots, rogueRackets, senses, showParryControl, activeHomebrewDedications, homebrewDedication, orphanedArchetypeFeats, syncClassArchetypeDedication, syncOrderExplorerFeats, terrainExpertiseOptions, testSubjectAdaptation, unslottedFeats, type SectionProps } from './builder'
 import { featTakenLevel } from './featChoices'
 import { ABILITY_LABEL, WARRIOR_LEGEND_DAMAGE_TYPES, ancestryHitPointBreakdown, canUseThunderAndFang, deitySanctification, boostSlots, classFeatures, deityFavoredWeapons, deityLabel, divineApexAbilities, hasPersonalUpgradeSlot, warriorLegendWeakness } from './builder'
 import { ClassFeatures, classFeatureBuildChoices } from './ClassFeatures'
@@ -27,7 +27,7 @@ import { DamageRoll } from './SpellDamage'
 import { LanguagesSection } from './LanguagesSection'
 import { ArmorProficiency, RageToggle, ResistanceSummary, SensesAndSpeed, SensesAndSpeedSummary, SkillsSection, SkillsSummary } from './SkillsSection'
 import { SpellsPanel } from './SpellsSection'
-import { AIM, RAISE_SHIELD, AimToggle, DeviseAStratagemToggle, HuntPreyToggle, ShieldCantripDescription, StatusesContent, StatusesSummary, parryTrait } from './StatusesSection'
+import { AIM, AimToggle, DeviseAStratagemToggle, HuntPreyToggle, ShieldCantripDescription, StatusesContent, StatusesSummary, parryTrait } from './StatusesSection'
 import { boneShieldActive, canUseGiantStature, hasDermalPlating, isSpellActive, knowsSpell, ringCapacity, ringCount, spellActiveChange, temporaryHpGrant, twinnedDefenseActive } from './builder'
 import { MinionsContent, MinionsSummary } from './MinionsSection'
 import { FormulasContent, FormulasSummary, hasFormulaSection, migrateAlchemyItemCounts, preparedByCategories, preparedByCategory } from './FormulasSection'
@@ -798,7 +798,6 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const shield = equippedShield(c)
   const shieldCantrip = knowsSpell(c, entries, 'Shield')
   const boneShield = boneShieldActive(c)
-  const raiseShieldLabel = shieldRaiseLabel(shield)
   const strayEquipment = useMemo(() => withoutStrayBatchEquipment(c, entries), [c, entries])
   useEffect(() => {
     if (strayEquipment) void save({ equipment: strayEquipment })
@@ -1232,19 +1231,8 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
           <span onClick={event => { if (event.target instanceof Element && event.target.closest('button')) event.stopPropagation() }}>
             <ResistanceSummary c={c} entries={entries} />
           </span>
-          {(shield || shieldCantrip || boneShield || parry > 0 || hasDermalPlating(c)) && <span className="combat-summary-toggles" onClick={(event) => event.stopPropagation()}>
+          {(parry > 0 || hasDermalPlating(c)) && <span className="combat-summary-toggles" onClick={(event) => event.stopPropagation()}>
             <DermalPlatingToggle c={c} save={save} context="(summary)" />
-            {shield && <span title={shieldAlwaysRaisedSource(c) ? `Always raised by ${shieldAlwaysRaisedSource(c)}` : undefined}>
-              <input type="checkbox" aria-label={`${raiseShieldLabel} (summary)`} checked={shieldRaised(c)} disabled={!!shieldAlwaysRaisedSource(c)}
-                onChange={(event) => { if (!shieldAlwaysRaisedSource(c)) save(shieldRaisedChange(c, event.target.checked)) }} />{' '}
-              <EntryDescription name={raiseShieldLabel} entry={RAISE_SHIELD} character={c} entries={entries} deferDetails
-                buttonSuffix={` (+${shieldAcBonus(c, entries)} AC)`} className="spell-action-button" /></span>}
-            {boneShield ? <label><input type="checkbox" aria-label="Raise Bone Shield (summary)"
-              checked={!!c.boneShieldRaised} onChange={event => save({ boneShieldRaised: event.target.checked })} /> Raise Bone Shield (+2 AC)</label>
-            : shieldCantrip && <span><input type="checkbox" aria-label="Raise Shield Cantrip (summary)"
-              checked={isSpellActive(c, entries, 'Shield')}
-              onChange={event => save(spellActiveChange(c, 'Shield', event.target.checked))} />{' '}
-              <ShieldCantripDescription c={c} entries={entries} /></span>}
             {parry > 0 && showParryControl(c, shield) && <span><input type="checkbox" aria-label="Parry active (summary)" checked={!!c.parrying || stanceParry}
               disabled={stanceParry} onChange={(event) => { if (!stanceParry) save({ parrying: event.target.checked }) }} />{' '}
               <EntryDescription name="Parry" entry={parryTrait(c, entries, parry)} character={c} entries={entries} deferDetails /> (+{parry} AC)</span>}
@@ -1368,6 +1356,12 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       <DeferredDetails>
         <ShieldSummary {...section} />
         <DeferredContent>{() => <div className="character-section-content">
+          {boneShield ? <label><input type="checkbox" aria-label="Raise Bone Shield (shield)"
+            checked={!!c.boneShieldRaised} onChange={event => save({ boneShieldRaised: event.target.checked })} /> Raise Bone Shield (+2 AC)</label>
+          : shieldCantrip && <span><input type="checkbox" aria-label="Raise Shield Cantrip (shield)"
+            checked={isSpellActive(c, entries, 'Shield')}
+            onChange={event => save(spellActiveChange(c, 'Shield', event.target.checked))} />{' '}
+            <ShieldCantripDescription c={c} entries={entries} /></span>}
           <ArmorList {...section} part="shield" hideSummaryShieldHeader />
         </div>}</DeferredContent>
       </DeferredDetails>

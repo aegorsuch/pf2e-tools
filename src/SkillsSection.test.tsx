@@ -45,10 +45,10 @@ const withoutRankNotes = (html: string) => html.replace(
   /<button[^>]*aria-label="[^"]+ proficiency note"[^>]*>\*<\/button><span[^>]*>[\s\S]*?<\/span>/g, '',
 )
 
-it('keeps armor management out of defense while retaining shields and defense stats', () => {
+it('keeps armor and shield management out of defense while retaining defense stats', () => {
   const html = renderToStaticMarkup(<SkillsSection c={base} entries={[ranger]} save={() => {}} part="defense" />)
   expect(html).not.toContain('<h4>Armor</h4>')
-  expect(html).toContain('<h4>Shield</h4>')
+  expect(html).not.toContain('<h4>Shield</h4>')
   expect(html).toContain('aria-label="Defense"')
 })
 
@@ -3454,6 +3454,6 @@ it('shows weapon proficiency in Offense and armor proficiency in Equipment', () 
   const offense = renderToStaticMarkup(<SkillsSection {...props} part="offense" />)
   expect(offense).not.toContain('Initiative bonus')
   expect(offense).toContain('class="prof-badges"')
-  expect(renderToStaticMarkup(<SkillsSection {...props} part="defense" />)).toContain('class="prof-badges"')
+  expect(renderToStaticMarkup(<SkillsSection {...props} part="defense" />)).not.toContain('class="prof-badges"')
   expect(renderToStaticMarkup(<ArmorProficiency c={c} entries={entries} />)).toContain('Unarmored')
 })

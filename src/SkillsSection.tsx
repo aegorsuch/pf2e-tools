@@ -4,7 +4,7 @@ import { resistances, activeBattleForm,
   proficiencyBonus, untrainedSkillProficiency, ranksAt, temporarySkillTrainings, normalizeLongevitySkills, normalizePathfinderAgentSkills, normalizeConditionalSkillChoices, longevityExpertLevel, LONGEVITY_EXPERT_SLOT, isSkilledHuman, officerEducationSlots, mechanicIngenuitySlots, armorSaveBonus, armorClassBreakdown, savingThrowBreakdown, perceptionItemBonus, perceptionCircumstance, raisedShieldBonus, shieldRaised, signed, skillIncreaseLevels, skillRankBudget, statDefs, isSpellActive, oakenResilience, clanDaggerFiligreeBonus, starfinderArmorPenalties, testSubjectAdaptation, offensiveDefenseAttack, ownedWeapons, weaponEquipped, installedWeaponUpgrades, conditionPenalty, conditionValue, selectedSubclass, type SectionProps,
 } from './builder'
 import { alchemistFields, killerBeltBonus, wildwoodInkBonus, activeCamouflageBonus, tradecraftTattooBonus, voyagerPackBonus, historianEyeSlash, barbarianInstinct, giantWeaponClumsy, giantStatureSize, giantClumsySource, giantWeaponOptions, selectedGiantWeaponId, isGiantInstinct, withoutBattleForm, enlargedChassisSize, effectiveWeapon, weaponEntry, weaponHeld, datajackBonus } from './builder'
-import { ArmorList, DermalPlatingToggle, WeaponList } from './GearSection'
+import { DermalPlatingToggle, WeaponList } from './GearSection'
 import { SourceNote } from './Info'
 import { activeMutagens, energyMutagenWeaknesses, mutantPhysique, mutagenItemBonus, mutagenPenalty } from './mutagens'
 import { EntryDescription } from './EntryDescription'
@@ -1202,8 +1202,6 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
           ?? (!form && activeFeatsNamed(c, "Jotun's Heart").length ? characterSize(c, entries) : undefined)) && <div className="defense-summary">
           <span><small>Size</small><b>{giantStatureSize(c, entries) ?? enlargedChassisSize(c, entries) ?? characterSize(c, entries)}</b></span>
         </div>}
-        <h4>Shield</h4>
-        <ArmorList c={c} entries={entries} save={save} part="shield" />
         <DermalPlatingToggle c={c} save={save} context="(defense)" />
         {c.raging && !!activeFeatsNamed(c, 'Ghost Wrangler').length && <label>
           <input type="checkbox" aria-label="Ghost Wrangler active" checked={isFeatEffectActive(c, 'Ghost Wrangler')}

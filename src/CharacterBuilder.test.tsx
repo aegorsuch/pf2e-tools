@@ -1213,11 +1213,11 @@ it('shows armor and weapon proficiency badges in their sections', () => {
   for (const name of ['Advanced', 'Martial', 'Simple', 'Unarmed']) expect(weaponBadges).toContain(name)
   expect(weaponBadges).not.toContain('Unarmored')
   const defense = markup.slice(defenseStart, deityStart)
-  expect(defense).toContain('class="prof-badges"')
-  expect(defense).toContain('<h4>Armor</h4>')
-  expect(defense).toContain('Add Armor')
-  expect(defense).toContain('Equipped Steel Shield')
-  expect(defense.indexOf('Add Armor')).toBeLessThan(defense.indexOf('Equipped Steel Shield'))
+  expect(defense).not.toContain('class="prof-badges"')
+  expect(defense).not.toContain('Add Armor')
+  expect(defense).not.toContain('Equipped Steel Shield')
+  const shield = markup.slice(markup.indexOf('<strong>Shield</strong>'), markup.indexOf('<strong>Skill Feats</strong>'))
+  expect(shield).toContain('Equipped Steel Shield')
 })
 
 it('renders characters with many unrelated feats without blocking editor startup', () => {
@@ -1444,8 +1444,8 @@ it('shows carried bulk and shared hand usage in Equipment and Weapons headers', 
     const unequipped = render({ ...c, shield: { ...c.shield!, equipped: false } })
     expect(unequipped).toContain('<strong>Equipment</strong><span>1 Item, 04/10 Bulk, 1/2 Hands, 0/10 Invested</span>')
     expect(unequipped).toContain('<strong>Weapons</strong><span>3 Weapons, 1/2 Hands</span>')
-    const defense = markup.slice(markup.indexOf('<strong>Defense</strong>'), markup.indexOf('<strong>Deity</strong>'))
-    expect(defense).toContain('aria-label="Equipped Steel Shield" checked=""')
+    const shield = markup.slice(markup.indexOf('<strong>Shield</strong>'), markup.indexOf('<strong>Skill Feats</strong>'))
+    expect(shield).toContain('aria-label="Equipped Steel Shield (header)" checked=""')
   } finally { content.entries = [] }
 })
 
@@ -2457,7 +2457,7 @@ it('alphabetizes collapsible main sections without showing other feat slots', ()
   expect(background).toContain('<h4>Achievements</h4>')
 })
 
-it('shows defense summary context toggles only for equipped shields or parry weapons', () => {
+it('keeps shield controls in Shield and parry controls in Defense', () => {
   content.entries = [{ id: 'feat:parry', systems: ['pf2e'], kind: 'feat', source: 'official', name: 'Parry Expert',
     level: 1, traits: ['Ranger'], description: 'The circumstance bonus to AC from your parry trait increases to +2.', data: {}, effects: [], updatedAt: 0 }]
   const baseCharacter: Character = {
@@ -2470,22 +2470,21 @@ it('shows defense summary context toggles only for equipped shields or parry wea
     expect(plain).not.toContain('Raise Shield (summary)')
     expect(plain).not.toContain('Parry active (summary)')
     const shielded = renderToStaticMarkup(<CharacterBuilder character={{ ...baseCharacter, shield: { id: 's', name: 'Steel Shield', hardness: 5, hp: 20, damage: 0, raised: false } }} onClose={() => {}} />)
-    expect(shielded).toContain('Raise Shield (summary)')
-    expect(shielded).toContain('aria-haspopup="dialog">Raise Shield (+2 AC)</button>')
+    expect(shielded).not.toContain('Raise Shield (summary)')
+    expect(shielded).toContain('aria-label="Raise Steel Shield (header)"')
+    expect(shielded.slice(shielded.indexOf('<strong>Defense</strong>'), shielded.indexOf('<strong>Deity</strong>')))
+      .not.toContain('Raise Steel Shield')
     const buckler = renderToStaticMarkup(<CharacterBuilder character={{ ...baseCharacter, shield: { id: 'b', name: 'Buckler', hardness: 3, hp: 6, damage: 0, raised: false } }} onClose={() => {}} />)
-    expect(buckler).toContain('aria-label="Raise Buckler (summary)"')
-    expect(buckler).toContain('aria-haspopup="dialog">Raise Buckler (+1 AC)</button>')
+    expect(buckler).toContain('aria-label="Raise Buckler (header)"')
     const klar = renderToStaticMarkup(<CharacterBuilder character={{ ...baseCharacter, shield: { id: 'k', name: 'Klar', hardness: 3, hp: 12, damage: 0, raised: false } }} onClose={() => {}} />)
-    expect(klar).toContain('aria-label="Raise Klar (summary)"')
-    expect(klar).toContain('aria-haspopup="dialog">Raise Klar (+2 AC)</button>')
+    expect(klar).toContain('aria-label="Raise Klar (header)"')
     const chitin = renderToStaticMarkup(<CharacterBuilder character={{ ...baseCharacter, systems: ['sf2e'], ancestry: 'Shirren',
       feats: [{ name: 'Chitinous Shield', type: 'Ancestry Feat', level: 1 }] }} onClose={() => {}} />)
-    expect(chitin).toContain('aria-label="Raise Chitinous Shield (summary)"')
-    expect(chitin).toContain('aria-haspopup="dialog">Raise Chitinous Shield (+2 AC)</button>')
+    expect(chitin).toContain('aria-label="Raise Chitinous Shield (header)"')
     const locked = renderToStaticMarkup(<CharacterBuilder character={{ ...baseCharacter, level: 20,
       feats: [{ name: 'Shield Paragon', type: 'Class Feat', level: 20 }],
       shield: { id: 's', name: 'Steel Shield', hardness: 5, hp: 20, damage: 0, raised: false } }} onClose={() => {}} />)
-    expect(locked).toMatch(/aria-label="Raise Shield \(summary\)" disabled="" checked=""/)
+    expect(locked).toMatch(/aria-label="Raise Steel Shield \(header\)" disabled="" checked=""/)
     expect(locked).toContain('Always raised by Shield Paragon')
     const parryFeat = { ...baseCharacter, feats: [{ name: 'Parry Expert', type: 'Class Feat', level: 1 }] }
     expect(renderToStaticMarkup(<CharacterBuilder character={parryFeat} onClose={() => {}} />)).not.toContain('Parry active (summary)')
@@ -2502,7 +2501,7 @@ it('shows defense summary context toggles only for equipped shields or parry wea
   } finally { content.entries = [] }
 })
 
-it('offers Shield cantrip in Defense and applies its existing non-stacking AC bonus', () => {
+it('offers Shield cantrip in Shield and applies its existing non-stacking AC bonus', () => {
   const shield: ContentEntry = { id: 'shield-cantrip', systems: ['pf2e', 'sf2e'], kind: 'spell',
     source: 'official', name: 'Shield', level: 1, traits: ['Cantrip'],
     description: '', data: { tradition: 'Arcane, Occult, Primal' }, effects: [], updatedAt: 0 }
@@ -2514,32 +2513,34 @@ it('offers Shield cantrip in Defense and applies its existing non-stacking AC bo
   try {
     const render = (c: Character) => renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
     const html = render(base)
-    expect(html).toContain('aria-label="Raise Shield Cantrip (summary)"')
+    expect(html).toContain('aria-label="Raise Shield Cantrip (shield)"')
+    expect(html.slice(html.indexOf('<strong>Defense</strong>'), html.indexOf('<strong>Deity</strong>')))
+      .not.toContain('Raise Shield Cantrip')
     expect(html).toContain('aria-label="Raise Shield Cantrip: Shield"')
     const raised = { ...base, ...spellActiveChange(base, 'Shield', true) }
     expect(isSpellActive(raised, content.entries, 'Shield')).toBe(true)
     expect(armorClass(raised, content.entries)).toBe(armorClass(base, content.entries) + 1)
-    expect(render(raised)).toMatch(/aria-label="Raise Shield Cantrip \(summary\)" checked=""/)
+    expect(render(raised)).toMatch(/aria-label="Raise Shield Cantrip \(shield\)" checked=""/)
     expect(isSpellActive({ ...raised, ...spellActiveChange(raised, 'Shield', false) }, content.entries, 'Shield')).toBe(false)
     const equipped = { ...raised, shield: { id: 's', name: 'Steel Shield', hardness: 5, hp: 20, damage: 0, raised: true } }
     expect(armorClass(equipped, content.entries)).toBe(armorClass(base, content.entries) + 2)
     expect(render({ ...base, spellcasting: { ...base.spellcasting!, prepared: { '0:7': shield.id } } }))
-      .not.toContain('Raise Shield Cantrip (summary)')
+      .not.toContain('Raise Shield Cantrip (shield)')
     const familiarAbility: ContentEntry = { ...shield, id: 'cantrip-connection', kind: 'familiar',
       name: 'Cantrip Connection', traits: [], data: { ability_type: 'Master' } }
     content.entries = [shield, familiarAbility]
     const familiar: Character = { ...base, feats: [{ name: 'Familiar', type: 'Class Feat', level: 1 }],
       familiar: { abilities: ['Cantrip Connection'] },
       spellcasting: { ...base.spellcasting!, prepared: { 'familiar-cantrip-connection': shield.id } } }
-    expect(render(familiar)).toContain('Raise Shield Cantrip (summary)')
-    expect(render({ ...familiar, familiar: { abilities: [] } })).not.toContain('Raise Shield Cantrip (summary)')
+    expect(render(familiar)).toContain('Raise Shield Cantrip (shield)')
+    expect(render({ ...familiar, familiar: { abilities: [] } })).not.toContain('Raise Shield Cantrip (shield)')
     const witchwarper: Character = { ...base, systems: ['sf2e'], className: 'Witchwarper', subclass: 'Analyst',
       boosts: { class: 'int' }, spellcasting: { ability: 'int', tradition: 'Arcane', rank: 1, slots: {}, repertoire: { '0:1': shield.id } } }
-    expect(render(witchwarper)).toContain('Raise Shield Cantrip (summary)')
+    expect(render(witchwarper)).toContain('Raise Shield Cantrip (shield)')
     expect(isSpellActive({ ...witchwarper, activeSpells: ['Shield'] }, content.entries, 'Shield')).toBe(true)
-    expect(render({ ...base, spellcasting: undefined })).not.toContain('Raise Shield Cantrip (summary)')
+    expect(render({ ...base, spellcasting: undefined })).not.toContain('Raise Shield Cantrip (shield)')
     expect(render({ ...base, spellcasting: undefined, spells: [{ name: 'Shield', rank: 1, cantrip: true }] }))
-      .toContain('Raise Shield Cantrip (summary)')
+      .toContain('Raise Shield Cantrip (shield)')
   } finally { content.entries = [] }
 })
 
@@ -2554,14 +2555,16 @@ it('offers Raise Bone Shield while active and applies its non-stacking +2 AC', (
   content.entries = [shield, bone]
   try {
     const render = (c: Character) => renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
-    expect(render(base)).toContain('Raise Shield Cantrip (summary)')
-    expect(render(base)).not.toContain('Raise Bone Shield (summary)')
+    expect(render(base)).toContain('Raise Shield Cantrip (shield)')
+    expect(render(base)).not.toContain('Raise Bone Shield (shield)')
     const active = { ...base, activeSpells: ['Bone Shield'] }
-    expect(render(active)).toContain('Raise Bone Shield (summary)')
-    expect(render(active)).not.toContain('Raise Shield Cantrip (summary)')
+    expect(render(active)).toContain('Raise Bone Shield (shield)')
+    expect(render(active)).not.toContain('Raise Shield Cantrip (shield)')
+    expect(render(active).slice(render(active).indexOf('<strong>Defense</strong>'), render(active).indexOf('<strong>Deity</strong>')))
+      .not.toContain('Raise Bone Shield')
     expect(armorClass(active, content.entries)).toBe(armorClass(base, content.entries))
     const raised = { ...active, boneShieldRaised: true }
-    expect(render(raised)).toMatch(/aria-label="Raise Bone Shield \(summary\)" checked=""/)
+    expect(render(raised)).toMatch(/aria-label="Raise Bone Shield \(shield\)" checked=""/)
     expect(armorClass(raised, content.entries)).toBe(armorClass(base, content.entries) + 2)
     const equipped = { ...raised, shield: { id: 's', name: 'Steel Shield', hardness: 5, hp: 20, damage: 0, raised: true } }
     expect(armorClass(equipped, content.entries)).toBe(armorClass(base, content.entries) + 2)
