@@ -19,6 +19,7 @@ it('lists built snares with count and damage roll', () => {
   expect(markup).toContain('×2')
   expect(markup).toContain('Roll Spike Snare damage')
   expect(hasBuiltSnares({ c: { ...c, dailyCrafting: {} }, entries: [snare] })).toBe(false)
+  expect(hasBuiltSnares({ c: { ...c, dailyCrafting: { 'unrelated item': 1 } }, entries: [snare] })).toBe(false)
 })
 
 it('offers bomb snare variants using triple level-3 bomb damage at every character level', () => {
@@ -54,6 +55,8 @@ it('offers bomb snare variants using triple level-3 bomb damage at every charact
   const snares = renderToStaticMarkup(<SnaresContent c={built} entries={entries} />)
   expect(snares).toContain('6d6 Electricity')
   expect(snares).toContain('×2')
+  expect(snares).not.toContain('Ghost Charge Bomb Snare')
+  expect(snares).not.toContain("Alchemist&#x27;s Fire Bomb Snare")
   expect(preparedByCategory(built, entries, 'Snares')?.used).toBe(2)
   expect(hasBuiltSnares({ c: { ...built, formulas: [] }, entries })).toBe(false)
   const selected = { ...built, formulas: [], snareAdvancementFormulaChoices: ['E', 'F', 'G', 'Bomb Snare'] }

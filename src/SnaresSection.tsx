@@ -40,7 +40,7 @@ function builtSnares({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
   return knownFormulas(c, entries).flatMap(formula => {
     const entry = variants.get(key(formula.name)) ?? index.get(key(formula.name))
     const count = snareBatchCount(batches, formula.name, entry, aliases)
-    return entry ? [{ formula, entry, count }] : []
+    return entry && count > 0 ? [{ formula, entry, count }] : []
   }).sort((a, b) => a.formula.name.localeCompare(b.formula.name))
 }
 
