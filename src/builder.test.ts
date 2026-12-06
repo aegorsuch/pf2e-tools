@@ -2959,7 +2959,7 @@ it('keeps Mission Lore trained until Society becomes legendary', () => {
       .toEqual([{ key: 'scrapper-expert:crafting:0', level: 5 }])
     expect(builder.scrapperExpertSlots({ ...allExpert, level: 7,
       rankOverrides: { Nature: 2, Occultism: 2, Religion: 2 },
-      skillPicks: [...allExpert.skillPicks, 'Arcana'],
+      skillPicks: [...(allExpert.skillPicks ?? []), 'Arcana'],
       skillIncreases: { 3: 'Crafting', 7: 'Arcana' } }, []))
       .toEqual([{ key: 'scrapper-expert:crafting:0', level: 5 }])
     expect(builder.scrapperExpertSlots({ ...allExpert, feats: [{ ...feat, choice: 'Religion to Expert' }] }, [])[1].key)
