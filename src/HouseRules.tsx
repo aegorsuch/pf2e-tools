@@ -72,6 +72,8 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
     description: 'A fist without nonlethal merges with tekko-kagi, giving it versatile bludgeoning.' },
   { key: 'spiralAthameRunes', label: 'Spiral Athame Automatic Runes',
     description: 'Spiral Athame gains returning and upgrades its vitalizing and astral runes as level permits.' },
+  { key: 'pharasmaSpiralAthame', label: 'Pharasma Vindicator Spiral Athame',
+    description: 'A Pharasma vindicator’s dagger becomes Spiral Athame at level 20.' },
   { key: 'necksplitterScaling', label: 'Orc Necksplitter Automatic Enhancements',
     description: 'Orc necksplitters gain Serrating, Wounding, Keen, and Bloodthirsty as levels and rune capacity permit, and become orichalcum at level 18. Bloodragers do not gain Wounding.' },
   { key: 'shieldSpikesWounding', label: 'Shield Spikes Wounding',

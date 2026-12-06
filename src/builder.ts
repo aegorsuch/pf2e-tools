@@ -8823,8 +8823,25 @@ function carriedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon[] {
     .map((g) => ({ id: `eq-${g.name}`, name: g.name, potency: 0, striking: 0, runes: [] }))
 }
 
+function withPharasmaDagger(c: Character, entries: ContentEntry[], weapons: OwnedWeapon[]) {
+  const enabled = getSettings().pharasmaSpiralAthame && isVindicator(c, entries)
+    && /^Pharasma$/i.test(c.deity?.trim() ?? '')
+  const selected = weapons.findIndex(weapon => weapon.pharasmaDagger)
+  const hasArtifact = weapons.some(weapon => !weapon.pharasmaDagger
+    && weaponEntry(entries, weapon.name, weapon.id)?.data.named_weapon_source === 'Spiral Athame')
+  const index = selected >= 0 ? selected : enabled && !hasArtifact
+    ? weapons.findIndex(weapon => /^Dagger$/i.test(weapon.name)) : -1
+  if (index < 0) return weapons
+  const weapon = weapons[index]
+  const upgraded = enabled && c.level >= 20 && !!weaponEntry(entries, 'Spiral Athame')
+  if (!upgraded && !weapon.pharasmaDagger) return weapons
+  return weapons.map((item, i) => i === index
+    ? { ...item, name: upgraded ? 'Spiral Athame' : 'Dagger', pharasmaDagger: true }
+    : item)
+}
+
 export function hasSpiralAthame(c: Character, entries: ContentEntry[], held = false) {
-  return carriedWeapons(c, entries).some(weapon =>
+  return withPharasmaDagger(c, entries, carriedWeapons(c, entries)).some(weapon =>
     weaponEntry(entries, weapon.name, weapon.id)?.data.named_weapon_source === 'Spiral Athame'
     && (!held || weaponHeld(c, entries, weapon)))
 }
@@ -9425,7 +9442,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
   const dedication = activeFeatsNamed(c, 'Solarian Dedication').length > 0
   const attunement = c.solarianAttunement ?? 'Graviton'
   const activeSolarian = c.systems.includes('sf2e') && (solarian || dedication) && attunement !== 'Unattuned'
-  const weapons = [...carriedWeapons(c, entries).filter(weapon => weapon.id !== OFFENSIVE_DEFENSE_WEAPON_ID
+  const weapons = [...withPharasmaDagger(c, entries, carriedWeapons(c, entries)).filter(weapon => weapon.id !== OFFENSIVE_DEFENSE_WEAPON_ID
     && (weapon.id !== DWARF_CLAN_DAGGER_ID || c.systems.includes('pf2e') && c.ancestry?.trim().toLowerCase() === 'dwarf')
     && (weapon.id !== ORC_KNUCKLE_DAGGER_ID || orcKnuckleDaggerAvailable(c, entries))
     && weapon.attachedTo !== 'granted-shield:solarian'
@@ -10950,6 +10967,7 @@ function hasFavoredWeaponProgression(c: Character, entries: ContentEntry[]) {
 
 function withFavoredWeaponProgression(c: Character, entries: ContentEntry[], weapon: OwnedWeapon): OwnedWeapon {
   if (!hasFavoredWeaponProgression(c, entries) || !isFavoredWeapon(c, entries, weapon.name)) return weapon
+  if (weaponEntry(entries, weapon.name, weapon.id)?.data.named_weapon_source === 'Spiral Athame') return weapon
   if (c.deity === 'Sarenrae' && rogueRackets(c, entries).includes('Avenger')
     && weapon.name === "South Wind's Scorch Song") return weapon
   const sanctification = deitySanctification(c, entries).selected

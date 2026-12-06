@@ -162,6 +162,47 @@ it('provides Spiral Athame Dagger with scaled runes, skills, and Pharasma lifese
   expect(String(withNamedWeaponState(entry, weapon, 20)?.data.named_weapon_runes)).not.toContain('Returning')
 })
 
+it('upgrades one Pharasma vindicator dagger to Spiral Athame at level 20', () => {
+  const previous = getSettings()
+  onTestFinished(() => updateSettings(previous))
+  updateSettings({ pharasmaSpiralAthame: true, spiralAthameRunes: true })
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['Spiral Athame', 'Dagger', 'Pharasma', 'Vitalizing', 'Astral', 'Returning']
+    .includes(String(hit._source?.name))), 'pf2e')
+  const dagger: OwnedWeapon = { id: 'my-dagger', name: 'Dagger', potency: 2, striking: 1, runes: ['Wounding'], stowed: false }
+  const other: OwnedWeapon = { ...dagger, id: 'other-dagger', stowed: true }
+  const hero: Character = { ...c, className: 'Ranger', subclass: 'Vindication', deity: 'Pharasma',
+    level: 20, weapons: [dagger, other] }
+  const result = ownedWeapons(hero, entries)
+  const upgraded = result.find(weapon => weapon.id === dagger.id)!
+  expect(upgraded).toMatchObject({ ...dagger, name: 'Spiral Athame', pharasmaDagger: true })
+  expect(result.find(weapon => weapon.id === other.id)?.name).toBe('Dagger')
+  expect(dagger.name).toBe('Dagger')
+  expect(effectiveWeapon(hero, entries, upgraded)).toMatchObject({ potency: 4, striking: 3,
+    material: 'Silver (High-Grade)', runes: expect.arrayContaining(['Vitalizing (Greater)', 'Astral (Greater)', 'Returning']) })
+  expect(senses(hero, entries)).toContainEqual({ value: 'Lifesense (imprecise) 60 feet', source: 'Spiral Athame' })
+  const skills = renderToStaticMarkup(<SkillsSection c={hero} entries={entries} save={() => {}} />)
+  expect(skills).toContain('Midwifery Lore')
+  expect(skills.match(/\+4 <small>\(Spiral Athame\)<\/small>/g)).toHaveLength(2)
+  expect(renderToStaticMarkup(<WeaponList c={hero} entries={entries} save={() => {}} />)).toContain('Spiral Athame Dagger')
+  for (const ineligible of [{ ...hero, level: 19 }, { ...hero, deity: 'Desna' }, { ...hero, subclass: 'Outwit' }])
+    expect(ownedWeapons(ineligible, entries).find(weapon => weapon.id === dagger.id)?.name).toBe('Dagger')
+  expect(renderToStaticMarkup(<SkillsSection c={{ ...hero, level: 19 }} entries={entries} save={() => {}} />))
+    .not.toContain('aria-label="Midwifery Lore proficiency"')
+  expect(senses({ ...hero, weapons: [{ ...dagger, stowed: true }] }, entries))
+    .not.toContainEqual(expect.objectContaining({ source: 'Spiral Athame' }))
+  expect(ownedWeapons({ ...hero, weapons: [] }, entries).some(weapon => weapon.name === 'Spiral Athame')).toBe(false)
+  expect(ownedWeapons(hero, entries.filter(entry => entry.name !== 'Spiral Athame'))
+    .find(weapon => weapon.id === dagger.id)?.name).toBe('Dagger')
+  expect(ownedWeapons({ ...hero, weapons: [dagger, { ...owned('Spiral Athame'), id: 'existing-artifact' }] }, entries)
+    .find(weapon => weapon.id === dagger.id)?.name).toBe('Dagger')
+  const saved = { ...hero, weapons: [upgraded] }
+  expect(ownedWeapons({ ...saved, level: 19 }, entries).find(weapon => weapon.id === dagger.id))
+    .toMatchObject({ ...dagger, pharasmaDagger: true })
+  updateSettings({ pharasmaSpiralAthame: false })
+  expect(ownedWeapons(saved, entries).find(weapon => weapon.id === dagger.id)?.name).toBe('Dagger')
+})
+
 it('merges Animal Feature claws into tekko-kagi and combines critical damage and effects', () => {
   const previous = getSettings()
   onTestFinished(() => updateSettings(previous))

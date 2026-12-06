@@ -106,6 +106,7 @@ export interface OwnedWeapon {
   thunderDanceActive?: boolean
   skyriderFlightActive?: boolean
   sarenraeScimitar?: boolean
+  pharasmaDagger?: boolean
   coldstarForm?: 'Paired' | 'Flame' | 'Frost' | 'Merged'
   azlantiBond?: 0 | 1 | 2
 }
