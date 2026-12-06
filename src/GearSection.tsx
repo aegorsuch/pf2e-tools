@@ -2047,7 +2047,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             source="Telluric Power" note={`Includes +${summary.attack.telluricDamage} circumstance damage while you and your target stand on the same earth or stone surface. Circumstance bonuses do not stack.`} />}{summary.strikeNote && <SourceNote
             source={String(summary.attack.entry?.data.named_weapon_source ?? summary.attack.entry?.data.special_weapon_source)}
             note={summary.strikeNote} />}{summary.damageParts.map((rune, runeIndex) => rune.note
-              && !['Riding Drake Support Benefit', 'Pharasma (Moderate Boon)'].includes(rune.source)
+              && !['Riding Drake Support Benefit', 'Pharasma (Moderate Boon)', 'Spiral Athame', 'Astral (Greater)'].includes(rune.source)
               && !/\bcritical hit\b/i.test(rune.note)
               ? <SourceNote key={`${rune.source}:${runeIndex}`} source={rune.source} note={rune.note} inlineSource={rune.source === 'Gravity Weapon' || rune.source === 'Pharasma (Moderate Boon)'} /> : null)}
             {(critical || summary.attack.entry?.systems.includes('pf2e')) && <SourceNote source="Critical"
@@ -2237,7 +2237,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           {a.entry?.data.named_weapon_rules_missing && <small role="status">Named weapon enhancement details unavailable. Configure its runes and consult the item rules.</small>}
           {String(a.entry?.data.named_weapon_source ?? '').startsWith('Wintershot') && abilities.every(ability => ability.name === 'Summary' || ability.name === 'Senses')
             && <small role="status">Wintershot activation details unavailable. Sync content or open its item description.</small>}
-          {abilities.filter(ability => ability.name !== 'Summary').map(ability => <details key={ability.name}>
+          {abilities.filter(ability => ability.name !== 'Summary' || namedSource === 'Spiral Athame').map(ability => <details key={ability.name}>
             <summary>{namedSource === 'Stoneraiser Javelin' && ability.name === 'Raise Stalagmites'
               ? <span className="named-weapon-activation-heading">{ability.name} <ActionIcon actions={ability.actions} />
                 <span className="focus-tracker" role="group" aria-label={`${slots.filter(({ weapon, index }) =>

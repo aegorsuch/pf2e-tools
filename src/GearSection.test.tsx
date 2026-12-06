@@ -3798,7 +3798,7 @@ it('provides graded rune descriptions and AoN links separately from removal', ()
 
 it.each([
   ['Astral', '1d6 spirit', undefined],
-  ['Astral (Greater)', '1d6 spirit', 'Greater Astral: spirit damage ignores spirit resistance.'],
+  ['Astral (Greater)', '1d6 spirit', undefined],
   ['Holy', '1d4 spirit', 'Holy: 2d4 spirit instead against unholy targets.'],
   ['Unholy', '1d4 spirit', 'Unholy: 2d4 spirit instead against holy targets.'],
   ['Flaming', '1d6 fire', '1d10 persistent fire damage on a critical hit.'],
@@ -3812,6 +3812,7 @@ it.each([
   const formattedDamage = damage.replace(/\b(?:spirit|fire|persistent)\b/g, word => word[0].toUpperCase() + word.slice(1))
   expect(withoutDamageRollMarkup(markup)).toContain(`Damage 2d8 Slashing + ${formattedDamage}`)
   expect(markup).not.toContain('class="gear-damage"')
+  if (rune === 'Astral (Greater)') expect(markup).not.toContain('aria-label="Astral (Greater) note"')
   if (note) {
     if (/critical hit/i.test(note)) {
       expect(markup).toContain(`${rune}: ${note}`)
@@ -3849,11 +3850,11 @@ it('omits rune names from multiple damage notes in editable and display-only vie
   for (const displayOnly of [false, true]) {
     const markup = renderToStaticMarkup(<WeaponList c={c} entries={[weapon]} save={() => {}} displayOnly={displayOnly} />)
     expect(withoutDamageRollMarkup(markup)).toContain('Damage 2d8 Slashing + 1d6 Fire + 1d4 Poison + 1d4+1d6 Spirit')
-    expect(markup).toContain('aria-label="Astral (Greater) note"')
+    expect(markup).not.toContain('aria-label="Astral (Greater) note"')
     expect(markup).toContain('aria-label="Holy note"')
     expect(markup).not.toContain('*</button> (Astral (Greater))')
     expect(markup).not.toContain('*</button> (Holy)')
-    expect(markup).toContain('Greater Astral: spirit damage ignores spirit resistance.')
+    expect(markup).not.toContain('Greater Astral: spirit damage ignores spirit resistance.')
     expect(markup).toContain('Holy: 2d4 spirit instead against unholy targets.')
   }
 })
