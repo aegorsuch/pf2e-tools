@@ -10,13 +10,9 @@ function snareDamages(entry: ContentEntry) {
   if (/^bomb snare$/i.test(entry.name)) return []
   const bombDamage = /^(\d+)(?:d(\d+))? (.+)$/.exec(String(entry.data.bomb_snare_damage ?? ''))
   if (bombDamage) {
-    const persistent = /^(\d+)(?:d(\d+))? (persistent .+)$/.exec(String(entry.data.bomb_snare_persistent ?? ''))
-    return [{ label: 'damage', dice: bombDamage[2] ? Number(bombDamage[1]) : 0,
+    return [{ label: 'Damage', dice: bombDamage[2] ? Number(bombDamage[1]) : 0,
       sides: bombDamage[2] ? Number(bombDamage[2]) : 0, ...(!bombDamage[2] ? { bonus: Number(bombDamage[1]) } : {}),
-      type: bombDamage[3] },
-    ...(persistent ? [{ label: 'persistent damage (failed save)', dice: persistent[2] ? Number(persistent[1]) : 0,
-      sides: persistent[2] ? Number(persistent[2]) : 0, ...(!persistent[2] ? { bonus: Number(persistent[1]) } : {}),
-      type: persistent[3] }] : [])]
+      type: bombDamage[3] }]
   }
   const found = new Map<string, { label: string; dice: number; sides: number; type: string }>()
   for (const match of entry.description.matchAll(/\b(\d+)d(\d+)\s+((?:acid|bleed|bludgeoning|cold|electricity|fire|force|mental|piercing|poison|slashing|sonic|spirit|vitality|void))\s+damage/gi))

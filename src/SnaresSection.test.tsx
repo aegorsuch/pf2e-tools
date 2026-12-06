@@ -92,11 +92,9 @@ it('offers bomb snare variants using triple level-3 bomb damage at every charact
   expect(knownFormulas(bloodSelected, entries)).toContainEqual({ name: 'Blood Bomb Snare', source: 'Other' })
   const acid = { ...built, dailyCrafting: { 'acid flask bomb snare': 1 } }
   const acidHtml = renderToStaticMarkup(<SnaresContent c={acid} entries={entries} save={() => {}} />)
-  expect(acidHtml).toContain('2d6 Persistent Acid')
+  expect(acidHtml).not.toContain('Persistent')
   expect(acidHtml).toContain('3 Acid')
-  expect(acidHtml).toContain('Roll Acid Flask Bomb Snare persistent damage (failed save)')
   const bloodHtml = renderToStaticMarkup(<SnaresContent c={bloodLegacy} entries={entries} save={() => {}} />)
   expect(bloodHtml).toContain('3 Slashing')
-  expect(bloodHtml).toContain('2d6 Persistent Bleed')
-  expect(bloodHtml).toContain('Roll Blood Bomb Snare persistent damage (failed save)')
+  expect(bloodHtml).not.toContain('Persistent')
 })
