@@ -7,6 +7,7 @@ import { bombSnareAliases, bombSnareVariants, snareBatchCount, updateSnareBatche
 import type { ContentEntry } from './types'
 
 function snareDamages(entry: ContentEntry) {
+  if (/^bomb snare$/i.test(entry.name)) return []
   const bombDamage = /^(\d+)(?:d(\d+))? (.+)$/.exec(String(entry.data.bomb_snare_damage ?? ''))
   if (bombDamage) {
     const persistent = /^(\d+)(?:d(\d+))? (persistent .+)$/.exec(String(entry.data.bomb_snare_persistent ?? ''))
