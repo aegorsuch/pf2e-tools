@@ -360,7 +360,11 @@ export function WeaponDamage({ name, value, minimum, extras, kind, range, scatte
       type: `${primary.type} Splash`, displayType: `${primary.type} Splash`, formulaType: `${primary.type} (Splash)`,
       multiplier: critical ? 1 : undefined, criticalBonus: false })
   }
-  const groups = orderedComponents.reduce<{
+  const rolledComponents = orderedComponents.map(component => {
+    const multiplier = component.multiplier ?? 1
+    return { ...component, dice: component.dice * multiplier, bonus: component.bonus * multiplier, multiplier: undefined }
+  })
+  const groups = rolledComponents.reduce<{
     key: string; formulaType: string; dice: Map<number, number>; bonus: number; primary: boolean
   }[]>((result, component, index) => {
     const key = /^persistent\b/i.test(component.type)
@@ -374,26 +378,22 @@ export function WeaponDamage({ name, value, minimum, extras, kind, range, scatte
     group.bonus += component.bonus ?? 0
     return result
   }, [])
-  const rollGroupType = (component: (typeof orderedComponents)[number]) =>
+  const rollGroupType = (component: (typeof rolledComponents)[number]) =>
     /^persistent\b/i.test(component.type) ? component.type : component.formulaType
-  const rollGroups = [...new Set(orderedComponents.map(component => damageGroupingType(rollGroupType(component))))]
+  const rollGroups = [...new Set(rolledComponents.map(component => damageGroupingType(rollGroupType(component))))]
   const targetComponents = rollGroups.findIndex(type => /\bsplash\b/i.test(type))
   const order = (group: (typeof groups)[number]) => group.primary ? 0
     : /\bsplash\b/i.test(group.formulaType) ? 3 : /^persistent\b/i.test(group.formulaType) ? 2 : 1
   groups.sort((a, b) => order(a) - order(b) || (order(a) === 1 ? a.formulaType.localeCompare(b.formulaType) : 0))
-  const formula = critical ? orderedComponents.map(component => {
-    const dice = component.dice ? `${component.dice}d${component.sides}` : ''
-    const amount = `${dice}${component.bonus ? `${dice && component.bonus > 0 ? '+' : ''}${component.bonus}` : dice ? '' : '0'}`
-    return `${component.multiplier === 2 ? `2 × (${amount})` : amount} ${component.formulaType}`
-  }).concat(unrolled).join(' + ') : [...groups.map(group => {
+  const formula = [...groups.map(group => {
     const dice = [...group.dice].sort(([a], [b]) =>
       group.primary && (a === primary.sides || b === primary.sides) ? Number(b === primary.sides) - Number(a === primary.sides) : a - b)
       .map(([sides, count]) => `${count}d${sides}`).join('+')
-    return `${dice}${group.bonus ? `${dice && group.bonus > 0 ? '+' : ''}${group.bonus}` : dice ? '' : '0'} ${group.formulaType}${targetComponents >= 0 && !/\bsplash\b/i.test(group.formulaType) ? ' (Target)' : ''}`
+    return `${dice}${group.bonus ? `${dice && group.bonus > 0 ? '+' : ''}${group.bonus}` : dice ? '' : '0'} ${group.formulaType}${!critical && targetComponents >= 0 && !/\bsplash\b/i.test(group.formulaType) ? ' (Target)' : ''}`
   }), ...unrolled].join(' + ')
   return <span onClick={event => { event.preventDefault(); event.stopPropagation() }}><DamageRoll name={name} toggleResult preserveDamage resultOnButton buttonLabel={label} buttonText={`${label} ${formula}`}
-    damage={{ label: critical ? 'Crit Damage' : 'Damage', ...primary, multiplier: critical ? 2 : undefined, minimum: critical && minimum !== undefined ? minimum * 2 : minimum,
-      components: orderedComponents.slice(1).map(component => ({ ...component, groupType: rollGroupType(component) })),
+    damage={{ label: critical ? 'Crit Damage' : 'Damage', ...rolledComponents[0], minimum: critical && minimum !== undefined ? minimum * 2 : minimum,
+      components: rolledComponents.slice(1).map(component => ({ ...component, groupType: rollGroupType(component) })),
       combineComponents: true, unrolled,
       targetComponents: targetComponents >= 0 ? targetComponents : undefined }} /></span>
 }

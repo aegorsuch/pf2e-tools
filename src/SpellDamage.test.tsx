@@ -143,17 +143,17 @@ vi.mock('react', async importOriginal => {
 
 afterEach(() => vi.restoreAllMocks())
 
-it('rolls critical weapon damage once doubled, with undoubled deadly, fatal, and persistent damage', () => {
-  vi.spyOn(Math, 'random').mockReturnValue(0)
+it('rolls doubled critical dice independently, with undoubled deadly, fatal, and persistent damage', () => {
+  let rolls = 0
+  const random = vi.spyOn(Math, 'random').mockImplementation(() => rolls++ % 2 ? 0.999 : 0)
   const critical = { traits: ['Fatal d12', 'Deadly d10'], striking: 2, hands: 2, animalStrength: true }
   const element = WeaponDamage({ name: 'Test', value: '3d6+4 piercing', minimum: 1, critical,
     extras: [{ source: 'Flaming', value: '1d6 fire' },
       { source: 'Skeletal Claw', value: '1d4 persistent void',
         note: 'Critical hit: 1d10 persistent void instead.' }] })
   const roll = element.props.children
-  expect(roll.props.buttonText).toContain('2 × (3d12+4)')
-  expect(roll.props.buttonText).toContain('1d12 Piercing')
-  expect(roll.props.buttonText).toContain('2d10 Piercing')
+  expect(roll.props.buttonText).toContain('7d12+2d10+8 Piercing')
+  expect(roll.props.buttonText).toContain('2d6 Fire')
   expect(roll.props.buttonText).toContain('1d10 Persistent Void')
   const setResult = vi.fn()
   vi.mocked(useState).mockReturnValueOnce([undefined, setResult])
@@ -161,14 +161,30 @@ it('rolls critical weapon damage once doubled, with undoubled deadly, fatal, and
   const button = Children.toArray(tree.props.children).find(child => isValidElement(child) && child.type === 'button')
   if (!isValidElement<{ onClick: () => void }>(button)) throw new Error('Missing critical roll button')
   button.props.onClick()
-  expect(setResult).toHaveBeenCalledWith(expect.objectContaining({ result: [14, 2, 1, 2, 1, 1] }))
-  expect(renderToStaticMarkup(element)).toContain('title="Crit Damage: 2 × (3d12+4 Piercing)')
+  expect(setResult).toHaveBeenCalledWith(expect.objectContaining({ result: [47, 7, 1, 11, 10, 1] }))
+  expect(random).toHaveBeenCalledTimes(13)
+  expect(renderToStaticMarkup(element)).toContain('title="Crit Damage: 6d12+8 Piercing')
   const oneHand = WeaponDamage({ name: 'Test', value: '1d6 piercing', extras: [],
     critical: { traits: ['Fatal Aim d12'], striking: 0, hands: 1, animalStrength: false } })
   const twoHands = WeaponDamage({ name: 'Test', value: '1d6 piercing', extras: [],
     critical: { traits: ['Fatal Aim d12'], striking: 0, hands: 2, animalStrength: false } })
-  expect(oneHand.props.children.props.buttonText).toContain('2 × (1d6)')
-  expect(twoHands.props.children.props.buttonText).toContain('2 × (1d12)')
+  expect(oneHand.props.children.props.buttonText).toContain('2d6 Piercing')
+  expect(twoHands.props.children.props.buttonText).toContain('3d12 Piercing')
+})
+
+it('doubles critical modifiers and ordinary damage while leaving splash and persistent damage unchanged', () => {
+  const element = WeaponDamage({ name: 'Test', value: '4d6+4 piercing', extras: [
+    { source: 'Precision', value: '1d6 precision' },
+    { source: 'Fire', value: '1d4-2 fire' },
+    { source: 'Splash', value: '2 fire splash' },
+    { source: 'Bleed', value: '1d6 persistent bleed' },
+  ], critical: { traits: [], striking: 0, hands: 1, animalStrength: false } })
+  expect(element.props.children.props.buttonText).toBe(
+    'Crit Damage 8d6+8 Piercing + 2d4-2 Fire + 2d6 Precision + 1d6 Persistent Bleed + 2 Fire (Splash)')
+  expect(element.props.children.props.damage.components).toEqual(expect.arrayContaining([
+    expect.objectContaining({ dice: 2, sides: 4, bonus: -4 }),
+    expect.objectContaining({ dice: 0, bonus: 2, type: 'Fire Splash' }),
+  ]))
 })
 
 it('includes Pharasma moderate boon in healing and vitality formulas and rolled totals only while active', () => {
