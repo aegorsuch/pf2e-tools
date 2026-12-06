@@ -3,7 +3,7 @@ import { EntryDescription } from './EntryDescription'
 import { formulaKey as key, knownFormulas } from './formulas'
 import { preparedByCategory } from './FormulasSection'
 import { DamageRoll } from './SpellDamage'
-import { bombSnareVariants } from './bombSnares'
+import { bombSnareAliases, bombSnareVariants, snareBatchCount } from './bombSnares'
 import type { ContentEntry } from './types'
 
 function snareDamages(entry: ContentEntry) {
@@ -36,9 +36,10 @@ function builtSnares({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
   if (!Object.values(batches).some(count => count > 0)) return []
   const index = snareIndex(entries)
   const variants = new Map(bombSnareVariants(c, entries).map(entry => [key(entry.name), entry]))
+  const aliases = bombSnareAliases(c, entries)
   return knownFormulas(c, entries).flatMap(formula => {
-    const count = batches[key(formula.name)] ?? 0
-    const entry = count > 0 ? variants.get(key(formula.name)) ?? index.get(key(formula.name)) : undefined
+    const entry = variants.get(key(formula.name)) ?? index.get(key(formula.name))
+    const count = snareBatchCount(batches, formula.name, entry, aliases)
     return entry ? [{ formula, entry, count }] : []
   }).sort((a, b) => a.formula.name.localeCompare(b.formula.name))
 }

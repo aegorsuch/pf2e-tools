@@ -3,6 +3,7 @@ import { featRarity } from './featAccess'
 import { setBombEquipmentQty } from './gradedItems'
 import { ENERGY_MUTAGEN_TYPES } from './energyMutagen'
 import { energyPotionTypes, potionFormulaName } from './potions'
+import { bombSnareAliases, bombSnareVariants } from './bombSnares'
 import type { Character, ContentEntry } from './types'
 
 export const STANDARD_SNARE_FORMULAS = ['Pit Illusion Snare', 'Shadow Cloak Snare']
@@ -260,12 +261,19 @@ export function knownFormulas(c: Character, entries: ContentEntry[], grants = fo
         && /GM Core/i.test(String(entry.data.sourceBook ?? ''))).map(entry => entry.name) : [] },
     { source: 'Other', names: c.formulas ?? [] },
   ]
+  const variants = groups.some(group => group.names.some(name => typeof name === 'string' && /snare$/i.test(name.trim())))
+    ? bombSnareVariants(c, entries) : []
+  const aliases = variants.length ? bombSnareAliases(c, entries) : new Map<string, string>()
   const known = new Map<string, { name: string; source: string }>()
   for (const group of groups) for (const name of group.names) {
     if (typeof name === 'string' && name.trim()) {
-      const formula = potionFormulaName(gadgetBaseName(name))
+      const formula = aliases.get(formulaKey(name)) ?? potionFormulaName(gadgetBaseName(name))
       if (!known.has(formulaKey(formula))) known.set(formulaKey(formula), { name: formula, source: group.source })
     }
+  }
+  if (known.has('bomb snare')) for (const variant of variants) {
+    const name = formulaKey(variant.name)
+    if (!known.has(name)) known.set(name, { name: variant.name, source: 'Bomb Snare' })
   }
   return [...known.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
