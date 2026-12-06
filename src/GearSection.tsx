@@ -1573,11 +1573,12 @@ export function MechanicWeaponMods({ c, weapon, attack, save, allowUnarmed = fal
   </div>
 }
 
-function WeaponTraits({ attack, entries, boost, tags = [] }: { attack: ReturnType<typeof weaponAttack>; entries: ContentEntry[]; tags?: string[];
+function WeaponTraits({ attack, entries, boost, tags = [], melee = false }: { attack: ReturnType<typeof weaponAttack>; entries: ContentEntry[]; tags?: string[]; melee?: boolean;
   boost?: { active: boolean; disabled?: boolean; toggle: () => void } }) {
-  const thrown = attack.traits.some(trait => /^thrown(?:\s|$)/i.test(trait.trim()))
+  const visibleTraits = melee ? attack.traits.filter(trait => !/^thrown(?:\s|$)/i.test(trait.trim())) : attack.traits
+  const thrown = visibleTraits.some(trait => /^thrown(?:\s|$)/i.test(trait.trim()))
   const range = thrown ? attack.thrownRange || attack.range : 0
-  const attackTraits = range ? attack.traits.map(trait => /^thrown(?:\s|$)/i.test(trait.trim()) ? `Thrown ${range}` : trait) : attack.traits
+  const attackTraits = range ? visibleTraits.map(trait => /^thrown(?:\s|$)/i.test(trait.trim()) ? `Thrown ${range}` : trait) : visibleTraits
   const traits = [...attackTraits, ...tags.filter(tag => !attackTraits.some(trait => trait.toLowerCase() === tag.toLowerCase()))]
   const weaponGroup = typeof attack.entry?.data.weapon_group === 'string' ? attack.entry.data.weapon_group : undefined
   if (!traits.length && !weaponGroup) return null
@@ -2394,7 +2395,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             && <small>{legacyPouchWeapon ? 'Retrieve this weapon from your cheek pouch first.' : 'Weapon hands unavailable.'}</small>}
           {attackSummaries.map(summary => <div key={summary.form ?? 'weapon'}>
             <small>{attackLine(summary)}</small>
-            <WeaponTraits attack={summary.attack} entries={entries} boost={boost} tags={weaponTags} />
+            <WeaponTraits attack={summary.attack} entries={entries} boost={boost} tags={weaponTags} melee={summary.attackForm === 'Melee'} />
           </div>)}
           {(a.criticalNote || typeof a.entry?.data.form_effect === 'string' && a.entry.data.form_effect) && <small>
             {a.criticalNote && a.criticalNoteSource && <SourceNote source={a.criticalNoteSource} note={a.criticalNote} inlineSource={false} />}
@@ -2425,7 +2426,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 {attackSummaries.map(summary => <div key={summary.form ?? 'weapon'}>
                   <small>{attackLine(summary)}</small>
                   <div onClick={event => event.stopPropagation()}>
-                    <WeaponTraits attack={summary.attack} entries={entries} boost={boost} tags={weaponTags} />
+                    <WeaponTraits attack={summary.attack} entries={entries} boost={boost} tags={weaponTags} melee={summary.attackForm === 'Melee'} />
                   </div>
                 </div>)}
               </div> : <small>{attackLine(attackSummaries[0])}</small>}
@@ -2469,7 +2470,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 {summary.form && summary.attack.areaAttacks.length > 0 && <strong>{summary.form}</strong>}
                 {summary.attack.areaAttacks.map(area => <small key={area.name}>{area.name}: DC {area.dc} Reflex, {area.shape}
                   <SourceNote source={summary.attack.entry?.id === OFFENSIVE_DEFENSE_WEAPON_ID ? 'Offensive Defense' : 'Suppressing Fire / Primary Target'} note={area.note} /></small>)}
-                {attackSummaries.length === 1 && <WeaponTraits attack={summary.attack} entries={entries} boost={boost} tags={weaponTags} />}
+                {attackSummaries.length === 1 && <WeaponTraits attack={summary.attack} entries={entries} boost={boost} tags={weaponTags} melee={summary.attackForm === 'Melee'} />}
               </div>)}
             {!solarCrystals && !(upgradeWeapon && a.entry && !linkedSource) && <AttackUpgrades attack={a} />}
             {namedWeaponNotes}

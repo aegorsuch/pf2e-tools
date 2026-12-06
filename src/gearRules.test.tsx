@@ -1126,7 +1126,8 @@ it.each([false, true])('puts melee and ranged thrown attacks on separate lines (
     c={{ ...base, abilities: { ...base.abilities, str: 18, dex: 12 }, weapons: [{ ...main, name: entry.name }] }}
     entries={[entry]} save={() => {}} displayOnly={displayOnly} />)
   const html = render(javelin)
-  expect(html).toMatch(/Melee Attack[\s\S]*?>Thrown 30<\/button>[\s\S]*?Thrown \(30\) Attack [^<]*[\s\S]*?>Thrown 30<\/button>/)
+  expect(html).toMatch(/Melee Attack[\s\S]*?Thrown \(30\) Attack [^<]*[\s\S]*?>Thrown 30<\/button>/)
+  expect(html.split('Thrown (30) Attack')[0]).not.toContain('>Thrown 30</button>')
   expect(html).toContain('Thrown (30) Damage ')
   expect(html).toContain('Javelin Melee attack')
   expect(html).toContain('Javelin Ranged attack')
@@ -3095,7 +3096,8 @@ it.each([false, true])('keeps a thrown combination melee attack distinct from it
   const weapon = { ...main, name: melee.name, combinationForm: 'Ranged' as const }
   const html = renderToStaticMarkup(<WeaponList c={{ ...base, weapons: [weapon] }} entries={[melee, ranged]}
     save={() => {}} displayOnly={displayOnly} />)
-  expect(html).toMatch(/Melee Attack[\s\S]*?>Thrown 20<\/button>[\s\S]*?Thrown \(20\) Attack [^<]*[\s\S]*?>Thrown 20<\/button>[\s\S]*?Ranged \(60\) Attack /)
+  expect(html).toMatch(/Melee Attack[\s\S]*?Thrown \(20\) Attack [^<]*[\s\S]*?>Thrown 20<\/button>[\s\S]*?Ranged \(60\) Attack /)
+  expect(html.split('Thrown (20) Attack')[0]).not.toContain('>Thrown 20</button>')
   expect(html).not.toContain('(inactive)')
   expect(html).toContain('Throwing Gun Thrown attack')
   expect(html).toContain('Throwing Gun Ranged attack')

@@ -6521,6 +6521,7 @@ export function skillRankGrantSources(c: Character, entries: ContentEntry[]) {
     if (skill) add(skill, heritage.name)
   }
   for (const grant of trainedFeatLores(c, entries)) add(grant.name, grant.source)
+  if (hasSpiralAthame(c, entries)) add('Midwifery Lore', 'Spiral Athame Dagger')
   for (const feature of classFeatures(entries, c)) {
     for (const [skill, rank] of Object.entries(featureRanks([feature]))) {
       if (rank > 0 && statDefs(c).some(stat => stat.kind === 'skill' && stat.name === skill)) add(skill, feature.name)

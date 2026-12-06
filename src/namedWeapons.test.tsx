@@ -14,7 +14,7 @@ import { SkillsSection } from './SkillsSection'
 import { StatusesContent, StatusesSummary } from './StatusesSection'
 import { gearAccess } from './gearAccess'
 import { CLAN_PISTOL, HAFT_STRIKER_WEAPON, HUNTERS_ARROWHEADS, IRUXI_CLAWS, homebrewWeapons } from './supplemental'
-import { hunterArrowheadBonus, ownedWeapons, ranksAt } from './builder'
+import { hunterArrowheadBonus, ownedWeapons, ranksAt, skillRankGrantSources } from './builder'
 import type { Character, ContentEntry, OwnedWeapon } from './types'
 
 const bow = (name: string, long: boolean, composite = true): ContentEntry => ({
@@ -201,9 +201,13 @@ it('grants trained Midwifery Lore and applies automatic Lore advancement when en
   const hero: Character = { ...c, weapons: [weapon] }
   updateSettings({ autoLores: false, pharasmaSpiralAthame: true })
   expect(ranksAt({ ...hero, level: 20 }, entries)['Midwifery Lore']).toBe(1)
+  expect(skillRankGrantSources({ ...hero, level: 20 }, entries)['Midwifery Lore']).toEqual(['Spiral Athame Dagger'])
+  expect(skillRankGrantSources({ ...hero, level: 20, weapons: [] }, entries)['Midwifery Lore']).toBeUndefined()
   expect(ranksAt({ ...hero, level: 20, weapons: [] }, entries)['Midwifery Lore'] ?? 0).toBe(0)
   expect(ranksAt({ ...hero, level: 20, lores: [{ name: 'Midwifery Lore', rank: 3 }] }, entries)['Midwifery Lore']).toBe(3)
   updateSettings({ autoLores: true })
+  expect(skillRankGrantSources({ ...hero, level: 20 }, entries)['Midwifery Lore'])
+    .toEqual(['Spiral Athame Dagger', 'Automatic Lore advancement'])
   for (const [level, rank] of [[1, 1], [3, 2], [7, 3], [15, 4], [20, 4]]) {
     expect(ranksAt({ ...hero, level }, entries)['Midwifery Lore']).toBe(rank)
   }
@@ -211,6 +215,8 @@ it('grants trained Midwifery Lore and applies automatic Lore advancement when en
     weapons: [owned('Dagger')] }
   expect(ranksAt({ ...vindicator, level: 19 }, entries)['Midwifery Lore'] ?? 0).toBe(0)
   expect(ranksAt({ ...vindicator, level: 20 }, entries)['Midwifery Lore']).toBe(4)
+  expect(skillRankGrantSources({ ...vindicator, level: 20 }, entries)['Midwifery Lore'])
+    .toEqual(['Spiral Athame Dagger', 'Automatic Lore advancement'])
 })
 
 it('upgrades one Pharasma vindicator dagger to Spiral Athame at level 20', () => {
