@@ -2936,13 +2936,10 @@ function scrapperRanksBefore(c: Character, entries: ContentEntry[], slotKey: str
   }, entries, level + 1, withOverrides)
 }
 
-function scrapperVariants(ranks: Record<string, number>, replacements = false) {
+function scrapperVariants(ranks: Record<string, number>) {
   const rank = SCRAPPER_SKILLS.every(skill => (ranks[skill] ?? 0) >= 1) ? 2 : 1
-  return SCRAPPER_SKILLS.flatMap(skill => {
-    const skillRank = ranks[skill] ?? 0
-    const target = skillRank < rank ? rank : replacements && getSettings().scrapperExpertTokens && skillRank >= 2 ? 2 : 0
-    return target ? [{ skill, rank: target, label: `${skill} to ${RANKS[target]}` }] : []
-  })
+  return SCRAPPER_SKILLS.filter(skill => (ranks[skill] ?? 0) < rank)
+    .map(skill => ({ skill, rank, label: `${skill} to ${RANKS[rank]}` }))
 }
 
 export function scrapperExpertSlots(c: Character, entries: ContentEntry[], history = c) {
@@ -2955,12 +2952,12 @@ export function scrapperExpertSlots(c: Character, entries: ContentEntry[], histo
   const priorCharacter = { ...c, skillIncreases, skillTokenUpgrades: history.skillTokenUpgrades?.filter(purchase =>
     purchase.level <= level && !purchase.payment.some(key => key.startsWith(prefix))) }
   const prior = scrapperRanksBefore(priorCharacter, entries, selected.feat.slot ?? '', selected.index)
-  const variant = scrapperVariants(prior, true).find(option => option.label === selected.feat.choice || option.skill === selected.feat.choice)
+  const savedSkill = SCRAPPER_SKILLS.find(skill => selected.feat.choice === skill || selected.feat.choice === `${skill} to Expert`)
   const duplicates = [
     ...((prior.Crafting ?? 0) >= 2 ? ['crafting'] : []),
-    ...(variant && (prior[variant.skill] ?? 0) >= 2 ? [variant.skill.toLowerCase()] : []),
+    ...(SCRAPPER_SKILLS.every(skill => (prior[skill] ?? 0) >= 2) ? [(savedSkill ?? 'Arcana').toLowerCase()] : []),
   ]
-  return duplicates.flatMap(skill => [0, 1].map(index => ({ key: `${prefix}${skill}:${index}`, level })))
+  return duplicates.map(skill => ({ key: `${prefix}${skill}:0`, level }))
 }
 
 const NEPHILIM_RESISTANCE_TYPES = ['Acid', 'Cold', 'Electricity', 'Fire', 'Sonic']
@@ -3377,7 +3374,7 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
       .map(entry => unconventionalWeaponChoice(entries, entry.name)))].sort((a, b) => a.localeCompare(b))
   }
   if (name === 'Technomagical Scrapper') {
-    const variants = scrapperVariants(scrapperRanksBefore(c, entries, slotKey, index), c.systems.includes('sf2e'))
+    const variants = scrapperVariants(scrapperRanksBefore(c, entries, slotKey, index))
     return variants.length ? variants.map(variant => variant.label) : undefined
   }
   if (name === 'Adopted Ancestry') return [...new Set(entries.filter((entry) => entry.kind === 'ancestry' && !entry.deleted && !isVersatileHeritage(entry)
@@ -7243,7 +7240,7 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
   const scrapperLevel = scrapper ? featTakenLevel(scrapper.feat) : undefined
   const prior = scrapper && scrapperRanksBefore(c, entries, scrapper.feat.slot ?? '', scrapper.index, withOverrides)
   const scrapperGrants: Record<string, number> = prior ? { Crafting: Math.min(2, (prior.Crafting ?? 0) + 1) } : {}
-  const variant = prior && scrapperVariants(prior, c.systems.includes('sf2e')).find(option => option.label === scrapper?.feat.choice || option.skill === scrapper?.feat.choice)
+  const variant = prior && scrapperVariants(prior).find(option => option.label === scrapper?.feat.choice || option.skill === scrapper?.feat.choice)
   if (variant) scrapperGrants[variant.skill] = variant.rank
   const initiateGrants = Object.entries(EXPERT_GRANT_FEATS).flatMap(([name, training]) => {
     const level = Math.min(...activeFeatsNamed(c, name).map(featTakenLevel).filter(level => level < beforeLevel))

@@ -2936,25 +2936,41 @@ it('keeps Mission Lore trained until Society becomes legendary', () => {
     expect(featChoiceOptions('Technomagical Scrapper', c, [], 'ancestry:5:0')).toEqual(['Arcana to Expert'])
   })
 
-  it('converts each Scrapper expert grant already possessed into two expert tokens', () => {
+  it('grants one Scrapper token for expert Crafting and one for all four expert magical skills', () => {
     const previous = getSettings().scrapperExpertTokens
     updateSettings({ scrapperExpertTokens: true })
     onTestFinished(() => updateSettings({ scrapperExpertTokens: previous }))
-    const feat = selected('Technomagical Scrapper', 5, 'Religion to Expert', 'ancestry:5:0')
+    const feat = selected('Technomagical Scrapper', 5, 'Nature to Trained', 'ancestry:5:0')
     const prior: Character = { ...base, systems: ['sf2e'], level: 5, feats: [],
       skillPicks: ['Crafting', 'Religion', 'Athletics', 'Stealth'],
       skillIncreases: { 3: 'Crafting', 5: 'Religion' } }
     const c = { ...prior, feats: [feat] }
-    expect(featChoiceOptions(feat.name, c, [], feat.slot)).toContain('Religion to Expert')
-    expect(builder.scrapperExpertSlots(c, [])).toHaveLength(4)
-    expect(skillRankBudget(c, []).expert - skillRankBudget(prior, []).expert).toBe(4)
+    expect(featChoiceOptions(feat.name, c, [], feat.slot)).not.toContain('Religion to Expert')
+    expect(builder.scrapperExpertSlots(c, [])).toHaveLength(1)
+    expect(skillRankBudget(c, []).expert - skillRankBudget(prior, []).expert).toBe(1)
+    const allExpert = { ...c, rankOverrides: { Arcana: 2, Nature: 2, Occultism: 2, Religion: 2 },
+      feats: [{ ...feat, choice: undefined }] }
+    expect(builder.scrapperExpertSlots(allExpert, [])).toEqual([
+      { key: 'scrapper-expert:crafting:0', level: 5 }, { key: 'scrapper-expert:arcana:0', level: 5 },
+    ])
+    expect(builder.scrapperExpertSlots({ ...allExpert, skillIncreases: { 5: 'Religion' } }, []))
+      .toEqual([{ key: 'scrapper-expert:arcana:0', level: 5 }])
+    expect(builder.scrapperExpertSlots({ ...allExpert, rankOverrides: { ...allExpert.rankOverrides, Arcana: 1 } }, []))
+      .toEqual([{ key: 'scrapper-expert:crafting:0', level: 5 }])
+    expect(builder.scrapperExpertSlots({ ...allExpert, level: 7,
+      rankOverrides: { Nature: 2, Occultism: 2, Religion: 2 },
+      skillPicks: [...allExpert.skillPicks, 'Arcana'],
+      skillIncreases: { 3: 'Crafting', 7: 'Arcana' } }, []))
+      .toEqual([{ key: 'scrapper-expert:crafting:0', level: 5 }])
+    expect(builder.scrapperExpertSlots({ ...allExpert, feats: [{ ...feat, choice: 'Religion to Expert' }] }, [])[1].key)
+      .toBe('scrapper-expert:religion:0')
     const spent = { ...c, skillIncreases: { ...c.skillIncreases, 'scrapper-expert:crafting:0': 'Athletics' } }
     expect(ranksAt(spent, []).Athletics).toBe(2)
     expect(skillRankBudget(spent, []).expert).toBe(skillRankBudget(c, []).expert - 1)
     expect(builder.scrapperExpertSlots({ ...c, level: 4 }, [])).toEqual([])
     expect(builder.scrapperExpertSlots({ ...c, feats: [] }, [])).toEqual([])
     expect(builder.scrapperExpertSlots({ ...c, systems: ['pf2e'] }, [])).toEqual([])
-    expect(builder.scrapperExpertSlots({ ...c, skillIncreases: { 3: 'Crafting' } }, [])).toHaveLength(2)
+    expect(builder.scrapperExpertSlots({ ...c, skillIncreases: { 3: 'Crafting' } }, [])).toHaveLength(1)
     const newReligion = { ...c, feats: [{ ...feat, choice: 'Religion to Trained' }],
       skillPicks: ['Crafting', 'Athletics'], skillIncreases: { 3: 'Crafting', 'scrapper-expert:crafting:0': 'Religion' } }
     expect(ranksAt(newReligion, []).Religion).toBe(2)
@@ -2971,7 +2987,7 @@ it('keeps Mission Lore trained until Society becomes legendary', () => {
     expect(purchases).toBeDefined()
     const c = { ...early, level: 5, skillTokenUpgrades: purchases,
       feats: [selected('Technomagical Scrapper', 5, 'Religion to Trained', 'ancestry:5:0')] }
-    expect(builder.scrapperExpertSlots(c, [])).toHaveLength(2)
+    expect(builder.scrapperExpertSlots(c, [])).toHaveLength(1)
     expect(normalizeGrantedSkillSpending(c, []).skillTokenUpgrades).toEqual(purchases)
     expect(builder.skillTokenState(c, []).active).toHaveLength(1)
   })
@@ -2981,11 +2997,12 @@ it('keeps Mission Lore trained until Society becomes legendary', () => {
     updateSettings({ skillTokenConversion: true, scrapperExpertTokens: true })
     onTestFinished(() => updateSettings(previous))
     const c: Character = { ...base, systems: ['sf2e'], level: 7,
-      feats: [selected('Technomagical Scrapper', 5, 'Religion to Trained', 'ancestry:5:0')],
+      feats: [selected('Technomagical Scrapper', 5, undefined, 'ancestry:5:0')],
+      rankOverrides: { Arcana: 2, Nature: 2, Occultism: 2, Religion: 2 },
       skillPicks: ['Crafting', 'Athletics'], skillIncreases: { 3: 'Crafting', 5: 'Athletics' } }
     const purchases = builder.skillTokenPurchase(c, [], 'Athletics', 3, true)
     expect(purchases).toHaveLength(1)
-    expect(purchases![0].payment).toEqual(['scrapper-expert:crafting:0', 'scrapper-expert:crafting:1'])
+    expect(purchases![0].payment).toEqual(['scrapper-expert:crafting:0', 'scrapper-expert:arcana:0'])
     const spent = { ...c, skillTokenUpgrades: purchases }
     expect(builder.skillTokenState(spent, []).active).toHaveLength(1)
     expect(ranksAt(spent, []).Athletics).toBe(3)
