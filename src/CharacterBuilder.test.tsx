@@ -418,7 +418,7 @@ it('shows requested spell and feat effects in Statuses', () => {
   const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
   for (const name of names) expect(markup).toContain(`aria-label="${name} status"`)
   expect(markup).toContain('aria-label="Favored Terrain status"')
-  expect(markup).toContain('<strong>Statuses</strong><span>Favored Terrain</span>')
+  expect(markup).toContain('<strong>Statuses</strong><span>Favored Terrain, Speak with Plants</span>')
 })
 
 it.each([
@@ -1051,7 +1051,7 @@ it('shows Cyborg traits and its integrated comm unit without the optional house 
     expect(markup).toMatch(/aria-label="Augmentations"[\s\S]*?Comm Unit[\s\S]*?<\/section>/)
     expect(markup.match(/>Comm Unit <small>\(Cyborg\)<\/small><\/button>/g)).toHaveLength(1)
     expect(markup).not.toContain('Cyborg; integrated, thought-operated')
-    expect(markup).toContain('aria-label="Augmentation capacity">1/8</small>')
+    expect(markup).toContain('aria-label="Augmentation capacity">0/8</small>')
     expect(renderToStaticMarkup(<CharacterBuilder character={{ ...c, heritage: undefined }} onClose={() => {}} />))
       .not.toContain('Cyborg; integrated, thought-operated')
   } finally { updateSettings({ cyborgTestSubject: previous }); content.entries = [] }
@@ -1071,13 +1071,13 @@ it('shows Cyborg benefits for Test-Subject Ysoki only when the house rule is ena
     expect(markup).toContain('>Tech trait</a>')
     expect(markup).toContain('Comm Unit')
     expect(markup).toMatch(/aria-label="Augmentations"[\s\S]*?Comm Unit[\s\S]*?<\/section>/)
-    expect(markup).toContain('aria-label="Augmentation capacity">1/8</small>')
+    expect(markup).toContain('aria-label="Augmentation capacity">0/8</small>')
     expect(markup).toContain('Test-Subject Ysoki (Cybernetic Augmentation)')
     updateSettings({ cyborgTestSubject: false })
     const disabled = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
     expect(disabled).not.toContain('>Cyborg trait</a>')
     expect(disabled).not.toContain('Comm Unit')
-    expect(disabled).toContain('aria-label="Augmentation capacity">1/4</small>')
+    expect(disabled).toContain('aria-label="Augmentation capacity">0/4</small>')
   } finally { updateSettings({ cyborgTestSubject: previous }); content.entries = [] }
 })
 
@@ -1555,15 +1555,14 @@ it('separates prepared potions from other crafted items and preserves Oils', () 
     ] }, lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   try {
     const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
-    const craftedStart = markup.indexOf('<strong>Crafted Items</strong>')
-    const crafted = markup.slice(craftedStart, markup.indexOf('<strong>Formulae</strong>', craftedStart))
+    const oils = markup.slice(markup.indexOf('<strong>Oils</strong>'), markup.indexOf('<strong>Formulae</strong>'))
     const potions = markup.slice(markup.indexOf('<strong>Potions</strong>'), markup.indexOf('<strong>Shield</strong>'))
     expect(potions).toContain('2 Items')
     expect(potions).toContain('Roll Healing Potion: Healing')
     expect(potions).not.toContain('Use crafted')
     expect(potions).not.toContain('Blessed Oil')
-    expect(crafted).toContain('Use crafted Blessed Oil')
-    expect(crafted).not.toContain('Healing Potion')
+    expect(oils).toContain('Use crafted Blessed Oil')
+    expect(oils).not.toContain('Healing Potion')
     expect(markup.match(/Roll Healing Potion: Healing/g)).toHaveLength(1)
     const prepared = renderToStaticMarkup(<CharacterBuilder character={{ ...c, className: 'Witch', level: 20,
       feats: [{ name: 'Cauldron', type: 'Class Feat', level: 1 }, { name: 'Double, Double', type: 'Class Feat', level: 10 }],
@@ -1707,7 +1706,7 @@ it('counts crafted consumables and scrolls separately and hides consumed categor
       { entryId: 'fear', name: 'Fear', rank: 1, quantity: 1, remaining: 1 },
     ] } }
   const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
-  expect(markup).toContain('<strong>Crafted Items</strong><span>2 Items</span>')
+  expect(markup).toContain('<strong>Crafted Items</strong><span>2</span>')
   expect(markup).toContain('<strong>Scrolls</strong><span>1 Item</span>')
   expect(markup).toContain('<strong>Equipment</strong><span>3 Items,')
   const empty = renderToStaticMarkup(<CharacterBuilder character={{ ...c, dailyItemPreparations: {

@@ -362,7 +362,7 @@ it('shows conditional Vesk skill actions without changing skill modifiers', () =
 
 it('shows scaled Offensive Defense as a weapon-like attack in Offense', () => {
   const soldierClass: ContentEntry = { ...mechanic, id: 'soldier', name: 'Soldier', kind: 'class',
-    data: { attack_proficiency: 'Trained in martial weapons', class_dc: 'Trained' } }
+    data: { attribute: 'Constitution', attack_proficiency: 'Trained in martial weapons', class_dc: 'Trained' } }
   const forceField: ContentEntry = { ...mechanic, id: 'force-field', name: 'Force Field (Superior)', kind: 'item',
     data: { item_subcategory: 'Armor Upgrades' } }
   const armorEntry: ContentEntry = { ...mechanic, id: 'armor', name: 'Armor', kind: 'armor', data: { armor_category: 'Light', upgrade_slots: 1 } }
