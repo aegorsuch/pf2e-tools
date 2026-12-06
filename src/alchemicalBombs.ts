@@ -3,13 +3,23 @@ import type { Character, ContentEntry, OwnedWeapon } from './types'
 
 const DAMAGE_TYPES = 'acid|bleed|bludgeoning|cold|electricity|fire|force|mental|piercing|poison|slashing|sonic|spirit|vitality|void|positive|negative'
 
-function bombRules(entry: ContentEntry) {
+export function bombRules(entry: ContentEntry) {
   const paragraphs = entry.description.split(/\n\s*\n/).map(part => part.trim()).filter(Boolean)
   const separator = paragraphs.indexOf('---')
   const general = separator >= 0 ? paragraphs[separator + 1] ?? '' : entry.description
   const variant = paragraphs.findIndex((part, index) => index > separator && part.toLowerCase() === entry.name.toLowerCase())
   const variantSeparator = variant >= 0 ? paragraphs.indexOf('---', variant) : -1
   return { general, variant: variantSeparator >= 0 ? paragraphs[variantSeparator + 1] ?? '' : general }
+}
+
+export function bombDirectDamage(entry: ContentEntry, includeGeneric = false) {
+  const { general, variant } = bombRules(entry)
+  const pattern = new RegExp(`\\b(?:bomb deals?|flask filled with corrosive acid deals|target takes|creature hit with the orb takes${includeGeneric ? '|it deals?|firework deals?' : ''})\\s+(\\d+(?:d\\d+)?)\\s+(?:nonlethal\\s+)?(${DAMAGE_TYPES})\\s+damage\\b`, 'i')
+  const direct = pattern.exec(variant) ?? (variant !== general ? pattern.exec(general) : null)
+  if (direct) return `${direct[1]} ${direct[2].toLowerCase()}`
+  const alignment = includeGeneric && /^Alignment Ampoule\b/i.test(entry.name)
+    ? /\b(?:bomb|ampoule) deals? (\d+(?:d\d+)?) damage\b/i.exec(variant) : null
+  return alignment ? `${alignment[1]} alignment (conditional)` : undefined
 }
 
 export function alchemicalBombAttacks(c: Character, entries: ContentEntry[]) {
@@ -20,16 +30,14 @@ export function alchemicalBombAttacks(c: Character, entries: ContentEntry[]) {
     if (!itemEntry || itemEntry.deleted || !itemEntry.systems.includes('pf2e')
       || !itemEntry.traits.some(trait => /^bomb$/i.test(trait))) return []
     const { general, variant } = bombRules(itemEntry)
-    const damagePattern = new RegExp(`\\b(?:bomb deals?|flask filled with corrosive acid deals|target takes|creature hit with the orb takes)\\s+(\\d+(?:d\\d+)?)\\s+(?:nonlethal\\s+)?(${DAMAGE_TYPES})\\s+damage\\b`, 'i')
     const persistentPattern = new RegExp(`\\b(\\d+(?:d\\d+)?)\\s+persistent\\s+(${DAMAGE_TYPES})\\s+damage\\b`, 'i')
     const splashPattern = new RegExp(`\\b(\\d+)\\s+(?:nonlethal\\s+)?(${DAMAGE_TYPES})\\s+splash\\s+damage\\b`, 'i')
-    const direct = damagePattern.exec(variant) ?? (variant !== general ? damagePattern.exec(general) : null)
     const persistent = persistentPattern.exec(variant) ?? (variant !== general ? persistentPattern.exec(general) : null)
     const splashDamage = splashPattern.exec(variant) ?? (variant !== general ? splashPattern.exec(general) : null)
     const bonus = Number(/\+(\d+)\s+item bonus to attack rolls/i.exec(variant)?.[1] ?? 0)
     const range = activeFeatsNamed(c, 'Uncanny Bombs').length ? 60 : activeFeatsNamed(c, 'Far Lobber').length
       ? 30 : Number(/range increment of (\d+) feet/i.exec(general)?.[1] ?? 20)
-    const damage = direct ? `${direct[1]} ${direct[2].toLowerCase()}` : undefined
+    const damage = bombDirectDamage(itemEntry)
     const weaponEntry: ContentEntry = { ...itemEntry, id: `bomb:${itemEntry.id}`, kind: 'weapon',
       data: { ...itemEntry.data, weapon_category: 'Martial', weapon_group: 'Bomb', weapon_type: 'Ranged',
         damage: damage ?? '', range, hands: 1, alchemical_bomb: true } }

@@ -10,6 +10,8 @@ import { archetypeAlchemyLimit, dailyCraftingOptions, dailyCraftingSources, dail
 import { PreparedItemCounter } from './DailyCraftingSection'
 import { untypedEnergyPotion } from './potions'
 import { energyMutagenType } from './energyMutagen'
+import { bombSnareVariants } from './bombSnares'
+import { getSettings } from './settings'
 import { collapseFormulaGrades, formulaGrants, formulaKey as key, gadgetBaseName, gadgetLimits, isAlchemicalFormula, isAlchemistFieldFormula, isCauldronConsumable, isGadget, isGrenade, isInvestigatorAlchemyFormula, isMunitionsAmmunition, knownFormulas, munitionsFormulaOptions, munitionEquipment, preciousMunitions, preparationFormulas, STANDARD_SNARE_FORMULAS, updateFormulaChoice } from './formulas'
 import type { Character, ContentEntry } from './types'
 
@@ -126,8 +128,9 @@ export function preparedByCategories(c: Character, entries: ContentEntry[]) {
   if (!Object.keys(prepared).length) return prepared
   const batches = c.dailyCrafting ?? {}
   const items = formulaItemIndex(entries)
+  const bombSnares = new Map(bombSnareVariants(c, entries).map(entry => [key(entry.name), entry]))
   for (const formula of preparationFormulas(knownFormulas(c, entries, grants))) {
-    const actual = categoryOf(formula, items.get(key(formula.name)))
+    const actual = categoryOf(formula, bombSnares.get(key(formula.name)) ?? items.get(key(formula.name)))
     const count = batches[key(formula.name)] ?? 0
     for (const category of PREPARED_CATEGORIES) {
       const pool = prepared[category]
@@ -197,8 +200,9 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   const { sources, gadgets, munitions, grenades, snares: snareRanks, cauldron, investigatorAlchemy, alchemist, alchemistFields, alchemicalCrafting, alchemistDedication, serumCrafting } = grants
   const known = knownFormulas(c, entries, grants)
   const knownKeys = new Set(known.map(formula => key(gadgetBaseName(formula.name))))
-  const items = useMemo(() => entries.filter(entry => ['item', 'weapon', 'armor', 'shield'].includes(entry.kind)
-    && !entry.deleted && entry.systems.some(system => c.systems.includes(system))), [entries, c.systems])
+  const scaling = getSettings().bombSnareScaling
+  const items = useMemo(() => [...entries.filter(entry => ['item', 'weapon', 'armor', 'shield'].includes(entry.kind)
+    && !entry.deleted && entry.systems.some(system => c.systems.includes(system))), ...bombSnareVariants(c, entries)], [entries, c, scaling])
   const itemsByKey = useMemo(() => {
     const map = new Map<string, ContentEntry>()
     for (const item of items) {

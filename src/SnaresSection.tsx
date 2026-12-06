@@ -3,9 +3,14 @@ import { EntryDescription } from './EntryDescription'
 import { formulaKey as key, knownFormulas } from './formulas'
 import { preparedByCategory } from './FormulasSection'
 import { DamageRoll } from './SpellDamage'
+import { bombSnareVariants } from './bombSnares'
 import type { ContentEntry } from './types'
 
 function snareDamages(entry: ContentEntry) {
+  const bombDamage = /^(\d+)(?:d(\d+))? (.+)$/.exec(String(entry.data.bomb_snare_damage ?? ''))
+  if (bombDamage) return [{ label: 'Damage', dice: bombDamage[2] ? Number(bombDamage[1]) : 0,
+    sides: bombDamage[2] ? Number(bombDamage[2]) : 0, ...(!bombDamage[2] ? { bonus: Number(bombDamage[1]) } : {}),
+    type: bombDamage[3] }]
   const found = new Map<string, { label: string; dice: number; sides: number; type: string }>()
   for (const match of entry.description.matchAll(/\b(\d+)d(\d+)\s+((?:persistent\s+)?(?:acid|bleed|bludgeoning|cold|electricity|fire|force|mental|piercing|poison|slashing|sonic|spirit|vitality|void))\s+damage/gi))
     found.set(match[0].toLowerCase(), { label: 'Damage', dice: Number(match[1]), sides: Number(match[2]), type: match[3].toLowerCase().replace(/\s+/g, ' ') })
@@ -30,9 +35,10 @@ function builtSnares({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
   const batches = c.dailyCrafting ?? {}
   if (!Object.values(batches).some(count => count > 0)) return []
   const index = snareIndex(entries)
+  const variants = new Map(bombSnareVariants(c, entries).map(entry => [key(entry.name), entry]))
   return knownFormulas(c, entries).flatMap(formula => {
     const count = batches[key(formula.name)] ?? 0
-    const entry = count > 0 ? index.get(key(formula.name)) : undefined
+    const entry = count > 0 ? variants.get(key(formula.name)) ?? index.get(key(formula.name)) : undefined
     return entry ? [{ formula, entry, count }] : []
   }).sort((a, b) => a.formula.name.localeCompare(b.formula.name))
 }
