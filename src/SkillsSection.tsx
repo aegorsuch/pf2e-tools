@@ -1014,7 +1014,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
         <span className="skill-part"><small>Proficiency</small>{signed(prof)}</span>
         {s.kind === 'skill' ? <SkillItemPicker c={c} entries={entries} save={save} skill={skillLabel} value={signed(item)} />
           : <span className="skill-part"><small>Item</small>{signed(item)}</span>}
-        {circumstance && !['Hellknight Preferment', 'Holo-Roger', 'Outwit Edge'].includes(circumstance.source)
+        {circumstance && !['Hellknight Preferment', 'Holo-Roger', 'Outwit Edge', 'Spiral Athame'].includes(circumstance.source)
           && <span className="skill-part skill-circumstance"><small>Circumstance</small>{signed(circumstance.value)} <small>({circumstance.source})</small></span>}
       </div>
     )

@@ -7149,6 +7149,7 @@ function baseRanks(c: Character, entries: ContentEntry[], beforeLevel: number, a
   }
   trainedFeatLores({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries).forEach(grant => bump(grant.name))
   deityGrantedLores(c).forEach(bump)
+  if (hasSpiralAthame({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries)) bump('Midwifery Lore')
   skillTrainingSkills({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries).forEach(bump)
   c.lores.forEach((l) => { ranks[l.name] = Math.max(ranks[l.name] ?? 0, l.rank, getSettings().autoLores ? 1 : 0) })
   ranks.Perception = rankFromText(klass?.data.perception_proficiency)
@@ -7238,6 +7239,7 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
     ...autoSkills.filter(name => / lore$/i.test(name))] : []
   if (loreUp) lores.push(...trainedFeatLores({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries).map(grant => grant.name),
     ...deityGrantedLores(c))
+  if (loreUp && hasSpiralAthame(effectiveCharacter, entries)) lores.push('Midwifery Lore')
   if (loreUp) lores.push(...activeFeatsNamed({ ...c, level: Math.min(c.level, beforeLevel - 1) }, "Officer's Medical Training")
     .flatMap(feat => feat.choice && /.+\s+lore$/i.test(feat.choice) ? [feat.choice] : []))
   if (loreUp) lores.push(...backgroundSkills(freeHeartBackground({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries), c)

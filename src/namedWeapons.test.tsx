@@ -14,7 +14,7 @@ import { SkillsSection } from './SkillsSection'
 import { StatusesContent, StatusesSummary } from './StatusesSection'
 import { gearAccess } from './gearAccess'
 import { CLAN_PISTOL, HAFT_STRIKER_WEAPON, HUNTERS_ARROWHEADS, IRUXI_CLAWS, homebrewWeapons } from './supplemental'
-import { hunterArrowheadBonus, ownedWeapons } from './builder'
+import { hunterArrowheadBonus, ownedWeapons, ranksAt } from './builder'
 import type { Character, ContentEntry, OwnedWeapon } from './types'
 
 const bow = (name: string, long: boolean, composite = true): ContentEntry => ({
@@ -129,7 +129,7 @@ it('merges lethal fists into tekko-kagi as versatile bludgeoning', () => {
 it('provides Spiral Athame Dagger with scaled runes, skills, and Pharasma lifesense', () => {
   const previous = getSettings()
   onTestFinished(() => updateSettings(previous))
-  updateSettings({ spiralAthameRunes: true })
+  updateSettings({ spiralAthameRunes: true, autoLores: false })
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
   const entries = mapAonHits(hits.filter(hit => ['Spiral Athame', 'Dagger', 'Vitalizing', 'Astral', 'Returning', 'Ghost Touch', 'Flaming']
     .includes(String(hit._source?.name))), 'pf2e')
@@ -152,7 +152,20 @@ it('provides Spiral Athame Dagger with scaled runes, skills, and Pharasma lifese
     .not.toContainEqual(expect.objectContaining({ source: 'Spiral Athame' }))
   const skills = renderToStaticMarkup(<SkillsSection c={character} entries={entries} save={() => {}} />)
   expect(skills).toContain('Midwifery Lore')
-  expect(skills.match(/\+4 <small>\(Spiral Athame\)<\/small>/g)).toHaveLength(2)
+  expect(skills).not.toContain('<small>(Spiral Athame)</small>')
+  const withLore = { ...character, lores: [{ name: 'Midwifery Lore', rank: 1 }] }
+  const skillMarkup = (hero: Character) => renderToStaticMarkup(<SkillsSection c={hero} entries={entries} save={() => {}} part="skills" />)
+  const activeSkills = skillMarkup(withLore)
+  const baselineSkills = skillMarkup({ ...withLore, weapons: [] })
+  for (const name of ['Medicine', 'Midwifery Lore']) {
+    const total = (markup: string) => {
+      const start = markup.indexOf(`class="skill-name">${name} `)
+      expect(start).toBeGreaterThan(-1)
+      return Number(markup.slice(start, markup.indexOf('class="skill-row', start)).match(/<b>([+-]\d+)/)?.[1])
+    }
+    expect(Number.isFinite(total(activeSkills))).toBe(true)
+    expect(total(activeSkills)).toBe(total(baselineSkills) + 4)
+  }
   const attack = weaponAttack(character, entries, weapon)
   expect(attack.additionalDamage).not.toContainEqual(expect.objectContaining({ source: 'Spiral Athame' }))
   for (const displayOnly of [false, true]) {
@@ -179,6 +192,27 @@ it('provides Spiral Athame Dagger with scaled runes, skills, and Pharasma lifese
   expect(String(withNamedWeaponState(entry, weapon, 20)?.data.named_weapon_runes)).not.toContain('Returning')
 })
 
+it('grants trained Midwifery Lore and applies automatic Lore advancement when enabled', () => {
+  const previous = getSettings()
+  onTestFinished(() => updateSettings(previous))
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['Spiral Athame', 'Dagger', 'Pharasma'].includes(String(hit._source?.name))), 'pf2e')
+  const weapon = owned('Spiral Athame')
+  const hero: Character = { ...c, weapons: [weapon] }
+  updateSettings({ autoLores: false, pharasmaSpiralAthame: true })
+  expect(ranksAt({ ...hero, level: 20 }, entries)['Midwifery Lore']).toBe(1)
+  expect(ranksAt({ ...hero, level: 20, weapons: [] }, entries)['Midwifery Lore'] ?? 0).toBe(0)
+  expect(ranksAt({ ...hero, level: 20, lores: [{ name: 'Midwifery Lore', rank: 3 }] }, entries)['Midwifery Lore']).toBe(3)
+  updateSettings({ autoLores: true })
+  for (const [level, rank] of [[1, 1], [3, 2], [7, 3], [15, 4], [20, 4]]) {
+    expect(ranksAt({ ...hero, level }, entries)['Midwifery Lore']).toBe(rank)
+  }
+  const vindicator: Character = { ...c, className: 'Ranger', subclass: 'Vindication', deity: 'Pharasma',
+    weapons: [owned('Dagger')] }
+  expect(ranksAt({ ...vindicator, level: 19 }, entries)['Midwifery Lore'] ?? 0).toBe(0)
+  expect(ranksAt({ ...vindicator, level: 20 }, entries)['Midwifery Lore']).toBe(4)
+})
+
 it('upgrades one Pharasma vindicator dagger to Spiral Athame at level 20', () => {
   const previous = getSettings()
   onTestFinished(() => updateSettings(previous))
@@ -201,7 +235,7 @@ it('upgrades one Pharasma vindicator dagger to Spiral Athame at level 20', () =>
   expect(senses(hero, entries)).toContainEqual({ value: 'Lifesense (imprecise) 60 feet', source: 'Spiral Athame' })
   const skills = renderToStaticMarkup(<SkillsSection c={hero} entries={entries} save={() => {}} />)
   expect(skills).toContain('Midwifery Lore')
-  expect(skills.match(/\+4 <small>\(Spiral Athame\)<\/small>/g)).toHaveLength(2)
+  expect(skills).not.toContain('<small>(Spiral Athame)</small>')
   expect(renderToStaticMarkup(<WeaponList c={hero} entries={entries} save={() => {}} />)).toContain('Spiral Athame Dagger')
   const preyMarkup = renderToStaticMarkup(<WeaponList c={{ ...hero, huntPreyActive: true }} entries={entries} save={() => {}} />)
   expect(preyMarkup).toContain('1d6+4 Persistent Bleed')
