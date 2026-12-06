@@ -280,9 +280,6 @@ function DeityCard({ deity, favoredWeapon }: { deity?: ContentEntry; favoredWeap
   )
 }
 
-const detail = (e?: ContentEntry) =>
-  e ? Object.entries(e.data).filter(([k]) => k !== 'url' && k !== 'sourceBook').map(([k, v]) => `${k}: ${v}`).join(' | ') : ''
-
 function BackgroundDetails({ entry, label = entry.name }: { entry: ContentEntry; label?: string }) {
   const facts = [
     entry.data.attribute && `Attribute boosts: ${entry.data.attribute}`,
@@ -704,7 +701,6 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
 
   const ancestry = named('ancestry', c.ancestry)
   const heritage = named('heritage', c.heritage)
-  const klass = named('class', c.className)
   const subclasses = subclassOptions(c, entries).filter(entry => entry.data.subclass_type !== 'fatal-method')
   const subclassName = selectedSubclass(c, entries)
   const subclass = subclasses.find((entry) => entry.name === subclassName)
@@ -1020,7 +1016,6 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
             <ClassPick c={c} entries={entries} save={save} options={of('class')} />
           </div>
           <TechnomancerFeatures {...section} />
-          {klass && c.className !== 'Barbarian' && <Info label={klass.name}>{detail(klass)}</Info>}
           <SearchableFeatSlots {...section} categories={['class']} title="Class Features & Feats" bare plannedFeatSlots={featSlots}
             selectors={[
               ...thaumaturgeBuildChoices(section),

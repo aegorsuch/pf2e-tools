@@ -31,6 +31,18 @@ vi.mock('./DeferredDetails', () => ({
 const CharacterBuilder = (props: Omit<Parameters<typeof Builder>[0], 'catalog'>) =>
   <Builder {...props} catalog={content.entries} />
 
+it.each(['Ranger', 'Wizard'])('omits raw class data toggle for %s', className => {
+  const c: Character = { id: 'class-data', systems: ['pf2e'], name: 'Test', level: 1, className,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  content.entries = [{ id: 'class', name: className, kind: 'class', source: 'official', systems: ['pf2e'],
+    level: 1, traits: [], description: '', data: { perception_proficiency: 'Expert' }, effects: [], updatedAt: 0 }]
+  onTestFinished(() => { content.entries = [] })
+  const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
+  expect(markup).not.toContain(`<details class="info"><summary>${className}</summary>`)
+  expect(markup).not.toContain('perception_proficiency:')
+})
+
 it('keeps automatic backpack eligibility current across catalogs and settings', () => {
   const previous = getSettings()
   onTestFinished(() => updateSettings(previous))
