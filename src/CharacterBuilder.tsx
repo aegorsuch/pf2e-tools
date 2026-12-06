@@ -970,7 +970,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
 
       {(c.systems.includes('sf2e') || settings.autorecognitionLens) && <DeferredDetails>
         <summary className="character-section-summary"><strong>Augmentations</strong>
-          <span>{c.systems.includes('sf2e') ? <AugmentationCapacity c={c} includeGranted /> : augmentationCount(c)}</span></summary>
+          <span>{c.systems.includes('sf2e') ? <AugmentationCapacity c={c} /> : augmentationCount(c)}</span></summary>
         <div className="character-section-content">
           <Augmentations {...section} hideHeading />
         </div>

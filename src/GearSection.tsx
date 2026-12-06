@@ -346,7 +346,7 @@ export function DermalPlatingToggle({ c, save, context }: Pick<SectionProps, 'c'
     {' '}Raise Dermal Plating (+1 AC) <ActionIcon actions="Single Action" /></label>
 }
 
-export function AugmentationCapacity({ c, includeGranted = false }: Pick<SectionProps, 'c'> & { includeGranted?: boolean }) {
+export function AugmentationCapacity({ c }: Pick<SectionProps, 'c'>) {
   if (!c.systems.includes('sf2e')) return null
   const limitSources = augmentationLimitSources(c)
   const limitNoteSources = limitSources.flatMap(item => {
@@ -364,7 +364,7 @@ export function AugmentationCapacity({ c, includeGranted = false }: Pick<Section
     return result
   }, []).sort((a, b) => a.source.localeCompare(b.source))
   return <>
-    <small aria-label="Augmentation capacity">{augmentationLimitUsed(c) + (includeGranted ? grantedAugmentations(c).filter(item => item.name === 'Autorecognition Lens').length : 0)}/{augmentationLimit(c)}</small>
+    <small aria-label="Augmentation capacity">{augmentationLimitUsed(c)}/{augmentationLimit(c)}</small>
     {limitSources.length > 0 && <span onClick={event => event.stopPropagation()}>
       <SourceNote source="Augmentation slots" showSourceInNote={false}
         note={limitNoteSources.map(item => `+${item.value} ${item.source}`).join('; ')} />

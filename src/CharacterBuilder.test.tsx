@@ -1784,7 +1784,7 @@ it('marks tattoos using free investment and displays used and total slots', () =
   expect(fewer).toContain('<span>2/3 Free</span>')
 })
 
-it('counts equipped inventory, granted augmentations, armor, and prepared grenades in section headers', () => {
+it('counts equipped inventory, implant slots, armor, and prepared grenades in section headers', () => {
   const previous = getSettings()
   onTestFinished(() => { updateSettings(previous); content.entries = [] })
   updateSettings({ autorecognitionLens: true, automaticGear: false })
@@ -1799,10 +1799,29 @@ it('counts equipped inventory, granted augmentations, armor, and prepared grenad
     lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
   expect(markup).toContain('<strong>Armor</strong><span>Armor</span>')
-  expect(markup).toContain('<strong>Augmentations</strong><span><small aria-label="Augmentation capacity">2/')
+  expect(markup).toContain('<strong>Augmentations</strong><span><small aria-label="Augmentation capacity">1/')
   expect(markup).toContain('<strong>Grenades</strong><span>2/2 Prepared</span>')
   expect(markup).toMatch(/<strong>Equipment<\/strong><span>2 Items, /)
   expect(markup).not.toContain('<strong>Toolkits</strong>')
+})
+
+it('excludes the granted lens from augmentation capacity in the character header', () => {
+  const previous = getSettings()
+  onTestFinished(() => { updateSettings(previous); content.entries = [] })
+  updateSettings({ autorecognitionLens: true, automaticGear: false })
+  const names = ['Hypernerves', 'Regenerative Rune Splice', 'Speed Suspension (Advanced)', 'Tangle Vine Germinator', 'Telepathy Node']
+  const c: Character = { id: 'augmentation-capacity', systems: ['sf2e'], name: 'Test', level: 20,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Transgnomanist', type: 'Ancestry Feat', level: 5 }],
+    augmentations: names.map(name => ({ id: name, entryId: name, name, slot: 'standard' })),
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
+  expect(render(c)).toContain('<strong>Augmentations</strong><span><small aria-label="Augmentation capacity">5/5')
+  expect(render(c)).toContain('Autorecognition Lens')
+  updateSettings({ autorecognitionLens: false })
+  const featLens = { ...c, feats: [...c.feats, { name: 'Rat Retinal HUD', type: 'Ancestry Feat', level: 1 }] }
+  expect(render(featLens)).toContain('<strong>Augmentations</strong><span><small aria-label="Augmentation capacity">5/5')
+  expect(render(featLens)).toContain('Autorecognition Lens')
 })
 
 it('shows extra research field features at their unlocked levels', () => {
