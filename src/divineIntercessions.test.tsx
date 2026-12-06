@@ -160,7 +160,7 @@ it('grants Erastil Speak with Plants only while his major boon is active, withou
   expect(html).toContain('<small>Duration</small>8 hours')
   expect(html).toContain('<small>Range</small>Self')
   expect(html).toContain('<small>Area/Targets</small>Self')
-  expect(html).not.toContain('aria-label="Speak with Plants active"')
+  expect(html).toMatch(/aria-label="Speak with Plants active \(spell\)"[^>]*disabled=""[^>]*checked=""/)
   expect(grantedFeatSpells({ ...c, deity: 'Torag' }, entries)).toEqual([])
   expect(grantedFeatSpells({ ...c, divineIntercessions: {} }, entries)).toEqual([])
   expect(unresolvedFeatSpells(c, [{ ...spell, deleted: true }])).toMatchObject([

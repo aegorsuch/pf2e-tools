@@ -126,6 +126,48 @@ it('uses selected spell slot rank for daily statuses without activating unrelate
   expect(builder.isSpellActive({ ...c, spells: [{ name: 'Light', rank: 1, cantrip: true }] }, [], 'Light')).toBe(false)
 })
 
+it.each(['Speak with Plants', 'Vanishing Tracks'])('keeps known %s locked in spell and status controls', name => {
+  const previous = getSettings().explorationSpellStatuses
+  onTestFinished(() => updateSettings({ explorationSpellStatuses: previous }))
+  updateSettings({ explorationSpellStatuses: true })
+  const spell: ContentEntry = { id: name, name, systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: name === 'Speak with Plants' ? 3 : 1, traits: [], description: '',
+    data: { actions: 'Two Actions' }, effects: [], updatedAt: 0 }
+  const c: Character = { id: 'exploration-test', name: 'Test', systems: ['pf2e'], level: 8,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    spells: [{ name, rank: spell.level, cantrip: false }], feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const props = { c, entries: [spell], save: () => {} }
+  expect(builder.isSpellActive(c, [spell], name)).toBe(true)
+  expect(renderToStaticMarkup(<StatusesContent {...props} />))
+    .toMatch(new RegExp(`aria-label="${name} status"[^>]*disabled=""[^>]*checked=""`))
+  const summary = renderToStaticMarkup(<StatusesSummary {...props} />)
+  expect(summary).toContain(name)
+  expect(renderToStaticMarkup(<StatusesSummary {...props} c={{ ...c, activeSpells: [name] }} />).split(name)).toHaveLength(2)
+  expect(builder.isSpellActive({ ...c, spells: [] }, [spell], name)).toBe(false)
+  expect(renderToStaticMarkup(<StatusesSummary {...props} c={{ ...c, spells: [], activeSpells: [name] }} />)).not.toContain(name)
+  updateSettings({ explorationSpellStatuses: false })
+  expect(builder.isSpellActive(c, [spell], name)).toBe(false)
+  expect(builder.isSpellActive({ ...c, activeSpells: [name] }, [spell], name)).toBe(true)
+  expect(renderToStaticMarkup(<StatusesContent {...props} />))
+    .not.toMatch(new RegExp(`aria-label="${name} status"[^>]*disabled=""`))
+})
+
+it.each([['Speak with Plants', 3], ['Vanishing Tracks', 1]] as const)(
+  'shows locked %s selected in class slots', (name, rank) => {
+    const previous = getSettings().explorationSpellStatuses
+    onTestFinished(() => updateSettings({ explorationSpellStatuses: previous }))
+    updateSettings({ explorationSpellStatuses: true })
+    const spell: ContentEntry = { id: name, name, systems: ['pf2e'], kind: 'spell',
+      source: 'official', level: rank, traits: [], description: '', data: {}, effects: [], updatedAt: 0 }
+    const c: Character = { id: 'class-exploration', name: 'Test', systems: ['pf2e'], level: 8, className: 'Druid',
+      abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+      spellcasting: { ability: 'wis', tradition: 'Primal', rank: 1, slots: {}, prepared: { [`${rank}:0`]: spell.id } },
+      feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+    const html = renderToStaticMarkup(<StatusesContent c={c} entries={[spell]} save={() => {}} />)
+    expect(html).toMatch(new RegExp(`aria-label="${name} status"[^>]*disabled=""[^>]*checked=""`))
+  },
+)
+
 it('toggles Torch Goblin from statuses', () => {
   let c: Character = { id: 'torch', name: 'Test', systems: ['pf2e'], level: 5,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },

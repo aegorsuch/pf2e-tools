@@ -82,12 +82,14 @@ export interface Settings {
   planSkillPrerequisites: boolean
   featPickerEligibleOnly: boolean
   skillTokenConversion: boolean
+  scrapperExpertTokens: boolean
   fighterPhysicalSkills: boolean
   innateHighestMental: boolean
   tangleVineMentalAttack: boolean
   avengerEldritchHighestMental: boolean
   innateAutoHeighten: boolean
   dailySpellStatuses: boolean
+  explorationSpellStatuses: boolean
   adaptiveAdeptBonusSlot: boolean
   remasteredArcaneTattoos: boolean
   consolidateInnateTraditions: boolean
@@ -178,8 +180,8 @@ const DEFAULTS: Settings = {
   technomancerAugmented: true, wizardVersatileThesis: true, witchwarperFieldAgent: true, championCavalier: false, commanderCavalier: true,
   commanderCaptain: true, druidCavalier: false, rangerCavalier: true, championBeastmaster: true,
   commanderBeastmaster: true, druidBeastmaster: true, rangerBeastmaster: true, championFormNoFlight: true,
-  generalFeatsOnly: false, planSkillPrerequisites: true, skillTokenConversion: true, fighterPhysicalSkills: true,
-  innateHighestMental: true, tangleVineMentalAttack: true, avengerEldritchHighestMental: true, innateAutoHeighten: true, dailySpellStatuses: true, adaptiveAdeptBonusSlot: true,
+  generalFeatsOnly: false, planSkillPrerequisites: true, skillTokenConversion: true, scrapperExpertTokens: true, fighterPhysicalSkills: true,
+  innateHighestMental: true, tangleVineMentalAttack: true, avengerEldritchHighestMental: true, innateAutoHeighten: true, dailySpellStatuses: true, explorationSpellStatuses: true, adaptiveAdeptBonusSlot: true,
   consolidateInnateTraditions: true,   uniqueInnateSpellChoices: true, featPickerEligibleOnly: false, automaticSfWeaponUpgrades: true, autorecognitionLens: true, plasmaTurret: true, rocketFistHandWeapons: true, plasmaCasterOneHanded: true,
   presenceIntensifierDaily: true,
   cinderclawEnhancements: true,

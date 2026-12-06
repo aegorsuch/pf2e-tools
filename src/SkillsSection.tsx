@@ -18,7 +18,7 @@ import { INVENTOR_ARMOR_ID } from './grantedArmor'
 import { apexSkillBonus, deityLabel, geneticBackupBonus, pilotingEquipmentBonus, temporaryHpGrant, tenaciousStanceActive, warriorLegendWeakness, wornArmor } from './builder'
 import { confirmRemoval } from './confirmRemoval'
 import { getSettings } from './settings'
-import { backgroundLoreChoiceOptions, backgroundLoreSlots, backgroundSkillSlots, chosenLoreFeats, greenwatchExpertSlots, normalizeGrantedSkillSpending, physicalTrainingBonusSlots, skillRankAllocations, skillRankGrantSources, skillRankRequirements, skillTokenPurchaseFromState, skillTokenState } from './builder'
+import { backgroundLoreChoiceOptions, backgroundLoreSlots, backgroundSkillSlots, chosenLoreFeats, greenwatchExpertSlots, scrapperExpertSlots, normalizeGrantedSkillSpending, physicalTrainingBonusSlots, skillRankAllocations, skillRankGrantSources, skillRankRequirements, skillTokenPurchaseFromState, skillTokenState } from './builder'
 import { SearchableSelect } from './SearchableSelect'
 import { characterHeritages, characterSize } from './heritages'
 import { selectedFeatEntry } from './featChoices'
@@ -418,6 +418,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     ...pathfinderAgentExpertSlots(c),
     ...augmentationSurgeonExpertSlots(c, entries),
     ...greenwatchExpertSlots(c, entries),
+    ...scrapperExpertSlots(c, entries),
   ].sort((a, b) => a.level - b.level) : []
   const increaseSlots = editingSkills ? [
     ...skillIncreaseLevels(c).map(level => ({ key: String(level), level, expertOnly: false, restricted: false })),

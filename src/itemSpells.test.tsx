@@ -96,6 +96,21 @@ it('grants only the chosen Unifying Emblem spell, including for the Shoanti tatt
   } finally { updateSettings({ shoantiUnifyingEmblem: previous }) }
 })
 
+it('locks Vanishing Tracks from an equipped Unifying Emblem and removes it when unavailable', () => {
+  const previous = getSettings().explorationSpellStatuses
+  onTestFinished(() => updateSettings({ explorationSpellStatuses: previous }))
+  updateSettings({ explorationSpellStatuses: true })
+  const entries = [official('Unifying Emblem (Lyrune-Quah)'), official('Vanishing Tracks')]
+  const c: Character = { ...base, equipment: [{ name: 'Unifying Emblem (Lyrune-Quah)', qty: 1 }] }
+  const props = { c, entries, save: () => {} }
+  expect(isSpellActive(c, entries, 'Vanishing Tracks')).toBe(true)
+  expect(renderToStaticMarkup(<StatusesContent {...props} />))
+    .toMatch(/aria-label="Vanishing Tracks status"[^>]*disabled=""[^>]*checked=""/)
+  expect(renderToStaticMarkup(<SpellsSection {...props} />))
+    .toMatch(/aria-label="Vanishing Tracks active \(spell\)"[^>]*disabled=""[^>]*checked=""/)
+  expect(isSpellActive({ ...c, equipment: [] }, entries, 'Vanishing Tracks')).toBe(false)
+})
+
 it('resolves item sources by catalog order, active system, and updated catalog', () => {
   const charm = make('Healing Charm', 'item', 'Activate Two Actions; Effect You cast a 3rd-rank heal spell.')
   const starfinder: ContentEntry = { ...charm, id: 'sf', systems: ['sf2e'] }

@@ -3151,7 +3151,7 @@ it.each([
   [2, '8 hours', 'Self', 'Self'],
   [4, '8 hours', '20 feet', 'Up to 10 creatures'],
   [7, '8 hours', '20 feet', 'Up to 10 creatures'],
-] as const)('shows rank %i Vanishing Tracks metadata without an Active toggle', (rank, duration, range, targets) => {
+] as const)('shows rank %i Vanishing Tracks metadata and locked status', (rank, duration, range, targets) => {
   const source: ContentEntry = { ...entry('Trackless Magic', 'feat'),
     spellGrants: [{ kind: 'innate', spells: ['Vanishing Tracks'], rank, tradition: 'primal' }] }
   const spell = entry('Vanishing Tracks', 'spell', { duration: 3600 })
@@ -3160,7 +3160,7 @@ it.each([
   expect(html).toContain(`<small>Duration</small>${duration}`)
   expect(html).toContain(`<small>Range</small>${range}`)
   expect(html).toContain(`<small>Area/Targets</small>${targets}`)
-  expect(html).not.toContain('aria-label="Vanishing Tracks active"')
+  expect(html).toMatch(/aria-label="Vanishing Tracks active \(spell\)"[^>]*disabled=""[^>]*checked=""/)
 })
 
 it('shows Warden and other focus metadata with class proficiency and source-specific save DCs', () => {

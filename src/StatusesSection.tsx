@@ -1,4 +1,4 @@
-import { activeFeatsNamed, activeStance, activeUntamedShiftEffects, armorEntry, armorProficiencyRank, boneShieldActive, conditionValue, crimsonClawUsesVersatileSlashing, dailySpellRank, equippedShield, featEffectChange, hasHuntPrey, hasParryWeapon, isFeatEffectActive, isSpellActive, knowsSpell, ownedArmors, ownedWeapons, parryValue, selectedFeatEntry, shieldAcBonus, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldRaiseLabel, showParryControl, spellActiveChange, twinnedDefenseActive, warriorLegendWeakness, weaponAttack, weaponEntry, weaponHeld, whirlwindStanceActive, wornArmor, type SectionProps } from './builder'
+import { activeFeatsNamed, activeStance, activeUntamedShiftEffects, armorEntry, armorProficiencyRank, boneShieldActive, conditionValue, crimsonClawUsesVersatileSlashing, dailySpellRank, explorationSpellLocked, equippedShield, featEffectChange, hasHuntPrey, hasParryWeapon, isFeatEffectActive, isSpellActive, knowsSpell, ownedArmors, ownedWeapons, parryValue, selectedFeatEntry, shieldAcBonus, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldRaiseLabel, showParryControl, spellActiveChange, twinnedDefenseActive, warriorLegendWeakness, weaponAttack, weaponEntry, weaponHeld, whirlwindStanceActive, wornArmor, type SectionProps } from './builder'
 import { activeCatAlly, grantedFeatSpells } from './featSpells'
 import { FavoredTerrainSelector, HardenFleshToggle, RageToggle } from './SkillsSection'
 import { StancesContent } from './StancesSection'
@@ -343,7 +343,7 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
     ...(c.inventiveOffensive?.traits.length && activeFeatsNamed(c, 'Inventive Offensive').length ? ['Inventive Offensive'] : []),
     ...(c.systems.includes('sf2e') && activeFeatsNamed(c, 'Space Pirate Dedication').length
       && c.holoRogerActive ? ['Holo-Roger'] : []),
-    ...(c.activeSpells ?? []).flatMap(name => ['Environmental Endurance', 'Mystic Armor'].includes(name) && !isSpellActive(c, entries, name)
+    ...(c.activeSpells ?? []).flatMap(name => ['Environmental Endurance', 'Mystic Armor', 'Speak with Plants', 'Vanishing Tracks'].includes(name) && !isSpellActive(c, entries, name)
       ? []
       : name === 'Shield' && defense.cantrip && !defense.boneShield
       ? []
@@ -351,6 +351,7 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
         ? isAncestralEmbrace(wornArmor(c, entries)?.name) ? ['Avatar'] : []
         : [name]),
     ...['Environmental Endurance', 'Mystic Armor'].filter(name => dailySpellRank(c, entries, name) !== undefined),
+    ...['Speak with Plants', 'Vanishing Tracks'].filter(name => explorationSpellLocked(c, entries, name)),
     ...(c.summonedUndead ? ['Summon Undead'] : []),
     ...(c.summonedFiend ? [summonSpellName(c.summonedFiend)] : []),
     ...(c.systems.includes('sf2e') && activeFeatsNamed(c, 'Creature Ally').length

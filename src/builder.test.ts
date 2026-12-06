@@ -2936,6 +2936,62 @@ it('keeps Mission Lore trained until Society becomes legendary', () => {
     expect(featChoiceOptions('Technomagical Scrapper', c, [], 'ancestry:5:0')).toEqual(['Arcana to Expert'])
   })
 
+  it('converts each Scrapper expert grant already possessed into two expert tokens', () => {
+    const previous = getSettings().scrapperExpertTokens
+    updateSettings({ scrapperExpertTokens: true })
+    onTestFinished(() => updateSettings({ scrapperExpertTokens: previous }))
+    const feat = selected('Technomagical Scrapper', 5, 'Religion to Expert', 'ancestry:5:0')
+    const prior: Character = { ...base, systems: ['sf2e'], level: 5, feats: [],
+      skillPicks: ['Crafting', 'Religion', 'Athletics', 'Stealth'],
+      skillIncreases: { 3: 'Crafting', 5: 'Religion' } }
+    const c = { ...prior, feats: [feat] }
+    expect(featChoiceOptions(feat.name, c, [], feat.slot)).toContain('Religion to Expert')
+    expect(builder.scrapperExpertSlots(c, [])).toHaveLength(4)
+    expect(skillRankBudget(c, []).expert - skillRankBudget(prior, []).expert).toBe(4)
+    const spent = { ...c, skillIncreases: { ...c.skillIncreases, 'scrapper-expert:crafting:0': 'Athletics' } }
+    expect(ranksAt(spent, []).Athletics).toBe(2)
+    expect(skillRankBudget(spent, []).expert).toBe(skillRankBudget(c, []).expert - 1)
+    expect(builder.scrapperExpertSlots({ ...c, level: 4 }, [])).toEqual([])
+    expect(builder.scrapperExpertSlots({ ...c, feats: [] }, [])).toEqual([])
+    expect(builder.scrapperExpertSlots({ ...c, systems: ['pf2e'] }, [])).toEqual([])
+    expect(builder.scrapperExpertSlots({ ...c, skillIncreases: { 3: 'Crafting' } }, [])).toHaveLength(2)
+    const newReligion = { ...c, feats: [{ ...feat, choice: 'Religion to Trained' }],
+      skillPicks: ['Crafting', 'Athletics'], skillIncreases: { 3: 'Crafting', 'scrapper-expert:crafting:0': 'Religion' } }
+    expect(ranksAt(newReligion, []).Religion).toBe(2)
+    updateSettings({ scrapperExpertTokens: false })
+    expect(builder.scrapperExpertSlots(c, [])).toEqual([])
+  })
+
+  it('preserves converted expert spending that qualifies for Scrapper replacement tokens', () => {
+    const previous = { skillTokenConversion: getSettings().skillTokenConversion, scrapperExpertTokens: getSettings().scrapperExpertTokens }
+    updateSettings({ skillTokenConversion: true, scrapperExpertTokens: true })
+    onTestFinished(() => updateSettings(previous))
+    const early: Character = { ...base, systems: ['sf2e'], level: 3, feats: [], skillPicks: ['Crafting', 'Athletics'] }
+    const purchases = builder.skillTokenPurchase(early, [], 'Crafting', 2)
+    expect(purchases).toBeDefined()
+    const c = { ...early, level: 5, skillTokenUpgrades: purchases,
+      feats: [selected('Technomagical Scrapper', 5, 'Religion to Trained', 'ancestry:5:0')] }
+    expect(builder.scrapperExpertSlots(c, [])).toHaveLength(2)
+    expect(normalizeGrantedSkillSpending(c, []).skillTokenUpgrades).toEqual(purchases)
+    expect(builder.skillTokenState(c, []).active).toHaveLength(1)
+  })
+
+  it('spends Scrapper tokens through skill conversion and preserves purchases if the feat is removed', () => {
+    const previous = { skillTokenConversion: getSettings().skillTokenConversion, scrapperExpertTokens: getSettings().scrapperExpertTokens }
+    updateSettings({ skillTokenConversion: true, scrapperExpertTokens: true })
+    onTestFinished(() => updateSettings(previous))
+    const c: Character = { ...base, systems: ['sf2e'], level: 7,
+      feats: [selected('Technomagical Scrapper', 5, 'Religion to Trained', 'ancestry:5:0')],
+      skillPicks: ['Crafting', 'Athletics'], skillIncreases: { 3: 'Crafting', 5: 'Athletics' } }
+    const purchases = builder.skillTokenPurchase(c, [], 'Athletics', 3, true)
+    expect(purchases).toHaveLength(1)
+    expect(purchases![0].payment).toEqual(['scrapper-expert:crafting:0', 'scrapper-expert:crafting:1'])
+    const spent = { ...c, skillTokenUpgrades: purchases }
+    expect(builder.skillTokenState(spent, []).active).toHaveLength(1)
+    expect(ranksAt(spent, []).Athletics).toBe(3)
+    expect(builder.skillTokenState({ ...spent, feats: [] }, []).inactive).toHaveLength(1)
+  })
+
   it('grants and scales Ancestral Skills Lore for the current ancestry without requiring the optional Lore house rule', () => {
     updateSettings({ autoLores: false })
     for (const ancestry of ['Human', 'Android', 'Ysoki']) {

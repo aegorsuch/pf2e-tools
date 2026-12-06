@@ -2936,10 +2936,31 @@ function scrapperRanksBefore(c: Character, entries: ContentEntry[], slotKey: str
   }, entries, level + 1, withOverrides)
 }
 
-function scrapperVariants(ranks: Record<string, number>) {
+function scrapperVariants(ranks: Record<string, number>, replacements = false) {
   const rank = SCRAPPER_SKILLS.every(skill => (ranks[skill] ?? 0) >= 1) ? 2 : 1
-  return SCRAPPER_SKILLS.filter(skill => (ranks[skill] ?? 0) < rank)
-    .map(skill => ({ skill, rank, label: `${skill} to ${RANKS[rank]}` }))
+  return SCRAPPER_SKILLS.flatMap(skill => {
+    const skillRank = ranks[skill] ?? 0
+    const target = skillRank < rank ? rank : replacements && getSettings().scrapperExpertTokens && skillRank >= 2 ? 2 : 0
+    return target ? [{ skill, rank: target, label: `${skill} to ${RANKS[target]}` }] : []
+  })
+}
+
+export function scrapperExpertSlots(c: Character, entries: ContentEntry[], history = c) {
+  if (!c.systems.includes('sf2e') || !getSettings().scrapperExpertTokens) return []
+  const selected = proficiencyFeats(c, 'Technomagical Scrapper')[0]
+  if (!selected) return []
+  const level = featTakenLevel(selected.feat)
+  const prefix = 'scrapper-expert:'
+  const skillIncreases = Object.fromEntries(Object.entries(c.skillIncreases ?? {}).filter(([key]) => !key.startsWith(prefix)))
+  const priorCharacter = { ...c, skillIncreases, skillTokenUpgrades: history.skillTokenUpgrades?.filter(purchase =>
+    purchase.level <= level && !purchase.payment.some(key => key.startsWith(prefix))) }
+  const prior = scrapperRanksBefore(priorCharacter, entries, selected.feat.slot ?? '', selected.index)
+  const variant = scrapperVariants(prior, true).find(option => option.label === selected.feat.choice || option.skill === selected.feat.choice)
+  const duplicates = [
+    ...((prior.Crafting ?? 0) >= 2 ? ['crafting'] : []),
+    ...(variant && (prior[variant.skill] ?? 0) >= 2 ? [variant.skill.toLowerCase()] : []),
+  ]
+  return duplicates.flatMap(skill => [0, 1].map(index => ({ key: `${prefix}${skill}:${index}`, level })))
 }
 
 const NEPHILIM_RESISTANCE_TYPES = ['Acid', 'Cold', 'Electricity', 'Fire', 'Sonic']
@@ -3356,7 +3377,7 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
       .map(entry => unconventionalWeaponChoice(entries, entry.name)))].sort((a, b) => a.localeCompare(b))
   }
   if (name === 'Technomagical Scrapper') {
-    const variants = scrapperVariants(scrapperRanksBefore(c, entries, slotKey, index))
+    const variants = scrapperVariants(scrapperRanksBefore(c, entries, slotKey, index), c.systems.includes('sf2e'))
     return variants.length ? variants.map(variant => variant.label) : undefined
   }
   if (name === 'Adopted Ancestry') return [...new Set(entries.filter((entry) => entry.kind === 'ancestry' && !entry.deleted && !isVersatileHeritage(entry)
@@ -7222,7 +7243,7 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
   const scrapperLevel = scrapper ? featTakenLevel(scrapper.feat) : undefined
   const prior = scrapper && scrapperRanksBefore(c, entries, scrapper.feat.slot ?? '', scrapper.index, withOverrides)
   const scrapperGrants: Record<string, number> = prior ? { Crafting: Math.min(2, (prior.Crafting ?? 0) + 1) } : {}
-  const variant = prior && scrapperVariants(prior).find(option => option.label === scrapper?.feat.choice || option.skill === scrapper?.feat.choice)
+  const variant = prior && scrapperVariants(prior, c.systems.includes('sf2e')).find(option => option.label === scrapper?.feat.choice || option.skill === scrapper?.feat.choice)
   if (variant) scrapperGrants[variant.skill] = variant.rank
   const initiateGrants = Object.entries(EXPERT_GRANT_FEATS).flatMap(([name, training]) => {
     const level = Math.min(...activeFeatsNamed(c, name).map(featTakenLevel).filter(level => level < beforeLevel))
@@ -7273,6 +7294,7 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
   const pathfinderSlots = pathfinderAgentExpertSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) })
   const surgeonSlots = augmentationSurgeonExpertSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries)
   const greenwatchSlots = greenwatchExpertSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries)
+  const scrapperSlots = scrapperExpertSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries)
   const backgroundSlots = [...backgroundLoreIncreaseSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries),
     ...thaumaturgeSkillSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) })]
   const skilledHumanLevel = isSkilledHuman(c) && c.level >= 5 && beforeLevel > 5 ? 5 : undefined
@@ -7285,7 +7307,7 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
     ...augmentationSurgeonGrants.map(grant => grant.level),
     ...(pirateLevel === undefined ? [] : [pirateLevel]), ...(ancestralLevel === undefined ? [] : [ancestralLevel]),
     ...(longevityLevel === undefined ? [] : [longevityLevel]), ...educationSlots.map(slot => slot.level),
-    ...ingenuitySlots.map(slot => slot.level), ...signiferSlots.map(slot => slot.level), ...pathfinderSlots.map(slot => slot.level), ...surgeonSlots.map(slot => slot.level), ...greenwatchSlots.map(slot => slot.level),
+    ...ingenuitySlots.map(slot => slot.level), ...signiferSlots.map(slot => slot.level), ...pathfinderSlots.map(slot => slot.level), ...surgeonSlots.map(slot => slot.level), ...greenwatchSlots.map(slot => slot.level), ...scrapperSlots.map(slot => slot.level),
     ...backgroundSlots.map(slot => slot.level), ...(skilledHumanLevel === undefined ? [] : [skilledHumanLevel]),
     ...(physicalSlots.length ? [Math.min(c.level, beforeLevel - 1)] : [])])].sort((a, b) => a - b)
   const spentPhysicalSlots = new Set<string>()
@@ -7344,6 +7366,10 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
     if (l === physicalLevel) for (const skill of ['Acrobatics', 'Athletics'])
       ranks[skill] = Math.max(ranks[skill] ?? 0, 3)
     if (l === scrapperLevel) for (const [name, rank] of Object.entries(scrapperGrants)) ranks[name] = Math.max(ranks[name] ?? 0, rank)
+    for (const slot of scrapperSlots.filter(slot => slot.level === l)) {
+      const skill = c.skillIncreases?.[slot.key]
+      if (skill && ranks[skill] === 1 && isSkillOrLore(skill)) ranks[skill] = 2
+    }
     if (l === pirateLevel) {
       ranks.Piloting = Math.max(ranks.Piloting ?? 0, pirateRank)
       if (piratePrior.Intimidation === 1) ranks.Intimidation = Math.max(ranks.Intimidation ?? 0, 2)
@@ -9842,12 +9868,21 @@ export function dailySpellAvailableRank(c: Character, entries: ContentEntry[], n
 export const dailySpellRank = (c: Character, entries: ContentEntry[], name: string) =>
   getSettings().dailySpellStatuses ? dailySpellAvailableRank(c, entries, name) : undefined
 
+const explorationSpell = (name: string) => name === 'Speak with Plants' || name === 'Vanishing Tracks'
+export const explorationSpellAvailable = (c: Character, entries: ContentEntry[], name: string) =>
+  explorationSpell(name)
+    && memoForCharacter(c, entries, 'exploration-spell', name, () => knownSpellNames(c, entries).has(name.toLowerCase()))
+export const explorationSpellLocked = (c: Character, entries: ContentEntry[], name: string) =>
+  getSettings().explorationSpellStatuses && explorationSpellAvailable(c, entries, name)
+
 export const isSpellActive = (c: Character, entries: ContentEntry[], name: string) =>
-  dailySpellRank(c, entries, name) !== undefined || !!c.activeSpells?.includes(name)
-    && (knowsSpell(c, entries, name) || dailySpellAvailableRank(c, entries, name) !== undefined)
+  dailySpellRank(c, entries, name) !== undefined || explorationSpellLocked(c, entries, name)
+    || !!c.activeSpells?.includes(name)
+    && (knowsSpell(c, entries, name) || dailySpellAvailableRank(c, entries, name) !== undefined || explorationSpellAvailable(c, entries, name))
 
 export function persistentSpellLocked(c: Character, name: string, entries?: ContentEntry[]) {
-  return !!entries && dailySpellRank(c, entries, name) !== undefined || c.systems.includes('pf2e') && !!c.activeSpells?.includes(name)
+  return !!entries && (dailySpellRank(c, entries, name) !== undefined || explorationSpellLocked(c, entries, name))
+    || c.systems.includes('pf2e') && !!c.activeSpells?.includes(name)
     && PERSISTENT_SPELLS.some(spell => spell.name === name && c.level >= spell.level)
     && activeFeatsNamed(c, `Persistent ${name}`).length > 0
     && (name !== 'Animal Feature' || (c.animalFeatures ?? [c.animalFeature ?? 'Claws'])
@@ -13029,6 +13064,7 @@ function skillIncreaseTokens(c: Character, entries: ContentEntry[], history = c)
     ...pathfinderAgentExpertSlots(c).map(slot => ({ key: slot.key, rank: 2, level: slot.level })),
     ...augmentationSurgeonExpertSlots(c, entries).map(slot => ({ key: slot.key, rank: 2, level: slot.level })),
     ...greenwatchExpertSlots(c, entries, history).map(slot => ({ key: slot.key, rank: 2, level: slot.level })),
+    ...scrapperExpertSlots(c, entries, history).map(slot => ({ key: slot.key, rank: 2, level: slot.level })),
     ...signiferExpertSlots(c).map(slot => ({ key: slot.key, rank: 2, level: slot.level, skills: slot.skills })),
     ...mechanicIngenuitySlots(c).map(slot => ({ key: slot.key, rank: rankCap(slot.level), level: slot.level, skills: ['Computers', 'Crafting'] })),
     ...backgroundLoreIncreaseSlots(c, entries).map(slot => ({ ...slot, rank: rankCap(slot.level) })),
@@ -13112,6 +13148,8 @@ export function normalizeGrantedSkillSpending(c: Character, entries: ContentEntr
     if (augmentationSurgeonExpertSlots(next, entries).length
       && !augmentationSurgeonExpertSlots(candidate, entries).length) return
     if (greenwatchExpertSlots(next, entries).length && !greenwatchExpertSlots(candidate, entries).length) return
+    const scrapperKeys = new Set(scrapperExpertSlots(candidate, entries).map(slot => slot.key))
+    if (scrapperExpertSlots(next, entries).some(slot => !scrapperKeys.has(slot.key))) return
     const after = spendingState(candidate)
     if (Object.entries(state.ranks).some(([skill, rank]) => (after.ranks[skill] ?? 0) < rank)
       || state.active.some(item => item.purchase !== removed && !after.active.some(other => other.purchase === item.purchase))) return
