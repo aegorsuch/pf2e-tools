@@ -2786,6 +2786,17 @@ it('allocates paid increases after Scrapper grants instead of spending earlier i
   expect(ranksAt(c, [ranger]).Crafting).toBe(3)
 })
 
+it("marks trained Crafting as enabling Scrapper's Expert benefit", () => {
+  const c: Character = { ...base, level: 5, skillPicks: ['Crafting'],
+    feats: [{ name: 'Technomagical Scrapper', type: 'Ancestry Feat', level: 5, slot: 'ancestry:5:0' }] }
+  const render = (character: Character) => renderToStaticMarkup(<SkillsSection c={character} entries={[ranger]} save={() => {}} />)
+  const html = render(c)
+  expect(html).toMatch(/aria-label="Crafting Trained"[^>]*>T<\/button><button[^>]*aria-label="Crafting Trained prerequisites note"/)
+  expect(html).toContain('Technomagical Scrapper: trained in Crafting from another source enables Expert proficiency. Current rank: Expert.')
+  expect(render({ ...c, level: 4 })).not.toContain('Technomagical Scrapper: trained in Crafting')
+  expect(render({ ...c, feats: [] })).not.toContain('Technomagical Scrapper: trained in Crafting')
+})
+
 it.each([
   ['Sunweave', 1], ['Greater Sunweave', 2], ['Sunweave (Greater)', 2],
   ['Major Sunweave', 3], ['Sunweave (Major)', 3], ['Moonweave', 0],
