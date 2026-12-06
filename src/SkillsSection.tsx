@@ -1117,17 +1117,12 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
             {!!activeFeatsNamed(c, 'Stubborn Persistence').length && <SourceNote source="Stubborn Persistence"
               note="When you would become fatigued, succeed at a DC 17 flat check to avoid it. If the underlying cause remains, repeat at a GM-determined interval." />}</b></span>
         </div>
-        {(['Inner Strength', 'Shake It Off', 'Creature Comforts'].some(name => activeFeatsNamed(c, name).length > 0)
-          || !!c.conditions && Object.values(c.conditions).some(value => typeof value === 'number' && value > 0)) && <div className="condition-controls" role="group" aria-label="Conditions">
-          {(['frightened', 'sickened', 'enfeebled', 'doomed', 'drained'] as const).map(name => <label key={name}>
-            {name[0].toUpperCase() + name.slice(1)}{' '}
-            <input type="number" min="0" step="1" aria-label={`${name[0].toUpperCase() + name.slice(1)} condition`}
-              value={conditionValue(c, name)} onChange={event => {
-                const value = Number(event.target.value)
-                if (!Number.isSafeInteger(value) || value < 0) return
-                save({ conditions: { ...c.conditions, [name]: value } })
-              }} />
-          </label>)}
+        {(c.raging && !!activeFeatsNamed(c, 'Inner Strength').length && conditionValue(c, 'enfeebled') > 0
+          || c.systems.includes('pf2e') && !!activeFeatsNamed(c, 'Powerful Guts').length && conditionValue(c, 'sickened') > 0
+          || !!activeFeatsNamed(c, 'Creature Comforts').length && morphActive && conditionValue(c, 'frightened') > 0
+          || c.raging && !!activeFeatsNamed(c, 'Shake It Off').length
+            && (conditionValue(c, 'frightened') > 0 || conditionValue(c, 'sickened') > 0))
+          && <div className="condition-controls" role="group" aria-label="Condition recovery">
           {c.raging && !!activeFeatsNamed(c, 'Inner Strength').length && conditionValue(c, 'enfeebled') > 0
             && <button type="button" aria-label="Inner Strength" onClick={() => save({ conditions: { ...c.conditions, enfeebled: conditionValue(c, 'enfeebled') - 1 } })}>Inner Strength</button>}
           {c.systems.includes('pf2e') && !!activeFeatsNamed(c, 'Powerful Guts').length && conditionValue(c, 'sickened') > 0
@@ -1207,9 +1202,6 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
           ?? (!form && activeFeatsNamed(c, "Jotun's Heart").length ? characterSize(c, entries) : undefined)) && <div className="defense-summary">
           <span><small>Size</small><b>{giantStatureSize(c, entries) ?? enlargedChassisSize(c, entries) ?? characterSize(c, entries)}</b></span>
         </div>}
-        <ArmorProficiency c={c} entries={entries} />
-        <h4>Armor</h4>
-        <ArmorList c={c} entries={entries} save={save} part="armor" />
         <h4>Shield</h4>
         <ArmorList c={c} entries={entries} save={save} part="shield" />
         <DermalPlatingToggle c={c} save={save} context="(defense)" />

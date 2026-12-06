@@ -45,6 +45,13 @@ const withoutRankNotes = (html: string) => html.replace(
   /<button[^>]*aria-label="[^"]+ proficiency note"[^>]*>\*<\/button><span[^>]*>[\s\S]*?<\/span>/g, '',
 )
 
+it('keeps armor management out of defense while retaining shields and defense stats', () => {
+  const html = renderToStaticMarkup(<SkillsSection c={base} entries={[ranger]} save={() => {}} part="defense" />)
+  expect(html).not.toContain('<h4>Armor</h4>')
+  expect(html).toContain('<h4>Shield</h4>')
+  expect(html).toContain('aria-label="Defense"')
+})
+
 it('marks automatically granted skill ranks and leaves manually trained skills unmarked', () => {
   const c: Character = { ...base, skillPicks: ['Athletics'] }
   const html = renderToStaticMarkup(<SkillsSection c={c} entries={[ranger]} save={() => {}} />)
@@ -522,28 +529,15 @@ it('reduces enfeebled and frightened with their respective reactions and updates
   expect(findButtons(tree('defense')).has('Creature Comforts')).toBe(false)
 })
 
-it('keeps entered conditions editable after removing their granting feats', () => {
-  let c: Character = { ...base, level: 10, feats: [{ name: 'Shake It Off', type: 'Class Feat', level: 2 }] }
-  const tree = () => SkillsSection({ c, entries: [], part: 'defense', save: patch => { c = { ...c, ...patch } } })
-  const findInput = (node: ReactNode): Record<string, unknown> | undefined => {
-    for (const child of Children.toArray(node)) {
-      if (!isValidElement<Record<string, unknown>>(child)) continue
-      const found = child.type === 'input' && child.props['aria-label'] === 'Frightened condition'
-        ? child.props : findInput(child.props.children as ReactNode)
-      if (found) return found
-    }
-    return undefined
+it('keeps condition inputs in Statuses rather than Defense', () => {
+  const c: Character = { ...base, level: 10, feats: [{ name: 'Shake It Off', type: 'Class Feat', level: 2 }],
+    conditions: { frightened: 3 } }
+  const defense = renderToStaticMarkup(<SkillsSection c={c} entries={[]} part="defense" save={() => {}} />)
+  const statuses = renderToStaticMarkup(<StatusesContent c={c} entries={[]} save={() => {}} />)
+  for (const name of ['Frightened', 'Sickened', 'Enfeebled', 'Doomed', 'Drained']) {
+    expect(defense).not.toContain(`aria-label="${name} condition"`)
+    expect(statuses).toContain(`aria-label="${name} status"`)
   }
-  const change = (value: string) => (findInput(tree())!.onChange as (event: { target: { value: string } }) => void)({ target: { value } })
-  change('3')
-  expect(c.conditions?.frightened).toBe(3)
-  change('-1')
-  expect(c.conditions?.frightened).toBe(3)
-  c = { ...c, feats: [] }
-  expect(findInput(tree())).toBeDefined()
-  change('0')
-  expect(c.conditions?.frightened).toBe(0)
-  expect(findInput(tree())).toBeUndefined()
 })
 
 it('assigns and refunds Erudite Lore through shared skill buttons without spending training', () => {
