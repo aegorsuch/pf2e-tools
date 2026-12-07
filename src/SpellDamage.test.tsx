@@ -4,6 +4,23 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { ChromaticRayRoll, DamageRoll, MultipleDamageRoll, rollChromaticRay, rollSpellDamage, rollTreehealerHealing, rollWarpWorld, spellActionRolls, spellDamage, SpellActions, SpellDamageRolls, sunBladeDamage, WarpWorldRoll } from './SpellDamage'
 import { WeaponDamage } from './GearSection'
 
+it('heightens Shardburst and Echo Arrow damage separately for attack and explosion', () => {
+  expect(spellDamage('Shardburst', 0)).toEqual([])
+  expect(spellDamage('Echo Arrow', 1)).toEqual([])
+  for (const rank of [1, 5, 10]) {
+    expect(spellDamage('Shardburst', rank)).toMatchObject([
+      { dice: rank, sides: 10, type: 'piercing' },
+      { dice: 0, bonus: 2 * rank, type: 'cold' },
+    ])
+  }
+  for (const rank of [2, 5, 10]) {
+    expect(spellDamage('Echo Arrow', rank)).toMatchObject([
+      { dice: rank + 2, sides: 6, type: 'sonic' },
+      { dice: 0, bonus: 2 * rank, type: 'sonic' },
+    ])
+  }
+})
+
 it('provides Comet Charge damage for each elemental effect without heightening', () => {
   const cases = [
     ['Acid', 6, 6, 'acid'], ['Fire', 14, 6, 'fire'], ['Ice', 12, 6, 'cold'],

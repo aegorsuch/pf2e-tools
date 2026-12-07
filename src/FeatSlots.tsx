@@ -409,9 +409,10 @@ export function featSectionGrants(c: Character, entries: ContentEntry[], categor
   const automaticFeats = grants.filter((grant) =>
       (!categories || categories.some(category => grantedType(grant.name) === `${LABEL[category]} Feat`))
       && (grant.name === 'Additional Lore' || grant.name === 'Augmented Body' && !getSettings().singleAugmentedBody || grant.name === 'Assurance' && (grant.source === 'Nomad' || grant.source === 'Quah Bond' || grant.source.startsWith('Exceptional Artisan (') || grant.source === 'Test-Subject Ysoki' || grant.source === 'Gnome Obsession' || grant.source === 'From the Shadows Leadership Perk' || grant.source.startsWith('Effortless Influencer ('))
+        || grant.name === 'Battle Medicine' && grant.source === 'Patch and Set'
         || grant.name === 'Pathfinder Agent Dedication' && !c.feats.some(feat => feat.name === grant.name && featTakenLevel(feat) <= grant.level)
         || !c.feats.some((feat) => feat.name === grant.name && featTakenLevel(feat) <= c.level))
-      && (grant.name === 'Assurance' && grant.source === 'Quah Bond'
+      && (grant.name === 'Assurance' && grant.source === 'Quah Bond' || grant.name === 'Battle Medicine' && grant.source === 'Patch and Set'
         || !backgroundFeats.some((feat) => feat.name === grant.name)))
     .map(grant => ({ ...grant, fixedLore: grant.name === 'Additional Lore' && !!grant.choice
       && !(grant.source === 'Ancestral Skills' && c.ancestry === 'Ysoki' && c.systems.includes('sf2e')
@@ -828,7 +829,10 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
           if (row.kind !== 'slot') {
             const { feat } = row
             const background = row.kind === 'background'
-            const entry = background ? row.feat : featsByName.get(feat.name)
+            const baseEntry = background ? row.feat : featsByName.get(feat.name)
+            const entry = row.kind === 'automatic' && row.feat.source === 'Patch and Set' && baseEntry
+              ? { ...baseEntry, description: `${baseEntry.description.replace(/\bBattle Medicine\b|\bMedicine\b/g, match => match === 'Medicine' ? 'Survival' : match)}\n\nWhen you use Battle Medicine on yourself in this way, you regain additional Hit Points equal to twice your level.`,
+                data: { ...baseEntry.data, prerequisite: 'trained in Survival' } } : baseEntry
             const category = (['class', 'ancestry', 'skill', 'general', 'archetype', 'bonus'] as const)
               .find(category => grantedType(feat.name) === `${LABEL[category]} Feat`) ?? 'bonus'
             return <Fragment key={`${row.kind}:${feat.name}:${row.kind === 'automatic' ? row.feat.choiceKey ?? `${row.feat.source}:${row.feat.choice ?? ''}` : ''}`}>

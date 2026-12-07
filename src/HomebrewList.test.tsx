@@ -51,7 +51,7 @@ it('alphabetizes collapsible categories and entries, placing shared class feats 
   expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)))
   expect(names).toEqual(expect.arrayContaining(['Champion Feats', 'Companions', 'Druid Feats', 'Familiars', 'General Feats', 'Heritages', 'Ranger Feats', 'Wild Hunter Feats']))
   expect(groups.find((group) => group.name === 'Companions')?.entries.map((entry) => entry.name)).toEqual(['Cat', 'Wolf'])
-  for (const name of ['Druid Feats', 'Ranger Feats']) expect(groups.find((group) => group.name === name)?.entries.map((entry) => entry.name)).toContain('Primal Nimbleness')
+  for (const name of ['Druid Feats', 'Ranger Feats']) expect(groups.find((group) => group.name === name)?.entries.map((entry) => entry.name)).toContain('Desperate Warden')
   const markup = renderToStaticMarkup(<HomebrewList entries={entries} onEdit={() => {}} onDelete={() => {}} />)
   expect(markup).toContain('aria-label="Edit Cat"')
   expect(markup).toContain('aria-label="Delete Cat"')

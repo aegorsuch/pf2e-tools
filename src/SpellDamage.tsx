@@ -39,6 +39,16 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
     ? ['Acid', 'Fire', 'Ice', 'Lightning', 'Rust', 'Splinters'].flatMap(variant => cometChargeDamage(variant)
       .map(damage => ({ ...damage, label: `${variant}${damage.label === 'Damage' ? '' : ' (metal)'}` }))) : []
   switch (name) {
+    case 'Shardburst':
+      return rank >= 1 ? [
+        { label: 'Spell attack', dice: rank, sides: 10, type: 'piercing' },
+        { label: 'Explosion', dice: 0, sides: 0, bonus: 2 * rank, type: 'cold' },
+      ] : []
+    case 'Echo Arrow':
+      return rank >= 2 ? [
+        { label: 'Strike hit', dice: rank + 2, sides: 6, type: 'sonic' },
+        { label: 'Explosion', dice: 0, sides: 0, bonus: 2 * rank, type: 'sonic' },
+      ] : []
     case 'Dragon Turret': {
       const type = DRAGON_TURRET_DAMAGE.get(tradition?.toLowerCase() ?? '')
       return rank >= 10 && type ? [{ label: 'Damage', dice: 13, sides: 8, type }] : []

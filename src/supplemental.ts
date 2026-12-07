@@ -1,6 +1,7 @@
 import type { Character, ContentEntry, HardlightGrade, OwnedArmor } from './types'
 import { BONY_PLATES_DESCRIPTION } from './grantedArmor'
 import { VERSATILE_THESIS_FEAT } from './arcaneTheses'
+import { rangerHomebrewFeats, rangerHomebrewSpells } from './rangerHomebrew'
 
 export function removeColdIronTusks(c: Character): Character {
   const feats = c.feats.filter(feat => feat.name !== 'Cold Iron Tusks')
@@ -640,6 +641,8 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
     systems: [variant.system] }]
   })
   return [
+    ...rangerHomebrewFeats,
+    ...rangerHomebrewSpells,
     ...divineSpellVariants,
     ...rangerCopies,
     ...familiarFeatCopies,
@@ -747,8 +750,6 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
       updatedAt: 1 }] : []),
     favoredWeaponJousting,
     tetheredFavoredWeapon,
-    homebrewFeat('primal-nimbleness', 'Primal Nimbleness', 1, ['Druid', 'Ranger'],
-      'Your muscles are tightly honed. Your Speed increases by 5 feet.', { class: 'Druid, Ranger' }),
     homebrewFeat('insightful-outwit', 'Insightful Outwit', 1, ['Ranger'],
       "Prerequisite: Outwit hunter's edge.\n\nYou read others with a hunter's insight. You can use the higher of your Wisdom or Charisma modifiers for Deception and Intimidation checks and DCs.",
       { class: 'Ranger', prerequisite: "Outwit hunter's edge" }),

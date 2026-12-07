@@ -71,6 +71,8 @@ export async function ensureSupplementalContent() {
     if (!await db.content.get(HAFT_STRIKER_WEAPON.id)) await db.content.add(HAFT_STRIKER_WEAPON)
     const hardwood = await db.content.get('homebrew:hardwood-armor-ranger-druid')
     if (hardwood?.source === 'homebrew' && !hardwood.deleted) await removeEntry(hardwood.id)
+    const primalNimbleness = await db.content.get('homebrew:primal-nimbleness')
+    if (primalNimbleness?.source === 'homebrew' && !primalNimbleness.deleted) await removeEntry(primalNimbleness.id)
     for (const id of ['homebrew:claymore', 'homebrew:broad-bladed-spear']) {
       const entry = await db.content.get(id)
       if (entry?.source === 'homebrew' && !entry.deleted && !entry.data.retired) {

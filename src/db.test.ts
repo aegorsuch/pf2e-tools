@@ -67,6 +67,17 @@ beforeEach(() => {
   })
 })
 
+it('retires only the bundled Primal Nimbleness entry without changing saved characters', async () => {
+  const entry: ContentEntry = {
+    id: 'homebrew:primal-nimbleness', name: 'Primal Nimbleness', kind: 'feat', source: 'homebrew',
+    systems: ['pf2e'], level: 1, traits: ['Druid', 'Ranger'], description: '', data: {}, effects: [], updatedAt: 1,
+  }
+  mocks.content.get.mockImplementation(async (id: string) => id === entry.id ? entry : undefined)
+  await ensureSupplementalContent()
+  expect(mocks.content.put).toHaveBeenCalledWith(expect.objectContaining({ id: entry.id, deleted: true }))
+  expect(mocks.characters.put).not.toHaveBeenCalled()
+})
+
 it('refreshes bundled Versatile Envoy metadata in existing installs', async () => {
   await ensureSupplementalContent()
 

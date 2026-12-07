@@ -2872,12 +2872,12 @@ it('marks Shiny Aid bonuses without adding them to ordinary skill totals', () =>
 })
 
 it('keeps speed bonus sources in a note and omits redundant Initiative helper', () => {
-  const c: Character = { ...base, feats: ['Fleet', 'Primal Nimbleness', 'Incredible Initiative']
+  const c: Character = { ...base, feats: ['Fleet', 'Nimble Elf', 'Incredible Initiative']
     .map((name) => ({ name, type: 'General Feat', level: 1 })) }
   const markup = renderToStaticMarkup(<SensesAndSpeed c={c} entries={[ranger]} save={() => {}} />)
   expect(markup).toContain('35<button')
   expect(markup).toContain('aria-label="Land Speed note"')
-  expect(markup).toContain('+5 Fleet; +5 Primal Nimbleness (Land Speed)')
+  expect(markup).toContain('+5 Fleet; +5 Nimble Elf (Land Speed)')
   expect(markup).not.toContain('35 (+5 Fleet')
   expect(markup).not.toContain('Initiative:')
   expect(initiativeBonus(c, [ranger])).toBe(5)

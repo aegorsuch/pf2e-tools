@@ -4456,6 +4456,8 @@ export function speedBonuses(c: Character, entries: ContentEntry[] = [], options
     { source: 'Favored Terrain (Plains; status)', feet: terrainSpeed },
     { source: 'Uncanny Dash (status)', feet: dashSpeed },
     { source: 'Reinforced Skeleton (status)', feet: skeletonSpeed },
+    { source: 'Opening Sprint (status)', feet: activeFeatsNamed(c, 'Opening Sprint').length
+      ? isFeatEffectActive(c, 'Opening Sprint') ? 10 : 5 : 0 },
     { source: 'Athletic Rush (status)', feet: isSpellActive(c, entries, 'Athletic Rush') ? 10 : 0 },
     { source: `${mutagenSpeed(c, entries)?.source ?? 'Mutagen'} (status)`, feet: mutagenSpeed(c, entries)?.value ?? 0 },
     { source: 'Tailwind (status)', feet: isSpellActive(c, entries, 'Tailwind') ? 10 : 0 },
@@ -4479,7 +4481,7 @@ export function speedBonuses(c: Character, entries: ContentEntry[] = [], options
     ...(circumstance.feet ? [circumstance] : []),
     ...(c.systems.includes('sf2e') && c.ancestry === 'Vesk' && c.heritage === 'Briskwander Vesk'
       ? [{ source: 'Briskwander Vesk', feet: 5 }] : []),
-    ...['Nimble Elf', 'Primal Nimbleness'].filter((name) => activeFeatsNamed(c, name).length).map((source) => ({ source, feet: 5 })),
+    ...['Nimble Elf'].filter((name) => activeFeatsNamed(c, name).length).map((source) => ({ source, feet: 5 })),
     ...(c.systems.includes('pf2e') && activeFeatsNamed(c, 'Nimble Hooves').length
       && !activeFeatsNamed(c, 'Nimble Elf').length
       ? [{ source: 'Nimble Feet', feet: 5 }] : []),
@@ -7056,6 +7058,9 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
   if (activeFeatsNamed(c, "Officer's Medical Training").length) {
     grants.push({ name: 'Battle Medicine', source: "Officer's Medical Training", level: sourceLevel("Officer's Medical Training") })
   }
+  if (activeFeatsNamed(c, 'Patch and Set').length) {
+    grants.push({ name: 'Battle Medicine', source: 'Patch and Set', level: sourceLevel('Patch and Set') })
+  }
   if (activeFeatsNamed(c, 'Expressive Face').length) {
     grants.push({ name: 'Glad-Hand', source: 'Expressive Face', level: sourceLevel('Expressive Face') })
   }
@@ -8127,6 +8132,10 @@ export function resistances(c: Character, entries: ContentEntry[]) {
     out.push({ damage: 'physical', value: half, source: 'Mutant Physique' })
   if (isSpellActive(c, entries, 'Rallying Anthem'))
     out.push({ damage: 'physical', value: Math.floor(Math.max(2, Math.ceil(c.level / 2)) / 2), source: 'Rallying Anthem' })
+  if (isSpellActive(c, entries, 'Verdant Bulwark')) {
+    const rank = Math.ceil(c.level / 2)
+    if (rank >= 3) out.push({ damage: 'physical', value: rank >= 7 ? 15 : rank >= 5 ? 10 : 5, source: 'Verdant Bulwark' })
+  }
   const form = activeBattleForm(c, entries)
   if (form?.source === 'Naknight Form' && form.name === 'Water') out.push({ damage: 'fire', value: 5, source: form.source })
   if (c.systems.includes('sf2e') && c.ancestry === 'Ijtikri') {

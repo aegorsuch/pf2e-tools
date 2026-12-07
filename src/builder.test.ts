@@ -1681,7 +1681,7 @@ it('adds Nimble Feet Speed without stacking other ancestry feat speed increases'
   expect(speed({ ...c, level: 4 }, [])).toBe(25)
   expect(speed({ ...c, feats: [...c.feats, { name: 'Fleet', type: 'General Feat', level: 1 }] }, [])).toBe(35)
   expect(speed({ ...c, feats: [...c.feats, { name: 'Nimble Elf', type: 'Ancestry Feat', level: 1 }] }, [])).toBe(30)
-  expect(speed({ ...c, feats: [...c.feats, { name: 'Primal Nimbleness', type: 'Class Feat', level: 1 }] }, [])).toBe(35)
+  expect(speed({ ...c, feats: [...c.feats, { name: 'Primal Nimbleness', type: 'Class Feat', level: 1 }] }, [])).toBe(30)
 })
 
 it('offers Energized Spark variants and prevents repeated damage types', () => {

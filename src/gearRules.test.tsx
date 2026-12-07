@@ -4142,7 +4142,7 @@ it('ignores retired Cold Iron Tusks while ordinary Tusks still inherit class han
 
 it('applies Animal Feature senses, movement, and level gates without changing land Speed', () => {
   const c: Character = { ...base, level: 7, className: 'Ranger', activeSpells: ['Animal Feature'], animalFeature: 'Cat Eyes',
-    feats: [feat('Advanced Warden', 4, 'Animal Feature'), feat('Fleet'), feat('Primal Nimbleness')] }
+    feats: [feat('Advanced Warden', 4, 'Animal Feature'), feat('Fleet'), feat('Nimble Elf')] }
   expect(senses(c, []).map((sense) => sense.value)).toContain('Low-Light Vision')
   expect(senses({ ...c, animalFeature: 'Owl Eyes' }, []).map((sense) => sense.value)).toContain('Darkvision')
   expect(movementSpeeds({ ...c, animalFeature: 'Fish Tail' }, [])).toEqual([{ name: 'Land', feet: 35 }, { name: 'Swim', feet: 35, source: 'Animal Feature' }])
@@ -4932,14 +4932,14 @@ it('exposes persisted defensive contexts and shows conditional bonuses without c
 
 it('keeps movement sources in notes and alphabetizes alternate speeds after land Speed', () => {
   const c: Character = { ...base, level: 9, className: 'Ranger',
-    feats: [feat('Persistent Animal Feature', 8), feat('Fleet'), feat('Primal Nimbleness')],
+    feats: [feat('Persistent Animal Feature', 8), feat('Fleet'), feat('Nimble Elf')],
     spells: [{ name: 'Animal Feature', rank: 2, cantrip: false }, { name: 'Canopy Crawler', rank: 2, cantrip: false },
       { name: 'Stormwind Flight', rank: 4, cantrip: false }],
     activeSpells: ['Animal Feature', 'Canopy Crawler', 'Stormwind Flight'], animalFeatures: ['Fish Tail', 'Wings'] }
   const markup = renderToStaticMarkup(<SensesAndSpeed c={c} entries={[]} save={() => {}} />)
   const text = markup.replace(/<span[^>]*class="source-note"[^>]*>[\s\S]*?<\/span>/g, '').replace(/<[^>]*>/g, '')
   expect(text).toContain('Speed: 35*; Climb 35*; Fly 35*; Swim 35*')
-  for (const source of ['Fleet', 'Primal Nimbleness', 'Canopy Crawler', 'Stormwind Flight', 'Animal Feature']) {
+  for (const source of ['Fleet', 'Nimble Elf', 'Canopy Crawler', 'Stormwind Flight', 'Animal Feature']) {
     expect(text).not.toContain(source)
     expect(markup).toContain(source)
   }
@@ -5249,16 +5249,10 @@ it('adds the selected Iruxi Armaments attack and its ancestry-feat benefits', ()
   expect(featChoiceOptions('Iruxi Armaments', fourthSelection, [], '', 5)).toEqual([])
 })
 
-it('makes Primal Nimbleness available to both classes and scales heritage and Ranger poison resistance', () => {
+it('removes Primal Nimbleness and scales heritage and Ranger poison resistance', () => {
   const druidPoison = content('feat', 'Poison Resistance', { class: 'Druid', archetype: 'Assassin' }, 2, ['Alchemist', 'Druid'])
   const options = homebrewCharacterOptions([druidPoison])
-  const nimble = options.find((entry) => entry.name === 'Primal Nimbleness')!
-  const slot = plannedSlots({ ...base, className: 'Ranger' }).find((slot) => slot.category === 'class')!
-  for (const className of ['Druid', 'Ranger']) {
-    const c = { ...base, className, feats: [feat(nimble.name)] }
-    expect(eligibleFeats(options, { ...c, feats: [] }, slot).map((entry) => entry.name)).toContain(nimble.name)
-    expect(speed(c, [])).toBe(30)
-  }
+  expect(options.some(entry => entry.name === 'Primal Nimbleness')).toBe(false)
   const heritage = options.find((entry) => entry.kind === 'heritage')!
   expect(heritagesFor(options, 'Human')).toContain(heritage)
   expect(heritagesFor(options, 'Elf')).not.toContain(heritage)

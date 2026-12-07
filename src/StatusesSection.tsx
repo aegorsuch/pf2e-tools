@@ -362,6 +362,7 @@ export function activeStatusNames({ c, entries }: Pick<SectionProps, 'c' | 'entr
     ...(c.activeFeatEffects ?? []).filter(name => !ABLATIVE_PLATINGS.some(plating => plating === name))
       .filter(name => name === 'Sacred Defense' ? false : name === 'Cloud Array'
       ? c.systems.includes('sf2e') && !!activeFeatsNamed(c, name).length
+      : name === 'Opening Sprint' ? !!activeFeatsNamed(c, name).length
       : name === 'Telluric Power' ? c.systems.includes('pf2e') && !!activeFeatsNamed(c, name).length : true),
     ...(c.zealousConvictionRank !== undefined ? ['Zealous Conviction'] : []),
     ...(activeFeatsNamed(c, 'Favored Terrain').length && isFeatEffectActive(c, 'Favored Terrain') ? ['Favored Terrain'] : []),
@@ -517,6 +518,12 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
   const terrainActive = isFeatEffectActive(c, 'Favored Terrain')
   const terrainLocked = activeFeatsNamed(c, 'Terrain Master').length > 0
   const controls = [
+    ...(activeFeatsNamed(c, 'Opening Sprint').length ? [{
+      name: 'Opening Sprint',
+      element: <label><input type="checkbox" aria-label="Opening Sprint first round"
+        checked={isFeatEffectActive(c, 'Opening Sprint')}
+        onChange={event => save(featEffectChange(c, 'Opening Sprint', event.target.checked))} /> Opening Sprint (first round)</label>,
+    }] : []),
     { name: 'Active stance', element: <StancesContent c={c} entries={entries} save={save} /> },
     ...warmingZephyrs(c, entries).map(({ weapon, entry }) => ({
       name: `Warming Zephyr ${weapon.id}`, element: <>
