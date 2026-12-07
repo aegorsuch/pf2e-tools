@@ -1,15 +1,28 @@
 import type { ContentEntry, OwnedWeapon } from './types'
 import { getSettings } from './settings'
 
+export const UNHOLY_PLATE_HORNS: ContentEntry = {
+  id: 'granted-weapon:unholy-plate-horns', systems: ['pf2e'], kind: 'weapon', source: 'official',
+  name: 'Unholy Plate Horns', level: 13, traits: ['Deadly d12', 'Unholy'],
+  description: 'On a critical hit, the target must succeed at a DC 30 Fortitude save or become drained 1 (drained 2 on a critical failure).',
+  data: { weapon_category: 'Martial', weapon_type: 'Melee', damage: '2d8 piercing', hands: 0,
+    special_weapon_source: 'Unholy Plate Horns', url: 'https://2e.aonprd.com/Equipment.aspx?ID=3276' },
+  effects: [], updatedAt: 0,
+}
+
 export const BRIAR_MAX_SHARPNESS = 20
 export function briarSharpnessPoints(value: number | undefined) {
   return value !== undefined && Number.isSafeInteger(value) && value >= 0 ? Math.min(value, BRIAR_MAX_SHARPNESS) : 0
 }
 
-const basePattern = "Exquisite Sword Cane Sheath|Exquisite Sword Cane|Dagger|(?:Composite )?(?:Shortbows?|Longbows?)|Dancer['\u2019]s Spear|Dwarven War ?Axe|Elven Curve Blade|Bastard Sword|Dueling Pistol|Fighting Fan|Light Hammer|Gun Sword|Longsword|Shortsword|Greatsword|Greataxe|Morningstar|Longspear|Guisarme|Glaive|Rapier|Scimitar|Spear|Club|Dart|Hatchet|Spiked Gauntlet|Javelin|Harpoon|Earthbreaker|Kukri|Tekko-Kagi"
+const basePattern = "Exquisite Sword Cane Sheath|Exquisite Sword Cane|Sawtooth Saber|Dagger|(?:Composite )?(?:Shortbows?|Longbows?)|Dancer['\u2019]s Spear|Dwarven War ?Axe|Elven Curve Blade|Bastard Sword|Dueling Pistol|Fighting Fan|Light Hammer|Gun Sword|Longsword|Shortsword|Greatsword|Greataxe|Morningstar|Longspear|Guisarme|Glaive|Rapier|Scimitar|Spear|Club|Dart|Hatchet|Spiked Gauntlet|Javelin|Harpoon|Earthbreaker|Kukri|Tekko-Kagi"
 const weaponBase = new RegExp(`\\bBase Weapon\\s+(${basePattern})\\b`, 'i')
 const enchantment = new RegExp(`\\+([1-4])\\s+([^.!?\\n]{0,100}?)\\b(?:${basePattern})\\b`, 'i')
 const BASES: Record<string, string[]> = {
+  'Blood-Drinker': ['Sawtooth Saber'],
+  'Bloodstride Blade': ['Sawtooth Saber'],
+  'Crimson Bluff': ['Sawtooth Saber'],
+  Fleshrender: ['Sawtooth Saber'],
   "Horselord's Longbow": ['Composite Longbow'],
   'Splithead Bow': ['Composite Longbow'],
   "Hunter's Anthem": ['Composite Longbow'],
@@ -66,6 +79,9 @@ const BASES: Record<string, string[]> = {
 const DAWN_MELEE_FORMS = ['Gaff', 'War Gavel']
 
 const ACTIONS: Record<string, { name: string; actions: string }[]> = {
+  'Blood-Drinker': [{ name: 'Drink Blood', actions: 'Reaction' }, { name: 'Wall of Sabers', actions: 'Two Actions' }],
+  'Bloodstride Blade': [{ name: 'Call of the Bloodthirst', actions: 'Reaction' }],
+  'Crimson Bluff': [{ name: 'Shimmer Step', actions: 'Two Actions' }, { name: 'Swap Places', actions: 'Reaction' }],
   'Skeletal Claw': [{ name: 'Bolster Undead', actions: 'Free Action' }],
   'Spiral Athame': [{ name: 'Peaceful Rest', actions: 'Two Actions' }, { name: 'Ward Against Undead', actions: 'Two Actions' }],
   "Shadow's Heart": [{ name: 'Shadow Duplicate', actions: '' }],
@@ -93,6 +109,7 @@ const ACTIONS: Record<string, { name: string; actions: string }[]> = {
 }
 
 const MATERIALS: Record<string, string> = {
+  Fleshrender: 'Dawnsilver',
   'Scalding Gauntlets': 'Orichalcum', 'Coldstar Pistols': 'Orichalcum',
   Briar: 'Cold Iron', Blackaxe: 'Adamantine', Ridill: 'Adamantine', Serithtial: 'Orichalcum',
   'Axe of the Dwarven Lords': 'Orichalcum', 'Wintershot (Artifact)': 'Orichalcum', "Clear Cutter's Axe": 'Orichalcum',
@@ -190,6 +207,14 @@ export function makeNamedWeaponEntries(entries: ContentEntry[], runes: { name: s
     const composite = /^composite /i.test(originalBase)
     const family = items.filter(peer => peer.data.url && peer.data.url === item.data.url)
     const fixed = enhancements(item, family, runes)
+    const sawtoothRunes: Record<string, [number, string]> = {
+      'Blood-Drinker': [3, 'Keen'], 'Bloodstride Blade': [2, 'Cunning;Wounding'],
+      'Crimson Bluff': [2, 'Grievous'], Fleshrender: [3, 'Animated'],
+    }
+    if (sawtoothRunes[item.name]) Object.assign(fixed, {
+      named_weapon_potency: sawtoothRunes[item.name][0], named_weapon_striking: 2,
+      named_weapon_runes: sawtoothRunes[item.name][1], named_weapon_rules_missing: false,
+    })
     if (item.name === 'Gearblade') Object.assign(fixed, {
       named_weapon_potency: 2, named_weapon_striking: 2, named_weapon_runes: '', named_weapon_rules_missing: false,
     })
@@ -567,6 +592,13 @@ export function namedWeaponAbilities(entry?: ContentEntry) {
   if (summary.length) abilities.unshift({ name: 'Summary', actions: undefined, paragraphs: summary })
   const senses = paragraphs(statBlock)
   if (senses.length) abilities.unshift({ name: 'Senses', actions: undefined, paragraphs: senses })
+  if (source === 'Fleshrender') abilities.push({
+    name: 'Set Free', actions: 'Two Actions', paragraphs: [
+      'Release Fleshrender to fight the last enemy you attacked, or the nearest enemy if that target is defeated. At the end of each of your turns it Flies up to 40 feet, then Flies again or Strikes. It has a 5-foot space, does not impede movement, cannot move through enemies, and neither provides nor benefits from flanking. It cannot use reactions and its Fly actions do not trigger reactions.',
+      'Its attack modifier is +24 plus its item bonus, and it uses normal weapon damage with +0 Strength. Its automatic hit and critical hit abilities function, but it cannot be activated or benefit from your abilities while animated. If you wield Blood-Drinker in your other hand, use +32 instead of +24 and a 50-foot fly Speed.',
+      'After its actions each round, attempt a DC 6 flat check. On failure it falls, and cannot be Set Free again for 10 minutes.',
+    ],
+  })
   const rank = (name: string) => name === 'Senses' ? 0 : name === 'Summary' ? 1 : name === 'Destruction' ? 3 : 2
   return abilities.sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name))
 }

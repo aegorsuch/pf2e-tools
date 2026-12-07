@@ -15,6 +15,7 @@ import { armigerArmorEntry, automaticArmorFundamentals, automaticArmorPropertyRu
 export { INITIATE_TRAINING, ancestryFeatTraits, featTakenLevel, hasCyborgHeritage, selectedFeatEntry } from './featChoices'
 import { getSettings } from './settings'
 import { isUnifiedLegionShield, REMOVED_FULL_PLATE_NAMES, UNIFIED_LEGION_SHIELD, unifiedLegionMaterial } from './namedArmor'
+import { additionalArmorActive, additionalArmorHeroism, additionalArmorName, additionalArmorSaveNotes } from './additionalArmor'
 import { memoForCharacter } from './characterMemo'
 import { selectedShoantiEmblem } from './shoantiEmblem'
 import { BEASTMASTER_FEATS, beastmasterRequirementMissing } from './beastmasterFeats'
@@ -50,7 +51,7 @@ import { BLOODRAGER_INSIGHTS, KLAR_BLADE, LAMASHTU_MUTATIONS } from './supplemen
 import { characterHeritages, characterSize, chosenOfLamashtuHeritages, elfAtavismOptions, isVersatileHeritage, wanderingHeartHeritages } from './heritages'
 import { hasArcaneThesis, selectedArcaneThesis, versatileThesisOptions, VERSATILE_THESIS_FEAT } from './arcaneTheses'
 import { fatalMethodGrants, selectedFatalMethod } from './fatalMethods'
-import { ELEMENTAL_GAUNTLET_SOURCES, kukriEnhancementRunes, makeNamedWeaponEntries, namedWeaponBaseName, namedWeaponDamage, namedWeaponEnhancements, withNamedWeaponState } from './namedWeapons'
+import { ELEMENTAL_GAUNTLET_SOURCES, UNHOLY_PLATE_HORNS, kukriEnhancementRunes, makeNamedWeaponEntries, namedWeaponBaseName, namedWeaponDamage, namedWeaponEnhancements, withNamedWeaponState } from './namedWeapons'
 export { heritagesFor, isVersatileHeritage } from './heritages'
 
 export type Ability = keyof Character['abilities']
@@ -76,7 +77,9 @@ export const signed = (n: number) => (n >= 0 ? `+${n}` : String(n))
 
 export function conditionValue(c: Character, name: 'frightened' | 'sickened' | 'enfeebled' | 'doomed' | 'drained') {
   const value = c.conditions?.[name]
-  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : 0
+  const armorCurse = name === 'drained' && c.sanctification === 'Holy'
+    && c.armors?.some(armor => armor.worn && additionalArmorName(armor.name) === 'Unholy Full Plate') ? 2 : 0
+  return Math.max(armorCurse, typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : 0)
 }
 
 export function conditionPenalty(c: Character, ability?: Ability) {
@@ -4836,7 +4839,11 @@ export function movementSpeeds(c: Character, entries: ContentEntry[], options: M
   })
   const atLandSpeed = (name: string, source: string) => ({ name, feet: land, source, status: landStatus })
   const features = activeAnimalFeatures(c, entries)
+  const divingArmor = wornArmor(c, entries)
+  const deepDive = divingArmor && armorEntry(c, entries, divingArmor.name, divingArmor.id)?.data.named_armor_source === 'Deep Sea Plate'
+    && additionalArmorActive(divingArmor, 'Deep Dive')
   const movement: { name: string; feet: number; source: string; status: number }[] = [
+    ...(deepDive ? [{ ...atLandSpeed('Swim', `${divingArmor.name}: Deep Dive (depth at most 500 feet)`), feet: Math.floor(land / 2) }] : []),
     ...(swimmingPotion ? [atLandSpeed('Swim', swimmingPotion.label)] : []),
     ...(flyingPotion ? [fixed('Fly', 40, flyingPotion.label)] : []),
     ...(c.systems.includes('pf2e') && hasDivineIntercession(c, 'Desna', 'major-boon')
@@ -7989,8 +7996,12 @@ export function savingThrowBreakdown(c: Character, entries: ContentEntry[], name
   if (mutagenDrawback) parts.push({ label: mutagenDrawback.source, value: -mutagenDrawback.value })
   const heroicDefiance = isFeatEffectActive(c, 'Heroic Defiance')
   const rallyingAnthem = isSpellActive(c, entries, 'Rallying Anthem')
-  if (heroicDefiance || rallyingAnthem)
-    parts.push({ label: `${[heroicDefiance && 'Heroic Defiance', rallyingAnthem && 'Rallying Anthem'].filter(Boolean).join(' / ')} (status)`, value: 1 })
+  const armorHeroism = additionalArmorHeroism(c)
+  const statusBonus = Math.max(heroicDefiance || rallyingAnthem ? 1 : 0, armorHeroism?.value ?? 0)
+  if (statusBonus)
+    parts.push({ label: `${[statusBonus === 1 && heroicDefiance && 'Heroic Defiance',
+      statusBonus === 1 && rallyingAnthem && 'Rallying Anthem',
+      armorHeroism?.value === statusBonus && armorHeroism.source].filter(Boolean).join(' / ')} (status)`, value: statusBonus })
   if (mindward) parts.push({ label: 'Mindward Shield (circumstance)', value: mindward })
   if (c.raging && isFeatEffectActive(c, 'Desperate Wrath'))
     parts.push({ label: 'Desperate Wrath', value: -1 })
@@ -8019,6 +8030,7 @@ export function savingThrowBreakdown(c: Character, entries: ContentEntry[], name
       + (armorEntry(c, entries, armor.name, armor.id)?.traits.some(trait => trait.toLowerCase() === 'bulwark') ? 1 : 0)
     : undefined
   const notes = [
+    ...additionalArmorSaveNotes(armor && armorEntry(c, entries, armor.name, armor.id), armor, name),
     ...(name === 'Will' && neuralDampener(c)?.augmentation.mentalDefenseActive
       ? [`Neural Dampener: ${signed(total + Math.max(0, neuralDampener(c)!.bonus - mindward))} to Will saves and +${neuralDampener(c)!.bonus} circumstance to Will DC against mental effects; circumstance bonuses do not stack.`] : []),
     ...(name === 'Will' && c.zealousConvictionRank !== undefined && Number.isInteger(c.zealousConvictionRank)
@@ -8081,7 +8093,7 @@ export function defenseSummary(c: Character, entries: ContentEntry[]) {
   const ranks = ranksAt(c, entries)
   return {
     perception: abilityMod(c.abilities.wis) + proficiencyBonus(ranks.Perception ?? 0, c.level)
-      + perceptionItemBonus(c, entries) + perceptionCircumstanceBonus(c) - conditionPenalty(c, 'wis'),
+      + perceptionItemBonus(c, entries) + perceptionCircumstanceBonus(c) + (additionalArmorHeroism(c)?.value ?? 0) - conditionPenalty(c, 'wis'),
     ac: armorClass(c, entries),
     hp: maxHp(c, entries),
     fortitude: savingThrowBreakdown(c, entries, 'Fortitude', ranks).total,
@@ -8342,6 +8354,14 @@ export function resistances(c: Character, entries: ContentEntry[]) {
   }
   const armor = wornArmor(c, entries)
   if (armor) {
+    const source = armorEntry(c, entries, armor.name, armor.id)
+    if (source?.data.named_armor_source === 'Blast Suit' && additionalArmorActive(armor, 'Activation 1'))
+      out.push({ damage: 'all damage from area effects and scatter splash damage', value: 5, source: source.name })
+    if (String(source?.data.named_armor_source ?? '').startsWith('Victory Plate')
+      && additionalArmorActive(armor, 'Activation 2') && armor.namedArmorResistance) {
+      const base = source?.data.named_armor_source === 'Victory Plate (Greater)' ? 10 : 5
+      out.push({ damage: armor.namedArmorResistance, value: armor.namedArmorResistance === 'precision' ? base * 2 : base, source: source!.name })
+    }
     out.push(...energyNeutralizerResistances(c, armor.id))
     for (const upgrade of armorUpgradeEntries(c, entries, armor).filter(isEnergyShieldingUpgrade)) {
       const rawType = upgrade.data.automatic_energy_type ?? armor.energyShieldingTypes?.[upgrade.id]
@@ -8476,12 +8496,20 @@ export function oakenResilience(c: Character, entries: ContentEntry[], target: '
   const itemRanks = target === 'character' ? carriedWeapons(c, entries)
     .filter(weapon => weapon.briarOakenResilienceActive)
     .map(weapon => withNamedWeaponState(weaponEntry(entries, weapon.name), weapon, c.level)?.data.named_weapon_oaken_rank) : []
+  const armor = target === 'character' ? wornArmor(c, entries) : undefined
+  const armorSource = armor && additionalArmorActive(armor, 'Statue Disguise')
+    ? armorEntry(c, entries, armor.name, armor.id) : undefined
+  const armorName = String(armorSource?.data.named_armor_source ?? '')
+  const armorRank = armorName.startsWith('Tales in Timber')
+    ? armorName.endsWith('(Major)') ? 6 : armorName.endsWith('(Greater)') ? 4 : 2 : 0
+  if (armorRank) itemRanks.push(armorRank)
   const potion = target === 'character' && activePotionEffects(c).find(effect => effect.family === 'Oak Potion')
   const rank = Math.max(potion ? 2 : 0, ...[spellRank, ...itemRanks]
     .filter((rank): rank is number => typeof rank === 'number' && Number.isInteger(rank) && rank >= 2 && rank <= 10))
   if (!rank) return undefined
   const steps = 1 + Math.floor((rank - 2) / 2)
   return { rank, resistance: 2 * steps, fireWeakness: 3 * steps,
+    ...(armorRank === rank ? { source: `${armorSource!.name}: Statue Disguise` } : {}),
     ...(potion && ![spellRank, ...itemRanks].some(value => typeof value === 'number' && value >= 2)
       ? { source: potion.label } : {}) }
 }
@@ -8631,6 +8659,15 @@ export function armorClassBreakdown(c: Character, entries: ContentEntry[]): Tota
   parts.push(...ragePenalties)
   const notes = candidates.length > 1 ? ['Circumstance bonuses do not stack: '
     + candidates.map(candidate => `${candidate.label} ${signed(candidate.value)}`).join(', ') + '.'] : []
+  if (armor?.data.named_armor_source === 'Dragon Turtle Armor')
+    notes.push(`${armor.name}: not off-guard from creatures flanking you; other causes of off-guard still apply.`)
+  if (armor?.data.named_armor_source === 'Bismuth Armor')
+    notes.push(`${armor.name}: Reflect Shine reaction grants +2 circumstance AC against the triggering magical attack; on a miss, caster is dazzled for 1 round. Once per hour; circumstance bonuses do not stack.`)
+  if (armor?.data.named_armor_source === 'Dragonplate') {
+    const damage: Record<string, string> = { Arcane: 'force', Divine: 'spirit', Occult: 'mental', Primal: 'poison' }
+    const type = damage[String(armor.data.named_armor_dragon_tradition)]
+    if (type) notes.push(`${armor.name}: Dragonhide grants +1 circumstance AC against attacks and spells dealing ${type} damage; circumstance bonuses do not stack.`)
+  }
   if (activeFeatsNamed(c, 'Hazard Finder').length)
     notes.push('Hazard Finder +1 circumstance against hazard attacks; circumstance bonuses do not stack.')
   if (c.systems.includes('sf2e') && activeFeatsNamed(c, 'Danger Awareness').length)
@@ -9029,7 +9066,15 @@ export function hardpointWeaponEligible(c: Character, entries: ContentEntry[], w
     && weaponHands(entries, { ...weapon, handsHeld: 1 }, c) === 1
 }
 
+function hasUnholyPlateHorns(c: Character, entries: ContentEntry[]) {
+  const armor = wornArmor(c, entries)
+  return !!armor && c.systems.includes('pf2e')
+    && (armorEntry(c, entries, armor.name, armor.id)?.data.named_armor_source === 'Unholy Plate'
+      || /^(?:Unholy Plate|Unholy Full Plate)$/i.test(armor.name))
+}
+
 export function weaponHeld(c: Character, entries: ContentEntry[], weapon: OwnedWeapon): boolean {
+  if (weapon.id === UNHOLY_PLATE_HORNS.id) return hasUnholyPlateHorns(c, entries)
   if (weapon.attachedTo) {
     const shield = shieldAttachmentSource(c, weapon)
     if (shield) return equippedOtherShield(c)?.id === shield.id
@@ -9653,6 +9698,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
   const haftStriker = !!haftStrikerSource(c, entries)
   const oversizedThrow = canOversizedThrow(c, entries)
   const gauntlet = armorGauntlet(c, entries)
+  const unholyHorns = hasUnholyPlateHorns(c, entries)
   const favored = deityWeapon(c, entries)
   const features = activeAnimalFeatures(c, entries)
   const animalAttacks = [ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS]
@@ -9741,6 +9787,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
     && (weapon.name !== HAFT_STRIKER_WEAPON.name || haftStriker)
     && (weapon.id !== OVERSIZED_THROW.id || oversizedThrow)
     && (weapon.id !== GAUNTLET.id || !!gauntlet)
+    && (weapon.id !== UNHOLY_PLATE_HORNS.id || unholyHorns)
     && (!PLAYING_CARD_WEAPONS.some(card => card.id === weapon.id) || cards.some(card => card.id === weapon.id))
     && (bestialWeapon(weapon.id) || ![...animalAttacks, UNTAMED_CLAWS, UNTAMED_JAWS].some((entry) => entry.name === weapon.name)
       || [...selectedAttacks, ...untamedAttacks].some((entry) => entry.name === weapon.name)))
@@ -9750,7 +9797,8 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
       : weapon.id === GAUNTLET.id && gauntlet && weapon.name !== gauntlet.name ? { ...weapon, name: gauntlet.name } : weapon)
   for (const entry of [...(ironFists ? [IRON_FIST] : []), ...(tusks ? [ORC_TUSKS] : []), ...iruxiAttacks, ...automatonAttacks, ...fadrimAttacks, ...fleshwarpAttacks, ...lamashtuAttacks, ...(venomSpur ? [VENOM_SPUR] : []), ...energyBlasts, ...skyfireWings, ...fireTalons, ...stanceSpellAttacks, ...nephilimSelected, ...tenguBite, ...nativeJaws, ...shirrenAttacks, ...goblinAttacks, ...mutantAttacks, ...ijtikriAttacks, ...lashingAttacks, ...naniteAttacks, ...brutalAttacks, ...predatoryAttacks, ...witchSelected, ...venomousJaws,
     ...(haftStriker ? [HAFT_STRIKER_WEAPON] : []), ...(oversizedThrow ? [OVERSIZED_THROW] : []),
-    ...untamedAttacks, ...cairnAttacks, ...sparkAttacks, ...bestialAttacks, ...(gauntlet ? [{ id: GAUNTLET.id, name: gauntlet.name }] : [])]) {
+    ...untamedAttacks, ...cairnAttacks, ...sparkAttacks, ...bestialAttacks, ...(unholyHorns ? [UNHOLY_PLATE_HORNS] : []),
+    ...(gauntlet ? [{ id: GAUNTLET.id, name: gauntlet.name }] : [])]) {
     if (!available.some((weapon) => entry.id === goblinJaws.id || entry.id === shirrenJaws.id || iruxiAttackIds.has(entry.id) || fleshwarpAttackIds.has(entry.id) || witchAttackIds.has(entry.id) || pahtraAttacks.some(attack => attack.id === entry.id)
       || nephilimAttacks.some(attack => attack.id === entry.id) || bestialWeapon(entry.id) ? weapon.id === entry.id : weapon.name === entry.name)) {
       available.push({ id: entry.id, name: entry.name, potency: 0, striking: 0, runes: [] })
@@ -10325,6 +10373,7 @@ export function shieldAttachmentSource(c: Character, weapon: OwnedWeapon) {
   })
 }
 export const isLockedWeapon = (c: Character, name: string, entries: ContentEntry[] = [], id?: string) => id === 'sf2e:pahtra:claw' || graftAttacks.some(entry => entry.id === id) || isAutomaticUnarmed(name)
+  || id === UNHOLY_PLATE_HORNS.id
   || id === 'granted-weapon:sarenrae:scimitar' && sarenraeScimitarEligible(c, entries)
   || BATTLE_FORM_WEAPONS.some(entry => entry.name === name)
   || PLAYING_CARD_WEAPONS.some(card => card.name === name && activeFeatsNamed(c, "Fane's Fourberie").length > 0)
@@ -10399,6 +10448,7 @@ function normalizedWeaponEntry(entries: ContentEntry[], name: string, id?: strin
 }
 
 function resolveWeaponEntry(entries: ContentEntry[], name: string, id?: string) {
+  if (id === UNHOLY_PLATE_HORNS.id || name === UNHOLY_PLATE_HORNS.name) return UNHOLY_PLATE_HORNS
   if (name === KLAR_BLADE.name) return KLAR_BLADE
   name = name.replace(/\bLaser Focus Rifle$/, 'Focus Rifle').replace(/\bPlasma Sniper Rifle$/, 'Plasma Guide')
   if (id) id = id.replace('plasma-sniper-rifle', 'plasma-guide')
@@ -10433,7 +10483,9 @@ function resolveWeaponEntry(entries: ContentEntry[], name: string, id?: string) 
   const base = card && byName(entries, 'weapon', card.base)
   if (card && base) return { ...base, id: card.id, name: card.name }
   const namedWeapons = namedWeaponEntries(entries)
-  const resolvedName = name === 'Shadowpiercer (Broad Spear)' ? 'Shadowpiercer (Broadspear)' : name
+  const resolvedName = name === 'Shadowpiercer (Broad Spear)' ? 'Shadowpiercer (Broadspear)'
+    : /^(?:Blood-Drinker|Bloodstride Blade|Crimson Bluff|Fleshrender) Sawtooth Saber$/.test(name)
+      ? name.replace(/ Sawtooth Saber$/, '') : name
   const legacyNamedName = name === 'Wintershot' || /^Wintershot \((?:Shortbow|Longbow)\)$/.test(name)
     ? 'Wintershot (Artifact)' : name.replace(/\s+\([^()]+\)$/, '')
   const elementalGauntlet = /^(Scalding|Corroding|Freezing|Shocking) ((?:Bladed |Clawed |Spiked )?Gauntlet)$/.exec(name)
@@ -10486,12 +10538,17 @@ export function armorDisplayName(armor: Pick<OwnedArmor, 'name' | 'material'>, e
 export function armorEntry(c: Character, entries: ContentEntry[], name: string, armorId?: string) {
   const variant = /^(.*Stormbreaker Armor) \((Cold|Fire)\)$/i.exec(name)
   const resolvedName = name === 'Ancestral Embrace' ? 'Ancestral Embrace Leather Armor'
-    : name === 'Library Robes' ? 'Library Scroll Robes' : variant ? variant[1] : scalingHideArmorName(name)
+    : name === 'Library Robes' ? 'Library Scroll Robes' : variant ? variant[1] : additionalArmorName(scalingHideArmorName(name))
   const entry = characterArmorGrants(c, entries).find(entry => entry.name === resolvedName && (!armorId || entry.id === armorId))
     ?? byName(entries, 'armor', resolvedName)
     ?? namedArmorEntries(entries).find(entry => entry.name === resolvedName)
     ?? (resolvedName === HEAVY_HIDE_ARMOR.name ? HEAVY_HIDE_ARMOR : undefined)
-  const scaled = scaleInheritorPlate(entry, c.level)
+  let scaled = scaleInheritorPlate(entry, c.level)
+  const saved = scaled?.data.named_armor_source === 'Powered Full Plate'
+    ? c.armors?.find(armor => armorId ? armor.id === armorId : additionalArmorName(armor.name) === resolvedName) : undefined
+  if (scaled && saved && saved.namedArmorFuelBonus !== undefined && additionalArmorActive(saved, 'Activation 1'))
+    scaled = { ...scaled, data: { ...scaled.data, strength: Math.max(0,
+      num(scaled.data.strength) - (saved.namedArmorFuelBonus >= 3 ? 2 : 1)) } }
   if (scaled?.id !== INVENTOR_ARMOR_ID || !getSettings().inventorArmorScaling) return scaled
   const runes = inventorArmorRunes(c)
   const fortification = runes.some(rune => runeBaseName(rune) === 'Fortification')
@@ -11768,6 +11825,7 @@ export function effectiveWeapon(c: Character, entries: ContentEntry[], weapon: O
   return effectiveWeaponBase(c, entries, runes === weapon.runes ? weapon : { ...weapon, runes }, inheritGauntletRunes)
 }
 function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: OwnedWeapon, inheritGauntletRunes = true): OwnedWeapon {
+  if (weapon.id === UNHOLY_PLATE_HORNS.id) return { ...weapon, potency: 2, striking: 0, runes: [], material: undefined }
   if (BATTLE_FORM_WEAPONS.some(entry => entry.id === weapon.id))
     return { ...weapon, potency: 0, striking: 0, runes: [], material: undefined }
   if (hasFavoredWeaponProgression(c, entries) && isFavoredWeapon(c, entries, weapon.name))
@@ -12718,6 +12776,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   const innerDamageType = innerElement ? elementalTypes[innerElement]
     : innerTypes.find(type => type === selectedInnerType) ?? 'force'
   const naturalForForm = { ...natural, conditions: undefined, feats: natural.feats.filter(feat => feat.name !== 'Eternal Blessing'),
+    armors: natural.armors?.map(armor => ({ ...armor, namedArmorActive: armor.namedArmorActive?.filter(name => name !== 'Personal Legend') })),
     activeSpells: natural.activeSpells?.filter(name => name !== 'Inner Upheaval') }
   const ownUnarmed: number = formAttack && form?.source !== ANCESTRAL_AVATAR ? Math.max(0, ...ownedWeapons(naturalForForm, entries)
     .filter(weapon => weaponCategory(weaponEntry(entries, weapon.name, weapon.id)) === 'Unarmed')
@@ -12734,12 +12793,16 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   const formAttackPenalty = conditionPenalty(c, form?.source === 'Naknight Form' && form.name === 'Metal' || ranged ? 'dex' : 'str')
   const untamedBonus = form?.source === 'Untamed Form' && ownUnarmed > form.attack ? 2 : 0
   const innerBonus = innerUpheaval ? formAttack && untamedBonus && ownUnarmed + untamedBonus > form!.attack + divineAttackBonus ? 0 : 1 : 0
-  const battleExtra = Math.max(0, battleBonus - innerBonus)
+  const innerExtra = Math.max(0, innerBonus - divineAttackBonus)
+  const battleExtra = Math.max(0, battleBonus - Math.max(innerBonus, divineAttackBonus))
   const mutateExtra = mutated === 'attack' ? Math.max(0, 1 - Math.max(innerBonus, battleBonus, divineAttackBonus)) : 0
   const blessExtra = c.systems.includes('pf2e') && activeFeatsNamed(c, 'Eternal Blessing').length
     ? Math.max(0, 1 - Math.max(divineAttackBonus, innerBonus, battleBonus, mutateExtra,
       formAttack && form && ownUnarmed + untamedBonus > form.attack + divineAttackBonus ? untamedBonus : 0)) : 0
-  const attack: number = (formAttack && form ? Math.max(form.attack + divineAttackBonus, ownUnarmed + untamedBonus) + desperateWrath - formAttackPenalty : ownAttack) + innerBonus + battleExtra + mutateExtra + blessExtra
+  const heroism = additionalArmorHeroism(c)
+  const heroismExtra = Math.max(0, (heroism?.value ?? 0) - Math.max(divineAttackBonus, innerBonus, battleBonus,
+    mutateExtra, blessExtra, formAttack && form && ownUnarmed + untamedBonus > form.attack + divineAttackBonus ? untamedBonus : 0))
+  const attack: number = (formAttack && form ? Math.max(form.attack + divineAttackBonus, ownUnarmed + untamedBonus) + desperateWrath - formAttackPenalty : ownAttack) + innerExtra + battleExtra + mutateExtra + blessExtra + heroismExtra
   const photonCrystal = isSolarianCrystalWeapon(w) && (c.solarianAttunement ?? 'Graviton') === 'Photon'
     ? upgrades.filter(upgrade => /^photon(?:\s*\(|$)/i.test(upgrade.name)).sort((a, b) => b.level - a.level)[0] : undefined
   const gravitonCrystal = isSolarianCrystalWeapon(w) && (c.solarianAttunement ?? 'Graviton') === 'Graviton'
@@ -12914,9 +12977,10 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
           value: ownUnarmed - form.attack - divineAttackBonus }] : []),
         ...(untamedBonus && ownUnarmed + untamedBonus > form.attack + divineAttackBonus
           ? [{ label: 'Untamed Form (status)', value: untamedBonus }] : []),
-        ...(innerBonus ? [{ label: 'Inner Upheaval (status)', value: innerBonus }] : []),
+        ...(innerExtra ? [{ label: 'Inner Upheaval (status)', value: innerExtra }] : []),
         ...(battleExtra ? [{ label: 'Embodiment of Battle (status)', value: battleExtra }] : []),
         ...(blessExtra ? [{ label: 'Eternal Blessing (status)', value: blessExtra }] : []),
+        ...(heroismExtra ? [{ label: `${heroism!.source} (status)`, value: heroismExtra }] : []),
       ] : [
         { label: ABILITY_LABEL[ability], value: mod, ...(deviseAStratagem ? { note: 'Devise a Stratagem' } : {}) },
         { label: 'Proficiency', value: prof, note: `${RANKS[rank]} (${proficiencySources.join(', ')})` },
@@ -12924,10 +12988,11 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
         ...(mutagenItem ? [{ label: `${mutagenAttack.source} (item)`, value: mutagenItem }] : []),
         ...(mutagenAttack.penalty ? [{ label: `${mutagenAttack.penaltySource} (drawback)`, value: -mutagenAttack.penalty }] : []),
         ...(divineAttackBonus ? [{ label: 'Iomedae (Major Boon) (status)', value: divineAttackBonus }] : []),
-        ...(innerBonus ? [{ label: 'Inner Upheaval (status)', value: innerBonus }] : []),
+        ...(innerExtra ? [{ label: 'Inner Upheaval (status)', value: innerExtra }] : []),
         ...(battleExtra ? [{ label: 'Embodiment of Battle (status)', value: battleExtra }] : []),
         ...(mutateExtra ? [{ label: 'Mutate Weapon (status)', value: mutateExtra }] : []),
         ...(blessExtra ? [{ label: 'Eternal Blessing (status)', value: blessExtra }] : []),
+        ...(heroismExtra ? [{ label: `${heroism!.source} (status)`, value: heroismExtra }] : []),
         ...(desperateWrath ? [{ label: 'Desperate Wrath (circumstance)', value: desperateWrath }] : []),
         ...(attackPenalty ? [{ label: clumsy >= conditionPenalty(c, ability)
           ? `${giantClumsySource(c, entries)}: clumsy (status)`
@@ -13571,7 +13636,7 @@ export function gearPickerEntries(entries: ContentEntry[], kind: 'weapon' | 'arm
   const pool = baseItems([...entries.filter(entry => entry.kind === kind && !entry.deleted && !entry.data.retired),
     ...(kind === 'armor' ? [...(getSettings().heavyHideArmor && entries.some(entry => entry.kind === 'armor'
       && !entry.deleted && entry.systems.includes('pf2e') && entry.name === 'Hide Armor') ? [HEAVY_HIDE_ARMOR] : []),
-      ...namedArmorEntries(entries).filter(entry => !['Rebounding Full Plate', 'Rebounding Bastion Plate', 'Breastplate of the Mountain', 'Breastplate of the Inheritor',
+      ...namedArmorEntries(entries).filter(entry => !entry.data.named_armor_resolver_only && !['Rebounding Full Plate', 'Rebounding Bastion Plate', 'Breastplate of the Mountain', 'Breastplate of the Inheritor',
           'Highhelm Stronghold Breastplate', 'Immortal Breastplate', 'Incendiary Breastplate'].includes(entry.name))] : kind === 'shield'
       ? ['Scale of Igroon', SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR, 'Sanguine Klar', UNIFIED_LEGION_SHIELD].map(name => makeNamedShieldEntry(entries, name))
         .filter((entry): entry is ContentEntry => !!entry) : []),

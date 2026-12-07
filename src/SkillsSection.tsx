@@ -23,7 +23,8 @@ import { SearchableSelect } from './SearchableSelect'
 import { characterHeritages, characterSize } from './heritages'
 import { selectedFeatEntry } from './featChoices'
 import { divineIntercessionWeaknesses, hasDivineIntercession } from './divineIntercessions'
-import { artifactItemSkillBonus, hasSpiralAthame, hunterArrowheadBonus, outwitSkillBonus } from './builder'
+import { armorEntry, artifactItemSkillBonus, hasSpiralAthame, hunterArrowheadBonus, outwitSkillBonus } from './builder'
+import { additionalArmorHeroism, additionalArmorSkillNotes } from './additionalArmor'
 import { ERUDITE_LORE_KEY, eruditeWarrior, isSoldier, soldierStyle } from './soldier'
 import { isWitchwarper } from './witchwarper'
 import { hellknightBenefitActive, hellknightSkillNotes, hellknightTrainingBenefits } from './hellknight'
@@ -572,6 +573,9 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     }).map(weapon => String(weaponEntry(entries, weapon.name)?.data.named_weapon_source ?? '')))] : []
   const dwarvenAxe = ownedWeapons(c, entries).some(weapon =>
     weaponEntry(entries, weapon.name)?.data.named_weapon_source === 'Axe of the Dwarven Lords')
+  const namedArmor = wornArmor(c, entries)
+  const namedArmorEntry = namedArmor && armorEntry(c, entries, namedArmor.name, namedArmor.id)
+  const armorHeroism = additionalArmorHeroism(c)
   const renderRows = (rows: typeof stats) => rows.map((s) => {
     const rank = ranks[s.name] ?? 0
     const permanentRank = permanentRanks[s.name] ?? 0
@@ -596,6 +600,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     const camouflage = s.name === 'Stealth' ? activeCamouflageBonus(c, entries) : undefined
     const tattoo = s.name === 'Crafting' ? tradecraftTattooBonus(c, entries) : undefined
     const artifact = artifactItemSkillBonus(c, entries, s.name)
+    const namedArmorNotes = additionalArmorSkillNotes(namedArmorEntry, namedArmor, s.name)
     const arrowhead = s.name === 'Survival' ? hunterArrowheadBonus(c, entries) : undefined
     const pack = s.name === 'Survival' ? voyagerPackBonus(c, entries) : undefined
     const skillGear = s.name === 'Acrobatics' ? daredevilBootsBonus(c, entries)
@@ -619,7 +624,8 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     const ferocious = s.name === 'Athletics' && form?.source === 'Untamed Form' && !!activeFeatsNamed(c, 'Ferocious Shape').length
     const meyelsMelody = s.name === 'Performance' && activeFeatsNamed(c, "Meyel's Melody").length > 0
     const wishMarket = s.kind === 'perception' && c.systems.includes('pf2e') && isSpellActive(c, entries, 'Wish Market')
-    const status = wishMarket ? 1 : athleticRush ? 2 : ferocious ? 1 : s.name === 'Deception' && isSpellActive(c, entries, 'Imitate Fauna') ? 4 : meyelsMelody ? 2 : 0
+    const status = Math.max(armorHeroism?.value ?? 0,
+      wishMarket ? 1 : athleticRush ? 2 : ferocious ? 1 : s.name === 'Deception' && isSpellActive(c, entries, 'Imitate Fauna') ? 4 : meyelsMelody ? 2 : 0)
     const modification = s.name === 'Athletics' ? 'Muscular Exoskeleton' : s.name === 'Stealth' ? 'Subtle Dampeners' : ''
     const armorSkill = modification && armorOverdriveActive(c) && wornArmor(c, entries)?.id === INVENTOR_ARMOR_ID
       && armorModifications(c).some(mod => mod.name === modification)
@@ -694,10 +700,11 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
           {formSkill !== undefined && (pest && s.name === 'Athletics' || formSkill > ownTotal)
           && <SourceNote source={form?.source ?? ''} note={`${s.name} ${signed(formSkill)}${pest && s.name === 'Athletics' ? '.' : ' unless your own modifier is higher.'}`} />}{!!armorPenalty
           && <SourceNote inlineSource={false} source="Armor check penalty" note={`${armorPenalty} to Strength and Dexterity skill checks and DCs, except actions with the attack trait.`} />}{!!status
-          && <SourceNote inlineSource={false} source={wishMarket ? 'Wish Market' : athleticRush ? 'Athletic Rush' : ferocious ? 'Ferocious Shape' : meyelsMelody ? "Meyel's Melody" : 'Imitate Fauna'}
-            note={wishMarket ? '+1 status bonus to Perception checks.' : athleticRush ? '+2 status bonus to Athletics checks.' : ferocious ? '+1 status bonus to Athletics checks.'
+          && <SourceNote inlineSource={false} source={armorHeroism?.value === status ? armorHeroism.source : wishMarket ? 'Wish Market' : athleticRush ? 'Athletic Rush' : ferocious ? 'Ferocious Shape' : meyelsMelody ? "Meyel's Melody" : 'Imitate Fauna'}
+            note={armorHeroism?.value === status ? `+${status} status to attack rolls, Perception checks, saves, and skill checks (heroism); status bonuses do not stack.` : wishMarket ? '+1 status bonus to Perception checks.' : athleticRush ? '+2 status bonus to Athletics checks.' : ferocious ? '+1 status bonus to Athletics checks.'
               : meyelsMelody ? '+2 status bonus to Performance checks.' : '+4 status bonus when using Impersonate as an animal.'} />}
           {s.kind !== 'save' && mutagenItem && <SourceNote source={mutagenItem.source} note={`+${mutagenItem.value} item bonus.`} />}
+          {namedArmorNotes.map(note => <SourceNote key={note} source={namedArmor?.name ?? ''} note={note} />)}
           {s.kind !== 'save' && mutagenDrawback && <SourceNote source={mutagenDrawback.source} note={`-${mutagenDrawback.value} penalty.`} />}
           {circumstance?.source === 'Hellknight Preferment' && <SourceNote source={circumstance.source}
             note={`+${circumstance.value} circumstance bonus to Intimidation while wearing Hellknight armor.`} />}

@@ -7,7 +7,7 @@ import { mapAonHit, mapAonHits } from './aon'
 import { RETAINED_LEGACY_EQUIPMENT_IDS } from './aonQuery'
 import { itemSpells } from './itemSpells'
 import pfSnapshot from '../public/data/aon-pf2e.json?raw'
-import { makeNamedWeaponEntries, namedWeaponAbilities, namedWeaponBases, namedWeaponDamage, withNamedWeaponState } from './namedWeapons'
+import { UNHOLY_PLATE_HORNS, makeNamedWeaponEntries, namedWeaponAbilities, namedWeaponBases, namedWeaponDamage, withNamedWeaponState } from './namedWeapons'
 import { specificMagicItemName } from './equipmentGroups'
 import { getSettings, updateSettings } from './settings'
 import { SkillsSection } from './SkillsSection'
@@ -57,6 +57,106 @@ const c: Character = {
   feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
 const owned = (name: string): OwnedWeapon => ({ id: 'bow', name, potency: 0, striking: 0, runes: [] })
+
+it('provides the four official named sawtooth sabers and their activations', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const names = ['Blood-Drinker', 'Bloodstride Blade', 'Crimson Bluff', 'Fleshrender']
+  const catalog = mapAonHits(hits.filter(hit => [...names, 'Sawtooth Saber', 'Keen', 'Cunning', 'Wounding',
+    'Grievous', 'Animated', 'Blur', 'Translocate'].includes(String(hit._source?.name))), 'pf2e')
+  const expected = [
+    { potency: 3, runes: ['Keen'], abilities: ['Drink Blood', 'Wall of Sabers'] },
+    { potency: 2, runes: ['Cunning', 'Wounding'], abilities: ['Call of the Bloodthirst'] },
+    { potency: 2, runes: ['Grievous'], abilities: ['Shimmer Step', 'Swap Places'] },
+    { potency: 3, runes: ['Animated'], abilities: ['Set Free'] },
+  ]
+  const choices = gearPickerEntries(catalog, 'weapon').filter(entry => names.includes(String(entry.data.named_weapon_source)))
+  expect(choices).toHaveLength(4)
+  names.forEach((name, index) => {
+    const entry = choices.find(item => item.data.named_weapon_source === name)!
+    const weapon = owned(name)
+    expect(specificMagicItemName(entry)).toBe(`${name} Sawtooth Saber`)
+    expect(weaponEntry(catalog, `${name} Sawtooth Saber`)?.id).toBe(entry.id)
+    expect(weaponEntry(catalog, name)?.id).toBe(entry.id)
+    expect(effectiveWeapon(c, catalog, weapon)).toMatchObject({ potency: expected[index].potency, striking: 2,
+      runes: expected[index].runes })
+    expect(entry.traits).toEqual(expect.arrayContaining(['Agile', 'Finesse', 'Twin']))
+    expect(namedWeaponAbilities(entry).map(ability => ability.name)).toEqual(expect.arrayContaining(expected[index].abilities))
+    const html = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [weapon] }} entries={catalog} save={() => {}} />)
+    expect(html).toContain(`${name} Sawtooth Saber`)
+    for (const ability of expected[index].abilities) expect(html).toContain(ability)
+    expect(html).not.toContain('Named weapon enhancement details unavailable')
+  })
+  expect(weaponEntry(catalog, 'Fleshrender')?.data.named_weapon_material).toBe('Dawnsilver')
+  const abilities = (name: string) => namedWeaponAbilities(weaponEntry(catalog, name))
+  for (const [name, action, cost] of [
+    ['Blood-Drinker', 'Drink Blood', 'Reaction'], ['Blood-Drinker', 'Wall of Sabers', 'Two Actions'],
+    ['Bloodstride Blade', 'Call of the Bloodthirst', 'Reaction'], ['Crimson Bluff', 'Shimmer Step', 'Two Actions'],
+    ['Crimson Bluff', 'Swap Places', 'Reaction'], ['Fleshrender', 'Set Free', 'Two Actions'],
+  ]) expect(abilities(name).find(ability => ability.name === action)?.actions).toBe(cost)
+  expect(abilities('Blood-Drinker').find(ability => ability.name === 'Drink Blood')?.paragraphs.join(' '))
+    .toContain("three times the creature's level")
+  expect(abilities('Blood-Drinker').find(ability => ability.name === 'Wall of Sabers')?.paragraphs.join(' '))
+    .toContain('DC 38')
+  expect(abilities('Fleshrender').find(ability => ability.name === 'Set Free')?.paragraphs.join(' '))
+    .toContain('+32 instead of +24')
+  const crimsonHtml = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [owned('Crimson Bluff')] }} entries={catalog} save={() => {}} />)
+  expect(crimsonHtml).toContain('+2 item bonus')
+  const strideHtml = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [owned('Bloodstride Blade')] }} entries={catalog} save={() => {}} />)
+  expect(strideHtml).toContain('+2 item bonus')
+  const bloodstride = itemSpells({ ...c, weapons: [owned('Bloodstride Blade')] }, catalog)
+  expect(bloodstride).toContainEqual(expect.objectContaining({ name: 'Translocate', actions: 'Reaction', frequency: 'once per hour' }))
+  const crimson = itemSpells({ ...c, weapons: [owned('Crimson Bluff')] }, catalog)
+  expect(crimson).toContainEqual(expect.objectContaining({ name: 'Blur', actions: 'Two Actions', frequency: 'once per day' }))
+})
+
+it('grants the Unholy Plate horns only while worn, with fixed attack effects and no rune editing', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['Unholy Plate', 'Full Plate'].includes(String(hit._source?.name))), 'pf2e')
+  for (const name of ['Unholy Plate', 'Unholy Full Plate']) {
+    const armor = { id: 'armor', name, potency: 0, resilient: 0, runes: [], worn: true }
+    const character = { ...c, armors: [armor] }
+    const horns = ownedWeapons(character, entries).find(weapon => weapon.id === UNHOLY_PLATE_HORNS.id)!
+    expect(horns).toBeDefined()
+    expect(effectiveWeapon(character, entries, { ...horns, potency: 4, striking: 3, runes: ['Flaming'] }))
+      .toMatchObject({ potency: 2, striking: 0, runes: [] })
+    const attack = weaponAttack(character, entries, horns)
+    expect(attack.damage).toMatch(/^2d8/)
+    expect(attack.traits).toEqual(expect.arrayContaining(['Deadly d12', 'Unholy']))
+    expect(weaponHands(entries, horns, character)).toBe(0)
+    const markup = renderToStaticMarkup(<WeaponList c={character} entries={entries} save={() => {}} />)
+    expect(markup).toContain('Unholy Plate Horns')
+    expect(markup).toContain('DC 30 Fortitude')
+    expect(ownedWeapons({ ...character, armors: [{ ...armor, worn: false }] }, entries)
+      .some(weapon => weapon.id === horns.id)).toBe(false)
+  }
+})
+
+it('applies Personal Legend to attacks without stacking status bonuses', () => {
+  const weapon = owned('Composite Shortbow')
+  const baseline = weaponAttack(c, catalog, weapon).attack
+  for (const [name, bonus] of [["Hero's Full Plate", 1], ["Hero's Full Plate (Greater)", 2]] as const) {
+    const armor = { id: 'hero', name, potency: 0, resilient: 0, runes: [], worn: true, namedArmorActive: ['Personal Legend'] }
+    const character = { ...c, armors: [armor] }
+    const attack = weaponAttack(character, catalog, weapon)
+    expect(attack.attack).toBe(baseline + bonus)
+    expect(attack.breakdown.parts).toContainEqual({ label: `${name}: Personal Legend (status)`, value: bonus })
+    expect(weaponAttack({ ...character, armors: [{ ...armor, worn: false }] }, catalog, weapon).attack).toBe(baseline)
+    expect(weaponAttack({ ...character, armors: [{ ...armor, namedArmorActive: [] }] }, catalog, weapon).attack).toBe(baseline)
+    const blessed = { ...character, feats: [{ name: 'Eternal Blessing', type: 'Class Feat', level: 1 }] }
+    expect(weaponAttack({ ...blessed, armors: [] }, catalog, weapon).attack).toBe(baseline + 1)
+    expect(weaponAttack(blessed, catalog, weapon).attack).toBe(baseline + bonus)
+  }
+  const longsword = { ...bow('Longsword', false), data: { damage: '1d8 slashing', weapon_type: 'Melee',
+    weapon_category: 'Martial', weapon_group: 'Sword', hands: 1 } }
+  const sword = owned('Longsword')
+  const boon = { ...c, deity: 'Iomedae', divineIntercessions: { Iomedae: ['major-boon'] } }
+  const boonAttack = weaponAttack(boon, [longsword], sword).attack
+  expect(boonAttack).toBe(weaponAttack({ ...boon, divineIntercessions: {} }, [longsword], sword).attack + 2)
+  for (const name of ["Hero's Full Plate", "Hero's Full Plate (Greater)"]) {
+    const armor = { id: 'hero', name, potency: 0, resilient: 0, runes: [], worn: true, namedArmorActive: ['Personal Legend'] }
+    expect(weaponAttack({ ...boon, armors: [armor] }, [longsword], sword).attack).toBe(boonAttack)
+  }
+})
 
 it('builds Skeletal Claw only as Tekko-Kagi with Bolster Undead and clean persistent void damage', () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)

@@ -1,0 +1,174 @@
+import type { Character, ContentEntry, OwnedArmor } from './types'
+
+const NAMES: Record<string, string> = {
+  'Alkenstar Phalanx': 'Alkenstar Phalanx Full Plate',
+  'Bismuth Armor': 'Bismuth Full Plate',
+  'Blast Suit': 'Blast Suit Full Plate',
+  'Containment Contraption': 'Containment Contraption Full Plate',
+  'Deep Sea Plate': 'Deep Sea Full Plate',
+  'Dragon Turtle Armor': 'Dragon Turtle Full Plate',
+  Dragonplate: 'Dragonplate Full Plate',
+  'Forgotten Shell': 'Forgotten Shell Full Plate',
+  'Gleaming Cuirass': 'Gleaming Cuirass Full Plate',
+  'Glorious Plate': 'Glorious Full Plate',
+  "Hero's Plate": "Hero's Full Plate",
+  "Greater Hero's Plate": "Hero's Full Plate (Greater)",
+  'Juggernaut Plate': 'Juggernaut Full Plate',
+  'Mantis Plate': 'Mantis Full Plate',
+  'Plate of Yled': 'Full Plate of Yled (Graveknight Plate)',
+  'Plate of Yled (Graveknight Plate)': 'Full Plate of Yled (Graveknight Plate)',
+  'Plate of Yled (Greater Graveknight Plate)': 'Full Plate of Yled (Greater Graveknight Plate)',
+  'Plate of Yled (Major Graveknight Plate)': 'Full Plate of Yled (Major Graveknight Plate)',
+  'Plate of Yled (True Graveknight Plate)': 'Full Plate of Yled (True Graveknight Plate)',
+  'Powered Full Plate': 'Powered Full Plate',
+  Tideplate: 'Tideplate Full Plate',
+  'Unholy Plate': 'Unholy Full Plate',
+  'Victory Plate': 'Victory Full Plate',
+  'Victory Plate (Greater)': 'Victory Full Plate (Greater)',
+  "Autumn's Embrace": "Autumn's Embrace Leaf Weave Armor",
+  'Canopy Bulwark': 'Canopy Bulwark Leaf Weave Armor',
+  "Faerie Queen's Bower": "Faerie Queen's Bower Leaf Weave Armor",
+  'Living Leaf Weave': 'Living Leaf Weave Armor',
+  'Tales in Timber': 'Tales in Timber Wooden Breastplate',
+  'Tales in Timber (Greater)': 'Tales in Timber Wooden Breastplate (Greater)',
+  'Tales in Timber (Major)': 'Tales in Timber Wooden Breastplate (Major)',
+  'Tulgey Wood Breastplate': 'Tulgey Wood Breastplate',
+  'Tulgey Wood Breastplate (Greater)': 'Tulgey Wood Breastplate (Greater)',
+  'Vernai Shell': 'Vernai Mantis Shell',
+}
+const normalize = (name: string) => name.replace(/[\u2018\u2019]/g, "'")
+const canonicalNames = new Set(Object.values(NAMES))
+export const additionalArmorName = (name: string) => NAMES[normalize(name)] ?? name
+export const isAdditionalArmor = (name: string) => Object.hasOwn(NAMES, normalize(name)) || canonicalNames.has(name)
+export const additionalArmorActive = (armor: OwnedArmor | undefined, ability: string) =>
+  !!armor?.worn && !!armor.namedArmorActive?.includes(ability)
+
+export function additionalArmorHeroism(c: Pick<Character, 'armors'>) {
+  const armor = c.armors?.find(armor => additionalArmorActive(armor, 'Personal Legend')
+    && ["Hero's Full Plate", "Hero's Full Plate (Greater)"].includes(additionalArmorName(armor.name)))
+  return armor ? { source: `${additionalArmorName(armor.name)}: Personal Legend`,
+    value: additionalArmorName(armor.name).endsWith('(Greater)') ? 2 : 1 } : undefined
+}
+
+export function restoreArmorEquipment(equipment: Character['equipment'], item: Character['equipment'][number]) {
+  const key = JSON.stringify({ ...item, qty: 0 })
+  const index = equipment.findIndex(candidate => JSON.stringify({ ...candidate, qty: 0 }) === key)
+  return index < 0 ? [...equipment, item]
+    : equipment.map((candidate, i) => i === index ? { ...candidate, qty: candidate.qty + item.qty } : candidate)
+}
+
+export function armorContentsRemovalChange(c: Character, armor: OwnedArmor): Partial<Character> {
+  if (!armor.namedArmorStored?.length && !armor.namedArmorFuel) return {}
+  let equipment = c.equipment
+  let weapons = c.weapons
+  for (const stored of armor.namedArmorStored ?? []) {
+    if (stored.kind === 'equipment') equipment = restoreArmorEquipment(equipment, stored.item)
+    else weapons = [...weapons ?? [], { ...stored.item, stowed: true }]
+  }
+  if (armor.namedArmorFuel) equipment = restoreArmorEquipment(equipment,
+    armor.namedArmorFuel.item ?? { name: armor.namedArmorFuel.name, qty: 1 })
+  return { equipment, ...(weapons !== c.weapons ? { weapons } : {}) }
+}
+
+const BODY = '\n\n---\n\n'
+function gradeRules(item: ContentEntry) {
+  const headers = [...item.description.matchAll(/\n\n((?:Greater )?(?:Hero[’']s Plate|Plate of Yled|Victory Plate|Tales in Timber|Tulgey Wood Breastplate)(?: \([^\n)]+\))?)\n\nSource\b/g)]
+  if (!headers.length) return item.description
+  const selected = headers.findIndex(header => normalize(header[1]) === normalize(item.name))
+  let common = item.description.slice(0, headers[0].index)
+  if (selected < 0) return common
+  const section = item.description.slice(headers[selected].index, headers[selected + 1]?.index)
+  const change = section.split(BODY).slice(1).join('\n\n')
+  const price = Number(item.data.price)
+  if (Number.isFinite(price) && price > 0)
+    common = common.replace(/(\bPrice\s+)[\d,]+(?:\.\d+)?\s*(?:gp|sp|cp|pp)\b/,
+      (_, label: string) => `${label}${(price / 100).toLocaleString('en-US')} gp`)
+  const enchantedArmor = /\+[1-4]\s+[^.!?\n]{0,100}?\b(?:full plate|wooden breastplate)\b/i
+  const enhancement = enchantedArmor.exec(change)?.[0]
+  if (enhancement) common = common.replace(enchantedArmor, enhancement)
+  const dc = /\bDC is (\d+)\b/.exec(change)?.[1]
+  if (dc) common = common.replace(/\bDC \d+\b/g, `DC ${dc}`)
+  return [common, change].filter(Boolean).join('\n\n')
+}
+
+export function prepareAdditionalArmor(item: ContentEntry, entries: ContentEntry[]) {
+  const source = normalize(item.name)
+  if (!Object.hasOwn(NAMES, source)) return item
+  let description = gradeRules(item)
+  if (source === "Greater Hero's Plate")
+    description = description.replace(/\bcast heroism\b/i, 'cast 6th-rank heroism')
+      .replace(/\bresistance 5 to mental\b/i, 'resistance 10 to mental')
+      .replace(/\+1 status bonus to saves against fear\b/i, '+2 status bonus to saves against fear')
+  if (source === 'Victory Plate (Greater)')
+    description = description.replace(/\bonce per hour\b/i, 'once per minute')
+      .replace(/\bresistance 5 to a damage type\b/i, 'resistance 10 to a damage type')
+      .replace(/\bthe resistance is 10\b/i, 'the resistance is 20')
+  if (source === 'Tales in Timber (Major)')
+    description = description.replace(/\+2 item bonus to Nature\b/i, '+3 item bonus to Nature')
+  let actions = String(item.data.item_activation_actions ?? '')
+  if (source === "Faerie Queen's Bower") {
+    const autumn = entries.find(entry => entry.kind === 'item' && !entry.deleted
+      && entry.systems.includes('pf2e') && normalize(entry.name) === "Autumn's Embrace")
+    if (autumn) {
+      const sections = description.split(BODY)
+      const inherited = autumn.description.split(BODY).slice(1).join('\n\n')
+      description = [...sections.slice(0, -1), `${inherited}\n\n${sections.at(-1)}`].join(BODY)
+      actions = 'Two Actions;Two Actions'
+    }
+  }
+  const greaterHero = source === "Greater Hero's Plate"
+  return { ...item, name: additionalArmorName(source), description, data: {
+    ...item.data, named_armor_source: source, item_activation_actions: actions,
+    ...(source.includes("Hero's Plate") ? { resistances: `mental=${greaterHero ? 10 : 5}` } : {}),
+    ...(source === 'Gleaming Cuirass' ? { named_armor_material: 'Silver (Standard-Grade)' } : {}),
+    ...(source === 'Dragonplate' ? { named_armor_material: 'Dragonhide' } : {}),
+  } }
+}
+
+export function additionalArmorSaveNotes(entry: ContentEntry | undefined, armor: OwnedArmor | undefined, save: string) {
+  if (!entry || !armor?.worn) return []
+  const source = entry.data.named_armor_source
+  const notes: string[] = []
+  if (source === 'Containment Contraption') notes.push(additionalArmorActive(armor, 'Activation 1')
+    ? '+2 circumstance against inhaled toxins and olfactory effects while the air supply is active (1 hour; ends if broken).'
+    : '+1 circumstance against inhaled toxins.')
+  if (source === 'Gleaming Cuirass') notes.push('+1 circumstance against emotion or possession effects.')
+  if (source === 'Dragonplate') {
+    const damage: Record<string, string> = { Arcane: 'force', Divine: 'spirit', Occult: 'mental', Primal: 'poison' }
+    const type = damage[String(entry.data.named_armor_dragon_tradition)]
+    if (type) notes.push(`Dragonhide: +1 circumstance against attacks and spells that deal ${type} damage; armor itself is immune to ${type}, not the wearer.`)
+  }
+  if (source === "Hero's Plate" || source === "Greater Hero's Plate")
+    notes.push(`+${source === "Greater Hero's Plate" ? 2 : 1} status against fear effects.`)
+  if (source === 'Blast Suit' && save === 'Reflex' && additionalArmorActive(armor, 'Activation 1'))
+    notes.push('+2 circumstance against area effects while locked; immobilized until you Interact to unlock.')
+  if (source === 'Living Leaf Weave' && armor.namedArmorFuelBonus && additionalArmorActive(armor, 'Activation 1'))
+    notes.push(`+${armor.namedArmorFuelBonus} item to ${save} DC against ${save === 'Fortitude' ? 'Grapple, Disarm, or Shove' : 'Trip'} attempts for 3 rounds; not a bonus to saving throws.`)
+  return notes.filter(() => source !== 'Living Leaf Weave' || save === 'Fortitude' || save === 'Reflex')
+    .map(note => `${entry.name}: ${note} Bonuses of the same type do not stack.`)
+}
+
+export function additionalArmorSkillNotes(entry: ContentEntry | undefined, armor: OwnedArmor | undefined, skill: string) {
+  if (!entry || !armor?.worn) return []
+  const source = String(entry.data.named_armor_source ?? '')
+  const notes: string[] = []
+  if (source.startsWith('Tales in Timber')) {
+    if (skill === 'Nature') notes.push(`+${source.endsWith('(Major)') ? 3 : 2} item to Recall Knowledge; can replace Occultism as primary caster of collective memories if you know the ritual.`)
+    if (skill === 'Deception' && additionalArmorActive(armor, 'Statue Disguise'))
+      notes.push('+2 item to checks and DCs to appear as an inanimate wooden statue while standing still, plus illusory disguise.')
+  }
+  if (source.startsWith('Tulgey Wood Breastplate') && skill === 'Intimidation')
+    notes.push(`${source.endsWith('(Greater)') ? '+3 item against animals, dryads, and plants. ' : ''}Demoralize animals and plants without the shared-language penalty.`)
+  if (source === 'Mantis Plate' && skill === 'Athletics') notes.push('+2 item to Athletics DC only; not to Athletics checks.')
+  if (source === 'Dragon Turtle Armor' && skill === 'Athletics') notes.push('Ignore armor check and Speed penalties when Swimming.')
+  if (source === 'Tideplate' && ['Athletics', 'Acrobatics'].includes(skill))
+    notes.push(`Ignore armor check penalty in water or similar liquids.${skill === 'Athletics' ? ' +2 item to Swim.' : ''}`)
+  if (source === 'Powered Full Plate' && skill === 'Athletics' && additionalArmorActive(armor, 'Activation 1') && armor.namedArmorFuelBonus)
+    notes.push(`+${armor.namedArmorFuelBonus} item to Force Open, High Jump, Long Jump, and Shove for 10 minutes.`)
+  if (source === 'Living Leaf Weave' && skill === 'Athletics' && additionalArmorActive(armor, 'Activation 1') && armor.namedArmorFuelBonus)
+    notes.push(`+${armor.namedArmorFuelBonus} item to Grapple for 3 rounds.`)
+  if (source === 'Forgotten Shell' && armor.namedArmorActive?.includes('Welded')
+    && ['Deception', 'Diplomacy', 'Intimidation', 'Performance'].includes(skill))
+    notes.push('Welded shut: roll twice and use the worse result; initial attitudes are one degree worse.')
+  return notes.map(note => `${entry.name}: ${note} Item bonuses do not stack.`)
+}

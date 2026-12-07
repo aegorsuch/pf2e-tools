@@ -139,6 +139,16 @@ export interface OwnedArmor {
   livingFlameActive?: boolean
   livingFlameUsed?: boolean
   ancestralFeatUsed?: boolean
+  namedArmorActive?: string[]
+  namedArmorUsed?: string[]
+  namedArmorFuel?: { name: string; bonus: number; item?: Character['equipment'][number] }
+  namedArmorFuelBonus?: number
+  namedArmorVictories?: string[]
+  namedArmorResistance?: string
+  namedArmorStored?: ({ kind: 'equipment'; item: Character['equipment'][number] }
+    | { kind: 'weapon'; item: OwnedWeapon })[]
+  namedArmorRetrieveAfter?: number
+  namedArmorRamDistance?: number
   shieldBraceShieldId?: string
   worn: boolean
   material?: 'Duskwood' | 'Duskwood (Standard-Grade)' | 'Duskwood (High-Grade)' | 'Orichalcum' | 'Keep Stone' | 'Grisantian Hide' | 'Grisantian Hide (Standard-Grade)' | 'Grisantian Hide (High-Grade)'

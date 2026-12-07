@@ -29,7 +29,7 @@ import { SearchableSelect } from './SearchableSelect'
 import { PickerSort, sortPickerOptions, type PickerSortOrder } from './PickerSort'
 import { GearSystemFilter } from './GearSystemFilter'
 import { matchesGearSystem, type GearSystem } from './gearSystem'
-import { BRIAR_MAX_SHARPNESS, briarSharpnessPoints, namedWeaponAbilities, namedWeaponEnhancements, namedWeaponStrikeNote } from './namedWeapons'
+import { BRIAR_MAX_SHARPNESS, UNHOLY_PLATE_HORNS, briarSharpnessPoints, namedWeaponAbilities, namedWeaponEnhancements, namedWeaponStrikeNote } from './namedWeapons'
 import { canRideSkyrider, kukriRunes, scimitarRunes, trickyPickRunes } from './builder'
 import { crimsonClawUsesVersatileSlashing, installedHardlightUpgrades, isFeatEffectActive, raptorialEdgeImproved, solarianOrbitalCrystals } from './builder'
 import { getSettings } from './settings'
@@ -49,6 +49,8 @@ import { weaponBoostChange, weaponBoostDamage } from './weaponBoost'
 import { clearItemGlitching, enduringGrenadeMods, enduringWeaponMods, setEnduringMod } from './mechanicEnduring'
 import { isScalingHideArmor, isSlithermawBane, namedArmorEnhancements, namedArmorRuneLimit } from './namedArmor'
 import { NamedArmorAbilities } from './NamedArmorAbilities'
+import { SpecificArmorAbilities } from './SpecificArmorAbilities'
+import { armorContentsRemovalChange } from './additionalArmor'
 import { EPHEMERAL_SHIELD_BASH, isUnifiedLegionShield, UNIFIED_LEGION_SHIELD, unifiedLegionMaterial } from './namedArmor'
 import { unifiedLegionWeaponRunes } from './builder'
 import { fulminatingShotDamage } from './fulminatingShot'
@@ -1605,7 +1607,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
   const livingSource = weapons.find((weapon) => weapon.livingWeapon && canBeLivingWeapon(c, entries, weapon))
   const saveWeapons = (next: OwnedWeapon[], extra?: Partial<Character>) => save({
     ...(livingSource ? { livingWeaponEnhancements: livingWeaponEnhancements(c, entries, livingSource) } : {}),
-    weapons: [...next.filter(weapon => !weapon.attachedTo && !additionalWeapons.some(extraWeapon => extraWeapon.id === weapon.id)
+    weapons: [...next.filter(weapon => weapon.id !== UNHOLY_PLATE_HORNS.id && !weapon.attachedTo && !additionalWeapons.some(extraWeapon => extraWeapon.id === weapon.id)
       && !entries.some(entry => entry.kind === 'weapon' && entry.id === weapon.id && entry.data.granted_by_heritage)),
       ...(c.weapons ?? []).filter((weapon) =>
       (isDuplicateVeskAttack(c, entries, weapon) || weapon.id === 'sf2e:soldier:offensive-defense'
@@ -1813,7 +1815,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const card = PLAYING_CARD_WEAPONS.some(option => option.id === w.id)
         const inherited = !!handwraps && unarmed
         const shieldBash = !!shieldSource && w.name === 'Shield Bash'
-        const fixed = w.id === OVERSIZED_THROW.id || shieldBash
+        const fixed = w.id === OVERSIZED_THROW.id || w.id === UNHOLY_PLATE_HORNS.id || shieldBash
         const hands = weaponHands(entries, w, c)
         const bowGrip = String(a.entry?.data.hands).trim() === '1+'
         const equipped = weaponEquipped(c, entries, w)
@@ -2243,7 +2245,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           {a.entry?.data.named_weapon_rules_missing && <small role="status">Named weapon enhancement details unavailable. Configure its runes and consult the item rules.</small>}
           {String(a.entry?.data.named_weapon_source ?? '').startsWith('Wintershot') && abilities.every(ability => ability.name === 'Summary' || ability.name === 'Senses')
             && <small role="status">Wintershot activation details unavailable. Sync content or open its item description.</small>}
-          {abilities.filter(ability => ability.name !== 'Summary' || namedSource === 'Spiral Athame')
+          {abilities.filter(ability => ability.name !== 'Summary' || ['Spiral Athame', 'Bloodstride Blade', 'Crimson Bluff', 'Fleshrender'].includes(namedSource))
             .sort((a, b) => a.name.localeCompare(b.name)).map(ability => <details key={ability.name}>
             <summary>{namedSource === 'Stoneraiser Javelin' && ability.name === 'Raise Stalagmites'
               ? <span className="named-weapon-activation-heading">{ability.name} <ActionIcon actions={ability.actions} />
@@ -2300,6 +2302,11 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               {namedSource === 'Calamity' && ability.name === 'Shatter Legions' && <span onClick={event => event.stopPropagation()}>
                 <DamageRoll name="Calamity Shatter Legions" actions="Two Actions" toggleResult
                   damage={{ label: 'Piercing', dice: 4, sides: 12, type: 'piercing' }} />
+              </span>}
+              {namedSource === 'Blood-Drinker' && ability.name === 'Wall of Sabers' && <span onClick={event => event.stopPropagation()}>
+                <MultipleDamageRoll name="Wall of Sabers" actions="Two Actions" damages={[
+                  { label: 'Slashing', dice: 10, sides: 6, type: 'slashing' },
+                  { label: 'Persistent bleed', dice: 4, sides: 6, type: 'persistent bleed' }]} />
               </span>}
               {namedSource === 'Gearblade' && ability.name === 'Grinding Disarm' && <span onClick={event => event.stopPropagation()}>
                 <DamageRoll name="Gearblade failure" actions="Reaction" toggleResult
@@ -2909,7 +2916,8 @@ export function ArmorList({ c, entries, save, part = 'all', hideSummaryShieldHea
         ...(saved && armorEntry(c, entries, saved.name, saved.id)?.data.named_armor
           && armorEntry(c, entries, saved.name, saved.id)?.data.automatic_fundamentals === true
           ? { potency: saved.potency, resilient: saved.resilient, material: saved.material } : {}),
-        runes, ...(!armor.worn ? { activeJetpack: undefined, activeForceField: false, entrenchMeleeActive: false, inheritorCloakRed: false, immortalSurvivalActive: false } : {}),
+        runes, ...(!armor.worn ? { activeJetpack: undefined, activeForceField: false, entrenchMeleeActive: false, inheritorCloakRed: false, immortalSurvivalActive: false,
+          ...(armor.namedArmorActive?.length ? { namedArmorActive: armor.namedArmorActive.filter(name => name === 'Welded') } : {}) } : {}),
         ...(!canWearWithAttachedArmor(armor, attached) ? { worn: saved?.worn ?? armor.worn } : {}) }
     }),
   ], ...(c.activeSpells?.includes(ANCESTRAL_AVATAR) && !next.some(armor => armor.worn && isAncestralEmbrace(armor.name))
@@ -3044,7 +3052,10 @@ export function ArmorList({ c, entries, save, part = 'all', hideSummaryShieldHea
             </SearchableSelect>}
             {a.id === INVENTOR_ARMOR_ID && <ArmorModifications c={c} entries={entries} save={save} />}
             {a.id !== INVENTOR_ARMOR_ID && displayEntryWithUnit?.description && !entry?.data.named_armor && <small>{displayEntryWithUnit.description}</small>}
-            <NamedArmorAbilities entry={displayEntryWithUnit} inlineSummary activations={activations}
+            {displayEntryWithUnit?.data.named_armor_source
+              ? <SpecificArmorAbilities entry={displayEntryWithUnit} armor={a} c={{ ...c, armors }} entries={entries}
+                save={save} update={patch => update(a.id, patch)} />
+              : <NamedArmorAbilities entry={displayEntryWithUnit} inlineSummary activations={activations}
               uses={avatarUsageKey ? {
                 'Ancestry Feat': <span className="focus-tracker" role="group" aria-label={`${a.ancestralFeatUsed ? 0 : 1} of 1 Ancestry Feat uses remaining`}
                   onClick={event => event.stopPropagation()}>
@@ -3074,7 +3085,7 @@ export function ArmorList({ c, entries, save, part = 'all', hideSummaryShieldHea
               active: !!c.activeSpells?.includes(ANCESTRAL_AVATAR) && a.worn,
               disabled: !a.worn,
               toggle: () => save(spellActiveChange(c, ANCESTRAL_AVATAR, !c.activeSpells?.includes(ANCESTRAL_AVATAR))),
-            } : undefined} />
+            } : undefined} />}
             {hasArmorEntrenchMelee(a.name) && <div className="row">
               <button type="button" className={`spell-action-button${a.entrenchMeleeActive ? ' on' : ''}`}
                 aria-label={`${a.entrenchMeleeActive ? 'End' : 'Activate'} Entrench Melee: ${labelName}`}
@@ -3202,7 +3213,7 @@ export function ArmorList({ c, entries, save, part = 'all', hideSummaryShieldHea
             {!granted && <button type="button" className="spell-remove" aria-label={`Remove ${labelName}`} title="Remove"
               onClick={() => confirmRemoval(`armor "${labelName}"`, () => saveArmors(armors.filter((x) => x.id !== a.id),
                 { ...(c.mechanicEnduringMod?.kind === 'armor' && c.mechanicEnduringMod.item === a.id ? setEnduringMod(c) : {}),
-                  ...clearItemGlitching(c, 'armor', a.id) }))}>×</button>}
+                  ...clearItemGlitching(c, 'armor', a.id), ...armorContentsRemovalChange(c, a) }))}>×</button>}
           </article>
         )
       })}</>}

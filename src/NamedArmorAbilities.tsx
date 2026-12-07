@@ -18,7 +18,12 @@ export function NamedArmorAbilities({ entry, inlineSummary = false, avatar, acti
       ? <div className="col" key={ability.name}>{ability.paragraphs.map((paragraph, index) => <small key={index}>{paragraph}</small>)}</div>
       : <details key={ability.name}>
       <summary>{ability.name} {damageRolls?.[ability.name]
-        ? <span onClick={event => event.stopPropagation()}><DamageRoll {...damageRolls[ability.name]} actions={ability.actions} /></span>
+        ? <span onClick={event => event.stopPropagation()}>
+          {activations?.[ability.name] && <button type="button" className={`spell-action-button${activations[ability.name].active ? ' on' : ''}`}
+            aria-label={activations[ability.name].label} aria-pressed={!!activations[ability.name].active}
+            disabled={activations[ability.name].disabled}
+            onClick={event => { event.preventDefault(); event.stopPropagation(); activations[ability.name].toggle() }}><ActionIcon actions={ability.actions} /></button>}
+          <DamageRoll {...damageRolls[ability.name]} actions={activations?.[ability.name] ? undefined : ability.actions} /></span>
         : activations?.[ability.name]
         ? <button type="button" className={`spell-action-button${activations[ability.name].active ? ' on' : ''}`}
           aria-label={activations[ability.name].label} aria-pressed={!!activations[ability.name].active}

@@ -2,6 +2,7 @@ import Dexie, { type EntityTable } from 'dexie'
 import type { Character, ContentEntry } from './types'
 import { normalizeAcolyte } from './backgrounds'
 import { REMOVED_FULL_PLATE_NAMES } from './namedArmor'
+import { additionalArmorName } from './additionalArmor'
 
 export const db = new Dexie('2e-builder') as Dexie & {
   characters: EntityTable<Character, 'id'>
@@ -84,11 +85,16 @@ export async function ensureSupplementalContent() {
       })
       const weapons = mobile.weapons?.map(weapon => weapon.name === 'Finesse Scimitar'
         ? { ...weapon, name: 'Scimitar' } : weapon)
-      const armors = mobile.armors?.filter(armor => !removedArmorNames.has(armor.name))
+      const renameArmor = <T extends { name: string }>(armor: T): T => {
+        const name = mobile.systems.includes('pf2e') ? additionalArmorName(armor.name) : armor.name
+        return name === armor.name ? armor : { ...armor, name }
+      }
+      const armors = mobile.armors?.filter(armor => !removedArmorNames.has(armor.name)).map(renameArmor)
       const equipment = mobile.equipment
         .filter(item => !removedEquipmentNames.has(item.name))
-        .map(item => item.name === 'Finesse Scimitar' ? { ...item, name: 'Scimitar' } : item)
-      const armorChanged = !!armors && armors.length !== mobile.armors?.length
+        .map(item => item.name === 'Finesse Scimitar' ? { ...item, name: 'Scimitar' } : renameArmor(item))
+      const armorChanged = !!armors && (armors.length !== mobile.armors?.length
+        || armors.some((armor, index) => armor !== mobile.armors?.[index]))
       const updated = feats.some((feat, index) => feat !== mobile.feats[index])
         || weapons?.some((weapon, index) => weapon !== mobile.weapons?.[index])
         || armorChanged || equipment.length !== mobile.equipment.length

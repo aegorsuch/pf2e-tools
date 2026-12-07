@@ -1,5 +1,6 @@
 import type { Character, ContentEntry, OwnedArmor } from './types'
 import { automaticArmigerRunes, automaticArmorFundamentals } from './grantedArmor'
+import { isAdditionalArmor, prepareAdditionalArmor } from './additionalArmor'
 
 const ANCESTRAL_LEATHER = 'Ancestral Embrace Leather Armor'
 export const HEAVY_HIDE_ARMOR: ContentEntry = {
@@ -129,7 +130,7 @@ export const isUnifiedLegionShield = (name?: string) =>
 export const unifiedLegionMaterial = (level: number) => `Orichalcum (${level >= 18 ? 'High' : 'Standard'}-Grade)`
 
 export function isNamedArmor(name: string) {
-  return ARMORS.has(name) || isSpecialBreastplate(name) || isBastionNamedArmor(name) || isScalingPlateVariant(name)
+  return ARMORS.has(name) || isAdditionalArmor(name) || isSpecialBreastplate(name) || isBastionNamedArmor(name) || isScalingPlateVariant(name)
 }
 
 const WEAVE_ARMORS = new Set(["Slithermaw's Bane"])
@@ -161,7 +162,28 @@ function plateVariants(item: ContentEntry): (ContentEntry & { baseOverride?: str
 }
 
 export function makeNamedArmorEntries(entries: ContentEntry[], runes: { name: string }[]) {
-  return entries.filter(item => item.kind === 'item' && !item.deleted && item.systems.includes('pf2e') && ARMORS.has(item.name))
+  const seen = new Set<string>()
+  const prepared = entries.filter(item => item.kind === 'item' && !item.deleted && item.systems.includes('pf2e')
+      && (ARMORS.has(item.name) || isAdditionalArmor(item.name)))
+    .map(item => prepareAdditionalArmor(item, entries))
+    .flatMap(item => item.data.named_armor_source === 'Dragonplate' ? [
+      { ...item, data: { ...item.data, named_armor_resolver_only: true } },
+      ...['Arcane', 'Divine', 'Occult', 'Primal'].map(tradition => ({
+        ...item, id: `${item.id}:${tradition.toLowerCase()}`, name: `${item.name} (${tradition})`,
+        data: { ...item.data, named_armor_dragon_tradition: tradition },
+      })),
+    ] : [item])
+  const priced = new Set(prepared.filter(item => item.data.named_armor_source && item.data.price).map(item => item.name))
+  const graded = new Set(prepared.filter(item => item.data.named_armor_source && /equipment-\d+-\d+$/.test(item.id)).map(item => item.name))
+  return prepared
+    .filter(item => {
+      if (!item.data.named_armor_source) return true
+      if (graded.has(item.name) && !/equipment-\d+-\d+$/.test(item.id)) return false
+      if (!item.data.price && priced.has(item.name)) return false
+      if (seen.has(item.name)) return false
+      seen.add(item.name)
+      return true
+    })
     .flatMap(item => item.name === 'Ancestral Embrace' ? ancestralEmbraceVariants(item)
       : SCALING_HIDE_ARMORS[item.name] ? [scalingHideArmorVariant(item)]
       : SCALING_GRISANTIAN_BASE_VARIANTS[item.name] ? scalingGrisantianArmorVariants(item)
@@ -176,9 +198,10 @@ export function makeNamedArmorEntries(entries: ContentEntry[], runes: { name: st
         && entry.systems.includes('pf2e') && entry.name.toLowerCase() === baseName.toLowerCase())
         ?? (baseName === HEAVY_HIDE_ARMOR.name && entries.some(entry => entry.kind === 'armor'
           && !entry.deleted && entry.systems.includes('pf2e') && entry.name === 'Hide Armor') ? HEAVY_HIDE_ARMOR : undefined))
-      const enchantment = /\+([1-4])\s+([^.!?\n]{0,100}?)\b(?:leather armor|heavy hide armor|hide armor|elven chain|bastion plate|full plate|breastplate|scroll robes|explorer.{1,4}s clothing)\b/i.exec(item.description)
+      const enchantments = [...item.description.matchAll(/\+([1-4])\s+([^.!?\n]{0,100}?)\b(?:leather armor|heavy hide armor|hide armor|elven chain|bastion plate|full plate|breastplate|leaf weave|mantis shell|scroll robes|explorer.{1,4}s clothing)\b/gi)]
+      const enchantment = item.data.named_armor_source ? enchantments.at(-1) : enchantments[0]
       if (!base || /\belven chain\b/i.test(item.description) && !elven
-        || !enchantment && !isScalingHideArmor(item.name) && !isScalingGrisantianArmor(item.name)) return []
+        || !enchantment && !isScalingHideArmor(item.name) && !isScalingGrisantianArmor(item.name) && !item.data.named_armor_source) return []
       let properties = ` ${enchantment?.[2].toLowerCase() ?? ''} `
       const scalingHideName = SCALING_HIDE_ARMORS[item.name] ?? (isScalingHideArmor(item.name) ? item.name : undefined)
       const fixed: string[] = [
@@ -458,7 +481,8 @@ export function namedArmorAbilities(entry?: ContentEntry) {
           : isInheritorPlate(entry.name) && index === 0 ? RED_CLOAK_OF_THE_INHERITOR
           : isUnifiedLegionShield(entry.name) && index === 0 ? EPHEMERAL_SHIELD_BASH
           : named?.[1].trim() ?? `Activation ${index + 1}`,
-        actions: match[1] === 'Destruction' ? undefined : ACTIONS[entry.name]?.[index],
+        actions: match[1] === 'Destruction' ? undefined
+          : ACTIONS[entry.name]?.[index] ?? (String(entry.data.item_activation_actions ?? '').split(';')[index] || undefined),
         paragraphs: paragraphs(named ? section.slice(named[0].length) : section),
       }
     }),

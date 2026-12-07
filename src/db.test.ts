@@ -67,6 +67,25 @@ beforeEach(() => {
   })
 })
 
+it('renames named armor copies without losing enhancements and leaves already-migrated characters unchanged', async () => {
+  const armor = { id: 'armor', name: "Autumn's Embrace", potency: 3, resilient: 2, runes: ['Shadow'], worn: true }
+  const character: Character = { id: 'armor-names', systems: ['pf2e'], name: 'Test', level: 12,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], armors: [armor], equipment: [{ name: 'Vernai Shell', qty: 1 }, { name: 'Tideplate', qty: 1 }],
+    lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 1 }
+  mocks.characters.toArray.mockResolvedValueOnce([character])
+  await ensureSupplementalContent()
+  expect(mocks.characters.put).toHaveBeenCalledWith(expect.objectContaining({
+    armors: [{ ...armor, name: "Autumn's Embrace Leaf Weave Armor" }],
+    equipment: [{ name: 'Vernai Mantis Shell', qty: 1 }, { name: 'Tideplate Full Plate', qty: 1 }],
+  }))
+  const migrated = mocks.characters.put.mock.calls[0][0]
+  mocks.characters.put.mockClear()
+  mocks.characters.toArray.mockResolvedValueOnce([migrated])
+  await ensureSupplementalContent()
+  expect(mocks.characters.put).not.toHaveBeenCalled()
+})
+
 it('retires only the bundled Primal Nimbleness entry without changing saved characters', async () => {
   const entry: ContentEntry = {
     id: 'homebrew:primal-nimbleness', name: 'Primal Nimbleness', kind: 'feat', source: 'homebrew',
