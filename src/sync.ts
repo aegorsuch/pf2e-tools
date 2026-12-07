@@ -85,21 +85,28 @@ async function fetchRemoteIndex(table: Table) {
 // Last-write-wins sync keyed on updatedAt. Rows are stored as { id, user_id, updated_at, body }.
 async function syncTable(table: Table, userId: string) {
   if (!supabase) return
-  const local = (await (table === 'characters' ? db.characters.toArray() : db.content.where('source').equals('homebrew').toArray())) as {
-    id: string
-    updatedAt: number
-  }[]
+  // Compare via the updatedAt index so unchanged characters (and their pictures) are never loaded.
+  let stamps: { id: string; updatedAt: number }[]
+  if (table === 'characters') {
+    const ordered = db.characters.orderBy('updatedAt')
+    const [ids, times] = await Promise.all([ordered.primaryKeys(), db.characters.orderBy('updatedAt').keys()])
+    stamps = ids.map((id, i) => ({ id: String(id), updatedAt: Number(times[i]) }))
+  } else {
+    stamps = (await db.content.where('source').equals('homebrew').toArray()) as { id: string; updatedAt: number }[]
+  }
   const remote = await fetchRemoteIndex(table)
 
-  const toPush = local
-    .filter((l) => (remote.get(l.id) ?? -1) < l.updatedAt)
-    .map((l) => ({ id: l.id, user_id: userId, updated_at: l.updatedAt, body: l }))
+  const pushStamps = stamps.filter((l) => (remote.get(l.id) ?? -1) < l.updatedAt)
+  const bodies = table === 'characters'
+    ? (await db.characters.bulkGet(pushStamps.map(stamp => stamp.id))).filter((body): body is NonNullable<typeof body> => !!body)
+    : pushStamps as unknown as { id: string; updatedAt: number }[]
+  const toPush = bodies.map((l) => ({ id: l.id, user_id: userId, updated_at: l.updatedAt, body: l }))
   for (const c of chunks(toPush, CHUNK)) {
     const { error } = await supabase.from(table).upsert(c)
     if (error) throw error
   }
 
-  const localMap = new Map(local.map((l) => [l.id, l.updatedAt]))
+  const localMap = new Map(stamps.map((l) => [l.id, l.updatedAt]))
   const toPull = [...remote].filter(([id, at]) => (localMap.get(id) ?? -1) < at).map(([id]) => id)
   for (const c of chunks(toPull, 100)) {
     const { data, error } = await supabase.from(table).select('body').in('id', c)

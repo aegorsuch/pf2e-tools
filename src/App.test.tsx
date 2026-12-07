@@ -11,7 +11,11 @@ vi.mock('dexie-react-hooks', () => ({ useLiveQuery: (query: () => unknown) => {
 } }))
 vi.mock('./db', () => ({
   db: {
-    characters: { filter: () => ({ toArray: () => state.characters }) },
+    characters: {
+      filter: () => ({ toArray: () => state.characters }),
+      get: (id: string) => ({ then: (resolve: (value: Character | undefined) => unknown) => resolve(state.characters.find(c => c.id === id)) }),
+      toArray: () => Promise.resolve(state.characters),
+    },
     content: {
       where: () => ({
         equals: () => ({ toArray: () => [] }),

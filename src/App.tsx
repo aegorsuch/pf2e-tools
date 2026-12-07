@@ -151,9 +151,21 @@ export default function App() {
   useEffect(() => onAuthChange(setUser, setAuthError), [])
   // Start backups only once signed in; the first run also pulls data from other devices
   useEffect(() => (userId ? startAutoSync(setStatus) : undefined), [userId])
-  const characters = useLiveQuery(() => db.characters.filter((c) => !c.deleted).toArray(), [])
-  const deityLores = useMemo(() => characterDeityLores(characters ?? []), [characters])
-  const editingCharacter = characters?.find((c) => c.id === editingId)
+  // While editing, only the open character is watched; reading every saved character on each edit is costly on phones.
+  const listing = !editingId
+  const characters = useLiveQuery(() => (listing ? db.characters.filter((c) => !c.deleted).toArray() : undefined) as Promise<import('./types').Character[] | undefined>, [listing])
+  const editingLoad = useLiveQuery(() => (editingId ? db.characters.get(editingId).then(record => ({ id: editingId, record })) : undefined) as Promise<{ id: string; record?: import('./types').Character } | undefined>, [editingId])
+  const loadedEditing = editingLoad?.id === editingId ? editingLoad : undefined
+  const editingCharacter = loadedEditing?.record && !loadedEditing.record.deleted ? loadedEditing.record : undefined
+  const [otherLores, setOtherLores] = useState<string[]>([])
+  useEffect(() => {
+    if (!editingId) return
+    let live = true
+    void db.characters.toArray().then(list => { if (live) setOtherLores(characterDeityLores(list)) })
+    return () => { live = false }
+  }, [editingId])
+  const deityLores = useMemo(() => characterDeityLores(editingCharacter ? [editingCharacter] : characters ?? [], editingId ? otherLores : []),
+    [characters, editingCharacter, editingId, otherLores])
   useEffect(() => {
     let live = true
     if (!characters?.length || editingId) return () => { live = false }
@@ -165,10 +177,10 @@ export default function App() {
     return () => { live = false }
   }, [characters?.length, editingId])
   useEffect(() => {
-    if (editingId && editingId === restoredCharacter.id && characters && !editingCharacter) {
+    if (editingId && editingId === restoredCharacter.id && loadedEditing && !editingCharacter) {
       if (openCharacter(null)) setNavigationError('The previously opened character is no longer available.')
     }
-  }, [characters, editingCharacter, editingId, openCharacter, restoredCharacter.id])
+  }, [loadedEditing, editingCharacter, editingId, openCharacter, restoredCharacter.id])
   const neededSystems = editingCharacter?.systems ?? draft?.systems
   const neededKey = neededSystems?.slice().sort().join(',') ?? ''
   const requestKey = neededKey ? `${editingId ?? 'draft'}:${neededKey}:${catalogRetry}` : ''
@@ -337,7 +349,7 @@ export default function App() {
             : <p>Loading character content...</p>}
           <button type="button" onClick={() => openCharacter(null)}>Back to characters</button>
         </div>)}
-      {editingId && !characters && <p role="status">Loading character...</p>}
+      {editingId && !loadedEditing && <p role="status">Loading character...</p>}
 
       {!editingId && <>
       <div className="home-section-heading">
