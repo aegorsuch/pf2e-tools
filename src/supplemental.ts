@@ -518,14 +518,6 @@ export function migrateCopiedFeats(c: Character): Character {
     ? { ...c, feats, entryIds } : c
 }
 
-export function migrateMobileHunt(c: Character): Character {
-  const feats = c.feats.map(feat => feat.name === 'Mobile Hunter'
-    && feat.type === 'Class Feat' && (!feat.sourceId || feat.sourceId === 'homebrew:mobile-hunter')
-    && (!feat.slot || feat.slot.startsWith('class:'))
-    ? { ...feat, name: 'Mobile Hunt' } : feat)
-  return feats.some((feat, index) => feat !== c.feats[index]) ? { ...c, feats } : c
-}
-
 export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[] {
   const nimbleClasses = ['Champion', 'Envoy', 'Fighter', 'Gunslinger', 'Monk', 'Operative', 'Ranger', 'Rogue', 'Swashbuckler']
   const guardbreakClasses = ['Champion', 'Commander', 'Druid', 'Exemplar', 'Fighter', 'Guardian', 'Inventor', 'Runesmith', 'Solarian']
@@ -778,9 +770,6 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
       { class: 'Ranger', actions: 'Single Action', requirements: 'You are carrying a sheathed weapon.' }),
     homebrewFeat('instinctive-hunt', 'Instinctive Hunt', 1, ['Ranger'],
       'You draw or shift your weapon and designate a single creature as your prey to focus your attacks against that creature. You Interact to draw a weapon, shift your weapon, or Switch Hands and then Hunt Prey.',
-      { class: 'Ranger', actions: 'Single Action' }),
-    homebrewFeat('mobile-hunter', 'Mobile Hunt', 1, ['Ranger', 'Traversal'],
-      "You're rarely still, and you've learned to reliably hunt your target even while moving. You Stride and then Hunt Prey.",
       { class: 'Ranger', actions: 'Single Action' }),
     homebrewFeat('divine-warrior', 'Divine Warrior', 1, ['Champion'],
       'You learn the divine lance and needle darts cantrips. They count as paladin spells for you, and Charisma is your spellcasting ability for them.',

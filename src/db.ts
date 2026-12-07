@@ -32,13 +32,12 @@ export async function ensureSupplementalContent() {
   const {
     DISARMING_RUNE, BLEED_MODULE, WOUNDING_MODULE_TACTICAL, GRAPPLING_MODULE, GRAPPLING_RUNE, PARRYING_RUNE, THROWING_RUNE,
     SHOVING_MODULE, SHOVING_RUNE, POISON_RUNE, GREATER_POISON_RUNE, HAFT_STRIKER_WEAPON, HUNTERS_ARROWHEADS, KILLERS_BELT_MAJOR, MAZMEZZ_DEITY,
-    PLASMA_ARRAY, SUPERIOR_DATAJACK, GREATER_GENETIC_BACKUP, PILOTING_INTERFACES, CYBERNETIC_GRADES, ADVANCED_PILOTING_INSTRUMENTS, homebrewCharacterOptions, homebrewCompanions, homebrewWeapons, migrateCopiedFeats, migrateMobileHunt,
+    PLASMA_ARRAY, SUPERIOR_DATAJACK, GREATER_GENETIC_BACKUP, PILOTING_INTERFACES, CYBERNETIC_GRADES, ADVANCED_PILOTING_INSTRUMENTS, homebrewCharacterOptions, homebrewCompanions, homebrewWeapons, migrateCopiedFeats,
     removeColdIronTusks, BLOODRAGER_INSIGHTS, rangerHomebrewFeats, rangerHomebrewSpells,
   } = supplemental
   await db.transaction('rw', db.content, db.characters, async () => {
     const tusks = await db.content.get('homebrew:cold-iron-tusks')
     if (tusks && !tusks.deleted) await removeEntry(tusks.id)
-    const mobileHunter = await db.content.get('homebrew:mobile-hunter')
     const featRenames = new Map<string, { id: string; name: string }>()
     for (const { tradition } of BLOODRAGER_INSIGHTS) {
       const id = `homebrew:bloodragers-insight-${tradition.toLowerCase()}`
@@ -50,9 +49,14 @@ export async function ensureSupplementalContent() {
     const relentlessQuarry = await db.content.get('homebrew:relentless-quarry')
     if (!relentlessQuarry || relentlessQuarry.updatedAt === 1 && !relentlessQuarry.deleted)
       featRenames.set('Relentless Quarry', { id: 'homebrew:relentless-quarry', name: 'Relentless Hunter' })
+    const fellingArrow = await db.content.get('homebrew:felling-arrow')
+    if (!fellingArrow || fellingArrow.updatedAt === 1 && !fellingArrow.deleted)
+      featRenames.set('Felling Arrow', { id: 'homebrew:felling-arrow', name: 'Felling Strike' })
+    const mobileHunter = await db.content.get('homebrew:mobile-hunter')
+    if (mobileHunter?.source === 'homebrew' && mobileHunter.updatedAt === 1 && !mobileHunter.deleted) await removeEntry(mobileHunter.id)
     for (const character of await db.characters.toArray()) {
       const migrated = migrateCopiedFeats(normalizeAcolyte(removeColdIronTusks(character)))
-      const mobile = !mobileHunter || mobileHunter.updatedAt === 1 && !mobileHunter.deleted ? migrateMobileHunt(migrated) : migrated
+      const mobile = migrated
       const feats = mobile.feats.map(feat => {
         const rename = featRenames.get(feat.name)
         return rename && (!feat.sourceId || feat.sourceId === rename.id) ? { ...feat, name: rename.name } : feat
@@ -120,7 +124,7 @@ export async function ensureSupplementalContent() {
         'homebrew:sarkorian-direwolf', 'homebrew:snow-leopard', 'homebrew:ranger-twinned-defense-stance', 'homebrew:thunder-and-fang',
         'homebrew:avenger-twin-parry', 'homebrew:avenger-twinned-defense-stance', 'homebrew:dervish-dance', 'homebrew:guardbreak',
         'homebrew:ignition-divine', 'homebrew:tailwind-divine', 'homebrew:poison-dart',
-        'homebrew:persistent-magic-hide', 'homebrew:mobile-hunter', 'homebrew:divine-warrior', 'homebrew:primal-warrior', 'homebrew:instinctive-support',
+        'homebrew:persistent-magic-hide', 'homebrew:divine-warrior', 'homebrew:primal-warrior', 'homebrew:instinctive-support',
         'homebrew:ears-of-the-forest-druid', 'homebrew:ears-of-the-forest-ranger', 'homebrew:opening-stance-ranger',
         'homebrew:versatile-envoy', 'homebrew:versatile-operative', 'homebrew:versatile-researcher', PLASMA_ARRAY.id, SUPERIOR_DATAJACK.id, GREATER_GENETIC_BACKUP.id].includes(entry.id)
         || rangerIds.has(entry.id)

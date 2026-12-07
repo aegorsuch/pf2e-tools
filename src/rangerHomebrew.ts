@@ -12,11 +12,11 @@ type RangerFeat = {
 const actionCosts: Record<string, string> = Object.fromEntries([
   ...['Frostbound Resolve', 'Icebound Quarry', 'Relentless Hunter'].map(name => [name, 'Free Action']),
   ...['Protect Me!', 'Victorious Momentum', 'Coordinated Volley', 'Intercepting Shot'].map(name => [name, 'Reaction']),
-  ...['Terrain Tactician', 'Expose the Hidden', 'Shifting Pursuit', 'Felling Arrow',
+  ...['Terrain Tactician', 'Expose the Hidden', 'Shifting Pursuit', 'Felling Strike',
     'Quarry without Limit', 'Apex Instinct'].map(name => [name, 'Single Action']),
   ...['Dread Mark', 'Cross-Range Rhythm', 'Thrown Pursuit', 'Toppling Execution',
     "Companion's Follow-Through", 'Press or Withdraw', 'Skyfall Arrow', 'Anatomical Exploit',
-    'Bloodtrail Assault', 'Shardburst', 'Echo Shot', 'Verdant Bulwark'].map(name => [name, 'Two Actions']),
+    'Bloodtrail Assault', 'Shardburst', 'Echo Strike', 'Verdant Bulwark'].map(name => [name, 'Two Actions']),
   ['Sweeping Pursuit', 'Three Actions'],
 ])
 
@@ -65,7 +65,7 @@ const feats: RangerFeat[] = [
     data: { prerequisite: 'animal companion', requirements: 'Your animal companion is adjacent to the target.' } },
   { id: 'press-or-withdraw', name: 'Press or Withdraw', level: 8,
     description: "Make a melee Strike. If it hits, you can Shove the target. This Shove uses the same multiple attack penalty as the Strike and doesn't count toward your multiple attack penalty, but you must Stride after the pushed creature. If the Strike misses, you can Step up to three times, each of which must take you farther from the target. You can Hide if, after the Steps, you have cover or concealment from the target." },
-  { id: 'felling-arrow', name: 'Felling Arrow', level: 8, traits: ['Flourish'],
+  { id: 'felling-arrow', name: 'Felling Strike', level: 8, traits: ['Flourish'],
     description: "Make a ranged Strike. If it hits and deals damage to a flying target, the target falls up to 120 feet but takes no damage from the fall. The creature can't Fly, Leap, levitate, or otherwise leave the ground until the end of your next turn." },
   { id: 'patient-ambusher', name: 'Patient Ambusher', level: 8,
     description: 'Prerequisites master in Survival\n\nWhen you Ready a Strike against your Hunted Prey, doing so requires only 1 action instead of 2 actions.',
@@ -106,7 +106,7 @@ const spells: Pick<ContentEntry, 'id' | 'name' | 'level' | 'traits' | 'descripti
     data: { warden_spell_tier: 'Initiate', range: 30, range_text: '30 feet', target: '1 creature', sourceBook: 'Homebrew' },
   },
   {
-    id: 'homebrew:echo-shot', name: 'Echo Shot', level: 2,
+    id: 'homebrew:echo-strike', name: 'Echo Strike', level: 2,
     traits: ['Uncommon', 'Focus', 'Manipulate', 'Sonic', 'Ranger'],
     description: "**Requirements** You're wielding a loaded ranged weapon or a ranged weapon with reload 0.\n**Range** your weapon's range\n**Targets** 1 creature\n\nYou infuse a projectile with resonating primal energy before firing it. Make a ranged Strike against the target.\n\nIf the Strike hits, it deals its normal damage, and the target takes 4d6 sonic damage with a basic Fortitude save against your spell DC.\n\nHit or miss, the projectile erupts in a deafening echo. Each creature other than the target within a 10-foot emanation centered on the target takes 4 sonic damage with a basic Fortitude save.\n\n**Heightened (+1)** Increase the additional sonic damage on the Strike by 1d6, and the sonic damage from the explosion by 2.",
     data: { warden_spell_tier: 'Advanced', range_text: "your weapon's range", target: '1 creature', sourceBook: 'Homebrew' },
