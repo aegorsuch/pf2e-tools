@@ -108,9 +108,8 @@ const LEVELED_SUBCLASS_CLASSES = ['Alchemist', 'Animist', 'Barbarian', 'Champion
 const NONE: ContentEntry[] = []
 
 const slotsKey = (c: Character) => JSON.stringify([c.extraSlots, c.dismissedFeatSlots])
-const slotCount = (c: Character) => c.extraSlots.reduce((total, slot) => total + slot.count, 0)
-const removesOnlyBlankSlots = (current: Character, next: Character) =>
-  (slotCount(next) < slotCount(current) || (next.dismissedFeatSlots?.length ?? 0) > (current.dismissedFeatSlots?.length ?? 0))
+const changesOnlyBlankSlots = (current: Character, next: Character) =>
+  slotsKey(next) !== slotsKey(current)
   && withoutStamp({ ...next, extraSlots: [], dismissedFeatSlots: undefined }) === withoutStamp({ ...current, extraSlots: [], dismissedFeatSlots: undefined })
 const withoutStamp = (c: Character) => JSON.stringify(c, function (this: unknown, property: string, value: unknown) {
   return this === c && (property === 'updatedAt' || property === 'picture') ? undefined : value
@@ -699,8 +698,8 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       const next = applyPatch(current, patch)
       // No-op saves (e.g. migrations that find nothing to change) must not bump updatedAt and trigger a backup.
       const unchanged = next.picture === current.picture && withoutStamp(next) === withoutStamp(current)
-      // Removing a blank slot keeps the old stamp so it isn't re-uploaded; the next real edit backs it up.
-      const quiet = !unchanged && removesOnlyBlankSlots(current, next)
+      // Adding or removing a blank slot keeps the old stamp so it isn't re-uploaded; the next real edit backs it up.
+      const quiet = !unchanged && changesOnlyBlankSlots(current, next)
       if (quiet) next.updatedAt = current.updatedAt
       if (!unchanged) await db.characters.put(next)
       if (pendingRef.current?.seq === seq) {
