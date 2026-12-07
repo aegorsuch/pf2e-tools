@@ -144,7 +144,7 @@ export async function ensureSupplementalContent() {
         'homebrew:ignition-divine', 'homebrew:tailwind-divine', 'homebrew:poison-dart',
         'homebrew:persistent-magic-hide', 'homebrew:divine-warrior', 'homebrew:primal-warrior', 'homebrew:instinctive-support',
         'homebrew:ears-of-the-forest-druid', 'homebrew:ears-of-the-forest-ranger', 'homebrew:opening-stance-ranger',
-        'homebrew:versatile-envoy', 'homebrew:versatile-operative', 'homebrew:versatile-researcher', PLASMA_ARRAY.id, SUPERIOR_DATAJACK.id, GREATER_GENETIC_BACKUP.id].includes(entry.id)
+        'homebrew:barbarian-bloodsense', 'homebrew:versatile-envoy', 'homebrew:versatile-operative', 'homebrew:versatile-researcher', PLASMA_ARRAY.id, SUPERIOR_DATAJACK.id, GREATER_GENETIC_BACKUP.id].includes(entry.id)
         || rangerIds.has(entry.id)
         || entry.id.startsWith('homebrew:bloodragers-insight-') || entry.id.startsWith('homebrew:piloting-interface-') || entry.id.startsWith('homebrew:cybernetic-') || entry.id.startsWith('homebrew:augmented-body-')
         || entry.id.startsWith('homebrew:laser-focus-rifle') || entry.id.startsWith('homebrew:liminal-focus-rifle'))

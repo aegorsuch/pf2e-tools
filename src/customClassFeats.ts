@@ -18,7 +18,7 @@ const barbarian: CustomFeat[] = [
     trigger: 'A creature you can see targets you with an attack.',
     description: 'The attacker attempts a Will save against your class DC. On a success, its attack takes a -1 circumstance penalty; on a failure, -2. On a critical failure, it also becomes frightened 1.' },
   { name: 'Bloodsense', level: 2,
-    description: 'While Searching, gain a +1 circumstance bonus to Perception and Seek checks involving creatures below half HP. Against such creatures within 15 feet, gain a +2 circumstance bonus to Perception checks.' },
+    description: 'Through the haze of battle, you feel the weakening heartbeats of wounded prey. Your instincts sharpen at the scent and sound of weakened prey. When you focus your attention, you can pick up the subtle signs of fading vitality.\n\nWhile you are actively Searching, you gain a +1 circumstance bonus to Perception checks and Seek checks involving any creatures that are below half their maximum Hit Points.\n\nIf a creature that is below half HP is within 15 feet of you, you gain a +2 circumstance bonus to Perception checks involving that creature.' },
   { name: 'Reckless Smash', level: 4, traits: ['Rage', 'Attack', 'Flourish'], actions: 'Single Action',
     description: 'Make a Strike with an additional failure effect. The source does not specify that effect; it says the extra dice increase to two at level 10 and three at level 18.' },
   { name: 'Crushing Intimidation', level: 4, traits: ['Rage', 'Attack', 'Flourish'], actions: 'Two Actions',

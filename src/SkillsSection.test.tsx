@@ -899,6 +899,18 @@ it("shows Cavalier's Banner's conditional Will save and DC without changing ordi
   expect(defenseSummary(standard, [ranger])).toEqual(defenseSummary({ ...standard, feats: c.feats }, [ranger]))
 })
 
+it('shows Bloodsense conditions without increasing ordinary Perception', () => {
+  const c: Character = { ...base, level: 2, className: 'Barbarian',
+    feats: [{ name: 'Bloodsense', type: 'Class Feat', level: 2 }] }
+  const render = (character: Character) => renderToStaticMarkup(
+    <SkillsSection c={character} entries={[]} save={() => {}} part="senses" />)
+  const html = render(c)
+  expect(html).toContain('below half their maximum HP while actively Searching')
+  expect(html).toContain('within 15 feet, use a +2 circumstance bonus')
+  expect(defenseSummary(c, [])).toEqual(defenseSummary({ ...c, feats: [] }, []))
+  expect(render({ ...c, level: 1 })).not.toContain('below half their maximum HP while actively Searching')
+})
+
 it('shows conditional Gnome defenses without changing ordinary modifiers', () => {
   const feats = ['Fey Fellowship', 'Illusion Sense', 'Grim Insight'].map(name =>
     ({ name, type: 'Ancestry Feat', level: 1 }))

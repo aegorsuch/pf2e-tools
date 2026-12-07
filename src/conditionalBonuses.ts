@@ -41,6 +41,7 @@ export const CONDITIONAL_BONUSES: ConditionalBonus[] = [
   check('Harmonic Sensitivity', 'Performance', 2, 'to mimic speech or a specific sound you heard within the last week'),
   check('Scrupulous Stalker', 'Perception', 2, 'to Seek while using electromagnetic sense'),
   check('Predatory Trance', 'Perception', 2, 'to Seek the chosen creature'),
+  check('Bloodsense', 'Perception', 1, 'to Perception and Seek checks involving creatures below half their maximum HP while actively Searching; within 15 feet, use a +2 circumstance bonus to Perception checks involving that creature instead (circumstance bonuses do not stack)'),
   check('Predatory Trance', 'Survival', 2, 'to Track the chosen creature'),
   check('Absolute Unit', 'Intimidation', 1, 'to Demoralize a target whose passage you are blocking'),
   { feat: 'Well-Connected', stats: ['Society'], bonus: 2, type: 'status',
