@@ -122,14 +122,23 @@ async function syncTable(table: Table, userId: string): Promise<number> {
 export function startAutoSync(onStatus: (s: string) => void) {
   if (!supabase) return () => {}
   let timer: ReturnType<typeof setTimeout> | undefined
+  let needsStatusUpdate = false
   // Quiet runs (poll/focus/online) only report when something actually moved.
   const run = async (quiet = false) => {
-    if (!navigator.onLine) return quiet ? undefined : onStatus('Offline - will back up when online')
+    if (!navigator.onLine) {
+      if (!quiet) {
+        needsStatusUpdate = true
+        onStatus('Offline - will back up when online')
+      }
+      return
+    }
     try {
       if (!quiet) onStatus('Backing up...')
       const changed = await syncAll()
-      if (!quiet || changed) onStatus(`Backed up ${new Date().toLocaleTimeString()}`)
+      if (!quiet || changed || needsStatusUpdate) onStatus(`Backed up ${new Date().toLocaleTimeString()}`)
+      needsStatusUpdate = false
     } catch (e) {
+      needsStatusUpdate = true
       onStatus(`Backup failed: ${String(e)}`)
     }
   }

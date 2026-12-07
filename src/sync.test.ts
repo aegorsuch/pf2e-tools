@@ -12,9 +12,11 @@ const backend = vi.hoisted(() => ({
   from: vi.fn(),
 }))
 const database = vi.hoisted(() => ({ table: vi.fn(), transaction: vi.fn() }))
+const liveQuery = vi.hoisted(() => vi.fn())
 
 vi.mock('@supabase/supabase-js', () => ({ createClient: () => backend }))
 vi.mock('./db', () => ({ db: database }))
+vi.mock('dexie', () => ({ liveQuery }))
 const auth = backend.auth
 
 beforeEach(() => {
@@ -29,8 +31,51 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
+})
+
+describe('automatic sync', () => {
+  it('clears a failed status when a quiet retry succeeds without changes', async () => {
+    vi.useFakeTimers()
+    const windowEvents = new EventTarget()
+    vi.stubGlobal('window', windowEvents)
+    vi.stubGlobal('navigator', { onLine: true })
+    liveQuery.mockReturnValue({
+      subscribe: ({ next }: { next: (value: undefined[]) => void }) => {
+        next([undefined, undefined])
+        return { unsubscribe: vi.fn() }
+      },
+    })
+    Object.assign(database, {
+      characters: { bulkGet: async () => [], orderBy: () => ({
+        primaryKeys: async () => [], keys: async () => [], last: async () => undefined,
+      }) },
+      content: { where: () => ({ equals: () => ({ toArray: async () => [] }) }) },
+    })
+    auth.getUser.mockResolvedValueOnce({ data: { user: null }, error: new Error('Failed to fetch') })
+      .mockResolvedValue({ data: { user: { id: 'user' } }, error: null })
+    const index = { order: () => ({ range: async () => ({ data: [], error: null }) }) }
+    backend.from.mockImplementation((table: string) => {
+      if (table === 'user_settings') return { select: () => ({
+        eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
+      }) }
+      return {
+        delete: () => ({ eq: () => ({ like: async () => ({ error: null }) }) }),
+        select: () => ({ ...index, not: () => index }),
+      }
+    })
+    const { startAutoSync } = await import('./sync')
+    const status = vi.fn()
+    const stop = startAutoSync(status)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(status).toHaveBeenLastCalledWith('Backup failed: Error: Failed to fetch')
+    windowEvents.dispatchEvent(new Event('focus'))
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(status).toHaveBeenLastCalledWith(expect.stringMatching(/^Backed up /))
+    stop()
+  })
 })
 
 describe('authentication', () => {
