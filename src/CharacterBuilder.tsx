@@ -4,34 +4,34 @@ import { confirmRemoval } from './confirmRemoval'
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { AbilitiesContent } from './AbilitiesSection'
-import { Achievements } from './Achievements'
+import { Achievements as AchievementsBase } from './Achievements'
 import { EntryDescription } from './EntryDescription'
 import { SearchableSelect } from './SearchableSelect'
-import { EquipmentSearch } from './EquipmentSearch'
+import { EquipmentSearch as EquipmentSearchBase } from './EquipmentSearch'
 export { EquipmentSearch } from './EquipmentSearch'
 import { CLASS_ARCHETYPES, DEVOTED_BLESSINGS, championBlessing, championDevotionOptions, backgroundSkills, DRUID_ORDERS, activeFeatsNamed, armorClassBreakdown, automaticFeatGrants, classLabel, selectedClassArchetype, selectedSubclass, subclassOptions, subclassSkillChoice, characterClassSkills, ancestryFlaws, characterAncestryLabel, computeAbilities, defenseSummary, equippedShield, featChoiceOptions, freeHeartBackground, hasCyborgHeritage, heritagesFor, inventiveOffensiveChange, isPioneerHuman, isVersatileHeritage, languageAllowance, migrateAdoptedAncestryChoices, migrateAncestralLinguistics, ownedWeapons, parryValue, plannedSlots, rogueRackets, senses, showParryControl, activeHomebrewDedications, homebrewDedication, orphanedArchetypeFeats, syncClassArchetypeDedication, syncOrderExplorerFeats, terrainExpertiseOptions, testSubjectAdaptation, unslottedFeats, type SectionProps } from './builder'
 import { featTakenLevel } from './featChoices'
 import { ABILITY_LABEL, WARRIOR_LEGEND_DAMAGE_TYPES, ancestryHitPointBreakdown, canUseThunderAndFang, deitySanctification, boostSlots, classFeatures, deityFavoredWeapons, deityLabel, divineApexAbilities, hasPersonalUpgradeSlot, warriorLegendWeakness } from './builder'
-import { ClassFeatures, classFeatureBuildChoices } from './ClassFeatures'
+import { ClassFeatures as ClassFeaturesBase, classFeatureBuildChoices } from './ClassFeatures'
 import { thaumaturgeBuildChoices } from './ThaumaturgeFeatures'
 import { droneBuildChoices } from './DroneFeatures'
 import { turretBuildChoices } from './MechanicFeatures'
 import { runesmithBuildChoices } from './RunesmithFeatures'
 import { classArchetypeSlotViews, featSectionGrants, SearchableFeatSlots } from './FeatSlots'
-import { ArmorList, BatchStepper, BombCards, EnergyMutagenActions, PersonalUpgradeSlot, AugmentationCapacity, Augmentations, augmentationCount, BulkLimits, DermalPlatingToggle, GrenadeMods, GrenadeSpecialist, HandwrapsGear, ShieldSummary, SimplePoisons, WarmaskGear } from './GearSection'
+import { ArmorList as ArmorListBase, BatchStepper, BombCards, EnergyMutagenActions, PersonalUpgradeSlot as PersonalUpgradeSlotBase, AugmentationCapacity, Augmentations as AugmentationsBase, augmentationCount, BulkLimits as BulkLimitsBase, DermalPlatingToggle, GrenadeMods, GrenadeSpecialist as GrenadeSpecialistBase, HandwrapsGear, ShieldSummary as ShieldSummaryBase, SimplePoisons, WarmaskGear } from './GearSection'
 import { adoptedAncestryText } from './featChoices'
 import { gradedItemBase, withUpgradedGradedGear, withoutStrayBatchEquipment } from './gradedItems'
 import { gadgetBaseName, isMunitionsAmmunition } from './formulas'
 import { ActionIcon } from './ActionIcon'
 import { DamageRoll } from './SpellDamage'
-import { LanguagesSection } from './LanguagesSection'
-import { ArmorProficiency, RageToggle, ResistanceSummary, SensesAndSpeed, SensesAndSpeedSummary, SkillsSection, SkillsSummary } from './SkillsSection'
+import { LanguagesSection as LanguagesSectionBase } from './LanguagesSection'
+import { ArmorProficiency, RageToggle as RageToggleBase, ResistanceSummary, SensesAndSpeed as SensesAndSpeedBase, SensesAndSpeedSummary as SensesAndSpeedSummaryBase, SkillsSection as SkillsSectionBase, SkillsSummary as SkillsSummaryBase } from './SkillsSection'
 import { SpellsPanel } from './SpellsSection'
-import { AIM, AimToggle, DeviseAStratagemToggle, HuntPreyToggle, ShieldCantripDescription, StatusesContent, StatusesSummary, parryTrait } from './StatusesSection'
+import { AIM, AimToggle as AimToggleBase, DeviseAStratagemToggle as DeviseAStratagemToggleBase, HuntPreyToggle as HuntPreyToggleBase, ShieldCantripDescription, StatusesContent, StatusesSummary as StatusesSummaryBase, parryTrait } from './StatusesSection'
 import { boneShieldActive, canUseGiantStature, hasDermalPlating, isSpellActive, knowsSpell, ringCapacity, ringCount, spellActiveChange, temporaryHpGrant, twinnedDefenseActive } from './builder'
-import { MinionsContent, MinionsSummary } from './MinionsSection'
-import { FormulasContent, FormulasSummary, hasFormulaSection, migrateAlchemyItemCounts, preparedByCategories, preparedByCategory } from './FormulasSection'
-import { hasBuiltSnares, SnaresContent, SnaresSummary } from './SnaresSection'
+import { MinionsContent as MinionsContentBase, MinionsSummary as MinionsSummaryBase } from './MinionsSection'
+import { FormulasContent as FormulasContentBase, FormulasSummary as FormulasSummaryBase, hasFormulaSection, migrateAlchemyItemCounts, preparedByCategories, preparedByCategory } from './FormulasSection'
+import { hasBuiltSnares, SnaresContent as SnaresContentBase, SnaresSummary as SnaresSummaryBase } from './SnaresSection'
 import { companionEmpathyBracelets, constructCompanionChange, faithfulSteedChange } from './companions'
 import { armorDisplayName, armorEntry, investedArmor, wornArmor, alchemistFields, automaticBackpack, automaticBackpackIndex, automaticSkillItems, equippedHands, historianEyeSlash, hasInvestedTrait, investedEquipmentQuantity, investedItemCount, isQuantumMultitoolAppendage, ownedArmors, tattooInvestmentDetails, totalHandCapacity } from './builder'
 import { ethnicityLabel, ethnicityOptions } from './featAccess'
@@ -40,7 +40,7 @@ import { TotalBreakdown } from './TotalBreakdown'
 import { DeferredContent, DeferredDetails } from './DeferredDetails'
 import { HighTechMedic } from './HighTechMedic'
 import { clearItemGlitching, setEnduringMod } from './mechanicEnduring'
-import { TechnomancerFeatures } from './TechnomancerFeatures'
+import { TechnomancerFeatures as TechnomancerFeaturesBase } from './TechnomancerFeatures'
 import { GREATER_CROSS_PLATFORM_APPLICATION_FEAT, TECHNOMANCER_LANGUAGE_RULES, TECHNOMANCER_PROGRAMMING_LANGUAGES, VERSATILE_FIRMWARE_FEAT } from './technomancer'
 import { CharacterPictures } from './CharacterPictures'
 import { grenadeLimits, isGadget, isGrenade, withBreachingGrenades } from './formulas'
@@ -67,10 +67,41 @@ import { getSettings } from './settings'
 import { arcaneThesisOptions, selectedArcaneThesis, VERSATILE_THESIS_FEAT, type ArcaneThesis } from './arcaneTheses'
 import { fatalMethodOptions, selectedFatalMethod, type FatalMethod } from './fatalMethods'
 import { WitchwarperAnchor } from './WitchwarperFeatures'
-import { ScrollAdept, OwnedScrollSpell, OwnedSpellChip, ViperSpellGems } from './ScrollsSection'
-import { DailyCraftedInventory, DailyCraftingAdd, DailyCraftingPreparations } from './DailyCraftingSection'
+import { ScrollAdept as ScrollAdeptBase, OwnedScrollSpell, OwnedSpellChip, ViperSpellGems as ViperSpellGemsBase } from './ScrollsSection'
+import { DailyCraftedInventory as DailyCraftedInventoryBase, DailyCraftingAdd, DailyCraftingPreparations } from './DailyCraftingSection'
 import { craftedItemCount, craftedPotionCount, dailyCraftingSources, dailyPreparationCount, withUpgradedCraftedTalismans } from './dailyCrafting'
 import { selectedShoantiEmblem } from './shoantiEmblem'
+
+import { memoSlotless } from './characterMemo'
+const RageToggle = memoSlotless(RageToggleBase)
+const HuntPreyToggle = memoSlotless(HuntPreyToggleBase)
+const AimToggle = memoSlotless(AimToggleBase)
+const DeviseAStratagemToggle = memoSlotless(DeviseAStratagemToggleBase)
+const PersonalUpgradeSlot = memoSlotless(PersonalUpgradeSlotBase)
+const TechnomancerFeatures = memoSlotless(TechnomancerFeaturesBase)
+const GrenadeSpecialist = memoSlotless(GrenadeSpecialistBase)
+const ScrollAdept = memoSlotless(ScrollAdeptBase)
+const ViperSpellGems = memoSlotless(ViperSpellGemsBase)
+const SkillsSection = memoSlotless(SkillsSectionBase)
+const LanguagesSection = memoSlotless(LanguagesSectionBase)
+const FormulasContent = memoSlotless(FormulasContentBase)
+const FormulasSummary = memoSlotless(FormulasSummaryBase)
+const MinionsContent = memoSlotless(MinionsContentBase)
+const MinionsSummary = memoSlotless(MinionsSummaryBase)
+const SensesAndSpeed = memoSlotless(SensesAndSpeedBase)
+const SensesAndSpeedSummary = memoSlotless(SensesAndSpeedSummaryBase)
+const SkillsSummary = memoSlotless(SkillsSummaryBase)
+const ArmorList = memoSlotless(ArmorListBase)
+const EquipmentSearch = memoSlotless(EquipmentSearchBase)
+const ClassFeatures = memoSlotless(ClassFeaturesBase)
+const DailyCraftedInventory = memoSlotless(DailyCraftedInventoryBase)
+const Augmentations = memoSlotless(AugmentationsBase)
+const BulkLimits = memoSlotless(BulkLimitsBase)
+const Achievements = memoSlotless(AchievementsBase)
+const SnaresContent = memoSlotless(SnaresContentBase)
+const SnaresSummary = memoSlotless(SnaresSummaryBase)
+const ShieldSummary = memoSlotless(ShieldSummaryBase)
+const StatusesSummary = memoSlotless(StatusesSummaryBase)
 
 const LEVELED_SUBCLASS_CLASSES = ['Alchemist', 'Animist', 'Barbarian', 'Champion', 'Gunslinger', 'Inventor', 'Ranger', 'Rogue']
 

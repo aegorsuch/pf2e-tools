@@ -1,4 +1,5 @@
-import { getSettings } from './settings'
+import { createElement, memo, type ComponentType } from 'react'
+import { getSettings, useSettings } from './settings'
 import type { Character, ContentEntry } from './types'
 
 type Cache = { settings: unknown, values: Map<string, unknown>, objects: WeakMap<object, unknown> }
@@ -23,4 +24,35 @@ export function memoForCharacter<T>(c: Character, entries: ContentEntry[], tag: 
   const value = compute()
   cache.objects.set(key, value)
   return value
+}
+
+const slotlessKeys = new WeakMap<Character, string>()
+const SLOT_ONLY_KEYS = new Set(['picture', 'extraSlots', 'dismissedFeatSlots', 'updatedAt'])
+
+// Identifies a character's content ignoring blank-slot bookkeeping, so slot edits don't invalidate unrelated sections.
+export function slotlessKey(c: Character) {
+  let key = slotlessKeys.get(c)
+  if (key === undefined) {
+    key = JSON.stringify(c, function (this: unknown, property: string, value: unknown) {
+      return this === c && SLOT_ONLY_KEYS.has(property) ? undefined : value
+    })
+    slotlessKeys.set(c, key)
+  }
+  return key
+}
+
+// Wraps a section so it re-renders only when its props, the settings or the character's non-slot content change.
+export function memoSlotless<P extends { c: Character }>(Component: ComponentType<P>): ComponentType<P> {
+  type Wrapped = P & { settingsSnapshot: unknown }
+  const Inner = memo(function SlotlessSection({ settingsSnapshot: _settings, ...rest }: Wrapped) {
+    return createElement(Component as ComponentType<object>, rest)
+  }, (previous, next) => {
+    const keys = Object.keys(next) as (keyof Wrapped)[]
+    if (keys.length !== Object.keys(previous).length) return false
+    return keys.every(key => key === 'c' ? previous.c === next.c || slotlessKey(previous.c) === slotlessKey(next.c)
+      : Object.is(previous[key], next[key]))
+  })
+  const Slotless = (props: P) => createElement(Inner as ComponentType<Wrapped>, { ...props, settingsSnapshot: useSettings() })
+  Slotless.displayName = `Slotless(${Component.displayName ?? Component.name})`
+  return Slotless
 }
