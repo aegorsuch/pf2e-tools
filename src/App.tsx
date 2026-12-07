@@ -193,6 +193,12 @@ export default function App() {
       })
     return () => { live = false }
   }, [neededKey, requestKey])
+  // Warm the catalog while the list is showing so opening a character doesn't wait on the database.
+  useEffect(() => {
+    if (editingId || !characters?.length) return
+    const timer = setTimeout(() => void readCatalog(true, enabled, '', '').catch(() => undefined), 1500)
+    return () => clearTimeout(timer)
+  }, [editingId, characters?.length, enabled])
   const catalog = useLiveQuery(
     () => readCatalog(fullCatalog, enabled, catalogReady, requestKey),
     [enabled, catalogReady, requestKey, fullCatalog],

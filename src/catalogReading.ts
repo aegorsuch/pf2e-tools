@@ -1,16 +1,35 @@
+import Dexie from 'dexie'
 import { db } from './db'
-import type { GameSystem } from './types'
+import type { ContentEntry, GameSystem } from './types'
+
+// Reading and sorting the whole official catalog is expensive, so reuse it until the content table changes.
+const fullCache = new Map<string, Promise<ContentEntry[]>>()
+Dexie.on('storagemutated', parts => {
+  if (Object.keys(parts).some(key => key.includes('/content/'))) fullCache.clear()
+})
+
+function visibleSorted(all: ContentEntry[], enabled: GameSystem[]) {
+  const unique = new Map(all.filter(entry => !entry.deleted && entry.systems.some(system => enabled.includes(system)))
+    .map(entry => [entry.id, entry]))
+  return [...unique.values()].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+}
 
 export async function readCatalog(full: boolean, enabled: GameSystem[], readyKey: string, requestKey: string) {
   if (full && requestKey && readyKey !== requestKey) return { key: readyKey, full: false, entries: [] }
-  const systemEntries = full && enabled.length
-    ? await db.content.where('systems').anyOf(...enabled).distinct().toArray()
-    : []
-  const all = full ? systemEntries : [
+  if (full) {
+    const cacheKey = [...enabled].sort().join(',')
+    let cached = fullCache.get(cacheKey)
+    if (!cached) {
+      cached = (enabled.length ? db.content.where('systems').anyOf(...enabled).distinct().toArray() : Promise.resolve([]))
+        .then(entries => visibleSorted(entries, enabled))
+      fullCache.set(cacheKey, cached)
+      cached.catch(() => fullCache.delete(cacheKey))
+    }
+    return { key: readyKey, full, entries: await cached }
+  }
+  const all = [
     ...await db.content.where('source').equals('homebrew').toArray(),
     ...await db.content.where('kind').anyOf('class', 'ancestry', 'subclass').toArray(),
   ]
-  const unique = new Map(all.filter(entry => !entry.deleted && entry.systems.some(system => enabled.includes(system)))
-    .map(entry => [entry.id, entry]))
-  return { key: readyKey, full, entries: [...unique.values()].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0) }
+  return { key: readyKey, full, entries: visibleSorted(all, enabled) }
 }
