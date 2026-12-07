@@ -64,3 +64,44 @@ it('checks only visible selected feats and cancels work when they unmount', asyn
     vi.unstubAllGlobals()
   }
 })
+
+it('keeps the selected feat pending until the worker returns its check', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  let runIdle!: () => void
+  vi.stubGlobal('IntersectionObserver', undefined)
+  vi.stubGlobal('requestIdleCallback', (callback: () => void) => { runIdle = callback; return 1 })
+  vi.stubGlobal('cancelIdleCallback', vi.fn())
+  let worker!: TestWorker
+  class TestWorker {
+    messages: { type: string; id?: number }[] = []
+    onmessage?: (event: { data: unknown }) => void
+    onerror?: () => void
+    onmessageerror?: () => void
+    constructor() { worker = this }
+    postMessage(message: { type: string; id?: number }) { this.messages.push(message) }
+    terminate() {}
+  }
+  vi.stubGlobal('Worker', TestWorker)
+  const feat: ContentEntry = { id: 'feat', name: 'Test feat', kind: 'feat', source: 'official', systems: ['pf2e'],
+    level: 1, traits: [], description: '', data: {}, effects: [], updatedAt: 1 }
+  const character: Character = { id: 'test', name: 'Test', systems: ['pf2e'], level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [], equipment: [],
+    lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SelectedFeatDescription name="Test feat" character={character} entries={[feat]}
+      checkEntry={feat} slot={{ key: 'class:1:0', category: 'class', level: 1 }} checks={new Map()} deferCheck />))
+    await act(async () => runIdle())
+    expect(container.textContent).toContain('…')
+    const request = worker.messages.find(message => message.type === 'check')!
+    await act(async () => worker.onmessage?.({ data: { id: request.id, result: { missing: ['Shield Block'], manual: [] } } }))
+    expect(container.textContent).not.toContain('…')
+    expect(container.querySelector('[aria-label="Prerequisites unmet"]')).not.toBeNull()
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  }
+})

@@ -18,6 +18,7 @@ import { DOMAIN_FEATS, QI_SPELL_FEATS, arcaneTattooSchools, automaticFeatChoiceK
 import type { Character, ContentEntry, FeatSlotCategory } from './types'
 import type { PrerequisiteCheck } from './featPrerequisites'
 import { getSettings, updateSettings, useSettings } from './settings'
+import { requestDeferredPrerequisite } from './deferredPrerequisites'
 import { TORAG_BOON_FEAT_SLOT } from './divineIntercessions'
 import { hellknightTrainingBenefit, ORDER_TRAINING_FEATS } from './hellknight'
 import { ALTERATION_ARRAY_TRAITS, ENHANCED_ARRAY_TRAITS, ENHANCED_ARRAY_SINGLE_TRAITS, alterationArrayTraits } from './builder'
@@ -233,9 +234,17 @@ export function SelectedFeatDescription({ character, entries, slot, checkEntry, 
   useEffect(() => {
     if (!deferCheck || !checkEntry || !key || prerequisites || checks.has(key)) return
     let cancelScheduled = () => {}
+    let cancelCheck = () => {}
     const check = () => {
-      if (!checks.has(key)) checks.set(key, featSelectionPrerequisiteChecker(character, entries, slot)(checkEntry))
-      refresh(value => value + 1)
+      const finish = (result: PrerequisiteCheck) => {
+        if (!checks.has(key)) checks.set(key, result)
+        refresh(value => value + 1)
+      }
+      const fallback = () => finish(featSelectionPrerequisiteChecker(character, entries, slot)(checkEntry))
+      if (checks.has(key)) { refresh(value => value + 1); return }
+      const cancel = requestDeferredPrerequisite(character, entries, slot, checkEntry, finish, fallback)
+      if (cancel) cancelCheck = cancel
+      else fallback()
     }
     let stopObserving = () => {}
     const schedule = () => {
@@ -251,7 +260,7 @@ export function SelectedFeatDescription({ character, entries, slot, checkEntry, 
     if (typeof IntersectionObserver !== 'undefined' && button.current)
       stopObserving = observePrerequisite(button.current, schedule)
     else schedule()
-    return () => { stopObserving(); cancelScheduled() }
+    return () => { stopObserving(); cancelScheduled(); cancelCheck() }
   }, [character, entries, slot, checkEntry, checks, deferCheck, key, prerequisites])
   const pending = deferCheck && !!checkEntry && !result
   return <EntryDescription {...props} buttonRef={button} character={character} entries={entries} prerequisites={result}
