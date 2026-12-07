@@ -50,7 +50,7 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
     case 'Echo Shot':
       return rank >= 2 ? [{
         label: 'Damage', dice: rank + 2, sides: 6, type: 'sonic', targetComponents: 1,
-        components: [{ dice: 0, sides: 0, bonus: 2 * rank, type: 'sonic', displayType: '(Splash)' }],
+        components: [{ dice: 0, sides: 0, bonus: 2 * rank, type: 'sonic', displayType: 'Sonic (Splash)' }],
       }] : []
     case 'Dragon Turret': {
       const type = DRAGON_TURRET_DAMAGE.get(tradition?.toLowerCase() ?? '')

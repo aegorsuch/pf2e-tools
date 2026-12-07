@@ -126,8 +126,8 @@ const spells: Pick<ContentEntry, 'id' | 'name' | 'level' | 'traits' | 'descripti
   {
     id: 'homebrew:apex-instinct', name: 'Apex Instinct', level: 5,
     traits: ['Uncommon', 'Focus', 'Manipulate', 'Ranger'],
-    description: '**Range** 30 feet\n**Targets** your animal companion\n\nUntil the start of your next turn, the next Strike your animal companion makes rolls the attack roll twice and uses the higher result. After benefiting from this spell, your animal companion is temporarily immune to Apex Instinct for 10 minutes.',
-    data: { warden_spell_tier: 'Peerless', range: 30, range_text: '30 feet', target: 'your animal companion', sourceBook: 'Homebrew' },
+    description: '**Range** 30 feet\n**Targets** your animal companion\n**Duration** until the start of your next turn\n\nUntil the start of your next turn, the next Strike your animal companion makes rolls the attack roll twice and uses the higher result. After benefiting from this spell, your animal companion is temporarily immune to Apex Instinct for 10 minutes.',
+    data: { warden_spell_tier: 'Peerless', duration: 'until the start of your next turn', range: 30, range_text: '30 feet', target: 'your animal companion', sourceBook: 'Homebrew' },
   },
 ]
 
