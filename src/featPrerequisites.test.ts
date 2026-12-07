@@ -1648,19 +1648,47 @@ it('uses later allocated skills only in planning mode and leaves other prerequis
 
 it('does not evaluate skill ranks for feat references or armor and weapon prerequisites', () => {
   const ranks = vi.fn(() => ({ Crafting: 1 }))
+  const features = vi.fn(() => [])
   const facts: PrerequisiteFacts = {
-    className: 'Barbarian', additionalSubclasses: [], orders: [], features: [], senses: [],
-    feats: [{ name: 'Earlier Feat', level: 1, category: 'class' }], abilities: base.abilities,
+    className: 'Barbarian', additionalSubclasses: [], orders: [], get features() { return features() }, senses: [],
+    feats: [{ name: 'Earlier Technique', level: 1, category: 'class' }, { name: 'Later Technique', level: 2, category: 'class' }],
+    abilities: base.abilities,
     armor: { Light: 1 }, weapons: { Martial: 1 }, get ranks() { return ranks() },
   }
-  const earlier = entry('feat', 'Earlier Feat', { prerequisite: 'Level 1' }, 1, ['Barbarian'])
-  const checker = createFeatPrerequisiteChecker([earlier], { level: 3, entryIds: [], knownOrders: [], facts: () => facts })
-  for (const prerequisite of ['Earlier Feat', 'trained in light armor', 'trained with martial weapons']) {
-    expect(checker(target(prerequisite)).missing).toEqual([])
+  const earlier = entry('feat', 'Earlier Technique', { prerequisite: 'Level 1' }, 1, ['Barbarian'])
+  const later = entry('feat', 'Later Technique', { prerequisite: 'Earlier Technique' }, 2, ['Barbarian'])
+  const checker = createFeatPrerequisiteChecker([earlier, later], { level: 3, entryIds: [], knownOrders: [], facts: () => facts })
+  for (const prerequisite of ['Earlier Technique', 'Later Technique', 'trained in light armor', 'trained with martial weapons']) {
+    expect(checker(target(prerequisite))).toEqual({ missing: [], manual: [] })
   }
+  expect(features).not.toHaveBeenCalled()
   expect(ranks).not.toHaveBeenCalled()
   expect(checker(target('trained in Crafting')).missing).toEqual([])
   expect(ranks).toHaveBeenCalled()
+})
+
+it.each([false, true])('preserves automatic grants when the selected copy has unmet prerequisites (granted: %s)', granted => {
+  const earlier = entry('feat', 'Earlier Technique', { prerequisite: 'trained in Crafting' })
+  const facts: PrerequisiteFacts = {
+    additionalSubclasses: [], orders: [], features: granted ? [earlier.name] : [], senses: [],
+    feats: [{ name: earlier.name, level: 1 }], abilities: base.abilities, armor: {}, weapons: {}, ranks: { Crafting: 0 },
+  }
+  const checker = createFeatPrerequisiteChecker([earlier], { level: 3, entryIds: [], knownOrders: [], facts: () => facts })
+  expect(checker(target(earlier.name)).missing).toEqual(granted ? [] : ['trained in Crafting'])
+})
+
+it('only builds archetype prerequisite state for archetype candidates', () => {
+  const archetype = vi.fn(() => 'Beastmaster')
+  const dedication = entry('feat', 'Beastmaster Dedication', { get archetype() { return archetype() } }, 2, ['Archetype', 'Dedication'])
+  const followup = entry('feat', 'Rogue Followup', { archetype: 'Rogue' }, 4, ['Archetype'])
+  const ordinary = entry('feat', 'Ordinary Class Feat', {}, 4, ['Barbarian'])
+  const c: Character = { ...base, feats: [selected(dedication.name, 2)] }
+  const checker = featSelectionPrerequisiteChecker(c, [dedication, followup, ordinary],
+    { key: 'class:4:0', category: 'class', level: 4 })
+  expect(checker(ordinary).missing).toEqual([])
+  expect(archetype).not.toHaveBeenCalled()
+  expect(checker(followup).missing).toContain('Rogue Dedication')
+  expect(archetype).toHaveBeenCalled()
 })
 
 it.each(['Cyborg', 'SRO'])('limits Additional Arms for %s while preserving its current slot and the opt-out', trait => {

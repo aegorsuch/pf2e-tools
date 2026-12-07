@@ -725,16 +725,10 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
       || reference === 'ability to cast spells' && facts.canCastSpells) return met()
     if (reference === 'wizard dedication'
       && facts.feats.some(feat => key(feat.name) === 'spellshot dedication')) return met()
-    if (facts.features.some((feature) => references.includes(key(feature)))) return met()
     const content = references.flatMap(knownEntries)
-    if (content.some((entry) => entry.kind === 'heritage')) return resultFor(key(facts.heritage ?? '') === reference
-      || !!facts.heritages?.some(heritage => key(heritage) === reference)
-      || !!facts.ancestryTraits?.some(trait => key(trait) === reference), text)
-    if (content.some((entry) => entry.kind === 'ancestry')) return resultFor(key(facts.ancestry ?? '') === reference, text)
-    if (content.some((entry) => entry.kind === 'class')) return resultFor(key(facts.className ?? '') === reference, text)
     const selected = (context.planFeatPrerequisites ? context.facts(context.level) : facts).feats
       .filter((feat) => references.includes(key(feat.name)))
-    if (selected.length) {
+    const checkSelected = () => {
       if (references.some(value => trail.has(value))) return missing(`Circular prerequisite: ${text}`)
       const next = new Set([...trail, ...references])
       const checks = selected.map((feat) => {
@@ -749,6 +743,16 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
       })
       return checks.find(satisfied) ?? checks[0]
     }
+    // A valid selected feat needs no automatic-grant expansion, which can calculate skill ranks.
+    const selectedResult = selected.length && content.every(entry => entry.kind === 'feat') ? checkSelected() : undefined
+    if (selectedResult && satisfied(selectedResult)) return selectedResult
+    if (facts.features.some((feature) => references.includes(key(feature)))) return met()
+    if (content.some((entry) => entry.kind === 'heritage')) return resultFor(key(facts.heritage ?? '') === reference
+      || !!facts.heritages?.some(heritage => key(heritage) === reference)
+      || !!facts.ancestryTraits?.some(trait => key(trait) === reference), text)
+    if (content.some((entry) => entry.kind === 'ancestry')) return resultFor(key(facts.ancestry ?? '') === reference, text)
+    if (content.some((entry) => entry.kind === 'class')) return resultFor(key(facts.className ?? '') === reference, text)
+    if (selected.length) return selectedResult ?? checkSelected()
     if (reference === 'exploit vulnerability' || reference === 'tusks unarmed attack' || reference === 'divine insight' && trail.has('divine certitude')
       || ['channel smite', 'sacred strike'].includes(reference) && trail.has('divine strike')) return missing(text)
     if (content.some((entry) => entry.kind === 'feat' || entry.kind === 'classFeature')) return missing(text)

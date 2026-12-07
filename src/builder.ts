@@ -2153,8 +2153,14 @@ export function featSelectionPrerequisiteChecker(c: Character, entries: ContentE
   const check = featPrerequisiteChecker(c, entries, level, excludedIndex, options)
   const plannedCheck = featPrerequisiteChecker(c, entries, buildLevel, excludedIndex, { ...options, planFeatPrerequisites: true })
   const unplannedCheck = featPrerequisiteChecker({ ...c, feats: character.feats }, entries, buildLevel, -1, options)
-  const archetype = archetypePrerequisites(character, entries, slot.key, slot.category === 'archetype', multitalented)
-  const plannedArchetype = archetypePrerequisites(c, entries, slot.key, slot.category === 'archetype', multitalented)
+  let archetype: ReturnType<typeof archetypePrerequisites> | undefined
+  let plannedArchetype: ReturnType<typeof archetypePrerequisites> | undefined
+  const missingArchetypePrerequisites = (entry: ContentEntry) => {
+    if (!archetypesOf(entry).length) return []
+    return isDedication(entry)
+      ? (archetype ??= archetypePrerequisites(character, entries, slot.key, slot.category === 'archetype', multitalented)).missing(entry)
+      : (plannedArchetype ??= archetypePrerequisites(c, entries, slot.key, slot.category === 'archetype', multitalented)).missing(entry)
+  }
   const requirements: Record<string, string[]> = {
     'Third Blessing': ['Second Blessing'], 'Third Innovation': ['Second Innovation'],
     'Pristine Living Weapon': ['Living Weapon', 'Wild Hunter Dedication'],
@@ -2182,7 +2188,7 @@ export function featSelectionPrerequisiteChecker(c: Character, entries: ContentE
     const directClassDedication = slot.category === 'archetype' && isDirectDedicationClassFeat(c, entry, slot.key)
       || isGuardianSharedClassFeat(c, entry, slot.key)
     const missing = [...result.missing.filter(requirement => !planned || !unplanned
-      || planned.missing.includes(requirement) || !unplanned.missing.includes(requirement)), ...(directClassDedication ? [] : isDedication(entry) ? archetype.missing(entry) : plannedArchetype.missing(entry)),
+      || planned.missing.includes(requirement) || !unplanned.missing.includes(requirement)), ...(directClassDedication ? [] : missingArchetypePrerequisites(entry)),
       ...(requirements[entry.name] ?? []).filter((name) => !character.feats.some((feat) => feat.name === name))]
     if (entry.name === 'Major Lesson' && entry.systems.includes('pf2e')) {
       const requiredLevel = featSelectionLevel(entry, c, entries, slot.category, slot)
