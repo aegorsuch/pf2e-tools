@@ -204,8 +204,12 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
   const { sources, gadgets, munitions, grenades, snares: snareRanks, cauldron, investigatorAlchemy, alchemist, alchemistFields, alchemicalCrafting, alchemistDedication, serumCrafting } = grants
   const known = knownFormulas(c, entries, grants)
   const knownKeys = new Set(known.map(formula => key(gadgetBaseName(formula.name))))
+  const snareVariants = bombSnareVariants(c, entries)
+  const snareVariantKey = snareVariants.map(variant => variant.id).join('|')
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by variant ids so unrelated character edits keep the catalog stable
+  const stableSnareVariants = useMemo(() => snareVariants, [entries, snareVariantKey])
   const items = useMemo(() => [...entries.filter(entry => ['item', 'weapon', 'armor', 'shield'].includes(entry.kind)
-    && !entry.deleted && entry.systems.some(system => c.systems.includes(system))), ...bombSnareVariants(c, entries)], [entries, c])
+    && !entry.deleted && entry.systems.some(system => c.systems.includes(system))), ...stableSnareVariants], [entries, c.systems, stableSnareVariants])
   const itemsByKey = useMemo(() => {
     const map = new Map<string, ContentEntry>()
     for (const item of items) {
@@ -229,7 +233,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
     }
     return [...options.values()].map(item => ({ ...item, name: gadgetBaseName(item.name) }))
   }, [items])
-  const munitionsOptions = munitions ? munitionsFormulaOptions(items, c.systems) : []
+  const munitionsOptions = useMemo(() => munitions ? munitionsFormulaOptions(items, c.systems) : [], [munitions, items, c.systems])
   const options = (field: 'snareFormulaChoices' | 'snareAdvancementFormulaChoices' | 'brastlewarkFormulaChoices'
     | 'munitionsFormulaChoices' | 'grenadeFormulaChoices' | 'cauldronFormulaChoices' | 'investigatorAlchemicalFormulas'
     | 'alchemistFormulas' | 'alchemistFieldFormulas' | 'alchemicalCraftingFormulas' | 'alchemistDedicationFormulas' | 'serumFormulas',
@@ -288,9 +292,9 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
       ? `${entry.name} (Level ${entry.level})` : entry.name} entry={entry} entries={entries} character={c}
       className="picker-details" deferDetails />
   }
-  const investigatorAlchemyOptions = items.filter(item => isInvestigatorAlchemyFormula(item)
-    && item.level <= c.level && !featRarity(item))
-  const alchemicalOptions = items.filter(item => isAlchemicalFormula(item) && !featRarity(item))
+  const investigatorAlchemyOptions = useMemo(() => items.filter(item => isInvestigatorAlchemyFormula(item)
+    && item.level <= c.level && !featRarity(item)), [items, c.level])
+  const alchemicalOptions = useMemo(() => items.filter(item => isAlchemicalFormula(item) && !featRarity(item)), [items])
   const gadgetChoiceValues = c.gadgetFormulaChoices ?? []
   const gadgetChoiceLimit = gadgets?.formulas ?? 0
   const lastGadgetChoice = gadgetChoiceValues.slice(0, gadgetChoiceLimit).reduce(
