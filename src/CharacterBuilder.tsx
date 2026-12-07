@@ -568,7 +568,20 @@ const languageEntry = (language: TechnomancerProgrammingLanguage): ContentEntry 
 export function CharacterBuilder({ character, catalog, onClose, deityLores = NONE_LORES }: {
   character: Character; catalog: ContentEntry[]; onClose: () => void; deityLores?: string[]
 }) {
-  const normalized = useMemo(() => normalizeAcolyte(character), [character])
+  const [pending, setPending] = useState<{ c: Character; seq: number; dbUpdatedAt?: number }>()
+  const pendingRef = useRef(pending)
+  const saveSeq = useRef(0)
+  const latestRaw = useRef(character)
+  const showPending = !!pending && (pending.dbUpdatedAt === undefined || character.updatedAt < pending.dbUpdatedAt)
+  const shown = showPending ? pending.c : character
+  latestRaw.current = shown
+  useEffect(() => {
+    if (pending && !showPending) {
+      pendingRef.current = undefined
+      setPending(undefined)
+    }
+  }, [pending, showPending])
+  const normalized = useMemo(() => normalizeAcolyte(shown), [shown])
   const systemsKey = normalized.systems.join()
   const baseEntries = characterCatalog(catalog, systemsKey)
   const c = useMemo(() => {
@@ -586,56 +599,76 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   }, [baseEntries, c.className, c.systems])
   const deityLoreKey = JSON.stringify(characterDeityLores([c], deityLores))
   const availableDeityLores = useMemo<string[]>(() => JSON.parse(deityLoreKey), [deityLoreKey])
+  const applyPatch = useCallback((current: Character, patch: Partial<Character>) => {
+    const next = normalizeAcolyte({ ...current, ...patch, updatedAt: Math.max(Date.now(), current.updatedAt + 1) })
+    Object.assign(next, syncClassArchetypeDedication(next, entries))
+    Object.assign(next, syncDivineBoonFeats(next))
+    Object.assign(next, syncOrderExplorerFeats(next, entries))
+    Object.assign(next, faithfulSteedChange(next, entries))
+    Object.assign(next, constructCompanionChange(next))
+    Object.assign(next, inventiveOffensiveChange(next, entries))
+    if (next.activeStance === "Paragon's Guard" && (!equippedShield(next) || !activeFeatsNamed(next, "Paragon's Guard").length))
+      next.activeStance = undefined
+    if (next.activeStance === 'Thunder and Fang' && !canUseThunderAndFang(next))
+      next.activeStance = undefined
+    if ((!next.systems.includes('pf2e') || next.className !== 'Investigator') && next.deviseAStratagemActive) {
+      next.deviseAStratagemActive = undefined
+    }
+    if (next.hardenFleshActive && !activeFeatsNamed(next, 'Harden Flesh').length) next.hardenFleshActive = false
+    if (next.activeFeatEffects?.includes('Reckless Riding Lunge')
+      && (next.mountedCompanionId !== current.mountedCompanionId
+        || !next.companions?.some(companion => companion.id === next.mountedCompanionId)
+        || !activeFeatsNamed(next, 'Reckless Riding Lunge').length)) {
+      next.activeFeatEffects = next.activeFeatEffects.filter(effect => effect !== 'Reckless Riding Lunge')
+    }
+    if (next.activeFeatEffects?.includes("Giant's Lunge")
+      && (!next.raging || !activeFeatsNamed(next, "Giant's Lunge").length)) {
+      next.activeFeatEffects = next.activeFeatEffects.filter(effect => effect !== "Giant's Lunge")
+    }
+    if (next.activeFeatEffects?.includes("Dragon's Rage Wings")
+      && (!next.raging || !activeFeatsNamed(next, "Dragon's Rage Wings").length)) {
+      next.activeFeatEffects = next.activeFeatEffects.filter(effect => effect !== "Dragon's Rage Wings")
+    }
+    if (next.giantStature && (!canUseGiantStature(next, entries)
+      || next.giantStature === 'Huge' && !activeFeatsNamed(next, "Titan's Stature").length)) next.giantStature = undefined
+    if (!next.raging) {
+      next.elementalExplosionUsed = false
+      next.scouringRageUsed = false
+      next.scouringRageDamage = undefined
+    }
+    if (!next.raging || !activeFeatsNamed(next, 'Dragon Transformation').length) next.dragonTransformation = undefined
+    if (!next.raging || !activeFeatsNamed(next, 'Animal Rage').length || !next.barbarianAnimal) next.animalRageForm = false
+    if (next.activeFeatEffects) next.activeFeatEffects = next.activeFeatEffects.filter(effect =>
+      !['Desperate Wrath', 'Come and Get Me', "Spirits' Interference", 'Ghost Wrangler'].includes(effect)
+        || !!next.raging && !!activeFeatsNamed(next, effect).length)
+    if (!next.raging || !activeFeatsNamed(next, 'Animalistic Brutality').length) next.animalisticBrutality = undefined
+    if (next.boosts) next.abilities = computeAbilities(next, entries)
+    return next
+  }, [entries])
   const save = useCallback((patch: Partial<Character>) => {
+    const seq = ++saveSeq.current
+    const base = pendingRef.current?.c ?? latestRaw.current
+    // Show the edit immediately; the database write below reconciles it.
+    const optimistic = applyPatch(base, patch)
+    pendingRef.current = { c: optimistic, seq }
+    setPending(pendingRef.current)
     return db.transaction('rw', db.characters, async () => {
       const current = await db.characters.get(c.id)
       if (!current) throw new Error('Character no longer exists')
-      const next = normalizeAcolyte({ ...current, ...patch, updatedAt: Math.max(Date.now(), current.updatedAt + 1) })
-      Object.assign(next, syncClassArchetypeDedication(next, entries))
-      Object.assign(next, syncDivineBoonFeats(next))
-      Object.assign(next, syncOrderExplorerFeats(next, entries))
-      Object.assign(next, faithfulSteedChange(next, entries))
-      Object.assign(next, constructCompanionChange(next))
-      Object.assign(next, inventiveOffensiveChange(next, entries))
-      if (next.activeStance === "Paragon's Guard" && (!equippedShield(next) || !activeFeatsNamed(next, "Paragon's Guard").length))
-        next.activeStance = undefined
-      if (next.activeStance === 'Thunder and Fang' && !canUseThunderAndFang(next))
-        next.activeStance = undefined
-      if ((!next.systems.includes('pf2e') || next.className !== 'Investigator') && next.deviseAStratagemActive) {
-        next.deviseAStratagemActive = undefined
-      }
-      if (next.hardenFleshActive && !activeFeatsNamed(next, 'Harden Flesh').length) next.hardenFleshActive = false
-      if (next.activeFeatEffects?.includes('Reckless Riding Lunge')
-        && (next.mountedCompanionId !== current.mountedCompanionId
-          || !next.companions?.some(companion => companion.id === next.mountedCompanionId)
-          || !activeFeatsNamed(next, 'Reckless Riding Lunge').length)) {
-        next.activeFeatEffects = next.activeFeatEffects.filter(effect => effect !== 'Reckless Riding Lunge')
-      }
-      if (next.activeFeatEffects?.includes("Giant's Lunge")
-        && (!next.raging || !activeFeatsNamed(next, "Giant's Lunge").length)) {
-        next.activeFeatEffects = next.activeFeatEffects.filter(effect => effect !== "Giant's Lunge")
-      }
-      if (next.activeFeatEffects?.includes("Dragon's Rage Wings")
-        && (!next.raging || !activeFeatsNamed(next, "Dragon's Rage Wings").length)) {
-        next.activeFeatEffects = next.activeFeatEffects.filter(effect => effect !== "Dragon's Rage Wings")
-      }
-      if (next.giantStature && (!canUseGiantStature(next, entries)
-        || next.giantStature === 'Huge' && !activeFeatsNamed(next, "Titan's Stature").length)) next.giantStature = undefined
-      if (!next.raging) {
-        next.elementalExplosionUsed = false
-        next.scouringRageUsed = false
-        next.scouringRageDamage = undefined
-      }
-      if (!next.raging || !activeFeatsNamed(next, 'Dragon Transformation').length) next.dragonTransformation = undefined
-      if (!next.raging || !activeFeatsNamed(next, 'Animal Rage').length || !next.barbarianAnimal) next.animalRageForm = false
-      if (next.activeFeatEffects) next.activeFeatEffects = next.activeFeatEffects.filter(effect =>
-        !['Desperate Wrath', 'Come and Get Me', "Spirits' Interference", 'Ghost Wrangler'].includes(effect)
-          || !!next.raging && !!activeFeatsNamed(next, effect).length)
-      if (!next.raging || !activeFeatsNamed(next, 'Animalistic Brutality').length) next.animalisticBrutality = undefined
-      if (next.boosts) next.abilities = computeAbilities(next, entries)
+      const next = applyPatch(current, patch)
       await db.characters.put(next)
+      if (pendingRef.current?.seq === seq) {
+        pendingRef.current = { ...pendingRef.current, dbUpdatedAt: next.updatedAt }
+        setPending(pendingRef.current)
+      }
+    }).catch((error: unknown) => {
+      if (pendingRef.current?.seq === seq) {
+        pendingRef.current = undefined
+        setPending(undefined)
+      }
+      throw error
     })
-  }, [c.id, entries])
+  }, [c.id, applyPatch])
   // House rules: keep the free Dedications (e.g. Ranger's Snarecrafter) in step with the rule, class and level
   const wanted = activeHomebrewDedications(c)
   const missing = wanted.filter((d) => !c.feats.some((f) => f.slot === d.slot) && entries.some((e) => e.kind === 'feat' && e.name === d.name))
