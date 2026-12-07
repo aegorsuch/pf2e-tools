@@ -83,8 +83,8 @@ async function fetchRemoteIndex(table: Table) {
 }
 
 // Last-write-wins sync keyed on updatedAt. Rows are stored as { id, user_id, updated_at, body }.
-async function syncTable(table: Table, userId: string) {
-  if (!supabase) return
+async function syncTable(table: Table, userId: string): Promise<number> {
+  if (!supabase) return 0
   // Compare via the updatedAt index so unchanged characters (and their pictures) are never loaded.
   let stamps: { id: string; updatedAt: number }[]
   if (table === 'characters') {
@@ -114,6 +114,7 @@ async function syncTable(table: Table, userId: string) {
     const bodies = (data ?? []).map((r) => r.body)
     await applyRemoteRows(table, bodies)
   }
+  return toPush.length + toPull.length
 }
 
 // Backs up automatically: debounced sync after any local character/homebrew change,
@@ -121,36 +122,47 @@ async function syncTable(table: Table, userId: string) {
 export function startAutoSync(onStatus: (s: string) => void) {
   if (!supabase) return () => {}
   let timer: ReturnType<typeof setTimeout> | undefined
-  const run = async () => {
-    if (!navigator.onLine) return onStatus('Offline - will back up when online')
+  // Quiet runs (poll/focus/online) only report when something actually moved.
+  const run = async (quiet = false) => {
+    if (!navigator.onLine) return quiet ? undefined : onStatus('Offline - will back up when online')
     try {
-      onStatus('Backing up...')
-      await syncAll()
-      onStatus(`Backed up ${new Date().toLocaleTimeString()}`)
+      if (!quiet) onStatus('Backing up...')
+      const changed = await syncAll()
+      if (!quiet || changed) onStatus(`Backed up ${new Date().toLocaleTimeString()}`)
     } catch (e) {
       onStatus(`Backup failed: ${String(e)}`)
     }
   }
-  const schedule = () => {
+  const schedule = (quiet = false) => {
     clearTimeout(timer)
-    timer = setTimeout(run, 2000)
+    timer = setTimeout(() => void run(quiet), 2000)
   }
+  const scheduleQuiet = () => schedule(true)
+  let lastStamp: string | undefined
   const sub = liveQuery(async () => [
     await db.characters.orderBy('updatedAt').last(),
     await db.content.orderBy('updatedAt').last(),
-  ]).subscribe({ next: schedule })
-  const unsubscribeSettings = subscribeSettings(schedule)
-  window.addEventListener('online', schedule)
-  window.addEventListener('focus', schedule)
+  ]).subscribe({
+    next: ([character, content]) => {
+      // Writes that leave the newest stamps untouched (e.g. adding a blank slot) need no backup.
+      const stamp = `${character?.id}:${character?.updatedAt}:${content?.id}:${content?.updatedAt}`
+      if (stamp === lastStamp) return
+      lastStamp = stamp
+      schedule()
+    },
+  })
+  const unsubscribeSettings = subscribeSettings(() => schedule())
+  window.addEventListener('online', scheduleQuiet)
+  window.addEventListener('focus', scheduleQuiet)
   // Periodic pull so an open device picks up changes made elsewhere
-  const poll = setInterval(schedule, 60_000)
+  const poll = setInterval(scheduleQuiet, 60_000)
   return () => {
     clearInterval(poll)
     clearTimeout(timer)
     sub.unsubscribe()
     unsubscribeSettings()
-    window.removeEventListener('online', schedule)
-    window.removeEventListener('focus', schedule)
+    window.removeEventListener('online', scheduleQuiet)
+    window.removeEventListener('focus', scheduleQuiet)
   }
 }
 
@@ -198,6 +210,6 @@ export async function syncAll() {
     purged = true
   }
   await syncUserSettings(data.user.id)
-  await syncTable('characters', data.user.id)
-  await syncTable('content', data.user.id)
+  const changed = await syncTable('characters', data.user.id)
+  return changed + await syncTable('content', data.user.id)
 }

@@ -568,11 +568,12 @@ const languageEntry = (language: TechnomancerProgrammingLanguage): ContentEntry 
 export function CharacterBuilder({ character, catalog, onClose, deityLores = NONE_LORES }: {
   character: Character; catalog: ContentEntry[]; onClose: () => void; deityLores?: string[]
 }) {
-  const [pending, setPending] = useState<{ c: Character; seq: number; dbUpdatedAt?: number }>()
+  const [pending, setPending] = useState<{ c: Character; seq: number; dbUpdatedAt?: number; slotsOnly?: boolean }>()
   const pendingRef = useRef(pending)
   const saveSeq = useRef(0)
   const latestRaw = useRef(character)
-  const showPending = !!pending && (pending.dbUpdatedAt === undefined || character.updatedAt < pending.dbUpdatedAt)
+  const showPending = !!pending && (pending.dbUpdatedAt === undefined || character.updatedAt < pending.dbUpdatedAt
+    || !!pending.slotsOnly && JSON.stringify(character.extraSlots) !== JSON.stringify(pending.c.extraSlots))
   const shown = showPending ? pending.c : character
   latestRaw.current = shown
   useEffect(() => {
@@ -600,7 +601,9 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const deityLoreKey = JSON.stringify(characterDeityLores([c], deityLores))
   const availableDeityLores = useMemo<string[]>(() => JSON.parse(deityLoreKey), [deityLoreKey])
   const applyPatch = useCallback((current: Character, patch: Partial<Character>) => {
-    const next = normalizeAcolyte({ ...current, ...patch, updatedAt: Math.max(Date.now(), current.updatedAt + 1) })
+    // Slot-only edits keep updatedAt so a blank slot isn't backed up until something is chosen.
+    const slotsOnly = Object.keys(patch).length === 1 && 'extraSlots' in patch
+    const next = normalizeAcolyte({ ...current, ...patch, updatedAt: slotsOnly ? current.updatedAt : Math.max(Date.now(), current.updatedAt + 1) })
     Object.assign(next, syncClassArchetypeDedication(next, entries))
     Object.assign(next, syncDivineBoonFeats(next))
     Object.assign(next, syncOrderExplorerFeats(next, entries))
@@ -650,7 +653,8 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
     const base = pendingRef.current?.c ?? latestRaw.current
     // Show the edit immediately; the database write below reconciles it.
     const optimistic = applyPatch(base, patch)
-    pendingRef.current = { c: optimistic, seq }
+    const slotsOnly = Object.keys(patch).length === 1 && 'extraSlots' in patch
+    pendingRef.current = { c: optimistic, seq, slotsOnly }
     setPending(pendingRef.current)
     return db.transaction('rw', db.characters, async () => {
       const current = await db.characters.get(c.id)
