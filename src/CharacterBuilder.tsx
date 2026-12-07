@@ -672,12 +672,13 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
     if (next.giantStature && (!canUseGiantStature(next, entries)
       || next.giantStature === 'Huge' && !activeFeatsNamed(next, "Titan's Stature").length)) next.giantStature = undefined
     if (!next.raging) {
-      next.elementalExplosionUsed = false
-      next.scouringRageUsed = false
+      if (next.elementalExplosionUsed) next.elementalExplosionUsed = false
+      if (next.scouringRageUsed) next.scouringRageUsed = false
       next.scouringRageDamage = undefined
     }
     if (!next.raging || !activeFeatsNamed(next, 'Dragon Transformation').length) next.dragonTransformation = undefined
-    if (!next.raging || !activeFeatsNamed(next, 'Animal Rage').length || !next.barbarianAnimal) next.animalRageForm = false
+    if (next.animalRageForm && (!next.raging || !activeFeatsNamed(next, 'Animal Rage').length || !next.barbarianAnimal))
+      next.animalRageForm = false
     if (next.activeFeatEffects) next.activeFeatEffects = next.activeFeatEffects.filter(effect =>
       !['Desperate Wrath', 'Come and Get Me', "Spirits' Interference", 'Ghost Wrangler'].includes(effect)
         || !!next.raging && !!activeFeatsNamed(next, effect).length)

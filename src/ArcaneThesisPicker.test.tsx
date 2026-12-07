@@ -20,6 +20,47 @@ vi.mock('./db', async importOriginal => {
 
 import { CharacterBuilder } from './CharacterBuilder'
 
+it.each([false, true])('keeps blank-slot saves quiet unless stale rage effects need clearing (stale: %s)', async stale => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const c: Character = { id: 'blank-slot-save', systems: ['pf2e'], name: 'Test', level: 2, className: 'Wizard',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 123,
+    ...(stale ? { elementalExplosionUsed: true, scouringRageUsed: true, animalRageForm: true } : {}) }
+  state.character = c
+  const catalog: ContentEntry[] = []
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const render = async () => act(async () => root.render(
+    <CharacterBuilder character={state.character!} catalog={catalog} onClose={() => {}} />,
+  ))
+  try {
+    await render()
+    const section = [...container.querySelectorAll('details')].find(details =>
+      details.querySelector(':scope > summary > strong')?.textContent === 'Class')!
+    await act(async () => { section.open = true; section.dispatchEvent(new Event('toggle')) })
+    const add = () => section.querySelector<HTMLButtonElement>('[aria-label="Add L02 Class feat slot"]')!
+    await act(async () => add().click())
+    const saved = state.character!
+    expect(saved.extraSlots).toEqual([{ category: 'class', level: 2, count: 1 }])
+    if (stale) expect(saved.updatedAt).toBeGreaterThan(c.updatedAt)
+    else expect(saved.updatedAt).toBe(c.updatedAt)
+    expect(JSON.parse(JSON.stringify(saved))).toEqual({
+      ...c, extraSlots: saved.extraSlots, updatedAt: saved.updatedAt,
+      ...(stale ? { elementalExplosionUsed: false, scouringRageUsed: false, animalRageForm: false } : {}),
+    })
+    await render()
+    await act(async () => add().click())
+    expect(state.character!.extraSlots).toHaveLength(2)
+    expect(state.character!.updatedAt).toBe(saved.updatedAt)
+    expect(section.querySelectorAll('[aria-label="L02 Class feat"]')).toHaveLength(3)
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  }
+})
+
 it('selects and clears Wizard theses without changing feat slots', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   state.character = { id: 'wizard', systems: ['pf2e'], name: 'Test', level: 1, className: 'Wizard',

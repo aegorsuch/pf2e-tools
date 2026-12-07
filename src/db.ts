@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { Character, ContentEntry } from './types'
 import { normalizeAcolyte } from './backgrounds'
+import { REMOVED_FULL_PLATE_NAMES } from './namedArmor'
 
 export const db = new Dexie('2e-builder') as Dexie & {
   characters: EntityTable<Character, 'id'>
@@ -14,14 +15,16 @@ db.version(1).stores({
 
 export const newId = () => crypto.randomUUID()
 
-const removedAncestralArmorNames = new Set([
+const removedArmorNames = new Set([
   'Ancestral Embrace',
   'Ancestral Embrace Hide Armor',
   'Ancestral Embrace Heavy Hide Armor',
+  ...REMOVED_FULL_PLATE_NAMES,
 ])
-const removedAncestralEquipmentNames = new Set([
+const removedEquipmentNames = new Set([
   'Ancestral Embrace Hide Armor',
   'Ancestral Embrace Heavy Hide Armor',
+  ...REMOVED_FULL_PLATE_NAMES,
 ])
 
 export async function ensureSupplementalContent() {
@@ -81,9 +84,9 @@ export async function ensureSupplementalContent() {
       })
       const weapons = mobile.weapons?.map(weapon => weapon.name === 'Finesse Scimitar'
         ? { ...weapon, name: 'Scimitar' } : weapon)
-      const armors = mobile.armors?.filter(armor => !removedAncestralArmorNames.has(armor.name))
+      const armors = mobile.armors?.filter(armor => !removedArmorNames.has(armor.name))
       const equipment = mobile.equipment
-        .filter(item => !removedAncestralEquipmentNames.has(item.name))
+        .filter(item => !removedEquipmentNames.has(item.name))
         .map(item => item.name === 'Finesse Scimitar' ? { ...item, name: 'Scimitar' } : item)
       const armorChanged = !!armors && armors.length !== mobile.armors?.length
       const updated = feats.some((feat, index) => feat !== mobile.feats[index])

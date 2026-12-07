@@ -6,6 +6,7 @@ import * as featChoices from './featChoices'
 import { ancestralSkills, monkPathRanks, movementSpeeds, armorRanks, weaponRanks, featChoiceOptions, enhancedSensesChoice, armorSpecialization, autoClassSkills, automaticFeatGrants, bulkLimits, classLabel, characterAncestryLabel, characterSummary, subclassOptions, subclassSkillChoice, subclassSkillGrants, selectedSubclass, investigatorSkillfulLessonSkills, availableOrders, featLores, trainedFeatLores, senses, additionalSkillCount, ancestryLabel, armorClass, boostSlots, cannyAcumenOptions, classFeatures, classSkills, computeAbilities, baseItems, eligibleFeats, featPrerequisiteChecker, isMagicItem, isVersatileHeritage, heritagesFor, languageAllowance, languageGroups, maxHp, normalizeConditionalSkillChoices, orphanedArchetypeFeats, focusSpells, orderMagicOptions, propertyRunes, resistances, savingThrowBreakdown, starfinderArmorPenalties, automaticSpecificArmorUpgrades, untrainedSkillProficiency, unslottedFeats, speed, initiativeBonus, perceptionCircumstance, plannedSlots, ranksAt, skillRankBudget, weaponAttack, weaponHands, activeFeatsNamed, precisionEdgeDamageDice, enlargedChassisSize, giantWeaponClumsy, giantClumsySource, unconventionalWeaponChoice, weaponAccessSources, spellRemovalChange, syncClassArchetypeDedication, warriorLegendWeakness, parryValue, temporaryHpGrant } from './builder'
 import { getSettings, updateSettings } from './settings'
 import { characterHeritages, characterSize } from './heritages'
+import * as heritageRules from './heritages'
 import { automaticFeatChoiceKey, coreAttunementOptions, grantedFeatSpells } from './featSpells'
 import { apexSkillBonus, divineApexAbilities, shieldStats, activeHomebrewDedications, homebrewDedication, hitPointBonuses, terrainExpertiseBenefits, terrainExpertiseOptions, normalizeGrantedSkillSpending } from './builder'
 import { characterClassSkills, classExtraSlots, classRepertoireRows, classSpellSlots, classSpellcasting, featSelectionLevel, migrateAdoptedAncestryChoices, skillRankGrantSources, wizardSchoolBookSpells } from './builder'
@@ -947,6 +948,25 @@ it('keeps cached ranks isolated and current after character, rule and catalog ch
     expect(ranksAt(c, entries, 99, false)).toMatchObject({ Arcana: 1, Athletics: 1 })
     expect(ranksAt(c, entries, 99, false).Nature).toBeUndefined()
   } finally { updateSettings({ autoClassSkills: previous }) }
+})
+
+it('shares large unchanged fields across cached rank states', () => {
+  const data = [...entries, entry('feat', 'Skill Training', {}, 1, ['Skill'])]
+  const c: Character = { ...base, feats: [
+    { name: 'Skill Training', type: 'Skill Feat', level: 1, choice: 'Nature' },
+  ], equipment: Array.from({ length: 1000 }, (_, index) => ({
+    id: `item-${index}`, name: `Stored adventuring item ${index}`, qty: 1, equipped: false,
+  })) }
+  const source = vi.spyOn(heritageRules, 'characterHeritages')
+  try {
+    const initial = ranksAt(c, data)
+    expect(initial.Nature).toBe(1)
+    expect(source).toHaveBeenCalled()
+    for (let index = 0; index < 600; index++) ranksAt({ ...c, id: `other-${index}` }, data)
+    source.mockClear()
+    expect(ranksAt(c, data)).toEqual(initial)
+    expect(source).not.toHaveBeenCalled()
+  } finally { source.mockRestore() }
 })
 
 it('applies Jotunborn skill grants, senses, resistance, size, and reach', () => {

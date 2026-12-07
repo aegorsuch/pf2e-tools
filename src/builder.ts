@@ -14,7 +14,7 @@ import { familiarityChoiceOptions, uncommonWeapon, weaponFamiliarity } from './w
 import { armigerArmorEntry, automaticArmorFundamentals, automaticArmorPropertyRunes, BONY_PLATE_RUNE_FAMILIES, BONY_PLATES_ID, canWearWithAttachedArmor, grantedArmorEntries, hardwoodHasShield, INVENTOR_ARMOR_ID, isGrantedArmor } from './grantedArmor'
 export { INITIATE_TRAINING, ancestryFeatTraits, featTakenLevel, hasCyborgHeritage, selectedFeatEntry } from './featChoices'
 import { getSettings } from './settings'
-import { isUnifiedLegionShield, UNIFIED_LEGION_SHIELD, unifiedLegionMaterial } from './namedArmor'
+import { isUnifiedLegionShield, REMOVED_FULL_PLATE_NAMES, UNIFIED_LEGION_SHIELD, unifiedLegionMaterial } from './namedArmor'
 import { memoForCharacter } from './characterMemo'
 import { selectedShoantiEmblem } from './shoantiEmblem'
 import { BEASTMASTER_FEATS, beastmasterRequirementMissing } from './beastmasterFeats'
@@ -7202,15 +7202,37 @@ function baseRanks(c: Character, entries: ContentEntry[], beforeLevel: number, a
   return ranks
 }
 
-const rankCaches = new WeakMap<ContentEntry[], {
+interface RankCache {
   settings: ReturnType<typeof getSettings>
   values: Map<string, Record<string, number>>
   keyChars: number
-}>()
+  fields: Map<string, number>
+  fieldChars: number
+  nextFieldId: number
+}
+const rankCaches = new WeakMap<ContentEntry[], RankCache>()
 // Derived rank calculations reuse immutable character fields within one synchronous calculation.
 let rankKeyParts: WeakMap<object, string> | undefined
 
-function rankCharacterKey(c: Character, parts: WeakMap<object, string>) {
+function rankFieldKey(value: string, cache: RankCache) {
+  if (value.length > 32 * 1024 * 1024) return value
+  let id = cache.fields.get(value)
+  if (id !== undefined) cache.fields.delete(value)
+  else {
+    while (cache.fields.size && (cache.fields.size >= 4096 || cache.fieldChars + value.length > 32 * 1024 * 1024)) {
+      const oldest = cache.fields.keys().next().value!
+      cache.fields.delete(oldest)
+      cache.fieldChars -= oldest.length
+    }
+    id = cache.nextFieldId++
+    cache.fieldChars += value.length
+  }
+  cache.fields.set(value, id)
+  // IDs are never reused, so evicting a field can only cause a cache miss, not a collision.
+  return `@${id}`
+}
+
+function rankCharacterKey(c: Character, parts: WeakMap<object, string>, cache: RankCache) {
   const fields: string[] = []
   for (const [name, value] of Object.entries(c)) {
     if (name === 'picture' || name === 'extraSlots' || name === 'dismissedFeatSlots' || name === 'updatedAt') continue
@@ -7232,7 +7254,7 @@ function rankCharacterKey(c: Character, parts: WeakMap<object, string>) {
         parts.set(value, serialized)
       }
     } else serialized = JSON.stringify(value)
-    if (serialized !== undefined) fields.push(`${JSON.stringify(name)}:${serialized}`)
+    if (serialized !== undefined) fields.push(`${JSON.stringify(name)}:${rankFieldKey(serialized, cache)}`)
   }
   return `{${fields.join(',')}}`
 }
@@ -7270,11 +7292,11 @@ function cachedRanksAt(c: Character, entries: ContentEntry[], beforeLevel: numbe
   const settings = getSettings()
   let cache = rankCaches.get(entries)
   if (!cache || cache.settings !== settings) {
-    cache = { settings, values: new Map(), keyChars: 0 }
+    cache = { settings, values: new Map(), keyChars: 0, fields: new Map(), fieldChars: 0, nextFieldId: 0 }
     rankCaches.set(entries, cache)
   }
   // Recursive training grants repeatedly visit the same earlier character state.
-  const key = `[${rankCharacterKey(c, parts)},${JSON.stringify(beforeLevel)},${JSON.stringify(withOverrides)}]`
+  const key = `[${rankCharacterKey(c, parts, cache)},${JSON.stringify(beforeLevel)},${JSON.stringify(withOverrides)}]`
   const cached = cache.values.get(key)
   if (cached) {
     cache.values.delete(key)
@@ -13559,6 +13581,7 @@ export function gearPickerEntries(entries: ContentEntry[], kind: 'weapon' | 'arm
         && (getSettings().briarGreatsword || entry.data.named_weapon_source !== 'Briar' || entry.data.named_weapon_base !== 'Greatsword'))] : [])])
   return pool.map(entry => kind === 'weapon' && entry.name === 'Shobhad Longrifle' && entry.source === 'official'
     ? { ...entry, name: `Shobhad Longrifle (${entry.systems.includes('sf2e') ? 'Starfinder' : 'Pathfinder'})` } : entry).filter(entry => {
+    if (kind === 'armor' && REMOVED_FULL_PLATE_NAMES.has(entry.name)) return false
     if (kind === 'weapon' && (entry.name === 'Clawed Gauntlet' || entry.data.named_weapon_base === 'Clawed Gauntlet')) return false
     if (seen.has(entry.name)) return false
     seen.add(entry.name)

@@ -177,6 +177,28 @@ it('removes retired Ancestral Embrace hide armor from saved gear but keeps the i
   }))
 })
 
+it('removes retired full plate copies from worn armor and inventory without removing other armor', async () => {
+  const removed = ['Full Plate of the Inheritor', 'Highhelm Stronghold Full Plate', 'Immortal Full Plate']
+  const kept = { id: 'kept', name: 'Bastion Plate of the Inheritor', potency: 2, resilient: 1, runes: [], worn: false }
+  const inventory = [{ name: 'Full Plate', qty: 1 }, { name: kept.name, qty: 1 }]
+  const character: Character = { id: 'retired-plate', name: 'Test', systems: ['pf2e'], level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], armors: [...removed.map((name, index) => ({ ...kept, name, id: `removed-${index}`, worn: true })), kept],
+    equipment: [...removed.map(name => ({ name, qty: 2 })), ...inventory],
+    lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  mocks.characters.toArray.mockResolvedValueOnce([character])
+  await ensureSupplementalContent()
+  expect(mocks.characters.put).toHaveBeenCalledWith(expect.objectContaining({
+    armors: [kept], equipment: inventory, updatedAt: expect.any(Number),
+  }))
+  const migrated = mocks.characters.put.mock.calls[0][0] as Character
+  expect(migrated.updatedAt).toBeGreaterThan(character.updatedAt)
+  mocks.characters.put.mockClear()
+  mocks.characters.toArray.mockResolvedValueOnce([migrated])
+  await ensureSupplementalContent()
+  expect(mocks.characters.put).not.toHaveBeenCalled()
+})
+
 it.each(['homebrew:dervish-dance', 'homebrew:guardbreak'].flatMap(id =>
   [{ updatedAt: 1, deleted: false, refresh: true }, { updatedAt: 2, deleted: false, refresh: false },
     { updatedAt: 1, deleted: true, refresh: false }].map(state => ({ ...state, id }))))('refreshes only unedited bundled feats: %o', async state => {

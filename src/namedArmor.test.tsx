@@ -432,7 +432,11 @@ it('generates Highhelm, Inheritor, and Immortal armor in Breastplate, Full Plate
     if (armor.name.startsWith('Immortal')) expect(markup).toContain(`Use ${armor.name} survival`)
   }
   const choices = gearPickerEntries(catalog, 'armor').map(entry => entry.name)
-  expect(choices).toEqual(expect.arrayContaining(names.filter((_, index) => index % 3 !== 0)))
+  const removed = ['Full Plate of the Inheritor', 'Highhelm Stronghold Full Plate', 'Immortal Full Plate']
+  expect(choices).toEqual(expect.arrayContaining(names.filter((name, index) => index % 3 !== 0 && !removed.includes(name))))
+  for (const name of removed) expect(choices).not.toContain(name)
+  const restoredChoices = gearPickerEntries([...catalog, ...generated], 'armor').map(entry => entry.name)
+  for (const name of removed) expect(restoredChoices).not.toContain(name)
   for (const name of names.filter((_, index) => index % 3 === 0)) expect(choices).not.toContain(name)
 })
 

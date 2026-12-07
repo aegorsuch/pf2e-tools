@@ -57,6 +57,9 @@ const PLATE_VARIANTS: Record<string, string[]> = {
   'Bastion of the Inheritor': ['Breastplate of the Inheritor', 'Full Plate of the Inheritor', 'Bastion Plate of the Inheritor'],
   'Immortal Bastion': ['Immortal Breastplate', 'Immortal Full Plate', 'Immortal Bastion Plate'],
 }
+export const REMOVED_FULL_PLATE_NAMES = new Set([
+  'Full Plate of the Inheritor', 'Highhelm Stronghold Full Plate', 'Immortal Full Plate',
+])
 const plateVariantNames = Object.values(PLATE_VARIANTS).flat()
 const scalingPlateVariantNames = Object.values(SCALING_PLATE_VARIANTS).flat()
 const isScalingPlateVariant = (name?: string) => !!name && plateVariantNames.includes(name)
