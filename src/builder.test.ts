@@ -306,6 +306,22 @@ it('preserves converted Survival expertise that qualifies for Greenwatch replace
   expect(builder.skillTokenState(spent, []).inactive).toEqual([])
 })
 
+it('applies converted skill purchases only once their level is reached', () => {
+  const previous = getSettings().skillTokenConversion
+  updateSettings({ skillTokenConversion: true })
+  onTestFinished(() => updateSettings({ skillTokenConversion: previous }))
+  const early: Character = { ...base, level: 3, className: undefined, background: undefined,
+    feats: [], skillPicks: ['Survival', 'Athletics'] }
+  const purchases = builder.skillTokenPurchase(early, [], 'Survival', 2)
+  expect(purchases).toBeDefined()
+  const character: Character = { ...early, level: 8, skillTokenUpgrades: purchases }
+  expect(ranksAt(character, [], 3).Survival).toBe(1)
+  expect(ranksAt(character, [], 4).Survival).toBe(2)
+  expect(ranksAt({ ...character, skillTokenUpgrades: [...purchases!, {
+    skill: 'Athletics', level: 20, rank: 4, payment: [],
+  }] }, [], 4).Survival).toBe(2)
+})
+
 it('grants Physical Training at its selected level and replaces only previously mastered skills', () => {
   const previous = getSettings().skillTokenConversion
   updateSettings({ skillTokenConversion: false })

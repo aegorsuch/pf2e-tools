@@ -7201,6 +7201,35 @@ const rankCaches = new WeakMap<ContentEntry[], {
   values: Map<string, Record<string, number>>
   keyChars: number
 }>()
+// Derived rank calculations reuse immutable character fields within one synchronous calculation.
+let rankKeyParts: WeakMap<object, string> | undefined
+
+function rankCharacterKey(c: Character, parts: WeakMap<object, string>) {
+  const fields: string[] = []
+  for (const [name, value] of Object.entries(c)) {
+    if (name === 'picture' || name === 'extraSlots' || name === 'dismissedFeatSlots' || name === 'updatedAt') continue
+    let serialized: string | undefined
+    if (value && typeof value === 'object') {
+      serialized = parts.get(value)
+      if (serialized === undefined) {
+        serialized = name === 'feats' && Array.isArray(value)
+          ? `[${Array.from(value, feat => {
+            if (!feat || typeof feat !== 'object') return JSON.stringify(feat) ?? 'null'
+            let part = parts.get(feat)
+            if (part === undefined) {
+              part = JSON.stringify(feat)
+              parts.set(feat, part)
+            }
+            return part
+          }).join(',')}]`
+          : JSON.stringify(value)
+        parts.set(value, serialized)
+      }
+    } else serialized = JSON.stringify(value)
+    if (serialized !== undefined) fields.push(`${JSON.stringify(name)}:${serialized}`)
+  }
+  return `{${fields.join(',')}}`
+}
 
 // Ranks from class/background/picks plus skill increases below `beforeLevel`; legacy overrides apply only to skills.
 export const EXPERT_GRANT_FEATS: Record<string, { skill: string }> = {
@@ -7222,6 +7251,16 @@ export function physicalTrainingBonusSlots(c: Character, entries: ContentEntry[]
 }
 
 export function ranksAt(c: Character, entries: ContentEntry[], beforeLevel = 99, withOverrides = true) {
+  const outermost = !rankKeyParts
+  const parts = rankKeyParts ??= new WeakMap()
+  try {
+    return cachedRanksAt(c, entries, beforeLevel, withOverrides, parts)
+  } finally {
+    if (outermost) rankKeyParts = undefined
+  }
+}
+
+function cachedRanksAt(c: Character, entries: ContentEntry[], beforeLevel: number, withOverrides: boolean, parts: WeakMap<object, string>) {
   const settings = getSettings()
   let cache = rankCaches.get(entries)
   if (!cache || cache.settings !== settings) {
@@ -7229,11 +7268,7 @@ export function ranksAt(c: Character, entries: ContentEntry[], beforeLevel = 99,
     rankCaches.set(entries, cache)
   }
   // Recursive training grants repeatedly visit the same earlier character state.
-  const key = JSON.stringify([c, beforeLevel, withOverrides], function (this: unknown, property: string, value: unknown) {
-    if (this === c && (property === 'picture' || property === 'extraSlots'
-      || property === 'dismissedFeatSlots' || property === 'updatedAt')) return undefined
-    return value
-  })
+  const key = `[${rankCharacterKey(c, parts)},${JSON.stringify(beforeLevel)},${JSON.stringify(withOverrides)}]`
   const cached = cache.values.get(key)
   if (cached) {
     cache.values.delete(key)
@@ -7455,7 +7490,10 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
   const bloodrager = bloodragerSkill({ ...c, level: effectiveLevel })
   if (bloodrager) ranks[bloodrager] = Math.max(ranks[bloodrager] ?? 0,
     effectiveLevel >= 15 ? 4 : effectiveLevel >= 7 ? 3 : effectiveLevel >= 3 ? 2 : 1)
-  if (getSettings().skillTokenConversion && c.skillTokenUpgrades?.length) {
+  if (getSettings().skillTokenConversion && c.skillTokenUpgrades?.some(purchase =>
+    Number.isInteger(purchase.level) && purchase.level >= 1 && purchase.level <= effectiveLevel
+      && [1, 2, 3, 4].includes(purchase.rank)
+      && purchase.level >= (purchase.rank === 4 ? 15 : purchase.rank === 3 ? 7 : purchase.rank === 2 ? 3 : 1))) {
     const state = skillTokenState({ ...c, level: Math.min(c.level, beforeLevel - 1) }, entries)
     for (const { purchase } of state.active) ranks[purchase.skill] = Math.max(ranks[purchase.skill] ?? 0, purchase.rank)
   }
