@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { watchNativeDialogs } from './backLayers'
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { db, ensureSupplementalContent, newId, removeEntry, saveEntry } from './db'
 import { characterDeityLores } from './backgrounds'
@@ -17,7 +17,8 @@ import { GearSystemFilter } from './GearSystemFilter'
 import './App.css'
 
 const loadCharacterBuilder = () => import('./CharacterBuilder').then(m => ({ default: m.CharacterBuilder }))
-const CharacterBuilder = lazy(loadCharacterBuilder)
+// Memoized so sync status and unrelated App state never re-render the open character.
+const CharacterBuilder = memo(lazy(loadCharacterBuilder))
 const loadEffectsEditor = () => import('./EffectsEditor').then(m => ({ default: m.EffectsEditor }))
 const EffectsEditor = lazy(loadEffectsEditor)
 const loadHomebrewList = () => import('./HomebrewList').then(m => ({ default: m.HomebrewList }))
@@ -112,6 +113,7 @@ export default function App() {
     else if (!id && window.history.state?.pfChar) { window.history.back() }
     return applyCharacter(id)
   }, [applyCharacter])
+  const closeCharacter = useCallback(() => openCharacter(null), [openCharacter])
   const openDraft = useCallback((entry: ContentEntry) => {
     if (!window.history.state?.pfDraft) window.history.pushState({ pfDraft: true }, '')
     setDraft(entry)
@@ -336,7 +338,7 @@ export default function App() {
       )}
 
       {editingCharacter && ((!neededKey || catalogReady === requestKey) && catalog?.key === catalogReady && catalog.full
-        ? <Suspense fallback={null}><CharacterBuilder character={editingCharacter} catalog={entries ?? NO_ENTRIES} deityLores={deityLores} onClose={() => openCharacter(null)} /></Suspense>
+        ? <Suspense fallback={null}><CharacterBuilder character={editingCharacter} catalog={entries ?? NO_ENTRIES} deityLores={deityLores} onClose={closeCharacter} /></Suspense>
         : <div role="status">
           {catalogError ? <><p>{catalogError}</p><button type="button" onClick={() => setCatalogRetry(value => value + 1)}>Retry</button></>
             : <p>Loading character content...</p>}
