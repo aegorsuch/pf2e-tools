@@ -107,6 +107,10 @@ const LEVELED_SUBCLASS_CLASSES = ['Alchemist', 'Animist', 'Barbarian', 'Champion
 
 const NONE: ContentEntry[] = []
 
+const withoutStamp = (c: Character) => JSON.stringify(c, function (this: unknown, property: string, value: unknown) {
+  return this === c && (property === 'updatedAt' || property === 'picture') ? undefined : value
+})
+
 const StableStatusesContent = memo(
   ({ c, entries, save }: SectionProps & { settings: ReturnType<typeof getSettings>; featSlots: ReturnType<typeof plannedSlots> }) =>
     <StatusesContent c={c} entries={entries} save={save} />,
@@ -691,9 +695,11 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       const current = await db.characters.get(c.id)
       if (!current) throw new Error('Character no longer exists')
       const next = applyPatch(current, patch)
-      await db.characters.put(next)
+      // No-op saves (e.g. migrations that find nothing to change) must not bump updatedAt and trigger a backup.
+      const unchanged = next.picture === current.picture && withoutStamp(next) === withoutStamp(current)
+      if (!unchanged) await db.characters.put(next)
       if (pendingRef.current?.seq === seq) {
-        pendingRef.current = { ...pendingRef.current, dbUpdatedAt: next.updatedAt }
+        pendingRef.current = { ...pendingRef.current, dbUpdatedAt: unchanged ? current.updatedAt : next.updatedAt }
         setPending(pendingRef.current)
       }
     }).catch((error: unknown) => {
