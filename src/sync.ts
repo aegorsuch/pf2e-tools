@@ -141,7 +141,9 @@ export function startAutoSync(onStatus: (s: string) => void) {
   let lastStamp: string | undefined
   const sub = liveQuery(async () => [
     await db.characters.orderBy('updatedAt').last(),
-    await db.content.orderBy('updatedAt').last(),
+    // Only homebrew is synced; official catalog loads also write to this table and must not trigger a backup.
+    (await db.content.where('source').equals('homebrew').toArray()).reduce<{ id: string; updatedAt: number } | undefined>(
+      (latest, entry) => !latest || entry.updatedAt > latest.updatedAt ? entry : latest, undefined),
   ]).subscribe({
     next: ([character, content]) => {
       // Writes that leave the newest stamps untouched (e.g. adding a blank slot) need no backup.
