@@ -3316,6 +3316,18 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
     .map(entry => entry.name).sort((a, b) => a.localeCompare(b))
   if (name === 'Chosen of Lamashtu') return chosenOfLamashtuHeritages(c, entries)
     .map(entry => entry.name).sort((a, b) => a.localeCompare(b))
+  if (name === 'Elemental Modulation' && c.systems.includes('pf2e'))
+    return ['Corrosive', 'Flame', 'Plasma']
+  if (name === 'Intellectual Failsafe' && c.systems.includes('pf2e')) {
+    const used = new Set(c.feats.flatMap((feat, i) => i !== index && feat.name === name && feat.choice ? [feat.choice] : []))
+    const sources = [...classFeatures(entries, c), ...c.feats.filter(feat => featTakenLevel(feat) <= c.level)
+      .map(feat => selectedFeatEntry(c, entries, feat.name, feat.sourceId))
+      .filter((entry): entry is ContentEntry => !!entry && entry.traits.some(trait => trait.toLowerCase() === 'inventor'))]
+    return [...new Set(sources.filter(entry => entry.traits.some(trait => trait.toLowerCase() === 'unstable')
+      || entry.kind === 'classFeature' && entry.name === 'Explode' && entry.data.class === 'Inventor'
+      || entry.kind === 'feat' && /\bunstable function\b/i.test(entry.description))
+      .map(entry => entry.name).filter(choice => !used.has(choice)))].sort((a, b) => a.localeCompare(b))
+  }
   if (name === 'Mutantest Goblin' && c.systems.includes('sf2e'))
     return ['Bioelectricity', 'Chromatophores', 'Extra Limbs', 'Flight', 'Gills', 'Limited Telepathy', 'Mutant Magic', 'Suckers']
   if (name === 'Wandering Heart') return wanderingHeartHeritages(c, entries)

@@ -2,6 +2,8 @@ import type { Character, ContentEntry, HardlightGrade, OwnedArmor } from './type
 import { BONY_PLATES_DESCRIPTION } from './grantedArmor'
 import { VERSATILE_THESIS_FEAT } from './arcaneTheses'
 import { rangerHomebrewFeats, rangerHomebrewSpells } from './rangerHomebrew'
+import { customClassFeats } from './customClassFeats'
+export { rangerHomebrewFeats, rangerHomebrewSpells } from './rangerHomebrew'
 
 export function removeColdIronTusks(c: Character): Character {
   const feats = c.feats.filter(feat => feat.name !== 'Cold Iron Tusks')
@@ -641,6 +643,7 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
     systems: [variant.system] }]
   })
   return [
+    ...customClassFeats,
     ...rangerHomebrewFeats,
     ...rangerHomebrewSpells,
     ...divineSpellVariants,

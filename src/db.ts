@@ -33,7 +33,7 @@ export async function ensureSupplementalContent() {
     DISARMING_RUNE, BLEED_MODULE, WOUNDING_MODULE_TACTICAL, GRAPPLING_MODULE, GRAPPLING_RUNE, PARRYING_RUNE, THROWING_RUNE,
     SHOVING_MODULE, SHOVING_RUNE, POISON_RUNE, GREATER_POISON_RUNE, HAFT_STRIKER_WEAPON, HUNTERS_ARROWHEADS, KILLERS_BELT_MAJOR, MAZMEZZ_DEITY,
     PLASMA_ARRAY, SUPERIOR_DATAJACK, GREATER_GENETIC_BACKUP, PILOTING_INTERFACES, CYBERNETIC_GRADES, ADVANCED_PILOTING_INSTRUMENTS, homebrewCharacterOptions, homebrewCompanions, homebrewWeapons, migrateCopiedFeats, migrateMobileHunt,
-    removeColdIronTusks, BLOODRAGER_INSIGHTS,
+    removeColdIronTusks, BLOODRAGER_INSIGHTS, rangerHomebrewFeats, rangerHomebrewSpells,
   } = supplemental
   await db.transaction('rw', db.content, db.characters, async () => {
     const tusks = await db.content.get('homebrew:cold-iron-tusks')
@@ -86,6 +86,7 @@ export async function ensureSupplementalContent() {
     if (slarp) bases.push(slarp)
     const groups = await db.content.where('kind').anyOf('weaponGroup', 'armorGroup').toArray()
     const specificWeapons = sfSpecificWeapons(bases)
+    const rangerIds = new Set([...rangerHomebrewFeats, ...rangerHomebrewSpells].map(entry => entry.id))
     const customGear = await db.content.where('source').equals('homebrew').filter(entry =>
       (entry.kind === 'weapon' || entry.kind === 'armor') && typeof entry.data.group === 'string').toArray()
     for (const gear of customGear) {
@@ -116,6 +117,7 @@ export async function ensureSupplementalContent() {
         'homebrew:persistent-magic-hide', 'homebrew:mobile-hunter', 'homebrew:divine-warrior', 'homebrew:primal-warrior', 'homebrew:instinctive-support',
         'homebrew:ears-of-the-forest-druid', 'homebrew:ears-of-the-forest-ranger', 'homebrew:opening-stance-ranger',
         'homebrew:versatile-envoy', 'homebrew:versatile-operative', 'homebrew:versatile-researcher', PLASMA_ARRAY.id, SUPERIOR_DATAJACK.id, GREATER_GENETIC_BACKUP.id].includes(entry.id)
+        || rangerIds.has(entry.id)
         || entry.id.startsWith('homebrew:bloodragers-insight-') || entry.id.startsWith('homebrew:piloting-interface-') || entry.id.startsWith('homebrew:cybernetic-') || entry.id.startsWith('homebrew:augmented-body-')
         || entry.id.startsWith('homebrew:laser-focus-rifle') || entry.id.startsWith('homebrew:liminal-focus-rifle'))
         && existing.updatedAt === 1 && !existing.deleted) await db.content.put(entry)

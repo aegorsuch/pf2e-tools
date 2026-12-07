@@ -9,6 +9,17 @@ type RangerFeat = {
   data?: ContentEntry['data']
 }
 
+const actionCosts: Record<string, string> = Object.fromEntries([
+  ...['Frostbound Resolve', 'Icebound Quarry', 'Relentless Quarry'].map(name => [name, 'Free Action']),
+  ...['Protect Me!', 'Victorious Momentum', 'Coordinated Volley', 'Intercepting Shot'].map(name => [name, 'Reaction']),
+  ...['Terrain Tactician', 'Expose the Hidden', 'Shifting Pursuit', 'Felling Arrow',
+    'Quarry Without Limit', 'Apex Instinct'].map(name => [name, 'Single Action']),
+  ...['Dread Mark', 'Cross-Range Rhythm', 'Thrown Pursuit', 'Toppling Execution',
+    "Companion's Follow-Through", 'Press or Withdraw', 'Skyfall Arrow', 'Anatomical Exploit',
+    'Bloodtrail Assault', 'Shardburst', 'Echo Arrow', 'Verdant Bulwark'].map(name => [name, 'Two Actions']),
+  ['Sweeping Pursuit', 'Three Actions'],
+])
+
 const feats: RangerFeat[] = [
   { id: 'patch-and-set', name: 'Patch and Set', level: 1,
     description: "Requirements You have a Hunter's Edge and are trained in Survival.\n\nYou gain the Battle Medicine skill feat, except you use Survival instead of Medicine for all of its checks and requirements. When you use Battle Medicine on yourself in this way, you regain additional Hit Points equal to twice your level.",
@@ -83,7 +94,8 @@ const feats: RangerFeat[] = [
 
 export const rangerHomebrewFeats: ContentEntry[] = feats.map(({ id, name, level, traits = [], description, data = {} }) => ({
   id: `homebrew:${id}`, name, level, traits: ['Ranger', ...traits], description,
-  systems: ['pf2e'], kind: 'feat', source: 'homebrew', data: { class: 'Ranger', ...data }, effects: [], updatedAt: 1,
+  systems: ['pf2e'], kind: 'feat', source: 'homebrew',
+  data: { class: 'Ranger', ...data, ...(actionCosts[name] ? { actions: actionCosts[name] } : {}) }, effects: [], updatedAt: 1,
 }))
 
 const spells: Pick<ContentEntry, 'id' | 'name' | 'level' | 'traits' | 'description' | 'data'>[] = [
@@ -120,5 +132,6 @@ const spells: Pick<ContentEntry, 'id' | 'name' | 'level' | 'traits' | 'descripti
 ]
 
 export const rangerHomebrewSpells: ContentEntry[] = spells.map(spell => ({
-  ...spell, systems: ['pf2e'], kind: 'spell', source: 'homebrew', effects: [], updatedAt: 1,
+  ...spell, data: { ...spell.data, actions: actionCosts[spell.name] },
+  systems: ['pf2e'], kind: 'spell', source: 'homebrew', effects: [], updatedAt: 1,
 }))

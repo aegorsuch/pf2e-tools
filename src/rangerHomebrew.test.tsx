@@ -26,7 +26,13 @@ it('provides all requested Ranger feats and removes Primal Nimbleness', () => {
   const entries = homebrewCharacterOptions([])
   expect(entries.filter(entry => expected.includes(entry.name)).map(entry => entry.name)).toEqual(expected)
   expect(entries.some(entry => entry.name === 'Primal Nimbleness')).toBe(false)
-  expect(rangerHomebrewFeats.every(feat => feat.traits.includes('Ranger') && !feat.data.actions)).toBe(true)
+  expect(rangerHomebrewFeats.every(feat => feat.traits.includes('Ranger'))).toBe(true)
+  expect(rangerHomebrewFeats.find(feat => feat.name === 'Sweeping Pursuit')?.data.actions).toBe('Three Actions')
+  expect(rangerHomebrewFeats.find(feat => feat.name === 'Frostbound Resolve')?.data.actions).toBe('Free Action')
+  expect(rangerHomebrewFeats.find(feat => feat.name === 'Protect Me!')?.data.actions).toBe('Reaction')
+  expect(rangerHomebrewFeats.find(feat => feat.name === 'Patch and Set')?.data.actions).toBeUndefined()
+  expect(rangerHomebrewSpells.find(spell => spell.name === 'Shardburst')?.data.actions).toBe('Two Actions')
+  expect(rangerHomebrewSpells.find(spell => spell.name === 'Apex Instinct')?.data.actions).toBe('Single Action')
 })
 
 it('offers the new focus spells through Warden feat variants', () => {

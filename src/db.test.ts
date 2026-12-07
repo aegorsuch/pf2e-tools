@@ -78,6 +78,22 @@ it('retires only the bundled Primal Nimbleness entry without changing saved char
   expect(mocks.characters.put).not.toHaveBeenCalled()
 })
 
+it('refreshes bundled Ranger action icons without overwriting edited entries', async () => {
+  const entries = homebrewCharacterOptions([])
+  const dread = entries.find(entry => entry.name === 'Dread Mark')!
+  const shard = entries.find(entry => entry.name === 'Shardburst')!
+  mocks.content.get.mockImplementation(async (id: string) => {
+    if (id === dread.id) return { ...dread, data: { class: 'Ranger' } }
+    if (id === shard.id) return { ...shard, data: {}, updatedAt: 123 }
+    return undefined
+  })
+  await ensureSupplementalContent()
+  expect(mocks.content.put).toHaveBeenCalledWith(expect.objectContaining({
+    id: dread.id, data: expect.objectContaining({ actions: 'Two Actions' }),
+  }))
+  expect(mocks.content.put).not.toHaveBeenCalledWith(expect.objectContaining({ id: shard.id }))
+})
+
 it('refreshes bundled Versatile Envoy metadata in existing installs', async () => {
   await ensureSupplementalContent()
 
