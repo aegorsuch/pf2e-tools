@@ -9,6 +9,7 @@ import { makeNamedArmorEntries, namedArmorAbilities } from './namedArmor'
 import { SpecificArmorAbilities } from './SpecificArmorAbilities'
 import { getSettings, updateSettings } from './settings'
 import { itemSpells } from './itemSpells'
+import { specificMagicItemName } from './equipmentGroups'
 import type { Character, ContentEntry, OwnedArmor } from './types'
 import snapshot from '../public/data/aon-pf2e.json?raw'
 
@@ -91,6 +92,14 @@ it('makes requested full plates wearable with original aliases, correct AC, and 
     expect(armor, source).toMatchObject({ name, kind: 'armor', data: { ac: 6, dex_cap: 0, named_armor_base: 'Full Plate' } })
     const owner = { ...character, armors: [own(source)] }
     expect(armorClass(owner, entries), source).toBe(16 + ownedArmors(owner, entries)[0].potency)
+  }
+})
+
+it('preserves canonical armor names in picker labels without repeating base armor', () => {
+  for (const name of ["Autumn's Embrace", "Greater Hero's Plate", 'Dragonplate Full Plate (Arcane)',
+    'Tales in Timber (Greater)', 'Vernai Shell']) {
+    const armor = armorEntry(character, entries, name)!
+    expect(specificMagicItemName(armor)).toBe(armor.name)
   }
 })
 
