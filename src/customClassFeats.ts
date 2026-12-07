@@ -37,9 +37,9 @@ const barbarian: CustomFeat[] = [
   { name: 'Relentless Blood', level: 10, traits: ['Rage'], actions: 'Reaction', frequency: 'once per day',
     trigger: 'You would be reduced to 0 HP but not immediately killed.',
     description: 'Remain at 1 HP and increase wounded by 1. Make an attack against a creature in reach without multiple attack penalty. If it kills the target, do not increase wounded; if it also critically hits, gain temporary HP equal to your level plus Constitution modifier.' },
-  { name: 'Spreading Rot', level: 12, traits: ['Rage', 'Aura'], actions: 'Single Action', requirements: 'decay instinct',
+  { name: 'Spreading Rot', level: 12, traits: ['Rage', 'Aura'], actions: 'Single Action', prerequisite: 'decay instinct',
     description: 'Create a 10-foot aura. At the start of each creature’s turn in it, that creature attempts a Fortitude save: critical success gives immunity for 1 hour; success deals half your decay rage damage; failure deals full damage; critical failure deals double and sickens 1. Sickened cannot fall below 1 in the aura and recovery uses your class DC. A separate single action with rage and concentrate traits ends the aura. It persists through unconsciousness or death.' },
-  { name: 'Sproutblood', level: 14, traits: ['Rage', 'Healing'], actions: 'Two Actions', requirements: 'ligneous instinct', frequency: 'once per day',
+  { name: 'Sproutblood', level: 14, traits: ['Rage', 'Healing'], actions: 'Two Actions', prerequisite: 'ligneous instinct', frequency: 'once per day',
     description: 'Gain regeneration 15 for 1 minute. Fire damage disables the regeneration until the end of your next turn. At level 18, the frequency becomes once per hour.' },
 ]
 

@@ -57,3 +57,19 @@ it('checks construct companion and Shield Block prerequisites', () => {
     level: 9, data: { class: 'Inventor' } }
   expect(featPrerequisiteChecker(base, [...customClassFeats, boost])(resonance)).toEqual({ missing: [], manual: [] })
 })
+
+it('requires the matching Barbarian instinct for Spreading Rot and Sproutblood', () => {
+  const instincts: ContentEntry[] = ['Decay', 'Ligneous', 'Fury'].map(name => ({
+    id: `instinct:${name}`, name, kind: 'subclass', source: 'official', systems: ['pf2e'],
+    level: 1, traits: [], description: '', data: { class: 'Barbarian' }, effects: [], updatedAt: 1,
+  }))
+  const entries = [...customClassFeats, ...instincts]
+  for (const [name, instinct] of [['Spreading Rot', 'Decay'], ['Sproutblood', 'Ligneous']]) {
+    const feat = customClassFeats.find(candidate => candidate.name === name)!
+    const character: Character = { ...base, className: 'Barbarian', level: 14, subclass: instinct }
+    expect(feat.description).toContain(`Prerequisites ${instinct.toLowerCase()} instinct`)
+    expect(featPrerequisiteChecker(character, entries)(feat)).toEqual({ missing: [], manual: [] })
+    expect(featPrerequisiteChecker({ ...character, subclass: 'Fury' }, entries)(feat).missing)
+      .toContain(`${instinct.toLowerCase()} instinct`)
+  }
+})
