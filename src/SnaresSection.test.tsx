@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
 import { SnaresContent, hasBuiltSnares } from './SnaresSection'
 import { FormulasContent, FormulasSummary, preparedByCategory } from './FormulasSection'
-import { bombSnareVariants } from './bombSnares'
+import { bombSnareAliases, bombSnareVariants } from './bombSnares'
 import { knownFormulas } from './formulas'
 import { mapAonHits } from './aon'
 import snapshot from '../public/data/aon-pf2e.json?raw'
@@ -20,6 +20,21 @@ it('lists built snares with count and damage roll', () => {
   expect(markup).toContain('Roll Spike Snare damage')
   expect(hasBuiltSnares({ c: { ...c, dailyCrafting: {} }, entries: [snare] })).toBe(false)
   expect(hasBuiltSnares({ c: { ...c, dailyCrafting: { 'unrelated item': 1 } }, entries: [snare] })).toBe(false)
+})
+
+it('updates bomb snare access and legacy aliases across character and catalog changes', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
+  const entries = mapAonHits(hits.filter(hit => ['Bomb Snare', 'Bottled Lightning (Moderate)'].includes(String(hit._source?.name))), 'pf2e')
+  const bomb = entries.find(entry => entry.name === 'Bottled Lightning (Moderate)')!
+  const restricted = entries.map(entry => entry === bomb ? { ...entry, data: { ...entry.data, access: 'Member of the Rivethun' } } : entry)
+  const character = { ...c, level: 20, className: 'Ranger' }
+  expect(bombSnareVariants(character, restricted)).toHaveLength(0)
+  const allowed = { ...character, gearAccessOverrides: [bomb.id] }
+  expect(bombSnareVariants(allowed, restricted).map(entry => entry.name)).toContain('Bottled Lightning Bomb Snare')
+  expect(bombSnareAliases(allowed, restricted).get('bottled lightning snare')).toBe('Bottled Lightning Bomb Snare')
+  const collision = [...restricted, { ...bomb, id: 'existing-snare', name: 'Bottled Lightning Snare' }]
+  expect(bombSnareAliases(allowed, collision).has('bottled lightning snare')).toBe(false)
+  expect(bombSnareVariants({ ...allowed, level: 2 }, restricted)).toHaveLength(0)
 })
 
 it('offers bomb snare variants using triple level-3 bomb damage at every character level', () => {

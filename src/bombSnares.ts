@@ -5,26 +5,50 @@ import type { Character, ContentEntry } from './types'
 
 const cache = new WeakMap<Character, WeakMap<ContentEntry[], ContentEntry[]>>()
 const aliasCache = new WeakMap<Character, WeakMap<ContentEntry[], Map<string, string>>>()
+const catalogCache = new WeakMap<ContentEntry[], {
+  snare?: ContentEntry
+  bombs: ContentEntry[]
+  itemNames: Set<string>
+  variants: Map<ContentEntry, ContentEntry>
+}>()
+
+function bombSnareCatalog(entries: ContentEntry[]) {
+  const cached = catalogCache.get(entries)
+  if (cached) return cached
+  const snare = entries.find(entry => entry.kind === 'item' && !entry.deleted
+    && entry.systems.includes('pf2e') && entry.name === 'Bomb Snare')
+  const bombs: ContentEntry[] = []
+  const itemNames = new Set<string>()
+  for (const entry of entries) {
+    if (entry.deleted || entry.kind !== 'item') continue
+    itemNames.add(entry.name.trim().toLowerCase())
+    if (snare && entry.systems.includes('pf2e') && entry.level === 3
+      && entry.traits.some(trait => trait.toLowerCase() === 'bomb')
+      && bombDirectDamage(entry, true)) bombs.push(entry)
+  }
+  const catalog = { snare, bombs, itemNames, variants: new Map<ContentEntry, ContentEntry>() }
+  catalogCache.set(entries, catalog)
+  return catalog
+}
+
 export function bombSnareVariants(c: Character, entries: ContentEntry[]) {
   if (!c.systems.includes('pf2e') || c.level < 3) return []
   let catalogs = cache.get(c)
   if (!catalogs) cache.set(c, catalogs = new WeakMap())
   const cached = catalogs.get(entries)
   if (cached) return cached
-  const snare = entries.find(entry => entry.kind === 'item' && !entry.deleted
-    && entry.systems.includes('pf2e') && entry.name === 'Bomb Snare')
+  const { snare, bombs: candidates, variants } = bombSnareCatalog(entries)
   if (!snare) return []
   const bombs = new Map<string, ContentEntry>()
-  for (const entry of entries) {
-    if (entry.kind !== 'item' || entry.deleted || !entry.systems.includes('pf2e') || entry.level !== 3
-      || !entry.traits.some(trait => trait.toLowerCase() === 'bomb')
-      || !bombDirectDamage(entry, true)
-      || !contentAccessGranted(c, entry) && !c.gearAccessOverrides?.includes(entry.id)) continue
+  for (const entry of candidates) {
+    if (!contentAccessGranted(c, entry) && !c.gearAccessOverrides?.includes(entry.id)) continue
     const name = gradedItemBase(entry)
     const prior = bombs.get(name.toLowerCase())
     if (!prior || featRarity(prior) && !featRarity(entry)) bombs.set(name.toLowerCase(), entry)
   }
   const result = [...bombs.values()].map(bomb => {
+    const cachedVariant = variants.get(bomb)
+    if (cachedVariant) return cachedVariant
     const base = gradedItemBase(bomb)
     const bloodBomb = base.toLowerCase() === 'blood bomb'
     const direct = bombDirectDamage(bomb, true)!
@@ -33,12 +57,14 @@ export function bombSnareVariants(c: Character, entries: ContentEntry[]) {
     const persistent = bombPersistentDamage(bomb)
     const { general, variant } = bombRules(bomb)
     const rarity = featRarity(bomb)
-    return { ...snare, id: `bomb-snare:${base.toLowerCase()}`,
+    const variantEntry = { ...snare, id: `bomb-snare:${base.toLowerCase()}`,
       name: bloodBomb ? `${base} Snare` : `${base} Bomb Snare`,
       traits: rarity ? [...snare.traits, rarity] : snare.traits,
       description: `Three ${bomb.name} explode. Creatures in the triggering and adjacent squares attempt a Reflex save against ${damage} damage; no splash damage applies. Critical success: no effect. Success: half damage. Failure: full damage and the direct-hit effects of one bomb. Critical failure: double damage and the direct-hit effects of one bomb.\n\n${general}${variant !== general ? `\n\n${variant}` : ''}`,
       data: { ...snare.data, bomb_snare_damage: damage, ...(persistent ? { bomb_snare_persistent: persistent } : {}), bomb_snare_bomb: bomb.name,
         bomb_snare_legacy: bloodBomb ? `${base} Bomb Snare` : `${base} Snare` } }
+    variants.set(bomb, variantEntry)
+    return variantEntry
   })
   catalogs.set(entries, result)
   return result
@@ -60,11 +86,10 @@ export function bombSnareAliases(c: Character, entries: ContentEntry[]) {
     catalogs.set(entries, empty)
     return empty
   }
-  const names = new Set(variants.map(bombSnareLegacyKey))
-  for (const entry of entries) if (!entry.deleted && entry.kind === 'item') names.delete(entry.name.trim().toLowerCase())
+  const itemNames = bombSnareCatalog(entries).itemNames
   const aliases = new Map(variants.flatMap(entry => {
     const legacy = bombSnareLegacyKey(entry)
-    return legacy && names.has(legacy) ? [[legacy, entry.name] as const] : []
+    return legacy && !itemNames.has(legacy) ? [[legacy, entry.name] as const] : []
   }))
   catalogs.set(entries, aliases)
   return aliases
