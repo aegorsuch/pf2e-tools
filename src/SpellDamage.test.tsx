@@ -4,9 +4,9 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { ChromaticRayRoll, DamageRoll, MultipleDamageRoll, rollChromaticRay, rollSpellDamage, rollTreehealerHealing, rollWarpWorld, spellActionRolls, spellDamage, SpellActions, SpellDamageRolls, sunBladeDamage, WarpWorldRoll } from './SpellDamage'
 import { WeaponDamage } from './GearSection'
 
-it('heightens Shardburst and Echo Arrow damage separately for attack and explosion', () => {
+it('heightens Shardburst and Echo Shot damage separately for attack and explosion', () => {
   expect(spellDamage('Shardburst', 0)).toEqual([])
-  expect(spellDamage('Echo Arrow', 1)).toEqual([])
+  expect(spellDamage('Echo Shot', 1)).toEqual([])
   for (const rank of [1, 5, 10]) {
     expect(spellDamage('Shardburst', rank)).toMatchObject([
       { dice: rank, sides: 10, type: 'piercing', targetComponents: 2, components: [
@@ -16,9 +16,8 @@ it('heightens Shardburst and Echo Arrow damage separately for attack and explosi
     ])
   }
   for (const rank of [2, 5, 10]) {
-    expect(spellDamage('Echo Arrow', rank)).toMatchObject([
-      { dice: rank + 2, sides: 6, type: 'sonic' },
-      { dice: 0, bonus: 2 * rank, type: 'sonic' },
+    expect(spellDamage('Echo Shot', rank)).toMatchObject([
+      { dice: rank + 2, sides: 6, type: 'sonic', targetComponents: 1, components: [{ dice: 0, bonus: 2 * rank, type: 'sonic' }] },
     ])
   }
 })
@@ -2455,4 +2454,8 @@ it('rolls Ki Cutting Sight, Shadow\'s Web and Qi Form corona', () => {
 it('rolls Qi Blast damage by action count with heightening', () => {
   expect(spellDamage('Qi Blast', 3).map(damage => damage.dice)).toEqual([2, 3, 4])
   expect(spellDamage('Qi Blast', 5).map(damage => damage.dice)).toEqual([4, 7, 8])
+})
+
+it('shows Echo Shot as one roller with target and splash sonic damage', () => {
+  expect(renderToStaticMarkup(<SpellDamageRolls name="Echo Shot" rank={10} />)).toContain('12d6 Sonic')
 })

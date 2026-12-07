@@ -13,10 +13,10 @@ const actionCosts: Record<string, string> = Object.fromEntries([
   ...['Frostbound Resolve', 'Icebound Quarry', 'Relentless Hunter'].map(name => [name, 'Free Action']),
   ...['Protect Me!', 'Victorious Momentum', 'Coordinated Volley', 'Intercepting Shot'].map(name => [name, 'Reaction']),
   ...['Terrain Tactician', 'Expose the Hidden', 'Shifting Pursuit', 'Felling Arrow',
-    'Quarry Without Limit', 'Apex Instinct'].map(name => [name, 'Single Action']),
+    'Quarry without Limit', 'Apex Instinct'].map(name => [name, 'Single Action']),
   ...['Dread Mark', 'Cross-Range Rhythm', 'Thrown Pursuit', 'Toppling Execution',
     "Companion's Follow-Through", 'Press or Withdraw', 'Skyfall Arrow', 'Anatomical Exploit',
-    'Bloodtrail Assault', 'Shardburst', 'Echo Arrow', 'Verdant Bulwark'].map(name => [name, 'Two Actions']),
+    'Bloodtrail Assault', 'Shardburst', 'Echo Shot', 'Verdant Bulwark'].map(name => [name, 'Two Actions']),
   ['Sweeping Pursuit', 'Three Actions'],
 ])
 
@@ -106,7 +106,7 @@ const spells: Pick<ContentEntry, 'id' | 'name' | 'level' | 'traits' | 'descripti
     data: { warden_spell_tier: 'Initiate', range: 30, range_text: '30 feet', target: '1 creature', sourceBook: 'Homebrew' },
   },
   {
-    id: 'homebrew:echo-arrow', name: 'Echo Arrow', level: 2,
+    id: 'homebrew:echo-shot', name: 'Echo Shot', level: 2,
     traits: ['Uncommon', 'Focus', 'Manipulate', 'Sonic', 'Ranger'],
     description: "**Requirements** You're wielding a loaded ranged weapon or a ranged weapon with reload 0.\n**Range** your weapon's range\n**Targets** 1 creature\n\nYou infuse a projectile with resonating primal energy before firing it. Make a ranged Strike against the target.\n\nIf the Strike hits, it deals its normal damage, and the target takes 4d6 sonic damage with a basic Fortitude save against your spell DC.\n\nHit or miss, the projectile erupts in a deafening echo. Each creature other than the target within a 10-foot emanation centered on the target takes 4 sonic damage with a basic Fortitude save.\n\n**Heightened (+1)** Increase the additional sonic damage on the Strike by 1d6, and the sonic damage from the explosion by 2.",
     data: { warden_spell_tier: 'Advanced', range_text: "your weapon's range", target: '1 creature', sourceBook: 'Homebrew' },
@@ -118,10 +118,10 @@ const spells: Pick<ContentEntry, 'id' | 'name' | 'level' | 'traits' | 'descripti
     data: { warden_spell_tier: 'Master', area: '10-foot emanation centered on you', duration: 'sustained up to 1 minute', sourceBook: 'Homebrew' },
   },
   {
-    id: 'homebrew:quarry-without-limit', name: 'Quarry Without Limit', level: 5,
+    id: 'homebrew:quarry-without-limit', name: 'Quarry without Limit', level: 5,
     traits: ['Uncommon', 'Focus', 'Ranger'],
-    description: '**Area** 30-foot emanation\n\nEach enemy in the emanation becomes your Hunted Prey until the start of your next turn. You gain the benefits of Hunt Prey against each creature simultaneously, ignoring the normal limit. At the end of the duration, these creatures cease to be your Hunted Prey unless you designate them again normally.',
-    data: { warden_spell_tier: 'Peerless', area: '30-foot emanation', sourceBook: 'Homebrew' },
+    description: '**Area** 30-foot emanation\n**Duration** until the end of your next turn\n\nEach enemy in the emanation becomes your Hunted Prey for the duration. You gain the benefits of Hunt Prey against each creature simultaneously, ignoring the normal limit. When the duration ends, these creatures cease to be your Hunted Prey unless you designate them again normally.',
+    data: { warden_spell_tier: 'Peerless', area: '30-foot emanation', duration: 'until the end of your next turn', sourceBook: 'Homebrew' },
   },
   {
     id: 'homebrew:apex-instinct', name: 'Apex Instinct', level: 5,

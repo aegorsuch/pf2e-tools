@@ -39,9 +39,9 @@ it('provides all requested Ranger feats and removes Primal Nimbleness', () => {
 it('offers the new focus spells through Warden feat variants', () => {
   const tiers = [
     ['Initiate Warden', ['Shardburst']],
-    ['Advanced Warden', ['Echo Arrow']],
+    ['Advanced Warden', ['Echo Shot']],
     ['Masterful Warden', ['Verdant Bulwark']],
-    ['Peerless Warden', ['Apex Instinct', 'Quarry Without Limit']],
+    ['Peerless Warden', ['Apex Instinct', 'Quarry without Limit']],
   ] as const
   for (const [feat, names] of tiers) {
     expect(wardenSpellOptions({ name: feat }, rangerHomebrewSpells).map(spell => spell.name)).toEqual(names)

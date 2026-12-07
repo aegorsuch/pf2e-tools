@@ -47,11 +47,11 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
           { dice: 0, sides: 0, bonus: 2 * rank, type: 'cold', displayType: '(Splash)' },
         ],
       }] : []
-    case 'Echo Arrow':
-      return rank >= 2 ? [
-        { label: 'Strike hit', dice: rank + 2, sides: 6, type: 'sonic' },
-        { label: 'Explosion', dice: 0, sides: 0, bonus: 2 * rank, type: 'sonic' },
-      ] : []
+    case 'Echo Shot':
+      return rank >= 2 ? [{
+        label: 'Damage', dice: rank + 2, sides: 6, type: 'sonic', targetComponents: 1,
+        components: [{ dice: 0, sides: 0, bonus: 2 * rank, type: 'sonic', displayType: '(Splash)' }],
+      }] : []
     case 'Dragon Turret': {
       const type = DRAGON_TURRET_DAMAGE.get(tradition?.toLowerCase() ?? '')
       return rank >= 10 && type ? [{ label: 'Damage', dice: 13, sides: 8, type }] : []
@@ -1118,6 +1118,6 @@ export function SpellDamageRolls({ c, name, rank, spellcastingModifier, energyTy
   return <>{rolls.filter(damage => !/^critical\b/i.test(damage.label)
     || !rolls.some(other => !/^critical\b/i.test(other.label))).map((damage) =>
     <DamageRoll key={`${damage.label}:${damage.dice}`} name={name}
-      damage={baseSpellDamage(withBloodRage(damage, damageBonus, name), name)} showFormula={COMBINED_CONDITIONAL_SPELLS.has(name) || name === 'Shardburst'}
+      damage={baseSpellDamage(withBloodRage(damage, damageBonus, name), name)} showFormula={COMBINED_CONDITIONAL_SPELLS.has(name) || ['Shardburst', 'Echo Shot'].includes(name)}
       toggleResult preserveDamage resultOnButton omitDamageLabel />)}</>
 }
