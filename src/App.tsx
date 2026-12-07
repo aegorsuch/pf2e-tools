@@ -157,15 +157,8 @@ export default function App() {
   const editingLoad = useLiveQuery(() => (editingId ? db.characters.get(editingId).then(record => ({ id: editingId, record })) : undefined) as Promise<{ id: string; record?: import('./types').Character } | undefined>, [editingId])
   const loadedEditing = editingLoad?.id === editingId ? editingLoad : undefined
   const editingCharacter = loadedEditing?.record && !loadedEditing.record.deleted ? loadedEditing.record : undefined
-  const [otherLores, setOtherLores] = useState<string[]>([])
-  useEffect(() => {
-    if (!editingId) return
-    let live = true
-    void db.characters.toArray().then(list => { if (live) setOtherLores(characterDeityLores(list)) })
-    return () => { live = false }
-  }, [editingId])
-  const deityLores = useMemo(() => characterDeityLores(editingCharacter ? [editingCharacter] : characters ?? [], editingId ? otherLores : []),
-    [characters, editingCharacter, editingId, otherLores])
+  const deityLores = useMemo(() => characterDeityLores(editingCharacter ? [editingCharacter] : characters ?? []),
+    [characters, editingCharacter])
   useEffect(() => {
     let live = true
     if (!characters?.length || editingId) return () => { live = false }
