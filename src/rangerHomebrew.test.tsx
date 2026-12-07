@@ -18,7 +18,7 @@ const base: Character = {
 it('provides all requested Ranger feats and removes Primal Nimbleness', () => {
   const expected = [
     'Patch and Set', 'Frostbound Resolve', 'Dread Mark', 'Protect Me!', 'Cross-Range Rhythm', 'Icebound Quarry',
-    'Wilderness Aptitude', 'Terrain Tactician', 'Expose the Hidden', 'Shifting Pursuit', 'Relentless Quarry',
+    'Wilderness Aptitude', 'Terrain Tactician', 'Expose the Hidden', 'Shifting Pursuit', 'Relentless Hunter',
     'Thrown Pursuit', 'Victorious Momentum', 'Toppling Execution', "Companion's Follow-Through", 'Press or Withdraw',
     'Felling Arrow', 'Patient Ambusher', 'Opening Sprint', 'Skyfall Arrow', 'Sweeping Pursuit',
     'Coordinated Volley', 'Anatomical Exploit', 'Intercepting Shot', 'Isolated Quarry', 'Bloodtrail Assault',
@@ -29,6 +29,7 @@ it('provides all requested Ranger feats and removes Primal Nimbleness', () => {
   expect(rangerHomebrewFeats.every(feat => feat.traits.includes('Ranger'))).toBe(true)
   expect(rangerHomebrewFeats.find(feat => feat.name === 'Sweeping Pursuit')?.data.actions).toBe('Three Actions')
   expect(rangerHomebrewFeats.find(feat => feat.name === 'Frostbound Resolve')?.data.actions).toBe('Free Action')
+  expect(rangerHomebrewFeats.find(feat => feat.name === 'Relentless Hunter')?.data.actions).toBe('Free Action')
   expect(rangerHomebrewFeats.find(feat => feat.name === 'Protect Me!')?.data.actions).toBe('Reaction')
   expect(rangerHomebrewFeats.find(feat => feat.name === 'Patch and Set')?.data.actions).toBeUndefined()
   expect(rangerHomebrewSpells.find(spell => spell.name === 'Shardburst')?.data.actions).toBe('Two Actions')

@@ -432,10 +432,10 @@ it('offers Running Shift to rangers starting at level 4', () => {
   expect(eligibleFeats(entries, { ...ranger, className: 'Rogue' }, slot)).not.toContain(feat)
 })
 
-it('retains Relentless Quarry without the redundant Switch Prey feat', () => {
+it('retains Relentless Hunter without the redundant Switch Prey feat', () => {
   const entries = homebrewCharacterOptions([])
   expect(entries.some(entry => entry.id === 'homebrew:switch-prey')).toBe(false)
-  expect(entries.some(entry => entry.id === 'homebrew:relentless-quarry')).toBe(true)
+  expect(entries.some(entry => entry.id === 'homebrew:relentless-quarry' && entry.name === 'Relentless Hunter')).toBe(true)
 })
 
 it("offers Warden's Draw and Warden's Shift to level 16 rangers", () => {

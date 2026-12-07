@@ -39,19 +39,22 @@ export async function ensureSupplementalContent() {
     const tusks = await db.content.get('homebrew:cold-iron-tusks')
     if (tusks && !tusks.deleted) await removeEntry(tusks.id)
     const mobileHunter = await db.content.get('homebrew:mobile-hunter')
-    const bloodragerRenames = new Map<string, { id: string; name: string }>()
+    const featRenames = new Map<string, { id: string; name: string }>()
     for (const { tradition } of BLOODRAGER_INSIGHTS) {
       const id = `homebrew:bloodragers-insight-${tradition.toLowerCase()}`
       const existing = await db.content.get(id)
       if (!existing || existing.updatedAt === 1 && !existing.deleted) {
-        bloodragerRenames.set(`Bloodrager's Insight (${tradition})`, { id, name: `Charismatic Bloodrager (${tradition})` })
+        featRenames.set(`Bloodrager's Insight (${tradition})`, { id, name: `Charismatic Bloodrager (${tradition})` })
       }
     }
+    const relentlessQuarry = await db.content.get('homebrew:relentless-quarry')
+    if (!relentlessQuarry || relentlessQuarry.updatedAt === 1 && !relentlessQuarry.deleted)
+      featRenames.set('Relentless Quarry', { id: 'homebrew:relentless-quarry', name: 'Relentless Hunter' })
     for (const character of await db.characters.toArray()) {
       const migrated = migrateCopiedFeats(normalizeAcolyte(removeColdIronTusks(character)))
       const mobile = !mobileHunter || mobileHunter.updatedAt === 1 && !mobileHunter.deleted ? migrateMobileHunt(migrated) : migrated
       const feats = mobile.feats.map(feat => {
-        const rename = bloodragerRenames.get(feat.name)
+        const rename = featRenames.get(feat.name)
         return rename && (!feat.sourceId || feat.sourceId === rename.id) ? { ...feat, name: rename.name } : feat
       })
       const weapons = mobile.weapons?.map(weapon => weapon.name === 'Finesse Scimitar'

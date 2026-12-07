@@ -10,7 +10,7 @@ type RangerFeat = {
 }
 
 const actionCosts: Record<string, string> = Object.fromEntries([
-  ...['Frostbound Resolve', 'Icebound Quarry', 'Relentless Quarry'].map(name => [name, 'Free Action']),
+  ...['Frostbound Resolve', 'Icebound Quarry', 'Relentless Hunter'].map(name => [name, 'Free Action']),
   ...['Protect Me!', 'Victorious Momentum', 'Coordinated Volley', 'Intercepting Shot'].map(name => [name, 'Reaction']),
   ...['Terrain Tactician', 'Expose the Hidden', 'Shifting Pursuit', 'Felling Arrow',
     'Quarry Without Limit', 'Apex Instinct'].map(name => [name, 'Single Action']),
@@ -48,7 +48,7 @@ const feats: RangerFeat[] = [
     data: { requirements: 'A creature is undetected by one or more of your allies but is observed by you.' } },
   { id: 'shifting-pursuit', name: 'Shifting Pursuit', level: 4,
     description: 'Stride, then designate a creature you can see as your Hunted Prey.' },
-  { id: 'relentless-quarry', name: 'Relentless Quarry', level: 6,
+  { id: 'relentless-quarry', name: 'Relentless Hunter', level: 6,
     description: 'Trigger Your Hunted Prey gains the dying or unconscious condition.\n\nAs your prey falls, you immediately focus on another target. You designate a different creature you can see as your Hunted Prey.',
     data: { trigger: 'Your Hunted Prey gains the dying or unconscious condition.' } },
   { id: 'thrown-pursuit', name: 'Thrown Pursuit', level: 6,

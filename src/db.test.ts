@@ -106,6 +106,32 @@ it('refreshes bundled Ranger action icons without overwriting edited entries', a
   expect(mocks.content.put).not.toHaveBeenCalledWith(expect.objectContaining({ id: shard.id }))
 })
 
+it.each([1, 123])('renames bundled Relentless Quarry selections without changing custom content (updatedAt %s)', async updatedAt => {
+  const entry = homebrewCharacterOptions([]).find(candidate => candidate.id === 'homebrew:relentless-quarry')!
+  const old = { ...entry, name: 'Relentless Quarry', updatedAt }
+  mocks.content.get.mockImplementation(async (id: string) => id === old.id ? old : undefined)
+  const character: Character = { id: 'ranger', name: 'Ranger', systems: ['pf2e'], level: 10, className: 'Ranger',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [
+      { name: old.name, type: 'Class Feat', level: 6, slot: 'class:6:0', sourceId: old.id },
+      { name: old.name, type: 'Class Feat', level: 6, slot: 'class:6:1' },
+      { name: old.name, type: 'Class Feat', level: 6, slot: 'class:6:2', sourceId: 'custom:quarry' },
+    ], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  mocks.characters.toArray.mockResolvedValueOnce([character])
+  await ensureSupplementalContent()
+  if (updatedAt === 1) {
+    expect(mocks.content.put).toHaveBeenCalledWith(entry)
+    expect(mocks.characters.put).toHaveBeenCalledWith(expect.objectContaining({ feats: [
+      { ...character.feats[0], name: 'Relentless Hunter' },
+      { ...character.feats[1], name: 'Relentless Hunter' },
+      character.feats[2],
+    ] }))
+  } else {
+    expect(mocks.content.put).not.toHaveBeenCalledWith(expect.objectContaining({ id: entry.id }))
+    expect(mocks.characters.put).not.toHaveBeenCalled()
+  }
+})
+
 it('refreshes bundled Versatile Envoy metadata in existing installs', async () => {
   await ensureSupplementalContent()
 
