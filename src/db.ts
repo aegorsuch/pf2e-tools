@@ -73,6 +73,9 @@ export async function ensureSupplementalContent() {
     if (hardwood?.source === 'homebrew' && !hardwood.deleted) await removeEntry(hardwood.id)
     const primalNimbleness = await db.content.get('homebrew:primal-nimbleness')
     if (primalNimbleness?.source === 'homebrew' && !primalNimbleness.deleted) await removeEntry(primalNimbleness.id)
+    const switchPrey = await db.content.get('homebrew:switch-prey')
+    if (switchPrey?.source === 'homebrew' && switchPrey.updatedAt === 1 && !switchPrey.deleted)
+      await removeEntry(switchPrey.id)
     for (const id of ['homebrew:claymore', 'homebrew:broad-bladed-spear']) {
       const entry = await db.content.get(id)
       if (entry?.source === 'homebrew' && !entry.deleted && !entry.data.retired) {

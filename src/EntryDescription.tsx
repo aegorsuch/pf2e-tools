@@ -38,10 +38,10 @@ function featIndex(entries: ContentEntry[]) {
 
 type EntryDescriptionProps = {
   name: string; entry?: ContentEntry; choice?: string; className?: string; prerequisites?: PrerequisiteCheck; access?: FeatAccessCheck; buttonLabel?: string; buttonSuffix?: string; buttonActions?: string; hideButtonActions?: boolean; grantSource?: string; descriptionNote?: string; entries?: ContentEntry[]; character?: Character
-  deferDetails?: boolean; dialogContent?: ReactNode; displayLevel?: number
+  deferDetails?: boolean; dialogContent?: ReactNode; displayLevel?: number; buttonRef?: RefObject<HTMLButtonElement | null>
 }
 
-export function EntryDescription({ name, entry, className, prerequisites, access, buttonLabel, buttonSuffix, buttonActions, hideButtonActions, grantSource, entries, character, deferDetails, ...details }: EntryDescriptionProps) {
+export function EntryDescription({ name, entry, className, prerequisites, access, buttonLabel, buttonSuffix, buttonActions, hideButtonActions, grantSource, entries, character, deferDetails, buttonRef, ...details }: EntryDescriptionProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const [history, setHistory] = useState<ContentEntry[]>([])
@@ -60,7 +60,7 @@ export function EntryDescription({ name, entry, className, prerequisites, access
     ? equipmentDisplayName(name) : featDisplayName(entry, name))
   return (
     <>
-      <button type="button" className={className} aria-label={buttonLabel ? `${buttonLabel}: ${buttonTitle}` : undefined}
+      <button ref={buttonRef} type="button" className={className} aria-label={buttonLabel ? `${buttonLabel}: ${buttonTitle}` : undefined}
         aria-haspopup="dialog" onClick={() => {
           if (deferDetails) setOpenRequested(true)
           else {

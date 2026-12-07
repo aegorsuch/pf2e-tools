@@ -199,12 +199,31 @@ function selectedChecks(c: Character, entries: ContentEntry[]) {
   return cache.checks
 }
 
+let prerequisiteObserver: IntersectionObserver | undefined
+const prerequisiteTargets = new Map<Element, () => void>()
+function observePrerequisite(target: Element, ready: () => void) {
+  prerequisiteObserver ??= new IntersectionObserver(changes => {
+    for (const change of changes) if (change.isIntersecting) prerequisiteTargets.get(change.target)?.()
+  }, { rootMargin: '300px' })
+  prerequisiteTargets.set(target, ready)
+  prerequisiteObserver.observe(target)
+  return () => {
+    prerequisiteTargets.delete(target)
+    prerequisiteObserver?.unobserve(target)
+    if (!prerequisiteTargets.size) {
+      prerequisiteObserver?.disconnect()
+      prerequisiteObserver = undefined
+    }
+  }
+}
+
 export function SelectedFeatDescription({ character, entries, slot, checkEntry, checks, deferCheck, prerequisites, ...props }:
   ComponentProps<typeof EntryDescription> & {
     character: Character; entries: ContentEntry[]; slot: PlannedSlot; checkEntry?: ContentEntry
     checks: Map<string, PrerequisiteCheck>; deferCheck: boolean
   }) {
   const [, refresh] = useState(0)
+  const button = useRef<HTMLButtonElement>(null)
   const key = checkEntry && JSON.stringify([slot, checkEntry])
   let result = prerequisites ?? (key ? checks.get(key) : undefined)
   if (!result && checkEntry && key && !deferCheck) {
@@ -213,19 +232,29 @@ export function SelectedFeatDescription({ character, entries, slot, checkEntry, 
   }
   useEffect(() => {
     if (!deferCheck || !checkEntry || !key || prerequisites || checks.has(key)) return
+    let cancelScheduled = () => {}
     const check = () => {
       if (!checks.has(key)) checks.set(key, featSelectionPrerequisiteChecker(character, entries, slot)(checkEntry))
       refresh(value => value + 1)
     }
-    if (typeof window.requestIdleCallback === 'function') {
-      const idle = window.requestIdleCallback(check)
-      return () => window.cancelIdleCallback(idle)
+    let stopObserving = () => {}
+    const schedule = () => {
+      stopObserving()
+      if (typeof window.requestIdleCallback === 'function') {
+        const idle = window.requestIdleCallback(check)
+        cancelScheduled = () => window.cancelIdleCallback(idle)
+      } else {
+        const timer = setTimeout(check, 0)
+        cancelScheduled = () => clearTimeout(timer)
+      }
     }
-    const timer = setTimeout(check, 0)
-    return () => clearTimeout(timer)
+    if (typeof IntersectionObserver !== 'undefined' && button.current)
+      stopObserving = observePrerequisite(button.current, schedule)
+    else schedule()
+    return () => { stopObserving(); cancelScheduled() }
   }, [character, entries, slot, checkEntry, checks, deferCheck, key, prerequisites])
   const pending = deferCheck && !!checkEntry && !result
-  return <EntryDescription {...props} character={character} entries={entries} prerequisites={result}
+  return <EntryDescription {...props} buttonRef={button} character={character} entries={entries} prerequisites={result}
     buttonSuffix={pending ? ' …' : props.buttonSuffix} />
 }
 

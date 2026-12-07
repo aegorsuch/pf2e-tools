@@ -78,6 +78,18 @@ it('retires only the bundled Primal Nimbleness entry without changing saved char
   expect(mocks.characters.put).not.toHaveBeenCalled()
 })
 
+it.each([1, 123])('retires only the unedited bundled Switch Prey (updatedAt %s)', async updatedAt => {
+  const entry: ContentEntry = {
+    id: 'homebrew:switch-prey', name: 'Switch Prey', kind: 'feat', source: 'homebrew',
+    systems: ['pf2e'], level: 4, traits: ['Ranger'], description: '', data: {}, effects: [], updatedAt,
+  }
+  mocks.content.get.mockImplementation(async (id: string) => id === entry.id ? entry : undefined)
+  await ensureSupplementalContent()
+  if (updatedAt === 1) expect(mocks.content.put).toHaveBeenCalledWith(expect.objectContaining({ id: entry.id, deleted: true }))
+  else expect(mocks.content.put).not.toHaveBeenCalledWith(expect.objectContaining({ id: entry.id }))
+  expect(mocks.characters.put).not.toHaveBeenCalled()
+})
+
 it('refreshes bundled Ranger action icons without overwriting edited entries', async () => {
   const entries = homebrewCharacterOptions([])
   const dread = entries.find(entry => entry.name === 'Dread Mark')!

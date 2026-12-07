@@ -432,19 +432,10 @@ it('offers Running Shift to rangers starting at level 4', () => {
   expect(eligibleFeats(entries, { ...ranger, className: 'Rogue' }, slot)).not.toContain(feat)
 })
 
-it('offers Switch Prey to rangers starting at level 4', () => {
+it('retains Relentless Quarry without the redundant Switch Prey feat', () => {
   const entries = homebrewCharacterOptions([])
-  const feat = entries.find(entry => entry.id === 'homebrew:switch-prey')!
-  const slot = { key: 'class:4:0', category: 'class' as const, level: 4 }
-  const ranger = { ...base, className: 'Ranger', level: 4 }
-  expect(feat).toMatchObject({ name: 'Switch Prey', level: 4, source: 'homebrew', traits: ['Ranger'],
-    data: { class: 'Ranger', actions: 'Free Action',
-      trigger: "The creature you're currently hunting gains the dying or unconscious condition." } })
-  expect(feat.description).toContain('You Hunt Prey for a different creature.')
-  expect(groupHomebrew(entries).find(group => group.name === 'Ranger Feats')?.entries).toContain(feat)
-  expect(eligibleFeats(entries, ranger, slot)).toContain(feat)
-  expect(eligibleFeats(entries, ranger, { ...slot, level: 2 })).not.toContain(feat)
-  expect(eligibleFeats(entries, { ...ranger, className: 'Rogue' }, slot)).not.toContain(feat)
+  expect(entries.some(entry => entry.id === 'homebrew:switch-prey')).toBe(false)
+  expect(entries.some(entry => entry.id === 'homebrew:relentless-quarry')).toBe(true)
 })
 
 it("offers Warden's Draw and Warden's Shift to level 16 rangers", () => {
