@@ -11,11 +11,11 @@ type RangerFeat = {
 
 const actionCosts: Record<string, string> = Object.fromEntries([
   ...['Frostbound Resolve', 'Icebound Quarry', 'Relentless Hunter'].map(name => [name, 'Free Action']),
-  ...['Protect Me!', 'Victorious Momentum', 'Coordinated Volley', 'Intercepting Shot'].map(name => [name, 'Reaction']),
+  ...['Protect Me!', 'Victorious Momentum', 'Coordinated Volley', 'Intercepting Strike'].map(name => [name, 'Reaction']),
   ...['Terrain Tactician', 'Expose the Hidden', 'Shifting Pursuit', 'Felling Strike',
     'Quarry without Limit', 'Apex Instinct'].map(name => [name, 'Single Action']),
   ...['Dread Mark', 'Cross-Range Rhythm', 'Thrown Pursuit', 'Toppling Execution',
-    "Companion's Follow-Through", 'Press or Withdraw', 'Skyfall Arrow', 'Anatomical Exploit',
+    "Companion's Follow-Through", 'Press or Withdraw', 'Skyfall Strike', 'Anatomical Exploit',
     'Bloodtrail Assault', 'Shardburst', 'Echo Strike', 'Verdant Bulwark'].map(name => [name, 'Two Actions']),
   ['Sweeping Pursuit', 'Three Actions'],
 ])
@@ -72,7 +72,7 @@ const feats: RangerFeat[] = [
     data: { prerequisite: 'master in Survival' } },
   { id: 'opening-sprint', name: 'Opening Sprint', level: 10,
     description: 'You gain a +5-foot status bonus to your Speed. During the first round of an encounter, this bonus is doubled.' },
-  { id: 'skyfall-arrow', name: 'Skyfall Arrow', level: 10, traits: ['Flourish'],
+  { id: 'skyfall-arrow', name: 'Skyfall Strike', level: 10, traits: ['Flourish'],
     description: 'Make a ranged Strike. If the Strike deals damage, the target must succeed at a Reflex save against your class DC or fall prone.' },
   { id: 'sweeping-pursuit', name: 'Sweeping Pursuit', level: 12,
     description: "Requirements You are wielding two weapons.\n\nYou Shove all adjacent creatures except your Hunted Prey, then make a Strike against your Hunted Prey with your second weapon. You don't need a free hand to Shove in this way. Each Shove and the Strike count toward your multiple attack penalty, but the penalty doesn't increase until after you've attempted all the Shoves and the Strike.",
@@ -83,7 +83,7 @@ const feats: RangerFeat[] = [
   { id: 'anatomical-exploit', name: 'Anatomical Exploit', level: 12,
     description: 'Requirements The target is your Hunted Prey.\n\nMake a Strike against your Hunted Prey. If the Strike hits, choose bludgeoning, piercing, or slashing damage. Until the start of your next turn, your Hunted Prey gains weakness to the chosen damage type equal to half your level. After this effect ends, the target is temporarily immune to Anatomical Exploit for 24 hours.',
     data: { requirements: 'The target is your Hunted Prey.' } },
-  { id: 'intercepting-shot', name: 'Intercepting Shot', level: 12,
+  { id: 'intercepting-shot', name: 'Intercepting Strike', level: 12,
     description: "Requirements You're wielding a ranged weapon with reload 0, or you're wielding a loaded ranged weapon, and your Hunted Prey is within your weapon's first range increment.\n\nTrigger Your Hunted Prey makes a ranged attack against one of your allies.\n\nYou make a ranged Strike against your Hunted Prey. If the Strike hits, you block 8 damage from the triggering attack. If your Strike is a critical hit, double the amount of damage blocked. The amount of damage blocked increases by 2 at 14th level and every 2 levels thereafter.",
     data: { requirements: "You're wielding a ranged weapon with reload 0, or you're wielding a loaded ranged weapon, and your Hunted Prey is within your weapon's first range increment.", trigger: 'Your Hunted Prey makes a ranged attack against one of your allies.' } },
   { id: 'isolated-quarry', name: 'Isolated Quarry', level: 14,

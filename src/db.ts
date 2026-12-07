@@ -52,6 +52,12 @@ export async function ensureSupplementalContent() {
     const fellingArrow = await db.content.get('homebrew:felling-arrow')
     if (!fellingArrow || fellingArrow.updatedAt === 1 && !fellingArrow.deleted)
       featRenames.set('Felling Arrow', { id: 'homebrew:felling-arrow', name: 'Felling Strike' })
+    const skyfallArrow = await db.content.get('homebrew:skyfall-arrow')
+    if (!skyfallArrow || skyfallArrow.updatedAt === 1 && !skyfallArrow.deleted)
+      featRenames.set('Skyfall Arrow', { id: 'homebrew:skyfall-arrow', name: 'Skyfall Strike' })
+    const interceptingShot = await db.content.get('homebrew:intercepting-shot')
+    if (!interceptingShot || interceptingShot.updatedAt === 1 && !interceptingShot.deleted)
+      featRenames.set('Intercepting Shot', { id: 'homebrew:intercepting-shot', name: 'Intercepting Strike' })
     const mobileHunter = await db.content.get('homebrew:mobile-hunter')
     if (mobileHunter?.source === 'homebrew' && mobileHunter.updatedAt === 1 && !mobileHunter.deleted) await removeEntry(mobileHunter.id)
     for (const character of await db.characters.toArray()) {

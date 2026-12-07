@@ -20,8 +20,8 @@ it('provides all requested Ranger feats and removes Primal Nimbleness', () => {
     'Patch and Set', 'Frostbound Resolve', 'Dread Mark', 'Protect Me!', 'Cross-Range Rhythm', 'Icebound Quarry',
     'Wilderness Aptitude', 'Terrain Tactician', 'Expose the Hidden', 'Shifting Pursuit', 'Relentless Hunter',
     'Thrown Pursuit', 'Victorious Momentum', 'Toppling Execution', "Companion's Follow-Through", 'Press or Withdraw',
-    'Felling Strike', 'Patient Ambusher', 'Opening Sprint', 'Skyfall Arrow', 'Sweeping Pursuit',
-    'Coordinated Volley', 'Anatomical Exploit', 'Intercepting Shot', 'Isolated Quarry', 'Bloodtrail Assault',
+    'Felling Strike', 'Patient Ambusher', 'Opening Sprint', 'Skyfall Strike', 'Sweeping Pursuit',
+    'Coordinated Volley', 'Anatomical Exploit', 'Intercepting Strike', 'Isolated Quarry', 'Bloodtrail Assault',
   ]
   const entries = homebrewCharacterOptions([])
   expect(entries.filter(entry => expected.includes(entry.name)).map(entry => entry.name)).toEqual(expected)
