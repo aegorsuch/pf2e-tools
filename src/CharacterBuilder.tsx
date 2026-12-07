@@ -1085,11 +1085,11 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
                 ? [{ key: 'advanced-jailbreak', level: 8, name: 'Advanced Jailbreak', control: <span className="feat-name">
                   <strong>Advanced Jailbreak</strong>: {TECHNOMANCER_LANGUAGE_RULES[c.technomancerProgrammingLanguage].advancedJailbreak}
                 </span> }] : []),
-              ...(c.className !== 'Druid' && c.className !== 'Investigator' && subclasses.length > 0 ? [{ key: 'subclass-choice', level: 1, name: subclass ? (c.className === 'Ranger' ? `${subclass.name} Edge` : subclass.name) : subclassLabel, control: <SubclassSlot c={c} entries={entries}
+              ...(c.className !== 'Druid' && c.className !== 'Investigator' && subclasses.length > 0 ? [{ key: 'subclass-choice', level: 1, name: subclass ? subclassDisplayName(c, subclass) : subclassLabel, control: <SubclassSlot c={c} entries={entries}
                 label={subclassLabel} disabled={!!selectedClassArchetype(c, entries)} selected={subclass}
                 options={subclasses.filter(entry => c.className !== 'Inventor'
                   || !c.feats.some(feat => ['Second Innovation', 'Third Innovation'].includes(feat.name) && feat.choice === entry.name))}
-                displayName={entry => c.className === 'Ranger' ? `${entry.name} Edge` : entry.name}
+                displayName={entry => subclassDisplayName(c, entry)}
                 describe={entry => LEVELED_SUBCLASS_CLASSES.includes(c.className ?? '') && c.systems.includes('pf2e')
                   ? { ...entry, description: subclassBaseDescription(entry) } : entry}
                 onChange={name => save({ subclass: name ?? '' })} /> }] : []),
@@ -1424,6 +1424,11 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       </DeferredDetails>
     </section>
   )
+}
+
+function subclassDisplayName(c: Character, entry: ContentEntry) {
+  return c.className === 'Ranger' ? `${entry.name} Edge`
+    : c.className === 'Barbarian' && c.systems.includes('pf2e') && !/\bInstinct$/i.test(entry.name) ? `${entry.name} Instinct` : entry.name
 }
 
 function GadgetRoll({ entry }: { entry?: ContentEntry }) {

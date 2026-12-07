@@ -69,7 +69,11 @@ export async function ensureSupplementalContent() {
     for (const character of await db.characters.toArray()) {
       const renamedText = spellRenames.reduce((text, [from, to]) => text.split(from).join(to), JSON.stringify(character))
       const renamedSpells: Character = renamedText === JSON.stringify(character) ? character : JSON.parse(renamedText)
-      const migrated = migrateCopiedFeats(normalizeAcolyte(removeColdIronTusks(renamedSpells)))
+      const removedFeats = new Set(['Mobile Hunt', 'Mobile Hunter'])
+      const withoutMobileHunt = renamedSpells.feats.some(feat => removedFeats.has(feat.name) && (!feat.sourceId || feat.sourceId === 'homebrew:mobile-hunter'))
+        ? { ...renamedSpells, feats: renamedSpells.feats.filter(feat => !(removedFeats.has(feat.name) && (!feat.sourceId || feat.sourceId === 'homebrew:mobile-hunter'))),
+          entryIds: renamedSpells.entryIds.filter(id => id !== 'homebrew:mobile-hunter') } : renamedSpells
+      const migrated = migrateCopiedFeats(normalizeAcolyte(removeColdIronTusks(withoutMobileHunt)))
       const mobile = migrated
       const feats = mobile.feats.map(feat => {
         const rename = featRenames.get(feat.name)
