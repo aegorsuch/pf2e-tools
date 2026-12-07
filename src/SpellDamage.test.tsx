@@ -9,8 +9,10 @@ it('heightens Shardburst and Echo Arrow damage separately for attack and explosi
   expect(spellDamage('Echo Arrow', 1)).toEqual([])
   for (const rank of [1, 5, 10]) {
     expect(spellDamage('Shardburst', rank)).toMatchObject([
-      { dice: rank, sides: 10, type: 'piercing' },
-      { dice: 0, bonus: 2 * rank, type: 'cold' },
+      { dice: rank, sides: 10, type: 'piercing', targetComponents: 2, components: [
+        { dice: 0, bonus: 2 * rank, type: 'cold' },
+        { dice: 0, bonus: 2 * rank, type: 'cold', displayType: '(Splash)' },
+      ] },
     ])
   }
   for (const rank of [2, 5, 10]) {
@@ -19,6 +21,33 @@ it('heightens Shardburst and Echo Arrow damage separately for attack and explosi
       { dice: 0, bonus: 2 * rank, type: 'sonic' },
     ])
   }
+})
+
+it('shows Shardburst target and splash damage on one roller', () => {
+  const entry: ContentEntry = { id: 'shardburst', name: 'Shardburst', systems: ['pf2e'], kind: 'spell',
+    source: 'homebrew', level: 1, traits: [], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 1 }
+  for (const rank of [1, 5, 10]) {
+    const formula = `${rank}d10 Piercing (Target) + ${2 * rank} Cold (Target) + ${2 * rank} (Splash)`
+    const action = renderToStaticMarkup(<SpellActions name="Shardburst" rank={rank} entry={entry} />)
+    const damage = renderToStaticMarkup(<SpellDamageRolls name="Shardburst" rank={rank} />)
+    expect(action).toContain(formula)
+    expect(damage).toContain(formula)
+    expect(action.match(/<button /g)).toHaveLength(1)
+  }
+  const damage = spellDamage('Shardburst', 5)[0]
+  const setResult = vi.fn()
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  vi.mocked(useState).mockReturnValueOnce([undefined, setResult])
+  const roll = DamageRoll({ name: 'Shardburst', damage, actions: 'Two Actions', toggleResult: true,
+    showFormula: true, preserveDamage: true, resultOnButton: true, omitDamageLabel: true })
+  const button = Children.toArray(roll.props.children).find(child => isValidElement(child) && child.type === 'button')
+  if (!isValidElement<{ onClick: () => void }>(button)) throw new Error('Missing Shardburst damage roll')
+  button.props.onClick()
+  expect(setResult).toHaveBeenCalledWith({ damage, result: [5, 10, 10] })
+  vi.mocked(useState).mockReturnValueOnce([{ damage, result: [5, 10, 10] }, vi.fn()])
+  const result = renderToStaticMarkup(<DamageRoll name="Shardburst" damage={damage} actions="Two Actions"
+    toggleResult showFormula preserveDamage resultOnButton omitDamageLabel />).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()
+  expect(result).toBe('5 Piercing (Target) + 10 Cold (Target) + 10 (Splash)')
 })
 
 it('provides Comet Charge damage for each elemental effect without heightening', () => {

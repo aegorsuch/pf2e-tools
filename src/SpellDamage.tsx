@@ -40,10 +40,13 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
       .map(damage => ({ ...damage, label: `${variant}${damage.label === 'Damage' ? '' : ' (metal)'}` }))) : []
   switch (name) {
     case 'Shardburst':
-      return rank >= 1 ? [
-        { label: 'Spell attack', dice: rank, sides: 10, type: 'piercing' },
-        { label: 'Explosion', dice: 0, sides: 0, bonus: 2 * rank, type: 'cold' },
-      ] : []
+      return rank >= 1 ? [{
+        label: 'Damage', dice: rank, sides: 10, type: 'piercing', targetComponents: 2,
+        components: [
+          { dice: 0, sides: 0, bonus: 2 * rank, type: 'cold' },
+          { dice: 0, sides: 0, bonus: 2 * rank, type: 'cold', displayType: '(Splash)' },
+        ],
+      }] : []
     case 'Echo Arrow':
       return rank >= 2 ? [
         { label: 'Strike hit', dice: rank + 2, sides: 6, type: 'sonic' },
@@ -849,7 +852,8 @@ function damageFormula(damage: Damage) {
 }
 
 function damageTitle(damage: Damage) {
-  return `${damage.label}: ${damageFormula(damage)}${damage.additional ? `${damage.additional.label ? `; ${damage.additional.label}: ` : ' + '}${damage.additional.dice ? `${damage.additional.dice}d${damage.additional.sides}${damage.additional.bonus ? `+${damage.additional.bonus}` : ''}` : damage.additional.bonus ?? 0} ${damage.additional.type}` : ''}${damage.components?.map(component => ` + ${damageFormula({ label: '', ...component })}`).join('') ?? ''}${damage.bloodRageBleed ? `; Rage: ${damage.bloodRageBleed} persistent bleed` : ''}${damage.note ? `; ${damage.note}` : ''}`
+  const target = (index: number) => damage.targetComponents !== undefined && index < damage.targetComponents ? ' (Target)' : ''
+  return `${damage.label}: ${damageFormula(damage)}${target(0)}${damage.additional ? `${damage.additional.label ? `; ${damage.additional.label}: ` : ' + '}${damage.additional.dice ? `${damage.additional.dice}d${damage.additional.sides}${damage.additional.bonus ? `+${damage.additional.bonus}` : ''}` : damage.additional.bonus ?? 0} ${damage.additional.type}` : ''}${damage.components?.map((component, index) => ` + ${damageFormula({ label: '', ...component, type: component.displayType ?? component.type })}${target(index + 1)}`).join('') ?? ''}${damage.bloodRageBleed ? `; Rage: ${damage.bloodRageBleed} persistent bleed` : ''}${damage.note ? `; ${damage.note}` : ''}`
 }
 
 function spellDamageDisplay(damage: Damage): Damage {
@@ -1114,6 +1118,6 @@ export function SpellDamageRolls({ c, name, rank, spellcastingModifier, energyTy
   return <>{rolls.filter(damage => !/^critical\b/i.test(damage.label)
     || !rolls.some(other => !/^critical\b/i.test(other.label))).map((damage) =>
     <DamageRoll key={`${damage.label}:${damage.dice}`} name={name}
-      damage={baseSpellDamage(withBloodRage(damage, damageBonus, name), name)} showFormula={COMBINED_CONDITIONAL_SPELLS.has(name)}
+      damage={baseSpellDamage(withBloodRage(damage, damageBonus, name), name)} showFormula={COMBINED_CONDITIONAL_SPELLS.has(name) || name === 'Shardburst'}
       toggleResult preserveDamage resultOnButton omitDamageLabel />)}</>
 }
