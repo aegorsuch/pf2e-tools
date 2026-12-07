@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest'
 import { StatusesContent, StatusesSummary } from './StatusesSection'
 import type { Character, ContentEntry } from './types'
 
-it.each(['Red Cloak of the Inheritor', 'Aspect of the Alpha'])('opens %s rules from both status buttons without changing effects', async name => {
+it.each(['Red Cloak of the Inheritor', 'Aspect of the Alpha'])('opens %s rules from Statuses without changing effects', async name => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const previous = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal')
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
@@ -34,12 +34,12 @@ it.each(['Red Cloak of the Inheritor', 'Aspect of the Alpha'])('opens %s rules f
   document.body.append(container)
   const root = createRoot(container)
   try {
-    await act(async () => root.render(<details><StatusesSummary c={c} entries={entries} save={save} />
+    await act(async () => root.render(<details open><StatusesSummary c={c} entries={entries} save={save} />
       <StatusesContent c={c} entries={entries} save={save} /></details>))
     const buttons = [...container.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="dialog"]')]
       .filter(button => button.textContent === name)
-    expect(buttons).toHaveLength(2)
-    expect(container.querySelector('summary')?.contains(buttons[0])).toBe(true)
+    expect(buttons).toHaveLength(1)
+    expect(container.querySelector('summary')?.querySelector('button')).toBeNull()
     for (const button of buttons) {
       expect(button.disabled).toBe(false)
       expect(button.classList.contains('spell-action-button')).toBe(true)
@@ -48,7 +48,7 @@ it.each(['Red Cloak of the Inheritor', 'Aspect of the Alpha'])('opens %s rules f
       expect(dialog).not.toBeNull()
       expect(dialog.textContent).toContain(name === 'Aspect of the Alpha'
         ? alpha.description : 'The armor cloak becomes red for 1 minute.')
-      expect(container.querySelector('details')?.open).toBe(false)
+      expect(container.querySelector('details')?.open).toBe(true)
       expect(save).not.toHaveBeenCalled()
       await act(async () => { dialog.open = false; dialog.dispatchEvent(new Event('close')) })
     }
@@ -87,17 +87,17 @@ it('opens Shield and Telluric Power descriptions separately from their status to
   document.body.append(container)
   const root = createRoot(container)
   try {
-    await act(async () => root.render(<details><StatusesSummary c={c} entries={[spell, feat]} save={save} />
+    await act(async () => root.render(<details open><StatusesSummary c={c} entries={[spell, feat]} save={save} />
       <StatusesContent c={c} entries={[spell, feat]} save={save} /></details>))
     const summary = container.querySelector('summary')!
-    const shield = summary.querySelector<HTMLButtonElement>('[aria-label="Raise Shield Cantrip: Shield"]')!
+    const shield = container.querySelector<HTMLButtonElement>('[aria-label="Raise Shield Cantrip: Shield"]')!
     expect(shield.textContent).toBe('Raise Shield Cantrip (+1 AC)')
     expect(shield.classList.contains('spell-action-button')).toBe(true)
     await act(async () => shield.click())
     expect(container.querySelector('dialog[open]')?.textContent).toContain('Shield spell description.')
-    expect(container.querySelector('details')?.open).toBe(false)
+    expect(container.querySelector('details')?.open).toBe(true)
     expect(save).not.toHaveBeenCalled()
-    const telluric = [...summary.querySelectorAll<HTMLButtonElement>('button')]
+    const telluric = [...container.querySelectorAll<HTMLButtonElement>('.status-row button')]
       .find(button => button.textContent === 'Telluric Power')!
     await act(async () => telluric.click())
     expect([...container.querySelectorAll('dialog[open]')].some(dialog => dialog.textContent?.includes('Telluric feat description.'))).toBe(true)
@@ -115,7 +115,7 @@ it('opens Shield and Telluric Power descriptions separately from their status to
   }
 })
 
-it.each(['Ablative Armor Plating', 'Ablative Shield Plating'])('opens %s rules from the status header without deactivating it', async name => {
+it.each(['Ablative Armor Plating', 'Ablative Shield Plating'])('opens %s rules from Statuses without deactivating it', async name => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const previous = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal')
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
@@ -137,15 +137,15 @@ it.each(['Ablative Armor Plating', 'Ablative Shield Plating'])('opens %s rules f
   document.body.append(container)
   const root = createRoot(container)
   try {
-    await act(async () => root.render(<details><StatusesSummary c={c} entries={[entry]} save={save} /></details>))
+    await act(async () => root.render(<details open><StatusesSummary c={c} entries={[entry]} save={save} />
+      <StatusesContent c={c} entries={[entry]} save={save} /></details>))
     const summary = container.querySelector('summary')!
-    expect(summary.querySelectorAll('button')).toHaveLength(1)
-    expect(summary.querySelector('button')?.classList.contains('spell-action-button')).toBe(true)
-    expect(summary.querySelector('.status-header-toggle')).toBeNull()
-    await act(async () => summary.querySelector<HTMLButtonElement>('button')!.click())
+    expect(summary.querySelectorAll('button')).toHaveLength(0)
+    const button = [...container.querySelectorAll<HTMLButtonElement>('.status-row button')].find(item => item.textContent === entry.name)!
+    await act(async () => button.click())
     expect(container.querySelector('dialog[open]')?.textContent).toContain('Grants 40 temporary Hit Points.')
     expect(save).not.toHaveBeenCalled()
-    expect(container.querySelector('details')?.open).toBe(false)
+    expect(container.querySelector('details')?.open).toBe(true)
   } finally {
     await act(async () => root.unmount())
     container.remove()
@@ -225,12 +225,13 @@ it('opens an active mutagen description without deactivating it', async () => {
   document.body.append(container)
   const root = createRoot(container)
   try {
-    await act(async () => root.render(<details><StatusesSummary c={c} entries={[mutagen]} save={save} /></details>))
+    await act(async () => root.render(<details open><StatusesSummary c={c} entries={[mutagen]} save={save} />
+      <StatusesContent c={c} entries={[mutagen]} save={save} /></details>))
     const summary = container.querySelector('summary')!
-    const description = [...summary.querySelectorAll('button')].find(button => button.textContent === mutagen.name)!
+    const description = [...container.querySelectorAll<HTMLButtonElement>('.status-row button')].find(button => button.textContent === mutagen.name)!
     await act(async () => description.click())
     expect(container.querySelector('dialog[open]')?.textContent).toContain('Bestial mutagen rules.')
-    expect(container.querySelector('details')?.open).toBe(false)
+    expect(container.querySelector('details')?.open).toBe(true)
     expect(save).not.toHaveBeenCalled()
     expect(summary.querySelector('input[type="checkbox"]')).toBeNull()
   } finally {

@@ -16,7 +16,7 @@ import { featSpellOptions, grantedFeatSpells, unresolvedFeatSpells } from './fea
 import { FeatChoice } from './FeatChoice'
 import { FeatSlots } from './FeatSlots'
 import { normalizeFiends } from './summonedFiends'
-import { StatusesContent, StatusesSummary } from './StatusesSection'
+import { StatusesContent } from './StatusesSection'
 
 it('resolves pet ability choices only when a standalone pet is displayed', () => {
   const name = vi.fn(() => 'Flier')
@@ -2503,7 +2503,7 @@ it('synchronizes mounted-only support benefits with mounted controls', () => {
   expect(c.mountedCompanionId).toBeUndefined()
   findToggle(minions(), 'Support Benefit on A')!({ target: { checked: true } })
   expect(c.mountedCompanionId).toBe('a')
-  findButton(StatusesSummary({ c, entries, save }), 'Mounted (A)')!()
+  findToggle(statuses(), 'Mounted on A')!({ target: { checked: false } })
   expect(c.mountedCompanionId).toBeUndefined()
   expect(c.companions?.[0].supportActive).toBe(false)
   findToggle(minions(), 'Support Benefit on C')!({ target: { checked: true } })

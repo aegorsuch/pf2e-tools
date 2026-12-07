@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import * as builder from './builder'
 import { activeBattleForm, armorClass, bulkLimits, favoredTerrainBenefits, maxHp, movementSpeeds, ownedWeapons, protectCompanionApplies, protectCompanionTarget, savingThrowBreakdown, temporaryHpGrant, weaponAttack } from './builder'
-import { DeviseAStratagemToggle, HuntPreyToggle, StatusesContent, StatusesSummary, parryTrait } from './StatusesSection'
+import { activeStatusNames, DeviseAStratagemToggle, HuntPreyToggle, StatusesContent, StatusesSummary, parryTrait } from './StatusesSection'
 import { automatedSpellStatusControls, ProtectCompanionOptions, SpiritOfTheBeastOptions, ZealousConvictionToggle } from './SpellsSection'
 import { SearchableSelect } from './SearchableSelect'
 import { fulminatingShotBonus } from './fulminatingShot'
@@ -12,6 +12,27 @@ import { getSettings, updateSettings } from './settings'
 import { ANCESTRAL_AVATAR } from './battleForms'
 import { FavoredTerrainSelector, SkillsSection } from './SkillsSection'
 import { ablativePlatingChange, shieldDamageChange, shieldStats, shieldTemporaryHp } from './builder'
+
+it('shows only the distinct active status count, including conditions', () => {
+  const c: Character = { id: 'status-count', name: 'Test', systems: ['pf2e'], level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const render = (character: Character) => renderToStaticMarkup(<StatusesSummary c={character} entries={[]} save={() => {}} />)
+  expect(render(c)).toContain('<strong>Statuses</strong><span>0</span>')
+  const active = { ...c, activeSpells: ['Bless', 'Bless'], conditions: { doomed: 1, frightened: 2 } }
+  const html = render(active)
+  expect(html).toContain('<strong>Statuses</strong><span>3</span>')
+  expect(html).not.toContain('Bless')
+  expect(html).not.toContain('Active')
+  expect(html).not.toContain('<button')
+  expect(render({ ...active, conditions: { doomed: 0 } })).toContain('<span>1</span>')
+  const feats: Character = { ...c, feats: [
+    { name: 'Poison Weapon', type: 'Skill Feat', level: 1 },
+    { name: 'Sacred Defense', type: 'Skill Feat', level: 1 },
+  ] }
+  expect(render(feats)).toContain('<span>0</span>')
+  expect(render({ ...feats, poisonWeaponActive: true, activeFeatEffects: ['Sacred Defense'] })).toContain('<span>2</span>')
+})
 
 function findToggle(node: ReactNode, label: string): ((event: { target: { checked: boolean } }) => void) | undefined {
   let result: ((event: { target: { checked: boolean } }) => void) | undefined
@@ -78,7 +99,7 @@ it('toggles Ant Haul from statuses and updates both Bulk limits', () => {
   expect(c.activeSpells).toContain('Ant Haul')
   expect(bulkLimits(c, [spell])).toMatchObject({ encumbered: 8, maximum: 16,
     bonuses: [{ source: 'Ant Haul', encumbered: 3, maximum: 6 }] })
-  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[spell]} save={save} />)).toContain('Ant Haul')
+  expect(activeStatusNames({ c: c, entries: [spell] }).join(', ')).toContain('Ant Haul')
   findToggle(content(), 'Ant Haul status')!({ target: { checked: false } })
   expect(c.activeSpells).not.toContain('Ant Haul')
   expect(bulkLimits(c, [spell])).toMatchObject({ encumbered: 5, maximum: 10 })
@@ -103,7 +124,7 @@ it.each([
   const markup = renderToStaticMarkup(<StatusesContent {...props} />)
   expect(markup).toContain(`rank ${rank}: ${protection}`)
   expect(markup).toMatch(/aria-label="Environmental Endurance status"[^>]*disabled=""[^>]*checked=""/)
-  expect(renderToStaticMarkup(<StatusesSummary {...props} />)).toContain('Environmental Endurance')
+  expect(activeStatusNames({ ...props }).join(', ')).toContain('Environmental Endurance')
   expect(c.activeSpells).toBeUndefined()
   updateSettings({ dailySpellStatuses: false })
   expect(builder.isSpellActive(c, [spell], spell.name)).toBe(false)
@@ -140,11 +161,11 @@ it.each(['Speak with Plants', 'Vanishing Tracks'])('keeps known %s locked in spe
   expect(builder.isSpellActive(c, [spell], name)).toBe(true)
   expect(renderToStaticMarkup(<StatusesContent {...props} />))
     .toMatch(new RegExp(`aria-label="${name} status"[^>]*disabled=""[^>]*checked=""`))
-  const summary = renderToStaticMarkup(<StatusesSummary {...props} />)
+  const summary = activeStatusNames({ ...props }).join(', ')
   expect(summary).toContain(name)
-  expect(renderToStaticMarkup(<StatusesSummary {...props} c={{ ...c, activeSpells: [name] }} />).split(name)).toHaveLength(2)
+  expect(activeStatusNames({ ...props, c: { ...c, activeSpells: [name] } }).join(', ').split(name)).toHaveLength(2)
   expect(builder.isSpellActive({ ...c, spells: [] }, [spell], name)).toBe(false)
-  expect(renderToStaticMarkup(<StatusesSummary {...props} c={{ ...c, spells: [], activeSpells: [name] }} />)).not.toContain(name)
+  expect(activeStatusNames({ ...props, c: { ...c, spells: [], activeSpells: [name] } }).join(', ')).not.toContain(name)
   updateSettings({ explorationSpellStatuses: false })
   expect(builder.isSpellActive(c, [spell], name)).toBe(false)
   expect(builder.isSpellActive({ ...c, activeSpells: [name] }, [spell], name)).toBe(true)
@@ -196,7 +217,7 @@ it('controls Come and Get Me from statuses while raging', () => {
   c = { ...c, raging: true }
   findToggle(content(), 'Come and Get Me status')!({ target: { checked: true } })
   expect(c.activeFeatEffects).toContain(feat.name)
-  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[feat]} save={save} />)).toContain('Come and Get Me')
+  expect(activeStatusNames({ c: c, entries: [feat] }).join(', ')).toContain('Come and Get Me')
   findToggle(content(), 'Come and Get Me status')!({ target: { checked: false } })
   expect(c.activeFeatEffects).not.toContain(feat.name)
 })
@@ -214,8 +235,8 @@ it('shows shield action details and toggles a klar in statuses', () => {
   expect(markup).toContain('until the start of your next turn')
   findToggle(content, 'Raise Klar status')!({ target: { checked: true } })
   expect(c.shield?.raised).toBe(true)
-  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={save} />))
-    .toContain('aria-haspopup="dialog">Raise Klar (+2 AC)</button>')
+  expect(activeStatusNames({ c: c, entries: [] }).join(', '))
+    .toContain('Raise Klar')
   findToggle(StatusesContent({ c, entries: [], save }), 'Raise Klar status')!({ target: { checked: false } })
   expect(c.shield?.raised).toBe(false)
 })
@@ -228,7 +249,7 @@ it('omits Divine Strike from statuses even when its use is recorded', () => {
   const save = () => {}
   expect(renderToStaticMarkup(<SkillsSection c={c} entries={[]} save={save} part="offense" />)).not.toContain('Divine Strike used')
   expect(renderToStaticMarkup(<StatusesContent c={c} entries={[]} save={save} />)).not.toContain('Divine Strike')
-  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={save} />)).not.toContain('Divine Strike')
+  expect(activeStatusNames({ c: c, entries: [] }).join(', ')).not.toContain('Divine Strike')
 })
 
 it('toggles Cloud Array in statuses only for a character with the active feat', () => {
@@ -244,12 +265,12 @@ it('toggles Cloud Array in statuses only for a character with the active feat', 
   expect(renderToStaticMarkup(content())).toContain('aria-label="Cloud Array status"')
   findToggle(content(), 'Cloud Array status')!({ target: { checked: true } })
   expect(c.activeFeatEffects).toEqual(['Other', 'Cloud Array'])
-  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[feat]} save={save} />)).toContain('Cloud Array')
+  expect(activeStatusNames({ c: c, entries: [feat] }).join(', ')).toContain('Cloud Array')
   findToggle(content(), 'Cloud Array status')!({ target: { checked: false } })
   expect(c.activeFeatEffects).toEqual(['Other'])
   for (const character of [{ ...c, level: 3 }, { ...c, feats: [] }, { ...c, systems: ['pf2e'] as Character['systems'] }]) {
     expect(renderToStaticMarkup(<StatusesContent c={character} entries={[feat]} save={save} />)).not.toContain('Cloud Array status')
-    expect(renderToStaticMarkup(<StatusesSummary c={{ ...character, activeFeatEffects: ['Cloud Array'] }} entries={[feat]} save={save} />))
+    expect(activeStatusNames({ c: { ...character, activeFeatEffects: ['Cloud Array'] }, entries: [feat] }).join(', '))
       .not.toContain('Cloud Array')
   }
 })
@@ -265,7 +286,7 @@ it('toggles Telluric Power from statuses and only lists it for an active feat', 
   findToggle(StatusesContent({ c, entries: [feat], save }), 'Telluric Power status')!({ target: { checked: true } })
   expect(c.activeFeatEffects).toEqual(['Other', 'Telluric Power'])
   const summary = StatusesSummary({ c, entries: [feat], save })
-  expect(renderToStaticMarkup(summary)).toContain('Telluric Power')
+  expect(activeStatusNames({ c, entries: [feat] })).toContain('Telluric Power')
   expect(renderToStaticMarkup(summary)).not.toContain('type="checkbox"')
   findToggle(StatusesContent({ c, entries: [feat], save }), 'Telluric Power status')!({ target: { checked: false } })
   expect(c.activeFeatEffects).toEqual(['Other'])
@@ -273,7 +294,7 @@ it('toggles Telluric Power from statuses and only lists it for an active feat', 
     .not.toContain('Telluric Power status')
 })
 
-it('shows Sacred Defense in the header and toggles it in statuses', () => {
+it('counts Sacred Defense and toggles it in statuses', () => {
   const feat: ContentEntry = { id: 'sacred-defense', name: 'Sacred Defense', systems: ['pf2e'], kind: 'feat',
     source: 'official', level: 7, traits: ['General', 'Skill'], description: 'Protective blessing.',
     data: { actions: 'Single Action' }, effects: [], updatedAt: 0 }
@@ -284,18 +305,18 @@ it('shows Sacred Defense in the header and toggles it in statuses', () => {
   const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
   const content = () => StatusesContent({ c, entries: [feat], save })
   const summary = () => StatusesSummary({ c, entries: [feat], save })
-  for (const html of [renderToStaticMarkup(content()), renderToStaticMarkup(summary())]) {
-    expect(html).toContain('aria-haspopup="dialog">Sacred Defense')
-  }
+  expect(renderToStaticMarkup(content())).toContain('aria-haspopup="dialog">Sacred Defense')
+  expect(activeStatusNames({ c, entries: [feat] })).not.toContain('Sacred Defense')
   expect(renderToStaticMarkup(summary())).not.toContain('type="checkbox"')
   findToggle(content(), 'Sacred Defense status')!({ target: { checked: true } })
   expect(c.activeFeatEffects).toEqual(['Other', 'Sacred Defense'])
+  expect(activeStatusNames({ c, entries: [feat] })).toContain('Sacred Defense')
   expect(renderToStaticMarkup(summary())).not.toContain('type="checkbox"')
   findToggle(content(), 'Sacred Defense status')!({ target: { checked: false } })
   expect(c.activeFeatEffects).toEqual(['Other'])
   const lowerLevel = { ...c, level: 6, activeFeatEffects: ['Sacred Defense'] }
   expect(renderToStaticMarkup(<StatusesContent c={lowerLevel} entries={[feat]} save={save} />)).not.toContain('Sacred Defense')
-  expect(renderToStaticMarkup(<StatusesSummary c={lowerLevel} entries={[feat]} save={save} />)).not.toContain('Sacred Defense')
+  expect(activeStatusNames({ c: lowerLevel, entries: [feat] }).join(', ')).not.toContain('Sacred Defense')
 })
 
 it('activates and dismisses Invoke the Leviathan in statuses', () => {
@@ -312,7 +333,7 @@ it('activates and dismisses Invoke the Leviathan in statuses', () => {
   expect(movementSpeeds(c, []).map(speed => [speed.name, speed.feet])).toEqual([['Land', 10], ['Swim', 60], ['Fly', 40]])
   expect(weaponAttack(c, [], ownedWeapons(c, [])[0])).toMatchObject({ damage: '3d10+15 bludgeoning', reach: 30 })
   expect(renderToStaticMarkup(content())).toContain('Damage: 3d10+15 sonic')
-  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={save} />)).toContain('Invoke the Leviathan')
+  expect(activeStatusNames({ c: c, entries: [] }).join(', ')).toContain('Invoke the Leviathan')
   findButton(content(), 'Invoke the Leviathan active')!()
   expect(activeBattleForm(c, [])).toBeUndefined()
   expect(renderToStaticMarkup(content())).toContain('Healing: 5d8 HP')
@@ -332,7 +353,7 @@ it('toggles Boost independently for each held weapon and shows active damage in 
   const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
   findButton(StatusesContent({ c, entries, save }), 'Boost: Advanced Plasma Caster')!()
   expect(c.boostedWeaponIds).toEqual(['caster'])
-  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={entries} save={save} />)).toContain('Boost (Advanced Plasma Caster: 2d10)')
+  expect(activeStatusNames({ c: c, entries: entries }).join(', ')).toContain('Boost (Advanced Plasma Caster: 2d10)')
   expect(renderToStaticMarkup(<StatusesContent c={c} entries={entries} save={save} />))
     .toContain('aria-label="Boost: Advanced Plasma Caster" aria-pressed="true"')
   findButton(StatusesContent({ c, entries, save }), 'Boost: Boost Rifle')!()
@@ -340,7 +361,7 @@ it('toggles Boost independently for each held weapon and shows active damage in 
   findButton(StatusesContent({ c, entries, save }), 'Boost: Advanced Plasma Caster')!()
   expect(c.boostedWeaponIds).toEqual(['rifle'])
   c = { ...c, weapons: c.weapons?.map(item => item.id === 'rifle' ? { ...item, stowed: true } : item) }
-  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={entries} save={save} />)).toContain('Boost (Boost Rifle')
+  expect(activeStatusNames({ c: c, entries: entries }).join(', ')).toContain('Boost (Boost Rifle')
   findButton(StatusesContent({ c, entries, save }), 'Boost: Boost Rifle')!()
   expect(c.boostedWeaponIds).toEqual([])
   expect(renderToStaticMarkup(<StatusesContent c={c} entries={entries} save={save} />)).not.toContain('Boost (Boost Rifle')
@@ -362,7 +383,7 @@ it('does not show fist-only Hydraulic Pistons Boost on hand weapons', () => {
     .toContain('aria-label="Boost: Fist"')
   expect(markup).not.toContain('aria-label="Boost: Battleglove"')
   expect(markup).not.toContain('aria-label="Boost: Crimson Claw"')
-  const summary = renderToStaticMarkup(<StatusesSummary c={c} entries={weapons} save={() => {}} />)
+  const summary = activeStatusNames({ c: c, entries: weapons }).join(', ')
   expect(summary).not.toContain('Boost (Battleglove')
   expect(summary).not.toContain('Boost (Crimson Claw')
 })
@@ -488,7 +509,7 @@ it('synchronizes condition and Zealous Conviction state with character statistic
   if (!isValidElement<{ onChange: (event: { target: { checked: boolean } }) => void }>(input)) throw Error('Missing toggle')
   input.props.onChange({ target: { checked: true } })
   expect(c.zealousConvictionRank).toBe(10)
-  const summary = renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={save} />)
+  const summary = activeStatusNames({ c: c, entries: [] }).join(', ')
   expect(summary).toContain('Frightened 2')
   expect(summary).toContain('Drained 3')
   expect(summary).toContain('Zealous Conviction')
@@ -564,9 +585,9 @@ it('tracks Purify Air within the familiar aura without changing ordinary saves',
   const html = renderToStaticMarkup(<StatusesContent c={c} entries={[]} save={save} />)
   expect(html).toContain('aria-haspopup="dialog">Purify Air</button>')
   expect(html).toContain('Recycles air for one Medium creature')
-  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={save} />)).not.toContain('Purify Air')
+  expect(activeStatusNames({ c: c, entries: [] }).join(', ')).not.toContain('Purify Air')
   findToggle(StatusesContent({ c, entries: [], save }), 'Purify Air status')!({ target: { checked: true } })
-  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={save} />)).toContain('Purify Air')
+  expect(activeStatusNames({ c: c, entries: [] }).join(', ')).toContain('Purify Air')
   for (const name of ['Fortitude', 'Reflex', 'Will'] as const) {
     const breakdown = savingThrowBreakdown(c, [], name)
     expect(breakdown.total).toBe(baseline)
@@ -574,13 +595,13 @@ it('tracks Purify Air within the familiar aura without changing ordinary saves',
   }
   c = { ...c, feats: c.feats.map(feat => feat.name === 'Leshy Familiar Secrets' ? { ...feat, choice: 'Verdant Burst' } : feat) }
   expect(findToggle(StatusesContent({ c, entries: [], save }), 'Purify Air status')).toBeUndefined()
-  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={save} />)).not.toContain('Purify Air')
+  expect(activeStatusNames({ c: c, entries: [] }).join(', ')).not.toContain('Purify Air')
   expect(savingThrowBreakdown(c, [], 'Fortitude').notes ?? []).not.toContainEqual(expect.stringContaining('Purify Air'))
   c = { ...c, feats: c.feats.map(feat => feat.name === 'Leshy Familiar Secrets' ? { ...feat, choice: undefined } : feat),
     familiar: { ...c.familiar, leshySecret: 'Purify Air' } }
   expect(findToggle(StatusesContent({ c, entries: [], save }), 'Purify Air status')).toBeTypeOf('function')
   findToggle(StatusesContent({ c, entries: [], save }), 'Purify Air status')!({ target: { checked: false } })
-  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={save} />)).not.toContain('Purify Air')
+  expect(activeStatusNames({ c: c, entries: [] }).join(', ')).not.toContain('Purify Air')
 })
 
 it('includes Harden Flesh in the active summary only while the feat is active', () => {
@@ -588,9 +609,9 @@ it('includes Harden Flesh in the active summary only while the feat is active', 
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
     feats: [{ name: 'Harden Flesh', type: 'Class Feat', level: 10 }], hardenFleshActive: true,
     equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
-  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={() => {}} />)).toContain('Harden Flesh')
-  expect(renderToStaticMarkup(<StatusesSummary c={{ ...c, feats: [] }} entries={[]} save={() => {}} />)).not.toContain('Harden Flesh')
-  expect(renderToStaticMarkup(<StatusesSummary c={{ ...c, hardenFleshActive: false }} entries={[]} save={() => {}} />)).not.toContain('Harden Flesh')
+  expect(activeStatusNames({ c: c, entries: [] }).join(', ')).toContain('Harden Flesh')
+  expect(activeStatusNames({ c: { ...c, feats: [] }, entries: [] }).join(', ')).not.toContain('Harden Flesh')
+  expect(activeStatusNames({ c: { ...c, hardenFleshActive: false }, entries: [] }).join(', ')).not.toContain('Harden Flesh')
 })
 
 it('reuses spell status lookups while preserving source order, systems, and catalog changes', () => {
@@ -658,12 +679,12 @@ it('toggles Ancestral Embrace Avatar in statuses and reports its active form', (
   expect(renderToStaticMarkup(content())).toContain('aria-label="Avatar status"')
   findToggle(content(), 'Avatar status')!({ target: { checked: true } })
   expect(activeBattleForm(c, [])).toMatchObject({ source: ANCESTRAL_AVATAR, speed: 70, ac: 45, attack: 33 })
-  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={save} />)).toContain('>Avatar</span>')
+  expect(activeStatusNames({ c: c, entries: [] }).join(', ')).toContain('Avatar')
   findToggle(content(), 'Avatar status')!({ target: { checked: false } })
   expect(activeBattleForm(c, [])).toBeUndefined()
   c = { ...c, activeSpells: [ANCESTRAL_AVATAR], armors: [{ ...c.armors![0], worn: false }] }
   expect(renderToStaticMarkup(content())).not.toContain('aria-label="Avatar status"')
-  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={save} />)).not.toContain('Avatar')
+  expect(activeStatusNames({ c: c, entries: [] }).join(', ')).not.toContain('Avatar')
 })
 
 it.each([false, true])('avoids unused or repeated Protect Companion target derivation (all targets=%s)', allTargets => {
@@ -700,7 +721,7 @@ it('synchronizes Protect Companion target and active state', () => {
   input.props.onChange({ target: { checked: true } })
   expect(c.protectCompanionId).toBe('two')
   expect(c.activeSpells).toContain('Protect Companion')
-  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={save} />)).toContain('Protect Companion')
+  expect(activeStatusNames({ c: c, entries: [] }).join(', ')).toContain('Protect Companion')
   input.props.onChange({ target: { checked: false } })
   expect(c.activeSpells).not.toContain('Protect Companion')
 })
@@ -794,10 +815,10 @@ it('tracks Bless in Statuses and summary', () => {
   const html = renderToStaticMarkup(<StatusesContent c={c} entries={[entry]} save={save} />)
   expect(html).toContain('aria-haspopup="dialog">Bless</button>')
   expect(html).toContain('aria-label="Bless options"')
-  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[entry]} save={save} />)).not.toContain('Bless')
+  expect(activeStatusNames({ c: c, entries: [entry] }).join(', ')).not.toContain('Bless')
   change({ target: { checked: true } })
   expect(c.activeSpells).toContain('Bless')
-  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[entry]} save={save} />)).toContain('Bless')
+  expect(activeStatusNames({ c: c, entries: [entry] }).join(', ')).toContain('Bless')
   change({ target: { checked: false } })
   expect(c.activeSpells).not.toContain('Bless')
 })
@@ -843,7 +864,7 @@ it('toggles Summon Celestial status and tracks Summon Fiend with its active summ
   const celestialToggle = findToggle(StatusesContent({ c, entries, save }), 'Summon Celestial status')
   if (!celestialToggle) throw Error('Missing celestial status toggle')
   c = { ...c, summonedFiend: fiend }
-  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={entries} save={save} />)).toContain('Summon Fiend')
+  expect(activeStatusNames({ c: c, entries: entries }).join(', ')).toContain('Summon Fiend')
 })
 
 it('tracks Fulminating Shot element and level-scaled damage in Statuses', () => {
@@ -871,7 +892,7 @@ it('tracks Fulminating Shot element and level-scaled damage in Statuses', () => 
   if (!toggle) throw Error('Missing Fulminating Shot status toggle')
   toggle.onChange({ target: { checked: true } })
   expect(fulminatingShotBonus(c)).toBe('2d6 fire')
-  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={save} />))
+  expect(activeStatusNames({ c: c, entries: [] }).join(', '))
     .toContain('Fulminating Shot (2d6 fire)')
 })
 
@@ -929,9 +950,8 @@ it('toggles Entrench Melee from Statuses and summarizes it while active', () => 
   findButton(StatusesContent({ c, entries, save }), 'Entrench Melee active: Immortal Bastion Plate')!()
   expect(c.armors?.[0].entrenchMeleeActive).toBe(false)
   findButton(StatusesContent({ c, entries, save }), 'Entrench Melee active: Immortal Bastion Plate')!()
-  const summary = StatusesSummary({ c, entries, save })
-  expect(renderToStaticMarkup(summary)).toContain('Entrench Melee')
-  findButton(summary, 'Entrench Melee')!()
+  expect(activeStatusNames({ c, entries })).toContain('Entrench Melee')
+  findButton(StatusesContent({ c, entries, save }), 'Entrench Melee active: Immortal Bastion Plate')!()
   expect(c.armors?.[0].entrenchMeleeActive).toBe(false)
   const unworn = { ...c, armors: [{ ...c.armors![0], worn: false }] }
   expect(renderToStaticMarkup(<StatusesContent c={unworn} entries={entries} save={save} />))
@@ -1046,7 +1066,7 @@ it('locks Parry on for Whirlwind Stance while wielding a parry staff', () => {
   expect(markup).toMatch(/aria-label="Parry active" disabled="" checked=""/)
   expect(markup).toContain('aria-label="Parry options"')
   expect(markup).toContain('Current bonus: +2 circumstance bonus to AC')
-  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[stance, staff]} save={() => {}} />))
+  expect(activeStatusNames({ c: c, entries: [stance, staff] }).join(', '))
     .toContain('Parry')
 })
 
@@ -1071,7 +1091,7 @@ it('locks Parry on for Whirlwind Stance with a parry spear under the spear house
   }
 })
 
-it('makes active spells and Rage clickable in the status header', () => {
+it('counts active spells and Rage in the status header', () => {
   const content = (name: string, kind: ContentEntry['kind']): ContentEntry => ({
     id: name, name, systems: ['pf2e'], kind, source: 'official', level: 1, traits: [],
     description: `${name} rules.`, data: {}, effects: [], updatedAt: 0,
@@ -1084,29 +1104,12 @@ it('makes active spells and Rage clickable in the status header', () => {
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [], raging: true,
     activeSpells: ['Oaken Resilience', 'Avatar'], zealousConvictionRank: 5,
     equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
-  const markup = renderToStaticMarkup(<StatusesSummary c={c} entries={entries} save={() => {}} />)
+  const markup = activeStatusNames({ c: c, entries: entries }).join(', ')
   for (const name of ['Rage', 'Oaken Resilience', 'Zealous Conviction', 'Avatar']) {
-    expect(markup).toContain(`aria-haspopup="dialog">${name}</button>`)
+    expect(markup).toContain(name)
   }
-})
-
-it('deactivates selected Statuses from the summary header', () => {
-  let c: Character = { id: 'status-header', name: 'Test', systems: ['pf2e'], level: 10, className: 'Fighter',
-    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
-    feats: [{ name: 'Stalwart Defender Dedication', type: 'Class Feat', level: 2 }],
-    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
-    activeSpells: ['Cairn Form', 'Mountain Resilience'], activeStance: 'Tenacious Stance' }
-  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
-  for (const name of ['Cairn Form', 'Mountain Resilience']) {
-    const button = findButton(StatusesSummary({ c, entries: [], save }), name)
-    expect(button).toBeTypeOf('function')
-    button!()
-    expect(c.activeSpells).not.toContain(name)
-  }
-  const stance = findButton(StatusesSummary({ c, entries: [], save }), 'Tenacious Stance')
-  expect(stance).toBeTypeOf('function')
-  stance!()
-  expect(c.activeStance).toBeUndefined()
+  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={entries} save={() => {}} />))
+    .toContain('<span>4</span>')
 })
 
 it('tracks Badger Rage in Statuses on Badger companions only', () => {
@@ -1124,9 +1127,8 @@ it('tracks Badger Rage in Statuses on Badger companions only', () => {
   findButton(content, 'Badger Rage on Bristle')!()
   expect(c.companions?.[0].badgerRageActive).toBe(true)
   expect(c.companions?.[1].badgerRageActive).toBeUndefined()
-  const summary = StatusesSummary({ c, entries: [], save })
-  expect(renderToStaticMarkup(summary)).toContain('Badger Rage (Bristle)</button>')
-  findButton(summary, 'Badger Rage (Bristle)')!()
+  expect(activeStatusNames({ c, entries: [] })).toContain('Badger Rage (Bristle)')
+  findButton(StatusesContent({ c, entries: [], save }), 'Badger Rage on Bristle')!()
   expect(c.companions?.[0].badgerRageActive).toBe(false)
 })
 
@@ -1146,9 +1148,9 @@ it('shows Mounted and Spirit of the Beast in Statuses for eligible companions', 
   expect(renderToStaticMarkup(content())).toContain('aria-label="Spirit of the Beast aspect on Bristle"')
   findToggle(content(), 'Mounted on Bristle')!({ target: { checked: true } })
   expect(c.mountedCompanionId).toBe('bear')
-  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={entries} save={save} />))
-    .toContain('Mounted (Bristle)</button>')
-  findButton(StatusesSummary({ c, entries, save }), 'Mounted (Bristle)')!()
+  expect(activeStatusNames({ c: c, entries: entries }).join(', '))
+    .toContain('Mounted (Bristle)')
+  findToggle(content(), 'Mounted on Bristle')!({ target: { checked: false } })
   expect(c.mountedCompanionId).toBeUndefined()
 
   expect(renderToStaticMarkup(SpiritOfTheBeastOptions({ c, save, companionId: 'bear' })))
@@ -1156,15 +1158,15 @@ it('shows Mounted and Spirit of the Beast in Statuses for eligible companions', 
   findSelect(SpiritOfTheBeastOptions({ c, save, companionId: 'bear' }), 'Spirit of the Beast aspect on Bristle')!
     ({ target: { value: 'Might' } })
   expect(c.companions?.[0].spiritAspect).toBe('Might')
-  const summary = StatusesSummary({ c, entries, save })
-  expect(renderToStaticMarkup(summary)).toContain('Spirit of the Beast (Bristle: Aspect of Might)</button>')
-  findButton(summary, 'Spirit of the Beast (Bristle: Aspect of Might)')!()
+  expect(activeStatusNames({ c, entries })).toContain('Spirit of the Beast (Bristle: Aspect of Might)')
+  findSelect(SpiritOfTheBeastOptions({ c, save, companionId: 'bear' }), 'Spirit of the Beast aspect on Bristle')!
+    ({ target: { value: '' } })
   expect(c.companions?.[0].spiritAspect).toBeUndefined()
   c = { ...c, level: 20, feats: [...c.feats, { name: 'Spirit of the Alpha', type: 'Archetype Feat', level: 20 }],
     companions: [{ ...c.companions![0], spiritAspect: 'Might' }] }
-  const upgraded = StatusesSummary({ c, entries, save })
-  expect(renderToStaticMarkup(upgraded)).toContain('aria-haspopup="dialog">Aspect of the Alpha</button>')
-  expect(renderToStaticMarkup(upgraded)).not.toContain('Spirit of the Beast (Bristle:')
+  const upgraded = activeStatusNames({ c, entries })
+  expect(upgraded).toContain('Aspect of the Alpha')
+  expect(upgraded.join(', ')).not.toContain('Spirit of the Beast (Bristle:')
   const choices = renderToStaticMarkup(SpiritOfTheBeastOptions({ c, save, companionId: 'bear' }))
   expect(choices).toContain('<option value="Alpha" selected="">Aspect of the Alpha</option>')
   expect(choices).not.toContain('Aspect of Might')
@@ -1196,12 +1198,10 @@ it('toggles Red Cloak of the Inheritor from Statuses without offering Entrench M
   const content = () => StatusesContent({ c, entries, save })
   const label = 'Red Cloak of the Inheritor: Bastion Plate of the Inheritor status'
   expect(renderToStaticMarkup(content())).not.toContain('Entrench Melee')
-  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={entries} save={save} />)).not.toContain('Entrench Melee')
+  expect(activeStatusNames({ c: c, entries: entries }).join(', ')).not.toContain('Entrench Melee')
   findToggle(content(), label)!({ target: { checked: true } })
   expect(c.armors?.[0]).toMatchObject({ inheritorCloakRed: true, entrenchMeleeActive: false, runes: ['Custom Rune'] })
-  const summary = StatusesSummary({ c, entries, save })
-  expect(renderToStaticMarkup(summary)).toContain('class="spell-action-button" aria-haspopup="dialog">Red Cloak of the Inheritor</button>')
-  expect(findButton(summary, 'Red Cloak of the Inheritor')).toBeUndefined()
+  expect(activeStatusNames({ c, entries })).toContain('Red Cloak of the Inheritor')
   findToggle(content(), label)!({ target: { checked: false } })
   expect(c.armors?.[0].inheritorCloakRed).toBe(false)
   c = { ...c, armors: [{ ...c.armors![0], worn: false }] }
@@ -1235,7 +1235,7 @@ it.each(['Breastplate of the Mountain', 'Full Plate of the Mountain'])(
     const label = `Poison immunity: ${name} status`
     findToggle(content(), label)!({ target: { checked: true } })
     expect(c.armors?.[0]).toMatchObject({ mountainPoisonImmunityActive: true, mountainPoisonImmunityUsed: true, runes: ['Custom Rune'] })
-    expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={save} />)).toContain('Poison Immunity')
+    expect(activeStatusNames({ c: c, entries: [] }).join(', ')).toContain('Poison Immunity')
     expect(renderToStaticMarkup(<SkillsSection c={c} entries={[]} save={save} part="defense" />)).toContain('Immunity: Poison')
     c = { ...c, armors: c.armors!.map(armor => ({ ...armor, worn: false })) }
     expect(renderToStaticMarkup(content())).toContain('checked=""')
@@ -1269,7 +1269,7 @@ it.each(['Incendiary Breastplate', 'Incendiary Full Plate'])(
     const label = `Living Flame: ${name} status`
     findToggle(content(), label)!({ target: { checked: true } })
     expect(c.armors?.[0]).toMatchObject({ livingFlameActive: true, livingFlameUsed: true, runes: ['Custom Rune'] })
-    expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={save} />)).toContain('>Living Flame</button>')
+    expect(activeStatusNames({ c: c, entries: [] }).join(', ')).toContain('Living Flame')
     const html = renderToStaticMarkup(content())
     expect(html).toContain('aria-label="Living Flame options"')
     expect(html).toContain('>Living Flame</button>')
@@ -1313,7 +1313,7 @@ it('toggles Devise a Stratagem from the class summary and Statuses', () => {
   if (!summaryChange) throw Error('Missing class toggle')
   summaryChange({ target: { checked: true } })
   expect(c.deviseAStratagemActive).toBe(true)
-  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={save} />)).toContain('Devise a Stratagem')
+  expect(activeStatusNames({ c: c, entries: [] }).join(', ')).toContain('Devise a Stratagem')
   expect(renderToStaticMarkup(<StatusesContent c={c} entries={[]} save={save} />)).toContain('Devise a Stratagem')
   const statusChange = findToggle(DeviseAStratagemToggle({ c, save }))
   if (!statusChange) throw Error('Missing status toggle')
@@ -1336,11 +1336,10 @@ it.each([
   expect(content).not.toContain('Poison Weapon uses remaining')
   expect(content).not.toContain('Spend poison use')
   expect(content).not.toContain('poison damage')
-  const summary = renderToStaticMarkup(<StatusesSummary c={c} entries={[]} save={() => {}} />)
+  const summary = activeStatusNames({ c: c, entries: [] }).join(', ')
   expect(summary).not.toContain('Simple poisons')
-  expect(summary).toContain('Poison Weapon')
-  expect(summary).not.toContain('aria-label="Poison Weapon active (status summary)"')
-  expect(summary).not.toContain('5/8')
+  expect(summary).not.toContain('Poison Weapon')
+  expect(activeStatusNames({ c: { ...c, poisonWeaponActive: true }, entries: [] })).toContain('Poison Weapon')
 })
 
 it('renders each available status in its own alphabetical row', () => {
@@ -1356,8 +1355,8 @@ it('renders each available status in its own alphabetical row', () => {
   const positions = labels.map(label => markup.indexOf(label))
   expect(positions.every(position => position >= 0)).toBe(true)
   expect(positions).toEqual([...positions].sort((a, b) => a - b))
-  const summary = renderToStaticMarkup(<StatusesSummary c={{ ...c, raging: true, conditions: { frightened: 2, enfeebled: 1 } }} entries={[]} save={() => {}} />)
-  expect(summary).toContain('Enduring Might, Enfeebled 1, Frightened 2, Protect Companion, Rage, Tailwind, Zealous Conviction')
+  const summary = activeStatusNames({ c: { ...c, raging: true, conditions: { frightened: 2, enfeebled: 1 } }, entries: [] }).join(', ')
+  expect(summary.split(', ').sort()).toEqual(['Enduring Might', 'Enfeebled 1', 'Frightened 2', 'Protect Companion', 'Rage', 'Tailwind', 'Zealous Conviction'])
 })
 
 it('lists raised shield, Shield cantrip, Bone Shield and Parry in Statuses', () => {
@@ -1376,12 +1375,11 @@ it('lists raised shield, Shield cantrip, Bone Shield and Parry in Statuses', () 
   cantripToggle!({ target: { checked: true } })
   expect(saved.activeSpells).toEqual(['Shield'])
   const active = { ...c, activeSpells: ['Shield'] }
-  const summary = renderToStaticMarkup(StatusesSummary({ c: active, entries, save }))
-  expect(summary).toContain('>Raise Shield Cantrip (+1 AC)</button>')
-  expect(summary).toContain('aria-label="Raise Shield Cantrip: Shield"')
+  const summary = activeStatusNames({ ...{ c: active, entries, save } }).join(', ')
+  expect(summary).toContain('Raise Shield Cantrip (+1 AC)')
   const bone = { ...c, activeSpells: ['Bone Shield'], boneShieldRaised: true }
   expect(findToggle(StatusesContent({ c: bone, entries, save }), 'Raise Bone Shield status')).toBeTypeOf('function')
-  expect(renderToStaticMarkup(StatusesSummary({ c: bone, entries, save }))).toContain('Raise Bone Shield')
+  expect(activeStatusNames({ ...{ c: bone, entries, save } }).join(', ')).toContain('Raise Bone Shield')
 })
 
 it('activates armor Jetpack and treats Paragon Force Field as always active', () => {
@@ -1408,7 +1406,7 @@ it('activates armor Jetpack and treats Paragon Force Field as always active', ()
 
   expect(findButton(StatusesContent({ c, entries, save }), 'Activate Force Field (Paragon)')).toBeUndefined()
   expect(temporaryHpGrant(c, entries)?.value).toBe(42)
-  expect(renderToStaticMarkup(StatusesSummary({ c, entries, save }))).toContain('Force Field (+42 HP)')
+  expect(activeStatusNames({ ...{ c, entries, save } }).join(', ')).toContain('Force Field (+42 HP)')
   const activeStatuses = renderToStaticMarkup(StatusesContent({ c, entries, save }))
   expect(activeStatuses).toContain('aria-label="Force Field (Paragon) always active"')
   expect(activeStatuses).toContain('<span aria-hidden="true">✓</span>')

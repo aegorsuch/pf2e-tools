@@ -11,7 +11,7 @@ import { makeNamedWeaponEntries, namedWeaponAbilities, namedWeaponBases, namedWe
 import { specificMagicItemName } from './equipmentGroups'
 import { getSettings, updateSettings } from './settings'
 import { SkillsSection } from './SkillsSection'
-import { StatusesContent, StatusesSummary } from './StatusesSection'
+import { activeStatusNames, StatusesContent } from './StatusesSection'
 import { gearAccess } from './gearAccess'
 import { CLAN_PISTOL, HAFT_STRIKER_WEAPON, HUNTERS_ARROWHEADS, IRUXI_CLAWS, homebrewWeapons } from './supplemental'
 import { hunterArrowheadBonus, ownedWeapons, ranksAt, skillRankGrantSources } from './builder'
@@ -517,8 +517,7 @@ it('implements Faultline Hammer and tracks conditional razing against its affect
     .not.toContain('Razing damage applies only when striking the object affected by Create Faultline')
   expect(renderToStaticMarkup(<StatusesContent c={character} entries={entries} save={save} />))
     .toContain('aria-label="Create Faultline active (statuses)" checked=""')
-  expect(renderToStaticMarkup(<details><StatusesSummary c={character} entries={entries} save={save} /></details>))
-    .toContain('>Create Faultline</button>')
+  expect(activeStatusNames({ c: character, entries })).toContain('Create Faultline')
   const pip = findControl(weaponTree(), 'Spend Create Faultline use')
   if (typeof pip?.props.onClick !== 'function') throw new Error('Missing Create Faultline use')
   pip.props.onClick()
@@ -637,11 +636,10 @@ it("implements South Wind's Scorch Song with Warming Zephyr and striking-based f
   expect(markup).toContain('aria-label="Warming Zephyr active"')
   const statuses = renderToStaticMarkup(<StatusesContent c={active} entries={entries} save={() => {}} />)
   expect(statuses).toContain('aria-label="Warming Zephyr active (statuses)" checked=""')
-  const summary = renderToStaticMarkup(<details><StatusesSummary c={active} entries={entries} save={() => {}} /></details>)
-  expect(summary).toContain('aria-haspopup="dialog">Warming Zephyr</button>')
+  const summary = activeStatusNames({ c: active, entries })
+  expect(summary).toContain('Warming Zephyr')
   const inactive = { ...active, weapons: [weapon] }
-  expect(renderToStaticMarkup(<details><StatusesSummary c={inactive} entries={entries} save={() => {}} /></details>))
-    .not.toContain('>Warming Zephyr</button>')
+  expect(activeStatusNames({ c: inactive, entries })).not.toContain('Warming Zephyr')
   const dancer = { ...active, className: 'Cleric', deity: 'Sarenrae',
     feats: [{ name: 'Dervish Dance', type: 'Class Feat', level: 1 }] }
   expect(weaponAttack(dancer, entries, dancer.weapons[0]).traits).toContain('Finesse')

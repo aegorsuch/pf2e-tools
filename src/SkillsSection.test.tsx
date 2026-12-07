@@ -10,7 +10,7 @@ import { getSettings, updateSettings } from './settings'
 import { ADVANCED_PILOTING_INSTRUMENTS, GREATER_GENETIC_BACKUP, KILLERS_BELT_MAJOR, PILOTING_INTERFACES, SUPERIOR_DATAJACK } from './supplemental'
 import { INITIATE_TRAINING } from './featChoices'
 import { SearchableSelect } from './SearchableSelect'
-import { StatusesContent, StatusesSummary } from './StatusesSection'
+import { activeStatusNames, StatusesContent } from './StatusesSection'
 
 beforeEach(() => {
   const previous = getSettings().pathfinderAgent
@@ -756,13 +756,13 @@ it('marks eligible Divine Insight Recall Knowledge checks without showing it in 
   const used = { ...c, hourlyFeatUses: { Other: true, 'Divine Insight': true } }
   const save = vi.fn()
   expect(renderToStaticMarkup(StatusesContent({ c: used, entries: [deity], save }))).not.toContain('Divine Insight')
-  expect(renderToStaticMarkup(StatusesSummary({ c: used, entries: [deity], save }))).not.toContain('Divine Insight')
+  expect(activeStatusNames({ ...{ c: used, entries: [deity], save } }).join(', ')).not.toContain('Divine Insight')
 })
 
 it('shows Poison Weapon state without counts in the Statuses header', () => {
   const c: Character = { ...base, level: 20, simplePoisonsSpent: 1, poisonWeaponActive: true,
     feats: [{ name: 'Poison Weapon', type: 'Class Feat', level: 1 }] }
-  const html = renderToStaticMarkup(StatusesSummary({ c, entries: [], save: () => {} }))
+  const html = activeStatusNames({ ...{ c, entries: [], save: () => {} } }).join(', ')
   expect(html).not.toContain('aria-label="Poison Weapon active (status summary)"')
   expect(html).toContain('Poison Weapon')
   expect(html).not.toContain('19/20')

@@ -12,7 +12,7 @@ import { specificMagicItemName } from './equipmentGroups'
 import type { Character, ContentEntry } from './types'
 import { getSettings, updateSettings } from './settings'
 import { dailySpellRank, isSpellActive, weaponAttack } from './builder'
-import { StatusesContent, StatusesSummary } from './StatusesSection'
+import { activeStatusNames, StatusesContent } from './StatusesSection'
 import { FIST } from './supplemental'
 
 let previousAutoHeighten: boolean
@@ -598,7 +598,7 @@ it('keeps Frost Furs environmental protection active only while worn and heighte
   expect(dailySpellRank(c, entries, 'Environmental Endurance')).toBe(5)
   expect(renderToStaticMarkup(<StatusesContent {...props} />)).toContain('rank 5: severe and extreme cold and heat')
   expect(renderToStaticMarkup(<StatusesContent {...props} />)).toMatch(/aria-label="Environmental Endurance status"[^>]*disabled=""[^>]*checked=""/)
-  expect(renderToStaticMarkup(<StatusesSummary {...props} />)).toContain('Environmental Endurance')
+  expect(activeStatusNames({ ...props }).join(', ')).toContain('Environmental Endurance')
   expect(renderToStaticMarkup(<SpellsSection {...props} />)).toMatch(/aria-label="Environmental Endurance active \(spell\)"[^>]*disabled=""[^>]*checked=""/)
   updateSettings({ innateAutoHeighten: true })
   expect(dailySpellRank(c, entries, 'Environmental Endurance')).toBe(10)

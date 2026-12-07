@@ -6,7 +6,7 @@ import { EntryDescription } from './EntryDescription'
 import { featDisplayName } from './featChoices'
 import { FeatSlots } from './FeatSlots'
 import { StancesContent } from './StancesSection'
-import { StatusesContent, StatusesSummary } from './StatusesSection'
+import { activeStatusNames, StatusesContent } from './StatusesSection'
 import { SpellsSection } from './SpellsSection'
 import { getSettings, updateSettings } from './settings'
 import { homebrewCharacterOptions } from './supplemental'
@@ -96,10 +96,10 @@ it('offers Stabbing Shot Stance to its classes and honors the house rule', ({ on
 it('shows stance controls and the active stance in statuses', () => {
   const entries = [stance('Foeseeker Stance'), stance('Tiger Stance'), stance('Future Stance', 18)]
   const c = { ...base, feats: entries.map(learn) }
-  const render = (character: Character) => renderToStaticMarkup(<StatusesSummary c={character} entries={entries} save={() => {}} />)
-  expect(render(c)).toContain('None active')
+  const render = (character: Character) => activeStatusNames({ c: character, entries: entries }).join(', ')
+  expect(render(c)).toBe('')
   expect(render({ ...c, activeStance: 'Foeseeker Stance' })).toContain('Foeseeker Stance')
-  expect(render({ ...c, activeStance: 'Future Stance' })).toContain('None active')
+  expect(render({ ...c, activeStance: 'Future Stance' })).toBe('')
   const controls = renderToStaticMarkup(<StatusesContent c={c} entries={entries} save={() => {}} />)
   expect(controls).toContain('aria-label="Use Foeseeker Stance"')
   expect(controls).toContain('aria-label="Use Tiger Stance"')

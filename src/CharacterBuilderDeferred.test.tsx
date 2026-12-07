@@ -1228,7 +1228,7 @@ it("locks Reaper's Lancet sheath when its sword cane is owned", async () => {
   }
 })
 
-it('opens Parry rules from Defense and Statuses summaries without toggling either section', async () => {
+it('opens Parry rules from Defense summary without toggling the section', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) {
     this.setAttribute('open', '')
@@ -1244,7 +1244,7 @@ it('opens Parry rules from Defense and Statuses summaries without toggling eithe
   const root = createRoot(container)
   try {
     await act(async () => root.render(<CharacterBuilder character={c} catalog={[weapon]} onClose={() => {}} />))
-    for (const sectionName of ['Defense', 'Statuses']) {
+    for (const sectionName of ['Defense']) {
       const section = [...container.querySelectorAll('details')].find(details =>
         details.querySelector(':scope > summary > strong')?.textContent === sectionName)!
       const summary = section.querySelector(':scope > summary')!

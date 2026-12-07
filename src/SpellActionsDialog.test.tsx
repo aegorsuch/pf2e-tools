@@ -171,7 +171,7 @@ it('keeps Poison Weapon activation in the status body without tracking doses', a
   } finally { await act(async () => root.unmount()); container.remove(); vi.unstubAllGlobals() }
 })
 
-it('opens Living Flame details from the status header without toggling the section', async () => {
+it('opens Living Flame details from Statuses', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) {
     this.setAttribute('open', '')
@@ -185,8 +185,9 @@ it('opens Living Flame details from the status header without toggling the secti
   document.body.append(container)
   const root = createRoot(container)
   try {
-    await act(async () => root.render(<details open><StatusesSummary c={c} entries={[]} save={() => {}} /></details>))
-    const button = [...container.querySelectorAll<HTMLButtonElement>('summary button')].find(item => item.textContent === 'Living Flame')!
+    await act(async () => root.render(<details open><StatusesSummary c={c} entries={[]} save={() => {}} />
+      <StatusesContent c={c} entries={[]} save={() => {}} /></details>))
+    const button = [...container.querySelectorAll<HTMLButtonElement>('.status-row button')].find(item => item.textContent === 'Living Flame')!
     expect(button).toBeDefined()
     await act(async () => button.click())
     expect(container.querySelector('dialog[open]')?.textContent).toContain('10d6 fire damage')
@@ -1248,7 +1249,7 @@ it('tracks Summon Animal and Creature Ally in statuses', async () => {
     await act(async () => root.render(<Sheet />))
     await act(async () => container.querySelector<HTMLInputElement>('[aria-label="Summon Animal status"]')!.click())
     expect(current.creatureAllyActive).toBe(true)
-    expect(container.querySelector('summary')?.textContent).toContain('Summon Animal')
+    expect(container.querySelector('summary')?.textContent).toBe('Statuses1')
     expect(container.querySelector('[aria-label="Summon Animal options"]')).toBeTruthy()
   } finally {
     await act(async () => root.unmount())
@@ -1382,7 +1383,7 @@ it('tracks Holo-Roger and shows its conditional Demoralize bonus only while acti
     expect(container.querySelector('[aria-label="Holo-Roger options"] [aria-label="Free Action"]')).toBeTruthy()
     expect(container.textContent).not.toContain('while the holo-flag is projected on a starship')
     await act(async () => container.querySelector<HTMLInputElement>('[aria-label="Holo-Roger status"]')!.click())
-    expect(container.querySelector('summary')?.textContent).toContain('Holo-Roger')
+    expect(container.querySelector('summary')?.textContent).toBe('Statuses1')
     expect(container.querySelector<HTMLInputElement>('[aria-label="Holo-Roger active"]')?.checked).toBe(true)
     expect(container.textContent).toContain('While projected on a starship, gain a +1 circumstance bonus to Intimidation checks to Demoralize.')
     await act(async () => container.querySelector<HTMLInputElement>('[aria-label="Holo-Roger active"]')!.click())

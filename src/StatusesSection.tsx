@@ -14,7 +14,7 @@ import { FULMINATING_SHOT_ELEMENTS, fulminatingShotBonus } from './fulminatingSh
 import { confirmRemoval } from './confirmRemoval'
 import { PURIFY_AIR_DESCRIPTION, purifyAirActive, purifyAirAvailable } from './familiarAbilities'
 import { summonSpellName } from './summonedFiends'
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
 import type { ContentEntry } from './types'
 import { companionAdvancementFor, companionStats, constructCompanionAdvancement, CONSTRUCT_COMPANION_NAME, effectiveSpiritAspect,
   hasCompanionMountOption, isBadgerCompanion, mountedCompanionChange } from './companions'
@@ -25,7 +25,7 @@ import { weaponBoostChange, weaponBoostDamage } from './weaponBoost'
 import { inventiveOffensiveOptions, isRanged, ranksAt, weaponCategory } from './builder'
 import { namedWeaponAbilities } from './namedWeapons'
 import { ablativePlatingChange, shieldAllowsPlating } from './builder'
-import { activePotionEffects, availablePotionEffects, potionChange } from './potions'
+import { availablePotionEffects, potionChange } from './potions'
 import { PotionRolls } from './DailyCraftingSection'
 
 const statusActionIndexes = new WeakMap<ContentEntry[], Map<string, ContentEntry[]>>()
@@ -301,7 +301,7 @@ function armorDeviceStatuses(c: SectionProps['c'], entries: SectionProps['entrie
   }
 }
 
-export function StatusesSummary({ c, entries, save }: SectionProps) {
+export function activeStatusNames({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
   const defense = defenseToggles(c, entries)
   const armorDevices = armorDeviceStatuses(c, entries)
   const stance = activeStance(c, entries)
@@ -318,8 +318,9 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
       : defense.cantrip && isSpellActive(c, entries, 'Shield') ? ['Raise Shield Cantrip (+1 AC)'] : []),
     ...(defense.parryWeapon && defense.parry > 0 && (c.parrying || defense.stanceParry) ? ['Parry'] : []),
     ...(stance ? [stance.name] : []),
-    ...(activeFeatsNamed(c, 'Poison Weapon').length ? ['Poison Weapon'] : []),
-    ...(c.systems.includes('pf2e') && activeFeatsNamed(c, 'Sacred Defense').length ? ['Sacred Defense'] : []),
+    ...(c.poisonWeaponActive && activeFeatsNamed(c, 'Poison Weapon').length ? ['Poison Weapon'] : []),
+    ...(c.systems.includes('pf2e') && isFeatEffectActive(c, 'Sacred Defense')
+      && activeFeatsNamed(c, 'Sacred Defense').length ? ['Sacred Defense'] : []),
     ...(c.companions ?? []).filter(companion => isBadgerCompanion(companion) && companion.badgerRageActive)
       .map(companion => `Badger Rage (${companion.name || companion.type})`),
     ...(c.companions ?? []).filter(companion => companion.id === c.mountedCompanionId)
@@ -364,93 +365,16 @@ export function StatusesSummary({ c, entries, save }: SectionProps) {
       : name === 'Telluric Power' ? c.systems.includes('pf2e') && !!activeFeatsNamed(c, name).length : true),
     ...(c.zealousConvictionRank !== undefined ? ['Zealous Conviction'] : []),
     ...(activeFeatsNamed(c, 'Favored Terrain').length && isFeatEffectActive(c, 'Favored Terrain') ? ['Favored Terrain'] : []),
-    ...(['frightened', 'sickened', 'enfeebled', 'drained'] as const).flatMap(name =>
+    ...(['frightened', 'sickened', 'enfeebled', 'doomed', 'drained'] as const).flatMap(name =>
       conditionValue(c, name) ? [`${name[0].toUpperCase() + name.slice(1)} ${conditionValue(c, name)}`] : []),
   ]
-  const headerToggle = (name: string) => {
-    const toggle = name === 'Cloud Array'
-      ? () => save(featEffectChange(c, name, false))
-      : name === 'Cairn Form' || name === 'Mountain Resilience'
-      ? () => save(spellActiveChange(c, name, false))
-      : name === 'Entrench Melee'
-        ? () => save({ armors: ownedArmors(c, entries).map(armor => armor.entrenchMeleeActive
-          ? { ...armor, entrenchMeleeActive: false } : armor) })
-        : name.startsWith('Badger Rage (')
-          ? () => save({ companions: c.companions?.map(companion =>
-            `Badger Rage (${companion.name || companion.type})` === name
-              ? { ...companion, badgerRageActive: false } : companion) })
-        : name.startsWith('Mounted (')
-          ? () => save(mountedCompanionChange(c, entries, undefined))
-        : name.startsWith('Spirit of the Beast (') && !activeFeatsNamed(c, 'Persistent Spirit of the Beast').length
-          && !activeFeatsNamed(c, 'Spirit of the Alpha').length
-          ? () => save({ companions: c.companions?.map(companion =>
-            spiritAspectStatusName(c, companion) === name ? { ...companion, spiritAspect: undefined } : companion) })
-        : activePlatings(c).some(plating => plating.label === name)
-          ? () => save(ablativePlatingChange(c, activePlatings(c).find(plating => plating.label === name)!.name, false))
-        : activeMutagens(c, entries).some(mutagen => mutagen.label === name)
-          ? () => save(mutagenChange(c, entries, activeMutagens(c, entries).find(mutagen => mutagen.label === name)!.name, false))
-        : name === 'Inventive Offensive' ? () => save({ inventiveOffensive: undefined })
-        : name === 'Tenacious Stance' ? () => save({ activeStance: undefined }) : undefined
-    if (!toggle) return name
-    return <button type="button" className="status-header-toggle" aria-label={name} aria-pressed="true"
-      onClick={event => { event.preventDefault(); event.stopPropagation(); toggle() }}>{name}</button>
-  }
-  const headerEntry = (name: string) => entries.find(entry => !entry.deleted && entry.name === name
-    && entry.systems.some(system => c.systems.includes(system))
-    && ['spell', 'feat', 'classFeature'].includes(entry.kind))
-  const headerContent = (name: string) => {
-    if (name === 'Aspect of the Alpha') return <span className="status-header-info" onClick={event => event.stopPropagation()}>
-      <EntryDescription name={name} entry={alphaAspectEntry(c, entries)}
-        entries={entries} character={c} hideButtonActions deferDetails className="spell-action-button" />
-    </span>
-    if (name === RED_CLOAK_OF_THE_INHERITOR) {
-      const armor = ownedArmors(c, entries).find(armor => isInheritorPlate(armor.name) && armor.worn && armor.inheritorCloakRed)
-      return <span className="status-header-info" onClick={event => event.stopPropagation()}>
-        <EntryDescription name={name} entry={armor && inheritorCloakEntry(c, entries, armor)}
-          entries={entries} character={c} hideButtonActions deferDetails className="spell-action-button" />
-      </span>
-    }
-    const mutagen = activeMutagens(c, entries).find(item => item.label === name)
-    const plating = activePlatings(c).find(item => item.label === name)
-    const potion = activePotionEffects(c).find(item => item.label === name)
-    if (mutagen || plating || potion) {
-      const entry = entries.find(item => item.kind === 'item' && !item.deleted && item.name === name
-        && item.systems.includes('pf2e'))
-      return <span className="status-header-info" onClick={event => event.stopPropagation()}>
-        <EntryDescription name={name} entry={entry} entries={entries} character={c} hideButtonActions deferDetails className="spell-action-button" />
-      </span>
-    }
-    const toggle = headerToggle(name)
-    if (typeof toggle !== 'string') return toggle
-    const entry = name === 'Living Flame' ? LIVING_FLAME : headerEntry(name)
-    if (name === 'Warming Zephyr' || name === 'Create Faultline') {
-      const effect = name === 'Warming Zephyr'
-        ? warmingZephyrs(c, entries).find(({ weapon }) => weapon.warmingZephyrActive)
-        : faultlines(c, entries).find(({ weapon }) => weapon.faultlineActive)
-      return effect ? <span onClick={event => event.stopPropagation()}>
-        <EntryDescription name={name} entry={effect.entry} entries={entries} character={c} hideButtonActions deferDetails />
-      </span> : name
-    }
-    if (name === 'Telluric Power' || name === 'Sacred Defense') return <span onClick={event => event.stopPropagation()}>
-      <EntryDescription name={name} entry={selectedFeatEntry(c, entries, name)} entries={entries}
-        character={c} hideButtonActions deferDetails />
-    </span>
-    if (name === 'Raise Shield Cantrip (+1 AC)') return <span onClick={event => event.stopPropagation()}>
-      <ShieldCantripDescription c={c} entries={entries} />
-    </span>
-    return entry
-      ? <span className="status-header-info" onClick={event => event.stopPropagation()}>
-        <EntryDescription name={name} entry={entry} entries={entries} character={c} hideButtonActions deferDetails />
-      </span>
-      : name
-  }
-  const sorted = [...new Set(active)].sort((a, b) => a.localeCompare(b))
+  return [...new Set(active)]
+}
+
+export function StatusesSummary({ c, entries }: SectionProps) {
+  const count = activeStatusNames({ c, entries }).length
   return <summary className="character-section-summary"><strong>Statuses</strong>
-    <span>{sorted.length ? sorted.map((name, index) => <Fragment key={name}>{index > 0 && ', '}
-      {name === 'Parry' || defense.shield && name === defense.shieldLabel ? <span onClick={event => event.stopPropagation()}>
-        <EntryDescription name={name} entry={name === 'Parry' ? parryTrait(c, entries, defense.parryDescriptionBonus) : RAISE_SHIELD} entries={entries} character={c} deferDetails
-          className="spell-action-button" buttonSuffix={name === 'Parry' ? undefined : ` (+${shieldAcBonus(c, entries)} AC)`} />
-      </span> : headerContent(name)}</Fragment>) : 'None active'}</span>
+    <span>{count}</span>
   </summary>
 }
 

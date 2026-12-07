@@ -20,7 +20,7 @@ import { EntryDescription } from './EntryDescription'
 import { ClassFeatures } from './ClassFeatures'
 import { DamageRoll, MultipleDamageRoll } from './SpellDamage'
 import type { GearSystem } from './gearSystem'
-import { InventiveOffensiveOptions, StatusesContent, StatusesSummary } from './StatusesSection'
+import { activeStatusNames, InventiveOffensiveOptions, StatusesContent } from './StatusesSection'
 import { SkillsSection } from './SkillsSection'
 
 beforeEach(() => vi.stubGlobal('window', { confirm: vi.fn(() => true) }))
@@ -543,8 +543,8 @@ it.each([false, true])('applies Inventive Offensive to one held melee weapon (di
   ;(first.props.onChange as (event: { target: { value: string } }) => void)({ target: { value: 'Trip' } })
   ;(control('Inventive Offensive second trait').props.onChange as (event: { target: { value: string } }) => void)({ target: { value: 'Shove' } })
   expect(weaponAttack(c, [sword], c.weapons![0]).traits).toEqual(expect.arrayContaining(['Trip', 'Shove']))
-  expect(renderToStaticMarkup(<StatusesSummary c={c} entries={[sword]} save={() => {}} />))
-    .toContain('aria-label="Inventive Offensive"')
+  expect(activeStatusNames({ c: c, entries: [sword] }).join(', '))
+    .toContain('Inventive Offensive')
   expect(weaponAttack(c, [sword], c.weapons![1]).traits).not.toContain('Trip')
   expect(weaponAttack({ ...c, rankOverrides: { Crafting: 3 } }, [sword], c.weapons![0]).traits).not.toContain('Shove')
   expect(inventiveOffensiveChange({ ...c, rankOverrides: { Crafting: 3 } }, [sword]))
