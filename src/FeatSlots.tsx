@@ -582,7 +582,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
     return entry?.description ? `${choiceLabel(name, choice)}: ${entry.description}`
       : `${choiceLabel(name, choice)} description unavailable in loaded content.`
   }
-  const cannyOptions = new Set(cannyAcumenOptions(c, entries))
+  let cannyOptions: Set<string> | undefined
   let knownSpells: Set<string> | undefined
   const prerequisiteChecks = new Map<string, ReturnType<typeof featSelectionPrerequisiteChecker>>()
   const prerequisitesFor = (entry: ContentEntry, slot: PlannedSlot) => {
@@ -634,7 +634,8 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
     if (choices?.length === 0 && unmet) return [{ entry, value: entry.name, disabled: true, label, ...details }]
     return choices !== undefined
       ? choices.flatMap((choice) => {
-        const noImprovement = entry.name === 'Canny Acumen' && !cannyOptions.has(choice)
+        const noImprovement = entry.name === 'Canny Acumen'
+          && !(cannyOptions ??= new Set(cannyAcumenOptions(c, entries))).has(choice)
         const disabled = unmet || !!accessMissing || noImprovement
         if (entry.name === 'Versatile Rogue' && choice === 'Mastermind') return MASTERMIND_SKILLS.map(mastermindSkill => ({
           entry, choice, mastermindSkill, disabled, value: JSON.stringify([entry.name, choice, mastermindSkill]), ...details,

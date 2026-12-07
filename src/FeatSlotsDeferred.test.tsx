@@ -24,6 +24,7 @@ it('reuses closed feat rows during picker interaction and refreshes them for cha
   const root = createRoot(container)
   const save = vi.fn()
   const choices = vi.spyOn(builder, 'featChoiceOptions')
+  const cannyOptions = vi.spyOn(builder, 'cannyAcumenOptions')
   const render = (character: Character) => root.render(<SearchableFeatSlots bare c={character}
     entries={entries} save={save} categories={['class']} plannedFeatSlots={slots} />)
   try {
@@ -45,10 +46,12 @@ it('reuses closed feat rows during picker interaction and refreshes them for cha
     await act(async () => render({ ...c, feats: [{ ...c.feats[0], name: second.name }] }))
     expect(container.textContent).toContain('Second Feat')
     expect(container.textContent).not.toContain('First Feat')
+    expect(cannyOptions).not.toHaveBeenCalled()
   } finally {
     await act(async () => root.unmount())
     container.remove()
     choices.mockRestore()
+    cannyOptions.mockRestore()
     vi.unstubAllGlobals()
   }
 })
