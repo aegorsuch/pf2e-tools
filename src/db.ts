@@ -60,8 +60,16 @@ export async function ensureSupplementalContent() {
       featRenames.set('Intercepting Shot', { id: 'homebrew:intercepting-shot', name: 'Intercepting Strike' })
     const mobileHunter = await db.content.get('homebrew:mobile-hunter')
     if (mobileHunter?.source === 'homebrew' && mobileHunter.updatedAt === 1 && !mobileHunter.deleted) await removeEntry(mobileHunter.id)
+    for (const id of ['homebrew:echo-arrow', 'homebrew:echo-shot']) {
+      const stale = await db.content.get(id)
+      if (stale?.source === 'homebrew' && stale.updatedAt === 1 && !stale.deleted) await removeEntry(id)
+    }
+    const spellRenames: [string, string][] = [['"Echo Arrow"', '"Echo Strike"'], ['"Echo Shot"', '"Echo Strike"'],
+      ['"homebrew:echo-arrow"', '"homebrew:echo-strike"'], ['"homebrew:echo-shot"', '"homebrew:echo-strike"']]
     for (const character of await db.characters.toArray()) {
-      const migrated = migrateCopiedFeats(normalizeAcolyte(removeColdIronTusks(character)))
+      const renamedText = spellRenames.reduce((text, [from, to]) => text.split(from).join(to), JSON.stringify(character))
+      const renamedSpells: Character = renamedText === JSON.stringify(character) ? character : JSON.parse(renamedText)
+      const migrated = migrateCopiedFeats(normalizeAcolyte(removeColdIronTusks(renamedSpells)))
       const mobile = migrated
       const feats = mobile.feats.map(feat => {
         const rename = featRenames.get(feat.name)
