@@ -178,7 +178,9 @@ it.each([['Spear', 'clumsy 1'], ['Bow', 'stuck'], ['Firearm', 'stunned 1'], ['Fl
   const entry = { ...weapon, name: 'Test Weapon', data: { weapon_category: 'Martial', weapon_group: group, damage: '1d6 piercing' } }
   const c: Character = { ...character([]), className: 'Ranger', level: 5, huntPreyActive: true,
     weapons: [{ id: 'w', name: entry.name, potency: 1, striking: 0, runes: [] }] }
-  expect(renderToStaticMarkup(<WeaponList c={c} entries={[entry]} save={() => {}} />)).toContain(text)
+  const markup = renderToStaticMarkup(<WeaponList c={c} entries={[entry]} save={() => {}} />)
+  expect(markup).toContain(text)
+  if (group === 'Pick') expect(markup).toContain('Crit Damage 4d6+4 Piercing')
 })
 
 it('omits the redundant attack stats for ordinary weapons while retaining traits', () => {

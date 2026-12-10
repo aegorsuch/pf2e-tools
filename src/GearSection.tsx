@@ -312,7 +312,7 @@ function criticalDamageParts(parts: DamagePart[], animalStrength: boolean, knife
 
 export function WeaponDamage({ name, value, minimum, extras, kind, range, scatter = false, critical }: {
   name: string; value: string; minimum?: number; extras: DamagePart[]; kind?: 'Melee' | 'Ranged' | 'Thrown'; range?: number; scatter?: boolean
-  critical?: { traits: string[]; striking: number; hands: number | undefined; animalStrength: boolean; knifeBleed?: number; bleedSides?: number }
+  critical?: { traits: string[]; striking: number; hands: number | undefined; animalStrength: boolean; knifeBleed?: number; bleedSides?: number; pick?: boolean }
 }) {
   const label = critical ? 'Crit Damage' : `${kind ? `${kind}${range ? ` (${range})` : ''} ` : ''}Damage`
   const originalFormula = [value, ...extras.map(extra => extra.value)]
@@ -327,6 +327,7 @@ export function WeaponDamage({ name, value, minimum, extras, kind, range, scatte
   if (scatter) primary.bonus += primary.dice
   const unrolled: string[] = []
   const parts = critical ? criticalDamageParts(extras, critical.animalStrength, critical.knifeBleed, critical.bleedSides) : extras
+  if (critical?.pick) parts.push({ source: 'Pick critical specialization', value: `${2 * primary.dice} ${primary.type}`, criticalBonus: true, multiplier: 1 })
   if (critical && fatal) parts.push({ source: 'Fatal', value: `1d${fatal} ${primary.type}`, criticalBonus: true, multiplier: 1 })
   if (critical) {
     const deadly = Math.max(0, ...critical.traits.map(trait => Number(/^deadly\s+(?:1)?d(4|6|8|10|12)$/i.exec(trait.trim())?.[1] ?? 0)))
@@ -2079,7 +2080,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                   critical={{ traits: summary.attack.traits, striking: summary.weapon.striking,
                     hands: weaponHands(entries, summary.weapon, c), animalStrength: summary.attack.animalStrengthCritical,
                     knifeBleed: knifeSpecialization ? summary.attack.item : undefined,
-                    bleedSides: /^crossbow$/i.test(group) ? 8 : 6 }} />
+                    bleedSides: /^crossbow$/i.test(group) ? 8 : 6, pick: !!specialization && /^pick$/i.test(group) }} />
                 {critical?.includes('Crit Effects: ') && <><br />Crit Effects: {critical.split('Crit Effects: ')[1]}</>}
               </> : critical}
             </SourceNote>}</>}
