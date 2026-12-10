@@ -183,6 +183,21 @@ it.each([['Spear', 'clumsy 1'], ['Bow', 'stuck'], ['Firearm', 'stunned 1'], ['Fl
   if (group === 'Pick') expect(markup).toContain('Crit Damage 4d6+4 Piercing')
 })
 
+it('shows the Brawling critical effect on fists for a level 5 Monk', () => {
+  const c: Character = { ...character([]), className: 'Monk', level: 5 }
+  expect(renderToStaticMarkup(<WeaponList c={c} entries={[weapon]} save={() => {}} />)).toContain('slowed 1')
+  expect(renderToStaticMarkup(<WeaponList c={{ ...c, level: 4 }} entries={[weapon]} save={() => {}} />)).not.toContain('slowed 1')
+})
+
+it('shows only the highest persistent bleed in the crit damage', () => {
+  const entry = { ...weapon, name: 'Test Dart', data: { weapon_category: 'Simple', weapon_group: 'Dart', damage: '1d4 piercing' } }
+  const c: Character = { ...character([]), className: 'Ranger', level: 7, huntPreyActive: true,
+    weapons: [{ id: 'd', name: entry.name, potency: 1, striking: 0, runes: ['Wounding'] }] }
+  const markup = renderToStaticMarkup(<WeaponList c={c} entries={[entry]} save={() => {}} />)
+  expect(markup).toContain('Crit Damage: 1d6+1 Persistent Bleed.')
+  expect(markup).not.toContain('Persistent Bleed or')
+})
+
 it('omits the redundant attack stats for ordinary weapons while retaining traits', () => {
   const markup = renderToStaticMarkup(<WeaponList c={character([])} entries={[weapon]} save={() => {}} />)
   expect(markup).not.toContain('class="gear-stats"')

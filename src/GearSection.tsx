@@ -241,6 +241,41 @@ function formatDamageTypes(value: string) {
     type => physical[type.toLowerCase()] ?? type[0].toUpperCase() + type.slice(1).toLowerCase())
 }
 
+function classCriticalSpecialization(c: Character, attack: { rank: number; traits: string[] }, category: string, group: string, ranged: boolean) {
+  const traits = attack.traits.map(trait => trait.toLowerCase())
+  const unarmed = category === 'Unarmed'
+  switch (c.className) {
+    case 'Monk': return unarmed && /^brawling$/i.test(group)
+    case 'Barbarian': return !ranged || unarmed
+    case 'Rogue': return ['Simple', 'Martial'].includes(category) && traits.some(trait => /^(?:agile|finesse)$/.test(trait)) || unarmed && traits.some(trait => /^(?:agile|finesse)$/.test(trait))
+    case 'Gunslinger': return /^(?:firearm|crossbow)$/i.test(group)
+    case 'Swashbuckler': case 'Commander': return attack.rank >= 2
+    default: return false
+  }
+}
+
+function persistentAverage(value: string) {
+  const match = /^(?:(\d+)d(\d+)(?:\+(\d+))?|(\d+))\s+persistent\s+(\w+)/i.exec(value.trim())
+  if (!match) return undefined
+  const average = match[4] ? Number(match[4]) : Number(match[1]) * (Number(match[2]) + 1) / 2 + Number(match[3] ?? 0)
+  return { type: match[5].toLowerCase(), average }
+}
+
+// Persistent damage of the same type doesn't stack; only the highest applies.
+function highestPersistent<T>(items: T[], valueOf: (item: T) => string) {
+  const best = new Map<string, T>()
+  for (const item of items) {
+    const parsed = persistentAverage(valueOf(item))
+    if (!parsed) continue
+    const current = best.get(parsed.type)
+    if (!current || parsed.average > persistentAverage(valueOf(current))!.average) best.set(parsed.type, item)
+  }
+  return items.filter(item => {
+    const parsed = persistentAverage(valueOf(item))
+    return !parsed || best.get(parsed.type) === item
+  })
+}
+
 function weaponCriticalDetails(parts: DamagePart[], animalStrength: boolean, brawlingEffect?: string, groupBleed?: number, bleedSides = 6) {
   const criticalParts = parts.filter(part => /\bcritical hit\b/i.test(part.note ?? ''))
   if (!criticalParts.length && !animalStrength && !brawlingEffect && groupBleed === undefined) return undefined
@@ -254,7 +289,7 @@ function weaponCriticalDetails(parts: DamagePart[], animalStrength: boolean, bra
   if (animalStrength) damage.push('1d6 Persistent Bleed')
   if (groupBleed !== undefined && !(animalStrength && groupBleed === 0)) damage.push(`1d${bleedSides}${groupBleed > 0 ? `+${groupBleed}` : ''} Persistent Bleed`)
   const groupedDamage = new Map<string, string[]>()
-  for (const value of damage) {
+  for (const value of highestPersistent(damage, value => value)) {
     const persistent = /\bpersistent\b/i.test(value)
     const type = persistent ? value.replace(/^\d+(?:d\d+)?\s+/i, '') : value
     const values = groupedDamage.get(type) ?? []
@@ -306,7 +341,7 @@ function criticalDamageParts(parts: DamagePart[], animalStrength: boolean, knife
     if (!seen.has(value.toLowerCase()) && !(animalStrength && knifeBleed === 0))
       result.push({ source: 'Weapon group critical specialization', value, multiplier: 1, criticalBonus: true })
   }
-  return result
+  return highestPersistent(result, part => part.value)
 }
 
 export function WeaponDamage({ name, value, minimum, extras, kind, range, scatter = false, critical }: {
@@ -2027,7 +2062,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             && (summary.attack.criticalSpecialization
               || c.className === 'Ranger' && c.level >= 5 && c.huntPreyActive
                 && ['Simple', 'Martial', 'Unarmed'].includes(weaponCategory(summary.attack.entry))
-              || c.className === 'Fighter' && summary.attack.rank >= 3)
+              || c.className === 'Fighter' && summary.attack.rank >= 3
+              || c.level >= 5 && classCriticalSpecialization(c, summary.attack, weaponCategory(summary.attack.entry), String(summary.attack.entry?.data.weapon_group ?? '').trim(), !!summary.attack.entry && isRanged(summary.attack.entry)))
           const group = String(summary.attack.entry?.data.weapon_group ?? '').trim()
           const dcText = dc === undefined ? 'save against your class DC' : `DC ${dc}`
           const diceCount = Number(/^(\d+)d/.exec(summary.attack.damage ?? '')?.[1] ?? 1)
