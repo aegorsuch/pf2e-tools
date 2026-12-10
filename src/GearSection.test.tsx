@@ -172,6 +172,15 @@ it.each(['Knife', 'Dart'])('adds %s group bleed to the crit note', group => {
   expect(markup).toContain('Crit Damage: 1d6+1 Persistent Bleed.')
 })
 
+it.each([['Spear', 'clumsy 1'], ['Bow', 'stuck'], ['Firearm', 'stunned 1'], ['Flail', 'knocked prone'], ['Hammer', 'knocked prone'],
+  ['Club', '10 feet'], ['Polearm', '5 feet'], ['Shield', 'back 5 feet'], ['Axe', 'adjacent'], ['Pick', 'additional damage'],
+  ['Crossbow', '1d8+1 Persistent Bleed']])('shows %s group critical effect', (group, text) => {
+  const entry = { ...weapon, name: 'Test Weapon', data: { weapon_category: 'Martial', weapon_group: group, damage: '1d6 piercing' } }
+  const c: Character = { ...character([]), className: 'Ranger', level: 5, huntPreyActive: true,
+    weapons: [{ id: 'w', name: entry.name, potency: 1, striking: 0, runes: [] }] }
+  expect(renderToStaticMarkup(<WeaponList c={c} entries={[entry]} save={() => {}} />)).toContain(text)
+})
+
 it('omits the redundant attack stats for ordinary weapons while retaining traits', () => {
   const markup = renderToStaticMarkup(<WeaponList c={character([])} entries={[weapon]} save={() => {}} />)
   expect(markup).not.toContain('class="gear-stats"')

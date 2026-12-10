@@ -242,7 +242,7 @@ function formatDamageTypes(value: string) {
     type => physical[type.toLowerCase()] ?? type[0].toUpperCase() + type.slice(1).toLowerCase())
 }
 
-function weaponCriticalDetails(parts: DamagePart[], animalStrength: boolean, brawlingEffect?: string, groupBleed?: number) {
+function weaponCriticalDetails(parts: DamagePart[], animalStrength: boolean, brawlingEffect?: string, groupBleed?: number, bleedSides = 6) {
   const criticalParts = parts.filter(part => /\bcritical hit\b/i.test(part.note ?? ''))
   if (!criticalParts.length && !animalStrength && !brawlingEffect && groupBleed === undefined) return undefined
   const damage = parts.flatMap(part => {
@@ -253,7 +253,7 @@ function weaponCriticalDetails(parts: DamagePart[], animalStrength: boolean, bra
     return /^\d+(?:d\d+)?\s+persistent\s+\w+$/i.test(part.value) ? [formatDamageTypes(part.value)] : []
   })
   if (animalStrength) damage.push('1d6 Persistent Bleed')
-  if (groupBleed !== undefined && !(animalStrength && groupBleed === 0)) damage.push(`1d6${groupBleed > 0 ? `+${groupBleed}` : ''} Persistent Bleed`)
+  if (groupBleed !== undefined && !(animalStrength && groupBleed === 0)) damage.push(`1d${bleedSides}${groupBleed > 0 ? `+${groupBleed}` : ''} Persistent Bleed`)
   const groupedDamage = new Map<string, string[]>()
   for (const value of damage) {
     const persistent = /\bpersistent\b/i.test(value)
@@ -281,7 +281,7 @@ function parseWeaponDamage(value: string, baseType: string) {
   return { dice: Number(match[1] ?? 0), sides: Number(match[2] ?? 0), bonus: Number(match[3] ?? match[4] ?? 0), type }
 }
 
-function criticalDamageParts(parts: DamagePart[], animalStrength: boolean, knifeBleed?: number) {
+function criticalDamageParts(parts: DamagePart[], animalStrength: boolean, knifeBleed?: number, bleedSides = 6) {
   const seen = new Set<string>()
   const result = parts.flatMap(part => {
     const note = part.note ?? ''
@@ -303,16 +303,16 @@ function criticalDamageParts(parts: DamagePart[], animalStrength: boolean, knife
   if (animalStrength && !seen.has('1d6 persistent bleed'))
     result.push({ source: 'Animal Strength', value: '1d6 persistent bleed', multiplier: 1, criticalBonus: true })
   if (knifeBleed !== undefined) {
-    const value = `1d6${knifeBleed > 0 ? `+${knifeBleed}` : ''} persistent bleed`
+    const value = `1d${bleedSides}${knifeBleed > 0 ? `+${knifeBleed}` : ''} persistent bleed`
     if (!seen.has(value.toLowerCase()) && !(animalStrength && knifeBleed === 0))
-      result.push({ source: 'Knife critical specialization', value, multiplier: 1, criticalBonus: true })
+      result.push({ source: 'Weapon group critical specialization', value, multiplier: 1, criticalBonus: true })
   }
   return result
 }
 
 export function WeaponDamage({ name, value, minimum, extras, kind, range, scatter = false, critical }: {
   name: string; value: string; minimum?: number; extras: DamagePart[]; kind?: 'Melee' | 'Ranged' | 'Thrown'; range?: number; scatter?: boolean
-  critical?: { traits: string[]; striking: number; hands: number | undefined; animalStrength: boolean; knifeBleed?: number }
+  critical?: { traits: string[]; striking: number; hands: number | undefined; animalStrength: boolean; knifeBleed?: number; bleedSides?: number }
 }) {
   const label = critical ? 'Crit Damage' : `${kind ? `${kind}${range ? ` (${range})` : ''} ` : ''}Damage`
   const originalFormula = [value, ...extras.map(extra => extra.value)]
@@ -326,7 +326,7 @@ export function WeaponDamage({ name, value, minimum, extras, kind, range, scatte
   if (fatal) primary.sides = fatal
   if (scatter) primary.bonus += primary.dice
   const unrolled: string[] = []
-  const parts = critical ? criticalDamageParts(extras, critical.animalStrength, critical.knifeBleed) : extras
+  const parts = critical ? criticalDamageParts(extras, critical.animalStrength, critical.knifeBleed, critical.bleedSides) : extras
   if (critical && fatal) parts.push({ source: 'Fatal', value: `1d${fatal} ${primary.type}`, criticalBonus: true, multiplier: 1 })
   if (critical) {
     const deadly = Math.max(0, ...critical.traits.map(trait => Number(/^deadly\s+(?:1)?d(4|6|8|10|12)$/i.exec(trait.trim())?.[1] ?? 0)))
@@ -2029,13 +2029,29 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 && ['Simple', 'Martial', 'Unarmed'].includes(weaponCategory(summary.attack.entry))
               || c.className === 'Fighter' && summary.attack.rank >= 3)
           const group = String(summary.attack.entry?.data.weapon_group ?? '').trim()
-          const brawling = tekko || specialization && /^brawling$/i.test(group)
-            ? `Fortitude ${dc === undefined ? 'save against your class DC' : `DC ${dc}`} or slowed 1 until the end of your next turn.` : undefined
-          const knifeSpecialization = specialization && /^(?:knife|dart)$/i.test(group)
-          const sword = specialization && /^sword$/i.test(group)
-            ? 'The target is off-guard until the start of your next turn.' : undefined
-          const critical = weaponCriticalDetails(summary.damageParts, summary.attack.animalStrengthCritical, brawling ?? sword,
-            knifeSpecialization ? summary.attack.item : undefined)
+          const dcText = dc === undefined ? 'save against your class DC' : `DC ${dc}`
+          const diceCount = Number(/^(\d+)d/.exec(summary.attack.damage ?? '')?.[1] ?? 1)
+          const groupEffects: Record<string, string> = {
+            brawling: `Fortitude ${dcText} or slowed 1 until the end of your next turn.`,
+            firearm: `Fortitude ${dcText} or stunned 1.`,
+            sling: `Fortitude ${dcText} or stunned 1.`,
+            flail: `Target is knocked prone unless it succeeds at a Reflex ${dcText}.`,
+            hammer: `Target is knocked prone unless it succeeds at a Fortitude ${dcText}.`,
+            axe: "Choose a creature adjacent to the target and within reach. If its AC is lower than your critical hit's attack roll result, it takes damage equal to one weapon damage die rolled (including striking dice); not doubled and no other bonuses or dice apply.",
+            bomb: "Increase the bomb's splash radius (if any) to 10 feet.",
+            bow: 'If the target is adjacent to a surface, it is stuck to it and immobilized until it spends an Interact action to succeed at a DC 10 Athletics check. Incorporeal and liquid creatures are unaffected.',
+            club: 'Knock the target up to 10 feet away from you (forced movement).',
+            pick: `The target takes ${2 * diceCount} additional damage.`,
+            polearm: 'Move the target 5 feet in a direction of your choice (forced movement).',
+            shield: 'Knock the target back 5 feet (forced movement).',
+            spear: 'The target is clumsy 1 until the start of your next turn.',
+            sword: 'The target is off-guard until the start of your next turn.',
+          }
+          const groupKey = group.toLowerCase()
+          const groupEffect = tekko ? groupEffects.brawling : specialization ? groupEffects[groupKey] : undefined
+          const knifeSpecialization = specialization && /^(?:knife|dart|crossbow)$/i.test(group)
+          const critical = weaponCriticalDetails(summary.damageParts, summary.attack.animalStrengthCritical, groupEffect,
+            knifeSpecialization ? summary.attack.item : undefined, /^crossbow$/i.test(group) ? 8 : 6)
           return <>
           <WeaponAttackBonuses label={`${displayName} ${summary.form ? `${summary.form} ` : ''}attack`} attack={summary.attack}
             kind={attackKind(summary)} range={inlineRange(summary) ? summary.attack.range : undefined}
@@ -2062,7 +2078,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                     ...(untamedPersistent ? [{ source: 'Persistent damage', value: untamedPersistent }] : [])]}
                   critical={{ traits: summary.attack.traits, striking: summary.weapon.striking,
                     hands: weaponHands(entries, summary.weapon, c), animalStrength: summary.attack.animalStrengthCritical,
-                    knifeBleed: knifeSpecialization ? summary.attack.item : undefined }} />
+                    knifeBleed: knifeSpecialization ? summary.attack.item : undefined,
+                    bleedSides: /^crossbow$/i.test(group) ? 8 : 6 }} />
                 {critical?.includes('Crit Effects: ') && <><br />Crit Effects: {critical.split('Crit Effects: ')[1]}</>}
               </> : critical}
             </SourceNote>}</>}
