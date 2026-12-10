@@ -115,8 +115,6 @@ const damageRuneSummary = (weapon: OwnedWeapon, attack: ReturnType<typeof weapon
         : source === 'Axiomatic' ? 'Legacy alignment rule: only against chaotic targets. A chaotic bearer is enfeebled 2. On a critical hit against a chaotic target, use rounded-up average for each weapon damage die instead of rolling.'
         : source === 'Brilliant' || source === 'Brilliant (Greater)'
         ? `Additional 1d4 spirit against fiends and 1d4 vitality against undead. Critical hit: DC ${source === 'Brilliant' ? 29 : 41} Fortitude or blinded for 1 round.${source === 'Brilliant (Greater)' ? ' Damage ignores fire, spirit, and vitality resistance.' : ''}`
-        : source === 'Holy' ? 'Holy: 2d4 spirit instead against unholy targets.'
-        : source === 'Unholy' ? 'Unholy: 2d4 spirit instead against holy targets.'
           : source === 'Vitalizing' ? 'Only against undead. On a critical hit, the target is enfeebled 1 until the end of your next turn.'
             : source === 'Vitalizing (Greater)' ? 'Only against undead. On a critical hit, the target is enfeebled 1 and stupefied 1 while the persistent damage lasts.'
           : source === 'Astral (Greater)' ? 'Greater Astral: spirit damage ignores spirit resistance.'
