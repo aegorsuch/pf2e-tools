@@ -155,6 +155,15 @@ it('shows brawling critical effects against hunted prey when ranger specializati
   }
 })
 
+it('shows sword critical effects when specialization is available', () => {
+  const sword = { ...weapon, name: 'Longsword', data: { weapon_category: 'Martial', weapon_group: 'Sword', damage: '1d8 slashing' } }
+  const c: Character = { ...character([]), className: 'Ranger', level: 5, huntPreyActive: true,
+    weapons: [{ id: 'sword', name: sword.name, potency: 0, striking: 0, runes: [] }] }
+  const render = (hero: Character) => renderToStaticMarkup(<WeaponList c={hero} entries={[sword]} save={() => {}} />)
+  expect(render(c)).toContain('The target is off-guard until the start of your next turn.')
+  expect(render({ ...c, level: 4 })).not.toContain('The target is off-guard until the start of your next turn.')
+})
+
 it('omits the redundant attack stats for ordinary weapons while retaining traits', () => {
   const markup = renderToStaticMarkup(<WeaponList c={character([])} entries={[weapon]} save={() => {}} />)
   expect(markup).not.toContain('class="gear-stats"')

@@ -2031,7 +2031,9 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           const brawling = tekko || specialization && /^brawling$/i.test(group)
             ? `Fortitude ${dc === undefined ? 'save against your class DC' : `DC ${dc}`} or slowed 1 until the end of your next turn.` : undefined
           const knifeSpecialization = specialization && /^knife$/i.test(group)
-          const critical = weaponCriticalDetails(summary.damageParts, summary.attack.animalStrengthCritical, brawling)
+          const sword = specialization && /^sword$/i.test(group)
+            ? 'The target is off-guard until the start of your next turn.' : undefined
+          const critical = weaponCriticalDetails(summary.damageParts, summary.attack.animalStrengthCritical, brawling ?? sword)
           return <>
           <WeaponAttackBonuses label={`${displayName} ${summary.form ? `${summary.form} ` : ''}attack`} attack={summary.attack}
             kind={attackKind(summary)} range={inlineRange(summary) ? summary.attack.range : undefined}
