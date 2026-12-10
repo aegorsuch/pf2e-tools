@@ -420,10 +420,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
   const eye = group === 'Tattoos' ? historianEyeSlash(c, entries) : undefined
   const multitool = group === 'Toolkits' && c.systems.includes('sf2e')
     ? c.augmentations?.find(item => isQuantumMultitoolAppendage(item.name)) : undefined
-  const freeNote = (key: string, name: string) => {
-    const count = tattoos?.free.get(key) ?? 0
-    return count > 0 ? <SourceNote source={name} note={`${count} invested without counting against the investment limit.`} /> : null
-  }
+  const freeMarker = (key: string) => (tattoos?.free.get(key) ?? 0) > 0 ? ' *' : undefined
   const displayed = [
     ...rows.map(row => ({ kind: 'item' as const,
       name: (eye?.index === row.index ? eye.name : undefined)
@@ -454,9 +451,10 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
         entry={entries.find(entry => entry.kind === 'item' && entry.name === display.name && !entry.deleted && entry.systems.includes('pf2e'))}
         buttonSuffix=" (Invested)" className="equipment-name" /></li>
       if (display.kind === 'skill-item') return <li key={display.name}><EntryDescription name={display.name}
-        entry={scaledKillersBeltEntry(display.entry, c.level)} buttonSuffix={group !== 'Tattoos' && hasInvestedTrait(c, display.entry) ? ' (Invested)' : undefined}
+        entry={scaledKillersBeltEntry(display.entry, c.level)}
+        buttonSuffix={group === 'Tattoos' ? freeMarker(`skill:${display.name}`)
+          : hasInvestedTrait(c, display.entry) ? ' (Invested)' : undefined}
         className={itemButtons ? undefined : 'equipment-name'} /><ActionIcon entry={display.entry} />
-        {freeNote(`skill:${display.name}`, display.name)}
         <KillersBeltRoll name={display.name} entry={display.entry} level={c.level} /></li>
       if (display.kind === 'multitool') {
         const entry = entries.find(candidate => candidate.kind === 'item' && candidate.name === display.name
@@ -467,9 +465,10 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
           grantSource="Quantum Multitool Appendage" descriptionNote={`Transforms into one toolkit at a time with an Interact action. Item bonus: +${bonus}.`} /></li>
       }
       if (display.kind === 'storied-skin') return <li key="storied-skin"><EntryDescription name="Storied Skin"
-        entry={entries.find(entry => entry.kind === 'item' && entry.name === 'Storied Skin' && !entry.deleted && entry.systems.includes('pf2e'))} />{freeNote('storied-skin', display.name)}</li>
+        entry={entries.find(entry => entry.kind === 'item' && entry.name === 'Storied Skin' && !entry.deleted && entry.systems.includes('pf2e'))}
+        buttonSuffix={freeMarker('storied-skin')} /></li>
       if (display.kind === 'eye-slash') return <li key="eye-slash"><EntryDescription name={display.name}
-        entry={eye?.entry} />{freeNote('eye-slash', display.name)}</li>
+        entry={eye?.entry} buttonSuffix={freeMarker('eye-slash')} /></li>
       if (display.kind === 'magic-warrior-mask') {
         const entry = entries.find(entry => entry.kind === 'item' && entry.name === SHADOWED_SCALE_MASK
           && !entry.deleted && entry.systems.includes('pf2e'))
@@ -489,6 +488,9 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
         ? entries.find(candidate => candidate.kind === 'item' && candidate.name === snareKitName
           && !candidate.deleted && candidate.systems.includes('pf2e')) : undefined
       const displayEntry = scaledKillersBeltEntry(autoEye?.entry ?? autoSkillItem?.entry ?? snareKitEntry ?? entry, c.level)
+      const tattooKey = autoEye && tattoos?.grantedEye ? 'eye-slash'
+        : item.name === 'Storied Skin' && tattoos?.grantedSkin ? 'storied-skin'
+          : autoSkillItem && tattoos?.free.has(`skill:${autoSkillItem.name}`) ? `skill:${autoSkillItem.name}` : `equipment:${index}`
       const locked = item.name === 'Storied Skin' && c.systems.includes('pf2e')
         && activeFeatsNamed(c, 'Tattooed Historian Dedication').length > 0
         || item.name === "Alchemist's Toolkit" && alchemicalCrafting
@@ -498,11 +500,10 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
       return <li key={`${item.name}-${index}`}>
       <EntryDescription name={snareKitName !== item.name ? snareKitName : autoEye?.name ?? autoSkillItem?.name ?? (belt ? "Killer's Belt" : item.name)} entry={withBreachingGrenades(c, displayEntry)}
         entries={entries} character={entry && isGadget(entry) ? c : undefined} deferDetails={!!entry && isGadget(entry)}
-        buttonSuffix={group === 'Tattoos' ? undefined : autoSkillItem ? hasInvestedTrait(c, autoSkillItem.entry) ? ' (Invested)' : undefined
+        buttonSuffix={group === 'Tattoos' ? freeMarker(tattooKey) : autoSkillItem ? hasInvestedTrait(c, autoSkillItem.entry) ? ' (Invested)' : undefined
           : entry && isGadget(entry) ? ` (Level ${entry.level})`
-          : investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined} className={entry && isGadget(entry) ? 'spell-action-button' : itemButtons ? undefined : 'equipment-name'} />{freeNote(
-            autoEye && tattoos?.grantedEye ? 'eye-slash' : item.name === 'Storied Skin' && tattoos?.grantedSkin ? 'storied-skin'
-              : autoSkillItem && tattoos?.free.has(`skill:${autoSkillItem.name}`) ? `skill:${autoSkillItem.name}` : `equipment:${index}`, display.name)}
+          : investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined}
+        className={entry && isGadget(entry) ? 'spell-action-button' : itemButtons ? undefined : 'equipment-name'} />
       <ActionIcon entry={displayEntry} />      {(group === 'Mutagens' || group === 'Bombs' || entry && isGadget(entry)) ? null : item.qty > 1 && <span> x{item.qty}</span>}{entry && isGadget(entry) && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={prepared} />}<GadgetRoll entry={entry} />{group === 'Mutagens' && entry && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={prepared} />}{' '}
       {entry && munitionsPrepared && isMunitionsAmmunition(entry)
         && item.qty === (c.dailyCrafting?.[gadgetBaseName(entry.name).trim().toLowerCase()] ?? 0) * 4
