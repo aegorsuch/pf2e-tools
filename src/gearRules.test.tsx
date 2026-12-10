@@ -301,31 +301,13 @@ it('scales both explosive dogslicer modes and Swordsgoblin proficiency', () => {
   expect(markup).not.toContain('aria-label="Remove Orichalcum material"')
 })
 
-it('scales Composite Longbow runes and material without changing saved gear', () => {
-  const previous = getSettings()
-  updateSettings({ compositeLongbowScaling: true })
-  try {
-    const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
-    const entries = mapAonHits(hits.filter(hit => hit._id === 'weapon-434'), 'pf2e')
-    const weapon: OwnedWeapon = { id: 'bow', name: 'Composite Longbow', potency: 0, striking: 0, runes: ['Shock'] }
-    const c: Character = { ...base, level: 20, weapons: [weapon] }
-    for (const [level, runes] of [[8, ['Shock']], [9, ['Grievous', 'Shock']], [20, ['Grievous', 'Impossible', 'Shock']]] as const)
-      expect(effectiveWeapon({ ...c, level }, entries, weapon).runes).toEqual(runes)
-    expect(effectiveWeapon({ ...c, level: 17 }, entries, weapon).material).toBeUndefined()
-    expect(effectiveWeapon({ ...c, level: 18 }, entries, weapon).material).toBe('Orichalcum')
-    expect(weaponAttack(c, entries, weapon).range).toBe(200)
-    const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} />)
-    expect(markup).toContain('>Grievous</button>')
-    expect(markup).toContain('>Impossible</button>')
-    expect(markup).not.toContain('Remove Grievous rune')
-    expect(weapon).toMatchObject({ runes: ['Shock'], potency: 0 })
-    updateSettings({ compositeLongbowScaling: false })
-    expect(effectiveWeapon(c, entries, weapon).runes).toEqual(['Shock'])
-    expect(effectiveWeapon(c, entries, weapon).material).toBeUndefined()
-    updateSettings({ compositeLongbowScaling: true })
-    expect(effectiveWeapon({ ...c, systems: ['sf2e'] }, entries, weapon).runes).toEqual(['Shock'])
-    expect(effectiveWeapon(c, entries, { ...weapon, name: 'Longbow' }).runes).toEqual(['Shock'])
-  } finally { updateSettings(previous) }
+it('does not lock runes or orichalcum onto a Composite Longbow', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const entries = mapAonHits(hits.filter(hit => hit._id === 'weapon-434'), 'pf2e')
+  const weapon: OwnedWeapon = { id: 'bow', name: 'Composite Longbow', potency: 0, striking: 0, runes: ['Shock'] }
+  const c: Character = { ...base, level: 20, weapons: [weapon] }
+  expect(effectiveWeapon(c, entries, weapon).runes).toEqual(['Shock'])
+  expect(effectiveWeapon(c, entries, weapon).material).toBeUndefined()
 })
 
 it.each(['Mace Multipistol', 'Hammer Gun'])('scales %s runes and material in both modes', name => {
@@ -4016,9 +3998,8 @@ it('treats Living Weapons and inherited haft strikes as cold iron and silver wit
   }
   expect(weaponAttack({ ...c, level: 13 }, entries, weapon).pristineLivingWeapon).toBe(false)
   const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} />)
-  expect(markup).toContain('treated as cold iron and silver')
-  expect(markup).toContain('Critical hit against a creature with a weakness to cold iron or silver: 1d6 persistent bleed.')
-  expect(markup).toContain('aria-label="Pristine Living Weapon note"')
+  expect(markup).not.toContain('treated as cold iron and silver')
+  expect(markup).not.toContain('aria-label="Pristine Living Weapon note"')
   expect(markup).not.toContain('Damage 2d8+1 S + 1d6')
 })
 
@@ -4039,8 +4020,7 @@ it('applies Pristine Weapon only to the selected verdant weapon and inherited ha
   expect(weaponAttack({ ...c, feats: c.feats.filter(f => f.name !== 'Verdant Weapon') }, entries, weapon).pristineWeapon).toBe(false)
   expect(weaponAttack({ ...c, systems: ['sf2e'] }, entries, weapon).pristineWeapon).toBe(false)
   const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} />)
-  expect(markup).toContain('Pristine Weapon: treated as cold iron and silver.')
-  expect(markup).toContain('Critical hit against a creature with a weakness to cold iron or silver: 1d6 persistent bleed.')
+  expect(markup).not.toContain('Pristine Weapon: treated as cold iron and silver.')
 })
 
 it('shows Fire Resistance saves as conditional without changing base saves', () => {

@@ -11731,14 +11731,6 @@ export function scimitarRunes(c: Character, weapon: OwnedWeapon) {
     ...(c.level >= 10 ? ['Serrating'] : [])].slice(0, maxPropertyRunes(potency, material))
 }
 
-export function compositeLongbowRunes(c: Character, weapon: OwnedWeapon) {
-  if (!c.systems.includes('pf2e') || !getSettings().compositeLongbowScaling || !/^composite longbow$/i.test(weapon.name)) return []
-  const potency = Math.max(weapon.potency, automaticWeaponFundamentals(c.level).potency)
-  const material = c.level >= 18 ? 'Orichalcum' : weapon.material
-  return [...(c.level >= 9 ? ['Grievous'] : []), ...(c.level >= 20 ? ['Impossible'] : [])]
-    .slice(0, maxPropertyRunes(potency, material))
-}
-
 export function aldoriDuelingSwordRunes(c: Character, weapon: OwnedWeapon) {
   if (!c.systems.includes('pf2e') || !getSettings().aldoriDuelingSwordScaling || !/^aldori dueling sword$/i.test(weapon.name)) return []
   const potency = Math.max(weapon.potency, automaticWeaponFundamentals(c.level).potency)
@@ -11923,11 +11915,6 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
     const scaled = granted.map(rune => weapon.runes.find(existing =>
       runeBaseName(existing) === runeBaseName(rune) && /\(Greater\)$/i.test(runeName(existing))) ?? rune)
     weapon = { ...weapon, material: c.level >= 18 ? 'Orichalcum' : weapon.material, runes: [...scaled, ...saved] }
-  }
-  if (c.systems.includes('pf2e') && getSettings().compositeLongbowScaling && /^composite longbow$/i.test(weapon.name)) {
-    const granted = compositeLongbowRunes(c, weapon)
-    const saved = weapon.runes.filter(rune => !granted.some(item => runeBaseName(item) === runeBaseName(rune)))
-    weapon = { ...weapon, material: c.level >= 18 ? 'Orichalcum' : weapon.material, runes: [...granted, ...saved] }
   }
   if (c.systems.includes('pf2e') && getSettings().aldoriDuelingSwordScaling && /^aldori dueling sword$/i.test(weapon.name)) {
     const granted = aldoriDuelingSwordRunes(c, weapon)

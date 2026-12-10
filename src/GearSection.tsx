@@ -5,7 +5,7 @@ import {
   activeFeatsNamed, alloyedAttackMaterial, armorProficiencyRank, augmentationLimitUsed, augmentationExemption, augmentationLimit, baseItems, canInstallAugmentation, hasDailyAugmentationActivation, armorDisplayName, armorEntry, armorGauntlet, automaticHardlightGrade, automaticWeaponFundamentals, isSolarianCrystalWeapon, solarianCoreCrystals, blessedArmamentRune, blessedArmamentRuneOptions, isBlessedArmament, bulkLimits, canAttachWeapon, canBeLivingWeapon, canBeVerdantWeapon, canBeWeaponInnovation, combinationForms, combinationName, effectiveHandwraps, effectiveWeapon, equippedShield, hardpointWeaponEligible, totalHandCapacity, usesWeaponUpgrades, weaponCanUseTwoHands, weaponEquipped, weaponHeld, weaponHands, ownedShields, shieldChange, hasAutomaticWeaponFundamentals, haftStrikerSource, haftStrikerWeapons, handwrapRuneOptions, isBucklerShield, isGrantedDwarfClanWeapon, isWoodArmor, livingWeaponEnhancements, livingWeaponRunes, PLAYING_CARD_WEAPONS, proficiencyBonus, RANKS, SHIELD_RUNES, shieldAcBonus, shieldMaterial, shieldMaterialOptions, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldStats, type SectionProps,
 } from './builder'
 import { newId } from './db'
-import { hasPersonalUpgradeSlot, aldoriDuelingSwordRunes, armorUpgradeEntries, armorUpgradeEntry, automaticArmorUpgradeUsesSlot, automaticAxeRunes, automaticAxeScaling, blessedShieldBenefit, canEquipShield, canRaiseShield, championBlessings, clanPistolRunes, combinationWeaponRunes, compositeLongbowRunes, earthbreakerRunes, explosiveDogslicerRunes, energyShieldingVariantId, equippedHands, equippedOtherShield, forceFieldStats, hasDeityWeaponGrant, hasInvestedTrait, investedArmor, investedHandwraps, isEnergyShieldingUpgrade, isFavoredWeapon, isKlarShield, myrmidonPhaseShield, orcKnuckleDaggerRunes, sanguineKlarWeaponRunes, scaleOfIgroonBoss, scaleOfIgroonSpikes, scaleOfIgroonWeaponRunes, shieldSpikesWoundingRunes, shieldAllowsAttachments, shieldAllowsUpgrades, shieldAttachmentOptions, shieldAttachmentSource, shieldBraceEligible, shieldEquipChange, weaponEntry } from './builder'
+import { hasPersonalUpgradeSlot, aldoriDuelingSwordRunes, armorUpgradeEntries, armorUpgradeEntry, automaticArmorUpgradeUsesSlot, automaticAxeRunes, automaticAxeScaling, blessedShieldBenefit, canEquipShield, canRaiseShield, championBlessings, clanPistolRunes, combinationWeaponRunes, earthbreakerRunes, explosiveDogslicerRunes, energyShieldingVariantId, equippedHands, equippedOtherShield, forceFieldStats, hasDeityWeaponGrant, hasInvestedTrait, investedArmor, investedHandwraps, isEnergyShieldingUpgrade, isFavoredWeapon, isKlarShield, myrmidonPhaseShield, orcKnuckleDaggerRunes, sanguineKlarWeaponRunes, scaleOfIgroonBoss, scaleOfIgroonSpikes, scaleOfIgroonWeaponRunes, shieldSpikesWoundingRunes, shieldAllowsAttachments, shieldAllowsUpgrades, shieldAttachmentOptions, shieldAttachmentSource, shieldBraceEligible, shieldEquipChange, weaponEntry } from './builder'
 import { confirmRemoval } from './confirmRemoval'
 import { hasArmorEntrenchMelee, isAncestralEmbrace, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isIncendiaryArmor, isLibraryRobes, isMountainArmor, isSanguineKlar, isScaleOfIgroonShield, RED_CLOAK_OF_THE_INHERITOR, scaledNamedArmorDescription, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS } from './namedArmor'
 import { SourceNote } from './Info'
@@ -110,13 +110,10 @@ const damageRuneSummary = (weapon: OwnedWeapon, attack: ReturnType<typeof weapon
     && !/^Impossible(?: Alloy)?$/i.test(runeName(rune))).sort((x, y) => x.localeCompare(y))
     .map(rune => {
       const source = runeName(rune)
-      const note = source === 'Serrating' ? 'Only on slashing damage. One action to increase the additional damage to 1d12 on your next slashing hit this turn.'
-        : source === 'Anarchic' ? 'Legacy alignment rule: only against lawful targets. A lawful bearer is enfeebled 2. On a critical hit against a lawful target, roll 1d6: 1-2 double minimum damage, 3-4 normal critical damage, 5-6 double maximum damage.'
+      const note = source === 'Anarchic' ? 'Legacy alignment rule: only against lawful targets. A lawful bearer is enfeebled 2. On a critical hit against a lawful target, roll 1d6: 1-2 double minimum damage, 3-4 normal critical damage, 5-6 double maximum damage.'
         : source === 'Axiomatic' ? 'Legacy alignment rule: only against chaotic targets. A chaotic bearer is enfeebled 2. On a critical hit against a chaotic target, use rounded-up average for each weapon damage die instead of rolling.'
         : source === 'Brilliant' || source === 'Brilliant (Greater)'
         ? `Additional 1d4 spirit against fiends and 1d4 vitality against undead. Critical hit: DC ${source === 'Brilliant' ? 29 : 41} Fortitude or blinded for 1 round.${source === 'Brilliant (Greater)' ? ' Damage ignores fire, spirit, and vitality resistance.' : ''}`
-        : source === 'Holy' ? 'Holy: 2d4 spirit instead against unholy targets.'
-        : source === 'Unholy' ? 'Unholy: 2d4 spirit instead against holy targets.'
           : source === 'Vitalizing' ? 'Only against undead. On a critical hit, the target is enfeebled 1 until the end of your next turn.'
             : source === 'Vitalizing (Greater)' ? 'Only against undead. On a critical hit, the target is enfeebled 1 and stupefied 1 while the persistent damage lasts.'
           : source === 'Astral (Greater)' ? 'Greater Astral: spirit damage ignores spirit resistance.'
@@ -244,9 +241,44 @@ function formatDamageTypes(value: string) {
     type => physical[type.toLowerCase()] ?? type[0].toUpperCase() + type.slice(1).toLowerCase())
 }
 
-function weaponCriticalDetails(parts: DamagePart[], animalStrength: boolean, brawlingEffect?: string) {
+function classCriticalSpecialization(c: Character, attack: { rank: number; traits: string[] }, category: string, group: string, ranged: boolean) {
+  const traits = attack.traits.map(trait => trait.toLowerCase())
+  const unarmed = category === 'Unarmed'
+  switch (c.className) {
+    case 'Monk': return unarmed && /^brawling$/i.test(group)
+    case 'Barbarian': return !ranged || unarmed
+    case 'Rogue': return ['Simple', 'Martial'].includes(category) && traits.some(trait => /^(?:agile|finesse)$/.test(trait)) || unarmed && traits.some(trait => /^(?:agile|finesse)$/.test(trait))
+    case 'Gunslinger': return /^(?:firearm|crossbow)$/i.test(group)
+    case 'Swashbuckler': case 'Commander': return attack.rank >= 2
+    default: return false
+  }
+}
+
+function persistentAverage(value: string) {
+  const match = /^(?:(\d+)d(\d+)(?:\+(\d+))?|(\d+))\s+persistent\s+(\w+)/i.exec(value.trim())
+  if (!match) return undefined
+  const average = match[4] ? Number(match[4]) : Number(match[1]) * (Number(match[2]) + 1) / 2 + Number(match[3] ?? 0)
+  return { type: match[5].toLowerCase(), average }
+}
+
+// Persistent damage of the same type doesn't stack; only the highest applies.
+function highestPersistent<T>(items: T[], valueOf: (item: T) => string) {
+  const best = new Map<string, T>()
+  for (const item of items) {
+    const parsed = persistentAverage(valueOf(item))
+    if (!parsed) continue
+    const current = best.get(parsed.type)
+    if (!current || parsed.average > persistentAverage(valueOf(current))!.average) best.set(parsed.type, item)
+  }
+  return items.filter(item => {
+    const parsed = persistentAverage(valueOf(item))
+    return !parsed || best.get(parsed.type) === item
+  })
+}
+
+function weaponCriticalDetails(parts: DamagePart[], animalStrength: boolean, brawlingEffect?: string, groupBleed?: number, bleedSides = 6) {
   const criticalParts = parts.filter(part => /\bcritical hit\b/i.test(part.note ?? ''))
-  if (!criticalParts.length && !animalStrength && !brawlingEffect) return undefined
+  if (!criticalParts.length && !animalStrength && !brawlingEffect && groupBleed === undefined) return undefined
   const damage = parts.flatMap(part => {
     const note = part.note ?? ''
     const critical = /\bcritical hit:\s*(\d+(?:d\d+)?\s+(?:persistent\s+)?\w+)\s+(?:damage|instead)/i.exec(note)
@@ -255,8 +287,9 @@ function weaponCriticalDetails(parts: DamagePart[], animalStrength: boolean, bra
     return /^\d+(?:d\d+)?\s+persistent\s+\w+$/i.test(part.value) ? [formatDamageTypes(part.value)] : []
   })
   if (animalStrength) damage.push('1d6 Persistent Bleed')
+  if (groupBleed !== undefined && !(animalStrength && groupBleed === 0)) damage.push(`1d${bleedSides}${groupBleed > 0 ? `+${groupBleed}` : ''} Persistent Bleed`)
   const groupedDamage = new Map<string, string[]>()
-  for (const value of damage) {
+  for (const value of highestPersistent(damage, value => value)) {
     const persistent = /\bpersistent\b/i.test(value)
     const type = persistent ? value.replace(/^\d+(?:d\d+)?\s+/i, '') : value
     const values = groupedDamage.get(type) ?? []
@@ -282,7 +315,7 @@ function parseWeaponDamage(value: string, baseType: string) {
   return { dice: Number(match[1] ?? 0), sides: Number(match[2] ?? 0), bonus: Number(match[3] ?? match[4] ?? 0), type }
 }
 
-function criticalDamageParts(parts: DamagePart[], animalStrength: boolean, knifeBleed?: number) {
+function criticalDamageParts(parts: DamagePart[], animalStrength: boolean, knifeBleed?: number, bleedSides = 6) {
   const seen = new Set<string>()
   const result = parts.flatMap(part => {
     const note = part.note ?? ''
@@ -304,16 +337,16 @@ function criticalDamageParts(parts: DamagePart[], animalStrength: boolean, knife
   if (animalStrength && !seen.has('1d6 persistent bleed'))
     result.push({ source: 'Animal Strength', value: '1d6 persistent bleed', multiplier: 1, criticalBonus: true })
   if (knifeBleed !== undefined) {
-    const value = `1d6${knifeBleed > 0 ? `+${knifeBleed}` : ''} persistent bleed`
+    const value = `1d${bleedSides}${knifeBleed > 0 ? `+${knifeBleed}` : ''} persistent bleed`
     if (!seen.has(value.toLowerCase()) && !(animalStrength && knifeBleed === 0))
-      result.push({ source: 'Knife critical specialization', value, multiplier: 1, criticalBonus: true })
+      result.push({ source: 'Weapon group critical specialization', value, multiplier: 1, criticalBonus: true })
   }
-  return result
+  return highestPersistent(result, part => part.value)
 }
 
 export function WeaponDamage({ name, value, minimum, extras, kind, range, scatter = false, critical }: {
   name: string; value: string; minimum?: number; extras: DamagePart[]; kind?: 'Melee' | 'Ranged' | 'Thrown'; range?: number; scatter?: boolean
-  critical?: { traits: string[]; striking: number; hands: number | undefined; animalStrength: boolean; knifeBleed?: number }
+  critical?: { traits: string[]; striking: number; hands: number | undefined; animalStrength: boolean; knifeBleed?: number; bleedSides?: number; pick?: boolean }
 }) {
   const label = critical ? 'Crit Damage' : `${kind ? `${kind}${range ? ` (${range})` : ''} ` : ''}Damage`
   const originalFormula = [value, ...extras.map(extra => extra.value)]
@@ -327,7 +360,8 @@ export function WeaponDamage({ name, value, minimum, extras, kind, range, scatte
   if (fatal) primary.sides = fatal
   if (scatter) primary.bonus += primary.dice
   const unrolled: string[] = []
-  const parts = critical ? criticalDamageParts(extras, critical.animalStrength, critical.knifeBleed) : extras
+  const parts = critical ? criticalDamageParts(extras, critical.animalStrength, critical.knifeBleed, critical.bleedSides) : extras
+  if (critical?.pick) parts.push({ source: 'Pick critical specialization', value: `${2 * primary.dice} ${primary.type}`, criticalBonus: true, multiplier: 1 })
   if (critical && fatal) parts.push({ source: 'Fatal', value: `1d${fatal} ${primary.type}`, criticalBonus: true, multiplier: 1 })
   if (critical) {
     const deadly = Math.max(0, ...critical.traits.map(trait => Number(/^deadly\s+(?:1)?d(4|6|8|10|12)$/i.exec(trait.trim())?.[1] ?? 0)))
@@ -1791,14 +1825,13 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const knuckleRunes = orcKnuckleDaggerRunes(c, w)
         const combinationRunes = combinationWeaponRunes(c, w, entries).map(rune =>
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
-        const longbowRunes = compositeLongbowRunes(c, w)
         const aldoriRunes = aldoriDuelingSwordRunes(c, w)
         const trickyGranted = trickyPickRunes(c, w).map(rune =>
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
         const kukriGranted = kukriRunes(c, w)
         const grantedWeaponRunes = [...scaleRunes, ...spikesRunes, ...sanguineRunes, ...unifiedRunes, ...clanRunes, ...dogslicerRunes, ...earthbreakerGranted,
           ...scimitarGranted.filter(name => !namedWeaponEnhancements(a.entry)?.runes.some(rune => runeBaseName(rune) === runeBaseName(name))),
-          ...axeGranted, ...knuckleRunes, ...combinationRunes, ...longbowRunes, ...aldoriRunes, ...trickyGranted, ...kukriGranted]
+          ...axeGranted, ...knuckleRunes, ...combinationRunes, ...aldoriRunes, ...trickyGranted, ...kukriGranted]
         const sourceWeapon = w.attachedTo ? weapons.find(weapon => weapon.id === w.attachedTo) : undefined
         const attachmentSource = shieldSource ?? sourceWeapon
         const haft = w.name === HAFT_STRIKER_WEAPON.name ? haftStrikerSource(c, entries) : undefined
@@ -1914,7 +1947,6 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           ...axeGranted.map(name => ({ name, source: `Granted by ${w.name}` })),
           ...knuckleRunes.map(name => ({ name, source: `Granted by ${w.name}` })),
           ...combinationRunes.map(name => ({ name, source: `Granted by ${w.name}` })),
-          ...longbowRunes.map(name => ({ name, source: `Granted by ${w.name}` })),
           ...aldoriRunes.map(name => ({ name, source: `Granted by ${w.name}` })),
           ...trickyGranted.map(name => ({ name, source: 'Granted by Tricky Pick' })),
           ...kukriGranted.map(name => ({ name, source: 'Granted by Kukri' })),
@@ -1933,10 +1965,6 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             ? ["Bolka's Blessing", "Kols's Oath", "Trudd's Strength"].map(name => ({
               name: `${c.level >= 11 ? 'Greater ' : ''}${name}`, source: 'Granted to clan daggers', slotFree: true,
             })) : [])]
-        const pristineSource = a.pristineWeapon ? 'Pristine Weapon' : a.pristineLivingWeapon ? 'Pristine Living Weapon' : undefined
-        const pristineNote = pristineSource
-          ? `${pristineSource}: treated as cold iron and silver. Critical hit against a creature with a weakness to cold iron or silver: 1d6 persistent bleed.`
-          : undefined
         const combinationWeaponForForm = (form: 'Melee' | 'Ranged') => {
           const target = forms.find(entry => entry.name.endsWith(`(${form})`))
           if (!target) return undefined
@@ -2034,12 +2062,32 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             && (summary.attack.criticalSpecialization
               || c.className === 'Ranger' && c.level >= 5 && c.huntPreyActive
                 && ['Simple', 'Martial', 'Unarmed'].includes(weaponCategory(summary.attack.entry))
-              || c.className === 'Fighter' && summary.attack.rank >= 3)
+              || c.className === 'Fighter' && summary.attack.rank >= 3
+              || c.level >= 5 && classCriticalSpecialization(c, summary.attack, weaponCategory(summary.attack.entry), String(summary.attack.entry?.data.weapon_group ?? '').trim(), !!summary.attack.entry && isRanged(summary.attack.entry)))
           const group = String(summary.attack.entry?.data.weapon_group ?? '').trim()
-          const brawling = tekko || specialization && /^brawling$/i.test(group)
-            ? `Fortitude ${dc === undefined ? 'save against your class DC' : `DC ${dc}`} or slowed 1 until the end of your next turn.` : undefined
-          const knifeSpecialization = specialization && /^knife$/i.test(group)
-          const critical = weaponCriticalDetails(summary.damageParts, summary.attack.animalStrengthCritical, brawling)
+          const dcText = dc === undefined ? 'save against your class DC' : `DC ${dc}`
+          const diceCount = Number(/^(\d+)d/.exec(summary.attack.damage ?? '')?.[1] ?? 1)
+          const groupEffects: Record<string, string> = {
+            brawling: `Fortitude ${dcText} or slowed 1 until the end of your next turn.`,
+            firearm: `Fortitude ${dcText} or stunned 1.`,
+            sling: `Fortitude ${dcText} or stunned 1.`,
+            flail: `Target is knocked prone unless it succeeds at a Reflex ${dcText}.`,
+            hammer: `Target is knocked prone unless it succeeds at a Fortitude ${dcText}.`,
+            axe: "Choose a creature adjacent to the target and within reach. If its AC is lower than your critical hit's attack roll result, it takes damage equal to one weapon damage die rolled (including striking dice); not doubled and no other bonuses or dice apply.",
+            bomb: "Increase the bomb's splash radius (if any) to 10 feet.",
+            bow: 'If the target is adjacent to a surface, it is stuck to it and immobilized until it spends an Interact action to succeed at a DC 10 Athletics check. Incorporeal and liquid creatures are unaffected.',
+            club: 'Knock the target up to 10 feet away from you (forced movement).',
+            pick: `The target takes ${2 * diceCount} additional damage.`,
+            polearm: 'Move the target 5 feet in a direction of your choice (forced movement).',
+            shield: 'Knock the target back 5 feet (forced movement).',
+            spear: 'The target is clumsy 1 until the start of your next turn.',
+            sword: 'The target is off-guard until the start of your next turn.',
+          }
+          const groupKey = group.toLowerCase()
+          const groupEffect = tekko ? groupEffects.brawling : specialization ? groupEffects[groupKey] : undefined
+          const knifeSpecialization = specialization && /^(?:knife|dart|crossbow)$/i.test(group)
+          const critical = weaponCriticalDetails(summary.damageParts, summary.attack.animalStrengthCritical, groupEffect,
+            knifeSpecialization ? summary.attack.item : undefined, /^crossbow$/i.test(group) ? 8 : 6)
           return <>
           <WeaponAttackBonuses label={`${displayName} ${summary.form ? `${summary.form} ` : ''}attack`} attack={summary.attack}
             kind={attackKind(summary)} range={inlineRange(summary) ? summary.attack.range : undefined}
@@ -2066,7 +2114,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                     ...(untamedPersistent ? [{ source: 'Persistent damage', value: untamedPersistent }] : [])]}
                   critical={{ traits: summary.attack.traits, striking: summary.weapon.striking,
                     hands: weaponHands(entries, summary.weapon, c), animalStrength: summary.attack.animalStrengthCritical,
-                    knifeBleed: knifeSpecialization ? summary.attack.item : undefined }} />
+                    knifeBleed: knifeSpecialization ? summary.attack.item : undefined,
+                    bleedSides: /^crossbow$/i.test(group) ? 8 : 6, pick: !!specialization && /^pick$/i.test(group) }} />
                 {critical?.includes('Crit Effects: ') && <><br />Crit Effects: {critical.split('Crit Effects: ')[1]}</>}
               </> : critical}
             </SourceNote>}</>}
@@ -2513,8 +2562,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 || materialGranted && /^orc knuckle dagger$/i.test(w.name)
                 || namedSource === "South Wind's Scorch Song"
                 || w.verdantWeapon && canUseVerdantWeapon
-                || builtIn?.material === enhanced.material) ? null : <div className="gear-runes">{pristineSource && pristineNote
-                && <SourceNote source={pristineSource} note={pristineNote} />}
+                || builtIn?.material === enhanced.material) ? null : <div className="gear-runes">
                 <Material name={enhanced.material} entries={entries} equipment={plate ? 'Armor' : 'Weapon'}
                   source={plate ? `Inherited from ${plate.name}` : giantWeapon ? 'Granted by Giant Instinct' : innovation ? 'Granted by Weapon Innovation' : livingWeapon ? 'Granted by Living Weapon'
                     : builtIn?.material === enhanced.material ? `Built into ${namedSource}` : materialGranted ? `Granted by ${w.name}` : 'Granted by Verdant Weapon'}

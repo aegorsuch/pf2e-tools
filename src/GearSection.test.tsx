@@ -155,6 +155,49 @@ it('shows brawling critical effects against hunted prey when ranger specializati
   }
 })
 
+it('shows sword critical effects when specialization is available', () => {
+  const sword = { ...weapon, name: 'Longsword', data: { weapon_category: 'Martial', weapon_group: 'Sword', damage: '1d8 slashing' } }
+  const c: Character = { ...character([]), className: 'Ranger', level: 5, huntPreyActive: true,
+    weapons: [{ id: 'sword', name: sword.name, potency: 0, striking: 0, runes: [] }] }
+  const render = (hero: Character) => renderToStaticMarkup(<WeaponList c={hero} entries={[sword]} save={() => {}} />)
+  expect(render(c)).toContain('The target is off-guard until the start of your next turn.')
+  expect(render({ ...c, level: 4 })).not.toContain('The target is off-guard until the start of your next turn.')
+})
+
+it.each(['Knife', 'Dart'])('adds %s group bleed to the crit note', group => {
+  const entry = { ...weapon, name: 'Test Blade', data: { weapon_category: 'Martial', weapon_group: group, damage: '1d4 piercing' } }
+  const c: Character = { ...character([]), className: 'Ranger', level: 5, huntPreyActive: true,
+    weapons: [{ id: 'blade', name: entry.name, potency: 1, striking: 0, runes: [] }] }
+  const markup = renderToStaticMarkup(<WeaponList c={c} entries={[entry]} save={() => {}} />)
+  expect(markup).toContain('Crit Damage: 1d6+1 Persistent Bleed.')
+})
+
+it.each([['Spear', 'clumsy 1'], ['Bow', 'stuck'], ['Firearm', 'stunned 1'], ['Flail', 'knocked prone'], ['Hammer', 'knocked prone'],
+  ['Club', '10 feet'], ['Polearm', '5 feet'], ['Shield', 'back 5 feet'], ['Axe', 'adjacent'], ['Pick', 'additional damage'],
+  ['Crossbow', '1d8+1 Persistent Bleed']])('shows %s group critical effect', (group, text) => {
+  const entry = { ...weapon, name: 'Test Weapon', data: { weapon_category: 'Martial', weapon_group: group, damage: '1d6 piercing' } }
+  const c: Character = { ...character([]), className: 'Ranger', level: 5, huntPreyActive: true,
+    weapons: [{ id: 'w', name: entry.name, potency: 1, striking: 0, runes: [] }] }
+  const markup = renderToStaticMarkup(<WeaponList c={c} entries={[entry]} save={() => {}} />)
+  expect(markup).toContain(text)
+  if (group === 'Pick') expect(markup).toContain('Crit Damage 4d6+4 Piercing')
+})
+
+it('shows the Brawling critical effect on fists for a level 5 Monk', () => {
+  const c: Character = { ...character([]), className: 'Monk', level: 5 }
+  expect(renderToStaticMarkup(<WeaponList c={c} entries={[weapon]} save={() => {}} />)).toContain('slowed 1')
+  expect(renderToStaticMarkup(<WeaponList c={{ ...c, level: 4 }} entries={[weapon]} save={() => {}} />)).not.toContain('slowed 1')
+})
+
+it('shows only the highest persistent bleed in the crit damage', () => {
+  const entry = { ...weapon, name: 'Test Dart', data: { weapon_category: 'Simple', weapon_group: 'Dart', damage: '1d4 piercing' } }
+  const c: Character = { ...character([]), className: 'Ranger', level: 7, huntPreyActive: true,
+    weapons: [{ id: 'd', name: entry.name, potency: 1, striking: 0, runes: ['Wounding'] }] }
+  const markup = renderToStaticMarkup(<WeaponList c={c} entries={[entry]} save={() => {}} />)
+  expect(markup).toContain('Crit Damage: 1d6+1 Persistent Bleed.')
+  expect(markup).not.toContain('Persistent Bleed or')
+})
+
 it('omits the redundant attack stats for ordinary weapons while retaining traits', () => {
   const markup = renderToStaticMarkup(<WeaponList c={character([])} entries={[weapon]} save={() => {}} />)
   expect(markup).not.toContain('class="gear-stats"')
@@ -3811,8 +3854,8 @@ it('provides graded rune descriptions and AoN links separately from removal', ()
 it.each([
   ['Astral', '1d6 spirit', undefined],
   ['Astral (Greater)', '1d6 spirit', undefined],
-  ['Holy', '1d4 spirit', 'Holy: 2d4 spirit instead against unholy targets.'],
-  ['Unholy', '1d4 spirit', 'Unholy: 2d4 spirit instead against holy targets.'],
+  ['Holy', '1d4 spirit', undefined],
+  ['Unholy', '1d4 spirit', undefined],
   ['Flaming', '1d6 fire', '1d10 persistent fire damage on a critical hit.'],
   ['Flaming (Greater)', '1d6 fire', '2d10 persistent fire damage on a critical hit; fire damage from this weapon ignores fire resistance.'],
   ['Ashen', '1d4 persistent fire', 'On hit, target must attempt a DC 25 Will save or be confused for 1 round.'],
@@ -3863,11 +3906,11 @@ it('omits rune names from multiple damage notes in editable and display-only vie
     const markup = renderToStaticMarkup(<WeaponList c={c} entries={[weapon]} save={() => {}} displayOnly={displayOnly} />)
     expect(withoutDamageRollMarkup(markup)).toContain('Damage 2d8 Slashing + 1d6 Fire + 1d4 Poison + 1d4+1d6 Spirit')
     expect(markup).not.toContain('aria-label="Astral (Greater) note"')
-    expect(markup).toContain('aria-label="Holy note"')
+    expect(markup).not.toContain('aria-label="Holy note"')
     expect(markup).not.toContain('*</button> (Astral (Greater))')
     expect(markup).not.toContain('*</button> (Holy)')
     expect(markup).not.toContain('Greater Astral: spirit damage ignores spirit resistance.')
-    expect(markup).toContain('Holy: 2d4 spirit instead against unholy targets.')
+    expect(markup).not.toContain('Holy: 2d4 spirit instead against unholy targets.')
   }
 })
 
