@@ -38,8 +38,6 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
     description: "Clerics and Avengers of Sarenrae receive a scimitar that becomes South Wind's Scorch Song at level 10." },
   { key: 'combinationWeaponScaling', label: 'Multipistol and Hammer Gun Automatic Enhancements',
     description: 'Mace and Hammer Multipistols and Hammer Guns gain Flaming, Ashen, Grievous, and Impossible as levels and rune capacity permit, and become orichalcum at level 18.' },
-  { key: 'compositeLongbowScaling', label: 'Composite Longbow Automatic Enhancements',
-    description: 'Composite longbows gain Grievous and Impossible as levels and rune capacity permit, and become orichalcum at level 18.' },
   { key: 'aldoriDuelingSwordScaling', label: 'Aldori Dueling Sword Automatic Enhancements',
     description: 'Aldori dueling swords gain Wounding, Serrating, Keen, and Bloodthirsty as levels and rune capacity permit, and become orichalcum at level 18.' },
   { key: 'mammothBowRunes', label: 'Mammoth Bow Additional Runes',

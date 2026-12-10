@@ -301,31 +301,13 @@ it('scales both explosive dogslicer modes and Swordsgoblin proficiency', () => {
   expect(markup).not.toContain('aria-label="Remove Orichalcum material"')
 })
 
-it('scales Composite Longbow runes and material without changing saved gear', () => {
-  const previous = getSettings()
-  updateSettings({ compositeLongbowScaling: true })
-  try {
-    const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
-    const entries = mapAonHits(hits.filter(hit => hit._id === 'weapon-434'), 'pf2e')
-    const weapon: OwnedWeapon = { id: 'bow', name: 'Composite Longbow', potency: 0, striking: 0, runes: ['Shock'] }
-    const c: Character = { ...base, level: 20, weapons: [weapon] }
-    for (const [level, runes] of [[8, ['Shock']], [9, ['Grievous', 'Shock']], [20, ['Grievous', 'Impossible', 'Shock']]] as const)
-      expect(effectiveWeapon({ ...c, level }, entries, weapon).runes).toEqual(runes)
-    expect(effectiveWeapon({ ...c, level: 17 }, entries, weapon).material).toBeUndefined()
-    expect(effectiveWeapon({ ...c, level: 18 }, entries, weapon).material).toBe('Orichalcum')
-    expect(weaponAttack(c, entries, weapon).range).toBe(200)
-    const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} />)
-    expect(markup).toContain('>Grievous</button>')
-    expect(markup).toContain('>Impossible</button>')
-    expect(markup).not.toContain('Remove Grievous rune')
-    expect(weapon).toMatchObject({ runes: ['Shock'], potency: 0 })
-    updateSettings({ compositeLongbowScaling: false })
-    expect(effectiveWeapon(c, entries, weapon).runes).toEqual(['Shock'])
-    expect(effectiveWeapon(c, entries, weapon).material).toBeUndefined()
-    updateSettings({ compositeLongbowScaling: true })
-    expect(effectiveWeapon({ ...c, systems: ['sf2e'] }, entries, weapon).runes).toEqual(['Shock'])
-    expect(effectiveWeapon(c, entries, { ...weapon, name: 'Longbow' }).runes).toEqual(['Shock'])
-  } finally { updateSettings(previous) }
+it('does not lock runes or orichalcum onto a Composite Longbow', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const entries = mapAonHits(hits.filter(hit => hit._id === 'weapon-434'), 'pf2e')
+  const weapon: OwnedWeapon = { id: 'bow', name: 'Composite Longbow', potency: 0, striking: 0, runes: ['Shock'] }
+  const c: Character = { ...base, level: 20, weapons: [weapon] }
+  expect(effectiveWeapon(c, entries, weapon).runes).toEqual(['Shock'])
+  expect(effectiveWeapon(c, entries, weapon).material).toBeUndefined()
 })
 
 it.each(['Mace Multipistol', 'Hammer Gun'])('scales %s runes and material in both modes', name => {
