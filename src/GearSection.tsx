@@ -29,7 +29,7 @@ import { SearchableSelect } from './SearchableSelect'
 import { PickerSort, sortPickerOptions, type PickerSortOrder } from './PickerSort'
 import { GearSystemFilter } from './GearSystemFilter'
 import { matchesGearSystem, type GearSystem } from './gearSystem'
-import { BRIAR_MAX_SHARPNESS, UNHOLY_PLATE_HORNS, briarSharpnessPoints, namedWeaponAbilities, namedWeaponEnhancements, namedWeaponStrikeNote } from './namedWeapons'
+import { BRIAR_MAX_SHARPNESS, DEBILITATING_DART_EFFECT, UNHOLY_PLATE_HORNS, briarSharpnessPoints, namedWeaponAbilities, namedWeaponEnhancements, namedWeaponStrikeNote } from './namedWeapons'
 import { canRideSkyrider, kukriRunes, scimitarRunes, trickyPickRunes } from './builder'
 import { crimsonClawUsesVersatileSlashing, installedHardlightUpgrades, isFeatEffectActive, raptorialEdgeImproved, solarianOrbitalCrystals } from './builder'
 import { getSettings } from './settings'
@@ -2235,6 +2235,10 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const dawnDamage = dawnMatch ? { dice: Number(dawnMatch[1]), sides: Number(dawnMatch[2]), bonus: Number(dawnMatch[3] ?? 0) } : undefined
         const namedWeaponNotes = <>
           {namedSource === 'Serithtial' && w.stowed && <small>Stowed form: Bastard Sword. Selected blade form resumes when wielded.</small>}
+          {namedSource === 'Debilitating Dart' && <details>
+            <summary>Debilitating</summary>
+            <p>{DEBILITATING_DART_EFFECT}</p>
+          </details>}
           {namedSource === 'Calamity' && <SourceNote source="Calamity" note="Gains Sweep against creatures larger than you." />}
           {namedSource === 'Lamentation of the Faithless' && <DamageRoll name="Lamentation of the Faithless healing" toggleResult
             damage={{ label: 'Healing', dice: 1, sides: 12, type: 'HP' }} />}
