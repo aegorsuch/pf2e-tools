@@ -242,9 +242,9 @@ function formatDamageTypes(value: string) {
     type => physical[type.toLowerCase()] ?? type[0].toUpperCase() + type.slice(1).toLowerCase())
 }
 
-function weaponCriticalDetails(parts: DamagePart[], animalStrength: boolean, brawlingEffect?: string) {
+function weaponCriticalDetails(parts: DamagePart[], animalStrength: boolean, brawlingEffect?: string, groupBleed?: number) {
   const criticalParts = parts.filter(part => /\bcritical hit\b/i.test(part.note ?? ''))
-  if (!criticalParts.length && !animalStrength && !brawlingEffect) return undefined
+  if (!criticalParts.length && !animalStrength && !brawlingEffect && groupBleed === undefined) return undefined
   const damage = parts.flatMap(part => {
     const note = part.note ?? ''
     const critical = /\bcritical hit:\s*(\d+(?:d\d+)?\s+(?:persistent\s+)?\w+)\s+(?:damage|instead)/i.exec(note)
@@ -253,6 +253,7 @@ function weaponCriticalDetails(parts: DamagePart[], animalStrength: boolean, bra
     return /^\d+(?:d\d+)?\s+persistent\s+\w+$/i.test(part.value) ? [formatDamageTypes(part.value)] : []
   })
   if (animalStrength) damage.push('1d6 Persistent Bleed')
+  if (groupBleed !== undefined && !(animalStrength && groupBleed === 0)) damage.push(`1d6${groupBleed > 0 ? `+${groupBleed}` : ''} Persistent Bleed`)
   const groupedDamage = new Map<string, string[]>()
   for (const value of damage) {
     const persistent = /\bpersistent\b/i.test(value)
@@ -2030,10 +2031,11 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           const group = String(summary.attack.entry?.data.weapon_group ?? '').trim()
           const brawling = tekko || specialization && /^brawling$/i.test(group)
             ? `Fortitude ${dc === undefined ? 'save against your class DC' : `DC ${dc}`} or slowed 1 until the end of your next turn.` : undefined
-          const knifeSpecialization = specialization && /^knife$/i.test(group)
+          const knifeSpecialization = specialization && /^(?:knife|dart)$/i.test(group)
           const sword = specialization && /^sword$/i.test(group)
             ? 'The target is off-guard until the start of your next turn.' : undefined
-          const critical = weaponCriticalDetails(summary.damageParts, summary.attack.animalStrengthCritical, brawling ?? sword)
+          const critical = weaponCriticalDetails(summary.damageParts, summary.attack.animalStrengthCritical, brawling ?? sword,
+            knifeSpecialization ? summary.attack.item : undefined)
           return <>
           <WeaponAttackBonuses label={`${displayName} ${summary.form ? `${summary.form} ` : ''}attack`} attack={summary.attack}
             kind={attackKind(summary)} range={inlineRange(summary) ? summary.attack.range : undefined}

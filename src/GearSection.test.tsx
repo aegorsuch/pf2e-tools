@@ -164,6 +164,14 @@ it('shows sword critical effects when specialization is available', () => {
   expect(render({ ...c, level: 4 })).not.toContain('The target is off-guard until the start of your next turn.')
 })
 
+it.each(['Knife', 'Dart'])('adds %s group bleed to the crit note', group => {
+  const entry = { ...weapon, name: 'Test Blade', data: { weapon_category: 'Martial', weapon_group: group, damage: '1d4 piercing' } }
+  const c: Character = { ...character([]), className: 'Ranger', level: 5, huntPreyActive: true,
+    weapons: [{ id: 'blade', name: entry.name, potency: 1, striking: 0, runes: [] }] }
+  const markup = renderToStaticMarkup(<WeaponList c={c} entries={[entry]} save={() => {}} />)
+  expect(markup).toContain('Crit Damage: 1d6+1 Persistent Bleed.')
+})
+
 it('omits the redundant attack stats for ordinary weapons while retaining traits', () => {
   const markup = renderToStaticMarkup(<WeaponList c={character([])} entries={[weapon]} save={() => {}} />)
   expect(markup).not.toContain('class="gear-stats"')
