@@ -1931,10 +1931,6 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             ? ["Bolka's Blessing", "Kols's Oath", "Trudd's Strength"].map(name => ({
               name: `${c.level >= 11 ? 'Greater ' : ''}${name}`, source: 'Granted to clan daggers', slotFree: true,
             })) : [])]
-        const pristineSource = a.pristineWeapon ? 'Pristine Weapon' : a.pristineLivingWeapon ? 'Pristine Living Weapon' : undefined
-        const pristineNote = pristineSource
-          ? `${pristineSource}: treated as cold iron and silver. Critical hit against a creature with a weakness to cold iron or silver: 1d6 persistent bleed.`
-          : undefined
         const combinationWeaponForForm = (form: 'Melee' | 'Ranged') => {
           const target = forms.find(entry => entry.name.endsWith(`(${form})`))
           if (!target) return undefined
@@ -2507,8 +2503,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 || materialGranted && /^orc knuckle dagger$/i.test(w.name)
                 || namedSource === "South Wind's Scorch Song"
                 || w.verdantWeapon && canUseVerdantWeapon
-                || builtIn?.material === enhanced.material) ? null : <div className="gear-runes">{pristineSource && pristineNote
-                && <SourceNote source={pristineSource} note={pristineNote} />}
+                || builtIn?.material === enhanced.material) ? null : <div className="gear-runes">
                 <Material name={enhanced.material} entries={entries} equipment={plate ? 'Armor' : 'Weapon'}
                   source={plate ? `Inherited from ${plate.name}` : giantWeapon ? 'Granted by Giant Instinct' : innovation ? 'Granted by Weapon Innovation' : livingWeapon ? 'Granted by Living Weapon'
                     : builtIn?.material === enhanced.material ? `Built into ${namedSource}` : materialGranted ? `Granted by ${w.name}` : 'Granted by Verdant Weapon'}

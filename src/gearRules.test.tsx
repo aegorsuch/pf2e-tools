@@ -4016,9 +4016,8 @@ it('treats Living Weapons and inherited haft strikes as cold iron and silver wit
   }
   expect(weaponAttack({ ...c, level: 13 }, entries, weapon).pristineLivingWeapon).toBe(false)
   const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} />)
-  expect(markup).toContain('treated as cold iron and silver')
-  expect(markup).toContain('Critical hit against a creature with a weakness to cold iron or silver: 1d6 persistent bleed.')
-  expect(markup).toContain('aria-label="Pristine Living Weapon note"')
+  expect(markup).not.toContain('treated as cold iron and silver')
+  expect(markup).not.toContain('aria-label="Pristine Living Weapon note"')
   expect(markup).not.toContain('Damage 2d8+1 S + 1d6')
 })
 
@@ -4039,8 +4038,7 @@ it('applies Pristine Weapon only to the selected verdant weapon and inherited ha
   expect(weaponAttack({ ...c, feats: c.feats.filter(f => f.name !== 'Verdant Weapon') }, entries, weapon).pristineWeapon).toBe(false)
   expect(weaponAttack({ ...c, systems: ['sf2e'] }, entries, weapon).pristineWeapon).toBe(false)
   const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} />)
-  expect(markup).toContain('Pristine Weapon: treated as cold iron and silver.')
-  expect(markup).toContain('Critical hit against a creature with a weakness to cold iron or silver: 1d6 persistent bleed.')
+  expect(markup).not.toContain('Pristine Weapon: treated as cold iron and silver.')
 })
 
 it('shows Fire Resistance saves as conditional without changing base saves', () => {
