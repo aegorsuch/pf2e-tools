@@ -66,6 +66,22 @@ it('keeps Energy Mutagen activation in statuses without duplicate inventory cont
   expect(html).not.toContain('Unleash Energy: 30-foot cone')
 })
 
+it('shows mutagen checkboxes without an Active label', () => {
+  const entry: ContentEntry = { id: 'bestial', name: 'Bestial Mutagen (Moderate)', kind: 'item',
+    systems: ['pf2e'], source: 'official', level: 3, traits: ['Alchemical', 'Consumable', 'Mutagen'],
+    description: '', data: {}, effects: [], updatedAt: 0 }
+  const c: Character = { id: 'mutagen-label', name: 'Test', systems: ['pf2e'], level: 3,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],
+    equipment: [{ name: entry.name, qty: 1 }], activeMutagen: 'Bestial Mutagen',
+    lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  content.entries = [entry]
+  onTestFinished(() => { content.entries = [] })
+  const html = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
+  expect(html).toMatch(/<label><input[^>]*aria-label="Active Bestial Mutagen"[^>]*checked=""\/><\/label>/)
+  expect(html).toMatch(/<label><input[^>]*aria-label="Bestial Mutagen active in options"[^>]*checked=""\/><\/label>/)
+  expect(html).toContain('Bestial Mutagen active (statuses)')
+})
+
 it.each(['Ranger', 'Wizard'])('omits raw class data toggle for %s', className => {
   const c: Character = { id: 'class-data', systems: ['pf2e'], name: 'Test', level: 1, className,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },

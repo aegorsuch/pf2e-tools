@@ -646,7 +646,7 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
         <EntryDescription name={item?.name ?? name} entry={entry} entries={entries} character={c} hideButtonActions />
         {' '}<ActiveSpellActions name={name} entry={entry}>
           {!energyMutagenType(name) && <label><input type="checkbox" aria-label={`${name} active in options`} checked={active} disabled={disabled}
-            onChange={event => save(mutagenChange(c, entries, name, event.target.checked))} /> Active</label>}
+            onChange={event => save(mutagenChange(c, entries, name, event.target.checked))} /></label>}
           <EnergyMutagenActions c={c} entries={entries} save={save} name={name} />
         </ActiveSpellActions>
       </> }

@@ -517,7 +517,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
         checked={activeMutagens(c, entries).some(mutagen => mutagen.name === gradedItemBase(entry))}
         disabled={canUseTwoMutagens(c, entries) && activeMutagens(c, entries).length >= 2
           && !activeMutagens(c, entries).some(mutagen => mutagen.name === gradedItemBase(entry))}
-        onChange={event => save(mutagenChange(c, entries, gradedItemBase(entry), event.target.checked))} /> Active</label>}
+        onChange={event => save(mutagenChange(c, entries, gradedItemBase(entry), event.target.checked))} /></label>}
       {entry && <EnergyMutagenActions c={c} entries={entries} save={save} name={gradedItemBase(entry)} />}
       {!locked && <button onClick={() => confirmRemoval(`gear "${item.name}"`, () => {
         const nextMods = { ...c.mechanicGrenadeMods }
