@@ -2066,7 +2066,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             && (summary.attack.criticalSpecialization
               || c.className === 'Ranger' && c.level >= 5 && c.huntPreyActive
                 && ['Simple', 'Martial', 'Unarmed'].includes(weaponCategory(summary.attack.entry))
-              || c.className === 'Fighter' && summary.attack.rank >= 3
+              || c.className === 'Fighter' && c.level >= 5 && summary.attack.rank >= 3
               || c.level >= 5 && classCriticalSpecialization(c, summary.attack, weaponCategory(summary.attack.entry), String(summary.attack.entry?.data.weapon_group ?? '').trim(), !!summary.attack.entry && isRanged(summary.attack.entry)))
           const group = String(summary.attack.entry?.data.weapon_group ?? '').trim()
           const dcText = dc === undefined ? 'save against your class DC' : `DC ${dc}`
@@ -2083,14 +2083,16 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             club: 'Knock the target up to 10 feet away from you (forced movement).',
             pick: `The target takes ${2 * diceCount} additional damage.`,
             polearm: 'Move the target 5 feet in a direction of your choice (forced movement).',
-            shield: 'Knock the target back 5 feet (forced movement).',
+            shield: summary.weapon.runes.some(rune => runeName(rune) === 'Grievous' && weaponRuneActive(entries, summary.weapon, rune))
+              ? 'Knock the target up to 10 feet away (forced movement).'
+              : 'Knock the target back 5 feet (forced movement).',
             spear: 'The target is clumsy 1 until the start of your next turn.',
             sword: 'The target is off-guard until the start of your next turn.',
           }
           const groupKey = group.toLowerCase()
           const scaldingBrawling = groupKey === 'brawling' && summary.attack.entry?.data.named_weapon_source === 'Scalding Gauntlet'
           const groupEffect = scaldingBrawling
-            ? `Brawling${specialization ? '' : ' (when critical specialization applies)'}: ${groupEffects.brawling}`
+            ? specialization ? `Brawling: ${groupEffects.brawling}` : undefined
             : tekko ? groupEffects.brawling : specialization ? groupEffects[groupKey] : undefined
           const knifeSpecialization = specialization && /^(?:knife|dart|crossbow)$/i.test(group)
           const critical = weaponCriticalDetails(summary.damageParts, summary.attack.animalStrengthCritical, groupEffect,

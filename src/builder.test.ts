@@ -179,15 +179,15 @@ it('grants Solarians Shield Ace Dedication independently of free archetype', ({ 
 
 it('applies Warrior of Legend armor and spear/polearm proficiency rules', () => {
   const fighter = entry('class', 'Fighter', {
-    attack_proficiency: 'Trained in simple weapons, Trained in martial weapons',
+    attack_proficiency: 'Expert in simple weapons, Expert in martial weapons, Expert in unarmed attacks, Trained in advanced weapons',
     defense_proficiency: 'Trained in all armor, Trained in unarmored defense',
   })
-  const expertise = { ...entry('classFeature', 'Fighter Weapon Expertise', { class: 'Fighter' }, 5),
-    description: 'Your proficiency rank for simple and martial weapons increases to expert.' }
-  const mastery = { ...entry('classFeature', 'Weapon Mastery', { class: 'Fighter' }, 13),
-    description: 'Your proficiency rank for simple and martial weapons increases to master.' }
-  const legend = { ...entry('classFeature', 'Weapon Legend', { class: 'Fighter' }, 19),
-    description: 'Your proficiency rank for simple and martial weapons increases to legendary.' }
+  const mastery = { ...entry('classFeature', 'Fighter Weapon Mastery', { class: 'Fighter' }, 5),
+    description: 'Your proficiency rank increases to master with the simple weapons, martial weapons, and unarmed attacks in that group, and to expert with the advanced weapons in that group.' }
+  const legend = { ...entry('classFeature', 'Weapon Legend', { class: 'Fighter' }, 13),
+    description: 'Your proficiency ranks for simple weapons, martial weapons, and unarmed attacks increase to master. Your proficiency rank for advanced weapons increases to expert.' }
+  const versatile = { ...entry('classFeature', 'Versatile Legend', { class: 'Fighter' }, 19),
+    description: 'Your proficiency ranks for simple weapons, martial weapons, and unarmed attacks increase to legendary, and your proficiency rank for advanced weapons increases to master.' }
   const spear = entry('weapon', 'Longspear', {
     weapon_category: 'Martial', weapon_group: 'Polearm', weapon_type: 'Melee', damage: '1d8 piercing', hands: 2,
   })
@@ -198,15 +198,19 @@ it('applies Warrior of Legend armor and spear/polearm proficiency rules', () => 
   const dedication = { name: 'Warrior of Legend Dedication', type: 'Class Feat', level: 2, choice: 'Bludgeoning' }
   const c: Character = { ...base, level: 20, className: 'Fighter', subclass: 'Warrior of Legend',
     conditions: { doomed: 2 }, feats: [dedication] }
-  const entries = [fighter, expertise, mastery, legend, spear, sword, shieldBlock]
+  const entries = [fighter, mastery, legend, versatile, spear, sword, shieldBlock]
   const weapon = (name: string) => ({ id: name, name, potency: 0, striking: 0, runes: [] })
 
   expect(armorRanks(c, [fighter]).Heavy).toBe(0)
-  expect(weaponRanks(c, entries).Martial).toBe(2)
+  expect(weaponRanks(c, entries).Martial).toBe(4)
   expect(weaponAttack(c, entries, weapon('Longspear'))).toMatchObject({
     rank: 4, damage: expect.stringContaining('+2 piercing'), traits: expect.arrayContaining(['Parry']),
   })
-  expect(weaponAttack(c, entries, weapon('Longsword')).rank).toBe(2)
+  expect(weaponAttack(c, entries, weapon('Longsword')).rank).toBe(4)
+  for (const [level, polearmRank, swordRank] of [[4, 2, 2], [5, 3, 2], [12, 3, 2], [13, 4, 3], [18, 4, 3], [19, 4, 4]] as const) {
+    expect(weaponAttack({ ...c, level }, entries, weapon('Longspear')).rank).toBe(polearmRank)
+    expect(weaponAttack({ ...c, level }, entries, weapon('Longsword')).rank).toBe(swordRank)
+  }
   expect(weaponAttack({ ...c, shield: {
     id: 'shield', name: 'Steel Shield', hardness: 5, hp: 20, damage: 0, raised: false, equipped: true,
   } }, entries, weapon('Longspear')).traits).not.toContain('Parry')

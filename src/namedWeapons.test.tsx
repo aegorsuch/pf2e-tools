@@ -2179,15 +2179,45 @@ it('shows Scalding Gauntlet brawling critical specialization and only the higher
     const markup = renderToStaticMarkup(<WeaponList c={{ ...c, className: 'Bard', level, weapons: [gauntlet] }}
       entries={entries} save={() => {}} displayOnly={displayOnly} />)
     expect(markup).toContain(`Crit Damage: ${damage} Persistent Fire.`)
-    expect(markup).toContain('Brawling (when critical specialization applies):')
-    expect(markup).toContain('Fortitude save')
+    expect(markup).not.toContain('Crit Effects: Brawling')
+    expect(markup).not.toContain('when critical specialization applies')
     expect(markup).not.toContain('Crit Effects: Flaming:')
     expect(markup).not.toContain('Crit Effects: Flaming (Greater):')
   }
-  const markup = renderToStaticMarkup(<WeaponList c={{ ...c, className: 'Barbarian', level: 15, weapons: [gauntlet] }}
-    entries={entries} save={() => {}} />)
-  expect(markup).toContain('Crit Effects: Brawling:')
-  expect(markup).not.toContain('Brawling (when critical specialization applies)')
+  for (const displayOnly of [false, true]) for (const level of [4, 15]) {
+    const markup = renderToStaticMarkup(<WeaponList c={{ ...c, className: 'Barbarian', level, weapons: [gauntlet] }}
+      entries={entries} save={() => {}} displayOnly={displayOnly} />)
+    expect(markup.includes('Crit Effects: Brawling:')).toBe(level === 15)
+    expect(markup).not.toContain('when critical specialization applies')
+  }
+})
+
+it('shows Warrior of Legend shield critical specialization when shield proficiency reaches master', () => {
+  const previous = getSettings()
+  onTestFinished(() => updateSettings(previous))
+  updateSettings({ scaleIgroonSpikes: true })
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['Fighter', 'Fighter Weapon Mastery', 'Weapon Legend',
+    'Versatile Legend', 'Shield Spikes', 'Scale of Igroon', 'Longspear', 'Halberd', 'Longsword']
+    .includes(String(hit._source?.name))), 'pf2e')
+  const shield = { id: 'scale', name: 'Scale of Igroon', hardness: 20, hp: 160, damage: 0, raised: false,
+    attachedWeapon: { id: 'spikes', name: 'Shield Spikes', potency: 0, striking: 0, runes: [] } }
+  for (const displayOnly of [false, true]) for (const [level, rank] of [[5, 2], [12, 2], [13, 3], [19, 4]] as const) {
+    const character: Character = { ...c, className: 'Fighter', subclass: 'Warrior of Legend', level, weapons: [], shield }
+    const spikes = ownedWeapons(character, entries).find(weapon => weapon.id === 'spikes')!
+    expect(weaponAttack(character, entries, spikes).rank).toBe(rank)
+    const markup = renderToStaticMarkup(<WeaponList c={character} entries={entries} save={() => {}} displayOnly={displayOnly} />)
+    expect(markup.includes('Knock the target up to 10 feet away (forced movement).')).toBe(level >= 13)
+  }
+  for (const [level, groupRank, otherRank] of [[4, 2, 2], [5, 3, 2], [13, 4, 3], [19, 4, 4]] as const) {
+    const character: Character = { ...c, className: 'Fighter', subclass: 'Warrior of Legend', level }
+    for (const name of ['Longspear', 'Halberd']) expect(weaponAttack(character, entries, owned(name)).rank).toBe(groupRank)
+    expect(weaponAttack(character, entries, owned('Longsword')).rank).toBe(otherRank)
+  }
+  const fighter: Character = { ...c, className: 'Fighter', subclass: 'Warrior of Legend', level: 13, weapons: [],
+    shield: { ...shield, name: 'Steel Shield' } }
+  expect(renderToStaticMarkup(<WeaponList c={fighter} entries={entries} save={() => {}} />))
+    .toContain('Knock the target back 5 feet (forced movement).')
 })
 
 it('labels Scalding Gauntlet variants without repeating the base', () => {

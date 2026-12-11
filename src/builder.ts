@@ -7637,7 +7637,6 @@ function groupRanks<G extends string>(c: Character, entries: ContentEntry[], gro
   const parsed = memoForCharacter(c, entries, `groupRanks:${field}`, groups, () => {
     const ranks = Object.fromEntries(groups.map((g) => [g, 0])) as Record<G, number>
     const applies = field === 'attack_proficiency' ? /weapons?|unarmed attacks?/i : /armor|unarmored defense/i
-    const restrictWarriorLegendMastery = field === 'attack_proficiency' && isWarriorOfLegend(c)
     const mentioned = (text: string) => groups.filter((g) =>
       (new RegExp(`\\b${g}\\b`, 'i').test(text)
         && !(field === 'attack_proficiency' && g === 'Advanced'
@@ -7649,7 +7648,6 @@ function groupRanks<G extends string>(c: Character, entries: ContentEntry[], gro
       for (const m of base.matchAll(/(untrained|trained|expert|master|legendary) in ([^,]+)/gi)) {
         if (!applies.test(m[2])) continue
         const rank = rankFromText(m[1])
-        if (restrictWarriorLegendMastery && rank > 2) continue
         for (const g of mentioned(m[2])) ranks[g] = Math.max(ranks[g], rank)
       }
     }
@@ -7657,13 +7655,11 @@ function groupRanks<G extends string>(c: Character, entries: ContentEntry[], gro
       for (const m of f.description.matchAll(/proficiency ranks? (?:for|in) ([^.]*?) increases? to (expert|master|legendary)/gi)) {
         if (!applies.test(m[1])) continue
         const rank = rankFromText(m[2])
-        if (restrictWarriorLegendMastery && rank > 2) continue
         for (const g of mentioned(m[1])) ranks[g] = Math.max(ranks[g], rank)
       }
       for (const m of f.description.matchAll(/(?:gain (expert|master|legendary) proficiency in|proficiency ranks? increases? to (expert|master|legendary) for) ([^.]+)/gi)) {
         if (!applies.test(m[3])) continue
         const rank = rankFromText(m[1] || m[2])
-        if (restrictWarriorLegendMastery && rank > 2) continue
         for (const g of mentioned(m[3])) ranks[g] = Math.max(ranks[g], rank)
       }
     }
@@ -7832,8 +7828,8 @@ function weaponTraining(c: Character, entries: ContentEntry[], weapon: OwnedWeap
     ? Math.max(favoredWeaponRank, category === 'Advanced' ? ranks.Martial : 0) : 0
   const martialExperience = activeFeatsNamed(c, 'Martial Experience').length > 0
   const expertise = familiarity?.expertise || unconventional && activeFeatsNamed(c, 'Unconventional Expertise').length > 0
-  const warriorLegendRank = isWarriorOfLegend(c) && isWarriorLegendWeapon(entry)
-    ? c.level >= 19 ? 4 : c.level >= 13 ? 3 : 0 : 0
+  const warriorLegendRank = isWarriorOfLegend(c) && isWarriorLegendWeapon(entry) && c.level >= 5
+    ? category === 'Advanced' ? c.level >= 13 ? 3 : 2 : c.level >= 13 ? 4 : 3 : 0
   const swordsGoblinRank = c.systems.includes('pf2e') && activeFeatsNamed(c, 'Swordsgoblin').length
     && /^Explosive Dogslicer(?: \((?:Melee|Ranged)\))?$/i.test(entry?.name ?? weapon.name)
     ? Math.max(...Object.values(ranks), ['Fighter', 'Gunslinger'].includes(c.className ?? '')
