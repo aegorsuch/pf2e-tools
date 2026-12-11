@@ -2170,6 +2170,26 @@ it('shows Scalding Gauntlet Ashen effects in its body instead of attack notes', 
   }
 })
 
+it('shows Scalding Gauntlet brawling critical specialization and only the higher persistent fire', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['Scalding Gauntlets', 'Spiked Gauntlet', 'Flaming', 'Flaming (Greater)',
+    'Ashen', 'Ashen (Greater)'].includes(String(hit._source?.name))), 'pf2e')
+  const gauntlet = owned('Scalding Gauntlet (Spiked Gauntlet)')
+  for (const displayOnly of [false, true]) for (const [level, damage] of [[9, '1d10'], [16, '1d10'], [18, '2d10']] as const) {
+    const markup = renderToStaticMarkup(<WeaponList c={{ ...c, className: 'Bard', level, weapons: [gauntlet] }}
+      entries={entries} save={() => {}} displayOnly={displayOnly} />)
+    expect(markup).toContain(`Crit Damage: ${damage} Persistent Fire.`)
+    expect(markup).toContain('Brawling (when critical specialization applies):')
+    expect(markup).toContain('Fortitude save')
+    expect(markup).not.toContain('Crit Effects: Flaming:')
+    expect(markup).not.toContain('Crit Effects: Flaming (Greater):')
+  }
+  const markup = renderToStaticMarkup(<WeaponList c={{ ...c, className: 'Barbarian', level: 15, weapons: [gauntlet] }}
+    entries={entries} save={() => {}} />)
+  expect(markup).toContain('Crit Effects: Brawling:')
+  expect(markup).not.toContain('Brawling (when critical specialization applies)')
+})
+
 it('labels Scalding Gauntlet variants without repeating the base', () => {
   const entry = { data: { named_weapon_source: 'Scalding Gauntlet', named_weapon_base: 'Clawed Gauntlet' } } as unknown as ContentEntry
   expect(specificMagicItemName(entry)).toBe('Scalding Clawed Gauntlet')

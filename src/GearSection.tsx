@@ -7,7 +7,7 @@ import {
 import { newId } from './db'
 import { hasPersonalUpgradeSlot, aldoriDuelingSwordRunes, armorUpgradeEntries, armorUpgradeEntry, automaticArmorUpgradeUsesSlot, automaticAxeRunes, automaticAxeScaling, blessedShieldBenefit, canEquipShield, canRaiseShield, championBlessings, clanPistolRunes, combinationWeaponRunes, earthbreakerRunes, explosiveDogslicerRunes, energyShieldingVariantId, equippedHands, equippedOtherShield, forceFieldStats, hasDeityWeaponGrant, hasInvestedTrait, investedArmor, investedHandwraps, isEnergyShieldingUpgrade, isFavoredWeapon, isKlarShield, myrmidonPhaseShield, orcKnuckleDaggerRunes, sanguineKlarWeaponRunes, scaleOfIgroonBoss, scaleOfIgroonSpikes, scaleOfIgroonWeaponRunes, shieldSpikesWoundingRunes, shieldAllowsAttachments, shieldAllowsUpgrades, shieldAttachmentOptions, shieldAttachmentSource, shieldBraceEligible, shieldEquipChange, weaponEntry } from './builder'
 import { confirmRemoval } from './confirmRemoval'
-import { hasArmorEntrenchMelee, isAncestralEmbrace, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isIncendiaryArmor, isLibraryRobes, isMountainArmor, isSanguineKlar, isScaleOfIgroonShield, RED_CLOAK_OF_THE_INHERITOR, scaledNamedArmorDescription, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS } from './namedArmor'
+import { hasArmorEntrenchMelee, isAncestralEmbrace, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isIncendiaryArmor, isLibraryRobes, isMountainArmor, isSanguineKlar, RED_CLOAK_OF_THE_INHERITOR, scaledNamedArmorDescription, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS } from './namedArmor'
 import { SourceNote } from './Info'
 import { EntryDescription } from './EntryDescription'
 import { damageGroupingType, DamageRoll, MultipleDamageRoll, spellDamage } from './SpellDamage'
@@ -279,7 +279,7 @@ function highestPersistent<T>(items: T[], valueOf: (item: T) => string) {
   })
 }
 
-function weaponCriticalDetails(parts: DamagePart[], animalStrength: boolean, brawlingEffect?: string, groupBleed?: number, bleedSides = 6) {
+function weaponCriticalDetails(parts: DamagePart[], animalStrength: boolean, brawlingEffect?: string, groupBleed?: number, bleedSides = 6, omitFlamingNote = false) {
   const criticalParts = parts.filter(part => /\bcritical hit\b/i.test(part.note ?? ''))
   if (!criticalParts.length && !animalStrength && !brawlingEffect && groupBleed === undefined) return undefined
   const damage = parts.flatMap(part => {
@@ -301,7 +301,8 @@ function weaponCriticalDetails(parts: DamagePart[], animalStrength: boolean, bra
   const uniqueDamage = [...groupedDamage].sort(([a], [b]) =>
     a.replace(/^persistent\s+/i, '').localeCompare(b.replace(/^persistent\s+/i, '')))
     .map(([type, values]) => values.join(/^persistent\b/i.test(type) ? ' or ' : ' + '))
-  const notes = criticalParts.filter(part => part.source !== 'Skeletal Claw').map(part =>
+  const notes = criticalParts.filter(part => part.source !== 'Skeletal Claw'
+    && !(omitFlamingNote && (part.source === 'Flaming' || part.source === 'Flaming (Greater)'))).map(part =>
     `${part.source}: ${part.source === 'Vitalizing (Greater)'
       ? 'Target is enfeebled 1 and stupefied 1 while the persistent damage lasts.' : part.note}`)
   return [
@@ -2087,10 +2088,14 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             sword: 'The target is off-guard until the start of your next turn.',
           }
           const groupKey = group.toLowerCase()
-          const groupEffect = tekko ? groupEffects.brawling : specialization ? groupEffects[groupKey] : undefined
+          const scaldingBrawling = groupKey === 'brawling' && summary.attack.entry?.data.named_weapon_source === 'Scalding Gauntlet'
+          const groupEffect = scaldingBrawling
+            ? `Brawling${specialization ? '' : ' (when critical specialization applies)'}: ${groupEffects.brawling}`
+            : tekko ? groupEffects.brawling : specialization ? groupEffects[groupKey] : undefined
           const knifeSpecialization = specialization && /^(?:knife|dart|crossbow)$/i.test(group)
           const critical = weaponCriticalDetails(summary.damageParts, summary.attack.animalStrengthCritical, groupEffect,
-            knifeSpecialization ? summary.attack.item : undefined, /^crossbow$/i.test(group) ? 8 : 6)
+            knifeSpecialization ? summary.attack.item : undefined, /^crossbow$/i.test(group) ? 8 : 6,
+            summary.attack.entry?.data.named_weapon_source === 'Scalding Gauntlet')
           return <>
           <WeaponAttackBonuses label={`${displayName} ${summary.form ? `${summary.form} ` : ''}attack`} attack={summary.attack}
             kind={attackKind(summary)} range={inlineRange(summary) ? summary.attack.range : undefined}
@@ -3336,12 +3341,6 @@ export function ArmorList({ c, entries, save, part = 'all', hideSummaryShieldHea
             note="Material special effects are not applied automatically." />}
           <div className="row">
             <ShieldHitPoints c={c} entries={entries} save={save} shield={shield} />
-            {isScaleOfIgroonShield(shield.name) && <button type="button"
-              aria-label="Recover 4 HP (start of wielder’s turn)" title="Recover 4 HP (start of wielder’s turn)"
-              disabled={equipped?.id !== shield.id || shield.damage <= 0}
-              onClick={() => save({ shield: { ...shield, damage: Math.max(0, shield.damage - 4) } })}>
-              +4 HP
-            </button>}
           </div>
           {scaleOfIgroonName(shield.name) === SCALE_OF_IGROON_FORTRESS && !activeFeatsNamed(c, 'Great Shield Mastery').length && <label>
             <input type="checkbox" aria-label="Taking Cover behind Fortress Shield"

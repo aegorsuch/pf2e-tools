@@ -2731,7 +2731,7 @@ it.each(['Lesser', 'Moderate', 'Major'] as const)('protects installed %s reinfor
   expect(unblessed).toContain(`aria-label="Remove Reinforcing Rune (${rune}) rune"`)
 })
 
-it('limits Scale of Igroon construction and places compact recovery beside damage', () => {
+it('limits Scale of Igroon construction without a recovery button', () => {
   const entries = ['Shield Spikes', 'Shield Pistol', 'Shield Boss'].map(name => ({ ...weapon, id: name, name }))
   let c: Character = { ...character([]), weapons: [],
     shield: { id: 'scale', name: 'Scale of Igroon', hardness: 20, hp: 160, damage: 6, raised: false,
@@ -2749,22 +2749,8 @@ it('limits Scale of Igroon construction and places compact recovery beside damag
   expect(markup()).toContain('>Shield Boss</option>')
   expect(markup()).toContain('>Shield Spikes</option>')
   expect(markup()).not.toContain('Shield Pistol')
-  expect(markup()).toContain('>+4 HP</button>')
-  const row = () => findElement(ArmorList({ c, entries, save, part: 'shield' }), e =>
-    e.props.className === 'row' && !!findElement(e.props.children as ReactNode,
-      child => child.props['aria-label'] === 'Recover 4 HP (start of wielder’s turn)'))!
-  const recover = () => findElement(row(), e => e.props['aria-label'] === 'Recover 4 HP (start of wielder’s turn)')!
-  const heal = () => (recover().props.onClick as () => void)()
-  heal()
-  expect(c.shield?.damage).toBe(2)
-  for (const header of headers()) expect(header).toContain(' 158/160</strong>')
-  heal()
-  expect(c.shield?.damage).toBe(0)
-  for (const header of headers()) expect(header).toContain(' 160/160</strong>')
-  expect(recover().props.disabled).toBe(true)
-  c = { ...c, shield: { ...c.shield!, damage: 8, equipped: false } }
-  expect(recover().props.disabled).toBe(true)
-  c = { ...c, shield: { ...c.shield!, equipped: true } }
+  expect(markup()).not.toContain('>+4 HP</button>')
+  expect(markup()).not.toContain('aria-label="Recover 4 HP (start of wielder’s turn)"')
   const attachment = findElement(ShieldAttachment({ c, entries, save, shield: c.shield! }), e => e.type === 'select')!
   const select = (name: string) => (attachment.props.onChange as (event: { target: { value: string } }) => void)({ target: { value: name } })
   select('Shield Pistol')
