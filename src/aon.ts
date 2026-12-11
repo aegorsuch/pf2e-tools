@@ -346,6 +346,17 @@ export function mapAonHit(hit: Hit, system: GameSystem, normalizeParagraph = pla
     ? text(s.markdown).replace(/^[\s\S]*?\*\*Source\*\*[^\n]*\n/i, '')
     : embeddedWay ? text(s.text).replace(/^.*?\bpg\. \d+\s*/, '').replace(/&amp;/g, '&')
     : kind === 'subclass' ? text(s.markdown).replace(/<title\b[^>]*\bright="(Level \d+)"[^>]*>([^<]*)<\/title>/g, '\n\n$1 $2\n\n') : text(s.markdown)
+  if (kind === 'weapon' && traits.some(trait => /^scatter$/i.test(trait.trim()))) {
+    const form = /\((Melee|Ranged)\)$/i.exec(name)?.[1]
+    const traitSection = (form
+      ? new RegExp(`<title\\b[^>]*>\\s*${form}\\s*<\\/title>\\s*<traits\\b[^>]*>([\\s\\S]*?)<\\/traits>`, 'i').exec(markdown)?.[1]
+      : /<traits\b[^>]*>([\s\S]*?)<\/traits>/i.exec(markdown)?.[1]) ?? ''
+    const radius = /<trait\b[^>]*\blabel="scatter\s+(\d+)\s*(?:ft\.?|feet)\s*"[^>]*>/i.exec(traitSection)?.[1]
+    if (radius) {
+      const index = traits.findIndex(trait => /^scatter$/i.test(trait.trim()))
+      traits[index] = `Scatter ${radius}`
+    }
+  }
   const familiarRules = kind === 'familiar' ? markdown
     .replace(/<title\b[^>]*>[\s\S]*?<\/title>/i, '')
     .replace(/<column\b[^>]*>[\s\S]*?<\/column>/gi, '')

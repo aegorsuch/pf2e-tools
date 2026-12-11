@@ -177,7 +177,7 @@ it('grants Shirren jaws only with its ancestral unarmed feat', () => {
     .some(weapon => weapon.id === jaws.id)).toBe(false)
 })
 
-it('grants Goblin jaws and applies Chew Through Wires only to melee unarmed attacks', () => {
+it('grants Goblin teeth and applies Chew Through Wires only to melee unarmed attacks', () => {
   const data = mapAonHits(hits.filter(hit => ['Ancestral Unarmed Attack', 'Chew Through Wires'].includes(String(hit._source?.name))), 'sf2e')
   const feat = data.find(entry => entry.kind === 'feat' && entry.name === 'Ancestral Unarmed Attack' && entry.traits.includes('Goblin'))!
   const c: Character = { ...base, ancestry: 'Goblin', level: 5, feats: [
@@ -185,10 +185,17 @@ it('grants Goblin jaws and applies Chew Through Wires only to melee unarmed atta
     { name: 'Chew Through Wires', type: 'Ancestry Feat', level: 5 },
   ] }
   const jaws = ownedWeapons(c, data).find(weapon => weapon.id === 'sf2e:goblin:jaws')!
+  expect(jaws.name).toBe('Teeth')
+  expect(ownedWeapons({ ...c, feats: [{ ...c.feats[0], choice: 'Teeth' }] }, data)
+    .some(weapon => weapon.id === jaws.id && weapon.name === 'Teeth')).toBe(true)
   expect(weaponEntry(data, jaws.name, jaws.id)?.data.damage).toBe('1d6 piercing')
   expect(weaponAttack(c, data, jaws)).toMatchObject({
     traits: expect.arrayContaining(['Finesse', 'Unarmed', 'Razing']), criticalSpecialization: true })
   expect(weaponAttack({ ...c, feats: c.feats.slice(0, 1) }, data, jaws).traits).not.toContain('Razing')
+  const saved = { ...jaws, name: 'Jaws', potency: 2, runes: ['Flaming'] }
+  const restored = ownedWeapons({ ...c, weapons: [saved] }, data).filter(weapon => weapon.id === jaws.id)
+  expect(restored).toEqual([{ ...saved, name: 'Teeth' }])
+  expect(weaponAttack(c, data, restored[0]).damage).toBe(weaponAttack(c, data, jaws).damage)
   expect(ownedWeapons({ ...c, feats: [], weapons: [jaws] }, data)).not.toContainEqual(jaws)
   const ranged: ContentEntry = { ...weaponEntry(data, jaws.name, jaws.id)!, id: 'ranged-unarmed', name: 'Ranged Unarmed',
     data: { weapon_category: 'Unarmed', weapon_type: 'Ranged', range: 30, damage: '1d6 fire', hands: 0 } }

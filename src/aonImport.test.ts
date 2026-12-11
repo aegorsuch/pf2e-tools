@@ -20,6 +20,19 @@ vi.mock('./db', () => ({
 }))
 afterEach(() => vi.unstubAllGlobals())
 
+it('imports Scatter radii from the matching weapon form', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['Explosive Dogslicer (Melee)', 'Explosive Dogslicer (Ranged)',
+    'Blunderbuss', 'Dragon-Mouth Pistol'].includes(String(hit._source?.name))), 'pf2e')
+  expect(entries.find(entry => entry.name === 'Explosive Dogslicer (Ranged)')?.traits).toContain('Scatter 5')
+  expect(entries.find(entry => entry.name === 'Explosive Dogslicer (Melee)')?.traits).not.toContain('Scatter 5')
+  expect(entries.find(entry => entry.name === 'Blunderbuss')?.traits).toContain('Scatter 10')
+  expect(entries.find(entry => entry.name === 'Dragon-Mouth Pistol')?.traits).toContain('Scatter 5')
+  const unknown = mapAonHit({ _id: 'unknown', _source: { name: 'Unknown', category: 'weapon',
+    trait: ['Scatter'], markdown: '<traits><trait label="Scatter" /></traits>' } }, 'pf2e')
+  expect(unknown?.traits).toEqual(['Scatter'])
+})
+
 it('preserves paragraph normalization when importing repeated text', () => {
   const hits = [
     { _id: 'first', _source: { name: 'First', category: 'spell',

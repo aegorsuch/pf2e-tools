@@ -8799,12 +8799,13 @@ const graftAttacks: ContentEntry[] = [
   { ...FIST, id: 'sf2e:augmentation:hook-claws', name: 'Claws', systems: ['sf2e'],
     traits: ['Agile', 'Finesse', 'Unarmed'], data: { ...FIST.data, weapon_group: 'Brawling', damage: '1d6 slashing', augmentation: 'Hook Claws' } },
 ]
-const goblinJaws: ContentEntry = { ...shirrenJaws, id: 'sf2e:goblin:jaws',
+const goblinJaws: ContentEntry = { ...shirrenJaws, id: 'sf2e:goblin:jaws', name: 'Teeth',
+  description: 'Ancestral Unarmed Attack grants a teeth unarmed attack.',
   data: { ...shirrenJaws.data, url: 'https://2e.aonsrd.com/feats/2246-ancestral-unarmed-attack' } }
 function hasGoblinJaws(c: Character, entries: ContentEntry[]) {
   return c.systems.includes('sf2e') && activeFeatsNamed(c, 'Ancestral Unarmed Attack').some(feat => {
     const source = selectedFeatEntry(c, entries, feat.name, feat.sourceId)
-    return (!feat.choice || /^jaws?$/i.test(feat.choice))
+    return (!feat.choice || /^(?:jaws?|teeth)$/i.test(feat.choice))
       && (source?.traits.some(trait => trait.toLowerCase() === 'goblin')
         || (!source || source.traits.some(trait => trait.toLowerCase() === 'ancestry')) && ancestryFeatTraits(c).includes('goblin'))
   })
@@ -9840,6 +9841,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
       || [...selectedAttacks, ...untamedAttacks].some((entry) => entry.name === weapon.name)))
     .map((weapon) => bestialWeapon(weapon.id) ? { ...weapon, name: bestialWeapon(weapon.id)!.name }
       : weapon.id === 'sf2e:pahtra:claw' && weapon.name !== 'Claws' ? { ...weapon, name: 'Claws' }
+      : weapon.id === goblinJaws.id && weapon.name !== goblinJaws.name ? { ...weapon, name: goblinJaws.name }
       : ['witch:jaws', 'witch:jaws:wild'].includes(weapon.id) ? { ...weapon, name: 'Teeth' }
       : weapon.id === GAUNTLET.id && gauntlet && weapon.name !== gauntlet.name ? { ...weapon, name: gauntlet.name } : weapon)
   for (const entry of [...(ironFists ? [IRON_FIST] : []), ...(tusks ? [ORC_TUSKS] : []), ...iruxiAttacks, ...automatonAttacks, ...fadrimAttacks, ...fleshwarpAttacks, ...lamashtuAttacks, ...(venomSpur ? [VENOM_SPUR] : []), ...energyBlasts, ...skyfireWings, ...fireTalons, ...stanceSpellAttacks, ...nephilimSelected, ...tenguBite, ...nativeJaws, ...shirrenAttacks, ...goblinAttacks, ...mutantAttacks, ...ijtikriAttacks, ...lashingAttacks, ...naniteAttacks, ...brutalAttacks, ...predatoryAttacks, ...witchSelected, ...venomousJaws,

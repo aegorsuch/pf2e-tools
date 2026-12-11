@@ -323,6 +323,7 @@ it('scales both explosive dogslicer modes and Swordsgoblin proficiency', () => {
     expect(familiar).not.toContain('<summary>Grievous</summary>')
     expect(familiar).not.toContain('Flaming (Greater): 2d10 persistent fire damage on a critical hit')
     expect(familiar).toContain('<summary>Ashen</summary><p>On hit, target must attempt a DC 35 Will save')
+    expect(familiar).toContain('>Scatter 5</button>')
     expect(render({ ...alchemist, feats: [] })).not.toContain('Crit Effects: The target is off-guard')
   }
 })
