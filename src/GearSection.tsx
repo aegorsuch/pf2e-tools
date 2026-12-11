@@ -301,7 +301,7 @@ function weaponCriticalDetails(parts: DamagePart[], animalStrength: boolean, bra
   const uniqueDamage = [...groupedDamage].sort(([a], [b]) =>
     a.replace(/^persistent\s+/i, '').localeCompare(b.replace(/^persistent\s+/i, '')))
     .map(([type, values]) => values.join(/^persistent\b/i.test(type) ? ' or ' : ' + '))
-  const notes = criticalParts.filter(part => part.source !== 'Skeletal Claw'
+  const notes = criticalParts.filter(part => part.source !== 'Skeletal Claw' && part.source !== 'Poison (Greater)'
     && !(omitFlamingNote && (part.source === 'Flaming' || part.source === 'Flaming (Greater)'))).map(part =>
     `${part.source}: ${part.source === 'Vitalizing (Greater)'
       ? 'Target is enfeebled 1 and stupefied 1 while the persistent damage lasts.' : part.note}`)
@@ -1732,7 +1732,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
       potency: Math.max(weapon.potency, builtIn?.potency ?? 0), striking: Math.max(weapon.striking, builtIn?.striking ?? 0),
       material: stoneraiser ? effective.material : weapon.material,
       runes: [...(stoneraiser ? effective.runes : weapon.runes)].sort() })
-      .filter(([name, value]) => !['id', 'stowed', 'handsHeld', 'handPair', 'quantity', 'thrownSpent', 'stoneraiserUsed', 'stoneraiserSpent'].includes(name)
+      .filter(([name, value]) => !['id', 'stowed', 'handsHeld', 'handPair', 'quantity', 'thrownSpent', 'stoneraiserUsed', 'stoneraiserSpent', 'sweepingSlashSpent'].includes(name)
         && value !== undefined && value !== false && !(Array.isArray(value) && value.length === 0))
       .sort(([a], [b]) => a.localeCompare(b))) : undefined
     const group = key && grouped.get(key)
@@ -2289,6 +2289,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           ? { name: 'Shadow Duplicate', field: 'shadowDuplicateSpent' as const }
           : namedSource === "Ugly Cute's Gift" ? { name: "Ugly Cute's Favor", field: 'uglyCuteFavorSpent' as const }
           : namedSource === 'Skeletal Claw' ? { name: 'Bolster Undead', field: 'skeletalClawSpent' as const }
+          : namedSource === 'Bloody Fang' ? { name: 'Sweeping Slash', field: 'sweepingSlashSpent' as const }
           : namedSource === "Clear Cutter's Hatchet" ? { name: 'Mow Down', field: 'mowDownSpent' as const } : undefined
         const dawnMatch = /^(\d+)d(\d+)([+-]\d+)?/.exec(a.damage)
         const dawnDamage = dawnMatch ? { dice: Number(dawnMatch[1]), sides: Number(dawnMatch[2]), bonus: Number(dawnMatch[3] ?? 0) } : undefined
@@ -2366,6 +2367,13 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                   damage={ability.name === 'Mow Down'
                     ? { label: 'Damage', dice: 5, sides: 6, type: 'slashing' }
                     : { label: 'Damage', dice: 1, sides: 10, type: 'persistent fire' }} /></span>}
+              {namedSource === 'Bloody Fang' && ability.name === 'Sweeping Slash'
+                && <span onClick={event => event.stopPropagation()}>
+                  <DamageRoll name="Sweeping Slash" toggleResult resultOnButton omitDamageLabel
+                    damage={{ label: 'Damage', dice: 15, sides: 6, type: 'slashing' }} />
+                  <DamageRoll name="Sweeping Slash bleed" toggleResult resultOnButton omitDamageLabel
+                    damage={{ label: 'Damage', dice: 1, sides: 6, type: 'persistent bleed' }} />
+                </span>}
               {namedSource === 'Blade of the Black Sovereign' && ability.name === 'Electric Arc'
                 && <span onClick={event => event.stopPropagation()}><DamageRoll name="Electric Arc" toggleResult resultOnButton omitDamageLabel
                   damage={spellDamage('Electric Arc', 8)[0]} /></span>}
@@ -2436,6 +2444,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 thrownSpent: (last.thrownSpent ?? []).filter(index => index < count - 1),
                 stoneraiserSpent: (last.stoneraiserSpent ?? []).filter(index => index < count - 1),
                 ...(last.mowDownSpent ? { mowDownSpent: last.mowDownSpent.filter(index => index < count - 1) } : {}),
+                ...(last.sweepingSlashSpent ? { sweepingSlashSpent: last.sweepingSlashSpent.filter(index => index < count - 1) } : {}),
                 ...(last.shadowDuplicateSpent ? { shadowDuplicateSpent: last.shadowDuplicateSpent.filter(index => index < count - 1) } : {}),
                 ...(last.skeletalClawSpent ? { skeletalClawSpent: last.skeletalClawSpent.filter(index => index < count - 1) } : {}),
                 ...(last.uglyCuteFavorSpent ? { uglyCuteFavorSpent: last.uglyCuteFavorSpent.filter(index => index < count - 1) } : {}) })

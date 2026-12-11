@@ -208,6 +208,18 @@ it('shows only the highest persistent bleed in the crit damage', () => {
   expect(markup).not.toContain('Persistent Bleed or')
 })
 
+it('keeps greater Poison critical damage without repeating its critical effect', () => {
+  const c: Character = { ...character([]), className: 'Bard', level: 20,
+    weapons: [{ id: 'w', name: weapon.name, potency: 3, striking: 3, runes: ['Poison (Greater)', 'Frost'] }] }
+  for (const displayOnly of [false, true]) {
+    const markup = renderToStaticMarkup(<WeaponList c={c} entries={[weapon]} save={() => {}} displayOnly={displayOnly} />)
+    expect(markup).toContain('2d10 Persistent Poison')
+    expect(markup).not.toContain('Crit Effects: Poison (Greater):')
+    expect(markup).not.toContain('poison damage from this weapon ignores poison resistance.')
+    expect(markup).toContain('Frost: Critical hit: DC 24 Fortitude')
+  }
+})
+
 it('omits the redundant attack stats for ordinary weapons while retaining traits', () => {
   const markup = renderToStaticMarkup(<WeaponList c={character([])} entries={[weapon]} save={() => {}} />)
   expect(markup).not.toContain('class="gear-stats"')

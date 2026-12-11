@@ -1657,7 +1657,7 @@ it('orders equipment groups alphabetically and separates grafts and tattoos from
     expect(bombs).toContain("Alchemist&#x27;s Fire")
     expect(bombs).toContain('<span>8</span>')
     expect(bombs).not.toContain('aria-label="Add Bombs"')
-    expect(markup).toContain('<span>9 Weapons,')
+    expect(markup).toContain('<span>1 Weapons,')
     expect(equipment).not.toContain("Alchemist&#x27;s Fire")
   } finally { content.entries = [] }
 })

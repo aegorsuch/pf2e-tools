@@ -96,6 +96,7 @@ export interface OwnedWeapon {
   stoneraiserUsed?: boolean
   stoneraiserSpent?: number[]
   mowDownSpent?: number[]
+  sweepingSlashSpent?: number[]
   shadowDuplicateSpent?: number[]
   uglyCuteFavorSpent?: number[]
   uglyCuteFavorActive?: boolean

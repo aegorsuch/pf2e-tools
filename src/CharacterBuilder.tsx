@@ -891,7 +891,6 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const allOwnedWeapons = ownedWeapons(c, entries)
   const weaponCount = allOwnedWeapons.filter(weapon => !(weapon.attachedTo && ['Bayonet', 'Reinforced Stock'].includes(weapon.name)
     && allOwnedWeapons.some(source => source.id === weapon.attachedTo && source.attachedWeapon === weapon.name))).length
-    + groupQuantity('Bombs')
   const preparationCounts = preparedByCategories(c, entries)
   const bombsPrepared = preparationCounts.Bombs
   const mutagensPrepared = preparationCounts.Mutagens

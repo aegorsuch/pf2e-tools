@@ -79,6 +79,7 @@ const BASES: Record<string, string[]> = {
 const DAWN_MELEE_FORMS = ['Gaff', 'War Gavel']
 
 const ACTIONS: Record<string, { name: string; actions: string }[]> = {
+  'Bloody Fang': [{ name: 'Sweeping Slash', actions: 'Two Actions' }],
   'Blood-Drinker': [{ name: 'Drink Blood', actions: 'Reaction' }, { name: 'Wall of Sabers', actions: 'Two Actions' }],
   'Bloodstride Blade': [{ name: 'Call of the Bloodthirst', actions: 'Reaction' }],
   'Crimson Bluff': [{ name: 'Shimmer Step', actions: 'Two Actions' }, { name: 'Swap Places', actions: 'Reaction' }],
