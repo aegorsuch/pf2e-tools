@@ -2098,7 +2098,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               : 'Knock the target back 5 feet (forced movement).',
             spear: 'The target is clumsy 1 until the start of your next turn.',
             sword: summary.weapon.runes.some(rune => runeName(rune) === 'Grievous' && weaponRuneActive(entries, summary.weapon, rune))
-              ? 'Grievous: The target is off-guard until the end of your next turn.'
+              ? 'The target is off-guard until the end of your next turn.'
               : 'The target is off-guard until the start of your next turn.',
           }
           const groupKey = group.toLowerCase()

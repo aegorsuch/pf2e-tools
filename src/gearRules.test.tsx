@@ -319,11 +319,11 @@ it('scales both explosive dogslicer modes and Swordsgoblin proficiency', () => {
       expect(weaponAttack({ ...alchemist, feats: [] }, entries, current).criticalSpecialization).toBe(false)
     }
     const familiar = render(alchemist)
-    expect(familiar).toContain('Crit Effects: Grievous: The target is off-guard until the end of your next turn.')
+    expect(familiar).toContain('Crit Effects: The target is off-guard until the end of your next turn.')
     expect(familiar).not.toContain('<summary>Grievous</summary>')
     expect(familiar).not.toContain('Flaming (Greater): 2d10 persistent fire damage on a critical hit')
     expect(familiar).toContain('<summary>Ashen</summary><p>On hit, target must attempt a DC 35 Will save')
-    expect(render({ ...alchemist, feats: [] })).not.toContain('Crit Effects: Grievous: The target is off-guard')
+    expect(render({ ...alchemist, feats: [] })).not.toContain('Crit Effects: The target is off-guard')
   }
 })
 
