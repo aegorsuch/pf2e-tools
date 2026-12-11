@@ -11310,7 +11310,8 @@ export function effectiveHandwraps(c: Character, entries: ContentEntry[] = []): 
   }
   const automatic = automaticWeaponFundamentals(c.level)
   const potency = Math.max(handwraps.potency, automatic.potency)
-  const mutagenist = alchemistFields(c, entries).includes('Mutagenist')
+  const mutagenist = c.systems.includes('pf2e') && c.className === 'Alchemist' && c.level >= 1
+    && selectedSubclass(c, entries) === 'Mutagenist'
   const free = [...(potency >= 2 ? ['Grappling'] : []), ...(potency >= 3
     ? [mutagenist ? c.level >= 15 ? 'Corrosive (Greater)' : 'Corrosive' : 'Shoving'] : [])]
   const runeLimit = maxPropertyRunes(potency, 'Orichalcum')

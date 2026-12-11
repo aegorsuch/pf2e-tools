@@ -3501,7 +3501,7 @@ it('keeps material precedence and ignores deleted or non-item duplicates across 
   expect(render(entries)).toContain('First active grade.')
 })
 
-it('replaces automatic Shoving with scaling Corrosive for Mutagenist handwraps', () => {
+it('replaces automatic Shoving with scaling Corrosive only for a primary Mutagenist field', () => {
   const c: Character = { ...character([]), className: 'Alchemist', subclass: 'Mutagenist', level: 14,
     handwraps: { potency: 3, striking: 1, runes: ['Shoving', 'Corrosive', 'Flaming'] } }
   const before = JSON.stringify(c)
@@ -3511,6 +3511,19 @@ it('replaces automatic Shoving with scaling Corrosive for Mutagenist handwraps',
   expect(effectiveWeapon({ ...c, level: 20 }, [IRUXI_CLAWS], claws).runes)
     .toEqual(expect.arrayContaining(['Corrosive (Greater)']))
   expect(effectiveHandwraps({ ...c, subclass: 'Bomber' })?.runes).toContain('Shoving')
+  const versatile: Character = { ...c, subclass: 'Bomber', feats: [
+    { name: 'Versatile Researcher', type: 'Class Feat', level: 12, choice: 'Mutagenist' },
+  ], handwraps: { potency: 3, striking: 1, runes: [] } }
+  expect(effectiveHandwraps(versatile)?.runes).toEqual(['Grappling', 'Shoving'])
+  expect(effectiveHandwraps({ ...versatile, subclass: undefined })?.runes).toEqual(['Grappling', 'Shoving'])
+  expect(effectiveHandwraps({ ...versatile, subclass: 'Mutagenist' })?.runes).toEqual(['Grappling', 'Corrosive'])
+  expect(effectiveHandwraps({ ...versatile, className: 'Fighter', subclass: 'Mutagenist' })?.runes)
+    .toEqual(['Grappling', 'Shoving'])
+  const field: ContentEntry = { ...weapon, id: 'mutagenist', name: 'Mutagenist', kind: 'subclass',
+    data: { class: 'Alchemist' } }
+  const imported: Character = { ...versatile, subclass: undefined,
+    imported: { source: 'pathbuilder', raw: { build: { class: 'Alchemist', specials: ['Mutagenist'] } }, unmapped: [] } }
+  expect(effectiveHandwraps(imported, [field])?.runes).toEqual(['Grappling', 'Corrosive'])
   expect(effectiveHandwraps({ ...c, handwraps: { potency: 1, striking: 0, runes: [] }, level: 9 })?.runes).toEqual([])
   expect(JSON.stringify(c)).toBe(before)
 })
