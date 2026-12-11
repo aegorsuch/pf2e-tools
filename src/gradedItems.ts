@@ -17,9 +17,23 @@ const isGadgetItem = (entry: Pick<ContentEntry, 'traits'>) => entry.traits.some(
 const isPotionItem = (entry: Pick<ContentEntry, 'traits'>) => entry.traits.some(trait => trait.toLowerCase() === 'potion')
 const isElixirItem = (entry: Pick<ContentEntry, 'traits'>) => entry.traits.some(trait => trait.toLowerCase() === 'elixir')
 const isTalismanItem = (entry: Pick<ContentEntry, 'traits'>) => entry.traits.some(trait => trait.toLowerCase() === 'talisman')
+const SCALING_GRAFTS = new Set(['Spry Sinews', 'Bristling Spines', 'Camouflaging Chromatophores', 'Gliding Membranes'])
+const GRAFT_UPGRADES: Record<string, string> = {
+  'Whip Tail': 'Whip Tail', 'Constricting Whip Tail': 'Whip Tail',
+  'Sharpened Canines': 'Sharpened Canines', 'Bleeding Canines': 'Sharpened Canines',
+  'Slashing Claws': 'Slashing Claws', 'Deadly Slashing Claws': 'Slashing Claws',
+}
+const scalingGraftBase = (name: string) => GRAFT_UPGRADES[name] ?? GRADED_NAME.exec(name)?.[1] ?? name
+const isScalingGraft = (entry: ContentEntry) => entry.systems.includes('pf2e')
+  && String(entry.data.item_category ?? '').toLowerCase() === 'grafts'
+  && (SCALING_GRAFTS.has(scalingGraftBase(entry.name)) || Object.hasOwn(GRAFT_UPGRADES, entry.name))
+export const sameScalingGraft = (entry: ContentEntry, name: string) =>
+  isScalingGraft(entry) && scalingGraftBase(entry.name) === scalingGraftBase(name)
 const isBatchItem = (entry: ContentEntry) => isBomb(entry) || isMutagen(entry) || isGadgetItem(entry)
 const levelGraded = (entry: ContentEntry) => isBatchItem(entry) || isPotionItem(entry) || isElixirItem(entry) || isTalismanItem(entry)
+  || isScalingGraft(entry)
 const hasGrade = (entry: ContentEntry) => GRADED_NAME.test(entry.name)
+  || isScalingGraft(entry) && scalingGraftBase(entry.name) !== entry.name
   || isTalismanItem(entry) && TALISMAN_GRADE.test(entry.name)
   || (isBomb(entry) || isGadgetItem(entry) || isPotionItem(entry) || isElixirItem(entry) || isTalismanItem(entry)) && PREFIX_GRADED_ITEM.test(entry.name)
 
@@ -35,14 +49,14 @@ function families(entries: ContentEntry[]) {
       || !GRADED_CATEGORIES.has(String(entry.data.item_category ?? '').toLowerCase()) && !levelGraded(entry)
       || entry.traits.some(trait => trait.toLowerCase() === 'consumable')
         && !levelGraded(entry) && !entry.traits.some(trait => ALWAYS_GRADED_TRAITS.includes(trait.toLowerCase()))) continue
-    const base = gradedItemBase(entry)
+    const base = isScalingGraft(entry) ? scalingGraftBase(entry.name) : gradedItemBase(entry)
     const key = `${[...entry.systems].sort().join(',')}|${String(entry.data.item_category)}|${base}`
     groups.set(key, [...(groups.get(key) ?? []), entry])
   }
   index = { byId: new Map(), byName: new Map() }
   for (const group of groups.values()) {
     if (group.length < 2 || !group.some(hasGrade)) continue
-    group.sort((a, b) => a.level - b.level)
+    group.sort((a, b) => a.level - b.level || (isScalingGraft(a) ? Number(hasGrade(a)) - Number(hasGrade(b)) : 0))
     for (const entry of group) {
       index.byId.set(entry.id, group)
       if (!index.byName.has(entry.name)) index.byName.set(entry.name, group)

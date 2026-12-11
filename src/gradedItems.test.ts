@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ablativePlatingChange, temporaryHpGrant, upgradeRune } from './builder'
+import { ablativePlatingChange, ownedWeapons, temporaryHpGrant, upgradeRune, weaponEntry } from './builder'
 import { isLowestGrade, withUpgradedGradedGear } from './gradedItems'
 import { SUPERIOR_DATAJACK } from './supplemental'
 import { mapAonHits } from './aon'
@@ -62,6 +62,49 @@ describe('graded gear follows character level', () => {
     expect(upgradeRune(runes, 'Weapon', 'Flaming', 14)).toBe('Flaming')
     expect(upgradeRune(runes, 'Weapon', 'Flaming', 15)).toBe('Flaming (Greater)')
     expect(upgradeRune(runes, 'Weapon', 'Flaming (Greater)', 3)).toBe('Flaming (Greater)')
+  })
+
+  it('groups and scales the requested grafts without changing saved equipment', () => {
+    const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+    const names = ['Spry Sinews', 'Bristling Spines', 'Camouflaging Chromatophores', 'Gliding Membranes']
+    const entries = mapAonHits(hits.filter(hit => names.some(name =>
+      String(hit._source?.name) === name || String(hit._source?.name).startsWith(`${name} (`))), 'pf2e')
+    expect(entries.filter(entry => isLowestGrade(entries, entry)).map(entry => entry.name).sort()).toEqual([...names].sort())
+    const c = { level: 1, systems: ['pf2e'], equipment: names.map(name => ({ name, qty: 1, group: 'Grafts' })) } as unknown as Character
+    for (const [level, expected] of [
+      [3, ['Spry Sinews (Lesser)', 'Bristling Spines (Moderate)', 'Camouflaging Chromatophores', 'Gliding Membranes (Lesser)']],
+      [4, ['Spry Sinews (Lesser)', 'Bristling Spines (Moderate)', 'Camouflaging Chromatophores (Lesser)', 'Gliding Membranes (Lesser)']],
+      [7, ['Spry Sinews (Lesser)', 'Bristling Spines (Greater)', 'Camouflaging Chromatophores (Lesser)', 'Gliding Membranes (Greater)']],
+      [9, ['Spry Sinews (Lesser)', 'Bristling Spines (Greater)', 'Camouflaging Chromatophores (Greater)', 'Gliding Membranes (Greater)']],
+      [11, ['Spry Sinews (Greater)', 'Bristling Spines (Greater)', 'Camouflaging Chromatophores (Greater)', 'Gliding Membranes (Greater)']],
+    ] as const) {
+      expect(withUpgradedGradedGear({ ...c, level }, entries).equipment.map(item => item.name)).toEqual(expected)
+    }
+    expect(c.equipment.map(item => item.name)).toEqual(names)
+    expect(withUpgradedGradedGear({ ...c, level: 1,
+      equipment: [{ name: 'Spry Sinews (Greater)', qty: 1 }] }, entries).equipment[0].name).toBe('Spry Sinews (Greater)')
+  })
+
+  it('groups differently named graft upgrades and scales their granted attacks', () => {
+    const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+    const names = ['Whip Tail', 'Constricting Whip Tail', 'Sharpened Canines', 'Bleeding Canines',
+      'Slashing Claws', 'Deadly Slashing Claws']
+    const entries = mapAonHits(hits.filter(hit => names.includes(String(hit._source?.name))), 'pf2e')
+    expect(entries.filter(entry => isLowestGrade(entries, entry)).map(entry => entry.name).sort())
+      .toEqual(['Sharpened Canines', 'Slashing Claws', 'Whip Tail'])
+    const c = { level: 3, systems: ['pf2e'], equipment: ['Whip Tail', 'Sharpened Canines', 'Slashing Claws']
+      .map(name => ({ name, qty: 1, group: 'Grafts' })), feats: [], weapons: [] } as unknown as Character
+    const low = withUpgradedGradedGear(c, entries)
+    const high = withUpgradedGradedGear({ ...c, level: 7 }, entries)
+    expect(high.equipment.map(item => item.name)).toEqual(['Constricting Whip Tail', 'Bleeding Canines', 'Deadly Slashing Claws'])
+    for (const [character, expected] of [[low, ['1d6 bludgeoning', '1d6 piercing', '1d4 slashing']],
+      [high, ['1d6 bludgeoning', '1d8 piercing', '1d6 slashing']]] as const) {
+      const graftWeapons = ownedWeapons(character, entries).filter(weapon => weapon.id.startsWith('pf2e:graft:'))
+      expect(graftWeapons.map(weapon => weaponEntry(entries, weapon.name, weapon.id)?.data.damage).sort())
+        .toEqual([...expected].sort())
+    }
+    expect(withUpgradedGradedGear({ ...c, level: 3,
+      equipment: [{ name: 'Constricting Whip Tail', qty: 1 }] }, entries).equipment[0].name).toBe('Constricting Whip Tail')
   })
 })
 

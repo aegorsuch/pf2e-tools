@@ -13,6 +13,27 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
+it('offers one scaling graft and adds to an already upgraded graft', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const c: Character = { id: 'graft-picker', systems: ['pf2e'], name: 'Test', level: 7,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [{ name: 'Constricting Whip Tail', qty: 1, group: 'Grafts' }],
+    lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const base: ContentEntry = { id: 'tail', name: 'Whip Tail', kind: 'item', systems: ['pf2e'],
+    source: 'official', level: 3, traits: ['Graft'], description: '', data: { item_category: 'Grafts' }, effects: [], updatedAt: 0 }
+  const upgraded: ContentEntry = { ...base, id: 'constricting', name: 'Constricting Whip Tail', level: 7 }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  const save = vi.fn()
+  try {
+    await act(async () => root.render(<EquipmentSearch c={c} entries={[base, upgraded]} save={save} category="Grafts" />))
+    expect(container.querySelectorAll('.gear-results > li')).toHaveLength(1)
+    expect(container.querySelector('[aria-label="Add Constricting Whip Tail"]')).toBeNull()
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Add Whip Tail"]')!.click())
+    expect(save).toHaveBeenCalledWith({ equipment: [{ name: 'Constricting Whip Tail', qty: 2, group: 'Grafts' }] })
+  } finally { await act(async () => root.unmount()) }
+})
+
 it('refreshes equipment results and character restrictions when reopening cached categories', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const c: Character = { id: 'cache', systems: ['pf2e'], name: 'Test', level: 1,

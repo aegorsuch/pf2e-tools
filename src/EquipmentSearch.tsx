@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ActionIcon } from './ActionIcon'
 import { activeFeatsNamed, ringCapacity, ringCount, type SectionProps } from './builder'
-import { addBombEquipment, gradedItemBase, isLowestGrade } from './gradedItems'
+import { addBombEquipment, gradedItemBase, isLowestGrade, sameScalingGraft } from './gradedItems'
 import { isCompanionEquipmentItem } from './companions'
 import { EntryDescription } from './EntryDescription'
 import { EQUIPMENT_BONUS_SKILLS, equipmentBonusSkills, equipmentDisplayName, equipmentFitsGroup, equipmentGroupName, equipmentSkillBonuses, isKillersBelt, killersBeltGrade, type EquipmentGroupName } from './equipmentGroups'
@@ -125,7 +125,7 @@ export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkil
             onClose?.()
             return
           }
-          const have = c.equipment.find(item => (item.name === g.name || g.traits.some(trait => /^bomb$/i.test(trait))
+          const have = c.equipment.find(item => (item.name === g.name || sameScalingGraft(g, item.name) || g.traits.some(trait => /^bomb$/i.test(trait))
             && entries.some(entry => entry.kind === 'item' && entry.name === item.name
               && entry.systems.includes('pf2e') && entry.traits.some(trait => /^bomb$/i.test(trait))
               && gradedItemBase(entry) === gradedItemBase(g)))
