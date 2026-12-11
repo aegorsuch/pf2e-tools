@@ -1724,7 +1724,9 @@ it('hides empty equipment categories while retaining the general equipment searc
     if (category !== 'Other equipment') expect(markup).not.toContain(`aria-label="Search ${category.toLowerCase()}"`)
   }
   for (const category of ['Mask', 'Neck', 'Boots', 'Belt', 'Handwraps']) expect(markup).not.toContain(`<h4>${category}</h4>`)
-  for (const category of ['Bombs', 'Crafted Items', 'Grafts', 'Grenades', 'Mutagens', 'Scrolls', 'Spell Gems', 'Tattoos', 'Toolkits']) expect(markup).not.toContain(`<strong>${category}</strong>`)
+  for (const category of ['Bombs', 'Crafted Items', 'Grenades', 'Mutagens', 'Scrolls', 'Spell Gems', 'Tattoos', 'Toolkits']) expect(markup).not.toContain(`<strong>${category}</strong>`)
+  expect(markup).toContain('<strong>Grafts</strong><span>0</span>')
+  expect(markup).toContain('aria-label="Add Grafts"')
   expect(markup).not.toContain('<h4>Grafts</h4>')
   expect(markup).not.toContain('do not impose body-slot limits')
   expect(markup).not.toContain('<h4>Worn Items</h4>')

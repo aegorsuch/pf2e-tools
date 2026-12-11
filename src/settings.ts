@@ -166,6 +166,7 @@ export interface Settings {
   combineFamiliarAndPet: boolean
   calistriaScorpionWhip: boolean
   treeClimberLandSpeed: boolean
+  superiorFinsLandSpeed: boolean
 }
 
 const KEY = 'app-settings'
@@ -201,6 +202,7 @@ const DEFAULTS: Settings = {
   combineFamiliarAndPet: true,
   calistriaScorpionWhip: true,
   treeClimberLandSpeed: true,
+  superiorFinsLandSpeed: true,
 }
 
 const settingKeys = Object.keys(DEFAULTS) as (keyof Settings)[]

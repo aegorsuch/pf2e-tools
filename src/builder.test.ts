@@ -1397,6 +1397,23 @@ it.each([
   expect(movementSpeeds({ ...c, systems: ['pf2e'] }, [fins]).some(movement => movement.name === 'Swim')).toBe(false)
 })
 
+it('allows superior fins to match a higher land speed as a house rule', () => {
+  const previous = getSettings().superiorFinsLandSpeed
+  onTestFinished(() => updateSettings({ superiorFinsLandSpeed: previous }))
+  const fins = { ...entry('item', 'Fins (Superior)', { item_category: 'Augmentations' }), systems: ['sf2e' as const] }
+  const ancestry = { ...entry('ancestry', 'Fast', { speed: 80 }), systems: ['sf2e' as const] }
+  const c: Character = { ...base, systems: ['sf2e'], ancestry: 'Fast',
+    augmentations: [{ id: 'fins', entryId: fins.id, name: fins.name, slot: 'standard' }] }
+  updateSettings({ superiorFinsLandSpeed: true })
+  expect(movementSpeeds(c, [fins, ancestry]).find(move => move.name === 'Swim')?.feet).toBe(80)
+  expect(movementSpeeds(c, [fins, { ...ancestry, data: { speed: 25 } }]).find(move => move.name === 'Swim')?.feet).toBe(60)
+  const advanced = { ...fins, name: 'Fins (Advanced)' }
+  expect(movementSpeeds({ ...c, augmentations: [{ ...c.augmentations![0], name: advanced.name }] }, [advanced, ancestry])
+    .find(move => move.name === 'Swim')?.feet).toBe(40)
+  updateSettings({ superiorFinsLandSpeed: false })
+  expect(movementSpeeds(c, [fins, ancestry]).find(move => move.name === 'Swim')?.feet).toBe(60)
+})
+
 it.each([
   ['Quick Climb', 'Climb'],
   ['Quick Swim', 'Swim'],

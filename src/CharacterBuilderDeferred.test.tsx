@@ -1360,7 +1360,7 @@ it('updates equipment groups when inventory or catalog changes', async () => {
     const group = (name: string) => [...equipment.querySelectorAll('.equipment-group')]
       .find(element => element.querySelector('h4')?.textContent === name)?.textContent ?? ''
     expect(group('Grafts')).not.toContain('Test Item')
-    const equipped = { ...c, equipment: [{ name: 'Test Item', qty: 1 }] }
+    const equipped: Character = { ...c, equipment: [{ name: 'Test Item', qty: 1, group: 'Other equipment' }] }
     await render(equipped, catalog)
     const grafts = [...container.querySelectorAll('details')].find(details =>
       details.querySelector('summary strong')?.textContent === 'Grafts')!
@@ -1369,7 +1369,8 @@ it('updates equipment groups when inventory or catalog changes', async () => {
     expect(equipment.textContent).not.toContain('Test Item')
     expect(equipment.querySelector('summary')?.textContent).toContain('0 Items')
     await render(equipped, [{ ...item, data: { item_category: 'Tattoos' } }])
-    expect(container.contains(grafts)).toBe(false)
+    expect(container.contains(grafts)).toBe(true)
+    expect(grafts.textContent).not.toContain('Test Item')
     const tattoos = [...container.querySelectorAll('details')].find(details =>
       details.querySelector('summary strong')?.textContent === 'Tattoos')!
     await act(async () => { tattoos.open = true; tattoos.dispatchEvent(new Event('toggle')) })

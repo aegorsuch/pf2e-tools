@@ -15,6 +15,7 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
   { key: 'calistriaScorpionWhip', label: 'Calistria’s Favored Weapon Is Scorpion Whip',
     description: 'Treat the Scorpion Whip as Calistria’s favored weapon instead of the published weapon.' },
   { key: 'treeClimberLandSpeed', label: 'Tree Climber Climb Speed Matches Land Speed' },
+  { key: 'superiorFinsLandSpeed', label: 'Superior Fins Match Higher Land Speed' },
   { key: 'bloodragerClassFeat', label: 'Bloodrager: Level 2 Class Feat',
     description: 'Bloodragers gain a level 2 class feat in addition to Bloodrager Dedication.' },
   { key: 'shoantiUnifyingEmblem', label: 'Shoanti Unifying Emblem',

@@ -1327,6 +1327,25 @@ it('shows Ranger Snarecrafter Crafting requirements on Survival instead', () => 
   expect(other).not.toContain('aria-label="Survival Master prerequisites note"')
 })
 
+it('shows Crafting as an alternative to Medicine prerequisites for Chirurgeons', () => {
+  const dedication: ContentEntry = { ...ranger, id: 'pathfinder-agent', kind: 'feat', name: 'Pathfinder Agent Dedication',
+    level: 2, traits: ['Archetype', 'Dedication'], data: { archetype: 'Pathfinder Agent' } }
+  const snap: ContentEntry = { ...ranger, id: 'snap-out-of-it', kind: 'feat', name: 'Snap Out of It! (Pathfinder Agent)',
+    level: 10, traits: ['Archetype', 'Skill'], data: { archetype: 'Pathfinder Agent', prerequisite: 'Master in Medicine; Pathfinder Agent Dedication' } }
+  const c: Character = { ...base, className: 'Alchemist', subclass: 'Chirurgeon', level: 12,
+    rankOverrides: { Crafting: 3, Medicine: 0 }, feats: [
+      { name: dedication.name, type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' },
+    ] }
+  const entries = [dedication, snap]
+  const markup = renderToStaticMarkup(<SkillsSection c={c} entries={entries} save={() => {}} />)
+  expect(markup).toContain('aria-label="Crafting Master prerequisites note"')
+  expect(markup).toContain('Master in Medicine or Crafting; Pathfinder Agent Dedication')
+  expect(builder.featPrerequisiteChecker(c, entries, c.level)(snap).missing).toEqual([])
+  const other = renderToStaticMarkup(<SkillsSection c={{ ...c, subclass: 'Bomber' }} entries={entries} save={() => {}} />)
+  expect(other).not.toContain('Medicine or Crafting')
+  expect(other).not.toContain('aria-label="Crafting Master prerequisites note"')
+})
+
 it('shows available Fighter and ancestry skill requirements before selection and only includes owned archetypes', () => {
   const feat: ContentEntry = { ...ranger, kind: 'feat', id: 'flip', name: 'Farabellus Flip', level: 4, traits: ['Fighter'],
     data: { prerequisite: 'trained in Acrobatics; trained in medium armor' } }

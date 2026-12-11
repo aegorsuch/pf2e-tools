@@ -4895,7 +4895,9 @@ export function movementSpeeds(c: Character, entries: ContentEntry[], options: M
       const grade = fins[1]?.toLowerCase()
       const feet = grade === 'superior' ? 60 : grade === 'advanced' ? 40 : grade === 'tactical' ? 30 : 20
       const mobility = activeFeatsNamed(c, 'Augmented Mobility').length ? 5 : 0
-      movement.push(fixed('Swim', feet + mobility, `${item.name}: when deployed, unencumbered, and wearing no more than light armor${mobility ? ', Augmented Mobility (+5 feet)' : ''}`))
+      const swim = fixed('Swim', feet + mobility, `${item.name}: when deployed, unencumbered, and wearing no more than light armor${mobility ? ', Augmented Mobility (+5 feet)' : ''}`)
+      movement.push(grade === 'superior' && getSettings().superiorFinsLandSpeed && land > swim.feet
+        ? { ...swim, feet: land, status: landStatus } : swim)
       continue
     }
     if (!entry || /\bdeployed\b/i.test(entry.description) && !item.deployed) continue
@@ -13581,6 +13583,7 @@ export function skillRankRequirements(c: Character, entries: ContentEntry[], ski
   const skillPattern = new RegExp(`\\b(?:${[...skills].sort((a, b) => b.length - a.length).map(escape).join('|')})\\b`, 'gi')
   const sources = new Map<string, ContentEntry>(skillRequirementSources(c, entries).map(source => [source.id, source]))
   const ancestryTraits = ancestryFeatTraits(c)
+  const chirurgeon = alchemistFields(c, entries).includes('Chirurgeon')
   for (const feat of c.feats.filter(feat => featTakenLevel(feat) <= c.level)) {
     const category = feat.slot?.split(':')[0] ?? feat.type.replace(/ Feat$/, '').toLowerCase()
     if (!['class', 'ancestry', 'archetype', 'skill'].includes(category) || /\bdedication$/i.test(feat.name)) continue
@@ -13602,8 +13605,12 @@ export function skillRankRequirements(c: Character, entries: ContentEntry[], ski
         (_, rank: string) => skill ? `${rank} in ${skill}` : '')
     }
     const survivalForCrafting = c.className === 'Ranger' && isSnarecrafterFeat(source)
-    const noteText = survivalForCrafting ? text.replace(/\b((?:in|with)\s+)Crafting\b/gi, '$1Survival (or Crafting)') : text
+    let noteText = survivalForCrafting ? text.replace(/\b((?:in|with)\s+)Crafting\b/gi, '$1Survival (or Crafting)') : text
     if (survivalForCrafting) text = text.replace(/\b((?:in|with)\s+)Crafting\b/gi, '$1Survival')
+    if (chirurgeon) {
+      noteText = noteText.replace(/\b((?:in|with)\s+)Medicine\b/gi, '$1Medicine or Crafting')
+      text = text.replace(/\b((?:in|with)\s+)Medicine\b/gi, '$1Medicine or Crafting')
+    }
     const clauses = text.matchAll(/\b(trained|expert|master|legendary)\s+(?:in|with)\s+([\s\S]*?)(?=\b(?:untrained|trained|expert|master|legendary)\s+(?:in|with)\s+|$)/gi)
     for (const clause of clauses) {
       const rank = RANKS.findIndex(rank => rank.toLowerCase() === clause[1].toLowerCase())

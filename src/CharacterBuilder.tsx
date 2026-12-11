@@ -1384,7 +1384,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         </div>
       </DeferredDetails>}
       {featSection('general')}
-      {c.systems.includes('pf2e') && groupQuantity('Grafts') > 0 && <DeferredDetails>
+      {c.systems.includes('pf2e') && <DeferredDetails>
         <summary className="character-section-summary"><strong>Grafts</strong><span>{groupQuantity('Grafts')}</span></summary>
         <div className="character-section-content">
           <EquipmentGroup {...section} group="Grafts" rows={equipmentGroups.Grafts} hideHeading />
