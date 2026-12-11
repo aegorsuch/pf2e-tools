@@ -16,6 +16,7 @@ import { getSettings, updateSettings } from './settings'
 import { fetchAonHits } from './aonQuery'
 import { mapAonHit, mapAonHits } from './aon'
 import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
+import sf2eSnapshot from '../public/data/aon-sf2e.json?raw'
 import type { Character, ContentEntry, HardlightGrade, OwnedWeapon } from './types'
 import { installedWeaponUpgrades, parryBonus, usesWeaponUpgrades, augmentationUpgradeSlots, ringCapacity, ringCount, twinnedDefenseActive, whirlwindStanceActive } from './builder'
 import { canBeGiantWeapon, giantWeaponClumsy, historianEyeSlash, investedItemCount, isGiantWeapon, tattooInvestmentDetails, tradecraftTattooBonus } from './builder'
@@ -279,7 +280,11 @@ it('refreshes imported Torch Goblin attack classification when the catalog chang
 
 it('scales both explosive dogslicer modes and Swordsgoblin proficiency', () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
-  const entries = mapAonHits(hits.filter(hit => /^Explosive Dogslicer/.test(String(hit._source?.name))), 'pf2e')
+  const entries = [
+    ...mapAonHits(hits.filter(hit => /^Explosive Dogslicer/.test(String(hit._source?.name))), 'pf2e'),
+    ...mapAonHits((JSON.parse(sf2eSnapshot) as Parameters<typeof mapAonHits>[0])
+      .filter(hit => hit._id === 'feats--2247-ancestral-weapon-familiarity'), 'sf2e'),
+  ]
   const weapon = entries.find(entry => entry.name === 'Explosive Dogslicer (Ranged)')!
   const owned: OwnedWeapon = { id: weapon.id, name: weapon.name, potency: 0, striking: 0, runes: [] }
   const c: Character = { ...base, level: 20, className: 'Gunslinger', ancestry: 'Goblin',
@@ -299,16 +304,26 @@ it('scales both explosive dogslicer modes and Swordsgoblin proficiency', () => {
     .toMatchObject({ level: 5, traits: ['Goblin'] })
   const markup = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [owned] }} entries={entries} save={() => {}} />)
   expect(markup).not.toContain('aria-label="Remove Orichalcum material"')
+  const savedDogslicer: OwnedWeapon = { ...owned, id: 'saved-dogslicer', name: 'Explosive Dogslicer (Melee)',
+    combinationForm: 'Ranged', runes: ['Ashen', 'Flaming', 'Grievous'] }
   for (const displayOnly of [false, true]) {
-    const render = (hero: Character) => renderToStaticMarkup(<WeaponList c={{ ...hero, weapons: [owned] }}
+    const render = (hero: Character) => renderToStaticMarkup(<WeaponList c={{ ...hero, weapons: [savedDogslicer] }}
       entries={entries} save={() => {}} displayOnly={displayOnly} />)
-    const withoutSpecialization = render({ ...c, className: 'Alchemist' })
-    expect(withoutSpecialization).toContain('<summary>Grievous</summary><p>Sword: On a critical hit with a critical specialization effect, the target is off-guard until the end of your next turn.</p>')
-    expect(withoutSpecialization).not.toContain('Crit Effects: The target is off-guard')
-    const fighter = render({ ...c, className: 'Fighter' })
-    expect(fighter).toContain('Crit Effects: The target is off-guard until the end of your next turn.')
-    expect(fighter).not.toContain('Flaming (Greater): 2d10 persistent fire damage on a critical hit')
-    expect(fighter).toContain('<summary>Ashen</summary><p>On hit, target must attempt a DC 35 Will save')
+    const alchemist: Character = { ...c, systems: ['pf2e', 'sf2e'], className: 'Alchemist',
+      feats: [{ name: 'Ancestral Weapon Familiarity', type: 'Ancestry Feat', level: 1,
+        sourceId: 'aon:sf2e:feats--2247-ancestral-weapon-familiarity' }] }
+    for (const form of ['Melee', 'Ranged'] as const) {
+      const current = { ...savedDogslicer, combinationForm: form }
+      expect(weaponAttack(alchemist, entries, current).criticalSpecialization).toBe(true)
+      expect(weaponAttack({ ...alchemist, level: 4 }, entries, current).criticalSpecialization).toBe(false)
+      expect(weaponAttack({ ...alchemist, feats: [] }, entries, current).criticalSpecialization).toBe(false)
+    }
+    const familiar = render(alchemist)
+    expect(familiar).toContain('Crit Effects: Grievous: The target is off-guard until the end of your next turn.')
+    expect(familiar).not.toContain('<summary>Grievous</summary>')
+    expect(familiar).not.toContain('Flaming (Greater): 2d10 persistent fire damage on a critical hit')
+    expect(familiar).toContain('<summary>Ashen</summary><p>On hit, target must attempt a DC 35 Will save')
+    expect(render({ ...alchemist, feats: [] })).not.toContain('Crit Effects: Grievous: The target is off-guard')
   }
 })
 

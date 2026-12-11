@@ -2098,7 +2098,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               : 'Knock the target back 5 feet (forced movement).',
             spear: 'The target is clumsy 1 until the start of your next turn.',
             sword: summary.weapon.runes.some(rune => runeName(rune) === 'Grievous' && weaponRuneActive(entries, summary.weapon, rune))
-              ? 'The target is off-guard until the end of your next turn.'
+              ? 'Grievous: The target is off-guard until the end of your next turn.'
               : 'The target is off-guard until the start of your next turn.',
           }
           const groupKey = group.toLowerCase()
@@ -2311,12 +2311,6 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           <summary>Ashen</summary>
           <p>{ashenEffect(ashenParts.some(part => part.source === 'Ashen (Greater)'))}</p>
         </details>
-        const grievousSword = attackSummaries.some(summary => /^sword$/i.test(String(summary.attack.entry?.data.weapon_group ?? '').trim())
-          && summary.weapon.runes.some(rune => runeName(rune) === 'Grievous' && weaponRuneActive(entries, summary.weapon, rune)))
-        const grievousInfo = grievousSword && <details>
-          <summary>Grievous</summary>
-          <p>Sword: On a critical hit with a critical specialization effect, the target is off-guard until the end of your next turn.</p>
-        </details>
         const namedWeaponNotes = <>
           {namedSource === 'Serithtial' && w.stowed && <small>Stowed form: Bastard Sword. Selected blade form resumes when wielded.</small>}
           {namedSource === 'Debilitating Dart' && <details>
@@ -2511,7 +2505,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             entries={entries} options={[]} limit={0} freeRunes={activeFreeRunes} level={c.level} deferDetails
             source={linkedSource ? `Inherited from ${linkedSource.name}` : unarmed ? `Inherited from ${handwrapItem.name}` : undefined} />}
           {!solarCrystals && upgradesEditor || <AttackUpgrades attack={a} />}
-          {ashenInfo}{grievousInfo}
+          {ashenInfo}
           {namedSource !== 'Serithtial' && namedWeaponNotes}
           {attackSummaries.map(summary => summary.attack.range > 0 && !inlineRange(summary) && !summary.attack.traits.some(trait => /^thrown(?:\s|$)/i.test(trait.trim()))
             && <small key={`${summary.form ?? 'weapon'}-range`}>{summary.form ? `${summary.form} range` : 'Range'} {summary.attack.range} feet</small>)}
@@ -2576,7 +2570,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 {attackSummaries.length === 1 && <WeaponTraits attack={summary.attack} entries={entries} boost={boost} tags={weaponTags} melee={summary.attackForm === 'Melee'} />}
               </div>)}
             {!solarCrystals && !(upgradeWeapon && a.entry && !linkedSource) && <AttackUpgrades attack={a} />}
-            {ashenInfo}{grievousInfo}{namedWeaponNotes}
+            {ashenInfo}{namedWeaponNotes}
             {haft && <>
               {canBeLivingWeapon(c, entries, haft) && <label>
                 <input type="checkbox" aria-label={`Living Weapon: inherited from ${haft.name}`}
