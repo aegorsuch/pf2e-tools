@@ -19,11 +19,12 @@ it('hides Treehealer healing when its roll button is clicked again', async () =>
   const root = createRoot(container)
   try {
     await act(async () => root.render(<FeatSlots c={c} entries={[treehealer]} categories={['ancestry']} save={() => {}} />))
+    expect(container.querySelector<HTMLButtonElement>('[aria-label="Roll Treehealer: Healing"]')!.textContent).toBe('7d8+56')
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Roll Treehealer: Healing"]')!.click())
     expect(container.querySelector('[aria-label="Treehealer healing result"]')).not.toBeNull()
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Hide Treehealer healing"]')!.click())
     expect(container.querySelector('[aria-label="Treehealer healing result"]')).toBeNull()
-    expect(container.querySelector('[aria-label="Roll Treehealer: Healing"]')).not.toBeNull()
+    expect(container.querySelector<HTMLButtonElement>('[aria-label="Roll Treehealer: Healing"]')!.textContent).toBe('7d8+56')
   } finally {
     await act(async () => root.unmount())
     container.remove()
