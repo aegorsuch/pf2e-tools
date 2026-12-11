@@ -46,6 +46,7 @@ it('shows elixirs under their own heading instead of equipment or mutagens', () 
   expect(html).toContain('<strong>Elixirs</strong><span>2 Items</span>')
   expect(html).toContain('Cheetah&#x27;s Elixir (Lesser)')
   expect(html).toContain('Cheetah&#x27;s Elixir (Lesser) active (inventory)')
+  expect(html).not.toContain('aria-label="Add Elixirs"')
   expect(html).not.toContain('<strong>Mutagens</strong>')
 })
 

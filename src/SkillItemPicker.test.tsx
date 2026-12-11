@@ -13,6 +13,31 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
+it('excludes elixirs from equipment searches without excluding other gear', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const c: Character = { id: 'elixir-search', systems: ['pf2e'], name: 'Test', level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const elixir: ContentEntry = { id: 'elixir', name: 'Elixir of Life', kind: 'item', systems: ['pf2e'],
+    source: 'official', level: 1, traits: ['Alchemical', 'Elixir'], description: '', data: {}, effects: [], updatedAt: 0 }
+  const other: ContentEntry = { ...elixir, id: 'other', name: 'Elixir Case', traits: [] }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<EquipmentSearch c={c} entries={[elixir, other]} save={() => {}} />))
+    const input = container.querySelector<HTMLInputElement>('[aria-label="Search equipment"]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'elixir')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(container.querySelector('[aria-label="Add Elixir of Life"]')).toBeNull()
+    expect(container.querySelector('[aria-label="Add Elixir Case"]')).not.toBeNull()
+    await act(async () => root.render(<EquipmentSearch c={c} entries={[elixir, other]} save={() => {}} category="Elixirs" />))
+    expect(container.querySelector('[aria-label="Add Elixir of Life"]')).toBeNull()
+  } finally { await act(async () => root.unmount()) }
+})
+
 it('offers one scaling graft and adds to an already upgraded graft', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const c: Character = { id: 'graft-picker', systems: ['pf2e'], name: 'Test', level: 7,

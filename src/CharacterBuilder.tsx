@@ -548,7 +548,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
     <div className="equipment-group-heading">
       {!hideHeading && <h4>{group}{tattoos && tattoos.capacity > 0 ? ` (${tattoos.used}/${tattoos.capacity} Free)` : ''}</h4>}
       {group === 'Rings' && <span aria-label="Rings used">{ringCount(c, entries)}/{ringCapacity(c)}</span>}
-      {!hideAdd && !['Bombs', 'Mutagens', 'Grenades', 'Gadgets'].includes(group) && <button ref={addButton} type="button" className="icon-button" aria-label={`Add ${group}`} title={`Add ${group}`}
+      {!hideAdd && !['Bombs', 'Elixirs', 'Mutagens', 'Grenades', 'Gadgets'].includes(group) && <button ref={addButton} type="button" className="icon-button" aria-label={`Add ${group}`} title={`Add ${group}`}
         aria-expanded={adding} aria-controls={searchId} onClick={() => setAdding(!adding)}>+</button>}
     </div>
     <div id={searchId} hidden={!adding}>
