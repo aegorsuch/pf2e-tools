@@ -151,6 +151,8 @@ export interface OwnedArmor {
   namedArmorRetrieveAfter?: number
   namedArmorRamDistance?: number
   namedArmorVioletScales?: number
+  namedArmorProjectiles?: number
+  namedArmorDuration?: number
   shieldBraceShieldId?: string
   worn: boolean
   material?: 'Duskwood' | 'Duskwood (Standard-Grade)' | 'Duskwood (High-Grade)' | 'Orichalcum' | 'Keep Stone' | 'Grisantian Hide' | 'Grisantian Hide (Standard-Grade)' | 'Grisantian Hide (High-Grade)'

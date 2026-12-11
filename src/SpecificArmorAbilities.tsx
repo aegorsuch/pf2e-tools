@@ -20,7 +20,7 @@ const DRAGON_BREATH: Record<string, { type: string; save: string }> = {
 const TOGGLES = new Set(['Blast Suit', 'Containment Contraption', 'Deep Sea Plate', "Autumn's Embrace",
   "Faerie Queen's Bower", 'Canopy Bulwark', 'Living Leaf Weave', 'Powered Full Plate', 'Tideplate',
   'Glorious Plate', "Hero's Plate", "Greater Hero's Plate", 'Tales in Timber', 'Tales in Timber (Greater)', 'Tales in Timber (Major)',
-  "Leopard's Armor", 'Holy Chain', 'Mamlambo Scale', 'Thunder Mail'])
+  "Leopard's Armor", 'Holy Chain', 'Mamlambo Scale', 'Thunder Mail', 'Command Cuirass', 'Bone Dreadnought Plate'])
 
 export function SpecificArmorAbilities({ entry, armor, c, entries, save, update }: {
   entry: ContentEntry; armor: OwnedArmor; c: Character; entries: ContentEntry[]
@@ -45,7 +45,7 @@ export function SpecificArmorAbilities({ entry, armor, c, entries, save, update 
   const activations: NonNullable<ComponentProps<typeof NamedArmorAbilities>['activations']> = {}
   const uses: Record<string, ReactNode> = {}
   const damageRolls: NonNullable<ComponentProps<typeof NamedArmorAbilities>['damageRolls']> = {}
-  const isFuel = source === 'Powered Full Plate' || source === 'Living Leaf Weave'
+  const isFuel = source === 'Powered Full Plate' || source === 'Living Leaf Weave' || source === 'Bone Dreadnought Plate'
   const victory = source === 'Victory Plate'
   const stored = armor.namedArmorStored ?? []
   const patchArmor = (patch: Partial<OwnedArmor>, extra: Partial<Character> = {}) =>
@@ -54,13 +54,19 @@ export function SpecificArmorAbilities({ entry, armor, c, entries, save, update 
     usageKey ? !!c.itemSpellUses?.[usageKey]?.includes(0) : used.includes(name)
   const toggle = (name: string, limited: boolean, persistent: boolean, usageKey?: string) => {
     const enabled = additionalArmorActive(armor, name)
+    if (source === 'Bone Dreadnought Plate' && enabled) return
     if (!enabled && (!armor.worn || limited && isSpent(name, usageKey) || isFuel && !armor.namedArmorFuel
-      || source === 'Energizing Lattice' && !active.includes('Energized'))) return
+      || source === 'Energizing Lattice' && !active.includes('Energized')
+      || source === 'Mail of Luck' && used.includes('Gemstone depleted')
+      || source === 'Black Hole Armor' && name === 'Activation 2' && (armor.namedArmorProjectiles ?? 0) < 6)) return
     patchArmor({
       namedArmorActive: source === 'Energizing Lattice' ? active.filter(value => value !== 'Energized')
         : enabled ? active.filter(value => value !== name) : persistent ? [...new Set([...active, name])] : active,
-      ...(limited && !enabled && !usageKey ? { namedArmorUsed: [...new Set([...used, name])] } : {}),
+      ...(limited && !enabled && !usageKey ? { namedArmorUsed: [...new Set([...used, name,
+        ...(source === 'Mail of Luck' ? ['Gemstone depleted'] : [])])] } : {}),
       ...(isFuel && !enabled ? { namedArmorFuel: undefined, namedArmorFuelBonus: armor.namedArmorFuel!.bonus } : {}),
+      ...(source === 'Bone Dreadnought Plate' && !enabled ? { namedArmorDuration: 20 } : {}),
+      ...(source === 'Black Hole Armor' && name === 'Activation 2' ? { namedArmorProjectiles: 0 } : {}),
     }, limited && !enabled && usageKey ? { itemSpellUses: { ...c.itemSpellUses, [usageKey]: [0] } } : {})
   }
   for (const [index, ability] of abilities.entries()) {
@@ -70,14 +76,17 @@ export function SpecificArmorAbilities({ entry, armor, c, entries, save, update 
       || source === 'Chained Mist' || source === 'Balloon Padding' || source === 'Fungal Armor'
       || source === 'Wisp Chain'
       || source === 'Ouroboros Buckles' && ability.name === 'Activation 1'
+      || source === 'Life-Saver Mail' && ability.name === 'Shielding Light'
     const usageKey = ability.paragraphs.some(paragraph => /\b(?:cast|casts|targeted with|affected by two spells)\b/i.test(paragraph))
       ? JSON.stringify([entry.id, 'activation', index + 1]) : undefined
     const spent = isSpent(ability.name, usageKey)
     const enabled = additionalArmorActive(armor, ability.name)
     activations[ability.name] = {
       label: `${enabled ? 'End' : 'Activate'} ${ability.name}: ${entry.name}`, active: enabled,
-      disabled: !enabled && (!armor.worn || limited && spent || isFuel && !armor.namedArmorFuel
-        || source === 'Energizing Lattice' && !active.includes('Energized')),
+      disabled: source === 'Bone Dreadnought Plate' && enabled || !enabled && (!armor.worn || limited && spent || isFuel && !armor.namedArmorFuel
+        || source === 'Energizing Lattice' && !active.includes('Energized')
+        || source === 'Mail of Luck' && used.includes('Gemstone depleted')
+        || source === 'Black Hole Armor' && ability.name === 'Activation 2' && (armor.namedArmorProjectiles ?? 0) < 6),
       toggle: () => toggle(ability.name, limited, persistent, usageKey),
     }
     if (limited) uses[ability.name] = <span className="focus-tracker" role="group"
@@ -90,6 +99,13 @@ export function SpecificArmorAbilities({ entry, armor, c, entries, save, update 
           : update({ namedArmorUsed: spent ? used.filter(name => name !== ability.name) : [...used, ability.name] })} />
     </span>
   }
+  if (source === 'Mail of Luck') uses['Activation 1'] = <span onClick={event => event.stopPropagation()}>
+    {uses['Activation 1']}
+    {used.includes('Gemstone depleted') && <button type="button" onClick={event => {
+      event.preventDefault()
+      update({ namedArmorUsed: used.filter(name => name !== 'Gemstone depleted') })
+    }}>Restore gemstone</button>}
+  </span>
   const damage = (ability: string, value: Damage) => {
     damageRolls[ability] = { name: ability, damage: value, disabled: !armor.worn, toggleResult: true, showNote: true }
   }
@@ -142,6 +158,8 @@ export function SpecificArmorAbilities({ entry, armor, c, entries, save, update 
         toggleResult showFormula showNote />}
     </span>
   }
+  if (source === 'Black Hole Armor') damage('Activation 2', { label: 'Damage', dice: 10, sides: 8,
+    type: 'piercing', note: 'DC 35 Reflex; 10-foot burst within 120 feet' })
   if (source === 'Fungal Armor') damage('Activation 1', { label: 'Spores damage', dice: 6, sides: 8, type: 'poison', note: 'DC 35 basic Fortitude' })
   if (source === 'Hodag Leather') damage('Hodag Toss', { label: 'Collision damage', dice: 1, sides: 6, type: 'bludgeoning' })
   if (source === 'Locust Leather') damage('Poison Fumes', { label: 'Damage', dice: 5, sides: 6, type: 'poison', note: 'DC 24 basic Fortitude' })
@@ -171,8 +189,11 @@ export function SpecificArmorAbilities({ entry, armor, c, entries, save, update 
     </span>
   }
   const fuels = isFuel ? c.equipment.flatMap((item, index) => {
-    if (item.qty <= 0 || !(source === 'Powered Full Plate' ? /^Bottled Lightning(?: \(|$)/ : /^Elixir of Life(?: \(|$)/).test(item.name)) return []
+    if (item.qty <= 0 || !(source === 'Powered Full Plate' ? /^Bottled Lightning(?: \(|$)/
+      : source === 'Bone Dreadnought Plate' ? /^Lodestone Bomb(?: \(Greater\))?$/
+      : /^Elixir of Life(?: \(|$)/).test(item.name)) return []
     const bonus = source === 'Powered Full Plate' ? /\(Major\)/.test(item.name) ? 3 : /\(Greater\)/.test(item.name) ? 2 : /\(Moderate\)/.test(item.name) ? 1 : 0
+      : source === 'Bone Dreadnought Plate' ? /\(Greater\)/.test(item.name) ? 3 : 2
       : /\(True\)/.test(item.name) ? 4 : /\(Major\)/.test(item.name) ? 3 : /\((?:Moderate|Greater)\)/.test(item.name) ? 2 : 1
     return [{ index, item, bonus }]
   }) : []
@@ -211,10 +232,17 @@ export function SpecificArmorAbilities({ entry, armor, c, entries, save, update 
   }
   return <div className="col">
     <NamedArmorAbilities entry={entry} inlineSummary activations={activations} uses={uses} damageRolls={damageRolls} />
+    {source === 'Life-Saver Mail' && <label><input type="checkbox" aria-label="Life-Saver light active"
+      disabled={!armor.worn} checked={!active.includes('Light Suppressed')}
+      onChange={event => update({ namedArmorActive: event.target.checked
+        ? active.filter(name => name !== 'Light Suppressed') : [...active, 'Light Suppressed'] })} /> Light</label>}
+    {source === 'Armor of the Holy Warrior' && <DamageRoll name="Holy Warrior retaliation"
+      damage={{ label: 'Damage', dice: 1, sides: 6, type: 'vitality', note: 'When an undead critically fails an unarmed attack against you' }}
+      disabled={!armor.worn} toggleResult showFormula showNote />}
     {isFuel && <div className="row">
       {armor.namedArmorFuel ? <span>{armor.namedArmorFuel.name} loaded</span> : <>
         <label>Fuel <select aria-label={`Fuel: ${entry.name}`} value={fuelChoice} onChange={event => setFuelChoice(event.target.value)}>
-          <option value="">Choose {source === 'Powered Full Plate' ? 'bottled lightning' : 'elixir of life'}</option>
+          <option value="">Choose {source === 'Powered Full Plate' ? 'bottled lightning' : source === 'Bone Dreadnought Plate' ? 'lodestone bomb' : 'elixir of life'}</option>
           {fuels.map(fuel => <option value={fuel.index} key={fuel.index}>{fuel.item.name}</option>)}
         </select></label>
         <button type="button" disabled={!fuels.some(fuel => String(fuel.index) === fuelChoice)}
@@ -228,6 +256,20 @@ export function SpecificArmorAbilities({ entry, armor, c, entries, save, update 
           }}>Install fuel (3 Interact)</button>
       </>}
     </div>}
+    {source === 'Bone Dreadnought Plate' && additionalArmorActive(armor, 'Activation 1') && <label>Minutes remaining
+      <input type="number" min={0} max={20} step={1} aria-label="Bone Dreadnought minutes remaining"
+        value={armor.namedArmorDuration ?? 20} onChange={event => {
+          const minutes = Math.min(20, Math.max(0, Math.trunc(Number(event.target.value))))
+          update({ namedArmorDuration: minutes, ...(!minutes ? {
+            namedArmorActive: active.filter(name => name !== 'Activation 1'), namedArmorFuelBonus: undefined,
+          } : {}) })
+        }} />
+    </label>}
+    {source === 'Black Hole Armor' && <label>Absorbed projectiles
+      <input type="number" min={0} step={1} aria-label="Black Hole absorbed projectiles"
+        value={armor.namedArmorProjectiles ?? 0} onChange={event =>
+          update({ namedArmorProjectiles: Math.max(0, Math.trunc(Number(event.target.value))) })} />
+    </label>}
     {source === 'Forgotten Shell' && <label><input type="checkbox" checked={active.includes('Welded')}
       aria-label="Forgotten Shell welded shut" onChange={event => update({
         namedArmorActive: event.target.checked ? [...active, 'Welded'] : active.filter(name => name !== 'Welded'),

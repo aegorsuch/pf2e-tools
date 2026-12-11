@@ -199,7 +199,7 @@ export function makeNamedArmorEntries(entries: ContentEntry[], runes: { name: st
         && entry.systems.includes('pf2e') && entry.name.toLowerCase() === baseName.toLowerCase())
         ?? (baseName === HEAVY_HIDE_ARMOR.name && entries.some(entry => entry.kind === 'armor'
           && !entry.deleted && entry.systems.includes('pf2e') && entry.name === 'Hide Armor') ? HEAVY_HIDE_ARMOR : undefined))
-      const enchantments = [...item.description.matchAll(/\+([1-4])\s+([^.!?\n]{0,100}?)\b(?:studded leather(?: armor)?|padded armor|leather lamellar(?: armor)?|buckle armor|sankeit|leather armor|heavy hide armor|hide armor|elven chain|bastion plate|full plate|breastplate|leaf weave|mantis shell|scroll robes|ceramic plate|coral armor|scale mail|lattice armor|chain mail|chain shirt|explorer.{1,4}s clothing)\b/gi)]
+      const enchantments = [...item.description.matchAll(/\+([1-4])\s+([^.!?\n]{0,100}?)\b(?:studded leather(?: armor)?|padded armor|leather lamellar(?: armor)?|buckle armor|sankeit|leather armor|heavy hide armor|hide armor|elven chain|bastion plate|fortress plate|half plate|splint mail|full plate|breastplate|leaf weave|mantis shell|scroll robes|ceramic plate|coral armor|scale mail|lattice armor|chain mail|chain shirt|explorer.{1,4}s clothing)\b/gi)]
       const enchantment = item.data.named_armor_source ? enchantments.at(-1) : enchantments[0]
       if (!base || /\belven chain\b/i.test(item.description) && !elven
         || !enchantment && !isScalingHideArmor(item.name) && !isScalingGrisantianArmor(item.name) && !item.data.named_armor_source) return []
@@ -233,7 +233,8 @@ export function makeNamedArmorEntries(entries: ContentEntry[], runes: { name: st
       const hasFortification = !isScalingPlateFamilyVariant(item.name)
         && fixed.some(rune => /^Fortification(?: \(Greater\))?$/.test(rune))
       const traits = [...new Set([...base.traits.filter(trait => !(notNoisy || item.data.named_armor_source === 'Invisible Chain Shirt') || trait.toLowerCase() !== 'noisy'), ...item.traits,
-        ...(['Ouroboros Buckles', 'Invisible Chain Shirt'].includes(String(item.data.named_armor_source)) ? ['Comfort'] : [])])]
+        ...(['Ouroboros Buckles', 'Invisible Chain Shirt'].includes(String(item.data.named_armor_source)) ? ['Comfort'] : []),
+        ...(item.data.named_armor_source === 'Dragon Turtle Plate' ? ['Aquadynamic'] : [])])]
         .filter(trait => !isInheritorPlate(item.name) || hasArmorEntrenchMelee(item.name) || !/^entrench\b/i.test(trait))
       return [{
         ...item, name: item.name === 'Library Robes' ? 'Library Scroll Robes' : item.name === 'Prismatic Plate' ? 'Pristmastic Breastplate' : SCALING_CLOTHING[item.name] ?? BASTION_NAMES[item.name] ?? item.name, kind: 'armor' as const, traits,

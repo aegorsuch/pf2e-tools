@@ -604,6 +604,11 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     const leopard = namedArmorEntry?.data.named_armor_source === "Leopard's Armor"
       && !!namedArmor?.worn && !!namedArmor.namedArmorActive?.includes('Activation 1')
     const leopardItem = leopard && s.name === 'Stealth' ? 2 : 0
+    const lionItem = namedArmorEntry?.data.named_armor_source === "Lion's Armor" && !!namedArmor?.worn && s.name === 'Intimidation'
+      ? namedArmorEntry.level >= 19 ? 3 : 2 : 0
+    const motivate = namedArmorEntry?.data.named_armor_source === 'Command Cuirass'
+      && !!namedArmor?.worn && !!namedArmor.namedArmorActive?.includes('Motivate')
+      && ['Diplomacy', 'Intimidation'].includes(s.name)
     const leopardPenalty = leopard && ['Diplomacy', 'Society'].includes(s.name) ? 2 : 0
     const arrowhead = s.name === 'Survival' ? hunterArrowheadBonus(c, entries) : undefined
     const pack = s.name === 'Survival' ? voyagerPackBonus(c, entries) : undefined
@@ -623,12 +628,12 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     const mutagenItem = mutagenItemBonus(c, s.name, mutagenKind, entries)
     const mutagenDrawback = mutagenPenalty(c, s.name, mutagenKind, entries)
     const item = s.name === 'Perception' ? Math.max(perceptionItemBonus(c, entries), mutagenItem?.value ?? 0)
-      : s.kind === 'save' ? armorBonus : Math.max(mutagenItem?.value ?? 0, warmaskBonus, filigreeItem, belt?.value ?? 0, ink?.value ?? 0, camouflage?.value ?? 0, tattoo?.value ?? 0, leopardItem, storiedSkin && lores.includes(s.name) ? 1 : 0, artifact?.value ?? 0, pack?.value ?? 0, skillGear?.value ?? 0, additionalSkillGear?.value ?? 0, pilotingInterface?.value ?? 0, datajack?.bonus ?? 0, apexSkillBonus(c, s.name))
+      : s.kind === 'save' ? armorBonus : Math.max(mutagenItem?.value ?? 0, warmaskBonus, filigreeItem, belt?.value ?? 0, ink?.value ?? 0, camouflage?.value ?? 0, tattoo?.value ?? 0, leopardItem, lionItem, storiedSkin && lores.includes(s.name) ? 1 : 0, artifact?.value ?? 0, pack?.value ?? 0, skillGear?.value ?? 0, additionalSkillGear?.value ?? 0, pilotingInterface?.value ?? 0, datajack?.bonus ?? 0, apexSkillBonus(c, s.name))
     const athleticRush = s.name === 'Athletics' && isSpellActive(c, entries, 'Athletic Rush')
     const ferocious = s.name === 'Athletics' && form?.source === 'Untamed Form' && !!activeFeatsNamed(c, 'Ferocious Shape').length
     const meyelsMelody = s.name === 'Performance' && activeFeatsNamed(c, "Meyel's Melody").length > 0
     const wishMarket = s.kind === 'perception' && c.systems.includes('pf2e') && isSpellActive(c, entries, 'Wish Market')
-    const status = Math.max(armorHeroism?.value ?? 0,
+    const status = Math.max(armorHeroism?.value ?? 0, motivate ? 1 : 0,
       wishMarket ? 1 : athleticRush ? 2 : ferocious ? 1 : s.name === 'Deception' && isSpellActive(c, entries, 'Imitate Fauna') ? 4 : meyelsMelody ? 2 : 0)
     const modification = s.name === 'Athletics' ? 'Muscular Exoskeleton' : s.name === 'Stealth' ? 'Subtle Dampeners' : ''
     const armorSkill = modification && armorOverdriveActive(c) && wornArmor(c, entries)?.id === INVENTOR_ARMOR_ID
@@ -704,12 +709,15 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
           {formSkill !== undefined && (pest && s.name === 'Athletics' || formSkill > ownTotal)
           && <SourceNote source={form?.source ?? ''} note={`${s.name} ${signed(formSkill)}${pest && s.name === 'Athletics' ? '.' : ' unless your own modifier is higher.'}`} />}{!!armorPenalty
           && <SourceNote inlineSource={false} source="Armor check penalty" note={`${armorPenalty} to Strength and Dexterity skill checks and DCs, except actions with the attack trait.`} />}{!!status
-          && <SourceNote inlineSource={false} source={armorHeroism?.value === status ? armorHeroism.source : wishMarket ? 'Wish Market' : athleticRush ? 'Athletic Rush' : ferocious ? 'Ferocious Shape' : meyelsMelody ? "Meyel's Melody" : 'Imitate Fauna'}
-            note={armorHeroism?.value === status ? `+${status} status to attack rolls, Perception checks, saves, and skill checks (heroism); status bonuses do not stack.` : wishMarket ? '+1 status bonus to Perception checks.' : athleticRush ? '+2 status bonus to Athletics checks.' : ferocious ? '+1 status bonus to Athletics checks.'
+          && <SourceNote inlineSource={false} source={armorHeroism?.value === status ? armorHeroism.source : motivate && status === 1 ? 'Command Cuirass' : wishMarket ? 'Wish Market' : athleticRush ? 'Athletic Rush' : ferocious ? 'Ferocious Shape' : meyelsMelody ? "Meyel's Melody" : 'Imitate Fauna'}
+            note={armorHeroism?.value === status ? `+${status} status to attack rolls, Perception checks, saves, and skill checks (heroism); status bonuses do not stack.` : motivate && status === 1 ? '+1 status to Diplomacy and Intimidation while Motivate is active.' : wishMarket ? '+1 status bonus to Perception checks.' : athleticRush ? '+2 status bonus to Athletics checks.' : ferocious ? '+1 status bonus to Athletics checks.'
               : meyelsMelody ? '+2 status bonus to Performance checks.' : '+4 status bonus when using Impersonate as an animal.'} />}
           {s.kind !== 'save' && mutagenItem && <SourceNote source={mutagenItem.source} note={`+${mutagenItem.value} item bonus.`} />}
           {namedArmorNotes.map(note => <SourceNote key={note} source={namedArmor?.name ?? ''} note={note} />)}
+          {namedArmorEntry?.data.named_armor_source === "Mariner's Splint" && namedArmor?.worn && s.name === 'Athletics'
+            && <SourceNote source="Mariner's Splint" note={`${itemTotal(1)} to Climb or Swim (+1 item; item bonuses do not stack).`} />}
           {!!leopardItem && <SourceNote source="Leopard's Armor" note="+2 item bonus to Stealth while active; item bonuses do not stack." />}
+          {!!lionItem && <SourceNote source="Lion's Armor" note={`+${lionItem} item bonus to Intimidation; item bonuses do not stack.`} />}
           {s.kind !== 'save' && mutagenDrawback && <SourceNote source={mutagenDrawback.source} note={`-${mutagenDrawback.value} penalty.`} />}
           {circumstance?.source === 'Hellknight Preferment' && <SourceNote source={circumstance.source}
             note={`+${circumstance.value} circumstance bonus to Intimidation while wearing Hellknight armor.`} />}

@@ -7988,7 +7988,10 @@ export function armorSaveBonus(c: Character, entries: ContentEntry[]) {
   const mystic = mysticArmor(c, entries)
   if (mystic) return mystic.save
   const worn = wornArmor(c, entries)
-  return Math.max(worn?.resilient ?? 0, num(worn && armorEntry(c, entries, worn.name, worn.id)?.data.grade_save_bonus))
+  const entry = worn && armorEntry(c, entries, worn.name, worn.id)
+  const resilient = worn?.resilient ?? 0
+  const holyWarrior = entry?.data.named_armor_source === 'Armor of the Holy Warrior' && resilient >= 2 ? resilient + 1 : resilient
+  return Math.max(holyWarrior, num(entry?.data.grade_save_bonus))
 }
 
 export type TotalPart = { label: string; value: number; note?: string }
@@ -8374,6 +8377,12 @@ export function resistances(c: Character, entries: ContentEntry[]) {
   const armor = wornArmor(c, entries)
   if (armor) {
     const source = armorEntry(c, entries, armor.name, armor.id)
+    if (source?.data.named_armor_source === 'Black Hole Armor')
+      out.push({ damage: 'physical damage from ranged attacks', value: 10, source: source.name })
+    if (source?.data.named_armor_source === 'Bone Dreadnought Plate'
+      && additionalArmorActive(armor, 'Activation 1') && armor.namedArmorFuelBonus)
+      for (const damage of ['cold', 'electricity', 'fire', 'piercing', 'slashing'])
+        out.push({ damage, value: armor.namedArmorFuelBonus, source: source.name })
     if (source?.data.named_armor_source === 'Impenetrable Scale' && armor.namedArmorVioletScales)
       out.push({ damage: 'physical', value: Math.min(8, Math.max(0, armor.namedArmorVioletScales)), source: source.name })
     if (source?.data.named_armor_source === 'Chained Mist' && additionalArmorActive(armor, 'Misty Mesh'))
@@ -8597,6 +8606,9 @@ export function armorProficiencyRank(c: Character, entries: ContentEntry[], armo
 export function armorClassBreakdown(c: Character, entries: ContentEntry[]): TotalBreakdown {
   const form = activeBattleForm(c, entries)
   if (form?.source === 'Dragon Transformation' || form?.source === 'Animal Rage') return armorClassBreakdown(withoutBattleForm(c), entries)
+  const lifeSaver = wornArmor(c, entries)
+  const lifeSaverShield = !!lifeSaver && armorEntry(c, entries, lifeSaver.name, lifeSaver.id)?.data.named_armor_source === 'Life-Saver Mail'
+    && additionalArmorActive(lifeSaver, 'Shielding Light')
   const raisedBoneShield = boneShieldActive(c) && c.boneShieldRaised ? 2 : 0
   const currentSpell = activeFeatsNamed(c, 'Current Spell').length && c.currentSpell ? 1 : 0
   const rallyingAnthem = isSpellActive(c, entries, 'Rallying Anthem') ? 1 : 0
@@ -8618,7 +8630,7 @@ export function armorClassBreakdown(c: Character, entries: ContentEntry[]): Tota
   ]
   const ragePenalty = ragePenalties.reduce((sum, part) => sum + part.value, 0)
   if (isFeatEffectActive(c, 'Verdant Metamorphosis')) {
-    const shield = isSpellActive(c, entries, 'Shield') ? 1 : 0
+    const shield = isSpellActive(c, entries, 'Shield') || lifeSaverShield ? 1 : 0
     const best = Math.max(shield, raisedBoneShield, currentSpell)
     return { total: 30 + best + ragePenalty, parts: [{ label: 'Verdant Rest', value: 30 }, ...ragePenalties,
       ...(best ? [{ label: [
@@ -8629,7 +8641,7 @@ export function armorClassBreakdown(c: Character, entries: ContentEntry[]): Tota
       notes: currentSpell ? [`Current Spell: AC ${30 + Math.max(best, 2) + ragePenalty} against ranged attacks; circumstance bonuses do not stack.`] : [] }
   }
   if (form) {
-    const shield = isSpellActive(c, entries, 'Shield') ? 1 : 0
+    const shield = isSpellActive(c, entries, 'Shield') || lifeSaverShield ? 1 : 0
     const best = Math.max(shield, raisedBoneShield, currentSpell)
     const result = { total: form.ac + best + ragePenalty, parts: [{ label: form.source, value: form.ac }, ...ragePenalties,
       ...(best ? [{ label: [
@@ -8655,7 +8667,7 @@ export function armorClassBreakdown(c: Character, entries: ContentEntry[]): Tota
   const drakeheart = mystic ? undefined : mutagenArmorClass(c, entries)
   const dexCap = Math.min(mystic ? 5 : skin?.dexCap ?? (armor ? num(armor.data.dex_cap) : Number.POSITIVE_INFINITY), drakeheart?.dexCap ?? Number.POSITIVE_INFINITY)
   const raised = shieldRaised(c) ? shieldAcBonus(c, entries) : 0
-  const raisedCantrip = isSpellActive(c, entries, 'Shield') ? 1 : 0
+  const raisedCantrip = isSpellActive(c, entries, 'Shield') || lifeSaverShield ? 1 : 0
   const parry = parryBonus(c, entries)
   const candidates = [
     { label: 'Raised shield', value: raised },
@@ -8685,6 +8697,8 @@ export function armorClassBreakdown(c: Character, entries: ContentEntry[]): Tota
     + candidates.map(candidate => `${candidate.label} ${signed(candidate.value)}`).join(', ') + '.'] : []
   if (armor?.data.named_armor_source === 'Dragon Turtle Armor')
     notes.push(`${armor.name}: not off-guard from creatures flanking you; other causes of off-guard still apply.`)
+  if (armor?.data.named_armor_source === 'Dragon Turtle Plate')
+    notes.push(`${armor.name}: AC ${parts.reduce((sum, part) => sum + part.value, 0) + Math.max(0, 1 - best)} against an adjacent creature's triggering melee attack (+1 circumstance; circumstance bonuses do not stack).`)
   if (armor?.data.named_armor_source === 'Bismuth Armor')
     notes.push(`${armor.name}: Reflect Shine reaction grants +2 circumstance AC against the triggering magical attack; on a miss, caster is dazzled for 1 round. Once per hour; circumstance bonuses do not stack.`)
   if (armor?.data.named_armor_source === 'Holy Chain')

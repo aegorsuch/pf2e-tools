@@ -90,6 +90,18 @@ const NAMES: Record<string, string> = {
   'Noxious Jerkin': 'Noxious Padded Armor',
   "Scene Stealer's Tunic": "Scene Stealer's Padded Armor",
   'Wilderness Weave': 'Wilderness Weave Padded Armor',
+  'Life-Saver Mail': 'Life-Saver Splint Mail',
+  'Life-Saver Mail (Greater)': 'Life-Saver Splint Mail (Greater)',
+  'Mail of Luck': 'Splint Mail of Luck',
+  "Mariner's Splint": "Mariner's Splint Mail",
+  'Psychic Brigandine': 'Psychic Brigandine Splint Mail',
+  'Armor of the Holy Warrior': 'Half Plate of the Holy Warrior',
+  'Command Cuirass': 'Command Half Plate',
+  'Dragon Turtle Plate': 'Dragon Turtle Half Plate',
+  "Lion's Armor": "Lion's Half Plate",
+  "Lion's Armor (Greater)": "Lion's Half Plate (Greater)",
+  'Black Hole Armor': 'Black Hole Fortress Plate',
+  'Bone Dreadnought Plate': 'Bone Dreadnought Fortress Plate',
 }
 const normalize = (name: string) => name.replace(/[\u2018\u2019]/g, "'")
 const SOURCE_FAMILIES: Record<string, string> = {
@@ -123,6 +135,8 @@ const SCALING_WOOD_ARMORS: Record<string, string> = {
   'Wisp Chain Shirt (Greater)': 'Wisp Chain Shirt',
   'Wisp Chain Shirt (Major)': 'Wisp Chain Shirt',
   'Wisp Chain Shirt (True)': 'Wisp Chain Shirt',
+  'Life-Saver Splint Mail (Greater)': 'Life-Saver Splint Mail',
+  "Lion's Half Plate (Greater)": "Lion's Half Plate",
 }
 const SCALING_ARMOR_NAMES = new Set(Object.values(SCALING_WOOD_ARMORS))
 export const isScalingAdditionalArmor = (name: string) => SCALING_ARMOR_NAMES.has(name)
@@ -163,7 +177,7 @@ export function armorContentsRemovalChange(c: Character, armor: OwnedArmor): Par
 
 const BODY = '\n\n---\n\n'
 function gradeRules(item: ContentEntry) {
-  const headers = [...item.description.matchAll(/\n\n((?:(?:Greater|Major) )?(?:Hero[’']s Plate|Plate of Yled|Victory Plate|Tales in Timber|Tulgey Wood Breastplate|Reef Heart|Mitigation Mail|Reactive Mail|Blade Byrnie|Wisp Chain)(?: \([^\n)]+\))?)\n\nSource\b/g)]
+  const headers = [...item.description.matchAll(/\n\n((?:(?:Greater|Major) )?(?:Hero[’']s Plate|Plate of Yled|Victory Plate|Tales in Timber|Tulgey Wood Breastplate|Reef Heart|Mitigation Mail|Reactive Mail|Blade Byrnie|Wisp Chain|Life-Saver Mail|Lion[’']s Armor)(?: \([^\n)]+\))?)\n\nSource\b/g)]
   if (!headers.length) return item.description
   const selected = headers.findIndex(header => normalize(header[1]) === normalize(item.name))
   let common = item.description.slice(0, headers[0].index)
@@ -174,7 +188,7 @@ function gradeRules(item: ContentEntry) {
   if (Number.isFinite(price) && price > 0)
     common = common.replace(/(\bPrice\s+)[\d,]+(?:\.\d+)?\s*(?:gp|sp|cp|pp)\b/,
       (_, label: string) => `${label}${(price / 100).toLocaleString('en-US')} gp`)
-  const enchantedArmor = /\+[1-4]\s+[^.!?\n]{0,100}?\b(?:full plate|wooden breastplate|coral armor|chain mail|chain shirt)\b/i
+  const enchantedArmor = /\+[1-4]\s+[^.!?\n]{0,100}?\b(?:full plate|wooden breastplate|coral armor|chain mail|chain shirt|splint mail|half plate)\b/i
   const enhancement = enchantedArmor.exec(change)?.[0]
   if (enhancement) common = common.replace(enchantedArmor, enhancement)
   const dc = /\bDC is (\d+)\b/.exec(change)?.[1]
@@ -198,6 +212,10 @@ function gradeRules(item: ContentEntry) {
   if (normalize(item.name).startsWith('Blade Byrnie ('))
     common = common.replace(/\+1 striking dagger\b/i,
       normalize(item.name).endsWith('(Major)') ? '+3 greater striking dagger' : '+2 greater striking dagger')
+  if (normalize(item.name) === 'Life-Saver Mail (Greater)')
+    common = common.replace('5th-rank shield', '9th-rank shield')
+  if (normalize(item.name) === "Lion's Armor (Greater)")
+    common = common.replace('+2 item bonus to Intimidation', '+3 item bonus to Intimidation').replace('once per day', 'once per hour')
   return [common, change].filter(Boolean).join('\n\n')
 }
 
@@ -206,7 +224,8 @@ export function prepareAdditionalArmor(item: ContentEntry, entries: ContentEntry
   if (!Object.hasOwn(NAMES, source)) return item
   const family = SOURCE_FAMILIES[source] ?? (source.includes('Mitigation Mail') ? 'Mitigation Mail'
     : source.includes('Reactive Mail') ? 'Reactive Mail' : source.startsWith('Reef Heart') ? 'Reef Heart'
-      : source.startsWith('Wisp Chain') ? 'Wisp Chain' : source.startsWith('Blade Byrnie') ? 'Blade Byrnie' : source)
+      : source.startsWith('Wisp Chain') ? 'Wisp Chain' : source.startsWith('Blade Byrnie') ? 'Blade Byrnie'
+      : source.startsWith('Life-Saver Mail') ? 'Life-Saver Mail' : source.startsWith("Lion's Armor") ? "Lion's Armor" : source)
   let description = gradeRules(item)
   if (source === 'Tales in Timber (Major)')
     description = description.replace(/\+2 item bonus to Nature\b/i, '+3 item bonus to Nature')
@@ -233,6 +252,7 @@ export function prepareAdditionalArmor(item: ContentEntry, entries: ContentEntry
     ...(source === 'Chained Mist' ? { named_armor_material: 'Dawnsilver (Standard-Grade)' } : {}),
     ...(source === 'Moonlit Chain' ? { named_armor_material: 'Silver (Standard-Grade)' } : {}),
     ...(source === 'Holy Chain' ? { check_penalty: 0, speed_penalty: 0, bulk: 1 } : {}),
+    ...(source === 'Psychic Brigandine' ? { resistances: 'mental=5' } : {}),
   } }
 }
 
@@ -305,6 +325,8 @@ export function additionalArmorSkillNotes(entry: ContentEntry | undefined, armor
   if (!entry || !armor?.worn) return []
   const source = String(entry.data.named_armor_source ?? '')
   const notes: string[] = []
+  if (source === "Mariner's Splint" && skill === 'Athletics')
+    notes.push('+1 item to Climb and Swim; successful Climb and Swim move 5 feet farther.')
   if (source.startsWith('Tales in Timber')) {
     if (skill === 'Nature') notes.push(`+${source.endsWith('(Major)') ? 3 : 2} item to Recall Knowledge; can replace Occultism as primary caster of collective memories if you know the ritual.`)
     if (skill === 'Deception' && additionalArmorActive(armor, 'Statue Disguise'))

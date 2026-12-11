@@ -20,7 +20,7 @@ const entries = mapAonHits(hits.filter(hit => isAdditionalArmor(String(hit._sour
   || hit._source?.category === 'armor'
   || ['Invisibility', 'Assisting', 'Ready', 'Fortification', 'Haste', 'Heroism', 'Sanctuary', 'Water Walk', 'Translocate',
     'Safe Passage', 'Death Knell', 'Illusory Disguise', 'Oaken Resilience', 'Speak with Plants', 'Message', 'Coral Eruption',
-    'Fear', 'Speak with Animals', 'Raiment', 'Winged', 'Shadow', 'Shadow (Greater)', 'Shadow (Major)',
+    'Fear', 'Speak with Animals', 'Breath of Life', 'Shield', 'Heal', 'Raiment', 'Winged', 'Shadow', 'Shadow (Greater)', 'Shadow (Major)', 'Invisibility (Greater)',
     'Deathless', 'Antimagic'].includes(String(hit._source?.name))), 'pf2e')
 const character: Character = {
   id: 'additional-armor', systems: ['pf2e'], name: 'Armor', level: 20,
@@ -99,6 +99,11 @@ it('provides requested buckle, sankeit, leather, chain shirt and padded armors',
     ['Wisp Chain', 'Chain Shirt', 1, 1], ['Balloon Padding', 'Padded Armor', 1, 0],
     ['Noxious Jerkin', 'Padded Armor', 2, 1], ["Scene Stealer's Tunic", 'Padded Armor', 2, 1],
     ['Wilderness Weave', 'Padded Armor', 0, 0],
+    ['Life-Saver Mail', 'Splint Mail', 2, 1], ['Mail of Luck', 'Splint Mail', 2, 1],
+    ["Mariner's Splint", 'Splint Mail', 1, 0], ['Psychic Brigandine', 'Splint Mail', 2, 0],
+    ['Armor of the Holy Warrior', 'Half Plate', 2, 2], ['Command Cuirass', 'Half Plate', 1, 0],
+    ['Dragon Turtle Plate', 'Half Plate', 1, 1], ["Lion's Armor", 'Half Plate', 2, 1],
+    ['Black Hole Armor', 'Fortress Plate', 2, 2], ['Bone Dreadnought Plate', 'Fortress Plate', 0, 0],
   ] as const) {
     const c = { ...character, level: 1, armors: [own(source)] }
     const entry = armorEntry(c, entries, source)
@@ -142,6 +147,105 @@ it('scales Wisp Chain and Blade Byrnie grades and keeps saved higher grades', ()
   const greaterWisp = armorEntry({ ...character, level: 12 }, entries, 'Wisp Chain')!
   expect(greaterWisp.description).toContain('DC 27')
   expect(greaterWisp.description).toContain('DC 29')
+})
+
+it('scales Life-Saver Mail and Lion armor and applies their higher grade runes', () => {
+  const previous = getSettings().innateAutoHeighten
+  onTestFinished(() => updateSettings({ innateAutoHeighten: previous }))
+  updateSettings({ innateAutoHeighten: false })
+  for (const [name, level, potency, resilient, text] of [
+    ['Life-Saver Mail', 14, 2, 1, '5th-rank shield'],
+    ['Life-Saver Mail', 20, 3, 2, '9th-rank shield'],
+    ["Lion's Armor", 12, 2, 1, '+2 item bonus to Intimidation'],
+    ["Lion's Armor", 19, 3, 2, '+3 item bonus to Intimidation'],
+  ] as const) {
+    const c = { ...character, level, armors: [own(name)] }
+    expect(armorEntry(c, entries, name)?.description).toContain(text)
+    expect(ownedArmors(c, entries)[0]).toMatchObject({ potency, resilient })
+  }
+  const c = { ...character, armors: [own('Armor of the Holy Warrior')] }
+  expect(armorSaveBonus(c, entries)).toBe(3)
+  expect(armorSaveBonus({ ...c, armors: [own('Armor of the Holy Warrior', { resilient: 3 })] }, entries)).toBe(4)
+  expect(resistances({ ...character, armors: [own('Psychic Brigandine')] }, entries))
+    .toContainEqual(expect.objectContaining({ damage: 'Mental', value: 5 }))
+  expect(resistances({ ...character, armors: [own('Black Hole Armor')] }, entries))
+    .toContainEqual(expect.objectContaining({ damage: 'Physical damage from ranged attacks', value: 10 }))
+  expect(ownedArmors({ ...character, armors: [own('Psychic Brigandine')] }, entries)[0].runes)
+    .toContain('Invisibility (Greater)')
+  expect(itemSpells({ ...character, armors: [own('Life-Saver Mail')] }, entries))
+    .toEqual(expect.arrayContaining([expect.objectContaining({ name: 'Shield', rank: 9 }),
+      expect.objectContaining({ name: 'Breath of Life', rank: 5 })]))
+  expect(itemSpells(c, entries)).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'Heal', rank: 6 })]))
+  const normal = { ...character, armors: [own('Life-Saver Mail')] }
+  const shielded = { ...character, armors: [own('Life-Saver Mail', { namedArmorActive: ['Shielding Light'] })] }
+  expect(armorClass(shielded, entries) - armorClass(normal, entries)).toBe(1)
+})
+
+it('consumes installed lodestone bombs for dreadnought resistances and tracks projectiles', () => {
+  onTestFinished(cleanup)
+  let c = { ...character, equipment: [{ name: 'Lodestone Bomb (Greater)', qty: 1 }], armors: [own('Bone Dreadnought Plate')] }
+  let name = armorEntry(c, entries, 'Bone Dreadnought Plate')!.name
+  render(<Harness initial={c} />)
+  fireEvent.change(screen.getByLabelText(`Fuel: ${name}`), { target: { value: '0' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Install fuel (3 Interact)' }))
+  expect(state().equipment).toEqual([])
+  fireEvent.click(screen.getByRole('button', { name: `Activate Activation 1: ${name}` }))
+  expect(state().armors?.[0]).toMatchObject({ namedArmorFuelBonus: 3, namedArmorDuration: 20 })
+  expect(resistances(state(), entries)).toEqual(expect.arrayContaining([
+    expect.objectContaining({ damage: 'Fire', value: 3 }), expect.objectContaining({ damage: 'Piercing', value: 3 }),
+  ]))
+  fireEvent.change(screen.getByLabelText('Bone Dreadnought minutes remaining'), { target: { value: '0' } })
+  expect(resistances(state(), entries)).not.toContainEqual(expect.objectContaining({ damage: 'Fire', value: 3 }))
+  cleanup()
+  c = { ...character, equipment: [], armors: [own('Black Hole Armor')] }
+  name = armorEntry(c, entries, 'Black Hole Armor')!.name
+  render(<Harness initial={c} />)
+  expect(screen.getByRole('button', { name: `Activate Activation 2: ${name}` }).disabled).toBe(true)
+  fireEvent.change(screen.getByLabelText('Black Hole absorbed projectiles'), { target: { value: '6' } })
+  fireEvent.click(screen.getByRole('button', { name: `Activate Activation 2: ${name}` }))
+  expect(state().armors?.[0].namedArmorProjectiles).toBe(0)
+})
+
+it('keeps Mail of Luck depleted until its gemstone is restored', () => {
+  onTestFinished(cleanup)
+  const c = { ...character, armors: [own('Mail of Luck')] }
+  const name = armorEntry(c, entries, 'Mail of Luck')!.name
+  render(<Harness initial={c} />)
+  fireEvent.click(screen.getByRole('button', { name: `Activate Activation 1: ${name}` }))
+  expect(state().armors?.[0].namedArmorUsed).toEqual(expect.arrayContaining(['Activation 1', 'Gemstone depleted']))
+  fireEvent.click(screen.getByRole('button', { name: `Restore Activation 1 use: ${name}` }))
+  expect(screen.getByRole('button', { name: `Activate Activation 1: ${name}` }).disabled).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Restore gemstone' }))
+  expect(screen.getByRole('button', { name: `Activate Activation 1: ${name}` }).disabled).toBe(false)
+})
+
+it('toggles Life-Saver Shielding Light and its AC bonus', () => {
+  onTestFinished(cleanup)
+  const c = { ...character, armors: [own('Life-Saver Mail')] }
+  const name = armorEntry(c, entries, 'Life-Saver Mail')!.name
+  render(<Harness initial={c} />)
+  fireEvent.click(screen.getByRole('button', { name: `Activate Shielding Light: ${name}` }))
+  expect(armorClass(state(), entries)).toBe(armorClass(c, entries) + 1)
+  fireEvent.click(screen.getByRole('button', { name: `End Shielding Light: ${name}` }))
+  expect(armorClass(state(), entries)).toBe(armorClass(c, entries))
+})
+
+it('applies Command and Lion armor skill bonuses without stacking item bonuses', () => {
+  onTestFinished(cleanup)
+  const total = (c: Character, name: string) => {
+    render(<SkillsSection c={c} entries={entries} save={() => {}} part="skills" />)
+    const row = [...container.querySelectorAll('.skill-row')].find(element =>
+      element.querySelector('.skill-name')?.textContent?.trim().startsWith(name))
+    const result = Number(row?.querySelector('.skill-name > b')?.textContent?.match(/^[+-]?\d+/)?.[0])
+    cleanup()
+    return result
+  }
+  const base = { ...character, armors: [own('Command Cuirass')] }
+  const active = { ...character, armors: [own('Command Cuirass', { namedArmorActive: ['Motivate'] })] }
+  expect(total(active, 'Diplomacy') - total(base, 'Diplomacy')).toBe(1)
+  expect(total(active, 'Intimidation') - total(base, 'Intimidation')).toBe(1)
+  expect(total({ ...character, level: 19, armors: [own("Lion's Armor")] }, 'Intimidation')
+    - total({ ...character, level: 19, armors: [own("Lion's Armor", { worn: false })] }, 'Intimidation')).toBe(3)
 })
 
 it('tracks Ouroboros snake swarm separately from regeneration and applies its battle form', () => {
