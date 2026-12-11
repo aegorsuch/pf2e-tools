@@ -2203,6 +2203,36 @@ it('gives Bird Teeth finesse when the character has Orc Tusks', () => {
   expect(names).not.toContain('supplemental:animal-feature-jaws')
 })
 
+it.each([
+  ['Bird', 'bestial:Bird:Beak', 'd10'],
+  ['Bear', 'bestial:Bear:Jaws', 'd10'],
+  ['Spider', 'bestial:Spider:Fangs', 'd8'],
+  ['Ant', 'bestial:Ant:Mandibles', 'd10'],
+] as const)('shows the stronger %s instinct bite instead of Tusks only while raging', (animal, id, die) => {
+  const savedTusks: OwnedWeapon = { id: ORC_TUSKS.id, name: ORC_TUSKS.name, potency: 0, striking: 0, runes: [] }
+  const c: Character = { ...base, className: 'Barbarian', subclass: 'Animal', level: 1, raging: true,
+    barbarianAnimal: animal, feats: [feat('Tusks', 1)], weapons: [savedTusks] }
+  const before = JSON.stringify(c)
+  const weapons = ownedWeapons(c, [])
+  const bite = weapons.find(weapon => weapon.id === id)!
+  expect(bite).toBeDefined()
+  expect(weapons.some(weapon => weapon.id === ORC_TUSKS.id)).toBe(false)
+  expect(weaponAttack(c, [], bite).damage).toContain(die)
+  expect(weaponAttack(c, [], bite).traits).toContain('Finesse')
+  expect(ownedWeapons({ ...c, raging: false }, []).some(weapon => weapon.id === ORC_TUSKS.id)).toBe(true)
+  expect(JSON.stringify(c)).toBe(before)
+  for (const displayOnly of [false, true]) {
+    const markup = renderToStaticMarkup(<WeaponList c={c} entries={[]} save={() => {}} displayOnly={displayOnly} />)
+    expect(markup).not.toContain('aria-label="Tusks"')
+  }
+})
+
+it('keeps Tusks when animal instinct grants no bite', () => {
+  const c: Character = { ...base, className: 'Barbarian', subclass: 'Animal', level: 1, raging: true,
+    barbarianAnimal: 'Bull', feats: [feat('Tusks', 1)] }
+  expect(ownedWeapons(c, []).some(weapon => weapon.id === ORC_TUSKS.id)).toBe(true)
+})
+
 it('provides spider web and venomous bestial attacks', () => {
   const c: Character = { ...base, className: 'Barbarian', subclass: 'Animal', level: 10, raging: true, barbarianAnimal: 'Spider' }
   const weapons = ownedWeapons(c, [])

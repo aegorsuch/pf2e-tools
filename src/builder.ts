@@ -8906,6 +8906,7 @@ const bestialWeapons: ContentEntry[] = Object.entries(ANIMAL_INSTINCTS).flatMap(
     ...(attack.range ? { range: attack.range } : {}) },
 })))
 const bestialWeapon = (id: string) => bestialWeapons.find(entry => entry.id === id)
+const isBestialBite = (entry: ContentEntry) => /\b(?:jaws|teeth|fangs|mandibles)\b/i.test(entry.name)
 
 function dwarfClanWeaponGrants(c: Character, entries: ContentEntry[]): OwnedWeapon[] {
   const nativeDwarf = c.systems.includes('pf2e') && c.ancestry?.trim().toLowerCase() === 'dwarf'
@@ -9799,6 +9800,12 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
       || nephilimAttacks.some(attack => attack.id === entry.id) || bestialWeapon(entry.id) ? weapon.id === entry.id : weapon.name === entry.name)) {
       available.push({ id: entry.id, name: entry.name, potency: 0, striking: 0, runes: [] })
     }
+  }
+  const tusksDie = damageDie(String(ORC_TUSKS.data.damage))
+  if (tusksDie && bestialAttacks.some(entry => isBestialBite(entry)
+    && (damageDie(String(entry.data.damage))?.size ?? 0) >= tusksDie.size)) {
+    const index = available.findIndex(weapon => weapon.name === ORC_TUSKS.name)
+    if (index >= 0) available.splice(index, 1)
   }
   for (const card of cards) if (!available.some(weapon => weapon.id === card.id)) {
     available.push({ id: card.id, name: card.name, potency: 0, striking: 0, runes: [] })
@@ -12279,7 +12286,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   if (entry && bestial && brutality?.attack === w.id && activeFeatsNamed(c, 'Animalistic Brutality').length
     && ANIMAL_BRUTALITY_TRAITS.some(trait => trait === brutality.trait)
     && !entry.traits.includes(brutality.trait)) entry = { ...entry, traits: [...entry.traits, brutality.trait] }
-  if (entry && bestial && w.id === 'bestial:Bird:Beak'
+  if (entry && bestial && isBestialBite(entry)
     && c.feats.some(feat => /^Tusks(?: \(Orc\))?$/i.test(feat.name))
     && !entry.traits.some(trait => trait.toLowerCase() === 'finesse')) entry = { ...entry, traits: [...entry.traits, 'Finesse'] }
   const nephilimBrutality = !!entry && c.systems.includes('pf2e')
