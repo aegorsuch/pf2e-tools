@@ -1,6 +1,7 @@
 import { attunedApparitions, primaryApparition } from './apparitions'
 import { esotericLoreRank, isThaumaturge, regaliaDamageBonus, thaumaturgeEmpowerment, thaumaturgeImplementHands, thaumaturgeImplements, thaumaturgePrerequisiteFeatures, thaumaturgeSkillSlots, thaumaturgeTomeTrainings } from './thaumaturge'
 import { relatedSpellNames } from './spellVariants'
+import { isRetiredShadowpiercerDancerSpear } from './retiredWeapons'
 import { itemSpells } from './itemSpells'
 import type { Character, ContentEntry, FeatSlot, FeatSlotCategory, GameSystem, HardlightGrade, OwnedArmor, OwnedShield, OwnedWeapon } from './types'
 import { ENERGY_SHIELDING_TYPES, WORN_EQUIPMENT_GROUPS } from './types'
@@ -13639,7 +13640,8 @@ export function gearPickerEntries(entries: ContentEntry[], kind: 'weapon' | 'arm
     ? { ...entry, name: `Shobhad Longrifle (${entry.systems.includes('sf2e') ? 'Starfinder' : 'Pathfinder'})` } : entry).filter(entry => {
     if (kind === 'armor' && REMOVED_FULL_PLATE_NAMES.has(entry.name)) return false
     if (kind === 'weapon' && (entry.name === 'Clawed Gauntlet' || entry.data.named_weapon_base === 'Clawed Gauntlet')) return false
-    if (kind === 'weapon' && /^shadow\s*piercer\s*\(?(?:broad\s*spear|dancer['’]s\s+spear)\)?$/i.test(entry.name)) return false
+    if (kind === 'weapon' && (/^shadow\s*piercer\s*\(?broad\s*spear\)?$/i.test(entry.name)
+      || isRetiredShadowpiercerDancerSpear(entry.name))) return false
     if (seen.has(entry.name)) return false
     seen.add(entry.name)
     return true

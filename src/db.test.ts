@@ -176,6 +176,26 @@ it('migrates only legacy Finesse Scimitars while preserving owned weapon fields'
   }))
 })
 
+it('removes saved Shadowpiercer Dancer’s Spears from weapons and equipment', async () => {
+  const kept = { id: 'spear', name: 'Shadowpiercer (Spear)', potency: 4, striking: 3, runes: [] }
+  const character: Character = { id: 'shadowpiercer', name: 'Test', systems: ['pf2e'], level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], weapons: [kept, { ...kept, id: 'dancer', name: "Shadowpiercer (Dancer's Spear)" }],
+    equipment: [{ name: 'Shadow Piercer Dancer’s Spear', qty: 1 }, { name: "Dancer's Spear", qty: 1 }],
+    lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 1 }
+  mocks.characters.toArray.mockResolvedValueOnce([character])
+  await ensureSupplementalContent()
+  expect(mocks.characters.put).toHaveBeenCalledWith(expect.objectContaining({
+    weapons: [kept], equipment: [{ name: "Dancer's Spear", qty: 1 }], updatedAt: expect.any(Number),
+  }))
+  const migrated = mocks.characters.put.mock.calls[0][0] as Character
+  expect(migrated.updatedAt).toBeGreaterThan(character.updatedAt)
+  mocks.characters.put.mockClear()
+  mocks.characters.toArray.mockResolvedValueOnce([migrated])
+  await ensureSupplementalContent()
+  expect(mocks.characters.put).not.toHaveBeenCalled()
+})
+
 it('removes retired Ancestral Embrace hide armor from saved gear but keeps the item', async () => {
   const leather = { id: 'leather', name: 'Ancestral Embrace Leather Armor', potency: 0, resilient: 0, runes: [], worn: true }
   const hide = { ...leather, id: 'hide', name: 'Ancestral Embrace Hide Armor' }

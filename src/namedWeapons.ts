@@ -409,8 +409,10 @@ export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: Ow
     const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
     const greaterAstral = at >= 15 || weapon.runes.some(rune => /^(?:Greater Astral|Astral \(Greater\))$/i.test(rune))
     return { ...entry, data: { ...entry.data, named_weapon_runes: [...new Set([
-      ...runes.filter(rune => !/^(?:Ghost Touch|Greater Astral|Astral(?: \(Greater\))?)$/i.test(rune)),
-      greaterAstral ? 'Astral (Greater)' : 'Astral', 'Parrying', 'Throwing', 'Returning',
+      ...runes.filter(rune => !/^(?:Ghost Touch|Greater Astral|Astral(?: \(Greater\))?)$/i.test(rune)
+        && (entry.data.named_weapon_base !== 'Spear' || runeBase(rune) !== 'Throwing')),
+      greaterAstral ? 'Astral (Greater)' : 'Astral', 'Parrying',
+      ...(entry.data.named_weapon_base === 'Spear' ? [] : ['Throwing']), 'Returning',
     ])].join(';') } }
   }
   if (source === 'Blade of the Black Sovereign') {
@@ -549,8 +551,7 @@ export function namedWeaponDamage(entry?: ContentEntry) {
     note: 'Requires the Hunt Prey class feature. The Thundering rune applies only on Strikes against your prey.',
   }]
   if (source === 'Shadowpiercer') return [{
-    source, value: '2d6 precision vs. incorporeal or shadow creatures',
-    note: 'Against creatures with the incorporeal or shadow trait, this weapon ignores immunity and resistance to precision damage.',
+    source, value: '2d6 precision vs. incorporeal or shadow creatures', note: undefined,
   }]
   if (source === 'Callooh Callay') return [{
     source, value: '2d6 persistent bleed vs. Tane or linnorms',

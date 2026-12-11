@@ -1776,20 +1776,26 @@ it('does not duplicate Grievous when already present in an artifact source or sa
     description: shadowpiercer.description.replace('+4 major striking ghost touch', '+4 major striking grievous ghost touch') }
   const entries = [...namedCatalog.filter(entry => entry !== shadowpiercer), source, rune('Grievous')]
   const weapon = { ...owned('Shadowpiercer'), runes: ['Grievous', 'Flaming'] }
-  expect(effectiveWeapon(c, entries, weapon).runes).toEqual(['Grievous', 'Astral', 'Parrying', 'Throwing', 'Returning', 'Flaming'])
+  expect(effectiveWeapon(c, entries, weapon).runes).toEqual(['Grievous', 'Astral', 'Parrying', 'Returning', 'Flaming'])
   expect(weapon.runes).toEqual(['Grievous', 'Flaming'])
 })
 
 it('preserves saved Shadowpiercer spear variants and their base weapons', () => {
   for (const name of ['Shadowpiercer (Spear)', 'Shadowpiercer']) {
     const weapon = owned(name)
-    expect(effectiveWeapon(c, namedCatalog, weapon)).toMatchObject({ potency: 4, striking: 3, material: 'Orichalcum', runes: ['Grievous', 'Astral', 'Parrying', 'Throwing', 'Returning'] })
+    expect(effectiveWeapon(c, namedCatalog, weapon)).toMatchObject({ potency: 4, striking: 3, material: 'Orichalcum', runes: ['Grievous', 'Astral', 'Parrying', 'Returning'] })
     const attack = weaponAttack(c, namedCatalog, weapon)
     expect(attack.damage).toBe('4d6+2 piercing')
     expect(attack.additionalDamage[0].value).toBe('2d6 precision vs. incorporeal or shadow creatures')
+    expect(attack.additionalDamage[0].note).toBeUndefined()
     expect(weaponHands(namedCatalog, weapon)).toBe(1)
     expect(attack.thrownRange).toBe(20)
     expect(attack.traits).not.toContain('Reach')
+    for (const displayOnly of [false, true]) {
+      const markup = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [weapon] }}
+        entries={namedCatalog} save={() => {}} displayOnly={displayOnly} />)
+      expect(markup).not.toContain('>Throwing</button>')
+    }
   }
   const dancer = owned("Shadowpiercer (Dancer's Spear)")
   expect(weaponHands(namedCatalog, dancer)).toBe(2)
@@ -1797,7 +1803,7 @@ it('preserves saved Shadowpiercer spear variants and their base weapons', () => 
   expect(weaponAttack(c, namedCatalog, dancer).thrownRange).toBe(10)
   expect(weaponAttack(c, namedCatalog, dancer, { thrown: true }).range).toBe(10)
   const enhanced = effectiveWeapon(c, namedCatalog, { ...owned('Shadowpiercer'), striking: 3, runes: ['Flaming'] })
-  expect(enhanced.runes).toEqual(['Grievous', 'Astral', 'Parrying', 'Throwing', 'Returning', 'Flaming'])
+  expect(enhanced.runes).toEqual(['Grievous', 'Astral', 'Parrying', 'Returning', 'Flaming'])
 })
 
 it('hides alternate Shadowpiercer variants while preserving saved weapons and scaling Astral', () => {
@@ -1902,13 +1908,14 @@ it('shows both Blade of Fallen Stars attacks and lets inventory switch its activ
 it.each([false, true])('shows named weapon properties, action costs, reactions and destruction rules in both views (displayOnly=%s)', displayOnly => {
   const render = (name: string) => renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [owned(name)] }}
     entries={namedCatalog} save={() => {}} displayOnly={displayOnly} />)
-  const shadow = render("Shadowpiercer (Dancer's Spear)")
+  const shadow = render('Shadowpiercer (Spear)')
   expect(shadow).toContain('<summary>Absorb Shadows ')
   expect(shadow).toContain('<summary>Rebuff Gloom ')
   expect(shadow).toContain('aria-label="Reaction"')
   expect(shadow).toContain('+46')
   if (!displayOnly) expect(shadow).toContain('Zon-Kuthon worshippers are drained 4')
   expect(shadow).toContain('2d6 Precision vs. incorporeal or shadow creatures')
+  expect(shadow).not.toContain('aria-label="Shadowpiercer note"')
   const sword = render('Callooh Callay (Shortsword)')
   expect(sword).not.toContain(' + Vorpal')
   expect(sword).toContain('<summary>One, Two! ')

@@ -103,6 +103,55 @@ describe('authentication', () => {
     expect(target.put).toHaveBeenCalledWith({ id: 'character', updatedAt: 40 })
   })
 
+  it('removes retired Shadowpiercer Dancer’s Spears from newer remote characters', async () => {
+    const target = { get: vi.fn().mockResolvedValue(undefined), put: vi.fn() }
+    database.table.mockReturnValue(target)
+    database.transaction.mockImplementation(async (_mode, _table, action) => action())
+    const body = { id: 'character', updatedAt: Date.now() + 1000,
+      weapons: [{ id: 'retired', name: "Shadowpiercer (Dancer's Spear)", potency: 0, striking: 0, runes: [] },
+        { id: 'kept', name: 'Shadowpiercer (Spear)', potency: 0, striking: 0, runes: [] }],
+      equipment: [{ name: "Shadowpiercer Dancer's Spear", qty: 1 }] }
+    const { applyRemoteRows } = await import('./sync')
+    expect(await applyRemoteRows('characters', [body])).toEqual(['character'])
+    expect(target.put).toHaveBeenCalledWith({ ...body, weapons: [body.weapons[1]], equipment: [], updatedAt: body.updatedAt + 1 })
+  })
+
+  it('backs up a remote character after removing its retired Shadowpiercer', async () => {
+    const body = { id: 'remote', updatedAt: 20,
+      weapons: [{ id: 'retired', name: "Shadowpiercer (Dancer's Spear)", potency: 0, striking: 0, runes: [] }],
+      equipment: [] }
+    let stored: typeof body | undefined
+    const target = { get: vi.fn(async () => stored), put: vi.fn(async value => { stored = value }) }
+    database.table.mockReturnValue(target)
+    database.transaction.mockImplementation(async (_mode, _table, action) => action())
+    Object.assign(database, {
+      characters: { orderBy: () => ({ primaryKeys: async () => [], keys: async () => [] }),
+        bulkGet: async () => stored ? [stored] : [] },
+      content: { where: () => ({ equals: () => ({ toArray: async () => [] }) }) },
+    })
+    auth.getUser.mockResolvedValue({ data: { user: { id: 'user' } }, error: null })
+    const upsert = vi.fn().mockResolvedValue({ error: null })
+    backend.from.mockImplementation((table: string) => {
+      if (table === 'user_settings') return { select: () => ({
+        eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
+      }) }
+      if (table === 'content') return {
+        delete: () => ({ eq: () => ({ like: async () => ({ error: null }) }) }),
+        select: () => ({ not: () => ({ order: () => ({ range: async () => ({ data: [], error: null }) }) }) }),
+      }
+      return { upsert, select: (columns: string) => columns === 'body'
+        ? { in: async () => ({ data: [{ body }], error: null }) }
+        : { order: () => ({ range: async () => ({ data: [{ id: body.id, updated_at: body.updatedAt }], error: null }) }) } }
+    })
+    const { syncAll } = await import('./sync')
+    await syncAll()
+    expect(upsert).toHaveBeenCalledWith([expect.objectContaining({
+      id: body.id, user_id: 'user', updated_at: expect.any(Number),
+      body: expect.objectContaining({ weapons: [] }),
+    })])
+    expect(stored?.updatedAt).toBeGreaterThan(body.updatedAt)
+  })
+
   it('reports session initialization errors', async () => {
     auth.getSession.mockResolvedValue({ data: { session: null }, error: new Error('Invalid callback') })
     const { onAuthChange } = await import('./sync')

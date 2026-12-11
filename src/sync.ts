@@ -1,6 +1,7 @@
 import { createClient, type User } from '@supabase/supabase-js'
 import { liveQuery } from 'dexie'
 import { db } from './db'
+import { removeRetiredShadowpiercerDancerSpear } from './retiredWeapons'
 import { applySyncedSettings, getSettings, getSettingsUpdatedAt, subscribeSettings } from './settings'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -61,12 +62,18 @@ const chunks = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.lengt
 
 export async function applyRemoteRows(table: Table, bodies: { id: string; updatedAt: number }[]) {
   const target = db.table<{ id: string; updatedAt: number }, string>(table)
+  const migratedIds: string[] = []
   await db.transaction('rw', target, async () => {
     for (const body of bodies) {
       const current = await target.get(body.id)
-      if (!current || current.updatedAt < body.updatedAt) await target.put(body)
+      if (!current || current.updatedAt < body.updatedAt) {
+        const updated = table === 'characters' ? removeRetiredShadowpiercerDancerSpear(body) : body
+        await target.put(updated)
+        if (updated !== body) migratedIds.push(updated.id)
+      }
     }
   })
+  return migratedIds
 }
 
 // Supabase caps responses at 1000 rows, so page through id/updated_at (bodies are fetched only when needed).
@@ -108,11 +115,19 @@ async function syncTable(table: Table, userId: string): Promise<number> {
 
   const localMap = new Map(stamps.map((l) => [l.id, l.updatedAt]))
   const toPull = [...remote].filter(([id, at]) => (localMap.get(id) ?? -1) < at).map(([id]) => id)
+  const migratedIds: string[] = []
   for (const c of chunks(toPull, 100)) {
     const { data, error } = await supabase.from(table).select('body').in('id', c)
     if (error) throw error
     const bodies = (data ?? []).map((r) => r.body)
-    await applyRemoteRows(table, bodies)
+    migratedIds.push(...await applyRemoteRows(table, bodies))
+  }
+  if (migratedIds.length) {
+    const migrated = (await db.characters.bulkGet(migratedIds)).filter((body): body is NonNullable<typeof body> => !!body)
+    for (const c of chunks(migrated.map(body => ({ id: body.id, user_id: userId, updated_at: body.updatedAt, body })), CHUNK)) {
+      const { error } = await supabase.from('characters').upsert(c)
+      if (error) throw error
+    }
   }
   return toPush.length + toPull.length
 }

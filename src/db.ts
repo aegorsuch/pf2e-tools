@@ -3,6 +3,7 @@ import type { Character, ContentEntry } from './types'
 import { normalizeAcolyte } from './backgrounds'
 import { REMOVED_FULL_PLATE_NAMES } from './namedArmor'
 import { additionalArmorName } from './additionalArmor'
+import { removeRetiredShadowpiercerDancerSpear } from './retiredWeapons'
 
 export const db = new Dexie('2e-builder') as Dexie & {
   characters: EntityTable<Character, 'id'>
@@ -77,7 +78,7 @@ export async function ensureSupplementalContent() {
       const withoutMobileHunt = renamedSpells.feats.some(feat => removedFeats.has(feat.name) && (!feat.sourceId || feat.sourceId === 'homebrew:mobile-hunter'))
         ? { ...renamedSpells, feats: renamedSpells.feats.filter(feat => !(removedFeats.has(feat.name) && (!feat.sourceId || feat.sourceId === 'homebrew:mobile-hunter'))),
           entryIds: renamedSpells.entryIds.filter(id => id !== 'homebrew:mobile-hunter') } : renamedSpells
-      const migrated = migrateCopiedFeats(normalizeAcolyte(removeColdIronTusks(withoutMobileHunt)))
+      const migrated = removeRetiredShadowpiercerDancerSpear(migrateCopiedFeats(normalizeAcolyte(removeColdIronTusks(withoutMobileHunt))))
       const mobile = migrated
       const feats = mobile.feats.map(feat => {
         const rename = featRenames.get(feat.name)
@@ -100,7 +101,7 @@ export async function ensureSupplementalContent() {
         || armorChanged || equipment.length !== mobile.equipment.length
         || equipment.some((item, index) => item !== mobile.equipment[index])
         ? { ...mobile, feats, weapons, equipment, ...(armorChanged ? { armors } : {}) } : mobile
-      if (updated !== character) await db.characters.put({ ...updated, updatedAt: Date.now() })
+      if (updated !== character) await db.characters.put({ ...updated, updatedAt: Math.max(Date.now(), updated.updatedAt) })
     }
     if (!await db.content.get(HAFT_STRIKER_WEAPON.id)) await db.content.add(HAFT_STRIKER_WEAPON)
     const hardwood = await db.content.get('homebrew:hardwood-armor-ranger-druid')
