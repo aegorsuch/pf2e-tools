@@ -41,6 +41,25 @@ it('treats every Alchemist as having Advanced Alchemy', () => {
   expect(check('Advanced Alchemy', base, entries).missing).toContain('Advanced Alchemy')
 })
 
+it('offers Grafter feats at their levels only to alchemists with the Mutagenist research field', () => {
+  const feats = homebrewCharacterOptions([]).filter(feat => ['Grafter', 'Greater Grafter', 'Major Grafter'].includes(feat.name))
+  expect(feats.map(feat => [feat.name, feat.level])).toEqual([['Grafter', 4], ['Greater Grafter', 12], ['Major Grafter', 19]])
+  const field = entry('subclass', 'Mutagenist', { class: 'Alchemist' })
+  const entries = [...feats, field]
+  const c: Character = { ...base, className: 'Alchemist', subclass: 'Mutagenist' }
+  const slot = (level: number) => ({ category: 'class' as const, level, key: `class:${level}:0` })
+  for (const feat of feats) {
+    expect(featPrerequisiteChecker(c, entries)(feat)).toEqual({ missing: [], manual: [] })
+    expect(featPrerequisiteChecker({ ...c, subclass: 'Bomber' }, entries)(feat).missing).toContain('Mutagenist research field')
+    expect(featPrerequisiteChecker({ ...c, subclass: 'Bomber' }, [feat])(feat).missing).toContain('Mutagenist research field')
+    expect(featPrerequisiteChecker({ ...c, className: 'Fighter' }, entries)(feat).missing).toContain('Mutagenist research field')
+    expect(eligibleFeats(entries, c, slot(feat.level - 1))).not.toContain(feat)
+    expect(eligibleFeats(entries, c, slot(feat.level))).toContain(feat)
+  }
+  const versatile = { ...c, subclass: 'Bomber', feats: [{ ...selected('Versatile Researcher', 12), choice: 'Mutagenist' }] }
+  expect(featPrerequisiteChecker(versatile, entries)(feats[0])).toEqual({ missing: [], manual: [] })
+})
+
 it('orders eligible feats by level and their displayed names', () => {
   const entries = [
     entry('feat', 'Anchoring Arrow', {}, 2, ['Barbarian']),

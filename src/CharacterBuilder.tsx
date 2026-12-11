@@ -33,7 +33,7 @@ import { MinionsContent as MinionsContentBase, MinionsSummary as MinionsSummaryB
 import { FormulasContent as FormulasContentBase, FormulasSummary as FormulasSummaryBase, hasFormulaSection, migrateAlchemyItemCounts, migratePreparedElixirs, preparedByCategories, preparedByCategory } from './FormulasSection'
 import { hasBuiltSnares, SnaresContent as SnaresContentBase, SnaresSummary as SnaresSummaryBase } from './SnaresSection'
 import { companionEmpathyBracelets, constructCompanionChange, faithfulSteedChange } from './companions'
-import { armorDisplayName, armorEntry, investedArmor, wornArmor, alchemistFields, automaticBackpack, automaticBackpackIndex, automaticSkillItems, equippedHands, historianEyeSlash, hasInvestedTrait, investedEquipmentQuantity, investedItemCount, isQuantumMultitoolAppendage, ownedArmors, tattooInvestmentDetails, totalHandCapacity } from './builder'
+import { armorDisplayName, armorEntry, investedArmor, wornArmor, alchemistFields, automaticBackpack, automaticBackpackIndex, automaticSkillItems, equippedHands, graftInvestmentDetails, historianEyeSlash, hasInvestedTrait, investedEquipmentQuantity, investedItemCount, isQuantumMultitoolAppendage, ownedArmors, tattooInvestmentDetails, totalHandCapacity } from './builder'
 import { ethnicityLabel, ethnicityOptions } from './featAccess'
 import { db } from './db'
 import { TotalBreakdown } from './TotalBreakdown'
@@ -415,10 +415,11 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
     && (c.className === 'Alchemist' || activeFeatsNamed(c, 'Alchemical Crafting').length > 0
       || automaticFeatGrants(c, entries).some(feat => feat.name === 'Alchemical Crafting'))
   const tattoos = group === 'Tattoos' ? tattooInvestmentDetails(c, entries) : undefined
+  const grafts = group === 'Grafts' ? graftInvestmentDetails(c, entries) : undefined
   const eye = group === 'Tattoos' ? historianEyeSlash(c, entries) : undefined
   const multitool = group === 'Toolkits' && c.systems.includes('sf2e')
     ? c.augmentations?.find(item => isQuantumMultitoolAppendage(item.name)) : undefined
-  const freeMarker = (key: string) => (tattoos?.free.get(key) ?? 0) > 0 ? ' *' : undefined
+  const freeMarker = (key: string) => ((tattoos ?? grafts)?.free.get(key) ?? 0) > 0 ? ' *' : undefined
   const displayed = [
     ...rows.map(row => ({ kind: 'item' as const,
       name: (eye?.index === row.index ? eye.name : undefined)
@@ -500,9 +501,9 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
       return <li key={`${item.name}-${index}`}>
       <EntryDescription name={snareKitName !== item.name ? snareKitName : autoEye?.name ?? autoSkillItem?.name ?? (belt ? "Killer's Belt" : item.name)} entry={withBreachingGrenades(c, displayEntry)}
         entries={entries} character={entry && isGadget(entry) ? c : undefined} deferDetails={!!entry && isGadget(entry)}
-        buttonSuffix={group === 'Tattoos' ? freeMarker(tattooKey) : autoSkillItem ? hasInvestedTrait(c, autoSkillItem.entry) ? ' (Invested)' : undefined
+        buttonSuffix={group === 'Tattoos' ? freeMarker(tattooKey) : freeMarker(`equipment:${index}`) ?? (autoSkillItem ? hasInvestedTrait(c, autoSkillItem.entry) ? ' (Invested)' : undefined
           : entry && isGadget(entry) ? ` (Level ${entry.level})`
-          : investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined}
+          : investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined)}
         className={entry && isGadget(entry) ? 'spell-action-button' : itemButtons ? undefined : 'equipment-name'} />
       <ActionIcon entry={displayEntry} />      {(group === 'Mutagens' || group === 'Bombs' || preparedElixir || entry && isGadget(entry)) ? null : item.qty > 1 && <span> x{item.qty}</span>}{entry && isGadget(entry) && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={prepared} />}<GadgetRoll entry={entry} />{(group === 'Mutagens' || preparedElixir) && entry && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={prepared} />}{' '}
       {entry && munitionsPrepared && isMunitionsAmmunition(entry)
@@ -1382,7 +1383,10 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       </DeferredDetails>}
       {featSection('general')}
       {c.systems.includes('pf2e') && <DeferredDetails>
-        <summary className="character-section-summary"><strong>Grafts</strong><span>{groupQuantity('Grafts')}</span></summary>
+        <summary className="character-section-summary"><strong>Grafts</strong><span>{groupQuantity('Grafts')}{(() => {
+          const grafts = graftInvestmentDetails(c, entries)
+          return grafts.capacity > 0 ? <>, <span>{grafts.used}/{grafts.capacity} Free</span></> : null
+        })()}</span></summary>
         <div className="character-section-content">
           <EquipmentGroup {...section} group="Grafts" rows={equipmentGroups.Grafts} hideHeading />
         </div>

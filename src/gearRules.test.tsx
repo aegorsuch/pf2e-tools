@@ -19,7 +19,7 @@ import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 import sf2eSnapshot from '../public/data/aon-sf2e.json?raw'
 import type { Character, ContentEntry, HardlightGrade, OwnedWeapon } from './types'
 import { installedWeaponUpgrades, parryBonus, usesWeaponUpgrades, augmentationUpgradeSlots, ringCapacity, ringCount, twinnedDefenseActive, whirlwindStanceActive } from './builder'
-import { canBeGiantWeapon, giantWeaponClumsy, historianEyeSlash, investedItemCount, isGiantWeapon, tattooInvestmentDetails, tradecraftTattooBonus } from './builder'
+import { canBeGiantWeapon, giantWeaponClumsy, graftInvestmentDetails, historianEyeSlash, investedItemCount, isGiantWeapon, tattooInvestmentDetails, tradecraftTattooBonus } from './builder'
 import { upgradeGradedEntry } from './gradedItems'
 import { CYBERNETIC_GRADES, GRAPPLING_MODULE, PARRYING_RUNE, SHOVING_MODULE } from './supplemental'
 import { groupHomebrew } from './HomebrewList'
@@ -2475,6 +2475,39 @@ it('applies Storied Skin to every Lore from equipment or its dedication grant', 
   const historian = { ...c, equipment: [], feats: [{ name: 'Tattooed Historian Dedication', type: 'Archetype Feat', level: 2 }] }
   expect(row(historian, 'Dragon Lore')).toContain('<small>Item</small>+1')
   expect(row({ ...historian, level: 1 }, 'Dragon Lore')).toContain('<small>Item</small>+0')
+})
+
+it('excludes one invested graft per active Grafter feat', () => {
+  const previous = getSettings()
+  updateSettings({ automaticGear: false, historianEyeSlash: false })
+  try {
+    const graft = content('item', 'Graft', { item_category: 'Grafts' }, 1, ['Graft', 'Magical', 'Invested'])
+    const noninvested = content('item', 'Mundane Graft', { item_category: 'Grafts' }, 1, ['Graft'])
+    const ring = content('item', 'Ring', { item_category: 'Rings' }, 1, ['Magical', 'Invested'])
+    const feats = ([['Grafter', 4], ['Greater Grafter', 12], ['Major Grafter', 19]] as const)
+      .map(([name, level]) => ({ name, type: 'Class Feat', level }))
+    const c: Character = { ...base, level: 20, className: 'Alchemist', subclass: 'Mutagenist', feats,
+      equipment: [{ name: graft.name, qty: 4, cheekQty: 1 }, { name: noninvested.name, qty: 1 }, { name: ring.name, qty: 1 }] }
+    const entries = [graft, noninvested, ring]
+    expect(graftInvestmentDetails(c, entries)).toMatchObject({ capacity: 3, used: 3 })
+    expect(graftInvestmentDetails(c, entries).free.get('equipment:0')).toBe(3)
+    expect(investedItemCount(c, entries)).toBe(1)
+    expect(graftInvestmentDetails({ ...c, level: 11 }, entries)).toMatchObject({ capacity: 1, used: 1 })
+    expect(graftInvestmentDetails({ ...c, level: 12 }, entries)).toMatchObject({ capacity: 2, used: 2 })
+    expect(graftInvestmentDetails({ ...c, level: 18 }, entries).capacity).toBe(2)
+    expect(graftInvestmentDetails({ ...c, level: 19 }, entries).capacity).toBe(3)
+    expect(graftInvestmentDetails({ ...c, level: 3 }, entries).capacity).toBe(0)
+    expect(graftInvestmentDetails({ ...c, feats: [feats[0], feats[0]] }, entries).capacity).toBe(1)
+    expect(graftInvestmentDetails({ ...c, equipment: [{ name: graft.name, qty: 1 }] }, entries))
+      .toMatchObject({ capacity: 3, used: 1 })
+    expect(graftInvestmentDetails({ ...c, subclass: 'Bomber' }, entries).used).toBe(0)
+    expect(graftInvestmentDetails({ ...c, className: 'Fighter' }, entries).used).toBe(0)
+    expect(graftInvestmentDetails({ ...c, systems: ['sf2e'] }, entries).used).toBe(0)
+    const versatile = { ...c, subclass: 'Bomber', feats: [...feats,
+      { name: 'Versatile Researcher', type: 'Class Feat', level: 12, choice: 'Mutagenist' }] }
+    expect(graftInvestmentDetails(versatile, entries).used).toBe(3)
+    expect(graftInvestmentDetails({ ...c, equipment: [{ name: noninvested.name, qty: 1 }] }, entries).used).toBe(0)
+  } finally { updateSettings(previous) }
 })
 
 it('excludes one invested magical tattoo per two active historian feats from the investment total', () => {

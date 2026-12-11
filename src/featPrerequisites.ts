@@ -693,6 +693,7 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
       const known = role[2] === 'order' ? context.knownOrders.some((order) => normalize(order) === expected)
         : knownEntries(role[1]).some((entry) => entry.kind === 'subclass' && entry.data.class === ROLE_CLASSES[role[2]])
       if (known || role[2] === 'racket' && expected === 'avenger'
+        || role[2] === 'research field' && ['bomber', 'chirurgeon', 'mutagenist', 'toxicologist'].includes(expected)
         || role[2] === 'fatal method' && ['puppeteer', 'reaper'].includes(expected)
         || role[2] === 'grim fascination' && ['blood', 'bone', 'flesh', 'spirit'].includes(expected)
         || role[2] === 'paradox' && WITCHWARPER_PARADOXES.some(paradox => key(paradox.name) === expected)

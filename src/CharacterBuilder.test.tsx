@@ -1841,6 +1841,30 @@ it('derives the Shoanti Unifying Emblem from the chosen Quah Bond', () => {
   expect(investedItemCount(c, content.entries)).toBe(0)
 })
 
+it('marks free graft investments inside their buttons and shows remaining capacity', () => {
+  const previous = getSettings()
+  onTestFinished(() => { updateSettings(previous); content.entries = [] })
+  updateSettings({ automaticGear: false })
+  const item = (name: string): ContentEntry => ({ id: name, name, kind: 'item', systems: ['pf2e'], source: 'official',
+    level: 1, traits: ['Graft', 'Magical', 'Invested'], description: '', data: { item_category: 'Grafts' }, effects: [], updatedAt: 0 })
+  content.entries = ['First Graft', 'Second Graft'].map(item)
+  const c: Character = { id: 'grafter', systems: ['pf2e'], name: 'Test', level: 12, className: 'Alchemist', subclass: 'Mutagenist',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Grafter', type: 'Class Feat', level: 4 }, { name: 'Greater Grafter', type: 'Class Feat', level: 12 }],
+    equipment: [{ name: 'First Graft', qty: 1 }, { name: 'Second Graft', qty: 1 }],
+    lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
+  const html = render(c)
+  expect(html).toContain('<strong>Grafts</strong><span>2, <span>2/2 Free</span></span>')
+  expect(html).toMatch(/>First Graft \*<\/button>/)
+  expect(html).toMatch(/>Second Graft \*<\/button>/)
+  expect(investedItemCount(c, content.entries)).toBe(investedItemCount({ ...c, feats: [] }, content.entries) - 2)
+  const fewer = render({ ...c, feats: c.feats.slice(0, 1) })
+  expect(fewer).toContain('<span>1/1 Free</span>')
+  expect(fewer).toMatch(/>First Graft \*<\/button>/)
+  expect(fewer).toMatch(/>Second Graft \(Invested\)<\/button>/)
+})
+
 it('marks tattoos using free investment and displays used and total slots', () => {
   const previous = getSettings()
   onTestFinished(() => { updateSettings(previous); content.entries = [] })

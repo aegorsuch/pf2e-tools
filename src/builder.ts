@@ -9310,6 +9310,28 @@ export function tattooInvestmentDetails(c: Character, entries: ContentEntry[]) {
   return { capacity, used, free, grantedSkin, grantedEye, grantedEmblem }
 }
 
+export function graftInvestmentDetails(c: Character, entries: ContentEntry[]) {
+  const feats = [['Grafter', 4], ['Greater Grafter', 12], ['Major Grafter', 19]] as const
+  const active = feats.filter(([name, level]) => c.level >= level && activeFeatsNamed(c, name).length > 0)
+  const capacity = active.length && alchemistFields(c, entries).includes('Mutagenist') ? active.length : 0
+  const free = new Map<string, number>()
+  let used = 0
+  if (capacity) {
+    const grafts = c.equipment.flatMap((item, index) => {
+      const entry = byName(entries, 'item', item.name)
+      const quantity = equipmentGroupName(entry, item.name, item.group) === 'Grafts'
+        ? investedEquipmentQuantity(c, item, entry) : 0
+      return quantity > 0 ? [{ key: `equipment:${index}`, name: item.name, quantity }] : []
+    }).sort((a, b) => a.name.localeCompare(b.name) || a.key.localeCompare(b.key))
+    for (const graft of grafts) {
+      const amount = Math.min(graft.quantity, capacity - used)
+      if (amount > 0) free.set(graft.key, amount)
+      used += amount
+    }
+  }
+  return { capacity, used, free }
+}
+
 export function investedItemLimit(c: Character) {
   if (!c.systems.includes('pf2e')) return 0
   if (activeFeatsNamed(c, "Thaumaturge's Investiture").length)
@@ -9336,7 +9358,7 @@ export function investedItemCount(c: Character, entries: ContentEntry[]) {
   return equipment + Number(!!pack && !packAlreadyCounted) + skillItems.length
     + Number(tattoos.grantedSkin) + Number(tattoos.grantedEye) + Number(tattoos.grantedEmblem) + companionEmpathyBracelets(c, entries).length
     + armor + Number(investedHandwraps(c, entries)) + weapons
-    + Number(!!shield && hasInvestedTrait(c, shieldEntry(entries, shield.name))) - tattoos.used
+    + Number(!!shield && hasInvestedTrait(c, shieldEntry(entries, shield.name))) - tattoos.used - graftInvestmentDetails(c, entries).used
 }
 
 function ownedItemBonus(c: Character, entries: ContentEntry[], bonuses: Record<string, number>) {

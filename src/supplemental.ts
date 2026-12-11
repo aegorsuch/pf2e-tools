@@ -720,6 +720,13 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
     homebrewFeat('mounted-parry', 'Mounted Parry', 6, ['Archetype'],
       'While mounted, your mount also gains the circumstance bonus to AC from your active parry.',
       { archetype: 'Cavalier', prerequisite: 'Cavalier Dedication' }),
+    ...([
+      ['grafter', 'Grafter', 4],
+      ['greater-grafter', 'Greater Grafter', 12],
+      ['major-grafter', 'Major Grafter', 19],
+    ] as const).map(([id, name, level]) => homebrewFeat(id, name, level, ['Alchemist'],
+      'One graft you invest does not count against your invested item limit. This benefit stacks with other Grafter feats.',
+      { class: 'Alchemist', prerequisite: 'Mutagenist research field' })),
     homebrewFeat('spirit-of-the-alpha', 'Spirit of the Alpha', 20, ['Archetype'],
       spiritOfTheAlphaDescription, { archetype: 'Beastmaster', prerequisite: 'Beastmaster Dedication; Spirit of the Beast' }),
     homebrewFeat('spirit-of-the-alpha-druid', 'Spirit of the Alpha', 20, ['Druid'],
