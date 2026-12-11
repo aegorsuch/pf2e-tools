@@ -4,19 +4,31 @@ import { activeFeatsNamed, ringCapacity, ringCount, type SectionProps } from './
 import { addBombEquipment, gradedItemBase, isLowestGrade, sameScalingGraft } from './gradedItems'
 import { isCompanionEquipmentItem } from './companions'
 import { EntryDescription } from './EntryDescription'
-import { EQUIPMENT_BONUS_SKILLS, equipmentBonusSkills, equipmentDisplayName, equipmentFitsGroup, equipmentGroupName, equipmentSkillBonuses, isKillersBelt, killersBeltGrade, type EquipmentGroupName } from './equipmentGroups'
+import { EQUIPMENT_BONUS_SKILLS, equipmentBonusSkills, equipmentDisplayName, equipmentGroupFitsGroup, equipmentGroupName, equipmentSkillBonuses, isKillersBelt, killersBeltGrade, type EquipmentGroupName } from './equipmentGroups'
 import { GearSystemFilter } from './GearSystemFilter'
 import { matchesGearSystem, type GearSystem } from './gearSystem'
 import { PickerSort, sortPickerOptions, type PickerSortOrder } from './PickerSort'
+import type { ContentEntry } from './types'
 
 const PAGE = 100
 
-function buildCandidates(entries: SectionProps['entries'], category?: EquipmentGroupName) {
+function eligibleEntries(entries: SectionProps['entries']) {
   return entries.filter(entry => entry.kind === 'item'
     && !isCompanionEquipmentItem(entry) && isLowestGrade(entries, entry)
     && (!isKillersBelt(entry.name) || equipmentDisplayName(entry.name) === "Killer's Belt")
-    && (!category || equipmentFitsGroup(entry, category))
-    && !entry.traits.some(trait => ['bomb', 'elixir', 'mutagen', 'snare'].includes(trait.toLowerCase()))).map(entry => {
+    && !entry.traits.some(trait => ['bomb', 'elixir', 'mutagen', 'snare'].includes(trait.toLowerCase())))
+}
+
+function buildCandidates(entries: ContentEntry[], groups: Map<ContentEntry, EquipmentGroupName>, category?: EquipmentGroupName) {
+  return entries.filter(entry => {
+    if (!category) return true
+    let group = groups.get(entry)
+    if (!group) {
+      group = equipmentGroupName(entry)
+      groups.set(entry, group)
+    }
+    return equipmentGroupFitsGroup(group, category)
+  }).map(entry => {
     const displayName = equipmentDisplayName(gradedItemBase(entry))
     return {
       entry,
@@ -29,18 +41,22 @@ function buildCandidates(entries: SectionProps['entries'], category?: EquipmentG
   })
 }
 
-const candidateCache = new WeakMap<SectionProps['entries'], Map<EquipmentGroupName | undefined, ReturnType<typeof buildCandidates>>>()
+const candidateCache = new WeakMap<SectionProps['entries'], {
+  eligible: SectionProps['entries']
+  groups: Map<ContentEntry, EquipmentGroupName>
+  categories: Map<EquipmentGroupName | undefined, ReturnType<typeof buildCandidates>>
+}>()
 
 function equipmentCandidates(entries: SectionProps['entries'], category?: EquipmentGroupName) {
-  let categories = candidateCache.get(entries)
-  if (!categories) {
-    categories = new Map()
-    candidateCache.set(entries, categories)
+  let cached = candidateCache.get(entries)
+  if (!cached) {
+    cached = { eligible: eligibleEntries(entries), groups: new Map(), categories: new Map() }
+    candidateCache.set(entries, cached)
   }
-  const cached = categories.get(category)
-  if (cached) return cached
-  const candidates = buildCandidates(entries, category)
-  if (categories.size < 12) categories.set(category, candidates)
+  const found = cached.categories.get(category)
+  if (found) return found
+  const candidates = buildCandidates(cached.eligible, cached.groups, category)
+  if (cached.categories.size < 12) cached.categories.set(category, candidates)
   return candidates
 }
 

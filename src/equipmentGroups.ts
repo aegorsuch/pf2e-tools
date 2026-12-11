@@ -151,7 +151,10 @@ const SLOT_CONTENT: Partial<Record<EquipmentGroupName, readonly EquipmentGroupNa
 }
 
 export function equipmentFitsGroup(entry: ContentEntry, group: EquipmentGroupName) {
-  const actual = equipmentGroupName(entry)
+  return equipmentGroupFitsGroup(equipmentGroupName(entry), group)
+}
+
+export function equipmentGroupFitsGroup(actual: EquipmentGroupName, group: EquipmentGroupName) {
   return actual === group || !!SLOT_CONTENT[group]?.includes(actual)
 }
 

@@ -76,6 +76,9 @@ it('refreshes equipment results and character restrictions when reopening cached
     await act(async () => root.render(<EquipmentSearch c={c} entries={entries} save={save} category="Boots" />))
     expect(container.querySelector('[aria-label="Add Boots"]')).not.toBeNull()
     expect(container.querySelector('[aria-label="Add Ring"]')).toBeNull()
+    await act(async () => root.render(<EquipmentSearch c={c} entries={entries} save={save} category="Feet" />))
+    expect(container.querySelector('[aria-label="Add Boots"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="Add Ring"]')).toBeNull()
     await act(async () => root.render(<EquipmentSearch c={c} entries={entries} save={save} category="Rings" />))
     expect(container.querySelector<HTMLButtonElement>('[aria-label="Add Ring"]')?.disabled).toBe(false)
     const full = { ...c, equipment: [{ name: 'Ring', qty: 10, group: 'Rings' as const }] }
