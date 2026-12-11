@@ -45,7 +45,7 @@ export function SpecificArmorAbilities({ entry, armor, c, entries, save, update 
   const uses: Record<string, ReactNode> = {}
   const damageRolls: NonNullable<ComponentProps<typeof NamedArmorAbilities>['damageRolls']> = {}
   const isFuel = source === 'Powered Full Plate' || source === 'Living Leaf Weave'
-  const victory = source.startsWith('Victory Plate')
+  const victory = source === 'Victory Plate'
   const stored = armor.namedArmorStored ?? []
   const patchArmor = (patch: Partial<OwnedArmor>, extra: Partial<Character> = {}) =>
     save({ ...extra, armors: (c.armors ?? []).map(item => item.id === armor.id ? { ...item, ...patch } : item) })
@@ -175,7 +175,8 @@ export function SpecificArmorAbilities({ entry, armor, c, entries, save, update 
           {VICTORIES.map(([type, label]) => <option value={type} key={label}>{label}</option>)}
         </select></label>
         <button type="button" disabled={!armor.worn || !victoryChoice || !victoryLevel
-          || Number(victoryLevel) < Math.max(entry.level, armor.potency >= 3 ? 18 : armor.potency >= 2 ? 11 : 0,
+          || Number(victoryLevel) < Math.max(Number(entry.data.named_armor_tier_level ?? entry.level),
+            armor.potency >= 3 ? 18 : armor.potency >= 2 ? 11 : 0,
             armor.resilient >= 3 ? 20 : armor.resilient >= 2 ? 14 : armor.resilient >= 1 ? 8 : 0)}
           onClick={() => {
             const victories = [...armor.namedArmorVictories ?? []]
@@ -200,7 +201,8 @@ export function SpecificArmorAbilities({ entry, armor, c, entries, save, update 
         {additionalArmorActive(armor, 'Activation 2') && <button type="button" onClick={() =>
           update({ namedArmorActive: active.filter(name => name !== 'Activation 2'), namedArmorResistance: undefined })}>End victory resistance</button>}
         {used.includes('Activation 2') && <button type="button" onClick={() =>
-          update({ namedArmorUsed: used.filter(name => name !== 'Activation 2') })}>Reset {source.endsWith('(Greater)') ? '1-minute' : '1-hour'} cooldown</button>}
+          update({ namedArmorUsed: used.filter(name => name !== 'Activation 2') })}>
+          Reset {Number(entry.data.named_armor_tier_level ?? entry.level) >= 15 ? '1-minute' : '1-hour'} cooldown</button>}
       </div>
     </div>}
     {source === 'Vernai Shell' && <div className="col">

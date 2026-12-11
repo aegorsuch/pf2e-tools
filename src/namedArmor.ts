@@ -1,6 +1,6 @@
 import type { Character, ContentEntry, OwnedArmor } from './types'
 import { automaticArmigerRunes, automaticArmorFundamentals } from './grantedArmor'
-import { isAdditionalArmor, prepareAdditionalArmor } from './additionalArmor'
+import { isAdditionalArmor, isOmittedAdditionalArmorGrade, prepareAdditionalArmor } from './additionalArmor'
 
 const ANCESTRAL_LEATHER = 'Ancestral Embrace Leather Armor'
 export const HEAVY_HIDE_ARMOR: ContentEntry = {
@@ -164,6 +164,7 @@ function plateVariants(item: ContentEntry): (ContentEntry & { baseOverride?: str
 export function makeNamedArmorEntries(entries: ContentEntry[], runes: { name: string }[]) {
   const seen = new Set<string>()
   const prepared = entries.filter(item => item.kind === 'item' && !item.deleted && item.systems.includes('pf2e')
+      && !isOmittedAdditionalArmorGrade(item.name)
       && (ARMORS.has(item.name) || isAdditionalArmor(item.name)))
     .map(item => prepareAdditionalArmor(item, entries))
     .flatMap(item => item.data.named_armor_source === 'Dragonplate' ? [

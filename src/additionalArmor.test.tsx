@@ -103,12 +103,55 @@ it('preserves canonical armor names in picker labels without repeating base armo
   }
 })
 
-it('uses selected grade fundamentals and price without borrowing higher-tier benefits', () => {
+it('combines Hero, Victory, and Yled plate grades into character-level scaling entries', () => {
+  const low = { ...character, level: 7 }
+  const mid = { ...character, level: 11 }
+  const greater = { ...character, level: 15 }
+  const high = { ...character, level: 18 }
+  const trueYled = { ...character, level: 20 }
+  expect(armorEntry(low, entries, "Hero's Plate")).toMatchObject({
+    name: "Hero's Full Plate", data: { automatic_fundamentals: true, resistances: 'mental=5' },
+  })
+  expect(armorEntry(high, entries, "Greater Hero's Plate")).toMatchObject({
+    name: "Hero's Full Plate", data: { automatic_fundamentals: true, resistances: 'mental=10' },
+  })
+  expect(ownedArmors({ ...high, armors: [own("Hero's Plate")] }, entries)[0]).toMatchObject({ potency: 3, resilient: 2 })
+  expect(armorEntry(high, entries, "Hero's Plate")?.description).toContain('6th-rank heroism')
+  expect(armorEntry(high, entries, "Hero's Plate")?.description).toContain('resistance 10 to mental')
+  expect(armorEntry(high, entries, "Hero's Plate")?.description).toContain('+2 status bonus to saves against fear')
+  expect(ownedArmors({ ...high, armors: [own("Hero's Plate")] }, entries)[0].material).not.toBe('Orichalcum')
+  expect(additionalArmorHeroism({ ...high, armors: [own("Hero's Plate", { namedArmorActive: ['Personal Legend'] })] }))
+    .toMatchObject({ value: 2 })
+  expect(armorEntry(greater, entries, 'Victory Plate')?.description).toContain('once per minute')
+  expect(armorEntry(greater, entries, 'Victory Plate')?.description).toContain('resistance 10 to a damage type')
+  expect(armorEntry(greater, entries, 'Victory Plate')?.description).toContain('the resistance is 20')
+  expect(armorEntry(greater, entries, 'Victory Plate (Greater)')?.name).toBe('Victory Full Plate')
+  expect(resistances({ ...greater, armors: [own('Victory Plate', { namedArmorActive: ['Activation 2'], namedArmorResistance: 'precision' })] }, entries))
+    .toContainEqual(expect.objectContaining({ damage: 'Precision', value: 20 }))
+  expect(armorEntry(low, entries, 'Victory Plate')?.description).toContain('once per hour')
+  expect(armorEntry(low, entries, 'Plate of Yled (Graveknight Plate)')?.description).toContain('DC 20')
+  expect(armorEntry(low, entries, 'Plate of Yled')?.data.price).toBe(25000)
+  expect(armorEntry({ ...low, level: 8 }, entries, 'Plate of Yled')?.description).toContain('DC 24')
+  expect(armorEntry(mid, entries, 'Plate of Yled')?.description).toContain('DC 28')
+  expect(armorEntry(trueYled, entries, 'Plate of Yled (True Graveknight Plate)')?.description).toContain('DC 31')
+  for (const [level, dc] of [[7, 20], [8, 24], [11, 28], [14, 31]] as const) {
+    expect(itemSpells({ ...character, level, armors: [own('Full Plate of Yled')] }, entries))
+      .toContainEqual(expect.objectContaining({ name: 'Death Knell', dc }))
+  }
+  for (const [source, canonical] of [
+    ["Hero's Plate", "Hero's Full Plate"], ["Greater Hero's Plate", "Hero's Full Plate"],
+    ['Victory Plate', 'Victory Full Plate'], ['Victory Plate (Greater)', 'Victory Full Plate'],
+    ['Plate of Yled (Graveknight Plate)', 'Full Plate of Yled'],
+    ['Plate of Yled (Greater Graveknight Plate)', 'Full Plate of Yled'],
+    ['Plate of Yled (Major Graveknight Plate)', 'Full Plate of Yled'],
+    ['Plate of Yled (True Graveknight Plate)', 'Full Plate of Yled'],
+  ] as const) {
+    expect(armorEntry(low, entries, source)?.name, source).toBe(canonical)
+  }
+})
+
+it('uses selected grades for other named armor and keeps base-level armor effects', () => {
   for (const [source, potency, resilient, price] of [
-    ["Hero's Plate", 1, 1, 100000], ["Greater Hero's Plate", 2, 2, 2250000],
-    ['Plate of Yled', 1, 0, 25000], ['Plate of Yled (Greater Graveknight Plate)', 1, 1, 41500],
-    ['Plate of Yled (Major Graveknight Plate)', 2, 1, 116000], ['Plate of Yled (True Graveknight Plate)', 2, 2, 360000],
-    ['Victory Plate', 1, 1, 67500], ['Victory Plate (Greater)', 2, 2, 550000],
     ['Tales in Timber', 1, 1, 100000], ['Tales in Timber (Greater)', 2, 1, 280000],
     ['Tales in Timber (Major)', 2, 2, 2200000], ['Tulgey Wood Breastplate', 1, 0, 25000],
     ['Tulgey Wood Breastplate (Greater)', 2, 1, 200000],
@@ -150,7 +193,7 @@ it('supports nonmagical alchemical armors and Vernai mantis shell without free m
 })
 
 it('applies worn resistances and activation effects without unconditional skill or save bonuses', () => {
-  const hero = { ...character, armors: [own("Hero's Plate")] }
+  const hero = { ...character, level: 1, armors: [own("Hero's Plate")] }
   expect(resistances(hero, entries)).toContainEqual({ damage: 'Mental', value: 5, source: "Hero's Full Plate" })
   expect(resistances({ ...hero, armors: [own("Hero's Plate", { worn: false })] }, entries)).not.toContainEqual(expect.objectContaining({ damage: 'Mental' }))
   expect(savingThrowBreakdown(hero, entries, 'Will').notes?.join(' ')).toContain('+1 status against fear')
@@ -212,7 +255,7 @@ it('stores two Vernai items without duplication, enforces retrieval cooldown, an
 
 it('records and consumes qualifying victories with grade-correct precision resistance', () => {
   onTestFinished(cleanup)
-  render(<Harness initial={{ ...character, armors: [own('Victory Plate (Greater)')] }} />)
+  render(<Harness initial={{ ...character, level: 15, armors: [own('Victory Plate (Greater)')] }} />)
   fireEvent.change(screen.getByLabelText('Record victory damage type'), { target: { value: 'precision' } })
   fireEvent.change(screen.getByLabelText('Defeated creature level'), { target: { value: '14' } })
   expect(screen.getByRole('button', { name: 'Record victory' }).hasAttribute('disabled')).toBe(true)
@@ -221,6 +264,7 @@ it('records and consumes qualifying victories with grade-correct precision resis
   fireEvent.click(screen.getByRole('button', { name: 'Recall victory' }))
   expect(state().armors![0].namedArmorVictories).toEqual([])
   expect(resistances(state(), entries)).toContainEqual(expect.objectContaining({ damage: 'Precision', value: 20 }))
+  expect(screen.getByRole('button', { name: 'Reset 1-minute cooldown' })).toBeDefined()
   fireEvent.click(screen.getByRole('button', { name: 'End victory resistance' }))
   expect(resistances(state(), entries)).not.toContainEqual(expect.objectContaining({ damage: 'Precision' }))
 })
@@ -252,11 +296,13 @@ it('tracks daily activation use and provides fixed-rank item spells for inherite
   const previous = getSettings().innateAutoHeighten
   onTestFinished(() => updateSettings({ innateAutoHeighten: previous }))
   updateSettings({ innateAutoHeighten: false })
-  render(<Harness initial={{ ...character, armors: [own("Hero's Plate")] }} />)
+  const low = { ...character, level: 1 }
+  const high = { ...character, level: 18 }
+  render(<Harness initial={{ ...low, armors: [own("Hero's Plate")] }} />)
   fireEvent.click(screen.getByRole('button', { name: "Activate Personal Legend: Hero's Full Plate" }))
   expect(additionalArmorHeroism(state())).toMatchObject({ value: 1 })
   expect(savingThrowBreakdown(state(), entries, 'Will').total)
-    .toBe(savingThrowBreakdown(character, entries, 'Will').total + 2)
+    .toBe(savingThrowBreakdown(low, entries, 'Will').total + 1)
   fireEvent.click(screen.getByRole('button', { name: "End Personal Legend: Hero's Full Plate" }))
   expect(screen.getByRole('button', { name: "Activate Personal Legend: Hero's Full Plate" }).hasAttribute('disabled')).toBe(true)
   const grant = itemSpells(state(), entries).find(spell => spell.name === 'Heroism')!
@@ -265,12 +311,14 @@ it('tracks daily activation use and provides fixed-rank item spells for inherite
   expect(state().itemSpellUses?.[grant.usageKey]).toEqual([])
   expect(screen.getByRole('button', { name: "Activate Personal Legend: Hero's Full Plate" }).hasAttribute('disabled')).toBe(false)
   for (const [source, spell, rank] of [
-    ["Hero's Plate", 'Heroism', 3], ["Greater Hero's Plate", 'Heroism', 6],
+    ["Hero's Plate", 'Heroism', 3], ["Greater Hero's Plate", 'Heroism', 3],
     ['Canopy Bulwark', 'Haste', 3], ["Faerie Queen's Bower", 'Safe Passage', 4],
   ] as const) {
-    expect(itemSpells({ ...character, armors: [own(source)] }, entries), source)
+    expect(itemSpells({ ...low, armors: [own(source)] }, entries), source)
       .toContainEqual(expect.objectContaining({ name: spell, rank }))
   }
+  expect(itemSpells({ ...high, armors: [own("Hero's Plate")] }, entries))
+    .toContainEqual(expect.objectContaining({ name: 'Heroism', rank: 6 }))
 })
 
 it('respects spell-panel usage when activating armor abilities', () => {

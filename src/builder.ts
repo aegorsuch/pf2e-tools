@@ -15,7 +15,7 @@ import { armigerArmorEntry, automaticArmorFundamentals, automaticArmorPropertyRu
 export { INITIATE_TRAINING, ancestryFeatTraits, featTakenLevel, hasCyborgHeritage, selectedFeatEntry } from './featChoices'
 import { getSettings } from './settings'
 import { isUnifiedLegionShield, REMOVED_FULL_PLATE_NAMES, UNIFIED_LEGION_SHIELD, unifiedLegionMaterial } from './namedArmor'
-import { additionalArmorActive, additionalArmorHeroism, additionalArmorName, additionalArmorSaveNotes } from './additionalArmor'
+import { additionalArmorActive, additionalArmorHeroism, additionalArmorName, additionalArmorSaveNotes, scaleAdditionalArmor } from './additionalArmor'
 import { memoForCharacter } from './characterMemo'
 import { selectedShoantiEmblem } from './shoantiEmblem'
 import { BEASTMASTER_FEATS, beastmasterRequirementMissing } from './beastmasterFeats'
@@ -8357,9 +8357,9 @@ export function resistances(c: Character, entries: ContentEntry[]) {
     const source = armorEntry(c, entries, armor.name, armor.id)
     if (source?.data.named_armor_source === 'Blast Suit' && additionalArmorActive(armor, 'Activation 1'))
       out.push({ damage: 'all damage from area effects and scatter splash damage', value: 5, source: source.name })
-    if (String(source?.data.named_armor_source ?? '').startsWith('Victory Plate')
+    if (source?.data.named_armor_source === 'Victory Plate'
       && additionalArmorActive(armor, 'Activation 2') && armor.namedArmorResistance) {
-      const base = source?.data.named_armor_source === 'Victory Plate (Greater)' ? 10 : 5
+      const base = Number(source.data.named_armor_tier_level ?? source.level) >= 15 ? 10 : 5
       out.push({ damage: armor.namedArmorResistance, value: armor.namedArmorResistance === 'precision' ? base * 2 : base, source: source!.name })
     }
     out.push(...energyNeutralizerResistances(c, armor.id))
@@ -10543,7 +10543,7 @@ export function armorEntry(c: Character, entries: ContentEntry[], name: string, 
     ?? byName(entries, 'armor', resolvedName)
     ?? namedArmorEntries(entries).find(entry => entry.name === resolvedName)
     ?? (resolvedName === HEAVY_HIDE_ARMOR.name ? HEAVY_HIDE_ARMOR : undefined)
-  let scaled = scaleInheritorPlate(entry, c.level)
+  let scaled = scaleAdditionalArmor(scaleInheritorPlate(entry, c.level), c.level)
   const saved = scaled?.data.named_armor_source === 'Powered Full Plate'
     ? c.armors?.find(armor => armorId ? armor.id === armorId : additionalArmorName(armor.name) === resolvedName) : undefined
   if (scaled && saved && saved.namedArmorFuelBonus !== undefined && additionalArmorActive(saved, 'Activation 1'))
@@ -10751,7 +10751,8 @@ function effectiveArmorBase(c: Character, entries: ContentEntry[], armor: OwnedA
     const runes = [...new Set([...named.runes, ...armor.runes])]
     const runeLimit = namedArmorRuneLimit(namedEntry)
     if (namedEntry?.data.automatic_fundamentals === true) {
-      return { ...armor, material: isScalingClothing(armor.name) ? armor.material : 'Orichalcum', ...automaticArmorFundamentals(c.level, namedEntry),
+      const additionalPlate = ["Hero's Plate", 'Victory Plate', 'Plate of Yled'].includes(String(namedEntry.data.named_armor_source))
+      return { ...armor, material: additionalPlate ? material : isScalingClothing(armor.name) ? armor.material : 'Orichalcum', ...automaticArmorFundamentals(c.level, namedEntry),
         runes: runeLimit === undefined ? runes : runes.slice(0, runeLimit) }
     }
     return { ...armor, material, potency: Math.max(armor.potency, named.potency),

@@ -134,18 +134,23 @@ it('grants the Unholy Plate horns only while worn, with fixed attack effects and
 it('applies Personal Legend to attacks without stacking status bonuses', () => {
   const weapon = owned('Composite Shortbow')
   const baseline = weaponAttack(c, catalog, weapon).attack
-  for (const [name, bonus] of [["Hero's Full Plate", 1], ["Hero's Full Plate (Greater)", 2]] as const) {
+  for (const name of ["Hero's Full Plate", "Hero's Full Plate (Greater)"]) {
     const armor = { id: 'hero', name, potency: 0, resilient: 0, runes: [], worn: true, namedArmorActive: ['Personal Legend'] }
     const character = { ...c, armors: [armor] }
     const attack = weaponAttack(character, catalog, weapon)
-    expect(attack.attack).toBe(baseline + bonus)
-    expect(attack.breakdown.parts).toContainEqual({ label: `${name}: Personal Legend (status)`, value: bonus })
+    expect(attack.attack).toBe(baseline + 1)
+    expect(attack.breakdown.parts).toContainEqual({ label: "Hero's Full Plate: Personal Legend (status)", value: 1 })
     expect(weaponAttack({ ...character, armors: [{ ...armor, worn: false }] }, catalog, weapon).attack).toBe(baseline)
     expect(weaponAttack({ ...character, armors: [{ ...armor, namedArmorActive: [] }] }, catalog, weapon).attack).toBe(baseline)
     const blessed = { ...character, feats: [{ name: 'Eternal Blessing', type: 'Class Feat', level: 1 }] }
     expect(weaponAttack({ ...blessed, armors: [] }, catalog, weapon).attack).toBe(baseline + 1)
-    expect(weaponAttack(blessed, catalog, weapon).attack).toBe(baseline + bonus)
+    expect(weaponAttack(blessed, catalog, weapon).attack).toBe(baseline + 1)
   }
+  const greater = { ...c, level: 18, armors: [{
+    id: 'hero', name: "Hero's Full Plate", potency: 0, resilient: 0, runes: [], worn: true, namedArmorActive: ['Personal Legend'],
+  }] }
+  expect(weaponAttack(greater, catalog, weapon).attack)
+    .toBe(weaponAttack({ ...c, level: 18 }, catalog, weapon).attack + 2)
   const longsword = { ...bow('Longsword', false), data: { damage: '1d8 slashing', weapon_type: 'Melee',
     weapon_category: 'Martial', weapon_group: 'Sword', hands: 1 } }
   const sword = owned('Longsword')

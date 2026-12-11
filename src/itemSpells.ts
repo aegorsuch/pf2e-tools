@@ -328,6 +328,14 @@ export function itemSpells(c: Character, entries: ContentEntry[]): ItemSpell[] {
       const lock = /\block spell is (\d+)(?:st|nd|rd|th) rank \(DC (\d+)\)/i.exec(text)
       if (lock) addSpell('Lock', Number(lock[1]), { dc: Number(lock[2]) })
     }
+    if (source.data.named_armor_source === 'Plate of Yled') {
+      const dc = /\bdeath knell\s*\(DC (\d+)\)/i.exec(text)?.[1]
+      if (dc) addSpell('Death Knell', undefined, {
+        dc: Number(dc), actions: 'Single Action', frequency: 'once per day',
+        condition: 'Your previous weapon Strike reduced a living creature to 0 HP',
+        usageKey: JSON.stringify([source.id, 'activation', 1]),
+      })
+    }
     for (const rule of source.spellGrants ?? []) for (const name of rule.spells) addSpell(name,
       rule.heightened ? Math.ceil(c.level / 2) : rule.rank, { frequency: rule.frequency, condition: rule.condition,
         usageKey: JSON.stringify([source.id, 'grant', rule.spells.map(normalized).sort(), rule.shared || rule.choice ? 'shared' : normalized(name)]) })

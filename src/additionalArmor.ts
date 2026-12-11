@@ -12,19 +12,25 @@ const NAMES: Record<string, string> = {
   'Gleaming Cuirass': 'Gleaming Cuirass Full Plate',
   'Glorious Plate': 'Glorious Full Plate',
   "Hero's Plate": "Hero's Full Plate",
-  "Greater Hero's Plate": "Hero's Full Plate (Greater)",
+  "Greater Hero's Plate": "Hero's Full Plate",
+  "Hero's Full Plate (Greater)": "Hero's Full Plate",
   'Juggernaut Plate': 'Juggernaut Full Plate',
   'Mantis Plate': 'Mantis Full Plate',
-  'Plate of Yled': 'Full Plate of Yled (Graveknight Plate)',
-  'Plate of Yled (Graveknight Plate)': 'Full Plate of Yled (Graveknight Plate)',
-  'Plate of Yled (Greater Graveknight Plate)': 'Full Plate of Yled (Greater Graveknight Plate)',
-  'Plate of Yled (Major Graveknight Plate)': 'Full Plate of Yled (Major Graveknight Plate)',
-  'Plate of Yled (True Graveknight Plate)': 'Full Plate of Yled (True Graveknight Plate)',
+  'Plate of Yled': 'Full Plate of Yled',
+  'Plate of Yled (Graveknight Plate)': 'Full Plate of Yled',
+  'Plate of Yled (Greater Graveknight Plate)': 'Full Plate of Yled',
+  'Plate of Yled (Major Graveknight Plate)': 'Full Plate of Yled',
+  'Plate of Yled (True Graveknight Plate)': 'Full Plate of Yled',
+  'Full Plate of Yled (Graveknight Plate)': 'Full Plate of Yled',
+  'Full Plate of Yled (Greater Graveknight Plate)': 'Full Plate of Yled',
+  'Full Plate of Yled (Major Graveknight Plate)': 'Full Plate of Yled',
+  'Full Plate of Yled (True Graveknight Plate)': 'Full Plate of Yled',
   'Powered Full Plate': 'Powered Full Plate',
   Tideplate: 'Tideplate Full Plate',
   'Unholy Plate': 'Unholy Full Plate',
   'Victory Plate': 'Victory Full Plate',
-  'Victory Plate (Greater)': 'Victory Full Plate (Greater)',
+  'Victory Plate (Greater)': 'Victory Full Plate',
+  'Victory Full Plate (Greater)': 'Victory Full Plate',
   "Autumn's Embrace": "Autumn's Embrace Leaf Weave Armor",
   'Canopy Bulwark': 'Canopy Bulwark Leaf Weave Armor',
   "Faerie Queen's Bower": "Faerie Queen's Bower Leaf Weave Armor",
@@ -37,17 +43,32 @@ const NAMES: Record<string, string> = {
   'Vernai Shell': 'Vernai Mantis Shell',
 }
 const normalize = (name: string) => name.replace(/[\u2018\u2019]/g, "'")
+const SOURCE_FAMILIES: Record<string, string> = {
+  "Greater Hero's Plate": "Hero's Plate",
+  'Plate of Yled (Graveknight Plate)': 'Plate of Yled',
+  'Plate of Yled (Greater Graveknight Plate)': 'Plate of Yled',
+  'Plate of Yled (Major Graveknight Plate)': 'Plate of Yled',
+  'Plate of Yled (True Graveknight Plate)': 'Plate of Yled',
+  'Victory Plate (Greater)': 'Victory Plate',
+}
+const OMITTED_GRADES = new Set([
+  "Greater Hero's Plate",
+  'Plate of Yled (Greater Graveknight Plate)',
+  'Plate of Yled (Major Graveknight Plate)',
+  'Plate of Yled (True Graveknight Plate)',
+  'Victory Plate (Greater)',
+])
 const canonicalNames = new Set(Object.values(NAMES))
 export const additionalArmorName = (name: string) => NAMES[normalize(name)] ?? name
 export const isAdditionalArmor = (name: string) => Object.hasOwn(NAMES, normalize(name)) || canonicalNames.has(name)
+export const isOmittedAdditionalArmorGrade = (name: string) => OMITTED_GRADES.has(normalize(name))
 export const additionalArmorActive = (armor: OwnedArmor | undefined, ability: string) =>
   !!armor?.worn && !!armor.namedArmorActive?.includes(ability)
 
-export function additionalArmorHeroism(c: Pick<Character, 'armors'>) {
+export function additionalArmorHeroism(c: Pick<Character, 'armors' | 'level'>) {
   const armor = c.armors?.find(armor => additionalArmorActive(armor, 'Personal Legend')
-    && ["Hero's Full Plate", "Hero's Full Plate (Greater)"].includes(additionalArmorName(armor.name)))
-  return armor ? { source: `${additionalArmorName(armor.name)}: Personal Legend`,
-    value: additionalArmorName(armor.name).endsWith('(Greater)') ? 2 : 1 } : undefined
+    && additionalArmorName(armor.name) === "Hero's Full Plate")
+  return armor ? { source: "Hero's Full Plate: Personal Legend", value: c.level >= 18 ? 2 : 1 } : undefined
 }
 
 export function restoreArmorEquipment(equipment: Character['equipment'], item: Character['equipment'][number]) {
@@ -94,15 +115,8 @@ function gradeRules(item: ContentEntry) {
 export function prepareAdditionalArmor(item: ContentEntry, entries: ContentEntry[]) {
   const source = normalize(item.name)
   if (!Object.hasOwn(NAMES, source)) return item
+  const family = SOURCE_FAMILIES[source] ?? source
   let description = gradeRules(item)
-  if (source === "Greater Hero's Plate")
-    description = description.replace(/\bcast heroism\b/i, 'cast 6th-rank heroism')
-      .replace(/\bresistance 5 to mental\b/i, 'resistance 10 to mental')
-      .replace(/\+1 status bonus to saves against fear\b/i, '+2 status bonus to saves against fear')
-  if (source === 'Victory Plate (Greater)')
-    description = description.replace(/\bonce per hour\b/i, 'once per minute')
-      .replace(/\bresistance 5 to a damage type\b/i, 'resistance 10 to a damage type')
-      .replace(/\bthe resistance is 10\b/i, 'the resistance is 20')
   if (source === 'Tales in Timber (Major)')
     description = description.replace(/\+2 item bonus to Nature\b/i, '+3 item bonus to Nature')
   let actions = String(item.data.item_activation_actions ?? '')
@@ -116,13 +130,41 @@ export function prepareAdditionalArmor(item: ContentEntry, entries: ContentEntry
       actions = 'Two Actions;Two Actions'
     }
   }
-  const greaterHero = source === "Greater Hero's Plate"
   return { ...item, name: additionalArmorName(source), description, data: {
-    ...item.data, named_armor_source: source, item_activation_actions: actions,
-    ...(source.includes("Hero's Plate") ? { resistances: `mental=${greaterHero ? 10 : 5}` } : {}),
+    ...item.data, named_armor_source: family, item_activation_actions: actions,
+    ...(["Hero's Plate", 'Victory Plate', 'Plate of Yled'].includes(family) ? { automatic_fundamentals: true } : {}),
+    ...(family === "Hero's Plate" ? { resistances: 'mental=5', named_armor_fear_bonus: 1 } : {}),
     ...(source === 'Gleaming Cuirass' ? { named_armor_material: 'Silver (Standard-Grade)' } : {}),
     ...(source === 'Dragonplate' ? { named_armor_material: 'Dragonhide' } : {}),
   } }
+}
+
+export function scaleAdditionalArmor(entry: ContentEntry | undefined, level: number) {
+  if (!entry) return entry
+  const source = entry.data.named_armor_source
+  if (source === "Hero's Plate") {
+    const greater = level >= 18
+    return { ...entry,
+      description: entry.description.replace(/\bcast (?:6th-rank )?heroism\b/i,
+        `cast ${greater ? '6th-rank ' : ''}heroism`)
+        .replace(/\bresistance 5 to mental\b/i, `resistance ${greater ? 10 : 5} to mental`)
+        .replace(/\+1 status bonus to saves against fear\b/i, `+${greater ? 2 : 1} status bonus to saves against fear`),
+      data: { ...entry.data, resistances: `mental=${greater ? 10 : 5}`, named_armor_fear_bonus: greater ? 2 : 1 } }
+  }
+  if (source === 'Victory Plate') {
+    const greater = level >= 15
+    const levelTier = level >= 20 ? 20 : level >= 18 ? 18 : greater ? 15 : 0
+    return { ...entry, data: { ...entry.data, named_armor_tier_level: Math.max(entry.level, levelTier) },
+      description: entry.description.replace(/\bonce per hour\b/i, greater ? 'once per minute' : 'once per hour')
+        .replace(/\bresistance 5 to a damage type\b/i, `resistance ${greater ? 10 : 5} to a damage type`)
+        .replace(/\bthe resistance is 10\b/i, `the resistance is ${greater ? 20 : 10}`) }
+  }
+  if (source === 'Plate of Yled') {
+    const tier = level >= 14 ? 14 : level >= 11 ? 11 : level >= 8 ? 8 : 0
+    const dc = tier >= 14 ? 31 : tier >= 11 ? 28 : tier >= 8 ? 24 : 20
+    return { ...entry, description: entry.description.replace(/\bDC 20\b/g, `DC ${dc}`) }
+  }
+  return entry
 }
 
 export function additionalArmorSaveNotes(entry: ContentEntry | undefined, armor: OwnedArmor | undefined, save: string) {
@@ -138,8 +180,8 @@ export function additionalArmorSaveNotes(entry: ContentEntry | undefined, armor:
     const type = damage[String(entry.data.named_armor_dragon_tradition)]
     if (type) notes.push(`Dragonhide: +1 circumstance against attacks and spells that deal ${type} damage; armor itself is immune to ${type}, not the wearer.`)
   }
-  if (source === "Hero's Plate" || source === "Greater Hero's Plate")
-    notes.push(`+${source === "Greater Hero's Plate" ? 2 : 1} status against fear effects.`)
+  if (source === "Hero's Plate")
+    notes.push(`+${Number(entry.data.named_armor_fear_bonus ?? 1)} status against fear effects.`)
   if (source === 'Blast Suit' && save === 'Reflex' && additionalArmorActive(armor, 'Activation 1'))
     notes.push('+2 circumstance against area effects while locked; immobilized until you Interact to unlock.')
   if (source === 'Living Leaf Weave' && armor.namedArmorFuelBonus && additionalArmorActive(armor, 'Activation 1'))
