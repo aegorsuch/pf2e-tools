@@ -12,6 +12,12 @@ import type { Character, ContentEntry } from './types'
 type Preparation = NonNullable<Character['scrollAdeptPreparations']>[number]
 type ScrollOption = { entry: ContentEntry; rank: number }
 
+function indexSpellOptions(options: ContentEntry[]) {
+  const byId = new Map<string, ContentEntry>()
+  for (const option of options) if (!byId.has(option.id)) byId.set(option.id, option)
+  return byId
+}
+
 function scrollSpell(entry: ContentEntry, c: Character) {
   return entry.kind === 'spell' && !entry.deleted && entry.systems.some(system => c.systems.includes(system))
     && entry.level > 0 && !entry.traits.some(trait => /^(cantrip|focus)$/i.test(trait))
@@ -175,6 +181,7 @@ function ViperGemRow({ c, entries, rank, current, enabled, inventory, update }: 
   const [ready, setReady] = useState(false)
   const options = useMemo(() => enabled && ready ? viperGemOptions(c, entries, rank) : [],
     [c, entries, rank, enabled, ready])
+  const optionsById = useMemo(() => indexSpellOptions(options), [options])
   const selected = entries.find(entry => entry.kind === 'spell' && entry.id === current?.spellId)
   const dc = spellDifficultyClass(c, entries)
   return <SpellItem c={c} entries={entries} name={current?.name ?? ''} entry={selected} rank={rank}
@@ -185,12 +192,12 @@ function ViperGemRow({ c, entries, rank, current, enabled, inventory, update }: 
       {current ? <SelectedSlotSpell name={current.name} entry={selected} onClear={() => update()} disabled={current.used}
         heightened={selected ? Math.max(0, rank - selected.level) : 0} />
       : <SearchableSelect aria-label={`Rank ${rank} spell gem`} value=""
-      alwaysSearchable primaryDetails optionSpell={id => options.find(option => option.id === id)}
-      optionLevel={id => options.find(option => option.id === id)?.level} renderDetails={id => {
-        const spell = options.find(option => option.id === id)
+      alwaysSearchable primaryDetails optionSpell={id => optionsById.get(id)}
+      optionLevel={id => optionsById.get(id)?.level} renderDetails={id => {
+        const spell = optionsById.get(id)
         return spell && <SpellGemDetails spell={spell} rank={rank} />
       }} onPrepare={() => setReady(true)} disabled={!enabled} onChange={event => {
-        const spell = options.find(option => option.id === event.target.value)
+        const spell = optionsById.get(event.target.value)
         if (event.target.value && !spell) return
         update(spell ? { spellId: spell.id, name: spell.name } : undefined)
       }}>
@@ -207,23 +214,24 @@ export function OwnedSpellChip({ c, entries, save, index }: SectionProps & { ind
   const options = useMemo(() => ready && rank ? entries.filter(spell => scrollSpell(spell, c)
     && spell.systems.includes('sf2e') && spell.level <= rank).sort((a, b) => a.name.localeCompare(b.name)) : [],
   [ready, rank, entries, c])
+  const optionsById = useMemo(() => indexSpellOptions(options), [options])
   if (!rank) return null
   const selected = entries.find(spell => spell.kind === 'spell' && spell.id === item.spellChipSpell)
   return <SearchableSelect aria-label={`Spell on ${item.name}`} value={item.spellChipSpell ?? ''}
     alwaysSearchable primaryDetails onPrepare={() => setReady(true)}
-    optionSpell={id => options.find(option => option.id === id)} optionLevel={id => options.find(option => option.id === id)?.level}
+    optionSpell={id => optionsById.get(id)} optionLevel={id => optionsById.get(id)?.level}
     renderDetails={id => {
-        const spell = options.find(option => option.id === id)
+        const spell = optionsById.get(id)
         return spell && <EntryDescription name={spell.name} entry={spell} className="picker-details" deferDetails />
       }} onChange={event => {
-      const spell = options.find(option => option.id === event.target.value)
+      const spell = optionsById.get(event.target.value)
       if (event.target.value && !spell) return
       const apply = () => save({ equipment: c.equipment.map((row, i) => i === index ? { ...row, spellChipSpell: spell?.id } : row) })
       if (item.spellChipSpell && item.spellChipSpell !== event.target.value) confirmRemoval('spell chip spell selection', apply)
       else apply()
     }}>
     <option value="">Choose spell</option>
-    {item.spellChipSpell && !options.some(option => option.id === item.spellChipSpell)
+    {item.spellChipSpell && !optionsById.has(item.spellChipSpell)
       && <option value={item.spellChipSpell} disabled>{selected?.name ?? item.spellChipSpell}</option>}
     {options.map(spell => <option key={spell.id} value={spell.id}>{spell.name}</option>)}
   </SearchableSelect>
@@ -235,6 +243,7 @@ export function OwnedScrollSpell({ c, entries, save, index, entry, gem = false }
   const rank = Number((gem ? /^(\d+)(?:st|nd|rd|th)-rank spell gem$/i : /^(\d+)(?:st|nd|rd|th)-rank Scroll$/i).exec(item.name)?.[1])
   const options = useMemo(() => ready && rank ? entries.filter(spell => scrollSpell(spell, c) && spell.level <= rank)
     .sort((a, b) => a.name.localeCompare(b.name)) : [], [ready, rank, entries, c])
+  const optionsById = useMemo(() => indexSpellOptions(options), [options])
   if (!rank || !entry) return null
   const spellId = gem ? item.spellGemSpell : item.scrollSpell
   const selected = entries.find(spell => spell.kind === 'spell' && spell.id === spellId)
@@ -245,21 +254,21 @@ export function OwnedScrollSpell({ c, entries, save, index, entry, gem = false }
     .some(tradition => traditions.some(known => known.toLowerCase() === tradition.toLowerCase())))
   const change = (patch: Partial<typeof item>) => save({ equipment: c.equipment.map((row, i) => i === index ? { ...row, ...patch } : row) })
   const picker = <SearchableSelect aria-label={`Spell on ${item.name}`} value={spellId ?? ''} alwaysSearchable primaryDetails onPrepare={() => setReady(true)}
-      optionSpell={id => options.find(option => option.id === id)} optionLevel={id => options.find(option => option.id === id)?.level}
+      optionSpell={id => optionsById.get(id)} optionLevel={id => optionsById.get(id)?.level}
       renderDetails={id => {
-        const spell = options.find(option => option.id === id)
+        const spell = optionsById.get(id)
         return spell && (gem ? <SpellGemDetails spell={spell} rank={rank} />
           : <EntryDescription name={spell.name} entry={spell} className="picker-details" deferDetails />)
       }}
       onChange={event => {
-        const spell = options.find(option => option.id === event.target.value)
+        const spell = optionsById.get(event.target.value)
         if (event.target.value && !spell) return
         const apply = () => change(gem ? { spellGemSpell: spell?.id } : { scrollSpell: spell?.id })
         if (spellId && spellId !== event.target.value) confirmRemoval(`${gem ? 'spell gem' : 'scroll'} spell selection`, apply)
         else apply()
       }}>
       <option value="">Choose spell</option>
-      {spellId && !options.some(option => option.id === spellId)
+      {spellId && !optionsById.has(spellId)
         && <option value={spellId} disabled>{selected?.name ?? spellId}</option>}
       {options.map(spell => <option key={spell.id} value={spell.id}>{spell.name}</option>)}
     </SearchableSelect>

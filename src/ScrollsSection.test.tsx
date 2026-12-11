@@ -130,6 +130,28 @@ it('groups owned scrolls and casts one from a stack without changing other items
   }
 })
 
+it('refreshes scroll picker choices when the catalog changes while open', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const c: Character = { ...wizard, equipment: [{ name: scroll.name, qty: 1 }] }
+  const save = vi.fn()
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<OwnedScrollSpell c={c} entries={[fear, scroll]} index={0} entry={scroll} save={save} />))
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Spell on 1st-rank Scroll"]')!.click())
+    expect(document.querySelector('[aria-label="Select Fear"]')).not.toBeNull()
+    await act(async () => root.render(<OwnedScrollSpell c={c} entries={[heal, scroll]} index={0} entry={scroll} save={save} />))
+    expect(document.querySelector('[aria-label="Select Fear"]')).toBeNull()
+    await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Select Heal"]')!.click())
+    expect(save).toHaveBeenCalledWith({ equipment: [{ name: scroll.name, qty: 1, scrollSpell: 'Heal' }] })
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  }
+})
+
 it('provides Viper gems for each castable rank, from the database, spell cache, or owned chips', () => {
   const blast = { ...spell('Blast', 1), systems: ['sf2e'] as const }
   const cache = { ...spell('Delete', 1), systems: ['sf2e'] as const }
