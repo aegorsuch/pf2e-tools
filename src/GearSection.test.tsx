@@ -45,6 +45,17 @@ const character = (feats: Character['feats'], livingWeapon = false): Character =
   weapons: [{ id: 'w', name: 'Longsword', potency: 3, striking: 1, runes: ['Wounding', 'Flaming'], livingWeapon }],
 })
 
+it('labels Bestial Mutagen attacks Claws and Teeth in both weapon views', () => {
+  const c: Character = { ...character([]), weapons: [], activeMutagen: 'Bestial Mutagen',
+    equipment: [{ name: 'Bestial Mutagen (Moderate)', qty: 1 }] }
+  for (const displayOnly of [false, true]) {
+    const markup = renderToStaticMarkup(<WeaponList c={c} entries={[]} save={() => {}} displayOnly={displayOnly} />)
+    expect(markup).toContain('aria-label="Roll Claws attack"')
+    expect(markup).toContain('aria-label="Roll Teeth attack"')
+    expect(markup).not.toContain('aria-label="Roll Jaws attack"')
+  }
+})
+
 it('applies installed Neural Dampener grade resistance and conditional mental defenses', () => {
   for (const [grade, value] of [['Commercial', 5], ['Tactical', 10], ['Advanced', 15]] as const) {
     const name = `Neural Dampener (${grade})`

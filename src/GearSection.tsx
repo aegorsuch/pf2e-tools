@@ -1796,6 +1796,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name)) : []
         const baseGradeName = upgradeWeapon ? baseItems(gradeOptions)[0]?.name : undefined
         const plainName = w.id === ANIMAL_FEATURE_JAWS.id ? 'Teeth'
+          : w.id.startsWith('pf2e:mutagen:bestial-jaws-') ? 'Teeth'
+          : w.id.startsWith('pf2e:mutagen:bestial-claws-') ? 'Claws'
           : enhanced.name === SPARK_FIST.name ? FIST.name
           : enhanced.name === 'Iron Fist' ? 'Fists'
           : enhanced.name === UNTAMED_CLAWS.name ? 'Claws'
