@@ -4,6 +4,7 @@ import { activeEnergyMutagen, activeMutagens, energyMutagenWeaknesses, mutagenAt
 import { mapAonHits } from './aon'
 import { withUpgradedGradedGear, withoutStrayBatchEquipment } from './gradedItems'
 import { FIST } from './supplemental'
+import { getSettings, updateSettings } from './settings'
 import type { Character } from './types'
 import pfSnapshot from '../public/data/aon-pf2e.json?raw'
 
@@ -35,6 +36,9 @@ describe('Energy Mutagen', () => {
     expect(weaponAttack(c, entries, sword).additionalDamage).toContainEqual({
       source: c.equipment[0].name, value: `${damage} ${type.toLowerCase()}`, note: '',
     })
+    expect(weaponAttack(c, entries, { ...sword, id: FIST.id, name: FIST.name }).additionalDamage).toContainEqual({
+      source: c.equipment[0].name, value: `${damage} ${type.toLowerCase()}`, note: '',
+    })
     const weaknesses = energyMutagenWeaknesses(c, entries)
     expect(weaknesses).toHaveLength(3)
     expect(weaknesses.every(weakness => weakness.damage !== type && weakness.value === 5)).toBe(true)
@@ -42,11 +46,35 @@ describe('Energy Mutagen', () => {
       .toEqual([])
   })
 
-  it('does not apply until active and owned, and excludes ranged weapons and unarmed attacks', () => {
+  it('applies to melee unarmed attacks when the house rule is enabled, but never to ranged attacks', () => {
     const c = withMutagen('Energy Mutagen (Fire)')
     const bow = { ...sword, id: entries.find(entry => entry.name === 'Shortbow')!.id, name: 'Shortbow' }
     const fist = { ...sword, id: FIST.id, name: FIST.name }
-    for (const weapon of [bow, fist]) expect(weaponAttack(c, entries, weapon).additionalDamage)
+    const rangedFist = { ...FIST, id: 'test:ranged-unarmed', name: 'Ranged Unarmed',
+      data: { ...FIST.data, weapon_type: 'Ranged', range: 30 } }
+    const rangedAttack = { ...fist, id: rangedFist.id, name: rangedFist.name }
+    const previous = getSettings()
+    try {
+      updateSettings({ energyMutagenUnarmed: true })
+      expect(weaponAttack(c, entries, fist).additionalDamage)
+        .toContainEqual({ source: c.equipment[0].name, value: '1d4 fire', note: '' })
+      for (const weapon of [bow, rangedAttack]) expect(weaponAttack(c, [...entries, rangedFist], weapon).additionalDamage)
+        .not.toContainEqual(expect.objectContaining({ source: c.equipment[0].name }))
+      expect(weaponAttack({ ...c, energyMutagenBenefitsEnded: true }, entries, fist).additionalDamage)
+        .not.toContainEqual(expect.objectContaining({ source: c.equipment[0].name }))
+      updateSettings({ energyMutagenUnarmed: false })
+      expect(weaponAttack(c, entries, fist).additionalDamage)
+        .not.toContainEqual(expect.objectContaining({ source: c.equipment[0].name }))
+      expect(weaponAttack(c, entries, sword).additionalDamage)
+        .toContainEqual({ source: c.equipment[0].name, value: '1d4 fire', note: '' })
+    } finally {
+      updateSettings(previous)
+    }
+  })
+
+  it('does not apply until active and owned', () => {
+    const c = withMutagen('Energy Mutagen (Fire)')
+    expect(weaponAttack(c, entries, { ...sword, id: entries.find(entry => entry.name === 'Shortbow')!.id, name: 'Shortbow' }).additionalDamage)
       .not.toContainEqual(expect.objectContaining({ source: c.equipment[0].name }))
     for (const inactive of [{ ...c, activeMutagen: undefined }, { ...c, equipment: [] }]) {
       expect(activeEnergyMutagen(inactive, entries)).toBeUndefined()

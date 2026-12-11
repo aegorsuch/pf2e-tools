@@ -56,6 +56,15 @@ it('labels Bestial Mutagen attacks Claws and Teeth in both weapon views', () => 
   }
 })
 
+it('includes Energy Mutagen damage in melee unarmed damage rolls', () => {
+  const c: Character = { ...character([]), weapons: [], activeMutagen: 'Energy Mutagen (Fire)',
+    equipment: [{ name: 'Energy Mutagen (Fire) (Moderate)', qty: 1 }] }
+  for (const displayOnly of [false, true]) {
+    const markup = renderToStaticMarkup(<WeaponList c={c} entries={[]} save={() => {}} displayOnly={displayOnly} />)
+    expect(markup).toContain('1d4 Fire')
+  }
+})
+
 it('applies installed Neural Dampener grade resistance and conditional mental defenses', () => {
   for (const [grade, value] of [['Commercial', 5], ['Tactical', 10], ['Advanced', 15]] as const) {
     const name = `Neural Dampener (${grade})`

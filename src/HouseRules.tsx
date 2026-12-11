@@ -26,6 +26,8 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
   { key: 'gauntletHandwrapRunes', label: 'Gauntlets and Tekko-Kagi Inherit Handwrap Property Runes' },
   { key: 'sparkFistGauntlets', label: 'Spark Fist Works With Gauntlets',
     description: 'Spark Fist adds fire damage to melee gauntlet Strikes.' },
+  { key: 'energyMutagenUnarmed', label: 'Energy Mutagen Works With Unarmed Attacks',
+    description: 'Energy Mutagen adds its damage to melee unarmed Strikes as well as melee weapon Strikes.' },
   { key: 'inventorArmorScaling', label: 'Inventor Armor Innovation Automatic Enhancements',
     description: 'Power Suits and Subterfuge Suits gain Moonweave, Portable, Sunweave, and Fortification as levels and rune capacity permit, and become orichalcum at level 18.' },
   { key: 'earthbreakerScaling', label: 'Earthbreaker Automatic Enhancements',

@@ -12817,7 +12817,8 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     ? upgrades.filter(upgrade => /^graviton(?:\s*\(|$)/i.test(upgrade.name)).sort((a, b) => b.level - a.level)[0] : undefined
   const gluonCrystal = isSolarianCrystalWeapon(w)
     ? upgrades.filter(upgrade => /^gluon(?:\s*\(|$)/i.test(upgrade.name)).sort((a, b) => b.level - a.level)[0] : undefined
-  const energyMutagen = !ranged && category !== 'Unarmed' ? activeEnergyMutagen(c, entries) : undefined
+  const energyMutagen = !ranged && (category !== 'Unarmed' || getSettings().energyMutagenUnarmed)
+    ? activeEnergyMutagen(c, entries) : undefined
   return {
     entry,
     telluricDamage,
