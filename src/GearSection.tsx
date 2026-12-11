@@ -26,6 +26,7 @@ import { ActionIcon } from './ActionIcon'
 import { AttackRollButton } from './AttackRollButton'
 import { formulaKey, gadgetBaseName, gadgetLimits, isGadget, isMunitionsAmmunition, munitionEquipment, preparedGadgets, grenadeLimits, isGrenade, withBreachingGrenades, knownFormulas } from './formulas'
 import { SearchableSelect } from './SearchableSelect'
+import { PickerDialog } from './PickerDialog'
 import { PickerSort, sortPickerOptions, type PickerSortOrder } from './PickerSort'
 import { GearSystemFilter } from './GearSystemFilter'
 import { matchesGearSystem, type GearSystem } from './gearSystem'
@@ -761,6 +762,33 @@ function GearAccess({ c, entries, entry, save }: SectionProps & { entry: Content
   </div>
 }
 
+function GearTraitFilter({ options, selected, onChange }: {
+  options: string[]; selected: string[]; onChange: (selected: string[]) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [container, setContainer] = useState<HTMLElement>()
+  const traits = [...new Set([...options, ...selected])].sort((a, b) => a.localeCompare(b))
+    .filter(trait => trait.toLowerCase().includes(query.trim().toLowerCase()))
+  const close = () => { setOpen(false); setQuery('') }
+  return <>
+    <button type="button" aria-label="Traits" aria-haspopup="dialog" aria-expanded={open}
+      onClick={event => {
+        setContainer(event.currentTarget.closest('dialog[open]') ?? undefined)
+        setOpen(true)
+      }}>{selected.length ? `Traits (${selected.length})` : 'All Traits'}</button>
+    {open && <PickerDialog label="Traits picker" searchLabel="Search traits" query={query}
+      onQuery={setQuery} onClose={close} closeLabel="Done" container={container}>
+      <ul className="feat-modal-list gear-trait-options">
+        {traits.map(trait => <li key={trait}><label>
+          <input type="checkbox" checked={selected.includes(trait)} onChange={event => onChange(event.target.checked
+            ? [...selected, trait] : selected.filter(value => value !== trait))} /> {trait}
+        </label></li>)}
+      </ul>
+    </PickerDialog>}
+  </>
+}
+
 export function Search({ c, entries, save, kind, label, onPick }: SectionProps & {
   entries: ContentEntry[]
   kind: 'weapon' | 'armor' | 'shield'
@@ -822,17 +850,10 @@ export function Search({ c, entries, save, kind, label, onPick }: SectionProps &
       </div>
       <div className="gear-filters">
         <GearSystemFilter value={system} onChange={value => { setSystem(value); setLimit(GEAR_SEARCH_PAGE) }} />
-        {filters.filter((f) => f.options.length > 0).map((f) => (
-          kind === 'weapon' && f.label === 'Traits'
-            ? <label key={f.label}>Traits{' '}
-              <select aria-label="Traits" multiple size={Math.min(5, f.options.length)} value={picked[f.label] ?? []}
-                onChange={event => {
-                  setPicked({ ...picked, [f.label]: Array.from(event.currentTarget.selectedOptions, option => option.value) })
-                  setLimit(GEAR_SEARCH_PAGE)
-                }}>
-                {f.options.map(option => <option key={option} value={option}>{option}</option>)}
-              </select>
-            </label>
+        {filters.filter((f) => f.options.length > 0 || (picked[f.label]?.length ?? 0) > 0).map((f) => (
+          kind !== 'shield' && f.label === 'Traits'
+            ? <GearTraitFilter key={f.label} options={f.options} selected={picked[f.label] ?? []}
+              onChange={values => { setPicked(previous => ({ ...previous, [f.label]: values })); setLimit(GEAR_SEARCH_PAGE) }} />
             : <SearchableSelect key={f.label} aria-label={f.label} value={picked[f.label]?.[0] ?? ''}
               onChange={event => { setPicked({ ...picked, [f.label]: event.target.value ? [event.target.value] : [] }); setLimit(GEAR_SEARCH_PAGE) }}>
               <option value="">All {f.label}</option>

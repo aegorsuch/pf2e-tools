@@ -671,6 +671,7 @@
 .gear-tabs button { border: 0; background: none; border-bottom: 2px solid transparent; border-radius: 0; }
 .gear-tabs button.on { border-bottom-color: var(--accent, #7c6cf0); }
 .gear-filters { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.gear-trait-options label { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 0.375rem; border-bottom: 1px solid #333; cursor: pointer; }
 .gear-results { max-height: 20rem; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
 .gear-results li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.35rem 0; }
 .gear-results li > span { flex: 1; min-width: 0; }

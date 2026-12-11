@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { pushBackLayer } from './backLayers'
 
-export function PickerDialog({ label, searchLabel, query, onQuery, onClose, children, container }: {
+export function PickerDialog({ label, searchLabel, query, onQuery, onClose, children, container, closeLabel = 'Cancel' }: {
   label: string
   searchLabel: string
   query: string
@@ -10,6 +10,7 @@ export function PickerDialog({ label, searchLabel, query, onQuery, onClose, chil
   onClose: () => void
   children: ReactNode
   container?: HTMLElement
+  closeLabel?: string
 }) {
   const panel = useRef<HTMLDivElement>(null)
   const close = useRef(onClose)
@@ -49,7 +50,7 @@ export function PickerDialog({ label, searchLabel, query, onQuery, onClose, chil
           onChange={event => onQuery(event.target.value)} />
       </label>
       {children}
-      <button type="button" onClick={() => close.current()}>Cancel</button>
+      <button type="button" onClick={() => close.current()}>{closeLabel}</button>
     </div>
   </div>
   return typeof document === 'undefined' ? content : createPortal(content, container ?? document.body)

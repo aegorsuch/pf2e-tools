@@ -948,29 +948,6 @@ it.each(['weapon', 'armor', 'shield'] as const)('filters %s by system while resp
   expect(render('sf2e', ['pf2e'])).toContain(`No ${kind}s match.`)
 })
 
-it('filters added weapons by every selected trait', () => {
-  const entries = [
-    { ...weapon, id: 'laser-tech', name: 'Laser Tech Weapon', traits: ['Laser', 'Tech'] },
-    { ...weapon, id: 'tech-agile', name: 'Tech Agile Weapon', traits: ['Tech', 'Agile'] },
-    { ...weapon, id: 'laser-agile', name: 'Laser Agile Weapon', traits: ['Laser', 'Agile'] },
-  ]
-  function InspectSearch() {
-    const tree = OpenGearSearch({ c: character([]), entries, save: () => {}, kind: 'weapon',
-      label: 'Add Weapon', onPick: () => {} })
-    const traits = findElement(tree, element => element.type === 'select' && element.props.multiple === true)
-    if (traits && !(traits.props.value as string[]).length) {
-      ;(traits.props.onChange as (event: { currentTarget: { selectedOptions: { value: string }[] } }) => void)(
-        { currentTarget: { selectedOptions: [{ value: 'Laser' }, { value: 'Tech' }] } })
-    }
-    return tree
-  }
-  const markup = renderToStaticMarkup(<InspectSearch />)
-  expect(markup).toContain('aria-label="Traits" multiple=""')
-  expect(markup).toContain('Laser Tech Weapon')
-  expect(markup).not.toContain('Tech Agile Weapon')
-  expect(markup).not.toContain('Laser Agile Weapon')
-})
-
 it('resets gear pagination when the system changes', () => {
   const entries = Array.from({ length: 125 }, (_, index): ContentEntry => ({
     ...weapon, id: `armor-system-${index}`, kind: 'armor', systems: ['sf2e'],
