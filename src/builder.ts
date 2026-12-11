@@ -11817,6 +11817,10 @@ function weaponGrades(entries: ContentEntry[], family: string) {
   return groups.get(family) ?? []
 }
 
+export const hasLimitedGauntletRunes = (weapon: Pick<OwnedWeapon, 'name'>, entry?: ContentEntry) =>
+  /\bclawed gauntlet\)?$/i.test(weapon.name)
+  || ['Skeletal Claw', 'Scalding Gauntlet'].includes(String(entry?.data.named_weapon_source ?? ''))
+
 export function effectiveWeapon(c: Character, entries: ContentEntry[], weapon: OwnedWeapon, inheritGauntletRunes = true): OwnedWeapon {
   const runes = upgradeRunes(entries, 'Weapon', weapon.runes, c.level)
   return effectiveWeaponBase(c, entries, runes === weapon.runes ? weapon : { ...weapon, runes }, inheritGauntletRunes)
@@ -12026,7 +12030,7 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
       runes: enhanced.runes.filter((rune) => weaponRuneApplies(entries, enhanced, rune))
         .slice(0, Math.max(builtIn?.runes.length ?? 0, maxPropertyRunes(enhanced.potency, enhanced.material,
           hasWeaponRuneCapacity(c, weapon, weaponEntry(entries, weapon.name))))) } : enhanced))
-    const limitedGauntletRunes = /\bclawed gauntlet\)?$/i.test(result.name) || entry?.data.named_weapon_source === 'Skeletal Claw'
+    const limitedGauntletRunes = hasLimitedGauntletRunes(result, entry)
     const limit = limitedGauntletRunes ? Math.min(4, maxPropertyRunes(result.potency, result.material,
       hasWeaponRuneCapacity(c, weapon, entry))) : undefined
     if (!inheritGauntletRunes || !getSettings().gauntletHandwrapRunes || !isGauntletTypeWeapon(entry, result.name))

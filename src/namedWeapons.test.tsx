@@ -2160,6 +2160,35 @@ it('inherits Grappling on elemental clawed gauntlets without granting Grievous',
     .toEqual(['Flaming (Greater)', 'Ashen (Greater)'])
 })
 
+it('counts inherited runes toward Scalding Spiked Gauntlet capacity', () => {
+  const previous = getSettings()
+  onTestFinished(() => updateSettings(previous))
+  updateSettings({ gauntletHandwrapRunes: true })
+  const spiked: ContentEntry = { ...bow('Spiked Gauntlet', false, false), traits: ['Free-Hand'],
+    data: { weapon_type: 'Melee', weapon_category: 'Martial', hands: 1, damage: '1d4 piercing' } }
+  const item: ContentEntry = { ...winter, id: 'scalding', name: 'Scalding Gauntlets',
+    description: 'Base Weapon Spiked Gauntlet. These are +2 striking spiked gauntlets.',
+    data: { item_subcategory: 'Specific Magic Weapons' } }
+  const entries = [spiked, item, rune('Flaming'), rune('Grappling'), rune('Shoving'), rune('Ghost Touch')]
+  const weapon = { ...owned('Scalding Gauntlet (Spiked Gauntlet)'), runes: ['Ghost Touch'] }
+  const character = { ...c, level: 20, weapons: [weapon] }
+  expect(effectiveWeapon(character, entries, weapon).runes)
+    .toEqual(['Flaming (Greater)', 'Ashen (Greater)', 'Grappling', 'Shoving'])
+  expect(weapon.runes).toEqual(['Ghost Touch'])
+  for (const displayOnly of [false, true]) {
+    const markup = renderToStaticMarkup(<WeaponList c={character} entries={entries} save={() => {}} displayOnly={displayOnly} />)
+    expect(markup).not.toContain('aria-label="Add property rune"')
+    expect(markup).not.toContain('>Ghost Touch</button>')
+    for (const name of ['Flaming (Greater)', 'Ashen (Greater)', 'Grappling', 'Shoving'])
+      expect(markup).toContain(name)
+  }
+  expect(effectiveWeapon({ ...character, level: 8 }, entries, weapon).runes)
+    .toEqual(['Flaming', 'Ghost Touch'])
+  updateSettings({ gauntletHandwrapRunes: false })
+  expect(effectiveWeapon(character, entries, weapon).runes)
+    .toEqual(['Flaming (Greater)', 'Ashen (Greater)', 'Ghost Touch'])
+})
+
 it('shows Scalding Gauntlet Ashen effects in its body instead of attack notes', () => {
   const spiked: ContentEntry = { ...bow('Spiked Gauntlet', false, false), traits: ['Free-Hand'],
     data: { weapon_type: 'Melee', weapon_category: 'Martial', hands: 1, damage: '1d4 piercing' } }
