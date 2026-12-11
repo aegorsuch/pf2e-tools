@@ -11,7 +11,7 @@ import { LanguagesSection } from './LanguagesSection'
 import { SpellsSection } from './SpellsSection'
 import { canSelectWardenFeat, compareFeatSelections, featDisplayName, grantedWardenSpells, selectedFeatEntry, spellWardenLabel, wardenSpellOptions } from './featChoices'
 import { featSelectionLevel, featSelectionPrerequisiteChecker, plannedSlots, activeFeatsNamed, classSpellSlots, eligibleFeats, focusSpells, languageAllowance, migrateAncestralLinguistics, wizardArchetypeSpellbookChoices } from './builder'
-import { automaticFeatGrants, classSpellcasting, deitySanctification, featChoiceOptions, movementSpeeds, mutantestSkillChoiceKey, mutantestSkillOptions, ownedWeapons, ranksAt, researchedSpellResistanceChoices, resistances, senses, totalArmHands, totalHandCapacity, weaponAttack } from './builder'
+import { additionalSkillCount, automaticFeatGrants, classSpellcasting, deitySanctification, featChoiceOptions, movementSpeeds, mutantestSkillChoiceKey, ownedWeapons, ranksAt, researchedSpellResistanceChoices, resistances, senses, skillRankBudget, totalArmHands, totalHandCapacity, weaponAttack } from './builder'
 import { grantedFeatSpells, unresolvedFeatSpells } from './featSpells'
 import type { Character, ContentEntry } from './types'
 import { getSettings, updateSettings } from './settings'
@@ -60,10 +60,15 @@ it('applies active Mutantest Goblin mutation effects without activating future c
   expect(automaticFeatGrants(chroma, [])).toContainEqual(expect.objectContaining({ name: 'Terrain Stalker', source: 'Mutantest Goblin' }))
   const trained = { ...chroma, className: 'Operative' }
   const operative: ContentEntry = { ...entries[0], kind: 'class', name: 'Operative', systems: ['sf2e'], data: { skill_proficiency: 'Trained in Stealth' } }
-  expect(mutantestSkillOptions({ ...chroma, skillPicks: ['Stealth'] }, [], 0)).toEqual([])
-  expect(mutantestSkillOptions(trained, [operative], 0)).toContain('Athletics')
+  expect(additionalSkillCount(trained, [operative])).toBe(additionalSkillCount({ ...trained, feats: [] }, [operative]) + 1)
+  expect(ranksAt({ ...trained, skillPicks: ['Athletics'] }, [operative]).Athletics).toBeGreaterThanOrEqual(1)
+  const picked = { ...chroma, abilities: { ...chroma.abilities, int: 14 }, skillPicks: ['Stealth'] }
+  expect(skillRankBudget(picked, []).trained).toBe(skillRankBudget({ ...picked, feats: [] }, []).trained + 1)
+  expect(additionalSkillCount({ ...trained, level: 8 }, [operative])).toBe(additionalSkillCount({ ...trained, level: 8, feats: [] }, [operative]))
   const key = mutantestSkillChoiceKey(trained.feats[0], 0)
-  expect(ranksAt({ ...trained, automaticFeatChoices: { [key]: 'Athletics' } }, [operative]).Athletics).toBeGreaterThanOrEqual(1)
+  const legacy = { ...trained, automaticFeatChoices: { [key]: 'Athletics' } }
+  expect(ranksAt(legacy, [operative]).Athletics).toBeGreaterThanOrEqual(1)
+  expect(additionalSkillCount(legacy, [operative])).toBe(additionalSkillCount({ ...trained, feats: [] }, [operative]))
 })
 
 it('grants the Mutant Magic caustic blast without the manipulate trait', () => {

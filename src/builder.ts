@@ -13261,6 +13261,11 @@ export const additionalSkillCount = (c: Character, entries: ContentEntry[]) =>
       if (['Tattooed Historian Dedication', 'Captain Dedication'].includes(feat.name) && c.systems.includes('pf2e')) {
         return total + 1
       }
+      if (c.systems.includes('sf2e') && feat.name === 'Mutantest Goblin' && feat.choice === 'Chromatophores') {
+        const choice = c.automaticFeatChoices?.[mutantestSkillChoiceKey(feat, index)]
+        if (choice && mutantestSkillOptions(c, entries, index).includes(choice)) return total
+        return total + Number(!!ancestrySkillBefore({ ...c, skillPicks: [] }, entries, index).Stealth)
+      }
       const ancestry = ancestrySkillGrant(c, entries, feat.name)
       const warmask = feat.name === 'Orc Warmask' ? warmaskSource(c) : undefined
       const named = ancestry ? [ancestry.skill]

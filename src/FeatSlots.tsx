@@ -303,7 +303,7 @@ const FEAT_ACTION_TITLES: Record<string, string> = {
 }
 const MUTANTEST_NOTES: Record<string, string> = {
   Bioelectricity: 'Gain a 1d4 electricity bioshock unarmed attack in the shock group with finesse and nonlethal.',
-  Chromatophores: 'Gain Stealth training (or another skill if automatically trained in Stealth) and Terrain Stalker for bright artificial light.',
+  Chromatophores: 'Gain Stealth training (or another skill if already trained in Stealth) and Terrain Stalker for bright artificial light.',
   'Extra Limbs': 'Gain a second pair of arms and access to All Hands on Deck and Double Draw.',
   Flight: 'Gain a 20-foot fly Speed.',
   Gills: 'Gain a 25-foot swim Speed and breathe underwater for up to 1 minute.',
@@ -1334,7 +1334,6 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
               {featIndex >= 0 && !(classDedication && selection.name.toLowerCase() === 'warrior of legend dedication')
                 && (!selection.choice || selectedChoices === undefined || selection.name === 'Favored Terrain'
                 || ['Bone Magic', 'Reinforced Skeleton'].includes(selection.name)
-                || selection.name === 'Mutantest Goblin' && selection.choice === 'Chromatophores'
                 || selection.name === 'Lizardfolk Lore' && !selectedChoices.includes(selection.choice)
                 || DOMAIN_FEATS.includes(selection.name) && !selectedChoices.some(choice => choice.toLowerCase() === selection.choice?.trim().toLowerCase())
                 || selection.name === 'Mercy' && !selectedChoices.includes(selection.choice)
