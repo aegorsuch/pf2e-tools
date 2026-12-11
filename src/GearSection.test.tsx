@@ -183,6 +183,16 @@ it.each([['Spear', 'clumsy 1'], ['Bow', 'stuck'], ['Firearm', 'stunned 1'], ['Fl
   if (group === 'Pick') expect(markup).toContain('Crit Damage 4d6+4 Piercing')
 })
 
+it('shows shield bash critical specialization only when available', () => {
+  const c: Character = { ...character([]), className: 'Ranger', level: 5, huntPreyActive: true, weapons: [],
+    shield: { id: 'shield', name: 'Steel Shield', hardness: 5, hp: 20, damage: 0, raised: false, equipped: true } }
+  for (const displayOnly of [false, true]) {
+    const render = (hero: Character) => renderToStaticMarkup(<WeaponList c={hero} entries={[]} save={() => {}} displayOnly={displayOnly} />)
+    expect(render(c)).toContain('Knock the target back 5 feet (forced movement).')
+    expect(render({ ...c, huntPreyActive: false })).not.toContain('Knock the target back 5 feet (forced movement).')
+  }
+})
+
 it('shows the Brawling critical effect on fists for a level 5 Monk', () => {
   const c: Character = { ...character([]), className: 'Monk', level: 5 }
   expect(renderToStaticMarkup(<WeaponList c={c} entries={[weapon]} save={() => {}} />)).toContain('slowed 1')

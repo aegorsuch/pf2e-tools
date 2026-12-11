@@ -74,6 +74,9 @@ const DERMAL_GRADES: { name: HardlightGrade; level: number; hardness: number }[]
   { name: 'Paragon', level: 19, hardness: 35 },
 ]
 type DamagePart = { source: string; note?: string; value: string; criticalBonus?: boolean; multiplier?: number }
+const ashenEffect = (greater: boolean) => greater
+  ? 'On hit, target must attempt a DC 35 Will save or be confused for 1 round; critical failure extends confusion to 1 minute.'
+  : 'On hit, target must attempt a DC 25 Will save or be confused for 1 round.'
 // Tearing and other persistent bleed sources are separate instances.
 const mergePersistentDamage = (parts: DamagePart[]) => {
   const merged: DamagePart[] = []
@@ -123,8 +126,8 @@ const damageRuneSummary = (weapon: OwnedWeapon, attack: ReturnType<typeof weapon
             : source === 'Flaming' ? '1d10 persistent fire damage on a critical hit.'
               : source === 'Flaming (Greater)' ? '2d10 persistent fire damage on a critical hit; fire damage from this weapon ignores fire resistance.'
                 : source === 'Frost' || source === 'Frost (Greater)' ? `Critical hit: DC ${source === 'Frost' ? 24 : 34} Fortitude or slowed 1 until the end of your next turn.`
-                : source === 'Ashen' ? 'On hit, target must attempt a DC 25 Will save or be confused for 1 round.'
-                  : source === 'Ashen (Greater)' ? 'On hit, target must attempt a DC 35 Will save or be confused for 1 round; critical failure extends confusion to 1 minute.'
+                : source === 'Ashen' || source === 'Ashen (Greater)'
+                  ? attack.entry?.data.named_weapon_source === 'Scalding Gauntlet' ? undefined : ashenEffect(source === 'Ashen (Greater)')
                     : source === 'Decaying' || source === 'Decaying (Greater)'
                       ? `Critical hit: ${source === 'Decaying (Greater)' ? '4d4' : '2d4'} persistent void damage, also affecting a raised shield. This void damage can damage objects and constructs.${source === 'Decaying (Greater)' ? ' Void damage ignores void resistance and immunity.' : ''}`
                     : undefined
@@ -2282,11 +2285,18 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           : namedSource === "Clear Cutter's Hatchet" ? { name: 'Mow Down', field: 'mowDownSpent' as const } : undefined
         const dawnMatch = /^(\d+)d(\d+)([+-]\d+)?/.exec(a.damage)
         const dawnDamage = dawnMatch ? { dice: Number(dawnMatch[1]), sides: Number(dawnMatch[2]), bonus: Number(dawnMatch[3] ?? 0) } : undefined
+        const scaldingAshen = namedSource === 'Scalding Gauntlet'
+          ? attackSummaries.flatMap(summary => summary.damageParts).find(part => part.source === 'Ashen' || part.source === 'Ashen (Greater)')
+          : undefined
         const namedWeaponNotes = <>
           {namedSource === 'Serithtial' && w.stowed && <small>Stowed form: Bastard Sword. Selected blade form resumes when wielded.</small>}
           {namedSource === 'Debilitating Dart' && <details>
             <summary>Debilitating</summary>
             <p>{DEBILITATING_DART_EFFECT}</p>
+          </details>}
+          {scaldingAshen && <details>
+            <summary>Scalding</summary>
+            <p>{ashenEffect(scaldingAshen.source === 'Ashen (Greater)')}</p>
           </details>}
           {namedSource === 'Calamity' && <SourceNote source="Calamity" note="Gains Sweep against creatures larger than you." />}
           {namedSource === 'Lamentation of the Faithless' && <DamageRoll name="Lamentation of the Faithless healing" toggleResult

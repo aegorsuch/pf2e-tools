@@ -2144,6 +2144,27 @@ it('inherits Grappling on elemental clawed gauntlets without granting Grievous',
     .toEqual(['Flaming (Greater)', 'Ashen (Greater)'])
 })
 
+it('shows Scalding Gauntlet Ashen effects in its body instead of attack notes', () => {
+  const spiked: ContentEntry = { ...bow('Spiked Gauntlet', false, false), traits: ['Free-Hand'],
+    data: { weapon_type: 'Melee', weapon_category: 'Martial', hands: 1, damage: '1d4 piercing' } }
+  const item: ContentEntry = { ...winter, id: 'scalding', name: 'Scalding Gauntlets',
+    description: 'Base Weapon Spiked Gauntlet. These are +2 striking spiked gauntlets.',
+    data: { item_subcategory: 'Specific Magic Weapons' } }
+  const entries = [spiked, item, rune('Flaming')]
+  const gauntlet = owned('Scalding Gauntlet (Spiked Gauntlet)')
+  for (const displayOnly of [false, true]) for (const [level, dc] of [[8, 0], [9, 25], [15, 25], [16, 35]] as const) {
+    const markup = renderToStaticMarkup(<WeaponList c={{ ...c, level, weapons: [gauntlet] }}
+      entries={entries} save={() => {}} displayOnly={displayOnly} />)
+    if (!dc) expect(markup).not.toContain('<summary>Scalding</summary>')
+    else {
+      expect(markup).toContain(`<summary>Scalding</summary><p>On hit, target must attempt a DC ${dc} Will save`)
+      expect(markup).not.toContain('aria-label="Ashen note"')
+      expect(markup).not.toContain('aria-label="Ashen (Greater) note"')
+      expect(markup.includes('critical failure extends confusion to 1 minute.')).toBe(dc === 35)
+    }
+  }
+})
+
 it('labels Scalding Gauntlet variants without repeating the base', () => {
   const entry = { data: { named_weapon_source: 'Scalding Gauntlet', named_weapon_base: 'Clawed Gauntlet' } } as unknown as ContentEntry
   expect(specificMagicItemName(entry)).toBe('Scalding Clawed Gauntlet')
