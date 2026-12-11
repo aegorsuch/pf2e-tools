@@ -437,8 +437,8 @@ export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: Ow
     const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
     return { ...entry, data: { ...entry.data,
       ...(at >= 17 ? { named_weapon_material: `Orichalcum${at >= 18 ? ' (High-Grade)' : ''}` } : {}),
-      named_weapon_runes: [...new Set([...runes.filter(rune => !['Poison', 'Keen'].includes(runeBase(rune))),
-        'Bloodthirsty', 'Returning', at >= 15 ? 'Poison (Greater)' : 'Poison'])].join(';') } }
+      named_weapon_runes: [...new Set([...runes.filter(rune => !['Bloodthirsty', 'Corrosive', 'Poison', 'Keen'].includes(runeBase(rune))),
+        'Returning', at >= 15 ? 'Poison (Greater)' : 'Poison', at >= 15 ? 'Corrosive (Greater)' : 'Corrosive'])].join(';') } }
   }
   if (source === 'Fungicidal Hatchet') {
     const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)

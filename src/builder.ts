@@ -12009,6 +12009,7 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
       striking: Math.max(enhanced.striking, builtIn.striking), runes: [...new Set([...builtIn.runes,
         ...enhanced.runes.filter(rune => !(
           entry?.data.named_weapon_source === 'Shadowpiercer' && runeBaseName(rune) === 'Astral'
+          || entry?.data.named_weapon_source === 'Bloody Fang' && ['Corrosive', 'Poison'].includes(runeBaseName(rune))
           || entry?.data.named_weapon_source === 'Scalding Gauntlet' && runeBaseName(rune) === 'Ashen'
           || entry?.data.named_weapon_source === 'Stoneraiser Javelin' && runeBaseName(rune) === 'Impactful'
           || entry?.data.named_weapon_source === 'Faultline Hammer' && getSettings().faultlineHammerEnhancements

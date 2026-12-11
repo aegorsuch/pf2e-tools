@@ -3486,28 +3486,14 @@ it('keeps material precedence and ignores deleted or non-item duplicates across 
   expect(render(entries)).toContain('First active grade.')
 })
 
-it.each([
-  ['+2 Weapon Potency', 'Weapon Potency (+2)'],
-  ['Weapon Potency (+2)', '+2 Weapon Potency'],
-])('keeps the first active fundamental rune when %s precedes %s', (first, second) => {
-  const entries: ContentEntry[] = [
-    { ...weapon, name: first, description: 'Not a rune item.' },
-    { ...shifting, name: first, description: 'Deleted potency.', deleted: true },
-    { ...shifting, name: first, description: 'First potency.' },
-    { ...shifting, name: second, description: 'Later potency.' },
-    { ...shifting, name: 'Greater Striking', description: 'First striking.' },
-    { ...shifting, name: 'Striking (Greater)', description: 'Later striking.' },
-  ]
-  const c: Character = { ...character([]), level: 15, handwraps: { potency: 2, striking: 2, runes: [] } }
-  const render = (catalog: ContentEntry[]) => renderToStaticMarkup(<HandwrapsGear c={c} entries={catalog} save={() => {}} />)
-  const markup = render(entries)
-  expect(markup).toContain('First potency.')
-  expect(markup).toContain('First striking.')
-  for (const text of ['Not a rune item.', 'Deleted potency.', 'Later potency.', 'Later striking.']) expect(markup).not.toContain(text)
-  const updated = entries.map(entry => ({ ...entry, description: `Updated ${entry.description}` }))
-  expect(render(updated)).toContain('Updated First potency.')
-  expect(render(updated)).toContain('Updated First striking.')
-  expect(render(entries)).not.toContain('Updated First potency.')
+it('hides handwrap fundamental runes while retaining their effects and property runes', () => {
+  const c: Character = { ...character([]), level: 20, handwraps: { potency: 3, striking: 3, runes: ['Flaming'] } }
+  const markup = renderToStaticMarkup(<HandwrapsGear c={c} entries={[]} save={() => {}} />)
+  expect(markup).not.toContain('+3 Potency')
+  expect(markup).not.toContain('Striking (Major)')
+  expect(markup).toContain('Flaming')
+  expect(effectiveWeapon(c, [], { id: IRUXI_CLAWS.id, name: IRUXI_CLAWS.name, potency: 0, striking: 0, runes: [] }))
+    .toMatchObject({ potency: 3, striking: 3, runes: expect.arrayContaining(['Flaming']) })
 })
 
 it('preserves legacy deity weapons when editing other gear and leaves both copies removable', () => {

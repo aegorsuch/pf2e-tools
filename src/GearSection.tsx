@@ -120,6 +120,8 @@ const damageRuneSummary = (weapon: OwnedWeapon, attack: ReturnType<typeof weapon
           : source === 'Vitalizing' ? 'Only against undead. On a critical hit, the target is enfeebled 1 until the end of your next turn.'
             : source === 'Vitalizing (Greater)' ? 'Only against undead. On a critical hit, the target is enfeebled 1 and stupefied 1 while the persistent damage lasts.'
           : source === 'Astral (Greater)' ? 'Greater Astral: spirit damage ignores spirit resistance.'
+            : source === 'Corrosive' || source === 'Corrosive (Greater)'
+              ? `On a critical hit, the target's armor or raised shield takes ${source === 'Corrosive' ? '3d6' : '6d6'} acid damage before Hardness.${source === 'Corrosive (Greater)' ? ' Acid damage from this weapon ignores acid resistance.' : ''}`
             : source === 'Shock' || source === 'Shock (Greater)' ? `1d10 electricity damage on a critical hit, and it arcs to each creature adjacent to the target.${source === 'Shock (Greater)' ? ' Electricity damage from this weapon ignores electricity resistance.' : ''}`
             : source === 'Poison' ? '1d10 persistent poison damage on a critical hit.'
               : source === 'Poison (Greater)' ? '2d10 persistent poison damage on a critical hit; poison damage from this weapon ignores poison resistance.'
@@ -1073,20 +1075,17 @@ export function ArmorUpgrades({ entries, upgrades, limit, worn, activeJetpack, e
   </div>
 }
 
-const fundamentalRuneName = (name: string) => runeName(name).replace(/^\+(\d+) Weapon Potency$/, 'Weapon Potency (+$1)')
 const gearItemIndex = new WeakMap<ContentEntry[], {
-  names: Map<string, ContentEntry>; materials: Map<string, ContentEntry>; runes: Map<string, ContentEntry>
+  names: Map<string, ContentEntry>; materials: Map<string, ContentEntry>
 }>()
 function gearItemEntries(entries: ContentEntry[]) {
   let index = gearItemIndex.get(entries)
   if (!index) {
-    index = { names: new Map(), materials: new Map(), runes: new Map() }
+    index = { names: new Map(), materials: new Map() }
     for (const entry of entries) {
       if (entry.kind !== 'item' || entry.deleted) continue
       if (!index.names.has(entry.name)) index.names.set(entry.name, entry)
       if (entry.data.item_category === 'Materials' && !index.materials.has(entry.name)) index.materials.set(entry.name, entry)
-      const rune = fundamentalRuneName(entry.name)
-      if (!index.runes.has(rune)) index.runes.set(rune, entry)
     }
     gearItemIndex.set(entries, index)
   }
@@ -1178,18 +1177,6 @@ function Runes({ runes, options, entries, limit, freeRunes = [], onChange, sourc
   )
 }
 
-function WeaponFundamentals({ potency, striking, entries }: { potency: number; striking: number; entries: ContentEntry[] }) {
-  const runes = [
-    ...(potency ? [{ name: `+${potency} Potency`, lookup: `Weapon Potency (+${potency})` }] : []),
-    ...(striking ? [{ name: runeName(STRIKING_LABEL[striking]), lookup: STRIKING_LABEL[striking] }] : []),
-  ]
-  if (!runes.length) return null
-  return <div className="gear-traits" role="group" aria-label="Fundamental runes">
-    {runes.map(rune => <EntryDescription key={rune.name} name={rune.name} className="gear-trait"
-      entry={gearItemEntries(entries).runes.get(fundamentalRuneName(rune.lookup))} />)}
-  </div>
-}
-
 function handwrapRuneChange(c: Character, handwraps: NonNullable<Character['handwraps']>, runes: string[]) {
   const saved = { ...(c.handwraps ?? { potency: handwraps.potency, striking: handwraps.striking, runes: [] }) }
   delete saved.material
@@ -1278,7 +1265,6 @@ export function HandwrapsGear({ c, entries, save }: SectionProps) {
       {handwraps ? <details className="gear-card" aria-label={item.name}>
         <summary><strong><EntryDescription name={item.name} buttonSuffix={investedHandwraps(c, entries) ? ' (Invested)' : undefined}
           entry={entries.find(entry => entry.kind === 'item' && entry.name === item.name) ?? item} className="equipment-name" /></strong></summary>
-        {handwraps.kind !== 'hardlight' && <WeaponFundamentals {...handwraps} entries={entries} />}
         {handwraps.kind === 'hardlight' ? <>
           {!!handwraps.runes.length && <small role="status">Saved runes are inactive on hardlight handwraps.</small>}
           <WeaponUpgrades entries={entries} weapon={{ ...HARDLIGHT_HANDWRAPS, kind: 'weapon',
