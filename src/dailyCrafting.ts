@@ -184,13 +184,17 @@ const CRAFTED_GROUPS: Record<DailyCraftingSource['kind'], string> = {
 export function craftedItemGroup(source: DailyCraftingSource | undefined, entry?: ContentEntry) {
   if (entry?.traits.some(trait => trait.toLowerCase() === 'oil')) return 'Oils'
   if (entry?.traits.some(trait => trait.toLowerCase() === 'potion')) return 'Potions'
+  if (entry?.traits.some(trait => trait.toLowerCase() === 'elixir')
+    && !entry.traits.some(trait => trait.toLowerCase() === 'mutagen')) return 'Elixirs'
   return source ? CRAFTED_GROUPS[source.kind] : 'Crafted Items'
 }
 
-export function craftedPotionCount(c: Character, entries: ContentEntry[]) {
+function craftedGroupCount(c: Character, entries: ContentEntry[], group: string) {
   const items = remainingCraftedItems(c)
   if (!items.length) return 0
   const sources = dailyCraftingSources(c, entries)
   return items.reduce((sum, { source, item }) => sum + (craftedItemGroup(sources.find(candidate => candidate.id === source),
-    entries.find(entry => entry.id === item.entryId && !entry.deleted)) === 'Potions' ? item.remaining : 0), 0)
+    entries.find(entry => entry.id === item.entryId && !entry.deleted)) === group ? item.remaining : 0), 0)
 }
+export const craftedPotionCount = (c: Character, entries: ContentEntry[]) => craftedGroupCount(c, entries, 'Potions')
+export const craftedElixirCount = (c: Character, entries: ContentEntry[]) => craftedGroupCount(c, entries, 'Elixirs')

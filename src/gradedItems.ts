@@ -15,12 +15,13 @@ const isMutagen = (entry: ContentEntry) => entry.systems.includes('pf2e')
 // Daily crafted consumables follow character level.
 const isGadgetItem = (entry: Pick<ContentEntry, 'traits'>) => entry.traits.some(trait => trait.toLowerCase() === 'gadget')
 const isPotionItem = (entry: Pick<ContentEntry, 'traits'>) => entry.traits.some(trait => trait.toLowerCase() === 'potion')
+const isElixirItem = (entry: Pick<ContentEntry, 'traits'>) => entry.traits.some(trait => trait.toLowerCase() === 'elixir')
 const isTalismanItem = (entry: Pick<ContentEntry, 'traits'>) => entry.traits.some(trait => trait.toLowerCase() === 'talisman')
 const isBatchItem = (entry: ContentEntry) => isBomb(entry) || isMutagen(entry) || isGadgetItem(entry)
-const levelGraded = (entry: ContentEntry) => isBatchItem(entry) || isPotionItem(entry) || isTalismanItem(entry)
+const levelGraded = (entry: ContentEntry) => isBatchItem(entry) || isPotionItem(entry) || isElixirItem(entry) || isTalismanItem(entry)
 const hasGrade = (entry: ContentEntry) => GRADED_NAME.test(entry.name)
   || isTalismanItem(entry) && TALISMAN_GRADE.test(entry.name)
-  || (isBomb(entry) || isGadgetItem(entry) || isPotionItem(entry) || isTalismanItem(entry)) && PREFIX_GRADED_ITEM.test(entry.name)
+  || (isBomb(entry) || isGadgetItem(entry) || isPotionItem(entry) || isElixirItem(entry) || isTalismanItem(entry)) && PREFIX_GRADED_ITEM.test(entry.name)
 
 // Non-consumable items sold in grades (Everair Mask (Lesser), Speed Suspension (Tactical)...) form one family that follows character level.
 function families(entries: ContentEntry[]) {
@@ -53,7 +54,7 @@ function families(entries: ContentEntry[]) {
 
 export const gradedItemBase = (entry: Pick<ContentEntry, 'name' | 'traits'>) => GRADED_NAME.exec(entry.name)?.[1]
   ?? (isTalismanItem(entry) ? TALISMAN_GRADE.exec(entry.name)?.[1] : undefined)
-  ?? (isBomb(entry) || isGadgetItem(entry) || isPotionItem(entry) || isTalismanItem(entry)
+  ?? (isBomb(entry) || isGadgetItem(entry) || isPotionItem(entry) || isElixirItem(entry) || isTalismanItem(entry)
     ? PREFIX_GRADED_ITEM.exec(entry.name)?.[2] : undefined) ?? entry.name
 
 export function addBombEquipment(c: Character, entries: ContentEntry[], bomb: ContentEntry) {
@@ -69,7 +70,7 @@ function batchItemNames(entries: ContentEntry[], base: string) {
   if (!index) {
     index = new Map()
     for (const entry of entries) {
-      if (entry.kind !== 'item' || !isBatchItem(entry)) continue
+      if (entry.kind !== 'item' || !isBatchItem(entry) && !isElixirItem(entry)) continue
       const entryBase = gradedItemBase(entry)
       const names = index.get(entryBase)
       if (names) names.add(entry.name)

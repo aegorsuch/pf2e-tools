@@ -30,7 +30,7 @@ import { SpellsPanel } from './SpellsSection'
 import { AIM, AimToggle as AimToggleBase, DeviseAStratagemToggle as DeviseAStratagemToggleBase, HuntPreyToggle as HuntPreyToggleBase, ShieldCantripDescription, StatusesContent, StatusesSummary as StatusesSummaryBase, parryTrait } from './StatusesSection'
 import { boneShieldActive, canUseGiantStature, hasDermalPlating, isSpellActive, knowsSpell, ringCapacity, ringCount, spellActiveChange, temporaryHpGrant, twinnedDefenseActive } from './builder'
 import { MinionsContent as MinionsContentBase, MinionsSummary as MinionsSummaryBase } from './MinionsSection'
-import { FormulasContent as FormulasContentBase, FormulasSummary as FormulasSummaryBase, hasFormulaSection, migrateAlchemyItemCounts, preparedByCategories, preparedByCategory } from './FormulasSection'
+import { FormulasContent as FormulasContentBase, FormulasSummary as FormulasSummaryBase, hasFormulaSection, migrateAlchemyItemCounts, migratePreparedElixirs, preparedByCategories, preparedByCategory } from './FormulasSection'
 import { hasBuiltSnares, SnaresContent as SnaresContentBase, SnaresSummary as SnaresSummaryBase } from './SnaresSection'
 import { companionEmpathyBracelets, constructCompanionChange, faithfulSteedChange } from './companions'
 import { armorDisplayName, armorEntry, investedArmor, wornArmor, alchemistFields, automaticBackpack, automaticBackpackIndex, automaticSkillItems, equippedHands, historianEyeSlash, hasInvestedTrait, investedEquipmentQuantity, investedItemCount, isQuantumMultitoolAppendage, ownedArmors, tattooInvestmentDetails, totalHandCapacity } from './builder'
@@ -69,7 +69,7 @@ import { fatalMethodOptions, selectedFatalMethod, type FatalMethod } from './fat
 import { WitchwarperAnchor } from './WitchwarperFeatures'
 import { ScrollAdept as ScrollAdeptBase, OwnedScrollSpell, OwnedSpellChip, ViperSpellGems as ViperSpellGemsBase } from './ScrollsSection'
 import { DailyCraftedInventory as DailyCraftedInventoryBase, DailyCraftingAdd, DailyCraftingPreparations } from './DailyCraftingSection'
-import { craftedItemCount, craftedPotionCount, dailyCraftingSources, dailyPreparationCount, withUpgradedCraftedTalismans } from './dailyCrafting'
+import { craftedElixirCount, craftedItemCount, craftedPotionCount, dailyCraftingSources, dailyPreparationCount, withUpgradedCraftedTalismans } from './dailyCrafting'
 import { selectedShoantiEmblem } from './shoantiEmblem'
 
 import { memoSlotless } from './characterMemo'
@@ -380,7 +380,7 @@ export function armorHeaderLabel(c: Character, entries: ContentEntry[]) {
   return `${name}${investedArmor(c, entries, worn) ? ' (Invested)' : ''}`
 }
 const visibleEquipmentGroup = (group: EquipmentGroupName): EquipmentGroupName =>
-  ['Rings', 'Scrolls', 'Spell Gems', 'Tattoos', 'Toolkits', 'Grafts', 'Gadgets', 'Grenades', 'Bombs', 'Mutagens'].includes(group) ? group : 'Other equipment'
+  ['Rings', 'Scrolls', 'Spell Gems', 'Tattoos', 'Toolkits', 'Grafts', 'Gadgets', 'Grenades', 'Bombs', 'Elixirs', 'Mutagens'].includes(group) ? group : 'Other equipment'
 
 function scaledKillersBeltEntry(entry: ContentEntry | undefined, level: number) {
   if (!entry || !isKillersBelt(entry.name)) return entry
@@ -408,7 +408,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
   const [adding, setAdding] = useState(false)
   const searchId = useId()
   const addButton = useRef<HTMLButtonElement>(null)
-  const itemButtons = ['Toolkits', 'Tattoos', 'Bombs', 'Mutagens'].includes(group)
+  const itemButtons = ['Toolkits', 'Tattoos', 'Bombs', 'Elixirs', 'Mutagens'].includes(group)
   const munitionsPrepared = group === 'Other equipment' && activeFeatsNamed(c, 'Munitions Crafter').length
     ? preparedByCategory(c, entries, 'Bombs') : undefined
   const snareCrafting = group === 'Toolkits' && c.systems.includes('pf2e')
@@ -443,7 +443,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
     ...(multitool ? ["Infiltrator's Toolkit (Tactical)", "Maker's Toolkit (Tactical)", 'Repair Toolkit (Tactical)']
       .map(name => ({ kind: 'multitool' as const, name })) : []),
   ].sort((a, b) => a.name.localeCompare(b.name))
-  const alwaysAvailable = ['Other equipment', 'Rings', 'Grafts', 'Gadgets', 'Grenades', 'Bombs', 'Mutagens', 'Scrolls', 'Tattoos', 'Toolkits'].includes(group)
+  const alwaysAvailable = ['Other equipment', 'Rings', 'Grafts', 'Gadgets', 'Grenades', 'Bombs', 'Elixirs', 'Mutagens', 'Scrolls', 'Tattoos', 'Toolkits'].includes(group)
   if (!displayed.length && !alwaysAvailable) return null
   const body = displayed.length > 0 && <ul>
     {displayed.map(display => {
@@ -489,6 +489,8 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
         ? entries.find(candidate => candidate.kind === 'item' && candidate.name === snareKitName
           && !candidate.deleted && candidate.systems.includes('pf2e')) : undefined
       const displayEntry = scaledKillersBeltEntry(autoEye?.entry ?? autoSkillItem?.entry ?? snareKitEntry ?? entry, c.level)
+      const preparedElixir = group === 'Elixirs' && entry && prepared
+        && c.dailyCrafting?.[gradedItemBase(entry).trim().toLowerCase()] !== undefined
       const tattooKey = autoEye && tattoos?.grantedEye ? 'eye-slash'
         : item.name === 'Storied Skin' && tattoos?.grantedSkin ? 'storied-skin'
           : autoSkillItem && tattoos?.free.has(`skill:${autoSkillItem.name}`) ? `skill:${autoSkillItem.name}` : `equipment:${index}`
@@ -505,7 +507,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
           : entry && isGadget(entry) ? ` (Level ${entry.level})`
           : investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined}
         className={entry && isGadget(entry) ? 'spell-action-button' : itemButtons ? undefined : 'equipment-name'} />
-      <ActionIcon entry={displayEntry} />      {(group === 'Mutagens' || group === 'Bombs' || entry && isGadget(entry)) ? null : item.qty > 1 && <span> x{item.qty}</span>}{entry && isGadget(entry) && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={prepared} />}<GadgetRoll entry={entry} />{group === 'Mutagens' && entry && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={prepared} />}{' '}
+      <ActionIcon entry={displayEntry} />      {(group === 'Mutagens' || group === 'Bombs' || preparedElixir || entry && isGadget(entry)) ? null : item.qty > 1 && <span> x{item.qty}</span>}{entry && isGadget(entry) && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={prepared} />}<GadgetRoll entry={entry} />{(group === 'Mutagens' || preparedElixir) && entry && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={prepared} />}{' '}
       {entry && munitionsPrepared && isMunitionsAmmunition(entry)
         && item.qty === (c.dailyCrafting?.[gadgetBaseName(entry.name).trim().toLowerCase()] ?? 0) * 4
         && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={munitionsPrepared} />}
@@ -524,6 +526,8 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
             ? c.equipment.map((gear, i) => i === index ? { ...gear, qty: gear.qty - 1,
               ...(gear.cheekQty ? { cheekQty: gear.cheekQty - 1 } : {}) } : gear)
             : c.equipment.filter((_, i) => i !== index), mechanicGrenadeMods: nextMods,
+          ...(preparedElixir && entry ? { dailyCrafting: { ...c.dailyCrafting,
+            [gradedItemBase(entry).trim().toLowerCase()]: 0 } } : {}),
           ...clearItemGlitching(c, 'equipment', item.mechanicItemId),
           ...(c.mechanicEnduringMod?.kind === 'grenade' && c.mechanicEnduringMod.item === `equipment:${item.name}`
             ? { mechanicEnduringMod: undefined } : {}) })
@@ -852,7 +856,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const skillItems = useMemo(() => settings.automaticGear ? automaticSkillItems(c, entries) : [], [c, entries, settings])
   const equipmentGroups = useMemo(() => {
     const groups: Record<EquipmentGroupName, EquipmentRow[]> = {
-      Arrows: [], Bolts: [], Bombs: [], Bullets: [], Gadgets: [], Grafts: [], Grenades: [], Mutagens: [], 'Other equipment': [], Poisons: [], Scrolls: [], 'Spell Gems': [], Tattoos: [], Toolkits: [],
+      Arrows: [], Bolts: [], Bombs: [], Bullets: [], Elixirs: [], Gadgets: [], Grafts: [], Grenades: [], Mutagens: [], 'Other equipment': [], Poisons: [], Scrolls: [], 'Spell Gems': [], Tattoos: [], Toolkits: [],
       Arms: [], Backpacks: [], Belt: [], Body: [], Boots: [], Bracelets: [], Chest: [], Cloaks: [], Clothing: [],
       Eyes: [], Eyewear: [], Face: [], Feet: [], Gloves: [], Hands: [], Handwraps: [], Head: [], Headband: [], Headwear: [],
       Mask: [], Neck: [], Necklaces: [], Rings: [], Shoulders: [], Throat: [], Torso: [], Wrists: [], 'Other Worn Items': [],
@@ -880,19 +884,20 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const shieldCantrip = knowsSpell(c, entries, 'Shield')
   const boneShield = boneShieldActive(c)
   const strayEquipment = useMemo(() => withoutStrayBatchEquipment(c, entries), [c, entries])
-  useEffect(() => {
-    if (strayEquipment) void save({ equipment: strayEquipment })
-  }, [strayEquipment, save])
   const alchemyMigration = useMemo(() => migrateAlchemyItemCounts(c, entries), [c, entries])
+  const elixirMigration = useMemo(() => migratePreparedElixirs({ ...c, ...alchemyMigration,
+    ...(strayEquipment ? { equipment: strayEquipment } : {}) }, entries), [c, entries, alchemyMigration, strayEquipment])
   useEffect(() => {
-    if (alchemyMigration) void save(alchemyMigration)
-  }, [alchemyMigration, save])
+    if (strayEquipment || alchemyMigration || elixirMigration)
+      void save({ ...(strayEquipment ? { equipment: strayEquipment } : {}), ...alchemyMigration, ...elixirMigration })
+  }, [strayEquipment, alchemyMigration, elixirMigration, save])
   const groupQuantity = (group: EquipmentGroupName) => equipmentGroups[group].reduce((total, row) => total + Math.max(0, row.item.qty), 0)
   const allOwnedWeapons = ownedWeapons(c, entries)
   const weaponCount = allOwnedWeapons.filter(weapon => !(weapon.attachedTo && ['Bayonet', 'Reinforced Stock'].includes(weapon.name)
     && allOwnedWeapons.some(source => source.id === weapon.attachedTo && source.attachedWeapon === weapon.name))).length
   const preparationCounts = preparedByCategories(c, entries)
   const bombsPrepared = preparationCounts.Bombs
+  const elixirsPrepared = preparationCounts.Elixirs
   const mutagensPrepared = preparationCounts.Mutagens
   const grenadesPrepared = preparationCounts.Grenades
   const gadgetsPrepared = preparationCounts.Gadgets
@@ -912,6 +917,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
     .filter((name, index) => name && !c.grenadeUsed?.[index]).length
   const pairedEmpathyBracelets = companionEmpathyBracelets(c, entries)
   const potionCount = craftedPotionCount(c, entries)
+  const elixirCount = groupQuantity('Elixirs') + craftedElixirCount(c, entries)
   const craftingSources = dailyCraftingSources(c, entries)
   const potionSource = craftingSources.find(source => source.kind === 'potion')
   const talismanSources = craftingSources.filter(source => source.kind === 'talisman')
@@ -919,7 +925,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const talismansPrepared = talismanSources.reduce((sum, source) => sum + dailyPreparationCount(c, source), 0)
   const scrollSources = craftingSources.filter(source => source.ranks)
   const scrollPreparationLimit = scrollSources.reduce((sum, source) => sum + source.count * source.quantity, 0)
-  const craftedCount = craftedItemCount(c) - potionCount
+  const craftedCount = craftedItemCount(c) - potionCount - craftedElixirCount(c, entries)
   const preparedScrolls = (c.scrollAdeptPreparations ?? []).filter(scroll => scroll && !scroll.used).length + craftedItemCount(c, true)
   const preparedGems = Object.values(c.viperSpellGems ?? {}).filter(gem => !gem.used).length
   const scrollCount = groupQuantity('Scrolls') + preparedScrolls
@@ -1336,6 +1342,14 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         </div>
       </DeferredDetails>
 
+      {c.systems.includes('pf2e') && elixirCount > 0 && <DeferredDetails>
+        <summary className="character-section-summary"><strong>Elixirs</strong><span>{elixirsPrepared
+          ? `${elixirsPrepared.used}/${elixirsPrepared.limit} Prepared` : itemCountLabel(elixirCount)}</span></summary>
+        <div className="character-section-content">
+          <EquipmentGroup {...section} group="Elixirs" rows={equipmentGroups.Elixirs} prepared={elixirsPrepared} hideHeading />
+          <DailyCraftedInventory {...section} category="Elixirs" hideHeading />
+        </div>
+      </DeferredDetails>}
       <DeferredDetails>
         <summary className="character-section-summary">
           <strong>Equipment</strong>

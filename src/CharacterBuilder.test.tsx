@@ -31,6 +31,23 @@ vi.mock('./DeferredDetails', () => ({
 const CharacterBuilder = (props: Omit<Parameters<typeof Builder>[0], 'catalog'>) =>
   <Builder {...props} catalog={content.entries} />
 
+it('shows elixirs under their own heading instead of equipment or mutagens', () => {
+  const elixir: ContentEntry = { id: 'cheetah', name: "Cheetah's Elixir (Lesser)", kind: 'item',
+    systems: ['pf2e'], source: 'official', level: 1, traits: ['Alchemical', 'Consumable', 'Elixir'],
+    description: '', data: {}, effects: [], updatedAt: 0 }
+  const c: Character = { id: 'elixir', name: 'Test', systems: ['pf2e'], level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [{ name: elixir.name, qty: 2, group: 'Other equipment' }],
+    lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  content.entries = [elixir]
+  onTestFinished(() => { content.entries = [] })
+  expect(equipmentGroupName(elixir, elixir.name, 'Other equipment')).toBe('Elixirs')
+  const html = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
+  expect(html).toContain('<strong>Elixirs</strong><span>2 Items</span>')
+  expect(html).toContain('Cheetah&#x27;s Elixir (Lesser)')
+  expect(html).not.toContain('<strong>Mutagens</strong>')
+})
+
 it.each(['Ranger', 'Wizard'])('omits raw class data toggle for %s', className => {
   const c: Character = { id: 'class-data', systems: ['pf2e'], name: 'Test', level: 1, className,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },

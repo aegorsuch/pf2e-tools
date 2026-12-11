@@ -71,6 +71,7 @@ export function potionEffect(name: string) {
   const potion = potionParts(name)
   const { family, grade } = potion
   if (family === 'Oak Potion' && !grade
+    || family === "Cheetah's Elixir" && (!grade || ['Lesser', 'Moderate', 'Greater'].includes(grade))
     || ['Potion of Swimming', 'Potion of Flying'].includes(family) && (!grade || grade === 'Greater')
     || ['Roaring Potion', ...ENERGY_POTIONS].includes(family)) return potion
 }

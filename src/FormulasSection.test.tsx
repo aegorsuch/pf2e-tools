@@ -1,13 +1,14 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Children, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { expect, it, vi } from 'vitest'
-import { FormulaSearch, FormulasContent, FormulasSection, FormulasSummary, migrateAlchemyItemCounts, preparedByCategories, preparedByCategory } from './FormulasSection'
+import { categoryOf, FormulaSearch, FormulasContent, FormulasSection, FormulasSummary, migrateAlchemyItemCounts, migratePreparedElixirs, preparedByCategories, preparedByCategory } from './FormulasSection'
 import { EntryDescription } from './EntryDescription'
 import * as builder from './builder'
 import { BatchStepper, EnergyMutagenActions, GrenadeSpecialist } from './GearSection'
 import { DamageRoll } from './SpellDamage'
 import { energyMutagenVariants } from './energyMutagen'
-import { BLACK_POWDER_FORMULA, formulaGrants, gadgetBaseName, gadgetLimits, grenadeLimits, isGadget, isInvestigatorAlchemyFormula, knownFormulas, munitionsLimits, snareAdvancements, updateFormulaChoice } from './formulas'
+import { BLACK_POWDER_FORMULA, collapseFormulaGrades, formulaGrants, gadgetBaseName, gadgetLimits, grenadeLimits, isAlchemistFieldFormula, isGadget, isInvestigatorAlchemyFormula, knownFormulas, munitionsLimits, snareAdvancements, updateFormulaChoice } from './formulas'
+import { contentAccessGranted } from './featAccess'
 import type { Character, ContentEntry } from './types'
 import { mapAonHit } from './aon'
 import pfSnapshot from '../public/data/aon-pf2e.json?raw'
@@ -116,6 +117,43 @@ it('increments prepared alchemist items one at a time and synchronizes equipment
   increase.props.onClick()
   expect(save).toHaveBeenCalledWith({ dailyCrafting: { 'bottled lightning': 2 },
     equipment: [{ name: bomb.name, qty: 2 }] })
+})
+
+it('groups and prepares elixirs while preserving existing inventory and saved preparations', () => {
+  const lesser = item("Cheetah's Elixir (Lesser)", 1, ['Alchemical', 'Consumable', 'Elixir'])
+  const greater = item("Cheetah's Elixir (Greater)", 9, ['Alchemical', 'Consumable', 'Elixir'])
+  const mutagen = item('Bestial Mutagen (Lesser)', 1, ['Alchemical', 'Consumable', 'Elixir', 'Mutagen'])
+  const catalog = [lesser, greater, mutagen]
+  const character: Character = { ...c, className: 'Alchemist', level: 10, formulas: [lesser.name],
+    dailyCrafting: { "cheetah's elixir": 2 } }
+  expect(categoryOf({ name: lesser.name, source: 'Other' }, lesser)).toBe('Elixirs')
+  expect(categoryOf({ name: mutagen.name, source: 'Other' }, mutagen)).toBe('Mutagens')
+  expect(renderToStaticMarkup(<FormulasContent c={character} entries={catalog} save={() => {}} />))
+    .toContain('<b>Elixirs')
+  const migration = migratePreparedElixirs(character, catalog)!
+  expect(migration).toEqual({ elixirItemCounts: true, equipment: [{ name: greater.name, qty: 2 }] })
+  expect(migratePreparedElixirs({ ...character, ...migration }, catalog)).toBeUndefined()
+  expect(migratePreparedElixirs({ ...character, equipment: [{ name: lesser.name, qty: 3 }] }, catalog))
+    .toEqual({ elixirItemCounts: true })
+  const save = vi.fn()
+  const prepared = { ...character, ...migration }
+  const stepper = BatchStepper({ c: prepared, entries: catalog, save, entry: greater,
+    prepared: preparedByCategory(prepared, catalog, 'Elixirs') })!
+  const increase = Children.toArray(stepper.props.children).filter(isValidElement)[2] as ReactElement<{ onClick: () => void }>
+  increase.props.onClick()
+  expect(save).toHaveBeenCalledWith({ dailyCrafting: { "cheetah's elixir": 3 }, equipment: [{ name: greater.name, qty: 3 }] })
+})
+
+it('offers the official Twigjack Sack as an alchemist bomb formula', () => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pfSnapshot)
+  const catalog = hits.filter(hit => /^Twigjack Sack(?: \(|$)/.test(String(hit._source?.name)))
+    .map(hit => mapAonHit(hit, 'pf2e')).filter((entry): entry is ContentEntry => !!entry)
+  const alchemist: Character = { ...c, className: 'Alchemist', level: 1, subclass: 'Bomber' }
+  expect(catalog.some(entry => entry.name === 'Twigjack Sack (Lesser)')).toBe(true)
+  expect(collapseFormulaGrades(catalog).filter(entry => entry.level === 1 && isAlchemistFieldFormula(entry, 'Bomber')
+    && contentAccessGranted(alchemist, entry)).map(entry => entry.name)).toContain('Twigjack Sack')
+  expect(knownFormulas({ ...alchemist, alchemistFieldFormulas: ['Twigjack Sack'] }, catalog))
+    .toContainEqual({ name: 'Twigjack Sack', source: 'Bomber' })
 })
 
 it('prepares four energy attunements from one known formula using the shared alchemy pool', () => {

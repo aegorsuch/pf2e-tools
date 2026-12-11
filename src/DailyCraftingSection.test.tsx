@@ -7,7 +7,8 @@ import { DailyCraftedInventory, DailyCraftingPreparations } from './DailyCraftin
 import { FormulasSection } from './FormulasSection'
 import { ArmorList } from './GearSection'
 import { StatusesContent } from './StatusesSection'
-import { temporaryHpGrant } from './builder'
+import { speed, temporaryHpGrant } from './builder'
+import { craftedElixirCount } from './dailyCrafting'
 import type { Character, ContentEntry } from './types'
 
 const potion: ContentEntry = {
@@ -21,6 +22,59 @@ const character: Character = {
   cauldronFormulaChoices: [potion.name], equipment: [{ name: potion.name, qty: 3 }],
   lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
+
+it('prepares Cheetah’s Elixir and toggles its status without consuming the item', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const lesser: ContentEntry = { ...potion, id: 'cheetah-lesser', name: "Cheetah's Elixir (Lesser)",
+    traits: ['Alchemical', 'Consumable', 'Elixir'], level: 1 }
+  const greater: ContentEntry = { ...lesser, id: 'cheetah-greater', name: "Cheetah's Elixir (Greater)", level: 9 }
+  const entries = [lesser, greater]
+  let latest: Character = { ...character, className: 'Alchemist', level: 9, feats: [], equipment: [],
+    formulas: [lesser.name], dailyCrafting: {}, alchemyItemCounts: true, elixirItemCounts: true }
+  function Sheet() {
+    const [c, setCharacter] = useState(latest)
+    latest = c
+    const save = (patch: Partial<Character>) => setCharacter(previous => ({ ...previous, ...patch }))
+    return <><FormulasSection c={c} entries={entries} save={save} /><StatusesContent c={c} entries={entries} save={save} /></>
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const control = <T extends HTMLElement>(label: string) =>
+    [...container.querySelectorAll<T>('[aria-label]')].find(element => element.getAttribute('aria-label') === label)
+  try {
+    await act(async () => root.render(<Sheet />))
+    const add = control<HTMLButtonElement>("Increase Cheetah's Elixir items")
+    expect(add).toBeDefined()
+    await act(async () => add!.click())
+    expect(latest.equipment).toEqual([{ name: greater.name, qty: 1 }])
+    const toggle = control<HTMLInputElement>(`${greater.name} active (statuses)`)
+    expect(toggle).toBeDefined()
+    const baseSpeed = speed(latest, entries)
+    await act(async () => toggle!.click())
+    expect(speed(latest, entries)).toBe(baseSpeed + 10)
+    expect(latest.equipment).toEqual([{ name: greater.name, qty: 1 }])
+    await act(async () => toggle!.click())
+    expect(speed(latest, entries)).toBe(baseSpeed)
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('groups daily-crafted elixirs separately from other crafted items', () => {
+  const elixir = { ...potion, id: 'cheetah', name: "Cheetah's Elixir (Lesser)",
+    traits: ['Alchemical', 'Consumable', 'Elixir'] }
+  const c: Character = { ...character, dailyItemPreparations: { 'archetype-alchemy': [
+    { entryId: elixir.id, name: elixir.name, quantity: 1, remaining: 1 },
+  ] } }
+  expect(craftedElixirCount(c, [elixir])).toBe(1)
+  expect(renderToStaticMarkup(<DailyCraftedInventory c={c} entries={[elixir]} save={() => {}} category="Elixirs" />))
+    .toContain('Cheetah&#x27;s Elixir (Lesser)')
+  expect(renderToStaticMarkup(<DailyCraftedInventory c={c} entries={[elixir]} save={() => {}} category="Other" />))
+    .not.toContain('Cheetah&#x27;s Elixir')
+})
 
 it.each([6, 20])('prepares Scroll Esoterica through one plus at level %i without formulas and clears a scroll slot', async level => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)

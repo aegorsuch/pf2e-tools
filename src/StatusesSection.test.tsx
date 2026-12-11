@@ -34,6 +34,17 @@ it('shows only the distinct active status count, including conditions', () => {
   expect(render({ ...feats, poisonWeaponActive: true, activeFeatEffects: ['Sacred Defense'] })).toContain('<span>2</span>')
 })
 
+it('shows Cheetah’s Elixir as an available and active status', () => {
+  const name = "Cheetah's Elixir (Greater)"
+  const c: Character = { id: 'elixir-status', name: 'Test', systems: ['pf2e'], level: 9,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [{ name, qty: 1 }], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const render = (character: Character) => renderToStaticMarkup(<StatusesContent c={character} entries={[]} save={() => {}} />)
+  expect(render(c)).toContain('Cheetah&#x27;s Elixir (Greater) active (statuses)')
+  expect(renderToStaticMarkup(<StatusesSummary c={{ ...c, activeFeatEffects: [name] }} entries={[]} save={() => {}} />))
+    .toContain('<strong>Statuses</strong><span>1</span>')
+})
+
 function findToggle(node: ReactNode, label: string): ((event: { target: { checked: boolean } }) => void) | undefined {
   let result: ((event: { target: { checked: boolean } }) => void) | undefined
   Children.forEach(node, child => {

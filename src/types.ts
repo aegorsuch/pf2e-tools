@@ -4,7 +4,7 @@ export const WORN_EQUIPMENT_GROUPS = [
   'Face', 'Feet', 'Gloves', 'Hands', 'Handwraps', 'Head', 'Headband', 'Headwear', 'Mask', 'Neck', 'Necklaces', 'Rings', 'Shoulders',
   'Throat', 'Torso', 'Wrists', 'Other Worn Items',
 ] as const
-export const EQUIPMENT_GROUPS = ['Arrows', 'Bolts', 'Bombs', 'Bullets', 'Gadgets', 'Grafts', 'Grenades', 'Mutagens', 'Other equipment', 'Poisons', 'Scrolls', 'Spell Gems', 'Tattoos', 'Toolkits', ...WORN_EQUIPMENT_GROUPS] as const
+export const EQUIPMENT_GROUPS = ['Arrows', 'Bolts', 'Bombs', 'Bullets', 'Elixirs', 'Gadgets', 'Grafts', 'Grenades', 'Mutagens', 'Other equipment', 'Poisons', 'Scrolls', 'Spell Gems', 'Tattoos', 'Toolkits', ...WORN_EQUIPMENT_GROUPS] as const
 export type EquipmentGroupName = typeof EQUIPMENT_GROUPS[number]
 export type EntryKind =
   | 'feat' | 'weapon' | 'armor' | 'spell' | 'ritual' | 'item' | 'ancestry' | 'class'
@@ -506,6 +506,7 @@ export interface Character {
   machinistVialsSpent?: number
   dailyCrafting?: Record<string, number>
   alchemyItemCounts?: boolean
+  elixirItemCounts?: boolean
   munitionsItemCounts?: boolean
   ritualUses?: Record<string, boolean>
   brastlewarkFormulaMode?: 'standard' | 'other'

@@ -67,7 +67,26 @@ export const categoryOf = (formula: { name: string; source: string }, entry?: Co
   if (traits.has('oil')) return 'Oils'
   if (traits.has('potion')) return 'Potions'
   return traits.has('snare') ? 'Snares' : traits.has('grenade') ? 'Grenades' : traits.has('bomb') ? 'Bombs' : (traits.has('mutagen') || /mutagen/i.test(formula.name)) ? 'Mutagens'
+    : traits.has('elixir') ? 'Elixirs'
     : (traits.has('poison') || /venom|poison/i.test(formula.name)) ? 'Poisons' : traits.has('healing') ? 'Healing' : FIELD_CATEGORY[formula.source] ?? 'Other'
+}
+export function migratePreparedElixirs(c: Character, entries: ContentEntry[]) {
+  if (c.className !== 'Alchemist' || !c.systems.includes('pf2e') || c.elixirItemCounts || !entries.length) return undefined
+  let equipment = c.equipment
+  let hasPreparedElixir = false
+  const items = formulaItemIndex(entries)
+  for (const formula of preparationFormulas(knownFormulas(c, entries))) {
+    const count = c.dailyCrafting?.[key(formula.name)] ?? 0
+    const entry = items.get(key(formula.name))
+    if (!count) continue
+    if (!entry) return undefined
+    if (categoryOf(formula, entry) !== 'Elixirs') continue
+    hasPreparedElixir = true
+    const base = key(gadgetBaseName(entry.name))
+    if (equipment.some(item => key(gadgetBaseName(item.name)) === base)) continue
+    equipment = [...equipment, { name: upgradeGradedEntry(entries, entry, c.level).name, qty: count }]
+  }
+  return hasPreparedElixir ? { elixirItemCounts: true as const, ...(equipment !== c.equipment ? { equipment } : {}) } : undefined
 }
 export function migrateAlchemyItemCounts(c: Character, entries: ContentEntry[]) {
   const alchemist = c.className === 'Alchemist'
@@ -108,7 +127,7 @@ function formulaItemIndex(entries: ContentEntry[]) {
   return items
 }
 
-const PREPARED_CATEGORIES = ['Bombs', 'Grenades', 'Snares', 'Mutagens', 'Gadgets'] as const
+const PREPARED_CATEGORIES = ['Bombs', 'Elixirs', 'Grenades', 'Snares', 'Mutagens', 'Gadgets'] as const
 type PreparedCategory = typeof PREPARED_CATEGORIES[number]
 
 export function preparedByCategories(c: Character, entries: ContentEntry[]) {
@@ -116,7 +135,7 @@ export function preparedByCategories(c: Character, entries: ContentEntry[]) {
   const limits = poolLimits(c, entries, grants.grenades?.prepared)
   const munitionsBombs = c.className === 'Gunslinger' && limits.alchemist === undefined ? grants.munitions : undefined
   const categoryLimits = {
-    Bombs: munitionsBombs ? munitionsBombs.prepared : limits.alchemist,
+    Bombs: munitionsBombs ? munitionsBombs.prepared : limits.alchemist, Elixirs: limits.alchemist,
     Grenades: limits.grenade, Snares: limits.snare, Mutagens: limits.alchemist, Gadgets: grants.gadgets?.prepared,
   }
   const prepared: Partial<Record<PreparedCategory, { used: number; limit: number }>> = {}
@@ -319,7 +338,7 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
       cauldronItems.set(name, entry)
     }
   }
-  const CATEGORIES = ['Bombs', 'Grenades', 'Munitions', 'Snares', 'Gadgets', 'Healing', 'Mutagens', 'Poisons', 'Oils', 'Potions', 'Other']
+  const CATEGORIES = ['Bombs', 'Elixirs', 'Grenades', 'Munitions', 'Snares', 'Gadgets', 'Healing', 'Mutagens', 'Poisons', 'Oils', 'Potions', 'Other']
   const knownGroups = new Map<string, { formula: typeof known[number]; entry?: ContentEntry }[]>()
   for (const formula of preparationFormulas(known)) {
     if (formula.source === 'Talisman Esoterica') continue
@@ -387,9 +406,9 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
         const count = snareBatchCount(batches, formula.name, entry, aliases)
         const unit = pool.id === 'alchemist' || entry?.traits.some(trait => key(trait) === 'bomb') ? 'items' : 'batches'
         return <span className="formula-batches">
-          <button type="button" aria-label={`Decrease ${formula.name} ${unit}`} disabled={!count} onClick={() => setBatches(formula.name, count - 1, ['Bombs', 'Mutagens', 'Grenades', 'Gadgets'].includes(category) ? entry : undefined, category === 'Munitions' ? entry : undefined)}>-</button>
+          <button type="button" aria-label={`Decrease ${formula.name} ${unit}`} disabled={!count} onClick={() => setBatches(formula.name, count - 1, ['Bombs', 'Elixirs', 'Mutagens', 'Grenades', 'Gadgets'].includes(category) ? entry : undefined, category === 'Munitions' ? entry : undefined)}>-</button>
           <span aria-label={`Daily ${formula.name} ${unit}`}>{count * (category === 'Munitions' && entry && isMunitionsAmmunition(entry) ? 4 : 1)}</span>
-          <button type="button" aria-label={`Increase ${formula.name} ${unit}`} disabled={poolUsed(pool) >= pool.limit || formula.name === 'Energy Mutagen'} onClick={() => setBatches(formula.name, count + 1, ['Bombs', 'Mutagens', 'Grenades', 'Gadgets'].includes(category) ? entry : undefined, category === 'Munitions' ? entry : undefined)}>+</button>
+          <button type="button" aria-label={`Increase ${formula.name} ${unit}`} disabled={poolUsed(pool) >= pool.limit || formula.name === 'Energy Mutagen'} onClick={() => setBatches(formula.name, count + 1, ['Bombs', 'Elixirs', 'Mutagens', 'Grenades', 'Gadgets'].includes(category) ? entry : undefined, category === 'Munitions' ? entry : undefined)}>+</button>
         </span>
       })()}
       {(formula.source === 'Other' || choiceClears.has(key(energyMutagenType(formula.name) ? 'Energy Mutagen' : formula.name))) && <button type="button"

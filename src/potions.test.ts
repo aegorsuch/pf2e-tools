@@ -92,6 +92,23 @@ it('keeps potion effects after the final bottle and replaces other grades withou
   expect(potionChange(active, 'Potion of Swimming (Greater)', false).activeFeatEffects).toEqual(['Other Effect'])
 })
 
+it('toggles Cheetah’s Elixir by grade and applies only the highest status Speed bonus', () => {
+  for (const [grade, bonus] of [['Lesser', 5], ['Moderate', 10], ['Greater', 10]] as const) {
+    const name = `Cheetah's Elixir (${grade})`
+    const owned = { ...character, equipment: [{ name, qty: 1 }] }
+    expect(availablePotionEffects(owned).map(effect => effect.label)).toContain(name)
+    const active = { ...owned, ...potionChange(owned, name, true) }
+    expect(speed(active, entries) - speed(owned, entries)).toBe(bonus)
+    const sprint = { feats: [{ name: 'Opening Sprint', type: 'Class Feat', level: 1 }],
+      activeFeatEffects: ['Opening Sprint'] }
+    const overlapping = { ...active, ...sprint, activeFeatEffects: [...sprint.activeFeatEffects, name] }
+    expect(speed(overlapping, entries) - speed({ ...owned, ...sprint }, entries)).toBe(0)
+    const consumed = { ...active, equipment: [] }
+    expect(availablePotionEffects(consumed).map(effect => effect.label)).toContain(name)
+    expect(speed({ ...consumed, ...potionChange(consumed, name, false) }, entries)).toBe(speed(owned, entries))
+  }
+})
+
 it('applies Oak as second-rank Oaken Resilience without stacking or affecting familiar', () => {
   const c = { ...character, ...potionChange(character, 'Oak Potion', true) }
   expect(oakenResilience(c, entries)).toMatchObject({ rank: 2, resistance: 2, fireWeakness: 3, source: 'Oak Potion' })

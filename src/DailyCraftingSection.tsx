@@ -186,7 +186,7 @@ export function PotionRolls({ name }: { name: string }) {
 }
 
 export function DailyCraftedInventory({ c, entries, save, scrolls = false, category, hideHeading = false, sectioned = false }: SectionProps & {
-  scrolls?: boolean; category?: 'Potions' | 'Talismans' | 'Other'; hideHeading?: boolean; sectioned?: boolean
+  scrolls?: boolean; category?: 'Elixirs' | 'Potions' | 'Talismans' | 'Other'; hideHeading?: boolean; sectioned?: boolean
 }) {
   const byId = useMemo(() => new Map(entries.filter(entry => !entry.deleted).map(entry => [entry.id, entry])), [entries])
   const items = remainingCraftedItems(c, scrolls)
@@ -196,7 +196,7 @@ export function DailyCraftedInventory({ c, entries, save, scrolls = false, categ
   for (const item of items) {
     const source = sources.find(source => source.id === item.source)
     const group = craftedItemGroup(source, byId.get(item.item.entryId))
-    if (category === 'Other' && ['Potions', 'Talismans'].includes(group)) continue
+    if (category === 'Other' && ['Elixirs', 'Potions', 'Talismans'].includes(group)) continue
     if (category && category !== 'Other' && group !== category) continue
     groups.set(group, [...(groups.get(group) ?? []), item])
   }

@@ -4476,6 +4476,7 @@ export function speedBonuses(c: Character, entries: ContentEntry[] = [], options
   const augmentedMobility = suspension && activeFeatsNamed(c, 'Augmented Mobility').length ? 5 : 0
   const fleet = activeFeatsNamed(c, 'Fleet').length ? 'Fleet'
     : activeFeatsNamed(c, 'Gg-os Frame').length ? 'Gg-os Frame (Fleet)' : undefined
+  const cheetah = activePotionEffects(c).find(effect => effect.family === "Cheetah's Elixir")
   const status = [
     { source: `${names.has('Hyper Boosters') ? 'Hyper Boosters' : 'Speed Boosters'} (status)`, feet: booster },
     { source: 'Favored Terrain (Plains; status)', feet: terrainSpeed },
@@ -4485,6 +4486,7 @@ export function speedBonuses(c: Character, entries: ContentEntry[] = [], options
       ? isFeatEffectActive(c, 'Opening Sprint') ? 10 : 5 : 0 },
     { source: 'Athletic Rush (status)', feet: isSpellActive(c, entries, 'Athletic Rush') ? 10 : 0 },
     { source: `${mutagenSpeed(c, entries)?.source ?? 'Mutagen'} (status)`, feet: mutagenSpeed(c, entries)?.value ?? 0 },
+    { source: `${cheetah?.label ?? "Cheetah's Elixir"} (status)`, feet: cheetah ? cheetah.grade === 'Moderate' || cheetah.grade === 'Greater' ? 10 : 5 : 0 },
     { source: 'Tailwind (status)', feet: isSpellActive(c, entries, 'Tailwind') ? 10 : 0 },
     { source: 'Triple Time (status)', feet: isSpellActive(c, entries, 'Triple Time') ? 10 : 0 },
     { source: 'River Carving Mountains (status)', feet: isSpellActive(c, entries, 'River Carving Mountains') ? 10 : 0 },
