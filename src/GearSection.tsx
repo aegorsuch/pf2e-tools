@@ -105,7 +105,7 @@ const mergePersistentDamage = (parts: DamagePart[]) => {
   }
   return merged
 }
-const damageRuneSummary = (weapon: OwnedWeapon, attack: ReturnType<typeof weaponAttack>, entries: ContentEntry[], formSpecific: boolean) => {
+const damageRuneSummary = (weapon: OwnedWeapon, attack: ReturnType<typeof weaponAttack>, entries: ContentEntry[], formSpecific: boolean, ashenInBody = false) => {
   const damageDice = /^(\d+)d/.exec(attack.damage)?.[1]
   const selectedMode = !!weapon.weaponMode || modularDamageModes(attack.entry).length > 0
   return weapon.runes.filter(rune => (!(formSpecific || selectedMode) || weaponRuneActive(entries, weapon, rune))
@@ -130,7 +130,7 @@ const damageRuneSummary = (weapon: OwnedWeapon, attack: ReturnType<typeof weapon
               : source === 'Flaming (Greater)' ? '2d10 persistent fire damage on a critical hit; fire damage from this weapon ignores fire resistance.'
                 : source === 'Frost' || source === 'Frost (Greater)' ? `Critical hit: DC ${source === 'Frost' ? 24 : 34} Fortitude or slowed 1 until the end of your next turn.`
                 : source === 'Ashen' || source === 'Ashen (Greater)'
-                  ? attack.entry?.data.named_weapon_source === 'Scalding Gauntlet' ? undefined : ashenEffect(source === 'Ashen (Greater)')
+                  ? ashenInBody ? undefined : ashenEffect(source === 'Ashen (Greater)')
                     : source === 'Decaying' || source === 'Decaying (Greater)'
                       ? `Critical hit: ${source === 'Decaying (Greater)' ? '4d4' : '2d4'} persistent void damage, also affecting a raised shield. This void damage can damage objects and constructs.${source === 'Decaying (Greater)' ? ' Void damage ignores void resistance and immunity.' : ''}`
                     : undefined
@@ -304,7 +304,7 @@ function weaponCriticalDetails(parts: DamagePart[], animalStrength: boolean, bra
   const uniqueDamage = [...groupedDamage].sort(([a], [b]) =>
     a.replace(/^persistent\s+/i, '').localeCompare(b.replace(/^persistent\s+/i, '')))
     .map(([type, values]) => values.join(/^persistent\b/i.test(type) ? ' or ' : ' + '))
-  const notes = criticalParts.filter(part => part.source !== 'Skeletal Claw' && part.source !== 'Poison' && part.source !== 'Poison (Greater)'
+  const notes = criticalParts.filter(part => part.source !== 'Skeletal Claw' && part.source !== 'Poison' && part.source !== 'Poison (Greater)' && part.source !== 'Flaming (Greater)'
     && !(omitFlamingNote && (part.source === 'Flaming' || part.source === 'Flaming (Greater)'))).map(part =>
     `${part.source}: ${part.source === 'Vitalizing (Greater)'
       ? 'Target is enfeebled 1 and stupefied 1 while the persistent damage lasts.' : part.note}`)
@@ -2046,7 +2046,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           .map(summary => {
             const boostDamage = boost && boostActive ? weaponBoostDamage(summary.attack.entry, summary.attack.traits) : undefined
             const damageParts = [
-              ...damageRuneSummary(summary.weapon, summary.attack, entries, !!forms.length || card)
+              ...damageRuneSummary(summary.weapon, summary.attack, entries, !!forms.length || card, true)
                 .map(part => part.source === 'Pharasma (Moderate Boon)' ? { ...part, value: '1 vitality' } : part),
               ...upgradeDamageSummary(summary.attack),
               ...mechanicDamageSummary(c, w, summary.attack),
@@ -2097,7 +2097,9 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               ? 'Knock the target up to 10 feet away (forced movement).'
               : 'Knock the target back 5 feet (forced movement).',
             spear: 'The target is clumsy 1 until the start of your next turn.',
-            sword: 'The target is off-guard until the start of your next turn.',
+            sword: summary.weapon.runes.some(rune => runeName(rune) === 'Grievous' && weaponRuneActive(entries, summary.weapon, rune))
+              ? 'The target is off-guard until the end of your next turn.'
+              : 'The target is off-guard until the start of your next turn.',
           }
           const groupKey = group.toLowerCase()
           const scaldingBrawling = groupKey === 'brawling' && summary.attack.entry?.data.named_weapon_source === 'Scalding Gauntlet'
@@ -2303,18 +2305,23 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           : namedSource === "Clear Cutter's Hatchet" ? { name: 'Mow Down', field: 'mowDownSpent' as const } : undefined
         const dawnMatch = /^(\d+)d(\d+)([+-]\d+)?/.exec(a.damage)
         const dawnDamage = dawnMatch ? { dice: Number(dawnMatch[1]), sides: Number(dawnMatch[2]), bonus: Number(dawnMatch[3] ?? 0) } : undefined
-        const scaldingAshen = namedSource === 'Scalding Gauntlet'
-          ? attackSummaries.flatMap(summary => summary.damageParts).find(part => part.source === 'Ashen' || part.source === 'Ashen (Greater)')
-          : undefined
+        const ashenParts = attackSummaries.flatMap(summary => summary.damageParts)
+          .filter(part => part.source === 'Ashen' || part.source === 'Ashen (Greater)')
+        const ashenInfo = ashenParts.length > 0 && <details>
+          <summary>Ashen</summary>
+          <p>{ashenEffect(ashenParts.some(part => part.source === 'Ashen (Greater)'))}</p>
+        </details>
+        const grievousSword = attackSummaries.some(summary => /^sword$/i.test(String(summary.attack.entry?.data.weapon_group ?? '').trim())
+          && summary.weapon.runes.some(rune => runeName(rune) === 'Grievous' && weaponRuneActive(entries, summary.weapon, rune)))
+        const grievousInfo = grievousSword && <details>
+          <summary>Grievous</summary>
+          <p>Sword: On a critical hit with a critical specialization effect, the target is off-guard until the end of your next turn.</p>
+        </details>
         const namedWeaponNotes = <>
           {namedSource === 'Serithtial' && w.stowed && <small>Stowed form: Bastard Sword. Selected blade form resumes when wielded.</small>}
           {namedSource === 'Debilitating Dart' && <details>
             <summary>Debilitating</summary>
             <p>{DEBILITATING_DART_EFFECT}</p>
-          </details>}
-          {scaldingAshen && <details>
-            <summary>Ashen</summary>
-            <p>{ashenEffect(scaldingAshen.source === 'Ashen (Greater)')}</p>
           </details>}
           {namedSource === 'Calamity' && <SourceNote source="Calamity" note="Gains Sweep against creatures larger than you." />}
           {namedSource === 'Lamentation of the Faithless' && <DamageRoll name="Lamentation of the Faithless healing" toggleResult
@@ -2504,6 +2511,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             entries={entries} options={[]} limit={0} freeRunes={activeFreeRunes} level={c.level} deferDetails
             source={linkedSource ? `Inherited from ${linkedSource.name}` : unarmed ? `Inherited from ${handwrapItem.name}` : undefined} />}
           {!solarCrystals && upgradesEditor || <AttackUpgrades attack={a} />}
+          {ashenInfo}{grievousInfo}
           {namedSource !== 'Serithtial' && namedWeaponNotes}
           {attackSummaries.map(summary => summary.attack.range > 0 && !inlineRange(summary) && !summary.attack.traits.some(trait => /^thrown(?:\s|$)/i.test(trait.trim()))
             && <small key={`${summary.form ?? 'weapon'}-range`}>{summary.form ? `${summary.form} range` : 'Range'} {summary.attack.range} feet</small>)}
@@ -2568,7 +2576,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 {attackSummaries.length === 1 && <WeaponTraits attack={summary.attack} entries={entries} boost={boost} tags={weaponTags} melee={summary.attackForm === 'Melee'} />}
               </div>)}
             {!solarCrystals && !(upgradeWeapon && a.entry && !linkedSource) && <AttackUpgrades attack={a} />}
-            {namedWeaponNotes}
+            {ashenInfo}{grievousInfo}{namedWeaponNotes}
             {haft && <>
               {canBeLivingWeapon(c, entries, haft) && <label>
                 <input type="checkbox" aria-label={`Living Weapon: inherited from ${haft.name}`}

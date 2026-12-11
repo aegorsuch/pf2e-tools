@@ -3906,9 +3906,7 @@ it.each([
   ['Holy', '1d4 spirit', undefined],
   ['Unholy', '1d4 spirit', undefined],
   ['Flaming', '1d6 fire', '1d10 persistent fire damage on a critical hit.'],
-  ['Flaming (Greater)', '1d6 fire', '2d10 persistent fire damage on a critical hit; fire damage from this weapon ignores fire resistance.'],
-  ['Ashen', '1d4 persistent fire', 'On hit, target must attempt a DC 25 Will save or be confused for 1 round.'],
-  ['Ashen (Greater)', '1d8 persistent fire', 'On hit, target must attempt a DC 35 Will save or be confused for 1 round; critical failure extends confusion to 1 minute.'],
+  ['Flaming (Greater)', '1d6 fire', undefined],
 ] as const)('shows %s damage numerically with compact conditional markers', (rune, damage, note) => {
   const c = character([])
   c.weapons![0].runes = [rune]
@@ -3917,6 +3915,10 @@ it.each([
   expect(withoutDamageRollMarkup(markup)).toContain(`Damage 2d8 Slashing + ${formattedDamage}`)
   expect(markup).not.toContain('class="gear-damage"')
   if (rune === 'Astral (Greater)') expect(markup).not.toContain('aria-label="Astral (Greater) note"')
+  if (rune === 'Flaming (Greater)') {
+    expect(markup).toContain('2d10 Persistent Fire')
+    expect(markup).not.toContain('Flaming (Greater): 2d10 persistent fire damage on a critical hit')
+  }
   if (note) {
     if (/critical hit/i.test(note)) {
       expect(markup).toContain(`${rune}: ${note}`)
@@ -3927,6 +3929,22 @@ it.each([
     }
     expect(markup).not.toContain(`*</button> (${rune})`)
     expect(markup).toContain('popover="auto"')
+  }
+})
+
+it.each([
+  ['Ashen', '1d4 Persistent Fire', 'DC 25 Will save or be confused for 1 round.'],
+  ['Ashen (Greater)', '1d8 Persistent Fire', 'DC 35 Will save or be confused for 1 round; critical failure extends confusion to 1 minute.'],
+  ['Greater Ashen', '1d8 Persistent Fire', 'DC 35 Will save or be confused for 1 round; critical failure extends confusion to 1 minute.'],
+])('shows %s effects in the weapon body', (rune, damage, effect) => {
+  for (const displayOnly of [false, true]) {
+    const c = character([])
+    c.weapons![0].runes = [rune]
+    const markup = renderToStaticMarkup(<WeaponList c={c} entries={[weapon]} save={() => {}} displayOnly={displayOnly} />)
+    expect(withoutDamageRollMarkup(markup)).toContain(`Damage 2d8 Slashing + ${damage}`)
+    expect(markup).toContain(`<summary>Ashen</summary><p>On hit, target must attempt a ${effect}</p>`)
+    expect(markup).not.toContain('aria-label="Ashen note"')
+    expect(markup).not.toContain('aria-label="Ashen (Greater) note"')
   }
 })
 

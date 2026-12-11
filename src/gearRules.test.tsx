@@ -299,6 +299,17 @@ it('scales both explosive dogslicer modes and Swordsgoblin proficiency', () => {
     .toMatchObject({ level: 5, traits: ['Goblin'] })
   const markup = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [owned] }} entries={entries} save={() => {}} />)
   expect(markup).not.toContain('aria-label="Remove Orichalcum material"')
+  for (const displayOnly of [false, true]) {
+    const render = (hero: Character) => renderToStaticMarkup(<WeaponList c={{ ...hero, weapons: [owned] }}
+      entries={entries} save={() => {}} displayOnly={displayOnly} />)
+    const withoutSpecialization = render({ ...c, className: 'Alchemist' })
+    expect(withoutSpecialization).toContain('<summary>Grievous</summary><p>Sword: On a critical hit with a critical specialization effect, the target is off-guard until the end of your next turn.</p>')
+    expect(withoutSpecialization).not.toContain('Crit Effects: The target is off-guard')
+    const fighter = render({ ...c, className: 'Fighter' })
+    expect(fighter).toContain('Crit Effects: The target is off-guard until the end of your next turn.')
+    expect(fighter).not.toContain('Flaming (Greater): 2d10 persistent fire damage on a critical hit')
+    expect(fighter).toContain('<summary>Ashen</summary><p>On hit, target must attempt a DC 35 Will save')
+  }
 })
 
 it('does not lock runes or orichalcum onto a Composite Longbow', () => {
