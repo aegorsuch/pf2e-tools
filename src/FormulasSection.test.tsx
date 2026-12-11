@@ -186,7 +186,8 @@ it('rolls the Energy Mutagen cone once, preserving its drawbacks and hiding it f
   const save = vi.fn()
   const tree = EnergyMutagenActions({ c: character, entries: [], save, name: character.activeMutagen! })!
   const roll = Children.toArray(tree.props.children).filter(isValidElement).find(child => child.type === DamageRoll) as ReactElement<Parameters<typeof DamageRoll>[0]>
-  expect(roll.props.damage).toMatchObject({ dice: 4, sides: 6, type: 'fire' })
+  expect(roll.props.damage).toMatchObject({ dice: 8, sides: 6, type: 'fire' })
+  expect(roll.props.buttonText).toBe('8d6 Fire')
   expect(roll.props.disabled).toBe(false)
   roll.props.onRoll!()
   expect(save).toHaveBeenCalledWith({ energyMutagenBenefitsEnded: true })
@@ -194,7 +195,12 @@ it('rolls the Energy Mutagen cone once, preserving its drawbacks and hiding it f
     entries: [], save, name: character.activeMutagen! })!
   const disabled = Children.toArray(ended.props.children).filter(isValidElement).find(child => child.type === DamageRoll) as ReactElement<Parameters<typeof DamageRoll>[0]>
   expect(disabled.props.disabled).toBe(true)
-  expect(renderToStaticMarkup(tree)).toContain('DC 25 basic Reflex save')
+  expect(renderToStaticMarkup(tree)).not.toContain('DC 25 basic Reflex save')
+  expect(renderToStaticMarkup(tree)).not.toContain('Minutes remaining')
+  const major = EnergyMutagenActions({ c: { ...character, activeMutagen: 'Energy Mutagen (Acid)',
+    equipment: [{ name: 'Energy Mutagen (Acid) (Major)', qty: 1 }] },
+    entries: [], save, name: 'Energy Mutagen (Acid)' })!
+  expect(renderToStaticMarkup(major)).toContain('12d6 Acid')
   expect(EnergyMutagenActions({ c: { ...character, equipment: [{ name: 'Energy Mutagen (Fire) (Moderate)', qty: 1 }] },
     entries: [], save, name: character.activeMutagen! })).toBeNull()
 })

@@ -48,6 +48,24 @@ it('shows elixirs under their own heading instead of equipment or mutagens', () 
   expect(html).not.toContain('<strong>Mutagens</strong>')
 })
 
+it('keeps Energy Mutagen activation in statuses without duplicate inventory controls', () => {
+  const name = 'Energy Mutagen (Acid) (Major)'
+  const entry: ContentEntry = { id: 'energy-mutagen', name, kind: 'item', systems: ['pf2e'], source: 'official',
+    level: 17, traits: ['Alchemical', 'Consumable', 'Mutagen'], description: '', data: {}, effects: [], updatedAt: 0 }
+  const c: Character = { id: 'energy-status', name: 'Test', systems: ['pf2e'], level: 20,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],
+    equipment: [{ name, qty: 1 }], activeMutagen: 'Energy Mutagen (Acid)',
+    dailyCrafting: { 'energy mutagen (acid)': 1 }, lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  content.entries = [entry]
+  onTestFinished(() => { content.entries = [] })
+  const html = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
+  expect(html).toContain('Energy Mutagen (Acid) active (statuses)')
+  expect(html).toContain('12d6 Acid')
+  expect(html).not.toContain('Active Energy Mutagen (Acid)')
+  expect(html).not.toContain('Minutes remaining')
+  expect(html).not.toContain('Unleash Energy: 30-foot cone')
+})
+
 it.each(['Ranger', 'Wizard'])('omits raw class data toggle for %s', className => {
   const c: Character = { id: 'class-data', systems: ['pf2e'], name: 'Test', level: 1, className,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },

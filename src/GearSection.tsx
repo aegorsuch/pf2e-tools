@@ -2625,15 +2625,12 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
 export function EnergyMutagenActions({ c, entries, save, name }: SectionProps & { name: string }) {
   const mutagen = activeEnergyMutagen(c, entries)
   if (!mutagen || mutagen.name !== name || mutagen.grade < 2) return null
+  const dice = mutagen.grade === 2 ? 8 : 12
   return <span>
-    <label>Minutes remaining <input type="number" min={0} max={60} value={mutagen.minutes}
-      aria-label="Energy Mutagen minutes remaining" disabled={mutagen.benefitsEnded}
-      onChange={event => save({ energyMutagenMinutes: Math.max(0, Math.min(60, Math.floor(Number(event.target.value)))) })} /></label>{' '}
-    <DamageRoll name="Unleash Energy" actions="Two Actions" showFormula toggleResult preserveDamage
-      disabled={mutagen.benefitsEnded || !mutagen.breathDice}
-      damage={{ label: 'Damage', dice: mutagen.breathDice, sides: 6, type: mutagen.type.toLowerCase() }}
+    <DamageRoll name="Unleash Energy" buttonText={`${dice}d6 ${mutagen.type}`} toggleResult preserveDamage resultOnButton omitDamageLabel
+      disabled={mutagen.benefitsEnded}
+      damage={{ label: 'Damage', dice, sides: 6, type: mutagen.type.toLowerCase() }}
       onRoll={() => save({ energyMutagenBenefitsEnded: true })} />
-    <SourceNote source="Energy Mutagen" note={`Unleash Energy: 30-foot cone, DC ${mutagen.breathDC} basic Reflex save. Ends the mutagen's benefits, but its weaknesses last until its duration ends.`} />
   </span>
 }
 

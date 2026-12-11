@@ -8,6 +8,7 @@ import { DermalPlatingToggle, EnergyMutagenActions, SimplePoisons } from './Gear
 import { hasDermalPlating } from './builder'
 import { hasArmorEntrenchMelee, isAncestralEmbrace, isImmortalBastion, isIncendiaryArmor, isInheritorPlate, isMountainArmor, mountainPoisonImmunities, namedArmorAbilities, RED_CLOAK_OF_THE_INHERITOR } from './namedArmor'
 import { ABLATIVE_PLATINGS, activeMutagens, activePlatings, canUseTwoMutagens, mutagenChange, ownedMutagens, ownedPlatings } from './mutagens'
+import { energyMutagenType } from './energyMutagen'
 import { DamageRoll } from './SpellDamage'
 import { ANCESTRAL_AVATAR } from './battleForms'
 import { FULMINATING_SHOT_ELEMENTS, fulminatingShotBonus } from './fulminatingShot'
@@ -644,8 +645,8 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
       return { name, element: <>{toggle}{' '}
         <EntryDescription name={item?.name ?? name} entry={entry} entries={entries} character={c} hideButtonActions />
         {' '}<ActiveSpellActions name={name} entry={entry}>
-          <label><input type="checkbox" aria-label={`${name} active in options`} checked={active} disabled={disabled}
-            onChange={event => save(mutagenChange(c, entries, name, event.target.checked))} /> Active</label>
+          {!energyMutagenType(name) && <label><input type="checkbox" aria-label={`${name} active in options`} checked={active} disabled={disabled}
+            onChange={event => save(mutagenChange(c, entries, name, event.target.checked))} /> Active</label>}
           <EnergyMutagenActions c={c} entries={entries} save={save} name={name} />
         </ActiveSpellActions>
       </> }

@@ -1,5 +1,6 @@
 import { Info, SourceNote } from './Info'
 import { activeMutagens, canUseTwoMutagens, isSupportedMutagen, mutagenChange } from './mutagens'
+import { energyMutagenType } from './energyMutagen'
 import { confirmRemoval } from './confirmRemoval'
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -512,7 +513,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
         && item.qty === (c.dailyCrafting?.[gadgetBaseName(entry.name).trim().toLowerCase()] ?? 0) * 4
         && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={munitionsPrepared} />}
       <KillersBeltRoll name={item.name} entry={entry} level={c.level} />
-      {entry && isSupportedMutagen(entry) && <label><input type="checkbox" aria-label={`Active ${gradedItemBase(entry)}`}
+      {entry && isSupportedMutagen(entry) && !energyMutagenType(gradedItemBase(entry)) && <label><input type="checkbox" aria-label={`Active ${gradedItemBase(entry)}`}
         checked={activeMutagens(c, entries).some(mutagen => mutagen.name === gradedItemBase(entry))}
         disabled={canUseTwoMutagens(c, entries) && activeMutagens(c, entries).length >= 2
           && !activeMutagens(c, entries).some(mutagen => mutagen.name === gradedItemBase(entry))}
