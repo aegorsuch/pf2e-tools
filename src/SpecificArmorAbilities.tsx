@@ -1,6 +1,6 @@
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
 import { additionalArmorActive, restoreArmorEquipment } from './additionalArmor'
-import { equippedHands, totalHandCapacity, weaponEntry, weaponHeld } from './builder'
+import { activeBattleForm, equippedHands, giantStatureSize, isFeatEffectActive, totalHandCapacity, weaponEntry, weaponHeld, withoutBattleForm } from './builder'
 import { NamedArmorAbilities } from './NamedArmorAbilities'
 import { namedArmorAbilities } from './namedArmor'
 import { ActionIcon } from './ActionIcon'
@@ -122,7 +122,26 @@ export function SpecificArmorAbilities({ entry, armor, c, entries, save, update 
         note: 'DC 38 basic Reflex when ending a turn in the mist' }} disabled={!armor.worn} toggleResult showFormula />
     </span>
   }
-  if (source === 'Ouroboros Buckles') damage('Activation 2', { label: 'Acid damage', dice: 5, sides: 6, type: 'acid', note: 'DC 41 basic Reflex' })
+  if (source === 'Ouroboros Buckles') {
+    damage('Activation 2', { label: 'Acid damage', dice: 5, sides: 6, type: 'acid', note: 'DC 41 basic Reflex' })
+    const swarm = additionalArmorActive(armor, 'Snake Swarm')
+    uses['Activation 1'] = <span onClick={event => event.stopPropagation()}>{uses['Activation 1']}
+      <button type="button" aria-label={`${swarm ? 'End' : 'Enter'} Snake Swarm: ${entry.name}`}
+        aria-pressed={swarm} disabled={!swarm && (!additionalArmorActive(armor, 'Activation 1')
+          || !!activeBattleForm(c, entries) || !!giantStatureSize(c, entries) || isFeatEffectActive(c, 'Verdant Metamorphosis'))}
+        onClick={event => {
+          event.preventDefault()
+          const normal = withoutBattleForm(c)
+          patchArmor({ namedArmorActive: swarm ? active.filter(value => value !== 'Snake Swarm') : [...active, 'Snake Swarm'] },
+            swarm ? {} : { activeSpells: normal.activeSpells, animalRageForm: false, dragonTransformation: undefined,
+              giantStature: undefined, activeFeatEffects: c.activeFeatEffects?.filter(effect => effect !== 'Verdant Metamorphosis') })
+        }}>Snake Swarm</button>
+      {swarm && <DamageRoll name="Swarming Bites" actions="Single Action"
+        damage={{ label: 'Damage', dice: 4, sides: 4, type: 'piercing',
+          additional: { dice: 2, sides: 6, type: 'poison' }, note: 'DC 41 basic Reflex; creatures in your space' }}
+        toggleResult showFormula showNote />}
+    </span>
+  }
   if (source === 'Fungal Armor') damage('Activation 1', { label: 'Spores damage', dice: 6, sides: 8, type: 'poison', note: 'DC 35 basic Fortitude' })
   if (source === 'Hodag Leather') damage('Hodag Toss', { label: 'Collision damage', dice: 1, sides: 6, type: 'bludgeoning' })
   if (source === 'Locust Leather') damage('Poison Fumes', { label: 'Damage', dice: 5, sides: 6, type: 'poison', note: 'DC 24 basic Fortitude' })

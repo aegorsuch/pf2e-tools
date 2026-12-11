@@ -4,7 +4,7 @@ import { act, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { mapAonHits } from './aon'
 import { additionalArmorHeroism, additionalArmorName, additionalArmorSkillNotes, armorContentsRemovalChange, isAdditionalArmor } from './additionalArmor'
-import { armorClass, armorClassBreakdown, armorEntry, armorSaveBonus, conditionValue, gearPickerEntries, movementSpeeds, oakenResilience, ownedArmors, propertyRunes, resistances, savingThrowBreakdown, senses } from './builder'
+import { activeBattleForm, armorClass, armorClassBreakdown, armorEntry, armorSaveBonus, conditionValue, gearPickerEntries, movementSpeeds, oakenResilience, ownedArmors, ownedWeapons, propertyRunes, resistances, savingThrowBreakdown, senses, spellActiveChange } from './builder'
 import { isNamedArmor, makeNamedArmorEntries, namedArmorAbilities } from './namedArmor'
 import { SpecificArmorAbilities } from './SpecificArmorAbilities'
 import { SkillsSection } from './SkillsSection'
@@ -142,6 +142,36 @@ it('scales Wisp Chain and Blade Byrnie grades and keeps saved higher grades', ()
   const greaterWisp = armorEntry({ ...character, level: 12 }, entries, 'Wisp Chain')!
   expect(greaterWisp.description).toContain('DC 27')
   expect(greaterWisp.description).toContain('DC 29')
+})
+
+it('tracks Ouroboros snake swarm separately from regeneration and applies its battle form', () => {
+  onTestFinished(cleanup)
+  const c = { ...character, activeSpells: ['Pest Form'], armors: [own('Ouroboros Buckles')] }
+  const name = armorEntry(c, entries, 'Ouroboros Buckles')!.name
+  render(<Harness initial={c} />)
+  expect(screen.getByRole('button', { name: `Enter Snake Swarm: ${name}` }).disabled).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: `Activate Activation 1: ${name}` }))
+  fireEvent.click(screen.getByRole('button', { name: `Enter Snake Swarm: ${name}` }))
+  const swarm = state()
+  expect(swarm.activeSpells).not.toContain('Pest Form')
+  expect(activeBattleForm(swarm, entries)).toMatchObject({ name: 'Snake Swarm', size: 'Large', ac: 36 })
+  expect(armorClass(swarm, entries)).toBe(36)
+  expect(movementSpeeds(swarm, entries).map(speed => [speed.name, speed.feet]))
+    .toEqual([['Land', 20], ['Swim', 20], ['Climb', 20]])
+  expect(resistances(swarm, entries)).toContainEqual({ damage: 'Physical', value: 5, source: 'Ouroboros Buckles' })
+  expect(senses(swarm, entries)).toEqual(expect.arrayContaining([
+    expect.objectContaining({ value: 'Low-light vision' }),
+    expect.objectContaining({ value: 'Scent (imprecise) 30 feet' }),
+  ]))
+  expect(ownedWeapons(swarm, entries)).toEqual([])
+  expect(container.textContent).toContain('4d4')
+  expect(container.textContent).toContain('2d6')
+  const newForm = { ...swarm, ...spellActiveChange(swarm, 'Animal Form', true) }
+  expect(newForm.armors?.[0].namedArmorActive).not.toContain('Snake Swarm')
+  fireEvent.click(screen.getByRole('button', { name: `End Activation 1: ${name}` }))
+  expect(activeBattleForm(state(), entries)?.name).toBe('Snake Swarm')
+  fireEvent.click(screen.getByRole('button', { name: `End Snake Swarm: ${name}` }))
+  expect(activeBattleForm(state(), entries)).toBeUndefined()
 })
 
 it('preserves built-in runes and conditional armor effects', () => {

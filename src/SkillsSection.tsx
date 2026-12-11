@@ -658,7 +658,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     const ownTotal = abil + prof + (pest && ['Acrobatics', 'Athletics', 'Stealth'].includes(s.name) ? 0 : item) + armorPenalty
     const formSkill = pest && ['Acrobatics', 'Stealth'].includes(s.name) ? 10
       : s.name === 'Acrobatics' && form?.source === 'Invoke the Leviathan' ? 15
-      : form && form.source !== 'Animal Rage' && (s.name === 'Athletics' && !(form.source === 'Naknight Form' && form.name === 'Metal')
+      : form && form.source !== 'Animal Rage' && form.source !== 'Ouroboros Buckles' && (s.name === 'Athletics' && !(form.source === 'Naknight Form' && form.name === 'Metal')
         || s.name === 'Acrobatics' && form.source === 'Naknight Form' && form.name === 'Metal') ? form.athletics : undefined
     const total = s.kind === 'save' && (s.name === 'Fortitude' || s.name === 'Reflex' || s.name === 'Will')
       ? savingThrowBreakdown(c, entries, s.name, ranks).total
@@ -1202,6 +1202,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
               ? `Only Avatar attacks can Strike; equipment is absorbed. You have hands and can use manipulate actions. ${form.note}`
               : form.source === 'Naknight Form' ? 'Gain the elemental trait and your chosen element trait. Only form attacks can Strike; equipment is absorbed. You have hands and can use manipulate actions.'
               : form.source === 'Invoke the Leviathan' ? 'Only form attacks can Strike; equipment is absorbed.'
+              : form.source === 'Ouroboros Buckles' ? 'Normal Strikes cannot be used; equipment is absorbed. Weakness 5 to area and splash damage.'
               : 'pest' in form && form.pest ? 'Gain the animal trait. Cannot Strike; equipment is absorbed. Cannot speak, Cast Spells, or use manipulate actions requiring hands.'
               : form.source === 'Animal Rage' ? `Gain the animal trait. Use your own unarmed attacks and retain constant gear abilities.${form.note ? ` ${form.note}` : ''} Cannot speak, Cast Spells, or use manipulate actions requiring hands.`
               : `${form.attacks[0]?.data.battle_form
@@ -1254,6 +1255,8 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
         {form && 'pest' in form && form.pest && <small>Weakness: Physical 5
           <SourceNote source={form.source} note="Weaknesses to the same damage type do not stack; apply only the highest." /></small>}
         {form?.source === 'Naknight Form' && <small>Weakness: Electricity 10
+          <SourceNote source={form.source} note="Weaknesses to the same damage type do not stack; apply only the highest." /></small>}
+        {form?.source === 'Ouroboros Buckles' && <small>Weakness: Area and splash damage 5
           <SourceNote source={form.source} note="Weaknesses to the same damage type do not stack; apply only the highest." /></small>}
         {testSubjectAdaptation(c) === 'Radioactive' && <small>Immunity: sickened from radiation sickness
           <SourceNote source="Test-Subject Ysoki" note="Grants immunity to sickened from radiation sickness." /></small>}

@@ -1025,7 +1025,8 @@ export const isFeatEffectActive = (c: Character, name: string) =>
 export function featEffectChange(c: Character, name: string, active: boolean) {
   return { activeFeatEffects: [...(c.activeFeatEffects ?? []).filter((effect) => effect !== name), ...(active ? [name] : [])],
     ...(name === 'Verdant Metamorphosis' && active ? { activeSpells: (c.activeSpells ?? [])
-      .filter(spell => !BATTLE_FORM_SPELLS.has(spell) && spell !== 'Untamed Form'), giantStature: undefined, dragonTransformation: undefined, animalRageForm: false } : {}) }
+      .filter(spell => !BATTLE_FORM_SPELLS.has(spell) && spell !== 'Untamed Form'), giantStature: undefined, dragonTransformation: undefined,
+      animalRageForm: false, armors: withoutSnakeSwarm(c) } : {}) }
 }
 // House rules grant level-2 dedications in locked slots.
 export const HOMEBREW_DEDICATIONS = [
@@ -8244,6 +8245,7 @@ export function resistances(c: Character, entries: ContentEntry[]) {
     if (rank >= 3) out.push({ damage: 'physical', value: rank >= 7 ? 15 : rank >= 5 ? 10 : 5, source: 'Verdant Bulwark' })
   }
   const form = activeBattleForm(c, entries)
+  if (form?.source === 'Ouroboros Buckles') out.push({ damage: 'physical', value: 5, source: form.source })
   if (form?.source === 'Naknight Form' && form.name === 'Water') out.push({ damage: 'fire', value: 5, source: form.source })
   if (c.systems.includes('sf2e') && c.ancestry === 'Ijtikri') {
     const adopted = activeFeatsNamed(c, 'Adopted Overlords').length > 0
@@ -10120,6 +10122,13 @@ export function dinosaurForm(c: Character, entries: ContentEntry[]) {
 }
 
 export function activeBattleForm(c: Character, entries: ContentEntry[]) {
+  const swarmArmor = (c.armors ?? []).find(armor => additionalArmorActive(armor, 'Snake Swarm')
+    && armorEntry(c, entries, armor.name, armor.id)?.data.named_armor_source === 'Ouroboros Buckles')
+  if (swarmArmor) return {
+    name: 'Snake Swarm', source: 'Ouroboros Buckles', rank: 0, speed: 20, swimSpeed: 20, climbSpeed: 20,
+    note: 'Weakness 5 to area and splash damage.', senses: ['Scent (imprecise) 30 feet'], size: 'Large',
+    ac: 16 + c.level, temporaryHp: 0, attack: 0, damageBonus: 0, athletics: 0, attacks: [] as ContentEntry[],
+  }
   if (c.raging && c.animalRageForm && c.barbarianAnimal && activeFeatsNamed(c, 'Animal Rage').length) {
     const form = animalBattleForm(c.barbarianAnimal === 'Wolf' ? 'Canine' : c.barbarianAnimal, 3, c.level)
     if (form) return { ...form, source: 'Animal Rage' }
@@ -10180,11 +10189,17 @@ export function activeBattleForm(c: Character, entries: ContentEntry[]) {
   }
 }
 
+function withoutSnakeSwarm(c: Character) {
+  return c.armors?.map(armor => ({ ...armor, namedArmorActive: armor.namedArmorActive?.filter(name => name !== 'Snake Swarm') }))
+}
+
 export const withoutBattleForm = (c: Character): Character =>
-  ({ ...c, animalRageForm: false, dragonTransformation: undefined, activeSpells: c.activeSpells?.filter(name => !BATTLE_FORM_SPELLS.has(name)) })
+  ({ ...c, animalRageForm: false, dragonTransformation: undefined, activeSpells: c.activeSpells?.filter(name => !BATTLE_FORM_SPELLS.has(name)),
+    armors: withoutSnakeSwarm(c) })
 
 export function animalRageFormChange(c: Character, active: boolean): Partial<Character> {
   return { animalRageForm: active, ...(active ? { dragonTransformation: undefined, giantStature: undefined,
+    armors: withoutSnakeSwarm(c),
     activeSpells: (c.activeSpells ?? []).filter(spell => !BATTLE_FORM_SPELLS.has(spell)),
     activeFeatEffects: (c.activeFeatEffects ?? []).filter(effect => effect !== 'Verdant Metamorphosis') } : {}) }
 }
@@ -10192,6 +10207,7 @@ export function animalRageFormChange(c: Character, active: boolean): Partial<Cha
 export function dragonTransformationChange(c: Character, name: string | undefined): Partial<Character> {
   return { dragonTransformation: name,
     ...(name ? { animalRageForm: false, giantStature: undefined, activeSpells: (c.activeSpells ?? []).filter(spell => !BATTLE_FORM_SPELLS.has(spell)),
+      armors: withoutSnakeSwarm(c),
       activeFeatEffects: (c.activeFeatEffects ?? []).filter(effect => effect !== 'Verdant Metamorphosis') } : {}) }
 }
 
@@ -10286,12 +10302,12 @@ export function protectCompanionApplies(c: Character, entries: ContentEntry[],
     || target.familiar !== undefined && target.familiar === selected?.familiar)
 }
 
-export function spellActiveChange(c: Character, name: string, active: boolean): Pick<Character, 'activeSpells'> & Partial<Pick<Character, 'activeFeatEffects' | 'giantStature' | 'dragonTransformation' | 'animalRageForm' | 'creatureShape'>> {
+export function spellActiveChange(c: Character, name: string, active: boolean): Pick<Character, 'activeSpells'> & Partial<Pick<Character, 'activeFeatEffects' | 'giantStature' | 'dragonTransformation' | 'animalRageForm' | 'creatureShape' | 'armors'>> {
   if (!active && persistentSpellLocked(c, name)) return { activeSpells: c.activeSpells }
   return { activeSpells: [...(c.activeSpells ?? []).filter(spell => spell !== name
     && !(active && BATTLE_FORM_SPELLS.has(name) && BATTLE_FORM_SPELLS.has(spell))), ...(active ? [name] : [])],
   ...(active && BATTLE_FORM_SPELLS.has(name) ? { giantStature: undefined, dragonTransformation: undefined, animalRageForm: false,
-    creatureShape: undefined } : {}),
+    creatureShape: undefined, armors: withoutSnakeSwarm(c) } : {}),
   ...(active && (BATTLE_FORM_SPELLS.has(name) || name === 'Untamed Form')
     && isFeatEffectActive(c, 'Verdant Metamorphosis') ? featEffectChange(c, 'Verdant Metamorphosis', false) : {}) }
 }
@@ -11346,6 +11362,7 @@ export function giantStatureSize(c: Character, entries: ContentEntry[]) {
 export function giantStatureChange(c: Character, size: Character['giantStature']): Partial<Character> {
   return { giantStature: size, ...(size ? {
     dragonTransformation: undefined, animalRageForm: false,
+    armors: withoutSnakeSwarm(c),
     activeSpells: (c.activeSpells ?? []).filter(spell => !BATTLE_FORM_SPELLS.has(spell)),
     activeFeatEffects: (c.activeFeatEffects ?? []).filter(effect => effect !== 'Verdant Metamorphosis'),
   } : {}) }
