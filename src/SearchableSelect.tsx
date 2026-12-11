@@ -56,34 +56,37 @@ export function SearchableSelect({ label, emptyLabel = 'Choose', buttonClassName
     }
   }, [optionLevel, open, options, sort])
   const activeQuery = searchable && open ? query.trim().toLowerCase() : ''
-  let matches = 0
-  const matching: typeof options = []
-  const traitEntries: ContentEntry[] = []
-  if (open) for (const option of options) {
-    const textMatch = !activeQuery || `${option.label} ${option.value} ${searchText?.(option.value) ?? ''}`.toLowerCase().includes(activeQuery)
-    const needsSpell = optionSpell && !!option.value && (textMatch || !!activeQuery || option.value === value)
-    const spell = needsSpell ? optionSpell(option.value) : undefined
-    const match = textMatch || !!spell && matchesSpellSearch(spell, activeQuery)
-    const traitMatch = !optionSpell || matchesSpellTrait(spell, trait)
-    const systemMatch = system === 'both' || (optionSystems ? optionSystems(option.value).includes(system)
-      : !optionSpell || !!spell && matchesGearSystem(spell, system, spell.systems))
-    if (spell && match && systemMatch) traitEntries.push(spell)
-    if (option.value && match && traitMatch && systemMatch) matches++
-    if ((!primaryDetails || option.value) && ((!option.value || match || option.value === value)
-      && (!option.value || traitMatch && systemMatch))) matching.push(option)
-  }
-  const sortable = matching.filter(option => !!option.value)
-  const groupOrder = new Map<string | undefined, number>()
-  for (const option of sortable) if (!groupOrder.has(option.group)) groupOrder.set(option.group, groupOrder.size)
-  const ordered = (optionLevel || optionSpell) && open ? [
-    ...matching.filter(option => !option.value),
-    ...(sort === 'damage' && optionSpell
-      ? sortSpellsByDamage(sortable, option => optionSpell(option.value), option => optionSortName?.(option.value) ?? option.label)
-      : optionLevel ? sortPickerOptions(sortable, sort,
-        option => optionSortName?.(option.value) ?? option.label, option => levelFor?.(option.value))
-        : sortPickerOptions(sortable, 'name', option => optionSortName?.(option.value) ?? option.label, () => undefined)
-          .sort((a, b) => groupOrder.get(a.group)! - groupOrder.get(b.group)!)),
-  ] : matching
+  const { matches, matching, ordered, traits } = useMemo(() => {
+    let matches = 0
+    const matching: typeof options = []
+    const traitEntries: ContentEntry[] = []
+    if (open) for (const option of options) {
+      const textMatch = !activeQuery || `${option.label} ${option.value} ${searchText?.(option.value) ?? ''}`.toLowerCase().includes(activeQuery)
+      const needsSpell = optionSpell && !!option.value && (textMatch || !!activeQuery || option.value === value)
+      const spell = needsSpell ? optionSpell(option.value) : undefined
+      const match = textMatch || !!spell && matchesSpellSearch(spell, activeQuery)
+      const traitMatch = !optionSpell || matchesSpellTrait(spell, trait)
+      const systemMatch = system === 'both' || (optionSystems ? optionSystems(option.value).includes(system)
+        : !optionSpell || !!spell && matchesGearSystem(spell, system, spell.systems))
+      if (spell && match && systemMatch) traitEntries.push(spell)
+      if (option.value && match && traitMatch && systemMatch) matches++
+      if ((!primaryDetails || option.value) && ((!option.value || match || option.value === value)
+        && (!option.value || traitMatch && systemMatch))) matching.push(option)
+    }
+    const sortable = matching.filter(option => !!option.value)
+    const groupOrder = new Map<string | undefined, number>()
+    for (const option of sortable) if (!groupOrder.has(option.group)) groupOrder.set(option.group, groupOrder.size)
+    const ordered = (optionLevel || optionSpell) && open ? [
+      ...matching.filter(option => !option.value),
+      ...(sort === 'damage' && optionSpell
+        ? sortSpellsByDamage(sortable, option => optionSpell(option.value), option => optionSortName?.(option.value) ?? option.label)
+        : optionLevel ? sortPickerOptions(sortable, sort,
+          option => optionSortName?.(option.value) ?? option.label, option => levelFor?.(option.value))
+          : sortPickerOptions(sortable, 'name', option => optionSortName?.(option.value) ?? option.label, () => undefined)
+            .sort((a, b) => groupOrder.get(a.group)! - groupOrder.get(b.group)!)),
+    ] : matching
+    return { matches, matching, ordered, traits: spellTraits(traitEntries) }
+  }, [activeQuery, levelFor, open, optionLevel, optionSortName, optionSpell, optionSystems, options, primaryDetails, searchText, sort, system, trait, value])
   const shown = ordered.slice(0, limit)
   const choose = (next: string) => {
     const control = select.current
@@ -121,7 +124,7 @@ export function SearchableSelect({ label, emptyLabel = 'Choose', buttonClassName
       {(optionLevel || optionSpell) && <PickerSort label={`Sort ${props['aria-label']} by`} value={sort}
         includeLevel={!!optionLevel} includeDamage={!!optionSpell}
         includeHighestLevel={defaultSortOrder === 'level-desc'} onChange={next => { setSort(next); setLimit(PAGE) }} />}
-      {optionSpell && <SpellTraitFilter value={trait} traits={spellTraits(traitEntries)} onChange={next => { setTrait(next); setLimit(PAGE) }} />}
+      {optionSpell && <SpellTraitFilter value={trait} traits={traits} onChange={next => { setTrait(next); setLimit(PAGE) }} />}
       {(optionSpell || optionSystems) && <GearSystemFilter value={system} onChange={next => { setSystem(next); setLimit(PAGE) }} />}
       {filters}
       <ul className="feat-modal-list">
