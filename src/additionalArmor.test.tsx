@@ -150,20 +150,41 @@ it('combines Hero, Victory, and Yled plate grades into character-level scaling e
   }
 })
 
-it('uses selected grades for other named armor and keeps base-level armor effects', () => {
-  for (const [source, potency, resilient, price] of [
-    ['Tales in Timber', 1, 1, 100000], ['Tales in Timber (Greater)', 2, 1, 280000],
-    ['Tales in Timber (Major)', 2, 2, 2200000], ['Tulgey Wood Breastplate', 1, 0, 25000],
-    ['Tulgey Wood Breastplate (Greater)', 2, 1, 200000],
-  ] as const) {
-    const armor = armorEntry(character, entries, source)!
-    expect(armor, source).toMatchObject({ data: { named_armor_potency: potency, named_armor_resilient: resilient, price } })
-    expect(ownedArmors({ ...character, armors: [own(source)] }, entries)[0], source).toMatchObject({ potency, resilient })
-    expect(namedArmorAbilities(armor).some(ability => ability.name !== 'Summary'), source).toBe(true)
+it('combines Tales in Timber and Tulgey Wood grades into level-scaling armor', () => {
+  const picker = gearPickerEntries(entries, 'armor')
+  for (const name of ['Tales in Timber Wooden Breastplate', 'Tulgey Wood Breastplate']) {
+    expect(picker.filter(entry => entry.name === name)).toHaveLength(1)
+    expect(picker.filter(entry => entry.name.startsWith(`${name} (`))).toHaveLength(0)
   }
-  const base = armorEntry(character, entries, 'Tales in Timber')!
+  for (const [source, level, potency, resilient, price, rank] of [
+    ['Tales in Timber', 12, 1, 1, 100000, 2], ['Tales in Timber', 13, 2, 1, 280000, 4],
+    ['Tales in Timber', 18, 2, 2, 2200000, 6], ['Tulgey Wood Breastplate', 11, 1, 0, 25000, 0],
+    ['Tulgey Wood Breastplate', 12, 2, 1, 200000, 0],
+  ] as const) {
+    const c = { ...character, level, armors: [own(source, { namedArmorActive: ['Statue Disguise'] })] }
+    const armor = armorEntry(c, entries, source)!
+    expect(armor, source).toMatchObject({ data: { named_armor_potency: potency, named_armor_resilient: resilient, price } })
+    expect(ownedArmors(c, entries)[0], source).toMatchObject({ potency, resilient })
+    expect(namedArmorAbilities(armor).some(ability => ability.name !== 'Summary'), source).toBe(true)
+    if (rank) expect(oakenResilience(c, entries)?.rank).toBe(rank)
+  }
+  const base = armorEntry({ ...character, level: 12 }, entries, 'Tales in Timber')!
   expect(base.description).not.toContain('6th rank')
   expect(base.description).not.toContain('item bonus to Nature checks is +3')
+  expect(additionalArmorSkillNotes(base, own(base.name), 'Nature').join(' ')).toContain('+2 item')
+  const major = armorEntry({ ...character, level: 18 }, entries, 'Tales in Timber')!
+  expect(additionalArmorSkillNotes(major, own(major.name), 'Nature').join(' ')).toContain('+3 item')
+  const tulgey = armorEntry({ ...character, level: 12 }, entries, 'Tulgey Wood Breastplate')!
+  expect(additionalArmorSkillNotes(tulgey, own(tulgey.name), 'Intimidation').join(' ')).toContain('+3 item')
+  for (const [oldName, canonical, potency, resilient] of [
+    ['Tales in Timber (Greater)', 'Tales in Timber Wooden Breastplate', 2, 1],
+    ['Tales in Timber Wooden Breastplate (Major)', 'Tales in Timber Wooden Breastplate', 2, 2],
+    ['Tulgey Wood Breastplate (Greater)', 'Tulgey Wood Breastplate', 2, 1],
+  ] as const) {
+    const c = { ...character, level: 1, armors: [own(oldName)] }
+    expect(armorEntry(c, entries, oldName)?.name).toBe(canonical)
+    expect(ownedArmors(c, entries)[0]).toMatchObject({ potency, resilient })
+  }
 })
 
 it('inherits Autumn abilities and runes without granting intelligent armor senses to wearer', () => {

@@ -16,7 +16,7 @@ import { armigerArmorEntry, automaticArmorFundamentals, automaticArmorPropertyRu
 export { INITIATE_TRAINING, ancestryFeatTraits, featTakenLevel, hasCyborgHeritage, selectedFeatEntry } from './featChoices'
 import { getSettings } from './settings'
 import { isUnifiedLegionShield, REMOVED_FULL_PLATE_NAMES, UNIFIED_LEGION_SHIELD, unifiedLegionMaterial } from './namedArmor'
-import { additionalArmorActive, additionalArmorHeroism, additionalArmorName, additionalArmorSaveNotes, scaleAdditionalArmor } from './additionalArmor'
+import { additionalArmorActive, additionalArmorHeroism, additionalArmorName, additionalArmorSaveNotes, scaleAdditionalArmor, scalingAdditionalArmorName } from './additionalArmor'
 import { memoForCharacter } from './characterMemo'
 import { selectedShoantiEmblem } from './shoantiEmblem'
 import { BEASTMASTER_FEATS, beastmasterRequirementMissing } from './beastmasterFeats'
@@ -10556,12 +10556,13 @@ export function armorDisplayName(armor: Pick<OwnedArmor, 'name' | 'material'>, e
 export function armorEntry(c: Character, entries: ContentEntry[], name: string, armorId?: string) {
   const variant = /^(.*Stormbreaker Armor) \((Cold|Fire)\)$/i.exec(name)
   const resolvedName = name === 'Ancestral Embrace' ? 'Ancestral Embrace Leather Armor'
-    : name === 'Library Robes' ? 'Library Scroll Robes' : variant ? variant[1] : additionalArmorName(scalingHideArmorName(name))
+    : name === 'Library Robes' ? 'Library Scroll Robes' : variant ? variant[1] : scalingAdditionalArmorName(scalingHideArmorName(name))
   const entry = characterArmorGrants(c, entries).find(entry => entry.name === resolvedName && (!armorId || entry.id === armorId))
     ?? byName(entries, 'armor', resolvedName)
     ?? namedArmorEntries(entries).find(entry => entry.name === resolvedName)
     ?? (resolvedName === HEAVY_HIDE_ARMOR.name ? HEAVY_HIDE_ARMOR : undefined)
-  let scaled = scaleAdditionalArmor(scaleInheritorPlate(entry, c.level), c.level)
+  let scaled = scaleAdditionalArmor(scaleInheritorPlate(entry, c.level), c.level,
+    entry && ['Tales in Timber Wooden Breastplate', 'Tulgey Wood Breastplate'].includes(entry.name) ? namedArmorEntries(entries) : [], name)
   const saved = scaled?.data.named_armor_source === 'Powered Full Plate'
     ? c.armors?.find(armor => armorId ? armor.id === armorId : additionalArmorName(armor.name) === resolvedName) : undefined
   if (scaled && saved && saved.namedArmorFuelBonus !== undefined && additionalArmorActive(saved, 'Activation 1'))

@@ -109,6 +109,15 @@ const legionCatalog = () => {
     'equipment-2848', 'equipment-4990', 'equipment-4990-4543'].includes(String(hit._id))), 'pf2e')
 }
 
+it('labels Zeto Geki activation Adjust Scales', () => {
+  const catalog = scalingHideCatalog()
+  const armor = armorEntry(character, catalog, 'Zeto Geki Hide Armor')!
+  const ability = namedArmorAbilities(armor).find(item => item.name === 'Adjust Scales')
+  expect(ability).toMatchObject({ actions: 'Single Action' })
+  expect(ability?.paragraphs.join(' ')).toContain('resistance 5 to bludgeoning')
+  expect(namedArmorAbilities(armor).some(item => item.name === 'Activation 1')).toBe(false)
+})
+
 it('provides Unified Legion aliases, automatic progression, and original rules when enhancements are disabled', () => {
   const previous = getSettings().unifiedLegionEnhancements
   onTestFinished(() => updateSettings({ unifiedLegionEnhancements: previous }))

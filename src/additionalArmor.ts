@@ -60,6 +60,15 @@ const OMITTED_GRADES = new Set([
 ])
 const canonicalNames = new Set(Object.values(NAMES))
 export const additionalArmorName = (name: string) => NAMES[normalize(name)] ?? name
+const SCALING_WOOD_ARMORS: Record<string, string> = {
+  'Tales in Timber Wooden Breastplate (Greater)': 'Tales in Timber Wooden Breastplate',
+  'Tales in Timber Wooden Breastplate (Major)': 'Tales in Timber Wooden Breastplate',
+  'Tulgey Wood Breastplate (Greater)': 'Tulgey Wood Breastplate',
+}
+export const scalingAdditionalArmorName = (name: string) => {
+  const resolved = additionalArmorName(name)
+  return SCALING_WOOD_ARMORS[resolved] ?? resolved
+}
 export const isAdditionalArmor = (name: string) => Object.hasOwn(NAMES, normalize(name)) || canonicalNames.has(name)
 export const isOmittedAdditionalArmorGrade = (name: string) => OMITTED_GRADES.has(normalize(name))
 export const additionalArmorActive = (armor: OwnedArmor | undefined, ability: string) =>
@@ -132,6 +141,7 @@ export function prepareAdditionalArmor(item: ContentEntry, entries: ContentEntry
   }
   return { ...item, name: additionalArmorName(source), description, data: {
     ...item.data, named_armor_source: family, item_activation_actions: actions,
+    ...(SCALING_WOOD_ARMORS[additionalArmorName(source)] ? { named_armor_resolver_only: true } : {}),
     ...(["Hero's Plate", 'Victory Plate', 'Plate of Yled'].includes(family) ? { automatic_fundamentals: true } : {}),
     ...(family === "Hero's Plate" ? { resistances: 'mental=5', named_armor_fear_bonus: 1 } : {}),
     ...(source === 'Gleaming Cuirass' ? { named_armor_material: 'Silver (Standard-Grade)' } : {}),
@@ -139,8 +149,17 @@ export function prepareAdditionalArmor(item: ContentEntry, entries: ContentEntry
   } }
 }
 
-export function scaleAdditionalArmor(entry: ContentEntry | undefined, level: number) {
+export function scaleAdditionalArmor(entry: ContentEntry | undefined, level: number, grades: ContentEntry[] = [], savedName = '') {
   if (!entry) return entry
+  if (['Tales in Timber Wooden Breastplate', 'Tulgey Wood Breastplate'].includes(entry.name)) {
+    const savedGrade = additionalArmorName(savedName)
+    const family = grades.filter(grade => scalingAdditionalArmorName(grade.name) === entry.name)
+    const savedLevel = family.find(grade => grade.name === savedGrade)?.level ?? entry.level
+    const selected = family.filter(grade => grade.level <= Math.max(level, savedLevel))
+      .sort((a, b) => b.level - a.level)[0]
+    if (selected) return { ...selected, id: entry.id, name: entry.name,
+      data: { ...selected.data, named_armor_resolver_only: false } }
+  }
   const source = entry.data.named_armor_source
   if (source === "Hero's Plate") {
     const greater = level >= 18

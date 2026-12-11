@@ -479,6 +479,7 @@ export function namedArmorAbilities(entry?: ContentEntry) {
           : isAncestralEmbrace(entry.name) && index < 3 ? ['Ancestry Feat', 'Collective Memories', 'Avatar'][index]
           : isScaleOfIgroonShield(entry.name) && index < 3 ? ['Refract Light', 'Reflect Light', 'Reflect Energy'][index]
           : isSanguineKlar(entry.name) ? 'Blood Recovery'
+          : entry.name === 'Zeto Geki Hide Armor' && index === 0 ? 'Adjust Scales'
           : isInheritorPlate(entry.name) && index === 0 ? RED_CLOAK_OF_THE_INHERITOR
           : isUnifiedLegionShield(entry.name) && index === 0 ? EPHEMERAL_SHIELD_BASH
           : named?.[1].trim() ?? `Activation ${index + 1}`,
