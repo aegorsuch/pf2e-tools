@@ -138,7 +138,7 @@ function artifactRunes(entry: ContentEntry, runes: string) {
 
 export function namedWeaponBases(entry?: ContentEntry) {
   const source = String(entry?.data.named_weapon_source)
-  const bases = (BASES[source] ?? []).filter(base => source !== 'Shadowpiercer' || base !== 'Broadspear')
+  const bases = (BASES[source] ?? []).filter(base => source !== 'Shadowpiercer' || base === 'Spear')
   return bases.length > 1 && !bases.some(base => /\((?:Melee|Ranged)\)$/.test(base)) ? bases : []
 }
 
@@ -271,7 +271,7 @@ export function makeNamedWeaponEntries(entries: ContentEntry[], runes: { name: s
         item_subcategory: 'Specific Magic Weapons', named_weapon: true, named_weapon_source: sourceName, named_weapon_base: base.name,
         named_weapon_material: MATERIALS[item.name] ?? '',
         named_weapon_resolver_only: item.name === 'Serithtial' && !native
-          || item.name === 'Shadowpiercer' && base.name === 'Broadspear', ...fixed,
+          || item.name === 'Shadowpiercer' && base.name !== 'Spear', ...fixed,
         named_weapon_runes: artifactRunes(item, formRunes) }
       if (item.data.bulk !== undefined && !(item.name === 'Briar' && !native)) data.bulk = item.data.bulk
       if (item.name === 'Mammoth Bow') {

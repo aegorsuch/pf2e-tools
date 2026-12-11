@@ -13639,7 +13639,7 @@ export function gearPickerEntries(entries: ContentEntry[], kind: 'weapon' | 'arm
     ? { ...entry, name: `Shobhad Longrifle (${entry.systems.includes('sf2e') ? 'Starfinder' : 'Pathfinder'})` } : entry).filter(entry => {
     if (kind === 'armor' && REMOVED_FULL_PLATE_NAMES.has(entry.name)) return false
     if (kind === 'weapon' && (entry.name === 'Clawed Gauntlet' || entry.data.named_weapon_base === 'Clawed Gauntlet')) return false
-    if (kind === 'weapon' && /^shadow\s*piercer\s*\(?broad\s*spear\)?$/i.test(entry.name)) return false
+    if (kind === 'weapon' && /^shadow\s*piercer\s*\(?(?:broad\s*spear|dancer['’]s\s+spear)\)?$/i.test(entry.name)) return false
     if (seen.has(entry.name)) return false
     seen.add(entry.name)
     return true
