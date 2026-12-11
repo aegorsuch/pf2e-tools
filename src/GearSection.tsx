@@ -303,7 +303,7 @@ function weaponCriticalDetails(parts: DamagePart[], animalStrength: boolean, bra
   const uniqueDamage = [...groupedDamage].sort(([a], [b]) =>
     a.replace(/^persistent\s+/i, '').localeCompare(b.replace(/^persistent\s+/i, '')))
     .map(([type, values]) => values.join(/^persistent\b/i.test(type) ? ' or ' : ' + '))
-  const notes = criticalParts.filter(part => part.source !== 'Skeletal Claw' && part.source !== 'Poison (Greater)'
+  const notes = criticalParts.filter(part => part.source !== 'Skeletal Claw' && part.source !== 'Poison' && part.source !== 'Poison (Greater)'
     && !(omitFlamingNote && (part.source === 'Flaming' || part.source === 'Flaming (Greater)'))).map(part =>
     `${part.source}: ${part.source === 'Vitalizing (Greater)'
       ? 'Target is enfeebled 1 and stupefied 1 while the persistent damage lasts.' : part.note}`)
