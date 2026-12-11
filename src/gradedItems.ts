@@ -1,6 +1,6 @@
 import type { Character, ContentEntry } from './types'
 
-const GRADED_NAME = /^(.+) \((Lesser|Moderate|Greater|Major|True|Minor|Supreme|Commercial|Tactical|Advanced|Superior|Elite|Ultimate)\)$/
+const GRADED_NAME = /^(.+) \((Lesser|Moderate|Greater|Major|True|Minor|Supreme|Commercial|Tactical|Advanced|Superior|Elite|Ultimate|Paragon)\)$/
 const PREFIX_GRADED_ITEM = /^(Lesser|Moderate|Greater|Major|True|Minor|Supreme) (.+)$/
 const TALISMAN_GRADE = /^(.+) \((?:Low-Grade|Standard-Grade|High-Grade|Standard|Amateur|Professional|Renowned)\)$/
 const GRADED_CATEGORIES = new Set(['worn items', 'held items', 'augmentations', 'upgrades', 'magic items', 'adventuring gear',

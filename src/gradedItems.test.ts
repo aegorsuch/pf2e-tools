@@ -34,6 +34,19 @@ describe('graded gear follows character level', () => {
     expect(withUpgradedGradedGear({ ...c, level: 8 }, entries).augmentations?.[0].name).toBe('Datajack (Advanced)')
   })
 
+  it('groups Dermal Plating Paragon with its lower grades and upgrades at level 19', () => {
+    const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
+    const entries = mapAonHits(hits.filter(hit => /^Dermal Plating(?: \((?:Commercial|Tactical|Advanced|Superior|Elite|Ultimate|Paragon)\))?$/
+      .test(String(hit._source?.name))), 'sf2e')
+    expect(entries.filter(entry => isLowestGrade(entries, entry)).map(entry => entry.name)).toEqual(['Dermal Plating'])
+    const base = entries.find(entry => entry.name === 'Dermal Plating')!
+    const c = { level: 18, equipment: [],
+      augmentations: [{ id: 'a', entryId: base.id, name: base.name, slot: 'standard' }] } as unknown as Character
+    expect(withUpgradedGradedGear(c, entries).augmentations?.[0].name).toBe('Dermal Plating (Ultimate)')
+    expect(withUpgradedGradedGear({ ...c, level: 19 }, entries).augmentations?.[0].name).toBe('Dermal Plating (Paragon)')
+    expect(c.augmentations?.[0].name).toBe('Dermal Plating')
+  })
+
   it('upgrades owned augmentations and equipment by level without downgrading', () => {
     const c = { level: 9, systems: ['sf2e'], equipment: [{ name: 'Everair Mask (Lesser)', qty: 1 }],
       augmentations: [{ id: 'a', entryId: 'item:Speed Suspension (Commercial)', name: 'Speed Suspension (Commercial)', slot: 'standard' }] } as unknown as Character

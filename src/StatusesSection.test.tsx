@@ -131,6 +131,33 @@ it.each([
   expect(renderToStaticMarkup(<StatusesContent {...props} />)).not.toContain(`rank ${rank}: ${protection}`)
 })
 
+it('locks eight-hour False Vitality while available and applies its temporary HP', () => {
+  const previous = getSettings().dailySpellStatuses
+  onTestFinished(() => updateSettings({ dailySpellStatuses: previous }))
+  updateSettings({ dailySpellStatuses: true })
+  const spell: ContentEntry = { id: 'false-vitality', name: 'False Vitality', systems: ['pf2e'], kind: 'spell',
+    source: 'official', level: 2, traits: [], description: '', data: { duration_text: '8 hours' }, effects: [], updatedAt: 0 }
+  const c: Character = { id: 'vitality-test', name: 'Test', systems: ['pf2e'], level: 20,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    spells: [{ name: spell.name, rank: 2, cantrip: false }], feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const props = { c, entries: [spell], save: () => {} }
+  expect(renderToStaticMarkup(<StatusesContent {...props} />))
+    .toMatch(/aria-label="False Vitality status"[^>]*disabled=""[^>]*checked=""/)
+  expect(activeStatusNames(props)).toContain('False Vitality')
+  expect(temporaryHpGrant(c, [spell])).toMatchObject({ value: 34, grants: [{ source: 'False Vitality', value: 34 }] })
+  expect(temporaryHpGrant({ ...c, spells: [] }, [spell])).toBeUndefined()
+  expect(builder.dailySpellRank(c, [{ ...spell, data: { duration_text: '1 hour' } }], spell.name)).toBeUndefined()
+  const prepared: Character = { ...c, className: 'Wizard', spells: [],
+    spellcasting: { ability: 'int', tradition: 'Arcane', rank: 2, slots: {}, prepared: { '3:0': spell.id } } }
+  expect(renderToStaticMarkup(<StatusesContent c={prepared} entries={[spell]} save={() => {}} />))
+    .toMatch(/aria-label="False Vitality status"[^>]*disabled=""[^>]*checked=""/)
+  expect(temporaryHpGrant(prepared, [spell])?.value).toBe(13)
+  updateSettings({ dailySpellStatuses: false })
+  expect(temporaryHpGrant(c, [spell])).toBeUndefined()
+  expect(renderToStaticMarkup(<StatusesContent {...props} />))
+    .not.toMatch(/aria-label="False Vitality status"[^>]*disabled=""/)
+})
+
 it('uses selected spell slot rank for daily statuses without activating unrelated spells', () => {
   const previous = getSettings().dailySpellStatuses
   onTestFinished(() => updateSettings({ dailySpellStatuses: previous }))

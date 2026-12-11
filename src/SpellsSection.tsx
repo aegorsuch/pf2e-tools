@@ -1068,14 +1068,16 @@ export function TailwindActions({ c, save, entry, rank, disabled }: Pick<Section
   </ActiveSpellActions></>
 }
 
-export function FalseVitalityActions({ c, save, entry, rank, actions, disabled }: Pick<SectionProps, 'c' | 'save'> & {
+export function FalseVitalityActions({ c, entries = [], save, entry, rank, actions, disabled }: Pick<SectionProps, 'c' | 'save'> & {
+  entries?: ContentEntry[]
   entry?: ContentEntry; rank: number; actions?: string; disabled?: boolean
 }) {
-  const active = !!c.activeSpells?.includes('False Vitality')
+  const locked = persistentSpellLocked(c, 'False Vitality', entries)
+  const active = locked || !!c.activeSpells?.includes('False Vitality')
   const valid = Number.isInteger(rank) && rank >= 2 && rank <= 10
   return <ActiveSpellActions name="False Vitality" entry={entry} rank={rank} actions={actions}>
     <label><input type="checkbox" aria-label="False Vitality active" checked={active}
-      disabled={!active && (disabled || !valid)} onChange={event => {
+      disabled={locked || !active && (disabled || !valid)} onChange={event => {
         const next = event.target.checked
         if (next && (disabled || !valid)) return
         save({ ...spellActiveChange(c, 'False Vitality', next), falseVitalityRank: next ? rank : undefined })
@@ -1113,7 +1115,7 @@ function SlotSpellStatus({ c, entries, save, entry, rank, disabled }: SectionPro
     || !AUTOMATED_SPELL_EFFECTS.includes(name) && !['Shield', 'Bone Shield', 'False Vitality'].includes(name)) return null
   const active = name === 'Magic Hide' ? isMagicHideActive(c, entries)
     : name === 'Bone Shield' ? boneShieldActive(c)
-    : ['Environmental Endurance', 'Mystic Armor', 'Speak with Plants', 'Vanishing Tracks'].includes(name)
+    : ['Environmental Endurance', 'Mystic Armor', 'False Vitality', 'Speak with Plants', 'Vanishing Tracks'].includes(name)
       ? isSpellActive(c, entries, name) : !!c.activeSpells?.includes(name)
   const blocked = persistentSpellLocked(c, name, entries) || !active && (disabled
     || name === 'Shield' && boneShieldActive(c)
@@ -1602,7 +1604,7 @@ export function WitchwarperRepertoire({ c, entries, save }: SectionProps) {
                 : slot.entry.name === 'Summon Plant or Fungus'
                 ? <SummonPlantActions c={c} save={save} entry={slot.entry} rank={castRank} disabled={!slot.valid} />
                 : slot.entry.name === 'False Vitality'
-                ? <FalseVitalityActions c={c} save={save} entry={slot.entry} rank={castRank} disabled={!slot.valid} />
+                ? <FalseVitalityActions c={c} entries={entries} save={save} entry={slot.entry} rank={castRank} disabled={!slot.valid} />
                 : slot.entry.name === 'Tailwind'
                 ? <TailwindActions c={c} save={save} entry={slot.entry} rank={castRank} disabled={!slot.valid} />
                 : slot.entry.name === 'Pest Form'
@@ -1765,17 +1767,18 @@ export function automatedSpellStatusControls({ c, entries, save }: SectionProps)
   if (names.has('Bone Shield')) controls.push({ name: 'Bone Shield', element: statusElement('Bone Shield',
     <input type="checkbox" aria-label="Bone Shield status" checked={boneShieldActive(c)}
       onChange={event => save(boneShieldChange(c, event.target.checked))} />) })
-  if (names.has('False Vitality')) {
+  if (names.has('False Vitality') || dailySpellAvailableRank(c, entries, 'False Vitality') !== undefined) {
     const availableRanks = [
       ...data.spells.filter(spell => spell.name === 'False Vitality').map(spell => spell.rank),
       ...data.featSpells.filter(spell => spell.entry.name === 'False Vitality').map(spell => spell.rank),
       ...data.items.filter(spell => spell.name === 'False Vitality').map(spell => spell.rank),
     ].filter((rank): rank is number => Number.isInteger(rank) && rank >= 2 && rank <= 10)
     const rank = c.falseVitalityRank ?? Math.max(0, ...availableRanks)
-    const active = c.activeSpells?.includes('False Vitality') ?? false
+    const locked = persistentSpellLocked(c, 'False Vitality', entries)
+    const active = locked || !!c.activeSpells?.includes('False Vitality')
     const valid = Number.isInteger(rank) && rank >= 2 && rank <= 10
     controls.push({ name: 'False Vitality', element: statusElement('False Vitality',
-      <input type="checkbox" aria-label="False Vitality status" checked={active} disabled={!active && !valid}
+      <input type="checkbox" aria-label="False Vitality status" checked={active} disabled={locked || !active && !valid}
         onChange={event => {
           const next = event.target.checked
           if (next && !valid) return
@@ -2515,7 +2518,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     : name === 'Animal Form' && source !== 'Creature Shape' && activeFeatsNamed(c, 'Ancestral Form').length
     ? <CrocodileFormActions c={c} entries={entries} save={save} rank={rank} />
     : name === 'False Vitality'
-    ? <FalseVitalityActions c={c} save={save} entry={spellEntry(name)} rank={rank} />
+    ? <FalseVitalityActions c={c} entries={entries} save={save} entry={spellEntry(name)} rank={rank} />
     : name === 'Bone Shield'
     ? <BoneShieldActions c={c} save={save} entry={spellEntry(name)} rank={rank} />
     : name === 'Protect Companion'
@@ -3498,7 +3501,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
                     : selectedEntry.name === 'Summon Plant or Fungus'
                     ? <SummonPlantActions c={c} save={save} entry={selectedEntry} rank={castRank} disabled={!valid} />
                     : selectedEntry.name === 'False Vitality'
-                    ? <FalseVitalityActions c={c} save={save} entry={selectedEntry} rank={castRank} disabled={!valid} />
+                    ? <FalseVitalityActions c={c} entries={entries} save={save} entry={selectedEntry} rank={castRank} disabled={!valid} />
                     : selectedEntry.name === 'Tailwind'
                     ? <TailwindActions c={c} save={save} entry={selectedEntry} rank={castRank} disabled={!valid} />
                     : selectedEntry.name === 'Protect Companion'
@@ -3743,7 +3746,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
           actionControls={spell.name === 'Bone Shield'
             ? <BoneShieldActions c={c} save={save} entry={spell.entry} rank={spell.rank} actions={spell.actions} />
             : spell.name === 'False Vitality'
-            ? <FalseVitalityActions c={c} save={save} entry={spell.entry} rank={spell.rank} actions={spell.actions} />
+            ? <FalseVitalityActions c={c} entries={entries} save={save} entry={spell.entry} rank={spell.rank} actions={spell.actions} />
             : spell.name === 'Summon Undead'
             ? <SummonUndeadActions c={c} save={save} entry={spell.entry} rank={spell.rank} />
             : spell.name === 'Marvelous Mount'

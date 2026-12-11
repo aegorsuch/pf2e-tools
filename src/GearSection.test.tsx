@@ -6,7 +6,7 @@ import { AnimalFeatureOptions, ItemSpellUses } from './SpellsSection'
 import { itemSpells, itemSpellUses } from './itemSpells'
 import { activeAnimalFeatures, armorClass, armorDisplayName, armorUpgradeSlots as resolvedArmorUpgradeSlots,
   automaticArmorUpgradeSlotsUsed, automaticArmorUpgradeUsesSlot, automaticSpecificArmorUpgrades,
-  armorUpgradeEntries, effectiveArmor, effectiveWeapon, equippedWeaponHands, featEffectChange, hardpointWeaponEligible, hasParryWeapon,
+  armorUpgradeEntries, effectiveArmor, effectiveHandwraps, effectiveWeapon, equippedWeaponHands, featEffectChange, hardpointWeaponEligible, hasParryWeapon,
   installedWeaponUpgrades, inventiveOffensiveChange, movementSpeeds, ownedWeapons, parryValue,
   resistances, savingThrowBreakdown, senses, spellActiveChange, totalHandCapacity, usesWeaponUpgrades, weaponAttack, weaponEquipped, weaponHands, weaponRuneActive, weaponRuneApplies } from './builder'
 import { INVENTOR_ARMOR_ID } from './grantedArmor'
@@ -1526,6 +1526,34 @@ it('lists Tangle Vine as an at-will item spell from a Tangle Vine Germinator', (
   const c: Character = { ...character([]), systems: ['sf2e'], level: 7, weapons: [],
     augmentations: [{ id: 'installed', entryId: germinator.id, name: germinator.name, slot: 'standard' }] }
   expect(itemSpells(c, [germinator])).toMatchObject([{ name: 'Tangle Vine', rank: 4, frequency: 'At will' }])
+})
+
+it('shares Charmed Smile uses between augmentation and item spell trackers', () => {
+  const smile: ContentEntry = { ...shifting, id: 'smile', name: 'Charmed Smile (Advanced)', systems: ['sf2e'],
+    level: 15, data: { item_category: 'Augmentations', item_daily_uses: true } }
+  let c: Character = { ...character([]), systems: ['sf2e'], level: 15, weapons: [],
+    augmentations: [{ id: 'installed', entryId: smile.id, name: smile.name, slot: 'standard' }] }
+  let tree: ReactNode = null
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  const markup = () => {
+    function Inspect() {
+      tree = Augmentations({ c, entries: [smile], save })
+      return tree
+    }
+    return renderToStaticMarkup(<Inspect />)
+  }
+  expect(markup()).toContain('aria-label="2 of 2 uses remaining"')
+  ;(findElement(tree, element => element.type === 'button'
+    && element.props['aria-label'] === 'Spend Charmed Smile (Advanced) use 1')!.props.onClick as () => void)()
+  const spell = itemSpells(c, [smile])[0]
+  expect(itemSpellUses(c, spell)).toMatchObject({ remaining: 1, spent: [0] })
+  const tracker = ItemSpellUses({ c, save, spell })
+  ;(findElement(tracker, element => element.type === 'button'
+    && element.props['aria-label'] === 'Spend Charm (Charmed Smile (Advanced)) use 2')!.props.onClick as () => void)()
+  expect(markup()).toContain('aria-label="0 of 2 uses remaining"')
+  ;(findElement(tree, element => element.type === 'button'
+    && element.props['aria-label'] === 'Remove Charmed Smile (Advanced) augmentation')!.props.onClick as () => void)()
+  expect(c.itemSpellUses).toEqual({})
 })
 
 it('shares Tactical Cloaking Skin uses between augmentation and item spell trackers', () => {
@@ -3484,6 +3512,20 @@ it('keeps material precedence and ignores deleted or non-item duplicates across 
   expect(render(fallback)).toContain('Material fallback.')
   expect(render(fallback)).not.toContain('Not a material.')
   expect(render(entries)).toContain('First active grade.')
+})
+
+it('replaces automatic Shoving with scaling Corrosive for Mutagenist handwraps', () => {
+  const c: Character = { ...character([]), className: 'Alchemist', subclass: 'Mutagenist', level: 14,
+    handwraps: { potency: 3, striking: 1, runes: ['Shoving', 'Corrosive', 'Flaming'] } }
+  const before = JSON.stringify(c)
+  expect(effectiveHandwraps(c)?.runes).toEqual(['Grappling', 'Corrosive', 'Flaming'])
+  expect(effectiveHandwraps({ ...c, level: 15 })?.runes).toEqual(['Grappling', 'Corrosive (Greater)', 'Flaming'])
+  const claws = { id: IRUXI_CLAWS.id, name: IRUXI_CLAWS.name, potency: 0, striking: 0, runes: [] }
+  expect(effectiveWeapon({ ...c, level: 20 }, [IRUXI_CLAWS], claws).runes)
+    .toEqual(expect.arrayContaining(['Corrosive (Greater)']))
+  expect(effectiveHandwraps({ ...c, subclass: 'Bomber' })?.runes).toContain('Shoving')
+  expect(effectiveHandwraps({ ...c, handwraps: { potency: 1, striking: 0, runes: [] }, level: 9 })?.runes).toEqual([])
+  expect(JSON.stringify(c)).toBe(before)
 })
 
 it('hides handwrap fundamental runes while retaining their effects and property runes', () => {

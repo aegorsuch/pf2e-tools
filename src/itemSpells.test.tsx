@@ -14,6 +14,7 @@ import { getSettings, updateSettings } from './settings'
 import { dailySpellRank, isSpellActive, weaponAttack } from './builder'
 import { activeStatusNames, StatusesContent } from './StatusesSection'
 import { FIST } from './supplemental'
+import { withUpgradedGradedGear } from './gradedItems'
 
 let previousAutoHeighten: boolean
 beforeEach(() => {
@@ -398,6 +399,26 @@ it('grants Shadowed Scale summoning from an active mask feat and avoids duplicat
   expect(itemSpells({ ...c, systems: ['sf2e'] }, entries)).toEqual([])
   updateSettings({ innateAutoHeighten: true })
   expect(itemSpells(c, entries)).toMatchObject([{ rank: 10, usageKey: spells[0].usageKey }])
+})
+
+it('upgrades Charmed Smile and grants the appropriate Charm effect', () => {
+  const entries = mapAonHits(sfHits.filter(hit => /^(?:Charmed Smile(?: \((?:Commercial|Tactical|Advanced)\))?|Charm)$/
+    .test(String(hit._source?.name))), 'sf2e')
+  const smile = entries.find(entry => entry.kind === 'item' && entry.name === 'Charmed Smile')!
+  const c: Character = { ...base, systems: ['sf2e'], level: 4,
+    augmentations: [{ id: 'smile', entryId: smile.id, name: smile.name, slot: 'standard' }] }
+  const at = (level: number) => withUpgradedGradedGear({ ...c, level }, entries)
+  expect(itemSpells(at(8), entries)).toEqual([])
+  const tactical = itemSpells(at(9), entries)[0]
+  expect(tactical).toMatchObject({ name: 'Charm', rank: 1, dc: 25, frequency: 'once per day',
+    condition: 'When you Turn On the Charm', entry: { name: 'Charm', kind: 'spell' } })
+  const advanced = itemSpells(at(15), entries)[0]
+  expect(advanced).toMatchObject({ name: 'Charm', rank: 1, dc: 34, frequency: 'twice per day', usageKey: tactical.usageKey })
+  expect(itemSpellUses(at(15), advanced)).toMatchObject({ limit: 2, remaining: 2 })
+  expect(renderToStaticMarkup(<SpellsSection c={at(15)} entries={entries} save={() => {}} />)).toContain('Charm')
+  const tuned: Character = { ...at(15), feats: [{ name: 'Finely Tuned', type: 'Archetype Feat', level: 6, choice: smile.name }] }
+  expect(itemSpellUses(tuned, itemSpells(tuned, entries)[0])).toMatchObject({ limit: 3, remaining: 3 })
+  expect(itemSpells({ ...at(15), augmentations: [] }, entries)).toEqual([])
 })
 
 it('grants Presence Intensifier Suggestion with its daily house rule and Finely Tuned', () => {

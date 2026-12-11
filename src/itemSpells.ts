@@ -48,6 +48,7 @@ export function itemSpellUsesChange(c: Character, spell: ItemSpell, spent: numbe
 
 export const presenceIntensifierUsageKey = (id: string) => JSON.stringify([id, 'presence-intensifier', 'suggestion'])
 export const cloakingSkinUsageKey = (id: string) => JSON.stringify([id, 'cloaking-skin', 'invisibility'])
+export const charmedSmileUsageKey = (id: string) => JSON.stringify([id, 'charmed-smile', 'charm'])
 export const regenerativeRuneSpliceUsageKey = (id: string) => JSON.stringify([id, 'regenerative-rune-splice', 'genetic-regeneration'])
 export const ancestralAvatarUsageKey = (id: string) => JSON.stringify([id, 'activation', 3])
 
@@ -383,6 +384,22 @@ export function itemSpells(c: Character, entries: ContentEntry[]): ItemSpell[] {
     }
   }
   if (c.systems.includes('sf2e')) for (const augmentation of c.augmentations ?? []) {
+    if (/^Charmed Smile \((?:Tactical|Advanced)\)$/i.test(augmentation.name)) {
+      const source = index.items.get(augmentation.name)?.find(entry => entry.id === augmentation.entryId && eligible(entry))
+      if (!source) continue
+      const advanced = /\(Advanced\)$/i.test(source.name)
+      const baseLimit = advanced ? 2 : 1
+      const tuned = activeFeatsNamed(c, 'Finely Tuned').some(feat =>
+        /^Charmed Smile(?: \((?:Commercial|Tactical|Advanced)\))?$/i.test(feat.choice ?? ''))
+      const count = baseLimit + Number(tuned)
+      const spell = index.spells.get('charm')?.find(entry => eligible(entry) && entry.systems.includes('sf2e'))
+      out.push({ source, name: spell?.name ?? 'Charm', entry: spell,
+        usageKey: charmedSmileUsageKey(augmentation.id), augmentationUses: { id: augmentation.id, baseLimit },
+        rank: Math.max(minimumRank, 1), dc: advanced ? 34 : 25,
+        frequency: ['once per day', 'twice per day', 'three times per day'][count - 1],
+        condition: 'When you Turn On the Charm', usesSpellcasting: false })
+      continue
+    }
     if (augmentation.name === 'Regenerative Rune Splice') {
       const source = index.items.get(augmentation.name)?.find(entry => entry.id === augmentation.entryId && eligible(entry))
       if (!source) continue

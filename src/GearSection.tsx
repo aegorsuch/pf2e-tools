@@ -58,7 +58,7 @@ import { ANCESTRAL_AVATAR } from './battleForms'
 import { spellActiveChange } from './builder'
 import { shieldEntry } from './builder'
 import { augmentationBaseDailyUses, augmentationLimitSources, hasDermalPlating, intensifiedElementDamage, isQuantumMultitoolAppendage, isQuickChargeHand, testSubjectDatajack } from './builder'
-import { ancestralAvatarUsageKey, cloakingSkinUsageKey, itemSpells, itemSpellUses, itemSpellUsesChange, presenceIntensifierUsageKey, regenerativeRuneSpliceUsageKey } from './itemSpells'
+import { ancestralAvatarUsageKey, charmedSmileUsageKey, cloakingSkinUsageKey, itemSpells, itemSpellUses, itemSpellUsesChange, presenceIntensifierUsageKey, regenerativeRuneSpliceUsageKey } from './itemSpells'
 import { AUTOMATIC_JETPACK_ID, armorUpgradeSlots, automaticArmorUpgradeSlotsUsed, automaticSpecificArmorUpgrades, jetpackSpeed } from './builder'
 import { weaponGradeFamily } from './builder'
 import { isDuplicateVeskAttack, sparkFistAppliesToGauntlet, tailbladeInheritance } from './builder'
@@ -522,7 +522,7 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
   }
   const installed = c.augmentations ?? []
   const augmentationSpells = installed.some(item => ['Presence Intensifier', 'Regenerative Rune Splice'].includes(item.name)
-    || /^Cloaking Skin(?: \(|$)/i.test(item.name))
+    || /^(?:Cloaking Skin|Charmed Smile)(?: \(|$)/i.test(item.name))
     ? itemSpells(c, entries) : []
   const worn = c.armors?.find(armor => armor.worn)
   const wornEntry = worn && armorEntry(c, entries, worn.name, worn.id)
@@ -564,7 +564,7 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
       const baseUses = entry ? augmentationBaseDailyUses(entry) : 1
       const additionalUsed = c.augmentationAdditionalDailyUses?.[item.id] ?? []
       const itemSpell = augmentationSpells.find(spell => [presenceIntensifierUsageKey(item.id), cloakingSkinUsageKey(item.id),
-        regenerativeRuneSpliceUsageKey(item.id)].includes(spell.usageKey))
+        charmedSmileUsageKey(item.id), regenerativeRuneSpliceUsageKey(item.id)].includes(spell.usageKey))
       const spellUses = itemSpell && itemSpellUses(c, itemSpell)
       const count = /^Bone Blade(?:\s*\([^)]*\))?$/i.test(item.name)
         ? installed.filter(other => other.name === item.name && other.entryId === item.entryId && other.slot === item.slot).length : 1
@@ -620,6 +620,7 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
             const itemSpellUses = { ...c.itemSpellUses }
             delete itemSpellUses[presenceIntensifierUsageKey(item.id)]
             delete itemSpellUses[cloakingSkinUsageKey(item.id)]
+            delete itemSpellUses[charmedSmileUsageKey(item.id)]
             delete itemSpellUses[regenerativeRuneSpliceUsageKey(item.id)]
             const augmentations = installed.filter(existing => existing.id !== item.id)
             const blades = installed.filter(existing => /^Bone Blade(?:\s*\([^)]*\))?$/i.test(existing.name))
@@ -2357,10 +2358,9 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                     : { label: 'Damage', dice: 1, sides: 10, type: 'persistent fire' }} /></span>}
               {namedSource === 'Bloody Fang' && ability.name === 'Sweeping Slash'
                 && <span onClick={event => event.stopPropagation()}>
-                  <DamageRoll name="Sweeping Slash" toggleResult resultOnButton omitDamageLabel
-                    damage={{ label: 'Damage', dice: 15, sides: 6, type: 'slashing' }} />
-                  <DamageRoll name="Sweeping Slash bleed" toggleResult resultOnButton omitDamageLabel
-                    damage={{ label: 'Damage', dice: 1, sides: 6, type: 'persistent bleed' }} />
+                  <DamageRoll name="Sweeping Slash" toggleResult resultOnButton omitDamageLabel showFormula
+                    damage={{ label: 'Damage', dice: 15, sides: 6, type: 'slashing',
+                      additional: { dice: 1, sides: 6, type: 'persistent bleed' }, note: 'Persistent bleed on a failed save' }} />
                 </span>}
               {namedSource === 'Blade of the Black Sovereign' && ability.name === 'Electric Arc'
                 && <span onClick={event => event.stopPropagation()}><DamageRoll name="Electric Arc" toggleResult resultOnButton omitDamageLabel

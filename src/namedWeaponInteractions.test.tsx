@@ -339,15 +339,11 @@ it('rolls Bloody Fang Sweeping Slash and tracks each daily use', async () => {
     expect(details.open).toBe(false)
     expect(latest.weapons?.[0].sweepingSlashSpent).toEqual([1])
     expect(container.querySelector('[aria-label="1 of 2 Sweeping Slash uses remaining"]')).not.toBeNull()
-    for (const [label, formula, result] of [
-      ['Roll Sweeping Slash: Damage', '15d6 Slashing', ' 60 Slashing'],
-      ['Roll Sweeping Slash bleed: Damage', '1d6 Persistent Bleed', ' 4 Persistent Bleed'],
-    ]) {
-      const roll = container.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!
-      expect(roll.textContent).toBe(formula)
-      await act(async () => roll.click())
-      expect(roll.textContent).toBe(result)
-    }
+    const roll = container.querySelector<HTMLButtonElement>('[aria-label="Roll Sweeping Slash: Damage"]')!
+    expect(roll.textContent).toBe('15d6 Slashing + 1d6 Persistent Bleed')
+    expect(roll.title).toContain('Persistent bleed on a failed save')
+    await act(async () => roll.click())
+    expect(roll.textContent).toBe(' 60 Slashing + 4 Persistent Bleed')
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Restore Sweeping Slash use 2"]')!.click())
     expect(latest.weapons?.[0].sweepingSlashSpent).toEqual([])
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Spend Sweeping Slash use 2"]')!.click())

@@ -167,8 +167,9 @@ export function temporaryHpGrant(c: Character, entries: ContentEntry[]) {
   const rage = c.raging && (c.className === 'Barbarian' || activeFeatsNamed(c, 'Barbarian Dedication').length > 0)
     ? Math.max(0, c.level + abilityMod(c.abilities.con)) : 0
   const grants: { source: string; value: number }[] = []
-  const falseVitalityRank = c.falseVitalityRank
-  if (c.activeSpells?.includes('False Vitality') && falseVitalityRank !== undefined && Number.isInteger(falseVitalityRank)
+  const automaticVitalityRank = dailySpellRank(c, entries, 'False Vitality')
+  const falseVitalityRank = automaticVitalityRank ?? c.falseVitalityRank
+  if ((automaticVitalityRank !== undefined || c.activeSpells?.includes('False Vitality')) && falseVitalityRank !== undefined && Number.isInteger(falseVitalityRank)
     && falseVitalityRank >= 2 && falseVitalityRank <= 10)
     grants.push({ source: 'False Vitality', value: 10 + 3 * (falseVitalityRank - 2) })
   if (isFeatEffectActive(c, 'Heroic Defiance'))
@@ -3047,6 +3048,8 @@ export const isQuantumMultitoolAppendage = (name: string) =>
   /^quantum multitool appendage(?:\s*\((?:commercial|tactical)\))?$/i.test(name.trim())
 
 export function hasDailyAugmentationActivation(entry: ContentEntry) {
+  if (entry.systems.includes('sf2e') && /^Charmed Smile(?: \((?:Commercial|Tactical|Advanced)\))?$/i.test(entry.name))
+    return /\((?:Tactical|Advanced)\)$/i.test(entry.name)
   if (entry.systems.includes('sf2e') && isQuantumMultitoolAppendage(entry.name))
     return !/\(tactical\)$/i.test(entry.name.trim())
   const actionIds = String(entry.data.item_activation_action_ids ?? '').split(',').map(actionId => actionId.trim())
@@ -10036,17 +10039,20 @@ export function adaptiveAdeptSlotRank(c: Character) {
 
 export function dailySpellAvailableRank(c: Character, entries: ContentEntry[], name: string) {
   if (!c.systems.includes('pf2e')
-    || !['Environmental Endurance', 'Mystic Armor'].includes(name)) return undefined
+    || !['Environmental Endurance', 'Mystic Armor', 'False Vitality'].includes(name)) return undefined
   return memoForCharacter(c, entries, 'daily-spell-rank', name, () => {
     const entry = spellsByName(entries, name).find(spell => spell.systems.includes('pf2e'))
     const duration = entry?.data.duration_text
-    if (typeof duration === 'string' && !/^until (?:your|the target's|the next) (?:next )?daily preparations/i.test(duration)) return undefined
+    if (name === 'False Vitality') {
+      if (typeof duration === 'string' && !/^8 hours?$/i.test(duration.trim())) return undefined
+      if (typeof duration !== 'string' && typeof entry?.data.duration === 'number' && entry.data.duration !== 28800) return undefined
+    } else if (typeof duration === 'string' && !/^until (?:your|the target's|the next) (?:next )?daily preparations/i.test(duration)) return undefined
     const ranks = [
       ...(c.spells ?? []).filter(spell => spell.name === name).map(spell => Math.max(spell.rank, Math.ceil(c.level / 2))),
       ...selectedClassSpellSlots(c, entries).filter(slot => slot.value === name || spellsById(entries, slot.value).some(spell => spell.name === name)).map(slot => slot.rank),
       ...grantedFeatSpells(c, entries).filter(grant => grant.entry.name === name).map(grant => grant.rank),
       ...itemSpells(c, entries).filter(spell => spell.name === name
-        && (name === 'Mystic Armor' || /^Frost Furs(?: Hide Armor)?$/.test(spell.source.name))).map(spell => spell.rank),
+        && (name === 'Mystic Armor' || name === 'False Vitality' || /^Frost Furs(?: Hide Armor)?$/.test(spell.source.name))).map(spell => spell.rank),
     ].filter(rank => rank >= (entry?.level ?? (name === 'Environmental Endurance' ? 2 : 1)))
     return ranks.length ? Math.max(...ranks) : undefined
   })
@@ -11235,10 +11241,13 @@ export function effectiveHandwraps(c: Character, entries: ContentEntry[] = []): 
   }
   const automatic = automaticWeaponFundamentals(c.level)
   const potency = Math.max(handwraps.potency, automatic.potency)
-  const free = [...(potency >= 2 ? ['Grappling'] : []), ...(potency >= 3 ? ['Shoving'] : [])]
+  const mutagenist = alchemistFields(c, entries).includes('Mutagenist')
+  const free = [...(potency >= 2 ? ['Grappling'] : []), ...(potency >= 3
+    ? [mutagenist ? c.level >= 15 ? 'Corrosive (Greater)' : 'Corrosive' : 'Shoving'] : [])]
   const runeLimit = maxPropertyRunes(potency, 'Orichalcum')
   const runes = free.length
-    ? [...free, ...handwraps.runes.filter(rune => !free.includes(runeName(rune)))].slice(0, runeLimit)
+    ? [...free, ...handwraps.runes.filter(rune => !free.some(fixed => runeBaseName(fixed) === runeBaseName(rune))
+      && !(mutagenist && potency >= 3 && runeBaseName(rune) === 'Shoving'))].slice(0, runeLimit)
     : handwraps.runes
   return { ...handwraps, material: 'Orichalcum', potency, striking: Math.max(handwraps.striking, automatic.striking), runes }
 }
