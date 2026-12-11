@@ -4,8 +4,12 @@ import type { ContentEntry, GameSystem } from './types'
 
 // Reading and sorting the whole official catalog is expensive, so reuse it until the content table changes.
 const fullCache = new Map<string, Promise<ContentEntry[]>>()
+let featCache: Promise<ContentEntry[]> | undefined
 Dexie.on('storagemutated', parts => {
-  if (Object.keys(parts).some(key => key.includes('/content/'))) fullCache.clear()
+  if (Object.keys(parts).some(key => key.includes('/content/'))) {
+    fullCache.clear()
+    featCache = undefined
+  }
 })
 
 function visibleSorted(all: ContentEntry[], enabled: GameSystem[]) {
@@ -22,7 +26,14 @@ function cacheFullCatalog(key: string, entries: Promise<ContentEntry[]>) {
 }
 
 export function readFeatCatalog(enabled: GameSystem[]) {
-  const all = db.content.toArray()
+  let all = featCache
+  if (!all) {
+    all = db.content.toArray()
+    featCache = all
+    void all.catch(() => {
+      if (featCache === all) featCache = undefined
+    })
+  }
   const cacheKey = [...enabled].sort().join(',')
   if (!fullCache.has(cacheKey)) {
     const systems = [...enabled]
@@ -31,7 +42,8 @@ export function readFeatCatalog(enabled: GameSystem[]) {
       systems,
     )))
   }
-  return all
+  // Keep live queries subscribed when the complete feat-check catalog is cached.
+  return Promise.resolve(db.content.count()).then(() => all)
 }
 
 export async function readCatalog(full: boolean, enabled: GameSystem[], readyKey: string, requestKey: string) {
