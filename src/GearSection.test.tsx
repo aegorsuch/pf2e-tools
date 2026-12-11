@@ -80,6 +80,7 @@ it('applies installed Neural Dampener grade resistance and conditional mental de
     const markup = renderToStaticMarkup(<Augmentations c={c} entries={[entry]} save={() => {}} />)
     expect(markup).toContain('Raise Mental Defenses')
     expect(markup).toContain(`Spend ${name} use 1`)
+    expect(markup).not.toContain('Once per day, gain a circumstance bonus to Will saves and Will DC against mental effects for 1 minute.')
   }
 })
 
