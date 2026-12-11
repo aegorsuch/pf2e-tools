@@ -8,7 +8,7 @@ import { EntryDescription } from './EntryDescription'
 import { DeferredDetails } from './DeferredDetails'
 import { SearchableSelect } from './SearchableSelect'
 import { DamageRoll, SpellActions } from './SpellDamage'
-import { energyPotionTypes, potionChange, potionEffect, potionRoll, untypedEnergyPotion } from './potions'
+import { activePotionEffects, energyPotionTypes, potionChange, potionEffect, potionRoll, untypedEnergyPotion } from './potions'
 import { gradedItemBase } from './gradedItems'
 import type { Character } from './types'
 
@@ -185,6 +185,14 @@ export function PotionRolls({ name }: { name: string }) {
   </span>
 }
 
+export function CheetahElixirToggle({ c, save, name }: Pick<SectionProps, 'c' | 'save'> & { name: string }) {
+  const effect = potionEffect(name)
+  if (effect?.family !== "Cheetah's Elixir") return null
+  return <input type="checkbox" aria-label={`${effect.label} active (inventory)`}
+    checked={activePotionEffects(c).some(active => active.label === effect.label)}
+    onChange={event => save(potionChange(c, effect.label, event.target.checked))} />
+}
+
 export function DailyCraftedInventory({ c, entries, save, scrolls = false, category, hideHeading = false, sectioned = false }: SectionProps & {
   scrolls?: boolean; category?: 'Elixirs' | 'Potions' | 'Talismans' | 'Other'; hideHeading?: boolean; sectioned?: boolean
 }) {
@@ -242,7 +250,8 @@ export function DailyCraftedInventory({ c, entries, save, scrolls = false, categ
           : <span>{stack.reduce((sum, row) => sum + row.item.remaining, 0)}</span>}
         {item.rank && <SpellActions c={c} name={item.name} rank={item.rank} entry={entry}
           spellcastingModifier={ability ? abilityMod(c.abilities[ability]) : undefined} />}
-        {!scrolls && group === 'Potions' && <PotionRolls name={item.name} />}
+        {!scrolls && group === 'Elixirs' && <CheetahElixirToggle c={c} save={save} name={item.name} />}
+        {!scrolls && (group === 'Potions' || group === 'Elixirs') && <PotionRolls name={item.name} />}
         {!scrolls && !['Potions', 'Talismans'].includes(group) && <button type="button" aria-label={`Use crafted ${name}`}
           onClick={() => confirmRemoval(`crafted item "${name}"`, () => {
             save({ dailyItemPreparations: consumeCraftedItem(c, source, index),

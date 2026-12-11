@@ -7,6 +7,9 @@ const ENERGY_POTIONS = ['Energy Breath Potion', 'Potion of Retaliation']
 const HEALING: Record<string, [number, number]> = {
   Minor: [1, 0], Lesser: [2, 5], Moderate: [3, 10], Greater: [6, 20], Major: [8, 30],
 }
+const ELIXIR_HEALING: Record<string, [number, number]> = {
+  Minor: [1, 0], Lesser: [3, 6], Moderate: [5, 12], Greater: [7, 18], Major: [8, 21], True: [10, 27],
+}
 const RETALIATION: Record<string, [number, number]> = {
   Minor: [0, 0], Lesser: [1, 4], Moderate: [2, 4], Greater: [3, 6], Major: [4, 8],
 }
@@ -15,8 +18,8 @@ const ROARING: Record<string, [number, number]> = { Lesser: [4, 24], Moderate: [
 
 function potionParts(name: string) {
   const label = equipmentDisplayName(name)
-  const grade = /\s+\((Minor|Lesser|Moderate|Greater|Major)\)$/.exec(label)?.[1]
-  const typed = label.replace(/\s+\((Minor|Lesser|Moderate|Greater|Major)\)$/, '')
+  const grade = /\s+\((Minor|Lesser|Moderate|Greater|Major|True)\)$/.exec(label)?.[1]
+  const typed = label.replace(/\s+\((Minor|Lesser|Moderate|Greater|Major|True)\)$/, '')
   const energy = POTION_ENERGIES.find(type => typed.endsWith(`(${type})`))
   const family = energy ? typed.slice(0, -energy.length - 3) : typed
   return { label, family, grade, energy }
@@ -52,6 +55,10 @@ export function potionRoll(name: string, selectedEnergy = ''): Damage | undefine
   if (family === 'Healing Potion') {
     const healing = HEALING[grade ?? 'Minor']
     return healing && { label: 'Healing', dice: healing[0], sides: 8, bonus: healing[1], type: 'HP' }
+  }
+  if (family === 'Elixir of Life') {
+    const healing = ELIXIR_HEALING[grade ?? 'Minor']
+    return healing && { label: 'Healing', dice: healing[0], sides: 6, bonus: healing[1], type: 'HP' }
   }
   if (family === 'Potion of Retaliation') {
     const damage = RETALIATION[grade ?? 'Minor']

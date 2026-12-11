@@ -1,6 +1,5 @@
 import { Info, SourceNote } from './Info'
 import { activeMutagens, canUseTwoMutagens, isSupportedMutagen, mutagenChange } from './mutagens'
-import { energyMutagenType } from './energyMutagen'
 import { confirmRemoval } from './confirmRemoval'
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -69,7 +68,7 @@ import { arcaneThesisOptions, selectedArcaneThesis, VERSATILE_THESIS_FEAT, type 
 import { fatalMethodOptions, selectedFatalMethod, type FatalMethod } from './fatalMethods'
 import { WitchwarperAnchor } from './WitchwarperFeatures'
 import { ScrollAdept as ScrollAdeptBase, OwnedScrollSpell, OwnedSpellChip, ViperSpellGems as ViperSpellGemsBase } from './ScrollsSection'
-import { DailyCraftedInventory as DailyCraftedInventoryBase, DailyCraftingAdd, DailyCraftingPreparations } from './DailyCraftingSection'
+import { CheetahElixirToggle, DailyCraftedInventory as DailyCraftedInventoryBase, DailyCraftingAdd, DailyCraftingPreparations, PotionRolls } from './DailyCraftingSection'
 import { craftedElixirCount, craftedItemCount, craftedPotionCount, dailyCraftingSources, dailyPreparationCount, withUpgradedCraftedTalismans } from './dailyCrafting'
 import { selectedShoantiEmblem } from './shoantiEmblem'
 
@@ -513,11 +512,12 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
         && item.qty === (c.dailyCrafting?.[gadgetBaseName(entry.name).trim().toLowerCase()] ?? 0) * 4
         && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={munitionsPrepared} />}
       <KillersBeltRoll name={item.name} entry={entry} level={c.level} />
-      {entry && isSupportedMutagen(entry) && !energyMutagenType(gradedItemBase(entry)) && <label><input type="checkbox" aria-label={`Active ${gradedItemBase(entry)}`}
+      {entry && isSupportedMutagen(entry) && <label><input type="checkbox" aria-label={`Active ${gradedItemBase(entry)}`}
         checked={activeMutagens(c, entries).some(mutagen => mutagen.name === gradedItemBase(entry))}
         disabled={canUseTwoMutagens(c, entries) && activeMutagens(c, entries).length >= 2
           && !activeMutagens(c, entries).some(mutagen => mutagen.name === gradedItemBase(entry))}
         onChange={event => save(mutagenChange(c, entries, gradedItemBase(entry), event.target.checked))} /></label>}
+      {group === 'Elixirs' && <><CheetahElixirToggle c={c} save={save} name={item.name} /><PotionRolls name={item.name} /></>}
       {entry && <EnergyMutagenActions c={c} entries={entries} save={save} name={gradedItemBase(entry)} />}
       {!locked && <button onClick={() => confirmRemoval(`gear "${item.name}"`, () => {
         const nextMods = { ...c.mechanicGrenadeMods }

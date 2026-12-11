@@ -76,6 +76,46 @@ it('groups daily-crafted elixirs separately from other crafted items', () => {
     .not.toContain('Cheetah&#x27;s Elixir')
 })
 
+it('rolls crafted Elixir of Life and synchronizes crafted Cheetah status without consuming either', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+  const entries = ['Elixir of Life (True)', "Cheetah's Elixir (Greater)"].map(name => ({
+    ...potion, id: name, name, level: 19, traits: ['Alchemical', 'Consumable', 'Elixir'],
+  }))
+  let latest: Character = { ...character, className: 'Fighter', equipment: [], level: 20,
+    dailyItemPreparations: { 'advanced-alchemy': entries.map(entry =>
+      ({ entryId: entry.id, name: entry.name, quantity: 1, remaining: 1 })) } }
+  function Sheet() {
+    const [c, setCharacter] = useState(latest)
+    latest = c
+    const save = (patch: Partial<Character>) => setCharacter(previous => ({ ...previous, ...patch }))
+    return <><DailyCraftedInventory c={c} entries={entries} save={save} category="Elixirs" />
+      <StatusesContent c={c} entries={entries} save={save} /></>
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<Sheet />))
+    const roll = container.querySelector<HTMLButtonElement>('[aria-label="Roll Elixir of Life (True): Healing"]')!
+    expect(roll.textContent?.trim()).toBe('10d6+27')
+    await act(async () => roll.click())
+    expect(roll.textContent?.trim()).toBe('37')
+    const inventory = container.querySelector<HTMLInputElement>('[aria-label="Cheetah\'s Elixir (Greater) active (inventory)"]')!
+    const status = container.querySelector<HTMLInputElement>('[aria-label="Cheetah\'s Elixir (Greater) active (statuses)"]')!
+    await act(async () => inventory.click())
+    expect(status.checked).toBe(true)
+    await act(async () => status.click())
+    expect(inventory.checked).toBe(false)
+    expect(latest.dailyItemPreparations?.['advanced-alchemy']?.map(item => item?.remaining)).toEqual([1, 1])
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    random.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})
+
 it.each([6, 20])('prepares Scroll Esoterica through one plus at level %i without formulas and clears a scroll slot', async level => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)

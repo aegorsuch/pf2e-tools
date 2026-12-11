@@ -32,6 +32,14 @@ it('rolls every official healing and retaliation grade, including fixed minor re
   expect(potionRoll('Potion of Flying')).toBeUndefined()
 })
 
+it('rolls each Elixir of Life grade', () => {
+  for (const [grade, dice, bonus] of [['Minor', 1, 0], ['Lesser', 3, 6], ['Moderate', 5, 12],
+    ['Greater', 7, 18], ['Major', 8, 21], ['True', 10, 27]] as const) {
+    expect(potionRoll(`Elixir of Life (${grade})`)).toMatchObject({ label: 'Healing', dice, sides: 6, bonus, type: 'HP' })
+  }
+  expect(potionRoll('True Elixir of Life')).toEqual(potionRoll('Elixir of Life (True)'))
+})
+
 it('uses official energy breath and roaring damage, DCs, areas and saves', () => {
   for (const [grade, dice, dc] of [['Lesser', 4, 23], ['Moderate', 6, 29], ['Greater', 10, 37]] as const) {
     expect(potionRoll(`Energy Breath Potion (Acid) (${grade})`))

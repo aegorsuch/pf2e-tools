@@ -45,10 +45,24 @@ it('shows elixirs under their own heading instead of equipment or mutagens', () 
   const html = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
   expect(html).toContain('<strong>Elixirs</strong><span>2 Items</span>')
   expect(html).toContain('Cheetah&#x27;s Elixir (Lesser)')
+  expect(html).toContain('Cheetah&#x27;s Elixir (Lesser) active (inventory)')
   expect(html).not.toContain('<strong>Mutagens</strong>')
 })
 
-it('keeps Energy Mutagen activation in statuses without duplicate inventory controls', () => {
+it('shows Elixir of Life healing in inventory', () => {
+  const entry: ContentEntry = { id: 'life', name: 'Elixir of Life (True)', kind: 'item', systems: ['pf2e'], source: 'official',
+    level: 19, traits: ['Alchemical', 'Consumable', 'Elixir'], description: '', data: {}, effects: [], updatedAt: 0 }
+  const c: Character = { id: 'life', name: 'Test', systems: ['pf2e'], level: 20,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],
+    equipment: [{ name: entry.name, qty: 2 }], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  content.entries = [entry]
+  onTestFinished(() => { content.entries = [] })
+  const html = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
+  expect(html).toContain('Roll Elixir of Life (True): Healing')
+  expect(html).toContain('10d6+27')
+})
+
+it('shows Energy Mutagen activation in statuses and inventory', () => {
   const name = 'Energy Mutagen (Acid) (Major)'
   const entry: ContentEntry = { id: 'energy-mutagen', name, kind: 'item', systems: ['pf2e'], source: 'official',
     level: 17, traits: ['Alchemical', 'Consumable', 'Mutagen'], description: '', data: {}, effects: [], updatedAt: 0 }
@@ -61,7 +75,7 @@ it('keeps Energy Mutagen activation in statuses without duplicate inventory cont
   const html = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
   expect(html).toContain('Energy Mutagen (Acid) active (statuses)')
   expect(html).toContain('12d6 Acid')
-  expect(html).not.toContain('Active Energy Mutagen (Acid)')
+  expect(html).toContain('Active Energy Mutagen (Acid)')
   expect(html).not.toContain('Minutes remaining')
   expect(html).not.toContain('Unleash Energy: 30-foot cone')
 })
