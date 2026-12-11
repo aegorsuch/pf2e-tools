@@ -199,7 +199,7 @@ export function makeNamedArmorEntries(entries: ContentEntry[], runes: { name: st
         && entry.systems.includes('pf2e') && entry.name.toLowerCase() === baseName.toLowerCase())
         ?? (baseName === HEAVY_HIDE_ARMOR.name && entries.some(entry => entry.kind === 'armor'
           && !entry.deleted && entry.systems.includes('pf2e') && entry.name === 'Hide Armor') ? HEAVY_HIDE_ARMOR : undefined))
-      const enchantments = [...item.description.matchAll(/\+([1-4])\s+([^.!?\n]{0,100}?)\b(?:leather armor|heavy hide armor|hide armor|elven chain|bastion plate|full plate|breastplate|leaf weave|mantis shell|scroll robes|explorer.{1,4}s clothing)\b/gi)]
+      const enchantments = [...item.description.matchAll(/\+([1-4])\s+([^.!?\n]{0,100}?)\b(?:leather armor|heavy hide armor|hide armor|elven chain|bastion plate|full plate|breastplate|leaf weave|mantis shell|scroll robes|ceramic plate|coral armor|scale mail|lattice armor|chain mail|explorer.{1,4}s clothing)\b/gi)]
       const enchantment = item.data.named_armor_source ? enchantments.at(-1) : enchantments[0]
       if (!base || /\belven chain\b/i.test(item.description) && !elven
         || !enchantment && !isScalingHideArmor(item.name) && !isScalingGrisantianArmor(item.name) && !item.data.named_armor_source) return []
@@ -208,6 +208,7 @@ export function makeNamedArmorEntries(entries: ContentEntry[], runes: { name: st
       const fixed: string[] = [
         ...(WEAVE_ARMORS.has(item.name) ? ['Moonweave (Major)', 'Sunweave (Major)'] : []),
         ...(SCALING_HIDE_BUILT_IN_RUNES[scalingHideName] ?? []),
+        ...(item.data.named_armor_source === 'Thunder Mail' ? ['Energy-Resistant (Greater): Electricity'] : []),
       ]
       const candidates = [...runes]
       for (const name of ['Fortification', 'Fortification (Greater)']) {
@@ -252,7 +253,8 @@ export function makeNamedArmorEntries(entries: ContentEntry[], runes: { name: st
           ...(scalingHideName || isScalingGrisantianArmor(item.name)
             ? { named_armor_material: 'Grisantian Hide', automatic_fundamentals: true } : {}),
           ...(quiet ? { check_penalty: 0 } : {}),
-          ...(hasFortification ? { bulk: Number(item.baseOverride ? base.data.bulk : item.data.bulk ?? base.data.bulk)
+          ...(hasFortification ? { bulk: Number(item.baseOverride || item.data.named_armor_source === 'Impenetrable Scale'
+            ? base.data.bulk : item.data.bulk ?? base.data.bulk)
             + Number(thickening?.[1] ?? 1),
             strength: Number(base.data.strength) + Number(thickening?.[2] ?? 1) } : {}),
           ...(elven ? { named_armor_elven: true, named_armor_material: /\bhigh-grade elven chain\b/i.test(item.description) ? 'High-grade dawnsilver elven chain' : 'Dawnsilver elven chain' } : {}),

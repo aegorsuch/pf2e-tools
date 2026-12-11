@@ -16,7 +16,7 @@ import { armigerArmorEntry, automaticArmorFundamentals, automaticArmorPropertyRu
 export { INITIATE_TRAINING, ancestryFeatTraits, featTakenLevel, hasCyborgHeritage, selectedFeatEntry } from './featChoices'
 import { getSettings } from './settings'
 import { isUnifiedLegionShield, REMOVED_FULL_PLATE_NAMES, UNIFIED_LEGION_SHIELD, unifiedLegionMaterial } from './namedArmor'
-import { additionalArmorActive, additionalArmorHeroism, additionalArmorName, additionalArmorSaveNotes, scaleAdditionalArmor, scalingAdditionalArmorName } from './additionalArmor'
+import { additionalArmorActive, additionalArmorHeroism, additionalArmorName, additionalArmorSaveNotes, isScalingAdditionalArmor, scaleAdditionalArmor, scalingAdditionalArmorName } from './additionalArmor'
 import { memoForCharacter } from './characterMemo'
 import { selectedShoantiEmblem } from './shoantiEmblem'
 import { BEASTMASTER_FEATS, beastmasterRequirementMissing } from './beastmasterFeats'
@@ -78,8 +78,9 @@ export const signed = (n: number) => (n >= 0 ? `+${n}` : String(n))
 
 export function conditionValue(c: Character, name: 'frightened' | 'sickened' | 'enfeebled' | 'doomed' | 'drained') {
   const value = c.conditions?.[name]
-  const armorCurse = name === 'drained' && c.sanctification === 'Holy'
-    && c.armors?.some(armor => armor.worn && additionalArmorName(armor.name) === 'Unholy Full Plate') ? 2 : 0
+  const armorCurse = name === 'drained' && c.armors?.some(armor => armor.worn
+    && (c.sanctification === 'Holy' && additionalArmorName(armor.name) === 'Unholy Full Plate'
+      || c.sanctification === 'Unholy' && additionalArmorName(armor.name) === 'Holy Chain Mail')) ? 2 : 0
   return Math.max(armorCurse, typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : 0)
 }
 
@@ -4846,10 +4847,15 @@ export function movementSpeeds(c: Character, entries: ContentEntry[], options: M
   const atLandSpeed = (name: string, source: string) => ({ name, feet: land, source, status: landStatus })
   const features = activeAnimalFeatures(c, entries)
   const divingArmor = wornArmor(c, entries)
-  const deepDive = divingArmor && armorEntry(c, entries, divingArmor.name, divingArmor.id)?.data.named_armor_source === 'Deep Sea Plate'
+  const divingEntry = divingArmor && armorEntry(c, entries, divingArmor.name, divingArmor.id)
+  const deepDive = divingArmor && divingEntry?.data.named_armor_source === 'Deep Sea Plate'
     && additionalArmorActive(divingArmor, 'Deep Dive')
   const movement: { name: string; feet: number; source: string; status: number }[] = [
     ...(deepDive ? [{ ...atLandSpeed('Swim', `${divingArmor.name}: Deep Dive (depth at most 500 feet)`), feet: Math.floor(land / 2) }] : []),
+    ...(divingEntry?.data.named_armor_source === 'Reef Heart'
+      ? [{ ...atLandSpeed('Swim', divingEntry.name), feet: divingEntry.level >= 15 ? land : Math.floor(land / 2) }] : []),
+    ...(divingEntry?.data.named_armor_source === 'Holy Chain' && additionalArmorActive(divingArmor, 'Celestial Flight')
+      ? [fixed('Fly', 30, `${divingEntry.name}: Celestial Flight`)] : []),
     ...(swimmingPotion ? [atLandSpeed('Swim', swimmingPotion.label)] : []),
     ...(flyingPotion ? [fixed('Fly', 40, flyingPotion.label)] : []),
     ...(c.systems.includes('pf2e') && hasDivineIntercession(c, 'Desna', 'major-boon')
@@ -8359,6 +8365,8 @@ export function resistances(c: Character, entries: ContentEntry[]) {
   const armor = wornArmor(c, entries)
   if (armor) {
     const source = armorEntry(c, entries, armor.name, armor.id)
+    if (source?.data.named_armor_source === 'Impenetrable Scale' && armor.namedArmorVioletScales)
+      out.push({ damage: 'physical', value: Math.min(8, Math.max(0, armor.namedArmorVioletScales)), source: source.name })
     if (source?.data.named_armor_source === 'Blast Suit' && additionalArmorActive(armor, 'Activation 1'))
       out.push({ damage: 'all damage from area effects and scatter splash damage', value: 5, source: source.name })
     if (source?.data.named_armor_source === 'Victory Plate'
@@ -8667,6 +8675,8 @@ export function armorClassBreakdown(c: Character, entries: ContentEntry[]): Tota
     notes.push(`${armor.name}: not off-guard from creatures flanking you; other causes of off-guard still apply.`)
   if (armor?.data.named_armor_source === 'Bismuth Armor')
     notes.push(`${armor.name}: Reflect Shine reaction grants +2 circumstance AC against the triggering magical attack; on a miss, caster is dazzled for 1 round. Once per hour; circumstance bonuses do not stack.`)
+  if (armor?.data.named_armor_source === 'Holy Chain')
+    notes.push(`${armor.name}: +1 circumstance AC against fiends; circumstance bonuses do not stack.`)
   if (armor?.data.named_armor_source === 'Dragonplate') {
     const damage: Record<string, string> = { Arcane: 'force', Divine: 'spirit', Occult: 'mental', Primal: 'poison' }
     const type = damage[String(armor.data.named_armor_dragon_tradition)]
@@ -10562,7 +10572,7 @@ export function armorEntry(c: Character, entries: ContentEntry[], name: string, 
     ?? namedArmorEntries(entries).find(entry => entry.name === resolvedName)
     ?? (resolvedName === HEAVY_HIDE_ARMOR.name ? HEAVY_HIDE_ARMOR : undefined)
   let scaled = scaleAdditionalArmor(scaleInheritorPlate(entry, c.level), c.level,
-    entry && ['Tales in Timber Wooden Breastplate', 'Tulgey Wood Breastplate'].includes(entry.name) ? namedArmorEntries(entries) : [], name)
+    entry && isScalingAdditionalArmor(entry.name) ? namedArmorEntries(entries) : [], name)
   const saved = scaled?.data.named_armor_source === 'Powered Full Plate'
     ? c.armors?.find(armor => armorId ? armor.id === armorId : additionalArmorName(armor.name) === resolvedName) : undefined
   if (scaled && saved && saved.namedArmorFuelBonus !== undefined && additionalArmorActive(saved, 'Activation 1'))

@@ -41,6 +41,23 @@ const NAMES: Record<string, string> = {
   'Tulgey Wood Breastplate': 'Tulgey Wood Breastplate',
   'Tulgey Wood Breastplate (Greater)': 'Tulgey Wood Breastplate (Greater)',
   'Vernai Shell': 'Vernai Mantis Shell',
+  'Aeon Armor': 'Aeon Armor Ceramic Plate',
+  'Reef Heart': 'Reef Heart Coral Armor',
+  'Reef Heart (Greater)': 'Reef Heart Coral Armor (Greater)',
+  'Impenetrable Scale': 'Impenetrable Scale Mail',
+  'Mamlambo Scale': 'Mamlambo Scale Mail',
+  'Energizing Lattice': 'Energizing Lattice Armor',
+  'Holy Chain': 'Holy Chain Mail',
+  "Leopard's Armor": "Leopard's Armor Chain Mail",
+  'Message Mail': 'Message Chain Mail',
+  'Mitigation Mail': 'Mitigation Chain Mail',
+  'Greater Mitigation Mail': 'Mitigation Chain Mail (Greater)',
+  'Major Mitigation Mail': 'Mitigation Chain Mail (Major)',
+  'Parachute Mail': 'Parachute Chain Mail',
+  'Reactive Mail': 'Reactive Chain Mail',
+  'Greater Reactive Mail': 'Reactive Chain Mail (Greater)',
+  'Major Reactive Mail': 'Reactive Chain Mail (Major)',
+  'Thunder Mail': 'Thunder Chain Mail',
 }
 const normalize = (name: string) => name.replace(/[\u2018\u2019]/g, "'")
 const SOURCE_FAMILIES: Record<string, string> = {
@@ -64,7 +81,14 @@ const SCALING_WOOD_ARMORS: Record<string, string> = {
   'Tales in Timber Wooden Breastplate (Greater)': 'Tales in Timber Wooden Breastplate',
   'Tales in Timber Wooden Breastplate (Major)': 'Tales in Timber Wooden Breastplate',
   'Tulgey Wood Breastplate (Greater)': 'Tulgey Wood Breastplate',
+  'Reef Heart Coral Armor (Greater)': 'Reef Heart Coral Armor',
+  'Mitigation Chain Mail (Greater)': 'Mitigation Chain Mail',
+  'Mitigation Chain Mail (Major)': 'Mitigation Chain Mail',
+  'Reactive Chain Mail (Greater)': 'Reactive Chain Mail',
+  'Reactive Chain Mail (Major)': 'Reactive Chain Mail',
 }
+const SCALING_ARMOR_NAMES = new Set(Object.values(SCALING_WOOD_ARMORS))
+export const isScalingAdditionalArmor = (name: string) => SCALING_ARMOR_NAMES.has(name)
 export const scalingAdditionalArmorName = (name: string) => {
   const resolved = additionalArmorName(name)
   return SCALING_WOOD_ARMORS[resolved] ?? resolved
@@ -102,7 +126,7 @@ export function armorContentsRemovalChange(c: Character, armor: OwnedArmor): Par
 
 const BODY = '\n\n---\n\n'
 function gradeRules(item: ContentEntry) {
-  const headers = [...item.description.matchAll(/\n\n((?:Greater )?(?:Hero[’']s Plate|Plate of Yled|Victory Plate|Tales in Timber|Tulgey Wood Breastplate)(?: \([^\n)]+\))?)\n\nSource\b/g)]
+  const headers = [...item.description.matchAll(/\n\n((?:(?:Greater|Major) )?(?:Hero[’']s Plate|Plate of Yled|Victory Plate|Tales in Timber|Tulgey Wood Breastplate|Reef Heart|Mitigation Mail|Reactive Mail)(?: \([^\n)]+\))?)\n\nSource\b/g)]
   if (!headers.length) return item.description
   const selected = headers.findIndex(header => normalize(header[1]) === normalize(item.name))
   let common = item.description.slice(0, headers[0].index)
@@ -113,18 +137,27 @@ function gradeRules(item: ContentEntry) {
   if (Number.isFinite(price) && price > 0)
     common = common.replace(/(\bPrice\s+)[\d,]+(?:\.\d+)?\s*(?:gp|sp|cp|pp)\b/,
       (_, label: string) => `${label}${(price / 100).toLocaleString('en-US')} gp`)
-  const enchantedArmor = /\+[1-4]\s+[^.!?\n]{0,100}?\b(?:full plate|wooden breastplate)\b/i
+  const enchantedArmor = /\+[1-4]\s+[^.!?\n]{0,100}?\b(?:full plate|wooden breastplate|coral armor|chain mail)\b/i
   const enhancement = enchantedArmor.exec(change)?.[0]
   if (enhancement) common = common.replace(enchantedArmor, enhancement)
   const dc = /\bDC is (\d+)\b/.exec(change)?.[1]
   if (dc) common = common.replace(/\bDC \d+\b/g, `DC ${dc}`)
+  const healing = /\bhealing is increased to (\d+d\d+\+\d+)/i.exec(change)?.[1]
+  if (healing) common = common.replace(/\b5d10\+10\b/g, healing)
+  const damage = /\bdamage increases to (\d+d\d+)/i.exec(change)?.[1]
+  const save = /\bDC increases to (\d+)/i.exec(change)?.[1]
+  if (damage) common = common.replace(/\b2d8\b/g, damage)
+  if (save) common = common.replace(/\bDC 20\b/g, `DC ${save}`)
+  if (normalize(item.name) === 'Reef Heart (Greater)')
+    common = common.replace('equal to half your land Speed', 'equal to your full land Speed')
   return [common, change].filter(Boolean).join('\n\n')
 }
 
 export function prepareAdditionalArmor(item: ContentEntry, entries: ContentEntry[]) {
   const source = normalize(item.name)
   if (!Object.hasOwn(NAMES, source)) return item
-  const family = SOURCE_FAMILIES[source] ?? source
+  const family = SOURCE_FAMILIES[source] ?? (source.includes('Mitigation Mail') ? 'Mitigation Mail'
+    : source.includes('Reactive Mail') ? 'Reactive Mail' : source.startsWith('Reef Heart') ? 'Reef Heart' : source)
   let description = gradeRules(item)
   if (source === 'Tales in Timber (Major)')
     description = description.replace(/\+2 item bonus to Nature\b/i, '+3 item bonus to Nature')
@@ -146,12 +179,14 @@ export function prepareAdditionalArmor(item: ContentEntry, entries: ContentEntry
     ...(family === "Hero's Plate" ? { resistances: 'mental=5', named_armor_fear_bonus: 1 } : {}),
     ...(source === 'Gleaming Cuirass' ? { named_armor_material: 'Silver (Standard-Grade)' } : {}),
     ...(source === 'Dragonplate' ? { named_armor_material: 'Dragonhide' } : {}),
+    ...(source === 'Impenetrable Scale' ? { named_armor_material: 'Adamantine (Standard-Grade)' } : {}),
+    ...(source === 'Holy Chain' ? { check_penalty: 0, speed_penalty: 0, bulk: 1 } : {}),
   } }
 }
 
 export function scaleAdditionalArmor(entry: ContentEntry | undefined, level: number, grades: ContentEntry[] = [], savedName = '') {
   if (!entry) return entry
-  if (['Tales in Timber Wooden Breastplate', 'Tulgey Wood Breastplate'].includes(entry.name)) {
+  if (isScalingAdditionalArmor(entry.name)) {
     const savedGrade = additionalArmorName(savedName)
     const family = grades.filter(grade => scalingAdditionalArmorName(grade.name) === entry.name)
     const savedLevel = family.find(grade => grade.name === savedGrade)?.level ?? entry.level
@@ -194,6 +229,7 @@ export function additionalArmorSaveNotes(entry: ContentEntry | undefined, armor:
     ? '+2 circumstance against inhaled toxins and olfactory effects while the air supply is active (1 hour; ends if broken).'
     : '+1 circumstance against inhaled toxins.')
   if (source === 'Gleaming Cuirass') notes.push('+1 circumstance against emotion or possession effects.')
+  if (source === 'Holy Chain') notes.push('+1 circumstance against fiends.')
   if (source === 'Dragonplate') {
     const damage: Record<string, string> = { Arcane: 'force', Divine: 'spirit', Occult: 'mental', Primal: 'poison' }
     const type = damage[String(entry.data.named_armor_dragon_tradition)]
@@ -220,6 +256,11 @@ export function additionalArmorSkillNotes(entry: ContentEntry | undefined, armor
   }
   if (source.startsWith('Tulgey Wood Breastplate') && skill === 'Intimidation')
     notes.push(`${source.endsWith('(Greater)') ? '+3 item against animals, dryads, and plants. ' : ''}Demoralize animals and plants without the shared-language penalty.`)
+  if (source === 'Holy Chain' && skill === 'Diplomacy') notes.push('+2 item against creatures other than fiends.')
+  if (source === "Leopard's Armor" && additionalArmorActive(armor, 'Activation 1')) {
+    if (skill === 'Intimidation') notes.push('+2 item to Demoralize.')
+    if (skill === 'Diplomacy' || skill === 'Society') notes.push('-2 penalty.')
+  }
   if (source === 'Mantis Plate' && skill === 'Athletics') notes.push('+2 item to Athletics DC only; not to Athletics checks.')
   if (source === 'Dragon Turtle Armor' && skill === 'Athletics') notes.push('Ignore armor check and Speed penalties when Swimming.')
   if (source === 'Tideplate' && ['Athletics', 'Acrobatics'].includes(skill))

@@ -4,9 +4,10 @@ import { act, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { mapAonHits } from './aon'
 import { additionalArmorHeroism, additionalArmorName, additionalArmorSkillNotes, armorContentsRemovalChange, isAdditionalArmor } from './additionalArmor'
-import { armorClass, armorEntry, armorSaveBonus, conditionValue, gearPickerEntries, movementSpeeds, oakenResilience, ownedArmors, propertyRunes, resistances, savingThrowBreakdown } from './builder'
+import { armorClass, armorClassBreakdown, armorEntry, armorSaveBonus, conditionValue, gearPickerEntries, movementSpeeds, oakenResilience, ownedArmors, propertyRunes, resistances, savingThrowBreakdown } from './builder'
 import { makeNamedArmorEntries, namedArmorAbilities } from './namedArmor'
 import { SpecificArmorAbilities } from './SpecificArmorAbilities'
+import { SkillsSection } from './SkillsSection'
 import { getSettings, updateSettings } from './settings'
 import { itemSpells } from './itemSpells'
 import { specificMagicItemName } from './equipmentGroups'
@@ -17,7 +18,7 @@ const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
 const entries = mapAonHits(hits.filter(hit => isAdditionalArmor(String(hit._source?.name))
   || hit._source?.category === 'armor'
   || ['Invisibility', 'Assisting', 'Ready', 'Fortification', 'Haste', 'Heroism', 'Sanctuary', 'Water Walk', 'Translocate',
-    'Safe Passage', 'Death Knell', 'Illusory Disguise', 'Oaken Resilience', 'Speak with Plants'].includes(String(hit._source?.name))), 'pf2e')
+    'Safe Passage', 'Death Knell', 'Illusory Disguise', 'Oaken Resilience', 'Speak with Plants', 'Message', 'Coral Eruption'].includes(String(hit._source?.name))), 'pf2e')
 const character: Character = {
   id: 'additional-armor', systems: ['pf2e'], name: 'Armor', level: 20,
   abilities: { str: 18, dex: 16, con: 10, int: 10, wis: 10, cha: 10 },
@@ -78,6 +79,150 @@ function Harness({ initial, catalog = entries }: { initial: Character; catalog?:
   </>
 }
 const state = (): Character => JSON.parse(screen.getByTestId('armor-state').textContent!)
+
+it('provides requested ceramic, coral, scale, lattice and chain armors', () => {
+  for (const [source, base, potency, resilient] of [
+    ['Aeon Armor', 'Ceramic Plate', 0, 0], ['Reef Heart', 'Coral Armor', 2, 1],
+    ['Impenetrable Scale', 'Scale Mail', 2, 2], ['Mamlambo Scale', 'Scale Mail', 1, 1],
+    ['Energizing Lattice', 'Lattice Armor', 2, 1], ['Holy Chain', 'Chain Mail', 2, 1],
+    ["Leopard's Armor", 'Chain Mail', 1, 1], ['Message Mail', 'Chain Mail', 1, 0],
+    ['Mitigation Mail', 'Chain Mail', 1, 1], ['Parachute Mail', 'Chain Mail', 0, 0],
+    ['Reactive Mail', 'Chain Mail', 0, 0], ['Thunder Mail', 'Chain Mail', 2, 2],
+  ] as const) {
+    const c = { ...character, level: source === 'Reef Heart' ? 12 : 1, armors: [own(source)] }
+    const entry = armorEntry(c, entries, source)
+    expect(entry, source).toMatchObject({ name: additionalArmorName(source), kind: 'armor',
+      data: { named_armor_base: base, named_armor_potency: potency, named_armor_resilient: resilient } })
+    expect(gearPickerEntries(entries, 'armor').some(item => item.name === entry?.name), source).toBe(true)
+    expect(ownedArmors(c, entries)[0], source).toMatchObject({ potency, resilient })
+  }
+})
+
+it('scales reef, mitigation and reactive mail effects and runes', () => {
+  for (const [name, level, resilient, text] of [
+    ['Reef Heart', 12, 1, 'half your land Speed'], ['Reef Heart', 15, 2, 'full land Speed'],
+    ['Mitigation Mail', 9, 1, '5d10+10'], ['Mitigation Mail', 13, 1, '8d10+15'],
+    ['Mitigation Mail', 17, 2, '11d10+20'], ['Reactive Mail', 5, 0, '2d8'],
+    ['Reactive Mail', 11, 1, '5d8'], ['Reactive Mail', 17, 2, '7d8'],
+  ] as const) {
+    const c = { ...character, level, armors: [own(name)] }
+    const entry = armorEntry(c, entries, name)!
+    expect(entry.description, `${name} ${level}`).toContain(text)
+    expect(ownedArmors(c, entries)[0].resilient, `${name} ${level}`).toBe(resilient)
+    expect(gearPickerEntries(entries, 'armor').filter(item => item.name === additionalArmorName(name))).toHaveLength(1)
+  }
+  for (const [saved, minimum] of [
+    ['Reef Heart (Greater)', 15], ['Greater Mitigation Mail', 13], ['Major Mitigation Mail', 17],
+    ['Greater Reactive Mail', 11], ['Major Reactive Mail', 17],
+  ] as const) {
+    expect(armorEntry({ ...character, level: 1 }, entries, saved)?.level, saved).toBe(minimum)
+  }
+})
+
+it('applies new worn armor effects and item spells at each grade', () => {
+  const previous = getSettings().innateAutoHeighten
+  updateSettings({ innateAutoHeighten: false })
+  onTestFinished(() => updateSettings({ innateAutoHeighten: previous }))
+  for (const [level, factor, rank] of [[12, 0.5, 4], [15, 1, 7]] as const) {
+    const c = { ...character, level, armors: [own('Reef Heart')] }
+    const movement = movementSpeeds(c, entries)
+    expect(movement.find(speed => speed.name === 'Swim')?.feet)
+      .toBe(Math.floor(movement.find(speed => speed.name === 'Land')!.feet * factor))
+    expect(itemSpells(c, entries)).toContainEqual(expect.objectContaining({ name: 'Coral Eruption', rank }))
+  }
+  const holy = { ...character, sanctification: 'Unholy' as const,
+    armors: [own('Holy Chain', { namedArmorActive: ['Celestial Flight'] })] }
+  expect(armorEntry(holy, entries, 'Holy Chain')?.data).toMatchObject({ speed_penalty: 0, check_penalty: 0, bulk: 1 })
+  expect(conditionValue(holy, 'drained')).toBe(2)
+  expect(movementSpeeds(holy, entries)).toContainEqual(expect.objectContaining({ name: 'Fly', feet: 30 }))
+  const unworn = { ...holy, armors: [own('Holy Chain', { worn: false, namedArmorActive: ['Celestial Flight'] })] }
+  expect(conditionValue(unworn, 'drained')).toBe(0)
+  expect(movementSpeeds(unworn, entries)).not.toContainEqual(expect.objectContaining({ name: 'Fly' }))
+  expect(armorClassBreakdown(holy, entries).notes?.join(' ')).toContain('+1 circumstance AC against fiends')
+  expect(savingThrowBreakdown(holy, entries, 'Will').notes?.join(' ')).toContain('+1 circumstance against fiends')
+  const c = { ...character, armors: [own('Impenetrable Scale', { namedArmorVioletScales: 4 })] }
+  expect(armorEntry(c, entries, 'Impenetrable Scale')?.data).toMatchObject({
+    bulk: 3, named_armor_material: 'Adamantine (Standard-Grade)', named_armor_runes: expect.stringContaining('Fortification'),
+  })
+  expect(resistances(c, entries)).toContainEqual(expect.objectContaining({ damage: 'Physical', value: 4 }))
+  expect(resistances({ ...c, armors: [own('Impenetrable Scale', { namedArmorVioletScales: 4, worn: false })] }, entries))
+    .not.toContainEqual(expect.objectContaining({ damage: 'Physical', value: 4 }))
+  expect(itemSpells({ ...character, armors: [own('Message Mail')] }, entries))
+    .toContainEqual(expect.objectContaining({ name: 'Message', rank: 3, frequency: 'once per hour' }))
+  const thunder = { ...character, armors: [own('Thunder Mail')] }
+  expect(resistances(thunder, entries)).toContainEqual(expect.objectContaining({ damage: 'Electricity', value: 10 }))
+})
+
+it('tracks violet scales and consumes Energizing Lattice glow when activated', () => {
+  onTestFinished(cleanup)
+  render(<Harness initial={{ ...character, armors: [own('Impenetrable Scale')] }} />)
+  fireEvent.change(screen.getByLabelText('Violet scales'), { target: { value: '4' } })
+  expect(state().armors?.[0].namedArmorVioletScales).toBe(4)
+  expect(resistances(state(), entries)).toContainEqual(expect.objectContaining({ damage: 'Physical', value: 4 }))
+  cleanup()
+  render(<Harness initial={{ ...character, armors: [own('Energizing Lattice')] }} />)
+  const activation = () => screen.getByRole('button', { name: 'Activate Activation 1: Energizing Lattice Armor' })
+  expect(activation().disabled).toBe(true)
+  act(() => (screen.getByLabelText('Energizing Lattice glowing') as HTMLInputElement).click())
+  expect(activation().disabled).toBe(false)
+  fireEvent.click(activation())
+  expect(state().armors?.[0].namedArmorActive).not.toContain('Energized')
+  expect(activation().disabled).toBe(true)
+})
+
+it('applies Leopard armor skill modifiers only while worn and active', () => {
+  onTestFinished(cleanup)
+  const c = { ...character, armors: [own("Leopard's Armor")] }
+  const totals = (value: Character) => {
+    render(<SkillsSection c={value} entries={entries} save={() => {}} part="skills" />)
+    const result = Object.fromEntries(['Stealth', 'Diplomacy', 'Society'].map(name => {
+      const row = [...container.querySelectorAll('.skill-row')].find(element =>
+        element.querySelector('.skill-name')?.textContent?.trim().startsWith(name))
+      return [name, Number(row?.querySelector('.skill-name > b')?.textContent?.match(/^[+-]?\d+/)?.[0])]
+    }))
+    cleanup()
+    return result
+  }
+  const inactive = totals(c)
+  const active = totals({ ...c, armors: [own("Leopard's Armor", { namedArmorActive: ['Activation 1'] })] })
+  expect(active).toEqual({ Stealth: inactive.Stealth + 2, Diplomacy: inactive.Diplomacy - 2, Society: inactive.Society - 2 })
+  expect(totals({ ...c, armors: [own("Leopard's Armor", { worn: false, namedArmorActive: ['Activation 1'] })] }))
+    .toEqual(totals({ ...c, armors: [own("Leopard's Armor", { worn: false })] }))
+})
+
+it('shares spell use tracking with Message Mail and Reef Heart activations', () => {
+  onTestFinished(cleanup)
+  for (const [name, ability, spell] of [
+    ['Message Mail', 'Mail Delivery', 'Message'], ['Reef Heart', 'Activation 1', 'Coral Eruption'],
+  ] as const) {
+    const c = { ...character, armors: [own(name)] }
+    const grant = itemSpells(c, entries).find(item => item.name === spell)!
+    const entry = armorEntry(c, entries, name)!
+    const activation = namedArmorAbilities(entry).find(item => item.paragraphs.some(p => /\bcast\b/i.test(p)))!
+    expect(activation.name, name).toBe(ability)
+    render(<Harness initial={c} />)
+    fireEvent.click(screen.getByRole('button', { name: `Activate ${ability}: ${entry.name}` }))
+    expect(state().itemSpellUses?.[grant.usageKey], name).toEqual([0])
+    cleanup()
+  }
+})
+
+it('offers the new armor activations and matching roll formulas', () => {
+  for (const [name, ability, level, formula] of [
+    ['Mamlambo Scale', 'Luminous Lure', 10, ''], ['Holy Chain', 'Celestial Flight', 13, ''],
+    ['Parachute Mail', 'Deploy Parachute', 5, ''], ['Mitigation Mail', 'Salve', 13, '8d10+15'],
+    ['Reactive Mail', 'Quick Spike', 11, '5d8'], ['Thunder Mail', 'Call Down Lightning', 15, '6d6'],
+  ] as const) {
+    const c = { ...character, level, armors: [own(name)] }
+    const entry = armorEntry(c, entries, name)!
+    expect(namedArmorAbilities(entry).map(item => item.name), name).toContain(ability)
+    onTestFinished(cleanup)
+    render(<Harness initial={c} />)
+    expect(container.textContent, name).toContain(ability)
+    if (formula) expect(container.textContent, name).toContain(formula)
+    cleanup()
+  }
+})
 
 it('makes requested full plates wearable with original aliases, correct AC, and no duplicate grades', () => {
   const picker = gearPickerEntries(entries, 'armor')

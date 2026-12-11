@@ -337,6 +337,18 @@ export function itemSpells(c: Character, entries: ContentEntry[]): ItemSpell[] {
         usageKey: JSON.stringify([source.id, 'activation', 1]),
       })
     }
+    if (source.data.named_armor_source === 'Reef Heart') {
+      addSpell('Coral Eruption', source.level >= 15 ? 7 : 4, {
+        rank: source.level >= 15 ? 7 : 4, actions: 'Three Actions', frequency: 'once per day',
+        usageKey: JSON.stringify([source.id, 'activation', 1]),
+      })
+      continue
+    }
+    if (source.data.named_armor_source === 'Message Mail') {
+      addSpell('Message', 3, { rank: 3, actions: 'Single Action', frequency: 'once per hour',
+        usageKey: JSON.stringify([source.id, 'activation', 1]) })
+      continue
+    }
     for (const rule of source.spellGrants ?? []) for (const name of rule.spells) addSpell(name,
       rule.heightened ? Math.ceil(c.level / 2) : rule.rank, { frequency: rule.frequency, condition: rule.condition,
         usageKey: JSON.stringify([source.id, 'grant', rule.spells.map(normalized).sort(), rule.shared || rule.choice ? 'shared' : normalized(name)]) })

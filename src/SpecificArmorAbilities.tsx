@@ -19,7 +19,8 @@ const DRAGON_BREATH: Record<string, { type: string; save: string }> = {
 }
 const TOGGLES = new Set(['Blast Suit', 'Containment Contraption', 'Deep Sea Plate', "Autumn's Embrace",
   "Faerie Queen's Bower", 'Canopy Bulwark', 'Living Leaf Weave', 'Powered Full Plate', 'Tideplate',
-  'Glorious Plate', "Hero's Plate", "Greater Hero's Plate", 'Tales in Timber', 'Tales in Timber (Greater)', 'Tales in Timber (Major)'])
+  'Glorious Plate', "Hero's Plate", "Greater Hero's Plate", 'Tales in Timber', 'Tales in Timber (Greater)', 'Tales in Timber (Major)',
+  "Leopard's Armor", 'Holy Chain', 'Mamlambo Scale', 'Thunder Mail'])
 
 export function SpecificArmorAbilities({ entry, armor, c, entries, save, update }: {
   entry: ContentEntry; armor: OwnedArmor; c: Character; entries: ContentEntry[]
@@ -53,9 +54,11 @@ export function SpecificArmorAbilities({ entry, armor, c, entries, save, update 
     usageKey ? !!c.itemSpellUses?.[usageKey]?.includes(0) : used.includes(name)
   const toggle = (name: string, limited: boolean, persistent: boolean, usageKey?: string) => {
     const enabled = additionalArmorActive(armor, name)
-    if (!enabled && (!armor.worn || limited && isSpent(name, usageKey) || isFuel && !armor.namedArmorFuel)) return
+    if (!enabled && (!armor.worn || limited && isSpent(name, usageKey) || isFuel && !armor.namedArmorFuel
+      || source === 'Energizing Lattice' && !active.includes('Energized'))) return
     patchArmor({
-      namedArmorActive: enabled ? active.filter(value => value !== name) : persistent ? [...new Set([...active, name])] : active,
+      namedArmorActive: source === 'Energizing Lattice' ? active.filter(value => value !== 'Energized')
+        : enabled ? active.filter(value => value !== name) : persistent ? [...new Set([...active, name])] : active,
       ...(limited && !enabled && !usageKey ? { namedArmorUsed: [...new Set([...used, name])] } : {}),
       ...(isFuel && !enabled ? { namedArmorFuel: undefined, namedArmorFuelBonus: armor.namedArmorFuel!.bonus } : {}),
     }, limited && !enabled && usageKey ? { itemSpellUses: { ...c.itemSpellUses, [usageKey]: [0] } } : {})
@@ -70,7 +73,8 @@ export function SpecificArmorAbilities({ entry, armor, c, entries, save, update 
     const enabled = additionalArmorActive(armor, ability.name)
     activations[ability.name] = {
       label: `${enabled ? 'End' : 'Activate'} ${ability.name}: ${entry.name}`, active: enabled,
-      disabled: !enabled && (!armor.worn || limited && spent || isFuel && !armor.namedArmorFuel),
+      disabled: !enabled && (!armor.worn || limited && spent || isFuel && !armor.namedArmorFuel
+        || source === 'Energizing Lattice' && !active.includes('Energized')),
       toggle: () => toggle(ability.name, limited, persistent, usageKey),
     }
     if (limited) uses[ability.name] = <span className="focus-tracker" role="group"
@@ -99,6 +103,25 @@ export function SpecificArmorAbilities({ entry, armor, c, entries, save, update 
     }} disabled={!armor.worn} toggleResult />)}
   </span>
   if (source === 'Tideplate') damage('Submerge', { label: 'Expulsion damage', dice: 10, sides: 6, type: '', note: 'Only if water is electrified, destroyed, or dried; control water expels without damage' })
+  if (source === 'Energizing Lattice') damage('Activation 1', { label: 'Additional damage', dice: 6, sides: 6, type: 'force',
+    note: 'After fortification negates a critical hit; half damage on a failed Strike.' })
+  if (source === 'Mitigation Mail') {
+    const level = entry.level
+    damage('Salve', { label: 'Healing', dice: level >= 17 ? 11 : level >= 13 ? 8 : 5, sides: 10,
+      bonus: level >= 17 ? 20 : level >= 13 ? 15 : 10, type: 'HP' })
+  }
+  if (source === 'Reactive Mail') {
+    const level = entry.level
+    damage('Quick Spike', { label: 'Damage', dice: level >= 17 ? 7 : level >= 11 ? 5 : 2, sides: 8,
+      type: 'piercing', note: `DC ${level >= 17 ? 36 : level >= 11 ? 28 : 20} basic Reflex save` })
+  }
+  if (source === 'Thunder Mail') {
+    damage('Call Down Lightning', { label: 'Damage', dice: 6, sides: 6, type: 'electricity', note: '10-foot emanation' })
+    uses['Call Down Lightning'] = <span onClick={event => event.stopPropagation()}>{uses['Call Down Lightning']}
+      <DamageRoll name="Thunder Mail retaliation" damage={{ label: 'Damage', dice: 1, sides: 8, type: 'electricity' }}
+        disabled={!armor.worn || !additionalArmorActive(armor, 'Call Down Lightning')} toggleResult showFormula />
+    </span>
+  }
   const fuels = isFuel ? c.equipment.flatMap((item, index) => {
     if (item.qty <= 0 || !(source === 'Powered Full Plate' ? /^Bottled Lightning(?: \(|$)/ : /^Elixir of Life(?: \(|$)/).test(item.name)) return []
     const bonus = source === 'Powered Full Plate' ? /\(Major\)/.test(item.name) ? 3 : /\(Greater\)/.test(item.name) ? 2 : /\(Moderate\)/.test(item.name) ? 1 : 0
@@ -161,6 +184,13 @@ export function SpecificArmorAbilities({ entry, armor, c, entries, save, update 
       aria-label="Forgotten Shell welded shut" onChange={event => update({
         namedArmorActive: event.target.checked ? [...active, 'Welded'] : active.filter(name => name !== 'Welded'),
       })} /> Welded shut</label>}
+    {source === 'Impenetrable Scale' && <label>Violet scales <input type="number" min={0} max={8} step={1}
+      aria-label="Violet scales" value={armor.namedArmorVioletScales ?? 0}
+      onChange={event => update({ namedArmorVioletScales: Math.min(8, Math.max(0, Math.trunc(Number(event.target.value)))) })} /></label>}
+    {source === 'Energizing Lattice' && <label><input type="checkbox" aria-label="Energizing Lattice glowing"
+      disabled={!armor.worn} checked={additionalArmorActive(armor, 'Energized')}
+      onChange={event => update({ namedArmorActive: event.target.checked
+        ? [...new Set([...active, 'Energized'])] : active.filter(name => name !== 'Energized') })} /> Glowing</label>}
     {source === 'Juggernaut Plate' && <label>Ram distance (feet) <input type="number" min={0} max={60} step={5}
       aria-label="Ram distance" value={armor.namedArmorRamDistance ?? 0}
       onChange={event => update({ namedArmorRamDistance: Math.min(60, Math.max(0, Number(event.target.value))) })} />
