@@ -2628,7 +2628,6 @@ export function EnergyMutagenActions({ c, entries, save, name }: SectionProps & 
   const dice = mutagen.grade === 2 ? 8 : 12
   return <span>
     <DamageRoll name="Unleash Energy" buttonText={`${dice}d6 ${mutagen.type}`} toggleResult preserveDamage resultOnButton omitDamageLabel
-      disabled={mutagen.benefitsEnded}
       damage={{ label: 'Damage', dice, sides: 6, type: mutagen.type.toLowerCase() }}
       onRoll={() => save({ energyMutagenBenefitsEnded: true })} />
   </span>

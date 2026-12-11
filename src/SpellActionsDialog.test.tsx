@@ -7,7 +7,7 @@ import { AnimalFeatureOptions, SpellsSection, SpiritOfTheBeastOptions, TailwindA
 import { StatusesContent, StatusesSummary } from './StatusesSection'
 import { SensesAndSpeedSummary, SkillsSection } from './SkillsSection'
 import { MinionsSection } from './MinionsSection'
-import { WeaponList } from './GearSection'
+import { EnergyMutagenActions, WeaponList } from './GearSection'
 import { activeAnimalFeatures, armorClass, focusSpells, knownSpellNames, movementSpeeds, ownedWeapons, resistances, savingThrowBreakdown, speed, spellDifficultyClass, weaponAttack } from './builder'
 import { OVERSIZED_THROW } from './supplemental'
 import { companionStats } from './companions'
@@ -18,6 +18,37 @@ import { WhirlingThrowRoll } from './FeatSlots'
 import snapshot from '../public/data/aon-pf2e.json?raw'
 import sfSnapshot from '../public/data/aon-sf2e.json?raw'
 import { withSpellVariants } from './spellVariants'
+
+it('keeps Energy Mutagen damage rollable after its benefits end', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  let current: Character = { id: 'energy-roll', name: 'Test', systems: ['pf2e'], level: 20,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],
+    activeMutagen: 'Energy Mutagen (Acid)', equipment: [{ name: 'Energy Mutagen (Acid) (Major)', qty: 1 }],
+    lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  let revision = 0
+  const render = () => root.render(<EnergyMutagenActions key={revision} c={current} entries={[]} name="Energy Mutagen (Acid)"
+    save={patch => { current = { ...current, ...patch }; render() }} />)
+  try {
+    await act(async () => render())
+    const button = container.querySelector('button')!
+    expect(button.textContent).toBe('12d6 Acid')
+    await act(async () => button.click())
+    expect(current.energyMutagenBenefitsEnded).toBe(true)
+    expect(button.textContent).not.toBe('12d6 Acid')
+    await act(async () => button.click())
+    expect(button.textContent).toBe('12d6 Acid')
+    expect(button.disabled).toBe(false)
+    await act(async () => button.click())
+    expect(button.textContent).not.toBe('12d6 Acid')
+    revision++
+    await act(async () => render())
+    expect(container.querySelector('button')!.disabled).toBe(false)
+    await act(async () => container.querySelector('button')!.click())
+    expect(container.querySelector('button')!.textContent).not.toBe('12d6 Acid')
+  } finally { await act(async () => root.unmount()); vi.unstubAllGlobals() }
+})
 
 it('toggles Heroic Presence Zealous Conviction from the spell row at its granted rank', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
