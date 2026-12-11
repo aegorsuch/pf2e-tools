@@ -488,6 +488,7 @@ export function namedArmorAbilities(entry?: ContentEntry) {
       }
     }),
   ].filter(ability => ability.paragraphs.length)
+  if (isScaleOfIgroonShield(entry.name)) return abilities.sort((a, b) => a.name.localeCompare(b.name))
   const rank = (name: string) => name === 'Senses' ? 0 : name === 'Summary' ? 1 : name === 'Destruction' ? 3 : 2
   return abilities.sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name))
 }
