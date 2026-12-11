@@ -2713,21 +2713,23 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       {...buffProps(slot.entry.name, slot.grant?.source, slot.rank)}>
       {controls(slot.entry.name, slot.rank, modifier)}
     </SpellItem>
+    const optionsByName = new Map<string, ContentEntry>()
+    for (const entry of slot.options) if (!optionsByName.has(entry.name)) optionsByName.set(entry.name, entry)
     return <li className="spellbook-row" key={slot.key}>
       <div className="spellbook-slot"><SearchableSelect aria-label={slot.label}
         value={slot.current} alwaysSearchable primaryDetails
-        optionSpell={value => slot.options.find(entry => entry.name === value)}
+        optionSpell={value => optionsByName.get(value)}
         onChange={event => {
           const value = event.target.value
-          if (value && !slot.options.some(entry => entry.name === value)) return
+          if (value && !optionsByName.has(value)) return
           const select = () => slot.select(value)
           if (!value && slot.current) confirmRemoval(`spell "${slot.current}"`, select)
           else select()
         }}>
         <option value="">Choose spell</option>
-        {slot.current && !slot.options.some(entry => entry.name === slot.current)
+        {slot.current && !optionsByName.has(slot.current)
           && <option disabled value={slot.current}>{slot.current} (unavailable)</option>}
-        {[...new Set(slot.options.map(entry => entry.name))].map(name => <option key={name}>{name}</option>)}
+        {[...optionsByName.keys()].map(name => <option key={name}>{name}</option>)}
       </SearchableSelect></div>
       <span><small>Duration</small>—</span><span><small>Range</small>—</span>
       <span><small>Defense</small>—</span><span><small>Area/Targets</small>—</span>
