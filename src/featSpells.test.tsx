@@ -1180,7 +1180,7 @@ it('toggles Bone Shield and clears its raised state when ending the spell', () =
   expect(c.boneShieldRaised).toBe(false)
 })
 
-it('toggles False Vitality HP at its cast rank and preserves the effect across saves', () => {
+it('toggles False Vitality temporary HP at its cast rank without increasing maximum HP', () => {
   let c: Character = { ...base, activeSpells: ['Keen Smell'] }
   const save = (patch: Partial<Character>) => { c = JSON.parse(JSON.stringify({ ...c, ...patch })) }
   const spell = { ...entry('False Vitality', 'spell', { actions: 'Two Actions' }), level: 2 }
@@ -1196,16 +1196,26 @@ it('toggles False Vitality HP at its cast rank and preserves the effect across s
   expect(toggle(2).checked).toBe(false)
   expect(toggle(1).disabled).toBe(true)
   toggle(2).onChange({ target: { checked: true } })
-  expect(maxHp(c, [])).toBe(initialHp + 10)
-  expect(hitPointBonuses(c)).toContainEqual({ source: 'False Vitality', value: 10 })
+  expect(maxHp(c, [])).toBe(initialHp)
+  expect(hitPointBonuses(c)).not.toContainEqual(expect.objectContaining({ source: 'False Vitality' }))
+  expect(temporaryHpGrant(c, [])).toMatchObject({ value: 10, grants: [{ source: 'False Vitality', value: 10 }] })
   expect(c.activeSpells).toEqual(['Keen Smell', 'False Vitality'])
   toggle(2).onChange({ target: { checked: false } })
   expect(maxHp(c, [])).toBe(initialHp)
+  expect(temporaryHpGrant(c, [])).toBeUndefined()
   toggle(6).onChange({ target: { checked: true } })
-  expect(maxHp(c, [])).toBe(initialHp + 22)
+  expect(maxHp(c, [])).toBe(initialHp)
+  expect(temporaryHpGrant(c, [])?.value).toBe(22)
+  const defense = renderToStaticMarkup(<SkillsSection c={c} entries={[]} save={save} part="defense" />)
+  expect(defense).toContain(`<small>Hit Points</small><b>${initialHp}+22`)
+  expect(defense).not.toContain('+22 False Vitality')
   expect(c.falseVitalityRank).toBe(6)
   expect(toggle(2).checked).toBe(true)
-  expect(maxHp({ ...c, falseVitalityRank: 11 }, [])).toBe(initialHp)
+  expect(temporaryHpGrant({ ...c, falseVitalityRank: 11 }, [])).toBeUndefined()
+  expect(temporaryHpGrant({ ...c, falseVitalityRank: 10, zealousConvictionRank: 9 }, []))
+    .toMatchObject({ value: 34, grants: expect.arrayContaining([
+      { source: 'False Vitality', value: 34 }, { source: 'Zealous Conviction', value: 18 },
+    ]) })
   toggle(2).onChange({ target: { checked: false } })
   expect(c.activeSpells).toEqual(['Keen Smell'])
   expect(c.falseVitalityRank).toBeUndefined()

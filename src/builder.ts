@@ -167,6 +167,10 @@ export function temporaryHpGrant(c: Character, entries: ContentEntry[]) {
   const rage = c.raging && (c.className === 'Barbarian' || activeFeatsNamed(c, 'Barbarian Dedication').length > 0)
     ? Math.max(0, c.level + abilityMod(c.abilities.con)) : 0
   const grants: { source: string; value: number }[] = []
+  const falseVitalityRank = c.falseVitalityRank
+  if (c.activeSpells?.includes('False Vitality') && falseVitalityRank !== undefined && Number.isInteger(falseVitalityRank)
+    && falseVitalityRank >= 2 && falseVitalityRank <= 10)
+    grants.push({ source: 'False Vitality', value: 10 + 3 * (falseVitalityRank - 2) })
   if (isFeatEffectActive(c, 'Heroic Defiance'))
     grants.push({ source: 'Heroic Defiance', value: c.level })
   const platingHp = activePlatings(c).find(plating => plating.name === 'Ablative Armor Plating')
@@ -216,7 +220,6 @@ export function hitPointBonuses(c: Character, entries?: ContentEntry[]) {
     || automaticGrants.some(grant => grant.name.toLowerCase() === name.toLowerCase())
   const guardianFeatCount = entries ? c.feats.filter(feat => featTakenLevel(feat) <= c.level
     && archetypesOf(selectedFeatEntry(c, entries, feat.name, feat.sourceId)).includes('Guardian')).length : 0
-  const falseVitalityRank = c.falseVitalityRank
   const drained = Math.max(conditionValue(c, 'drained'), hasDivineIntercession(c, 'Asmodeus', 'major-curse') ? 4 : 0)
   return [
     ...(drained ? [{ source: 'Drained', value: -drained * Math.max(1, c.level) }] : []),
@@ -230,9 +233,6 @@ export function hitPointBonuses(c: Character, entries?: ContentEntry[]) {
     }),
     ...(owned('Guardian Resiliency') && guardianFeatCount
       ? [{ source: 'Guardian Resiliency', value: guardianFeatCount * 3 }] : []),
-    ...(c.activeSpells?.includes('False Vitality') && falseVitalityRank !== undefined && Number.isInteger(falseVitalityRank)
-      && falseVitalityRank >= 2 && falseVitalityRank <= 10
-      ? [{ source: 'False Vitality', value: 10 + 3 * (falseVitalityRank - 2) }] : []),
   ]
 }
 
