@@ -2302,7 +2302,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             <p>{DEBILITATING_DART_EFFECT}</p>
           </details>}
           {scaldingAshen && <details>
-            <summary>Scalding</summary>
+            <summary>Ashen</summary>
             <p>{ashenEffect(scaldingAshen.source === 'Ashen (Greater)')}</p>
           </details>}
           {namedSource === 'Calamity' && <SourceNote source="Calamity" note="Gains Sweep against creatures larger than you." />}
