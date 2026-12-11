@@ -1428,6 +1428,10 @@ it('scales Cloister Explorer\'s Clothing and Accoutrements of Bone fundamentals 
       expect(top.runes).toEqual(['Moonweave (Major)', 'Sunweave (Major)', 'Dread (Greater)'])
     } else expect(top.material).toBeUndefined()
   }
+  const c = { ...character, armors: [owned('Accoutrements of Bone')] }
+  expect(armorHeaderLabel(c, catalog))
+    .toBe("Grisantian Hide Accoutrements of Bone Explorer's Clothing (Invested)")
+  expect(armorHeaderLabel({ ...c, armors: [{ ...owned('Accoutrements of Bone'), worn: false }] }, catalog)).toBe('1 Item')
 })
 
 it('imports actual Library Robes and Scroll Robes with scaling enhancements', () => {

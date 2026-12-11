@@ -54,7 +54,7 @@ import { investedItemLimit } from './builder'
 import { MYSTIC_CONNECTIONS } from './mystic'
 import { OPERATIVE_EXPLOITS } from './starfinderSubclasses'
 import type { Character, ContentEntry, EntryKind, TechnomancerProgrammingLanguage } from './types'
-import { equipmentDisplayName, equipmentGroupName, isKillersBelt, killersBeltGrade, type EquipmentGroupName } from './equipmentGroups'
+import { equipmentDisplayName, equipmentGroupName, isKillersBelt, killersBeltGrade, specificMagicItemName, type EquipmentGroupName } from './equipmentGroups'
 import { isSlithermawBane } from './namedArmor'
 import { DivineIntercessions } from './intercessionPicker'
 import { syncDivineBoonFeats } from './divineIntercessions'
@@ -374,8 +374,9 @@ const itemCountLabel = (count: number) => `${count} ${count === 1 ? 'Item' : 'It
 export function armorHeaderLabel(c: Character, entries: ContentEntry[]) {
   const worn = wornArmor(c, entries)
   if (!worn) return itemCountLabel(ownedArmors(c, entries).length)
+  const entry = armorEntry(c, entries, worn.name, worn.id)
   const name = isSlithermawBane(worn.name) ? "Slithermaw's Bane Elven Chain Shirt"
-    : armorDisplayName(worn, armorEntry(c, entries, worn.name, worn.id))
+    : armorDisplayName({ ...worn, name: specificMagicItemName(entry, worn.name, true) }, entry)
   return `${name}${investedArmor(c, entries, worn) ? ' (Invested)' : ''}`
 }
 const visibleEquipmentGroup = (group: EquipmentGroupName): EquipmentGroupName =>
