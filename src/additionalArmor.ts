@@ -58,6 +58,38 @@ const NAMES: Record<string, string> = {
   'Greater Reactive Mail': 'Reactive Chain Mail (Greater)',
   'Major Reactive Mail': 'Reactive Chain Mail (Major)',
   'Thunder Mail': 'Thunder Chain Mail',
+  'Ouroboros Buckles': 'Ouroboros Buckle Armor',
+  'Rusting Carapace': 'Rusting Carapace Leather Lamellar',
+  "Linnorm's Sankeit": "Linnorm's Sankeit",
+  'Shared-Pain Sankeit': 'Shared-Pain Sankeit',
+  'Autoload Leathers': 'Autoload Studded Leather Armor',
+  "Devil's Bargain": "Devil's Bargain Studded Leather Armor",
+  'Fungal Armor': 'Fungal Studded Leather Armor',
+  'Grisly Brigandine': 'Grisly Studded Leather Armor',
+  'Hodag Leather': 'Hodag Studded Leather Armor',
+  'Jerkin of Liberation': 'Studded Leather Armor of Liberation',
+  'Locust Leather': 'Locust Studded Leather Armor',
+  "Percher's Jacket": "Percher's Studded Leather Armor",
+  "Spangled Rider's Suit": "Spangled Rider's Studded Leather Armor",
+  'Umbral Armor': 'Umbral Studded Leather Armor',
+  'Wasp Guard': 'Wasp Studded Leather Armor',
+  'Winged Terror': 'Winged Terror Studded Leather Armor',
+  'Blade Byrnie': 'Blade Byrnie Chain Shirt',
+  'Blade Byrnie (Greater)': 'Blade Byrnie Chain Shirt (Greater)',
+  'Blade Byrnie (Major)': 'Blade Byrnie Chain Shirt (Major)',
+  'Chained Mist': 'Chained Mist Chain Shirt',
+  'Harmonic Hauberk': 'Harmonic Hauberk Chain Shirt',
+  'Invisible Chain Shirt': 'Invisible Chain Shirt',
+  'Moonlit Chain': 'Moonlit Chain Chain Shirt',
+  'Suspiratory Chain': 'Suspiratory Chain Shirt',
+  'Wisp Chain': 'Wisp Chain Shirt',
+  'Wisp Chain (Greater)': 'Wisp Chain Shirt (Greater)',
+  'Wisp Chain (Major)': 'Wisp Chain Shirt (Major)',
+  'Wisp Chain (True)': 'Wisp Chain Shirt (True)',
+  'Balloon Padding': 'Balloon Padded Armor',
+  'Noxious Jerkin': 'Noxious Padded Armor',
+  "Scene Stealer's Tunic": "Scene Stealer's Padded Armor",
+  'Wilderness Weave': 'Wilderness Weave Padded Armor',
 }
 const normalize = (name: string) => name.replace(/[\u2018\u2019]/g, "'")
 const SOURCE_FAMILIES: Record<string, string> = {
@@ -86,6 +118,11 @@ const SCALING_WOOD_ARMORS: Record<string, string> = {
   'Mitigation Chain Mail (Major)': 'Mitigation Chain Mail',
   'Reactive Chain Mail (Greater)': 'Reactive Chain Mail',
   'Reactive Chain Mail (Major)': 'Reactive Chain Mail',
+  'Blade Byrnie Chain Shirt (Greater)': 'Blade Byrnie Chain Shirt',
+  'Blade Byrnie Chain Shirt (Major)': 'Blade Byrnie Chain Shirt',
+  'Wisp Chain Shirt (Greater)': 'Wisp Chain Shirt',
+  'Wisp Chain Shirt (Major)': 'Wisp Chain Shirt',
+  'Wisp Chain Shirt (True)': 'Wisp Chain Shirt',
 }
 const SCALING_ARMOR_NAMES = new Set(Object.values(SCALING_WOOD_ARMORS))
 export const isScalingAdditionalArmor = (name: string) => SCALING_ARMOR_NAMES.has(name)
@@ -126,7 +163,7 @@ export function armorContentsRemovalChange(c: Character, armor: OwnedArmor): Par
 
 const BODY = '\n\n---\n\n'
 function gradeRules(item: ContentEntry) {
-  const headers = [...item.description.matchAll(/\n\n((?:(?:Greater|Major) )?(?:Hero[’']s Plate|Plate of Yled|Victory Plate|Tales in Timber|Tulgey Wood Breastplate|Reef Heart|Mitigation Mail|Reactive Mail)(?: \([^\n)]+\))?)\n\nSource\b/g)]
+  const headers = [...item.description.matchAll(/\n\n((?:(?:Greater|Major) )?(?:Hero[’']s Plate|Plate of Yled|Victory Plate|Tales in Timber|Tulgey Wood Breastplate|Reef Heart|Mitigation Mail|Reactive Mail|Blade Byrnie|Wisp Chain)(?: \([^\n)]+\))?)\n\nSource\b/g)]
   if (!headers.length) return item.description
   const selected = headers.findIndex(header => normalize(header[1]) === normalize(item.name))
   let common = item.description.slice(0, headers[0].index)
@@ -137,7 +174,7 @@ function gradeRules(item: ContentEntry) {
   if (Number.isFinite(price) && price > 0)
     common = common.replace(/(\bPrice\s+)[\d,]+(?:\.\d+)?\s*(?:gp|sp|cp|pp)\b/,
       (_, label: string) => `${label}${(price / 100).toLocaleString('en-US')} gp`)
-  const enchantedArmor = /\+[1-4]\s+[^.!?\n]{0,100}?\b(?:full plate|wooden breastplate|coral armor|chain mail)\b/i
+  const enchantedArmor = /\+[1-4]\s+[^.!?\n]{0,100}?\b(?:full plate|wooden breastplate|coral armor|chain mail|chain shirt)\b/i
   const enhancement = enchantedArmor.exec(change)?.[0]
   if (enhancement) common = common.replace(enchantedArmor, enhancement)
   const dc = /\bDC is (\d+)\b/.exec(change)?.[1]
@@ -150,6 +187,17 @@ function gradeRules(item: ContentEntry) {
   if (save) common = common.replace(/\bDC 20\b/g, `DC ${save}`)
   if (normalize(item.name) === 'Reef Heart (Greater)')
     common = common.replace('equal to half your land Speed', 'equal to your full land Speed')
+  if (normalize(item.name).startsWith('Wisp Chain (')) {
+    const deafening = /\bDC for deafening creatures is (\d+)/i.exec(change)?.[1]
+    const activation = /\bDC of the activation is (\d+)/i.exec(change)?.[1]
+    const dice = /\bdamage increases to (\d+d\d+)/i.exec(change)?.[1]
+    if (deafening) common = common.replace('DC 23', `DC ${deafening}`)
+    if (activation) common = common.replace('DC 25', `DC ${activation}`)
+    if (dice) common = common.replace('6d6', dice)
+  }
+  if (normalize(item.name).startsWith('Blade Byrnie ('))
+    common = common.replace(/\+1 striking dagger\b/i,
+      normalize(item.name).endsWith('(Major)') ? '+3 greater striking dagger' : '+2 greater striking dagger')
   return [common, change].filter(Boolean).join('\n\n')
 }
 
@@ -157,7 +205,8 @@ export function prepareAdditionalArmor(item: ContentEntry, entries: ContentEntry
   const source = normalize(item.name)
   if (!Object.hasOwn(NAMES, source)) return item
   const family = SOURCE_FAMILIES[source] ?? (source.includes('Mitigation Mail') ? 'Mitigation Mail'
-    : source.includes('Reactive Mail') ? 'Reactive Mail' : source.startsWith('Reef Heart') ? 'Reef Heart' : source)
+    : source.includes('Reactive Mail') ? 'Reactive Mail' : source.startsWith('Reef Heart') ? 'Reef Heart'
+      : source.startsWith('Wisp Chain') ? 'Wisp Chain' : source.startsWith('Blade Byrnie') ? 'Blade Byrnie' : source)
   let description = gradeRules(item)
   if (source === 'Tales in Timber (Major)')
     description = description.replace(/\+2 item bonus to Nature\b/i, '+3 item bonus to Nature')
@@ -180,6 +229,9 @@ export function prepareAdditionalArmor(item: ContentEntry, entries: ContentEntry
     ...(source === 'Gleaming Cuirass' ? { named_armor_material: 'Silver (Standard-Grade)' } : {}),
     ...(source === 'Dragonplate' ? { named_armor_material: 'Dragonhide' } : {}),
     ...(source === 'Impenetrable Scale' ? { named_armor_material: 'Adamantine (Standard-Grade)' } : {}),
+    ...(source === 'Shared-Pain Sankeit' ? { named_armor_material: 'Duskwood' } : {}),
+    ...(source === 'Chained Mist' ? { named_armor_material: 'Dawnsilver (Standard-Grade)' } : {}),
+    ...(source === 'Moonlit Chain' ? { named_armor_material: 'Silver (Standard-Grade)' } : {}),
     ...(source === 'Holy Chain' ? { check_penalty: 0, speed_penalty: 0, bulk: 1 } : {}),
   } }
 }
@@ -230,6 +282,10 @@ export function additionalArmorSaveNotes(entry: ContentEntry | undefined, armor:
     : '+1 circumstance against inhaled toxins.')
   if (source === 'Gleaming Cuirass') notes.push('+1 circumstance against emotion or possession effects.')
   if (source === 'Holy Chain') notes.push('+1 circumstance against fiends.')
+  if (source === 'Rusting Carapace') notes.push('+1 circumstance against effects that rust you or your items.')
+  if (source === 'Suspiratory Chain') notes.push('+1 item against inhaled threats.')
+  if (save === 'Reflex' && source === 'Wasp Guard') notes.push('+1 status against swarm attacks such as Swarming Bites and Swarming Stings.')
+  if (save === 'Reflex' && source === 'Locust Leather') notes.push('+1 item against swarm attacks such as Swarming Bites and Swarming Stings.')
   if (source === 'Dragonplate') {
     const damage: Record<string, string> = { Arcane: 'force', Divine: 'spirit', Occult: 'mental', Primal: 'poison' }
     const type = damage[String(entry.data.named_armor_dragon_tradition)]
@@ -257,6 +313,8 @@ export function additionalArmorSkillNotes(entry: ContentEntry | undefined, armor
   if (source.startsWith('Tulgey Wood Breastplate') && skill === 'Intimidation')
     notes.push(`${source.endsWith('(Greater)') ? '+3 item against animals, dryads, and plants. ' : ''}Demoralize animals and plants without the shared-language penalty.`)
   if (source === 'Holy Chain' && skill === 'Diplomacy') notes.push('+2 item against creatures other than fiends.')
+  if (source === "Percher's Jacket" && skill === 'Survival') notes.push('+2 item to Track.')
+  if (source === "Spangled Rider's Suit" && skill === 'Nature') notes.push('+2 item to Command an Animal you are riding.')
   if (source === "Leopard's Armor" && additionalArmorActive(armor, 'Activation 1')) {
     if (skill === 'Intimidation') notes.push('+2 item to Demoralize.')
     if (skill === 'Diplomacy' || skill === 'Society') notes.push('-2 penalty.')

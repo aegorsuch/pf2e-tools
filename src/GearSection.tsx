@@ -52,7 +52,7 @@ import { NamedArmorAbilities } from './NamedArmorAbilities'
 import { SpecificArmorAbilities } from './SpecificArmorAbilities'
 import { armorContentsRemovalChange } from './additionalArmor'
 import { EPHEMERAL_SHIELD_BASH, isUnifiedLegionShield, UNIFIED_LEGION_SHIELD, unifiedLegionMaterial } from './namedArmor'
-import { unifiedLegionWeaponRunes } from './builder'
+import { automaticArmorOrichalcum, unifiedLegionWeaponRunes } from './builder'
 import { fulminatingShotDamage } from './fulminatingShot'
 import { ANCESTRAL_AVATAR } from './battleForms'
 import { spellActiveChange } from './builder'
@@ -2975,6 +2975,8 @@ export function ArmorList({ c, entries, save, part = 'all', hideSummaryShieldHea
         && armorEntry(c, entries, saved.name, saved.id)?.systems.includes('sf2e') ? { name: saved.name } : {}),
         ...(armor.id === INVENTOR_ARMOR_ID && getSettings().inventorArmorScaling && c.level >= 18
           ? { material: saved?.material } : {}),
+        ...(automaticArmorOrichalcum(c, armorEntry(c, entries, armor.name, armor.id))
+          ? { material: saved?.material } : {}),
         ...(saved && armorEntry(c, entries, saved.name, saved.id)?.data.named_armor
           && armorEntry(c, entries, saved.name, saved.id)?.data.automatic_fundamentals === true
           ? { potency: saved.potency, resilient: saved.resilient, material: saved.material } : {}),
@@ -3115,7 +3117,7 @@ export function ArmorList({ c, entries, save, part = 'all', hideSummaryShieldHea
             {a.id === INVENTOR_ARMOR_ID && <ArmorModifications c={c} entries={entries} save={save} />}
             {a.id !== INVENTOR_ARMOR_ID && displayEntryWithUnit?.description && !entry?.data.named_armor && <small>{displayEntryWithUnit.description}</small>}
             {displayEntryWithUnit?.data.named_armor_source
-              ? <SpecificArmorAbilities entry={displayEntryWithUnit} armor={a} c={{ ...c, armors }} entries={entries}
+              ? <SpecificArmorAbilities entry={displayEntryWithUnit} armor={a} c={c} entries={entries}
                 save={save} update={patch => update(a.id, patch)} />
               : <NamedArmorAbilities entry={displayEntryWithUnit} inlineSummary activations={activations}
               uses={avatarUsageKey ? {
@@ -3203,7 +3205,9 @@ export function ArmorList({ c, entries, save, part = 'all', hideSummaryShieldHea
               </div>
             )}
             <div className="row">
-              {!slithermawBane && !isScalingHideArmor(a.name) && (entry?.data.named_armor_material === 'Keep Stone' ? <div className="gear-runes">
+              {!slithermawBane && !isScalingHideArmor(a.name) && (automaticArmorOrichalcum(c, entry) ? <div className="gear-runes">
+                <Material name="Orichalcum" entries={entries} equipment="Armor" source="Automatic upgrade" />
+              </div> : entry?.data.named_armor_material === 'Keep Stone' ? <div className="gear-runes">
                 <Material name="Keep Stone" entries={entries} equipment="Armor" source="Built into armor" />
               </div> : isAncestralEmbrace(a.name) && a.material?.startsWith('Grisantian Hide') ? <div className="gear-runes">
                 <Material name={a.material} entries={entries} equipment="Armor" source="Built into armor" />

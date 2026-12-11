@@ -1261,7 +1261,7 @@ it('scales Grisantian leather armors and skips Invisibility when an armor has a 
   for (const name of scalingGrisantianArmorNames) {
     const armor = effectiveArmor(level20, catalog, owned(name))
     const builtIn = builtInRunes[name] ?? []
-    expect(armor).toMatchObject({ material: 'Grisantian Hide (High-Grade)',
+    expect(armor).toMatchObject({ material: name === "Lion's Pelt (Chain Shirt)" ? 'Orichalcum' : 'Grisantian Hide (High-Grade)',
       potency: name === ancestralArmorName ? 4 : 3, resilient: 3 })
     expect(armor.runes).toEqual([...builtIn, 'Moonweave (Major)', 'Sunweave (Major)',
       ...(builtIn.length ? [] : ['Invisibility'])])

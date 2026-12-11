@@ -110,6 +110,8 @@ export interface Settings {
   inventorFirearmAccess: boolean
   inventorArmorGauntlets: boolean
   inventorArmorScaling: boolean
+  studdedLeatherOrichalcum: boolean
+  chainShirtOrichalcum: boolean
   gauntletHandwrapRunes: boolean
   sparkFistGauntlets: boolean
   energyMutagenUnarmed: boolean
@@ -194,7 +196,7 @@ const DEFAULTS: Settings = {
   unifiedLegionEnhancements: true,
   testSubjectDatajackScaling: true,
   studentOfApotheosisStrengthWisdom: true, iconFreeBoosts: true, cultistFreeBoosts: true, singleTrainingFeats: true, inventorFirearmAccess: true,
-  inventorArmorGauntlets: true, inventorArmorScaling: true, gauntletHandwrapRunes: true, sparkFistGauntlets: true, energyMutagenUnarmed: true, earthbreakerScaling: true, faultlineHammerEnhancements: true, scimitarScaling: true, sarenraeScimitar: true, combinationWeaponScaling: true, aldoriDuelingSwordScaling: true, mammothBowRunes: true, trickyPickEnhancements: true, kukriEnhancements: true, giantRageAllWeapons: true, spiderLegLivingWeapon: true, animalFeatureFinesseJaws: true, necksplitterScaling: true, shieldSpikesWounding: true, sanguineKlarReinforcing: true, sanguineKlarAutoGrade: true, sanguineKlarKeen: true, stoneraiserOrichalcum: true, butcheringAxeScaling: true, orcKnuckleDagger: true, stabbingShotStance: true, bucklerMeleeFinesse: true, freeHandFinesse: true, staffAcrobatSpear: true,
+  inventorArmorGauntlets: true, inventorArmorScaling: true, studdedLeatherOrichalcum: true, chainShirtOrichalcum: true, gauntletHandwrapRunes: true, sparkFistGauntlets: true, energyMutagenUnarmed: true, earthbreakerScaling: true, faultlineHammerEnhancements: true, scimitarScaling: true, sarenraeScimitar: true, combinationWeaponScaling: true, aldoriDuelingSwordScaling: true, mammothBowRunes: true, trickyPickEnhancements: true, kukriEnhancements: true, giantRageAllWeapons: true, spiderLegLivingWeapon: true, animalFeatureFinesseJaws: true, necksplitterScaling: true, shieldSpikesWounding: true, sanguineKlarReinforcing: true, sanguineKlarAutoGrade: true, sanguineKlarKeen: true, stoneraiserOrichalcum: true, butcheringAxeScaling: true, orcKnuckleDagger: true, stabbingShotStance: true, bucklerMeleeFinesse: true, freeHandFinesse: true, staffAcrobatSpear: true,
   heavyHideArmor: true, briarGreatsword: true, briarKeen: true, briarMaxSharpness: true, scaleIgroonBoss: true, scaleIgroonSpikes: true,
   staffAcrobatNoPrerequisites: true, whirlwindStanceNoPrerequisites: true, unarmedCountsAsWeapons: true,
   barbarianIgnoreAgile: true, barbarianWarJavelinAccess: true, warmaskScaling: true, automaticGear: true, cyborgTestSubject: true,

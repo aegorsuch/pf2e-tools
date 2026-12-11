@@ -4,10 +4,11 @@ import { act, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { mapAonHits } from './aon'
 import { additionalArmorHeroism, additionalArmorName, additionalArmorSkillNotes, armorContentsRemovalChange, isAdditionalArmor } from './additionalArmor'
-import { armorClass, armorClassBreakdown, armorEntry, armorSaveBonus, conditionValue, gearPickerEntries, movementSpeeds, oakenResilience, ownedArmors, propertyRunes, resistances, savingThrowBreakdown } from './builder'
-import { makeNamedArmorEntries, namedArmorAbilities } from './namedArmor'
+import { armorClass, armorClassBreakdown, armorEntry, armorSaveBonus, conditionValue, gearPickerEntries, movementSpeeds, oakenResilience, ownedArmors, propertyRunes, resistances, savingThrowBreakdown, senses } from './builder'
+import { isNamedArmor, makeNamedArmorEntries, namedArmorAbilities } from './namedArmor'
 import { SpecificArmorAbilities } from './SpecificArmorAbilities'
 import { SkillsSection } from './SkillsSection'
+import { ArmorList } from './GearSection'
 import { getSettings, updateSettings } from './settings'
 import { itemSpells } from './itemSpells'
 import { specificMagicItemName } from './equipmentGroups'
@@ -15,10 +16,12 @@ import type { Character, ContentEntry, OwnedArmor } from './types'
 import snapshot from '../public/data/aon-pf2e.json?raw'
 
 const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
-const entries = mapAonHits(hits.filter(hit => isAdditionalArmor(String(hit._source?.name))
+const entries = mapAonHits(hits.filter(hit => isAdditionalArmor(String(hit._source?.name)) || isNamedArmor(String(hit._source?.name))
   || hit._source?.category === 'armor'
   || ['Invisibility', 'Assisting', 'Ready', 'Fortification', 'Haste', 'Heroism', 'Sanctuary', 'Water Walk', 'Translocate',
-    'Safe Passage', 'Death Knell', 'Illusory Disguise', 'Oaken Resilience', 'Speak with Plants', 'Message', 'Coral Eruption'].includes(String(hit._source?.name))), 'pf2e')
+    'Safe Passage', 'Death Knell', 'Illusory Disguise', 'Oaken Resilience', 'Speak with Plants', 'Message', 'Coral Eruption',
+    'Fear', 'Speak with Animals', 'Raiment', 'Winged', 'Shadow', 'Shadow (Greater)', 'Shadow (Major)',
+    'Deathless', 'Antimagic'].includes(String(hit._source?.name))), 'pf2e')
 const character: Character = {
   id: 'additional-armor', systems: ['pf2e'], name: 'Armor', level: 20,
   abilities: { str: 18, dex: 16, con: 10, int: 10, wis: 10, cha: 10 },
@@ -79,6 +82,147 @@ function Harness({ initial, catalog = entries }: { initial: Character; catalog?:
   </>
 }
 const state = (): Character => JSON.parse(screen.getByTestId('armor-state').textContent!)
+
+it('provides requested buckle, sankeit, leather, chain shirt and padded armors', () => {
+  for (const [source, base, potency, resilient] of [
+    ['Ouroboros Buckles', 'Buckle Armor', 3, 2], ['Rusting Carapace', 'Leather Lamellar', 1, 0],
+    ["Linnorm's Sankeit", 'Sankeit', 3, 2], ['Shared-Pain Sankeit', 'Sankeit', 2, 1],
+    ['Autoload Leathers', 'Studded Leather Armor', 1, 1], ["Devil's Bargain", 'Studded Leather Armor', 1, 0],
+    ['Fungal Armor', 'Studded Leather Armor', 2, 2], ['Grisly Brigandine', 'Studded Leather Armor', 1, 1],
+    ['Hodag Leather', 'Studded Leather Armor', 1, 0], ['Jerkin of Liberation', 'Studded Leather Armor', 2, 2],
+    ['Locust Leather', 'Studded Leather Armor', 1, 0], ["Percher's Jacket", 'Studded Leather Armor', 1, 0],
+    ["Spangled Rider's Suit", 'Studded Leather Armor', 1, 1], ['Umbral Armor', 'Studded Leather Armor', 1, 1],
+    ['Wasp Guard', 'Studded Leather Armor', 1, 0], ['Winged Terror', 'Studded Leather Armor', 2, 2],
+    ['Blade Byrnie', 'Chain Shirt', 1, 0], ['Chained Mist', 'Chain Shirt', 1, 1],
+    ['Harmonic Hauberk', 'Chain Shirt', 2, 1], ['Invisible Chain Shirt', 'Chain Shirt', 2, 1],
+    ['Moonlit Chain', 'Chain Shirt', 1, 0], ['Suspiratory Chain', 'Chain Shirt', 1, 0],
+    ['Wisp Chain', 'Chain Shirt', 1, 1], ['Balloon Padding', 'Padded Armor', 1, 0],
+    ['Noxious Jerkin', 'Padded Armor', 2, 1], ["Scene Stealer's Tunic", 'Padded Armor', 2, 1],
+    ['Wilderness Weave', 'Padded Armor', 0, 0],
+  ] as const) {
+    const c = { ...character, level: 1, armors: [own(source)] }
+    const entry = armorEntry(c, entries, source)
+    expect(entry, source).toMatchObject({ name: additionalArmorName(source), kind: 'armor',
+      data: { named_armor_base: base, named_armor_potency: potency, named_armor_resilient: resilient } })
+    expect(gearPickerEntries(entries, 'armor').some(item => item.name === entry?.name), source).toBe(true)
+  }
+})
+
+it('upgrades studded leather and chain shirts to orichalcum at level 18, without changing saved material', () => {
+  const previous = getSettings()
+  onTestFinished(() => updateSettings({ studdedLeatherOrichalcum: previous.studdedLeatherOrichalcum,
+    chainShirtOrichalcum: previous.chainShirtOrichalcum }))
+  updateSettings({ studdedLeatherOrichalcum: true, chainShirtOrichalcum: true })
+  for (const name of ['Studded Leather Armor', 'Hodag Leather', 'Chain Shirt', 'Chained Mist', "Lion's Pelt (Chain Shirt)"]) {
+    const armor = own(name)
+    expect(ownedArmors({ ...character, level: 17, armors: [armor] }, entries)[0].material, name).not.toBe('Orichalcum')
+    expect(ownedArmors({ ...character, level: 18, armors: [armor] }, entries)[0].material, name).toBe('Orichalcum')
+    expect(armor.material).toBeUndefined()
+  }
+  updateSettings({ studdedLeatherOrichalcum: false, chainShirtOrichalcum: false })
+  for (const name of ['Studded Leather Armor', 'Hodag Leather', 'Chain Shirt', 'Chained Mist', "Lion's Pelt (Chain Shirt)"])
+    expect(ownedArmors({ ...character, level: 20, armors: [own(name)] }, entries)[0].material, name).not.toBe('Orichalcum')
+})
+
+it('scales Wisp Chain and Blade Byrnie grades and keeps saved higher grades', () => {
+  for (const [name, level, potency, resilient, text] of [
+    ['Wisp Chain', 9, 1, 1, '6d6'], ['Wisp Chain', 12, 2, 1, '9d6'],
+    ['Wisp Chain', 15, 2, 2, '12d6'], ['Wisp Chain', 19, 3, 2, '16d6'],
+    ['Blade Byrnie', 7, 1, 0, '+1'], ['Blade Byrnie', 13, 2, 1, '+2'],
+    ['Blade Byrnie', 19, 3, 2, '+3'],
+  ] as const) {
+    const c = { ...character, level, armors: [own(name)] }
+    const entry = armorEntry(c, entries, name)!
+    expect(entry.description, `${name} ${level}`).toContain(text)
+    expect(ownedArmors(c, entries)[0], `${name} ${level}`).toMatchObject({ potency, resilient })
+  }
+  expect(armorEntry({ ...character, level: 1 }, entries, 'Wisp Chain (True)')?.level).toBe(19)
+  expect(armorEntry({ ...character, level: 1 }, entries, 'Blade Byrnie (Major)')?.level).toBe(19)
+  expect(armorEntry({ ...character, level: 19 }, entries, 'Blade Byrnie')?.description).toContain('+3 greater striking dagger')
+  const greaterWisp = armorEntry({ ...character, level: 12 }, entries, 'Wisp Chain')!
+  expect(greaterWisp.description).toContain('DC 27')
+  expect(greaterWisp.description).toContain('DC 29')
+})
+
+it('preserves built-in runes and conditional armor effects', () => {
+  for (const [name, rune] of [
+    ['Ouroboros Buckles', 'Energy-Resistant (Greater): Acid'], ["Linnorm's Sankeit", 'Antimagic'],
+    ['Shared-Pain Sankeit', 'Fortification'], ['Hodag Leather', 'Deathless'], ['Umbral Armor', 'Shadow'],
+    ['Winged Terror', 'Winged'], ['Chained Mist', 'Shadow (Greater)'], ['Invisible Chain Shirt', 'Invisibility'],
+    ["Scene Stealer's Tunic", 'Raiment'],
+  ] as const) {
+    const c = { ...character, armors: [own(name)] }
+    expect(ownedArmors(c, entries)[0].runes, name).toContain(rune)
+  }
+  const c = { ...character, armors: [own('Chained Mist', { namedArmorActive: ['Misty Mesh'] })] }
+  expect(resistances(c, entries)).toContainEqual(expect.objectContaining({ damage: 'Spirit', value: 10 }))
+  expect(resistances({ ...c, armors: [own('Chained Mist', { worn: false, namedArmorActive: ['Misty Mesh'] })] }, entries))
+    .not.toContainEqual(expect.objectContaining({ damage: 'Spirit', value: 10 }))
+  const liberation = { ...character, armors: [own('Jerkin of Liberation')] }
+  const land = (value: Character) => movementSpeeds(value, entries).find(item => item.name === 'Land')!.feet
+  expect(land(liberation) - land({ ...liberation, armors: [own('Jerkin of Liberation', { worn: false })] })).toBe(15)
+  const invisible = armorEntry(c, entries, 'Invisible Chain Shirt')!
+  expect(invisible.traits).toContain('Comfort')
+  expect(invisible.traits.map(trait => trait.toLowerCase())).not.toContain('noisy')
+  const moonlit = { ...character, armors: [own('Moonlit Chain')] }
+  expect(senses(moonlit, entries)).toContainEqual(expect.objectContaining({ value: 'Low-light vision (moonlight only)' }))
+  expect(senses({ ...moonlit, armors: [own('Moonlit Chain', { worn: false })] }, entries))
+    .not.toContainEqual(expect.objectContaining({ value: 'Low-light vision (moonlight only)' }))
+  const wisp = { ...character, armors: [own('Wisp Chain')] }
+  const released = { ...character, armors: [own('Wisp Chain', { namedArmorActive: ['Slicing Links'] })] }
+  expect(armorClass(wisp, entries) - armorClass(released, entries))
+    .toBe(Number(armorEntry(wisp, entries, 'Wisp Chain')!.data.ac) + ownedArmors(wisp, entries)[0].potency)
+})
+
+it('shares Grisly and Wilderness spell usage with their armor activations', () => {
+  onTestFinished(cleanup)
+  for (const [name, ability, spell] of [
+    ['Grisly Brigandine', 'Unveil Fear', 'Fear'], ['Wilderness Weave', 'Commune', 'Speak with Animals'],
+  ] as const) {
+    const c = { ...character, armors: [own(name)] }
+    const grant = itemSpells(c, entries).find(item => item.name === spell)!
+    const entry = armorEntry(c, entries, name)!
+    expect(grant, name).toBeDefined()
+    render(<Harness initial={c} />)
+    fireEvent.click(screen.getByRole('button', { name: `Activate ${ability}: ${entry.name}` }))
+    expect(state().itemSpellUses?.[grant.usageKey], name).toEqual([0])
+    cleanup()
+  }
+})
+
+it('preserves stored material when armor is worn or activated during automatic upgrades', () => {
+  onTestFinished(cleanup)
+  function ArmorHarness() {
+    const [c, save] = useState<Character>({ ...character, armors: [own('Chained Mist')] })
+    return <><ArmorList c={c} entries={entries} save={patch => save({ ...c, ...patch })} part="armor" />
+      <output data-testid="armor-state">{JSON.stringify(c)}</output></>
+  }
+  render(<ArmorHarness />)
+  expect(container.textContent).toContain('Orichalcum')
+  fireEvent.click(screen.getByRole('button', { name: 'Activate Misty Mesh: Chained Mist Chain Shirt' }))
+  expect(state().armors?.[0].material).toBeUndefined()
+  const worn = container.querySelector<HTMLInputElement>('input[aria-label^="Worn "]')
+  expect(worn).not.toBeNull()
+  act(() => worn!.click())
+  expect(state().armors?.[0].material).toBeUndefined()
+})
+
+it('offers damage rollers for triggered armor abilities', () => {
+  onTestFinished(cleanup)
+  for (const [name, ability, formula] of [
+    ['Rusting Carapace', 'Activation 1', '8d6'], ["Linnorm's Sankeit", 'Activation 1', '17d6'],
+    ['Ouroboros Buckles', 'Activation 2', '5d6'], ['Fungal Armor', 'Activation 1', '6d8'],
+    ['Hodag Leather', 'Hodag Toss', '1d6'], ['Locust Leather', 'Poison Fumes', '5d6'],
+    ['Wasp Guard', 'Activation 1', '1d8'], ['Wisp Chain', 'Slicing Links', '16d6'],
+  ] as const) {
+    const c = { ...character, armors: [own(name)] }
+    const entry = armorEntry(c, entries, name)!
+    expect(namedArmorAbilities(entry).map(item => item.name), name).toContain(ability)
+    render(<Harness initial={c} />)
+    expect(container.textContent, name).toContain(formula)
+    cleanup()
+  }
+})
 
 it('provides requested ceramic, coral, scale, lattice and chain armors', () => {
   for (const [source, base, potency, resilient] of [

@@ -66,7 +66,10 @@ export function SpecificArmorAbilities({ entry, armor, c, entries, save, update 
   for (const [index, ability] of abilities.entries()) {
     if (source === 'Vernai Shell' || victory) continue
     const limited = ability.paragraphs.some(paragraph => /\bFrequency\b/.test(paragraph))
-    const persistent = TOGGLES.has(source) && !(source === "Faerie Queen's Bower" && ability.name === 'Activation 2')
+    const persistent = (TOGGLES.has(source) && !(source === "Faerie Queen's Bower" && ability.name === 'Activation 2'))
+      || source === 'Chained Mist' || source === 'Balloon Padding' || source === 'Fungal Armor'
+      || source === 'Wisp Chain'
+      || source === 'Ouroboros Buckles' && ability.name === 'Activation 1'
     const usageKey = ability.paragraphs.some(paragraph => /\b(?:cast|casts|targeted with|affected by two spells)\b/i.test(paragraph))
       ? JSON.stringify([entry.id, 'activation', index + 1]) : undefined
     const spent = isSpent(ability.name, usageKey)
@@ -103,6 +106,32 @@ export function SpecificArmorAbilities({ entry, armor, c, entries, save, update 
     }} disabled={!armor.worn} toggleResult />)}
   </span>
   if (source === 'Tideplate') damage('Submerge', { label: 'Expulsion damage', dice: 10, sides: 6, type: '', note: 'Only if water is electrified, destroyed, or dried; control water expels without damage' })
+  if (source === 'Rusting Carapace') {
+    damage('Activation 1', { label: 'Creature or hazard damage', dice: 8, sides: 6, type: '', note: 'DC 24 basic Fortitude; 2d6 persistent damage on failure' })
+    uses['Activation 1'] = <span onClick={event => event.stopPropagation()}>{uses['Activation 1']}
+      <DamageRoll name="Rusting Carapace item" damage={{ label: 'Item damage', dice: 2, sides: 6, type: '',
+        note: 'DC 24 basic Reflex for held or worn items; 1d6 persistent damage on failure' }}
+        disabled={!armor.worn} toggleResult showFormula />
+    </span>
+  }
+  if (source === "Linnorm's Sankeit") {
+    damage('Activation 1', { label: 'Breath damage', dice: 17, sides: 6, type: 'electricity', note: 'DC 38 basic Reflex; 60-foot cone' })
+    damage('Activation 2', { label: 'Spine damage', dice: 4, sides: 6, type: 'piercing' })
+    uses['Activation 1'] = <span onClick={event => event.stopPropagation()}>{uses['Activation 1']}
+      <DamageRoll name="Linnorm mist" damage={{ label: 'Mist damage', dice: 5, sides: 6, type: 'electricity',
+        note: 'DC 38 basic Reflex when ending a turn in the mist' }} disabled={!armor.worn} toggleResult showFormula />
+    </span>
+  }
+  if (source === 'Ouroboros Buckles') damage('Activation 2', { label: 'Acid damage', dice: 5, sides: 6, type: 'acid', note: 'DC 41 basic Reflex' })
+  if (source === 'Fungal Armor') damage('Activation 1', { label: 'Spores damage', dice: 6, sides: 8, type: 'poison', note: 'DC 35 basic Fortitude' })
+  if (source === 'Hodag Leather') damage('Hodag Toss', { label: 'Collision damage', dice: 1, sides: 6, type: 'bludgeoning' })
+  if (source === 'Locust Leather') damage('Poison Fumes', { label: 'Damage', dice: 5, sides: 6, type: 'poison', note: 'DC 24 basic Fortitude' })
+  if (source === 'Wasp Guard') damage('Activation 1', { label: 'Persistent damage', dice: 1, sides: 8, type: 'persistent poison' })
+  if (source === 'Wisp Chain') {
+    const level = entry.level
+    damage('Slicing Links', { label: 'Damage', dice: level >= 19 ? 16 : level >= 15 ? 12 : level >= 12 ? 9 : 6,
+      sides: 6, type: 'slashing', note: `DC ${level >= 19 ? 41 : level >= 15 ? 34 : level >= 12 ? 29 : 25} basic Fortitude` })
+  }
   if (source === 'Energizing Lattice') damage('Activation 1', { label: 'Additional damage', dice: 6, sides: 6, type: 'force',
     note: 'After fortification negates a critical hit; half damage on a failed Strike.' })
   if (source === 'Mitigation Mail') {

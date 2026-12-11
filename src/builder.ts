@@ -4475,6 +4475,8 @@ export function speedBonuses(c: Character, entries: ContentEntry[] = [], options
     && (c.augmentations ?? []).some(item => /^Speed Suspension\b/i.test(item.name))
   const suspension = hasSpeedSuspension ? c.level >= 12 ? 15 : c.level >= 8 ? 10 : 5 : 0
   const augmentedMobility = suspension && activeFeatsNamed(c, 'Augmented Mobility').length ? 5 : 0
+  const speedArmor = wornArmor(c, entries)
+  const liberation = speedArmor && armorEntry(c, entries, speedArmor.name, speedArmor.id)?.data.named_armor_source === 'Jerkin of Liberation' ? 15 : 0
   const fleet = activeFeatsNamed(c, 'Fleet').length ? 'Fleet'
     : activeFeatsNamed(c, 'Gg-os Frame').length ? 'Gg-os Frame (Fleet)' : undefined
   const cheetah = activePotionEffects(c).find(effect => effect.family === "Cheetah's Elixir")
@@ -4519,7 +4521,9 @@ export function speedBonuses(c: Character, entries: ContentEntry[] = [], options
     ...(activeFeatsNamed(c, 'Hellknight Mobility').length && activeFeatsNamed(c, 'Unburdened Iron').length
       && armorCategory(armorEntry(c, entries, wornArmor(c, entries)?.name ?? '', wornArmor(c, entries)?.id)) === 'Heavy' && wornArmor(c, entries)
       ? [{ source: 'Hellknight Mobility', feet: 5 }] : []),
-    ...(suspension ? [{ source: 'Speed Suspension (item)', feet: suspension }] : []),
+    ...(Math.max(suspension, liberation)
+      ? [{ source: suspension >= liberation ? 'Speed Suspension (item)' : 'Studded Leather Armor of Liberation (item)',
+        feet: Math.max(suspension, liberation) }] : []),
     ...(augmentedMobility ? [{ source: 'Augmented Mobility', feet: augmentedMobility }] : [])]
     .filter(bonus => (!options.ignorePenalties || bonus.feet >= 0) && (!form || /\((?:status|circumstance)\)$/.test(bonus.source)))
 }
@@ -6649,6 +6653,9 @@ export function senses(c: Character, entries: ContentEntry[]) {
   const addVision = (value: string, source: string) => {
     if (!out.some((sense) => sense.value.toLowerCase() === value.toLowerCase())) out.push({ value, source })
   }
+  const senseArmor = wornArmor(c, entries)
+  if (senseArmor && armorEntry(c, entries, senseArmor.name, senseArmor.id)?.data.named_armor_source === 'Moonlit Chain')
+    addVision('Low-light vision (moonlight only)', 'Moonlit Chain')
   const form = activeBattleForm(c, entries)
   if (form) {
     if (form.source !== 'Invoke the Leviathan') addVision('Low-light vision', form.source)
@@ -8367,6 +8374,8 @@ export function resistances(c: Character, entries: ContentEntry[]) {
     const source = armorEntry(c, entries, armor.name, armor.id)
     if (source?.data.named_armor_source === 'Impenetrable Scale' && armor.namedArmorVioletScales)
       out.push({ damage: 'physical', value: Math.min(8, Math.max(0, armor.namedArmorVioletScales)), source: source.name })
+    if (source?.data.named_armor_source === 'Chained Mist' && additionalArmorActive(armor, 'Misty Mesh'))
+      out.push({ damage: 'spirit', value: 10, source: source.name })
     if (source?.data.named_armor_source === 'Blast Suit' && additionalArmorActive(armor, 'Activation 1'))
       out.push({ damage: 'all damage from area effects and scatter splash damage', value: 5, source: source.name })
     if (source?.data.named_armor_source === 'Victory Plate'
@@ -8636,6 +8645,7 @@ export function armorClassBreakdown(c: Character, entries: ContentEntry[]): Tota
   const mystic = mysticArmor(c, entries)
   const worn = mystic ? undefined : wornArmor(c, entries)
   const armor = mystic ? undefined : equippedArmorEntry(c, entries)
+  const wispReleased = armor?.data.named_armor_source === 'Wisp Chain' && additionalArmorActive(worn, 'Slicing Links')
   const armorCategory = armor ? armorCategory_(armor) : 'unarmored'
   const rank = armorProficiencyRank(c, entries, armor)
   const dexterity = abilityMod(c.abilities.dex)
@@ -8658,11 +8668,11 @@ export function armorClassBreakdown(c: Character, entries: ContentEntry[]): Tota
   const best = Math.max(0, ...candidates.map(candidate => candidate.value))
   const parts: TotalPart[] = [
     { label: 'Base', value: 10 },
-    { label: armor?.name ?? 'Armor', value: num(armor?.data.ac) },
-    { label: worn ? `${armorDisplayName({ name: worn.name }, armorEntry(c, entries, worn.name, worn.id))} potency` : 'Armor potency', value: worn?.potency ?? 0 },
+    { label: armor?.name ?? 'Armor', value: wispReleased ? 0 : num(armor?.data.ac) },
+    { label: worn ? `${armorDisplayName({ name: worn.name }, armorEntry(c, entries, worn.name, worn.id))} potency` : 'Armor potency', value: wispReleased ? 0 : worn?.potency ?? 0 },
     ...(mystic ? [{ label: 'Mystic Armor (item)', value: mystic.ac }] : []),
     ...(skin ? [{ label: 'Animal Skin (item)', value: skin.itemBonus }] : []),
-    ...(drakeheart && drakeheart.value > num(armor?.data.ac) ? [{ label: `${drakeheart.source} (item)`, value: drakeheart.value - num(armor?.data.ac) }] : []),
+    ...(drakeheart && drakeheart.value > (wispReleased ? 0 : num(armor?.data.ac)) ? [{ label: `${drakeheart.source} (item)`, value: drakeheart.value - (wispReleased ? 0 : num(armor?.data.ac)) }] : []),
     { label: 'Dexterity', value: Math.min(dexterity, dexCap),
       note: Number.isFinite(dexCap) ? `Modifier ${signed(dexterity)}; cap ${signed(dexCap)}` : undefined },
     { label: 'Proficiency', value: proficiencyBonus(rank, c.level), note: `${RANKS[rank]} (${armorCategory})` },
@@ -8677,6 +8687,8 @@ export function armorClassBreakdown(c: Character, entries: ContentEntry[]): Tota
     notes.push(`${armor.name}: Reflect Shine reaction grants +2 circumstance AC against the triggering magical attack; on a miss, caster is dazzled for 1 round. Once per hour; circumstance bonuses do not stack.`)
   if (armor?.data.named_armor_source === 'Holy Chain')
     notes.push(`${armor.name}: +1 circumstance AC against fiends; circumstance bonuses do not stack.`)
+  if (armor?.data.named_armor_source === 'Rusting Carapace')
+    notes.push(`${armor.name}: +1 circumstance AC against effects that rust you or your items.`)
   if (armor?.data.named_armor_source === 'Dragonplate') {
     const damage: Record<string, string> = { Arcane: 'force', Divine: 'spirit', Occult: 'mental', Primal: 'poison' }
     const type = damage[String(armor.data.named_armor_dragon_tradition)]
@@ -10706,6 +10718,12 @@ export function effectiveArmor(c: Character, entries: ContentEntry[], armor: Own
   const runes = upgradeRunes(entries, 'Armor', armor.runes, c.level)
   return effectiveArmorBase(c, entries, runes === armor.runes ? armor : { ...armor, runes })
 }
+export function automaticArmorOrichalcum(c: Character, entry?: ContentEntry) {
+  const base = String(entry?.data.named_armor_base ?? entry?.name ?? '')
+  return c.systems.includes('pf2e') && c.level >= 18
+    && (base === 'Studded Leather Armor' && getSettings().studdedLeatherOrichalcum
+      || base === 'Chain Shirt' && getSettings().chainShirtOrichalcum)
+}
 function effectiveArmorBase(c: Character, entries: ContentEntry[], armor: OwnedArmor): OwnedArmor {
   const source = armorEntry(c, entries, armor.name, armor.id)
   if (source?.systems.includes('sf2e')) {
@@ -10739,7 +10757,9 @@ function effectiveArmorBase(c: Character, entries: ContentEntry[], armor: OwnedA
         maxPropertyRunes(potency, material, armorModifications(c).some(mod => mod.name === 'Rune Capacity')) - automaticRunes.length)) : otherRunes), ...automaticRunes] : [] }
   }
   const namedEntry = armorEntry(c, entries, armor.name, armor.id)
-  const material = scaledMaterial(isWoodArmor(entries, armor) ? 'Duskwood' : armor.material, c.level, 'Armor')
+  const automaticOrichalcum = automaticArmorOrichalcum(c, namedEntry)
+  const material = automaticOrichalcum
+    ? 'Orichalcum' : scaledMaterial(isWoodArmor(entries, armor) ? 'Duskwood' : armor.material, c.level, 'Armor')
   const named = namedArmorEnhancements(namedEntry)
   if (named) {
     const families = scalingBastionRuneFamilies(armor.name)
@@ -10748,7 +10768,7 @@ function effectiveArmorBase(c: Character, entries: ContentEntry[], armor: OwnedA
         const automatic = automaticArmorFundamentals(c.level, namedEntry)
         const potency = Math.max(armor.potency, named.potency, automatic.potency)
         const resilient = Math.max(armor.resilient, named.resilient, automatic.resilient)
-        const fixedMaterial = scaledMaterial('Grisantian Hide', c.level, 'Armor')
+        const fixedMaterial = automaticOrichalcum ? 'Orichalcum' : scaledMaterial('Grisantian Hide', c.level, 'Armor')
         const builtIn = named.runes
         const fixed = automaticArmorPropertyRunes(namedEntry)
         const remaining = Math.max(0, maxPropertyRunes(potency, fixedMaterial) - builtIn.length - fixed.length)
