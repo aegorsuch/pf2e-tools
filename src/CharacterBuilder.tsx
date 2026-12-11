@@ -72,7 +72,7 @@ import { CheetahElixirToggle, DailyCraftedInventory as DailyCraftedInventoryBase
 import { craftedElixirCount, craftedItemCount, craftedPotionCount, dailyCraftingSources, dailyPreparationCount, withUpgradedCraftedTalismans } from './dailyCrafting'
 import { selectedShoantiEmblem } from './shoantiEmblem'
 
-import { memoSlotless } from './characterMemo'
+import { characterSaveKey, memoSlotless } from './characterMemo'
 const RageToggle = memoSlotless(RageToggleBase)
 const HuntPreyToggle = memoSlotless(HuntPreyToggleBase)
 const AimToggle = memoSlotless(AimToggleBase)
@@ -110,10 +110,7 @@ const NONE: ContentEntry[] = []
 const slotsKey = (c: Character) => JSON.stringify([c.extraSlots, c.dismissedFeatSlots])
 const changesOnlyBlankSlots = (current: Character, next: Character) =>
   slotsKey(next) !== slotsKey(current)
-  && withoutStamp({ ...next, extraSlots: [], dismissedFeatSlots: undefined }) === withoutStamp({ ...current, extraSlots: [], dismissedFeatSlots: undefined })
-const withoutStamp = (c: Character) => JSON.stringify(c, function (this: unknown, property: string, value: unknown) {
-  return this === c && (property === 'updatedAt' || property === 'picture') ? undefined : value
-})
+  && characterSaveKey({ ...next, extraSlots: [], dismissedFeatSlots: undefined }) === characterSaveKey({ ...current, extraSlots: [], dismissedFeatSlots: undefined })
 
 const StableStatusesContent = memo(
   ({ c, entries, save }: SectionProps & { settings: ReturnType<typeof getSettings>; featSlots: ReturnType<typeof plannedSlots> }) =>
@@ -705,7 +702,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       if (!current) throw new Error('Character no longer exists')
       const next = applyPatch(current, patch)
       // No-op saves (e.g. migrations that find nothing to change) must not bump updatedAt and trigger a backup.
-      const unchanged = next.picture === current.picture && withoutStamp(next) === withoutStamp(current)
+      const unchanged = next.picture === current.picture && characterSaveKey(next) === characterSaveKey(current)
       // Adding or removing a blank slot keeps the old stamp so it isn't re-uploaded; the next real edit backs it up.
       const quiet = !unchanged && changesOnlyBlankSlots(current, next)
       if (quiet) next.updatedAt = current.updatedAt

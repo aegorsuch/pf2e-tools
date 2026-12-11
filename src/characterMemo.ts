@@ -27,15 +27,17 @@ export function memoForCharacter<T>(c: Character, entries: ContentEntry[], tag: 
 }
 
 const slotlessKeys = new WeakMap<Character, string>()
-const SLOT_ONLY_KEYS = new Set(['picture', 'extraSlots', 'dismissedFeatSlots', 'updatedAt'])
+
+export function characterSaveKey({ updatedAt: _updatedAt, picture: _picture, ...content }: Character) {
+  return JSON.stringify(content)
+}
 
 // Identifies a character's content ignoring blank-slot bookkeeping, so slot edits don't invalidate unrelated sections.
 export function slotlessKey(c: Character) {
   let key = slotlessKeys.get(c)
   if (key === undefined) {
-    key = JSON.stringify(c, function (this: unknown, property: string, value: unknown) {
-      return this === c && SLOT_ONLY_KEYS.has(property) ? undefined : value
-    })
+    const { picture: _picture, extraSlots: _extraSlots, dismissedFeatSlots: _dismissedFeatSlots, updatedAt: _updatedAt, ...content } = c
+    key = JSON.stringify(content)
     slotlessKeys.set(c, key)
   }
   return key
