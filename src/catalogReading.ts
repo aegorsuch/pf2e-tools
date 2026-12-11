@@ -14,16 +14,37 @@ function visibleSorted(all: ContentEntry[], enabled: GameSystem[]) {
   return [...unique.values()].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 }
 
+function cacheFullCatalog(key: string, entries: Promise<ContentEntry[]>) {
+  fullCache.set(key, entries)
+  void entries.catch(() => {
+    if (fullCache.get(key) === entries) fullCache.delete(key)
+  })
+}
+
+export function readFeatCatalog(enabled: GameSystem[]) {
+  const all = db.content.toArray()
+  const cacheKey = [...enabled].sort().join(',')
+  if (!fullCache.has(cacheKey)) {
+    const systems = [...enabled]
+    cacheFullCatalog(cacheKey, all.then(entries => visibleSorted(
+      entries.filter(entry => Array.isArray(entry.systems) && entry.systems.some(system => systems.includes(system))),
+      systems,
+    )))
+  }
+  return all
+}
+
 export async function readCatalog(full: boolean, enabled: GameSystem[], readyKey: string, requestKey: string) {
   if (full && requestKey && readyKey !== requestKey) return { key: readyKey, full: false, entries: [] }
   if (full) {
+    // Keep live queries subscribed even when the catalog comes from a warm cache.
+    await db.content.count()
     const cacheKey = [...enabled].sort().join(',')
     let cached = fullCache.get(cacheKey)
     if (!cached) {
       cached = (enabled.length ? db.content.where('systems').anyOf(...enabled).distinct().toArray() : Promise.resolve([]))
         .then(entries => visibleSorted(entries, enabled))
-      fullCache.set(cacheKey, cached)
-      cached.catch(() => fullCache.delete(cacheKey))
+      cacheFullCatalog(cacheKey, cached)
     }
     return { key: readyKey, full, entries: await cached }
   }

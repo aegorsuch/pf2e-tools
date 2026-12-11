@@ -30,6 +30,7 @@ vi.mock('./db', () => ({
 vi.mock('./catalogLoading', () => ({ loadRequiredCatalogs: vi.fn().mockResolvedValue(true) }))
 vi.mock('./catalogReading', () => ({
   readCatalog: (full: boolean, _enabled: unknown, key: string) => ({ entries: [], key, full }),
+  readFeatCatalog: () => Promise.resolve([]),
 }))
 vi.mock('./sync', () => ({
   onAuthChange: () => () => {}, signInWithGitHub: vi.fn(), signOut: vi.fn(), startAutoSync: vi.fn(), supabase: null,

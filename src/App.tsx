@@ -7,7 +7,7 @@ import { characterDeityLores } from './backgrounds'
 import { CharacterFilters, filterCharacters, type CharacterFilterValues } from './CharacterFilters'
 import { AddIcon, DeleteIcon, EditIcon } from './Icons'
 import { confirmRemoval } from './confirmRemoval'
-import { readCatalog } from './catalogReading'
+import { readCatalog, readFeatCatalog } from './catalogReading'
 import { onAuthChange, signInWithGitHub, signOut, startAutoSync, supabase } from './sync'
 import type { ContentEntry, EntryKind, GameSystem } from './types'
 import { useSettings } from './settings'
@@ -212,7 +212,7 @@ export default function App() {
     .map(character => character.id)), [characters, settings, editingId, hasRemainingFeatSelections])
   const needsFeatCatalog = !!hasRemainingFeatSelections && !editingId
     && (characters ?? []).some(character => !basicRemaining.has(character.id))
-  const featCatalog = useLiveQuery(async () => needsFeatCatalog ? await db.content.toArray() : undefined, [needsFeatCatalog])
+  const featCatalog = useLiveQuery(async () => needsFeatCatalog ? await readFeatCatalog(enabled) : undefined, [needsFeatCatalog, enabled])
   const remainingFeats = useMemo(() => {
     const remaining = new Set(basicRemaining)
     if (!editingId && featCatalog && hasRemainingFeatSelections) for (const character of characters ?? []) {

@@ -4,6 +4,10 @@ import { ensureAonImported } from './aon'
 import { db } from './db'
 import type { ContentEntry } from './types'
 
+const mutation = vi.hoisted(() => ({ callback: (_parts: Record<string, unknown>) => {} }))
+vi.mock('dexie', () => ({
+  default: { on: (_name: string, callback: typeof mutation.callback) => { mutation.callback = callback } },
+}))
 vi.mock('./aon', () => ({ ensureAonImported: vi.fn() }))
 vi.mock('./db', () => {
   const count = vi.fn()
@@ -17,10 +21,13 @@ vi.mock('./db', () => {
   query.toArray = toArray
   query.count = count
   const where = vi.fn(() => query)
-  return { db: { content: { toArray, where } }, count, where }
+  return { db: { content: { toArray, where, count: vi.fn() } }, count, where }
 })
 
-beforeEach(() => vi.resetAllMocks())
+beforeEach(() => {
+  vi.resetAllMocks()
+  mutation.callback({ 'idb://2e-builder/content/': {} })
+})
 
 it('waits for the requested import before reading the full catalog', async () => {
   const where = vi.mocked(db.content.where)
