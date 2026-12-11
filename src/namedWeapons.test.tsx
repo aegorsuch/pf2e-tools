@@ -1751,7 +1751,7 @@ it('creates stronger arrowheads with conditional nonstacking bonuses and unchang
 })
 
 it.each([
-  ['Shadowpiercer', ['Shadowpiercer (Spear)', "Shadowpiercer (Dancer's Spear)", 'Shadowpiercer (Broadspear)'], 'Spear'],
+  ['Shadowpiercer', ['Shadowpiercer (Spear)', "Shadowpiercer (Dancer's Spear)"], 'Spear'],
   ['Callooh Callay', ['Callooh Callay'], 'Longsword'],
   ['Blade of Fallen Stars', ['Blade of Fallen Stars (Melee)', 'Blade of Fallen Stars (Ranged)'], 'Gun Sword (Melee)'],
   ['Final Stand', ['Final Stand'], 'Rapier'],
@@ -1762,7 +1762,7 @@ it.each([
   expect(weaponEntry(namedCatalog, name)?.data.named_weapon_base).toBe(base)
   expect(weaponEntry(namedCatalog, name)?.kind).toBe('weapon')
   expect(namedCatalog.find(entry => entry.name === name)?.kind).toBe('item')
-  expect(choices.filter(entry => entry.source === 'homebrew').length).toBe(name === 'Shadowpiercer' ? 2 : 0)
+  expect(choices.filter(entry => entry.source === 'homebrew').length).toBe(name === 'Shadowpiercer' ? 1 : 0)
 })
 
 it('preserves Wintershot artifact access approvals', () => {
@@ -1800,12 +1800,17 @@ it('offers Shadowpiercer as a spear or Dancer\'s spear and applies each base wea
   expect(enhanced.runes).toEqual(['Grievous', 'Astral', 'Parrying', 'Throwing', 'Returning', 'Flaming'])
 })
 
-it('keeps Shadowpiercer variants fixed after purchase and scales Astral', () => {
-  const entries = [...namedCatalog, melee('Broad Spear', '1d10 piercing')]
+it('hides Shadowpiercer broadspear variants while preserving saved weapons and scaling Astral', () => {
+  const entries = [...namedCatalog, melee('Broad Spear', '1d10 piercing'),
+    melee('Shadowpiercer Broadspear', '1d10 piercing'), melee('Shadow Piercer Broad Spear', '1d10 piercing')]
   const choices = gearPickerEntries(entries, 'weapon').filter(entry => entry.data.named_weapon_source === 'Shadowpiercer')
-  expect(choices.map(entry => entry.data.named_weapon_base)).toEqual(['Spear', "Dancer's Spear", 'Broadspear'])
+  expect(choices.map(entry => entry.data.named_weapon_base)).toEqual(['Spear', "Dancer's Spear"])
+  expect(gearPickerEntries(entries, 'weapon').map(entry => entry.name))
+    .not.toEqual(expect.arrayContaining(['Shadowpiercer Broadspear', 'Shadow Piercer Broad Spear']))
   const weapon = owned('Shadowpiercer (Broadspear)')
   expect(weaponEntry(entries, 'Shadowpiercer (Broad Spear)')?.data.named_weapon_base).toBe('Broadspear')
+  expect(weaponEntry(entries, weapon.name)?.data.named_weapon_base).toBe('Broadspear')
+  expect(namedWeaponBases(weaponEntry(entries, weapon.name))).toEqual(['Spear', "Dancer's Spear"])
   for (const [level, astral] of [[14, 'Astral'], [15, 'Astral (Greater)']] as const) {
     const character = { ...c, level, weapons: [weapon] }
     expect(effectiveWeapon(character, entries, weapon)).toMatchObject({
