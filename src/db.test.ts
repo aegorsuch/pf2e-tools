@@ -27,7 +27,7 @@ vi.mock('dexie', () => ({
 }))
 
 import { ensureSupplementalContent } from './db'
-import { ADVANCED_PILOTING_INSTRUMENTS, FIST, GREATER_GENETIC_BACKUP, homebrewCharacterOptions, homebrewWeapons, PILOTING_INTERFACES, PLASMA_ARRAY, SUPERIOR_DATAJACK } from './supplemental'
+import { ADVANCED_PILOTING_INSTRUMENTS, FIST, GREATER_GENETIC_BACKUP, GREATER_POISON_RUNE, homebrewCharacterOptions, homebrewWeapons, PILOTING_INTERFACES, PLASMA_ARRAY, POISON_RUNE, SUPERIOR_DATAJACK } from './supplemental'
 import { featDisplayName } from './featChoices'
 
 const staleVersatileEnvoy = {
@@ -78,6 +78,19 @@ it.each([1, 123])('refreshes bundled Grafter prerequisites without overwriting e
   for (const feat of feats) {
     if (updatedAt === 1) expect(mocks.content.put).toHaveBeenCalledWith(feat)
     else expect(mocks.content.put).not.toHaveBeenCalledWith(expect.objectContaining({ id: feat.id }))
+  }
+})
+
+it.each([1, 123])('refreshes bundled Poison rune usage without overwriting edits (updatedAt %s)', async updatedAt => {
+  const runes = [POISON_RUNE, GREATER_POISON_RUNE]
+  mocks.content.get.mockImplementation(async (id: string) => {
+    const rune = runes.find(entry => entry.id === id)
+    return rune && { ...rune, data: { ...rune.data, usage: 'etched onto a melee weapon' }, updatedAt }
+  })
+  await ensureSupplementalContent()
+  for (const rune of runes) {
+    if (updatedAt === 1) expect(mocks.content.put).toHaveBeenCalledWith(rune)
+    else expect(mocks.content.put).not.toHaveBeenCalledWith(expect.objectContaining({ id: rune.id }))
   }
 })
 

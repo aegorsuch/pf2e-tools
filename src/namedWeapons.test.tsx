@@ -593,6 +593,25 @@ it.each(['Bloodletting Kukri', "Shadow's Heart"])('scales %s runes and material 
   expect(effectiveWeapon(character, entries, weapon).runes).toEqual(['Flaming'])
 })
 
+it('shows Bloodletting Kukri critical bleed without a duplicate strike note', () => {
+  const previous = getSettings()
+  onTestFinished(() => updateSettings(previous))
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['weapon-413', 'equipment-2862', 'equipment-1786']
+    .includes(String(hit._id))), 'pf2e')
+  for (const enabled of [false, true]) {
+    updateSettings({ kukriEnhancements: enabled })
+    for (const displayOnly of [false, true]) {
+      const weapon = owned('Bloodletting Kukri')
+      const character = { ...c, className: 'Wizard', level: 8, weapons: [weapon] }
+      const markup = renderToStaticMarkup(<WeaponList c={character} entries={entries} save={() => {}} displayOnly={displayOnly} />)
+      expect(markup).not.toContain('aria-label="Bloodletting Kukri note"')
+      expect(markup).toContain('1d8 Persistent Bleed')
+      if (enabled) expect(markup).toContain('1d6 Persistent Bleed')
+    }
+  }
+})
+
 it('implements Faultline Hammer and tracks conditional razing against its affected object', () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
   const entries = mapAonHits(hits.filter(hit => ['equipment-3659', 'weapon-281', 'weapon-379'].includes(String(hit._id))), 'pf2e')
@@ -1989,7 +2008,7 @@ it('implements Fungicidal Hatchet with scaling Peachwood, Returning, Grievous an
   expect(namedWeaponDamage(entry)[0].value).toContain('poison')
 })
 
-it('implements Bloody Fang with scaling Corrosive, Orichalcum and Poison alongside Wounding and Returning', () => {
+it('implements Bloody Fang with Orichalcum, Grievous and Bloodthirsty alongside Wounding and Returning', () => {
   const dagger: ContentEntry = { ...bow('Dagger', false, false), traits: ['Agile', 'Finesse', 'Thrown 10 ft.', 'Versatile S'],
     data: { damage: '1d4 piercing', range: 0, thrown_range: 10, weapon_type: 'Melee', weapon_category: 'Simple', weapon_group: 'Knife', hands: 1, bulk: 'L' } }
   const item: ContentEntry = { ...winter, id: 'bloody-fang', name: 'Bloody Fang', level: 15, traits: ['Magical', 'Rare'],
@@ -1998,11 +2017,11 @@ it('implements Bloody Fang with scaling Corrosive, Orichalcum and Poison alongsi
   const [entry] = makeNamedWeaponEntries([dagger, item], [{ name: 'Keen' }, { name: 'Wounding' }])
   expect(entry).toMatchObject({ name: 'Bloody Fang', data: { named_weapon_potency: 2, named_weapon_striking: 2, named_weapon_runes: 'Wounding;Keen' } })
   const at = (level: number) => withNamedWeaponState(entry, owned('Bloody Fang'), level)?.data
-  expect(at(14)?.named_weapon_runes).toBe('Wounding;Returning;Poison;Corrosive')
-  expect(at(15)).toMatchObject({ named_weapon_runes: 'Wounding;Returning;Poison (Greater);Corrosive (Greater)' })
-  expect(at(20)?.named_weapon_runes).toBe('Wounding;Returning;Poison (Greater);Corrosive (Greater)')
+  expect(at(14)?.named_weapon_runes).toBe('Wounding;Returning;Grievous;Bloodthirsty')
+  expect(at(15)).toMatchObject({ named_weapon_runes: 'Wounding;Returning;Grievous;Bloodthirsty' })
+  expect(at(20)?.named_weapon_runes).toBe('Wounding;Returning;Grievous;Bloodthirsty')
   expect(at(15)?.named_weapon_material).toBe('')
-  expect([at(17)?.named_weapon_material, at(18)?.named_weapon_material]).toEqual(['Orichalcum', 'Orichalcum (High-Grade)'])
+  expect([at(17)?.named_weapon_material, at(18)?.named_weapon_material]).toEqual(['Orichalcum', 'Orichalcum'])
 })
 
 it('implements Blade of the Black Sovereign as a Greatsword or Bastard Sword with scaling Shock, Grievous and Adamantine', () => {
@@ -2342,6 +2361,19 @@ it("scales Reaper's Lancet and its sheath with orichalcum and automatic runes", 
   expect(lancet.runes).toEqual(expect.arrayContaining(['Wounding', 'Poison (Greater)', 'Keen', 'Grievous']))
   const sheath = effectiveWeapon({ ...c, level: 9, className: 'Fighter' }, catalog, owned("Reaper's Lancet (Exquisite Sword Cane Sheath)"))
   expect(sheath.runes).toEqual(expect.arrayContaining(['Crushing (Greater)', 'Shockwave', 'Impactful', 'Grievous']))
+  for (const name of ["Reaper's Lancet", "Reaper's Lancet (Exquisite Sword Cane Sheath)"]) {
+    for (const level of [9, 20]) {
+      const weapon = owned(name)
+      const character = { ...c, level, className: 'Fighter', weapons: [weapon] }
+      expect(effectiveWeapon(character, catalog, weapon).material).toBe('Orichalcum')
+      for (const displayOnly of [false, true]) {
+        const markup = renderToStaticMarkup(<WeaponList c={character} entries={catalog} save={() => {}} displayOnly={displayOnly} />)
+        expect(markup).not.toContain('>Orichalcum</button>')
+        expect(markup).not.toContain('Orichalcum (High-Grade)')
+        expect(markup).not.toContain('Orichalcum (Standard-Grade)')
+      }
+    }
+  }
 })
 
 it("shows each sword cane form's critical specialization with grievous only when eligible", () => {
@@ -2378,17 +2410,17 @@ it('keeps every built-in Bloody Fang rune despite the potency rune cap', () => {
     data: { item_subcategory: 'Specific Magic Weapons', url: 'https://2e.aonprd.com/Equipment.aspx?ID=3486' } }
   const catalog = [dagger, item, ...makeNamedWeaponEntries([dagger, item], [{ name: 'Keen' }, { name: 'Wounding' }])]
   const weapon = effectiveWeapon({ ...c, level: 15, className: 'Fighter' }, catalog, owned('Bloody Fang'))
-  expect(weapon.runes).toEqual(expect.arrayContaining(['Wounding', 'Corrosive (Greater)', 'Returning', 'Poison (Greater)']))
-  expect(weapon.runes).not.toContain('Bloodthirsty')
+  expect(weapon.runes).toEqual(['Wounding', 'Returning', 'Grievous', 'Bloodthirsty'])
   expect(weapon.runes).not.toContain('Keen')
   const saved = { ...owned('Bloody Fang'), runes: ['Corrosive', 'Poison'] }
   const character = { ...c, level: 15, className: 'Fighter', weapons: [saved] }
   expect(effectiveWeapon(character, catalog, saved).runes)
-    .toEqual(['Wounding', 'Returning', 'Poison (Greater)', 'Corrosive (Greater)'])
-  const markup = renderToStaticMarkup(<WeaponList c={character} entries={catalog} save={() => {}} />)
-  expect(markup).toContain('1d6 Acid')
-  expect(markup).toContain("6d6 acid damage before Hardness")
-  expect(markup).toContain('Acid damage from this weapon ignores acid resistance')
+    .toEqual(['Wounding', 'Returning', 'Grievous', 'Bloodthirsty', 'Corrosive', 'Poison'])
+  const markup = renderToStaticMarkup(<WeaponList c={{ ...character, weapons: [owned('Bloody Fang')] }} entries={catalog} save={() => {}} />)
+  expect(markup).toContain('>Grievous</button>')
+  expect(markup).toContain('>Bloodthirsty</button>')
+  expect(markup).not.toContain('>Corrosive</button>')
+  expect(markup).not.toContain('>Poison</button>')
 })
 
 it('automatically upgrades potency and striking of specific weapons by level', () => {

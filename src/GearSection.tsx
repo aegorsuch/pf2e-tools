@@ -31,7 +31,7 @@ import { PickerSort, sortPickerOptions, type PickerSortOrder } from './PickerSor
 import { GearSystemFilter } from './GearSystemFilter'
 import { matchesGearSystem, type GearSystem } from './gearSystem'
 import { BRIAR_MAX_SHARPNESS, DEBILITATING_DART_EFFECT, UNHOLY_PLATE_HORNS, briarSharpnessPoints, namedWeaponAbilities, namedWeaponEnhancements, namedWeaponStrikeNote } from './namedWeapons'
-import { canRideSkyrider, kukriRunes, scimitarRunes, trickyPickRunes } from './builder'
+import { canRideSkyrider, kukriRunes, scimitarRunes, trickyPickRunes, wristLauncherRunes } from './builder'
 import { crimsonClawUsesVersatileSlashing, installedHardlightUpgrades, isFeatEffectActive, raptorialEdgeImproved, solarianOrbitalCrystals } from './builder'
 import { getSettings } from './settings'
 import { ARMIGER_ARMOR_ID, automaticArmorFundamentals, automaticArmorPropertyRunes, BONY_PLATE_RUNE_FAMILIES, BONY_PLATES_ID, canWearWithAttachedArmor, INVENTOR_ARMOR_ID, INVENTOR_SUITS, isGrantedArmor } from './grantedArmor'
@@ -304,7 +304,7 @@ function weaponCriticalDetails(parts: DamagePart[], animalStrength: boolean, bra
   const uniqueDamage = [...groupedDamage].sort(([a], [b]) =>
     a.replace(/^persistent\s+/i, '').localeCompare(b.replace(/^persistent\s+/i, '')))
     .map(([type, values]) => values.join(/^persistent\b/i.test(type) ? ' or ' : ' + '))
-  const notes = criticalParts.filter(part => part.source !== 'Skeletal Claw' && part.source !== 'Poison' && part.source !== 'Poison (Greater)' && part.source !== 'Flaming (Greater)'
+  const notes = criticalParts.filter(part => part.source !== 'Skeletal Claw' && part.source !== 'Bloodletting Kukri' && part.source !== 'Poison' && part.source !== 'Poison (Greater)' && part.source !== 'Flaming (Greater)'
     && !(omitFlamingNote && (part.source === 'Flaming' || part.source === 'Flaming (Greater)'))).map(part =>
     `${part.source}: ${part.source === 'Vitalizing (Greater)'
       ? 'Target is enfeebled 1 and stupefied 1 while the persistent damage lasts.' : part.note}`)
@@ -1835,6 +1835,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
         const earthbreakerGranted = earthbreakerRunes(c, w).map(rune =>
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
+        const wristLauncherGranted = wristLauncherRunes(c, w).map(rune =>
+          enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
         const scimitarGranted = scimitarRunes(c, w).map(rune =>
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
         const axeGranted = automaticAxeRunes(c, w).map(rune =>
@@ -1846,7 +1848,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const trickyGranted = trickyPickRunes(c, w).map(rune =>
           enhanced.runes.find(existing => runeBaseName(existing) === runeBaseName(rune)) ?? rune)
         const kukriGranted = kukriRunes(c, w)
-        const grantedWeaponRunes = [...scaleRunes, ...spikesRunes, ...sanguineRunes, ...unifiedRunes, ...clanRunes, ...dogslicerRunes, ...earthbreakerGranted,
+        const grantedWeaponRunes = [...scaleRunes, ...spikesRunes, ...sanguineRunes, ...unifiedRunes, ...clanRunes, ...dogslicerRunes, ...earthbreakerGranted, ...wristLauncherGranted,
           ...scimitarGranted.filter(name => !namedWeaponEnhancements(a.entry)?.runes.some(rune => runeBaseName(rune) === runeBaseName(name))),
           ...axeGranted, ...knuckleRunes, ...combinationRunes, ...aldoriRunes, ...trickyGranted, ...kukriGranted]
         const sourceWeapon = w.attachedTo ? weapons.find(weapon => weapon.id === w.attachedTo) : undefined
@@ -1959,6 +1961,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           ...clanRunes.map(name => ({ name, source: 'Granted by Clan Pistol' })),
           ...dogslicerRunes.map(name => ({ name, source: 'Granted by Explosive Dogslicer' })),
           ...earthbreakerGranted.map(name => ({ name, source: 'Granted by Earthbreaker' })),
+          ...wristLauncherGranted.map(name => ({ name, source: 'Granted by Wrist Launcher' })),
           ...scimitarGranted.filter(name => !builtIn?.runes.some(rune => runeBaseName(rune) === runeBaseName(name)))
             .map(name => ({ name, source: 'Granted by Scimitar' })),
           ...axeGranted.map(name => ({ name, source: `Granted by ${w.name}` })),
@@ -2113,7 +2116,9 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           const groupEffect = [specializationEffect, summary.attack.entry?.id === 'pf2e:graft:venom-glands'
             ? 'The target is sickened 1.' : undefined].filter(Boolean).join(' ') || undefined
           const knifeSpecialization = specialization && /^(?:knife|dart|crossbow)$/i.test(group)
-          const critical = weaponCriticalDetails(summary.damageParts, summary.attack.animalStrengthCritical, groupEffect,
+          const criticalParts = [...summary.damageParts, ...(summary.attack.entry?.data.named_weapon_source === 'Bloodletting Kukri'
+            ? [{ source: 'Bloodletting Kukri', value: '1d8 persistent bleed', note: 'Critical hit: 1d8 persistent bleed damage.' }] : [])]
+          const critical = weaponCriticalDetails(criticalParts, summary.attack.animalStrengthCritical, groupEffect,
             knifeSpecialization ? summary.attack.item : undefined, /^crossbow$/i.test(group) ? 8 : 6,
             summary.attack.entry?.data.named_weapon_source === 'Scalding Gauntlet')
           return <>
@@ -2138,7 +2143,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               note={critical ?? 'Critical damage'} showSourceInNote={false}>
               {summary.attack.entry?.systems.includes('pf2e') ? <>
                 <WeaponDamage name={displayName} value={summary.attack.damage} minimum={1}
-                  extras={[...summary.damageParts, ...(summary.fulminatingShot ? [{ source: 'Fulminating Shot', value: summary.fulminatingShot }] : []),
+                  extras={[...criticalParts, ...(summary.fulminatingShot ? [{ source: 'Fulminating Shot', value: summary.fulminatingShot }] : []),
                     ...(untamedPersistent ? [{ source: 'Persistent damage', value: untamedPersistent }] : [])]}
                   critical={{ traits: summary.attack.traits, striking: summary.weapon.striking,
                     hands: weaponHands(entries, summary.weapon, c), animalStrength: summary.attack.animalStrengthCritical,
@@ -2602,7 +2607,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               {grantedClanWeapon ? (enhanced.material ?? 'Orichalcum') === 'Orichalcum' ? null : <div className="gear-runes">
                 <Material name={enhanced.material ?? 'Orichalcum'} entries={entries} equipment="Weapon" source="Granted Dwarf clan weapon" />
               </div>               : enhanced.material ? enhanced.material === 'Orichalcum' && (livingWeapon || plate || innovation || giantWeapon
-                || materialGranted && /^orc knuckle dagger$/i.test(w.name)
+                || materialGranted
                 || namedSource === "South Wind's Scorch Song"
                 || w.verdantWeapon && canUseVerdantWeapon
                 || builtIn?.material === enhanced.material) ? null : <div className="gear-runes">
@@ -3343,7 +3348,7 @@ export function ArmorList({ c, entries, save, part = 'all', hideSummaryShieldHea
           {shieldAllowsAttachments(shield) && !isKlarShield(shield.name) && !isUnifiedLegionShield(shield.name)
             && <ShieldAttachment c={c} entries={entries} save={save} shield={shield} />}
           {isUnifiedLegionShield(shield.name) && <div className="gear-runes">
-            <GearTag name={unifiedLegionMaterial(getSettings().unifiedLegionEnhancements ? c.level : 20)} kind="material" />
+            <GearTag name={unifiedLegionMaterial()} kind="material" />
           </div>}
           {shieldUpgrades && <div className="row">
             {!isSanguineKlar(shield.name) && (shield.material ? <div className="gear-runes">

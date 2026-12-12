@@ -6,12 +6,12 @@ import { AnimalFeatureOptions, ItemSpellUses } from './SpellsSection'
 import { itemSpells, itemSpellUses } from './itemSpells'
 import { activeAnimalFeatures, armorClass, armorDisplayName, armorUpgradeSlots as resolvedArmorUpgradeSlots,
   automaticArmorUpgradeSlotsUsed, automaticArmorUpgradeUsesSlot, automaticSpecificArmorUpgrades,
-  armorUpgradeEntries, effectiveArmor, effectiveHandwraps, effectiveWeapon, equippedWeaponHands, featEffectChange, hardpointWeaponEligible, hasParryWeapon,
+  armorUpgradeEntries, effectiveArmor, effectiveHandwraps, effectiveWeapon, eligibleWeaponRunes, equippedWeaponHands, featEffectChange, hardpointWeaponEligible, hasParryWeapon,
   installedWeaponUpgrades, inventiveOffensiveChange, movementSpeeds, ownedWeapons, parryValue,
   resistances, savingThrowBreakdown, senses, spellActiveChange, totalHandCapacity, usesWeaponUpgrades, weaponAttack, weaponEquipped, weaponHands, weaponRuneActive, weaponRuneApplies } from './builder'
 import { INVENTOR_ARMOR_ID } from './grantedArmor'
 import type { Character, ContentEntry, OwnedArmor, OwnedShield, OwnedWeapon } from './types'
-import { ARMOR_GAUNTLETS, BLEED_MODULE, WOUNDING_MODULE_TACTICAL, ATTACHED_WEAPONS, DISARMING_RUNE, GAUNTLET, GRAPPLING_MODULE, GRAPPLING_RUNE, SHOVING_MODULE, SHOVING_RUNE, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_HANDWRAPS, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, OVERSIZED_THROW, PILOTING_INTERFACES } from './supplemental'
+import { ARMOR_GAUNTLETS, BLEED_MODULE, WOUNDING_MODULE_TACTICAL, ATTACHED_WEAPONS, DISARMING_RUNE, GAUNTLET, GRAPPLING_MODULE, GRAPPLING_RUNE, GREATER_POISON_RUNE, POISON_RUNE, SHOVING_MODULE, SHOVING_RUNE, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_HANDWRAPS, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, OVERSIZED_THROW, PILOTING_INTERFACES } from './supplemental'
 import { getSettings, updateSettings } from './settings'
 import { canEquipShield, equippedHands, equippedOtherShield, equippedShield, hardwoodShield, ownedShields, shieldAcBonus, shieldBraceEligible, shieldBraceInstalled, shieldEquipChange, shieldRaisedChange, shieldStats } from './builder'
 import { GearSystemFilter } from './GearSystemFilter'
@@ -242,6 +242,25 @@ it.each([['Poison', '1d10'], ['Poison (Greater)', '2d10']])('keeps %s critical d
     expect(markup).toContain('Frost: Critical hit: DC 24 Fortitude')
   }
 })
+
+it.each([['Poison', '1d10', 8], ['Poison (Greater)', '2d10', 15]] as const)(
+  'allows %s on ranged weapons and applies its damage', (rune, dice, level) => {
+    const bow: ContentEntry = { ...weapon, name: 'Shortbow', data: {
+      weapon_category: 'Martial', weapon_type: 'Ranged', range: 60, damage: '1d6 piercing' } }
+    const entries = [bow, POISON_RUNE, GREATER_POISON_RUNE]
+    const owned: OwnedWeapon = { id: 'bow', name: bow.name, potency: 1, striking: 0, runes: [] }
+    expect(eligibleWeaponRunes(entries, owned).map(option => option.name)).toContain(rune)
+    const enchanted = { ...owned, runes: [rune] }
+    expect(weaponRuneActive(entries, enchanted, rune)).toBe(true)
+    for (const displayOnly of [false, true]) {
+      const markup = renderToStaticMarkup(<WeaponList c={{ ...character([]), level, weapons: [enchanted] }}
+        entries={entries} save={() => {}} displayOnly={displayOnly} />)
+      expect(markup).toContain('1d6 Poison')
+      expect(markup).toContain(`${dice} Persistent Poison`)
+    }
+    expect(weaponRuneActive([weapon, POISON_RUNE, GREATER_POISON_RUNE],
+      { ...enchanted, name: weapon.name }, rune)).toBe(true)
+  })
 
 it('omits the redundant attack stats for ordinary weapons while retaining traits', () => {
   const markup = renderToStaticMarkup(<WeaponList c={character([])} entries={[weapon]} save={() => {}} />)

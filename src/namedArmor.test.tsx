@@ -150,7 +150,7 @@ it('provides Unified Legion aliases, automatic progression, and original rules w
       const boss = ownedWeapons(owner, catalog).find(weapon => weapon.attachedTo === saved.id)!
       expect(boss.name).toBe('Shield Boss')
       expect(effectiveWeapon(owner, catalog, boss)).toMatchObject({ potency, striking, runes,
-        material: `Orichalcum (${level >= 18 ? 'High' : 'Standard'}-Grade)` })
+        material: 'Orichalcum' })
       expect(shieldStats(saved, owner, catalog)).toEqual({ hardness, hp })
       expect(ownedShields(owner)[0].name).toBe(UNIFIED_LEGION_SHIELD)
       expect(saved.name).toBe(name)
@@ -159,7 +159,7 @@ it('provides Unified Legion aliases, automatic progression, and original rules w
     const owner = { ...character, level: 1, shield: saved }
     const boss = ownedWeapons(owner, catalog).find(weapon => weapon.attachedTo === saved.id)!
     expect(effectiveWeapon(owner, catalog, boss))
-      .toMatchObject({ potency: 3, striking: 3, runes: [], material: 'Orichalcum (High-Grade)' })
+      .toMatchObject({ potency: 3, striking: 3, runes: [], material: 'Orichalcum' })
     expect(shieldStats(saved, owner, catalog)).toEqual({ hardness: 16, hp: 64 })
     updateSettings({ unifiedLegionEnhancements: true })
   }
@@ -180,7 +180,7 @@ it('locks the Unified Legion boss, material, and granted runes without overwriti
   expect(attached[0].name).toBe('Shield Boss')
   const shieldMarkup = renderToStaticMarkup(<ArmorList c={owner} entries={catalog} save={() => {}} part="shield" />)
   expect(shieldMarkup).toContain(EPHEMERAL_SHIELD_BASH)
-  expect(shieldMarkup).toContain('Orichalcum (High-Grade)')
+  expect(shieldMarkup).toContain('Orichalcum')
   expect(shieldMarkup).not.toContain('Supreme Reinforcing')
   expect(shieldMarkup).not.toContain('source-note-trigger')
   expect(shieldMarkup).toContain('Hardness 20; Broken Threshold 80')

@@ -127,7 +127,7 @@ export const UNIFIED_LEGION_SHIELD = 'Steel Shield of the Unified Legion'
 export const EPHEMERAL_SHIELD_BASH = 'Ephemeral Shield Bash'
 export const isUnifiedLegionShield = (name?: string) =>
   name === UNIFIED_LEGION_SHIELD || name === 'Shield of the Unified Legion'
-export const unifiedLegionMaterial = (level: number) => `Orichalcum (${level >= 18 ? 'High' : 'Standard'}-Grade)`
+export const unifiedLegionMaterial = () => 'Orichalcum'
 
 export function isNamedArmor(name: string) {
   return ARMORS.has(name) || isAdditionalArmor(name) || isSpecialBreastplate(name) || isBastionNamedArmor(name) || isScalingPlateVariant(name)

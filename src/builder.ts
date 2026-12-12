@@ -10775,6 +10775,7 @@ function scaledMaterial(material: OwnedArmor['material'], level: number, equipme
 function scaledMaterial(material: OwnedWeapon['material'], level: number, equipment: 'Weapon'): OwnedWeapon['material']
 function scaledMaterial(material: OwnedWeapon['material'], level: number, equipment: 'Armor' | 'Weapon'): OwnedWeapon['material'] {
   const base = material?.replace(/\s*\([^)]+\)$/, '')
+  if (base === 'Orichalcum') return 'Orichalcum'
   if (base === 'Duskwood') return level >= (equipment === 'Armor' ? 19 : 17) ? 'Duskwood (High-Grade)' : 'Duskwood (Standard-Grade)'
   if (base === 'Grisantian Hide') return level >= 19 ? 'Grisantian Hide (High-Grade)' : 'Grisantian Hide (Standard-Grade)'
   if (base === 'Peachwood') return level >= 18 ? 'Peachwood (High-Grade)' : 'Peachwood (Standard-Grade)'
@@ -11834,6 +11835,18 @@ export function earthbreakerRunes(c: Character, weapon: OwnedWeapon) {
   ].slice(0, maxPropertyRunes(potency, material))
 }
 
+export function wristLauncherRunes(c: Character, weapon: OwnedWeapon) {
+  if (!c.systems.includes('pf2e') || !getSettings().wristLauncherScaling || !/^wrist launcher$/i.test(weapon.name)) return []
+  const potency = Math.max(weapon.potency, automaticWeaponFundamentals(c.level).potency)
+  const material = c.level >= 18 ? 'Orichalcum' : weapon.material
+  return [
+    ...(c.level >= 8 ? [c.level >= 15 ? 'Poison (Greater)' : 'Poison'] : []),
+    ...(c.level >= 9 ? ['Grievous'] : []),
+    ...(c.level >= 10 ? [c.level >= 17 ? 'Impactful (Greater)' : 'Impactful'] : []),
+    ...(c.level >= 20 ? ['Impossible'] : []),
+  ].slice(0, maxPropertyRunes(potency, material))
+}
+
 export function trickyPickRunes(c: Character, weapon: OwnedWeapon) {
   return c.systems.includes('pf2e') && getSettings().trickyPickEnhancements && /^tricky pick$/i.test(weapon.name)
     ? ['Wounding', 'Keen', 'Bloodthirsty', 'Impactful'] : []
@@ -11954,7 +11967,7 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
     const generated = shield.id === 'granted-shield:hardwood'
     const material = scaleOfIgroonName(shield.name) === SCALE_OF_IGROON_KLAR ? 'Bone'
       : isUnifiedLegionShield(shield.name)
-        ? unifiedLegionMaterial(getSettings().unifiedLegionEnhancements ? c.level : 20)
+        ? unifiedLegionMaterial()
       : isScaleOfIgroonShield(shield.name) && weapon.name !== SHIELD_BASH.name ? 'Orichalcum' : generated
       ? /High-Grade/.test(shield.name) ? 'Duskwood (High-Grade)' : 'Duskwood (Standard-Grade)'
       : shieldAllowsUpgrades(shield) && !isSanguineKlar(shield.name) ? shield.material?.name : undefined
@@ -12055,6 +12068,13 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
       runeBaseName(existing) === runeBaseName(rune) && /\(Greater\)$/i.test(runeName(existing))) ?? rune)
     weapon = { ...weapon, material: c.level >= 18 ? 'Orichalcum' : weapon.material, runes: [...scaled, ...saved] }
   }
+  if (c.systems.includes('pf2e') && getSettings().wristLauncherScaling && /^wrist launcher$/i.test(weapon.name)) {
+    const granted = wristLauncherRunes(c, weapon)
+    const saved = weapon.runes.filter(rune => !granted.some(item => runeBaseName(item) === runeBaseName(rune)))
+    const scaled = granted.map(rune => weapon.runes.find(existing =>
+      runeBaseName(existing) === runeBaseName(rune) && /\(Greater\)$/i.test(runeName(existing))) ?? rune)
+    weapon = { ...weapon, material: c.level >= 18 ? 'Orichalcum' : weapon.material, runes: [...scaled, ...saved] }
+  }
   if (automaticAxeScaling(c, weapon)) {
     const granted = automaticAxeRunes(c, weapon)
     const saved = weapon.runes.filter(rune => !granted.some(item => runeBaseName(item) === runeBaseName(rune)))
@@ -12127,7 +12147,6 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
       striking: Math.max(enhanced.striking, builtIn.striking), runes: [...new Set([...builtIn.runes,
         ...enhanced.runes.filter(rune => !(
           entry?.data.named_weapon_source === 'Shadowpiercer' && runeBaseName(rune) === 'Astral'
-          || entry?.data.named_weapon_source === 'Bloody Fang' && ['Corrosive', 'Poison'].includes(runeBaseName(rune))
           || entry?.data.named_weapon_source === 'Scalding Gauntlet' && runeBaseName(rune) === 'Ashen'
           || entry?.data.named_weapon_source === 'Stoneraiser Javelin' && runeBaseName(rune) === 'Impactful'
           || entry?.data.named_weapon_source === 'Faultline Hammer' && getSettings().faultlineHammerEnhancements

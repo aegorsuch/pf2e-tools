@@ -429,16 +429,16 @@ export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: Ow
     const sheath = entry.data.named_weapon_base === 'Exquisite Sword Cane Sheath'
     const granted = sheath ? [at >= 9 ? 'Crushing (Greater)' : 'Crushing', 'Shockwave', 'Impactful', 'Grievous']
       : ['Wounding', at >= 15 ? 'Poison (Greater)' : 'Poison', 'Keen', 'Grievous']
-    return { ...entry, data: { ...entry.data, named_weapon_material: `Orichalcum (${at >= 18 ? 'High' : 'Standard'}-Grade)`,
+    return { ...entry, data: { ...entry.data, named_weapon_material: 'Orichalcum',
       named_weapon_runes: [...new Set([...runes.filter(rune => !granted.some(grant => runeBase(grant) === runeBase(rune))), ...granted])].join(';') } }
   }
   if (source === 'Bloody Fang') {
     const at = level ?? entry.level
     const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
     return { ...entry, data: { ...entry.data,
-      ...(at >= 17 ? { named_weapon_material: `Orichalcum${at >= 18 ? ' (High-Grade)' : ''}` } : {}),
-      named_weapon_runes: [...new Set([...runes.filter(rune => !['Bloodthirsty', 'Corrosive', 'Poison', 'Keen'].includes(runeBase(rune))),
-        'Returning', at >= 15 ? 'Poison (Greater)' : 'Poison', at >= 15 ? 'Corrosive (Greater)' : 'Corrosive'])].join(';') } }
+      ...(at >= 17 ? { named_weapon_material: 'Orichalcum' } : {}),
+      named_weapon_runes: [...new Set([...runes.filter(rune => !['Bloodthirsty', 'Corrosive', 'Poison', 'Keen', 'Grievous'].includes(runeBase(rune))),
+        'Returning', 'Grievous', 'Bloodthirsty'])].join(';') } }
   }
   if (source === 'Fungicidal Hatchet') {
     const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
@@ -610,7 +610,7 @@ export function namedWeaponAbilities(entry?: ContentEntry) {
 export function namedWeaponStrikeNote(entry?: ContentEntry) {
   const source = entry?.data.named_weapon_source ?? entry?.data.special_weapon_source
   if (source === 'Wintershot (Artifact)' || source === 'Skeletal Claw' || source === 'Spiral Athame') return undefined
-  if (source === 'Debilitating Dart') return undefined
+  if (source === 'Debilitating Dart' || source === 'Bloodletting Kukri') return undefined
   if (source === 'Heat-seeking Harpoon') return 'Against warm-blooded targets, creatures with the fire trait, or targets with unusual heat signatures, attacks ignore underwater penalties and restrictions and concealment from visual barriers such as smoke or darkness.'
   const paragraphs = namedWeaponAbilities(entry).find(ability => ability.name === 'Summary')?.paragraphs ?? []
   const effects = paragraphs.filter(paragraph => /\b(?:on (?:a |an |a critical )?(?:hit|critical hit)|(?:a |the )?(?:creature|target) (?:struck|hit)|(?:when|whenever) [^.]*\b(?:hits?|strikes?)\b|(?:strikes?|critical hits?) (?:with [^.]*? )?(?:deal|deals|cause|causes|inflict|inflicts))\b/i.test(paragraph))

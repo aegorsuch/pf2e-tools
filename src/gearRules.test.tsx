@@ -21,7 +21,7 @@ import type { Character, ContentEntry, HardlightGrade, OwnedWeapon } from './typ
 import { installedWeaponUpgrades, parryBonus, usesWeaponUpgrades, augmentationUpgradeSlots, ringCapacity, ringCount, twinnedDefenseActive, whirlwindStanceActive } from './builder'
 import { canBeGiantWeapon, giantWeaponClumsy, graftInvestmentDetails, historianEyeSlash, investedItemCount, isGiantWeapon, tattooInvestmentDetails, tradecraftTattooBonus } from './builder'
 import { upgradeGradedEntry } from './gradedItems'
-import { CYBERNETIC_GRADES, GRAPPLING_MODULE, PARRYING_RUNE, SHOVING_MODULE } from './supplemental'
+import { CYBERNETIC_GRADES, GRAPPLING_MODULE, GREATER_POISON_RUNE, PARRYING_RUNE, POISON_RUNE, SHOVING_MODULE } from './supplemental'
 import { groupHomebrew } from './HomebrewList'
 import { EntryDescription } from './EntryDescription'
 import { crocodileBattleForm, insectBattleForm } from './battleForms'
@@ -418,6 +418,46 @@ it('restricts Mutantest Goblin bonus augmentation capacity to biotech', () => {
   const priorBiotech = { ...implant, id: 'i0', name: 'Implant 0', traits: ['Biotech'] }
   expect(canInstallAugmentation(c, implant, 'standard', [priorBiotech])).toBe(true)
   expect(augmentationLimit({ ...c, level: 8 })).toBe(4)
+})
+
+it('scales Wrist Launcher runes and hides its locked orichalcum without changing saved gear', () => {
+  const previous = getSettings()
+  onTestFinished(() => updateSettings(previous))
+  updateSettings({ wristLauncherScaling: true })
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const entries = [...mapAonHits(hits.filter(hit => ['weapon-355', 'equipment-4990-4543',
+    'equipment-4990-4544', 'equipment-1868', 'equipment-2841'].includes(String(hit._id))), 'pf2e'),
+  POISON_RUNE, GREATER_POISON_RUNE]
+  const weapon: OwnedWeapon = { id: 'wrist', name: 'Wrist Launcher', potency: 0, striking: 0, runes: [] }
+  const c: Character = { ...base, level: 20, weapons: [weapon] }
+  for (const [level, runes] of [
+    [7, []], [8, ['Poison']], [9, ['Poison']], [10, ['Poison', 'Grievous']],
+    [15, ['Poison (Greater)', 'Grievous']], [16, ['Poison (Greater)', 'Grievous', 'Impactful']],
+    [17, ['Poison (Greater)', 'Grievous', 'Impactful (Greater)']],
+    [20, ['Poison (Greater)', 'Grievous', 'Impactful (Greater)', 'Impossible']],
+  ] as const) expect(effectiveWeapon({ ...c, level }, entries, weapon).runes).toEqual(runes)
+  expect(effectiveWeapon({ ...c, level: 17 }, entries, weapon).material).toBeUndefined()
+  expect(effectiveWeapon({ ...c, level: 18 }, entries, weapon).material).toBe('Orichalcum')
+  const saved = { ...weapon, runes: ['Poison (Greater)', 'Shock'], material: 'Silver' }
+  expect(effectiveWeapon({ ...c, level: 8 }, entries, saved).runes).toEqual(['Poison (Greater)', 'Shock'])
+  expect(saved).toMatchObject({ runes: ['Poison (Greater)', 'Shock'], material: 'Silver' })
+  for (const displayOnly of [false, true]) {
+    const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} displayOnly={displayOnly} />)
+    for (const rune of ['Poison (Greater)', 'Grievous', 'Impactful (Greater)', 'Impossible']) {
+      expect(markup).toContain(`>${rune}</button>`)
+      expect(markup).not.toContain(`Remove ${rune} rune`)
+    }
+    expect(markup).toContain('1d6 Poison')
+    expect(markup).toContain('2d10 Persistent Poison')
+    expect(markup).not.toContain('>Orichalcum</button>')
+  }
+  expect(effectiveWeapon({ ...c, systems: ['sf2e'] }, entries, weapon).runes).toEqual([])
+  updateSettings({ wristLauncherScaling: false })
+  expect(effectiveWeapon(c, entries, weapon).runes).toEqual([])
+  expect(effectiveWeapon(c, entries, weapon).material).toBeUndefined()
+  const editable = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [{ ...weapon, material: 'Orichalcum' }] }}
+    entries={entries} save={() => {}} />)
+  expect(editable).toContain('Remove Orichalcum material')
 })
 
 it('scales regular Kukri like named kukris and locks only granted runes', () => {

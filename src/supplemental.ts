@@ -22,13 +22,13 @@ export const GRAPPLING_RUNE: ContentEntry = {
 
 export const POISON_RUNE: ContentEntry = {
   ...GRAPPLING_RUNE, id: 'homebrew:poison-rune', name: 'Poison', level: 8, traits: ['Magical', 'Poison'],
-  description: 'Toxic filigree seeps venom along this weapon. Price 500 gp. Usage: etched onto a melee weapon.\n\nThe weapon deals 1d6 additional poison damage on a hit. On a critical hit, it also deals 1d10 persistent poison damage.',
-  data: { ...GRAPPLING_RUNE.data, usage: 'etched onto a melee weapon', price: 50000, rarity: 'common' },
+  description: 'Toxic filigree seeps venom along this weapon. Price 500 gp. Usage: etched onto a weapon.\n\nThe weapon deals 1d6 additional poison damage on a hit. On a critical hit, it also deals 1d10 persistent poison damage.',
+  data: { ...GRAPPLING_RUNE.data, usage: 'etched onto a weapon', price: 50000, rarity: 'common' },
 }
 
 export const GREATER_POISON_RUNE: ContentEntry = {
   ...POISON_RUNE, id: 'homebrew:poison-rune-greater', name: 'Greater Poison', level: 15,
-  description: 'Toxic filigree seeps virulent venom along this weapon. Price 6,500 gp. Usage: etched onto a melee weapon.\n\nThe weapon deals 1d6 additional poison damage on a hit. On a critical hit, it also deals 2d10 persistent poison damage. Poison damage from this weapon ignores poison resistance.',
+  description: 'Toxic filigree seeps virulent venom along this weapon. Price 6,500 gp. Usage: etched onto a weapon.\n\nThe weapon deals 1d6 additional poison damage on a hit. On a critical hit, it also deals 2d10 persistent poison damage. Poison damage from this weapon ignores poison resistance.',
   data: { ...POISON_RUNE.data, price: 650000 },
 }
 
