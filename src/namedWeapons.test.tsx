@@ -2449,10 +2449,11 @@ it.each([
   } }, 'pf2e')!
   const scythe: ContentEntry = { ...bow('Scythe', false, false), traits: ['Deadly d10', 'Trip'],
     data: { weapon_type: 'Melee', weapon_category: 'Martial', weapon_group: 'Sword', hands: 2, damage: '1d10 slashing' } }
-  const entries = [item, scythe, ...runes.map(rune)]
+  const entries = [item, scythe, ...['Wounding', 'Keen', 'Grievous', 'Decaying', 'Bloodthirsty'].map(rune)]
   const choices = gearPickerEntries(entries, 'weapon').filter(entry => entry.name === name)
   expect(choices).toHaveLength(1)
   expect(choices[0].data).toMatchObject({ named_weapon_base: 'Scythe', named_weapon_rules_missing: false })
-  expect(effectiveWeapon({ ...c, level }, entries, owned(name))).toMatchObject({ potency, striking, runes })
+  expect(effectiveWeapon({ ...c, level }, entries, owned(name))).toMatchObject({ potency, striking, material: 'Orichalcum' })
+  expect(effectiveWeapon({ ...c, level }, entries, owned(name)).runes).toEqual(expect.arrayContaining([...runes, 'Wounding', 'Keen', 'Grievous', 'Decaying', 'Bloodthirsty']))
   expect(namedWeaponAbilities(choices[0]).map(ability => ability.name)).toEqual(expect.arrayContaining(abilities))
 })

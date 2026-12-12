@@ -81,6 +81,7 @@ const BASES: Record<string, string[]> = {
   "Reaper's Toll": ['Scythe'],
   'Vampiric Scythe': ['Scythe'],
 }
+const SCYTHE_SOURCES = ['Bloodgorger Scythe', 'Grisly Scythe', 'Hundred-Moth Caress', "Reaper's Toll", 'Vampiric Scythe']
 const DAWN_MELEE_FORMS = ['Gaff', 'War Gavel']
 
 const ACTIONS: Record<string, { name: string; actions: string }[]> = {
@@ -460,6 +461,11 @@ export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: Ow
       ...(at >= 17 ? { named_weapon_material: 'Orichalcum' } : {}),
       named_weapon_runes: [...new Set([...runes.filter(rune => !['Bloodthirsty', 'Corrosive', 'Poison', 'Keen', 'Grievous'].includes(runeBase(rune))),
         'Returning', 'Grievous', 'Bloodthirsty'])].join(';') } }
+  }
+  if (SCYTHE_SOURCES.includes(String(source))) {
+    const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
+    return { ...entry, data: { ...entry.data, named_weapon_material: 'Orichalcum',
+      named_weapon_runes: [...new Set([...runes, 'Wounding', 'Keen', 'Grievous', 'Decaying', 'Bloodthirsty'])].join(';') } }
   }
   if (source === 'Fungicidal Hatchet') {
     const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
