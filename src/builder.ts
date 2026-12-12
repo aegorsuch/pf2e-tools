@@ -10298,6 +10298,9 @@ export function activeBattleForm(c: Character, entries: ContentEntry[]) {
       }
       const grant = grantedFeatSpells(c, entries).find(grant => grant.source === 'Ancestral Form' && grant.entry.name === name)
       if (grant) return crocodileBattleForm(grant.rank, c.level)
+      const wolf = grantedFeatSpells(c, entries).find(grant => grant.source === 'Night Magic' && grant.entry.name === name)
+      const wolfForm = wolf && animalBattleForm('Canine', wolf.rank, c.level)
+      if (wolfForm) return { ...wolfForm, source: 'Night Magic' }
     }
   }
 }

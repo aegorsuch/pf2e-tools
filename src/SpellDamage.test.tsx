@@ -2466,3 +2466,12 @@ it('rolls Divine Immolation and Sunburst damage heightened by rank', () => {
   expect(spellDamage('Sunburst', 8)).toEqual([expect.objectContaining({ dice: 9, sides: 10, type: 'fire',
     additional: expect.objectContaining({ dice: 9, sides: 10, type: 'vitality' }) })])
 })
+
+it('rolls Feral Shades slashing and void damage', () => {
+  expect(spellDamage('Feral Shades', 3)).toEqual([expect.objectContaining({ dice: 3, sides: 4, type: 'slashing',
+    components: [expect.objectContaining({ dice: 3, sides: 4, type: 'void' })] })])
+})
+
+it('rolls Overload Systems electricity damage heightened by rank', () => {
+  expect(spellDamage('Overload Systems', 6)).toEqual([expect.objectContaining({ dice: 8, sides: 8, type: 'electricity' })])
+})

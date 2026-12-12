@@ -3740,6 +3740,11 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
                 ? <ActiveSpellActions name={grant.entry.name} entry={grant.entry} rank={grant.rank} actions="Two Actions">
                   <CreatureShapeOptions c={c} entries={entries} save={save} rank={grant.rank} />
                 </ActiveSpellActions>
+                : c.systems.includes('pf2e') && grant.source === 'Night Magic' && grant.entry.name === 'Animal Form'
+                ? <ActiveSpellActions name={grant.entry.name} entry={grant.entry} rank={grant.rank} actions="Two Actions">
+                  <label><input type="checkbox" aria-label="Wolf Form active" checked={isSpellActive(c, entries, 'Animal Form')}
+                    onChange={event => save(spellActiveChange(c, 'Animal Form', event.target.checked))} /> Wolf form</label>
+                </ActiveSpellActions>
                 : grant.entry.name === 'Resist Energy' && ['Order Training', 'Order Cross-Training'].includes(grant.source)
                 && grant.rule.condition?.startsWith('Self only. Fire resistance is at least ')
                 ? <PyreResistEnergyActions c={c} save={save} entry={grant.entry} rank={grant.rank} /> : undefined}

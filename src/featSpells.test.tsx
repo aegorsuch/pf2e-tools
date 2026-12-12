@@ -5,7 +5,7 @@ import snapshot from '../public/data/aon-sf2e.json?raw'
 import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 import { mapAonHit, mapAonHits } from './aon'
 import { parseFeatSpellGrants } from './aonQuery'
-import { activeFeatsNamed, canChangeUntamedForm, classDifficultyClass, classSpellcasting, eligibleFeats, featChoiceOptions, featSelectionPrerequisiteChecker, focusSpells, hitPointBonuses, knowsSpell, maxHp, movementSpeeds, oakenResilience, ownedWeapons, resistances, savingThrowBreakdown, senses, spellActiveChange, spellDifficultyClass, temporaryHpGrant, untamedFormOptions, weaponAttack } from './builder'
+import { activeBattleForm, activeFeatsNamed, canChangeUntamedForm, classDifficultyClass, classSpellcasting, eligibleFeats, featChoiceOptions, featSelectionPrerequisiteChecker, focusSpells, hitPointBonuses, knowsSpell, maxHp, movementSpeeds, oakenResilience, ownedWeapons, resistances, savingThrowBreakdown, senses, spellActiveChange, spellDifficultyClass, temporaryHpGrant, untamedFormOptions, weaponAttack } from './builder'
 import { grantedWardenSpells } from './featChoices'
 import { hellknightTrainingBenefit } from './hellknight'
 import { automaticFeatChoiceKey, boneMagicChoiceOptions, dailyInnateUses, featSpellOptions, grantedFeatSpells, innateTraditionOptions, investigatorEsotericaCantripOptions, unresolvedFeatSpells, refocusRecovery, witchLessonFamiliarSpells } from './featSpells'
@@ -256,6 +256,16 @@ it('casts and dismisses a selected Dinosaur Form from its two-action control at 
   findUseButton(tree(), 'Dismiss Dinosaur Form')!.onClick()
   expect(c.activeSpells).toEqual([])
   expect(c.dinosaurForm).toBeUndefined()
+})
+
+it('applies Night Magic wolf form when Animal Form is toggled on', () => {
+  const source = feat('Night Magic',
+    'You gain [_animal form_](/Spells.aspx?ID=1440) (wolf only) and [_mist_](/Spells.aspx?ID=1606) as 2nd-rank divine innate spells. You can cast each of these spells once per day.', 9)
+  const spell = { ...entry('Animal Form', 'spell', { actions: 'Two Actions', duration: '1 minute' }), level: 2 }
+  const entries = [source, spell, { ...entry('Mist', 'spell', {}), level: 2 }]
+  const c: Character = { ...base, level: 9, ancestry: 'Dhampir', feats: [taken(source.name, 9)], activeSpells: ['Animal Form'] }
+  expect(activeBattleForm(c, entries)).toMatchObject({ name: 'Canine', source: 'Night Magic', rank: 2 })
+  expect(activeBattleForm({ ...c, activeSpells: [] }, entries)).toBeUndefined()
 })
 
 it.each([9, 20])('auto-heightens and toggles only the Ancestral Form crocodile at level %i', level => {

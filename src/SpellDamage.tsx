@@ -382,6 +382,11 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
     case 'Divine Immolation':
       return rank >= 5 ? [{ label: 'Damage', dice: 6 + (rank - 5), sides: 6, type: 'fire',
         additional: { label: 'Persistent fire on failure', dice: 2 + (rank - 5), sides: 6, type: 'persistent fire' } }] : []
+    case 'Feral Shades':
+      return rank >= 2 ? [{ label: 'Damage', dice: rank, sides: 4, type: 'slashing',
+        components: [{ dice: rank, sides: 4, type: 'void' }] }] : []
+    case 'Overload Systems':
+      return rank >= 5 ? [{ label: 'Damage', dice: 7 + (rank - 5), sides: 8, type: 'electricity' }] : []
     case 'Sunburst':
       return rank >= 7 ? [{ label: 'Damage', dice: 8 + (rank - 7), sides: 10, type: 'fire',
         additional: { label: 'Extra damage against undead', dice: 8 + (rank - 7), sides: 10, type: 'vitality' } }] : []
