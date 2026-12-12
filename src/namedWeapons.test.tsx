@@ -2455,8 +2455,31 @@ it.each([
   expect(choices).toHaveLength(1)
   expect(choices[0].data).toMatchObject({ named_weapon_base: 'Scythe', named_weapon_rules_missing: false })
   expect(effectiveWeapon({ ...c, level }, entries, owned(name))).toMatchObject({ potency, striking, material: 'Orichalcum' })
-  expect(effectiveWeapon({ ...c, level }, entries, owned(name)).runes).toEqual(expect.arrayContaining([...runes, 'Wounding', 'Keen', 'Grievous', 'Decaying', 'Bloodthirsty']))
+  const expected = name === "Reaper's Toll" ? ['Wounding', 'Grievous', 'Decaying (Greater)', 'Bloodthirsty']
+    : [...runes, 'Wounding', 'Keen', 'Grievous', 'Decaying', 'Bloodthirsty']
+  expect(effectiveWeapon({ ...c, level }, entries, owned(name)).runes).toEqual(expect.arrayContaining(expected))
   expect(namedWeaponAbilities(choices[0]).map(ability => ability.name)).toEqual(expect.arrayContaining(abilities))
+})
+
+it("upgrades Reaper's Toll Decaying at level 15 without automatically granting Keen", () => {
+  const item = mapAonHit({ _id: 'reapers-toll', _source: {
+    name: "Reaper's Toll", category: 'equipment', level: 15, item_subcategory: 'Specific Magic Weapons',
+    markdown: '**Base Weapon** [Scythe](/Weapons.aspx?ID=394)\n\nThis _+2 [greater striking](/Equipment.aspx?ID=2861) [decaying](/Equipment.aspx?ID=2835) [scythe](/Weapons.aspx?ID=394)_.',
+  } }, 'pf2e')!
+  const scythe: ContentEntry = { ...bow('Scythe', false, false), traits: ['Deadly d10', 'Trip'],
+    data: { weapon_type: 'Melee', weapon_category: 'Martial', weapon_group: 'Polearm', hands: 2, damage: '1d10 slashing' } }
+  const entries = [item, scythe, ...['Wounding', 'Keen', 'Grievous', 'Decaying', 'Decaying (Greater)', 'Bloodthirsty'].map(rune)]
+  const weapon = owned(item.name)
+  const at = (level: number) => effectiveWeapon({ ...c, level }, entries, weapon).runes
+  expect(at(14).sort()).toEqual(['Bloodthirsty', 'Decaying', 'Grievous', 'Wounding'])
+  expect(at(15).sort()).toEqual(['Bloodthirsty', 'Decaying (Greater)', 'Grievous', 'Wounding'])
+  expect(at(20).sort()).toEqual(['Bloodthirsty', 'Decaying (Greater)', 'Grievous', 'Wounding'])
+  expect(effectiveWeapon({ ...c, level: 14 }, entries, { ...weapon, runes: ['Decaying (Greater)'] }).runes)
+    .toContain('Decaying (Greater)')
+  expect(weapon.runes).toEqual([])
+  const html = renderToStaticMarkup(<WeaponList c={{ ...c, level: 15, weapons: [weapon] }} entries={entries} save={() => {}} />)
+  expect(html).toContain('Decaying (Greater)')
+  expect(html).toContain('4d4 persistent void damage')
 })
 
 it('applies polearm critical specialization to named scythes', () => {

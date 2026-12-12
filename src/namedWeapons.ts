@@ -464,6 +464,13 @@ export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: Ow
   }
   if (SCYTHE_SOURCES.includes(String(source))) {
     const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
+    if (source === "Reaper's Toll") {
+      const greater = (level ?? entry.level) >= 15
+        || weapon.runes.some(rune => /^Decaying \(Greater\)$/i.test(rune))
+      return { ...entry, data: { ...entry.data, named_weapon_material: 'Orichalcum',
+        named_weapon_runes: [...new Set([...runes.filter(rune => !['Keen', 'Decaying'].includes(runeBase(rune))),
+          'Wounding', 'Grievous', greater ? 'Decaying (Greater)' : 'Decaying', 'Bloodthirsty'])].join(';') } }
+    }
     return { ...entry, data: { ...entry.data, named_weapon_material: 'Orichalcum',
       named_weapon_runes: [...new Set([...runes, 'Wounding', 'Keen', 'Grievous', 'Decaying', 'Bloodthirsty'])].join(';') } }
   }
