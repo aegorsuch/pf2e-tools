@@ -18,7 +18,7 @@ import { droneBuildChoices } from './DroneFeatures'
 import { turretBuildChoices } from './MechanicFeatures'
 import { runesmithBuildChoices } from './RunesmithFeatures'
 import { classArchetypeSlotViews, featSectionGrants, SearchableFeatSlots } from './FeatSlots'
-import { ArmorList as ArmorListBase, BatchStepper, BombCards, EnergyMutagenActions, PersonalUpgradeSlot as PersonalUpgradeSlotBase, AugmentationCapacity, Augmentations as AugmentationsBase, augmentationCount, BulkLimits as BulkLimitsBase, DermalPlatingToggle, GrenadeMods, GrenadeSpecialist as GrenadeSpecialistBase, HandwrapsGear, ShieldSummary as ShieldSummaryBase, SimplePoisons, WarmaskGear } from './GearSection'
+import { ArmorList as ArmorListBase, BatchStepper, BombCards, EnergyMutagenActions, PersonalUpgradeSlot as PersonalUpgradeSlotBase, AugmentationCapacity, Augmentations as AugmentationsBase, augmentationCount, BulkLimits as BulkLimitsBase, DermalPlatingToggle, GrenadeMods, GrenadeSpecialist as GrenadeSpecialistBase, HandwrapsGear, PoisonWeaponCheckbox, ShieldSummary as ShieldSummaryBase, SimplePoisons, WarmaskGear } from './GearSection'
 import { adoptedAncestryText } from './featChoices'
 import { gradedItemBase, withUpgradedGradedGear, withoutStrayBatchEquipment } from './gradedItems'
 import { gadgetBaseName, isMunitionsAmmunition } from './formulas'
@@ -1093,6 +1093,10 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
           <AimToggle {...section} summary />
           <HuntPreyToggle {...section} summary />
           <DeviseAStratagemToggle {...section} summary />
+          {c.systems.includes('pf2e') && activeFeatsNamed(c, 'Poison Weapon').length > 0
+            && <span className="combat-summary-toggles" onClick={event => event.stopPropagation()}>
+              <label><PoisonWeaponCheckbox c={c} save={save} label="Poison Weapon active (class)" /> Poison Weapon</label>
+            </span>}
         </summary>
         <DeferredContent>{() => <div className="character-section-content">
           <div className="row">

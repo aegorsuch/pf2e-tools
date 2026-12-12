@@ -31,6 +31,18 @@ vi.mock('./DeferredDetails', () => ({
 const CharacterBuilder = (props: Omit<Parameters<typeof Builder>[0], 'catalog'>) =>
   <Builder {...props} catalog={content.entries} />
 
+it('shows Poison Weapon activation in the Class summary for active feats from any slot', () => {
+  const c: Character = { id: 'poison', name: 'Test', systems: ['pf2e'], className: 'Rogue', level: 6,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Poison Weapon', type: 'Archetype Feat', level: 6, slot: 'archetype:6:0' }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
+  expect(render(c)).toMatch(/<strong>Class<\/strong>[\s\S]*?aria-label="Poison Weapon active \(class\)"/)
+  expect(render({ ...c, poisonWeaponActive: true })).toMatch(/aria-label="Poison Weapon active \(class\)" checked=""/)
+  expect(render({ ...c, level: 5 })).not.toContain('Poison Weapon active (class)')
+  expect(render({ ...c, feats: [] })).not.toContain('Poison Weapon active (class)')
+})
+
 it('shows elixirs under their own heading instead of equipment or mutagens', () => {
   const elixir: ContentEntry = { id: 'cheetah', name: "Cheetah's Elixir (Lesser)", kind: 'item',
     systems: ['pf2e'], source: 'official', level: 1, traits: ['Alchemical', 'Consumable', 'Elixir'],
