@@ -67,6 +67,19 @@ beforeEach(() => {
   })
 })
 
+it.each([1, 123])('refreshes bundled Grafter prerequisites without overwriting edits (updatedAt %s)', async updatedAt => {
+  const feats = homebrewCharacterOptions([]).filter(entry => ['homebrew:greater-grafter', 'homebrew:major-grafter'].includes(entry.id))
+  mocks.content.get.mockImplementation(async (id: string) => {
+    const feat = feats.find(entry => entry.id === id)
+    return feat && { ...feat, data: { ...feat.data, prerequisite: 'Mutagenist research field' }, updatedAt }
+  })
+  await ensureSupplementalContent()
+  for (const feat of feats) {
+    if (updatedAt === 1) expect(mocks.content.put).toHaveBeenCalledWith(feat)
+    else expect(mocks.content.put).not.toHaveBeenCalledWith(expect.objectContaining({ id: feat.id }))
+  }
+})
+
 it('renames named armor copies without losing enhancements and leaves already-migrated characters unchanged', async () => {
   const armor = { id: 'armor', name: "Autumn's Embrace", potency: 3, resilient: 2, runes: ['Shadow'], worn: true }
   const character: Character = { id: 'armor-names', systems: ['pf2e'], name: 'Test', level: 12,

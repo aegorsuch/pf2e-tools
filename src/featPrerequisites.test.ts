@@ -48,14 +48,23 @@ it('offers Grafter feats at their levels only to alchemists with the Mutagenist 
   const entries = [...feats, field]
   const c: Character = { ...base, className: 'Alchemist', subclass: 'Mutagenist' }
   const slot = (level: number) => ({ category: 'class' as const, level, key: `class:${level}:0` })
-  for (const feat of feats) {
-    expect(featPrerequisiteChecker(c, entries)(feat)).toEqual({ missing: [], manual: [] })
-    expect(featPrerequisiteChecker({ ...c, subclass: 'Bomber' }, entries)(feat).missing).toContain('Mutagenist research field')
-    expect(featPrerequisiteChecker({ ...c, subclass: 'Bomber' }, [feat])(feat).missing).toContain('Mutagenist research field')
-    expect(featPrerequisiteChecker({ ...c, className: 'Fighter' }, entries)(feat).missing).toContain('Mutagenist research field')
-    expect(eligibleFeats(entries, c, slot(feat.level - 1))).not.toContain(feat)
-    expect(eligibleFeats(entries, c, slot(feat.level))).toContain(feat)
+  for (const [index, feat] of feats.entries()) {
+    const qualified = { ...c, feats: feats.slice(0, index).map(previous => selected(previous.name, previous.level)) }
+    expect(featPrerequisiteChecker(qualified, entries)(feat)).toEqual({ missing: [], manual: [] })
+    expect(featPrerequisiteChecker({ ...qualified, subclass: 'Bomber' }, entries)(feat).missing).toContain('Mutagenist research field')
+    expect(featPrerequisiteChecker({ ...qualified, subclass: 'Bomber' }, [feat])(feat).missing).toContain('Mutagenist research field')
+    expect(featPrerequisiteChecker({ ...qualified, className: 'Fighter' }, entries)(feat).missing).toContain('Mutagenist research field')
+    expect(eligibleFeats(entries, qualified, slot(feat.level - 1))).not.toContain(feat)
+    expect(eligibleFeats(entries, qualified, slot(feat.level))).toContain(feat)
   }
+  expect(featPrerequisiteChecker(c, entries)(feats[1]).missing).toContain('Grafter')
+  expect(featPrerequisiteChecker(c, entries)(feats[2]).missing).toContain('Greater Grafter')
+  expect(eligibleFeats(entries, c, slot(12))).not.toContain(feats[1])
+  expect(eligibleFeats(entries, { ...c, feats: [selected('Grafter', 4)] }, slot(20))).not.toContain(feats[2])
+  const planned = { ...c, level: 4, feats: [selected('Grafter', 4), selected('Greater Grafter', 12)] }
+  expect(featSelectionPrerequisiteChecker(planned, entries, slot(20))(feats[2])).toEqual({ missing: [], manual: [] })
+  expect(featSelectionPrerequisiteChecker({ ...planned, feats: [planned.feats[0]] }, entries, slot(20))(feats[2]).missing)
+    .toContain('Greater Grafter')
   const versatile = { ...c, subclass: 'Bomber', feats: [{ ...selected('Versatile Researcher', 12), choice: 'Mutagenist' }] }
   expect(featPrerequisiteChecker(versatile, entries)(feats[0])).toEqual({ missing: [], manual: [] })
 })
