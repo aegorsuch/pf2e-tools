@@ -7,7 +7,7 @@ import { itemSpells, itemSpellUses } from './itemSpells'
 import { activeAnimalFeatures, armorClass, armorDisplayName, armorUpgradeSlots as resolvedArmorUpgradeSlots,
   automaticArmorUpgradeSlotsUsed, automaticArmorUpgradeUsesSlot, automaticSpecificArmorUpgrades,
   armorUpgradeEntries, effectiveArmor, effectiveHandwraps, effectiveWeapon, eligibleWeaponRunes, equippedWeaponHands, featEffectChange, hardpointWeaponEligible, hasParryWeapon,
-  installedWeaponUpgrades, inventiveOffensiveChange, movementSpeeds, ownedWeapons, parryValue,
+  gearPickerEntries, installedWeaponUpgrades, inventiveOffensiveChange, movementSpeeds, ownedWeapons, parryValue, spellReservoirWeapons,
   resistances, savingThrowBreakdown, senses, spellActiveChange, totalHandCapacity, usesWeaponUpgrades, weaponAttack, weaponEquipped, weaponHands, weaponRuneActive, weaponRuneApplies } from './builder'
 import { INVENTOR_ARMOR_ID } from './grantedArmor'
 import type { Character, ContentEntry, OwnedArmor, OwnedShield, OwnedWeapon } from './types'
@@ -884,6 +884,21 @@ it('scales Aldori Dueling Sword runes and material without changing saved gear',
   updateSettings({ aldoriDuelingSwordScaling: false })
   expect(effectiveWeapon({ ...c, level: 18 }, entries, owned).runes).toEqual([])
   expect(effectiveWeapon({ ...c, level: 18 }, entries, owned).material).toBeUndefined()
+})
+
+it('provides both Aldori variants with their fixed material and runes', () => {
+  const sword: ContentEntry = { ...weapon, name: 'Aldori Dueling Sword' }
+  const entries = [sword]
+  for (const [name, runes] of [
+    ['Arcane Enforcer Aldori Dueling Sword', ['Grievous', 'Impactful', 'Spell Reservoir']],
+    ['Bloodhound Aldori Dueling Sword', ['Bloodthirsty', 'Grievous', 'Keen', 'Wounding']],
+  ] as const) {
+    expect(gearPickerEntries(entries, 'weapon').some(entry => entry.name === name)).toBe(true)
+    const owned: OwnedWeapon = { id: name, name, potency: 0, striking: 0, runes: [] }
+    const c = { ...character([]), level: 20, weapons: [owned] }
+    expect(effectiveWeapon(c, entries, owned)).toMatchObject({ material: 'Orichalcum', runes })
+    expect(spellReservoirWeapons(c, entries).length).toBe(Number(name.startsWith('Arcane')))
+  }
 })
 
 it('omits automatic Necksplitter Wounding for Bloodragers without deleting saved runes', () => {

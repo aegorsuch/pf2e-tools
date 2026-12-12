@@ -4069,6 +4069,9 @@ export function classExtraSlots(c: Character, entries: ContentEntry[] = []) {
     const rank = savedRank && Number.isInteger(savedRank) && savedRank > 0 ? Math.min(savedRank, maxRank) : maxRank
     extras.push({ key: 'library-robes', rank, source: 'Library Scroll Robes' })
   }
+  if (spellReservoirClassMaxRank(c) > 0) extras.push(...spellReservoirWeapons(c, entries).map(weapon => ({
+    key: `spell-reservoir:${weapon.id}`, rank: spellReservoirRank(c, weapon), source: 'Spell Reservoir',
+  })))
   if (c.className === 'Cleric' && c.systems.includes('pf2e') && c.level >= 1) {
     const rank = Math.min(9, Math.ceil(c.level / 2))
     const deityFonts = tokens(byName(entries, 'deity', c.deity)?.data.divine_font).map(font => font.toLowerCase())
@@ -4082,6 +4085,40 @@ export function classExtraSlots(c: Character, entries: ContentEntry[] = []) {
     })))
   }
   return extras
+}
+
+export function spellReservoirClassMaxRank(c: Character) {
+  const slots = classSpellSlots(c) ?? c.spellcasting?.slots ?? {}
+  return Math.min(3, Math.max(0, ...Object.entries(slots)
+    .filter(([rank, count]) => Number(rank) > 0 && count > 0).map(([rank]) => Number(rank))))
+}
+
+export function spellReservoirRank(c: Character, weapon: OwnedWeapon) {
+  const max = spellReservoirClassMaxRank(c) || 3
+  const saved = c.spellReservoirs?.[weapon.id]?.rank
+  return saved !== undefined && Number.isInteger(saved) && saved >= 1 ? Math.min(max, saved) : max
+}
+
+export function spellReservoirWeapons(c: Character, entries: ContentEntry[]) {
+  if (!c.systems.includes('pf2e')) return []
+  return carriedWeapons(c, entries).filter(weapon => {
+    if (!weaponEntry(entries, weapon.name, weapon.id)) return false
+    const effective = effectiveWeapon(c, entries, weapon)
+    return effective.runes.some(rune => runeBaseName(rune) === 'Spell Reservoir'
+      && weaponRuneActive(entries, effective, rune))
+  })
+}
+
+export function spellReservoirInnateSpells(c: Character, entries: ContentEntry[]) {
+  if (spellReservoirClassMaxRank(c)) return []
+  return spellReservoirWeapons(c, entries).flatMap(weapon => {
+    const name = c.spellReservoirs?.[weapon.id]?.spell
+    const entry = name && entries.find(item => item.kind === 'spell' && !item.deleted && item.name === name
+      && item.systems.some(system => c.systems.includes(system)) && item.level > 0
+      && item.level <= spellReservoirRank(c, weapon)
+      && !item.traits.some(trait => /^(?:cantrip|focus)$/i.test(trait)) && spellAccessGranted(c, item))
+    return entry ? [entry] : []
+  })
 }
 
 export function classSpellSlots(c: Character): Record<number, number> | undefined {
@@ -10036,7 +10073,8 @@ export function knowsSpell(c: Character, entries: ContentEntry[], name: string) 
     || c.feats.some(feat => featTakenLevel(feat) <= c.level && hasWardenChoice(feat) && feat.choice === name)
     || grantedFeatSpells(c, entries).some(grant => grant.entry.name === name)
     || minorMagicSpells(c, entries).some(spell => spell.name === name)
-    || focusSpells(c, entries).spells.some((spell) => spell.name === name))
+    || focusSpells(c, entries).spells.some((spell) => spell.name === name)
+    || spellReservoirInnateSpells(c, entries).some(spell => spell.name === name))
 }
 
 export function knownSpellNames(c: Character, entries: ContentEntry[]) {
@@ -10056,6 +10094,7 @@ export function knownSpellNames(c: Character, entries: ContentEntry[]) {
     ...minorMagicSpells(c, entries).map(spell => spell.name),
     ...focusSpells(c, entries).spells.map(spell => spell.name),
     ...itemSpellNames(c, entries),
+    ...spellReservoirInnateSpells(c, entries).map(spell => spell.name),
   ]
   return new Set(names.flatMap(name => relatedSpellNames(spellName(entries, name))))
 }
@@ -10071,6 +10110,7 @@ export function selectedGrantedSpellNames(c: Character, entries: ContentEntry[])
     ...minorMagicSpells(c, entries).map(spell => spell.name),
     ...focusSpells(c, entries).spells.map(spell => spell.name),
     ...itemSpellNames(c, entries),
+    ...spellReservoirInnateSpells(c, entries).map(spell => spell.name),
   ]
   return new Set(names.flatMap(name => relatedSpellNames(spellName(entries, name))))
 }

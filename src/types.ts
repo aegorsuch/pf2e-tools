@@ -595,6 +595,7 @@ export interface Character {
   falseVitalityRank?: number
   spentFocusPoints?: number[]
   innateSpellUses?: Record<string, number | number[]>
+  spellReservoirs?: Record<string, { rank?: number; spell?: string; spent?: boolean }>
   itemSpellUses?: Record<string, number[]>
   itemSpellChoices?: Record<string, string>
   dailyAbilityUses?: Record<string, boolean>

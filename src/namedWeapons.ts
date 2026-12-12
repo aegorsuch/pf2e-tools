@@ -318,7 +318,18 @@ export function makeNamedWeaponEntries(entries: ContentEntry[], runes: { name: s
   const result = generated.map(entry => entry.data.named_weapon_source === "Hunter's Dawn" && entry.data.named_weapon_base === 'Javelin'
     ? { ...entry, data: { ...entry.data, named_weapon_resolver_only: true } } : entry)
   const elemental = result.filter(entry => entry.data.named_weapon_source === 'Scalding Gauntlet' && !entry.data.named_weapon_resolver_only)
-  return [...result, ...Object.entries(ELEMENTAL_GAUNTLETS).flatMap(([element, { rune, damage }]) => elemental.map((entry): ContentEntry => {
+  const aldoriBase = entries.find(entry => entry.kind === 'weapon' && !entry.deleted
+    && entry.systems.includes('pf2e') && entry.name === 'Aldori Dueling Sword')
+  const aldoriVariants: ContentEntry[] = aldoriBase ? [
+    ['Arcane Enforcer Aldori Dueling Sword', 'Grievous;Impactful;Spell Reservoir'],
+    ['Bloodhound Aldori Dueling Sword', 'Bloodthirsty;Grievous;Keen;Wounding'],
+  ].map(([name, propertyRunes]) => ({
+    ...aldoriBase, id: `homebrew:${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+    name, source: 'homebrew', data: { ...aldoriBase.data, named_weapon: true, named_weapon_source: name,
+      named_weapon_base: aldoriBase.name, named_weapon_material: 'Orichalcum', named_weapon_potency: 0,
+      named_weapon_striking: 0, named_weapon_runes: propertyRunes, named_weapon_rules_missing: false },
+  })) : []
+  return [...result, ...aldoriVariants, ...Object.entries(ELEMENTAL_GAUNTLETS).flatMap(([element, { rune, damage }]) => elemental.map((entry): ContentEntry => {
     const label = `${element} Gauntlet`
     const rename = (text: string) => text.replace(/Scalding Gauntlets?/g, label).replace(/persistent fire/g, `persistent ${damage}`)
       .replace(/\bflaming\b/gi, rune.toLowerCase()).replace(/\bfire\b/g, damage).replace(/\bFire\b/g, damage[0].toUpperCase() + damage.slice(1))

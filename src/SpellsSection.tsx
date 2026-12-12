@@ -21,7 +21,7 @@ import { SearchableSelect } from './SearchableSelect'
 import { featSpellOptions } from './featSpells'
 import { MAGIC_TRADITIONS, minorMagicOptions } from './minorMagic'
 import { canChangeUntamedForm, untamedFormOptions, untamedFormRanks } from './builder'
-import { adaptiveAdeptSlotRank, animistApparitionSlots, embodimentOfBattlePenalty, avengerClericSpellSlots, manualLoanerSlotRank, manualSpellcastingDedication, minorMagicInheritedTradition, minorMagicSpells, avengerEldritchCastingClass, classDifficultyClass, classExtraSlots, isBloodragerCaster, isSpontaneousClass, classRepertoireRows, classSpellSlots, westyrSlotRank, conditionPenalty, druidSpellList, witchSpellList, giantWeaponClumsy, innateSpellAbility, knownSpellNames, selectedGrantedSpellNames, necromancerDirge, necromancerDirgeLearnChecker, necromancerGrantedDirgeSpells, necromancerSpellList, spellDifficultyClass, spellName, wizardArchetypeSpellbookChoices, wizardCurriculum, wizardSchool, wizardSchoolBookSpells, type Ability } from './builder'
+import { adaptiveAdeptSlotRank, animistApparitionSlots, embodimentOfBattlePenalty, avengerClericSpellSlots, manualLoanerSlotRank, manualSpellcastingDedication, minorMagicInheritedTradition, minorMagicSpells, avengerEldritchCastingClass, classDifficultyClass, classExtraSlots, isBloodragerCaster, isSpontaneousClass, classRepertoireRows, classSpellSlots, spellReservoirClassMaxRank, spellReservoirRank, spellReservoirWeapons, westyrSlotRank, conditionPenalty, druidSpellList, witchSpellList, giantWeaponClumsy, innateSpellAbility, knownSpellNames, selectedGrantedSpellNames, necromancerDirge, necromancerDirgeLearnChecker, necromancerGrantedDirgeSpells, necromancerSpellList, spellDifficultyClass, spellName, wizardArchetypeSpellbookChoices, wizardCurriculum, wizardSchool, wizardSchoolBookSpells, type Ability } from './builder'
 import { SourceNote } from './Info'
 import { faithTattooOptions, faithTattooRank, faithTattooSources, itemSpells, itemSpellUses, itemSpellUsesChange, maniacalRingSources, MANIACAL_RING_SPELLS, type ItemSpell } from './itemSpells'
 import { DeferredDetails } from './DeferredDetails'
@@ -89,6 +89,7 @@ function spellSlotCounts(c: Character, entries: ContentEntry[]) {
       + Number(automatic === undefined && westyrSlotRank(c) === rank)
       + Number(robes?.rank === rank)
       + Number(extras.some(extra => extra.key === 'ceremonial-knife' && extra.rank === rank))
+      + extras.filter(extra => extra.source === 'Spell Reservoir' && extra.rank === rank).length
       + Number(rank === 0 && benefits.cantrip) + Number(rank === benefits.batteryRank)
   return counts
 }
@@ -116,6 +117,7 @@ function spellSlotIncreaseNotes(c: Character, entries: ContentEntry[]) {
   if (benefits.batteryRank !== undefined) add(benefits.batteryRank, '+1 Spell Battery')
   const robes = automatic !== undefined ? extras.find(extra => extra.key === 'library-robes') : undefined
   if (robes) add(robes.rank, '+1 Library Scroll Robes')
+  for (const extra of extras.filter(extra => extra.source === 'Spell Reservoir')) add(extra.rank, '+1 Spell Reservoir')
   const extraSources = new Map<string, Map<number, number>>()
   for (const extra of extras.filter(extra => extra.source === 'Divine Font' || /curriculum/i.test(extra.source))) {
     const ranks = extraSources.get(extra.source) ?? new Map<number, number>()
@@ -1204,13 +1206,15 @@ function SignatureChoice({ rank, value, options, disabled, onChange }: { rank: n
   </select></label>
 }
 
-function SignatureCast({ name, baseRank, rank, setRank, slots, spent, onCast, bonusRank }: { name: string; baseRank: number
+function SignatureCast({ name, baseRank, rank, setRank, slots, spent, onCast, bonusRank, bonusSlots = [] }: { name: string; baseRank: number
   rank: number; setRank: (rank: number) => void; slots: Record<number, number>; spent: string[]
-  onCast: (key: string) => void; bonusRank?: number }) {
-  const availableSlots = bonusRank === undefined ? slots : { ...slots, [bonusRank]: (slots[bonusRank] ?? 0) + 1 }
+  onCast: (key: string) => void; bonusRank?: number; bonusSlots?: { rank: number; key: string }[] }) {
+  const allBonus = [...bonusSlots, ...(bonusRank === undefined ? [] : [{ rank: bonusRank, key: 'library-robes' }])]
+  const availableSlots = { ...slots }
+  for (const bonus of allBonus) availableSlots[bonus.rank] = (availableSlots[bonus.rank] ?? 0) + 1
   const ranks = Object.keys(availableSlots).map(Number).filter(value => value > 0 && value >= baseRank && availableSlots[value] > 0)
-  const free = Array.from({ length: availableSlots[rank] ?? 0 }, (_, index) =>
-    rank === bonusRank && index === (slots[rank] ?? 0) ? 'library-robes' : `${rank}:${index}`).find(key => !spent.includes(key))
+  const free = [...Array.from({ length: slots[rank] ?? 0 }, (_, index) => `${rank}:${index}`),
+    ...allBonus.filter(bonus => bonus.rank === rank).map(bonus => bonus.key)].find(key => !spent.includes(key))
   return <>
     <button type="button" disabled={!free} aria-label={`Cast signature spell ${name} at rank ${rank}`}
       onClick={() => free && onCast(free)}>Cast</button>
@@ -1497,6 +1501,8 @@ export function WitchwarperRepertoire({ c, entries, save }: SectionProps) {
   const benefits = familiarSpellBenefits(c, entries, baseSlots)
   const grantedNames = getSettings().uniqueInnateSpellChoices ? selectedGrantedSpellNames(c, entries) : undefined
   const slots = { ...baseSlots }
+  const reservoirs = classExtraSlots(c, entries).filter(extra => extra.source === 'Spell Reservoir')
+  for (const extra of reservoirs) slots[extra.rank] = (slots[extra.rank] ?? 0) + 1
   if (benefits.batteryRank !== undefined) slots[benefits.batteryRank] = (slots[benefits.batteryRank] ?? 0) + 1
   const sc = { ...c.spellcasting, ability: casting.ability, tradition: paradox.tradition, rank: casting.rank, slots: baseSlots }
   const setSc = (patch: Partial<NonNullable<Character['spellcasting']>>) => save({ spellcasting: { ...sc, ...patch } })
@@ -1547,7 +1553,8 @@ export function WitchwarperRepertoire({ c, entries, save }: SectionProps) {
           const allowedRanks = signature ? Object.keys(slots).map(Number)
             .filter(value => value > 0 && value >= (slot.entry?.level ?? rank)) : [rank]
           const castRank = allowedRanks.includes(requestedRank) ? requestedRank : rank
-          const freeSlot = Array.from({ length: slots[castRank] ?? 0 }, (_, index) => `${castRank}:${index}`)
+          const freeSlot = [...Array.from({ length: baseSlots[castRank] ?? 0 }, (_, index) => `${castRank}:${index}`),
+            ...reservoirs.filter(slot => slot.rank === castRank).map(slot => slot.key)]
             .find(key => !sc.spentSlots?.includes(key))
           const metadata = spellMetadata(slot.entry, rank === 0 ? Math.ceil(c.level / 2) : castRank, c, entries)
           const value = slot.granted ? slot.entry?.id ?? slot.granted : slot.value
@@ -1876,7 +1883,8 @@ export function SpellsSummary({ c, entries, data }: Pick<SectionProps, 'c' | 'en
   const witchwarper = witchwarperParadox(c)
   const slots = classRepertoireRows(c) ?? (classSpellcasting(c, entries)?.traditions.length
     ? c.spellcasting?.slots ?? (manualLoanerSlotRank(c) !== undefined ? {} : undefined) : undefined)
-  const allExtraSlots = baseSlots !== undefined || c.className === 'Witch' || c.className === 'Technomancer' ? classExtraSlots(c, entries) : []
+  const allExtraSlots = baseSlots !== undefined || c.className === 'Witch' || c.className === 'Technomancer'
+    || spellReservoirClassMaxRank(c) > 0 ? classExtraSlots(c, entries) : []
   const extraSlots = allExtraSlots.filter(slot => slot.key !== 'library-robes')
   const robes = baseSlots !== undefined ? allExtraSlots.find(slot => slot.key === 'library-robes') : undefined
   const choices = witchwarper ? witchwarperRepertoireSlots(c, benefits.cantrip).map(slot => !!(slot.granted || slot.value))
@@ -1886,9 +1894,10 @@ export function SpellsSummary({ c, entries, data }: Pick<SectionProps, 'c' | 'en
       const manualCacheCount = baseSlots === undefined ? extras.filter(slot => slot.source === 'Cache Caster').length : 0
       const manualLoanerCount = baseSlots === undefined && manualLoanerSlotRank(c) === rank ? activeFeatsNamed(c, 'Loaner Spell').length : 0
       const knifeCount = Number(extras.some(extra => extra.key === 'ceremonial-knife'))
-      const count = baseCount + manualCacheCount + manualLoanerCount + knifeCount + Number(baseSlots === undefined && westyrSlotRank(c) === rank) + Number(rank === 0 && benefits.cantrip) + Number(rank === benefits.batteryRank)
+      const reservoirCount = extras.filter(extra => extra.source === 'Spell Reservoir').length
+      const count = baseCount + manualCacheCount + manualLoanerCount + knifeCount + reservoirCount + Number(baseSlots === undefined && westyrSlotRank(c) === rank) + Number(rank === 0 && benefits.cantrip) + Number(rank === benefits.batteryRank)
         + Number(robes?.rank === rank)
-      const normalCount = baseCount - extras.length + manualCacheCount + manualLoanerCount + knifeCount
+      const normalCount = baseCount - extras.length + manualCacheCount + manualLoanerCount + knifeCount + reservoirCount
         + Number(baseSlots === undefined && westyrSlotRank(c) === rank)
       return Array.from({ length: count }, (_, index) => {
         const extra = extras[index - (count - extras.length)]
@@ -1904,6 +1913,7 @@ export function SpellsSummary({ c, entries, data }: Pick<SectionProps, 'c' | 'en
   const esotericaSlots = investigatorMethodologies(c, entries).includes('Esoterica') ? 2 : 0
   const selectedEsotericaSlots = featSpells.filter(grant => grant.source === 'Esoterica').length
   const missingEsotericaSlots = Math.max(0, esotericaSlots - selectedEsotericaSlots)
+  const innateReservoirs = spellReservoirClassMaxRank(c) ? [] : spellReservoirWeapons(c, entries)
   const featChoices = c.feats.filter(feat => featTakenLevel(feat) <= c.level
     && (feat.name === 'First World Magic' || openCantripFeat(c, entries, feat)
       || ['Arcane Tattoos', 'Ornate Tattoo', 'Virtue-Forged Tattoos'].includes(feat.name) && c.systems.includes('pf2e')
@@ -1915,8 +1925,9 @@ export function SpellsSummary({ c, entries, data }: Pick<SectionProps, 'c' | 'en
   const minorSlots = activeFeatsNamed(c, 'Minor Magic').length ? 2 : 0
   const minorSelected = minorSlots ? minorMagicSpells(c, entries).length : 0
   const selected = (slots || witchwarper ? choices.filter(Boolean).length : manualSpells.length) + otherSpells + minorSelected
+    + innateReservoirs.filter(weapon => !!c.spellReservoirs?.[weapon.id]?.spell).length
   const total = choices.length + otherSpells + missingFeatChoices + minorSlots + missingEsotericaSlots
-    + itemChoices.filter(choice => !choice.spell).length
+    + itemChoices.filter(choice => !choice.spell).length + innateReservoirs.length
   return <summary className="character-section-summary">
     <strong>Spells</strong>
     <span>{total > 0 ? `${selected}/${total}` : selected}
@@ -1947,7 +1958,8 @@ export function spellCategoryAvailability(c: Character, entries: ContentEntry[],
     || !!activeFeatsNamed(c, 'Desperate Warden').length
   const investigatorClassAvailable = c.className === 'Investigator' && c.systems.includes('pf2e')
     && investigatorMethodologies(c, entries).includes('Esoterica')
-  const innateAvailable = innate.some(grant => grant.source !== 'Esoterica') || c.heritage === 'Mage Automaton' && c.level >= 1
+  const innateAvailable = (!spellReservoirClassMaxRank(c) && spellReservoirWeapons(c, entries).length > 0)
+    || innate.some(grant => grant.source !== 'Esoterica') || c.heritage === 'Mage Automaton' && c.level >= 1
     || c.systems.includes('pf2e') && c.level >= 1 && ['fey-touched gnome', 'wellspring gnome'].includes(heritage)
     || !!activeFeatsNamed(c, 'First World Magic').length
     || c.feats.some(feat => featTakenLevel(feat) <= c.level && openCantripFeat(c, entries, feat))
@@ -2211,7 +2223,8 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
   const bloodrager = isBloodragerCaster(c)
   const warrior = c.className === 'Champion' ? activeFeatsNamed(c, 'Divine Warrior')[0]
     : c.className === 'Ranger' ? activeFeatsNamed(c, 'Primal Warrior')[0] : undefined
-  const allExtraSlots = automaticSlots !== undefined || witch || technomancer ? classExtraSlots(c, entries) : []
+  const allExtraSlots = automaticSlots !== undefined || witch || technomancer
+    || spellReservoirClassMaxRank(c) > 0 ? classExtraSlots(c, entries) : []
   const libraryScrollSlot = allExtraSlots.find(slot => slot.key === 'library-robes')
   const extraSlots = allExtraSlots.filter(slot => slot.key !== 'library-robes')
   const avengerTraditionSwitch = !avengerCastingClass && !!c.spellcasting && rogueRackets(c, entries).includes('Avenger')
@@ -2400,6 +2413,21 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
   const { spells, granted, featSpells, innate, special, classFeatSpells, focusFeatSpells, itemFeatSpells,
     focus, focusPoints, manualSpells, items, itemChoices } = spellData
   const available = spellCategoryAvailability(c, entries, spellData)
+  const reservoirWeapons = spellReservoirWeapons(c, entries)
+  const reservoirClassMax = spellReservoirClassMaxRank(c)
+  const reservoirRankControl = (weapon: typeof reservoirWeapons[number]) => <label key={weapon.id}>
+    {weapon.name} Spell Reservoir rank{' '}
+    <select aria-label={`${weapon.name} Spell Reservoir rank`} value={spellReservoirRank(c, weapon)}
+      onChange={event => {
+        const rank = Number(event.target.value)
+        if (!Number.isInteger(rank) || rank < 1 || rank > (reservoirClassMax || 3)) return
+        save({ spellReservoirs: { ...c.spellReservoirs,
+          [weapon.id]: { ...c.spellReservoirs?.[weapon.id], rank } } })
+      }}>
+      {Array.from({ length: reservoirClassMax || 3 }, (_, index) =>
+        <option key={index + 1} value={index + 1}>{index + 1}</option>)}
+    </select>
+  </label>
   const otherFocus = focus.filter(spell => !granted.some(warden => warden.name === spell.name))
   const grownOfOakSpell = featSpells.find(grant => grant.source === 'Grown of Oak' && grant.entry.name === 'Oaken Resilience')
   const unresolved = unresolvedFeatSpells(c, entries)
@@ -2602,6 +2630,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       + Number(automaticSlots === undefined && westyrSlotRank(c) === rank)
       + Number(rank === libraryScrollRank)
       + Number(extraSlots.some(extra => extra.key === 'ceremonial-knife' && extra.rank === rank))
+      + extraSlots.filter(extra => extra.source === 'Spell Reservoir' && extra.rank === rank).length
       + Number(rank === 0 && benefits.cantrip) + Number(rank === benefits.batteryRank)
       + Number(rank === adeptRank)
       + Number(rank === 0 && !!adaptedFeat && !!sc?.slots[0]),
@@ -3080,6 +3109,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     const manualLoanerCount = automaticSlots === undefined && manualLoanerSlotRank(c) === rank ? activeFeatsNamed(c, 'Loaner Spell').length : 0
     const normalCount = Math.max(0, Math.min(20, Math.trunc(Number(sc?.slots[rank]) || 0))) - extras.length + manualCacheCount + manualLoanerCount
       + Number(extras.some(extra => extra.key === 'ceremonial-knife'))
+      + extras.filter(extra => extra.source === 'Spell Reservoir').length
       + Number(automaticSlots === undefined && westyrSlotRank(c) === rank)
     const extra = extras[index - (count - extras.length)]
     const slotKey = extra?.key ?? (rank === libraryScrollRank && index === count - extras.length - 1 ? 'library-robes'
@@ -3108,6 +3138,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
   const innateSelections = innateGroups.flatMap(group => [
     ...group.grants.map(() => true), ...group.choices.map(slot => !!slot.entry),
   ])
+  if (!reservoirClassMax) innateSelections.push(...reservoirWeapons.map(weapon => !!c.spellReservoirs?.[weapon.id]?.spell))
   if (c.systems.includes('pf2e') && c.level >= 1
     && (c.heritage === 'Mage Automaton' || ['fey-touched gnome', 'wellspring gnome'].includes(c.heritage?.toLowerCase() ?? ''))
     && !innate.some(grant => grant.source === c.heritage)) innateSelections.push(false)
@@ -3218,6 +3249,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
         Flexible Spellcaster preparation is not automated; your manual spell-slot settings are retained.
       </small>}
       {witchwarper && <WitchwarperRepertoire c={c} entries={entries} save={save} />}
+      {reservoirClassMax > 0 && reservoirWeapons.map(reservoirRankControl)}
       {!witchwarper && sc && traditions.length > 0 && classSlotRanks.length > 0 && <div className="class-spell-slots">
         {polymathBook && <div className="row">
           <label>Daily Polymath spell{' '}
@@ -3338,6 +3370,9 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
                     baseRank: entry.level, cantrip: entry.traits.some(trait => trait.toLowerCase() === 'cantrip') }))
                   : preparedClass && baseDisplayedSelection
                     ? choices.map(option => option.name === baseDisplayedSelection.name ? baseDisplayedSelection : option) : choices
+              if (extra?.source === 'Spell Reservoir' && bard) slotOptions = slotOptions.filter(option =>
+                classRows.some(other => other.slotKey !== slotKey && other.extra?.source !== 'Spell Reservoir'
+                  && other.selectedEntry?.name === option.name))
               if (preventDuplicateSpells) slotOptions = slotOptions.filter(option =>
                 (option.entryId ?? option.name) === selectedValue || option.name === selectedSpell?.name
                 || !selectedGrantNames.has(option.name.toLowerCase())
@@ -3375,6 +3410,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
                 .filter(key => /^\d+:\d+$/.test(key) ? key.startsWith(`${rank}:`)
                   : key === 'library-robes' ? rank === libraryScrollRank : extras.some(slot => slot.key === key)).length
                 >= (automaticSlots[rank] ?? 0) + Number(rank === libraryScrollRank)
+                  + extras.filter(slot => slot.source === 'Spell Reservoir').length
               const valid = !!selectedOption
               const bloodragerSignatureLimit = bloodrager && activeFeatsNamed(c, 'Rising Blood Magic').length && c.level >= 6
                 ? 1 + Number(!!activeFeatsNamed(c, 'Surging Blood Magic').length)
@@ -3387,14 +3423,15 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
                 && !(adeptFeat?.choice === selectedOption?.name && !getSettings().adaptiveAdeptBonusSlot)
                 && bard && (bloodrager ? bloodragerSignatureLimit > 0 : c.level >= 3) && !cantrip && valid
                 && (!bloodrager || bloodragerSignatures.includes(slotKey))
-                && (!!extra || activeFeatsNamed(c, 'Ultimate Polymath').length > 0 || sc.signatureSpells?.[rank] === slotKey
+                && (!!extra && extra.source !== 'Spell Reservoir' || activeFeatsNamed(c, 'Ultimate Polymath').length > 0 || sc.signatureSpells?.[rank] === slotKey
                   || polymathBook && dailyPolymathIsRepertoire
                     && selectedOption.name === dailyPolymathEntry?.name)
               const castKey = `${c.id}:${slotKey}:${selectedValue}`
               const requestedRank = signatureCastRanks[castKey] ?? rank
               const allowedRank = signature && automaticSlots && selectedOption
                 && requestedRank >= selectedOption.baseRank
-                && ((automaticSlots[requestedRank] ?? 0) > 0 || requestedRank === libraryScrollRank)
+                && ((automaticSlots[requestedRank] ?? 0) > 0 || requestedRank === libraryScrollRank
+                  || extraSlots.some(slot => slot.source === 'Spell Reservoir' && slot.rank === requestedRank))
               const castRank = cantrip || adeptCantrip ? Math.ceil(c.level / 2) : allowedRank ? requestedRank : rank
               const metadata = spellMetadata(selectedEntry, castRank, c, entries)
               const displayedSelection = preparedClass && selectedOption && selectedValue === selectedOption.name
@@ -3406,12 +3443,14 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
                     ? <SignatureCast name={selectedOption.name} baseRank={selectedOption.baseRank} rank={castRank}
                       setRank={value => setSignatureCastRanks(previous => ({ ...previous, [castKey]: value }))} slots={automaticSlots}
                       bonusRank={libraryScrollRank} spent={sc.spentSlots ?? []}
+                      bonusSlots={extraSlots.filter(slot => slot.source === 'Spell Reservoir')}
                       onCast={key => setSc({ spentSlots: [...new Set([...(sc.spentSlots ?? []), key])] })} />
                     : !cantrip && !adeptCantrip && <button type="button" disabled={!valid || spent || exhausted} aria-label={`Cast spell slot rank ${rank} slot ${index + 1}`}
                     onClick={() => {
                       if (!valid || spent || exhausted) return
                       const free = slotKey !== 'adaptive-adept' && (bloodrager || pooledWestyr) ? [...Array.from({ length: automaticSlots?.[rank] ?? 0 }, (_, i) => `${rank}:${i}`),
-                        ...(rank === libraryScrollRank ? ['library-robes'] : [])]
+                        ...(rank === libraryScrollRank ? ['library-robes'] : []),
+                        ...extras.filter(slot => slot.source === 'Spell Reservoir').map(slot => slot.key)]
                         .find(key => !sc.spentSlots?.includes(key)) : slotKey
                       if (free) setSc({ spentSlots: [...new Set([...(sc.spentSlots ?? []), free])] })
                     }}>Cast</button>}
@@ -3555,6 +3594,50 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       })()}
       </div>
       <div hidden={activeCategory !== 'innate'}>
+      {!reservoirClassMax && reservoirWeapons.length > 0 && <section className="innate-spell-group">
+        <h5>Spell Reservoir</h5>
+        {reservoirWeapons.map(reservoirRankControl)}
+        <SpellColumns />
+        <ul>{reservoirWeapons.map(weapon => {
+          const state = c.spellReservoirs?.[weapon.id]
+          const rank = spellReservoirRank(c, weapon)
+          const current = state?.spell ?? ''
+          const options = availableInnateOptions(spellIndex.spells.filter(entry => entry.level > 0 && entry.level <= rank
+            && !entry.traits.some(trait => /^(?:cantrip|focus)$/i.test(trait)) && spellAccessGranted(c, entry)), current)
+          const selected = options.find(entry => entry.name === current)
+          const update = (patch: Partial<NonNullable<Character['spellReservoirs']>[string]>) =>
+            save({ spellReservoirs: { ...c.spellReservoirs, [weapon.id]: { ...state, ...patch } } })
+          const ability = innateSpellAbility(c)
+          const modifier = abilityMod(c.abilities[ability])
+          const dc = 10 + modifier + proficiencyBonus(c.level >= 12 ? 2 : 1, c.level) - spellPenalty(ability)
+          return <li className="spellbook-row" key={weapon.id}>
+            <div className="spellbook-slot">
+              <SearchableSelect aria-label={`${weapon.name} Spell Reservoir spell`} value={current} alwaysSearchable primaryDetails
+                optionSpell={value => options.find(entry => entry.name === value)}
+                onChange={event => {
+                  const value = event.target.value
+                  if (value && !options.some(entry => entry.name === value)) return
+                  if (!value && current) confirmRemoval(`spell "${current}"`, () => update({ spell: undefined }))
+                  else update({ spell: value || undefined })
+                }}>
+                <option value="">Choose spell</option>
+                {current && !selected && <option value={current} disabled>{current} (unavailable)</option>}
+                {[...new Set(options.map(entry => entry.name))].sort().map(name => <option key={name}>{name}</option>)}
+              </SearchableSelect>
+              <button type="button" disabled={!selected || !!state?.spent} aria-label={`Cast ${weapon.name} Spell Reservoir`}
+                onClick={() => update({ spent: true })}>Cast</button>
+              {state?.spent && <button type="button" aria-label={`Reset ${weapon.name} Spell Reservoir`}
+                onClick={() => update({ spent: false })}>Reset</button>}
+              {selected && <SpellActions c={c} name={selected.name} entry={selected} rank={rank}
+                spellcastingModifier={modifier} tradition="Innate" />}
+            </div>
+            <span><small>Duration</small>{spellMetadata(selected, rank, c, entries).duration}</span>
+            <span><small>Range</small>{spellMetadata(selected, rank, c, entries).range}</span>
+            <span><small>Defense</small>{spellSave(spellMetadata(selected, rank, c, entries).save, dc, selected, dc - 10, c)}</span>
+            <span><small>Area/Targets</small>{spellMetadata(selected, rank, c, entries).targets}</span>
+          </li>
+        })}</ul>
+      </section>}
       {c.systems.includes('pf2e') && c.level >= 1 && ['fey-touched gnome', 'wellspring gnome'].includes(c.heritage?.toLowerCase() ?? '') && (() => {
         const tradition = gnomeHeritageTradition(c)
         const current = tradition ? c.gnomeHeritageMagic?.cantrips?.[tradition] ?? '' : ''
