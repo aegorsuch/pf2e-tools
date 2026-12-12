@@ -13115,6 +13115,8 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
         && !traits.includes('parry') ? ['Parry'] : []),
       ...(jousting && !traits.some((trait) => /^jousting\b/.test(trait)) ? ['Jousting'] : [])])].sort((a, b) => a.localeCompare(b)),
     criticalSpecialization: !formAttack && w.id !== venomousVeskJaws.id && (nephilimBrutality || hydraulicFist || isBlessedArmament(c, entries, w) || !!familiarity?.criticalSpecialization
+      || c.systems.includes('pf2e') && entry?.systems.includes('pf2e') && c.level >= 5
+        && getSettings().unconventionalWeaponCriticalSpecialization && !!unconventionalWeapon(c, entries, entry)
       || c.systems.includes('sf2e') && c.className === 'Technomancer' && c.level >= 5
         && firmwareLanguages.has('DPS++') && traits.includes('tech') && ['Simple', 'Martial'].includes(category)
       || !!familiarity?.pirateCriticalSpecialization && rank >= 2

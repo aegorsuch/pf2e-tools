@@ -275,6 +275,26 @@ it('applies Unconventional Weaponry only to its valid selected weapon and checks
   expect(weaponAccessSources({ ...c, feats: [selected('Unconventional Weaponry', martial.name, 9)] }, entries, martial)).toEqual([])
 })
 
+it('grants critical specialization at level 5 only to the chosen Unconventional Weaponry weapon when enabled', () => {
+  const previous = getSettings().unconventionalWeaponCriticalSpecialization
+  try {
+    updateSettings({ unconventionalWeaponCriticalSpecialization: true })
+    const chosen = weapon('Clan Pistol', 'Martial', ['Dwarf'], 'uncommon')
+    const other = weapon('Other Dwarf Weapon', 'Martial', ['Dwarf'], 'uncommon')
+    const variant = { ...chosen, id: 'named-pistol', name: 'Named Clan Pistol',
+      data: { ...chosen.data, named_weapon: true, named_weapon_source: 'Named Clan Pistol', named_weapon_base: chosen.name } }
+    const entries = [wizard, dwarf, chosen, other, variant]
+    const c = { ...character, ancestry: 'Human', feats: [selected('Unconventional Weaponry', chosen.name)] }
+    expect(attack(c, chosen, entries).criticalSpecialization).toBe(true)
+    expect(attack(c, variant, entries).criticalSpecialization).toBe(true)
+    expect(attack({ ...c, level: 4 }, chosen, entries).criticalSpecialization).toBe(false)
+    expect(attack(c, other, entries).criticalSpecialization).toBe(false)
+    expect(attack({ ...c, feats: [] }, chosen, entries).criticalSpecialization).toBe(false)
+    updateSettings({ unconventionalWeaponCriticalSpecialization: false })
+    expect(attack(c, chosen, entries).criticalSpecialization).toBe(false)
+  } finally { updateSettings({ unconventionalWeaponCriticalSpecialization: previous }) }
+})
+
 it('grants Coldstar Dueling Pistol access from Unconventional Weaponry: Dueling Pistol choice', () => {
   const pistol = { ...weapon('Dueling Pistol', 'Martial', ['Uncommon'], 'uncommon'),
     data: { weapon_category: 'Martial', weapon_type: 'Ranged', weapon_group: 'Firearm', range: 60, hands: 1, damage: '1d6 P' } }

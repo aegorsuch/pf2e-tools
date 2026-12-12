@@ -901,6 +901,26 @@ it('provides both Aldori variants with their fixed material and runes', () => {
   }
 })
 
+it('shows grievous sword specialization for an Unconventional Weaponry Aldori variant at level 5', () => {
+  const previous = getSettings().unconventionalWeaponCriticalSpecialization
+  try {
+    updateSettings({ unconventionalWeaponCriticalSpecialization: true })
+    const sword: ContentEntry = { ...weapon, name: 'Aldori Dueling Sword',
+      data: { ...weapon.data, weapon_category: 'Advanced', weapon_group: 'Sword', rarity: 'uncommon' } }
+    const wizard: ContentEntry = { ...weapon, kind: 'class', name: 'Wizard',
+      data: { attack_proficiency: 'Trained in simple weapons, Trained in martial weapons' } }
+    const name = 'Arcane Enforcer Aldori Dueling Sword'
+    const c: Character = { ...character([]), ancestry: 'Human', className: 'Wizard', level: 5,
+      feats: [{ name: 'Unconventional Weaponry', type: 'Ancestry Feat', level: 1, choice: sword.name }],
+      weapons: [{ id: 'sword', name, potency: 0, striking: 0, runes: [] }] }
+    const render = (hero: Character) => renderToStaticMarkup(<WeaponList c={hero} entries={[sword, wizard]} save={() => {}} />)
+    expect(render(c)).toContain('The target is off-guard until the end of your next turn.')
+    expect(render({ ...c, level: 4 })).not.toContain('The target is off-guard until the end of your next turn.')
+    updateSettings({ unconventionalWeaponCriticalSpecialization: false })
+    expect(render(c)).not.toContain('The target is off-guard until the end of your next turn.')
+  } finally { updateSettings({ unconventionalWeaponCriticalSpecialization: previous }) }
+})
+
 it('omits the generic critical specialization note from Aldori variants', () => {
   const generic = 'Certain feats, class features, weapon runes, and other effects can grant you additional benefits when you make a Strike with certain weapons and get a critical success. This is called a critical specialization effect. The exact effect depends on which weapon group your weapon belongs to, as listed below. You can always decide not to add the critical specialization effect of your weapon.'
   const sword: ContentEntry = { ...weapon, name: 'Aldori Dueling Sword', description: generic }
