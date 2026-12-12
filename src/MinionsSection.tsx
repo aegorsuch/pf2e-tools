@@ -1185,7 +1185,8 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                       { name: compStage },
                       { name: stats.size, size: true },
                       ...(!isConstruct ? companionAdvances.specializations.map(name => ({ name })) : []),
-                      ...stats.traits.map(name => ({ name })),
+                      ...(activeFeatsNamed(c, 'Undead Companion').length
+                        ? [...stats.traits.filter(name => name !== 'Animal'), 'Undead'] : stats.traits).map(name => ({ name })),
                     ].filter(badge => badge.name).sort((a, b) => a.name.localeCompare(b.name)).map((badge, badgeIndex) =>
                       <span key={`${badge.name}:${badgeIndex}`}>{badge.name}{badge.size && enlargeNote
                         && <SourceNote source="Enlarge Companion" note={enlargeNote} inlineSource={false} />}
