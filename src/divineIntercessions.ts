@@ -17,6 +17,17 @@ const intercession = (id: string, tier: Intercession['tier'], kind: Intercession
   ({ id, tier, kind, description })
 
 export const DIVINE_INTERCESSIONS: Record<string, DeityIntercessions> = {
+  Andoletta: {
+    source: 'https://2e.aonprd.com/Deities.aspx?ID=464',
+    items: [
+      intercession('minor-boon', 'Minor', 'Boon', 'Homebrew: Once, when you Aid or comfort a creature, or speak in defense of someone falsely accused, treat your roll as one degree of success better; the target also gains 2d8 temporary Hit Points for 1 hour.'),
+      intercession('moderate-boon', 'Moderate', 'Boon', 'Homebrew: Allies within 30 feet who are children, elderly, or unarmed noncombatants gain a +1 status bonus to AC and saving throws. You gain a +2 status bonus to Society checks and to Diplomacy checks to make a Request or to calm a hostile creature.'),
+      intercession('major-boon', 'Major', 'Boon', 'Homebrew: Once per day, as a reaction when a creature within 60 feet would be reduced to 0 Hit Points or be targeted by a hostile effect, you can shield it: it gains resistance 15 to all damage and a +2 status bonus to saves against that effect until the end of the turn. You are also protected from a hasty or false judgment: effects that compel you to confess or reveal the truth cannot force you to lie. Andoletta revokes this boon if you refuse redemption to a repentant creature.'),
+      intercession('minor-curse', 'Minor', 'Curse', 'Homebrew: Whenever you hold a grudge or mock the dead, you take a -1 status penalty to Will saves until the next time you rest.'),
+      intercession('moderate-curse', 'Moderate', 'Curse', 'Homebrew: Children, elders, and the bereaved distrust you; you take a -2 status penalty to Diplomacy and Society checks involving them, and you cannot benefit from Aid from them.'),
+      intercession('major-curse', 'Major', 'Curse', 'Homebrew: Your own judgment fails you: once per day, the GM may turn a success on a Perception or Society check to read a creature’s guilt or innocence into a failure. Allies who see you pass judgment hastily lose faith in you, and attitudes toward you shift one step worse.'),
+    ],
+  },
   Abadar: {
     source: 'https://2e.aonprd.com/Deities.aspx?ID=277',
     items: [
