@@ -5385,3 +5385,8 @@ it('shows graded Venom Spur but hides claws when a Crimson Claw is owned', () =>
   expect(html).toContain('>Venom Spur<')
   expect(html).not.toContain('>Claws<')
 })
+
+it('gives witch armament attacks the brawling critical effect', () => {
+  const c: Character = { ...character([{ name: "Witch's Armaments", type: 'Class Feat', level: 1, choice: 'Eldritch Nails' }]), className: 'Witch' }
+  expect(renderToStaticMarkup(<WeaponList c={c} entries={[weapon]} save={() => {}} />)).toContain('slowed 1')
+})

@@ -235,11 +235,11 @@ export function backgroundEntries(entry: ContentEntry, markdown: string): Conten
   if (entry.name === 'Street Urchin' && entry.systems.includes('pf2e')) {
     const skills = fixedSkills.filter(skill => !isOpenBackgroundLore(skill))
     return [{ ...entry, data: { ...entry.data, background_choice_required: true } },
-      ...['Absalom', 'Katapesh', 'Magnimar'].map(city => ({
+      ...['Absalom', 'Kenabres', 'Katapesh', 'Magnimar'].map(city => ({
         ...entry, id: `${entry.id}:variant:${city}`, name: `${entry.name} (${city})`,
         data: { ...entry.data, background_base: entry.name,
           skill: [...skills, `${city} Lore`].join(', '), feat: fixedFeats.map(feat => feat.name).join(', '),
-          background_choice_required: !plain(markdown).includes(`${city} Lore`) },
+          background_choice_required: city !== 'Kenabres' && !plain(markdown).includes(`${city} Lore`) },
       }))]
   }
   if (!hasChoices && (markdown.match(/\btrained in\b/gi)?.length ?? 0) > 1) return [entry]

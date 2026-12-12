@@ -6311,9 +6311,9 @@ export function backgroundLoreChoiceOptions(background: ContentEntry, deityLores
   if (/\bterrain\b|wilderness/i.test(field)) {
     if (background.name === 'Nomad') return FAVORED_TERRAINS.map(name => `${name} Lore`)
     options = [...FAVORED_TERRAINS, 'Cave', 'Cavern', 'Hills', 'Jungle', 'River'].map(name => `${name} Lore`)
-    if (/settlement/i.test(field)) options.push('Absalom Lore', 'Katapesh Lore', 'Magnimar Lore')
+    if (/settlement/i.test(field)) options.push('Absalom Lore', 'Kenabres Lore', 'Katapesh Lore', 'Magnimar Lore')
   } else if (/\b(?:city|cities|settlement)\b/i.test(field)) {
-    options = ['Absalom Lore', 'Katapesh Lore', 'Magnimar Lore']
+    options = ['Absalom Lore', 'Kenabres Lore', 'Katapesh Lore', 'Magnimar Lore']
   } else if (/\b(?:deity|deities|god|religion|cult|philosophy)\b/i.test(field)) {
     options = [...deityLores, ...(deity?.trim() ? [`${deity.trim()} Lore`] : []),
       ...(background.name === 'Cultist' ? catalogDeityLores(entries, background.systems) : [])]
@@ -13114,7 +13114,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
       ...(activeFeatsNamed(c, 'Raise Haft').length > 0 && weaponHands(entries, w, c) === 2
         && !traits.includes('parry') ? ['Parry'] : []),
       ...(jousting && !traits.some((trait) => /^jousting\b/.test(trait)) ? ['Jousting'] : [])])].sort((a, b) => a.localeCompare(b)),
-    criticalSpecialization: !formAttack && w.id !== venomousVeskJaws.id && (nephilimBrutality || hydraulicFist || isBlessedArmament(c, entries, w) || !!familiarity?.criticalSpecialization
+    criticalSpecialization: !formAttack && w.id !== venomousVeskJaws.id && (nephilimBrutality || hydraulicFist || witchAttackIds.has(w.id) && w.id !== witchQuills.id || isBlessedArmament(c, entries, w) || !!familiarity?.criticalSpecialization
       || c.systems.includes('pf2e') && entry?.systems.includes('pf2e') && c.level >= 5
         && getSettings().unconventionalWeaponCriticalSpecialization && !!unconventionalWeapon(c, entries, entry)
       || c.systems.includes('sf2e') && c.className === 'Technomancer' && c.level >= 5

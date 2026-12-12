@@ -148,8 +148,8 @@ it('offers only Street Urchin city variants while preserving skills, boosts, fea
     markdown: `You're trained in the ${skill('Thievery')} skill, and a ${skill('Lore')} skill for the city you lived in as a street urchin (such as Absalom Lore or Magnimar Lore). You gain the ${feat('Pickpocket')} skill feat.`,
   } }], 'pf2e')
   const options = backgroundVariants(entries, ['Cooking Lore', 'Iomedae Lore'])
-  expect(options.map(option => option.value)).toEqual(['Street Urchin (Absalom)', 'Street Urchin (Magnimar)'])
-  for (const city of ['Absalom', 'Katapesh', 'Magnimar']) {
+  expect(options.map(option => option.value)).toEqual(['Street Urchin (Absalom)', 'Street Urchin (Kenabres)', 'Street Urchin (Magnimar)'])
+  for (const city of ['Absalom', 'Kenabres', 'Katapesh', 'Magnimar']) {
     const background = entries.find(entry => entry.name === `Street Urchin (${city})`)!
     const saved: Character = JSON.parse(JSON.stringify({ ...base, background: background.name }))
     expect(ranksAt(saved, entries)).toMatchObject({ Thievery: 1, [`${city} Lore`]: 1 })
