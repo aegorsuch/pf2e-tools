@@ -76,13 +76,18 @@ export function SearchableSelect({ label, emptyLabel = 'Choose', buttonClassName
     const sortable = matching.filter(option => !!option.value)
     const groupOrder = new Map<string | undefined, number>()
     for (const option of sortable) if (!groupOrder.has(option.group)) groupOrder.set(option.group, groupOrder.size)
+    const sortNames = new Map<string, string | undefined>()
+    const sortName = (option: typeof options[number]) => {
+      if (!optionSortName) return option.label
+      if (!sortNames.has(option.value)) sortNames.set(option.value, optionSortName(option.value))
+      return sortNames.get(option.value) ?? option.label
+    }
     const ordered = (optionLevel || optionSpell) && open ? [
       ...matching.filter(option => !option.value),
       ...(sort === 'damage' && optionSpell
-        ? sortSpellsByDamage(sortable, option => optionSpell(option.value), option => optionSortName?.(option.value) ?? option.label)
-        : optionLevel ? sortPickerOptions(sortable, sort,
-          option => optionSortName?.(option.value) ?? option.label, option => levelFor?.(option.value))
-          : sortPickerOptions(sortable, 'name', option => optionSortName?.(option.value) ?? option.label, () => undefined)
+        ? sortSpellsByDamage(sortable, option => optionSpell(option.value), sortName)
+        : optionLevel ? sortPickerOptions(sortable, sort, sortName, option => levelFor?.(option.value))
+          : sortPickerOptions(sortable, 'name', sortName, () => undefined)
             .sort((a, b) => groupOrder.get(a.group)! - groupOrder.get(b.group)!)),
     ] : matching
     return { matches, matching, ordered, traits: spellTraits(traitEntries) }

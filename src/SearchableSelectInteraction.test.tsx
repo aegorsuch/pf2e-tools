@@ -54,3 +54,30 @@ it('reuses filtered choices when showing more, but refreshes them when the syste
     vi.unstubAllGlobals()
   }
 })
+
+it('resolves sort names once per option and refreshes them when options change', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const optionSortName = vi.fn((value: string) => value)
+  const options = Array.from({ length: 240 }, (_, index) => `Spell ${String(239 - index).padStart(3, '0')}`)
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SearchableSelect aria-label="Spell" value="" optionLevel={() => 1} optionSortName={optionSortName}>
+      {options.map(name => <option key={name}>{name}</option>)}
+    </SearchableSelect>))
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Spell"]')!.click())
+    expect(optionSortName).toHaveBeenCalledTimes(options.length)
+    expect(document.querySelector('.picker-option-row button')?.textContent).toBe('Spell 000')
+    optionSortName.mockClear()
+    await act(async () => root.render(<SearchableSelect aria-label="Spell" value="" optionLevel={() => 1} optionSortName={optionSortName}>
+      {options.slice(0, 20).map(name => <option key={name}>{name}</option>)}
+    </SearchableSelect>))
+    expect(optionSortName).toHaveBeenCalledTimes(20)
+    expect(document.querySelector('.picker-option-row button')?.textContent).toBe('Spell 220')
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  }
+})
