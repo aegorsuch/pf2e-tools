@@ -5,6 +5,8 @@ import { classSpellcasting, classSpellSlots, druidSpellList, knownSpellNames, kn
 import { SelectedSlotSpell, SpellsSection, SpellsSummary } from './SpellsSection'
 import type { Character, ContentEntry } from './types'
 import { getSettings, updateSettings } from './settings'
+import { activeStatusNames, StatusesContent } from './StatusesSection'
+import { isSpellActive, spellActiveChange } from './builder'
 
 const base: Character = {
   id: 'druid', name: 'Druid', className: 'Druid', systems: ['pf2e'], level: 1,
@@ -32,6 +34,36 @@ it('opens Tailwind options and applies its bonus when prepared directly from the
   expect(render({ ...c, activeSpells: [] }, [tailwind])).toMatch(/aria-label="Tailwind active \(spell\)"(?! checked)/)
   expect(speed(c, [tailwind])).toBe(35)
   expect(speed({ ...c, spellcasting: { ...c.spellcasting!, prepared: { '1:9': tailwind.id } } }, [tailwind])).toBe(25)
+})
+
+it('locks heightened Tailwind across spell and status controls without heightening rank 1 automatically', () => {
+  const previous = getSettings().dailySpellStatuses
+  onTestFinished(() => updateSettings({ dailySpellStatuses: previous }))
+  updateSettings({ dailySpellStatuses: true })
+  const tailwind = { ...spell('Tailwind'), data: { tradition: 'Arcane, Primal', actions: 'Two Actions', duration_text: '1 hour' } }
+  const entries = [tailwind]
+  const c: Character = { ...base, level: 3, spellcasting: { ability: 'wis', tradition: 'Primal', rank: 1, slots: {},
+    prepared: { '2:0': tailwind.id } } }
+  const status = (character: Character) => renderToStaticMarkup(<StatusesContent c={character} entries={entries} save={() => {}} />)
+  expect(render(c, entries)).toMatch(/aria-label="Tailwind active \(spell\)" disabled="" checked=""/)
+  expect(render(c, entries)).toMatch(/aria-label="Tailwind active" disabled="" checked=""/)
+  expect(render(c, entries)).toContain('<small>Duration</small>8 hours')
+  expect(status(c)).toMatch(/aria-label="Tailwind status" disabled="" checked=""/)
+  expect(activeStatusNames({ c, entries })).toContain('Tailwind')
+  expect(speed(c, entries)).toBe(35)
+  expect(spellActiveChange(c, 'Tailwind', false, entries)).toEqual({ activeSpells: undefined })
+
+  const rankOne: Character = { ...c, spellcasting: { ...c.spellcasting!, prepared: { '1:0': tailwind.id } } }
+  expect(isSpellActive(rankOne, entries, 'Tailwind')).toBe(false)
+  expect(speed(rankOne, entries)).toBe(25)
+  expect(render(rankOne, entries)).not.toMatch(/aria-label="Tailwind active \(spell\)" disabled=""/)
+  expect(status(rankOne)).not.toMatch(/aria-label="Tailwind status" disabled=""/)
+  const knownRankOne = { ...rankOne, level: 20, spells: [{ name: 'Tailwind', rank: 1, cantrip: false }] }
+  expect(isSpellActive(knownRankOne, entries, 'Tailwind')).toBe(false)
+  expect(isSpellActive({ ...knownRankOne, spells: [{ name: 'Tailwind', rank: 2, cantrip: false, bookSlot: 'wizard:2:0' }] }, entries, 'Tailwind')).toBe(false)
+  expect(isSpellActive({ ...c, spellcasting: { ...c.spellcasting!, prepared: {} } }, entries, 'Tailwind')).toBe(false)
+  updateSettings({ dailySpellStatuses: false })
+  expect(isSpellActive(c, entries, 'Tailwind')).toBe(false)
 })
 
 it('resolves selected spell IDs against the current catalog and game system', () => {

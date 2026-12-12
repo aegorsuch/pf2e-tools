@@ -10165,21 +10165,25 @@ export function adaptiveAdeptSlotRank(c: Character) {
 
 export function dailySpellAvailableRank(c: Character, entries: ContentEntry[], name: string) {
   if (!c.systems.includes('pf2e')
-    || !['Environmental Endurance', 'Mystic Armor', 'False Vitality'].includes(name)) return undefined
+    || !['Environmental Endurance', 'Mystic Armor', 'False Vitality', 'Tailwind'].includes(name)) return undefined
   return memoForCharacter(c, entries, 'daily-spell-rank', name, () => {
     const entry = spellsByName(entries, name).find(spell => spell.systems.includes('pf2e'))
     const duration = entry?.data.duration_text
     if (name === 'False Vitality') {
       if (typeof duration === 'string' && !/^8 hours?$/i.test(duration.trim())) return undefined
       if (typeof duration !== 'string' && typeof entry?.data.duration === 'number' && entry.data.duration !== 28800) return undefined
-    } else if (typeof duration === 'string' && !/^until (?:your|the target's|the next) (?:next )?daily preparations/i.test(duration)) return undefined
+    } else if (name !== 'Tailwind' && typeof duration === 'string' && !/^until (?:your|the target's|the next) (?:next )?daily preparations/i.test(duration)) return undefined
     const ranks = [
-      ...(c.spells ?? []).filter(spell => spell.name === name).map(spell => Math.max(spell.rank, Math.ceil(c.level / 2))),
+      ...(c.spells ?? []).filter(spell => spell.name === name && (name !== 'Tailwind' || !spell.bookSlot))
+        .map(spell => name === 'Tailwind' ? spell.rank : Math.max(spell.rank, Math.ceil(c.level / 2))),
       ...selectedClassSpellSlots(c, entries).filter(slot => slot.value === name || spellsById(entries, slot.value).some(spell => spell.name === name)).map(slot => slot.rank),
       ...grantedFeatSpells(c, entries).filter(grant => grant.entry.name === name).map(grant => grant.rank),
       ...itemSpells(c, entries).filter(spell => spell.name === name
-        && (name === 'Mystic Armor' || name === 'False Vitality' || /^Frost Furs(?: Hide Armor)?$/.test(spell.source.name))).map(spell => spell.rank),
-    ].filter(rank => rank >= (entry?.level ?? (name === 'Environmental Endurance' ? 2 : 1)))
+        && (name === 'Mystic Armor' || name === 'False Vitality' || name === 'Tailwind' || /^Frost Furs(?: Hide Armor)?$/.test(spell.source.name))).map(spell => spell.rank),
+      ...(name === 'Tailwind' && spellReservoirInnateSpells(c, entries).some(spell => spell.name === name)
+        ? spellReservoirWeapons(c, entries).filter(weapon => c.spellReservoirs?.[weapon.id]?.spell === name)
+          .map(weapon => spellReservoirRank(c, weapon)) : []),
+    ].filter(rank => rank >= (name === 'Tailwind' ? 2 : entry?.level ?? (name === 'Environmental Endurance' ? 2 : 1)))
     return ranks.length ? Math.max(...ranks) : undefined
   })
 }
@@ -10397,8 +10401,8 @@ export function protectCompanionApplies(c: Character, entries: ContentEntry[],
     || target.familiar !== undefined && target.familiar === selected?.familiar)
 }
 
-export function spellActiveChange(c: Character, name: string, active: boolean): Pick<Character, 'activeSpells'> & Partial<Pick<Character, 'activeFeatEffects' | 'giantStature' | 'dragonTransformation' | 'animalRageForm' | 'creatureShape' | 'armors'>> {
-  if (!active && persistentSpellLocked(c, name)) return { activeSpells: c.activeSpells }
+export function spellActiveChange(c: Character, name: string, active: boolean, entries?: ContentEntry[]): Pick<Character, 'activeSpells'> & Partial<Pick<Character, 'activeFeatEffects' | 'giantStature' | 'dragonTransformation' | 'animalRageForm' | 'creatureShape' | 'armors'>> {
+  if (!active && persistentSpellLocked(c, name, entries)) return { activeSpells: c.activeSpells }
   return { activeSpells: [...(c.activeSpells ?? []).filter(spell => spell !== name
     && !(active && BATTLE_FORM_SPELLS.has(name) && BATTLE_FORM_SPELLS.has(spell))), ...(active ? [name] : [])],
   ...(active && BATTLE_FORM_SPELLS.has(name) ? { giantStature: undefined, dragonTransformation: undefined, animalRageForm: false,

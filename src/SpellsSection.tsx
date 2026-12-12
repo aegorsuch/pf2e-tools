@@ -1058,12 +1058,14 @@ function SummonAnimalStatus({ c, save, entry, name, specialAlly }: Pick<SectionP
   </>
 }
 
-export function TailwindActions({ c, save, entry, rank, disabled }: Pick<SectionProps, 'c' | 'save'> & {
+export function TailwindActions({ c, entries = [], save, entry, rank, disabled }: Pick<SectionProps, 'c' | 'save'> & {
+  entries?: ContentEntry[]
   entry: ContentEntry; rank: number; disabled?: boolean
 }) {
-  const active = !!c.activeSpells?.includes('Tailwind')
+  const locked = persistentSpellLocked(c, 'Tailwind', entries)
+  const active = locked || !!c.activeSpells?.includes('Tailwind')
   const toggle = (label: string) => <input type="checkbox" aria-label={label} checked={active}
-    disabled={!active && disabled} onChange={event => save(spellActiveChange(c, 'Tailwind', event.target.checked))} />
+    disabled={locked || !active && disabled} onChange={event => save(spellActiveChange(c, 'Tailwind', event.target.checked, entries))} />
   return <>{toggle('Tailwind active (spell)')}<ActiveSpellActions name="Tailwind" entry={entry} rank={rank}
     actions={typeof entry.data.actions === 'string' ? entry.data.actions : 'Two Actions'}>
     <label>{toggle('Tailwind active')} Active</label>
@@ -1400,7 +1402,7 @@ function spellMetadataBase(entry: ContentEntry | undefined, rank: number, c: Cha
   return {
     duration: persistent ? 'Until next daily preparations'
       : name === 'Peaceful Rest' && rank >= 5 ? 'Unlimited'
-      : instant ? 'Instant' : tracks && rank >= 2 || name === 'Speak with Plants' && rank >= 4 ? '8 hours'
+      : instant ? 'Instant' : tracks && rank >= 2 || name === 'Speak with Plants' && rank >= 4 || name === 'Tailwind' && rank >= 2 ? '8 hours'
       : name === 'Canopy Crawler' && rank >= 5 ? '1 hour'
       : name === 'Speak with Stones' && rank >= 6 ? '8 hours'
       : unit && seconds !== undefined ? `${seconds / unit[0]} ${unit[1]}${seconds / unit[0] === 1 ? '' : 's'}`
@@ -1613,7 +1615,7 @@ export function WitchwarperRepertoire({ c, entries, save }: SectionProps) {
                 : slot.entry.name === 'False Vitality'
                 ? <FalseVitalityActions c={c} entries={entries} save={save} entry={slot.entry} rank={castRank} disabled={!slot.valid} />
                 : slot.entry.name === 'Tailwind'
-                ? <TailwindActions c={c} save={save} entry={slot.entry} rank={castRank} disabled={!slot.valid} />
+                ? <TailwindActions c={c} entries={entries} save={save} entry={slot.entry} rank={castRank} disabled={!slot.valid} />
                 : slot.entry.name === 'Pest Form'
                 ? <PestFormActions c={c} save={save} entry={slot.entry} rank={castRank} disabled={!slot.valid} />
                 : <SpellActions c={c} name={slot.entry.name} entry={slot.entry} rank={rank === 0 ? Math.ceil(c.level / 2) : castRank}
@@ -1753,9 +1755,9 @@ export function automatedSpellStatusControls({ c, entries, save }: SectionProps)
   const controls = STATUS_TRACKED_SPELL_EFFECTS.filter(name => names.has(name) || dailySpellAvailableRank(c, entries, name) !== undefined || explorationSpellAvailable(c, entries, name)
     || (name === 'Ant Haul' || name === 'Triple Time' || name === 'Rallying Anthem') && knowsSpell(c, entries, name)).map(name => ({ name, element: statusElement(name,
     <><input type="checkbox" aria-label={`${name} status`} checked={name === 'Magic Hide' ? isMagicHideActive(c, entries)
-      : ['Environmental Endurance', 'Mystic Armor', 'Speak with Plants', 'Vanishing Tracks'].includes(name) ? isSpellActive(c, entries, name) : !!c.activeSpells?.includes(name)}
+      : ['Environmental Endurance', 'Mystic Armor', 'Tailwind', 'Speak with Plants', 'Vanishing Tracks'].includes(name) ? isSpellActive(c, entries, name) : !!c.activeSpells?.includes(name)}
       disabled={persistentSpellLocked(c, name, entries)}
-      onChange={event => save(name === 'Magic Hide' ? magicHideChange(c, event.target.checked) : spellActiveChange(c, name, event.target.checked))} />
+      onChange={event => save(name === 'Magic Hide' ? magicHideChange(c, event.target.checked) : spellActiveChange(c, name, event.target.checked, entries))} />
 </>) }))
   if (names.has('Summon Animal') || knowsSpell(c, entries, 'Summon Animal')) {
     const specialAlly = c.systems.includes('sf2e') && ['Vesk', 'Shirren', 'Lashunta', 'Pahtra'].includes(c.ancestry ?? '')
@@ -3544,7 +3546,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
                     : selectedEntry.name === 'False Vitality'
                     ? <FalseVitalityActions c={c} entries={entries} save={save} entry={selectedEntry} rank={castRank} disabled={!valid} />
                     : selectedEntry.name === 'Tailwind'
-                    ? <TailwindActions c={c} save={save} entry={selectedEntry} rank={castRank} disabled={!valid} />
+                    ? <TailwindActions c={c} entries={entries} save={save} entry={selectedEntry} rank={castRank} disabled={!valid} />
                     : selectedEntry.name === 'Protect Companion'
                     ? <ActiveSpellActions name={selectedEntry.name} entry={selectedEntry} rank={Math.ceil(c.level / 2)}><ProtectCompanionOptions c={c} save={save} disabled={!valid} /></ActiveSpellActions>
                     : selectedEntry.name === 'Spirit of the Beast'

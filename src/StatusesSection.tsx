@@ -352,7 +352,7 @@ export function activeStatusNames({ c, entries }: Pick<SectionProps, 'c' | 'entr
       : name === ANCESTRAL_AVATAR
         ? isAncestralEmbrace(wornArmor(c, entries)?.name) ? ['Avatar'] : []
         : [name]),
-    ...['Environmental Endurance', 'Mystic Armor', 'False Vitality'].filter(name => dailySpellRank(c, entries, name) !== undefined),
+    ...['Environmental Endurance', 'Mystic Armor', 'False Vitality', 'Tailwind'].filter(name => dailySpellRank(c, entries, name) !== undefined),
     ...['Speak with Plants', 'Vanishing Tracks'].filter(name => explorationSpellLocked(c, entries, name)),
     ...(c.summonedUndead ? ['Summon Undead'] : []),
     ...(c.summonedFiend ? [summonSpellName(c.summonedFiend)] : []),

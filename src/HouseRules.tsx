@@ -128,7 +128,7 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
   { key: 'uniqueInnateSpellChoices', label: 'Avoid Duplicate Spell Choices',
     description: 'Spell choices exclude spells already known or granted from another source. Existing choices are preserved.' },
   { key: 'dailySpellStatuses', label: 'Daily Spell Statuses',
-    description: 'Environmental Endurance and Mystic Armor remain active until daily preparations while available. False Vitality remains active while available.' },
+    description: 'Environmental Endurance and Mystic Armor remain active until daily preparations while available. False Vitality and Tailwind heightened to rank 2 or higher remain active while available.' },
   { key: 'explorationSpellStatuses', label: 'Exploration Spell Statuses',
     description: 'Speak with Plants and Vanishing Tracks remain active while available.' },
   { key: 'adaptiveAdeptBonusSlot', label: 'Adaptive Adept Bonus Slot',
