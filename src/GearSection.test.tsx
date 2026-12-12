@@ -901,6 +901,22 @@ it('provides both Aldori variants with their fixed material and runes', () => {
   }
 })
 
+it('omits the generic critical specialization note from Aldori variants', () => {
+  const generic = 'Certain feats, class features, weapon runes, and other effects can grant you additional benefits when you make a Strike with certain weapons and get a critical success. This is called a critical specialization effect. The exact effect depends on which weapon group your weapon belongs to, as listed below. You can always decide not to add the critical specialization effect of your weapon.'
+  const sword: ContentEntry = { ...weapon, name: 'Aldori Dueling Sword', description: generic }
+  for (const name of ['Arcane Enforcer Aldori Dueling Sword', 'Bloodhound Aldori Dueling Sword']) {
+    const c = { ...character([]), weapons: [{ id: name, name, potency: 0, striking: 0, runes: [] }] }
+    for (const displayOnly of [false, true]) {
+      const markup = renderToStaticMarkup(<WeaponList c={c} entries={[sword]} save={() => {}} displayOnly={displayOnly} />)
+      expect(markup).not.toContain(`aria-label="${name} note"`)
+      const withEffect = { ...sword, description: `${generic}\n\nOn a critical hit, the target glows.` }
+      const effectMarkup = renderToStaticMarkup(<WeaponList c={c} entries={[withEffect]} save={() => {}} displayOnly={displayOnly} />)
+      expect(effectMarkup).toContain(`aria-label="${name} note"`)
+      expect(effectMarkup).toContain('On a critical hit, the target glows.')
+    }
+  }
+})
+
 it('omits automatic Necksplitter Wounding for Bloodragers without deleting saved runes', () => {
   const previous = getSettings()
   onTestFinished(() => updateSettings(previous))

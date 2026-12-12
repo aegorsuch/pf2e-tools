@@ -624,7 +624,8 @@ export function namedWeaponStrikeNote(entry?: ContentEntry) {
   if (source === 'Debilitating Dart' || source === 'Bloodletting Kukri') return undefined
   if (source === 'Heat-seeking Harpoon') return 'Against warm-blooded targets, creatures with the fire trait, or targets with unusual heat signatures, attacks ignore underwater penalties and restrictions and concealment from visual barriers such as smoke or darkness.'
   const paragraphs = namedWeaponAbilities(entry).find(ability => ability.name === 'Summary')?.paragraphs ?? []
-  const effects = paragraphs.filter(paragraph => /\b(?:on (?:a |an |a critical )?(?:hit|critical hit)|(?:a |the )?(?:creature|target) (?:struck|hit)|(?:when|whenever) [^.]*\b(?:hits?|strikes?)\b|(?:strikes?|critical hits?) (?:with [^.]*? )?(?:deal|deals|cause|causes|inflict|inflicts))\b/i.test(paragraph))
+  const effects = paragraphs.filter(paragraph => !/^Certain feats,\s*class features,\s*weapon runes,\s*and other effects can grant you additional benefits when you make a Strike with certain weapons and get a critical success\./i.test(paragraph)
+    && /\b(?:on (?:a |an |a critical )?(?:hit|critical hit)|(?:a |the )?(?:creature|target) (?:struck|hit)|(?:when|whenever) [^.]*\b(?:hits?|strikes?)\b|(?:strikes?|critical hits?) (?:with [^.]*? )?(?:deal|deals|cause|causes|inflict|inflicts))\b/i.test(paragraph))
   return effects.length ? effects.join(' ').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*_`]/g, '') : undefined
 }
 
