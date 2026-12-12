@@ -1749,6 +1749,16 @@ it('grants Underworld Investigator free trained Lore without Additional Lore pro
   } finally { updateSettings({ autoLores: previous }) }
 })
 
+it('shows Corpsefolk Lore training without a redundant note', () => {
+  const c: Character = { ...base, systems: ['sf2e'], ancestry: 'Corpsefolk', level: 5,
+    feats: [{ name: 'Corpsefolk Lore', type: 'Ancestry Feat', level: 1 }] }
+  const entries = [{ ...ranger, systems: ['sf2e' as const] }]
+  const markup = renderToStaticMarkup(<SkillsSection c={c} entries={entries} save={() => {}} />)
+  expect(markup).toContain('Undead Lore')
+  expect(markup).not.toContain('Corpsefolk Lore note')
+  expect(ranksAt(c, entries)['Undead Lore']).toBe(2)
+})
+
 it.each(['Orc', 'Human'])('does not show an Experienced Laborer Lore picker in skills for %s', ancestry => {
   const previous = getSettings().autoLores
   updateSettings({ autoLores: false })
