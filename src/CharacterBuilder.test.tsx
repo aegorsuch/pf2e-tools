@@ -155,6 +155,12 @@ it('grants locked level-appropriate backpacks without replacing saved equipment'
   expect(pack({ ...c, level: 19, className: 'Alchemist' })).toBe("Alchemist's Haversack")
   expect(pack({ ...c, level: 20, className: 'Alchemist' })).toBe("Red Hand's Satchel")
   expect(pack({ ...c, level: 11, className: 'Investigator', subclass: 'Alchemical Sciences' })).toBe("Alchemist's Haversack")
+  expect(pack({ ...c, level: 17, className: 'Investigator', subclass: 'Alchemical Sciences' })).toBe("Alchemist's Haversack")
+  expect(pack({ ...c, level: 20, className: 'Investigator', subclass: 'Alchemical Sciences' })).toBe("Red Hand's Satchel")
+  expect(pack({ ...c, level: 20, className: 'Investigator', subclass: 'Empiricism',
+    feats: [{ name: 'Versatile Investigator', type: 'Class Feat', level: 12, choice: 'Alchemical Sciences' }] }))
+    .toBe("Red Hand's Satchel")
+  expect(pack({ ...c, level: 20, className: 'Investigator', subclass: 'Empiricism' })).toBe("Voyager's Pack")
   expect(pack({ ...c, level: 11, feats: [{ name: 'Alchemist Dedication', type: 'Dedication Feat', level: 2 }] })).toBe("Alchemist's Haversack")
   expect(pack({ ...c, level: 11, feats: [{ name: 'Alchemist Dedication', type: 'Dedication Feat', level: 12 }] })).toBe("Vaultbreaker's Harness")
   expect(pack({ ...c, level: 20, systems: ['sf2e'] })).toBeUndefined()
