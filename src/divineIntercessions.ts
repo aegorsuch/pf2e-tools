@@ -153,6 +153,17 @@ export const DIVINE_INTERCESSIONS: Record<string, DeityIntercessions> = {
       intercession('major-boon', 'Major', 'Boon', 'A success to Request becomes a critical success. Creatures other than fiends, undead, and mindless creatures give you one chance to speak and make requests before combat. Sarenrae revokes this boon if you or an ally exploit this chance for a combat advantage, and might curse the ally.'),
     ],
   },
+  Urgathoa: {
+    source: 'https://2e.aonprd.com/Deities.aspx?ID=295',
+    items: [
+      intercession('minor-boon', 'Minor', 'Boon', 'You gain the benefits of the Irongut Goblin heritage, regardless of your ancestry. If you already have this heritage, the circumstance bonus increases to +4.'),
+      intercession('moderate-boon', 'Moderate', 'Boon', 'You gain void healing.'),
+      intercession('major-boon', 'Major', 'Boon', 'Once afflicted with a disease, you gain the effects of foresight with yourself as the target until no longer afflicted with any disease.'),
+      intercession('minor-curse', 'Minor', 'Curse', 'You need to eat 20 times as much food as normal to avoid starvation, though you always feel hungry regardless of how much you eat. If you dine on the flesh and blood of sapient creatures, you need to eat only the normal amount of such meals and your hunger abates.'),
+      intercession('moderate-curse', 'Moderate', 'Curse', 'You are harmed by vitality effects and don’t recover Hit Points from them, as if you were an undead or had void healing, but you are still harmed by void effects as normal.'),
+      intercession('major-curse', 'Major', 'Curse', 'You develop an incurable wasting disease that leaves you clumsy 2, enfeebled 2, and unable to move except by Crawling. This disease never progresses further to kill you, but it passes to your friends and loved ones merely by sight, wasting them away unto death before your eyes and causing them to rise as undead to haunt you.'),
+    ],
+  },
   Torag: {
     source: 'https://2e.aonprd.com/Deities.aspx?ID=294',
     items: [

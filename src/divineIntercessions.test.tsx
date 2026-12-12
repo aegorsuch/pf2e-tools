@@ -313,3 +313,9 @@ it('does not show Sarenrae weapon damage as a spell bonus', () => {
   expect(render({ ...spell, data: { saving_throw: 'Will' } })).not.toContain('This additional fire damage ignores fire resistance.')
   expect(render(spell)).not.toContain('This additional fire damage ignores fire resistance.')
 })
+
+it('offers the Urgathoa boons', () => {
+  const picker = renderToStaticMarkup(<DivineIntercessions deity={deity('Urgathoa')} selected={[]} onChange={() => {}} />)
+  for (const label of ['Minor Boon', 'Moderate Boon', 'Major Boon']) expect(picker).toContain(label)
+  expect(picker).toContain('Irongut Goblin')
+})
