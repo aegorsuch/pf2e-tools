@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import { FeatSlots, SelectedFeatDescription, featPickerEligibility, featSectionGrants } from './FeatSlots'
 import { EntryDescription } from './EntryDescription'
 import { AutomaticFeatChoice, CarryTheirMemoriesChoice, FeatChoice, StarfinderFieldAgentLoreChoice } from './FeatChoice'
-import { mapAonHit } from './aon'
+import { mapAonHit, mapAonHits } from './aon'
 import pfSnapshot from '../public/data/aon-pf2e.json?raw'
 import sfSnapshot from '../public/data/aon-sf2e.json?raw'
 import { eligibleFeats, featChoiceOptions, featPrerequisiteChecker, plannedSlots, ranksAt, unslottedFeats } from './builder'
@@ -436,6 +436,35 @@ it('grants Pathfinder Hopeful its fixed Pathfinder Society Additional Lore', () 
   expect(builder.plannedSlots(c, entries).some(slot => slot.grantedBy === background.name && slot.grantedFeat === 'Additional Lore')).toBe(false)
   expect(renderToStaticMarkup(<FeatSlots c={c} entries={entries} categories={['skill']} save={() => {}} bare />))
     .not.toContain('Pathfinder Hopeful Additional Lore subcategory')
+})
+
+it('grants Returned its fixed Boneyard Additional Lore without an extra feat selection', () => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pfSnapshot)
+  const background = mapAonHits(hits.filter(hit => hit._source?.name === 'Returned' && hit._source?.category === 'background'), 'pf2e')[0]
+  const lore = mapAonHit(hits.find(hit => hit._source?.name === 'Additional Lore' && hit._source?.category === 'feat')!, 'pf2e')!
+  const diehard = mapAonHit(hits.find(hit => hit._source?.name === 'Diehard' && hit._source?.category === 'feat')!, 'pf2e')!
+  const entries = [background, lore, diehard]
+  const c: Character = { ...emptyRanger(), background: 'Returned', level: 7 }
+  expect(background.data.feat).toContain('Diehard')
+  expect(builder.automaticFeatGrants(c, entries).filter(grant => grant.name === 'Additional Lore')).toEqual([
+    { name: 'Additional Lore', choice: 'Boneyard Lore', source: 'Returned', level: 1 },
+  ])
+  for (const [level, rank] of [[1, 1], [3, 2], [7, 3], [15, 4]] as const) {
+    expect(builder.ranksAt({ ...c, level }, entries)['Boneyard Lore']).toBe(rank)
+  }
+  expect(builder.featLores({ ...c, background: undefined }, entries)).not.toContain('Boneyard Lore')
+  expect(builder.plannedSlots(c, entries).some(slot => slot.grantedBy === 'Returned' && slot.grantedFeat === 'Additional Lore')).toBe(false)
+  const markup = renderToStaticMarkup(<FeatSlots c={c} entries={entries} categories={['skill', 'general']} save={() => {}} bare />)
+  expect(markup).toContain('Additional Lore (Boneyard Lore)')
+  expect(markup).not.toContain('Returned Additional Lore subcategory')
+  const indexedBackground = { ...background, data: { ...background.data, feat: 'Diehard, Additional Lore' } }
+  const indexedEntries = [indexedBackground, lore, diehard]
+  expect(builder.plannedSlots(c, indexedEntries).some(slot => slot.grantedBy === 'Returned' && slot.grantedFeat === 'Additional Lore')).toBe(false)
+  const grants = featSectionGrants(c, indexedEntries, ['skill', 'general'])
+  expect(grants.backgroundFeats.some(feat => feat.name === 'Additional Lore')).toBe(false)
+  expect(grants.automaticFeats.filter(feat => feat.name === 'Additional Lore')).toHaveLength(1)
+  const withOtherLore = { ...c, feats: [{ name: 'Additional Lore', type: 'Skill Feat', level: 1, slot: 'skill:2:0', choice: 'Warfare' }] }
+  expect(builder.featLores(withOtherLore, indexedEntries)).toEqual(expect.arrayContaining(['Boneyard Lore', 'Warfare Lore']))
 })
 
 it('grants Quick Squeeze from the actual Vent Crawler feat', () => {

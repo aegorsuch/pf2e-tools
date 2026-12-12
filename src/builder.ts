@@ -1224,7 +1224,7 @@ export function plannedSlots(c: Character, entries: ContentEntry[] = []): Planne
   }
   if (background && c.level >= 1) {
     for (const name of tokens(background.data.feat)) {
-      if (c.systems.includes('pf2e') && background.name === 'Pathfinder Hopeful' && name === 'Additional Lore') continue
+      if (c.systems.includes('pf2e') && ['Pathfinder Hopeful', 'Returned'].includes(background.name) && name === 'Additional Lore') continue
       if (c.systems.includes('pf2e') && background.name === 'Nomad' && name === 'Assurance') continue
       if (slots.some(slot => slot.grantedBy === c.background && slot.grantedFeat === name)) continue
       const feat = entries.find(entry => entry.kind === 'feat' && !entry.deleted && entry.name === name
@@ -6265,6 +6265,7 @@ function fieldAgentAdditionalLoreGrants(c: Character, entries?: ContentEntry[]) 
 export const featLores = (c: Character, entries: ContentEntry[]) => [...new Set([
   ...dongunEducationLores(c),
   ...(c.systems.includes('pf2e') && c.background === 'Pathfinder Hopeful' ? ['Pathfinder Society Lore'] : []),
+  ...(c.systems.includes('pf2e') && c.background === 'Returned' && c.level >= 1 ? ['Boneyard Lore'] : []),
   ...(c.systems.includes('sf2e') && activeFeatsNamed(c, 'Mission Briefing').length ? ['Mission Lore'] : []),
   ...(c.systems.includes('sf2e') && activeFeatsNamed(c, 'Xenogourmand').length ? ['Cooking Lore'] : []),
   ...(c.systems.includes('sf2e') && activeFeatsNamed(c, 'Starfinder Field Agent Dedication').length
@@ -6942,6 +6943,9 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
   }
   if (c.systems.includes('pf2e') && c.background === 'Pathfinder Hopeful') {
     grants.push({ name: 'Additional Lore', choice: 'Pathfinder Society', source: c.background, level: 1 })
+  }
+  if (c.systems.includes('pf2e') && c.background === 'Returned' && c.level >= 1) {
+    grants.push({ name: 'Additional Lore', choice: 'Boneyard Lore', source: c.background, level: 1 })
   }
   const fieldAgentHouseRule = c.className === 'Envoy' && getSettings().envoyFieldAgent
     || c.className === 'Mystic' && getSettings().mysticFieldAgent

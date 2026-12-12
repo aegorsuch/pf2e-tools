@@ -436,7 +436,7 @@ export function featSectionGrants(c: Character, entries: ContentEntry[], categor
   const backgroundFeats = typeof background?.data.feat === 'string'
     ? background.data.feat.split(',').flatMap((name) => {
       const feat = byName(entries, 'feat', name.trim())
-      if (c.systems.includes('pf2e') && background.name === 'Pathfinder Hopeful' && feat?.name === 'Additional Lore') return []
+      if (c.systems.includes('pf2e') && ['Pathfinder Hopeful', 'Returned'].includes(background.name) && feat?.name === 'Additional Lore') return []
       if (c.systems.includes('pf2e') && background.name === 'Nomad' && feat?.name === 'Assurance') return []
       return feat && !allSlots.some(slot => slot.grantedBy === background?.name && slot.grantedFeat === feat.name)
         && (!categories || categories.some((category) => featType(feat, c) === `${LABEL[category]} Feat`))
