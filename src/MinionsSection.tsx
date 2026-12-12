@@ -1562,7 +1562,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
               const source = entries.find(entry => entry.kind === 'feat' && !entry.deleted && entry.name === feat.name)
               const entry: ContentEntry = { id: `familiar-activity:${activity.name}`, systems: c.systems, kind: 'familiar', source: 'official',
                 name: activity.name, level: feat.level, traits: [], description: source?.description ?? '', data: {}, effects: [], updatedAt: 0 }
-              const inlineRoll = activity.name === 'Shed Spirit'
+              const inlineRoll = activity.name === 'Shed Spirit' || activity.name === 'Patron’s Claim'
               familiarAbilityItems.push({ key: entry.id, name: activity.name, entry,
                 after: <DamageRoll name={activity.name} actions="Two Actions" toggleResult={inlineRoll}
                   showFormula={inlineRoll} preserveDamage={inlineRoll} resultOnButton={inlineRoll} omitDamageLabel={inlineRoll}
