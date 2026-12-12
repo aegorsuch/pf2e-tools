@@ -6003,6 +6003,18 @@ export function syncClassArchetypeDedication(c: Character, entries: ContentEntry
 }
 
 export function classLabel(c: Character, entries: ContentEntry[] = []) {
+  const label = baseClassLabel(c, entries)
+  const deity = c.deity?.trim()
+  if (!label || !deity) return label
+  const archetype = selectedClassArchetype(c, entries)?.name
+  const subclass = selectedSubclass(c, entries)
+  if (archetype === 'Avenger' || !archetype && c.className === 'Rogue' && subclass === 'Avenger') return `Avenger of ${deity}`
+  if (archetype === 'Vindicator' || !archetype && c.className === 'Ranger' && subclass === 'Vindication') return `Vindicator of ${deity}`
+  if (!archetype && c.className === 'Cleric') return `${label} of ${deity}`
+  return label
+}
+
+function baseClassLabel(c: Character, entries: ContentEntry[] = []) {
   if (!c.className) return ''
   const archetype = selectedClassArchetype(c, entries)
   const bloodragerTradition = c.className === 'Barbarian'

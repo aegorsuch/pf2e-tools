@@ -3460,6 +3460,13 @@ describe('ancestryLabel', () => {
       expect(classLabel({ ...base, className: 'Barbarian', subclass: 'Animal' })).toBe('Animal Instinct Barbarian')
     })
 
+    it('appends the deity to Avenger, Vindicator and Cleric labels', () => {
+      expect(classLabel({ ...base, className: 'Rogue', subclass: 'Avenger', deity: 'Urgathoa' })).toBe('Avenger of Urgathoa')
+      expect(classLabel({ ...base, className: 'Ranger', subclass: 'Vindication', deity: 'Pharasma' })).toBe('Vindicator of Pharasma')
+      expect(classLabel({ ...base, className: 'Cleric', deity: 'Sarenrae' })).toBe('Cleric of Sarenrae')
+      expect(classLabel({ ...base, className: 'Rogue', subclass: 'Avenger' })).toBe('Avenger')
+    })
+
     it('does not repeat class names in selected subclasses', () => {
       expect(classLabel({ ...base, className: 'Cleric', subclass: 'Cloistered Cleric' })).toBe('Cloistered Cleric')
     })
