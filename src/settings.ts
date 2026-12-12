@@ -101,6 +101,7 @@ export interface Settings {
   rocketFistHandWeapons: boolean
   plasmaCasterOneHanded: boolean
   presenceIntensifierDaily: boolean
+  timedAugmentationsFinelyTuned: boolean
   testSubjectDatajackScaling: boolean
   studentOfApotheosisStrengthWisdom: boolean // Kept for compatibility with saved settings.
   iconFreeBoosts: boolean
@@ -193,6 +194,7 @@ const DEFAULTS: Settings = {
   innateHighestMental: true, tangleVineMentalAttack: true, avengerEldritchHighestMental: true, innateAutoHeighten: true, dailySpellStatuses: true, explorationSpellStatuses: true, adaptiveAdeptBonusSlot: true,
   consolidateInnateTraditions: true,   uniqueInnateSpellChoices: true, featPickerEligibleOnly: false, automaticSfWeaponUpgrades: true, autorecognitionLens: true, plasmaTurret: true, rocketFistHandWeapons: true, plasmaCasterOneHanded: true,
   presenceIntensifierDaily: true,
+  timedAugmentationsFinelyTuned: true,
   animalFeatureTekkoKagi: true, lethalFistTekkoKagi: true, spiralAthameRunes: true, pharasmaSpiralAthame: true, cinderclawEnhancements: true,
   skeletalClawEnhancements: true,
   unifiedLegionEnhancements: true,

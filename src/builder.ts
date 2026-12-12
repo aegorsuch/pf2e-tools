@@ -3064,6 +3064,10 @@ export const isQuickChargeHand = (name: string) =>
   /^quick-charge hand(?:\s*\((?:commercial|tactical|advanced|superior|elite)\))?$/i.test(name.trim())
 export const isQuantumMultitoolAppendage = (name: string) =>
   /^quantum multitool appendage(?:\s*\((?:commercial|tactical)\))?$/i.test(name.trim())
+export const isShriekingModulator = (name: string) =>
+  /^shrieking modulator(?:\s*\((?:commercial|tactical|advanced|superior)\))?$/i.test(name.trim())
+export const timedAugmentationFamily = (name: string) => isShriekingModulator(name) ? 'Shrieking Modulator'
+  : /^nihili gaze(?:\s*\((?:commercial|tactical|advanced|superior)\))?$/i.test(name.trim()) ? 'Nihili Gaze' : undefined
 
 export function hasDailyAugmentationActivation(entry: ContentEntry) {
   if (entry.systems.includes('sf2e') && /^Charmed Smile(?: \((?:Commercial|Tactical|Advanced)\))?$/i.test(entry.name))
@@ -3170,8 +3174,10 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
       const entry = entries.find(candidate => candidate.id === augmentation.entryId)
       return entry && entry.kind === 'item' && !entry.deleted && entry.systems.includes('sf2e')
         && String(entry.data.item_category).toLowerCase() === 'augmentations' && !featRarity(entry)
-        && hasDailyAugmentationActivation(entry)
-        && !alreadyChosen.has(augmentation.name) ? [augmentation.name] : []
+        && (hasDailyAugmentationActivation(entry) || getSettings().timedAugmentationsFinelyTuned && !!timedAugmentationFamily(entry.name))
+        && ![...alreadyChosen].some(choice => choice === augmentation.name
+          || !!timedAugmentationFamily(choice) && timedAugmentationFamily(choice) === timedAugmentationFamily(augmentation.name))
+        ? [augmentation.name] : []
     }))].sort((a, b) => a.localeCompare(b))
   }
   if (name === 'Leshy Familiar' && c.systems.includes('pf2e')) return ['Plant', 'Fungus']

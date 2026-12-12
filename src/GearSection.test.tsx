@@ -114,6 +114,51 @@ it('provides a grade-scaled Shriek damage roller for an installed Shrieking Modu
   }
 })
 
+it.each([
+  ['Shrieking Modulator', 'Shrieking Modulator (Advanced)', 15, 'Shriek', '10-minute'],
+  ['Nihili Gaze', 'Nihili Gaze (Tactical)', 10, 'Decompressing Stare', '1-hour'],
+  ['Nihili Gaze', 'Nihili Gaze (Advanced)', 14, 'Decompressing Stare', '1-minute'],
+  ['Nihili Gaze', 'Nihili Gaze (Superior)', 18, 'Decompressing Stare', '1-minute'],
+] as const)('tracks %s cooldown and Finely Tuned daily use independently', (family, name, level, action, cooldown) => {
+  const item = { id: 'implant', entryId: 'implant', name, slot: 'standard' }
+  const feat = { name: 'Finely Tuned', type: 'Archetype Feat', level: 6, choice: family }
+  let c: Character = { ...character([feat]), systems: ['sf2e'], level, augmentations: [item] }
+  let tree: ReactNode = null
+  const render = () => {
+    function Inspect() {
+      tree = Augmentations({ c, entries: [], save: patch => { c = JSON.parse(JSON.stringify({ ...c, ...patch })) } })
+      return tree
+    }
+    return renderToStaticMarkup(<Inspect />)
+  }
+  const click = (label: string) => {
+    const button = findElement(tree, element => element.type === 'button' && element.props['aria-label'] === label)
+    expect(button).toBeDefined()
+    ;(button!.props.onClick as () => void)()
+  }
+  expect(render()).toContain(`Spend ${action} ${cooldown} use`)
+  expect(render()).toContain(`Spend ${action} Finely Tuned daily use`)
+  click(`Spend ${action} ${cooldown} use`)
+  expect(render()).toContain(`Restore ${action} ${cooldown} use`)
+  click(`Spend ${action} Finely Tuned daily use`)
+  expect(render()).toContain(`Restore ${action} Finely Tuned daily use`)
+  click(`Restore ${action} ${cooldown} use`)
+  expect(render()).toContain(`Restore ${action} Finely Tuned daily use`)
+  expect(c.augmentationDailyUses?.implant).toBe(false)
+  expect(c.augmentationExtraDailyUses?.implant).toBe(true)
+  const previous = getSettings().timedAugmentationsFinelyTuned
+  onTestFinished(() => updateSettings({ timedAugmentationsFinelyTuned: previous }))
+  updateSettings({ timedAugmentationsFinelyTuned: false })
+  expect(render()).toContain(`Spend ${action} ${cooldown} use`)
+  expect(render()).not.toContain(`${action} Finely Tuned daily use`)
+  updateSettings({ timedAugmentationsFinelyTuned: previous })
+  c = { ...c, feats: [] }
+  expect(render()).not.toContain(`${action} Finely Tuned daily use`)
+  click(`Remove ${name} augmentation`)
+  expect(c.augmentationDailyUses).toEqual({})
+  expect(c.augmentationExtraDailyUses).toEqual({})
+})
+
 it('tracks quantities and spent thrown weapons without merging separate weapons', () => {
   const javelin: ContentEntry = { ...weapon, name: 'Javelin', traits: ['Thrown'],
     data: { weapon_category: 'Simple', weapon_type: 'Ranged', damage: '1d6 piercing', hands: 1, range: 30 } }

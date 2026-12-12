@@ -60,7 +60,7 @@ import { fulminatingShotDamage } from './fulminatingShot'
 import { ANCESTRAL_AVATAR } from './battleForms'
 import { spellActiveChange } from './builder'
 import { shieldEntry } from './builder'
-import { augmentationBaseDailyUses, augmentationLimitSources, hasDermalPlating, intensifiedElementDamage, isQuantumMultitoolAppendage, isQuickChargeHand, testSubjectDatajack } from './builder'
+import { augmentationBaseDailyUses, augmentationLimitSources, hasDermalPlating, intensifiedElementDamage, isQuantumMultitoolAppendage, isQuickChargeHand, isShriekingModulator, timedAugmentationFamily, testSubjectDatajack } from './builder'
 import { ancestralAvatarUsageKey, charmedSmileUsageKey, cloakingSkinUsageKey, itemSpells, itemSpellUses, itemSpellUsesChange, presenceIntensifierUsageKey, regenerativeRuneSpliceUsageKey } from './itemSpells'
 import { AUTOMATIC_JETPACK_ID, armorUpgradeSlots, automaticArmorUpgradeSlotsUsed, automaticSpecificArmorUpgrades, jetpackSpeed } from './builder'
 import { weaponGradeFamily } from './builder'
@@ -563,7 +563,10 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
       </li>
       const entry = entries.find(candidate => candidate.id === item.entryId)
       const dailyUsed = !!c.augmentationDailyUses?.[item.id]
-      const tuned = activeFeatsNamed(c, 'Finely Tuned').some(feat => feat.choice === item.name)
+      const timedFamily = timedAugmentationFamily(item.name)
+      const tuned = (!timedFamily || getSettings().timedAugmentationsFinelyTuned)
+        && activeFeatsNamed(c, 'Finely Tuned').some(feat => feat.choice === item.name
+          || !!feat.choice && !!timedFamily && timedAugmentationFamily(feat.choice) === timedFamily)
       const extraUsed = !!c.augmentationExtraDailyUses?.[item.id]
       const baseUses = entry ? augmentationBaseDailyUses(entry) : 1
       const additionalUsed = c.augmentationAdditionalDailyUses?.[item.id] ?? []
@@ -572,9 +575,12 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
       const spellUses = itemSpell && itemSpellUses(c, itemSpell)
       const count = /^Bone Blade(?:\s*\([^)]*\))?$/i.test(item.name)
         ? installed.filter(other => other.name === item.name && other.entryId === item.entryId && other.slot === item.slot).length : 1
-      const shriek = /^Shrieking Modulator(?: \((?:Commercial|Tactical|Advanced|Superior)\))?$/i.test(item.name)
+      const shriek = isShriekingModulator(item.name)
       const shriekGrade = /\((Tactical|Advanced|Superior)\)$/i.exec(item.name)?.[1].toLowerCase()
       const shriekLevel = Math.max(c.level, shriekGrade === 'superior' ? 19 : shriekGrade === 'advanced' ? 15 : shriekGrade === 'tactical' ? 9 : 3)
+      const gazeGrade = /\((Advanced|Superior)\)$/i.test(item.name)
+      const timedAction = shriek ? 'Shriek' : 'Decompressing Stare'
+      const cooldown = shriek ? '10-minute' : gazeGrade || c.level >= 14 ? '1-minute' : '1-hour'
       return <li key={item.id}><div className="rune"><EntryDescription name={item.name} entry={entry} entries={entries} />
         {shriek && <DamageRoll name="Shriek" actions="Two Actions" showFormula toggleResult resultOnButton omitDamageLabel
           damage={{ label: 'Damage', dice: shriekLevel >= 19 ? 8 : shriekLevel >= 15 ? 5 : shriekLevel >= 9 ? 3 : 1,
@@ -587,7 +593,16 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
         </label>}
         {isQuickChargeHand(item.name) && <> <ActionIcon actions="Free Action" /></>}
         {isQuantumMultitoolAppendage(item.name) && <> <ActionIcon actions="Reaction" /></>}
-        {spellUses && itemSpell ? <span className="focus-tracker" role="group"
+        {timedFamily ? <span className="focus-tracker" role="group" aria-label={`${timedAction} uses`}>
+          <button type="button" className="focus-point" aria-pressed={!dailyUsed}
+            aria-label={`${dailyUsed ? 'Restore' : 'Spend'} ${timedAction} ${cooldown} use`}
+            title={`${dailyUsed ? 'Restore' : 'Spend'} ${timedAction} ${cooldown} use`}
+            onClick={() => save({ augmentationDailyUses: { ...c.augmentationDailyUses, [item.id]: !dailyUsed } })} />
+          {tuned && <button type="button" className="focus-point" aria-pressed={!extraUsed}
+            aria-label={`${extraUsed ? 'Restore' : 'Spend'} ${timedAction} Finely Tuned daily use`}
+            title={`${extraUsed ? 'Restore' : 'Spend'} ${timedAction} Finely Tuned daily use`}
+            onClick={() => save({ augmentationExtraDailyUses: { ...c.augmentationExtraDailyUses, [item.id]: !extraUsed } })} />}
+        </span> : spellUses && itemSpell ? <span className="focus-tracker" role="group"
           aria-label={`${spellUses.remaining} of ${spellUses.limit} uses remaining`}>
           {Array.from({ length: spellUses.limit }, (_, index) => {
             const spent = spellUses.spent.includes(index)

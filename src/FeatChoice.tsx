@@ -1,5 +1,5 @@
 import { adoptedAncestryText, hasWardenChoice, isCompanionAdvancement, isCompanionSpecialization, wardenSpellOptions } from './featChoices'
-import { CANNY_STATS, activeFeatsNamed, cannyAcumenOptions, availableOrders, classSpellcasting, clanLoreLabel, combinationName, dailyLongevityRanks, enhancedSensesChoice, featChoiceOptions, featSkillChoiceLabel, featTakenLevel, knownSpellNames, nephilimLineageLore, orderMagicOptions, ranksAt, statDefs, subclassOptions, subclassSkillChoice, terrainExpertiseOptions, unconventionalWeaponChoice, weaponEntry } from './builder'
+import { CANNY_STATS, activeFeatsNamed, cannyAcumenOptions, availableOrders, classSpellcasting, clanLoreLabel, combinationName, dailyLongevityRanks, enhancedSensesChoice, featChoiceOptions, featSkillChoiceLabel, featTakenLevel, timedAugmentationFamily, knownSpellNames, nephilimLineageLore, orderMagicOptions, ranksAt, statDefs, subclassOptions, subclassSkillChoice, terrainExpertiseOptions, unconventionalWeaponChoice, weaponEntry } from './builder'
 import { MONK_PATHS, automaticFeatGrants, monkPathOptions } from './builder'
 import type { SectionProps } from './builder'
 import { DOMAIN_FEATS, QI_SPELL_FEATS, automaticFeatChoiceKey, coreAttunementOptions, featSpellOptions } from './featSpells'
@@ -385,16 +385,18 @@ export function FeatChoice({ c, entries, save, index }: SectionProps & { index: 
   }
   if (feat.name === 'Finely Tuned' && c.systems.includes('sf2e')) {
     const options = featChoiceOptions(feat.name, c, entries, feat.slot ?? '', index) ?? []
+    const family = feat.choice && timedAugmentationFamily(feat.choice)
+    const choice = family ? options.find(option => timedAugmentationFamily(option) === family) ?? feat.choice : feat.choice
     const ordinal = c.feats.slice(0, index).filter(existing => existing.name === feat.name).length + 1
     const label = `Finely Tuned augmentation ${ordinal}`
     return <label>Augmentation{' '}
-      <select aria-label={label} value={feat.choice ?? ''} onChange={event => {
+      <select aria-label={label} value={choice ?? ''} onChange={event => {
         const choice = event.target.value || undefined
         if (choice && !options.includes(choice)) return
         save({ feats: c.feats.map((existing, i) => i === index ? { ...existing, choice } : existing) })
       }}>
         <option value="">{options.length ? 'Choose augmentation' : 'No common installed augmentations'}</option>
-        {feat.choice && !options.includes(feat.choice) && <option value={feat.choice} disabled>{feat.choice} (unavailable)</option>}
+        {choice && !options.includes(choice) && <option value={choice} disabled>{choice} (unavailable)</option>}
         {options.map(option => <option key={option}>{option}</option>)}
       </select>
     </label>

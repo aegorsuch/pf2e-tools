@@ -1,6 +1,6 @@
 import { Children, isValidElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { expect, it, vi } from 'vitest'
+import { expect, it, onTestFinished, vi } from 'vitest'
 import { mapAonHit } from './aon'
 import { fetchAonHits } from './aonQuery'
 import { FeatChoice } from './FeatChoice'
@@ -1314,6 +1314,31 @@ it('offers Finely Tuned only for distinct common augmentations with daily activa
   expect(featChoiceOptions('Finely Tuned', c, catalog, 'class:6:1', 1))
     .toEqual(['Artificial Immortalizer', 'Cloaking Skin (Advanced)'])
   expect(renderToStaticMarkup(tree(1))).toContain('Cloaking Skin (Advanced)')
+})
+
+it.each([
+  ['Shrieking Modulator', 'Shrieking Modulator (Advanced)', '497-shriek'],
+  ['Nihili Gaze', 'Nihili Gaze (Advanced)', '496-decompressing-stare'],
+] as const)('offers %s for Finely Tuned and retains the selection when its grade changes', (family, name, actionId) => {
+  const previous = getSettings().timedAugmentationsFinelyTuned
+  updateSettings({ timedAugmentationsFinelyTuned: true })
+  onTestFinished(() => updateSettings({ timedAugmentationsFinelyTuned: previous }))
+  const feat = { name: 'Finely Tuned', type: 'Archetype Feat', level: 6, slot: 'archetype:6:0',
+    choice: family }
+  const item: ContentEntry = { id: 'shriek', systems: ['sf2e'], kind: 'item', source: 'official',
+    name, level: 15, traits: [], description: '',
+    data: { item_category: 'Augmentations', item_activation_action_ids: actionId }, effects: [], updatedAt: 0 }
+  const c: Character = { ...base, systems: ['sf2e'], level: 15, feats: [feat],
+    augmentations: [{ id: 'installed', entryId: item.id, name: item.name, slot: 'standard' }] }
+  expect(featChoiceOptions(feat.name, c, [item], feat.slot, 0)).toEqual([item.name])
+  const markup = renderToStaticMarkup(<FeatChoice c={c} entries={[item]} index={0} save={() => {}} />)
+  expect(markup).toContain(`<option selected="">${name}</option>`)
+  expect(markup).not.toContain('(unavailable)')
+  const duplicate = { ...c, feats: [...c.feats, { ...feat, choice: undefined, slot: 'archetype:8:0' }] }
+  expect(featChoiceOptions(feat.name, duplicate, [item], 'archetype:8:0', 1)).toEqual([])
+  expect(featChoiceOptions(feat.name, { ...c, augmentations: [] }, [item], feat.slot, 0)).toEqual([])
+  updateSettings({ timedAugmentationsFinelyTuned: false })
+  expect(featChoiceOptions(feat.name, c, [item], feat.slot, 0)).toEqual([])
 })
 
 it('offers Presence Intensifier for Finely Tuned only under its daily house rule', () => {
