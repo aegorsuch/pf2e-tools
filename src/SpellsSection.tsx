@@ -472,7 +472,7 @@ export function DinosaurFormOptions({ c, save, rank }: Pick<SectionProps, 'c' | 
 }
 
 export function PestFormActions({ c, save, entry, rank, source = 'Pest Form', disabled }: Pick<SectionProps, 'c' | 'save'> & {
-  entry?: ContentEntry; rank: number; source?: 'Pest Form' | 'Ancestral Pest'; disabled?: boolean
+  entry?: ContentEntry; rank: number; source?: 'Pest Form' | 'Ancestral Pest' | 'Form of the Bat'; disabled?: boolean
 }) {
   const state = c.pestForm?.source === source && c.pestForm.rank === rank ? c.pestForm : undefined
   const active = !!c.activeSpells?.includes('Pest Form') && !!state
@@ -493,7 +493,7 @@ export function PestFormActions({ c, save, entry, rank, source = 'Pest Form', di
         if (next && (disabled || !valid)) return
         save({ ...spellActiveChange(c, 'Pest Form', next),
           pestForm: next ? { rank, source, flying: state?.flying, swimming: state?.swimming } : undefined })
-      }} /> {source === 'Ancestral Pest' && c.ancestry === 'Lashunta' ? 'Squox form' : 'Active'}</label>
+      }} /> {source === 'Ancestral Pest' && c.ancestry === 'Lashunta' ? 'Squox form' : source === 'Form of the Bat' ? 'Bat form' : 'Active'}</label>
   </ActiveSpellActions>
 }
 
@@ -1451,7 +1451,8 @@ function InnateSpellRow({ c, entries, grant, note, active, onToggle, activeLabel
   attackBonus?: number
   spellcastingModifier?: number
 }) {
-  const lockedForm = grant.entry.name === 'Animal Form' ? { 'Night Magic': 'Wolf Form', 'Ancestral Form': 'Crocodile Form' }[grant.source as string] : undefined
+  const lockedForm = ({ 'Animal Form': { 'Night Magic': 'Wolf Form', 'Ancestral Form': 'Crocodile Form' },
+    'Pest Form': { 'Form of the Bat': 'Bat Form' } } as Record<string, Record<string, string>>)[grant.entry.name]?.[grant.source]
   return <SpellItem c={c} entries={entries} name={grant.entry.name} entry={grant.entry} rank={grant.rank} note={note}
     nameControl={lockedForm ? <EntryDescription name={lockedForm} entry={grant.entry} /> : undefined}
     tradition={grant.rule.tradition}
@@ -2544,7 +2545,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
       <option value="">Inactive</option><option>Metal</option><option>Water</option>
     </select>
     : name === 'Pest Form'
-    ? <PestFormActions c={c} save={save} entry={spellEntry(name)} rank={rank} source={source === 'Ancestral Pest' ? source : 'Pest Form'} />
+    ? <PestFormActions c={c} save={save} entry={spellEntry(name)} rank={rank} source={source === 'Ancestral Pest' || source === 'Form of the Bat' ? source : 'Pest Form'} />
     : name === 'Animal Form' && source !== 'Creature Shape' && activeFeatsNamed(c, 'Ancestral Form').length
     ? <CrocodileFormActions c={c} entries={entries} save={save} rank={rank} />
     : name === 'False Vitality'

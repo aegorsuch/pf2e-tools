@@ -438,7 +438,8 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
     if (name === 'arctic elf, cavern elf, desert elf, woodland elf, or any other elf heritage based on adapting to an environment') {
       const heritages = [facts.heritage ?? '', ...(facts.heritages ?? [])].map(key).filter(Boolean)
       if (heritages.some(heritage => ['arctic elf', 'cavern elf', 'desert elf', 'woodland elf', 'aquatic elf'].includes(heritage))) return met()
-      if (!heritages.length || heritages.every(heritage => ['ancient elf', 'seer elf', 'whisper elf', 'half-elf', 'aiuvarin'].includes(heritage))) return missing(text)
+      if (!heritages.length || heritages.every(heritage => !heritage.endsWith(' elf') || ['ancient elf', 'seer elf', 'whisper elf', 'half-elf'].includes(heritage)
+        || heritage === 'aiuvarin')) return missing(text)
       return manual(text)
     }
     if (/^(?:you have a )?spellcasting class feature$/.test(name)) return resultFor(!!facts.spellcastingClassFeature

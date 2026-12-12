@@ -3073,6 +3073,7 @@ describe('shared prerequisite enforcement', () => {
     for (const heritage of ['Ancient Elf', 'Seer Elf', 'Whisper Elf', undefined]) {
       expect(check(prerequisite, { ...base, ancestry: 'Elf', heritage }).missing).toEqual([prerequisite])
     }
+    expect(check(prerequisite, { ...base, ancestry: 'Elf', heritage: 'Dhampir' }).missing).toEqual([prerequisite])
     expect(check(prerequisite, { ...base, ancestry: 'Elf', heritage: 'Unrecognized Elf' }))
       .toEqual({ missing: [], manual: [prerequisite] })
     const feat = entry('feat', 'Wandering Heart', { prerequisite }, 13, ['Elf'])

@@ -1092,6 +1092,14 @@ function computeGrantedFeatSpells(c: Character, entries: ContentEntry[], consoli
         rank: 1, usageKey: JSON.stringify([selection, feat.name, entry.name.toLowerCase()]) })
       continue
     }
+    if (feat.name === 'Form of the Bat' && c.systems.includes('pf2e')) {
+      const entry = matchingSpells(entries, 'Pest Form').find(spell => spell.systems.includes('pf2e'))
+      if (entry) out.push({ entry, source: feat.name,
+        rule: { kind: 'innate', spells: [entry.name], tradition: 'primal', frequency: 'once per hour', fixedRank: true,
+          condition: 'Always transform into a bat' },
+        rank: 4, usageKey: JSON.stringify([selection, feat.name, entry.name.toLowerCase()]) })
+      continue
+    }
     if (feat.name === 'Advanced Targeting System' && ancestryFeatTraits(c).includes('android')) {
       const entry = matchingSpells(entries, 'Sure Strike').find(spell => spell.systems.some(system => c.systems.includes(system)))
         ?? matchingSpells(entries, 'True Strike').find(spell => spell.systems.some(system => c.systems.includes(system)))

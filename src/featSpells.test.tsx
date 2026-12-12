@@ -258,6 +258,19 @@ it('casts and dismisses a selected Dinosaur Form from its two-action control at 
   expect(c.dinosaurForm).toBeUndefined()
 })
 
+it('grants Form of the Bat as a toggleable Bat Form', () => {
+  const source = feat('Form of the Bat', 'You can transform into a harmless bat. You gain the effects of a 4th-rank [_pest form_](/Spells.aspx?ID=1), except you always transform into a bat.', 1)
+  const spell = { ...entry('Pest Form', 'spell', { actions: 'Two Actions', duration: '10 minutes' }), level: 2 }
+  const entries = [source, spell]
+  const c: Character = { ...base, level: 9, ancestry: 'Dhampir', feats: [taken(source.name, 1)], activeSpells: ['Pest Form'],
+    pestForm: { rank: 4, source: 'Form of the Bat' } }
+  expect(grantedFeatSpells(c, entries)[0]).toMatchObject({ rank: 4, source: 'Form of the Bat' })
+  expect(activeBattleForm(c, entries)).toMatchObject({ name: 'Bat', source: 'Form of the Bat', size: 'Tiny', flySpeed: 20 })
+  const html = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)
+  expect(html).toContain('Bat Form')
+  expect(html).toContain('aria-label="Form of the Bat active"')
+})
+
 it('applies Night Magic wolf form when Animal Form is toggled on', () => {
   const source = feat('Night Magic',
     'You gain [_animal form_](/Spells.aspx?ID=1440) (wolf only) and [_mist_](/Spells.aspx?ID=1606) as 2nd-rank divine innate spells. You can cast each of these spells once per day.', 9)

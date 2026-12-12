@@ -568,7 +568,7 @@ export interface Character {
   pyreResistEnergy?: { damage: 'acid' | 'cold' | 'electricity' | 'fire' | 'sonic'; value?: number }
   boneShieldRaised?: boolean
   dinosaurForm?: { form: string; rank: number }
-  pestForm?: { rank: number; source: 'Pest Form' | 'Ancestral Pest'; flying?: boolean; swimming?: boolean }
+  pestForm?: { rank: number; source: 'Pest Form' | 'Ancestral Pest' | 'Form of the Bat'; flying?: boolean; swimming?: boolean }
   creatureShape?: { form: string; rank: number }
   creatureAllyActive?: boolean
   shirrenCreatureAllyActive?: boolean

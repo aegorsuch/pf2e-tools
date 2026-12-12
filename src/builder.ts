@@ -10275,6 +10275,11 @@ export function activeBattleForm(c: Character, entries: ContentEntry[]) {
         if (form) return { ...form, source: 'Untamed Form' }
       }
     } else if (name === 'Pest Form' && c.pestForm) {
+      if (c.pestForm.source === 'Form of the Bat') {
+        const bat = c.systems.includes('pf2e') && activeFeatsNamed(c, 'Form of the Bat').length ? pestBattleForm(4, c.level, true) : undefined
+        if (bat) return { ...bat, name: 'Bat', source: 'Form of the Bat' }
+        continue
+      }
       const ancestral = c.pestForm.source === 'Ancestral Pest'
       if (ancestral && (!c.systems.includes('sf2e') || !activeFeatsNamed(c, 'Ancestral Pest').length)) continue
       const swimming = ancestral && (["G'folian", 'Brenneri'].includes(c.ancestry ?? '')
