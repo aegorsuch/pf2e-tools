@@ -383,10 +383,6 @@ it('preserves a collected ordinary mine and its glitching state when redeployed'
   expect(c.mechanicDeployedMines?.[0]).toMatchObject({ id: 'mine-2', bigBoom: true })
   expect(c.mechanicGlitching?.['mine:mine-2']).toBe(2)
   click('Collect mines')
-  c = { ...c, mechanicGlitching: { ...c.mechanicGlitching, 'weapon:other': 1 } }
-  click('Daily preparations')
-  expect(c.mechanicCarriedMines).toEqual([])
-  expect(c.mechanicGlitching).toEqual({ 'weapon:other': 1 })
 })
 
 it('scales mine damage and area, including per-mine modifications', () => {

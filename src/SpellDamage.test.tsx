@@ -2459,3 +2459,10 @@ it('rolls Qi Blast damage by action count with heightening', () => {
 it('shows Echo Strike as one roller with target and splash sonic damage', () => {
   expect(renderToStaticMarkup(<SpellDamageRolls name="Echo Strike" rank={10} />)).toContain('12d6 Sonic')
 })
+
+it('rolls Divine Immolation and Sunburst damage heightened by rank', () => {
+  expect(spellDamage('Divine Immolation', 6)).toEqual([expect.objectContaining({ dice: 7, sides: 6, type: 'fire',
+    additional: expect.objectContaining({ dice: 3, sides: 6, type: 'persistent fire' }) })])
+  expect(spellDamage('Sunburst', 8)).toEqual([expect.objectContaining({ dice: 9, sides: 10, type: 'fire',
+    additional: expect.objectContaining({ dice: 9, sides: 10, type: 'vitality' }) })])
+})

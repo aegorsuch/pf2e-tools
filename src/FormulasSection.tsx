@@ -524,10 +524,6 @@ export function FormulasContent({ c, entries, save }: SectionProps) {
         })()}</b>
         {chips(category)}
         {pickers(category)}
-        {category === 'Potions' && cauldronSource && dailyPreparationCount(c, cauldronSource) > 0
-          && <button type="button" aria-label="Reset Cauldron preparations"
-            onClick={() => confirmRemoval('unused Cauldron items at daily preparations', () =>
-              save({ dailyItemPreparations: { ...c.dailyItemPreparations, cauldron: [] } }))}>Daily preparations</button>}
       </div>)}
     </div>
 }

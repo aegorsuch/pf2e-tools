@@ -331,12 +331,6 @@ it('syncs prepared copies with inventory consumption and expires only the chosen
     expect(latest.dailyItemPreparations?.cauldron[0]?.remaining).toBe(1)
     expect(container.querySelector('[aria-label="Daily Cauldron Healing Potion items"]')?.textContent).toBe('1')
     expect([...container.querySelectorAll('[aria-label="Daily Cauldron Healing Potion items"]')].map(node => node.textContent)).toEqual(['1', '1'])
-    const reset = [...container.querySelectorAll('button')].find(button => button.textContent === 'Daily preparations')!
-    confirm.mockReturnValueOnce(false)
-    await act(async () => reset.click())
-    expect(latest.dailyItemPreparations?.cauldron[0]?.remaining).toBe(1)
-    await act(async () => reset.click())
-    expect(latest.dailyItemPreparations?.cauldron).toEqual([])
     expect(latest.dailyItemPreparations?.other).toEqual([other])
     expect(latest.equipment).toEqual(character.equipment)
     expect(container.querySelector(`[aria-label="Use crafted ${potion.name}"]`)).toBeNull()

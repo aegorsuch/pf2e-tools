@@ -158,11 +158,6 @@ export function DailyCraftingPreparations({ c, entries, save, excludeDirect = fa
           : Array.from({ length: Math.max(source.count, preparations.length) }, (_, index) =>
           !preparations[index] && index !== firstEmpty ? null
             : <CraftingPicker key={index} c={c} entries={entries} save={save} source={source} index={index} current={preparations[index] ?? null} />)}
-        {source.kind !== 'talisman' && prepared > 0 && <button type="button" onClick={() => {
-          const reset = () => save({ dailyItemPreparations: { ...c.dailyItemPreparations, [source.id]: [] } })
-          if (preparations.some(item => item && item.remaining > 0)) confirmRemoval(`unused ${source.name} items at daily preparations`, reset)
-          else reset()
-        }}>Daily preparations</button>}
       </div>
     })}
   </>

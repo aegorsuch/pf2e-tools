@@ -831,8 +831,6 @@ export function RapidShapeActions({ c, save }: SectionProps) {
         if (used) return
         save({ ...spellActiveChange(c, 'Untamed Form', true), dailyAbilityUses: { ...c.dailyAbilityUses, 'Rapid Shape': true } })
       }}><ActionIcon actions="Single Action" /> Rapid Shape</button>
-    <button type="button" aria-label="Reset Rapid Shape" disabled={!used}
-      onClick={() => save({ dailyAbilityUses: { ...c.dailyAbilityUses, 'Rapid Shape': false } })}>Daily preparations</button>
   </div>
 }
 

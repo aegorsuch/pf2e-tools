@@ -379,6 +379,12 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
         { dice: 3, sides: 10, type: 'bludgeoning' },
         { dice: 3, sides: 10, type: 'fire' },
       ] }] : []
+    case 'Divine Immolation':
+      return rank >= 5 ? [{ label: 'Damage', dice: 6 + (rank - 5), sides: 6, type: 'fire',
+        additional: { label: 'Persistent fire on failure', dice: 2 + (rank - 5), sides: 6, type: 'persistent fire' } }] : []
+    case 'Sunburst':
+      return rank >= 7 ? [{ label: 'Damage', dice: 8 + (rank - 7), sides: 10, type: 'fire',
+        additional: { label: 'Extra damage against undead', dice: 8 + (rank - 7), sides: 10, type: 'vitality' } }] : []
     case 'Fireball':
       return rank >= 3 ? [{ label: 'Damage', dice: 6 + 2 * (rank - 3), sides: 6, type: 'fire' }] : []
     case 'Junkify':

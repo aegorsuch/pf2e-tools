@@ -786,8 +786,6 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
           onChange={event => update({ mountainPoisonImmunityActive: event.target.checked,
             ...(event.target.checked ? { mountainPoisonImmunityUsed: true } : {}) })} />
           {' '}Poison Immunity: {armor.name}</label>
-        {armor.mountainPoisonImmunityUsed && <button type="button" aria-label={`Reset ${armor.name} poison immunity`}
-          onClick={() => update({ mountainPoisonImmunityUsed: false, mountainPoisonImmunityActive: false })}>Daily preparations</button>}
       </div>
     })}</div> }] : []),
     ...(incendiaryArmors.length ? [{ name: 'Living Flame', element: <div>{incendiaryArmors.map(armor => {
@@ -806,8 +804,6 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
           <DamageRoll name="Living Flame" damage={{ label: 'Damage', dice: 10, sides: 6, type: 'fire',
             note: 'DC 40 basic Reflex save' }} disabled={!active} />
         </ActiveSpellActions>
-        {armor.livingFlameUsed && <button type="button" aria-label={`Reset ${armor.name} Living Flame`}
-          onClick={() => update({ livingFlameUsed: false, livingFlameActive: false })}>Daily preparations</button>}
       </div>
     })}</div> }] : []),
     ...(cursedWeakness ? [{ name: 'Cursed Weakness', element: <button type="button" aria-label={`Took ${cursedWeakness.damage} damage`}

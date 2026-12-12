@@ -47,11 +47,10 @@ it('scales preparations and limits spellbook choices to distinct eligible ranks'
   const reduced = { ...wizard, level: 9, scrollAdeptPreparations: [saved] }
   const markup = renderToStaticMarkup(<ScrollAdept c={reduced} entries={entries} save={() => {}} />)
   expect(markup).toContain('Fear')
-  expect(markup).toContain('Daily preparations')
   expect(reduced.scrollAdeptPreparations).toEqual([saved])
 })
 
-it('prepares different ranks, consumes scrolls, and resets without losing cancelled preparations', async () => {
+it('prepares different ranks, and consumes scrolls', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
   let latest = wizard
@@ -82,12 +81,7 @@ it('prepares different ranks, consumes scrolls, and resets without losing cancel
     expect(latest.scrollAdeptPreparations?.[0]?.used).toBe(true)
     await click('Scroll Adept scroll 2')
     expect(document.querySelector('[aria-label="Scroll Adept scroll 2: Fear (rank 1)"]')).toBeNull()
-    const reset = [...container.querySelectorAll('button')].find(button => button.textContent === 'Daily preparations')!
-    confirm.mockReturnValueOnce(false)
-    await act(async () => reset.click())
     expect(latest.scrollAdeptPreparations).toHaveLength(2)
-    await act(async () => reset.click())
-    expect(latest.scrollAdeptPreparations).toEqual([])
   } finally {
     await act(async () => root.unmount())
     container.remove()
@@ -174,7 +168,7 @@ it('provides Viper gems for each castable rank, from the database, spell cache, 
   expect(viperGemRanks({ ...viper, level: 19 }, catalog)).toContain(10)
 })
 
-it('prepares, uses, and resets Viper gems without overwriting other ranks', async () => {
+it('prepares and uses Viper gems without overwriting other ranks', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
   const blast: ContentEntry = { ...spell('Blast', 1), systems: ['sf2e'] }
@@ -224,11 +218,7 @@ it('prepares, uses, and resets Viper gems without overwriting other ranks', asyn
     expect(latest.viperSpellGems?.[1].used).toBe(true)
     expect(latest.viperSpellGems?.[2].used).toBeUndefined()
     expect(clearGem(1)?.disabled).toBe(true)
-    confirm.mockReturnValueOnce(false)
-    await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Daily preparations')!.click())
     expect(Object.keys(latest.viperSpellGems ?? {})).toHaveLength(2)
-    await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Daily preparations')!.click())
-    expect(latest.viperSpellGems).toEqual({})
   } finally {
     await act(async () => root.unmount())
     container.remove()

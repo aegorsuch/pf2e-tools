@@ -1,5 +1,4 @@
 import { abilityMod, activeFeatsNamed, featTakenLevel, mechanicExocortexes, proficiencyBonus, signed, type SectionProps } from './builder'
-import { confirmRemoval } from './confirmRemoval'
 import { EXTRA_TURRET_NAMES, turretArray, turretArrays } from './mechanicTurret'
 import { mechanicClassDC } from './mechanicRules'
 import { TransmutativeCasing } from './TransmutativeCasing'
@@ -139,18 +138,6 @@ export function MechanicFeatures({ c, save }: Pick<SectionProps, 'c' | 'save'>) 
           })}>Collect mines</button>
         <button type="button" disabled={mines.carried >= mines.capacity}
           onClick={() => updateMines(Math.min(mines.capacity, mines.carried + 2), deployed)}>Craft mines (10 minutes)</button>
-        <button type="button" onClick={() => {
-          const reset = () => {
-            const glitching = { ...c.mechanicGlitching }
-            for (const mine of [...carried, ...deployed, ...(c.mechanicEnduringMine ? [c.mechanicEnduringMine] : [])])
-              if (mine.id) delete glitching[`mine:${mine.id}`]
-            save({ ...(c.mechanicEnduringMod?.kind === 'mine' ? setEnduringMod(c) : {}),
-              mechanicEnduringMine: undefined, mechanicCarriedMines: [], mechanicGlitching: glitching,
-              mechanicMines: { carried: mines.capacity, deployed: 0 }, mechanicDeployedMines: [] })
-          }
-          if (mines.deployed) confirmRemoval('deployed mines at daily preparations', reset)
-          else reset()
-        }}>Daily preparations</button>
       </div>
       {mines.deployed > 0 && mines.carried + mines.deployed > mines.capacity
         && <small role="status">Not enough carrying capacity to collect all deployed mines.</small>}

@@ -1266,7 +1266,7 @@ it('shows Heroism in Statuses with a clickable two-action icon', () => {
 })
 
 it.each(['Breastplate of the Mountain', 'Full Plate of the Mountain'])(
-  'tracks %s poison immunity through use, removal, and daily preparations', name => {
+  'tracks %s poison immunity through use and removal', name => {
     let c: Character = { id: 'mountain', name: 'Test', systems: ['pf2e'], level: 20,
       abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],
       equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
@@ -1285,22 +1285,10 @@ it.each(['Breastplate of the Mountain', 'Full Plate of the Mountain'])(
     expect(renderToStaticMarkup(<SkillsSection c={c} entries={[]} save={save} part="defense" />)).not.toContain('Immunity: Poison')
     c = { ...c, armors: c.armors!.map(armor => ({ ...armor, worn: true })) }
     expect(renderToStaticMarkup(content())).toContain(`aria-label="${label}" disabled=""`)
-    let reset: (() => void) | undefined
-    const visit = (node: ReactNode) => Children.forEach(node, child => {
-      if (!isValidElement<Record<string, unknown>>(child)) return
-      if (child.type === 'button' && child.props['aria-label'] === `Reset ${name} poison immunity`)
-        reset = child.props.onClick as () => void
-      else visit(child.props.children as ReactNode)
-    })
-    visit(content())
-    expect(reset).toBeTypeOf('function')
-    reset!()
-    expect(c.armors?.[0]).toMatchObject({ mountainPoisonImmunityUsed: false, mountainPoisonImmunityActive: false })
-    expect(renderToStaticMarkup(content())).not.toContain(`aria-label="${label}" disabled=""`)
   })
 
 it.each(['Incendiary Breastplate', 'Incendiary Full Plate'])(
-  'tracks %s Living Flame activation and daily use', name => {
+  'tracks %s Living Flame activation and use', name => {
     let c: Character = { id: 'flame', name: 'Test', systems: ['pf2e'], level: 20,
       abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],
       equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
@@ -1317,19 +1305,7 @@ it.each(['Incendiary Breastplate', 'Incendiary Full Plate'])(
     expect(html).not.toContain(`>Living Flame: ${name}</button>`)
     expect(html).toContain('aria-label="Roll Living Flame: Damage"')
     expect(html).not.toContain(`aria-label="Restore ${name} Living Flame use 1"`)
-    expect(html).toContain(`aria-label="Reset ${name} Living Flame"`)
-    let reset: (() => void) | undefined
-    const visit = (node: ReactNode) => Children.forEach(node, child => {
-      if (!isValidElement<Record<string, unknown>>(child)) return
-      if (child.type === 'button' && child.props['aria-label'] === `Reset ${name} Living Flame`)
-        reset = child.props.onClick as () => void
-      else visit(child.props.children as ReactNode)
-    })
-    visit(content())
-    expect(reset).toBeTypeOf('function')
-    reset!()
-    expect(c.armors?.[0]).toMatchObject({ livingFlameUsed: false, livingFlameActive: false })
-    expect(renderToStaticMarkup(content())).not.toContain(`aria-label="Reset ${name} Living Flame"`)
+    expect(html).not.toContain(`aria-label="Reset ${name} Living Flame"`)
   })
 
 it('toggles Devise a Stratagem from the class summary and Statuses', () => {

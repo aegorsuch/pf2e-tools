@@ -104,11 +104,6 @@ export function ScrollAdept({ c, entries, save, inventory = false }: SectionProp
         {current?.used && <span>Used</span>}
       </div>
     })}
-    {!inventory && preparations.some(Boolean) && <button type="button" onClick={() => {
-      const reset = () => save({ scrollAdeptPreparations: [] })
-      if (preparations.some(scroll => scroll && !scroll.used)) confirmRemoval('unused Scroll Adept scrolls at daily preparations', reset)
-      else reset()
-    }}>Daily preparations</button>}
   </div>
 }
 
@@ -157,11 +152,6 @@ export function ViperSpellGems({ c, entries, save, inventory = false }: SectionP
       <ul><ViperGemRow c={c} entries={entries} rank={rank}
         current={preparations[rank]} enabled={ranks.includes(rank)} inventory={inventory} update={value => update(rank, value)} /></ul>
     </section>)}
-    {!inventory && Object.keys(preparations).length > 0 && <button type="button" onClick={() => {
-      const reset = () => save({ viperSpellGems: {} })
-      if (Object.values(preparations).some(gem => !gem.used)) confirmRemoval('unused spell gems at daily preparations', reset)
-      else reset()
-    }}>Daily preparations</button>}
   </div>
 }
 

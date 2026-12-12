@@ -1354,7 +1354,6 @@ export function Gadgets({ c, entries, save }: SectionProps) {
           }} /> Used</label>
       </div>
     })}
-    <button type="button" disabled={!used.slice(0, prepared.length).some(Boolean)} onClick={() => save({ gadgetUsed: [] })}>Daily preparations</button>
   </div>
 }
 
@@ -1413,19 +1412,6 @@ export function GrenadeSpecialist({ c, entries, save }: SectionProps) {
       </>}
       </div>
     })}
-    <button type="button" disabled={!used.slice(0, limits.prepared).some(Boolean)
-      && !Array.from({ length: limits.prepared }, (_, index) => c.mechanicGrenadeMods?.[`prepared:${index}`])
-        .some(mod => mod && Object.values(mod).some(Boolean))
-      && !Array.from({ length: limits.prepared }, (_, index) => c.mechanicGlitching?.[`grenade:prepared:${index}`]).some(Boolean)} onClick={() => {
-      const nextMods = { ...c.mechanicGrenadeMods }
-      const nextGlitching = { ...c.mechanicGlitching }
-      for (let index = 0; index < limits.prepared; index++) delete nextMods[`prepared:${index}`]
-      for (let index = 0; index < limits.prepared; index++) delete nextGlitching[`grenade:prepared:${index}`]
-      const enduring = c.mechanicEnduringMod
-      save({ grenadeUsed: [], mechanicGrenadeMods: nextMods, mechanicGlitching: nextGlitching,
-        ...(enduring?.kind === 'grenade' && Array.from({ length: limits.prepared }, (_, index) => `prepared:${index}`).includes(enduring.item)
-          ? { mechanicEnduringMod: undefined } : {}) })
-    }}>Daily preparations</button>
   </div>
 }
 
@@ -3202,8 +3188,6 @@ export function ArmorList({ c, entries, save, part = 'all', hideSummaryShieldHea
               <span>Entrench Melee</span>
               {immortal && a.entrenchMeleeActive && <span>10 temporary HP until your next turn</span>}
               {immortal && a.immortalSurvivalActive && <span>1 HP; 100 temporary HP until your next turn</span>}
-              {(a.strongholdWallUsed || a.immortalSurvivalUsed || a.immortalConditionUsed) && <button type="button"
-                onClick={() => update(a.id, { strongholdWallUsed: false, immortalSurvivalUsed: false, immortalConditionUsed: false })}>Daily preparations</button>}
             </div>}
             {entry?.data.upgrades_allowed === false && <small>Armor upgrades cannot be installed on this armor.</small>}
             {entry && <GearAccess c={c} entries={entries} entry={entry} save={save} />}
