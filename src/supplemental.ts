@@ -723,7 +723,7 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
     ...([
       ['grafter', 'Grafter', 4, ''],
       ['greater-grafter', 'Greater Grafter', 12, 'Grafter'],
-      ['major-grafter', 'Major Grafter', 19, 'Greater Grafter'],
+      ['major-grafter', 'Major Grafter', 20, 'Greater Grafter'],
     ] as const).map(([id, name, level, previous]) => homebrewFeat(id, name, level, ['Alchemist'],
       'One graft you invest does not count against your invested item limit. This benefit stacks with other Grafter feats.',
       { class: 'Alchemist', prerequisite: `Mutagenist research field${previous ? `; ${previous}` : ''}` })),

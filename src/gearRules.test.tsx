@@ -501,7 +501,18 @@ it.each([
   else expect(extra).toBeUndefined()
   const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} displayOnly />)
   expect(markup).not.toContain(`>${attack.name}</button>`)
-  expect(markup).toContain(name.includes('Claws') ? '>Claw</button>' : '>Jaws</button>')
+  expect(markup).toContain(name === 'Deadly Slashing Claws' ? '>Claws</button>'
+    : name === 'Slashing Claws' ? '>Claw</button>' : '>Jaws</button>')
+})
+
+it('updates the displayed deadly slashing claws name for saved attacks', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const entries = mapAonHits(hits.filter(hit => hit._source?.name === 'Deadly Slashing Claws'), 'pf2e')
+  const c: Character = { ...base, equipment: [{ name: 'Deadly Slashing Claws', qty: 1, group: 'Grafts' }],
+    weapons: [{ id: 'pf2e:graft:deadly-slashing-claws', name: 'Claw (Deadly Slashing Claws)', potency: 1, striking: 0, runes: [] }] }
+  const attack = ownedWeapons(c, entries).find(weapon => weapon.id === 'pf2e:graft:deadly-slashing-claws')
+  expect(attack).toMatchObject({ name: 'Claws (Deadly Slashing Claws)', potency: 1 })
+  expect(renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} displayOnly />)).toContain('>Claws</button>')
 })
 
 it.each([
@@ -2484,7 +2495,7 @@ it('excludes one invested graft per active Grafter feat', () => {
     const graft = content('item', 'Graft', { item_category: 'Grafts' }, 1, ['Graft', 'Magical', 'Invested'])
     const noninvested = content('item', 'Mundane Graft', { item_category: 'Grafts' }, 1, ['Graft'])
     const ring = content('item', 'Ring', { item_category: 'Rings' }, 1, ['Magical', 'Invested'])
-    const feats = ([['Grafter', 4], ['Greater Grafter', 12], ['Major Grafter', 19]] as const)
+    const feats = ([['Grafter', 4], ['Greater Grafter', 12], ['Major Grafter', 20]] as const)
       .map(([name, level]) => ({ name, type: 'Class Feat', level }))
     const c: Character = { ...base, level: 20, className: 'Alchemist', subclass: 'Mutagenist', feats,
       equipment: [{ name: graft.name, qty: 4, cheekQty: 1 }, { name: noninvested.name, qty: 1 }, { name: ring.name, qty: 1 }] }
@@ -2496,7 +2507,11 @@ it('excludes one invested graft per active Grafter feat', () => {
     expect(graftInvestmentDetails({ ...c, level: 4 }, entries)).toMatchObject({ capacity: 1, used: 1 })
     expect(graftInvestmentDetails({ ...c, level: 12 }, entries)).toMatchObject({ capacity: 2, used: 2 })
     expect(graftInvestmentDetails({ ...c, level: 18 }, entries).capacity).toBe(2)
-    expect(graftInvestmentDetails({ ...c, level: 19 }, entries).capacity).toBe(3)
+    expect(graftInvestmentDetails({ ...c, level: 19 }, entries).capacity).toBe(2)
+    expect(graftInvestmentDetails({ ...c, level: 20 }, entries).capacity).toBe(3)
+    const oldSelection = [...feats.slice(0, 2), { ...feats[2], level: 19 }]
+    expect(graftInvestmentDetails({ ...c, level: 19, feats: oldSelection }, entries).capacity).toBe(2)
+    expect(graftInvestmentDetails({ ...c, level: 20, feats: oldSelection }, entries).capacity).toBe(3)
     expect(graftInvestmentDetails({ ...c, level: 3 }, entries).capacity).toBe(0)
     expect(graftInvestmentDetails({ ...c, feats: [feats[0], feats[0]] }, entries).capacity).toBe(1)
     expect(graftInvestmentDetails({ ...c, feats: [feats[1], feats[2]] }, entries).capacity).toBe(0)

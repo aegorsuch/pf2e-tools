@@ -1888,7 +1888,8 @@ export function featPrerequisiteChecker(c: Character, entries: ContentEntry[], l
           && entries.some(entry => !entry.deleted && entry.kind === 'subclass' && entry.name === feat.choice
             && entry.data.class === 'Gunslinger')
         || character.className === 'Alchemist' && feat.name === 'Versatile Researcher'
-          && entries.some(entry => !entry.deleted && entry.kind === 'subclass' && entry.name === feat.choice && entry.data.class === 'Alchemist')
+          && (['Bomber', 'Chirurgeon', 'Mutagenist', 'Toxicologist'].includes(feat.choice)
+            || entries.some(entry => !entry.deleted && entry.kind === 'subclass' && entry.name === feat.choice && entry.data.class === 'Alchemist'))
         || character.className === 'Envoy' && feat.name === 'Versatile Envoy'
           && subclassOptions({ ...character, className: 'Envoy' }, entries).some(entry => entry.name === feat.choice)
         || character.className === 'Operative' && feat.name === 'Versatile Operative'
@@ -8769,7 +8770,7 @@ const shirrenJaws: ContentEntry = { ...FIST, id: 'sf2e:shirren:jaws', name: 'Jaw
 const graftAttacks: ContentEntry[] = [
   { ...FIST, id: 'pf2e:graft:slashing-claws', name: 'Claw (Slashing Claws)', systems: ['pf2e'],
     traits: ['Agile', 'Finesse', 'Unarmed'], data: { ...FIST.data, damage: '1d4 slashing', graft: 'Slashing Claws' } },
-  { ...FIST, id: 'pf2e:graft:deadly-slashing-claws', name: 'Claw (Deadly Slashing Claws)', systems: ['pf2e'],
+  { ...FIST, id: 'pf2e:graft:deadly-slashing-claws', name: 'Claws (Deadly Slashing Claws)', systems: ['pf2e'],
     traits: ['Agile', 'Finesse', 'Deadly d8', 'Unarmed'], data: { ...FIST.data, damage: '1d6 slashing', graft: 'Deadly Slashing Claws' } },
   { ...FIST, id: 'pf2e:graft:sharpened-canines', name: 'Jaws (Sharpened Canines)', systems: ['pf2e'],
     traits: ['Unarmed'], data: { ...FIST.data, damage: '1d6 piercing', graft: 'Sharpened Canines' } },
@@ -9311,7 +9312,7 @@ export function tattooInvestmentDetails(c: Character, entries: ContentEntry[]) {
 }
 
 export function graftInvestmentDetails(c: Character, entries: ContentEntry[]) {
-  const feats = [['Grafter', 4], ['Greater Grafter', 12], ['Major Grafter', 19]] as const
+  const feats = [['Grafter', 4], ['Greater Grafter', 12], ['Major Grafter', 20]] as const
   let capacity = 0
   if (activeFeatsNamed(c, 'Grafter').length && alchemistFields(c, entries).includes('Mutagenist')) {
     for (const [name, level] of feats) {
@@ -9699,8 +9700,10 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
     }
   }
   for (const entry of [...activeGraftAttacks, ...augmentationAttacks, ...mutagenAttacks]) {
-    weapons.push(c.weapons?.find(weapon => weapon.id === entry.id)
-      ?? { id: entry.id, name: entry.name, potency: 0, striking: 0, runes: [] })
+    const saved = c.weapons?.find(weapon => weapon.id === entry.id)
+    weapons.push(saved ? entry.id === 'pf2e:graft:deadly-slashing-claws' && saved.name === 'Claw (Deadly Slashing Claws)'
+      ? { ...saved, name: entry.name } : saved
+      : { id: entry.id, name: entry.name, potency: 0, striking: 0, runes: [] })
   }
   for (const entry of heritageAttacks.filter(entry => selectedHeritages.has(String(entry.data.granted_by_heritage))
     && entry.systems.some(system => c.systems.includes(system)))) {
