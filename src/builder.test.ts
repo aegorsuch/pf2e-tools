@@ -3483,6 +3483,12 @@ describe('ancestryLabel', () => {
       })
     })
 
+    it('keeps a regular level 2 class feat slot beside the Avenger Dedication', () => {
+      const character = { ...base, level: 2, className: 'Rogue', subclass: 'Avenger', feats: [] }
+      expect(plannedSlots(character).filter(slot => slot.key.startsWith('class:2:')).map(slot => slot.grantedFeat))
+        .toEqual(['Avenger Dedication', undefined])
+    })
+
     it('grants Bloodragers a separate level 2 class feat and preserves it when the rule is disabled', ({ onTestFinished }) => {
         const previous = getSettings()
         onTestFinished(() => updateSettings(previous))
