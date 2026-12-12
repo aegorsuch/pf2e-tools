@@ -658,3 +658,13 @@ it('parses an additional innate cantrip grant', () => {
   expect(parseFeatSpellGrants('x\n---\nYou become trained in Performance. Additionally, you gain _[summon instrument](/spells/302-summon-instrument)_ as an occult innate cantrip. A cantrip is heightened to a spell rank equal to half your level rounded up.'))
     .toEqual([expect.objectContaining({ kind: 'innate', spells: ['summon instrument'], tradition: 'occult', frequency: 'at will', heightened: true })])
 })
+
+it('parses Dhampir innate spell grants', () => {
+  const grants = (body: string) => parseFeatSpellGrants(`x\n---\n${body}`)
+  expect(grants('You can cast [_charm_](/Spells.aspx?ID=1463) as a divine innate spell once per day. Its spell rank is equal to half your level rounded up.'))
+    .toMatchObject([{ spells: ['charm'], tradition: 'divine', frequency: 'once per day', heightened: true }])
+  expect(grants('You gain [_animal form_](/Spells.aspx?ID=1440) (wolf only) and [_mist_](/Spells.aspx?ID=1606) as 2nd-rank divine innate spells. You can cast each of these spells once per day.'))
+    .toMatchObject([{ spells: ['animal form', 'mist'], rank: 2, fixedRank: true }])
+  expect(grants('You can cast [_vampiric exsanguination_](/Spells.aspx?ID=1735) as a 7th-rank divine innate spell once per day'))
+    .toMatchObject([{ spells: ['vampiric exsanguination'], rank: 7, fixedRank: true }])
+})
