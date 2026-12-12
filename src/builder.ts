@@ -2072,7 +2072,8 @@ export function featPrerequisiteChecker(c: Character, entries: ContentEntry[], l
         championReaction: character.className === 'Champion' && ['Justice', 'Grandeur', 'Liberation', 'Redemption'].includes(subclass ?? '')
           ? 'protective' : character.className === 'Champion' && ['Desecration', 'Iniquity', 'Obedience'].includes(subclass ?? '')
             ? 'offensive' : undefined,
-        familiar: familiarSelection(character).familiar || familiarSelection(character).wasp,
+        familiar: familiarSelection(character).familiar || familiarSelection(character).wasp
+          || activeFeatsNamed(character, 'Pet').length > 0 || aquaticPetFamiliar(character),
         get primalInnateSpell() { return getInnateGrants().some(grant => grant.rule.tradition?.toLowerCase() === 'primal') },
         get gnomePrimalInnateSpell() {
           const heritage = characterHeritages(character, entries).some(entry =>
@@ -13019,8 +13020,6 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
       ...(w.id === 'pf2e:graft:bleeding-canines' && dice > 0
         ? [{ source: 'Bleeding Canines', value: `${dice} persistent bleed (critical hit)`,
           note: 'On a critical hit, deal 1 persistent bleed damage per weapon damage die.' }] : []),
-      ...(w.name === 'Fangs' && c.systems.includes('pf2e') && activeFeatsNamed(c, 'Bloodletting Fangs').length
-        ? [{ source: 'Bloodletting Fangs', value: '1d4 persistent bleed (critical hit)', note: '' }] : []),
       ...(c.systems.includes('pf2e') && isFeatEffectActive(c, 'Torch Goblin') && !ranged && dice > 0
         ? [{ source: 'Torch Goblin', value: `${dice} fire`, note: '' }] : []),
       ...(regaliaBonus > Math.max(battleBonus, scorchBonus) ? [{ source: 'Regalia (status)', value: String(regaliaBonus), note: '' }] : []),

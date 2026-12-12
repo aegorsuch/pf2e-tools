@@ -1245,6 +1245,17 @@ it('shows feat-granted familiar choices and a separate aquatic pet with bonus ab
   expect(renderToStaticMarkup(<MinionsSection c={{ ...c, feats: [] }} entries={[]} save={() => {}} />)).not.toContain('Leshy Familiar')
 })
 
+it('marks the Pet as Undead with Undead Companion', () => {
+  const c: Character = {
+    id: 'minions', systems: ['pf2e'], name: 'Test', level: 8, className: 'Druid',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Pet', type: 'Class Feat', level: 1 }, { name: 'Undead Companion', type: 'Ancestry Feat', level: 1 }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+  }
+  const html = renderToStaticMarkup(<MinionsSection c={c} entries={familiarEntries} save={() => {}} />)
+  expect(html).toContain('<span>Undead</span>')
+})
+
 it('alphabetizes chosen Pet abilities with non-removable Friend of the Sea grants', () => {
   const previous = getSettings()
   onTestFinished(() => updateSettings(previous))

@@ -1344,6 +1344,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
           const aquaticTraits = kind === 'aquatic' || combined && (seaFriend || !!c.pet?.aquatic)
           const isLeshy = leshy && !isWasp && !isAquatic
           const isUndead = undeadFamiliar && !isWasp && !isAquatic
+          const undeadCompanion = activeFeatsNamed(c, 'Undead Companion').length > 0
           const isCrocodile = crocodileFamiliar && !isWasp && !isAquatic && !isUndead && !isLeshy
           const familiarOaken = isLeshy && knowsSpell(c, entries, 'Oaken Resilience') ? oaken : undefined
           const { data, patronAbility, specificFamiliars, selectedSpecific, activeSpecific, grants, porter, hasPorterSlot,
@@ -1600,7 +1601,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
           </label>}
           {activeSpecific && specificSummary.map(text => <p key={text} className="companion-description">{text}</p>)}
           {isCrocodile && <small>Tiny crocodile familiar granted by Crocodile's Twin.</small>}
-          {isUndead && <>
+          {(isUndead || undeadCompanion) && <>
             <div className="gear-traits"><EntryDescription name="Undead" entry={UNDEAD_FAMILIAR_TRAIT}
               className="gear-trait" entries={entries} character={c} /></div>
           </>}
@@ -1712,6 +1713,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
           {!seaFriend && <label><input type="checkbox" aria-label="Aquatic pet" checked={!!c.pet?.aquatic}
             onChange={event => save({ pet: { ...c.pet, aquatic: event.target.checked } })} /> Aquatic</label>}
           <div className="gear-traits"><span>Level {c.level}</span>
+            {activeFeatsNamed(c, 'Undead Companion').length > 0 && <span>Undead</span>}
             {(seaFriend || c.pet?.aquatic) && <span>Aquatic<SourceNote source="Aquatic"
               note={petAbilities.includes('Amphibious') ? 'Breathes air and water.' : 'Breathes water instead of air.'} /></span>}
           </div>
