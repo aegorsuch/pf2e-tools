@@ -2448,7 +2448,7 @@ it.each([
     markdown: `**Base Weapon** [Scythe](/Weapons.aspx?ID=394)\n\n---\n\nThis _${enchant} [scythe](/Weapons.aspx?ID=394)_ is eerie.\n\n**Activate** command; **Effect** Something happens.`,
   } }, 'pf2e')!
   const scythe: ContentEntry = { ...bow('Scythe', false, false), traits: ['Deadly d10', 'Trip'],
-    data: { weapon_type: 'Melee', weapon_category: 'Martial', weapon_group: 'Sword', hands: 2, damage: '1d10 slashing' } }
+    data: { weapon_type: 'Melee', weapon_category: 'Martial', weapon_group: 'Polearm', hands: 2, damage: '1d10 slashing' } }
   const entries = [item, scythe, ...['Wounding', 'Keen', 'Grievous', 'Decaying', 'Bloodthirsty'].map(rune)]
   const choices = gearPickerEntries(entries, 'weapon').filter(entry => entry.name === name)
   expect(choices).toHaveLength(1)
@@ -2456,4 +2456,18 @@ it.each([
   expect(effectiveWeapon({ ...c, level }, entries, owned(name))).toMatchObject({ potency, striking, material: 'Orichalcum' })
   expect(effectiveWeapon({ ...c, level }, entries, owned(name)).runes).toEqual(expect.arrayContaining([...runes, 'Wounding', 'Keen', 'Grievous', 'Decaying', 'Bloodthirsty']))
   expect(namedWeaponAbilities(choices[0]).map(ability => ability.name)).toEqual(expect.arrayContaining(abilities))
+})
+
+it('applies polearm critical specialization to named scythes', () => {
+  const item = mapAonHit({ _id: 'equipment-8', _source: {
+    name: 'Hundred-Moth Caress', category: 'equipment', level: 8, price: 100, bulk: 2, item_subcategory: 'Specific Magic Weapons', trait: ['Magical'],
+    markdown: '**Base Weapon** [Scythe](/Weapons.aspx?ID=394)\n\n---\n\nThis _+1 [striking](/Equipment.aspx?ID=2861) [scythe](/Weapons.aspx?ID=394)_ is eerie.',
+  } }, 'pf2e')!
+  const scythe: ContentEntry = { ...bow('Scythe', false, false), traits: ['Deadly d10', 'Trip'],
+    data: { weapon_type: 'Melee', weapon_category: 'Martial', weapon_group: 'Polearm', hands: 2, damage: '1d10 slashing' } }
+  const fighter = { ...c, className: 'Barbarian', level: 8, weapons: [owned(item.name)] }
+  const html = renderToStaticMarkup(<WeaponList c={fighter} entries={[item, scythe]} save={() => {}} />)
+  const plain = renderToStaticMarkup(<WeaponList c={{ ...fighter, weapons: [owned('Scythe')] }} entries={[scythe]} save={() => {}} />)
+  expect(plain).toContain('Move the target 5 feet')
+  expect(html).toContain('Move the target 5 feet')
 })
