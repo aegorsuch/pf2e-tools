@@ -47,6 +47,8 @@ import { complexSimplicityTraits, hasWeaponRuneCapacity, weaponModificationDescr
 import { armorModificationDescription, armorModifications, armorModificationOptions, armorModificationSlots, type ArmorModificationSlot } from './inventorArmor'
 import { turretName, turretWeapon } from './mechanicTurret'
 import { weaponBoostChange, weaponBoostDamage } from './weaponBoost'
+import { CORPSEFOLK_KNIFE_NAME, CORPSEFOLK_KNIFE_PREFIX, isCorpsefolkKnife } from './corpsefolk'
+import { abilityMod, isGeneratedClaw } from './builder'
 import { clearItemGlitching, enduringGrenadeMods, enduringWeaponMods, setEnduringMod } from './mechanicEnduring'
 import { isScalingHideArmor, isSlithermawBane, namedArmorEnhancements, namedArmorRuneLimit } from './namedArmor'
 import { NamedArmorAbilities } from './NamedArmorAbilities'
@@ -1647,7 +1649,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
       && !entries.some(entry => entry.kind === 'weapon' && entry.id === weapon.id && entry.data.granted_by_heritage)),
       ...(c.weapons ?? []).filter((weapon) =>
       (isDuplicateVeskAttack(c, entries, weapon) || weapon.id === 'sf2e:soldier:offensive-defense'
-        || isAutomaticUnarmed(weapon.name) || isSolarianCrystalWeapon(weapon) || weapon.id === 'sf2e:pahtra:claw' || weapon.name === HAFT_STRIKER_WEAPON.name || weapon.id === GAUNTLET.id || weapon.id === OVERSIZED_THROW.id)
+        || isAutomaticUnarmed(weapon.name) || isGeneratedClaw(weapon.id) || isSolarianCrystalWeapon(weapon) || isCorpsefolkKnife(weapon.id) || weapon.id === 'sf2e:pahtra:claw' || weapon.name === HAFT_STRIKER_WEAPON.name || weapon.id === GAUNTLET.id || weapon.id === OVERSIZED_THROW.id)
         && !weapons.some((visible) => visible.id === weapon.id))],
     ...extra,
   })
@@ -1753,6 +1755,10 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
   const handLimit = totalHandCapacity(c)
   const handwraps = effectiveHandwraps(c, entries)
   const handwrapItem = handwraps?.kind === 'hardlight' ? HARDLIGHT_HANDWRAPS : HANDWRAPS
+  const partialCorpsefolk = c.systems.includes('sf2e') && activeFeatsNamed(c, 'Partial Corpsefolk').length > 0
+  const knifeCount = savedWeapons.filter(weapon => isCorpsefolkKnife(weapon.id))
+    .reduce((count, weapon) => count + weaponStackQuantity(weapon), 0)
+  const knifeLimit = Math.max(0, abilityMod(c.abilities.con))
   return (
     <div className="col gear-list">
       {displayOnly && (unknownHands || handsUsed > handLimit) && <small role="status">
@@ -1762,6 +1768,12 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
       {showAddWeapon && <Search c={c} save={save} entries={entries} kind="weapon" label="Add Weapon"
         onPick={(e) => e.kind === 'item' ? save({ equipment: addBombEquipment(c, entries, e) })
           : saveWeapons([...savedWeapons, { id: newId(), name: e.name, potency: 0, striking: 0, runes: [], stowed: true }])} />}
+      {!displayOnly && partialCorpsefolk && <div>
+        <button type="button" disabled={knifeCount >= knifeLimit} onClick={() =>
+          saveWeapons([...savedWeapons, { id: `${CORPSEFOLK_KNIFE_PREFIX}${newId()}`, name: CORPSEFOLK_KNIFE_NAME,
+            potency: 0, striking: 0, runes: [], stowed: true }])}>Create corpsefolk knife</button>
+        <small> {knifeCount}/{knifeLimit}</small>
+      </div>}
       {[...displayed.map((w) => {
         const a = weaponAttack(c, entries, w)
         const boostActive = !!c.boostedWeaponIds?.includes(w.id)
@@ -1793,7 +1805,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           && !entry.deleted && entry.systems.includes('sf2e') && weaponGradeFamily(entry) === family)
           .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name)) : []
         const baseGradeName = upgradeWeapon ? baseItems(gradeOptions)[0]?.name : undefined
-        const plainName = w.id === ANIMAL_FEATURE_JAWS.id ? 'Teeth'
+        const plainName = isCorpsefolkKnife(w.id) ? CORPSEFOLK_KNIFE_NAME
+          : w.id === ANIMAL_FEATURE_JAWS.id ? 'Teeth'
           : w.id.startsWith('pf2e:mutagen:bestial-jaws-') ? 'Teeth'
           : w.id.startsWith('pf2e:mutagen:bestial-claws-') ? 'Claws'
           : [FIST.name, SPARK_FIST.name, 'Iron Fist'].includes(enhanced.name) ? 'Fists'
@@ -2532,6 +2545,10 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 {typeof a.entry?.data.form_effect === 'string' && a.entry.data.form_effect && <SourceNote source="Untamed Form" note={a.entry.data.form_effect} inlineSource={false} />}
               </small>}{capacity > 0 && <small> · {loaded}/{capacity} loaded</small>}</summary>
             <div className="row">{equipControls}</div>
+            {isCorpsefolkKnife(w.id) && activeFeatsNamed(c, 'Creative Combat').length > 0 && <label>
+              <input type="checkbox" aria-label={`Creative Combat: ${displayName}`} checked={!!w.creativeCombat}
+                onChange={event => update(w.id, { creativeCombat: event.target.checked })} /> Apply Creative Combat
+            </label>}
             {!attachmentSource && !hasBuiltInReinforcedStock(w) && (canAttachWeapon(entries, w) || w.attachedWeapon)
               && <select aria-label={`Attached weapon: ${displayName}`} value={w.attachedWeapon ?? ''}
                 onChange={event => {

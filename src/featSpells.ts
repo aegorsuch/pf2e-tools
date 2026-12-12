@@ -9,6 +9,7 @@ import { cantripOptions } from './minorMagic'
 import { GODCLAW_DOMAINS, hellknightTrainingBenefit, hellknightTrainingSpellRules } from './hellknight'
 import { spellAccessGranted } from './featAccess'
 import { classSpellcasting, classSpellSlots, featChoiceOptions, investigatorMethodologies, melodicAdaptationRank, mutantestMutation, spellName, wizardCurriculum } from './builder'
+import { CORPSEFOLK_CANTRIPS } from './corpsefolk'
 
 export const DOMAIN_FEATS = ['Domain Initiate', 'Expanded Domain Initiate', "Deity's Domain", 'Advanced Domain', "Advanced Deity's Domain"]
 export const KITSUNE_SPELL_FAMILIARITY_CANTRIPS = ['Daze', 'Forbidding Ward', 'Ghost Sound']
@@ -698,6 +699,23 @@ function computeGrantedFeatSpells(c: Character, entries: ContentEntry[], consoli
     if (featTakenLevel(feat) > c.level) continue
     const selection = feat.slot ?? `${feat.name}:${c.feats.slice(0, index).filter(other => other.name === feat.name).length}`
     const source = featSource(c, entries, feat.name, feat.sourceId)
+    if (feat.name === 'A Life for a Life' && c.systems.includes('sf2e')) {
+      const entry = feat.choice && CORPSEFOLK_CANTRIPS.includes(feat.choice)
+        ? matchingSpells(entries, feat.choice).find(spell => spell.systems.includes('sf2e')) : undefined
+      if (entry) out.push({ entry, source: feat.name,
+        rule: { kind: 'innate', spells: [entry.name], tradition: 'divine', frequency: 'at will', heightened: true },
+        rank: Math.ceil(c.level / 2), usageKey: JSON.stringify([selection, feat.name, entry.name.toLowerCase()]) })
+      continue
+    }
+    if (feat.name === 'Blood Feast' && c.systems.includes('sf2e')) {
+      const spell = matchingSpells(entries, 'Vampiric Exsanguination').find(entry => entry.systems.includes('sf2e'))
+      if (spell) out.push({ entry: { ...spell, data: { ...spell.data, actions: 'Single Action', area: '',
+        target: 'Target of your last Strike' } }, source: feat.name,
+        rule: { kind: 'innate', spells: [spell.name], tradition: 'divine', frequency: 'once per day', fixedRank: true,
+          condition: 'Your last action must be a successful Strike with an unarmed attack or a commercial knife created using your lineage; only that target is affected.' },
+        rank: 7, usageKey: JSON.stringify([selection, feat.name, spell.name.toLowerCase()]) })
+      continue
+    }
     if (feat.name === 'Wayfinder Resonance Infiltrator' && c.systems.includes('pf2e')) {
       const entry = matchingSpells(entries, 'Illusory Disguise').find(spell => spell.systems.includes('pf2e'))
       if (entry) out.push({ entry, source: feat.name,

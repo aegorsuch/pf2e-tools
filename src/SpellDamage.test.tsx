@@ -4,6 +4,16 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { ChromaticRayRoll, DamageRoll, MultipleDamageRoll, rollChromaticRay, rollSpellDamage, rollTreehealerHealing, rollWarpWorld, spellActionRolls, spellDamage, SpellActions, SpellDamageRolls, sunBladeDamage, WarpWorldRoll } from './SpellDamage'
 import { WeaponDamage } from './GearSection'
 
+it('rolls heightened Withering Grasp and Touch of Undeath damage', () => {
+  expect(spellDamage('Withering Grasp', 0)).toEqual([])
+  expect(spellDamage('Touch of Undeath', 0)).toEqual([])
+  for (const rank of [1, 4, 10]) {
+    expect(spellDamage('Withering Grasp', rank)).toMatchObject([{ dice: rank, sides: 12, type: 'void',
+      additional: { dice: 1, sides: 4, bonus: rank - 1, type: 'persistent void' } }])
+    expect(spellDamage('Touch of Undeath', rank)).toMatchObject([{ dice: rank, sides: 6, type: 'void' }])
+  }
+})
+
 it('heightens Shardburst and Echo Strike damage separately for attack and explosion', () => {
   expect(spellDamage('Shardburst', 0)).toEqual([])
   expect(spellDamage('Echo Strike', 1)).toEqual([])

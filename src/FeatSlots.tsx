@@ -942,6 +942,8 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
           const showWrathRoll = currentEntry?.name === 'Wrath of the Hold' && !!activeFeatsNamed(c, currentEntry.name).length
           const showRevivifyingMutagen = c.systems.includes('pf2e') && currentEntry?.name === 'Revivifying Mutagen'
             && !!activeFeatsNamed(c, currentEntry.name).length
+          const showConsumeFlesh = c.systems.includes('sf2e') && currentEntry?.name === 'Consume Flesh'
+            && !!activeFeatsNamed(c, currentEntry.name).length
           const showRegurgitateMutagen = c.systems.includes('pf2e') && currentEntry?.name === 'Regurgitate Mutagen'
             && !!activeFeatsNamed(c, currentEntry.name).length
           const showNumbingSpice = c.systems.includes('pf2e') && currentEntry?.name === 'Numbing Spice Exhalation'
@@ -1145,7 +1147,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                     access={descriptionEntry ? featAccess(c, descriptionEntry) : access}
                     grantSource={arcanaChoiceEntry ? CLASS_FEAT_GRANTS[selection!.name] === 'Cleric' ? undefined : selection?.name : grantSource}
                     deferDetails={!!onSearch}
-                    buttonActions={training?.actions} hideButtonActions={!!solarDamage || showFeatActionControls || showWrathRoll || showRevivifyingMutagen || showRegurgitateMutagen || showTreehealerRoll || showBattlePrayerRoll || showPiercingDoom || showAcidicSpitRoll || showTenthLifeRoll || showDisruptQiRoll || showInscribedBlast || showCoreCannon || showAlterationArray || showNaniteWave || showCorrosiveArray || !!selection && current === 'Whirling Throw' && c.systems.includes('pf2e') && featTakenLevel(selection) <= c.level}
+                    buttonActions={training?.actions} hideButtonActions={!!solarDamage || showFeatActionControls || showWrathRoll || showRevivifyingMutagen || showConsumeFlesh || showRegurgitateMutagen || showTreehealerRoll || showBattlePrayerRoll || showPiercingDoom || showAcidicSpitRoll || showTenthLifeRoll || showDisruptQiRoll || showInscribedBlast || showCoreCannon || showAlterationArray || showNaniteWave || showCorrosiveArray || !!selection && current === 'Whirling Throw' && c.systems.includes('pf2e') && featTakenLevel(selection) <= c.level}
                     descriptionNote={selection?.name === 'Mutantest Goblin' && selection.choice ? MUTANTEST_NOTES[selection.choice]
                       : selection?.name === 'Elemental Wrath' ? 'House rule: grants Caustic Blast with its normal acid damage; no damage type selection.'
                       : selection?.choice && DOMAIN_FEATS.includes(selection.name)
@@ -1182,6 +1184,8 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                     damage={{ label: 'Damage', dice: 4 + Math.floor((c.level - 8) / 2), sides: 6, type: 'spirit' }} />}
                   {showRevivifyingMutagen && <DamageRoll name="Revivifying Mutagen" actions="Single Action" toggleResult
                     damage={{ label: 'Healing', dice: Math.floor(c.level / 2), sides: 6, type: 'HP' }} />}
+                  {showConsumeFlesh && <DamageRoll name="Consume Flesh" actions="Single Action" toggleResult
+                    damage={{ label: 'Healing', dice: c.level, sides: 6, type: 'HP' }} />}
                   {showRegurgitateMutagen && <DamageRoll name="Regurgitate Mutagen" actions="Single Action" toggleResult
                     damage={{ label: 'Damage', dice: Math.floor(c.level / 2), sides: 6, type: 'acid' }} />}
                   {showNumbingSpice && <DamageRoll name="Numbing Spice Exhalation" actions="Single Action" toggleResult

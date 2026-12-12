@@ -69,6 +69,7 @@ export interface OwnedWeapon {
   striking: number
   runes: string[]
   quantity?: number
+  creativeCombat?: boolean
   thrownSpent?: number[]
   upgrades?: string[]
   material?: string

@@ -576,6 +576,19 @@ it('shows Poison Weapon activation beside the feat regardless of saved doses', (
   expect(render({ ...c, level: 3 })).not.toContain('Poison Weapon active (feat)')
 })
 
+it('rolls Consume Flesh healing by character level', () => {
+  const feat = mapAonHit({ _id: 'consume-flesh', _source: { category: 'feat', name: 'Consume Flesh', level: 5,
+    trait: ['Corpsefolk', 'Manipulate'], markdown: '<actions string="Single Action" />\n\n---\n\nRegain Hit Points.' } }, 'sf2e')!
+  const c: Character = { ...emptyRanger(), systems: ['sf2e'], heritage: 'Corpsefolk', level: 5,
+    feats: [{ name: feat.name, type: 'Ancestry Feat', level: 5, slot: 'ancestry:5:0' }] }
+  const render = (character: Character) => renderToStaticMarkup(
+    <FeatSlots c={character} entries={[feat]} categories={['ancestry']} save={() => {}} />)
+  expect(render(c)).toContain('aria-label="Roll Consume Flesh: Healing"')
+  expect(render(c)).toContain('5d6')
+  expect(render({ ...c, level: 12 })).toContain('12d6')
+  expect(render({ ...c, level: 4 })).not.toContain('aria-label="Roll Consume Flesh: Healing"')
+})
+
 it('rolls Acidic Spit damage at the appropriate level', () => {
   const feat = mapAonHit({ _id: 'acidic-spit', _source: { category: 'feat', name: 'Acidic Spit', level: 13,
     trait: ['Shirren', 'Acid'], markdown: '<actions string="Two Actions" />\n\n---\n\nSpit acid.' } }, 'sf2e')!

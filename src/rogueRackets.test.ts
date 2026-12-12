@@ -171,6 +171,7 @@ it('uses Emblazon Energy variants and upgrades matching known domain spells', ()
     { name: 'Emblazon Energy', type: 'Class Feat', level: 8, slot: 'class:8:0' },
   ] }
   const entries = [rogue, deity, saber, fire]
+  expect(featChoiceOptions('Emblazon Energy', c, entries, 'class:8:0')).toEqual(['Acid', 'Cold', 'Electricity', 'Fire', 'Sonic'])
   const attack = (character: Character, selected = weapon) => weaponAttack(character, entries, selected)
   expect(attack(c).emblazon).toEqual({ type: 'normal' })
   expect(attack(c, other).emblazon).toBeUndefined()

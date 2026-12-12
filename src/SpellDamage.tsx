@@ -39,6 +39,11 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
     ? ['Acid', 'Fire', 'Ice', 'Lightning', 'Rust', 'Splinters'].flatMap(variant => cometChargeDamage(variant)
       .map(damage => ({ ...damage, label: `${variant}${damage.label === 'Damage' ? '' : ' (metal)'}` }))) : []
   switch (name) {
+    case 'Withering Grasp':
+      return rank >= 1 ? [{ label: 'Damage', dice: rank, sides: 12, type: 'void',
+        additional: { dice: 1, sides: 4, bonus: rank - 1, type: 'persistent void' } }] : []
+    case 'Touch of Undeath':
+      return rank >= 1 ? [{ label: 'Damage', dice: rank, sides: 6, type: 'void' }] : []
     case 'Shardburst':
       return rank >= 1 ? [{
         label: 'Damage', dice: rank, sides: 10, type: 'piercing', targetComponents: 2,
