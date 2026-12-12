@@ -1446,7 +1446,7 @@ it('selects, details, removes, and applies familiar abilities without exposing s
   c = { ...c, familiar: { ...c.familiar!, abilities: ['Flier', 'Restorative Familiar'] } }
   html = renderToStaticMarkup(tree())
   expect(html).toContain('aria-label="Roll Restorative Familiar: Healing"')
-  expect(html).toContain('4d8')
+  expect(html).toContain('<small>4d8</small>')
   c = { ...c, className: 'Witch', level: 11, feats: [{ name: 'Stitched Familiar', type: 'Class Feat', level: 8 }, { name: 'Spirit Familiar (Witch)', type: 'Class Feat', level: 8 }] }
   html = renderToStaticMarkup(tree())
   expect(html).toContain('aria-label="Roll Stitching Strike: Damage"')

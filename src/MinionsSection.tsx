@@ -1442,8 +1442,8 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
             const label = `${used ? 'Restore' : 'Spend'} ${familiarLabel} ${ability} use 1`
             return <>
               <DamageRoll name={ability} actions={ability === 'Medic' ? 'Single Action' : 'Two Actions'} toggleResult
-                showFormula preserveDamage resultOnButton buttonLabel="Healing:"
-                damage={{ label: 'Healing', dice, sides: 8, type: 'HP' }} />
+                showFormula preserveDamage resultOnButton omitDamageLabel
+                damage={{ label: 'Healing', hideLabel: true, dice, sides: 8, type: '' }} />
               <span className="focus-tracker" role="group" aria-label={`${used ? 0 : 1} of 1 uses remaining`}>
                 <button type="button" className="focus-point" aria-label={label} title={label} aria-pressed={!used}
                   onClick={() => saveFamiliar({ dailyUses: { ...data?.dailyUses, [ability]: !used } })} />
