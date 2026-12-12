@@ -2435,3 +2435,24 @@ it('automatically upgrades potency and striking of specific weapons by level', (
   expect(at(12)).toMatchObject({ potency: 2, striking: 2 })
   expect(at(19)).toMatchObject({ potency: 3, striking: 3 })
 })
+
+it.each([
+  ['Bloodgorger Scythe', 7, '+1 [striking](/Equipment.aspx?ID=2829)', 1, 1, [], ['Root in Blood']],
+  ['Grisly Scythe', 9, '+1 [striking](/Equipment.aspx?ID=280) [wounding](/Equipment.aspx?ID=309)', 1, 1, ['Wounding'], ['Agonizing Reaping']],
+  ['Hundred-Moth Caress', 8, '+1 [striking](/Equipment.aspx?ID=2861)', 1, 1, [], ['Pallid Reaping']],
+  ["Reaper's Toll", 15, '+2 [greater striking](/Equipment.aspx?ID=2861) [decaying](/Equipment.aspx?ID=2835)', 2, 2, ['Decaying'], ['Reaper\'s Claim']],
+  ['Vampiric Scythe', 13, '+2 [greater striking](/Equipment.aspx?ID=280) [wounding](/Equipment.aspx?ID=309)', 2, 2, ['Wounding'], ['Drink Blood']],
+])('implements %s as an enchanted scythe', (name, level, enchant, potency, striking, runes, abilities) => {
+  const item = mapAonHit({ _id: `equipment-${level}`, _source: {
+    name, category: 'equipment', level, price: 100, bulk: 2, item_subcategory: 'Specific Magic Weapons', trait: ['Magical'],
+    markdown: `**Base Weapon** [Scythe](/Weapons.aspx?ID=394)\n\n---\n\nThis _${enchant} [scythe](/Weapons.aspx?ID=394)_ is eerie.\n\n**Activate** command; **Effect** Something happens.`,
+  } }, 'pf2e')!
+  const scythe: ContentEntry = { ...bow('Scythe', false, false), traits: ['Deadly d10', 'Trip'],
+    data: { weapon_type: 'Melee', weapon_category: 'Martial', weapon_group: 'Sword', hands: 2, damage: '1d10 slashing' } }
+  const entries = [item, scythe, ...runes.map(rune)]
+  const choices = gearPickerEntries(entries, 'weapon').filter(entry => entry.name === name)
+  expect(choices).toHaveLength(1)
+  expect(choices[0].data).toMatchObject({ named_weapon_base: 'Scythe', named_weapon_rules_missing: false })
+  expect(effectiveWeapon({ ...c, level }, entries, owned(name))).toMatchObject({ potency, striking, runes })
+  expect(namedWeaponAbilities(choices[0]).map(ability => ability.name)).toEqual(expect.arrayContaining(abilities))
+})

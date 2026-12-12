@@ -15,7 +15,7 @@ export function briarSharpnessPoints(value: number | undefined) {
   return value !== undefined && Number.isSafeInteger(value) && value >= 0 ? Math.min(value, BRIAR_MAX_SHARPNESS) : 0
 }
 
-const basePattern = "Exquisite Sword Cane Sheath|Exquisite Sword Cane|Sawtooth Saber|Dagger|(?:Composite )?(?:Shortbows?|Longbows?)|Dancer['\u2019]s Spear|Dwarven War ?Axe|Elven Curve Blade|Bastard Sword|Dueling Pistol|Fighting Fan|Light Hammer|Gun Sword|Longsword|Shortsword|Greatsword|Greataxe|Morningstar|Longspear|Guisarme|Glaive|Rapier|Scimitar|Spear|Club|Dart|Hatchet|Spiked Gauntlet|Javelin|Harpoon|Earthbreaker|Kukri|Tekko-Kagi"
+const basePattern = "Exquisite Sword Cane Sheath|Exquisite Sword Cane|Sawtooth Saber|Dagger|(?:Composite )?(?:Shortbows?|Longbows?)|Dancer['\u2019]s Spear|Dwarven War ?Axe|Elven Curve Blade|Bastard Sword|Dueling Pistol|Fighting Fan|Light Hammer|Gun Sword|Longsword|Shortsword|Greatsword|Greataxe|Morningstar|Longspear|Guisarme|Glaive|Rapier|Scimitar|Spear|Club|Dart|Hatchet|Spiked Gauntlet|Javelin|Harpoon|Earthbreaker|Kukri|Tekko-Kagi|Scythe"
 const weaponBase = new RegExp(`\\bBase Weapon\\s+(${basePattern})\\b`, 'i')
 const enchantment = new RegExp(`\\+([1-4])\\s+([^.!?\\n]{0,100}?)\\b(?:${basePattern})\\b`, 'i')
 const BASES: Record<string, string[]> = {
@@ -75,6 +75,11 @@ const BASES: Record<string, string[]> = {
   "Sorshen's Sinuous Guisarme": ['Guisarme'],
   "Spear of the Destroyer's Flame": ['Longspear'],
   'Whisperer of Souls': ['Glaive'],
+  'Bloodgorger Scythe': ['Scythe'],
+  'Grisly Scythe': ['Scythe'],
+  'Hundred-Moth Caress': ['Scythe'],
+  "Reaper's Toll": ['Scythe'],
+  'Vampiric Scythe': ['Scythe'],
 }
 const DAWN_MELEE_FORMS = ['Gaff', 'War Gavel']
 
@@ -105,6 +110,11 @@ const ACTIONS: Record<string, { name: string; actions: string }[]> = {
   'Faultline Hammer': [{ name: 'Create Faultline', actions: 'Free Action' }],
   "South Wind's Scorch Song": [{ name: 'Warming Zephyr', actions: 'Free Action' }],
   Gearblade: [{ name: 'Grinding Disarm', actions: 'Reaction' }],
+  'Bloodgorger Scythe': [{ name: 'Root in Blood', actions: 'Single Action' }, { name: 'Sapling Slash', actions: 'Single Action' }],
+  'Grisly Scythe': [{ name: 'Agonizing Reaping', actions: 'Reaction' }],
+  'Hundred-Moth Caress': [{ name: 'Pallid Reaping', actions: 'Single Action' }],
+  "Reaper's Toll": [{ name: "Reaper's Claim", actions: 'Reaction' }],
+  'Vampiric Scythe': [{ name: 'Drink Blood', actions: 'Reaction' }, { name: 'Drain Life Essence', actions: 'Reaction' }],
   'Skyrider Sword': [{ name: 'Flight', actions: 'Single Action' }, { name: 'Flying Strike', actions: 'Two Actions' }],
   'Skyrider Sword (Greater)': [{ name: 'Flight', actions: 'Single Action' }, { name: 'Flying Strike', actions: 'Two Actions' }],
 }
