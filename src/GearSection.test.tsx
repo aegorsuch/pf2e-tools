@@ -98,6 +98,22 @@ it('applies installed Neural Dampener grade resistance and conditional mental de
   }
 })
 
+it('provides a grade-scaled Shriek damage roller for an installed Shrieking Modulator', () => {
+  for (const [level, dice] of [[3, 1], [9, 3], [15, 5], [19, 8]] as const) {
+    const item = { id: 'shriek', entryId: 'shriek', name: 'Shrieking Modulator', slot: 'standard' }
+    const c: Character = { ...character([]), systems: ['sf2e'], level, augmentations: [item] }
+    let tree: ReactNode
+    function Inspect() {
+      tree = Augmentations({ c, entries: [], save: () => {} })
+      return tree
+    }
+    renderToStaticMarkup(<Inspect />)
+    const roller = findElement(tree, element => element.type === DamageRoll && element.props.name === 'Shriek')
+    expect(roller?.props.damage).toMatchObject({ dice, sides: 10, type: 'sonic' })
+    expect(roller?.props.actions).toBe('Two Actions')
+  }
+})
+
 it('tracks quantities and spent thrown weapons without merging separate weapons', () => {
   const javelin: ContentEntry = { ...weapon, name: 'Javelin', traits: ['Thrown'],
     data: { weapon_category: 'Simple', weapon_type: 'Ranged', damage: '1d6 piercing', hands: 1, range: 30 } }

@@ -1,6 +1,8 @@
 import type { Character, ContentEntry } from './types'
 
 const GRADED_NAME = /^(.+) \((Lesser|Moderate|Greater|Major|True|Minor|Supreme|Commercial|Tactical|Advanced|Superior|Elite|Ultimate|Paragon)\)$/
+const NECROLUNG_NAME = /^Necrolung(?: \((?:commercial|commerical|tactical|advanced|superior)\))?$/i
+const NECROLUNG_BASE_ID = 'aon:sf2e:treasure--347-necrolung'
 const PREFIX_GRADED_ITEM = /^(Lesser|Moderate|Greater|Major|True|Minor|Supreme) (.+)$/
 const TALISMAN_GRADE = /^(.+) \((?:Low-Grade|Standard-Grade|High-Grade|Standard|Amateur|Professional|Renowned)\)$/
 const GRADED_CATEGORIES = new Set(['worn items', 'held items', 'augmentations', 'upgrades', 'magic items', 'adventuring gear',
@@ -32,7 +34,7 @@ export const sameScalingGraft = (entry: ContentEntry, name: string) =>
 const isBatchItem = (entry: ContentEntry) => isBomb(entry) || isMutagen(entry) || isGadgetItem(entry)
 const levelGraded = (entry: ContentEntry) => isBatchItem(entry) || isPotionItem(entry) || isElixirItem(entry) || isTalismanItem(entry)
   || isScalingGraft(entry)
-const hasGrade = (entry: ContentEntry) => GRADED_NAME.test(entry.name)
+const hasGrade = (entry: ContentEntry) => GRADED_NAME.test(entry.name) || NECROLUNG_NAME.test(entry.name) && entry.name !== 'Necrolung'
   || isScalingGraft(entry) && scalingGraftBase(entry.name) !== entry.name
   || isTalismanItem(entry) && TALISMAN_GRADE.test(entry.name)
   || (isBomb(entry) || isGadgetItem(entry) || isPotionItem(entry) || isElixirItem(entry) || isTalismanItem(entry)) && PREFIX_GRADED_ITEM.test(entry.name)
@@ -56,7 +58,8 @@ function families(entries: ContentEntry[]) {
   index = { byId: new Map(), byName: new Map() }
   for (const group of groups.values()) {
     if (group.length < 2 || !group.some(hasGrade)) continue
-    group.sort((a, b) => a.level - b.level || (isScalingGraft(a) ? Number(hasGrade(a)) - Number(hasGrade(b)) : 0))
+    group.sort((a, b) => a.level - b.level || (a.id === NECROLUNG_BASE_ID ? -1 : b.id === NECROLUNG_BASE_ID ? 1
+      : isScalingGraft(a) ? Number(hasGrade(a)) - Number(hasGrade(b)) : 0))
     for (const entry of group) {
       index.byId.set(entry.id, group)
       if (!index.byName.has(entry.name)) index.byName.set(entry.name, group)
@@ -66,7 +69,8 @@ function families(entries: ContentEntry[]) {
   return index
 }
 
-export const gradedItemBase = (entry: Pick<ContentEntry, 'name' | 'traits'>) => GRADED_NAME.exec(entry.name)?.[1]
+export const gradedItemBase = (entry: Pick<ContentEntry, 'name' | 'traits'>) => (NECROLUNG_NAME.test(entry.name) ? 'Necrolung' : undefined)
+  ?? GRADED_NAME.exec(entry.name)?.[1]
   ?? (isTalismanItem(entry) ? TALISMAN_GRADE.exec(entry.name)?.[1] : undefined)
   ?? (isBomb(entry) || isGadgetItem(entry) || isPotionItem(entry) || isElixirItem(entry) || isTalismanItem(entry)
     ? PREFIX_GRADED_ITEM.exec(entry.name)?.[2] : undefined) ?? entry.name
@@ -130,6 +134,12 @@ export function isLowestGrade(entries: ContentEntry[], entry: ContentEntry) {
 
 function upgraded(group: ContentEntry[] | undefined, entry: ContentEntry | undefined, level: number) {
   if (!group || !entry) return entry
+  if (NECROLUNG_NAME.test(entry.name)) {
+    const canonical = group.filter(candidate => candidate.id === NECROLUNG_BASE_ID
+      || candidate.id.startsWith(`${NECROLUNG_BASE_ID}-`) && /^Necrolung \((?:Tactical|Advanced)\)$/.test(candidate.name))
+    const best = canonical.filter(candidate => candidate.level <= Math.max(level, entry.level)).at(-1)
+    if (best) return best
+  }
   const best = group.filter(candidate => candidate.level <= level).at(-1)
   return best && (best.level > entry.level || best.level === entry.level && levelGraded(entry)
     && !hasGrade(entry) && hasGrade(best)) ? best : entry
@@ -155,7 +165,8 @@ export function withUpgradedGradedGear(c: Character, entries: ContentEntry[]): C
     const best = upgraded(group, group?.find(entry => entry.id === item.entryId), c.level)
     if (!best || best.id === item.entryId) return item
     changed = true
-    return { ...item, entryId: best.id, name: best.name }
+    return { ...item, entryId: best.id, name: best.name,
+      ...(NECROLUNG_NAME.test(item.name) ? { slot: best.level >= 3 ? 'standard' : 'exempt' } : {}) }
   })
   const upgradeIds = (ids: string[] | undefined) => ids?.map(id => {
     const group = byId.get(id)

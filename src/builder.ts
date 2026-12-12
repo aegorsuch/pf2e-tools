@@ -4519,6 +4519,16 @@ export function starfinderArmorPenalties(c: Character, entries: ContentEntry[]) 
 
 type MovementSpeedOptions = { includeUncannyDash?: boolean; includeUpliftingWinds?: boolean; ignorePenalties?: boolean; includeStatus?: boolean; excludeLandOnly?: boolean }
 
+export function ghoulStomach(c: Character) {
+  if (!c.systems.includes('sf2e')) return undefined
+  const augmentation = c.augmentations?.find(item => /^Ghoul Stomach(?: \((?:Commercial|Tactical|Advanced|Superior)\))?$/i.test(item.name))
+  if (!augmentation) return undefined
+  const grade = /\((Superior|Advanced|Tactical)\)$/i.exec(augmentation.name)?.[1].toLowerCase()
+  const level = Math.max(c.level, grade === 'superior' ? 19 : grade === 'advanced' ? 15 : grade === 'tactical' ? 11 : 7)
+  return { augmentation, bonus: level >= 19 ? 3 : level >= 11 ? 2 : 1,
+    speed: level >= 15 ? 10 : 5 }
+}
+
 export function speedBonuses(c: Character, entries: ContentEntry[] = [], options: MovementSpeedOptions = {}) {
   const terrain = favoredTerrainBenefits(c, entries)
   const mods = wornArmor(c, entries)?.id === INVENTOR_ARMOR_ID ? armorModifications(c) : []
@@ -4534,6 +4544,7 @@ export function speedBonuses(c: Character, entries: ContentEntry[] = [], options
   const hasSpeedSuspension = c.systems.includes('sf2e')
     && (c.augmentations ?? []).some(item => /^Speed Suspension\b/i.test(item.name))
   const suspension = hasSpeedSuspension ? c.level >= 12 ? 15 : c.level >= 8 ? 10 : 5 : 0
+  const stomachSpeed = ghoulStomach(c)?.speed ?? 0
   const augmentedMobility = suspension && activeFeatsNamed(c, 'Augmented Mobility').length ? 5 : 0
   const speedArmor = wornArmor(c, entries)
   const liberation = speedArmor && armorEntry(c, entries, speedArmor.name, speedArmor.id)?.data.named_armor_source === 'Jerkin of Liberation' ? 15 : 0
@@ -4585,9 +4596,10 @@ export function speedBonuses(c: Character, entries: ContentEntry[] = [], options
     ...(activeFeatsNamed(c, 'Hellknight Mobility').length && activeFeatsNamed(c, 'Unburdened Iron').length
       && armorCategory(armorEntry(c, entries, wornArmor(c, entries)?.name ?? '', wornArmor(c, entries)?.id)) === 'Heavy' && wornArmor(c, entries)
       ? [{ source: 'Hellknight Mobility', feet: 5 }] : []),
-    ...(Math.max(suspension, liberation)
-      ? [{ source: suspension >= liberation ? 'Speed Suspension (item)' : 'Studded Leather Armor of Liberation (item)',
-        feet: Math.max(suspension, liberation) }] : []),
+    ...(Math.max(suspension, liberation, stomachSpeed)
+      ? [{ source: stomachSpeed > 0 && stomachSpeed >= Math.max(suspension, liberation) ? 'Ghoul Stomach (item)'
+        : suspension >= liberation ? 'Speed Suspension (item)' : 'Studded Leather Armor of Liberation (item)',
+        feet: Math.max(suspension, liberation, stomachSpeed) }] : []),
     ...(augmentedMobility ? [{ source: 'Augmented Mobility', feet: augmentedMobility }] : [])]
     .filter(bonus => (!options.ignorePenalties || bonus.feet >= 0) && (!form || /\((?:status|circumstance)\)$/.test(bonus.source)))
 }
@@ -4894,6 +4906,8 @@ export function movementSpeeds(c: Character, entries: ContentEntry[], options: M
     && activeFeatsNamed(c, 'Gg-os Frame').length > 0
   const armorPenalty = starfinderArmorPenalties(c, entries).speed
   const landStatus = speedBonuses(c, entries, options).find(bonus => bonus.source.endsWith('(status)'))?.feet ?? 0
+  const stomachSpeed = ghoulStomach(c)?.speed ?? 0
+  const stomachMovement = stomachSpeed
   const fieldSpeed = witchwarperParadox(c)?.name === 'Precog' && c.witchwarper?.movingInQuantumField ? 5 : 0
   const skeletonStatus = activeFeatsNamed(c, 'Reinforced Skeleton').length ? 5 : 0
   const operativeStatus = c.systems.includes('sf2e') && c.className === 'Operative' && c.level >= 11
@@ -4904,14 +4918,14 @@ export function movementSpeeds(c: Character, entries: ContentEntry[], options: M
     && weaponEntry(entries, weapon.name, weapon.id)?.data.named_weapon_source === "South Wind's Scorch Song") ? 10 : 0
   const fixedStatus = Math.max(dash ? 10 : 0, fieldSpeed, skeletonStatus, operativeStatus, tripleTime, riverStatus, zephyrStatus)
   const fixed = (name: string, feet: number, source: string) => ({
-    name, feet: Math.max(5, feet + fixedStatus + armorPenalty), status: fixedStatus,
+    name, feet: Math.max(5, feet + fixedStatus + armorPenalty + stomachMovement), status: fixedStatus,
     source: `${source}${fixedStatus && operativeStatus === fixedStatus ? `, On the Move (+${fixedStatus} status)`
       : fixedStatus && dash && fixedStatus === 10 ? ', Uncanny Dash (+10 status)'
       : fieldSpeed && fixedStatus === fieldSpeed ? ', Quantum Field (+5 status)'
       : skeletonStatus && fixedStatus === skeletonStatus ? ', Reinforced Skeleton (+5 status)'
       : tripleTime && fixedStatus === tripleTime ? ', Triple Time (+10 status)'
       : riverStatus && fixedStatus === riverStatus ? ', River Carving Mountains (+10 status)'
-      : zephyrStatus && fixedStatus === zephyrStatus ? ', Warming Zephyr (+10 status)' : ''}${armorPenalty ? `, armor (${armorPenalty})` : ''}`,
+      : zephyrStatus && fixedStatus === zephyrStatus ? ', Warming Zephyr (+10 status)' : ''}${armorPenalty ? `, armor (${armorPenalty})` : ''}${stomachMovement ? `, Ghoul Stomach (${signed(stomachMovement)} item)` : ''}`,
   })
   const atLandSpeed = (name: string, source: string) => ({ name, feet: land, source, status: landStatus })
   const features = activeAnimalFeatures(c, entries)
@@ -5146,7 +5160,7 @@ export function movementSpeeds(c: Character, entries: ContentEntry[], options: M
     for (const item of mobilityEnhancers(c)) {
       const name = item.speed && merged.has(item.speed) ? item.speed : MOBILITY_ENHANCER_SPEEDS.find(mode => merged.has(mode))
       const previous = name && merged.get(name)
-      if (name && previous) merged.set(name, { ...previous, feet: previous.feet + item.bonus,
+      if (name && previous) merged.set(name, { ...previous, feet: previous.feet + Math.max(0, item.bonus - Math.max(0, stomachMovement)),
         source: `${previous.source}, ${item.name} (+${item.bonus} item)` })
     }
   }
@@ -8143,6 +8157,8 @@ export function savingThrowBreakdown(c: Character, entries: ContentEntry[], name
     : undefined
   const notes = [
     ...additionalArmorSaveNotes(armor && armorEntry(c, entries, armor.name, armor.id), armor, name),
+    ...(name === 'Fortitude' && ghoulStomach(c)
+      ? [`Ghoul Stomach: ${signed(total + ghoulStomach(c)!.bonus)} against ingested poisons and to Retch while sickened (+${ghoulStomach(c)!.bonus} circumstance; circumstance bonuses do not stack).`] : []),
     ...(name === 'Will' && neuralDampener(c)?.augmentation.mentalDefenseActive
       ? [`Neural Dampener: ${signed(total + Math.max(0, neuralDampener(c)!.bonus - mindward))} to Will saves and +${neuralDampener(c)!.bonus} circumstance to Will DC against mental effects; circumstance bonuses do not stack.`] : []),
     ...(name === 'Will' && c.zealousConvictionRank !== undefined && Number.isInteger(c.zealousConvictionRank)

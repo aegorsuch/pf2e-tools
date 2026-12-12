@@ -45,6 +45,14 @@ const withoutRankNotes = (html: string) => html.replace(
   /<button[^>]*aria-label="[^"]+ proficiency note"[^>]*>\*<\/button><span[^>]*>[\s\S]*?<\/span>/g, '',
 )
 
+it('shows Ghoul Stomach jump bonuses only when installed', () => {
+  const stomach = { id: 'stomach', entryId: 'stomach', name: 'Ghoul Stomach', slot: 'standard' }
+  const c: Character = { ...base, systems: ['sf2e'], level: 19, augmentations: [stomach] }
+  const render = (character: Character) => renderToStaticMarkup(<SkillsSection c={character} entries={[]} save={() => {}} />)
+  expect(render(c)).toContain('to High Jump or Long Jump (+3 item; item bonuses do not stack)')
+  expect(render({ ...c, augmentations: [] })).not.toContain('to High Jump or Long Jump')
+})
+
 it('keeps armor and shield management out of defense while retaining defense stats', () => {
   const html = renderToStaticMarkup(<SkillsSection c={base} entries={[ranger]} save={() => {}} part="defense" />)
   expect(html).not.toContain('<h4>Armor</h4>')

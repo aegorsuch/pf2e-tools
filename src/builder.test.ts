@@ -5416,6 +5416,32 @@ it('applies Starfinder Mobility Enhancer armor upgrades and augmentations to spe
     .toBe(movementSpeeds({ ...winged, augmentations: [] }, []).find(move => move.name === 'Fly')!.feet + 10)
 })
 
+it('scales Ghoul Stomach speed and conditional Fortitude bonuses without stacking item bonuses', () => {
+  const stomach = { id: 'stomach', entryId: 'stomach', name: 'Ghoul Stomach', slot: 'standard' }
+  const c: Character = { ...base, systems: ['sf2e'], feats: [{ name: 'Basic Insectile Flight', type: 'Ancestry Feat', level: 1 }],
+    augmentations: [stomach] }
+  for (const [level, bonus, speedBonus] of [[7, 1, 5], [11, 2, 5], [15, 2, 10], [19, 3, 10]] as const) {
+    const character = { ...c, level }
+    const without = { ...character, augmentations: [] }
+    expect(speed(character, [])).toBe(speed(without, []) + speedBonus)
+    expect(movementSpeeds(character, []).find(move => move.name === 'Fly')!.feet)
+      .toBe(movementSpeeds(without, []).find(move => move.name === 'Fly')!.feet + speedBonus)
+    const fortitude = savingThrowBreakdown(character, [], 'Fortitude')
+    expect(fortitude.total).toBe(savingThrowBreakdown(without, [], 'Fortitude').total)
+    expect(fortitude.notes?.join(' ')).toContain(`(+${bonus} circumstance;`)
+  }
+  const suspension = { id: 's', entryId: 's', name: 'Speed Suspension', slot: 'standard' }
+  expect(speed({ ...c, level: 15, augmentations: [stomach, suspension] }, []))
+    .toBe(speed({ ...c, level: 15, augmentations: [suspension] }, []))
+  const enhancer = { id: 'm', entryId: 'm', name: 'Mobility Enhancer (Advanced)', slot: 'standard', speed: 'Fly' }
+  const both = { ...c, level: 15, augmentations: [stomach, enhancer] }
+  expect(movementSpeeds(both, []).find(move => move.name === 'Fly')!.feet)
+    .toBe(movementSpeeds({ ...both, augmentations: [enhancer] }, []).find(move => move.name === 'Fly')!.feet)
+  expect(savingThrowBreakdown({ ...c, systems: ['pf2e'] }, [], 'Fortitude').notes?.join(' ') ?? '').not.toContain('Ghoul Stomach')
+  expect(speed({ ...c, level: 7, augmentations: [{ ...stomach, name: 'Ghoul Stomach (Superior)' }] }, []))
+    .toBe(speed({ ...c, level: 7, augmentations: [] }, []) + 10)
+})
+
 it('treats Plasma Caster as one-handed when its house rule is enabled', () => {
   const c: Character = { ...base, systems: ['sf2e'] }
   const previous = getSettings().plasmaCasterOneHanded

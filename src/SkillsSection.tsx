@@ -1,4 +1,4 @@
-import { resistances, activeBattleForm,
+import { resistances, activeBattleForm, ghoulStomach,
   ABILITY_LABEL, ARMOR_GROUPS, RANKS, WEAPON_GROUPS, abilityMod, activeFeatsNamed, animalSkinBenefits, armorRanks, weaponRanks, backgroundSkills, freeHeartBackground, autoClassSkills, byName, canIncreaseTo, classDifficultyClass, classFeatures, commonLoreOptions, featEffectChange, featLores, isFeatEffectActive, senses, movementSpeeds, speed, speedBonuses, ragingAthleteBenefits, magneticLevitatorsActive, armorSpecialization,
   ancestralSkills, trainedFeatLores, deityGrantedLores, FAVORED_TERRAINS, EXPERT_GRANT_FEATS, hellknightArmorWorn, signiferExpertSlots, pathfinderAgentExpertSlots, augmentationSurgeonExpertSlots, backgroundLoreIncreaseSlots, MASTERMIND_SKILLS, favoredTerrainBenefits, favoredTerrainChange, selectedFavoredTerrain, featTakenLevel, hitPointBonuses, isPioneerHuman, maxHp, terrainExpertiseBenefits,
   proficiencyBonus, untrainedSkillProficiency, ranksAt, temporarySkillTrainings, normalizeLongevitySkills, normalizePathfinderAgentSkills, normalizeConditionalSkillChoices, longevityExpertLevel, LONGEVITY_EXPERT_SLOT, isSkilledHuman, officerEducationSlots, mechanicIngenuitySlots, armorSaveBonus, armorClassBreakdown, savingThrowBreakdown, perceptionItemBonus, perceptionCircumstance, raisedShieldBonus, shieldRaised, signed, skillIncreaseLevels, skillRankBudget, statDefs, isSpellActive, oakenResilience, clanDaggerFiligreeBonus, starfinderArmorPenalties, testSubjectAdaptation, offensiveDefenseAttack, ownedWeapons, weaponEquipped, installedWeaponUpgrades, conditionPenalty, conditionValue, selectedSubclass, type SectionProps,
@@ -239,7 +239,7 @@ export function SensesAndSpeed({ c, entries, save }: SectionProps) {
         {movement.name === 'Land' && !movement.source?.startsWith('Mounted: ') && magneticLevitatorsActive(c, entries) && ' (hover)'}
         {(movement.source || bonuses.length > 0) && <SourceNote source={`${movement.name} Speed`}
           note={[movement.source, ...(movement.name === 'Land' && form?.source === 'Ancestral Embrace Avatar' ? [form.note] : []),
-            ...bonuses.map(bonus => `+${bonus.feet} ${bonus.source}`)].filter(Boolean).join('; ')} />}
+            ...bonuses.map(bonus => `${signed(bonus.feet)} ${bonus.source}`)].filter(Boolean).join('; ')} />}
       </span>
     })}{activeMutagens(c, entries).some(mutagen => mutagen.name === 'Quicksilver Mutagen') && mutantPhysique(c) && <SourceNote source="Mutant Physique"
       note="Step up to 10 feet; fit through tight spaces as if one size smaller, in addition to the effects of Squeezing." />}
@@ -716,6 +716,8 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
           {namedArmorNotes.map(note => <SourceNote key={note} source={namedArmor?.name ?? ''} note={note} />)}
           {namedArmorEntry?.data.named_armor_source === "Mariner's Splint" && namedArmor?.worn && s.name === 'Athletics'
             && <SourceNote source="Mariner's Splint" note={`${itemTotal(1)} to Climb or Swim (+1 item; item bonuses do not stack).`} />}
+          {s.name === 'Athletics' && ghoulStomach(c) && <SourceNote source="Ghoul Stomach"
+            note={`${itemTotal(ghoulStomach(c)!.bonus)} to High Jump or Long Jump (+${ghoulStomach(c)!.bonus} item; item bonuses do not stack).`} />}
           {!!leopardItem && <SourceNote source="Leopard's Armor" note="+2 item bonus to Stealth while active; item bonuses do not stack." />}
           {!!lionItem && <SourceNote source="Lion's Armor" note={`+${lionItem} item bonus to Intimidation; item bonuses do not stack.`} />}
           {s.kind !== 'save' && mutagenDrawback && <SourceNote source={mutagenDrawback.source} note={`-${mutagenDrawback.value} penalty.`} />}

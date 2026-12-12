@@ -47,6 +47,41 @@ describe('graded gear follows character level', () => {
     expect(c.augmentations?.[0].name).toBe('Dermal Plating')
   })
 
+  it('upgrades Ghoul Stomach grades by level', () => {
+    const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
+    const entries = mapAonHits(hits.filter(hit => /^Ghoul Stomach(?: \((?:Commercial|Tactical|Advanced|Superior)\))?$/
+      .test(String(hit._source?.name))), 'sf2e')
+    expect(entries.filter(entry => isLowestGrade(entries, entry)).map(entry => entry.name)).toEqual(['Ghoul Stomach'])
+    const base = entries.find(entry => entry.name === 'Ghoul Stomach')!
+    const c = { level: 7, equipment: [], augmentations: [
+      { id: 'a', entryId: base.id, name: base.name, slot: 'standard' },
+    ] } as unknown as Character
+    for (const [level, name] of [[7, 'Ghoul Stomach'], [11, 'Ghoul Stomach (Tactical)'],
+      [15, 'Ghoul Stomach (Advanced)'], [19, 'Ghoul Stomach (Superior)']] as const) {
+      expect(withUpgradedGradedGear({ ...c, level }, entries).augmentations?.[0]).toMatchObject({ name })
+    }
+  })
+
+  it('offers one Necrolung and upgrades old and current versions to Tech Core grades', () => {
+    const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
+    const entries = mapAonHits(hits.filter(hit => /^Necrolung(?: \((?:commercial|commerical|tactical|advanced|superior)\))?$/i
+      .test(String(hit._source?.name))), 'sf2e')
+    const options = entries.filter(entry => isLowestGrade(entries, entry))
+    expect(options.map(entry => entry.id)).toEqual(['aon:sf2e:treasure--347-necrolung'])
+    const legacy = entries.find(entry => entry.id === 'aon:sf2e:treasure--168-necrolung')!
+    const c = { level: 0, equipment: [], augmentations: [
+      { id: 'a', entryId: legacy.id, name: legacy.name, slot: 'exempt' },
+    ] } as unknown as Character
+    for (const [level, name, slot] of [[0, 'Necrolung', 'exempt'],
+      [3, 'Necrolung (Tactical)', 'standard'], [10, 'Necrolung (Advanced)', 'standard']] as const) {
+      expect(withUpgradedGradedGear({ ...c, level }, entries).augmentations?.[0]).toMatchObject({ name, slot })
+    }
+    const advanced = entries.find(entry => entry.name === 'Necrolung (Advanced)')!
+    expect(withUpgradedGradedGear({ ...c, level: 3, augmentations: [
+      { id: 'a', entryId: advanced.id, name: advanced.name, slot: 'standard' },
+    ] }, entries).augmentations?.[0].name).toBe('Necrolung (Advanced)')
+  })
+
   it('upgrades owned augmentations and equipment by level without downgrading', () => {
     const c = { level: 9, systems: ['sf2e'], equipment: [{ name: 'Everair Mask (Lesser)', qty: 1 }],
       augmentations: [{ id: 'a', entryId: 'item:Speed Suspension (Commercial)', name: 'Speed Suspension (Commercial)', slot: 'standard' }] } as unknown as Character

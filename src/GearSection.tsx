@@ -572,7 +572,13 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
       const spellUses = itemSpell && itemSpellUses(c, itemSpell)
       const count = /^Bone Blade(?:\s*\([^)]*\))?$/i.test(item.name)
         ? installed.filter(other => other.name === item.name && other.entryId === item.entryId && other.slot === item.slot).length : 1
+      const shriek = /^Shrieking Modulator(?: \((?:Commercial|Tactical|Advanced|Superior)\))?$/i.test(item.name)
+      const shriekGrade = /\((Tactical|Advanced|Superior)\)$/i.exec(item.name)?.[1].toLowerCase()
+      const shriekLevel = Math.max(c.level, shriekGrade === 'superior' ? 19 : shriekGrade === 'advanced' ? 15 : shriekGrade === 'tactical' ? 9 : 3)
       return <li key={item.id}><div className="rune"><EntryDescription name={item.name} entry={entry} entries={entries} />
+        {shriek && <DamageRoll name="Shriek" actions="Two Actions" showFormula toggleResult resultOnButton omitDamageLabel
+          damage={{ label: 'Damage', dice: shriekLevel >= 19 ? 8 : shriekLevel >= 15 ? 5 : shriekLevel >= 9 ? 3 : 1,
+            sides: 10, type: 'sonic' }} />}
         {count > 1 && <span aria-label={`${count} ${item.name}`}> ×{count}</span>}
         {/^\s*Neural Dampener(?:\s*\((?:Commercial|Tactical|Advanced)\))?\s*$/i.test(item.name) && <label>
           <input type="checkbox" aria-label="Raise Mental Defenses" checked={!!item.mentalDefenseActive}
