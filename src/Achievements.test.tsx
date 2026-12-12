@@ -77,3 +77,41 @@ it('shows automatic Lastwall training for Rangers and preserves manually selecte
   await act(async () => root.unmount())
   container.remove()
 })
+
+it('shows Cleric Dedication trainings checked and unlocks them when the house rule is disabled', async () => {
+  const previous = getSettings().clericTrainingAchievements
+  onTestFinished(() => updateSettings({ clericTrainingAchievements: previous }))
+  updateSettings({ clericTrainingAchievements: true })
+  const c: Character = { id: 'cleric-dedication', name: 'Test', className: 'Fighter', systems: ['pf2e'], level: 2,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Cleric Dedication', type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const entries = ['Member of the Knights of Lastwall.', 'You are a member of the College of Mysteries'].map((access, index) => ({
+    id: `access-${index}`, name: `Feat ${index}`, kind: 'feat' as const, systems: ['pf2e'] as Character['systems'],
+    source: 'official' as const, level: 1, traits: [], description: '', effects: [], updatedAt: 0, data: { access },
+  }))
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<Achievements c={c} entries={entries} save={() => {}} />))
+    const details = container.querySelector('details')!
+    await act(async () => { details.open = true; details.dispatchEvent(new Event('toggle')) })
+    for (const label of ['Trained with the Knights of Lastwall', 'Trained with the College of Mysteries']) {
+      const input = [...container.querySelectorAll<HTMLInputElement>('input[type=checkbox]')]
+        .find(item => item.closest('label')?.textContent?.includes(label))!
+      expect(input.checked).toBe(true)
+      expect(input.disabled).toBe(true)
+    }
+    await act(async () => updateSettings({ clericTrainingAchievements: false }))
+    for (const label of ['Trained with the Knights of Lastwall', 'Trained with the College of Mysteries']) {
+      const input = [...container.querySelectorAll<HTMLInputElement>('input[type=checkbox]')]
+        .find(item => item.closest('label')?.textContent?.includes(label))!
+      expect(input.checked).toBe(false)
+      expect(input.disabled).toBe(false)
+    }
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+  }
+})

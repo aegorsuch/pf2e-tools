@@ -1,5 +1,5 @@
 import { expect, it, onTestFinished } from 'vitest'
-import { achievementKey, achievementOptions, ethnicityLabel, ethnicityOptions, featAccess, featRarity } from './featAccess'
+import { achievementKey, achievementOptions, automaticAchievements, ethnicityLabel, ethnicityOptions, featAccess, featRarity } from './featAccess'
 import { eligibleFeats, featSelectionPrerequisiteChecker } from './builder'
 import type { Character, ContentEntry } from './types'
 import { getSettings, updateSettings } from './settings'
@@ -320,6 +320,35 @@ it('grants Ranger training achievements without satisfying unrelated requirement
   expect(featAccess(ranger, elemental)?.automatic).toBe(false)
   expect(featAccess({ ...ranger, achievements: ['Trained in Tian Xia elementalism'] }, elemental)?.automatic).toBe(true)
   expect(featAccess({ ...ranger, achievements: ['Trained with the Knights of Lastwall'] }, lastwall)?.automatic).toBe(true)
+})
+
+it('grants Cleric and active Cleric Dedication both training achievements only while enabled', () => {
+  const previous = getSettings().clericTrainingAchievements
+  const previousRanger = getSettings().rangerTrainingAchievements
+  onTestFinished(() => updateSettings({ clericTrainingAchievements: previous, rangerTrainingAchievements: previousRanger }))
+  updateSettings({ clericTrainingAchievements: true, rangerTrainingAchievements: true })
+  const lastwall = { ...feat, data: { access: 'Member of the Knights of Lastwall.' } }
+  const college = { ...feat, data: { access: 'You are a member of the College of Mysteries' } }
+  const ranked = { ...feat, data: { access: 'Member of the Knights of Lastwall of knight rank.' } }
+  const dedication = { name: 'Cleric Dedication', type: 'Archetype Feat', level: 2, slot: 'archetype:4:0' }
+  const cleric = { ...character, className: 'Cleric' }
+  const multiclass = { ...character, level: 4, className: 'Fighter', feats: [dedication] }
+  for (const c of [cleric, multiclass]) {
+    expect(featAccess(c, lastwall)).toMatchObject({ automatic: true, source: 'achievement' })
+    expect(featAccess(c, college)).toMatchObject({ automatic: true, source: 'achievement' })
+    expect(featAccess(c, ranked)?.automatic).toBe(false)
+    expect(automaticAchievements(c)).not.toContain('Trained with the Nidalese Horselords')
+  }
+  expect(featAccess({ ...multiclass, level: 3 }, lastwall)?.automatic).toBe(false)
+  expect(featAccess({ ...multiclass, systems: ['sf2e'] }, college)?.automatic).toBe(false)
+  expect(featAccess({ ...character, className: 'Fighter' }, college)?.automatic).toBe(false)
+  const ranger = { ...multiclass, className: 'Ranger' }
+  expect(automaticAchievements(ranger).filter(value => value === 'Trained with the Knights of Lastwall')).toHaveLength(1)
+  updateSettings({ clericTrainingAchievements: false })
+  expect(featAccess(cleric, lastwall)?.automatic).toBe(false)
+  expect(featAccess(multiclass, college)?.automatic).toBe(false)
+  expect(featAccess({ ...multiclass, achievements: ['Trained with the College of Mysteries'] }, college)?.automatic).toBe(true)
+  expect(featAccess(ranger, lastwall)?.automatic).toBe(true)
 })
 
 it.each([

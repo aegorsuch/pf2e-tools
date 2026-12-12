@@ -924,7 +924,9 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
               : selectedChoice && choiceLabel(selection?.name ?? '', selectedChoice)
           const fixedOrSelectedLabel = selection && (fixedLabel(selection.name, selection.sourceId) ?? selectedLabel)
           const selectedName = selection
-            ? `${displayName(selection.name)}${fixedOrSelectedLabel ? ` (${fixedOrSelectedLabel})` : ''}` : current
+            ? `${displayName(selection.name)}${fixedOrSelectedLabel ? ` (${fixedOrSelectedLabel})` : ''}${
+              selection.name === 'Gorge' && c.systems.includes('sf2e') && featTakenLevel(selection) <= c.level
+                ? ` (${10 + Math.floor(c.level / 2)})` : ''}` : current
           const ancestryLevel = Math.min(c.level, s.level)
           if (selection && s.category === 'ancestry' && !ancestryTraitsByLevel.has(ancestryLevel))
             ancestryTraitsByLevel.set(ancestryLevel, ancestryFeatTraits({ ...c, level: ancestryLevel }))

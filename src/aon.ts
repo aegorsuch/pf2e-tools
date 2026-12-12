@@ -197,7 +197,7 @@ function featAttackEntries(feat: ContentEntry, markdown: string): ContentEntry[]
     const traitMatch = /\b(?:has|have)\s+(?:the\s+)?([^.]+?)\s+traits?\b/i.exec(details)?.[1]
       ?? /\band\s+has\s+(?:the\s+)?([^.]+?)(?:\s+traits?)\b/i.exec(details)?.[1]
     const traits = (traitMatch ?? '').split(/,\s*(?:and\s+)?|\s+and\s+/i).map(trait => trait.trim()).filter(Boolean)
-    const range = Number(/\brange(?: increment)?(?:\s+of)?\s+(\d+)\s+feet\b/i.exec(sentence)?.[1] ?? 0)
+    const range = Number(/\brange(?: increment)?(?:\s+of)?\s+(\d+)\s+feet\b/i.exec(details)?.[1] ?? 0)
     addAttack(attackName, damage[1], damage[2], group, traits,
       match[2]?.toLowerCase() === 'ranged' || range > 0, range, details)
   }
@@ -356,6 +356,11 @@ export function mapAonHit(hit: Hit, system: GameSystem, normalizeParagraph = pla
       const index = traits.findIndex(trait => /^scatter$/i.test(trait.trim()))
       traits[index] = `Scatter ${radius}`
     }
+  }
+  if (system === 'sf2e' && kind === 'weapon' && traits.some(trait => /^area$/i.test(trait.trim()))) {
+    const traitSection = /<traits\b[^>]*>([\s\S]*?)<\/traits>/i.exec(markdown)?.[1] ?? ''
+    const area = /<trait\b[^>]*\blabel="(area\s*\([^)]+\))"[^>]*>/i.exec(traitSection)?.[1]
+    if (area) traits[traits.findIndex(trait => /^area$/i.test(trait.trim()))] = area
   }
   const familiarRules = kind === 'familiar' ? markdown
     .replace(/<title\b[^>]*>[\s\S]*?<\/title>/i, '')

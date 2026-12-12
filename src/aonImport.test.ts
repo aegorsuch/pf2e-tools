@@ -33,6 +33,13 @@ it('imports Scatter radii from the matching weapon form', () => {
   expect(unknown?.traits).toEqual(['Scatter'])
 })
 
+it('retains the area shape of Starfinder weapons', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(sf2eSnapshot)
+  const scattergun = mapAonHits(hits.filter(hit => hit._source?.name === 'Scattergun'), 'sf2e')
+    .find(entry => entry.kind === 'weapon')
+  expect(scattergun?.traits).toContain('Area (cone)')
+})
+
 it('preserves paragraph normalization when importing repeated text', () => {
   const hits = [
     { _id: 'first', _source: { name: 'First', category: 'spell',

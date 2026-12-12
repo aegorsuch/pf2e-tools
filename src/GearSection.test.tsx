@@ -45,6 +45,17 @@ const character = (feats: Character['feats'], livingWeapon = false): Character =
   weapons: [{ id: 'w', name: 'Longsword', potency: 3, striking: 1, runes: ['Wounding', 'Flaming'], livingWeapon }],
 })
 
+it.each([['Area (line)', 60, 'Area (Line 60)'], ['Area (burst 10 feet)', 100, 'Area (Burst 10)']])(
+  'labels %s damage with its actual area', (trait, range, label) => {
+    const entry: ContentEntry = { ...weapon, systems: ['sf2e'], name: 'Test Area Weapon', traits: [trait],
+      data: { weapon_type: 'Ranged', weapon_category: 'Simple', damage: '1d8 piercing', range } }
+    const c: Character = { ...character([]), systems: ['sf2e'],
+      weapons: [{ id: 'area', name: entry.name, potency: 0, striking: 0, runes: [] }] }
+    const html = renderToStaticMarkup(<WeaponList c={c} entries={[entry]} save={() => {}} />)
+    expect(html).toContain(`${label} Damage 1d8 Piercing`)
+    expect(html).toContain('Crit Damage 2d8 Piercing')
+  })
+
 it('labels Bestial Mutagen attacks Claws and Teeth in both weapon views', () => {
   const c: Character = { ...character([]), weapons: [], activeMutagen: 'Bestial Mutagen',
     equipment: [{ name: 'Bestial Mutagen (Moderate)', qty: 1 }] }
@@ -183,7 +194,20 @@ it('shows sword critical effects when specialization is available', () => {
     weapons: [{ id: 'sword', name: sword.name, potency: 0, striking: 0, runes: [] }] }
   const render = (hero: Character) => renderToStaticMarkup(<WeaponList c={hero} entries={[sword]} save={() => {}} />)
   expect(render(c)).toContain('The target is off-guard until the start of your next turn.')
+  expect(render(c)).toContain('Crit Effects:<br/>Sword: The target is off-guard until the start of your next turn.')
   expect(render({ ...c, level: 4 })).not.toContain('The target is off-guard until the start of your next turn.')
+})
+
+it('shows each critical effect on its own labeled line', () => {
+  const polearm = { ...weapon, name: 'Test Polearm', data: { weapon_category: 'Martial', weapon_group: 'Polearm', damage: '1d8 slashing' } }
+  const c: Character = { ...character([]), className: 'Ranger', level: 20, huntPreyActive: true,
+    weapons: [{ id: 'polearm', name: polearm.name, potency: 3, striking: 3, runes: ['Decaying (Greater)', 'Frost'] }] }
+  for (const displayOnly of [false, true]) {
+    const markup = renderToStaticMarkup(<WeaponList c={c} entries={[polearm]} save={() => {}} displayOnly={displayOnly} />)
+    expect(markup).toContain('Crit Effects:<br/>Decaying (Greater): 4d4 persistent void damage, also affecting a raised shield.')
+    expect(markup).toContain('<br/>Frost: DC 24 Fortitude')
+    expect(markup).toContain('<br/>Polearm: Move the target 5 feet in a direction of your choice (forced movement).')
+  }
 })
 
 it.each(['Knife', 'Dart'])('adds %s group bleed to the crit note', group => {
@@ -239,7 +263,7 @@ it.each([['Poison', '1d10'], ['Poison (Greater)', '2d10']])('keeps %s critical d
     expect(markup).not.toContain(`Crit Effects: ${rune}:`)
     expect(markup).not.toContain(`${rune}: ${dice} persistent poison damage on a critical hit`)
     expect(markup).not.toContain('poison damage from this weapon ignores poison resistance.')
-    expect(markup).toContain('Frost: Critical hit: DC 24 Fortitude')
+    expect(markup).toContain('Frost: DC 24 Fortitude')
   }
 })
 

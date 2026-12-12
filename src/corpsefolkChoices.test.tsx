@@ -6,7 +6,7 @@ import { expect, it, vi } from 'vitest'
 import snapshot from '../public/data/aon-sf2e.json?raw'
 import pfSnapshot from '../public/data/aon-pf2e.json?raw'
 import { mapAonHits } from './aon'
-import { eligibleFeats, featChoiceOptions, hasParryWeapon, ownedWeapons, weaponAttack } from './builder'
+import { eligibleFeats, featChoiceOptions, hasParryWeapon, ownedWeapons, resistances, weaponAttack } from './builder'
 import { CREATIVE_COMBAT_CHOICES } from './corpsefolk'
 import { grantedFeatSpells } from './featSpells'
 import { DHAMPIR_FANGS, FIST } from './supplemental'
@@ -16,7 +16,7 @@ import type { Character } from './types'
 
 const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
 const names = ['Biting Corpsefolk', 'Partial Corpsefolk', 'Shambling Corpsefolk', 'A Life for a Life',
-  'Creative Combat', 'Forbidding Ward', 'Stabilize']
+  'Creative Combat', 'Forbidding Ward', 'Stabilize', 'Bone Shards', 'Coagulation', "Death's Indifference"]
 const entries = mapAonHits(hits.filter(hit => names.includes(String(hit._source?.name))
   && ['feat', 'spell'].includes(String(hit._source?.category))), 'sf2e')
 const base: Character = {
@@ -26,6 +26,34 @@ const base: Character = {
 }
 const feat = (name: string, choice: string, slot: string) => ({
   name, choice, slot, type: 'Ancestry Feat', level: 1,
+})
+
+it('adds active Coagulation and lineage-specific Death’s Indifference resistances', () => {
+  for (const [lineage, damage] of [['Biting Corpsefolk', 'Slashing'], ['Partial Corpsefolk', 'Piercing'],
+    ['Shambling Corpsefolk', 'Bludgeoning']]) {
+    const c = { ...base, level: 13, feats: [feat(lineage, '', 'ancestry:1:0'),
+      feat('Coagulation', '', 'ancestry:9:0'), feat("Death's Indifference", '', 'ancestry:13:0')] }
+    expect(resistances(c, entries).filter(r => ['Coagulation', "Death's Indifference"].includes(r.source))).toEqual([
+      { damage: 'Bleed', value: 13, source: 'Coagulation' },
+      { damage: 'Precision', value: 13, source: 'Coagulation' },
+      { damage, value: 6, source: "Death's Indifference" },
+    ])
+    expect(resistances({ ...c, level: 8 }, entries).filter(r => ['Coagulation', "Death's Indifference"].includes(r.source))).toEqual([])
+    expect(resistances({ ...c, feats: c.feats.slice(1) }, entries).filter(r => r.source === "Death's Indifference")).toEqual([])
+  }
+})
+
+it('renders Bone Shards area and critical damage in both weapon views', () => {
+  const c = { ...base, level: 13, feats: [feat('Bone Shards', '', 'ancestry:13:0')] }
+  const attack = entries.find(entry => entry.kind === 'weapon' && entry.data.granted_by_feat === 'Bone Shards')!
+  expect(attack).toMatchObject({ traits: expect.arrayContaining(['Area (cone)']), data: { range: 15 } })
+  expect(ownedWeapons(c, entries).some(w => w.name === 'Bone Shards')).toBe(true)
+  for (const displayOnly of [false, true]) {
+    const html = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} displayOnly={displayOnly} />)
+    expect(html).toContain('Area (Cone 15) Damage 1d8 Piercing')
+    expect(html).toContain('aria-label="Roll Bone Shards: Crit Damage"')
+    expect(html).toContain('Crit Damage 2d8 Piercing')
+  }
 })
 
 it('offers distinct repeat choices and enforces lineage exclusivity including the biting exception', () => {

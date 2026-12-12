@@ -177,6 +177,9 @@ it('uses Emblazon Energy variants and upgrades matching known domain spells', ()
   expect(attack(c, other).emblazon).toBeUndefined()
   const chosen = { ...c, feats: c.feats.map(feat => feat.name === 'Emblazon Energy' ? { ...feat, choice: 'Fire' } : feat) }
   expect(attack(chosen).additionalDamage).toContainEqual(expect.objectContaining({ source: 'Emblazon Energy', value: '1d4 fire' }))
+  const markup = renderToStaticMarkup(createElement(WeaponList, { c: chosen, entries, save: () => {} }))
+  expect(markup).not.toContain('aria-label="Emblazon Energy note"')
+  expect(markup).not.toContain('Replaces Emblazon Armament')
   const withDomain = { ...chosen, feats: [...chosen.feats,
     { name: 'Domain Initiate', type: 'Class Feat', level: 1, slot: 'class:4:0', choice: 'Fire' }] }
   expect(attack(withDomain).additionalDamage).toContainEqual(expect.objectContaining({ source: 'Emblazon Energy', value: '1d6 fire' }))

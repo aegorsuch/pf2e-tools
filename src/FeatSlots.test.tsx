@@ -589,6 +589,19 @@ it('rolls Consume Flesh healing by character level', () => {
   expect(render({ ...c, level: 4 })).not.toContain('aria-label="Roll Consume Flesh: Healing"')
 })
 
+it('shows Gorge temporary Hit Points at the character’s current level', () => {
+  const gorge = mapAonHit({ _id: 'gorge', _source: { category: 'feat', name: 'Gorge', level: 13,
+    trait: ['Corpsefolk'], markdown: 'Gain temporary Hit Points.' } }, 'sf2e')!
+  const c: Character = { ...emptyRanger(), systems: ['sf2e'], level: 20,
+    feats: [{ name: 'Gorge', type: 'Ancestry Feat', level: 13, slot: 'ancestry:13:0' }] }
+  const render = (hero: Character) => renderToStaticMarkup(
+    <FeatSlots c={hero} entries={[gorge]} categories={['ancestry']} save={() => {}} />)
+  expect(render(c)).toContain('Gorge (20)')
+  expect(render({ ...c, level: 13 })).toContain('Gorge (16)')
+  expect(render({ ...c, level: 12 })).not.toContain('Gorge (16)')
+  expect(render({ ...c, systems: ['pf2e'] })).not.toContain('Gorge (20)')
+})
+
 it('rolls Acidic Spit damage at the appropriate level', () => {
   const feat = mapAonHit({ _id: 'acidic-spit', _source: { category: 'feat', name: 'Acidic Spit', level: 13,
     trait: ['Shirren', 'Acid'], markdown: '<actions string="Two Actions" />\n\n---\n\nSpit acid.' } }, 'sf2e')!

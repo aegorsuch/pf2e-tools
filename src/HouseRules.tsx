@@ -239,6 +239,7 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
   { key: 'familiarFastMovementAllSpeeds', label: 'Familiar Fast Movement Applies to All Speeds',
     description: 'Fast Movement increases each familiar Speed by 15 feet, including burrow Speed.' },
   { key: 'rangerBeastmaster', label: 'Ranger Beastmaster Dedication' },
+  { key: 'clericTrainingAchievements', label: 'Cleric and Cleric Dedication Lastwall and College of Mysteries Training' },
   { key: 'rangerTrainingAchievements', label: 'Ranger Lastwall, College of Mysteries, Nidalese Horselords, and Tian Xia Elementalism Training' },
   { key: 'orcTattooedHistorian', label: 'Orc Tattooed Historian Dedication' },
   { key: 'rangerCavalier', label: 'Ranger Cavalier Dedication' },

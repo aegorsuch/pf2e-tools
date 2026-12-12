@@ -1,5 +1,6 @@
 import type { Character, ContentEntry } from './types'
 import { getSettings } from './settings'
+import { featTakenLevel } from './featChoices'
 
 export interface FeatAccessCheck {
   requirement: string
@@ -22,9 +23,13 @@ export const MYSTERIES_TRAINING = 'Trained with the College of Mysteries'
 const PATHFINDER_MEMBERSHIP = 'Member of the Pathfinder Society'
 export const PATHFINDER_TRAINING = 'Trained with the Pathfinder Society'
 export function automaticAchievements(c: Character) {
+  const pathfinder = c.systems.includes('pf2e')
+  const ranger = pathfinder && c.className === 'Ranger' && getSettings().rangerTrainingAchievements
+  const cleric = pathfinder && getSettings().clericTrainingAchievements && (c.className === 'Cleric'
+    || c.feats.some(feat => feat.name === 'Cleric Dedication' && featTakenLevel(feat) <= c.level))
   return [PATHFINDER_TRAINING,
-    ...(c.systems.includes('pf2e') && c.className === 'Ranger' && getSettings().rangerTrainingAchievements
-      ? [LASTWALL_TRAINING, MYSTERIES_TRAINING, NIDALESE_HORSELORDS, TIAN_ELEMENTALISM_TRAINING] : [])]
+    ...(ranger || cleric ? [LASTWALL_TRAINING, MYSTERIES_TRAINING] : []),
+    ...(ranger ? [NIDALESE_HORSELORDS, TIAN_ELEMENTALISM_TRAINING] : [])]
 }
 const COBYSLARNI_OR_PATHFINDER = /^affiliation with cobyslarni or the pathfinder society[.!?]?$/i
 const SHACKLES_TRAVEL = 'Traveled through the Shackles'

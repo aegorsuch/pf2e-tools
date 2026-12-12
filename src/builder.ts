@@ -8309,13 +8309,22 @@ export function resistances(c: Character, entries: ContentEntry[]) {
     c.background ? byName(entries, 'background', c.background) : undefined,
     ...classFeatures(entries, c),
     ...c.feats.filter((feat) => featTakenLevel(feat) <= c.level
-      && !['Primal Aegis', 'Harden Flesh', 'Heart of the Kaiju', 'Wasteland Warrior', 'Radiation Resistant', 'Radioactive Resistance', 'Deflective Plating', 'Infernal Bulwark', 'Energy Neutralizer', 'Enhanced Energy Neutralizer', 'Unstoppable Juggernaut', 'Nephilim Resistance', 'Hardened Chassis', 'Magical Resistance', 'Only My Doom May Claim Me'].includes(feat.name))
+      && !['Coagulation', "Death's Indifference", 'Primal Aegis', 'Harden Flesh', 'Heart of the Kaiju', 'Wasteland Warrior', 'Radiation Resistant', 'Radioactive Resistance', 'Deflective Plating', 'Infernal Bulwark', 'Energy Neutralizer', 'Enhanced Energy Neutralizer', 'Unstoppable Juggernaut', 'Nephilim Resistance', 'Hardened Chassis', 'Magical Resistance', 'Only My Doom May Claim Me'].includes(feat.name))
       .map((feat) => selectedFeatEntry(c, entries, feat.name, feat.sourceId)),
     ...c.equipment.filter(g => !isNamedArmor(g.name) && !/^Neural Dampener(?:\s*\([^)]*\))?$/i.test(g.name)).map((g) => byName(entries, 'item', g.name)),
     wornArmor(c, entries) ? armorEntry(c, entries, wornArmor(c, entries)!.name, wornArmor(c, entries)!.id) : undefined,
   ].filter((e): e is ContentEntry => !!e)
   const half = Math.max(1, Math.floor(c.level / 2))
   const out: { damage: string; value: number; source: string }[] = []
+  if (c.systems.includes('sf2e')) {
+    if (activeFeatsNamed(c, 'Coagulation').length)
+      for (const damage of ['bleed', 'precision']) out.push({ damage, value: c.level, source: 'Coagulation' })
+    if (activeFeatsNamed(c, "Death's Indifference").length)
+      for (const [lineage, damage] of [['Biting Corpsefolk', 'slashing'], ['Partial Corpsefolk', 'piercing'],
+        ['Shambling Corpsefolk', 'bludgeoning']]) {
+        if (activeFeatsNamed(c, lineage).length) out.push({ damage, value: half, source: "Death's Indifference" })
+      }
+  }
   const energyMutagen = activeEnergyMutagen(c, entries)
   if (energyMutagen && !energyMutagen.benefitsEnded)
     out.push({ damage: energyMutagen.type.toLowerCase(), value: energyMutagen.resistance, source: energyMutagen.label })
@@ -13157,7 +13166,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
         value: `1d6 ${(['force', 'spirit', 'vitality', 'void'] as const).find(type => type === c.qiFormType) ?? 'force'}`,
         note: 'Applies to all your Strikes; weapons and unarmed attacks lose the nonlethal trait.' }] : []),
       ...(emblazon?.type === 'energy' ? [{ source: 'Emblazon Energy', value: `1d${emblazon.die} ${emblazon.energy}`,
-        note: 'Replaces Emblazon Armament’s normal weapon benefit.' }] : []),
+        note: undefined }] : []),
       ...(c.aimActive && c.systems.includes('sf2e') && c.className === 'Operative' && !formAttack
         && (ranged && !traits.some(trait => /^area(?:\s|$)/i.test(trait))
           || hasOperativeStriker(c, entries) && !ranged && (category === 'Unarmed' || weaponHands(entries, w, c) === 1)

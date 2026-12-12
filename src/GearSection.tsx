@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { alchemicalBombAttacks } from './alchemicalBombs'
 import {
   propertyRunes, eligibleWeaponRunes, upgradeRune, lowestRuneGrades, runeBaseName, runeName, canBeOsteoArmament, osteoArmamentRune, activeBattleForm, withoutBattleForm, STRIKING_LABEL, gearPickerEntries, isMagicItem, armorCategory, isRanged, weaponDamage, weaponRuneApplies, weaponRuneActive, maxPropertyRunes, ownedArmors, ownedWeapons, signed, weaponAttack, weaponCategory, isAutomaticUnarmed, isLockedWeapon, isGauntletTypeWeapon, hasBuiltInReinforcedStock,
@@ -284,9 +284,9 @@ function highestPersistent<T>(items: T[], valueOf: (item: T) => string) {
   })
 }
 
-function weaponCriticalDetails(parts: DamagePart[], animalStrength: boolean, brawlingEffect?: string, groupBleed?: number, bleedSides = 6, omitFlamingNote = false) {
+function weaponCriticalDetails(parts: DamagePart[], animalStrength: boolean, groupEffects: { source: string; text: string }[], groupBleed?: number, bleedSides = 6, omitFlamingNote = false) {
   const criticalParts = parts.filter(part => /\bcritical hit\b/i.test(part.note ?? ''))
-  if (!criticalParts.length && !animalStrength && !brawlingEffect && groupBleed === undefined) return undefined
+  if (!criticalParts.length && !animalStrength && !groupEffects.length && groupBleed === undefined) return undefined
   const damage = parts.flatMap(part => {
     const note = part.note ?? ''
     const critical = /\bcritical hit:\s*(\d+(?:d\d+)?\s+(?:persistent\s+)?\w+)\s+(?:damage|instead)/i.exec(note)
@@ -306,14 +306,15 @@ function weaponCriticalDetails(parts: DamagePart[], animalStrength: boolean, bra
   const uniqueDamage = [...groupedDamage].sort(([a], [b]) =>
     a.replace(/^persistent\s+/i, '').localeCompare(b.replace(/^persistent\s+/i, '')))
     .map(([type, values]) => values.join(/^persistent\b/i.test(type) ? ' or ' : ' + '))
-  const notes = criticalParts.filter(part => part.source !== 'Skeletal Claw' && part.source !== 'Bloodletting Kukri' && part.source !== 'Poison' && part.source !== 'Poison (Greater)' && part.source !== 'Flaming' && part.source !== 'Flaming (Greater)'
+  const effects = [...criticalParts.filter(part => part.source !== 'Skeletal Claw' && part.source !== 'Bloodletting Kukri' && part.source !== 'Poison' && part.source !== 'Poison (Greater)' && part.source !== 'Flaming' && part.source !== 'Flaming (Greater)'
     && !(omitFlamingNote && (part.source === 'Flaming' || part.source === 'Flaming (Greater)'))).map(part =>
-    `${part.source}: ${part.source === 'Vitalizing (Greater)'
-      ? 'Target is enfeebled 1 and stupefied 1 while the persistent damage lasts.' : part.note}`)
-  return [
-    ...(uniqueDamage.length ? [`Crit Damage: ${uniqueDamage.join(' + ')}.`] : []),
-    ...((brawlingEffect || notes.length) ? [`Crit Effects: ${[brawlingEffect, ...notes].filter(Boolean).join(' ')}`] : []),
-  ].join(' ')
+    ({ source: part.source, text: part.source === 'Vitalizing (Greater)'
+      ? 'Target is enfeebled 1 and stupefied 1 while the persistent damage lasts.' : (part.note ?? '').replace(/^Critical hit:\s*/i, '') })),
+    ...groupEffects]
+  const damageText = uniqueDamage.length ? `Crit Damage: ${uniqueDamage.join(' + ')}.` : ''
+  const text = [damageText, ...(effects.length ? [`Crit Effects: ${effects.map(effect => `${effect.source}: ${effect.text}`).join('\n')}`] : [])]
+    .filter(Boolean).join('\n')
+  return { text, damageText, effects }
 }
 
 function parseWeaponDamage(value: string, baseType: string) {
@@ -353,11 +354,12 @@ function criticalDamageParts(parts: DamagePart[], animalStrength: boolean, knife
   return highestPersistent(result, part => part.value)
 }
 
-export function WeaponDamage({ name, value, minimum, extras, kind, range, scatter = false, critical }: {
+export function WeaponDamage({ name, value, minimum, extras, kind, range, area, scatter = false, critical }: {
   name: string; value: string; minimum?: number; extras: DamagePart[]; kind?: 'Melee' | 'Ranged' | 'Thrown'; range?: number; scatter?: boolean
+  area?: string
   critical?: { traits: string[]; striking: number; hands: number | undefined; animalStrength: boolean; knifeBleed?: number; bleedSides?: number; pick?: boolean }
 }) {
-  const label = critical ? 'Crit Damage' : `${kind ? `${kind}${range ? ` (${range})` : ''} ` : ''}Damage`
+  const label = critical ? 'Crit Damage' : `${area ? `${area} ` : kind ? `${kind}${range ? ` (${range})` : ''} ` : ''}Damage`
   const originalFormula = [value, ...extras.map(extra => extra.value)]
     .map(item => formatDamageTypes(item).replace(/\s*\(conditional\)/ig, '')).join(' + ')
   const primary = parseWeaponDamage(value, '')
@@ -2078,6 +2080,13 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               || summary.attack.traits.some(trait => /^thrown(?:\s|$)/i.test(trait))) ? 'Thrown'
             : summary.attackForm ? 'Ranged' : undefined
         const attackLine = (summary: (typeof attackSummaries)[number]) => {
+          const areaTrait = summary.attack.traits.find(trait => /^area(?:\s|$)/i.test(trait.trim()))
+          const areaDetails = areaTrait && /^area\s*\(\s*([a-z]+)(?:\s+(\d+)(?:\s*(?:ft\.?|feet))?)?\s*\)$/i.exec(areaTrait.trim())
+          const areaShape = areaDetails?.[1]
+          const areaSize = areaDetails?.[2] ?? summary.attack.range
+          const area = areaTrait ? `Area${areaShape ? ` (${areaShape[0].toUpperCase()}${areaShape.slice(1).toLowerCase()}${areaSize ? ` ${areaSize}` : ''})` : ''}` : undefined
+          const criticalRoll = !!summary.attack.entry?.systems.includes('pf2e')
+            || !!areaTrait && !!summary.attack.entry?.systems.includes('sf2e')
           const tekko = /^tekko-kagi$/i.test(String(summary.attack.entry?.data.named_weapon_base ?? summary.attack.entry?.name ?? '').trim())
           const dc = classDifficultyClass(c, entries)
           const specialization = c.systems.includes('pf2e') && summary.attack.entry?.systems.includes('pf2e')
@@ -2112,14 +2121,15 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               : 'The target is off-guard until the start of your next turn.',
           }
           const groupKey = group.toLowerCase()
-          let specializationEffect = tekko ? groupEffects.brawling : specialization && groupEffects[groupKey]
-            ? ['brawling', 'club', 'sword'].includes(groupKey) ? `${group}: ${groupEffects[groupKey]}` : groupEffects[groupKey]
-            : undefined
+          let specializationEffect = tekko ? groupEffects.brawling : specialization ? groupEffects[groupKey] : undefined
           const avengerCondition = specializationEffect && c.className === 'Rogue' && !classCriticalSpecialization(c, summary.attack, weaponCategory(summary.attack.entry), group, !!summary.attack.entry && isRanged(summary.attack.entry))
             && rogueRackets(c, entries).includes('Avenger') && !summary.attack.traits.some(trait => /^(?:agile|finesse)$/i.test(trait))
           if (avengerCondition) specializationEffect = `If the target is off-guard: ${specializationEffect}`
-          const groupEffect = [specializationEffect, summary.attack.entry?.id === 'pf2e:graft:venom-glands'
-            ? 'The target is sickened 1.' : undefined].filter(Boolean).join(' ') || undefined
+          const groupEffect = [
+            ...(specializationEffect ? [{ source: tekko ? 'Brawling' : group, text: specializationEffect }] : []),
+            ...(summary.attack.entry?.id === 'pf2e:graft:venom-glands'
+              ? [{ source: 'Venom Glands', text: 'The target is sickened 1.' }] : []),
+          ]
           const knifeSpecialization = specialization && /^(?:knife|dart|crossbow)$/i.test(group)
           const criticalParts = [...summary.damageParts, ...(summary.attack.entry?.data.named_weapon_source === 'Bloodletting Kukri'
             ? [{ source: 'Bloodletting Kukri', value: '1d8 persistent bleed', note: 'Critical hit: 1d8 persistent bleed damage.' }] : [])]
@@ -2132,6 +2142,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             critical19={natural19Matters(c, entries, summary.weapon, summary.attack)} />
           {summary.attack.damage && <><br /><WeaponDamage name={`${displayName}${summary.form ? ` ${summary.form}` : ''}`} kind={attackKind(summary)}
             range={inlineRange(summary) ? summary.attack.range : undefined}
+            area={area}
             value={summary.attack.damage} minimum={summary.attack.entry?.systems.includes('pf2e') ? 1 : undefined}
             scatter={!!summary.attack.entry?.systems.includes('pf2e') && summary.attack.traits.some(trait => /^scatter(?:\s|$)/i.test(trait))}
             extras={[...summary.damageRunes, ...(summary.fulminatingShot ? [{ source: 'Fulminating Shot', value: summary.fulminatingShot }] : []),
@@ -2143,18 +2154,19 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               && !['Riding Drake Support Benefit', 'Pharasma (Moderate Boon)', 'Spiral Athame', 'Astral (Greater)'].includes(rune.source)
               && !/\bcritical hit\b/i.test(rune.note)
               ? <SourceNote key={`${rune.source}:${runeIndex}`} source={rune.source} note={rune.note} inlineSource={rune.source === 'Gravity Weapon' || rune.source === 'Pharasma (Moderate Boon)'} /> : null)}
-            {(critical || summary.attack.entry?.systems.includes('pf2e')) && <SourceNote source="Critical"
-              note={critical ?? 'Critical damage'} showSourceInNote={false}>
-              {summary.attack.entry?.systems.includes('pf2e') ? <>
-                <WeaponDamage name={displayName} value={summary.attack.damage} minimum={1}
+            {(critical || criticalRoll) && <SourceNote source="Critical"
+              note={critical?.text ?? 'Critical damage'} showSourceInNote={false}>
+              {criticalRoll ? <>
+                <WeaponDamage name={displayName} value={summary.attack.damage} minimum={summary.attack.entry?.systems.includes('pf2e') ? 1 : undefined}
                   extras={[...criticalParts, ...(summary.fulminatingShot ? [{ source: 'Fulminating Shot', value: summary.fulminatingShot }] : []),
                     ...(untamedPersistent ? [{ source: 'Persistent damage', value: untamedPersistent }] : [])]}
                   critical={{ traits: summary.attack.traits, striking: summary.weapon.striking,
                     hands: weaponHands(entries, summary.weapon, c), animalStrength: summary.attack.animalStrengthCritical,
                     knifeBleed: knifeSpecialization ? summary.attack.item : undefined,
                     bleedSides: /^crossbow$/i.test(group) ? 8 : 6, pick: !!specialization && /^pick$/i.test(group) }} />
-                {critical?.includes('Crit Effects: ') && <><br />Crit Effects: {critical.split('Crit Effects: ')[1]}</>}
-              </> : critical}
+              </> : critical?.damageText}
+              {!!critical?.effects.length && <> <br />Crit Effects:{critical.effects.map((effect, index) =>
+                <Fragment key={`${effect.source}:${index}`}><br />{effect.source}: {effect.text}</Fragment>)}</>}
             </SourceNote>}</>}
         </>
         }

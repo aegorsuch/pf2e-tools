@@ -199,6 +199,7 @@ it('alphabetizes clarified rule labels and keeps renamed rules searchable', () =
     'Disable fly speed from Animal Feature, Auspice Specialization, Celestial Form, Fiendish Form, Untamed Shift',
     'Cyborg Machine Heart or Mortal Heart Exclusive',
     'Druid Order Explorer Grants Skills',
+    'Cleric and Cleric Dedication Lastwall and College of Mysteries Training',
     'Deity Grants Lore',
     'Disable Ancient Elf, Multitalented',
     'Disable Warden spells for Beastmaster except for Heal Companion and Magic Hide',
@@ -227,7 +228,7 @@ it.each([
   { enabled: false, accepted: false },
   { enabled: false, accepted: true },
   { enabled: true, accepted: false },
-].flatMap(test => (['freeArchetype', 'rangerCavalier', 'commanderCavalier', 'deityLore', 'ignoreArchetypeFeatMinimums', 'automaticGear'] as const).map(key => ({ ...test, key }))))('confirms only rule disabling and preserves settings on cancellation: %j', ({ enabled, accepted, key }) => {
+].flatMap(test => (['freeArchetype', 'rangerCavalier', 'commanderCavalier', 'deityLore', 'ignoreArchetypeFeatMinimums', 'automaticGear', 'clericTrainingAchievements'] as const).map(key => ({ ...test, key }))))('confirms only rule disabling and preserves settings on cancellation: %j', ({ enabled, accepted, key }) => {
   const previous = getSettings()
   const confirm = vi.fn(() => accepted)
   vi.stubGlobal('window', { confirm })
