@@ -227,6 +227,13 @@ export const IRUXI_FANGS: ContentEntry = {
   data: { ...FIST.data, weapon_group: 'Brawling', damage: '1d8 piercing' },
 }
 
+export const DHAMPIR_FANGS: ContentEntry = {
+  ...FIST, id: 'supplemental:dhampir-fangs', name: 'Fangs', systems: ['pf2e'],
+  traits: ['Grapple', 'Unarmed'],
+  description: 'Fangs grants a fangs unarmed attack dealing 1d6 piercing damage.',
+  data: { ...FIST.data, weapon_group: 'Brawling', damage: '1d6 piercing' },
+}
+
 export const IRUXI_TAIL: ContentEntry = {
   ...FIST, id: 'supplemental:iruxi-tail', name: 'Tail',
   traits: ['Sweep', 'Unarmed'],
@@ -1066,7 +1073,7 @@ export const HARDLIGHT_GRADES: Record<HardlightGrade, { potency: number; strikin
 }
 
 export const SUPPLEMENTAL_WEAPONS = [HAFT_STRIKER_WEAPON, OVERSIZED_THROW, FIST, IRON_FIST, CAIRN_FIST, SPARK_FIST, ORC_TUSKS, TENGU_BITE, TENGU_DOGFANG_BITE,
-  IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, VENOM_SPUR, AUTOMATON_CLAW, AUTOMATON_PINCER, ...FIRST_WORLD_ARMAMENTS, ...FLESHWARP_LIVING_WEAPONS, ...LAMASHTU_MUTATIONS, ENERGY_BLAST, SKYFIRE_WING, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, DEVOURING_TENTACLE, CROWN_FANGS, FOREST_VINES,
+  IRUXI_CLAWS, IRUXI_FANGS, DHAMPIR_FANGS, IRUXI_TAIL, VENOM_SPUR, AUTOMATON_CLAW, AUTOMATON_PINCER, ...FIRST_WORLD_ARMAMENTS, ...FLESHWARP_LIVING_WEAPONS, ...LAMASHTU_MUTATIONS, ENERGY_BLAST, SKYFIRE_WING, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, DEVOURING_TENTACLE, CROWN_FANGS, FOREST_VINES,
   CLAN_PISTOL, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, UNTAMED_CLAWS, UNTAMED_JAWS, GAUNTLET]
 
 export function homebrewCompanions(entries: ContentEntry[]): ContentEntry[] {

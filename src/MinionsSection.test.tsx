@@ -3011,6 +3011,14 @@ it('lists Iruxi Armaments Fangs once when imported data also grants it', () => {
   expect(ownedWeapons(c, [imported]).filter(weapon => weapon.name === 'Fangs')).toHaveLength(1)
 })
 
+it('grants the Dhampir Fangs unarmed attack', () => {
+  const c: Character = { id: 'dh', name: 'Test', systems: ['pf2e'], level: 1, ancestry: 'Dhampir',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Fangs', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0' }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  expect(ownedWeapons(c, []).filter(weapon => weapon.name === 'Fangs')).toHaveLength(1)
+})
+
 it('checks Soldier Synchronization class feature prerequisites and hides the Finely Tuned write-in', () => {
   const sync: ContentEntry = { id: 'ss', name: 'Soldier Synchronization', kind: 'feat', systems: ['sf2e'], source: 'official', level: 4,
     traits: ['Archetype'], description: '', data: { prerequisite: 'Grenadier Dedication; primary target or suppressing fire class features' },
