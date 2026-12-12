@@ -215,7 +215,6 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
   { key: 'commanderCavalier', label: 'Commander Cavalier Dedication' },
   { key: 'cyborgTestSubject', label: 'Cybernetic Test-Subject Ysoki adds Cyborg Heritage' },
   { key: 'deityLore', label: 'Deity Grants Lore' },
-  { key: 'disableAncientElfMultitalented', label: 'Disable Ancient Elf, Multitalented' },
   { key: 'disableBeastmasterWardenSpells', label: 'Disable Warden spells for Beastmaster except for Heal Companion and Magic Hide' },
   { key: 'beastmasterMagicRequiresSpellcasting', label: 'Beastmaster Magic Requires Existing Spellcasting',
     description: 'Beastmaster magic and Warden feats require independent class spellcasting or a focus spell.' },

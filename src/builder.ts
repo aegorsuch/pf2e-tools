@@ -2486,7 +2486,6 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
       && !(slot.category === 'class' && e.id.startsWith('homebrew:bloodragers-insight-'))
       && !(e.id === 'homebrew:solarian-paragons-guard' && !getSettings().solarianParagonsGuard)
       && !(e.id === 'homebrew:stabbing-shot-stance' && !getSettings().stabbingShotStance)
-      && !(getSettings().disableAncientElfMultitalented && ['Ancient Elf', 'Multitalented'].includes(e.name))
       && !(slot.category === 'archetype' && e.source === 'official' && e.name === 'Heal Animal'
         && archetypesOf(e).includes('Beastmaster'))
       && !(getSettings().beastmasterMagicRequiresSpellcasting && slot.category === 'archetype'
@@ -3331,7 +3330,6 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
       && (!mechanicLevel || ['Computers', 'Crafting'].includes(skill))).sort((a, b) => a.localeCompare(b))
   }
   if (name === 'Elf Atavism' || name === 'Elven Atavism') return elfAtavismOptions(c, entries)
-    .filter(entry => !getSettings().disableAncientElfMultitalented || entry.name !== 'Ancient Elf')
     .map(entry => entry.name).sort((a, b) => a.localeCompare(b))
   if (name === 'Chosen of Lamashtu') return chosenOfLamashtuHeritages(c, entries)
     .map(entry => entry.name).sort((a, b) => a.localeCompare(b))

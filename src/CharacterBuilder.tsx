@@ -236,7 +236,6 @@ export function HeritagePick({ c, entries, save }: SectionProps) {
   }))
   const nomadVariants = STELLAR_NOMAD_LORES.map(lore => ({ lore, name: `Stellar Nomad Kasatha (${lore})` }))
   const options = heritagesFor(entries, c.ancestry)
-    .filter(entry => !getSettings().disableAncientElfMultitalented || entry.name !== 'Ancient Elf')
     .flatMap(entry => canChooseAdaptation && entry.name === 'Test-Subject Ysoki' && entry.systems.includes('sf2e')
       ? [...(c.heritage === entry.name && !c.testSubjectAdaptation ? [entry] : []),
         ...variants.map(variant => ({ ...entry, name: variant.name }))]

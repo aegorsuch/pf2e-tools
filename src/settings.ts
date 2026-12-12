@@ -10,7 +10,6 @@ export interface Settings {
   singleAugmentedBody: boolean
   freeSecondBoneBlade: boolean
   singleDistantTelepath: boolean
-  disableAncientElfMultitalented: boolean
   disableBeastmasterWardenSpells: boolean
   beastmasterMagicRequiresSpellcasting: boolean
   exclusiveCyborgHearts: boolean
@@ -177,7 +176,7 @@ const KEY = 'app-settings'
 const DEFAULTS: Settings = {
   remasteredArcaneTattoos: true,
   repeatableDeityDomain: true, repeatableAncestralCantrip: true, repeatableTouchOfTheSea: true, torchGoblinScaldingSpit: true, singleAdditionalArms: true, singleAugmentedBody: true, freeSecondBoneBlade: true, singleDistantTelepath: true,
-  disableAncientElfMultitalented: true, disableBeastmasterWardenSpells: true, beastmasterMagicRequiresSpellcasting: true,
+  disableBeastmasterWardenSpells: true, beastmasterMagicRequiresSpellcasting: true,
   exclusiveCyborgHearts: true, cyberbornTestSubjectFeat: true, autoClassSkills: false, orderExplorerSkills: true,
   autoLores: false, deityLore: true, ysokiAncestralLorePlaces: true, unconventionalWeaponCriticalSpecialization: true, freeArchetype: true, ignoreArchetypeFeatMinimums: true, rangerSnarecrafter: false, rangerTrainingAchievements: true, pathfinderAgent: true,
   bloodragerClassFeat: true, higherBloodRageBleed: true, warriorLegendClearTheWay: true, orcTattooedHistorian: true, shoantiUnifyingEmblem: true, historianEyeSlash: true, dwarfStalwartDefender: true,

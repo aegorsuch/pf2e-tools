@@ -708,9 +708,6 @@ it.each([
   ['Prescient Planner', 3, 'general'],
   ['Unconventional Weaponry', 1, 'ancestry'],
 ] as const)('offers one official %s across systems while preserving homebrew', (name, level, category) => {
-  const previous = getSettings().disableAncientElfMultitalented
-  onTestFinished(() => updateSettings({ disableAncientElfMultitalented: previous }))
-  updateSettings({ disableAncientElfMultitalented: false })
   const pf = { ...entry('feat', name, {}, level, [category === 'general' ? 'General' : 'Human']), description: 'Pathfinder wording.' }
   const sf: ContentEntry = { ...pf, id: `sf:${name}`, systems: ['sf2e'], description: 'Starfinder wording.',
     data: name === 'Cooperative Soul' ? { prerequisite: 'Cooperative Nature' } : {} }
@@ -3373,16 +3370,11 @@ it('keeps Mission Lore trained until Society becomes legendary', () => {
     const saved = JSON.stringify(c)
     const options = () => eligibleFeats(data, c, { key: 'general:9:0', category: 'general', level: 9 })
       .map(feat => feat.name)
-    updateSettings({ disableAncientElfMultitalented: true })
-    expect(options()).toEqual(['Adopted Ancestry', 'Cultural Adaptability', 'Orc Kinship', 'Social Chameleon'])
-    updateSettings({ disableAncientElfMultitalented: false })
     expect(options()).toEqual(names)
     expect(JSON.stringify(c)).toBe(saved)
   })
 
-  it.each(['Elf Atavism', 'Elven Atavism'])('%s hides only Ancient Elf when its grouped restriction is enabled', name => {
-    const previous = getSettings().disableAncientElfMultitalented
-    onTestFinished(() => updateSettings({ disableAncientElfMultitalented: previous }))
+  it.each(['Elf Atavism', 'Elven Atavism'])('%s offers Ancient Elf', name => {
     const elf = entry('ancestry', 'Elf')
     const ancient = entry('heritage', 'Ancient Elf', {}, 0, ['Elf'])
     const woodland = entry('heritage', 'Woodland Elf', {}, 0, ['Elf'])
@@ -3390,9 +3382,6 @@ it('keeps Mission Lore trained until Society becomes legendary', () => {
     const c: Character = { ...base, ancestry: 'Elf', level: 5, heritage: 'Ancient Elf',
       feats: [{ name, type: 'Ancestry Feat', level: 5, choice: 'Ancient Elf' }] }
     const saved = JSON.stringify(c)
-    updateSettings({ disableAncientElfMultitalented: true })
-    expect(featChoiceOptions(name, c, data, 'ancestry:5:0')).toEqual(['Woodland Elf'])
-    updateSettings({ disableAncientElfMultitalented: false })
     expect(featChoiceOptions(name, c, data, 'ancestry:5:0')).toEqual(['Ancient Elf', 'Woodland Elf'])
     expect(JSON.stringify(c)).toBe(saved)
   })
