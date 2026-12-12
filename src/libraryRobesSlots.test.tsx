@@ -191,3 +191,10 @@ it('lets a signature spell use the robe slot and reset it with class slots', asy
     vi.unstubAllGlobals()
   }
 })
+
+it('adds the Library Scroll Robes slot at the highest rank the character can cast, up to the item limit', () => {
+  const rank = (level: number) => classExtraSlots({ ...base, level }, catalog).find(extra => extra.key === 'library-robes')?.rank
+  expect(rank(5)).toBe(Math.max(...Object.entries(classSpellSlots({ ...base, level: 5 }) ?? {}).filter(([, n]) => n > 0).map(([r]) => Number(r))))
+  expect(rank(5)).toBe(3)
+  expect(rank(20)).toBe(9)
+})

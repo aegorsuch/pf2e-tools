@@ -4064,7 +4064,8 @@ export function classExtraSlots(c: Character, entries: ContentEntry[] = []) {
   }
   const robes = c.systems.includes('pf2e') ? wornArmor(c, entries) : undefined
   if (robes && isLibraryRobes(robes.name)) {
-    const maxRank = libraryRobesRank(c.level)
+    const castable = Object.entries(classSpellSlots(c) ?? {}).filter(([slotRank, count]) => Number(slotRank) > 0 && count > 0).map(([slotRank]) => Number(slotRank))
+    const maxRank = castable.length ? Math.min(libraryRobesRank(c.level), Math.max(...castable)) : libraryRobesRank(c.level)
     const savedRank = c.libraryScroll?.rank
     const rank = savedRank && Number.isInteger(savedRank) && savedRank > 0 ? Math.min(savedRank, maxRank) : maxRank
     extras.push({ key: 'library-robes', rank, source: 'Library Scroll Robes' })
