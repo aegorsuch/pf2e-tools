@@ -9954,6 +9954,9 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
     ? [venomousVeskJaws] : []
   const cards = activeFeatsNamed(c, "Fane's Fourberie").length && c.activeStance === "Fane's Fourberie"
     ? PLAYING_CARD_WEAPONS.filter(card => !!byName(entries, 'weapon', card.base)) : []
+  const fangsIds = new Set([DHAMPIR_FANGS.id, ...featAttacks.filter(entry =>
+    entry.name === 'Fangs' && entry.data.granted_by_feat === 'Fangs').map(entry => entry.id)])
+  let seenFangs = false
   const available = weapons.filter((weapon) =>
     !legacyTusksJaws.has(weapon.id) && !importedNephilimAttacks.has(weapon.id) && !importedFadrim.has(weapon.id)
     && (!weapon.id.startsWith('supplemental:first-world-') || fadrimAttacks.some(entry => entry.id === weapon.id))
@@ -9995,11 +9998,18 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
       : weapon.id === goblinJaws.id && weapon.name !== goblinJaws.name ? { ...weapon, name: goblinJaws.name }
       : ['witch:jaws', 'witch:jaws:wild'].includes(weapon.id) ? { ...weapon, name: 'Teeth' }
       : weapon.id === GAUNTLET.id && gauntlet && weapon.name !== gauntlet.name ? { ...weapon, name: gauntlet.name } : weapon)
+    .filter(weapon => {
+      if (!c.systems.includes('pf2e') || !activeFeatsNamed(c, 'Fangs').length || !fangsIds.has(weapon.id)) return true
+      if (seenFangs) return false
+      seenFangs = true
+      return true
+    })
   for (const entry of [...(ironFists ? [IRON_FIST] : []), ...(tusks ? [ORC_TUSKS] : []), ...iruxiAttacks, ...dhampirAttacks, ...automatonAttacks, ...fadrimAttacks, ...fleshwarpAttacks, ...lamashtuAttacks, ...(venomSpur ? [VENOM_SPUR] : []), ...energyBlasts, ...skyfireWings, ...fireTalons, ...stanceSpellAttacks, ...nephilimSelected, ...corpsefolkSelected, ...tenguBite, ...nativeJaws, ...shirrenAttacks, ...goblinAttacks, ...mutantAttacks, ...ijtikriAttacks, ...lashingAttacks, ...naniteAttacks, ...brutalAttacks, ...predatoryAttacks, ...witchSelected, ...venomousJaws,
     ...(haftStriker ? [HAFT_STRIKER_WEAPON] : []), ...(oversizedThrow ? [OVERSIZED_THROW] : []),
     ...untamedAttacks, ...cairnAttacks, ...sparkAttacks, ...bestialAttacks, ...(unholyHorns ? [UNHOLY_PLATE_HORNS] : []),
     ...(gauntlet ? [{ id: GAUNTLET.id, name: gauntlet.name }] : [])]) {
-    if (!available.some((weapon) => entry.id === goblinJaws.id || entry.id === shirrenJaws.id || iruxiAttackIds.has(entry.id) || fleshwarpAttackIds.has(entry.id) || witchAttackIds.has(entry.id) || pahtraAttacks.some(attack => attack.id === entry.id)
+    if (!available.some((weapon) => entry.id === DHAMPIR_FANGS.id ? fangsIds.has(weapon.id)
+      : entry.id === goblinJaws.id || entry.id === shirrenJaws.id || iruxiAttackIds.has(entry.id) || fleshwarpAttackIds.has(entry.id) || witchAttackIds.has(entry.id) || pahtraAttacks.some(attack => attack.id === entry.id)
       || nephilimAttacks.some(attack => attack.id === entry.id) || corpsefolkAttacks.some(attack => attack.id === entry.id) || bestialWeapon(entry.id) ? weapon.id === entry.id : weapon.name === entry.name)) {
       available.push({ id: entry.id, name: entry.name, potency: 0, striking: 0, runes: [] })
     }
@@ -11410,6 +11420,7 @@ function withFavoredWeaponProgression(c: Character, entries: ContentEntry[], wea
     && weapon.name === "South Wind's Scorch Song") return weapon
   const sanctification = deitySanctification(c, entries).selected
   if (!sanctification || c.level < 11) return weapon
+  if (rogueRackets(c, entries).includes('Avenger')) return { ...weapon, material: 'Orichalcum' }
   const runes = weapon.runes.filter(rune => !['Astral', 'Holy', 'Unholy'].includes(runeBaseName(rune)))
   return { ...weapon, material: 'Orichalcum',
     runes: [...runes, sanctification, c.level >= 15 ? 'Astral (Greater)' : 'Astral'] }
@@ -13152,7 +13163,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
             && traits.some(trait => /^(agile|finesse)$/i.test(trait)))
         ? [{ source: 'Aim', value: `${1 + [5, 11, 17].filter(level => c.level >= level).length}d${activeFeatsNamed(c, 'Devastating Aim').length ? 6 : 4} precision`,
           note: 'Against your mark within the weapon’s first range increment.' }] : []),
-      ...(poisonWeaponDice ? [{ source: 'Poison Weapon', value: `${poisonWeaponDice}d4 poison`, note: 'While Poison Weapon is active.' }] : []),
+      ...(poisonWeaponDice ? [{ source: 'Poison Weapon', value: `${poisonWeaponDice}d4 poison`, note: undefined }] : []),
       ...(w.id !== 'mechanic:turret' && isFeatEffectActive(c, "Infused with Belkzen's Might") ? [{
         source: "Infused with Belkzen's Might",
         value: `${1 + Math.floor(c.feats.filter(feat => featTakenLevel(feat) <= c.level

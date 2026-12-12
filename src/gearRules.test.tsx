@@ -1181,11 +1181,15 @@ it.each([
   expect(weaponAttack({ ...c, level: 19 }, entries, weapon).rank).toBe(className === 'Rogue' ? 3 : 4)
   expect(effectiveWeapon({ ...c, level: 10 }, entries, weapon)).toMatchObject({ material: 'Orichalcum' })
   expect(effectiveWeapon({ ...c, level: 10 }, entries, weapon).runes).not.toContain(sanctification)
-  expect(effectiveWeapon(c, entries, weapon)).toMatchObject({
-    material: 'Orichalcum', runes: expect.arrayContaining([sanctification, 'Astral (Greater)']),
-  })
-  expect(effectiveWeapon({ ...c, level: 14 }, entries, weapon).runes).toContain('Astral')
+  expect(effectiveWeapon(c, entries, weapon)).toMatchObject({ material: 'Orichalcum' })
+  expect(effectiveWeapon(c, entries, weapon).runes.includes(sanctification)).toBe(className === 'Ranger')
+  expect(effectiveWeapon(c, entries, weapon).runes.includes('Astral (Greater)')).toBe(className === 'Ranger')
+  expect(effectiveWeapon({ ...c, level: 14 }, entries, weapon).runes.includes('Astral')).toBe(className === 'Ranger')
   expect(effectiveWeapon({ ...c, level: 14 }, entries, weapon).runes).not.toContain('Astral (Greater)')
+  if (className === 'Rogue') {
+    const purchased = { ...weapon, potency: 3, runes: [sanctification, 'Astral'] }
+    expect(effectiveWeapon(c, entries, purchased).runes).toEqual(expect.arrayContaining([sanctification, 'Astral (Greater)']))
+  }
 })
 
 it.each([
@@ -3087,13 +3091,16 @@ it('shows Poison Weapon without doses and adds its damage while active', () => {
     .toEqual([])
   const active = { ...c, poisonWeaponActive: true }
   expect(weaponAttack(active, [sword], { id: 'sword', name: sword.name, potency: 0, striking: 0, runes: [] }).additionalDamage)
-    .toContainEqual({ source: 'Poison Weapon', value: '2d4 poison', note: 'While Poison Weapon is active.' })
+    .toContainEqual({ source: 'Poison Weapon', value: '2d4 poison', note: undefined })
+  expect(renderToStaticMarkup(<WeaponList c={{ ...active, weapons: [{ id: 'sword', name: sword.name,
+    potency: 0, striking: 0, runes: [] }] }} entries={[sword]} save={() => {}} />))
+    .not.toContain('While Poison Weapon is active.')
   const deadly = { ...c, level: 12, feats: [...c.feats, feat('Deadly Poison Weapon', 12)] }
   const deadlyHtml = renderToStaticMarkup(<SimplePoisons c={deadly} entries={[]} save={() => {}} />)
   expect(deadlyHtml).not.toContain('Poison Weapon uses remaining')
   expect(weaponAttack({ ...deadly, poisonWeaponActive: true }, [sword],
     { id: 'sword', name: sword.name, potency: 0, striking: 0, runes: [] }).additionalDamage)
-    .toContainEqual({ source: 'Poison Weapon', value: '4d4 poison', note: 'While Poison Weapon is active.' })
+    .toContainEqual({ source: 'Poison Weapon', value: '4d4 poison', note: undefined })
   expect(deadlyHtml).not.toContain('up to your class DC')
   expect(renderToStaticMarkup(<SimplePoisons c={{ ...c, feats: [] }} entries={[]} save={() => {}} />)).toBe('')
 })

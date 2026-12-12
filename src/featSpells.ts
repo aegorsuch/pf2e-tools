@@ -711,8 +711,7 @@ function computeGrantedFeatSpells(c: Character, entries: ContentEntry[], consoli
       const spell = matchingSpells(entries, 'Vampiric Exsanguination').find(entry => entry.systems.includes('sf2e'))
       if (spell) out.push({ entry: { ...spell, data: { ...spell.data, actions: 'Single Action', area: '',
         target: 'Target of your last Strike' } }, source: feat.name,
-        rule: { kind: 'innate', spells: [spell.name], tradition: 'divine', frequency: 'once per day', fixedRank: true,
-          condition: 'Your last action must be a successful Strike with an unarmed attack or a commercial knife created using your lineage; only that target is affected.' },
+        rule: { kind: 'innate', spells: [spell.name], tradition: 'divine', frequency: 'once per day', fixedRank: true },
         rank: 7, usageKey: JSON.stringify([selection, feat.name, spell.name.toLowerCase()]) })
       continue
     }

@@ -35,7 +35,7 @@ import { canRideSkyrider, kukriRunes, scimitarRunes, trickyPickRunes, wristLaunc
 import { crimsonClawUsesVersatileSlashing, installedHardlightUpgrades, isFeatEffectActive, raptorialEdgeImproved, solarianOrbitalCrystals } from './builder'
 import { getSettings } from './settings'
 import { ARMIGER_ARMOR_ID, automaticArmorFundamentals, automaticArmorPropertyRunes, BONY_PLATE_RUNE_FAMILIES, BONY_PLATES_ID, canWearWithAttachedArmor, INVENTOR_ARMOR_ID, INVENTOR_SUITS, isGrantedArmor } from './grantedArmor'
-import { ANIMAL_FEATURE_JAWS, ARMOR_GAUNTLETS, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_GRADES, HARDLIGHT_HANDWRAPS, IRON_FIST, OVERSIZED_THROW, SPARK_FIST, UNTAMED_CLAWS } from './supplemental'
+import { ANIMAL_FEATURE_JAWS, ARMOR_GAUNTLETS, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, DHAMPIR_FANGS, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_GRADES, HARDLIGHT_HANDWRAPS, IRON_FIST, OVERSIZED_THROW, SPARK_FIST, UNTAMED_CLAWS } from './supplemental'
 import { augmentationUpgradeSlots, OFFENSIVE_DEFENSE_WEAPON_ID, supportsMeleeWeaponUpgrade } from './builder'
 import { ENERGIZED_SPIKES_ENERGIES, ENERGY_SHIELDING_TYPES, type Character, type ContentEntry, type EnergyShieldingType, type EnergizedSpikesEnergy, type HardlightGrade, type OwnedArmor, type OwnedShield, type OwnedWeapon } from './types'
 import { TransmutativeCasing } from './TransmutativeCasing'
@@ -1649,7 +1649,9 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
       && !entries.some(entry => entry.kind === 'weapon' && entry.id === weapon.id && entry.data.granted_by_heritage)),
       ...(c.weapons ?? []).filter((weapon) =>
       (isDuplicateVeskAttack(c, entries, weapon) || weapon.id === 'sf2e:soldier:offensive-defense'
-        || isAutomaticUnarmed(weapon.name) || isGeneratedClaw(weapon.id) || isSolarianCrystalWeapon(weapon) || isCorpsefolkKnife(weapon.id) || weapon.id === 'sf2e:pahtra:claw' || weapon.name === HAFT_STRIKER_WEAPON.name || weapon.id === GAUNTLET.id || weapon.id === OVERSIZED_THROW.id)
+        || isAutomaticUnarmed(weapon.name) || isGeneratedClaw(weapon.id) || isSolarianCrystalWeapon(weapon) || isCorpsefolkKnife(weapon.id) || weapon.id === DHAMPIR_FANGS.id
+        || entries.some(entry => entry.kind === 'weapon' && entry.id === weapon.id && entry.name === 'Fangs' && entry.data.granted_by_feat === 'Fangs')
+        || weapon.id === 'sf2e:pahtra:claw' || weapon.name === HAFT_STRIKER_WEAPON.name || weapon.id === GAUNTLET.id || weapon.id === OVERSIZED_THROW.id)
         && !weapons.some((visible) => visible.id === weapon.id))],
     ...extra,
   })
@@ -1853,9 +1855,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const sourceWeapon = w.attachedTo ? weapons.find(weapon => weapon.id === w.attachedTo) : undefined
         const attachmentSource = shieldSource ?? sourceWeapon
         const haft = w.name === HAFT_STRIKER_WEAPON.name ? haftStrikerSource(c, entries) : undefined
-        const haftName = haft ? specificMagicItemName(weaponEntry(entries, haft.name, haft.id), combinationName(entries, haft.name), true) : ''
-        const displayName = `${sanguineBlade ? 'Sanguine Klar' : equipmentDisplayName(adoptedAncestryText(c,
-          (memberByLeader.get(w.id)?.length ?? 0) > 1 && /^sf2e:augmentation:bone-blade-twin-[12]$/.test(w.id) ? 'Bone Blade' : haft ? 'Haft' : grantedName))}${haft ? ` (from ${equipmentDisplayName(adoptedAncestryText(c, haftName))})` : ''}`
+        const displayName = sanguineBlade ? 'Sanguine Klar' : equipmentDisplayName(adoptedAncestryText(c,
+          (memberByLeader.get(w.id)?.length ?? 0) > 1 && /^sf2e:augmentation:bone-blade-twin-[12]$/.test(w.id) ? 'Bone Blade' : haft ? 'Haft' : grantedName))
         displayNames.set(w.id, displayName)
         const forms = combinationForms(entries, w.name)
         const activeCombinationForm = forms.length
@@ -2133,8 +2134,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             scatter={!!summary.attack.entry?.systems.includes('pf2e') && summary.attack.traits.some(trait => /^scatter(?:\s|$)/i.test(trait))}
             extras={[...summary.damageRunes, ...(summary.fulminatingShot ? [{ source: 'Fulminating Shot', value: summary.fulminatingShot }] : []),
               ...(untamedPersistent ? [{ source: 'Persistent damage', value: untamedPersistent }] : [])]} />{summary.attack.propulsiveShield && <SourceNote
-            source="Propulsive Shield" note="+1 damage per weapon damage die while the solar shield is raised." />}{!!summary.attack.emblazonDamage
-              && <SourceNote source="Emblazon Armament" note="Includes a +1 status bonus to damage with your deity's favored weapon." />}{!!summary.attack.telluricDamage && <SourceNote
+            source="Propulsive Shield" note="+1 damage per weapon damage die while the solar shield is raised." />}{!!summary.attack.telluricDamage && <SourceNote
             source="Telluric Power" note={`Includes +${summary.attack.telluricDamage} circumstance damage while you and your target stand on the same earth or stone surface. Circumstance bonuses do not stack.`} />}{summary.strikeNote && <SourceNote
             source={String(summary.attack.entry?.data.named_weapon_source ?? summary.attack.entry?.data.special_weapon_source)}
             note={summary.strikeNote} />}{summary.damageParts.map((rune, runeIndex) => rune.note

@@ -1859,7 +1859,7 @@ it('hides alternate Shadowpiercer variants while preserving saved weapons and sc
     .toEqual(['Grievous', 'Astral (Greater)', 'Parrying', 'Throwing', 'Returning'])
 })
 
-it('labels Haft Striker with its named source without displaying inherited material', () => {
+it('labels Haft Striker as Haft without displaying inherited material', () => {
   const stance: ContentEntry = { ...shadowpiercer, id: 'haft-stance', kind: 'feat', name: 'Haft Striker Stance',
     level: 4, traits: ['Stance'], data: {} }
   const weapon = owned('Shadowpiercer (Broadspear)')
@@ -1873,7 +1873,8 @@ it('labels Haft Striker with its named source without displaying inherited mater
   expect(effectiveWeapon(character, entries, haft).runes).not.toContain('Returning')
   for (const displayOnly of [false, true]) {
     const markup = renderToStaticMarkup(<WeaponList c={character} entries={entries} save={() => {}} displayOnly={displayOnly} />)
-    expect(markup).toContain('Haft (from Shadowpiercer Broadspear)')
+    expect(markup).toContain('aria-haspopup="dialog">Haft</button>')
+    expect(markup).not.toContain('Haft (from Shadowpiercer Broadspear)')
     expect(markup).not.toContain('Material: Orichalcum (from Shadowpiercer (Broadspear))')
   }
 })

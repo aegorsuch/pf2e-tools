@@ -57,8 +57,8 @@ it('grants Blood Feast as a fixed rank 7 once-daily divine innate spell', () => 
   const grants = grantedFeatSpells(c, [spell])
   expect(grants).toEqual(expect.arrayContaining([expect.objectContaining({ entry: expect.objectContaining({ name: spell.name,
     data: expect.objectContaining({ actions: 'Single Action' }) }), source: 'Blood Feast', rank: 7,
-    rule: expect.objectContaining({ kind: 'innate', tradition: 'divine', frequency: 'once per day', fixedRank: true,
-      condition: expect.stringMatching(/last.*Strike/i) }) })]))
+    rule: expect.objectContaining({ kind: 'innate', tradition: 'divine', frequency: 'once per day', fixedRank: true }) })]))
+  expect(grants[0].rule.condition).toBeUndefined()
   expect(grantedFeatSpells({ ...c, level: 16 }, [spell])).toHaveLength(0)
   expect(dailyInnateUses(c, grants[0])).toMatchObject({ limit: 1, remaining: 1 })
   updateSettings({ innateAutoHeighten: true })

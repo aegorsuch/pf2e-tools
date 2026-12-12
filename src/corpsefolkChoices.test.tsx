@@ -3,11 +3,12 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
 import snapshot from '../public/data/aon-sf2e.json?raw'
+import pfSnapshot from '../public/data/aon-pf2e.json?raw'
 import { mapAonHits } from './aon'
 import { eligibleFeats, featChoiceOptions, hasParryWeapon, ownedWeapons, weaponAttack } from './builder'
 import { CREATIVE_COMBAT_CHOICES } from './corpsefolk'
 import { grantedFeatSpells } from './featSpells'
-import { FIST } from './supplemental'
+import { DHAMPIR_FANGS, FIST } from './supplemental'
 import { SearchableFeatSlots } from './FeatSlots'
 import type { Character } from './types'
 
@@ -64,6 +65,8 @@ it('grants each chosen divine innate cantrip at its heightened rank only when ac
 it('grants both selected attacks with level-gated critical specialization and removes stale attacks', () => {
   const c = { ...base, feats: [feat('Biting Corpsefolk', 'Claw', 'ancestry:1:0'),
     feat('Biting Corpsefolk', 'Jaws', 'ancestry:5:0')] }
+  expect(ownedWeapons(c, entries).filter(weapon => weapon.name === 'Jaws')).toHaveLength(1)
+  expect(ownedWeapons(c, entries).filter(weapon => weapon.name === 'Claw')).toHaveLength(1)
   const attacks = ownedWeapons(c, entries).filter(weapon => weapon.id.startsWith('sf2e:corpsefolk:'))
   expect(attacks).toHaveLength(2)
   const claw = attacks.find(weapon => weapon.name === 'Claw')!
@@ -75,6 +78,21 @@ it('grants both selected attacks with level-gated critical specialization and re
   expect(weaponAttack({ ...c, level: 4 }, entries, claw).criticalSpecialization).toBe(false)
   expect(ownedWeapons({ ...c, level: 4, weapons: [jaws] }, entries).some(weapon => weapon.id === jaws.id)).toBe(false)
   expect(ownedWeapons({ ...c, systems: ['pf2e'], weapons: attacks }, entries).some(weapon => weapon.id === claw.id)).toBe(false)
+})
+
+it('does not duplicate saved imported and supplemental Fangs attacks', () => {
+  const pfHits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const catalog = mapAonHits(pfHits.filter(hit => hit._source?.name === 'Fangs' && hit._source?.category === 'feat'), 'pf2e')
+  const imported = catalog.find(entry => entry.kind === 'weapon' && entry.data.granted_by_feat === 'Fangs')!
+  expect(imported).toBeDefined()
+  const saved = (id: string) => ({ id, name: 'Fangs', potency: 0, striking: 0, runes: [] })
+  const c: Character = { ...base, systems: ['pf2e', 'sf2e'], heritage: 'Corpsefolk',
+    feats: [feat('Fangs', '', 'ancestry:1:0')], weapons: [saved(imported.id), saved(DHAMPIR_FANGS.id)] }
+  expect(ownedWeapons(c, catalog).filter(weapon => weapon.name === 'Fangs').map(weapon => weapon.id)).toEqual([imported.id])
+  expect(ownedWeapons({ ...c, weapons: [saved(DHAMPIR_FANGS.id), saved(imported.id)] }, catalog)
+    .filter(weapon => weapon.name === 'Fangs').map(weapon => weapon.id)).toEqual([DHAMPIR_FANGS.id])
+  expect(ownedWeapons({ ...c, weapons: [saved(imported.id), saved('custom-fangs')] }, catalog)
+    .filter(weapon => weapon.name === 'Fangs').map(weapon => weapon.id)).toEqual([imported.id, 'custom-fangs'])
 })
 
 it('adds exactly two selected Creative Combat traits to ancestral attacks, not ordinary fists', () => {
