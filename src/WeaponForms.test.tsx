@@ -176,7 +176,8 @@ it('opens and clears alphabetized armor modifications while preserving saved mat
     className: 'Inventor', subclass: 'Armor', abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
     feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
     armors: [{ id: INVENTOR_ARMOR_ID, name: 'Power Suit', worn: true, potency: 0, resilient: 0,
-      runes: ['Shadow', 'Moonweave'], material: 'Duskwood' }],
+      runes: ['Shadow', 'Moonweave'], material: 'Duskwood' },
+      { id: 'other', name: 'Other Armor', worn: false, potency: 0, resilient: 0, runes: [] }],
     inventorArmorModifications: { initial: 'Speed Boosters', breakthrough: 'Heavy Construction' } }
   let current = initial
   function TestArmor() {
@@ -206,8 +207,8 @@ it('opens and clears alphabetized armor modifications while preserving saved mat
     await act(async () => picker.click())
     await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Breakthrough armor modification: Dense Plating"]')!.click())
     expect(current.inventorArmorModifications?.breakthrough).toBe('Dense Plating')
-    const worn = container.querySelector<HTMLInputElement>('[aria-label="Worn Power Suit"]')!
-    await act(async () => worn.click())
+    const wear = [...container.querySelectorAll('button')].find(button => button.textContent === 'Wear')!
+    await act(async () => wear.click())
     expect(current.armors?.[0].material).toBe('Duskwood')
     expect(current.armors?.[0].runes).toEqual(expect.arrayContaining(['Shadow', 'Moonweave']))
   } finally {

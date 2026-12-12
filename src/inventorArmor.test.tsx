@@ -34,6 +34,7 @@ it('applies worn resistance modifications, overdrive, enhancement and same-type 
   expect(values).toContainEqual({ damage: 'Force', value: 12, source: 'Harmonic Oscillator' })
   expect(values).toContainEqual({ damage: 'Fire', value: 9, source: 'Energy Barrier' })
   expect(resistances({ ...c, armors: [{ id: INVENTOR_ARMOR_ID, name: 'Power Suit', worn: false,
+    potency: 0, resilient: 0, runes: [] }, { id: 'other', name: 'Other Armor', worn: true,
     potency: 0, resilient: 0, runes: [] }] }, [])).toEqual([])
   expect(renderToStaticMarkup(<ArmorList c={c} entries={[]} save={() => {}} />)).toContain('Enhanced resistance')
 })

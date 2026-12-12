@@ -16,7 +16,7 @@ import { armigerArmorEntry, automaticArmorFundamentals, automaticArmorPropertyRu
 export { INITIATE_TRAINING, ancestryFeatTraits, featTakenLevel, hasCyborgHeritage, selectedFeatEntry } from './featChoices'
 import { getSettings } from './settings'
 import { isUnifiedLegionShield, REMOVED_FULL_PLATE_NAMES, UNIFIED_LEGION_SHIELD, unifiedLegionMaterial } from './namedArmor'
-import { additionalArmorActive, additionalArmorHeroism, additionalArmorName, additionalArmorSaveNotes, isScalingAdditionalArmor, scaleAdditionalArmor, scalingAdditionalArmorName } from './additionalArmor'
+import { additionalArmorActive, additionalArmorHeroism, additionalArmorName, additionalArmorSaveNotes, isScalingAdditionalArmor, scaleAdditionalArmor, scalingAdditionalArmorName, storedWornArmor } from './additionalArmor'
 import { memoForCharacter } from './characterMemo'
 import { selectedShoantiEmblem } from './shoantiEmblem'
 import { BEASTMASTER_FEATS, beastmasterRequirementMissing } from './beastmasterFeats'
@@ -78,9 +78,11 @@ export const signed = (n: number) => (n >= 0 ? `+${n}` : String(n))
 
 export function conditionValue(c: Character, name: 'frightened' | 'sickened' | 'enfeebled' | 'doomed' | 'drained') {
   const value = c.conditions?.[name]
-  const armorCurse = name === 'drained' && c.armors?.some(armor => armor.worn
+  const armor = storedWornArmor(c.armors)
+  const cursedArmor = name === 'drained' && armor
     && (c.sanctification === 'Holy' && additionalArmorName(armor.name) === 'Unholy Full Plate'
-      || c.sanctification === 'Unholy' && additionalArmorName(armor.name) === 'Holy Chain Mail')) ? 2 : 0
+      || c.sanctification === 'Unholy' && additionalArmorName(armor.name) === 'Holy Chain Mail')
+  const armorCurse = cursedArmor && wornArmor(c, [])?.id === armor.id ? 2 : 0
   return Math.max(armorCurse, typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : 0)
 }
 
@@ -818,8 +820,8 @@ export function inventorBuckler(c: Character): OwnedShield | undefined {
 export function myrmidonPhaseShield(c: Character, shield?: OwnedShield) {
   return !!shield && shield.id === c.shield?.id && c.systems.includes('sf2e')
     && /^(?:(?:Commercial|Tactical|Advanced|Superior|Elite|Ultimate|Paragon) )?Phase Shield$/i.test(shield.name)
-    && (c.armors ?? []).some(armor => armor.worn
-      && /^(?:(?:Commercial|Tactical|Advanced|Superior|Elite|Ultimate|Paragon) )?Myrmidon Siegebreaker Plate$/i.test(armor.name))
+    && /^(?:(?:Commercial|Tactical|Advanced|Superior|Elite|Ultimate|Paragon) )?Myrmidon Siegebreaker Plate$/i
+      .test(wornArmor(c, [])?.name ?? '')
 }
 function sanguineKlarAtLevel<T extends { name?: string; hardness: number; hp: number }>(c: Character, shield: T): T {
   if (!c.systems.includes('pf2e') || !isSanguineKlar(shield.name) || !getSettings().sanguineKlarAutoGrade) return shield
@@ -8019,7 +8021,7 @@ export function savingThrowBreakdown(c: Character, entries: ContentEntry[], name
   if (mutagenDrawback) parts.push({ label: mutagenDrawback.source, value: -mutagenDrawback.value })
   const heroicDefiance = isFeatEffectActive(c, 'Heroic Defiance')
   const rallyingAnthem = isSpellActive(c, entries, 'Rallying Anthem')
-  const armorHeroism = additionalArmorHeroism(c)
+  const armorHeroism = additionalArmorHeroism(c, armor ?? null)
   const statusBonus = Math.max(heroicDefiance || rallyingAnthem ? 1 : 0, armorHeroism?.value ?? 0)
   if (statusBonus)
     parts.push({ label: `${[statusBonus === 1 && heroicDefiance && 'Heroic Defiance',
@@ -8116,7 +8118,7 @@ export function defenseSummary(c: Character, entries: ContentEntry[]) {
   const ranks = ranksAt(c, entries)
   return {
     perception: abilityMod(c.abilities.wis) + proficiencyBonus(ranks.Perception ?? 0, c.level)
-      + perceptionItemBonus(c, entries) + perceptionCircumstanceBonus(c) + (additionalArmorHeroism(c)?.value ?? 0) - conditionPenalty(c, 'wis'),
+      + perceptionItemBonus(c, entries) + perceptionCircumstanceBonus(c) + (additionalArmorHeroism(c, wornArmor(c, entries) ?? null)?.value ?? 0) - conditionPenalty(c, 'wis'),
     ac: armorClass(c, entries),
     hp: maxHp(c, entries),
     fortitude: savingThrowBreakdown(c, entries, 'Fortitude', ranks).total,
@@ -10174,8 +10176,9 @@ export function dinosaurForm(c: Character, entries: ContentEntry[]) {
 }
 
 export function activeBattleForm(c: Character, entries: ContentEntry[]) {
-  const swarmArmor = (c.armors ?? []).find(armor => additionalArmorActive(armor, 'Snake Swarm')
-    && armorEntry(c, entries, armor.name, armor.id)?.data.named_armor_source === 'Ouroboros Buckles')
+  const swarmArmor = c.armors?.some(armor => armor.namedArmorActive?.includes('Snake Swarm'))
+    ? ownedArmors(c, entries).find(armor => additionalArmorActive(armor, 'Snake Swarm')
+      && armorEntry(c, entries, armor.name, armor.id)?.data.named_armor_source === 'Ouroboros Buckles') : undefined
   if (swarmArmor) return {
     name: 'Snake Swarm', source: 'Ouroboros Buckles', rank: 0, speed: 20, swimSpeed: 20, climbSpeed: 20,
     note: 'Weakness 5 to area and splash damage.', senses: ['Scent (imprecise) 30 feet'], size: 'Large',
@@ -10745,7 +10748,12 @@ export function ownedArmors(c: Character, entries: ContentEntry[]): OwnedArmor[]
       worn: entry.data.attached ? true : attached ? false : existing?.worn ?? !ordinary.some(armor => armor.worn),
     })
   })
-  return [...generated, ...ordinary]
+  const result = [...generated, ...ordinary]
+  if (!result.some(armor => armor.worn) && !result.some(armor => armor.strongholdWallActive)) {
+    const first = result.findIndex(armor => canWearWithAttachedArmor(armor, attached))
+    if (first >= 0) result[first] = { ...result[first], worn: true }
+  }
+  return result
 }
 
 export function isWoodArmor(entries: ContentEntry[], armor: OwnedArmor) {
@@ -10851,8 +10859,10 @@ function effectiveArmorBase(c: Character, entries: ContentEntry[], armor: OwnedA
         const resilient = Math.max(armor.resilient, named.resilient)
         const builtIn = named.runes
         const fixed = automaticArmorPropertyRunes(namedEntry)
-        const remaining = Math.max(0, maxPropertyRunes(potency, material) - builtIn.length - fixed.length)
-        const saved = armor.runes.filter(rune => !families.some(family => family === runeBaseName(rune))).slice(0, remaining)
+        const capacity = Math.min(maxPropertyRunes(potency, material), namedArmorRuneLimit(namedEntry) ?? Infinity)
+        const remaining = Math.max(0, capacity - builtIn.length - fixed.length)
+        const saved = armor.runes.filter(rune => ![...families, ...builtIn.map(runeBaseName)]
+          .some(family => family === runeBaseName(rune))).slice(0, remaining)
         return { ...armor, material, potency, resilient, runes: [...new Set([...builtIn, ...saved, ...fixed])] }
       }
       const automatic = automaticArmorFundamentals(c.level, namedEntry)
@@ -12933,7 +12943,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   const blessExtra = c.systems.includes('pf2e') && activeFeatsNamed(c, 'Eternal Blessing').length
     ? Math.max(0, 1 - Math.max(divineAttackBonus, innerBonus, battleBonus, mutateExtra,
       formAttack && form && ownUnarmed + untamedBonus > form.attack + divineAttackBonus ? untamedBonus : 0)) : 0
-  const heroism = additionalArmorHeroism(c)
+  const heroism = additionalArmorHeroism(c, wornArmor(c, entries) ?? null)
   const heroismExtra = Math.max(0, (heroism?.value ?? 0) - Math.max(divineAttackBonus, innerBonus, battleBonus,
     mutateExtra, blessExtra, formAttack && form && ownUnarmed + untamedBonus > form.attack + divineAttackBonus ? untamedBonus : 0))
   const attack: number = (formAttack && form ? Math.max(form.attack + divineAttackBonus, ownUnarmed + untamedBonus) + desperateWrath - formAttackPenalty : ownAttack) + innerExtra + battleExtra + mutateExtra + blessExtra + heroismExtra

@@ -101,6 +101,7 @@ const character: Character = {
   feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
 const owned = (name: string): OwnedArmor => ({ id: name, name, potency: 0, resilient: 0, runes: [], worn: true })
+const otherArmor = owned('Other Armor')
 const shield: OwnedShield = { id: 'scale', name: scale.name, hardness: 0, hp: 0, raised: false, damage: 8 }
 
 const legionCatalog = () => {
@@ -496,7 +497,7 @@ it('creates Incendiary plate variants with scaling runes and the original fire r
       { damage: 'Fire', value: 10, source: name },
       { damage: 'Fire', value: 10, source: 'Energy-Resistant (Greater): Fire rune' },
     ]))
-    expect(resistances({ ...c, armors: [{ ...armor, worn: false }] }, catalog)).toEqual([])
+    expect(resistances({ ...c, armors: [{ ...armor, worn: false }, otherArmor] }, catalog)).toEqual([])
     expect(namedArmorAbilities(entry).find(ability => ability.name === 'Living Flame')?.actions).toBe('Two Actions')
     const markup = renderToStaticMarkup(<ArmorList c={c} entries={catalog} save={() => {}} part="armor" />)
     expect(markup).toContain('aria-label="Roll Living Flame: Damage"')
@@ -566,7 +567,7 @@ it('offers Rebounding armor in each plate profile but only breastplate and full 
       { damage: 'Bludgeoning', value: 5, source: name }, { damage: 'Piercing', value: 5, source: name },
       { damage: 'Slashing', value: 5, source: name }, { damage: 'Force', value: 10, source: name },
     ] : [])
-    expect(resistances({ ...c, armors: [{ ...armor, worn: false }] }, catalog).filter(value => value.source === name)).toEqual([])
+    expect(resistances({ ...c, armors: [{ ...armor, worn: false }, otherArmor] }, catalog).filter(value => value.source === name)).toEqual([])
   }
   expect(namedArmorAbilities(armorEntry({ ...character, level: 20 }, catalog, names[0])).find(ability => ability.name === 'Kinetic Pulse')?.actions).toBe('Single Action')
   expect(namedArmorAbilities(armorEntry({ ...character, level: 20 }, catalog, names[3])).filter(ability => ability.name.startsWith('Activation')).map(ability => ability.actions))
@@ -735,19 +736,19 @@ it('scales Inheritor fundamentals and property runes at each progression boundar
 it('preserves dormant Inheritor runes and fundamentals when changing armor settings', () => {
   const armor = { ...owned('Bastion Plate of the Inheritor'), potency: 2, resilient: 1,
     material: 'Duskwood' as const, runes: ['Moonweave (Major)', 'Shadow', 'Slick'] }
-  const c = { ...character, level: 20, armors: [armor] }
+  const c = { ...character, level: 20, armors: [armor, { ...owned('Leather Armor'), worn: false }] }
   let patch: Partial<Character> = {}
   const tree = ArmorList({ c, entries: bastionEntries, save: change => { patch = change }, part: 'armor' })
-  const find = (node: ReactNode): ((event: { target: { checked: boolean } }) => void) | undefined => {
-    let result: ((event: { target: { checked: boolean } }) => void) | undefined
+  const find = (node: ReactNode): (() => void) | undefined => {
+    let result: (() => void) | undefined
     Children.forEach(node, child => {
       if (result || !isValidElement<{ children?: ReactNode; 'aria-label'?: string; onChange?: typeof result }>(child)) return
-      if (child.props['aria-label'] === `Worn ${armor.name}`) result = child.props.onChange
+      if (child.type === 'button' && child.props.children === 'Wear') result = (child.props as { onClick?: typeof result }).onClick
       else result = find(child.props.children)
     })
     return result
   }
-  find(tree)!({ target: { checked: false } })
+  find(tree)!()
   expect(patch.armors?.[0]).toMatchObject({ potency: 2, resilient: 1, material: 'Duskwood',
     runes: expect.arrayContaining(armor.runes) })
   expect(effectiveArmor({ ...c, level: 5 }, bastionEntries, patch.armors![0]).runes).toEqual(['Shadow', 'Moonweave'])
@@ -775,7 +776,7 @@ it('calculates conditional melee AC without stacking circumstance bonuses', () =
     hp: 20, damage: 0, raised: true } }
   const ac = armorClassBreakdown(c, data)
   expect(ac.notes).toContain(`Entrench Melee: AC ${ac.total} against melee attacks (+2 circumstance; circumstance bonuses do not stack).`)
-  expect(armorClassBreakdown({ ...c, armors: [{ ...armor, worn: false }] }, data).notes?.join(' ')).not.toContain('Entrench Melee')
+  expect(armorClassBreakdown({ ...c, armors: [{ ...armor, worn: false }, otherArmor] }, data).notes?.join(' ')).not.toContain('Entrench Melee')
 })
 
 it('shows Inheritor Diplomacy only with its white cloak and grants melee protection when red', () => {
@@ -797,7 +798,7 @@ it('shows Inheritor Diplomacy only with its white cloak and grants melee protect
   expect(armorClassBreakdown(red, data).notes?.join(' ')).toContain('against melee attacks (+1 circumstance')
   expect(armorClassBreakdown(red, data).notes?.join(' ')).toContain('Red Cloak of the Inheritor: AC')
   expect(armorClassBreakdown(red, data).notes?.join(' ')).not.toContain('Entrench')
-  expect(render({ ...c, armors: [{ ...armor, worn: false }] })).not.toContain('to Make an Impression against targets')
+  expect(render({ ...c, armors: [{ ...armor, worn: false }, otherArmor] })).not.toContain('to Make an Impression against targets')
 })
 
 it('tracks armor activations independently and restores armor when the wall is dismissed', () => {
@@ -816,6 +817,17 @@ it('tracks armor activations independently and restores armor when the wall is d
   props().activations!['Activation 1'].toggle()
   expect(c.armors?.[0]).toMatchObject({ worn: false, strongholdWallActive: true, strongholdWallUsed: true })
   expect(wornArmor(c, data)).toBeUndefined()
+  const wall = c
+  let pick: ((entry: ContentEntry) => void) | undefined
+  const findPicker = (node: ReactNode) => Children.forEach(node, child => {
+    if (!isValidElement<{ children?: ReactNode; label?: string; onPick?: (entry: ContentEntry) => void }>(child)) return
+    if (child.props.label === 'Change Armor') pick = child.props.onPick
+    else findPicker(child.props.children)
+  })
+  findPicker(ArmorList({ c, entries: data, save: patch => { c = { ...c, ...patch } }, part: 'armor' }))
+  pick!(armorEntry(c, data, 'Highhelm Stronghold Bastion Plate')!)
+  expect(c.armors?.[0]).toMatchObject({ worn: true, strongholdWallActive: false, strongholdWallUsed: true })
+  c = wall
   props().activations!['Activation 1'].toggle()
   expect(c.armors?.[0]).toMatchObject({ worn: true, strongholdWallActive: false, strongholdWallUsed: true })
   expect(props().activations!['Activation 1'].disabled).toBe(true)
@@ -839,7 +851,7 @@ it('shows active Immortal Bastion temporary HP beside HP without stacking grants
   expect(temporaryHpGrant(survival, data)?.value).toBe(100)
   expect(render(survival)).toMatch(/<small>Hit Points<\/small><b>\d+\+100/)
   expect(render(survival)).not.toContain('Temporary HP granted')
-  expect(temporaryHpGrant({ ...survival, armors: [{ ...armor, worn: false, immortalSurvivalActive: true }] }, data)).toBeUndefined()
+  expect(temporaryHpGrant({ ...survival, armors: [{ ...armor, worn: false, immortalSurvivalActive: true }, otherArmor] }, data)).toBeUndefined()
   expect(temporaryHpGrant({ ...c, armors: [{ ...armor, entrenchMeleeActive: false }] }, data)).toBeUndefined()
 })
 
@@ -847,7 +859,7 @@ it('scales Ancestral Embrace weave runes and its worn Sunweave Perception bonus'
   const c = { ...character, armors: [owned(ancestralArmorName)] }
   expect(effectiveArmor(c, entries, c.armors[0]).runes).toEqual(['Moonweave (Major)', 'Sunweave (Major)', 'Invisibility'])
   expect(perceptionItemBonus(c, entries)).toBe(3)
-  expect(perceptionItemBonus({ ...c, armors: [{ ...c.armors[0], worn: false }] }, entries)).toBe(0)
+  expect(perceptionItemBonus({ ...c, armors: [{ ...c.armors[0], worn: false }, otherArmor] }, entries)).toBe(0)
   const html = renderToStaticMarkup(<ArmorList c={c} entries={entries} save={() => {}} part="armor" />)
   expect(html).toContain('>Ancestral Embrace Leather Armor (Invested)</button>')
   expect(html).not.toContain('Potency <b>+4</b>')
@@ -905,7 +917,7 @@ it('activates and dismisses the armor avatar with its battle form and specific a
     additionalDamage: expect.arrayContaining([expect.objectContaining({ value: '5d6 poison' })]) })
   expect(renderToStaticMarkup(<WeaponList c={transformed} entries={entries} save={() => {}} displayOnly />)).toContain('5d6 Poison')
   expect(activeBattleForm({ ...transformed, ...spellActiveChange(transformed, ANCESTRAL_AVATAR, false) }, entries)).toBeUndefined()
-  expect(activeBattleForm({ ...transformed, armors: [{ ...c.armors[0], worn: false }] }, entries)).toBeUndefined()
+  expect(activeBattleForm({ ...transformed, armors: [{ ...c.armors[0], worn: false }, otherArmor] }, entries)).toBeUndefined()
 })
 
 it('shows ordinary armor descriptions without a Summary toggle', () => {
@@ -928,7 +940,7 @@ it('derives named armor bases, fundamental runes, elven construction, and immuta
   expect(effectiveArmor(character, entries, owned(ancestralArmorName))).toMatchObject({ potency: 4, resilient: 3 })
   const upgraded = { ...owned(artifact.name), potency: 4, runes: ['Shadow', 'Fortification (Greater)'] }
   expect(effectiveArmor(character, entries, upgraded)).toMatchObject({
-    potency: 4, resilient: 3, runes: ['Fortification (Greater)', 'Shadow', 'Moonweave (Major)', 'Sunweave (Major)'],
+    potency: 4, resilient: 3, runes: ['Fortification (Greater)', 'Moonweave (Major)', 'Sunweave (Major)'],
   })
   const generated = armorEntry(character, entries, artifact.name)!
   expect(generated.data).toMatchObject({ ac: 2, dex_cap: 3, check_penalty: 0, strength: 2, bulk: 1.1 })
@@ -1062,7 +1074,7 @@ it('applies passive armor defenses only while worn, including legacy equipment-o
   for (const [name, damage, value, resilient] of [[ancestralArmorName, 'Negative', 25, 3], [artifact.name, 'Poison', 15, 3]] as const) {
     const c = { ...character, armors: [owned(name)], equipment: [{ name, qty: 1 }] }
     expect(resistances(c, entries)).toEqual([{ damage, value, source: name }])
-    expect(resistances({ ...c, armors: [{ ...owned(name), worn: false }] }, entries)).toEqual([])
+    expect(resistances({ ...c, armors: [{ ...owned(name), worn: false }, otherArmor] }, entries)).toEqual([])
     expect(armorSaveBonus(c, entries)).toBe(resilient)
     expect(savingThrowBreakdown(c, entries, 'Fortitude').parts.find(part => part.label.includes('resilient'))?.value).toBe(resilient)
     const legacy = { ...character, equipment: [{ name, qty: 1 }] }
@@ -1323,19 +1335,19 @@ it.each([
 
 it('preserves displaced saved runes when changing Ancestral Embrace while Fortification is active', () => {
   const armor = { ...owned(ancestralArmorName), runes: ['Shadow'] }
-  const c = { ...character, armors: [armor] }
+  const c = { ...character, armors: [armor, { ...owned('Leather Armor'), worn: false }] }
   let patch: Partial<Character> = {}
   const tree = ArmorList({ c, entries, save: change => { patch = change }, part: 'armor' })
-  const find = (node: ReactNode): ((event: { target: { checked: boolean } }) => void) | undefined => {
-    let result: ((event: { target: { checked: boolean } }) => void) | undefined
+  const find = (node: ReactNode): (() => void) | undefined => {
+    let result: (() => void) | undefined
     Children.forEach(node, child => {
       if (result || !isValidElement<{ children?: ReactNode; 'aria-label'?: string; onChange?: typeof result }>(child)) return
-      if (child.props['aria-label'] === `Worn ${ancestralArmorName}`) result = child.props.onChange
+      if (child.type === 'button' && child.props.children === 'Wear') result = (child.props as { onClick?: typeof result }).onClick
       else result = find(child.props.children)
     })
     return result
   }
-  find(tree)!({ target: { checked: false } })
+  find(tree)!()
   expect(patch.armors?.[0].runes).toContain('Shadow')
   expect(patch.armors?.[0].runes).not.toContain('Fortification (Greater)')
   expect(effectiveArmor({ ...c, level: 11 }, entries, patch.armors![0]).runes).toContain('Shadow')
@@ -1372,6 +1384,42 @@ it("scales Slithermaw's Bane Moonweave and Sunweave runes with character level",
   }
 })
 
+it("caps Slithermaw's Bane at three property runes, including its built-in and granted runes", () => {
+  const shadow = item('Shadow', '', { item_subcategory: 'Armor Property Runes', level: 5 })
+  const catalog = [...entries, shadow]
+  const armor = { ...owned(artifact.name), runes: ['Shadow'] }
+  const high = { ...character, armors: [armor] }
+  const effective = effectiveArmor(high, catalog, armor)
+  expect(effective.material).toBe('Orichalcum')
+  expect(effective.runes).toEqual(['Fortification (Greater)', 'Moonweave (Major)', 'Sunweave (Major)'])
+  expect(armor.runes).toEqual(['Shadow'])
+  const html = renderToStaticMarkup(<ArmorList c={high} entries={catalog} save={() => {}} part="armor" />)
+  for (const rune of effective.runes) expect(html).toContain(`>${rune}</button>`)
+  expect(html).not.toContain('aria-label="Add property rune"')
+  expect(html).not.toContain('>Shadow</button>')
+  const lower = { ...high, level: 5 }
+  expect(effectiveArmor(lower, catalog, armor).runes).toEqual(['Fortification (Greater)', 'Shadow', 'Moonweave'])
+  const available = renderToStaticMarkup(<ArmorList c={{ ...lower, armors: [owned(artifact.name)] }}
+    entries={catalog} save={() => {}} part="armor" />)
+  expect(available).toContain('aria-label="Add property rune"')
+  expect(effectiveArmor(high, catalog, { ...armor, runes: ['Fortification', 'Shadow'] }).runes)
+    .toEqual(effective.runes)
+  let saved: Partial<Character> = {}
+  const withOther = { ...high, armors: [armor, { ...owned('Leather Armor'), worn: false }] }
+  const tree = ArmorList({ c: withOther, entries: catalog, save: patch => { saved = patch }, part: 'armor' })
+  const findWear = (node: ReactNode): (() => void) | undefined => {
+    let result: (() => void) | undefined
+    Children.forEach(node, child => {
+      if (!isValidElement<{ children?: ReactNode; onClick?: () => void }>(child)) return
+      if (child.type === 'button' && child.props.children === 'Wear') result = child.props.onClick
+      result ??= findWear(child.props.children)
+    })
+    return result
+  }
+  findWear(tree)!()
+  expect(saved.armors?.find(item => item.id === armor.id)?.runes).toEqual(['Shadow'])
+})
+
 it("hides Speed, material, Potency, and Resilient fields for Slithermaw's Bane", () => {
   for (const name of [artifact.name]) {
     const html = renderToStaticMarkup(<ArmorList c={{ ...character, armors: [owned(name)] }}
@@ -1383,10 +1431,21 @@ it("hides Speed, material, Potency, and Resilient fields for Slithermaw's Bane",
   }
 })
 
-it("orders Slithermaw's Bane artifact sections as senses, summary, then alphabetized activations", () => {
+it("alphabetizes Slithermaw's Bane sections and puts its summary in a dropdown", () => {
   const abilities = namedArmorAbilities({ ...artifact, data: { ...artifact.data, named_armor: true } })
-  expect(abilities.map(ability => ability.name)).toEqual(['Senses', 'Summary', 'Adaptation', "Calistria’s Sting", 'Purge Toxins'])
-  expect(abilities[0].paragraphs).toEqual(['Perception +34; precise low-light vision and hearing within 30 feet', 'Will +34'])
+  expect(abilities.map(ability => ability.name)).toEqual(['Adaptation', "Calistria’s Sting", 'Purge Toxins', 'Senses', 'Summary'])
+  expect(abilities.find(ability => ability.name === 'Senses')?.paragraphs)
+    .toEqual(['Perception +34; precise low-light vision and hearing within 30 feet', 'Will +34'])
+  const c = { ...character, armors: [{ ...owned(artifact.name), worn: false }] }
+  const html = renderToStaticMarkup(<ArmorList c={c} entries={entries} save={() => {}} part="armor" />)
+  expect(html).toContain('<summary>Summary ')
+  expect(html).not.toContain('aria-label="Worn ')
+  expect(ownedArmors(c, entries)[0].worn).toBe(true)
+  expect(resistances(c, entries)).toEqual([{ damage: 'Poison', value: 15, source: artifact.name }])
+  expect(html.indexOf('<summary>Adaptation ')).toBeLessThan(html.indexOf('<summary>Calistria’s Sting '))
+  expect(html.indexOf('<summary>Calistria’s Sting ')).toBeLessThan(html.indexOf('<summary>Purge Toxins '))
+  expect(html.indexOf('<summary>Purge Toxins ')).toBeLessThan(html.indexOf('<summary>Senses '))
+  expect(html.indexOf('<summary>Senses ')).toBeLessThan(html.indexOf('<summary>Summary '))
 })
 
 it('scales Library Robes fundamentals and Moonweave/Sunweave runes with level', () => {
@@ -1441,7 +1500,7 @@ it('scales Cloister Explorer\'s Clothing and Accoutrements of Bone fundamentals 
   const c = { ...character, armors: [owned('Accoutrements of Bone')] }
   expect(armorHeaderLabel(c, catalog))
     .toBe("Grisantian Hide Accoutrements of Bone Explorer's Clothing (Invested)")
-  expect(armorHeaderLabel({ ...c, armors: [{ ...owned('Accoutrements of Bone'), worn: false }] }, catalog)).toBe('1 Item')
+  expect(armorHeaderLabel({ ...c, armors: [{ ...owned('Accoutrements of Bone'), worn: false }, otherArmor] }, catalog)).toBe('Other Armor')
 })
 
 it('imports actual Library Robes and Scroll Robes with scaling enhancements', () => {
@@ -1468,7 +1527,7 @@ it('adds Library Scroll Robes to class slots and preserves a legacy scroll', () 
     expect(html).not.toContain('Inscribe scroll')
     expect(html).toContain('Clear Force Barrage spell slot')
     expect(html).toContain('Spell Rank 3 (1/5)')
-    const unworn = { ...wizard, armors: [ { ...owned('Library Scroll Robes'), worn: false } ] }
+    const unworn = { ...wizard, armors: [ { ...owned('Library Scroll Robes'), worn: false }, otherArmor ] }
     const unwornHtml = renderToStaticMarkup(<SpellsSection c={unworn} entries={catalog} save={() => {}} />)
     expect(unwornHtml).not.toContain('+1 Library Scroll Robes')
     expect(unwornHtml).toContain('Spell Rank 3 (0/4)')

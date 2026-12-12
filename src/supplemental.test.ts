@@ -879,7 +879,7 @@ it('derives and locks one gauntlet while eligible armor is worn, preserving inde
   const configured = { ...gauntlet, potency: 2, striking: 1, runes: ['Flaming'] }
   const saved = { ...c, weapons: [configured] }
   expect(ownedWeapons(saved, []).filter((weapon) => weapon.name === 'Gauntlet')).toEqual([configured])
-  const unworn = { ...saved, armors: [{ ...plate, worn: false }] }
+  const unworn = { ...saved, armors: [{ ...plate, worn: false }, { ...plate, id: 'other', name: 'Other Armor' }] }
   expect(ownedWeapons(unworn, []).map((weapon) => weapon.name)).not.toContain('Gauntlet')
   expect(isLockedWeapon(unworn, 'Gauntlet')).toBe(false)
   expect(ownedWeapons({ ...unworn, armors: [plate] }, []).find((weapon) => weapon.name === 'Gauntlet')).toEqual(configured)

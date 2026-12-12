@@ -688,7 +688,7 @@ it('applies Magnetic Levitators only while its armor is worn', () => {
   expect(movementSpeeds(c, [])).toContainEqual({ name: 'Fly', feet: 10, source: 'Magnetic Levitators' })
   expect(renderToStaticMarkup(<SensesAndSpeed c={c} entries={[]} save={() => {}} />))
     .toContain(' (hover)')
-  expect(movementSpeeds({ ...c, armors: [{ ...c.armors![0], worn: false }] }, [])).not.toContainEqual(
+  expect(movementSpeeds({ ...c, armors: [] }, [])).not.toContainEqual(
     expect.objectContaining({ source: 'Magnetic Levitators' }))
   const drone: Character = { ...mechanic, subclass: 'Drone', mechanicDroneChassis: 'Powerful',
     mechanicArmorMods: { 'mechanic:drone': { magneticLevitators: true } } }
@@ -755,7 +755,7 @@ it('applies Energy Neutralizer only to worn armor, scaling its choices and resis
   expect(resistances({ ...c, level: 15, feats: [...c.feats,
     { name: 'Enhanced Energy Neutralizer', type: 'Class Feat', level: 10 }] }, [])
     .filter(item => item.source === 'Energy Neutralizer')).toHaveLength(3)
-  expect(resistances({ ...c, armors: [{ ...c.armors![0], worn: false }] }, [])).toEqual([])
+  expect(resistances({ ...c, armors: [] }, [])).toEqual([])
   const html = renderToStaticMarkup(<ArmorList c={{ ...c, level: 4 }} entries={[]} save={() => {}} />)
   expect(html).not.toContain('<option>cold</option>')
   const drone: Character = { ...c, subclass: 'Drone', mechanicDroneChassis: 'Powerful',

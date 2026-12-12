@@ -720,7 +720,8 @@ it('toggles Ancestral Embrace Avatar in statuses and reports its active form', (
   expect(activeStatusNames({ c: c, entries: [] }).join(', ')).toContain('Avatar')
   findToggle(content(), 'Avatar status')!({ target: { checked: false } })
   expect(activeBattleForm(c, [])).toBeUndefined()
-  c = { ...c, activeSpells: [ANCESTRAL_AVATAR], armors: [{ ...c.armors![0], worn: false }] }
+  c = { ...c, activeSpells: [ANCESTRAL_AVATAR], armors: [{ ...c.armors![0], worn: false },
+    { id: 'other', name: 'Other Armor', worn: true, potency: 0, resilient: 0, runes: [] }] }
   expect(renderToStaticMarkup(content())).not.toContain('aria-label="Avatar status"')
   expect(activeStatusNames({ c: c, entries: [] }).join(', ')).not.toContain('Avatar')
 })
@@ -991,7 +992,8 @@ it('toggles Entrench Melee from Statuses and summarizes it while active', () => 
   expect(activeStatusNames({ c, entries })).toContain('Entrench Melee')
   findButton(StatusesContent({ c, entries, save }), 'Entrench Melee active: Immortal Bastion Plate')!()
   expect(c.armors?.[0].entrenchMeleeActive).toBe(false)
-  const unworn = { ...c, armors: [{ ...c.armors![0], worn: false }] }
+  const unworn = { ...c, armors: [{ ...c.armors![0], worn: false },
+    { id: 'other', name: 'Other Armor', worn: true, potency: 0, resilient: 0, runes: [] }] }
   expect(renderToStaticMarkup(<StatusesContent c={unworn} entries={entries} save={save} />))
     .toContain('aria-label="Entrench Melee active: Immortal Bastion Plate" aria-pressed="false" disabled=""')
 })
@@ -1242,7 +1244,8 @@ it('toggles Red Cloak of the Inheritor from Statuses without offering Entrench M
   expect(activeStatusNames({ c, entries })).toContain('Red Cloak of the Inheritor')
   findToggle(content(), label)!({ target: { checked: false } })
   expect(c.armors?.[0].inheritorCloakRed).toBe(false)
-  c = { ...c, armors: [{ ...c.armors![0], worn: false }] }
+  c = { ...c, armors: [{ ...c.armors![0], worn: false },
+    { id: 'other', name: 'Other Armor', worn: true, potency: 0, resilient: 0, runes: [] }] }
   expect(renderToStaticMarkup(content())).toContain(`aria-label="${label}" disabled=""`)
 })
 

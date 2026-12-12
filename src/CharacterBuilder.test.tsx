@@ -1540,8 +1540,10 @@ it('counts worn invested equipment and runed armor in the Equipment header', () 
     expect(render(c)).not.toContain('Faith Tattoo (Invested)')
     expect(render(c)).toContain('Leather Armor (Invested)')
     expect(render(c)).not.toContain('Stored Amulet (Invested)')
-    expect(render({ ...c, armors: [{ ...c.armors![0], worn: false }] })).toContain('3/10 Invested')
-    expect(render({ ...c, armors: [{ ...c.armors![0], worn: false }] })).not.toContain('Leather Armor (Invested)')
+    const otherArmor = { id: 'other', name: 'Other Armor', worn: true, potency: 0, resilient: 0, runes: [] }
+    const otherWorn = { ...c, armors: [{ ...c.armors![0], worn: false }, otherArmor] }
+    expect(render(otherWorn)).toContain('3/10 Invested')
+    expect(render(otherWorn)).not.toContain('Leather Armor (Invested)')
     expect(render({ ...c, equipment: [{ name: 'Magic Ring', qty: 1, cheekQty: 1 }] })).not.toContain('Magic Ring (Invested)')
     expect(render({ ...c, systems: ['sf2e'] })).not.toContain('/10 Invested')
   } finally { content.entries = [] }

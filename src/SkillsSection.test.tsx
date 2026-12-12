@@ -780,7 +780,7 @@ it('shows Hellknight Preferment at the Intimidation total instead of a separate 
   expect(markup).toContain('aria-label="Hellknight Preferment note"')
   expect(markup).toContain('+1 circumstance bonus to Intimidation while wearing Hellknight armor.')
   expect(markup).not.toContain('<small>Circumstance</small>+1')
-  const notWorn = render({ ...c, armors: [{ ...c.armors![0], worn: false }] })
+  const notWorn = render({ ...c, armors: [] })
   expect(withoutRankNotes(notWorn)).toContain('Intimidation <b>+11')
   expect(notWorn).not.toContain('aria-label="Hellknight Preferment note"')
 })
@@ -1968,7 +1968,7 @@ it('applies Piloting Instruments only while installed in worn armor without stac
     const markup = renderToStaticMarkup(<SkillsSection c={character} entries={entries} save={() => {}} part="skills" />)
     return Number(/<b>\+?(-?\d+)/.exec(markup.split('class="skill-name">Piloting')[1])![1])
   }
-  const baseline = { ...c, armors: [{ ...c.armors![0], worn: false }] }
+  const baseline = { ...c, armors: [] }
   expect(total(c)).toBe(total(baseline) + 3)
   expect(total({ ...c, augmentations: [{ id: 'interface', entryId: PILOTING_INTERFACES[1].id,
     name: PILOTING_INTERFACES[1].name, slot: 'standard' }] })).toBe(total(c))
@@ -2827,7 +2827,7 @@ it.each([
   expect(markup).toContain(`<small>Item</small>+${bonus}`)
   expect(defenseSummary(c, [ranger]).perception).toBe(3 + bonus)
   expect(initiativeBonus(c, [ranger])).toBe(3 + bonus)
-  expect(defenseSummary({ ...c, armors: [{ ...c.armors![0], worn: false }] }, [ranger]).perception).toBe(3)
+  expect(defenseSummary({ ...c, armors: [] }, [ranger]).perception).toBe(3)
 })
 
 it('does not stack multiple Sunweave item bonuses', () => {

@@ -22,7 +22,8 @@ it.each(['Rebounding Breastplate', 'Rebounding Full Plate', 'Rebounding Bastion 
     document.body.append(container)
     const root = createRoot(container)
     const armor = { id: 'armor', name, worn: true, potency: 0, resilient: 0, runes: [] }
-    const render = (worn: boolean) => root.render(<ArmorList c={{ ...base, armors: [{ ...armor, worn }] }}
+    const render = (worn: boolean) => root.render(<ArmorList c={{ ...base, armors: [{ ...armor, worn },
+      { id: 'other', name: 'Other Armor', worn: !worn, potency: 0, resilient: 0, runes: [] }] }}
       entries={entries} save={() => {}} part="armor" />)
     try {
       await act(async () => render(true))

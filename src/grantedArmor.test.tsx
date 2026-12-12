@@ -210,8 +210,8 @@ it('keeps granted runes locked and saved duplicates dormant without affecting or
   expect(saved.runes).toEqual(['Moonweave (Greater)', 'Shadow'])
   let patch: Partial<Character> = {}
   const tree = ArmorList({ c, entries: all, save: change => { patch = change }, part: 'armor' })
-  const toggle = find(tree, element => element.type === 'input' && element.props['aria-label'] === 'Worn Hellknight Plate')!
-  ;(toggle.props.onChange as (event: { target: { checked: boolean } }) => void)({ target: { checked: true } })
+  const wear = find(tree, element => element.type === 'button' && element.props.children === 'Wear')!
+  ;(wear.props.onClick as () => void)()
   expect(patch.armors?.find(armor => armor.id === ARMIGER_ARMOR_ID)?.runes).toEqual(['Shadow', 'Moonweave (Greater)'])
   expect(ownedArmors({ ...c, level: 4 }, all).find(armor => armor.id === ARMIGER_ARMOR_ID)?.runes)
     .toEqual(['Moonweave (Greater)', 'Shadow'])
@@ -470,7 +470,8 @@ it('provides the configured gauntlet for a worn Power Suit only', () => {
 it.each([false, true])('reuses buckler eligibility for worn armor %s without caching mutable shield state', worn => {
   const previous = getSettings().inventorArmorGauntlets
   let reads = 0
-  const armors = [{ id: INVENTOR_ARMOR_ID, name: 'Power Suit', worn, potency: 0, resilient: 0, runes: [] }]
+  const armors = [{ id: INVENTOR_ARMOR_ID, name: 'Power Suit', worn, potency: 0, resilient: 0, runes: [] },
+    { id: 'other', name: 'Other Armor', worn: !worn, potency: 0, resilient: 0, runes: [] }]
   const c: Character = { ...base, className: 'Inventor', subclass: 'Armor',
     get armors() { reads++; return armors },
     inventorBuckler: { damage: 2, raised: true, equipped: true } }
@@ -487,7 +488,7 @@ it.each([false, true])('reuses buckler eligibility for worn armor %s without cac
       expect(second).toMatchObject({ damage: 2, raised: true, equipped: true })
       expect(second).not.toBe(first)
     }
-    expect(!!inventorBuckler({ ...c, armors: armors.map(armor => ({ ...armor, worn: !worn })) })).toBe(!worn)
+    expect(!!inventorBuckler({ ...c, armors: armors.map(armor => ({ ...armor, worn: !armor.worn })) })).toBe(!worn)
     updateSettings({ inventorArmorGauntlets: false })
     expect(inventorBuckler(c)).toBeUndefined()
     reads = 0
@@ -578,7 +579,7 @@ it('grants both gauntlets with either worn suit, preserving saved equipment when
     updateSettings({ inventorArmorGauntlets: true })
     expect(inventorBuckler(c)?.damage).toBe(4)
     expect(inventorBuckler({ ...c, subclass: 'Construct' })).toBeUndefined()
-    expect(inventorBuckler({ ...c, armors: c.armors!.map(armor => ({ ...armor, worn: false })) })).toBeUndefined()
+    expect(inventorBuckler({ ...c, armors: c.armors!.map(armor => ({ ...armor, worn: false })) })).toBeDefined()
   } finally { updateSettings({ inventorArmorGauntlets, gauntletHandwrapRunes }) }
 })
 
@@ -626,6 +627,22 @@ it('keeps Copaxi armor rune-free, supports Enhanced Shell, and permits eligible 
   expect(ownedArmors(c, []).find(armor => armor.id === 'flight')?.worn).toBe(true)
   expect(ownedArmors(c, []).find(armor => armor.id === 'heavy')?.worn).toBe(false)
   expect(c.armors?.[0].runes).toEqual(['Shadow'])
+})
+
+it('switches flight suits without removing attached body armor or wearing both suits', () => {
+  const c: Character = { ...base, systems: ['sf2e'], ancestry: 'Copaxi', feats: [feat('Armored Shell')],
+    armors: [
+      { id: 'first', name: 'Flight Suit', potency: 0, resilient: 0, runes: [], worn: true },
+      { id: 'second', name: 'Flight Suit (Tactical)', potency: 0, resilient: 0, runes: [], worn: false },
+    ] }
+  let patch: Partial<Character> = {}
+  const tree = ArmorList({ c, entries: [], save: change => { patch = change }, part: 'armor' })
+  const wear = find(tree, element => element.type === 'button' && element.props.children === 'Wear')!
+  ;(wear.props.onClick as () => void)()
+  const armors = ownedArmors({ ...c, ...patch }, [])
+  expect(armors.find(armor => armor.id === 'granted-armor:copaxi')?.worn).toBe(true)
+  expect(armors.find(armor => armor.id === 'first')?.worn).toBe(false)
+  expect(armors.find(armor => armor.id === 'second')?.worn).toBe(true)
 })
 
 it('uses explicit shell training without unarmored proficiency, and medium proficiency for Heavy Exoskeleton', () => {

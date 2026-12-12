@@ -252,7 +252,7 @@ export function makeNamedArmorEntries(entries: ContentEntry[], runes: { name: st
           named_armor_resilient: /\bmajor resilient\b/i.test(enchantment?.[2] ?? '') ? 3
             : /\bgreater resilient\b/i.test(enchantment?.[2] ?? '') ? 2 : /\bresilient\b/i.test(enchantment?.[2] ?? '') ? 1 : 0,
           named_armor_runes: fixed.join(';'),
-          ...(isAncestralEmbrace(item.name) ? { named_armor_rune_limit: 3 } : {}),
+          ...(isAncestralEmbrace(item.name) || isSlithermawBane(item.name) ? { named_armor_rune_limit: 3 } : {}),
           ...(scalingHideName || isScalingGrisantianArmor(item.name)
             ? { named_armor_material: 'Grisantian Hide', automatic_fundamentals: true } : {}),
           ...(quiet ? { check_penalty: 0 } : {}),
@@ -494,7 +494,8 @@ export function namedArmorAbilities(entry?: ContentEntry) {
       }
     }),
   ].filter(ability => ability.paragraphs.length)
-  if (isScaleOfIgroonShield(entry.name)) return abilities.sort((a, b) => a.name.localeCompare(b.name))
+  if (isScaleOfIgroonShield(entry.name) || isSlithermawBane(entry.name))
+    return abilities.sort((a, b) => a.name.localeCompare(b.name))
   const rank = (name: string) => name === 'Senses' ? 0 : name === 'Summary' ? 1 : name === 'Destruction' ? 3 : 2
   return abilities.sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name))
 }

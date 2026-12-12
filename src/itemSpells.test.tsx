@@ -584,7 +584,7 @@ it('lists the Highhelm wall effect without a separate spell use', () => {
   const spell = itemSpells(c, entries)[0]
   expect(spell).toMatchObject({ name: 'Wall of Stone', actions: 'Three Actions', source: { name: armor.name } })
   expect(itemSpellUses(c, spell)).toBeUndefined()
-  expect(itemSpells({ ...c, armors: [{ ...armor, worn: false }] }, entries)).toEqual([])
+  expect(itemSpells({ ...c, armors: [] }, entries)).toEqual([])
   expect(itemSpells({ ...c, armors: [{ ...armor, worn: false, strongholdWallActive: true }] }, entries))
     .toMatchObject([{ name: 'Wall of Stone' }])
 })
@@ -605,7 +605,7 @@ it.each(['Frost Furs', 'Frost Furs Hide Armor'])('provides both Frost Furs spell
   expect(markup).toContain('>2d6 Cold</button>')
   const used = { ...c, itemSpellUses: { [spells[0].usageKey]: [0] } }
   expect(spells.map(spell => itemSpellUses(used, spell)?.remaining)).toEqual([0, 1])
-  expect(itemSpells({ ...c, armors: [{ ...armor, worn: false }] }, entries)).toEqual([])
+  expect(itemSpells({ ...c, armors: [] }, entries)).toEqual([])
 })
 
 it('keeps Frost Furs environmental protection active only while worn and heightens it', () => {
@@ -623,7 +623,7 @@ it('keeps Frost Furs environmental protection active only while worn and heighte
   expect(renderToStaticMarkup(<SpellsSection {...props} />)).toMatch(/aria-label="Environmental Endurance active \(spell\)"[^>]*disabled=""[^>]*checked=""/)
   updateSettings({ innateAutoHeighten: true })
   expect(dailySpellRank(c, entries, 'Environmental Endurance')).toBe(10)
-  expect(isSpellActive({ ...c, armors: [{ ...armor, worn: false }] }, entries, 'Environmental Endurance')).toBe(false)
+  expect(isSpellActive({ ...c, armors: [] }, entries, 'Environmental Endurance')).toBe(false)
   updateSettings({ dailySpellStatuses: false })
   expect(isSpellActive(c, entries, 'Environmental Endurance')).toBe(false)
   expect(isSpellActive({ ...c, activeSpells: ['Environmental Endurance'] }, entries, 'Environmental Endurance')).toBe(true)
@@ -645,7 +645,7 @@ it.each(['Breastplate of the Mountain', 'Full Plate of the Mountain'])(
     expect(itemSpells({ ...c, level: 10 }, entries)[0].rank).toBe(7)
     expect(scaled[0].usageKey).toBe(original[0].usageKey)
     expect(itemSpellUses({ ...c, itemSpellUses: { [scaled[0].usageKey]: [0] } }, scaled[0])?.remaining).toBe(0)
-    expect(itemSpells({ ...c, armors: [{ ...armor, worn: false }] }, entries)).toEqual([])
+    expect(itemSpells({ ...c, armors: [] }, entries)).toEqual([])
   })
 
 it('auto-heightens item spells without lowering higher ranks, changing uses, or granting additional spells', () => {
@@ -935,7 +935,7 @@ it('includes spells from worn armor runes and removes them when armor is taken o
   const entries = [official('Chain Mail'), rune, official('Fear')]
   const c: Character = { ...base, armors: [{ id: 'armor', name: 'Chain Mail', worn: true, potency: 0, resilient: 0, runes: [rune.name] }] }
   expect(itemSpells(c, entries)).toContainEqual(expect.objectContaining({ name: 'Fear', rank: 2, source: expect.objectContaining({ name: rune.name }) }))
-  expect(itemSpells({ ...c, armors: [{ ...c.armors![0], worn: false }] }, entries)).toEqual([])
+  expect(itemSpells({ ...c, armors: [] }, entries)).toEqual([])
 })
 
 it('keeps referenced spell effects separate from actual spells and surfaces unavailable explicit grants', () => {

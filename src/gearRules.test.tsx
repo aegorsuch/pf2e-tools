@@ -3762,7 +3762,7 @@ it.each([
   expect(resistances(c, data)).toEqual(kind === 'resistance' ? [{ value, damage, source: `${group} Armor Specialization` }] : [])
   expect(armorSpecialization({ ...c, armors: c.armors!.map(a => ({ ...a, potency: 0 })) }, data)?.benefit?.value).toBe(value - 3)
   expect(resistances({ ...c, feats: [] }, data)).toEqual([])
-  expect(armorSpecialization({ ...c, armors: c.armors!.map(a => ({ ...a, worn: false })) }, data)).toBeUndefined()
+  expect(armorSpecialization({ ...c, armors: [] }, data)).toBeUndefined()
 })
 
 it('gates specialization by class level, feat acquisition level, armor group and category', () => {
@@ -3918,7 +3918,7 @@ it('gives Orichalcum one extra rune slot without increasing fundamental limits o
   const normal = initiativeBonus({ ...c, armors: [] }, [])
   expect(initiativeBonus(c, [])).toBe(normal + 1)
   expect(initiativeBonus({ ...c, feats: [feat('Incredible Initiative')] }, [])).toBe(normal + 2)
-  expect(initiativeBonus({ ...c, armors: c.armors!.map((armor) => ({ ...armor, worn: false })) }, [])).toBe(normal)
+  expect(initiativeBonus({ ...c, armors: [] }, [])).toBe(normal)
 })
 
 it('locks Wood-group armor to level-scaled Duskwood without changing stored material or non-Wood armor', () => {

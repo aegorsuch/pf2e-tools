@@ -525,7 +525,7 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
   const augmentationSpells = installed.some(item => ['Presence Intensifier', 'Regenerative Rune Splice'].includes(item.name)
     || /^(?:Cloaking Skin|Charmed Smile)(?: \(|$)/i.test(item.name))
     ? itemSpells(c, entries) : []
-  const worn = c.armors?.find(armor => armor.worn)
+  const worn = ownedArmors(c, entries).find(armor => armor.worn)
   const wornEntry = worn && armorEntry(c, entries, worn.name, worn.id)
   const wingsRestricted = !!wornEntry && !['Light', 'Unarmored'].includes(armorCategory(wornEntry) ?? '')
   const dermalGrade = DERMAL_GRADES.find(grade => grade.name === (c.dermalPlating?.grade ?? 'Commercial')) ?? DERMAL_GRADES[0]
@@ -2968,7 +2968,7 @@ export function WarmaskGear({ c, entries }: SectionProps) {
 export function PersonalUpgradeSlot({ c, entries, save }: SectionProps) {
   if (!hasPersonalUpgradeSlot(c)) return null
   return <ArmorUpgrades entries={entries} upgrades={c.personalUpgrades ?? []} limit={1}
-    worn={!!c.armors?.some(armor => armor.worn)} armorName="your body" slotLabel="personal upgrade"
+    worn={ownedArmors(c, entries).some(armor => armor.worn)} armorName="your body" slotLabel="personal upgrade"
     blockedUpgrades={ownedArmors(c, entries).filter(armor => armor.worn).flatMap(armor =>
       armorUpgradeEntries({ ...c, personalUpgrades: [] }, entries, armor))}
     onToggleJetpack={() => undefined} onChange={personalUpgrades => save({ personalUpgrades })} />
@@ -2989,6 +2989,7 @@ export function ArmorList({ c, entries, save, part = 'all', hideSummaryShieldHea
       const isInheritorFamily = (rune: string) => scalingBastionRuneFamilies(armor.name).some(family => family === runeBaseName(rune))
       const savedOtherRunes = saved?.runes.filter(rune => !isInheritorFamily(rune)) ?? []
       const visibleOtherRunes = armors.find(current => current.id === armor.id)?.runes.filter(rune => !isInheritorFamily(rune)) ?? []
+      const isSlithermawFixedRune = (rune: string) => isInheritorFamily(rune) || runeBaseName(rune) === 'Fortification'
       const runes = armor.id === BONY_PLATES_ID
         ? saved?.runes ?? []
         : armor.id === INVENTOR_ARMOR_ID && getSettings().inventorArmorScaling
@@ -2997,6 +2998,9 @@ export function ArmorList({ c, entries, save, part = 'all', hideSummaryShieldHea
           ...savedOtherRunes.filter(rune => !isAutomaticFamily(rune)).slice(visibleOtherRunes.filter(rune => !isAutomaticFamily(rune)).length)]
         : armor.id === ARMIGER_ARMOR_ID
           ? [...armor.runes.filter(rune => !isAutomaticFamily(rune)), ...(saved?.runes.filter(isAutomaticFamily) ?? [])]
+          : isSlithermawBane(armor.name)
+            ? [...new Set([...armor.runes.filter(rune => !isSlithermawFixedRune(rune)),
+              ...(saved?.runes.filter(rune => isSlithermawFixedRune(rune) || !visibleOtherRunes.includes(rune)) ?? [])])]
           : scalingBastionRuneFamilies(armor.name).length > 0
             ? [...armor.runes.filter(rune => !isInheritorFamily(rune)),
               ...savedOtherRunes.slice(visibleOtherRunes.length), ...(saved?.runes.filter(isInheritorFamily) ?? [])]
@@ -3031,7 +3035,15 @@ export function ArmorList({ c, entries, save, part = 'all', hideSummaryShieldHea
   return (
     <div className="col gear-list">
       {part !== 'shield' && <><Search c={c} save={save} entries={entries} kind="armor" label={armors.length ? 'Change Armor' : 'Add Armor'}
-        onPick={(e) => saveArmors([...armors, { id: newId(), name: e.name, potency: 0, resilient: 0, runes: [], worn: !armors.some((a) => a.worn) }])} />
+        onPick={(e) => {
+          const existing = armors.find(armor => armor.name === e.name)
+          const selected = existing ?? { id: newId(), name: e.name, potency: 0, resilient: 0, runes: [], worn: false }
+          const next = existing ? armors : [...armors, selected]
+          saveArmors(next.map(armor => ({ ...armor, worn: armor.id === selected.id
+            ? canWearWithAttachedArmor(armor, attached) : armor.id === attached?.id && armor.worn,
+            ...(armor.id === selected.id && canWearWithAttachedArmor(armor, attached) && armor.strongholdWallActive
+              ? { strongholdWallActive: false } : {}) })))
+        }} />
       {[...armors].sort((x, y) => x.name.localeCompare(y.name)).map((a) => {
         const entry = armorEntry(c, entries, a.name, a.id)
         const hasShieldBrace = !!entry?.traits.some(trait => trait.toLowerCase() === 'shield brace')
@@ -3053,7 +3065,6 @@ export function ArmorList({ c, entries, save, part = 'all', hideSummaryShieldHea
         const bonyPlates = a.id === BONY_PLATES_ID
         const slithermawBane = isSlithermawBane(a.name)
         const body = !!entry?.data.attached
-        const wornLocked = body || !!a.strongholdWallActive || !canWearWithAttachedArmor(a, attached)
         const armorTraits = [...new Set((entry?.traits ?? []).filter(trait => !sf2eArmor || !/^resilient\b/i.test(trait)))]
         const displayName = armorDisplayName({ ...a, name: specificMagicItemName(entry, a.name, true) }, entry)
         const labelName = armorDisplayName({ name: a.name }, entry)
@@ -3134,12 +3145,11 @@ export function ArmorList({ c, entries, save, part = 'all', hideSummaryShieldHea
               <strong><EntryDescription name={displayName} entry={displayEntryWithUnit}
                 buttonSuffix={a.id === INVENTOR_ARMOR_ID ? ' (Innovation, Invested)'
                   : investedArmor(c, entries, a) ? ' (Invested)' : undefined} className="equipment-name" /></strong>
-              <label><input type="checkbox" aria-label={`Worn ${labelName}`} checked={a.worn} disabled={wornLocked}
-                title={body ? 'Attached to character' : wornLocked ? 'Cannot wear armor over attached body armor' : undefined}
-                onChange={(e) => {
-                  if (wornLocked) return
-                  saveArmors(armors.map((x) => ({ ...x, worn: x.id === a.id ? e.target.checked : attached ? x.worn : e.target.checked ? false : x.worn })))
-                }} /> Worn</label>
+              {!a.worn && !a.strongholdWallActive && <button type="button" disabled={!canWearWithAttachedArmor(a, attached)}
+                onClick={() => saveArmors(armors.map(armor => ({ ...armor,
+                  worn: armor.id === a.id || armor.id === attached?.id && armor.worn })))}>
+                Wear
+              </button>}
             </header>
             {a.id === INVENTOR_ARMOR_ID && <SearchableSelect aria-label="Inventor armor suit" value={a.name}
               onChange={event => {
@@ -3153,7 +3163,7 @@ export function ArmorList({ c, entries, save, part = 'all', hideSummaryShieldHea
             {displayEntryWithUnit?.data.named_armor_source
               ? <SpecificArmorAbilities entry={displayEntryWithUnit} armor={a} c={c} entries={entries}
                 save={save} update={patch => update(a.id, patch)} />
-              : <NamedArmorAbilities entry={displayEntryWithUnit} inlineSummary activations={activations}
+              : <NamedArmorAbilities entry={displayEntryWithUnit} inlineSummary={!slithermawBane} activations={activations}
               uses={avatarUsageKey ? {
                 'Ancestry Feat': <span className="focus-tracker" role="group" aria-label={`${a.ancestralFeatUsed ? 0 : 1} of 1 Ancestry Feat uses remaining`}
                   onClick={event => event.stopPropagation()}>

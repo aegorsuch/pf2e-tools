@@ -29,6 +29,7 @@ const character: Character = {
 }
 const own = (name: string, patch: Partial<OwnedArmor> = {}): OwnedArmor =>
   ({ id: 'armor', name, potency: 0, resilient: 0, runes: [], worn: true, ...patch })
+const otherArmor = { ...own('Other Armor'), id: 'other' }
 let root: Root | undefined
 let container: HTMLDivElement
 function render(node: ReactNode) {
@@ -245,7 +246,7 @@ it('applies Command and Lion armor skill bonuses without stacking item bonuses',
   expect(total(active, 'Diplomacy') - total(base, 'Diplomacy')).toBe(1)
   expect(total(active, 'Intimidation') - total(base, 'Intimidation')).toBe(1)
   expect(total({ ...character, level: 19, armors: [own("Lion's Armor")] }, 'Intimidation')
-    - total({ ...character, level: 19, armors: [own("Lion's Armor", { worn: false })] }, 'Intimidation')).toBe(3)
+    - total({ ...character, level: 19, armors: [own("Lion's Armor", { worn: false }), otherArmor] }, 'Intimidation')).toBe(3)
 })
 
 it('tracks Ouroboros snake swarm separately from regeneration and applies its battle form', () => {
@@ -290,17 +291,17 @@ it('preserves built-in runes and conditional armor effects', () => {
   }
   const c = { ...character, armors: [own('Chained Mist', { namedArmorActive: ['Misty Mesh'] })] }
   expect(resistances(c, entries)).toContainEqual(expect.objectContaining({ damage: 'Spirit', value: 10 }))
-  expect(resistances({ ...c, armors: [own('Chained Mist', { worn: false, namedArmorActive: ['Misty Mesh'] })] }, entries))
+  expect(resistances({ ...c, armors: [own('Chained Mist', { worn: false, namedArmorActive: ['Misty Mesh'] }), otherArmor] }, entries))
     .not.toContainEqual(expect.objectContaining({ damage: 'Spirit', value: 10 }))
   const liberation = { ...character, armors: [own('Jerkin of Liberation')] }
   const land = (value: Character) => movementSpeeds(value, entries).find(item => item.name === 'Land')!.feet
-  expect(land(liberation) - land({ ...liberation, armors: [own('Jerkin of Liberation', { worn: false })] })).toBe(15)
+  expect(land(liberation) - land({ ...liberation, armors: [own('Jerkin of Liberation', { worn: false }), otherArmor] })).toBe(15)
   const invisible = armorEntry(c, entries, 'Invisible Chain Shirt')!
   expect(invisible.traits).toContain('Comfort')
   expect(invisible.traits.map(trait => trait.toLowerCase())).not.toContain('noisy')
   const moonlit = { ...character, armors: [own('Moonlit Chain')] }
   expect(senses(moonlit, entries)).toContainEqual(expect.objectContaining({ value: 'Low-light vision (moonlight only)' }))
-  expect(senses({ ...moonlit, armors: [own('Moonlit Chain', { worn: false })] }, entries))
+  expect(senses({ ...moonlit, armors: [own('Moonlit Chain', { worn: false }), otherArmor] }, entries))
     .not.toContainEqual(expect.objectContaining({ value: 'Low-light vision (moonlight only)' }))
   const wisp = { ...character, armors: [own('Wisp Chain')] }
   const released = { ...character, armors: [own('Wisp Chain', { namedArmorActive: ['Slicing Links'] })] }
@@ -327,7 +328,7 @@ it('shares Grisly and Wilderness spell usage with their armor activations', () =
 it('preserves stored material when armor is worn or activated during automatic upgrades', () => {
   onTestFinished(cleanup)
   function ArmorHarness() {
-    const [c, save] = useState<Character>({ ...character, armors: [own('Chained Mist')] })
+    const [c, save] = useState<Character>({ ...character, armors: [own('Chained Mist'), { ...otherArmor, worn: false }] })
     return <><ArmorList c={c} entries={entries} save={patch => save({ ...c, ...patch })} part="armor" />
       <output data-testid="armor-state">{JSON.stringify(c)}</output></>
   }
@@ -335,9 +336,7 @@ it('preserves stored material when armor is worn or activated during automatic u
   expect(container.textContent).toContain('Orichalcum')
   fireEvent.click(screen.getByRole('button', { name: 'Activate Misty Mesh: Chained Mist Chain Shirt' }))
   expect(state().armors?.[0].material).toBeUndefined()
-  const worn = container.querySelector<HTMLInputElement>('input[aria-label^="Worn "]')
-  expect(worn).not.toBeNull()
-  act(() => worn!.click())
+  fireEvent.click(screen.getByRole('button', { name: 'Wear' }))
   expect(state().armors?.[0].material).toBeUndefined()
 })
 
@@ -413,7 +412,7 @@ it('applies new worn armor effects and item spells at each grade', () => {
   expect(armorEntry(holy, entries, 'Holy Chain')?.data).toMatchObject({ speed_penalty: 0, check_penalty: 0, bulk: 1 })
   expect(conditionValue(holy, 'drained')).toBe(2)
   expect(movementSpeeds(holy, entries)).toContainEqual(expect.objectContaining({ name: 'Fly', feet: 30 }))
-  const unworn = { ...holy, armors: [own('Holy Chain', { worn: false, namedArmorActive: ['Celestial Flight'] })] }
+  const unworn = { ...holy, armors: [own('Holy Chain', { worn: false, namedArmorActive: ['Celestial Flight'] }), otherArmor] }
   expect(conditionValue(unworn, 'drained')).toBe(0)
   expect(movementSpeeds(unworn, entries)).not.toContainEqual(expect.objectContaining({ name: 'Fly' }))
   expect(armorClassBreakdown(holy, entries).notes?.join(' ')).toContain('+1 circumstance AC against fiends')
@@ -423,7 +422,7 @@ it('applies new worn armor effects and item spells at each grade', () => {
     bulk: 3, named_armor_material: 'Adamantine (Standard-Grade)', named_armor_runes: expect.stringContaining('Fortification'),
   })
   expect(resistances(c, entries)).toContainEqual(expect.objectContaining({ damage: 'Physical', value: 4 }))
-  expect(resistances({ ...c, armors: [own('Impenetrable Scale', { namedArmorVioletScales: 4, worn: false })] }, entries))
+  expect(resistances({ ...c, armors: [own('Impenetrable Scale', { namedArmorVioletScales: 4, worn: false }), otherArmor] }, entries))
     .not.toContainEqual(expect.objectContaining({ damage: 'Physical', value: 4 }))
   expect(itemSpells({ ...character, armors: [own('Message Mail')] }, entries))
     .toContainEqual(expect.objectContaining({ name: 'Message', rank: 3, frequency: 'once per hour' }))
@@ -464,8 +463,8 @@ it('applies Leopard armor skill modifiers only while worn and active', () => {
   const inactive = totals(c)
   const active = totals({ ...c, armors: [own("Leopard's Armor", { namedArmorActive: ['Activation 1'] })] })
   expect(active).toEqual({ Stealth: inactive.Stealth + 2, Diplomacy: inactive.Diplomacy - 2, Society: inactive.Society - 2 })
-  expect(totals({ ...c, armors: [own("Leopard's Armor", { worn: false, namedArmorActive: ['Activation 1'] })] }))
-    .toEqual(totals({ ...c, armors: [own("Leopard's Armor", { worn: false })] }))
+  expect(totals({ ...c, armors: [own("Leopard's Armor", { worn: false, namedArmorActive: ['Activation 1'] }), otherArmor] }))
+    .toEqual(totals({ ...c, armors: [own("Leopard's Armor", { worn: false }), otherArmor] }))
 })
 
 it('shares spell use tracking with Message Mail and Reef Heart activations', () => {
@@ -639,7 +638,7 @@ it('supports nonmagical alchemical armors and Vernai mantis shell without free m
 it('applies worn resistances and activation effects without unconditional skill or save bonuses', () => {
   const hero = { ...character, level: 1, armors: [own("Hero's Plate")] }
   expect(resistances(hero, entries)).toContainEqual({ damage: 'Mental', value: 5, source: "Hero's Full Plate" })
-  expect(resistances({ ...hero, armors: [own("Hero's Plate", { worn: false })] }, entries)).not.toContainEqual(expect.objectContaining({ damage: 'Mental' }))
+  expect(resistances({ ...hero, armors: [own("Hero's Plate", { worn: false }), otherArmor] }, entries)).not.toContainEqual(expect.objectContaining({ damage: 'Mental' }))
   expect(savingThrowBreakdown(hero, entries, 'Will').notes?.join(' ')).toContain('+1 status against fear')
   const source = armorEntry(character, entries, 'Tales in Timber (Major)')!
   expect(additionalArmorSkillNotes(source, own(source.name), 'Nature').join(' ')).toContain('+3 item to Recall Knowledge')
@@ -777,9 +776,19 @@ it('respects spell-panel usage when activating armor abilities', () => {
 it('limits holy wearer drained curse to worn Unholy armor and grants Deep Dive only while active', () => {
   const holy: Character = { ...character, sanctification: 'Holy', armors: [own('Unholy Plate')] }
   expect(conditionValue(holy, 'drained')).toBe(2)
-  expect(conditionValue({ ...holy, armors: [own('Unholy Plate', { worn: false })] }, 'drained')).toBe(0)
+  expect(conditionValue({ ...holy, armors: [own('Unholy Plate', { worn: false }), otherArmor] }, 'drained')).toBe(0)
   const diving = { ...character, armors: [own('Deep Sea Plate', { namedArmorActive: ['Deep Dive'] })] }
   const movements = movementSpeeds(diving, entries)
   expect(movements.find(speed => speed.name === 'Swim')?.feet)
     .toBe(Math.floor(movements.find(speed => speed.name === 'Land')!.feet / 2))
+})
+
+it('does not apply saved armor effects when attached granted armor is worn', () => {
+  const c: Character = { ...character, ancestry: 'Automaton',
+    feats: [{ name: 'Reinforced Chassis', type: 'Ancestry Feat', level: 1 }],
+    armors: [own("Hero's Plate", { worn: false, namedArmorActive: ['Personal Legend'] })] }
+  expect(ownedArmors(c, entries).find(armor => armor.worn)?.name).toBe('Reinforced Chassis')
+  expect(savingThrowBreakdown(c, entries, 'Will').parts.map(part => part.label))
+    .not.toContain("Hero's Full Plate: Personal Legend (status)")
+  expect(conditionValue({ ...c, sanctification: 'Holy', armors: [own('Unholy Plate', { worn: false })] }, 'drained')).toBe(0)
 })

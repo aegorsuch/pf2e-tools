@@ -126,7 +126,7 @@ it('grants the Unholy Plate horns only while worn, with fixed attack effects and
     const markup = renderToStaticMarkup(<WeaponList c={character} entries={entries} save={() => {}} />)
     expect(markup).toContain('Unholy Plate Horns')
     expect(markup).toContain('DC 30 Fortitude')
-    expect(ownedWeapons({ ...character, armors: [{ ...armor, worn: false }] }, entries)
+    expect(ownedWeapons({ ...character, armors: [] }, entries)
       .some(weapon => weapon.id === horns.id)).toBe(false)
   }
 })
@@ -140,7 +140,7 @@ it('applies Personal Legend to attacks without stacking status bonuses', () => {
     const attack = weaponAttack(character, catalog, weapon)
     expect(attack.attack).toBe(baseline + 1)
     expect(attack.breakdown.parts).toContainEqual({ label: "Hero's Full Plate: Personal Legend (status)", value: 1 })
-    expect(weaponAttack({ ...character, armors: [{ ...armor, worn: false }] }, catalog, weapon).attack).toBe(baseline)
+    expect(weaponAttack({ ...character, armors: [] }, catalog, weapon).attack).toBe(baseline)
     expect(weaponAttack({ ...character, armors: [{ ...armor, namedArmorActive: [] }] }, catalog, weapon).attack).toBe(baseline)
     const blessed = { ...character, feats: [{ name: 'Eternal Blessing', type: 'Class Feat', level: 1 }] }
     expect(weaponAttack({ ...blessed, armors: [] }, catalog, weapon).attack).toBe(baseline + 1)

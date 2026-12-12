@@ -2221,7 +2221,7 @@ it('keeps the Myrmidon Phase Shield equipped and hand-free while armor is worn',
   expect(shieldAcBonus(c, entries)).toBe(2)
   const markup = renderToStaticMarkup(<ArmorList c={c} entries={entries} save={() => {}} part="shield" />)
   expect(markup).not.toContain('aria-label="Equipped Phase Shield"')
-  const unworn = { ...c, armors: [{ ...c.armors![0], worn: false }], shield: { ...c.shield!, equipped: false } }
+  const unworn = { ...c, armors: [], shield: { ...c.shield!, equipped: false } }
   expect(equippedOtherShield(unworn)).toBeUndefined()
   expect(canEquipShield(unworn, entries, shield)).toBe(false)
 })
@@ -4144,7 +4144,7 @@ it('locks full plate gauntlets and keeps their saved configuration when other we
   expect(markup).toContain('aria-haspopup="dialog">Gauntlet</button>')
   expect(markup).not.toContain('aria-label="Remove Gauntlet"')
   const gauntlet = { id: GAUNTLET.id, name: 'Gauntlet', potency: 2, striking: 1, runes: ['Flaming'] }
-  c = { ...c, weapons: [...c.weapons!, gauntlet], armors: c.armors!.map((armor) => ({ ...armor, worn: false })) }
+  c = { ...c, weapons: [...c.weapons!, gauntlet], armors: [] }
   expect(renderToStaticMarkup(<WeaponList c={c} entries={[weapon]} save={save} />)).not.toContain('aria-haspopup="dialog">Gauntlet</button>')
   const remove = findElement(WeaponList({ c, entries: [weapon], save }), (element) => element.props['aria-label'] === 'Remove Longsword')
   if (!remove) throw new Error('Missing weapon removal')
@@ -4204,7 +4204,8 @@ it.each(['Half Plate', 'Hellknight Plate'])('selects %s gauntlet variants withou
   }
   c = { ...c, weapons: [...c.weapons!, { id: 'purchased', name: 'Gauntlet', potency: 0, striking: 0, runes: [] }] }
   expect(renderToStaticMarkup(<WeaponList c={c} entries={[]} save={save} />)).toContain('aria-label="Remove Gauntlet"')
-  c = { ...c, armors: c.armors!.map((armor) => ({ ...armor, worn: false })) }
+  c = { ...c, armors: [...c.armors!.map((armor) => ({ ...armor, worn: false })),
+    { id: 'other', name: 'Other Armor', potency: 0, resilient: 0, runes: [], worn: true }] }
   const unworn = renderToStaticMarkup(<WeaponList c={c} entries={[]} save={save} />)
   expect(unworn).not.toContain('aria-label="Armor gauntlet"')
   expect(unworn).not.toContain('aria-haspopup="dialog">Clawed Gauntlet</button>')
@@ -4726,6 +4727,7 @@ it.each([
     data: { item_subcategory: 'Armor Upgrades' } }
   let c: Character = { ...character([]), systems: ['sf2e'], armors: [
     { id: 'suit', name: suit.name, potency: 0, resilient: 0, runes: [], upgrades: [jetpack.id], worn: true },
+    { id: 'other', name: 'Other Armor', potency: 0, resilient: 0, runes: [], worn: false },
   ] }
   const entries = [suit, jetpack]
   const tree = () => ArmorList({ c, entries, save: patch => { c = { ...c, ...patch } } })
@@ -4738,7 +4740,7 @@ it.each([
   expect(renderToStaticMarkup(activate)).toContain('aria-label="Single Action"')
   ;(activate.props.onClick as () => void)()
   expect(movementSpeeds(c, entries).find(speed => speed.name === 'Fly')).toMatchObject({ feet: flySpeed, source: name })
-  expect(movementSpeeds({ ...c, armors: [{ ...c.armors![0], worn: false }] }, entries)
+  expect(movementSpeeds({ ...c, armors: [{ ...c.armors![0], worn: false }, { ...c.armors![1], worn: true }] }, entries)
     .find(speed => speed.name === 'Fly')).toBeUndefined()
   expect(movementSpeeds({ ...c, armors: [{ ...c.armors![0], upgrades: [] }] }, entries)
     .find(speed => speed.name === 'Fly')).toBeUndefined()
@@ -4748,11 +4750,10 @@ it.each([
   ;(dismiss.props.onClick as () => void)()
   expect(movementSpeeds(c, entries).find(speed => speed.name === 'Fly')).toBeUndefined()
   ;(findElement(upgradeContent(), element => element.props['aria-label'] === `Activate ${name}`)!.props.onClick as () => void)()
-  const wear = findElement(tree(), element => element.props['aria-label'] === 'Worn Suit')!
-  ;(wear.props.onChange as (event: { target: { checked: boolean } }) => void)({ target: { checked: false } })
+  const wear = findElement(tree(), element => element.type === 'button' && element.props.children === 'Wear')!
+  ;(wear.props.onClick as () => void)()
   expect(c.armors?.[0].activeJetpack).toBeUndefined()
-  ;(findElement(tree(), element => element.props['aria-label'] === 'Worn Suit')!.props.onChange as
-    (event: { target: { checked: boolean } }) => void)({ target: { checked: true } })
+  ;(findElement(tree(), element => element.type === 'button' && element.props.children === 'Wear')!.props.onClick as () => void)()
   ;(findElement(upgradeContent(), element => element.props['aria-label'] === `Activate ${name}`)!.props.onClick as () => void)()
   const upgrade = findElement(tree(), element => typeof element.type === 'function' && element.type.name === 'ArmorUpgrades')!
   ;(upgrade.props.onChange as (ids: string[]) => void)([])
@@ -5107,6 +5108,7 @@ it('automatically upgrades SF2e armor without discarding installed upgrades', ()
   const commercial = { ...armor, id: 'commercial', name: 'Commercial Armored Coat' }
   let c: Character = { ...character([]), level: 5, systems: ['sf2e'], armors: [
     { id: 'coat', name: armor.name, potency: 0, resilient: 0, runes: [], upgrades: ['upgrade'], worn: true },
+    { id: 'other', name: 'Other Armor', potency: 0, resilient: 0, runes: [], worn: false },
   ] }
   const entries = [armor, commercial, tactical]
   const markup = renderToStaticMarkup(<ArmorList c={c} entries={entries} save={() => {}} />)
@@ -5118,7 +5120,7 @@ it('automatically upgrades SF2e armor without discarding installed upgrades', ()
   expect(markup).not.toContain('aria-label="Worn Tactical Armored Coat"')
   expect(c.armors?.[0]).toMatchObject({ name: armor.name, upgrades: ['upgrade'], worn: true })
   const tree = ArmorList({ c, entries, save: patch => { c = { ...c, ...patch } } })
-  ;(findElement(tree, e => e.props['aria-label'] === 'Worn Armored Coat')!.props.onChange as (e: { target: { checked: boolean } }) => void)({ target: { checked: false } })
+  ;(findElement(tree, e => e.type === 'button' && e.props.children === 'Wear')!.props.onClick as () => void)()
   expect(c.armors?.[0]).toMatchObject({ name: armor.name, upgrades: ['upgrade'], worn: false })
   expect(effectiveArmor({ ...c, level: 1 }, entries, c.armors![0]).name).toBe(armor.name)
 })

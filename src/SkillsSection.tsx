@@ -575,7 +575,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     weaponEntry(entries, weapon.name)?.data.named_weapon_source === 'Axe of the Dwarven Lords')
   const namedArmor = wornArmor(c, entries)
   const namedArmorEntry = namedArmor && armorEntry(c, entries, namedArmor.name, namedArmor.id)
-  const armorHeroism = additionalArmorHeroism(c)
+  const armorHeroism = additionalArmorHeroism(c, namedArmor ?? null)
   const renderRows = (rows: typeof stats) => rows.map((s) => {
     const rank = ranks[s.name] ?? 0
     const permanentRank = permanentRanks[s.name] ?? 0

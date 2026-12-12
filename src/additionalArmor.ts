@@ -149,10 +149,16 @@ export const isOmittedAdditionalArmorGrade = (name: string) => OMITTED_GRADES.ha
 export const additionalArmorActive = (armor: OwnedArmor | undefined, ability: string) =>
   !!armor?.worn && !!armor.namedArmorActive?.includes(ability)
 
-export function additionalArmorHeroism(c: Pick<Character, 'armors' | 'level'>) {
-  const armor = c.armors?.find(armor => additionalArmorActive(armor, 'Personal Legend')
-    && additionalArmorName(armor.name) === "Hero's Full Plate")
-  return armor ? { source: "Hero's Full Plate: Personal Legend", value: c.level >= 18 ? 2 : 1 } : undefined
+export function storedWornArmor(armors?: OwnedArmor[]) {
+  return armors?.find(armor => armor.worn)
+    ?? (armors?.some(armor => armor.strongholdWallActive) ? undefined : armors?.[0])
+}
+
+export function additionalArmorHeroism(c: Pick<Character, 'armors' | 'level'>, worn?: OwnedArmor | null) {
+  const armor = worn === undefined ? storedWornArmor(c.armors) : worn
+  if (!armor || !armor.namedArmorActive?.includes('Personal Legend')
+    || additionalArmorName(armor.name) !== "Hero's Full Plate") return undefined
+  return { source: "Hero's Full Plate: Personal Legend", value: c.level >= 18 ? 2 : 1 }
 }
 
 export function restoreArmorEquipment(equipment: Character['equipment'], item: Character['equipment'][number]) {

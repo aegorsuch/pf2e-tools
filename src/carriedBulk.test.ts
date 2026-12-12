@@ -16,8 +16,10 @@ it('sums light bulk before rounding and includes carried armor', () => {
   const entries = [item('Tool', 0.1), item('Leather', 1, 'armor')]
   const c: Character = { ...character, equipment: [{ name: 'Tool', qty: 15 }],
     armors: [{ id: 'armor', name: 'Leather', worn: false, potency: 0, resilient: 0, runes: [] }] }
-  expect(carriedBulk(c, entries).bulk).toBe(3)
+  expect(carriedBulk(c, entries).bulk).toBe(2)
   expect(carriedBulk({ ...c, armors: [{ ...c.armors![0], worn: true }] }, entries).bulk).toBe(2)
+  const other = { id: 'other', name: 'Other Armor', worn: true, potency: 0, resilient: 0, runes: [] }
+  expect(carriedBulk({ ...c, armors: [...c.armors!, other] }, [...entries, item('Other Armor', 0, 'armor')]).bulk).toBe(3)
 })
 
 it('counts only unspent temporary scrolls and gems as light bulk', () => {

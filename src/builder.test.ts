@@ -4247,7 +4247,7 @@ describe('configured gear', () => {
   it('adds potency and resilient runes to worn armor AC and saves, and raised shield', () => {
     const armors = [{ id: 'a', name: 'Half Plate', potency: 2, resilient: 1, runes: [], worn: true }]
     expect(armorClass({ ...c, armors }, data)).toBe(armorClass({ ...c, armors: [{ ...armors[0], potency: 0 }] }, data) + 2)
-    expect(armorClass({ ...c, armors: [{ ...armors[0], worn: false }] }, data)).toBeLessThan(armorClass({ ...c, armors }, data))
+    expect(armorClass({ ...c, armors: [] }, data)).toBeLessThan(armorClass({ ...c, armors }, data))
     const shield = { id: 's', name: 'Steel Shield', hardness: 5, hp: 20, damage: 0, raised: true }
     expect(armorClass({ ...c, armors, shield }, data)).toBe(armorClass({ ...c, armors }, data) + 2)
   })
