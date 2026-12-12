@@ -199,6 +199,15 @@ function choices(entry: ContentEntry, markdown: string) {
 }
 
 export function backgroundEntries(entry: ContentEntry, markdown: string): ContentEntry[] {
+  const result = baseBackgroundEntries(entry, markdown)
+  if (entry.name !== 'Refugee' || !entry.systems.includes('pf2e') || !result.length) return result
+  const base = result[0]
+  const skills = names(base.data.skill).filter(skill => !isOpenBackgroundLore(skill))
+  return [...result, { ...base, id: `${entry.id}:variant:Kyonin`, name: `${entry.name} (Kyonin)`,
+    data: { ...base.data, background_base: entry.name, skill: [...skills, 'Kyonin Lore'].join(', '), background_choice_required: false } }]
+}
+
+function baseBackgroundEntries(entry: ContentEntry, markdown: string): ContentEntry[] {
   if (!markdown.trim()) return [entry]
   const listed = /\b(?:one of the following Lore skills of your choice:|your choice of the|Lore skills associated with a profession, as befits your history:)\s+(.+)$/i
     .exec(plain(String(entry.data.skill ?? '')))

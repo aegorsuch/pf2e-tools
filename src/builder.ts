@@ -6312,9 +6312,9 @@ export function backgroundLoreChoiceOptions(background: ContentEntry, deityLores
   if (/\bterrain\b|wilderness/i.test(field)) {
     if (background.name === 'Nomad') return FAVORED_TERRAINS.map(name => `${name} Lore`)
     options = [...FAVORED_TERRAINS, 'Cave', 'Cavern', 'Hills', 'Jungle', 'River'].map(name => `${name} Lore`)
-    if (/settlement/i.test(field)) options.push('Absalom Lore', 'Kenabres Lore', 'Katapesh Lore', 'Magnimar Lore')
+    if (/settlement/i.test(field)) options.push('Absalom Lore', 'Katapesh Lore', 'Kenabres Lore', 'Kyonin Lore', 'Magnimar Lore')
   } else if (/\b(?:city|cities|settlement)\b/i.test(field)) {
-    options = ['Absalom Lore', 'Kenabres Lore', 'Katapesh Lore', 'Magnimar Lore']
+    options = ['Absalom Lore', 'Katapesh Lore', 'Kenabres Lore', 'Kyonin Lore', 'Magnimar Lore']
   } else if (/\b(?:deity|deities|god|religion|cult|philosophy)\b/i.test(field)) {
     options = [...deityLores, ...(deity?.trim() ? [`${deity.trim()} Lore`] : []),
       ...(background.name === 'Cultist' ? catalogDeityLores(entries, background.systems) : [])]

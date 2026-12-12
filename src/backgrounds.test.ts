@@ -439,3 +439,9 @@ At 3rd level, 7th level, and 15th level, you receive skill increases, which you 
       entries, 'Ancient History Lore', 2)).toBeDefined()
   } finally { updateSettings(previous) }
 })
+
+it('offers a Kyonin variant for Refugee', () => {
+  const entries = compile('Refugee', `You're trained in ${skill('Society')} and a ${skill('Lore')} skill related to the settlement you came from.
+You gain the ${feat('Streetwise')} skill feat.`, ['Society', 'Lore related to the settlement you came from.'], ['Streetwise'])
+  expect(backgroundVariants(entries, []).map(option => option.value)).toContain('Refugee (Kyonin)')
+})
