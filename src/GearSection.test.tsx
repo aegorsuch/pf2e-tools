@@ -890,7 +890,7 @@ it('provides both Aldori variants with their fixed material and runes', () => {
   const sword: ContentEntry = { ...weapon, name: 'Aldori Dueling Sword' }
   const entries = [sword]
   for (const [name, runes] of [
-    ['Arcane Enforcer Aldori Dueling Sword', ['Grievous', 'Impactful', 'Spell Reservoir']],
+    ['Arcane Enforcer Aldori Dueling Sword', ['Grievous', 'Impactful', 'Keen', 'Spell Reservoir']],
     ['Bloodhound Aldori Dueling Sword', ['Bloodthirsty', 'Grievous', 'Keen', 'Wounding']],
   ] as const) {
     expect(gearPickerEntries(entries, 'weapon').some(entry => entry.name === name)).toBe(true)

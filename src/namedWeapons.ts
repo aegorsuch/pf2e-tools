@@ -321,7 +321,7 @@ export function makeNamedWeaponEntries(entries: ContentEntry[], runes: { name: s
   const aldoriBase = entries.find(entry => entry.kind === 'weapon' && !entry.deleted
     && entry.systems.includes('pf2e') && entry.name === 'Aldori Dueling Sword')
   const aldoriVariants: ContentEntry[] = aldoriBase ? [
-    ['Arcane Enforcer Aldori Dueling Sword', 'Grievous;Impactful;Spell Reservoir'],
+    ['Arcane Enforcer Aldori Dueling Sword', 'Grievous;Impactful;Keen;Spell Reservoir'],
     ['Bloodhound Aldori Dueling Sword', 'Bloodthirsty;Grievous;Keen;Wounding'],
   ].map(([name, propertyRunes]) => ({
     ...aldoriBase, id: `homebrew:${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
