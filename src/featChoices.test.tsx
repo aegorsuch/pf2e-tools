@@ -228,6 +228,18 @@ it('displays Nimble Feet without changing the saved feat identity', () => {
   expect(entry.name).toBe('Nimble Hooves')
 })
 
+it('displays Felling Shot as Felling Strike without changing its saved identity or rules', () => {
+  const entry: ContentEntry = { ...spell('Felling Shot', 'Initiate'), kind: 'feat',
+    description: 'Make a ranged Strike against an off-guard creature.' }
+  const c: Character = { ...base, className: 'Rogue', level: 12,
+    feats: [{ name: entry.name, type: 'Class Feat', level: 12, slot: 'class:12:0' }] }
+  const markup = renderToStaticMarkup(<FeatSlots c={c} entries={[entry]} categories={['class']} save={() => {}} />)
+  expect(markup).toContain('>Felling Strike</button>')
+  expect(markup).toContain('Make a ranged Strike against an off-guard creature.')
+  expect(c.feats[0].name).toBe('Felling Shot')
+  expect(entry.name).toBe('Felling Shot')
+})
+
 it('renames Staff Acrobat feats to spear variants only while the house rule is enabled', () => {
   const previous = getSettings().staffAcrobatSpear
   try {
