@@ -50,7 +50,7 @@ import { adoptedAncestryText, featDisplayName, isStanceFeat } from './featChoice
 import { equipmentDisplayName, equipmentGroupName, isKillersBelt, killersBeltGrade } from './equipmentGroups'
 import { divineAttackDamage, hasDivineIntercession, TORAG_BOON_FEAT_SLOT } from './divineIntercessions'
 import { BLOODRAGER_INSIGHTS, KLAR_BLADE, LAMASHTU_MUTATIONS } from './supplemental'
-import { characterHeritages, characterSize, chosenOfLamashtuHeritages, elfAtavismOptions, isVersatileHeritage, wanderingHeartHeritages } from './heritages'
+import { characterHeritages, characterSize, chosenOfLamashtuHeritages, elfAtavismOptions, hulkingCorpsefolkActive, isVersatileHeritage, wanderingHeartHeritages } from './heritages'
 import { hasArcaneThesis, selectedArcaneThesis, versatileThesisOptions, VERSATILE_THESIS_FEAT } from './arcaneTheses'
 import { fatalMethodGrants, selectedFatalMethod } from './fatalMethods'
 import { ELEMENTAL_GAUNTLET_SOURCES, UNHOLY_PLATE_HORNS, kukriEnhancementRunes, makeNamedWeaponEntries, namedWeaponBaseName, namedWeaponDamage, namedWeaponEnhancements, withNamedWeaponState } from './namedWeapons'
@@ -12991,6 +12991,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   const scionTransformation = scionTransformationActive(c)
   const reach = normalReach + (normalReach > 0 && !formAttack
     ? stature === 'Huge' ? 10 : stature === 'Large' || !stature && (enlargedChassisSize(c, entries) || scionTransformation) ? 5 : 0 : 0)
+    + (normalReach > 0 && !formAttack && hulkingCorpsefolkActive(c) ? 5 : 0)
     + (normalReach > 0 && !formAttack && category !== 'Unarmed'
     && isFeatEffectActive(c, 'Reckless Riding Lunge') && c.mountedCompanionId
     && c.companions?.some(companion => companion.id === c.mountedCompanionId) && weaponHeld(c, entries, w) ? 5 : 0)

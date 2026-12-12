@@ -203,7 +203,7 @@ function natural19Matters(c: Character, entries: ContentEntry[], weapon: OwnedWe
 }
 
 function WeaponAttackBonuses({ attack, label, kind, range, critical19 = false }: {
-  attack: ReturnType<typeof weaponAttack>; label: string; kind?: 'Melee' | 'Ranged' | 'Thrown'; range?: number; critical19?: boolean
+  attack: ReturnType<typeof weaponAttack>; label: string; kind?: 'Melee' | 'Ranged' | 'Thrown'; range?: number | string; critical19?: boolean
 }) {
   return <>
     <AttackRollButton label={label} bonus={attack.attack} penalties={attack.multipleAttackPenalties}
@@ -355,7 +355,7 @@ function criticalDamageParts(parts: DamagePart[], animalStrength: boolean, knife
 }
 
 export function WeaponDamage({ name, value, minimum, extras, kind, range, scatter = false, critical }: {
-  name: string; value: string; minimum?: number; extras: DamagePart[]; kind?: 'Melee' | 'Ranged' | 'Thrown'; range?: number; scatter?: boolean
+  name: string; value: string; minimum?: number; extras: DamagePart[]; kind?: 'Melee' | 'Ranged' | 'Thrown'; range?: number | string; scatter?: boolean
   critical?: { traits: string[]; striking: number; hands: number | undefined; animalStrength: boolean; knifeBleed?: number; bleedSides?: number; pick?: boolean }
 }) {
   const label = critical ? 'Crit Damage' : `${kind ? `${kind}${range ? ` (${range})` : ''} ` : ''}Damage`
@@ -1614,6 +1614,13 @@ export function MechanicWeaponMods({ c, weapon, attack, save, allowUnarmed = fal
   </div>
 }
 
+function weaponArea(trait: string, range: number) {
+  const area = /^area\s*\(\s*([a-z]+)(?:\s+(\d+)(?:\s*(?:ft\.?|feet))?)?\s*\)$/i.exec(trait.trim())
+  if (!area) return undefined
+  const size = area[2] ?? range
+  return `${area[1][0].toUpperCase()}${area[1].slice(1).toLowerCase()}${size ? ` ${size}` : ''}`
+}
+
 function WeaponTraits({ attack, entries, boost, tags = [], melee = false }: { attack: ReturnType<typeof weaponAttack>; entries: ContentEntry[]; tags?: string[]; melee?: boolean;
   boost?: { active: boolean; disabled?: boolean; toggle: () => void } }) {
   const visibleTraits = melee ? attack.traits.filter(trait => !/^thrown(?:\s|$)/i.test(trait.trim())) : attack.traits
@@ -1621,10 +1628,8 @@ function WeaponTraits({ attack, entries, boost, tags = [], melee = false }: { at
   const range = thrown ? attack.thrownRange || attack.range : 0
   const attackTraits = visibleTraits.map(trait => {
     if (range && /^thrown(?:\s|$)/i.test(trait.trim())) return `Thrown ${range}`
-    const area = /^area\s*\(\s*([a-z]+)(?:\s+(\d+)(?:\s*(?:ft\.?|feet))?)?\s*\)$/i.exec(trait.trim())
-    if (!area) return trait
-    const size = area[2] ?? attack.range
-    return `Area (${area[1][0].toUpperCase()}${area[1].slice(1).toLowerCase()}${size ? ` ${size}` : ''})`
+    const area = weaponArea(trait, attack.range)
+    return area ? `Area (${area})` : trait
   })
   const traits = [...attackTraits, ...tags.filter(tag => !attackTraits.some(trait => trait.toLowerCase() === tag.toLowerCase()))]
   const weaponGroup = typeof attack.entry?.data.weapon_group === 'string' ? attack.entry.data.weapon_group : undefined
@@ -2086,6 +2091,9 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             : summary.attackForm ? 'Ranged' : undefined
         const attackLine = (summary: (typeof attackSummaries)[number]) => {
           const areaTrait = summary.attack.traits.find(trait => /^area(?:\s|$)/i.test(trait.trim()))
+          const attackRange = areaTrait && attackKind(summary) === 'Ranged'
+            ? weaponArea(areaTrait, summary.attack.range) ?? (inlineRange(summary) ? summary.attack.range : undefined)
+            : inlineRange(summary) ? summary.attack.range : undefined
           const criticalRoll = !!summary.attack.entry?.systems.includes('pf2e')
             || !!areaTrait && !!summary.attack.entry?.systems.includes('sf2e')
           const tekko = /^tekko-kagi$/i.test(String(summary.attack.entry?.data.named_weapon_base ?? summary.attack.entry?.name ?? '').trim())
@@ -2141,10 +2149,10 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             summary.attack.entry?.data.named_weapon_source === 'Scalding Gauntlet')
           return <>
           <WeaponAttackBonuses label={`${displayName} ${summary.form ? `${summary.form} ` : ''}attack`} attack={summary.attack}
-            kind={attackKind(summary)} range={inlineRange(summary) ? summary.attack.range : undefined}
+            kind={attackKind(summary)} range={attackRange}
             critical19={natural19Matters(c, entries, summary.weapon, summary.attack)} />
           {summary.attack.damage && <><br /><WeaponDamage name={`${displayName}${summary.form ? ` ${summary.form}` : ''}`} kind={attackKind(summary)}
-            range={!areaTrait && inlineRange(summary) ? summary.attack.range : undefined}
+            range={attackRange}
             value={summary.attack.damage} minimum={summary.attack.entry?.systems.includes('pf2e') ? 1 : undefined}
             scatter={!!summary.attack.entry?.systems.includes('pf2e') && summary.attack.traits.some(trait => /^scatter(?:\s|$)/i.test(trait))}
             extras={[...summary.damageRunes, ...(summary.fulminatingShot ? [{ source: 'Fulminating Shot', value: summary.fulminatingShot }] : []),

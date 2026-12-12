@@ -20,7 +20,7 @@ import { confirmRemoval } from './confirmRemoval'
 import { getSettings } from './settings'
 import { backgroundLoreChoiceOptions, backgroundLoreSlots, backgroundSkillSlots, chosenLoreFeats, greenwatchExpertSlots, scrapperExpertSlots, normalizeGrantedSkillSpending, physicalTrainingBonusSlots, skillRankAllocations, skillRankGrantSources, skillRankRequirements, skillTokenPurchaseFromState, skillTokenState } from './builder'
 import { SearchableSelect } from './SearchableSelect'
-import { characterHeritages, characterSize } from './heritages'
+import { characterHeritages, characterSize, hulkingCorpsefolkActive } from './heritages'
 import { selectedFeatEntry } from './featChoices'
 import { divineIntercessionWeaknesses, hasDivineIntercession } from './divineIntercessions'
 import { armorEntry, artifactItemSkillBonus, hasSpiralAthame, hunterArrowheadBonus, outwitSkillBonus } from './builder'
@@ -1221,7 +1221,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
             note={`When a polymorph increases your size, enemies smaller than your new size within 30 feet attempt Will saves against ${classDifficultyClass(c, entries) ?? 'your class DC'} or your spell DC, whichever is higher. Failure causes frightened 1; critical failure causes frightened 2 and allows you to push the target up to 10 feet.`} />}
         </div>}
         {(giantStatureSize(c, entries) ?? enlargedChassisSize(c, entries)
-          ?? (!form && activeFeatsNamed(c, "Jotun's Heart").length ? characterSize(c, entries) : undefined)) && <div className="defense-summary">
+          ?? (!form && (activeFeatsNamed(c, "Jotun's Heart").length || hulkingCorpsefolkActive(c)) ? characterSize(c, entries) : undefined)) && <div className="defense-summary">
           <span><small>Size</small><b>{giantStatureSize(c, entries) ?? enlargedChassisSize(c, entries) ?? characterSize(c, entries)}</b></span>
         </div>}
         <DermalPlatingToggle c={c} save={save} context="(defense)" />

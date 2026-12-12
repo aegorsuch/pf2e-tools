@@ -6,17 +6,19 @@ import { expect, it, vi } from 'vitest'
 import snapshot from '../public/data/aon-sf2e.json?raw'
 import pfSnapshot from '../public/data/aon-pf2e.json?raw'
 import { mapAonHits } from './aon'
-import { eligibleFeats, featChoiceOptions, hasParryWeapon, ownedWeapons, resistances, weaponAttack } from './builder'
+import { bulkLimits, eligibleFeats, featChoiceOptions, hasParryWeapon, ownedWeapons, resistances, weaponAttack } from './builder'
 import { CREATIVE_COMBAT_CHOICES } from './corpsefolk'
 import { grantedFeatSpells } from './featSpells'
 import { DHAMPIR_FANGS, FIST } from './supplemental'
 import { FeatSlots, SearchableFeatSlots } from './FeatSlots'
 import { WeaponList } from './GearSection'
+import { SkillsSection } from './SkillsSection'
+import { characterSize } from './heritages'
 import type { Character } from './types'
 
 const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
 const names = ['Biting Corpsefolk', 'Partial Corpsefolk', 'Shambling Corpsefolk', 'A Life for a Life',
-  'Creative Combat', 'Forbidding Ward', 'Stabilize', 'Bone Shards', 'Coagulation', "Death's Indifference"]
+  'Creative Combat', 'Forbidding Ward', 'Stabilize', 'Bone Shards', 'Coagulation', "Death's Indifference", 'Hulking Corpsefolk']
 const entries = mapAonHits(hits.filter(hit => names.includes(String(hit._source?.name))
   && ['feat', 'spell'].includes(String(hit._source?.category))), 'sf2e')
 const base: Character = {
@@ -26,6 +28,32 @@ const base: Character = {
 }
 const feat = (name: string, choice: string, slot: string) => ({
   name, choice, slot, type: 'Ancestry Feat', level: 1,
+})
+
+it('applies Hulking Corpsefolk size and melee reach only while the feat is active', () => {
+  const c: Character = { ...base, level: 5, feats: [
+    feat('Biting Corpsefolk', 'Claw', 'ancestry:1:0'),
+    { ...feat('Hulking Corpsefolk', '', 'ancestry:5:0'), level: 5 },
+  ] }
+  const claw = ownedWeapons(c, entries).find(weapon => weapon.name === 'Claw')!
+  expect(entries.some(entry => entry.kind === 'feat' && entry.name === 'Hulking Corpsefolk')).toBe(true)
+  expect(characterSize(c, entries)).toBe('Large')
+  expect(bulkLimits(c, entries).size).toBe('Large')
+  expect(weaponAttack(c, entries, claw).reach).toBe(10)
+  expect(weaponAttack({ ...c, level: 4 }, entries, claw).reach).toBe(5)
+  expect(characterSize({ ...c, level: 4 }, entries)).toBe('Medium')
+  expect(characterSize({ ...c, feats: c.feats.slice(0, 1) }, entries)).toBe('Medium')
+  expect(characterSize({ ...c, systems: ['pf2e'] }, entries)).toBe('Medium')
+  expect(renderToStaticMarkup(<SkillsSection c={c} entries={entries} save={() => {}} part="defense" />))
+    .toContain('<small>Size</small><b>Large</b>')
+
+  const weapon = (name: string) => ({ id: name, name, potency: 0, striking: 0, runes: [] })
+  const reachWeapon = { ...entries[0], id: 'reach-weapon', name: 'Reach Weapon', kind: 'weapon' as const,
+    traits: ['Reach'], data: { weapon_type: 'Melee', weapon_category: 'Martial', damage: '1d8 piercing' } }
+  const rangedWeapon = { ...reachWeapon, id: 'ranged-weapon', name: 'Ranged Weapon',
+    traits: [], data: { weapon_type: 'Ranged', weapon_category: 'Martial', damage: '1d8 piercing', range: 60 } }
+  expect(weaponAttack(c, [...entries, reachWeapon], weapon(reachWeapon.name)).reach).toBe(15)
+  expect(weaponAttack(c, [...entries, rangedWeapon], weapon(rangedWeapon.name)).reach).toBe(0)
 })
 
 it('adds active Coagulation and lineage-specific Death’s Indifference resistances', () => {
@@ -51,8 +79,8 @@ it('renders Bone Shards area and critical damage in both weapon views', () => {
   for (const displayOnly of [false, true]) {
     const html = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} displayOnly={displayOnly} />)
     expect(html).toContain('>Area (Cone 15)</button>')
-    expect(html).toContain('Ranged Damage 1d8 Piercing')
-    expect(html).not.toContain('Area (Cone 15) Damage')
+    expect(html).toContain('Ranged (Cone 15) Attack')
+    expect(html).toContain('Ranged (Cone 15) Damage 1d8 Piercing')
     expect(html).toContain('aria-label="Roll Bone Shards: Crit Damage"')
     expect(html).toContain('Crit Damage 2d8 Piercing')
     expect(html).toContain('Crit Effects:<br/>Brawling: Fortitude save against your class DC or slowed 1 until the end of your next turn.')

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { signed } from './builder'
 
 export function AttackRollButton({ label, bonus, penalties, kind, range, critical19 = false, prefix = 'Attack', showInitialPenalties = true }: {
-  label: string; bonus: number; penalties: number[]; kind?: 'Melee' | 'Ranged' | 'Thrown'; range?: number; critical19?: boolean
+  label: string; bonus: number; penalties: number[]; kind?: 'Melee' | 'Ranged' | 'Thrown'; range?: number | string; critical19?: boolean
   prefix?: string; showInitialPenalties?: boolean
 }) {
   const [roll, setRoll] = useState<{ label: string; die: number; totals: number[] }>()

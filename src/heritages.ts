@@ -120,9 +120,13 @@ export function characterHeritages(c: Character, entries: ContentEntry[]) {
     ...(choices.size ? elfAtavismOptions(c, entries).filter(entry => choices.has(entry.name) && entry.name !== primary?.name) : [])]
 }
 
+export const hulkingCorpsefolkActive = (c: Character) => c.systems.includes('sf2e')
+  && c.feats.some(feat => feat.name === 'Hulking Corpsefolk' && featTakenLevel(feat) <= c.level)
+
 export function characterSize(c: Character, entries: ContentEntry[]) {
   if (c.systems.includes('pf2e')
     && c.feats.some(feat => feat.name === "Jotun's Heart" && featTakenLevel(feat) <= c.level)) return 'Huge'
+  if (hulkingCorpsefolkActive(c)) return 'Large'
   const heritageSize = characterHeritages(c, entries).find(entry => typeof entry.data.size === 'string')?.data.size
   const ancestrySize = c.ancestry === undefined ? undefined : namedEntries(entries).ancestry.get(c.ancestry)
     ?.find(entry => entry.systems.some(system => c.systems.includes(system)))?.data.size
