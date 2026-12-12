@@ -597,10 +597,11 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
       name: `${entry.name} (${archetype})`,
       source: 'homebrew',
       traits: [...new Set([...entry.traits.filter(trait => !['Champion', 'Cleric'].includes(trait)), archetype])],
-      data: { ...entry.data, class: className, archetype, ...(prerequisite ? { prerequisite } : {}) },
+      data: { ...Object.fromEntries(Object.entries(entry.data).filter(([key]) => key !== 'class' || archetype !== 'Avenger')),
+        ...(archetype === 'Avenger' ? {} : { class: className }), archetype, ...(prerequisite ? { prerequisite } : {}) },
       updatedAt: 1,
     })
-    const symbol = { ...copy(favoredWeaponSymbol), level: 2 }
+    const symbol = { ...copy(favoredWeaponSymbol), level: archetype === 'Avenger' ? 4 : 2 }
     return [
       symbol,
       copy(favoredWeaponJousting, `Favored Weapon Symbol (${archetype})`),
@@ -679,9 +680,9 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
     homebrewFeat('dervish-dance', 'Dervish Dance', 1, ['Cleric'],
       'While wielding a scimitar sized for you in one hand, with your other hand free of weapons and shields, the scimitar gains the finesse trait.',
       { class: 'Cleric', prerequisite: 'worshipper of Sarenrae; Dexterity 14; trained in Performance; trained in scimitars' }),
-    homebrewFeat('dervish-dance-avenger', 'Dervish Dance (Avenger)', 2, ['Avenger'],
+    homebrewFeat('dervish-dance-avenger', 'Dervish Dance (Avenger)', 4, ['Avenger'],
       'While wielding a scimitar sized for you in one hand, with your other hand free of weapons and shields, the scimitar gains the finesse trait.',
-      { class: 'Rogue', archetype: 'Avenger', prerequisite: 'worshipper of Sarenrae; Dexterity 14; trained in Performance; trained in scimitars; Avenger racket' }),
+      { archetype: 'Avenger', prerequisite: 'worshipper of Sarenrae; Dexterity 14; trained in Performance; trained in scimitars; Avenger racket' }),
     homebrewFeat('incredible-undead-familiar', 'Incredible Undead Familiar', 10, ['Necromancer'],
       'You infuse your undead familiar with even more void energy. You can select five familiar or master abilities each day, instead of three.',
       { class: 'Necromancer', prerequisite: 'Enhanced Undead Familiar' }),

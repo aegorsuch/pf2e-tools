@@ -1842,7 +1842,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const haft = w.name === HAFT_STRIKER_WEAPON.name ? haftStrikerSource(c, entries) : undefined
         const haftName = haft ? specificMagicItemName(weaponEntry(entries, haft.name, haft.id), combinationName(entries, haft.name), true) : ''
         const displayName = `${sanguineBlade ? 'Sanguine Klar' : equipmentDisplayName(adoptedAncestryText(c,
-          (memberByLeader.get(w.id)?.length ?? 0) > 1 && /^sf2e:augmentation:bone-blade-twin-[12]$/.test(w.id) ? 'Bone Blade' : grantedName))}${haft ? ` (from ${equipmentDisplayName(adoptedAncestryText(c, haftName))})` : ''}`
+          (memberByLeader.get(w.id)?.length ?? 0) > 1 && /^sf2e:augmentation:bone-blade-twin-[12]$/.test(w.id) ? 'Bone Blade' : haft ? 'Haft' : grantedName))}${haft ? ` (from ${equipmentDisplayName(adoptedAncestryText(c, haftName))})` : ''}`
         displayNames.set(w.id, displayName)
         const forms = combinationForms(entries, w.name)
         const activeCombinationForm = forms.length

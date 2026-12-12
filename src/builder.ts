@@ -2601,7 +2601,6 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
         || c.feats.filter(feat => feat.name === 'Mercy' && feat.slot !== slot.key).length < 3
           && !!featChoiceOptions(e.name, c, entries, slot.key)?.length)
       && (!isCompanionSpecialization(e.name) || specializations < 3)
-      && (e.name !== 'Dervish Dance (Avenger)' || slot.level === 2)
       && MUTUALLY_EXCLUSIVE_FEAT_GROUPS.every((group) => !group.includes(e.name) || !group.some((name) => name !== e.name && taken.has(name)))
       && (!getSettings().exclusiveCyborgHearts || !CYBORG_HEART_FEATS.includes(e.name)
         || !CYBORG_HEART_FEATS.some(name => name !== e.name && taken.has(name)))

@@ -503,6 +503,16 @@ it('checks Divine Strike against its prerequisite feat and deity favored weapon 
   expect(result(c, [strike, staff, cleric]).manual).toContain("expert with your deity's favored weapon")
 })
 
+it('offers Avenger Dervish Dance and Favored Weapon Symbol as level 4 archetype feats, not Rogue class feats', () => {
+  const options = homebrewCharacterOptions([])
+  for (const name of ['Dervish Dance (Avenger)', 'Favored Weapon Symbol (Avenger)']) {
+    const feat = options.find(item => item.name === name)!
+    expect(feat).toMatchObject({ level: 4 })
+    expect(feat.data.class).toBeUndefined()
+    expect(feat.data.archetype).toBe('Avenger')
+  }
+})
+
 it('offers Dervish Dance to qualified clerics and Sarenrae Avengers', () => {
   const feat = homebrewCharacterOptions([]).find(item => item.name === 'Dervish Dance')!
   const avengerFeat = homebrewCharacterOptions([]).find(item => item.name === 'Dervish Dance (Avenger)')!
@@ -518,25 +528,27 @@ it('offers Dervish Dance to qualified clerics and Sarenrae Avengers', () => {
   const result = (character: Character, catalog = entries) => featPrerequisiteChecker(character, catalog)(feat)
   expect(result(c)).toEqual({ missing: [], manual: [] })
   expect(eligibleFeats(entries, c, slot)).toContain(feat)
-  const avenger = { ...c, level: 2, className: 'Rogue', subclass: 'Avenger' }
+  const avenger = { ...c, level: 4, className: 'Rogue', subclass: 'Avenger' }
   const avengerResult = (character: Character) => featPrerequisiteChecker(character, entries)(avengerFeat)
   expect(avengerResult(avenger)).toEqual({ missing: [], manual: [] })
-  expect(avengerFeat).toMatchObject({ level: 2, data: { archetype: 'Avenger' } })
+  expect(avengerFeat).toMatchObject({ level: 4, data: { archetype: 'Avenger' } })
   expect(eligibleFeats(entries, avenger, slot)).not.toContain(feat)
   expect(eligibleFeats(entries, { ...avenger, feats: [{ name: dedication.name, type: 'Class Feat', level: 2, slot: 'class:2:0' }] },
-    { category: 'archetype', key: 'archetype:2:0', level: 2 })).toContain(avengerFeat)
+    { category: 'archetype', key: 'archetype:4:0', level: 4 })).toContain(avengerFeat)
+  expect(eligibleFeats(entries, { ...avenger, feats: [{ name: dedication.name, type: 'Class Feat', level: 2, slot: 'class:2:0' }] },
+    { category: 'archetype', key: 'archetype:2:0', level: 2 })).not.toContain(avengerFeat)
   const withDedication = { ...avenger, level: 6, feats: [{ name: dedication.name, type: 'Class Feat', level: 2, slot: 'class:2:0' }] }
   const laterSlot = { category: 'archetype' as const, key: 'archetype:6:0', level: 6 }
-  expect(eligibleFeats(entries, withDedication, laterSlot)).not.toContain(avengerFeat)
+  expect(eligibleFeats(entries, withDedication, laterSlot)).toContain(avengerFeat)
   const previouslySelected = { ...withDedication, feats: [...withDedication.feats,
     { name: feat.name, type: 'Class Feat', level: 1, slot: 'class:1:0' }] }
-  expect(eligibleFeats(entries, previouslySelected, { category: 'archetype', key: 'archetype:2:0', level: 2 })).not.toContain(avengerFeat)
+  expect(eligibleFeats(entries, previouslySelected, { category: 'archetype', key: 'archetype:4:0', level: 4 })).not.toContain(avengerFeat)
   const savedLater = { ...withDedication, feats: [...withDedication.feats,
     { name: avengerFeat.name, type: 'Archetype Feat', level: 6, slot: laterSlot.key }] }
-  expect(eligibleFeats(entries, savedLater, laterSlot)).not.toContain(avengerFeat)
-  expect(eligibleFeats(entries, savedLater, laterSlot, { includeUnmetPrerequisites: true })).not.toContain(avengerFeat)
+  expect(eligibleFeats(entries, savedLater, laterSlot)).toContain(avengerFeat)
+  expect(eligibleFeats(entries, savedLater, laterSlot, { includeUnmetPrerequisites: true })).toContain(avengerFeat)
   expect(eligibleFeats(entries, withDedication, { category: 'class', key: 'class:6:0', level: 6 },
-    { includeUnmetPrerequisites: true })).not.toContain(avengerFeat)
+    { includeUnmetPrerequisites: true })).toContain(avengerFeat)
   expect(avengerResult({ ...avenger, subclass: 'Thief' }).missing).toContain('Avenger racket')
   expect(result({ ...c, deity: 'Desna' }).missing).toContain('worshipper of Sarenrae')
   expect(result({ ...c, abilities: { ...c.abilities, dex: 12 } }).missing).toContain('Dexterity 14')

@@ -1873,7 +1873,7 @@ it('labels Haft Striker with its named source without displaying inherited mater
   expect(effectiveWeapon(character, entries, haft).runes).not.toContain('Returning')
   for (const displayOnly of [false, true]) {
     const markup = renderToStaticMarkup(<WeaponList c={character} entries={entries} save={() => {}} displayOnly={displayOnly} />)
-    expect(markup).toContain('Haft Striker Stance (from Shadowpiercer Broadspear)')
+    expect(markup).toContain('Haft (from Shadowpiercer Broadspear)')
     expect(markup).not.toContain('Material: Orichalcum (from Shadowpiercer (Broadspear))')
   }
 })

@@ -86,7 +86,7 @@ it('labels only the Orc-granted Tattooed Historian dedication with its ancestry'
   expect(render(manual)).not.toContain('<small>(Orc)</small>')
 })
 
-it('does not offer a saved level 6 Dervish Dance again in the Avenger picker', () => {
+it('keeps a saved level 6 Dervish Dance selectable in the Avenger picker', () => {
   const dervish = homebrewCharacterOptions([]).find(entry => entry.name === 'Dervish Dance (Avenger)')!
   const dedication: ContentEntry = { ...dervish, id: 'avenger-dedication', name: 'Avenger Dedication',
     traits: ['Archetype', 'Dedication'], data: { archetype: 'Avenger' } }
@@ -96,7 +96,7 @@ it('does not offer a saved level 6 Dervish Dance again in the Avenger picker', (
   const markup = renderToStaticMarkup(<FeatSlots c={c} entries={[dedication, dervish]} categories={['archetype']}
     save={() => {}} search={{ 'class:6:0:open': '1' }} onSearch={() => {}} />)
   expect(markup).toContain('Dervish Dance')
-  expect(markup).not.toContain('aria-label="L06 Dedication: Dervish Dance')
+  expect(markup).toContain('aria-label="L06 Dedication: Dervish Dance')
 })
 
 it('keeps Wayfinder Resonance Tinkerer spell choices out of feat variants', () => {

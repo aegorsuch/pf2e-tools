@@ -3210,7 +3210,7 @@ it('follows selected haft source including a staff wielded in two hands', () => 
   const get = () => ownedWeapons(c, entries).find(w => w.name === HAFT_STRIKER_WEAPON.name)!
   expect(weaponEquipped(c, entries, get())).toBe(true)
   expect(equippedWeaponHands(c, entries)).toBe(2)
-  const input = findElement(WeaponList({ c, entries, save, displayOnly: true }), e => e.props['aria-label'] === 'Equipped Haft Striker Stance')
+  const input = findElement(WeaponList({ c, entries, save, displayOnly: true }), e => e.props['aria-label'] === 'Equipped Haft')
   expect(input).toBeUndefined()
   const grip = findElement(WeaponList({ c, entries, save, displayOnly: true }), e => e.props['aria-label'] === 'Hands: Staff')!
   ;(grip.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: '1' } })
@@ -3814,7 +3814,7 @@ it('lets users select the Haft Striker source and keeps all inherited enhancemen
   expect(c.haftStrikerWeaponId).toBe('second')
   c = JSON.parse(JSON.stringify(c))
   expect(effectiveWeapon(c, entries, haft).livingWeapon).toBe(false)
-  const card = findElement(WeaponList({ c, entries, save }), (element) => element.props['aria-label'] === 'Haft Striker Stance (from Hammer)')
+  const card = findElement(WeaponList({ c, entries, save }), (element) => element.props['aria-label'] === 'Haft (from Hammer)')
   if (!card) throw new Error('Missing haft card')
   const markup = renderToStaticMarkup(card)
   expect(findElement(card, element => element.props['aria-label'] === 'Living Weapon: inherited from Hammer')!.props)
@@ -4171,7 +4171,7 @@ it('shows Haft Striker only in its learned active stance with a qualifying wield
   const render = (character: Character, displayOnly: boolean) => renderToStaticMarkup(
     <WeaponList c={character} entries={entries} save={() => {}} displayOnly={displayOnly} />)
   const markup = render(c, false)
-  expect(markup).toContain('aria-haspopup="dialog">Haft Striker Stance (from Maul)</button>')
+  expect(markup).toContain('aria-haspopup="dialog">Haft (from Maul)</button>')
   expect(markup).not.toContain('aria-label="Remove Haft Striker Stance"')
   for (const displayOnly of [false, true]) {
     for (const current of [
