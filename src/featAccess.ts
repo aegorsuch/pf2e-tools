@@ -185,6 +185,7 @@ const HALFLING_ETHNICITIES: Record<string, string[]> = {
 const ELF_ETHNICITIES: Record<string, string[]> = {
   Aiudeen: [],
   'Ayindilar (Cavern)': ['Ayindilar'],
+  'Delvari (Aquatic)': ['Delvari'],
   'Ekujae (Woodland)': ['Ekujae'],
   'Ilverani (Arctic)': ['Ilverani'],
   'Mualijae (Woodland)': ['Mualijae'],

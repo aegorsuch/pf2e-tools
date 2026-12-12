@@ -440,7 +440,7 @@ it('offers only ethnicities associated with the selected ancestry', () => {
   ])
   expect(ethnicityOptions(entries, 'dwarf')).toEqual(['Ergaksen (Surface)', 'Grondaksen (Underground)', 'Holtaksen (Mountain)'])
   expect(ethnicityOptions(entries, 'Elf')).toEqual([
-    'Aiudeen', 'Ayindilar (Cavern)', 'Ekujae (Woodland)', 'Ilverani (Arctic)', 'Mualijae (Woodland)', 'Spiresworn (Arctic)', 'Vourinoi (Desert)',
+    'Aiudeen', 'Ayindilar (Cavern)', 'Delvari (Aquatic)', 'Ekujae (Woodland)', 'Ilverani (Arctic)', 'Mualijae (Woodland)', 'Spiresworn (Arctic)', 'Vourinoi (Desert)',
   ])
   expect(ethnicityOptions(entries, 'Orc')).toEqual(['Belkzen', 'Matanji'])
   expect(ethnicityOptions(entries, 'Halfling')).toEqual(['Chelaxian (City)', 'Isgeri (City)', 'Jaric (Mountain)', 'Mihrini (Arctic)', "Song'o (Jungle)", 'Uhlam (Forest)'])
