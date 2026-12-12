@@ -1238,6 +1238,10 @@ it('retains spell slots for slotted casters such as Druids', () => {
   const markup = renderToStaticMarkup(<SpellsSection c={c} entries={[druid]} save={() => {}} />)
   expect(markup).toContain('aria-label="Spell Rank 1 slot 2"')
   expect(markup).toContain('aria-label="Cantrip slot 5"')
+  expect(markup).toMatch(/<button[^>]*aria-label="Spell Rank 1 slot 2"[^>]*>\+<\/button>/)
+  expect(markup).toMatch(/<button[^>]*aria-label="Cantrip slot 5"[^>]*>\+<\/button>/)
+  expect(markup).not.toContain('Not Selected')
+  expect(markup).not.toContain('Choose spell')
   expect(markup).not.toContain('Spell slots:')
 })
 

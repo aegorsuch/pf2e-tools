@@ -1140,6 +1140,8 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                   prerequisites={prerequisites} access={access} deferDetails={!!onSearch} />
               ) : current ? (
                 current === 'N/A' ? <span>N/A</span> : <>
+                  {current === 'Poison Weapon' && c.systems.includes('pf2e') && !!activeFeatsNamed(c, 'Poison Weapon').length
+                    && <PoisonWeaponCheckbox c={c} save={save} label="Poison Weapon active (feat)" />}
                   <SelectedFeatDescription character={c} name={descriptionName} entry={descriptionEntry}
                     choice={arcanaChoiceEntry ? undefined : selection?.choice} entries={entries} className="feat-name"
                     displayLevel={descriptionEntry && featSelectionLevel(descriptionEntry, c, entries, s.category, s)}
@@ -1166,8 +1168,6 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                   {current === 'Telluric Power' && c.systems.includes('pf2e') && !!activeFeatsNamed(c, current).length
                     && <input type="checkbox" aria-label="Telluric Power active (feat)" checked={isFeatEffectActive(c, current)}
                       onChange={event => save(featEffectChange(c, current, event.target.checked))} />}
-                  {current === 'Poison Weapon' && c.systems.includes('pf2e') && !!activeFeatsNamed(c, 'Poison Weapon').length
-                    && <PoisonWeaponCheckbox c={c} save={save} label="Poison Weapon active (feat)" />}
                   {current === 'Whirling Throw' && c.systems.includes('pf2e') && selection
                     && featTakenLevel(selection) <= c.level && <WhirlingThrowRoll c={c} />}
                   {currentEntry?.name === 'Tetrodotoxic Beak' && c.systems.includes('sf2e')

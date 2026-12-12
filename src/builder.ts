@@ -13262,6 +13262,8 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
       || c.level >= 5 && pahtraAttacks.some(attack => attack.id === w.id) && activeFeatsNamed(c, 'Predatory').length > 0
       || c.systems.includes('sf2e') && c.level >= 5 && corpsefolkAttacks.some(attack => attack.id === w.id
         && activeFeatsNamed(c, 'Biting Corpsefolk').some(feat => feat.choice === attack.name))
+      || c.systems.includes('sf2e') && entry?.data.granted_by_feat === 'Bone Shards'
+        && activeFeatsNamed(c, 'Bone Shards').length > 0
       || c.level >= 5 && w.id === shirrenJaws.id && hasShirrenJaws(c, entries)
       || c.level >= 5 && w.id === goblinJaws.id && hasGoblinJaws(c, entries)
       || c.level >= 5 && w.id === ijtikriBodySlam.id && hasIjtikriBodySlam(c, entries)

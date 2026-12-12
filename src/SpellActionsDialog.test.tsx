@@ -14,7 +14,7 @@ import { companionStats } from './companions'
 import type { Character, ContentEntry } from './types'
 import { getSettings, updateSettings } from './settings'
 import { mapAonHit } from './aon'
-import { WhirlingThrowRoll } from './FeatSlots'
+import { FeatSlots, WhirlingThrowRoll } from './FeatSlots'
 import snapshot from '../public/data/aon-pf2e.json?raw'
 import sfSnapshot from '../public/data/aon-sf2e.json?raw'
 import { withSpellVariants } from './spellVariants'
@@ -200,6 +200,34 @@ it('keeps Poison Weapon activation in the status body without tracking doses', a
     expect(current.simplePoisonsSpent).toBeUndefined()
     expect(status.checked).toBe(false)
   } finally { await act(async () => root.unmount()); container.remove(); vi.unstubAllGlobals() }
+})
+
+it('shows Poison Weapon checkbox beside its status and syncs it with the feat', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const hit = (JSON.parse(snapshot) as Parameters<typeof mapAonHit>[0][]).find(item => item._id === 'feat-4933')!
+  const entry = mapAonHit(hit, 'pf2e')!
+  const initial: Character = { id: 'poison', name: 'Test', systems: ['pf2e'], className: 'Rogue', level: 4,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Poison Weapon', type: 'Class Feat', level: 4, slot: 'class:4:0' }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  function Sheet() {
+    const [c, setC] = useState(initial)
+    const save = (patch: Partial<Character>) => setC(previous => ({ ...previous, ...patch }))
+    return <><StatusesContent c={c} entries={[entry]} save={save} />
+      <FeatSlots c={c} entries={[entry]} categories={['class']} save={save} /></>
+  }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<Sheet />))
+    const status = container.querySelector<HTMLInputElement>('[aria-label="Poison Weapon active (status)"]')!
+    const feat = container.querySelector<HTMLInputElement>('[aria-label="Poison Weapon active (feat)"]')!
+    expect(status.closest('.status-row')?.textContent).toContain('Poison Weapon')
+    await act(async () => status.click())
+    expect(feat.checked).toBe(true)
+    await act(async () => feat.click())
+    expect(status.checked).toBe(false)
+  } finally { await act(async () => root.unmount()); vi.unstubAllGlobals() }
 })
 
 it('opens Living Flame details from Statuses', async () => {

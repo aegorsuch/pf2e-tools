@@ -570,7 +570,7 @@ it('shows Poison Weapon activation beside the feat regardless of saved doses', (
   const c: Character = { ...emptyRanger(), className: 'Rogue', level: 4,
     feats: [{ name: feat.name, type: 'Class Feat', level: 4, slot: 'class:4:0' }] }
   const render = (character: Character) => renderToStaticMarkup(<FeatSlots c={character} entries={[feat]} categories={['class']} save={() => {}} />)
-  expect(render(c)).toMatch(/>Poison Weapon<\/button>[\s\S]*?aria-label="Poison Weapon active \(feat\)"/)
+  expect(render(c)).toMatch(/aria-label="Poison Weapon active \(feat\)"[^>]*\/><button[^>]*>Poison Weapon<\/button>/)
   expect(render({ ...c, poisonWeaponActive: true })).toMatch(/aria-label="Poison Weapon active \(feat\)" checked=""/)
   expect(render({ ...c, simplePoisonsSpent: 4 })).not.toMatch(/aria-label="Poison Weapon active \(feat\)" disabled=""/)
   expect(render({ ...c, level: 3 })).not.toContain('Poison Weapon active (feat)')

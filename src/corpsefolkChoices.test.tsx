@@ -50,9 +50,12 @@ it('renders Bone Shards area and critical damage in both weapon views', () => {
   expect(ownedWeapons(c, entries).some(w => w.name === 'Bone Shards')).toBe(true)
   for (const displayOnly of [false, true]) {
     const html = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} displayOnly={displayOnly} />)
-    expect(html).toContain('Area (Cone 15) Damage 1d8 Piercing')
+    expect(html).toContain('>Area (Cone 15)</button>')
+    expect(html).toContain('Ranged Damage 1d8 Piercing')
+    expect(html).not.toContain('Area (Cone 15) Damage')
     expect(html).toContain('aria-label="Roll Bone Shards: Crit Damage"')
     expect(html).toContain('Crit Damage 2d8 Piercing')
+    expect(html).toContain('Crit Effects:<br/>Brawling: Fortitude save against your class DC or slowed 1 until the end of your next turn.')
   }
 })
 
@@ -104,11 +107,14 @@ it('grants both selected attacks with level-gated critical specialization and re
   const html = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: attacks }} entries={entries} save={() => {}} />)
   expect(html).toContain('aria-haspopup="dialog">Claws</button>')
   expect(html).toContain('aria-haspopup="dialog">Teeth</button>')
+  expect(html.match(/Crit Effects:<br\/>Brawling: Fortitude save against your class DC or slowed 1 until the end of your next turn\./g)).toHaveLength(2)
   expect(weaponAttack(c, entries, claw)).toMatchObject({ damage: '1d6 slashing', criticalSpecialization: true,
     traits: expect.arrayContaining(['Agile', 'Finesse', 'Unarmed']), entry: { data: { weapon_group: 'Brawling' } } })
   expect(weaponAttack(c, entries, jaws)).toMatchObject({ damage: '1d6 piercing', criticalSpecialization: true,
     traits: expect.arrayContaining(['Grapple', 'Unarmed']) })
   expect(weaponAttack({ ...c, level: 4 }, entries, claw).criticalSpecialization).toBe(false)
+  expect(renderToStaticMarkup(<WeaponList c={{ ...c, level: 4 }} entries={entries} save={() => {}} />))
+    .not.toContain('Crit Effects:<br/>Brawling:')
   expect(ownedWeapons({ ...c, level: 4, weapons: [jaws] }, entries).some(weapon => weapon.id === jaws.id)).toBe(false)
   expect(ownedWeapons({ ...c, systems: ['pf2e'], weapons: attacks }, entries).some(weapon => weapon.id === claw.id)).toBe(false)
 })

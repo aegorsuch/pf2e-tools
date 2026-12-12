@@ -4,7 +4,7 @@ import { FavoredTerrainSelector, HardenFleshToggle, RageToggle } from './SkillsS
 import { StancesContent } from './StancesSection'
 import { ActiveSpellActions, automatedSpellStatusControls, ProtectCompanionOptions, SpiritOfTheBeastOptions, SpellEffectActions, ZealousConvictionToggle } from './SpellsSection'
 import { EntryDescription } from './EntryDescription'
-import { DermalPlatingToggle, EnergyMutagenActions, SimplePoisons } from './GearSection'
+import { DermalPlatingToggle, EnergyMutagenActions, PoisonWeaponCheckbox, SimplePoisons } from './GearSection'
 import { hasDermalPlating } from './builder'
 import { hasArmorEntrenchMelee, isAncestralEmbrace, isImmortalBastion, isIncendiaryArmor, isInheritorPlate, isMountainArmor, mountainPoisonImmunities, namedArmorAbilities, RED_CLOAK_OF_THE_INHERITOR } from './namedArmor'
 import { ABLATIVE_PLATINGS, activeMutagens, activePlatings, canUseTwoMutagens, mutagenChange, ownedMutagens, ownedPlatings } from './mutagens'
@@ -928,6 +928,7 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
         return <div className="status-row" key={control.name}>{entry ? <>
           {control.name === 'Harden Flesh' && <><input type="checkbox" aria-label="Harden Flesh status"
             checked={!!c.hardenFleshActive} onChange={event => save({ hardenFleshActive: event.target.checked })} />{' '}</>}
+          {control.name === 'Poison Weapon' && <><PoisonWeaponCheckbox c={c} save={save} label="Poison Weapon active (status)" />{' '}</>}
           <EntryDescription name={control.name} entry={entry} entries={entries} character={c} hideButtonActions />{' '}
           <ActiveSpellActions name={control.name} entry={entry}>{control.element}</ActiveSpellActions>
         </> : control.element}</div>

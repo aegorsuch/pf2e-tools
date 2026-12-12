@@ -354,12 +354,11 @@ function criticalDamageParts(parts: DamagePart[], animalStrength: boolean, knife
   return highestPersistent(result, part => part.value)
 }
 
-export function WeaponDamage({ name, value, minimum, extras, kind, range, area, scatter = false, critical }: {
+export function WeaponDamage({ name, value, minimum, extras, kind, range, scatter = false, critical }: {
   name: string; value: string; minimum?: number; extras: DamagePart[]; kind?: 'Melee' | 'Ranged' | 'Thrown'; range?: number; scatter?: boolean
-  area?: string
   critical?: { traits: string[]; striking: number; hands: number | undefined; animalStrength: boolean; knifeBleed?: number; bleedSides?: number; pick?: boolean }
 }) {
-  const label = critical ? 'Crit Damage' : `${area ? `${area} ` : kind ? `${kind}${range ? ` (${range})` : ''} ` : ''}Damage`
+  const label = critical ? 'Crit Damage' : `${kind ? `${kind}${range ? ` (${range})` : ''} ` : ''}Damage`
   const originalFormula = [value, ...extras.map(extra => extra.value)]
     .map(item => formatDamageTypes(item).replace(/\s*\(conditional\)/ig, '')).join(' + ')
   const primary = parseWeaponDamage(value, '')
@@ -1620,7 +1619,13 @@ function WeaponTraits({ attack, entries, boost, tags = [], melee = false }: { at
   const visibleTraits = melee ? attack.traits.filter(trait => !/^thrown(?:\s|$)/i.test(trait.trim())) : attack.traits
   const thrown = visibleTraits.some(trait => /^thrown(?:\s|$)/i.test(trait.trim()))
   const range = thrown ? attack.thrownRange || attack.range : 0
-  const attackTraits = range ? visibleTraits.map(trait => /^thrown(?:\s|$)/i.test(trait.trim()) ? `Thrown ${range}` : trait) : visibleTraits
+  const attackTraits = visibleTraits.map(trait => {
+    if (range && /^thrown(?:\s|$)/i.test(trait.trim())) return `Thrown ${range}`
+    const area = /^area\s*\(\s*([a-z]+)(?:\s+(\d+)(?:\s*(?:ft\.?|feet))?)?\s*\)$/i.exec(trait.trim())
+    if (!area) return trait
+    const size = area[2] ?? attack.range
+    return `Area (${area[1][0].toUpperCase()}${area[1].slice(1).toLowerCase()}${size ? ` ${size}` : ''})`
+  })
   const traits = [...attackTraits, ...tags.filter(tag => !attackTraits.some(trait => trait.toLowerCase() === tag.toLowerCase()))]
   const weaponGroup = typeof attack.entry?.data.weapon_group === 'string' ? attack.entry.data.weapon_group : undefined
   if (!traits.length && !weaponGroup) return null
@@ -2081,14 +2086,12 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             : summary.attackForm ? 'Ranged' : undefined
         const attackLine = (summary: (typeof attackSummaries)[number]) => {
           const areaTrait = summary.attack.traits.find(trait => /^area(?:\s|$)/i.test(trait.trim()))
-          const areaDetails = areaTrait && /^area\s*\(\s*([a-z]+)(?:\s+(\d+)(?:\s*(?:ft\.?|feet))?)?\s*\)$/i.exec(areaTrait.trim())
-          const areaShape = areaDetails?.[1]
-          const areaSize = areaDetails?.[2] ?? summary.attack.range
-          const area = areaTrait ? `Area${areaShape ? ` (${areaShape[0].toUpperCase()}${areaShape.slice(1).toLowerCase()}${areaSize ? ` ${areaSize}` : ''})` : ''}` : undefined
           const criticalRoll = !!summary.attack.entry?.systems.includes('pf2e')
             || !!areaTrait && !!summary.attack.entry?.systems.includes('sf2e')
           const tekko = /^tekko-kagi$/i.test(String(summary.attack.entry?.data.named_weapon_base ?? summary.attack.entry?.name ?? '').trim())
           const dc = classDifficultyClass(c, entries)
+          const corpsefolkBrawling = c.systems.includes('sf2e') && summary.attack.criticalSpecialization
+            && (summary.weapon.id.startsWith('sf2e:corpsefolk:') || summary.attack.entry?.data.granted_by_feat === 'Bone Shards')
           const specialization = c.systems.includes('pf2e') && summary.attack.entry?.systems.includes('pf2e')
             && (summary.attack.criticalSpecialization
               || c.className === 'Ranger' && c.level >= 5 && c.huntPreyActive
@@ -2121,12 +2124,12 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               : 'The target is off-guard until the start of your next turn.',
           }
           const groupKey = group.toLowerCase()
-          let specializationEffect = tekko ? groupEffects.brawling : specialization ? groupEffects[groupKey] : undefined
-          const avengerCondition = specializationEffect && c.className === 'Rogue' && !classCriticalSpecialization(c, summary.attack, weaponCategory(summary.attack.entry), group, !!summary.attack.entry && isRanged(summary.attack.entry))
+          let specializationEffect = tekko || corpsefolkBrawling ? groupEffects.brawling : specialization ? groupEffects[groupKey] : undefined
+          const avengerCondition = specialization && specializationEffect && c.className === 'Rogue' && !classCriticalSpecialization(c, summary.attack, weaponCategory(summary.attack.entry), group, !!summary.attack.entry && isRanged(summary.attack.entry))
             && rogueRackets(c, entries).includes('Avenger') && !summary.attack.traits.some(trait => /^(?:agile|finesse)$/i.test(trait))
           if (avengerCondition) specializationEffect = `If the target is off-guard: ${specializationEffect}`
           const groupEffect = [
-            ...(specializationEffect ? [{ source: tekko ? 'Brawling' : group, text: specializationEffect }] : []),
+            ...(specializationEffect ? [{ source: tekko || corpsefolkBrawling ? 'Brawling' : group, text: specializationEffect }] : []),
             ...(summary.attack.entry?.id === 'pf2e:graft:venom-glands'
               ? [{ source: 'Venom Glands', text: 'The target is sickened 1.' }] : []),
           ]
@@ -2141,8 +2144,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             kind={attackKind(summary)} range={inlineRange(summary) ? summary.attack.range : undefined}
             critical19={natural19Matters(c, entries, summary.weapon, summary.attack)} />
           {summary.attack.damage && <><br /><WeaponDamage name={`${displayName}${summary.form ? ` ${summary.form}` : ''}`} kind={attackKind(summary)}
-            range={inlineRange(summary) ? summary.attack.range : undefined}
-            area={area}
+            range={!areaTrait && inlineRange(summary) ? summary.attack.range : undefined}
             value={summary.attack.damage} minimum={summary.attack.entry?.systems.includes('pf2e') ? 1 : undefined}
             scatter={!!summary.attack.entry?.systems.includes('pf2e') && summary.attack.traits.some(trait => /^scatter(?:\s|$)/i.test(trait))}
             extras={[...summary.damageRunes, ...(summary.fulminatingShot ? [{ source: 'Fulminating Shot', value: summary.fulminatingShot }] : []),

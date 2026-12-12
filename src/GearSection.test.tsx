@@ -46,13 +46,14 @@ const character = (feats: Character['feats'], livingWeapon = false): Character =
 })
 
 it.each([['Area (line)', 60, 'Area (Line 60)'], ['Area (burst 10 feet)', 100, 'Area (Burst 10)']])(
-  'labels %s damage with its actual area', (trait, range, label) => {
+  'labels %s trait with its actual area', (trait, range, label) => {
     const entry: ContentEntry = { ...weapon, systems: ['sf2e'], name: 'Test Area Weapon', traits: [trait],
       data: { weapon_type: 'Ranged', weapon_category: 'Simple', damage: '1d8 piercing', range } }
     const c: Character = { ...character([]), systems: ['sf2e'],
       weapons: [{ id: 'area', name: entry.name, potency: 0, striking: 0, runes: [] }] }
     const html = renderToStaticMarkup(<WeaponList c={c} entries={[entry]} save={() => {}} />)
-    expect(html).toContain(`${label} Damage 1d8 Piercing`)
+    expect(html).toContain(`>${label}</button>`)
+    expect(html).toContain('Ranged Damage 1d8 Piercing')
     expect(html).toContain('Crit Damage 2d8 Piercing')
   })
 

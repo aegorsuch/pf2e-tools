@@ -1200,7 +1200,7 @@ function SignatureChoice({ rank, value, options, disabled, onChange }: { rank: n
       if (!next && value) confirmRemoval(`signature spell "${options.find(option => option.key === value)?.name ?? value}"`, () => onChange(next))
       else onChange(next)
     }}>
-    <option value="">Not Selected</option>
+    <option value="">+</option>
     {value && !options.some(option => option.key === value) && <option value={value} disabled>Unavailable</option>}
     {options.map(option => <option key={option.key} value={option.key}>{option.name}</option>)}
   </select></label>
@@ -1584,7 +1584,7 @@ export function WitchwarperRepertoire({ c, entries, save }: SectionProps) {
                     if (!value && slot.value) confirmRemoval(`repertoire spell "${slot.entry?.name ?? slot.value}"`, select)
                     else select()
                   }}>
-                  <option value="">Not Selected</option>
+                  <option value="">+</option>
                   {slot.value && !choices.some(entry => entry.id === slot.value)
                     && <option value={slot.value} disabled={!slot.valid}>{slot.entry?.name ?? slot.value}{!slot.valid && ' (unavailable)'}</option>}
                   {choices.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
@@ -2147,7 +2147,7 @@ export function AnimistApparitionSpells({ c, entries, save }: SectionProps) {
                       buttonLabel="Details" className="picker-details" deferDetails />
                   }}
                   onChange={event => selectSpell(event.target.value)}>
-                  <option value="">Not Selected</option>
+                  <option value="">+</option>
                   {options.map(entry => <option key={entry.id} value={entry.id}>{entry.name}
                     {rank > entry.level ? ` (+${rank - entry.level})` : ''}</option>)}
                 </SearchableSelect>}
@@ -2758,7 +2758,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
           if (!value && slot.current) confirmRemoval(`spell "${slot.current}"`, select)
           else select()
         }}>
-        <option value="">Choose spell</option>
+        <option value="">+</option>
         {slot.current && !optionsByName.has(slot.current)
           && <option disabled value={slot.current}>{slot.current} (unavailable)</option>}
         {[...optionsByName.keys()].map(name => <option key={name}>{name}</option>)}
@@ -2790,7 +2790,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
         onChange={event => {
           if (!event.target.value || options.includes(event.target.value)) select(event.target.value)
         }}>
-        <option value="">Choose spell</option>
+        <option value="">+</option>
         {slot.current && !options.includes(slot.current) && <option value={slot.current} disabled>{slot.current} (unavailable)</option>}
         {options.map(name => <option key={name} value={name}>{name}</option>)}
       </SearchableSelect>{!slot.options.length && <span role="status"> Select a deity with available spell data.</span>}</div>
@@ -3514,7 +3514,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
                       if (!value && selectedValue) confirmRemoval(`prepared spell "${selectedEntry?.name ?? selectedValue}"`, prepare)
                       else prepare()
                     }}>
-                    <option value="">Not Selected</option>
+                    <option value="">+</option>
                     {selectedValue && (!valid || !showOptions || (displayedSelection?.entryId ?? displayedSelection?.name) !== selectedValue)
                       && <option value={selectedValue} disabled={!valid}>{selectedSpell?.name ?? selectedEntry?.name ?? selectedValue}{!valid && ' (unavailable)'}</option>}
                     {showOptions && slotOptions.map(spell => <option key={spell.entryId ?? spell.name} value={spell.entryId ?? spell.name}>
@@ -3623,7 +3623,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
                   if (!value && current) confirmRemoval(`spell "${current}"`, () => update({ spell: undefined }))
                   else update({ spell: value || undefined })
                 }}>
-                <option value="">Choose spell</option>
+                <option value="">+</option>
                 {current && !selected && <option value={current} disabled>{current} (unavailable)</option>}
                 {[...new Set(options.map(entry => entry.name))].sort().map(name => <option key={name}>{name}</option>)}
               </SearchableSelect>
