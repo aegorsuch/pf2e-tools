@@ -266,6 +266,7 @@ it('applies Night Magic wolf form when Animal Form is toggled on', () => {
   const c: Character = { ...base, level: 9, ancestry: 'Dhampir', feats: [taken(source.name, 9)], activeSpells: ['Animal Form'] }
   expect(activeBattleForm(c, entries)).toMatchObject({ name: 'Canine', source: 'Night Magic', rank: 2 })
   expect(activeBattleForm({ ...c, activeSpells: [] }, entries)).toBeUndefined()
+  expect(renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => {}} />)).toContain('Wolf Form')
 })
 
 it.each([9, 20])('auto-heightens and toggles only the Ancestral Form crocodile at level %i', level => {

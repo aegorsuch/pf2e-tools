@@ -41,7 +41,7 @@ export function featDisplayName(entry: ContentEntry | undefined, name = entry?.n
   }
   if (name === 'Versatile Gunslinger') return 'Versatile Way'
   if (name === 'Versatile Operative') return 'Versatile Specialization'
-  if (name === 'Anchoring Arrow') return 'Anchoring Shot'
+  if (name === 'Anchoring Arrow') return 'Anchoring Strike'
   if (name === 'Startling Appearance (Fleshwarp)') return 'Startling Appearance'
   if (name === 'Litany Against Wrath') return 'Litany against Wrath'
   if (name === 'Nimble Hooves' || name.startsWith('Nimble Hooves (')) return `Nimble Feet${name.slice('Nimble Hooves'.length)}`

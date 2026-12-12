@@ -1451,7 +1451,9 @@ function InnateSpellRow({ c, entries, grant, note, active, onToggle, activeLabel
   attackBonus?: number
   spellcastingModifier?: number
 }) {
+  const lockedForm = grant.entry.name === 'Animal Form' ? { 'Night Magic': 'Wolf Form', 'Ancestral Form': 'Crocodile Form' }[grant.source as string] : undefined
   return <SpellItem c={c} entries={entries} name={grant.entry.name} entry={grant.entry} rank={grant.rank} note={note}
+    nameControl={lockedForm ? <EntryDescription name={lockedForm} entry={grant.entry} /> : undefined}
     tradition={grant.rule.tradition}
     active={active} onToggle={onToggle} activeLabel={activeLabel} inlineControls={inlineControls} statusControl={statusControl} effectControls={effectControls} effectRank={effectRank}
     actionControls={actionControls ?? (grant.source === "Avatar's Audience"

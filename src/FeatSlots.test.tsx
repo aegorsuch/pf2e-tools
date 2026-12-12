@@ -710,12 +710,12 @@ it('adds a Treehealer healing roll to the selected feat', () => {
   expect(html).toContain('10 minutes; Healing: 7d8+56 HP')
 })
 
-it('shows Anchoring Arrow as Anchoring Shot and changes bow Strike to ranged Strike', () => {
+it('shows Anchoring Arrow as Anchoring Strike and changes bow Strike to ranged Strike', () => {
   const arrow: ContentEntry = { id: 'anchoring-arrow', systems: ['pf2e'], kind: 'feat', source: 'official',
     name: 'Anchoring Arrow', level: 20, traits: ['Elf'], description: 'Make a bow Strike against a demon.',
     data: {}, effects: [], updatedAt: 0 }
   const html = renderToStaticMarkup(<EntryDescription name={arrow.name} entry={arrow} />)
-  expect(html).toContain('Anchoring Shot')
+  expect(html).toContain('Anchoring Strike')
   expect(html).toContain('ranged Strike')
   expect(html).not.toContain('bow Strike')
 })
