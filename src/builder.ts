@@ -9954,11 +9954,12 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
     ? [venomousVeskJaws] : []
   const cards = activeFeatsNamed(c, "Fane's Fourberie").length && c.activeStance === "Fane's Fourberie"
     ? PLAYING_CARD_WEAPONS.filter(card => !!byName(entries, 'weapon', card.base)) : []
-  const fangsIds = new Set([DHAMPIR_FANGS.id, ...featAttacks.filter(entry =>
+  const fangsIds = new Set([DHAMPIR_FANGS.id, 'aon:pf2e:feat-5716:attack:fangs', ...featAttacks.filter(entry =>
     entry.name === 'Fangs' && entry.data.granted_by_feat === 'Fangs').map(entry => entry.id)])
   let seenFangs = false
   const available = weapons.filter((weapon) =>
     !legacyTusksJaws.has(weapon.id) && !importedNephilimAttacks.has(weapon.id) && !importedFadrim.has(weapon.id)
+    && (!fangsIds.has(weapon.id) || c.systems.includes('pf2e') && activeFeatsNamed(c, 'Fangs').length > 0)
     && (!weapon.id.startsWith('supplemental:first-world-') || fadrimAttacks.some(entry => entry.id === weapon.id))
     && !weapon.id.startsWith('feat-2518:attack:')
     && (!nephilimAttacks.some(entry => entry.id === weapon.id) || nephilimSelected.some(entry => entry.id === weapon.id))

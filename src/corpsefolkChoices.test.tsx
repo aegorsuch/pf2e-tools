@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import snapshot from '../public/data/aon-sf2e.json?raw'
 import pfSnapshot from '../public/data/aon-pf2e.json?raw'
@@ -9,7 +10,8 @@ import { eligibleFeats, featChoiceOptions, hasParryWeapon, ownedWeapons, weaponA
 import { CREATIVE_COMBAT_CHOICES } from './corpsefolk'
 import { grantedFeatSpells } from './featSpells'
 import { DHAMPIR_FANGS, FIST } from './supplemental'
-import { SearchableFeatSlots } from './FeatSlots'
+import { FeatSlots, SearchableFeatSlots } from './FeatSlots'
+import { WeaponList } from './GearSection'
 import type { Character } from './types'
 
 const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
@@ -71,6 +73,9 @@ it('grants both selected attacks with level-gated critical specialization and re
   expect(attacks).toHaveLength(2)
   const claw = attacks.find(weapon => weapon.name === 'Claw')!
   const jaws = attacks.find(weapon => weapon.name === 'Jaws')!
+  const html = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: attacks }} entries={entries} save={() => {}} />)
+  expect(html).toContain('aria-haspopup="dialog">Claws</button>')
+  expect(html).toContain('aria-haspopup="dialog">Teeth</button>')
   expect(weaponAttack(c, entries, claw)).toMatchObject({ damage: '1d6 slashing', criticalSpecialization: true,
     traits: expect.arrayContaining(['Agile', 'Finesse', 'Unarmed']), entry: { data: { weapon_group: 'Brawling' } } })
   expect(weaponAttack(c, entries, jaws)).toMatchObject({ damage: '1d6 piercing', criticalSpecialization: true,
@@ -93,6 +98,35 @@ it('does not duplicate saved imported and supplemental Fangs attacks', () => {
     .filter(weapon => weapon.name === 'Fangs').map(weapon => weapon.id)).toEqual([DHAMPIR_FANGS.id])
   expect(ownedWeapons({ ...c, weapons: [saved(imported.id), saved('custom-fangs')] }, catalog)
     .filter(weapon => weapon.name === 'Fangs').map(weapon => weapon.id)).toEqual([imported.id, 'custom-fangs'])
+  expect(ownedWeapons({ ...c, feats: [] }, catalog).filter(weapon => weapon.name === 'Fangs')).toEqual([])
+  expect(ownedWeapons({ ...c, feats: [] }, []).filter(weapon => weapon.name === 'Fangs')).toEqual([])
+  expect(ownedWeapons({ ...c, systems: ['sf2e'] }, catalog).filter(weapon => weapon.name === 'Fangs')).toEqual([])
+  expect(ownedWeapons({ ...c, feats: [], weapons: [saved('custom-fangs')] }, catalog)
+    .filter(weapon => weapon.name === 'Fangs').map(weapon => weapon.id)).toEqual(['custom-fangs'])
+})
+
+it('shows and rolls Consume Flesh healing at the current level', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const consume = mapAonHits(hits.filter(hit => hit._source?.name === 'Consume Flesh'
+    && hit._source?.category === 'feat'), 'sf2e')
+  const c: Character = { ...base, level: 20, feats: [{ ...feat('Consume Flesh', '', 'ancestry:5:0'), level: 5 }] }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<FeatSlots c={c} entries={consume} categories={['ancestry']} save={() => {}} />))
+    const button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Consume Flesh: Healing"]')!
+    expect(button.textContent).toContain('20d6')
+    await act(async () => button.click())
+    const result = container.querySelector<HTMLOutputElement>('[aria-label="Consume Flesh: Healing result"]')!
+    expect(result.textContent).toMatch(/^\s*\d+ HP$/)
+    expect(Number.parseInt(result.textContent!, 10)).toBeGreaterThanOrEqual(20)
+    expect(Number.parseInt(result.textContent!, 10)).toBeLessThanOrEqual(120)
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  }
 })
 
 it('adds exactly two selected Creative Combat traits to ancestral attacks, not ordinary fists', () => {

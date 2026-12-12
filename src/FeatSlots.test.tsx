@@ -584,8 +584,8 @@ it('rolls Consume Flesh healing by character level', () => {
   const render = (character: Character) => renderToStaticMarkup(
     <FeatSlots c={character} entries={[feat]} categories={['ancestry']} save={() => {}} />)
   expect(render(c)).toContain('aria-label="Roll Consume Flesh: Healing"')
-  expect(render(c)).toContain('5d6')
-  expect(render({ ...c, level: 12 })).toContain('12d6')
+  expect(render(c)).toMatch(/aria-label="Roll Consume Flesh: Healing"[^>]*>(?:(?!<\/button>)[\s\S])*?<small>[^<]*5d6[^<]*<\/small>/)
+  expect(render({ ...c, level: 20 })).toMatch(/aria-label="Roll Consume Flesh: Healing"[^>]*>(?:(?!<\/button>)[\s\S])*?<small>[^<]*20d6[^<]*<\/small>/)
   expect(render({ ...c, level: 4 })).not.toContain('aria-label="Roll Consume Flesh: Healing"')
 })
 

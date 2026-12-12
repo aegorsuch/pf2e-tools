@@ -1808,6 +1808,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name)) : []
         const baseGradeName = upgradeWeapon ? baseItems(gradeOptions)[0]?.name : undefined
         const plainName = isCorpsefolkKnife(w.id) ? CORPSEFOLK_KNIFE_NAME
+          : w.id === 'sf2e:corpsefolk:claw' ? 'Claws'
+          : w.id === 'sf2e:corpsefolk:jaws' ? 'Teeth'
           : w.id === ANIMAL_FEATURE_JAWS.id ? 'Teeth'
           : w.id.startsWith('pf2e:mutagen:bestial-jaws-') ? 'Teeth'
           : w.id.startsWith('pf2e:mutagen:bestial-claws-') ? 'Claws'
