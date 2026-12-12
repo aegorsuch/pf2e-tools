@@ -779,7 +779,8 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
           {ink && <SourceNote inlineSource={false} source={ink.source}
             note={`Stealth ${signed(total + forestIncrease)} in forests`} />}
           {artifact && <SourceNote inlineSource={false} source={artifact.source} note={`+${artifact.value} item bonus while carried; item bonuses do not stack.`} />}
-          {skillGear && s.name !== 'Medicine' && <SourceNote inlineSource={false} source={skillGear.source}
+          {skillGear && s.name !== 'Medicine' && !['Daredevil Boots (Greater)', 'Armbands of Athleticism (Greater)', "Messenger's Ring (Greater)"].includes(skillGear.source)
+            && <SourceNote inlineSource={false} source={skillGear.source}
             note={`+${skillGear.value} item bonus; item bonuses do not stack.`} />}
           {additionalSkillGear && ['Acrobatics', 'Athletics'].includes(s.name) && <SourceNote inlineSource={false} source={additionalSkillGear.source}
             note={`+${additionalSkillGear.value} item bonus; item bonuses do not stack.`} />}
@@ -825,9 +826,9 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
             source="Tinkering Fingers" note={`Repair without a toolkit without the penalty; ${conditionalTotal(1)} to Repair checks with a repair toolkit (+1 circumstance).`} />}
           {s.name === 'Crafting' && !!activeFeatsNamed(c, 'Eye for Treasure').length && <SourceNote inlineSource={false}
             source="Eye for Treasure" note={`${conditionalTotal(1)} to Recall Knowledge using Crafting (+1 circumstance; circumstance bonuses do not stack).`} />}
-          {s.kind === 'skill' && (certitudeSkills.has(s.name.toLowerCase()) || / lore$/i.test(s.name))
+          {s.kind === 'skill' && !!c.deity?.trim() && s.name.toLowerCase() === `${c.deity.trim()} Lore`.toLowerCase()
             && !!activeFeatsNamed(c, 'Divine Insight').length
-            && <SourceNote source="Divine Insight" note={`${/ lore$/i.test(s.name) && !certitudeSkills.has(s.name.toLowerCase()) ? 'Only for Lore about your deity. ' : ''}Once per hour on Recall Knowledge: before rolling, roll twice and use the higher result; after a failure or critical failure, reroll and use the new result. On success, gain an optional +1 circumstance bonus within 1 minute on the next related check (not Recall Knowledge), or to AC, DCs, and saves against the next attack and hostile effect. Circumstance bonuses do not stack.`} />}
+            && <SourceNote source="Divine Insight" note="Once per hour on Recall Knowledge: before rolling, roll twice and use the higher result; after a failure or critical failure, reroll and use the new result. On success, gain an optional +1 circumstance bonus within 1 minute on the next related check (not Recall Knowledge), or to AC, DCs, and saves against the next attack and hostile effect. Circumstance bonuses do not stack." />}
           {s.kind === 'skill' && certitudeSkills.has(s.name.toLowerCase()) && !!activeFeatsNamed(c, 'Divine Certitude').length
             && <SourceNote source="Divine Certitude" note="On a Recall Knowledge check, a failure becomes a success." />}
           {s.kind === 'skill' && rank > 0 && !!activeFeatsNamed(c, "Tireless Guide's Mask").length
@@ -933,7 +934,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
           {s.name === 'Athletics' && c.systems.includes('sf2e') && c.ancestry === 'Vesk'
             && !!activeFeatsNamed(c, 'Wriggling Tail').length && <SourceNote source="Wriggling Tail"
               note="When you become grabbed, react to drop part of your tail, end grabbed, then Step. Until the tail regrows (1 day or regeneration), you cannot use it and take –2 circumstance to Balance." />}
-          {trainedLores.filter(grant => grant.name === s.name && grant.source !== 'Corpsefolk Lore').map(grant => <SourceNote key={grant.source} inlineSource={false}
+          {trainedLores.filter(grant => grant.name === s.name && !['Corpsefolk Lore', 'Pathfinder Agent Dedication'].includes(grant.source)).map(grant => <SourceNote key={grant.source} inlineSource={false}
             source={grant.source} note="Free trained Lore; does not use a skill training pick." />)}
           {s.name === 'Intimidation' && !!activeFeatsNamed(c, 'Pick On Someone My Size').length && <SourceNote inlineSource={false}
             source="Pick On Someone My Size" note={`${conditionalTotal(1)} to Demoralize a larger creature that attacked an ally since the start of your last turn (+1 circumstance).`} />}

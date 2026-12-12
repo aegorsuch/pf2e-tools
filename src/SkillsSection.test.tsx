@@ -736,7 +736,7 @@ it('shows Divine Certitude only on Religion and the selected deity’s divine sk
   expect(render({ ...c, feats: [] })).not.toContain('Divine Certitude note')
 })
 
-it('marks eligible Divine Insight Recall Knowledge checks without showing it in statuses', () => {
+it('shows Divine Insight only on the selected deity Lore without showing it in statuses', () => {
   const deity: ContentEntry = { ...ranger, id: 'deity', kind: 'deity', name: 'Example', data: { skill: 'Nature' } }
   const c: Character = { ...base, className: 'Cleric', deity: deity.name,
     lores: [{ name: 'Example Lore', rank: 1 }, { name: 'Other Lore', rank: 1 }],
@@ -746,12 +746,12 @@ it('marks eligible Divine Insight Recall Knowledge checks without showing it in 
   const row = (html: string, skill: string) => html.split('<div class="skill-row').find(part => part.includes(`class="skill-name">${skill} `)) ?? ''
   const html = render(c)
   expect(html).not.toContain('aria-label="Divine Insight used"')
-  for (const skill of ['Religion', 'Nature', 'Example Lore']) expect(row(html, skill)).toContain('Divine Insight note')
-  expect(row(html, 'Other Lore')).toContain('Only for Lore about your deity.')
-  expect(row(html, 'Arcana')).not.toContain('Divine Insight note')
+  expect(row(html, 'Example Lore')).toContain('Divine Insight note')
+  for (const skill of ['Religion', 'Nature', 'Other Lore', 'Arcana']) expect(row(html, skill)).not.toContain('Divine Insight note')
   expect(html).toContain('not Recall Knowledge')
-  expect(render({ ...c, feats: [] })).not.toContain('Divine Insight used')
-  expect(render({ ...c, level: 0 })).not.toContain('Divine Insight used')
+  expect(render({ ...c, deity: undefined })).not.toContain('Divine Insight note')
+  expect(render({ ...c, feats: [] })).not.toContain('Divine Insight note')
+  expect(render({ ...c, level: 0 })).not.toContain('Divine Insight note')
 
   const used = { ...c, hourlyFeatUses: { Other: true, 'Divine Insight': true } }
   const save = vi.fn()
@@ -1757,6 +1757,15 @@ it('shows Corpsefolk Lore training without a redundant note', () => {
   expect(markup).toContain('Undead Lore')
   expect(markup).not.toContain('Corpsefolk Lore note')
   expect(ranksAt(c, entries)['Undead Lore']).toBe(2)
+})
+
+it('shows Pathfinder Agent Lore training without a redundant note', () => {
+  const c: Character = { ...base, level: 2,
+    feats: [{ name: 'Pathfinder Agent Dedication', type: 'Archetype Feat', level: 2 }] }
+  const markup = renderToStaticMarkup(<SkillsSection c={c} entries={[ranger]} save={() => {}} />)
+  expect(markup).toContain('Pathfinder Lore')
+  expect(markup).not.toContain('Pathfinder Agent Dedication note')
+  expect(ranksAt(c, [ranger])['Pathfinder Lore']).toBe(1)
 })
 
 it.each(['Orc', 'Human'])('does not show an Experienced Laborer Lore picker in skills for %s', ancestry => {

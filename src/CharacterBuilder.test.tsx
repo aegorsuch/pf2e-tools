@@ -815,6 +815,25 @@ it.each([
 })
 
 it.each([
+  ['Daredevil Boots', 'Acrobatics'],
+  ['Armbands of Athleticism', 'Athletics'],
+  ["Messenger's Ring", 'Diplomacy'],
+])('hides the redundant greater %s note while retaining its item bonus', (name, skill) => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  const entries = [name, `${name} (Greater)`].map(itemName =>
+    mapAonHit(hits.find(hit => hit._source?.name === itemName)!, 'pf2e')!)
+  const c: Character = { id: 'skill-gear-note', systems: ['pf2e'], name: 'Test', level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const row = (item: string) => renderToStaticMarkup(<SkillsSection
+    c={{ ...c, equipment: [{ name: item, qty: 1 }] }} entries={entries} save={() => {}} />)
+    .split(`class="skill-name">${skill} `)[1].split('role="row"')[0]
+  expect(row(`${name} (Greater)`)).toContain('<small>Item</small>+3</button>')
+  expect(row(`${name} (Greater)`)).not.toContain('item bonuses do not stack')
+  expect(row(name)).toContain('+2 item bonus; item bonuses do not stack')
+})
+
+it.each([
   ['Barbarian', 'Bloodrager', 'Bloodrager'],
   ['Ranger', 'Vindicator', 'Vindication'],
   ['Rogue', 'Avenger', 'Avenger'],
