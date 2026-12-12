@@ -2103,9 +2103,11 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           }
           const groupKey = group.toLowerCase()
           const scaldingBrawling = groupKey === 'brawling' && summary.attack.entry?.data.named_weapon_source === 'Scalding Gauntlet'
-          const groupEffect = scaldingBrawling
+          const specializationEffect = scaldingBrawling
             ? specialization ? `Brawling: ${groupEffects.brawling}` : undefined
             : tekko ? groupEffects.brawling : specialization ? groupEffects[groupKey] : undefined
+          const groupEffect = [specializationEffect, summary.attack.entry?.id === 'pf2e:graft:venom-glands'
+            ? 'The target is sickened 1.' : undefined].filter(Boolean).join(' ') || undefined
           const knifeSpecialization = specialization && /^(?:knife|dart|crossbow)$/i.test(group)
           const critical = weaponCriticalDetails(summary.damageParts, summary.attack.animalStrengthCritical, groupEffect,
             knifeSpecialization ? summary.attack.item : undefined, /^crossbow$/i.test(group) ? 8 : 6,

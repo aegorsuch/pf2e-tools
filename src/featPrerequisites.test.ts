@@ -75,6 +75,27 @@ it('offers Grafter feats at their levels only to alchemists with the Mutagenist 
   expect(featPrerequisiteChecker({ ...greater, level: 11 }, entries)(feats[1]).missing).toContain('Mutagenist research field')
 })
 
+it('plans an earlier Grafter prerequisite using a selected later Mutagenist research field', () => {
+  const feats = homebrewCharacterOptions([]).filter(feat => ['Grafter', 'Greater Grafter'].includes(feat.name))
+  const grafter = feats.find(feat => feat.name === 'Grafter')!
+  const greater = feats.find(feat => feat.name === 'Greater Grafter')!
+  const slot = { category: 'class' as const, level: 14, key: 'class:14:0' }
+  const c: Character = { ...base, level: 14, className: 'Alchemist', subclass: 'Bomber',
+    feats: [selected('Grafter', 4), { ...selected('Versatile Researcher', 12), choice: 'Mutagenist' }] }
+  expect(featPrerequisiteChecker(c, feats, 4)(grafter).missing).toContain('Mutagenist research field')
+  expect(featSelectionPrerequisiteChecker(c, feats, slot)(greater)).toEqual({ missing: [], manual: [] })
+  expect(eligibleFeats(feats, c, slot)).toContain(greater)
+  expect(featSelectionPrerequisiteChecker({ ...c, feats: [c.feats[0]] }, feats, slot)(greater).missing)
+    .toContain('Mutagenist research field')
+  expect(featSelectionPrerequisiteChecker({ ...c, feats: [c.feats[0], { ...c.feats[1], choice: 'Chirurgeon' }] }, feats, slot)(greater).missing)
+    .toContain('Mutagenist research field')
+  const future = { ...c, level: 4, feats: [c.feats[0], { ...selected('Versatile Researcher', 16), choice: 'Mutagenist' }] }
+  expect(featSelectionPrerequisiteChecker(future, feats, slot)(greater)).toEqual({ missing: [], manual: [] })
+  expect(featSelectionPrerequisiteChecker({ ...future, feats: [c.feats[0],
+    { ...selected('Versatile Researcher', 14), choice: 'Mutagenist' }] }, feats, slot)(greater).missing)
+    .toContain('Mutagenist research field')
+})
+
 it('orders eligible feats by level and their displayed names', () => {
   const entries = [
     entry('feat', 'Anchoring Arrow', {}, 2, ['Barbarian']),

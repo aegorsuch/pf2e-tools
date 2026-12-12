@@ -683,6 +683,8 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
     const role = ROLE_PATTERN.exec(name)
     if (role) {
       const choices = role[2] === 'order' ? facts.orders : role[2] === 'fatal method' ? [facts.fatalMethod ?? '']
+        : role[2] === 'research field' && context.planFeatPrerequisites
+          ? [facts.subclass ?? '', ...context.facts(context.level).additionalSubclasses]
         : [facts.subclass ?? '', ...facts.additionalSubclasses]
       const normalize = (value: string) => {
         const name = key(value).replace(/^the /, '').replace(new RegExp(` ${role[2]}$`), '')

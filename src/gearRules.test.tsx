@@ -515,6 +515,64 @@ it('updates the displayed deadly slashing claws name for saved attacks', () => {
   expect(renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} displayOnly />)).toContain('>Claws</button>')
 })
 
+it('grants the venom glands poison spray ranged unarmed attack', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const entries = mapAonHits(hits.filter(hit => hit._source?.name === 'Venom Glands'), 'pf2e')
+  const c: Character = { ...base, level: 1, equipment: [{ name: 'Venom Glands', qty: 1, group: 'Grafts' }] }
+  const attack = ownedWeapons(c, entries).find(weapon => weapon.id === 'pf2e:graft:venom-glands')!
+  expect(attack).toBeDefined()
+  expect(weaponEntry(entries, attack.name, attack.id)).toMatchObject({
+    traits: ['Unarmed'], data: { damage: '1d4 poison', weapon_category: 'Unarmed',
+      weapon_type: 'Ranged', range: 10, range_increment: 10 },
+  })
+  expect(weaponAttack(c, entries, attack)).toMatchObject({ range: 10, ability: 'dex' })
+  expect(isLockedWeapon(c, attack.name, entries, attack.id)).toBe(true)
+  const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} displayOnly />)
+  expect(markup).toContain('>Poison Spray</button>')
+  expect(markup).toContain('1d4 Poison')
+  expect(markup).toContain('The target is sickened 1.')
+  expect(ownedWeapons({ ...c, equipment: [], weapons: [attack] }, entries).some(item => item.id === attack.id)).toBe(false)
+  expect(ownedWeapons({ ...c, equipment: [{ name: 'Venom Glands', qty: 0 }] }, entries).some(item => item.id === attack.id)).toBe(false)
+  expect(ownedWeapons({ ...c, systems: ['sf2e'] }, entries).some(item => item.id === attack.id)).toBe(false)
+})
+
+it('shows brawling critical effects on tail, teeth and claws with their eligibility', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['Whip Tail', 'Slashing Claws'].includes(String(hit._source?.name ?? ''))), 'pf2e')
+  const c: Character = { ...base, className: 'Monk', level: 4,
+    equipment: ['Whip Tail', 'Slashing Claws'].map(name => ({ name, qty: 1, group: 'Grafts' })),
+    feats: [{ name: "Witch's Armaments", type: 'Class Feat', level: 1, choice: 'Iron Teeth' }] }
+  for (const level of [4, 5]) {
+    const markup = renderToStaticMarkup(<WeaponList c={{ ...c, level }} entries={entries} save={() => {}} displayOnly />)
+    const cards = markup.split('<div class="gear-card">')
+    for (const name of ['Tail', 'Teeth', 'Claw']) {
+      const card = cards.find(value => value.includes(`>${name}</button>`))
+      expect(card).toBeDefined()
+      if (level === 5) {
+        expect(card).toContain('Crit Effects: Fortitude')
+        expect(card).toContain('or slowed 1 until the end of your next turn.')
+      } else {
+        expect(card).not.toContain('or slowed 1 until the end of your next turn.')
+      }
+    }
+  }
+})
+
+it('shows brawling critical effects on bestial mutagen teeth and claws only when granted', () => {
+  const c: Character = { ...base, className: 'Alchemist', level: 10,
+    equipment: [{ name: 'Bestial Mutagen (Moderate)', qty: 1 }], activeMutagen: 'Bestial Mutagen' }
+  for (const granted of [false, true]) {
+    const character = { ...c, feats: granted ? [{ name: 'Iruxi Unarmed Cunning', type: 'Ancestry Feat', level: 5 }] : [] }
+    const markup = renderToStaticMarkup(<WeaponList c={character} entries={[]} save={() => {}} displayOnly />)
+    const cards = markup.split('<div class="gear-card">')
+    for (const name of ['Teeth', 'Claws']) {
+      const card = cards.find(value => value.includes(`>${name}</button>`))
+      expect(card).toBeDefined()
+      expect(card?.includes('or slowed 1 until the end of your next turn.')).toBe(granted)
+    }
+  }
+})
+
 it.each([
   ['Claws (Tactical)', 'sf2e:augmentation:claws', '1d6 slashing', 'Brawling'],
   ['Bone Blade', 'sf2e:augmentation:bone-blade', '1d6 piercing', 'Knife'],

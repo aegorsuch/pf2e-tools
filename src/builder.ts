@@ -8780,6 +8780,9 @@ const graftAttacks: ContentEntry[] = [
     traits: ['Unarmed'], data: { ...FIST.data, damage: '1d6 bludgeoning', graft: 'Whip Tail' } },
   { ...FIST, id: 'pf2e:graft:constricting-whip-tail', name: 'Tail (Constricting Whip Tail)', systems: ['pf2e'],
     traits: ['Unarmed'], data: { ...FIST.data, damage: '1d6 bludgeoning', graft: 'Constricting Whip Tail' } },
+  { ...FIST, id: 'pf2e:graft:venom-glands', name: 'Poison Spray (Venom Glands)', systems: ['pf2e'],
+    traits: ['Unarmed'], data: { ...FIST.data, weapon_group: '', weapon_type: 'Ranged', damage: '1d4 poison',
+      range: 10, range_increment: 10, graft: 'Venom Glands' } },
   ...[['Claws', 'Agile', 'slashing', 'claws'], ['Jaws', '', 'piercing', 'jaws']].flatMap(([name, trait, type, key]) =>
     [0, 1, 2, 3].map(grade => ({ ...FIST, id: `pf2e:mutagen:bestial-${key}-${grade}`, name, systems: ['pf2e'],
       traits: [...(trait ? [trait] : []), 'Unarmed'],
