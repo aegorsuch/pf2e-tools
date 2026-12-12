@@ -1186,8 +1186,8 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                     damage={{ label: 'Damage', dice: 4 + Math.floor((c.level - 8) / 2), sides: 6, type: 'spirit' }} />}
                   {showRevivifyingMutagen && <DamageRoll name="Revivifying Mutagen" actions="Single Action" toggleResult
                     damage={{ label: 'Healing', dice: Math.floor(c.level / 2), sides: 6, type: 'HP' }} />}
-                  {showConsumeFlesh && <DamageRoll name="Consume Flesh" actions="Single Action" toggleResult showFormula
-                    damage={{ label: 'Healing', dice: c.level, sides: 6, type: 'HP' }} />}
+                  {showConsumeFlesh && <DamageRoll name="Consume Flesh" actions="Single Action" toggleResult showFormula preserveDamage resultOnButton omitDamageLabel
+                    damage={{ label: 'Healing', dice: c.level, sides: 6, type: '', hideLabel: true }} />}
                   {showRegurgitateMutagen && <DamageRoll name="Regurgitate Mutagen" actions="Single Action" toggleResult
                     damage={{ label: 'Damage', dice: Math.floor(c.level / 2), sides: 6, type: 'acid' }} />}
                   {showNumbingSpice && <DamageRoll name="Numbing Spice Exhalation" actions="Single Action" toggleResult

@@ -144,12 +144,14 @@ it('shows and rolls Consume Flesh healing at the current level', async () => {
   try {
     await act(async () => root.render(<FeatSlots c={c} entries={consume} categories={['ancestry']} save={() => {}} />))
     const button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Consume Flesh: Healing"]')!
-    expect(button.textContent).toContain('20d6')
+    expect(button.textContent?.trim()).toBe('20d6')
     await act(async () => button.click())
-    const result = container.querySelector<HTMLOutputElement>('[aria-label="Consume Flesh: Healing result"]')!
-    expect(result.textContent).toMatch(/^\s*\d+ HP$/)
-    expect(Number.parseInt(result.textContent!, 10)).toBeGreaterThanOrEqual(20)
-    expect(Number.parseInt(result.textContent!, 10)).toBeLessThanOrEqual(120)
+    expect(button.textContent?.trim()).toMatch(/^\d+$/)
+    expect(Number.parseInt(button.textContent!, 10)).toBeGreaterThanOrEqual(20)
+    expect(Number.parseInt(button.textContent!, 10)).toBeLessThanOrEqual(120)
+    expect(container.querySelector('[aria-label="Consume Flesh: Healing result"]')).toBeNull()
+    await act(async () => button.click())
+    expect(button.textContent?.trim()).toBe('20d6')
   } finally {
     await act(async () => root.unmount())
     container.remove()
