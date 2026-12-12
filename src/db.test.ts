@@ -68,7 +68,7 @@ beforeEach(() => {
 })
 
 it.each([1, 123])('refreshes bundled Grafter prerequisites without overwriting edits (updatedAt %s)', async updatedAt => {
-  const feats = homebrewCharacterOptions([]).filter(entry => ['homebrew:greater-grafter', 'homebrew:major-grafter'].includes(entry.id))
+  const feats = homebrewCharacterOptions([]).filter(entry => ['homebrew:grafter', 'homebrew:greater-grafter', 'homebrew:major-grafter'].includes(entry.id))
   mocks.content.get.mockImplementation(async (id: string) => {
     const feat = feats.find(entry => entry.id === id)
     return feat && { ...feat, level: feat.id === 'homebrew:major-grafter' ? 19 : feat.level,

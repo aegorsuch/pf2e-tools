@@ -728,7 +728,10 @@ const FILTERS: Record<'weapon' | 'armor' | 'shield', Filter[]> = {
     { label: 'Hands', values: (e) => text(e.data.hands) },
     { label: 'Dice', values: (e) => text(/\d+(d\d+)/.exec(String(e.data.damage ?? ''))?.[1]) },
     { label: 'Damage types', values: damageTypes },
-    { label: 'Traits', values: (e) => e.traits },
+    { label: 'Traits', values: (e) => {
+      const traits = e.traits.map(trait => /^unarmed$/i.test(trait.trim()) ? 'Unarmed' : trait)
+      return weaponCategory(e) === 'Unarmed' && !traits.includes('Unarmed') ? [...traits, 'Unarmed'] : traits
+    } },
   ],
   armor: [
     { label: 'Categories', values: (e) => [armorCategory(e)], fixed: ['Heavy', 'Light', 'Medium', 'Unarmored'] },
@@ -819,7 +822,8 @@ export function Search({ c, entries, save, kind, label, onPick }: SectionProps &
   const tabPool = useMemo(() => pool.filter(({ entry }) => inTab(entry, tab)), [pool, tab])
   const filters = useMemo(() => FILTERS[kind].map((filter, index) => ({
     ...filter,
-    options: filter.fixed ?? [...new Set(tabPool.flatMap(({ filterValues }) => filterValues[index]))].sort((a, b) => a.localeCompare(b)),
+    options: filter.fixed ?? [...new Set([...tabPool.flatMap(({ filterValues }) => filterValues[index]),
+      ...(kind === 'weapon' && filter.label === 'Traits' ? ['Unarmed'] : [])])].sort((a, b) => a.localeCompare(b)),
   })), [kind, tabPool])
   const query = q.trim().replace(/[\u2018\u2019]/g, "'").toLowerCase()
   const matches = useMemo(() => {
@@ -1806,8 +1810,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const plainName = w.id === ANIMAL_FEATURE_JAWS.id ? 'Teeth'
           : w.id.startsWith('pf2e:mutagen:bestial-jaws-') ? 'Teeth'
           : w.id.startsWith('pf2e:mutagen:bestial-claws-') ? 'Claws'
-          : enhanced.name === SPARK_FIST.name ? FIST.name
-          : enhanced.name === 'Iron Fist' ? 'Fists'
+          : [FIST.name, SPARK_FIST.name, 'Iron Fist'].includes(enhanced.name) ? 'Fists'
           : enhanced.name === UNTAMED_CLAWS.name ? 'Claws'
             : enhanced.name === 'Untamed Jaws' ? 'Jaws'
             : enhanced.name === CLAN_DAGGER_DEXTERITY.name ? CLAN_DAGGER.name
@@ -2081,8 +2084,10 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           const group = String(summary.attack.entry?.data.weapon_group ?? '').trim()
           const dcText = dc === undefined ? 'save against your class DC' : `DC ${dc}`
           const diceCount = Number(/^(\d+)d/.exec(summary.attack.damage ?? '')?.[1] ?? 1)
+          const grievous = summary.weapon.runes.some(rune => runeName(rune) === 'Grievous'
+            && weaponRuneActive(entries, summary.weapon, rune))
           const groupEffects: Record<string, string> = {
-            brawling: `Fortitude ${dcText} or slowed 1 until the end of your next turn.`,
+            brawling: `Fortitude ${dcText}${grievous ? ' with a -4 circumstance penalty' : ''} or slowed 1 until the end of your next turn.`,
             firearm: `Fortitude ${dcText} or stunned 1.`,
             sling: `Fortitude ${dcText} or stunned 1.`,
             flail: `Target is knocked prone unless it succeeds at a Reflex ${dcText}.`,
@@ -2090,22 +2095,21 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             axe: "Choose a creature adjacent to the target and within reach. If its AC is lower than your critical hit's attack roll result, it takes damage equal to one weapon damage die rolled (including striking dice); not doubled and no other bonuses or dice apply.",
             bomb: "Increase the bomb's splash radius (if any) to 10 feet.",
             bow: 'If the target is adjacent to a surface, it is stuck to it and immobilized until it spends an Interact action to succeed at a DC 10 Athletics check. Incorporeal and liquid creatures are unaffected.',
-            club: 'Knock the target up to 10 feet away from you (forced movement).',
+            club: `Knock the target up to ${grievous ? 15 : 10} feet away from you (forced movement).`,
             pick: `The target takes ${2 * diceCount} additional damage.`,
             polearm: 'Move the target 5 feet in a direction of your choice (forced movement).',
-            shield: summary.weapon.runes.some(rune => runeName(rune) === 'Grievous' && weaponRuneActive(entries, summary.weapon, rune))
+            shield: grievous
               ? 'Knock the target up to 10 feet away (forced movement).'
               : 'Knock the target back 5 feet (forced movement).',
             spear: 'The target is clumsy 1 until the start of your next turn.',
-            sword: summary.weapon.runes.some(rune => runeName(rune) === 'Grievous' && weaponRuneActive(entries, summary.weapon, rune))
+            sword: grievous
               ? 'The target is off-guard until the end of your next turn.'
               : 'The target is off-guard until the start of your next turn.',
           }
           const groupKey = group.toLowerCase()
-          const scaldingBrawling = groupKey === 'brawling' && summary.attack.entry?.data.named_weapon_source === 'Scalding Gauntlet'
-          const specializationEffect = scaldingBrawling
-            ? specialization ? `Brawling: ${groupEffects.brawling}` : undefined
-            : tekko ? groupEffects.brawling : specialization ? groupEffects[groupKey] : undefined
+          const specializationEffect = tekko ? groupEffects.brawling : specialization && groupEffects[groupKey]
+            ? ['brawling', 'club', 'sword'].includes(groupKey) ? `${group}: ${groupEffects[groupKey]}` : groupEffects[groupKey]
+            : undefined
           const groupEffect = [specializationEffect, summary.attack.entry?.id === 'pf2e:graft:venom-glands'
             ? 'The target is sickened 1.' : undefined].filter(Boolean).join(' ') || undefined
           const knifeSpecialization = specialization && /^(?:knife|dart|crossbow)$/i.test(group)

@@ -4217,20 +4217,20 @@ it('persists individual weapon collapse state across reloads without changing we
   expect(c.collapsedWeaponIds).toEqual(['w'])
   c = JSON.parse(JSON.stringify(c))
   expect(card('Longsword').props.open).toBe(false)
-  expect(card('Fist').props.open).toBe(true)
+  expect(card('Fists').props.open).toBe(true)
   toggle('Longsword', false)
   expect(save).toHaveBeenCalledTimes(1)
-  toggle('Fist', false)
+  toggle('Fists', false)
   const fist = ownedWeapons(c, [weapon]).find(attack => attack.name === 'Fist')!
   expect(c.collapsedWeaponIds).toEqual(['w', fist.id])
   toggle('Longsword', true)
   c = JSON.parse(JSON.stringify(c))
   expect(card('Longsword').props.open).toBe(true)
-  expect(card('Fist').props.open).toBe(false)
+  expect(card('Fists').props.open).toBe(false)
   expect(c.collapsedWeaponIds).toEqual([fist.id])
   expect(c.weapons).toEqual(weapons)
   c = { ...c, id: 'another-character', collapsedWeaponIds: undefined }
-  expect(card('Fist').props.open).toBe(true)
+  expect(card('Fists').props.open).toBe(true)
 })
 
 it('configures shared handwraps without copying inherited runes into stored attacks', () => {
@@ -4257,7 +4257,7 @@ it('configures shared handwraps without copying inherited runes into stored atta
   expect(c.handwraps).toEqual({ potency: 2, striking: 1, runes: ['Frost'] })
   const markup = renderToStaticMarkup(<WeaponList c={c} entries={[weapon]} save={save} />)
   expect(markup).not.toContain(`inherited from ${HANDWRAPS.name}`)
-  expect(markup).toContain('aria-label="Roll Fist attack"')
+  expect(markup).toContain('aria-label="Roll Fists attack"')
   expect(markup).toContain('Attack +14/+10/+6')
   expect(withoutDamageRollMarkup(markup)).toContain('Damage 2d4 Bludgeoning')
   expect(markup).not.toContain(`aria-label="${HANDWRAPS.name}"`)
@@ -4422,7 +4422,7 @@ it('uses automatic handwraps instead of directly configured unarmed runes, poten
     weapons: [{ id: 'legacy-fist', name: 'Fist', potency: 3, striking: 3, runes: ['Flaming'] }],
   }
   const tree = WeaponList({ c, entries: [], save: () => {} })
-  const fist = findElement(tree, (element) => element.type === 'details' && element.props['aria-label'] === 'Fist')
+  const fist = findElement(tree, (element) => element.type === 'details' && element.props['aria-label'] === 'Fists')
   expect(fist).toBeDefined()
   expect(findElement(fist, (element) => element.props.label === 'Potency' || element.props.label === 'Striking')).toBeUndefined()
   const markup = renderToStaticMarkup(<WeaponList c={c} entries={[]} save={() => {}} />)

@@ -41,21 +41,26 @@ it('treats every Alchemist as having Advanced Alchemy', () => {
   expect(check('Advanced Alchemy', base, entries).missing).toContain('Advanced Alchemy')
 })
 
-it('offers Grafter feats at their levels only to alchemists with the Mutagenist research field', () => {
+it('offers Grafter feats to Mutagenists and Alchemical Sciences investigators', () => {
   const feats = homebrewCharacterOptions([]).filter(feat => ['Grafter', 'Greater Grafter', 'Major Grafter'].includes(feat.name))
   expect(feats.map(feat => [feat.name, feat.level])).toEqual([['Grafter', 4], ['Greater Grafter', 12], ['Major Grafter', 20]])
   const field = entry('subclass', 'Mutagenist', { class: 'Alchemist' })
   const entries = [...feats, field]
   const c: Character = { ...base, className: 'Alchemist', subclass: 'Mutagenist' }
+  const fieldRequirement = 'Mutagenist research field or Alchemical Sciences methodology'
   const slot = (level: number) => ({ category: 'class' as const, level, key: `class:${level}:0` })
   for (const [index, feat] of feats.entries()) {
     const qualified = { ...c, feats: feats.slice(0, index).map(previous => selected(previous.name, previous.level)) }
     expect(featPrerequisiteChecker(qualified, entries)(feat)).toEqual({ missing: [], manual: [] })
-    expect(featPrerequisiteChecker({ ...qualified, subclass: 'Bomber' }, entries)(feat).missing).toContain('Mutagenist research field')
-    expect(featPrerequisiteChecker({ ...qualified, subclass: 'Bomber' }, [feat])(feat).missing).toContain('Mutagenist research field')
-    expect(featPrerequisiteChecker({ ...qualified, className: 'Fighter' }, entries)(feat).missing).toContain('Mutagenist research field')
+    expect(featPrerequisiteChecker({ ...qualified, subclass: 'Bomber' }, entries)(feat).missing).toContain(fieldRequirement)
+    expect(featPrerequisiteChecker({ ...qualified, subclass: 'Bomber' }, [feat])(feat).missing).toContain(fieldRequirement)
+    expect(featPrerequisiteChecker({ ...qualified, className: 'Fighter' }, entries)(feat).missing).toContain(fieldRequirement)
     expect(eligibleFeats(entries, qualified, slot(feat.level - 1))).not.toContain(feat)
     expect(eligibleFeats(entries, qualified, slot(feat.level))).toContain(feat)
+    const investigator = { ...qualified, className: 'Investigator', subclass: 'Alchemical Sciences' }
+    expect(featPrerequisiteChecker(investigator, entries)(feat)).toEqual({ missing: [], manual: [] })
+    expect(eligibleFeats(entries, investigator, slot(feat.level))).toContain(feat)
+    expect(featPrerequisiteChecker({ ...investigator, subclass: 'Empiricism' }, entries)(feat).missing).toContain(fieldRequirement)
   }
   expect(featPrerequisiteChecker(c, entries)(feats[1]).missing).toContain('Grafter')
   expect(featPrerequisiteChecker(c, entries)(feats[2]).missing).toContain('Greater Grafter')
@@ -72,7 +77,11 @@ it('offers Grafter feats at their levels only to alchemists with the Mutagenist 
   expect(featSelectionPrerequisiteChecker(greater, entries, slot(14))(feats[1])).toEqual({ missing: [], manual: [] })
   expect(eligibleFeats(entries, greater, slot(14))).toContain(feats[1])
   expect(featPrerequisiteChecker(versatile, entries)(feats[1]).missing).toContain('Grafter')
-  expect(featPrerequisiteChecker({ ...greater, level: 11 }, entries)(feats[1]).missing).toContain('Mutagenist research field')
+  expect(featPrerequisiteChecker({ ...greater, level: 11 }, entries)(feats[1]).missing).toContain(fieldRequirement)
+  const investigator = { ...c, className: 'Investigator', subclass: 'Empiricism', feats: [
+    { ...selected('Versatile Investigator', 10), choice: 'Alchemical Sciences' }, selected('Grafter', 10)] }
+  expect(featPrerequisiteChecker(investigator, entries)(feats[1])).toEqual({ missing: [], manual: [] })
+  expect(featPrerequisiteChecker({ ...investigator, level: 9 }, entries)(feats[1]).missing).toContain(fieldRequirement)
 })
 
 it('plans an earlier Grafter prerequisite using a selected later Mutagenist research field', () => {
@@ -82,18 +91,23 @@ it('plans an earlier Grafter prerequisite using a selected later Mutagenist rese
   const slot = { category: 'class' as const, level: 14, key: 'class:14:0' }
   const c: Character = { ...base, level: 14, className: 'Alchemist', subclass: 'Bomber',
     feats: [selected('Grafter', 4), { ...selected('Versatile Researcher', 12), choice: 'Mutagenist' }] }
-  expect(featPrerequisiteChecker(c, feats, 4)(grafter).missing).toContain('Mutagenist research field')
+  expect(featPrerequisiteChecker(c, feats, 4)(grafter).missing).toContain('Mutagenist research field or Alchemical Sciences methodology')
   expect(featSelectionPrerequisiteChecker(c, feats, slot)(greater)).toEqual({ missing: [], manual: [] })
   expect(eligibleFeats(feats, c, slot)).toContain(greater)
   expect(featSelectionPrerequisiteChecker({ ...c, feats: [c.feats[0]] }, feats, slot)(greater).missing)
-    .toContain('Mutagenist research field')
+    .toContain('Mutagenist research field or Alchemical Sciences methodology')
   expect(featSelectionPrerequisiteChecker({ ...c, feats: [c.feats[0], { ...c.feats[1], choice: 'Chirurgeon' }] }, feats, slot)(greater).missing)
-    .toContain('Mutagenist research field')
+    .toContain('Mutagenist research field or Alchemical Sciences methodology')
   const future = { ...c, level: 4, feats: [c.feats[0], { ...selected('Versatile Researcher', 16), choice: 'Mutagenist' }] }
   expect(featSelectionPrerequisiteChecker(future, feats, slot)(greater)).toEqual({ missing: [], manual: [] })
   expect(featSelectionPrerequisiteChecker({ ...future, feats: [c.feats[0],
     { ...selected('Versatile Researcher', 14), choice: 'Mutagenist' }] }, feats, slot)(greater).missing)
-    .toContain('Mutagenist research field')
+    .toContain('Mutagenist research field or Alchemical Sciences methodology')
+  const investigator = { ...c, className: 'Investigator', subclass: 'Empiricism', feats: [
+    selected('Grafter', 4), { ...selected('Versatile Investigator', 10), choice: 'Alchemical Sciences' }] }
+  expect(featSelectionPrerequisiteChecker(investigator, feats, slot)(greater)).toEqual({ missing: [], manual: [] })
+  expect(featSelectionPrerequisiteChecker({ ...investigator, feats: [investigator.feats[0]] }, feats, slot)(greater).missing)
+    .toContain('Mutagenist research field or Alchemical Sciences methodology')
 })
 
 it('orders eligible feats by level and their displayed names', () => {

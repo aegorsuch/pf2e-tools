@@ -42,6 +42,7 @@ it.each(['weapon', 'armor'] as const)('selects and clears multiple %s traits in 
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, 'laser')
       search.dispatchEvent(new Event('input', { bubbles: true }))
     })
+
     expect(checkbox('Laser')).not.toBeNull()
     expect([...document.querySelectorAll('label')].some(item => item.textContent?.trim() === 'Tech')).toBe(false)
     await act(async () => checkbox('Laser').click())
@@ -71,5 +72,30 @@ it.each(['weapon', 'armor'] as const)('selects and clears multiple %s traits in 
     await act(async () => button('Add Gear').click())
     expect(container.querySelector('[aria-label="Traits"]')?.textContent).toBe('All Traits')
     expect(results()).toContain('Laser Only')
+  } finally { await act(async () => root.unmount()) }
+})
+
+it('offers Unarmed in weapon traits and filters unarmed attacks even without an explicit trait', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const c: Character = { id: 'test', systems: ['pf2e'], name: 'Test', level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const base: ContentEntry = { id: 'claw', systems: ['pf2e'], kind: 'weapon', source: 'official', name: 'Test Tentacle', level: 0,
+    traits: ['Agile'], description: '', data: { weapon_category: 'Unarmed', damage: '1d4 slashing' },
+    effects: [], updatedAt: 0 }
+  const entries = [base, { ...base, id: 'sword', name: 'Sword', data: { weapon_category: 'Martial', damage: '1d6 slashing' } }]
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<Search c={c} entries={entries} save={() => {}} kind="weapon"
+      label="Add Weapon" onPick={() => {}} />))
+    await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Add Weapon')!.click())
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Traits"]')!.click())
+    const option = [...document.querySelectorAll('label')].find(label => label.textContent?.trim() === 'Unarmed')
+    expect(option).toBeDefined()
+    await act(async () => option!.querySelector<HTMLInputElement>('input')!.click())
+    expect(container.querySelector('.gear-results')!.textContent).toContain('Test Tentacle')
+    expect(container.querySelector('.gear-results')!.textContent).not.toContain('Sword')
   } finally { await act(async () => root.unmount()) }
 })

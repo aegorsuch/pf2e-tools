@@ -319,12 +319,12 @@ it('scales both explosive dogslicer modes and Swordsgoblin proficiency', () => {
       expect(weaponAttack({ ...alchemist, feats: [] }, entries, current).criticalSpecialization).toBe(false)
     }
     const familiar = render(alchemist)
-    expect(familiar).toContain('Crit Effects: The target is off-guard until the end of your next turn.')
+    expect(familiar).toContain('Crit Effects: Sword: The target is off-guard until the end of your next turn.')
     expect(familiar).not.toContain('<summary>Grievous</summary>')
     expect(familiar).not.toContain('Flaming (Greater): 2d10 persistent fire damage on a critical hit')
     expect(familiar).toContain('<summary>Ashen</summary><p>On hit, target must attempt a DC 35 Will save')
     expect(familiar).toContain('>Scatter 5</button>')
-    expect(render({ ...alchemist, feats: [] })).not.toContain('Crit Effects: The target is off-guard')
+    expect(render({ ...alchemist, feats: [] })).not.toContain('Crit Effects: Sword: The target is off-guard')
   }
 })
 
@@ -529,8 +529,12 @@ it('grants the venom glands poison spray ranged unarmed attack', () => {
   expect(isLockedWeapon(c, attack.name, entries, attack.id)).toBe(true)
   const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} displayOnly />)
   expect(markup).toContain('>Poison Spray</button>')
+  expect(markup).toContain('>Fists</button>')
   expect(markup).toContain('1d4 Poison')
   expect(markup).toContain('The target is sickened 1.')
+  const fist: OwnedWeapon = { id: 'supplemental:fist', name: 'Fist', potency: 2, striking: 1, runes: ['Flaming'] }
+  expect(ownedWeapons({ ...c, weapons: [fist] }, entries)).toContainEqual(fist)
+  expect(ownedWeapons({ ...c, equipment: [], weapons: [fist] }, entries)).toContainEqual(fist)
   expect(ownedWeapons({ ...c, equipment: [], weapons: [attack] }, entries).some(item => item.id === attack.id)).toBe(false)
   expect(ownedWeapons({ ...c, equipment: [{ name: 'Venom Glands', qty: 0 }] }, entries).some(item => item.id === attack.id)).toBe(false)
   expect(ownedWeapons({ ...c, systems: ['sf2e'] }, entries).some(item => item.id === attack.id)).toBe(false)
@@ -549,7 +553,7 @@ it('shows brawling critical effects on tail, teeth and claws with their eligibil
       const card = cards.find(value => value.includes(`>${name}</button>`))
       expect(card).toBeDefined()
       if (level === 5) {
-        expect(card).toContain('Crit Effects: Fortitude')
+        expect(card).toContain('Crit Effects: Brawling: Fortitude')
         expect(card).toContain('or slowed 1 until the end of your next turn.')
       } else {
         expect(card).not.toContain('or slowed 1 until the end of your next turn.')
@@ -848,6 +852,20 @@ it('uses Agile MAP for unarmed attacks', () => {
   expect(weaponAttack(base, [], fist).multipleAttackPenalties).toEqual([0, -4, -8])
 })
 
+it('shows Fists and eligible brawling critical specialization including grievous handwraps', () => {
+  const c: Character = { ...base, className: 'Barbarian', level: 10 }
+  for (const displayOnly of [false, true]) {
+    const render = (hero: Character) => renderToStaticMarkup(
+      <WeaponList c={hero} entries={[]} save={() => {}} displayOnly={displayOnly} />)
+    expect(render(c)).toContain('aria-label="Roll Fists attack"')
+    expect(render(c)).toContain('Brawling: Fortitude')
+    expect(render(c)).toContain('or slowed 1 until the end of your next turn.')
+    expect(render({ ...c, level: 4 })).not.toContain('Brawling: Fortitude')
+    expect(render({ ...c, handwraps: { potency: 1, striking: 0, runes: ['Grievous'] } }))
+      .toContain('with a -4 circumstance penalty')
+  }
+})
+
 it.each([
   [undefined, 1],
   [{ potency: 0, striking: 0, runes: [] }, 2],
@@ -873,7 +891,7 @@ it.each([
   for (const displayOnly of [true, false]) {
     const markup = renderToStaticMarkup(<WeaponList c={c} entries={[]} save={() => {}} displayOnly={displayOnly} />)
     expect(markup).toContain('Spark Fist')
-    expect(markup.match(/>Fist<\/button>/g)).toHaveLength(1)
+    expect(markup.match(/>Fists<\/button>/g)).toHaveLength(1)
     expect(markup).not.toContain('>Spark Fist</button>')
     expect(markup).toContain(`${dice} fire`)
     expect(markup).toContain(`also deals ${dice} fire damage to you`)
@@ -890,11 +908,10 @@ it('hides Fist and Iron Fists only while Spark Fist is available', () => {
   for (const displayOnly of [false, true]) {
     const render = (character: Character) => renderToStaticMarkup(<WeaponList c={character} entries={[]} save={() => {}} displayOnly={displayOnly} />)
     const active = render(c)
-    expect(active.match(/>Fist<\/button>/g)).toHaveLength(1)
+    expect(active.match(/>Fists<\/button>/g)).toHaveLength(1)
     expect(active).not.toContain('>Spark Fist</button>')
-    expect(active).not.toContain('>Fists</button>')
     expect(render({ ...c, level: 4 })).toContain('>Fists</button>')
-    expect(render({ ...c, feats: [] })).toContain('>Fist</button>')
+    expect(render({ ...c, feats: [] })).toContain('>Fists</button>')
   }
 })
 
@@ -920,12 +937,12 @@ it('combines Spark Fist with equipped melee gauntlets and scales fire with their
       for (const displayOnly of [true, false]) {
         const html = renderToStaticMarkup(<WeaponList c={character} entries={[gauntlet]} save={() => {}} displayOnly={displayOnly} />)
         expect(html).toContain(`${dice} fire`)
-        expect(html).not.toContain('>Fist</button>')
+        expect(html).not.toContain('>Fists</button>')
       }
     }
     const weapon: OwnedWeapon = { id: 'gauntlet', name: gauntlet.name, potency: 0, striking: 1, runes: [], stowed: true }
     const stowed = { ...c, weapons: [weapon] }
-    expect(renderToStaticMarkup(<WeaponList c={stowed} entries={[gauntlet]} save={() => {}} />)).toContain('>Fist</button>')
+    expect(renderToStaticMarkup(<WeaponList c={stowed} entries={[gauntlet]} save={() => {}} />)).toContain('>Fists</button>')
     expect(weaponAttack({ ...c, level: 4 }, [gauntlet], weapon).additionalDamage)
       .not.toContainEqual(expect.objectContaining({ source: 'Spark Fist' }))
     expect(weaponAttack(c, [sword], { ...weapon, name: sword.name }).additionalDamage)
@@ -934,7 +951,7 @@ it('combines Spark Fist with equipped melee gauntlets and scales fire with their
     const equipped = { ...c, weapons: [{ ...weapon, stowed: false }] }
     expect(weaponAttack(equipped, [gauntlet], equipped.weapons[0]).additionalDamage)
       .not.toContainEqual(expect.objectContaining({ source: 'Spark Fist' }))
-    expect(renderToStaticMarkup(<WeaponList c={equipped} entries={[gauntlet]} save={() => {}} />)).toContain('>Fist</button>')
+    expect(renderToStaticMarkup(<WeaponList c={equipped} entries={[gauntlet]} save={() => {}} />)).toContain('>Fists</button>')
   } finally { updateSettings({ sparkFistGauntlets: previous }) }
 })
 
@@ -2582,6 +2599,14 @@ it('excludes one invested graft per active Grafter feat', () => {
     const versatile = { ...c, subclass: 'Bomber', feats: [...feats,
       { name: 'Versatile Researcher', type: 'Class Feat', level: 12, choice: 'Mutagenist' }] }
     expect(graftInvestmentDetails(versatile, entries).used).toBe(3)
+    const investigator = { ...c, className: 'Investigator', subclass: 'Alchemical Sciences' }
+    expect(graftInvestmentDetails(investigator, entries)).toMatchObject({ capacity: 3, used: 3 })
+    expect(graftInvestmentDetails({ ...investigator, level: 12 }, entries)).toMatchObject({ capacity: 2, used: 2 })
+    expect(graftInvestmentDetails({ ...investigator, subclass: 'Empiricism' }, entries).capacity).toBe(0)
+    const versatileInvestigator = { ...investigator, subclass: 'Empiricism', feats: [...feats,
+      { name: 'Versatile Investigator', type: 'Class Feat', level: 10, choice: 'Alchemical Sciences' }] }
+    expect(graftInvestmentDetails(versatileInvestigator, entries).used).toBe(3)
+    expect(graftInvestmentDetails({ ...versatileInvestigator, level: 9 }, entries).capacity).toBe(0)
     expect(graftInvestmentDetails({ ...c, equipment: [{ name: noninvested.name, qty: 1 }] }, entries).used).toBe(0)
   } finally { updateSettings(previous) }
 })

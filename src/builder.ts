@@ -1882,8 +1882,9 @@ export function featPrerequisiteChecker(c: Character, entries: ContentEntry[], l
         || character.className === 'Rogue' && feat.name === 'Versatile Rogue' && feat.choice !== 'Avenger'
           && ROGUE_RACKETS.some(racket => racket === feat.choice)
         || character.className === 'Investigator' && feat.name === 'Versatile Investigator'
-          && entries.some(entry => !entry.deleted && entry.kind === 'subclass' && entry.name === feat.choice
-            && entry.data.class === 'Investigator' && entry.data.subclass_type !== 'fatal-method')
+          && (feat.choice === 'Alchemical Sciences'
+            || entries.some(entry => !entry.deleted && entry.kind === 'subclass' && entry.name === feat.choice
+              && entry.data.class === 'Investigator' && entry.data.subclass_type !== 'fatal-method'))
         || character.className === 'Gunslinger' && feat.name === 'Versatile Gunslinger'
           && entries.some(entry => !entry.deleted && entry.kind === 'subclass' && entry.name === feat.choice
             && entry.data.class === 'Gunslinger')
@@ -9317,7 +9318,8 @@ export function tattooInvestmentDetails(c: Character, entries: ContentEntry[]) {
 export function graftInvestmentDetails(c: Character, entries: ContentEntry[]) {
   const feats = [['Grafter', 4], ['Greater Grafter', 12], ['Major Grafter', 20]] as const
   let capacity = 0
-  if (activeFeatsNamed(c, 'Grafter').length && alchemistFields(c, entries).includes('Mutagenist')) {
+  if (activeFeatsNamed(c, 'Grafter').length && (alchemistFields(c, entries).includes('Mutagenist')
+    || investigatorMethodologies(c, entries).includes('Alchemical Sciences'))) {
     for (const [name, level] of feats) {
       if (c.level < level || !activeFeatsNamed(c, name).length) break
       capacity++
@@ -9932,6 +9934,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
     return available.filter((weapon) => weapon.name !== FIST.name)
   }
   const hasOtherUnarmed = available.some((weapon) => weapon.name !== FIST.name && weapon.name !== SPARK_FIST.name
+    && weapon.id !== 'pf2e:graft:venom-glands'
     && weaponCategory(weaponEntry(entries, weapon.name, weapon.id)) === 'Unarmed')
   if (hasOtherUnarmed) return available.filter((weapon) => weapon.id === favored?.id || weapon.name !== FIST.name)
   if (!available.some((weapon) => weapon.name === FIST.name)) {

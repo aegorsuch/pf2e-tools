@@ -193,11 +193,11 @@ it('hides Fist when a Tekko-Kagi is owned, including named and stowed variants',
   for (const displayOnly of [false, true]) {
     const render = (weapons: OwnedWeapon[]) => renderToStaticMarkup(
       <WeaponList c={{ ...c, weapons }} entries={entries} save={() => {}} displayOnly={displayOnly} />)
-    expect(render([])).toContain('>Fist<')
+    expect(render([])).toContain('>Fists<')
     for (const name of ['Tekko-Kagi', 'Skeletal Claw']) {
       const weapon = { ...owned(name), stowed: true }
       const html = render([weapon])
-      expect(html).not.toContain('>Fist<')
+      expect(html).not.toContain('>Fists<')
       expect(html).toContain('Tekko-Kagi')
       expect(weapon.name).toBe(name)
     }
@@ -2342,6 +2342,32 @@ it("scales Reaper's Lancet and its sheath with orichalcum and automatic runes", 
   expect(lancet.runes).toEqual(expect.arrayContaining(['Wounding', 'Poison (Greater)', 'Keen', 'Grievous']))
   const sheath = effectiveWeapon({ ...c, level: 9, className: 'Fighter' }, catalog, owned("Reaper's Lancet (Exquisite Sword Cane Sheath)"))
   expect(sheath.runes).toEqual(expect.arrayContaining(['Crushing (Greater)', 'Shockwave', 'Impactful', 'Grievous']))
+})
+
+it("shows each sword cane form's critical specialization with grievous only when eligible", () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['Exquisite Sword Cane', 'Exquisite Sword Cane Sheath', "Reaper's Lancet",
+    'Grievous'].includes(String(hit._source?.name))), 'pf2e')
+  const catalog = [...entries, ...makeNamedWeaponEntries(entries, [{ name: 'Grievous' }])]
+  for (const [name, group, regular, enhanced] of [
+    ['Exquisite Sword Cane', 'Sword', 'start of your next turn', 'end of your next turn'],
+    ['Exquisite Sword Cane Sheath', 'Club', '10 feet away', '15 feet away'],
+  ] as const) {
+    for (const displayOnly of [false, true]) {
+      const render = (weapon: OwnedWeapon, level: number) => renderToStaticMarkup(
+        <WeaponList c={{ ...c, className: 'Barbarian', level, weapons: [weapon] }}
+          entries={catalog} save={() => {}} displayOnly={displayOnly} />)
+      const base = owned(name)
+      expect(render(base, 10)).toContain(`${group}:`)
+      expect(render(base, 10)).toContain(regular)
+      expect(render({ ...base, potency: 1, runes: ['Grievous'] }, 10)).toContain(enhanced)
+      expect(render(base, 4)).not.toContain(`${group}:`)
+      const named = owned(group === 'Sword' ? "Reaper's Lancet" : "Reaper's Lancet (Exquisite Sword Cane Sheath)")
+      expect(render(named, 10)).toContain(`${group}:`)
+      expect(render(named, 10)).toContain(enhanced)
+      expect(render(named, 4)).not.toContain(`${group}:`)
+    }
+  }
 })
 
 it('keeps every built-in Bloody Fang rune despite the potency rune cap', () => {

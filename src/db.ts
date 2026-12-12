@@ -156,7 +156,7 @@ export async function ensureSupplementalContent() {
         'homebrew:ears-of-the-forest-druid', 'homebrew:ears-of-the-forest-ranger', 'homebrew:opening-stance-ranger',
         'homebrew:barbarian-spreading-rot', 'homebrew:barbarian-sproutblood',
         'homebrew:barbarian-bloodsense', 'homebrew:versatile-envoy', 'homebrew:versatile-operative', 'homebrew:versatile-researcher',
-        'homebrew:greater-grafter', 'homebrew:major-grafter', PLASMA_ARRAY.id, SUPERIOR_DATAJACK.id, GREATER_GENETIC_BACKUP.id].includes(entry.id)
+        'homebrew:grafter', 'homebrew:greater-grafter', 'homebrew:major-grafter', PLASMA_ARRAY.id, SUPERIOR_DATAJACK.id, GREATER_GENETIC_BACKUP.id].includes(entry.id)
         || rangerIds.has(entry.id)
         || entry.id.startsWith('homebrew:bloodragers-insight-') || entry.id.startsWith('homebrew:piloting-interface-') || entry.id.startsWith('homebrew:cybernetic-') || entry.id.startsWith('homebrew:augmented-body-')
         || entry.id.startsWith('homebrew:laser-focus-rifle') || entry.id.startsWith('homebrew:liminal-focus-rifle'))
