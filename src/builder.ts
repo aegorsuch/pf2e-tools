@@ -1135,6 +1135,7 @@ function heritageSkillGrants(c: Character, entries: ContentEntry[]) {
   const skills = characterHeritages(c, entries).flatMap(heritage =>
     typeof heritage.data.grants_skill === 'string' ? [heritage.data.grants_skill] : [])
   if (isSkilledHuman(c) && c.skilledHumanSkill) skills.push(c.skilledHumanSkill)
+  if (c.systems.includes('pf2e') && activeFeatsNamed(c, 'Svetocher').length) skills.push('Diplomacy')
   if (c.systems.includes('sf2e') && c.heritage && STARFINDER_HERITAGE_SKILLS[c.heritage]) {
     skills.push(STARFINDER_HERITAGE_SKILLS[c.heritage])
   }
@@ -13117,6 +13118,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
         && !traits.includes('parry') ? ['Parry'] : []),
       ...(jousting && !traits.some((trait) => /^jousting\b/.test(trait)) ? ['Jousting'] : [])])].sort((a, b) => a.localeCompare(b)),
     criticalSpecialization: !formAttack && w.id !== venomousVeskJaws.id && (nephilimBrutality || hydraulicFist || witchAttackIds.has(w.id) && w.id !== witchQuills.id || isBlessedArmament(c, entries, w) || !!familiarity?.criticalSpecialization
+      || c.systems.includes('pf2e') && rogueRackets(c, entries).includes('Avenger') && isFavoredWeapon(c, entries, w.name)
       || c.systems.includes('pf2e') && entry?.systems.includes('pf2e') && c.level >= 5
         && getSettings().unconventionalWeaponCriticalSpecialization && !!unconventionalWeapon(c, entries, entry)
       || c.systems.includes('sf2e') && c.className === 'Technomancer' && c.level >= 5

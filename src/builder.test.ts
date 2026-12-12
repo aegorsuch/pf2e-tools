@@ -2420,6 +2420,12 @@ describe('official passive feat mechanics', () => {
     expect(automaticFeatGrants(other, entries)).not.toContainEqual(expect.objectContaining({ name: 'Terrain Expertise' }))
   })
 
+  it('trains Svetocher Dhampirs in Diplomacy', () => {
+    const c: Character = { ...base, className: undefined, ancestry: 'Dhampir', skillPicks: [],
+      feats: [{ name: 'Svetocher', level: 1, type: 'ancestry' }] }
+    expect(ranksAt(c, entries).Diplomacy).toBe(1)
+  })
+
   it('adds Skilled Human trained and expert tokens and migrates legacy skill choices', () => {
     const c: Character = { ...base, className: undefined, ancestry: 'Human', heritage: 'Skilled Human',
       skillPicks: [] }
