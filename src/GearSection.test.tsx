@@ -3975,7 +3975,7 @@ it.each([
   ['Astral (Greater)', '1d6 spirit', undefined],
   ['Holy', '1d4 spirit', undefined],
   ['Unholy', '1d4 spirit', undefined],
-  ['Flaming', '1d6 fire', '1d10 persistent fire damage on a critical hit.'],
+  ['Flaming', '1d6 fire', undefined],
   ['Flaming (Greater)', '1d6 fire', undefined],
 ] as const)('shows %s damage numerically with compact conditional markers', (rune, damage, note) => {
   const c = character([])
@@ -3985,6 +3985,7 @@ it.each([
   expect(withoutDamageRollMarkup(markup)).toContain(`Damage 2d8 Slashing + ${formattedDamage}`)
   expect(markup).not.toContain('class="gear-damage"')
   if (rune === 'Astral (Greater)') expect(markup).not.toContain('aria-label="Astral (Greater) note"')
+  if (rune === 'Flaming') expect(markup).not.toContain('Flaming: 1d10 persistent fire damage on a critical hit')
   if (rune === 'Flaming (Greater)') {
     expect(markup).toContain('2d10 Persistent Fire')
     expect(markup).not.toContain('Flaming (Greater): 2d10 persistent fire damage on a critical hit')
