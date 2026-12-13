@@ -1655,6 +1655,7 @@ function WeaponTraits({ attack, entries, boost, tags = [], melee = false }: { at
   const range = thrown ? attack.thrownRange || attack.range : 0
   const attackTraits = visibleTraits.map(trait => {
     if (range && /^thrown(?:\s|$)/i.test(trait.trim())) return `Thrown ${range}`
+    if (/^reach$/i.test(trait.trim()) && Number(attack.entry?.data.reach) > 10) return `Reach (${attack.reach})`
     const area = weaponArea(trait, attack.range)
     return area ? `Area (${area})` : trait
   })

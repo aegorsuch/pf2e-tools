@@ -4,7 +4,8 @@ import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
 import { CompanionEquipmentSlots, FollowerCards, MinionsContent, MinionsSection, MinionsSummary, ServoShellMinibot, SummonedFiendCard } from './MinionsSection'
 import { SearchableSelect } from './SearchableSelect'
 import { CaypinAllyToggle, CompanionSpellOptions, CreatureShapeOptions, LashuntaAllyOptions, ShirrenAllyToggle, SpellsSection, SpiritOfTheBeastOptions } from './SpellsSection'
-import { activeBattleForm, armorClass, eligibleFeats, featChoiceOptions, featPrerequisiteChecker, movementSpeeds, ownedWeapons, spellActiveChange, summonedMounts } from './builder'
+import { activeBattleForm, armorClass, eligibleFeats, featChoiceOptions, featPrerequisiteChecker, movementSpeeds, ownedWeapons, spellActiveChange, summonedMounts, weaponAttack } from './builder'
+import { WeaponList } from './GearSection'
 import { familiarAbilityEffects, familiarAbilityUnavailableReason, minionMovementSpeeds } from './familiarAbilities'
 import { EntryDescription } from './EntryDescription'
 import { DamageRoll } from './SpellDamage'
@@ -3093,6 +3094,9 @@ it('grants apparition vessel spell attacks and speed only while active', async (
     feats: [{ name: "Forest's Heart", type: 'Class Feat' as const, level: 16 }],
     attunedApparitions: [{ id: '1', name: 'Custodian', skills: ['Forest Lore', 'Gardening Lore'], spells: [], url: '' }] }
   expect(names(forest)).toContain('Roots and Vines')
+  const vines = ownedWeapons(forest, []).find(weapon => weapon.name === 'Roots and Vines')!
+  expect(weaponAttack(forest, [], vines).reach).toBe(30)
+  expect(renderToStaticMarkup(<WeaponList c={forest} entries={[]} save={() => {}} displayOnly />)).toContain('>Reach (30)<')
   expect(names({ ...forest, attunedApparitions: [] })).not.toContain('Roots and Vines')
   const active = { ...c, activeSpells: ['Devouring Dark Form', 'Crown of Prophets', 'River Carving Mountains'] }
   expect(names(active)).toEqual(expect.arrayContaining(['Tentacle', 'Fangs']))

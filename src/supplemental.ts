@@ -324,7 +324,7 @@ export const FOREST_VINES: ContentEntry = {
   ...FIST, id: 'supplemental:forest-vines', name: 'Roots and Vines', systems: ['pf2e'],
   traits: ['Finesse', 'Grapple', 'Reach', 'Unarmed'],
   description: "Forest's Heart: roots and vines make unarmed attacks with 30-foot reach. They gain no extra damage from striking runes.",
-  data: { ...FIST.data, weapon_group: 'Brawling', damage: '4d8 bludgeoning' },
+  data: { ...FIST.data, weapon_group: 'Brawling', damage: '4d8 bludgeoning', reach: 30 },
 }
 
 export const CROWN_FANGS: ContentEntry = {
