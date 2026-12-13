@@ -1207,14 +1207,14 @@ it('rolls every Cataclysm component once without helper text', () => {
 })
 
 it.each([
-  ['Blood Infusion', 1, { label: 'Failure damage', dice: 1, sides: 6, type: 'persistent bleed',
+  ['Blood Infusion', 1, { label: 'Failure damage', hideLabel: true, dice: 1, sides: 6, type: 'persistent bleed',
     note: 'Success: 1 persistent bleed; critical failure: 2d6 persistent bleed' }],
   ['Bloody Tendrils', 6, { label: 'Damage', dice: 2, sides: 12, type: 'bludgeoning' }],
-  ['Blossoming Gore', 7, { label: 'Persistent bleed', dice: 0, sides: 0, bonus: 14, type: 'persistent bleed' }],
+  ['Blossoming Gore', 7, { label: 'Persistent bleed', hideLabel: true, dice: 0, sides: 0, bonus: 14, type: 'persistent bleed' }],
   ['Bone Spear', 3, { label: 'Damage', dice: 6, sides: 6, type: 'piercing' }],
   ['Bony Barrage', 4, { label: 'Damage', dice: 4, sides: 10, type: 'piercing' }],
   ['Necrotic Bomb', 5, { label: 'Damage', dice: 5, sides: 12, type: 'void' }],
-  ['Song of the Soul', 5, { label: 'Healing', dice: 5, sides: 8, type: 'HP' }],
+  ['Song of the Soul', 5, { label: 'Healing', hideLabel: true, dice: 5, sides: 8, type: 'HP' }],
   ['Zombie Horde', 5, { label: 'Damage', dice: 5, sides: 4, type: 'bludgeoning' }],
   ['Eclipse Burst', 9, { label: 'Damage', dice: 10, sides: 10, type: 'cold',
     additional: { label: 'Void damage to living creatures', dice: 10, sides: 4, type: 'void' } }],

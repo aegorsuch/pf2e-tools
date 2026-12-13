@@ -565,12 +565,12 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
     case 'Deathly Scream':
       return rank >= 1 ? [{ label: 'Damage', dice: rank, sides: 4, type: 'mental' }] : []
     case 'Blood Infusion':
-      return rank >= 1 ? [{ label: 'Failure damage', dice: rank, sides: 6, type: 'persistent bleed',
+      return rank >= 1 ? [{ label: 'Failure damage', hideLabel: true, dice: rank, sides: 6, type: 'persistent bleed',
         note: `Success: ${rank} persistent bleed; critical failure: ${2 * rank}d6 persistent bleed` }] : []
     case 'Bloody Tendrils':
       return rank >= 3 ? [{ label: 'Damage', dice: 1 + Math.floor((rank - 3) / 3), sides: 12, type: 'bludgeoning' }] : []
     case 'Blossoming Gore':
-      return rank >= 5 ? [{ label: 'Persistent bleed', dice: 0, sides: 0, bonus: 10 + 2 * (rank - 5), type: 'persistent bleed' }] : []
+      return rank >= 5 ? [{ label: 'Persistent bleed', hideLabel: true, dice: 0, sides: 0, bonus: 10 + 2 * (rank - 5), type: 'persistent bleed' }] : []
     case 'Bone Spear':
       return rank >= 1 ? [{ label: 'Damage', dice: 2 * rank, sides: 6, type: 'piercing' }] : []
     case 'Bony Barrage':
@@ -578,7 +578,7 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
     case 'Necrotic Bomb':
       return rank >= 1 ? [{ label: 'Damage', dice: rank, sides: 12, type: 'void' }] : []
     case 'Song of the Soul':
-      return rank >= 1 ? [{ label: 'Healing', dice: rank, sides: 8, type: 'HP' }] : []
+      return rank >= 1 ? [{ label: 'Healing', hideLabel: true, dice: rank, sides: 8, type: 'HP' }] : []
     case 'Zombie Horde':
       return rank >= 3 ? [{ label: 'Damage', dice: rank, sides: 4, type: 'bludgeoning' }] : []
     case 'Eclipse Burst':

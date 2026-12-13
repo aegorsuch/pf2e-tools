@@ -2,7 +2,7 @@
 import { act, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, onTestFinished, vi } from 'vitest'
-import { SpellActions } from './SpellDamage'
+import { SpellActions, SpellDamageRolls } from './SpellDamage'
 import { AnimalFeatureOptions, SpellsSection, SpiritOfTheBeastOptions, TailwindActions } from './SpellsSection'
 import { StatusesContent, StatusesSummary } from './StatusesSection'
 import { SensesAndSpeedSummary, SkillsSection } from './SkillsSection'
@@ -18,6 +18,31 @@ import { FeatSlots, WhirlingThrowRoll } from './FeatSlots'
 import snapshot from '../public/data/aon-pf2e.json?raw'
 import sfSnapshot from '../public/data/aon-sf2e.json?raw'
 import { withSpellVariants } from './spellVariants'
+
+it.each([
+  ['Blood Infusion', 'Failure damage', '10d6 Persistent Bleed', '10 Persistent Bleed'],
+  ['Blossoming Gore', 'Persistent bleed', '20 Persistent Bleed', '20 Persistent Bleed'],
+  ['Song of the Soul', 'Healing', '10d8 HP', '10 HP'],
+])('shows concise damage or healing on %s rollers', async (name, label, formula, result) => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const entry: ContentEntry = { id: name, name, systems: ['pf2e'], kind: 'spell', source: 'official', level: 1,
+    traits: [], description: '', data: { actions: 'Two Actions' }, effects: [], updatedAt: 1 }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    for (const action of [true, false]) {
+      await act(async () => root.render(action ? <SpellActions name={name} rank={10} entry={entry} />
+        : <SpellDamageRolls name={name} rank={10} />))
+      const button = container.querySelector<HTMLButtonElement>(`[aria-label="Roll ${name}: ${label}"]`)!
+      expect(button.textContent).toBe(formula)
+      await act(async () => button.click())
+      expect(button.textContent?.trim()).toBe(result)
+      await act(async () => button.click())
+      expect(button.textContent).toBe(formula)
+    }
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
 
 it('shows Despoiler Maw dice and acid result on its roller', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
