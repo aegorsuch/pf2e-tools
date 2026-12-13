@@ -159,6 +159,23 @@ it.each([
   expect(c.augmentationExtraDailyUses).toEqual({})
 })
 
+it('rolls Despoiler Maw acid damage by grade with Finely Tuned uses', () => {
+  const name = 'Despoiler Maw (Advanced)'
+  const entry: ContentEntry = { ...shifting, id: name, systems: ['sf2e'], name,
+    data: { item_category: 'augmentations', item_activation_action_ids: '482-spew-acid' } }
+  const c = { ...character([{ name: 'Finely Tuned', type: 'Archetype Feat', level: 6, choice: name }]), systems: ['sf2e'] as Character['systems'],
+    augmentations: [{ id: 'maw', entryId: name, name, slot: 'standard' }] }
+  const markup = renderToStaticMarkup(<Augmentations c={c} entries={[entry]} save={() => {}} />)
+  expect(markup).toContain('Damage: 6d6 acid; DC 29 basic Reflex')
+  const base = { ...entry, id: 'Despoiler Maw', name: 'Despoiler Maw' }
+  const scaled = (level: number) => renderToStaticMarkup(<Augmentations c={{ ...c, level, feats: [],
+    augmentations: [{ id: 'maw', entryId: base.id, name: base.name, slot: 'standard' }] }} entries={[base]} save={() => {}} />)
+  expect(scaled(7)).toContain('Damage: 4d6 acid; DC 23')
+  expect(scaled(20)).toContain('Damage: 14d6 acid; DC 43')
+  expect(markup).toContain('Spend Despoiler Maw (Advanced) use 3')
+  expect(scaled(20)).toContain('Spend Despoiler Maw use 3')
+})
+
 it('tracks quantities and spent thrown weapons without merging separate weapons', () => {
   const javelin: ContentEntry = { ...weapon, name: 'Javelin', traits: ['Thrown'],
     data: { weapon_category: 'Simple', weapon_type: 'Ranged', damage: '1d6 piercing', hands: 1, range: 30 } }

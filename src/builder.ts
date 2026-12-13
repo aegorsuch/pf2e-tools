@@ -3091,9 +3091,23 @@ export function neuralDampener(c: Character) {
   return { augmentation, bonus: grade === 'advanced' ? 3 : grade === 'tactical' ? 2 : 1 }
 }
 
-export function augmentationBaseDailyUses(entry: ContentEntry) {
+export function augmentationBaseDailyUses(entry: ContentEntry, level?: number) {
   const grade = /^quick-charge hand\s*\((advanced|superior|elite)\)$/i.exec(entry.name.trim())?.[1]?.toLowerCase()
-  return entry.systems.includes('sf2e') && grade ? grade === 'elite' ? 3 : 2 : 1
+  if (entry.systems.includes('sf2e') && grade) return grade === 'elite' ? 3 : 2
+  const maw = despoilerMawStats(entry.name, level)
+  return entry.systems.includes('sf2e') && maw ? maw.uses : 1
+}
+
+const DESPOILER_MAW_GRADES = { commercial: { dice: 2, dc: 17, uses: 1 }, tactical: { dice: 4, dc: 23, uses: 1 },
+  advanced: { dice: 6, dc: 29, uses: 2 }, superior: { dice: 10, dc: 37, uses: 2 }, elite: { dice: 14, dc: 43, uses: 3 } }
+export function despoilerMawStats(name: string, level = 0) {
+  const match = /^Despoiler Maw(?:\s*\((Commercial|Tactical|Advanced|Superior|Elite)\))?$/i.exec(name.trim())
+  if (!match) return undefined
+  const scaled = level >= 20 ? 'elite' : level >= 17 ? 'superior' : level >= 12 ? 'advanced' : level >= 7 ? 'tactical' : 'commercial'
+  const named = match[1]?.toLowerCase() ?? 'commercial'
+  const order = Object.keys(DESPOILER_MAW_GRADES)
+  const grade = order.indexOf(scaled) > order.indexOf(named) ? scaled : named
+  return DESPOILER_MAW_GRADES[grade as keyof typeof DESPOILER_MAW_GRADES]
 }
 
 export function featChoiceOptions(name: string, c: Character, entries: ContentEntry[], slotKey: string, selectedIndex?: number,
