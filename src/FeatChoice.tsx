@@ -667,18 +667,20 @@ export function FeatChoice({ c, entries, save, index }: SectionProps & { index: 
     return <span className="feat-choice">{([0, 1] as const).map(slot => {
       const options = coreAttunementOptions(c, entries, slot).filter(spell =>
         !known || spell.name === chosen[slot] || !known.has(spell.name.toLowerCase()))
+      const byName = new Map<string, typeof options[number]>()
+      for (const spell of options) if (!byName.has(spell.name)) byName.set(spell.name, spell)
       return <SearchableSelect key={slot} aria-label={`Core Attunement ${slot === 0 ? '1st-rank' : '2nd-rank or lower'} spell`} value={chosen[slot] ?? ''}
-        optionLevel={value => options.find(spell => spell.name === value)?.level}
-        optionSpell={value => options.find(spell => spell.name === value)} onChange={event => {
+        optionLevel={value => byName.get(value)?.level}
+        optionSpell={value => byName.get(value)} onChange={event => {
         const name = event.target.value
-        if (name && !options.some(spell => spell.name === name)) return
+        if (name && !byName.has(name)) return
         const next = [chosen[0] ?? '', chosen[1] ?? '']
         next[slot] = name
         const choice = next[0] || next[1] ? next.join('|') : undefined
         save({ feats: c.feats.map((existing, i) => i === index ? { ...existing, choice } : existing) })
       }}>
         <option value="">{slot === 0 ? 'Choose 1st-rank spell' : 'Choose 2nd-rank or lower spell'}</option>
-        {[...new Set(options.map(spell => spell.name))].map(name => <option key={name}>{name}</option>)}
+        {[...byName.keys()].map(name => <option key={name}>{name}</option>)}
       </SearchableSelect>
     })}</span>
   }

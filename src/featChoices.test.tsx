@@ -30,6 +30,26 @@ const base: Character = {
   feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
 
+it('indexes Core Attunement options while retaining the first duplicate spell', () => {
+  let nameReads = 0
+  const first: ContentEntry = { ...spell('Arcane Test', 'Initiate'), id: 'first', traits: [], data: { tradition: 'arcane' },
+    get name() { nameReads++; return 'Arcane Test' } }
+  const duplicate: ContentEntry = { ...first, id: 'duplicate' }
+  const c: Character = { ...base, level: 9, feats: [{ name: 'Core Attunement', type: 'Ancestry Feat', level: 9 }] }
+  const tree = FeatChoice({ c, entries: [first, duplicate], index: 0, save: () => {} })
+  expect(isValidElement<{ children: ReactNode }>(tree)).toBe(true)
+  if (!isValidElement<{ children: ReactNode }>(tree)) throw new Error('Missing spell choices')
+  const controls = Children.toArray(tree.props.children)
+  const firstControl = controls[0]
+  if (!isValidElement<{ optionSpell: (value: string) => ContentEntry | undefined; optionLevel: (value: string) => number | undefined }>(firstControl))
+    throw new Error('Missing first spell picker')
+  nameReads = 0
+  expect(firstControl.props.optionSpell('Arcane Test')).toBe(first)
+  expect(firstControl.props.optionLevel('Arcane Test')).toBe(1)
+  expect(firstControl.props.optionSpell('Missing')).toBeUndefined()
+  expect(nameReads).toBe(0)
+})
+
 it('offers the eight mutant goblin mutations as Mutantest Goblin variants', () => {
   const c: Character = { ...base, systems: ['sf2e'], ancestry: 'Goblin', level: 9,
     feats: [{ name: 'Mutantest Goblin', type: 'Ancestry Feat', level: 9, slot: 'ancestry:9:0' }] }
