@@ -50,7 +50,7 @@ const BASES: Record<string, string[]> = {
   "Reaper's Lancet": ['Exquisite Sword Cane', 'Exquisite Sword Cane Sheath'],
   'Frost Brand': ['Greatsword'],
   Gearblade: ['Greatsword', 'Bastard Sword', 'Longsword', 'Shortsword'],
-  'Scalding Gauntlets': ['Spiked Gauntlet', 'Gauntlet', 'Bladed Gauntlet', 'Clawed Gauntlet', 'Tekko-Kagi'],
+  'Scalding Gauntlets': ['Spiked Gauntlet', 'Gauntlet', 'Bladed Gauntlet', 'Tekko-Kagi'],
   "Cayden's Tankard": ['Light Hammer'],
   'Coldstar Pistols': ['Dueling Pistol', 'Clan Pistol'],
   'Debilitating Dart': ['Dart'],

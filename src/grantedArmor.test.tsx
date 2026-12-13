@@ -459,10 +459,10 @@ it('does not grant Inventor armor from other innovations or future feats', () =>
 it('provides the configured gauntlet for a worn Power Suit only', () => {
   const previous = getSettings().inventorArmorGauntlets
   const c: Character = { ...base, className: 'Inventor', subclass: 'Armor',
-    armors: [{ id: INVENTOR_ARMOR_ID, name: 'Power Suit', worn: true, potency: 1, resilient: 0, runes: [], gauntlet: 'Clawed Gauntlet' }] }
+    armors: [{ id: INVENTOR_ARMOR_ID, name: 'Power Suit', worn: true, potency: 1, resilient: 0, runes: [], gauntlet: 'Bladed Gauntlet' }] }
   try {
     updateSettings({ inventorArmorGauntlets: false })
-    expect(armorGauntlet(c, [])).toMatchObject({ name: 'Clawed Gauntlet' })
+    expect(armorGauntlet(c, [])).toMatchObject({ name: 'Bladed Gauntlet' })
     expect(armorGauntlet({ ...c, inventorArmorSuit: 'Subterfuge Suit' }, [])).toBeUndefined()
   } finally { updateSettings({ inventorArmorGauntlets: previous }) }
 })
@@ -550,7 +550,7 @@ it('grants both gauntlets with either worn suit, preserving saved equipment when
   const { inventorArmorGauntlets, gauntletHandwrapRunes } = getSettings()
   let c: Character = { ...base, level: 10, className: 'Inventor', subclass: 'Armor', inventorArmorSuit: 'Subterfuge Suit',
     shield: { id: 'steel', name: 'Steel Shield', hardness: 5, hp: 20, raised: true, damage: 2 },
-    armors: [{ id: INVENTOR_ARMOR_ID, name: 'Subterfuge Suit', worn: true, potency: 0, resilient: 0, runes: [], gauntlet: 'Clawed Gauntlet' }],
+    armors: [{ id: INVENTOR_ARMOR_ID, name: 'Subterfuge Suit', worn: true, potency: 0, resilient: 0, runes: [], gauntlet: 'Bladed Gauntlet' }],
     weapons: [{ id: 'blade', name: 'Bladed Gauntlet', potency: 0, striking: 0, runes: ['Ghost Touch'] }] }
   const savedArmor = JSON.stringify(c.armors)
   try {

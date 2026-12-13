@@ -946,41 +946,6 @@ it('gates gauntlet Finesse behind the Free-Hand rule without removing other or n
   } finally { updateSettings({ freeHandFinesse: previous }) }
 })
 
-it('copies the specified Tekko-Kagi as Clawed Gauntlet without its Bastet flavor text', () => {
-  const tekko: ContentEntry = {
-    ...GAUNTLET, id: 'aon:pf2e:weapon-304', name: 'Tekko-Kagi',
-    traits: ['Agile', 'Disarm', 'Finesse', 'Free-Hand', 'Monk', 'Parry', 'Uncommon'],
-    description: 'Four curved blades resemble claws. Adherents of Bastet favor this weapon.',
-    data: { weapon_category: 'Martial', weapon_group: 'Brawling', weapon_type: 'Melee', damage: '1d4 slashing', hands: '1', bulk: 0.1, price: 20, rarity: 'uncommon', url: 'https://2e.aonprd.com/Weapons.aspx?ID=304' },
-  }
-  const [clawed] = homebrewWeapons([{ ...tekko, id: 'aon:pf2e:weapon-101', name: 'Tekko-kagi', traits: ['Trip'] }, tekko])
-  expect(clawed).toMatchObject({
-    id: 'homebrew:clawed-gauntlet', name: 'Clawed Gauntlet', source: 'homebrew', updatedAt: 1,
-    traits: tekko.traits.filter(trait => trait !== 'Uncommon'), data: { ...tekko.data, rarity: 'common' },
-  })
-
-  expect(clawed.description).not.toContain('Bastet')
-  expect(weaponCategory(clawed)).toBe('Martial')
-  const c: Character = {
-    ...base, armors: [{ id: 'splint', name: 'Splint Mail', worn: true, gauntlet: 'Clawed Gauntlet', potency: 0, resilient: 0, runes: [] }],
-    handwraps: { potency: 3, striking: 3, runes: ['Flaming'] },
-    weapons: [{ id: GAUNTLET.id, name: 'Gauntlet', potency: 1, striking: 1, runes: ['Wounding'] }],
-  }
-  const attacks = ownedWeapons(c, [clawed])
-  const provided = attacks.find((weapon) => weapon.id === GAUNTLET.id)!
-  expect(provided).toMatchObject({ name: 'Clawed Gauntlet', potency: 1, striking: 1, runes: ['Wounding'] })
-  expect(isLockedWeapon(c, 'Clawed Gauntlet', [clawed])).toBe(true)
-  expect(isLockedWeapon(c, 'Gauntlet', [clawed])).toBe(false)
-  expect(weaponAttack(c, [clawed], provided)).toMatchObject({ ability: 'dex', item: 0, damage: '1d4+1 slashing',
-    traits: expect.arrayContaining(clawed.traits) })
-  const regular: Character = { ...c, armors: c.armors!.map((armor) => ({ ...armor, gauntlet: 'Gauntlet' })) }
-  const back = ownedWeapons(regular, [clawed]).find((weapon) => weapon.id === GAUNTLET.id)!
-  expect(effectiveWeapon(regular, [clawed], back).runes).toEqual(['Grappling', 'Shoving', 'Flaming'])
-  expect(c.weapons![0].runes).toEqual(['Wounding'])
-  expect(homebrewWeapons([{ ...tekko, deleted: true }])).toEqual([])
-  expect(homebrewWeapons([{ ...tekko, id: 'aon:pf2e:weapon-101' }])).toEqual([])
-})
-
 it('provides a martial rapid laser pistol with separate automatically improving grades', () => {
   const laser: ContentEntry = { ...FIST, id: 'laser', name: 'Laser Pistol', systems: ['sf2e'], source: 'official',
     kind: 'weapon', level: 0, traits: ['Tech'], data: {
@@ -1133,7 +1098,7 @@ it('uses Tusks instead of the legacy Tusks-granted Jaws while preserving unrelat
     [legacyJaws, otherJaws]).map(weapon => weapon.name)).toEqual(['Jaws', 'Orc Knuckle Dagger', 'Tusks'])
 })
 
-it.each(['Gauntlet', 'Spiked Gauntlet', 'Bladed Gauntlet', 'Clawed Gauntlet', 'Custom Gauntlets'])('hides covered fists for %s without hiding other natural attacks or losing saved fist configuration', (name) => {
+it.each(['Gauntlet', 'Spiked Gauntlet', 'Bladed Gauntlet', 'Custom Gauntlets'])('hides covered fists for %s without hiding other natural attacks or losing saved fist configuration', (name) => {
   const fist = { id: FIST.id, name: FIST.name, potency: 2, striking: 1, runes: ['Flaming'] }
   const gauntlet = { id: 'purchased', name, potency: 0, striking: 0, runes: [] }
   const c: Character = { ...base, weapons: [fist, gauntlet] }
@@ -1242,15 +1207,6 @@ it('offers handwrap runes for compatible unarmed attacks without requiring the b
   expect(options).not.toContain('Shifting')
   expect(options).not.toContain('Returning')
   expect(options.some(name => name.includes('Impactful'))).toBe(false)
-})
-
-it('does not offer Hooked on a Clawed Gauntlet', () => {
-  const hooked = { id: 'hooked', systems: ['pf2e'], kind: 'item', source: 'official', name: 'Hooked', level: 5, traits: [],
-    description: '', data: { item_subcategory: 'Weapon Property Runes', usage: 'etched onto a melee weapon' }, effects: [], updatedAt: 1 } as ContentEntry
-  const weapon = { id: 'claw', name: 'Clawed Gauntlet', potency: 0, striking: 0, runes: [] }
-  const claw = { ...hooked, id: 'claw-entry', kind: 'weapon', name: 'Clawed Gauntlet', data: { weapon_category: 'Martial', weapon_type: 'Melee', damage: '1d4 slashing' } } as ContentEntry
-  expect(eligibleWeaponRunes([hooked, claw], weapon).map(rune => rune.name)).not.toContain('Hooked')
-  expect(eligibleWeaponRunes([hooked, { ...claw, name: 'Sword' }], { ...weapon, name: 'Sword' }).map(rune => rune.name)).toContain('Hooked')
 })
 
 it('ignores directly configured unarmed runes without changing saved data or gauntlet fundamentals', () => {

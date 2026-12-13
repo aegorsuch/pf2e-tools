@@ -462,7 +462,7 @@ export const GAUNTLET: ContentEntry = {
   data: { weapon_category: 'Simple', weapon_group: 'Brawling', weapon_type: 'Melee', damage: '1d4 bludgeoning' },
 }
 
-export const ARMOR_GAUNTLETS: NonNullable<OwnedArmor['gauntlet']>[] = ['Gauntlet', 'Spiked Gauntlet', 'Bladed Gauntlet', 'Clawed Gauntlet']
+export const ARMOR_GAUNTLETS: NonNullable<OwnedArmor['gauntlet']>[] = ['Gauntlet', 'Spiked Gauntlet', 'Bladed Gauntlet']
 
 const homebrewFeat = (id: string, name: string, level: number, traits: string[], description: string, data: ContentEntry['data'] = {}): ContentEntry => ({
   id: `homebrew:${id}`, systems: ['pf2e'], kind: 'feat', source: 'homebrew', name, level, traits, description, data, effects: [], updatedAt: 1,
@@ -931,7 +931,6 @@ export const ANIMAL_FEATURES = [
 ] as const
 
 export function homebrewWeapons(entries: ContentEntry[]): ContentEntry[] {
-  const base = entries.find((entry) => entry.id === 'aon:pf2e:weapon-304' && entry.kind === 'weapon' && entry.source === 'official' && !entry.deleted)
   const flyssa = entries.find((entry) => entry.id === 'aon:pf2e:weapon-285' && entry.kind === 'weapon' && entry.source === 'official' && !entry.deleted)
   const laser = entries.filter(entry => entry.kind === 'weapon' && entry.source === 'official' && !entry.deleted
     && entry.systems.includes('sf2e') && /^(?:(?:Commercial|Tactical|Advanced|Superior|Elite|Ultimate|Paragon) )?Laser Pistol$/.test(entry.name))
@@ -1012,13 +1011,7 @@ export function homebrewWeapons(entries: ContentEntry[]): ContentEntry[] {
         weapon_grade_family: 'homebrew:slarp-plasma-caster',
         professional_skills: 'Geology Lore;Physical Science Lore' }, updatedAt: 1 }
   }) : []
-  return [...(base ? [{
-    ...base, id: 'homebrew:clawed-gauntlet', source: 'homebrew' as const, name: 'Clawed Gauntlet',
-    traits: base.traits.filter(trait => trait.toLowerCase() !== 'uncommon'),
-    data: { ...base.data, rarity: 'common' },
-    description: 'Four curved blades mounted over the fist give this close-combat gauntlet the appearance of claws.',
-    updatedAt: 1,
-  }] : []), ...(flyssa ? [{
+  return [...(flyssa ? [{
     ...flyssa, id: 'homebrew:seax', source: 'homebrew' as const, name: 'Seax',
     description: 'A broad-backed blade with a long cutting edge and a sharp point, carried as both a tool and a close-quarters weapon.',
     updatedAt: 1,

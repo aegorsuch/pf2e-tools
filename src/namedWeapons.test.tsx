@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Children, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { expect, it, onTestFinished, vi } from 'vitest'
-import { classDifficultyClass, combinationForms, combinationName, effectiveWeapon, equippedHands, gearPickerEntries, isFavoredWeapon, isMagicItem, movementSpeeds, oakenResilience, resistances, savingThrowBreakdown, senses, unconventionalWeaponChoice, weaponAttack, weaponEntry, weaponEquipped, weaponHands } from './builder'
+import { classDifficultyClass, combinationForms, combinationName, effectiveWeapon, gearPickerEntries, isFavoredWeapon, isMagicItem, movementSpeeds, oakenResilience, resistances, savingThrowBreakdown, senses, unconventionalWeaponChoice, weaponAttack, weaponEntry, weaponHands } from './builder'
 import { WeaponList } from './GearSection'
 import { mapAonHit, mapAonHits } from './aon'
 import { RETAINED_LEGACY_EQUIPMENT_IDS } from './aonQuery'
@@ -509,18 +509,6 @@ it('counts Skeletal Claw inherited runes against its four property slots', () =>
   expect(effectiveWeapon(character, entries, weapon).runes).toContain('Flaming')
   expect(renderToStaticMarkup(<WeaponList c={character} entries={entries} save={() => {}} />))
     .toContain('aria-label="Add property rune"')
-})
-
-it('retires Clawed Gauntlet picker choices in favor of Tekko-Kagi without breaking saved gauntlets', () => {
-  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
-  const catalog = mapAonHits(hits.filter(hit => ['Scalding Gauntlets', 'Spiked Gauntlet', 'Tekko-Kagi']
-    .includes(String(hit._source?.name))), 'pf2e')
-  const entries = [...catalog, ...homebrewWeapons(catalog)]
-  const choices = gearPickerEntries(entries, 'weapon')
-  expect(choices.some(entry => entry.name === 'Clawed Gauntlet' || entry.data.named_weapon_base === 'Clawed Gauntlet')).toBe(false)
-  expect(choices.some(entry => entry.name === 'Tekko-Kagi')).toBe(true)
-  expect(choices.map(entry => specificMagicItemName(entry))).toContain('Corroding Tekko-Kagi')
-  expect(weaponEntry(entries, 'Corroding Clawed Gauntlet')?.data.named_weapon_base).toBe('Clawed Gauntlet')
 })
 
 it('implements both named spiked gauntlets and scales Cinderclaw enhancements without losing its critical reaction', () => {
@@ -2118,18 +2106,17 @@ it('scales Scalding Gauntlets potency, striking and Flaming with level and hides
     description: 'Base Weapon Spiked Gauntlet\n\nThe gauntlets are a +2 greater striking flaming spiked gauntlet.' }
   const plain: ContentEntry = { ...gauntlet, id: 'gauntlet', name: 'Gauntlet', data: { ...gauntlet.data, damage: '1d4 bludgeoning' } }
   const bladed: ContentEntry = { ...gauntlet, id: 'bladed', name: 'Bladed Gauntlet', data: { ...gauntlet.data, damage: '1d4 slashing' } }
-  const catalog = [gauntlet, plain, bladed, { ...gauntlet, id: 'clawed', name: 'Clawed Gauntlet' }, item, greater]
+  const catalog = [gauntlet, plain, bladed, item, greater]
   const entries = makeNamedWeaponEntries(catalog, [{ name: 'Flaming' }])
   expect(gearPickerEntries(catalog, 'weapon').filter(entry => entry.data.named_weapon_source === 'Scalding Gauntlet')
     .map(entry => entry.data.named_weapon_base)).toEqual(['Spiked Gauntlet'])
-  expect(weaponEntry(catalog, 'Scalding Gauntlet (Clawed Gauntlet)')?.data.named_weapon_base).toBe('Clawed Gauntlet')
-  expect(entries.map(entry => entry.name).filter(name => name.startsWith('Scalding')).sort()).toEqual(['Scalding Gauntlet (Bladed Gauntlet)', 'Scalding Gauntlet (Clawed Gauntlet)',
+  expect(weaponEntry(catalog, 'Scalding Gauntlet (Bladed Gauntlet)')?.data.named_weapon_base).toBe('Bladed Gauntlet')
+  expect(entries.map(entry => entry.name).filter(name => name.startsWith('Scalding')).sort()).toEqual(['Scalding Gauntlet (Bladed Gauntlet)',
     'Scalding Gauntlet (Gauntlet)', 'Scalding Gauntlet (Spiked Gauntlet)', 'Scalding Gauntlets'])
-  expect(entries.map(entry => entry.name).filter(name => name.startsWith('Freezing')).sort()).toEqual(['Freezing Gauntlet (Bladed Gauntlet)',
-    'Freezing Gauntlet (Clawed Gauntlet)', 'Freezing Gauntlet (Gauntlet)', 'Freezing Gauntlet (Spiked Gauntlet)'])
-  const shock = entries.find(entry => entry.name === 'Shocking Gauntlet (Clawed Gauntlet)')!
+  expect(entries.map(entry => entry.name).filter(name => name.startsWith('Freezing')).sort()).toEqual(['Freezing Gauntlet (Bladed Gauntlet)', 'Freezing Gauntlet (Gauntlet)', 'Freezing Gauntlet (Spiked Gauntlet)'])
+  const shock = entries.find(entry => entry.name === 'Shocking Gauntlet (Bladed Gauntlet)')!
   expect(withNamedWeaponState(shock, owned(shock.name), 18)?.data.named_weapon_runes).toBe('Shock (Greater)')
-  expect(specificMagicItemName(shock)).toBe('Shocking Clawed Gauntlet')
+  expect(specificMagicItemName(shock)).toBe('Shocking Bladed Gauntlet')
   expect(entries.find(entry => entry.name === 'Scalding Gauntlet (Gauntlet)')?.data.named_weapon_base).toBe('Gauntlet')
   const at = (level: number) => withNamedWeaponState(entries[1], owned('Scalding Gauntlet'), level)?.data
   expect(at(11)).toMatchObject({ named_weapon_potency: 2, named_weapon_striking: 1,
@@ -2145,41 +2132,6 @@ it('scales Scalding Gauntlets potency, striking and Flaming with level and hides
     expect(state(16)).toBe('Flaming;Ashen (Greater)')
     expect(state(11, ['Greater Ashen'])).toBe('Flaming;Ashen (Greater)')
   }
-})
-
-it('inherits Grappling on elemental clawed gauntlets without granting Grievous', () => {
-  const previous = getSettings()
-  onTestFinished(() => updateSettings(previous))
-  const claw: ContentEntry = { ...bow('Clawed Gauntlet', false, false), traits: ['Agile', 'Free-Hand'],
-    data: { weapon_type: 'Melee', weapon_category: 'Martial', hands: 1, damage: '1d4 slashing' } }
-  const spiked: ContentEntry = { ...claw, name: 'Spiked Gauntlet', id: 'spiked' }
-  const item: ContentEntry = { ...winter, id: 'scalding', name: 'Scalding Gauntlets',
-    description: 'Base Weapon Spiked Gauntlet. These are +2 striking spiked gauntlets.',
-    data: { item_subcategory: 'Specific Magic Weapons' } }
-  const entries = [claw, spiked, item, rune('Flaming'), rune('Grappling'), rune('Grievous')]
-  const gauntlet = owned('Scalding Gauntlet (Clawed Gauntlet)')
-  const char: Character = { ...c, level: 18, weapons: [gauntlet] }
-  updateSettings({ gauntletHandwrapRunes: true })
-  expect(effectiveWeapon(char, entries, gauntlet).runes).toEqual(['Flaming (Greater)', 'Ashen (Greater)', 'Grappling', 'Shoving'])
-  const overfilled = { ...gauntlet, runes: ['Grievous', 'Ghost Touch'] }
-  expect(effectiveWeapon({ ...char, weapons: [overfilled] }, entries, overfilled).runes)
-    .toEqual(['Flaming (Greater)', 'Ashen (Greater)', 'Grappling', 'Shoving'])
-  expect(overfilled.runes).toEqual(['Grievous', 'Ghost Touch'])
-  const markup = renderToStaticMarkup(<WeaponList c={char} entries={entries} save={() => {}} />)
-  expect(markup).toContain('Inherited from Handwraps of Mighty Blows')
-  expect(markup).not.toContain('aria-label="Add property rune"')
-  expect(markup).not.toContain('title="Built into Scalding Gauntlet"><button type="button" aria-haspopup="dialog">Grappling')
-  expect(markup).not.toContain('title="Built into Scalding Gauntlet"><button type="button" aria-haspopup="dialog">Grievous')
-  updateSettings({ gauntletHandwrapRunes: false })
-  expect(effectiveWeapon(char, entries, gauntlet).runes).toEqual(['Flaming (Greater)', 'Ashen (Greater)'])
-  expect(effectiveWeapon(char, entries, { ...gauntlet, runes: ['Grappling', 'Grievous'] }).runes)
-    .toEqual(['Flaming (Greater)', 'Ashen (Greater)', 'Grappling', 'Grievous'])
-  const tooMany = { ...gauntlet, runes: ['Grappling', 'Grievous', 'Ghost Touch'] }
-  expect(effectiveWeapon(char, entries, tooMany).runes)
-    .toEqual(['Flaming (Greater)', 'Ashen (Greater)', 'Grappling', 'Grievous'])
-  expect(tooMany.runes).toEqual(['Grappling', 'Grievous', 'Ghost Touch'])
-  expect(effectiveWeapon(char, entries, { ...gauntlet, runes: ['Greater Ashen'] }).runes)
-    .toEqual(['Flaming (Greater)', 'Ashen (Greater)'])
 })
 
 it('counts inherited runes toward Scalding Spiked Gauntlet capacity', () => {
@@ -2284,59 +2236,9 @@ it('shows Warrior of Legend shield critical specialization when shield proficien
 })
 
 it('labels Scalding Gauntlet variants without repeating the base', () => {
-  const entry = { data: { named_weapon_source: 'Scalding Gauntlet', named_weapon_base: 'Clawed Gauntlet' } } as unknown as ContentEntry
-  expect(specificMagicItemName(entry)).toBe('Scalding Clawed Gauntlet')
+  const entry = { data: { named_weapon_source: 'Scalding Gauntlet', named_weapon_base: 'Bladed Gauntlet' } } as unknown as ContentEntry
+  expect(specificMagicItemName(entry)).toBe('Scalding Bladed Gauntlet')
   expect(specificMagicItemName({ data: { ...entry.data, named_weapon_base: 'Gauntlet' } } as unknown as ContentEntry)).toBe('Scalding Gauntlet')
-})
-
-it('keeps Scalding Clawed Gauntlet equipped without occupying a hand', () => {
-  const claw: ContentEntry = { ...bow('Clawed Gauntlet', false, false), traits: ['Agile', 'Parry'],
-    data: { weapon_type: 'Melee', weapon_category: 'Martial', hands: 1, damage: '1d4 slashing' } }
-  const spiked: ContentEntry = { ...claw, name: 'Spiked Gauntlet', id: 'spiked' }
-  const item: ContentEntry = { ...winter, id: 'scalding', name: 'Scalding Gauntlets',
-    description: 'Base Weapon Spiked Gauntlet. These are +2 striking spiked gauntlets.',
-    data: { item_subcategory: 'Specific Magic Weapons' } }
-  const entries = [claw, spiked, item]
-  const gauntlet = { ...owned('Scalding Gauntlet (Clawed Gauntlet)'), stowed: true }
-  const char = { ...c, weapons: [gauntlet] }
-  expect(weaponHands(entries, gauntlet, char)).toBe(0)
-  expect(weaponEquipped(char, entries, gauntlet)).toBe(true)
-  expect(equippedHands(char, entries)).toBe(0)
-  expect(renderToStaticMarkup(<WeaponList c={char} entries={entries} save={() => {}} />))
-    .not.toContain('aria-label="Equipped Scalding Clawed Gauntlet"')
-})
-
-it('resolves Scalding Clawed Gauntlet hands using the actual catalog', () => {
-  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pfSnapshot)
-  const catalogEntries = hits.filter(hit => ['Tekko-Kagi', 'Scalding Gauntlets', 'Spiked Gauntlet'].includes(String(hit._source?.name)))
-    .map(hit => mapAonHit(hit, 'pf2e')).filter((entry): entry is ContentEntry => !!entry)
-  const entries = [...catalogEntries, ...homebrewWeapons(catalogEntries)]
-  const gauntlet = { ...owned('Scalding Gauntlet (Clawed Gauntlet)'), stowed: true }
-  const char = { ...c, weapons: [gauntlet] }
-  expect(weaponHands(entries, gauntlet, char)).toBe(0)
-  expect(renderToStaticMarkup(<WeaponList c={char} entries={entries} save={() => {}} displayOnly />))
-    .not.toContain('Weapon hands unavailable.')
-})
-
-it.each(['Scalding', 'Corroding', 'Freezing', 'Shocking'])('resolves saved display names for %s Clawed Gauntlet', element => {
-  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pfSnapshot)
-  const catalogEntries = hits.filter(hit => ['Tekko-Kagi', 'Scalding Gauntlets', 'Spiked Gauntlet'].includes(String(hit._source?.name)))
-    .map(hit => mapAonHit(hit, 'pf2e')).filter((entry): entry is ContentEntry => !!entry)
-  const entries = [...catalogEntries, ...homebrewWeapons(catalogEntries)]
-  const name = `${element} Clawed Gauntlet`
-  const weapon = owned(name)
-  const character = { ...c, level: 11 }
-  const attack = weaponAttack(character, entries, weapon)
-  const canonical = weaponAttack(character, entries, owned(`${element} Gauntlet (Clawed Gauntlet)`))
-  expect(attack.entry?.data.named_weapon_base).toBe('Clawed Gauntlet')
-  expect(attack.entry?.data.weapon_group).toBeTruthy()
-  expect(attack.entry?.data.hands).toBeTruthy()
-  expect(attack.traits).toEqual(expect.arrayContaining(['Free-Hand']))
-  expect(attack.damage).toMatch(/d\d+/)
-  expect(attack).toMatchObject({ damage: canonical.damage, attack: canonical.attack, traits: canonical.traits })
-  expect(weaponHands(entries, weapon, c)).toBe(0)
-  expect(renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [weapon] }} entries={entries} save={() => {}} />))
-    .toContain(`aria-label="Roll ${name} attack"`)
 })
 
 it("implements Reaper's Lancet as an Exquisite Sword Cane or its sheath, both +1 striking", () => {

@@ -3,7 +3,7 @@ import * as builder from './builder'
 import { mapAonHit } from './aon'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import * as featChoices from './featChoices'
-import { ancestralSkills, monkPathRanks, movementSpeeds, armorRanks, weaponRanks, featChoiceOptions, enhancedSensesChoice, armorSpecialization, autoClassSkills, automaticFeatGrants, bulkLimits, classLabel, characterAncestryLabel, characterSummary, subclassOptions, subclassSkillChoice, subclassSkillGrants, selectedSubclass, investigatorSkillfulLessonSkills, availableOrders, featLores, trainedFeatLores, senses, additionalSkillCount, ancestryLabel, armorClass, boostSlots, cannyAcumenOptions, classFeatures, classSkills, computeAbilities, baseItems, eligibleFeats, featPrerequisiteChecker, isMagicItem, isVersatileHeritage, heritagesFor, languageAllowance, languageGroups, maxHp, normalizeConditionalSkillChoices, orphanedArchetypeFeats, focusSpells, orderMagicOptions, propertyRunes, resistances, savingThrowBreakdown, starfinderArmorPenalties, automaticSpecificArmorUpgrades, untrainedSkillProficiency, unslottedFeats, speed, initiativeBonus, perceptionCircumstance, plannedSlots, ranksAt, skillRankBudget, weaponAttack, weaponHands, activeFeatsNamed, precisionEdgeDamageDice, enlargedChassisSize, giantWeaponClumsy, giantClumsySource, unconventionalWeaponChoice, weaponAccessSources, spellRemovalChange, syncClassArchetypeDedication, warriorLegendWeakness, parryValue, temporaryHpGrant } from './builder'
+import { ancestralSkills, monkPathRanks, movementSpeeds, armorRanks, weaponRanks, featChoiceOptions, enhancedSensesChoice, armorSpecialization, autoClassSkills, automaticFeatGrants, bulkLimits, classLabel, characterAncestryLabel, characterSummary, subclassOptions, subclassSkillChoice, subclassSkillGrants, selectedSubclass, investigatorSkillfulLessonSkills, availableOrders, featLores, trainedFeatLores, senses, additionalSkillCount, ancestryLabel, armorClass, boostSlots, cannyAcumenOptions, classFeatures, classSkills, computeAbilities, baseItems, eligibleFeats, featPrerequisiteChecker, isMagicItem, isVersatileHeritage, heritagesFor, languageAllowance, languageGroups, maxHp, normalizeConditionalSkillChoices, orphanedArchetypeFeats, focusSpells, orderMagicOptions, propertyRunes, resistances, savingThrowBreakdown, starfinderArmorPenalties, automaticSpecificArmorUpgrades, untrainedSkillProficiency, unslottedFeats, speed, initiativeBonus, perceptionCircumstance, plannedSlots, ranksAt, skillRankBudget, weaponAttack, weaponHands, activeFeatsNamed, precisionEdgeDamageDice, enlargedChassisSize, giantWeaponClumsy, giantClumsySource, spellRemovalChange, syncClassArchetypeDedication, warriorLegendWeakness, parryValue, temporaryHpGrant } from './builder'
 import { getSettings, updateSettings } from './settings'
 import { characterHeritages, characterSize } from './heritages'
 import * as heritageRules from './heritages'
@@ -388,21 +388,6 @@ it('does not consume a legendary skill increase on an already legendary skill', 
     .toMatchObject({ used: 2, total: 3 })
   expect(normalizeGrantedSkillSpending({ ...c, rankOverrides: { Athletics: 4 } }, []).skillIncreases?.[19])
     .toBe('Athletics')
-})
-
-it('matches named Clawed Gauntlet variants to their Unconventional Weaponry base', () => {
-  const claw = entry('weapon', 'Clawed Gauntlet', { weapon_type: 'Melee', weapon_category: 'Martial', damage: '1d4 slashing' }, 1, ['Uncommon'])
-  const variant = (prefix: string) => entry('weapon', `${prefix} Clawed Gauntlet`, {
-    ...claw.data, named_weapon: true, named_weapon_source: `${prefix} Gauntlet`, named_weapon_base: claw.name,
-  }, 11, ['Uncommon'])
-  const variants = ['Scalding', 'Corroding', 'Freezing', 'Shocking'].map(variant)
-  const entries = [claw, ...variants]
-  const feat = { name: 'Unconventional Weaponry', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0',
-    choice: claw.name, culturalWeapon: true }
-  const c: Character = { ...base, className: 'Wizard', ancestry: 'Human', level: 2, feats: [feat] }
-  for (const weapon of variants) expect(unconventionalWeaponChoice(entries, weapon.name)).toBe(claw.name)
-  expect(featChoiceOptions(feat.name, c, entries, feat.slot, 0)).toEqual([claw.name])
-  expect(weaponAccessSources(c, entries, variants[2])).toContain('Unconventional Weaponry')
 })
 
 it('grants Tattooed Historian a trained skill token and preserves legacy choices', () => {

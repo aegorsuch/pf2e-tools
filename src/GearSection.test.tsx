@@ -4356,7 +4356,6 @@ it.each(['Half Plate', 'Hellknight Plate'])('selects %s gauntlet variants withou
     const markup = renderToStaticMarkup(<WeaponList c={c} entries={[]} save={save} />)
     expect(markup).toContain(`aria-haspopup="dialog">${name}</button>`)
     expect(markup).not.toContain(`aria-label="Remove ${name}"`)
-    expect(markup.indexOf('>Bladed Gauntlet</option>')).toBeLessThan(markup.indexOf('>Clawed Gauntlet</option>'))
     expect(markup.indexOf('>Gauntlet</option>')).toBeLessThan(markup.indexOf('>Spiked Gauntlet</option>'))
   }
   c = { ...c, weapons: [...c.weapons!, { id: 'purchased', name: 'Gauntlet', potency: 0, striking: 0, runes: [] }] }
@@ -4365,7 +4364,7 @@ it.each(['Half Plate', 'Hellknight Plate'])('selects %s gauntlet variants withou
     { id: 'other', name: 'Other Armor', potency: 0, resilient: 0, runes: [], worn: true }] }
   const unworn = renderToStaticMarkup(<WeaponList c={c} entries={[]} save={save} />)
   expect(unworn).not.toContain('aria-label="Armor gauntlet"')
-  expect(unworn).not.toContain('aria-haspopup="dialog">Clawed Gauntlet</button>')
+  expect(unworn).not.toContain('aria-haspopup="dialog">Bladed Gauntlet</button>')
 })
 
 function findElement(node: ReactNode, matches: (element: ReactElement<Record<string, unknown>>) => boolean): ReactElement<Record<string, unknown>> | undefined {
