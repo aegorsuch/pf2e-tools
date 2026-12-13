@@ -595,7 +595,7 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
               ? { ...existing, mentalDefenseActive: event.target.checked } : existing) })} /> <ActionIcon actions="Single Action" />
         </label>}
         {isQuickChargeHand(item.name) && <> <ActionIcon actions="Free Action" /></>}
-        {despoilerMawStats(item.name, c.level) && <DamageRoll name="Spew Acid" actions="Two Actions" toggleResult preserveDamage showNote
+        {despoilerMawStats(item.name, c.level) && <DamageRoll name="Spew Acid" actions="Two Actions" toggleResult preserveDamage showFormula resultOnButton omitDamageLabel
           damage={{ label: 'Damage', dice: despoilerMawStats(item.name, c.level)!.dice, sides: 6, type: 'acid',
             note: `DC ${despoilerMawStats(item.name, c.level)!.dc} basic Reflex` }} />}
         {isQuantumMultitoolAppendage(item.name) && <> <ActionIcon actions="Reaction" /></>}

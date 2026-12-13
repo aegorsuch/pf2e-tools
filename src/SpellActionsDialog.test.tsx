@@ -7,7 +7,7 @@ import { AnimalFeatureOptions, SpellsSection, SpiritOfTheBeastOptions, TailwindA
 import { StatusesContent, StatusesSummary } from './StatusesSection'
 import { SensesAndSpeedSummary, SkillsSection } from './SkillsSection'
 import { MinionsSection } from './MinionsSection'
-import { EnergyMutagenActions, WeaponList } from './GearSection'
+import { Augmentations, EnergyMutagenActions, WeaponList } from './GearSection'
 import { activeAnimalFeatures, armorClass, focusSpells, knownSpellNames, movementSpeeds, ownedWeapons, resistances, savingThrowBreakdown, speed, spellDifficultyClass, weaponAttack } from './builder'
 import { OVERSIZED_THROW } from './supplemental'
 import { companionStats } from './companions'
@@ -18,6 +18,27 @@ import { FeatSlots, WhirlingThrowRoll } from './FeatSlots'
 import snapshot from '../public/data/aon-pf2e.json?raw'
 import sfSnapshot from '../public/data/aon-sf2e.json?raw'
 import { withSpellVariants } from './spellVariants'
+
+it('shows Despoiler Maw dice and acid result on its roller', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0.34)
+  const c: Character = { id: 'maw', name: 'Test', systems: ['sf2e'], level: 20,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    augmentations: [{ id: 'maw', entryId: 'maw', name: 'Despoiler Maw', slot: 'standard' }] }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<Augmentations c={c} entries={[]} save={() => {}} />))
+    const button = container.querySelector<HTMLButtonElement>('[aria-label="Roll Spew Acid: Damage"]')!
+    expect(button.textContent).toBe('14d6 Acid')
+    random.mockReturnValueOnce(0.5).mockReturnValueOnce(0.5)
+    await act(async () => button.click())
+    expect(button.textContent?.trim()).toBe('44 Acid')
+    await act(async () => button.click())
+    expect(button.textContent).toBe('14d6 Acid')
+  } finally { await act(async () => root.unmount()); vi.restoreAllMocks(); vi.unstubAllGlobals() }
+})
 
 it('keeps Energy Mutagen damage rollable after its benefits end', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
