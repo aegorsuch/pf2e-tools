@@ -86,6 +86,20 @@ it('resolves augmentation bulk using the first non-deleted entry in each catalog
   expect(carriedBulk(c, []).bulk).toBeUndefined()
 })
 
+it('reuses automatic item lookups without retaining stale catalog results', () => {
+  let reads = 0
+  const other = { ...item('Other', 1), get name() { reads++; return 'Other' } }
+  const handwraps = item('Handwraps of Mighty Blows', 2)
+  const entries = [other, { ...handwraps, deleted: true }, handwraps, item(handwraps.name, 5)]
+  const c: Character = { ...character, handwraps: { potency: 1, striking: 0, runes: [] } }
+  expect(carriedBulk(c, entries).bulk).toBe(2)
+  reads = 0
+  expect(carriedBulk(c, entries).bulk).toBe(2)
+  expect(reads).toBe(0)
+  expect(carriedBulk(c, [{ ...handwraps, data: { bulk: 3 } }]).bulk).toBe(3)
+  expect(carriedBulk(c, [{ ...handwraps, deleted: true }]).bulk).toBeUndefined()
+})
+
 it.each(['Bayonet', 'Reinforced Stock'] as const)('counts attached %s as light bulk', attachedWeapon => {
   const gun = item('Rifle', 1, 'weapon')
   const c: Character = { ...character, equipment: [{ name: 'Tool', qty: 9 }],

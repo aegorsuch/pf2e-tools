@@ -6,6 +6,19 @@ import type { Character, ContentEntry } from './types'
 
 const equipmentNames = new WeakMap<ContentEntry[], Map<string, ContentEntry[]>>()
 const augmentationEntries = new WeakMap<ContentEntry[], Map<string, ContentEntry | undefined>>()
+const automaticItems = new WeakMap<ContentEntry[], Map<string, ContentEntry | undefined>>()
+
+function automaticItem(entries: ContentEntry[], name: string) {
+  let matches = automaticItems.get(entries)
+  if (!matches) {
+    matches = new Map()
+    automaticItems.set(entries, matches)
+  }
+  if (matches.has(name)) return matches.get(name)
+  const entry = entries.find(candidate => candidate.kind === 'item' && candidate.name === name && !candidate.deleted)
+  if (matches.size < 256) matches.set(name, entry)
+  return entry
+}
 
 function augmentationEntry(entries: ContentEntry[], id: string) {
   let matches = augmentationEntries.get(entries)
@@ -89,9 +102,9 @@ export function carriedBulk(c: Character, entries: ContentEntry[]) {
   if (c.shield) add(shieldEntry(entries, c.shield.name))
   const backpack = automaticBackpack(c, entries)
   if (backpack && automaticBackpackIndex(c, entries) < 0)
-    add(entries.find(entry => entry.kind === 'item' && entry.name === backpack && !entry.deleted))
+    add(automaticItem(entries, backpack))
   for (const item of automaticSkillItems(c, entries)) if (item.index < 0) add(item.entry)
-  if (effectiveHandwraps(c, entries)) add(entries.find(entry => entry.kind === 'item' && entry.name === 'Handwraps of Mighty Blows' && !entry.deleted))
+  if (effectiveHandwraps(c, entries)) add(automaticItem(entries, 'Handwraps of Mighty Blows'))
   if (companionEmpathyBracelets(c, entries).length) unknown = true
   if (c.shield?.attachedWeapon) unknown = true
   for (const augmentation of c.augmentations ?? [])
