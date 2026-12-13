@@ -6145,7 +6145,10 @@ function baseClassLabel(c: Character, entries: ContentEntry[] = []) {
   if (c.className === 'Rogue') return `${subclass.replace(/ Racket$/, '')} Racket Rogue`
   if (c.className === 'Bard') return `${subclass.replace(/ Muse$/, '')} Muse Bard`
   if (c.className === 'Witch') return `Witch of ${subclass.replace(/^The /, 'the ')}`
-  if (c.className === 'Oracle') return `Oracle of the ${subclass.replace(/^The\s+/i, '')}`
+  if (c.className === 'Oracle') {
+    const mystery = subclass.replace(/^The\s+/i, '')
+    return `Oracle of ${/^life$/i.test(mystery) ? '' : 'the '}${mystery}`
+  }
   if (c.className === 'Investigator') return `Investigator of the ${subclass.replace(/^The\s+/i, '').replace(/\s+Methodology$/i, '')} Methodology`
   if (c.className === 'Sorcerer') return `Sorcerer of the ${subclass.replace(/^The\s+/i, '').replace(/\s+Bloodline$/i, '')} Bloodline`
   if (subclass.toLowerCase().split(/\s+/).includes(c.className.toLowerCase())) return subclass

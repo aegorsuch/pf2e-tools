@@ -3453,6 +3453,8 @@ describe('ancestryLabel', () => {
       ['Druid', 'Animal', 'Druid of the Animal Order'],
       ['Druid', 'Storm', 'Druid of the Storm Order'],
       ['Oracle', 'Tempest', 'Oracle of the Tempest'],
+      ['Oracle', 'Life', 'Oracle of Life'],
+      ['Oracle', 'The Life', 'Oracle of Life'],
       ['Investigator', 'Empiricism', 'Investigator of the Empiricism Methodology'],
       ['Sorcerer', 'Imperial', 'Sorcerer of the Imperial Bloodline'],
     ])('labels %s with selected %s specialization', (className, subclass, expected) => {
