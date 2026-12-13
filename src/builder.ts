@@ -1374,6 +1374,18 @@ export function plannedSlots(c: Character, entries: ContentEntry[] = []): Planne
     slots.push({ key: `skill:1:pitborn:${feat.slot ?? 'unslotted'}`, category: 'skill', level,
       maxFeatLevel: 1, grantedBy: 'Pitborn', grantedSkill: 'Athletics' })
   }
+  if (c.systems.includes('pf2e') && c.heritage?.trim().toLowerCase() === 'ancient elf') {
+    if (!groupOrder.has('archetype:1')) groupOrder.set('archetype:1', groupOrder.size)
+    slots.push({ key: 'archetype:1:ancient-elf:primary', category: 'archetype', level: 1,
+      maxFeatLevel: 2, grantedBy: 'Ancient Elf' })
+  }
+  for (const feat of activeFeatsNamed(c, 'Elf Atavism').concat(activeFeatsNamed(c, 'Elven Atavism'))) {
+    if (!c.systems.includes('pf2e') || feat.choice !== 'Ancient Elf' || c.heritage?.trim().toLowerCase() === 'ancient elf') continue
+    const level = featTakenLevel(feat)
+    if (!groupOrder.has(`archetype:${level}`)) groupOrder.set(`archetype:${level}`, groupOrder.size)
+    slots.push({ key: `archetype:1:ancient-elf:${feat.slot ?? 'unslotted'}`, category: 'archetype', level,
+      maxFeatLevel: 2, grantedBy: 'Ancient Elf' })
+  }
   for (const feat of activeFeatsNamed(c, 'Scion of Many Planes')) {
     if (!c.systems.includes('pf2e')) continue
     const level = featTakenLevel(feat)
@@ -1424,7 +1436,7 @@ export function plannedSlots(c: Character, entries: ContentEntry[] = []): Planne
     slots.push(slot)
   }
   const visible = slots.filter((slot) => !c.dismissedFeatSlots?.includes(slot.key) || slot.key === 'skill:4:0' || homebrewDedication(slot.key) || !!slot.grantedFeat || !!slot.redundantFeat
-    || slot.grantedBy === 'Eldritch Trickster' || slot.grantedBy === 'Order Explorer'
+    || slot.grantedBy === 'Eldritch Trickster' || slot.grantedBy === 'Ancient Elf' || slot.grantedBy === 'Order Explorer'
     || slot.grantedBy === "Officer's Education" || slot.grantedBy === "Mechanic's Ingenuity" || ['Social Chameleon', 'Cultural Adaptability'].includes(slot.grantedBy ?? '')
     || slot.grantedBy === 'Natural Performer' || slot.grantedBy === 'Pitborn' || slot.grantedBy === 'Scion of Many Planes' || slot.grantedBy === 'In Another Life' || slot.grantedBy === "Operative's Specialization"
     || slot.grantedBy === 'Versatile Operative' || slot.grantedBy === 'Versatile Thesis' || slot.grantedBy === 'Sniper' || slot.grantedBy === 'Cyberborn Test-Subject' || !!slot.grantedAncestry)
@@ -2483,7 +2495,7 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
       && (e.name === 'Magical Trickster' && slot.category === 'class'
       && rogueRackets({ ...c, level: Math.min(c.level, slot.level) }, entries).includes('Eldritch Trickster') ? 2
       : slot.category === 'ancestry' && slot.grantedAncestry && slot.maxFeatLevel === 1 ? e.level
-        : featSelectionLevel(e, c, entries, slot.category, slot)) <= (slot.grantedBy === 'Eldritch Trickster'
+        : featSelectionLevel(e, c, entries, slot.category, slot)) <= (slot.grantedBy === 'Eldritch Trickster' || slot.grantedBy === 'Ancient Elf'
       ? slot.maxFeatLevel ?? 2 : Math.min(slot.level, slot.maxFeatLevel ?? slot.level))
       && !(generalOnly && traits.has('skill'))
       && !(slot.category === 'class' && e.id.startsWith('homebrew:bloodragers-insight-'))
@@ -2511,7 +2523,7 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
         && (traits.has('archetype') || archetypesOf(e).length > 0)
         && !c.feats.some(feat => feat.slot === slot.key && feat.name === e.name && (!feat.sourceId || feat.sourceId === e.id)))
       && (!slot.grantedFeat || e.name.toLowerCase() === slot.grantedFeat.toLowerCase())
-      && (slot.grantedBy !== 'Multitalented' || e.level === 2 && traits.has('multiclass') && traits.has('dedication'))
+      && (slot.grantedBy !== 'Multitalented' && slot.grantedBy !== 'Ancient Elf' || e.level === 2 && traits.has('multiclass') && traits.has('dedication'))
       && (!spellcastingDedications || spellcastingDedications.has(e.name))
       && artisanSkillEligible
       && (slot.grantedBy !== 'Exceptional Artisan' || !!slot.grantedSkill

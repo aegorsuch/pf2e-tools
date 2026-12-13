@@ -146,11 +146,8 @@ function TreehealerRoll() {
       aria-label={result ? 'Hide Treehealer healing' : 'Roll Treehealer: Healing'} aria-expanded={!!result}
       title={result ? 'Hide healing result' : '10 minutes; Healing: 7d8+56 HP; you regain half the amount'}
       onClick={() => setResult(current => current ? undefined : rollTreehealerHealing())}>
-      {result ? 'Hide healing' : '7d8+56'}
+      {result ? result.target : '7d8+56'}
     </button>
-    {result && <output aria-live="polite" aria-label="Treehealer healing result">
-      Plant creature: {result.target} HP; you: {result.self} HP
-    </output>}
   </span>
 }
 
@@ -981,7 +978,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
             : undefined
           const picksType = s.category === 'archetype'
           const popup = !!onSearch || picksType
-          const multiclassOnly = s.grantedBy === 'Multitalented' || s.grantedBy === 'Eldritch Trickster'
+          const multiclassOnly = s.grantedBy === 'Multitalented' || s.grantedBy === 'Eldritch Trickster' || s.grantedBy === 'Ancient Elf'
           const type = multiclassOnly ? 'dedication'
             : search[`${s.key}:type`] || (currentEntry ? (isDedication(currentEntry) ? 'dedication' : 'archetype') : 'archetype')
           const open = search[`${s.key}:open`] === '1'

@@ -3392,6 +3392,16 @@ it('keeps Mission Lore trained until Society becomes legendary', () => {
     expect(JSON.stringify(c)).toBe(saved)
   })
 
+  it('grants Ancient Elf a locked level 1 multiclass dedication slot', () => {
+    const dedication = entry('feat', 'Fighter Dedication', {}, 2, ['Archetype', 'Dedication', 'Multiclass'])
+    const c: Character = { ...base, ancestry: 'Elf', level: 1, className: 'Wizard', heritage: 'Ancient Elf' }
+    const slot = builder.plannedSlots(c, [dedication]).find(item => item.grantedBy === 'Ancient Elf')
+    expect(slot).toMatchObject({ category: 'archetype', level: 1 })
+    expect(builder.eligibleFeats([dedication, entry('feat', 'Other Archetype Feat', {}, 2, ['Archetype'])], c, slot!).map(feat => feat.name))
+      .toEqual(['Fighter Dedication'])
+    expect(builder.plannedSlots({ ...c, heritage: 'Woodland Elf' }, [dedication]).some(item => item.grantedBy === 'Ancient Elf')).toBe(false)
+  })
+
   it('scales each Multilingual selection at master and legendary Society, not just character level', () => {
     const feats = [selected('Multilingual'), selected('Multilingual', 3)]
     const c = { ...base, feats }
