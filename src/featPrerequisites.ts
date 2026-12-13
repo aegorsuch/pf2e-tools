@@ -37,6 +37,7 @@ export interface PrerequisiteFacts {
   armor: Record<string, number>
   weapons: Record<string, number>
   weaponRank?: (name: string) => number | undefined
+  fangsUnarmedAttack?: boolean
   hellknightWeapons?: string[]
   deityFavoredWeapons?: string[]
   hasDivineFont?: boolean
@@ -713,6 +714,8 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
         || SOLDIER_FEATURES.has(feature) && facts.className === 'Soldier'), text)
     }
     const reference = name.replace(/ (?:class feature|feat|heritage|ancestry)$/, '')
+    if (reference === 'fangs unarmed attack')
+      return resultFor((context.planFeatPrerequisites ? context.facts(context.level) : facts).fangsUnarmedAttack === true, text)
     if (facts.className === 'Guardian'
       && (reference === 'sentinel dedication' && trail.has('mighty bulwark')
         || reference === 'bastion dedication' && trail.has('shield salvation'))) return met()

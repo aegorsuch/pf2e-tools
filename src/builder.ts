@@ -1990,6 +1990,10 @@ export function featPrerequisiteChecker(c: Character, entries: ContentEntry[], l
         },
         get armor() { return armor ??= armorRanks(character, entries) },
         get weapons() { return weapons ??= weaponRanks(character, entries) },
+        get fangsUnarmedAttack() {
+          return ownedWeapons(withoutBattleForm(character), entries).some(weapon => /^fangs(?:\s*\(|$)/i.test(weapon.name)
+            && weaponCategory(weaponEntry(entries, weapon.name, weapon.id)) === 'Unarmed')
+        },
         hellknightWeapons: HELLKNIGHT_FAVORED_WEAPONS[hellknightOrder(character) ?? ''],
         deityFavoredWeapons: deityFavoredWeapons(character, entries),
         hasDivineFont: character.className === 'Cleric' && character.level >= 1,

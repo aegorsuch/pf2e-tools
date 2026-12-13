@@ -1111,6 +1111,26 @@ it('requires the Tusks feat for Demonblood Frenzy', () => {
   expect(featPrerequisiteChecker(orc, [], 5)(frenzy).missing).toEqual([prerequisite])
 })
 
+it('checks Bloodletting Fangs against granted fangs unarmed attacks', () => {
+  const prerequisite = 'fangs unarmed attack'
+  const bloodletting = entry('feat', 'Bloodletting Fangs', { prerequisite }, 9, ['Dhampir'])
+  const fangs = entry('feat', 'Fangs', {}, 1, ['Dhampir'])
+  const armaments = entry('feat', 'Iruxi Armaments', {}, 1, ['Iruxi'])
+  const entries = [bloodletting, fangs, armaments]
+  const c: Character = { ...base, level: 9, ancestry: 'Human', heritage: 'Dhampir' }
+  const slot = { category: 'ancestry' as const, key: 'ancestry:9:0', level: 9 }
+  const result = (character: Character) => featPrerequisiteChecker(character, entries, 9)(bloodletting)
+  expect(result(c)).toEqual({ missing: [prerequisite], manual: [] })
+  expect(eligibleFeats(entries, c, slot)).not.toContain(bloodletting)
+  expect(result({ ...c, feats: [selected('Fangs')] })).toEqual({ missing: [], manual: [] })
+  expect(result({ ...c, feats: [selected('Fangs', 10)] }).missing).toEqual([prerequisite])
+  expect(result({ ...c, feats: [{ ...selected('Iruxi Armaments'), choice: 'Fangs' }] })).toEqual({ missing: [], manual: [] })
+  expect(result({ ...c, feats: [{ ...selected('Iruxi Armaments'), choice: 'Claws' }] }).missing).toEqual([prerequisite])
+  expect(eligibleFeats(entries, { ...c, feats: [selected('Fangs')] }, slot)).toContain(bloodletting)
+  expect(featSelectionPrerequisiteChecker({ ...c, feats: [selected('Fangs', 10)] }, entries, slot)(bloodletting))
+    .toEqual({ missing: [], manual: [] })
+})
+
 it('checks Summon Nephilim Kin against selected Nephilim lineage feats', () => {
   const prerequisite = 'any nephilim lineage feat'
   const summon = entry('feat', 'Summon Nephilim Kin', { prerequisite }, 13, ['Nephilim'])
