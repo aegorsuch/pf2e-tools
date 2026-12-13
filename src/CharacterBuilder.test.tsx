@@ -502,7 +502,7 @@ it('shows requested spell and feat effects in Statuses', () => {
   const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
   for (const name of names) expect(markup).toContain(`aria-label="${name} status"`)
   expect(markup).toContain('aria-label="Favored Terrain status"')
-  expect(markup).toContain('<strong>Statuses</strong><span>Favored Terrain, Speak with Plants</span>')
+  expect(markup).toContain('<strong>Statuses</strong><span>3</span>')
 })
 
 it.each([
@@ -2110,7 +2110,7 @@ it('reuses equipment group filtering while typing a search', () => {
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
     feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const entries = [boots, hat]
-  const fits = vi.spyOn(equipmentGroups, 'equipmentFitsGroup')
+  const fits = vi.spyOn(equipmentGroups, 'equipmentGroupFitsGroup')
   function InspectSearch() {
     const tree = EquipmentSearch({ c, entries, save: () => {}, category: 'Boots' })
     const findInput = (node: ReactNode): { value?: string; onChange?: (event: unknown) => void } | undefined => {
@@ -2266,9 +2266,9 @@ it.each([undefined, 'Gloves', 'Hands'] as const)('separates handwrap inventory a
     const handwraps = equipment.split('<h4>Other equipment</h4>')[1].split('<h4>Rings</h4>')[0]
     expect(equipment).not.toContain('<h4>Handwraps</h4>')
     expect(handwraps).toContain('Gloves of Storing')
-    expect(handwraps).toContain('Potency')
+    expect(handwraps).toContain('aria-label="Handwraps of Mighty Blows"')
     expect(handwraps).not.toContain('automatically upgrade with character level')
-    expect(handwraps).toContain('Grievous')
+    expect(handwraps).toContain('Flaming')
     const glovesSearch = renderToStaticMarkup(<EquipmentSearch c={c} entries={entries} save={() => {}} category="Gloves" />)
     const handwrapsSearch = renderToStaticMarkup(<EquipmentSearch c={c} entries={entries} save={() => {}} category="Handwraps" />)
     expect(glovesSearch).toContain('Add Gloves of Storing')
@@ -2542,7 +2542,7 @@ it('alphabetizes collapsible main sections without showing other feat slots', ()
     .map((match) => match[1])
   expect(headings).toEqual([
     'Ability Scores', 'Ancestry', 'Armor', ...(getSettings().autorecognitionLens ? ['Augmentations'] : []), 'Background', 'Class', 'Dedications', 'Defense', 'Deity', 'Equipment', 'Formulae',
-    'General Feats', 'Languages', 'Minions', 'Picture', 'Senses and Speed', 'Shield', 'Skill Feats', 'Skills', 'Statuses', 'Weapons',
+    'General Feats', 'Grafts', 'Languages', 'Minions', 'Picture', 'Senses and Speed', 'Shield', 'Skill Feats', 'Skills', 'Statuses', 'Weapons',
   ])
   expect(markup.match(/<details class="character-section">/g)).toHaveLength(headings.length)
   expect(markup).not.toContain('Other Feat Slots')

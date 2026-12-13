@@ -15,7 +15,39 @@ import { mapAonHits } from './aon'
 import { withUpgradedGradedGear } from './gradedItems'
 import { makeNamedWeaponEntries } from './namedWeapons'
 import { getSettings, updateSettings } from './settings'
+import { db } from './db'
 import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
+
+it('stops retrying failed automatic updates until the user retries', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const gadget: ContentEntry = { id: 'stray-gadget', name: 'Stray Gadget', kind: 'item', level: 1, traits: ['Gadget'],
+    systems: ['pf2e'], source: 'official', description: '', data: {}, effects: [], updatedAt: 0 }
+  const c: Character = { id: 'failed-migration', name: 'Test', systems: ['pf2e'], level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [{ name: gadget.name, qty: 1 }], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const transaction = vi.spyOn(db, 'transaction').mockRejectedValue(new Error('Storage unavailable'))
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const catalog = [gadget]
+  const render = () => root.render(<CharacterBuilder character={c} catalog={catalog} onClose={() => {}} />)
+  try {
+    await act(async () => render())
+    expect(transaction).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Could not update character: Storage unavailable')
+    await act(async () => render())
+    expect(transaction).toHaveBeenCalledTimes(1)
+    const retry = [...container.querySelectorAll('button')].find(button => button.textContent === 'Retry')!
+    await act(async () => retry.click())
+    expect(transaction).toHaveBeenCalledTimes(2)
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Storage unavailable')
+  } finally {
+    await act(async () => root.unmount())
+    transaction.mockRestore()
+    container.remove()
+    vi.unstubAllGlobals()
+  }
+})
 
 it.each([
   ['Wizard', 'pf2e'],
@@ -57,7 +89,7 @@ it('adds esoterica directly in counted Talismans and Scrolls sections without Fo
       { name: 'Scroll Esoterica', type: 'Class Feat', level: 6 },
       { name: 'Elaborate Scroll Esoterica', type: 'Class Feat', level: 12 },
       { name: 'Grand Scroll Esoterica', type: 'Class Feat', level: 18 },
-    ], equipment: [{ name: tattoo.name, qty: 1 }, { name: gadget.name, qty: 1 }],
+    ], equipment: [{ name: tattoo.name, qty: 1 }, { name: gadget.name, qty: 1 }], dailyCrafting: { 'test gadget': 1 },
     lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
     dailyItemPreparations: {
       'talisman-esoterica': [{ entryId: talisman.id, name: talisman.name, quantity: 1, remaining: 1 }],
@@ -935,7 +967,7 @@ it('opens augmentation picker from plus below installed augmentations and instal
   }
 })
 
-it('filters augmentation choices by trait alongside search and apex filters', async () => {
+it('filters augmentation choices by trait alongside search', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const entry = (name: string, traits: string[]): ContentEntry => ({
     id: name, name, systems: ['sf2e'], kind: 'item', source: 'official', level: 1,
@@ -980,10 +1012,9 @@ it('filters augmentation choices by trait alongside search and apex filters', as
     })
     expect(visible('Hybrid Implant')).toBe(true)
     expect(visible('Tech Implant')).toBe(false)
-    const apex = dialog.querySelector<HTMLInputElement>('input[type="checkbox"]')!
-    await act(async () => apex.click())
+    await selectTrait('apex')
     expect(dialog.querySelector('[role="status"]')?.textContent).toBe('No matches.')
-    await act(async () => apex.click())
+    await selectTrait('tech')
     await act(async () => dialog.querySelector<HTMLButtonElement>('[aria-label="Select Hybrid Implant (level 1)"]')!.click())
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ augmentations: expect.arrayContaining([
       expect.objectContaining({ entryId: 'Hybrid Implant' }),
@@ -1289,7 +1320,7 @@ it('opens Parry rules from Defense summary without toggling the section', async 
   }
 })
 
-it('labels Solar Shield and hides inactive Parry in the Defense summary', () => {
+it('labels Solar Shield in Shield and hides inactive Parry in Defense', () => {
   const c: Character = { id: 'solar-defense', systems: ['sf2e'], name: 'Test', level: 2, className: 'Solarian',
     solarianAttunement: 'Photon', feats: [{ name: 'Solar Shield', type: 'Class Feat', level: 1 }],
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
@@ -1298,7 +1329,7 @@ it('labels Solar Shield and hides inactive Parry in the Defense summary', () => 
   const weapon: ContentEntry = { id: 'weapon', name: 'Parry Sword', kind: 'weapon', source: 'official', systems: ['sf2e'],
     level: 1, traits: ['Parry'], description: '', data: { weapon_category: 'Martial', hands: 1 }, effects: [], updatedAt: 0 }
   const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} catalog={[weapon]} onClose={() => {}} />)
-  expect(render(c)).toContain('aria-label="Raise Solar Shield (summary)"')
+  expect(render(c)).toContain('aria-label="Raise Solar Shield (header)"')
   expect(render(c)).not.toContain('aria-label="Parry active (summary)"')
   expect(render({ ...c, parrying: true })).toContain('aria-label="Parry active (summary)"')
   expect(render({ ...c, solarianAttunement: 'Unattuned' })).toContain('aria-label="Parry active (summary)"')
@@ -1330,7 +1361,7 @@ it('places augmentations in their own alphabetized section instead of equipment'
     expect(augmentations).toBe(ancestry + 2)
     expect(background).toBe(augmentations + 1)
     const summary = sections[augmentations].querySelector('summary')!
-    expect(summary.querySelector('[aria-label="Augmentation capacity"]')?.textContent).toBe('2/6')
+    expect(summary.querySelector('[aria-label="Augmentation capacity"]')?.textContent).toBe('1/6')
     const noteButton = summary.querySelector<HTMLButtonElement>('[aria-label="Augmentation slots note"]')!
     expect(noteButton).not.toBeNull()
     expect(summary.querySelector('[role="note"]')?.textContent).toBe('+2 Augmented Shell')
@@ -1348,7 +1379,7 @@ it('places augmentations in their own alphabetized section instead of equipment'
     expect(equipment.querySelector('[aria-label="Augmentations"]')).toBeNull()
     await act(async () => root.render(<CharacterBuilder character={{ ...c, feats: [], augmentations: [] }}
       catalog={[option]} onClose={() => {}} />))
-    expect(summary.querySelector('[aria-label="Augmentation capacity"]')?.textContent).toBe('1/4')
+    expect(summary.querySelector('[aria-label="Augmentation capacity"]')?.textContent).toBe('0/4')
     expect(summary.querySelector('[aria-label="Augmentation slots note"]')).toBeNull()
   } finally {
     await act(async () => root.unmount())
@@ -1506,7 +1537,7 @@ it('skips unchanged statuses for blank slots but refreshes for status and feat-s
     expect(statusRender).toHaveBeenCalledTimes(initial)
     await render({ ...withSlot, raging: true })
     expect(statusRender.mock.calls.length).toBeGreaterThan(initial)
-    const withOrphan: Character = { ...c, feats: [{ name: 'Test', type: 'Class Feat', level: 2, slot: 'class:2:1' }] }
+    const withOrphan: Character = { ...c, feats: [{ name: 'Test', type: 'Class Feat', level: 2, takenLevel: 3, slot: 'class:2:1' }] }
     await render(withOrphan)
     const beforeRestoringSlot = statusRender.mock.calls.length
     await render({ ...withOrphan, extraSlots: withSlot.extraSlots })

@@ -632,6 +632,8 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const pendingRef = useRef(pending)
   const saveSeq = useRef(0)
   const latestRaw = useRef(character)
+  const [migrationError, setMigrationError] = useState<{ id: string; message: string }>()
+  const migrationFailure = useRef<string | undefined>(undefined)
   const showPending = !!pending && (pending.dbUpdatedAt === undefined
     || (pending.quiet ? slotsKey(character) !== slotsKey(pending.c) : character.updatedAt < pending.dbUpdatedAt))
   const shown = showPending ? pending.c : character
@@ -700,7 +702,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
     if (next.boosts) next.abilities = computeAbilities(next, entries)
     return next
   }, [entries])
-  const save = useCallback((patch: Partial<Character>) => {
+  const save = useCallback((patch: Partial<Character>, automatic = false) => {
     const seq = ++saveSeq.current
     const base = pendingRef.current?.c ?? latestRaw.current
     // Show the edit immediately; the database write below reconciles it.
@@ -722,11 +724,15 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         setPending(pendingRef.current)
       }
     }).catch((error: unknown) => {
+      if (automatic) {
+        migrationFailure.current = c.id
+        setMigrationError({ id: c.id, message: error instanceof Error ? error.message : String(error) })
+      }
       if (pendingRef.current?.seq === seq) {
         pendingRef.current = undefined
         setPending(undefined)
       }
-      throw error
+      if (!automatic) throw error
     })
   }, [c.id, applyPatch])
   // House rules: keep the free Dedications (e.g. Ranger's Snarecrafter) in step with the rule, class and level
@@ -740,8 +746,9 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const missingConstruct = constructCompanionChange(c)
   const requiredDedication = syncClassArchetypeDedication(c, entries)
   useEffect(() => {
+    if (migrationFailure.current === c.id) return
     if (requiredDedication) {
-      void save({})
+      void save({}, true)
       return
     }
     if (orphaned.length) {
@@ -749,7 +756,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       const dropped = new Set(orphaned.map((f) => f.name))
       const kept = new Set(feats.map((f) => f.name))
       const removedIds = new Set(entries.filter((e) => e.kind === 'feat' && dropped.has(e.name) && !kept.has(e.name)).map((e) => e.id))
-      void save({ feats, entryIds: c.entryIds.filter((id) => !removedIds.has(id)) })
+      void save({ feats, entryIds: c.entryIds.filter((id) => !removedIds.has(id)) }, true)
       return
     }
     if (!missing.length && !stale.length) {
@@ -757,18 +764,18 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       const adoptedMigration = migrateAdoptedAncestryChoices(c)
       const orderFeats = syncOrderExplorerFeats(c, entries)
       if (adoptedMigration) {
-        void save(adoptedMigration)
+        void save(adoptedMigration, true)
         return
       }
       if (missingSteed || missingConstruct || migration || orderFeats)
-        void save({ ...missingSteed, ...missingConstruct, ...migration, ...orderFeats })
+        void save({ ...missingSteed, ...missingConstruct, ...migration, ...orderFeats }, true)
       return
     }
     const added = missing.map((d) => ({ d, entry: entries.find((e) => e.kind === 'feat' && e.name === d.name)! }))
     void save({
       feats: [...c.feats.filter((f) => !stale.includes(f)), ...added.map(({ d, entry }) => ({ name: d.name, type: 'Dedication Feat', level: entry.level, slot: d.slot }))],
       entryIds: [...new Set([...c.entryIds, ...added.map(({ entry }) => entry.id)])],
-    })
+    }, true)
   })
   const section = { c, entries, save }
   const ethnicities = useMemo(() => c.ancestry ? ethnicityOptions(entries, c.ancestry) : [], [entries, c.ancestry])
@@ -896,9 +903,9 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const elixirMigration = useMemo(() => migratePreparedElixirs({ ...c, ...alchemyMigration,
     ...(strayEquipment ? { equipment: strayEquipment } : {}) }, entries), [c, entries, alchemyMigration, strayEquipment])
   useEffect(() => {
-    if (strayEquipment || alchemyMigration || elixirMigration)
-      void save({ ...(strayEquipment ? { equipment: strayEquipment } : {}), ...alchemyMigration, ...elixirMigration })
-  }, [strayEquipment, alchemyMigration, elixirMigration, save])
+    if (migrationFailure.current !== c.id && (strayEquipment || alchemyMigration || elixirMigration))
+      void save({ ...(strayEquipment ? { equipment: strayEquipment } : {}), ...alchemyMigration, ...elixirMigration }, true)
+  }, [c.id, strayEquipment, alchemyMigration, elixirMigration, migrationError, save])
   const groupQuantity = (group: EquipmentGroupName) => equipmentGroups[group].reduce((total, row) => total + Math.max(0, row.item.qty), 0)
   const allOwnedWeapons = ownedWeapons(c, entries)
   const weaponCount = allOwnedWeapons.filter(weapon => !(weapon.attachedTo && ['Bayonet', 'Reinforced Stock'].includes(weapon.name)
@@ -986,6 +993,8 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
 
   return (
     <section className="col">
+      {migrationError?.id === c.id && <p role="alert">Could not update character: {migrationError.message}{' '}
+        <button type="button" onClick={() => { migrationFailure.current = undefined; setMigrationError(undefined) }}>Retry</button></p>}
       <div className="row">
         <h2>{c.name}</h2>
         <button onClick={onClose}>Close</button>
