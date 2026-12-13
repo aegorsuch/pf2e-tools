@@ -17,6 +17,30 @@ import { makeNamedWeaponEntries } from './namedWeapons'
 import { getSettings, updateSettings } from './settings'
 import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 
+it.each([
+  ['Wizard', 'pf2e'],
+  ['Technomancer', 'sf2e'],
+] as const)('reuses %s catalog indexes when reopening a sheet', (className, system) => {
+  let nameReads = 0
+  const entry: ContentEntry = { id: 'catalog-index-sentinel', kind: 'item', systems: [system], source: 'official',
+    get name() { nameReads++; return 'Catalog Index Sentinel' }, level: 0, traits: [], description: '', data: {}, effects: [], updatedAt: 0 }
+  const catalog = [entry]
+  const c: Character = { id: 'catalog-index', name: 'Test', systems: [system], level: 15, className,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const render = (entries: ContentEntry[]) => renderToStaticMarkup(
+    <CharacterBuilder character={{ ...c }} catalog={entries} onClose={() => {}} />)
+  render(catalog)
+  const firstReads = nameReads
+  nameReads = 0
+  render(catalog)
+  const cachedReads = nameReads
+  expect(cachedReads).toBeLessThan(firstReads)
+  nameReads = 0
+  render([...catalog])
+  expect(nameReads).toBeGreaterThan(cachedReads)
+})
+
 it('adds esoterica directly in counted Talismans and Scrolls sections without Formulae or Crafted Items wrappers', async () => {
   const talisman: ContentEntry = { id: 'jade-cat', name: 'Jade Cat', kind: 'item', level: 2, traits: ['Talisman'],
     systems: ['pf2e'], source: 'official', description: '', data: { sourceBook: 'GM Core' }, effects: [], updatedAt: 0 }

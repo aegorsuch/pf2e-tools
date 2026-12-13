@@ -588,6 +588,7 @@ function PioneerHumanOptions({ c, save }: Pick<SectionProps, 'c' | 'save'>) {
 }
 
 const filteredCatalogs = new WeakMap<ContentEntry[], Map<string, ContentEntry[]>>()
+const classCatalogs = new WeakMap<ContentEntry[], Map<string, ContentEntry[]>>()
 
 function characterCatalog(catalog: ContentEntry[], systemsKey: string) {
   let filtered = filteredCatalogs.get(catalog)
@@ -602,6 +603,22 @@ function characterCatalog(catalog: ContentEntry[], systemsKey: string) {
     filtered.set(systemsKey, entries)
   }
   return entries
+}
+
+function classCatalog(entries: ContentEntry[], systems: Character['systems'], className: Character['className']) {
+  const extras = systems.includes('pf2e') && className === 'Wizard' ? [VERSATILE_THESIS_FEAT]
+    : systems.includes('sf2e') && className === 'Technomancer'
+      ? [VERSATILE_FIRMWARE_FEAT, GREATER_CROSS_PLATFORM_APPLICATION_FEAT] : undefined
+  if (!extras || !className) return entries
+  let classes = classCatalogs.get(entries)
+  if (!classes) classCatalogs.set(entries, classes = new Map())
+  let catalog = classes.get(className)
+  if (!catalog) {
+    const missing = extras.filter(feat => !entries.some(entry => entry.id === feat.id))
+    catalog = missing.length ? [...entries, ...missing] : entries
+    classes.set(className, catalog)
+  }
+  return catalog
 }
 
 const languageEntry = (language: TechnomancerProgrammingLanguage): ContentEntry => ({
@@ -633,14 +650,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
     const abilities = divineApexAbilities(upgraded, baseEntries)
     return abilities === upgraded.abilities ? upgraded : { ...upgraded, abilities }
   }, [normalized, baseEntries])
-  const entries = useMemo(() => {
-    if (c.systems.includes('pf2e') && c.className === 'Wizard')
-      return baseEntries.some(entry => entry.id === VERSATILE_THESIS_FEAT.id) ? baseEntries : [...baseEntries, VERSATILE_THESIS_FEAT]
-    if (!c.systems.includes('sf2e') || c.className !== 'Technomancer') return baseEntries
-    return [...baseEntries,
-      ...[VERSATILE_FIRMWARE_FEAT, GREATER_CROSS_PLATFORM_APPLICATION_FEAT]
-        .filter(feat => !baseEntries.some(entry => entry.id === feat.id))]
-  }, [baseEntries, c.className, c.systems])
+  const entries = useMemo(() => classCatalog(baseEntries, c.systems, c.className), [baseEntries, c.className, c.systems])
   const deityLoreKey = JSON.stringify(characterDeityLores([c], deityLores))
   const availableDeityLores = useMemo<string[]>(() => JSON.parse(deityLoreKey), [deityLoreKey])
   const applyPatch = useCallback((current: Character, patch: Partial<Character>) => {
