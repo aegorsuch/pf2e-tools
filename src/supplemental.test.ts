@@ -86,6 +86,25 @@ it('offers the copied Opening Stance as a Ranger homebrew feat at level 14', () 
   expect(eligibleFeats(entries, { ...ranger, className: 'Fighter' }, slot)).not.toContain(copy)
 })
 
+it('copies Shadow Strike as a divine homebrew spell without changing the original', () => {
+  const original: ContentEntry = {
+    id: 'aon:pf2e:spell-2814', name: 'Shadow Strike', systems: ['pf2e'], kind: 'spell', source: 'official',
+    level: 4, traits: ['Attack', 'Concentrate', 'Manipulate', 'Void'],
+    description: 'Make a ranged spell attack. On a hit, deal 5d10 void damage.\n\nHeightened (+1) The damage increases by 1d10.',
+    data: { actions: 'Three Actions', tradition: 'Arcane, Occult', range: 30, target: '1 creature' },
+    effects: [], updatedAt: 1,
+  }
+  const before = JSON.stringify(original)
+  const copy = homebrewCharacterOptions([original]).find(entry => entry.id === 'homebrew:shadow-strike-divine')
+  expect(copy).toMatchObject({
+    id: 'homebrew:shadow-strike-divine', name: 'Shadow Strike', source: 'homebrew', kind: 'spell',
+    level: 4, traits: original.traits, description: original.description,
+    data: { actions: 'Three Actions', tradition: 'Divine', range: 30, target: '1 creature' },
+  })
+  expect(JSON.stringify(original)).toBe(before)
+  expect(homebrewCharacterOptions([]).some(entry => entry.id === 'homebrew:shadow-strike-divine')).toBe(false)
+})
+
 it('hides stale Enhanced Familiar copies for Thaumaturges while preserving saved selections', () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
   const official = mapAonHits(hits.filter(hit => hit._source?.name === 'Enhanced Familiar'), 'pf2e')
