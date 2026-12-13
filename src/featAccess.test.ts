@@ -322,6 +322,33 @@ it('grants Ranger training achievements without satisfying unrelated requirement
   expect(featAccess({ ...ranger, achievements: ['Trained with the Knights of Lastwall'] }, lastwall)?.automatic).toBe(true)
 })
 
+it('grants Red Mantis training to Rogues and Avengers without changing other access requirements', () => {
+  const previous = getSettings().rogueTrainingAchievements
+  onTestFinished(() => updateSettings({ rogueTrainingAchievements: previous }))
+  updateSettings({ rogueTrainingAchievements: true })
+  const mantis = { ...feat, data: { access: 'member of the Red Mantis assassins', prerequisite: 'master in Medicine' } }
+  const armor = { ...feat, id: 'armor', kind: 'armor' as const,
+    data: { access: 'A character who is a member of the Red Mantis assassins has access to this uncommon armor.' } }
+  const ranked = { ...feat, data: { access: 'member of the Red Mantis assassins of master rank' } }
+  expect(achievementOptions([mantis, armor])).toEqual([expect.objectContaining({
+    requirement: 'Trained with the Red Mantis Assassins',
+  })])
+  const rogue = { ...character, className: 'Rogue' }
+  for (const c of [rogue, { ...rogue, subclass: 'Avenger' }]) {
+    for (const entry of [mantis, armor]) expect(featAccess(c, entry)).toMatchObject({
+      requirement: 'Trained with the Red Mantis Assassins', automatic: true, source: 'achievement',
+    })
+    expect(featAccess(c, ranked)?.automatic).toBe(false)
+    expect(featSelectionPrerequisiteChecker(c, [mantis], { key: 'class:1:0', category: 'class', level: 1 })(mantis).missing)
+      .toContain('master in Medicine')
+  }
+  expect(featAccess({ ...rogue, className: 'Fighter' }, mantis)?.automatic).toBe(false)
+  expect(featAccess({ ...rogue, systems: ['sf2e'] }, mantis)?.automatic).toBe(false)
+  updateSettings({ rogueTrainingAchievements: false })
+  expect(featAccess(rogue, mantis)?.automatic).toBe(false)
+  expect(featAccess({ ...rogue, achievements: ['member of the Red Mantis assassins'] }, mantis)?.automatic).toBe(true)
+})
+
 it('grants Cleric and active Cleric Dedication both training achievements only while enabled', () => {
   const previous = getSettings().clericTrainingAchievements
   const previousRanger = getSettings().rangerTrainingAchievements

@@ -20,6 +20,7 @@ const narrativeAccess = /\b(?:defeat(?:ed)?|befriend|initiated|trained (?:by|wit
 const LASTWALL_MEMBERSHIP = 'Member of the Knights of Lastwall'
 export const LASTWALL_TRAINING = 'Trained with the Knights of Lastwall'
 export const MYSTERIES_TRAINING = 'Trained with the College of Mysteries'
+export const RED_MANTIS_TRAINING = 'Trained with the Red Mantis Assassins'
 const PATHFINDER_MEMBERSHIP = 'Member of the Pathfinder Society'
 export const PATHFINDER_TRAINING = 'Trained with the Pathfinder Society'
 export function automaticAchievements(c: Character) {
@@ -27,9 +28,11 @@ export function automaticAchievements(c: Character) {
   const ranger = pathfinder && c.className === 'Ranger' && getSettings().rangerTrainingAchievements
   const cleric = pathfinder && getSettings().clericTrainingAchievements && (c.className === 'Cleric'
     || c.feats.some(feat => feat.name === 'Cleric Dedication' && featTakenLevel(feat) <= c.level))
+  const rogue = pathfinder && c.className === 'Rogue' && getSettings().rogueTrainingAchievements
   return [PATHFINDER_TRAINING,
     ...(ranger || cleric ? [LASTWALL_TRAINING, MYSTERIES_TRAINING] : []),
-    ...(ranger ? [NIDALESE_HORSELORDS, TIAN_ELEMENTALISM_TRAINING] : [])]
+    ...(ranger ? [NIDALESE_HORSELORDS, TIAN_ELEMENTALISM_TRAINING] : []),
+    ...(rogue ? [RED_MANTIS_TRAINING] : [])]
 }
 const COBYSLARNI_OR_PATHFINDER = /^affiliation with cobyslarni or the pathfinder society[.!?]?$/i
 const SHACKLES_TRAVEL = 'Traveled through the Shackles'
@@ -59,6 +62,7 @@ achievementLabels.set(LASTWALL_MEMBERSHIP.toLowerCase(), LASTWALL_TRAINING)
 achievementLabels.set(PATHFINDER_MEMBERSHIP.toLowerCase(), PATHFINDER_TRAINING)
 achievementLabels.set(TIAN_ELEMENTALISM.toLowerCase(), TIAN_ELEMENTALISM_TRAINING)
 achievementLabels.set(NIDALESE_HORSELORDS_KEY, NIDALESE_HORSELORDS)
+achievementLabels.set('member of the red mantis assassins', RED_MANTIS_TRAINING)
 const lastwallAccess = new Set([
   LASTWALL_MEMBERSHIP.toLowerCase(),
   'member of knights of lastwall',

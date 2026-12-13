@@ -115,3 +115,32 @@ it('shows Cleric Dedication trainings checked and unlocks them when the house ru
     container.remove()
   }
 })
+
+it.each([undefined, 'Avenger'])('locks Rogue %s Red Mantis training while the house rule is enabled', async subclass => {
+  const previous = getSettings().rogueTrainingAchievements
+  onTestFinished(() => updateSettings({ rogueTrainingAchievements: previous }))
+  updateSettings({ rogueTrainingAchievements: true })
+  const c: Character = { id: 'rogue', name: 'Test', className: 'Rogue', subclass, systems: ['pf2e'], level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const entries = [{ id: 'mantis', name: 'Sawtooth Grapple', kind: 'feat' as const, systems: ['pf2e'] as Character['systems'],
+    source: 'official' as const, level: 1, traits: [], description: '', effects: [], updatedAt: 0,
+    data: { access: 'member of the Red Mantis assassins' } }]
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<Achievements c={c} entries={entries} save={() => {}} />))
+    const details = container.querySelector('details')!
+    await act(async () => { details.open = true; details.dispatchEvent(new Event('toggle')) })
+    const checkbox = () => [...container.querySelectorAll<HTMLInputElement>('input[type=checkbox]')]
+      .find(input => input.closest('label')?.textContent === 'Trained with the Red Mantis Assassins')!
+    expect(checkbox().checked).toBe(true)
+    expect(checkbox().disabled).toBe(true)
+    await act(async () => updateSettings({ rogueTrainingAchievements: false }))
+    expect(checkbox().checked).toBe(false)
+    expect(checkbox().disabled).toBe(false)
+    await act(async () => root.render(<Achievements c={{ ...c, achievements: ['member of the Red Mantis assassins'] }} entries={entries} save={() => {}} />))
+    expect(checkbox().checked).toBe(true)
+    expect(checkbox().disabled).toBe(false)
+  } finally { await act(async () => root.unmount()) }
+})

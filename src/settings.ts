@@ -30,6 +30,7 @@ export interface Settings {
   rangerSnarecrafter: boolean
   rangerTrainingAchievements: boolean
   clericTrainingAchievements: boolean
+  rogueTrainingAchievements: boolean
   pathfinderAgent: boolean
   bloodragerClassFeat: boolean
   higherBloodRageBleed: boolean
@@ -180,7 +181,7 @@ const DEFAULTS: Settings = {
   repeatableDeityDomain: true, repeatableAncestralCantrip: true, repeatableTouchOfTheSea: true, torchGoblinScaldingSpit: true, singleAdditionalArms: true, singleAugmentedBody: true, freeSecondBoneBlade: true, singleDistantTelepath: true,
   disableBeastmasterWardenSpells: true, beastmasterMagicRequiresSpellcasting: true,
   exclusiveCyborgHearts: true, cyberbornTestSubjectFeat: true, autoClassSkills: false, orderExplorerSkills: true,
-  autoLores: false, deityLore: true, ysokiAncestralLorePlaces: true, unconventionalWeaponCriticalSpecialization: true, freeArchetype: true, ignoreArchetypeFeatMinimums: true, rangerSnarecrafter: false, rangerTrainingAchievements: true, clericTrainingAchievements: true, pathfinderAgent: true,
+  autoLores: false, deityLore: true, ysokiAncestralLorePlaces: true, unconventionalWeaponCriticalSpecialization: true, freeArchetype: true, ignoreArchetypeFeatMinimums: true, rangerSnarecrafter: false, rangerTrainingAchievements: true, clericTrainingAchievements: true, rogueTrainingAchievements: true, pathfinderAgent: true,
   bloodragerClassFeat: true, higherBloodRageBleed: true, warriorLegendClearTheWay: true, orcTattooedHistorian: true, shoantiUnifyingEmblem: true, historianEyeSlash: true, dwarfStalwartDefender: true,
   bardAnimalTrainer: true, bardBeastmaster: true, bardCavalier: true, envoyFieldAgent: true, envoyAugmented: true, mysticFieldAgent: true,
   mysticXenoDruid: true, mechanicFieldAgent: true, mechanicAugmented: true, alchemistAugmented: true, mechanicGrenadier: true,
