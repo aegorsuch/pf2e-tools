@@ -3,6 +3,7 @@ import { BONY_PLATES_DESCRIPTION } from './grantedArmor'
 import { VERSATILE_THESIS_FEAT } from './arcaneTheses'
 import { rangerHomebrewFeats, rangerHomebrewSpells } from './rangerHomebrew'
 import { customClassFeats } from './customClassFeats'
+import { gunslingerHomebrewFeats, gunslingerHomebrewWays } from './gunslingerHomebrew'
 export { rangerHomebrewFeats, rangerHomebrewSpells } from './rangerHomebrew'
 
 export function removeColdIronTusks(c: Character): Character {
@@ -646,6 +647,8 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
   })
   return [
     ...customClassFeats,
+    ...gunslingerHomebrewWays,
+    ...gunslingerHomebrewFeats,
     { ...homebrewFeat('corpsefolk-scion', 'Corpsefolk Scion', 5, ['Corpsefolk'],
       'You gain an additional 1st-level ancestry feat, which you can use only to select a different Corpsefolk lineage feat.'), systems: ['sf2e'] },
     ...rangerHomebrewFeats,

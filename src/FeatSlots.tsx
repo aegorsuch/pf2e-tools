@@ -718,7 +718,8 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
     if (option) {
       const { entry, choice } = option
       feats.push({ name: entry.name, type: `${LABEL[category]} Feat`, level: entry.level, slot: key,
-        ...(category === 'ancestry' || entry.traits.some(trait => trait.toLowerCase() === 'skill')
+        ...(category === 'ancestry' || entries.some(candidate => candidate.id.startsWith('homebrew:gunslinger-') && candidate.name === entry.name)
+          || entry.traits.some(trait => trait.toLowerCase() === 'skill')
           || ['Ancestral Cantrip', 'Ancestral Magic', 'Ancestral Weapon Familiarity'].includes(entry.name) ? { sourceId: entry.id } : {}),
         ...(key === 'ancestry:1:elders-deeds'
           ? { takenLevel: featTakenLevel(activeFeatsNamed(c, "Inscribed with Elders' Deeds")[0]) }
@@ -1040,7 +1041,8 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
           const names = new Set<string>()
           const sourceVariants = new Set<string>()
           for (const option of options) {
-            if (names.has(option.name) && option.traits.some(trait => trait.toLowerCase() === 'skill')) sourceVariants.add(option.name)
+            if (names.has(option.name) && (option.traits.some(trait => trait.toLowerCase() === 'skill')
+              || options.some(candidate => candidate.name === option.name && candidate.id.startsWith('homebrew:gunslinger-')))) sourceVariants.add(option.name)
             names.add(option.name)
           }
           const optionsByLevel = new Map<number, FeatOption[]>()

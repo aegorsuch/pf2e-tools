@@ -2512,6 +2512,8 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
       ? slot.maxFeatLevel ?? 2 : Math.min(slot.level, slot.maxFeatLevel ?? slot.level))
       && !(generalOnly && traits.has('skill'))
       && !(slot.category === 'class' && e.id.startsWith('homebrew:bloodragers-insight-'))
+      && !(slot.category === 'archetype' && e.name === 'Practiced Reloads' && archetypesOf(e).includes('Gunslinger')
+        && !c.feats.some(feat => feat.slot === slot.key && feat.name === e.name))
       && !(e.id === 'homebrew:solarian-paragons-guard' && !getSettings().solarianParagonsGuard)
       && !(e.id === 'homebrew:stabbing-shot-stance' && !getSettings().stabbingShotStance)
       && !(slot.category === 'archetype' && e.source === 'official' && e.name === 'Heal Animal'
@@ -7001,6 +7003,24 @@ export function automaticFeatGrants(c: Character, entries: ContentEntry[]) {
 
 function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
   const grants: { name: string; source: string; level: number; choice?: string; choiceKey?: string; choiceIndex?: number }[] = []
+  if (c.level >= 1 && c.systems.includes('pf2e') && c.className === 'Gunslinger') {
+    const ways = [
+      { name: selectedSubclass(c, entries), level: 1 },
+      ...activeFeatsNamed(c, 'Versatile Gunslinger').map(feat => ({ name: feat.choice, level: featTakenLevel(feat) })),
+    ]
+    for (const way of ways) {
+      if (way.name !== 'Way of the Ace' && way.name !== 'Way of the Balestriere') continue
+      const ace = way.name === 'Way of the Ace'
+      grants.push({ name: ace ? 'Paired Shots' : 'Pavise Shot', source: way.name, level: way.level })
+      if (c.level >= Math.max(6, way.level))
+        grants.push({ name: ace ? 'Defiant Dive' : "Shootist's Interception", source: way.name, level: Math.max(6, way.level) })
+      if (!ace) grants.push({ name: 'Shield Block', source: way.name, level: way.level })
+    }
+  }
+  for (const feat of activeFeatsNamed(c, 'Guns At Dawn')) {
+    if (feat.sourceId === 'homebrew:gunslinger-guns-at-dawn')
+      grants.push({ name: 'Incredible Initiative', source: feat.name, level: featTakenLevel(feat) })
+  }
   if (isThaumaturge(c)) {
     grants.push({ name: 'Dubious Knowledge', source: 'Esoteric Lore', level: 1 })
     if (thaumaturgeImplements(c).includes('Shield')) grants.push({
@@ -8104,6 +8124,12 @@ function baseArmorRanks(c: Character, entries: ContentEntry[]) {
 
 export function armorRanks(c: Character, entries: ContentEntry[]) {
   const ranks = baseArmorRanks(c, entries)
+  if (c.systems.includes('pf2e') && c.className === 'Gunslinger'
+    && (selectedSubclass(c, entries) === 'Way of the Balestriere'
+      || activeFeatsNamed(c, 'Versatile Gunslinger').some(feat => feat.choice === 'Way of the Balestriere'))) {
+    const medium = groupRanks(c, entries, ARMOR_GROUPS, 'defense_proficiency').Medium
+    ranks.Heavy = Math.max(ranks.Heavy, 1, medium >= 2 ? Math.min(medium, 3) : 0)
+  }
   if (c.systems.includes('sf2e') && activeFeatsNamed(c, 'Solar Rampart').length)
     ranks.Heavy = Math.max(ranks.Heavy, 1, ranks.Medium >= 2 ? ranks.Medium : 0)
   if (rogueRackets(c, entries).some(racket => racket === 'Ruffian' || racket === 'Avenger')) ranks.Medium = Math.max(ranks.Medium, ranks.Light, 1)
@@ -8201,6 +8227,10 @@ export function savingThrowBreakdown(c: Character, entries: ContentEntry[], name
   const researched = researchedSpellResistance(c, entries)
   const mindward = name === 'Will' && c.systems.includes('sf2e') && activeFeatsNamed(c, 'Mindward Shield').length
     && equippedShield(c)?.id === 'granted-shield:solarian' && shieldRaised(c) ? raisedShieldBonus(c, entries) : 0
+  const balestriere = name === 'Reflex' && c.systems.includes('pf2e') && c.className === 'Gunslinger'
+    && shieldRaised(c) && (selectedSubclass(c, entries) === 'Way of the Balestriere'
+      || activeFeatsNamed(c, 'Versatile Gunslinger').some(feat => feat.choice === 'Way of the Balestriere'))
+    ? raisedShieldBonus(c, entries) : 0
   const parts: TotalPart[] = [
     { label: ABILITY_LABEL[ability[name]], value: abilityMod(c.abilities[ability[name]]) },
     { label: 'Proficiency', value: proficiencyBonus(rank, c.level), note: RANKS[rank] },
@@ -8245,6 +8275,7 @@ export function savingThrowBreakdown(c: Character, entries: ContentEntry[], name
     : undefined
   const notes = [
     ...additionalArmorSaveNotes(armor && armorEntry(c, entries, armor.name, armor.id), armor, name),
+    ...(balestriere ? [`Way of the Balestriere: ${signed(total + balestriere)} against effects passing through your shield (+${balestriere} circumstance; circumstance bonuses do not stack).`] : []),
     ...(name === 'Fortitude' && ghoulStomach(c)
       ? [`Ghoul Stomach: ${signed(total + ghoulStomach(c)!.bonus)} against ingested poisons and to Retch while sickened (+${ghoulStomach(c)!.bonus} circumstance; circumstance bonuses do not stack).`] : []),
     ...(name === 'Will' && neuralDampener(c)?.augmentation.mentalDefenseActive

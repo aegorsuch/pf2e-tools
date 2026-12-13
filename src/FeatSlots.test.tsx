@@ -3155,6 +3155,25 @@ function findButton(node: ReactNode, label: string): (() => void) | undefined {
   return result
 }
 
+it('preserves the selected Gunslinger homebrew or official feat variant', () => {
+  const homebrew = homebrewCharacterOptions([]).find(entry => entry.id === 'homebrew:gunslinger-guns-at-dawn')!
+  const official: ContentEntry = { ...homebrew, id: 'official:example-guns-at-dawn', source: 'official',
+    description: 'Different official rules.', data: { class: 'Gunslinger' } }
+  const entries = [official, homebrew]
+  for (const [label, expected] of [['PF2e', official], ['Homebrew', homebrew]] as const) {
+    let c: Character = { ...emptyRanger(), className: 'Gunslinger', level: 2, feats: [] }
+    const tree = FeatSlots({ c, entries, categories: ['class'], save: patch => { c = { ...c, ...patch } },
+      search: { 'class:2:0:open': '1' }, onSearch: () => {} })
+    const markup = renderToStaticMarkup(tree)
+    expect(markup).toContain('Guns At Dawn (Homebrew)')
+    expect(markup).toContain('Guns At Dawn (PF2e)')
+    const click = findButton(tree, `L02 Class: Guns At Dawn (${label})`)
+    expect(click).toBeDefined()
+    click!()
+    expect(c.feats.find(feat => feat.name === homebrew.name)?.sourceId).toBe(expected.id)
+  }
+})
+
 function detailsMarkup(node: ReactNode, name: string): string {
   let result = ''
   Children.forEach(node, child => {
