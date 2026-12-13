@@ -8,7 +8,7 @@ import { MechanicFeatures } from './MechanicFeatures'
 import { RunesmithFeatures } from './RunesmithFeatures'
 import { WitchwarperFeatures } from './WitchwarperFeatures'
 import { ThaumaturgeFeatures } from './ThaumaturgeFeatures'
-import { abilityMod, animalRageFormChange, classDifficultyClass, conditionPenalty, dragonTransformationChange, elementalRageType, isFeatEffectActive, proficiencyBonus, signed, weaponRanks, withoutBattleForm } from './builder'
+import { abilityMod, isBattleHarbinger, animalRageFormChange, classDifficultyClass, conditionPenalty, dragonTransformationChange, elementalRageType, isFeatEffectActive, proficiencyBonus, signed, weaponRanks, withoutBattleForm } from './builder'
 import { animalBattleForm } from './battleForms'
 import { ANIMAL_BRUTALITY_TRAITS, ANIMAL_INSTINCTS, bestialAttackId, DRAGON_FORMS, DRAGON_INSTINCTS, ELEMENTAL_INSTINCTS, type DragonInstinct, type ElementalInstinct } from './barbarian'
 import { DamageRoll } from './SpellDamage'
@@ -51,7 +51,7 @@ export function classFeatureBuildChoices({ c, entries, save }: SectionProps): Cl
   }
   if (c.systems.includes('pf2e') && c.className === 'Cleric') {
     const fontOptions = String(byName(entries, 'deity', c.deity)?.data.divine_font ?? '').split(/,\s*/).map(font => font.toLowerCase())
-    if (fontOptions.includes('heal') && fontOptions.includes('harm')) rows.push({ key: 'cleric:font', level: 1, name: 'Divine Font',
+    if (!isBattleHarbinger(c, entries) && fontOptions.includes('heal') && fontOptions.includes('harm')) rows.push({ key: 'cleric:font', level: 1, name: 'Divine Font',
       control: <ClassChoiceSlot c={c} entries={entries} label="Divine Font" value={c.divineFont} options={['Heal', 'Harm']}
         onChange={value => save({ divineFont: value === 'Heal' ? 'Heal' : value === 'Harm' ? 'Harm' : undefined })} /> })
   }

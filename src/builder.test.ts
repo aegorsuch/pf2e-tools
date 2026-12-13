@@ -3377,6 +3377,17 @@ it('keeps Mission Lore trained until Society becomes legendary', () => {
     expect(JSON.stringify(c)).toBe(saved)
   })
 
+  it('applies the Battle Creed slot limits, battle font and archetype dedication slot', () => {
+    const c: Character = { ...base, className: 'Cleric', subclass: 'Battle Creed', level: 1 }
+    expect(classSpellSlots(c)).toMatchObject({ 1: 5 })
+    const mid = classSpellSlots({ ...c, level: 7 })!
+    expect(mid[4]).toBe(2 + 5)
+    expect(mid[3]).toBe(2)
+    expect(mid[2]).toBeUndefined()
+    expect(builder.plannedSlots({ ...c, level: 2 }, []).find(slot => slot.key === 'class:2:0'))
+      .toMatchObject({ grantedFeat: 'Battle Harbinger Dedication' })
+  })
+
   it('grants Ancient Elf a locked level 1 multiclass dedication slot', () => {
     const dedication = entry('feat', 'Fighter Dedication', {}, 2, ['Archetype', 'Dedication', 'Multiclass'])
     const c: Character = { ...base, ancestry: 'Elf', level: 1, className: 'Wizard', heritage: 'Ancient Elf' }

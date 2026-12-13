@@ -3656,13 +3656,14 @@ export function classFeatures(entries: ContentEntry[], c: Character) {
     cache = new Map()
     classFeatureCache.set(entries, cache)
   }
-  const key = `${c.className}\0${c.level}\0${isWarriorOfLegend(c)}`
+  const key = `${c.className}\0${c.level}\0${isWarriorOfLegend(c)}\0${isBattleHarbinger(c)}`
   const cached = cache.get(key)
   if (cached) return cached
   const seen = new Set<string>()
   const features = entries
     .filter((e) => e.kind === 'classFeature' && e.data.class === c.className && e.level <= c.level && e.name !== c.className && !PLANNER_FEATURE.test(e.name)
-      && !(isWarriorOfLegend(c) && e.name === 'Shield Block'))
+      && !(isWarriorOfLegend(c) && e.name === 'Shield Block')
+      && !(isBattleHarbinger(c) && ['Resolute Faith', 'Miraculous Spell'].includes(e.name)))
     .filter((e) => !seen.has(`${e.level}:${e.name}`) && seen.add(`${e.level}:${e.name}`))
     .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name))
   cache.set(key, features)
@@ -3671,12 +3672,13 @@ export function classFeatures(entries: ContentEntry[], c: Character) {
 
 export function classProficiencyRank(c: Character, entries: ContentEntry[]) {
   if (!byName(entries, 'class', c.className) || c.level < 1) return undefined
+  const creedRank = isBattleHarbinger(c, entries) ? c.level >= 19 ? 4 : c.level >= 15 ? 3 : c.level >= 5 ? 2 : 1 : 1
   return classFeatures(entries, c).reduce((best, feature) => {
     for (const match of feature.description.matchAll(/proficiency(?: ranks?)? (?:for|in) ([^.]*?) increases? to (expert|master|legendary)/gi)) {
       if (/\bclass DCs?\b/i.test(match[1])) best = Math.max(best, rankFromText(match[2]))
     }
     return best
-  }, 1)
+  }, creedRank)
 }
 
 export function classDifficultyClass(c: Character, entries: ContentEntry[]) {
@@ -3852,7 +3854,8 @@ export function classSpellcasting(c: Character, entries: ContentEntry[]) {
   }, c.systems.includes('pf2e') && c.className === 'Cleric'
     ? selectedSubclass(c, entries) === 'Cloistered Cleric'
       ? c.level >= 19 ? 4 : c.level >= 15 ? 3 : c.level >= 7 ? 2 : 1
-      : selectedSubclass(c, entries) === 'Warpriest' ? c.level >= 19 ? 3 : c.level >= 11 ? 2 : 1 : 1
+      : selectedSubclass(c, entries) === 'Warpriest' ? c.level >= 19 ? 3 : c.level >= 11 ? 2 : 1
+        : selectedSubclass(c, entries) === 'Battle Creed' && c.level >= 11 ? 2 : 1
     : hasLevelBasedRank ? c.level >= 19 ? 4 : c.level >= 15 ? 3 : c.level >= 7 ? 2 : 1 : 1)
   return { traditions, rank, ability: CASTING_ABILITY[c.className ?? ''] as Ability | undefined }
 }
@@ -4126,7 +4129,8 @@ export function classExtraSlots(c: Character, entries: ContentEntry[] = []) {
     const rank = Math.min(9, Math.ceil(c.level / 2))
     const deityFonts = tokens(byName(entries, 'deity', c.deity)?.data.divine_font).map(font => font.toLowerCase())
     const both = deityFonts.includes('heal') && deityFonts.includes('harm')
-    const fontSpells = both && activeFeatsNamed(c, 'Versatile Font').length ? ['Heal', 'Harm']
+    const fontSpells = isBattleHarbinger(c, entries) ? ['Bane', 'Bless']
+      : both && activeFeatsNamed(c, 'Versatile Font').length ? ['Heal', 'Harm']
       : both ? c.divineFont ? [c.divineFont] : []
         : deityFonts.includes('heal') ? ['Heal'] : deityFonts.includes('harm') ? ['Harm'] : []
     extras.push(...Array.from({ length: clericDivineFontSlotCount(c) }, (_, index) => ({
@@ -4218,6 +4222,14 @@ function baseClassSpellSlots(c: Character): Record<number, number> | undefined {
   const table = slotTable(c)
   if (table) {
     const slots = tableSpellSlots(c, table)
+    if (isBattleHarbinger(c)) {
+      const top = Math.max(0, ...Object.keys(slots).map(Number).filter(rank => rank > 0 && slots[rank] > 0))
+      for (const rank of Object.keys(slots).map(Number).filter(rank => rank > 0)) {
+        if (rank === top) slots[rank] = c.level === 1 ? 1 : Math.min(2, slots[rank])
+        else if (rank === top - 1) slots[rank] = Math.min(2, slots[rank])
+        else delete slots[rank]
+      }
+    }
     if (c.className === 'Cleric' && c.level >= 1) {
       const rank = Math.min(9, Math.ceil(c.level / 2))
       slots[rank] = (slots[rank] ?? 0) + clericDivineFontSlotCount(c)
@@ -5961,12 +5973,17 @@ export const CLASS_ARCHETYPES = [
   { className: 'Rogue', name: 'Avenger', subclass: 'Avenger' },
   { className: 'Gunslinger', name: 'Spellshot', subclass: 'Way of the Spellshot' },
   { className: 'Wizard', name: 'Runelord', subclass: 'School of Thassilonian Rune Magic' },
+  { className: 'Cleric', name: 'Battle Harbinger', subclass: 'Battle Creed' },
 ] as const
 
 export function selectedClassArchetype(c: Character, entries: ContentEntry[] = []) {
   if (!c.systems.includes('pf2e')) return undefined
   const subclass = selectedSubclass(c, entries)
   return CLASS_ARCHETYPES.find(archetype => archetype.className === c.className && archetype.subclass === subclass)
+}
+
+export function isBattleHarbinger(c: Character, entries: ContentEntry[] = []) {
+  return c.systems.includes('pf2e') && c.className === 'Cleric' && selectedSubclass(c, entries) === 'Battle Creed'
 }
 
 function isWarriorOfLegend(c: Character) {
@@ -7027,7 +7044,7 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
     const key = automaticFeatChoiceKey('Monk', path.name)
     grants.push({ name: path.name, source: 'Monk', level: path.level, choiceKey: key, choice: c.automaticFeatChoices?.[key] })
   }
-  if (vindicatorDeadlySimplicity(c, entries)) grants.push({ name: 'Deadly Simplicity', source: 'Vindicator', level: 1 })
+  if (vindicatorDeadlySimplicity(c, entries)) grants.push({ name: 'Deadly Simplicity', source: isBattleHarbinger(c, entries) ? 'Battle Harbinger' : 'Vindicator', level: 1 })
   grants.push(...damayaSelfPerfectionLoreGrants(c))
   if (c.systems.includes('pf2e')) for (const feat of activeFeatsNamed(c, 'Nephilim Lore')) {
     grants.push({ name: 'Additional Lore', source: feat.name, level: featTakenLevel(feat) })
@@ -7077,6 +7094,7 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
   const shieldBlockFeature = shieldFeatures.find(feature => feature.data.class === c.className && feature.level <= c.level
     && feature.systems.some(system => c.systems.includes(system)))
   if (isWarriorOfLegend(c)) grants.push({ name: 'Diehard', source: 'Warrior of Legend', level: 1 })
+  if (isBattleHarbinger(c, entries) && c.level >= 9) grants.push({ name: 'Reactive Strike', source: 'Battle Harbinger', level: 9 })
   if (shieldBlockFeature && c.className && !isWarriorOfLegend(c)) {
     grants.push({ name: 'Shield Block', source: c.className, level: shieldBlockFeature.level })
   } else if (c.level >= 1 && c.systems.includes('pf2e') && c.className === 'Cleric'
@@ -7363,6 +7381,10 @@ function baseRanks(c: Character, entries: ContentEntry[], beforeLevel: number, a
   ranks.Will = rankFromText(klass?.data.will_proficiency)
   for (const [stat, rank] of Object.entries(featureRanks(classFeatures(entries, c)))) ranks[stat] = Math.max(ranks[stat] ?? 0, rank)
   for (const [stat, rank] of Object.entries(monkPathRanks(c))) ranks[stat] = Math.max(ranks[stat] ?? 0, rank)
+  if (isBattleHarbinger(c, entries)) {
+    ranks.Fortitude = Math.max(ranks.Fortitude ?? 0, c.level >= 13 ? 3 : 2)
+    if (c.level >= 15) ranks.Will = Math.max(ranks.Will ?? 0, 3)
+  }
   const canny = c.feats.find((f) => f.name === 'Canny Acumen')?.choice
   if (canny && CANNY_STATS.includes(canny)) ranks[canny] = Math.max(ranks[canny] ?? 0, c.level >= 17 ? 3 : 2)
   return ranks
@@ -7831,6 +7853,13 @@ const baseWeaponRanks = (c: Character, entries: ContentEntry[]) => {
   const ranks = groupRanks(c, entries, WEAPON_GROUPS, 'attack_proficiency')
   if (c.systems.includes('pf2e') && c.className === 'Cleric') {
     const doctrine = selectedSubclass(c, entries)
+    if (doctrine === 'Battle Creed') {
+      ranks.Martial = Math.max(ranks.Martial, c.level >= 5 ? 2 : 1)
+      if (c.level >= 5) {
+        ranks.Simple = Math.max(ranks.Simple, 2)
+        ranks.Unarmed = Math.max(ranks.Unarmed, 2)
+      }
+    }
     if (doctrine === 'Warpriest' && c.level >= 3) ranks.Martial = Math.max(ranks.Martial, c.level >= 7 ? 2 : 1)
     if (doctrine === 'Warpriest' && c.level >= 7 || doctrine === 'Cloistered Cleric' && c.level >= 11) {
       ranks.Simple = Math.max(ranks.Simple, 2)
@@ -7981,6 +8010,7 @@ function weaponTraining(c: Character, entries: ContentEntry[], weapon: OwnedWeap
   const clericDoctrine = clericFavored ? selectedSubclass(c, entries) : undefined
   const clericRank = clericFavored
     ? clericDoctrine === 'Warpriest' && c.level >= 19 ? 3
+      : clericDoctrine === 'Battle Creed' ? c.level >= 13 ? 3 : c.level >= 5 ? 2 : 1
       : clericDoctrine === 'Warpriest' && c.level >= 7 || clericDoctrine === 'Cloistered Cleric' && c.level >= 11 ? 2 : 1
     : 0
   const vindicatorRank = isVindicator(c, entries) && isFavoredWeapon(c, entries, weapon.name)
@@ -8030,6 +8060,12 @@ function baseArmorRanks(c: Character, entries: ContentEntry[]) {
   if (c.systems.includes('pf2e') && c.className === 'Cleric' && selectedSubclass(c, entries) === 'Warpriest') {
     ranks.Light = Math.max(ranks.Light, c.level >= 13 ? 2 : 1)
     ranks.Medium = Math.max(ranks.Medium, c.level >= 13 ? 2 : 1)
+  }
+  if (isBattleHarbinger(c, entries)) {
+    const rank = c.level >= 19 ? 3 : c.level >= 13 ? 2 : 1
+    ranks.Light = Math.max(ranks.Light, rank)
+    ranks.Medium = Math.max(ranks.Medium, rank)
+    if (c.level >= 19) ranks.Unarmored = Math.max(ranks.Unarmored, 3)
   }
   if (isWitchwarper(c)) {
     for (const category of ['Light', 'Unarmored'] as const) {
@@ -11428,7 +11464,7 @@ function isDeadlySimplicityWeapon(c: Character, entries: ContentEntry[], entry?:
 
 const vindicatorDeadlySimplicityCache = new WeakMap<Character, WeakMap<ContentEntry[], boolean>>()
 function vindicatorDeadlySimplicity(c: Character, entries: ContentEntry[]) {
-  if (!isVindicator(c, entries) || !c.deity) return false
+  if (!isVindicator(c, entries) && !isBattleHarbinger(c, entries) || !c.deity) return false
   let cached = vindicatorDeadlySimplicityCache.get(c)
   if (!cached) {
     cached = new WeakMap()
