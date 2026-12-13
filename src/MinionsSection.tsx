@@ -1512,6 +1512,9 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
             return { key: `granted:${index}:${grant}`, name: isLeshy && name === leshyAbility ? `Leshy Familiar (${name})` : grant, entry,
               after: name === 'Medic' || name === 'Restorative Familiar' ? healingAbilityControls(name) : undefined }
           }))
+          if (isUndead || undeadCompanion) familiarAbilityItems.push({
+            key: UNDEAD_FAMILIAR_TRAIT.id, name: 'Undead', entry: UNDEAD_FAMILIAR_TRAIT,
+          })
           if (porter) familiarAbilityItems.push({ key: 'porter', name: porter,
             entry: familiarAbilityEntry(porter, familiarAbilityCatalog, c),
             removeLabel: `Remove ${familiarLabel} Porter ability`,
@@ -1602,10 +1605,6 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
           </label>}
           {activeSpecific && specificSummary.map(text => <p key={text} className="companion-description">{text}</p>)}
           {isCrocodile && <small>Tiny crocodile familiar granted by Crocodile's Twin.</small>}
-          {(isUndead || undeadCompanion) && <>
-            <div className="gear-traits"><EntryDescription name="Undead" entry={UNDEAD_FAMILIAR_TRAIT}
-              className="gear-trait" entries={entries} character={c} /></div>
-          </>}
           <section className="companion-actions">
             <h5>Defenses</h5>
             <div className="gear-stats">

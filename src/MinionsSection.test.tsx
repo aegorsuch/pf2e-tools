@@ -1402,7 +1402,11 @@ it('shows clickable undead familiar rules and one daily ability', () => {
   }
   const html = renderToStaticMarkup(<MinionsSection c={c} entries={familiarEntries} save={() => {}} />)
   expect(html).toContain('<h4>Undead Familiar</h4>')
-  expect(html).toContain('aria-haspopup="dialog">Undead</button>')
+  const special = html.slice(html.indexOf('<h5>Special</h5>'), html.indexOf('<h5>Speed</h5>'))
+  expect(special).toContain('class="familiar-ability-title"><button')
+  expect(special).toContain('aria-haspopup="dialog">Undead</button>')
+  expect(special).toContain('aria-haspopup="dialog">Flier</button>')
+  expect(html.match(/aria-haspopup="dialog">Undead<\/button>/g)).toHaveLength(1)
   expect(html).toContain('Immune to bleed, death effects, disease, mental, and poison.')
   expect(html).toContain('change its trait, such as Construct or Dragon.')
   expect(html).toContain('Can be targeted by spells and abilities that target your thralls.')
