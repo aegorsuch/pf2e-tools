@@ -2184,6 +2184,7 @@ export function featSelectionPrerequisiteChecker(c: Character, entries: ContentE
   const check = featPrerequisiteChecker(c, entries, level, excludedIndex, options)
   const plannedCheck = featPrerequisiteChecker(c, entries, buildLevel, excludedIndex, { ...options, planFeatPrerequisites: true })
   const unplannedCheck = featPrerequisiteChecker({ ...c, feats: character.feats }, entries, buildLevel, -1, options)
+  let currentCheck: ReturnType<typeof featPrerequisiteChecker> | undefined
   let archetype: ReturnType<typeof archetypePrerequisites> | undefined
   let plannedArchetype: ReturnType<typeof archetypePrerequisites> | undefined
   const missingArchetypePrerequisites = (entry: ContentEntry) => {
@@ -2215,11 +2216,14 @@ export function featSelectionPrerequisiteChecker(c: Character, entries: ContentE
     const unplanned = planned && !planned.manual.length ? useBestMental
       ? featPrerequisiteChecker({ ...c, feats: character.feats }, entries, buildLevel, -1,
         { ...options, substituteMentalAbility: dedicationAbility })(entry) : unplannedCheck?.(entry) : undefined
+    const laterSawtoothTraining = c.level > level && result.missing.some(requirement => /^trained in sawtooth sabers$/i.test(requirement))
+      ? (currentCheck ??= featPrerequisiteChecker(c, entries, c.level, excludedIndex, options))(entry) : undefined
     // Future feats can satisfy requirements; unrelated level progression cannot.
     const directClassDedication = slot.category === 'archetype' && isDirectDedicationClassFeat(c, entry, slot.key)
       || isGuardianSharedClassFeat(c, entry, slot.key)
-    const missing = [...result.missing.filter(requirement => !planned || !unplanned
-      || planned.missing.includes(requirement) || !unplanned.missing.includes(requirement)), ...(directClassDedication ? [] : missingArchetypePrerequisites(entry)),
+    const missing = [...result.missing.filter(requirement => !(laterSawtoothTraining && /^trained in sawtooth sabers$/i.test(requirement)
+      && !laterSawtoothTraining.missing.includes(requirement) && !laterSawtoothTraining.manual.includes(requirement))
+      && (!planned || !unplanned || planned.missing.includes(requirement) || !unplanned.missing.includes(requirement))), ...(directClassDedication ? [] : missingArchetypePrerequisites(entry)),
       ...(requirements[entry.name] ?? []).filter((name) => !character.feats.some((feat) => feat.name === name))]
     if (entry.name === 'Major Lesson' && entry.systems.includes('pf2e')) {
       const requiredLevel = featSelectionLevel(entry, c, entries, slot.category, slot)

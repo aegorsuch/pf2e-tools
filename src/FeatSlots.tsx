@@ -486,8 +486,10 @@ function arcanaChoiceCandidates(entries: ContentEntry[], name: string) {
 }
 
 export function classArchetypeSlotViews(c: Character, entries: ContentEntry[], slots: PlannedSlot[]) {
-  if (selectedClassArchetype(c, entries)?.name !== 'Warrior of Legend') return []
+  const archetype = selectedClassArchetype(c, entries)?.name
+  if (!['Warrior of Legend', 'Avenger'].includes(archetype ?? '')) return []
   return slots.filter(slot => slot.category === 'class' && !slot.displayCategory && !slot.grantedBy
+    && (archetype !== 'Avenger' || slot.level >= 4)
     && !c.feats.some(feat => feat.slot === slot.key) && !c.skippedFeatSlots?.includes(slot.key))
     .map(slot => ({ ...slot, displayCategory: 'archetype' as const }))
 }
@@ -1013,6 +1015,8 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
             matchesSkill(o, skill, featsByName)
             && (classArchetype !== 'Warrior of Legend' || s.category !== 'class' || s.grantedFeat || (s.displayCategory === 'archetype'
               ? isClassArchetypeFeat(o) : !isClassArchetypeFeat(o)))
+            && (classArchetype !== 'Avenger' || s.category !== 'class' || s.grantedFeat || (s.displayCategory === 'archetype'
+              ? o.id === 'homebrew:dervish-dance-avenger' : o.id !== 'homebrew:dervish-dance-avenger'))
             && (!picksType || (type === 'dedication') === isDedication(o))
             && (meetsOnly ? variantsFor(o).length > 0 : matchesEntry(o) || variantsFor(o).length > 0)
             && (!skill || o.name !== 'Skill Training' || cachedOptionsFor(o, s, skill).length > 0))

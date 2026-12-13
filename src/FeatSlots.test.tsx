@@ -97,6 +97,22 @@ it('keeps a saved level 6 Dervish Dance selectable in the Avenger picker', () =>
     save={() => {}} search={{ 'class:6:0:open': '1' }} onSearch={() => {}} />)
   expect(markup).toContain('Dervish Dance')
   expect(markup).toContain('aria-label="L06 Dedication: Dervish Dance')
+  const classMarkup = renderToStaticMarkup(<FeatSlots c={c} entries={[dedication, dervish]} categories={['class']}
+    save={() => {}} />)
+  expect(classMarkup).not.toContain('Dervish Dance')
+})
+
+it('offers Avenger Dervish Dance in dedication views rather than class views', () => {
+  const dervish = homebrewCharacterOptions([]).find(entry => entry.name === 'Dervish Dance (Avenger)')!
+  const dedication: ContentEntry = { ...dervish, id: 'avenger-dedication', name: 'Avenger Dedication',
+    traits: ['Archetype', 'Dedication'], data: { archetype: 'Avenger' } }
+  const c: Character = { ...emptyRanger(), className: 'Rogue', subclass: 'Avenger', deity: 'Sarenrae', level: 4,
+    feats: [{ name: dedication.name, type: 'Class Feat', level: 2, slot: 'class:2:0' }] }
+  const render = (category: 'class' | 'archetype') => renderToStaticMarkup(
+    <FeatSlots c={c} entries={[dedication, dervish]} categories={[category]} save={() => {}}
+      search={{ 'class:4:0:open': '1' }} onSearch={() => {}} />)
+  expect(render('class')).not.toContain('Dervish Dance')
+  expect(render('archetype')).toContain('Dervish Dance')
 })
 
 it('keeps Wayfinder Resonance Tinkerer spell choices out of feat variants', () => {

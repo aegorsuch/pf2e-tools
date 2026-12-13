@@ -2205,6 +2205,31 @@ it('checks proficiency in sawtooth sabers, including weapon familiarity', () => 
   expect(check('trained in sawtooth sabers', c, [rogue]).manual).toEqual(['trained in sawtooth sabers'])
 })
 
+it('plans Sawtooth Grapple using later selected sawtooth saber proficiency', () => {
+  const saber = entry('weapon', 'Sawtooth Saber', { weapon_category: 'Advanced' }, 0)
+  const rogue = entry('class', 'Rogue', { attack_proficiency: 'Trained in martial weapons' })
+  const grapple = entry('feat', 'Sawtooth Grapple', { prerequisite: 'trained in sawtooth sabers' }, 8, ['Rogue'])
+  const proficiency = entry('feat', 'Weapon Proficiency', {}, 1, ['General'])
+  const entries = [saber, rogue, grapple, proficiency]
+  const slot = { category: 'class' as const, key: 'class:8:0', level: 8 }
+  const c: Character = { ...base, className: 'Rogue', level: 8,
+    feats: [{ ...selected('Weapon Proficiency', 10), type: 'General Feat', choice: 'Sawtooth Saber' }] }
+  expect(featPrerequisiteChecker(c, entries)(grapple).missing).toContain('trained in sawtooth sabers')
+  expect(featSelectionPrerequisiteChecker(c, entries, slot)(grapple).missing).toEqual([])
+  expect(eligibleFeats(entries, c, slot)).toContain(grapple)
+  expect(featSelectionPrerequisiteChecker({ ...c, feats: [] }, entries, slot)(grapple).missing)
+    .toContain('trained in sawtooth sabers')
+  const martial = { ...c, level: 11, feats: [selected('Martial Experience', 5)] }
+  expect(featPrerequisiteChecker(martial, entries, 8)(grapple).missing).toContain('trained in sawtooth sabers')
+  expect(featPrerequisiteChecker(martial, entries)(grapple).missing).toEqual([])
+  expect(featSelectionPrerequisiteChecker(martial, entries, slot)(grapple).missing).toEqual([])
+  expect(eligibleFeats(entries, martial, slot)).toContain(grapple)
+  expect(featSelectionPrerequisiteChecker({ ...martial, level: 10 }, entries, slot)(grapple).missing)
+    .toContain('trained in sawtooth sabers')
+  expect(featSelectionPrerequisiteChecker({ ...martial, feats: [] }, entries, slot)(grapple).missing)
+    .toContain('trained in sawtooth sabers')
+})
+
 it('checks proficiency in a selected Hellknight order favored weapon without requiring ownership', () => {
   const weapons = [
     entry('weapon', 'Mace', { weapon_category: 'Simple' }, 0),

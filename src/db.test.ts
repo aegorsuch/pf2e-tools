@@ -346,6 +346,15 @@ it('installs the bundled Plasma Array in existing databases', async () => {
   expect(mocks.content.add).toHaveBeenCalledWith(PLASMA_ARRAY)
 })
 
+it.each([1, 123])('refreshes bundled Avenger Dervish Dance without overwriting edits (updatedAt %s)', async updatedAt => {
+  const feat = homebrewCharacterOptions([]).find(entry => entry.id === 'homebrew:dervish-dance-avenger')!
+  const stale = { ...feat, level: 2, data: { ...feat.data, class: 'Rogue' }, updatedAt }
+  mocks.content.get.mockImplementation(async (id: string) => id === feat.id ? stale : undefined)
+  await ensureSupplementalContent()
+  if (updatedAt === 1) expect(mocks.content.put).toHaveBeenCalledWith(feat)
+  else expect(mocks.content.put).not.toHaveBeenCalledWith(expect.objectContaining({ id: feat.id }))
+})
+
 it('installs Divine copies from the official spell catalog', async () => {
   const spells: ContentEntry[] = ['Draw Blood', 'Ignition', 'Shadow Strike', 'Spiked Carapace', 'Tailwind'].map(name => ({
     id: `official:${name}`, name, systems: ['pf2e'], kind: 'spell', source: 'official',

@@ -18,7 +18,7 @@ import { droneBuildChoices } from './DroneFeatures'
 import { turretBuildChoices } from './MechanicFeatures'
 import { runesmithBuildChoices } from './RunesmithFeatures'
 import { classArchetypeSlotViews, featSectionGrants, SearchableFeatSlots } from './FeatSlots'
-import { ArmorList as ArmorListBase, BatchStepper, BombCards, EnergyMutagenActions, PersonalUpgradeSlot as PersonalUpgradeSlotBase, AugmentationCapacity, Augmentations as AugmentationsBase, augmentationCount, BulkLimits as BulkLimitsBase, DermalPlatingToggle, GrenadeMods, GrenadeSpecialist as GrenadeSpecialistBase, HandwrapsGear, ShieldSummary as ShieldSummaryBase, SimplePoisons, WarmaskGear } from './GearSection'
+import { ArmorList as ArmorListBase, BatchStepper, BombCards, EnergyMutagenActions, PersonalUpgradeSlot as PersonalUpgradeSlotBase, AugmentationCapacity, Augmentations as AugmentationsBase, augmentationCount, BulkLimits as BulkLimitsBase, DermalPlatingToggle, GrenadeMods, GrenadeSpecialist as GrenadeSpecialistBase, HandwrapsGear, ShieldSummary as ShieldSummaryBase, WarmaskGear } from './GearSection'
 import { adoptedAncestryText } from './featChoices'
 import { gradedItemBase, withUpgradedGradedGear, withoutStrayBatchEquipment } from './gradedItems'
 import { gadgetBaseName, isMunitionsAmmunition } from './formulas'
@@ -397,8 +397,8 @@ export function ShoantiEmblemSlot({ c, entries, free = 0 }: SectionProps & { fre
   </li></ul>
 }
 
-function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simplePoisons = false, backpack, backpackIndex = -1, skillItems = [], hideHeading = false, hideAdd = false, prepared }: SectionProps & {
-  group: EquipmentGroupName; rows: EquipmentRow[]; bracelets?: string[]; simplePoisons?: boolean; backpack?: string; backpackIndex?: number
+function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], backpack, backpackIndex = -1, skillItems = [], hideHeading = false, hideAdd = false, prepared }: SectionProps & {
+  group: EquipmentGroupName; rows: EquipmentRow[]; bracelets?: string[]; backpack?: string; backpackIndex?: number
   skillItems?: ReturnType<typeof automaticSkillItems>; hideHeading?: boolean; hideAdd?: boolean; prepared?: ReturnType<typeof preparedByCategory>
 }) {
   const [adding, setAdding] = useState(false)
@@ -424,7 +424,6 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
       name: (eye?.index === row.index ? eye.name : undefined)
         ?? skillItems.find(item => item.index === row.index)?.name ?? equipmentDisplayName(row.item.name), row })),
     ...bracelets.map(id => ({ kind: 'bracelet' as const, name: 'Bracelet of Empathy', id })),
-    ...(simplePoisons ? [{ kind: 'simple-poisons' as const, name: 'Poison Weapon' }] : []),
     ...(group === 'Other equipment' && c.systems.includes('pf2e') && activeFeatsNamed(c, 'Orc Warmask').length
       ? [{ kind: 'warmask' as const, name: adoptedAncestryText(c, 'Orc Warmask') }] : []),
     ...(group === 'Other equipment' && hasMagicWarriorMask(c)
@@ -475,7 +474,6 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], simpleP
       }
       if (display.kind === 'bracelet') return <li key={`bracelet-${display.id}`}><EntryDescription name="Bracelet of Empathy"
         entry={entries.find(entry => entry.kind === 'item' && entry.name === 'Collar of Empathy')} buttonSuffix=" (Invested)" className="equipment-name" /></li>
-      if (display.kind === 'simple-poisons') return <li key="simple-poisons"><SimplePoisons c={c} entries={entries} save={save} /></li>
       const { item, index, entry } = display.row
       const autoSkillItem = skillItems.find(automatic => automatic.index === index)
       const belt = isKillersBelt(item.name)
@@ -1377,8 +1375,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
           {hasPersonalUpgradeSlot(c) && <h4>Personal Upgrade</h4>}
           <PersonalUpgradeSlot {...section} />
           <EquipmentGroup {...section} group="Other equipment" rows={equipmentGroups['Other equipment']}
-            backpack={backpack} backpackIndex={backpackIndex} bracelets={pairedEmpathyBracelets} skillItems={skillItems}
-            simplePoisons={activeFeatsNamed(c, 'Poison Weapon').length > 0} />
+            backpack={backpack} backpackIndex={backpackIndex} bracelets={pairedEmpathyBracelets} skillItems={skillItems} />
           <EquipmentGroup {...section} group="Rings" rows={equipmentGroups.Rings} skillItems={skillItems} />
           <EquipmentSearch {...section} />
         </div>}</DeferredContent>
