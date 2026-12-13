@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, onTestFinished, vi } from 'vitest'
-import { CharacterBuilder as Builder, ClassPick, EquipmentSearch } from './CharacterBuilder'
+import { CharacterBuilder as Builder, ClassPick, EquipmentSearch, sneakAttackerFeature } from './CharacterBuilder'
 import { Children, isValidElement, type ReactNode } from 'react'
 import { mapAonHit } from './aon'
 import { fetchAonHits } from './aonQuery'
@@ -489,6 +489,34 @@ it('shows Devise a Stratagem toggle in the Investigator class header and Statuse
     feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
   expect(markup.match(/aria-label="Devise a Stratagem active"/g)).toHaveLength(2)
+})
+
+it('shows Sneak Attacker sneak attack in the class section at its correct damage', () => {
+  content.entries = []
+  const c: Character = { id: 'sneak-attacker', name: 'Test', systems: ['pf2e'], level: 4, className: 'Fighter',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Sneak Attacker', type: 'Archetype Feat', level: 4, slot: 'archetype:4:0' }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
+  expect(render(c)).toContain('>Sneak Attack</button>')
+  expect(sneakAttackerFeature(c)?.description).toContain('1d4')
+  expect(sneakAttackerFeature({ ...c, level: 6 })?.description).toContain('1d6')
+  expect(sneakAttackerFeature({ ...c, level: 20 })?.description).toContain('1d6')
+  expect(sneakAttackerFeature({ ...c, className: 'Rogue' })).toBeUndefined()
+  expect(render({ ...c, level: 3 })).not.toContain('>Sneak Attack</button>')
+})
+
+it('prefers remastered Magus hybrid studies over duplicate legacy studies', () => {
+  const c: Character = { id: 'magus', name: 'Test', systems: ['pf2e'], level: 1, className: 'Magus',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const study = (id: string, sourceBook: string): ContentEntry => ({ id, name: 'Laughing Shadow', systems: ['pf2e'],
+    kind: 'subclass', source: 'official', level: 1, traits: [], description: id,
+    data: { class: 'Magus', sourceBook }, effects: [], updatedAt: 0 })
+  const legacy = study('legacy', 'Secrets of Magic')
+  const remastered = study('remastered', 'Impossible Magic')
+  expect(subclassOptions(c, [legacy, remastered])).toEqual([remastered])
+  expect(subclassOptions(c, [legacy])).toEqual([legacy])
 })
 
 it('shows requested spell and feat effects in Statuses', () => {

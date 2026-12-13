@@ -1399,6 +1399,20 @@ it('lists raised shield, Shield cantrip, Bone Shield and Parry in Statuses', () 
   expect(activeStatusNames({ ...{ c: bone, entries, save } }).join(', ')).toContain('Raise Bone Shield')
 })
 
+it('toggles Raise a Tome in Statuses', () => {
+  let c: Character = { id: 'tome', name: 'Test', systems: ['pf2e'], level: 1, className: 'Magus',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Raise a Tome', type: 'Class Feat', level: 1, slot: 'class:1:0' }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const save = (change: Partial<Character>) => { c = { ...c, ...change } }
+  const content = StatusesContent({ c, entries: [], save })
+  expect(renderToStaticMarkup(content)).toContain('Raise a Tome')
+  findToggle(content, 'Raise a Tome status')!({ target: { checked: true } })
+  expect(activeStatusNames({ c, entries: [] })).toContain('Raise a Tome')
+  findToggle(StatusesContent({ c, entries: [], save }), 'Raise a Tome status')!({ target: { checked: false } })
+  expect(activeStatusNames({ c, entries: [] })).not.toContain('Raise a Tome')
+})
+
 it('activates armor Jetpack and treats Paragon Force Field as always active', () => {
   const jacket: ContentEntry = { id: 'drifters-jacket', name: "Drifter's Jacket", kind: 'armor', systems: ['sf2e'],
     source: 'official', level: 10, traits: [], description: '', data: { armor_category: 'Light', upgrade_slots: 1 },

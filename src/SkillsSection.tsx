@@ -730,6 +730,9 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
             note={outwitInTotal
               ? `+${outwit} circumstance against your hunted prey is included in the total; circumstance bonuses do not stack.`
               : `${conditionalTotal(outwit)} to Recall Knowledge about your hunted prey (+${outwit} circumstance; circumstance bonuses do not stack).`} />}
+          {s.kind === 'skill' && (['Arcana', 'Nature', 'Occultism', 'Religion', 'Society'].includes(s.name) || / lore$/i.test(s.name))
+            && c.systems.includes('pf2e') && !!activeFeatsNamed(c, 'Raise a Tome').length && isFeatEffectActive(c, 'Raise a Tome')
+            && <SourceNote source="Raise a Tome" note={`${conditionalTotal(1)} to Recall Knowledge to identify creatures related to the raised book's subject (+1 circumstance; circumstance bonuses do not stack).`} />}
           {s.kind !== 'save' && !!activeFeatsNamed(c, 'Cooperative Nature').length
             && <SourceNote source="Cooperative Nature" note={`${conditionalTotal(4)} to Aid (+4 circumstance; circumstance bonuses do not stack).`} />}
           {s.kind !== 'save' && !!activeFeatsNamed(c, 'Cooperative Soul').length

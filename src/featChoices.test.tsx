@@ -1068,6 +1068,67 @@ it('offers Dogma class feats directly in archetype slots', () => {
   expect(names).not.toContain('Basic Dogma')
 })
 
+it.each([
+  ['Rogue', 'Basic Trickery', 'Advanced Trickery'],
+  ['Fighter', 'Basic Maneuver', 'Advanced Maneuver'],
+  ['Gunslinger', 'Basic Shooting', 'Advanced Shooting'],
+  ['Kineticist', 'Through the Gate', 'Advanced Element Control'],
+  ['Animist', 'Spiritual Awakening', "Animist's Power"],
+])('offers %s dedication feats directly while preserving legacy selections', (className, basicName, advancedName) => {
+  const mk = (name: string, level: number, traits: string[]): ContentEntry => ({ id: name, systems: ['pf2e'], kind: 'feat',
+    source: 'official', name, level, traits, description: '', data: {}, effects: [], updatedAt: 1 })
+  const dedication = mk(`${className} Dedication`, 2, ['Archetype', 'Dedication'])
+  const basic = mk(basicName, 4, ['Archetype'])
+  const advanced = mk(advancedName, 6, ['Archetype'])
+  const first = mk(`${className} first`, 1, [className])
+  const second = mk(`${className} second`, 2, [className])
+  const higher = mk(`${className} higher`, 4, [className])
+  const catalog = [dedication, basic, advanced, first, second, higher]
+  const c: Character = { ...base, className: 'Champion', level: 8,
+    feats: [{ name: dedication.name, type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' }] }
+  const slot = (level: number) => ({ key: `archetype:${level}:0`, category: 'archetype' as const, level })
+  expect(eligibleFeats(catalog, c, slot(4))).toContain(first)
+  expect(eligibleFeats(catalog, c, slot(4))).not.toContain(basic)
+  expect(eligibleFeats(catalog, c, slot(4))).not.toContain(higher)
+  const selected: Character = { ...c, feats: [...c.feats, { name: first.name, type: 'Archetype Feat', level: 4, slot: 'archetype:4:0' }] }
+  expect(featSelectionLevel(second, selected, catalog, 'archetype', slot(6))).toBe(6)
+  expect(featSelectionLevel(higher, selected, catalog, 'archetype', slot(8))).toBe(8)
+  expect(eligibleFeats(catalog, selected, slot(6))).toContain(second)
+  expect(eligibleFeats(catalog, selected, slot(6))).not.toContain(higher)
+  expect(eligibleFeats(catalog, selected, slot(8))).toContain(higher)
+  expect(eligibleFeats(catalog, selected, slot(8))).not.toContain(first)
+  const legacy: Character = { ...c, feats: [...c.feats, { name: basic.name, choice: first.name,
+    type: 'Archetype Feat', level: 4, slot: 'archetype:4:0' }] }
+  expect(featSelectionLevel(second, legacy, catalog, 'archetype', slot(6))).toBe(6)
+  expect(eligibleFeats(catalog, legacy, slot(4))).toContain(basic)
+})
+
+it('counts direct multiclass feats toward dedication requirements and wrapper prerequisites', () => {
+  const previous = getSettings().ignoreArchetypeFeatMinimums
+  onTestFinished(() => updateSettings({ ignoreArchetypeFeatMinimums: previous }))
+  updateSettings({ ignoreArchetypeFeatMinimums: false })
+  const mk = (name: string, level: number, traits: string[], data = {}): ContentEntry => ({ id: name, systems: ['pf2e'], kind: 'feat',
+    source: 'official', name, level, traits, description: '', data, effects: [], updatedAt: 1 })
+  const dedication = mk('Kineticist Dedication', 2, ['Archetype', 'Dedication'], { archetype: 'Kineticist' })
+  const otherDedication = mk('Rogue Dedication', 2, ['Archetype', 'Dedication'], { archetype: 'Rogue' })
+  const first = mk('Impulse One', 1, ['Kineticist'])
+  const second = mk('Impulse Two', 2, ['Kineticist'])
+  const advanced = mk('Advanced Element Control', 6, ['Archetype'], { archetype: 'Kineticist' })
+  const addElement = mk('Add Element', 8, ['Archetype'], { archetype: 'Kineticist', prerequisite: 'Advanced Element Control' })
+  const catalog = [dedication, otherDedication, first, second, advanced, addElement]
+  const c: Character = { ...base, className: 'Fighter', level: 8, feats: [
+    { name: dedication.name, type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' },
+    { name: first.name, type: 'Archetype Feat', level: 4, slot: 'archetype:4:0' },
+    { name: second.name, type: 'Archetype Feat', level: 6, slot: 'archetype:6:0' },
+  ] }
+  const slot = { key: 'archetype:8:0', category: 'archetype' as const, level: 8 }
+  expect(featSelectionPrerequisiteChecker(c, catalog, slot)(addElement).missing).toEqual([])
+  expect(featSelectionPrerequisiteChecker(c, catalog, slot)(otherDedication).missing).toEqual([])
+  const oneFeat = { ...c, feats: c.feats.slice(0, 2) }
+  expect(featSelectionPrerequisiteChecker(oneFeat, catalog, slot)(addElement).missing).toContain('Advanced Element Control')
+  expect(featSelectionPrerequisiteChecker(oneFeat, catalog, slot)(otherDedication).missing.join(' ')).toContain('1 more Kineticist archetype feat')
+})
+
 it('still lists direct Cleric feats with unmet prerequisites', () => {
   const mk = (id: string, name: string, level: number, traits: string[], data = {}): ContentEntry => ({ id, systems: ['pf2e'], kind: 'feat',
     source: 'official', name, level, traits, description: '', data, effects: [], updatedAt: 1 })

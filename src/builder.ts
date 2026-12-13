@@ -1084,6 +1084,7 @@ export const isGrantedSlot = (key: string) => /:g\d+$/.test(key) || key.startsWi
   || key.startsWith('skill:1:versatile-rogue:') || key.startsWith('skill:1:versatile-investigator:')
   || key.startsWith('skill:1:exceptional-artisan:')
   || key.startsWith('skill:1:natural-performer:') || key.startsWith('skill:1:pitborn:') || key.startsWith('skill:1:captain:')
+  || key.startsWith('skill:1:rogue-dedication:')
   || key.startsWith('skill:1:mechanic-ingenuity:')
   || key.startsWith('archetype:1:eldritch-trickster:') || key.startsWith('general:1:officer-education:')
   || key.startsWith('general:1:social-chameleon:') || key.startsWith('ancestry:1:social-chameleon:')
@@ -1369,6 +1370,14 @@ export function plannedSlots(c: Character, entries: ContentEntry[] = []): Planne
     slots.push({ key: `skill:1:captain:${feat.slot ?? 'unslotted'}`, category: 'skill', level,
       maxFeatLevel: 1, grantedBy: 'Captain Dedication' })
   }
+  for (const feat of activeFeatsNamed(c, 'Rogue Dedication')) {
+    if (!c.systems.includes('pf2e')) continue
+    const level = featTakenLevel(feat)
+    const group = `skill:${level}`
+    if (!groupOrder.has(group)) groupOrder.set(group, groupOrder.size)
+    slots.push({ key: `skill:1:rogue-dedication:${feat.slot ?? 'unslotted'}`, category: 'skill', level,
+      grantedBy: 'Rogue Dedication' })
+  }
   for (const feat of activeFeatsNamed(c, 'Pitborn')) {
     if (!c.systems.includes('pf2e')) continue
     const level = featTakenLevel(feat)
@@ -1571,7 +1580,14 @@ function missingDedicationOptions(entries: ContentEntry[], archetypes: string[])
 function archetypePrerequisites(c: Character, entries: ContentEntry[], slotKey: string, asArchetype: boolean, ignoreDedicationLock = false) {
   const selected = c.feats.filter((f) => f.slot !== slotKey).flatMap((f) => {
     const entry = byName(entries, 'feat', f.name)
-    return entry && archetypesOf(entry).length ? [{ entry, feat: f }] : []
+    if (!entry) return []
+    const directTrait = isDirectDedicationClassFeat(c, entry, f.slot)
+      ? entry.traits.find(trait => directClassTraits.has(trait.toLowerCase())
+        && c.feats.some(feat => feat.name.toLowerCase() === `${trait.toLowerCase()} dedication`
+          || trait.toLowerCase() === 'wizard' && feat.name === 'Spellshot Dedication'))
+      : undefined
+    const names = [...archetypesOf(entry), ...(directTrait ? [directTrait] : [])]
+    return names.length ? [{ entry: directTrait ? { ...entry, data: { ...entry.data, archetype: names.join(', ') } } : entry, feat: f }] : []
   })
   const granted = ['Starfinder Field Agent Dedication', 'Pathfinder Agent Dedication'].flatMap(name => activeFeatsNamed(c, name))
     .filter(feat => !c.feats.includes(feat)).flatMap(feat => {
@@ -1824,7 +1840,9 @@ export function featSelectionLevel(entry: ContentEntry, c: Character, entries: C
     && c.feats.filter(feat => feat.name === entry.name && feat.slot !== slot.key && featTakenLevel(feat) <= slot.level).length === 1) return 16
   const directClassTrait = category === 'archetype' && entry.systems.includes('pf2e')
     && !entry.traits.some(trait => /^(archetype|dedication)$/i.test(trait))
-    ? entry.traits.map(trait => trait.toLowerCase()).find(trait => directClassTraits.has(trait)) : undefined
+    ? entry.traits.map(trait => trait.toLowerCase()).find(trait => directClassTraits.has(trait)
+      && c.feats.some(feat => feat.name.toLowerCase() === `${trait} dedication`
+        || trait === 'wizard' && feat.name === 'Spellshot Dedication')) : undefined
   if (directClassTrait) {
     const owned = slot ? earlierDirectClassFeats(c, entries, slot, directClassTrait) : 0
     return owned === 0 && entry.level <= 2 ? 4 : Math.max(entry.level * 2, 6)
@@ -1957,7 +1975,19 @@ export function featPrerequisiteChecker(c: Character, entries: ContentEntry[], l
         ...character.feats.filter(feat => CLASS_FEAT_GRANTS[feat.name]
           && feat.choice && featTakenLevel(feat) <= Math.min(level, atLevel)).map(feat => ({
             name: feat.choice!, level: featTakenLevel(feat), category: 'class' as const,
-          }))],
+          })),
+        ...character.feats.flatMap(feat => {
+          const entry = byName(entries, 'feat', feat.name)
+          if (!feat.slot || !entry || !isDirectDedicationClassFeat(character, entry, feat.slot)) return []
+          const trait = entry.traits.map(value => value.toLowerCase()).find(value => directClassTraits.has(value)
+            && character.feats.some(dedication => dedication.name.toLowerCase() === `${value} dedication`
+              || value === 'wizard' && dedication.name === 'Spellshot Dedication'))
+          if (!trait) return []
+          const prior = earlierDirectClassFeats(character, entries, { key: feat.slot, level: featTakenLevel(feat) }, trait)
+          const name = Object.entries(CLASS_FEAT_GRANTS).find(([grant, className]) => className.toLowerCase() === trait
+            && (prior ? !isBasicClassFeatGrant(grant) : isBasicClassFeatGrant(grant)))?.[0]
+          return name ? [{ name, level: featTakenLevel(feat), category: 'archetype' }] : []
+        })],
         get stalwartDefenderGranted() { return activeHomebrewDedications(character).some(rule => rule.name === 'Stalwart Defender Dedication') },
         get cavalierGranted() { return activeHomebrewDedications(character).some(rule => rule.name === 'Cavalier Dedication') },
         get features() { return featureNames ??= [...features.map((feature) => feature.name), ...museFeats,
@@ -2756,7 +2786,7 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
     ...direct.filter(entry => !result.some(other => other.name === entry.name))]
 }
 
-// Directly offered Arcana/Dogma feats taken in earlier archetype slots: the first is Basic, later ones are Advanced.
+// The first directly selected class feat replaces the basic grant; later selections replace advanced grants.
 const earlierDirectCache = new WeakMap<Character, WeakMap<ContentEntry[], Map<string, number>>>()
 const directClassFeatCache = new WeakMap<ContentEntry[], Map<string, ContentEntry[]>>()
 function directClassFeats(entries: ContentEntry[], classTrait: string) {
@@ -2791,7 +2821,7 @@ function earlierDirectClassFeats(c: Character, entries: ContentEntry[], slot: { 
 function countEarlierDirectClassFeats(c: Character, entries: ContentEntry[], slot: { key: string; level: number }, classTrait: string) {
   const classFeats = directClassFeats(entries, classTrait)
   const basic = Object.entries(CLASS_FEAT_GRANTS).find(([name, trait]) =>
-    name.startsWith('Basic ') && trait.toLowerCase() === classTrait)?.[0]
+    isBasicClassFeatGrant(name) && trait.toLowerCase() === classTrait)?.[0]
   const selected = c.feats.find(feat => feat.slot === slot.key)
   const selectedDirect = !!selected && classFeats.some(entry => entry.name === selected.name)
   return c.feats.filter(feat => {
@@ -2804,7 +2834,7 @@ function countEarlierDirectClassFeats(c: Character, entries: ContentEntry[], slo
   }).length
 }
 
-// Basic/Advanced Arcana and Dogma are offered as the class feats they grant: the first is level 2 or lower, every later one (Advanced is repeatable) up to half the level.
+// The first class feat is level 2 or lower; later feats are limited to half the character level.
 function directDedicationClassFeats(c: Character, entries: ContentEntry[], slot: PlannedSlot, taken: Set<string>) {
   const found = new Map<string, ContentEntry>()
   for (const classTrait of new Set(Object.values(CLASS_FEAT_GRANTS))) {
@@ -2887,7 +2917,35 @@ export function avengerEldritchCastingClass(c: Character, entries: ContentEntry[
 
 export const CLASS_FEAT_GRANTS: Record<string, string> = Object.assign(Object.create(null), {
   'Basic Arcana': 'Wizard', 'Advanced Arcana': 'Wizard', 'Basic Dogma': 'Cleric', 'Advanced Dogma': 'Cleric',
+  'Basic Trickery': 'Rogue', 'Advanced Trickery': 'Rogue',
+  'Basic Concoction': 'Alchemist', 'Advanced Concoction': 'Alchemist',
+  'Spiritual Awakening': 'Animist', "Animist's Power": 'Animist',
+  'Basic Fury': 'Barbarian', 'Advanced Fury': 'Barbarian',
+  "Basic Muse's Whispers": 'Bard', "Advanced Muse's Whispers": 'Bard',
+  'Basic Devotion': 'Champion', 'Advanced Devotion': 'Champion',
+  'Basic Field Training': 'Commander', 'Advanced Field Training': 'Commander',
+  'Basic Wilding': 'Druid', 'Advanced Wilding': 'Druid',
+  'Basic Glory': 'Exemplar', 'Advanced Glory': 'Exemplar',
+  'Basic Maneuver': 'Fighter', 'Advanced Maneuver': 'Fighter',
+  'Basic Defender': 'Guardian', 'Advanced Defender': 'Guardian',
+  'Basic Shooting': 'Gunslinger', 'Advanced Shooting': 'Gunslinger',
+  'Basic Breakthrough': 'Inventor', 'Advanced Breakthrough': 'Inventor',
+  'Basic Deduction': 'Investigator', 'Advanced Deduction': 'Investigator',
+  'Through the Gate': 'Kineticist', 'Advanced Element Control': 'Kineticist',
+  'Basic Martial Magic': 'Magus', 'Advanced Martial Magic': 'Magus',
+  'Basic Kata': 'Monk', 'Advanced Kata': 'Monk',
+  'Basic Death Dealing': 'Necromancer', 'Advanced Death Dealing': 'Necromancer',
+  'Basic Mysteries': 'Oracle', 'Advanced Mysteries': 'Oracle',
+  'Basic Thoughtform': 'Psychic', 'Advanced Thoughtform': 'Psychic',
+  "Basic Hunter's Trick": 'Ranger', "Advanced Hunter's Trick": 'Ranger',
+  'Basic Rune Magic': 'Runesmith', 'Advanced Rune Magic': 'Runesmith',
+  'Basic Blood Potency': 'Sorcerer', 'Advanced Blood Potency': 'Sorcerer',
+  'Basic Synergy': 'Summoner', 'Advanced Synergy': 'Summoner',
+  'Basic Flair': 'Swashbuckler', 'Advanced Flair': 'Swashbuckler',
+  'Basic Thaumaturgy': 'Thaumaturge', 'Advanced Thaumaturgy': 'Thaumaturge',
+  'Basic Witchcraft': 'Witch', 'Advanced Witchcraft': 'Witch',
 })
+const isBasicClassFeatGrant = (name: string) => name.startsWith('Basic ') || name === 'Through the Gate' || name === 'Spiritual Awakening'
 const directClassTraits = new Set(Object.values(CLASS_FEAT_GRANTS).map(name => name.toLowerCase()))
 
 export function hasHuntPrey(c: Character, entries: ContentEntry[]) {
@@ -2944,6 +3002,13 @@ function ancestrySkillBefore(c: Character, entries: ContentEntry[], index: numbe
   const feats = c.feats.filter((other, i) => i !== index
     && (featTakenLevel(other) < level || featTakenLevel(other) === level && i < index))
   return ranksAt({ ...c, level, feats }, entries)
+}
+
+function rogueDedicationSkillOptions(c: Character, entries: ContentEntry[], index: number, level: number) {
+  const prior = { ...c, level: Math.min(c.level, level), feats: c.feats.filter((feat, i) => i !== index
+    && (featTakenLevel(feat) < level || featTakenLevel(feat) === level && (index < 0 || i < index))) }
+  const ranks = ranksAt(prior, entries)
+  return ['Stealth', 'Thievery'].filter(skill => !(ranks[skill] ?? 0))
 }
 
 const QUAH_BOND_SKILLS: Record<string, string> = {
@@ -3144,6 +3209,11 @@ export function despoilerMawStats(name: string, level = 0) {
 export function featChoiceOptions(name: string, c: Character, entries: ContentEntry[], slotKey: string, selectedIndex?: number,
   category?: FeatSlotCategory): string[] | undefined {
   const index = selectedIndex ?? c.feats.findIndex((feat) => feat.slot === slotKey)
+  if (name === 'Rogue Dedication' && c.systems.includes('pf2e')) {
+    const level = index >= 0 ? featTakenLevel(c.feats[index]) : Number(slotKey.split(':')[1]) || c.level
+    const options = rogueDedicationSkillOptions(c, entries, index, level)
+    return options.length ? options : undefined
+  }
   if (['Pathfinder Agent Dedication', 'Wayfinder Resonance Tinkerer'].includes(name) && c.systems.includes('pf2e')) return undefined
   if (name === 'Quah Bond' && c.systems.includes('pf2e')) return Object.keys(QUAH_BOND_SKILLS)
   if (name === VERSATILE_THESIS_FEAT.name) return versatileThesisOptions(c, index)
@@ -3283,7 +3353,7 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
   if (CLASS_FEAT_GRANTS[name] && c.systems.includes('pf2e')) {
     const choiceLevel = index >= 0 ? featTakenLevel(c.feats[index])
       : Number(/^[^:]+:(\d+)/.exec(slotKey)?.[1]) || c.level
-    const level = name.startsWith('Basic ') ? 2 : Math.floor(choiceLevel / 2)
+    const level = isBasicClassFeatGrant(name) ? 2 : Math.floor(choiceLevel / 2)
     if (level < 1) return []
     const used = new Set(c.feats.filter((feat, featIndex) => featIndex !== index
       && CLASS_FEAT_GRANTS[feat.name] && feat.choice).map(feat => feat.choice!))
@@ -6173,7 +6243,10 @@ export function subclassOptions(c: Character, entries: ContentEntry[]) {
     && entry.data.subclass_type !== 'fatal-method'
     && !(c.className === 'Wizard' && entry.systems.includes('pf2e') && LEGACY_WIZARD_SCHOOLS.has(entry.name))
     && entry.systems.some(system => c.systems.includes(system)))
-  const result = [...options, ...(c.systems.includes('sf2e') ? STARFINDER_SUBCLASSES.filter(entry =>
+  const remasteredMagus = c.className === 'Magus' ? new Set(options.filter(entry => entry.source === 'official'
+    && String(entry.data.sourceBook ?? '').includes('Impossible Magic')).map(entry => entry.name)) : new Set<string>()
+  const result = [...options.filter(entry => !(entry.source === 'official' && remasteredMagus.has(entry.name)
+    && !String(entry.data.sourceBook ?? '').includes('Impossible Magic'))), ...(c.systems.includes('sf2e') ? STARFINDER_SUBCLASSES.filter(entry =>
     entry.data.class === c.className && !options.some(existing => existing.name === entry.name && existing.systems.includes('sf2e'))) : [])]
     .sort((a, b) => a.name.localeCompare(b.name))
   cache.set(key, result)
@@ -6623,6 +6696,12 @@ const rankDependentFeats = new Set(['Quah Bond', 'Dwarven Lore', 'Clan Lore', 'L
 function skillTrainingSkills(c: Character, entries: ContentEntry[]) {
   const skills = new Set(statDefs(c).filter((stat) => stat.kind === 'skill').map((stat) => stat.name))
   const trained = activeFeatsNamed(c, 'Skill Training').flatMap((feat) => feat.choice && skills.has(feat.choice) ? [feat.choice] : [])
+  c.feats.forEach((feat, index) => {
+    if (feat.name !== 'Rogue Dedication' || !c.systems.includes('pf2e') || featTakenLevel(feat) > c.level) return
+    const options = rogueDedicationSkillOptions(c, entries, index, featTakenLevel(feat))
+    const choice = feat.choice && options.includes(feat.choice) ? feat.choice : options.length === 1 ? options[0] : undefined
+    if (choice) trained.push(choice)
+  })
   c.feats.forEach((feat, index) => {
     if (feat.name !== 'Quah Bond') return
     const skill = quahBondSkill(c, entries, index)
@@ -8906,6 +8985,8 @@ export function armorClassBreakdown(c: Character, entries: ContentEntry[]): Tota
   const parry = parryBonus(c, entries)
   const candidates = [
     { label: 'Raised shield', value: raised },
+    { label: 'Raised tome', value: c.systems.includes('pf2e') && activeFeatsNamed(c, 'Raise a Tome').length
+      && isFeatEffectActive(c, 'Raise a Tome') ? 2 : 0 },
     { label: 'Raised dermal plating', value: hasDermalPlating(c)
       && c.dermalPlating?.raised && !c.dermalPlating.damaged ? 1 : 0 },
     { label: 'Raise Shield cantrip', value: raisedCantrip },
@@ -12817,6 +12898,12 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     && /^1d4 bludgeoning$/i.test(String(entry.data.damage ?? ''))) {
     entry = { ...entry, data: { ...entry.data, damage: '1d6 bludgeoning' } }
   }
+  const arcaneFists = c.systems.includes('pf2e') && activeFeatsNamed(c, 'Arcane Fists').length > 0
+  if (entry && !formAttack && arcaneFists && weaponCategory(entry) === 'Unarmed') {
+    entry = { ...entry, traits: entry.traits.some(trait => /^arcane$/i.test(trait)) ? entry.traits : [...entry.traits, 'Arcane'],
+      data: entry.name === FIST.name && /^1d4 bludgeoning$/i.test(String(entry.data.damage ?? ''))
+        ? { ...entry.data, damage: '1d6 bludgeoning' } : entry.data }
+  }
   if (entry && w.id === ENERGY_BLAST.id) entry = { ...entry, data: { ...entry.data, damage: c.level >= 20 ? '4d8 fire' : '3d8 fire' } }
   if (entry && w.id === SKYFIRE_WING.id) {
     const dice = skyfireDice(c)
@@ -13402,6 +13489,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
         && !traits.includes('parry') ? ['Parry'] : []),
       ...(jousting && !traits.some((trait) => /^jousting\b/.test(trait)) ? ['Jousting'] : [])])].sort((a, b) => a.localeCompare(b)),
     criticalSpecialization: !formAttack && w.id !== venomousVeskJaws.id && (nephilimBrutality || hydraulicFist || witchAttackIds.has(w.id) && w.id !== witchQuills.id || isBlessedArmament(c, entries, w) || !!familiarity?.criticalSpecialization
+      || arcaneFists && c.level >= 5 && String(entry?.data.weapon_group ?? '').toLowerCase() === 'brawling'
       || c.systems.includes('pf2e') && rogueRackets(c, entries).includes('Avenger') && isFavoredWeapon(c, entries, w.name)
       || c.systems.includes('pf2e') && entry?.systems.includes('pf2e') && c.level >= 5
         && getSettings().unconventionalWeaponCriticalSpecialization && !!unconventionalWeapon(c, entries, entry)
@@ -13483,6 +13571,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
       ],
       notes: [
         `Multiple attack penalty: 0/${signed(-mapStep)}/${signed(-2 * mapStep)}${agileGrace ? ' (Agile Grace)' : agile ? ' (Agile)' : ''}.`,
+        ...(arcaneFists && !formAttack && category === 'Unarmed' ? ['Arcane Fists: no penalty for making a lethal attack with this unarmed attack.'] : []),
         ...(w.id === solarianFlare.id && c.systems.includes('sf2e') && activeFeatsNamed(c, 'Homing Mote').length
           ? ['Homing Mote: ignore the target’s concealment and cover within the first range increment.'] : []),
         ...(c.systems.includes('sf2e') && c.className === 'Operative' && !formAttack
@@ -13666,6 +13755,9 @@ export const additionalSkillCount = (c: Character, entries: ContentEntry[]) =>
       if (['Tattooed Historian Dedication', 'Captain Dedication'].includes(feat.name) && c.systems.includes('pf2e')) {
         return total + 1
       }
+      if (feat.name === 'Rogue Dedication' && c.systems.includes('pf2e')) {
+        return total + 1 + Number(rogueDedicationSkillOptions(c, entries, index, featTakenLevel(feat)).length === 0)
+      }
       if (c.systems.includes('sf2e') && feat.name === 'Mutantest Goblin' && feat.choice === 'Chromatophores') {
         const choice = c.automaticFeatChoices?.[mutantestSkillChoiceKey(feat, index)]
         if (choice && mutantestSkillOptions(c, entries, index).includes(choice)) return total
@@ -13717,7 +13809,8 @@ function trainedSkillFeatBonus(c: Character, entries: ContentEntry[]) {
   return c.feats.reduce((total, selected) => {
     if (featTakenLevel(selected) > c.level) return total
     if (selected.name === 'Skill Download' || selected.name === 'Consult the Stars'
-      || selected.name === 'Tattooed Historian Dedication' || selected.name === 'Captain Dedication') return total
+      || selected.name === 'Tattooed Historian Dedication' || selected.name === 'Captain Dedication'
+      || selected.name === 'Rogue Dedication' && c.systems.includes('pf2e')) return total
     if (selected.name === 'Natural Skill') return total + 2
     if (selected.name === "Officer's Education") return total + (activeFeatsNamed(c, selected.name).slice(0, 2).includes(selected) ? 2 : 0)
     if (selected.name === 'Ancestral Longevity') return total + 1

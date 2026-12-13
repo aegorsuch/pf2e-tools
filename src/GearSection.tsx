@@ -14,7 +14,7 @@ import { damageGroupingType, DamageRoll, MultipleDamageRoll, spellDamage } from 
 import { activeEnergyMutagen } from './mutagens'
 import { shieldDamageChange, shieldTemporaryHp } from './builder'
 import { ABILITY_LABEL, APEX_AUGMENTATIONS, MOBILITY_ENHANCER_SPEEDS, activeApexAugmentation, armorBulk, armorStrengthMet, installedApexAugmentations } from './builder'
-import { activeAnimalFeatures, barbarianInstinct, canUseEmptyQuiver, canUseStabbingShot, classDifficultyClass, classHandwrapKind, giantRageEnlargesWeapon, isGiantWeapon, lethalFistTekkoKagi, weaponStackQuantity } from './builder'
+import { activeAnimalFeatures, barbarianInstinct, canUseEmptyQuiver, canUseStabbingShot, classDifficultyClass, classHandwrapKind, giantRageEnlargesWeapon, isGiantWeapon, lethalFistTekkoKagi, spellDifficultyClass, weaponStackQuantity } from './builder'
 import { addBombEquipment, gradedItemBase, isLowestGrade, setBombEquipmentQty } from './gradedItems'
 import { preparedByCategory } from './FormulasSection'
 import { equipmentDisplayName, specificMagicItemName } from './equipmentGroups'
@@ -2132,7 +2132,9 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             || !!areaTrait && !!summary.attack.entry?.systems.includes('sf2e')
             || c.systems.includes('sf2e') && (summary.weapon.id.startsWith('sf2e:corpsefolk:') || isCorpsefolkKnife(summary.weapon.id))
           const tekko = /^tekko-kagi$/i.test(String(summary.attack.entry?.data.named_weapon_base ?? summary.attack.entry?.name ?? '').trim())
-          const dc = classDifficultyClass(c, entries)
+          const arcaneFists = c.systems.includes('pf2e') && c.level >= 5 && activeFeatsNamed(c, 'Arcane Fists').length > 0
+            && String(summary.attack.entry?.data.weapon_group ?? '').trim().toLowerCase() === 'brawling'
+          const dc = arcaneFists ? spellDifficultyClass(c, entries) : classDifficultyClass(c, entries)
           const corpsefolkBrawling = c.systems.includes('sf2e') && summary.attack.criticalSpecialization
             && (summary.weapon.id.startsWith('sf2e:corpsefolk:') || summary.attack.entry?.data.granted_by_feat === 'Bone Shards')
           const specialization = c.systems.includes('pf2e') && summary.attack.entry?.systems.includes('pf2e')
@@ -2142,7 +2144,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               || c.className === 'Fighter' && c.level >= 5 && summary.attack.rank >= 3
               || c.level >= 5 && classCriticalSpecialization(c, summary.attack, weaponCategory(summary.attack.entry), String(summary.attack.entry?.data.weapon_group ?? '').trim(), !!summary.attack.entry && isRanged(summary.attack.entry)))
           const group = String(summary.attack.entry?.data.weapon_group ?? '').trim()
-          const dcText = dc === undefined ? 'save against your class DC' : `DC ${dc}`
+          const dcText = dc === undefined ? `save against your ${arcaneFists ? 'spell' : 'class'} DC` : `DC ${dc}`
           const diceCount = Number(/^(\d+)d/.exec(summary.attack.damage ?? '')?.[1] ?? 1)
           const grievous = summary.weapon.runes.some(rune => runeName(rune) === 'Grievous'
             && weaponRuneActive(entries, summary.weapon, rune))

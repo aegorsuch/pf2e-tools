@@ -367,6 +367,14 @@ function ancestryFeatureRows(entry: ContentEntry | undefined, c: Character, entr
 
 type EquipmentRow = { item: Character['equipment'][number]; index: number; entry?: ContentEntry }
 const itemCountLabel = (count: number) => `${count} ${count === 1 ? 'Item' : 'Items'}`
+export function sneakAttackerFeature(c: Character): ContentEntry | undefined {
+  const feat = c.systems.includes('pf2e') && c.className !== 'Rogue' ? activeFeatsNamed(c, 'Sneak Attacker')[0] : undefined
+  if (!feat) return undefined
+  return { id: 'sneak-attacker-feature', systems: ['pf2e'], kind: 'classFeature', source: 'official',
+    name: 'Sneak Attack', level: featTakenLevel(feat), traits: [], data: {}, effects: [], updatedAt: 0,
+    description: `Against an off-guard creature, an agile or finesse melee weapon or unarmed attack, or a ranged weapon or unarmed attack, deals an extra ${c.level >= 6 ? '1d6' : '1d4'} precision damage. A thrown melee weapon must also be agile or finesse.` }
+}
+
 export function armorHeaderLabel(c: Character, entries: ContentEntry[]) {
   const worn = wornArmor(c, entries)
   if (!worn) return itemCountLabel(ownedArmors(c, entries).length)
@@ -1299,6 +1307,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
                 { entry: { ...subclass, description: MYSTIC_CONNECTIONS[subclass.name].perfectHarmony }, label: `${subclass.name} Perfect Harmony`, level: 19 },
               ].filter(row => row.level <= c.level) : []),
               ...(c.className === 'Operative' && c.systems.includes('sf2e') ? [{ entry: AIM, label: 'Aim', level: 1 }] : []),
+              ...[sneakAttackerFeature(c)].flatMap(entry => entry ? [{ entry, label: entry.name, level: entry.level }] : []),
               ...(c.className === 'Operative' && c.systems.includes('sf2e') ? [
                 ...(subclass ? [{ entry: subclass, level: 1 }] : []),
                 ...additionalOperativeSpecializations.map(entry => ({ entry, level: featTakenLevel(

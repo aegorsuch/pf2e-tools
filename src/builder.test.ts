@@ -429,6 +429,49 @@ it('grants Captain Dedication a trained token and a constrained bonus skill feat
   expect(plannedSlots({ ...c, level: 1 }, entries).some(s => s.grantedBy === 'Captain Dedication')).toBe(false)
 })
 
+it('grants Rogue Dedication skill training and a bonus skill feat', () => {
+  const feat = { name: 'Rogue Dedication', type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' }
+  const c: Character = { ...base, level: 2, feats: [feat] }
+  const baseline = skillRankBudget({ ...c, feats: [] }, []).trained
+  expect(featChoiceOptions(feat.name, c, [], feat.slot)).toEqual(['Stealth', 'Thievery'])
+  expect(skillRankBudget(c, []).trained).toBe(baseline + 1)
+  expect(ranksAt({ ...c, feats: [{ ...feat, choice: 'Stealth' }] }, []).Stealth).toBe(1)
+  const one = entry('background', 'Scout', { skill: 'Stealth' })
+  expect(ranksAt({ ...c, background: one.name }, [one]).Thievery).toBe(1)
+  const both = entry('background', 'Burglar', { skill: 'Stealth, Thievery' })
+  const trained = { ...c, background: both.name }
+  expect(featChoiceOptions(feat.name, trained, [both], feat.slot)).toBeUndefined()
+  expect(skillRankBudget(trained, [both]).trained).toBe(skillRankBudget({ ...trained, feats: [] }, [both]).trained + 2)
+  const slot = plannedSlots(c, []).find(s => s.grantedBy === 'Rogue Dedication')
+  expect(slot).toMatchObject({ category: 'skill', level: 2 })
+  expect(plannedSlots({ ...c, level: 1 }, []).some(s => s.grantedBy === 'Rogue Dedication')).toBe(false)
+  expect(skillRankBudget({ ...c, level: 1 }, []).trained).toBe(skillRankBudget({ ...c, level: 1, feats: [] }, []).trained)
+})
+
+it('applies Arcane Fists to unarmed attacks and brawling critical specialization', () => {
+  const c: Character = { ...base, className: 'Magus', level: 5,
+    feats: [{ name: 'Arcane Fists', type: 'Class Feat', level: 1, slot: 'class:1:0' }] }
+  const fist = { id: 'fist', name: 'Fist', potency: 0, striking: 0, runes: [] }
+  const brawling = entry('weapon', 'Knuckles', { weapon_category: 'Simple', weapon_group: 'Brawling', damage: '1d4 bludgeoning' })
+  const other = entry('weapon', 'Sword', { weapon_category: 'Simple', weapon_group: 'Sword', damage: '1d6 slashing' })
+  expect(weaponAttack(c, [], fist)).toMatchObject({ damage: expect.stringContaining('d6'),
+    traits: expect.arrayContaining(['Arcane']), criticalSpecialization: true })
+  expect(weaponAttack({ ...c, level: 4 }, [], fist).criticalSpecialization).toBe(false)
+  expect(weaponAttack(c, [brawling], { ...fist, id: 'knuckles', name: brawling.name }).criticalSpecialization).toBe(true)
+  expect(weaponAttack(c, [other], { ...fist, id: 'sword', name: other.name }).criticalSpecialization).toBe(false)
+  expect(weaponAttack({ ...c, feats: [] }, [], fist).traits).not.toContain('Arcane')
+})
+
+it('applies raised tome AC as a non-stacking circumstance bonus', () => {
+  const c: Character = { ...base, className: 'Magus', level: 2,
+    feats: [{ name: 'Raise a Tome', type: 'Class Feat', level: 1, slot: 'class:1:0' }] }
+  const raised = { ...c, activeFeatEffects: ['Raise a Tome'] }
+  expect(armorClass(raised, []) - armorClass(c, [])).toBe(2)
+  expect(armorClass({ ...raised, feats: [] }, [])).toBe(armorClass({ ...c, feats: [] }, []))
+  const shield = { id: 'shield', name: 'Steel Shield', hardness: 5, hp: 20, damage: 0, raised: true, equipped: true }
+  expect(armorClass({ ...raised, shield }, [])).toBe(armorClass({ ...c, shield }, []))
+})
+
 it("grants Inscribed with Elders' Deeds a normal first-level ancestry slot", () => {
   const source = { name: "Inscribed with Elders' Deeds", type: 'Archetype Feat', level: 6, slot: 'archetype:6:0' }
   const c: Character = { ...base, level: 6, ancestry: 'Human', feats: [source] }

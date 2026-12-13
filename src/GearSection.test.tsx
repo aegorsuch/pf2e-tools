@@ -268,6 +268,16 @@ it('shows brawling critical effects against hunted prey when ranger specializati
   }
 })
 
+it('uses spell DC for Arcane Fists brawling critical specialization', () => {
+  const brawling = { ...weapon, name: 'Knuckles', data: { weapon_category: 'Simple', weapon_group: 'Brawling', damage: '1d4 bludgeoning' } }
+  const magus: ContentEntry = { ...weapon, id: 'magus', name: 'Magus', kind: 'class', data: { tradition: 'Arcane' } }
+  const c: Character = { ...character([]), className: 'Magus', level: 5, abilities: { str: 10, dex: 10, con: 10, int: 18, wis: 10, cha: 10 },
+    feats: [{ name: 'Arcane Fists', type: 'Class Feat', level: 1, slot: 'class:1:0' }],
+    weapons: [{ id: 'knuckles', name: brawling.name, potency: 0, striking: 0, runes: [] }] }
+  const markup = renderToStaticMarkup(<WeaponList c={c} entries={[brawling, magus]} save={() => {}} />)
+  expect(markup).toContain('Fortitude DC 21')
+})
+
 it('shows sword critical effects when specialization is available', () => {
   const sword = { ...weapon, name: 'Longsword', data: { weapon_category: 'Martial', weapon_group: 'Sword', damage: '1d8 slashing' } }
   const c: Character = { ...character([]), className: 'Ranger', level: 5, huntPreyActive: true,

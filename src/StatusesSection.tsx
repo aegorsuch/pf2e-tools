@@ -364,7 +364,7 @@ export function activeStatusNames({ c, entries }: Pick<SectionProps, 'c' | 'entr
       .filter(name => name === 'Sacred Defense' ? false : name === 'Cloud Array'
       ? c.systems.includes('sf2e') && !!activeFeatsNamed(c, name).length
       : name === 'Opening Sprint' ? !!activeFeatsNamed(c, name).length
-      : name === 'Telluric Power' ? c.systems.includes('pf2e') && !!activeFeatsNamed(c, name).length : true),
+      : name === 'Telluric Power' || name === 'Raise a Tome' ? c.systems.includes('pf2e') && !!activeFeatsNamed(c, name).length : true),
     ...(c.zealousConvictionRank !== undefined ? ['Zealous Conviction'] : []),
     ...(activeFeatsNamed(c, 'Favored Terrain').length && isFeatEffectActive(c, 'Favored Terrain') ? ['Favored Terrain'] : []),
     ...(['frightened', 'sickened', 'enfeebled', 'doomed', 'drained'] as const).flatMap(name =>
@@ -848,6 +848,12 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
         onChange={event => { if (!shieldAlwaysRaisedSource(c)) save(shieldRaisedChange(c, event.target.checked)) }} />
       {' '}<EntryDescription name={defense.shieldLabel} entry={RAISE_SHIELD} entries={entries} character={c}
         buttonSuffix={` (+${shieldAcBonus(c, entries)} AC)`} className="spell-action-button" /></span> }] : []),
+    ...(c.systems.includes('pf2e') && activeFeatsNamed(c, 'Raise a Tome').length ? [{ name: 'Raise a Tome', element: <span>
+      <input type="checkbox" aria-label="Raise a Tome status" checked={isFeatEffectActive(c, 'Raise a Tome')}
+        onChange={event => save(featEffectChange(c, 'Raise a Tome', event.target.checked))} />{' '}
+      <EntryDescription name="Raise a Tome" entry={{ ...RAISE_SHIELD, id: 'action:raise-tome', name: 'Raise a Tome',
+        description: 'Raise a wielded book to gain +2 circumstance AC and +1 circumstance to Recall Knowledge checks to identify creatures related to its subject. If you have Shield Block, the tome has Hardness 3, HP 12, and BT 6.' }}
+        entries={entries} character={c} buttonSuffix=" (+2 AC)" className="spell-action-button" /></span> }] : []),
     ...(hasDermalPlating(c) ? [{ name: 'Raise Dermal Plating',
       element: <DermalPlatingToggle c={c} save={save} context="status" /> }] : []),
     ...(defense.boneShield ? [{ name: 'Raise Bone Shield', element: <label><input type="checkbox" aria-label="Raise Bone Shield status"

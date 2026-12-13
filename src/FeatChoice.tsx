@@ -590,7 +590,7 @@ export function FeatChoice({ c, entries, save, index }: SectionProps & { index: 
   }
   const atavism = feat.name === 'Elf Atavism' || feat.name === 'Elven Atavism'
   const wanderingHeart = feat.name === 'Wandering Heart'
-  if (atavism || wanderingHeart || ['Adopted Ancestry', 'Skill Training', 'Weapon Proficiency', 'Technomagical Scrapper', 'Exceptional Artisan', 'Pathfinder Agent Dedication'].includes(feat.name)) {
+  if (atavism || wanderingHeart || ['Adopted Ancestry', 'Skill Training', 'Weapon Proficiency', 'Technomagical Scrapper', 'Exceptional Artisan', 'Pathfinder Agent Dedication', 'Rogue Dedication'].includes(feat.name)) {
     const options = featChoiceOptions(feat.name, c, entries, feat.slot ?? '', index)
     if (!options) return null
     const label = atavism || wanderingHeart ? 'heritage' : feat.name === 'Adopted Ancestry' ? 'ancestry'
