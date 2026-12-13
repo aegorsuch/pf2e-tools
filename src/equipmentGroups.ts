@@ -99,6 +99,9 @@ export function specificMagicItemName(entry: ContentEntry | undefined, name = en
   if (/^Skyrider Sword(?: \(Greater\))?$/.test(sourceName) && entry?.data.named_weapon_base)
     return sourceName.replace('Sword', String(entry.data.named_weapon_base))
   if (sourceName === 'Axe of the Dwarven Lords') return sourceName
+  if (sourceName === 'Chain of Command') return 'Spiked Chain of Command'
+  if (sourceName === 'Soul Chain') return 'Soul Spiked Chain'
+  if (sourceName === 'Vine of Roses') return 'Spiked Chain of Roses'
   const rawBase = String(entry?.data.named_armor_base ?? entry?.data.named_weapon_base
     ?? (entry?.data.named_shield || sourceName === 'Scale of Igroon' ? 'Shield' : ''))
   const base = !!entry?.data.named_armor_elven && rawBase === 'Chain Shirt' ? 'Elven Chain Shirt' : rawBase

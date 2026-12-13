@@ -15,7 +15,7 @@ export function briarSharpnessPoints(value: number | undefined) {
   return value !== undefined && Number.isSafeInteger(value) && value >= 0 ? Math.min(value, BRIAR_MAX_SHARPNESS) : 0
 }
 
-const basePattern = "Exquisite Sword Cane Sheath|Exquisite Sword Cane|Sawtooth Saber|Dagger|(?:Composite )?(?:Shortbows?|Longbows?)|Dancer['\u2019]s Spear|Dwarven War ?Axe|Elven Curve Blade|Bastard Sword|Dueling Pistol|Fighting Fan|Light Hammer|Gun Sword|Longsword|Shortsword|Greatsword|Greataxe|Morningstar|Longspear|Guisarme|Glaive|Rapier|Scimitar|Spear|Club|Dart|Hatchet|Spiked Gauntlet|Javelin|Harpoon|Earthbreaker|Kukri|Tekko-Kagi|Scythe"
+const basePattern = "Exquisite Sword Cane Sheath|Exquisite Sword Cane|Sawtooth Saber|Dagger|(?:Composite )?(?:Shortbows?|Longbows?)|Dancer['\u2019]s Spear|Dwarven War ?Axe|Elven Curve Blade|Bastard Sword|Dueling Pistol|Fighting Fan|Light Hammer|Gun Sword|Longsword|Shortsword|Greatsword|Greataxe|Morningstar|Longspear|Guisarme|Glaive|Rapier|Scimitar|Spear|Club|Dart|Hatchet|Spiked Gauntlet|Javelin|Harpoon|Earthbreaker|Kukri|Tekko-Kagi|Scythe|Spiked Chain"
 const weaponBase = new RegExp(`\\bBase Weapon\\s+(${basePattern})\\b`, 'i')
 const enchantment = new RegExp(`\\+([1-4])\\s+([^.!?\\n]{0,100}?)\\b(?:${basePattern})\\b`, 'i')
 const BASES: Record<string, string[]> = {
@@ -32,6 +32,9 @@ const BASES: Record<string, string[]> = {
   'Blade of Fallen Stars': ['Gun Sword (Melee)', 'Gun Sword (Ranged)'],
   'Final Stand': ['Rapier'],
   Briar: ['Bastard Sword', 'Greatsword'],
+  'Chain of Command': ['Spiked Chain'],
+  'Soul Chain': ['Spiked Chain'],
+  'Vine of Roses': ['Spiked Chain'],
   'Axe of the Dwarven Lords': ['Dwarven Waraxe'],
   'Azlanti Diamond': ['Longsword'],
   Blackaxe: ['Greataxe'],
