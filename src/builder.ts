@@ -11566,10 +11566,11 @@ export function effectiveHandwraps(c: Character, entries: ContentEntry[] = []): 
   const free = [...(potency >= 2 ? ['Grappling'] : []), ...(potency >= 3
     ? [mutagenist ? c.level >= 15 ? 'Corrosive (Greater)' : 'Corrosive' : 'Shoving'] : [])]
   const runeLimit = maxPropertyRunes(potency, 'Orichalcum')
+  const savedRunes = upgradeRunes(entries, 'Weapon', handwraps.runes, c.level)
   const runes = free.length
-    ? [...free, ...handwraps.runes.filter(rune => !free.some(fixed => runeBaseName(fixed) === runeBaseName(rune))
+    ? [...free, ...savedRunes.filter(rune => !free.some(fixed => runeBaseName(fixed) === runeBaseName(rune))
       && !(mutagenist && potency >= 3 && runeBaseName(rune) === 'Shoving'))].slice(0, runeLimit)
-    : handwraps.runes
+    : savedRunes
   return { ...handwraps, material: 'Orichalcum', potency, striking: Math.max(handwraps.striking, automatic.striking), runes }
 }
 

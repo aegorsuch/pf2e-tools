@@ -87,6 +87,18 @@ it('renders Bone Shards area and critical damage in both weapon views', () => {
   }
 })
 
+it('upgrades handwraps Decaying to Greater at level 15 for Bone Shards crit damage', () => {
+  const pf = mapAonHits(JSON.parse(pfSnapshot).filter((hit: { _source?: { name?: string } }) =>
+    ['Decaying', 'Decaying (Greater)'].includes(String(hit._source?.name))), 'pf2e')
+  const all = [...entries, ...pf]
+  const c = { ...base, level: 15, feats: [feat('Bone Shards', '', 'ancestry:13:0')],
+    handwraps: { potency: 3, striking: 3, runes: ['Decaying'] } }
+  const weapons = ownedWeapons(c, all).filter(w => w.name === 'Bone Shards')
+  const html = renderToStaticMarkup(<WeaponList c={{ ...c, weapons }} entries={all} save={() => {}} />)
+  expect(html).toContain('Crit Damage: 4d4 Persistent Void.')
+  expect(html).not.toContain('Decaying: 2d4 persistent void damage')
+})
+
 it('offers distinct repeat choices and enforces lineage exclusivity including the biting exception', () => {
   const first = { key: 'ancestry:1:0', category: 'ancestry' as const, level: 1 }
   const later = { key: 'ancestry:5:0', category: 'ancestry' as const, level: 5 }

@@ -284,14 +284,17 @@ function highestPersistent<T>(items: T[], valueOf: (item: T) => string) {
   })
 }
 
+const CRITICAL_DAMAGE = /\bcritical hit:\s*(\d+(?:d\d+)?\s+(?:persistent\s+)?\w+)\s+(?:damage|instead)|\b(\d+(?:d\d+)?\s+(?:persistent\s+)?\w+)\s+damage on a critical hit/gi
+// Merged same-damage runes (e.g. Decaying and Decaying (Greater)) concatenate notes, so collect every crit match.
+const criticalDamages = (note: string) => [...note.matchAll(CRITICAL_DAMAGE)].map(match => match[1] ?? match[2])
+
 function weaponCriticalDetails(parts: DamagePart[], animalStrength: boolean, groupEffects: { source: string; text: string }[], groupBleed?: number, bleedSides = 6, omitFlamingNote = false) {
   const criticalParts = parts.filter(part => /\bcritical hit\b/i.test(part.note ?? ''))
   if (!criticalParts.length && !animalStrength && !groupEffects.length && groupBleed === undefined) return undefined
   const damage = parts.flatMap(part => {
     const note = part.note ?? ''
-    const critical = /\bcritical hit:\s*(\d+(?:d\d+)?\s+(?:persistent\s+)?\w+)\s+(?:damage|instead)/i.exec(note)
-      ?? /\b(\d+(?:d\d+)?\s+(?:persistent\s+)?\w+)\s+damage on a critical hit/i.exec(note)
-    if (critical) return [formatDamageTypes(critical[1])]
+    const critical = criticalDamages(note)
+    if (critical.length) return critical.map(formatDamageTypes)
     return /^\d+(?:d\d+)?\s+persistent\s+\w+$/i.test(part.value) ? [formatDamageTypes(part.value)] : []
   })
   if (animalStrength) damage.push('1d6 Persistent Bleed')
@@ -329,10 +332,9 @@ function criticalDamageParts(parts: DamagePart[], animalStrength: boolean, knife
   const seen = new Set<string>()
   const result = parts.flatMap(part => {
     const note = part.note ?? ''
-    const critical = /\bcritical hit:\s*(\d+(?:d\d+)?\s+(?:persistent\s+)?\w+)\s+(?:damage|instead)/i.exec(note)
-      ?? /\b(\d+(?:d\d+)?\s+(?:persistent\s+)?\w+)\s+damage on a critical hit/i.exec(note)
+    const critical = criticalDamages(note)
     const persistent = /^(\d+(?:d\d+)?\s+persistent\s+\w+)$/i.test(part.value)
-    const value = persistent && critical ? critical[1] : part.value
+    const value = persistent && critical.length ? highestPersistent(critical, item => item)[0] : part.value
     const add = (value: string, criticalBonus = false): DamagePart[] => {
       const key = value.toLowerCase()
       if (/\bpersistent\b/i.test(value)) {
@@ -342,7 +344,7 @@ function criticalDamageParts(parts: DamagePart[], animalStrength: boolean, knife
       return [{ ...part, value, criticalBonus, multiplier: criticalBonus || /\bpersistent\b|\bsplash\b/i.test(value)
         || part.source === 'Boost' ? 1 : 2 }]
     }
-    return [...add(value), ...(critical && !persistent ? add(critical[1], true) : [])]
+    return [...add(value), ...(persistent ? [] : critical.flatMap(item => add(item, true)))]
   })
   if (animalStrength && !seen.has('1d6 persistent bleed'))
     result.push({ source: 'Animal Strength', value: '1d6 persistent bleed', multiplier: 1, criticalBonus: true })
