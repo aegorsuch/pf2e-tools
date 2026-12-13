@@ -643,6 +643,26 @@ export function officerEducationSlots(c: Character) {
     level: featTakenLevel(feat),
   }))
 }
+export function skillMasterySlots(c: Character) {
+  if (!c.systems.includes('pf2e')) return []
+  return ['Skill Mastery', 'Skill Mastery (Rogue)'].flatMap(name =>
+    activeFeatsNamed(c, name).slice(0, 5).map((feat, index) => {
+      const id = `${name === 'Skill Mastery' ? 'investigator' : 'rogue'}:${feat.slot ?? `unslotted-${index}`}`
+      return { id, level: featTakenLevel(feat), expert: `skill-mastery:expert:${id}`, master: `skill-mastery:master:${id}` }
+    }))
+}
+
+export function skillMasterySkills(c: Character, slotKey: string) {
+  const slot = skillMasterySlots(c).find(item => slotKey === `skill:1:skill-mastery:${item.id}`)
+  return slot ? [c.skillIncreases?.[slot.expert], c.skillIncreases?.[slot.master]]
+    .filter((skill): skill is string => !!skill) : []
+}
+
+export function skillMasteryOtherKey(key: string) {
+  if (key.startsWith('skill-mastery:expert:')) return key.replace('skill-mastery:expert:', 'skill-mastery:master:')
+  if (key.startsWith('skill-mastery:master:')) return key.replace('skill-mastery:master:', 'skill-mastery:expert:')
+  return undefined
+}
 export const SIGNIFER_SKILLS = ['Arcana', 'Nature', 'Occultism', 'Religion']
 export function signiferExpertSlots(c: Character) {
   const feat = activeFeatsNamed(c, 'Hellknight Signifer Preferment')[0]
@@ -1085,6 +1105,7 @@ export const isGrantedSlot = (key: string) => /:g\d+$/.test(key) || key.startsWi
   || key.startsWith('skill:1:exceptional-artisan:')
   || key.startsWith('skill:1:natural-performer:') || key.startsWith('skill:1:pitborn:') || key.startsWith('skill:1:captain:')
   || key.startsWith('skill:1:rogue-dedication:')
+  || key.startsWith('skill:1:skill-mastery:')
   || key.startsWith('skill:1:mechanic-ingenuity:')
   || key.startsWith('archetype:1:eldritch-trickster:') || key.startsWith('general:1:officer-education:')
   || key.startsWith('general:1:social-chameleon:') || key.startsWith('ancestry:1:social-chameleon:')
@@ -1377,6 +1398,12 @@ export function plannedSlots(c: Character, entries: ContentEntry[] = []): Planne
     if (!groupOrder.has(group)) groupOrder.set(group, groupOrder.size)
     slots.push({ key: `skill:1:rogue-dedication:${feat.slot ?? 'unslotted'}`, category: 'skill', level,
       grantedBy: 'Rogue Dedication' })
+  }
+  for (const mastery of skillMasterySlots(c)) {
+    const group = `skill:${mastery.level}`
+    if (!groupOrder.has(group)) groupOrder.set(group, groupOrder.size)
+    slots.push({ key: `skill:1:skill-mastery:${mastery.id}`, category: 'skill', level: mastery.level,
+      grantedBy: 'Skill Mastery' })
   }
   for (const feat of activeFeatsNamed(c, 'Pitborn')) {
     if (!c.systems.includes('pf2e')) continue
@@ -2464,8 +2491,9 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
   const classArchetypeDedication = classArchetype && c.feats.some(feat => feat.name === `${classArchetype} Dedication`
     && feat.slot !== slot.key && featTakenLevel(feat) <= Math.min(c.level, slot.level))
   const operativeSkillFeat = slot.grantedBy === "Operative's Specialization" || slot.grantedBy === 'Versatile Operative'
-  const skillFeats = operativeSkillFeat || ['Palewatch Initiate', 'Rugged Survivalist', 'Broken Hand Technique'].includes(slot.grantedBy ?? '')
+  const skillFeats = operativeSkillFeat || ['Palewatch Initiate', 'Rugged Survivalist', 'Broken Hand Technique', 'Skill Mastery'].includes(slot.grantedBy ?? '')
     ? featByName(entries) : undefined
+  const masterySkills = slot.grantedBy === 'Skill Mastery' ? skillMasterySkills(c, slot.key) : undefined
   const classCompanionStages = new Set<string>()
   if (getSettings().singleAnimalCompanion && classTrait) {
     for (const { entry, traits } of featsWithTrait(entries, classTrait)) {
@@ -2590,6 +2618,7 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
         || e.name === 'Assurance' || tokens(e.data.skill).some(skill => /^(computers|crafting)$/i.test(skill)))
       && (!operativeSkillFeat || !!slot.grantedSkill
         && e.name !== 'Skill Training' && matchesSkill(e, slot.grantedSkill, skillFeats!))
+      && (!masterySkills || masterySkills.some(skill => matchesSkill(e, / lore$/i.test(skill) ? 'Lore' : skill, skillFeats!)))
       && (!['Palewatch Initiate', 'Rugged Survivalist', 'Broken Hand Technique'].includes(slot.grantedBy ?? '') || !slot.redundantFeat || !!slot.grantedSkill
         && matchesSkill(e, slot.grantedSkill, skillFeats!))
       && (!investigatorLessonSkills || investigatorLessonSkills.length > 0
@@ -2661,6 +2690,9 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
       && (e.name !== 'Mercy' || c.feats.some(feat => feat.slot === slot.key && feat.name === e.name)
         || c.feats.filter(feat => feat.name === 'Mercy' && feat.slot !== slot.key).length < 3
           && !!featChoiceOptions(e.name, c, entries, slot.key)?.length)
+      && (!['Skill Mastery', 'Skill Mastery (Rogue)'].includes(e.name)
+        || c.feats.some(feat => feat.slot === slot.key && feat.name === e.name)
+        || c.feats.filter(feat => feat.name === e.name && feat.slot !== slot.key).length < 5)
       && (!isCompanionSpecialization(e.name) || specializations < 3)
       && MUTUALLY_EXCLUSIVE_FEAT_GROUPS.every((group) => !group.includes(e.name) || !group.some((name) => name !== e.name && taken.has(name)))
       && (!getSettings().exclusiveCyborgHearts || !CYBORG_HEART_FEATS.includes(e.name)
@@ -7699,6 +7731,7 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
   const ancestrySkills = ancestral ? ancestralSkills(c, entries) : []
   const longevityLevel = longevityExpertLevel({ ...c, level: Math.min(c.level, beforeLevel - 1) })
   const educationSlots = officerEducationSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) })
+  const masterySlots = skillMasterySlots({ ...c, level: Math.min(c.level, beforeLevel - 1) })
   const ingenuitySlots = mechanicIngenuitySlots({ ...c, level: Math.min(c.level, beforeLevel - 1) })
   const signiferSlots = signiferExpertSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) })
   const pathfinderSlots = pathfinderAgentExpertSlots({ ...c, level: Math.min(c.level, beforeLevel - 1) })
@@ -7717,7 +7750,7 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
     ...augmentationSurgeonGrants.map(grant => grant.level),
     ...(pirateLevel === undefined ? [] : [pirateLevel]), ...(ancestralLevel === undefined ? [] : [ancestralLevel]),
     ...(longevityLevel === undefined ? [] : [longevityLevel]), ...educationSlots.map(slot => slot.level),
-    ...ingenuitySlots.map(slot => slot.level), ...signiferSlots.map(slot => slot.level), ...pathfinderSlots.map(slot => slot.level), ...surgeonSlots.map(slot => slot.level), ...greenwatchSlots.map(slot => slot.level), ...scrapperSlots.map(slot => slot.level),
+    ...ingenuitySlots.map(slot => slot.level), ...masterySlots.map(slot => slot.level), ...signiferSlots.map(slot => slot.level), ...pathfinderSlots.map(slot => slot.level), ...surgeonSlots.map(slot => slot.level), ...greenwatchSlots.map(slot => slot.level), ...scrapperSlots.map(slot => slot.level),
     ...backgroundSlots.map(slot => slot.level), ...(skilledHumanLevel === undefined ? [] : [skilledHumanLevel]),
     ...(physicalSlots.length ? [Math.min(c.level, beforeLevel - 1)] : [])])].sort((a, b) => a - b)
   const spentPhysicalSlots = new Set<string>()
@@ -7765,6 +7798,12 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
         if ((skill === 'Computers' || skill === 'Crafting') && (ranks[skill] ?? 0) > 0
           && canIncreaseTo(l, ranks[skill])) ranks[skill]++
       }
+    }
+    for (const slot of masterySlots.filter(slot => slot.level === l)) {
+      const master = c.skillIncreases?.[slot.master]
+      const expert = c.skillIncreases?.[slot.expert]
+      if (master && master !== expert && ranks[master] === 2 && isSkillOrLore(master)) ranks[master] = 3
+      if (expert && master !== expert && ranks[expert] === 1 && isSkillOrLore(expert)) ranks[expert] = 2
     }
     for (const slot of physicalSlots.filter(slot => slot.level <= l && !spentPhysicalSlots.has(slot.key))) {
       const skill = c.skillIncreases?.[slot.key]
@@ -13849,6 +13888,7 @@ interface SkillToken {
   rank: number
   level: number
   skills?: string[]
+  fixed?: boolean
 }
 
 function skillIncreaseTokens(c: Character, entries: ContentEntry[], history = c): SkillToken[] {
@@ -13857,6 +13897,10 @@ function skillIncreaseTokens(c: Character, entries: ContentEntry[], history = c)
     ...(isSkilledHuman(c) && c.level >= 5 ? [{ key: 'skilled-human:5', rank: 2, level: 5 }] : []),
     ...(longevityExpertLevel(c) !== undefined ? [{ key: LONGEVITY_EXPERT_SLOT, rank: 2, level: longevityExpertLevel(c)! }] : []),
     ...officerEducationSlots(c).map(slot => ({ key: slot.key, rank: 2, level: slot.level })),
+    ...skillMasterySlots(c).flatMap(slot => [
+      { key: slot.expert, rank: 2, level: slot.level, fixed: true },
+      { key: slot.master, rank: 3, level: slot.level, fixed: true },
+    ]),
     ...pathfinderAgentExpertSlots(c).map(slot => ({ key: slot.key, rank: 2, level: slot.level })),
     ...augmentationSurgeonExpertSlots(c, entries).map(slot => ({ key: slot.key, rank: 2, level: slot.level })),
     ...greenwatchExpertSlots(c, entries, history).map(slot => ({ key: slot.key, rank: 2, level: slot.level })),
@@ -14049,7 +14093,7 @@ export function skillTokenPurchaseFromState(c: Character, skill: string, target:
   const current = state.ranks[skill] ?? 0
   if (current < 1 && target !== 1 || target <= current || !statDefs(c).some(stat => stat.kind === 'skill' && stat.name === skill)
     && !/^.+ lore$/i.test(skill)) return undefined
-  const available = state.available.filter(token => (!token.skills || token.skills.includes(skill))
+  const available = state.available.filter(token => !token.fixed && (!token.skills || token.skills.includes(skill))
     && (token.key.startsWith('trained:') || !canSpendAt || canSpendAt(token.level)))
   const purchases: SkillTokenUpgrade[] = []
   for (const rank of [1, 2, 3, 4] as const) {

@@ -1,6 +1,6 @@
 import { resistances, activeBattleForm, ghoulStomach,
   ABILITY_LABEL, ARMOR_GROUPS, RANKS, WEAPON_GROUPS, abilityMod, activeFeatsNamed, animalSkinBenefits, armorRanks, weaponRanks, backgroundSkills, freeHeartBackground, autoClassSkills, byName, canIncreaseTo, classDifficultyClass, classFeatures, commonLoreOptions, featEffectChange, featLores, isFeatEffectActive, senses, movementSpeeds, speed, speedBonuses, ragingAthleteBenefits, magneticLevitatorsActive, armorSpecialization,
-  ancestralSkills, trainedFeatLores, deityGrantedLores, FAVORED_TERRAINS, EXPERT_GRANT_FEATS, hellknightArmorWorn, signiferExpertSlots, pathfinderAgentExpertSlots, augmentationSurgeonExpertSlots, backgroundLoreIncreaseSlots, MASTERMIND_SKILLS, favoredTerrainBenefits, favoredTerrainChange, selectedFavoredTerrain, featTakenLevel, hitPointBonuses, isPioneerHuman, maxHp, terrainExpertiseBenefits,
+  ancestralSkills, trainedFeatLores, deityGrantedLores, FAVORED_TERRAINS, EXPERT_GRANT_FEATS, hellknightArmorWorn, signiferExpertSlots, pathfinderAgentExpertSlots, augmentationSurgeonExpertSlots, backgroundLoreIncreaseSlots, skillMasterySlots, skillMasteryOtherKey, MASTERMIND_SKILLS, favoredTerrainBenefits, favoredTerrainChange, selectedFavoredTerrain, featTakenLevel, hitPointBonuses, isPioneerHuman, maxHp, terrainExpertiseBenefits,
   proficiencyBonus, untrainedSkillProficiency, ranksAt, temporarySkillTrainings, normalizeLongevitySkills, normalizePathfinderAgentSkills, normalizeConditionalSkillChoices, longevityExpertLevel, LONGEVITY_EXPERT_SLOT, isSkilledHuman, officerEducationSlots, mechanicIngenuitySlots, armorSaveBonus, armorClassBreakdown, savingThrowBreakdown, perceptionItemBonus, perceptionCircumstance, raisedShieldBonus, shieldRaised, signed, skillIncreaseLevels, skillRankBudget, statDefs, isSpellActive, oakenResilience, clanDaggerFiligreeBonus, starfinderArmorPenalties, testSubjectAdaptation, offensiveDefenseAttack, ownedWeapons, weaponEquipped, installedWeaponUpgrades, conditionPenalty, conditionValue, selectedSubclass, type SectionProps,
 } from './builder'
 import { alchemistFields, killerBeltBonus, wildwoodInkBonus, activeCamouflageBonus, tradecraftTattooBonus, voyagerPackBonus, historianEyeSlash, barbarianInstinct, giantWeaponClumsy, giantStatureSize, giantClumsySource, giantWeaponOptions, selectedGiantWeaponId, isGiantInstinct, withoutBattleForm, enlargedChassisSize, effectiveWeapon, weaponEntry, weaponHeld, datajackBonus } from './builder'
@@ -416,6 +416,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     ...(isSkilledHuman(c) && c.level >= 5 ? [{ key: 'skilled-human:5', level: 5 }] : []),
     ...(expertLevel === undefined ? [] : [{ key: LONGEVITY_EXPERT_SLOT, level: expertLevel }]),
     ...officerEducationSlots(c),
+    ...skillMasterySlots(c).map(slot => ({ key: slot.expert, level: slot.level })),
     ...signiferExpertSlots(c),
     ...pathfinderAgentExpertSlots(c),
     ...augmentationSurgeonExpertSlots(c, entries),
@@ -425,6 +426,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
   const increaseSlots = editingSkills ? [
     ...skillIncreaseLevels(c).map(level => ({ key: String(level), level, expertOnly: false, restricted: false })),
     ...physicalTrainingBonusSlots(c, entries).map(slot => ({ ...slot, expertOnly: false, restricted: true })),
+    ...skillMasterySlots(c).map(slot => ({ key: slot.master, level: slot.level, rank: 3, expertOnly: false, restricted: true })),
   ] : []
   const loreIncreaseSlots = editingSkills ? [...backgroundLoreIncreaseSlots(c, entries), ...thaumaturgeSkillSlots(c)] : []
   const ingenuitySlots = editingSkills ? mechanicIngenuitySlots(c) : []
@@ -436,8 +438,11 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     if (rank < 1) return undefined
     const canUseExpertSlot = (level: number) => canSpendAt(name, level)
       && (ranksAt({ ...c, level, skillIncreases: next, rankOverrides: undefined }, entries, level + 1, false)[name] ?? 0) === 1
+    const canUseMasteryMaster = (key: string, level: number) => !key.startsWith('skill-mastery:master:')
+      || (ranksAt({ ...c, level, skillIncreases: next, rankOverrides: undefined }, entries, level + 1, false)[name] ?? 0) === 2
     const expert = target === 2 && rank === 1
-      ? expertSlots.find(slot => (!slot.skills || slot.skills.includes(name)) && !next[slot.key] && !tokenState?.used.has(slot.key) && canUseExpertSlot(slot.level)) : undefined
+      ? expertSlots.find(slot => (!slot.skills || slot.skills.includes(name)) && !next[slot.key] && !tokenState?.used.has(slot.key)
+        && next[skillMasteryOtherKey(slot.key) ?? ''] !== name && canUseExpertSlot(slot.level)) : undefined
     if (expert) {
       next[expert.key] = name
       return next
@@ -450,6 +455,8 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     slots.sort((a, b) => a.level - b.level || Number(b.restricted) - Number(a.restricted))
     for (const slot of slots) {
       if (next[slot.key] || tokenState?.used.has(slot.key) || !canSpendAt(name, slot.level)
+        || next[skillMasteryOtherKey(slot.key) ?? ''] === name
+        || !canUseMasteryMaster(slot.key, slot.level)
         || !!slot.skills && !slot.skills.includes(name)
         || slot.rank !== undefined && rank !== slot.rank - 1
         || getSettings().skillTokenConversion && !slot.expertOnly && slot.rank === undefined && canIncreaseTo(slot.level, rank + 1)
@@ -459,7 +466,9 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     }
     if (rank === 2 && target === 3) {
       const slot = increaseSlots.find(candidate => 'rank' in candidate && candidate.rank === 3
-        && !next[candidate.key] && !tokenState?.used.has(candidate.key) && canSpendAt(name, candidate.level))
+        && !next[candidate.key] && next[skillMasteryOtherKey(candidate.key) ?? ''] !== name
+        && !tokenState?.used.has(candidate.key) && canSpendAt(name, candidate.level)
+        && canUseMasteryMaster(candidate.key, candidate.level))
       if (slot) {
         next[slot.key] = name
         return next

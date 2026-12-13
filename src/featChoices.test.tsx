@@ -18,6 +18,7 @@ import { getSettings, updateSettings } from './settings'
 import { PILOTING_INTERFACES } from './supplemental'
 import { characterHeritages } from './heritages'
 import sf2eSnapshot from '../public/data/aon-sf2e.json?raw'
+import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 
 const spell = (name: string, tier: string): ContentEntry => ({
   id: name, systems: ['pf2e'], kind: 'spell', source: 'official', name, level: tier === 'Initiate' ? 1 : 2,
@@ -644,6 +645,29 @@ it.each([
   expect(c.feats[0].choice).toBe(choice)
   findSelect(tree())!.onChange({ target: { value: '' } })
   expect(c.feats[0].choice).toBeUndefined()
+})
+
+it('offers actual Rogue feats directly to a Ranger at levels 4 and 6', () => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pf2eSnapshot)
+  const ids = ['feat-5092', 'feat-5093', 'feat-5095']
+  const catalog = hits.filter(hit => ids.includes(String(hit._id))).map(hit => mapAonHit(hit, 'pf2e')!)
+  const dedication = catalog.find(entry => entry.name === 'Rogue Dedication')!
+  const rogueFeats = hits.map(hit => mapAonHit(hit, 'pf2e')).filter((entry): entry is ContentEntry =>
+    !!entry && entry.kind === 'feat' && entry.level <= 2 && entry.traits.some(trait => trait.toLowerCase() === 'rogue')
+      && !entry.traits.some(trait => trait.toLowerCase() === 'archetype'))
+  const all = [...catalog, ...rogueFeats]
+  const c: Character = { ...base, level: 6, feats: [{ name: dedication.name, type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' }] }
+  const fourth = { key: 'archetype:4:0', category: 'archetype' as const, level: 4 }
+  const first = eligibleFeats(all, c, fourth).find(entry => entry.traits.includes('Rogue') && entry.name !== 'Nimble Dodge')!
+  expect(first).toBeDefined()
+  const selected: Character = { ...c, feats: [...c.feats, { name: first.name, sourceId: first.id, type: 'Archetype Feat', level: 4, slot: fourth.key }] }
+  const sixth = { key: 'archetype:6:0', category: 'archetype' as const, level: 6 }
+  expect(eligibleFeats(all, selected, sixth).some(entry => entry.traits.includes('Rogue'))).toBe(true)
+  expect(eligibleFeats(all, selected, sixth).some(entry => entry.name === 'Advanced Trickery')).toBe(false)
+  const markup = renderToStaticMarkup(<FeatSlots c={selected} entries={all} categories={['archetype']} save={() => {}}
+    search={{ 'archetype:6:0:open': '1' }} onSearch={() => {}} />)
+  expect(markup).toContain('Nimble Dodge')
+  expect(markup).not.toContain('Advanced Trickery')
 })
 
 it('preserves unavailable saved feat choices and hides meaningless proficiency and language choice inputs', () => {
