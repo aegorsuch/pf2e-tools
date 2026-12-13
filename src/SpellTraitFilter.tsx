@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { PickerDialog } from './PickerDialog'
 import type { ContentEntry } from './types'
 
 export function spellTraits(entries: Iterable<ContentEntry>) {
@@ -10,16 +12,36 @@ export function spellTraits(entries: Iterable<ContentEntry>) {
   return [...traits.entries()].sort((a, b) => a[1].localeCompare(b[1]))
 }
 
-export function matchesSpellTrait(entry: ContentEntry | undefined, trait: string) {
-  return trait === 'all' || !!entry?.traits.some(value => value.trim().toLowerCase() === trait)
+export function matchesSpellTrait(entry: ContentEntry | undefined, traits: string[]) {
+  return traits.every(trait => entry?.traits.some(value => value.trim().toLowerCase() === trait))
 }
 
-export function SpellTraitFilter({ value, traits, onChange }: {
-  value: string; traits: [string, string][]; onChange: (value: string) => void
+export function SpellTraitFilter({ selected, traits, onChange }: {
+  selected: string[]; traits: [string, string][]; onChange: (selected: string[]) => void
 }) {
-  return <select aria-label="Spell trait" value={value} onChange={event => onChange(event.target.value)}>
-    <option value="all">All traits</option>
-    {traits.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-    {value !== 'all' && !traits.some(([key]) => key === value) && <option value={value}>{value}</option>}
-  </select>
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [container, setContainer] = useState<HTMLElement>()
+  const options = new Map(traits)
+  for (const value of selected) if (!options.has(value)) options.set(value, value)
+  const visible = [...options]
+    .sort((a, b) => a[1].localeCompare(b[1]))
+    .filter(([key, label]) => `${key} ${label}`.toLowerCase().includes(query.trim().toLowerCase()))
+  const close = () => { setOpen(false); setQuery('') }
+  return <>
+    <button type="button" aria-label="Spell traits" aria-haspopup="dialog" aria-expanded={open}
+      onClick={event => {
+        setContainer(event.currentTarget.closest('dialog[open]') ?? undefined)
+        setOpen(true)
+      }}>{selected.length ? `Traits (${selected.length})` : 'All Traits'}</button>
+    {open && <PickerDialog label="Spell traits picker" searchLabel="Search spell traits" query={query}
+      onQuery={setQuery} onClose={close} closeLabel="Done" container={container}>
+      <ul className="feat-modal-list gear-trait-options">
+        {visible.map(([key, label]) => <li key={key}><label>
+          <input type="checkbox" checked={selected.includes(key)} onChange={event => onChange(event.target.checked
+            ? [...selected, key] : selected.filter(value => value !== key))} /> {label}
+        </label></li>)}
+      </ul>
+    </PickerDialog>}
+  </>
 }

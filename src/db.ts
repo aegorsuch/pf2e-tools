@@ -119,7 +119,7 @@ export async function ensureSupplementalContent() {
     }
     const bases = await db.content.where('kind').anyOf('companion', 'weapon', 'feat').toArray()
     bases.push(...await db.content.where('kind').equals('spell').filter(entry =>
-      ['Ignition', 'Tailwind'].includes(entry.name)).toArray())
+      ['Ignition', 'Shadow Strike', 'Tailwind'].includes(entry.name)).toArray())
     const slarp = await db.content.get('aon:sf2e:treasure--235-slarp')
     if (slarp) bases.push(slarp)
     const groups = await db.content.where('kind').anyOf('weaponGroup', 'armorGroup').toArray()

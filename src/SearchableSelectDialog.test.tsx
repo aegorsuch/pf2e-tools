@@ -19,7 +19,7 @@ it.each([
 ] as const)('filters class options for %s while retaining shared classes', (system, expected) => {
   vi.mocked(useState).mockReturnValueOnce(['', vi.fn()]).mockReturnValueOnce([true, vi.fn()])
     .mockReturnValueOnce([100, vi.fn()]).mockReturnValueOnce([undefined, vi.fn()]).mockReturnValueOnce(['name', vi.fn()])
-    .mockReturnValueOnce(['all', vi.fn()]).mockReturnValueOnce([system, vi.fn()])
+    .mockReturnValueOnce([[], vi.fn()]).mockReturnValueOnce([system, vi.fn()])
   vi.mocked(useRef).mockReturnValue({ current: null })
   vi.mocked(useId).mockReturnValue('picker')
   vi.mocked(useMemo).mockImplementation(fn => fn())
@@ -44,7 +44,7 @@ it('opens a searchable picker in the enclosing native dialog', () => {
   const setContainer = vi.fn()
   vi.mocked(useState).mockReturnValueOnce(['', vi.fn()]).mockReturnValueOnce([false, vi.fn()])
     .mockReturnValueOnce([100, vi.fn()]).mockReturnValueOnce([undefined, setContainer]).mockReturnValueOnce(['name', vi.fn()])
-    .mockReturnValueOnce(['all', vi.fn()])
+    .mockReturnValueOnce([[], vi.fn()])
   vi.mocked(useRef).mockReturnValue({ current: null })
   vi.mocked(useId).mockReturnValue('picker')
   vi.mocked(useMemo).mockImplementation(fn => fn())
@@ -65,7 +65,7 @@ it('opens a searchable picker in the enclosing native dialog', () => {
   expect(setContainer).toHaveBeenCalledWith(dialog)
   vi.mocked(useState).mockReturnValueOnce(['', vi.fn()]).mockReturnValueOnce([true, vi.fn()])
     .mockReturnValueOnce([100, vi.fn()]).mockReturnValueOnce([dialog, vi.fn()]).mockReturnValueOnce(['name', vi.fn()])
-    .mockReturnValueOnce(['all', vi.fn()])
+    .mockReturnValueOnce([[], vi.fn()])
   expect(find(SearchableSelect(props), PickerDialog)?.container).toBe(dialog)
 })
 
@@ -74,7 +74,7 @@ it('keeps spell details separate from the plus selection action', () => {
   const select = { value: '', dispatchEvent: vi.fn() }
   vi.mocked(useState).mockReturnValueOnce(['', vi.fn()]).mockReturnValueOnce([true, setOpen])
     .mockReturnValueOnce([100, vi.fn()]).mockReturnValueOnce([undefined, vi.fn()]).mockReturnValueOnce(['name', vi.fn()])
-    .mockReturnValueOnce(['all', vi.fn()])
+    .mockReturnValueOnce([[], vi.fn()])
   vi.mocked(useRef).mockReturnValue({ current: select })
   vi.mocked(useId).mockReturnValue('picker')
   vi.mocked(useMemo).mockImplementation(fn => fn())
@@ -102,7 +102,7 @@ it('keeps spell details separate from the plus selection action', () => {
 it('searches option labels and extra text while retaining the selected option and disabled groups', () => {
   vi.mocked(useState).mockReturnValueOnce(['  flame  ', vi.fn()]).mockReturnValueOnce([true, vi.fn()])
     .mockReturnValueOnce([100, vi.fn()]).mockReturnValueOnce([undefined, vi.fn()]).mockReturnValueOnce(['name', vi.fn()])
-    .mockReturnValueOnce(['all', vi.fn()])
+    .mockReturnValueOnce([[], vi.fn()])
   vi.mocked(useRef).mockReturnValue({ current: null })
   vi.mocked(useId).mockReturnValue('picker')
   vi.mocked(useMemo).mockImplementation(fn => fn())
@@ -129,7 +129,7 @@ it('searches option labels and extra text while retaining the selected option an
 it('reports no matches even when the selected option remains visible', () => {
   vi.mocked(useState).mockReturnValueOnce(['missing', vi.fn()]).mockReturnValueOnce([true, vi.fn()])
     .mockReturnValueOnce([100, vi.fn()]).mockReturnValueOnce([undefined, vi.fn()]).mockReturnValueOnce(['name', vi.fn()])
-    .mockReturnValueOnce(['all', vi.fn()])
+    .mockReturnValueOnce([[], vi.fn()])
   vi.mocked(useRef).mockReturnValue({ current: null })
   vi.mocked(useId).mockReturnValue('picker')
   vi.mocked(useMemo).mockImplementation(fn => fn())
@@ -154,7 +154,7 @@ it.each([
   const setLimit = vi.fn()
   vi.mocked(useState).mockReturnValueOnce(['', vi.fn()]).mockReturnValueOnce([true, vi.fn()])
     .mockReturnValueOnce([100, setLimit]).mockReturnValueOnce([undefined, vi.fn()]).mockReturnValueOnce([sort, setSort])
-    .mockReturnValueOnce(['all', vi.fn()])
+    .mockReturnValueOnce([[], vi.fn()])
   vi.mocked(useRef).mockReturnValue({ current: null })
   vi.mocked(useId).mockReturnValue('picker')
   vi.mocked(useMemo).mockImplementation(fn => fn())
@@ -180,7 +180,7 @@ it.each([
 it('sorts by underlying spell name before pagination, ignoring heightened labels', () => {
   vi.mocked(useState).mockReturnValueOnce(['', vi.fn()]).mockReturnValueOnce([true, vi.fn()])
     .mockReturnValueOnce([2, vi.fn()]).mockReturnValueOnce([undefined, vi.fn()]).mockReturnValueOnce(['name', vi.fn()])
-    .mockReturnValueOnce(['all', vi.fn()])
+    .mockReturnValueOnce([[], vi.fn()])
   vi.mocked(useRef).mockReturnValue({ current: null })
   vi.mocked(useId).mockReturnValue('picker')
   vi.mocked(useMemo).mockImplementation(fn => fn())
@@ -203,7 +203,7 @@ it('sorts by underlying spell name before pagination, ignoring heightened labels
 it('sorts spell choices by damage type without requiring level metadata', () => {
   vi.mocked(useState).mockReturnValueOnce(['', vi.fn()]).mockReturnValueOnce([true, vi.fn()])
     .mockReturnValueOnce([100, vi.fn()]).mockReturnValueOnce([undefined, vi.fn()]).mockReturnValueOnce(['damage', vi.fn()])
-    .mockReturnValueOnce(['all', vi.fn()]).mockReturnValueOnce(['both', vi.fn()])
+    .mockReturnValueOnce([[], vi.fn()]).mockReturnValueOnce(['both', vi.fn()])
   vi.mocked(useRef).mockReturnValue({ current: null })
   vi.mocked(useId).mockReturnValue('picker')
   vi.mocked(useMemo).mockImplementation(fn => fn())
@@ -228,7 +228,7 @@ it('sorts spell choices by damage type without requiring level metadata', () => 
 it('sorts spell choices alphabetically within their groups without level metadata', () => {
   vi.mocked(useState).mockReturnValueOnce(['', vi.fn()]).mockReturnValueOnce([true, vi.fn()])
     .mockReturnValueOnce([100, vi.fn()]).mockReturnValueOnce([undefined, vi.fn()]).mockReturnValueOnce(['name', vi.fn()])
-    .mockReturnValueOnce(['all', vi.fn()]).mockReturnValueOnce(['both', vi.fn()])
+    .mockReturnValueOnce([[], vi.fn()]).mockReturnValueOnce(['both', vi.fn()])
   vi.mocked(useRef).mockReturnValue({ current: null })
   vi.mocked(useId).mockReturnValue('picker')
   vi.mocked(useMemo).mockImplementation(fn => fn())
@@ -248,7 +248,7 @@ it('sorts spell choices alphabetically within their groups without level metadat
 it('does not resolve option levels while the picker is closed', () => {
   vi.mocked(useState).mockReturnValueOnce(['', vi.fn()]).mockReturnValueOnce([false, vi.fn()])
     .mockReturnValueOnce([100, vi.fn()]).mockReturnValueOnce([undefined, vi.fn()]).mockReturnValueOnce(['level', vi.fn()])
-    .mockReturnValueOnce(['all', vi.fn()])
+    .mockReturnValueOnce([[], vi.fn()])
   vi.mocked(useRef).mockReturnValue({ current: null })
   vi.mocked(useId).mockReturnValue('picker')
   vi.mocked(useMemo).mockImplementation(fn => fn())
@@ -260,7 +260,7 @@ it('does not resolve option levels while the picker is closed', () => {
 it('resolves levels only for matching or selected options when sorting search results', () => {
   vi.mocked(useState).mockReturnValueOnce(['flame', vi.fn()]).mockReturnValueOnce([true, vi.fn()])
     .mockReturnValueOnce([100, vi.fn()]).mockReturnValueOnce([undefined, vi.fn()]).mockReturnValueOnce(['level', vi.fn()])
-    .mockReturnValueOnce(['all', vi.fn()]).mockReturnValueOnce(['both', vi.fn()])
+    .mockReturnValueOnce([[], vi.fn()]).mockReturnValueOnce(['both', vi.fn()])
   vi.mocked(useRef).mockReturnValue({ current: null })
   vi.mocked(useId).mockReturnValue('picker')
   vi.mocked(useMemo).mockImplementation(fn => fn())
@@ -284,7 +284,7 @@ it('resolves levels only for matching or selected options when sorting search re
 it('resolves spell descriptions when searching', () => {
   vi.mocked(useState).mockReturnValueOnce(['flame', vi.fn()]).mockReturnValueOnce([true, vi.fn()])
     .mockReturnValueOnce([100, vi.fn()]).mockReturnValueOnce([undefined, vi.fn()]).mockReturnValueOnce(['name', vi.fn()])
-    .mockReturnValueOnce(['all', vi.fn()]).mockReturnValueOnce(['both', vi.fn()])
+    .mockReturnValueOnce([[], vi.fn()]).mockReturnValueOnce(['both', vi.fn()])
   vi.mocked(useRef).mockReturnValue({ current: null })
   vi.mocked(useId).mockReturnValue('picker')
   vi.mocked(useMemo).mockImplementation(fn => fn())
@@ -298,7 +298,7 @@ it('resolves spell descriptions when searching', () => {
 it('applies filters after searching spell descriptions', () => {
   vi.mocked(useState).mockReturnValueOnce(['flame', vi.fn()]).mockReturnValueOnce([true, vi.fn()])
     .mockReturnValueOnce([100, vi.fn()]).mockReturnValueOnce([undefined, vi.fn()]).mockReturnValueOnce(['name', vi.fn()])
-    .mockReturnValueOnce(['attack', vi.fn()]).mockReturnValueOnce(['both', vi.fn()])
+    .mockReturnValueOnce([['attack'], vi.fn()]).mockReturnValueOnce(['both', vi.fn()])
   vi.mocked(useRef).mockReturnValue({ current: null })
   vi.mocked(useId).mockReturnValue('picker')
   vi.mocked(useMemo).mockImplementation(fn => fn())
@@ -324,13 +324,14 @@ it('filters spell choices by trait together with search and resets pagination', 
   const setLimit = vi.fn()
   vi.mocked(useState).mockReturnValueOnce(['flame', vi.fn()]).mockReturnValueOnce([true, vi.fn()])
     .mockReturnValueOnce([100, setLimit]).mockReturnValueOnce([undefined, vi.fn()]).mockReturnValueOnce(['name', vi.fn()])
-    .mockReturnValueOnce(['attack', setTrait])
+    .mockReturnValueOnce([['attack', 'fire'], setTrait])
   vi.mocked(useRef).mockReturnValue({ current: null })
   vi.mocked(useId).mockReturnValue('picker')
   vi.mocked(useMemo).mockImplementation(fn => fn())
-  const spell = (name: string, trait: string): ContentEntry => ({ id: name, name, kind: 'spell', systems: ['sf2e'],
-    source: 'official', level: 1, traits: [trait], description: '', data: {}, effects: [], updatedAt: 0 })
-  const entries = [spell('Flame Burst', 'Attack'), spell('Flame Bolt', 'Fire'), spell('Frost', 'Attack')]
+  const spell = (name: string, traits: string[]): ContentEntry => ({ id: name, name, kind: 'spell', systems: ['sf2e'],
+    source: 'official', level: 1, traits, description: '', data: {}, effects: [], updatedAt: 0 })
+  const entries = [spell('Flame Burst', ['Attack', 'Fire']), spell('Flame Bolt', ['Fire']),
+    spell('Flame Strike', ['Attack']), spell('Frost', ['Attack'])]
   const found: Array<{ type: unknown; props: Record<string, unknown> }> = []
   const visit = (node: ReactNode) => Children.forEach(node, child => {
     if (!isValidElement<Record<string, unknown>>(child)) return
@@ -345,8 +346,8 @@ it('filters spell choices by trait together with search and resets pagination', 
     .map(item => item.props['aria-label'])).toEqual(['Select Flame Burst'])
   const filter = found.find(item => item.type === SpellTraitFilter)!
   expect(filter.props.traits).toEqual([['attack', 'Attack'], ['fire', 'Fire']])
-  ;(filter.props.onChange as (value: string) => void)('fire')
-  expect(setTrait).toHaveBeenCalledWith('fire')
+  ;(filter.props.onChange as (value: string[]) => void)(['attack', 'fire'])
+  expect(setTrait).toHaveBeenCalledWith(['attack', 'fire'])
   expect(setLimit).toHaveBeenCalledWith(100)
 })
 
@@ -359,7 +360,7 @@ it.each([
     const setLimit = vi.fn()
     vi.mocked(useState).mockReturnValueOnce(['shared', vi.fn()]).mockReturnValueOnce([true, vi.fn()])
       .mockReturnValueOnce([100, setLimit]).mockReturnValueOnce([undefined, vi.fn()]).mockReturnValueOnce(['name', vi.fn()])
-      .mockReturnValueOnce(['attack', vi.fn()]).mockReturnValueOnce([system, setSystem])
+      .mockReturnValueOnce([['attack'], vi.fn()]).mockReturnValueOnce([system, setSystem])
     vi.mocked(useRef).mockReturnValue({ current: null })
     vi.mocked(useId).mockReturnValue('picker')
     vi.mocked(useMemo).mockImplementation(fn => fn())

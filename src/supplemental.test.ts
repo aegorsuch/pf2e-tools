@@ -703,18 +703,23 @@ it('offers Primal Howl to Rangers with Incredible Companion at level 10', () => 
   expect(companionStats(chosen, [...entries, cat], 'Cat')?.primalHowl).toBe('6d6')
 })
 
-it('provides Divine homebrew copies of Ignition and Tailwind without changing official spells', () => {
-  const originals: ContentEntry[] = ['Ignition', 'Tailwind'].map((name, index) => ({
+it('provides Divine homebrew copies of Draw Blood, Ignition, Shadow Strike, Spiked Carapace, and Tailwind without changing official spells', () => {
+  const originals: ContentEntry[] = ['Draw Blood', 'Ignition', 'Shadow Strike', 'Spiked Carapace', 'Tailwind'].map((name, index) => ({
     ...HAFT_STRIKER_WEAPON, id: `official:${index}`, kind: 'spell', name, level: index,
     source: 'official', description: `${name} rules`, data: { tradition: 'Arcane, Occult, Primal' },
   }))
-  const variants = homebrewCharacterOptions(originals).filter(entry => ['homebrew:ignition-divine', 'homebrew:tailwind-divine'].includes(entry.id))
-  expect(variants).toHaveLength(2)
+  const variants = homebrewCharacterOptions(originals).filter(entry =>
+    ['homebrew:draw-blood-divine', 'homebrew:ignition-divine', 'homebrew:shadow-strike-divine',
+      'homebrew:spiked-carapace-divine', 'homebrew:tailwind-divine'].includes(entry.id))
+  expect(variants).toHaveLength(5)
   expect(variants).toMatchObject([
+    { id: 'homebrew:draw-blood-divine', name: 'Draw Blood', source: 'homebrew', data: { tradition: 'Divine' } },
     { id: 'homebrew:ignition-divine', name: 'Ignition', source: 'homebrew', data: { tradition: 'Divine' } },
+    { id: 'homebrew:shadow-strike-divine', name: 'Shadow Strike', source: 'homebrew', data: { tradition: 'Divine' } },
+    { id: 'homebrew:spiked-carapace-divine', name: 'Spiked Carapace', source: 'homebrew', data: { tradition: 'Divine' } },
     { id: 'homebrew:tailwind-divine', name: 'Tailwind', source: 'homebrew', data: { tradition: 'Divine' } },
   ])
-  expect(originals.map(entry => entry.data.tradition)).toEqual(['Arcane, Occult, Primal', 'Arcane, Occult, Primal'])
+  expect(originals.map(entry => entry.data.tradition)).toEqual(Array(5).fill('Arcane, Occult, Primal'))
 })
 
 it('provides Poison Dart as a Divine and Primal PF2e attack cantrip', () => {

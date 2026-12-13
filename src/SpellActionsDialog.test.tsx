@@ -1185,6 +1185,7 @@ it('uses the Technomancer spell database to learn and prepare Starfinder arcane 
   const spell = (name: string, tradition: string): ContentEntry => ({ id: name, name, systems: ['sf2e'], kind: 'spell',
     source: 'official', level: 1, traits: [], description: `${name} rules`, data: { tradition }, effects: [], updatedAt: 0 })
   const entries = [{ ...spell('Arcane Test', 'Arcane'), traits: ['Attack', 'Fire'], description: 'Causes persistent bleeding.' },
+    { ...spell('Arcane Attack', 'Arcane'), traits: ['Attack'] },
     { ...spell('Arcane Shield', 'Arcane'), traits: ['Force'] }, spell('Divine Test', 'Divine')]
   let current = initial
   function Sheet() {
@@ -1206,12 +1207,30 @@ it('uses the Technomancer spell database to learn and prepare Starfinder arcane 
     expect(container.querySelector('[aria-label="Learn Arcane Test"]')).not.toBeNull()
     expect(container.querySelector('[aria-label="Learn Arcane Shield"]')).toBeNull()
     await act(async () => { setValue.call(search, ''); search.dispatchEvent(new Event('input', { bubbles: true })) })
-    const filter = container.querySelector<HTMLSelectElement>('[aria-label="Spell trait"]')!
-    expect([...filter.options].map(option => option.value)).toContain('attack')
-    await act(async () => { filter.value = 'attack'; filter.dispatchEvent(new Event('change', { bubbles: true })) })
+    const filter = container.querySelector<HTMLButtonElement>('[aria-label="Spell traits"]')!
+    await act(async () => filter.click())
+    const traitsPicker = container.querySelector('[aria-label="Spell traits picker"]')!
+    const traitCheckbox = (name: string) => [...traitsPicker.querySelectorAll('label')]
+      .find(label => label.textContent?.trim() === name)!.querySelector<HTMLInputElement>('input')!
+    await act(async () => traitCheckbox('Attack').click())
+    await act(async () => traitCheckbox('Fire').click())
+    await act(async () => [...traitsPicker.querySelectorAll('button')].find(button => button.textContent === 'Done')!.click())
     expect(container.querySelector('[aria-label="Learn Arcane Test"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="Learn Arcane Attack"]')).toBeNull()
     expect(container.querySelector('[aria-label="Learn Arcane Shield"]')).toBeNull()
-    await act(async () => { filter.value = 'all'; filter.dispatchEvent(new Event('change', { bubbles: true })) })
+    await act(async () => filter.click())
+    const selectedTraitsPicker = container.querySelector('[aria-label="Spell traits picker"]')!
+    const fireFilterCheckbox = [...selectedTraitsPicker.querySelectorAll('label')]
+      .find(label => label.textContent?.trim() === 'Fire')!.querySelector<HTMLInputElement>('input')!
+    await act(async () => fireFilterCheckbox.click())
+    await act(async () => [...selectedTraitsPicker.querySelectorAll('button')].find(button => button.textContent === 'Done')!.click())
+    expect(container.querySelector('[aria-label="Learn Arcane Attack"]')).not.toBeNull()
+    await act(async () => filter.click())
+    const clearTraitsPicker = container.querySelector('[aria-label="Spell traits picker"]')!
+    const attackFilterCheckbox = [...clearTraitsPicker.querySelectorAll('label')]
+      .find(label => label.textContent?.trim() === 'Attack')!.querySelector<HTMLInputElement>('input')!
+    await act(async () => attackFilterCheckbox.click())
+    await act(async () => [...clearTraitsPicker.querySelectorAll('button')].find(button => button.textContent === 'Done')!.click())
     expect(container.querySelector('[aria-label="Learn Arcane Shield"]')).not.toBeNull()
     expect(container.querySelector('.dirge-options dialog')).toBeNull()
     const detail = [...container.querySelectorAll<HTMLButtonElement>('.dirge-options button')]

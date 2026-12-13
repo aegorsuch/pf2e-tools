@@ -1,7 +1,10 @@
 import { attunedApparitions, primaryApparition } from './apparitions'
 import { esotericLoreRank, isThaumaturge, regaliaDamageBonus, thaumaturgeEmpowerment, thaumaturgeImplementHands, thaumaturgeImplements, thaumaturgePrerequisiteFeatures, thaumaturgeSkillSlots, thaumaturgeTomeTrainings } from './thaumaturge'
 import { relatedSpellNames } from './spellVariants'
-import { CORPSEFOLK_ATTACKS, CORPSEFOLK_CANTRIPS, CORPSEFOLK_KNIFE_NAME, CREATIVE_COMBAT_CHOICES, creativeCombatTraits, isCorpsefolkKnife } from './corpsefolk'
+import { CORPSEFOLK_ATTACKS, CORPSEFOLK_CANTRIPS, CORPSEFOLK_KNIFE_NAME, CORPSEFOLK_LINEAGE_FEATS,
+  CORPSEFOLK_DAGGER_NAME, CORPSEFOLK_DAGGER_PREFIX,
+  CREATIVE_COMBAT_CHOICES, corpsefolkAttackChoice, corpsefolkAttackName, creativeCombatTraits,
+  isCorpsefolkCreatedWeapon, isCorpsefolkDagger, isCorpsefolkKnife } from './corpsefolk'
 import { isRetiredShadowpiercerDancerSpear } from './retiredWeapons'
 import { itemSpells } from './itemSpells'
 import type { Character, ContentEntry, FeatSlot, FeatSlotCategory, GameSystem, HardlightGrade, OwnedArmor, OwnedShield, OwnedWeapon } from './types'
@@ -1386,13 +1389,15 @@ export function plannedSlots(c: Character, entries: ContentEntry[] = []): Planne
     slots.push({ key: `archetype:1:ancient-elf:${feat.slot ?? 'unslotted'}`, category: 'archetype', level,
       maxFeatLevel: 2, grantedBy: 'Ancient Elf' })
   }
-  for (const feat of activeFeatsNamed(c, 'Scion of Many Planes')) {
-    if (!c.systems.includes('pf2e')) continue
-    const level = featTakenLevel(feat)
-    const group = `ancestry:${level}`
-    if (!groupOrder.has(group)) groupOrder.set(group, groupOrder.size)
-    slots.push({ key: `ancestry:1:scion-of-many-planes:${feat.slot ?? 'unslotted'}`, category: 'ancestry', level,
-      grantedBy: 'Scion of Many Planes' })
+  for (const [name, system] of [['Scion of Many Planes', 'pf2e'], ['Corpsefolk Scion', 'sf2e']] as const) {
+    for (const feat of activeFeatsNamed(c, name)) {
+      if (!c.systems.includes(system)) continue
+      const level = featTakenLevel(feat)
+      const group = `ancestry:${level}`
+      if (!groupOrder.has(group)) groupOrder.set(group, groupOrder.size)
+      slots.push({ key: `ancestry:1:${name.toLowerCase().replaceAll(' ', '-')}:${feat.slot ?? 'unslotted'}`,
+        category: 'ancestry', level, grantedBy: name })
+    }
   }
   const takenRackets = new Set([selectedSubclass(c)])
   for (const feat of c.feats.filter(feat => feat.name === 'Versatile Rogue').sort((a, b) => featTakenLevel(a) - featTakenLevel(b))) {
@@ -1438,7 +1443,7 @@ export function plannedSlots(c: Character, entries: ContentEntry[] = []): Planne
   const visible = slots.filter((slot) => !c.dismissedFeatSlots?.includes(slot.key) || slot.key === 'skill:4:0' || homebrewDedication(slot.key) || !!slot.grantedFeat || !!slot.redundantFeat
     || slot.grantedBy === 'Eldritch Trickster' || slot.grantedBy === 'Ancient Elf' || slot.grantedBy === 'Order Explorer'
     || slot.grantedBy === "Officer's Education" || slot.grantedBy === "Mechanic's Ingenuity" || ['Social Chameleon', 'Cultural Adaptability'].includes(slot.grantedBy ?? '')
-    || slot.grantedBy === 'Natural Performer' || slot.grantedBy === 'Pitborn' || slot.grantedBy === 'Scion of Many Planes' || slot.grantedBy === 'In Another Life' || slot.grantedBy === "Operative's Specialization"
+    || slot.grantedBy === 'Natural Performer' || slot.grantedBy === 'Pitborn' || slot.grantedBy === 'Scion of Many Planes' || slot.grantedBy === 'Corpsefolk Scion' || slot.grantedBy === 'In Another Life' || slot.grantedBy === "Operative's Specialization"
     || slot.grantedBy === 'Versatile Operative' || slot.grantedBy === 'Versatile Thesis' || slot.grantedBy === 'Sniper' || slot.grantedBy === 'Cyberborn Test-Subject' || !!slot.grantedAncestry)
   const visibleGroups = new Set(visible.map(slot => `${slot.category}:${slot.level}`))
   for (const slot of slots) {
@@ -2537,7 +2542,10 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
       && (slot.grantedBy !== 'Pitborn' || !featRarity(e)
         && /\btrained in athletics\b/i.test(String(e.data.prerequisite ?? '')))
       && (slot.grantedBy !== 'Scion of Many Planes'
-        || e.systems.includes('pf2e') && traits.has('nephilim') && traits.has('lineage') && !taken.has(e.name))
+        || e.systems.includes('pf2e') && e.level === 1 && traits.has('nephilim') && traits.has('lineage') && !taken.has(e.name))
+      && (slot.grantedBy !== 'Corpsefolk Scion'
+        || e.systems.includes('sf2e') && e.level === 1 && traits.has('lineage')
+          && CORPSEFOLK_LINEAGE_FEATS.has(e.name) && !taken.has(e.name))
       && (slot.grantedBy !== "Mechanic's Ingenuity"
         || e.name === 'Assurance' || tokens(e.data.skill).some(skill => /^(computers|crafting)$/i.test(skill)))
       && (!operativeSkillFeat || !!slot.grantedSkill
@@ -2705,7 +2713,8 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
     }
   }
   const result = candidates.filter(({ entry, equivalence }) => {
-       if (slot.grantedBy !== 'Scion of Many Planes' && entry.traits.some(trait => trait.toLowerCase() === 'lineage')
+       if (!['Scion of Many Planes', 'Corpsefolk Scion'].includes(slot.grantedBy ?? '')
+         && entry.traits.some(trait => trait.toLowerCase() === 'lineage')
          && (slot.level !== 1 || takenLineage)
          && !(c.systems.includes('sf2e') && entry.name === 'Biting Corpsefolk'
            && taken.has('Biting Corpsefolk') && !['Partial Corpsefolk', 'Shambling Corpsefolk'].some(name => taken.has(name))
@@ -3231,7 +3240,7 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
   if (name === 'Researched Spell Resistance') return researchedSpellResistanceVariants(c, entries)
   if (c.systems.includes('sf2e') && ['A Life for a Life', 'Biting Corpsefolk'].includes(name)) {
     const used = new Set(c.feats.flatMap((feat, featIndex) => featIndex !== index && (!slotKey || feat.slot !== slotKey)
-      && feat.name === name && feat.choice ? [feat.choice] : []))
+      && feat.name === name && feat.choice ? [name === 'Biting Corpsefolk' ? corpsefolkAttackChoice(feat.choice) : feat.choice] : []))
     return (name === 'A Life for a Life' ? CORPSEFOLK_CANTRIPS : CORPSEFOLK_ATTACKS).filter(choice => !used.has(choice))
   }
   if (name === 'Creative Combat' && c.systems.includes('sf2e')) return CREATIVE_COMBAT_CHOICES
@@ -8960,7 +8969,7 @@ function creativeCombatWeaponTraits(c: Character, entries: ContentEntry[], weapo
   const isCreatedKnife = isCorpsefolkKnife(weapon.id) && weapon.creativeCombat
     && activeFeatsNamed(c, 'Partial Corpsefolk').length > 0
   const isBiting = corpsefolkAttacks.some(attack => attack.id === weapon.id
-    && activeFeatsNamed(c, 'Biting Corpsefolk').some(feat => feat.choice === attack.name))
+    && activeFeatsNamed(c, 'Biting Corpsefolk').some(feat => corpsefolkAttackName(feat.choice) === attack.name))
   const isNativeYsoki = ysokiJaws.some(attack => attack.id === weapon.id) && c.ancestry === 'Ysoki'
   const isAncestralFeatAttack = weapon.id === shirrenJaws.id && hasShirrenJaws(c, entries)
     || weapon.id === goblinJaws.id && hasGoblinJaws(c, entries)
@@ -9888,7 +9897,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
   const attunement = c.solarianAttunement ?? 'Graviton'
   const activeSolarian = c.systems.includes('sf2e') && (solarian || dedication) && attunement !== 'Unattuned'
   const weapons = [...withPharasmaDagger(c, entries, carriedWeapons(c, entries)).filter(weapon => weapon.id !== OFFENSIVE_DEFENSE_WEAPON_ID
-    && (!isCorpsefolkKnife(weapon.id) || c.systems.includes('sf2e') && activeFeatsNamed(c, 'Partial Corpsefolk').length > 0)
+    && (!isCorpsefolkCreatedWeapon(weapon.id) || c.systems.includes('sf2e') && activeFeatsNamed(c, 'Partial Corpsefolk').length > 0)
     && (weapon.id !== DWARF_CLAN_DAGGER_ID || c.systems.includes('pf2e') && c.ancestry?.trim().toLowerCase() === 'dwarf')
     && (weapon.id !== ORC_KNUCKLE_DAGGER_ID || orcKnuckleDaggerAvailable(c, entries))
     && weapon.attachedTo !== 'granted-shield:solarian'
@@ -10031,7 +10040,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
   const nephilimSelected = c.systems.includes('pf2e') ? activeFeatsNamed(c, 'Bestial Manifestation').flatMap(feat =>
     nephilimAttacks.filter(entry => entry.name === feat.choice)) : []
   const corpsefolkSelected = c.systems.includes('sf2e') ? activeFeatsNamed(c, 'Biting Corpsefolk').flatMap(feat =>
-    corpsefolkAttacks.filter(entry => entry.name === feat.choice)) : []
+    corpsefolkAttacks.filter(entry => entry.name === corpsefolkAttackName(feat.choice))) : []
   const nativeJaws = c.systems.includes('sf2e') && c.ancestry === 'Ysoki'
     ? [ysokiJaws[c.heritage === 'Fierce Ysoki' ? 1 : 0]] : []
   const shirrenAttacks = hasShirrenJaws(c, entries) ? [shirrenJaws] : []
@@ -10807,6 +10816,16 @@ function resolveWeaponEntry(entries: ContentEntry[], name: string, id?: string):
         description: 'Created from your body by Partial Corpsefolk; it cannot be sold or used by others.',
         data: { ...FIST.data, weapon_category: 'Simple', weapon_group: 'Knife', weapon_type: 'Melee',
           hands: 1, damage: '1d4 piercing', thrown_range: 10, bulk: 0.1, upgrade_slots: 1 } }
+  }
+  if (id && isCorpsefolkDagger(id) || !id && name === CORPSEFOLK_DAGGER_NAME) {
+    const dagger = entries.find(entry => entry.kind === 'weapon' && !entry.deleted && entry.systems.includes('pf2e')
+      && entry.name === 'Dagger')
+    return dagger ? { ...dagger, id: id ?? CORPSEFOLK_DAGGER_PREFIX, name: CORPSEFOLK_DAGGER_NAME }
+      : { ...FIST, id: id ?? CORPSEFOLK_DAGGER_PREFIX, name: CORPSEFOLK_DAGGER_NAME, systems: ['pf2e'],
+        traits: ['Agile', 'Finesse', 'Thrown 10 feet', 'Versatile S'],
+        description: 'Created from your body by Partial Corpsefolk; it cannot be sold or used by others.',
+        data: { ...FIST.data, weapon_category: 'Simple', weapon_group: 'Knife', weapon_type: 'Melee',
+          hands: 1, damage: '1d4 piercing', thrown_range: 10, bulk: 0.1 } }
   }
   if (id === UNHOLY_PLATE_HORNS.id || name === UNHOLY_PLATE_HORNS.name) return UNHOLY_PLATE_HORNS
   if (name === KLAR_BLADE.name) return KLAR_BLADE
@@ -12218,14 +12237,15 @@ export const hasLimitedGauntletRunes = (weapon: Pick<OwnedWeapon, 'name'>, entry
 
 export function effectiveWeapon(c: Character, entries: ContentEntry[], weapon: OwnedWeapon, inheritGauntletRunes = true): OwnedWeapon {
   const runes = upgradeRunes(entries, 'Weapon', weapon.runes, c.level)
-  return effectiveWeaponBase(c, entries, runes === weapon.runes ? weapon : { ...weapon, runes }, inheritGauntletRunes)
+  const effective = effectiveWeaponBase(c, entries, runes === weapon.runes ? weapon : { ...weapon, runes }, inheritGauntletRunes)
+  return isCorpsefolkCreatedWeapon(weapon.id) ? { ...effective, material: undefined } : effective
 }
 function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: OwnedWeapon, inheritGauntletRunes = true): OwnedWeapon {
   if (weapon.id === UNHOLY_PLATE_HORNS.id) return { ...weapon, potency: 2, striking: 0, runes: [], material: undefined }
   if (BATTLE_FORM_WEAPONS.some(entry => entry.id === weapon.id))
     return { ...weapon, potency: 0, striking: 0, runes: [], material: undefined }
-  if (isCorpsefolkKnife(weapon.id) && c.systems.includes('sf2e')
-    && activeFeatsNamed(c, 'Partial Corpsefolk').length > 0 && weaponHeld(c, entries, weapon)) {
+  if (isCorpsefolkCreatedWeapon(weapon.id) && activeFeatsNamed(c, 'Partial Corpsefolk').length > 0
+    && weaponHeld(c, entries, weapon)) {
     const wraps = effectiveHandwraps(c, entries)
     if (wraps) weapon = { ...weapon, potency: Math.max(weapon.potency, wraps.potency),
       striking: Math.max(weapon.striking, wraps.striking),
@@ -13351,7 +13371,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
       || c.level >= 5 && veskAttacks.some(attack => attack.id === w.id) && activeFeatsNamed(c, 'Brutal Anatomy').length > 0
       || c.level >= 5 && pahtraAttacks.some(attack => attack.id === w.id) && activeFeatsNamed(c, 'Predatory').length > 0
       || c.systems.includes('sf2e') && c.level >= 5 && corpsefolkAttacks.some(attack => attack.id === w.id
-        && activeFeatsNamed(c, 'Biting Corpsefolk').some(feat => feat.choice === attack.name))
+        && activeFeatsNamed(c, 'Biting Corpsefolk').some(feat => corpsefolkAttackName(feat.choice) === attack.name))
       || c.systems.includes('sf2e') && entry?.data.granted_by_feat === 'Bone Shards'
         && activeFeatsNamed(c, 'Bone Shards').length > 0
       || c.level >= 5 && w.id === shirrenJaws.id && hasShirrenJaws(c, entries)

@@ -39,7 +39,7 @@ export function SearchableSelect({ label, emptyLabel = 'Choose', buttonClassName
   const [limit, setLimit] = useState(PAGE)
   const [container, setContainer] = useState<HTMLElement>()
   const [sort, setSort] = useState<PickerSortOrder>(defaultSortOrder)
-  const [trait, setTrait] = useState('all')
+  const [trait, setTrait] = useState<string[]>([])
   const [system, setSystem] = useState<GearSystem>('both')
   const select = useRef<HTMLSelectElement>(null)
   const generatedId = useId()
@@ -100,7 +100,7 @@ export function SearchableSelect({ label, emptyLabel = 'Choose', buttonClassName
     control.dispatchEvent(new Event('change', { bubbles: true }))
     setOpen(false)
     setQuery('')
-    setTrait('all')
+    setTrait([])
     setSystem('both')
   }
   return <span className="searchable-select">
@@ -129,7 +129,7 @@ export function SearchableSelect({ label, emptyLabel = 'Choose', buttonClassName
       {(optionLevel || optionSpell) && <PickerSort label={`Sort ${props['aria-label']} by`} value={sort}
         includeLevel={!!optionLevel} includeDamage={!!optionSpell}
         includeHighestLevel={defaultSortOrder === 'level-desc'} onChange={next => { setSort(next); setLimit(PAGE) }} />}
-      {optionSpell && <SpellTraitFilter value={trait} traits={traits} onChange={next => { setTrait(next); setLimit(PAGE) }} />}
+      {optionSpell && <SpellTraitFilter selected={trait} traits={traits} onChange={next => { setTrait(next); setLimit(PAGE) }} />}
       {(optionSpell || optionSystems) && <GearSystemFilter value={system} onChange={next => { setSystem(next); setLimit(PAGE) }} />}
       {filters}
       <ul className="feat-modal-list">
@@ -150,7 +150,7 @@ export function SearchableSelect({ label, emptyLabel = 'Choose', buttonClassName
           </li>
         </Fragment>)}
       </ul>
-      {(activeQuery || trait !== 'all' || system !== 'both' || hasActiveFilters) && !matches && <small role="status">No matches.</small>}
+      {(activeQuery || trait.length > 0 || system !== 'both' || hasActiveFilters) && !matches && <small role="status">No matches.</small>}
       {matching.length > shown.length && <button type="button" onClick={() => setLimit(limit + PAGE)}>
         Show more ({matching.length - shown.length} left, or use search)
       </button>}

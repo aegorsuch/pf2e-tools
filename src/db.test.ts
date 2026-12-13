@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => {
     put: vi.fn(),
     where: vi.fn(() => ({
       anyOf: vi.fn(() => ({ toArray: vi.fn().mockResolvedValue([]) })),
-      equals: vi.fn(() => ({ filter: vi.fn(() => ({ toArray: vi.fn().mockResolvedValue([]) })) })),
+      equals: vi.fn(() => ({ filter: vi.fn((_predicate?: (entry: ContentEntry) => boolean) => ({ toArray: vi.fn().mockResolvedValue([]) })) })),
     })),
   }
   const characters = { toArray: vi.fn().mockResolvedValue([]), put: vi.fn() }
@@ -344,6 +344,32 @@ it('installs the bundled Plasma Array in existing databases', async () => {
   await ensureSupplementalContent()
 
   expect(mocks.content.add).toHaveBeenCalledWith(PLASMA_ARRAY)
+})
+
+it('installs the Divine Shadow Strike copy from the official spell catalog', async () => {
+  const shadowStrike: ContentEntry = {
+    id: 'aon:pf2e:spell-2814', name: 'Shadow Strike', systems: ['pf2e'], kind: 'spell', source: 'official',
+    level: 4, traits: ['Attack', 'Concentrate', 'Manipulate', 'Void'], description: 'Shadow Strike rules.',
+    data: { actions: 'Three Actions', tradition: 'Arcane, Occult' }, effects: [], updatedAt: 1,
+  }
+  mocks.content.where
+    .mockImplementationOnce(() => ({
+      anyOf: vi.fn(() => ({ toArray: vi.fn().mockResolvedValue([]) })),
+      equals: vi.fn(() => ({ filter: vi.fn((_predicate?: (entry: ContentEntry) => boolean) => ({ toArray: vi.fn().mockResolvedValue([]) })) })),
+    }))
+    .mockImplementationOnce(() => ({
+      anyOf: vi.fn(() => ({ toArray: vi.fn().mockResolvedValue([]) })),
+      equals: vi.fn(() => ({ filter: vi.fn((predicate?: (entry: ContentEntry) => boolean) => ({
+        toArray: vi.fn().mockResolvedValue(predicate?.(shadowStrike) ? [shadowStrike] : []),
+      })) })),
+    }))
+
+  await ensureSupplementalContent()
+
+  expect(mocks.content.add).toHaveBeenCalledWith(expect.objectContaining({
+    id: 'homebrew:shadow-strike-divine', name: 'Shadow Strike', source: 'homebrew',
+    data: expect.objectContaining({ tradition: 'Divine' }),
+  }))
 })
 
 it('installs the bundled Superior Datajack in existing databases', async () => {

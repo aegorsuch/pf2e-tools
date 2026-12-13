@@ -6,10 +6,10 @@ import { expect, it, vi } from 'vitest'
 import snapshot from '../public/data/aon-sf2e.json?raw'
 import pfSnapshot from '../public/data/aon-pf2e.json?raw'
 import { mapAonHits } from './aon'
-import { bulkLimits, eligibleFeats, featChoiceOptions, hasParryWeapon, ownedWeapons, resistances, weaponAttack } from './builder'
+import { bulkLimits, eligibleFeats, featChoiceOptions, hasParryWeapon, ownedWeapons, plannedSlots, resistances, weaponAttack } from './builder'
 import { CREATIVE_COMBAT_CHOICES } from './corpsefolk'
 import { grantedFeatSpells } from './featSpells'
-import { DHAMPIR_FANGS, FIST } from './supplemental'
+import { DHAMPIR_FANGS, FIST, homebrewCharacterOptions } from './supplemental'
 import { FeatSlots, SearchableFeatSlots } from './FeatSlots'
 import { WeaponList } from './GearSection'
 import { SkillsSection } from './SkillsSection'
@@ -32,7 +32,7 @@ const feat = (name: string, choice: string, slot: string) => ({
 
 it('applies Hulking Corpsefolk size and melee reach only while the feat is active', () => {
   const c: Character = { ...base, level: 5, feats: [
-    feat('Biting Corpsefolk', 'Claw', 'ancestry:1:0'),
+    feat('Biting Corpsefolk', 'Claws', 'ancestry:1:0'),
     { ...feat('Hulking Corpsefolk', '', 'ancestry:5:0'), level: 5 },
   ] }
   const claw = ownedWeapons(c, entries).find(weapon => weapon.name === 'Claw')!
@@ -102,14 +102,16 @@ it('upgrades handwraps Decaying to Greater at level 15 for Bone Shards crit dama
 it('offers distinct repeat choices and enforces lineage exclusivity including the biting exception', () => {
   const first = { key: 'ancestry:1:0', category: 'ancestry' as const, level: 1 }
   const later = { key: 'ancestry:5:0', category: 'ancestry' as const, level: 5 }
-  const biting = { ...base, feats: [feat('Biting Corpsefolk', 'Claw', first.key)] }
+  const biting = { ...base, feats: [feat('Biting Corpsefolk', 'Claws', first.key)] }
   expect(entries.filter(entry => ['Biting Corpsefolk', 'Partial Corpsefolk', 'Shambling Corpsefolk'].includes(entry.name))
     .every(entry => entry.traits.includes('Lineage'))).toBe(true)
-  expect(featChoiceOptions('Biting Corpsefolk', biting, entries, later.key)).toEqual(['Jaws'])
-  expect(featChoiceOptions('Biting Corpsefolk', biting, entries, first.key)).toEqual(['Claw', 'Jaws'])
+  expect(featChoiceOptions('Biting Corpsefolk', biting, entries, later.key)).toEqual(['Teeth'])
+  expect(featChoiceOptions('Biting Corpsefolk', biting, entries, first.key)).toEqual(['Claws', 'Teeth'])
+  expect(featChoiceOptions('Biting Corpsefolk',
+    { ...biting, feats: [feat('Biting Corpsefolk', 'Claw', first.key)] }, entries, later.key)).toEqual(['Teeth'])
   expect(eligibleFeats(entries, biting, later).map(entry => entry.name)).toContain('Biting Corpsefolk')
   expect(eligibleFeats(entries, biting, first).map(entry => entry.name)).toContain('Biting Corpsefolk')
-  const twice = { ...biting, feats: [...biting.feats, feat('Biting Corpsefolk', 'Jaws', later.key)] }
+  const twice = { ...biting, feats: [...biting.feats, feat('Biting Corpsefolk', 'Teeth', later.key)] }
   expect(eligibleFeats(entries, twice, { ...later, key: 'ancestry:9:0', level: 9 }).map(entry => entry.name))
     .not.toContain('Biting Corpsefolk')
   for (const lineage of ['Partial Corpsefolk', 'Shambling Corpsefolk']) {
@@ -124,6 +126,20 @@ it('offers distinct repeat choices and enforces lineage exclusivity including th
     { ...later, key: 'ancestry:9:0', level: 9 }).map(entry => entry.name)).not.toContain('A Life for a Life')
 })
 
+it('grants Corpsefolk Scion a distinct first-level lineage feat at level 5', () => {
+  const scion = homebrewCharacterOptions([]).find(entry => entry.name === 'Corpsefolk Scion')!
+  const allEntries = [...entries, scion]
+  const c = { ...base, level: 5, feats: [feat('Biting Corpsefolk', 'Claws', 'ancestry:1:0'),
+    { name: scion.name, type: 'Ancestry Feat', level: 5, slot: 'ancestry:5:0' }] }
+  const slot = plannedSlots(c, allEntries).find(item => item.grantedBy === scion.name)!
+  expect(scion).toMatchObject({ systems: ['sf2e'], level: 5, traits: ['Corpsefolk'] })
+  expect(slot).toMatchObject({ key: 'ancestry:1:corpsefolk-scion:ancestry:5:0', level: 5, category: 'ancestry' })
+  expect(eligibleFeats(allEntries, c, slot).map(entry => entry.name)).toEqual([
+    'Partial Corpsefolk', 'Shambling Corpsefolk',
+  ])
+  expect(plannedSlots({ ...c, level: 4 }, allEntries).some(item => item.grantedBy === scion.name)).toBe(false)
+})
+
 it('grants each chosen divine innate cantrip at its heightened rank only when active', () => {
   const c = { ...base, feats: [feat('A Life for a Life', 'Stabilize', 'ancestry:1:0'),
     feat('A Life for a Life', 'Forbidding Ward', 'ancestry:5:0')] }
@@ -136,8 +152,8 @@ it('grants each chosen divine innate cantrip at its heightened rank only when ac
 })
 
 it('grants both selected attacks with level-gated critical specialization and removes stale attacks', () => {
-  const c = { ...base, feats: [feat('Biting Corpsefolk', 'Claw', 'ancestry:1:0'),
-    feat('Biting Corpsefolk', 'Jaws', 'ancestry:5:0')] }
+  const c = { ...base, feats: [feat('Biting Corpsefolk', 'Claws', 'ancestry:1:0'),
+    feat('Biting Corpsefolk', 'Teeth', 'ancestry:5:0')] }
   expect(ownedWeapons(c, entries).filter(weapon => weapon.name === 'Jaws')).toHaveLength(1)
   expect(ownedWeapons(c, entries).filter(weapon => weapon.name === 'Claw')).toHaveLength(1)
   const attacks = ownedWeapons(c, entries).filter(weapon => weapon.id.startsWith('sf2e:corpsefolk:'))

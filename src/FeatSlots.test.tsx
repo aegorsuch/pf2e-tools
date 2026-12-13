@@ -1570,11 +1570,12 @@ it('grants Scion of Many Planes a distinct Nephilim lineage and removes dependen
     systems: ['pf2e'], level: 5, traits: ['Nephilim'], description: '', data: {}, effects: [], updatedAt: 0 }
   const grimspawn: ContentEntry = { ...source, id: 'grimspawn', name: 'Grimspawn', level: 1, traits: ['Nephilim', 'Lineage'] }
   const pitborn: ContentEntry = { ...grimspawn, id: 'pitborn', name: 'Pitborn' }
+  const higherLineage: ContentEntry = { ...grimspawn, id: 'higher-lineage', name: 'Higher Lineage', level: 5 }
   const elfLineage: ContentEntry = { ...grimspawn, id: 'elf-lineage', name: 'Elf Lineage', traits: ['Elf', 'Lineage'] }
   const otherNephilim: ContentEntry = { ...grimspawn, id: 'other', name: 'Other Nephilim', traits: ['Nephilim'] }
   const athletic: ContentEntry = { ...source, id: 'athletic', name: 'Athletic Skill', level: 1,
     traits: ['General', 'Skill'], data: { prerequisite: 'trained in Athletics' } }
-  const entries = [source, grimspawn, pitborn, elfLineage, otherNephilim, athletic]
+  const entries = [source, grimspawn, pitborn, higherLineage, elfLineage, otherNephilim, athletic]
   let c: Character = { ...emptyRanger(), ancestry: 'Human', heritage: 'Nephilim', level: 5,
     rankOverrides: { Athletics: 1 }, feats: [
       { name: grimspawn.name, type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0' },

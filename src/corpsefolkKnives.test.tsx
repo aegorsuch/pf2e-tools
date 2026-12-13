@@ -5,13 +5,21 @@ import { expect, it, vi } from 'vitest'
 import snapshot from '../public/data/aon-sf2e.json?raw'
 import { mapAonHits } from './aon'
 import { effectiveWeapon, hasParryWeapon, installedWeaponUpgrades, isAutomaticUnarmed, isLockedWeapon, ownedWeapons, weaponAttack, weaponEntry } from './builder'
-import { CORPSEFOLK_KNIFE_NAME } from './corpsefolk'
+import { CORPSEFOLK_DAGGER_NAME, CORPSEFOLK_KNIFE_NAME } from './corpsefolk'
 import { WeaponList } from './GearSection'
 import type { Character, ContentEntry, OwnedWeapon } from './types'
 
 const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
-const entries = mapAonHits(hits.filter(hit => ['Commercial Knife', 'Partial Corpsefolk', 'Creative Combat']
-  .includes(String(hit._source?.name))), 'sf2e')
+const pf2eDagger: ContentEntry = { id: 'pf2e:weapon:dagger', name: 'Dagger', kind: 'weapon', systems: ['pf2e'],
+  source: 'official', level: 0, traits: ['Agile', 'Finesse', 'Thrown 10 feet', 'Versatile S'], description: '',
+  effects: [], updatedAt: 0, data: { weapon_category: 'Simple', weapon_group: 'Knife', weapon_type: 'Melee',
+    hands: 1, damage: '1d4 piercing', thrown_range: 10, bulk: 0.1 } }
+const classes: ContentEntry[] = [
+  { ...pf2eDagger, id: 'pf2e:class:fighter', name: 'Fighter', kind: 'class', traits: [], data: {} },
+  { ...pf2eDagger, id: 'sf2e:class:soldier', name: 'Soldier', kind: 'class', systems: ['sf2e'], traits: [], data: {} },
+]
+const entries = [...mapAonHits(hits.filter(hit => ['Commercial Knife', 'Partial Corpsefolk', 'Creative Combat']
+  .includes(String(hit._source?.name))), 'sf2e'), pf2eDagger, ...classes]
 const knife: OwnedWeapon = { id: 'corpsefolk-knife:one', name: CORPSEFOLK_KNIFE_NAME,
   potency: 0, striking: 0, runes: [], creativeCombat: true }
 const base: Character = {
@@ -50,7 +58,12 @@ it('inherits natural-attack handwrap enhancements only while wielded', () => {
   const catalog = [...entries, module]
   const c: Character = { ...base, level: 10, handwraps: { kind: 'hardlight', grade: 'Superior',
     potency: 0, striking: 0, runes: [], upgrades: [module.id] } }
-  expect(effectiveWeapon(c, catalog, knife)).toMatchObject({ potency: 2, striking: 1 })
+  expect(effectiveWeapon(c, catalog, { ...knife, material: 'Cold Iron' })).toMatchObject({
+    potency: 2, striking: 1, material: undefined,
+  })
+  const runeWrapped = { ...base, handwraps: { potency: 1, striking: 1, runes: ['Flaming'] } }
+  expect(effectiveWeapon(runeWrapped, catalog, knife).runes).toContain('Flaming')
+  expect(effectiveWeapon(runeWrapped, catalog, { ...knife, stowed: true }).runes).not.toContain('Flaming')
   expect(installedWeaponUpgrades(c, catalog, knife).map(upgrade => upgrade.id)).toContain(module.id)
   expect(weaponAttack(c, catalog, knife).damage).toContain('2d4')
   const stowed = { ...knife, stowed: true }
@@ -59,6 +72,41 @@ it('inherits natural-attack handwrap enhancements only while wielded', () => {
   const grades = mapAonHits(hits.filter(hit => ['Commercial Knife', 'Advanced Knife', 'Superior Knife']
     .includes(String(hit._source?.name)) && hit._source?.category === 'weapon'), 'sf2e')
   expect(effectiveWeapon(c, [...grades, module], knife).name).toBe(CORPSEFOLK_KNIFE_NAME)
+})
+
+it('uses the class system to create a dagger or knife, with dagger runes inherited from handwraps', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  let latest = { ...base, systems: ['pf2e', 'sf2e'] as Character['systems'], className: 'Fighter',
+    weapons: [] as OwnedWeapon[] }
+  function Harness({ initial }: { initial: Character }) {
+    const [character, setCharacter] = useState<Character>(initial)
+    latest = character as typeof latest
+    return <WeaponList c={character} entries={entries} save={patch => setCharacter(current => ({ ...current, ...patch }))} />
+  }
+  try {
+    await act(async () => root.render(<Harness key="pf2e" initial={latest} />))
+    const createDagger = [...container.querySelectorAll('button')].find(button => button.textContent === 'Create corpsefolk dagger')!
+    await act(async () => createDagger.click())
+    const dagger = latest.weapons.find(weapon => weapon.id.startsWith('corpsefolk-dagger:'))!
+    expect(dagger.name).toBe(CORPSEFOLK_DAGGER_NAME)
+    expect(container.querySelector('[aria-label="Weapon material"]')).toBeNull()
+    const enhanced = effectiveWeapon({ ...latest, handwraps: { potency: 1, striking: 1, runes: ['Flaming'] } }, entries,
+      { ...dagger, stowed: false })
+    expect(enhanced).toMatchObject({ potency: 1, striking: 1, runes: ['Flaming'], material: undefined })
+
+    await act(async () => root.render(<Harness key="sf2e" initial={{ ...latest, className: 'Soldier' }} />))
+    const createKnife = [...container.querySelectorAll('button')].find(button => button.textContent === 'Create corpsefolk knife')!
+    expect(createKnife).toBeTruthy()
+    await act(async () => createKnife.click())
+    expect(latest.weapons.some(weapon => weapon.id.startsWith('corpsefolk-knife:'))).toBe(true)
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  }
 })
 
 it('creates and removes knives up to Constitution modifier and persists the optional trait choice', async () => {

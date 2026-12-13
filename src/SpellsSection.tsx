@@ -2203,7 +2203,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
   const [bookRank, setBookRank] = useState(0)
   const [bookSlotKey, setBookSlotKey] = useState<string>()
   const [bookQuery, setBookQuery] = useState('')
-  const [bookTrait, setBookTrait] = useState('all')
+  const [bookTrait, setBookTrait] = useState<string[]>([])
   const [bookSystem, setBookSystem] = useState<GearSystem>('both')
   const [bookSort, setBookSort] = useState<PickerSortOrder>('name')
   const bookDialog = useRef<HTMLDialogElement>(null)
@@ -2998,7 +2998,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     setBookRank(rank)
     setBookSlotKey(slotKey)
     setBookQuery('')
-    setBookTrait('all')
+    setBookTrait([])
     setBookSystem('both')
     setBookOpen(true)
     bookDialog.current?.showModal()
@@ -3213,7 +3213,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
         <label>Search spells{' '}<input type="search" aria-label={`Search ${bookSource.toLowerCase()} spells`} value={bookQuery}
           onChange={event => setBookQuery(event.target.value)} /></label>
         <PickerSort label="Sort spellbook by" value={bookSort} onChange={setBookSort} includeLevel={false} includeDamage />
-        <SpellTraitFilter value={bookTrait} traits={spellTraits(bookOptions)} onChange={setBookTrait} />
+        <SpellTraitFilter selected={bookTrait} traits={spellTraits(bookOptions)} onChange={setBookTrait} />
         <GearSystemFilter value={bookSystem} onChange={setBookSystem} />
         {bookOpen && <DirgeLearnOptions options={rankedBookOptions} onLearn={learnSpellbookSpell}
           showDamage={bookSort === 'damage'}

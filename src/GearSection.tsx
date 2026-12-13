@@ -47,7 +47,8 @@ import { complexSimplicityTraits, hasWeaponRuneCapacity, weaponModificationDescr
 import { armorModificationDescription, armorModifications, armorModificationOptions, armorModificationSlots, type ArmorModificationSlot } from './inventorArmor'
 import { turretName, turretWeapon } from './mechanicTurret'
 import { weaponBoostChange, weaponBoostDamage } from './weaponBoost'
-import { CORPSEFOLK_KNIFE_NAME, CORPSEFOLK_KNIFE_PREFIX, isCorpsefolkKnife } from './corpsefolk'
+import { CORPSEFOLK_DAGGER_NAME, CORPSEFOLK_DAGGER_PREFIX, CORPSEFOLK_KNIFE_NAME, CORPSEFOLK_KNIFE_PREFIX,
+  isCorpsefolkCreatedWeapon, isCorpsefolkDagger, isCorpsefolkKnife } from './corpsefolk'
 import { abilityMod, isGeneratedClaw } from './builder'
 import { clearItemGlitching, enduringGrenadeMods, enduringWeaponMods, setEnduringMod } from './mechanicEnduring'
 import { isScalingHideArmor, isSlithermawBane, namedArmorEnhancements, namedArmorRuneLimit } from './namedArmor'
@@ -1796,9 +1797,14 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
   const handwraps = effectiveHandwraps(c, entries)
   const handwrapItem = handwraps?.kind === 'hardlight' ? HARDLIGHT_HANDWRAPS : HANDWRAPS
   const partialCorpsefolk = c.systems.includes('sf2e') && activeFeatsNamed(c, 'Partial Corpsefolk').length > 0
-  const knifeCount = savedWeapons.filter(weapon => isCorpsefolkKnife(weapon.id))
+  const classEntry = entries.find(entry => entry.kind === 'class' && entry.name === c.className && !entry.deleted)
+  const classSystem = classEntry?.systems.find(system => c.systems.includes(system))
+    ?? (c.systems.includes('sf2e') ? 'sf2e' : c.systems[0])
+  const corpsefolkWeaponName = classSystem === 'pf2e' ? CORPSEFOLK_DAGGER_NAME : CORPSEFOLK_KNIFE_NAME
+  const corpsefolkWeaponPrefix = classSystem === 'pf2e' ? CORPSEFOLK_DAGGER_PREFIX : CORPSEFOLK_KNIFE_PREFIX
+  const corpsefolkWeaponCount = savedWeapons.filter(weapon => isCorpsefolkCreatedWeapon(weapon.id))
     .reduce((count, weapon) => count + weaponStackQuantity(weapon), 0)
-  const knifeLimit = Math.max(0, abilityMod(c.abilities.con))
+  const corpsefolkWeaponLimit = Math.max(0, abilityMod(c.abilities.con))
   return (
     <div className="col gear-list">
       {displayOnly && (unknownHands || handsUsed > handLimit) && <small role="status">
@@ -1809,10 +1815,10 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         onPick={(e) => e.kind === 'item' ? save({ equipment: addBombEquipment(c, entries, e) })
           : saveWeapons([...savedWeapons, { id: newId(), name: e.name, potency: 0, striking: 0, runes: [], stowed: true }])} />}
       {!displayOnly && partialCorpsefolk && <div>
-        <button type="button" disabled={knifeCount >= knifeLimit} onClick={() =>
-          saveWeapons([...savedWeapons, { id: `${CORPSEFOLK_KNIFE_PREFIX}${newId()}`, name: CORPSEFOLK_KNIFE_NAME,
-            potency: 0, striking: 0, runes: [], stowed: true }])}>Create corpsefolk knife</button>
-        <small> {knifeCount}/{knifeLimit}</small>
+        <button type="button" disabled={corpsefolkWeaponCount >= corpsefolkWeaponLimit} onClick={() =>
+          saveWeapons([...savedWeapons, { id: `${corpsefolkWeaponPrefix}${newId()}`, name: corpsefolkWeaponName,
+            potency: 0, striking: 0, runes: [], stowed: true }])}>Create corpsefolk {classSystem === 'pf2e' ? 'dagger' : 'knife'}</button>
+        <small> {corpsefolkWeaponCount}/{corpsefolkWeaponLimit}</small>
       </div>}
       {[...displayed.map((w) => {
         const a = weaponAttack(c, entries, w)
@@ -1845,7 +1851,9 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           && !entry.deleted && entry.systems.includes('sf2e') && weaponGradeFamily(entry) === family)
           .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name)) : []
         const baseGradeName = upgradeWeapon ? baseItems(gradeOptions)[0]?.name : undefined
-        const plainName = isCorpsefolkKnife(w.id) ? CORPSEFOLK_KNIFE_NAME
+        const corpsefolkCreatedWeapon = isCorpsefolkCreatedWeapon(w.id)
+        const plainName = isCorpsefolkDagger(w.id) ? CORPSEFOLK_DAGGER_NAME
+          : isCorpsefolkKnife(w.id) ? CORPSEFOLK_KNIFE_NAME
           : w.id === 'sf2e:corpsefolk:claw' ? 'Claws'
           : w.id === 'sf2e:corpsefolk:jaws' ? 'Teeth'
           : w.id === ANIMAL_FEATURE_JAWS.id ? 'Teeth'
@@ -1905,7 +1913,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             : / \(Ranged\)$/.test(w.name) ? 'Ranged' : 'Melee'
           : undefined
         const card = PLAYING_CARD_WEAPONS.some(option => option.id === w.id)
-        const inherited = !!handwraps && unarmed
+        const inherited = !!handwraps && (unarmed || corpsefolkCreatedWeapon && weaponHeld(c, entries, w))
         const shieldBash = !!shieldSource && w.name === 'Shield Bash'
         const fixed = w.id === OVERSIZED_THROW.id || w.id === UNHOLY_PLATE_HORNS.id || shieldBash
         const hands = weaponHands(entries, w, c)
@@ -1973,7 +1981,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         </span>
         const automaticFundamentals = hasAutomaticWeaponFundamentals(c, entries, w)
         const solarCrystals = c.systems.includes('sf2e') && isSolarianCrystalWeapon(w)
-        const lockFundamentals = unifiedBoss || automaticFundamentals || solarCrystals || !!plate && isGrantedArmor(plate.id)
+        const lockFundamentals = corpsefolkCreatedWeapon || unifiedBoss || automaticFundamentals || solarCrystals || !!plate && isGrantedArmor(plate.id)
           && armorEntry(c, entries, plate.name, plate.id)?.data.automatic_fundamentals !== false
         const automaticBase = automaticFundamentals ? automaticWeaponFundamentals(c.level) : { potency: 0, striking: 0 }
         const automatic = { potency: Math.max(automaticBase.potency, builtIn?.potency ?? 0, unifiedBoss ? enhanced.potency : 0),
@@ -2227,7 +2235,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 && !builtIn?.runes.includes(rune))}
           entries={entries} options={unifiedBoss ? [] : displayOnly && inherited && handwraps?.kind !== 'hardlight'
             ? handwrapRuneOptions(c, entries).filter(rune => !blessed || runeBaseName(rune.name) !== runeBaseName(blessed))
-            : unarmed || linkedSource ? [] : eligibleWeaponRunes(entries, { ...w, runes: [...shared.runes, ...enhanced.runes] }).filter((rune) => (!freeShifting || rune.name !== 'Shifting')
+            : unarmed || corpsefolkCreatedWeapon || linkedSource ? [] : eligibleWeaponRunes(entries, { ...w, runes: [...shared.runes, ...enhanced.runes] }).filter((rune) => (!freeShifting || rune.name !== 'Shifting')
             && !gauntletRunes.some(grant => runeBaseName(grant) === runeBaseName(rune.name)))}
           limit={unifiedBoss || sanguineBlade ? 0 : displayOnly && inherited && handwraps?.kind !== 'hardlight' && handwraps ? maxPropertyRunes(handwraps.potency, handwraps.material)
             : Math.max(0, (limitedGauntletRunes || namedSource === 'Serithtial' ? Math.min(4, propertyRuneLimit(enhanced.potency, enhanced.material))
@@ -2237,14 +2245,14 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           armament={sanguineBlade ? undefined : !blessed && isBlessedArmament(c, entries, w) && displayOnly && inherited && handwraps?.kind !== 'hardlight' && handwraps ? {
             options: handwrapBlessedOptions(c, entries, handwraps.runes),
             onSelect: rune => save({ blessedArmament: { weaponId: HANDWRAPS.id, rune } }) }
-            : !blessed && !unarmed && isBlessedArmament(c, entries, w) ? {
+            : !blessed && !unarmed && !corpsefolkCreatedWeapon && isBlessedArmament(c, entries, w) ? {
             options: blessedArmamentRuneOptions(c, entries).filter(rune => !enhanced.runes.some(existing => runeBaseName(existing) === runeBaseName(rune))
               && weaponRuneApplies(entries, enhanced, rune)),
             onSelect: rune => save({ blessedArmament: { weaponId: w.id, rune } }) } : undefined}
           source={linkedSource ? `Inherited from ${linkedSource.name}` : inherited ? `Inherited from ${handwrapItem.name}` : undefined}
           onChange={unifiedBoss ? undefined : displayOnly && inherited && handwraps?.kind !== 'hardlight' && handwraps
             ? runes => save(handwrapRuneChange(c, handwraps, runes))
-            : unarmed || linkedSource ? undefined : (runes) => update(w.id, { runes: [
+            : unarmed || corpsefolkCreatedWeapon || linkedSource ? undefined : (runes) => update(w.id, { runes: [
             ...runes, ...w.runes.filter(rune => grantedWeaponRunes.some(grant => runeBaseName(grant) === runeBaseName(rune))),
             ...w.runes.filter(rune => namedSource === 'Shadowpiercer' && runeBaseName(rune) === 'Astral'
               && builtIn?.runes.some(built => runeBaseName(built) === 'Astral')),
@@ -2658,7 +2666,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             </div> : null : haft ? null : linkedSource ? enhanced.material === 'Orichalcum' ? null
               : <small>{enhanced.material ?? 'Standard'} (from {linkedSource.name})</small>
               : namedSource === "Hunter's Dawn" ? null
-            : unarmed ? alloyMaterial : <div className="row">
+            : corpsefolkCreatedWeapon ? null : unarmed ? alloyMaterial : <div className="row">
               {osteoArmament || namedSource === 'Blade of the Black Sovereign' && a.entry?.data.named_weapon_base === 'Bastard Sword'
                 ? null : card ? <small>playing cards</small> : <>
               {grantedClanWeapon ? (enhanced.material ?? 'Orichalcum') === 'Orichalcum' ? null : <div className="gear-runes">

@@ -25,28 +25,28 @@ const taken = (name: string, level: number) => ({ name, level, type: 'Class Feat
 
 const render = (c: Character, entries: ContentEntry[]) =>
   renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={() => { throw Error('Rendering must preserve saved data') }} />)
-const renderAtDirgeRank = (c: Character, entries: ContentEntry[], rank: number, query = '', trait = 'all', sort = 'name') => {
+const renderAtDirgeRank = (c: Character, entries: ContentEntry[], rank: number, query = '', trait: string[] = [], sort = 'name') => {
   for (const value of ['class', c.spellcasting?.tradition ?? '', undefined, {}, true, 'Dirge', rank, undefined, query, trait, 'both', sort])
     vi.mocked(useState).mockReturnValueOnce([value, vi.fn()])
   return render(c, entries)
 }
 const renderAtWizardBookRank = (c: Character, entries: ContentEntry[], rank: number) => {
-  for (const value of ['class', c.spellcasting?.tradition ?? '', undefined, {}, true, 'Wizard', rank, undefined, '', 'all', 'both'])
+  for (const value of ['class', c.spellcasting?.tradition ?? '', undefined, {}, true, 'Wizard', rank, undefined, '', [], 'both'])
     vi.mocked(useState).mockReturnValueOnce([value, vi.fn()])
   return render(c, entries)
 }
 const renderAtMagusBookRank = (c: Character, entries: ContentEntry[], rank: number) => {
-  for (const value of ['class', c.spellcasting?.tradition ?? '', undefined, {}, true, 'Magus', rank, undefined, '', 'all', 'both'])
+  for (const value of ['class', c.spellcasting?.tradition ?? '', undefined, {}, true, 'Magus', rank, undefined, '', [], 'both'])
     vi.mocked(useState).mockReturnValueOnce([value, vi.fn()])
   return render(c, entries)
 }
 const renderAtWitchBookRank = (c: Character, entries: ContentEntry[], rank: number) => {
-  for (const value of ['class', c.spellcasting?.tradition ?? '', undefined, {}, true, 'Witch', rank, undefined, '', 'all', 'both'])
+  for (const value of ['class', c.spellcasting?.tradition ?? '', undefined, {}, true, 'Witch', rank, undefined, '', [], 'both'])
     vi.mocked(useState).mockReturnValueOnce([value, vi.fn()])
   return render(c, entries)
 }
 const renderAtBardBookRank = (c: Character, entries: ContentEntry[], rank: number) => {
-  for (const value of ['class', c.spellcasting?.tradition ?? '', undefined, {}, true, 'Bard', rank, undefined, '', 'all', 'both'])
+  for (const value of ['class', c.spellcasting?.tradition ?? '', undefined, {}, true, 'Bard', rank, undefined, '', [], 'both'])
     vi.mocked(useState).mockReturnValueOnce([value, vi.fn()])
   return render(c, entries)
 }
@@ -340,7 +340,7 @@ it.each(['Wizard Dedication', 'Spellshot Dedication'])('opens %s slot books and 
     spellcasting: { ability: 'int', tradition: 'Arcane', rank: 1, slots: {} },
     spells: [{ name: guidance.name, entryId: guidance.id, rank: 0, cantrip: true, bookSlot: 'wizard:0:1' }] }
   const save = vi.fn()
-  const stateValues = ['class', 'Arcane', undefined, {}, true, 'Wizard', 0, 'wizard:0:0', '', 'all', 'both', 'name']
+  const stateValues = ['class', 'Arcane', undefined, {}, true, 'Wizard', 0, 'wizard:0:0', '', [], 'both', 'name']
   stateValues.forEach(value => vi.mocked(useState).mockReturnValueOnce([value, vi.fn()]))
   vi.mocked(useMemo).mockImplementation(fn => fn())
   vi.mocked(useRef).mockReturnValue({ current: null })
@@ -422,8 +422,8 @@ it('uses prepared slot rank for Grim Tendrils void damage', () => {
     spellcasting: { ability: 'int', tradition: 'Occult', rank: 2, slots: {},
       prepared: { '1:0': tendrils.id, '4:0': tendrils.id } } }
   const html = render(c, [tendrils, spell('Harm')])
-  expect(html).toContain('title="Two Actions; Damage: 2d4 void"')
-  expect(html).toContain('title="Two Actions; Damage: 8d4 void"')
+  expect(html).toContain('title="Two Actions; Damage: 2d4 void + 1 persistent bleed"')
+  expect(html).toContain('title="Two Actions; Damage: 8d4 void + 4 persistent bleed"')
 })
 
 it('opens False Vitality controls at each prepared slot rank', () => {
@@ -477,7 +477,7 @@ it('orders preparation choices by heightening, then name, and marks selected hei
   expect(options).toMatch(/>Bone Moth&#x27;s Kiss<\/option>[\s\S]*>Ghost Rush<\/option>[\s\S]*>\+1 Blood Runs Cold<\/option>[\s\S]*>\+1 False Vitality<\/option>[\s\S]*>\+2 Grim Tendrils<\/option>/)
   expect(options).not.toContain('Zap')
   expect(html).toMatch(/<button[^>]*>False Vitality \(\+1\)<\/button>/)
-  expect(choices(html, 'Cantrip slot 1')).not.toContain('+')
+  expect(choices(html, 'Cantrip slot 1')).not.toMatch(/>\+\d+ /)
 })
 
 it('shows Execute damage in the prepared Necromancer spell slot', () => {
@@ -638,19 +638,20 @@ it('filters learnable Dirge spells by trait and search', () => {
     spell('Fireball', 1, 'Occult', ['Fire']),
     spell('Flame Bolt', 1, 'Occult', ['Attack', 'Fire']),
   ]
-  const html = renderAtDirgeRank(base, entries, 1, 'f', 'attack')
+  const html = renderAtDirgeRank(base, entries, 1, 'f', ['attack'])
   const results = learnOptions(html)
   expect(results).toContain('aria-label="Learn Flame Bolt"')
   expect(results).not.toContain('aria-label="Learn Fear"')
   expect(results).not.toContain('aria-label="Learn Fireball"')
-  expect(choices(html, 'Spell trait')).toContain('value="fire"')
+  expect(html).toContain('aria-label="Spell traits"')
+  expect(html).toContain('Traits (1)')
   expect(html).not.toContain('aria-label="Spell defense"')
 })
 
 it('sorts learnable Dirge spells by damage type', () => {
   const entries = [{ ...spell('Blaze'), description: 'Deals fire damage.' },
     { ...spell('Chill'), description: 'Deals cold damage.' }, spell('Fear')]
-  const html = learnOptions(renderAtDirgeRank(base, entries, 1, '', 'all', 'damage'))
+  const html = learnOptions(renderAtDirgeRank(base, entries, 1, '', [], 'damage'))
   expect(html).toMatch(/Learn Chill[\s\S]*Cold[\s\S]*Learn Blaze[\s\S]*Fire[\s\S]*Learn Fear[\s\S]*Other/)
 })
 
@@ -689,7 +690,7 @@ it('keeps the Dirge editor open when a nested spell description closes', () => {
     .mockReturnValueOnce([undefined, vi.fn()]).mockReturnValueOnce([{}, vi.fn()]).mockReturnValueOnce([true, setOpen])
     .mockReturnValueOnce(['Dirge', vi.fn()]).mockReturnValueOnce([1, vi.fn()])
     .mockReturnValueOnce([undefined, vi.fn()]).mockReturnValueOnce(['fear', vi.fn()])
-    .mockReturnValueOnce(['all', vi.fn()]).mockReturnValueOnce(['both', vi.fn()]).mockReturnValueOnce(['name', vi.fn()])
+    .mockReturnValueOnce([[], vi.fn()]).mockReturnValueOnce(['both', vi.fn()]).mockReturnValueOnce(['name', vi.fn()])
   vi.mocked(useMemo).mockImplementation(fn => fn())
   vi.mocked(useRef).mockReturnValue({ current: null })
   vi.mocked(useId).mockReturnValue('dirge')
