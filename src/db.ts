@@ -38,7 +38,7 @@ export async function ensureSupplementalContent() {
     DISARMING_RUNE, BLEED_MODULE, WOUNDING_MODULE_TACTICAL, GRAPPLING_MODULE, GRAPPLING_RUNE, PARRYING_RUNE, THROWING_RUNE,
     SHOVING_MODULE, SHOVING_RUNE, POISON_RUNE, GREATER_POISON_RUNE, HAFT_STRIKER_WEAPON, HUNTERS_ARROWHEADS, KILLERS_BELT_MAJOR, MAZMEZZ_DEITY,
     PLASMA_ARRAY, SUPERIOR_DATAJACK, GREATER_GENETIC_BACKUP, PILOTING_INTERFACES, CYBERNETIC_GRADES, ADVANCED_PILOTING_INSTRUMENTS, homebrewCharacterOptions, homebrewCompanions, homebrewWeapons, migrateCopiedFeats,
-    removeColdIronTusks, BLOODRAGER_INSIGHTS, rangerHomebrewFeats, rangerHomebrewSpells,
+    removeColdIronTusks, BLOODRAGER_INSIGHTS, rangerHomebrewFeats, rangerHomebrewSpells, divineSpellVariantNames,
   } = supplemental
   await db.transaction('rw', db.content, db.characters, async () => {
     const tusks = await db.content.get('homebrew:cold-iron-tusks')
@@ -119,7 +119,7 @@ export async function ensureSupplementalContent() {
     }
     const bases = await db.content.where('kind').anyOf('companion', 'weapon', 'feat').toArray()
     bases.push(...await db.content.where('kind').equals('spell').filter(entry =>
-      ['Ignition', 'Shadow Strike', 'Tailwind'].includes(entry.name)).toArray())
+      divineSpellVariantNames.includes(entry.name)).toArray())
     const slarp = await db.content.get('aon:sf2e:treasure--235-slarp')
     if (slarp) bases.push(slarp)
     const groups = await db.content.where('kind').anyOf('weaponGroup', 'armorGroup').toArray()

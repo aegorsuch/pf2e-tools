@@ -525,6 +525,8 @@ export function migrateCopiedFeats(c: Character): Character {
     ? { ...c, feats, entryIds } : c
 }
 
+export const divineSpellVariantNames = ['Draw Blood', 'Ignition', 'Shadow Strike', 'Spiked Carapace', 'Tailwind']
+
 export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[] {
   const nimbleClasses = ['Champion', 'Envoy', 'Fighter', 'Gunslinger', 'Monk', 'Operative', 'Ranger', 'Rogue', 'Swashbuckler']
   const guardbreakClasses = ['Champion', 'Commander', 'Druid', 'Exemplar', 'Fighter', 'Guardian', 'Inventor', 'Runesmith', 'Solarian']
@@ -552,7 +554,7 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
   const twinParry = entries.find(entry => entry.kind === 'feat' && entry.source === 'official' && !entry.deleted
     && entry.name === 'Twin Parry' && entry.traits.includes('Ranger'))
   const spiritOfTheAlphaDescription = 'Your bond with your companions grants them the full might of the wild. Your companions always have Aspect of the Alpha from Spirit of the Beast. It gives a +3 status bonus from all three aspects at once: Might (Fortitude saves, Athletics and Intimidation), Swiftness (Reflex saves, Acrobatics and Stealth) and Insight (Will saves, Perception and Survival).'
-  const divineSpellVariants = ['Draw Blood', 'Ignition', 'Shadow Strike', 'Spiked Carapace', 'Tailwind'].flatMap(name => {
+  const divineSpellVariants = divineSpellVariantNames.flatMap(name => {
     const spell = entries.find(entry => entry.kind === 'spell' && entry.source === 'official' && !entry.deleted
       && entry.name === name && entry.systems.includes('pf2e'))
     return spell ? [{ ...spell, id: `homebrew:${name.toLowerCase().replaceAll(' ', '-')}-divine`,

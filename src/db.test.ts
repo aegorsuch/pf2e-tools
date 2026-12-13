@@ -346,12 +346,12 @@ it('installs the bundled Plasma Array in existing databases', async () => {
   expect(mocks.content.add).toHaveBeenCalledWith(PLASMA_ARRAY)
 })
 
-it('installs the Divine Shadow Strike copy from the official spell catalog', async () => {
-  const shadowStrike: ContentEntry = {
-    id: 'aon:pf2e:spell-2814', name: 'Shadow Strike', systems: ['pf2e'], kind: 'spell', source: 'official',
-    level: 4, traits: ['Attack', 'Concentrate', 'Manipulate', 'Void'], description: 'Shadow Strike rules.',
-    data: { actions: 'Three Actions', tradition: 'Arcane, Occult' }, effects: [], updatedAt: 1,
-  }
+it('installs Divine copies from the official spell catalog', async () => {
+  const spells: ContentEntry[] = ['Draw Blood', 'Ignition', 'Shadow Strike', 'Spiked Carapace', 'Tailwind'].map(name => ({
+    id: `official:${name}`, name, systems: ['pf2e'], kind: 'spell', source: 'official',
+    level: 4, traits: [], description: `${name} rules.`,
+    data: { tradition: 'Arcane, Occult' }, effects: [], updatedAt: 1,
+  }))
   mocks.content.where
     .mockImplementationOnce(() => ({
       anyOf: vi.fn(() => ({ toArray: vi.fn().mockResolvedValue([]) })),
@@ -360,14 +360,14 @@ it('installs the Divine Shadow Strike copy from the official spell catalog', asy
     .mockImplementationOnce(() => ({
       anyOf: vi.fn(() => ({ toArray: vi.fn().mockResolvedValue([]) })),
       equals: vi.fn(() => ({ filter: vi.fn((predicate?: (entry: ContentEntry) => boolean) => ({
-        toArray: vi.fn().mockResolvedValue(predicate?.(shadowStrike) ? [shadowStrike] : []),
+        toArray: vi.fn().mockResolvedValue(spells.filter(entry => predicate?.(entry))),
       })) })),
     }))
 
   await ensureSupplementalContent()
 
-  expect(mocks.content.add).toHaveBeenCalledWith(expect.objectContaining({
-    id: 'homebrew:shadow-strike-divine', name: 'Shadow Strike', source: 'homebrew',
+  for (const spell of spells) expect(mocks.content.add).toHaveBeenCalledWith(expect.objectContaining({
+    id: `homebrew:${spell.name.toLowerCase().replaceAll(' ', '-')}-divine`, name: spell.name, source: 'homebrew',
     data: expect.objectContaining({ tradition: 'Divine' }),
   }))
 })
