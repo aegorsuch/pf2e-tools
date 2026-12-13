@@ -310,7 +310,7 @@ function weaponCriticalDetails(parts: DamagePart[], animalStrength: boolean, gro
     && !(omitFlamingNote && (part.source === 'Flaming' || part.source === 'Flaming (Greater)'))).map(part =>
     ({ source: part.source, text: part.source === 'Vitalizing (Greater)'
       ? 'Target is enfeebled 1 and stupefied 1 while the persistent damage lasts.' : (part.note ?? '').replace(/^Critical hit:\s*/i, '') })),
-    ...groupEffects]
+    ...groupEffects].sort((a, b) => a.source.localeCompare(b.source))
   const damageText = uniqueDamage.length ? `Crit Damage: ${uniqueDamage.join(' + ')}.` : ''
   const text = [damageText, ...(effects.length ? [`Crit Effects: ${effects.map(effect => `${effect.source}: ${effect.text}`).join('\n')}`] : [])]
     .filter(Boolean).join('\n')
@@ -2120,6 +2120,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             : inlineRange(summary) ? summary.attack.range : undefined
           const criticalRoll = !!summary.attack.entry?.systems.includes('pf2e')
             || !!areaTrait && !!summary.attack.entry?.systems.includes('sf2e')
+            || c.systems.includes('sf2e') && (summary.weapon.id.startsWith('sf2e:corpsefolk:') || isCorpsefolkKnife(summary.weapon.id))
           const tekko = /^tekko-kagi$/i.test(String(summary.attack.entry?.data.named_weapon_base ?? summary.attack.entry?.name ?? '').trim())
           const dc = classDifficultyClass(c, entries)
           const corpsefolkBrawling = c.systems.includes('sf2e') && summary.attack.criticalSpecialization
