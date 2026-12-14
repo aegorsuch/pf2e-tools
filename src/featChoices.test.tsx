@@ -10,7 +10,7 @@ import { FeatSlots } from './FeatSlots'
 import { LanguagesSection } from './LanguagesSection'
 import { SpellsSection } from './SpellsSection'
 import { canSelectWardenFeat, compareFeatSelections, featDisplayName, grantedWardenSpells, selectedFeatEntry, spellWardenLabel, wardenSpellOptions } from './featChoices'
-import { featSelectionLevel, featSelectionPrerequisiteChecker, plannedSlots, activeFeatsNamed, classSpellSlots, eligibleFeats, focusSpells, languageAllowance, migrateAncestralLinguistics, wizardArchetypeSpellbookChoices } from './builder'
+import { CLASS_FEAT_GRANTS, featSelectionLevel, featSelectionPrerequisiteChecker, plannedSlots, activeFeatsNamed, classSpellSlots, eligibleFeats, focusSpells, languageAllowance, migrateAncestralLinguistics, wizardArchetypeSpellbookChoices } from './builder'
 import { additionalSkillCount, automaticFeatGrants, classSpellcasting, deitySanctification, featChoiceOptions, movementSpeeds, mutantestSkillChoiceKey, ownedWeapons, ranksAt, researchedSpellResistanceChoices, resistances, senses, skillRankBudget, totalArmHands, totalHandCapacity, weaponAttack } from './builder'
 import { grantedFeatSpells, unresolvedFeatSpells } from './featSpells'
 import type { Character, ContentEntry } from './types'
@@ -1160,7 +1160,62 @@ it('still lists direct Cleric feats with unmet prerequisites', () => {
   const c: Character = { ...base, className: 'Fighter', level: 10,
     feats: [{ name: 'Cleric Dedication', type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' }] }
   const slot = plannedSlots(c, entries).find(candidate => candidate.key === 'archetype:4:0')!
-  expect(eligibleFeats(entries, c, slot).map(entry => entry.name)).toContain('Healing Hands')
+  expect(eligibleFeats(entries, c, slot).map(entry => entry.name)).not.toContain('Healing Hands')
+  expect(eligibleFeats(entries, c, slot, { includeUnmetPrerequisites: true }).map(entry => entry.name)).toContain('Healing Hands')
+})
+
+it('offers direct class feats for every cataloged multiclass dedication', () => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pf2eSnapshot)
+  const catalog = hits.filter(hit => hit._source?.category === 'feat').map(hit => mapAonHit(hit, 'pf2e'))
+    .filter((entry): entry is ContentEntry => !!entry)
+  const dedications = catalog.filter(entry => entry.traits.some(trait => /^multiclass$/i.test(trait))
+    && entry.traits.some(trait => /^dedication$/i.test(trait)))
+  const classes = new Set(Object.values(CLASS_FEAT_GRANTS))
+  expect(dedications.length).toBeGreaterThan(20)
+  for (const dedication of dedications) {
+    const className = dedication.name.replace(/ Dedication$/, '')
+    expect(classes.has(className), dedication.name).toBe(true)
+    const grants = Object.entries(CLASS_FEAT_GRANTS).filter(([, value]) => value === className)
+    expect(grants, `${className} grants`).toHaveLength(2)
+    for (const [name] of grants) expect(catalog.some(entry => entry.name === name), name).toBe(true)
+    const c: Character = { ...base, className: 'Champion', level: 8,
+      feats: [{ name: dedication.name, sourceId: dedication.id, type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' }] }
+    const fourth = { key: 'archetype:4:0', category: 'archetype' as const, level: 4 }
+    const first = eligibleFeats(catalog, c, fourth, { includeUnmetPrerequisites: true })
+      .find(entry => entry.traits.some(trait => trait.toLowerCase() === className.toLowerCase()) && entry.level <= 2)
+    expect(first, `${className} level 4`).toBeDefined()
+    if (!first) continue
+    const selected = { ...c, feats: [...c.feats, { name: first.name, sourceId: first.id,
+      type: 'Archetype Feat', level: 4, slot: fourth.key }] }
+    const sixth = { key: 'archetype:6:0', category: 'archetype' as const, level: 6 }
+    const later = eligibleFeats(catalog, selected, sixth, { includeUnmetPrerequisites: true })
+    expect(later.some(entry => entry.name === grants[1][0]), `${className} advanced wrapper`).toBe(false)
+    expect(later.some(entry => entry.name !== first.name && entry.level <= 3
+      && entry.traits.some(trait => trait.toLowerCase() === className.toLowerCase())), `${className} level 6`).toBe(true)
+  }
+})
+
+it('respects direct feat name filters, slot limits, and Animist wandering restrictions', () => {
+  const mk = (name: string, level: number, traits: string[]): ContentEntry => ({ id: name, systems: ['pf2e'], kind: 'feat',
+    source: 'official', name, level, traits, description: '', data: {}, effects: [], updatedAt: 1 })
+  const dedication = mk('Animist Dedication', 2, ['Archetype', 'Dedication'])
+  const first = mk('First Animist', 1, ['Animist'])
+  const second = mk('Second Animist', 2, ['Animist'])
+  const third = mk('Third Animist', 3, ['Animist'])
+  const wandering = mk('Wandering Animist', 2, ['Animist', 'Wandering'])
+  const basic = mk('Spiritual Awakening', 4, ['Archetype'])
+  const catalog = [dedication, first, second, third, wandering, basic]
+  const c: Character = { ...base, level: 6, feats: [{ name: dedication.name, type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' }] }
+  const slot = { key: 'archetype:4:0', category: 'archetype' as const, level: 4 }
+  expect(eligibleFeats(catalog, c, slot, { name: first.name })).toEqual([first])
+  expect(eligibleFeats(catalog, c, { ...slot, maxFeatLevel: 2 })).toEqual([])
+  expect(eligibleFeats(catalog, c, slot)).toContain(wandering)
+  const selected: Character = { ...c, feats: [...c.feats, { name: first.name, type: 'Archetype Feat', level: 4, slot: slot.key }] }
+  expect(eligibleFeats(catalog, selected, { ...slot, key: 'archetype:6:0', level: 6 })).toContain(second)
+  expect(eligibleFeats(catalog, selected, { ...slot, key: 'archetype:6:0', level: 6 })).toContain(third)
+  expect(eligibleFeats(catalog, selected, { ...slot, key: 'archetype:6:0', level: 6 })).not.toContain(wandering)
+  const unchosen: Character = { ...c, feats: [...c.feats, { name: basic.name, type: 'Archetype Feat', level: 4, slot: slot.key }] }
+  expect(eligibleFeats(catalog, unchosen, { ...slot, key: 'archetype:6:0', level: 6 })).not.toContain(third)
 })
 
 it('offers Wizard class feats directly under Spellshot Dedication', () => {

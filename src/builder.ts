@@ -2812,7 +2812,12 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
       return true
     }).map(({ entry }) => entry)
   if (slot.category !== 'archetype' || !c.systems.includes('pf2e')) return result
-  const direct = directDedicationClassFeats(c, entries, slot, taken)
+  const direct = directDedicationClassFeats(c, entries, slot, taken).filter(entry =>
+    (!options.name || entry.name === options.name)
+    && (!options.skillRankPrerequisitesOnly
+      || /\b(?:trained|expert|master|legendary)\s+(?:in|with)\s+/i.test(String(entry.data.prerequisite ?? '')))
+    && featSelectionLevel(entry, c, entries, slot.category, slot) <= Math.min(slot.level, slot.maxFeatLevel ?? slot.level)
+    && (options.includeUnmetPrerequisites || !prerequisites(entry).missing.length))
   const selectedName = c.feats.find(feat => feat.slot === slot.key)?.name
   return [...result.filter(entry => !CLASS_FEAT_GRANTS[entry.name] || entry.name === selectedName),
     ...direct.filter(entry => !result.some(other => other.name === entry.name))]
@@ -2859,7 +2864,7 @@ function countEarlierDirectClassFeats(c: Character, entries: ContentEntry[], slo
   return c.feats.filter(feat => {
     if (feat.slot === slot.key || featTakenLevel(feat) > slot.level) return false
     const direct = feat.slot?.startsWith('archetype:') && classFeats.some(entry => entry.name === feat.name)
-    if (!direct && feat.name !== basic) return false
+    if (!direct && (feat.name !== basic || !feat.choice)) return false
     if (featTakenLevel(feat) < slot.level || !selectedDirect || !direct) return true
     const index = (key: string) => Number(key.split(':')[2]) || 0
     return index(feat.slot!) < index(slot.key)
@@ -2878,6 +2883,8 @@ function directDedicationClassFeats(c: Character, entries: ContentEntry[], slot:
     const cap = owned === 0 ? slot.level >= 4 ? 2 : 0 : slot.level >= 6 ? Math.floor(slot.level / 2) : 0
     for (const entry of directClassFeats(entries, trait)) {
       if (entry.level >= 1 && entry.level <= cap && (!taken.has(entry.name) || entry.data.repeatable === true)
+        && (trait !== 'animist' || owned === 0 || !entry.traits.some(value => /^wandering$/i.test(value)))
+        && (!taken.has(entry.name) || canSelectWardenFeat(entry.name, c, entries, slot.key))
         && !(hasSymbol && /^(Favored Weapon (Symbol|Jousting)|Tethered Favored Weapon)$/.test(entry.name))) found.set(entry.name, entry)
     }
   }
