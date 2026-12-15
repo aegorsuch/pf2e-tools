@@ -2179,6 +2179,23 @@ it('grants both prescient feats at the level Predictive Purchase is taken', () =
   expect(automaticFeatGrants({ ...c, level: 9 }, [])).toEqual([])
 })
 
+it('grants both prescient feats from Rogue Predictive Purchase at the archetype selection level', () => {
+  const c: Character = { ...base, systems: ['pf2e', 'sf2e'], className: 'Ranger', level: 20,
+    feats: [{ name: 'Predictive Purchase (Rogue)', type: 'Dedication Feat', level: 8, slot: 'archetype:16:4' }] }
+  const grants = automaticFeatGrants(c, []).filter(feat => feat.source === 'Predictive Purchase (Rogue)')
+  expect(grants).toEqual([
+    { name: 'Prescient Planner', source: 'Predictive Purchase (Rogue)', level: 16 },
+    { name: 'Prescient Consumable', source: 'Predictive Purchase (Rogue)', level: 16 },
+  ])
+  expect(featSectionGrants(c, [], ['general']).automaticFeats.map(({ name, source, level }) => ({ name, source, level })))
+    .toEqual(grants)
+  expect(automaticFeatGrants({ ...c, level: 15 }, []).some(feat => feat.source === 'Predictive Purchase (Rogue)')).toBe(false)
+  expect(automaticFeatGrants({ ...c, systems: ['sf2e'] }, []).some(feat => feat.source === 'Predictive Purchase (Rogue)')).toBe(false)
+  const legacy = { ...c, feats: [{ name: 'Advanced Trickery', type: 'Dedication Feat', level: 6,
+    slot: 'archetype:16:4', choice: 'Predictive Purchase (Rogue)' }] }
+  expect(automaticFeatGrants(legacy, []).filter(feat => feat.source === 'Predictive Purchase (Rogue)')).toEqual(grants)
+})
+
 it('recognizes the automatic Pathfinder Agent dedication for prerequisites and dedication limits', () => {
   const previous = getSettings()
   updateSettings({ pathfinderAgent: true, ignoreArchetypeFeatMinimums: false, planSkillPrerequisites: false })

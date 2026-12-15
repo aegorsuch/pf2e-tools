@@ -7442,7 +7442,8 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
     && !grants.some(grant => grant.name === 'Pet' && grant.source === 'Friend of the Sea')) {
     grants.push({ name: 'Pet', source: 'Friend of the Sea', level: sourceLevel('Friend of the Sea') })
   }
-  for (const source of ['Predictive Purchase', ...(c.systems.includes('sf2e') ? ['Veskarium Logistics Specialist'] : [])]) {
+  for (const source of ['Predictive Purchase', ...(c.systems.includes('pf2e') ? ['Predictive Purchase (Rogue)'] : []),
+    ...(c.systems.includes('sf2e') ? ['Veskarium Logistics Specialist'] : [])]) {
     if (activeFeatsNamed(c, source).length) for (const name of ['Prescient Planner', 'Prescient Consumable']) {
       grants.push({ name, source, level: sourceLevel(source) })
     }
