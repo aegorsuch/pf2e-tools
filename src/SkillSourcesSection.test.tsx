@@ -3,6 +3,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
 import { SkillSourcesSection } from './SkillSourcesSection'
+import { getSettings, updateSettings } from './settings'
 import type { Character, ContentEntry } from './types'
 
 it('keeps large skill arrays interactive and ignores obsolete source results', async () => {
@@ -25,8 +26,13 @@ it('keeps large skill arrays interactive and ignores obsolete source results', a
   const div = document.createElement('div')
   const root = createRoot(div)
   const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const previous = getSettings().autoClassSkills
   try {
     await act(async () => root.render(<SkillSourcesSection c={c} entries={entries} save={() => {}} />))
+    expect(FakeWorker.instances[0].postMessage.mock.calls).toEqual([
+      [{ type: 'catalog', entries }],
+      [{ type: 'calculate', character: c, settings: getSettings() }],
+    ])
     expect(div.querySelector('[aria-label="Athletics Trained"]')).not.toBeNull()
     expect(div.querySelector('[role="status"]')?.textContent).toContain('Calculating')
     const first = FakeWorker.instances[0]
@@ -39,12 +45,26 @@ it('keeps large skill arrays interactive and ignores obsolete source results', a
     await act(async () => second.onmessage?.({ data: { Athletics: ['New'] } } as MessageEvent))
     expect(div.textContent).toContain('Granted by New')
     expect(div.querySelector('[role="status"]')).toBeNull()
-    await act(async () => root.render(<SkillSourcesSection c={{ ...changed, level: 2 }} entries={entries} save={() => {}} />))
-    await act(async () => FakeWorker.instances[2].onerror?.({ message: 'worker failed' } as ErrorEvent))
+    const updated = { ...changed, level: 2 }
+    await act(async () => root.render(<SkillSourcesSection c={updated} entries={entries} save={() => {}} />))
+    expect(FakeWorker.instances).toHaveLength(2)
+    expect(second.postMessage).toHaveBeenLastCalledWith({ type: 'calculate', character: updated, settings: getSettings() })
+    await act(async () => second.onmessage?.({ data: { Athletics: ['Updated'] } } as MessageEvent))
+    const replacement: ContentEntry[] = [...entries]
+    await act(async () => root.render(<SkillSourcesSection c={updated} entries={replacement} save={() => {}} />))
+    expect(second.postMessage.mock.calls.slice(-2)).toEqual([
+      [{ type: 'catalog', entries: replacement }],
+      [{ type: 'calculate', character: updated, settings: getSettings() }],
+    ])
+    await act(async () => second.onmessage?.({ data: {} } as MessageEvent))
+    await act(async () => updateSettings({ autoClassSkills: !previous }))
+    expect(second.postMessage).toHaveBeenLastCalledWith({ type: 'calculate', character: updated, settings: getSettings() })
+    await act(async () => second.onerror?.({ message: 'worker failed' } as ErrorEvent))
     expect(div.querySelector('[role="alert"]')?.textContent).toContain('Could not calculate')
     expect(div.querySelector('[aria-label="Athletics Trained"]')).not.toBeNull()
   } finally {
     await act(async () => root.unmount())
+    updateSettings({ autoClassSkills: previous })
     log.mockRestore()
     vi.unstubAllGlobals()
   }

@@ -919,6 +919,27 @@ it('keeps cached skill-grant sources isolated and current across character and r
   expect(skillRankGrantSources(c, catalog).Nature).toContain('Automatic class skill advancement')
 })
 
+it('keeps reused skill budgets isolated across spending, catalog, and settings changes', () => {
+  const previous = getSettings().autoClassSkills
+  onTestFinished(() => updateSettings({ autoClassSkills: previous }))
+  const catalog = [
+    entry('class', 'Ranger', { skill_proficiency: 'Trained in Nature' }),
+    entry('background', 'Guard', { skill: 'Athletics' }),
+  ]
+  const c: Character = { ...base, level: 7, className: 'Ranger', background: 'Guard', skillPicks: ['Athletics', 'Arcana'] }
+  updateSettings({ autoClassSkills: false })
+  const first = skillRankBudget(c, catalog)
+  expect(first).toEqual(skillRankBudget(c, [...catalog]))
+  first.trained = -100
+  expect(skillRankBudget(c, catalog)).toEqual(skillRankBudget(c, [...catalog]))
+  const spent = { ...c, skillPicks: ['Athletics', 'Arcana', 'Stealth'] }
+  expect(skillRankBudget(spent, catalog)).toEqual(skillRankBudget(spent, [...catalog]))
+  const changedCatalog = [catalog[0], entry('background', 'Guard', { skill: 'Stealth' })]
+  expect(skillRankBudget(c, changedCatalog)).toEqual(skillRankBudget(c, [...changedCatalog]))
+  updateSettings({ autoClassSkills: true })
+  expect(skillRankBudget(c, catalog)).toEqual(skillRankBudget(c, [...catalog]))
+})
+
 it('caches skill-grant sources for large characters and invalidates on skill changes', () => {
   let reads = 0
   const guard = entry('background', 'Guard', { get skill() { reads++; return 'Athletics' } })

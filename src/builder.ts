@@ -13863,8 +13863,29 @@ function trainedSkillFeatBonus(c: Character, entries: ContentEntry[]) {
   }, 0)
 }
 
+const baseSkillBudgetCaches = new WeakMap<ContentEntry[], {
+  settings: ReturnType<typeof getSettings>
+  values: Map<string, { trained: number; expert: number; master: number; legendary: number }>
+  keyChars: number
+}>()
+
 function baseSkillRankBudget(c: Character, entries: ContentEntry[], history = c) {
   c = normalizePathfinderAgentSkills(normalizeLongevitySkills(c), entries)
+  const { picture: _picture, updatedAt: _updatedAt, ...character } = c
+  const { picture: _historyPicture, updatedAt: _historyUpdatedAt, ...historyCharacter } = history
+  const key = JSON.stringify([character, historyCharacter])
+  const settings = getSettings()
+  let cache = baseSkillBudgetCaches.get(entries)
+  if (!cache || cache.settings !== settings) {
+    cache = { settings, values: new Map(), keyChars: 0 }
+    baseSkillBudgetCaches.set(entries, cache)
+  }
+  const cached = cache.values.get(key)
+  if (cached) {
+    cache.values.delete(key)
+    cache.values.set(key, cached)
+    return { ...cached }
+  }
   let effectivePicks = [...(c.skillPicks ?? [])]
   let currentRanks = effectivePicks.length ? ranksAt({ ...c, skillPicks: effectivePicks }, entries, 99, false) : {}
   for (const skill of c.skillPicks ?? []) {
@@ -13879,6 +13900,16 @@ function baseSkillRankBudget(c: Character, entries: ContentEntry[], history = c)
   for (const token of skillIncreaseTokens(c, entries, history)) {
     const skill = c.skillIncreases?.[token.key]
     if (!skill || token.skills && !token.skills.includes(skill)) remaining[(['trained', 'expert', 'master', 'legendary'] as const)[token.rank - 1]]++
+  }
+  const maxKeyChars = 4 * 1024 * 1024
+  if (key.length <= maxKeyChars) {
+    while (cache.values.size && (cache.values.size >= 64 || cache.keyChars + key.length > maxKeyChars)) {
+      const oldest = cache.values.keys().next().value!
+      cache.values.delete(oldest)
+      cache.keyChars -= oldest.length
+    }
+    cache.values.set(key, { ...remaining })
+    cache.keyChars += key.length
   }
   return remaining
 }
