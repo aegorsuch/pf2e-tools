@@ -67,6 +67,18 @@ beforeEach(() => {
   })
 })
 
+it('refreshes bundled Recall Ammunition as a Spellshot archetype feat without overwriting edits', async () => {
+  const recall = homebrewCharacterOptions([]).find(entry => entry.id === 'homebrew:gunslinger-recall-ammunition')!
+  for (const updatedAt of [1, 123]) {
+    mocks.content.put.mockClear()
+    mocks.content.get.mockImplementation(async (id: string) => id === recall.id
+      ? { ...recall, traits: ['Gunslinger'], data: { class: 'Gunslinger' }, updatedAt } : undefined)
+    await ensureSupplementalContent()
+    if (updatedAt === 1) expect(mocks.content.put).toHaveBeenCalledWith(recall)
+    else expect(mocks.content.put).not.toHaveBeenCalledWith(expect.objectContaining({ id: recall.id }))
+  }
+})
+
 it.each([1, 123])('refreshes bundled Grafter prerequisites without overwriting edits (updatedAt %s)', async updatedAt => {
   const feats = homebrewCharacterOptions([]).filter(entry => ['homebrew:grafter', 'homebrew:greater-grafter', 'homebrew:major-grafter'].includes(entry.id))
   mocks.content.get.mockImplementation(async (id: string) => {

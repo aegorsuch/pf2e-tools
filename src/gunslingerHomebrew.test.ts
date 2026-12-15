@@ -38,6 +38,53 @@ describe('Gunslinger homebrew', () => {
     expect(automaticFeatGrants({ ...additional, level: 13 }, entries).some(grant => grant.name === 'Pavise Shot')).toBe(false)
   })
 
+  it('reserves way feats for grants while preserving saved selections', () => {
+    const character = { ...base, level: 6, subclass: 'Way of the Ace' }
+    const slot = { key: 'class:6:0', category: 'class' as const, level: 6 }
+    for (const name of ['Paired Shots', 'Pavise Shot', 'Defiant Dive', "Shootist's Interception"]) {
+      expect(eligibleFeats(entries, character, slot).some(feat => feat.name === name)).toBe(false)
+      const saved = { ...character, subclass: 'Way of the Sniper',
+        feats: [{ name, type: 'Class Feat', level: 6, slot: slot.key }] }
+      expect(eligibleFeats(entries, saved, slot).some(feat => feat.name === name)).toBe(true)
+    }
+    const versatile = { ...character, subclass: 'Way of the Balestriere', level: 14, feats: [
+      { name: 'Versatile Gunslinger', type: 'Class Feat', level: 14, takenLevel: 14, choice: 'Way of the Ace' },
+    ] }
+    expect(automaticFeatGrants(versatile, entries)).toContainEqual({ name: 'Defiant Dive', source: 'Way of the Ace', level: 14 })
+  })
+
+  it('offers Recall Ammunition as a sixth-level Spellshot archetype feat', () => {
+    const recall = gunslingerHomebrewFeats.find(feat => feat.name === 'Recall Ammunition')!
+    const dedication: ContentEntry = { id: 'spellshot', kind: 'feat', name: 'Spellshot Dedication', source: 'official',
+      systems: ['pf2e'], level: 2, traits: ['Archetype', 'Dedication'], description: '',
+      data: { archetype: 'Spellshot' }, effects: [], updatedAt: 1 }
+    const character = { ...base, level: 6, subclass: 'Way of the Spellshot', feats: [
+      { name: dedication.name, type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' },
+    ] }
+    const catalog = [dedication, ...entries]
+    expect(recall.level).toBe(6)
+    expect(recall.data).toMatchObject({ archetype: 'Spellshot', prerequisite: 'Way of the Spellshot', actions: 'Reaction' })
+    expect(eligibleFeats(catalog, character, { key: 'archetype:6:0', category: 'archetype', level: 6 })).toContain(recall)
+    expect(eligibleFeats(catalog, character, { key: 'class:6:0', category: 'class', level: 6 })).not.toContain(recall)
+    expect(featPrerequisiteChecker({ ...character, subclass: 'Way of the Ace' }, catalog)(recall).missing)
+      .toContain('Way of the Spellshot')
+  })
+
+  it('offers Phase Bullet at level 14 under Spellshot dedication', () => {
+    const feat = gunslingerHomebrewFeats.find(entry => entry.name === 'Phase Bullet')!
+    const dedication: ContentEntry = { id: 'spellshot', kind: 'feat', name: 'Spellshot Dedication', source: 'official',
+      systems: ['pf2e'], level: 2, traits: ['Archetype', 'Dedication'], description: '',
+      data: { archetype: 'Spellshot' }, effects: [], updatedAt: 1 }
+    const character = { ...base, level: 14, subclass: 'Way of the Spellshot', feats: [
+      { name: dedication.name, type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' },
+    ] }
+    const catalog = [dedication, ...entries]
+    expect(feat.data).toMatchObject({ archetype: 'Spellshot', prerequisite: 'Way of the Spellshot', actions: 'Two Actions' })
+    expect(eligibleFeats(catalog, character, { key: 'archetype:14:0', category: 'archetype', level: 14 })).toContain(feat)
+    expect(eligibleFeats(catalog, character, { key: 'archetype:12:0', category: 'archetype', level: 12 })).not.toContain(feat)
+    expect(eligibleFeats(catalog, character, { key: 'class:14:0', category: 'class', level: 14 })).not.toContain(feat)
+  })
+
   it('scales Balestriere armor from class proficiency and keeps covered saves conditional', () => {
     const klass: ContentEntry = { id: 'gunslinger-class', kind: 'class', name: 'Gunslinger', source: 'official',
       systems: ['pf2e'], level: 1, traits: [], description: '', data: { defense_proficiency: 'Trained in medium armor' }, effects: [], updatedAt: 1 }
@@ -69,6 +116,14 @@ describe('Gunslinger homebrew', () => {
     const selected = { ...ace, feats: [{ name: dawn.name, sourceId: dawn.id, type: 'Class Feat', level: 1 }] }
     expect(initiativeBonus(selected, entries) - initiativeBonus(ace, entries)).toBe(2)
     expect(eligibleFeats(entries, ace, { key: 'class:6:0', category: 'class', level: 6 }).some(feat => feat.id === gunBoots.id)).toBe(true)
+  })
+
+  it('offers Hair Trigger at level 16 without prerequisites', () => {
+    const feat = gunslingerHomebrewFeats.find(entry => entry.name === 'Hair Trigger')!
+    const character = { ...base, level: 16 }
+    expect(feat.data.prerequisite).toBeUndefined()
+    expect(eligibleFeats(entries, character, { key: 'class:16:0', category: 'class', level: 16 })).toContain(feat)
+    expect(eligibleFeats(entries, character, { key: 'class:14:0', category: 'class', level: 14 })).not.toContain(feat)
   })
 
   it('removes Practiced Reloads from new archetype choices without hiding a saved selection', () => {

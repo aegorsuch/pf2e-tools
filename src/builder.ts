@@ -2570,6 +2570,11 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
       ? slot.maxFeatLevel ?? 2 : Math.min(slot.level, slot.maxFeatLevel ?? slot.level))
       && !(generalOnly && traits.has('skill'))
       && !(slot.category === 'class' && e.id.startsWith('homebrew:bloodragers-insight-'))
+      && !(['homebrew:gunslinger-paired-shots', 'homebrew:gunslinger-pavise-shot',
+        'homebrew:gunslinger-defiant-dive', 'homebrew:gunslinger-shootist-s-interception'].includes(e.id)
+        && !slot.grantedFeat && !c.feats.some(feat => feat.slot === slot.key && feat.name === e.name))
+      && !(slot.category === 'class' && ['homebrew:gunslinger-recall-ammunition', 'homebrew:gunslinger-phase-bullet'].includes(e.id)
+        && !c.feats.some(feat => feat.slot === slot.key && feat.name === e.name))
       && !(slot.category === 'archetype' && e.name === 'Practiced Reloads' && archetypesOf(e).includes('Gunslinger')
         && !c.feats.some(feat => feat.slot === slot.key && feat.name === e.name))
       && !(e.id === 'homebrew:solarian-paragons-guard' && !getSettings().solarianParagonsGuard)
@@ -2589,7 +2594,7 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
       && !(getSettings().disableBeastmasterWardenSpells && slot.category === 'archetype'
         && archetypesOf(e).includes('Beastmaster') && hasWardenChoice(e)
         && !wardenSpellOptions(e, entries, true).length)
-      && !(slot.category === 'archetype' && !!classTrait && traits.has(classTrait)
+      && !(slot.category === 'archetype' && !['homebrew:gunslinger-recall-ammunition', 'homebrew:gunslinger-phase-bullet'].includes(e.id) && !!classTrait && traits.has(classTrait)
         && featSelectionLevel(e, c, entries, 'class', slot) <= Math.min(slot.level, slot.maxFeatLevel ?? slot.level)
         && !c.feats.some(feat => feat.slot === slot.key && feat.name === e.name && (!feat.sourceId || feat.sourceId === e.id)))
       && !(classCompanionStages.has(companionProgressionStage(e.name) ?? '') && !traits.has(classTrait ?? '')
