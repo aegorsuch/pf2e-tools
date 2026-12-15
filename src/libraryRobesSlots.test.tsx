@@ -3,7 +3,7 @@ import { act, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
 import { mapAonHits } from './aon'
-import { classExtraSlots, classSpellSlots, spellReservoirWeapons } from './builder'
+import { classExtraSlots, classSpellSlots, spellReservoirRank, spellReservoirWeapons } from './builder'
 import { SpellsContent } from './SpellsSection'
 import type { Character, ContentEntry } from './types'
 import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
@@ -41,7 +41,7 @@ it('migrates the legacy scroll selection and spent state into its class slot', a
   }
 })
 
-it('grants independent class slots for each Spell Reservoir and preserves their ranks', () => {
+it('automatically uses highest castable rank for Arcane Enforcer reservoirs', () => {
   const weapons = ['first', 'second'].map(id => ({
     id, name: 'Arcane Enforcer Aldori Dueling Sword', potency: 0, striking: 0, runes: [],
   }))
@@ -49,14 +49,15 @@ it('grants independent class slots for each Spell Reservoir and preserves their 
   const extras = (character: Character) => classExtraSlots(character, catalog).filter(extra => extra.source === 'Spell Reservoir')
   expect(spellReservoirWeapons(c, catalog)).toHaveLength(2)
   expect(extras(c)).toEqual([
-    { key: 'spell-reservoir:first', rank: 1, source: 'Spell Reservoir' },
+    { key: 'spell-reservoir:first', rank: 3, source: 'Spell Reservoir' },
     { key: 'spell-reservoir:second', rank: 3, source: 'Spell Reservoir' },
   ])
   expect(extras({ ...c, level: 1 })[1].rank).toBe(1)
   expect(extras({ ...c, weapons: [weapons[1]] })).toEqual([extras(c)[1]])
   expect(extras({ ...c, className: 'Fighter' })).toEqual([])
+  expect(spellReservoirRank({ ...c, className: 'Fighter' }, weapons[0])).toBe(3)
   const mundane = { ...weapons[0], name: 'Aldori Dueling Sword', runes: ['Spell Reservoir'] }
-  expect(extras({ ...c, weapons: [mundane] })).toEqual([extras(c)[0]])
+  expect(extras({ ...c, weapons: [mundane] })[0].rank).toBe(1)
   expect(extras({ ...c, weapons: [{ ...mundane, runes: [] }] })).toEqual([])
 })
 
@@ -65,7 +66,7 @@ it('allows a signature spell to spend and reset its reservoir class slot', async
   const slots = classSpellSlots(base)!
   let latest: Character
   const initial: Character = { ...base, armors: [], weapons: [{
-    id: 'sword', name: 'Arcane Enforcer Aldori Dueling Sword', potency: 0, striking: 0, runes: [],
+    id: 'sword', name: 'Aldori Dueling Sword', potency: 0, striking: 0, runes: ['Spell Reservoir'],
   }], spellReservoirs: { sword: { rank: 1 } }, spellcasting: {
     ability: 'cha', tradition: 'Arcane', rank: 1, slots, prepared: { '1:0': spell.id },
     signatureSpells: { 1: '1:0' }, spentSlots: Array.from({ length: slots[1] }, (_, index) => `1:${index}`),
@@ -79,6 +80,7 @@ it('allows a signature spell to spend and reset its reservoir class slot', async
   const root = createRoot(container)
   try {
     await act(async () => root.render(<Sheet />))
+    expect(container.querySelector('select[aria-label="Arcane Enforcer Aldori Dueling Sword Spell Reservoir rank"]')).toBeNull()
     const cast = container.querySelector<HTMLButtonElement>(`button[aria-label="Cast signature spell ${spell.name} at rank 1"]`)!
     expect(cast.disabled).toBe(false)
     await act(async () => cast.click())
@@ -112,18 +114,13 @@ it('casts a prepared reservoir slot with its own spent state', async () => {
   try {
     await act(async () => root.render(<Sheet />))
     const source = container.querySelector<HTMLElement>('[title="Spell Reservoir"]')!
-    const cast = source.closest('li')!.querySelector<HTMLButtonElement>('button[aria-label^="Cast spell slot rank 1"]')!
+    const cast = source.closest('li')!.querySelector<HTMLButtonElement>('button[aria-label^="Cast spell slot rank 3"]')!
     expect(cast.disabled).toBe(false)
     await act(async () => cast.click())
     expect(latest!.spellcasting?.spentSlots).toContain('spell-reservoir:sword')
     expect(container.querySelector<HTMLElement>('[title="Spell Reservoir"]')!.closest('li')!
-      .querySelector<HTMLButtonElement>('button[aria-label^="Cast spell slot rank 1"]')!.disabled).toBe(true)
-    const rank = container.querySelector<HTMLSelectElement>('select[aria-label="Arcane Enforcer Aldori Dueling Sword Spell Reservoir rank"]')!
-    await act(async () => { rank.value = '2'; rank.dispatchEvent(new Event('change', { bubbles: true })) })
-    expect(latest!.spellReservoirs?.sword.rank).toBe(2)
-    expect(latest!.spellcasting?.spentSlots).toContain('spell-reservoir:sword')
-    expect(container.querySelector<HTMLElement>('[title="Spell Reservoir"]')!.closest('li')!
-      .querySelector<HTMLButtonElement>('button[aria-label^="Cast spell slot rank 2"]')!.disabled).toBe(true)
+      .querySelector<HTMLButtonElement>('button[aria-label^="Cast spell slot rank 3"]')!.disabled).toBe(true)
+    expect(container.querySelector('select[aria-label="Arcane Enforcer Aldori Dueling Sword Spell Reservoir rank"]')).toBeNull()
   } finally {
     await act(async () => root.unmount())
     vi.unstubAllGlobals()

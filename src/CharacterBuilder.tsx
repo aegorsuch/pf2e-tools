@@ -1,4 +1,5 @@
 import { Info, SourceNote } from './Info'
+import { migrateVersatileRacket } from './versatileRacket'
 import { activeMutagens, canUseTwoMutagens, isSupportedMutagen, mutagenChange } from './mutagens'
 import { confirmRemoval } from './confirmRemoval'
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
@@ -26,7 +27,6 @@ import { ActionIcon } from './ActionIcon'
 import { DamageRoll } from './SpellDamage'
 import { LanguagesSection as LanguagesSectionBase } from './LanguagesSection'
 import { ArmorProficiency, RageToggle as RageToggleBase, ResistanceSummary, SensesAndSpeed as SensesAndSpeedBase, SensesAndSpeedSummary as SensesAndSpeedSummaryBase, SkillsSection as SkillsSectionBase, SkillsSummary as SkillsSummaryBase } from './SkillsSection'
-import { SkillSourcesSection as SkillSourcesSectionBase } from './SkillSourcesSection'
 import { SpellsPanel } from './SpellsSection'
 import { AIM, AimToggle as AimToggleBase, DeviseAStratagemToggle as DeviseAStratagemToggleBase, HuntPreyToggle as HuntPreyToggleBase, ShieldCantripDescription, StatusesContent, StatusesSummary as StatusesSummaryBase, parryTrait } from './StatusesSection'
 import { boneShieldActive, canUseGiantStature, hasDermalPlating, isSpellActive, knowsSpell, ringCapacity, ringCount, spellActiveChange, temporaryHpGrant, twinnedDefenseActive } from './builder'
@@ -84,7 +84,6 @@ const GrenadeSpecialist = memoSlotless(GrenadeSpecialistBase)
 const ScrollAdept = memoSlotless(ScrollAdeptBase)
 const ViperSpellGems = memoSlotless(ViperSpellGemsBase)
 const SkillsSection = memoSlotless(SkillsSectionBase)
-const SkillSourcesSection = memoSlotless(SkillSourcesSectionBase)
 const LanguagesSection = memoSlotless(LanguagesSectionBase)
 const FormulasContent = memoSlotless(FormulasContentBase)
 const FormulasSummary = memoSlotless(FormulasSummaryBase)
@@ -652,7 +651,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       setPending(undefined)
     }
   }, [pending, showPending])
-  const normalized = useMemo(() => normalizeAcolyte(shown), [shown])
+  const normalized = useMemo(() => migrateVersatileRacket(normalizeAcolyte(shown)), [shown])
   const systemsKey = normalized.systems.join()
   const baseEntries = characterCatalog(catalog, systemsKey)
   const c = useMemo(() => {
@@ -664,7 +663,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const deityLoreKey = JSON.stringify(characterDeityLores([c], deityLores))
   const availableDeityLores = useMemo<string[]>(() => JSON.parse(deityLoreKey), [deityLoreKey])
   const applyPatch = useCallback((current: Character, patch: Partial<Character>) => {
-    const next = normalizeAcolyte({ ...current, ...patch, updatedAt: Math.max(Date.now(), current.updatedAt + 1) })
+    const next = migrateVersatileRacket(normalizeAcolyte({ ...current, ...patch, updatedAt: Math.max(Date.now(), current.updatedAt + 1) }))
     Object.assign(next, syncClassArchetypeDedication(next, entries))
     Object.assign(next, syncDivineBoonFeats(next))
     Object.assign(next, syncOrderExplorerFeats(next, entries))
@@ -755,6 +754,10 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
   const requiredDedication = syncClassArchetypeDedication(c, entries)
   useEffect(() => {
     if (migrationFailure.current === c.id) return
+    if (migrateVersatileRacket(shown) !== shown) {
+      void save({ feats: normalized.feats, extraSlots: normalized.extraSlots }, true)
+      return
+    }
     if (requiredDedication) {
       void save({}, true)
       return
@@ -1269,7 +1272,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
             features={[...[
               ...rogueRackets(c, entries).filter(racket => racket !== subclassName).flatMap(racket => {
                 const entry = subclasses.find(candidate => candidate.name === racket)
-                return entry ? [{ entry, label: `${racket} Racket (Versatile Rogue)` }] : []
+                return entry ? [{ entry, label: `${racket} Racket (Versatile Racket)` }] : []
               }),
               ...additionalInvestigatorMethods.map(entry => ({ entry, label: `${entry.name} Methodology (Versatile Investigator)` })),
               ...additionalEnvoyStyles.map(entry => ({ entry, label: `${entry.name} Leadership Style (Versatile Envoy)` })),
@@ -1491,7 +1494,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       <DeferredDetails>
         <SkillsSummary {...section} />
         <div className="character-section-content">
-          <SkillSourcesSection {...section} deityLores={availableDeityLores} />
+          <SkillsSection {...section} deityLores={availableDeityLores} />
         </div>
       </DeferredDetails>
       {hasBuiltSnares(section) && <DeferredDetails>

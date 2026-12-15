@@ -60,13 +60,12 @@ it('keeps armor and shield management out of defense while retaining defense sta
   expect(html).toContain('aria-label="Defense"')
 })
 
-it('marks automatically granted skill ranks and leaves manually trained skills unmarked', () => {
+it('shows skill ranks without calculating proficiency sources', () => {
   const c: Character = { ...base, skillPicks: ['Athletics'] }
   const html = renderToStaticMarkup(<SkillsSection c={c} entries={[ranger]} save={() => {}} />)
-  expect(html).toContain('aria-label="Nature proficiency note"')
-  expect(html).toContain('Granted by Ranger class.')
+  expect(html).not.toContain('aria-label="Nature proficiency note"')
   expect(html).not.toContain('aria-label="Athletics proficiency note"')
-  expect(html).toMatch(/aria-label="Nature proficiency note"[\s\S]*?<\/span><b>\+3/)
+  expect(html).toContain('aria-label="Nature Trained"')
 })
 
 it('marks legendary Intimidation with the Raging Intimidation feat grant', () => {
@@ -2702,7 +2701,7 @@ it.each([
     feats: [{ name: source, type: 'Class Feat', level: 4, slot: 'class:4:0' }] }
   const tree = () => SkillsSection({ c, entries: [ranger], save: patch => { c = { ...c, ...patch } } })
   expect(ranksAt(c, [ranger])[skill]).toBe(2)
-  expect(renderToStaticMarkup(tree())).toContain(source)
+  expect(renderToStaticMarkup(tree())).not.toContain(`${skill} proficiency note`)
   ;(findButtons(tree()).get(`${skill} Master`)!.onClick as () => void)()
   expect(c.skillIncreases).toEqual({ 7: skill })
   expect(ranksAt(c, [ranger])[skill]).toBe(3)

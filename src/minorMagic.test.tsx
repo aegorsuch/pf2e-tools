@@ -47,7 +47,7 @@ it('alphabetizes merged Minor Magic and Cleric Dedication cantrips together', ()
     .map(name => spell(name, 'Divine'))
   const chosen: Character = { ...c, level: 10, subclass: 'Avenger',
     feats: [...c.feats,
-      { name: 'Versatile Rogue', type: 'Class Feat', level: 10, slot: 'class:10:0', choice: 'Eldritch Trickster' },
+      { name: 'Versatile Racket', type: 'Class Feat', level: 10, slot: 'class:10:0', choice: 'Eldritch Trickster' },
       { name: 'Cleric Dedication', type: 'Archetype Feat', level: 2, takenLevel: 10, slot: 'archetype:1:eldritch-trickster:class:10:0' }],
     minorMagic: { cantrips: { Divine: ['Zealous Light', 'Daze Light'] } },
     spellcasting: { ability: 'wis', tradition: 'Divine', rank: 1, slots: {},

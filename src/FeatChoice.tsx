@@ -482,11 +482,11 @@ export function FeatChoice({ c, entries, save, index }: SectionProps & { index: 
       </select>
     </label>
   }
-  if (feat.name === 'Versatile Rogue' || feat.name === 'Versatile Investigator'
+  if (feat.name === 'Versatile Racket' || feat.name === 'Versatile Investigator'
     || feat.name === 'Versatile Gunslinger' || feat.name === 'Versatile Envoy' || feat.name === 'Versatile Researcher'
     || feat.name === 'Versatile Operative' || feat.name === 'Multifarious Muse') {
     const options = featChoiceOptions(feat.name, c, entries, feat.slot ?? '', index) ?? []
-    const className = feat.name === 'Versatile Rogue' ? 'Rogue'
+    const className = feat.name === 'Versatile Racket' ? 'Rogue'
       : feat.name === 'Versatile Investigator' ? 'Investigator'
         : feat.name === 'Versatile Gunslinger' ? 'Gunslinger' : feat.name === 'Versatile Envoy' ? 'Envoy'
           : feat.name === 'Versatile Operative' ? 'Operative' : feat.name === 'Versatile Researcher' ? 'Alchemist' : 'Bard'
@@ -590,11 +590,10 @@ export function FeatChoice({ c, entries, save, index }: SectionProps & { index: 
     </SearchableSelect>
   }
   const atavism = feat.name === 'Elf Atavism' || feat.name === 'Elven Atavism'
-  const wanderingHeart = feat.name === 'Wandering Heart'
-  if (atavism || wanderingHeart || ['Adopted Ancestry', 'Skill Training', 'Weapon Proficiency', 'Technomagical Scrapper', 'Exceptional Artisan', 'Pathfinder Agent Dedication', 'Rogue Dedication'].includes(feat.name)) {
+  if (atavism || ['Adopted Ancestry', 'Skill Training', 'Weapon Proficiency', 'Technomagical Scrapper', 'Exceptional Artisan', 'Pathfinder Agent Dedication', 'Rogue Dedication'].includes(feat.name)) {
     const options = featChoiceOptions(feat.name, c, entries, feat.slot ?? '', index)
     if (!options) return null
-    const label = atavism || wanderingHeart ? 'heritage' : feat.name === 'Adopted Ancestry' ? 'ancestry'
+    const label = atavism ? 'heritage' : feat.name === 'Adopted Ancestry' ? 'ancestry'
       : feat.name === 'Weapon Proficiency' ? 'advanced weapon' : 'skill'
     const choiceControl = <span className="feat-choice">
       <SearchableSelect aria-label={`${feat.name} ${label}`} value={feat.choice ?? ''} onChange={(e) => {

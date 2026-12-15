@@ -5,6 +5,8 @@ import { ActionIcon } from './ActionIcon'
 import { RUNESMITH_RUNES } from './runesmithRunes'
 import { DamageRoll, MultipleDamageRoll, rollSpellDamage, rollTreehealerHealing } from './SpellDamage'
 import { PickerDialog } from './PickerDialog'
+import { ClassChoiceSlot } from './ClassChoiceSlot'
+import { wanderingHeartHeritages } from './heritages'
 import { DeferredContent, DeferredDetails } from './DeferredDetails'
 import { sortPickerOptions } from './PickerSort'
 import { CLASS_FEAT_GRANTS, MONK_PATHS, MASTERMIND_SKILLS, abilityMod, activeFeatsNamed, ancestryFeatTraits, archetypesOf, automaticFeatGrants, byName, canUseGiantStature, cannyAcumenOptions, clanLoreLabel, conditionValue, eligibleFeats, enhancedSensesChoice, featByName, featChoiceOptions, featSkillChoiceLabel, featEffectChange, featSelectionPrerequisiteChecker, featSelectionLevel, featTakenLevel, featType, giantStatureChange, giantStatureSize, homebrewDedication, investigatorSkillfulLessonSkills, skillMasterySkills, isFeatEffectActive, isGrantedSlot, knownSpellNames, matchesSkill, ownedWeapons, plannedSlots, ranksAt, selectedClassArchetype, selectedFavoredTerrain, selectedFeatEntry, statDefs, subclassOptions, subclassSkillChoice, temporarySkillTrainings, weaponAttack, weaponHeld, type PlannedSlot, type SectionProps } from './builder'
@@ -570,7 +572,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
       .replace(/^(occult|primal)\|/, (_, tradition: string) => `${tradition[0].toUpperCase()}${tradition.slice(1)}: `)
     : name === 'Order Explorer' || name === 'Order Magic' ? `${choice} Order` : featSkillChoiceLabel(name, choice)
   const subclassDescription = (name: string, choice?: string) => {
-    const classes: Record<string, string> = { 'Versatile Rogue': 'Rogue', 'Versatile Investigator': 'Investigator', 'Multifarious Muse': 'Bard',
+    const classes: Record<string, string> = { 'Versatile Racket': 'Rogue', 'Versatile Investigator': 'Investigator', 'Multifarious Muse': 'Bard',
       'Versatile Gunslinger': 'Gunslinger', 'Versatile Envoy': 'Envoy', 'Versatile Operative': 'Operative', 'Versatile Researcher': 'Alchemist',
       'Second Innovation': 'Inventor', 'Third Innovation': 'Inventor', 'Order Explorer': 'Druid' }
     const className = classes[name]
@@ -643,7 +645,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
         const noImprovement = entry.name === 'Canny Acumen'
           && !(cannyOptions ??= new Set(cannyAcumenOptions(c, entries))).has(choice)
         const disabled = unmet || !!accessMissing || noImprovement
-        if (entry.name === 'Versatile Rogue' && choice === 'Mastermind') return MASTERMIND_SKILLS.map(mastermindSkill => ({
+        if (entry.name === 'Versatile Racket' && choice === 'Mastermind') return MASTERMIND_SKILLS.map(mastermindSkill => ({
           entry, choice, mastermindSkill, disabled, value: JSON.stringify([entry.name, choice, mastermindSkill]), ...details,
           label: `${label} (Mastermind - ${mastermindSkill})`,
         }))
@@ -777,7 +779,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
   const removeSlot = (slot: PlannedSlot, extra: boolean) => {
     const selection = c.feats.find((feat) => feat.slot === slot.key)
     const remove = () => {
-      if (slot.key === 'skill:4:0' || slot.key === 'class:2:bloodrager' || slot.grantedFeat || slot.redundantFeat || slot.grantedAncestry || slot.grantedBy === 'Versatile Rogue' || slot.grantedBy === 'Eldritch Trickster' || slot.grantedBy === 'Order Explorer' || slot.grantedBy === "Officer's Education" || slot.grantedBy === "Mechanic's Ingenuity" || slot.grantedBy === "Operative's Specialization" || slot.grantedBy === 'Versatile Operative' || slot.grantedBy === 'Versatile Thesis' || slot.grantedBy === 'Sniper' || ['Social Chameleon', 'Cultural Adaptability'].includes(slot.grantedBy ?? '') || slot.grantedBy === 'Natural Performer' || slot.grantedBy === 'Pitborn' || slot.grantedBy === 'Captain Dedication' || slot.grantedBy === 'Rogue Dedication' || slot.grantedBy === 'Skill Mastery' || slot.grantedBy === 'Scion of Many Planes' || slot.grantedBy === 'Corpsefolk Scion' || slot.grantedBy === 'In Another Life'
+      if (slot.key === 'skill:4:0' || slot.key === 'class:2:bloodrager' || slot.grantedFeat || slot.redundantFeat || slot.grantedAncestry || slot.grantedBy === 'Versatile Racket' || slot.grantedBy === 'Eldritch Trickster' || slot.grantedBy === 'Order Explorer' || slot.grantedBy === "Officer's Education" || slot.grantedBy === "Mechanic's Ingenuity" || slot.grantedBy === "Operative's Specialization" || slot.grantedBy === 'Versatile Operative' || slot.grantedBy === 'Versatile Thesis' || slot.grantedBy === 'Sniper' || ['Social Chameleon', 'Cultural Adaptability'].includes(slot.grantedBy ?? '') || slot.grantedBy === 'Natural Performer' || slot.grantedBy === 'Pitborn' || slot.grantedBy === 'Captain Dedication' || slot.grantedBy === 'Rogue Dedication' || slot.grantedBy === 'Skill Mastery' || slot.grantedBy === 'Scion of Many Planes' || slot.grantedBy === 'Corpsefolk Scion' || slot.grantedBy === 'In Another Life'
         || allSlots.filter((other) => other.category === slot.category && other.level === slot.level).length === 1) {
         choose(slot.key, slot.category, slot.level, '')
       } else if (extra) {
@@ -803,8 +805,21 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
   const ancestryTraitsByLevel = new Map<number, string[]>()
   const multi = new Set(slots.map((slot) => slot.category)).size > 1
   const grantedCount = backgroundFeats.length + automaticFeats.length + memories.length
+  const wanderingHeartChoices = c.systems.includes('pf2e') && c.ancestry === 'Elf'
+    && (!categories || categories.includes('ancestry'))
+    ? c.feats.flatMap((feat, index) => {
+      if (feat.name !== 'Wandering Heart') return []
+      const options = wanderingHeartHeritages(c, entries).filter(entry => entry.name !== c.heritage)
+      return [{ key: `wandering-heart:${index}`, level: featTakenLevel(feat), name: feat.choice ?? 'Wandering Heart Heritage',
+        control: <ClassChoiceSlot c={c} entries={entries} label="Wandering Heart Heritage" value={feat.choice}
+          options={options.map(entry => entry.name).sort((a, b) => a.localeCompare(b))}
+          entryFor={name => entries.find(entry => entry.kind === 'heritage' && entry.name === name
+            && !entry.deleted && entry.systems.includes('pf2e'))}
+          onChange={choice => save({ feats: c.feats.map((existing, i) => i === index
+            ? { ...existing, choice: choice || undefined } : existing) })} /> }]
+    }) : []
   const rows = [
-    ...selectors.map(selector => ({ kind: 'selector' as const, level: selector.level, selector })),
+    ...[...selectors, ...wanderingHeartChoices].map(selector => ({ kind: 'selector' as const, level: selector.level, selector })),
     ...features.map(feature => ({ kind: 'feature' as const, level: feature.level ?? 1, feature })),
     ...backgroundFeats.map(feat => ({ kind: 'background' as const, level: 1, feat })),
     ...automaticFeats.map(feat => ({ kind: 'automatic' as const, level: feat.level, feat })),
@@ -908,7 +923,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
           const featIndex = featIndexBySlot.get(s.key) ?? -1
           const selection = c.feats[featIndex]
           const selectedChoices = selection ? featChoiceOptions(selection.name, c, entries, s.key, featIndex, s.category) : undefined
-          const selectedChoice = selection && (['Loaner Spell', 'Ubiquitous Gadgets', 'Wayfinder Resonance Tinkerer', 'Rogue Dedication', 'Skill Mastery', 'Skill Mastery (Rogue)'].includes(selection.name) && c.systems.includes('pf2e')
+          const selectedChoice = selection && (['Loaner Spell', 'Ubiquitous Gadgets', 'Wayfinder Resonance Tinkerer', 'Rogue Dedication', 'Skill Mastery', 'Skill Mastery (Rogue)', 'Wandering Heart'].includes(selection.name) && c.systems.includes('pf2e')
             || ['Elemental Wrath', 'Ancestral Linguistics', 'Ancestral Longevity', 'Expert Longevity', 'Tattooed Historian Dedication', 'Captain Dedication', 'Carry Their Memories',
             'Cite the Deep Lore', "Diplomat's Facade", 'Broken Hand Technique', 'Spelunker', 'Core Attunement', 'Divine Warrior', 'Primal Warrior', 'Eye for Treasure', 'Expressive Face', "Officer's Medical Training", 'Shiny', 'Additional Arms', 'Augmented Body', 'Historian', 'Distant Telepath', 'Beastie Blood'].includes(selection.name)
             || c.systems.includes('sf2e') && ['Lashunta', 'Shirren'].includes(c.ancestry ?? '') && ['Creature Shape', 'Creature Ally'].includes(selection.name)
@@ -924,7 +939,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
               : selection?.name === 'Favored Terrain' ? selectedFavoredTerrain(c) ?? selection.choice
                 : selection?.name === 'Biting Corpsefolk' && selection.choice
                   ? corpsefolkAttackChoice(selection.choice) : selection?.choice
-          const selectedLabel = selection?.name === 'Versatile Rogue' && selectedChoice === 'Mastermind' && c.rogueRacketSkills?.Mastermind
+          const selectedLabel = selection?.name === 'Versatile Racket' && selectedChoice === 'Mastermind' && c.rogueRacketSkills?.Mastermind
             ? `Mastermind - ${c.rogueRacketSkills.Mastermind}`
             : selection?.name === 'Versatile Investigator' && selectedChoice && c.subclassSkillChoices?.[`Investigator:${selectedChoice}`]
               ? `${selectedChoice} - ${c.subclassSkillChoices[`Investigator:${selectedChoice}`]}`
@@ -1097,7 +1112,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
           const classDedication = s.key === 'class:2:0' && !!s.grantedFeat
           const resetBloodragerChoice = classDedication && selection?.name === 'Bloodrager Dedication' && !!selection.choice
           const locked = !!houseDedication || classDedication
-          const requiredGrant = s.key === 'skill:4:0' || s.key === 'class:2:bloodrager' || !!s.grantedFeat || !!s.redundantFeat || !!s.grantedAncestry || s.grantedBy === 'Versatile Rogue' || s.grantedBy === 'Versatile Investigator' || s.grantedBy === "Investigator's Skillful Lessons" || s.grantedBy === 'Eldritch Trickster' || s.grantedBy === 'Order Explorer' || s.grantedBy === "Officer's Education" || s.grantedBy === "Mechanic's Ingenuity" || s.grantedBy === "Operative's Specialization" || s.grantedBy === 'Versatile Operative' || s.grantedBy === 'Versatile Thesis' || s.grantedBy === 'Sniper' || ['Social Chameleon', 'Cultural Adaptability'].includes(s.grantedBy ?? '') || s.grantedBy === 'Natural Performer' || s.grantedBy === 'Pitborn' || s.grantedBy === 'Captain Dedication' || s.grantedBy === 'Rogue Dedication' || s.grantedBy === 'Skill Mastery' || s.grantedBy === 'Scion of Many Planes' || s.grantedBy === 'Corpsefolk Scion' || s.grantedBy === 'In Another Life'
+          const requiredGrant = s.key === 'skill:4:0' || s.key === 'class:2:bloodrager' || !!s.grantedFeat || !!s.redundantFeat || !!s.grantedAncestry || s.grantedBy === 'Versatile Racket' || s.grantedBy === 'Versatile Investigator' || s.grantedBy === "Investigator's Skillful Lessons" || s.grantedBy === 'Eldritch Trickster' || s.grantedBy === 'Order Explorer' || s.grantedBy === "Officer's Education" || s.grantedBy === "Mechanic's Ingenuity" || s.grantedBy === "Operative's Specialization" || s.grantedBy === 'Versatile Operative' || s.grantedBy === 'Versatile Thesis' || s.grantedBy === 'Sniper' || ['Social Chameleon', 'Cultural Adaptability'].includes(s.grantedBy ?? '') || s.grantedBy === 'Natural Performer' || s.grantedBy === 'Pitborn' || s.grantedBy === 'Captain Dedication' || s.grantedBy === 'Rogue Dedication' || s.grantedBy === 'Skill Mastery' || s.grantedBy === 'Scion of Many Planes' || s.grantedBy === 'Corpsefolk Scion' || s.grantedBy === 'In Another Life'
           const automaticOrderFeat = s.grantedBy === 'Order Explorer' && !!current
             && (() => {
               const eligible = eligibleFeats(entries, c, s)

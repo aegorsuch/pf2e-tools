@@ -873,7 +873,7 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
     homebrewFeat('third-innovation', 'Third Innovation', 16, ['Inventor'],
       'Choose a third innovation, different from your other innovations, and gain its benefits.',
       { class: 'Inventor', prerequisite: 'Second Innovation' }),
-    homebrewFeat('versatile-rogue', 'Versatile Rogue', 10, ['Rogue'],
+    homebrewFeat('versatile-rogue', 'Versatile Racket', 12, ['Rogue'],
       "Your street-smart adaptability lets you master more than one style of underhanded work. Choose a rogue's racket you don't already have. You gain its trained skill and special benefits.\n\nSpecial: You do not gain an additional key attribute boost from this racket. You can select this feat multiple times, choosing a different rogue's racket each time.",
       { class: 'Rogue', repeatable: true }),
     homebrewFeat('versatile-investigator', 'Versatile Investigator', 10, ['Investigator'],

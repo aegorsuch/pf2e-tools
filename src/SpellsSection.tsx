@@ -2418,7 +2418,8 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
   const available = spellCategoryAvailability(c, entries, spellData)
   const reservoirWeapons = spellReservoirWeapons(c, entries)
   const reservoirClassMax = spellReservoirClassMaxRank(c)
-  const reservoirRankControl = (weapon: typeof reservoirWeapons[number]) => <label key={weapon.id}>
+  const reservoirRankControl = (weapon: typeof reservoirWeapons[number]) => weapon.name === 'Arcane Enforcer Aldori Dueling Sword'
+    ? null : <label key={weapon.id}>
     {weapon.name} Spell Reservoir rank{' '}
     <select aria-label={`${weapon.name} Spell Reservoir rank`} value={spellReservoirRank(c, weapon)}
       onChange={event => {

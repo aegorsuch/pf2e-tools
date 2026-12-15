@@ -9,7 +9,7 @@ import { characterHeritages, characterSize } from './heritages'
 import * as heritageRules from './heritages'
 import { automaticFeatChoiceKey, coreAttunementOptions, grantedFeatSpells } from './featSpells'
 import { apexSkillBonus, divineApexAbilities, shieldStats, activeHomebrewDedications, homebrewDedication, hitPointBonuses, terrainExpertiseBenefits, terrainExpertiseOptions, normalizeGrantedSkillSpending } from './builder'
-import { characterClassSkills, classExtraSlots, classRepertoireRows, classSpellSlots, classSpellcasting, featSelectionLevel, migrateAdoptedAncestryChoices, skillRankGrantSources, wizardSchoolBookSpells } from './builder'
+import { characterClassSkills, classExtraSlots, classRepertoireRows, classSpellSlots, classSpellcasting, featSelectionLevel, migrateAdoptedAncestryChoices, wizardSchoolBookSpells } from './builder'
 import { deityFavoredWeapons, fastHealing, hasRemainingFeatSelections, isFavoredWeapon, protectCompanionTarget, protectCompanionTargets } from './builder'
 import { homebrewCharacterOptions } from './supplemental'
 import { maxEtchedRunes, runicRepertoireSize } from './runesmithRunes'
@@ -77,7 +77,6 @@ it('offers Quah Bond variants and grants their chosen skill and Assurance', () =
   const feat = { name: 'Quah Bond', type: 'Ancestry Feat', level: 1, slot: 'ancestry:1:0', choice: 'Lyrune-Quah' }
   const selected = { ...c, feats: [feat] }
   expect(ranksAt(selected, []).Religion).toBe(1)
-  expect(skillRankGrantSources(selected, []).Religion).toContain('Quah Bond')
   expect(automaticFeatGrants(selected, [])).toContainEqual({ name: 'Assurance', choice: 'Religion', source: 'Quah Bond', level: 1 })
   expect(ranksAt({ ...selected, level: 0 }, []).Religion ?? 0).toBe(0)
   expect(automaticFeatGrants({ ...selected, level: 0 }, [])).toEqual([])
@@ -391,7 +390,6 @@ it('grants Physical Training at its selected level and replaces only previously 
   expect(ranksAt(spent, []).Stealth).toBe(3)
   expect(builder.physicalTrainingBonusSlots({ ...c, level: 7 }, [])).toEqual([])
   expect(builder.physicalTrainingBonusSlots({ ...c, systems: ['sf2e'] }, [])).toEqual([])
-  expect(skillRankGrantSources(c, []).Acrobatics).toContain('Physical Training')
   expect(ranksAt({ ...c, level: 15, skillIncreases: { ...c.skillIncreases, 15: 'Athletics' } }, []).Athletics).toBe(4)
 
   const both = { ...c, rankOverrides: { Athletics: 3, Acrobatics: 3 } }
@@ -897,28 +895,6 @@ it.each([
   expect(reads).toBeGreaterThan(0)
 })
 
-it('keeps cached skill-grant sources isolated and current across character and rule changes', () => {
-  const previous = getSettings().autoClassSkills
-  onTestFinished(() => updateSettings({ autoClassSkills: previous }))
-  const ranger = entry('class', 'Ranger', { skill_proficiency: 'Trained in Nature' })
-  const guard = entry('background', 'Guard', { skill: 'Athletics' })
-  const scholar = entry('background', 'Scholar', { skill: 'Arcana' })
-  const catalog = [ranger, guard, scholar]
-  const c: Character = { ...base, level: 7, className: 'Ranger', background: 'Guard' }
-  updateSettings({ autoClassSkills: false })
-  const first = skillRankGrantSources(c, catalog)
-  expect(first.Athletics).toContain('Guard background')
-  first.Athletics.push('Mutated')
-  const withPicture = { ...c, picture: { id: 'pic', name: 'Portrait', dataUrl: 'data:image/webp;base64,abc' } }
-  expect(skillRankGrantSources(withPicture, catalog).Athletics).toEqual(['Guard background'])
-  const changed = skillRankGrantSources({ ...withPicture, background: 'Scholar' }, catalog)
-  expect(changed.Athletics).toBeUndefined()
-  expect(changed.Arcana).toContain('Scholar background')
-  expect(skillRankGrantSources(c, catalog).Nature).not.toContain('Automatic class skill advancement')
-  updateSettings({ autoClassSkills: true })
-  expect(skillRankGrantSources(c, catalog).Nature).toContain('Automatic class skill advancement')
-})
-
 it('keeps reused skill budgets isolated across spending, catalog, and settings changes', () => {
   const previous = getSettings().autoClassSkills
   onTestFinished(() => updateSettings({ autoClassSkills: previous }))
@@ -938,20 +914,6 @@ it('keeps reused skill budgets isolated across spending, catalog, and settings c
   expect(skillRankBudget(c, changedCatalog)).toEqual(skillRankBudget(c, [...changedCatalog]))
   updateSettings({ autoClassSkills: true })
   expect(skillRankBudget(c, catalog)).toEqual(skillRankBudget(c, [...catalog]))
-})
-
-it('caches skill-grant sources for large characters and invalidates on skill changes', () => {
-  let reads = 0
-  const guard = entry('background', 'Guard', { get skill() { reads++; return 'Athletics' } })
-  const catalog = [guard]
-  const c: Character = { ...base, background: 'Guard', entryIds: ['x'.repeat(65 * 1024)] }
-  const first = skillRankGrantSources(c, catalog)
-  expect(first.Athletics).toContain('Guard background')
-  expect(reads).toBeGreaterThan(0)
-  reads = 0
-  expect(skillRankGrantSources(c, catalog)).toEqual(first)
-  expect(reads).toBe(0)
-  expect(skillRankGrantSources({ ...c, background: undefined }, catalog).Athletics).toBeUndefined()
 })
 
 it('uses Bloodrager starting skills and replaces duplicate background training', () => {
@@ -3738,7 +3700,7 @@ describe('computeAbilities', () => {
     expect(classBoost.options).toEqual(['dex', 'str'])
     expect(computeAbilities(c, [rogue]).str).toBe(12)
     const versatileAvenger = { ...c, level: 10, subclass: 'Thief', feats: [
-      { name: 'Versatile Rogue', type: 'Class Feat', level: 10, choice: 'Avenger' },
+      { name: 'Versatile Racket', type: 'Class Feat', level: 10, choice: 'Avenger' },
     ] }
     expect(boostSlots(versatileAvenger, [rogue]).find(slot => slot.key === 'class')?.options).toBeUndefined()
     expect(boostSlots({ ...c, subclass: 'Thief' }, [rogue]).find(slot => slot.key === 'class')?.options).toBeUndefined()
@@ -3861,7 +3823,6 @@ describe('skills', () => {
     const entries = [champion, deity, background]
     const c = { ...base, className: 'Champion', background: 'Guard', deity: 'Damoritosh', level: 1 }
     expect(autoClassSkills(c, entries)).toContain('Intimidation')
-    expect(skillRankGrantSources(c, entries).Intimidation).toContain('Damoritosh deity')
     expect(additionalSkillCount(c, entries)).toBe(additionalSkillCount({ ...c, deity: undefined }, entries) + 1)
     expect(skillRankBudget(c, entries).trained).toBe(skillRankBudget({ ...c, deity: undefined }, entries).trained + 1)
   })
@@ -3876,8 +3837,6 @@ describe('skills', () => {
       expect(autoClassSkills(c, [alchemist, deity])).not.toContain('Survival')
       expect(ranksAt(c, [alchemist, deity])['Lamashtu Lore']).toBe(1)
       expect(ranksAt(c, [alchemist, deity]).Survival).toBeUndefined()
-      expect(skillRankGrantSources(c, [alchemist, deity])['Lamashtu Lore'])
-        .toContain('Lamashtu deity (Deity Grants Lore house rule)')
       expect(ranksAt({ ...c, skillPicks: ['Survival'] }, [alchemist, deity]).Survival).toBe(1)
     } finally { updateSettings({ deityLore: previous.deityLore, autoClassSkills: previous.autoClassSkills }) }
   })

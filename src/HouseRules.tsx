@@ -125,7 +125,7 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
   { key: 'unconventionalWeaponCriticalSpecialization', label: 'Unconventional Weaponry Critical Specialization',
     description: 'At level 5, Unconventional Weaponry grants the chosen weapon’s critical specialization effect.' },
   { key: 'avengerEldritchHighestMental', label: 'Avenger Eldritch Trickster Uses Highest Mental Attribute',
-    description: 'For an Avenger gaining Eldritch Trickster through Versatile Rogue, the granted multiclass dedication uses the highest mental attribute for its spellcasting attribute and corresponding prerequisite.' },
+    description: 'For an Avenger gaining Eldritch Trickster through Versatile Racket, the granted multiclass dedication uses the highest mental attribute for its spellcasting attribute and corresponding prerequisite.' },
   { key: 'consolidateInnateTraditions', label: 'Consolidate Innate Spell Traditions' },
   { key: 'uniqueInnateSpellChoices', label: 'Avoid Duplicate Spell Choices',
     description: 'Spell choices exclude spells already known or granted from another source. Existing choices are preserved.' },

@@ -53,7 +53,7 @@ import { adoptedAncestryText, featDisplayName, isStanceFeat } from './featChoice
 import { equipmentDisplayName, equipmentGroupName, isKillersBelt, killersBeltGrade } from './equipmentGroups'
 import { divineAttackDamage, hasDivineIntercession, TORAG_BOON_FEAT_SLOT } from './divineIntercessions'
 import { BLOODRAGER_INSIGHTS, KLAR_BLADE, LAMASHTU_MUTATIONS } from './supplemental'
-import { characterHeritages, characterSize, chosenOfLamashtuHeritages, elfAtavismOptions, hulkingCorpsefolkActive, isVersatileHeritage, wanderingHeartHeritages } from './heritages'
+import { characterHeritages, characterSize, chosenOfLamashtuHeritages, elfAtavismOptions, hulkingCorpsefolkActive, isVersatileHeritage } from './heritages'
 import { hasArcaneThesis, selectedArcaneThesis, versatileThesisOptions, VERSATILE_THESIS_FEAT } from './arcaneTheses'
 import { fatalMethodGrants, selectedFatalMethod } from './fatalMethods'
 import { ELEMENTAL_GAUNTLET_SOURCES, UNHOLY_PLATE_HORNS, kukriEnhancementRunes, makeNamedWeaponEntries, namedWeaponBaseName, namedWeaponDamage, namedWeaponEnhancements, withNamedWeaponState } from './namedWeapons'
@@ -1436,7 +1436,7 @@ export function plannedSlots(c: Character, entries: ContentEntry[] = []): Planne
     }
   }
   const takenRackets = new Set([selectedSubclass(c)])
-  for (const feat of c.feats.filter(feat => feat.name === 'Versatile Rogue').sort((a, b) => featTakenLevel(a) - featTakenLevel(b))) {
+  for (const feat of c.feats.filter(feat => feat.name === 'Versatile Racket').sort((a, b) => featTakenLevel(a) - featTakenLevel(b))) {
     const identity = feat.slot ?? `unslotted-${c.feats.indexOf(feat)}`
     const level = featTakenLevel(feat)
     if (c.className !== 'Rogue' || level > c.level || !feat.choice || takenRackets.has(feat.choice)
@@ -1945,7 +1945,7 @@ export function featPrerequisiteChecker(c: Character, entries: ContentEntry[], l
       const additionalSubclasses = character.feats.flatMap((feat) => feat.choice && (
         character.className === 'Bard' && feat.name === 'Multifarious Muse'
         || character.className === 'Inventor' && ['Second Innovation', 'Third Innovation'].includes(feat.name)
-        || character.className === 'Rogue' && feat.name === 'Versatile Rogue' && feat.choice !== 'Avenger'
+        || character.className === 'Rogue' && feat.name === 'Versatile Racket' && feat.choice !== 'Avenger'
           && ROGUE_RACKETS.some(racket => racket === feat.choice)
         || character.className === 'Investigator' && feat.name === 'Versatile Investigator'
           && (feat.choice === 'Alchemical Sciences'
@@ -1970,6 +1970,13 @@ export function featPrerequisiteChecker(c: Character, entries: ContentEntry[], l
       const features = classFeatures(entries, character)
       const value: PrerequisiteFacts = {
         className: character.className, ancestry: character.ancestry, heritage: character.heritage, ethnicity: character.ethnicity,
+        hasSneakAttack: !character.systems.includes('pf2e') || !character.className ? undefined
+          : character.level >= 1 && (character.className === 'Rogue'
+            || !!activeFeatsNamed(character, 'Sneak Attacker').length || !!activeFeatsNamed(character, 'Shadow Sneak Attack').length),
+        sneakAttackD6Dice: !character.systems.includes('pf2e') || !character.className ? undefined
+          : character.className === 'Rogue' ? character.level >= 17 ? 4 : character.level >= 11 ? 3 : character.level >= 5 ? 2 : character.level >= 1 ? 1 : 0
+            : activeFeatsNamed(character, 'Shadow Sneak Attack').length
+              || character.level >= 6 && activeFeatsNamed(character, 'Sneak Attacker').length ? 1 : 0,
         augmentationLimitUsed: augmentationLimitUsed(character),
         get size() {
           const knownSize = characterHeritages(character, entries).some(heritage => typeof heritage.data.size === 'string')
@@ -2683,7 +2690,7 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
       && !(/^(?:Animal Companion|Animal Empathy|Heal Animal|Incredible Companion|Incredible Mount|Incredible Beastmaster Companion|Mature Animal Companion|Mature Beastmaster Companion|Impressive Mount|Loyal Warhorse|Battle-Tested Companion|Imposing Destrier|Battle-Hardened Companion|Side by Side)\b/.test(e.name) && duplicatesOwnedAbility(c, entries, e, slot))
       && !(getSettings().singleAnimalCompanion && /^(?:Additional Companion|Swift Guardian|Beastmaster's Call|Lead the Pack|Pack Takedown)\b/.test(e.name))
       && (e.name !== 'Order Explorer' || orderExplorerOk || c.feats.some((f) => f.slot === slot.key && f.name === e.name))
-      && (e.name !== 'Versatile Rogue' || !!featChoiceOptions(e.name, c, entries, slot.key)?.length
+      && (e.name !== 'Versatile Racket' || !!featChoiceOptions(e.name, c, entries, slot.key)?.length
         || c.feats.some(feat => feat.slot === slot.key && feat.name === e.name))
       && (e.name !== 'Versatile Researcher' || !!featChoiceOptions(e.name, c, entries, slot.key)?.length
         || c.feats.some(feat => feat.slot === slot.key && feat.name === e.name))
@@ -2937,13 +2944,13 @@ function eldritchTricksterDedications(entries: ContentEntry[]) {
 export function rogueRackets(c: Character, entries: ContentEntry[]) {
   if (c.className !== 'Rogue') return []
   const primary = selectedSubclass(c, entries)
-  const taken = [primary, ...activeFeatsNamed(c, 'Versatile Rogue').map(feat => feat.choice).filter(choice => choice !== 'Avenger')]
+  const taken = [primary, ...activeFeatsNamed(c, 'Versatile Racket').map(feat => feat.choice).filter(choice => choice !== 'Avenger')]
   return [...new Set(taken.filter((name): name is string => !!name && ROGUE_RACKETS.some(racket => racket === name)))]
 }
 
 function avengerEldritchSlot(c: Character, entries: ContentEntry[], slot: string) {
   return c.systems.includes('pf2e') && rogueRackets(c, entries).includes('Avenger')
-    && c.feats.some(feat => feat.name === 'Versatile Rogue' && feat.choice === 'Eldritch Trickster'
+    && c.feats.some(feat => feat.name === 'Versatile Racket' && feat.choice === 'Eldritch Trickster'
       && featTakenLevel(feat) <= c.level
       && slot === `archetype:1:eldritch-trickster:${feat.slot ?? `unslotted-${c.feats.indexOf(feat)}`}`)
 }
@@ -3528,8 +3535,6 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
   }
   if (name === 'Mutantest Goblin' && c.systems.includes('sf2e'))
     return ['Bioelectricity', 'Chromatophores', 'Extra Limbs', 'Flight', 'Gills', 'Limited Telepathy', 'Mutant Magic', 'Suckers']
-  if (name === 'Wandering Heart') return wanderingHeartHeritages(c, entries)
-    .filter(entry => entry.name !== c.heritage).map(entry => entry.name).sort((a, b) => a.localeCompare(b))
   if (name === 'Exocortex Experimenter' && c.systems.includes('sf2e')) {
     const used = new Set([c.subclass?.toLowerCase(),
       ...c.feats.filter((feat, i) => i !== index && feat.name === name).map(feat => feat.choice?.toLowerCase())])
@@ -3653,7 +3658,7 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
     return [...new Set([...statDefs(c).filter(stat => stat.kind === 'skill').map(stat => stat.name), ...c.lores.map(lore => lore.name)])]
       .filter(skill => (ranks[skill] ?? 0) >= 3).sort()
   }
-  if (name === 'Versatile Rogue') {
+  if (name === 'Versatile Racket') {
     const used = new Set([selectedSubclass(c, entries), ...c.feats.flatMap((feat, i) =>
       i !== index && feat.name === name && featTakenLevel(feat) <= c.level && feat.choice ? [feat.choice] : [])])
     return ROGUE_RACKETS.filter(racket => racket !== 'Avenger' && !used.has(racket)
@@ -4279,6 +4284,7 @@ export function spellReservoirClassMaxRank(c: Character) {
 
 export function spellReservoirRank(c: Character, weapon: OwnedWeapon) {
   const max = spellReservoirClassMaxRank(c) || 3
+  if (weapon.name === 'Arcane Enforcer Aldori Dueling Sword') return max
   const saved = c.spellReservoirs?.[weapon.id]?.rank
   return saved !== undefined && Number.isInteger(saved) && saved >= 1 ? Math.min(max, saved) : max
 }
@@ -6072,7 +6078,7 @@ export function selectedSubclass(c: Character, entries: ContentEntry[] = []) {
   const specials = build && typeof build === 'object' && 'class' in build && build.class === c.className
     && 'specials' in build && Array.isArray(build.specials) ? build.specials : []
   const names = new Set([...c.feats.flatMap((feat) => [feat.name,
-    ...(['Second Innovation', 'Third Innovation', 'Versatile Rogue', 'Versatile Investigator', 'Versatile Gunslinger', 'Versatile Envoy', 'Versatile Operative', 'Versatile Researcher',
+    ...(['Second Innovation', 'Third Innovation', 'Versatile Racket', 'Versatile Investigator', 'Versatile Gunslinger', 'Versatile Envoy', 'Versatile Operative', 'Versatile Researcher',
       'Multifarious Muse', 'Widespread Fascination'].includes(feat.name) ? [] : [feat.choice])]), ...specials]
     .filter((name): name is string => typeof name === 'string').map((name) => name.replace(/ (?:Instinct|Order)$/, '')))
   if (c.className === 'Druid') {
@@ -6822,80 +6828,6 @@ function skillTrainingSkills(c: Character, entries: ContentEntry[]) {
     if (skill) trained.push(skill)
   }
   return trained
-}
-
-const skillRankSourceCaches = new WeakMap<ContentEntry[], {
-  settings: ReturnType<typeof getSettings>
-  values: Map<string, Record<string, string[]>>
-}>()
-
-export function skillRankGrantSources(c: Character, entries: ContentEntry[]) {
-  const settings = getSettings()
-  let cache = skillRankSourceCaches.get(entries)
-  if (!cache || cache.settings !== settings) {
-    cache = { settings, values: new Map() }
-    skillRankSourceCaches.set(entries, cache)
-  }
-  const key = JSON.stringify({ ...c, picture: undefined, updatedAt: undefined })
-  const cached = cache.values.get(key)
-  if (cached) {
-    cache.values.delete(key)
-    cache.values.set(key, cached)
-    return Object.fromEntries(Object.entries(cached).map(([skill, sources]) => [skill, [...sources]]))
-  }
-  const sources: Record<string, string[]> = {}
-  const add = (skill: string, source: string) => {
-    const list = sources[skill] ??= []
-    if (!list.includes(source)) list.push(source)
-  }
-  const klass = characterClassSkills(c, entries)
-  for (const skill of klass.fixed) add(skill, `${c.className} class`)
-  if (c.classSkill && klass.choices.includes(c.classSkill)) add(c.classSkill, `${c.className} class`)
-  for (const skill of deitySkillGrants(c, entries)) add(skill, `${c.deity} deity`)
-  for (const skill of deityGrantedLores(c)) add(skill, `${c.deity} deity (Deity Grants Lore house rule)`)
-  for (const skill of subclassSkillGrants(c, entries)) add(skill, selectedSubclass(c, entries) || c.className || 'Subclass')
-  for (const skill of backgroundSkills(byName(entries, 'background', c.background), c)) add(skill, `${c.background} background`)
-  const extraBackground = freeHeartBackground(c, entries)
-  for (const skill of backgroundSkills(extraBackground, c)) add(skill, `Free Heart (${extraBackground?.name})`)
-  for (const heritage of characterHeritages(c, entries)) {
-    if (typeof heritage.data.grants_skill === 'string') add(heritage.data.grants_skill, heritage.name)
-    if (heritage.name === 'Pioneer Human') add('Survival', heritage.name)
-    if (heritage.name === 'Skilled Human' && c.skilledHumanSkill) add(c.skilledHumanSkill, heritage.name)
-    const skill = c.systems.includes('sf2e') ? STARFINDER_HERITAGE_SKILLS[heritage.name] : undefined
-    if (skill) add(skill, heritage.name)
-  }
-  for (const grant of trainedFeatLores(c, entries)) add(grant.name, grant.source)
-  if (hasSpiralAthame(c, entries)) add('Midwifery Lore', 'Spiral Athame Dagger')
-  for (const feature of classFeatures(entries, c)) {
-    for (const [skill, rank] of Object.entries(featureRanks([feature]))) {
-      if (rank > 0 && statDefs(c).some(stat => stat.kind === 'skill' && stat.name === skill)) add(skill, feature.name)
-    }
-  }
-  const base = ranksAt(c, entries)
-  const noIncreases = { ...c, skillIncreases: {}, rankOverrides: undefined, skillTokenUpgrades: undefined }
-  const automatic = ranksAt(noIncreases, entries, 99, false)
-  for (const [index, feat] of c.feats.entries()) {
-    if (featTakenLevel(feat) > c.level) continue
-    const source = selectedFeatEntry(c, entries, feat.name, feat.sourceId)
-    if (!rankDependentFeats.has(feat.name) && !EXPERT_GRANT_FEATS[feat.name]
-      && !ancestrySkillGrant(c, entries, feat.name) && !/skill training|physical training|ancestral skills|additional lore|technomagical scrapper|space pirate dedication|augmentation surgeon|starfinder field agent dedication/i.test(feat.name)
-      && !/\b(?:trained|expert|master|legendary|proficiency)\b/i.test(source?.description ?? '')) continue
-    const feats = c.feats.filter((_, i) => i !== index)
-    const without = ranksAt({ ...c, feats }, entries)
-    const withoutAutomatic = ranksAt({ ...noIncreases, feats }, entries, 99, false)
-    for (const skill of new Set([...Object.keys(base), ...Object.keys(automatic)])) {
-      if ((base[skill] ?? 0) > (without[skill] ?? 0) || (automatic[skill] ?? 0) > (withoutAutomatic[skill] ?? 0)) add(skill, feat.name)
-    }
-  }
-  if (getSettings().autoClassSkills && c.level >= 3)
-    for (const skill of autoClassSkills(c, entries)) if ((base[skill] ?? 0) > 1) add(skill, 'Automatic class skill advancement')
-  if (getSettings().autoLores && c.level >= 3)
-    for (const skill of Object.keys(base).filter(name => / lore$/i.test(name) && base[name] > 1)) add(skill, 'Automatic Lore advancement')
-  if (key.length <= 256 * 1024) {
-    if (cache.values.size >= 32) cache.values.delete(cache.values.keys().next().value!)
-    cache.values.set(key, Object.fromEntries(Object.entries(sources).map(([skill, names]) => [skill, [...names]])))
-  }
-  return sources
 }
 
 function limitedTelepathy(c: Character, entries: ContentEntry[]) {

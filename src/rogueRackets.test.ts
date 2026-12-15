@@ -20,11 +20,11 @@ it('grants primary racket skills and thief damage without adding Dexterity to th
   expect(ranksAt(base, [rogue]).Thievery).toBe(1)
   expect(weaponAttack(base, [dagger], { id: 'd', name: 'Dagger', potency: 0, striking: 0, runes: [] }).damage).toBe('2d4+4 piercing')
   const versatileThief = { ...base, subclass: 'Scoundrel',
-    feats: [{ name: 'Versatile Rogue', type: 'Class Feat', level: 10, slot: 'class:10:0', choice: 'Thief' }] }
+    feats: [{ name: 'Versatile Racket', type: 'Class Feat', level: 10, slot: 'class:10:0', choice: 'Thief' }] }
   expect(weaponAttack(versatileThief, [dagger], { id: 'd', name: 'Dagger', potency: 0, striking: 0, runes: [] }).damage)
     .toBe('2d4+4 piercing')
   const versatileAvenger = { ...base, subclass: 'Scoundrel',
-    feats: [{ name: 'Versatile Rogue', type: 'Class Feat', level: 10, slot: 'class:10:0', choice: 'Avenger' }] }
+    feats: [{ name: 'Versatile Racket', type: 'Class Feat', level: 10, slot: 'class:10:0', choice: 'Avenger' }] }
   expect(weaponAttack(versatileAvenger, [dagger], { id: 'd', name: 'Dagger', potency: 0, striking: 0, runes: [] }).damage)
     .toBe('2d4+1 piercing')
   const agileOnly = { ...dagger, traits: ['Agile'] }
@@ -56,7 +56,7 @@ it('auto-scales racket skills despite lower saved overrides, only after acquisit
       expect(ranksAt({ ...base, level, rankOverrides: { Thievery: 1 } }, [rogue]).Thievery).toBe(rank)
     }
     const c: Character = { ...base, level: 15, rankOverrides: { Thievery: 1, Intimidation: 1, Stealth: 2 },
-      feats: [{ name: 'Versatile Rogue', type: 'Class Feat', level: 10, slot: 'class:10:0', choice: 'Ruffian' }] }
+      feats: [{ name: 'Versatile Racket', type: 'Class Feat', level: 10, slot: 'class:10:0', choice: 'Ruffian' }] }
     expect(ranksAt(c, [rogue])).toMatchObject({ Thievery: 4, Intimidation: 4, Stealth: 2 })
     expect(ranksAt(c, [rogue], 10).Intimidation).toBe(1) // saved override, not the later racket
     expect(ranksAt({ ...c, rankOverrides: {} }, [rogue], 10).Intimidation).toBeUndefined()
@@ -74,7 +74,7 @@ it('checks additional racket prerequisites at the level the feat was acquired', 
   const ruffian: ContentEntry = { ...rogue, id: 'ruffian', kind: 'subclass', name: 'Ruffian', data: { class: 'Rogue' } }
   const target: ContentEntry = { ...rogue, id: 'target', kind: 'feat', name: 'Ruffian Feat',
     traits: ['Rogue'], data: { prerequisite: 'ruffian racket' } }
-  const c: Character = { ...base, level: 12, feats: [{ name: 'Versatile Rogue', type: 'Class Feat',
+  const c: Character = { ...base, level: 12, feats: [{ name: 'Versatile Racket', type: 'Class Feat',
     level: 10, slot: 'class:10:0', choice: 'Ruffian' }] }
   expect(featPrerequisiteChecker(c, [ruffian], 9)(target).missing).toEqual(['ruffian racket'])
   expect(featPrerequisiteChecker(c, [ruffian], 10)(target).missing).toEqual([])
@@ -86,7 +86,7 @@ it('checks additional racket prerequisites at the level the feat was acquired', 
 })
 
 it('offers a different repeatable racket and its benefits without an extra skill feat slot', () => {
-  const versatile = { name: 'Versatile Rogue', type: 'Class Feat', level: 10, slot: 'class:10:0', choice: 'Ruffian' }
+  const versatile = { name: 'Versatile Racket', type: 'Class Feat', level: 10, slot: 'class:10:0', choice: 'Ruffian' }
   const c: Character = { ...base, feats: [versatile] }
   expect(homebrewCharacterOptions([]).find(entry => entry.name === versatile.name)?.data.repeatable).toBe(true)
   expect(featChoiceOptions(versatile.name, c, [rogue], 'class:10:0')).toEqual(['Mastermind', 'Ruffian', 'Scoundrel'])
@@ -94,23 +94,23 @@ it('offers a different repeatable racket and its benefits without an extra skill
   expect(armorRanks(c, [rogue]).Medium).toBe(2)
   expect(plannedSlots(c).filter(slot => slot.category === 'skill').map(slot => slot.level))
     .toEqual(Array.from({ length: c.level }, (_, index) => index + 1))
-  expect(plannedSlots(c).some(slot => slot.grantedBy === 'Versatile Rogue')).toBe(false)
+  expect(plannedSlots(c).some(slot => slot.grantedBy === 'Versatile Racket')).toBe(false)
   expect(featChoiceOptions(versatile.name, { ...c, feats: [versatile, { ...versatile, slot: 'class:12:0', choice: 'Scoundrel' }] },
     [rogue], 'class:12:0')).toEqual(['Mastermind', 'Scoundrel'])
   const duplicates = { ...base, level: 20, feats: [
     { ...versatile, choice: 'Thief' }, { ...versatile, slot: 'class:12:0' }, { ...versatile, slot: 'class:14:0' },
   ] }
-  expect(plannedSlots(duplicates).some(slot => slot.grantedBy === 'Versatile Rogue')).toBe(false)
+  expect(plannedSlots(duplicates).some(slot => slot.grantedBy === 'Versatile Racket')).toBe(false)
 })
 
 it('preserves a saved secondary Avenger choice without granting its benefits or prerequisites', () => {
   const c: Character = { ...base, level: 15, deity: 'Deity', feats: [
-    { name: 'Versatile Rogue', type: 'Class Feat', level: 10, slot: 'class:10:0', choice: 'Avenger' },
+    { name: 'Versatile Racket', type: 'Class Feat', level: 10, slot: 'class:10:0', choice: 'Avenger' },
   ] }
   const avengerFeat: ContentEntry = { ...rogue, id: 'avenger-feat', kind: 'feat', name: 'Avenger Feat',
     traits: ['Rogue'], data: { prerequisite: 'avenger racket' } }
   const avenger: ContentEntry = { ...rogue, id: 'avenger', kind: 'subclass', name: 'Avenger', data: { class: 'Rogue' } }
-  expect(featChoiceOptions('Versatile Rogue', c, [rogue], 'class:10:0', 0)).not.toContain('Avenger')
+  expect(featChoiceOptions('Versatile Racket', c, [rogue], 'class:10:0', 0)).not.toContain('Avenger')
   expect(rogueRackets(c, [rogue])).toEqual(['Thief'])
   expect(featPrerequisiteChecker(c, [rogue, avenger])(avengerFeat).missing).toContain('avenger racket')
   expect(c.feats[0].choice).toBe('Avenger')
@@ -204,9 +204,9 @@ it('auto-scales the primary Avenger deity skill but does not apply an invalid se
     for (const [level, rank] of [[1, 1], [3, 2], [7, 3], [15, 4]]) {
       expect(ranksAt({ ...base, level, subclass: 'Avenger', deity: deity.name }, [rogue, deity]).Arcana).toBe(rank)
     }
-    const c: Character = { ...base, level: 15, deity: deity.name, feats: [{ name: 'Versatile Rogue',
+    const c: Character = { ...base, level: 15, deity: deity.name, feats: [{ name: 'Versatile Racket',
       type: 'Class Feat', level: 10, slot: 'class:10:0', choice: 'Avenger' }] }
-    expect(featChoiceOptions('Versatile Rogue', c, [rogue, deity], 'class:10:0')).not.toContain('Avenger')
+    expect(featChoiceOptions('Versatile Racket', c, [rogue, deity], 'class:10:0')).not.toContain('Avenger')
     expect(ranksAt(c, [rogue, deity]).Arcana).toBeUndefined()
     updateSettings({ autoClassSkills: false })
     expect(ranksAt(c, [rogue, deity]).Arcana).toBeUndefined()
@@ -240,10 +240,10 @@ it('offers Eldritch Trickster with its spellcasting multiclass dedication slot',
     name: `${tier} Wizard Spellcasting`, traits: ['Archetype'], data: { archetype: 'Wizard' } }))
   const fighter: ContentEntry = { ...wizard, id: 'fighter', name: 'Fighter Dedication', data: { archetype: 'Fighter' } }
   const entries = [rogue, wizard, fighter, ...casting]
-  expect(featChoiceOptions('Versatile Rogue', base, entries, 'class:10:0')).toContain('Eldritch Trickster')
-  expect(featChoiceOptions('Versatile Rogue', base, entries, 'class:10:0'))
+  expect(featChoiceOptions('Versatile Racket', base, entries, 'class:10:0')).toContain('Eldritch Trickster')
+  expect(featChoiceOptions('Versatile Racket', base, entries, 'class:10:0'))
     .toEqual(['Eldritch Trickster', 'Mastermind', 'Ruffian', 'Scoundrel'])
-  const c: Character = { ...base, feats: [{ name: 'Versatile Rogue', type: 'Class Feat', level: 10,
+  const c: Character = { ...base, feats: [{ name: 'Versatile Racket', type: 'Class Feat', level: 10,
     slot: 'class:10:0', choice: 'Eldritch Trickster' }] }
   const slot = plannedSlots(c).find(candidate => candidate.grantedBy === 'Eldritch Trickster')!
   expect(slot).toMatchObject({ category: 'archetype', level: 10, maxFeatLevel: 2 })
@@ -257,7 +257,7 @@ it('offers Eldritch Trickster with its spellcasting multiclass dedication slot',
     .toContain(magical)
 })
 
-it('uses the highest mental attribute for an Avenger’s Versatile Rogue dedication and cleric spells', () => {
+it('uses the highest mental attribute for an Avenger’s Versatile Racket dedication and cleric spells', () => {
   const settings = getSettings()
   const cleric: ContentEntry = { ...rogue, id: 'cleric', kind: 'feat', name: 'Cleric Dedication', level: 2,
     traits: ['Archetype', 'Dedication', 'Multiclass'], data: { archetype: 'Cleric', prerequisite: 'Wisdom +2' } }
@@ -267,7 +267,7 @@ it('uses the highest mental attribute for an Avenger’s Versatile Rogue dedicat
     traits: ['Cantrip', 'Attack'], data: { tradition: 'Divine', actions: 'Two Actions' } }
   const druidClass: ContentEntry = { ...rogue, id: 'druid-class', name: 'Druid', data: { tradition: 'Primal' } }
   const entries = [rogue, cleric, divineLance, druidClass, ...clericCasting]
-  const versatile = { name: 'Versatile Rogue', type: 'Class Feat', level: 10, slot: 'class:10:0', choice: 'Eldritch Trickster' }
+  const versatile = { name: 'Versatile Racket', type: 'Class Feat', level: 10, slot: 'class:10:0', choice: 'Eldritch Trickster' }
   const c: Character = { ...base, subclass: 'Avenger', deity: 'Sarenrae', abilities: { ...base.abilities, int: 14, wis: 10, cha: 18 },
     feats: [versatile] }
   const slot = plannedSlots(c).find(candidate => candidate.grantedBy === 'Eldritch Trickster')!

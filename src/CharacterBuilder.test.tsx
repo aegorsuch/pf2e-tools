@@ -1262,13 +1262,13 @@ it('shows Free Heart background selection in Background only while the feat is a
   } finally { content.entries = [] }
 })
 
-it('labels Rogue subclass as Racket without duplicating the Versatile Rogue Mastermind choice', () => {
+it('labels Rogue subclass as Racket without duplicating the Versatile Racket Mastermind choice', () => {
   const racket: ContentEntry = { id: 'thief', systems: ['pf2e'], kind: 'subclass', source: 'official', name: 'Thief',
     level: 1, traits: [], description: '', data: { class: 'Rogue' }, effects: [], updatedAt: 0 }
   content.entries = [racket]
   const c: Character = { id: 'mastermind', systems: ['pf2e'], name: 'Test', level: 10, className: 'Rogue', subclass: 'Thief',
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
-    feats: [{ name: 'Versatile Rogue', type: 'Class Feat', level: 10, slot: 'class:10:0', choice: 'Mastermind' }],
+    feats: [{ name: 'Versatile Racket', type: 'Class Feat', level: 10, slot: 'class:10:0', choice: 'Mastermind' }],
     rogueRacketSkills: { Mastermind: 'Religion' }, equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   try {
     const markup = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)

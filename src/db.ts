@@ -4,6 +4,7 @@ import { normalizeAcolyte } from './backgrounds'
 import { REMOVED_FULL_PLATE_NAMES } from './namedArmor'
 import { additionalArmorName } from './additionalArmor'
 import { removeRetiredShadowpiercerDancerSpear } from './retiredWeapons'
+import { migrateVersatileRacket } from './versatileRacket'
 
 export const db = new Dexie('2e-builder') as Dexie & {
   characters: EntityTable<Character, 'id'>
@@ -78,7 +79,7 @@ export async function ensureSupplementalContent() {
       const withoutMobileHunt = renamedSpells.feats.some(feat => removedFeats.has(feat.name) && (!feat.sourceId || feat.sourceId === 'homebrew:mobile-hunter'))
         ? { ...renamedSpells, feats: renamedSpells.feats.filter(feat => !(removedFeats.has(feat.name) && (!feat.sourceId || feat.sourceId === 'homebrew:mobile-hunter'))),
           entryIds: renamedSpells.entryIds.filter(id => id !== 'homebrew:mobile-hunter') } : renamedSpells
-      const migrated = removeRetiredShadowpiercerDancerSpear(migrateCopiedFeats(normalizeAcolyte(removeColdIronTusks(withoutMobileHunt))))
+      const migrated = migrateVersatileRacket(removeRetiredShadowpiercerDancerSpear(migrateCopiedFeats(normalizeAcolyte(removeColdIronTusks(withoutMobileHunt)))))
       const mobile = migrated
       const feats = mobile.feats.map(feat => {
         const rename = featRenames.get(feat.name)
@@ -155,10 +156,10 @@ export async function ensureSupplementalContent() {
         'homebrew:persistent-magic-hide', 'homebrew:divine-warrior', 'homebrew:primal-warrior', 'homebrew:instinctive-support',
         'homebrew:ears-of-the-forest-druid', 'homebrew:ears-of-the-forest-ranger', 'homebrew:opening-stance-ranger',
         'homebrew:barbarian-spreading-rot', 'homebrew:barbarian-sproutblood',
-        'homebrew:barbarian-bloodsense', 'homebrew:versatile-envoy', 'homebrew:versatile-operative', 'homebrew:versatile-researcher',
+        'homebrew:barbarian-bloodsense', 'homebrew:versatile-rogue', 'homebrew:versatile-envoy', 'homebrew:versatile-operative', 'homebrew:versatile-researcher',
         'homebrew:grafter', 'homebrew:greater-grafter', 'homebrew:major-grafter', 'homebrew:gunslinger-recall-ammunition', 'homebrew:gunslinger-phase-bullet', 'homebrew:gunslinger-catch', 'homebrew:gunslinger-hair-trigger',
         'homebrew:gunslinger-pavise-shot', 'homebrew:gunslinger-defiant-dive', 'homebrew:gunslinger-shootist-s-interception', PLASMA_ARRAY.id, SUPERIOR_DATAJACK.id, GREATER_GENETIC_BACKUP.id].includes(entry.id)
-        || rangerIds.has(entry.id)
+        || rangerIds.has(entry.id) || entry.id.startsWith('homebrew:gunslinger-')
         || entry.id.startsWith('homebrew:bloodragers-insight-') || entry.id.startsWith('homebrew:piloting-interface-') || entry.id.startsWith('homebrew:cybernetic-') || entry.id.startsWith('homebrew:augmented-body-')
         || entry.id.startsWith('homebrew:laser-focus-rifle') || entry.id.startsWith('homebrew:liminal-focus-rifle'))
         && existing.updatedAt === 1 && !existing.deleted) await db.content.put(entry)

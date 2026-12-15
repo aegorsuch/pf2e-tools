@@ -112,6 +112,8 @@ describe('Gunslinger homebrew', () => {
     expect(gunslingerHomebrewFeats.find(feat => feat.name === 'Rain Lead')?.data.actions).toBe('Two Actions or Three Actions')
     expect(gunslingerHomebrewFeats.find(feat => feat.name === 'Bullet Time')?.data.actions).toBe('Free Action')
     expect(gunslingerHomebrewFeats.find(feat => feat.name === 'Plant Shield')?.description).toContain("Requirements You're holding a shield.")
+    expect(gunslingerHomebrewFeats.find(feat => feat.name === 'Locate Weak Spot')?.description)
+      .toContain("You look for a gap in your opponent's defenses before firing.")
     const dawn = gunslingerHomebrewFeats.find(feat => feat.name === 'Guns At Dawn')!
     const selected = { ...ace, feats: [{ name: dawn.name, sourceId: dawn.id, type: 'Class Feat', level: 1 }] }
     expect(initiativeBonus(selected, entries) - initiativeBonus(ace, entries)).toBe(2)

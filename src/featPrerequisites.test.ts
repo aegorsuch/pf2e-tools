@@ -2230,6 +2230,15 @@ it('enforces the Rogue sneak attack dice prerequisite at the selection level', (
   const c: Character = { ...base, className: 'Rogue' }
   expect(check('sneak attack 2d6', c, [], 4).missing).toEqual(['sneak attack 2d6'])
   expect(check('sneak attack 2d6', c, [], 5).missing).toEqual([])
+  const archetype: Character = { ...base, className: 'Fighter', level: 10,
+    feats: [selected('Rogue Dedication', 2), selected('Sneak Attacker', 4)] }
+  expect(check('sneak attack 2d6', archetype, []).missing).toEqual(['sneak attack 2d6'])
+  expect(check('sneak attack', archetype, [], 4).missing).toEqual([])
+  expect(check('sneak attack', archetype, [], 3).missing).toEqual(['sneak attack'])
+  expect(check('sneak attack', { ...archetype, feats: [archetype.feats[0]] }, []).missing).toEqual(['sneak attack'])
+  const shadow: Character = { ...archetype, feats: [selected('Shadow Sneak Attack', 8)] }
+  expect(check('sneak attack', shadow, [], 8).missing).toEqual([])
+  expect(check('sneak attack 2d6', shadow, [], 8).missing).toEqual(['sneak attack 2d6'])
 })
 
 it('checks proficiency in sawtooth sabers, including weapon familiarity', () => {

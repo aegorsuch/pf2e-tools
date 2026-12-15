@@ -18,7 +18,7 @@ import { INVENTOR_ARMOR_ID } from './grantedArmor'
 import { apexSkillBonus, deityLabel, geneticBackupBonus, pilotingEquipmentBonus, temporaryHpGrant, tenaciousStanceActive, warriorLegendWeakness, wornArmor } from './builder'
 import { confirmRemoval } from './confirmRemoval'
 import { getSettings } from './settings'
-import { backgroundLoreChoiceOptions, backgroundLoreSlots, backgroundSkillSlots, chosenLoreFeats, greenwatchExpertSlots, scrapperExpertSlots, normalizeGrantedSkillSpending, physicalTrainingBonusSlots, skillRankAllocations, skillRankGrantSources, skillRankRequirements, skillTokenPurchaseFromState, skillTokenState } from './builder'
+import { backgroundLoreChoiceOptions, backgroundLoreSlots, backgroundSkillSlots, chosenLoreFeats, greenwatchExpertSlots, scrapperExpertSlots, normalizeGrantedSkillSpending, physicalTrainingBonusSlots, skillRankAllocations, skillRankRequirements, skillTokenPurchaseFromState, skillTokenState } from './builder'
 import { SearchableSelect } from './SearchableSelect'
 import { characterHeritages, characterSize, hulkingCorpsefolkActive } from './heritages'
 import { selectedFeatEntry } from './featChoices'
@@ -317,9 +317,8 @@ export function SensesAndSpeed({ c, entries, save }: SectionProps) {
   </>
 }
 
-export function SkillsSection({ c: original, entries, save: saveOriginal, part = 'skills', deityLores, editableWeapons = false, rankSources: providedRankSources }: SectionProps & {
+export function SkillsSection({ c: original, entries, save: saveOriginal, part = 'skills', deityLores, editableWeapons = false }: SectionProps & {
   part?: 'skills' | 'offense' | 'defense' | 'senses'; deityLores?: string[]; editableWeapons?: boolean
-  rankSources?: Record<string, string[]>
 }) {
   const editingSkills = part === 'skills'
   const c = editingSkills ? normalizeGrantedSkillSpending(normalizeConditionalSkillChoices(normalizePathfinderAgentSkills(normalizeLongevitySkills(original), entries), entries), entries) : original
@@ -333,7 +332,6 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
   const extraBackground = editingSkills ? freeHeartBackground(c, entries) : undefined
   const extraBackgroundSkills = backgroundSkills(extraBackground, c)
   const permanentRanks = ranksAt(c, entries)
-  const rankSources = editingSkills ? providedRankSources ?? skillRankGrantSources(c, entries) : {}
   const heritages = new Set(characterHeritages(c, entries).map(heritage => heritage.name))
   const temporaryTrainings = temporarySkillTrainings(c, entries)
   const nomadLore = c.level >= 1 && c.systems.includes('sf2e') && c.ancestry === 'Kasatha'
@@ -710,8 +708,6 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
               ...(!stillGranted ? { skillPicks: picks.filter(pick => pick !== s.name), skillIncreases, rankOverrides,
                 skillTokenUpgrades: c.skillTokenUpgrades?.filter(purchase => purchase.skill !== s.name) } : {}) })
           })}>×</button>}
-          {s.kind === 'skill' && rank > 0 && !!rankSources[s.name]?.length
-            && <SourceNote source={`${skillLabel} proficiency`} note={`Granted by ${rankSources[s.name].join(', ')}.`} />}
           <b>{s.kind === 'save' && (s.name === 'Fortitude' || s.name === 'Reflex' || s.name === 'Will')
           ? <TotalBreakdown label={s.name} breakdown={savingThrowBreakdown(c, entries, s.name, ranks)} signedTotal />
           : signed(total)}{s.kind === 'skill' && (rank === 0 || rank === 1 && (ranks.Occultism ?? 0) >= 4) && improvisation?.source === 'Eclectic Skill'

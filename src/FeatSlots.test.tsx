@@ -1762,8 +1762,8 @@ it('hides weapon choices for adopted Dwarf familiarity despite repeatable namesa
   expect(markup).not.toContain('aria-label="Ancestral Weapon Familiarity choice"')
 })
 
-it('shows and searches distinct Versatile Rogue racket options', () => {
-  const feat: ContentEntry = { id: 'versatile', name: 'Versatile Rogue', kind: 'feat', source: 'homebrew',
+it('shows and searches distinct Versatile Racket racket options', () => {
+  const feat: ContentEntry = { id: 'versatile', name: 'Versatile Racket', kind: 'feat', source: 'homebrew',
     systems: ['pf2e'], level: 10, traits: ['Rogue'], description: '', data: { repeatable: true }, effects: [], updatedAt: 0 }
   let c: Character = { ...emptyRanger(), className: 'Rogue', subclass: 'Thief', level: 10 }
   const racket: ContentEntry = { ...feat, id: 'ruffian', kind: 'subclass', name: 'Ruffian',
@@ -1772,15 +1772,15 @@ it('shows and searches distinct Versatile Rogue racket options', () => {
   const tree = () => FeatSlots({ c, entries: [feat, racket], categories: ['class'], save,
     search: { 'class:10:0:open': '1', 'class:10:0:query': 'ruffian' }, onSearch: () => {} })
   const markup = renderToStaticMarkup(tree())
-  expect(markup).toContain('L10 Class: Versatile Rogue (Ruffian)')
-  expect(detailsMarkup(tree(), 'Versatile Rogue')).toContain('Ruffian racket benefits.')
-  expect(markup).not.toContain('L10 Class: Versatile Rogue (Scoundrel)')
+  expect(markup).toContain('L10 Class: Versatile Racket (Ruffian)')
+  expect(detailsMarkup(tree(), 'Versatile Racket')).toContain('Ruffian racket benefits.')
+  expect(markup).not.toContain('L10 Class: Versatile Racket (Scoundrel)')
   expect(renderToStaticMarkup(FeatSlots({ c, entries: [feat, racket], categories: ['class'], save,
     search: { 'class:10:0:open': '1', 'class:10:0:query': 'avenger' }, onSearch: () => {} })))
-    .not.toContain('L10 Class: Versatile Rogue (Avenger)')
-  findButton(tree(), 'L10 Class: Versatile Rogue (Ruffian)')!()
-  expect(c.feats[0]).toMatchObject({ name: 'Versatile Rogue', choice: 'Ruffian', slot: 'class:10:0' })
-  expect(detailsMarkup(tree(), 'Versatile Rogue (Ruffian)')).toContain('Ruffian racket benefits.')
+    .not.toContain('L10 Class: Versatile Racket (Avenger)')
+  findButton(tree(), 'L10 Class: Versatile Racket (Ruffian)')!()
+  expect(c.feats[0]).toMatchObject({ name: 'Versatile Racket', choice: 'Ruffian', slot: 'class:10:0' })
+  expect(detailsMarkup(tree(), 'Versatile Racket (Ruffian)')).toContain('Ruffian racket benefits.')
 })
 
 it('offers a level-14 Versatile Gunslinger way and its selected trained skill', () => {
@@ -1853,7 +1853,7 @@ it.each([
 })
 
 it('offers Mastermind skill variants and saves the chosen skill with its racket', () => {
-  const feat: ContentEntry = { id: 'versatile', name: 'Versatile Rogue', kind: 'feat', source: 'homebrew',
+  const feat: ContentEntry = { id: 'versatile', name: 'Versatile Racket', kind: 'feat', source: 'homebrew',
     systems: ['pf2e'], level: 10, traits: ['Rogue'], description: '', data: { repeatable: true }, effects: [], updatedAt: 0 }
   const racket: ContentEntry = { ...feat, id: 'mastermind', kind: 'subclass', name: 'Mastermind',
     description: 'Mastermind racket benefits.', data: { class: 'Rogue' } }
@@ -1867,21 +1867,21 @@ it('offers Mastermind skill variants and saves the chosen skill with its racket'
     for (const skill of ['Arcana', 'Nature', 'Occultism', 'Religion']) {
       c = { ...c, feats: [] }
       const markup = renderToStaticMarkup(tree())
-      expect(markup).toContain(`L10 Class: Versatile Rogue (Mastermind - ${skill})`)
-      expect(renderToStaticMarkup(tree(skill.toLowerCase()))).toContain(`L10 Class: Versatile Rogue (Mastermind - ${skill})`)
-      findButton(tree(), `L10 Class: Versatile Rogue (Mastermind - ${skill})`)!()
+      expect(markup).toContain(`L10 Class: Versatile Racket (Mastermind - ${skill})`)
+      expect(renderToStaticMarkup(tree(skill.toLowerCase()))).toContain(`L10 Class: Versatile Racket (Mastermind - ${skill})`)
+      findButton(tree(), `L10 Class: Versatile Racket (Mastermind - ${skill})`)!()
       expect(c.feats[0]).toMatchObject({ name: feat.name, choice: 'Mastermind' })
       expect(c.rogueRacketSkills?.Mastermind).toBe(skill)
       expect(ranksAt(c, entries)[skill]).toBe(3)
       expect(plannedSlots(c)).toContainEqual(expect.objectContaining({ category: 'skill', level: 10, key: 'skill:10:0' }))
-      expect(plannedSlots(c).some(slot => slot.grantedBy === 'Versatile Rogue')).toBe(false)
-      expect(renderToStaticMarkup(tree())).toContain(`Versatile Rogue (Mastermind - ${skill})`)
-      expect(detailsMarkup(tree(), `Versatile Rogue (Mastermind - ${skill})`)).toContain('Mastermind racket benefits.')
+      expect(plannedSlots(c).some(slot => slot.grantedBy === 'Versatile Racket')).toBe(false)
+      expect(renderToStaticMarkup(tree())).toContain(`Versatile Racket (Mastermind - ${skill})`)
+      expect(detailsMarkup(tree(), `Versatile Racket (Mastermind - ${skill})`)).toContain('Mastermind racket benefits.')
       expect(featPrerequisiteChecker(c, entries)({ ...feat, data: { prerequisite: 'mastermind racket' } }).missing).toEqual([])
     }
     const legacy = { ...c, rogueRacketSkills: undefined }
     expect(renderToStaticMarkup(<FeatSlots c={legacy} entries={entries} categories={['class']} save={() => {}} />))
-      .toContain('Versatile Rogue (Mastermind)')
+      .toContain('Versatile Racket (Mastermind)')
     expect(ranksAt(legacy, entries).Society).toBe(3)
   } finally { updateSettings(settings) }
 })
@@ -2008,7 +2008,7 @@ it('keeps Torag boon slot and source tag when clearing its selected feat, includ
 it('keeps Eldritch Trickster granted slot while allowing its selection to be cleared', () => {
   let c: Character = { ...emptyRanger(), className: 'Rogue', subclass: 'Thief', level: 10,
     extraSlots: [{ category: 'skill', level: 10, count: 1 }, { category: 'archetype', level: 10, count: 1 }],
-    feats: [{ name: 'Versatile Rogue', type: 'Class Feat', level: 10, slot: 'class:10:0', choice: 'Eldritch Trickster' }] }
+    feats: [{ name: 'Versatile Racket', type: 'Class Feat', level: 10, slot: 'class:10:0', choice: 'Eldritch Trickster' }] }
   const grants = plannedSlots(c).filter(slot => slot.grantedBy === 'Eldritch Trickster')
   expect(grants).toHaveLength(1)
   c = { ...c, dismissedFeatSlots: grants.map(slot => slot.key), feats: [...c.feats,

@@ -53,6 +53,8 @@ export interface PrerequisiteFacts {
   maxSpellRank?: number
   focusPool?: boolean
   hasFocusSpells?: boolean
+  hasSneakAttack?: boolean
+  sneakAttackD6Dice?: number
   divineSpells?: boolean
   bloodlineTraditions?: string[]
   programmingLanguages?: string[]
@@ -478,7 +480,10 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
     const exocortex = /^(drone|mine|turret) exocortex$/.exec(name)
     if (exocortex) return resultFor(facts.className === 'Mechanic'
       && !!facts.exocortexes?.some(choice => key(choice) === exocortex[1]), text)
-    if (name === 'sneak attack 2d6' && facts.className === 'Rogue') return resultFor(level >= 5, text)
+    if (name === 'sneak attack')
+      return facts.hasSneakAttack === undefined ? manual(text) : resultFor(facts.hasSneakAttack, text)
+    if (name === 'sneak attack 2d6')
+      return facts.sneakAttackD6Dice === undefined ? manual(text) : resultFor(facts.sneakAttackD6Dice >= 2, text)
     if (name === 'construct companion' || name === 'a construct companion') return resultFor(!!facts.constructCompanion, text)
     if (facts.className === 'Champion' && ['blessed armament', 'blessed shield', 'blessed swiftness'].includes(name)) {
       return resultFor(!!facts.championBlessings?.some(blessing => key(blessing) === name), text)

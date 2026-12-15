@@ -16,7 +16,7 @@ import { grantedFeatSpells, unresolvedFeatSpells } from './featSpells'
 import type { Character, ContentEntry } from './types'
 import { getSettings, updateSettings } from './settings'
 import { PILOTING_INTERFACES } from './supplemental'
-import { characterHeritages } from './heritages'
+import { characterHeritages, wanderingHeartHeritages } from './heritages'
 import sf2eSnapshot from '../public/data/aon-sf2e.json?raw'
 import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 
@@ -416,7 +416,7 @@ it('applies only the active Atavism heritage benefits while retaining primary he
   expect(c.heritage).toBe('Aiuvarin')
 })
 
-it('offers environmental Elf heritages for Wandering Heart and replaces primary heritage benefits', () => {
+it('applies the selected Wandering Heart heritage instead of primary heritage benefits', () => {
   const heritage = (name: string, data: ContentEntry['data'] = {}): ContentEntry =>
     ({ ...entries[0], id: name, name, kind: 'heritage', traits: [], data })
   const catalog = [
@@ -424,17 +424,19 @@ it('offers environmental Elf heritages for Wandering Heart and replaces primary 
     heritage('Cavern Elf'), heritage('Desert Elf', { resistances: 'fire=half' }),
     heritage('Woodland Elf'), heritage('Seer Elf', { vision: 'Low-light Vision' }),
   ]
-  let c: Character = { ...base, ancestry: 'Elf', heritage: 'Seer Elf', level: 9,
-    feats: [{ name: 'Wandering Heart', type: 'Ancestry Feat', level: 8 }] }
-  const tree = () => FeatChoice({ c, entries: catalog, index: 0, save: patch => { c = { ...c, ...patch } } })
-  expect(featChoiceOptions('Wandering Heart', c, catalog, '', 0))
-    .toEqual(['Aquatic Elf', 'Arctic Elf', 'Cavern Elf', 'Desert Elf', 'Woodland Elf'])
-  findSelect(tree())!.onChange({ target: { value: 'Aquatic Elf' } })
-  expect(c.feats[0].choice).toBe('Aquatic Elf')
+  const c: Character = { ...base, ancestry: 'Elf', heritage: 'Seer Elf', level: 13,
+    feats: [{ name: 'Wandering Heart', type: 'Ancestry Feat', level: 13, choice: 'Aquatic Elf' }] }
   expect(characterHeritages(c, catalog).map(entry => entry.name)).toEqual(['Aquatic Elf'])
   expect(movementSpeeds(c, catalog)).toContainEqual({ name: 'Swim', feet: 30, source: 'Aquatic Elf' })
   expect(senses(c, catalog).some(sense => sense.source === 'Seer Elf')).toBe(false)
-  expect(featChoiceOptions('Wandering Heart', { ...c, ancestry: 'Human' }, catalog, '', 0)).toEqual([])
+  expect(characterHeritages({ ...c, level: 12 }, catalog).map(entry => entry.name)).toEqual(['Seer Elf'])
+  expect(characterHeritages({ ...c, ancestry: 'Human' }, catalog).map(entry => entry.name)).toEqual(['Seer Elf'])
+  expect(wanderingHeartHeritages(c, catalog).map(entry => entry.name))
+    .toEqual(['Aquatic Elf', 'Arctic Elf', 'Cavern Elf', 'Desert Elf', 'Woodland Elf'])
+  const markup = renderToStaticMarkup(<FeatSlots c={c} entries={catalog} categories={['ancestry']} save={() => {}} />)
+  expect(markup).toContain('Wandering Heart Heritage')
+  expect(markup).toContain('Aquatic Elf')
+  expect(FeatChoice({ c, entries: catalog, index: 0, save: () => {} })).toBeNull()
 })
 
 it('preserves full heritage rules instead of truncated catalog summaries', () => {
