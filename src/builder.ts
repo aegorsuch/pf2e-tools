@@ -6884,7 +6884,7 @@ export function skillRankGrantSources(c: Character, entries: ContentEntry[]) {
     for (const skill of autoClassSkills(c, entries)) if ((base[skill] ?? 0) > 1) add(skill, 'Automatic class skill advancement')
   if (getSettings().autoLores && c.level >= 3)
     for (const skill of Object.keys(base).filter(name => / lore$/i.test(name) && base[name] > 1)) add(skill, 'Automatic Lore advancement')
-  if (key.length <= 64 * 1024) {
+  if (key.length <= 256 * 1024) {
     if (cache.values.size >= 32) cache.values.delete(cache.values.keys().next().value!)
     cache.values.set(key, Object.fromEntries(Object.entries(sources).map(([skill, names]) => [skill, [...names]])))
   }

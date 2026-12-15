@@ -919,6 +919,20 @@ it('keeps cached skill-grant sources isolated and current across character and r
   expect(skillRankGrantSources(c, catalog).Nature).toContain('Automatic class skill advancement')
 })
 
+it('caches skill-grant sources for large characters and invalidates on skill changes', () => {
+  let reads = 0
+  const guard = entry('background', 'Guard', { get skill() { reads++; return 'Athletics' } })
+  const catalog = [guard]
+  const c: Character = { ...base, background: 'Guard', entryIds: ['x'.repeat(65 * 1024)] }
+  const first = skillRankGrantSources(c, catalog)
+  expect(first.Athletics).toContain('Guard background')
+  expect(reads).toBeGreaterThan(0)
+  reads = 0
+  expect(skillRankGrantSources(c, catalog)).toEqual(first)
+  expect(reads).toBe(0)
+  expect(skillRankGrantSources({ ...c, background: undefined }, catalog).Athletics).toBeUndefined()
+})
+
 it('uses Bloodrager starting skills and replaces duplicate background training', () => {
   const barbarian = entry('class', 'Barbarian', {
     skill_proficiency: 'Trained in Athletics, Trained in a number of additional skills equal to 3 plus your Intelligence modifier',
