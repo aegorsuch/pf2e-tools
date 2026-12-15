@@ -31,6 +31,25 @@ const base: Character = {
   feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
 
+it.each(['Skill Mastery', 'Skill Mastery (Rogue)'])('%s does not show a repeatable-feat choice', name => {
+  const entry: ContentEntry = { ...spell(name, 'Initiate'), kind: 'feat', level: 8,
+    traits: ['Archetype'], data: { repeatable: true } }
+  const c: Character = { ...base, level: 8,
+    feats: [{ name, type: 'Archetype Feat', level: 8, slot: 'archetype:8:0' }] }
+  expect(FeatChoice({ c, entries: [entry], index: 0, save: () => {} })).toBeNull()
+  expect(FeatChoice({ c: { ...c, feats: [{ ...c.feats[0], choice: 'legacy choice' }] },
+    entries: [entry], index: 0, save: () => {} })).toBeNull()
+})
+
+it('does not show a Rogue Dedication skill choice, including for saved choices', () => {
+  const name = 'Rogue Dedication'
+  const c: Character = { ...base, level: 2,
+    feats: [{ name, type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' }] }
+  expect(FeatChoice({ c, entries: [], index: 0, save: () => {} })).toBeNull()
+  expect(FeatChoice({ c: { ...c, feats: [{ ...c.feats[0], choice: 'Stealth' }] },
+    entries: [], index: 0, save: () => {} })).toBeNull()
+})
+
 it('indexes Core Attunement options while retaining the first duplicate spell', () => {
   let nameReads = 0
   const first: ContentEntry = { ...spell('Arcane Test', 'Initiate'), id: 'first', traits: [], data: { tradition: 'arcane' },

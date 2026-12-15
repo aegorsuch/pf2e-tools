@@ -3248,12 +3248,7 @@ export function despoilerMawStats(name: string, level = 0) {
 export function featChoiceOptions(name: string, c: Character, entries: ContentEntry[], slotKey: string, selectedIndex?: number,
   category?: FeatSlotCategory): string[] | undefined {
   const index = selectedIndex ?? c.feats.findIndex((feat) => feat.slot === slotKey)
-  if (name === 'Rogue Dedication' && c.systems.includes('pf2e')) {
-    const level = index >= 0 ? featTakenLevel(c.feats[index]) : Number(slotKey.split(':')[1]) || c.level
-    const options = rogueDedicationSkillOptions(c, entries, index, level)
-    return options.length ? options : undefined
-  }
-  if (['Pathfinder Agent Dedication', 'Wayfinder Resonance Tinkerer'].includes(name) && c.systems.includes('pf2e')) return undefined
+  if (['Rogue Dedication', 'Pathfinder Agent Dedication', 'Wayfinder Resonance Tinkerer'].includes(name) && c.systems.includes('pf2e')) return undefined
   if (name === 'Quah Bond' && c.systems.includes('pf2e')) return Object.keys(QUAH_BOND_SKILLS)
   if (name === VERSATILE_THESIS_FEAT.name) return versatileThesisOptions(c, index)
   if (name === 'Adaptive Visual Receptors' && c.systems.includes('sf2e')) {
@@ -6737,9 +6732,7 @@ function skillTrainingSkills(c: Character, entries: ContentEntry[]) {
   const trained = activeFeatsNamed(c, 'Skill Training').flatMap((feat) => feat.choice && skills.has(feat.choice) ? [feat.choice] : [])
   c.feats.forEach((feat, index) => {
     if (feat.name !== 'Rogue Dedication' || !c.systems.includes('pf2e') || featTakenLevel(feat) > c.level) return
-    const options = rogueDedicationSkillOptions(c, entries, index, featTakenLevel(feat))
-    const choice = feat.choice && options.includes(feat.choice) ? feat.choice : options.length === 1 ? options[0] : undefined
-    if (choice) trained.push(choice)
+    trained.push(...rogueDedicationSkillOptions(c, entries, index, featTakenLevel(feat)))
   })
   c.feats.forEach((feat, index) => {
     if (feat.name !== 'Quah Bond') return

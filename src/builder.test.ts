@@ -45,6 +45,15 @@ it.each(['Skill Mastery', 'Skill Mastery (Rogue)'])('%s grants separate skill in
   const repeated = { ...c, feats: [...c.feats, { ...feat, level: 10, slot: 'archetype:10:0' }] }
   expect(builder.skillMasterySlots(repeated).map(item => item.level)).toEqual([8, 10])
   expect(plannedSlots(repeated, []).filter(item => item.grantedBy === 'Skill Mastery')).toHaveLength(2)
+  const five = { ...c, level: 20, feats: Array.from({ length: 5 }, (_, i) =>
+    ({ ...feat, level: 8 + i * 2, slot: `archetype:${8 + i * 2}:0` })) }
+  const baseline = skillRankBudget({ ...five, feats: [] }, [])
+  expect(skillRankBudget(five, [])).toMatchObject({ expert: baseline.expert + 5, master: baseline.master + 5 })
+  expect(plannedSlots(five, []).filter(item => item.grantedBy === 'Skill Mastery').map(item => item.level))
+    .toEqual([8, 10, 12, 14, 16])
+  const six = { ...five, feats: [...five.feats, { ...feat, level: 18, slot: 'archetype:18:0' }] }
+  expect(builder.skillMasterySlots(six)).toHaveLength(5)
+  expect(plannedSlots(six, []).filter(item => item.grantedBy === 'Skill Mastery')).toHaveLength(5)
 })
 
 it('limits each Skill Mastery feat to five selections while preserving existing selections', () => {
@@ -469,20 +478,27 @@ it('grants Rogue Dedication skill training and a bonus skill feat', () => {
   const feat = { name: 'Rogue Dedication', type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' }
   const c: Character = { ...base, level: 2, feats: [feat] }
   const baseline = skillRankBudget({ ...c, feats: [] }, []).trained
-  expect(featChoiceOptions(feat.name, c, [], feat.slot)).toEqual(['Stealth', 'Thievery'])
+  expect(featChoiceOptions(feat.name, c, [], feat.slot)).toBeUndefined()
   expect(skillRankBudget(c, []).trained).toBe(baseline + 1)
-  expect(ranksAt({ ...c, feats: [{ ...feat, choice: 'Stealth' }] }, []).Stealth).toBe(1)
+  expect(ranksAt(c, [])).toMatchObject({ Stealth: 1, Thievery: 1 })
+  expect(ranksAt({ ...c, feats: [{ ...feat, choice: 'Stealth' }] }, [])).toMatchObject({ Stealth: 1, Thievery: 1 })
   expect(ranksAt({ ...c, feats: [{ ...feat, choice: 'Stealth' }] }, []).Arcana ?? 0).toBe(0)
   const spent = { ...c, feats: [{ ...feat, choice: 'Stealth' }], skillPicks: ['Arcana'] }
-  expect(ranksAt(spent, [])).toMatchObject({ Stealth: 1, Arcana: 1 })
+  expect(ranksAt(spent, [])).toMatchObject({ Stealth: 1, Thievery: 1, Arcana: 1 })
   expect(skillRankBudget(spent, []).trained).toBe(baseline)
   const one = entry('background', 'Scout', { skill: 'Stealth' })
   expect(ranksAt({ ...c, background: one.name }, [one]).Thievery).toBe(1)
+  const other = entry('background', 'Thief', { skill: 'Thievery' })
+  expect(ranksAt({ ...c, background: other.name }, [other]).Stealth).toBe(1)
   const both = entry('background', 'Burglar', { skill: 'Stealth, Thievery' })
   const trained = { ...c, background: both.name }
   expect(featChoiceOptions(feat.name, trained, [both], feat.slot)).toBeUndefined()
   expect(skillRankBudget(trained, [both]).trained).toBe(skillRankBudget({ ...trained, feats: [] }, [both]).trained + 2)
   expect(ranksAt(trained, [both]).Arcana ?? 0).toBe(0)
+  const picked = { ...c, skillPicks: ['Stealth', 'Thievery'] }
+  expect(skillRankBudget(picked, []).trained).toBe(skillRankBudget({ ...picked, feats: [] }, []).trained + 2)
+  expect(ranksAt({ ...c, level: 1 }, []).Stealth ?? 0).toBe(0)
+  expect(ranksAt({ ...c, level: 1 }, []).Thievery ?? 0).toBe(0)
   const slot = plannedSlots(c, []).find(s => s.grantedBy === 'Rogue Dedication')
   expect(slot).toMatchObject({ category: 'skill', level: 2 })
   expect(plannedSlots({ ...c, level: 1 }, []).some(s => s.grantedBy === 'Rogue Dedication')).toBe(false)

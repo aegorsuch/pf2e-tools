@@ -198,6 +198,7 @@ export function AutomaticFeatChoice({ c, entries, save, name, source, choice, ch
 export function FeatChoice({ c, entries, save, index }: SectionProps & { index: number }) {
   const feat = c.feats[index]
   if (!feat) return null
+  if (c.systems.includes('pf2e') && ['Rogue Dedication', 'Skill Mastery', 'Skill Mastery (Rogue)'].includes(feat.name)) return null
   if (feat.name === 'Adapted Cantrip' && c.systems.includes('pf2e')) return null
   if (feat.name === 'Adaptive Adept' && c.systems.includes('pf2e')) {
     if (getSettings().adaptiveAdeptBonusSlot) return null
