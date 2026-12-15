@@ -1077,6 +1077,28 @@ it('converts training recursively at 2:1, persists purchases and refunds them wi
   } finally { vi.unstubAllGlobals() }
 })
 
+it('accounts for multiple conversions at the same and different levels', () => {
+  const previous = getSettings().skillTokenConversion
+  updateSettings({ skillTokenConversion: true })
+  onTestFinished(() => updateSettings({ skillTokenConversion: previous }))
+  const klass = { ...ranger, data: { ...ranger.data,
+    skill_proficiency: 'Trained in Nature, Trained in a number of additional skills equal to 20 plus your Intelligence modifier' } }
+  const entries = [klass]
+  let c: Character = { ...base, level: 3, skillPicks: ['Athletics', 'Acrobatics'] }
+  c = { ...c, skillTokenUpgrades: builder.skillTokenPurchase(c, entries, 'Athletics', 2, true) }
+  c = { ...c, skillTokenUpgrades: builder.skillTokenPurchase(c, entries, 'Acrobatics', 2, true) }
+  c = { ...c, level: 7 }
+  c = { ...c, skillTokenUpgrades: builder.skillTokenPurchase(c, entries, 'Athletics', 3, true) }
+  const state = builder.skillTokenState(c, entries)
+  expect(state.active).toHaveLength(3)
+  expect(state.inactive).toEqual([])
+  expect(state.ranks).toMatchObject({ Athletics: 3, Acrobatics: 2 })
+  expect(skillRankBudget(c, entries).trained).toBe(14)
+  expect(builder.skillTokenState({ ...c, level: 3 }, entries).inactive).toHaveLength(1)
+  const refunded = { ...c, skillTokenUpgrades: c.skillTokenUpgrades?.filter(purchase => purchase.skill !== 'Acrobatics') }
+  expect(skillRankBudget(refunded, entries).trained).toBe(16)
+})
+
 it.each([false, true])('spends a Physical Training replacement token from Skills (conversion: %s)', enabled => {
   const previous = getSettings().skillTokenConversion
   updateSettings({ skillTokenConversion: enabled })

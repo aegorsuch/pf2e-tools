@@ -351,7 +351,9 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     || !!storiedSkinEntry && !storiedSkinEntry.deleted && storiedSkinEntry.systems.includes('pf2e')
       && c.equipment.some(item => item.name === 'Storied Skin' && item.qty > 0))
   const picks = c.skillPicks ?? []
-  const budget = editingSkills ? skillRankBudget(c, entries) : { trained: 0, expert: 0, master: 0, legendary: 0 }
+  const tokenState = editingSkills && (getSettings().skillTokenConversion || c.skillTokenUpgrades?.length)
+    ? skillTokenState(c, entries) : undefined
+  const budget = editingSkills ? skillRankBudget(c, entries, tokenState) : { trained: 0, expert: 0, master: 0, legendary: 0 }
   const remaining = budget.trained
   const backgroundTraining = editingSkills ? backgroundSkillSlots(c, entries) : []
   const backgroundLores = editingSkills ? backgroundLoreSlots(c, entries) : []
@@ -385,8 +387,6 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
   const memoriesOfValor = editingSkills && c.systems.includes('sf2e') && c.ancestry === 'Vesk'
     && c.heritage === 'Enshrined Vesk' ? activeFeatsNamed(c, 'Memories of Valor').find(feat => feat.choice) : undefined
   const memoriesHourly = !!activeFeatsNamed(c, 'No Memory Left Behind').length
-  const tokenState = editingSkills && (getSettings().skillTokenConversion || c.skillTokenUpgrades?.length)
-    ? skillTokenState(c, entries) : undefined
   const requirements = editingSkills ? skillRankRequirements(c, entries, [...skillNames]) : undefined
   const hasTokenPurchase = (name: string) => !!tokenState?.active.some(item => item.purchase.skill === name)
   const canRefundTokens = (name: string, target: number) => !!tokenState?.active.some(item =>

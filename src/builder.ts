@@ -13914,8 +13914,9 @@ function skillIncreaseTokens(c: Character, entries: ContentEntry[], history = c)
   ]
 }
 
-function unusedSkillTokens(c: Character, entries: ContentEntry[], history = c) {
-  const tokens: SkillToken[] = Array.from({ length: baseSkillRankBudget(c, entries, history).trained },
+function unusedSkillTokens(c: Character, entries: ContentEntry[], history = c,
+  budget = baseSkillRankBudget(c, entries, history)) {
+  const tokens: SkillToken[] = Array.from({ length: budget.trained },
     (_, index) => ({ key: `trained:${index}`, rank: 1, level: 1 }))
   tokens.push(...skillIncreaseTokens(c, entries, history).filter(token => !c.skillIncreases?.[token.key]
     || token.skills && !token.skills.includes(c.skillIncreases[token.key])))
@@ -14037,10 +14038,11 @@ export function skillTokenState(c: Character, entries: ContentEntry[]) {
   return calculateSkillTokenState(normalizeGrantedSkillSpending(c, entries), entries)
 }
 
-function calculateSkillTokenState(c: Character, entries: ContentEntry[]) {
+function calculateSkillTokenState(c: Character, entries: ContentEntry[], initialTokens?: SkillToken[]) {
   const raw = { ...c, skillTokenUpgrades: undefined }
   const ranks = ranksAt(raw, entries)
-  const available = unusedSkillTokens(raw, entries, c)
+  const available = initialTokens ?? unusedSkillTokens(raw, entries, c)
+  const tokensByLevel = new Map<number, SkillToken[]>()
   const active: { purchase: SkillTokenUpgrade; index: number }[] = []
   const inactive: { purchase: SkillTokenUpgrade; index: number; reason: string }[] = []
   const used = new Set<string>()
@@ -14063,7 +14065,12 @@ function calculateSkillTokenState(c: Character, entries: ContentEntry[]) {
         ...active.filter(item => item.purchase.skill === purchase.skill).map(item => item.purchase.rank))
       if (prior < purchase.rank - 1) reason = `Requires ${RANKS[purchase.rank - 1]} ${purchase.skill} first.`
     }
-    const sources = !reason ? splitSkillTokens(unusedSkillTokens(atLevel, entries, c), [...spent, ...purchase.payment]).filter(token =>
+    let levelTokens = tokensByLevel.get(atLevel.level)
+    if (!reason && !levelTokens) {
+      levelTokens = atLevel.level === raw.level ? available : unusedSkillTokens(atLevel, entries, c)
+      tokensByLevel.set(atLevel.level, levelTokens)
+    }
+    const sources = !reason ? splitSkillTokens(levelTokens!, [...spent, ...purchase.payment]).filter(token =>
       ![...spent].some(key => token.key === key || token.key.startsWith(`${key}~`))
       && (!token.skills || token.skills.includes(purchase.skill))) : []
     const payment = !reason && new Set(purchase.payment).size === purchase.payment.length
@@ -14117,14 +14124,15 @@ export function skillTokenPayment(payment: string[], c: Character, entries: Cont
   }).join(' + ')
 }
 
-export function skillRankBudget(c: Character, entries: ContentEntry[]) {
+export function skillRankBudget(c: Character, entries: ContentEntry[], state?: ReturnType<typeof skillTokenState>) {
   c = normalizeGrantedSkillSpending(c, entries)
   const raw = { ...c, skillTokenUpgrades: undefined }
   const remaining = baseSkillRankBudget(raw, entries, c)
   if (!getSettings().skillTokenConversion || !c.skillTokenUpgrades?.length) return remaining
-  const state = skillTokenState(c, entries)
+  const tokens = unusedSkillTokens(raw, entries, c, remaining)
+  state ??= calculateSkillTokenState(c, entries, tokens)
   const keys = ['trained', 'expert', 'master', 'legendary'] as const
-  for (const token of unusedSkillTokens(raw, entries, c)) remaining[keys[token.rank - 1]]--
+  for (const token of tokens) remaining[keys[token.rank - 1]]--
   for (const token of state.available) remaining[keys[token.rank - 1]]++
   return remaining
 }
@@ -14132,7 +14140,9 @@ export function skillRankBudget(c: Character, entries: ContentEntry[]) {
 export function skillRankAllocations(c: Character, entries: ContentEntry[]) {
   c = normalizeGrantedSkillSpending(normalizeConditionalSkillChoices(normalizePathfinderAgentSkills(normalizeLongevitySkills(c), entries), entries), entries)
   const keys = ['trained', 'expert', 'master', 'legendary'] as const
-  const remaining = skillRankBudget(c, entries)
+  const state = getSettings().skillTokenConversion && c.skillTokenUpgrades?.length
+    ? calculateSkillTokenState(c, entries) : undefined
+  const remaining = skillRankBudget(c, entries, state)
   const total = { trained: additionalSkillCount(c, entries), expert: 0, master: 0, legendary: 0 }
   const backgroundTraining = backgroundSkillSlots(c, entries)
   total.trained += backgroundTraining.length
@@ -14151,7 +14161,7 @@ export function skillRankAllocations(c: Character, entries: ContentEntry[]) {
   for (const token of skillIncreaseTokens(c, entries)) total[keys[token.rank - 1]]++
   if (getSettings().skillTokenConversion && c.skillTokenUpgrades?.length) {
     for (const token of unusedSkillTokens({ ...c, skillTokenUpgrades: undefined }, entries, c)) total[keys[token.rank - 1]]--
-    for (const token of skillTokenState(c, entries).split) total[keys[token.rank - 1]]++
+    for (const token of state!.split) total[keys[token.rank - 1]]++
   }
   for (const training of temporarySkillTrainings(c, entries)) {
     const key = keys[training.rank - 1]
