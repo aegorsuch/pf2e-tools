@@ -70,6 +70,21 @@ it('shows the free Pathfinder Agent dedication without a skill selector', () => 
     .not.toContain('Pathfinder Agent Dedication')
 })
 
+it('shows Predictive Purchase grants as general feats even without their catalog entries', () => {
+  const c: Character = { ...emptyRanger(), className: 'Investigator', level: 6,
+    feats: [{ name: 'Predictive Purchase', type: 'Class Feat', level: 6, slot: 'class:6:0' }] }
+  const general = renderToStaticMarkup(<FeatSlots c={c} entries={[]} categories={['general']} save={() => {}} />)
+  const skill = renderToStaticMarkup(<FeatSlots c={c} entries={[]} categories={['skill']} save={() => {}} />)
+  expect(general).toContain('Prescient Planner')
+  expect(general).toContain('Prescient Consumable')
+  expect(general).toContain('Predictive Purchase')
+  expect(skill).not.toContain('Prescient Planner')
+  expect(skill).not.toContain('Prescient Consumable')
+  const future = renderToStaticMarkup(<FeatSlots c={{ ...c, level: 5 }} entries={[]} categories={['general']} save={() => {}} />)
+  expect(future).not.toContain('Prescient Planner')
+  expect(future).not.toContain('Prescient Consumable')
+})
+
 it('labels only the Orc-granted Tattooed Historian dedication with its ancestry', () => {
   const previous = getSettings().orcTattooedHistorian
   updateSettings({ orcTattooedHistorian: true })
