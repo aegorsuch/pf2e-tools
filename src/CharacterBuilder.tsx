@@ -26,6 +26,7 @@ import { ActionIcon } from './ActionIcon'
 import { DamageRoll } from './SpellDamage'
 import { LanguagesSection as LanguagesSectionBase } from './LanguagesSection'
 import { ArmorProficiency, RageToggle as RageToggleBase, ResistanceSummary, SensesAndSpeed as SensesAndSpeedBase, SensesAndSpeedSummary as SensesAndSpeedSummaryBase, SkillsSection as SkillsSectionBase, SkillsSummary as SkillsSummaryBase } from './SkillsSection'
+import { SkillSourcesSection as SkillSourcesSectionBase } from './SkillSourcesSection'
 import { SpellsPanel } from './SpellsSection'
 import { AIM, AimToggle as AimToggleBase, DeviseAStratagemToggle as DeviseAStratagemToggleBase, HuntPreyToggle as HuntPreyToggleBase, ShieldCantripDescription, StatusesContent, StatusesSummary as StatusesSummaryBase, parryTrait } from './StatusesSection'
 import { boneShieldActive, canUseGiantStature, hasDermalPlating, isSpellActive, knowsSpell, ringCapacity, ringCount, spellActiveChange, temporaryHpGrant, twinnedDefenseActive } from './builder'
@@ -83,6 +84,7 @@ const GrenadeSpecialist = memoSlotless(GrenadeSpecialistBase)
 const ScrollAdept = memoSlotless(ScrollAdeptBase)
 const ViperSpellGems = memoSlotless(ViperSpellGemsBase)
 const SkillsSection = memoSlotless(SkillsSectionBase)
+const SkillSourcesSection = memoSlotless(SkillSourcesSectionBase)
 const LanguagesSection = memoSlotless(LanguagesSectionBase)
 const FormulasContent = memoSlotless(FormulasContentBase)
 const FormulasSummary = memoSlotless(FormulasSummaryBase)
@@ -1489,7 +1491,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
       <DeferredDetails>
         <SkillsSummary {...section} />
         <div className="character-section-content">
-          <SkillsSection {...section} deityLores={availableDeityLores} />
+          <SkillSourcesSection {...section} deityLores={availableDeityLores} />
         </div>
       </DeferredDetails>
       {hasBuiltSnares(section) && <DeferredDetails>

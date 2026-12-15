@@ -317,8 +317,9 @@ export function SensesAndSpeed({ c, entries, save }: SectionProps) {
   </>
 }
 
-export function SkillsSection({ c: original, entries, save: saveOriginal, part = 'skills', deityLores, editableWeapons = false }: SectionProps & {
+export function SkillsSection({ c: original, entries, save: saveOriginal, part = 'skills', deityLores, editableWeapons = false, rankSources: providedRankSources }: SectionProps & {
   part?: 'skills' | 'offense' | 'defense' | 'senses'; deityLores?: string[]; editableWeapons?: boolean
+  rankSources?: Record<string, string[]>
 }) {
   const editingSkills = part === 'skills'
   const c = editingSkills ? normalizeGrantedSkillSpending(normalizeConditionalSkillChoices(normalizePathfinderAgentSkills(normalizeLongevitySkills(original), entries), entries), entries) : original
@@ -332,7 +333,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
   const extraBackground = editingSkills ? freeHeartBackground(c, entries) : undefined
   const extraBackgroundSkills = backgroundSkills(extraBackground, c)
   const permanentRanks = ranksAt(c, entries)
-  const rankSources = editingSkills ? skillRankGrantSources(c, entries) : {}
+  const rankSources = editingSkills ? providedRankSources ?? skillRankGrantSources(c, entries) : {}
   const heritages = new Set(characterHeritages(c, entries).map(heritage => heritage.name))
   const temporaryTrainings = temporarySkillTrainings(c, entries)
   const nomadLore = c.level >= 1 && c.systems.includes('sf2e') && c.ancestry === 'Kasatha'
