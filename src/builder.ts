@@ -2570,6 +2570,8 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
       ? slot.maxFeatLevel ?? 2 : Math.min(slot.level, slot.maxFeatLevel ?? slot.level))
       && !(generalOnly && traits.has('skill'))
       && !(slot.category === 'class' && e.id.startsWith('homebrew:bloodragers-insight-'))
+      && !(e.id === 'homebrew:gunslinger-magnificent-stranger'
+        && !c.feats.some(feat => feat.slot === slot.key && feat.name === e.name))
       && !(['homebrew:gunslinger-paired-shots', 'homebrew:gunslinger-pavise-shot',
         'homebrew:gunslinger-defiant-dive', 'homebrew:gunslinger-shootist-s-interception'].includes(e.id)
         && !slot.grantedFeat && !c.feats.some(feat => feat.slot === slot.key && feat.name === e.name))

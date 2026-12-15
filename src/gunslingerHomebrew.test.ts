@@ -126,6 +126,15 @@ describe('Gunslinger homebrew', () => {
     expect(eligibleFeats(entries, character, { key: 'class:14:0', category: 'class', level: 14 })).not.toContain(feat)
   })
 
+  it('removes Magnificent Stranger from new choices without losing saved selections', () => {
+    const feat = gunslingerHomebrewFeats.find(entry => entry.name === 'Magnificent Stranger')!
+    const slot = { key: 'class:20:0', category: 'class' as const, level: 20 }
+    const character = { ...base, level: 20 }
+    expect(eligibleFeats(entries, character, slot, { includeUnmetPrerequisites: true })).not.toContain(feat)
+    const saved = { ...character, feats: [{ name: feat.name, type: 'Class Feat', level: 20, slot: slot.key }] }
+    expect(eligibleFeats(entries, saved, slot, { includeUnmetPrerequisites: true })).toContain(feat)
+  })
+
   it('removes Practiced Reloads from new archetype choices without hiding a saved selection', () => {
     const dedication: ContentEntry = { id: 'dedication', kind: 'feat', name: 'Gunslinger Dedication', source: 'official',
       systems: ['pf2e'], level: 2, traits: ['Archetype', 'Dedication', 'Multiclass'], description: '',
