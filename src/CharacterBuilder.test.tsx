@@ -499,11 +499,16 @@ it('shows Sneak Attacker sneak attack in the class section at its correct damage
     equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
   expect(render(c)).toContain('>Sneak Attack</button>')
+  const dedicationHeader = render(c).split('<strong>Dedications</strong>')[1].split('</summary>')[0]
+  expect(dedicationHeader).toContain('aria-label="Sneak Attack active (summary)"')
+  expect(render({ ...c, activeFeatEffects: ['Sneak Attacker'] }).split('<strong>Dedications</strong>')[1].split('</summary>')[0])
+    .toContain('checked=""')
   expect(sneakAttackerFeature(c)?.description).toContain('1d4')
   expect(sneakAttackerFeature({ ...c, level: 6 })?.description).toContain('1d6')
   expect(sneakAttackerFeature({ ...c, level: 20 })?.description).toContain('1d6')
   expect(sneakAttackerFeature({ ...c, className: 'Rogue' })).toBeUndefined()
   expect(render({ ...c, level: 3 })).not.toContain('>Sneak Attack</button>')
+  expect(render({ ...c, level: 3 })).not.toContain('aria-label="Sneak Attack active (summary)"')
 })
 
 it('prefers remastered Magus hybrid studies over duplicate legacy studies', () => {

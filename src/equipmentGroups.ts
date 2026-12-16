@@ -96,6 +96,7 @@ export function specificMagicItemName(entry: ContentEntry | undefined, name = en
     return `${entry?.data.named_weapon_base ?? 'Greatsword'} of the Black Sovereign`
   if (sourceName === 'Coldstar Pistols')
     return `Coldstar ${entry?.data.named_weapon_base ?? 'Dueling Pistol'}${Number(entry?.data.hands) === 1 ? '' : 's'}`
+  if (sourceName === 'Pact-Bound Pistol') return 'Pact-Bound Dueling Pistol'
   if (/^Skyrider Sword(?: \(Greater\))?$/.test(sourceName) && entry?.data.named_weapon_base)
     return sourceName.replace('Sword', String(entry.data.named_weapon_base))
   if (sourceName === 'Axe of the Dwarven Lords') return sourceName

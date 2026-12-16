@@ -330,6 +330,34 @@ it('extends spear critical specialization to two rounds only with active Grievou
   expect(render({ ...grievous, huntPreyActive: false })).not.toContain('clumsy 1 for 2 rounds')
 })
 
+it('applies Grievous to firearm critical specialization only when the specialization is available', () => {
+  const pistol = { ...weapon, name: 'Test Pistol', data: { weapon_category: 'Martial', weapon_group: 'Firearm',
+    weapon_type: 'Ranged', damage: '1d6 piercing', range: 60 } }
+  const c: Character = { ...character([]), className: 'Gunslinger', level: 5,
+    weapons: [{ id: 'pistol', name: pistol.name, potency: 1, striking: 0, runes: ['Grievous'] }] }
+  const render = (hero: Character) => renderToStaticMarkup(<WeaponList c={hero} entries={[pistol]} save={() => {}} />)
+  expect(render(c)).toContain('with a -4 circumstance penalty')
+  expect(render({ ...c, weapons: [{ ...c.weapons![0], runes: [] }] })).not.toContain('with a -4 circumstance penalty')
+  expect(render({ ...c, level: 4 })).not.toContain('with a -4 circumstance penalty')
+})
+
+it('toggles archetype Sneak Attack for eligible weapons without stacking Sly Striker', () => {
+  const pistol = { ...weapon, name: 'Test Pistol', data: { weapon_category: 'Martial', weapon_group: 'Firearm',
+    weapon_type: 'Ranged', damage: '1d6 piercing', range: 60 } }
+  const c: Character = { ...character([{ name: 'Sneak Attacker', type: 'Archetype Feat', level: 4 },
+    { name: 'Sly Striker', type: 'Archetype Feat', level: 8 }]), level: 10,
+    weapons: [{ id: 'pistol', name: pistol.name, potency: 0, striking: 0, runes: [] }] }
+  const render = (hero: Character) => renderToStaticMarkup(<WeaponList c={hero} entries={[pistol]} save={() => {}} />)
+  expect(render(c)).toContain('1d6 Precision')
+  const active = { ...c, ...featEffectChange(c, 'Sneak Attacker', true) }
+  expect(render(active)).toContain('1d6 Precision')
+  expect(render(active)).not.toContain('2d6 Precision</button></span></span><button')
+  expect(render({ ...active, level: 5 })).toContain('1d4 Precision')
+  expect(activeStatusNames({ c: active, entries: [pistol] })).toContain('Sneak Attack')
+  expect(renderToStaticMarkup(<StatusesContent c={active} entries={[pistol]} save={() => {}} />)).toContain('aria-label="Sneak Attack status"')
+  expect(render({ ...active, feats: [] })).not.toContain('1d6 Precision')
+})
+
 it('includes Arbalest critical specialization bleed in the critical damage roll for eligible gunslingers', () => {
   const arbalest = { ...weapon, name: 'Arbalest', data: { weapon_category: 'Martial', weapon_group: 'Crossbow',
     weapon_type: 'Ranged', damage: '1d10 piercing', hands: 2, range: 110 } }
@@ -382,7 +410,7 @@ it('adds Sly Striker precision only to eligible attacks and scales when sneak at
   const html = render(base, dagger)
   expect(html).toContain('1d6 Precision')
   expect(html).toContain('2d6 Precision')
-  expect(html).toContain('Only against creatures that are not off-guard.')
+  expect(html).not.toContain('Only against creatures that are not off-guard.')
   expect(html.match(/1d6 Precision/g)!.length).toBeGreaterThanOrEqual(2)
   expect(render({ ...base, level: 14 }, crossbow)).toContain('2d6 Precision')
   expect(render({ ...base, level: 14 }, crossbow)).toContain('4d6 Precision')
@@ -404,7 +432,7 @@ it('applies Sly Striker to Ruffian weapons within racket damage-die limits', () 
     const markup = renderToStaticMarkup(<WeaponList c={hero} entries={[entry]} save={() => {}} displayOnly />)
       .split('<div class="gear-card"><div class="weapon-offense-header">')
       .find(card => card.includes(entry.name))!
-    expect(markup.includes('Sly Striker')).toBe(eligible)
+    expect(markup.includes('2d6 Precision')).toBe(eligible)
   }
 })
 

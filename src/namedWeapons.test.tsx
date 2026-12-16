@@ -1546,6 +1546,32 @@ it('offers Coldstar Pistols with Clan Pistol base traits and Impossible rune', (
   expect(weaponAttack(c, entries, { ...owned(variant.name), coldstarForm: 'Merged' })).toMatchObject({ range: 320 })
 })
 
+it('provides Pact-Bound and Tiger\'s Claw dueling pistols with their printed enhancements and damage', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = mapAonHits(hits.filter(hit => ['equipment-1176', 'equipment-1186', 'weapon-201'].includes(String(hit._id))
+    || ['Fearsome', 'Fearsome (Greater)'].includes(String(hit._source?.name))), 'pf2e')
+  const pact = weaponEntry(entries, 'Pact-Bound Pistol')!
+  const tiger = weaponEntry(entries, "Tiger's Claw")!
+  expect(specificMagicItemName(pact)).toBe('Pact-Bound Dueling Pistol')
+  expect(specificMagicItemName(tiger)).toBe("Tiger's Claw Dueling Pistol")
+  expect(effectiveWeapon(c, entries, owned('Pact-Bound Pistol'))).toMatchObject({ potency: 1, striking: 1, runes: ['Fearsome'] })
+  expect(effectiveWeapon(c, entries, owned("Tiger's Claw"))).toMatchObject({ potency: 2, striking: 1, runes: ['Fearsome'] })
+  expect(weaponAttack(c, entries, owned("Tiger's Claw")).damage).toMatch(/\bS$/)
+  const html = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [owned("Tiger's Claw")] }} entries={entries} save={() => {}} />)
+  expect(html).toContain('1d6 persistent bleed')
+  expect(namedWeaponAbilities(tiger).some(ability => ability.paragraphs.some(text => text.includes('phantasmal killer')))).toBe(true)
+})
+
+it('capitalizes Coldstar activation names', () => {
+  const pistol = { ...melee('Dueling Pistol', '1d6 piercing'), data: { ...melee('', '').data, weapon_type: 'Ranged' } }
+  const coldstar = specific('Coldstar Pistols', 'Dueling Pistol', '+3 greater striking', [
+    'Activate Single Action; Effect Switch form.',
+    'Activate Single Action; Effect Make two Strikes.',
+  ])
+  const entry = makeNamedWeaponEntries([pistol, coldstar], [])[0]
+  expect(namedWeaponAbilities(entry).map(ability => ability.name)).toEqual(expect.arrayContaining(['Switch Form and Feint', 'Twin Shots']))
+})
+
 function findControl(node: ReactNode, label: string): ReactElement<Record<string, unknown>> | undefined {
   let found: ReactElement<Record<string, unknown>> | undefined
   Children.forEach(node, child => {

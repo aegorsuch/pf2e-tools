@@ -12,7 +12,7 @@ import { EquipmentSearch as EquipmentSearchBase } from './EquipmentSearch'
 export { EquipmentSearch } from './EquipmentSearch'
 import { CLASS_ARCHETYPES, DEVOTED_BLESSINGS, championBlessing, championDevotionOptions, backgroundSkills, DRUID_ORDERS, activeFeatsNamed, armorClassBreakdown, automaticFeatGrants, classLabel, selectedClassArchetype, selectedSubclass, subclassOptions, subclassSkillChoice, characterClassSkills, ancestryFlaws, characterAncestryLabel, computeAbilities, defenseSummary, equippedShield, featChoiceOptions, freeHeartBackground, hasCyborgHeritage, heritagesFor, inventiveOffensiveChange, isPioneerHuman, isVersatileHeritage, languageAllowance, migrateAdoptedAncestryChoices, migrateAncestralLinguistics, ownedWeapons, parryValue, plannedSlots, rogueRackets, senses, showParryControl, activeHomebrewDedications, homebrewDedication, orphanedArchetypeFeats, syncClassArchetypeDedication, syncOrderExplorerFeats, terrainExpertiseOptions, testSubjectAdaptation, unslottedFeats, type SectionProps } from './builder'
 import { featTakenLevel } from './featChoices'
-import { ABILITY_LABEL, WARRIOR_LEGEND_DAMAGE_TYPES, ancestryHitPointBreakdown, canUseThunderAndFang, deitySanctification, boostSlots, classFeatures, deityFavoredWeapons, deityLabel, divineApexAbilities, hasPersonalUpgradeSlot, warriorLegendWeakness } from './builder'
+import { ABILITY_LABEL, WARRIOR_LEGEND_DAMAGE_TYPES, ancestryHitPointBreakdown, canUseThunderAndFang, deitySanctification, boostSlots, classFeatures, deityFavoredWeapons, deityLabel, divineApexAbilities, featEffectChange, hasPersonalUpgradeSlot, isFeatEffectActive, warriorLegendWeakness } from './builder'
 import { ClassFeatures as ClassFeaturesBase, classFeatureBuildChoices } from './ClassFeatures'
 import { thaumaturgeBuildChoices } from './ThaumaturgeFeatures'
 import { droneBuildChoices } from './DroneFeatures'
@@ -989,6 +989,10 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
         <summary className="character-section-summary">
           <strong>{title}</strong>
           <span>{filled + granted}/{slots.length + granted}</span>
+          {category === 'archetype' && sneakAttackerFeature(c) && <span className="combat-summary-toggles" onClick={event => event.stopPropagation()}>
+            <label><input type="checkbox" aria-label="Sneak Attack active (summary)" checked={isFeatEffectActive(c, 'Sneak Attacker')}
+              onChange={event => save(featEffectChange(c, 'Sneak Attacker', event.target.checked))} /> Sneak Attack</label>
+          </span>}
         </summary>
         <div className="character-section-content">
           <SearchableFeatSlots {...section} categories={[category]} title={title} bare plannedFeatSlots={featSlots} />

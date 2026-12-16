@@ -56,6 +56,8 @@ const BASES: Record<string, string[]> = {
   'Scalding Gauntlets': ['Spiked Gauntlet', 'Gauntlet', 'Bladed Gauntlet', 'Tekko-Kagi'],
   "Cayden's Tankard": ['Light Hammer'],
   'Coldstar Pistols': ['Dueling Pistol', 'Clan Pistol'],
+  'Pact-Bound Pistol': ['Dueling Pistol'],
+  "Tiger's Claw": ['Dueling Pistol'],
   'Debilitating Dart': ['Dart'],
   'Stoneraiser Javelin': ['Javelin'],
   'Faultline Hammer': ['Earthbreaker'],
@@ -108,7 +110,7 @@ const ACTIONS: Record<string, { name: string; actions: string }[]> = {
   'Blade of Fallen Stars': [{ name: 'Deploy bipod', actions: 'Single Action' }, { name: 'Starlight shot', actions: 'Two Actions' }],
   Briar: [{ name: 'Oaken Resilience', actions: 'Single Action' }, { name: 'Wither plant', actions: 'Reaction' },
     { name: 'Save partner', actions: 'Reaction' }, { name: 'Strike Nyrissa', actions: 'Reaction' }],
-  'Coldstar Pistols': [{ name: 'Switch form and Feint', actions: 'Single Action' }, { name: 'Twin shots', actions: 'Single Action' }],
+  'Coldstar Pistols': [{ name: 'Switch Form and Feint', actions: 'Single Action' }, { name: 'Twin Shots', actions: 'Single Action' }],
   'Blade of the Black Sovereign': [{ name: 'Electric Arc', actions: 'Two Actions' }],
   'Stoneraiser Javelin': [{ name: 'Raise Stalagmites', actions: 'Single Action' }],
   'Faultline Hammer': [{ name: 'Create Faultline', actions: 'Free Action' }],
@@ -308,6 +310,7 @@ export function makeNamedWeaponEntries(entries: ContentEntry[], runes: { name: s
         data.hands = 2
         data.named_weapon_no_ammunition = true
       }
+      if (item.name === "Tiger's Claw") data.damage = String(base.data.damage).replace(/\b(?:piercing|p)\b/i, 'S')
       if (item.name === "Hunter's Dawn" && !DAWN_MELEE_FORMS.includes(base.name)) {
         const range = Number(base.data.thrown_range ?? base.data.range)
         if (range > 0) {

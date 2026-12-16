@@ -364,7 +364,9 @@ export function activeStatusNames({ c, entries }: Pick<SectionProps, 'c' | 'entr
       .filter(name => name === 'Sacred Defense' ? false : name === 'Cloud Array'
       ? c.systems.includes('sf2e') && !!activeFeatsNamed(c, name).length
       : name === 'Opening Sprint' ? !!activeFeatsNamed(c, name).length
-      : name === 'Telluric Power' || name === 'Raise a Tome' ? c.systems.includes('pf2e') && !!activeFeatsNamed(c, name).length : true),
+      : name === 'Sneak Attacker' ? c.systems.includes('pf2e') && c.className !== 'Rogue' && !!activeFeatsNamed(c, name).length
+      : name === 'Telluric Power' || name === 'Raise a Tome' ? c.systems.includes('pf2e') && !!activeFeatsNamed(c, name).length : true)
+      .map(name => name === 'Sneak Attacker' ? 'Sneak Attack' : name),
     ...(c.zealousConvictionRank !== undefined ? ['Zealous Conviction'] : []),
     ...(activeFeatsNamed(c, 'Favored Terrain').length && isFeatEffectActive(c, 'Favored Terrain') ? ['Favored Terrain'] : []),
     ...(['frightened', 'sickened', 'enfeebled', 'doomed', 'drained'] as const).flatMap(name =>
@@ -524,6 +526,11 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
       element: <label><input type="checkbox" aria-label="Opening Sprint first round"
         checked={isFeatEffectActive(c, 'Opening Sprint')}
         onChange={event => save(featEffectChange(c, 'Opening Sprint', event.target.checked))} /> Opening Sprint (first round)</label>,
+    }] : []),
+    ...(c.systems.includes('pf2e') && c.className !== 'Rogue' && activeFeatsNamed(c, 'Sneak Attacker').length ? [{
+      name: 'Sneak Attack',
+      element: <label><input type="checkbox" aria-label="Sneak Attack status" checked={isFeatEffectActive(c, 'Sneak Attacker')}
+        onChange={event => save(featEffectChange(c, 'Sneak Attacker', event.target.checked))} /> Sneak Attack</label>,
     }] : []),
     { name: 'Active stance', element: <StancesContent c={c} entries={entries} save={save} /> },
     ...warmingZephyrs(c, entries).map(({ weapon, entry }) => ({

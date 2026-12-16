@@ -2,7 +2,7 @@ import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { alchemicalBombAttacks } from './alchemicalBombs'
 import {
   propertyRunes, eligibleWeaponRunes, upgradeRune, lowestRuneGrades, runeBaseName, runeName, canBeOsteoArmament, osteoArmamentRune, activeBattleForm, withoutBattleForm, STRIKING_LABEL, gearPickerEntries, isMagicItem, armorCategory, isRanged, weaponDamage, weaponRuneApplies, weaponRuneActive, maxPropertyRunes, ownedArmors, ownedWeapons, signed, weaponAttack, weaponCategory, isAutomaticUnarmed, isLockedWeapon, isGauntletTypeWeapon, hasBuiltInReinforcedStock,
-  activeFeatsNamed, alloyedAttackMaterial, despoilerMawStats, armorProficiencyRank, augmentationLimitUsed, augmentationExemption, augmentationLimit, baseItems, canInstallAugmentation, hasDailyAugmentationActivation, armorDisplayName, armorEntry, armorGauntlet, automaticHardlightGrade, automaticWeaponFundamentals, isSolarianCrystalWeapon, solarianCoreCrystals, blessedArmamentRune, blessedArmamentRuneOptions, isBlessedArmament, bulkLimits, canAttachWeapon, canBeLivingWeapon, canBeVerdantWeapon, canBeWeaponInnovation, combinationForms, combinationName, effectiveHandwraps, effectiveWeapon, equippedShield, hardpointWeaponEligible, totalHandCapacity, usesWeaponUpgrades, weaponCanUseTwoHands, weaponEquipped, weaponHeld, weaponHands, ownedShields, shieldChange, hasAutomaticWeaponFundamentals, haftStrikerSource, haftStrikerWeapons, handwrapRuneOptions, isBucklerShield, isGrantedDwarfClanWeapon, isWoodArmor, livingWeaponEnhancements, livingWeaponRunes, PLAYING_CARD_WEAPONS, proficiencyBonus, RANKS, SHIELD_RUNES, shieldAcBonus, shieldMaterial, shieldMaterialOptions, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldStats, type SectionProps,
+  activeFeatsNamed, alloyedAttackMaterial, despoilerMawStats, armorProficiencyRank, augmentationLimitUsed, augmentationExemption, augmentationLimit, baseItems, canInstallAugmentation, hasDailyAugmentationActivation, armorDisplayName, armorEntry, armorGauntlet, automaticHardlightGrade, automaticWeaponFundamentals, isSolarianCrystalWeapon, solarianCoreCrystals, blessedArmamentRune, blessedArmamentRuneOptions, isBlessedArmament, bulkLimits, canAttachWeapon, canBeLivingWeapon, canBeVerdantWeapon, canBeWeaponInnovation, combinationForms, combinationName, effectiveHandwraps, effectiveWeapon, equippedShield, hardpointWeaponEligible, totalHandCapacity, usesWeaponUpgrades, weaponCanUseTwoHands, weaponEquipped, weaponHeld, weaponHands, ownedShields, shieldChange, hasAutomaticWeaponFundamentals, haftStrikerSource, haftStrikerWeapons, handwrapRuneOptions, isBucklerShield, isFeatEffectActive, isGrantedDwarfClanWeapon, isWoodArmor, livingWeaponEnhancements, livingWeaponRunes, PLAYING_CARD_WEAPONS, proficiencyBonus, RANKS, SHIELD_RUNES, shieldAcBonus, shieldMaterial, shieldMaterialOptions, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldStats, type SectionProps,
 } from './builder'
 import { newId } from './db'
 import { hasPersonalUpgradeSlot, aldoriDuelingSwordRunes, armorUpgradeEntries, armorUpgradeEntry, automaticArmorUpgradeUsesSlot, automaticAxeRunes, automaticAxeScaling, blessedShieldBenefit, canEquipShield, canRaiseShield, championBlessings, clanPistolRunes, combinationWeaponRunes, earthbreakerRunes, explosiveDogslicerRunes, energyShieldingVariantId, equippedHands, equippedOtherShield, forceFieldStats, hasDeityWeaponGrant, hasInvestedTrait, hasLimitedGauntletRunes, investedArmor, investedHandwraps, isEnergyShieldingUpgrade, isFavoredWeapon, rogueRackets, isKlarShield, myrmidonPhaseShield, orcKnuckleDaggerRunes, sanguineKlarWeaponRunes, scaleOfIgroonBoss, scaleOfIgroonSpikes, scaleOfIgroonWeaponRunes, shieldSpikesWoundingRunes, shieldAllowsAttachments, shieldAllowsUpgrades, shieldAttachmentOptions, shieldAttachmentSource, shieldBraceEligible, shieldEquipChange, weaponEntry } from './builder'
@@ -32,7 +32,7 @@ import { GearSystemFilter } from './GearSystemFilter'
 import { matchesGearSystem, type GearSystem } from './gearSystem'
 import { BRIAR_MAX_SHARPNESS, DEBILITATING_DART_EFFECT, UNHOLY_PLATE_HORNS, briarSharpnessPoints, namedWeaponAbilities, namedWeaponEnhancements, namedWeaponStrikeNote } from './namedWeapons'
 import { canRideSkyrider, kukriRunes, scimitarRunes, trickyPickRunes, wristLauncherRunes } from './builder'
-import { crimsonClawUsesVersatileSlashing, installedHardlightUpgrades, isFeatEffectActive, raptorialEdgeImproved, solarianOrbitalCrystals } from './builder'
+import { crimsonClawUsesVersatileSlashing, installedHardlightUpgrades, raptorialEdgeImproved, solarianOrbitalCrystals } from './builder'
 import { getSettings } from './settings'
 import { ARMIGER_ARMOR_ID, automaticArmorFundamentals, automaticArmorPropertyRunes, BONY_PLATE_RUNE_FAMILIES, BONY_PLATES_ID, canWearWithAttachedArmor, INVENTOR_ARMOR_ID, INVENTOR_SUITS, isGrantedArmor } from './grantedArmor'
 import { ANIMAL_FEATURE_JAWS, ARMOR_GAUNTLETS, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, DHAMPIR_FANGS, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_GRADES, HARDLIGHT_HANDWRAPS, IRON_FIST, OVERSIZED_THROW, SPARK_FIST, UNTAMED_CLAWS } from './supplemental'
@@ -202,7 +202,15 @@ function slyStrikerDamage(c: Character, entries: ContentEntry[], attack: ReturnT
   if (!finesse && !rangedWeapon && !ruffian && !avenger) return []
   const diceCount = c.level >= 14 && c.className === 'Rogue' ? 2 : 1
   return [{ source: 'Sly Striker', value: `${diceCount}d6 precision`,
-    note: `Only against creatures that are not off-guard${avenger ? ' and are your hunted prey' : ''}.` }]
+    ...(avenger ? { note: 'Only against your hunted prey.' } : {}) }]
+}
+
+function sneakAttackerDamage(c: Character, attack: ReturnType<typeof weaponAttack>, melee: boolean) {
+  const entry = attack.entry
+  if (!c.systems.includes('pf2e') || c.className === 'Rogue' || !entry?.systems.includes('pf2e')
+    || !isFeatEffectActive(c, 'Sneak Attacker')) return []
+  if (!attack.traits.some(trait => /^(?:agile|finesse)$/i.test(trait)) && (melee || !isRanged(entry))) return []
+  return [{ source: 'Sneak Attack', value: `1d${c.level >= 6 ? 6 : 4} precision`, note: undefined }]
 }
 
 const mechanicModDuration = (c: Character) => `${activeFeatsNamed(c, 'Steady Modifications').length
@@ -2123,8 +2131,11 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 .map(part => part.source === 'Pharasma (Moderate Boon)' ? { ...part, value: '1 vitality' } : part),
               ...upgradeDamageSummary(summary.attack),
               ...mechanicDamageSummary(c, w, summary.attack),
-              ...slyStrikerDamage(c, entries, summary.attack,
-                !!summary.form?.endsWith('Melee') || !isRanged(summary.attack.entry)),
+              ...(() => {
+                const melee = !!summary.form?.endsWith('Melee') || !isRanged(summary.attack.entry)
+                const sneak = sneakAttackerDamage(c, summary.attack, melee)
+                return sneak.length ? sneak : slyStrikerDamage(c, entries, summary.attack, melee)
+              })(),
               ...(boostDamage
                 ? [{ source: 'Boost', value: boostDamage,
                   note: "Applies to the next damaging attack until the end of your next turn; don't double this damage on a critical hit." }] : []),
@@ -2171,7 +2182,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             && weaponRuneActive(entries, summary.weapon, rune))
           const groupEffects: Record<string, string> = {
             brawling: `Fortitude ${dcText}${grievous ? ' with a -4 circumstance penalty' : ''} or slowed 1 until the end of your next turn.`,
-            firearm: `Fortitude ${dcText} or stunned 1.`,
+            firearm: `Fortitude ${dcText}${grievous ? ' with a -4 circumstance penalty' : ''} or stunned 1.`,
             sling: `Fortitude ${dcText} or stunned 1.`,
             flail: `Target is knocked prone unless it succeeds at a Reflex ${dcText}.`,
             hammer: `Target is knocked prone unless it succeeds at a Fortitude ${dcText}.`,
@@ -2201,7 +2212,9 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           ]
           const knifeSpecialization = specialization && /^(?:knife|dart|crossbow)$/i.test(group)
           const criticalParts = [...summary.damageParts, ...(summary.attack.entry?.data.named_weapon_source === 'Bloodletting Kukri'
-            ? [{ source: 'Bloodletting Kukri', value: '1d8 persistent bleed', note: 'Critical hit: 1d8 persistent bleed damage.' }] : [])]
+            ? [{ source: 'Bloodletting Kukri', value: '1d8 persistent bleed', note: 'Critical hit: 1d8 persistent bleed damage.' }]
+            : summary.attack.entry?.data.named_weapon_source === "Tiger's Claw"
+              ? [{ source: "Tiger's Claw", value: '1d6 persistent bleed', note: 'Critical hit: 1d6 persistent bleed damage.' }] : [])]
           const critical = weaponCriticalDetails(criticalParts, summary.attack.animalStrengthCritical, groupEffect,
             knifeSpecialization ? summary.attack.item : undefined, /^crossbow$/i.test(group) ? 8 : 6,
             summary.attack.entry?.data.named_weapon_source === 'Scalding Gauntlet')
