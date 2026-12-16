@@ -2164,7 +2164,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             shield: grievous
               ? 'Knock the target up to 10 feet away (forced movement).'
               : 'Knock the target back 5 feet (forced movement).',
-            spear: 'The target is clumsy 1 until the start of your next turn.',
+            spear: grievous ? 'The target is clumsy 1 for 2 rounds.' : 'The target is clumsy 1 until the start of your next turn.',
             sword: grievous
               ? 'The target is off-guard until the end of your next turn.'
               : 'The target is off-guard until the start of your next turn.',

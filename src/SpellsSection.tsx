@@ -1700,12 +1700,8 @@ export function automatedSpellStatusControls({ c, entries, save }: SectionProps)
   }
   const statusElement = (name: string, toggle: ReactNode) => {
     const entry = spellStatusEntry(c, entries, name)
-    const environmentalRank = name === 'Environmental Endurance' && isSpellActive(c, entries, name)
-      ? dailySpellAvailableRank(c, entries, name) : undefined
     const actions = name === 'Heroism' ? 'Two Actions' : typeof entry?.data.actions === 'string' ? entry.data.actions : ''
     return <>{toggle}{' '}{spellStatusName(name, entry)}
-      {environmentalRank !== undefined && <> (rank {environmentalRank}: {environmentalRank >= 5
-        ? 'severe and extreme cold and heat' : environmentalRank >= 3 ? 'severe cold and heat' : 'severe cold or heat'})</>}
       {name === 'Qi Form' && !!c.activeSpells?.includes(name) && <label> Damage type{' '}
         <select aria-label="Qi Form damage type" value={INNER_UPHEAVAL_TYPES.find(type => type === c.qiFormType) ?? 'force'}
           onChange={event => {
@@ -1748,7 +1744,7 @@ export function automatedSpellStatusControls({ c, entries, save }: SectionProps)
       {name === 'Warning Stripes' && <> <SpellDamageRolls c={c} name={name} rank={Math.max(3, Math.ceil(c.level / 2))} /></>}
       {name === 'Animal Feature'
         ? <> <SpellEffectActions c={c} entries={entries} save={save} entry={entry} name="Animal Feature" rank={Math.ceil(c.level / 2)} /></>
-        : actions && <> <ActiveSpellActions name={name} entry={entry} actions={actions}>{toggle}
+        : actions && name !== 'Environmental Endurance' && <> <ActiveSpellActions name={name} entry={entry} actions={actions}>{toggle}
           {name === "Silver's Refrain" && <SilverRefrainCounteract c={c} entries={entries} />}
         </ActiveSpellActions></>}
     </>

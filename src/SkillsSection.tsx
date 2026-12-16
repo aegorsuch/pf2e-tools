@@ -475,8 +475,11 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     }
     return undefined
   }
-  const canReachRank = (name: string, target: number) => !!assignRank(name, target)
-    || !!tokenState && !!skillTokenPurchaseFromState(c, name, target, false, tokenState, level => canSpendAt(name, level))
+  const purchaseRank = (name: string, target: number) => tokenState
+    ? skillTokenPurchaseFromState(c, name, target, false, tokenState, level => canSpendAt(name, level))
+      ?? skillTokenPurchaseFromState(c, name, target, false, tokenState)
+    : undefined
+  const canReachRank = (name: string, target: number) => !!assignRank(name, target) || !!purchaseRank(name, target)
   const canPickTraining = () => {
     if (!tokenState || !getSettings().skillTokenConversion) return remaining > 0
     const native = tokenState.split.filter(token => /^trained:\d+$/.test(token.key))
@@ -521,7 +524,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
     if (r === 1 && currentRank === 0) {
       if (canPickTraining()) save({ skillPicks: [...picks, name] })
       else {
-        const purchases = tokenState && skillTokenPurchaseFromState(c, name, 1, false, tokenState, level => canSpendAt(name, level))
+        const purchases = purchaseRank(name, 1)
         if (purchases) save({ skillTokenUpgrades: purchases })
       }
       return
@@ -540,7 +543,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
 
     const next = assignRank(name, target)
     if (!next) {
-      const purchases = tokenState && skillTokenPurchaseFromState(c, name, target, false, tokenState, level => canSpendAt(name, level))
+      const purchases = purchaseRank(name, target)
       if (purchases) save({ skillTokenUpgrades: purchases })
       return
     }

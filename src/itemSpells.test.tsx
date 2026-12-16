@@ -617,7 +617,7 @@ it('keeps Frost Furs environmental protection active only while worn and heighte
   const c: Character = { ...base, armors: [armor] }
   const props = { c, entries, save: () => {} }
   expect(dailySpellRank(c, entries, 'Environmental Endurance')).toBe(5)
-  expect(renderToStaticMarkup(<StatusesContent {...props} />)).toContain('rank 5: severe and extreme cold and heat')
+  expect(renderToStaticMarkup(<StatusesContent {...props} />)).not.toContain('rank 5: severe and extreme cold and heat')
   expect(renderToStaticMarkup(<StatusesContent {...props} />)).toMatch(/aria-label="Environmental Endurance status"[^>]*disabled=""[^>]*checked=""/)
   expect(activeStatusNames({ ...props }).join(', ')).toContain('Environmental Endurance')
   expect(renderToStaticMarkup(<SpellsSection {...props} />)).toMatch(/aria-label="Environmental Endurance active \(spell\)"[^>]*disabled=""[^>]*checked=""/)

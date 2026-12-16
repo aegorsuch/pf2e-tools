@@ -117,29 +117,25 @@ it('toggles Ant Haul from statuses and updates both Bulk limits', () => {
   expect(findToggle(StatusesContent({ c: { ...c, spellcasting: undefined }, entries: [spell], save }), 'Ant Haul status')).toBeUndefined()
 })
 
-it.each([
-  [2, 'severe cold or heat'],
-  [3, 'severe cold and heat'],
-  [5, 'severe and extreme cold and heat'],
-  [10, 'severe and extreme cold and heat'],
-])('locks Environmental Endurance at rank %i with correct protection', (rank, protection) => {
+it.each([2, 3, 5, 10])('locks Environmental Endurance at rank %i without status helper text', rank => {
   const previous = getSettings().dailySpellStatuses
   onTestFinished(() => updateSettings({ dailySpellStatuses: previous }))
   updateSettings({ dailySpellStatuses: true })
   const spell: ContentEntry = { id: 'endurance', name: 'Environmental Endurance', systems: ['pf2e'], kind: 'spell',
-    source: 'official', level: 2, traits: [], description: '', data: { duration_text: 'Until your next daily preparations' }, effects: [], updatedAt: 0 }
+    source: 'official', level: 2, traits: [], description: '', data: { actions: '10 minutes', duration_text: 'Until your next daily preparations' }, effects: [], updatedAt: 0 }
   const c: Character = { id: 'endurance-test', name: 'Test', systems: ['pf2e'], level: rank * 2,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
     spells: [{ name: spell.name, rank, cantrip: false }], feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const props = { c, entries: [spell], save: () => {} }
   const markup = renderToStaticMarkup(<StatusesContent {...props} />)
-  expect(markup).toContain(`rank ${rank}: ${protection}`)
+  expect(markup).not.toContain(`rank ${rank}:`)
+  expect(markup).not.toContain('10 minutes')
   expect(markup).toMatch(/aria-label="Environmental Endurance status"[^>]*disabled=""[^>]*checked=""/)
   expect(activeStatusNames({ ...props }).join(', ')).toContain('Environmental Endurance')
   expect(c.activeSpells).toBeUndefined()
   updateSettings({ dailySpellStatuses: false })
   expect(builder.isSpellActive(c, [spell], spell.name)).toBe(false)
-  expect(renderToStaticMarkup(<StatusesContent {...props} />)).not.toContain(`rank ${rank}: ${protection}`)
+  expect(renderToStaticMarkup(<StatusesContent {...props} />)).not.toContain(`rank ${rank}:`)
 })
 
 it('locks eight-hour False Vitality while available and applies its temporary HP', () => {
@@ -180,7 +176,8 @@ it('uses selected spell slot rank for daily statuses without activating unrelate
     spellcasting: { ability: 'wis', tradition: 'Primal', rank: 1, slots: {}, prepared: { '3:0': spell.id } },
     feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   expect(builder.dailySpellRank(c, [spell], spell.name)).toBe(3)
-  expect(renderToStaticMarkup(<StatusesContent c={c} entries={[spell]} save={() => {}} />)).toContain('rank 3: severe cold and heat')
+  expect(renderToStaticMarkup(<StatusesContent c={c} entries={[spell]} save={() => {}} />))
+    .toMatch(/aria-label="Environmental Endurance status"[^>]*disabled=""[^>]*checked=""/)
   expect(builder.dailySpellRank({ ...c, spellcasting: { ...c.spellcasting!, prepared: {} } }, [spell], spell.name)).toBeUndefined()
   expect(builder.isSpellActive({ ...c, spells: [{ name: 'Light', rank: 1, cantrip: true }] }, [], 'Light')).toBe(false)
 })

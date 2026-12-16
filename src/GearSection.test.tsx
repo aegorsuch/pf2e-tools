@@ -319,6 +319,27 @@ it.each([['Spear', 'clumsy 1'], ['Bow', 'stuck'], ['Firearm', 'stunned 1'], ['Fl
   if (group === 'Pick') expect(markup).toContain('Crit Damage 4d6+4 Piercing')
 })
 
+it('extends spear critical specialization to two rounds only with active Grievous', () => {
+  const spear = { ...weapon, name: 'Test Spear', data: { weapon_category: 'Martial', weapon_group: 'Spear', damage: '1d6 piercing' } }
+  const c: Character = { ...character([]), className: 'Ranger', level: 9, huntPreyActive: true,
+    weapons: [{ id: 'spear', name: spear.name, potency: 1, striking: 0, runes: [] }] }
+  const render = (hero: Character) => renderToStaticMarkup(<WeaponList c={hero} entries={[spear]} save={() => {}} />)
+  expect(render(c)).toContain('clumsy 1 until the start of your next turn')
+  const grievous = { ...c, weapons: [{ ...c.weapons![0], runes: ['Grievous'] }] }
+  expect(render(grievous)).toContain('clumsy 1 for 2 rounds')
+  expect(render({ ...grievous, huntPreyActive: false })).not.toContain('clumsy 1 for 2 rounds')
+})
+
+it('includes Arbalest critical specialization bleed in the critical damage roll for eligible gunslingers', () => {
+  const arbalest = { ...weapon, name: 'Arbalest', data: { weapon_category: 'Martial', weapon_group: 'Crossbow',
+    weapon_type: 'Ranged', damage: '1d10 piercing', hands: 2, range: 110 } }
+  const c: Character = { ...character([]), className: 'Gunslinger', level: 5,
+    weapons: [{ id: 'arbalest', name: arbalest.name, potency: 1, striking: 0, runes: [] }] }
+  const render = (hero: Character) => renderToStaticMarkup(<WeaponList c={hero} entries={[arbalest]} save={() => {}} />)
+  expect(render(c)).toContain('Crit Damage 4d10 Piercing + 1d8+1 Persistent Bleed')
+  expect(render({ ...c, level: 4 })).not.toContain('1d8+1 Persistent Bleed')
+})
+
 it('shows shield bash critical specialization only when available', () => {
   const c: Character = { ...character([]), className: 'Ranger', level: 5, huntPreyActive: true, weapons: [],
     shield: { id: 'shield', name: 'Steel Shield', hardness: 5, hp: 20, damage: 0, raised: false, equipped: true } }

@@ -1035,6 +1035,25 @@ it.each<{ level: number; current: number; target: number; rank: string; increase
   expect(html).not.toContain('Skill token upgrade"')
 })
 
+it('combines leftover Expert and Master tokens into Legendary after an expert feat grant', () => {
+  const previous = getSettings().skillTokenConversion
+  updateSettings({ skillTokenConversion: true })
+  onTestFinished(() => updateSettings({ skillTokenConversion: previous }))
+  let c: Character = { ...base, level: 15, skillPicks: ['Occultism', 'Athletics', 'Acrobatics'],
+    feats: [{ name: 'Blackwatch Initiate', type: 'Class Feat', level: 8, takenLevel: 8 }],
+    skillIncreases: { 9: 'Athletics', 11: 'Acrobatics', 13: 'Occultism', 15: 'Athletics' } }
+  const tree = () => SkillsSection({ c, entries: [ranger], save: patch => { c = { ...c, ...patch } } })
+  expect(ranksAt(c, [ranger]).Occultism).toBe(3)
+  expect(skillRankBudget(c, [ranger])).toMatchObject({ expert: 2, master: 1, legendary: 0 })
+  const button = findButtons(tree()).get('Occultism Legendary')!
+  expect(button.disabled).toBeFalsy()
+  ;(button.onClick as () => void)()
+  expect(ranksAt(c, [ranger]).Occultism).toBe(4)
+  expect(c.skillTokenUpgrades?.at(-1)?.payment).toEqual(['7', '3', '5'])
+  expect(builder.skillTokenState(c, [ranger]).inactive).toEqual([])
+  expect(ranksAt({ ...c, level: 14 }, [ranger]).Occultism).toBe(3)
+})
+
 it('converts training recursively at 2:1, persists purchases and refunds them without removing original ranks', () => {
   const klass = { ...ranger, data: { ...ranger.data,
     skill_proficiency: 'Trained in Nature, Trained in a number of additional skills equal to 20 plus your Intelligence modifier' } }
