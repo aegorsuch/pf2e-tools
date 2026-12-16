@@ -919,7 +919,7 @@ it.each([false, true])('adds a bayonet-based melee form before ranged in Stabbin
   onTestFinished(() => updateSettings(previous))
   updateSettings({ stabbingShotStance: true })
   const bayonet = ATTACHED_WEAPONS.find(entry => entry.name === 'Bayonet')!
-  for (const { group, name } of [{ group: 'Firearm', name: 'Firearm' }, { group: 'Crossbow', name: 'Crossbow' },
+  for (const { group, name } of [{ group: 'Dart', name: 'Blowgun' }, { group: 'Crossbow', name: 'Crossbow' },
     { group: 'Bow', name: 'Composite Longbow' }]) {
     const ranged: ContentEntry = { ...weapon, id: name, name, traits: ['Fatal d10'],
       data: { ...weapon.data, weapon_type: 'Ranged', weapon_group: group, range: 100, hands: 2 } }
@@ -940,6 +940,7 @@ it.each([false, true])('adds a bayonet-based melee form before ranged in Stabbin
     expect(render({ ...active, feats: [] })).not.toContain(`Roll ${name} Stabbing Shot Melee attack`)
     expect(render({ ...active, systems: ['sf2e'] })).not.toContain(`Roll ${name} Stabbing Shot Melee attack`)
     expect(render(active, { ...ranged, data: { ...ranged.data, weapon_group: 'Sling' } })).not.toContain(`Roll ${name} Stabbing Shot Melee attack`)
+    expect(render(active, { ...ranged, data: { ...ranged.data, weapon_group: 'Firearm' } })).not.toContain(`Roll ${name} Stabbing Shot Melee attack`)
     updateSettings({ stabbingShotStance: false })
     expect(render(active)).not.toContain(`Roll ${name} Stabbing Shot Melee attack`)
     updateSettings({ stabbingShotStance: true })
@@ -947,22 +948,22 @@ it.each([false, true])('adds a bayonet-based melee form before ranged in Stabbin
 })
 
 it.each([false, true])('keeps combination melee and Stabbing Shot attacks distinct (offense %s)', displayOnly => {
-  const melee: ContentEntry = { ...weapon, name: 'Test Gun (Melee)', id: 'gun-melee', traits: ['Combination'],
-    data: { weapon_type: 'Melee', weapon_group: 'Hammer', weapon_category: 'Martial', damage: '1d6 bludgeoning', hands: 1, url: 'test-gun' } }
-  const ranged: ContentEntry = { ...weapon, name: 'Test Gun (Ranged)', id: 'gun-ranged', traits: ['Combination'],
-    data: { weapon_type: 'Ranged', weapon_group: 'Firearm', weapon_category: 'Martial', damage: '1d6 piercing', hands: 1, range: 40, url: 'test-gun' } }
+  const melee: ContentEntry = { ...weapon, name: 'Test Crossbow (Melee)', id: 'combo-melee', traits: ['Combination'],
+    data: { weapon_type: 'Melee', weapon_group: 'Hammer', weapon_category: 'Martial', damage: '1d6 bludgeoning', hands: 1, url: 'test-combo' } }
+  const ranged: ContentEntry = { ...weapon, name: 'Test Crossbow (Ranged)', id: 'combo-ranged', traits: ['Combination'],
+    data: { weapon_type: 'Ranged', weapon_group: 'Crossbow', weapon_category: 'Martial', damage: '1d6 piercing', hands: 1, range: 40, url: 'test-combo' } }
   const c: Character = { ...character([{ name: 'Stabbing Shot Stance', type: 'Class Feat', level: 1 }]),
     activeStance: 'Stabbing Shot Stance', weapons: [{ id: 'gun', name: melee.name, potency: 0, striking: 0,
       runes: [], combinationForm: 'Ranged' }] }
   const render = (character: Character) => renderToStaticMarkup(<WeaponList c={character} entries={[melee, ranged]}
     save={() => {}} displayOnly={displayOnly} />)
   const html = render(c)
-  expect(html).toContain('Roll Test Gun Melee attack')
-  expect(html).toContain('Roll Test Gun Stabbing Shot Melee attack')
-  expect(html.indexOf('Roll Test Gun Stabbing Shot Melee attack')).toBeLessThan(html.indexOf('Roll Test Gun Ranged attack'))
+  expect(html).toContain('Roll Test Crossbow Melee attack')
+  expect(html).toContain('Roll Test Crossbow Stabbing Shot Melee attack')
+  expect(html.indexOf('Roll Test Crossbow Stabbing Shot Melee attack')).toBeLessThan(html.indexOf('Roll Test Crossbow Ranged attack'))
   expect(html).toMatch(/Stabbing Shot Melee attack[\s\S]*?>Shove<\/button>/)
   const meleeForm = render({ ...c, weapons: [{ ...c.weapons![0], combinationForm: 'Melee' }] })
-  expect(meleeForm).toContain('Roll Test Gun Stabbing Shot Melee attack')
+  expect(meleeForm).toContain('Roll Test Crossbow Stabbing Shot Melee attack')
   expect(meleeForm).not.toContain('(inactive)')
   expect(html).not.toContain('(inactive)')
 })
@@ -2782,7 +2783,7 @@ it.each([false, true])('disallows attached weapons on combination weapons (offen
       runes: [], combinationForm: 'Ranged', attachedWeapon: 'Bayonet' }] }
   const markup = renderToStaticMarkup(<WeaponList c={c} entries={[melee, ranged]} save={() => {}} displayOnly={displayOnly} />)
   expect(markup).not.toContain('Roll Mace Multipistol Bayonet Melee attack')
-  expect(markup).toContain('Roll Mace Multipistol Stabbing Shot Melee attack')
+  expect(markup).not.toContain('Roll Mace Multipistol Stabbing Shot Melee attack')
   expect(markup).toContain('Roll Mace Multipistol Melee attack')
   expect(markup).toContain('Roll Mace Multipistol Ranged attack')
   expect(c.weapons![0].attachedWeapon).toBe('Bayonet')
