@@ -622,7 +622,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
       ? undefined : featChoiceOptions(entry.name, c, entries, slot.key, undefined, slot.category)
     const lessonSkills = slot.grantedBy === "Investigator's Skillful Lessons"
       ? investigatorSkillfulLessonSkills(c, entries, slot.level) : undefined
-    const masterySkills = slot.grantedBy === 'Skill Mastery' ? skillMasterySkills(c, slot.key) : undefined
+    const masterySkills = slot.grantedBy === 'Skill Mastery' ? skillMasterySkills(c, entries, slot.key) : undefined
     const savedChoice = c.feats.find(feat => feat.slot === slot.key && feat.name === entry.name)?.choice
     const currentChoice = entry.name === 'Biting Corpsefolk' && savedChoice
       ? corpsefolkAttackChoice(savedChoice) : savedChoice
@@ -637,8 +637,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
         || !['Assurance', 'Skill Training'].includes(entry.name) || choice === slot.grantedSkill)
       && (!lessonSkills || lessonSkills.some(lessonSkill => choice === lessonSkill
         || /Lore$/i.test(lessonSkill) && /^Lore$/i.test(choice)))
-      && (!masterySkills || !['Assurance', 'Skill Training', 'Additional Lore'].includes(entry.name)
-        || masterySkills.some(masterySkill => choice === masterySkill || /Lore$/i.test(masterySkill) && choice === 'Lore')))
+      && (!masterySkills || entry.name !== 'Assurance' || masterySkills.includes(choice)))
     if (choices?.length === 0 && unmet) return [{ entry, value: entry.name, disabled: true, label, ...details }]
     return choices !== undefined
       ? choices.flatMap((choice) => {

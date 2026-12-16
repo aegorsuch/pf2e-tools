@@ -372,6 +372,29 @@ it('restricts Palewatch duplicate replacements to Religion feats and Religion va
   expect(eligibleFeats(entries, c, normal).map(item => item.name)).toContain('Athletic Feat')
 })
 
+it.each(['Skill Mastery', 'Skill Mastery (Rogue)'])('restricts %s Assurance variants to expert skills at the grant level', name => {
+  const assurance: ContentEntry = { id: 'assurance', systems: ['pf2e'], kind: 'feat', source: 'official',
+    name: 'Assurance', level: 1, traits: ['General', 'Skill'], description: '', data: { repeatable: true },
+    effects: [], updatedAt: 0 }
+  let c: Character = { ...emptyRanger(), className: 'Fighter', level: 10,
+    skillPicks: ['Athletics', 'Society', 'Stealth'],
+    lores: [{ name: 'Sailing Lore', rank: 2 }, { name: 'Farming Lore', rank: 1 }],
+    skillIncreases: { '3': 'Society', '9': 'Stealth' },
+    feats: [{ name, type: 'Archetype Feat', level: 8, slot: 'archetype:8:0' }] }
+  const mastery = builder.skillMasterySlots(c)[0]
+  c = { ...c, skillIncreases: { ...c.skillIncreases, [mastery.expert]: 'Athletics' } }
+  const slot = plannedSlots(c, [assurance]).find(item => item.grantedBy === 'Skill Mastery')!
+  const tree = () => FeatSlots({ c, entries: [assurance], categories: ['skill'], save: patch => { c = { ...c, ...patch } },
+    search: { [`${slot.key}:open`]: '1' }, onSearch: () => {} })
+  expect(findButton(tree(), 'L08 Skill: Assurance (Athletics)')).toBeDefined()
+  expect(findButton(tree(), 'L08 Skill: Assurance (Society)')).toBeDefined()
+  expect(findButton(tree(), 'L08 Skill: Assurance (Stealth)')).toBeUndefined()
+  expect(findButton(tree(), 'L08 Skill: Assurance (Sailing Lore)')).toBeDefined()
+  expect(findButton(tree(), 'L08 Skill: Assurance (Farming Lore)')).toBeUndefined()
+  findButton(tree(), 'L08 Skill: Assurance (Society)')!()
+  expect(c.feats).toContainEqual(expect.objectContaining({ slot: slot.key, name: 'Assurance', choice: 'Society' }))
+})
+
 it('restricts duplicate Rugged Survivalist Forager replacements to Survival feats and variants', () => {
   const feat = (name: string, data: ContentEntry['data'] = {}): ContentEntry => ({
     id: name, systems: ['sf2e'], kind: 'feat', source: 'official', name, level: 1,

@@ -26,8 +26,8 @@ beforeEach(() => {
 
 it.each(['Skill Mastery', 'Skill Mastery (Rogue)'])('%s grants separate skill increases and a related feat at the selected level', name => {
   const feat = { name, type: 'Archetype Feat', level: 8, slot: 'archetype:8:0' }
-  const c: Character = { ...base, level: 10, className: 'Fighter', skillPicks: ['Acrobatics', 'Athletics', 'Stealth'],
-    skillIncreases: { '3': 'Acrobatics' }, feats: [feat] }
+  const c: Character = { ...base, level: 10, className: 'Fighter', skillPicks: ['Acrobatics', 'Athletics', 'Stealth', 'Society'],
+    skillIncreases: { '3': 'Acrobatics', '5': 'Society', '9': 'Stealth' }, feats: [feat] }
   const grant = builder.skillMasterySlots(c)[0]
   expect(grant.level).toBe(8)
   expect(skillRankBudget(c, []).expert).toBeGreaterThan(skillRankBudget({ ...c, feats: [] }, []).expert)
@@ -40,8 +40,17 @@ it.each(['Skill Mastery', 'Skill Mastery (Rogue)'])('%s grants separate skill in
   expect(slot.level).toBe(8)
   const athletics = { ...entry('feat', 'Athletic Skill'), traits: ['Skill'], data: { skill: 'Athletics' } }
   const stealth = { ...entry('feat', 'Stealth Skill'), traits: ['Skill'], data: { skill: 'Stealth' } }
-  expect(eligibleFeats([athletics, stealth], spent, slot)).toContain(athletics)
-  expect(eligibleFeats([athletics, stealth], spent, slot)).not.toContain(stealth)
+  const society = { ...entry('feat', 'Society Skill'), traits: ['Skill'], data: { skill: 'Society' } }
+  const untrained = { ...entry('feat', 'Untrained Skill'), traits: ['Skill'], data: { skill: 'Nature' } }
+  const training = { ...entry('feat', 'Skill Training'), traits: ['Skill'], data: { repeatable: true } }
+  const lore = { ...entry('feat', 'Additional Lore'), traits: ['Skill'], data: { repeatable: true } }
+  const options = eligibleFeats([athletics, stealth, society, untrained, training, lore], spent, slot)
+  expect(options).toContain(athletics)
+  expect(options).toContain(society)
+  expect(options).not.toContain(stealth)
+  expect(options).not.toContain(untrained)
+  expect(options).not.toContain(training)
+  expect(options).not.toContain(lore)
   const repeated = { ...c, feats: [...c.feats, { ...feat, level: 10, slot: 'archetype:10:0' }] }
   expect(builder.skillMasterySlots(repeated).map(item => item.level)).toEqual([8, 10])
   expect(plannedSlots(repeated, []).filter(item => item.grantedBy === 'Skill Mastery')).toHaveLength(2)

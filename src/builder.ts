@@ -652,10 +652,12 @@ export function skillMasterySlots(c: Character) {
     }))
 }
 
-export function skillMasterySkills(c: Character, slotKey: string) {
+export function skillMasterySkills(c: Character, entries: ContentEntry[], slotKey: string) {
   const slot = skillMasterySlots(c).find(item => slotKey === `skill:1:skill-mastery:${item.id}`)
-  return slot ? [c.skillIncreases?.[slot.expert], c.skillIncreases?.[slot.master]]
-    .filter((skill): skill is string => !!skill) : []
+  if (!slot) return []
+  const character = { ...c, level: Math.min(c.level, slot.level), feats: c.feats.filter(feat => feat.slot !== slotKey) }
+  return Object.entries(ranksAt(character, entries, slot.level + 1))
+    .filter(([, rank]) => rank >= 2).map(([skill]) => skill)
 }
 
 export function skillMasteryOtherKey(key: string) {
@@ -2500,7 +2502,7 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
   const operativeSkillFeat = slot.grantedBy === "Operative's Specialization" || slot.grantedBy === 'Versatile Operative'
   const skillFeats = operativeSkillFeat || ['Palewatch Initiate', 'Rugged Survivalist', 'Broken Hand Technique', 'Skill Mastery'].includes(slot.grantedBy ?? '')
     ? featByName(entries) : undefined
-  const masterySkills = slot.grantedBy === 'Skill Mastery' ? skillMasterySkills(c, slot.key) : undefined
+  const masterySkills = slot.grantedBy === 'Skill Mastery' ? skillMasterySkills(c, entries, slot.key) : undefined
   const classCompanionStages = new Set<string>()
   if (getSettings().singleAnimalCompanion && classTrait) {
     for (const { entry, traits } of featsWithTrait(entries, classTrait)) {
@@ -2632,7 +2634,8 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
         || e.name === 'Assurance' || tokens(e.data.skill).some(skill => /^(computers|crafting)$/i.test(skill)))
       && (!operativeSkillFeat || !!slot.grantedSkill
         && e.name !== 'Skill Training' && matchesSkill(e, slot.grantedSkill, skillFeats!))
-      && (!masterySkills || masterySkills.some(skill => matchesSkill(e, / lore$/i.test(skill) ? 'Lore' : skill, skillFeats!)))
+      && (!masterySkills || !['Skill Training', 'Additional Lore'].includes(e.name)
+        && masterySkills.some(skill => matchesSkill(e, / lore$/i.test(skill) ? 'Lore' : skill, skillFeats!)))
       && (!['Palewatch Initiate', 'Rugged Survivalist', 'Broken Hand Technique'].includes(slot.grantedBy ?? '') || !slot.redundantFeat || !!slot.grantedSkill
         && matchesSkill(e, slot.grantedSkill, skillFeats!))
       && (!investigatorLessonSkills || investigatorLessonSkills.length > 0
@@ -3502,9 +3505,10 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
     const versatileOperative = activeFeatsNamed(c, 'Versatile Operative').find(feat =>
       slotKey === `skill:1:versatile-operative:${feat.slot ?? `unslotted-${c.feats.indexOf(feat)}`}`)
     const mechanicLevel = /^skill:1:mechanic-ingenuity:(\d+)$/.exec(slotKey)?.[1]
+    const masteryLevel = skillMasterySlots(c).find(slot => slotKey === `skill:1:skill-mastery:${slot.id}`)?.level
     const level = Math.min(c.level, performer ? featTakenLevel(performer)
       : versatileOperative ? featTakenLevel(versatileOperative)
-        : Number(operativeLevel ?? mechanicLevel ?? slotKey.split(':')[1]) || c.level)
+        : masteryLevel ?? (Number(operativeLevel ?? mechanicLevel ?? slotKey.split(':')[1]) || c.level))
     const ranks = ranksAt({ ...c, level }, entries)
     const skills = new Set(statDefs(c).filter(stat => stat.kind === 'skill').map(stat => stat.name))
     const used = new Set(c.feats.flatMap((feat, i) => i !== index && feat.name === name && feat.choice ? [feat.choice] : []))
