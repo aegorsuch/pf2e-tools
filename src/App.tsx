@@ -9,7 +9,7 @@ import { AddIcon, DeleteIcon, EditIcon } from './Icons'
 import { confirmRemoval } from './confirmRemoval'
 import { readCatalog, readFeatCatalog } from './catalogReading'
 import { onAuthChange, signInWithGitHub, signOut, startAutoSync, supabase } from './sync'
-import type { ContentEntry, EntryKind, GameSystem } from './types'
+import type { Character, ContentEntry, EntryKind, GameSystem } from './types'
 import { useSettings } from './settings'
 import { refreshApp } from './refresh'
 import type { GearSystem } from './gearSystem'
@@ -23,7 +23,7 @@ const loadEffectsEditor = () => import('./EffectsEditor').then(m => ({ default: 
 const EffectsEditor = lazy(loadEffectsEditor)
 const loadHomebrewList = () => import('./HomebrewList').then(m => ({ default: m.HomebrewList }))
 const HomebrewList = lazy(loadHomebrewList)
-type CharacterListHelpers = Pick<typeof import('./builder'), 'characterSummary' | 'hasRemainingFeatSelections'>
+type CharacterListHelpers = Pick<typeof import('./builder'), 'characterSummary' | 'hasRemainingFeatSelections' | 'selectedClassArchetype'>
 const KINDS: EntryKind[] = ['feat', 'weapon', 'armor', 'spell', 'ritual', 'item', 'ancestry', 'class', 'armorGroup', 'weaponGroup', 'background', 'heritage', 'deity', 'companion', 'familiar', 'subclass']
 const SYSTEMS: { id: GameSystem; label: string }[] = [
   { id: 'pf2e', label: 'Pathfinder 2e' },
@@ -164,8 +164,8 @@ export default function App() {
   useEffect(() => {
     let live = true
     if (!characters?.length || editingId) return () => { live = false }
-    void import('./builder').then(({ characterSummary, hasRemainingFeatSelections }) => {
-      if (live) setCharacterListHelpers({ characterSummary, hasRemainingFeatSelections })
+    void import('./builder').then(({ characterSummary, hasRemainingFeatSelections, selectedClassArchetype }) => {
+      if (live) setCharacterListHelpers({ characterSummary, hasRemainingFeatSelections, selectedClassArchetype })
     }).catch((error: unknown) => {
       if (live) setStatus(`Could not load character summaries (${error instanceof Error ? error.message : String(error)})`)
     })
@@ -220,10 +220,14 @@ export default function App() {
     }
     return remaining
   }, [basicRemaining, characters, featCatalog, hasRemainingFeatSelections, settings, editingId])
-  const sortedCharacters = useMemo(() => filterCharacters(editingId ? [] : characters ?? [], characterFilters)
+  const classArchetypeName = useMemo(() => characterListHelpers && ((character: Character) => {
+    const archetype = characterListHelpers.selectedClassArchetype(character, entries ?? NO_ENTRIES)
+    return archetype ? `${archetype.className} (${archetype.name})` : undefined
+  }), [characterListHelpers, entries])
+  const sortedCharacters = useMemo(() => filterCharacters(editingId ? [] : characters ?? [], characterFilters, classArchetypeName ?? undefined)
     .filter(character => characterSystem === 'both' || character.systems.includes(characterSystem))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })),
-  [characters, characterFilters, characterSystem, editingId])
+  [characters, characterFilters, characterSystem, editingId, classArchetypeName])
 
   const newCharacter = async () => {
     const name = window.prompt('Character name?')?.trim()
@@ -361,7 +365,8 @@ export default function App() {
         </button>
         <div className="character-filter-controls">
           <GearSystemFilter label="Filter characters by system" allLabel="All Systems" value={characterSystem} onChange={setCharacterSystem} />
-          <CharacterFilters characters={characters ?? []} entries={entries ?? NO_ENTRIES} filters={characterFilters} onChange={setCharacterFilters} />
+          <CharacterFilters characters={characters ?? []} entries={entries ?? NO_ENTRIES} filters={characterFilters}
+            classArchetypeName={classArchetypeName ?? undefined} onChange={setCharacterFilters} />
         </div>
       </div>
       <div id="home-characters" hidden={!homeSections.characters}>

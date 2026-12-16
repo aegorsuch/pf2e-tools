@@ -3,7 +3,43 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
 import { SearchableSelect } from './SearchableSelect'
-import type { ContentEntry } from './types'
+import { CharacterFilters } from './CharacterFilters'
+import { selectedClassArchetype } from './builder'
+import type { Character, ContentEntry } from './types'
+
+it('searches and selects both base classes and class archetypes in the character filter', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const c: Character = { id: 'spellshot', name: 'Spellshot', className: 'Gunslinger', subclass: 'Way of the Spellshot',
+    systems: ['pf2e'], level: 1, abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const classArchetypeName = (character: Character) => {
+    const archetype = selectedClassArchetype(character)
+    return archetype && `${archetype.className} (${archetype.name})`
+  }
+  const onChange = vi.fn()
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<CharacterFilters characters={[c]} filters={{ ancestry: '', className: '' }}
+      classArchetypeName={classArchetypeName} onChange={onChange} />))
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Filter characters by class"]')!.click())
+    const search = document.querySelector<HTMLInputElement>('[aria-label="Search filter characters by class"]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, 'gunslinger')
+      search.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(document.querySelector('[aria-label="Filter characters by class: Gunslinger"]')).not.toBeNull()
+    const variant = document.querySelector<HTMLButtonElement>('[aria-label="Filter characters by class: Gunslinger (Spellshot)"]')!
+    expect(variant).not.toBeNull()
+    await act(async () => variant.click())
+    expect(onChange).toHaveBeenCalledWith({ ancestry: '', className: 'Gunslinger (Spellshot)' })
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  }
+})
 
 it('reuses filtered choices when showing more, but refreshes them when the system changes', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)

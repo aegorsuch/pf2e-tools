@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import { CharacterFilters, filterCharacters } from './CharacterFilters'
 import { SearchableSelect } from './SearchableSelect'
+import { selectedClassArchetype } from './builder'
 import type { Character, ContentEntry } from './types'
 
 const character = (name: string, ancestry?: string, className?: string, heritage?: string, subclass?: string): Character => ({
@@ -64,4 +65,31 @@ it('classifies class options by catalog system, including shared classes', () =>
   expect(controls[1].props.optionSystems?.('Ranger')).toEqual(['sf2e', 'pf2e'])
   expect(controls[1].props.optionSystems?.('Barbarian')).toEqual(['pf2e'])
   expect(controls[0].props.optionSystems).toBeUndefined()
+})
+
+it('offers class archetypes separately while retaining base-class filtering', () => {
+  const roster = [
+    character('Regular', 'Human', 'Gunslinger', undefined, 'Way of the Sniper'),
+    character('Spellshot', 'Human', 'Gunslinger', undefined, 'Way of the Spellshot'),
+    character('Avenger', 'Dwarf', 'Rogue', undefined, 'Avenger'),
+    { ...character('Starfinder', 'Human', 'Gunslinger', undefined, 'Way of the Spellshot'), systems: ['sf2e'] as Character['systems'] },
+  ]
+  const archetypeName = (c: Character) => {
+    const archetype = selectedClassArchetype(c)
+    return archetype && `${archetype.className} (${archetype.name})`
+  }
+  const filters = { ancestry: '', className: '' }
+  const tree = CharacterFilters({ characters: roster, filters, classArchetypeName: archetypeName, onChange: () => {} })
+  const controls = Children.toArray(tree.props.children).filter((node): node is ReactElement<Parameters<typeof SearchableSelect>[0]> =>
+    isValidElement<Parameters<typeof SearchableSelect>[0]>(node) && node.type === SearchableSelect)
+  const markup = renderToStaticMarkup(controls[1])
+  expect(markup).toContain('<option value="Gunslinger">Gunslinger</option>')
+  expect(markup).toContain('<option value="Gunslinger (Spellshot)">Gunslinger (Spellshot)</option>')
+  expect(markup).toContain('<option value="Rogue (Avenger)">Rogue (Avenger)</option>')
+  expect(controls[1].props.optionSystems?.('Gunslinger (Spellshot)')).toEqual(['pf2e'])
+  expect(filterCharacters(roster, { ...filters, className: 'Gunslinger' }, archetypeName).map(c => c.name))
+    .toEqual(['Regular', 'Spellshot', 'Starfinder'])
+  expect(filterCharacters(roster, { ...filters, className: 'Gunslinger (Spellshot)' }, archetypeName).map(c => c.name))
+    .toEqual(['Spellshot'])
+  expect(filterCharacters(roster, { ancestry: 'Dwarf', className: 'Gunslinger (Spellshot)' }, archetypeName)).toEqual([])
 })
