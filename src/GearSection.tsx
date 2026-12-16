@@ -289,6 +289,23 @@ function classCriticalSpecialization(c: Character, attack: { rank: number; trait
   }
 }
 
+function weaponCriticalSpecialization(c: Character, attack: ReturnType<typeof weaponAttack>) {
+  const entry = attack.entry
+  if (!c.systems.includes('pf2e') || !entry?.systems.includes('pf2e')) return false
+  const category = weaponCategory(entry)
+  return attack.criticalSpecialization
+    || c.className === 'Ranger' && c.level >= 5 && !!c.huntPreyActive && ['Simple', 'Martial', 'Unarmed'].includes(category)
+    || c.className === 'Fighter' && c.level >= 5 && attack.rank >= 3
+    || c.level >= 5 && classCriticalSpecialization(c, attack, category, String(entry.data.weapon_group ?? '').trim(), isRanged(entry))
+}
+
+function avengerCriticalCondition(c: Character, entries: ContentEntry[], attack: ReturnType<typeof weaponAttack>) {
+  const entry = attack.entry
+  return !!entry && c.className === 'Rogue' && !classCriticalSpecialization(c, attack, weaponCategory(entry),
+    String(entry.data.weapon_group ?? '').trim(), isRanged(entry))
+    && rogueRackets(c, entries).includes('Avenger') && !attack.traits.some(trait => /^(?:agile|finesse)$/i.test(trait))
+}
+
 function persistentAverage(value: string) {
   const match = /^(?:(\d+)d(\d+)(?:\+(\d+))?|(\d+))\s+persistent\s+(\w+)/i.exec(value.trim())
   if (!match) return undefined
@@ -2169,12 +2186,12 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           const dc = arcaneFists ? spellDifficultyClass(c, entries) : classDifficultyClass(c, entries)
           const corpsefolkBrawling = c.systems.includes('sf2e') && summary.attack.criticalSpecialization
             && (summary.weapon.id.startsWith('sf2e:corpsefolk:') || summary.attack.entry?.data.granted_by_feat === 'Bone Shards')
-          const specialization = c.systems.includes('pf2e') && summary.attack.entry?.systems.includes('pf2e')
-            && (summary.attack.criticalSpecialization
-              || c.className === 'Ranger' && c.level >= 5 && c.huntPreyActive
-                && ['Simple', 'Martial', 'Unarmed'].includes(weaponCategory(summary.attack.entry))
-              || c.className === 'Fighter' && c.level >= 5 && summary.attack.rank >= 3
-              || c.level >= 5 && classCriticalSpecialization(c, summary.attack, weaponCategory(summary.attack.entry), String(summary.attack.entry?.data.weapon_group ?? '').trim(), !!summary.attack.entry && isRanged(summary.attack.entry)))
+          const ownSpecialization = weaponCriticalSpecialization(c, summary.attack)
+          const inheritedSpecialization = getSettings().attachedWeaponCriticalSpecialization && !!attached
+            && summary.weapon.id === attached.id && !!a.entry && isRanged(a.entry)
+            && /^(?:firearm|crossbow)$/i.test(String(a.entry.data.weapon_group ?? '').trim())
+            && weaponCriticalSpecialization(c, a)
+          const specialization = ownSpecialization || inheritedSpecialization
           const group = String(summary.attack.entry?.data.weapon_group ?? '').trim()
           const dcText = dc === undefined ? `save against your ${arcaneFists ? 'spell' : 'class'} DC` : `DC ${dc}`
           const diceCount = Number(/^(\d+)d/.exec(summary.attack.damage ?? '')?.[1] ?? 1)
@@ -2202,8 +2219,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           }
           const groupKey = group.toLowerCase()
           let specializationEffect = tekko || corpsefolkBrawling ? groupEffects.brawling : specialization ? groupEffects[groupKey] : undefined
-          const avengerCondition = specialization && specializationEffect && c.className === 'Rogue' && !classCriticalSpecialization(c, summary.attack, weaponCategory(summary.attack.entry), group, !!summary.attack.entry && isRanged(summary.attack.entry))
-            && rogueRackets(c, entries).includes('Avenger') && !summary.attack.traits.some(trait => /^(?:agile|finesse)$/i.test(trait))
+          const avengerCondition = specializationEffect && (ownSpecialization ? avengerCriticalCondition(c, entries, summary.attack)
+            : inheritedSpecialization && avengerCriticalCondition(c, entries, a))
           if (avengerCondition) specializationEffect = `If the target is off-guard: ${specializationEffect}`
           const groupEffect = [
             ...(specializationEffect ? [{ source: tekko || corpsefolkBrawling ? 'Brawling' : group, text: specializationEffect }] : []),

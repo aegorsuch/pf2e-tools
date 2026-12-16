@@ -116,6 +116,36 @@ it('shows Cleric Dedication trainings checked and unlocks them when the house ru
   }
 })
 
+it('shows Second-Mark Firebrands training for Rogue Dedication and preserves manual selection', async () => {
+  const previous = getSettings().rogueTrainingAchievements
+  onTestFinished(() => updateSettings({ rogueTrainingAchievements: previous }))
+  updateSettings({ rogueTrainingAchievements: true })
+  const c: Character = { id: 'rogue-dedication', name: 'Test', className: 'Fighter', systems: ['pf2e'], level: 2,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Rogue Dedication', type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const entries = [{ id: 'firebrands', name: 'Firebrands Feat', kind: 'feat' as const, systems: ['pf2e'] as Character['systems'],
+    source: 'official' as const, level: 1, traits: [], description: '', effects: [], updatedAt: 0,
+    data: { access: 'Second-mark members of the Firebrands have access to this feat.' } }]
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<Achievements c={c} entries={entries} save={() => {}} />))
+    const details = container.querySelector('details')!
+    await act(async () => { details.open = true; details.dispatchEvent(new Event('toggle')) })
+    const checkbox = () => [...container.querySelectorAll<HTMLInputElement>('input[type=checkbox]')]
+      .find(input => input.closest('label')?.textContent?.includes('Trained with the Firebrands (Second Mark)'))!
+    expect(checkbox().checked).toBe(true)
+    expect(checkbox().disabled).toBe(true)
+    await act(async () => updateSettings({ rogueTrainingAchievements: false }))
+    expect(checkbox().checked).toBe(false)
+    expect(checkbox().disabled).toBe(false)
+    await act(async () => root.render(<Achievements c={{ ...c, achievements: ['Trained with the Firebrands (Second Mark)'] }} entries={entries} save={() => {}} />))
+    expect(checkbox().checked).toBe(true)
+    expect(checkbox().disabled).toBe(false)
+  } finally { await act(async () => root.unmount()) }
+})
+
 it.each([undefined, 'Avenger'])('locks Rogue %s Red Mantis training while the house rule is enabled', async subclass => {
   const previous = getSettings().rogueTrainingAchievements
   onTestFinished(() => updateSettings({ rogueTrainingAchievements: previous }))

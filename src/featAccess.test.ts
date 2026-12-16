@@ -366,13 +366,41 @@ it('grants rogue training and gang achievements to Rogues and active Rogue Dedic
   const multiclass = { ...character, className: 'Fighter', level: 2, feats: [dedication] }
   for (const hero of [rogue, multiclass]) {
     for (const entry of entries) expect(featAccess(hero, entry)?.automatic).toBe(true)
-    expect(automaticAchievements(hero)).toHaveLength(4)
+    expect(automaticAchievements(hero)).toHaveLength(5)
   }
   for (const hero of [{ ...multiclass, level: 1 }, { ...multiclass, feats: [] }, { ...multiclass, systems: ['sf2e'] as Character['systems'] }])
     for (const entry of entries) expect(featAccess(hero, entry)?.automatic).toBe(false)
   updateSettings({ rogueTrainingAchievements: false })
   for (const hero of [rogue, multiclass])
     for (const entry of entries) expect(featAccess(hero, entry)?.automatic).toBe(false)
+})
+
+it('grants second-mark Firebrands access through Rogue training without granting higher ranks', () => {
+  const previous = getSettings().rogueTrainingAchievements
+  onTestFinished(() => updateSettings({ rogueTrainingAchievements: previous }))
+  updateSettings({ rogueTrainingAchievements: true })
+  const secondMark = { ...feat, data: { access: 'Members of the Firebrands at the rank of second mark or higher have access to this feat.',
+    prerequisite: 'master in Medicine' } }
+  const shieldPistol = { ...feat, kind: 'weapon' as const,
+    data: { access: 'Second-mark members of the Firebrands have access to this item.' } }
+  const member = { ...feat, data: { access: 'Members of the Firebrands have access to this weapon.' } }
+  const thirdMark = { ...feat, data: { access: 'Member of the Firebrands at the rank of third mark or higher.' } }
+  const dedication = { name: 'Rogue Dedication', type: 'Archetype Feat', level: 2, slot: 'archetype:4:0' }
+  const rogue = { ...character, className: 'Rogue' }
+  const multiclass = { ...character, className: 'Fighter', level: 4, feats: [dedication] }
+  for (const hero of [rogue, multiclass]) {
+    for (const entry of [secondMark, shieldPistol, member]) expect(featAccess(hero, entry)?.automatic).toBe(true)
+    expect(featAccess(hero, thirdMark)?.automatic).toBe(false)
+    expect(featSelectionPrerequisiteChecker(hero, [secondMark], { key: 'class:1:0', category: 'class', level: 1 })(secondMark).missing)
+      .toContain('master in Medicine')
+  }
+  expect(featAccess({ ...multiclass, level: 3 }, secondMark)?.automatic).toBe(false)
+  expect(featAccess({ ...multiclass, systems: ['sf2e'] }, secondMark)?.automatic).toBe(false)
+  updateSettings({ rogueTrainingAchievements: false })
+  expect(featAccess(rogue, secondMark)?.automatic).toBe(false)
+  expect(featAccess({ ...rogue, achievements: ['Trained with the Firebrands (Second Mark)'] }, secondMark)?.automatic).toBe(true)
+  expect(achievementOptions([secondMark, shieldPistol]).filter(option => option.requirement === 'Trained with the Firebrands (Second Mark)'))
+    .toHaveLength(1)
 })
 
 it('grants Cleric and active Cleric Dedication both training achievements only while enabled', () => {

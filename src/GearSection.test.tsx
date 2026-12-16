@@ -341,6 +341,28 @@ it('applies Grievous to firearm critical specialization only when the specializa
   expect(render({ ...c, level: 4 })).not.toContain('with a -4 circumstance penalty')
 })
 
+it.each(['Firearm', 'Crossbow'])('grants attached weapons their own specialization from eligible %s', group => {
+  const previous = getSettings().attachedWeaponCriticalSpecialization
+  onTestFinished(() => updateSettings({ attachedWeaponCriticalSpecialization: previous }))
+  updateSettings({ attachedWeaponCriticalSpecialization: true })
+  const gun = { ...weapon, name: 'Test Gun', data: { weapon_category: 'Martial', weapon_group: group,
+    weapon_type: 'Ranged', damage: '1d6 piercing', range: 60, hands: 1 } }
+  const c: Character = { ...character([]), className: 'Gunslinger', level: 5,
+    weapons: [{ id: 'gun', name: gun.name, potency: 1, striking: 0, runes: ['Grievous'], attachedWeapon: 'Reinforced Stock' }] }
+  const render = (hero: Character) => renderToStaticMarkup(<WeaponList c={hero} entries={[gun]} save={() => {}} />)
+  expect(render(c)).toContain('Club: Knock the target up to 15 feet away')
+  expect(render({ ...c, level: 4 })).not.toContain('Club: Knock the target')
+  expect(render({ ...c, className: 'Wizard' })).not.toContain('Club: Knock the target')
+  expect(render({ ...c, className: 'Ranger', huntPreyActive: false })).not.toContain('Club: Knock the target')
+  expect(render({ ...c, className: 'Ranger', huntPreyActive: true })).toContain('Club: Knock the target')
+  const bayonet = { ...c, weapons: [{ ...c.weapons![0], attachedWeapon: 'Bayonet' as const }] }
+  expect(render(bayonet)).toContain('1d6+1 Persistent Bleed')
+  updateSettings({ attachedWeaponCriticalSpecialization: false })
+  expect(render(c)).not.toContain('Club: Knock the target')
+  expect(render(bayonet)).not.toContain('1d6+1 Persistent Bleed')
+  expect(render({ ...c, className: 'Barbarian' })).toContain('Club: Knock the target')
+})
+
 it('toggles archetype Sneak Attack for eligible weapons without stacking Sly Striker', () => {
   const pistol = { ...weapon, name: 'Test Pistol', data: { weapon_category: 'Martial', weapon_group: 'Firearm',
     weapon_type: 'Ranged', damage: '1d6 piercing', range: 60 } }

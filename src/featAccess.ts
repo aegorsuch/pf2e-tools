@@ -21,6 +21,9 @@ const LASTWALL_MEMBERSHIP = 'Member of the Knights of Lastwall'
 export const LASTWALL_TRAINING = 'Trained with the Knights of Lastwall'
 export const MYSTERIES_TRAINING = 'Trained with the College of Mysteries'
 export const RED_MANTIS_TRAINING = 'Trained with the Red Mantis Assassins'
+export const FIREBRANDS_SECOND_MARK = 'Trained with the Firebrands (Second Mark)'
+const FIREBRANDS_MEMBER = 'member of the firebrands'
+const FIREBRANDS_SECOND_MARK_KEY = 'second-mark member of the firebrands'
 const WASHBOARD_DOGS_HELP = 'Help either the Washboard Dogs or the Diobel Sweepers destroy their rival'
 const WASHBOARD_DOGS_SIDE = 'Side with the Washboard Dogs in the gang conflict'
 const PATHFINDER_MEMBERSHIP = 'Member of the Pathfinder Society'
@@ -35,7 +38,7 @@ export function automaticAchievements(c: Character) {
   return [PATHFINDER_TRAINING,
     ...(ranger || cleric ? [LASTWALL_TRAINING, MYSTERIES_TRAINING] : []),
     ...(ranger ? [NIDALESE_HORSELORDS, TIAN_ELEMENTALISM_TRAINING] : []),
-    ...(rogue ? [RED_MANTIS_TRAINING, WASHBOARD_DOGS_HELP, WASHBOARD_DOGS_SIDE] : [])]
+    ...(rogue ? [RED_MANTIS_TRAINING, WASHBOARD_DOGS_HELP, WASHBOARD_DOGS_SIDE, FIREBRANDS_SECOND_MARK] : [])]
 }
 const COBYSLARNI_OR_PATHFINDER = /^affiliation with cobyslarni or the pathfinder society[.!?]?$/i
 const SHACKLES_TRAVEL = 'Traveled through the Shackles'
@@ -66,6 +69,7 @@ achievementLabels.set(PATHFINDER_MEMBERSHIP.toLowerCase(), PATHFINDER_TRAINING)
 achievementLabels.set(TIAN_ELEMENTALISM.toLowerCase(), TIAN_ELEMENTALISM_TRAINING)
 achievementLabels.set(NIDALESE_HORSELORDS_KEY, NIDALESE_HORSELORDS)
 achievementLabels.set('member of the red mantis assassins', RED_MANTIS_TRAINING)
+achievementLabels.set(FIREBRANDS_SECOND_MARK_KEY, FIREBRANDS_SECOND_MARK)
 const lastwallAccess = new Set([
   LASTWALL_MEMBERSHIP.toLowerCase(),
   'member of knights of lastwall',
@@ -79,6 +83,9 @@ const lastwallAccess = new Set([
 export function achievementKey(access: string) {
   const key = achievementLabel(access.trim().replace(/\s+/g, ' ').replace(/[\u2018\u2019]/g, "'")).toLowerCase()
     .replace(/^(?:member of or trained by|trained by|trained with(?= the | knights)) /, 'member of ')
+  if ([FIREBRANDS_SECOND_MARK_KEY, 'second-mark members of the firebrands', 'second mark member of the firebrands',
+    'member of the firebrands (second mark)', 'member of the firebrands at the rank of second mark or higher'].includes(key))
+    return FIREBRANDS_SECOND_MARK_KEY
   if ([NIDAL_HUSBANDRY.toLowerCase(), NIDALESE_HORSELORDS.toLowerCase(),
     NIDALESE_HORSELORDS_KEY, 'member of nidalese horselords', 'trained with nidalese horselords'].includes(key)) return NIDALESE_HORSELORDS_KEY
   if (key === 'tian xia origin' || key === TIAN_ELEMENTALISM.toLowerCase()
@@ -123,7 +130,7 @@ function narrativeRequirement(entry: ContentEntry, access: string) {
 
 function isAchievementRequirement(requirement: string) {
   const key = achievementKey(requirement)
-  return narrativeAccess.test(requirement) || key === TIAN_ELEMENTALISM.toLowerCase()
+  return narrativeAccess.test(requirement) || key === FIREBRANDS_SECOND_MARK_KEY || key === TIAN_ELEMENTALISM.toLowerCase()
     || key === OLD_CHELIAX.toLowerCase() || key === DONGUN_HOLD_OR_ALKENSTAR.toLowerCase()
     || key === SHACKLES_TRAVEL.toLowerCase()
 }
@@ -281,6 +288,7 @@ export function featAccess(c: Character, entry: ContentEntry): FeatAccessCheck |
     ? achievements.has(key) || achievements.has(achievementKey(ALKENSTAR)) || achievements.has(achievementKey(MANA_WASTES))
       || blackPowderFeat(entry) && achievements.has(achievementKey(NIXBRIX_CHALLENGE))
     : isAchievementRequirement(narrative) && (achievements.has(key)
+      || key === FIREBRANDS_MEMBER && achievements.has(FIREBRANDS_SECOND_MARK_KEY)
       || key === DONGUN_HOLD_OR_ALKENSTAR.toLowerCase() && achievements.has(achievementKey(ALKENSTAR))))
     || alternatives.some(alternative => isAchievementRequirement(alternative) && achievements.has(achievementKey(alternative)))
     || COBYSLARNI_OR_PATHFINDER.test(access) && achievements.has(achievementKey(PATHFINDER_TRAINING))
