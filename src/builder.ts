@@ -7291,6 +7291,11 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
       name: 'Additional Lore', choice: lore.replace(/ Lore$/, ''), source: feat.name, level: featTakenLevel(feat),
     })
   }
+  if (c.systems.includes('pf2e')) for (const feat of activeFeatsNamed(c, 'Cunning Trickster Mask')) {
+    if (!c.feats.some(other => other.name === 'Conceal Spell' && featTakenLevel(other) <= featTakenLevel(feat))
+      && !grants.some(grant => grant.name === 'Conceal Spell' && grant.source === feat.name))
+      grants.push({ name: 'Conceal Spell', source: feat.name, level: featTakenLevel(feat) })
+  }
   for (const [index, feat] of c.feats.entries()) {
     const skill = quahBondSkill(c, entries, index)
     if (!skill) continue
@@ -14071,12 +14076,15 @@ export function skillTokenPurchaseFromState(c: Character, skill: string, target:
   const current = state.ranks[skill] ?? 0
   if (current < 1 && target !== 1 || target <= current || !statDefs(c).some(stat => stat.kind === 'skill' && stat.name === skill)
     && !/^.+ lore$/i.test(skill)) return undefined
-  const available = state.available.filter(token => !token.fixed && (!token.skills || token.skills.includes(skill))
+  const available = state.available.filter(token => (!token.skills || token.skills.includes(skill))
+    && (!token.fixed || c.skillIncreases?.[skillMasteryOtherKey(token.key) ?? ''] !== skill
+      && !state.active.some(item => item.purchase.skill === skill
+        && item.purchase.payment.some(key => key.split('~')[0] === skillMasteryOtherKey(token.key))))
     && (token.key.startsWith('trained:') || !canSpendAt || canSpendAt(token.level)))
   const purchases: SkillTokenUpgrade[] = []
   for (const rank of [1, 2, 3, 4] as const) {
     if (rank <= current || rank > target) continue
-    const eligible = available.filter(token => !convertOnly || token.rank < rank)
+    const eligible = available.filter(token => (!token.fixed || token.rank < rank) && (!convertOnly || token.rank < rank))
     const eligibleKeys = new Set(eligible.map(token => token.key))
     const payment = takeSkillToken(eligible, rank, !convertOnly)
     if (!payment) return undefined

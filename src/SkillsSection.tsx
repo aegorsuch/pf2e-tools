@@ -1410,10 +1410,6 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
           : { dailyFeatUses: { ...c.dailyFeatUses, 'Memories of Valor': event.target.checked } })} />
         Memories of Valor used
       </label>}
-      {!!activeFeatsNamed(c, "Emancipator's Mask").length && <SourceNote source="Emancipator's Mask"
-        note="Roll twice and use the higher result when checking to free another creature from immobilized, paralyzed, or controlled. Immediately after a single-target non-cantrip spell, its target can attempt to Escape." />}
-      {!!activeFeatsNamed(c, "Storyteller's Mask").length && <SourceNote source="Storyteller's Mask"
-        note="Immediately after a non-cantrip spell targeting one foe, Recall Knowledge about that foe." />}
       <div className="skill-grid" role="table" aria-label="Skills">
         {renderRows(skills)}
       </div>

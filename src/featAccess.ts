@@ -21,6 +21,8 @@ const LASTWALL_MEMBERSHIP = 'Member of the Knights of Lastwall'
 export const LASTWALL_TRAINING = 'Trained with the Knights of Lastwall'
 export const MYSTERIES_TRAINING = 'Trained with the College of Mysteries'
 export const RED_MANTIS_TRAINING = 'Trained with the Red Mantis Assassins'
+const WASHBOARD_DOGS_HELP = 'Help either the Washboard Dogs or the Diobel Sweepers destroy their rival'
+const WASHBOARD_DOGS_SIDE = 'Side with the Washboard Dogs in the gang conflict'
 const PATHFINDER_MEMBERSHIP = 'Member of the Pathfinder Society'
 export const PATHFINDER_TRAINING = 'Trained with the Pathfinder Society'
 export function automaticAchievements(c: Character) {
@@ -28,11 +30,12 @@ export function automaticAchievements(c: Character) {
   const ranger = pathfinder && c.className === 'Ranger' && getSettings().rangerTrainingAchievements
   const cleric = pathfinder && getSettings().clericTrainingAchievements && (c.className === 'Cleric'
     || c.feats.some(feat => feat.name === 'Cleric Dedication' && featTakenLevel(feat) <= c.level))
-  const rogue = pathfinder && c.className === 'Rogue' && getSettings().rogueTrainingAchievements
+  const rogue = pathfinder && getSettings().rogueTrainingAchievements && (c.className === 'Rogue'
+    || c.feats.some(feat => feat.name === 'Rogue Dedication' && featTakenLevel(feat) <= c.level))
   return [PATHFINDER_TRAINING,
     ...(ranger || cleric ? [LASTWALL_TRAINING, MYSTERIES_TRAINING] : []),
     ...(ranger ? [NIDALESE_HORSELORDS, TIAN_ELEMENTALISM_TRAINING] : []),
-    ...(rogue ? [RED_MANTIS_TRAINING] : [])]
+    ...(rogue ? [RED_MANTIS_TRAINING, WASHBOARD_DOGS_HELP, WASHBOARD_DOGS_SIDE] : [])]
 }
 const COBYSLARNI_OR_PATHFINDER = /^affiliation with cobyslarni or the pathfinder society[.!?]?$/i
 const SHACKLES_TRAVEL = 'Traveled through the Shackles'

@@ -338,6 +338,7 @@ it('grants Red Mantis training to Rogues and Avengers without changing other acc
     for (const entry of [mantis, armor]) expect(featAccess(c, entry)).toMatchObject({
       requirement: 'Trained with the Red Mantis Assassins', automatic: true, source: 'achievement',
     })
+
     expect(featAccess(c, ranked)?.automatic).toBe(false)
     expect(featSelectionPrerequisiteChecker(c, [mantis], { key: 'class:1:0', category: 'class', level: 1 })(mantis).missing)
       .toContain('master in Medicine')
@@ -347,6 +348,31 @@ it('grants Red Mantis training to Rogues and Avengers without changing other acc
   updateSettings({ rogueTrainingAchievements: false })
   expect(featAccess(rogue, mantis)?.automatic).toBe(false)
   expect(featAccess({ ...rogue, achievements: ['member of the Red Mantis assassins'] }, mantis)?.automatic).toBe(true)
+})
+
+it('grants rogue training and gang achievements to Rogues and active Rogue Dedication characters', () => {
+  const previous = getSettings().rogueTrainingAchievements
+  onTestFinished(() => updateSettings({ rogueTrainingAchievements: previous }))
+  updateSettings({ rogueTrainingAchievements: true })
+  const requirements = [
+    'member of the Red Mantis assassins',
+    'Help either the Washboard Dogs or the Diobel Sweepers destroy their rival.',
+    'Side with the Washboard Dogs in the gang conflict.',
+  ]
+  const entries = requirements.map((access, index) => ({ ...feat, id: String(index),
+    name: ['Mantis', 'Help Gang', 'Side with Gang'][index], data: { access } }))
+  const dedication = { name: 'Rogue Dedication', type: 'Archetype Feat', level: 2 }
+  const rogue = { ...character, className: 'Rogue', level: 2 }
+  const multiclass = { ...character, className: 'Fighter', level: 2, feats: [dedication] }
+  for (const hero of [rogue, multiclass]) {
+    for (const entry of entries) expect(featAccess(hero, entry)?.automatic).toBe(true)
+    expect(automaticAchievements(hero)).toHaveLength(4)
+  }
+  for (const hero of [{ ...multiclass, level: 1 }, { ...multiclass, feats: [] }, { ...multiclass, systems: ['sf2e'] as Character['systems'] }])
+    for (const entry of entries) expect(featAccess(hero, entry)?.automatic).toBe(false)
+  updateSettings({ rogueTrainingAchievements: false })
+  for (const hero of [rogue, multiclass])
+    for (const entry of entries) expect(featAccess(hero, entry)?.automatic).toBe(false)
 })
 
 it('grants Cleric and active Cleric Dedication both training achievements only while enabled', () => {

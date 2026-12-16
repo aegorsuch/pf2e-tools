@@ -45,6 +45,18 @@ const withoutRankNotes = (html: string) => html.replace(
   /<button[^>]*aria-label="[^"]+ proficiency note"[^>]*>\*<\/button><span[^>]*>[\s\S]*?<\/span>/g, '',
 )
 
+it('does not show Storyteller or Emancipator mask notes in skills', () => {
+  const c: Character = { ...base, level: 20, feats: [
+    { name: "Storyteller's Mask", type: 'Archetype Feat', level: 20 },
+    { name: "Emancipator's Mask", type: 'Archetype Feat', level: 20 },
+  ] }
+  const html = renderToStaticMarkup(<SkillsSection c={c} entries={[]} save={() => {}} />)
+  expect(html).not.toContain('Storyteller&#x27;s Mask note')
+  expect(html).not.toContain('Emancipator&#x27;s Mask note')
+  expect(html).not.toContain('Immediately after a non-cantrip spell')
+  expect(html).not.toContain('Roll twice and use the higher result when checking to free')
+})
+
 it('shows Ghoul Stomach jump bonuses only when installed', () => {
   const stomach = { id: 'stomach', entryId: 'stomach', name: 'Ghoul Stomach', slot: 'standard' }
   const c: Character = { ...base, systems: ['sf2e'], level: 19, augmentations: [stomach] }
@@ -1052,6 +1064,26 @@ it('combines leftover Expert and Master tokens into Legendary after an expert fe
   expect(c.skillTokenUpgrades?.at(-1)?.payment).toEqual(['7', '3', '5'])
   expect(builder.skillTokenState(c, [ranger]).inactive).toEqual([])
   expect(ranksAt({ ...c, level: 14 }, [ranger]).Occultism).toBe(3)
+})
+
+it('combines unused Skill Mastery tokens into Legendary without spending paired choices twice', () => {
+  const previous = getSettings().skillTokenConversion
+  updateSettings({ skillTokenConversion: true })
+  onTestFinished(() => updateSettings({ skillTokenConversion: previous }))
+  let c: Character = { ...base, level: 20, rankOverrides: { Nature: 3, Society: 4 }, skillPicks: ['Nature'],
+    feats: [0, 1, 2].map(index => ({ name: 'Skill Mastery (Rogue)', type: 'Archetype Feat', level: 8, slot: `archetype:8:${index}` })),
+    skillIncreases: { 3: 'Society', 5: 'Society', 7: 'Society', 9: 'Society', 11: 'Society', 13: 'Society',
+      15: 'Society', 17: 'Society', 19: 'Society',
+      'skill-mastery:expert:rogue:archetype:8:0': 'Nature' } }
+  const tree = () => SkillsSection({ c, entries: [ranger], save: patch => { c = { ...c, ...patch } } })
+  const button = findButtons(tree()).get('Nature Legendary')!
+  expect(button.disabled).toBeFalsy()
+  ;(button.onClick as () => void)()
+  expect(ranksAt(c, [ranger]).Nature).toBe(4)
+  expect(c.skillTokenUpgrades?.at(-1)?.payment).toEqual([
+    'skill-mastery:master:rogue:archetype:8:1', 'skill-mastery:master:rogue:archetype:8:2',
+  ])
+  expect(builder.skillTokenState(c, [ranger]).inactive).toEqual([])
 })
 
 it('converts training recursively at 2:1, persists purchases and refunds them without removing original ranks', () => {

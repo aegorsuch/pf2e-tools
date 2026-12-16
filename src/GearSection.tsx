@@ -187,6 +187,24 @@ export const mechanicDamageSummary = (c: Character, weapon: OwnedWeapon, attack:
   return dice && type ? [{ source: 'Explosive Shot', value: `${dice} ${type} splash`, note: 'Splash damage applies to the target and creatures adjacent to it.' }] : []
 }
 
+function slyStrikerDamage(c: Character, entries: ContentEntry[], attack: ReturnType<typeof weaponAttack>, melee: boolean) {
+  const entry = attack.entry
+  if (!c.systems.includes('pf2e') || !entry?.systems.includes('pf2e') || !activeFeatsNamed(c, 'Sly Striker').length) return []
+  const traits = attack.traits.map(trait => trait.toLowerCase())
+  const finesse = traits.some(trait => trait === 'agile' || trait === 'finesse')
+  const category = weaponCategory(entry)
+  const rangedWeapon = !melee && isRanged(entry)
+  const dice = Number(/^\d+d(\d+)/i.exec(attack.damage)?.[1])
+  const ruffian = category !== 'Unarmed' && rogueRackets(c, entries).includes('Ruffian')
+    && dice > 0 && dice <= (category === 'Simple' ? 8 : category === 'Martial' || category === 'Advanced' ? 6 : 0)
+  const avenger = !finesse && !rangedWeapon && !ruffian && c.huntPreyActive
+    && rogueRackets(c, entries).includes('Avenger') && isFavoredWeapon(c, entries, entry.name)
+  if (!finesse && !rangedWeapon && !ruffian && !avenger) return []
+  const diceCount = c.level >= 14 && c.className === 'Rogue' ? 2 : 1
+  return [{ source: 'Sly Striker', value: `${diceCount}d6 precision`,
+    note: `Only against creatures that are not off-guard${avenger ? ' and are your hunted prey' : ''}.` }]
+}
+
 const mechanicModDuration = (c: Character) => `${activeFeatsNamed(c, 'Steady Modifications').length
   ? 'Mods normally last 1 minute' : 'Mods normally end after your next turn'}${c.level >= 13
   ? '; your daily enduring mod lasts 24 hours' : ''}.`
@@ -2105,6 +2123,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 .map(part => part.source === 'Pharasma (Moderate Boon)' ? { ...part, value: '1 vitality' } : part),
               ...upgradeDamageSummary(summary.attack),
               ...mechanicDamageSummary(c, w, summary.attack),
+              ...slyStrikerDamage(c, entries, summary.attack,
+                !!summary.form?.endsWith('Melee') || !isRanged(summary.attack.entry)),
               ...(boostDamage
                 ? [{ source: 'Boost', value: boostDamage,
                   note: "Applies to the next damaging attack until the end of your next turn; don't double this damage on a critical hit." }] : []),

@@ -5,7 +5,7 @@ import snapshot from '../public/data/aon-sf2e.json?raw'
 import pf2eSnapshot from '../public/data/aon-pf2e.json?raw'
 import { mapAonHit, mapAonHits } from './aon'
 import { parseFeatSpellGrants } from './aonQuery'
-import { activeBattleForm, activeFeatsNamed, canChangeUntamedForm, classDifficultyClass, classSpellcasting, eligibleFeats, featChoiceOptions, featSelectionPrerequisiteChecker, focusSpells, hitPointBonuses, knowsSpell, maxHp, movementSpeeds, oakenResilience, ownedWeapons, resistances, savingThrowBreakdown, senses, spellActiveChange, spellDifficultyClass, temporaryHpGrant, untamedFormOptions, weaponAttack } from './builder'
+import { activeBattleForm, activeFeatsNamed, automaticFeatGrants, canChangeUntamedForm, classDifficultyClass, classSpellcasting, eligibleFeats, featChoiceOptions, featSelectionPrerequisiteChecker, focusSpells, hitPointBonuses, knowsSpell, maxHp, movementSpeeds, oakenResilience, ownedWeapons, resistances, savingThrowBreakdown, senses, spellActiveChange, spellDifficultyClass, temporaryHpGrant, untamedFormOptions, weaponAttack } from './builder'
 import { grantedWardenSpells } from './featChoices'
 import { hellknightTrainingBenefit } from './hellknight'
 import { automaticFeatChoiceKey, boneMagicChoiceOptions, dailyInnateUses, featSpellOptions, grantedFeatSpells, innateTraditionOptions, investigatorEsotericaCantripOptions, unresolvedFeatSpells, refocusRecovery, witchLessonFamiliarSpells } from './featSpells'
@@ -1269,6 +1269,16 @@ it('applies Magic Warrior Mask passive Hit Points, senses, flight, and Conceal S
     value: 'Scent (precise) 90 feet', source: 'Scented, Vigilant Mask',
   })
   expect(activeFeatsNamed(c, 'Conceal Spell')).toHaveLength(1)
+})
+
+it('lists Conceal Spell as a Cunning Trickster Mask grant only when not already known', () => {
+  const mask = taken('Cunning Trickster Mask', 20)
+  const c: Character = { ...base, level: 20, feats: [mask] }
+  expect(automaticFeatGrants(c, [])).toContainEqual({ name: 'Conceal Spell', source: mask.name, level: 20 })
+  expect(automaticFeatGrants({ ...c, level: 19 }, [])).not.toContainEqual(expect.objectContaining({ name: 'Conceal Spell' }))
+  const prior = { ...c, feats: [taken('Conceal Spell', 2), mask] }
+  expect(automaticFeatGrants(prior, [])).not.toContainEqual(expect.objectContaining({ name: 'Conceal Spell', source: mask.name }))
+  expect(activeFeatsNamed(prior, 'Conceal Spell')).toHaveLength(1)
 })
 
 it('grants Storyteller Mask Foresight in a qualifying dedication tradition', () => {

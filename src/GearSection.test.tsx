@@ -365,6 +365,49 @@ it('shows only the highest persistent bleed in the crit damage', () => {
   expect(markup).not.toContain('Persistent Bleed or')
 })
 
+it('adds Sly Striker precision only to eligible attacks and scales when sneak attack reaches 3d6', () => {
+  const feat: Character['feats'][number] = { name: 'Sly Striker', type: 'Class Feat', level: 8 }
+  const dagger: ContentEntry = { ...weapon, name: 'Test Dagger', traits: ['Agile', 'Finesse', 'Thrown 10'],
+    data: { weapon_type: 'Melee', weapon_category: 'Simple', damage: '1d4 piercing', hands: 1 } }
+  const crossbow: ContentEntry = { ...weapon, name: 'Test Crossbow', traits: [],
+    data: { weapon_type: 'Ranged', weapon_category: 'Martial', damage: '1d10 piercing', range: 100 } }
+  const sword: ContentEntry = { ...weapon, name: 'Test Sword', data: { weapon_type: 'Melee', weapon_category: 'Martial', damage: '1d8 slashing' } }
+  const base: Character = { ...character([feat]), className: 'Rogue', subclass: 'Thief', level: 13 }
+  const render = (hero: Character, entry: ContentEntry) => {
+    const c = { ...hero, weapons: [{ id: 'test', name: entry.name, potency: 0, striking: 0, runes: [] }] }
+    return renderToStaticMarkup(<WeaponList c={c} entries={[entry]} save={() => {}} displayOnly />)
+      .split('<div class="gear-card"><div class="weapon-offense-header">')
+      .find(card => card.includes(entry.name))!
+  }
+  const html = render(base, dagger)
+  expect(html).toContain('1d6 Precision')
+  expect(html).toContain('2d6 Precision')
+  expect(html).toContain('Only against creatures that are not off-guard.')
+  expect(html.match(/1d6 Precision/g)!.length).toBeGreaterThanOrEqual(2)
+  expect(render({ ...base, level: 14 }, crossbow)).toContain('2d6 Precision')
+  expect(render({ ...base, level: 14 }, crossbow)).toContain('4d6 Precision')
+  expect(render(base, sword)).not.toContain('Sly Striker')
+  expect(render({ ...base, level: 7 }, dagger)).not.toContain('Sly Striker')
+  expect(render({ ...base, className: 'Fighter', level: 20 }, dagger)).toContain('1d6 Precision')
+  expect(render({ ...base, className: 'Fighter', level: 20 }, dagger)).not.toContain('4d6 Precision')
+})
+
+it('applies Sly Striker to Ruffian weapons within racket damage-die limits', () => {
+  const c: Character = { ...character([{ name: 'Sly Striker', type: 'Class Feat', level: 8 }]),
+    className: 'Rogue', subclass: 'Ruffian', level: 14 }
+  for (const [category, sides, eligible] of [
+    ['Simple', 8, true], ['Simple', 10, false], ['Martial', 6, true], ['Martial', 8, false],
+  ] as const) {
+    const entry: ContentEntry = { ...weapon, name: 'Test Ruffian Weapon', data: { weapon_type: 'Melee',
+      weapon_category: category, damage: `1d${sides} bludgeoning` } }
+    const hero = { ...c, weapons: [{ id: 'test', name: entry.name, potency: 0, striking: 0, runes: [] }] }
+    const markup = renderToStaticMarkup(<WeaponList c={hero} entries={[entry]} save={() => {}} displayOnly />)
+      .split('<div class="gear-card"><div class="weapon-offense-header">')
+      .find(card => card.includes(entry.name))!
+    expect(markup.includes('Sly Striker')).toBe(eligible)
+  }
+})
+
 it.each([['Poison', '1d10'], ['Poison (Greater)', '2d10']])('keeps %s critical damage without repeating its critical effect', (rune, dice) => {
   const c: Character = { ...character([]), className: 'Bard', level: 20,
     weapons: [{ id: 'w', name: weapon.name, potency: 3, striking: 3, runes: [rune, 'Frost'] }] }

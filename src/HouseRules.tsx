@@ -243,7 +243,7 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
   { key: 'rangerBeastmaster', label: 'Ranger Beastmaster Dedication' },
   { key: 'clericTrainingAchievements', label: 'Cleric and Cleric Dedication Lastwall and College of Mysteries Training' },
   { key: 'rangerTrainingAchievements', label: 'Ranger Lastwall, College of Mysteries, Nidalese Horselords, and Tian Xia Elementalism Training' },
-  { key: 'rogueTrainingAchievements', label: 'Rogue and Avenger Red Mantis Assassins Training' },
+  { key: 'rogueTrainingAchievements', label: 'Rogue and Rogue Dedication Red Mantis and Washboard Dogs Achievements' },
   { key: 'orcTattooedHistorian', label: 'Orc Tattooed Historian Dedication' },
   { key: 'rangerCavalier', label: 'Ranger Cavalier Dedication' },
   { key: 'rangerSnarecrafter', label: 'Ranger Snarecrafter Dedication' },
