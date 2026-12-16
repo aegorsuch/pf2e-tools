@@ -50,17 +50,21 @@ export function scrollAdeptOptions(c: Character, entries: ContentEntry[], maxRan
   return [...options.values()].sort((a, b) => a.entry.name.localeCompare(b.entry.name) || a.rank - b.rank)
 }
 
-function AdeptPicker({ index, current, available, disabled, onChange }: {
-  index: number; current: Preparation; available: ScrollOption[]; disabled: boolean; onChange: (value: string) => void
+function AdeptPicker({ index, available, onChange }: {
+  index: number; available: ScrollOption[]; onChange: (value: string) => void
 }) {
   const [ready, setReady] = useState(false)
-  const value = current ? JSON.stringify([current.spellId, current.rank]) : ''
-  const selected = available.find(option => JSON.stringify([option.entry.id, option.rank]) === value)
-  return <SearchableSelect aria-label={`Scroll Adept scroll ${index + 1}`} value={value}
-    alwaysSearchable onPrepare={() => setReady(true)} disabled={disabled} onChange={event => onChange(event.target.value)}>
-    <option value="">Choose scroll</option>
-    {current && !selected && <option value={value} disabled>{current.name} (rank {current.rank}; unavailable)</option>}
-    {(ready ? available : selected ? [selected] : []).map(option =>
+  const options = ready ? available : []
+  const optionFor = (value: string) => options.find(option => JSON.stringify([option.entry.id, option.rank]) === value)
+  return <SearchableSelect aria-label={`Scroll Adept scroll ${index + 1}`} value=""
+    alwaysSearchable primaryDetails onPrepare={() => setReady(true)}
+    optionSpell={value => optionFor(value)?.entry} optionLevel={value => optionFor(value)?.entry.level}
+    renderDetails={value => {
+      const option = optionFor(value)
+      return option && <SpellGemDetails spell={option.entry} rank={option.rank} />
+    }} onChange={event => onChange(event.target.value)}>
+    <option value="">+</option>
+    {options.map(option =>
       <option key={`${option.entry.id}:${option.rank}`} value={JSON.stringify([option.entry.id, option.rank])}>
         {option.entry.name} (rank {option.rank})
       </option>)}
@@ -73,36 +77,48 @@ export function ScrollAdept({ c, entries, save, inventory = false }: SectionProp
   if (!limits && !preparations.some(Boolean)) return null
   const options = limits ? scrollAdeptOptions(c, entries, limits.maxRank) : []
   const count = Math.max(limits?.count ?? 0, preparations.length)
+  const firstEmpty = limits ? Array.from({ length: limits.count }, (_, index) => index)
+    .find(index => !preparations[index]) : undefined
+  const nextRank = limits ? Array.from({ length: limits.maxRank }, (_, index) => index + 1)
+    .find(rank => !preparations.some(preparation => preparation?.rank === rank)) : undefined
   const update = (index: number, value: Preparation) => {
     const next = [...preparations]
     while (next.length <= index) next.push(null)
     next[index] = value
     save({ scrollAdeptPreparations: next })
   }
-  return <div className="col">
-    {!inventory && <h4>Scroll Adept</h4>}
-    {Array.from({ length: count }, (_, index) => {
-      const current = preparations[index]
-      const value = current ? JSON.stringify([current.spellId, current.rank]) : ''
-      const available = options.filter(option => !preparations.some((other, otherIndex) =>
-        otherIndex !== index && other?.rank === option.rank))
-      const selected = entries.find(entry => entry.id === current?.spellId && entry.kind === 'spell')
-      if (inventory) return current && !current.used ? <div className="gear-card" key={index}>
+  if (inventory) return <div className="col">
+    {preparations.map((current, index) => {
+      if (!current || current.used) return null
+      const selected = entries.find(entry => entry.id === current.spellId && entry.kind === 'spell')
+      return <div className="gear-card" key={index}>
         <strong><EntryDescription name={`${current.name} (rank ${current.rank})`} entry={selected} /></strong>
         <SpellActions c={c} name={current.name} rank={current.rank} entry={selected} spellcastingModifier={abilityMod(c.abilities.int)} />
         <button type="button" onClick={() => confirmRemoval(`scroll "${current.name}"`, () => update(index, { ...current, used: true }))}>Cast</button>
-      </div> : null
-      return <div className="row" key={index}>
-        <AdeptPicker index={index} current={current} available={available}
-          disabled={!limits || index >= limits.count || !!current?.used} onChange={nextValue => {
-            const option = available.find(candidate => JSON.stringify([candidate.entry.id, candidate.rank]) === nextValue)
-            if (nextValue && !option) return
-            const next = option ? { spellId: option.entry.id, name: option.entry.name, rank: option.rank } : null
-            if (current && value !== nextValue) confirmRemoval(`prepared scroll "${current.name}"`, () => update(index, next))
-            else update(index, next)
-          }} />
-        {current?.used && <span>Used</span>}
       </div>
+    })}
+  </div>
+  const available = options.filter(option => option.rank === nextRank)
+  const dc = spellDifficultyClass(c, entries)
+  return <div className="class-spell-slots">
+    <h4>Scroll Adept{firstEmpty !== undefined && nextRank !== undefined && <> <AdeptPicker index={firstEmpty}
+      available={available} onChange={value => {
+        const option = available.find(candidate => JSON.stringify([candidate.entry.id, candidate.rank]) === value)
+        if (option) update(firstEmpty, { spellId: option.entry.id, name: option.entry.name, rank: option.rank })
+      }} /></>}</h4>
+    {Array.from({ length: count }, (_, index) => {
+      const current = preparations[index]
+      if (!current) return null
+      const selected = entries.find(entry => entry.id === current.spellId && entry.kind === 'spell')
+      return <section className="spell-slot-group" key={index}>
+        <h5>Spell Rank {current.rank}{current.used && ' (Used)'}</h5>
+        <SpellColumns />
+        <ul><SpellItem c={c} entries={entries} name={current.name} entry={selected} rank={current.rank}
+          saveDC={dc} attackBonus={dc === undefined ? undefined : dc - 10} spellcastingModifier={abilityMod(c.abilities.int)}
+          nameControl={<SelectedSlotSpell name={current.name} entry={selected}
+            heightened={selected ? Math.max(0, current.rank - selected.level) : 0}
+            disabled={!limits || index >= limits.count || current.used} onClear={() => update(index, null)} />} /></ul>
+      </section>
     })}
   </div>
 }

@@ -70,22 +70,64 @@ it('prepares different ranks, and consumes scrolls', async () => {
   }
   try {
     await act(async () => root.render(<Sheet />))
+    expect(container.querySelectorAll('button[aria-label^="Scroll Adept scroll "]')).toHaveLength(1)
+    expect(container.querySelector('[aria-label="Scroll Adept scroll 1"]')?.textContent).toBe('+')
     await click('Scroll Adept scroll 1')
-    await click('Scroll Adept scroll 1: Fear (rank 1)')
+    expect(document.querySelector('[aria-label="Select Fear (rank 2)"]')).toBeNull()
+    await click('Select Fear (rank 1)')
     expect(latest.scrollAdeptPreparations?.[0]).toMatchObject({ name: 'Fear', rank: 1 })
+    expect(container.querySelector('[aria-label="Scroll Adept scroll 2"]')?.textContent).toBe('+')
     await click('Scroll Adept scroll 2')
-    expect(document.querySelector('[aria-label="Scroll Adept scroll 2: Fear (rank 1)"]')).toBeNull()
-    await click('Scroll Adept scroll 2: Fear (rank 2)')
+    expect(document.querySelector('[aria-label="Select Fear (rank 1)"]')).toBeNull()
+    expect(document.querySelector('[aria-label="Select Fear (rank 3)"]')).toBeNull()
+    await click('Select Fear (rank 2)')
+    expect(container.querySelector('[aria-label="Scroll Adept scroll 3"]')).toBeNull()
+    expect(container.textContent).toContain('Spell Rank 1')
+    expect(container.textContent).toContain('Spell Rank 2')
+    const clear = container.querySelectorAll<HTMLButtonElement>('[aria-label="Clear Fear spell slot"]')[0]
+    confirm.mockReturnValueOnce(false)
+    await act(async () => clear.click())
+    expect(latest.scrollAdeptPreparations?.[0]?.rank).toBe(1)
+    await act(async () => clear.click())
+    expect(latest.scrollAdeptPreparations?.[0]).toBeNull()
+    await click('Scroll Adept scroll 1')
+    expect(document.querySelector('[aria-label="Select Fear (rank 2)"]')).toBeNull()
+    await click('Select Fear (rank 1)')
     const cast = [...container.querySelectorAll('button')].find(button => button.textContent === 'Cast')!
     await act(async () => cast.click())
     expect(latest.scrollAdeptPreparations?.[0]?.used).toBe(true)
-    await click('Scroll Adept scroll 2')
-    expect(document.querySelector('[aria-label="Scroll Adept scroll 2: Fear (rank 1)"]')).toBeNull()
     expect(latest.scrollAdeptPreparations).toHaveLength(2)
   } finally {
     await act(async () => root.unmount())
     container.remove()
     confirm.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('advances Scroll Adept through four ranks and keeps saved higher-rank scrolls', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  let latest: Character = { ...wizard, level: 19, scrollAdeptPreparations: [{ spellId: fear.id, name: fear.name, rank: 3 }] }
+  function Sheet() {
+    const [character, setCharacter] = useState(latest)
+    latest = character
+    return <ScrollAdept c={character} entries={entries} save={patch => setCharacter(previous => ({ ...previous, ...patch }))} />
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<Sheet />))
+    for (const [index, rank] of [[2, 1], [3, 2], [4, 4]] as const) {
+      await act(async () => container.querySelector<HTMLButtonElement>(`[aria-label="Scroll Adept scroll ${index}"]`)!.click())
+      await act(async () => document.querySelector<HTMLButtonElement>(`[aria-label="Select Fear (rank ${rank})"]`)!.click())
+      expect(latest.scrollAdeptPreparations?.[index - 1]?.rank).toBe(rank)
+    }
+    expect(latest.scrollAdeptPreparations?.[0]?.rank).toBe(3)
+    expect(container.querySelector('[aria-label="Scroll Adept scroll 5"]')).toBeNull()
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
     vi.unstubAllGlobals()
   }
 })
