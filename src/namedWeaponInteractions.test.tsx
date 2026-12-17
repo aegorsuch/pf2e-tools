@@ -7,7 +7,39 @@ import snapshot from '../public/data/aon-pf2e.json?raw'
 import { mapAonHits } from './aon'
 import { homebrewWeapons } from './supplemental'
 import { ArmorList, WeaponDamage, WeaponList } from './GearSection'
+import { DamageRoll, MultipleDamageRoll } from './SpellDamage'
 import type { Character, ContentEntry } from './types'
+
+it('keeps summaries unchanged when repeatedly clicking damage rolls and their results', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const damage = { label: 'Damage', dice: 5, sides: 10, type: 'sonic' }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<>
+      <details><summary>Single <DamageRoll name="Single" damage={damage} toggleResult resultOnButton omitDamageLabel /></summary></details>
+      <details open><summary>Multiple <MultipleDamageRoll name="Multiple" damages={[damage]} resultOnButton /></summary></details>
+    </>))
+    for (const [label, initiallyOpen] of [['Single', false], ['Multiple', true]] as const) {
+      const details = [...container.querySelectorAll('details')].find(item => item.textContent?.includes(label))!
+      for (let click = 0; click < 4; click++) {
+        const button = details.querySelector('button')!
+        const target = button.querySelector('span') ?? button
+        const event = new MouseEvent('click', { bubbles: true, cancelable: true })
+        await act(async () => target.dispatchEvent(event))
+        expect(event.defaultPrevented).toBe(true)
+        expect(details.open).toBe(initiallyOpen)
+      }
+      await act(async () => details.querySelector('summary')!.click())
+      expect(details.open).toBe(!initiallyOpen)
+    }
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  }
+})
 
 it('rolls and combines all mixed poison dice in weapon damage', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -70,8 +102,11 @@ it('tracks Song of the Bow uses independently and restores them manually', async
     expect(roll.textContent?.trim()).toBe('20 Sonic')
     expect(details.open).toBe(false)
     expect(container.querySelector('[aria-label="2 of 3 Song of the Bow uses remaining"]')).not.toBeNull()
-    await act(async () => roll.click())
+    await act(async () => roll.querySelector('span')!.click())
     expect(roll.textContent).toBe('5d10 Sonic')
+    await act(async () => roll.click())
+    expect(roll.textContent?.trim()).toBe('20 Sonic')
+    expect(details.open).toBe(false)
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Spend Song of the Bow use 2"]')!.click())
     expect(details.open).toBe(false)
     expect(latest.weapons?.[0].songOfTheBowSpent).toEqual([1])

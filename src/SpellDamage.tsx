@@ -953,7 +953,8 @@ export function DamageRoll({ name, damage, actions, showLabel, showFormula, disa
   const formulaTitle = damageTitle({ ...damage, note: undefined })
   const formula = omitDamageLabel ? spellRollFormula(damage, higherBloodRageBleed)
     : `${formulaTitle}${/\b(?:damage|HP)\b/i.test(damage.type) ? '' : ' damage'}`
-  return <span>
+  return <span onClickCapture={event => { if (event.currentTarget.closest('summary')) event.preventDefault() }}
+    onClick={event => { if (event.currentTarget.closest('summary')) event.stopPropagation() }}>
     <button type="button" disabled={disabled && !(toggleResult && result !== undefined)} className={actions ? 'spell-action-button' : undefined}
       aria-label={toggleResult && result !== undefined ? `Hide ${name}: ${damage.label} result`
         : `Roll ${name}: ${damage.label}${damage.additional?.label ? ` and ${damage.additional.label}` : ''}`} title={hideTitle ? undefined : `${actions ? `${actions}; ` : ''}${title}`}
@@ -996,7 +997,8 @@ export function MultipleDamageRoll({ name, damages, actions, disabled, showFormu
       {damage.note && ` (${damage.note})`}
     </span>)}
   </span>
-  return <span>
+  return <span onClickCapture={event => { if (event.currentTarget.closest('summary')) event.preventDefault() }}
+    onClick={event => { if (event.currentTarget.closest('summary')) event.stopPropagation() }}>
     <button type="button" className={actions ? 'spell-action-button' : undefined} disabled={disabled && !rolled}
       aria-label={`${rolled ? 'Hide' : 'Roll'} ${name}${rolled ? ' results' : ': Damage'}`}
       title={`${actions ? `${actions}; ` : ''}${damages.map(damageTitle).join('; ')}`}
