@@ -199,7 +199,7 @@ it('shows ancestry feat conditions without changing ordinary saves or hit points
   const defense = render(c, 'defense')
   expect(defense).toContain('+1 circumstance against emotion effects; a success becomes a critical success')
   expect(defense).toContain('+2 circumstance against effects that would make you controlled')
-  expect(defense).toContain('gain 3 temporary HP until the end of your next turn')
+  expect(defense).not.toContain('Victorious Vigor note')
   expect(defenseSummary(c, [ranger])).toEqual(defenseSummary({ ...c, feats: [] }, [ranger]))
   expect(render(c, 'senses')).toContain('to Sense Motive when determining whether a creature is controlled')
   expect(render(c, 'skills')).toContain('Aid other allies on the same check')
@@ -471,7 +471,7 @@ it('shows Spiritual Guides and Towering Transformation only when applicable', ()
     .not.toContain('Towering Transformation note')
 })
 
-it('shows condition recovery and shared Rage rules without treating them as permanent modifiers', () => {
+it('shows condition recovery without a shared Rage note', () => {
   const c: Character = { ...base, level: 20, className: 'Barbarian', raging: true,
     feats: ['Inner Strength', 'Shake It Off', 'Creature Comforts', 'Share Rage', 'Contagious Rage']
       .map(name => ({ name, type: 'Class Feat', level: 1 })) }
@@ -481,13 +481,22 @@ it('shows condition recovery and shared Rage rules without treating them as perm
   const defense = render(c, 'defense')
   expect(defense).toContain('reduce sickened by 1 on failure')
   expect(defense).toContain('while under a morph or polymorph effect')
-  expect(defense).toContain('Contagious Rage allows multiple uses per Rage')
+  expect(defense).not.toContain('Share Rage note')
   const calm = render({ ...c, raging: false }, 'defense')
   expect(calm).not.toContain('Shake It Off note')
   expect(calm).not.toContain('Share Rage note')
   expect(calm).toContain('Creature Comforts note')
-  expect(render({ ...c, feats: c.feats.filter(feat => feat.name !== 'Contagious Rage') }, 'defense'))
-    .toContain('Once per Rage')
+})
+
+it('omits requested hit point notes while keeping other notes', () => {
+  const removed = ['Bloody Blows', 'Victorious Vigor', 'Rage', 'Share Rage',
+    'Unstoppable Juggernaut', 'Scar-Thick Skin', 'Defy Death', "Lifeblood's Call"]
+  const c: Character = { ...base, level: 20, className: 'Barbarian', raging: true,
+    feats: [...removed.filter(name => name !== 'Rage'), 'Renewed Vigor', 'Contagious Rage', 'Second Wind', 'Toughness']
+      .map(name => ({ name, type: 'Class Feat', level: 1 })) }
+  const defense = renderToStaticMarkup(<SkillsSection c={c} entries={[]} save={() => {}} part="defense" />)
+  for (const name of removed) expect(defense).not.toContain(`aria-label="${name} note"`)
+  expect(defense).toContain('Renewed Vigor note')
 })
 
 it.each([['Critical failure', 0], ['Failure', 1], ['Success', 2], ['Critical success', 3]] as const)(
@@ -883,7 +892,7 @@ it('shows situational ancestry effects only while their feats are active without
   const defense = renderToStaticMarkup(<SkillsSection c={c} entries={[ranger]} save={() => {}} part="defense" />)
   const skills = renderToStaticMarkup(<SkillsSection c={c} entries={[ranger]} save={() => {}} />)
   const senses = renderToStaticMarkup(<SensesAndSpeed c={c} entries={[ranger]} save={() => {}} />)
-  expect(defense).toContain('DC 10, or DC 5 with especially appropriate assistance')
+  expect(defense).not.toContain('Scar-Thick Skin note')
   expect(defense).toContain('DC 17 flat check')
   expect(defense).toContain('mental effects that directly control your actions')
   expect(skills).toContain('check to Climb or Swim, a success becomes a critical success')

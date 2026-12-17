@@ -1119,16 +1119,8 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
           <span><small>Hit Points</small><b>{maxHp(c, entries)}{temporaryHp && `+${temporaryHp.value}`}
             {c.systems.includes('pf2e') && !!activeFeatsNamed(c, 'Unbreakable-er Goblin').length
               && <SourceNote source="Unbreakable-er Goblin" note="Ancestry Hit Points increase to 20." />}
-            {!!activeFeatsNamed(c, 'Victorious Vigor').length && <SourceNote source="Victorious Vigor"
-              note={`When you bring a foe to 0 HP, use a reaction to gain ${Math.max(0, abilityMod(c.abilities.con))} temporary HP until the end of your next turn.`} />}
-            {c.raging && (c.className === 'Barbarian' || !!activeFeatsNamed(c, 'Barbarian Dedication').length)
-              && <SourceNote source="Rage" note={`When you Rage, gain ${Math.max(0, c.level + abilityMod(c.abilities.con))} temporary HP, lost when Rage ends. You cannot gain temporary HP from Rage again for ${classFeatures(entries, c).some(feature => feature.name === 'Revitalizing Rage') ? 'one full turn outside Rage' : '1 minute'}.${activeFeatsNamed(c, 'Second Wind').length ? ' Second Wind lets you gain them earlier, but leaves you fatigued until you rest for 10 minutes when that Rage ends.' : ''}`} />}
-            {c.raging && !!activeFeatsNamed(c, 'Share Rage').length && <SourceNote source="Share Rage"
-              note={`One willing creature within 30 feet gains Rage effects but can use concentrate actions. It gains no benefits from your instinct or feats.${activeFeatsNamed(c, 'Contagious Rage').length ? ' Contagious Rage allows multiple uses per Rage and lets allies opt into your instinct ability and its weapon specialization benefit, but not greater weapon specialization; they must follow its restrictions.' : ' Once per Rage.'}`} />}
             {c.raging && !!activeFeatsNamed(c, 'Renewed Vigor').length && <SourceNote source="Renewed Vigor"
               note={`One action: gain ${Math.max(0, Math.floor(c.level / 2) + abilityMod(c.abilities.con))} temporary HP, or ${Math.max(0, c.level + abilityMod(c.abilities.con))} if you made an attack action this turn. These temporary HP last until Rage ends.`} />}
-            {c.raging && !!activeFeatsNamed(c, 'Unstoppable Juggernaut').length && <SourceNote source="Unstoppable Juggernaut"
-              note="When reduced to 0 HP, end Rage as a reaction to stay at 1 HP and become wounded 2, or increase wounded by 2." />}
             {hpBonuses.length > 0
             && <SourceNote source="Hit Points" note={hpBonuses.map(bonus => `${signed(bonus.value)} ${bonus.source}`).join(', ')} />}
             {!!activeFeatsNamed(c, "Grand Medic's Mask").length && <SourceNote source="Grand Medic's Mask"
@@ -1139,16 +1131,8 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
               note={`After casting an innate spell from a gnome heritage or ancestry feat, gain ${Math.max(1, Math.floor(c.level / 2))} temporary Hit Points until the end of your next turn; once per minute.`} />}
             {!!activeFeatsNamed(c, 'Vivacious Conduit').length && <SourceNote source="Vivacious Conduit"
               note={`After resting for 10 minutes, regain ${Math.max(0, abilityMod(c.abilities.con) * Math.floor(c.level / 2))} Hit Points. This vitality healing stacks with Treat Wounds.`} />}
-            {!!activeFeatsNamed(c, 'Scar-Thick Skin').length && <SourceNote source="Scar-Thick Skin"
-              note="Flat check to end persistent bleed: DC 10, or DC 5 with especially appropriate assistance." />}
             {!!activeFeatsNamed(c, 'Incredible Ferocity').length && <SourceNote source="Incredible Ferocity"
               note="Use Orc Ferocity once per hour instead of once per day." />}
-            {!!activeFeatsNamed(c, 'Defy Death').length && <SourceNote source="Defy Death"
-              note={`Recovery check DC is ${activeFeatsNamed(c, 'Toughness').length ? 8 : 9} + your dying value.`} />}
-            {!!activeFeatsNamed(c, "Lifeblood's Call").length && <SourceNote source="Lifeblood's Call"
-              note="+2 circumstance to melee Strike damage per wounded and doomed value combined (max +8)." />}
-            {!!activeFeatsNamed(c, 'Bloody Blows').length && <SourceNote source="Bloody Blows"
-              note="Critical hits with lethal unarmed Strikes deal 1d4 persistent bleed damage." />}
             {!!activeFeatsNamed(c, 'Stubborn Persistence').length && <SourceNote source="Stubborn Persistence"
               note="When you would become fatigued, succeed at a DC 17 flat check to avoid it. If the underlying cause remains, repeat at a GM-determined interval." />}</b></span>
         </div>
@@ -1243,12 +1227,6 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
           <input type="checkbox" aria-label="Ghost Wrangler active" checked={isFeatEffectActive(c, 'Ghost Wrangler')}
             onChange={event => save(featEffectChange(c, 'Ghost Wrangler', event.target.checked))} /> Ghost Wrangler active
           <SourceNote source="Ghost Wrangler" note="One action while raging; fists gain ghost touch until the beginning of your next turn." />
-        </label>}
-        {!!activeFeatsNamed(c, 'Scars of Steel').length && <label>
-          <input type="checkbox" aria-label="Scars of Steel used" checked={!!c.dailyFeatUses?.['Scars of Steel']}
-            onChange={event => save({ dailyFeatUses: { ...c.dailyFeatUses, 'Scars of Steel': event.target.checked } })} />
-          {' '}Scars of Steel used <SourceNote source="Scars of Steel"
-            note={`Reaction while raging, once per day: gain resistance ${Math.max(0, abilityMod(c.abilities.con) + Math.floor(c.level / 2))} to an opponent's triggering critical hit that deals physical damage.`} />
         </label>}
         {c.raging && <FeatEffectToggle c={c} save={save} name="Spirits' Interference" label="Spirits' Interference active"
           title="One action; ranged attackers must pass a DC 5 flat check until Rage ends." />}

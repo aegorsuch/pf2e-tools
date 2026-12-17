@@ -636,6 +636,53 @@ it('shows Come and Get Me activation beside the feat and requires Rage', () => {
   expect(render({ ...c, raging: false })).toMatch(/aria-label="Come and Get Me active \(feat\)" disabled=""/)
 })
 
+it('toggles Desperate Wrath beside the feat while raging', () => {
+  const feat: ContentEntry = { id: 'desperate-wrath', systems: ['pf2e'], kind: 'feat', source: 'official',
+    name: 'Desperate Wrath', level: 16, traits: ['Barbarian'], description: '', data: { actions: 'Free Action' },
+    effects: [], updatedAt: 0 }
+  let c: Character = { ...emptyRanger(), className: 'Barbarian', level: 16, raging: true,
+    feats: [{ name: feat.name, type: 'Class Feat', level: 16, slot: 'class:16:0' }] }
+  const tree = () => FeatSlots({ c, entries: [feat], categories: ['class'], save: patch => { c = { ...c, ...patch } } })
+  const findToggle = (node: ReactNode): ((event: { target: { checked: boolean } }) => void) | undefined => {
+    let result: ((event: { target: { checked: boolean } }) => void) | undefined
+    Children.forEach(node, child => {
+      if (result || !isValidElement<Record<string, unknown>>(child)) return
+      if (child.type === 'input' && child.props['aria-label'] === 'Desperate Wrath active (feat)')
+        result = child.props.onChange as typeof result
+      else result = findToggle(child.props.children as ReactNode)
+    })
+    return result
+  }
+  expect(renderToStaticMarkup(tree())).toMatch(/>Desperate Wrath<\/button>[\s\S]*?aria-label="Desperate Wrath active \(feat\)"/)
+  findToggle(tree())!({ target: { checked: true } })
+  expect(c.activeFeatEffects).toContain('Desperate Wrath')
+  expect(renderToStaticMarkup(tree())).toMatch(/aria-label="Desperate Wrath active \(feat\)" checked=""/)
+  findToggle(tree())!({ target: { checked: false } })
+  expect(c.activeFeatEffects).not.toContain('Desperate Wrath')
+  c = { ...c, raging: false }
+  expect(renderToStaticMarkup(tree())).toMatch(/aria-label="Desperate Wrath active \(feat\)" disabled=""/)
+  expect(renderToStaticMarkup(<FeatSlots c={{ ...c, level: 15 }} entries={[feat]} categories={['class']} save={() => {}} />))
+    .not.toContain('Desperate Wrath active (feat)')
+})
+
+it('tracks Scars of Steel daily use with a pip beside the feat', () => {
+  const feat: ContentEntry = { id: 'scars-of-steel', systems: ['pf2e'], kind: 'feat', source: 'official',
+    name: 'Scars of Steel', level: 4, traits: ['Barbarian'], description: '', data: { actions: 'Reaction' },
+    effects: [], updatedAt: 0 }
+  let c: Character = { ...emptyRanger(), className: 'Barbarian', level: 4, raging: true,
+    dailyFeatUses: { Other: true }, feats: [{ name: feat.name, type: 'Class Feat', level: 4, slot: 'class:4:0' }] }
+  const tree = () => FeatSlots({ c, entries: [feat], categories: ['class'], save: patch => { c = { ...c, ...patch } } })
+  expect(renderToStaticMarkup(tree())).toMatch(/>Scars of Steel [\s\S]*?aria-label="Spend Scars of Steel use 1"/)
+  expect(renderToStaticMarkup(tree())).toContain('1 of 1 Scars of Steel uses remaining')
+  findButton(tree(), 'Spend Scars of Steel use 1')!()
+  expect(c.dailyFeatUses).toEqual({ Other: true, 'Scars of Steel': true })
+  expect(renderToStaticMarkup(tree())).toContain('0 of 1 Scars of Steel uses remaining')
+  findButton(tree(), 'Restore Scars of Steel use 1')!()
+  expect(c.dailyFeatUses).toEqual({ Other: true, 'Scars of Steel': false })
+  expect(renderToStaticMarkup(<FeatSlots c={{ ...c, level: 3 }} entries={[feat]} categories={['class']} save={() => {}} />))
+    .not.toContain('Scars of Steel use 1')
+})
+
 it('shows Telluric Power activation beside the selected feat', () => {
   const feat: ContentEntry = { id: 'telluric-power', systems: ['pf2e'], kind: 'feat', source: 'official',
     name: 'Telluric Power', level: 13, traits: ['Dwarf'], description: '', data: {}, effects: [], updatedAt: 0 }

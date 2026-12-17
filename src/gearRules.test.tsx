@@ -4545,16 +4545,15 @@ it('shows Brutal Critical and Devastator for melee and eligible thrown Strikes',
   expect(notes({ ...c, level: 17 }, melee).some(note => note.startsWith('Brutal Critical:'))).toBe(false)
 })
 
-it('provides conditional Draconic Arrogance saves and tracks Scars of Steel uses', () => {
+it('provides conditional Draconic Arrogance saves without a Scars of Steel defense toggle', () => {
   const c: Character = { ...base, className: 'Barbarian', level: 4, raging: true,
     abilities: { ...base.abilities, con: 18 }, feats: [feat('Draconic Arrogance'), feat('Scars of Steel', 4)] }
   const save = savingThrowBreakdown(c, [], 'Will')
   expect(save.notes).toContain(`Draconic Arrogance: +${save.total + 2} against emotion effects (+2 status; status bonuses do not stack).`)
   expect((savingThrowBreakdown({ ...c, raging: false }, [], 'Will').notes ?? []).some(note => note.includes('Draconic Arrogance'))).toBe(false)
   const markup = (character: Character) => renderToStaticMarkup(<SkillsSection c={character} entries={[]} save={() => {}} part="defense" />)
-  expect(markup(c)).toContain('gain resistance 6')
-  expect(markup({ ...c, dailyFeatUses: { 'Scars of Steel': true } }))
-    .toContain('aria-label="Scars of Steel used" checked=""')
+  expect(markup(c)).not.toContain('Scars of Steel')
+  expect(markup({ ...c, dailyFeatUses: { 'Scars of Steel': true } })).not.toContain('Scars of Steel')
   expect(markup({ ...c, level: 3 })).not.toContain('Scars of Steel used')
 })
 

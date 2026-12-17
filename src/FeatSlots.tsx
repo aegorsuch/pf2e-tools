@@ -1192,6 +1192,21 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                     && <input type="checkbox" aria-label="Come and Get Me active (feat)" checked={isFeatEffectActive(c, 'Come and Get Me')}
                       disabled={!c.raging && !isFeatEffectActive(c, 'Come and Get Me')}
                       onChange={event => save(featEffectChange(c, 'Come and Get Me', event.target.checked))} />}
+                  {(current === 'Desperate Wrath' || descriptionEntry?.name === 'Desperate Wrath') && c.systems.includes('pf2e')
+                    && !!activeFeatsNamed(c, 'Desperate Wrath').length
+                    && <input type="checkbox" aria-label="Desperate Wrath active (feat)" checked={isFeatEffectActive(c, 'Desperate Wrath')}
+                      disabled={!c.raging && !isFeatEffectActive(c, 'Desperate Wrath')}
+                      onChange={event => save(featEffectChange(c, 'Desperate Wrath', event.target.checked))} />}
+                  {(current === 'Scars of Steel' || descriptionEntry?.name === 'Scars of Steel') && c.systems.includes('pf2e')
+                    && !!activeFeatsNamed(c, 'Scars of Steel').length
+                    && <span className="focus-tracker" role="group"
+                      aria-label={`${c.dailyFeatUses?.['Scars of Steel'] ? 0 : 1} of 1 Scars of Steel uses remaining`}>
+                      <button type="button" className="focus-point"
+                        aria-label={`${c.dailyFeatUses?.['Scars of Steel'] ? 'Restore' : 'Spend'} Scars of Steel use 1`}
+                        title={`${c.dailyFeatUses?.['Scars of Steel'] ? 'Restore' : 'Spend'} Scars of Steel use 1`}
+                        aria-pressed={!c.dailyFeatUses?.['Scars of Steel']}
+                        onClick={() => save({ dailyFeatUses: { ...c.dailyFeatUses, 'Scars of Steel': !c.dailyFeatUses?.['Scars of Steel'] } })} />
+                    </span>}
                   {current === 'Telluric Power' && c.systems.includes('pf2e') && !!activeFeatsNamed(c, current).length
                     && <input type="checkbox" aria-label="Telluric Power active (feat)" checked={isFeatEffectActive(c, current)}
                       onChange={event => save(featEffectChange(c, current, event.target.checked))} />}
