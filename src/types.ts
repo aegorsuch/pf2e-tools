@@ -96,6 +96,7 @@ export interface OwnedWeapon {
   briarOakenResilienceActive?: boolean
   stoneraiserUsed?: boolean
   stoneraiserSpent?: number[]
+  songOfTheBowSpent?: number[]
   mowDownSpent?: number[]
   sweepingSlashSpent?: number[]
   shadowDuplicateSpent?: number[]

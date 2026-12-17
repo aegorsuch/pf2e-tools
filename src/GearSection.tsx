@@ -1838,7 +1838,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
       potency: Math.max(weapon.potency, builtIn?.potency ?? 0), striking: Math.max(weapon.striking, builtIn?.striking ?? 0),
       material: stoneraiser ? effective.material : weapon.material,
       runes: [...(stoneraiser ? effective.runes : weapon.runes)].sort() })
-      .filter(([name, value]) => !['id', 'stowed', 'handsHeld', 'handPair', 'quantity', 'thrownSpent', 'stoneraiserUsed', 'stoneraiserSpent', 'sweepingSlashSpent'].includes(name)
+      .filter(([name, value]) => !['id', 'stowed', 'handsHeld', 'handPair', 'quantity', 'thrownSpent', 'stoneraiserUsed', 'stoneraiserSpent', 'sweepingSlashSpent', 'songOfTheBowSpent'].includes(name)
         && value !== undefined && value !== false && !(Array.isArray(value) && value.length === 0))
       .sort(([a], [b]) => a.localeCompare(b))) : undefined
     const group = key && grouped.get(key)
@@ -2456,6 +2456,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const abilities = namedWeaponAbilities(a.entry)
         const dailyActivation = namedSource === "Shadow's Heart"
           ? { name: 'Shadow Duplicate', field: 'shadowDuplicateSpent' as const }
+          : namedSource === "Hunter's Anthem" ? { name: 'Song of the Bow', field: 'songOfTheBowSpent' as const }
           : namedSource === "Ugly Cute's Gift" ? { name: "Ugly Cute's Favor", field: 'uglyCuteFavorSpent' as const }
           : namedSource === 'Skeletal Claw' ? { name: 'Bolster Undead', field: 'skeletalClawSpent' as const }
           : namedSource === 'Bloody Fang' ? { name: 'Sweeping Slash', field: 'sweepingSlashSpent' as const }
@@ -2610,6 +2611,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
               if (count > 1) update(last.id, { quantity: count - 1,
                 thrownSpent: (last.thrownSpent ?? []).filter(index => index < count - 1),
                 stoneraiserSpent: (last.stoneraiserSpent ?? []).filter(index => index < count - 1),
+                ...(last.songOfTheBowSpent ? { songOfTheBowSpent: last.songOfTheBowSpent.filter(index => index < count - 1) } : {}),
                 ...(last.mowDownSpent ? { mowDownSpent: last.mowDownSpent.filter(index => index < count - 1) } : {}),
                 ...(last.sweepingSlashSpent ? { sweepingSlashSpent: last.sweepingSlashSpent.filter(index => index < count - 1) } : {}),
                 ...(last.shadowDuplicateSpent ? { shadowDuplicateSpent: last.shadowDuplicateSpent.filter(index => index < count - 1) } : {}),

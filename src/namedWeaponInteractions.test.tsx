@@ -6,8 +6,77 @@ import { expect, it, vi } from 'vitest'
 import snapshot from '../public/data/aon-pf2e.json?raw'
 import { mapAonHits } from './aon'
 import { homebrewWeapons } from './supplemental'
-import { ArmorList, WeaponList } from './GearSection'
+import { ArmorList, WeaponDamage, WeaponList } from './GearSection'
 import type { Character, ContentEntry } from './types'
+
+it('rolls and combines all mixed poison dice in weapon damage', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<WeaponDamage name="Test weapon" value="4d4+12 piercing" extras={[
+      { source: 'Poison Weapon', value: '2d4 poison' },
+      { source: 'Poison', value: '1d6 poison' },
+      { source: 'Precision', value: '1d6 precision' },
+    ]} />))
+    const roll = container.querySelector<HTMLButtonElement>('[aria-label="Roll Test weapon: Damage"]')!
+    expect(roll.textContent).toBe('Damage 4d4+12 Piercing + 2d4+1d6 Poison + 1d6 Precision')
+    random.mockClear()
+    await act(async () => roll.click())
+    expect(roll.textContent).toContain('3 Poison')
+    expect(random).toHaveBeenCalledTimes(8)
+    await act(async () => roll.click())
+    random.mockReturnValue(0.5)
+    await act(async () => roll.click())
+    expect(roll.textContent).toContain('10 Poison')
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('tracks Song of the Bow uses independently and restores them manually', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
+  const entries = mapAonHits(hits.filter(hit => ['equipment-2867', 'weapon-434', 'weapon-436']
+    .includes(String(hit._id))), 'pf2e')
+  const initial: Character = { id: 'song', name: 'Test', systems: ['pf2e'], level: 15,
+    abilities: { str: 14, dex: 16, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    weapons: [{ id: 'bow', name: "Hunter's Anthem", potency: 0, striking: 0, runes: [], stowed: true, quantity: 2 },
+      { id: 'other', name: "Hunter's Anthem", potency: 0, striking: 0, runes: [], stowed: true, songOfTheBowSpent: [0] }] }
+  let latest = initial
+  function Harness() {
+    const [c, setCharacter] = useState(initial)
+    latest = c
+    return <WeaponList c={c} entries={entries} save={patch => setCharacter(current => ({ ...current, ...patch }))} />
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<Harness />))
+    const tracker = container.querySelector('[aria-label="2 of 3 Song of the Bow uses remaining"]')!
+    expect(tracker).not.toBeNull()
+    const details = tracker.closest('details')!
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Spend Song of the Bow use 2"]')!.click())
+    expect(details.open).toBe(false)
+    expect(latest.weapons?.[0].songOfTheBowSpent).toEqual([1])
+    expect(container.querySelector('[aria-label="1 of 3 Song of the Bow uses remaining"]')).not.toBeNull()
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Restore Song of the Bow use 2"]')!.click())
+    expect(latest.weapons?.[0].songOfTheBowSpent).toEqual([])
+    expect(container.querySelector('[aria-label="2 of 3 Song of the Bow uses remaining"]')).not.toBeNull()
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
+})
 
 it('tracks Bolster Undead daily use without Skeletal Claw critical or temporary-HP controls', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
