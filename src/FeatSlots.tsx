@@ -5,6 +5,8 @@ import { ActionIcon } from './ActionIcon'
 import { RUNESMITH_RUNES } from './runesmithRunes'
 import { DamageRoll, MultipleDamageRoll, rollSpellDamage, rollTreehealerHealing } from './SpellDamage'
 import { PickerDialog } from './PickerDialog'
+import { SpellTraitFilter } from './SpellTraitFilter'
+import { dedicationKeyAbilities, KEY_ABILITY_OPTIONS, matchesKeyAbilities } from './keyAbilityFilter'
 import { ClassChoiceSlot } from './ClassChoiceSlot'
 import { wanderingHeartHeritages } from './heritages'
 import { DeferredContent, DeferredDetails } from './DeferredDetails'
@@ -1009,6 +1011,9 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
           const type = multiclassOnly ? 'dedication'
             : search[`${s.key}:type`] || (currentEntry ? (isDedication(currentEntry) ? 'dedication' : 'archetype') : 'archetype')
           const open = search[`${s.key}:open`] === '1'
+          const keyAbilities = open && picksType && type === 'dedication'
+            ? (search[`${s.key}:keyAbilities`] ?? '').split(',').filter(Boolean) : []
+          const classEntries = keyAbilities.length ? entries.filter(entry => entry.kind === 'class' && !entry.deleted) : []
           const lazy = !!onSearch && !open
           const slotQuery = (open ? search[`${s.key}:query`] ?? '' : '').trim().toLowerCase()
           const investigatorLessonSkills = s.grantedBy === "Investigator's Skillful Lessons"
@@ -1038,6 +1043,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
             && (classArchetype !== 'Avenger' || s.category !== 'class' || s.grantedFeat || (s.displayCategory === 'archetype'
               ? o.id === 'homebrew:dervish-dance-avenger' : o.id !== 'homebrew:dervish-dance-avenger'))
             && (!picksType || (type === 'dedication') === isDedication(o))
+            && (!keyAbilities.length || matchesKeyAbilities(dedicationKeyAbilities(o, classEntries), keyAbilities))
             && (meetsOnly ? variantsFor(o).length > 0 : matchesEntry(o) || variantsFor(o).length > 0)
             && (!skill || o.name !== 'Skill Training' || cachedOptionsFor(o, s, skill).length > 0))
           const sortValue = search[`${s.key}:sort`]
@@ -1357,6 +1363,11 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                           onClick={() => onSearch?.(`${s.key}:type`, value)}>{text}</button>
                       ))}
                     </div>}
+                    {picksType && type === 'dedication' && <SpellTraitFilter label="Key ability" title="Key Abilities"
+                      selected={keyAbilities} traits={KEY_ABILITY_OPTIONS} onChange={values => {
+                        onSearch?.(`${s.key}:keyAbilities`, values.join(','))
+                        onSearch?.(`${s.key}:limit`, '')
+                      }} />}
                     <ul className="feat-modal-list">
                       <li><button type="button" aria-label={`${label} clear`} onClick={() => { choose(s.key, s.category, s.level, ''); onSearch?.(`${s.key}:open`, '') }}>{emptyLabel}</button></li>
                       {(s.category === 'ancestry' || s.key === 'skill:4:0' || picksType && s.grantedBy !== 'Eldritch Trickster') && <li><button type="button" aria-label={`${label} N/A`} onClick={() => { choose(s.key, s.category, s.level, 'N/A'); onSearch?.(`${s.key}:open`, '') }}>N/A</button></li>}

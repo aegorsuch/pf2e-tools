@@ -7,6 +7,7 @@ import { matchesSpellSearch } from './spellSearch'
 import { GearSystemFilter } from './GearSystemFilter'
 import { matchesGearSystem, type GearSystem } from './gearSystem'
 import { sortSpellsByDamage, spellDamageLabel } from './spellDamageTypes'
+import { KEY_ABILITY_OPTIONS, matchesKeyAbilities } from './keyAbilityFilter'
 import type { ContentEntry, GameSystem } from './types'
 
 type Props = Omit<ComponentPropsWithoutRef<'select'>, 'multiple' | 'defaultValue' | 'value'> & {
@@ -29,11 +30,12 @@ type Props = Omit<ComponentPropsWithoutRef<'select'>, 'multiple' | 'defaultValue
   optionSortName?: (value: string) => string | undefined
   optionSpell?: (value: string) => ContentEntry | undefined
   optionSystems?: (value: string) => GameSystem[]
+  optionKeyAbilities?: (value: string) => string[]
 }
 
 const PAGE = 100
 
-export function SearchableSelect({ label, emptyLabel = 'Choose', buttonClassName, onPrepare, onClear, optionCount, alwaysSearchable = false, defaultSortOrder = 'name', filters, hasActiveFilters = false, primaryDetails = false, renderDetails, searchText, optionLevel, optionSortName, optionSpell, optionSystems, children, onChange, value, ...props }: Props) {
+export function SearchableSelect({ label, emptyLabel = 'Choose', buttonClassName, onPrepare, onClear, optionCount, alwaysSearchable = false, defaultSortOrder = 'name', filters, hasActiveFilters = false, primaryDetails = false, renderDetails, searchText, optionLevel, optionSortName, optionSpell, optionSystems, optionKeyAbilities, children, onChange, value, ...props }: Props) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [limit, setLimit] = useState(PAGE)
@@ -65,7 +67,8 @@ export function SearchableSelect({ label, emptyLabel = 'Choose', buttonClassName
       const needsSpell = optionSpell && !!option.value && (textMatch || !!activeQuery || option.value === value)
       const spell = needsSpell ? optionSpell(option.value) : undefined
       const match = textMatch || !!spell && matchesSpellSearch(spell, activeQuery)
-      const traitMatch = !optionSpell || matchesSpellTrait(spell, trait)
+      const traitMatch = optionSpell ? matchesSpellTrait(spell, trait)
+        : !optionKeyAbilities || matchesKeyAbilities(optionKeyAbilities(option.value), trait)
       const systemMatch = system === 'both' || (optionSystems ? optionSystems(option.value).includes(system)
         : !optionSpell || !!spell && matchesGearSystem(spell, system, spell.systems))
       if (spell && match && systemMatch) traitEntries.push(spell)
@@ -91,7 +94,7 @@ export function SearchableSelect({ label, emptyLabel = 'Choose', buttonClassName
             .sort((a, b) => groupOrder.get(a.group)! - groupOrder.get(b.group)!)),
     ] : matching
     return { matches, matching, ordered, traits: spellTraits(traitEntries) }
-  }, [activeQuery, levelFor, open, optionLevel, optionSortName, optionSpell, optionSystems, options, primaryDetails, searchText, sort, system, trait, value])
+  }, [activeQuery, levelFor, open, optionLevel, optionSortName, optionSpell, optionSystems, optionKeyAbilities, options, primaryDetails, searchText, sort, system, trait, value])
   const shown = ordered.slice(0, limit)
   const choose = (next: string) => {
     const control = select.current
@@ -130,6 +133,8 @@ export function SearchableSelect({ label, emptyLabel = 'Choose', buttonClassName
         includeLevel={!!optionLevel} includeDamage={!!optionSpell}
         includeHighestLevel={defaultSortOrder === 'level-desc'} onChange={next => { setSort(next); setLimit(PAGE) }} />}
       {optionSpell && <SpellTraitFilter selected={trait} traits={traits} onChange={next => { setTrait(next); setLimit(PAGE) }} />}
+      {optionKeyAbilities && <SpellTraitFilter label="Key ability" title="Key Abilities" selected={trait}
+        traits={KEY_ABILITY_OPTIONS} onChange={next => { setTrait(next); setLimit(PAGE) }} />}
       {(optionSpell || optionSystems) && <GearSystemFilter value={system} onChange={next => { setSystem(next); setLimit(PAGE) }} />}
       {filters}
       <ul className="feat-modal-list">

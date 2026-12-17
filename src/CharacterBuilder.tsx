@@ -8,6 +8,7 @@ import { AbilitiesContent } from './AbilitiesSection'
 import { Achievements as AchievementsBase } from './Achievements'
 import { EntryDescription } from './EntryDescription'
 import { SearchableSelect } from './SearchableSelect'
+import { classKeyAbilities } from './keyAbilityFilter'
 import { EquipmentSearch as EquipmentSearchBase } from './EquipmentSearch'
 export { EquipmentSearch } from './EquipmentSearch'
 import { CLASS_ARCHETYPES, DEVOTED_BLESSINGS, championBlessing, championDevotionOptions, backgroundSkills, DRUID_ORDERS, activeFeatsNamed, armorClassBreakdown, automaticFeatGrants, classLabel, selectedClassArchetype, selectedSubclass, subclassOptions, subclassSkillChoice, characterClassSkills, ancestryFlaws, characterAncestryLabel, computeAbilities, defenseSummary, equippedShield, featChoiceOptions, freeHeartBackground, hasCyborgHeritage, heritagesFor, inventiveOffensiveChange, isPioneerHuman, isVersatileHeritage, languageAllowance, migrateAdoptedAncestryChoices, migrateAncestralLinguistics, ownedWeapons, parryValue, plannedSlots, rogueRackets, senses, showParryControl, activeHomebrewDedications, homebrewDedication, orphanedArchetypeFeats, syncClassArchetypeDedication, syncOrderExplorerFeats, terrainExpertiseOptions, testSubjectAdaptation, unslottedFeats, type SectionProps } from './builder'
@@ -207,6 +208,7 @@ function Pick({ label, kind, value, options, onChange, ancestry, terrainLore, ba
       <SearchableSelect label={label} aria-label={label} value={selectedValue ?? ''} disabled={disabled} onPrepare={prepare} optionCount={labels.size}
         alwaysSearchable={kind === 'class'}
         optionSystems={kind === 'class' ? name => [...new Set(options.filter(entry => entry.name === name).flatMap(entry => entry.systems))] : undefined}
+        optionKeyAbilities={kind === 'class' ? name => [...new Set(options.filter(entry => entry.name === name).flatMap(classKeyAbilities))] : undefined}
         searchText={kind === 'background' ? name => String(byName.get(name)?.data.feat ?? '') : undefined}
         renderDetails={name => {
           const entry = byName.get(name)

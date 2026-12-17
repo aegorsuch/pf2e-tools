@@ -1,4 +1,6 @@
 import { attunedApparitions, primaryApparition } from './apparitions'
+import { ABILITIES, ABILITY_LABEL, ABILITY_NAMES, parseAbilities, type Ability } from './abilities'
+export { ABILITIES, ABILITY_LABEL, type Ability } from './abilities'
 import { esotericLoreRank, isThaumaturge, regaliaDamageBonus, thaumaturgeEmpowerment, thaumaturgeImplementHands, thaumaturgeImplements, thaumaturgePrerequisiteFeatures, thaumaturgeSkillSlots, thaumaturgeTomeTrainings } from './thaumaturge'
 import { relatedSpellNames } from './spellVariants'
 import { CORPSEFOLK_ATTACKS, CORPSEFOLK_CANTRIPS, CORPSEFOLK_KNIFE_NAME, CORPSEFOLK_LINEAGE_FEATS,
@@ -59,8 +61,6 @@ import { fatalMethodGrants, selectedFatalMethod } from './fatalMethods'
 import { ELEMENTAL_GAUNTLET_SOURCES, UNHOLY_PLATE_HORNS, kukriEnhancementRunes, makeNamedWeaponEntries, namedWeaponBaseName, namedWeaponDamage, namedWeaponEnhancements, withNamedWeaponState } from './namedWeapons'
 export { heritagesFor, isVersatileHeritage } from './heritages'
 
-export type Ability = keyof Character['abilities']
-
 function highestMentalAbility(c: Character, normal: Ability): Ability {
   let best: Ability = ['int', 'wis', 'cha'].includes(normal) ? normal : 'cha'
   for (const ability of ['int', 'wis', 'cha'] as const) {
@@ -71,12 +71,6 @@ function highestMentalAbility(c: Character, normal: Ability): Ability {
 export function innateSpellAbility(c: Character, normal: Ability = 'cha'): Ability {
   return getSettings().innateHighestMental ? highestMentalAbility(c, normal) : normal
 }
-export const ABILITIES: Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha']
-
-export const ABILITY_LABEL: Record<Ability, string> = {
-  str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma',
-}
-
 export const abilityMod = (score: number) => Math.floor((score - 10) / 2)
 export const signed = (n: number) => (n >= 0 ? `+${n}` : String(n))
 
@@ -307,13 +301,7 @@ export interface SectionProps {
 
 // ---------- Ability boosts ----------
 
-const ABILITY_NAMES: Record<string, Ability> = {
-  strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha',
-}
-
 const tokens = (v: unknown) => (typeof v === 'string' ? v.split(',').map((t) => t.trim()).filter(Boolean) : [])
-const parseAbilities = (v: unknown) =>
-  tokens(v).flatMap((t) => (ABILITY_NAMES[t.toLowerCase()] ? [ABILITY_NAMES[t.toLowerCase()]] : []))
 const FREE_BOOST_COUNTS: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6,
 }

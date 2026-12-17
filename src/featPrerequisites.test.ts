@@ -24,6 +24,33 @@ const target = (prerequisite: string) => entry('feat', 'Target', { prerequisite 
 const check = (prerequisite: string, c = base, entries: ContentEntry[] = [], level = c.level) =>
   featPrerequisiteChecker(c, entries, level)(target(prerequisite))
 
+it('recognizes School of Swords membership from an existing Swordmaster Dedication', () => {
+  const membership = 'member of the Pathfinder Society affiliated with the School of Swords'
+  const dedication = entry('feat', 'Swordmaster Dedication', {
+    prerequisite: `Strength 14, Dexterity 14, or Constitution 14; ${membership}`,
+  }, 2, ['Archetype', 'Dedication'])
+  const followup = entry('feat', 'Harrying Strike', { prerequisite: 'Swordmaster Dedication' }, 4, ['Archetype'])
+  const c: Character = { ...base, level: 4, feats: [{ name: dedication.name, type: 'Archetype Feat', level: 2 }] }
+  expect(featPrerequisiteChecker(c, [dedication, followup])(followup)).toEqual({ missing: [], manual: [] })
+  expect(check(membership, { ...c, feats: [] }).manual).toContain(membership)
+  expect(check(membership, { ...c, feats: [{ ...c.feats[0], level: 6 }] }).manual).toContain(membership)
+  expect(featPrerequisiteChecker({ ...c, abilities: { ...c.abilities, str: 10 } }, [dedication, followup])(followup).missing.length).toBeGreaterThan(0)
+})
+
+it('clears the membership prerequisite throughout the official Swordmaster feat chain', () => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  const entries = mapAonHits(hits.filter(hit => hit._source?.name === 'Swordmaster Dedication'
+    || /\bSwordmaster Dedication\b/i.test(String(hit._source?.prerequisite ?? ''))), 'pf2e')
+  const followups = entries.filter(entry => entry.name !== 'Swordmaster Dedication')
+  expect(followups.length).toBeGreaterThan(10)
+  const c: Character = { ...base, feats: [{ name: 'Swordmaster Dedication', type: 'Archetype Feat', level: 2 }] }
+  const checkFeat = featPrerequisiteChecker(c, entries)
+  for (const feat of followups) {
+    const result = checkFeat(feat)
+    expect(result.manual.join(' '), feat.name).not.toContain('School of Swords')
+  }
+})
+
 it('allows Chirurgeon Crafting rank for Medicine prerequisites without changing Medicine proficiency', () => {
   const c: Character = { ...base, className: 'Alchemist', level: 12, subclass: 'Bomber',
     rankOverrides: { Crafting: 2, Medicine: 0 },

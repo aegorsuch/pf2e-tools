@@ -336,6 +336,8 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
   const atom = (text: string, level: number, trail: Set<string>, inheritedRank?: string, survivalForCrafting = false): PrerequisiteCheck | undefined => {
     const facts = context.facts(level)
     const name = key(text).replace(/\.$/, '').replace(/\bki spells\b/, 'qi spells')
+    if (name === 'member of the pathfinder society affiliated with the school of swords'
+      && facts.feats.some(feat => key(feat.name) === 'swordmaster dedication')) return met()
     if (/^master in a (?:recall knowledge skill|skill used to recall knowledge)$/.test(name)) {
       const skills = new Set(['arcana', 'computers', 'crafting', 'medicine', 'nature', 'occultism', 'religion', 'society'])
       return resultFor(Object.entries(facts.buildSkillRanks ?? facts.ranks).some(([skill, rank]) =>

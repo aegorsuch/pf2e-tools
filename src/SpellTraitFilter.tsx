@@ -16,8 +16,9 @@ export function matchesSpellTrait(entry: ContentEntry | undefined, traits: strin
   return traits.every(trait => entry?.traits.some(value => value.trim().toLowerCase() === trait))
 }
 
-export function SpellTraitFilter({ selected, traits, onChange }: {
+export function SpellTraitFilter({ selected, traits, onChange, label = 'Spell traits', title = 'Traits' }: {
   selected: string[]; traits: [string, string][]; onChange: (selected: string[]) => void
+  label?: string; title?: string
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -29,12 +30,12 @@ export function SpellTraitFilter({ selected, traits, onChange }: {
     .filter(([key, label]) => `${key} ${label}`.toLowerCase().includes(query.trim().toLowerCase()))
   const close = () => { setOpen(false); setQuery('') }
   return <>
-    <button type="button" aria-label="Spell traits" aria-haspopup="dialog" aria-expanded={open}
+    <button type="button" aria-label={label} aria-haspopup="dialog" aria-expanded={open}
       onClick={event => {
         setContainer(event.currentTarget.closest('dialog[open]') ?? undefined)
         setOpen(true)
-      }}>{selected.length ? `Traits (${selected.length})` : 'All Traits'}</button>
-    {open && <PickerDialog label="Spell traits picker" searchLabel="Search spell traits" query={query}
+      }}>{selected.length ? `${title} (${selected.length})` : `All ${title}`}</button>
+    {open && <PickerDialog label={`${label} picker`} searchLabel={`Search ${label.toLowerCase()}`} query={query}
       onQuery={setQuery} onClose={close} closeLabel="Done" container={container}>
       <ul className="feat-modal-list gear-trait-options">
         {visible.map(([key, label]) => <li key={key}><label>
