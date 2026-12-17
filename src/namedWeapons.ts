@@ -416,10 +416,9 @@ export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: Ow
   if (typeof source === 'string' && COMPOSITE_LONGBOW_SCALING.includes(source) && getSettings().mammothBowRunes) {
     const at = level ?? entry.level
     const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
-    const prey: Record<string, string> = source === "Hunter's Anthem" ? { named_weapon_prey_rune: at >= 15 ? 'Thundering (Greater)' : 'Thundering' } : {}
     const scaled = [...(at >= 9 ? ['Grievous'] : []), ...(at >= 10 ? [at >= 17 ? 'Impactful (Greater)' : 'Impactful'] : []),
       ...(at >= 20 ? ['Impossible'] : [])]
-    return { ...entry, data: { ...entry.data, ...prey, named_weapon_runes: [...new Set([
+    return { ...entry, data: { ...entry.data, named_weapon_runes: [...new Set([
       ...runes.filter(rune => runeBase(rune) !== 'Impactful' || !scaled.some(added => runeBase(added) === 'Impactful')),
       ...scaled])].join(';') } }
   }
@@ -598,8 +597,7 @@ export function namedWeaponDamage(entry?: ContentEntry) {
     note: 'Only while mounted, against unmounted creatures smaller than your mount.',
   }]
   if (source === "Hunter's Anthem") return [{
-    source, value: '1d6 sonic vs. hunted prey',
-    note: `Requires the Hunt Prey class feature. The ${entry?.data.named_weapon_prey_rune ?? 'Thundering'} rune applies only on Strikes against your prey and does not use a property rune slot.`,
+    source, value: '1d6 sonic vs. hunted prey', note: undefined,
   }]
   if (source === 'Shadowpiercer') return [{
     source, value: '2d6 precision vs. incorporeal or shadow creatures', note: undefined,
