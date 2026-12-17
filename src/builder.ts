@@ -1046,8 +1046,11 @@ export const shieldAlwaysRaisedSource = (c: Character) => shieldParagonActive(c)
 export const shieldRaised = (c: Character) => !!equippedShield(c) && (!!equippedShield(c)?.raised || !!shieldAlwaysRaisedSource(c))
 export const unifiedLegionAllyAcBonus = (c: Character, entries: ContentEntry[]) =>
   isUnifiedLegionShield(equippedShield(c)?.name) && shieldRaised(c) ? raisedShieldBonus(c, entries) : 0
+export const sneakAttackLocked = (c: Character) => c.systems.includes('pf2e') && c.className !== 'Rogue' && c.level >= 6
+  && activeFeatsNamed(c, 'Sneak Attacker').length > 0 && activeFeatsNamed(c, 'Sly Striker').length > 0
 export const isFeatEffectActive = (c: Character, name: string) =>
   !!activeFeatsNamed(c, name).length && (!!c.activeFeatEffects?.includes(name)
+    || name === 'Sneak Attacker' && sneakAttackLocked(c)
     || name === 'Favored Terrain' && !!activeFeatsNamed(c, 'Terrain Master').length)
 
 export function featEffectChange(c: Character, name: string, active: boolean) {

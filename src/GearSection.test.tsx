@@ -7,7 +7,7 @@ import { itemSpells, itemSpellUses } from './itemSpells'
 import { activeAnimalFeatures, armorClass, armorDisplayName, armorUpgradeSlots as resolvedArmorUpgradeSlots,
   automaticArmorUpgradeSlotsUsed, automaticArmorUpgradeUsesSlot, automaticSpecificArmorUpgrades,
   armorUpgradeEntries, effectiveArmor, effectiveHandwraps, effectiveWeapon, eligibleWeaponRunes, equippedWeaponHands, featEffectChange, hardpointWeaponEligible, hasParryWeapon,
-  gearPickerEntries, installedWeaponUpgrades, inventiveOffensiveChange, movementSpeeds, ownedWeapons, parryValue, spellReservoirWeapons,
+  gearPickerEntries, installedWeaponUpgrades, inventiveOffensiveChange, isFeatEffectActive, movementSpeeds, ownedWeapons, parryValue, spellReservoirWeapons,
   resistances, savingThrowBreakdown, senses, spellActiveChange, totalHandCapacity, usesWeaponUpgrades, weaponAttack, weaponEquipped, weaponHands, weaponRuneActive, weaponRuneApplies } from './builder'
 import { INVENTOR_ARMOR_ID } from './grantedArmor'
 import type { Character, ContentEntry, OwnedArmor, OwnedShield, OwnedWeapon } from './types'
@@ -378,6 +378,33 @@ it('toggles archetype Sneak Attack for eligible weapons without stacking Sly Str
   expect(activeStatusNames({ c: active, entries: [pistol] })).toContain('Sneak Attack')
   expect(renderToStaticMarkup(<StatusesContent c={active} entries={[pistol]} save={() => {}} />)).toContain('aria-label="Sneak Attack status"')
   expect(render({ ...active, feats: [] })).not.toContain('1d6 Precision')
+})
+
+it('locks archetype Sneak Attack on with Sly Striker without doubling precision damage', () => {
+  const pistol = { ...weapon, name: 'Test Pistol', data: { weapon_category: 'Martial', weapon_group: 'Firearm',
+    weapon_type: 'Ranged', damage: '1d6 piercing', range: 60 } }
+  const sword = { ...weapon, name: 'Test Sword', data: { weapon_category: 'Martial',
+    weapon_type: 'Melee', damage: '1d8 slashing' } }
+  const c: Character = { ...character([{ name: 'Sneak Attacker', type: 'Archetype Feat', level: 4, slot: 'archetype:4:0' },
+    { name: 'Sly Striker', type: 'Archetype Feat', level: 8, slot: 'archetype:8:0' }]), level: 8,
+    weapons: [{ id: 'pistol', name: pistol.name, potency: 0, striking: 0, runes: [] },
+      { id: 'sword', name: sword.name, potency: 0, striking: 0, runes: [] }] }
+  const markup = renderToStaticMarkup(<WeaponList c={c} entries={[pistol, sword]} save={() => {}} displayOnly />)
+  expect(markup).toContain('Ranged (60) Damage 2d6 Piercing + 1d6 Precision')
+  expect(markup).toContain('Crit Damage 4d6 Piercing + 2d6 Precision')
+  expect(markup).not.toContain('4d6 Precision')
+  expect(markup.split('Roll Test Sword attack')[1]).not.toContain('Precision')
+  expect(activeStatusNames({ c, entries: [pistol] })).toContain('Sneak Attack')
+  expect(renderToStaticMarkup(<StatusesContent c={c} entries={[pistol]} save={() => {}} />))
+    .toMatch(/aria-label="Sneak Attack status"[^>]*disabled=""[^>]*checked=""/)
+  expect(isFeatEffectActive({ ...c, ...featEffectChange(c, 'Sneak Attacker', false) }, 'Sneak Attacker')).toBe(true)
+  const withoutSly = { ...c, feats: c.feats.filter(feat => feat.name !== 'Sly Striker') }
+  expect(activeStatusNames({ c: withoutSly, entries: [pistol] })).not.toContain('Sneak Attack')
+  expect(renderToStaticMarkup(<WeaponList c={withoutSly} entries={[pistol]} save={() => {}} />)).not.toContain('1d6 Precision')
+  expect(activeStatusNames({ c: { ...c, level: 7 }, entries: [pistol] })).not.toContain('Sneak Attack')
+  expect(isFeatEffectActive({ ...c, level: 5, feats: c.feats.map(feat => ({ ...feat, level: 4, slot: 'archetype:4:0' })) }, 'Sneak Attacker')).toBe(false)
+  expect(isFeatEffectActive({ ...c, systems: ['sf2e'] }, 'Sneak Attacker')).toBe(false)
+  expect(isFeatEffectActive({ ...c, className: 'Rogue' }, 'Sneak Attacker')).toBe(false)
 })
 
 it('includes Arbalest critical specialization bleed in the critical damage roll for eligible gunslingers', () => {

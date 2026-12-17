@@ -1,4 +1,4 @@
-import { activeFeatsNamed, activeStance, activeUntamedShiftEffects, armorEntry, armorProficiencyRank, boneShieldActive, conditionValue, crimsonClawUsesVersatileSlashing, dailySpellRank, explorationSpellLocked, equippedShield, featEffectChange, hasHuntPrey, hasParryWeapon, isFeatEffectActive, isSpellActive, knowsSpell, ownedArmors, ownedWeapons, parryValue, selectedFeatEntry, shieldAcBonus, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldRaiseLabel, showParryControl, spellActiveChange, twinnedDefenseActive, warriorLegendWeakness, weaponAttack, weaponEntry, weaponHeld, whirlwindStanceActive, wornArmor, type SectionProps } from './builder'
+import { activeFeatsNamed, activeStance, activeUntamedShiftEffects, armorEntry, armorProficiencyRank, boneShieldActive, conditionValue, crimsonClawUsesVersatileSlashing, dailySpellRank, explorationSpellLocked, equippedShield, featEffectChange, hasHuntPrey, hasParryWeapon, isFeatEffectActive, isSpellActive, knowsSpell, ownedArmors, ownedWeapons, parryValue, selectedFeatEntry, shieldAcBonus, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldRaiseLabel, showParryControl, sneakAttackLocked, spellActiveChange, twinnedDefenseActive, warriorLegendWeakness, weaponAttack, weaponEntry, weaponHeld, whirlwindStanceActive, wornArmor, type SectionProps } from './builder'
 import { activeCatAlly, grantedFeatSpells } from './featSpells'
 import { FavoredTerrainSelector, HardenFleshToggle, RageToggle } from './SkillsSection'
 import { StancesContent } from './StancesSection'
@@ -367,6 +367,7 @@ export function activeStatusNames({ c, entries }: Pick<SectionProps, 'c' | 'entr
       : name === 'Sneak Attacker' ? c.systems.includes('pf2e') && c.className !== 'Rogue' && !!activeFeatsNamed(c, name).length
       : name === 'Telluric Power' || name === 'Raise a Tome' ? c.systems.includes('pf2e') && !!activeFeatsNamed(c, name).length : true)
       .map(name => name === 'Sneak Attacker' ? 'Sneak Attack' : name),
+    ...(sneakAttackLocked(c) ? ['Sneak Attack'] : []),
     ...(c.zealousConvictionRank !== undefined ? ['Zealous Conviction'] : []),
     ...(activeFeatsNamed(c, 'Favored Terrain').length && isFeatEffectActive(c, 'Favored Terrain') ? ['Favored Terrain'] : []),
     ...(['frightened', 'sickened', 'enfeebled', 'doomed', 'drained'] as const).flatMap(name =>
@@ -529,7 +530,7 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
     }] : []),
     ...(c.systems.includes('pf2e') && c.className !== 'Rogue' && activeFeatsNamed(c, 'Sneak Attacker').length ? [{
       name: 'Sneak Attack',
-      element: <label><input type="checkbox" aria-label="Sneak Attack status" checked={isFeatEffectActive(c, 'Sneak Attacker')}
+      element: <label><input type="checkbox" aria-label="Sneak Attack status" checked={isFeatEffectActive(c, 'Sneak Attacker')} disabled={sneakAttackLocked(c)}
         onChange={event => save(featEffectChange(c, 'Sneak Attacker', event.target.checked))} /> Sneak Attack</label>,
     }] : []),
     { name: 'Active stance', element: <StancesContent c={c} entries={entries} save={save} /> },

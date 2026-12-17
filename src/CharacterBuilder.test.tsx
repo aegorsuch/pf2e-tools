@@ -507,6 +507,13 @@ it('shows Sneak Attacker sneak attack in the class section at its correct damage
   expect(sneakAttackerFeature({ ...c, level: 6 })?.description).toContain('1d6')
   expect(sneakAttackerFeature({ ...c, level: 20 })?.description).toContain('1d6')
   expect(sneakAttackerFeature({ ...c, className: 'Rogue' })).toBeUndefined()
+  const sly = { ...c, level: 8, feats: [...c.feats,
+    { name: 'Sly Striker', type: 'Archetype Feat', level: 8, slot: 'archetype:8:0' }] }
+  const lockedHeader = render(sly).split('<strong>Dedications</strong>')[1].split('</summary>')[0]
+  expect(lockedHeader).toMatch(/aria-label="Sneak Attack active \(summary\)"[^>]*disabled=""[^>]*checked=""/)
+  const unlockedHeader = render({ ...sly, level: 7 }).split('<strong>Dedications</strong>')[1].split('</summary>')[0]
+  expect(unlockedHeader).not.toContain('disabled=""')
+  expect(unlockedHeader).not.toContain('checked=""')
   expect(render({ ...c, level: 3 })).not.toContain('>Sneak Attack</button>')
   expect(render({ ...c, level: 3 })).not.toContain('aria-label="Sneak Attack active (summary)"')
 })
