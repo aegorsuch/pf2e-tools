@@ -2067,7 +2067,9 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             .runes.some(rune => runeBaseName(rune) === 'Astral')
         const iruxiRune = c.level >= 15 ? 'Astral (Greater)' : 'Astral'
         const ghostWrangler = !!c.raging && /^fist$/i.test(w.name) && isFeatEffectActive(c, 'Ghost Wrangler')
-        const freeRunes = [...(builtIn?.runes.map(name => ({ name, source: namedSource === "Hunter's Anthem" && runeBaseName(name) === 'Thundering'
+        const freeRunes = [...(builtIn?.runes.map(name => ({ name,
+          slotFree: namedSource === "Hunter's Anthem" && runeBaseName(name) === 'Thundering',
+          source: namedSource === "Hunter's Anthem" && runeBaseName(name) === 'Thundering'
             ? 'Free while Hunt Prey is active, against your prey only (Hunter\'s Anthem)' : `Built into ${String(a.entry?.data.named_weapon_source)}` })) ?? []),
           ...gauntletRunes.map(name => ({ name, source: `Inherited from ${handwrapItem.name}`, slotFree: !limitedGauntletRunes })),
           ...scaleRunes.map(name => ({ name, source: 'Granted by Scale of Igroon' })),
