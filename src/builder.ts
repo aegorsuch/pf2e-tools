@@ -12613,6 +12613,7 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
       runes: enhanced.runes.filter((rune) => weaponRuneApplies(entries, enhanced, rune))
         .slice(0, Math.max(builtIn?.runes.length ?? 0, maxPropertyRunes(enhanced.potency, enhanced.material,
           hasWeaponRuneCapacity(c, weapon, weaponEntry(entries, weapon.name))))) } : enhanced))
+    if (entry?.data.named_weapon_source === "Hunter's Anthem") result = { ...result, material: builtIn?.material }
     if (entry?.data.named_weapon_source === 'Mammoth Bow' && selectedMaterial
       && !builtIn?.material && !weapon.livingWeapon && !weapon.verdantWeapon && !weapon.inventorInnovation && !weapon.osteoArmament)
       result = { ...result, material: selectedMaterial }

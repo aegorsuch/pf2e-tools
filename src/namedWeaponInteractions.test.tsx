@@ -41,6 +41,7 @@ it('rolls and combines all mixed poison dice in weapon damage', async () => {
 
 it('tracks Song of the Bow uses independently and restores them manually', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0.3)
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
   const entries = mapAonHits(hits.filter(hit => ['equipment-2867', 'weapon-434', 'weapon-436']
     .includes(String(hit._id))), 'pf2e')
@@ -63,6 +64,14 @@ it('tracks Song of the Bow uses independently and restores them manually', async
     const tracker = container.querySelector('[aria-label="2 of 3 Song of the Bow uses remaining"]')!
     expect(tracker).not.toBeNull()
     const details = tracker.closest('details')!
+    const roll = container.querySelector<HTMLButtonElement>('[aria-label="Roll Song of the Bow: Damage"]')!
+    expect(roll.textContent).toBe('5d10 Sonic')
+    await act(async () => roll.click())
+    expect(roll.textContent?.trim()).toBe('20 Sonic')
+    expect(details.open).toBe(false)
+    expect(container.querySelector('[aria-label="2 of 3 Song of the Bow uses remaining"]')).not.toBeNull()
+    await act(async () => roll.click())
+    expect(roll.textContent).toBe('5d10 Sonic')
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Spend Song of the Bow use 2"]')!.click())
     expect(details.open).toBe(false)
     expect(latest.weapons?.[0].songOfTheBowSpent).toEqual([1])

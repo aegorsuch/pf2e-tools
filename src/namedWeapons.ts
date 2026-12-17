@@ -369,9 +369,11 @@ const COMPOSITE_LONGBOW_SCALING = ['Mammoth Bow', 'Splithead Bow', "Hunter's Ant
 
 export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: OwnedWeapon, level?: number, huntPrey = false) {
   const state = withScaledNamedWeaponState(entry, weapon, level)
-  if (!state?.data.named_weapon || state.data.named_weapon_source !== "Hunter's Anthem" || !huntPrey) return state
+  if (!state?.data.named_weapon || state.data.named_weapon_source !== "Hunter's Anthem") return state
+  const material = `Peachwood (${(level ?? state.level) >= 18 ? 'High' : 'Standard'}-Grade)`
+  if (!huntPrey) return { ...state, data: { ...state.data, named_weapon_material: material } }
   const runes = String(state.data.named_weapon_runes ?? '').split(';').filter(Boolean)
-  return { ...state, data: { ...state.data, named_weapon_runes: [...runes,
+  return { ...state, data: { ...state.data, named_weapon_material: material, named_weapon_runes: [...runes,
     (level ?? state.level) >= 15 ? 'Thundering (Greater)' : 'Thundering'].join(';') } }
 }
 

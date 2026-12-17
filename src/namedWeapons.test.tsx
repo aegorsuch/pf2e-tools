@@ -1170,6 +1170,20 @@ it('keeps specific bow activation costs and conditional damage rather than grant
   const attack = weaponAttack(c, entries, owned(anthem.name))
   expect(attack.additionalDamage).not.toContainEqual(expect.objectContaining({ value: '1d6 sonic vs. hunted prey' }))
   expect(effectiveWeapon(c, entries, owned(anthem.name)).runes).not.toContain('Thundering')
+  const savedWeapon = { ...owned(anthem.name), material: 'Orichalcum' }
+  for (const [level, material] of [[11, 'Peachwood (Standard-Grade)'], [18, 'Peachwood (High-Grade)']] as const) {
+    const character = { ...c, level, weapons: [savedWeapon] }
+    expect(effectiveWeapon(character, entries, savedWeapon).material).toBe(material)
+    for (const displayOnly of [false, true]) {
+      const markup = renderToStaticMarkup(<WeaponList c={character} entries={entries} save={() => {}} displayOnly={displayOnly} />)
+      expect(markup).not.toContain('aria-label="Weapon material"')
+      expect(markup).not.toContain('aria-label="Remove Peachwood')
+      expect(markup).not.toContain('>Peachwood')
+    }
+  }
+  const giant = { ...c, level: 20, className: 'Barbarian', subclass: 'Giant', giantWeaponId: savedWeapon.id }
+  expect(effectiveWeapon(giant, entries, savedWeapon).material).toBe('Peachwood (High-Grade)')
+  expect(savedWeapon.material).toBe('Orichalcum')
   const hunting = { ...c, huntPreyActive: true }
   for (const [level, dc, rune] of [[11, 24, 'Thundering'], [15, 34, 'Thundering (Greater)']] as const) {
     const markup = renderToStaticMarkup(<WeaponList c={{ ...hunting, level, weapons: [owned(anthem.name)] }} entries={entries} save={() => {}} />)

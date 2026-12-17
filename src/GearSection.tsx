@@ -2519,6 +2519,11 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                   <DamageRoll name="Shadow Duplicate" toggleResult resultOnButton omitDamageLabel
                     damage={{ label: 'Damage', dice: 3, sides: 6, bonus: 16, type: 'slashing' }} />
                 </span>}
+              {namedSource === "Hunter's Anthem" && ability.name === 'Song of the Bow'
+                && <span onClick={event => event.stopPropagation()}>
+                  <DamageRoll name="Song of the Bow" toggleResult resultOnButton omitDamageLabel
+                    damage={{ label: 'Damage', dice: 5, sides: 10, type: 'sonic' }} />
+                </span>}
               {namedSource === "Hunter's Dawn" && ability.name === 'Activation 1' && dawnDamage
                 && <span onClick={event => event.stopPropagation()}><MultipleDamageRoll name="Hunter's Dawn javelin"
                   actions={ability.actions ?? 'Single Action'} damages={[
@@ -2747,12 +2752,12 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             </>}
             {automaticAxeScaling(c, w) && (/^orc necksplitter$/i.test(w.name)
               || c.level >= 18 && enhanced.material === 'Orichalcum') ? null
-              : shieldSource ? null : fixed ? enhanced.material && !/^Orichalcum/.test(enhanced.material) && namedSource !== "Hunter's Dawn" ? <div className="gear-runes">
+              : shieldSource ? null : fixed ? enhanced.material && !/^Orichalcum/.test(enhanced.material) && !["Hunter's Dawn", "Hunter's Anthem"].includes(namedSource) ? <div className="gear-runes">
               <Material name={enhanced.material} entries={entries} equipment="Weapon"
                 source={`Built into ${namedSource || w.name.split(' (')[0]}`} />
             </div> : null : haft ? null : linkedSource ? enhanced.material === 'Orichalcum' ? null
               : <small>{enhanced.material ?? 'Standard'} (from {linkedSource.name})</small>
-              : namedSource === "Hunter's Dawn" ? null
+              : ["Hunter's Dawn", "Hunter's Anthem"].includes(namedSource) ? null
             : corpsefolkCreatedWeapon ? null : unarmed ? alloyMaterial : <div className="row">
               {osteoArmament || namedSource === 'Blade of the Black Sovereign' && a.entry?.data.named_weapon_base === 'Bastard Sword'
                 ? null : card ? <small>playing cards</small> : <>
