@@ -491,14 +491,16 @@ it('shows Devise a Stratagem toggle in the Investigator class header and Statuse
   expect(markup.match(/aria-label="Devise a Stratagem active"/g)).toHaveLength(2)
 })
 
-it('shows Sneak Attacker sneak attack in the class section at its correct damage', () => {
+it('shows Sneak Attacker sneak attack in the Dedications section at its correct damage', () => {
   content.entries = []
   const c: Character = { id: 'sneak-attacker', name: 'Test', systems: ['pf2e'], level: 4, className: 'Fighter',
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
     feats: [{ name: 'Sneak Attacker', type: 'Archetype Feat', level: 4, slot: 'archetype:4:0' }],
     equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
-  expect(render(c)).toContain('>Sneak Attack</button>')
+  const [beforeDedications, fromDedications] = render(c).split('<strong>Dedications</strong>')
+  expect(beforeDedications).not.toContain('>Sneak Attack</button>')
+  expect(fromDedications.split('<strong>Defense</strong>')[0]).toContain('>Sneak Attack</button>')
   const dedicationHeader = render(c).split('<strong>Dedications</strong>')[1].split('</summary>')[0]
   expect(dedicationHeader).toContain('aria-label="Sneak Attack active (summary)"')
   expect(render({ ...c, activeFeatEffects: ['Sneak Attacker'] }).split('<strong>Dedications</strong>')[1].split('</summary>')[0])

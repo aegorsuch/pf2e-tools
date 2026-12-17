@@ -1005,6 +1005,7 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
           </span>}
         </summary>
         <div className="character-section-content">
+          {category === 'archetype' && sneakAttackerFeature(c) && <EntryDescription name="Sneak Attack" entry={sneakAttackerFeature(c)!} className="feat-name" />}
           <SearchableFeatSlots {...section} categories={[category]} title={title} bare plannedFeatSlots={featSlots} />
           {category === 'archetype' && slots.length === 0 && (
             <button type="button" onClick={() => save({ extraSlots: [...c.extraSlots, { category: 'archetype', level: Math.max(2, c.level), count: 1 }] })}>
@@ -1326,7 +1327,6 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
                 { entry: { ...subclass, description: MYSTIC_CONNECTIONS[subclass.name].perfectHarmony }, label: `${subclass.name} Perfect Harmony`, level: 19 },
               ].filter(row => row.level <= c.level) : []),
               ...(c.className === 'Operative' && c.systems.includes('sf2e') ? [{ entry: AIM, label: 'Aim', level: 1 }] : []),
-              ...[sneakAttackerFeature(c)].flatMap(entry => entry ? [{ entry, label: entry.name, level: entry.level }] : []),
               ...(c.className === 'Operative' && c.systems.includes('sf2e') ? [
                 ...(subclass ? [{ entry: subclass, level: 1 }] : []),
                 ...additionalOperativeSpecializations.map(entry => ({ entry, level: featTakenLevel(
