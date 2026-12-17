@@ -561,6 +561,7 @@ it('shows only Dragon Breath formula or rolled damage, without its detail text',
   render(<Harness initial={{ ...character, armors: [own('Dragonhide Full Plate (Primal)')] }} />)
   const roll = screen.getByRole('button', { name: 'Roll Dragon Breath: Damage' })
   expect(roll.textContent).toBe('14d6 Poison')
+  expect(roll.querySelector('.action-cost')).toBeNull()
   expect(container.textContent).toContain('Dragon Breath (DC 36 basic Fortitude, 15-foot Cone)')
   expect(container.textContent).not.toContain('Craft Requirements')
   expect(container.textContent).not.toContain('You unleash a 15-foot cone')

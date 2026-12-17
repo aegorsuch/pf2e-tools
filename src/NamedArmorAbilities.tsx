@@ -4,13 +4,14 @@ import { namedArmorAbilities } from './namedArmor'
 import { DamageRoll } from './SpellDamage'
 import type { ContentEntry } from './types'
 
-export function NamedArmorAbilities({ entry, inlineSummary = false, avatar, activations, damageRolls, uses, hideDetailsFor, abilityLabels }: {
+export function NamedArmorAbilities({ entry, inlineSummary = false, avatar, activations, damageRolls, uses, hideDetailsFor, hideActionIconFor, abilityLabels }: {
   entry?: ContentEntry; inlineSummary?: boolean
   avatar?: { active: boolean; disabled: boolean; toggle: () => void }
   activations?: Record<string, { label: string; active?: boolean; disabled?: boolean; toggle: () => void }>
   damageRolls?: Record<string, Omit<ComponentProps<typeof DamageRoll>, 'actions'>>
   uses?: Record<string, ReactNode>
   hideDetailsFor?: string[]
+  hideActionIconFor?: string[]
   abilityLabels?: Record<string, string>
 }) {
   const abilities = namedArmorAbilities(entry)
@@ -29,7 +30,7 @@ export function NamedArmorAbilities({ entry, inlineSummary = false, avatar, acti
             aria-label={activations[ability.name].label} aria-pressed={!!activations[ability.name].active}
             disabled={activations[ability.name].disabled}
             onClick={event => { event.preventDefault(); event.stopPropagation(); activations[ability.name].toggle() }}><ActionIcon actions={ability.actions} /></button>}
-          <DamageRoll {...damageRolls[ability.name]} actions={activations?.[ability.name] ? undefined : ability.actions} /></span>
+          <DamageRoll {...damageRolls[ability.name]} actions={activations?.[ability.name] || hideActionIconFor?.includes(ability.name) ? undefined : ability.actions} /></span>
         : activations?.[ability.name]
         ? <button type="button" className={`spell-action-button${activations[ability.name].active ? ' on' : ''}`}
           aria-label={activations[ability.name].label} aria-pressed={!!activations[ability.name].active}

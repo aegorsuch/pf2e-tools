@@ -235,6 +235,7 @@ export function SpecificArmorAbilities({ entry, armor, c, entries, save, update 
   return <div className="col">
     <NamedArmorAbilities entry={entry} inlineSummary activations={activations} uses={uses} damageRolls={damageRolls}
       hideDetailsFor={source === 'Dragonplate' ? ['Dragon Breath'] : undefined}
+      hideActionIconFor={source === 'Dragonplate' ? ['Dragon Breath'] : undefined}
       abilityLabels={source === 'Dragonplate' && DRAGON_BREATH[String(entry.data.named_armor_dragon_tradition)]
         ? { 'Dragon Breath': `Dragon Breath (DC 36 basic ${DRAGON_BREATH[String(entry.data.named_armor_dragon_tradition)].save}, 15-foot Cone)` }
         : undefined} />
