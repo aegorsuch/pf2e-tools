@@ -10851,7 +10851,7 @@ export function canAttachWeapon(entries: ContentEntry[], weapon: OwnedWeapon) {
 export const SHIELD_ATTACHED_WEAPONS = ['Shield Boss', 'Shield Pistol', 'Shield Spikes'] as const
 export function shieldAttachmentOptions(shield: Pick<OwnedShield, 'name'>) {
   if (!shieldAllowsAttachments(shield) || isKlarShield(shield.name) || isUnifiedLegionShield(shield.name)) return []
-  return SHIELD_ATTACHED_WEAPONS.filter(name => !isScaleOfIgroonShield(shield.name) || name !== 'Shield Pistol')
+  return SHIELD_ATTACHED_WEAPONS
 }
 function shieldAttachedWeapon(shield: OwnedShield) {
   const weapon = shield.attachedWeapon

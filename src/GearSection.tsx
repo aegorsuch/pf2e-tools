@@ -7,7 +7,7 @@ import {
 import { newId } from './db'
 import { hasPersonalUpgradeSlot, aldoriDuelingSwordRunes, armorUpgradeEntries, armorUpgradeEntry, automaticArmorUpgradeUsesSlot, automaticAxeRunes, automaticAxeScaling, blessedShieldBenefit, canEquipShield, canRaiseShield, championBlessings, clanPistolRunes, combinationWeaponRunes, earthbreakerRunes, explosiveDogslicerRunes, energyShieldingVariantId, equippedHands, equippedOtherShield, forceFieldStats, hasDeityWeaponGrant, hasInvestedTrait, hasLimitedGauntletRunes, investedArmor, investedHandwraps, isEnergyShieldingUpgrade, isFavoredWeapon, rogueRackets, isKlarShield, myrmidonPhaseShield, orcKnuckleDaggerRunes, sanguineKlarWeaponRunes, scaleOfIgroonBoss, scaleOfIgroonSpikes, scaleOfIgroonWeaponRunes, shieldSpikesWoundingRunes, shieldAllowsAttachments, shieldAllowsUpgrades, shieldAttachmentOptions, shieldAttachmentSource, shieldBraceEligible, shieldEquipChange, weaponEntry } from './builder'
 import { confirmRemoval } from './confirmRemoval'
-import { hasArmorEntrenchMelee, isAncestralEmbrace, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isIncendiaryArmor, isLibraryRobes, isMountainArmor, isSanguineKlar, RED_CLOAK_OF_THE_INHERITOR, scaledNamedArmorDescription, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS } from './namedArmor'
+import { hasArmorEntrenchMelee, isAncestralEmbrace, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isIncendiaryArmor, isLibraryRobes, isMountainArmor, isSanguineKlar, isScaleOfIgroonShield, RED_CLOAK_OF_THE_INHERITOR, scaledNamedArmorDescription, scaleOfIgroonName, scalingBastionRuneFamilies, SCALE_OF_IGROON_FORTRESS } from './namedArmor'
 import { SourceNote } from './Info'
 import { EntryDescription } from './EntryDescription'
 import { damageGroupingType, DamageRoll, MultipleDamageRoll, spellDamage } from './SpellDamage'
@@ -3031,7 +3031,9 @@ export function ShieldAttachment({ c, entries, save, shield }: SectionProps & { 
       if (current) confirmRemoval(`attached weapon "${current.name}"`, apply)
       else apply()
     }}>
-      <option value="">{equippedGauntlet ? 'None' : 'Shield Bash (default)'}</option>
+      {isScaleOfIgroonShield(shield.name)
+        ? <option value="" disabled hidden>Select weapon</option>
+        : <option value="">{equippedGauntlet ? 'None' : 'Shield Bash (default)'}</option>}
       {current && !options.some(name => name === current.name) && <option value={current.name} disabled>{current.name} (unavailable)</option>}
       {options.map(name => <option key={name}>{name}</option>)}
     </select>

@@ -3177,37 +3177,43 @@ it.each(['Lesser', 'Moderate', 'Major'] as const)('protects installed %s reinfor
   expect(unblessed).toContain(`aria-label="Remove Reinforcing Rune (${rune}) rune"`)
 })
 
-it('limits Scale of Igroon construction without a recovery button', () => {
+it.each(['Scale of Igroon', 'Scale of Igroon Fortress Shield', 'Scale of Igroon (Fortress Shield)'])(
+  'offers Shield Pistol instead of a Shield Bash option for %s', shieldName => {
   const entries = ['Shield Spikes', 'Shield Pistol', 'Shield Boss'].map(name => ({ ...weapon, id: name, name }))
   let c: Character = { ...character([]), weapons: [],
-    shield: { id: 'scale', name: 'Scale of Igroon', hardness: 20, hp: 160, damage: 6, raised: false,
+    shield: { id: 'scale', name: shieldName, hardness: 20, hp: 160, damage: 6, raised: false,
       material: { name: 'Orichalcum' }, reinforcingRune: 'Supreme' } }
   const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
   const markup = () => renderToStaticMarkup(<ArmorList c={c} entries={entries} save={save} part="shield" />)
   const headers = () => [
     ArmorList({ c, entries, save, part: 'shield' }), ShieldEquipment({ c, entries, save }),
   ].map(tree => renderToStaticMarkup(findElement(tree, element => element.type === 'strong')!))
-  expect(markup()).toContain('>Scale of Igroon Shield</button>')
+  if (shieldName === 'Scale of Igroon') expect(markup()).toContain('>Scale of Igroon Shield</button>')
   for (const header of headers()) expect(header).toContain(' 154/160</strong>')
   expect(markup()).not.toContain('Shield material')
   expect(markup()).not.toContain('Reinforcing Rune')
   expect(markup()).not.toContain('Orichalcum')
   expect(markup()).toContain('>Shield Boss</option>')
   expect(markup()).toContain('>Shield Spikes</option>')
-  expect(markup()).not.toContain('Shield Pistol')
+  expect(markup()).toContain('>Shield Pistol</option>')
+  expect(markup()).not.toContain('Shield Bash (default)')
   expect(markup()).not.toContain('>+4 HP</button>')
   expect(markup()).not.toContain('aria-label="Recover 4 HP (start of wielder’s turn)"')
   const attachment = findElement(ShieldAttachment({ c, entries, save, shield: c.shield! }), e => e.type === 'select')!
   const select = (name: string) => (attachment.props.onChange as (event: { target: { value: string } }) => void)({ target: { value: name } })
-  select('Shield Pistol')
-  expect(c.shield?.attachedWeapon).toBeUndefined()
   select('Shield Spikes')
   const attached = ownedWeapons(c, entries).find(w => w.attachedTo === 'scale')!
   expect(attached.name).toBe('Shield Spikes')
   expect(effectiveWeapon(c, entries, attached).material).toBe('Orichalcum')
   expect(renderToStaticMarkup(<WeaponList c={c} entries={entries} save={save} />)).not.toContain('Orichalcum')
   c = { ...c, shield: { ...c.shield!, attachedWeapon: { ...c.shield!.attachedWeapon!, name: 'Shield Pistol' } } }
-  expect(ownedWeapons(c, entries).find(w => w.attachedTo === 'scale')?.name).toBe('Shield Bash')
+  expect(ownedWeapons(c, entries).find(w => w.attachedTo === 'scale')?.name).toBe('Shield Pistol')
+  expect(markup()).toContain('>Shield Pistol</option>')
+  c = { ...c, shield: { ...c.shield!, attachedWeapon: undefined } }
+  const pistolSelect = findElement(ShieldAttachment({ c, entries, save, shield: c.shield! }), e => e.type === 'select')!
+  ;(pistolSelect.props.onChange as (event: { target: { value: string } }) => void)({ target: { value: 'Shield Pistol' } })
+  expect(c.shield?.attachedWeapon?.name).toBe('Shield Pistol')
+  expect(ownedWeapons(JSON.parse(JSON.stringify(c)), entries).find(w => w.attachedTo === 'scale')?.name).toBe('Shield Pistol')
 })
 
 it.each([[5, '123/128'], [999, '0/128'], [-5, '128/128']] as const)(
