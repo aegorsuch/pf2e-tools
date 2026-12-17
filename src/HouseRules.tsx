@@ -150,7 +150,7 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
   { key: 'presenceIntensifierDaily', label: 'Presence Intensifier Daily Suggestion',
     description: 'Presence Intensifier casts scaling Suggestion once per day and qualifies for Finely Tuned.' },
   { key: 'timedAugmentationsFinelyTuned', label: 'Finely Tuned Timed Augmentations',
-    description: 'Finely Tuned can grant Shrieking Modulator or Nihili Gaze one additional activation per day.' },
+    description: 'Finely Tuned can grant Shrieking Modulator, Nihili Gaze, or Dragon Gland one additional activation per day.' },
   { key: 'testSubjectDatajackScaling', label: 'Test-Subject Datajack Scaling',
     description: 'The granted Datajack upgrades to Tactical at level 4, Advanced at level 8, and homebrew Superior at level 15.' },
   { key: 'androidAugmented', label: 'Android Augmented Dedication',

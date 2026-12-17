@@ -61,7 +61,7 @@ import { fulminatingShotDamage } from './fulminatingShot'
 import { ANCESTRAL_AVATAR } from './battleForms'
 import { spellActiveChange } from './builder'
 import { shieldEntry } from './builder'
-import { augmentationBaseDailyUses, augmentationLimitSources, hasDermalPlating, intensifiedElementDamage, isQuantumMultitoolAppendage, isQuickChargeHand, isShriekingModulator, timedAugmentationFamily, testSubjectDatajack } from './builder'
+import { augmentationBaseDailyUses, augmentationLimitSources, dragonGlandStats, dragonGlandType, DRAGON_GLAND_TYPES, hasDermalPlating, intensifiedElementDamage, isDragonGland, isQuantumMultitoolAppendage, isQuickChargeHand, isShriekingModulator, timedAugmentationFamily, testSubjectDatajack } from './builder'
 import { ancestralAvatarUsageKey, charmedSmileUsageKey, cloakingSkinUsageKey, itemSpells, itemSpellUses, itemSpellUsesChange, presenceIntensifierUsageKey, regenerativeRuneSpliceUsageKey } from './itemSpells'
 import { AUTOMATIC_JETPACK_ID, armorUpgradeSlots, automaticArmorUpgradeSlotsUsed, automaticSpecificArmorUpgrades, jetpackSpeed } from './builder'
 import { weaponGradeFamily } from './builder'
@@ -597,6 +597,9 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
   const traits = [...new Map(installable.flatMap(entry => entry.traits.map(value => [value.trim().toLowerCase(), value.trim()] as const))
     .filter(([key]) => key)).entries()].sort((a, b) => a[1].localeCompare(b[1]))
   const shownOptions = installable.filter(entry => !trait || entry.traits.some(value => value.trim().toLowerCase() === trait))
+  const choices = shownOptions.flatMap(entry => isDragonGland(entry.name)
+    ? DRAGON_GLAND_TYPES.map(type => ({ entry, name: `${entry.name} (${type})`, value: `${entry.id}::${type}` }))
+    : [{ entry, name: entry.name, value: entry.id }])
   return <section className="equipment-group" aria-label="Augmentations">
     {!hideHeading && <h4>Augmentations <AugmentationCapacity c={c} /></h4>}
     {standardUsed > limit && <small role="status">Installed augmentations exceed your current implant limit.</small>}
@@ -622,15 +625,26 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
       const count = /^Bone Blade(?:\s*\([^)]*\))?$/i.test(item.name)
         ? installed.filter(other => other.name === item.name && other.entryId === item.entryId && other.slot === item.slot).length : 1
       const shriek = isShriekingModulator(item.name)
+      const gland = isDragonGland(item.name)
+      const glandType = gland && dragonGlandType(item.name)
+      const glandStats = gland && dragonGlandStats(item.name, c.level)
       const shriekGrade = /\((Tactical|Advanced|Superior)\)$/i.exec(item.name)?.[1].toLowerCase()
       const shriekLevel = Math.max(c.level, shriekGrade === 'superior' ? 19 : shriekGrade === 'advanced' ? 15 : shriekGrade === 'tactical' ? 9 : 3)
       const gazeGrade = /\((Advanced|Superior)\)$/i.test(item.name)
-      const timedAction = shriek ? 'Shriek' : 'Decompressing Stare'
-      const cooldown = shriek ? '10-minute' : gazeGrade || c.level >= 14 ? '1-minute' : '1-hour'
+      const timedAction = shriek ? 'Shriek' : gland ? 'Exhale' : 'Decompressing Stare'
+      const cooldown = shriek || gland ? '10-minute' : gazeGrade || c.level >= 14 ? '1-minute' : '1-hour'
       return <li key={item.id}><div className="rune"><EntryDescription name={item.name} entry={entry} entries={entries} />
         {shriek && <DamageRoll name="Shriek" actions="Two Actions" showFormula toggleResult resultOnButton omitDamageLabel
           damage={{ label: 'Damage', dice: shriekLevel >= 19 ? 8 : shriekLevel >= 15 ? 5 : shriekLevel >= 9 ? 3 : 1,
             sides: 10, type: 'sonic' }} />}
+        {gland && !glandType && <select aria-label="Dragon Gland damage type" value="" onChange={event => {
+          const type = DRAGON_GLAND_TYPES.find(option => option === event.target.value)
+          if (type) save({ augmentations: installed.map(existing => existing.id === item.id
+            ? { ...existing, name: `${existing.name} (${type})` } : existing) })
+        }}><option value="">Choose damage type</option>{DRAGON_GLAND_TYPES.map(type => <option key={type}>{type}</option>)}</select>}
+        {glandType && glandStats && <DamageRoll name="Exhale" actions="Single Action" showFormula toggleResult resultOnButton omitDamageLabel
+          damage={{ label: 'Damage', dice: glandStats.dice, sides: 6, type: glandType.toLowerCase(),
+            note: `15-foot cone; DC ${glandStats.dc} basic Reflex` }} />}
         {count > 1 && <span aria-label={`${count} ${item.name}`}> ×{count}</span>}
         {/^\s*Neural Dampener(?:\s*\((?:Commercial|Tactical|Advanced)\))?\s*$/i.test(item.name) && <label>
           <input type="checkbox" aria-label="Raise Mental Defenses" checked={!!item.mentalDefenseActive}
@@ -724,11 +738,11 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
     })}</ul>
     {installable.length > 0 && <div className="augmentation-add"><SearchableSelect aria-label="Add augmentation" value="" primaryDetails
       hasActiveFilters={!!trait}
-      optionLevel={value => shownOptions.find(entry => entry.id === value)?.level}
+      optionLevel={value => choices.find(choice => choice.value === value)?.entry.level}
       renderDetails={value => {
-        const entry = shownOptions.find(option => option.id === value)
-        return entry && <span className="picker-spell-name"><EntryDescription name={entry.name} entry={entry} entries={entries}
-          character={c} buttonSuffix={` (level ${entry.level})`} deferDetails /></span>
+        const choice = choices.find(option => option.value === value)
+        return choice && <span className="picker-spell-name"><EntryDescription name={choice.name} entry={choice.entry} entries={entries}
+          character={c} buttonSuffix={` (level ${choice.entry.level})`} deferDetails /></span>
       }}
       filters={<>
         <label>Trait{' '}<select aria-label="Filter augmentations by trait" value={trait} onChange={event => setTrait(event.target.value)}>
@@ -736,17 +750,18 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
           {traits.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
         </select></label>
       </>} onChange={event => {
-      const chosen = installable.find(entry => entry.id === event.target.value)
-      if (!chosen) return
+      const choice = choices.find(option => option.value === event.target.value)
+      if (!choice) return
+      const chosen = choice.entry
       const singleBlade = /^Bone Blade(?:\s*\([^)]*\))?$/i.test(chosen.name)
         && installed.filter(item => /^Bone Blade(?:\s*\([^)]*\))?$/i.test(item.name)).length === 1
         ? c.weapons?.find(weapon => weapon.id === 'sf2e:augmentation:bone-blade') : undefined
-      save({ augmentations: [...installed, { id: newId(), entryId: chosen.id, name: chosen.name, slot: augmentationExemption(chosen) ?? 'standard' }],
+      save({ augmentations: [...installed, { id: newId(), entryId: chosen.id, name: choice.name, slot: augmentationExemption(chosen) ?? 'standard' }],
         ...(singleBlade ? { weapons: [...(c.weapons ?? []).filter(weapon => !/^sf2e:augmentation:bone-blade(?:-twin-[12])?$/.test(weapon.id)),
           { ...singleBlade, id: 'sf2e:augmentation:bone-blade-twin-1', name: 'Bone Blade (1)' }] } : {}) })
     }}>
       <option value="">+</option>
-      {shownOptions.map(entry => <option value={entry.id} key={entry.id}>{entry.name} (level {entry.level})</option>)}
+      {choices.map(choice => <option value={choice.value} key={choice.value}>{choice.name} (level {choice.entry.level})</option>)}
     </SearchableSelect></div>}
     {!!activeFeatsNamed(c, 'Thresher Ko-1 Frame').length && <>
       <label>Dermal plating grade{' '}<select aria-label="Dermal plating grade" value={dermalGrade.name} onChange={event => {
@@ -1995,6 +2010,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const plate = w.id === GAUNTLET.id ? gauntlet?.armor : undefined
         const builtIn = namedWeaponEnhancements(a.entry)
         const namedSource = String(a.entry?.data.named_weapon_source ?? '')
+        const mammothMaterialChoice = namedSource === 'Mammoth Bow' && !builtIn?.material
+          && !w.livingWeapon && !w.verdantWeapon && !w.inventorInnovation && !w.osteoArmament
         const members = memberByLeader.get(w.id) ?? [w]
         const stackable = !!c.weapons?.some(weapon => weapon.id === w.id) && !attachmentSource && !w.cheekStored
           && !isLockedWeapon(c, w.name, entries, w.id)
@@ -2193,6 +2210,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             && weaponCriticalSpecialization(c, a)
           const specialization = ownSpecialization || inheritedSpecialization
           const group = String(summary.attack.entry?.data.weapon_group ?? '').trim()
+          const huntedSpecialization = !specialization && c.className === 'Ranger' && c.level >= 5
+            && !c.huntPreyActive && ['Simple', 'Martial', 'Unarmed'].includes(weaponCategory(summary.attack.entry))
           const dcText = dc === undefined ? `save against your ${arcaneFists ? 'spell' : 'class'} DC` : `DC ${dc}`
           const diceCount = Number(/^(\d+)d/.exec(summary.attack.damage ?? '')?.[1] ?? 1)
           const grievous = summary.weapon.runes.some(rune => runeName(rune) === 'Grievous'
@@ -2224,6 +2243,10 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           if (avengerCondition) specializationEffect = `If the target is off-guard: ${specializationEffect}`
           const groupEffect = [
             ...(specializationEffect ? [{ source: tekko || corpsefolkBrawling ? 'Brawling' : group, text: specializationEffect }] : []),
+            ...(huntedSpecialization && groupEffects[groupKey]
+              ? [{ source: group, text: `Against your hunted prey: ${groupEffects[groupKey]}` }] : []),
+            ...(huntedSpecialization && /^(?:knife|dart|crossbow)$/i.test(group)
+              ? [{ source: group, text: `Against your hunted prey: 1d${groupKey === 'crossbow' ? 8 : 6}${summary.attack.item > 0 ? `+${summary.attack.item}` : ''} persistent bleed damage.` }] : []),
             ...(summary.attack.entry?.id === 'pf2e:graft:venom-glands'
               ? [{ source: 'Venom Glands', text: 'The target is sickened 1.' }] : []),
           ]
@@ -2724,15 +2747,15 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 ? null : card ? <small>playing cards</small> : <>
               {grantedClanWeapon ? (enhanced.material ?? 'Orichalcum') === 'Orichalcum' ? null : <div className="gear-runes">
                 <Material name={enhanced.material ?? 'Orichalcum'} entries={entries} equipment="Weapon" source="Granted Dwarf clan weapon" />
-              </div>               : enhanced.material ? enhanced.material === 'Orichalcum' && (livingWeapon || plate || innovation || giantWeapon
+              </div>               : enhanced.material && !(mammothMaterialChoice && !w.material && enhanced.material === 'Orichalcum') ? enhanced.material === 'Orichalcum' && !mammothMaterialChoice && (livingWeapon || plate || innovation || giantWeapon
                 || materialGranted
                 || namedSource === "South Wind's Scorch Song"
                 || w.verdantWeapon && canUseVerdantWeapon
                 || builtIn?.material === enhanced.material) ? null : <div className="gear-runes">
                 <Material name={enhanced.material} entries={entries} equipment={plate ? 'Armor' : 'Weapon'}
-                  source={plate ? `Inherited from ${plate.name}` : giantWeapon ? 'Granted by Giant Instinct' : innovation ? 'Granted by Weapon Innovation' : livingWeapon ? 'Granted by Living Weapon'
+                  source={mammothMaterialChoice && w.material ? undefined : plate ? `Inherited from ${plate.name}` : giantWeapon ? 'Granted by Giant Instinct' : innovation ? 'Granted by Weapon Innovation' : livingWeapon ? 'Granted by Living Weapon'
                     : builtIn?.material === enhanced.material ? `Built into ${namedSource}` : materialGranted ? `Granted by ${w.name}` : 'Granted by Verdant Weapon'}
-                  onRemove={materialGranted || livingWeapon || plate || innovation || giantWeapon || w.verdantWeapon && canUseVerdantWeapon || builtIn?.material === enhanced.material ? undefined : () =>
+                  onRemove={!mammothMaterialChoice && (materialGranted || livingWeapon || plate || innovation || giantWeapon || w.verdantWeapon && canUseVerdantWeapon || builtIn?.material === enhanced.material) ? undefined : () =>
                     update(w.id, { material: undefined, ...(upgradeWeapon ? {} : { runes: w.runes.slice(0, propertyRuneLimit(enhanced.potency)) }) })} />
               </div> : plate ? <small>Standard (from {plate.name})</small> : a.entry?.systems.includes('sf2e') || /^spraysling$/i.test(w.name) ? null : <span>Material{' '}
                 <SearchableSelect aria-label="Weapon material" value="" onChange={(e) => {
@@ -3365,7 +3388,7 @@ export function ArmorList({ c, entries, save, part = 'all', hideSummaryShieldHea
               </div>
             )}
             <div className="row">
-              {!slithermawBane && !isScalingHideArmor(a.name) && (automaticArmorOrichalcum(c, entry) ? <div className="gear-runes">
+              {!slithermawBane && entry?.data.named_armor_source !== 'Dragonplate' && !isScalingHideArmor(a.name) && (automaticArmorOrichalcum(c, entry) ? <div className="gear-runes">
                 <Material name="Orichalcum" entries={entries} equipment="Armor" source="Automatic upgrade" />
               </div> : entry?.data.named_armor_material === 'Keep Stone' ? <div className="gear-runes">
                 <Material name="Keep Stone" entries={entries} equipment="Armor" source="Built into armor" />

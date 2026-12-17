@@ -165,7 +165,8 @@ export function withUpgradedGradedGear(c: Character, entries: ContentEntry[]): C
     const best = upgraded(group, group?.find(entry => entry.id === item.entryId), c.level)
     if (!best || best.id === item.entryId) return item
     changed = true
-    return { ...item, entryId: best.id, name: best.name,
+    const glandType = /^Dragon Gland(?: \((?:Commercial|Tactical|Advanced|Superior|Elite|Ultimate)\))? \((Acid|Cold|Electricity|Fire|Sonic)\)$/i.exec(item.name)?.[1]
+    return { ...item, entryId: best.id, name: glandType ? `${best.name} (${glandType})` : best.name,
       ...(NECROLUNG_NAME.test(item.name) ? { slot: best.level >= 3 ? 'standard' : 'exempt' } : {}) }
   })
   const upgradeIds = (ids: string[] | undefined) => ids?.map(id => {

@@ -105,8 +105,11 @@ export const isSlithermawBane = (name?: string) =>
   name === "Slithermaw's Bane" || name === "Slithermaw's Bane (Artifact)"
 export const isImmortalBastion = (name?: string) =>
   !!name && ['Immortal Bastion Plate', 'Immortal Full Plate', 'Immortal Breastplate', 'Immortal Bastion'].includes(name)
+export const isDragonhideFullPlate = (name?: string) =>
+  !!name && /^(?:Dragonplate(?: Full Plate)?|Dragonhide Full Plate)(?: \((?:Arcane|Divine|Occult|Primal)\))?$/i.test(name)
 export const scalingBastionRuneFamilies = (name?: string): readonly string[] =>
-  name && isScalingHideArmor(name) ? ['Fortification', 'Moonweave', 'Sunweave',
+  isDragonhideFullPlate(name) ? ['Fortification', 'Moonweave', 'Sunweave']
+    : name && isScalingHideArmor(name) ? ['Fortification', 'Moonweave', 'Sunweave',
     ...(SCALING_HIDE_BUILT_IN_RUNES[scalingHideArmorName(name)] ?? []).flatMap(rune =>
       [rune, `Energy-Resistant: ${rune.replace(/ Resistant$/, '')}`])]
     : name && isScalingGrisantianArmor(name) ? ['Moonweave', 'Sunweave', 'Invisibility',
@@ -310,6 +313,11 @@ export function scaleInheritorPlate(entry: ContentEntry | undefined, level: numb
   const fortification = specialRunes ? specialRunes.some(rune => rune.startsWith('Fortification')) : level >= 12
   const highhelm = isHighhelmPlate(entry.name)
   const immortal = isImmortalBastion(entry.name)
+  if (isDragonhideFullPlate(entry.name)) {
+    return { ...entry, data: { ...entry.data, named_armor_runes: '',
+      automatic_property_runes: automaticArmigerRunes(level).filter(rune => !rune.startsWith('Advancing')).join(';'),
+      ...(fortification ? { bulk: Number(entry.data.bulk) + 1, strength: Number(entry.data.strength) + 1 } : {}) } }
+  }
   if (isBoneAccoutrements(entry.name)) {
     return { ...entry, data: { ...entry.data,     named_armor_runes: '',
       automatic_property_runes: boneAccoutrementsRunes(level).join(';') } }

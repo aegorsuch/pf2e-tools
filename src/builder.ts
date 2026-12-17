@@ -38,7 +38,7 @@ import { activePotionEffects } from './potions'
 import { DHAMPIR_FANGS, VENOM_SPUR, TENGU_BITE, TENGU_DOGFANG_BITE, ANIMAL_FEATURE_CLAWS, ANIMAL_FEATURE_JAWS, ANIMAL_FEATURES, ARMOR_GAUNTLETS, ATTACHED_WEAPONS, CAIRN_FIST, FIRE_TALON, SHADOW_GRASP, WIND_CRASH, VITALITY_BLAST, DEVOURING_TENTACLE, CROWN_FANGS, FOREST_VINES, CLAN_DAGGER, CLAN_DAGGER_DEXTERITY, CLAN_PISTOL, FIST, GAUNTLET, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_GRADES, IRON_FIST, FIRST_WORLD_ARMAMENTS, FLESHWARP_LIVING_WEAPONS, AUTOMATON_CLAW, AUTOMATON_PINCER, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, ENERGY_BLAST, SKYFIRE_WING, ORC_TUSKS, ORC_KNUCKLE_DAGGER_DEXTERITY, OVERSIZED_THROW, PERSISTENT_SPELLS, SHIELD_BASH, SPARK_FIST, SUPPLEMENTAL_WEAPONS, UNTAMED_CLAWS, UNTAMED_JAWS } from './supplemental'
 import { warmaskSource, WARMASK_SOURCES } from './warmask'
 import { armorModifications, armorOverdriveActive, inventorArmorResistances } from './inventorArmor'
-import { hasArmorEntrenchMelee, HEAVY_HIDE_ARMOR, isAncestralEmbrace, isBoneAccoutrements, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isLibraryRobes, isNamedArmor, isScalingClothing, isScalingGrisantianArmor, isScalingHideArmor, isSpecialBreastplate, isSanguineKlar, isScaleOfIgroonShield, isSlithermawBane, libraryRobesRank, makeNamedArmorEntries, makeNamedShieldEntry, namedArmorEnhancements, namedArmorRuneLimit, RED_CLOAK_OF_THE_INHERITOR, scaleInheritorPlate, scaleOfIgroonName, scalingBastionRuneFamilies, scalingHideArmorName, SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR } from './namedArmor'
+import { hasArmorEntrenchMelee, HEAVY_HIDE_ARMOR, isAncestralEmbrace, isBoneAccoutrements, isDragonhideFullPlate, isHighhelmPlate, isImmortalBastion, isInheritorPlate, isLibraryRobes, isNamedArmor, isScalingClothing, isScalingGrisantianArmor, isScalingHideArmor, isSpecialBreastplate, isSanguineKlar, isScaleOfIgroonShield, isSlithermawBane, libraryRobesRank, makeNamedArmorEntries, makeNamedShieldEntry, namedArmorEnhancements, namedArmorRuneLimit, RED_CLOAK_OF_THE_INHERITOR, scaleInheritorPlate, scaleOfIgroonName, scalingBastionRuneFamilies, scalingHideArmorName, SCALE_OF_IGROON_FORTRESS, SCALE_OF_IGROON_KLAR } from './namedArmor'
 import { hasWeaponRuneCapacity, weaponWithModifications } from './inventorWeapon'
 import { modularDamageModes, weaponWithMode, weaponWithModularDamage } from './weaponModes'
 import { MAGIC_TRADITIONS, minorMagicSpells as baseMinorMagicSpells } from './minorMagic'
@@ -3209,8 +3209,25 @@ export const isQuantumMultitoolAppendage = (name: string) =>
   /^quantum multitool appendage(?:\s*\((?:commercial|tactical)\))?$/i.test(name.trim())
 export const isShriekingModulator = (name: string) =>
   /^shrieking modulator(?:\s*\((?:commercial|tactical|advanced|superior)\))?$/i.test(name.trim())
+export const DRAGON_GLAND_TYPES = ['Acid', 'Cold', 'Electricity', 'Fire', 'Sonic'] as const
+export const isDragonGland = (name: string) =>
+  /^dragon gland(?:\s*\((?:commercial|tactical|advanced|superior|elite|ultimate)\))?(?:\s*\((?:acid|cold|electricity|fire|sonic)\))?$/i.test(name.trim())
+export const dragonGlandType = (name: string) =>
+  DRAGON_GLAND_TYPES.find(type => new RegExp(`\\(${type}\\)$`, 'i').test(name.trim()))
 export const timedAugmentationFamily = (name: string) => isShriekingModulator(name) ? 'Shrieking Modulator'
-  : /^nihili gaze(?:\s*\((?:commercial|tactical|advanced|superior)\))?$/i.test(name.trim()) ? 'Nihili Gaze' : undefined
+  : /^nihili gaze(?:\s*\((?:commercial|tactical|advanced|superior)\))?$/i.test(name.trim()) ? 'Nihili Gaze'
+    : isDragonGland(name) ? 'Dragon Gland' : undefined
+
+export function dragonGlandStats(name: string, level: number) {
+  if (!isDragonGland(name)) return undefined
+  const grades = [
+    { name: 'Commercial', level: 1, dice: 1, dc: 15 }, { name: 'Tactical', level: 2, dice: 2, dc: 16 },
+    { name: 'Advanced', level: 7, dice: 4, dc: 23 }, { name: 'Superior', level: 12, dice: 6, dc: 29 },
+    { name: 'Elite', level: 17, dice: 10, dc: 37 }, { name: 'Ultimate', level: 20, dice: 14, dc: 43 },
+  ]
+  const named = grades.find(grade => name.toLowerCase().includes(`(${grade.name.toLowerCase()})`))
+  return grades.filter(grade => grade.level <= Math.max(level, named?.level ?? 1)).at(-1)
+}
 
 export function hasDailyAugmentationActivation(entry: ContentEntry) {
   if (entry.systems.includes('sf2e') && /^Charmed Smile(?: \((?:Commercial|Tactical|Advanced)\))?$/i.test(entry.name))
@@ -3628,6 +3645,12 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
     return [...new Set(entries.filter(entry => entry.kind === 'weapon' && !entry.deleted && weaponCategory(entry) === 'Advanced'
       && entry.systems.some(system => c.systems.includes(system))).map(entry => String(entry.data.weapon_group ?? '').trim())
       .filter(group => group && !used.has(group.toLowerCase())))].sort((a, b) => a.localeCompare(b))
+  }
+  if (name === 'Martial Exercise' && c.systems.includes('pf2e')) {
+    return [...new Set(entries.filter(entry => entry.kind === 'weapon' && !entry.deleted
+      && entry.systems.includes('pf2e') && weaponCategory(entry) !== 'Unarmed')
+      .map(entry => String(entry.data.weapon_group ?? '').trim()).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b))
   }
   if (name === 'Order Explorer') return availableOrders(c, index)
   if (name === 'Mercy') {
@@ -8059,7 +8082,7 @@ export function weaponRanks(c: Character, entries: ContentEntry[]) {
 }
 
 function weaponTraining(c: Character, entries: ContentEntry[], weapon: OwnedWeapon, entry = weaponEntry(entries, weapon.name, weapon.id),
-  highestRank = false, firmwareLanguages = technomancerFirmwareLanguages(c, entries)) {
+  highestRank = false, firmwareLanguages = technomancerFirmwareLanguages(c, entries), excludeMartialExercise = false) {
   const category = weaponCategory(entry)
   const advancedTraining = category === 'Advanced' && weaponProficiencyGrants(c, entries)
     .some((grant) => !grant.martial && [entry?.name, entry?.data.named_weapon_base].some(name => typeof name === 'string'
@@ -8121,11 +8144,25 @@ function weaponTraining(c: Character, entries: ContentEntry[], weapon: OwnedWeap
     && /^Explosive Dogslicer(?: \((?:Melee|Ranged)\))?$/i.test(entry?.name ?? weapon.name)
     ? Math.max(...Object.values(ranks), ['Fighter', 'Gunslinger'].includes(c.className ?? '')
       ? c.level >= 13 ? 4 : c.level >= 5 ? 3 : 2 : 0) : 0
+  const martialExercise = !excludeMartialExercise && c.systems.includes('pf2e') && ['Simple', 'Martial'].includes(category)
+    && activeFeatsNamed(c, 'Martial Exercise').some(feat => feat.choice?.trim()
+      && feat.choice.trim().toLowerCase() === String(entry?.data.weapon_group ?? '').trim().toLowerCase())
+  const martialExerciseRank = martialExercise ? memoForCharacter(c, entries, 'martialExerciseWeaponRank', 'rank', () => {
+    let best = Math.max(ranks.Simple, ranks.Martial, ranks.Advanced)
+    for (const candidate of entries) {
+      if (best >= 4) break
+      if (candidate.kind !== 'weapon' || candidate.deleted || !candidate.systems.includes('pf2e')
+        || weaponCategory(candidate) === 'Unarmed') continue
+      const sample: OwnedWeapon = { id: candidate.id, name: candidate.name, potency: 0, striking: 0, runes: [] }
+      best = Math.max(best, weaponTraining(c, entries, sample, candidate, false, firmwareLanguages, true).rank)
+    }
+    return best >= 2 ? best : 0
+  }) : 0
   const rank = Math.max(category === 'Unarmed' ? 1 : 0, ranks[category], familiarCategory ? ranks[familiarCategory] : 0,
     unconventionalCategory ? ranks[unconventionalCategory] : 0, innovationCategory ? ranks[innovationCategory] : 0,
     familiarity?.trained ? 1 : 0, expertise ? Math.max(...Object.values(baseWeaponRanks(c, entries))) : 0,
     advancedTraining ? c.level >= 11 ? 2 : 1 : 0, groupTraining ? ranks.Martial : 0, avengerRank, clericRank, vindicatorRank, operativeRank, gunslingerFirearmRank, professionalRank,
-    warriorLegendRank, techFirmwareRank, swordsGoblinRank, alchemistBombRank, dedicationBombRank,
+    warriorLegendRank, techFirmwareRank, swordsGoblinRank, alchemistBombRank, dedicationBombRank, martialExerciseRank,
     highestRank ? Math.max(...Object.values(ranks)) : 0)
   const proficiencySources = [
     { name: category, rank: Math.max(category === 'Unarmed' ? 1 : 0, ranks[category]) },
@@ -8136,6 +8173,7 @@ function weaponTraining(c: Character, entries: ContentEntry[], weapon: OwnedWeap
     ...(expertise ? [{ name: 'Weapon expertise', rank: Math.max(...Object.values(baseWeaponRanks(c, entries))) }] : []),
     ...(advancedTraining ? [{ name: 'Weapon Proficiency feat', rank: c.level >= 11 ? 2 : 1 }] : []),
     ...(groupTraining ? [{ name: 'Advanced Weapon Training', rank: ranks.Martial }] : []),
+    ...(martialExerciseRank ? [{ name: 'Martial Exercise', rank: martialExerciseRank }] : []),
     ...(avengerRank ? [{ name: 'Avenger favored weapon', rank: avengerRank }] : []),
     ...(clericRank ? [{ name: 'Cleric favored weapon', rank: clericRank }] : []),
     ...(vindicatorRank ? [{ name: 'Vindicator favored weapon', rank: vindicatorRank }] : []),
@@ -11237,7 +11275,8 @@ function effectiveArmorBase(c: Character, entries: ContentEntry[], armor: OwnedA
       }
       const automatic = automaticArmorFundamentals(c.level, namedEntry)
       const automaticRunes = automaticArmorPropertyRunes(namedEntry)
-        const fixedMaterial = isBoneAccoutrements(armor.name) ? scaledMaterial('Grisantian Hide', c.level, 'Armor')
+        const fixedMaterial = isDragonhideFullPlate(armor.name) ? 'Dragonhide'
+          : isBoneAccoutrements(armor.name) ? scaledMaterial('Grisantian Hide', c.level, 'Armor')
           : isHighhelmPlate(armor.name) ? 'Keep Stone' : isLibraryRobes(armor.name) || isSpecialBreastplate(armor.name) ? undefined : 'Orichalcum'
         const builtIn = isSpecialBreastplate(armor.name) ? named.runes : []
         const fixed = isSpecialBreastplate(armor.name)
@@ -12343,6 +12382,7 @@ export function effectiveWeapon(c: Character, entries: ContentEntry[], weapon: O
   return isCorpsefolkCreatedWeapon(weapon.id) ? { ...effective, material: undefined } : effective
 }
 function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: OwnedWeapon, inheritGauntletRunes = true): OwnedWeapon {
+  const selectedMaterial = weapon.material
   if (weapon.id === UNHOLY_PLATE_HORNS.id) return { ...weapon, potency: 2, striking: 0, runes: [], material: undefined }
   if (BATTLE_FORM_WEAPONS.some(entry => entry.id === weapon.id))
     return { ...weapon, potency: 0, striking: 0, runes: [], material: undefined }
@@ -12559,10 +12599,13 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
     }
     if (entry?.data.named_weapon_source === "Hunter's Dawn") enhanced = { ...enhanced, material: builtIn?.material }
     if (entry?.data.named_weapon_source === 'Spiral Athame') enhanced = { ...enhanced, runes: enhanced.runes.slice(0, 3) }
-    const result = withBlessedArmament(c, entries, withFavoredWeaponProgression(c, entries, weapon.id === GAUNTLET.id ? { ...enhanced,
+    let result = withBlessedArmament(c, entries, withFavoredWeaponProgression(c, entries, weapon.id === GAUNTLET.id ? { ...enhanced,
       runes: enhanced.runes.filter((rune) => weaponRuneApplies(entries, enhanced, rune))
         .slice(0, Math.max(builtIn?.runes.length ?? 0, maxPropertyRunes(enhanced.potency, enhanced.material,
           hasWeaponRuneCapacity(c, weapon, weaponEntry(entries, weapon.name))))) } : enhanced))
+    if (entry?.data.named_weapon_source === 'Mammoth Bow' && selectedMaterial
+      && !builtIn?.material && !weapon.livingWeapon && !weapon.verdantWeapon && !weapon.inventorInnovation && !weapon.osteoArmament)
+      result = { ...result, material: selectedMaterial }
     const limitedGauntletRunes = hasLimitedGauntletRunes(result, entry)
     const limit = limitedGauntletRunes ? Math.min(4, maxPropertyRunes(result.potency, result.material,
       hasWeaponRuneCapacity(c, weapon, entry))) : undefined

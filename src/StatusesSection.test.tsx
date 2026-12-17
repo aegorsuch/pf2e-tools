@@ -252,6 +252,7 @@ it('controls Come and Get Me from statuses while raging', () => {
   c = { ...c, raging: true }
   findToggle(content(), 'Come and Get Me status')!({ target: { checked: true } })
   expect(c.activeFeatEffects).toContain(feat.name)
+  expect(renderToStaticMarkup(content())).toMatch(/aria-label="Come and Get Me status" checked=""/)
   expect(activeStatusNames({ c: c, entries: [feat] }).join(', ')).toContain('Come and Get Me')
   findToggle(content(), 'Come and Get Me status')!({ target: { checked: false } })
   expect(c.activeFeatEffects).not.toContain(feat.name)

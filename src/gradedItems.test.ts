@@ -13,6 +13,19 @@ const item = (name: string, level: number, data: Record<string, unknown> = {}): 
 } as unknown as ContentEntry)
 
 describe('graded gear follows character level', () => {
+  it('preserves Dragon Gland damage type across automatic grade changes', () => {
+    const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
+    const entries = mapAonHits(hits.filter(hit => /^Dragon Gland(?: \((?:Commercial|Tactical|Advanced|Superior|Elite|Ultimate)\))?$/
+      .test(String(hit._source?.name))), 'sf2e')
+    const base = entries.find(entry => entry.name === 'Dragon Gland')!
+    const c = { level: 1, equipment: [], augmentations: [
+      { id: 'gland', entryId: base.id, name: 'Dragon Gland (Fire)', slot: 'standard' },
+    ] } as unknown as Character
+    for (const [level, name] of [[1, 'Dragon Gland (Fire)'], [7, 'Dragon Gland (Advanced) (Fire)'],
+      [20, 'Dragon Gland (Ultimate) (Fire)']] as const)
+      expect(withUpgradedGradedGear({ ...c, level }, entries).augmentations?.[0].name).toBe(name)
+    expect(c.augmentations?.[0].name).toBe('Dragon Gland (Fire)')
+  })
   const entries = [item('Speed Suspension (Commercial)', 4), item('Speed Suspension (Tactical)', 8), item('Speed Suspension (Advanced)', 12),
     item('Everair Mask (Lesser)', 2, { item_category: 'Worn Items' }), item('Everair Mask (Moderate)', 6, { item_category: 'Worn Items' })]
 

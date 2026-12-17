@@ -7,7 +7,8 @@ const NAMES: Record<string, string> = {
   'Containment Contraption': 'Containment Contraption Full Plate',
   'Deep Sea Plate': 'Deep Sea Full Plate',
   'Dragon Turtle Armor': 'Dragon Turtle Full Plate',
-  Dragonplate: 'Dragonplate Full Plate',
+  Dragonplate: 'Dragonhide Full Plate',
+  'Dragonplate Full Plate': 'Dragonhide Full Plate',
   'Forgotten Shell': 'Forgotten Shell Full Plate',
   'Gleaming Cuirass': 'Gleaming Cuirass Full Plate',
   'Glorious Plate': 'Glorious Full Plate',
@@ -120,7 +121,11 @@ const OMITTED_GRADES = new Set([
   'Victory Plate (Greater)',
 ])
 const canonicalNames = new Set(Object.values(NAMES))
-export const additionalArmorName = (name: string) => NAMES[normalize(name)] ?? name
+export const additionalArmorName = (name: string) => {
+  const normalized = normalize(name)
+  const dragonplate = /^Dragonplate Full Plate \((Arcane|Divine|Occult|Primal)\)$/i.exec(normalized)
+  return dragonplate ? `Dragonhide Full Plate (${dragonplate[1]})` : NAMES[normalized] ?? name
+}
 const SCALING_WOOD_ARMORS: Record<string, string> = {
   'Tales in Timber Wooden Breastplate (Greater)': 'Tales in Timber Wooden Breastplate',
   'Tales in Timber Wooden Breastplate (Major)': 'Tales in Timber Wooden Breastplate',
@@ -249,7 +254,7 @@ export function prepareAdditionalArmor(item: ContentEntry, entries: ContentEntry
   return { ...item, name: additionalArmorName(source), description, data: {
     ...item.data, named_armor_source: family, item_activation_actions: actions,
     ...(SCALING_WOOD_ARMORS[additionalArmorName(source)] ? { named_armor_resolver_only: true } : {}),
-    ...(["Hero's Plate", 'Victory Plate', 'Plate of Yled'].includes(family) ? { automatic_fundamentals: true } : {}),
+    ...(["Hero's Plate", 'Victory Plate', 'Plate of Yled', 'Dragonplate'].includes(family) ? { automatic_fundamentals: true } : {}),
     ...(family === "Hero's Plate" ? { resistances: 'mental=5', named_armor_fear_bonus: 1 } : {}),
     ...(source === 'Gleaming Cuirass' ? { named_armor_material: 'Silver (Standard-Grade)' } : {}),
     ...(source === 'Dragonplate' ? { named_armor_material: 'Dragonhide' } : {}),

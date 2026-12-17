@@ -224,14 +224,11 @@ export function SensesAndSpeed({ c, entries, save }: SectionProps) {
         note="After you Cast a non-cantrip Spell, you can smell ethereal, extradimensional, incorporeal, or otherwise insubstantial creatures and objects as an imprecise sense." />}
       {!!activeFeatsNamed(c, 'Stalking Feline Mask').length && <SourceNote source="Stalking Feline Mask"
         note="Immediately after you Cast a non-cantrip Spell with the shadow or darkness trait, Hide or Sneak as a free action if you meet its normal requirements." />}
-      {!!activeFeatsNamed(c, 'Sense Allies').length && <SourceNote source="Sense Allies"
-        note="Willing allies you are aware of within 60 feet are hidden instead of undetected; DC 5 flat check to target a hidden willing ally within 60 feet." />}
       {c.systems.includes('pf2e') && isFeatEffectActive(c, 'Augment Senses') && <SourceNote source="Augment Senses"
         note="You cannot be flanked. Seek creatures in a 60-foot cone or 30-foot burst; Seek hidden objects in a 15-foot square. Ends at the start of your next turn." />}
       {!!activeFeatsNamed(c, 'Fire Lung').length && <SourceNote source="Fire Lung"
         note="Breathe normally in ash and smoke; ignore concealment from smoke. Recover from persistent fire on DC 10, or DC 5 with particularly effective assistance." />}
-      {c.raging && !!activeFeatsNamed(c, 'Supernatural Senses').length && <SourceNote source="Supernatural Senses"
-        note="When targeting a concealed or hidden opponent, the flat check DC is 3 or 9, respectively." />}</small>
+      </small>
     <small>Speed: {speeds.map((movement, index) => {
       const bonuses = movement.name === 'Land' && !movement.source?.startsWith('Mounted: ') ? speedBonuses(c, entries) : []
       return <span key={movement.name}>
@@ -262,18 +259,8 @@ export function SensesAndSpeed({ c, entries, save }: SectionProps) {
       {c.systems.includes('sf2e') && c.className === 'Operative' && !!activeFeatsNamed(c, 'Tactical Advance').length
         && <SourceNote source="Tactical Advance"
           note={`If not encumbered, spend 1 action to Stride up to ${speed(c, entries)} feet without triggering reactions. ${activeFeatsNamed(c, 'Unhindered Advance').length ? 'Ignore difficult and greater difficult terrain during this movement.' : ''}`} />}
-      {!!activeFeatsNamed(c, 'Sudden Charge').length && <SourceNote source="Sudden Charge"
-        note={`Move twice, then make a melee Strike if an enemy is within reach. Maximum distances: ${speeds.map(movement => `${movement.name} ${movement.feet * 2} feet`).join('; ')}.`} />}
-      {c.raging && !!activeFeatsNamed(c, 'No Escape').length && <SourceNote source="No Escape"
-        note={`When an enemy within reach attempts to move away, follow it as a reaction, keeping it in reach until it stops or you have moved your full Speed: ${speeds.map(movement => `${movement.name} ${movement.feet} feet`).join('; ')}.`} />}
       {c.raging && !!activeFeatsNamed(c, "Predator's Pounce").length && <SourceNote source="Predator's Pounce"
         note={`While unarmored or wearing light armor, Stride up to ${speed(c, entries)} feet, then Strike.`} />}
-      {!!activeFeatsNamed(c, 'Sudden Leap').length && <SourceNote source="Sudden Leap"
-        note={`Leap, High Jump, or Long Jump and make a melee Strike during the jump. High and Long Jump use Long Jump distance rules, up to ${speed(c, entries) * 2} feet.`} />}
-      {c.raging && !!activeFeatsNamed(c, 'Furious Sprint').length && <SourceNote source="Furious Sprint"
-        note={`Stride in a straight line up to ${speed(c, entries) * 5} feet with two actions or ${speed(c, entries) * 8} feet with three actions. Balance can replace a Stride using Athletics.`} />}
-      {c.raging && !!activeFeatsNamed(c, 'Determined Dash').length && <SourceNote source="Determined Dash"
-        note={`Ignore Speed penalties and difficult or greater difficult terrain while Striding up to ${speed(c, entries, { ignorePenalties: true }) * 2} feet with two actions or ${speed(c, entries, { ignorePenalties: true }) * 3} feet with three actions. Balance can use Athletics.`} />}
       {uplifting && <SourceNote source="Uplifting Winds"
         note={`When flying and casting an air or electricity spell, Fly Speed ${uplifting.feet} feet (+10 status, nonstacking); immediately Fly up to half that Speed.`} />}
       {!!activeFeatsNamed(c, 'Sky Master Mask').length && <SourceNote source="Sky Master Mask"

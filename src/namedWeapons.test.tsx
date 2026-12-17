@@ -58,6 +58,14 @@ const c: Character = {
 }
 const owned = (name: string): OwnedWeapon => ({ id: 'bow', name, potency: 0, striking: 0, runes: [] })
 
+it('applies Martial Exercise with the full Pathfinder weapon catalog', () => {
+  const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
+  const entries = mapAonHits(hits, 'pf2e')
+  const character: Character = { ...c, className: 'Gunslinger', level: 5,
+    feats: [{ name: 'Martial Exercise', type: 'Archetype Feat', level: 4, choice: 'Sword' }] }
+  expect(weaponAttack(character, entries, owned('Longsword')).rank).toBe(3)
+})
+
 it('provides the four official named sawtooth sabers and their activations', () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pfSnapshot)
   const names = ['Blood-Drinker', 'Bloodstride Blade', 'Crimson Bluff', 'Fleshrender']
@@ -935,6 +943,13 @@ it('implements Stoneraiser Javelin and Heat-seeking Harpoon from their official 
     expect(javelinMarkup).toContain('4d4 piercing')
     expect(javelinMarkup).toContain('DC 28 Reflex')
     expect(javelinMarkup).toContain('Spend Stoneraiser Javelin use 1')
+    const huntedMarkup = renderToStaticMarkup(<WeaponList c={{ ...c, className: 'Ranger', level: 10, huntPreyActive: true, weapons: [owned(javelin)] }}
+      entries={entries} save={() => {}} displayOnly={displayOnly} />)
+    expect(huntedMarkup).toContain('1d6+2 Persistent Bleed')
+    const unhuntedMarkup = renderToStaticMarkup(<WeaponList c={{ ...c, className: 'Ranger', level: 10, weapons: [owned(javelin)] }}
+      entries={entries} save={() => {}} displayOnly={displayOnly} />)
+    expect(unhuntedMarkup).toContain('Against your hunted prey: 1d6+2 persistent bleed damage.')
+    expect(unhuntedMarkup).not.toContain('1d6+2 Persistent Bleed')
     const scaledMarkup = renderToStaticMarkup(<WeaponList c={{ ...c, level: 17, weapons: [owned(javelin)] }}
       entries={entries} save={() => {}} displayOnly={displayOnly} />)
     expect(scaledMarkup).toContain('>Impactful (Greater)</button>')
@@ -1098,6 +1113,27 @@ it.each([
       expect(markup).toContain('Mammoth Composite Longbow (Large)')
       expect(markup).toContain('1d6 Force')
     }
+    const deity: ContentEntry = { ...bow('Erastil', false), kind: 'deity',
+      data: { favored_weapon: 'Composite Longbow' } }
+    const vindicator = { ...character, className: 'Ranger', subclass: 'Vindication', deity: 'Erastil', level: 20 }
+    const withDeity = [...entries, deity]
+    expect(isFavoredWeapon(vindicator, withDeity, name)).toBe(true)
+    expect(effectiveWeapon(vindicator, withDeity, owned(name)).material).toBe('Orichalcum')
+    expect(renderToStaticMarkup(<WeaponList c={vindicator} entries={withDeity} save={() => {}} />))
+      .toContain('aria-label="Weapon material"')
+    let editing: Character = vindicator
+    const save = (patch: Partial<Character>) => { editing = { ...editing, ...patch } }
+    changeControl(WeaponList({ c: editing, entries: withDeity, save }), 'Weapon material', 'Peachwood')
+    const chosen = editing.weapons![0]
+    expect(chosen.material).toBe('Peachwood')
+    expect(effectiveWeapon(vindicator, withDeity, chosen).material).toBe('Peachwood')
+    expect(renderToStaticMarkup(<WeaponList c={{ ...vindicator, weapons: [chosen] }} entries={withDeity} save={() => {}} />))
+      .toContain('aria-label="Remove Peachwood material"')
+    const giant = { ...character, className: 'Barbarian', subclass: 'Giant', giantWeaponId: 'bow' }
+    expect(effectiveWeapon(giant, entries, owned(name)).material).toBe('Orichalcum')
+    expect(effectiveWeapon(giant, entries, chosen).material).toBe('Peachwood')
+    expect(renderToStaticMarkup(<WeaponList c={giant} entries={entries} save={() => {}} />))
+      .toContain('aria-label="Weapon material"')
     const previous = getSettings().mammothBowRunes
     onTestFinished(() => updateSettings({ mammothBowRunes: previous }))
     updateSettings({ mammothBowRunes: false })
@@ -1146,6 +1182,13 @@ it('applies Wintershot fundamental and Frost runes, preserves upgrades, and show
   for (const displayOnly of [false, true]) {
     const markup = renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [weapon] }} entries={catalog} save={() => {}} displayOnly={displayOnly} />)
     expect(markup).toContain('1d6 Cold')
+    expect(markup).toContain('Frost (Greater): DC 34 Fortitude or slowed 1')
+    const huntedMarkup = renderToStaticMarkup(<WeaponList c={{ ...c, className: 'Ranger', level: 10, huntPreyActive: true, weapons: [weapon] }}
+      entries={catalog} save={() => {}} displayOnly={displayOnly} />)
+    expect(huntedMarkup).toContain('Bow: If the target is adjacent to a surface')
+    const unhuntedMarkup = renderToStaticMarkup(<WeaponList c={{ ...c, className: 'Ranger', level: 10, weapons: [weapon] }}
+      entries={catalog} save={() => {}} displayOnly={displayOnly} />)
+    expect(unhuntedMarkup).toContain('Bow: Against your hunted prey: If the target is adjacent to a surface')
     const activations = [...markup.matchAll(/<details>([\s\S]*?)<\/details>/g)].map(match => match[1])
       .filter(text => !text.startsWith('<summary>Summary '))
     expect(activations).toHaveLength(3)

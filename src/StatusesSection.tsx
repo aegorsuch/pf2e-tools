@@ -937,7 +937,7 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
   return <div className="character-section-content">
     <div className="condition-controls" role="group" aria-label="Statuses">
       {controls.map(control => {
-        const entry = !['Cloud Array', 'Heroic Defiance', 'Hunt Prey', 'Aim', 'Inventive Offensive'].includes(control.name)
+        const entry = !['Cloud Array', 'Come and Get Me', 'Heroic Defiance', 'Hunt Prey', 'Aim', 'Inventive Offensive'].includes(control.name)
           && !spellControls.some(spell => spell.name === control.name) && statusActionEntry(c, entries, control.name)
         return <div className="status-row" key={control.name}>{entry ? <>
           {control.name === 'Harden Flesh' && <><input type="checkbox" aria-label="Harden Flesh status"

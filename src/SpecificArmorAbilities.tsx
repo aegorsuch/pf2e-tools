@@ -113,7 +113,9 @@ export function SpecificArmorAbilities({ entry, armor, c, entries, save, update 
   if (source === 'Mantis Plate') damage('Mandible Vambraces', { label: 'Additional damage', dice: 6, sides: 6, type: 'piercing', note: 'On a successful melee Strike; DC 30 basic Reflex save' })
   if (source === 'Dragonplate') {
     const breath = DRAGON_BREATH[String(entry.data.named_armor_dragon_tradition)]
-    if (breath) damage('Dragon Breath', { label: 'Damage', dice: 14, sides: 6, type: breath.type, note: `DC 36 basic ${breath.save} save; 15-foot cone` })
+    if (breath) damageRolls['Dragon Breath'] = { name: 'Dragon Breath',
+      damage: { label: 'Damage', dice: 14, sides: 6, type: breath.type }, disabled: !armor.worn,
+      toggleResult: true, showFormula: true, resultOnButton: true, omitDamageLabel: true, hideTitle: true }
   }
   if (source === 'Gleaming Cuirass') uses['Face Me'] = <span className="row" onClick={event => event.stopPropagation()}>
     {uses['Face Me']}
@@ -231,7 +233,11 @@ export function SpecificArmorAbilities({ entry, armor, c, entries, save, update 
         : { equipment: restoreArmorEquipment(c.equipment, item.item) })
   }
   return <div className="col">
-    <NamedArmorAbilities entry={entry} inlineSummary activations={activations} uses={uses} damageRolls={damageRolls} />
+    <NamedArmorAbilities entry={entry} inlineSummary activations={activations} uses={uses} damageRolls={damageRolls}
+      hideDetailsFor={source === 'Dragonplate' ? ['Dragon Breath'] : undefined}
+      abilityLabels={source === 'Dragonplate' && DRAGON_BREATH[String(entry.data.named_armor_dragon_tradition)]
+        ? { 'Dragon Breath': `Dragon Breath (DC 36 basic ${DRAGON_BREATH[String(entry.data.named_armor_dragon_tradition)].save}, 15-foot Cone)` }
+        : undefined} />
     {source === 'Life-Saver Mail' && <label><input type="checkbox" aria-label="Life-Saver light active"
       disabled={!armor.worn} checked={!active.includes('Light Suppressed')}
       onChange={event => update({ namedArmorActive: event.target.checked

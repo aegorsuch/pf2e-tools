@@ -518,11 +518,67 @@ it('makes requested full plates wearable with original aliases, correct AC, and 
 })
 
 it('preserves canonical armor names in picker labels without repeating base armor', () => {
-  for (const name of ["Autumn's Embrace", "Greater Hero's Plate", 'Dragonplate Full Plate (Arcane)',
+  for (const name of ["Autumn's Embrace", "Greater Hero's Plate", 'Dragonhide Full Plate (Arcane)',
     'Tales in Timber (Greater)', 'Vernai Shell']) {
     const armor = armorEntry(character, entries, name)!
     expect(specificMagicItemName(armor)).toBe(armor.name)
   }
+})
+
+it('renames Dragonplate variants while preserving saved armor', () => {
+  for (const tradition of ['Arcane', 'Divine', 'Occult', 'Primal']) {
+    const oldName = `Dragonplate Full Plate (${tradition})`
+    const newName = `Dragonhide Full Plate (${tradition})`
+    const resolved = armorEntry(character, entries, oldName)!
+    expect(resolved.name).toBe(newName)
+    expect(resolved.data.named_armor_dragon_tradition).toBe(tradition)
+    expect(gearPickerEntries(entries, 'armor').some(item => item.name === newName)).toBe(true)
+    expect(armorClass({ ...character, armors: [own(oldName)] }, entries)).toBe(
+      armorClass({ ...character, armors: [own(newName)] }, entries))
+  }
+})
+
+it('scales Dragonhide Full Plate fundamentals and its three property rune families', () => {
+  const armor = own('Dragonhide Full Plate (Primal)')
+  for (const [level, potency, resilient, runes] of [
+    [5, 1, 0, ['Moonweave']],
+    [12, 2, 1, ['Moonweave', 'Sunweave (Greater)', 'Fortification']],
+    [20, 3, 3, ['Moonweave (Major)', 'Sunweave (Major)', 'Fortification (Greater)']],
+  ] as const) {
+    const c = { ...character, level, armors: [armor] }
+    expect(ownedArmors(c, entries)[0]).toMatchObject({ material: 'Dragonhide', potency, resilient, runes })
+  }
+  onTestFinished(cleanup)
+  render(<ArmorList c={{ ...character, armors: [armor] }} entries={entries} save={() => {}} part="armor" />)
+  expect(container.querySelector('[aria-label="Potency"]')).toBeNull()
+  expect(container.querySelector('[aria-label="Resilient"]')).toBeNull()
+})
+
+it('shows only Dragon Breath formula or rolled damage, without its detail text', () => {
+  onTestFinished(cleanup)
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0.5)
+  onTestFinished(() => random.mockRestore())
+  render(<Harness initial={{ ...character, armors: [own('Dragonhide Full Plate (Primal)')] }} />)
+  const roll = screen.getByRole('button', { name: 'Roll Dragon Breath: Damage' })
+  expect(roll.textContent).toBe('14d6 Poison')
+  expect(container.textContent).toContain('Dragon Breath (DC 36 basic Fortitude, 15-foot Cone)')
+  expect(container.textContent).not.toContain('Craft Requirements')
+  expect(container.textContent).not.toContain('You unleash a 15-foot cone')
+  fireEvent.click(roll)
+  expect(roll.textContent).toBe(' 56 Poison')
+  expect(container.querySelector('output[aria-label="Dragon Breath: Damage result"]')).toBeNull()
+  fireEvent.click(roll)
+  expect(roll.textContent).toBe('14d6 Poison')
+})
+
+it.each([
+  ['Arcane', 'Reflex', 'Force'], ['Divine', 'Reflex', 'Spirit'],
+  ['Occult', 'Will', 'Mental'], ['Primal', 'Fortitude', 'Poison'],
+])('shows the %s Dragon Breath save and damage type', (tradition, save, type) => {
+  onTestFinished(cleanup)
+  render(<Harness initial={{ ...character, armors: [own(`Dragonhide Full Plate (${tradition})`)] }} />)
+  expect(container.textContent).toContain(`Dragon Breath (DC 36 basic ${save}, 15-foot Cone)`)
+  expect(screen.getByRole('button', { name: 'Roll Dragon Breath: Damage' }).textContent).toBe(`14d6 ${type}`)
 })
 
 it('combines Hero, Victory, and Yled plate grades into character-level scaling entries', () => {

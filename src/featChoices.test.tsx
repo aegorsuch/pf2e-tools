@@ -268,6 +268,14 @@ it('displays Nimble Feet without changing the saved feat identity', () => {
   expect(entry.name).toBe('Nimble Hooves')
 })
 
+it('displays Swordmaster Quick Stow without its qualifier', () => {
+  const entry: ContentEntry = { ...spell('Quick Stow (Swordmaster)', 'Initiate'), kind: 'feat' }
+  expect(featDisplayName(entry)).toBe('Quick Stow')
+  expect(featDisplayName(undefined, entry.name)).toBe('Quick Stow')
+  expect(renderToStaticMarkup(<EntryDescription name={entry.name} entry={entry} />)).toContain('>Quick Stow</button>')
+  expect(entry.name).toBe('Quick Stow (Swordmaster)')
+})
+
 it('displays Felling Shot as Felling Strike without changing its saved identity or rules', () => {
   const entry: ContentEntry = { ...spell('Felling Shot', 'Initiate'), kind: 'feat',
     description: 'Make a ranged Strike against an off-guard creature.' }
@@ -1520,6 +1528,21 @@ it.each([
   expect(featChoiceOptions(feat.name, { ...c, augmentations: [] }, [item], feat.slot, 0)).toEqual([])
   updateSettings({ timedAugmentationsFinelyTuned: false })
   expect(featChoiceOptions(feat.name, c, [item], feat.slot, 0)).toEqual([])
+})
+
+it('offers a Dragon Gland variant to Finely Tuned and preserves a legacy family selection', () => {
+  const previous = getSettings().timedAugmentationsFinelyTuned
+  updateSettings({ timedAugmentationsFinelyTuned: true })
+  onTestFinished(() => updateSettings({ timedAugmentationsFinelyTuned: previous }))
+  const feat = { name: 'Finely Tuned', type: 'Archetype Feat', level: 6, slot: 'archetype:6:0', choice: 'Dragon Gland' }
+  const item: ContentEntry = { id: 'gland', systems: ['sf2e'], kind: 'item', source: 'official',
+    name: 'Dragon Gland', level: 1, traits: ['Biotech'], description: '',
+    data: { item_category: 'Augmentations', item_activation_action_ids: '171-exhale' }, effects: [], updatedAt: 0 }
+  const c: Character = { ...base, systems: ['sf2e'], level: 10, feats: [feat],
+    augmentations: [{ id: 'installed', entryId: item.id, name: 'Dragon Gland (Fire)', slot: 'standard' }] }
+  expect(featChoiceOptions(feat.name, c, [item], feat.slot, 0)).toEqual(['Dragon Gland (Fire)'])
+  expect(renderToStaticMarkup(<FeatChoice c={c} entries={[item]} index={0} save={() => {}} />))
+    .toContain('<option selected="">Dragon Gland (Fire)</option>')
 })
 
 it('offers Presence Intensifier for Finely Tuned only under its daily house rule', () => {

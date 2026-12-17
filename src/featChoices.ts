@@ -44,6 +44,7 @@ export function featDisplayName(entry: ContentEntry | undefined, name = entry?.n
   if (name === 'Anchoring Arrow') return 'Anchoring Strike'
   if (name === 'Felling Shot') return 'Felling Strike'
   if (name === 'Startling Appearance (Fleshwarp)') return 'Startling Appearance'
+  if (name === 'Quick Stow (Swordmaster)') return 'Quick Stow'
   if (name === 'Litany Against Wrath') return 'Litany against Wrath'
   if (name === 'Nimble Hooves' || name.startsWith('Nimble Hooves (')) return `Nimble Feet${name.slice('Nimble Hooves'.length)}`
   if (!entry || !isStanceFeat(entry)) return name

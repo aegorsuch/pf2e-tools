@@ -51,6 +51,21 @@ it('clears the membership prerequisite throughout the official Swordmaster feat 
   }
 })
 
+it('checks Recollect Studies dedication and expert Recall Knowledge skills', () => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  const entries = mapAonHits(hits.filter(hit => hit._source?.name === 'Swordmaster Dedication'
+    || hit._source?.name === 'Recollect Studies'), 'pf2e')
+  const feat = entries.find(item => item.name === 'Recollect Studies')!
+  const c: Character = { ...base, level: 12, abilities: { ...base.abilities, str: 14 },
+    feats: [{ name: 'Swordmaster Dedication', type: 'Archetype Feat', level: 2 }],
+    rankOverrides: { Arcana: 2 } }
+  const result = (character: Character) => featPrerequisiteChecker(character, entries)(feat)
+  expect(result(c)).toEqual({ missing: [], manual: [] })
+  expect(result({ ...c, rankOverrides: { Arcana: 1, Athletics: 3 } }).missing).toContain('expert in a skill used to Recall Knowledge')
+  expect(result({ ...c, rankOverrides: {}, lores: [{ name: 'Dragon Lore', rank: 2 }] })).toEqual({ missing: [], manual: [] })
+  expect(result({ ...c, feats: [] }).missing).toContain('Swordmaster Dedication')
+})
+
 it('allows Chirurgeon Crafting rank for Medicine prerequisites without changing Medicine proficiency', () => {
   const c: Character = { ...base, className: 'Alchemist', level: 12, subclass: 'Bomber',
     rankOverrides: { Crafting: 2, Medicine: 0 },

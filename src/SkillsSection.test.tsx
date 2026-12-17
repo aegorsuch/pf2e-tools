@@ -318,33 +318,12 @@ it('shows professional weapon toolkit bonuses only while held', () => {
   expect(render({ ...c, weapons: [{ ...weapon, stowed: true }] })).not.toContain('when used as a toolkit')
 })
 
-it('calculates Barbarian movement actions from current Speed and ignores penalties only for Determined Dash', () => {
-  const armor: ContentEntry = { ...ranger, id: 'armor', kind: 'armor', name: 'Heavy Armor',
-    data: { armor_category: 'Heavy', speed_penalty: -10, strength: 4 } }
-  const c: Character = { ...base, level: 10, className: 'Barbarian', raging: true,
-    feats: ['Sudden Leap', 'Furious Sprint', 'Determined Dash'].map(name => ({ name, type: 'Class Feat', level: 8 })),
-    armors: [{ id: 'armor', name: armor.name, worn: true, potency: 0, resilient: 0, runes: [] }] }
-  const render = (character: Character) => renderToStaticMarkup(<SensesAndSpeed c={character} entries={[armor]} save={() => {}} />)
-  const html = render(c)
-  expect(html).toContain('up to 30 feet.')
-  expect(html).toContain('up to 75 feet with two actions or 120 feet with three actions')
-  expect(html).toContain('up to 50 feet with two actions or 75 feet with three actions')
-  const calm = render({ ...c, raging: false })
-  expect(calm).toContain('Sudden Leap note')
-  expect(calm).not.toContain('Furious Sprint note')
-  expect(calm).not.toContain('Determined Dash note')
-  const future = render({ ...c, level: 7 })
-  expect(future).not.toContain('Sudden Leap note')
-})
-
-it('calculates No Escape movement from current Speeds only while raging', () => {
-  const c: Character = { ...base, level: 2, className: 'Barbarian', raging: true,
-    feats: [{ name: 'No Escape', type: 'Class Feat', level: 2 }] }
-  const render = (character: Character) => renderToStaticMarkup(<SensesAndSpeed c={character} entries={[]} save={() => {}} />)
-  expect(render(c)).toContain('No Escape note')
-  expect(render(c)).toContain('Land 25 feet')
-  expect(render({ ...c, raging: false })).not.toContain('No Escape note')
-  expect(render({ ...c, level: 1 })).not.toContain('No Escape note')
+it('omits requested feat notes from senses and speed', () => {
+  const names = ['Supernatural Senses', 'Sense Allies', 'Sudden Charge', 'No Escape', 'Sudden Leap', 'Furious Sprint', 'Determined Dash']
+  const c: Character = { ...base, level: 20, className: 'Barbarian', raging: true,
+    feats: names.map(name => ({ name, type: 'Class Feat', level: 1 })) }
+  const html = renderToStaticMarkup(<SensesAndSpeed c={c} entries={[]} save={() => {}} />)
+  for (const name of names) expect(html).not.toContain(`${name} note`)
 })
 
 it('shows conditional Vesk glide and Ysoki zero-gravity movement rules without changing Speed', () => {
@@ -412,17 +391,13 @@ it('shows conditional Operative movement, save, and intimidation feats', () => {
   expect(skills).toContain('Stop Them In Their Tracks note')
 })
 
-it('shows Rage temporary HP and Second Wind only while raging', () => {
+it('shows Rage temporary HP without the removed Rage note', () => {
   const c: Character = { ...base, level: 8, className: 'Barbarian', raging: true,
     abilities: { ...base.abilities, con: 16 }, feats: [{ name: 'Second Wind', type: 'Class Feat', level: 2 }] }
   const render = (character: Character) => renderToStaticMarkup(<SkillsSection c={character} entries={[]} save={() => {}} part="defense" />)
-  expect(render(c)).toContain('gain 11 temporary HP')
   expect(render(c)).toMatch(/<small>Hit Points<\/small><b>\d+\+11/)
-  expect(render(c)).not.toContain('Temporary HP granted')
-  expect(render(c)).toContain('Second Wind lets you gain them earlier')
-  expect(render({ ...c, raging: false })).not.toContain('Second Wind lets you gain them earlier')
-  expect(render({ ...c, raging: false })).not.toContain('Temporary HP granted')
-  expect(render({ ...c, feats: [] })).not.toContain('Second Wind lets you gain them earlier')
+  expect(render(c)).not.toContain('Rage note')
+  expect(render({ ...c, raging: false })).not.toMatch(/<small>Hit Points<\/small><b>\d+\+11/)
 })
 
 it('adds Dragon Transformation temporary HP to Rage only', () => {
@@ -440,7 +415,6 @@ it('shows Barbarian movement and combat skill action totals with Rage gating', (
       'Embrace the Pain', 'Terrifying Howl'].map(name => ({ name, type: 'Class Feat', level: 1 })) }
   const speedHtml = (character: Character) => renderToStaticMarkup(<SensesAndSpeed c={character} entries={[]} save={() => {}} />)
   const skillHtml = (character: Character) => renderToStaticMarkup(<SkillsSection c={character} entries={[]} save={() => {}} part="skills" />)
-  expect(speedHtml(c)).toContain('Land 50 feet')
   expect(speedHtml(c)).toContain('Stride up to 25 feet, then Strike')
   const skills = skillHtml(c)
   expect(skills).toContain('+6 to Shove or Trip up to three enemies')
@@ -897,7 +871,7 @@ it('shows situational ancestry effects only while their feats are active without
   expect(defense).toContain('mental effects that directly control your actions')
   expect(skills).toContain('check to Climb or Swim, a success becomes a critical success')
   expect(skills).toContain('failure to Coerce you becomes a critical failure')
-  expect(senses).toContain('DC 5 flat check to target a hidden willing ally within 60 feet')
+  expect(senses).not.toContain('Sense Allies note')
   expect(defenseSummary(c, [ranger])).toEqual(defenseSummary({ ...c, feats: [] }, [ranger]))
   expect(JSON.stringify(c)).toBe(before)
   const disabled = { ...c, level: 4 }

@@ -2912,6 +2912,26 @@ describe('official passive feat mechanics', () => {
     expect(attack(fighter, 'Orc Knuckle Dagger', data).rank).toBe(0)
   })
 
+  it('offers Martial Exercise groups and follows the best weapon proficiency for simple and martial weapons', () => {
+    const grouped = (name: string, category: string, group: string) =>
+      ({ ...weapon(name, category), data: { ...weapon(name, category).data, weapon_group: group } })
+    const gun = grouped('Pistol', 'Martial', 'Firearm')
+    const sword = grouped('Longsword', 'Martial', 'Sword')
+    const dagger = grouped('Dagger', 'Simple', 'Sword')
+    const advanced = grouped('Falcata', 'Advanced', 'Sword')
+    const gunslinger = entry('class', 'Gunslinger', { attack_proficiency: 'Trained in simple weapons, Trained in martial weapons' })
+    const data = [gunslinger, gun, sword, dagger, advanced]
+    const feat = selected('Martial Exercise', 4, 'Sword')
+    const c = { ...base, className: 'Gunslinger', level: 5, feats: [feat] }
+    expect(featChoiceOptions(feat.name, c, data, feat.slot, 0)).toEqual(['Firearm', 'Sword'])
+    expect(attack(c, 'Longsword', data).rank).toBe(3)
+    expect(attack(c, 'Dagger', data).rank).toBe(3)
+    expect(attack(c, 'Falcata', data).rank).toBe(0)
+    expect(attack({ ...c, feats: [{ ...feat, choice: undefined }] }, 'Longsword', data).rank).toBe(1)
+    expect(attack({ ...c, level: 13 }, 'Longsword', data).rank).toBe(4)
+    expect(attack({ ...c, level: 3 }, 'Longsword', data).rank).toBe(1)
+  })
+
   it('keeps the original martial grant when the class later gains martial weapon proficiency', () => {
     const expertise = { ...entry('classFeature', 'Martial Expertise', { class: 'Wizard' }, 7),
       description: 'Your proficiency rank for martial weapons increases to expert.' }

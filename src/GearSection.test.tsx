@@ -176,6 +176,74 @@ it('rolls Despoiler Maw acid damage by grade with Finely Tuned uses', () => {
   expect(scaled(20)).toContain('Spend Despoiler Maw use 3')
 })
 
+it('offers Dragon Gland damage variants and tracks Exhale and Finely Tuned uses', () => {
+  const entry: ContentEntry = { ...shifting, id: 'gland', systems: ['sf2e'], name: 'Dragon Gland',
+    level: 1, traits: ['Biotech'], data: { item_category: 'Augmentations', item_activation_action_ids: '171-exhale' } }
+  const previous = getSettings().timedAugmentationsFinelyTuned
+  updateSettings({ timedAugmentationsFinelyTuned: true })
+  onTestFinished(() => updateSettings({ timedAugmentationsFinelyTuned: previous }))
+  let c: Character = { ...character([]), systems: ['sf2e'], level: 1, augmentations: [] }
+  let tree: ReactNode = null
+  const render = () => {
+    function Inspect() {
+      tree = Augmentations({ c, entries: [entry], save: patch => { c = { ...c, ...patch } } })
+      return tree
+    }
+    return renderToStaticMarkup(<Inspect />)
+  }
+  const markup = render()
+  for (const type of ['Acid', 'Cold', 'Electricity', 'Fire', 'Sonic'])
+    expect(markup).toContain(`Dragon Gland (${type}) (level 1)`)
+  const picker = findElement(tree, element => element.props['aria-label'] === 'Add augmentation')!
+  ;(picker.props.onChange as (event: { target: { value: string } }) => void)({ target: { value: 'gland::Fire' } })
+  expect(c.augmentations?.[0]).toMatchObject({ entryId: 'gland', name: 'Dragon Gland (Fire)' })
+  c = { ...c, feats: [{ name: 'Finely Tuned', type: 'Archetype Feat', level: 1, choice: 'Dragon Gland (Fire)' }] }
+  expect(render()).toContain('1d6 Fire')
+  expect(render()).toContain('Spend Exhale 10-minute use')
+  expect(render()).toContain('Spend Exhale Finely Tuned daily use')
+  const spend = findElement(tree, element => element.props['aria-label'] === 'Spend Exhale 10-minute use')!
+  ;(spend.props.onClick as () => void)()
+  expect(render()).toContain('Restore Exhale 10-minute use')
+  expect(render()).toContain('Spend Exhale Finely Tuned daily use')
+  const extra = findElement(tree, element => element.props['aria-label'] === 'Spend Exhale Finely Tuned daily use')!
+  ;(extra.props.onClick as () => void)()
+  expect(render()).toContain('Restore Exhale Finely Tuned daily use')
+  updateSettings({ timedAugmentationsFinelyTuned: false })
+  expect(render()).not.toContain('Exhale Finely Tuned daily use')
+})
+
+it.each([
+  ['Acid', 1, 1, 15], ['Cold', 2, 2, 16], ['Electricity', 7, 4, 23],
+  ['Fire', 12, 6, 29], ['Sonic', 17, 10, 37], ['Fire', 20, 14, 43],
+] as const)('rolls %s Dragon Gland damage at level %i', (type, level, dice, dc) => {
+  const item = { id: 'gland', entryId: 'gland', name: `Dragon Gland (${type})`, slot: 'standard' }
+  const c: Character = { ...character([]), systems: ['sf2e'], level, augmentations: [item] }
+  let tree: ReactNode = null
+  function Inspect() {
+    tree = Augmentations({ c, entries: [], save: () => {} })
+    return tree
+  }
+  renderToStaticMarkup(<Inspect />)
+  const roller = findElement(tree, element => element.type === DamageRoll && element.props.name === 'Exhale')
+  expect(roller?.props.damage).toMatchObject({ dice, sides: 6, type: type.toLowerCase(), note: `15-foot cone; DC ${dc} basic Reflex` })
+  expect(roller?.props.actions).toBe('Single Action')
+})
+
+it('lets an existing Dragon Gland choose its damage type without losing usage state', () => {
+  let c: Character = { ...character([]), systems: ['sf2e'], augmentations: [{ id: 'gland', entryId: 'gland',
+    name: 'Dragon Gland', slot: 'standard' }], augmentationDailyUses: { gland: true } }
+  let tree: ReactNode = null
+  function Inspect() {
+    tree = Augmentations({ c, entries: [], save: patch => { c = { ...c, ...patch } } })
+    return tree
+  }
+  renderToStaticMarkup(<Inspect />)
+  const select = findElement(tree, element => element.props['aria-label'] === 'Dragon Gland damage type')!
+  ;(select.props.onChange as (event: { target: { value: string } }) => void)({ target: { value: 'Sonic' } })
+  expect(c.augmentations?.[0].name).toBe('Dragon Gland (Sonic)')
+  expect(c.augmentationDailyUses?.gland).toBe(true)
+})
+
 it('tracks quantities and spent thrown weapons without merging separate weapons', () => {
   const javelin: ContentEntry = { ...weapon, name: 'Javelin', traits: ['Thrown'],
     data: { weapon_category: 'Simple', weapon_type: 'Ranged', damage: '1d6 piercing', hands: 1, range: 30 } }
@@ -263,7 +331,7 @@ it('shows brawling critical effects against hunted prey when ranger specializati
   for (const displayOnly of [false, true]) {
     const render = (hero: Character) => renderToStaticMarkup(<WeaponList c={hero} entries={[brawling]} save={() => {}} displayOnly={displayOnly} />)
     expect(render(c)).toContain('or slowed 1 until the end of your next turn.')
-    expect(render({ ...c, huntPreyActive: false })).not.toContain('or slowed 1 until the end of your next turn.')
+    expect(render({ ...c, huntPreyActive: false })).toContain('Against your hunted prey: Fortitude')
     expect(render({ ...c, level: 4 })).not.toContain('or slowed 1 until the end of your next turn.')
   }
 })
@@ -327,7 +395,7 @@ it('extends spear critical specialization to two rounds only with active Grievou
   expect(render(c)).toContain('clumsy 1 until the start of your next turn')
   const grievous = { ...c, weapons: [{ ...c.weapons![0], runes: ['Grievous'] }] }
   expect(render(grievous)).toContain('clumsy 1 for 2 rounds')
-  expect(render({ ...grievous, huntPreyActive: false })).not.toContain('clumsy 1 for 2 rounds')
+  expect(render({ ...grievous, huntPreyActive: false })).toContain('Against your hunted prey: The target is clumsy 1 for 2 rounds')
 })
 
 it('applies Grievous to firearm critical specialization only when the specialization is available', () => {
@@ -423,7 +491,7 @@ it('shows shield bash critical specialization only when available', () => {
   for (const displayOnly of [false, true]) {
     const render = (hero: Character) => renderToStaticMarkup(<WeaponList c={hero} entries={[]} save={() => {}} displayOnly={displayOnly} />)
     expect(render(c)).toContain('Knock the target back 5 feet (forced movement).')
-    expect(render({ ...c, huntPreyActive: false })).not.toContain('Knock the target back 5 feet (forced movement).')
+    expect(render({ ...c, huntPreyActive: false })).toContain('Against your hunted prey: Knock the target back 5 feet (forced movement).')
   }
 })
 

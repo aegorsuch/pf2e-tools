@@ -338,10 +338,11 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
     const name = key(text).replace(/\.$/, '').replace(/\bki spells\b/, 'qi spells')
     if (name === 'member of the pathfinder society affiliated with the school of swords'
       && facts.feats.some(feat => key(feat.name) === 'swordmaster dedication')) return met()
-    if (/^master in a (?:recall knowledge skill|skill used to recall knowledge)$/.test(name)) {
+    const recallKnowledgeRank = /^(expert|master) in a (?:recall knowledge skill|skill used to recall knowledge)$/.exec(name)
+    if (recallKnowledgeRank) {
       const skills = new Set(['arcana', 'computers', 'crafting', 'medicine', 'nature', 'occultism', 'religion', 'society'])
       return resultFor(Object.entries(facts.buildSkillRanks ?? facts.ranks).some(([skill, rank]) =>
-        rank >= 3 && (skills.has(key(skill)) || /.+\s+lore$/i.test(skill))), text)
+        rank >= RANKS.indexOf(recallKnowledgeRank[1]) && (skills.has(key(skill)) || /.+\s+lore$/i.test(skill))), text)
     }
     if (name === 'you have no augmentations that count against your augmentation limit')
       return facts.augmentationLimitUsed === undefined ? manual(text) : resultFor(facts.augmentationLimitUsed === 0, text)
