@@ -761,7 +761,7 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
           { ...singleBlade, id: 'sf2e:augmentation:bone-blade-twin-1', name: 'Bone Blade (1)' }] } : {}) })
     }}>
       <option value="">+</option>
-      {choices.map(choice => <option value={choice.value} key={choice.value}>{choice.name} (level {choice.entry.level})</option>)}
+      {choices.map(choice => <option value={choice.value} key={choice.value}>{equipmentDisplayName(choice.name)} (level {choice.entry.level})</option>)}
     </SearchableSelect></div>}
     {!!activeFeatsNamed(c, 'Thresher Ko-1 Frame').length && <>
       <label>Dermal plating grade{' '}<select aria-label="Dermal plating grade" value={dermalGrade.name} onChange={event => {

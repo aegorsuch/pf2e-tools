@@ -76,6 +76,7 @@ export function equipmentSkillBonuses(entry: ContentEntry, skill: string) {
 }
 
 export const equipmentDisplayName = (name: string) => name.replace(/[\u2018\u2019]/g, "'")
+  .replace(/^Eyes Of The Soul(?=$| \()/, 'Eyes of the Soul')
   .replace(/^Orc Necksplitter$/, 'Orc Necksplitter Axe')
   .replace(/^Crimson Claw$/, 'Crimson Claws')
   .replace(/\bStarday Night Special \((Gyrojet|Rotating|Semi-Auto) Pistol\)$/, 'Starday Night Special $1 Pistol')

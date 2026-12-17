@@ -176,6 +176,18 @@ it('rolls Despoiler Maw acid damage by grade with Finely Tuned uses', () => {
   expect(scaled(20)).toContain('Spend Despoiler Maw use 3')
 })
 
+it.each(['', ' (Commercial)', ' (Tactical)'])('corrects Eyes of the Soul%s without changing its saved identity', suffix => {
+  const entry: ContentEntry = { ...shifting, id: 'eyes', kind: 'item', systems: ['sf2e'], name: `Eyes Of The Soul${suffix}`,
+    level: 1, data: { item_category: 'Augmentations' } }
+  const c: Character = { ...character([]), systems: ['sf2e'], augmentations: [
+    { id: 'eyes-owned', entryId: entry.id, name: entry.name, slot: 'standard' }] }
+  const markup = renderToStaticMarkup(<Augmentations c={c} entries={[entry]} save={() => {}} />)
+  expect(markup).toContain(`>Eyes of the Soul${suffix}</button>`)
+  const picker = renderToStaticMarkup(<Augmentations c={{ ...c, augmentations: [] }} entries={[entry]} save={() => {}} />)
+  expect(picker).toContain(`Eyes of the Soul${suffix} (level 1)`)
+  expect(c.augmentations?.[0].name).toBe(entry.name)
+})
+
 it('offers Dragon Gland damage variants and tracks Exhale and Finely Tuned uses', () => {
   const entry: ContentEntry = { ...shifting, id: 'gland', systems: ['sf2e'], name: 'Dragon Gland',
     level: 1, traits: ['Biotech'], data: { item_category: 'Augmentations', item_activation_action_ids: '171-exhale' } }
