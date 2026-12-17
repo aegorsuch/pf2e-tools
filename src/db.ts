@@ -156,7 +156,7 @@ export async function ensureSupplementalContent() {
         'homebrew:tethered-favored-weapon', 'homebrew:direwolf-bonded', 'homebrew:rider',
         'homebrew:sarkorian-direwolf', 'homebrew:snow-leopard', 'homebrew:ranger-twinned-defense-stance', 'homebrew:thunder-and-fang',
         'homebrew:avenger-twin-parry', 'homebrew:avenger-twinned-defense-stance', 'homebrew:dervish-dance', 'homebrew:dervish-dance-avenger', 'homebrew:guardbreak',
-        'homebrew:ignition-divine', 'homebrew:tailwind-divine', 'homebrew:poison-dart',
+        'homebrew:snare-hopping', 'homebrew:vicious-snares', 'homebrew:ignition-divine', 'homebrew:tailwind-divine', 'homebrew:poison-dart',
         'homebrew:persistent-magic-hide', 'homebrew:divine-warrior', 'homebrew:primal-warrior', 'homebrew:instinctive-support',
         'homebrew:ears-of-the-forest-druid', 'homebrew:ears-of-the-forest-ranger', 'homebrew:opening-stance-ranger',
         'homebrew:barbarian-spreading-rot', 'homebrew:barbarian-sproutblood',
