@@ -50,7 +50,7 @@ export function bombSnareVariants(c: Character, entries: ContentEntry[]) {
     const cachedVariant = variants.get(bomb)
     if (cachedVariant) return cachedVariant
     const base = gradedItemBase(bomb)
-    const bloodBomb = base.toLowerCase() === 'blood bomb'
+    const bloodBomb = /\bbomb$/i.test(base)
     const direct = bombDirectDamage(bomb, true)!
     const match = /^(\d+)(?:d(\d+))? (.+)$/.exec(direct)!
     const damage = match[2] ? `${Number(match[1]) * 3}d${match[2]} ${match[3]}` : `${Number(match[1]) * 3} ${match[3]}`

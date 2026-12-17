@@ -59,8 +59,10 @@ export function SnaresContent({ c, entries, save }: Pick<SectionProps, 'c' | 'en
   const prepared = preparedByCategory(c, entries, 'Snares')
   const aliases = bombSnareAliases(c, entries)
   const batches = c.dailyCrafting ?? {}
-  const viciousDice = activeFeatsNamed(c, 'Vicious Snares').length
-    ? (ranksAt(c, entries).Crafting ?? 0) >= 4 ? 2 : 1 : 0
+  const vicious = activeFeatsNamed(c, 'Vicious Snares').length > 0
+  const ranks = vicious ? ranksAt(c, entries) : {}
+  const snareRank = Math.max(ranks.Crafting ?? 0, c.className === 'Ranger' ? ranks.Survival ?? 0 : 0)
+  const viciousDice = vicious ? snareRank >= 4 ? 2 : 1 : 0
   return <div className="character-section-content">
     {built.length > 0 && <ul>{built.map(({ formula, entry, count }) => <li key={key(formula.name)} className="spellbook-row">
       <EntryDescription name={formula.name} entry={entry} />

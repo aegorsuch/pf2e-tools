@@ -31,6 +31,8 @@ it('adds Vicious Snares precision dice only to damaging crafted snares', () => {
   const markup = (character: Character) => renderToStaticMarkup(<SnaresContent c={character} entries={[snare, harmless]} save={() => {}} />)
   expect(markup(base)).toContain('1d6 precision')
   expect(markup({ ...base, level: 20, rankOverrides: { Crafting: 4 } })).toContain('2d6 precision')
+  expect(markup({ ...base, className: 'Ranger', rankOverrides: { Survival: 4 } })).toContain('2d6 precision')
+  expect(markup({ ...base, rankOverrides: { Survival: 4 } })).not.toContain('2d6 precision')
   expect(markup({ ...base, feats: [] })).not.toContain('precision')
   expect(markup({ ...base, level: 13 })).not.toContain('precision')
   expect(markup(base)).not.toContain('Roll Alarm Snare damage')
@@ -53,7 +55,7 @@ it('updates bomb snare access and legacy aliases across character and catalog ch
 
 it('offers bomb snare variants using triple level-3 bomb damage at every character level', () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
-  const entries = mapAonHits(hits.filter(hit => /^(?:Bomb Snare|(?:Alchemist's Fire|Ghost Charge|Bottled Lightning|Acid Flask|Dwarven Daisy|Alignment Ampoule|Blood Bomb) \((?:Lesser|Moderate|Greater|Major)\))$/.test(String(hit._source?.name))), 'pf2e')
+  const entries = mapAonHits(hits.filter(hit => /^(?:Bomb Snare|(?:Alchemist's Fire|Ghost Charge|Bottled Lightning|Acid Flask|Dwarven Daisy|Alignment Ampoule|Blood Bomb|Mud Bomb) \((?:Lesser|Moderate|Greater|Major)\))$/.test(String(hit._source?.name))), 'pf2e')
   const character: Character = { ...c, level: 20, className: 'Ranger', skillPicks: ['Survival'],
     skillIncreases: { 3: 'Survival', 7: 'Survival' },
     feats: [{ name: 'Snarecrafter Dedication', type: 'Archetype Feat', level: 2 }],
@@ -74,6 +76,8 @@ it('offers bomb snare variants using triple level-3 bomb damage at every charact
   expect(variant(6, 'Blood Bomb Snare')?.data.bomb_snare_damage).toBe('3 slashing')
   expect(variant(6, 'Blood Bomb Snare')?.data.bomb_snare_persistent).toBe('2d6 persistent bleed')
   expect(variant(6, 'Blood Bomb Bomb Snare')).toBeUndefined()
+  expect(variant(6, 'Mud Bomb Snare')).toBeDefined()
+  expect(variant(6, 'Mud Bomb Bomb Snare')).toBeUndefined()
   const html = renderToStaticMarkup(<FormulasContent c={character} entries={entries} save={() => {}} />)
   expect(html).toContain('Bomb Snare (06)')
   expect(html).not.toContain('Bottled Lightning Bomb Snare (06)')
