@@ -393,6 +393,14 @@ export const ORC_KNUCKLE_DAGGER_DEXTERITY: ContentEntry = {
   data: { ...CLAN_DAGGER_DEXTERITY.data, rarity: 'Common' },
 }
 
+export const OATHBOW: ContentEntry = {
+  id: 'homebrew:oathbow', systems: ['pf2e'], kind: 'item', source: 'homebrew',
+  name: 'Oathbow', level: 8, traits: ['Magical'],
+  description: 'Base Weapon Composite Longbow\n\nA +1 striking composite longbow.\n\nActivate\u2014Swear Oath; Effect You designate a creature you can see as your sworn enemy. Strikes with the Oathbow against that creature deal 2 additional damage per weapon damage die. The oath lasts until the creature dies or you Swear Oath again.',
+  data: { item_category: 'Weapons', item_subcategory: 'Specific Magic Weapons', price: 500, bulk: 2, sourceBook: 'Homebrew', rarity: 'common' },
+  effects: [], updatedAt: 1,
+}
+
 export const PLASMA_ARRAY: ContentEntry = {
   id: 'homebrew:plasma-array', systems: ['sf2e'], kind: 'weapon', source: 'homebrew',
   name: 'Plasma Array', level: 0, traits: ['Automatic', 'Tech'],

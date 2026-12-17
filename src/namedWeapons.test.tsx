@@ -1,3 +1,4 @@
+import { OATHBOW } from './supplemental'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Children, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { expect, it, onTestFinished, vi } from 'vitest'
@@ -1146,6 +1147,17 @@ it.each([
     expect(effectiveWeapon(c, entries, owned(name)).runes).toEqual([])
     expect(weaponAttack(c, entries, owned(name)).range).toBe(180)
   }
+})
+
+it('offers Oathbow as a composite longbow with the Swear Oath action', () => {
+  const entries = [...catalog, OATHBOW]
+  const choices = gearPickerEntries(entries, 'weapon').filter(entry => entry.data.named_weapon_source === 'Oathbow')
+  expect(choices).toHaveLength(1)
+  expect(choices[0].data.named_weapon_base).toBe('Composite Longbow')
+  expect(specificMagicItemName(choices[0])).toBe('Oathbow Composite Longbow')
+  expect(effectiveWeapon(c, entries, owned('Oathbow'))).toMatchObject({ potency: 1, striking: 1 })
+  expect(namedWeaponAbilities(weaponEntry(entries, 'Oathbow')))
+    .toContainEqual(expect.objectContaining({ name: 'Swear Oath', actions: 'Single Action' }))
 })
 
 it('keeps specific bow activation costs and conditional damage rather than granting blanket bonuses', () => {

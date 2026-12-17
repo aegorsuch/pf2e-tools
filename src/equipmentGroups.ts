@@ -92,6 +92,7 @@ export function specificMagicItemName(entry: ContentEntry | undefined, name = en
   if (entry?.data.named_shield_base || entry?.data.named_armor_source) return entry.name
   const sourceName = String(entry?.data.named_weapon_source ?? name)
   if (sourceName === 'Mammoth Bow') return 'Mammoth Composite Longbow'
+  if (sourceName === 'Oathbow') return 'Oathbow Composite Longbow'
   if (sourceName === 'Splithead Bow') return 'Splithead Composite Longbow'
   if (sourceName === "Hunter's Anthem") return "Hunter's Anthem Composite Longbow"
   if (sourceName === 'Faultline Hammer') return 'Faultline Earthbreaker'
