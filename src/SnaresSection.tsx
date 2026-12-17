@@ -1,12 +1,12 @@
-import { classDifficultyClass, type SectionProps } from './builder'
+import { activeFeatsNamed, classDifficultyClass, ranksAt, type SectionProps } from './builder'
 import { EntryDescription } from './EntryDescription'
 import { formulaKey as key, knownFormulas } from './formulas'
 import { preparedByCategory } from './FormulasSection'
-import { DamageRoll } from './SpellDamage'
+import { DamageRoll, type Damage } from './SpellDamage'
 import { bombSnareAliases, bombSnareVariants, snareBatchCount, updateSnareBatches } from './bombSnares'
 import type { ContentEntry } from './types'
 
-function snareDamages(entry: ContentEntry) {
+function snareDamages(entry: ContentEntry): Damage[] {
   if (/^bomb snare$/i.test(entry.name)) return []
   const bombDamage = /^(\d+)(?:d(\d+))? (.+)$/.exec(String(entry.data.bomb_snare_damage ?? ''))
   if (bombDamage) {
@@ -59,6 +59,8 @@ export function SnaresContent({ c, entries, save }: Pick<SectionProps, 'c' | 'en
   const prepared = preparedByCategory(c, entries, 'Snares')
   const aliases = bombSnareAliases(c, entries)
   const batches = c.dailyCrafting ?? {}
+  const viciousDice = activeFeatsNamed(c, 'Vicious Snares').length
+    ? (ranksAt(c, entries).Crafting ?? 0) >= 4 ? 2 : 1 : 0
   return <div className="character-section-content">
     {built.length > 0 && <ul>{built.map(({ formula, entry, count }) => <li key={key(formula.name)} className="spellbook-row">
       <EntryDescription name={formula.name} entry={entry} />
@@ -71,7 +73,8 @@ export function SnaresContent({ c, entries, save }: Pick<SectionProps, 'c' | 'en
       </span>
       {dc !== undefined && <small aria-label={`${formula.name} DC`}> DC {dc}</small>}
       {snareDamages(entry).map(damage => <DamageRoll key={damage.type} name={`${formula.name} ${damage.label.toLowerCase()}`}
-        toggleResult preserveDamage resultOnButton omitDamageLabel damage={damage} />)}
+        toggleResult preserveDamage resultOnButton omitDamageLabel showFormula={!!viciousDice} damage={viciousDice ? { ...damage,
+          components: [...(damage.components ?? []), { dice: viciousDice, sides: 6, type: 'precision' }] } : damage} />)}
     </li>)}</ul>}
   </div>
 }

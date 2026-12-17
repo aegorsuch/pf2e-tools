@@ -649,6 +649,13 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
     ...customClassFeats,
     ...gunslingerHomebrewWays,
     ...gunslingerHomebrewFeats,
+    homebrewFeat('snare-hopping', 'Snare Hopping', 4, ['Archetype'],
+      'You can magically move your snares around. You gain the Snare Hopping warden spell.',
+      { archetype: 'Snarecrafter', prerequisite: 'Snare Crafting; warden spells',
+        grants_focus_spells: 'Snare Hopping', sourceBook: 'Homebrew' }),
+    homebrewFeat('vicious-snares', 'Vicious Snares', 14, ['Archetype'],
+      "You deal an additional 1d6 precision damage with damage snares you craft. This increases to 2d6 additional precision damage if you're legendary in Crafting.",
+      { archetype: 'Snarecrafter', prerequisite: 'Snare Crafting; expert in Crafting', sourceBook: 'Homebrew' }),
     { ...homebrewFeat('corpsefolk-scion', 'Corpsefolk Scion', 5, ['Corpsefolk'],
       'You gain an additional 1st-level ancestry feat, which you can use only to select a different Corpsefolk lineage feat.'), systems: ['sf2e'] },
     ...rangerHomebrewFeats,
@@ -1004,25 +1011,11 @@ export function homebrewWeapons(entries: ContentEntry[]): ContentEntry[] {
         weapon_grade_family: 'homebrew:slarp-rapid-laser-pistol',
         professional_skills: 'Geology Lore;Physical Science Lore' } }
   }) : []
-  const advancedPlasma = plasmaCasters.find(entry => entry.name === 'Advanced Plasma Caster')
-  const slarpPlasma = slarp && advancedPlasma ? plasmaCasters.filter(entry => entry.level >= advancedPlasma.level).map(entry => {
-    const grade = entry.name.replace(/Plasma Caster$/, '').trim()
-    const baseGrade = grade === 'Advanced'
-    const increase = Math.max(0, Number(entry.data.price || 0) - Number(advancedPlasma.data.price || 0))
-    return { ...entry, id: `homebrew:slarp-plasma-caster${baseGrade ? '' : `:${grade.toLowerCase()}`}`, source: 'homebrew' as const,
-      name: `${baseGrade ? '' : `${grade} `}SLARP Plasma Caster`,
-      traits: [...new Set([...entry.traits, 'Professional (Geology Lore or Physical Science Lore)', 'Razing'])],
-      description: "Sampling Laser Analytical Return Protocol analyzes targets. Once per day, after a successful Strike, use a free action to Recall Knowledge about the target's material, Hardness, and resistances using Geology Lore or Physical Science Lore. The plasma caster's battery holds 10 charges and expends 2 per shot.",
-      data: { ...entry.data, price: Number(slarp.data.price || 0) + increase, item_subcategory: 'Specific Weapons',
-        upgrade_slots: Number(entry.data.upgrade_slots || 0) + 2,
-        weapon_grade_family: 'homebrew:slarp-plasma-caster',
-        professional_skills: 'Geology Lore;Physical Science Lore' }, updatedAt: 1 }
-  }) : []
   return [...(flyssa ? [{
     ...flyssa, id: 'homebrew:seax', source: 'homebrew' as const, name: 'Seax',
     description: 'A broad-backed blade with a long cutting edge and a sharp point, carried as both a tool and a close-quarters weapon.',
     updatedAt: 1,
-  }] : []), ...focusRifles, ...plasmaSnipers, ...liminalPlasmaSnipers, ...rapidLaser, ...slarpRapid, ...slarpPlasma]
+  }] : []), ...focusRifles, ...plasmaSnipers, ...liminalPlasmaSnipers, ...rapidLaser, ...slarpRapid]
 }
 
 export const ANIMAL_FEATURE_CLAWS: ContentEntry = {

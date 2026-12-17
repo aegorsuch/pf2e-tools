@@ -2,7 +2,7 @@ import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { alchemicalBombAttacks } from './alchemicalBombs'
 import {
   propertyRunes, eligibleWeaponRunes, upgradeRune, lowestRuneGrades, runeBaseName, runeName, canBeOsteoArmament, osteoArmamentRune, activeBattleForm, withoutBattleForm, STRIKING_LABEL, gearPickerEntries, isMagicItem, armorCategory, isRanged, weaponDamage, weaponRuneApplies, weaponRuneActive, maxPropertyRunes, ownedArmors, ownedWeapons, signed, weaponAttack, weaponCategory, isAutomaticUnarmed, isLockedWeapon, isGauntletTypeWeapon, hasBuiltInReinforcedStock,
-  activeFeatsNamed, alloyedAttackMaterial, despoilerMawStats, armorProficiencyRank, augmentationLimitUsed, augmentationExemption, augmentationLimit, baseItems, canInstallAugmentation, hasDailyAugmentationActivation, armorDisplayName, armorEntry, armorGauntlet, automaticHardlightGrade, automaticWeaponFundamentals, isSolarianCrystalWeapon, solarianCoreCrystals, blessedArmamentRune, blessedArmamentRuneOptions, isBlessedArmament, bulkLimits, canAttachWeapon, canBeLivingWeapon, canBeVerdantWeapon, canBeWeaponInnovation, combinationForms, combinationName, effectiveHandwraps, effectiveWeapon, equippedShield, hardpointWeaponEligible, totalHandCapacity, usesWeaponUpgrades, weaponCanUseTwoHands, weaponEquipped, weaponHeld, weaponHands, ownedShields, shieldChange, hasAutomaticWeaponFundamentals, haftStrikerSource, haftStrikerWeapons, handwrapRuneOptions, isBucklerShield, isFeatEffectActive, isGrantedDwarfClanWeapon, isWoodArmor, livingWeaponEnhancements, livingWeaponRunes, PLAYING_CARD_WEAPONS, proficiencyBonus, RANKS, SHIELD_RUNES, shieldAcBonus, shieldMaterial, shieldMaterialOptions, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldStats, type SectionProps,
+  activeFeatsNamed, alloyedAttackMaterial, despoilerMawStats, armorProficiencyRank, augmentationLimitUsed, augmentationExemption, augmentationLimit, baseItems, canInstallAugmentation, hasDailyAugmentationActivation, effectivePilotingInterface, armorDisplayName, armorEntry, armorGauntlet, automaticHardlightGrade, automaticWeaponFundamentals, isSolarianCrystalWeapon, solarianCoreCrystals, blessedArmamentRune, blessedArmamentRuneOptions, isBlessedArmament, bulkLimits, canAttachWeapon, canBeLivingWeapon, canBeVerdantWeapon, canBeWeaponInnovation, combinationForms, combinationName, effectiveHandwraps, effectiveWeapon, equippedShield, hardpointWeaponEligible, totalHandCapacity, usesWeaponUpgrades, weaponCanUseTwoHands, weaponEquipped, weaponHeld, weaponHands, ownedShields, shieldChange, hasAutomaticWeaponFundamentals, haftStrikerSource, haftStrikerWeapons, handwrapRuneOptions, isBucklerShield, isFeatEffectActive, isGrantedDwarfClanWeapon, isWoodArmor, livingWeaponEnhancements, livingWeaponRunes, PLAYING_CARD_WEAPONS, proficiencyBonus, RANKS, SHIELD_RUNES, shieldAcBonus, shieldMaterial, shieldMaterialOptions, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldStats, type SectionProps,
 } from './builder'
 import { newId } from './db'
 import { hasPersonalUpgradeSlot, aldoriDuelingSwordRunes, armorUpgradeEntries, armorUpgradeEntry, automaticArmorUpgradeUsesSlot, automaticAxeRunes, automaticAxeScaling, blessedShieldBenefit, canEquipShield, canRaiseShield, championBlessings, clanPistolRunes, combinationWeaponRunes, earthbreakerRunes, explosiveDogslicerRunes, energyShieldingVariantId, equippedHands, equippedOtherShield, forceFieldStats, hasDeityWeaponGrant, hasInvestedTrait, hasLimitedGauntletRunes, investedArmor, investedHandwraps, isEnergyShieldingUpgrade, isFavoredWeapon, rogueRackets, isKlarShield, myrmidonPhaseShield, orcKnuckleDaggerRunes, sanguineKlarWeaponRunes, scaleOfIgroonBoss, scaleOfIgroonSpikes, scaleOfIgroonWeaponRunes, shieldSpikesWoundingRunes, shieldAllowsAttachments, shieldAllowsUpgrades, shieldAttachmentOptions, shieldAttachmentSource, shieldBraceEligible, shieldEquipChange, weaponEntry } from './builder'
@@ -589,6 +589,7 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
   const standardUsed = augmentationLimitUsed(c)
   const options = entries.filter(entry => entry.kind === 'item' && !entry.deleted && entry.systems.includes('sf2e')
     && String(entry.data.item_category).toLowerCase() === 'augmentations'
+    && !/^homebrew:piloting-interface-(?:tactical|advanced)$/.test(entry.id)
     && !/^Speed Suspension \((?:Commercial|Tactical|Advanced)\)$/i.test(entry.name) && isLowestGrade(entries, entry))
     .sort((a, b) => a.name.localeCompare(b.name) || a.level - b.level)
   const apexInstalled = installedApexAugmentations(c)
@@ -599,7 +600,7 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
   const shownOptions = installable.filter(entry => !trait || entry.traits.some(value => value.trim().toLowerCase() === trait))
   const choices = shownOptions.flatMap(entry => isDragonGland(entry.name)
     ? DRAGON_GLAND_TYPES.map(type => ({ entry, name: `${entry.name} (${type})`, value: `${entry.id}::${type}` }))
-    : [{ entry, name: entry.name, value: entry.id }])
+    : [{ entry, name: effectivePilotingInterface(entry, c.level).name, value: entry.id }])
   return <section className="equipment-group" aria-label="Augmentations">
     {!hideHeading && <h4>Augmentations <AugmentationCapacity c={c} /></h4>}
     {standardUsed > limit && <small role="status">Installed augmentations exceed your current implant limit.</small>}
@@ -633,7 +634,8 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
       const gazeGrade = /\((Advanced|Superior)\)$/i.test(item.name)
       const timedAction = shriek ? 'Shriek' : gland ? 'Exhale' : 'Decompressing Stare'
       const cooldown = shriek || gland ? '10-minute' : gazeGrade || c.level >= 14 ? '1-minute' : '1-hour'
-      return <li key={item.id}><div className="rune"><EntryDescription name={item.name} entry={entry} entries={entries} />
+      const displayedEntry = entry && effectivePilotingInterface(entry, c.level)
+      return <li key={item.id}><div className="rune"><EntryDescription name={displayedEntry?.name ?? item.name} entry={displayedEntry} entries={entries} />
         {shriek && <DamageRoll name="Shriek" actions="Two Actions" showFormula toggleResult resultOnButton omitDamageLabel
           damage={{ label: 'Damage', dice: shriekLevel >= 19 ? 8 : shriekLevel >= 15 ? 5 : shriekLevel >= 9 ? 3 : 1,
             sides: 10, type: 'sonic' }} />}
@@ -741,7 +743,7 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
       optionLevel={value => choices.find(choice => choice.value === value)?.entry.level}
       renderDetails={value => {
         const choice = choices.find(option => option.value === value)
-        return choice && <span className="picker-spell-name"><EntryDescription name={choice.name} entry={choice.entry} entries={entries}
+        return choice && <span className="picker-spell-name"><EntryDescription name={choice.name} entry={effectivePilotingInterface(choice.entry, c.level)} entries={entries}
           character={c} buttonSuffix={` (level ${choice.entry.level})`} deferDetails /></span>
       }}
       filters={<>

@@ -3,7 +3,7 @@ import type { Character, ContentEntry } from './types'
 import { normalizeAcolyte } from './backgrounds'
 import { REMOVED_FULL_PLATE_NAMES } from './namedArmor'
 import { additionalArmorName } from './additionalArmor'
-import { removeRetiredShadowpiercerDancerSpear } from './retiredWeapons'
+import { removeRetiredShadowpiercerDancerSpear, removeRetiredSlarpPlasmaCaster, retireSlarpPlasmaCasterContent } from './retiredWeapons'
 import { migrateVersatileRacket } from './versatileRacket'
 
 export const db = new Dexie('2e-builder') as Dexie & {
@@ -79,7 +79,7 @@ export async function ensureSupplementalContent() {
       const withoutMobileHunt = renamedSpells.feats.some(feat => removedFeats.has(feat.name) && (!feat.sourceId || feat.sourceId === 'homebrew:mobile-hunter'))
         ? { ...renamedSpells, feats: renamedSpells.feats.filter(feat => !(removedFeats.has(feat.name) && (!feat.sourceId || feat.sourceId === 'homebrew:mobile-hunter'))),
           entryIds: renamedSpells.entryIds.filter(id => id !== 'homebrew:mobile-hunter') } : renamedSpells
-      const migrated = migrateVersatileRacket(removeRetiredShadowpiercerDancerSpear(migrateCopiedFeats(normalizeAcolyte(removeColdIronTusks(withoutMobileHunt)))))
+      const migrated = migrateVersatileRacket(removeRetiredSlarpPlasmaCaster(removeRetiredShadowpiercerDancerSpear(migrateCopiedFeats(normalizeAcolyte(removeColdIronTusks(withoutMobileHunt))))))
       const mobile = migrated
       const feats = mobile.feats.map(feat => {
         const rename = featRenames.get(feat.name)
@@ -119,6 +119,10 @@ export async function ensureSupplementalContent() {
       }
     }
     const bases = await db.content.where('kind').anyOf('companion', 'weapon', 'feat').toArray()
+    for (const entry of bases) {
+      const retired = retireSlarpPlasmaCasterContent(entry)
+      if (retired !== entry) await db.content.put(retired)
+    }
     bases.push(...await db.content.where('kind').equals('spell').filter(entry =>
       divineSpellVariantNames.includes(entry.name)).toArray())
     const slarp = await db.content.get('aon:sf2e:treasure--235-slarp')

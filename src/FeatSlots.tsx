@@ -6,6 +6,7 @@ import { RUNESMITH_RUNES } from './runesmithRunes'
 import { DamageRoll, MultipleDamageRoll, rollSpellDamage, rollTreehealerHealing } from './SpellDamage'
 import { PickerDialog } from './PickerDialog'
 import { SpellTraitFilter } from './SpellTraitFilter'
+import { GearSystemFilter } from './GearSystemFilter'
 import { dedicationKeyAbilities, KEY_ABILITY_OPTIONS, matchesKeyAbilities } from './keyAbilityFilter'
 import { ClassChoiceSlot } from './ClassChoiceSlot'
 import { wanderingHeartHeritages } from './heritages'
@@ -20,7 +21,7 @@ import { corpsefolkAttackChoice } from './corpsefolk'
 import { adoptedAncestryText, compareFeatSelections, featDisplayName } from './featChoices'
 import { featAccess, featRarity, type FeatAccessCheck } from './featAccess'
 import { DOMAIN_FEATS, QI_SPELL_FEATS, arcaneTattooSchools, automaticFeatChoiceKey, domainSpellDescription, featSpellOptions, fixedAncestralCantrip, isInnateSpellChoice, widespreadFascinationOptions } from './featSpells'
-import type { Character, ContentEntry, FeatSlotCategory } from './types'
+import type { Character, ContentEntry, FeatSlotCategory, GameSystem } from './types'
 import type { PrerequisiteCheck } from './featPrerequisites'
 import { getSettings, updateSettings, useSettings } from './settings'
 import { requestDeferredPrerequisite } from './deferredPrerequisites'
@@ -69,7 +70,7 @@ interface FeatSlotsProps extends SectionProps {
   // Per-slot search text, held by the parent so this stays a pure render
   search?: Record<string, string>
   onSearch?: (key: string, text: string) => void
-  pickerEligibility?: (slot: PlannedSlot) => ContentEntry[]
+  pickerEligibility?: (slot: PlannedSlot, system?: GameSystem) => ContentEntry[]
   pickerVariantCache?: Map<string, FeatOption[]>
   closedRowCache?: Map<string, ReactNode>
   plannedFeatSlots?: PlannedSlot[]
@@ -406,8 +407,8 @@ export function SearchableFeatSlots(props: Omit<FeatSlotsProps, 'search' | 'onSe
 export function featPickerEligibility(c: Character, entries: ContentEntry[]) {
   let previousSettings = getSettings()
   const cached = new Map<string, ContentEntry[]>()
-  return (slot: PlannedSlot) => {
-    const key = JSON.stringify(slot)
+  return (slot: PlannedSlot, system?: GameSystem) => {
+    const key = JSON.stringify([slot, system])
     const settings = getSettings()
     if (settings !== previousSettings) {
       cached.clear()
@@ -419,7 +420,7 @@ export function featPickerEligibility(c: Character, entries: ContentEntry[]) {
       cached.set(key, previous)
       return previous
     }
-    const result = eligibleFeats(entries, c, slot, { includeUnmetPrerequisites: true })
+    const result = eligibleFeats(entries, c, slot, { includeUnmetPrerequisites: true, system })
     if (cached.size >= 32) cached.delete(cached.keys().next().value!)
     cached.set(key, result)
     return result
@@ -709,11 +710,11 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
       dismissedFeatSlots: (next.dismissedFeatSlots ?? []).filter((key) => !visibleKeys.has(key) && (!isGrantedSlot(key) || keys.has(key))),
     })
   }
-  const choose = (key: string, category: FeatSlotCategory, level: number, name: string, sourceId?: string) => {
+  const choose = (key: string, category: FeatSlotCategory, level: number, name: string, sourceId?: string, system?: GameSystem) => {
     const slot = allSlots.find((slot) => slot.key === key) ?? { key, category, level }
     if (slot.grantedBy === 'Eldritch Trickster' && name === 'N/A') return
     const wantedName = name.startsWith('[') ? (JSON.parse(name) as string[])[0] : name
-    const option = eligibleFeats(entries, c, slot, { name: wantedName }).filter(entry => entry.name === wantedName)
+    const option = eligibleFeats(entries, c, slot, { name: wantedName, system }).filter(entry => entry.name === wantedName)
       .flatMap((entry) => cachedOptionsFor(entry, slot))
       .find((option) => option.value === name && !option.disabled && (!sourceId || option.entry.id === sourceId))
     if (name && name !== 'N/A' && !option) return
@@ -726,7 +727,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
     if (option) {
       const { entry, choice } = option
       feats.push({ name: entry.name, type: `${LABEL[category]} Feat`, level: entry.level, slot: key,
-        ...(category === 'ancestry' || entries.some(candidate => candidate.id.startsWith('homebrew:gunslinger-') && candidate.name === entry.name)
+        ...(category === 'ancestry' || category === 'archetype' && !!system || entries.some(candidate => candidate.id.startsWith('homebrew:gunslinger-') && candidate.name === entry.name)
           || entry.traits.some(trait => trait.toLowerCase() === 'skill')
           || ['Ancestral Cantrip', 'Ancestral Magic', 'Ancestral Weapon Familiarity'].includes(entry.name) ? { sourceId: entry.id } : {}),
         ...(key === 'ancestry:1:elders-deeds'
@@ -1013,6 +1014,9 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
           const open = search[`${s.key}:open`] === '1'
           const keyAbilities = open && picksType && type === 'dedication'
             ? (search[`${s.key}:keyAbilities`] ?? '').split(',').filter(Boolean) : []
+          const systemChoice = search[`${s.key}:system`]
+          const dedicationSystem = open && picksType && type === 'dedication' && (systemChoice === 'pf2e' || systemChoice === 'sf2e')
+            ? systemChoice : undefined
           const classEntries = keyAbilities.length ? entries.filter(entry => entry.kind === 'class' && !entry.deleted) : []
           const lazy = !!onSearch && !open
           const slotQuery = (open ? search[`${s.key}:query`] ?? '' : '').trim().toLowerCase()
@@ -1036,7 +1040,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
             return variants
           }
           const options = lazy ? [] : (pickerEligibility
-            ? pickerEligibility(s) : eligibleFeats(entries, c, s, { includeUnmetPrerequisites: true })).filter((o) =>
+            ? pickerEligibility(s, dedicationSystem) : eligibleFeats(entries, c, s, { includeUnmetPrerequisites: true, system: dedicationSystem })).filter((o) =>
             matchesSkill(o, skill, featsByName)
             && (classArchetype !== 'Warrior of Legend' || s.category !== 'class' || s.grantedFeat || (s.displayCategory === 'archetype'
               ? isClassArchetypeFeat(o) : !isClassArchetypeFeat(o)))
@@ -1130,7 +1134,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
           const popupOption = (option: FeatOption) => <li key={`${option.entry.id}:${option.value}`} className="picker-option-row">
             <button type="button" aria-label={`${label}: ${optionLabel(option)}`} disabled={option.disabled}
               className={option.entry.name === current ? 'active' : undefined}
-              onClick={() => { choose(s.key, s.category, s.level, option.value, option.entry.id); onSearch?.(`${s.key}:open`, '') }}>
+              onClick={() => { choose(s.key, s.category, s.level, option.value, option.entry.id, dedicationSystem); onSearch?.(`${s.key}:open`, '') }}>
               {optionLabel(option)}
             </button>
             <EntryDescription character={c} name={`${displayName(option.entry.name)}${DOMAIN_FEATS.includes(option.entry.name) && option.choice ? ` (${option.choice})` : ''}`}
@@ -1368,6 +1372,10 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                         onSearch?.(`${s.key}:keyAbilities`, values.join(','))
                         onSearch?.(`${s.key}:limit`, '')
                       }} />}
+                    {picksType && type === 'dedication' && <GearSystemFilter value={dedicationSystem ?? 'both'} onChange={system => {
+                      onSearch?.(`${s.key}:system`, system)
+                      onSearch?.(`${s.key}:limit`, '')
+                    }} />}
                     <ul className="feat-modal-list">
                       <li><button type="button" aria-label={`${label} clear`} onClick={() => { choose(s.key, s.category, s.level, ''); onSearch?.(`${s.key}:open`, '') }}>{emptyLabel}</button></li>
                       {(s.category === 'ancestry' || s.key === 'skill:4:0' || picksType && s.grantedBy !== 'Eldritch Trickster') && <li><button type="button" aria-label={`${label} N/A`} onClick={() => { choose(s.key, s.category, s.level, 'N/A'); onSearch?.(`${s.key}:open`, '') }}>N/A</button></li>}

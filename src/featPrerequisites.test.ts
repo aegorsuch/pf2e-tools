@@ -24,6 +24,36 @@ const target = (prerequisite: string) => entry('feat', 'Target', { prerequisite 
 const check = (prerequisite: string, c = base, entries: ContentEntry[] = [], level = c.level) =>
   featPrerequisiteChecker(c, entries, level)(target(prerequisite))
 
+it('offers Vicious Snares as a level 14 Snarecrafter feat with its prerequisites', () => {
+  const feat = homebrewCharacterOptions([]).find(option => option.id === 'homebrew:vicious-snares')!
+  expect(feat).toMatchObject({ name: 'Vicious Snares', level: 14, data: { archetype: 'Snarecrafter',
+    prerequisite: 'Snare Crafting; expert in Crafting' } })
+  const c: Character = { ...base, level: 14, rankOverrides: { Crafting: 2 },
+    feats: [{ name: 'Snare Crafting', type: 'Skill Feat', level: 1 }] }
+  const entries = [feat, entry('feat', 'Snare Crafting', {}, 1, ['Skill'])]
+  expect(featPrerequisiteChecker(c, entries)(feat)).toEqual({ missing: [], manual: [] })
+  expect(featPrerequisiteChecker({ ...c, feats: [] }, entries)(feat).missing).toContain('Snare Crafting')
+  expect(featPrerequisiteChecker({ ...c, rankOverrides: { Crafting: 1 } }, entries)(feat).missing).toContain('expert in Crafting')
+})
+
+it('requires existing warden spells for Snare Hopping and grants the spell', () => {
+  const feat = homebrewCharacterOptions([]).find(option => option.id === 'homebrew:snare-hopping')!
+  const gravity = entry('spell', 'Gravity Weapon', { warden_spell_tier: 'Initiate' }, 1, ['Focus', 'Ranger'])
+  const snare = entry('feat', 'Snare Crafting', {}, 1, ['Skill'])
+  const entries = [feat, gravity, snare]
+  const c: Character = { ...base, className: 'Ranger', level: 4, feats: [
+    { name: 'Snare Crafting', type: 'Skill Feat', level: 1 },
+  ] }
+  expect(feat).toMatchObject({ name: 'Snare Hopping', level: 4,
+    data: { archetype: 'Snarecrafter', prerequisite: 'Snare Crafting; warden spells', grants_focus_spells: 'Snare Hopping' } })
+  expect(featPrerequisiteChecker(c, entries)(feat).missing).toContain('warden spells')
+  const withWarden: Character = { ...c, feats: [...c.feats, { ...selected('Initiate Warden', 1), choice: 'Gravity Weapon' }] }
+  expect(featPrerequisiteChecker(withWarden, entries)(feat)).toEqual({ missing: [], manual: [] })
+  const after = focusSpells({ ...withWarden, feats: [...withWarden.feats,
+    { name: feat.name, type: 'Archetype Feat', level: 4, sourceId: feat.id }] }, entries)
+  expect(after.spells.map(spell => spell.name)).toContain('Snare Hopping')
+})
+
 it('recognizes School of Swords membership from an existing Swordmaster Dedication', () => {
   const membership = 'member of the Pathfinder Society affiliated with the School of Swords'
   const dedication = entry('feat', 'Swordmaster Dedication', {

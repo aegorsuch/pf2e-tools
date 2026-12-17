@@ -162,11 +162,14 @@ it('offers only Street Urchin city variants while preserving skills, boosts, fea
   expect(ranksAt(legacy, entries)).toMatchObject({ Thievery: 1, 'Old City Lore': 1 })
 })
 
-it('offers no invented Lore variants for Grifter and preserves saved training', () => {
+it('offers Grifter Lore variants and preserves saved training', () => {
   const entries = compile('Grifter', `You're trained in ${skill('Deception')} and a ${skill('Lore')} skill related to a profession or subject you fake expertise in.
 You gain the ${feat('Charming Liar')} skill feat.`, ['Deception', 'Lore related to a profession or subject you fake expertise in'], ['Charming Liar'])
   const variants = backgroundVariants(entries, ['Abadar Lore', 'Zon-Shelyn Lore', 'Forest Lore', 'Accounting Lore'])
-  expect(variants.map(option => option.value)).toEqual(['Grifter'])
+  expect(variants.map(option => option.value)).toEqual(expect.arrayContaining([
+    'Grifter (Accounting Lore)', 'Grifter (Physical Science Lore)', 'Grifter (First Ones Lore)',
+  ]))
+  expect(variants.map(option => option.value)).not.toContain('Grifter (Forest Lore)')
   for (const lore of ['Accounting Lore', 'Physical Science Lore', 'First Ones Lore']) {
     const c: Character = { ...base, background: 'Grifter', backgroundLores: { Grifter: [lore] } }
     expect(ranksAt(c, entries)).toMatchObject({ Deception: 1, [lore]: 1 })

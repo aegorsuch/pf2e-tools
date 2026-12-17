@@ -72,3 +72,51 @@ it.each(['class', 'dedication'] as const)('filters %s choices by multiple key ab
     vi.unstubAllGlobals()
   }
 })
+
+it('filters dedication systems before deduplication and saves the selected system source', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const save = vi.fn()
+  const fighterPf = { ...dedication('Fighter'), id: 'fighter-pf' }
+  const fighterSf: ContentEntry = { ...dedication('Fighter'), id: 'fighter-sf', systems: ['sf2e'] }
+  const entries = [...classes, { ...classes[0], id: 'fighter-class-sf', systems: ['sf2e'] as const },
+    fighterPf, fighterSf, dedication('Wizard')]
+  const c: Character = { ...character, systems: ['pf2e', 'sf2e'] }
+  try {
+    await act(async () => root.render(<SearchableFeatSlots bare c={c} entries={entries.map(entry => ({ ...entry, systems: [...entry.systems] }))} save={save}
+      categories={['archetype']} plannedFeatSlots={[{ key: 'archetype:2:0', category: 'archetype', level: 2 }]} />))
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="L02 Dedication feat"]')!.click())
+    const tab = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(button => button.textContent === name)!
+    await act(async () => tab('Dedication').click())
+    const picker = () => document.querySelector<HTMLElement>('[aria-label="L02 Dedication feat picker"]')!
+    const selectSystem = async (value: string) => {
+      const select = picker().querySelector<HTMLSelectElement>('[aria-label="Systems"]')!
+      await act(async () => { select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })) })
+    }
+    await selectSystem('pf2e')
+    expect(picker().textContent).toContain('Wizard')
+    await selectSystem('sf2e')
+    expect(picker().textContent).toContain('Fighter')
+    expect(picker().textContent).not.toContain('Wizard')
+    await act(async () => picker().querySelector<HTMLButtonElement>('[aria-label="Key ability"]')!.click())
+    const strength = [...document.querySelectorAll<HTMLLabelElement>('[aria-label="Key ability picker"] label')]
+      .find(label => label.textContent?.trim() === 'Strength')!.querySelector<HTMLInputElement>('input')!
+    await act(async () => strength.click())
+    expect(picker().textContent).toContain('Fighter')
+    await act(async () => tab('Archetype').click())
+    expect(picker().querySelector('[aria-label="Systems"]')).toBeNull()
+    await act(async () => tab('Dedication').click())
+    const result = [...picker().querySelectorAll<HTMLButtonElement>('button')]
+      .find(button => button.getAttribute('aria-label')?.includes(': Fighter Dedication'))!
+    await act(async () => result.click())
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({
+      feats: [expect.objectContaining({ name: 'Fighter Dedication', sourceId: 'fighter-sf' })],
+    }))
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  }
+})

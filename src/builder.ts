@@ -54,7 +54,7 @@ import { boostingTheBasics } from './mechanicMods'
 import { adoptedAncestryText, featDisplayName, isStanceFeat } from './featChoices'
 import { equipmentDisplayName, equipmentGroupName, isKillersBelt, killersBeltGrade } from './equipmentGroups'
 import { divineAttackDamage, hasDivineIntercession, TORAG_BOON_FEAT_SLOT } from './divineIntercessions'
-import { BLOODRAGER_INSIGHTS, KLAR_BLADE, LAMASHTU_MUTATIONS } from './supplemental'
+import { BLOODRAGER_INSIGHTS, KLAR_BLADE, LAMASHTU_MUTATIONS, PILOTING_INTERFACES } from './supplemental'
 import { characterHeritages, characterSize, chosenOfLamashtuHeritages, elfAtavismOptions, hulkingCorpsefolkActive, isVersatileHeritage } from './heritages'
 import { hasArcaneThesis, selectedArcaneThesis, versatileThesisOptions, VERSATILE_THESIS_FEAT } from './arcaneTheses'
 import { fatalMethodGrants, selectedFatalMethod } from './fatalMethods'
@@ -603,6 +603,12 @@ export function datajackBonus(c: Character, entries: ContentEntry[]) {
   const granted = testSubjectDatajack(c)
   return [...installed, ...(granted ? [granted] : [])].sort((a, b) => b.bonus - a.bonus)[0]
 }
+export function effectivePilotingInterface(entry: ContentEntry, level: number) {
+  if (!/^homebrew:piloting-interface-(?:commercial|tactical|advanced)$/.test(entry.id)) return entry
+  const grade = PILOTING_INTERFACES[level >= 17 ? 2 : level >= 11 ? 1 : 0]
+  return { ...entry, name: 'Piloting Interface', description: grade.description,
+    data: { ...entry.data, piloting_item_bonus: grade.data.piloting_item_bonus } }
+}
 export function pilotingEquipmentBonus(c: Character, entries: ContentEntry[]) {
   if (!c.systems.includes('sf2e')) return undefined
   const interfaces = (c.augmentations ?? []).flatMap(item => {
@@ -610,9 +616,9 @@ export function pilotingEquipmentBonus(c: Character, entries: ContentEntry[]) {
       && candidate.kind === 'item' && candidate.systems.includes('sf2e')
       && candidate.data.item_category === 'Augmentations'
       && /^homebrew:piloting-interface-(?:commercial|tactical|advanced)$/.test(candidate.id))
-    const value = Number(entry?.data.piloting_item_bonus)
+    const value = entry ? Number(effectivePilotingInterface(entry, c.level).data.piloting_item_bonus) : 0
     return entry && Number.isFinite(value) && value > 0
-      ? [{ source: entry.name, value, tactical: !entry.id.endsWith('-commercial'), daily: true }] : []
+      ? [{ source: item.name, value, tactical: value >= 2, daily: true }] : []
   })
   const armor = wornArmor(c, entries)
   const instruments = armor ? armorUpgradeEntries(c, entries, armor).flatMap(entry => {
@@ -701,7 +707,7 @@ export function normalizePathfinderAgentSkills(c: Character, entries: ContentEnt
 export function augmentationLimitSources(c: Character) {
   const count = (name: string) => activeFeatsNamed(c, name).length
   const body = ['Augmented Body', 'Transgnomanist', 'Augmented Dedication']
-    .flatMap(name => Array.from({ length: count(name) }, () => name))
+    .flatMap(name => Array.from({ length: name === 'Augmented Dedication' ? Math.min(count(name), 1) : count(name) }, () => name))
   const mutantBody = c.systems.includes('sf2e') && count('Mutantest Goblin') > 0 && count('Mutanter Goblin') > 0
     && (!getSettings().singleAugmentedBody || body.length === 0)
   const counts = [
@@ -709,7 +715,7 @@ export function augmentationLimitSources(c: Character) {
     { source: 'Augmented Shell', value: 2 * count('Augmented Shell') },
     { source: 'Reconfigurable Frame', value: count('Reconfigurable Frame') },
     { source: 'Easily Augmented', value: count('Easily Augmented') * (c.heritage?.toLowerCase() === 'synthflesh verthani' ? 2 : 1) },
-    { source: 'Augmented Dedication', value: 2 * count('Augmented Dedication') },
+    { source: 'Augmented Dedication', value: count('Augmented Dedication') ? 2 : 0 },
     { source: 'Augmented Perfection', value: 2 * count('Augmented Perfection') },
     { source: 'Augmented Body grades', value: ['Tactical', 'Advanced', 'Superior', 'Elite', 'Ultimate', 'Paragon']
       .filter(grade => count(`Augmented Body (${grade})`) > 0).length },
@@ -1067,6 +1073,7 @@ export const HOMEBREW_DEDICATIONS = [
   { setting: 'soldierGrenadier', className: 'Soldier', name: 'Grenadier Dedication', slot: 'archetype:2:g84', replacesFreeArchetype: false },
   { setting: 'soldierAugmented', className: 'Soldier', name: 'Augmented Dedication', slot: 'archetype:2:g105', replacesFreeArchetype: false },
   { setting: 'alchemistAugmented', className: 'Alchemist', name: 'Augmented Dedication', slot: 'archetype:2:g106', replacesFreeArchetype: false },
+  { setting: 'witchwarperAugmented', className: 'Witchwarper', name: 'Augmented Dedication', slot: 'archetype:2:g107', replacesFreeArchetype: false },
   { setting: 'envoyAugmented', className: 'Envoy', name: 'Augmented Dedication', slot: 'archetype:2:g102', replacesFreeArchetype: false },
   { setting: 'mechanicAugmented', className: 'Mechanic', name: 'Augmented Dedication', slot: 'archetype:2:g83', replacesFreeArchetype: false },
   { setting: 'mechanicGrenadier', className: 'Mechanic', name: 'Grenadier Dedication', slot: 'archetype:2:g100', replacesFreeArchetype: false },
@@ -1082,7 +1089,7 @@ export const HOMEBREW_DEDICATIONS = [
 export const homebrewDedication = (slot: string) => HOMEBREW_DEDICATIONS.find((d) => d.slot === slot)
 export const activeHomebrewDedications = (c: Character) =>
   HOMEBREW_DEDICATIONS.filter((d) => getSettings()[d.setting] && c.level >= 2
-    && (!['envoyAugmented', 'soldierAugmented', 'alchemistAugmented'].includes(d.setting) || c.systems.includes('sf2e')
+    && (!['envoyAugmented', 'soldierAugmented', 'alchemistAugmented', 'witchwarperAugmented'].includes(d.setting) || c.systems.includes('sf2e')
       && !(c.ancestry === 'Android' && getSettings().androidAugmented))
     && ('className' in d ? c.className === d.className
       : c.ancestry === d.ancestry && c.systems.includes('system' in d ? d.system : 'pf2e'))
@@ -2440,7 +2447,7 @@ function hasIndependentBeastmasterMagic(c: Character, entries: ContentEntry[], l
 }
 
 export function eligibleFeats(entries: ContentEntry[], c: Character, slot: PlannedSlot,
-  options: { includeUnmetPrerequisites?: boolean; name?: string; skillRankPrerequisitesOnly?: boolean } = {}): ContentEntry[] {
+  options: { includeUnmetPrerequisites?: boolean; name?: string; skillRankPrerequisitesOnly?: boolean; system?: GameSystem } = {}): ContentEntry[] {
   const wanted: Partial<Record<FeatSlotCategory, string | undefined>> = {
     class: c.className, ancestry: c.ancestry, skill: 'skill', general: 'general', archetype: 'archetype',
   }
@@ -2548,6 +2555,7 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
       ? featsWithTrait(entries, candidateTraits[0]) : featIndex(entries)
   const candidates = searchable
     .filter(({ entry: e, traits }) => (!options.name || e.name === options.name)
+      && (!options.system || e.systems.includes(options.system))
       && !(preferredFamiliarFeats.get(familiarFeatName(e.name)) && (e.source === 'official' || familiarFeatCopy(e))
         && e.id !== preferredFamiliarFeats.get(familiarFeatName(e.name)))
       && (e.name !== 'Clan Pistol' || c.ancestry?.trim().toLowerCase() === 'dwarf')
@@ -2822,6 +2830,7 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
   if (slot.category !== 'archetype' || !c.systems.includes('pf2e')) return result
   const direct = directDedicationClassFeats(c, entries, slot, taken).filter(entry =>
     (!options.name || entry.name === options.name)
+    && (!options.system || entry.systems.includes(options.system))
     && (!options.skillRankPrerequisitesOnly
       || /\b(?:trained|expert|master|legendary)\s+(?:in|with)\s+/i.test(String(entry.data.prerequisite ?? '')))
     && featSelectionLevel(entry, c, entries, slot.category, slot) <= Math.min(slot.level, slot.maxFeatLevel ?? slot.level)
@@ -6332,6 +6341,7 @@ export function backgroundVariants(options: ContentEntry[], deityLores: string[]
       const deityRelated = /\b(?:deity|deities|god|religion|cult|philosophy)\b/i.test(String(background.data.skill ?? ''))
       const available = [...new Map([
         ...backgroundLoreOptions(background),
+        ...(background.name === 'Grifter' ? PROFESSION_LORES : []),
         ...(deityRelated ? deityLores.filter(lore => /^.+ Lore$/i.test(lore)) : []),
         ...(background.name === 'Cultist' ? catalogDeityLores(deities, background.systems) : []),
       ].map(lore => [lore.toLowerCase(), lore])).values()]

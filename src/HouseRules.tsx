@@ -195,6 +195,8 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
     description: 'Technomancers gain Junkomancer Dedication for free at level 2.' },
   { key: 'witchwarperFieldAgent', label: 'Witchwarper Starfinder Field Agent Dedication',
     description: 'Witchwarpers automatically gain Starfinder Field Agent Dedication at level 2.' },
+  { key: 'witchwarperAugmented', label: 'Witchwarper Augmented Dedication',
+    description: 'Witchwarpers gain Augmented Dedication for free at level 2.' },
   { key: 'innateAutoHeighten', label: 'Auto-Heighten Innate and Item Spells',
     description: 'Innate grants heighten to at least half your level (rounded up, maximum rank 10). Also heightens Heroic Presence’s Zealous Conviction and scales innate summons using creature-building benchmarks.' },
   { key: 'barbarianWarJavelinAccess', label: 'Barbarian Access: War Javelin',

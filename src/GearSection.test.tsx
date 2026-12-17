@@ -1810,6 +1810,21 @@ it.each(PILOTING_INTERFACES)('tracks daily $name uses and its Finely Tuned use',
   expect(c.augmentationExtraDailyUses?.installed).toBe(true)
 })
 
+it('offers one Piloting Interface and displays its level-scaled description for legacy grades', () => {
+  const c: Character = { ...character([]), systems: ['sf2e'], level: 17 }
+  const picker = renderToStaticMarkup(<Augmentations c={c} entries={PILOTING_INTERFACES} save={() => {}} />)
+  expect(picker).toContain('>Piloting Interface (level 5)</option>')
+  expect(picker).not.toContain('>Piloting Interface (Tactical)')
+  expect(picker).not.toContain('>Piloting Interface (Advanced)')
+  for (const entry of PILOTING_INTERFACES) {
+    const installed = { ...c, augmentations: [{ id: 'installed', entryId: entry.id, name: entry.name, slot: 'standard' as const }] }
+    const markup = renderToStaticMarkup(<Augmentations c={installed} entries={PILOTING_INTERFACES} save={() => {}} />)
+    expect(markup).toContain('Piloting Interface')
+    expect(markup).toContain('+3 item bonus to Piloting checks')
+    expect(markup).toContain('ignore the usual Piloting penalties')
+  }
+})
+
 it.each([
   ['Commercial', 1], ['Tactical', 1], ['Advanced', 2], ['Superior', 2], ['Elite', 3],
 ] as const)('tracks Quick-charge Hand %s daily uses and Finely Tuned separately', (grade, baseUses) => {

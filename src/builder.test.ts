@@ -5308,13 +5308,14 @@ describe('homebrew feat rules', () => {
   it('grants class-specific Augmented Dedication slots at level 2', ({ onTestFinished }) => {
     const previous = getSettings()
     onTestFinished(() => updateSettings(previous))
-    updateSettings({ alchemistAugmented: true, envoyAugmented: true, mechanicAugmented: true, technomancerAugmented: true, soldierAugmented: true, freeArchetype: true })
+    updateSettings({ alchemistAugmented: true, envoyAugmented: true, mechanicAugmented: true, technomancerAugmented: true, soldierAugmented: true, witchwarperAugmented: true, freeArchetype: true })
     for (const [className, setting, slot] of [
       ['Alchemist', 'alchemistAugmented', 'archetype:2:g106'],
       ['Envoy', 'envoyAugmented', 'archetype:2:g102'],
       ['Mechanic', 'mechanicAugmented', 'archetype:2:g83'],
       ['Technomancer', 'technomancerAugmented', 'archetype:2:g82'],
       ['Soldier', 'soldierAugmented', 'archetype:2:g105'],
+      ['Witchwarper', 'witchwarperAugmented', 'archetype:2:g107'],
     ] as const) {
       const character: Character = { ...base, systems: ['sf2e'], className, level: 2,
         feats: [{ name: 'Medic Dedication', type: 'Dedication Feat', level: 2, slot: 'archetype:2:0' }] }
@@ -5379,6 +5380,19 @@ describe('homebrew feat rules', () => {
     expect(activeHomebrewDedications(c).filter(rule => rule.name === 'Augmented Dedication'))
       .toMatchObject([{ slot: 'archetype:2:g102' }])
     expect(activeHomebrewDedications({ ...c, systems: ['pf2e'] }).some(rule => rule.name === 'Augmented Dedication')).toBe(false)
+  })
+
+  it('does not duplicate Augmented Dedication for Android Witchwarpers', ({ onTestFinished }) => {
+    const previous = getSettings()
+    onTestFinished(() => updateSettings(previous))
+    updateSettings({ witchwarperAugmented: true, androidAugmented: true })
+    const c: Character = { ...base, systems: ['sf2e'], ancestry: 'Android', className: 'Witchwarper', level: 2 }
+    expect(activeHomebrewDedications(c).filter(rule => rule.name === 'Augmented Dedication'))
+      .toMatchObject([{ slot: 'archetype:2:g80' }])
+    updateSettings({ androidAugmented: false })
+    expect(activeHomebrewDedications(c).filter(rule => rule.name === 'Augmented Dedication'))
+      .toMatchObject([{ slot: 'archetype:2:g107' }])
+    expect(activeHomebrewDedications({ ...c, systems: ['pf2e'] }).some(rule => rule.slot === 'archetype:2:g107')).toBe(false)
   })
 
   it('grants Xeno Druid Dedication to Mystics with Primal connections only', ({ onTestFinished }) => {

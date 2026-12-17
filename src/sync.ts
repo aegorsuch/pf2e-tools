@@ -1,7 +1,7 @@
 import { createClient, type User } from '@supabase/supabase-js'
 import { liveQuery } from 'dexie'
 import { db } from './db'
-import { removeRetiredShadowpiercerDancerSpear } from './retiredWeapons'
+import { removeRetiredShadowpiercerDancerSpear, removeRetiredSlarpPlasmaCaster, retireSlarpPlasmaCasterContent } from './retiredWeapons'
 import { applySyncedSettings, getSettings, getSettingsUpdatedAt, subscribeSettings } from './settings'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -67,7 +67,8 @@ export async function applyRemoteRows(table: Table, bodies: { id: string; update
     for (const body of bodies) {
       const current = await target.get(body.id)
       if (!current || current.updatedAt < body.updatedAt) {
-        const updated = table === 'characters' ? removeRetiredShadowpiercerDancerSpear(body) : body
+        const updated = table === 'characters' ? removeRetiredSlarpPlasmaCaster(removeRetiredShadowpiercerDancerSpear(body))
+          : retireSlarpPlasmaCasterContent(body)
         await target.put(updated)
         if (updated !== body) migratedIds.push(updated.id)
       }
@@ -123,9 +124,10 @@ async function syncTable(table: Table, userId: string): Promise<number> {
     migratedIds.push(...await applyRemoteRows(table, bodies))
   }
   if (migratedIds.length) {
-    const migrated = (await db.characters.bulkGet(migratedIds)).filter((body): body is NonNullable<typeof body> => !!body)
+    const migrated = (await (table === 'characters' ? db.characters.bulkGet(migratedIds) : db.content.bulkGet(migratedIds)))
+      .filter((body): body is NonNullable<typeof body> => !!body)
     for (const c of chunks(migrated.map(body => ({ id: body.id, user_id: userId, updated_at: body.updatedAt, body })), CHUNK)) {
-      const { error } = await supabase.from('characters').upsert(c)
+      const { error } = await supabase.from(table).upsert(c)
       if (error) throw error
     }
   }

@@ -143,10 +143,18 @@ function Pick({ label, kind, value, options, onChange, ancestry, terrainLore, ba
   const [ready, setReady] = useState(false)
   const [deitySort, setDeitySort] = useState<'name' | 'category'>('name')
   const [backgroundSort, setBackgroundSort] = useState<'name' | 'skill'>('name')
-  const variants = useMemo<BackgroundVariant[]>(() => kind === 'background' ? backgroundVariants(options, deityLores, deities)
-    : options.map(background => ({ value: background.name, background })), [options, kind, deityLores, deities])
   const selectedLore = backgroundLores?.[value ?? '']?.[0]
     ?? (terrainLore?.[value ?? ''] ? `${terrainLore[value ?? '']} Lore` : undefined)
+  const variants = useMemo<BackgroundVariant[]>(() => {
+    if (kind !== 'background') return options.map(background => ({ value: background.name, background }))
+    const result = backgroundVariants(options, deityLores, deities)
+    if (value === 'Grifter' && selectedLore && !result.some(option => option.background.name === value
+      && option.lore?.toLowerCase() === selectedLore.toLowerCase())) {
+      const background = options.find(option => option.name === value)
+      if (background) result.push({ value: `${value} (${selectedLore})`, background, lore: selectedLore })
+    }
+    return result
+  }, [options, kind, deityLores, deities, value, selectedLore])
   const selectedValue = variants.find(option => option.background.name === value
     && (option.terrain ? option.terrain === terrainLore?.[value ?? '']
       : option.lore ? option.lore.toLowerCase() === selectedLore?.toLowerCase() : !option.custom))?.value

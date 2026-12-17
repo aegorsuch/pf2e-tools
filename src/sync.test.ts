@@ -116,6 +116,22 @@ describe('authentication', () => {
     expect(target.put).toHaveBeenCalledWith({ ...body, weapons: [body.weapons[1]], equipment: [], updatedAt: body.updatedAt + 1 })
   })
 
+  it('removes retired SLARP Plasma Casters from pulled characters and tombstones pulled catalog entries', async () => {
+    const target = { get: vi.fn().mockResolvedValue(undefined), put: vi.fn() }
+    database.table.mockReturnValue(target)
+    database.transaction.mockImplementation(async (_mode, _table, action) => action())
+    const body = { id: 'character', updatedAt: Date.now() + 1000,
+      weapons: [{ id: 'owned', name: 'Superior SLARP Plasma Caster', potency: 0, striking: 0, runes: [] },
+        { id: 'kept', name: 'SLARP Rapid Laser Pistol', potency: 0, striking: 0, runes: [] }],
+      equipment: [{ name: 'SLARP Plasma Caster', qty: 1 }, { name: 'Plasma Caster', qty: 1 }] }
+    const { applyRemoteRows } = await import('./sync')
+    expect(await applyRemoteRows('characters', [body])).toEqual(['character'])
+    expect(target.put).toHaveBeenCalledWith({ ...body, weapons: [body.weapons[1]], equipment: [body.equipment[1]], updatedAt: body.updatedAt + 1 })
+    const content = { id: 'homebrew:slarp-plasma-caster:superior', updatedAt: Date.now() + 1000 }
+    expect(await applyRemoteRows('content', [content])).toEqual([content.id])
+    expect(target.put).toHaveBeenCalledWith({ ...content, deleted: true, updatedAt: content.updatedAt + 1 })
+  })
+
   it('backs up a remote character after removing its retired Shadowpiercer', async () => {
     const body = { id: 'remote', updatedAt: 20,
       weapons: [{ id: 'retired', name: "Shadowpiercer (Dancer's Spear)", potency: 0, striking: 0, runes: [] }],

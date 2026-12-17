@@ -201,20 +201,14 @@ it('offers only the native Witch Improved Familiar despite stale supplemental co
   expect(choices({ ...witch, className: 'Wizard' })).toContain(stale)
 })
 
-it('creates SLARP Plasma Caster grades with the specific weapon upgrade family', () => {
+it('does not generate retired SLARP Plasma Caster grades', () => {
   const slarp: ContentEntry = { id: 'slarp', systems: ['sf2e'], kind: 'item', source: 'official', name: 'Slarp',
     level: 0, traits: [], description: '', data: { price: 2500 }, effects: [], updatedAt: 0 }
   const advanced: ContentEntry = { id: 'advanced-caster', systems: ['sf2e'], kind: 'weapon', source: 'official',
     name: 'Advanced Plasma Caster', level: 4, traits: ['Tech', 'Boost d10'], description: '',
     data: { price: 10000, hands: 2, weapon_category: 'Martial', weapon_type: 'Ranged', damage: '2d8 F',
       range: 60, reload: 1, upgrade_slots: 2 }, effects: [], updatedAt: 0 }
-  const slarpCaster = homebrewWeapons([slarp, advanced]).find(entry => entry.name === 'SLARP Plasma Caster')
-  expect(slarpCaster).toMatchObject({
-    id: 'homebrew:slarp-plasma-caster', source: 'homebrew', level: 4,
-    traits: expect.arrayContaining(['Professional (Geology Lore or Physical Science Lore)', 'Razing']),
-    data: { item_subcategory: 'Specific Weapons', weapon_grade_family: 'homebrew:slarp-plasma-caster',
-      hands: 2, upgrade_slots: 4, professional_skills: 'Geology Lore;Physical Science Lore' },
-  })
+  expect(homebrewWeapons([slarp, advanced]).some(entry => entry.name.includes('SLARP Plasma Caster'))).toBe(false)
 })
 
 it('marks homebrew Watch Initiate feats rare', () => {

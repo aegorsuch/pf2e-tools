@@ -646,6 +646,18 @@ it('grants a replacement skill and chosen terrain Lore for Scout', () => {
   expect(renderToStaticMarkup(tree())).toContain('Forest Lore')
 })
 
+it('shows Grifter Lore through background variants instead of a separate picker', () => {
+  const grifter: ContentEntry = { ...feyBound, name: 'Grifter', data: {
+    skill: 'Deception, Lore related to a profession or subject you fake expertise in',
+  } }
+  const c: Character = { ...base, background: 'Grifter', backgroundLores: { Grifter: ['Physical Science Lore'] } }
+  const entries = [ranger, grifter]
+  expect(builder.backgroundVariants([grifter]).map(option => option.value)).toContain('Grifter (Physical Science Lore)')
+  expect(ranksAt(c, entries)['Physical Science Lore']).toBe(1)
+  expect(renderToStaticMarkup(<SkillsSection c={c} entries={entries} save={() => {}} />))
+    .not.toContain('aria-label="Grifter Lore 1"')
+})
+
 it('offers clan trades in the general Lore picker in alphabetical order', () => {
   const html = renderToStaticMarkup(<SkillsSection c={base} entries={[ranger]} save={() => {}} />)
   const picker = html.match(/<select aria-label="Common Lore"[\s\S]*?<\/select>/)?.[0] ?? ''
@@ -2021,7 +2033,7 @@ it('applies Genetic Backup Medicine bonuses without stacking item bonuses', () =
   expect(total(['Genetic Backup (Greater)', 'Marvelous Medicines (Greater)'])).toBe(total([]) + 3)
 })
 
-it('applies installed Piloting Interface grade bonuses and preserves the tactical benefit', () => {
+it('scales installed Piloting Interface bonuses and tactical benefit by character level', () => {
   const c: Character = { ...base, systems: ['sf2e'], className: 'Mechanic' }
   const row = (character: Character, entries = PILOTING_INTERFACES) => renderToStaticMarkup(
     <SkillsSection c={character} entries={[mechanic, ...entries]} save={() => {}} part="skills" />,
@@ -2030,11 +2042,13 @@ it('applies installed Piloting Interface grade bonuses and preserves the tactica
   const installed = (entry: ContentEntry): Character => ({ ...c,
     augmentations: [{ id: 'interface', entryId: entry.id, name: entry.name, slot: 'standard' }] })
   const [commercial, tactical, advanced] = PILOTING_INTERFACES
-  expect(total(installed(commercial))).toBe(total(c) + 1)
-  expect(total(installed(tactical))).toBe(total(c) + 2)
-  expect(total(installed(advanced))).toBe(total(c) + 3)
-  expect(row(installed(tactical))).toContain('Ignore the usual Piloting penalties for Stunt and three-action Drive')
-  expect(row(installed(commercial))).not.toContain('Ignore the usual Piloting penalties')
+  for (const entry of [commercial, tactical, advanced]) {
+    for (const [level, bonus] of [[5, 1], [10, 1], [11, 2], [16, 2], [17, 3], [20, 3]] as const) {
+      const character = { ...installed(entry), level }
+      expect(total(character)).toBe(total({ ...c, level }) + bonus)
+      expect(row(character).includes('Ignore the usual Piloting penalties for Stunt and three-action Drive')).toBe(level >= 11)
+    }
+  }
   expect(total(installed(tactical), [{ ...tactical, deleted: true }])).toBe(total(c))
   expect(builder.pilotingEquipmentBonus({ ...installed(tactical), systems: ['pf2e'] }, [tactical])).toBeUndefined()
 })

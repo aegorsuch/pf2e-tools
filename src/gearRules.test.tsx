@@ -3505,6 +3505,23 @@ it('keeps Augmented Dedication implant increases alongside its granted Augmented
   expect(markup).toContain('+1 Augmented Adaptations; +2 Augmented Body; +1 Augmented Dedication')
 })
 
+it('counts duplicate Augmented Dedications once without removing saved feats', ({ onTestFinished }) => {
+  const previous = getSettings()
+  onTestFinished(() => updateSettings(previous))
+  const c: Character = { ...base, systems: ['sf2e'], level: 20, feats: [
+    { ...feat('Augmented Dedication', 2), slot: 'archetype:2:0' },
+    { ...feat('Augmented Dedication', 2), slot: 'archetype:2:g102' },
+    feat('Augmented Body'), feat('Adapted Augmentations', 2),
+    ...['Tactical', 'Advanced', 'Superior', 'Elite', 'Ultimate', 'Paragon'].map(grade => feat(`Augmented Body (${grade})`)),
+  ] }
+  const saved = JSON.stringify(c)
+  updateSettings({ singleAugmentedBody: true })
+  expect(augmentationLimit(c)).toBe(14)
+  updateSettings({ singleAugmentedBody: false })
+  expect(augmentationLimit(c)).toBe(15)
+  expect(JSON.stringify(c)).toBe(saved)
+})
+
 it('blocks installing another grade of an augmentation already installed', () => {
   const c: Character = { ...base, systems: ['sf2e'], level: 9, augmentations: [{ id: '1', entryId: 'a', name: 'Piloting Interface (Commercial)', slot: 'standard' }] }
   const entry = (name: string): ContentEntry => ({ ...content('item', name, { item_category: 'Augmentations' }), systems: ['sf2e'] })

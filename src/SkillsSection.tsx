@@ -791,7 +791,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
           {professionalTools.filter(tool => tool.skills.includes(s.name)).map(tool =>
             <SourceNote key={tool.name} source={tool.name}
               note={`${itemTotal(tool.bonus)} when used as a toolkit (+${tool.bonus} item; item bonuses do not stack).`} />)}
-          {pilotingInterface && <SourceNote inlineSource={false} source={pilotingInterface.source}
+          {pilotingInterface && <SourceNote inlineSource={false} source={pilotingInterface.source.replace(/^Piloting Interface \((?:Commercial|Tactical|Advanced)\)$/i, 'Piloting Interface')}
             note={`+${pilotingInterface.value} item bonus; item bonuses do not stack. Take Control as a free action once per turn${pilotingInterface.daily ? activeFeatsNamed(c, 'Finely Tuned').some(feat => feat.choice === pilotingInterface.source) ? ', twice per day' : ', once per day' : ''} unless it normally takes multiple actions.${pilotingInterface.tactical ? ' Ignore the usual Piloting penalties for Stunt and three-action Drive.' : ''}`} />}
           {s.name === 'Crafting' && dwarvenAxe && <SourceNote inlineSource={false} source="Axe of the Dwarven Lords"
             note={`${itemTotal(4)} to Craft armor, jewelry, metalwork, stonework, snares, traps, and weapons while carrying the axe (+4 item; item bonuses do not stack).`} />}
@@ -1256,7 +1256,7 @@ export function SkillsSection({ c: original, entries, save: saveOriginal, part =
 
   return (
     <>
-      {backgroundLores.filter(slot => !(c.systems.includes('pf2e') && slot.background.name === 'Nomad')).map(slot => {
+      {backgroundLores.filter(slot => !(c.systems.includes('pf2e') && ['Nomad', 'Grifter'].includes(slot.background.name))).map(slot => {
         const options = backgroundLoreChoiceOptions(slot.background, deityLores, c.deity, entries)
         const used = backgroundLores.filter(other => other.background.name === slot.background.name && other.index !== slot.index)
           .map(other => other.value.toLowerCase())

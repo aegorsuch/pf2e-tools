@@ -22,6 +22,20 @@ it('lists built snares with count and damage roll', () => {
   expect(hasBuiltSnares({ c: { ...c, dailyCrafting: { 'unrelated item': 1 } }, entries: [snare] })).toBe(false)
 })
 
+it('adds Vicious Snares precision dice only to damaging crafted snares', () => {
+  const harmless = { ...snare, id: 'alarm', name: 'Alarm Snare', description: 'The snare makes a loud noise.' }
+  const base: Character = { ...c, level: 14, abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [],
+    formulas: ['Spike Snare', 'Alarm Snare'], dailyCrafting: { 'spike snare': 1, 'alarm snare': 1 },
+    feats: [{ name: 'Vicious Snares', type: 'Archetype Feat', level: 14 }], rankOverrides: { Crafting: 2 } }
+  const markup = (character: Character) => renderToStaticMarkup(<SnaresContent c={character} entries={[snare, harmless]} save={() => {}} />)
+  expect(markup(base)).toContain('1d6 precision')
+  expect(markup({ ...base, level: 20, rankOverrides: { Crafting: 4 } })).toContain('2d6 precision')
+  expect(markup({ ...base, feats: [] })).not.toContain('precision')
+  expect(markup({ ...base, level: 13 })).not.toContain('precision')
+  expect(markup(base)).not.toContain('Roll Alarm Snare damage')
+})
+
 it('updates bomb snare access and legacy aliases across character and catalog changes', () => {
   const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(snapshot)
   const entries = mapAonHits(hits.filter(hit => ['Bomb Snare', 'Bottled Lightning (Moderate)'].includes(String(hit._source?.name))), 'pf2e')
