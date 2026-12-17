@@ -36,22 +36,14 @@ it('offers Vicious Snares as a level 14 Snarecrafter feat with its prerequisites
   expect(featPrerequisiteChecker({ ...c, rankOverrides: { Crafting: 1 } }, entries)(feat).missing).toContain('expert in Crafting')
 })
 
-it('requires existing warden spells for Snare Hopping and grants the spell', () => {
+it('offers Snare Hopping as a level 4 Ranger feat that grants the spell', () => {
   const feat = homebrewCharacterOptions([]).find(option => option.id === 'homebrew:snare-hopping')!
-  const gravity = entry('spell', 'Gravity Weapon', { warden_spell_tier: 'Initiate' }, 1, ['Focus', 'Ranger'])
-  const snare = entry('feat', 'Snare Crafting', {}, 1, ['Skill'])
-  const entries = [feat, gravity, snare]
+  expect(feat).toMatchObject({ name: 'Snare Hopping', level: 4, traits: ['Ranger'],
+    data: { class: 'Ranger', grants_focus_spells: 'Snare Hopping' } })
   const c: Character = { ...base, className: 'Ranger', level: 4, feats: [
-    { name: 'Snare Crafting', type: 'Skill Feat', level: 1 },
-  ] }
-  expect(feat).toMatchObject({ name: 'Snare Hopping', level: 4,
-    data: { archetype: 'Snarecrafter', prerequisite: 'Snare Crafting; warden spells', grants_focus_spells: 'Snare Hopping' } })
-  expect(featPrerequisiteChecker(c, entries)(feat).missing).toContain('warden spells')
-  const withWarden: Character = { ...c, feats: [...c.feats, { ...selected('Initiate Warden', 1), choice: 'Gravity Weapon' }] }
-  expect(featPrerequisiteChecker(withWarden, entries)(feat)).toEqual({ missing: [], manual: [] })
-  const after = focusSpells({ ...withWarden, feats: [...withWarden.feats,
-    { name: feat.name, type: 'Archetype Feat', level: 4, sourceId: feat.id }] }, entries)
-  expect(after.spells.map(spell => spell.name)).toContain('Snare Hopping')
+    { name: feat.name, type: 'Class Feat', level: 4, sourceId: feat.id }] }
+  expect(featPrerequisiteChecker(c, [feat])(feat)).toEqual({ missing: [], manual: [] })
+  expect(focusSpells(c, [feat]).spells.map(spell => spell.name)).toContain('Snare Hopping')
 })
 
 it('recognizes School of Swords membership from an existing Swordmaster Dedication', () => {
