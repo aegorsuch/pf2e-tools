@@ -1171,6 +1171,10 @@ it('keeps specific bow activation costs and conditional damage rather than grant
   expect(attack.additionalDamage).not.toContainEqual(expect.objectContaining({ value: '1d6 sonic vs. hunted prey' }))
   expect(effectiveWeapon(c, entries, owned(anthem.name)).runes).not.toContain('Thundering')
   const hunting = { ...c, huntPreyActive: true }
+  for (const [level, dc] of [[11, 24], [15, 34]] as const) {
+    const markup = renderToStaticMarkup(<WeaponList c={{ ...hunting, level, weapons: [owned(anthem.name)] }} entries={entries} save={() => {}} />)
+    expect(markup).toContain(`DC ${dc} Fortitude or deafened`)
+  }
   expect(effectiveWeapon(hunting, entries, owned(anthem.name)).runes).toContain('Thundering')
   expect(effectiveWeapon({ ...hunting, level: 15 }, entries, owned(anthem.name)).runes).toContain('Thundering (Greater)')
   expect(namedWeaponAbilities(weaponEntry(entries, anthem.name)))

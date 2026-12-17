@@ -131,6 +131,8 @@ const damageRuneSummary = (weapon: OwnedWeapon, attack: ReturnType<typeof weapon
               : source === 'Poison (Greater)' ? '2d10 persistent poison damage on a critical hit; poison damage from this weapon ignores poison resistance.'
             : source === 'Flaming' ? '1d10 persistent fire damage on a critical hit.'
               : source === 'Flaming (Greater)' ? '2d10 persistent fire damage on a critical hit; fire damage from this weapon ignores fire resistance.'
+                : source === 'Thundering' || source === 'Thundering (Greater)'
+                  ? `Critical hit: DC ${source === 'Thundering' ? 24 : 34} Fortitude or deafened for 1 minute (1 hour on a critical failure).${source === 'Thundering (Greater)' ? ' Sonic damage from this weapon ignores sonic resistance.' : ''}`
                 : source === 'Frost' || source === 'Frost (Greater)' ? `Critical hit: DC ${source === 'Frost' ? 24 : 34} Fortitude or slowed 1 until the end of your next turn.`
                 : source === 'Ashen' || source === 'Ashen (Greater)'
                   ? ashenInBody ? undefined : ashenEffect(source === 'Ashen (Greater)')
@@ -1253,7 +1255,9 @@ function Runes({ runes, options, entries, limit, freeRunes = [], onChange, sourc
     .replace(/\bself-sealing\b/gi, 'Self-Sealing')
   const sortedRunes = [
     ...runes.map(rune => ({ name: shownName(rune), savedName: rune, source, slotFree: undefined, onRemove: undefined as (() => void) | undefined })),
-    ...freeRunes.map(rune => ({ ...rune, savedName: undefined })),
+    ...freeRunes.filter((rune, index) => !runes.some(saved => runeBaseName(saved) === runeBaseName(rune.name))
+      && freeRunes.findIndex(other => runeBaseName(other.name) === runeBaseName(rune.name)) === index)
+      .map(rune => ({ ...rune, savedName: undefined })),
   ].sort((a, b) => a.name.localeCompare(b.name))
   let choices: typeof options = []
   if (onChange && runes.length < limit) {
@@ -2063,7 +2067,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             .runes.some(rune => runeBaseName(rune) === 'Astral')
         const iruxiRune = c.level >= 15 ? 'Astral (Greater)' : 'Astral'
         const ghostWrangler = !!c.raging && /^fist$/i.test(w.name) && isFeatEffectActive(c, 'Ghost Wrangler')
-        const freeRunes = [...(builtIn?.runes.map(name => ({ name, source: `Built into ${String(a.entry?.data.named_weapon_source)}` })) ?? []),
+        const freeRunes = [...(builtIn?.runes.map(name => ({ name, source: namedSource === "Hunter's Anthem" && runeBaseName(name) === 'Thundering'
+            ? 'Free while Hunt Prey is active, against your prey only (Hunter\'s Anthem)' : `Built into ${String(a.entry?.data.named_weapon_source)}` })) ?? []),
           ...gauntletRunes.map(name => ({ name, source: `Inherited from ${handwrapItem.name}`, slotFree: !limitedGauntletRunes })),
           ...scaleRunes.map(name => ({ name, source: 'Granted by Scale of Igroon' })),
           ...spikesRunes.map(name => ({ name, source: 'Granted by Shield Spikes' })),
@@ -2226,7 +2231,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             hammer: `Target is knocked prone unless it succeeds at a Fortitude ${dcText}.`,
             axe: "Choose a creature adjacent to the target and within reach. If its AC is lower than your critical hit's attack roll result, it takes damage equal to one weapon damage die rolled (including striking dice); not doubled and no other bonuses or dice apply.",
             bomb: "Increase the bomb's splash radius (if any) to 10 feet.",
-            bow: 'If the target is adjacent to a surface, it is stuck to it and immobilized until it spends an Interact action to succeed at a DC 10 Athletics check. Incorporeal and liquid creatures are unaffected.',
+            bow: `If the target is adjacent to a surface, it is stuck to it and immobilized until it spends an Interact action to succeed at a DC ${grievous ? 20 : 10} Athletics check. Incorporeal and liquid creatures are unaffected.`,
             club: `Knock the target up to ${grievous ? 15 : 10} feet away from you (forced movement).`,
             pick: `The target takes ${2 * diceCount} additional damage.`,
             polearm: 'Move the target 5 feet in a direction of your choice (forced movement).',
