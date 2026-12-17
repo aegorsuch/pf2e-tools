@@ -367,7 +367,15 @@ export function kukriEnhancementRunes(level: number) {
 
 const COMPOSITE_LONGBOW_SCALING = ['Mammoth Bow', 'Splithead Bow', "Hunter's Anthem"]
 
-export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: OwnedWeapon, level?: number) {
+export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: OwnedWeapon, level?: number, huntPrey = false) {
+  const state = withScaledNamedWeaponState(entry, weapon, level)
+  if (!state?.data.named_weapon || state.data.named_weapon_source !== "Hunter's Anthem" || !huntPrey) return state
+  const runes = String(state.data.named_weapon_runes ?? '').split(';').filter(Boolean)
+  return { ...state, data: { ...state.data, named_weapon_runes: [...runes,
+    (level ?? state.level) >= 15 ? 'Thundering (Greater)' : 'Thundering'].join(';') } }
+}
+
+function withScaledNamedWeaponState(entry: ContentEntry | undefined, weapon: OwnedWeapon, level?: number) {
   if (!entry?.data.named_weapon) return entry
   const source = entry.data.named_weapon_source
   if (source === 'Spiral Athame' && getSettings().spiralAthameRunes) {
@@ -595,9 +603,6 @@ export function namedWeaponDamage(entry?: ContentEntry) {
   if (source === "Horselord's Longbow") return [{
     source, value: '2 circumstance vs. eligible unmounted targets',
     note: 'Only while mounted, against unmounted creatures smaller than your mount.',
-  }]
-  if (source === "Hunter's Anthem") return [{
-    source, value: '1d6 sonic vs. hunted prey', note: undefined,
   }]
   if (source === 'Shadowpiercer') return [{
     source, value: '2d6 precision vs. incorporeal or shadow creatures', note: undefined,

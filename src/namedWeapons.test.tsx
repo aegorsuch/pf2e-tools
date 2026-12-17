@@ -1168,8 +1168,11 @@ it('keeps specific bow activation costs and conditional damage rather than grant
   } }, 'pf2e')!
   const entries = [...catalog, anthem]
   const attack = weaponAttack(c, entries, owned(anthem.name))
-  expect(attack.additionalDamage).toContainEqual(expect.objectContaining({ value: '1d6 sonic vs. hunted prey' }))
+  expect(attack.additionalDamage).not.toContainEqual(expect.objectContaining({ value: '1d6 sonic vs. hunted prey' }))
   expect(effectiveWeapon(c, entries, owned(anthem.name)).runes).not.toContain('Thundering')
+  const hunting = { ...c, huntPreyActive: true }
+  expect(effectiveWeapon(hunting, entries, owned(anthem.name)).runes).toContain('Thundering')
+  expect(effectiveWeapon({ ...hunting, level: 15 }, entries, owned(anthem.name)).runes).toContain('Thundering (Greater)')
   expect(namedWeaponAbilities(weaponEntry(entries, anthem.name)))
     .toContainEqual(expect.objectContaining({ name: 'Song of the Bow', actions: 'Two Actions' }))
 })

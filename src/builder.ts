@@ -12470,7 +12470,7 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
   }
   if (c.systems.includes('sf2e') && entry?.data.augmentation && !entry.data.mutagen)
     weapon = { ...weapon, striking: Math.max(weapon.striking, (augmentationUpgradeSlots(c, entry) ?? 1) - 1) }
-  const builtIn = namedWeaponEnhancements(withNamedWeaponState(entry, weapon, c.level))
+  const builtIn = namedWeaponEnhancements(withNamedWeaponState(entry, weapon, c.level, !!c.huntPreyActive))
   if (builtIn?.material) weapon = { ...weapon, material: builtIn.material }
   if (usesWeaponUpgrades(entry) && weaponCategory(entry) !== 'Unarmed') return isCorpsefolkKnife(weapon.id)
     ? { ...weapon, potency: Math.max(weapon.potency, Number(entry?.data.weapon_tracking ?? 0)) }
@@ -12841,7 +12841,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   if (combinationForms(entries, w.name).length || PLAYING_CARD_WEAPONS.some(card => card.id === w.id)) {
     w = { ...w, runes: w.runes.filter(rune => weaponRuneApplies(entries, w, rune)) }
   }
-  let entry = withNamedWeaponState(weaponEntry(entries, w.name, w.id), w, c.level)
+  let entry = withNamedWeaponState(weaponEntry(entries, w.name, w.id), w, c.level, !!c.huntPreyActive)
   if (entry) {
     const additions = creativeCombatWeaponTraits(c, entries, w)
       .filter(trait => !entry!.traits.some(existing => existing.toLowerCase() === trait.toLowerCase()))
