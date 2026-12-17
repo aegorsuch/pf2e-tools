@@ -363,6 +363,8 @@ export function kukriEnhancementRunes(level: number) {
     ...(level >= 13 ? ['Keen'] : []), ...(level >= 16 ? ['Bloodthirsty'] : [])]
 }
 
+const COMPOSITE_LONGBOW_SCALING = ['Mammoth Bow', 'Splithead Bow', "Hunter's Anthem"]
+
 export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: OwnedWeapon, level?: number) {
   if (!entry?.data.named_weapon) return entry
   const source = entry.data.named_weapon_source
@@ -409,9 +411,15 @@ export function withNamedWeaponState(entry: ContentEntry | undefined, weapon: Ow
       named_weapon_runes: [...new Set([...runes.filter(rune => !['Crushing', 'Grievous', 'Impactful', 'Shockwave']
         .includes(runeBase(rune))), 'Crushing (Greater)', 'Grievous', 'Impactful', 'Shockwave'])].join(';') } }
   }
-  if (source === 'Mammoth Bow' && getSettings().mammothBowRunes) {
+  if (typeof source === 'string' && COMPOSITE_LONGBOW_SCALING.includes(source) && getSettings().mammothBowRunes) {
+    const at = level ?? entry.level
     const runes = String(entry.data.named_weapon_runes ?? '').split(';').filter(Boolean)
-    return { ...entry, data: { ...entry.data, named_weapon_runes: [...new Set([...runes, 'Grievous', 'Impossible', 'Impactful'])].join(';') } }
+    const prey: Record<string, string> = source === "Hunter's Anthem" ? { named_weapon_prey_rune: at >= 15 ? 'Thundering (Greater)' : 'Thundering' } : {}
+    const scaled = [...(at >= 9 ? ['Grievous'] : []), ...(at >= 10 ? [at >= 17 ? 'Impactful (Greater)' : 'Impactful'] : []),
+      ...(at >= 20 ? ['Impossible'] : [])]
+    return { ...entry, data: { ...entry.data, ...prey, named_weapon_runes: [...new Set([
+      ...runes.filter(rune => runeBase(rune) !== 'Impactful' || !scaled.some(added => runeBase(added) === 'Impactful')),
+      ...scaled])].join(';') } }
   }
   if (source === "South Wind's Scorch Song" && getSettings().scimitarScaling) {
     const greater = (level ?? entry.level) >= 15
@@ -589,7 +597,7 @@ export function namedWeaponDamage(entry?: ContentEntry) {
   }]
   if (source === "Hunter's Anthem") return [{
     source, value: '1d6 sonic vs. hunted prey',
-    note: 'Requires the Hunt Prey class feature. The Thundering rune applies only on Strikes against your prey.',
+    note: `Requires the Hunt Prey class feature. The ${entry?.data.named_weapon_prey_rune ?? 'Thundering'} rune applies only on Strikes against your prey and does not use a property rune slot.`,
   }]
   if (source === 'Shadowpiercer') return [{
     source, value: '2d6 precision vs. incorporeal or shadow creatures', note: undefined,
