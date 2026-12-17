@@ -529,7 +529,8 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
     ...grants.map(feat => feat.name), ...String(background?.data.feat ?? '').split(',').map(name => name.trim())]
   const suggestions = slots.some(slot => ['general', 'skill'].includes(slot.category)
     && (!onSearch || search[`${slot.key}:open`] === '1'))
-    ? featPrerequisiteSuggestions(entries, { className: c.className, ancestryTraits: ancestryFeatTraits(c), knownFeats })
+    ? featPrerequisiteSuggestions(entries, { className: c.className, ancestryTraits: ancestryFeatTraits(c), knownFeats,
+      additionalFeatNames: c.systems.includes('pf2e') && activeFeatsNamed(c, 'Rogue Dedication').length ? ['Plant Evidence'] : [] })
     : new Map<string, string[]>()
   const synergies = slots.some(slot => ['general', 'skill'].includes(slot.category)
     && (!onSearch || search[`${slot.key}:open`] === '1'))

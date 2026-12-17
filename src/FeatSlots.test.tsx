@@ -2707,6 +2707,27 @@ it('pins prerequisite suggestions before pagination, searches unlocks, and saves
   expect(search['general:3:0:open']).toBe('')
 })
 
+it('suggests Pickpocket for Plant Evidence when Rogue Dedication is active', () => {
+  const pickpocket: ContentEntry = {
+    id: 'pickpocket', name: 'Pickpocket', kind: 'feat', systems: ['pf2e'], level: 1, traits: ['General', 'Skill'],
+    source: 'official', description: '', data: { prerequisite: 'Trained in Thievery' }, effects: [], updatedAt: 0,
+  }
+  const plant: ContentEntry = { ...pickpocket, id: 'plant', name: 'Plant Evidence',
+    traits: ['Rogue'], data: { prerequisite: 'Pickpocket' } }
+  const entries = [pickpocket, plant]
+  const dedication = { name: 'Rogue Dedication', type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' }
+  const c: Character = { ...emptyRanger(), className: 'Fighter', level: 2, skillPicks: ['Thievery'], feats: [dedication] }
+  const slot = plannedSlots(c, entries).find(item => item.grantedBy === 'Rogue Dedication')!
+  const render = (character: Character, key = slot.key) => renderToStaticMarkup(<FeatSlots c={character}
+    entries={entries} categories={['skill']} save={() => {}} search={{ [`${key}:open`]: '1' }} onSearch={() => {}} />)
+  expect(render(c)).toContain('Pickpocket (Unlocks Plant Evidence)')
+  expect(render({ ...c, feats: [] }, 'skill:2:0')).not.toContain('Pickpocket (Unlocks Plant Evidence)')
+  expect(render({ ...c, level: 2, feats: [{ ...dedication, level: 4, slot: 'archetype:4:0' }] }, 'skill:2:0'))
+    .not.toContain('Pickpocket (Unlocks Plant Evidence)')
+  expect(render({ ...c, feats: [...c.feats, { name: 'Pickpocket', type: 'Skill Feat', level: 1, slot: 'skill:2:0' }] }))
+    .not.toContain('Pickpocket (Unlocks Plant Evidence)')
+})
+
 it('allows Farabellus Flip with default or saved Society access while retaining prerequisites', () => {
   const flip: ContentEntry = {
     id: 'flip', name: 'Farabellus Flip', kind: 'feat', systems: ['pf2e'], level: 4,

@@ -200,10 +200,13 @@ const suggestionIndexes = new WeakMap<ContentEntry[], {
 }>()
 
 export function featPrerequisiteSuggestions(entries: ContentEntry[], context: {
-  className?: string; ancestryTraits: string[]; knownFeats?: string[]
+  className?: string; ancestryTraits: string[]; knownFeats?: string[]; additionalFeatNames?: string[]
 }) {
   const traits = new Set([context.className ?? '', ...context.ancestryTraits].filter(Boolean).map(key))
-  if (!traits.size) return new Map<string, string[]>()
+  const additionalFeats = new Set(context.additionalFeatNames?.map(key))
+  if (!traits.size && !additionalFeats.size) return new Map<string, string[]>()
+  const isRelevant = (entry: ContentEntry) => additionalFeats.has(key(entry.name))
+    || entry.traits.some(trait => traits.has(key(trait)))
   let cached = suggestionIndexes.get(entries)
   if (!cached) {
     const named = contentIndex(entries).named
@@ -220,15 +223,14 @@ export function featPrerequisiteSuggestions(entries: ContentEntry[], context: {
     cached = { named, byFirstWord, byTraits: new Map() }
     suggestionIndexes.set(entries, cached)
   }
-  const traitKey = JSON.stringify([...traits].sort())
+  const traitKey = JSON.stringify([[...traits].sort(), [...additionalFeats].sort()])
   let index = cached.byTraits.get(traitKey)
   if (!index) {
     index = new Map()
     const { named, byFirstWord } = cached
     if (byFirstWord.size) {
       for (const entry of entries) {
-        if (entry.deleted || entry.kind !== 'feat' || !entry.data.prerequisite
-          || !entry.traits.some(trait => traits.has(key(trait)))) continue
+        if (entry.deleted || entry.kind !== 'feat' || !entry.data.prerequisite || !isRelevant(entry)) continue
         const text = key(String(entry.data.prerequisite))
         const references = new Set<string>()
         let after = 0
@@ -261,7 +263,7 @@ export function featPrerequisiteSuggestions(entries: ContentEntry[], context: {
   const suggestions = new Map<string, string[]>()
   for (const [name, dependents] of index) {
     if (known.has(key(name))) continue
-    const unlocks = [...new Set(dependents.filter(entry => entry.traits.some(trait => traits.has(key(trait))))
+    const unlocks = [...new Set(dependents.filter(isRelevant)
       .map(entry => entry.name))].sort((a, b) => a.localeCompare(b))
     if (unlocks.length) suggestions.set(name, unlocks)
   }
