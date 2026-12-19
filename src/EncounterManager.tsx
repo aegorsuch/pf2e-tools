@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, newId } from './db'
 import { confirmRemoval } from './confirmRemoval'
@@ -29,14 +29,15 @@ export function EncounterManager({ characters, onClose }: { characters: Characte
   }, [])
   const encounters = result?.encounters
   const selected = encounters?.find(encounter => encounter.id === selectedId)
-  const change: ChangeEncounter = async transform => {
+  const change: ChangeEncounter = useCallback(async transform => {
     setError('')
     await db.transaction('rw', db.encounters, async () => {
       const latest = await db.encounters.get(selectedId)
       if (!latest) throw new Error('The encounter is no longer available.')
-      await db.encounters.put({ ...transform(latest), updatedAt: Date.now() })
+      const next = transform(latest)
+      if (next !== latest) await db.encounters.put({ ...next, updatedAt: Date.now() })
     })
-  }
+  }, [selectedId])
   return <section className="encounter-manager" aria-label="Encounter manager">
     <div className="encounter-heading">
       <h2>Encounters</h2>
@@ -93,7 +94,7 @@ function NumberField({ label, value, min, max, onCommit }: {
     }} /></label>
 }
 
-export function EncounterEditor({ encounter, characters, onChange }: {
+export const EncounterEditor = memo(function EncounterEditor({ encounter, characters, onChange }: {
   encounter: Encounter; characters: Character[]; onChange: ChangeEncounter
 }) {
   const [selectedId, setSelectedId] = useState('')
@@ -109,12 +110,12 @@ export function EncounterEditor({ encounter, characters, onChange }: {
   const [speed, setSpeed] = useState('25')
   const selected = encounter.combatants.find(combatant => combatant.id === selectedId)
   const active = encounter.combatants.find(combatant => combatant.id === encounter.activeId)
-  const order = initiativeOrder(encounter)
-  const run: SaveEncounter = async change => {
+  const order = useMemo(() => initiativeOrder({ combatants: encounter.combatants }), [encounter.combatants])
+  const run: SaveEncounter = useCallback(async change => {
     setError('')
     try { await onChange(change); return true }
     catch (error) { setError(`Could not save encounter: ${errorMessage(error)}`); return false }
-  }
+  }, [onChange])
   const add = (combatant: EncounterCombatant) => run(value => {
     const next = { ...value, combatants: [...value.combatants, combatant] }
     return updateEncounterCombatant(next, combatant.id, {})
@@ -219,7 +220,7 @@ export function EncounterEditor({ encounter, characters, onChange }: {
     </div>
     <p className="encounter-announcement" role="status">{announcement}</p>
   </>
-}
+})
 
 function CombatantEditor({ combatant, onChange, onDamage, onHeal, onRemove }: {
   combatant: EncounterCombatant
@@ -287,15 +288,23 @@ function BattleMap({ encounter, selected, onSelect, onChange, onMessage }: {
   const [imageError, setImageError] = useState('')
   const board = useRef<HTMLDivElement>(null)
   const drag = useRef<{ id: string; x: number; y: number } | null>(null)
+  const hoverFrame = useRef<number | null>(null)
+  const pointer = useRef<{ x: number; y: number } | null>(null)
+  const hoverPosition = useRef<GridPosition | null>(null)
   const gridId = useId()
-  const squareAt = (clientX: number, clientY: number): GridPosition | null => {
+  useEffect(() => () => {
+    if (hoverFrame.current !== null) cancelAnimationFrame(hoverFrame.current)
+    hoverFrame.current = null
+    pointer.current = null
+  }, [encounter.columns, encounter.rows, selected?.id])
+  const squareAt = useCallback((clientX: number, clientY: number): GridPosition | null => {
     const bounds = board.current?.getBoundingClientRect()
     if (!bounds || !bounds.width || !bounds.height) return null
     const x = Math.floor((clientX - bounds.left) / bounds.width * encounter.columns)
     const y = Math.floor((clientY - bounds.top) / bounds.height * encounter.rows)
     return x >= 0 && x < encounter.columns && y >= 0 && y < encounter.rows ? { x, y } : null
-  }
-  const move = async (id: string, position: GridPosition) => {
+  }, [encounter.columns, encounter.rows])
+  const move = useCallback(async (id: string, position: GridPosition) => {
     const combatant = encounter.combatants.find(combatant => combatant.id === id)
     if (!combatant) return
     const saved = await onChange(value => {
@@ -303,7 +312,41 @@ function BattleMap({ encounter, selected, onSelect, onChange, onMessage }: {
       return next
     })
     if (saved) onMessage(`${combatant.name}: ${combatant.position ? `${gridDistance(combatant.position, position)} ft to ` : 'placed at '}column ${position.x + 1}, row ${position.y + 1}`)
-  }
+  }, [encounter.combatants, onChange, onMessage])
+  const tokens = useMemo(() => encounter.combatants.filter(combatant => combatant.position).map(combatant => {
+    const position = combatant.position!
+    return <button key={combatant.id} type="button"
+      className={`encounter-token encounter-token-${combatant.side}${combatant.id === encounter.activeId ? ' encounter-token-active' : ''}`}
+      style={{ left: position.x * cellSize + 3, top: position.y * cellSize + 3, width: cellSize - 6, height: cellSize - 6 }}
+      aria-label={`${combatant.name}, column ${position.x + 1}, row ${position.y + 1}`}
+      aria-pressed={combatant.id === selected?.id} title={combatant.name}
+      onClick={event => { event.stopPropagation(); onSelect(combatant.id) }}
+      onPointerDown={event => {
+        if (event.button !== 0) return
+        event.stopPropagation()
+        onSelect(combatant.id)
+        drag.current = { id: combatant.id, x: event.clientX, y: event.clientY }
+        event.currentTarget.setPointerCapture(event.pointerId)
+      }}
+      onPointerUp={event => {
+        const start = drag.current
+        drag.current = null
+        if (!start || Math.hypot(event.clientX - start.x, event.clientY - start.y) < 5) return
+        const next = squareAt(event.clientX, event.clientY)
+        if (next) void move(start.id, next)
+      }}
+      onPointerCancel={() => { drag.current = null }}
+      onKeyDown={event => {
+        const steps: Record<string, GridPosition> = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 },
+          ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 } }
+        const step = steps[event.key]
+        if (!step) return
+        event.preventDefault()
+        void move(combatant.id, { x: position.x + step.x, y: position.y + step.y })
+      }}>
+      {combatant.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()}
+    </button>
+  }), [encounter.combatants, encounter.activeId, cellSize, selected?.id, onSelect, move, squareAt])
   const distance = selected?.position && hover ? gridDistance(selected.position, hover) : null
   return <div className="encounter-map">
     <div className="encounter-map-heading"><h3>Battle map</h3><span>5 ft / square</span></div>
@@ -352,8 +395,26 @@ function BattleMap({ encounter, selected, onSelect, onChange, onMessage }: {
           const position = squareAt(event.clientX, event.clientY)
           if (selected && position) move(selected.id, position)
         }}
-        onPointerMove={event => { if (selected) setHover(squareAt(event.clientX, event.clientY)) }}
-        onPointerLeave={() => setHover(null)}>
+        onPointerMove={event => {
+          if (!selected) return
+          pointer.current = { x: event.clientX, y: event.clientY }
+          if (hoverFrame.current !== null) return
+          hoverFrame.current = requestAnimationFrame(() => {
+            hoverFrame.current = null
+            const point = pointer.current
+            if (!point) return
+            const next = squareAt(point.x, point.y)
+            if (next?.x === hoverPosition.current?.x && next?.y === hoverPosition.current?.y) return
+            hoverPosition.current = next
+            setHover(next)
+          })
+        }}
+        onPointerLeave={() => {
+          if (hoverFrame.current !== null) cancelAnimationFrame(hoverFrame.current)
+          hoverFrame.current = null
+          pointer.current = null
+          if (hoverPosition.current !== null) { hoverPosition.current = null; setHover(null) }
+        }}>
         {encounter.mapImage && <MapImage image={encounter.mapImage} />}
         <svg className="encounter-grid" width="100%" height="100%" aria-hidden="true">
           <defs><pattern id={gridId} width={cellSize} height={cellSize} patternUnits="userSpaceOnUse">
@@ -363,40 +424,7 @@ function BattleMap({ encounter, selected, onSelect, onChange, onMessage }: {
           {selected && hover && <rect x={hover.x * cellSize} y={hover.y * cellSize}
             width={cellSize} height={cellSize} className="encounter-grid-target" />}
         </svg>
-        {encounter.combatants.filter(combatant => combatant.position).map(combatant => {
-          const position = combatant.position!
-          return <button key={combatant.id} type="button"
-            className={`encounter-token encounter-token-${combatant.side}${combatant.id === encounter.activeId ? ' encounter-token-active' : ''}`}
-            style={{ left: position.x * cellSize + 3, top: position.y * cellSize + 3, width: cellSize - 6, height: cellSize - 6 }}
-            aria-label={`${combatant.name}, column ${position.x + 1}, row ${position.y + 1}`}
-            aria-pressed={combatant.id === selected?.id} title={combatant.name}
-            onClick={event => { event.stopPropagation(); onSelect(combatant.id) }}
-            onPointerDown={event => {
-              if (event.button !== 0) return
-              event.stopPropagation()
-              onSelect(combatant.id)
-              drag.current = { id: combatant.id, x: event.clientX, y: event.clientY }
-              event.currentTarget.setPointerCapture(event.pointerId)
-            }}
-            onPointerUp={event => {
-              const start = drag.current
-              drag.current = null
-              if (!start || Math.hypot(event.clientX - start.x, event.clientY - start.y) < 5) return
-              const next = squareAt(event.clientX, event.clientY)
-              if (next) move(start.id, next)
-            }}
-            onPointerCancel={() => { drag.current = null }}
-            onKeyDown={event => {
-              const steps: Record<string, GridPosition> = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 },
-                ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 } }
-              const step = steps[event.key]
-              if (!step) return
-              event.preventDefault()
-              move(combatant.id, { x: position.x + step.x, y: position.y + step.y })
-            }}>
-            {combatant.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()}
-          </button>
-        })}
+        {tokens}
       </div>
     </div>
     {selected && !selected.position && <div className="encounter-placement">

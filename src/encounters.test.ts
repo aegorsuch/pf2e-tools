@@ -112,3 +112,15 @@ it('does not silently remove or clamp tokens when shrinking a map', () => {
   expect(() => resizeEncounterMap(unplaced, 4, 10)).toThrow('between 5 and 60')
   expect(() => resizeEncounterMap(unplaced, 61, 10)).toThrow('between 5 and 60')
 })
+
+it('retains state for unchanged stats, positions, grid dimensions, and healing at full HP', () => {
+  const value = encounter()
+  expect(updateEncounterCombatant(value, 'Lini', { hp: 20, initiative: 15 })).toBe(value)
+  expect(healEncounterCombatant(value, 'Lini', 10)).toBe(value)
+  expect(resizeEncounterMap(value, 20, 16)).toBe(value)
+  const placed = moveEncounterToken(value, 'Lini', { x: 3, y: 4 })
+  expect(moveEncounterToken(placed, 'Lini', { x: 3, y: 4 })).toBe(placed)
+  const unconscious = updateEncounterCombatant(value, 'Lini', { hp: 0 })
+  expect(applyEncounterDamage(unconscious, 'Lini', 10)).toBe(unconscious)
+  expect(() => applyEncounterDamage(unconscious, 'Lini', NaN)).toThrow('positive whole number')
+})

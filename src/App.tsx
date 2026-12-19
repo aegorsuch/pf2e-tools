@@ -158,6 +158,7 @@ export default function App() {
   useEffect(() => (userId ? startAutoSync(setStatus) : undefined), [userId])
   // While editing, only the open character is watched; reading every saved character on each edit is costly on phones.
   const listing = !editingId
+  const homeListing = listing && !encountersOpen
   const characters = useLiveQuery(() => (listing ? db.characters.filter((c) => !c.deleted).toArray() : undefined) as Promise<import('./types').Character[] | undefined>, [listing])
   const editingLoad = useLiveQuery(() => (editingId ? db.characters.get(editingId).then(record => ({ id: editingId, record })) : undefined) as Promise<{ id: string; record?: import('./types').Character } | undefined>, [editingId])
   const loadedEditing = editingLoad?.id === editingId ? editingLoad : undefined
@@ -166,14 +167,14 @@ export default function App() {
     [characters, editingCharacter])
   useEffect(() => {
     let live = true
-    if (!characters?.length || editingId) return () => { live = false }
+    if (!characters?.length || !homeListing) return () => { live = false }
     void import('./builder').then(({ characterSummary, hasRemainingFeatSelections, selectedClassArchetype }) => {
       if (live) setCharacterListHelpers({ characterSummary, hasRemainingFeatSelections, selectedClassArchetype })
     }).catch((error: unknown) => {
       if (live) setStatus(`Could not load character summaries (${error instanceof Error ? error.message : String(error)})`)
     })
     return () => { live = false }
-  }, [characters?.length, editingId])
+  }, [characters?.length, homeListing])
   useEffect(() => {
     if (editingId && editingId === restoredCharacter.id && loadedEditing && !editingCharacter) {
       if (openCharacter(null)) setNavigationError('The previously opened character is no longer available.')
@@ -198,39 +199,39 @@ export default function App() {
   }, [neededKey, requestKey])
   // Warm the catalog while the list is showing so opening a character doesn't wait on the database.
   useEffect(() => {
-    if (editingId || !characters?.length) return
+    if (!homeListing || !characters?.length) return
     const timer = setTimeout(() => void readCatalog(true, enabled, '', '').catch(() => undefined), 1500)
     return () => clearTimeout(timer)
-  }, [editingId, characters?.length, enabled])
+  }, [homeListing, characters?.length, enabled])
   const catalog = useLiveQuery(
-    () => readCatalog(fullCatalog, enabled, catalogReady, requestKey),
-    [enabled, catalogReady, requestKey, fullCatalog],
+    () => encountersOpen ? undefined : readCatalog(fullCatalog, enabled, catalogReady, requestKey),
+    [enabled, catalogReady, requestKey, fullCatalog, encountersOpen],
   )
   const entries = catalog?.entries
 
   const homebrew = useMemo(() => entries?.filter((e) => e.source === 'homebrew') ?? [], [entries])
   const hasRemainingFeatSelections = characterListHelpers?.hasRemainingFeatSelections
-  const basicRemaining = useMemo(() => new Set((editingId ? [] : characters ?? [])
+  const basicRemaining = useMemo(() => new Set((homeListing ? characters ?? [] : [])
     .filter(character => hasRemainingFeatSelections?.(character))
-    .map(character => character.id)), [characters, settings, editingId, hasRemainingFeatSelections])
-  const needsFeatCatalog = !!hasRemainingFeatSelections && !editingId
+    .map(character => character.id)), [characters, settings, homeListing, hasRemainingFeatSelections])
+  const needsFeatCatalog = !!hasRemainingFeatSelections && homeListing
     && (characters ?? []).some(character => !basicRemaining.has(character.id))
   const featCatalog = useLiveQuery(async () => needsFeatCatalog ? await readFeatCatalog(enabled) : undefined, [needsFeatCatalog, enabled])
   const remainingFeats = useMemo(() => {
     const remaining = new Set(basicRemaining)
-    if (!editingId && featCatalog && hasRemainingFeatSelections) for (const character of characters ?? []) {
+    if (homeListing && featCatalog && hasRemainingFeatSelections) for (const character of characters ?? []) {
       if (!remaining.has(character.id) && hasRemainingFeatSelections(character, featCatalog)) remaining.add(character.id)
     }
     return remaining
-  }, [basicRemaining, characters, featCatalog, hasRemainingFeatSelections, settings, editingId])
+  }, [basicRemaining, characters, featCatalog, hasRemainingFeatSelections, settings, homeListing])
   const classArchetypeName = useMemo(() => characterListHelpers && ((character: Character) => {
     const archetype = characterListHelpers.selectedClassArchetype(character, entries ?? NO_ENTRIES)
     return archetype ? `${archetype.className} (${archetype.name})` : undefined
   }), [characterListHelpers, entries])
-  const sortedCharacters = useMemo(() => filterCharacters(editingId ? [] : characters ?? [], characterFilters, classArchetypeName ?? undefined)
+  const sortedCharacters = useMemo(() => filterCharacters(homeListing ? characters ?? [] : [], characterFilters, classArchetypeName ?? undefined)
     .filter(character => characterSystem === 'both' || character.systems.includes(characterSystem))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })),
-  [characters, characterFilters, characterSystem, editingId, classArchetypeName])
+  [characters, characterFilters, characterSystem, homeListing, classArchetypeName])
 
   const newCharacter = async () => {
     const name = window.prompt('Character name?')?.trim()

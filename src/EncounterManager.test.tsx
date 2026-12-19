@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, useState } from 'react'
+import { act, Profiler, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createEncounter, type Encounter, type EncounterCombatant } from './encounters'
@@ -234,4 +234,77 @@ it('validates map uploads, preserves the existing map on invalid files, and rele
   await act(async () => button('Remove map image').click())
   expect(current.mapImage).toBeUndefined()
   expect(revokeUrl).toHaveBeenCalledWith('blob:map')
+})
+
+it('coalesces pointer movement once per frame and skips unchanged-square renders', async () => {
+  const frames = new Map<number, FrameRequestCallback>()
+  let frameId = 0
+  const schedule = vi.fn((callback: FrameRequestCallback) => { frames.set(++frameId, callback); return frameId })
+  vi.stubGlobal('requestAnimationFrame', schedule)
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id))
+  const flush = async () => {
+    const callbacks = [...frames.values()]
+    frames.clear()
+    await act(async () => callbacks.forEach(callback => callback(performance.now())))
+  }
+  const commits = vi.fn()
+  await act(async () => root.render(<Profiler id="encounter" onRender={commits}>
+    <EncounterEditor encounter={initial()} characters={[]} onChange={async () => {}} />
+  </Profiler>))
+  await act(async () => container.querySelector<HTMLButtonElement>('.encounter-combatant-select')!.click())
+  const board = container.querySelector<HTMLDivElement>('.encounter-board')!
+  const bounds = vi.spyOn(board, 'getBoundingClientRect').mockReturnValue({
+    left: 0, top: 0, width: 800, height: 640, right: 800, bottom: 640, x: 0, y: 0, toJSON: () => {},
+  })
+  commits.mockClear()
+  for (let index = 0; index < 40; index++) {
+    await act(async () => board.dispatchEvent(new MouseEvent('pointermove', { clientX: 5 + index / 2, clientY: 10, bubbles: true })))
+  }
+  expect(schedule).toHaveBeenCalledTimes(1)
+  expect(bounds).not.toHaveBeenCalled()
+  expect(commits).not.toHaveBeenCalled()
+  await flush()
+  expect(bounds).toHaveBeenCalledTimes(1)
+  expect(commits).toHaveBeenCalledTimes(1)
+  await act(async () => board.dispatchEvent(new MouseEvent('pointermove', { clientX: 30, clientY: 20, bubbles: true })))
+  await flush()
+  expect(bounds).toHaveBeenCalledTimes(2)
+  expect(commits).toHaveBeenCalledTimes(1)
+  for (const clientX of [50, 90, 130]) {
+    await act(async () => board.dispatchEvent(new MouseEvent('pointermove', { clientX, clientY: 20, bubbles: true })))
+  }
+  await flush()
+  expect(bounds).toHaveBeenCalledTimes(3)
+  expect(commits).toHaveBeenCalledTimes(2)
+  expect(container.querySelector('.encounter-grid-target')?.getAttribute('x')).toBe('120')
+})
+
+it('cancels pending hover frames when leaving the map or unmounting', async () => {
+  const schedule = vi.fn().mockReturnValueOnce(1).mockReturnValueOnce(2)
+  const cancel = vi.fn()
+  vi.stubGlobal('requestAnimationFrame', schedule)
+  vi.stubGlobal('cancelAnimationFrame', cancel)
+  await renderEditor()
+  await act(async () => container.querySelector<HTMLButtonElement>('.encounter-combatant-select')!.click())
+  const board = container.querySelector<HTMLDivElement>('.encounter-board')!
+  await act(async () => board.dispatchEvent(new MouseEvent('pointermove', { clientX: 10, clientY: 10, bubbles: true })))
+  await act(async () => board.dispatchEvent(new MouseEvent('pointerout', { bubbles: true, relatedTarget: null })))
+  expect(cancel).toHaveBeenCalledWith(1)
+  await act(async () => board.dispatchEvent(new MouseEvent('pointermove', { clientX: 10, clientY: 10, bubbles: true })))
+  await act(async () => root.render(<div />))
+  expect(cancel).toHaveBeenCalledWith(2)
+})
+
+it('skips unchanged persisted records but still saves real damage', async () => {
+  mocks.records = [initial()]
+  mocks.get.mockResolvedValue(mocks.records[0])
+  await act(async () => root.render(<EncounterManager characters={[]} onClose={() => {}} />))
+  const select = container.querySelector<HTMLSelectElement>('.encounter-picker select')!
+  await act(async () => { select.value = 'one'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+  await act(async () => container.querySelector<HTMLButtonElement>('.encounter-combatant-select')!.click())
+  await act(async () => button('Heal').click())
+  expect(mocks.put).not.toHaveBeenCalled()
+  await act(async () => button('Damage').click())
+  expect(mocks.put).toHaveBeenCalledOnce()
+  expect(mocks.put.mock.calls[0][0].combatants[0]).toMatchObject({ hp: 20, temporaryHp: 4 })
 })

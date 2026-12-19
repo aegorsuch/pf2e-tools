@@ -72,6 +72,37 @@ it('opens encounters from home and returns to the character list', async () => {
   }
 })
 
+it('suspends hidden character feat checks in encounters and resumes them on return', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  window.sessionStorage.clear()
+  window.history.replaceState(null, '')
+  state.characters = [{ id: 'one', name: 'Lini', systems: ['pf2e'], level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }]
+  const checks = vi.spyOn(builder, 'hasRemainingFeatSelections')
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<App />))
+    await vi.waitFor(() => expect(checks).toHaveBeenCalled())
+    checks.mockClear()
+    await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Encounters')!.click())
+    await vi.waitFor(() => expect(container.querySelector('[aria-label="Encounter manager"]')).not.toBeNull())
+    state.characters = [{ ...state.characters[0], level: 2 }]
+    await act(async () => root.render(<App />))
+    expect(checks).not.toHaveBeenCalled()
+    await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Back to characters')!.click())
+    expect(checks).toHaveBeenCalled()
+  } finally {
+    await act(async () => root.unmount())
+    checks.mockRestore()
+    container.remove()
+    window.history.replaceState(null, '')
+    vi.unstubAllGlobals()
+  }
+})
+
 it('defers character-list feat checks while editing and refreshes them on return', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   window.sessionStorage.clear()
