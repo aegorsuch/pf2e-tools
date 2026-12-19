@@ -9,10 +9,11 @@ const mocks = vi.hoisted(() => ({
   adventures: [] as Adventure[], files: [] as AdventureFile[], encounters: [] as Encounter[],
   listeners: new Set<() => void>(), id: 0, saveFailure: false, pdfFailure: '',
   open: vi.fn(), destroy: vi.fn(), map: vi.fn(), copies: true,
+  gmAvailable: true, gmTurn: vi.fn(),
 }))
 const notify = () => mocks.listeners.forEach(refresh => refresh())
 vi.mock('./db', () => ({
-  newId: () => `new-${++mocks.id}`,
+  newId: () => `00000000-0000-4000-8000-${String(++mocks.id).padStart(12, '0')}`,
   db: {
     adventures: {
       orderBy: () => ({ reverse: () => ({ toArray: async () => mocks.adventures.slice() }) }),
@@ -81,6 +82,9 @@ vi.mock('./PdfAdventureViewer', () => ({
     return <canvas ref={canvasRef} width={400} height={300} aria-label={`PDF page ${page}`} />
   },
 }))
+vi.mock('./adventureGm', () => ({
+  adventureGmStatus: async () => mocks.gmAvailable, requestAdventureGmTurn: mocks.gmTurn,
+}))
 import { AdventureWorkspace } from './AdventureWorkspace'
 
 let container: HTMLDivElement
@@ -94,6 +98,7 @@ beforeEach(() => {
   mocks.files = [{ id: 'book', file: new Blob(['pdf']) }]
   mocks.encounters = [createEncounter('gate', 'Gate fight')]
   mocks.id = 0; mocks.saveFailure = false; mocks.pdfFailure = ''; mocks.copies = true
+  mocks.gmAvailable = true; mocks.gmTurn.mockResolvedValue('Make a Perception check.')
   mocks.map.mockResolvedValue(new Blob(['map'], { type: 'image/png' }))
   vi.spyOn(window, 'confirm').mockReturnValue(true)
   container = document.createElement('div')
@@ -258,4 +263,38 @@ it('deletes only confirmed adventure records and detaches encounter links withou
   expect(mocks.encounters).toHaveLength(1)
   expect(mocks.encounters[0].adventure).toBeUndefined()
   expect(mocks.encounters[0].mapImage).toBe(image)
+})
+
+it('resumes saved adventure journal and page after unmount without restarting progress', async () => {
+  await render()
+  await act(async () => button('Start saved adventure session').click())
+  await act(async () => button('Next page').click())
+  await fill('Adventure action or note', 'Inspect the gate')
+  await submit('Adventure action or note')
+  expect(mocks.adventures[0].session?.journal).toMatchObject([{ page: 2, text: 'Inspect the gate' }])
+  await act(async () => root.unmount())
+  root = createRoot(container)
+  await act(async () => root.render(<AdventureWorkspace initialId="book" onOpenEncounter={mocks.open} />))
+  expect(mocks.adventures[0].currentPage).toBe(2)
+  expect(container.textContent).toContain('Inspect the gate')
+  expect(container.textContent).toContain('1 journal entries')
+})
+
+it('requires explicit AI sharing and source selection, preserving failed turns for deduplicated retry', async () => {
+  await render()
+  await act(async () => button('Start saved adventure session').click())
+  await fill('Adventure action or note', 'Inspect the gate')
+  expect(button('Ask AI GM').disabled).toBe(true)
+  const consent = container.querySelector<HTMLInputElement>('.adventure-ai-consent input')!
+  await act(async () => consent.click())
+  await act(async () => button('Use selected / current page text for GM').click())
+  mocks.gmTurn.mockRejectedValueOnce(new Error('Connection lost'))
+  await act(async () => button('Ask AI GM').click())
+  expect(mocks.adventures[0].session?.pending).toBeDefined()
+  expect(mocks.adventures[0].session?.journal).toHaveLength(1)
+  expect(container.textContent).toContain('Pending turn remains saved')
+  await act(async () => button('Retry pending turn').click())
+  expect(mocks.adventures[0].session?.pending).toBeUndefined()
+  expect(mocks.adventures[0].session?.journal).toHaveLength(2)
+  expect(mocks.gmTurn.mock.calls[0][0].requestId).toBe(mocks.gmTurn.mock.calls[1][0].requestId)
 })

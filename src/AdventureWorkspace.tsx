@@ -8,18 +8,22 @@ import {
   type Adventure, type AdventureStatus, type PageCrop,
 } from './adventures'
 import './AdventureWorkspace.css'
+import { AdventurePlay } from './AdventurePlay'
+import type { Character } from './types'
 
 const PdfAdventureViewer = lazy(() => import('./PdfAdventureViewer').then(module => ({ default: module.PdfAdventureViewer })))
 type AdventureChange = (change: (adventure: Adventure) => Adventure) => Promise<boolean>
 export interface AdventureFocus { id: string; page: number }
 const message = (error: unknown) => error instanceof Error ? error.message : String(error)
 
-export function AdventureWorkspace({ initialFocus, onOpenEncounter }: {
-  initialFocus?: AdventureFocus; onOpenEncounter: (id: string) => void
+export function AdventureWorkspace({ initialFocus, initialId, onSelectAdventure, characters = [], onOpenEncounter }: {
+  initialFocus?: AdventureFocus; initialId?: string; onSelectAdventure?: (id: string) => void
+  characters?: Character[]; onOpenEncounter: (id: string) => void
 }) {
-  const [selectedId, setSelectedId] = useState(initialFocus?.id ?? '')
+  const [selectedId, setSelectedId] = useState(initialFocus?.id ?? initialId ?? '')
   const [error, setError] = useState('')
   const [importing, setImporting] = useState(false)
+  const [gmConnection, setGmConnection] = useState('')
   const focused = useRef(false)
   const result = useLiveQuery(async () => {
     try { return { adventures: await db.adventures.orderBy('updatedAt').reverse().toArray(), error: '' } }
@@ -39,6 +43,9 @@ export function AdventureWorkspace({ initialFocus, onOpenEncounter }: {
     } catch (error) { setError(`Could not save adventure: ${message(error)}`); return false }
   }, [selectedId])
   useEffect(() => {
+    onSelectAdventure?.(selectedId)
+  }, [selectedId, onSelectAdventure])
+  useEffect(() => {
     if (focused.current || !selected || initialFocus?.id !== selected.id) return
     focused.current = true
     void change(adventure => adventurePage(adventure, initialFocus.page))
@@ -47,6 +54,12 @@ export function AdventureWorkspace({ initialFocus, onOpenEncounter }: {
     <div className="adventure-library">
       <h3>Adventure PDFs</h3>
       <span>Private - saved on this device</span>
+      <button type="button" onClick={async () => {
+        try {
+          const { adventureGmStatus } = await import('./adventureGm')
+          setGmConnection(await adventureGmStatus() ? 'AI GM ready' : 'AI GM unavailable: server-side OpenAI key is not configured.')
+        } catch (error) { setGmConnection(`AI GM unavailable: ${message(error)}`) }
+      }}>Check AI GM connection</button>
       <label>Adventure<select value={selected?.id ?? ''} onChange={event => { setSelectedId(event.target.value); setError('') }}>
         <option value="">Select adventure</option>
         {result?.adventures?.map(adventure => <option key={adventure.id} value={adventure.id}>{adventure.title}</option>)}
@@ -94,16 +107,17 @@ export function AdventureWorkspace({ initialFocus, onOpenEncounter }: {
           .catch(error => setError(`Could not remove adventure: ${message(error)}`))
       })}>Delete adventure</button>}
     </div>
+    {gmConnection && <p role="status">{gmConnection}</p>}
     {(error || result?.error) && <p role="alert">{error || result?.error}</p>}
     {importing && <p role="status">Importing PDF...</p>}
     {!result && <p role="status">Loading adventures...</p>}
     {result?.adventures?.length === 0 && <p>No adventure PDFs yet.</p>}
-    {selected && <AdventureReader key={selected.id} adventure={selected} onChange={change} onOpenEncounter={onOpenEncounter} />}
+    {selected && <AdventureReader key={selected.id} adventure={selected} characters={characters} onChange={change} onOpenEncounter={onOpenEncounter} />}
   </section>
 }
 
-export function AdventureReader({ adventure, onChange, onOpenEncounter }: {
-  adventure: Adventure; onChange: AdventureChange; onOpenEncounter: (id: string) => void
+export function AdventureReader({ adventure, characters = [], onChange, onOpenEncounter }: {
+  adventure: Adventure; characters?: Character[]; onChange: AdventureChange; onOpenEncounter: (id: string) => void
 }) {
   const fileResult = useLiveQuery(async () => {
     try {
@@ -184,6 +198,8 @@ export function AdventureReader({ adventure, onChange, onOpenEncounter }: {
       <button type="button" disabled={adventure.currentPage === adventure.pageCount}
         onClick={() => void jump(adventure.currentPage + 1)}>Next page</button>
     </div>
+    <AdventurePlay adventure={adventure} characters={characters} onChange={onChange} onPage={page => void jump(page)}
+      sourceText={ready ? selection || pageResult.text : ''} />
     <div className="adventure-reading-layout">
       <div className="adventure-document">
         <div className="adventure-crop-controls">
@@ -272,7 +288,9 @@ export function AdventureReader({ adventure, onChange, onOpenEncounter }: {
                 }
               }} /></label>
             <button type="button" onClick={() => confirmRemoval(`bookmark "${bookmark.label}"`, () =>
-              void onChange(value => ({ ...value, bookmarks: value.bookmarks.filter(item => item.id !== bookmark.id) })))}>Remove bookmark</button>
+              void onChange(value => ({ ...value, bookmarks: value.bookmarks.filter(item => item.id !== bookmark.id),
+                ...(value.session ? { session: { ...value.session,
+                  completedLocations: value.session.completedLocations.filter(id => id !== bookmark.id) } } : {}) })))}>Remove bookmark</button>
           </li>)}
         </ul>
         <h4>Encounter links</h4>

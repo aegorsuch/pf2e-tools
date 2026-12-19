@@ -1,0 +1,183 @@
+import { useEffect, useState } from 'react'
+import { newId } from './db'
+import { confirmRemoval } from './confirmRemoval'
+import type { Adventure } from './adventures'
+import type { Character } from './types'
+import {
+  addAdventureJournal, beginAdventureSession, buildAdventureGmRequest, finishAdventureGmTurn,
+  queueAdventureGmTurn, requireAdventureSession, setAdventureSource,
+} from './adventureSession'
+import type { AdventureGmRequest } from './adventureGmProtocol'
+
+type Change = (transform: (adventure: Adventure) => Adventure) => Promise<boolean>
+export function AdventurePlay({ adventure, characters, sourceText, onChange, onPage }: {
+  adventure: Adventure; characters: Pick<Character, 'id' | 'name' | 'level'>[]; sourceText: string; onChange: Change; onPage: (page: number) => void
+}) {
+  const session = adventure.session
+  const hasSession = Boolean(session)
+  const [action, setAction] = useState('')
+  const [kind, setKind] = useState<'player' | 'note'>('player')
+  const [partyId, setPartyId] = useState('')
+  const [modifier, setModifier] = useState('0')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [gmAvailable, setGmAvailable] = useState(false)
+  const [gmStatus, setGmStatus] = useState('')
+  const [check, setCheck] = useState(0)
+  const [visibleEntries, setVisibleEntries] = useState(50)
+  useEffect(() => {
+    if (!hasSession) return
+    let live = true
+    void import('./adventureGm').then(module => module.adventureGmStatus()).then(available => {
+      if (live) {
+        setGmAvailable(available)
+        setGmStatus(available ? 'AI GM ready' : 'AI GM unavailable: server-side OpenAI key is not configured.')
+      }
+    }).catch(error => {
+      if (live) { setGmAvailable(false); setGmStatus(error instanceof Error ? error.message : String(error)) }
+    })
+    return () => { live = false }
+  }, [hasSession, check])
+  const generate = async (request: AdventureGmRequest) => {
+    if (!session?.gmConsent) { setError('Allow AI sharing before requesting a GM turn.'); return }
+    setBusy(true)
+    setError('')
+    try {
+      const { requestAdventureGmTurn } = await import('./adventureGm')
+      const reply = await requestAdventureGmTurn(request)
+      await onChange(value => finishAdventureGmTurn(value, request.requestId, reply))
+    } catch (error) { setError(`GM turn failed: ${error instanceof Error ? error.message : String(error)}. Pending turn remains saved.`) }
+    finally { setBusy(false) }
+  }
+  return <details className="adventure-play" open={hasSession}>
+    <summary>Play adventure{session ? ` - ${session.journal.length} journal entries` : ''}</summary>
+    {!session ? <button type="button" onClick={() => void onChange(beginAdventureSession)}>Start saved adventure session</button> : <>
+      <div className="adventure-play-heading">
+        <strong>{adventure.status === 'completed' ? 'Adventure completed' : 'Session saved on this device'}</strong>
+        <span>{session.completedLocations.length} / {adventure.bookmarks.length} locations completed</span>
+        <button type="button" onClick={() => void onChange(value => ({ ...value,
+          status: value.status === 'completed' ? 'in-progress' : 'completed' }))}>
+          {adventure.status === 'completed' ? 'Resume adventure' : 'Finish adventure'}
+        </button>
+        <button type="button" onClick={() => {
+          setError('')
+          try {
+            const text = [`${adventure.title} - adventure journal`, ...session.journal.map(entry =>
+              `${new Date(entry.createdAt).toLocaleString()} | ${entry.kind} | PDF page ${entry.page}\n${entry.text}`)].join('\n\n')
+            const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
+            const link = document.createElement('a')
+            link.href = url; link.download = 'adventure-journal.txt'; link.click()
+            setTimeout(() => URL.revokeObjectURL(url), 1000)
+          } catch (error) { setError(`Could not download journal: ${error instanceof Error ? error.message : String(error)}`) }
+        }}>Download journal</button>
+      </div>
+      <div className="adventure-play-layout">
+        <section aria-label="Adventure session journal">
+          <ol className="adventure-journal">
+            {session.journal.slice(-visibleEntries).map(entry => <li key={entry.id}>
+              <div><strong>{{ player: 'Player', gm: 'GM', note: 'Note', roll: 'Roll' }[entry.kind]}</strong>
+                <button type="button" onClick={() => onPage(entry.page)}>PDF page {entry.page}</button>
+                <time dateTime={new Date(entry.createdAt).toISOString()}>{new Date(entry.createdAt).toLocaleTimeString()}</time>
+              </div>
+              <p>{entry.text}</p>
+            </li>)}
+          </ol>
+          {session.journal.length > visibleEntries && <button type="button" onClick={() => setVisibleEntries(value => value + 50)}>Show older entries</button>}
+          <form onSubmit={async event => {
+            event.preventDefault()
+            const text = action, id = newId()
+            if (await onChange(value => addAdventureJournal(value, { id, kind, text, page: adventure.currentPage, createdAt: Date.now() })))
+              setAction(current => current === text ? '' : current)
+          }}>
+            <label>Entry type<select value={kind} onChange={event => setKind(event.target.value === 'note' ? 'note' : 'player')}>
+              <option value="player">Player action</option><option value="note">GM / session note</option>
+            </select></label>
+            <label>Adventure action or note<textarea required maxLength={2000} value={action} onChange={event => setAction(event.target.value)} /></label>
+            <div className="adventure-play-actions">
+              <button disabled={busy}>Record entry</button>
+              <button type="button" disabled={busy || !gmAvailable || !session.gmConsent || Boolean(session.pending) || !action.trim()}
+                onClick={async () => {
+                  setError('')
+                  try {
+                    const request = buildAdventureGmRequest(adventure, newId(), action, characters.filter(character => session.partyIds.includes(character.id))
+                      .map(character => ({ name: character.name, level: character.level })))
+                    if (await onChange(value => queueAdventureGmTurn(value, request))) {
+                      setAction(current => current === request.action ? '' : current)
+                      await generate(request)
+                    }
+                  } catch (error) { setError(error instanceof Error ? error.message : String(error)) }
+                }}>{busy ? 'GM thinking...' : 'Ask AI GM'}</button>
+            </div>
+          </form>
+          {session.pending && <div className="adventure-pending">
+            <p role="status">GM turn pending for PDF page {session.pending.page}. The player action is saved.</p>
+            <button type="button" disabled={busy || !gmAvailable || !session.gmConsent}
+              onClick={() => { if (session.pending) void generate(session.pending) }}>Retry pending turn</button>
+            <button type="button" disabled={busy} onClick={() => confirmRemoval('the pending GM turn (the player journal entry will remain)', () =>
+              void onChange(value => {
+                const next = { ...requireAdventureSession(value) }
+                delete next.pending
+                return { ...value, session: next }
+              }))}>Discard pending turn</button>
+          </div>}
+          {error && <p role="alert">{error}</p>}
+        </section>
+        <aside className="adventure-play-tools" aria-label="Adventure play controls">
+          <h4>Party</h4>
+          <label>Party character<select value={partyId} onChange={event => setPartyId(event.target.value)}>
+            <option value="">Select character</option>
+            {characters.filter(character => !session.partyIds.includes(character.id)).map(character =>
+              <option key={character.id} value={character.id}>{character.name} - level {character.level}</option>)}
+          </select></label>
+          <button type="button" disabled={!partyId} onClick={async () => {
+            if (await onChange(value => {
+              const current = requireAdventureSession(value)
+              if (current.partyIds.includes(partyId)) return value
+              if (current.partyIds.length >= 12) throw new Error('Party is limited to 12 characters.')
+              return { ...value, session: { ...current, partyIds: [...current.partyIds, partyId] } }
+            })) setPartyId('')
+          }}>Add to party</button>
+          <ul>{session.partyIds.map(id => <li key={id}>
+            <span>{characters.find(character => character.id === id)?.name ?? 'Unavailable character'}</span>
+            <button type="button" onClick={() => confirmRemoval('this party member from the adventure', () =>
+              void onChange(value => ({ ...value, session: { ...requireAdventureSession(value),
+                partyIds: requireAdventureSession(value).partyIds.filter(partyId => partyId !== id) } })))}>Remove party member</button>
+          </li>)}</ul>
+          <h4>Locations</h4>
+          {adventure.bookmarks.map(bookmark => <label className="adventure-play-location" key={bookmark.id}>
+            <input type="checkbox" checked={session.completedLocations.includes(bookmark.id)} onChange={event => {
+              const completed = event.target.checked
+              void onChange(value => {
+                const current = requireAdventureSession(value)
+                if (!value.bookmarks.some(location => location.id === bookmark.id)) throw new Error('Location is no longer available.')
+                return { ...value, session: { ...current, completedLocations: completed
+                  ? [...new Set([...current.completedLocations, bookmark.id])]
+                  : current.completedLocations.filter(id => id !== bookmark.id) } }
+              })
+            }} />{bookmark.label} (p. {bookmark.page})
+          </label>)}
+          <h4>Roll check</h4>
+          <label>Check modifier<input type="number" min={-100} max={100} step={1} value={modifier} onChange={event => setModifier(event.target.value)} /></label>
+          <button type="button" onClick={() => {
+            const bonus = Number(modifier), roll = Math.floor(Math.random() * 20) + 1
+            void onChange(value => {
+              if (!Number.isInteger(bonus) || bonus < -100 || bonus > 100) throw new Error('Check modifier must be an integer between -100 and 100.')
+              return addAdventureJournal(value, { id: newId(), kind: 'roll', page: adventure.currentPage, createdAt: Date.now(),
+                text: `d20 [${roll}] ${bonus < 0 ? '-' : '+'} ${Math.abs(bonus)} = ${roll + bonus}` })
+            })
+          }}>Roll d20</button>
+          <h4>AI GM</h4>
+          <p role="status">{gmStatus || 'Checking AI GM...'}</p>
+          <button type="button" onClick={() => setCheck(value => value + 1)}>Check AI GM</button>
+          <label className="adventure-ai-consent"><input type="checkbox" checked={session.gmConsent} onChange={event => {
+            const gmConsent = event.target.checked
+            void onChange(value => ({ ...value, session: { ...requireAdventureSession(value), gmConsent } }))
+          }} />Allow chosen excerpt, party names/levels, and recent journal to be sent to Supabase/OpenAI for AI turns. GM replies are cached privately on Supabase.</label>
+          <button type="button" disabled={!adventure.canCopy || !sourceText.trim()} onClick={() =>
+            void onChange(value => setAdventureSource(value, adventure.currentPage, sourceText))}>Use selected / current page text for GM</button>
+          {session.source && <p>GM source: PDF page {session.source.page}, {session.source.text.length} characters</p>}
+        </aside>
+      </div>
+    </>}
+  </details>
+}

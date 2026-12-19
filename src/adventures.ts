@@ -1,4 +1,5 @@
 import type { Encounter } from './encounters'
+import type { AdventureSession } from './adventureSession'
 
 export type AdventureStatus = 'not-started' | 'in-progress' | 'completed'
 export interface AdventureBookmark {
@@ -18,6 +19,7 @@ export interface Adventure {
   notes: string
   bookmarks: AdventureBookmark[]
   updatedAt: number
+  session?: AdventureSession
 }
 export interface AdventureFile { id: string; file: Blob }
 export interface PageCrop { x: number; y: number; width: number; height: number }

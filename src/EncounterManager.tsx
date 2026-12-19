@@ -11,6 +11,7 @@ import {
 } from './encounters'
 import './EncounterManager.css'
 import type { AdventureFocus } from './AdventureWorkspace'
+import { adventureIdFromHistory } from './adventureSession'
 
 const AdventureWorkspace = lazy(() => import('./AdventureWorkspace').then(module => ({ default: module.AdventureWorkspace })))
 
@@ -23,10 +24,19 @@ export function EncounterManager({ characters, onClose }: { characters: Characte
   const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [creating, setCreating] = useState(false)
-  const [view, setView] = useState<'encounters' | 'adventures'>('encounters')
+  const [adventureId, setAdventureId] = useState(() => adventureIdFromHistory(window.history.state))
+  const [view, setView] = useState<'encounters' | 'adventures'>(adventureId ? 'adventures' : 'encounters')
   const [adventureFocus, setAdventureFocus] = useState<AdventureFocus>()
-  const openEncounter = useCallback((id: string) => { setSelectedId(id); setView('encounters') }, [])
-  const openAdventure = useCallback((id: string, page: number) => { setAdventureFocus({ id, page }); setView('adventures') }, [])
+  const rememberAdventure = useCallback((id: string) => {
+    try {
+      window.history.replaceState({ ...window.history.state, pfAdventureId: id || undefined }, '')
+      setAdventureId(id || undefined)
+    } catch (error) { setError(`Could not save adventure navigation: ${errorMessage(error)}`) }
+  }, [])
+  const openEncounter = useCallback((id: string) => { rememberAdventure(''); setSelectedId(id); setView('encounters') }, [rememberAdventure])
+  const openAdventure = useCallback((id: string, page: number) => {
+    rememberAdventure(id); setAdventureFocus({ id, page }); setView('adventures')
+  }, [rememberAdventure])
   const result = useLiveQuery(async () => {
     if (view !== 'encounters') return undefined
     try {
@@ -53,11 +63,13 @@ export function EncounterManager({ characters, onClose }: { characters: Characte
       <button type="button" onClick={onClose}>Back to characters</button>
     </div>
     <nav className="encounter-workspace-tabs" aria-label="Encounter workspace">
-      <button type="button" aria-pressed={view === 'encounters'} onClick={() => setView('encounters')}>Encounter tracker</button>
+      <button type="button" aria-pressed={view === 'encounters'} onClick={() => { rememberAdventure(''); setView('encounters') }}>Encounter tracker</button>
       <button type="button" aria-pressed={view === 'adventures'} onClick={() => { setAdventureFocus(undefined); setView('adventures') }}>Adventures</button>
     </nav>
     {view === 'adventures' ? <Suspense fallback={<p role="status">Loading adventures...</p>}>
-      <AdventureWorkspace initialFocus={adventureFocus} onOpenEncounter={openEncounter} />
+      {error && <p role="alert">{error}</p>}
+      <AdventureWorkspace initialFocus={adventureFocus} initialId={adventureId} onSelectAdventure={rememberAdventure}
+        characters={characters} onOpenEncounter={openEncounter} />
     </Suspense> : <>
     {(error || result?.error) && <p role="alert">{error || result?.error}</p>}
     {!result && <p role="status">Loading encounters...</p>}
