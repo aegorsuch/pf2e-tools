@@ -47,6 +47,7 @@
 .adventure-journal { max-height: 24rem; overflow-y: auto; margin: 0 0 0.75rem; padding: 0; list-style: none; }
 .adventure-journal li { padding-block: 0.75rem; border-bottom: 1px solid var(--border); }
 .adventure-journal li > div { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+.adventure-journal button { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
 .adventure-journal time { margin-inline-start: auto; font-size: 0.8rem; }
 .adventure-journal p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .adventure-play-tools h4 { margin-block: 0.75rem 0.5rem; }

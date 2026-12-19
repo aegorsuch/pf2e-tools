@@ -222,7 +222,7 @@ describe('adventure progress sync', () => {
       bookmarks: [{ id: 'gate', page: 2, label: 'Gate', notes: 'GM notes', prompt: 'A gate.',
         choices: [{ id: 'search', kind: 'action', label: 'Search', response: '', completeObjectiveIds: ['key'] }] }],
       session: { startedAt: 1, gmConsent: false, partyIds: ['hero'], completedLocations: ['gate'],
-        completedObjectives: ['key'], journal: [{ id: 'note', kind: 'note', text: 'Reached gate', createdAt: 1, page: 2 }] } }
+        completedObjectives: ['key'], journal: [{ id: 'note', kind: 'note', text: 'Reached gate', createdAt: 1, page: 2, sceneId: 'gate' }] } }
     const getFile = vi.fn()
     Object.assign(database, {
       characters: { orderBy: () => ({ primaryKeys: async () => [], keys: async () => [] }), bulkGet: async () => [] },

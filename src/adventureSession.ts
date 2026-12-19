@@ -5,6 +5,7 @@ import { ADVENTURE_DEGREES, ADVENTURE_DEGREE_LABELS, resolveAdventureCheck, type
 
 export interface AdventureJournalEntry {
   id: string; kind: 'player' | 'gm' | 'note' | 'roll'; page: number; text: string; createdAt: number
+  sceneId?: string
   check?: AdventureCheckResult & { sceneId: string; choiceId: string }
   secret?: boolean
 }
@@ -114,13 +115,14 @@ export function takeAdventureChoice(adventure: Adventure, sceneId: string, choic
   if (nextBookmarkId && !adventure.bookmarks.some(bookmark => bookmark.id === nextBookmarkId))
     throw new Error('Next scene is no longer available. Edit the choice.')
   const now = Date.now()
-  let next = addAdventureJournal(adventure, { id: entryId, kind: 'player', page: scene.page, text: choice.label, createdAt: now })
-  if (check) next = addAdventureJournal(next, { id: `${entryId}:check`, kind: 'roll', page: scene.page, createdAt: now,
+  let next = addAdventureJournal(adventure, { id: entryId, kind: 'player', page: scene.page, sceneId: scene.id,
+    text: choice.label, createdAt: now })
+  if (check) next = addAdventureJournal(next, { id: `${entryId}:check`, kind: 'roll', page: scene.page, sceneId: scene.id, createdAt: now,
     ...(choice.check?.secret ? { secret: true } : {}),
     text: `${check.statistic}: d20 [${check.die}] ${check.modifier < 0 ? '-' : '+'} ${Math.abs(check.modifier)} = ${check.total}`
       + ` vs DC ${check.dc} - ${ADVENTURE_DEGREE_LABELS[check.degree]}`,
     check: { ...check, sceneId: scene.id, choiceId: choice.id } })
-  if (response.trim()) next = addAdventureJournal(next, { id: `${entryId}:response`, kind: 'note', page: scene.page,
+  if (response.trim()) next = addAdventureJournal(next, { id: `${entryId}:response`, kind: 'note', page: scene.page, sceneId: scene.id,
     text: response, createdAt: now })
   for (const id of objectiveIds) next = setAdventureObjectiveCompleted(next, id, true)
   return selectAdventureScene(next, nextBookmarkId ?? scene.id)
@@ -130,6 +132,8 @@ export function addAdventureJournal(adventure: Adventure, entry: AdventureJourna
   adventurePage(adventure, entry.page)
   if (!entry.text.trim() || entry.text.length > (entry.kind === 'gm' ? 8000 : 2000)) throw new Error('Journal entry is empty or too long.')
   if (session.journal.some(item => item.id === entry.id)) return adventure
+  if (entry.sceneId && !adventure.bookmarks.some(scene => scene.id === entry.sceneId && scene.page === entry.page))
+    throw new Error('Journal scene changed or is no longer available. Return to the scene and try again.')
   if (session.journal.length >= 1000) throw new Error('Journal has reached 1,000 entries. Download it before starting a new adventure.')
   return { ...adventure, session: { ...session, journal: [...session.journal, { ...entry, text: entry.text.trim() }] } }
 }

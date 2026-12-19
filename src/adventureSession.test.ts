@@ -162,6 +162,7 @@ it.each([
   const original = addAdventureChoice(guided(), 'gate', checkChoice())
   const next = takeAdventureChoice(original, 'gate', 'climb', 'checked', { die: 10, modifier })
   expect(next.session?.journal).toHaveLength(3)
+  expect(next.session?.journal.every(entry => entry.sceneId === 'gate')).toBe(true)
   expect(next.session?.journal[1].check).toMatchObject({ statistic: 'Athletics', die: 10, modifier, total: 10 + modifier,
     dc: 20, degree, sceneId: 'gate', choiceId: 'climb' })
   expect(next.session?.journal[2].text).toBe(`${degree} response`)
@@ -169,6 +170,17 @@ it.each([
   expect(takeAdventureChoice(next, 'gate', 'climb', 'checked', { die: 20, modifier: 100 })).toBe(next)
   expect(JSON.parse(JSON.stringify(next)).session.journal[1].check.degree).toBe(degree)
   expect(original.session?.journal).toEqual([])
+})
+it('rejects new journal entries with stale scene references while retaining historical entries after scene removal', () => {
+  const original = guided()
+  const entry = { id: 'note', kind: 'note' as const, text: 'The guard agreed.', page: 2, sceneId: 'gate', createdAt: 1 }
+  expect(() => addAdventureJournal(original, { ...entry, sceneId: 'missing' })).toThrow('Journal scene changed')
+  expect(() => addAdventureJournal(original, { ...entry, page: 3 })).toThrow('Journal scene changed')
+  expect(original.session?.journal).toEqual([])
+  const saved = addAdventureJournal(original, entry)
+  const removed = removeAdventureBookmark(saved, 'gate')
+  expect(removed.session?.journal).toEqual([entry])
+  expect(addAdventureJournal(removed, entry)).toBe(removed)
 })
 it('requires valid check inputs, selected outcome targets and room for the entire turn', () => {
   const original = addAdventureChoice(guided(), 'gate', checkChoice())

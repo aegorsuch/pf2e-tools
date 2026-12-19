@@ -51,7 +51,8 @@ function AdventureJournalComposer({ sceneId, page, disabled, onChange }: {
       setRecording(true)
       setError('')
       try {
-        if (await onChange(value => addAdventureJournal(value, { id, kind, text, page, createdAt: Date.now() })))
+        if (await onChange(value => addAdventureJournal(value, { id, kind, text, page, createdAt: Date.now(),
+          ...(sceneId ? { sceneId } : {}) })))
           setDrafts(current => current[key]?.text === text && current[key]?.kind === kind
             ? { ...current, [key]: { text: '', kind } } : current)
       } finally {
@@ -91,6 +92,7 @@ export function AdventurePlay({ adventure, characters, onChange, onPage, encount
   const scene = activeAdventureScene(adventure)
   const neighbors = useMemo(() => adventureSceneNeighbors(adventure), [adventure])
   const orderedScenes = useMemo(() => orderedAdventureScenes(adventure.bookmarks), [adventure.bookmarks])
+  const scenesById = useMemo(() => new Map(adventure.bookmarks.map(bookmark => [bookmark.id, bookmark])), [adventure.bookmarks])
   const matchingScenes = useMemo(() => {
     const search = locationSearch.trim().toLocaleLowerCase()
     return search ? orderedScenes.filter(scene => scene.label.toLocaleLowerCase().includes(search)) : orderedScenes
@@ -181,13 +183,21 @@ export function AdventurePlay({ adventure, characters, onChange, onPage, encount
               Discard unsaved roll</button>
           </div>}
           <ol className="adventure-journal">
-            {session.journal.slice(-visibleEntries).map(entry => <li key={entry.id}>
-              <div><strong>{{ player: 'Player', gm: 'GM', note: 'Note', roll: 'Roll' }[entry.kind]}</strong>
-                <button type="button" onClick={() => onPage(entry.page)}>PDF page {entry.page}</button>
-                <time dateTime={new Date(entry.createdAt).toISOString()}>{new Date(entry.createdAt).toLocaleTimeString()}</time>
-              </div>
-              {entry.secret ? <details><summary>Secret check (GM)</summary><p>{entry.text}</p></details> : <p>{entry.text}</p>}
-            </li>)}
+            {session.journal.slice(-visibleEntries).map(entry => {
+              const source = scenesById.get(entry.sceneId ?? entry.check?.sceneId ?? '')
+              return <li key={entry.id}>
+                <div><strong>{{ player: 'Player', gm: 'GM', note: 'Note', roll: 'Roll' }[entry.kind]}</strong>
+                  <button type="button" disabled={choosing || Boolean(pendingCheck)}
+                    aria-label={source ? `Return to ${source.label} (PDF page ${source.page})` : undefined}
+                    onClick={() => {
+                      if (source) void onChange(value => selectAdventureScene(value, source.id))
+                      else onPage(entry.page)
+                    }}>{source ? `${source.label} - p. ${source.page}` : `PDF page ${entry.page}`}</button>
+                  <time dateTime={new Date(entry.createdAt).toISOString()}>{new Date(entry.createdAt).toLocaleTimeString()}</time>
+                </div>
+                {entry.secret ? <details><summary>Secret check (GM)</summary><p>{entry.text}</p></details> : <p>{entry.text}</p>}
+              </li>
+            })}
           </ol>
           {session.journal.length > visibleEntries && <button type="button" onClick={() => setVisibleEntries(value => value + 50)}>Show older entries</button>}
           <AdventureJournalComposer sceneId={scene?.id} page={adventure.currentPage}
@@ -255,6 +265,7 @@ export function AdventurePlay({ adventure, characters, onChange, onPage, encount
             void onChange(value => {
               if (!Number.isInteger(bonus) || bonus < -100 || bonus > 100) throw new Error('Check modifier must be an integer between -100 and 100.')
               return addAdventureJournal(value, { id: newId(), kind: 'roll', page: adventure.currentPage, createdAt: Date.now(),
+                ...(scene ? { sceneId: scene.id } : {}),
                 text: `d20 [${roll}] ${bonus < 0 ? '-' : '+'} ${Math.abs(bonus)} = ${roll + bonus}` })
             })
           }}>Roll d20</button>

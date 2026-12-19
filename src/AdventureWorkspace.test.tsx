@@ -6,6 +6,7 @@ import type { Adventure, AdventureFile, AdventurePdfBackup } from './adventures'
 import { createEncounter, type Encounter } from './encounters'
 import { adventurePdfHash } from './adventures'
 import { beginAdventureSession } from './adventureSession'
+import { resolveAdventureCheck } from './adventureChecks'
 
 const mocks = vi.hoisted(() => ({
   adventures: [] as Adventure[], files: [] as AdventureFile[], encounters: [] as Encounter[],
@@ -563,7 +564,7 @@ it('keeps separate action and note drafts across same-page and later scenes', as
   expect(field('Adventure action or note').value).toBe('The gate is locked.')
   expect(field('Entry type').value).toBe('note')
   await act(async () => button('Record entry').click())
-  expect(mocks.adventures[0].session?.journal).toMatchObject([{ page: 1, kind: 'note', text: 'The gate is locked.' }])
+  expect(mocks.adventures[0].session?.journal).toMatchObject([{ page: 1, sceneId: 'gate', kind: 'note', text: 'The gate is locked.' }])
   expect(field('Entry type').value).toBe('note')
   await act(async () => button('Next saved scene').click())
   expect(field('Adventure action or note').value).toBe('Ask the guard for a key.')
@@ -582,6 +583,53 @@ it('keeps page-specific drafts when an adventure has no saved scenes', async () 
   expect(mocks.adventures[0].session?.journal).toMatchObject([{ page: 1, text: 'Inspect page one.' }])
   await act(async () => button('Next page').click())
   expect(field('Adventure action or note').value).toBe('Inspect page two.')
+})
+
+it('returns journal actions, notes and rolls to their exact source scene on a shared PDF page', async () => {
+  mocks.adventures = [beginAdventureSession({ ...book(), bookmarks: [
+    { id: 'gate', label: 'Gate', page: 1, notes: '' },
+    { id: 'guard', label: 'Guard', page: 1, notes: '', choices: [
+      { id: 'enter', kind: 'action', label: 'Enter courtyard', response: 'You enter.', nextBookmarkId: 'yard' },
+    ] },
+    { id: 'yard', label: 'Courtyard', page: 2, notes: '' },
+  ] })]
+  await render()
+  await act(async () => button('Next saved scene').click())
+  await fill('Entry type', 'note')
+  await fill('Adventure action or note', 'The guard agreed.')
+  await act(async () => button('Record entry').click())
+  await act(async () => button('Roll d20').click())
+  await act(async () => button('Do: Enter courtyard').click())
+  expect(mocks.adventures[0].currentPage).toBe(2)
+  expect(mocks.adventures[0].session?.journal).toHaveLength(4)
+  expect(mocks.adventures[0].session?.journal.every(entry => entry.sceneId === 'guard')).toBe(true)
+  await act(async () => button('Return to Guard (PDF page 1)').click())
+  expect(mocks.adventures[0].currentPage).toBe(1)
+  expect(mocks.adventures[0].session?.activeLocationId).toBe('guard')
+  expect(container.querySelector('.adventure-scenes h4')?.textContent).toBe('Guard')
+  expect(mocks.adventures[0].session?.journal).toHaveLength(4)
+  expect(mocks.adventures[0].session?.completedLocations).toEqual([])
+})
+
+it('uses legacy check scene references and falls back to PDF pages for old or removed scenes', async () => {
+  const adventure = beginAdventureSession({ ...book(), bookmarks: [
+    { id: 'gate', label: 'Gate', page: 1, notes: '' }, { id: 'guard', label: 'Guard', page: 1, notes: '' },
+  ] })
+  adventure.session!.journal = [
+    { id: 'old', kind: 'note', text: 'Old entry.', page: 2, createdAt: 1 },
+    { id: 'removed', kind: 'note', text: 'Removed scene.', page: 3, sceneId: 'removed', createdAt: 2 },
+    { id: 'check', kind: 'roll', text: 'Saved check.', page: 1, createdAt: 3,
+      check: { ...resolveAdventureCheck({ statistic: 'Athletics', dc: 15 }, 10, 5), sceneId: 'guard', choiceId: 'climb' } },
+  ]
+  mocks.adventures = [adventure]
+  await render()
+  await act(async () => button('PDF page 2').click())
+  expect(mocks.adventures[0].currentPage).toBe(2)
+  await act(async () => button('PDF page 3').click())
+  expect(mocks.adventures[0].currentPage).toBe(3)
+  await act(async () => button('Return to Guard (PDF page 1)').click())
+  expect(mocks.adventures[0].session?.activeLocationId).toBe('guard')
+  expect(mocks.adventures[0].session?.journal).toEqual(adventure.session!.journal)
 })
 
 it('prevents duplicate journal submissions and preserves edits made during a save', async () => {
