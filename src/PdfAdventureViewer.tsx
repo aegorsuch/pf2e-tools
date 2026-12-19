@@ -10,7 +10,6 @@ export const PdfAdventureViewer = memo(function PdfAdventureViewer({ file, page,
   const [document, setDocument] = useState<PDFDocumentProxy | null>(null)
   const [error, setError] = useState('')
   const [rendered, setRendered] = useState(0)
-  const [zoom, setZoom] = useState(100)
   const frame = useRef<HTMLDivElement>(null)
   const start = useRef<{ x: number; y: number } | null>(null)
   useEffect(() => {
@@ -60,9 +59,8 @@ export const PdfAdventureViewer = memo(function PdfAdventureViewer({ file, page,
   return <div className="adventure-pdf">
     {error && <p role="alert">{error}</p>}
     {!error && rendered !== page && <p role="status">Loading PDF page {page}...</p>}
-    <label>PDF zoom<input type="range" min={50} max={200} value={zoom} onChange={event => setZoom(Number(event.target.value))} /></label>
     <div className="adventure-pdf-scroll">
-      <div ref={frame} className={`adventure-pdf-frame${cropping ? ' adventure-pdf-cropping' : ''}`} style={{ width: `${zoom}%` }}
+      <div ref={frame} className={`adventure-pdf-frame${cropping ? ' adventure-pdf-cropping' : ''}`}
         onPointerDown={event => {
           if (!cropping || event.button !== 0 || rendered !== page) return
           start.current = pointAt(event.clientX, event.clientY)

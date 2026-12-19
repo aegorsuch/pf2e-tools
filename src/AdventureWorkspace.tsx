@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, newId } from './db'
 import { confirmRemoval } from './confirmRemoval'
-import { AddIcon } from './Icons'
+import { AddIcon, ArrowIcon } from './Icons'
 import { createEncounter } from './encounters'
 import {
   addAdventureBookmark, adventurePage, adventurePdfError, linkAdventureEncounter, pageCrop,
@@ -172,7 +172,6 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
     try { return { encounters: await db.encounters.toArray(), error: '' } }
     catch (error) { return { encounters: null, error: `Could not load encounters: ${message(error)}` } }
   }, [])
-  const [pageDraft, setPageDraft] = useState<string | null>(null)
   const [notesDraft, setNotesDraft] = useState<string | null>(null)
   const [bookmarkLabel, setBookmarkLabel] = useState('')
   const [creatingScene, setCreatingScene] = useState(false)
@@ -196,9 +195,7 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
   const onReady = useCallback((page: number, text: string) => {
     setPageResult({ page, text })
   }, [])
-  const jump = async (page: number) => {
-    if (await onChange(value => adventurePage(value, page))) setPageDraft(null)
-  }
+  const jump = (page: number) => onChange(value => adventurePage(value, page))
   const exportMap = async () => {
     setError('')
     setStatus('')
@@ -257,14 +254,11 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
       }} />
     </>}
     <div className="adventure-page-controls">
-      <button type="button" disabled={adventure.currentPage === 1} onClick={() => void jump(adventure.currentPage - 1)}>Previous page</button>
-      <form onSubmit={event => { event.preventDefault(); void jump(Number(pageDraft ?? adventure.currentPage)) }}>
-        <label>PDF page<input type="number" min={1} max={adventure.pageCount}
-          value={pageDraft ?? adventure.currentPage} onChange={event => setPageDraft(event.target.value)} required /></label>
-        <span>of {adventure.pageCount}</span><button>Go to page</button>
-      </form>
-      <button type="button" disabled={adventure.currentPage === adventure.pageCount}
-        onClick={() => void jump(adventure.currentPage + 1)}>Next page</button>
+      <button type="button" className="icon-button" aria-label="Previous page" title="Previous page"
+        disabled={adventure.currentPage === 1} onClick={() => void jump(adventure.currentPage - 1)}><ArrowIcon direction="left" /></button>
+      <span aria-label={`PDF page ${adventure.currentPage} of ${adventure.pageCount}`}>{adventure.currentPage} / {adventure.pageCount}</span>
+      <button type="button" className="icon-button" aria-label="Next page" title="Next page" disabled={adventure.currentPage === adventure.pageCount}
+        onClick={() => void jump(adventure.currentPage + 1)}><ArrowIcon direction="right" /></button>
     </div>
     <AdventurePlay adventure={adventure} characters={characters} onChange={onChange} onPage={page => void jump(page)}
       encounters={linked} onOpenEncounter={onOpenEncounter} />

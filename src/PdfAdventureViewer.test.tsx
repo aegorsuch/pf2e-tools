@@ -55,6 +55,8 @@ async function render(page = 1, canCopy = true) {
 
 it('cancels obsolete page renders, hides unfinished pages, and destroys the PDF worker on close', async () => {
   await render()
+  expect(container.querySelector('input[type="range"]')).toBeNull()
+  expect(container.textContent).not.toContain('PDF zoom')
   expect(canvasRef.current?.width).toBe(600)
   expect(canvasRef.current?.style.visibility).toBe('hidden')
   await render(2)

@@ -1,5 +1,5 @@
 .adventure-workspace { min-width: 0; }
-.adventure-library, .adventure-page-controls, .adventure-page-controls form,
+.adventure-library, .adventure-page-controls,
 .adventure-crop-controls, .adventure-link-controls {
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
 }
@@ -10,7 +10,6 @@
 .adventure-page-controls { margin-block: 1rem; }
 .adventure-pdf-backup { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-block: 0.75rem; }
 .adventure-pdf-backup p { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
-.adventure-page-controls input { width: 5rem; }
 .adventure-reading-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, 19rem); gap: 1rem; align-items: start; }
 .adventure-document, .adventure-notebook { min-width: 0; }
 .adventure-crop-controls { margin-bottom: 0.75rem; }
@@ -20,7 +19,6 @@
 .adventure-crop-fields > div { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .adventure-crop-fields label { flex: 1 1 6rem; min-width: 0; }
 .adventure-crop-fields input { width: 100%; box-sizing: border-box; }
-.adventure-pdf > label { flex-direction: row; align-items: center; margin-bottom: 0.5rem; }
 .adventure-pdf-scroll { max-height: 75svh; overflow: auto; border: 1px solid var(--border); background: var(--code-bg); }
 .adventure-pdf-frame { position: relative; min-width: 0; }
 .adventure-pdf-frame canvas { display: block; width: 100%; height: auto; }

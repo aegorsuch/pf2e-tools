@@ -16,3 +16,9 @@ export function AddIcon() {
     <path d="M12 5v14M5 12h14" />
   </svg>
 }
+
+export function ArrowIcon({ direction }: { direction: 'left' | 'right' }) {
+  return <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d={direction === 'left' ? 'M19 12H5m7-7-7 7 7 7' : 'M5 12h14m-7-7 7 7-7 7'} />
+  </svg>
+}

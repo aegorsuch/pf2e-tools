@@ -152,7 +152,7 @@ it('imports PDFs through a plus button without helper text or visible native fil
   expect(open).toHaveBeenCalledOnce()
 })
 function button(text: string) {
-  const found = [...container.querySelectorAll('button')].find(value => value.textContent === text)
+  const found = [...container.querySelectorAll('button')].find(value => value.textContent === text || value.getAttribute('aria-label') === text)
   if (!found) throw new Error(`Missing button: ${text}`)
   return found
 }
@@ -651,6 +651,28 @@ it('persists page navigation, progress, notes, and bookmark locations without re
   expect(mocks.adventures[0].bookmarks[0].notes).toBe('Door is locked.')
   await act(async () => button('Previous page').click())
   await act(async () => button('Gate - p. 2').click())
+  expect(mocks.adventures[0].currentPage).toBe(2)
+})
+
+it('uses simple page arrows with boundary guards and preserves the page after a failed save', async () => {
+  await render()
+  const controls = container.querySelector('.adventure-page-controls')!
+  expect(controls.querySelector('input, form')).toBeNull()
+  expect(controls.textContent).toBe('1 / 3')
+  expect(button('Previous page').disabled).toBe(true)
+  expect(button('Next page').querySelector('svg')).not.toBeNull()
+  expect(button('Next page').textContent).toBe('')
+  await act(async () => button('Next page').click())
+  await act(async () => button('Next page').click())
+  expect(mocks.adventures[0].currentPage).toBe(3)
+  expect(button('Next page').disabled).toBe(true)
+  mocks.saveFailure = true
+  await act(async () => button('Previous page').click())
+  expect(mocks.adventures[0].currentPage).toBe(3)
+  expect(controls.textContent).toBe('3 / 3')
+  expect(container.textContent).toContain('Storage full')
+  mocks.saveFailure = false
+  await act(async () => button('Previous page').click())
   expect(mocks.adventures[0].currentPage).toBe(2)
 })
 
