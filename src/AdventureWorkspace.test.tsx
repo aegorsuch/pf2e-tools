@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Adventure, AdventureFile } from './adventures'
 import { createEncounter, type Encounter } from './encounters'
 import { adventurePdfHash } from './adventures'
+import { beginAdventureSession } from './adventureSession'
 
 const mocks = vi.hoisted(() => ({
   adventures: [] as Adventure[], files: [] as AdventureFile[], encounters: [] as Encounter[],
@@ -139,6 +140,57 @@ async function fill(label: string, value: string, blur = false) {
   })
   if (blur) await act(async () => input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
 }
+
+it('saves authored choices, records their responses, branches and restores progress without AI', async () => {
+  mocks.adventures = [beginAdventureSession({ ...book(), bookmarks: [
+    { id: 'gate', label: 'Gate', page: 1, notes: '', prompt: 'A synthetic stone gate.' },
+    { id: 'yard', label: 'Courtyard', page: 2, notes: '', prompt: 'A synthetic courtyard.' },
+  ] })]
+  await render()
+  await fill('Choice label for Gate', 'Ask about the gate')
+  await fill('Written response for Gate', 'The guard describes the courtyard.')
+  await fill('Next scene for Gate', 'yard')
+  await act(async () => button('Add choice to Gate').click())
+  expect(mocks.adventures[0].bookmarks[0].choices).toHaveLength(1)
+  await act(async () => button('Ask: Ask about the gate').click())
+  expect(mocks.adventures[0].currentPage).toBe(2)
+  expect(mocks.adventures[0].session?.activeLocationId).toBe('yard')
+  expect(mocks.adventures[0].session?.journal.map(entry => entry.text))
+    .toEqual(['Ask about the gate', 'The guard describes the courtyard.'])
+  expect(container.querySelector('.adventure-scenes')?.textContent).toContain('A synthetic courtyard.')
+  await act(async () => root.unmount())
+  root = createRoot(container)
+  await act(async () => root.render(<AdventureWorkspace initialFocus={{ id: 'book', page: 2 }} onOpenEncounter={mocks.open} />))
+  expect(container.querySelector('.adventure-scenes')?.textContent).toContain('A synthetic courtyard.')
+  expect(container.querySelector('.adventure-journal')?.textContent).toContain('The guard describes the courtyard.')
+  expect(mocks.gmStatus).not.toHaveBeenCalled()
+  expect(mocks.gmTurn).not.toHaveBeenCalled()
+})
+
+it('keeps choice drafts and unchanged progress when saves fail, and provides manual action prompts', async () => {
+  mocks.adventures = [beginAdventureSession({ ...book(), bookmarks: [{ id: 'gate', label: 'Gate', page: 1, notes: '' }] })]
+  await render()
+  await fill('Choice type for Gate', 'action')
+  await fill('Choice label for Gate', 'Investigate gate')
+  await fill('Written response for Gate', 'Make a Perception check.')
+  mocks.saveFailure = true
+  await act(async () => button('Add choice to Gate').click())
+  expect(field('Choice label for Gate').value).toBe('Investigate gate')
+  expect(field('Written response for Gate').value).toBe('Make a Perception check.')
+  expect(mocks.adventures[0].bookmarks[0].choices).toBeUndefined()
+  expect(container.textContent).toContain('Storage full')
+  mocks.saveFailure = false
+  await act(async () => button('Add choice to Gate').click())
+  mocks.saveFailure = true
+  await act(async () => button('Do: Investigate gate').click())
+  expect(mocks.adventures[0].session?.journal).toEqual([])
+  mocks.saveFailure = false
+  await act(async () => button('Look around').click())
+  expect(field('Adventure action or note').value).toBe('I look around.')
+  await act(async () => button('Record entry').click())
+  expect(mocks.adventures[0].session?.journal[0].text).toBe('I look around.')
+  expect(mocks.gmTurn).not.toHaveBeenCalled()
+})
 async function submit(label: string) {
   const form = field(label).closest('form')
   if (!form) throw new Error('Missing form')
@@ -158,6 +210,25 @@ it('imports PDF metadata separately from its original Blob and closes validation
   expect(mocks.files.at(-1)?.file).toBe(file)
   expect(mocks.destroy).toHaveBeenCalledOnce()
   expect(container.textContent).toContain('new-adventure')
+})
+
+it('renames old filename-derived titles and alphabetizes adventures without losing progress or PDFs', async () => {
+  const original = mocks.files[0].file
+  mocks.adventures = [
+    { ...book(), id: 'torment', title: 'Torment and Legacy', updatedAt: 4 },
+    { ...book(), title: 'Pathfinder Adventure Path Hellbreakers', fileName: 'Pathfinder Adventure Path Hellbreakers.pdf',
+      currentPage: 2, notes: 'Saved progress', updatedAt: 3 },
+    { ...book(), id: 'second', title: 'Second Contact', updatedAt: 2 },
+    { ...book(), id: 'battle', title: 'battle for Nova Rush', updatedAt: 1 },
+  ]
+  await render(false)
+  expect([...field('Adventure').querySelectorAll('option')].map(option => option.textContent)).toEqual([
+    'Select adventure', 'battle for Nova Rush', 'Hellbreakers', 'Second Contact', 'Torment and Legacy',
+  ])
+  expect(mocks.adventures.find(adventure => adventure.id === 'book')).toMatchObject({
+    title: 'Hellbreakers', currentPage: 2, notes: 'Saved progress',
+  })
+  expect(mocks.files[0].file).toBe(original)
 })
 
 it('reports encrypted PDFs and storage failures without selecting a failed import', async () => {

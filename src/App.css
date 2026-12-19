@@ -710,6 +710,8 @@ details.info > summary { cursor: pointer; font-size: 0.85em; }
 .homebrew-group > summary h3 { margin: 0; font-size: 1rem; }
 .homebrew-group > summary { min-height: 2.75rem; }
 .top-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.workspace-tabs { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.workspace-tabs button[aria-pressed="true"] { background: var(--accent-bg); border-color: var(--accent); }
 .account { position: relative; }
 .account-menu { position: absolute; right: 0; top: 100%; z-index: 10; min-width: 12rem; padding: 0.5rem; background: var(--bg, #16171d); border: 1px solid var(--border, #2c3340); border-radius: 8px; }
 

@@ -1,11 +1,40 @@
 import { expect, it } from 'vitest'
 import { addAdventureBookmark, adventureContext, adventurePage, adventurePdfError, adventurePdfHash, captureAdventureScenePrompt,
   deleteAdventureMetadata, linkAdventureEncounter, pageCrop, updateAdventureBookmark, type Adventure } from './adventures'
+import { adventurePdfTitle, normalizeAdventureTitle } from './adventures'
+import { addAdventureChoice, removeAdventureBookmark } from './adventures'
+import { beginAdventureSession } from './adventureSession'
 import { createEncounter } from './encounters'
 
 const adventure: Adventure = { id: 'book', title: 'Test adventure', fileName: 'test.pdf', pageCount: 3, currentPage: 1,
   canCopy: true, status: 'in-progress', notes: 'Party reached the gate.', bookmarks: [], updatedAt: 1 }
+it('validates authored choices and clears removed scene references without losing journal progress', () => {
+  const original = beginAdventureSession({ ...adventure, bookmarks: [
+    { id: 'gate', label: 'Gate', page: 1, notes: '' }, { id: 'yard', label: 'Yard', page: 2, notes: '' },
+  ] })
+  const choice = { id: 'enter', kind: 'action' as const, label: ' Enter ', response: ' Written outcome ', nextBookmarkId: 'yard' }
+  const next = addAdventureChoice(original, 'gate', choice)
+  expect(next.bookmarks[0].choices?.[0]).toMatchObject({ label: 'Enter', response: 'Written outcome' })
+  expect(() => addAdventureChoice(next, 'gate', choice)).toThrow('already exists')
+  for (const changed of [{ label: ' ' }, { label: 'x'.repeat(201) }, { response: 'x'.repeat(2001) }, { nextBookmarkId: 'missing' }])
+    expect(() => addAdventureChoice(original, 'gate', { ...choice, ...changed })).toThrow()
+  const saved = { ...next, session: { ...next.session!, activeLocationId: 'yard', completedLocations: ['gate', 'yard'],
+    journal: [{ id: 'note', kind: 'note' as const, page: 2, text: 'Saved progress', createdAt: 1 }] } }
+  const removed = removeAdventureBookmark(saved, 'yard')
+  expect(removed.session?.activeLocationId).toBeUndefined()
+  expect(removed.session?.completedLocations).toEqual(['gate'])
+  expect(removed.session?.journal).toEqual(saved.session.journal)
+  expect(removed.bookmarks[0].choices?.[0].nextBookmarkId).toBeUndefined()
+})
 
+it('uses actual adventure names without the generic Pathfinder Adventure Path prefix', () => {
+  expect(adventurePdfTitle('Pathfinder Adventure Path Hellbreakers.pdf')).toBe('Hellbreakers')
+  expect(adventurePdfTitle('Pathfinder Adventure Path: Hellbreakers.PDF')).toBe('Hellbreakers')
+  expect(adventurePdfTitle('Battle for Nova Rush.pdf')).toBe('Battle for Nova Rush')
+  const old = { ...adventure, title: 'Pathfinder Adventure Path Hellbreakers', fileName: 'Pathfinder Adventure Path Hellbreakers.pdf' }
+  expect(normalizeAdventureTitle(old)).toMatchObject({ title: 'Hellbreakers', fileName: old.fileName, notes: old.notes })
+  expect(normalizeAdventureTitle({ ...old, title: 'My Hellbreakers campaign' }).title).toBe('My Hellbreakers campaign')
+})
 it('fingerprints original PDF bytes for matching reattachment across devices', async () => {
   expect(await adventurePdfHash(new TextEncoder().encode('hello')))
     .toBe('2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824')

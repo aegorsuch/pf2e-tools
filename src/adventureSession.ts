@@ -10,6 +10,7 @@ export interface AdventureSession {
   gmConsent: boolean
   source?: { page: number; text: string }
   pending?: AdventureGmRequest
+  activeLocationId?: string
 }
 
 export function beginAdventureSession(adventure: Adventure, now = Date.now()): Adventure {
@@ -27,6 +28,31 @@ export function setAdventureLocationCompleted(adventure: Adventure, id: string, 
   return { ...adventure, session: { ...session, completedLocations: completed
     ? [...new Set([...session.completedLocations, id])]
     : session.completedLocations.filter(location => location !== id) } }
+}
+export function activeAdventureScene(adventure: Adventure) {
+  return adventure.bookmarks.find(bookmark => bookmark.id === adventure.session?.activeLocationId && bookmark.page === adventure.currentPage)
+    ?? adventure.bookmarks.find(bookmark => bookmark.page === adventure.currentPage)
+}
+export function selectAdventureScene(adventure: Adventure, id: string): Adventure {
+  const session = requireAdventureSession(adventure)
+  const scene = adventure.bookmarks.find(bookmark => bookmark.id === id)
+  if (!scene) throw new Error('Scene is no longer available.')
+  return { ...adventurePage(adventure, scene.page), session: { ...session, activeLocationId: id } }
+}
+export function takeAdventureChoice(adventure: Adventure, sceneId: string, choiceId: string, entryId: string): Adventure {
+  const session = requireAdventureSession(adventure)
+  if (session.journal.some(entry => entry.id === entryId)) return adventure
+  const scene = activeAdventureScene(adventure)
+  if (scene?.id !== sceneId) throw new Error('Current scene changed. Choose an action for the current scene.')
+  const choice = scene.choices?.find(item => item.id === choiceId)
+  if (!choice) throw new Error('Choice is no longer available.')
+  if (choice.nextBookmarkId && !adventure.bookmarks.some(bookmark => bookmark.id === choice.nextBookmarkId))
+    throw new Error('Next scene is no longer available. Edit the choice.')
+  const now = Date.now()
+  let next = addAdventureJournal(adventure, { id: entryId, kind: 'player', page: scene.page, text: choice.label, createdAt: now })
+  if (choice.response) next = addAdventureJournal(next, { id: `${entryId}:response`, kind: 'note', page: scene.page,
+    text: choice.response, createdAt: now })
+  return selectAdventureScene(next, choice.nextBookmarkId ?? scene.id)
 }
 export function addAdventureJournal(adventure: Adventure, entry: AdventureJournalEntry): Adventure {
   const session = requireAdventureSession(adventure)

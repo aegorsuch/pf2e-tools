@@ -7,6 +7,7 @@ import type { Encounter } from './encounters'
 import {
   addAdventureJournal, beginAdventureSession, buildAdventureGmRequest, finishAdventureGmTurn,
   queueAdventureGmTurn, requireAdventureSession, setAdventureSource, setAdventureLocationCompleted,
+  activeAdventureScene, selectAdventureScene, takeAdventureChoice,
 } from './adventureSession'
 import type { AdventureGmRequest } from './adventureGmProtocol'
 
@@ -28,6 +29,9 @@ export function AdventurePlay({ adventure, characters, sourceText, onChange, onP
   const [check, setCheck] = useState(0)
   const [visibleEntries, setVisibleEntries] = useState(50)
   const [aiOpen, setAiOpen] = useState(false)
+  const [choosing, setChoosing] = useState(false)
+  const scene = activeAdventureScene(adventure)
+  const pageScenes = adventure.bookmarks.filter(bookmark => bookmark.page === adventure.currentPage)
   useEffect(() => {
     if (!hasSession || !aiOpen) return
     let live = true
@@ -74,12 +78,25 @@ export function AdventurePlay({ adventure, characters, sourceText, onChange, onP
           } catch (error) { setError(`Could not download journal: ${error instanceof Error ? error.message : String(error)}`) }
         }}>Download journal</button>
       </div>
-      {adventure.bookmarks.some(bookmark => bookmark.page === adventure.currentPage) && <section
+      {scene && <section
         className="adventure-scenes" aria-label="Current adventure scenes">
-        {adventure.bookmarks.filter(bookmark => bookmark.page === adventure.currentPage).map(bookmark => <article key={bookmark.id}>
+        {pageScenes.length > 1 && <label>Current scene<select value={scene.id} disabled={choosing} onChange={event => {
+          const id = event.target.value
+          void onChange(value => selectAdventureScene(value, id))
+        }}>{pageScenes.map(bookmark => <option key={bookmark.id} value={bookmark.id}>{bookmark.label}</option>)}</select></label>}
+        {[scene].map(bookmark => <article key={bookmark.id}>
           <h4>{bookmark.label}</h4>
           {bookmark.prompt && <p className="adventure-scene-prompt">{bookmark.prompt}</p>}
           {bookmark.notes && <details><summary>GM notes for {bookmark.label}</summary><p>{bookmark.notes}</p></details>}
+          {!!bookmark.choices?.length && <div className="adventure-play-actions" aria-label={`Choices for ${bookmark.label}`}>
+            {bookmark.choices.map(choice => <button key={choice.id} type="button" disabled={busy || choosing}
+              onClick={async () => {
+                const id = newId()
+                setChoosing(true)
+                try { await onChange(value => takeAdventureChoice(value, bookmark.id, choice.id, id)) }
+                finally { setChoosing(false) }
+              }}>{choice.kind === 'question' ? 'Ask' : 'Do'}: {choice.label}</button>)}
+          </div>}
           <label className="adventure-play-location"><input type="checkbox"
             checked={session.completedLocations.includes(bookmark.id)}
             onChange={event => {
@@ -102,6 +119,20 @@ export function AdventurePlay({ adventure, characters, sourceText, onChange, onP
             </li>)}
           </ol>
           {session.journal.length > visibleEntries && <button type="button" onClick={() => setVisibleEntries(value => value + 50)}>Show older entries</button>}
+          <div className="adventure-play-actions" aria-label="Adventure question and action prompts">
+            {[
+              ['Look around', 'I look around.'],
+              ['Investigate', 'I investigate the current location.'],
+              ['Ask about this place', 'What can you tell me about this place?'],
+              ['Ask about dangers', 'What dangers should we know about?'],
+            ].map(([label, prompt]) => <button key={label} type="button" disabled={busy || choosing} onClick={() => {
+              const text = action.trim() ? `${action}\n${prompt}` : prompt
+              if (text.length > 2000) { setError('Action must be 2,000 characters or fewer.'); return }
+              setError('')
+              setKind('player')
+              setAction(text)
+            }}>{label}</button>)}
+          </div>
           <form onSubmit={async event => {
             event.preventDefault()
             const text = action, id = newId()

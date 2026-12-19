@@ -7,10 +7,14 @@ import {
   addAdventureBookmark, adventureContext, adventurePage, adventurePdfError, linkAdventureEncounter, pageCrop,
   captureAdventureScenePrompt, updateAdventureBookmark,
   adventurePdfHash, deleteAdventureMetadata,
+  adventurePdfTitle, normalizeAdventureTitle,
+  removeAdventureBookmark,
   type Adventure, type AdventureStatus, type PageCrop,
 } from './adventures'
 import './AdventureWorkspace.css'
 import { AdventurePlay } from './AdventurePlay'
+import { AdventureChoices } from './AdventureChoices'
+import { selectAdventureScene } from './adventureSession'
 import type { Character } from './types'
 
 const PdfAdventureViewer = lazy(() => import('./PdfAdventureViewer').then(module => ({ default: module.PdfAdventureViewer })))
@@ -28,10 +32,23 @@ export function AdventureWorkspace({ initialFocus, initialId, onSelectAdventure,
   const [gmConnection, setGmConnection] = useState('')
   const focused = useRef(false)
   const result = useLiveQuery(async () => {
-    try { return { adventures: (await db.adventures.orderBy('updatedAt').reverse().toArray()).filter(adventure => !adventure.deleted), error: '' } }
+    try { return { adventures: (await db.adventures.orderBy('updatedAt').reverse().toArray()).filter(adventure => !adventure.deleted)
+      .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true })), error: '' } }
     catch (error) { return { adventures: null, error: `Could not load adventures: ${message(error)}` } }
   }, [])
   const selected = result?.adventures?.find(adventure => adventure.id === selectedId)
+  useEffect(() => {
+    const ids = result?.adventures?.filter(adventure => normalizeAdventureTitle(adventure) !== adventure).map(adventure => adventure.id)
+    if (!ids?.length) return
+    void db.transaction('rw', db.adventures, async () => {
+      for (const id of ids) {
+        const latest = await db.adventures.get(id)
+        if (!latest) continue
+        const renamed = normalizeAdventureTitle(latest)
+        if (renamed !== latest) await db.adventures.put(renamed)
+      }
+    }).catch(error => setError(`Could not rename adventure: ${message(error)}`))
+  }, [result])
   const change: AdventureChange = useCallback(async transform => {
     setError('')
     try {
@@ -81,7 +98,7 @@ export function AdventureWorkspace({ initialFocus, initialId, onSelectAdventure,
             } finally { await task.destroy() }
             if (!Number.isInteger(pageCount) || pageCount < 1) throw new Error('The PDF has no pages.')
             const id = newId()
-            const adventure: Adventure = { id, title: file.name.replace(/\.pdf$/i, '') || 'Adventure',
+            const adventure: Adventure = { id, title: adventurePdfTitle(file.name),
               fileName: file.name, pageCount, currentPage: 1, canCopy, status: 'not-started', notes: '',
               bookmarks: [], updatedAt: Date.now(), pdfHash }
             await db.transaction('rw', db.adventures, db.adventureFiles, async () => {
@@ -312,7 +329,10 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
         </form>
         <ul className="adventure-bookmarks">
           {adventure.bookmarks.map(bookmark => <li key={bookmark.id}>
-            <button type="button" onClick={() => void jump(bookmark.page)}>{bookmark.label} - p. {bookmark.page}</button>
+            <button type="button" onClick={() => {
+              if (adventure.session) void onChange(value => selectAdventureScene(value, bookmark.id))
+              else void jump(bookmark.page)
+            }}>{bookmark.label} - p. {bookmark.page}</button>
             {(['prompt', 'notes'] as const).map(field => <label key={field}>
               {field === 'prompt' ? `Scene prompt for ${bookmark.label}` : `Notes for ${bookmark.label}`}
               <textarea maxLength={field === 'prompt' ? 8000 : 5000}
@@ -341,10 +361,9 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
                 if (bookmark.prompt) confirmRemoval(`the scene prompt for "${bookmark.label}" before replacing it`, save)
                 else save()
               }}>Use selected / page text for {bookmark.label}</button>
+            <AdventureChoices adventure={adventure} bookmark={bookmark} onChange={onChange} />
             <button type="button" onClick={() => confirmRemoval(`bookmark "${bookmark.label}"`, () =>
-              void onChange(value => ({ ...value, bookmarks: value.bookmarks.filter(item => item.id !== bookmark.id),
-                ...(value.session ? { session: { ...value.session,
-                  completedLocations: value.session.completedLocations.filter(id => id !== bookmark.id) } } : {}) })))}>Remove bookmark</button>
+              void onChange(value => removeAdventureBookmark(value, bookmark.id)))}>Remove bookmark</button>
           </li>)}
         </ul>
         <h4>Encounter links</h4>

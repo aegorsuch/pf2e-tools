@@ -1,14 +1,11 @@
 .encounter-manager { margin-block: 1rem; color: var(--text-h); }
-.encounter-workspace-tabs { display: flex; gap: 0.5rem; border-bottom: 1px solid var(--border); margin-top: 0.75rem; }
-.encounter-workspace-tabs > button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: inherit; padding: 0.5rem; }
-.encounter-workspace-tabs > button[aria-pressed="true"] { border-bottom-color: var(--accent); font-weight: 600; }
 .encounter-manager h3 { margin: 0; font-size: 1.1rem; }
 .encounter-heading, .encounter-turn-controls, .encounter-map-heading,
 .encounter-controls, .encounter-map-selection {
   display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem;
 }
 .encounter-heading h2 { margin: 0; }
-.encounter-heading > button { margin-inline-start: auto; }
+.encounter-heading > button:first-of-type { margin-inline-start: auto; }
 .encounter-heading > span { font-size: 0.85rem; }
 .encounter-manager button, .encounter-manager select, .encounter-manager input:not([type="range"]) { min-height: 2.5rem; }
 .encounter-manager button { cursor: pointer; }
@@ -80,5 +77,5 @@
   .encounter-layout { grid-template-columns: minmax(0, 1fr); }
   .encounter-order { max-height: 20rem; }
   .encounter-map-scroll { max-height: 60svh; }
-  .encounter-heading > button { margin-inline-start: 0; }
+  .encounter-heading > button:first-of-type { margin-inline-start: 0; }
 }

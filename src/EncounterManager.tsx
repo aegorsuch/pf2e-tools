@@ -25,7 +25,7 @@ export function EncounterManager({ characters, onClose }: { characters: Characte
   const [error, setError] = useState('')
   const [creating, setCreating] = useState(false)
   const [adventureId, setAdventureId] = useState(() => adventureIdFromHistory(window.history.state))
-  const [view, setView] = useState<'encounters' | 'adventures'>(adventureId ? 'adventures' : 'encounters')
+  const [view, setView] = useState<'encounters' | 'adventures'>('adventures')
   const [adventureFocus, setAdventureFocus] = useState<AdventureFocus>()
   const rememberAdventure = useCallback((id: string) => {
     try {
@@ -33,7 +33,7 @@ export function EncounterManager({ characters, onClose }: { characters: Characte
       setAdventureId(id || undefined)
     } catch (error) { setError(`Could not save adventure navigation: ${errorMessage(error)}`) }
   }, [])
-  const openEncounter = useCallback((id: string) => { rememberAdventure(''); setSelectedId(id); setView('encounters') }, [rememberAdventure])
+  const openEncounter = useCallback((id: string) => { setSelectedId(id); setView('encounters') }, [])
   const openAdventure = useCallback((id: string, page: number) => {
     rememberAdventure(id); setAdventureFocus({ id, page }); setView('adventures')
   }, [rememberAdventure])
@@ -56,16 +56,15 @@ export function EncounterManager({ characters, onClose }: { characters: Characte
       if (next !== latest) await db.encounters.put({ ...next, updatedAt: Date.now() })
     })
   }, [selectedId])
-  return <section className="encounter-manager" aria-label="Encounter manager">
+  return <section className="encounter-manager" aria-label="Adventure manager">
     <div className="encounter-heading">
-      <h2>Encounters</h2>
-      <span>Saved on this device</span>
+      <h2>{view === 'adventures' ? 'Adventures' : 'Encounter tracker'}</h2>
+      {view === 'encounters' && <span>Saved on this device</span>}
+      {view === 'adventures'
+        ? <button type="button" onClick={() => setView('encounters')}>Saved encounters</button>
+        : <button type="button" onClick={() => { setAdventureFocus(undefined); setView('adventures') }}>Back to adventures</button>}
       <button type="button" onClick={onClose}>Back to characters</button>
     </div>
-    <nav className="encounter-workspace-tabs" aria-label="Encounter workspace">
-      <button type="button" aria-pressed={view === 'encounters'} onClick={() => { rememberAdventure(''); setView('encounters') }}>Encounter tracker</button>
-      <button type="button" aria-pressed={view === 'adventures'} onClick={() => { setAdventureFocus(undefined); setView('adventures') }}>Adventures</button>
-    </nav>
     {view === 'adventures' ? <Suspense fallback={<p role="status">Loading adventures...</p>}>
       {error && <p role="alert">{error}</p>}
       <AdventureWorkspace initialFocus={adventureFocus} initialId={adventureId} onSelectAdventure={rememberAdventure}

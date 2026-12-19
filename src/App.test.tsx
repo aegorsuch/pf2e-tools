@@ -41,13 +41,54 @@ vi.mock('./CharacterBuilder', () => ({
 }))
 vi.mock('./EncounterManager', () => ({
   EncounterManager: ({ onClose }: { onClose: () => void }) =>
-    <section aria-label="Encounter manager"><button type="button" onClick={onClose}>Back to characters</button></section>,
+    <section aria-label="Adventure manager"><button type="button" onClick={onClose}>Back to characters</button></section>,
 }))
 
 import App from './App'
 import * as builder from './builder'
 
-it('opens encounters from home and returns to the character list', async () => {
+it('separates Adventures, Characters and Homebrew workspaces and restores workspace navigation', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  window.sessionStorage.clear()
+  window.history.replaceState(null, '')
+  state.characters = []
+  const container = document.createElement('div')
+  document.body.append(container)
+  let root = createRoot(container)
+  const select = async (name: string) => act(async () =>
+    [...container.querySelectorAll<HTMLButtonElement>('.workspace-tabs button')].find(button => button.textContent === name)!.click())
+  try {
+    await act(async () => root.render(<App />))
+    expect([...container.querySelectorAll('.workspace-tabs button')].map(button => button.textContent))
+      .toEqual(['Adventures', 'Characters', 'Homebrew'])
+    expect(container.querySelector('#home-characters')).not.toBeNull()
+    expect(container.querySelector('#home-homebrew')).toBeNull()
+    await select('Homebrew')
+    expect(container.querySelector('#home-characters')).toBeNull()
+    expect(container.querySelector('#home-homebrew')).not.toBeNull()
+    expect(container.querySelector('[aria-label="Adventure manager"]')).toBeNull()
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    await act(async () => root.render(<App />))
+    expect(container.querySelector('#home-homebrew')).not.toBeNull()
+    await select('Adventures')
+    await vi.waitFor(() => expect(container.querySelector('[aria-label="Adventure manager"]')).not.toBeNull())
+    expect(container.querySelector('#home-homebrew')).toBeNull()
+    await act(async () => {
+      window.history.replaceState({ pfWorkspace: 'homebrew' }, '')
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    expect(container.querySelector('#home-homebrew')).not.toBeNull()
+    expect(container.querySelector('[aria-label="Adventure manager"]')).toBeNull()
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    window.history.replaceState(null, '')
+    vi.unstubAllGlobals()
+  }
+})
+
+it('opens adventures from home and returns to the character list', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   window.sessionStorage.clear()
   window.history.replaceState(null, '')
@@ -57,11 +98,11 @@ it('opens encounters from home and returns to the character list', async () => {
   const root = createRoot(container)
   try {
     await act(async () => root.render(<App />))
-    const open = [...container.querySelectorAll('button')].find(button => button.textContent === 'Encounters')!
+    const open = [...container.querySelectorAll('button')].find(button => button.textContent === 'Adventures')!
     await act(async () => open.click())
-    await vi.waitFor(() => expect(container.querySelector('[aria-label="Encounter manager"]')).not.toBeNull())
+    await vi.waitFor(() => expect(container.querySelector('[aria-label="Adventure manager"]')).not.toBeNull())
     expect(container.querySelector('#home-characters')).toBeNull()
-    expect(window.history.state).toEqual({ pfEncounter: true })
+    expect(window.history.state).toEqual({ pfEncounter: true, pfWorkspace: 'adventures' })
     await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Back to characters')!.click())
     expect(container.querySelector('#home-characters')).not.toBeNull()
   } finally {
@@ -87,8 +128,8 @@ it('suspends hidden character feat checks in encounters and resumes them on retu
     await act(async () => root.render(<App />))
     await vi.waitFor(() => expect(checks).toHaveBeenCalled())
     checks.mockClear()
-    await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Encounters')!.click())
-    await vi.waitFor(() => expect(container.querySelector('[aria-label="Encounter manager"]')).not.toBeNull())
+    await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Adventures')!.click())
+    await vi.waitFor(() => expect(container.querySelector('[aria-label="Adventure manager"]')).not.toBeNull())
     state.characters = [{ ...state.characters[0], level: 2 }]
     await act(async () => root.render(<App />))
     expect(checks).not.toHaveBeenCalled()
@@ -219,22 +260,26 @@ it('persists collapsible home sections and filters characters by system', async 
     expect(container.querySelector('[aria-label="Edit Starfinder"]')).not.toBeNull()
 
     await act(async () => container.querySelector<HTMLButtonElement>('.home-section-toggle[aria-controls="home-characters"]')!.click())
+    await act(async () => [...container.querySelectorAll<HTMLButtonElement>('.workspace-tabs button')].find(button => button.textContent === 'Homebrew')!.click())
     await act(async () => container.querySelector<HTMLButtonElement>('.home-section-toggle[aria-controls="home-homebrew"]')!.click())
     expect(JSON.parse(window.localStorage.getItem('pf2e-tools:home-sections')!))
       .toEqual({ characters: false, homebrew: false })
     await act(async () => root.unmount())
     root = createRoot(container)
     await act(async () => root.render(<App />))
-    expect(container.querySelector<HTMLButtonElement>('.home-section-toggle[aria-controls="home-characters"]')?.getAttribute('aria-expanded'))
-      .toBe('false')
     expect(container.querySelector<HTMLButtonElement>('.home-section-toggle[aria-controls="home-homebrew"]')?.getAttribute('aria-expanded'))
       .toBe('false')
+    await act(async () => [...container.querySelectorAll<HTMLButtonElement>('.workspace-tabs button')].find(button => button.textContent === 'Characters')!.click())
+    expect(container.querySelector<HTMLButtonElement>('.home-section-toggle[aria-controls="home-characters"]')?.getAttribute('aria-expanded'))
+      .toBe('false')
+    expect(container.querySelector('#home-homebrew')).toBeNull()
     expect(container.querySelector<HTMLSelectElement>('[aria-label="Filter characters by system"]')?.value).toBe('both')
   } finally {
     await act(async () => root.unmount())
     container.remove()
     window.sessionStorage.clear()
     window.localStorage.removeItem('pf2e-tools:home-sections')
+    window.history.replaceState(null, '')
     vi.unstubAllGlobals()
   }
 })

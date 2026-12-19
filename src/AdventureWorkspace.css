@@ -66,6 +66,11 @@
 .adventure-scene-prompt { font-size: 1.05rem; }
 .adventure-scenes details { margin-bottom: 0.75rem; }
 .adventure-scenes > button { margin-top: 0.5rem; }
+.adventure-scenes .adventure-play-actions { margin-block: 0.75rem; }
+.adventure-scenes .adventure-play-actions button { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+.adventure-choice-editor > summary { padding-block: 0.5rem; cursor: pointer; }
+.adventure-choice-editor li { margin-block: 0.75rem; overflow-wrap: anywhere; }
+.adventure-choice-editor p { white-space: pre-wrap; margin-block: 0.5rem; }
 .adventure-pending { margin-top: 0.75rem; }
 .adventure-pending p { flex-basis: 100%; }
 @media (max-width: 760px) {

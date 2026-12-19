@@ -2,12 +2,14 @@ import type { Encounter } from './encounters'
 import type { AdventureSession } from './adventureSession'
 
 export type AdventureStatus = 'not-started' | 'in-progress' | 'completed'
+export interface AdventureChoice { id: string; kind: 'question' | 'action'; label: string; response: string; nextBookmarkId?: string }
 export interface AdventureBookmark {
   id: string
   page: number
   label: string
   notes: string
   prompt?: string
+  choices?: AdventureChoice[]
 }
 export interface Adventure {
   id: string
@@ -26,6 +28,17 @@ export interface Adventure {
 }
 export interface AdventureFile { id: string; file: Blob }
 export interface PageCrop { x: number; y: number; width: number; height: number }
+
+export function adventurePdfTitle(fileName: string) {
+  return fileName.replace(/\.pdf$/i, '').trim()
+    .replace(/^Pathfinder\s+Adventure\s+Path(?:\s*[:-]\s*|\s+)/i, '').trim() || 'Adventure'
+}
+
+export function normalizeAdventureTitle(adventure: Adventure): Adventure {
+  if (adventure.deleted || adventure.title !== adventure.fileName.replace(/\.pdf$/i, '').trim()) return adventure
+  const title = adventurePdfTitle(adventure.fileName)
+  return title === adventure.title ? adventure : { ...adventure, title, updatedAt: Math.max(Date.now(), adventure.updatedAt + 1) }
+}
 
 export async function adventurePdfHash(data: Uint8Array) {
   const bytes = data.buffer instanceof ArrayBuffer
@@ -65,6 +78,35 @@ export function updateAdventureBookmark(adventure: Adventure, id: string,
   if ((fields.notes?.length ?? 0) > 5000) throw new Error('GM notes must be 5,000 characters or fewer.')
   return { ...adventure, bookmarks: adventure.bookmarks.map(bookmark =>
     bookmark.id === id ? { ...bookmark, ...fields } : bookmark) }
+}
+
+export function addAdventureChoice(adventure: Adventure, bookmarkId: string, choice: AdventureChoice): Adventure {
+  const bookmark = adventure.bookmarks.find(item => item.id === bookmarkId)
+  if (!bookmark) throw new Error('Scene is no longer available.')
+  if (!choice.id.trim() || (choice.kind !== 'question' && choice.kind !== 'action')) throw new Error('Choice ID and type are invalid.')
+  if (!choice.label.trim() || choice.label.length > 200) throw new Error('Choice label must contain 1 to 200 characters.')
+  if (choice.response.length > 2000) throw new Error('Written response must be 2,000 characters or fewer.')
+  if (choice.nextBookmarkId && !adventure.bookmarks.some(item => item.id === choice.nextBookmarkId))
+    throw new Error('Next scene is no longer available.')
+  if (bookmark.choices?.some(item => item.id === choice.id)) throw new Error('Choice already exists.')
+  if ((bookmark.choices?.length ?? 0) >= 20) throw new Error('A scene can contain up to 20 choices.')
+  return { ...adventure, bookmarks: adventure.bookmarks.map(item => item.id === bookmarkId
+    ? { ...item, choices: [...item.choices ?? [], { ...choice, label: choice.label.trim(), response: choice.response.trim() }] } : item) }
+}
+
+export function removeAdventureBookmark(adventure: Adventure, id: string): Adventure {
+  const bookmarks = adventure.bookmarks.filter(item => item.id !== id).map(item => ({
+    ...item, ...(item.choices ? { choices: item.choices.map(choice => {
+      if (choice.nextBookmarkId !== id) return choice
+      const next = { ...choice }
+      delete next.nextBookmarkId
+      return next
+    }) } : {}),
+  }))
+  if (!adventure.session) return { ...adventure, bookmarks }
+  const session = { ...adventure.session, completedLocations: adventure.session.completedLocations.filter(location => location !== id) }
+  if (session.activeLocationId === id) delete session.activeLocationId
+  return { ...adventure, bookmarks, session }
 }
 
 export function captureAdventureScenePrompt(adventure: Adventure, id: string, page: number, text: string): Adventure {

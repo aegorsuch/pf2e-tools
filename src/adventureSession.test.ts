@@ -3,12 +3,52 @@ import type { Adventure } from './adventures'
 import {
   addAdventureJournal, adventureIdFromHistory, beginAdventureSession, buildAdventureGmRequest,
   finishAdventureGmTurn, queueAdventureGmTurn, setAdventureSource,
+  activeAdventureScene, selectAdventureScene, takeAdventureChoice,
 } from './adventureSession'
 import { validateAdventureGmRequest } from './adventureGmProtocol'
 
 const id = '00000000-0000-4000-8000-000000000001'
 const book = (): Adventure => ({ id: 'book', title: 'Original test adventure', fileName: 'test.pdf',
   pageCount: 3, currentPage: 2, notes: '', bookmarks: [], status: 'not-started', canCopy: true, updatedAt: 1 })
+const guided = () => beginAdventureSession({ ...book(), bookmarks: [
+  { id: 'gate', label: 'Gate', page: 2, notes: '', choices: [
+    { id: 'ask', kind: 'question' as const, label: 'Ask about the gate', response: 'A guard describes a locked gate.' },
+    { id: 'enter', kind: 'action' as const, label: 'Enter', response: 'You reach the courtyard.', nextBookmarkId: 'yard' },
+  ] },
+  { id: 'other', label: 'Other gate scene', page: 2, notes: '' },
+  { id: 'yard', label: 'Courtyard', page: 3, notes: '' },
+] })
+it('records authored question responses without AI and makes retries idempotent', () => {
+  const first = takeAdventureChoice(guided(), 'gate', 'ask', 'question')
+  expect(first.session?.journal.map(entry => [entry.kind, entry.text, entry.page])).toEqual([
+    ['player', 'Ask about the gate', 2], ['note', 'A guard describes a locked gate.', 2],
+  ])
+  expect(first.session?.activeLocationId).toBe('gate')
+  expect(first.session?.gmConsent).toBe(false)
+  expect(first.session?.pending).toBeUndefined()
+  expect(takeAdventureChoice(first, 'gate', 'ask', 'question')).toBe(first)
+})
+it('branches to saved scenes and restores focused scenes including same-page locations', () => {
+  const next = takeAdventureChoice(guided(), 'gate', 'enter', 'entry')
+  expect(next.currentPage).toBe(3)
+  expect(activeAdventureScene(JSON.parse(JSON.stringify(next)))?.id).toBe('yard')
+  const samePage = selectAdventureScene(guided(), 'other')
+  expect(samePage.currentPage).toBe(2)
+  expect(activeAdventureScene(samePage)?.id).toBe('other')
+  expect(() => takeAdventureChoice(samePage, 'gate', 'ask', 'entry')).toThrow('Current scene changed')
+})
+it('rejects missing choices and targets without modifying saved progress', () => {
+  const original = guided()
+  expect(() => takeAdventureChoice(original, 'gate', 'missing', 'entry')).toThrow('Choice is no longer available')
+  expect(() => takeAdventureChoice({ ...original, bookmarks: original.bookmarks.filter(scene => scene.id !== 'yard') },
+    'gate', 'enter', 'entry')).toThrow('Next scene')
+  expect(original.session?.journal).toEqual([])
+  expect(() => selectAdventureScene(original, 'missing')).toThrow('Scene is no longer available')
+  const full = { ...original, session: { ...original.session!, journal: Array.from({ length: 999 }, (_, index) =>
+    ({ id: String(index), kind: 'note' as const, page: 2, text: 'Saved note', createdAt: 1 })) } }
+  expect(() => takeAdventureChoice(full, 'gate', 'ask', 'entry')).toThrow('1,000 entries')
+  expect(full.session.journal).toHaveLength(999)
+})
 function prepared() {
   const value = setAdventureSource(beginAdventureSession(book()), 2, 'An original synthetic gate encounter.')
   return { ...value, session: { ...value.session!, gmConsent: true } }
