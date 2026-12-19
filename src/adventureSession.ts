@@ -1,4 +1,4 @@
-import { adventurePage, type Adventure } from './adventures'
+import { addAdventureBookmark, adventurePage, captureAdventureScenePrompt, type Adventure } from './adventures'
 import { GM_BODY_LIMIT, validateAdventureGmRequest, type AdventureGmRequest } from './adventureGmProtocol'
 
 export interface AdventureJournalEntry { id: string; kind: 'player' | 'gm' | 'note' | 'roll'; page: number; text: string; createdAt: number }
@@ -38,6 +38,11 @@ export function selectAdventureScene(adventure: Adventure, id: string): Adventur
   const scene = adventure.bookmarks.find(bookmark => bookmark.id === id)
   if (!scene) throw new Error('Scene is no longer available.')
   return { ...adventurePage(adventure, scene.page), session: { ...session, activeLocationId: id } }
+}
+export function startAdventureScene(adventure: Adventure, id: string, page: number, label: string, text: string): Adventure {
+  const bookmarked = addAdventureBookmark(adventure, { id, page, label: label.trim() || `Page ${page}`, notes: '' })
+  const captured = captureAdventureScenePrompt(bookmarked, id, page, text)
+  return selectAdventureScene(beginAdventureSession(captured), id)
 }
 export function takeAdventureChoice(adventure: Adventure, sceneId: string, choiceId: string, entryId: string): Adventure {
   const session = requireAdventureSession(adventure)

@@ -14,7 +14,7 @@ import {
 import './AdventureWorkspace.css'
 import { AdventurePlay } from './AdventurePlay'
 import { AdventureChoices } from './AdventureChoices'
-import { selectAdventureScene } from './adventureSession'
+import { selectAdventureScene, startAdventureScene } from './adventureSession'
 import type { Character } from './types'
 
 const PdfAdventureViewer = lazy(() => import('./PdfAdventureViewer').then(module => ({ default: module.PdfAdventureViewer })))
@@ -158,6 +158,7 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
   const [pageDraft, setPageDraft] = useState<string | null>(null)
   const [notesDraft, setNotesDraft] = useState<string | null>(null)
   const [bookmarkLabel, setBookmarkLabel] = useState('')
+  const [creatingScene, setCreatingScene] = useState(false)
   const [bookmarkDrafts, setBookmarkDrafts] = useState<Record<string, Partial<{ notes: string; prompt: string }>>>({})
   const [pageResult, setPageResult] = useState<{ page: number; text: string } | null>(null)
   const [selection, setSelection] = useState('')
@@ -326,6 +327,15 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
         }}>
           <label>Bookmark label<input maxLength={100} required value={bookmarkLabel} onChange={event => setBookmarkLabel(event.target.value)} /></label>
           <button>Bookmark this page</button>
+          <button type="button" disabled={creatingScene || !adventure.canCopy || !ready || !(selection || pageResult?.text || '').trim()}
+            onClick={async () => {
+              const id = newId(), label = bookmarkLabel, page = adventure.currentPage, text = selection || pageResult?.text || ''
+              setCreatingScene(true)
+              try {
+                if (await onChange(value => startAdventureScene(value, id, page, label, text)))
+                  setBookmarkLabel(current => current === label ? '' : current)
+              } finally { setCreatingScene(false) }
+            }}>Create and play scene</button>
         </form>
         <ul className="adventure-bookmarks">
           {adventure.bookmarks.map(bookmark => <li key={bookmark.id}>

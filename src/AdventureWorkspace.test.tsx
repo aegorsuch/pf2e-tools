@@ -141,6 +141,39 @@ async function fill(label: string, value: string, blur = false) {
   if (blur) await act(async () => input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
 }
 
+it('creates and plays a scene from current PDF text without separate bookmark setup or AI', async () => {
+  await render()
+  await act(async () => button('Create and play scene').click())
+  expect(mocks.adventures[0].bookmarks[0]).toMatchObject({ label: 'Page 1', page: 1, prompt: 'Synthetic page 1 text.' })
+  expect(mocks.adventures[0].session?.activeLocationId).toBe(mocks.adventures[0].bookmarks[0].id)
+  expect(container.querySelector('.adventure-scenes')?.textContent).toContain('Synthetic page 1 text.')
+  expect(button('Look around')).toBeDefined()
+  expect(mocks.gmStatus).not.toHaveBeenCalled()
+  expect(mocks.gmTurn).not.toHaveBeenCalled()
+})
+
+it('uses selected PDF text and retains scene labels and progress after a failed save', async () => {
+  mocks.adventures = [beginAdventureSession(book())]
+  await render()
+  await fill('Bookmark label', 'Stone gate')
+  const text = container.querySelector<HTMLTextAreaElement>('[aria-label="Extracted page text"]')!
+  await act(async () => {
+    text.focus()
+    text.setSelectionRange(10, 16)
+    text.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+  })
+  mocks.saveFailure = true
+  await act(async () => button('Create and play scene').click())
+  expect(field('Bookmark label').value).toBe('Stone gate')
+  expect(mocks.adventures[0].bookmarks).toEqual([])
+  expect(mocks.adventures[0].session?.activeLocationId).toBeUndefined()
+  expect(container.textContent).toContain('Storage full')
+  mocks.saveFailure = false
+  await act(async () => button('Create and play scene').click())
+  expect(mocks.adventures[0].bookmarks[0]).toMatchObject({ label: 'Stone gate', prompt: 'page 1' })
+  expect(field('Bookmark label').value).toBe('')
+})
+
 it('saves authored choices, records their responses, branches and restores progress without AI', async () => {
   mocks.adventures = [beginAdventureSession({ ...book(), bookmarks: [
     { id: 'gate', label: 'Gate', page: 1, notes: '', prompt: 'A synthetic stone gate.' },

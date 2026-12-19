@@ -4,6 +4,7 @@ import {
   addAdventureJournal, adventureIdFromHistory, beginAdventureSession, buildAdventureGmRequest,
   finishAdventureGmTurn, queueAdventureGmTurn, setAdventureSource,
   activeAdventureScene, selectAdventureScene, takeAdventureChoice,
+  startAdventureScene,
 } from './adventureSession'
 import { validateAdventureGmRequest } from './adventureGmProtocol'
 
@@ -18,6 +19,35 @@ const guided = () => beginAdventureSession({ ...book(), bookmarks: [
   { id: 'other', label: 'Other gate scene', page: 2, notes: '' },
   { id: 'yard', label: 'Courtyard', page: 3, notes: '' },
 ] })
+it('creates a focused scene from exact PDF text and starts a saved manual session', () => {
+  const original = book()
+  const next = startAdventureScene(original, 'scene', 2, '', '  Synthetic gate.\nA guard waits.  ')
+  expect(next.bookmarks).toEqual([{ id: 'scene', page: 2, label: 'Page 2', notes: '', prompt: 'Synthetic gate.\nA guard waits.' }])
+  expect(next.status).toBe('in-progress')
+  expect(next.session).toMatchObject({ activeLocationId: 'scene', gmConsent: false, journal: [] })
+  expect(original.bookmarks).toEqual([])
+  expect(original.session).toBeUndefined()
+})
+it('preserves existing scenes, party, journal and completion when adding a playable scene', () => {
+  const original = addAdventureJournal(guided(), { id: 'note', kind: 'note', page: 2, text: 'Saved progress', createdAt: 1 })
+  original.session!.partyIds = ['hero']
+  original.session!.completedLocations = ['gate']
+  const next = startAdventureScene(original, 'new', 2, ' Side passage ', 'Original synthetic passage text.')
+  expect(next.bookmarks.slice(0, 3)).toEqual(original.bookmarks)
+  expect(next.bookmarks[3].label).toBe('Side passage')
+  expect(next.session).toMatchObject({ partyIds: ['hero'], completedLocations: ['gate'], activeLocationId: 'new' })
+  expect(next.session?.journal).toEqual(original.session?.journal)
+})
+it('rejects restricted, stale, empty or oversized PDF scene captures without changing progress', () => {
+  const original = guided()
+  expect(() => startAdventureScene({ ...original, canCopy: false }, 'new', 2, '', 'Text')).toThrow('restricts copying')
+  expect(() => startAdventureScene(original, 'new', 3, '', 'Text')).toThrow('bookmarked PDF page')
+  expect(() => startAdventureScene(original, 'new', 2, '', ' ')).toThrow('Choose text')
+  expect(() => startAdventureScene(original, 'new', 2, '', 'x'.repeat(8001))).toThrow('8,000')
+  expect(() => startAdventureScene(original, 'gate', 2, '', 'Text')).toThrow('already exists')
+  expect(original.bookmarks).toHaveLength(3)
+  expect(original.session?.journal).toEqual([])
+})
 it('records authored question responses without AI and makes retries idempotent', () => {
   const first = takeAdventureChoice(guided(), 'gate', 'ask', 'question')
   expect(first.session?.journal.map(entry => [entry.kind, entry.text, entry.page])).toEqual([
