@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { newId } from './db'
 import { confirmRemoval } from './confirmRemoval'
-import type { Adventure } from './adventures'
+import type { Adventure, AdventureChoice } from './adventures'
 import type { Character } from './types'
 import type { Encounter } from './encounters'
 import {
@@ -9,6 +9,7 @@ import {
   queueAdventureGmTurn, requireAdventureSession, setAdventureSource, setAdventureLocationCompleted,
   activeAdventureScene, selectAdventureScene, takeAdventureChoice,
   adventureSceneNeighbors, moveAdventureScene,
+  orderedAdventureScenes,
 } from './adventureSession'
 import type { AdventureGmRequest } from './adventureGmProtocol'
 
@@ -31,8 +32,12 @@ export function AdventurePlay({ adventure, characters, sourceText, onChange, onP
   const [visibleEntries, setVisibleEntries] = useState(50)
   const [aiOpen, setAiOpen] = useState(false)
   const [choosing, setChoosing] = useState(false)
+  const [pendingCheck, setPendingCheck] = useState<{
+    id: string; sceneId: string; choiceId: string; statistic: string; die: number; modifier: number; choice: AdventureChoice
+  }>()
   const scene = activeAdventureScene(adventure)
-  const neighbors = adventureSceneNeighbors(adventure)
+  const neighbors = useMemo(() => adventureSceneNeighbors(adventure), [adventure])
+  const orderedScenes = useMemo(() => orderedAdventureScenes(adventure.bookmarks), [adventure.bookmarks])
   const pageScenes = adventure.bookmarks.filter(bookmark => bookmark.page === adventure.currentPage)
   useEffect(() => {
     if (!hasSession || !aiOpen) return
@@ -82,13 +87,13 @@ export function AdventurePlay({ adventure, characters, sourceText, onChange, onP
       </div>
       {scene && <section
         className="adventure-scenes" aria-label="Current adventure scenes">
-        {pageScenes.length > 1 && <label>Current scene<select value={scene.id} disabled={choosing} onChange={event => {
+        {pageScenes.length > 1 && <label>Current scene<select value={scene.id} disabled={choosing || Boolean(pendingCheck)} onChange={event => {
           const id = event.target.value
           void onChange(value => selectAdventureScene(value, id))
         }}>{pageScenes.map(bookmark => <option key={bookmark.id} value={bookmark.id}>{bookmark.label}</option>)}</select></label>}
         <div className="adventure-play-actions" aria-label="Saved scene navigation">
           {(['previous', 'next'] as const).map(direction => <button key={direction} type="button"
-            disabled={!neighbors[direction] || busy || choosing} onClick={async () => {
+            disabled={!neighbors[direction] || busy || choosing || Boolean(pendingCheck)} onClick={async () => {
               const id = scene.id
               setChoosing(true)
               try { await onChange(value => moveAdventureScene(value, id, direction)) }
@@ -100,13 +105,27 @@ export function AdventurePlay({ adventure, characters, sourceText, onChange, onP
           {bookmark.prompt && <p className="adventure-scene-prompt">{bookmark.prompt}</p>}
           {bookmark.notes && <details><summary>GM notes for {bookmark.label}</summary><p>{bookmark.notes}</p></details>}
           {!!bookmark.choices?.length && <div className="adventure-play-actions" aria-label={`Choices for ${bookmark.label}`}>
-            {bookmark.choices.map(choice => <button key={choice.id} type="button" disabled={busy || choosing}
+            {bookmark.choices.map(choice => <button key={choice.id} type="button"
+              disabled={busy || choosing || Boolean(pendingCheck && (pendingCheck.sceneId !== bookmark.id || pendingCheck.choiceId !== choice.id))}
               onClick={async () => {
-                const id = newId()
+                const bonus = Number(modifier)
+                if (choice.check && !pendingCheck && (!Number.isInteger(bonus) || bonus < -100 || bonus > 100)) {
+                  setError('Check modifier must be an integer between -100 and 100.'); return
+                }
+                setError('')
+                const pending = choice.check ? pendingCheck ?? { id: newId(), sceneId: bookmark.id, choiceId: choice.id,
+                  statistic: choice.check.statistic, die: Math.floor(Math.random() * 20) + 1, modifier: bonus, choice } : undefined
+                const id = pending?.id ?? newId()
+                const roll = pending ? { die: pending.die, modifier: pending.modifier } : undefined
+                if (pending) setPendingCheck(pending)
                 setChoosing(true)
-                try { await onChange(value => takeAdventureChoice(value, bookmark.id, choice.id, id)) }
+                try {
+                  if (await onChange(value => takeAdventureChoice(value, bookmark.id, choice.id, id, roll, pending?.choice)))
+                    setPendingCheck(current => current?.id === id ? undefined : current)
+                }
                 finally { setChoosing(false) }
-              }}>{choice.kind === 'question' ? 'Ask' : 'Do'}: {choice.label}</button>)}
+              }}>{choice.check ? `${pendingCheck?.choiceId === choice.id ? 'Retry' : 'Roll'} ${choice.check.statistic} (DC ${choice.check.dc})`
+                : choice.kind === 'question' ? 'Ask' : 'Do'}: {choice.label}</button>)}
           </div>}
           <label className="adventure-play-location"><input type="checkbox"
             checked={session.completedLocations.includes(bookmark.id)}
@@ -120,6 +139,12 @@ export function AdventurePlay({ adventure, characters, sourceText, onChange, onP
       </section>}
       <div className="adventure-play-layout">
         <section aria-label="Adventure session journal">
+          {pendingCheck && <div className="adventure-pending">
+            <p role="status">Unsaved {pendingCheck.statistic} roll: d20 [{pendingCheck.die}]
+              {' '}{pendingCheck.modifier < 0 ? '-' : '+'} {Math.abs(pendingCheck.modifier)}. Retry the choice to save this roll.</p>
+            <button type="button" disabled={choosing} onClick={() => confirmRemoval('the unsaved check roll', () => setPendingCheck(undefined))}>
+              Discard unsaved roll</button>
+          </div>}
           <ol className="adventure-journal">
             {session.journal.slice(-visibleEntries).map(entry => <li key={entry.id}>
               <div><strong>{{ player: 'Player', gm: 'GM', note: 'Note', roll: 'Roll' }[entry.kind]}</strong>
@@ -205,12 +230,17 @@ export function AdventurePlay({ adventure, characters, sourceText, onChange, onP
                 partyIds: requireAdventureSession(value).partyIds.filter(partyId => partyId !== id) } })))}>Remove party member</button>
           </li>)}</ul>
           <h4>Locations</h4>
-          {adventure.bookmarks.map(bookmark => <label className="adventure-play-location" key={bookmark.id}>
+          <ol className="adventure-route" aria-label="Adventure scene overview">
+          {orderedScenes.map(bookmark => <li key={bookmark.id}>
+            <button type="button" disabled={busy || choosing || Boolean(pendingCheck)} aria-current={scene?.id === bookmark.id ? 'step' : undefined}
+              onClick={() => void onChange(value => selectAdventureScene(value, bookmark.id))}>{bookmark.label} (p. {bookmark.page})</button>
+            <label className="adventure-play-location">
             <input type="checkbox" checked={session.completedLocations.includes(bookmark.id)} onChange={event => {
               const completed = event.target.checked
               void onChange(value => setAdventureLocationCompleted(value, bookmark.id, completed))
-            }} />{bookmark.label} (p. {bookmark.page})
-          </label>)}
+            }} />Complete {bookmark.label}
+          </label></li>)}
+          </ol>
           <h4>Roll check</h4>
           <label>Check modifier<input type="number" min={-100} max={100} step={1} value={modifier} onChange={event => setModifier(event.target.value)} /></label>
           <button type="button" onClick={() => {

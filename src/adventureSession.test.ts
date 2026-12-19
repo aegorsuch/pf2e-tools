@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import type { Adventure } from './adventures'
+import { addAdventureChoice, removeAdventureBookmark, updateAdventureChoice, type Adventure } from './adventures'
+import { resolveAdventureCheck } from './adventureChecks'
 import {
   addAdventureJournal, adventureIdFromHistory, beginAdventureSession, buildAdventureGmRequest,
   finishAdventureGmTurn, queueAdventureGmTurn, setAdventureSource,
@@ -20,6 +21,73 @@ const guided = () => beginAdventureSession({ ...book(), bookmarks: [
   { id: 'other', label: 'Other gate scene', page: 2, notes: '' },
   { id: 'yard', label: 'Courtyard', page: 3, notes: '' },
 ] })
+const checkChoice = () => ({ id: 'climb', kind: 'action' as const, label: 'Climb the gate', response: 'Default response',
+  check: { statistic: 'Athletics', dc: 20, outcomes: {
+    'critical-success': { response: 'critical-success response', nextBookmarkId: 'yard' },
+    success: { response: 'success response', nextBookmarkId: 'yard' },
+    failure: { response: 'failure response', nextBookmarkId: 'other' },
+    'critical-failure': { response: 'critical-failure response' },
+  } } })
+it.each([
+  [10, 20, 'critical-success'], [10, 10, 'success'], [10, 9, 'failure'], [10, 0, 'critical-failure'],
+  [20, -20, 'failure'], [20, 0, 'critical-success'], [1, 29, 'success'], [1, 19, 'failure'],
+  [1, 0, 'critical-failure'], [20, 20, 'critical-success'],
+] as const)('resolves d20 %i with modifier %i against DC 20 as %s', (die, modifier, degree) => {
+  expect(resolveAdventureCheck({ statistic: 'Athletics', dc: 20 }, die, modifier).degree).toBe(degree)
+})
+it.each([
+  [20, 'critical-success', 'yard'], [10, 'success', 'yard'], [9, 'failure', 'other'], [0, 'critical-failure', 'gate'],
+] as const)('saves check modifier %i, applies %s response and branches to %s atomically', (modifier, degree, target) => {
+  const original = addAdventureChoice(guided(), 'gate', checkChoice())
+  const next = takeAdventureChoice(original, 'gate', 'climb', 'checked', { die: 10, modifier })
+  expect(next.session?.journal).toHaveLength(3)
+  expect(next.session?.journal[1].check).toMatchObject({ statistic: 'Athletics', die: 10, modifier, total: 10 + modifier,
+    dc: 20, degree, sceneId: 'gate', choiceId: 'climb' })
+  expect(next.session?.journal[2].text).toBe(`${degree} response`)
+  expect(next.session?.activeLocationId).toBe(target)
+  expect(takeAdventureChoice(next, 'gate', 'climb', 'checked', { die: 20, modifier: 100 })).toBe(next)
+  expect(JSON.parse(JSON.stringify(next)).session.journal[1].check.degree).toBe(degree)
+  expect(original.session?.journal).toEqual([])
+})
+it('requires valid check inputs, selected outcome targets and room for the entire turn', () => {
+  const original = addAdventureChoice(guided(), 'gate', checkChoice())
+  expect(() => takeAdventureChoice(original, 'gate', 'climb', 'entry')).toThrow('Roll the required check')
+  for (const roll of [{ die: 0, modifier: 0 }, { die: 21, modifier: 0 }, { die: 10, modifier: 1.5 },
+    { die: 10, modifier: 101 }, { die: NaN, modifier: 0 }])
+    expect(() => takeAdventureChoice(original, 'gate', 'climb', 'entry', roll)).toThrow()
+  expect(() => takeAdventureChoice(original, 'gate', 'ask', 'entry', { die: 10, modifier: 0 })).toThrow('does not require')
+  const edited = updateAdventureChoice(original, 'gate', { ...checkChoice(), check: { ...checkChoice().check, dc: 25 } })
+  expect(() => takeAdventureChoice(edited, 'gate', 'climb', 'entry', { die: 10, modifier: 10 }, checkChoice())).toThrow('Choice changed')
+  expect(() => takeAdventureChoice({ ...original, bookmarks: original.bookmarks.filter(scene => scene.id !== 'yard') },
+    'gate', 'climb', 'entry', { die: 10, modifier: 10 })).toThrow('Next scene')
+  const full = { ...original, session: { ...original.session!, journal: Array.from({ length: 998 }, (_, index) =>
+    ({ id: String(index), kind: 'note' as const, page: 2, text: 'Saved note', createdAt: 1 })) } }
+  expect(() => takeAdventureChoice(full, 'gate', 'climb', 'entry', { die: 10, modifier: 10 })).toThrow('1,000')
+  expect(full.session.journal).toHaveLength(998)
+})
+it('uses default outcomes unless overridden and permits explicitly blank custom outcomes', () => {
+  const choice = { ...checkChoice(), nextBookmarkId: 'yard', check: { statistic: 'Athletics', dc: 20 } }
+  const original = addAdventureChoice(guided(), 'gate', choice)
+  expect(takeAdventureChoice(original, 'gate', 'climb', 'entry', { die: 10, modifier: 10 }).session?.journal[2].text)
+    .toBe('Default response')
+  const edited = updateAdventureChoice(original, 'gate', { ...choice,
+    check: { ...choice.check, outcomes: { success: { response: '' } } } })
+  const next = takeAdventureChoice(edited, 'gate', 'climb', 'entry', { die: 10, modifier: 10 })
+  expect(next.session?.journal).toHaveLength(2)
+  expect(next.session?.activeLocationId).toBe('gate')
+  expect(edited.bookmarks[0].choices?.map(item => item.id)).toEqual(['ask', 'enter', 'climb'])
+})
+it('validates authored checks and removes branch links without deleting saved responses', () => {
+  const choice = checkChoice()
+  for (const changed of [{ dc: 0 }, { dc: 101 }, { dc: 10.5 }, { statistic: '' }, { statistic: 'x'.repeat(101) },
+    { outcomes: { success: { response: 'x'.repeat(2001) } } }, { outcomes: { success: { response: '', nextBookmarkId: 'missing' } } }])
+    expect(() => addAdventureChoice(guided(), 'gate', { ...choice, check: { ...choice.check, ...changed } })).toThrow()
+  const removed = removeAdventureBookmark(addAdventureChoice(guided(), 'gate', choice), 'yard')
+  const outcomes = removed.bookmarks[0].choices?.find(item => item.id === 'climb')?.check?.outcomes
+  expect(outcomes?.success).toEqual({ response: 'success response' })
+  expect(outcomes?.['critical-success']).toEqual({ response: 'critical-success response' })
+  expect(outcomes?.failure?.nextBookmarkId).toBe('other')
+})
 it('navigates saved scenes in PDF page order, retaining insertion order for same-page scenes', () => {
   const original = guided()
   original.bookmarks.push({ id: 'arrival', label: 'Arrival', page: 1, notes: '' })

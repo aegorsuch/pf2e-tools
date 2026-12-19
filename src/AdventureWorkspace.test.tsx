@@ -140,6 +140,66 @@ async function fill(label: string, value: string, blur = false) {
   })
   if (blur) await act(async () => input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
 }
+async function authorCheck() {
+  await fill('Choice label for Gate', 'Climb gate')
+  await act(async () => field('Require a check for Gate').click())
+  await fill('Check statistic for Gate', 'Athletics')
+  await fill('Check DC for Gate', '20')
+  await act(async () => field('Custom success outcome for Gate').click())
+  await fill('Success response for Gate', 'The gate opens.')
+  await fill('Success next scene for Gate', 'yard')
+  await act(async () => button('Add choice to Gate').click())
+}
+
+it('authors, edits and plays checks with saved roll details and outcome scene branches', async () => {
+  mocks.adventures = [beginAdventureSession({ ...book(), bookmarks: [
+    { id: 'gate', label: 'Gate', page: 1, notes: '' }, { id: 'yard', label: 'Courtyard', page: 2, notes: '' },
+  ] })]
+  await render()
+  await authorCheck()
+  const id = mocks.adventures[0].bookmarks[0].choices![0].id
+  await act(async () => button('Edit choice: Climb gate').click())
+  await fill('Check DC for Gate', '25')
+  await act(async () => button('Save choice changes for Gate').click())
+  expect(mocks.adventures[0].bookmarks[0].choices).toHaveLength(1)
+  expect(mocks.adventures[0].bookmarks[0].choices?.[0]).toMatchObject({ id, check: { dc: 25 } })
+  await fill('Check modifier', '15')
+  vi.spyOn(Math, 'random').mockReturnValue(0.45)
+  await act(async () => button('Roll Athletics (DC 25): Climb gate').click())
+  expect(mocks.adventures[0].session?.journal[1].check).toMatchObject({ die: 10, modifier: 15, total: 25, degree: 'success' })
+  expect(mocks.adventures[0].session?.journal[2].text).toBe('The gate opens.')
+  expect(mocks.adventures[0].session?.activeLocationId).toBe('yard')
+  expect(container.querySelector('.adventure-route [aria-current="step"]')?.textContent).toBe('Courtyard (p. 2)')
+  await act(async () => root.unmount())
+  root = createRoot(container)
+  await act(async () => root.render(<AdventureWorkspace initialFocus={{ id: 'book', page: 2 }} onOpenEncounter={mocks.open} />))
+  expect(container.querySelector('.adventure-journal')?.textContent).toContain('Athletics: d20 [10] + 15 = 25 vs DC 25 - Success')
+  expect(mocks.gmTurn).not.toHaveBeenCalled()
+  expect(mocks.gmStatus).not.toHaveBeenCalled()
+})
+
+it('retains failed check rolls for retry without rerolling or applying partial progress', async () => {
+  mocks.adventures = [beginAdventureSession({ ...book(), bookmarks: [
+    { id: 'gate', label: 'Gate', page: 1, notes: '' }, { id: 'yard', label: 'Courtyard', page: 2, notes: '' },
+  ] })]
+  await render()
+  await authorCheck()
+  await fill('Check modifier', '10')
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0.45)
+  mocks.saveFailure = true
+  await act(async () => button('Roll Athletics (DC 20): Climb gate').click())
+  expect(mocks.adventures[0].session?.journal).toEqual([])
+  expect(mocks.adventures[0].currentPage).toBe(1)
+  expect(container.textContent).toContain('Unsaved Athletics roll: d20 [10]')
+  expect(button('Next saved scene').disabled).toBe(true)
+  await fill('Check modifier', '99')
+  mocks.saveFailure = false
+  await act(async () => button('Retry Athletics (DC 20): Climb gate').click())
+  expect(random).toHaveBeenCalledTimes(1)
+  expect(mocks.adventures[0].session?.journal[1].check).toMatchObject({ die: 10, modifier: 10, degree: 'success' })
+  expect(mocks.adventures[0].session?.journal).toHaveLength(3)
+  expect(container.textContent).not.toContain('Unsaved Athletics roll')
+})
 
 it('navigates same-page and later scenes, restoring focus without completing locations or calling AI', async () => {
   const adventure = beginAdventureSession({ ...book(), bookmarks: [
@@ -150,6 +210,8 @@ it('navigates same-page and later scenes, restoring focus without completing loc
   adventure.session!.completedLocations = ['gate']
   mocks.adventures = [adventure]
   await render()
+  expect([...container.querySelectorAll('.adventure-route button')].map(item => item.textContent))
+    .toEqual(['Gate (p. 1)', 'Guard (p. 1)', 'Courtyard (p. 2)'])
   expect(button('Previous saved scene').disabled).toBe(true)
   await act(async () => button('Next saved scene').click())
   expect(mocks.adventures[0].currentPage).toBe(1)
@@ -168,6 +230,8 @@ it('navigates same-page and later scenes, restoring focus without completing loc
   expect(mocks.adventures[0].session?.journal).toEqual([])
   expect(mocks.gmStatus).not.toHaveBeenCalled()
   expect(mocks.gmTurn).not.toHaveBeenCalled()
+  await act(async () => button('Courtyard (p. 2)').click())
+  expect(container.querySelector('.adventure-route [aria-current="step"]')?.textContent).toBe('Courtyard (p. 2)')
 })
 
 it('retains current scene and action draft when navigation cannot be saved', async () => {

@@ -1,7 +1,11 @@
-import { addAdventureBookmark, adventurePage, captureAdventureScenePrompt, type Adventure } from './adventures'
+import { addAdventureBookmark, adventurePage, captureAdventureScenePrompt, type Adventure, type AdventureBookmark, type AdventureChoice } from './adventures'
 import { GM_BODY_LIMIT, validateAdventureGmRequest, type AdventureGmRequest } from './adventureGmProtocol'
+import { ADVENTURE_DEGREES, ADVENTURE_DEGREE_LABELS, resolveAdventureCheck, type AdventureCheckResult } from './adventureChecks'
 
-export interface AdventureJournalEntry { id: string; kind: 'player' | 'gm' | 'note' | 'roll'; page: number; text: string; createdAt: number }
+export interface AdventureJournalEntry {
+  id: string; kind: 'player' | 'gm' | 'note' | 'roll'; page: number; text: string; createdAt: number
+  check?: AdventureCheckResult & { sceneId: string; choiceId: string }
+}
 export interface AdventureSession {
   startedAt: number
   partyIds: string[]
@@ -34,11 +38,14 @@ export function activeAdventureScene(adventure: Adventure) {
     ?? adventure.bookmarks.find(bookmark => bookmark.page === adventure.currentPage)
 }
 export function adventureSceneNeighbors(adventure: Adventure) {
-  const scenes = adventure.bookmarks.slice().sort((a, b) => a.page - b.page)
+  const scenes = orderedAdventureScenes(adventure.bookmarks)
   const id = activeAdventureScene(adventure)?.id
   const index = scenes.findIndex(scene => scene.id === id)
   return { previous: index > 0 ? scenes[index - 1] : undefined,
     next: index >= 0 ? scenes[index + 1] : undefined }
+}
+export function orderedAdventureScenes(bookmarks: readonly AdventureBookmark[]) {
+  return bookmarks.slice().sort((a, b) => a.page - b.page)
 }
 export function moveAdventureScene(adventure: Adventure, id: string, direction: 'previous' | 'next'): Adventure {
   if (activeAdventureScene(adventure)?.id !== id) throw new Error('Current scene changed. Try navigating again.')
@@ -57,20 +64,40 @@ export function startAdventureScene(adventure: Adventure, id: string, page: numb
   const captured = captureAdventureScenePrompt(bookmarked, id, page, text)
   return selectAdventureScene(beginAdventureSession(captured), id)
 }
-export function takeAdventureChoice(adventure: Adventure, sceneId: string, choiceId: string, entryId: string): Adventure {
+function choiceSnapshot(choice: AdventureChoice) {
+  return JSON.stringify([choice.id, choice.kind, choice.label, choice.response, choice.nextBookmarkId ?? null,
+    choice.check ? [choice.check.statistic, choice.check.dc, ADVENTURE_DEGREES.map(degree => {
+      const outcome = choice.check?.outcomes?.[degree]
+      return outcome ? [outcome.response, outcome.nextBookmarkId ?? null] : null
+    })] : null])
+}
+export function takeAdventureChoice(adventure: Adventure, sceneId: string, choiceId: string, entryId: string,
+  roll?: { die: number; modifier: number }, expectedChoice?: AdventureChoice): Adventure {
   const session = requireAdventureSession(adventure)
   if (session.journal.some(entry => entry.id === entryId)) return adventure
   const scene = activeAdventureScene(adventure)
   if (scene?.id !== sceneId) throw new Error('Current scene changed. Choose an action for the current scene.')
   const choice = scene.choices?.find(item => item.id === choiceId)
   if (!choice) throw new Error('Choice is no longer available.')
-  if (choice.nextBookmarkId && !adventure.bookmarks.some(bookmark => bookmark.id === choice.nextBookmarkId))
+  if (expectedChoice && choiceSnapshot(choice) !== choiceSnapshot(expectedChoice))
+    throw new Error('Choice changed. Discard the unsaved roll before trying again.')
+  if (choice.check && !roll) throw new Error('Roll the required check before taking this choice.')
+  if (!choice.check && roll) throw new Error('This choice does not require a check.')
+  const check = choice.check && roll ? resolveAdventureCheck(choice.check, roll.die, roll.modifier) : undefined
+  const outcome = check ? choice.check?.outcomes?.[check.degree] : undefined
+  const response = outcome ? outcome.response : choice.response
+  const nextBookmarkId = outcome ? outcome.nextBookmarkId : choice.nextBookmarkId
+  if (nextBookmarkId && !adventure.bookmarks.some(bookmark => bookmark.id === nextBookmarkId))
     throw new Error('Next scene is no longer available. Edit the choice.')
   const now = Date.now()
   let next = addAdventureJournal(adventure, { id: entryId, kind: 'player', page: scene.page, text: choice.label, createdAt: now })
-  if (choice.response) next = addAdventureJournal(next, { id: `${entryId}:response`, kind: 'note', page: scene.page,
-    text: choice.response, createdAt: now })
-  return selectAdventureScene(next, choice.nextBookmarkId ?? scene.id)
+  if (check) next = addAdventureJournal(next, { id: `${entryId}:check`, kind: 'roll', page: scene.page, createdAt: now,
+    text: `${check.statistic}: d20 [${check.die}] ${check.modifier < 0 ? '-' : '+'} ${Math.abs(check.modifier)} = ${check.total}`
+      + ` vs DC ${check.dc} - ${ADVENTURE_DEGREE_LABELS[check.degree]}`,
+    check: { ...check, sceneId: scene.id, choiceId: choice.id } })
+  if (response.trim()) next = addAdventureJournal(next, { id: `${entryId}:response`, kind: 'note', page: scene.page,
+    text: response, createdAt: now })
+  return selectAdventureScene(next, nextBookmarkId ?? scene.id)
 }
 export function addAdventureJournal(adventure: Adventure, entry: AdventureJournalEntry): Adventure {
   const session = requireAdventureSession(adventure)

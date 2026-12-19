@@ -1,8 +1,11 @@
 import type { Encounter } from './encounters'
 import type { AdventureSession } from './adventureSession'
+import { ADVENTURE_DEGREES, validateAdventureCheck, type AdventureCheck } from './adventureChecks'
 
 export type AdventureStatus = 'not-started' | 'in-progress' | 'completed'
-export interface AdventureChoice { id: string; kind: 'question' | 'action'; label: string; response: string; nextBookmarkId?: string }
+export interface AdventureChoice {
+  id: string; kind: 'question' | 'action'; label: string; response: string; nextBookmarkId?: string; check?: AdventureCheck
+}
 export interface AdventureBookmark {
   id: string
   page: number
@@ -80,7 +83,7 @@ export function updateAdventureBookmark(adventure: Adventure, id: string,
     bookmark.id === id ? { ...bookmark, ...fields } : bookmark) }
 }
 
-export function addAdventureChoice(adventure: Adventure, bookmarkId: string, choice: AdventureChoice): Adventure {
+function validateAdventureChoice(adventure: Adventure, bookmarkId: string, choice: AdventureChoice) {
   const bookmark = adventure.bookmarks.find(item => item.id === bookmarkId)
   if (!bookmark) throw new Error('Scene is no longer available.')
   if (!choice.id.trim() || (choice.kind !== 'question' && choice.kind !== 'action')) throw new Error('Choice ID and type are invalid.')
@@ -88,18 +91,47 @@ export function addAdventureChoice(adventure: Adventure, bookmarkId: string, cho
   if (choice.response.length > 2000) throw new Error('Written response must be 2,000 characters or fewer.')
   if (choice.nextBookmarkId && !adventure.bookmarks.some(item => item.id === choice.nextBookmarkId))
     throw new Error('Next scene is no longer available.')
+  if (choice.check) {
+    validateAdventureCheck(choice.check)
+    for (const outcome of Object.values(choice.check.outcomes ?? {}))
+      if (outcome?.nextBookmarkId && !adventure.bookmarks.some(item => item.id === outcome.nextBookmarkId))
+        throw new Error('Check outcome scene is no longer available.')
+  }
+  return { bookmark, choice: { ...choice, label: choice.label.trim(), response: choice.response.trim() } }
+}
+
+export function addAdventureChoice(adventure: Adventure, bookmarkId: string, choice: AdventureChoice): Adventure {
+  const { bookmark, choice: normalized } = validateAdventureChoice(adventure, bookmarkId, choice)
   if (bookmark.choices?.some(item => item.id === choice.id)) throw new Error('Choice already exists.')
   if ((bookmark.choices?.length ?? 0) >= 20) throw new Error('A scene can contain up to 20 choices.')
   return { ...adventure, bookmarks: adventure.bookmarks.map(item => item.id === bookmarkId
-    ? { ...item, choices: [...item.choices ?? [], { ...choice, label: choice.label.trim(), response: choice.response.trim() }] } : item) }
+    ? { ...item, choices: [...item.choices ?? [], normalized] } : item) }
+}
+
+export function updateAdventureChoice(adventure: Adventure, bookmarkId: string, choice: AdventureChoice): Adventure {
+  const { bookmark, choice: normalized } = validateAdventureChoice(adventure, bookmarkId, choice)
+  if (!bookmark.choices?.some(item => item.id === choice.id)) throw new Error('Choice is no longer available.')
+  return { ...adventure, bookmarks: adventure.bookmarks.map(item => item.id === bookmarkId
+    ? { ...item, choices: item.choices?.map(option => option.id === choice.id ? normalized : option) } : item) }
 }
 
 export function removeAdventureBookmark(adventure: Adventure, id: string): Adventure {
   const bookmarks = adventure.bookmarks.filter(item => item.id !== id).map(item => ({
     ...item, ...(item.choices ? { choices: item.choices.map(choice => {
-      if (choice.nextBookmarkId !== id) return choice
       const next = { ...choice }
-      delete next.nextBookmarkId
+      if (next.nextBookmarkId === id) delete next.nextBookmarkId
+      if (choice.check?.outcomes) {
+        const outcomes = { ...choice.check.outcomes }
+        for (const degree of ADVENTURE_DEGREES) {
+          const outcome = outcomes[degree]
+          if (outcome?.nextBookmarkId === id) {
+            const cleared = { ...outcome }
+            delete cleared.nextBookmarkId
+            outcomes[degree] = cleared
+          }
+        }
+        next.check = { ...choice.check, outcomes }
+      }
       return next
     }) } : {}),
   }))

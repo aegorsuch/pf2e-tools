@@ -71,6 +71,13 @@
 .adventure-choice-editor > summary { padding-block: 0.5rem; cursor: pointer; }
 .adventure-choice-editor li { margin-block: 0.75rem; overflow-wrap: anywhere; }
 .adventure-choice-editor p { white-space: pre-wrap; margin-block: 0.5rem; }
+.adventure-choice-editor .adventure-choice-toggle { display: flex; flex-direction: row; align-items: start; gap: 0.5rem; margin-block: 0.5rem; }
+.adventure-choice-editor .adventure-choice-toggle input { width: auto; }
+.adventure-route { margin: 0; padding: 0; list-style: none; }
+.adventure-route li { padding-block: 0.5rem; border-bottom: 1px solid var(--border); }
+.adventure-route button { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+.adventure-route button[aria-current="step"] { background: var(--accent-bg); border-color: var(--accent); }
+.adventure-route .adventure-play-location { display: flex; flex-direction: row; align-items: start; gap: 0.5rem; }
 .adventure-pending { margin-top: 0.75rem; }
 .adventure-pending p { flex-basis: 100%; }
 @media (max-width: 760px) {
