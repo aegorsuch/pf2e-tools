@@ -39,9 +39,38 @@ vi.mock('./CharacterBuilder', () => ({
   CharacterBuilder: ({ character, onClose }: { character: Character; onClose: () => void }) =>
     <div><h2>{character.name} sheet</h2><button type="button" onClick={onClose}>Back to characters</button></div>,
 }))
+vi.mock('./EncounterManager', () => ({
+  EncounterManager: ({ onClose }: { onClose: () => void }) =>
+    <section aria-label="Encounter manager"><button type="button" onClick={onClose}>Back to characters</button></section>,
+}))
 
 import App from './App'
 import * as builder from './builder'
+
+it('opens encounters from home and returns to the character list', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  window.sessionStorage.clear()
+  window.history.replaceState(null, '')
+  state.characters = []
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<App />))
+    const open = [...container.querySelectorAll('button')].find(button => button.textContent === 'Encounters')!
+    await act(async () => open.click())
+    await vi.waitFor(() => expect(container.querySelector('[aria-label="Encounter manager"]')).not.toBeNull())
+    expect(container.querySelector('#home-characters')).toBeNull()
+    expect(window.history.state).toEqual({ pfEncounter: true })
+    await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Back to characters')!.click())
+    expect(container.querySelector('#home-characters')).not.toBeNull()
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    window.history.replaceState(null, '')
+    vi.unstubAllGlobals()
+  }
+})
 
 it('defers character-list feat checks while editing and refreshes them on return', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)

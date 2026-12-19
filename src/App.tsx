@@ -23,6 +23,7 @@ const loadEffectsEditor = () => import('./EffectsEditor').then(m => ({ default: 
 const EffectsEditor = lazy(loadEffectsEditor)
 const loadHomebrewList = () => import('./HomebrewList').then(m => ({ default: m.HomebrewList }))
 const HomebrewList = lazy(loadHomebrewList)
+const EncounterManager = lazy(() => import('./EncounterManager').then(m => ({ default: m.EncounterManager })))
 type CharacterListHelpers = Pick<typeof import('./builder'), 'characterSummary' | 'hasRemainingFeatSelections' | 'selectedClassArchetype'>
 const KINDS: EntryKind[] = ['feat', 'weapon', 'armor', 'spell', 'ritual', 'item', 'ancestry', 'class', 'armorGroup', 'weaponGroup', 'background', 'heritage', 'deity', 'companion', 'familiar', 'subclass']
 const SYSTEMS: { id: GameSystem; label: string }[] = [
@@ -85,6 +86,7 @@ export default function App() {
     }
   }
   const [rulesOpen, setRulesOpen] = useState(false)
+  const [encountersOpen, setEncountersOpen] = useState(() => !!window.history.state?.pfEncounter)
   const [showAccount, setShowAccount] = useState(false)
   const [draft, setDraft] = useState<ContentEntry | null>(null)
   const [restoredCharacter] = useState(() => {
@@ -126,6 +128,7 @@ export default function App() {
     const onPop = () => {
       if (!window.history.state?.pfChar) applyCharacter(null)
       if (!window.history.state?.pfDraft) setDraft(null)
+      setEncountersOpen(!!window.history.state?.pfEncounter)
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
@@ -248,6 +251,12 @@ export default function App() {
       <header className="top-bar">
         <h1>PF2E Tools</h1>
         <div className="top-actions">
+          <button type="button" aria-pressed={encountersOpen} onClick={() => {
+            applyCharacter(null)
+            setDraft(null)
+            if (!window.history.state?.pfEncounter) window.history.pushState({ pfEncounter: true }, '')
+            setEncountersOpen(true)
+          }}>Encounters</button>
           <button type="button" disabled={refreshing} title="Refresh app and check for updates" onClick={async () => {
             setRefreshing(true)
             setRefreshError('')
@@ -260,7 +269,9 @@ export default function App() {
           }}>{refreshing ? 'Refreshing...' : 'Refresh'}</button>
           <button type="button" className="gear-button" title="House rules" aria-label="Rules" aria-controls="homebrew-rules"
             aria-expanded={!editingId && rulesOpen} onClick={() => {
+              if (window.history.state?.pfEncounter) window.history.back()
               openCharacter(null)
+              setEncountersOpen(false)
               setHomebrewSearch('')
               setHomeSection('homebrew', true)
               setRulesOpen(true)
@@ -302,6 +313,12 @@ export default function App() {
       {sectionError && <p role="alert">{sectionError}</p>}
       {(status || !supabase) && <small>{status || 'Set VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY to enable sync'}</small>}
       {draft && catalogError && <p role="alert">{catalogError} <button type="button" onClick={() => setCatalogRetry(value => value + 1)}>Retry</button></p>}
+      {encountersOpen && <Suspense fallback={<p role="status">Loading encounter manager...</p>}>
+        <EncounterManager characters={characters ?? []} onClose={() => {
+          if (window.history.state?.pfEncounter) window.history.back()
+          setEncountersOpen(false)
+        }} />
+      </Suspense>}
 
       {draft && (
         <form className="col" onSubmit={async (e) => { e.preventDefault(); await saveEntry(draft); closeDraft() }}>
@@ -356,7 +373,7 @@ export default function App() {
         </div>)}
       {editingId && !loadedEditing && <p role="status">Loading character...</p>}
 
-      {!editingId && <>
+      {!editingId && !encountersOpen && <>
       <div className="home-section-heading">
         <h2><button type="button" className="home-section-toggle" aria-expanded={homeSections.characters}
           aria-controls="home-characters" onClick={() => setHomeSection('characters', !homeSections.characters)}>Characters</button></h2>
