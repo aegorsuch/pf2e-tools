@@ -1,6 +1,9 @@
 import { expect, it, vi } from 'vitest'
 import { getDocument, GlobalWorkerOptions, PermissionFlag } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { adventureMapImage, adventurePageText, canCopyAdventurePdf, readAdventurePdf } from './pdfAdventure'
+import { validateAdventurePdfAttachment } from './pdfAdventure'
+import { adventurePdfHash, type Adventure } from './adventures'
+import { GlobalWorkerOptions as ModernWorkerOptions } from 'pdfjs-dist'
 
 function syntheticPdf() {
   const stream = 'BT /F1 12 Tf 30 150 Td (Synthetic adventure gate.) Tj ET'
@@ -79,4 +82,16 @@ it('honors PDF.js Set-based copying permissions', async () => {
   expect(await canCopyAdventurePdf({ getPermissions: async () => null })).toBe(true)
   expect(await canCopyAdventurePdf({ getPermissions: async () => new Set([PermissionFlag.COPY]) })).toBe(true)
   expect(await canCopyAdventurePdf({ getPermissions: async () => new Set([PermissionFlag.PRINT]) })).toBe(false)
+})
+
+it('validates matching restored PDFs and rejects changed bytes or page counts before attachment', async () => {
+  ModernWorkerOptions.workerSrc = new URL('../node_modules/pdfjs-dist/build/pdf.worker.mjs', import.meta.url).href
+  const file = syntheticPdf()
+  const adventure: Adventure = { id: 'book', title: 'Synthetic', fileName: 'test.pdf', pageCount: 1,
+    currentPage: 1, canCopy: false, notes: '', bookmarks: [], status: 'in-progress', updatedAt: 1,
+    pdfHash: await adventurePdfHash(await readAdventurePdf(file)) }
+  expect(await validateAdventurePdfAttachment(adventure, file)).toBe(true)
+  expect(adventure.canCopy).toBe(false)
+  await expect(validateAdventurePdfAttachment({ ...adventure, pageCount: 2 }, file)).rejects.toThrow('page count')
+  await expect(validateAdventurePdfAttachment({ ...adventure, pdfHash: 'different' }, file)).rejects.toThrow('same original PDF')
 })

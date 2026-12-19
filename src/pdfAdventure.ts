@@ -1,13 +1,13 @@
 import { getDocument, GlobalWorkerOptions, PermissionFlag, type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import { pageCrop, type PageCrop } from './adventures'
+import { adventurePdfHash, MAX_ADVENTURE_PDF_BYTES, pageCrop, type Adventure, type PageCrop } from './adventures'
 export { adventurePdfError } from './adventures'
 
 GlobalWorkerOptions.workerSrc = workerUrl
 
 export async function readAdventurePdf(file: Blob) {
   if (!file.size) throw new Error('The PDF is empty.')
-  if (file.size > 256 * 1024 * 1024) throw new Error('Adventure PDFs must be 256 MiB or smaller.')
+  if (file.size > MAX_ADVENTURE_PDF_BYTES) throw new Error('Adventure PDFs must be 256 MiB or smaller.')
   const bytes = new Uint8Array(await file.arrayBuffer())
   if (!new TextDecoder().decode(bytes.subarray(0, 1024)).includes('%PDF-'))
     throw new Error('Choose a valid PDF file.')
@@ -30,6 +30,18 @@ export function createAdventurePdfTask(bytes: Uint8Array) {
 export async function canCopyAdventurePdf(document: Pick<PDFDocumentProxy, 'getPermissions'>) {
   const permissions = await document.getPermissions()
   return permissions === null || permissions.has(PermissionFlag.COPY)
+}
+
+export async function validateAdventurePdfAttachment(adventure: Adventure, file: Blob) {
+  const bytes = await readAdventurePdf(file)
+  if (!adventure.pdfHash) throw new Error('Back up from the device containing the original PDF before attaching it here.')
+  if (await adventurePdfHash(bytes) !== adventure.pdfHash) throw new Error('Choose the same original PDF used for this adventure.')
+  const task = createAdventurePdfTask(bytes)
+  try {
+    const document = await task.promise
+    if (document.numPages !== adventure.pageCount) throw new Error('The PDF page count does not match this adventure.')
+    return await canCopyAdventurePdf(document)
+  } finally { await task.destroy() }
 }
 
 export function adventurePageText(content: Awaited<ReturnType<PDFPageProxy['getTextContent']>>) {

@@ -40,8 +40,7 @@ vi.mock('./CharacterBuilder', () => ({
     <div><h2>{character.name} sheet</h2><button type="button" onClick={onClose}>Back to characters</button></div>,
 }))
 vi.mock('./EncounterManager', () => ({
-  EncounterManager: ({ onClose }: { onClose: () => void }) =>
-    <section aria-label="Adventure manager"><button type="button" onClick={onClose}>Back to characters</button></section>,
+  EncounterManager: () => <section aria-label="Adventure manager" />,
 }))
 
 import App from './App'
@@ -98,12 +97,14 @@ it('opens adventures from home and returns to the character list', async () => {
   const root = createRoot(container)
   try {
     await act(async () => root.render(<App />))
+    expect(container.querySelector('.top-bar [aria-label="Rules"]')).toBeNull()
     const open = [...container.querySelectorAll('button')].find(button => button.textContent === 'Adventures')!
     await act(async () => open.click())
     await vi.waitFor(() => expect(container.querySelector('[aria-label="Adventure manager"]')).not.toBeNull())
     expect(container.querySelector('#home-characters')).toBeNull()
     expect(window.history.state).toEqual({ pfEncounter: true, pfWorkspace: 'adventures' })
-    await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Back to characters')!.click())
+    expect(container.textContent).not.toContain('Back to characters')
+    await act(async () => [...container.querySelectorAll<HTMLButtonElement>('.workspace-tabs button')].find(button => button.textContent === 'Characters')!.click())
     expect(container.querySelector('#home-characters')).not.toBeNull()
   } finally {
     await act(async () => root.unmount())
@@ -133,7 +134,7 @@ it('suspends hidden character feat checks in encounters and resumes them on retu
     state.characters = [{ ...state.characters[0], level: 2 }]
     await act(async () => root.render(<App />))
     expect(checks).not.toHaveBeenCalled()
-    await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Back to characters')!.click())
+    await act(async () => [...container.querySelectorAll<HTMLButtonElement>('.workspace-tabs button')].find(button => button.textContent === 'Characters')!.click())
     expect(checks).toHaveBeenCalled()
   } finally {
     await act(async () => root.unmount())

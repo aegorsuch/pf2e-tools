@@ -19,7 +19,7 @@ type ChangeEncounter = (change: (encounter: Encounter) => Encounter) => Promise<
 type SaveEncounter = (change: (encounter: Encounter) => Encounter) => Promise<boolean>
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : String(error)
 
-export function EncounterManager({ characters, onClose }: { characters: Character[]; onClose: () => void }) {
+export function EncounterManager({ characters }: { characters: Character[] }) {
   const [selectedId, setSelectedId] = useState('')
   const [name, setName] = useState('')
   const [error, setError] = useState('')
@@ -63,7 +63,6 @@ export function EncounterManager({ characters, onClose }: { characters: Characte
       {view === 'adventures'
         ? <button type="button" onClick={() => setView('encounters')}>Saved encounters</button>
         : <button type="button" onClick={() => { setAdventureFocus(undefined); setView('adventures') }}>Back to adventures</button>}
-      <button type="button" onClick={onClose}>Back to characters</button>
     </div>
     {view === 'adventures' ? <Suspense fallback={<p role="status">Loading adventures...</p>}>
       {error && <p role="alert">{error}</p>}

@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, newId } from './db'
 import { confirmRemoval } from './confirmRemoval'
+import { AddIcon } from './Icons'
 import { createEncounter } from './encounters'
 import {
   addAdventureBookmark, adventureContext, adventurePage, adventurePdfError, linkAdventureEncounter, pageCrop,
@@ -9,12 +10,14 @@ import {
   adventurePdfHash, deleteAdventureMetadata,
   adventurePdfTitle, normalizeAdventureTitle,
   removeAdventureBookmark,
+  sameAdventurePdfBackup,
   type Adventure, type AdventureStatus, type PageCrop,
 } from './adventures'
 import './AdventureWorkspace.css'
 import { AdventurePlay } from './AdventurePlay'
 import { AdventureChoices } from './AdventureChoices'
 import { AdventureObjectives } from './AdventureObjectives'
+import { AdventurePdfBackupControls } from './AdventurePdfBackup'
 import { selectAdventureScene, startAdventureScene } from './adventureSession'
 import type { Character } from './types'
 
@@ -30,8 +33,10 @@ export function AdventureWorkspace({ initialFocus, initialId, onSelectAdventure,
   const [selectedId, setSelectedId] = useState(initialFocus?.id ?? initialId ?? '')
   const [error, setError] = useState('')
   const [importing, setImporting] = useState(false)
+  const [pdfBusy, setPdfBusy] = useState(false)
   const [gmConnection, setGmConnection] = useState('')
   const focused = useRef(false)
+  const importInput = useRef<HTMLInputElement>(null)
   const result = useLiveQuery(async () => {
     try { return { adventures: (await db.adventures.orderBy('updatedAt').reverse().toArray()).filter(adventure => !adventure.deleted)
       .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true })), error: '' } }
@@ -70,15 +75,43 @@ export function AdventureWorkspace({ initialFocus, initialId, onSelectAdventure,
     focused.current = true
     void change(adventure => adventurePage(adventure, initialFocus.page))
   }, [selected, initialFocus, change])
+  const removeAdventure = async (snapshot: Adventure) => {
+    setPdfBusy(true)
+    let removedBackup = false
+    try {
+      if (snapshot.pdfBackup) {
+        const { removeAdventurePdfBackup } = await import('./adventurePdfStorage')
+        await removeAdventurePdfBackup(snapshot.id, snapshot.pdfBackup)
+        removedBackup = true
+      }
+      await db.transaction('rw', db.adventures, db.adventureFiles, db.encounters, async () => {
+        const latest = await db.adventures.get(snapshot.id)
+        if (!latest) throw new Error('The adventure is no longer available.')
+        if (!sameAdventurePdfBackup(latest.pdfBackup, snapshot.pdfBackup)) throw new Error('The PDF backup changed. Try deleting again.')
+        await db.encounters.filter(encounter => encounter.adventure?.id === snapshot.id).modify(encounter => {
+          delete encounter.adventure
+          encounter.updatedAt = Date.now()
+        })
+        await db.adventureFiles.delete(snapshot.id)
+        await db.adventures.put(deleteAdventureMetadata(latest))
+      })
+      setSelectedId(''); setError('')
+    } catch (error) {
+      setError(`${removedBackup ? 'Private PDF backup removed, but adventure deletion failed. Retry Delete adventure: '
+        : 'Could not remove adventure: '}${message(error)}`)
+    } finally { setPdfBusy(false) }
+  }
   return <section className="adventure-workspace" aria-label="Adventure PDFs">
     <div className="adventure-library">
       <h3>Adventure PDFs</h3>
-      <span>Progress backs up when signed in. PDFs stay on this device.</span>
-      <label>Adventure<select value={selected?.id ?? ''} onChange={event => { setSelectedId(event.target.value); setError('') }}>
+      <label>Adventure<select disabled={pdfBusy} value={selected?.id ?? ''} onChange={event => { setSelectedId(event.target.value); setError('') }}>
         <option value="">Select adventure</option>
         {result?.adventures?.map(adventure => <option key={adventure.id} value={adventure.id}>{adventure.title}</option>)}
       </select></label>
-      <label>Import adventure PDF<input type="file" accept="application/pdf,.pdf" disabled={importing || !result?.adventures}
+      <button type="button" className="icon-button" title="Import adventure PDF" aria-label="Import adventure PDF"
+        disabled={importing || pdfBusy || !result?.adventures} onClick={() => importInput.current?.click()}><AddIcon /></button>
+      <input ref={importInput} hidden aria-label="Import adventure PDF" type="file" accept="application/pdf,.pdf"
+        disabled={importing || pdfBusy || !result?.adventures}
         onChange={async event => {
           const file = event.target.files?.[0]
           event.target.value = ''
@@ -110,20 +143,10 @@ export function AdventureWorkspace({ initialFocus, initialId, onSelectAdventure,
           } catch (error) {
             setError(`Could not import PDF: ${adventurePdfError(error)}`)
           } finally { setImporting(false) }
-        }} /></label>
-      {selected && <button type="button" onClick={() => confirmRemoval(`adventure "${selected.title}" and its local PDF`, () => {
-        void db.transaction('rw', db.adventures, db.adventureFiles, db.encounters, async () => {
-          await db.encounters.filter(encounter => encounter.adventure?.id === selected.id).modify(encounter => {
-            delete encounter.adventure
-            encounter.updatedAt = Date.now()
-          })
-          await db.adventureFiles.delete(selected.id)
-          const latest = await db.adventures.get(selected.id)
-          if (!latest) throw new Error('The adventure is no longer available.')
-          await db.adventures.put(deleteAdventureMetadata(latest))
-        }).then(() => { setSelectedId(''); setError('') })
-          .catch(error => setError(`Could not remove adventure: ${message(error)}`))
-      })}>Delete adventure</button>}
+        }} />
+      {selected && <button type="button" disabled={pdfBusy} onClick={() => confirmRemoval(
+        `adventure "${selected.title}", its local PDF${selected.pdfBackup ? ', and its private PDF backup' : ''}`,
+        () => void removeAdventure(selected))}>Delete adventure</button>}
     </div>
     {!selected && <details className="adventure-ai">
       <summary>AI GM (optional)</summary>
@@ -139,12 +162,14 @@ export function AdventureWorkspace({ initialFocus, initialId, onSelectAdventure,
     {importing && <p role="status">Importing PDF...</p>}
     {!result && <p role="status">Loading adventures...</p>}
     {result?.adventures?.length === 0 && <p>No adventure PDFs yet.</p>}
-    {selected && <AdventureReader key={selected.id} adventure={selected} characters={characters} onChange={change} onOpenEncounter={onOpenEncounter} />}
+    {selected && <AdventureReader key={selected.id} adventure={selected} characters={characters} onChange={change}
+      onPdfBusy={setPdfBusy} onOpenEncounter={onOpenEncounter} />}
   </section>
 }
 
-export function AdventureReader({ adventure, characters = [], onChange, onOpenEncounter }: {
+export function AdventureReader({ adventure, characters = [], onChange, onOpenEncounter, onPdfBusy }: {
   adventure: Adventure; characters?: Character[]; onChange: AdventureChange; onOpenEncounter: (id: string) => void
+  onPdfBusy?: (busy: boolean) => void
 }) {
   const fileResult = useLiveQuery(async () => {
     try {
@@ -170,9 +195,11 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
   const [location, setLocation] = useState('')
   const [exporting, setExporting] = useState(false)
   const [attaching, setAttaching] = useState(false)
+  const [cloudBusy, setCloudBusy] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
   const canvas = useRef<HTMLCanvasElement>(null)
+  const attachmentInput = useRef<HTMLInputElement>(null)
   const excerpt = useRef<HTMLTextAreaElement>(null)
   const ready = pageResult?.page === adventure.currentPage
   const encounters = encounterResult?.encounters ?? []
@@ -216,25 +243,21 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
   return <div className="adventure-reader">
     {(fileResult?.error || encounterResult?.error || error) && <p role="alert">{fileResult?.error || encounterResult?.error || error}</p>}
     {!fileResult && <p role="status">Loading saved PDF...</p>}
-    {fileResult?.file === null && <label>Attach original PDF ({adventure.fileName})
-      <input type="file" accept="application/pdf,.pdf" disabled={attaching} onChange={async event => {
+    <AdventurePdfBackupControls adventure={adventure} file={fileResult?.file ?? null} disabled={!fileResult || attaching}
+      onChange={onChange} onBusy={busy => { setCloudBusy(busy); onPdfBusy?.(busy) }} />
+    {fileResult?.file === null && <>
+      <button type="button" title={adventure.fileName} aria-label={`Attach original PDF (${adventure.fileName})`}
+        disabled={attaching || cloudBusy} onClick={() => attachmentInput.current?.click()}>Attach original PDF</button>
+      <input ref={attachmentInput} hidden aria-label={`Attach original PDF (${adventure.fileName})`}
+        type="file" accept="application/pdf,.pdf" disabled={attaching || cloudBusy} onChange={async event => {
         const file = event.target.files?.[0]
         event.target.value = ''
         if (!file) return
         setError('')
         setAttaching(true)
         try {
-          const { readAdventurePdf, createAdventurePdfTask, canCopyAdventurePdf } = await import('./pdfAdventure')
-          const bytes = await readAdventurePdf(file)
-          if (!adventure.pdfHash) throw new Error('Back up from the device containing the original PDF before attaching it here.')
-          if (await adventurePdfHash(bytes) !== adventure.pdfHash) throw new Error('Choose the same original PDF used for this adventure.')
-          const task = createAdventurePdfTask(bytes)
-          let canCopy: boolean
-          try {
-            const document = await task.promise
-            if (document.numPages !== adventure.pageCount) throw new Error('The PDF page count does not match this adventure.')
-            canCopy = await canCopyAdventurePdf(document)
-          } finally { await task.destroy() }
+          const { validateAdventurePdfAttachment } = await import('./pdfAdventure')
+          const canCopy = await validateAdventurePdfAttachment(adventure, file)
           await db.transaction('rw', db.adventures, db.adventureFiles, async () => {
             const latest = await db.adventures.get(adventure.id)
             if (!latest || latest.deleted || latest.pdfHash !== adventure.pdfHash) throw new Error('The adventure changed. Try attaching again.')
@@ -245,7 +268,7 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
         } catch (error) { setError(`Could not attach PDF: ${adventurePdfError(error)}`) }
         finally { setAttaching(false) }
       }} />
-    </label>}
+    </>}
     <div className="adventure-page-controls">
       <h3>{adventure.title}</h3>
       <button type="button" disabled={adventure.currentPage === 1} onClick={() => void jump(adventure.currentPage - 1)}>Previous page</button>

@@ -2,7 +2,7 @@
 import { act, useEffect, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { Adventure, AdventureFile } from './adventures'
+import type { Adventure, AdventureFile, AdventurePdfBackup } from './adventures'
 import { createEncounter, type Encounter } from './encounters'
 import { adventurePdfHash } from './adventures'
 import { beginAdventureSession } from './adventureSession'
@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   listeners: new Set<() => void>(), id: 0, saveFailure: false, pdfFailure: '',
   open: vi.fn(), destroy: vi.fn(), map: vi.fn(), copies: true,
   gmAvailable: true, gmTurn: vi.fn(), gmStatus: vi.fn(),
+  pdfUpload: vi.fn(), pdfDownload: vi.fn(), pdfRemove: vi.fn(),
 }))
 const notify = () => mocks.listeners.forEach(refresh => refresh())
 vi.mock('./db', () => ({
@@ -30,7 +31,10 @@ vi.mock('./db', () => ({
     adventureFiles: {
       get: async (id: string) => mocks.files.find(value => value.id === id),
       add: async (value: AdventureFile) => { mocks.files.push(value); notify() },
-      put: async (value: AdventureFile) => { mocks.files = mocks.files.filter(file => file.id !== value.id).concat(value); notify() },
+      put: async (value: AdventureFile) => {
+        if (mocks.saveFailure) throw new Error('Storage full')
+        mocks.files = mocks.files.filter(file => file.id !== value.id).concat(value); notify()
+      },
       delete: async (id: string) => { mocks.files = mocks.files.filter(value => value.id !== id); notify() },
     },
     encounters: {
@@ -75,6 +79,14 @@ vi.mock('./pdfAdventure', () => ({
     destroy: mocks.destroy,
   }),
   canCopyAdventurePdf: async () => mocks.copies,
+  validateAdventurePdfAttachment: async (adventure: Adventure) => {
+    const { adventurePdfHash } = await import('./adventures')
+    if (!adventure.pdfHash) throw new Error('Back up from the device containing the original PDF before attaching it here.')
+    if (await adventurePdfHash(new Uint8Array([1])) !== adventure.pdfHash)
+      throw new Error('Choose the same original PDF used for this adventure.')
+    if (adventure.pageCount !== 3) throw new Error('The PDF page count does not match this adventure.')
+    return mocks.copies
+  },
   adventureMapImage: mocks.map,
 }))
 vi.mock('./PdfAdventureViewer', () => ({
@@ -88,12 +100,17 @@ vi.mock('./PdfAdventureViewer', () => ({
 vi.mock('./adventureGm', () => ({
   adventureGmStatus: mocks.gmStatus, requestAdventureGmTurn: mocks.gmTurn,
 }))
+vi.mock('./adventurePdfStorage', () => ({
+  uploadAdventurePdf: mocks.pdfUpload, downloadAdventurePdf: mocks.pdfDownload, removeAdventurePdfBackup: mocks.pdfRemove,
+}))
 import { AdventureWorkspace } from './AdventureWorkspace'
 
 let container: HTMLDivElement
 let root: Root
 const book = (): Adventure => ({ id: 'book', title: 'Gate adventure', fileName: 'gate.pdf', pageCount: 3,
   currentPage: 1, canCopy: true, status: 'not-started', notes: '', bookmarks: [], updatedAt: 1 })
+const pdfBackup = (): AdventurePdfBackup => ({ version: 1, ownerId: '00000000-0000-4000-8000-000000000001',
+  uploadId: '00000000-0000-4000-8000-000000000002', hash: '0'.repeat(64), size: 16, parts: 1 })
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('crypto', { subtle: { digest: vi.fn().mockResolvedValue(new ArrayBuffer(32)) } })
@@ -104,6 +121,8 @@ beforeEach(() => {
   mocks.id = 0; mocks.saveFailure = false; mocks.pdfFailure = ''; mocks.copies = true
   mocks.gmAvailable = true; mocks.gmTurn.mockResolvedValue('Make a Perception check.')
   mocks.gmStatus.mockImplementation(async () => mocks.gmAvailable)
+  mocks.pdfUpload.mockResolvedValue(pdfBackup()); mocks.pdfDownload.mockResolvedValue(new Blob(['restored PDF']))
+  mocks.pdfRemove.mockResolvedValue(undefined)
   mocks.map.mockResolvedValue(new Blob(['map'], { type: 'image/png' }))
   vi.spyOn(window, 'confirm').mockReturnValue(true)
   container = document.createElement('div')
@@ -118,6 +137,19 @@ afterEach(async () => {
 async function render(selected = true) {
   await act(async () => root.render(<AdventureWorkspace initialFocus={selected ? { id: 'book', page: 1 } : undefined} onOpenEncounter={mocks.open} />))
 }
+
+it('imports PDFs through a plus button without helper text or visible native file controls', async () => {
+  await render()
+  const input = field('Import adventure PDF') as HTMLInputElement
+  const add = container.querySelector<HTMLButtonElement>('button[aria-label="Import adventure PDF"]')!
+  const open = vi.spyOn(input, 'click')
+  expect(input.hidden).toBe(true)
+  expect(add.querySelector('svg')).not.toBeNull()
+  expect(add.textContent).toBe('')
+  expect(container.textContent).not.toContain('Progress backs up when signed in')
+  await act(async () => add.click())
+  expect(open).toHaveBeenCalledOnce()
+})
 function button(text: string) {
   const found = [...container.querySelectorAll('button')].find(value => value.textContent === text)
   if (!found) throw new Error(`Missing button: ${text}`)
@@ -127,6 +159,7 @@ function field(label: string) {
   const found = [...container.querySelectorAll('label')].find(value =>
     [...value.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent).join('') === label)
     ?.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea')
+    ?? [...container.querySelectorAll<HTMLInputElement>('input[aria-label]')].find(input => input.getAttribute('aria-label') === label)
   if (!found) throw new Error(`Missing field: ${label}`)
   return found
 }
@@ -150,6 +183,95 @@ async function authorCheck() {
   await fill('Success next scene for Gate', 'yard')
   await act(async () => button('Add choice to Gate').click())
 }
+
+it('explicitly saves a private PDF backup without changing the local original or session progress', async () => {
+  mocks.adventures = [beginAdventureSession({ ...book(), notes: 'Saved notes', canCopy: false })]
+  const originalFile = mocks.files[0].file
+  const session = mocks.adventures[0].session
+  await render()
+  expect(mocks.pdfUpload).not.toHaveBeenCalled()
+  await act(async () => button('Save PDF to account').click())
+  expect(mocks.pdfUpload).toHaveBeenCalledWith(expect.objectContaining({ id: 'book' }), originalFile, expect.any(Function))
+  expect(mocks.adventures[0]).toMatchObject({ pdfBackup: pdfBackup(), pdfHash: pdfBackup().hash, notes: 'Saved notes', canCopy: false })
+  expect(mocks.adventures[0].session).toBe(session)
+  expect(mocks.files[0].file).toBe(originalFile)
+  expect(container.textContent).toContain('PDF backed up privately')
+})
+it('cleans a new upload when saving its backup record fails', async () => {
+  await render()
+  mocks.saveFailure = true
+  await act(async () => button('Save PDF to account').click())
+  expect(mocks.adventures[0].pdfBackup).toBeUndefined()
+  expect(mocks.files).toHaveLength(1)
+  expect(mocks.pdfRemove).toHaveBeenCalledWith('book', pdfBackup())
+  expect(container.textContent).toContain('backup record could not be saved')
+})
+it('restores private PDF bytes without resetting notes, selected scene, rolls or copy restrictions', async () => {
+  mocks.files = []
+  mocks.adventures = [beginAdventureSession({ ...book(), pdfBackup: pdfBackup(), pdfHash: pdfBackup().hash,
+    canCopy: false, notes: 'Preserve notes', bookmarks: [{ id: 'gate', label: 'Gate', page: 1, notes: '' }] })]
+  mocks.adventures[0].session!.activeLocationId = 'gate'
+  mocks.adventures[0].session!.journal = [{ id: 'roll', kind: 'roll', page: 1, createdAt: 1, text: 'd20 [12]' }]
+  const original = mocks.adventures[0]
+  await render()
+  expect(mocks.pdfDownload).not.toHaveBeenCalled()
+  await act(async () => button('Restore PDF from account').click())
+  expect(mocks.files).toHaveLength(1)
+  expect(mocks.adventures[0]).toBe(original)
+  expect(container.textContent).toContain('PDF restored on this device')
+})
+it('rejects stale restore results and preserves progress when local PDF storage fails', async () => {
+  mocks.files = []
+  mocks.adventures = [{ ...book(), pdfBackup: pdfBackup(), pdfHash: pdfBackup().hash }]
+  await render()
+  mocks.saveFailure = true
+  await act(async () => button('Restore PDF from account').click())
+  expect(mocks.files).toEqual([])
+  expect(container.textContent).toContain('Storage full')
+  mocks.saveFailure = false
+  mocks.pdfDownload.mockImplementationOnce(async () => {
+    mocks.adventures[0] = { ...mocks.adventures[0], pdfBackup: { ...pdfBackup(), uploadId: 'changed' } }
+    notify()
+    return new Blob(['restored'])
+  })
+  await act(async () => button('Restore PDF from account').click())
+  expect(mocks.files).toEqual([])
+  expect(container.textContent).toContain('PDF backup changed')
+})
+it('rechecks restored PDF permissions and never enables restricted copying', async () => {
+  mocks.files = []
+  mocks.copies = false
+  mocks.adventures = [beginAdventureSession({ ...book(), pdfBackup: pdfBackup(), pdfHash: pdfBackup().hash })]
+  const session = mocks.adventures[0].session
+  await render()
+  await act(async () => button('Restore PDF from account').click())
+  expect(mocks.adventures[0].canCopy).toBe(false)
+  expect(mocks.adventures[0].session).toBe(session)
+  expect(mocks.files).toHaveLength(1)
+})
+it('confirms private backup removal without deleting local PDF or adventure progress', async () => {
+  mocks.adventures = [{ ...book(), pdfBackup: pdfBackup(), pdfHash: pdfBackup().hash, notes: 'Keep notes' }]
+  await render()
+  vi.mocked(window.confirm).mockReturnValueOnce(false)
+  await act(async () => button('Remove PDF backup').click())
+  expect(mocks.pdfRemove).not.toHaveBeenCalled()
+  await act(async () => button('Remove PDF backup').click())
+  expect(mocks.adventures[0].pdfBackup).toBeUndefined()
+  expect(mocks.adventures[0].notes).toBe('Keep notes')
+  expect(mocks.files).toHaveLength(1)
+})
+it('refuses adventure deletion when its private PDF backup cannot be removed', async () => {
+  mocks.adventures = [{ ...book(), pdfBackup: pdfBackup(), pdfHash: pdfBackup().hash }]
+  await render()
+  mocks.pdfRemove.mockRejectedValueOnce(new Error('Account is signed out'))
+  await act(async () => button('Delete adventure').click())
+  expect(mocks.adventures[0].deleted).not.toBe(true)
+  expect(mocks.files).toHaveLength(1)
+  expect(container.textContent).toContain('Account is signed out')
+  await act(async () => button('Delete adventure').click())
+  expect(mocks.adventures[0].deleted).toBe(true)
+  expect(mocks.files).toEqual([])
+})
 
 it('authors, edits and persists quest objectives, navigates to linked scenes and confirms removal', async () => {
   mocks.adventures = [beginAdventureSession({ ...book(), bookmarks: [

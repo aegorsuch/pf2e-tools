@@ -9,6 +9,8 @@
 .adventure-library > span { font-size: 0.85rem; }
 .adventure-page-controls { margin-block: 1rem; }
 .adventure-page-controls h3 { flex: 1 1 100%; overflow-wrap: anywhere; }
+.adventure-pdf-backup { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-block: 0.75rem; }
+.adventure-pdf-backup p { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
 .adventure-page-controls input { width: 5rem; }
 .adventure-reading-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, 19rem); gap: 1rem; align-items: start; }
 .adventure-document, .adventure-notebook { min-width: 0; }

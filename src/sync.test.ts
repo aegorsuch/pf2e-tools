@@ -215,7 +215,9 @@ describe('authentication', () => {
 describe('adventure progress sync', () => {
   it('backs up journal, scenes, objectives and completion without reading or uploading original PDFs', async () => {
     const body: Adventure = { id: 'adventure', title: 'Gate', fileName: 'gate.pdf', pageCount: 3, currentPage: 2,
-      canCopy: true, status: 'in-progress', notes: 'Saved', pdfHash: 'verified-fingerprint', updatedAt: 30,
+      canCopy: true, status: 'in-progress', notes: 'Saved', pdfHash: '0'.repeat(64), updatedAt: 30,
+      pdfBackup: { version: 1, ownerId: '00000000-0000-4000-8000-000000000001',
+        uploadId: '00000000-0000-4000-8000-000000000002', hash: '0'.repeat(64), size: 16, parts: 1 },
       objectives: [{ id: 'key', title: 'Find key', notes: 'Search gate.', sceneId: 'gate' }],
       bookmarks: [{ id: 'gate', page: 2, label: 'Gate', notes: 'GM notes', prompt: 'A gate.',
         choices: [{ id: 'search', kind: 'action', label: 'Search', response: '', completeObjectiveIds: ['key'] }] }],
@@ -256,6 +258,8 @@ describe('adventure progress sync', () => {
     await applyRemoteRows('adventures', [{ id: 'book', updatedAt: 20 }])
     expect(target.put).not.toHaveBeenCalled()
     const remote = { id: 'book', updatedAt: 40, objectives: [{ id: 'key', title: 'Find key', notes: '' }],
+      pdfBackup: { version: 1, ownerId: '00000000-0000-4000-8000-000000000001',
+        uploadId: '00000000-0000-4000-8000-000000000002', hash: '0'.repeat(64), size: 16, parts: 1 },
       session: { journal: [{ text: 'Cloud' }], completedObjectives: ['key'] } }
     await applyRemoteRows('adventures', [remote])
     expect(target.put).toHaveBeenCalledWith(remote)

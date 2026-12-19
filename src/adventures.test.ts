@@ -5,9 +5,28 @@ import { adventurePdfTitle, normalizeAdventureTitle } from './adventures'
 import { addAdventureChoice, removeAdventureBookmark } from './adventures'
 import { beginAdventureSession } from './adventureSession'
 import { createEncounter } from './encounters'
+import { attachAdventurePdfBackup, clearAdventurePdfBackup, sameAdventurePdfBackup, type AdventurePdfBackup } from './adventures'
 
 const adventure: Adventure = { id: 'book', title: 'Test adventure', fileName: 'test.pdf', pageCount: 3, currentPage: 1,
   canCopy: true, status: 'in-progress', notes: 'Party reached the gate.', bookmarks: [], updatedAt: 1 }
+it('links and clears PDF backups without changing progress and rejects stale backup mutations', () => {
+  const original = beginAdventureSession(adventure)
+  const backup: AdventurePdfBackup = { version: 1, ownerId: 'owner', uploadId: 'upload', hash: 'original-hash', size: 100, parts: 1 }
+  const linked = attachAdventurePdfBackup(original, backup)
+  expect(linked.pdfHash).toBe(backup.hash)
+  expect(linked.session).toBe(original.session)
+  expect(linked.notes).toBe(original.notes)
+  expect(original.pdfBackup).toBeUndefined()
+  expect(() => attachAdventurePdfBackup(linked, backup)).toThrow('backup changed')
+  expect(() => attachAdventurePdfBackup({ ...original, pdfHash: 'different' }, backup)).toThrow('PDF or its backup changed')
+  expect(sameAdventurePdfBackup(backup, { ...backup })).toBe(true)
+  expect(sameAdventurePdfBackup(undefined, backup)).toBe(false)
+  expect(() => clearAdventurePdfBackup(linked, { ...backup, uploadId: 'new-upload' })).toThrow('backup changed')
+  const cleared = clearAdventurePdfBackup(linked, backup)
+  expect(cleared.pdfBackup).toBeUndefined()
+  expect(cleared.pdfHash).toBe(backup.hash)
+  expect(cleared.session).toBe(original.session)
+})
 it('validates authored choices and clears removed scene references without losing journal progress', () => {
   const original = beginAdventureSession({ ...adventure, bookmarks: [
     { id: 'gate', label: 'Gate', page: 1, notes: '' }, { id: 'yard', label: 'Yard', page: 2, notes: '' },

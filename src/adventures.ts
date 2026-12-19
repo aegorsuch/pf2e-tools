@@ -8,6 +8,10 @@ export interface AdventureChoice {
   completeObjectiveIds?: string[]
 }
 export interface AdventureObjective { id: string; title: string; notes: string; sceneId?: string }
+export const MAX_ADVENTURE_PDF_BYTES = 256 * 1024 * 1024
+export interface AdventurePdfBackup {
+  version: 1; ownerId: string; uploadId: string; hash: string; size: number; parts: number
+}
 export interface AdventureBookmark {
   id: string
   page: number
@@ -31,6 +35,7 @@ export interface Adventure {
   pdfHash?: string
   deleted?: boolean
   objectives?: AdventureObjective[]
+  pdfBackup?: AdventurePdfBackup
 }
 export interface AdventureFile { id: string; file: Blob }
 export interface PageCrop { x: number; y: number; width: number; height: number }
@@ -51,6 +56,23 @@ export async function adventurePdfHash(data: Uint8Array) {
     ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : Uint8Array.from(data)
   const hash = await crypto.subtle.digest('SHA-256', bytes)
   return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
+export function sameAdventurePdfBackup(left?: AdventurePdfBackup, right?: AdventurePdfBackup) {
+  if (!left || !right) return left === right
+  return left.version === right.version && left.ownerId === right.ownerId && left.uploadId === right.uploadId
+    && left.hash === right.hash && left.size === right.size && left.parts === right.parts
+}
+export function attachAdventurePdfBackup(adventure: Adventure, backup: AdventurePdfBackup): Adventure {
+  if (adventure.deleted || adventure.pdfBackup || (adventure.pdfHash && adventure.pdfHash !== backup.hash))
+    throw new Error('The PDF or its backup changed. Try saving again.')
+  return { ...adventure, pdfHash: backup.hash, pdfBackup: backup }
+}
+export function clearAdventurePdfBackup(adventure: Adventure, backup: AdventurePdfBackup): Adventure {
+  if (!sameAdventurePdfBackup(adventure.pdfBackup, backup)) throw new Error('The PDF backup changed. Try removing it again.')
+  const next = { ...adventure }
+  delete next.pdfBackup
+  return next
 }
 
 export function deleteAdventureMetadata(adventure: Adventure): Adventure {

@@ -46,13 +46,6 @@ const blank = (systems: GameSystem[]): ContentEntry => ({
 })
 
 
-function GearIcon() {
-  return <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <circle cx="12" cy="12" r="3" />
-    <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" />
-  </svg>
-}
-
 function AccountIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
     <circle cx="12" cy="8" r="4" />
@@ -282,14 +275,6 @@ export default function App() {
               setRefreshing(false)
             }
           }}>{refreshing ? 'Refreshing...' : 'Refresh'}</button>
-          <button type="button" className="gear-button" title="House rules" aria-label="Rules" aria-controls="homebrew-rules"
-            aria-expanded={workspace === 'homebrew' && !editingId && rulesOpen} onClick={() => {
-              openWorkspace('homebrew')
-              setHomebrewSearch('')
-              setHomeSection('homebrew', true)
-              setRulesOpen(true)
-              requestAnimationFrame(() => document.getElementById('homebrew-rules')?.scrollIntoView({ block: 'start' }))
-            }}><GearIcon /></button>
           {supabase && (
             <div className="account">
               <button type="button" className="gear-button" title={user ? `Account (${user.email ?? user.id})` : 'Sign in'} aria-label="Account"
@@ -327,7 +312,7 @@ export default function App() {
       {(status || !supabase) && <small>{status || 'Set VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY to enable sync'}</small>}
       {draft && catalogError && <p role="alert">{catalogError} <button type="button" onClick={() => setCatalogRetry(value => value + 1)}>Retry</button></p>}
       {encountersOpen && <Suspense fallback={<p role="status">Loading adventures...</p>}>
-        <EncounterManager characters={characters ?? []} onClose={() => openWorkspace('characters')} />
+        <EncounterManager characters={characters ?? []} />
       </Suspense>}
 
       {draft && (
@@ -379,7 +364,6 @@ export default function App() {
         : <div role="status">
           {catalogError ? <><p>{catalogError}</p><button type="button" onClick={() => setCatalogRetry(value => value + 1)}>Retry</button></>
             : <p>Loading character content...</p>}
-          <button type="button" onClick={() => openCharacter(null)}>Back to characters</button>
         </div>)}
       {editingId && !loadedEditing && <p role="status">Loading character...</p>}
 

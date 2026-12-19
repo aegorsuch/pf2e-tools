@@ -172,7 +172,8 @@ it('reports save failure without claiming a turn advance', async () => {
 
 it('creates a persisted encounter and reports storage errors without clearing the name', async () => {
   mocks.add.mockRejectedValueOnce(new Error('Storage full'))
-  await act(async () => root.render(<EncounterManager characters={[]} onClose={() => {}} />))
+  await act(async () => root.render(<EncounterManager characters={[]} />))
+  expect(container.textContent).not.toContain('Back to characters')
   await act(async () => button('Saved encounters').click())
   await fill('New encounter name', 'Ambush')
   await act(async () => button('Create encounter').click())
@@ -187,7 +188,7 @@ it('creates a persisted encounter and reports storage errors without clearing th
 it('writes changes against the latest persisted encounter instead of overwriting newer edits', async () => {
   mocks.records = [initial()]
   mocks.get.mockImplementation(async () => ({ ...mocks.records[0], name: 'Updated elsewhere' }))
-  await act(async () => root.render(<EncounterManager characters={[]} onClose={() => {}} />))
+  await act(async () => root.render(<EncounterManager characters={[]} />))
   await act(async () => button('Saved encounters').click())
   const select = container.querySelector<HTMLSelectElement>('.encounter-picker select')!
   await act(async () => { select.value = 'one'; select.dispatchEvent(new Event('change', { bubbles: true })) })
@@ -300,7 +301,7 @@ it('cancels pending hover frames when leaving the map or unmounting', async () =
 it('skips unchanged persisted records but still saves real damage', async () => {
   mocks.records = [initial()]
   mocks.get.mockResolvedValue(mocks.records[0])
-  await act(async () => root.render(<EncounterManager characters={[]} onClose={() => {}} />))
+  await act(async () => root.render(<EncounterManager characters={[]} />))
   await act(async () => button('Saved encounters').click())
   const select = container.querySelector<HTMLSelectElement>('.encounter-picker select')!
   await act(async () => { select.value = 'one'; select.dispatchEvent(new Event('change', { bubbles: true })) })
@@ -313,7 +314,7 @@ it('skips unchanged persisted records but still saves real damage', async () => 
 })
 
 it('opens adventures by default without inner tabs and retains saved encounter navigation', async () => {
-  await act(async () => root.render(<EncounterManager characters={[]} onClose={() => {}} />))
+  await act(async () => root.render(<EncounterManager characters={[]} />))
   expect(container.querySelector('h2')?.textContent).toBe('Adventures')
   expect(container.querySelector('.encounter-workspace-tabs')).toBeNull()
   expect(container.querySelector('[aria-label="Adventure PDFs"]')).not.toBeNull()
