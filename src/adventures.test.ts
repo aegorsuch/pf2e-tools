@@ -9,6 +9,9 @@ const adventure: Adventure = { id: 'book', title: 'Test adventure', fileName: 't
 it('fingerprints original PDF bytes for matching reattachment across devices', async () => {
   expect(await adventurePdfHash(new TextEncoder().encode('hello')))
     .toBe('2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824')
+  const padded = new TextEncoder().encode('!hello!')
+  expect(await adventurePdfHash(padded.subarray(1, 6)))
+    .toBe('2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824')
 })
 
 it('preserves unchanged pages and rejects out-of-range or fractional page jumps', () => {

@@ -7,7 +7,7 @@ GlobalWorkerOptions.workerSrc = workerUrl
 
 export async function readAdventurePdf(file: Blob) {
   if (!file.size) throw new Error('The PDF is empty.')
-  if (file.size > 50 * 1024 * 1024) throw new Error('Adventure PDFs must be 50 MB or smaller.')
+  if (file.size > 256 * 1024 * 1024) throw new Error('Adventure PDFs must be 256 MiB or smaller.')
   const bytes = new Uint8Array(await file.arrayBuffer())
   if (!new TextDecoder().decode(bytes.subarray(0, 1024)).includes('%PDF-'))
     throw new Error('Choose a valid PDF file.')

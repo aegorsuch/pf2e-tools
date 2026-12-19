@@ -28,7 +28,9 @@ export interface AdventureFile { id: string; file: Blob }
 export interface PageCrop { x: number; y: number; width: number; height: number }
 
 export async function adventurePdfHash(data: Uint8Array) {
-  const hash = await crypto.subtle.digest('SHA-256', Uint8Array.from(data).buffer)
+  const bytes = data.buffer instanceof ArrayBuffer
+    ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : Uint8Array.from(data)
+  const hash = await crypto.subtle.digest('SHA-256', bytes)
   return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
