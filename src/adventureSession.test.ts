@@ -5,6 +5,7 @@ import {
   finishAdventureGmTurn, queueAdventureGmTurn, setAdventureSource,
   activeAdventureScene, selectAdventureScene, takeAdventureChoice,
   startAdventureScene,
+  adventureSceneNeighbors, moveAdventureScene,
 } from './adventureSession'
 import { validateAdventureGmRequest } from './adventureGmProtocol'
 
@@ -19,6 +20,34 @@ const guided = () => beginAdventureSession({ ...book(), bookmarks: [
   { id: 'other', label: 'Other gate scene', page: 2, notes: '' },
   { id: 'yard', label: 'Courtyard', page: 3, notes: '' },
 ] })
+it('navigates saved scenes in PDF page order, retaining insertion order for same-page scenes', () => {
+  const original = guided()
+  original.bookmarks.push({ id: 'arrival', label: 'Arrival', page: 1, notes: '' })
+  original.session!.completedLocations = ['gate']
+  original.session!.partyIds = ['hero']
+  expect(adventureSceneNeighbors(original).previous?.id).toBe('arrival')
+  expect(adventureSceneNeighbors(original).next?.id).toBe('other')
+  const samePage = moveAdventureScene(original, 'gate', 'next')
+  expect(samePage.currentPage).toBe(2)
+  expect(samePage.session?.activeLocationId).toBe('other')
+  const nextPage = moveAdventureScene(samePage, 'other', 'next')
+  expect(nextPage.currentPage).toBe(3)
+  expect(nextPage.session).toMatchObject({ activeLocationId: 'yard', completedLocations: ['gate'], partyIds: ['hero'], journal: [] })
+  expect(activeAdventureScene(JSON.parse(JSON.stringify(nextPage)))?.id).toBe('yard')
+  expect(moveAdventureScene(nextPage, 'yard', 'previous').session?.activeLocationId).toBe('other')
+  expect(moveAdventureScene(original, 'gate', 'previous').currentPage).toBe(1)
+})
+it('rejects stale navigation and scene boundaries without changing progress', () => {
+  const original = guided()
+  expect(() => moveAdventureScene(original, 'other', 'next')).toThrow('Current scene changed')
+  expect(() => moveAdventureScene(original, 'gate', 'previous')).toThrow('No previous saved scene')
+  const last = selectAdventureScene(original, 'yard')
+  expect(adventureSceneNeighbors(last).next).toBeUndefined()
+  expect(() => moveAdventureScene(last, 'yard', 'next')).toThrow('No next saved scene')
+  expect(adventureSceneNeighbors(beginAdventureSession(book()))).toEqual({ previous: undefined, next: undefined })
+  expect(original.session?.journal).toEqual([])
+  expect(original.currentPage).toBe(2)
+})
 it('creates a focused scene from exact PDF text and starts a saved manual session', () => {
   const original = book()
   const next = startAdventureScene(original, 'scene', 2, '', '  Synthetic gate.\nA guard waits.  ')

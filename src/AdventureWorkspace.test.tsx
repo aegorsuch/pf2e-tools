@@ -141,6 +141,50 @@ async function fill(label: string, value: string, blur = false) {
   if (blur) await act(async () => input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
 }
 
+it('navigates same-page and later scenes, restoring focus without completing locations or calling AI', async () => {
+  const adventure = beginAdventureSession({ ...book(), bookmarks: [
+    { id: 'yard', label: 'Courtyard', page: 2, notes: '' },
+    { id: 'gate', label: 'Gate', page: 1, notes: '' },
+    { id: 'guard', label: 'Guard', page: 1, notes: '' },
+  ] })
+  adventure.session!.completedLocations = ['gate']
+  mocks.adventures = [adventure]
+  await render()
+  expect(button('Previous saved scene').disabled).toBe(true)
+  await act(async () => button('Next saved scene').click())
+  expect(mocks.adventures[0].currentPage).toBe(1)
+  expect(mocks.adventures[0].session?.activeLocationId).toBe('guard')
+  expect(container.querySelector('.adventure-scenes h4')?.textContent).toBe('Guard')
+  await act(async () => button('Next saved scene').click())
+  expect(mocks.adventures[0].currentPage).toBe(2)
+  expect(button('Next saved scene').disabled).toBe(true)
+  await act(async () => root.unmount())
+  root = createRoot(container)
+  await act(async () => root.render(<AdventureWorkspace initialFocus={{ id: 'book', page: 2 }} onOpenEncounter={mocks.open} />))
+  expect(container.querySelector('.adventure-scenes h4')?.textContent).toBe('Courtyard')
+  await act(async () => button('Previous saved scene').click())
+  expect(mocks.adventures[0].session?.activeLocationId).toBe('guard')
+  expect(mocks.adventures[0].session?.completedLocations).toEqual(['gate'])
+  expect(mocks.adventures[0].session?.journal).toEqual([])
+  expect(mocks.gmStatus).not.toHaveBeenCalled()
+  expect(mocks.gmTurn).not.toHaveBeenCalled()
+})
+
+it('retains current scene and action draft when navigation cannot be saved', async () => {
+  mocks.adventures = [beginAdventureSession({ ...book(), bookmarks: [
+    { id: 'gate', label: 'Gate', page: 1, notes: '' }, { id: 'yard', label: 'Courtyard', page: 2, notes: '' },
+  ] })]
+  await render()
+  await fill('Adventure action or note', 'Inspect the gate.')
+  mocks.saveFailure = true
+  await act(async () => button('Next saved scene').click())
+  expect(mocks.adventures[0].currentPage).toBe(1)
+  expect(container.querySelector('.adventure-scenes h4')?.textContent).toBe('Gate')
+  expect(field('Adventure action or note').value).toBe('Inspect the gate.')
+  expect(container.textContent).toContain('Storage full')
+  expect(button('Next saved scene').disabled).toBe(false)
+})
+
 it('creates and plays a scene from current PDF text without separate bookmark setup or AI', async () => {
   await render()
   await act(async () => button('Create and play scene').click())

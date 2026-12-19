@@ -8,6 +8,7 @@ import {
   addAdventureJournal, beginAdventureSession, buildAdventureGmRequest, finishAdventureGmTurn,
   queueAdventureGmTurn, requireAdventureSession, setAdventureSource, setAdventureLocationCompleted,
   activeAdventureScene, selectAdventureScene, takeAdventureChoice,
+  adventureSceneNeighbors, moveAdventureScene,
 } from './adventureSession'
 import type { AdventureGmRequest } from './adventureGmProtocol'
 
@@ -31,6 +32,7 @@ export function AdventurePlay({ adventure, characters, sourceText, onChange, onP
   const [aiOpen, setAiOpen] = useState(false)
   const [choosing, setChoosing] = useState(false)
   const scene = activeAdventureScene(adventure)
+  const neighbors = adventureSceneNeighbors(adventure)
   const pageScenes = adventure.bookmarks.filter(bookmark => bookmark.page === adventure.currentPage)
   useEffect(() => {
     if (!hasSession || !aiOpen) return
@@ -84,6 +86,15 @@ export function AdventurePlay({ adventure, characters, sourceText, onChange, onP
           const id = event.target.value
           void onChange(value => selectAdventureScene(value, id))
         }}>{pageScenes.map(bookmark => <option key={bookmark.id} value={bookmark.id}>{bookmark.label}</option>)}</select></label>}
+        <div className="adventure-play-actions" aria-label="Saved scene navigation">
+          {(['previous', 'next'] as const).map(direction => <button key={direction} type="button"
+            disabled={!neighbors[direction] || busy || choosing} onClick={async () => {
+              const id = scene.id
+              setChoosing(true)
+              try { await onChange(value => moveAdventureScene(value, id, direction)) }
+              finally { setChoosing(false) }
+            }}>{direction === 'previous' ? 'Previous saved scene' : 'Next saved scene'}</button>)}
+        </div>
         {[scene].map(bookmark => <article key={bookmark.id}>
           <h4>{bookmark.label}</h4>
           {bookmark.prompt && <p className="adventure-scene-prompt">{bookmark.prompt}</p>}

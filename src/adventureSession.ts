@@ -33,6 +33,19 @@ export function activeAdventureScene(adventure: Adventure) {
   return adventure.bookmarks.find(bookmark => bookmark.id === adventure.session?.activeLocationId && bookmark.page === adventure.currentPage)
     ?? adventure.bookmarks.find(bookmark => bookmark.page === adventure.currentPage)
 }
+export function adventureSceneNeighbors(adventure: Adventure) {
+  const scenes = adventure.bookmarks.slice().sort((a, b) => a.page - b.page)
+  const id = activeAdventureScene(adventure)?.id
+  const index = scenes.findIndex(scene => scene.id === id)
+  return { previous: index > 0 ? scenes[index - 1] : undefined,
+    next: index >= 0 ? scenes[index + 1] : undefined }
+}
+export function moveAdventureScene(adventure: Adventure, id: string, direction: 'previous' | 'next'): Adventure {
+  if (activeAdventureScene(adventure)?.id !== id) throw new Error('Current scene changed. Try navigating again.')
+  const target = adventureSceneNeighbors(adventure)[direction]
+  if (!target) throw new Error(`No ${direction} saved scene.`)
+  return selectAdventureScene(adventure, target.id)
+}
 export function selectAdventureScene(adventure: Adventure, id: string): Adventure {
   const session = requireAdventureSession(adventure)
   const scene = adventure.bookmarks.find(bookmark => bookmark.id === id)
