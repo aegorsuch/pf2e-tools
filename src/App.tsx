@@ -312,7 +312,7 @@ export default function App() {
       {(status || !supabase) && <small>{status || 'Set VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY to enable sync'}</small>}
       {draft && catalogError && <p role="alert">{catalogError} <button type="button" onClick={() => setCatalogRetry(value => value + 1)}>Retry</button></p>}
       {encountersOpen && <Suspense fallback={<p role="status">Loading adventures...</p>}>
-        <EncounterManager characters={characters ?? []} />
+        <EncounterManager characters={characters ?? []} userId={user?.id} />
       </Suspense>}
 
       {draft && (

@@ -35,10 +35,10 @@ export async function removeAdventurePdfBackup(id: string, backup: AdventurePdfB
   if (error) throw new Error(`Could not remove private PDF files: ${error.message}`)
 }
 
-export async function uploadAdventurePdf(adventure: Adventure, file: Blob, progress: Progress): Promise<AdventurePdfBackup> {
+export async function uploadAdventurePdf(adventure: Adventure, file: Blob, progress: Progress, expectedOwnerId?: string): Promise<AdventurePdfBackup> {
   if (!file.size || file.size > MAX_ADVENTURE_PDF_BYTES) throw new Error('Adventure PDFs must contain 1 byte to 256 MiB.')
   if (adventure.deleted || adventure.pdfBackup) throw new Error('Remove the existing PDF backup before saving again.')
-  const { client, ownerId } = await requirePdfAccount()
+  const { client, ownerId } = await requirePdfAccount(expectedOwnerId)
   const hash = await adventurePdfHash(new Uint8Array(await file.arrayBuffer()))
   if (adventure.pdfHash && adventure.pdfHash !== hash) throw new Error('The local PDF does not match this adventure.')
   const backup: AdventurePdfBackup = { version: 1, ownerId, uploadId: crypto.randomUUID(), hash, size: file.size,

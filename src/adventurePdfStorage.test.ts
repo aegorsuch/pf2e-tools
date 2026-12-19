@@ -70,6 +70,12 @@ it('rejects empty, oversized or mismatched originals without uploading any parts
   await expect(uploadAdventurePdf({ ...book(), pdfHash: '0'.repeat(64) }, new Blob(['%PDF-1.7']), vi.fn())).rejects.toThrow('does not match')
   expect(mocks.upload).not.toHaveBeenCalled()
 })
+it('refuses automatic uploads if the signed-in account changed before storage starts', async () => {
+  mocks.auth.mockResolvedValue(account(otherId))
+  await expect(uploadAdventurePdf(book(), new Blob(['%PDF-1.7 synthetic']), vi.fn(), ownerId))
+    .rejects.toThrow('account that saved')
+  expect(mocks.upload).not.toHaveBeenCalled()
+})
 it('cleans only the failed upload’s unique private parts, including uncertain writes', async () => {
   mocks.upload.mockImplementation(async (path: string, part: Blob) => {
     mocks.objects.set(path, part)

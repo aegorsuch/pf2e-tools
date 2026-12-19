@@ -20,6 +20,12 @@ vi.mock('./db', () => ({
 vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => ({ encounters: mocks.records, error: '' }) }))
 vi.mock('./catalogLoading', () => ({ loadRequiredCatalogs: async () => true }))
 vi.mock('./builder', () => ({ defenseSummary: () => ({ hp: 24, ac: 18, perception: 7 }), speed: () => 25 }))
+vi.mock('./AdventureWorkspace', () => ({
+  AdventureWorkspace: ({ onOpenEncounter }: { onOpenEncounter: (id: string) => void }) =>
+    <section aria-label="Adventure library">
+      <button type="button" onClick={() => onOpenEncounter('one')}>Open linked encounter</button>
+    </section>,
+}))
 
 import { EncounterEditor, EncounterManager } from './EncounterManager'
 
@@ -171,28 +177,23 @@ it('reports save failure without claiming a turn advance', async () => {
   expect(current.started).toBe(false)
 })
 
-it('creates a persisted encounter and reports storage errors without clearing the name', async () => {
-  mocks.add.mockRejectedValueOnce(new Error('Storage full'))
+it('removes standalone encounter controls without deleting saved encounter records', async () => {
+  mocks.records = [initial()]
+  const original = mocks.records[0]
   await act(async () => root.render(<EncounterManager characters={[]} />))
   expect(container.textContent).not.toContain('Back to characters')
-  await act(async () => button('Saved encounters').click())
-  await fill('New encounter name', 'Ambush')
-  await act(async () => button('Create encounter').click())
-  expect(container.querySelector('[role="alert"]')?.textContent).toContain('Storage full')
-  expect(input('New encounter name').value).toBe('Ambush')
-  mocks.add.mockResolvedValueOnce(undefined)
-  await act(async () => button('Create encounter').click())
-  expect(mocks.add).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'Ambush', columns: 20, rows: 16 }))
-  expect(input('New encounter name').value).toBe('')
+  expect(container.textContent).not.toContain('Saved encounters')
+  expect(container.textContent).not.toContain('Create encounter')
+  expect(container.querySelector('.encounter-picker')).toBeNull()
+  expect(mocks.records).toEqual([original])
+  expect(mocks.delete).not.toHaveBeenCalled()
 })
 
 it('writes changes against the latest persisted encounter instead of overwriting newer edits', async () => {
   mocks.records = [initial()]
   mocks.get.mockImplementation(async () => ({ ...mocks.records[0], name: 'Updated elsewhere' }))
   await act(async () => root.render(<EncounterManager characters={[]} />))
-  await act(async () => button('Saved encounters').click())
-  const select = container.querySelector<HTMLSelectElement>('.encounter-picker select')!
-  await act(async () => { select.value = 'one'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+  await act(async () => button('Open linked encounter').click())
   await act(async () => button('Start encounter').click())
   expect(mocks.put).toHaveBeenCalledWith(expect.objectContaining({ name: 'Updated elsewhere', started: true, activeId: 'Lini' }))
 })
@@ -306,9 +307,7 @@ it('skips unchanged persisted records but still saves real damage', async () => 
   mocks.records = [initial()]
   mocks.get.mockResolvedValue(mocks.records[0])
   await act(async () => root.render(<EncounterManager characters={[]} />))
-  await act(async () => button('Saved encounters').click())
-  const select = container.querySelector<HTMLSelectElement>('.encounter-picker select')!
-  await act(async () => { select.value = 'one'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+  await act(async () => button('Open linked encounter').click())
   await act(async () => container.querySelector<HTMLButtonElement>('.encounter-combatant-select')!.click())
   await act(async () => button('Heal').click())
   expect(mocks.put).not.toHaveBeenCalled()
@@ -317,15 +316,16 @@ it('skips unchanged persisted records but still saves real damage', async () => 
   expect(mocks.put.mock.calls[0][0].combatants[0]).toMatchObject({ hp: 20, temporaryHp: 4 })
 })
 
-it('opens adventures by default without inner tabs and retains saved encounter navigation', async () => {
+it('opens adventures by default and retains linked encounter navigation without a saved encounter section', async () => {
+  mocks.records = [initial()]
   await act(async () => root.render(<EncounterManager characters={[]} />))
-  expect(container.querySelector('h2')?.textContent).toBe('Adventures')
   expect(container.querySelector('.encounter-workspace-tabs')).toBeNull()
   expect(container.querySelector('[aria-label="Adventure library"]')).not.toBeNull()
-  expect(container.querySelector('.adventure-library h2 + select')?.getAttribute('aria-label')).toBe('Adventure')
   expect(container.textContent).not.toContain('Adventure PDFs')
-  await act(async () => button('Saved encounters').click())
-  expect(container.querySelector('.encounter-picker')).not.toBeNull()
+  expect(container.textContent).not.toContain('Saved encounters')
+  await act(async () => button('Open linked encounter').click())
+  expect(container.querySelector('.encounter-picker')).toBeNull()
+  expect(container.querySelector('.encounter-layout')).not.toBeNull()
   await act(async () => button('Back to adventures').click())
   expect(container.querySelector('[aria-label="Adventure library"]')).not.toBeNull()
 })

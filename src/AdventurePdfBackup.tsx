@@ -1,33 +1,65 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { db } from './db'
-import { confirmRemoval } from './confirmRemoval'
 import {
-  attachAdventurePdfBackup, clearAdventurePdfBackup, sameAdventurePdfBackup, type Adventure, type AdventurePdfBackup,
+  attachAdventurePdfBackup, sameAdventurePdfBackup, type Adventure, type AdventurePdfBackup,
 } from './adventures'
 
-export function AdventurePdfBackupControls({ adventure, file, disabled, onChange, onBusy }: {
+const uploads = new Map<string, Promise<void>>()
+
+export function AdventurePdfBackupControls({ adventure, file, disabled, onChange, onBusy, userId }: {
   adventure: Adventure; file: Blob | null; disabled: boolean
   onChange: (change: (adventure: Adventure) => Adventure) => Promise<boolean>; onBusy: (busy: boolean) => void
+  userId?: string
 }) {
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
-  const perform = async (action: 'save' | 'restore' | 'remove') => {
+  const running = useRef(false)
+  const attempted = useRef<{ userId: string; file: Blob } | undefined>(undefined)
+  const perform = useCallback(async (action: 'save' | 'restore') => {
+    if (running.current) return
+    running.current = true
     setBusy(true); onBusy(true); setError(''); setStatus('')
-    let uploaded: AdventurePdfBackup | undefined
-    let linked = false
-    let removed = false
     try {
       const storage = await import('./adventurePdfStorage')
       const progress = (part: number, total: number) => setStatus(
         `${action === 'save' ? 'Saving' : 'Restoring'} private PDF: ${part} / ${total} parts.`)
       if (action === 'save') {
         if (!file) throw new Error('Attach the original PDF before saving a backup.')
-        uploaded = await storage.uploadAdventurePdf(adventure, file, progress)
-        const backup = uploaded
-        if (!await onChange(value => attachAdventurePdfBackup(value, backup))) throw new Error('PDF backup record could not be saved. Try again.')
-        linked = true
-        setStatus('PDF backed up privately to your account.')
+        if (!userId) throw new Error('Sign in through Account to back up this PDF.')
+        setStatus('Saving PDF to your account...')
+        let pending = uploads.get(adventure.id)
+        if (!pending) {
+          pending = (async () => {
+            let uploaded: AdventurePdfBackup | undefined
+            try {
+              const latest = await db.adventures.get(adventure.id)
+              if (!latest || latest.deleted) throw new Error('The adventure is no longer available.')
+              if (latest.pdfBackup) {
+                if (latest.pdfBackup.ownerId !== userId) throw new Error('Sign in to the account that saved this PDF backup.')
+                return
+              }
+              if (latest.pdfHash !== adventure.pdfHash) throw new Error('The adventure PDF changed. Try again.')
+              uploaded = await storage.uploadAdventurePdf(latest, file, progress, userId)
+              const backup = uploaded
+              if (!await onChange(value => attachAdventurePdfBackup(value, backup)))
+                throw new Error('PDF backup record could not be saved. Try again.')
+            } catch (error) {
+              let detail = error instanceof Error ? error.message : String(error)
+              if (uploaded) {
+                try { await storage.removeAdventurePdfBackup(adventure.id, uploaded) }
+                catch (cleanupError) {
+                  detail += ` Temporary private files could not be removed: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`
+                }
+              }
+              throw new Error(detail)
+            }
+          })()
+          uploads.set(adventure.id, pending)
+        }
+        try { await pending }
+        finally { if (uploads.get(adventure.id) === pending) uploads.delete(adventure.id) }
+        setStatus('')
       } else if (action === 'restore') {
         const restored = await storage.downloadAdventurePdf(adventure, progress)
         const { validateAdventurePdfAttachment } = await import('./pdfAdventure')
@@ -43,37 +75,35 @@ export function AdventurePdfBackupControls({ adventure, file, disabled, onChange
             updatedAt: Math.max(Date.now(), latest.updatedAt + 1) })
         })
         setStatus('PDF restored on this device. Adventure progress is unchanged.')
-      } else {
-        const backup = adventure.pdfBackup
-        if (!backup) throw new Error('PDF backup is no longer available.')
-        await storage.removeAdventurePdfBackup(adventure.id, backup)
-        removed = true
-        if (!await onChange(value => clearAdventurePdfBackup(value, backup)))
-          throw new Error('Private PDF files were removed, but the backup record could not be cleared. Retry Remove PDF backup.')
-        setStatus('Private PDF backup removed. Local PDF and progress are unchanged.')
       }
     } catch (error) {
-      let detail = error instanceof Error ? error.message : String(error)
-      if (uploaded && !linked) {
-        try {
-          const storage = await import('./adventurePdfStorage')
-          await storage.removeAdventurePdfBackup(adventure.id, uploaded)
-        } catch (cleanupError) {
-          detail += ` Temporary private files could not be removed: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`
-        }
-      }
       setStatus('')
-      setError(`${removed ? '' : 'PDF backup failed: '}${detail}`)
-    } finally { setBusy(false); onBusy(false) }
-  }
+      setError(`PDF backup failed: ${error instanceof Error ? error.message : String(error)}`)
+    } finally { running.current = false; setBusy(false); onBusy(false) }
+  }, [adventure, file, userId, onChange, onBusy])
+  useEffect(() => {
+    if (!file || !userId || disabled || busy || adventure.pdfBackup
+      || attempted.current?.userId === userId && attempted.current.file === file) return
+    attempted.current = { userId, file }
+    void perform('save')
+  }, [adventure.pdfBackup, file, userId, disabled, busy, perform])
+  useEffect(() => {
+    const retry = () => {
+      if (error && file && userId && !disabled && !adventure.pdfBackup) void perform('save')
+    }
+    window.addEventListener('online', retry)
+    return () => window.removeEventListener('online', retry)
+  }, [error, file, userId, disabled, adventure.pdfBackup, perform])
+  const awaitingAccount = Boolean(file && !adventure.pdfBackup && !userId)
+  const canRestore = Boolean(adventure.pdfBackup && !file)
+  if (!status && !error && !awaitingAccount && !canRestore) return null
   return <div className="adventure-pdf-backup" aria-label="Private PDF backup">
     {adventure.pdfBackup ? <>
-      <span>Private PDF backup saved</span>
       {!file && <button type="button" disabled={disabled || busy} onClick={() => void perform('restore')}>Restore PDF from account</button>}
-      <button type="button" disabled={disabled || busy} onClick={() => confirmRemoval(`private PDF backup for "${adventure.title}"`,
-        () => void perform('remove'))}>Remove PDF backup</button>
-    </> : file && <button type="button" disabled={disabled || busy} onClick={() => void perform('save')}>Save PDF to account</button>}
+    </> : file && !userId && <p role="status">PDF backup pending: sign in through Account.</p>}
     {status && <p role="status">{status}</p>}
     {error && <p role="alert">{error}</p>}
+    {error && file && userId && !adventure.pdfBackup && <button type="button" disabled={disabled || busy}
+      onClick={() => void perform('save')}>Retry PDF backup</button>}
   </div>
 }

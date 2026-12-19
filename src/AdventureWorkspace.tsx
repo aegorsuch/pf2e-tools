@@ -5,7 +5,7 @@ import { confirmRemoval } from './confirmRemoval'
 import { AddIcon } from './Icons'
 import { createEncounter } from './encounters'
 import {
-  addAdventureBookmark, adventureContext, adventurePage, adventurePdfError, linkAdventureEncounter, pageCrop,
+  addAdventureBookmark, adventurePage, adventurePdfError, linkAdventureEncounter, pageCrop,
   captureAdventureScenePrompt, updateAdventureBookmark,
   adventurePdfHash, deleteAdventureMetadata,
   adventurePdfTitle, normalizeAdventureTitle,
@@ -26,10 +26,10 @@ type AdventureChange = (change: (adventure: Adventure) => Adventure) => Promise<
 export interface AdventureFocus { id: string; page: number }
 const message = (error: unknown) => error instanceof Error ? error.message : String(error)
 
-export function AdventureWorkspace({ initialFocus, initialId, onSelectAdventure, characters = [], onOpenEncounter, onOpenSavedEncounters }: {
+export function AdventureWorkspace({ initialFocus, initialId, onSelectAdventure, characters = [], onOpenEncounter, userId }: {
   initialFocus?: AdventureFocus; initialId?: string; onSelectAdventure?: (id: string) => void
   characters?: Character[]; onOpenEncounter: (id: string) => void
-  onOpenSavedEncounters?: () => void
+  userId?: string
 }) {
   const [selectedId, setSelectedId] = useState(initialFocus?.id ?? initialId ?? '')
   const [error, setError] = useState('')
@@ -147,20 +147,20 @@ export function AdventureWorkspace({ initialFocus, initialId, onSelectAdventure,
       {selected && <button type="button" disabled={pdfBusy} onClick={() => confirmRemoval(
         `adventure "${selected.title}", its local PDF${selected.pdfBackup ? ', and its private PDF backup' : ''}`,
         () => void removeAdventure(selected))}>Delete adventure</button>}
-      {onOpenSavedEncounters && <button type="button" onClick={onOpenSavedEncounters}>Saved encounters</button>}
     </div>
     {(error || result?.error) && <p role="alert">{error || result?.error}</p>}
     {importing && <p role="status">Importing PDF...</p>}
     {!result && <p role="status">Loading adventures...</p>}
     {result?.adventures?.length === 0 && <p>No adventure PDFs yet.</p>}
     {selected && <AdventureReader key={selected.id} adventure={selected} characters={characters} onChange={change}
-      onPdfBusy={setPdfBusy} onOpenEncounter={onOpenEncounter} />}
+      userId={userId} onPdfBusy={setPdfBusy} onOpenEncounter={onOpenEncounter} />}
   </section>
 }
 
-export function AdventureReader({ adventure, characters = [], onChange, onOpenEncounter, onPdfBusy }: {
+export function AdventureReader({ adventure, characters = [], onChange, onOpenEncounter, onPdfBusy, userId }: {
   adventure: Adventure; characters?: Character[]; onChange: AdventureChange; onOpenEncounter: (id: string) => void
   onPdfBusy?: (busy: boolean) => void
+  userId?: string
 }) {
   const fileResult = useLiveQuery(async () => {
     try {
@@ -178,7 +178,6 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
   const [creatingScene, setCreatingScene] = useState(false)
   const [bookmarkDrafts, setBookmarkDrafts] = useState<Record<string, Partial<{ notes: string; prompt: string }>>>({})
   const [pageResult, setPageResult] = useState<{ page: number; text: string } | null>(null)
-  const [selection, setSelection] = useState('')
   const [crop, setCrop] = useState<PageCrop>({ x: 0, y: 0, width: 100, height: 100 })
   const [cropping, setCropping] = useState(false)
   const [encounterId, setEncounterId] = useState('')
@@ -191,18 +190,15 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
   const [status, setStatus] = useState('')
   const canvas = useRef<HTMLCanvasElement>(null)
   const attachmentInput = useRef<HTMLInputElement>(null)
-  const excerpt = useRef<HTMLTextAreaElement>(null)
   const ready = pageResult?.page === adventure.currentPage
   const encounters = encounterResult?.encounters ?? []
   const linked = encounters.filter(encounter => encounter.adventure?.id === adventure.id)
   const onReady = useCallback((page: number, text: string) => {
     setPageResult({ page, text })
-    setSelection('')
   }, [])
   const jump = async (page: number) => {
-    if (await onChange(value => adventurePage(value, page))) { setPageDraft(null); setSelection('') }
+    if (await onChange(value => adventurePage(value, page))) setPageDraft(null)
   }
-  const getContext = (text: string) => adventureContext(adventure, adventure.currentPage, text, encounters)
   const exportMap = async () => {
     setError('')
     setStatus('')
@@ -235,7 +231,7 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
     {(fileResult?.error || encounterResult?.error || error) && <p role="alert">{fileResult?.error || encounterResult?.error || error}</p>}
     {!fileResult && <p role="status">Loading saved PDF...</p>}
     <AdventurePdfBackupControls adventure={adventure} file={fileResult?.file ?? null} disabled={!fileResult || attaching}
-      onChange={onChange} onBusy={busy => { setCloudBusy(busy); onPdfBusy?.(busy) }} />
+      userId={userId} onChange={onChange} onBusy={busy => { setCloudBusy(busy); onPdfBusy?.(busy) }} />
     {fileResult?.file === null && <>
       <button type="button" title={adventure.fileName} aria-label={`Attach original PDF (${adventure.fileName})`}
         disabled={attaching || cloudBusy} onClick={() => attachmentInput.current?.click()}>Attach original PDF</button>
@@ -261,7 +257,6 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
       }} />
     </>}
     <div className="adventure-page-controls">
-      <h3>{adventure.title}</h3>
       <button type="button" disabled={adventure.currentPage === 1} onClick={() => void jump(adventure.currentPage - 1)}>Previous page</button>
       <form onSubmit={event => { event.preventDefault(); void jump(Number(pageDraft ?? adventure.currentPage)) }}>
         <label>PDF page<input type="number" min={1} max={adventure.pageCount}
@@ -293,34 +288,6 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
             canvasRef={canvas} onReady={onReady} crop={crop} cropping={cropping && ready} onCrop={setCrop} />
         </Suspense>}
         {!adventure.canCopy && <p role="alert">This PDF restricts copying. Text and map export are disabled.</p>}
-        {adventure.canCopy && <details className="adventure-text">
-          <summary>Page text</summary>
-          <textarea ref={excerpt} aria-label="Extracted page text" readOnly value={ready ? pageResult.text : ''}
-            onSelect={() => {
-              const field = excerpt.current
-              setSelection(field ? field.value.slice(field.selectionStart, field.selectionEnd) : '')
-            }} />
-          {ready && !pageResult.text && <p role="status">No extractable text. Scanned pages need OCR.</p>}
-          <div className="adventure-context-controls">
-            <button type="button" disabled={!ready || !selection} onClick={async () => {
-              setError('')
-              try { await navigator.clipboard.writeText(getContext(selection)); setStatus('Selected adventure context copied.') }
-              catch (error) { setError(`Could not copy context: ${message(error)}`) }
-            }}>Copy selected text context</button>
-            <button type="button" disabled={!ready || !pageResult?.text} onClick={() => {
-              setError('')
-              try {
-                const url = URL.createObjectURL(new Blob([getContext(pageResult?.text ?? '')], { type: 'text/plain;charset=utf-8' }))
-                const link = document.createElement('a')
-                link.href = url
-                link.download = `adventure-page-${adventure.currentPage}.txt`
-                link.click()
-                setTimeout(() => URL.revokeObjectURL(url), 1000)
-                setStatus('Adventure context download started.')
-              } catch (error) { setError(`Could not export context: ${message(error)}`) }
-            }}>Download page context</button>
-          </div>
-        </details>}
       </div>
       <aside className="adventure-notebook" aria-label="Adventure notebook">
         <label>Progress<select value={adventure.status} onChange={event => {
@@ -343,9 +310,9 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
         }}>
           <label>Bookmark label<input maxLength={100} required value={bookmarkLabel} onChange={event => setBookmarkLabel(event.target.value)} /></label>
           <button>Bookmark this page</button>
-          <button type="button" disabled={creatingScene || !adventure.canCopy || !ready || !(selection || pageResult?.text || '').trim()}
+          <button type="button" disabled={creatingScene || !adventure.canCopy || !ready || !pageResult?.text.trim()}
             onClick={async () => {
-              const id = newId(), label = bookmarkLabel, page = adventure.currentPage, text = selection || pageResult?.text || ''
+              const id = newId(), label = bookmarkLabel, page = adventure.currentPage, text = pageResult?.text || ''
               setCreatingScene(true)
               try {
                 if (await onChange(value => startAdventureScene(value, id, page, label, text)))
@@ -380,13 +347,13 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
                 }} />
             </label>)}
             <button type="button" disabled={!adventure.canCopy || !ready || bookmark.page !== adventure.currentPage
-              || !(selection || pageResult?.text) || bookmarkDrafts[bookmark.id]?.prompt !== undefined}
+              || !pageResult?.text || bookmarkDrafts[bookmark.id]?.prompt !== undefined}
               onClick={() => {
                 const save = () => void onChange(value => captureAdventureScenePrompt(value, bookmark.id,
-                  adventure.currentPage, selection || pageResult?.text || ''))
+                  adventure.currentPage, pageResult?.text || ''))
                 if (bookmark.prompt) confirmRemoval(`the scene prompt for "${bookmark.label}" before replacing it`, save)
                 else save()
-              }}>Use selected / page text for {bookmark.label}</button>
+              }}>Use page text for {bookmark.label}</button>
             <AdventureChoices adventure={adventure} bookmark={bookmark} onChange={onChange} />
             <button type="button" onClick={() => confirmRemoval(`bookmark "${bookmark.label}"`, () =>
               void onChange(value => removeAdventureBookmark(value, bookmark.id)))}>Remove bookmark</button>

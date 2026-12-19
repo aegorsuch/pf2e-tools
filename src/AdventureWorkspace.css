@@ -1,6 +1,6 @@
 .adventure-workspace { min-width: 0; }
 .adventure-library, .adventure-page-controls, .adventure-page-controls form,
-.adventure-crop-controls, .adventure-context-controls, .adventure-link-controls {
+.adventure-crop-controls, .adventure-link-controls {
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
 }
 .adventure-library { padding-block: 1rem; border-bottom: 1px solid var(--border); }
@@ -8,7 +8,6 @@
 .adventure-library > select { flex: 1 1 14rem; min-width: 0; }
 .adventure-library > span { font-size: 0.85rem; }
 .adventure-page-controls { margin-block: 1rem; }
-.adventure-page-controls h3 { flex: 1 1 100%; overflow-wrap: anywhere; }
 .adventure-pdf-backup { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-block: 0.75rem; }
 .adventure-pdf-backup p { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
 .adventure-page-controls input { width: 5rem; }
@@ -36,10 +35,6 @@
 .adventure-bookmarks > li { padding-block: 0.75rem; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 0.5rem; }
 .adventure-linked-encounters > li { margin-block: 0.5rem; }
 .adventure-linked-encounters button { text-align: left; overflow-wrap: anywhere; width: 100%; }
-.adventure-text { margin-top: 0.75rem; }
-.adventure-text > summary { padding-block: 0.5rem; cursor: pointer; }
-.adventure-text textarea { box-sizing: border-box; width: 100%; min-height: 12rem; resize: vertical; font: inherit; }
-.adventure-context-controls { margin-top: 0.5rem; }
 .adventure-play { margin-block: 1rem; border-block: 1px solid var(--border); padding-block: 0.75rem; }
 .adventure-play > summary { cursor: pointer; font-weight: 600; padding-bottom: 0.5rem; }
 .adventure-play-heading, .adventure-play-actions, .adventure-pending { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }

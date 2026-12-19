@@ -4,7 +4,7 @@ import { db, newId } from './db'
 import { confirmRemoval } from './confirmRemoval'
 import type { Character } from './types'
 import {
-  applyEncounterDamage, createEncounter, gridDistance, healEncounterCombatant, initiativeOrder,
+  applyEncounterDamage, gridDistance, healEncounterCombatant, initiativeOrder,
   moveEncounterToken, nextEncounterTurn, removeEncounterCombatant, resizeEncounterMap,
   startEncounter, updateEncounterCombatant,
   type Encounter, type EncounterCombatant, type EncounterSide, type GridPosition,
@@ -19,11 +19,9 @@ type ChangeEncounter = (change: (encounter: Encounter) => Encounter) => Promise<
 type SaveEncounter = (change: (encounter: Encounter) => Encounter) => Promise<boolean>
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : String(error)
 
-export function EncounterManager({ characters }: { characters: Character[] }) {
+export function EncounterManager({ characters, userId }: { characters: Character[]; userId?: string }) {
   const [selectedId, setSelectedId] = useState('')
-  const [name, setName] = useState('')
   const [error, setError] = useState('')
-  const [creating, setCreating] = useState(false)
   const [adventureId, setAdventureId] = useState(() => adventureIdFromHistory(window.history.state))
   const [view, setView] = useState<'encounters' | 'adventures'>('adventures')
   const [adventureFocus, setAdventureFocus] = useState<AdventureFocus>()
@@ -61,42 +59,19 @@ export function EncounterManager({ characters }: { characters: Character[] }) {
       <h2>Encounter tracker</h2>
       <span>Saved on this device</span>
       <button type="button" onClick={() => { setAdventureFocus(undefined); setView('adventures') }}>Back to adventures</button>
+      {selected && <button type="button" onClick={() => confirmRemoval(`encounter "${selected.name}"`, () => {
+        void db.encounters.delete(selected.id).then(() => { setSelectedId(''); setView('adventures'); setError('') })
+          .catch(error => setError(`Could not remove encounter: ${errorMessage(error)}`))
+      })}>Delete encounter</button>}
     </div>}
     {view === 'adventures' ? <Suspense fallback={<p role="status">Loading adventures...</p>}>
       {error && <p role="alert">{error}</p>}
       <AdventureWorkspace initialFocus={adventureFocus} initialId={adventureId} onSelectAdventure={rememberAdventure}
-        characters={characters} onOpenEncounter={openEncounter} onOpenSavedEncounters={() => setView('encounters')} />
+        characters={characters} userId={userId} onOpenEncounter={openEncounter} />
     </Suspense> : <>
     {(error || result?.error) && <p role="alert">{error || result?.error}</p>}
     {!result && <p role="status">Loading encounters...</p>}
-    <div className="encounter-picker">
-      <label>Encounter
-        <select value={selected?.id ?? ''} onChange={event => { setSelectedId(event.target.value); setError('') }}>
-          <option value="">Select encounter</option>
-          {encounters?.map(encounter => <option key={encounter.id} value={encounter.id}>{encounter.name}</option>)}
-        </select>
-      </label>
-      <form onSubmit={async event => {
-        event.preventDefault()
-        setError('')
-        setCreating(true)
-        try {
-          const encounter = createEncounter(newId(), name)
-          await db.encounters.add(encounter)
-          setSelectedId(encounter.id)
-          setName('')
-        } catch (error) { setError(`Could not create encounter: ${errorMessage(error)}`) }
-        finally { setCreating(false) }
-      }}>
-        <label>New encounter name<input required maxLength={100} value={name} onChange={event => setName(event.target.value)} /></label>
-        <button disabled={creating || !encounters}>Create encounter</button>
-      </form>
-      {selected && <button type="button" onClick={() => confirmRemoval(`encounter "${selected.name}"`, () => {
-        void db.encounters.delete(selected.id).then(() => { setSelectedId(''); setError('') })
-          .catch(error => setError(`Could not remove encounter: ${errorMessage(error)}`))
-      })}>Delete encounter</button>}
-    </div>
-    {encounters?.length === 0 && <p>No encounters yet.</p>}
+    {result && !result.error && !selected && <p role="alert">The encounter is no longer available.</p>}
     {selected && <EncounterEditor key={selected.id} encounter={selected} characters={characters} onChange={change} onOpenAdventure={openAdventure} />}
     </>}
   </section>

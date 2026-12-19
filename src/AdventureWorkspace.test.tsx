@@ -134,8 +134,9 @@ afterEach(async () => {
   container.remove()
   vi.restoreAllMocks(); vi.unstubAllGlobals()
 })
-async function render(selected = true) {
-  await act(async () => root.render(<AdventureWorkspace initialFocus={selected ? { id: 'book', page: 1 } : undefined} onOpenEncounter={mocks.open} />))
+async function render(selected = true, userId?: string) {
+  await act(async () => root.render(<AdventureWorkspace initialFocus={selected ? { id: 'book', page: 1 } : undefined}
+    userId={userId} onOpenEncounter={mocks.open} />))
 }
 
 it('imports PDFs through a plus button without helper text or visible native file controls', async () => {
@@ -185,27 +186,78 @@ async function authorCheck() {
   await act(async () => button('Add choice to Gate').click())
 }
 
-it('explicitly saves a private PDF backup without changing the local original or session progress', async () => {
+it('automatically saves a signed-in user’s PDF without changing the local original or session progress', async () => {
   mocks.adventures = [beginAdventureSession({ ...book(), notes: 'Saved notes', canCopy: false })]
   const originalFile = mocks.files[0].file
   const session = mocks.adventures[0].session
-  await render()
-  expect(mocks.pdfUpload).not.toHaveBeenCalled()
-  await act(async () => button('Save PDF to account').click())
-  expect(mocks.pdfUpload).toHaveBeenCalledWith(expect.objectContaining({ id: 'book' }), originalFile, expect.any(Function))
+  await render(true, pdfBackup().ownerId)
+  expect(mocks.pdfUpload).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 'book' }), originalFile,
+    expect.any(Function), pdfBackup().ownerId)
   expect(mocks.adventures[0]).toMatchObject({ pdfBackup: pdfBackup(), pdfHash: pdfBackup().hash, notes: 'Saved notes', canCopy: false })
   expect(mocks.adventures[0].session).toBe(session)
   expect(mocks.files[0].file).toBe(originalFile)
-  expect(container.textContent).toContain('PDF backed up privately')
+  expect(container.textContent).not.toContain('PDF backed up privately')
+  expect(container.textContent).not.toContain('Private PDF backup saved')
+  expect(container.querySelector('.adventure-pdf-backup')).toBeNull()
+  expect(container.textContent).not.toContain('Save PDF to account')
+  expect(container.textContent).not.toContain('Remove PDF backup')
 })
 it('cleans a new upload when saving its backup record fails', async () => {
-  await render()
   mocks.saveFailure = true
-  await act(async () => button('Save PDF to account').click())
+  await render(true, pdfBackup().ownerId)
   expect(mocks.adventures[0].pdfBackup).toBeUndefined()
   expect(mocks.files).toHaveLength(1)
   expect(mocks.pdfRemove).toHaveBeenCalledWith('book', pdfBackup())
   expect(container.textContent).toContain('backup record could not be saved')
+  expect(mocks.pdfUpload).toHaveBeenCalledOnce()
+  mocks.saveFailure = false
+  await act(async () => button('Retry PDF backup').click())
+  expect(mocks.adventures[0].pdfBackup).toEqual(pdfBackup())
+})
+it('keeps signed-out PDFs local and automatically backs them up after sign-in', async () => {
+  await render()
+  expect(mocks.pdfUpload).not.toHaveBeenCalled()
+  expect(container.textContent).toContain('PDF backup pending: sign in through Account')
+  expect(container.textContent).not.toContain('Save PDF to account')
+  await render(true, pdfBackup().ownerId)
+  expect(mocks.pdfUpload).toHaveBeenCalledOnce()
+  expect(mocks.adventures[0].pdfBackup).toEqual(pdfBackup())
+})
+it('automatically backs up a newly imported PDF for the signed-in account', async () => {
+  await render(false, pdfBackup().ownerId)
+  const input = field('Import adventure PDF') as HTMLInputElement
+  const file = new File(['pdf'], 'New adventure.pdf', { type: 'application/pdf' })
+  Object.defineProperty(input, 'files', { configurable: true, value: [file] })
+  await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })))
+  const imported = mocks.adventures.find(adventure => adventure.fileName === file.name)!
+  expect(imported.pdfBackup).toEqual(pdfBackup())
+  expect(mocks.pdfUpload).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: imported.id }), file,
+    expect.any(Function), pdfBackup().ownerId)
+})
+it('retains failed uploads without a retry loop and retries when connectivity returns', async () => {
+  mocks.pdfUpload.mockRejectedValueOnce(new Error('Network unavailable'))
+  await render(true, pdfBackup().ownerId)
+  expect(mocks.adventures[0].pdfBackup).toBeUndefined()
+  expect(mocks.files).toHaveLength(1)
+  expect(container.textContent).toContain('Network unavailable')
+  expect(mocks.pdfUpload).toHaveBeenCalledOnce()
+  await act(async () => window.dispatchEvent(new Event('online')))
+  expect(mocks.pdfUpload).toHaveBeenCalledTimes(2)
+  expect(mocks.adventures[0].pdfBackup).toEqual(pdfBackup())
+})
+it('shares an in-flight automatic upload across workspace remounts', async () => {
+  let finish!: (backup: AdventurePdfBackup) => void
+  mocks.pdfUpload.mockImplementationOnce(() => new Promise<AdventurePdfBackup>(resolve => { finish = resolve }))
+  await render(true, pdfBackup().ownerId)
+  expect(mocks.pdfUpload).toHaveBeenCalledOnce()
+  await act(async () => root.unmount())
+  root = createRoot(container)
+  await render(true, pdfBackup().ownerId)
+  expect(mocks.pdfUpload).toHaveBeenCalledOnce()
+  await act(async () => finish(pdfBackup()))
+  expect(mocks.adventures[0].pdfBackup).toEqual(pdfBackup())
+  expect(container.textContent).not.toContain('PDF backed up privately')
+  expect(container.querySelector('.adventure-pdf-backup')).toBeNull()
 })
 it('restores private PDF bytes without resetting notes, selected scene, rolls or copy restrictions', async () => {
   mocks.files = []
@@ -250,14 +302,16 @@ it('rechecks restored PDF permissions and never enables restricted copying', asy
   expect(mocks.adventures[0].session).toBe(session)
   expect(mocks.files).toHaveLength(1)
 })
-it('confirms private backup removal without deleting local PDF or adventure progress', async () => {
+it('keeps existing backups without offering a manual save or backup-removal toggle', async () => {
   mocks.adventures = [{ ...book(), pdfBackup: pdfBackup(), pdfHash: pdfBackup().hash, notes: 'Keep notes' }]
   await render()
-  vi.mocked(window.confirm).mockReturnValueOnce(false)
-  await act(async () => button('Remove PDF backup').click())
+  expect(container.querySelector('.adventure-pdf-backup')).toBeNull()
+  await render(true, pdfBackup().ownerId)
+  expect(mocks.pdfUpload).not.toHaveBeenCalled()
   expect(mocks.pdfRemove).not.toHaveBeenCalled()
-  await act(async () => button('Remove PDF backup').click())
-  expect(mocks.adventures[0].pdfBackup).toBeUndefined()
+  expect(container.textContent).not.toContain('Remove PDF backup')
+  expect(container.textContent).not.toContain('Save PDF to account')
+  expect(mocks.adventures[0].pdfBackup).toEqual(pdfBackup())
   expect(mocks.adventures[0].notes).toBe('Keep notes')
   expect(mocks.files).toHaveLength(1)
 })
@@ -462,16 +516,10 @@ it('creates and plays a scene from current PDF text without separate bookmark se
   expect(mocks.gmTurn).not.toHaveBeenCalled()
 })
 
-it('uses selected PDF text and retains scene labels and progress after a failed save', async () => {
+it('uses internal PDF page text and retains scene labels and progress after a failed save', async () => {
   mocks.adventures = [beginAdventureSession(book())]
   await render()
   await fill('Bookmark label', 'Stone gate')
-  const text = container.querySelector<HTMLTextAreaElement>('[aria-label="Extracted page text"]')!
-  await act(async () => {
-    text.focus()
-    text.setSelectionRange(10, 16)
-    text.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
-  })
   mocks.saveFailure = true
   await act(async () => button('Create and play scene').click())
   expect(field('Bookmark label').value).toBe('Stone gate')
@@ -480,7 +528,7 @@ it('uses selected PDF text and retains scene labels and progress after a failed 
   expect(container.textContent).toContain('Storage full')
   mocks.saveFailure = false
   await act(async () => button('Create and play scene').click())
-  expect(mocks.adventures[0].bookmarks[0]).toMatchObject({ label: 'Stone gate', prompt: 'page 1' })
+  expect(mocks.adventures[0].bookmarks[0]).toMatchObject({ label: 'Stone gate', prompt: 'Synthetic page 1 text.' })
   expect(field('Bookmark label').value).toBe('')
 })
 
@@ -615,17 +663,13 @@ it('keeps failed note edits visible and reports metadata save errors', async () 
   expect(container.querySelector('[role="alert"]')?.textContent).toContain('Storage full')
 })
 
-it('copies only explicitly selected text plus provenance and notebook context', async () => {
-  const writeText = vi.fn().mockResolvedValue(undefined)
-  vi.stubGlobal('navigator', { clipboard: { writeText } })
+it('shows the PDF without a Page text toggle, duplicate title, or saved-encounter section', async () => {
   await render()
-  const text = container.querySelector<HTMLTextAreaElement>('[aria-label="Extracted page text"]')!
-  await act(async () => { text.focus(); text.setSelectionRange(0, 9); text.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })) })
-  await act(async () => button('Copy selected text context').click())
-  expect(writeText).toHaveBeenCalledOnce()
-  expect(writeText.mock.calls[0][0]).toContain('Source file: gate.pdf')
-  expect(writeText.mock.calls[0][0]).toContain('Synthetic')
-  expect(writeText.mock.calls[0][0]).not.toContain('Synthetic page 1 text.')
+  expect(container.querySelector('canvas[aria-label="PDF page 1"]')).not.toBeNull()
+  expect(container.querySelector('.adventure-text')).toBeNull()
+  expect(container.querySelector('[aria-label="Extracted page text"]')).toBeNull()
+  expect(container.querySelector('.adventure-page-controls h3')).toBeNull()
+  expect(container.textContent).not.toContain('Saved encounters')
 })
 
 it('creates a linked encounter and opens it without modifying saved characters', async () => {
@@ -731,7 +775,7 @@ it('reads saved scene prompts with collapsed GM notes and completion without che
   mocks.adventures[0].bookmarks = [{ id: 'gate', page: 1, label: 'Gate', notes: 'A hidden trap.' }]
   mocks.encounters[0].adventure = { id: 'book', page: 1, location: 'Gate' }
   await render()
-  await act(async () => button('Use selected / page text for Gate').click())
+  await act(async () => button('Use page text for Gate').click())
   expect(mocks.adventures[0].bookmarks[0].prompt).toBe('Synthetic page 1 text.')
   await fill('Scene prompt for Gate', 'Two guards block the gate.', true)
   await act(async () => button('Start saved adventure session').click())
@@ -754,7 +798,7 @@ it('preserves failed scene drafts and disables PDF capture on restricted pages',
   mocks.adventures[0].bookmarks = [{ id: 'gate', page: 1, label: 'Gate', notes: '', prompt: 'Original' }]
   mocks.adventures[0].canCopy = false
   await render()
-  expect(button('Use selected / page text for Gate').disabled).toBe(true)
+  expect(button('Use page text for Gate').disabled).toBe(true)
   mocks.saveFailure = true
   await fill('Scene prompt for Gate', 'Unsaved prompt', true)
   expect(field('Scene prompt for Gate').value).toBe('Unsaved prompt')
