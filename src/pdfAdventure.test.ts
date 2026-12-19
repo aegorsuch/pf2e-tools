@@ -45,6 +45,16 @@ it('rejects short colored headings and unstyled GM text, respecting restored gra
     glyphs('Environment'), [], glyphs(text)] })).toEqual([])
 })
 
+it('extracts third-person read-aloud and numeric RGB colors without requiring pronouns', () => {
+  const text = 'A heavy chain blocks the passage. Beyond it, a sealed chamber waits in absolute darkness. '
+    + 'Dust-covered runes cover the floor and walls.'
+  const glyphs = (value: string) => [[{ unicode: value }]]
+  expect(pdfReadAloudPassages({ fnArray: [OPS.setFillRGBColor, OPS.showText],
+    argsArray: [[0.95, 0.38, 0.11], glyphs(text)] })).toEqual([text])
+  expect(pdfReadAloudPassages({ fnArray: [OPS.setFillRGBColor, OPS.showText],
+    argsArray: [['#f1611d'], glyphs('BATTLE FOR NOVA RUSH')] })).toEqual([])
+})
+
 it('parses an original synthetic PDF and extracts actual page text with PDF.js', async () => {
   GlobalWorkerOptions.workerSrc = new URL('../node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs', import.meta.url).href
   const task = getDocument({ data: await readAdventurePdf(syntheticPdf()), useSystemFonts: true })
