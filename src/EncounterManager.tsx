@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, newId } from './db'
 import { confirmRemoval } from './confirmRemoval'
@@ -10,6 +10,9 @@ import {
   type Encounter, type EncounterCombatant, type EncounterSide, type GridPosition,
 } from './encounters'
 import './EncounterManager.css'
+import type { AdventureFocus } from './AdventureWorkspace'
+
+const AdventureWorkspace = lazy(() => import('./AdventureWorkspace').then(module => ({ default: module.AdventureWorkspace })))
 
 type ChangeEncounter = (change: (encounter: Encounter) => Encounter) => Promise<void>
 type SaveEncounter = (change: (encounter: Encounter) => Encounter) => Promise<boolean>
@@ -20,13 +23,18 @@ export function EncounterManager({ characters, onClose }: { characters: Characte
   const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [creating, setCreating] = useState(false)
+  const [view, setView] = useState<'encounters' | 'adventures'>('encounters')
+  const [adventureFocus, setAdventureFocus] = useState<AdventureFocus>()
+  const openEncounter = useCallback((id: string) => { setSelectedId(id); setView('encounters') }, [])
+  const openAdventure = useCallback((id: string, page: number) => { setAdventureFocus({ id, page }); setView('adventures') }, [])
   const result = useLiveQuery(async () => {
+    if (view !== 'encounters') return undefined
     try {
       return { encounters: await db.encounters.orderBy('updatedAt').reverse().toArray(), error: '' }
     } catch (error) {
       return { encounters: null, error: `Could not load encounters: ${errorMessage(error)}` }
     }
-  }, [])
+  }, [view])
   const encounters = result?.encounters
   const selected = encounters?.find(encounter => encounter.id === selectedId)
   const change: ChangeEncounter = useCallback(async transform => {
@@ -44,6 +52,13 @@ export function EncounterManager({ characters, onClose }: { characters: Characte
       <span>Saved on this device</span>
       <button type="button" onClick={onClose}>Back to characters</button>
     </div>
+    <nav className="encounter-workspace-tabs" aria-label="Encounter workspace">
+      <button type="button" aria-pressed={view === 'encounters'} onClick={() => setView('encounters')}>Encounter tracker</button>
+      <button type="button" aria-pressed={view === 'adventures'} onClick={() => { setAdventureFocus(undefined); setView('adventures') }}>Adventures</button>
+    </nav>
+    {view === 'adventures' ? <Suspense fallback={<p role="status">Loading adventures...</p>}>
+      <AdventureWorkspace initialFocus={adventureFocus} onOpenEncounter={openEncounter} />
+    </Suspense> : <>
     {(error || result?.error) && <p role="alert">{error || result?.error}</p>}
     {!result && <p role="status">Loading encounters...</p>}
     <div className="encounter-picker">
@@ -74,7 +89,8 @@ export function EncounterManager({ characters, onClose }: { characters: Characte
       })}>Delete encounter</button>}
     </div>
     {encounters?.length === 0 && <p>No encounters yet.</p>}
-    {selected && <EncounterEditor key={selected.id} encounter={selected} characters={characters} onChange={change} />}
+    {selected && <EncounterEditor key={selected.id} encounter={selected} characters={characters} onChange={change} onOpenAdventure={openAdventure} />}
+    </>}
   </section>
 }
 
@@ -94,8 +110,8 @@ function NumberField({ label, value, min, max, onCommit }: {
     }} /></label>
 }
 
-export const EncounterEditor = memo(function EncounterEditor({ encounter, characters, onChange }: {
-  encounter: Encounter; characters: Character[]; onChange: ChangeEncounter
+export const EncounterEditor = memo(function EncounterEditor({ encounter, characters, onChange, onOpenAdventure }: {
+  encounter: Encounter; characters: Character[]; onChange: ChangeEncounter; onOpenAdventure?: (id: string, page: number) => void
 }) {
   const [selectedId, setSelectedId] = useState('')
   const [characterId, setCharacterId] = useState('')
@@ -110,6 +126,7 @@ export const EncounterEditor = memo(function EncounterEditor({ encounter, charac
   const [speed, setSpeed] = useState('25')
   const selected = encounter.combatants.find(combatant => combatant.id === selectedId)
   const active = encounter.combatants.find(combatant => combatant.id === encounter.activeId)
+  const adventure = encounter.adventure
   const order = useMemo(() => initiativeOrder({ combatants: encounter.combatants }), [encounter.combatants])
   const run: SaveEncounter = useCallback(async change => {
     setError('')
@@ -124,6 +141,9 @@ export const EncounterEditor = memo(function EncounterEditor({ encounter, charac
     {error && <p role="alert">{error}</p>}
     <div className="encounter-turn-controls">
       <h3>{encounter.name}</h3>
+      {adventure && onOpenAdventure && <button type="button" onClick={() => onOpenAdventure(adventure.id, adventure.page)}>
+        Open adventure - {adventure.location} (p. {adventure.page})
+      </button>}
       {encounter.started
         ? <><strong>Round {encounter.round} - {active?.name}</strong>
           <button type="button" onClick={() => void run(nextEncounterTurn)}>Next turn</button>

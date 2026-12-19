@@ -1,0 +1,261 @@
+// @vitest-environment jsdom
+import { act, useEffect, useState } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { Adventure, AdventureFile } from './adventures'
+import { createEncounter, type Encounter } from './encounters'
+
+const mocks = vi.hoisted(() => ({
+  adventures: [] as Adventure[], files: [] as AdventureFile[], encounters: [] as Encounter[],
+  listeners: new Set<() => void>(), id: 0, saveFailure: false, pdfFailure: '',
+  open: vi.fn(), destroy: vi.fn(), map: vi.fn(), copies: true,
+}))
+const notify = () => mocks.listeners.forEach(refresh => refresh())
+vi.mock('./db', () => ({
+  newId: () => `new-${++mocks.id}`,
+  db: {
+    adventures: {
+      orderBy: () => ({ reverse: () => ({ toArray: async () => mocks.adventures.slice() }) }),
+      get: async (id: string) => mocks.adventures.find(value => value.id === id),
+      add: async (value: Adventure) => { if (mocks.saveFailure) throw new Error('Storage full'); mocks.adventures.push(value); notify() },
+      put: async (value: Adventure) => {
+        if (mocks.saveFailure) throw new Error('Storage full')
+        mocks.adventures = mocks.adventures.map(old => old.id === value.id ? value : old); notify()
+      },
+      delete: async (id: string) => { mocks.adventures = mocks.adventures.filter(value => value.id !== id); notify() },
+    },
+    adventureFiles: {
+      get: async (id: string) => mocks.files.find(value => value.id === id),
+      add: async (value: AdventureFile) => { mocks.files.push(value); notify() },
+      delete: async (id: string) => { mocks.files = mocks.files.filter(value => value.id !== id); notify() },
+    },
+    encounters: {
+      toArray: async () => mocks.encounters.slice(),
+      get: async (id: string) => mocks.encounters.find(value => value.id === id),
+      add: async (value: Encounter) => { mocks.encounters.push(value); notify() },
+      put: async (value: Encounter) => {
+        if (mocks.saveFailure) throw new Error('Storage full')
+        mocks.encounters = mocks.encounters.map(old => old.id === value.id ? value : old); notify()
+      },
+      filter: (predicate: (value: Encounter) => boolean) => ({ modify: async (change: (value: Encounter) => void) => {
+        mocks.encounters.filter(predicate).forEach(change); notify()
+      } }),
+    },
+    transaction: async (...args: unknown[]) => {
+      const before = { adventures: mocks.adventures.slice(), files: mocks.files.slice(),
+        encounters: mocks.encounters.map(encounter => ({ ...encounter })) }
+      try { await (args.at(-1) as () => Promise<void>)() }
+      catch (error) { Object.assign(mocks, before); notify(); throw error }
+    },
+  },
+}))
+vi.mock('dexie-react-hooks', () => ({
+  useLiveQuery: (query: () => Promise<unknown>) => {
+    const [queryOnce] = useState(() => query)
+    const [result, setResult] = useState<unknown>()
+    useEffect(() => {
+      let live = true
+      const refresh = () => { void queryOnce().then(value => { if (live) setResult(value) }) }
+      mocks.listeners.add(refresh)
+      refresh()
+      return () => { live = false; mocks.listeners.delete(refresh) }
+    }, [queryOnce])
+    return result
+  },
+}))
+vi.mock('./pdfAdventure', () => ({
+  readAdventurePdf: async () => new Uint8Array([1]),
+  createAdventurePdfTask: () => ({
+    promise: mocks.pdfFailure ? Promise.reject(Object.assign(new Error(mocks.pdfFailure),
+      { name: mocks.pdfFailure === 'password' ? 'PasswordException' : 'Error' })) : Promise.resolve({ numPages: 3 }),
+    destroy: mocks.destroy,
+  }),
+  canCopyAdventurePdf: async () => mocks.copies,
+  adventureMapImage: mocks.map,
+}))
+vi.mock('./PdfAdventureViewer', () => ({
+  PdfAdventureViewer: ({ page, canvasRef, onReady }: {
+    page: number; canvasRef: React.RefObject<HTMLCanvasElement | null>; onReady: (page: number, text: string) => void
+  }) => {
+    useEffect(() => { onReady(page, `Synthetic page ${page} text.`) }, [page, onReady])
+    return <canvas ref={canvasRef} width={400} height={300} aria-label={`PDF page ${page}`} />
+  },
+}))
+import { AdventureWorkspace } from './AdventureWorkspace'
+
+let container: HTMLDivElement
+let root: Root
+const book = (): Adventure => ({ id: 'book', title: 'Gate adventure', fileName: 'gate.pdf', pageCount: 3,
+  currentPage: 1, canCopy: true, status: 'not-started', notes: '', bookmarks: [], updatedAt: 1 })
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.clearAllMocks()
+  mocks.adventures = [book()]
+  mocks.files = [{ id: 'book', file: new Blob(['pdf']) }]
+  mocks.encounters = [createEncounter('gate', 'Gate fight')]
+  mocks.id = 0; mocks.saveFailure = false; mocks.pdfFailure = ''; mocks.copies = true
+  mocks.map.mockResolvedValue(new Blob(['map'], { type: 'image/png' }))
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+})
+afterEach(async () => {
+  await act(async () => root.unmount())
+  container.remove()
+  vi.restoreAllMocks(); vi.unstubAllGlobals()
+})
+async function render(selected = true) {
+  await act(async () => root.render(<AdventureWorkspace initialFocus={selected ? { id: 'book', page: 1 } : undefined} onOpenEncounter={mocks.open} />))
+}
+function button(text: string) {
+  const found = [...container.querySelectorAll('button')].find(value => value.textContent === text)
+  if (!found) throw new Error(`Missing button: ${text}`)
+  return found
+}
+function field(label: string) {
+  const found = [...container.querySelectorAll('label')].find(value =>
+    [...value.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent).join('') === label)
+    ?.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea')
+  if (!found) throw new Error(`Missing field: ${label}`)
+  return found
+}
+async function fill(label: string, value: string, blur = false) {
+  const input = field(label)
+  await act(async () => {
+    const prototype = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype
+      : input instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype
+    Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(input, value)
+    input.dispatchEvent(new Event(input instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }))
+  })
+  if (blur) await act(async () => input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
+}
+async function submit(label: string) {
+  const form = field(label).closest('form')
+  if (!form) throw new Error('Missing form')
+  await act(async () => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+}
+async function upload(file = new File(['%PDF-1.4'], 'new-adventure.pdf', { type: 'application/pdf' })) {
+  const input = field('Import adventure PDF')
+  Object.defineProperty(input, 'files', { configurable: true, value: [file] })
+  await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })))
+  return file
+}
+
+it('imports PDF metadata separately from its original Blob and closes validation worker', async () => {
+  await render(false)
+  const file = await upload()
+  expect(mocks.adventures.at(-1)).toMatchObject({ title: 'new-adventure', pageCount: 3, currentPage: 1, canCopy: true })
+  expect(mocks.files.at(-1)?.file).toBe(file)
+  expect(mocks.destroy).toHaveBeenCalledOnce()
+  expect(container.textContent).toContain('new-adventure')
+})
+
+it('reports encrypted PDFs and storage failures without selecting a failed import', async () => {
+  await render(false)
+  mocks.pdfFailure = 'password'
+  await upload()
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain('Password-protected')
+  expect(mocks.adventures).toHaveLength(1)
+  mocks.pdfFailure = ''; mocks.saveFailure = true
+  await upload()
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain('Storage full')
+  expect(mocks.adventures).toHaveLength(1)
+  expect(mocks.files).toHaveLength(1)
+})
+
+it('persists page navigation, progress, notes, and bookmark locations without rewriting the PDF', async () => {
+  await render()
+  const file = mocks.files[0].file
+  await act(async () => button('Next page').click())
+  expect(mocks.adventures[0].currentPage).toBe(2)
+  await fill('Progress', 'in-progress')
+  await fill('Adventure notes', 'Party reached the gate.', true)
+  await fill('Bookmark label', 'Gate')
+  await submit('Bookmark label')
+  expect(mocks.adventures[0]).toMatchObject({ status: 'in-progress', notes: 'Party reached the gate.',
+    bookmarks: [{ label: 'Gate', page: 2 }] })
+  expect(mocks.files[0].file).toBe(file)
+  await fill('Notes for Gate', 'Door is locked.', true)
+  expect(mocks.adventures[0].bookmarks[0].notes).toBe('Door is locked.')
+  await act(async () => button('Previous page').click())
+  await act(async () => button('Gate - p. 2').click())
+  expect(mocks.adventures[0].currentPage).toBe(2)
+})
+
+it('keeps failed note edits visible and reports metadata save errors', async () => {
+  await render()
+  mocks.saveFailure = true
+  await fill('Adventure notes', 'Unsaved note', true)
+  expect(field('Adventure notes').value).toBe('Unsaved note')
+  expect(mocks.adventures[0].notes).toBe('')
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain('Storage full')
+})
+
+it('copies only explicitly selected text plus provenance and notebook context', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  vi.stubGlobal('navigator', { clipboard: { writeText } })
+  await render()
+  const text = container.querySelector<HTMLTextAreaElement>('[aria-label="Extracted page text"]')!
+  await act(async () => { text.focus(); text.setSelectionRange(0, 9); text.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })) })
+  await act(async () => button('Copy selected text context').click())
+  expect(writeText).toHaveBeenCalledOnce()
+  expect(writeText.mock.calls[0][0]).toContain('Source file: gate.pdf')
+  expect(writeText.mock.calls[0][0]).toContain('Synthetic')
+  expect(writeText.mock.calls[0][0]).not.toContain('Synthetic page 1 text.')
+})
+
+it('creates a linked encounter and opens it without modifying saved characters', async () => {
+  await render()
+  await fill('Location', 'Gate')
+  await fill('New encounter name', 'Guard patrol')
+  await submit('New encounter name')
+  expect(mocks.encounters.at(-1)).toMatchObject({ name: 'Guard patrol', adventure: { id: 'book', page: 1, location: 'Gate' } })
+  expect(mocks.open).toHaveBeenCalledWith(mocks.encounters.at(-1)?.id)
+})
+
+it('exports a selected page crop into an encounter while preserving round and combatants', async () => {
+  mocks.encounters[0] = { ...mocks.encounters[0], round: 4 }
+  await render()
+  await fill('Encounter to link', 'gate')
+  await fill('Crop left (%)', '10')
+  await fill('Crop width (%)', '90')
+  await act(async () => button('Use map area in encounter').click())
+  expect(mocks.map).toHaveBeenCalledWith(expect.any(HTMLCanvasElement), { x: 10, y: 0, width: 90, height: 100 })
+  expect(mocks.encounters[0]).toMatchObject({ round: 4, adventure: { id: 'book', page: 1 }, mapImage: expect.any(Blob) })
+  expect(mocks.open).toHaveBeenCalledWith('gate')
+})
+
+it('requires confirmation before replacing maps, and disables restricted PDF exports', async () => {
+  mocks.encounters[0].mapImage = new Blob(['original'])
+  vi.mocked(window.confirm).mockReturnValue(false)
+  await render()
+  await fill('Encounter to link', 'gate')
+  await act(async () => button('Use map area in encounter').click())
+  expect(window.confirm).toHaveBeenCalled()
+  expect(mocks.map).not.toHaveBeenCalled()
+  await act(async () => root.unmount())
+  root = createRoot(container)
+  mocks.adventures[0].canCopy = false
+  await render()
+  expect(button('Use map area in encounter').disabled).toBe(true)
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain('restricts copying')
+  expect(container.querySelector('[aria-label="Extracted page text"]')).toBeNull()
+})
+
+it('deletes only confirmed adventure records and detaches encounter links without deleting encounters or maps', async () => {
+  mocks.encounters[0].adventure = { id: 'book', page: 1, location: 'Gate' }
+  const image = new Blob(['map'])
+  mocks.encounters[0].mapImage = image
+  await render()
+  vi.mocked(window.confirm).mockReturnValue(false)
+  await act(async () => button('Delete adventure').click())
+  expect(mocks.adventures).toHaveLength(1)
+  vi.mocked(window.confirm).mockReturnValue(true)
+  await act(async () => button('Delete adventure').click())
+  expect(mocks.adventures).toHaveLength(0)
+  expect(mocks.files).toHaveLength(0)
+  expect(mocks.encounters).toHaveLength(1)
+  expect(mocks.encounters[0].adventure).toBeUndefined()
+  expect(mocks.encounters[0].mapImage).toBe(image)
+})

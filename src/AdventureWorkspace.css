@@ -1,0 +1,44 @@
+.adventure-workspace { min-width: 0; }
+.adventure-library, .adventure-page-controls, .adventure-page-controls form,
+.adventure-crop-controls, .adventure-context-controls, .adventure-link-controls {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
+}
+.adventure-library { padding-block: 1rem; border-bottom: 1px solid var(--border); }
+.adventure-library > label { flex: 1 1 14rem; min-width: 0; }
+.adventure-library select { width: 100%; min-width: 0; }
+.adventure-library > span { font-size: 0.85rem; }
+.adventure-page-controls { margin-block: 1rem; }
+.adventure-page-controls h3 { flex: 1 1 100%; overflow-wrap: anywhere; }
+.adventure-page-controls input { width: 5rem; }
+.adventure-reading-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, 19rem); gap: 1rem; align-items: start; }
+.adventure-document, .adventure-notebook { min-width: 0; }
+.adventure-crop-controls { margin-bottom: 0.75rem; }
+.adventure-crop-controls > span { font-size: 0.85rem; }
+.adventure-crop-controls > button[aria-pressed="true"] { outline: 2px solid var(--accent); }
+.adventure-crop-fields { margin-bottom: 0.75rem; }
+.adventure-crop-fields > div { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.adventure-crop-fields label { flex: 1 1 6rem; min-width: 0; }
+.adventure-crop-fields input { width: 100%; box-sizing: border-box; }
+.adventure-pdf > label { flex-direction: row; align-items: center; margin-bottom: 0.5rem; }
+.adventure-pdf-scroll { max-height: 75svh; overflow: auto; border: 1px solid var(--border); background: var(--code-bg); }
+.adventure-pdf-frame { position: relative; min-width: 0; }
+.adventure-pdf-frame canvas { display: block; width: 100%; height: auto; }
+.adventure-pdf-cropping { touch-action: none; cursor: crosshair; }
+.adventure-crop-selection { position: absolute; box-sizing: border-box; border: 2px dashed var(--accent); background: var(--accent-bg); pointer-events: none; }
+.adventure-notebook > label, .adventure-notebook > form { margin-bottom: 0.75rem; }
+.adventure-notebook form { display: flex; flex-direction: column; gap: 0.5rem; }
+.adventure-notebook h4 { margin-block: 1rem 0.5rem; }
+.adventure-notebook textarea { min-height: 6rem; resize: vertical; }
+.adventure-notebook input, .adventure-notebook textarea, .adventure-notebook select { width: 100%; }
+.adventure-bookmarks, .adventure-linked-encounters { margin: 0.5rem 0; padding: 0; list-style: none; }
+.adventure-bookmarks > li { padding-block: 0.75rem; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 0.5rem; }
+.adventure-linked-encounters > li { margin-block: 0.5rem; }
+.adventure-linked-encounters button { text-align: left; overflow-wrap: anywhere; width: 100%; }
+.adventure-text { margin-top: 0.75rem; }
+.adventure-text > summary { padding-block: 0.5rem; cursor: pointer; }
+.adventure-text textarea { box-sizing: border-box; width: 100%; min-height: 12rem; resize: vertical; font: inherit; }
+.adventure-context-controls { margin-top: 0.5rem; }
+@media (max-width: 760px) {
+  .adventure-reading-layout { grid-template-columns: minmax(0, 1fr); }
+  .adventure-pdf-scroll { max-height: 60svh; }
+}

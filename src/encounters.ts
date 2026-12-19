@@ -25,6 +25,7 @@ export interface Encounter {
   round: number
   activeId: string | null
   mapImage?: Blob
+  adventure?: { id: string; page: number; location: string }
   updatedAt: number
 }
 

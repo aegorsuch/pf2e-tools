@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { Character, ContentEntry } from './types'
 import type { Encounter } from './encounters'
+import type { Adventure, AdventureFile } from './adventures'
 import { normalizeAcolyte } from './backgrounds'
 import { REMOVED_FULL_PLATE_NAMES } from './namedArmor'
 import { additionalArmorName } from './additionalArmor'
@@ -11,6 +12,8 @@ export const db = new Dexie('2e-builder') as Dexie & {
   characters: EntityTable<Character, 'id'>
   content: EntityTable<ContentEntry, 'id'>
   encounters: EntityTable<Encounter, 'id'>
+  adventures: EntityTable<Adventure, 'id'>
+  adventureFiles: EntityTable<AdventureFile, 'id'>
 }
 
 db.version(1).stores({
@@ -20,6 +23,11 @@ db.version(1).stores({
 
 db.version(2).stores({
   encounters: 'id, updatedAt',
+})
+
+db.version(3).stores({
+  adventures: 'id, updatedAt',
+  adventureFiles: 'id',
 })
 
 export const newId = () => crypto.randomUUID()

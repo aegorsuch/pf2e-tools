@@ -4,9 +4,10 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "npm run prepare-pdf && vite",
+    "prepare-pdf": "node scripts/prepare-pdf.mjs",
     "fetch-aon": "node scripts/fetch-aon.ts",
-    "build": "npm run fetch-aon && tsc -b && vite build",
+    "build": "npm run fetch-aon && npm run prepare-pdf && tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview"
   },
@@ -14,6 +15,7 @@
     "@supabase/supabase-js": "^2.119.0",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.5",

@@ -35,7 +35,10 @@ export default defineConfig(({ mode }) => {
   return {
     base: '/pf2e-tools/',
     define: { __BUILD_ID__: JSON.stringify(catalogVersion()) },
-    build: { rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'vendor', test: /node_modules/ }] } } } },
+    build: { rolldownOptions: { output: { codeSplitting: { groups: [
+      { name: 'pdfjs', test: /node_modules[\\/]pdfjs-dist[\\/]/ },
+      { name: 'vendor', test: /node_modules[\\/](?!pdfjs-dist[\\/])/ },
+    ] } } } },
     plugins: [
       react(),
       VitePWA({
@@ -53,7 +56,7 @@ export default defineConfig(({ mode }) => {
             { src: 'pwa-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
           ],
         },
-        workbox: { globPatterns: ['**/*.{js,css,html,json,svg}'], globIgnores: ['data/**'],
+        workbox: { globPatterns: ['**/*.{js,mjs,css,html,json,svg,bcmap,pfb,ttf,wasm,icc}'], globIgnores: ['data/**'],
           runtimeCaching: [{
             urlPattern: ({ url }: { url: URL }) => url.pathname.includes('/data/'),
             handler: 'StaleWhileRevalidate',
