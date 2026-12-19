@@ -24,6 +24,8 @@ export function AdventureChoices({ adventure, bookmark, onChange }: {
   const [secret, setSecret] = useState(false)
   const [outcomes, setOutcomes] = useState<Partial<Record<AdventureDegree, OutcomeDraft>>>({})
   const [completeObjectiveIds, setCompleteObjectiveIds] = useState<string[]>([])
+  const [requiresObjectiveIds, setRequiresObjectiveIds] = useState<string[]>([])
+  const [forbidsObjectiveIds, setForbidsObjectiveIds] = useState<string[]>([])
   const updateOutcome = (degree: AdventureDegree, fields: Partial<OutcomeDraft>) => setOutcomes(current => ({
     ...current, [degree]: { enabled: false, response: '', nextBookmarkId: '', completeObjectiveIds: [], ...current[degree], ...fields },
   }))
@@ -50,6 +52,7 @@ export function AdventureChoices({ adventure, bookmark, onChange }: {
         setEditingId(choice.id); setKind(choice.kind); setLabel(choice.label); setResponse(choice.response)
         setNextBookmarkId(choice.nextBookmarkId ?? ''); setHasCheck(Boolean(choice.check))
         setCompleteObjectiveIds(choice.completeObjectiveIds ?? [])
+        setRequiresObjectiveIds(choice.requiresObjectiveIds ?? []); setForbidsObjectiveIds(choice.forbidsObjectiveIds ?? [])
         setStatistic(choice.check?.statistic ?? ''); setDc(String(choice.check?.dc ?? 15))
         setSecret(choice.check?.secret ?? false)
         const drafts: Partial<Record<AdventureDegree, OutcomeDraft>> = {}
@@ -70,6 +73,8 @@ export function AdventureChoices({ adventure, bookmark, onChange }: {
       event.preventDefault()
       const choice: AdventureChoice = { id: editingId ?? newId(), kind, label, response, ...(nextBookmarkId ? { nextBookmarkId } : {}) }
       if (completeObjectiveIds.length) choice.completeObjectiveIds = completeObjectiveIds
+      if (requiresObjectiveIds.length) choice.requiresObjectiveIds = requiresObjectiveIds
+      if (forbidsObjectiveIds.length) choice.forbidsObjectiveIds = forbidsObjectiveIds
       const submittedOutcomes = outcomes
       if (hasCheck) {
         const branches: Partial<Record<AdventureDegree, AdventureOutcome>> = {}
@@ -89,6 +94,8 @@ export function AdventureChoices({ adventure, bookmark, onChange }: {
           setResponse(current => current === choice.response ? '' : current)
           setOutcomes(current => current === submittedOutcomes ? {} : current)
           setCompleteObjectiveIds(current => current === completeObjectiveIds ? [] : current)
+          setRequiresObjectiveIds(current => current === requiresObjectiveIds ? [] : current)
+          setForbidsObjectiveIds(current => current === forbidsObjectiveIds ? [] : current)
           setEditingId(undefined)
           setSecret(false)
         }
@@ -105,6 +112,10 @@ export function AdventureChoices({ adventure, bookmark, onChange }: {
       </select></label>
       <AdventureObjectivePicker objectives={adventure.objectives ?? []} selected={completeObjectiveIds}
         label={`Choice objectives for ${bookmark.label}`} onChange={setCompleteObjectiveIds} />
+      <AdventureObjectivePicker objectives={adventure.objectives ?? []} selected={requiresObjectiveIds}
+        label={`Required objectives for ${bookmark.label}`} onChange={setRequiresObjectiveIds} />
+      <AdventureObjectivePicker objectives={adventure.objectives ?? []} selected={forbidsObjectiveIds}
+        label={`Blocked by completed objectives for ${bookmark.label}`} onChange={setForbidsObjectiveIds} />
       <label className="adventure-choice-toggle"><input type="checkbox" checked={hasCheck} onChange={event => setHasCheck(event.target.checked)} />
         Require a check for {bookmark.label}</label>
       {hasCheck && <>
@@ -136,7 +147,7 @@ export function AdventureChoices({ adventure, bookmark, onChange }: {
       </>}
       <button disabled={saving}>{editingId ? `Save choice changes for ${bookmark.label}` : `Add choice to ${bookmark.label}`}</button>
       {editingId && <button type="button" disabled={saving} onClick={() => {
-        setEditingId(undefined); setLabel(''); setResponse(''); setNextBookmarkId(''); setHasCheck(false); setSecret(false); setOutcomes({}); setCompleteObjectiveIds([])
+        setEditingId(undefined); setLabel(''); setResponse(''); setNextBookmarkId(''); setHasCheck(false); setSecret(false); setOutcomes({}); setCompleteObjectiveIds([]); setRequiresObjectiveIds([]); setForbidsObjectiveIds([])
       }}>Cancel choice edit</button>}
     </form>
   </details>

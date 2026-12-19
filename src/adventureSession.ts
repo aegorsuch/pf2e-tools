@@ -78,10 +78,16 @@ export function startAdventureScene(adventure: Adventure, id: string, page: numb
 function choiceSnapshot(choice: AdventureChoice) {
   return JSON.stringify([choice.id, choice.kind, choice.label, choice.response, choice.nextBookmarkId ?? null,
     [...choice.completeObjectiveIds ?? []].sort(),
+    [...choice.requiresObjectiveIds ?? []].sort(), [...choice.forbidsObjectiveIds ?? []].sort(),
     choice.check ? [choice.check.statistic, choice.check.dc, choice.check.secret ?? false, ADVENTURE_DEGREES.map(degree => {
       const outcome = choice.check?.outcomes?.[degree]
       return outcome ? [outcome.response, outcome.nextBookmarkId ?? null, [...outcome.completeObjectiveIds ?? []].sort()] : null
     })] : null])
+}
+export function adventureChoiceAvailable(adventure: Adventure, choice: AdventureChoice) {
+  const completed = adventure.session?.completedObjectives ?? []
+  return (choice.requiresObjectiveIds ?? []).every(id => completed.includes(id))
+    && !(choice.forbidsObjectiveIds ?? []).some(id => completed.includes(id))
 }
 export function takeAdventureChoice(adventure: Adventure, sceneId: string, choiceId: string, entryId: string,
   roll?: { die: number; modifier: number }, expectedChoice?: AdventureChoice): Adventure {
@@ -91,6 +97,7 @@ export function takeAdventureChoice(adventure: Adventure, sceneId: string, choic
   if (scene?.id !== sceneId) throw new Error('Current scene changed. Choose an action for the current scene.')
   const choice = scene.choices?.find(item => item.id === choiceId)
   if (!choice) throw new Error('Choice is no longer available.')
+  if (!adventureChoiceAvailable(adventure, choice)) throw new Error('Choice is not available with the current objective progress.')
   if (expectedChoice && choiceSnapshot(choice) !== choiceSnapshot(expectedChoice))
     throw new Error('Choice changed. Discard the unsaved roll before trying again.')
   if (choice.check && !roll) throw new Error('Roll the required check before taking this choice.')

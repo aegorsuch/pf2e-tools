@@ -11,6 +11,7 @@ import {
   adventureSceneNeighbors, moveAdventureScene,
   orderedAdventureScenes,
   setAdventureObjectiveCompleted,
+  adventureChoiceAvailable,
 } from './adventureSession'
 
 type Change = (transform: (adventure: Adventure) => Adventure) => Promise<boolean>
@@ -26,6 +27,8 @@ export function AdventurePlay({ adventure, characters, onChange, onPage, encount
   const [modifier, setModifier] = useState('0')
   const [error, setError] = useState('')
   const [visibleEntries, setVisibleEntries] = useState(50)
+  const [locationSearch, setLocationSearch] = useState('')
+  const [visibleLocations, setVisibleLocations] = useState(50)
   const [choosing, setChoosing] = useState(false)
   const [pendingCheck, setPendingCheck] = useState<{
     id: string; sceneId: string; choiceId: string; statistic: string; die: number; modifier: number; choice: AdventureChoice
@@ -33,6 +36,10 @@ export function AdventurePlay({ adventure, characters, onChange, onPage, encount
   const scene = activeAdventureScene(adventure)
   const neighbors = useMemo(() => adventureSceneNeighbors(adventure), [adventure])
   const orderedScenes = useMemo(() => orderedAdventureScenes(adventure.bookmarks), [adventure.bookmarks])
+  const matchingScenes = useMemo(() => {
+    const search = locationSearch.trim().toLocaleLowerCase()
+    return search ? orderedScenes.filter(scene => scene.label.toLocaleLowerCase().includes(search)) : orderedScenes
+  }, [orderedScenes, locationSearch])
   const pageScenes = adventure.bookmarks.filter(bookmark => bookmark.page === adventure.currentPage)
   return <details className="adventure-play" open={hasSession}>
     <summary>Play adventure{session ? ` - ${session.journal.length} journal entries` : ''}</summary>
@@ -76,7 +83,7 @@ export function AdventurePlay({ adventure, characters, onChange, onPage, encount
           {bookmark.prompt && <p className="adventure-scene-prompt">{bookmark.prompt}</p>}
           {bookmark.notes && <details><summary>GM notes for {bookmark.label}</summary><p>{bookmark.notes}</p></details>}
           {!!bookmark.choices?.length && <div className="adventure-play-actions" aria-label={`Choices for ${bookmark.label}`}>
-            {bookmark.choices.map(choice => <button key={choice.id} type="button"
+            {bookmark.choices.filter(choice => adventureChoiceAvailable(adventure, choice)).map(choice => <button key={choice.id} type="button"
               disabled={choosing || Boolean(pendingCheck && (pendingCheck.sceneId !== bookmark.id || pendingCheck.choiceId !== choice.id))}
               onClick={async () => {
                 const bonus = Number(modifier)
@@ -196,8 +203,11 @@ export function AdventurePlay({ adventure, characters, onChange, onPage, encount
                 partyIds: requireAdventureSession(value).partyIds.filter(partyId => partyId !== id) } })))}>Remove party member</button>
           </li>)}</ul>
           <h4>Locations</h4>
+          <label>Search locations<input type="search" maxLength={200} value={locationSearch} onChange={event => {
+            setLocationSearch(event.target.value); setVisibleLocations(50)
+          }} /></label>
           <ol className="adventure-route" aria-label="Adventure scene overview">
-          {orderedScenes.map(bookmark => <li key={bookmark.id}>
+          {matchingScenes.slice(0, visibleLocations).map(bookmark => <li key={bookmark.id}>
             <button type="button" disabled={choosing || Boolean(pendingCheck)} aria-current={scene?.id === bookmark.id ? 'step' : undefined}
               onClick={() => void onChange(value => selectAdventureScene(value, bookmark.id))}>{bookmark.label} (p. {bookmark.page})</button>
             <label className="adventure-play-location">
@@ -207,6 +217,8 @@ export function AdventurePlay({ adventure, characters, onChange, onPage, encount
             }} />Complete {bookmark.label}
           </label></li>)}
           </ol>
+          {matchingScenes.length > visibleLocations && <button type="button"
+            onClick={() => setVisibleLocations(value => value + 50)}>Show more locations</button>}
           <h4>Roll check</h4>
           <label>Check modifier<input type="number" min={-100} max={100} step={1} value={modifier} onChange={event => setModifier(event.target.value)} /></label>
           <button type="button" onClick={() => {

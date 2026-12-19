@@ -141,6 +141,38 @@ async function render(selected = true, userId?: string) {
     userId={userId} onOpenEncounter={mocks.open} />))
 }
 
+it('bounds editor and navigation work for a long adventure while keeping all locations searchable', async () => {
+  mocks.adventures = [beginAdventureSession({ ...book(), pageCount: 200, bookmarks: Array.from({ length: 200 }, (_, i) => ({
+    id: `scene-${i}`, page: i + 1, label: `Location ${i + 1}`, notes: '', choices: [
+      { id: `choice-${i}`, kind: 'question' as const, label: 'Look around', response: 'You inspect the room.' },
+    ],
+  })) })]
+  await render()
+  expect(container.querySelectorAll('.adventure-bookmarks textarea').length).toBeLessThanOrEqual(3)
+  expect(container.querySelectorAll('.adventure-route li')).toHaveLength(50)
+  await fill('Search locations', 'Location 200')
+  expect(container.querySelectorAll('.adventure-route li')).toHaveLength(1)
+  await act(async () => button('Location 200 (p. 200)').click())
+  expect(mocks.adventures[0].currentPage).toBe(200)
+  expect(mocks.adventures[0].session?.activeLocationId).toBe('scene-199')
+  expect(container.querySelectorAll('.adventure-bookmarks textarea')).toHaveLength(3)
+}, 20_000)
+
+it('shows progress-dependent choices only while their objectives allow them', async () => {
+  mocks.adventures = [beginAdventureSession({ ...book(), objectives: [
+    { id: 'rescue', title: 'Rescue', notes: '' }, { id: 'reward', title: 'Reward collected', notes: '' },
+  ], bookmarks: [{ id: 'gate', page: 1, label: 'Gate', notes: '', choices: [{
+    id: 'claim', kind: 'action', label: 'Accept reward', response: 'Reward recorded.',
+    requiresObjectiveIds: ['rescue'], forbidsObjectiveIds: ['reward'], completeObjectiveIds: ['reward'],
+  }] }] })]
+  await render()
+  expect(container.textContent).not.toContain('Do: Accept reward')
+  await act(async () => field('Complete objective Rescue').click())
+  await act(async () => button('Do: Accept reward').click())
+  expect(container.textContent).not.toContain('Do: Accept reward')
+  expect(mocks.adventures[0].session?.completedObjectives).toEqual(['rescue', 'reward'])
+})
+
 it('imports PDFs through a plus button without helper text or visible native file controls', async () => {
   await render()
   const input = field('Import adventure PDF') as HTMLInputElement

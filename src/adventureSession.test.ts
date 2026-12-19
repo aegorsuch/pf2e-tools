@@ -41,6 +41,23 @@ it('retains secret rolls as GM entries and rejects a secrecy change during an un
   const edited = updateAdventureChoice(original, 'gate', { ...choice, check: { ...choice.check, secret: false } })
   expect(() => takeAdventureChoice(edited, 'gate', 'climb', 'secret', { die: 10, modifier: 10 }, choice)).toThrow('Choice changed')
 })
+it('enforces required and blocked objectives before recording a turn', () => {
+  const choice = { id: 'reward', kind: 'action' as const, label: 'Collect reward', response: 'Reward recorded.',
+    requiresObjectiveIds: ['key'], forbidsObjectiveIds: ['paid'], completeObjectiveIds: ['paid'] }
+  const original = addAdventureChoice(addAdventureObjective(quest(), { id: 'paid', title: 'Reward collected', notes: '' }), 'gate', choice)
+  expect(() => takeAdventureChoice(original, 'gate', 'reward', 'turn')).toThrow('not available')
+  expect(original.session?.journal).toHaveLength(0)
+  const ready = setAdventureObjectiveCompleted(original, 'key', true)
+  const paid = takeAdventureChoice(ready, 'gate', 'reward', 'turn')
+  expect(paid.session?.completedObjectives).toEqual(['key', 'paid'])
+  expect(() => takeAdventureChoice(paid, 'gate', 'reward', 'again')).toThrow('not available')
+  expect(takeAdventureChoice(paid, 'gate', 'reward', 'turn')).toBe(paid)
+  const removed = removeAdventureObjective(paid, 'paid')
+  expect(removed.bookmarks[0].choices?.at(-1)?.forbidsObjectiveIds).toEqual([])
+  expect(() => addAdventureChoice(quest(), 'gate', { ...choice, requiresObjectiveIds: ['missing'] })).toThrow()
+  expect(() => addAdventureChoice(quest(), 'gate', { ...choice, requiresObjectiveIds: ['key'],
+    forbidsObjectiveIds: ['key'], completeObjectiveIds: [] })).toThrow('both require and forbid')
+})
 it('authors and edits objectives without changing saved completion or unrelated progress', () => {
   const original = setAdventureObjectiveCompleted(quest(), 'key', true)
   const next = updateAdventureObjective(original, { ...objective(), title: ' Open the gate ', notes: ' Updated notes ' })

@@ -323,7 +323,7 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
               if (adventure.session) void onChange(value => selectAdventureScene(value, bookmark.id))
               else void jump(bookmark.page)
             }}>{bookmark.label} - p. {bookmark.page}</button>
-            {(['prompt', 'notes'] as const).map(field => <label key={field}>
+            {bookmark.page === adventure.currentPage && <>{(['prompt', 'notes'] as const).map(field => <label key={field}>
               {field === 'prompt' ? `Scene prompt for ${bookmark.label}` : `Notes for ${bookmark.label}`}
               <textarea maxLength={field === 'prompt' ? 8000 : 5000}
                 value={bookmarkDrafts[bookmark.id]?.[field] ?? bookmark[field] ?? ''}
@@ -352,6 +352,7 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
                 else save()
               }}>Use page text for {bookmark.label}</button>
             <AdventureChoices adventure={adventure} bookmark={bookmark} onChange={onChange} />
+            </>}
             <button type="button" onClick={() => confirmRemoval(`bookmark "${bookmark.label}"`, () =>
               void onChange(value => removeAdventureBookmark(value, bookmark.id)))}>Remove bookmark</button>
           </li>)}

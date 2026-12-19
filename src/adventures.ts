@@ -6,6 +6,8 @@ export type AdventureStatus = 'not-started' | 'in-progress' | 'completed'
 export interface AdventureChoice {
   id: string; kind: 'question' | 'action'; label: string; response: string; nextBookmarkId?: string; check?: AdventureCheck
   completeObjectiveIds?: string[]
+  requiresObjectiveIds?: string[]
+  forbidsObjectiveIds?: string[]
 }
 export interface AdventureObjective { id: string; title: string; notes: string; sceneId?: string }
 export const MAX_ADVENTURE_PDF_BYTES = 256 * 1024 * 1024
@@ -134,8 +136,12 @@ export function updateAdventureObjective(adventure: Adventure, objective: Advent
   return { ...adventure, objectives: adventure.objectives.map(item => item.id === objective.id ? normalized : item) }
 }
 export function removeAdventureObjective(adventure: Adventure, id: string): Adventure {
-  const clear = <T extends { completeObjectiveIds?: string[] }>(item: T): T => item.completeObjectiveIds
-    ? { ...item, completeObjectiveIds: item.completeObjectiveIds.filter(value => value !== id) } : item
+  const clear = <T extends { completeObjectiveIds?: string[]; requiresObjectiveIds?: string[]; forbidsObjectiveIds?: string[] }>(item: T): T => ({
+    ...item,
+    ...(item.completeObjectiveIds ? { completeObjectiveIds: item.completeObjectiveIds.filter(value => value !== id) } : {}),
+    ...(item.requiresObjectiveIds ? { requiresObjectiveIds: item.requiresObjectiveIds.filter(value => value !== id) } : {}),
+    ...(item.forbidsObjectiveIds ? { forbidsObjectiveIds: item.forbidsObjectiveIds.filter(value => value !== id) } : {}),
+  })
   return { ...adventure, objectives: adventure.objectives?.filter(item => item.id !== id),
     ...(adventure.session ? { session: { ...adventure.session,
       completedObjectives: adventure.session.completedObjectives?.filter(value => value !== id) } } : {}),
@@ -160,6 +166,10 @@ function validateAdventureChoice(adventure: Adventure, bookmarkId: string, choic
   if (choice.nextBookmarkId && !adventure.bookmarks.some(item => item.id === choice.nextBookmarkId))
     throw new Error('Next scene is no longer available.')
   validateAdventureObjectiveIds(adventure, choice.completeObjectiveIds ?? [])
+  validateAdventureObjectiveIds(adventure, choice.requiresObjectiveIds ?? [])
+  validateAdventureObjectiveIds(adventure, choice.forbidsObjectiveIds ?? [])
+  if (choice.requiresObjectiveIds?.some(id => choice.forbidsObjectiveIds?.includes(id)))
+    throw new Error('A choice cannot both require and forbid the same objective.')
   if (choice.check) {
     validateAdventureCheck(choice.check)
     for (const outcome of Object.values(choice.check.outcomes ?? {})) {
