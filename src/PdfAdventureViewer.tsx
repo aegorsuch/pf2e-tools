@@ -2,10 +2,11 @@ import { memo, useEffect, useRef, useState, type RefObject } from 'react'
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
 import { adventurePageText, adventurePdfError, createAdventurePdfTask, readAdventurePdf } from './pdfAdventure'
 import type { PageCrop } from './adventures'
+import { pdfReadAloudPassages } from './pdfReadAloud'
 
 export const PdfAdventureViewer = memo(function PdfAdventureViewer({ file, page, canCopy, canvasRef, onReady, crop, cropping, onCrop }: {
   file: Blob; page: number; canCopy: boolean; canvasRef: RefObject<HTMLCanvasElement | null>
-  onReady: (page: number, text: string) => void; crop: PageCrop; cropping: boolean; onCrop: (crop: PageCrop) => void
+  onReady: (page: number, text: string, passages?: string[]) => void; crop: PageCrop; cropping: boolean; onCrop: (crop: PageCrop) => void
 }) {
   const [document, setDocument] = useState<PDFDocumentProxy | null>(null)
   const [error, setError] = useState('')
@@ -43,9 +44,10 @@ export const PdfAdventureViewer = memo(function PdfAdventureViewer({ file, page,
       canvas.height = Math.ceil(viewport.height)
       render = pdfPage.render({ canvas, viewport })
       try {
-        const [, text] = await Promise.all([render.promise,
-          canCopy ? pdfPage.getTextContent().then(adventurePageText) : Promise.resolve('')])
-        if (live) { setRendered(page); setError(''); onReady(page, text) }
+        const [, text, operators] = await Promise.all([render.promise,
+          canCopy ? pdfPage.getTextContent().then(adventurePageText) : Promise.resolve(''),
+          canCopy ? pdfPage.getOperatorList() : Promise.resolve(null)])
+        if (live) { setRendered(page); setError(''); onReady(page, text, operators ? pdfReadAloudPassages(operators) : []) }
       } finally { pdfPage.cleanup() }
     }).catch(error => { if (live) setError(`Could not render PDF page: ${adventurePdfError(error)}`) })
     return () => { live = false; render?.cancel() }

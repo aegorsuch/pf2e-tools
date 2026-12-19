@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  getPage: vi.fn(), load: vi.fn(), destroy: vi.fn(), ready: vi.fn(), text: vi.fn(), cancel: vi.fn(), cleanup: vi.fn(),
+  getPage: vi.fn(), load: vi.fn(), destroy: vi.fn(), ready: vi.fn(), text: vi.fn(), cancel: vi.fn(), cleanup: vi.fn(), operators: vi.fn(),
 }))
 vi.mock('./pdfAdventure', () => ({
   readAdventurePdf: async () => new Uint8Array([1]),
@@ -31,9 +31,11 @@ beforeEach(() => {
   pending = []
   mocks.load.mockResolvedValue({ getPage: mocks.getPage })
   mocks.text.mockResolvedValue({ items: [] })
+  mocks.operators.mockResolvedValue({ fnArray: [], argsArray: [] })
   mocks.getPage.mockImplementation(async () => ({
     getViewport: ({ scale }: { scale: number }) => ({ width: 300 * scale, height: 200 * scale }),
     getTextContent: mocks.text,
+    getOperatorList: mocks.operators,
     cleanup: mocks.cleanup,
     render: () => {
       let rejectRender: (error: Error) => void = () => {}
@@ -62,7 +64,7 @@ it('cancels obsolete page renders, hides unfinished pages, and destroys the PDF 
   await render(2)
   expect(mocks.cancel).toHaveBeenCalledOnce()
   await act(async () => pending[1].resolve())
-  expect(mocks.ready).toHaveBeenCalledExactlyOnceWith(2, 'Synthetic text')
+  expect(mocks.ready).toHaveBeenCalledExactlyOnceWith(2, 'Synthetic text', [])
   expect(canvasRef.current?.style.visibility).toBe('visible')
   expect(container.querySelector('[role="alert"]')).toBeNull()
   await act(async () => root.unmount())
@@ -73,7 +75,8 @@ it('renders restricted documents without extracting their text', async () => {
   await render(1, false)
   await act(async () => pending[0].resolve())
   expect(mocks.text).not.toHaveBeenCalled()
-  expect(mocks.ready).toHaveBeenCalledWith(1, '')
+  expect(mocks.operators).not.toHaveBeenCalled()
+  expect(mocks.ready).toHaveBeenCalledWith(1, '', [])
 })
 
 it('reports page failures instead of exposing a stale page as ready', async () => {

@@ -1,12 +1,12 @@
 import { expect, it, vi } from 'vitest'
-import { getDocument, GlobalWorkerOptions, PermissionFlag } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import { getDocument, GlobalWorkerOptions, PermissionFlag, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import { pdfReadAloudPassages } from './pdfReadAloud'
 import { adventureMapImage, adventurePageText, canCopyAdventurePdf, readAdventurePdf } from './pdfAdventure'
 import { validateAdventurePdfAttachment } from './pdfAdventure'
 import { adventurePdfHash, type Adventure } from './adventures'
 import { GlobalWorkerOptions as ModernWorkerOptions } from 'pdfjs-dist'
 
-function syntheticPdf() {
-  const stream = 'BT /F1 12 Tf 30 150 Td (Synthetic adventure gate.) Tj ET'
+function syntheticPdf(stream = 'BT /F1 12 Tf 30 150 Td (Synthetic adventure gate.) Tj ET') {
   const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>', `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`]
@@ -21,6 +21,29 @@ function syntheticPdf() {
   pdf += `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
   return new Blob([pdf], { type: 'application/pdf' })
 }
+
+it('extracts styled read-aloud text from a real PDF without including headings or black GM notes', async () => {
+  GlobalWorkerOptions.workerSrc = new URL('../node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs', import.meta.url).href
+  const narration = 'You stand at the cave entrance. A voice calls for help from somewhere in the darkness. '
+    + 'Your companions hear footsteps moving behind the stone doorway.'
+  const file = syntheticPdf(`BT /F1 12 Tf 0.368627 0 0 rg 30 180 Td (Introduction) Tj 0 -20 Td (${narration}) Tj `
+    + '0 0 0 rg 0 -20 Td (Secret GM instructions.) Tj ET')
+  const task = getDocument({ data: await readAdventurePdf(file), useSystemFonts: true })
+  try {
+    const document = await task.promise
+    const page = await document.getPage(1)
+    expect(pdfReadAloudPassages(await page.getOperatorList())).toEqual([narration])
+  } finally { await task.destroy() }
+})
+
+it('rejects short colored headings and unstyled GM text, respecting restored graphics state', () => {
+  const text = 'You approach the gate and hear a distant voice. Your companions notice movement near the wall, '
+    + 'while the path behind you remains quiet and empty.'
+  const glyphs = (value: string) => [[{ unicode: value }]]
+  expect(pdfReadAloudPassages({ fnArray: [OPS.setFillRGBColor, OPS.showText, OPS.save, OPS.setFillRGBColor,
+    OPS.showText, OPS.restore, OPS.showText], argsArray: [['#000000'], glyphs(text), [], ['#5e0000'],
+    glyphs('Environment'), [], glyphs(text)] })).toEqual([])
+})
 
 it('parses an original synthetic PDF and extracts actual page text with PDF.js', async () => {
   GlobalWorkerOptions.workerSrc = new URL('../node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs', import.meta.url).href

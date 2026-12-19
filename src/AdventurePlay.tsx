@@ -95,7 +95,7 @@ export function AdventurePlay({ adventure, characters, onChange, onPage, encount
                     setPendingCheck(current => current?.id === id ? undefined : current)
                 }
                 finally { setChoosing(false) }
-              }}>{choice.check ? `${pendingCheck?.choiceId === choice.id ? 'Retry' : 'Roll'} ${choice.check.statistic} (DC ${choice.check.dc})`
+              }}>{choice.check ? `${pendingCheck?.choiceId === choice.id ? 'Retry' : 'Roll'} ${choice.check.secret ? 'secret ' : ''}${choice.check.statistic}${choice.check.secret ? '' : ` (DC ${choice.check.dc})`}`
                 : choice.kind === 'question' ? 'Ask' : 'Do'}: {choice.label}</button>)}
           </div>}
           <label className="adventure-play-location"><input type="checkbox"
@@ -111,8 +111,10 @@ export function AdventurePlay({ adventure, characters, onChange, onPage, encount
       <div className="adventure-play-layout">
         <section aria-label="Adventure session journal">
           {pendingCheck && <div className="adventure-pending">
-            <p role="status">Unsaved {pendingCheck.statistic} roll: d20 [{pendingCheck.die}]
-              {' '}{pendingCheck.modifier < 0 ? '-' : '+'} {Math.abs(pendingCheck.modifier)}. Retry the choice to save this roll.</p>
+            {pendingCheck.choice.check?.secret ? <details><summary>Unsaved secret roll (GM)</summary>
+              <p>d20 [{pendingCheck.die}] {pendingCheck.modifier < 0 ? '-' : '+'} {Math.abs(pendingCheck.modifier)}</p>
+            </details> : <p role="status">Unsaved {pendingCheck.statistic} roll: d20 [{pendingCheck.die}]
+              {' '}{pendingCheck.modifier < 0 ? '-' : '+'} {Math.abs(pendingCheck.modifier)}. Retry the choice to save this roll.</p>}
             <button type="button" disabled={choosing} onClick={() => confirmRemoval('the unsaved check roll', () => setPendingCheck(undefined))}>
               Discard unsaved roll</button>
           </div>}
@@ -122,7 +124,7 @@ export function AdventurePlay({ adventure, characters, onChange, onPage, encount
                 <button type="button" onClick={() => onPage(entry.page)}>PDF page {entry.page}</button>
                 <time dateTime={new Date(entry.createdAt).toISOString()}>{new Date(entry.createdAt).toLocaleTimeString()}</time>
               </div>
-              <p>{entry.text}</p>
+              {entry.secret ? <details><summary>Secret check (GM)</summary><p>{entry.text}</p></details> : <p>{entry.text}</p>}
             </li>)}
           </ol>
           {session.journal.length > visibleEntries && <button type="button" onClick={() => setVisibleEntries(value => value + 50)}>Show older entries</button>}

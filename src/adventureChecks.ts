@@ -7,6 +7,7 @@ export interface AdventureOutcome { response: string; nextBookmarkId?: string; c
 export interface AdventureCheck {
   statistic: string
   dc: number
+  secret?: boolean
   outcomes?: Partial<Record<AdventureDegree, AdventureOutcome>>
 }
 export interface AdventureCheckResult {
@@ -19,6 +20,7 @@ export interface AdventureCheckResult {
 }
 
 export function validateAdventureCheck(check: AdventureCheck) {
+  if (check.secret !== undefined && typeof check.secret !== 'boolean') throw new Error('Secret check must be true or false.')
   if (typeof check.statistic !== 'string' || !check.statistic.trim() || check.statistic.length > 100)
     throw new Error('Check statistic must contain 1 to 100 characters.')
   if (!Number.isInteger(check.dc) || check.dc < 1 || check.dc > 100)

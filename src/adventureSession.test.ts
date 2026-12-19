@@ -32,6 +32,15 @@ const checkChoice = () => ({ id: 'climb', kind: 'action' as const, label: 'Climb
   } } })
 const objective = () => ({ id: 'key', title: 'Find the key', notes: 'Search the courtyard.', sceneId: 'yard' })
 const quest = () => addAdventureObjective(guided(), objective())
+it('retains secret rolls as GM entries and rejects a secrecy change during an unsaved check', () => {
+  const choice = { ...checkChoice(), check: { ...checkChoice().check, secret: true } }
+  const original = addAdventureChoice(guided(), 'gate', choice)
+  const next = takeAdventureChoice(original, 'gate', 'climb', 'secret', { die: 10, modifier: 10 }, choice)
+  expect(next.session?.journal[1]).toMatchObject({ secret: true, check: { total: 20 } })
+  expect(next.session?.journal[2].secret).toBeUndefined()
+  const edited = updateAdventureChoice(original, 'gate', { ...choice, check: { ...choice.check, secret: false } })
+  expect(() => takeAdventureChoice(edited, 'gate', 'climb', 'secret', { die: 10, modifier: 10 }, choice)).toThrow('Choice changed')
+})
 it('authors and edits objectives without changing saved completion or unrelated progress', () => {
   const original = setAdventureObjectiveCompleted(quest(), 'key', true)
   const next = updateAdventureObjective(original, { ...objective(), title: ' Open the gate ', notes: ' Updated notes ' })

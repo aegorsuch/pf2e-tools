@@ -18,6 +18,7 @@ import { AdventurePlay } from './AdventurePlay'
 import { AdventureChoices } from './AdventureChoices'
 import { AdventureObjectives } from './AdventureObjectives'
 import { AdventurePdfBackupControls } from './AdventurePdfBackup'
+import { AdventureSceneSetup } from './AdventureSceneSetup'
 import { selectAdventureScene, startAdventureScene } from './adventureSession'
 import type { Character } from './types'
 
@@ -176,7 +177,7 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
   const [bookmarkLabel, setBookmarkLabel] = useState('')
   const [creatingScene, setCreatingScene] = useState(false)
   const [bookmarkDrafts, setBookmarkDrafts] = useState<Record<string, Partial<{ notes: string; prompt: string }>>>({})
-  const [pageResult, setPageResult] = useState<{ page: number; text: string } | null>(null)
+  const [pageResult, setPageResult] = useState<{ page: number; text: string; passages: string[] } | null>(null)
   const [crop, setCrop] = useState<PageCrop>({ x: 0, y: 0, width: 100, height: 100 })
   const [cropping, setCropping] = useState(false)
   const [encounterId, setEncounterId] = useState('')
@@ -192,8 +193,8 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
   const ready = pageResult?.page === adventure.currentPage
   const encounters = encounterResult?.encounters ?? []
   const linked = encounters.filter(encounter => encounter.adventure?.id === adventure.id)
-  const onReady = useCallback((page: number, text: string) => {
-    setPageResult({ page, text })
+  const onReady = useCallback((page: number, text: string, passages: string[] = []) => {
+    setPageResult({ page, text, passages })
   }, [])
   const jump = (page: number) => onChange(value => adventurePage(value, page))
   const exportMap = async () => {
@@ -314,6 +315,8 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
               } finally { setCreatingScene(false) }
             }}>Create and play scene</button>
         </form>
+        {pageResult && <AdventureSceneSetup key={pageResult.page} adventure={adventure} passages={pageResult.passages}
+          disabled={!ready || !adventure.canCopy} onChange={onChange} />}
         <ul className="adventure-bookmarks">
           {adventure.bookmarks.map(bookmark => <li key={bookmark.id}>
             <button type="button" onClick={() => {

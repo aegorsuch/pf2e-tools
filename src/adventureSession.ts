@@ -6,6 +6,7 @@ import { ADVENTURE_DEGREES, ADVENTURE_DEGREE_LABELS, resolveAdventureCheck, type
 export interface AdventureJournalEntry {
   id: string; kind: 'player' | 'gm' | 'note' | 'roll'; page: number; text: string; createdAt: number
   check?: AdventureCheckResult & { sceneId: string; choiceId: string }
+  secret?: boolean
 }
 export interface AdventureSession {
   startedAt: number
@@ -77,7 +78,7 @@ export function startAdventureScene(adventure: Adventure, id: string, page: numb
 function choiceSnapshot(choice: AdventureChoice) {
   return JSON.stringify([choice.id, choice.kind, choice.label, choice.response, choice.nextBookmarkId ?? null,
     [...choice.completeObjectiveIds ?? []].sort(),
-    choice.check ? [choice.check.statistic, choice.check.dc, ADVENTURE_DEGREES.map(degree => {
+    choice.check ? [choice.check.statistic, choice.check.dc, choice.check.secret ?? false, ADVENTURE_DEGREES.map(degree => {
       const outcome = choice.check?.outcomes?.[degree]
       return outcome ? [outcome.response, outcome.nextBookmarkId ?? null, [...outcome.completeObjectiveIds ?? []].sort()] : null
     })] : null])
@@ -105,6 +106,7 @@ export function takeAdventureChoice(adventure: Adventure, sceneId: string, choic
   const now = Date.now()
   let next = addAdventureJournal(adventure, { id: entryId, kind: 'player', page: scene.page, text: choice.label, createdAt: now })
   if (check) next = addAdventureJournal(next, { id: `${entryId}:check`, kind: 'roll', page: scene.page, createdAt: now,
+    ...(choice.check?.secret ? { secret: true } : {}),
     text: `${check.statistic}: d20 [${check.die}] ${check.modifier < 0 ? '-' : '+'} ${Math.abs(check.modifier)} = ${check.total}`
       + ` vs DC ${check.dc} - ${ADVENTURE_DEGREE_LABELS[check.degree]}`,
     check: { ...check, sceneId: scene.id, choiceId: choice.id } })

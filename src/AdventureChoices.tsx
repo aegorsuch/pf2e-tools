@@ -21,6 +21,7 @@ export function AdventureChoices({ adventure, bookmark, onChange }: {
   const [hasCheck, setHasCheck] = useState(false)
   const [statistic, setStatistic] = useState('')
   const [dc, setDc] = useState('15')
+  const [secret, setSecret] = useState(false)
   const [outcomes, setOutcomes] = useState<Partial<Record<AdventureDegree, OutcomeDraft>>>({})
   const [completeObjectiveIds, setCompleteObjectiveIds] = useState<string[]>([])
   const updateOutcome = (degree: AdventureDegree, fields: Partial<OutcomeDraft>) => setOutcomes(current => ({
@@ -50,6 +51,7 @@ export function AdventureChoices({ adventure, bookmark, onChange }: {
         setNextBookmarkId(choice.nextBookmarkId ?? ''); setHasCheck(Boolean(choice.check))
         setCompleteObjectiveIds(choice.completeObjectiveIds ?? [])
         setStatistic(choice.check?.statistic ?? ''); setDc(String(choice.check?.dc ?? 15))
+        setSecret(choice.check?.secret ?? false)
         const drafts: Partial<Record<AdventureDegree, OutcomeDraft>> = {}
         for (const degree of ADVENTURE_DEGREES) {
           const outcome = choice.check?.outcomes?.[degree]
@@ -77,7 +79,7 @@ export function AdventureChoices({ adventure, bookmark, onChange }: {
             ...(draft.nextBookmarkId ? { nextBookmarkId: draft.nextBookmarkId } : {}),
             ...(draft.completeObjectiveIds.length ? { completeObjectiveIds: draft.completeObjectiveIds } : {}) }
         }
-        choice.check = { statistic, dc: Number(dc), outcomes: branches }
+        choice.check = { statistic, dc: Number(dc), ...(secret ? { secret: true } : {}), outcomes: branches }
       }
       setSaving(true)
       try {
@@ -88,6 +90,7 @@ export function AdventureChoices({ adventure, bookmark, onChange }: {
           setOutcomes(current => current === submittedOutcomes ? {} : current)
           setCompleteObjectiveIds(current => current === completeObjectiveIds ? [] : current)
           setEditingId(undefined)
+          setSecret(false)
         }
       } finally { setSaving(false) }
     }}>
@@ -107,6 +110,8 @@ export function AdventureChoices({ adventure, bookmark, onChange }: {
       {hasCheck && <>
         <label>Check statistic for {bookmark.label}<input required maxLength={100} value={statistic} onChange={event => setStatistic(event.target.value)} /></label>
         <label>Check DC for {bookmark.label}<input required type="number" min={1} max={100} step={1} value={dc} onChange={event => setDc(event.target.value)} /></label>
+        <label className="adventure-choice-toggle"><input type="checkbox" checked={secret}
+          onChange={event => setSecret(event.target.checked)} />Secret check for {bookmark.label}</label>
         <details><summary>Check outcomes for {bookmark.label}</summary>
           {ADVENTURE_DEGREES.slice().reverse().map(degree => {
             const draft = outcomes[degree]
@@ -131,7 +136,7 @@ export function AdventureChoices({ adventure, bookmark, onChange }: {
       </>}
       <button disabled={saving}>{editingId ? `Save choice changes for ${bookmark.label}` : `Add choice to ${bookmark.label}`}</button>
       {editingId && <button type="button" disabled={saving} onClick={() => {
-        setEditingId(undefined); setLabel(''); setResponse(''); setNextBookmarkId(''); setHasCheck(false); setOutcomes({}); setCompleteObjectiveIds([])
+        setEditingId(undefined); setLabel(''); setResponse(''); setNextBookmarkId(''); setHasCheck(false); setSecret(false); setOutcomes({}); setCompleteObjectiveIds([])
       }}>Cancel choice edit</button>}
     </form>
   </details>

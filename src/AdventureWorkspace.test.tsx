@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   listeners: new Set<() => void>(), id: 0, saveFailure: false, pdfFailure: '',
   open: vi.fn(), destroy: vi.fn(), map: vi.fn(), copies: true,
   gmAvailable: true, gmTurn: vi.fn(), gmStatus: vi.fn(),
+  readAloud: [] as string[],
   pdfUpload: vi.fn(), pdfDownload: vi.fn(), pdfRemove: vi.fn(),
 }))
 const notify = () => mocks.listeners.forEach(refresh => refresh())
@@ -91,9 +92,9 @@ vi.mock('./pdfAdventure', () => ({
 }))
 vi.mock('./PdfAdventureViewer', () => ({
   PdfAdventureViewer: ({ page, canvasRef, onReady }: {
-    page: number; canvasRef: React.RefObject<HTMLCanvasElement | null>; onReady: (page: number, text: string) => void
+    page: number; canvasRef: React.RefObject<HTMLCanvasElement | null>; onReady: (page: number, text: string, passages?: string[]) => void
   }) => {
-    useEffect(() => { onReady(page, `Synthetic page ${page} text.`) }, [page, onReady])
+    useEffect(() => { onReady(page, `Synthetic page ${page} text.`, mocks.readAloud) }, [page, onReady])
     return <canvas ref={canvasRef} width={400} height={300} aria-label={`PDF page ${page}`} />
   },
 }))
@@ -119,6 +120,7 @@ beforeEach(() => {
   mocks.files = [{ id: 'book', file: new Blob(['pdf']) }]
   mocks.encounters = [createEncounter('gate', 'Gate fight')]
   mocks.id = 0; mocks.saveFailure = false; mocks.pdfFailure = ''; mocks.copies = true
+  mocks.readAloud = []
   mocks.gmAvailable = true; mocks.gmTurn.mockResolvedValue('Make a Perception check.')
   mocks.gmStatus.mockImplementation(async () => mocks.gmAvailable)
   mocks.pdfUpload.mockResolvedValue(pdfBackup()); mocks.pdfDownload.mockResolvedValue(new Blob(['restored PDF']))
@@ -514,6 +516,64 @@ it('creates and plays a scene from current PDF text without separate bookmark se
   expect(button('Look around')).toBeDefined()
   expect(mocks.gmStatus).not.toHaveBeenCalled()
   expect(mocks.gmTurn).not.toHaveBeenCalled()
+})
+
+it('reviews detected narration before creating a scene with separate GM notes and unchecked player actions', async () => {
+  mocks.readAloud = ['You stand outside a cave. A voice calls from within.']
+  await render()
+  expect(mocks.adventures[0].bookmarks).toEqual([])
+  await act(async () => button('Prepare read-aloud scene').click())
+  expect(field('Player-facing narration').value).toBe(mocks.readAloud[0])
+  await fill('Scene title', 'Cave entrance')
+  await fill('Player-facing narration', 'You hear a distant voice inside the cave.')
+  await fill('GM-only scene notes', 'Secret: the sentry watches the trail.')
+  await act(async () => field('Sneak closer').click())
+  await act(async () => button('Save and play read-aloud scene').click())
+  const scene = mocks.adventures[0].bookmarks[0]
+  expect(scene).toMatchObject({ label: 'Cave entrance', page: 1, prompt: 'You hear a distant voice inside the cave.',
+    notes: 'Secret: the sentry watches the trail.' })
+  expect(scene.choices?.map(choice => choice.label)).toEqual(['Inspect entrance', 'Listen', 'Call out'])
+  expect(scene.choices?.every(choice => !choice.check && choice.response === '')).toBe(true)
+  expect(mocks.adventures[0].session?.activeLocationId).toBe(scene.id)
+  const playerScene = container.querySelector('.adventure-scenes')!
+  expect(playerScene.querySelector('.adventure-scene-prompt')?.textContent).not.toContain('Secret')
+  expect(playerScene.querySelector('details')?.open).toBe(false)
+  await act(async () => button('Do: Listen').click())
+  expect(mocks.adventures[0].session?.journal[0].text).toBe('Listen')
+  expect(mocks.gmTurn).not.toHaveBeenCalled()
+})
+
+it('preserves read-aloud drafts and all existing progress when the scene save fails', async () => {
+  mocks.readAloud = ['You hear footsteps beyond the gate.']
+  mocks.adventures = [beginAdventureSession(book())]
+  await render()
+  await act(async () => button('Prepare read-aloud scene').click())
+  await fill('Scene title', 'Gate')
+  mocks.saveFailure = true
+  await act(async () => button('Save and play read-aloud scene').click())
+  expect(field('Scene title').value).toBe('Gate')
+  expect(field('Player-facing narration').value).toBe(mocks.readAloud[0])
+  expect(mocks.adventures[0].bookmarks).toEqual([])
+  expect(mocks.adventures[0].session?.activeLocationId).toBeUndefined()
+  mocks.saveFailure = false
+  await act(async () => button('Save and play read-aloud scene').click())
+  expect(mocks.adventures[0].bookmarks).toHaveLength(1)
+  expect(mocks.adventures[0].bookmarks[0].choices).toHaveLength(4)
+})
+
+it('conceals secret check DCs and roll results in the play view', async () => {
+  mocks.adventures = [beginAdventureSession({ ...book(), bookmarks: [{
+    id: 'gate', page: 1, label: 'Gate', prompt: 'You approach the gate.', notes: '', choices: [{
+      id: 'sneak', kind: 'action', label: 'Sneak closer', response: '', check: { statistic: 'Stealth', dc: 15, secret: true },
+    }],
+  }] })]
+  await render()
+  expect(button('Roll secret Stealth: Sneak closer').textContent).not.toContain('DC')
+  await act(async () => button('Roll secret Stealth: Sneak closer').click())
+  const roll = container.querySelector('.adventure-journal details') as HTMLDetailsElement
+  expect(roll.open).toBe(false)
+  expect(roll.textContent).toContain('DC 15')
+  expect(container.querySelector('.adventure-journal li > p')?.textContent).not.toContain('DC')
 })
 
 it('uses internal PDF page text and retains scene labels and progress after a failed save', async () => {

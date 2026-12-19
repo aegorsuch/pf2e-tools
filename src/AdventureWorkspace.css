@@ -26,6 +26,9 @@
 .adventure-crop-selection { position: absolute; box-sizing: border-box; border: 2px dashed var(--accent); background: var(--accent-bg); pointer-events: none; }
 .adventure-notebook > label, .adventure-notebook > form { margin-bottom: 0.75rem; }
 .adventure-notebook form { display: flex; flex-direction: column; gap: 0.5rem; }
+.adventure-scene-setup { margin-block: 0.75rem; }
+.adventure-scene-setup fieldset label { display: flex; flex-direction: row; align-items: center; gap: 0.5rem; }
+.adventure-scene-setup fieldset input { width: auto; }
 .adventure-notebook h4 { margin-block: 1rem 0.5rem; }
 .adventure-notebook textarea { min-height: 6rem; resize: vertical; }
 .adventure-notebook input, .adventure-notebook textarea, .adventure-notebook select { width: 100%; }
