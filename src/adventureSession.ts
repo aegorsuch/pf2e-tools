@@ -21,8 +21,11 @@ export interface AdventureSession {
 }
 
 export function beginAdventureSession(adventure: Adventure, now = Date.now()): Adventure {
-  return { ...adventure, status: 'in-progress', session: adventure.session ?? {
+  if (adventure.session) return { ...adventure, status: 'in-progress' }
+  const scene = activeAdventureScene(adventure) ?? orderedAdventureScenes(adventure.bookmarks)[0]
+  return { ...(scene ? adventurePage(adventure, scene.page) : adventure), status: 'in-progress', session: {
     startedAt: now, partyIds: [], completedLocations: [], journal: [], gmConsent: false,
+    ...(scene ? { activeLocationId: scene.id } : {}),
   } }
 }
 export function requireAdventureSession(adventure: Adventure) {

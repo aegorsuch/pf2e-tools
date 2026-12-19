@@ -32,6 +32,26 @@ const checkChoice = () => ({ id: 'climb', kind: 'action' as const, label: 'Climb
   } } })
 const objective = () => ({ id: 'key', title: 'Find the key', notes: 'Search the courtyard.', sceneId: 'yard' })
 const quest = () => addAdventureObjective(guided(), objective())
+it('starts at the earliest saved scene when the current PDF page has none', () => {
+  const original = { ...book(), currentPage: 1, bookmarks: [
+    { id: 'ending', label: 'Ending', page: 3, notes: '' },
+    { id: 'opening', label: 'Opening', page: 2, notes: '' },
+  ] }
+  const next = beginAdventureSession(original, 100)
+  expect(next.currentPage).toBe(2)
+  expect(next.session).toMatchObject({ startedAt: 100, activeLocationId: 'opening', journal: [] })
+  expect(original.currentPage).toBe(1)
+})
+it('starts on the current bookmarked page and preserves existing session progress on resume', () => {
+  const original = { ...book(), currentPage: 3, bookmarks: guided().bookmarks }
+  const started = beginAdventureSession(original, 100)
+  expect(started.currentPage).toBe(3)
+  expect(started.session?.activeLocationId).toBe('yard')
+  const resumed = beginAdventureSession({ ...started, currentPage: 1, status: 'completed' }, 200)
+  expect(resumed.currentPage).toBe(1)
+  expect(resumed.session).toBe(started.session)
+  expect(resumed.status).toBe('in-progress')
+})
 it('retains secret rolls as GM entries and rejects a secrecy change during an unsaved check', () => {
   const choice = { ...checkChoice(), check: { ...checkChoice().check, secret: true } }
   const original = addAdventureChoice(guided(), 'gate', choice)
