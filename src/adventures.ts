@@ -5,7 +5,9 @@ import { ADVENTURE_DEGREES, validateAdventureCheck, type AdventureCheck } from '
 export type AdventureStatus = 'not-started' | 'in-progress' | 'completed'
 export interface AdventureChoice {
   id: string; kind: 'question' | 'action'; label: string; response: string; nextBookmarkId?: string; check?: AdventureCheck
+  completeObjectiveIds?: string[]
 }
+export interface AdventureObjective { id: string; title: string; notes: string; sceneId?: string }
 export interface AdventureBookmark {
   id: string
   page: number
@@ -28,6 +30,7 @@ export interface Adventure {
   session?: AdventureSession
   pdfHash?: string
   deleted?: boolean
+  objectives?: AdventureObjective[]
 }
 export interface AdventureFile { id: string; file: Blob }
 export interface PageCrop { x: number; y: number; width: number; height: number }
@@ -83,6 +86,49 @@ export function updateAdventureBookmark(adventure: Adventure, id: string,
     bookmark.id === id ? { ...bookmark, ...fields } : bookmark) }
 }
 
+export function validateAdventureObjectiveIds(adventure: Adventure, ids: readonly string[]) {
+  if (new Set(ids).size !== ids.length) throw new Error('Objective links must not contain duplicates.')
+  if (ids.some(id => !adventure.objectives?.some(objective => objective.id === id)))
+    throw new Error('Linked objective is no longer available.')
+}
+
+function validateAdventureObjective(adventure: Adventure, objective: AdventureObjective) {
+  if (!objective.id.trim() || !objective.title.trim() || objective.title.length > 200)
+    throw new Error('Objective title must contain 1 to 200 characters.')
+  if (objective.notes.length > 2000) throw new Error('Objective notes must be 2,000 characters or fewer.')
+  if (objective.sceneId && !adventure.bookmarks.some(scene => scene.id === objective.sceneId))
+    throw new Error('Objective scene is no longer available.')
+  return { ...objective, title: objective.title.trim(), notes: objective.notes.trim() }
+}
+export function addAdventureObjective(adventure: Adventure, objective: AdventureObjective): Adventure {
+  const normalized = validateAdventureObjective(adventure, objective)
+  if (adventure.objectives?.some(item => item.id === objective.id)) throw new Error('Objective already exists.')
+  if ((adventure.objectives?.length ?? 0) >= 100) throw new Error('An adventure can contain up to 100 objectives.')
+  return { ...adventure, objectives: [...adventure.objectives ?? [], normalized] }
+}
+export function updateAdventureObjective(adventure: Adventure, objective: AdventureObjective): Adventure {
+  const normalized = validateAdventureObjective(adventure, objective)
+  if (!adventure.objectives?.some(item => item.id === objective.id)) throw new Error('Objective is no longer available.')
+  return { ...adventure, objectives: adventure.objectives.map(item => item.id === objective.id ? normalized : item) }
+}
+export function removeAdventureObjective(adventure: Adventure, id: string): Adventure {
+  const clear = <T extends { completeObjectiveIds?: string[] }>(item: T): T => item.completeObjectiveIds
+    ? { ...item, completeObjectiveIds: item.completeObjectiveIds.filter(value => value !== id) } : item
+  return { ...adventure, objectives: adventure.objectives?.filter(item => item.id !== id),
+    ...(adventure.session ? { session: { ...adventure.session,
+      completedObjectives: adventure.session.completedObjectives?.filter(value => value !== id) } } : {}),
+    bookmarks: adventure.bookmarks.map(scene => ({ ...scene, ...(scene.choices ? { choices: scene.choices.map(choice => {
+      const next = clear(choice)
+      if (!choice.check?.outcomes) return next
+      const outcomes = { ...choice.check.outcomes }
+      for (const degree of ADVENTURE_DEGREES) {
+        const outcome = outcomes[degree]
+        if (outcome) outcomes[degree] = clear(outcome)
+      }
+      return { ...next, check: { ...choice.check, outcomes } }
+    }) } : {}) })) }
+}
+
 function validateAdventureChoice(adventure: Adventure, bookmarkId: string, choice: AdventureChoice) {
   const bookmark = adventure.bookmarks.find(item => item.id === bookmarkId)
   if (!bookmark) throw new Error('Scene is no longer available.')
@@ -91,11 +137,14 @@ function validateAdventureChoice(adventure: Adventure, bookmarkId: string, choic
   if (choice.response.length > 2000) throw new Error('Written response must be 2,000 characters or fewer.')
   if (choice.nextBookmarkId && !adventure.bookmarks.some(item => item.id === choice.nextBookmarkId))
     throw new Error('Next scene is no longer available.')
+  validateAdventureObjectiveIds(adventure, choice.completeObjectiveIds ?? [])
   if (choice.check) {
     validateAdventureCheck(choice.check)
-    for (const outcome of Object.values(choice.check.outcomes ?? {}))
+    for (const outcome of Object.values(choice.check.outcomes ?? {})) {
       if (outcome?.nextBookmarkId && !adventure.bookmarks.some(item => item.id === outcome.nextBookmarkId))
         throw new Error('Check outcome scene is no longer available.')
+      validateAdventureObjectiveIds(adventure, outcome?.completeObjectiveIds ?? [])
+    }
   }
   return { bookmark, choice: { ...choice, label: choice.label.trim(), response: choice.response.trim() } }
 }
@@ -116,6 +165,12 @@ export function updateAdventureChoice(adventure: Adventure, bookmarkId: string, 
 }
 
 export function removeAdventureBookmark(adventure: Adventure, id: string): Adventure {
+  const objectives = adventure.objectives?.map(objective => {
+    if (objective.sceneId !== id) return objective
+    const next = { ...objective }
+    delete next.sceneId
+    return next
+  })
   const bookmarks = adventure.bookmarks.filter(item => item.id !== id).map(item => ({
     ...item, ...(item.choices ? { choices: item.choices.map(choice => {
       const next = { ...choice }
@@ -135,10 +190,10 @@ export function removeAdventureBookmark(adventure: Adventure, id: string): Adven
       return next
     }) } : {}),
   }))
-  if (!adventure.session) return { ...adventure, bookmarks }
+  if (!adventure.session) return { ...adventure, bookmarks, ...(objectives ? { objectives } : {}) }
   const session = { ...adventure.session, completedLocations: adventure.session.completedLocations.filter(location => location !== id) }
   if (session.activeLocationId === id) delete session.activeLocationId
-  return { ...adventure, bookmarks, session }
+  return { ...adventure, bookmarks, session, ...(objectives ? { objectives } : {}) }
 }
 
 export function captureAdventureScenePrompt(adventure: Adventure, id: string, page: number, text: string): Adventure {

@@ -78,6 +78,17 @@
 .adventure-route button { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
 .adventure-route button[aria-current="step"] { background: var(--accent-bg); border-color: var(--accent); }
 .adventure-route .adventure-play-location { display: flex; flex-direction: row; align-items: start; gap: 0.5rem; }
+.adventure-objective-editor > summary { padding-block: 0.5rem; cursor: pointer; }
+.adventure-objective-editor li { margin-block: 0.75rem; overflow-wrap: anywhere; }
+.adventure-objective-editor p, .adventure-quest-log p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.adventure-objective-picker label, .adventure-quest-log .adventure-play-location { display: flex; flex-direction: row; align-items: start; gap: 0.5rem; }
+.adventure-objective-picker, .adventure-objective-picker fieldset { min-width: 0; overflow-wrap: anywhere; }
+.adventure-objective-picker summary { cursor: pointer; padding-block: 0.5rem; }
+.adventure-objective-picker input, .adventure-quest-log input { flex-shrink: 0; }
+.adventure-notebook .adventure-objective-picker input { width: auto; }
+.adventure-quest-log ul { padding: 0; list-style: none; }
+.adventure-quest-log li { display: block; overflow-wrap: anywhere; }
+.adventure-quest-log button { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
 .adventure-pending { margin-top: 0.75rem; }
 .adventure-pending p { flex-basis: 100%; }
 @media (max-width: 760px) {

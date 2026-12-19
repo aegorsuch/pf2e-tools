@@ -1,4 +1,5 @@
-import { addAdventureBookmark, adventurePage, captureAdventureScenePrompt, type Adventure, type AdventureBookmark, type AdventureChoice } from './adventures'
+import { addAdventureBookmark, adventurePage, captureAdventureScenePrompt, validateAdventureObjectiveIds,
+  type Adventure, type AdventureBookmark, type AdventureChoice } from './adventures'
 import { GM_BODY_LIMIT, validateAdventureGmRequest, type AdventureGmRequest } from './adventureGmProtocol'
 import { ADVENTURE_DEGREES, ADVENTURE_DEGREE_LABELS, resolveAdventureCheck, type AdventureCheckResult } from './adventureChecks'
 
@@ -15,6 +16,7 @@ export interface AdventureSession {
   source?: { page: number; text: string }
   pending?: AdventureGmRequest
   activeLocationId?: string
+  completedObjectives?: string[]
 }
 
 export function beginAdventureSession(adventure: Adventure, now = Date.now()): Adventure {
@@ -32,6 +34,14 @@ export function setAdventureLocationCompleted(adventure: Adventure, id: string, 
   return { ...adventure, session: { ...session, completedLocations: completed
     ? [...new Set([...session.completedLocations, id])]
     : session.completedLocations.filter(location => location !== id) } }
+}
+export function setAdventureObjectiveCompleted(adventure: Adventure, id: string, completed: boolean): Adventure {
+  const session = requireAdventureSession(adventure)
+  validateAdventureObjectiveIds(adventure, [id])
+  const ids = session.completedObjectives ?? []
+  if (ids.includes(id) === completed) return adventure
+  return { ...adventure, session: { ...session, completedObjectives: completed
+    ? [...ids, id] : ids.filter(value => value !== id) } }
 }
 export function activeAdventureScene(adventure: Adventure) {
   return adventure.bookmarks.find(bookmark => bookmark.id === adventure.session?.activeLocationId && bookmark.page === adventure.currentPage)
@@ -66,9 +76,10 @@ export function startAdventureScene(adventure: Adventure, id: string, page: numb
 }
 function choiceSnapshot(choice: AdventureChoice) {
   return JSON.stringify([choice.id, choice.kind, choice.label, choice.response, choice.nextBookmarkId ?? null,
+    [...choice.completeObjectiveIds ?? []].sort(),
     choice.check ? [choice.check.statistic, choice.check.dc, ADVENTURE_DEGREES.map(degree => {
       const outcome = choice.check?.outcomes?.[degree]
-      return outcome ? [outcome.response, outcome.nextBookmarkId ?? null] : null
+      return outcome ? [outcome.response, outcome.nextBookmarkId ?? null, [...outcome.completeObjectiveIds ?? []].sort()] : null
     })] : null])
 }
 export function takeAdventureChoice(adventure: Adventure, sceneId: string, choiceId: string, entryId: string,
@@ -87,6 +98,8 @@ export function takeAdventureChoice(adventure: Adventure, sceneId: string, choic
   const outcome = check ? choice.check?.outcomes?.[check.degree] : undefined
   const response = outcome ? outcome.response : choice.response
   const nextBookmarkId = outcome ? outcome.nextBookmarkId : choice.nextBookmarkId
+  const objectiveIds = (outcome ? outcome.completeObjectiveIds : choice.completeObjectiveIds) ?? []
+  validateAdventureObjectiveIds(adventure, objectiveIds)
   if (nextBookmarkId && !adventure.bookmarks.some(bookmark => bookmark.id === nextBookmarkId))
     throw new Error('Next scene is no longer available. Edit the choice.')
   const now = Date.now()
@@ -97,6 +110,7 @@ export function takeAdventureChoice(adventure: Adventure, sceneId: string, choic
     check: { ...check, sceneId: scene.id, choiceId: choice.id } })
   if (response.trim()) next = addAdventureJournal(next, { id: `${entryId}:response`, kind: 'note', page: scene.page,
     text: response, createdAt: now })
+  for (const id of objectiveIds) next = setAdventureObjectiveCompleted(next, id, true)
   return selectAdventureScene(next, nextBookmarkId ?? scene.id)
 }
 export function addAdventureJournal(adventure: Adventure, entry: AdventureJournalEntry): Adventure {

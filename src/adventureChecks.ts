@@ -3,7 +3,7 @@ export type AdventureDegree = typeof ADVENTURE_DEGREES[number]
 export const ADVENTURE_DEGREE_LABELS: Record<AdventureDegree, string> = {
   'critical-failure': 'Critical failure', failure: 'Failure', success: 'Success', 'critical-success': 'Critical success',
 }
-export interface AdventureOutcome { response: string; nextBookmarkId?: string }
+export interface AdventureOutcome { response: string; nextBookmarkId?: string; completeObjectiveIds?: string[] }
 export interface AdventureCheck {
   statistic: string
   dc: number

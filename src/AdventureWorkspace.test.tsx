@@ -151,6 +151,85 @@ async function authorCheck() {
   await act(async () => button('Add choice to Gate').click())
 }
 
+it('authors, edits and persists quest objectives, navigates to linked scenes and confirms removal', async () => {
+  mocks.adventures = [beginAdventureSession({ ...book(), bookmarks: [
+    { id: 'gate', label: 'Gate', page: 1, notes: '' }, { id: 'yard', label: 'Courtyard', page: 2, notes: '' },
+  ] })]
+  await render()
+  await fill('Objective title', 'Find key')
+  await fill('Objective notes', 'Search courtyard.')
+  await fill('Objective scene', 'yard')
+  await act(async () => button('Add objective').click())
+  const id = mocks.adventures[0].objectives![0].id
+  await act(async () => field('Complete objective Find key').click())
+  await act(async () => button('Edit objective: Find key').click())
+  await fill('Objective title', 'Find brass key')
+  await act(async () => button('Save objective changes').click())
+  expect(mocks.adventures[0].session?.completedObjectives).toEqual([id])
+  await act(async () => button('Go to objective scene: Find brass key').click())
+  expect(mocks.adventures[0].session?.activeLocationId).toBe('yard')
+  await act(async () => root.unmount())
+  root = createRoot(container)
+  await act(async () => root.render(<AdventureWorkspace initialFocus={{ id: 'book', page: 2 }} onOpenEncounter={mocks.open} />))
+  expect((field('Complete objective Find brass key') as HTMLInputElement).checked).toBe(true)
+  expect(container.querySelector('[aria-label="Adventure quest log"]')?.textContent).toContain('1 / 1 completed')
+  vi.mocked(window.confirm).mockReturnValueOnce(false)
+  await act(async () => button('Remove objective: Find brass key').click())
+  expect(mocks.adventures[0].objectives).toHaveLength(1)
+  await act(async () => button('Remove objective: Find brass key').click())
+  expect(mocks.adventures[0].objectives).toEqual([])
+  expect(mocks.adventures[0].session?.completedObjectives).toEqual([])
+})
+
+it('retains failed objective drafts and manual completion until storage succeeds', async () => {
+  mocks.adventures = [beginAdventureSession(book())]
+  await render()
+  await fill('Objective title', 'Find key')
+  mocks.saveFailure = true
+  await act(async () => button('Add objective').click())
+  expect(field('Objective title').value).toBe('Find key')
+  expect(mocks.adventures[0].objectives).toBeUndefined()
+  expect(container.textContent).toContain('Storage full')
+  mocks.saveFailure = false
+  await act(async () => button('Add objective').click())
+  mocks.saveFailure = true
+  await act(async () => field('Complete objective Find key').click())
+  expect(mocks.adventures[0].session?.completedObjectives).toBeUndefined()
+  expect((field('Complete objective Find key') as HTMLInputElement).checked).toBe(false)
+})
+
+it('authors choice and check outcome objective links and retries failed completion without rerolling', async () => {
+  mocks.adventures = [beginAdventureSession({ ...book(), objectives: [
+    { id: 'key', title: 'Find key', notes: '' }, { id: 'gate-open', title: 'Open gate', notes: '' },
+  ], bookmarks: [{ id: 'gate', label: 'Gate', page: 1, notes: '' }] })]
+  await render()
+  await fill('Choice label for Gate', 'Search courtyard')
+  await act(async () => field('Choice objectives for Gate: Find key').click())
+  await act(async () => button('Add choice to Gate').click())
+  await act(async () => button('Ask: Search courtyard').click())
+  expect(mocks.adventures[0].session?.completedObjectives).toEqual(['key'])
+  await fill('Choice label for Gate', 'Pick lock')
+  await act(async () => field('Require a check for Gate').click())
+  await fill('Check statistic for Gate', 'Thievery')
+  await fill('Check DC for Gate', '20')
+  await act(async () => field('Custom success outcome for Gate').click())
+  await act(async () => field('Success objectives for Gate: Open gate').click())
+  await act(async () => button('Add choice to Gate').click())
+  await fill('Check modifier', '10')
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0.45)
+  mocks.saveFailure = true
+  await act(async () => button('Roll Thievery (DC 20): Pick lock').click())
+  expect(mocks.adventures[0].session?.completedObjectives).toEqual(['key'])
+  expect(mocks.adventures[0].session?.journal).toHaveLength(1)
+  mocks.saveFailure = false
+  await act(async () => button('Retry Thievery (DC 20): Pick lock').click())
+  expect(mocks.adventures[0].session?.completedObjectives).toEqual(['key', 'gate-open'])
+  expect(random).toHaveBeenCalledTimes(1)
+  expect(mocks.adventures[0].session?.journal[2].check).toMatchObject({ die: 10, degree: 'success' })
+  await act(async () => button('Edit choice: Pick lock').click())
+  expect((field('Success objectives for Gate: Open gate') as HTMLInputElement).checked).toBe(true)
+})
+
 it('authors, edits and plays checks with saved roll details and outcome scene branches', async () => {
   mocks.adventures = [beginAdventureSession({ ...book(), bookmarks: [
     { id: 'gate', label: 'Gate', page: 1, notes: '' }, { id: 'yard', label: 'Courtyard', page: 2, notes: '' },

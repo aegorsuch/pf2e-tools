@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { addAdventureChoice, removeAdventureBookmark, updateAdventureChoice, type Adventure } from './adventures'
+import { addAdventureChoice, removeAdventureBookmark, updateAdventureChoice, addAdventureObjective,
+  updateAdventureObjective, removeAdventureObjective, type Adventure } from './adventures'
 import { resolveAdventureCheck } from './adventureChecks'
 import {
   addAdventureJournal, adventureIdFromHistory, beginAdventureSession, buildAdventureGmRequest,
@@ -7,6 +8,7 @@ import {
   activeAdventureScene, selectAdventureScene, takeAdventureChoice,
   startAdventureScene,
   adventureSceneNeighbors, moveAdventureScene,
+  setAdventureObjectiveCompleted,
 } from './adventureSession'
 import { validateAdventureGmRequest } from './adventureGmProtocol'
 
@@ -28,6 +30,79 @@ const checkChoice = () => ({ id: 'climb', kind: 'action' as const, label: 'Climb
     failure: { response: 'failure response', nextBookmarkId: 'other' },
     'critical-failure': { response: 'critical-failure response' },
   } } })
+const objective = () => ({ id: 'key', title: 'Find the key', notes: 'Search the courtyard.', sceneId: 'yard' })
+const quest = () => addAdventureObjective(guided(), objective())
+it('authors and edits objectives without changing saved completion or unrelated progress', () => {
+  const original = setAdventureObjectiveCompleted(quest(), 'key', true)
+  const next = updateAdventureObjective(original, { ...objective(), title: ' Open the gate ', notes: ' Updated notes ' })
+  expect(next.objectives?.[0]).toMatchObject({ title: 'Open the gate', notes: 'Updated notes', sceneId: 'yard' })
+  expect(next.session).toBe(original.session)
+  expect(setAdventureObjectiveCompleted(next, 'key', true)).toBe(next)
+  expect(setAdventureObjectiveCompleted(next, 'key', false).session?.completedObjectives).toEqual([])
+  expect(JSON.parse(JSON.stringify(next)).session.completedObjectives).toEqual(['key'])
+})
+it('rejects invalid, duplicate, excessive and stale objective definitions and links', () => {
+  const original = quest()
+  for (const changed of [{ title: '' }, { title: 'x'.repeat(201) }, { notes: 'x'.repeat(2001) }, { sceneId: 'missing' }])
+    expect(() => addAdventureObjective(guided(), { ...objective(), ...changed })).toThrow()
+  expect(() => addAdventureObjective(original, objective())).toThrow('already exists')
+  expect(() => addAdventureObjective({ ...guided(), objectives: Array.from({ length: 100 }, (_, i) =>
+    ({ ...objective(), id: String(i) })) }, objective())).toThrow('100 objectives')
+  expect(() => updateAdventureObjective(guided(), objective())).toThrow('no longer available')
+  expect(() => setAdventureObjectiveCompleted(guided(), 'key', true)).toThrow('no longer available')
+  expect(() => addAdventureChoice(original, 'gate', { ...checkChoice(), completeObjectiveIds: ['key', 'key'] })).toThrow('duplicates')
+  expect(() => addAdventureChoice(original, 'gate', { ...checkChoice(), completeObjectiveIds: ['missing'] })).toThrow('no longer available')
+  expect(() => addAdventureChoice(original, 'gate', { ...checkChoice(), check: { statistic: 'Athletics', dc: 20,
+    outcomes: { success: { response: '', completeObjectiveIds: ['missing'] } } } })).toThrow('no longer available')
+})
+it('completes action objectives atomically and never duplicates completion when replaying a saved turn', () => {
+  const original = addAdventureChoice(quest(), 'gate', { id: 'find', kind: 'action', label: 'Find key', response: 'Found it.',
+    completeObjectiveIds: ['key'], nextBookmarkId: 'yard' })
+  const next = takeAdventureChoice(original, 'gate', 'find', 'turn')
+  expect(next.session?.completedObjectives).toEqual(['key'])
+  expect(next.session?.journal.map(entry => entry.text)).toEqual(['Find key', 'Found it.'])
+  expect(next.session?.activeLocationId).toBe('yard')
+  expect(takeAdventureChoice(next, 'gate', 'find', 'turn')).toBe(next)
+  expect(original.session?.completedObjectives).toBeUndefined()
+})
+it.each([['success', ['key']], ['failure', []], ['critical-success', ['other-goal']]] as const)(
+  'uses only objectives from the selected %s outcome, with defaults only for missing overrides', (degree, ids) => {
+    const original = addAdventureChoice(addAdventureObjective(quest(), { ...objective(), id: 'other-goal' }), 'gate',
+      { ...checkChoice(), completeObjectiveIds: ['other-goal'], check: { statistic: 'Athletics', dc: 20, outcomes: {
+        success: { response: 'Key found.', completeObjectiveIds: ['key'] }, failure: { response: '' },
+      } } })
+    const modifier = degree === 'success' ? 10 : degree === 'failure' ? 9 : 20
+    const next = takeAdventureChoice(original, 'gate', 'climb', 'turn', { die: 10, modifier })
+    expect(next.session?.completedObjectives ?? []).toEqual(ids)
+  })
+it('rejects stale objective links and changed pending-roll completion links without partially saving', () => {
+  const choice = { ...checkChoice(), completeObjectiveIds: ['key'], check: { statistic: 'Athletics', dc: 20 } }
+  const original = addAdventureChoice(quest(), 'gate', choice)
+  const edited = updateAdventureChoice(original, 'gate', { ...choice, completeObjectiveIds: [] })
+  expect(() => takeAdventureChoice(edited, 'gate', 'climb', 'turn', { die: 10, modifier: 30 }, choice)).toThrow('Choice changed')
+  expect(() => takeAdventureChoice({ ...original, objectives: [] }, 'gate', 'climb', 'turn',
+    { die: 10, modifier: 30 })).toThrow('no longer available')
+  const full = { ...original, session: { ...original.session!, journal: Array.from({ length: 999 }, (_, i) =>
+    ({ id: String(i), kind: 'note' as const, page: 2, text: 'Saved', createdAt: 1 })) } }
+  expect(() => takeAdventureChoice(full, 'gate', 'climb', 'turn', { die: 10, modifier: 30 })).toThrow('1,000')
+  expect(full.session.completedObjectives).toBeUndefined()
+  expect(full.session.journal).toHaveLength(999)
+})
+it('cleans removed objective links and completion while preserving historical journal and unrelated goals', () => {
+  const original = setAdventureObjectiveCompleted(addAdventureChoice(quest(), 'gate', { ...checkChoice(),
+    completeObjectiveIds: ['key'], check: { statistic: 'Athletics', dc: 20,
+      outcomes: { success: { response: 'Found key.', completeObjectiveIds: ['key'] } } } }), 'key', true)
+  const sceneRemoved = removeAdventureBookmark(original, 'yard')
+  expect(sceneRemoved.objectives?.[0].sceneId).toBeUndefined()
+  expect(sceneRemoved.session?.completedObjectives).toEqual(['key'])
+  const next = removeAdventureObjective(addAdventureJournal(original,
+    { id: 'history', kind: 'note', page: 2, text: 'Found key.', createdAt: 1 }), 'key')
+  expect(next.objectives).toEqual([])
+  expect(next.session?.completedObjectives).toEqual([])
+  expect(next.bookmarks[0].choices?.at(-1)).toMatchObject({ completeObjectiveIds: [],
+    check: { outcomes: { success: { response: 'Found key.', completeObjectiveIds: [] } } } })
+  expect(next.session?.journal[0].text).toBe('Found key.')
+})
 it.each([
   [10, 20, 'critical-success'], [10, 10, 'success'], [10, 9, 'failure'], [10, 0, 'critical-failure'],
   [20, -20, 'failure'], [20, 0, 'critical-success'], [1, 29, 'success'], [1, 19, 'failure'],

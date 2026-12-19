@@ -5,8 +5,9 @@ import { addAdventureChoice, updateAdventureChoice, type Adventure, type Adventu
 import {
   ADVENTURE_DEGREES, ADVENTURE_DEGREE_LABELS, type AdventureDegree, type AdventureOutcome,
 } from './adventureChecks'
+import { AdventureObjectivePicker } from './AdventureObjectives'
 
-interface OutcomeDraft { enabled: boolean; response: string; nextBookmarkId: string }
+interface OutcomeDraft { enabled: boolean; response: string; nextBookmarkId: string; completeObjectiveIds: string[] }
 
 export function AdventureChoices({ adventure, bookmark, onChange }: {
   adventure: Adventure; bookmark: AdventureBookmark; onChange: (change: (adventure: Adventure) => Adventure) => Promise<boolean>
@@ -21,8 +22,9 @@ export function AdventureChoices({ adventure, bookmark, onChange }: {
   const [statistic, setStatistic] = useState('')
   const [dc, setDc] = useState('15')
   const [outcomes, setOutcomes] = useState<Partial<Record<AdventureDegree, OutcomeDraft>>>({})
+  const [completeObjectiveIds, setCompleteObjectiveIds] = useState<string[]>([])
   const updateOutcome = (degree: AdventureDegree, fields: Partial<OutcomeDraft>) => setOutcomes(current => ({
-    ...current, [degree]: { enabled: false, response: '', nextBookmarkId: '', ...current[degree], ...fields },
+    ...current, [degree]: { enabled: false, response: '', nextBookmarkId: '', completeObjectiveIds: [], ...current[degree], ...fields },
   }))
   return <details className="adventure-choice-editor">
     <summary>Question / action choices for {bookmark.label}</summary>
@@ -30,23 +32,29 @@ export function AdventureChoices({ adventure, bookmark, onChange }: {
       <strong>{choice.kind === 'question' ? 'Question' : 'Action'}: {choice.label}</strong>
       {choice.response && <p>{choice.response}</p>}
       {choice.nextBookmarkId && <span>Next: {adventure.bookmarks.find(item => item.id === choice.nextBookmarkId)?.label ?? 'Unavailable scene'}</span>}
+      {!!choice.completeObjectiveIds?.length && <p>Default objectives: {choice.completeObjectiveIds.map(id =>
+        adventure.objectives?.find(objective => objective.id === id)?.title ?? 'Unavailable objective').join(', ')}</p>}
       {choice.check && <details><summary>{choice.check.statistic} - DC {choice.check.dc}</summary>
         <ul>{ADVENTURE_DEGREES.map(degree => {
           const outcome = choice.check?.outcomes?.[degree]
           return outcome && <li key={degree}><strong>{ADVENTURE_DEGREE_LABELS[degree]}</strong>
             <p>{outcome.response}</p>
             {outcome.nextBookmarkId && <span>Next: {adventure.bookmarks.find(item => item.id === outcome.nextBookmarkId)?.label ?? 'Unavailable scene'}</span>}
+            {!!outcome.completeObjectiveIds?.length && <p>Completes: {outcome.completeObjectiveIds.map(id =>
+              adventure.objectives?.find(objective => objective.id === id)?.title ?? 'Unavailable objective').join(', ')}</p>}
           </li>
         })}</ul>
       </details>}
       <button type="button" disabled={saving} onClick={() => {
         setEditingId(choice.id); setKind(choice.kind); setLabel(choice.label); setResponse(choice.response)
         setNextBookmarkId(choice.nextBookmarkId ?? ''); setHasCheck(Boolean(choice.check))
+        setCompleteObjectiveIds(choice.completeObjectiveIds ?? [])
         setStatistic(choice.check?.statistic ?? ''); setDc(String(choice.check?.dc ?? 15))
         const drafts: Partial<Record<AdventureDegree, OutcomeDraft>> = {}
         for (const degree of ADVENTURE_DEGREES) {
           const outcome = choice.check?.outcomes?.[degree]
-          if (outcome) drafts[degree] = { enabled: true, response: outcome.response, nextBookmarkId: outcome.nextBookmarkId ?? '' }
+          if (outcome) drafts[degree] = { enabled: true, response: outcome.response, nextBookmarkId: outcome.nextBookmarkId ?? '',
+            completeObjectiveIds: outcome.completeObjectiveIds ?? [] }
         }
         setOutcomes(drafts)
       }}>Edit choice: {choice.label}</button>
@@ -59,13 +67,15 @@ export function AdventureChoices({ adventure, bookmark, onChange }: {
     <form onSubmit={async event => {
       event.preventDefault()
       const choice: AdventureChoice = { id: editingId ?? newId(), kind, label, response, ...(nextBookmarkId ? { nextBookmarkId } : {}) }
+      if (completeObjectiveIds.length) choice.completeObjectiveIds = completeObjectiveIds
       const submittedOutcomes = outcomes
       if (hasCheck) {
         const branches: Partial<Record<AdventureDegree, AdventureOutcome>> = {}
         for (const degree of ADVENTURE_DEGREES) {
           const draft = outcomes[degree]
           if (draft?.enabled) branches[degree] = { response: draft.response,
-            ...(draft.nextBookmarkId ? { nextBookmarkId: draft.nextBookmarkId } : {}) }
+            ...(draft.nextBookmarkId ? { nextBookmarkId: draft.nextBookmarkId } : {}),
+            ...(draft.completeObjectiveIds.length ? { completeObjectiveIds: draft.completeObjectiveIds } : {}) }
         }
         choice.check = { statistic, dc: Number(dc), outcomes: branches }
       }
@@ -76,6 +86,7 @@ export function AdventureChoices({ adventure, bookmark, onChange }: {
           setLabel(current => current === choice.label ? '' : current)
           setResponse(current => current === choice.response ? '' : current)
           setOutcomes(current => current === submittedOutcomes ? {} : current)
+          setCompleteObjectiveIds(current => current === completeObjectiveIds ? [] : current)
           setEditingId(undefined)
         }
       } finally { setSaving(false) }
@@ -89,6 +100,8 @@ export function AdventureChoices({ adventure, bookmark, onChange }: {
         <option value="">Stay in this scene</option>
         {adventure.bookmarks.map(item => <option key={item.id} value={item.id}>{item.label} (p. {item.page})</option>)}
       </select></label>
+      <AdventureObjectivePicker objectives={adventure.objectives ?? []} selected={completeObjectiveIds}
+        label={`Choice objectives for ${bookmark.label}`} onChange={setCompleteObjectiveIds} />
       <label className="adventure-choice-toggle"><input type="checkbox" checked={hasCheck} onChange={event => setHasCheck(event.target.checked)} />
         Require a check for {bookmark.label}</label>
       {hasCheck && <>
@@ -109,6 +122,8 @@ export function AdventureChoices({ adventure, bookmark, onChange }: {
                   <option value="">Stay in this scene</option>
                   {adventure.bookmarks.map(item => <option key={item.id} value={item.id}>{item.label} (p. {item.page})</option>)}
                 </select></label>
+                <AdventureObjectivePicker objectives={adventure.objectives ?? []} selected={draft.completeObjectiveIds}
+                  label={`${name} objectives for ${bookmark.label}`} onChange={ids => updateOutcome(degree, { completeObjectiveIds: ids })} />
               </>}
             </div>
           })}
@@ -116,7 +131,7 @@ export function AdventureChoices({ adventure, bookmark, onChange }: {
       </>}
       <button disabled={saving}>{editingId ? `Save choice changes for ${bookmark.label}` : `Add choice to ${bookmark.label}`}</button>
       {editingId && <button type="button" disabled={saving} onClick={() => {
-        setEditingId(undefined); setLabel(''); setResponse(''); setNextBookmarkId(''); setHasCheck(false); setOutcomes({})
+        setEditingId(undefined); setLabel(''); setResponse(''); setNextBookmarkId(''); setHasCheck(false); setOutcomes({}); setCompleteObjectiveIds([])
       }}>Cancel choice edit</button>}
     </form>
   </details>

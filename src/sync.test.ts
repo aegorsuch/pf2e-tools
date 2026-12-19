@@ -213,12 +213,14 @@ describe('authentication', () => {
 })
 
 describe('adventure progress sync', () => {
-  it('backs up journal, scenes and completion without reading or uploading original PDFs', async () => {
+  it('backs up journal, scenes, objectives and completion without reading or uploading original PDFs', async () => {
     const body: Adventure = { id: 'adventure', title: 'Gate', fileName: 'gate.pdf', pageCount: 3, currentPage: 2,
       canCopy: true, status: 'in-progress', notes: 'Saved', pdfHash: 'verified-fingerprint', updatedAt: 30,
-      bookmarks: [{ id: 'gate', page: 2, label: 'Gate', notes: 'GM notes', prompt: 'A gate.' }],
+      objectives: [{ id: 'key', title: 'Find key', notes: 'Search gate.', sceneId: 'gate' }],
+      bookmarks: [{ id: 'gate', page: 2, label: 'Gate', notes: 'GM notes', prompt: 'A gate.',
+        choices: [{ id: 'search', kind: 'action', label: 'Search', response: '', completeObjectiveIds: ['key'] }] }],
       session: { startedAt: 1, gmConsent: false, partyIds: ['hero'], completedLocations: ['gate'],
-        journal: [{ id: 'note', kind: 'note', text: 'Reached gate', createdAt: 1, page: 2 }] } }
+        completedObjectives: ['key'], journal: [{ id: 'note', kind: 'note', text: 'Reached gate', createdAt: 1, page: 2 }] } }
     const getFile = vi.fn()
     Object.assign(database, {
       characters: { orderBy: () => ({ primaryKeys: async () => [], keys: async () => [] }), bulkGet: async () => [] },
@@ -253,7 +255,8 @@ describe('adventure progress sync', () => {
     const { applyRemoteRows } = await import('./sync')
     await applyRemoteRows('adventures', [{ id: 'book', updatedAt: 20 }])
     expect(target.put).not.toHaveBeenCalled()
-    const remote = { id: 'book', updatedAt: 40, session: { journal: [{ text: 'Cloud' }] } }
+    const remote = { id: 'book', updatedAt: 40, objectives: [{ id: 'key', title: 'Find key', notes: '' }],
+      session: { journal: [{ text: 'Cloud' }], completedObjectives: ['key'] } }
     await applyRemoteRows('adventures', [remote])
     expect(target.put).toHaveBeenCalledWith(remote)
   })

@@ -10,6 +10,7 @@ import {
   activeAdventureScene, selectAdventureScene, takeAdventureChoice,
   adventureSceneNeighbors, moveAdventureScene,
   orderedAdventureScenes,
+  setAdventureObjectiveCompleted,
 } from './adventureSession'
 import type { AdventureGmRequest } from './adventureGmProtocol'
 
@@ -209,6 +210,22 @@ export function AdventurePlay({ adventure, characters, sourceText, onChange, onP
           {error && <p role="alert">{error}</p>}
         </section>
         <aside className="adventure-play-tools" aria-label="Adventure play controls">
+          {!!adventure.objectives?.length && <section aria-label="Adventure quest log" className="adventure-quest-log">
+            <h4>Objectives</h4>
+            <p>{adventure.objectives.filter(objective => session.completedObjectives?.includes(objective.id)).length}
+              {' / '}{adventure.objectives.length} completed</p>
+            <ul>{adventure.objectives.map(objective => <li key={objective.id}>
+              <label className="adventure-play-location"><input type="checkbox"
+                checked={session.completedObjectives?.includes(objective.id) ?? false}
+                onChange={event => {
+                  const completed = event.target.checked
+                  void onChange(value => setAdventureObjectiveCompleted(value, objective.id, completed))
+                }} />Complete objective {objective.title}</label>
+              {objective.notes && <details><summary>Objective notes: {objective.title}</summary><p>{objective.notes}</p></details>}
+              {objective.sceneId && <button type="button" disabled={busy || choosing || Boolean(pendingCheck)}
+                onClick={() => void onChange(value => selectAdventureScene(value, objective.sceneId ?? ''))}>Go to objective scene: {objective.title}</button>}
+            </li>)}</ul>
+          </section>}
           <h4>Party</h4>
           <label>Party character<select value={partyId} onChange={event => setPartyId(event.target.value)}>
             <option value="">Select character</option>

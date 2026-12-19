@@ -14,6 +14,7 @@ import {
 import './AdventureWorkspace.css'
 import { AdventurePlay } from './AdventurePlay'
 import { AdventureChoices } from './AdventureChoices'
+import { AdventureObjectives } from './AdventureObjectives'
 import { selectAdventureScene, startAdventureScene } from './adventureSession'
 import type { Character } from './types'
 
@@ -319,6 +320,7 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
             if (notesDraft !== null && await onChange(value => ({ ...value, notes: notesDraft })))
               setNotesDraft(current => current === notesDraft ? null : current)
           }} /></label>
+        <AdventureObjectives adventure={adventure} onChange={onChange} />
         <h4>Bookmarks</h4>
         <form onSubmit={async event => {
           event.preventDefault()
