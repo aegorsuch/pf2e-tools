@@ -105,6 +105,7 @@ vi.mock('./adventurePdfStorage', () => ({
   uploadAdventurePdf: mocks.pdfUpload, downloadAdventurePdf: mocks.pdfDownload, removeAdventurePdfBackup: mocks.pdfRemove,
 }))
 import { AdventureWorkspace } from './AdventureWorkspace'
+import { AdventurePlay } from './AdventurePlay'
 
 let container: HTMLDivElement
 let root: Root
@@ -537,6 +538,96 @@ it('retains current scene and action draft when navigation cannot be saved', asy
   expect(field('Adventure action or note').value).toBe('Inspect the gate.')
   expect(container.textContent).toContain('Storage full')
   expect(button('Next saved scene').disabled).toBe(false)
+})
+
+it('keeps separate action and note drafts across same-page and later scenes', async () => {
+  mocks.adventures = [beginAdventureSession({ ...book(), bookmarks: [
+    { id: 'gate', label: 'Gate', page: 1, notes: '' },
+    { id: 'guard', label: 'Guard', page: 1, notes: '' },
+    { id: 'yard', label: 'Courtyard', page: 2, notes: '' },
+  ] })]
+  await render()
+  await fill('Entry type', 'note')
+  await fill('Adventure action or note', 'The gate is locked.')
+  await act(async () => button('Next saved scene').click())
+  expect(field('Adventure action or note').value).toBe('')
+  expect(field('Entry type').value).toBe('player')
+  expect(button('Record entry').disabled).toBe(true)
+  await fill('Adventure action or note', 'Ask the guard for a key.')
+  await act(async () => button('Next saved scene').click())
+  expect(field('Adventure action or note').value).toBe('')
+  await fill('Adventure action or note', 'Inspect the courtyard.')
+  await act(async () => button('Previous saved scene').click())
+  expect(field('Adventure action or note').value).toBe('Ask the guard for a key.')
+  await act(async () => button('Previous saved scene').click())
+  expect(field('Adventure action or note').value).toBe('The gate is locked.')
+  expect(field('Entry type').value).toBe('note')
+  await act(async () => button('Record entry').click())
+  expect(mocks.adventures[0].session?.journal).toMatchObject([{ page: 1, kind: 'note', text: 'The gate is locked.' }])
+  expect(field('Entry type').value).toBe('note')
+  await act(async () => button('Next saved scene').click())
+  expect(field('Adventure action or note').value).toBe('Ask the guard for a key.')
+})
+
+it('keeps page-specific drafts when an adventure has no saved scenes', async () => {
+  mocks.adventures = [beginAdventureSession(book())]
+  await render()
+  await fill('Adventure action or note', 'Inspect page one.')
+  await act(async () => button('Next page').click())
+  expect(field('Adventure action or note').value).toBe('')
+  await fill('Adventure action or note', 'Inspect page two.')
+  await act(async () => button('Previous page').click())
+  expect(field('Adventure action or note').value).toBe('Inspect page one.')
+  await act(async () => button('Record entry').click())
+  expect(mocks.adventures[0].session?.journal).toMatchObject([{ page: 1, text: 'Inspect page one.' }])
+  await act(async () => button('Next page').click())
+  expect(field('Adventure action or note').value).toBe('Inspect page two.')
+})
+
+it('prevents duplicate journal submissions and preserves edits made during a save', async () => {
+  let saved = beginAdventureSession(book())
+  let release!: () => void
+  const waiting = new Promise<void>(resolve => { release = resolve })
+  const change = vi.fn(async (transform: (adventure: Adventure) => Adventure) => {
+    await waiting
+    saved = transform(saved)
+    return true
+  })
+  await act(async () => root.render(<AdventurePlay adventure={saved} characters={[]} encounters={[]}
+    onChange={change} onPage={() => {}} onOpenEncounter={mocks.open} />))
+  await fill('Adventure action or note', 'Inspect the gate.')
+  const form = field('Adventure action or note').closest('form')!
+  await act(async () => {
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  })
+  expect(change).toHaveBeenCalledOnce()
+  expect(button('Record entry').disabled).toBe(true)
+  await fill('Adventure action or note', 'Ask the guard.')
+  await act(async () => { release(); await waiting })
+  expect(saved.session?.journal).toMatchObject([{ text: 'Inspect the gate.', page: 1 }])
+  expect(saved.session?.journal).toHaveLength(1)
+  expect(field('Adventure action or note').value).toBe('Ask the guard.')
+  expect(button('Record entry').disabled).toBe(false)
+})
+
+it('retains a journal draft and its type after a failed save, then records it once on retry', async () => {
+  mocks.adventures = [beginAdventureSession(book())]
+  await render()
+  await fill('Entry type', 'note')
+  await fill('Adventure action or note', 'The guard needs a name.')
+  mocks.saveFailure = true
+  await act(async () => button('Record entry').click())
+  expect(mocks.adventures[0].session?.journal).toEqual([])
+  expect(field('Adventure action or note').value).toBe('The guard needs a name.')
+  expect(field('Entry type').value).toBe('note')
+  expect(container.textContent).toContain('Storage full')
+  expect(button('Record entry').disabled).toBe(false)
+  mocks.saveFailure = false
+  await act(async () => button('Record entry').click())
+  expect(mocks.adventures[0].session?.journal).toMatchObject([{ kind: 'note', text: 'The guard needs a name.' }])
+  expect(mocks.adventures[0].session?.journal).toHaveLength(1)
+  expect(field('Adventure action or note').value).toBe('')
 })
 
 it('creates and plays a scene from current PDF text without separate bookmark setup or AI', async () => {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { newId } from './db'
 import { confirmRemoval } from './confirmRemoval'
 import type { Adventure, AdventureChoice } from './adventures'
@@ -15,14 +15,69 @@ import {
 } from './adventureSession'
 
 type Change = (transform: (adventure: Adventure) => Adventure) => Promise<boolean>
+type JournalDraft = { text: string; kind: 'player' | 'note' }
+function AdventureJournalComposer({ sceneId, page, disabled, onChange }: {
+  sceneId?: string; page: number; disabled: boolean; onChange: Change
+}) {
+  const [drafts, setDrafts] = useState<Record<string, JournalDraft>>({})
+  const [recording, setRecording] = useState(false)
+  const [error, setError] = useState('')
+  const saving = useRef(false)
+  const key = sceneId ? `scene:${sceneId}` : `page:${page}`
+  const draft = drafts[key] ?? { text: '', kind: 'player' }
+  const updateDraft = (change: Partial<JournalDraft>) => setDrafts(current => ({
+    ...current, [key]: { ...(current[key] ?? { text: '', kind: 'player' }), ...change },
+  }))
+  return <>
+    <div className="adventure-play-actions" aria-label="Adventure question and action prompts">
+      {[
+        ['Look around', 'I look around.'],
+        ['Investigate', 'I investigate the current location.'],
+        ['Ask about this place', 'What can you tell me about this place?'],
+        ['Ask about dangers', 'What dangers should we know about?'],
+      ].map(([label, prompt]) => <button key={label} type="button" disabled={disabled} onClick={() => {
+        const text = draft.text.trim() ? `${draft.text}\n${prompt}` : prompt
+        if (text.length > 2000) { setError('Action must be 2,000 characters or fewer.'); return }
+        setError('')
+        updateDraft({ text, kind: 'player' })
+      }}>{label}</button>)}
+    </div>
+    <form aria-busy={recording} onSubmit={async event => {
+      event.preventDefault()
+      if (disabled || saving.current) return
+      const { text, kind } = draft
+      const id = newId()
+      saving.current = true
+      setRecording(true)
+      setError('')
+      try {
+        if (await onChange(value => addAdventureJournal(value, { id, kind, text, page, createdAt: Date.now() })))
+          setDrafts(current => current[key]?.text === text && current[key]?.kind === kind
+            ? { ...current, [key]: { text: '', kind } } : current)
+      } finally {
+        saving.current = false
+        setRecording(false)
+      }
+    }}>
+      <label>Entry type<select value={draft.kind} onChange={event =>
+        updateDraft({ kind: event.target.value === 'note' ? 'note' : 'player' })}>
+        <option value="player">Player action</option><option value="note">GM / session note</option>
+      </select></label>
+      <label>Adventure action or note<textarea required maxLength={2000} value={draft.text}
+        onChange={event => updateDraft({ text: event.target.value })} /></label>
+      <div className="adventure-play-actions">
+        <button disabled={disabled || recording || !draft.text.trim()}>Record entry</button>
+      </div>
+    </form>
+    {error && <p role="alert">{error}</p>}
+  </>
+}
 export function AdventurePlay({ adventure, characters, onChange, onPage, encounters, onOpenEncounter }: {
   adventure: Adventure; characters: Pick<Character, 'id' | 'name' | 'level'>[]; onChange: Change; onPage: (page: number) => void
   encounters: Encounter[]; onOpenEncounter: (id: string) => void
 }) {
   const session = adventure.session
   const hasSession = Boolean(session)
-  const [action, setAction] = useState('')
-  const [kind, setKind] = useState<'player' | 'note'>('player')
   const [partyId, setPartyId] = useState('')
   const [modifier, setModifier] = useState('0')
   const [error, setError] = useState('')
@@ -135,34 +190,8 @@ export function AdventurePlay({ adventure, characters, onChange, onPage, encount
             </li>)}
           </ol>
           {session.journal.length > visibleEntries && <button type="button" onClick={() => setVisibleEntries(value => value + 50)}>Show older entries</button>}
-          <div className="adventure-play-actions" aria-label="Adventure question and action prompts">
-            {[
-              ['Look around', 'I look around.'],
-              ['Investigate', 'I investigate the current location.'],
-              ['Ask about this place', 'What can you tell me about this place?'],
-              ['Ask about dangers', 'What dangers should we know about?'],
-            ].map(([label, prompt]) => <button key={label} type="button" disabled={choosing} onClick={() => {
-              const text = action.trim() ? `${action}\n${prompt}` : prompt
-              if (text.length > 2000) { setError('Action must be 2,000 characters or fewer.'); return }
-              setError('')
-              setKind('player')
-              setAction(text)
-            }}>{label}</button>)}
-          </div>
-          <form onSubmit={async event => {
-            event.preventDefault()
-            const text = action, id = newId()
-            if (await onChange(value => addAdventureJournal(value, { id, kind, text, page: adventure.currentPage, createdAt: Date.now() })))
-              setAction(current => current === text ? '' : current)
-          }}>
-            <label>Entry type<select value={kind} onChange={event => setKind(event.target.value === 'note' ? 'note' : 'player')}>
-              <option value="player">Player action</option><option value="note">GM / session note</option>
-            </select></label>
-            <label>Adventure action or note<textarea required maxLength={2000} value={action} onChange={event => setAction(event.target.value)} /></label>
-            <div className="adventure-play-actions">
-              <button>Record entry</button>
-            </div>
-          </form>
+          <AdventureJournalComposer sceneId={scene?.id} page={adventure.currentPage}
+            disabled={choosing} onChange={onChange} />
           {error && <p role="alert">{error}</p>}
         </section>
         <aside className="adventure-play-tools" aria-label="Adventure play controls">
