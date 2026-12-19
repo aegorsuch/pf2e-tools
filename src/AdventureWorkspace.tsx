@@ -26,15 +26,15 @@ type AdventureChange = (change: (adventure: Adventure) => Adventure) => Promise<
 export interface AdventureFocus { id: string; page: number }
 const message = (error: unknown) => error instanceof Error ? error.message : String(error)
 
-export function AdventureWorkspace({ initialFocus, initialId, onSelectAdventure, characters = [], onOpenEncounter }: {
+export function AdventureWorkspace({ initialFocus, initialId, onSelectAdventure, characters = [], onOpenEncounter, onOpenSavedEncounters }: {
   initialFocus?: AdventureFocus; initialId?: string; onSelectAdventure?: (id: string) => void
   characters?: Character[]; onOpenEncounter: (id: string) => void
+  onOpenSavedEncounters?: () => void
 }) {
   const [selectedId, setSelectedId] = useState(initialFocus?.id ?? initialId ?? '')
   const [error, setError] = useState('')
   const [importing, setImporting] = useState(false)
   const [pdfBusy, setPdfBusy] = useState(false)
-  const [gmConnection, setGmConnection] = useState('')
   const focused = useRef(false)
   const importInput = useRef<HTMLInputElement>(null)
   const result = useLiveQuery(async () => {
@@ -101,13 +101,13 @@ export function AdventureWorkspace({ initialFocus, initialId, onSelectAdventure,
         : 'Could not remove adventure: '}${message(error)}`)
     } finally { setPdfBusy(false) }
   }
-  return <section className="adventure-workspace" aria-label="Adventure PDFs">
+  return <section className="adventure-workspace" aria-label="Adventure library">
     <div className="adventure-library">
-      <h3>Adventure PDFs</h3>
-      <label>Adventure<select disabled={pdfBusy} value={selected?.id ?? ''} onChange={event => { setSelectedId(event.target.value); setError('') }}>
+      <h2>Adventures</h2>
+      <select aria-label="Adventure" disabled={pdfBusy} value={selected?.id ?? ''} onChange={event => { setSelectedId(event.target.value); setError('') }}>
         <option value="">Select adventure</option>
         {result?.adventures?.map(adventure => <option key={adventure.id} value={adventure.id}>{adventure.title}</option>)}
-      </select></label>
+      </select>
       <button type="button" className="icon-button" title="Import adventure PDF" aria-label="Import adventure PDF"
         disabled={importing || pdfBusy || !result?.adventures} onClick={() => importInput.current?.click()}><AddIcon /></button>
       <input ref={importInput} hidden aria-label="Import adventure PDF" type="file" accept="application/pdf,.pdf"
@@ -147,17 +147,8 @@ export function AdventureWorkspace({ initialFocus, initialId, onSelectAdventure,
       {selected && <button type="button" disabled={pdfBusy} onClick={() => confirmRemoval(
         `adventure "${selected.title}", its local PDF${selected.pdfBackup ? ', and its private PDF backup' : ''}`,
         () => void removeAdventure(selected))}>Delete adventure</button>}
+      {onOpenSavedEncounters && <button type="button" onClick={onOpenSavedEncounters}>Saved encounters</button>}
     </div>
-    {!selected && <details className="adventure-ai">
-      <summary>AI GM (optional)</summary>
-      <button type="button" onClick={async () => {
-        try {
-          const { adventureGmStatus } = await import('./adventureGm')
-          setGmConnection(await adventureGmStatus() ? 'AI GM ready' : 'AI GM unavailable: server-side OpenAI key is not configured.')
-        } catch (error) { setGmConnection(`AI GM unavailable: ${message(error)}`) }
-      }}>Check AI GM connection</button>
-      {gmConnection && <p role="status">{gmConnection}</p>}
-    </details>}
     {(error || result?.error) && <p role="alert">{error || result?.error}</p>}
     {importing && <p role="status">Importing PDF...</p>}
     {!result && <p role="status">Loading adventures...</p>}
@@ -281,7 +272,7 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
         onClick={() => void jump(adventure.currentPage + 1)}>Next page</button>
     </div>
     <AdventurePlay adventure={adventure} characters={characters} onChange={onChange} onPage={page => void jump(page)}
-      sourceText={ready ? selection || pageResult.text : ''} encounters={linked} onOpenEncounter={onOpenEncounter} />
+      encounters={linked} onOpenEncounter={onOpenEncounter} />
     <div className="adventure-reading-layout">
       <div className="adventure-document">
         <div className="adventure-crop-controls">

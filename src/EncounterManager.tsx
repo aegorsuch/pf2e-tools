@@ -57,17 +57,15 @@ export function EncounterManager({ characters }: { characters: Character[] }) {
     })
   }, [selectedId])
   return <section className="encounter-manager" aria-label="Adventure manager">
-    <div className="encounter-heading">
-      <h2>{view === 'adventures' ? 'Adventures' : 'Encounter tracker'}</h2>
-      {view === 'encounters' && <span>Saved on this device</span>}
-      {view === 'adventures'
-        ? <button type="button" onClick={() => setView('encounters')}>Saved encounters</button>
-        : <button type="button" onClick={() => { setAdventureFocus(undefined); setView('adventures') }}>Back to adventures</button>}
-    </div>
+    {view === 'encounters' && <div className="encounter-heading">
+      <h2>Encounter tracker</h2>
+      <span>Saved on this device</span>
+      <button type="button" onClick={() => { setAdventureFocus(undefined); setView('adventures') }}>Back to adventures</button>
+    </div>}
     {view === 'adventures' ? <Suspense fallback={<p role="status">Loading adventures...</p>}>
       {error && <p role="alert">{error}</p>}
       <AdventureWorkspace initialFocus={adventureFocus} initialId={adventureId} onSelectAdventure={rememberAdventure}
-        characters={characters} onOpenEncounter={openEncounter} />
+        characters={characters} onOpenEncounter={openEncounter} onOpenSavedEncounters={() => setView('encounters')} />
     </Suspense> : <>
     {(error || result?.error) && <p role="alert">{error || result?.error}</p>}
     {!result && <p role="status">Loading encounters...</p>}

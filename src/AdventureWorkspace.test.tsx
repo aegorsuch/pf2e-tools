@@ -159,7 +159,8 @@ function field(label: string) {
   const found = [...container.querySelectorAll('label')].find(value =>
     [...value.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent).join('') === label)
     ?.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea')
-    ?? [...container.querySelectorAll<HTMLInputElement>('input[aria-label]')].find(input => input.getAttribute('aria-label') === label)
+    ?? [...container.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input[aria-label], select[aria-label]')]
+      .find(input => input.getAttribute('aria-label') === label)
   if (!found) throw new Error(`Missing field: ${label}`)
   return found
 }
@@ -697,25 +698,33 @@ it('resumes saved adventure journal and page after unmount without restarting pr
   expect(container.textContent).toContain('1 journal entries')
 })
 
-it('requires explicit AI sharing and source selection, preserving failed turns for deduplicated retry', async () => {
+it('keeps selector beside Adventures without a PDF heading or AI controls in the library', async () => {
+  await render(false)
+  expect(container.querySelector('.adventure-library h2 + select')).toBe(field('Adventure'))
+  expect(container.textContent).not.toContain('Adventure PDFs')
+  expect(container.textContent).not.toContain('AI GM')
+  expect(mocks.gmStatus).not.toHaveBeenCalled()
+})
+
+it('removes AI controls from play while preserving saved AI data and manual journal entries', async () => {
+  const { queueAdventureGmTurn, buildAdventureGmRequest, setAdventureSource } = await import('./adventureSession')
+  let adventure = setAdventureSource(beginAdventureSession(book()), 1, 'The gate is locked.')
+  adventure = { ...adventure, session: { ...adventure.session!, gmConsent: true } }
+  const request = buildAdventureGmRequest(adventure, '00000000-0000-4000-8000-000000000003', 'Inspect the gate', [])
+  mocks.adventures[0] = queueAdventureGmTurn(adventure, request)
+  const pending = mocks.adventures[0].session?.pending
   await render()
-  await act(async () => button('Start saved adventure session').click())
-  const ai = container.querySelector<HTMLDetailsElement>('.adventure-play .adventure-ai')!
-  await act(async () => { ai.open = true; ai.dispatchEvent(new Event('toggle')) })
-  await fill('Adventure action or note', 'Inspect the gate')
-  expect(button('Ask AI GM').disabled).toBe(true)
-  const consent = container.querySelector<HTMLInputElement>('.adventure-ai-consent input')!
-  await act(async () => consent.click())
-  await act(async () => button('Use selected / current page text for GM').click())
-  mocks.gmTurn.mockRejectedValueOnce(new Error('Connection lost'))
-  await act(async () => button('Ask AI GM').click())
-  expect(mocks.adventures[0].session?.pending).toBeDefined()
-  expect(mocks.adventures[0].session?.journal).toHaveLength(1)
-  expect(container.textContent).toContain('Pending turn remains saved')
-  await act(async () => button('Retry pending turn').click())
-  expect(mocks.adventures[0].session?.pending).toBeUndefined()
+  expect(container.textContent).not.toContain('AI GM')
+  expect(container.textContent).not.toContain('Retry pending turn')
+  expect(container.querySelector('.adventure-ai')).toBeNull()
+  await fill('Adventure action or note', 'Check the hinges')
+  await submit('Adventure action or note')
+  expect(mocks.adventures[0].session?.pending).toEqual(pending)
+  expect(mocks.adventures[0].session?.gmConsent).toBe(true)
   expect(mocks.adventures[0].session?.journal).toHaveLength(2)
-  expect(mocks.gmTurn.mock.calls[0][0].requestId).toBe(mocks.gmTurn.mock.calls[1][0].requestId)
+  expect(mocks.adventures[0].session?.journal[1].text).toBe('Check the hinges')
+  expect(mocks.gmStatus).not.toHaveBeenCalled()
+  expect(mocks.gmTurn).not.toHaveBeenCalled()
 })
 
 it('reads saved scene prompts with collapsed GM notes and completion without checking AI', async () => {

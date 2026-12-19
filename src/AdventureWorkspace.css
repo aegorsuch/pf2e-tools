@@ -4,8 +4,8 @@
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
 }
 .adventure-library { padding-block: 1rem; border-bottom: 1px solid var(--border); }
-.adventure-library > label { flex: 1 1 14rem; min-width: 0; }
-.adventure-library select { width: 100%; min-width: 0; }
+.adventure-library h2 { margin: 0; }
+.adventure-library > select { flex: 1 1 14rem; min-width: 0; }
 .adventure-library > span { font-size: 0.85rem; }
 .adventure-page-controls { margin-block: 1rem; }
 .adventure-page-controls h3 { flex: 1 1 100%; overflow-wrap: anywhere; }
@@ -56,11 +56,8 @@
 .adventure-play-tools h4 { margin-block: 0.75rem 0.5rem; }
 .adventure-play-tools > label { margin-bottom: 0.5rem; }
 .adventure-play-tools li { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-block: 0.5rem; }
-.adventure-play-tools > .adventure-play-location, .adventure-play-tools > .adventure-ai-consent { display: flex; flex-direction: row; align-items: start; gap: 0.5rem; }
-.adventure-ai-consent { font-size: 0.85rem; }
-.adventure-ai { margin-block: 0.75rem; }
-.adventure-ai > summary { cursor: pointer; padding-block: 0.5rem; }
-.adventure-ai > label, .adventure-scenes .adventure-play-location { display: flex; flex-direction: row; gap: 0.5rem; align-items: start; }
+.adventure-play-tools > .adventure-play-location { display: flex; flex-direction: row; align-items: start; gap: 0.5rem; }
+.adventure-scenes .adventure-play-location { display: flex; flex-direction: row; gap: 0.5rem; align-items: start; }
 .adventure-scenes { margin-bottom: 1rem; }
 .adventure-scenes article { padding-block: 0.75rem; border-bottom: 1px solid var(--border); }
 .adventure-scenes h4 { margin-block: 0 0.5rem; }

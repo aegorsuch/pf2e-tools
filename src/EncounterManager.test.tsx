@@ -31,7 +31,8 @@ const initial = (): Encounter => ({ ...createEncounter('one', 'Ambush'),
 let container: HTMLDivElement
 let root: Root
 let current: Encounter
-beforeEach(() => {
+beforeEach(async () => {
+  await import('./AdventureWorkspace')
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   mocks.id = 0
   mocks.records = []
@@ -216,7 +217,10 @@ it('validates map uploads, preserves the existing map on invalid files, and rele
   const image = new Blob(['map'], { type: 'image/png' })
   const createUrl = vi.fn().mockReturnValue('blob:map')
   const revokeUrl = vi.fn()
-  vi.stubGlobal('URL', { createObjectURL: createUrl, revokeObjectURL: revokeUrl })
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL = createUrl
+    static revokeObjectURL = revokeUrl
+  })
   const bitmap = { close: vi.fn() }
   vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue(bitmap))
   await renderEditor()
@@ -317,9 +321,11 @@ it('opens adventures by default without inner tabs and retains saved encounter n
   await act(async () => root.render(<EncounterManager characters={[]} />))
   expect(container.querySelector('h2')?.textContent).toBe('Adventures')
   expect(container.querySelector('.encounter-workspace-tabs')).toBeNull()
-  expect(container.querySelector('[aria-label="Adventure PDFs"]')).not.toBeNull()
+  expect(container.querySelector('[aria-label="Adventure library"]')).not.toBeNull()
+  expect(container.querySelector('.adventure-library h2 + select')?.getAttribute('aria-label')).toBe('Adventure')
+  expect(container.textContent).not.toContain('Adventure PDFs')
   await act(async () => button('Saved encounters').click())
   expect(container.querySelector('.encounter-picker')).not.toBeNull()
   await act(async () => button('Back to adventures').click())
-  expect(container.querySelector('[aria-label="Adventure PDFs"]')).not.toBeNull()
+  expect(container.querySelector('[aria-label="Adventure library"]')).not.toBeNull()
 })
