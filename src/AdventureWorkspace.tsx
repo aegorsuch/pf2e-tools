@@ -5,6 +5,8 @@ import { confirmRemoval } from './confirmRemoval'
 import { createEncounter } from './encounters'
 import {
   addAdventureBookmark, adventureContext, adventurePage, adventurePdfError, linkAdventureEncounter, pageCrop,
+  captureAdventureScenePrompt, updateAdventureBookmark,
+  adventurePdfHash, deleteAdventureMetadata,
   type Adventure, type AdventureStatus, type PageCrop,
 } from './adventures'
 import './AdventureWorkspace.css'
@@ -26,7 +28,7 @@ export function AdventureWorkspace({ initialFocus, initialId, onSelectAdventure,
   const [gmConnection, setGmConnection] = useState('')
   const focused = useRef(false)
   const result = useLiveQuery(async () => {
-    try { return { adventures: await db.adventures.orderBy('updatedAt').reverse().toArray(), error: '' } }
+    try { return { adventures: (await db.adventures.orderBy('updatedAt').reverse().toArray()).filter(adventure => !adventure.deleted), error: '' } }
     catch (error) { return { adventures: null, error: `Could not load adventures: ${message(error)}` } }
   }, [])
   const selected = result?.adventures?.find(adventure => adventure.id === selectedId)
@@ -35,9 +37,9 @@ export function AdventureWorkspace({ initialFocus, initialId, onSelectAdventure,
     try {
       await db.transaction('rw', db.adventures, async () => {
         const latest = await db.adventures.get(selectedId)
-        if (!latest) throw new Error('The adventure is no longer available.')
+        if (!latest || latest.deleted) throw new Error('The adventure is no longer available.')
         const next = transform(latest)
-        if (next !== latest) await db.adventures.put({ ...next, updatedAt: Date.now() })
+        if (next !== latest) await db.adventures.put({ ...next, updatedAt: Math.max(Date.now(), latest.updatedAt + 1) })
       })
       return true
     } catch (error) { setError(`Could not save adventure: ${message(error)}`); return false }
@@ -53,13 +55,7 @@ export function AdventureWorkspace({ initialFocus, initialId, onSelectAdventure,
   return <section className="adventure-workspace" aria-label="Adventure PDFs">
     <div className="adventure-library">
       <h3>Adventure PDFs</h3>
-      <span>Private - saved on this device</span>
-      <button type="button" onClick={async () => {
-        try {
-          const { adventureGmStatus } = await import('./adventureGm')
-          setGmConnection(await adventureGmStatus() ? 'AI GM ready' : 'AI GM unavailable: server-side OpenAI key is not configured.')
-        } catch (error) { setGmConnection(`AI GM unavailable: ${message(error)}`) }
-      }}>Check AI GM connection</button>
+      <span>Progress backs up when signed in. PDFs stay on this device.</span>
       <label>Adventure<select value={selected?.id ?? ''} onChange={event => { setSelectedId(event.target.value); setError('') }}>
         <option value="">Select adventure</option>
         {result?.adventures?.map(adventure => <option key={adventure.id} value={adventure.id}>{adventure.title}</option>)}
@@ -73,7 +69,9 @@ export function AdventureWorkspace({ initialFocus, initialId, onSelectAdventure,
           setImporting(true)
           try {
             const { readAdventurePdf, createAdventurePdfTask, canCopyAdventurePdf } = await import('./pdfAdventure')
-            const task = createAdventurePdfTask(await readAdventurePdf(file))
+            const bytes = await readAdventurePdf(file)
+            const pdfHash = await adventurePdfHash(bytes)
+            const task = createAdventurePdfTask(bytes)
             let pageCount: number
             let canCopy: boolean
             try {
@@ -85,7 +83,7 @@ export function AdventureWorkspace({ initialFocus, initialId, onSelectAdventure,
             const id = newId()
             const adventure: Adventure = { id, title: file.name.replace(/\.pdf$/i, '') || 'Adventure',
               fileName: file.name, pageCount, currentPage: 1, canCopy, status: 'not-started', notes: '',
-              bookmarks: [], updatedAt: Date.now() }
+              bookmarks: [], updatedAt: Date.now(), pdfHash }
             await db.transaction('rw', db.adventures, db.adventureFiles, async () => {
               await db.adventureFiles.add({ id, file })
               await db.adventures.add(adventure)
@@ -102,12 +100,23 @@ export function AdventureWorkspace({ initialFocus, initialId, onSelectAdventure,
             encounter.updatedAt = Date.now()
           })
           await db.adventureFiles.delete(selected.id)
-          await db.adventures.delete(selected.id)
+          const latest = await db.adventures.get(selected.id)
+          if (!latest) throw new Error('The adventure is no longer available.')
+          await db.adventures.put(deleteAdventureMetadata(latest))
         }).then(() => { setSelectedId(''); setError('') })
           .catch(error => setError(`Could not remove adventure: ${message(error)}`))
       })}>Delete adventure</button>}
     </div>
-    {gmConnection && <p role="status">{gmConnection}</p>}
+    {!selected && <details className="adventure-ai">
+      <summary>AI GM (optional)</summary>
+      <button type="button" onClick={async () => {
+        try {
+          const { adventureGmStatus } = await import('./adventureGm')
+          setGmConnection(await adventureGmStatus() ? 'AI GM ready' : 'AI GM unavailable: server-side OpenAI key is not configured.')
+        } catch (error) { setGmConnection(`AI GM unavailable: ${message(error)}`) }
+      }}>Check AI GM connection</button>
+      {gmConnection && <p role="status">{gmConnection}</p>}
+    </details>}
     {(error || result?.error) && <p role="alert">{error || result?.error}</p>}
     {importing && <p role="status">Importing PDF...</p>}
     {!result && <p role="status">Loading adventures...</p>}
@@ -122,7 +131,7 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
   const fileResult = useLiveQuery(async () => {
     try {
       const record = await db.adventureFiles.get(adventure.id)
-      return { file: record?.file ?? null, error: record ? '' : 'The saved PDF is missing.' }
+      return { file: record?.file ?? null, error: '' }
     } catch (error) { return { file: null, error: `Could not load PDF: ${message(error)}` } }
   }, [adventure.id])
   const encounterResult = useLiveQuery(async () => {
@@ -132,7 +141,7 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
   const [pageDraft, setPageDraft] = useState<string | null>(null)
   const [notesDraft, setNotesDraft] = useState<string | null>(null)
   const [bookmarkLabel, setBookmarkLabel] = useState('')
-  const [bookmarkDrafts, setBookmarkDrafts] = useState<Record<string, string>>({})
+  const [bookmarkDrafts, setBookmarkDrafts] = useState<Record<string, Partial<{ notes: string; prompt: string }>>>({})
   const [pageResult, setPageResult] = useState<{ page: number; text: string } | null>(null)
   const [selection, setSelection] = useState('')
   const [crop, setCrop] = useState<PageCrop>({ x: 0, y: 0, width: 100, height: 100 })
@@ -141,6 +150,7 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
   const [encounterName, setEncounterName] = useState('')
   const [location, setLocation] = useState('')
   const [exporting, setExporting] = useState(false)
+  const [attaching, setAttaching] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -187,6 +197,36 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
   return <div className="adventure-reader">
     {(fileResult?.error || encounterResult?.error || error) && <p role="alert">{fileResult?.error || encounterResult?.error || error}</p>}
     {!fileResult && <p role="status">Loading saved PDF...</p>}
+    {fileResult?.file === null && <label>Attach original PDF ({adventure.fileName})
+      <input type="file" accept="application/pdf,.pdf" disabled={attaching} onChange={async event => {
+        const file = event.target.files?.[0]
+        event.target.value = ''
+        if (!file) return
+        setError('')
+        setAttaching(true)
+        try {
+          const { readAdventurePdf, createAdventurePdfTask, canCopyAdventurePdf } = await import('./pdfAdventure')
+          const bytes = await readAdventurePdf(file)
+          if (!adventure.pdfHash) throw new Error('Back up from the device containing the original PDF before attaching it here.')
+          if (await adventurePdfHash(bytes) !== adventure.pdfHash) throw new Error('Choose the same original PDF used for this adventure.')
+          const task = createAdventurePdfTask(bytes)
+          let canCopy: boolean
+          try {
+            const document = await task.promise
+            if (document.numPages !== adventure.pageCount) throw new Error('The PDF page count does not match this adventure.')
+            canCopy = await canCopyAdventurePdf(document)
+          } finally { await task.destroy() }
+          await db.transaction('rw', db.adventures, db.adventureFiles, async () => {
+            const latest = await db.adventures.get(adventure.id)
+            if (!latest || latest.deleted || latest.pdfHash !== adventure.pdfHash) throw new Error('The adventure changed. Try attaching again.')
+            await db.adventureFiles.put({ id: adventure.id, file })
+            if (latest.canCopy && !canCopy) await db.adventures.put({ ...latest, canCopy: false,
+              updatedAt: Math.max(Date.now(), latest.updatedAt + 1) })
+          })
+        } catch (error) { setError(`Could not attach PDF: ${adventurePdfError(error)}`) }
+        finally { setAttaching(false) }
+      }} />
+    </label>}
     <div className="adventure-page-controls">
       <h3>{adventure.title}</h3>
       <button type="button" disabled={adventure.currentPage === 1} onClick={() => void jump(adventure.currentPage - 1)}>Previous page</button>
@@ -199,7 +239,7 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
         onClick={() => void jump(adventure.currentPage + 1)}>Next page</button>
     </div>
     <AdventurePlay adventure={adventure} characters={characters} onChange={onChange} onPage={page => void jump(page)}
-      sourceText={ready ? selection || pageResult.text : ''} />
+      sourceText={ready ? selection || pageResult.text : ''} encounters={linked} onOpenEncounter={onOpenEncounter} />
     <div className="adventure-reading-layout">
       <div className="adventure-document">
         <div className="adventure-crop-controls">
@@ -273,20 +313,34 @@ export function AdventureReader({ adventure, characters = [], onChange, onOpenEn
         <ul className="adventure-bookmarks">
           {adventure.bookmarks.map(bookmark => <li key={bookmark.id}>
             <button type="button" onClick={() => void jump(bookmark.page)}>{bookmark.label} - p. {bookmark.page}</button>
-            <label>Notes for {bookmark.label}<textarea maxLength={5000} value={bookmarkDrafts[bookmark.id] ?? bookmark.notes}
-              onChange={event => setBookmarkDrafts(current => ({ ...current, [bookmark.id]: event.target.value }))}
-              onBlur={async event => {
-                const notes = event.target.value
-                if (notes !== bookmark.notes && await onChange(value => ({ ...value,
-                  bookmarks: value.bookmarks.map(item => item.id === bookmark.id ? { ...item, notes } : item) }))) {
-                  setBookmarkDrafts(current => {
-                    if (current[bookmark.id] !== notes) return current
-                    const next = { ...current }
-                    delete next[bookmark.id]
-                    return next
-                  })
-                }
-              }} /></label>
+            {(['prompt', 'notes'] as const).map(field => <label key={field}>
+              {field === 'prompt' ? `Scene prompt for ${bookmark.label}` : `Notes for ${bookmark.label}`}
+              <textarea maxLength={field === 'prompt' ? 8000 : 5000}
+                value={bookmarkDrafts[bookmark.id]?.[field] ?? bookmark[field] ?? ''}
+                onChange={event => {
+                  const text = event.target.value
+                  setBookmarkDrafts(current => ({ ...current, [bookmark.id]: { ...current[bookmark.id], [field]: text } }))
+                }}
+                onBlur={async event => {
+                  const text = event.target.value
+                  if (text === (bookmark[field] ?? '') || await onChange(value => updateAdventureBookmark(value, bookmark.id, { [field]: text }))) {
+                    setBookmarkDrafts(current => {
+                      if (current[bookmark.id]?.[field] !== text) return current
+                      const next = { ...current, [bookmark.id]: { ...current[bookmark.id] } }
+                      delete next[bookmark.id][field]
+                      return next
+                    })
+                  }
+                }} />
+            </label>)}
+            <button type="button" disabled={!adventure.canCopy || !ready || bookmark.page !== adventure.currentPage
+              || !(selection || pageResult?.text) || bookmarkDrafts[bookmark.id]?.prompt !== undefined}
+              onClick={() => {
+                const save = () => void onChange(value => captureAdventureScenePrompt(value, bookmark.id,
+                  adventure.currentPage, selection || pageResult?.text || ''))
+                if (bookmark.prompt) confirmRemoval(`the scene prompt for "${bookmark.label}" before replacing it`, save)
+                else save()
+              }}>Use selected / page text for {bookmark.label}</button>
             <button type="button" onClick={() => confirmRemoval(`bookmark "${bookmark.label}"`, () =>
               void onChange(value => ({ ...value, bookmarks: value.bookmarks.filter(item => item.id !== bookmark.id),
                 ...(value.session ? { session: { ...value.session,

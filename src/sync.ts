@@ -3,6 +3,7 @@ import { liveQuery } from 'dexie'
 import { db } from './db'
 import { removeRetiredShadowpiercerDancerSpear, removeRetiredSlarpPlasmaCaster, retireSlarpPlasmaCasterContent } from './retiredWeapons'
 import { applySyncedSettings, getSettings, getSettingsUpdatedAt, subscribeSettings } from './settings'
+import { adventurePdfHash } from './adventures'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
@@ -50,7 +51,7 @@ export function onAuthChange(cb: (user: User | null) => void, onError: (message:
   }
 }
 
-type Table = 'characters' | 'content'
+type Table = 'characters' | 'content' | 'adventures'
 
 // Official (Archives of Nethys) entries are re-imported on every device, so only homebrew is synced
 const OFFICIAL_PREFIX = 'aon:'
@@ -63,13 +64,22 @@ const chunks = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.lengt
 export async function applyRemoteRows(table: Table, bodies: { id: string; updatedAt: number }[]) {
   const target = db.table<{ id: string; updatedAt: number }, string>(table)
   const migratedIds: string[] = []
-  await db.transaction('rw', target, async () => {
+  await db.transaction('rw', table === 'adventures' ? [target, db.adventureFiles, db.encounters] : [target], async () => {
     for (const body of bodies) {
       const current = await target.get(body.id)
-      if (!current || current.updatedAt < body.updatedAt) {
+      const deleted = table === 'adventures' && 'deleted' in body && body.deleted === true
+      if (!current || current.updatedAt < body.updatedAt
+        || deleted && (!('deleted' in current) || current.deleted !== true || current.updatedAt !== body.updatedAt)) {
         const updated = table === 'characters' ? removeRetiredSlarpPlasmaCaster(removeRetiredShadowpiercerDancerSpear(body))
-          : retireSlarpPlasmaCasterContent(body)
+          : table === 'content' ? retireSlarpPlasmaCasterContent(body) : body
         await target.put(updated)
+        if (table === 'adventures' && 'deleted' in body && body.deleted === true) {
+          await db.adventureFiles.delete(body.id)
+          await db.encounters.filter(encounter => encounter.adventure?.id === body.id).modify(encounter => {
+            delete encounter.adventure
+            encounter.updatedAt = Math.max(Date.now(), encounter.updatedAt + 1)
+          })
+        }
         if (updated !== body) migratedIds.push(updated.id)
       }
     }
@@ -79,13 +89,14 @@ export async function applyRemoteRows(table: Table, bodies: { id: string; update
 
 // Supabase caps responses at 1000 rows, so page through id/updated_at (bodies are fetched only when needed).
 async function fetchRemoteIndex(table: Table) {
-  const index = new Map<string, number>()
+  const index = new Map<string, { updatedAt: number; deleted: boolean }>()
   for (let from = 0; ; from += PAGE) {
-    let q = supabase!.from(table).select('id, updated_at')
+    let q = table === 'adventures' ? supabase!.from(table).select('id, updated_at, deleted:body->deleted')
+      : supabase!.from(table).select('id, updated_at')
     if (table === 'content') q = q.not('id', 'like', `${OFFICIAL_PREFIX}%`)
     const { data, error } = await q.order('id').range(from, from + PAGE - 1)
     if (error) throw error
-    for (const r of data ?? []) index.set(r.id as string, r.updated_at as number)
+    for (const r of data ?? []) index.set(r.id as string, { updatedAt: r.updated_at as number, deleted: 'deleted' in r && r.deleted === true })
     if ((data?.length ?? 0) < PAGE) return index
   }
 }
@@ -95,18 +106,20 @@ async function syncTable(table: Table, userId: string): Promise<number> {
   if (!supabase) return 0
   // Compare via the updatedAt index so unchanged characters (and their pictures) are never loaded.
   let stamps: { id: string; updatedAt: number }[]
-  if (table === 'characters') {
-    const ordered = db.characters.orderBy('updatedAt')
-    const [ids, times] = await Promise.all([ordered.primaryKeys(), db.characters.orderBy('updatedAt').keys()])
+  if (table !== 'content') {
+    const target = table === 'characters' ? db.characters : db.adventures
+    const ordered = target.orderBy('updatedAt')
+    const [ids, times] = await Promise.all([ordered.primaryKeys(), target.orderBy('updatedAt').keys()])
     stamps = ids.map((id, i) => ({ id: String(id), updatedAt: Number(times[i]) }))
   } else {
     stamps = (await db.content.where('source').equals('homebrew').toArray()) as { id: string; updatedAt: number }[]
   }
   const remote = await fetchRemoteIndex(table)
 
-  const pushStamps = stamps.filter((l) => (remote.get(l.id) ?? -1) < l.updatedAt)
-  const bodies = table === 'characters'
-    ? (await db.characters.bulkGet(pushStamps.map(stamp => stamp.id))).filter((body): body is NonNullable<typeof body> => !!body)
+  const pushStamps = stamps.filter((l) => !remote.get(l.id)?.deleted && (remote.get(l.id)?.updatedAt ?? -1) < l.updatedAt)
+  const bodies = table !== 'content'
+    ? (await (table === 'characters' ? db.characters : db.adventures).bulkGet(pushStamps.map(stamp => stamp.id)))
+      .filter((body): body is NonNullable<typeof body> => !!body)
     : pushStamps as unknown as { id: string; updatedAt: number }[]
   const toPush = bodies.map((l) => ({ id: l.id, user_id: userId, updated_at: l.updatedAt, body: l }))
   for (const c of chunks(toPush, CHUNK)) {
@@ -115,7 +128,13 @@ async function syncTable(table: Table, userId: string): Promise<number> {
   }
 
   const localMap = new Map(stamps.map((l) => [l.id, l.updatedAt]))
-  const toPull = [...remote].filter(([id, at]) => (localMap.get(id) ?? -1) < at).map(([id]) => id)
+  const localDeletions = table === 'adventures' ? new Set(
+    (await db.adventures.bulkGet([...remote].filter(([id, row]) => row.deleted && localMap.get(id) === row.updatedAt).map(([id]) => id)))
+      .filter((body): body is NonNullable<typeof body> => body?.deleted === true).map(body => body.id),
+  ) : new Set<string>()
+  const toPull = [...remote].filter(([id, row]) => row.deleted
+    ? localMap.get(id) !== row.updatedAt || !localDeletions.has(id)
+    : (localMap.get(id) ?? -1) < row.updatedAt).map(([id]) => id)
   const migratedIds: string[] = []
   for (const c of chunks(toPull, 100)) {
     const { data, error } = await supabase.from(table).select('body').in('id', c)
@@ -134,7 +153,7 @@ async function syncTable(table: Table, userId: string): Promise<number> {
   return toPush.length + toPull.length
 }
 
-// Backs up automatically: debounced sync after any local character/homebrew change,
+// Backs up automatically: debounced sync after character/homebrew/adventure changes,
 // when the connection returns, and when the app regains focus.
 export function startAutoSync(onStatus: (s: string) => void) {
   if (!supabase) return () => {}
@@ -170,14 +189,16 @@ export function startAutoSync(onStatus: (s: string) => void) {
     // Only homebrew is synced; official catalog loads also write to this table and must not trigger a backup.
     (await db.content.where('source').equals('homebrew').toArray()).reduce<{ id: string; updatedAt: number } | undefined>(
       (latest, entry) => !latest || entry.updatedAt > latest.updatedAt ? entry : latest, undefined),
-  ]).subscribe({
-    next: ([character, content]) => {
+    (await db.adventures.orderBy('updatedAt').keys()).join(','),
+  ] as const).subscribe({
+    next: ([character, content, adventure]) => {
       // Writes that leave the newest stamps untouched (e.g. adding a blank slot) need no backup.
-      const stamp = `${character?.id}:${character?.updatedAt}:${content?.id}:${content?.updatedAt}`
+      const stamp = `${character?.id}:${character?.updatedAt}:${content?.id}:${content?.updatedAt}:${adventure}`
       if (stamp === lastStamp) return
       lastStamp = stamp
       schedule()
     },
+    error: error => onStatus(`Backup failed: ${String(error)}`),
   })
   const unsubscribeSettings = subscribeSettings(() => schedule())
   window.addEventListener('online', scheduleQuiet)
@@ -200,6 +221,7 @@ async function purgeRemoteOfficial(userId: string) {
 }
 
 let purged = false
+let checkedAdventureHashes = false
 
 export async function syncUserSettings(userId: string) {
   if (!supabase) return
@@ -239,5 +261,20 @@ export async function syncAll() {
   }
   await syncUserSettings(data.user.id)
   const changed = await syncTable('characters', data.user.id)
-  return changed + await syncTable('content', data.user.id)
+  const contentChanged = await syncTable('content', data.user.id)
+  if (!checkedAdventureHashes) {
+    for (const adventure of await db.adventures.toArray()) {
+      if (adventure.pdfHash || adventure.deleted) continue
+      const original = await db.adventureFiles.get(adventure.id)
+      if (!original) continue
+      const pdfHash = await adventurePdfHash(new Uint8Array(await original.file.arrayBuffer()))
+      await db.transaction('rw', db.adventures, async () => {
+        const latest = await db.adventures.get(adventure.id)
+        if (latest && !latest.pdfHash && !latest.deleted) await db.adventures.put({ ...latest, pdfHash,
+          updatedAt: Math.max(Date.now(), latest.updatedAt + 1) })
+      })
+    }
+    checkedAdventureHashes = true
+  }
+  return changed + contentChanged + await syncTable('adventures', data.user.id)
 }

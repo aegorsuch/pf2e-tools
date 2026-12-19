@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Adventure } from './adventures'
 
 const backend = vi.hoisted(() => ({
   auth: {
@@ -26,6 +27,13 @@ beforeEach(() => {
   vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'public-test-key')
   vi.stubGlobal('window', { location: { origin: 'https://example.com' } })
   vi.stubGlobal('localStorage', { getItem: vi.fn(() => null), setItem: vi.fn() })
+  Object.assign(database, {
+    adventures: { toArray: async () => [], bulkGet: async () => [], orderBy: () => ({
+      primaryKeys: async () => [], keys: async () => [], last: async () => undefined,
+    }) },
+    adventureFiles: { get: async () => undefined, delete: vi.fn() },
+    encounters: { filter: () => ({ modify: vi.fn() }) },
+  })
   auth.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } })
   auth.initialize.mockResolvedValue({ error: null })
 })
@@ -151,6 +159,9 @@ describe('authentication', () => {
       if (table === 'user_settings') return { select: () => ({
         eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
       }) }
+      if (table === 'adventures') return { select: () => ({
+        order: () => ({ range: async () => ({ data: [], error: null }) }),
+      }) }
       if (table === 'content') return {
         delete: () => ({ eq: () => ({ like: async () => ({ error: null }) }) }),
         select: () => ({ not: () => ({ order: () => ({ range: async () => ({ data: [], error: null }) }) }) }),
@@ -198,6 +209,91 @@ describe('authentication', () => {
     auth.getUser.mockResolvedValue({ data: { user: null }, error: null })
     const { syncAll } = await import('./sync')
     await expect(syncAll()).rejects.toThrow('Sign in before syncing')
+  })
+})
+
+describe('adventure progress sync', () => {
+  it('backs up journal, scenes and completion without reading or uploading original PDFs', async () => {
+    const body: Adventure = { id: 'adventure', title: 'Gate', fileName: 'gate.pdf', pageCount: 3, currentPage: 2,
+      canCopy: true, status: 'in-progress', notes: 'Saved', pdfHash: 'verified-fingerprint', updatedAt: 30,
+      bookmarks: [{ id: 'gate', page: 2, label: 'Gate', notes: 'GM notes', prompt: 'A gate.' }],
+      session: { startedAt: 1, gmConsent: false, partyIds: ['hero'], completedLocations: ['gate'],
+        journal: [{ id: 'note', kind: 'note', text: 'Reached gate', createdAt: 1, page: 2 }] } }
+    const getFile = vi.fn()
+    Object.assign(database, {
+      characters: { orderBy: () => ({ primaryKeys: async () => [], keys: async () => [] }), bulkGet: async () => [] },
+      content: { where: () => ({ equals: () => ({ toArray: async () => [] }) }) },
+      adventures: { toArray: async () => [body], bulkGet: async () => [body],
+        orderBy: () => ({ primaryKeys: async () => [body.id], keys: async () => [body.updatedAt] }) },
+      adventureFiles: { get: getFile },
+    })
+    auth.getUser.mockResolvedValue({ data: { user: { id: 'user' } }, error: null })
+    const upsert = vi.fn().mockResolvedValue({ error: null })
+    const emptyIndex = { order: () => ({ range: async () => ({ data: [], error: null }) }) }
+    backend.from.mockImplementation((table: string) => {
+      if (table === 'user_settings') return { select: () => ({
+        eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
+      }) }
+      return { upsert, delete: () => ({ eq: () => ({ like: async () => ({ error: null }) }) }),
+        select: () => ({ ...emptyIndex, not: () => emptyIndex }) }
+    })
+    const { syncAll } = await import('./sync')
+    expect(await syncAll()).toBe(1)
+    expect(upsert).toHaveBeenCalledWith([{ id: body.id, user_id: 'user', updated_at: 30, body }])
+    expect(getFile).not.toHaveBeenCalled()
+    upsert.mockResolvedValueOnce({ error: new Error('Adventure changed on another device') })
+    await expect(syncAll()).rejects.toThrow('Adventure changed on another device')
+  })
+
+  it('restores newer remote progress and never overwrites newer local journal changes', async () => {
+    const local = { id: 'book', updatedAt: 30, session: { journal: [{ text: 'Local' }] } }
+    const target = { get: vi.fn().mockResolvedValue(local), put: vi.fn() }
+    database.table.mockReturnValue(target)
+    database.transaction.mockImplementation(async (_mode, _tables, action) => action())
+    const { applyRemoteRows } = await import('./sync')
+    await applyRemoteRows('adventures', [{ id: 'book', updatedAt: 20 }])
+    expect(target.put).not.toHaveBeenCalled()
+    const remote = { id: 'book', updatedAt: 40, session: { journal: [{ text: 'Cloud' }] } }
+    await applyRemoteRows('adventures', [remote])
+    expect(target.put).toHaveBeenCalledWith(remote)
+  })
+
+  it('applies remote deletion markers and removes local PDFs and encounter links', async () => {
+    const target = { get: vi.fn().mockResolvedValue({ id: 'book', updatedAt: 50 }), put: vi.fn() }
+    const removeFile = vi.fn()
+    const encounter = { id: 'fight', updatedAt: 10, adventure: { id: 'book', page: 1 }, mapImage: new Blob(['map']) }
+    Object.assign(database, { adventureFiles: { delete: removeFile }, encounters: { filter: (predicate: (value: typeof encounter) => boolean) =>
+      ({ modify: async (update: (value: typeof encounter) => void) => { if (predicate(encounter)) update(encounter) } }) } })
+    database.table.mockReturnValue(target)
+    database.transaction.mockImplementation(async (_mode, _tables, action) => action())
+    const { applyRemoteRows } = await import('./sync')
+    const deleted = { id: 'book', updatedAt: 20, deleted: true }
+    await applyRemoteRows('adventures', [deleted])
+    expect(target.put).toHaveBeenCalledWith(deleted)
+    expect(removeFile).toHaveBeenCalledWith('book')
+    expect(encounter.adventure).toBeUndefined()
+    expect(encounter.mapImage).toBeInstanceOf(Blob)
+  })
+
+  it('schedules backup for adventure changes independently of character and homebrew timestamps', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('navigator', { onLine: false })
+    vi.stubGlobal('window', new EventTarget())
+    let emit: (values: unknown[]) => void = () => {}
+    liveQuery.mockReturnValue({ subscribe: ({ next }: { next: typeof emit }) => {
+      emit = next
+      return { unsubscribe: vi.fn() }
+    } })
+    const { startAutoSync } = await import('./sync')
+    const status = vi.fn()
+    const stop = startAutoSync(status)
+    emit([undefined, undefined, '10'])
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(status).toHaveBeenCalledOnce()
+    emit([undefined, undefined, '11'])
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(status).toHaveBeenCalledTimes(2)
+    stop()
   })
 })
 

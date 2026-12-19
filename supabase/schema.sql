@@ -1,4 +1,5 @@
 -- Also apply the adventure_gm migration in migrations for in-page AI narration.
+-- Also apply the adventure_progress migration for account-backed progress (PDFs remain local).
 create table characters (
   id text primary key,
   user_id uuid not null references auth.users on delete cascade,

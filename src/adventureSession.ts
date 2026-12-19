@@ -21,6 +21,13 @@ export function requireAdventureSession(adventure: Adventure) {
   if (!adventure.session) throw new Error('Start an adventure session first.')
   return adventure.session
 }
+export function setAdventureLocationCompleted(adventure: Adventure, id: string, completed: boolean): Adventure {
+  const session = requireAdventureSession(adventure)
+  if (!adventure.bookmarks.some(bookmark => bookmark.id === id)) throw new Error('Location is no longer available.')
+  return { ...adventure, session: { ...session, completedLocations: completed
+    ? [...new Set([...session.completedLocations, id])]
+    : session.completedLocations.filter(location => location !== id) } }
+}
 export function addAdventureJournal(adventure: Adventure, entry: AdventureJournalEntry): Adventure {
   const session = requireAdventureSession(adventure)
   adventurePage(adventure, entry.page)

@@ -7,6 +7,7 @@ export interface AdventureBookmark {
   page: number
   label: string
   notes: string
+  prompt?: string
 }
 export interface Adventure {
   id: string
@@ -20,9 +21,21 @@ export interface Adventure {
   bookmarks: AdventureBookmark[]
   updatedAt: number
   session?: AdventureSession
+  pdfHash?: string
+  deleted?: boolean
 }
 export interface AdventureFile { id: string; file: Blob }
 export interface PageCrop { x: number; y: number; width: number; height: number }
+
+export async function adventurePdfHash(data: Uint8Array) {
+  const hash = await crypto.subtle.digest('SHA-256', Uint8Array.from(data).buffer)
+  return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
+export function deleteAdventureMetadata(adventure: Adventure): Adventure {
+  return { id: adventure.id, title: '', fileName: '', pageCount: 1, currentPage: 1, canCopy: false,
+    status: 'not-started', notes: '', bookmarks: [], deleted: true, updatedAt: Math.max(Date.now(), adventure.updatedAt + 1) }
+}
 
 export function adventurePdfError(error: unknown) {
   if (error instanceof Error && error.name === 'PasswordException')
@@ -41,6 +54,24 @@ export function addAdventureBookmark(adventure: Adventure, bookmark: AdventureBo
   if (!bookmark.label.trim()) throw new Error('Enter a bookmark label.')
   if (adventure.bookmarks.some(existing => existing.id === bookmark.id)) throw new Error('Bookmark already exists.')
   return { ...adventure, bookmarks: [...adventure.bookmarks, { ...bookmark, label: bookmark.label.trim() }] }
+}
+
+export function updateAdventureBookmark(adventure: Adventure, id: string,
+  fields: Partial<Pick<AdventureBookmark, 'notes' | 'prompt'>>): Adventure {
+  if (!adventure.bookmarks.some(bookmark => bookmark.id === id)) throw new Error('Bookmark is no longer available.')
+  if ((fields.prompt?.length ?? 0) > 8000) throw new Error('Scene prompt must be 8,000 characters or fewer.')
+  if ((fields.notes?.length ?? 0) > 5000) throw new Error('GM notes must be 5,000 characters or fewer.')
+  return { ...adventure, bookmarks: adventure.bookmarks.map(bookmark =>
+    bookmark.id === id ? { ...bookmark, ...fields } : bookmark) }
+}
+
+export function captureAdventureScenePrompt(adventure: Adventure, id: string, page: number, text: string): Adventure {
+  if (!adventure.canCopy) throw new Error('This PDF restricts copying. Scene text capture is disabled.')
+  const bookmark = adventure.bookmarks.find(item => item.id === id)
+  if (!bookmark) throw new Error('Bookmark is no longer available.')
+  if (page !== adventure.currentPage || bookmark.page !== page) throw new Error('Open the bookmarked PDF page before capturing scene text.')
+  if (!text.trim()) throw new Error('Choose text from the PDF page. Scanned pages need OCR.')
+  return updateAdventureBookmark(adventure, id, { prompt: text.trim() })
 }
 
 export function pageCrop(crop: PageCrop): PageCrop {

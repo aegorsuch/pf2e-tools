@@ -1,9 +1,15 @@
 import { expect, it } from 'vitest'
-import { addAdventureBookmark, adventureContext, adventurePage, adventurePdfError, linkAdventureEncounter, pageCrop, type Adventure } from './adventures'
+import { addAdventureBookmark, adventureContext, adventurePage, adventurePdfError, adventurePdfHash, captureAdventureScenePrompt,
+  deleteAdventureMetadata, linkAdventureEncounter, pageCrop, updateAdventureBookmark, type Adventure } from './adventures'
 import { createEncounter } from './encounters'
 
 const adventure: Adventure = { id: 'book', title: 'Test adventure', fileName: 'test.pdf', pageCount: 3, currentPage: 1,
   canCopy: true, status: 'in-progress', notes: 'Party reached the gate.', bookmarks: [], updatedAt: 1 }
+
+it('fingerprints original PDF bytes for matching reattachment across devices', async () => {
+  expect(await adventurePdfHash(new TextEncoder().encode('hello')))
+    .toBe('2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824')
+})
 
 it('preserves unchanged pages and rejects out-of-range or fractional page jumps', () => {
   expect(adventurePage(adventure, 1)).toBe(adventure)
@@ -19,6 +25,27 @@ it('validates bookmarks, retaining their page and notes', () => {
   expect(() => addAdventureBookmark(next, bookmark)).toThrow('already exists')
   expect(() => addAdventureBookmark(adventure, { ...bookmark, label: ' ' })).toThrow('label')
   expect(() => addAdventureBookmark(adventure, { ...bookmark, page: 4 })).toThrow('between')
+})
+
+it('captures exact scene text and edits GM notes without changing other bookmarks', () => {
+  const book = addAdventureBookmark(adventure, { id: 'gate', label: 'Gate', page: 1, notes: 'Locked' })
+  const captured = captureAdventureScenePrompt(book, 'gate', 1, '  A stone gate.\nTwo guards.  ')
+  const edited = updateAdventureBookmark(captured, 'gate', { notes: 'DC 20 to unlock.' })
+  expect(edited.bookmarks[0]).toMatchObject({ prompt: 'A stone gate.\nTwo guards.', notes: 'DC 20 to unlock.' })
+  expect(book.bookmarks[0].prompt).toBeUndefined()
+  expect(() => captureAdventureScenePrompt({ ...book, canCopy: false }, 'gate', 1, 'Text')).toThrow('restricts copying')
+  expect(() => captureAdventureScenePrompt(book, 'gate', 2, 'Text')).toThrow('bookmarked PDF page')
+  expect(() => captureAdventureScenePrompt(book, 'gate', 1, ' ')).toThrow('Choose text')
+  expect(() => updateAdventureBookmark(book, 'missing', { notes: 'Text' })).toThrow('no longer available')
+  expect(() => captureAdventureScenePrompt(book, 'gate', 1, 'x'.repeat(8001))).toThrow('8,000')
+})
+
+it('keeps only a deletion marker, not journal or scene text, for cross-device deletion', () => {
+  const deleted = deleteAdventureMetadata({ ...adventure, notes: 'Private GM note',
+    bookmarks: [{ id: 'gate', label: 'Gate', page: 1, notes: 'Secret', prompt: 'A gate' }] })
+  expect(deleted).toMatchObject({ id: adventure.id, deleted: true, title: '', notes: '', bookmarks: [] })
+  expect(JSON.stringify(deleted)).not.toContain('Private')
+  expect(deleted.updatedAt).toBeGreaterThan(adventure.updatedAt)
 })
 
 it.each([

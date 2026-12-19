@@ -56,6 +56,16 @@
 .adventure-play-tools li { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-block: 0.5rem; }
 .adventure-play-tools > .adventure-play-location, .adventure-play-tools > .adventure-ai-consent { display: flex; flex-direction: row; align-items: start; gap: 0.5rem; }
 .adventure-ai-consent { font-size: 0.85rem; }
+.adventure-ai { margin-block: 0.75rem; }
+.adventure-ai > summary { cursor: pointer; padding-block: 0.5rem; }
+.adventure-ai > label, .adventure-scenes .adventure-play-location { display: flex; flex-direction: row; gap: 0.5rem; align-items: start; }
+.adventure-scenes { margin-bottom: 1rem; }
+.adventure-scenes article { padding-block: 0.75rem; border-bottom: 1px solid var(--border); }
+.adventure-scenes h4 { margin-block: 0 0.5rem; }
+.adventure-scenes p { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 75ch; }
+.adventure-scene-prompt { font-size: 1.05rem; }
+.adventure-scenes details { margin-bottom: 0.75rem; }
+.adventure-scenes > button { margin-top: 0.5rem; }
 .adventure-pending { margin-top: 0.75rem; }
 .adventure-pending p { flex-basis: 100%; }
 @media (max-width: 760px) {
