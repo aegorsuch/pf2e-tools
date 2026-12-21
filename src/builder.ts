@@ -2345,6 +2345,10 @@ export function featSelectionPrerequisiteChecker(c: Character, entries: ContentE
       && character.feats.some(feat => feat.name === entry.name)) {
       missing.push('Additional Arms can only be selected once (house rule)')
     }
+    if (entry.name === 'Grafted Body' && (character.feats.some(feat => feat.name === entry.name)
+      || automaticFeatGrants(character, entries).some(grant => grant.name === entry.name))) {
+      missing.push('Grafted Body can only be selected once')
+    }
     if (getSettings().singleAugmentedBody && entry.name === 'Augmented Body'
       && (character.feats.some(feat => feat.name === entry.name)
         || automaticFeatGrants(character, entries).some(grant => grant.name === entry.name)
@@ -7440,6 +7444,8 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
       grants.push({ name: feat.choice, source: 'Beast Trainer', level: featTakenLevel(feat) })
     }
   }
+  if (activeFeatsNamed(c, 'Grafted Dedication').length)
+    grants.push({ name: 'Grafted Body', source: 'Grafted Dedication', level: sourceLevel('Grafted Dedication') })
   for (const name of ['Transgnomanist', 'Augmented Dedication']) {
     if (activeFeatsNamed(c, name).length) grants.push({ name: 'Augmented Body', source: name, level: sourceLevel(name) })
   }
@@ -9685,9 +9691,10 @@ export function tattooInvestmentDetails(c: Character, entries: ContentEntry[]) {
 
 export function graftInvestmentDetails(c: Character, entries: ContentEntry[]) {
   const feats = [['Grafter', 4], ['Greater Grafter', 12], ['Major Grafter', 20]] as const
-  let capacity = 0
-  if (activeFeatsNamed(c, 'Grafted Dedication').length) {
-    capacity++
+  const dedicated = activeFeatsNamed(c, 'Grafted Dedication').length > 0
+  let capacity = dedicated ? 0 : Math.min(1, activeFeatsNamed(c, 'Grafted Body').length)
+  if (dedicated) {
+    capacity += 2
     for (const [name, level] of feats) {
       if (c.level < level || !activeFeatsNamed(c, name).length) break
       capacity++

@@ -749,8 +749,11 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
     homebrewFeat('mounted-parry', 'Mounted Parry', 6, ['Archetype'],
       'While mounted, your mount also gains the circumstance bonus to AC from your active parry.',
       { archetype: 'Cavalier', prerequisite: 'Cavalier Dedication' }),
+    homebrewFeat('grafted-body', 'Grafted Body', 1, ['General'],
+      'Your body supports one additional graft. One graft you invest does not count against your invested item limit.',
+      { }),
     homebrewFeat('grafted-dedication', 'Grafted Dedication', 2, ['Archetype', 'Dedication'],
-      'One graft you invest does not count against your invested item limit.',
+      'You gain the Grafted Body general feat. In addition, one more graft you invest does not count against your invested item limit, for a total of two free grafts.',
       { archetype: 'Grafted' }),
     ...([
       ['grafter', 'Grafter', 4, 'Grafted Dedication'],

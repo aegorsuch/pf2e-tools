@@ -2619,18 +2619,22 @@ it('excludes one invested graft for Grafted Dedication and each active Grafter f
     const c: Character = { ...base, level: 20, className: 'Fighter', feats: [dedication, ...feats],
       equipment: [{ name: graft.name, qty: 5, cheekQty: 1 }, { name: noninvested.name, qty: 1 }, { name: ring.name, qty: 1 }] }
     const entries = [graft, noninvested, ring]
-    expect(graftInvestmentDetails(c, entries)).toMatchObject({ capacity: 4, used: 4 })
+    expect(graftInvestmentDetails(c, entries)).toMatchObject({ capacity: 5, used: 4 })
     expect(graftInvestmentDetails(c, entries).free.get('equipment:0')).toBe(4)
     expect(investedItemCount(c, entries)).toBe(1)
-    expect(graftInvestmentDetails({ ...c, level: 11 }, entries).capacity).toBe(2)
-    expect(graftInvestmentDetails({ ...c, level: 12 }, entries).capacity).toBe(3)
-    expect(graftInvestmentDetails({ ...c, level: 19 }, entries).capacity).toBe(3)
-    expect(graftInvestmentDetails({ ...c, level: 3 }, entries).capacity).toBe(1)
-    expect(graftInvestmentDetails({ ...c, feats: [dedication] }, entries)).toMatchObject({ capacity: 1, used: 1 })
-    expect(graftInvestmentDetails({ ...c, feats: [dedication, feats[0], feats[0]] }, entries).capacity).toBe(2)
+    expect(graftInvestmentDetails({ ...c, level: 11 }, entries).capacity).toBe(3)
+    expect(graftInvestmentDetails({ ...c, level: 12 }, entries).capacity).toBe(4)
+    expect(graftInvestmentDetails({ ...c, level: 19 }, entries).capacity).toBe(4)
+    expect(graftInvestmentDetails({ ...c, level: 3 }, entries).capacity).toBe(2)
+    expect(graftInvestmentDetails({ ...c, feats: [dedication] }, entries)).toMatchObject({ capacity: 2, used: 2 })
+    expect(graftInvestmentDetails({ ...c, feats: [dedication, feats[0], feats[0]] }, entries).capacity).toBe(3)
     expect(graftInvestmentDetails({ ...c, feats: feats }, entries).capacity).toBe(0)
-    expect(graftInvestmentDetails({ ...c, feats: [dedication, feats[1], feats[2]] }, entries).capacity).toBe(1)
+    expect(graftInvestmentDetails({ ...c, feats: [dedication, feats[1], feats[2]] }, entries).capacity).toBe(2)
     expect(graftInvestmentDetails({ ...c, systems: ['sf2e'] }, entries).used).toBe(0)
+    const body = { name: 'Grafted Body', type: 'General Feat', level: 1 }
+    expect(graftInvestmentDetails({ ...c, feats: [body] }, entries).capacity).toBe(1)
+    expect(graftInvestmentDetails({ ...c, feats: [body, body] }, entries).capacity).toBe(1)
+    expect(graftInvestmentDetails({ ...c, feats: [body, dedication] }, entries).capacity).toBe(2)
     expect(graftInvestmentDetails({ ...c, equipment: [{ name: noninvested.name, qty: 1 }] }, entries).used).toBe(0)
   } finally { updateSettings(previous) }
 })
