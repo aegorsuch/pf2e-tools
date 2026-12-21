@@ -1207,6 +1207,11 @@ it.each([false, true])('refunds ordinary increases without calculating unused co
   }
 })
 
+it('grants precise echolocation from the Echo Receptors graft', () => {
+  const c: Character = { ...base, equipment: [{ name: 'Echo Receptors', qty: 1 }] }
+  expect(senses(c, [])).toContainEqual({ value: 'Echolocation (precise) 40 feet', source: 'Echo Receptors' })
+})
+
 it('applies persistent Lizardfolk and Necromancer feat benefits to defenses, senses, and Speed', () => {
   const c: Character = { ...base, level: 12, ancestry: 'Lizardfolk', feats: [
     { name: 'Reinforced Skeleton', type: 'Class Feat', level: 12, choice: 'Fire, Piercing' },

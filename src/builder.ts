@@ -6932,6 +6932,8 @@ export function senses(c: Character, entries: ContentEntry[]) {
     if (darkvision >= 0) out.splice(darkvision, 1)
     addVision('Greater Darkvision', 'Stalking Feline Mask')
   }
+  if (c.systems.includes('pf2e') && c.equipment.some(item => item.qty > 0 && item.name === 'Echo Receptors'))
+    addVision('Echolocation (precise) 40 feet', 'Echo Receptors')
   if (['Sense Ki', 'Sense Qi'].some(name => activeFeatsNamed(c, name).length)) addVision('Lifesense (imprecise) 30 feet', 'Sense Ki')
   if (activeFeatsNamed(c, 'Necromantic Lifesense').length) addVision('Lifesense (imprecise) 30 feet', 'Necromantic Lifesense')
   if (c.systems.includes('sf2e') && activeFeatsNamed(c, 'Undead Senses').length) {
