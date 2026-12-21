@@ -157,6 +157,8 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
     description: 'Androids gain Augmented Dedication for free at level 2.' },
   { key: 'envoyFieldAgent', label: 'Envoy Starfinder Field Agent Dedication',
     description: 'Envoys automatically gain Starfinder Field Agent Dedication at level 2.' },
+  { key: 'alchemistGrafted', label: 'Alchemist Grafted Dedication',
+    description: 'Alchemists gain Grafted Dedication for free at level 2.' },
   { key: 'alchemistAugmented', label: 'Alchemist Augmented Dedication',
     description: 'Alchemists gain Augmented Dedication for free at level 2.' },
   { key: 'envoyAugmented', label: 'Envoy Augmented Dedication',

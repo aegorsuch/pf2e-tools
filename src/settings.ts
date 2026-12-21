@@ -62,6 +62,7 @@ export interface Settings {
   mechanicFieldAgent: boolean
   mechanicAugmented: boolean
   alchemistAugmented: boolean
+  alchemistGrafted: boolean
   androidAugmented: boolean
   mechanicGrenadier: boolean
   technomancerGrenadier: boolean
@@ -186,7 +187,7 @@ const DEFAULTS: Settings = {
   autoLores: false, deityLore: true, ysokiAncestralLorePlaces: true, unconventionalWeaponCriticalSpecialization: true, attachedWeaponCriticalSpecialization: true, freeArchetype: true, ignoreArchetypeFeatMinimums: true, rangerSnarecrafter: false, rangerTrainingAchievements: true, clericTrainingAchievements: true, rogueTrainingAchievements: true, pathfinderAgent: true,
   bloodragerClassFeat: true, higherBloodRageBleed: true, warriorLegendClearTheWay: true, orcTattooedHistorian: true, shoantiUnifyingEmblem: true, historianEyeSlash: true, dwarfStalwartDefender: true,
   bardAnimalTrainer: true, bardBeastmaster: true, bardCavalier: true, envoyFieldAgent: true, envoyAugmented: true, mysticFieldAgent: true,
-  mysticXenoDruid: true, mechanicFieldAgent: true, mechanicAugmented: true, alchemistAugmented: true, mechanicGrenadier: true,
+  mysticXenoDruid: true, mechanicFieldAgent: true, mechanicAugmented: true, alchemistAugmented: true, alchemistGrafted: true, mechanicGrenadier: true,
   androidAugmented: true,
   technomancerGrenadier: true, technomancerJunkomancer: true, operativeFieldAgent: true,
   solarianFieldAgent: true, solarianShieldAce: true, solarianParagonsGuard: true, soldierFieldAgent: true, soldierAugmented: true, soldierGrenadier: true, technomancerFieldAgent: true,

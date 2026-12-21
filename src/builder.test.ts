@@ -5336,6 +5336,22 @@ describe('homebrew feat rules', () => {
     }
   })
 
+  it('grants Pathfinder Alchemists Grafted Dedication at level 2 with the house rule', ({ onTestFinished }) => {
+    const previous = getSettings()
+    onTestFinished(() => updateSettings(previous))
+    updateSettings({ alchemistGrafted: true, freeArchetype: true })
+    const alchemist: Character = { ...base, className: 'Alchemist', level: 2 }
+    const keys = (c = alchemist) => plannedSlots(c).map(slot => slot.key)
+    expect(activeHomebrewDedications(alchemist)).toContainEqual(expect.objectContaining({
+      name: 'Grafted Dedication', slot: 'archetype:2:g108', replacesFreeArchetype: false,
+    }))
+    expect(keys()).toEqual(expect.arrayContaining(['archetype:2:g108', 'archetype:2:0']))
+    expect(keys({ ...alchemist, level: 1 })).not.toContain('archetype:2:g108')
+    expect(keys({ ...alchemist, className: 'Fighter' })).not.toContain('archetype:2:g108')
+    updateSettings({ alchemistGrafted: false })
+    expect(keys()).not.toContain('archetype:2:g108')
+  })
+
   it('grants Androids Augmented Dedication in a level-2 Starfinder slot', ({ onTestFinished }) => {
     const previous = getSettings()
     onTestFinished(() => updateSettings(previous))
