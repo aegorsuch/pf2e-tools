@@ -5357,6 +5357,30 @@ describe('homebrew feat rules', () => {
     expect(keys()).not.toContain('archetype:2:g108')
   })
 
+  it('grants Starfinder Mechanics Grafted Dedication at level 2 with the house rule', ({ onTestFinished }) => {
+    const previous = getSettings()
+    onTestFinished(() => updateSettings(previous))
+    updateSettings({ mechanicGrafted: true, freeArchetype: true })
+    const mechanic: Character = { ...base, systems: ['sf2e'], className: 'Mechanic', level: 2 }
+    const keys = (character = mechanic) => plannedSlots(character).map(slot => slot.key)
+    expect(activeHomebrewDedications(mechanic)).toContainEqual(expect.objectContaining({
+      name: 'Grafted Dedication', slot: 'archetype:2:g109', replacesFreeArchetype: false,
+    }))
+    expect(keys()).toEqual(expect.arrayContaining(['archetype:2:g109', 'archetype:2:0']))
+    expect(keys({ ...mechanic, level: 1 })).not.toContain('archetype:2:g109')
+    expect(keys({ ...mechanic, systems: ['pf2e'] })).not.toContain('archetype:2:g109')
+    expect(keys({ ...mechanic, className: 'Technomancer' })).not.toContain('archetype:2:g109')
+    updateSettings({ mechanicGrafted: false })
+    expect(keys()).not.toContain('archetype:2:g109')
+    const graftedEntries = homebrewCharacterOptions([]).filter(entry =>
+      entry.name === 'Grafted Body' || entry.data.archetype === 'Grafted')
+    expect(graftedEntries.map(entry => entry.name)).toEqual(expect.arrayContaining([
+      'Grafted Body', 'Grafted Dedication', 'Greater Grafted Body', 'Major Grafted Body',
+      'True Grafted Body', 'Finely Grafted',
+    ]))
+    expect(graftedEntries.every(entry => entry.systems.includes('sf2e'))).toBe(true)
+  })
+
   it('grants Androids Augmented Dedication in a level-2 Starfinder slot', ({ onTestFinished }) => {
     const previous = getSettings()
     onTestFinished(() => updateSettings(previous))

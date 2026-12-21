@@ -287,18 +287,30 @@ it.each([
   const symbol = entries.find(entry => entry.name === `Favored Weapon Symbol (${archetype})`)!
   const jousting = entries.find(entry => entry.name === `Favored Weapon Jousting (${archetype})`)!
   const tethered = entries.find(entry => entry.name === `Tethered Favored Weapon (${archetype})`)!
-  const slot = { category: 'class' as const, level: 4, key: 'class:4:0' }
-  const c: Character = { ...base, className, subclass, level: 4,
+  const isAvenger = archetype === 'Avenger'
+  const category = isAvenger ? 'archetype' as const : 'class' as const
+  const symbolLevel = isAvenger ? 4 : 2
+  const joustingLevel = isAvenger ? 6 : 4
+  const slot = { category, level: joustingLevel, key: `${category}:${joustingLevel}:0` }
+  const c: Character = { ...base, className, subclass, level: joustingLevel,
     feats: [{ name: `${archetype} Dedication`, type: 'Class Feat', level: 2, slot: 'class:2:0' },
-      { name: symbol.name, type: 'Class Feat', level: 2, slot: 'class:2:1' }] }
-  const generated = [symbol, jousting, tethered]
-  expect(symbol).toMatchObject({ level: 2, traits: [archetype], data: { class: className, archetype } })
-  expect(jousting).toMatchObject({ level: 4, data: { class: className, archetype, prerequisite: symbol.name } })
-  expect(tethered).toMatchObject({ level: 20, data: { class: className, archetype } })
+      { name: symbol.name, type: isAvenger ? 'Archetype Feat' : 'Class Feat', level: symbolLevel,
+        slot: `${category}:${symbolLevel}:0` }] }
+  const dedication: ContentEntry = { id: `test:${archetype.toLowerCase()}-dedication`, name: `${archetype} Dedication`,
+    systems: ['pf2e'], kind: 'feat', source: 'official', level: 2, traits: ['Archetype', 'Dedication'],
+    description: '', data: { archetype }, effects: [], updatedAt: 0 }
+  const generated = [dedication, symbol, jousting, tethered]
+  expect(symbol).toMatchObject({ level: symbolLevel, traits: [archetype], data: { archetype } })
+  expect(symbol.data.class).toBe(isAvenger ? undefined : className)
+  expect(jousting).toMatchObject({ level: joustingLevel, data: { archetype, prerequisite: symbol.name } })
+  expect(jousting.data.class).toBe(isAvenger ? undefined : className)
+  expect(tethered).toMatchObject({ level: 20, data: { archetype } })
+  expect(tethered.data.class).toBe(isAvenger ? undefined : className)
   expect(eligibleFeats(generated, c, slot)).toContain(jousting)
   expect(eligibleFeats(generated, { ...c, feats: [] }, slot)).not.toContain(jousting)
-  expect(eligibleFeats(generated, { ...c, className: className === 'Ranger' ? 'Fighter' : 'Investigator' }, slot))
-    .not.toContain(jousting)
+  if (!isAvenger) {
+    expect(eligibleFeats(generated, { ...c, className: 'Fighter' }, slot)).not.toContain(jousting)
+  }
 })
 
 it('offers Divine Certitude to clerics at level 12 with Divine Insight', () => {

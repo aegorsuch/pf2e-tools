@@ -1077,6 +1077,7 @@ export const HOMEBREW_DEDICATIONS = [
   { setting: 'witchwarperAugmented', className: 'Witchwarper', name: 'Augmented Dedication', slot: 'archetype:2:g107', replacesFreeArchetype: false },
   { setting: 'envoyAugmented', className: 'Envoy', name: 'Augmented Dedication', slot: 'archetype:2:g102', replacesFreeArchetype: false },
   { setting: 'mechanicAugmented', className: 'Mechanic', name: 'Augmented Dedication', slot: 'archetype:2:g83', replacesFreeArchetype: false },
+  { setting: 'mechanicGrafted', className: 'Mechanic', system: 'sf2e', name: 'Grafted Dedication', slot: 'archetype:2:g109', replacesFreeArchetype: false },
   { setting: 'mechanicGrenadier', className: 'Mechanic', name: 'Grenadier Dedication', slot: 'archetype:2:g100', replacesFreeArchetype: false },
   { setting: 'technomancerGrenadier', className: 'Technomancer', name: 'Grenadier Dedication', slot: 'archetype:2:g101', replacesFreeArchetype: false },
   { setting: 'technomancerJunkomancer', className: 'Technomancer', name: 'Junkomancer Dedication', slot: 'archetype:2:g103', replacesFreeArchetype: false },
@@ -1090,6 +1091,7 @@ export const HOMEBREW_DEDICATIONS = [
 export const homebrewDedication = (slot: string) => HOMEBREW_DEDICATIONS.find((d) => d.slot === slot)
 export const activeHomebrewDedications = (c: Character) =>
   HOMEBREW_DEDICATIONS.filter((d) => getSettings()[d.setting] && c.level >= 2
+    && (!('system' in d) || c.systems.includes(d.system))
     && (!['envoyAugmented', 'soldierAugmented', 'alchemistAugmented', 'witchwarperAugmented'].includes(d.setting) || c.systems.includes('sf2e')
       && !(c.ancestry === 'Android' && getSettings().androidAugmented))
     && ('className' in d ? c.className === d.className

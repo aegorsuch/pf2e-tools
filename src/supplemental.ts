@@ -473,8 +473,9 @@ export const GAUNTLET: ContentEntry = {
 
 export const ARMOR_GAUNTLETS: NonNullable<OwnedArmor['gauntlet']>[] = ['Gauntlet', 'Spiked Gauntlet', 'Bladed Gauntlet']
 
-const homebrewFeat = (id: string, name: string, level: number, traits: string[], description: string, data: ContentEntry['data'] = {}): ContentEntry => ({
-  id: `homebrew:${id}`, systems: ['pf2e'], kind: 'feat', source: 'homebrew', name, level, traits, description, data, effects: [], updatedAt: 1,
+const homebrewFeat = (id: string, name: string, level: number, traits: string[], description: string,
+  data: ContentEntry['data'] = {}, systems: ContentEntry['systems'] = ['pf2e']): ContentEntry => ({
+  id: `homebrew:${id}`, systems, kind: 'feat', source: 'homebrew', name, level, traits, description, data, effects: [], updatedAt: 1,
 })
 
 export const BLOODRAGER_INSIGHTS = [
@@ -605,6 +606,7 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
     { class: 'Champion, Cleric' })
   const favoredWeaponVariants = (['Vindicator', 'Avenger'] as const).flatMap(archetype => {
     const className = archetype === 'Vindicator' ? 'Ranger' : 'Rogue'
+    const avenger = archetype === 'Avenger'
     const copy = (entry: ContentEntry, prerequisite?: string): ContentEntry => ({
       ...entry,
       id: `${entry.id}-${archetype.toLowerCase()}`,
@@ -615,10 +617,10 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
         ...(archetype === 'Avenger' ? {} : { class: className }), archetype, ...(prerequisite ? { prerequisite } : {}) },
       updatedAt: 1,
     })
-    const symbol = { ...copy(favoredWeaponSymbol), level: archetype === 'Avenger' ? 4 : 2 }
+    const symbol = { ...copy(favoredWeaponSymbol), level: avenger ? 4 : 2 }
     return [
       symbol,
-      copy(favoredWeaponJousting, `Favored Weapon Symbol (${archetype})`),
+      { ...copy(favoredWeaponJousting, `Favored Weapon Symbol (${archetype})`), level: avenger ? 6 : 4 },
       copy(tetheredFavoredWeapon),
     ]
   })
@@ -754,20 +756,20 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
       { archetype: 'Cavalier', prerequisite: 'Cavalier Dedication' }),
     homebrewFeat('grafted-body', 'Grafted Body', 1, ['General'],
       'Your body supports one additional graft. One graft you invest does not count against your invested item limit.',
-      { }),
+      { }, ['pf2e', 'sf2e']),
     homebrewFeat('grafted-dedication', 'Grafted Dedication', 2, ['Archetype', 'Dedication'],
       'You\u2019ve developed a profound connection with your own body with every customized addition to it.\n\nYou gain the Grafted Body general feat. In addition, two more grafts you invest do not count against your invested item limit, for a total of three free grafts with Grafted Body.',
-      { archetype: 'Grafted' }),
+      { archetype: 'Grafted' }, ['pf2e', 'sf2e']),
     ...([
       ['grafter', 'Greater Grafted Body', 4, 'Grafted Dedication'],
       ['greater-grafter', 'Major Grafted Body', 12, 'Greater Grafted Body'],
       ['major-grafter', 'True Grafted Body', 20, 'Major Grafted Body'],
     ] as const).map(([id, name, level, prerequisite]) => homebrewFeat(id, name, level, ['Archetype'],
       'One additional graft you invest does not count against your invested item limit. This benefit stacks with other Grafted feats.',
-      { archetype: 'Grafted', prerequisite })),
+      { archetype: 'Grafted', prerequisite }, ['pf2e', 'sf2e'])),
     homebrewFeat('finely-grafted', 'Finely Grafted', 6, ['Archetype'],
       'You can adjust a graft on your body during your daily preparations. One action with a daily frequency on that graft can be Activated an additional time that day.\n\n**Special** You can take this feat multiple times. For each time you take this feat, you can adjust an additional graft.',
-      { archetype: 'Grafted', prerequisite: 'Grafted Dedication', repeatable: true }),
+      { archetype: 'Grafted', prerequisite: 'Grafted Dedication', repeatable: true }, ['pf2e', 'sf2e']),
     homebrewFeat('spirit-of-the-alpha', 'Spirit of the Alpha', 20, ['Archetype'],
       spiritOfTheAlphaDescription, { archetype: 'Beastmaster', prerequisite: 'Beastmaster Dedication; Spirit of the Beast' }),
     homebrewFeat('spirit-of-the-alpha-druid', 'Spirit of the Alpha', 20, ['Druid'],

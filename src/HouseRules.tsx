@@ -171,6 +171,8 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
     description: 'Mechanics automatically gain Starfinder Field Agent Dedication at level 2.' },
   { key: 'mechanicAugmented', label: 'Mechanic Augmented Dedication',
     description: 'Mechanics gain Augmented Dedication for free at level 2.' },
+  { key: 'mechanicGrafted', label: 'Mechanic Grafted Dedication',
+    description: 'Mechanics gain Grafted Dedication for free at level 2.' },
   { key: 'mechanicGrenadier', label: 'Mechanic Grenadier Dedication',
     description: 'Mechanics gain Grenadier Dedication for free at level 2.' },
   { key: 'operativeFieldAgent', label: 'Operative Starfinder Field Agent Dedication',
