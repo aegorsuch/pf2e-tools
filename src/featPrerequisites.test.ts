@@ -108,14 +108,14 @@ it('treats every Alchemist as having Advanced Alchemy', () => {
 it('defines the Grafted archetype with chained Grafter feats', () => {
   const feats = homebrewCharacterOptions([]).filter(feat => feat.data.archetype === 'Grafted')
   expect(feats.map(feat => [feat.name, feat.level, feat.data.prerequisite ?? ''])).toEqual([
-    ['Grafted Dedication', 2, ''], ['Grafter', 4, 'Grafted Dedication'],
-    ['Greater Grafter', 12, 'Grafter'], ['Major Grafter', 20, 'Greater Grafter']])
+    ['Grafted Dedication', 2, ''], ['Greater Grafted Body', 4, 'Grafted Dedication'],
+    ['Major Grafted Body', 12, 'Greater Grafted Body'], ['True Grafted Body', 20, 'Major Grafted Body']])
   expect(feats[0].traits).toContain('Dedication')
   expect(feats.slice(1).every(feat => feat.traits.includes('Archetype') && !feat.traits.includes('Alchemist'))).toBe(true)
   const c: Character = { ...base, level: 12, feats: [selected('Grafted Dedication', 2)] }
   const checker = featPrerequisiteChecker(c, feats)
   expect(checker(feats[1]).missing).not.toContain('Grafted Dedication')
-  expect(checker(feats[2]).missing).toContain('Grafter')
+  expect(checker(feats[2]).missing).toContain('Greater Grafted Body')
 })
 
 it('orders eligible feats by level and their displayed names', () => {

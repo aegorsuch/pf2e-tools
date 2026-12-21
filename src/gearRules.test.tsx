@@ -2614,7 +2614,7 @@ it('excludes one invested graft for Grafted Dedication and each active Grafter f
     const graft = content('item', 'Graft', { item_category: 'Grafts' }, 1, ['Graft', 'Magical', 'Invested'])
     const noninvested = content('item', 'Mundane Graft', { item_category: 'Grafts' }, 1, ['Graft'])
     const ring = content('item', 'Ring', { item_category: 'Rings' }, 1, ['Magical', 'Invested'])
-    const [dedication, ...feats] = ([['Grafted Dedication', 2], ['Grafter', 4], ['Greater Grafter', 12], ['Major Grafter', 20]] as const)
+    const [dedication, ...feats] = ([['Grafted Dedication', 2], ['Greater Grafted Body', 4], ['Major Grafted Body', 12], ['True Grafted Body', 20]] as const)
       .map(([name, level]) => ({ name, type: 'Archetype Feat', level }))
     const c: Character = { ...base, level: 20, className: 'Fighter', feats: [dedication, ...feats],
       equipment: [{ name: graft.name, qty: 5, cheekQty: 1 }, { name: noninvested.name, qty: 1 }, { name: ring.name, qty: 1 }] }

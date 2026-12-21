@@ -97,7 +97,11 @@ export async function ensureSupplementalContent() {
       const withoutClassGrafters = withoutMobileHunt.feats.some(feat => classGrafters.has(feat.name) && feat.type === 'Class Feat')
         ? { ...withoutMobileHunt, feats: withoutMobileHunt.feats.filter(feat => !(classGrafters.has(feat.name) && feat.type === 'Class Feat')) }
         : withoutMobileHunt
-      const migrated = migrateVersatileRacket(removeRetiredSlarpPlasmaCaster(removeRetiredShadowpiercerDancerSpear(migrateCopiedFeats(normalizeAcolyte(removeColdIronTusks(withoutClassGrafters))))))
+      const graftedRenames: Record<string, string> = { Grafter: 'Greater Grafted Body', 'Greater Grafter': 'Major Grafted Body', 'Major Grafter': 'True Grafted Body' }
+      const renamedGrafted = withoutClassGrafters.feats.some(feat => graftedRenames[feat.name])
+        ? { ...withoutClassGrafters, feats: withoutClassGrafters.feats.map(feat => graftedRenames[feat.name] ? { ...feat, name: graftedRenames[feat.name] } : feat) }
+        : withoutClassGrafters
+      const migrated = migrateVersatileRacket(removeRetiredSlarpPlasmaCaster(removeRetiredShadowpiercerDancerSpear(migrateCopiedFeats(normalizeAcolyte(removeColdIronTusks(renamedGrafted))))))
       const mobile = migrated
       const feats = mobile.feats.map(feat => {
         const rename = featRenames.get(feat.name)

@@ -9690,7 +9690,7 @@ export function tattooInvestmentDetails(c: Character, entries: ContentEntry[]) {
 }
 
 export function graftInvestmentDetails(c: Character, entries: ContentEntry[]) {
-  const feats = [['Grafter', 4], ['Greater Grafter', 12], ['Major Grafter', 20]] as const
+  const feats = [['Greater Grafted Body', 4], ['Major Grafted Body', 12], ['True Grafted Body', 20]] as const
   const dedicated = activeFeatsNamed(c, 'Grafted Dedication').length > 0
   let capacity = dedicated ? 0 : Math.min(1, activeFeatsNamed(c, 'Grafted Body').length)
   if (dedicated) {

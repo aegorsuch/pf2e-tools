@@ -756,9 +756,9 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
       'You\u2019ve developed a profound connection with your own body with every customized addition to it.\n\nYou gain the Grafted Body general feat. In addition, one more graft you invest does not count against your invested item limit, for a total of two free grafts.',
       { archetype: 'Grafted' }),
     ...([
-      ['grafter', 'Grafter', 4, 'Grafted Dedication'],
-      ['greater-grafter', 'Greater Grafter', 12, 'Grafter'],
-      ['major-grafter', 'Major Grafter', 20, 'Greater Grafter'],
+      ['grafter', 'Greater Grafted Body', 4, 'Grafted Dedication'],
+      ['greater-grafter', 'Major Grafted Body', 12, 'Greater Grafted Body'],
+      ['major-grafter', 'True Grafted Body', 20, 'Major Grafted Body'],
     ] as const).map(([id, name, level, prerequisite]) => homebrewFeat(id, name, level, ['Archetype'],
       'One additional graft you invest does not count against your invested item limit. This benefit stacks with other Grafted feats.',
       { archetype: 'Grafted', prerequisite })),
