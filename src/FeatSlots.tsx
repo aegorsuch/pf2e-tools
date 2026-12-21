@@ -1242,7 +1242,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                     damage={{ label: 'Healing', dice: c.level, sides: 6, type: '', hideLabel: true }} />}
                   {showRegurgitateMutagen && <DamageRoll name="Regurgitate Mutagen" actions="Single Action" toggleResult showFormula preserveDamage resultOnButton omitDamageLabel
                     damage={{ label: 'Damage', dice: Math.floor(c.level / 2), sides: 6, type: 'acid' }} />}
-                  {showNumbingSpice && <DamageRoll name="Numbing Spice Exhalation" actions="Single Action" toggleResult
+                  {showNumbingSpice && <DamageRoll name="Numbing Spice Exhalation" actions="Single Action" toggleResult showFormula preserveDamage resultOnButton omitDamageLabel
                     damage={{ label: 'Damage', dice: Math.floor(c.level / 2), sides: 6, type: 'fire' }} />}
                   {showTreehealerRoll && <TreehealerRoll />}
                   {showBattlePrayerRoll && <BattlePrayerRoll c={c} entries={entries} />}
