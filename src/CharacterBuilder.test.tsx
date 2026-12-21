@@ -1908,7 +1908,7 @@ it('marks free graft investments inside their buttons and shows remaining capaci
     lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
   const html = render(c)
-  expect(html).toContain('<strong>Grafts</strong><span>2, <span>2/2 Free</span></span>')
+  expect(html).toContain('<strong>Grafts</strong><span>2, <span>2/3 Free</span></span>')
   expect(html).toMatch(/>First Graft \*<\/button>/)
   expect(html).toMatch(/>Second Graft \*<\/button>/)
   expect(investedItemCount(c, content.entries)).toBe(investedItemCount({ ...c, feats: [] }, content.entries) - 2)

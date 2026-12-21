@@ -9694,7 +9694,7 @@ export function graftInvestmentDetails(c: Character, entries: ContentEntry[]) {
   const dedicated = activeFeatsNamed(c, 'Grafted Dedication').length > 0
   let capacity = dedicated ? 0 : Math.min(1, activeFeatsNamed(c, 'Grafted Body').length)
   if (dedicated) {
-    capacity += 2
+    capacity += 3
     for (const [name, level] of feats) {
       if (c.level < level || !activeFeatsNamed(c, name).length) break
       capacity++
