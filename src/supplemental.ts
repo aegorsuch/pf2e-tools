@@ -578,6 +578,9 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
       oldClasses: ['Bard', 'Cleric', 'Druid', 'Necromancer', 'Oracle', 'Psychic', 'Sorcerer', 'Witch', 'Wizard'] },
     { sourceId: 'aon:pf2e:feat-4731', id: 'homebrew:instinctive-support', name: 'Instinctive Support',
       classes: ['Ranger', 'Champion', 'Bard'], oldClasses: ['Druid'] },
+    { sourceId: 'aon:pf2e:feat-4933', id: 'homebrew:poison-weapon-alchemist', name: 'Poison Weapon', classes: ['Alchemist'], oldClasses: ['Rogue'] },
+    { sourceId: 'aon:pf2e:feat-4951', id: 'homebrew:improved-poison-weapon-alchemist', name: 'Improved Poison Weapon', classes: ['Alchemist'], oldClasses: ['Rogue'] },
+    { sourceId: 'aon:pf2e:feat-1151', id: 'homebrew:deadly-poison-weapon-alchemist', name: 'Deadly Poison Weapon', classes: ['Alchemist'], oldClasses: ['Rogue'] },
   ].flatMap(({ sourceId, id, name, classes, oldClasses }) => {
     const original = entries.find(entry => entry.id === sourceId && entry.kind === 'feat' && entry.source === 'official' && !entry.deleted)
     if (!original) return []

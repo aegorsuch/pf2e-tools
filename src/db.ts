@@ -183,7 +183,7 @@ export async function ensureSupplementalContent() {
         'homebrew:ears-of-the-forest-druid', 'homebrew:ears-of-the-forest-ranger', 'homebrew:opening-stance-ranger',
         'homebrew:barbarian-spreading-rot', 'homebrew:barbarian-sproutblood',
         'homebrew:barbarian-bloodsense', 'homebrew:versatile-rogue', 'homebrew:versatile-envoy', 'homebrew:versatile-operative', 'homebrew:versatile-researcher',
-        'homebrew:grafted-body', 'homebrew:finely-grafted', 'homebrew:grafted-dedication', 'homebrew:grafter', 'homebrew:greater-grafter', 'homebrew:major-grafter', 'homebrew:gunslinger-recall-ammunition', 'homebrew:gunslinger-phase-bullet', 'homebrew:gunslinger-catch', 'homebrew:gunslinger-hair-trigger',
+        'homebrew:poison-weapon-alchemist', 'homebrew:improved-poison-weapon-alchemist', 'homebrew:deadly-poison-weapon-alchemist', 'homebrew:grafted-body', 'homebrew:finely-grafted', 'homebrew:grafted-dedication', 'homebrew:grafter', 'homebrew:greater-grafter', 'homebrew:major-grafter', 'homebrew:gunslinger-recall-ammunition', 'homebrew:gunslinger-phase-bullet', 'homebrew:gunslinger-catch', 'homebrew:gunslinger-hair-trigger',
         'homebrew:gunslinger-pavise-shot', 'homebrew:gunslinger-defiant-dive', 'homebrew:gunslinger-shootist-s-interception', PLASMA_ARRAY.id, OATHBOW.id, SUPERIOR_DATAJACK.id, GREATER_GENETIC_BACKUP.id].includes(entry.id)
         || rangerIds.has(entry.id) || entry.id.startsWith('homebrew:gunslinger-')
         || entry.id.startsWith('homebrew:bloodragers-insight-') || entry.id.startsWith('homebrew:piloting-interface-') || entry.id.startsWith('homebrew:cybernetic-') || entry.id.startsWith('homebrew:augmented-body-')
