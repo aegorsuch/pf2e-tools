@@ -384,6 +384,21 @@ export function FeatChoice({ c, entries, save, index }: SectionProps & { index: 
       </label>
     </span>
   }
+  if (feat.name === 'Finely Grafted' && c.systems.includes('pf2e')) {
+    const options = featChoiceOptions(feat.name, c, entries, feat.slot ?? '', index) ?? []
+    const ordinal = c.feats.slice(0, index).filter(existing => existing.name === feat.name).length + 1
+    return <label>Graft{' '}
+      <select aria-label={`Finely Grafted graft ${ordinal}`} value={feat.choice ?? ''} onChange={event => {
+        const choice = event.target.value || undefined
+        if (choice && !options.includes(choice)) return
+        save({ feats: c.feats.map((existing, i) => i === index ? { ...existing, choice } : existing) })
+      }}>
+        <option value="">{options.length ? 'Choose graft' : 'No installed grafts with a daily activation'}</option>
+        {feat.choice && !options.includes(feat.choice) && <option value={feat.choice} disabled>{feat.choice} (unavailable)</option>}
+        {options.map(option => <option key={option}>{option}</option>)}
+      </select>
+    </label>
+  }
   if (feat.name === 'Finely Tuned' && c.systems.includes('sf2e')) {
     const options = featChoiceOptions(feat.name, c, entries, feat.slot ?? '', index) ?? []
     const family = feat.choice && timedAugmentationFamily(feat.choice)

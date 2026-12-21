@@ -3355,6 +3355,14 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
     return commonLoreOptions([...c.lores.map(item => item.name), ...(lore ? [lore] : [])], c.deity)
       .filter(option => /ing\s+lore$/i.test(option))
   }
+  if (name === 'Finely Grafted' && c.systems.includes('pf2e')) {
+    const alreadyChosen = new Set(c.feats.flatMap((feat, featIndex) =>
+      featIndex !== index && feat.name === name && feat.choice ? [feat.choice] : []))
+    return [...new Set(c.equipment.flatMap(item => {
+      const base = item.qty > 0 ? dailyGraftBase(item.name) : undefined
+      return base && !alreadyChosen.has(base) ? [base] : []
+    }))].sort((a, b) => a.localeCompare(b))
+  }
   if (name === 'Finely Tuned' && c.systems.includes('sf2e')) {
     const alreadyChosen = new Set(c.feats.flatMap((feat, featIndex) =>
       featIndex !== index && feat.name === name && feat.choice ? [feat.choice] : []))
@@ -9687,6 +9695,20 @@ export function tattooInvestmentDetails(c: Character, entries: ContentEntry[]) {
     used += amount
   }
   return { capacity, used, free, grantedSkin, grantedEye, grantedEmblem }
+}
+
+const DAILY_GRAFTS = ['Alluring Lantern', 'Bristling Spines', 'Camouflaging Chromatophores', 'Compound Eyes', 'Squid Ink Sac']
+export const dailyGraftBase = (name: string) => {
+  const base = name.replace(/\s*\((?:Lesser|Moderate|Greater)\)$/, '')
+  return DAILY_GRAFTS.includes(base) ? base : undefined
+}
+export function bristlingSpinesStats(name: string) {
+  const grade = /\((Lesser|Moderate|Greater)\)$/.exec(name)?.[1]
+  return grade === 'Greater' ? { dice: 5, dc: 23 } : grade === 'Moderate' ? { dice: 2, dc: 18 } : { dice: 1, dc: 15 }
+}
+export function graftDailyUseCount(c: Character, name: string) {
+  const base = dailyGraftBase(name)
+  return base ? 1 + activeFeatsNamed(c, 'Finely Grafted').filter(feat => feat.choice === base).length : 0
 }
 
 export function graftInvestmentDetails(c: Character, entries: ContentEntry[]) {

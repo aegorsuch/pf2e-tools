@@ -1918,6 +1918,27 @@ it('marks free graft investments inside their buttons and shows remaining capaci
   expect(fewer).toMatch(/>Second Graft \(Invested\)<\/button>/)
 })
 
+it('shows Bristling Spines damage and a daily pip, with an extra pip from Finely Grafted', () => {
+  const previous = getSettings()
+  onTestFinished(() => { updateSettings(previous); content.entries = [] })
+  updateSettings({ automaticGear: false })
+  content.entries = [{ id: 'spines', name: 'Bristling Spines (Moderate)', kind: 'item', systems: ['pf2e'], source: 'official',
+    level: 3, traits: ['Graft', 'Magical', 'Invested'], description: '', data: { item_category: 'Grafts' }, effects: [], updatedAt: 0 }]
+  const c: Character = { id: 'spines', systems: ['pf2e'], name: 'Test', level: 6, className: 'Alchemist', subclass: 'Mutagenist',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],
+    equipment: [{ name: 'Bristling Spines (Moderate)', qty: 1 }],
+    lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
+  const html = render(c)
+  expect(html).toContain('1 of 1 Bristling Spines uses remaining')
+  expect(html).toContain('2d8')
+  expect(html).toContain('DC 18')
+  const tuned = render({ ...c, feats: [{ name: 'Finely Grafted', type: 'Archetype Feat', level: 6, choice: 'Bristling Spines' }],
+    dailyFeatUses: { 'Graft Bristling Spines 1': true } })
+  expect(tuned).toContain('1 of 2 Bristling Spines uses remaining')
+  expect(tuned).toContain('Restore Bristling Spines use 1')
+})
+
 it('marks tattoos using free investment and displays used and total slots', () => {
   const previous = getSettings()
   onTestFinished(() => { updateSettings(previous); content.entries = [] })

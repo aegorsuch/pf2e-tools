@@ -133,6 +133,7 @@ export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkil
           && <> {'('}{(isKillersBelt(g.name) && selectedSkill === 'Intimidation' ? [killersBeltGrade(c.level)]
             : equipmentSkillBonuses(g, selectedSkill)).map(value => `+${value}`).join('/')}{')'}</>}{' '}
         <button aria-label={`Add ${equipmentDisplayName(g.traits.some(trait => /^(?:bomb|mutagen)$/i.test(trait)) && isLowestGrade(entries, g) ? gradedItemBase(g) : g.name)}`} disabled={equipmentGroupName(g) === 'Rings' && ringsFull
+          || equipmentGroupName(g) === 'Grafts' && c.equipment.some(item => item.qty > 0 && (item.name === g.name || sameScalingGraft(g, item.name)))
           || g.name === 'Storied Skin' && (c.equipment.some(item => item.name === g.name && item.qty > 0)
             || c.systems.includes('pf2e') && activeFeatsNamed(c, 'Tattooed Historian Dedication').length > 0)}
           title={equipmentGroupName(g) === 'Rings' && ringsFull ? 'Ring capacity reached' : undefined} onClick={() => {

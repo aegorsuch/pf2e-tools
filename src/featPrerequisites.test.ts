@@ -109,7 +109,8 @@ it('defines the Grafted archetype with chained Grafter feats', () => {
   const feats = homebrewCharacterOptions([]).filter(feat => feat.data.archetype === 'Grafted')
   expect(feats.map(feat => [feat.name, feat.level, feat.data.prerequisite ?? ''])).toEqual([
     ['Grafted Dedication', 2, ''], ['Greater Grafted Body', 4, 'Grafted Dedication'],
-    ['Major Grafted Body', 12, 'Greater Grafted Body'], ['True Grafted Body', 20, 'Major Grafted Body']])
+    ['Major Grafted Body', 12, 'Greater Grafted Body'], ['True Grafted Body', 20, 'Major Grafted Body'],
+    ['Finely Grafted', 6, 'Grafted Dedication']])
   expect(feats[0].traits).toContain('Dedication')
   expect(feats.slice(1).every(feat => feat.traits.includes('Archetype') && !feat.traits.includes('Alchemist'))).toBe(true)
   const c: Character = { ...base, level: 12, feats: [selected('Grafted Dedication', 2)] }

@@ -20,7 +20,7 @@ import { droneBuildChoices } from './DroneFeatures'
 import { turretBuildChoices } from './MechanicFeatures'
 import { runesmithBuildChoices } from './RunesmithFeatures'
 import { classArchetypeSlotViews, featSectionGrants, SearchableFeatSlots } from './FeatSlots'
-import { ArmorList as ArmorListBase, BatchStepper, BombCards, EnergyMutagenActions, PersonalUpgradeSlot as PersonalUpgradeSlotBase, AugmentationCapacity, Augmentations as AugmentationsBase, augmentationCount, BulkLimits as BulkLimitsBase, DermalPlatingToggle, GrenadeMods, GrenadeSpecialist as GrenadeSpecialistBase, HandwrapsGear, ShieldSummary as ShieldSummaryBase, WarmaskGear } from './GearSection'
+import { ArmorList as ArmorListBase, BatchStepper, BombCards, EnergyMutagenActions, PersonalUpgradeSlot as PersonalUpgradeSlotBase, AugmentationCapacity, Augmentations as AugmentationsBase, augmentationCount, BulkLimits as BulkLimitsBase, DermalPlatingToggle, GraftDaily, GrenadeMods, GrenadeSpecialist as GrenadeSpecialistBase, HandwrapsGear, ShieldSummary as ShieldSummaryBase, WarmaskGear } from './GearSection'
 import { adoptedAncestryText } from './featChoices'
 import { gradedItemBase, withUpgradedGradedGear, withoutStrayBatchEquipment } from './gradedItems'
 import { gadgetBaseName, isMunitionsAmmunition } from './formulas'
@@ -521,7 +521,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], backpac
           : entry && isGadget(entry) ? ` (Level ${entry.level})`
           : investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined)}
         className={entry && isGadget(entry) ? 'spell-action-button' : itemButtons ? undefined : 'equipment-name'} />
-      <ActionIcon entry={displayEntry} />      {(group === 'Mutagens' || group === 'Bombs' || preparedElixir || entry && isGadget(entry)) ? null : item.qty > 1 && <span> x{item.qty}</span>}{entry && isGadget(entry) && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={prepared} />}<GadgetRoll entry={entry} />{(group === 'Mutagens' || preparedElixir) && entry && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={prepared} />}{' '}
+      <ActionIcon entry={displayEntry} />{group === 'Grafts' && c.systems.includes('pf2e') && <GraftDaily c={c} save={save} name={item.name} />}      {(group === 'Mutagens' || group === 'Bombs' || preparedElixir || entry && isGadget(entry)) ? null : item.qty > 1 && <span> x{item.qty}</span>}{entry && isGadget(entry) && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={prepared} />}<GadgetRoll entry={entry} />{(group === 'Mutagens' || preparedElixir) && entry && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={prepared} />}{' '}
       {entry && munitionsPrepared && isMunitionsAmmunition(entry)
         && item.qty === (c.dailyCrafting?.[gadgetBaseName(entry.name).trim().toLowerCase()] ?? 0) * 4
         && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={munitionsPrepared} />}
