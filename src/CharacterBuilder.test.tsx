@@ -1903,7 +1903,7 @@ it('marks free graft investments inside their buttons and shows remaining capaci
   content.entries = ['First Graft', 'Second Graft'].map(item)
   const c: Character = { id: 'grafter', systems: ['pf2e'], name: 'Test', level: 12, className: 'Alchemist', subclass: 'Mutagenist',
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
-    feats: [{ name: 'Grafter', type: 'Class Feat', level: 4 }, { name: 'Greater Grafter', type: 'Class Feat', level: 12 }],
+    feats: [{ name: 'Grafted Dedication', type: 'Archetype Feat', level: 2 }, { name: 'Grafter', type: 'Archetype Feat', level: 4 }],
     equipment: [{ name: 'First Graft', qty: 1 }, { name: 'Second Graft', qty: 1 }],
     lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)

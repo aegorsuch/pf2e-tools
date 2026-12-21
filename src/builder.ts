@@ -9685,8 +9685,8 @@ export function tattooInvestmentDetails(c: Character, entries: ContentEntry[]) {
 export function graftInvestmentDetails(c: Character, entries: ContentEntry[]) {
   const feats = [['Grafter', 4], ['Greater Grafter', 12], ['Major Grafter', 20]] as const
   let capacity = 0
-  if (activeFeatsNamed(c, 'Grafter').length && (alchemistFields(c, entries).includes('Mutagenist')
-    || investigatorMethodologies(c, entries).includes('Alchemical Sciences'))) {
+  if (activeFeatsNamed(c, 'Grafted Dedication').length) {
+    capacity++
     for (const [name, level] of feats) {
       if (c.level < level || !activeFeatsNamed(c, name).length) break
       capacity++

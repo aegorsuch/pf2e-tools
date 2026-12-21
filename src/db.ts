@@ -93,7 +93,11 @@ export async function ensureSupplementalContent() {
       const withoutMobileHunt = renamedSpells.feats.some(feat => removedFeats.has(feat.name) && (!feat.sourceId || feat.sourceId === 'homebrew:mobile-hunter'))
         ? { ...renamedSpells, feats: renamedSpells.feats.filter(feat => !(removedFeats.has(feat.name) && (!feat.sourceId || feat.sourceId === 'homebrew:mobile-hunter'))),
           entryIds: renamedSpells.entryIds.filter(id => id !== 'homebrew:mobile-hunter') } : renamedSpells
-      const migrated = migrateVersatileRacket(removeRetiredSlarpPlasmaCaster(removeRetiredShadowpiercerDancerSpear(migrateCopiedFeats(normalizeAcolyte(removeColdIronTusks(withoutMobileHunt))))))
+      const classGrafters = new Set(['Grafter', 'Greater Grafter', 'Major Grafter'])
+      const withoutClassGrafters = withoutMobileHunt.feats.some(feat => classGrafters.has(feat.name) && feat.type === 'Class Feat')
+        ? { ...withoutMobileHunt, feats: withoutMobileHunt.feats.filter(feat => !(classGrafters.has(feat.name) && feat.type === 'Class Feat')) }
+        : withoutMobileHunt
+      const migrated = migrateVersatileRacket(removeRetiredSlarpPlasmaCaster(removeRetiredShadowpiercerDancerSpear(migrateCopiedFeats(normalizeAcolyte(removeColdIronTusks(withoutClassGrafters))))))
       const mobile = migrated
       const feats = mobile.feats.map(feat => {
         const rename = featRenames.get(feat.name)
@@ -175,7 +179,7 @@ export async function ensureSupplementalContent() {
         'homebrew:ears-of-the-forest-druid', 'homebrew:ears-of-the-forest-ranger', 'homebrew:opening-stance-ranger',
         'homebrew:barbarian-spreading-rot', 'homebrew:barbarian-sproutblood',
         'homebrew:barbarian-bloodsense', 'homebrew:versatile-rogue', 'homebrew:versatile-envoy', 'homebrew:versatile-operative', 'homebrew:versatile-researcher',
-        'homebrew:grafter', 'homebrew:greater-grafter', 'homebrew:major-grafter', 'homebrew:gunslinger-recall-ammunition', 'homebrew:gunslinger-phase-bullet', 'homebrew:gunslinger-catch', 'homebrew:gunslinger-hair-trigger',
+        'homebrew:grafted-dedication', 'homebrew:grafter', 'homebrew:greater-grafter', 'homebrew:major-grafter', 'homebrew:gunslinger-recall-ammunition', 'homebrew:gunslinger-phase-bullet', 'homebrew:gunslinger-catch', 'homebrew:gunslinger-hair-trigger',
         'homebrew:gunslinger-pavise-shot', 'homebrew:gunslinger-defiant-dive', 'homebrew:gunslinger-shootist-s-interception', PLASMA_ARRAY.id, OATHBOW.id, SUPERIOR_DATAJACK.id, GREATER_GENETIC_BACKUP.id].includes(entry.id)
         || rangerIds.has(entry.id) || entry.id.startsWith('homebrew:gunslinger-')
         || entry.id.startsWith('homebrew:bloodragers-insight-') || entry.id.startsWith('homebrew:piloting-interface-') || entry.id.startsWith('homebrew:cybernetic-') || entry.id.startsWith('homebrew:augmented-body-')
