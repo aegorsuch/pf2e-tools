@@ -27,7 +27,7 @@ vi.mock('dexie', () => ({
 }))
 
 import { ensureSupplementalContent } from './db'
-import { ADVANCED_PILOTING_INSTRUMENTS, FIST, GREATER_GENETIC_BACKUP, GREATER_POISON_RUNE, homebrewCharacterOptions, homebrewWeapons, PILOTING_INTERFACES, PLASMA_ARRAY, POISON_RUNE, SUPERIOR_DATAJACK } from './supplemental'
+import { ADVANCED_PILOTING_INSTRUMENTS, FIST, GREATER_GENETIC_BACKUP, GREATER_POISON_RUNE, homebrewCharacterOptions, homebrewWeapons, PATHFINDER_TAILBLADE, PILOTING_INTERFACES, PLASMA_ARRAY, POISON_RUNE, SUPERIOR_DATAJACK } from './supplemental'
 import { featDisplayName } from './featChoices'
 
 const staleVersatileEnvoy = {
@@ -65,6 +65,11 @@ beforeEach(() => {
     if (id === staleVersatileOperative.id) return { ...staleVersatileOperative }
     return undefined
   })
+})
+
+it('adds Pathfinder Tailblade independently of the Starfinder catalog', async () => {
+  await ensureSupplementalContent()
+  expect(mocks.content.add).toHaveBeenCalledWith(PATHFINDER_TAILBLADE)
 })
 
 it('refreshes bundled Recall Ammunition as a Spellshot archetype feat without overwriting edits', async () => {

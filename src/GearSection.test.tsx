@@ -7,11 +7,11 @@ import { itemSpells, itemSpellUses } from './itemSpells'
 import { activeAnimalFeatures, armorClass, armorDisplayName, armorUpgradeSlots as resolvedArmorUpgradeSlots,
   automaticArmorUpgradeSlotsUsed, automaticArmorUpgradeUsesSlot, automaticSpecificArmorUpgrades,
   armorUpgradeEntries, effectiveArmor, effectiveHandwraps, effectiveWeapon, eligibleWeaponRunes, equippedWeaponHands, featEffectChange, hardpointWeaponEligible, hasParryWeapon,
-  gearPickerEntries, installedWeaponUpgrades, inventiveOffensiveChange, isFeatEffectActive, movementSpeeds, ownedWeapons, parryValue, spellReservoirWeapons,
+  gearPickerEntries, installedWeaponUpgrades, inventiveOffensiveChange, isFeatEffectActive, maxPropertyRunes, movementSpeeds, ownedWeapons, parryValue, spellReservoirWeapons,
   resistances, savingThrowBreakdown, senses, spellActiveChange, totalHandCapacity, usesWeaponUpgrades, weaponAttack, weaponEquipped, weaponHands, weaponRuneActive, weaponRuneApplies } from './builder'
 import { INVENTOR_ARMOR_ID } from './grantedArmor'
 import type { Character, ContentEntry, OwnedArmor, OwnedShield, OwnedWeapon } from './types'
-import { ARMOR_GAUNTLETS, BLEED_MODULE, WOUNDING_MODULE_TACTICAL, ATTACHED_WEAPONS, DISARMING_RUNE, GAUNTLET, GRAPPLING_MODULE, GRAPPLING_RUNE, GREATER_POISON_RUNE, POISON_RUNE, SHOVING_MODULE, SHOVING_RUNE, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_HANDWRAPS, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, OVERSIZED_THROW, PILOTING_INTERFACES } from './supplemental'
+import { ARMOR_GAUNTLETS, BLEED_MODULE, WOUNDING_MODULE_TACTICAL, ATTACHED_WEAPONS, DISARMING_RUNE, GAUNTLET, GRAPPLING_MODULE, GRAPPLING_RUNE, GREATER_POISON_RUNE, POISON_RUNE, SHOVING_MODULE, SHOVING_RUNE, HAFT_STRIKER_WEAPON, HANDWRAPS, HARDLIGHT_HANDWRAPS, IRUXI_CLAWS, IRUXI_FANGS, IRUXI_TAIL, OVERSIZED_THROW, PATHFINDER_TAILBLADE, PILOTING_INTERFACES } from './supplemental'
 import { getSettings, updateSettings } from './settings'
 import { canEquipShield, equippedHands, equippedOtherShield, equippedShield, hardwoodShield, ownedShields, shieldAcBonus, shieldBraceEligible, shieldBraceInstalled, shieldEquipChange, shieldRaisedChange, shieldStats } from './builder'
 import { GearSystemFilter } from './GearSystemFilter'
@@ -908,6 +908,49 @@ it('inherits Vesk tail traits and replaces its attack when the tailblade matches
   expect(weaponAttack({ ...c, feats: [] }, [blade], owned).traits).not.toContain('Versatile B')
   expect(renderToStaticMarkup(<WeaponList c={{ ...c, weapons: [{ ...owned, stowed: true }] }} entries={[blade]}
     save={() => {}} displayOnly />)).not.toContain('Tail attack')
+})
+
+it('offers a Pathfinder Tailblade with runes and inherited tail traits', () => {
+  const blade = PATHFINDER_TAILBLADE
+  const owned: OwnedWeapon = { id: 'blade', name: blade.name, potency: 2, striking: 1, runes: ['Shifting'] }
+  const tail: ContentEntry = { ...IRUXI_TAIL, id: 'custom-tail', name: 'Spiked Tail', traits: ['Unarmed', 'Trip'] }
+  const c: Character = { ...character([]), weapons: [owned,
+    { id: tail.id, name: tail.name, potency: 0, striking: 0, runes: [] }] }
+  const entries = [blade, tail, shifting]
+  expect(gearPickerEntries(entries, 'weapon')).toContain(blade)
+  expect(usesWeaponUpgrades(blade)).toBe(false)
+  expect(weaponHands(entries, owned, c)).toBe(0)
+  expect(weaponAttack(c, entries, owned)).toMatchObject({
+    damage: expect.stringMatching(/^2d4 slashing/),
+    traits: expect.arrayContaining(['Agile', 'Finesse', 'Free-hand', 'Trip', 'Versatile B']),
+  })
+  expect(effectiveWeapon(c, entries, owned)).toMatchObject({ potency: 2, striking: 1, runes: ['Shifting'] })
+  const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} />)
+  expect(markup).toContain('Remove Shifting rune')
+  expect(markup).not.toContain('Add weapon upgrade')
+})
+
+it('scales Pathfinder Tailblade fundamentals and adds orichalcum at level 18', () => {
+  const weapon: OwnedWeapon = { id: 'blade', name: PATHFINDER_TAILBLADE.name, potency: 0, striking: 0,
+    runes: ['Shifting'] }
+  const entries = [PATHFINDER_TAILBLADE, shifting]
+  for (const [level, potency, striking, material] of [
+    [1, 0, 0, undefined], [2, 1, 0, undefined], [4, 1, 1, undefined],
+    [10, 2, 1, undefined], [12, 2, 2, undefined], [16, 3, 2, undefined],
+    [18, 3, 2, 'Orichalcum'], [19, 3, 3, 'Orichalcum'],
+  ] as const) {
+    const c = { ...character([]), level, weapons: [weapon] }
+    const effective = effectiveWeapon(c, entries, weapon)
+    expect(effective).toMatchObject({ potency, striking, runes: ['Shifting'] })
+    expect(effective.material).toBe(material)
+    expect(weaponAttack(c, entries, weapon).damage).toMatch(new RegExp(`^${striking + 1}d4 slashing`))
+  }
+  expect(weapon).toMatchObject({ potency: 0, striking: 0 })
+  const c = { ...character([]), level: 18, weapons: [weapon] }
+  const enhanced = effectiveWeapon(c, entries, weapon)
+  expect(maxPropertyRunes(enhanced.potency, enhanced.material)).toBe(4)
+  expect(effectiveWeapon({ ...c, level: 1 }, entries, { ...weapon, potency: 3, striking: 3 }))
+    .toMatchObject({ potency: 3, striking: 3 })
 })
 
 it('free-hand weapons inherit grapple and shove from available unarmed attacks', () => {

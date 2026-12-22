@@ -52,7 +52,7 @@ export async function ensureSupplementalContent() {
   const {
     DISARMING_RUNE, BLEED_MODULE, WOUNDING_MODULE_TACTICAL, GRAPPLING_MODULE, GRAPPLING_RUNE, PARRYING_RUNE, THROWING_RUNE,
     SHOVING_MODULE, SHOVING_RUNE, POISON_RUNE, GREATER_POISON_RUNE, HAFT_STRIKER_WEAPON, HUNTERS_ARROWHEADS, KILLERS_BELT_MAJOR, MAZMEZZ_DEITY,
-    PLASMA_ARRAY, OATHBOW, SUPERIOR_DATAJACK, GREATER_GENETIC_BACKUP, PILOTING_INTERFACES, CYBERNETIC_GRADES, ADVANCED_PILOTING_INSTRUMENTS, homebrewCharacterOptions, homebrewCompanions, homebrewWeapons, migrateCopiedFeats,
+    PLASMA_ARRAY, OATHBOW, PATHFINDER_TAILBLADE, SUPERIOR_DATAJACK, GREATER_GENETIC_BACKUP, PILOTING_INTERFACES, CYBERNETIC_GRADES, ADVANCED_PILOTING_INSTRUMENTS, homebrewCharacterOptions, homebrewCompanions, homebrewWeapons, migrateCopiedFeats,
     removeColdIronTusks, BLOODRAGER_INSIGHTS, rangerHomebrewFeats, rangerHomebrewSpells, divineSpellVariantNames,
   } = supplemental
   await db.transaction('rw', db.content, db.characters, async () => {
@@ -159,7 +159,7 @@ export async function ensureSupplementalContent() {
       const group = groups.find(candidate => candidate.id === gear.data.group && candidate.kind === `${gear.kind}Group`)
       if (group && !gear.data[field]) await db.content.put({ ...gear, data: { ...gear.data, [field]: group.name }, updatedAt: Date.now() })
     }
-    for (let entry of [DISARMING_RUNE, GRAPPLING_RUNE, PARRYING_RUNE, THROWING_RUNE, SHOVING_RUNE, POISON_RUNE, GREATER_POISON_RUNE, GRAPPLING_MODULE, SHOVING_MODULE, BLEED_MODULE, WOUNDING_MODULE_TACTICAL, KILLERS_BELT_MAJOR, MAZMEZZ_DEITY, PLASMA_ARRAY, OATHBOW, SUPERIOR_DATAJACK, GREATER_GENETIC_BACKUP, ADVANCED_PILOTING_INSTRUMENTS, ...PILOTING_INTERFACES, ...CYBERNETIC_GRADES, ...HUNTERS_ARROWHEADS, ...homebrewCompanions(bases), ...homebrewWeapons([...bases, ...specificWeapons]), ...specificWeapons, ...homebrewCharacterOptions(bases)]) {
+    for (let entry of [DISARMING_RUNE, GRAPPLING_RUNE, PARRYING_RUNE, THROWING_RUNE, SHOVING_RUNE, POISON_RUNE, GREATER_POISON_RUNE, GRAPPLING_MODULE, SHOVING_MODULE, BLEED_MODULE, WOUNDING_MODULE_TACTICAL, KILLERS_BELT_MAJOR, MAZMEZZ_DEITY, PLASMA_ARRAY, OATHBOW, PATHFINDER_TAILBLADE, SUPERIOR_DATAJACK, GREATER_GENETIC_BACKUP, ADVANCED_PILOTING_INSTRUMENTS, ...PILOTING_INTERFACES, ...CYBERNETIC_GRADES, ...HUNTERS_ARROWHEADS, ...homebrewCompanions(bases), ...homebrewWeapons([...bases, ...specificWeapons]), ...specificWeapons, ...homebrewCharacterOptions(bases)]) {
       const existing = await db.content.get(entry.id)
       if (entry.id.startsWith('homebrew:cybernetic-')) {
         const base = entry.name.replace(/\s*\([^)]*\)$/, '').toLowerCase()
@@ -184,7 +184,7 @@ export async function ensureSupplementalContent() {
         'homebrew:barbarian-spreading-rot', 'homebrew:barbarian-sproutblood',
         'homebrew:barbarian-bloodsense', 'homebrew:versatile-rogue', 'homebrew:versatile-envoy', 'homebrew:versatile-operative', 'homebrew:versatile-researcher',
         'homebrew:poison-weapon-alchemist', 'homebrew:improved-poison-weapon-alchemist', 'homebrew:deadly-poison-weapon-alchemist', 'homebrew:grafted-body', 'homebrew:finely-grafted', 'homebrew:grafted-dedication', 'homebrew:grafter', 'homebrew:greater-grafter', 'homebrew:major-grafter', 'homebrew:gunslinger-recall-ammunition', 'homebrew:gunslinger-phase-bullet', 'homebrew:gunslinger-catch', 'homebrew:gunslinger-hair-trigger',
-        'homebrew:gunslinger-pavise-shot', 'homebrew:gunslinger-defiant-dive', 'homebrew:gunslinger-shootist-s-interception', PLASMA_ARRAY.id, OATHBOW.id, SUPERIOR_DATAJACK.id, GREATER_GENETIC_BACKUP.id].includes(entry.id)
+        'homebrew:gunslinger-pavise-shot', 'homebrew:gunslinger-defiant-dive', 'homebrew:gunslinger-shootist-s-interception', PLASMA_ARRAY.id, OATHBOW.id, PATHFINDER_TAILBLADE.id, SUPERIOR_DATAJACK.id, GREATER_GENETIC_BACKUP.id].includes(entry.id)
         || rangerIds.has(entry.id) || entry.id.startsWith('homebrew:gunslinger-')
         || entry.id.startsWith('homebrew:bloodragers-insight-') || entry.id.startsWith('homebrew:piloting-interface-') || entry.id.startsWith('homebrew:cybernetic-') || entry.id.startsWith('homebrew:augmented-body-')
         || entry.id.startsWith('homebrew:laser-focus-rifle') || entry.id.startsWith('homebrew:liminal-focus-rifle'))

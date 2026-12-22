@@ -12521,6 +12521,8 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
     potency: Math.max(weapon.potency, automatic.potency),
     striking: Math.max(weapon.striking, automatic.striking),
   }
+  if (c.systems.includes('pf2e') && entry?.id === 'homebrew:pathfinder-tailblade' && c.level >= 18)
+    weapon = { ...weapon, material: 'Orichalcum' }
   if (c.systems.includes('pf2e') && /^Explosive Dogslicer(?: \((?:Melee|Ranged)\))?$/i.test(weapon.name)) {
     const granted = explosiveDogslicerRunes(c, weapon)
     const saved = weapon.runes.filter(rune => !granted.some(item => runeBaseName(item) === runeBaseName(rune)))
@@ -12769,7 +12771,8 @@ function inheritedGauntletTraits(c: Character, entries: ContentEntry[]): readonl
 }
 
 function isTailblade(entry?: ContentEntry) {
-  return !!entry && entry.systems.includes('sf2e') && /\btailblade\b/i.test(entry.name)
+  return !!entry && (entry.systems.includes('sf2e') && /\btailblade\b/i.test(entry.name)
+    || entry.id === 'homebrew:pathfinder-tailblade')
 }
 
 function damageDie(damage: string) {

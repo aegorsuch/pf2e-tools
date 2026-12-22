@@ -105,6 +105,15 @@ export const KILLERS_BELT_MAJOR: ContentEntry = {
   effects: [{ type: 'bonus', target: 'Intimidation', bonusType: 'item', value: 3 }], updatedAt: 1,
 }
 
+export const PATHFINDER_TAILBLADE: ContentEntry = {
+  id: 'homebrew:pathfinder-tailblade', systems: ['pf2e'], kind: 'weapon', source: 'homebrew',
+  name: 'Tailblade (Pathfinder)', level: 0, traits: ['Agile', 'Finesse', 'Free-hand'],
+  description: 'This lightweight blade straps onto a tail, tentacle, or similar appendage.',
+  data: { weapon_category: 'Martial', weapon_group: 'Knife', weapon_type: 'Melee',
+    damage: '1d4 slashing', hands: 0, bulk: 0, sourceBook: 'Homebrew' },
+  effects: [], updatedAt: 1,
+}
+
 export const HUNTERS_ARROWHEADS: ContentEntry[] = [
   { grade: 'Greater', bonus: 2, level: 9, price: 65000 },
   { grade: 'Major', bonus: 3, level: 17, price: 1500000 },
