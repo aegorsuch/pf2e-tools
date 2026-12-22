@@ -7,7 +7,7 @@ import { itemSpells, itemSpellUses } from './itemSpells'
 import { activeAnimalFeatures, armorClass, armorDisplayName, armorUpgradeSlots as resolvedArmorUpgradeSlots,
   automaticArmorUpgradeSlotsUsed, automaticArmorUpgradeUsesSlot, automaticSpecificArmorUpgrades,
   armorUpgradeEntries, effectiveArmor, effectiveHandwraps, effectiveWeapon, eligibleWeaponRunes, equippedWeaponHands, featEffectChange, hardpointWeaponEligible, hasParryWeapon,
-  gearPickerEntries, installedWeaponUpgrades, inventiveOffensiveChange, isFeatEffectActive, maxPropertyRunes, movementSpeeds, ownedWeapons, parryValue, spellReservoirWeapons,
+  gearPickerEntries, installedWeaponUpgrades, inventiveOffensiveChange, isFeatEffectActive, maxPropertyRunes, movementSpeeds, ownedWeapons, parryValue, runeBaseName, spellReservoirWeapons,
   resistances, savingThrowBreakdown, senses, spellActiveChange, totalHandCapacity, usesWeaponUpgrades, weaponAttack, weaponEquipped, weaponHands, weaponRuneActive, weaponRuneApplies } from './builder'
 import { INVENTOR_ARMOR_ID } from './grantedArmor'
 import type { Character, ContentEntry, OwnedArmor, OwnedShield, OwnedWeapon } from './types'
@@ -924,9 +924,11 @@ it('offers a Pathfinder Tailblade with runes and inherited tail traits', () => {
     damage: expect.stringMatching(/^2d4 slashing/),
     traits: expect.arrayContaining(['Agile', 'Finesse', 'Free-hand', 'Trip', 'Versatile B']),
   })
-  expect(effectiveWeapon(c, entries, owned)).toMatchObject({ potency: 2, striking: 1, runes: ['Shifting'] })
+  expect(effectiveWeapon(c, entries, owned)).toMatchObject({ potency: 2, striking: 1, runes: expect.arrayContaining(['Shifting']) })
   const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} />)
   expect(markup).toContain('Remove Shifting rune')
+  expect(markup).toContain('aria-label="Tailblade"')
+  expect(markup).not.toContain('Tailblade (Pathfinder)')
   expect(markup).not.toContain('Add weapon upgrade')
 })
 
@@ -941,7 +943,7 @@ it('scales Pathfinder Tailblade fundamentals and adds orichalcum at level 18', (
   ] as const) {
     const c = { ...character([]), level, weapons: [weapon] }
     const effective = effectiveWeapon(c, entries, weapon)
-    expect(effective).toMatchObject({ potency, striking, runes: ['Shifting'] })
+    expect(effective).toMatchObject({ potency, striking, runes: expect.arrayContaining(['Shifting']) })
     expect(effective.material).toBe(material)
     expect(weaponAttack(c, entries, weapon).damage).toMatch(new RegExp(`^${striking + 1}d4 slashing`))
   }
@@ -951,6 +953,27 @@ it('scales Pathfinder Tailblade fundamentals and adds orichalcum at level 18', (
   expect(maxPropertyRunes(enhanced.potency, enhanced.material)).toBe(4)
   expect(effectiveWeapon({ ...c, level: 1 }, entries, { ...weapon, potency: 3, striking: 3 }))
     .toMatchObject({ potency: 3, striking: 3 })
+})
+
+it('inherits applicable handwrap property runes on Pathfinder Tailblade without changing saved runes', () => {
+  const blade: OwnedWeapon = { id: 'blade', name: PATHFINDER_TAILBLADE.name, potency: 0, striking: 0, runes: ['Shifting'] }
+  const flaming: ContentEntry = { ...shifting, id: 'flaming', name: 'Flaming' }
+  const c: Character = { ...character([]), weapons: [blade],
+    handwraps: { potency: 0, striking: 0, runes: ['Flaming'] } }
+  const entries = [PATHFINDER_TAILBLADE, shifting, flaming]
+  expect(effectiveWeapon(c, entries, blade).runes).toEqual(expect.arrayContaining(['Flaming', 'Shifting', 'Grappling']))
+  expect(blade.runes).toEqual(['Shifting'])
+  const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} />)
+  expect(markup).toContain('Inherited from Handwraps of Mighty Blows')
+  expect(markup).toContain('1d6 Fire')
+  expect(markup).not.toContain('Remove Flaming rune')
+  expect(markup).toContain('Remove Shifting rune')
+  const withoutWraps = { ...c, handwraps: { ...c.handwraps!, runes: [] } }
+  expect(effectiveWeapon(withoutWraps, entries, blade).runes).not.toContain('Flaming')
+  expect(effectiveWeapon({ ...c, handwraps: { ...c.handwraps!, kind: 'hardlight' } }, entries, blade).runes)
+    .not.toContain('Flaming')
+  const duplicate = { ...blade, runes: ['Flaming'] }
+  expect(effectiveWeapon(c, entries, duplicate).runes.filter(rune => runeBaseName(rune) === 'Flaming')).toHaveLength(1)
 })
 
 it('free-hand weapons inherit grapple and shove from available unarmed attacks', () => {
@@ -1175,6 +1198,25 @@ function OpenGearSearch({ tab = 'Standard', ...props }: Parameters<typeof Search
   if (control?.props['aria-selected'] === false && typeof control.props.onClick === 'function') control.props.onClick()
   return tree
 }
+
+it('shows both Tailblades by system while preserving their separate saved identities', () => {
+  const sf: ContentEntry = { ...PATHFINDER_TAILBLADE, id: 'sf-tailblade', name: 'Tailblade',
+    systems: ['sf2e'], source: 'official', data: { ...PATHFINDER_TAILBLADE.data, upgrade_slots: 1 } }
+  const entries = [sf, PATHFINDER_TAILBLADE]
+  const c: Character = { ...character([]), systems: ['pf2e', 'sf2e'],
+    handwraps: { potency: 0, striking: 0, runes: ['Flaming'] } }
+  const markup = renderToStaticMarkup(<OpenGearSearch c={c} entries={entries} save={() => {}} kind="weapon"
+    label="Add Weapon" onPick={() => {}} />)
+  expect(markup).toContain('PF2E')
+  expect(markup).toContain('SF2E')
+  expect(markup).not.toContain('Tailblade (Pathfinder)')
+  expect((markup.match(/>Tailblade<\/button>/g) ?? [])).toHaveLength(2)
+  const pfWeapon: OwnedWeapon = { id: 'pf', name: PATHFINDER_TAILBLADE.name, potency: 0, striking: 0, runes: [] }
+  const sfWeapon = { ...pfWeapon, id: 'sf', name: sf.name }
+  expect(effectiveWeapon(c, entries, pfWeapon).runes).toContain('Flaming')
+  expect(effectiveWeapon(c, entries, sfWeapon).runes).not.toContain('Flaming')
+  expect(usesWeaponUpgrades(weaponAttack(c, entries, sfWeapon).entry)).toBe(true)
+})
 
 it('offers bayonets and stocks through attachment controls instead of the weapon picker', () => {
   const entries = [weapon, ...ATTACHED_WEAPONS]

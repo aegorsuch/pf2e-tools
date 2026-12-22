@@ -34,6 +34,8 @@ export const isStanceFeat = (entry: ContentEntry) =>
     || entry.name === 'All-Grabber Stance' && entry.systems.includes('sf2e'))
 
 export function featDisplayName(entry: ContentEntry | undefined, name = entry?.name ?? '') {
+  const augmentedBody = /^Augmented Body \((Tactical|Advanced|Superior|Elite|Ultimate|Paragon)\)(?=$| \()/.exec(name)
+  if (augmentedBody) return `${augmentedBody[1]} Augmented Body${name.slice(augmentedBody[0].length)}`
   if (getSettings().staffAcrobatSpear) {
     if (/^Staff Acrobat\b/.test(name)) return name.replace(/^Staff Acrobat\b/, 'Spear Acrobat')
     if (name === 'Bullying Staff') return 'Bullying Spear'

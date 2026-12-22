@@ -670,13 +670,15 @@ export function pathfinderAgentExpertSlots(c: Character) {
   return feat ? [{ key: 'pathfinder-agent-expert', level: featTakenLevel(feat) }] : []
 }
 export function augmentationSurgeonExpertSlots(c: Character, entries: ContentEntry[]) {
-  if (!c.systems.includes('sf2e')) return []
-  const feat = activeFeatsNamed(c, 'Augmentation Surgeon')[0]
-  if (!feat) return []
-  const level = featTakenLevel(feat)
-  const prior = { ...c, feats: c.feats.filter(candidate => candidate !== feat) }
-  return (ranksAt(prior, entries, level).Medicine ?? 0) >= 2
-    ? [{ key: 'augmentation-surgeon-expert', level }] : []
+  return ([['Augmentation Surgeon', 'augmentation-surgeon-expert'], ['Graft Surgeon', 'graft-surgeon-expert']] as const)
+    .flatMap(([name, key]) => {
+      if (name === 'Augmentation Surgeon' && !c.systems.includes('sf2e')) return []
+      const feat = activeFeatsNamed(c, name)[0]
+      if (!feat) return []
+      const level = featTakenLevel(feat)
+      const prior = { ...c, feats: c.feats.filter(candidate => candidate !== feat) }
+      return (ranksAt(prior, entries, level).Medicine ?? 0) >= 2 ? [{ key, level }] : []
+    })
 }
 export function greenwatchExpertSlots(c: Character, entries: ContentEntry[], history = c) {
   const feat = c.systems.includes('pf2e') ? activeFeatsNamed(c, 'Greenwatch Initiate')[0] : undefined
@@ -2542,6 +2544,8 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
         && entry.level <= Math.min(c.level, slot.level) && !prerequisites(entry).missing.length))
   }))
   const ownedArchetype = slot.category === 'archetype' ? archetypePrerequisites(c, entries, slot.key, true) : undefined
+  const classSystems = byName(entries, 'class', c.className)?.systems.filter(system => c.systems.includes(system))
+  const classSystem = classSystems?.length === 1 ? classSystems[0] : c.systems.length === 1 ? c.systems[0] : undefined
   const candidateTraits = [...new Set([trait, ...ancestryTraits].filter((value): value is string => !!value))]
   const genericDistantTelepath = slot.category === 'ancestry' && c.systems[0]
     ? featsWithTrait(entries, 'ancestry').filter(({ entry }) => entry.name === 'Distant Telepath'
@@ -2563,6 +2567,10 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
   const candidates = searchable
     .filter(({ entry: e, traits }) => (!options.name || e.name === options.name)
       && (!options.system || e.systems.includes(options.system))
+      && (!(e.id === 'homebrew:grafted-reduce-reuse-recycle' || e.name === 'Reduce Reuse Recycle' && archetypesOf(e).includes('Augmented'))
+        || c.feats.some(feat => feat.slot === slot.key && feat.name === e.name)
+        || (!taken.has('Reduce Reuse Recycle') && !taken.has('Reduce Reuse Recycle (Grafted)')
+          && (!classSystem || classSystem === (e.id === 'homebrew:grafted-reduce-reuse-recycle' ? 'pf2e' : 'sf2e'))))
       && !(preferredFamiliarFeats.get(familiarFeatName(e.name)) && (e.source === 'official' || familiarFeatCopy(e))
         && e.id !== preferredFamiliarFeats.get(familiarFeatName(e.name)))
       && (e.name !== 'Clan Pistol' || c.ancestry?.trim().toLowerCase() === 'dwarf')
@@ -7706,13 +7714,13 @@ function calculateRanks(c: Character, entries: ContentEntry[], beforeLevel: numb
         skill: name, level, rank: Math.min(2, (previous[name] ?? 0) + 1),
       }))
     }) : []
-  const augmentationSurgeonGrants = c.systems.includes('sf2e')
-    ? activeFeatsNamed(c, 'Augmentation Surgeon').flatMap(feat => {
+  const augmentationSurgeonGrants = (['Augmentation Surgeon', 'Graft Surgeon'] as const).flatMap(name =>
+    name === 'Augmentation Surgeon' && !c.systems.includes('sf2e') ? [] : activeFeatsNamed(c, name).flatMap(feat => {
       const level = featTakenLevel(feat)
       if (level >= beforeLevel) return []
       const prior = { ...c, feats: c.feats.filter(candidate => candidate !== feat) }
       return [{ skill: 'Medicine', level, rank: (ranksAt(prior, entries, level).Medicine ?? 0) > 0 ? 2 : 1 }]
-    }) : []
+    }))
   const pirate = c.systems.includes('sf2e') ? activeFeatsNamed(c, 'Space Pirate Dedication')
     .find(feat => featTakenLevel(feat) < beforeLevel) : undefined
   const pirateLevel = pirate && featTakenLevel(pirate)
@@ -12420,12 +12428,12 @@ export const hasLimitedGauntletRunes = (weapon: Pick<OwnedWeapon, 'name'>, entry
   /\bclawed gauntlet\)?$/i.test(weapon.name)
   || ['Skeletal Claw', 'Scalding Gauntlet'].includes(String(entry?.data.named_weapon_source ?? ''))
 
-export function effectiveWeapon(c: Character, entries: ContentEntry[], weapon: OwnedWeapon, inheritGauntletRunes = true): OwnedWeapon {
+export function effectiveWeapon(c: Character, entries: ContentEntry[], weapon: OwnedWeapon, inheritHandwrapRunes = true): OwnedWeapon {
   const runes = upgradeRunes(entries, 'Weapon', weapon.runes, c.level)
-  const effective = effectiveWeaponBase(c, entries, runes === weapon.runes ? weapon : { ...weapon, runes }, inheritGauntletRunes)
+  const effective = effectiveWeaponBase(c, entries, runes === weapon.runes ? weapon : { ...weapon, runes }, inheritHandwrapRunes)
   return isCorpsefolkCreatedWeapon(weapon.id) ? { ...effective, material: undefined } : effective
 }
-function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: OwnedWeapon, inheritGauntletRunes = true): OwnedWeapon {
+function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: OwnedWeapon, inheritHandwrapRunes = true): OwnedWeapon {
   const selectedMaterial = weapon.material
   if (weapon.id === UNHOLY_PLATE_HORNS.id) return { ...weapon, potency: 2, striking: 0, runes: [], material: undefined }
   if (BATTLE_FORM_WEAPONS.some(entry => entry.id === weapon.id))
@@ -12656,7 +12664,9 @@ function effectiveWeaponBase(c: Character, entries: ContentEntry[], weapon: Owne
     const limitedGauntletRunes = hasLimitedGauntletRunes(result, entry)
     const limit = limitedGauntletRunes ? Math.min(4, maxPropertyRunes(result.potency, result.material,
       hasWeaponRuneCapacity(c, weapon, entry))) : undefined
-    if (!inheritGauntletRunes || !getSettings().gauntletHandwrapRunes || !isGauntletTypeWeapon(entry, result.name))
+    const inheritsHandwrapRunes = entry?.id === 'homebrew:pathfinder-tailblade'
+      || getSettings().gauntletHandwrapRunes && isGauntletTypeWeapon(entry, result.name)
+    if (!inheritHandwrapRunes || !inheritsHandwrapRunes)
       return limit === undefined ? result : { ...result, runes: result.runes.slice(0, limit) }
     const handwraps = effectiveHandwraps(c, entries)
     if (!handwraps || handwraps.kind === 'hardlight')
@@ -14049,8 +14059,8 @@ export function normalizeGrantedSkillSpending(c: Character, entries: ContentEntr
   let next = c
   let state = spendingState(c)
   const accept = (candidate: Character, removed?: SkillTokenUpgrade) => {
-    if (augmentationSurgeonExpertSlots(next, entries).length
-      && !augmentationSurgeonExpertSlots(candidate, entries).length) return
+    const surgeonKeys = new Set(augmentationSurgeonExpertSlots(candidate, entries).map(slot => slot.key))
+    if (augmentationSurgeonExpertSlots(next, entries).some(slot => !surgeonKeys.has(slot.key))) return
     if (greenwatchExpertSlots(next, entries).length && !greenwatchExpertSlots(candidate, entries).length) return
     const scrapperKeys = new Set(scrapperExpertSlots(candidate, entries).map(slot => slot.key))
     if (scrapperExpertSlots(next, entries).some(slot => !scrapperKeys.has(slot.key))) return

@@ -2080,7 +2080,8 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const blessed = blessedArmamentRune(c, entries, { ...enhanced, runes: unarmed ? handwraps?.runes ?? []
           : livingWeapon ? livingWeaponRunes({ ...w, ...shared }) : haft ? enhanced.runes
             : [...(builtIn?.runes ?? []), ...(namedSource === 'Serithtial' ? [] : w.runes), ...grantedWeaponRunes] })
-        const uninheritedRunes = getSettings().gauntletHandwrapRunes && isGauntletTypeWeapon(a.entry, enhanced.name)
+        const uninheritedRunes = (a.entry?.id === 'homebrew:pathfinder-tailblade'
+          || getSettings().gauntletHandwrapRunes && isGauntletTypeWeapon(a.entry, enhanced.name))
           ? effectiveWeapon(c, entries, w, false).runes : enhanced.runes
         const gauntletRunes = enhanced.runes.filter(rune => !uninheritedRunes.some(existing => runeBaseName(existing) === runeBaseName(rune)))
         const limitedGauntletRunes = hasLimitedGauntletRunes(enhanced, a.entry)

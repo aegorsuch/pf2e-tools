@@ -302,6 +302,18 @@ it('grants Medicine training or Expert from Augmentation Surgeon at acquisition'
   expect(ranksAt({ ...untrained, systems: ['pf2e'] }, []).Medicine ?? 0).toBe(0)
 })
 
+it.each(['pf2e', 'sf2e'] as const)('grants Graft Surgeon Medicine and preserves expert replacements for %s', system => {
+  const feat = { name: 'Graft Surgeon', type: 'Archetype Feat', level: 4 }
+  const untrained: Character = { ...base, systems: [system], level: 8, feats: [feat] }
+  expect(ranksAt(untrained, [], 4).Medicine ?? 0).toBe(0)
+  expect(ranksAt(untrained, []).Medicine).toBe(1)
+  expect(ranksAt({ ...untrained, skillPicks: ['Medicine'] }, []).Medicine).toBe(2)
+  const expert = { ...untrained, skillPicks: ['Medicine', 'Athletics'], skillIncreases: { 3: 'Medicine' } }
+  expect(builder.augmentationSurgeonExpertSlots(expert, [])).toContainEqual({ key: 'graft-surgeon-expert', level: 4 })
+  expect(ranksAt({ ...expert, skillIncreases: { ...expert.skillIncreases, 'graft-surgeon-expert': 'Athletics' } }, []).Athletics).toBe(2)
+  expect(builder.augmentationSurgeonExpertSlots({ ...expert, level: 3 }, [])).toEqual([])
+})
+
 it('adds an expert skill token when Augmentation Surgeon duplicates prior Medicine expertise', () => {
   const feat = { name: 'Augmentation Surgeon', type: 'Archetype Feat', level: 6 }
   const prior: Character = { ...base, systems: ['sf2e'], level: 8, feats: [],
@@ -5376,7 +5388,7 @@ describe('homebrew feat rules', () => {
       entry.name === 'Grafted Body' || entry.data.archetype === 'Grafted')
     expect(graftedEntries.map(entry => entry.name)).toEqual(expect.arrayContaining([
       'Grafted Body', 'Grafted Dedication', 'Greater Grafted Body', 'Major Grafted Body',
-      'True Grafted Body', 'Finely Grafted',
+      'True Grafted Body', 'Finely Grafted', 'Graft Surgeon', 'Reduce Reuse Recycle (Grafted)', 'Graft Surge', 'Grafted Harmony',
     ]))
     expect(graftedEntries.every(entry => entry.systems.includes('sf2e'))).toBe(true)
   })

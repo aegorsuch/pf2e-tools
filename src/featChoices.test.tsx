@@ -268,6 +268,14 @@ it('displays Nimble Feet without changing the saved feat identity', () => {
   expect(entry.name).toBe('Nimble Hooves')
 })
 
+it.each(['Tactical', 'Advanced', 'Superior', 'Elite', 'Ultimate', 'Paragon'])('displays %s Augmented Body without renaming saved feats', grade => {
+  const entry: ContentEntry = { ...spell(`Augmented Body (${grade})`, 'Initiate'), kind: 'feat' }
+  expect(featDisplayName(entry)).toBe(`${grade} Augmented Body`)
+  expect(featDisplayName(undefined, `${entry.name} (variant)`)).toBe(`${grade} Augmented Body (variant)`)
+  expect(renderToStaticMarkup(<EntryDescription name={entry.name} entry={entry} />)).toContain(`>${grade} Augmented Body</button>`)
+  expect(entry.name).toBe(`Augmented Body (${grade})`)
+})
+
 it('displays Swordmaster Quick Stow without its qualifier', () => {
   const entry: ContentEntry = { ...spell('Quick Stow (Swordmaster)', 'Initiate'), kind: 'feat' }
   expect(featDisplayName(entry)).toBe('Quick Stow')

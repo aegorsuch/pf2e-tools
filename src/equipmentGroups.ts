@@ -79,6 +79,7 @@ export const equipmentDisplayName = (name: string) => name.replace(/[\u2018\u201
   .replace(/^Eyes Of The Soul(?=$| \()/, 'Eyes of the Soul')
   .replace(/^Orc Necksplitter$/, 'Orc Necksplitter Axe')
   .replace(/^Crimson Claw$/, 'Crimson Claws')
+  .replace(/^Tailblade \(Pathfinder\)$/, 'Tailblade')
   .replace(/\bStarday Night Special \((Gyrojet|Rotating|Semi-Auto) Pistol\)$/, 'Starday Night Special $1 Pistol')
   .replace(/\bRaptorial Edge$/, 'Raptorial Edge Phase Cutlass')
   .replace(/^(Minor|Lesser|Moderate|Greater|Major|Supreme|True)\s+(.+)$/, '$2 ($1)')

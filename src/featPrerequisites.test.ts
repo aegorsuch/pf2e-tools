@@ -110,13 +110,17 @@ it('defines the Grafted archetype with chained Grafter feats', () => {
   expect(feats.map(feat => [feat.name, feat.level, feat.data.prerequisite ?? ''])).toEqual([
     ['Grafted Dedication', 2, ''], ['Greater Grafted Body', 4, 'Grafted Dedication'],
     ['Major Grafted Body', 12, 'Greater Grafted Body'], ['True Grafted Body', 20, 'Major Grafted Body'],
-    ['Finely Grafted', 6, 'Grafted Dedication']])
+    ['Finely Grafted', 6, 'Grafted Dedication'], ['Graft Surgeon', 4, 'Grafted Dedication'],
+    ['Reduce Reuse Recycle (Grafted)', 8, 'Grafted Dedication; Master in Survival'],
+    ['Graft Surge', 10, 'Grafted Dedication'], ['Grafted Harmony', 12, 'Grafted Dedication']])
   expect(feats[0].traits).toContain('Dedication')
   expect(feats.slice(1).every(feat => feat.traits.includes('Archetype') && !feat.traits.includes('Alchemist'))).toBe(true)
   const c: Character = { ...base, level: 12, feats: [selected('Grafted Dedication', 2)] }
   const checker = featPrerequisiteChecker(c, feats)
   expect(checker(feats[1]).missing).not.toContain('Grafted Dedication')
   expect(checker(feats[2]).missing).toContain('Greater Grafted Body')
+  expect(checker(feats[8]).missing).not.toContain('Grafted Dedication')
+  expect(featPrerequisiteChecker({ ...c, feats: [] }, feats)(feats[8]).missing).toContain('Grafted Dedication')
 })
 
 it('orders eligible feats by level and their displayed names', () => {
@@ -1902,6 +1906,51 @@ it('offers Reduce Reuse Recycle with both prerequisites and grants Monster Craft
   expect(automaticFeatGrants({ ...qualified, feats: [...qualified.feats, {
     name: feat.name, type: 'Archetype Feat', level: 8, slot: slot.key,
   }] }, entries)).toContainEqual({ name: 'Monster Crafting', source: feat.name, level: 8 })
+})
+
+it('offers only the class-system recycling feat and prevents taking both versions', () => {
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(starfinderSnapshot)
+  const augmented = mapAonHit(hits.find(hit => hit._id === 'feats--2946-reduce-reuse-recycle')!, 'sf2e')!
+  const grafted = homebrewCharacterOptions([]).find(feat => feat.id === 'homebrew:grafted-reduce-reuse-recycle')!
+  const surgeon = homebrewCharacterOptions([]).find(feat => feat.id === 'homebrew:graft-surgeon')!
+  const dedication = homebrewCharacterOptions([]).find(feat => feat.name === 'Grafted Dedication')!
+  const augmentedDedication = mapAonHit(hits.find(hit => hit._id === 'feats--2942-augmented-dedication')!, 'sf2e')!
+  const klass = (name: string, systems: Character['systems']): ContentEntry =>
+    ({ ...entry('class', name), systems })
+  const entries = [augmented, grafted, surgeon, dedication, augmentedDedication, klass('Fighter', ['pf2e']), klass('Mechanic', ['sf2e'])]
+  const slot = { key: 'archetype:8:0', category: 'archetype' as const, level: 8 }
+  const character: Character = { ...base, systems: ['pf2e', 'sf2e'], className: 'Fighter', level: 8,
+    rankOverrides: { Survival: 3 }, feats: [
+      { name: 'Grafted Dedication', type: 'Archetype Feat', level: 2 },
+      { name: 'Augmented Dedication', type: 'Archetype Feat', level: 2 },
+    ] }
+  const list = (c: Character) => eligibleFeats(entries, c, slot, { includeUnmetPrerequisites: true })
+  expect(list(character)).toContain(grafted)
+  expect(list(character)).not.toContain(augmented)
+  const mechanic = { ...character, className: 'Mechanic' }
+  expect(list(mechanic)).toContain(augmented)
+  expect(list(mechanic)).not.toContain(grafted)
+  expect(list({ ...mechanic, feats: [...mechanic.feats,
+    { name: grafted.name, type: 'Archetype Feat', level: 8, slot: 'archetype:6:0' }] })).not.toContain(augmented)
+  expect(list({ ...character, feats: [...character.feats,
+    { name: augmented.name, type: 'Archetype Feat', level: 8, slot: 'archetype:6:0' }] })).not.toContain(grafted)
+  for (const [feat, granted] of [[grafted, 'Monster Crafting'], [surgeon, 'Graft Technician']] as const) {
+    const c = { ...character, feats: [...character.feats,
+      { name: feat.name, sourceId: feat.id, type: 'Archetype Feat', level: feat.level }] }
+    expect(automaticFeatGrants(c, entries)).toContainEqual({ name: granted, source: feat.name, level: feat.level })
+    expect(automaticFeatGrants({ ...c, level: feat.level - 1 }, entries))
+      .not.toContainEqual(expect.objectContaining({ name: granted, source: feat.name }))
+  }
+})
+
+it('offers Graft Surge at level 10 with Grafted Dedication', () => {
+  const feat = homebrewCharacterOptions([]).find(entry => entry.name === 'Graft Surge')!
+  const dedication = homebrewCharacterOptions([]).find(entry => entry.name === 'Grafted Dedication')!
+  const slot = { key: 'archetype:10:0', category: 'archetype' as const, level: 10 }
+  const c: Character = { ...base, level: 10, feats: [{ name: dedication.name, type: 'Archetype Feat', level: 2 }] }
+  expect(eligibleFeats([feat, dedication], c, slot)).toContain(feat)
+  expect(eligibleFeats([feat, dedication], { ...c, feats: [] }, slot)).not.toContain(feat)
+  expect(eligibleFeats([feat, dedication], c, { ...slot, level: 8 })).not.toContain(feat)
 })
 
 it('plans Enhanced Senses from selected sense-granting feats but never its own effects', () => {

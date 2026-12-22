@@ -72,6 +72,16 @@ it('adds Pathfinder Tailblade independently of the Starfinder catalog', async ()
   expect(mocks.content.add).toHaveBeenCalledWith(PATHFINDER_TAILBLADE)
 })
 
+it.each(['Grafted Harmony', 'Graft Surgeon', 'Reduce Reuse Recycle (Grafted)', 'Graft Surge'])('registers %s and preserves edited versions', async name => {
+  const harmony = homebrewCharacterOptions([]).find(entry => entry.name === name)!
+  await ensureSupplementalContent()
+  expect(mocks.content.add).toHaveBeenCalledWith(harmony)
+  mocks.content.put.mockClear()
+  mocks.content.get.mockImplementation(async (id: string) => id === harmony.id ? { ...harmony, updatedAt: 123 } : undefined)
+  await ensureSupplementalContent()
+  expect(mocks.content.put).not.toHaveBeenCalledWith(expect.objectContaining({ id: harmony.id }))
+})
+
 it('refreshes bundled Recall Ammunition as a Spellshot archetype feat without overwriting edits', async () => {
   const recall = homebrewCharacterOptions([]).find(entry => entry.id === 'homebrew:gunslinger-recall-ammunition')!
   for (const updatedAt of [1, 123]) {
