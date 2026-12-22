@@ -209,6 +209,10 @@ it('offers Dragon Gland damage variants and tracks Exhale and Finely Tuned uses'
   const picker = findElement(tree, element => element.props['aria-label'] === 'Add augmentation')!
   ;(picker.props.onChange as (event: { target: { value: string } }) => void)({ target: { value: 'gland::Fire' } })
   expect(c.augmentations?.[0]).toMatchObject({ entryId: 'gland', name: 'Dragon Gland (Fire)' })
+  expect(render()).not.toContain('Dragon Gland (Cold) (level 1)')
+  c = { ...c, augmentations: c.augmentations?.map(item => ({ ...item, name: 'Dragon Gland (Advanced) (Fire)' })) }
+  expect(render()).not.toContain('Dragon Gland (Cold) (level 1)')
+  c = { ...c, augmentations: c.augmentations?.map(item => ({ ...item, name: 'Dragon Gland (Fire)' })) }
   c = { ...c, feats: [{ name: 'Finely Tuned', type: 'Archetype Feat', level: 1, choice: 'Dragon Gland (Fire)' }] }
   expect(render()).toContain('1d6 Fire')
   expect(render()).toContain('Spend Exhale 10-minute use')

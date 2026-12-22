@@ -751,7 +751,7 @@ export function augmentationExemption(entry: ContentEntry) {
   return /\b(?:this|the) augmentation (?:doesn.t|does not) count (?:against|toward|towards) (?:your|the) (?:total )?implant limit\b/i.test(entry.description)
     ? 'exempt' : undefined
 }
-const augmentationFamily = (name: string) => name.toLowerCase().replace(/\s*\([^)]*\)\s*$/, '')
+const augmentationFamily = (name: string) => isDragonGland(name) ? 'dragon gland' : name.toLowerCase().replace(/\s*\([^)]*\)\s*$/, '')
   .replace(/\s+(?:commercial|commericial|tactical|advanced|superior|elite|major|greater|lesser)$/, '').trim()
 export function canInstallAugmentation(c: Character, entry: ContentEntry, slot: string, entries: ContentEntry[] = []) {
   if (entry.kind !== 'item' || entry.deleted || !entry.systems.includes('sf2e')

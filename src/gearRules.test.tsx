@@ -3530,6 +3530,17 @@ it('blocks installing another grade of an augmentation already installed', () =>
   expect(canInstallAugmentation(c, entry('Cloaking Skin (Commercial)'), 'standard')).toBe(true)
 })
 
+it.each(['Dragon Gland', 'Dragon Gland (Fire)', 'Dragon Gland (Advanced) (Cold)', 'Dragon Gland (Ultimate) (Sonic)'])(
+  'blocks every Dragon Gland grade when %s is installed', name => {
+    const c: Character = { ...base, systems: ['sf2e'], level: 20,
+      augmentations: [{ id: 'gland', entryId: 'gland', name, slot: 'standard' }] }
+    for (const candidate of ['Dragon Gland', 'Dragon Gland (Tactical)', 'Dragon Gland (Ultimate) (Acid)']) {
+      const entry: ContentEntry = { ...content('item', candidate, { item_category: 'Augmentations' }), systems: ['sf2e'] }
+      expect(canInstallAugmentation(c, entry, 'standard')).toBe(false)
+    }
+    expect(c.augmentations?.[0].name).toBe(name)
+  })
+
 it('increases Cyborg implant limit independently of the Test-Subject house rule', () => {
   const c: Character = { ...base, systems: ['sf2e'], level: 9, heritage: 'Cyborg',
     feats: [feat('Reconfigurable Frame', 5)] }
