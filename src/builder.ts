@@ -10337,6 +10337,11 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
       available.push({ id: entry.id, name: entry.name, potency: 0, striking: 0, runes: [] })
     }
   }
+  if (available.some(weapon => /\bclaws?\b/i.test(weapon.name)
+    && weaponCategory(weaponEntry(entries, weapon.name, weapon.id)) === 'Unarmed')) {
+    const index = available.findIndex(weapon => LAMASHTU_MUTATIONS.some(mutation => mutation.id === weapon.id))
+    if (index >= 0) available.splice(index, 1)
+  }
   for (const source of [...available]) {
     if (source.attachedWeapon && (hasBuiltInReinforcedStock(source) || canAttachWeapon(entries, source))) {
       available.push({ id: `attached:${source.id}`, name: source.attachedWeapon, attachedTo: source.id,
@@ -12891,6 +12896,13 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
     w = { ...w, runes: w.runes.filter(rune => weaponRuneApplies(entries, w, rune)) }
   }
   let entry = withNamedWeaponState(weaponEntry(entries, w.name, w.id), w, c.level, !!c.huntPreyActive)
+  const mutationVersatile = c.lamashtuMutation === 'supplemental:lamashtu-mutation-bludgeoning-agile' ? 'Versatile B'
+    : c.lamashtuMutation === 'supplemental:lamashtu-mutation-piercing-agile' ? 'Versatile P' : undefined
+  if (entry && c.systems.includes('pf2e') && hasDivineIntercession(c, 'Lamashtu', 'minor-boon')
+    && mutationVersatile && weaponCategory(entry) === 'Unarmed' && /\bclaws?\b/i.test(w.name)
+    && !entry.traits.some(trait => trait.trim().toLowerCase() === mutationVersatile.toLowerCase())) {
+    entry = { ...entry, traits: [...entry.traits, mutationVersatile] }
+  }
   if (entry) {
     const additions = creativeCombatWeaponTraits(c, entries, w)
       .filter(trait => !entry!.traits.some(existing => existing.toLowerCase() === trait.toLowerCase()))

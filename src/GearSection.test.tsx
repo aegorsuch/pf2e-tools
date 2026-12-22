@@ -930,7 +930,7 @@ it('offers a Pathfinder Tailblade with runes and inherited tail traits', () => {
   })
   expect(effectiveWeapon(c, entries, owned)).toMatchObject({ potency: 2, striking: 1, runes: expect.arrayContaining(['Shifting']) })
   const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} />)
-  expect(markup).toContain('Remove Shifting rune')
+  expect(markup).not.toContain('Remove Shifting rune')
   expect(markup).toContain('aria-label="Tailblade"')
   expect(markup).not.toContain('Tailblade (Pathfinder)')
   expect(markup).not.toContain('Add weapon upgrade')
@@ -968,16 +968,35 @@ it('inherits applicable handwrap property runes on Pathfinder Tailblade without 
   expect(effectiveWeapon(c, entries, blade).runes).toEqual(expect.arrayContaining(['Flaming', 'Shifting', 'Grappling']))
   expect(blade.runes).toEqual(['Shifting'])
   const markup = renderToStaticMarkup(<WeaponList c={c} entries={entries} save={() => {}} />)
-  expect(markup).toContain('Inherited from Handwraps of Mighty Blows')
+  expect(markup).toContain('>Flaming</button>')
   expect(markup).toContain('1d6 Fire')
   expect(markup).not.toContain('Remove Flaming rune')
-  expect(markup).toContain('Remove Shifting rune')
+  expect(markup).not.toContain('Remove Shifting rune')
   const withoutWraps = { ...c, handwraps: { ...c.handwraps!, runes: [] } }
   expect(effectiveWeapon(withoutWraps, entries, blade).runes).not.toContain('Flaming')
   expect(effectiveWeapon({ ...c, handwraps: { ...c.handwraps!, kind: 'hardlight' } }, entries, blade).runes)
     .not.toContain('Flaming')
   const duplicate = { ...blade, runes: ['Flaming'] }
   expect(effectiveWeapon(c, entries, duplicate).runes.filter(rune => runeBaseName(rune) === 'Flaming')).toHaveLength(1)
+})
+
+it.each([false, true])('displays Tailblade runes without add controls or inherited markers (displayOnly=%s)', displayOnly => {
+  const blade: OwnedWeapon = { id: 'blade', name: PATHFINDER_TAILBLADE.name, potency: 0, striking: 0, runes: ['Shifting'] }
+  const flaming: ContentEntry = { ...shifting, id: 'flaming', name: 'Flaming' }
+  const frost: ContentEntry = { ...shifting, id: 'frost', name: 'Frost' }
+  const c: Character = { ...character([]), weapons: [blade], handwraps: { potency: 2, striking: 1, runes: ['Flaming'] } }
+  const tree = WeaponList({ c, entries: [PATHFINDER_TAILBLADE, shifting, flaming, frost], save: () => {}, displayOnly })
+  const card = findElement(tree, element => displayOnly
+    ? element.type === 'div' && element.props.className === 'gear-card'
+      && !!findElement(element.props.children as ReactNode, child => child.type === EntryDescription && child.props.name === 'Tailblade')
+    : element.type === 'details' && element.props['aria-label'] === 'Tailblade')!
+  const markup = renderToStaticMarkup(card)
+  expect(markup).toContain('>Flaming</button>')
+  expect(markup).toContain('>Shifting</button>')
+  expect(markup).not.toContain('>Flaming *</button>')
+  expect(markup).not.toContain('aria-label="Add property rune"')
+  expect(markup).not.toContain('aria-label="Remove Shifting rune"')
+  expect(blade.runes).toEqual(['Shifting'])
 })
 
 it('free-hand weapons inherit grapple and shove from available unarmed attacks', () => {

@@ -1920,6 +1920,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           <Material name={alloy} entries={entries} equipment="Weapon" source="Granted by Alloyed Attacks" />
         </div>
         const unarmed = weaponCategory(a.entry) === 'Unarmed'
+        const pathfinderTailblade = a.entry?.id === 'homebrew:pathfinder-tailblade'
         const upgradeWeapon = usesWeaponUpgrades(a.entry)
         const family = weaponGradeFamily(a.entry)
         const gradeOptions = upgradeWeapon && family ? entries.filter(entry => entry.kind === 'weapon'
@@ -2068,8 +2069,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
         const blessed = blessedArmamentRune(c, entries, { ...enhanced, runes: unarmed ? handwraps?.runes ?? []
           : livingWeapon ? livingWeaponRunes({ ...w, ...shared }) : haft ? enhanced.runes
             : [...(builtIn?.runes ?? []), ...(namedSource === 'Serithtial' ? [] : w.runes), ...grantedWeaponRunes] })
-        const uninheritedRunes = (a.entry?.id === 'homebrew:pathfinder-tailblade'
-          || getSettings().gauntletHandwrapRunes && isGauntletTypeWeapon(a.entry, enhanced.name))
+        const uninheritedRunes = (pathfinderTailblade || getSettings().gauntletHandwrapRunes && isGauntletTypeWeapon(a.entry, enhanced.name))
           ? effectiveWeapon(c, entries, w, false).runes : enhanced.runes
         const gauntletRunes = enhanced.runes.filter(rune => !uninheritedRunes.some(existing => runeBaseName(existing) === runeBaseName(rune)))
         const limitedGauntletRunes = hasLimitedGauntletRunes(enhanced, a.entry)
@@ -2082,7 +2082,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           slotFree: namedSource === "Hunter's Anthem" && runeBaseName(name) === 'Thundering',
           source: namedSource === "Hunter's Anthem" && runeBaseName(name) === 'Thundering'
             ? 'Free while Hunt Prey is active, against your prey only (Hunter\'s Anthem)' : `Built into ${String(a.entry?.data.named_weapon_source)}` })) ?? []),
-          ...gauntletRunes.map(name => ({ name, source: `Inherited from ${handwrapItem.name}`, slotFree: !limitedGauntletRunes })),
+          ...(pathfinderTailblade ? [] : gauntletRunes.map(name => ({ name, source: `Inherited from ${handwrapItem.name}`, slotFree: !limitedGauntletRunes }))),
           ...scaleRunes.map(name => ({ name, source: 'Granted by Scale of Igroon' })),
           ...spikesRunes.map(name => ({ name, source: 'Granted by Shield Spikes' })),
           ...sanguineRunes.map(name => ({ name, source: 'Built into Sanguine Klar' })),
@@ -2326,19 +2326,19 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
                 && (!displayOnly || !selectedDamageMode || weaponRuneActive(entries, enhanced, rune))
                 && (!iruxiGranted || runeBaseName(rune) !== 'Astral')
                 && (!decaying || runeBaseName(rune) !== 'Decaying')
-                && !gauntletRunes.some(grant => runeBaseName(grant) === runeBaseName(rune))
+                && (pathfinderTailblade || !gauntletRunes.some(grant => runeBaseName(grant) === runeBaseName(rune)))
                 && !grantedWeaponRunes.some(grant => runeBaseName(grant) === runeBaseName(rune))
                 && !builtIn?.runes.includes(rune))}
           entries={entries} options={unifiedBoss ? [] : displayOnly && inherited && handwraps?.kind !== 'hardlight'
             ? handwrapRuneOptions(c, entries).filter(rune => !blessed || runeBaseName(rune.name) !== runeBaseName(blessed))
-            : unarmed || corpsefolkCreatedWeapon || linkedSource ? [] : eligibleWeaponRunes(entries, { ...w, runes: [...shared.runes, ...enhanced.runes] }).filter((rune) => (!freeShifting || rune.name !== 'Shifting')
+            : unarmed || pathfinderTailblade || corpsefolkCreatedWeapon || linkedSource ? [] : eligibleWeaponRunes(entries, { ...w, runes: [...shared.runes, ...enhanced.runes] }).filter((rune) => (!freeShifting || rune.name !== 'Shifting')
             && !gauntletRunes.some(grant => runeBaseName(grant) === runeBaseName(rune.name)))}
           limit={unifiedBoss || sanguineBlade ? 0 : displayOnly && inherited && handwraps?.kind !== 'hardlight' && handwraps ? maxPropertyRunes(handwraps.potency, handwraps.material)
             : Math.max(0, (limitedGauntletRunes || namedSource === 'Serithtial' ? Math.min(4, propertyRuneLimit(enhanced.potency, enhanced.material))
             : propertyRuneLimit(enhanced.potency, enhanced.material))
             - (builtIn?.runes.length ?? 0) - grantedWeaponRunes.length - (limitedGauntletRunes ? gauntletRunes.length : 0))}
           freeRunes={displayOnly ? activeFreeRunes : freeRunes}
-          armament={sanguineBlade ? undefined : !blessed && isBlessedArmament(c, entries, w) && displayOnly && inherited && handwraps?.kind !== 'hardlight' && handwraps ? {
+          armament={sanguineBlade || pathfinderTailblade ? undefined : !blessed && isBlessedArmament(c, entries, w) && displayOnly && inherited && handwraps?.kind !== 'hardlight' && handwraps ? {
             options: handwrapBlessedOptions(c, entries, handwraps.runes),
             onSelect: rune => save({ blessedArmament: { weaponId: HANDWRAPS.id, rune } }) }
             : !blessed && !unarmed && !corpsefolkCreatedWeapon && isBlessedArmament(c, entries, w) ? {
@@ -2348,7 +2348,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
           source={linkedSource ? `Inherited from ${linkedSource.name}` : inherited ? `Inherited from ${handwrapItem.name}` : undefined}
           onChange={unifiedBoss ? undefined : displayOnly && inherited && handwraps?.kind !== 'hardlight' && handwraps
             ? runes => save(handwrapRuneChange(c, handwraps, runes))
-            : unarmed || corpsefolkCreatedWeapon || linkedSource ? undefined : (runes) => update(w.id, { runes: [
+            : unarmed || pathfinderTailblade || corpsefolkCreatedWeapon || linkedSource ? undefined : (runes) => update(w.id, { runes: [
             ...runes, ...w.runes.filter(rune => grantedWeaponRunes.some(grant => runeBaseName(grant) === runeBaseName(rune))),
             ...w.runes.filter(rune => namedSource === 'Shadowpiercer' && runeBaseName(rune) === 'Astral'
               && builtIn?.runes.some(built => runeBaseName(built) === 'Astral')),

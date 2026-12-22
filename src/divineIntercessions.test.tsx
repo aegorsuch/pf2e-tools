@@ -9,7 +9,7 @@ import { SpellsSection } from './SpellsSection'
 import { FeatSlots } from './FeatSlots'
 import { WeaponList } from './GearSection'
 import type { Character, ContentEntry } from './types'
-import { LAMASHTU_MUTATIONS } from './supplemental'
+import { IRUXI_CLAWS, LAMASHTU_MUTATIONS } from './supplemental'
 
 const character = (deity?: string, divineIntercessions?: Character['divineIntercessions']): Character => ({
   id: 'intercessions', systems: ['pf2e'], name: 'Test', level: 1, deity,
@@ -45,6 +45,43 @@ it('grants Lamashtu mutation and daily Confusion while their boons are active', 
   expect(grantedFeatSpells({ ...c, deity: 'Desna' }, [confusion])).toEqual([])
   expect(renderToStaticMarkup(<DivineIntercessions deity={deity('Lamashtu')} selected={['minor-boon']}
     onChange={() => {}} onMutationChange={() => {}} mutation={c.lamashtuMutation} />)).toContain('aria-label="Lamashtu mutation"')
+})
+
+it('hides Lamashtu mutation while another claw attack is available without deleting the choice', () => {
+  const c: Character = { ...character('Lamashtu', { Lamashtu: ['minor-boon'] }), level: 5, ancestry: 'Lizardfolk',
+    feats: [{ name: 'Iruxi Armaments', type: 'Ancestry Feat', level: 1, choice: 'Claws' }],
+    lamashtuMutation: LAMASHTU_MUTATIONS[1].id }
+  expect(ownedWeapons(c, [IRUXI_CLAWS]).some(weapon => weapon.id === IRUXI_CLAWS.id)).toBe(true)
+  expect(ownedWeapons(c, [IRUXI_CLAWS]).some(weapon => weapon.id === c.lamashtuMutation)).toBe(false)
+  const claw = ownedWeapons(c, [IRUXI_CLAWS]).find(weapon => weapon.id === IRUXI_CLAWS.id)!
+  expect(weaponAttack(c, [IRUXI_CLAWS], claw).traits).toContain('Versatile B')
+  expect(weaponAttack({ ...c, divineIntercessions: {} }, [IRUXI_CLAWS], claw).traits).not.toContain('Versatile B')
+  expect(weaponAttack({ ...c, lamashtuMutation: LAMASHTU_MUTATIONS[0].id }, [IRUXI_CLAWS], claw).traits).not.toContain('Versatile B')
+  const piercing = { ...c, lamashtuMutation: LAMASHTU_MUTATIONS[3].id }
+  expect(weaponAttack(piercing, [IRUXI_CLAWS], claw).traits).toContain('Versatile P')
+  expect(weaponAttack(piercing, [IRUXI_CLAWS], claw).traits).not.toContain('Versatile B')
+  expect(renderToStaticMarkup(<WeaponList c={c} entries={[IRUXI_CLAWS]} save={() => {}} />)).toContain('>Versatile B</button>')
+  expect(renderToStaticMarkup(<WeaponList c={piercing} entries={[IRUXI_CLAWS]} save={() => {}} />)).toContain('>Versatile P</button>')
+  const existing: ContentEntry = { ...IRUXI_CLAWS, id: 'test:claws', name: 'Test Claws',
+    traits: [...IRUXI_CLAWS.traits.filter(trait => trait !== 'Versatile P'), 'Versatile B'] }
+  const existingWeapon = { ...claw, id: existing.id, name: existing.name }
+  expect(weaponAttack(c, [existing], existingWeapon).traits.filter(trait => trait === 'Versatile B')).toHaveLength(1)
+  const plainClaws = { ...existing, traits: IRUXI_CLAWS.traits.filter(trait => trait !== 'Versatile P') }
+  expect(weaponAttack(piercing, [plainClaws], existingWeapon).traits).toContain('Versatile P')
+  expect(weaponAttack({ ...piercing, divineIntercessions: {} }, [plainClaws], existingWeapon).traits).not.toContain('Versatile P')
+  expect(weaponAttack({ ...c, lamashtuMutation: LAMASHTU_MUTATIONS[2].id }, [plainClaws], existingWeapon).traits).not.toContain('Versatile P')
+  const existingPiercing = { ...existing, traits: IRUXI_CLAWS.traits }
+  expect(weaponAttack(piercing, [existingPiercing], existingWeapon).traits.filter(trait => trait === 'Versatile P')).toHaveLength(1)
+  const fist = { ...plainClaws, id: 'test:fist', name: 'Test Fist' }
+  expect(weaponAttack(c, [fist], { ...claw, id: fist.id, name: fist.name }).traits).not.toContain('Versatile B')
+  expect(weaponAttack(piercing, [fist], { ...claw, id: fist.id, name: fist.name }).traits).not.toContain('Versatile P')
+  expect(ownedWeapons({ ...c, feats: [] }, [IRUXI_CLAWS]).some(weapon => weapon.id === c.lamashtuMutation)).toBe(true)
+  expect(c.lamashtuMutation).toBe(LAMASHTU_MUTATIONS[1].id)
+  const weapon: ContentEntry = { ...deity('Clawed Gauntlet'), kind: 'weapon',
+    data: { weapon_category: 'Martial', damage: '1d4 slashing' } }
+  expect(ownedWeapons({ ...c, feats: [], weapons: [{ id: 'gauntlet', name: weapon.name, potency: 0, striking: 0, runes: [] }] }, [weapon])
+    .some(item => item.id === c.lamashtuMutation)).toBe(true)
+  expect(weaponAttack(c, [weapon], { ...claw, id: weapon.id, name: weapon.name }).traits).not.toContain('Versatile B')
 })
 
 it('offers Pharasma boons and preserves her Strike benefit without spell helper text', () => {
