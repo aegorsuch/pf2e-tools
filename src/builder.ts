@@ -721,7 +721,8 @@ export function augmentationLimitSources(c: Character) {
     { source: 'Augmented Perfection', value: 2 * count('Augmented Perfection') },
     { source: 'Augmented Body grades', value: ['Tactical', 'Advanced', 'Superior', 'Elite', 'Ultimate', 'Paragon']
       .filter(grade => count(`Augmented Body (${grade})`) > 0).length },
-    ...[...new Set(body)].map(source => ({ source, value: (getSettings().singleAugmentedBody ? body.slice(0, 1) : body).filter(name => name === source).length })),
+    ...[...new Set(body)].map(source => ({ source: source === 'Augmented Dedication' ? 'Augmented Body' : source,
+      value: (getSettings().singleAugmentedBody ? body.slice(0, 1) : body).filter(name => name === source).length })),
     { source: 'Mutantest Goblin (biotech only)', value: Number(mutantBody) },
     { source: 'Adapted Augmentations', value: count('Adapted Augmentations') },
   ]

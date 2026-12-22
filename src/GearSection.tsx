@@ -544,20 +544,8 @@ export function DermalPlatingToggle({ c, save, context }: Pick<SectionProps, 'c'
 export function AugmentationCapacity({ c }: Pick<SectionProps, 'c'>) {
   if (!c.systems.includes('sf2e')) return null
   const limitSources = augmentationLimitSources(c)
-  const limitNoteSources = limitSources.flatMap(item => {
-    if (item.source === 'Adapted Augmentations') return [{ ...item, source: 'Augmented Adaptations' }]
-    if (item.source !== 'Augmented Dedication') return [item]
-    const bodyValue = Math.min(item.value, 2 * activeFeatsNamed(c, 'Augmented Dedication').length)
-    return [
-      ...(bodyValue > 0 ? [{ source: 'Augmented Body', value: bodyValue }] : []),
-      ...(item.value > bodyValue ? [{ source: 'Augmented Dedication', value: item.value - bodyValue }] : []),
-    ]
-  }).reduce<{ source: string; value: number }[]>((result, item) => {
-    const existing = result.find(source => source.source === item.source)
-    if (existing) existing.value += item.value
-    else result.push({ ...item })
-    return result
-  }, []).sort((a, b) => a.source.localeCompare(b.source))
+  const limitNoteSources = limitSources.map(item => item.source === 'Adapted Augmentations'
+    ? { ...item, source: 'Augmented Adaptations' } : item).sort((a, b) => a.source.localeCompare(b.source))
   return <>
     <small aria-label="Augmentation capacity">{augmentationLimitUsed(c)}/{augmentationLimit(c)}</small>
     {limitSources.length > 0 && <span onClick={event => event.stopPropagation()}>

@@ -3486,7 +3486,24 @@ it('keeps Augmented Dedication implant increases alongside its granted Augmented
   ] }
   expect(augmentationLimit(c)).toBe(8)
   const markup = renderToStaticMarkup(<Augmentations c={c} entries={[]} save={() => {}} />)
-  expect(markup).toContain('+1 Augmented Adaptations; +2 Augmented Body; +1 Augmented Dedication')
+  expect(markup).toContain('+1 Augmented Adaptations; +1 Augmented Body; +2 Augmented Dedication')
+})
+
+it('attributes Augmented Body, Dedication, and all six grades separately without double counting', ({ onTestFinished }) => {
+  const previous = getSettings().singleAugmentedBody
+  onTestFinished(() => updateSettings({ singleAugmentedBody: previous }))
+  updateSettings({ singleAugmentedBody: true })
+  const c: Character = { ...base, systems: ['sf2e'], level: 20, feats: [
+    feat('Augmented Body'), feat('Augmented Dedication', 2),
+    ...['Tactical', 'Advanced', 'Superior', 'Elite', 'Ultimate', 'Paragon'].map(grade => feat(`Augmented Body (${grade})`)),
+  ] }
+  expect(augmentationLimit(c)).toBe(13)
+  const markup = renderToStaticMarkup(<Augmentations c={c} entries={[]} save={() => {}} />)
+  expect(markup).toContain('+1 Augmented Body; +6 Augmented Body grades; +2 Augmented Dedication')
+  const grantedOnly = { ...c, feats: c.feats.filter(selected => selected.name !== 'Augmented Body') }
+  expect(augmentationLimit(grantedOnly)).toBe(13)
+  expect(renderToStaticMarkup(<Augmentations c={grantedOnly} entries={[]} save={() => {}} />))
+    .toContain('+1 Augmented Body; +6 Augmented Body grades; +2 Augmented Dedication')
 })
 
 it('counts duplicate Augmented Dedications once without removing saved feats', ({ onTestFinished }) => {
