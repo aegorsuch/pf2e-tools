@@ -3089,6 +3089,22 @@ it('shows Poison Weapon without doses and adds its damage while active', () => {
   expect(renderToStaticMarkup(<SimplePoisons c={{ ...c, feats: [] }} entries={[]} save={() => {}} />)).toBe('')
 })
 
+it('applies Poison Weapon to melee unarmed attacks but not ranged unarmed attacks', () => {
+  const claws = { id: IRUXI_CLAWS.id, name: IRUXI_CLAWS.name, potency: 0, striking: 0, runes: [] }
+  const ranged = content('weapon', 'Test Ranged Unarmed', { weapon_category: 'Unarmed', weapon_type: 'Ranged', damage: '1d4 piercing', range: 30 })
+  const blast = { id: 'test-ranged-unarmed', name: ranged.name, potency: 0, striking: 0, runes: [] }
+  const c: Character = { ...base, level: 8, poisonWeaponActive: true,
+    feats: [feat('Poison Weapon', 4), feat('Improved Poison Weapon', 8)] }
+  expect(weaponAttack(c, [IRUXI_CLAWS], claws).additionalDamage)
+    .toContainEqual({ source: 'Poison Weapon', value: '2d4 poison', note: undefined })
+  expect(weaponAttack({ ...c, poisonWeaponActive: false }, [IRUXI_CLAWS], claws).additionalDamage)
+    .not.toContainEqual(expect.objectContaining({ source: 'Poison Weapon' }))
+  expect(weaponAttack({ ...c, feats: [] }, [IRUXI_CLAWS], claws).additionalDamage)
+    .not.toContainEqual(expect.objectContaining({ source: 'Poison Weapon' }))
+  expect(weaponAttack(c, [ranged], blast).additionalDamage)
+    .not.toContainEqual(expect.objectContaining({ source: 'Poison Weapon' }))
+})
+
 it('toggles poison without spending or being blocked by saved doses', () => {
   let c: Character = { ...base, level: 2, feats: [feat('Poison Weapon', 1)], simplePoisonsSpent: 2 }
   const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }

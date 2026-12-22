@@ -13412,7 +13412,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
       value: `${dice * (horseJousting ? 3 : 2) - telluricDamage} (conditional)`,
       note: `Only if the mounted horse moved at least 10 feet on the action before this melee Strike. ${horseJousting ? 'Includes the jousting bonus; ' : ''}Circumstance bonuses do not stack.` }] : []),
   ]
-  const poisonWeaponDice = c.poisonWeaponActive && !formAttack && category !== 'Unarmed'
+  const poisonWeaponDice = c.poisonWeaponActive && !formAttack && (category !== 'Unarmed' || !ranged)
     && activeFeatsNamed(c, 'Poison Weapon').length
     ? activeFeatsNamed(c, 'Deadly Poison Weapon').length ? 4
       : activeFeatsNamed(c, 'Improved Poison Weapon').length ? 2 : 1
