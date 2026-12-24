@@ -9123,7 +9123,7 @@ const nephilimAttacks: ContentEntry[] = [
     traits: ['Agile', 'Finesse', 'Unarmed', 'Versatile P'], data: { ...nephilimAttackBase.data, damage: '1d4 slashing' } },
   { ...nephilimAttackBase, id: 'pf2e:nephilim:hoof', name: 'Hoof',
     traits: ['Finesse', 'Unarmed'], data: { ...nephilimAttackBase.data, damage: '1d6 bludgeoning' } },
-  { ...nephilimAttackBase, id: 'pf2e:nephilim:jaws', name: 'Jaws',
+  { ...nephilimAttackBase, id: 'pf2e:nephilim:jaws', name: 'Teeth',
     traits: ['Finesse', 'Unarmed'], data: { ...nephilimAttackBase.data, damage: '1d6 piercing' } },
   { ...nephilimAttackBase, id: 'pf2e:nephilim:tail', name: 'Tail',
     traits: ['Agile', 'Finesse', 'Unarmed'], data: { ...nephilimAttackBase.data, damage: '1d4 bludgeoning' } },
@@ -10231,7 +10231,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
   ] : []
   const energyBlasts = c.systems.includes('pf2e') && c.coreCannonActive && activeFeatsNamed(c, 'Core Cannon').length ? [ENERGY_BLAST] : []
   const nephilimSelected = c.systems.includes('pf2e') ? activeFeatsNamed(c, 'Bestial Manifestation').flatMap(feat =>
-    nephilimAttacks.filter(entry => entry.name === feat.choice)) : []
+    nephilimAttacks.filter(entry => entry.name === (feat.choice === 'Jaws' ? 'Teeth' : feat.choice))) : []
   const corpsefolkSelected = c.systems.includes('sf2e') ? activeFeatsNamed(c, 'Biting Corpsefolk').flatMap(feat =>
     corpsefolkAttacks.filter(entry => entry.name === corpsefolkAttackName(feat.choice))) : []
   const nativeJaws = c.systems.includes('sf2e') && c.ancestry === 'Ysoki'
