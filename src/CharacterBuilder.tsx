@@ -521,7 +521,9 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], backpac
           : entry && isGadget(entry) ? ` (Level ${entry.level})`
           : investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined)}
         className={entry && isGadget(entry) ? 'spell-action-button' : itemButtons ? undefined : 'equipment-name'} />
-      <ActionIcon entry={displayEntry} />{group === 'Grafts' && c.systems.includes('pf2e') && <GraftDaily c={c} save={save} name={item.name} />}      {(group === 'Mutagens' || group === 'Bombs' || preparedElixir || entry && isGadget(entry)) ? null : item.qty > 1 && <span> x{item.qty}</span>}{entry && isGadget(entry) && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={prepared} />}<GadgetRoll entry={entry} />{(group === 'Mutagens' || preparedElixir) && entry && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={prepared} />}{' '}
+      <ActionIcon entry={displayEntry} />{group === 'Grafts' && c.systems.includes('pf2e') && <GraftDaily c={c} save={save} name={item.name} />}
+      {(group === 'Grafts' || group === 'Tattoos') && c.systems.includes('pf2e') && <EquipmentEffectDamage group={group} name={item.name} />}
+      {(group === 'Mutagens' || group === 'Bombs' || preparedElixir || entry && isGadget(entry)) ? null : item.qty > 1 && <span> x{item.qty}</span>}{entry && isGadget(entry) && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={prepared} />}<GadgetRoll entry={entry} />{(group === 'Mutagens' || preparedElixir) && entry && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={prepared} />}{' '}
       {entry && munitionsPrepared && isMunitionsAmmunition(entry)
         && item.qty === (c.dailyCrafting?.[gadgetBaseName(entry.name).trim().toLowerCase()] ?? 0) * 4
         && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={munitionsPrepared} />}
@@ -576,6 +578,53 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], backpac
       free={tattoos?.free.get('shoanti-emblem') ?? 0} />}
     {group === 'Bombs' ? <BombCards c={c} entries={entries} save={save} prepared={prepared} /> : body}
   </div>
+}
+
+function EquipmentEffectDamage({ group, name }: { group: EquipmentGroupName; name: string }) {
+  if (group === 'Grafts' && name === 'Tomb Jelly')
+    return <DamageRoll name="Tomb Jelly" showFormula toggleResult resultOnButton omitDamageLabel
+      formulaNote="On creature touch while active"
+      damage={{ label: 'Damage', dice: 1, sides: 6, type: 'acid' }} />
+  if (group !== 'Tattoos') return null
+
+  if (/^Arctic Vigor(?: \(Greater\))?$/.test(name)) {
+    const greater = name.endsWith('(Greater)')
+    const dice = greater ? 12 : 7
+    const dc = greater ? 34 : 27
+    return <DamageRoll name="Arctic Vigor" showFormula toggleResult resultOnButton omitDamageLabel
+      formulaNote={`DC ${dc} basic Fortitude`}
+      damage={{ label: 'Damage', dice, sides: 6, type: 'cold', note: '10-foot burst' }} />
+  }
+  if (/^Volcanic Vigor(?: \(Greater\))?$/.test(name)) {
+    const greater = name.endsWith('(Greater)')
+    const dice = greater ? 12 : 7
+    const dc = greater ? 34 : 27
+    return <DamageRoll name="Volcanic Vigor" showFormula toggleResult resultOnButton omitDamageLabel
+      formulaNote={`DC ${dc} basic Reflex`}
+      damage={{ label: 'Damage', dice, sides: 6, type: 'fire', note: 'Lava cylinder' }} />
+  }
+  if (name === 'Nemesis Name')
+    return <DamageRoll name="Nemesis Name" showFormula toggleResult resultOnButton omitDamageLabel
+      formulaNote="DC 26 basic Will"
+      damage={{ label: 'Damage', dice: 3, sides: 6, type: 'mental' }} />
+  if (name === 'Venomed Tongue')
+    return <DamageRoll name="Venomed Tongue" showFormula toggleResult resultOnButton omitDamageLabel
+      formulaNote="On successful Deception"
+      damage={{ label: 'Damage', dice: 2, sides: 6, type: 'persistent poison' }} />
+  const aurochs = /^(?:(Lesser|Moderate|Greater) )?Aurochs' Might Tattoo$/.exec(name)
+  if (aurochs) {
+    const grade = aurochs[1]
+    const dice = grade === 'Greater' ? 6 : grade === 'Moderate' ? 4 : 2
+    const dc = grade === 'Greater' ? 38 : grade === 'Moderate' ? 30 : 24
+    return <DamageRoll name="Aurochs Charge critical failure" showFormula toggleResult resultOnButton omitDamageLabel
+      formulaNote={`DC ${dc} Fortitude (critical failure)`}
+      damage={{ label: 'Damage', dice, sides: 6, type: 'bludgeoning' }} />
+  }
+  const cleft = /^(?:(Lesser|Greater) )?Cleft Head Marking$/.exec(name)
+  if (cleft) return <DamageRoll name="Unexpected Strike" showFormula toggleResult resultOnButton omitDamageLabel
+    formulaNote="Extra precision damage"
+    damage={{ label: 'Damage', dice: cleft[1] === 'Greater' ? 2 : 1, sides: 6, type: 'precision' }} />
+  return null
 }
 
 function PioneerHumanOptions({ c, save }: Pick<SectionProps, 'c' | 'save'>) {

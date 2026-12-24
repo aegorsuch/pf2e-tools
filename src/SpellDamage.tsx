@@ -927,9 +927,9 @@ function withBloodRage(damage: Damage, bonus: number, name: string): Damage {
     ...(physical ? { bloodRageBleed: Math.floor(bonus / 2) } : {}) }
 }
 
-export function DamageRoll({ name, damage, actions, showLabel, showFormula, disabled, onRoll, toggleResult = false, preserveDamage = false, showNote = false, buttonText, buttonLabel, resultOnButton = false, omitDamageLabel = false, hideTitle = false }: {
+export function DamageRoll({ name, damage, actions, showLabel, showFormula, disabled, onRoll, toggleResult = false, preserveDamage = false, showNote = false, buttonText, buttonLabel, resultOnButton = false, omitDamageLabel = false, hideTitle = false, formulaNote }: {
   name: string; damage: Damage; actions?: string; showLabel?: boolean; disabled?: boolean; onRoll?: () => void
-  showFormula?: boolean; toggleResult?: boolean; preserveDamage?: boolean; showNote?: boolean; buttonText?: string; buttonLabel?: string; resultOnButton?: boolean; omitDamageLabel?: boolean; hideTitle?: boolean
+  showFormula?: boolean; toggleResult?: boolean; preserveDamage?: boolean; showNote?: boolean; buttonText?: string; buttonLabel?: string; resultOnButton?: boolean; omitDamageLabel?: boolean; hideTitle?: boolean; formulaNote?: string
 }) {
   const [result, setResult] = useState<DamageRollState>()
   const { higherBloodRageBleed } = getSettings()
@@ -953,6 +953,7 @@ export function DamageRoll({ name, damage, actions, showLabel, showFormula, disa
   const formulaTitle = damageTitle({ ...damage, note: undefined })
   const formula = omitDamageLabel ? spellRollFormula(damage, higherBloodRageBleed)
     : `${formulaTitle}${/\b(?:damage|HP)\b/i.test(damage.type) ? '' : ' damage'}`
+  const visibleFormula = formulaNote ? `${formulaNote}; ${formula}` : formula
   return <span onClickCapture={event => { if (event.currentTarget.closest('summary')) event.preventDefault() }}
     onClick={event => { if (event.currentTarget.closest('summary')) event.stopPropagation() }}>
     <button type="button" disabled={disabled && !(toggleResult && result !== undefined)} className={actions ? 'spell-action-button' : undefined}
@@ -975,8 +976,8 @@ export function DamageRoll({ name, damage, actions, showLabel, showFormula, disa
           {mergedDamage.bloodRageBleed && (omitDamageLabel
             ? `${rolledBleed ? ' or ' : ' + '}${mergedDamage.bloodRageBleed} Persistent Bleed` : `; Rage: ${mergedDamage.bloodRageBleed} persistent bleed`)}
           {showNote && displayedDamage.note && ` (${displayedDamage.note})`}</span>
-        : actions ? <><ActionIcon actions={actions} />{showFormula ? <small>{formula}</small> : showLabel && <small>{damage.label}</small>}</>
-          : showFormula ? formula : buttonText ?? `${omitLabel ? '' : `${damage.label}: `}${damageFormula(formulaDamage)}`}
+        : actions ? <><ActionIcon actions={actions} />{showFormula ? <small>{visibleFormula}</small> : showLabel && <small>{damage.label}</small>}</>
+          : showFormula ? visibleFormula : buttonText ?? `${omitLabel ? '' : `${damage.label}: `}${damageFormula(formulaDamage)}`}
     </button>
     {result !== undefined && !resultOnButton && <output aria-live="polite" aria-label={`${name}: ${displayedDamage.label} result`}>
       <DamageResultText damage={displayedDamage}

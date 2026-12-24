@@ -62,7 +62,7 @@ import { fulminatingShotDamage } from './fulminatingShot'
 import { ANCESTRAL_AVATAR } from './battleForms'
 import { spellActiveChange } from './builder'
 import { shieldEntry } from './builder'
-import { augmentationBaseDailyUses, augmentationLimitSources, dragonGlandStats, dragonGlandType, DRAGON_GLAND_TYPES, hasDermalPlating, intensifiedElementDamage, isDragonGland, isQuantumMultitoolAppendage, isQuickChargeHand, isShriekingModulator, timedAugmentationFamily, testSubjectDatajack } from './builder'
+import { augmentationBaseDailyUses, augmentationLimitSources, dragonGlandStats, dragonGlandType, DRAGON_GLAND_TYPES, hasDermalPlating, intensifiedElementDamage, isDragonGland, isQuantumMultitoolAppendage, isQuickChargeHand, isQuillsAugmentation, isShriekingModulator, isSwarmAcidSplice, quillsStats, swarmAcidSpliceStats, timedAugmentationFamily, testSubjectDatajack } from './builder'
 import { ancestralAvatarUsageKey, charmedSmileUsageKey, cloakingSkinUsageKey, itemSpells, itemSpellUses, itemSpellUsesChange, presenceIntensifierUsageKey, regenerativeRuneSpliceUsageKey } from './itemSpells'
 import { AUTOMATIC_JETPACK_ID, armorUpgradeSlots, automaticArmorUpgradeSlotsUsed, automaticSpecificArmorUpgrades, jetpackSpeed } from './builder'
 import { weaponGradeFamily } from './builder'
@@ -514,22 +514,30 @@ const weaponCapacity = (entry?: ContentEntry) => {
 
 export function GraftDaily({ c, save, name }: Pick<SectionProps, 'c' | 'save'> & { name: string }) {
   const base = dailyGraftBase(name)
-  if (!base) return null
-  const total = graftDailyUseCount(c, name)
-  const key = (use: number) => `Graft ${base} ${use}`
+  const toxicBlood = name === 'Toxic Blood'
+  if (!base && !toxicBlood) return null
+  const total = base ? graftDailyUseCount(c, name) : 0
+  const key = (use: number) => `Graft ${base ?? name} ${use}`
   const remaining = Array.from({ length: total }, (_, index) => !c.dailyFeatUses?.[key(index + 1)]).filter(Boolean).length
   const spines = base === 'Bristling Spines' ? bristlingSpinesStats(name) : undefined
   return <>
-    {spines && <DamageRoll name="Urticating Burst" actions="Two Actions" toggleResult preserveDamage showFormula resultOnButton omitDamageLabel
+    {toxicBlood && <>
+      <DamageRoll name="Toxic Blood (failure)" showFormula formulaNote="DC 26 Fortitude (failure)" toggleResult showNote omitDamageLabel
+        damage={{ label: 'Damage', dice: 2, sides: 6, type: 'poison', note: 'DC 26 Fortitude save' }} />
+      <DamageRoll name="Toxic Blood (critical failure)" showFormula formulaNote="DC 26 Fortitude (critical failure)" toggleResult showNote omitDamageLabel
+        damage={{ label: 'Damage', dice: 4, sides: 6, type: 'poison', note: 'DC 26 Fortitude save' }} />
+    </>}
+    {spines && <DamageRoll name="Urticating Burst" actions="Two Actions" toggleResult preserveDamage showFormula resultOnButton omitDamageLabel showNote
+      formulaNote={`DC ${spines.dc} basic Reflex`}
       damage={{ label: 'Damage', dice: spines.dice, sides: 8, type: 'piercing', note: `15-foot cone; DC ${spines.dc} basic Reflex` }} />}
-    <span className="focus-tracker" role="group" aria-label={`${remaining} of ${total} ${base} uses remaining`}>
+    {base && <span className="focus-tracker" role="group" aria-label={`${remaining} of ${total} ${base} uses remaining`}>
       {Array.from({ length: total }, (_, index) => {
         const spent = !!c.dailyFeatUses?.[key(index + 1)]
         const action = `${spent ? 'Restore' : 'Spend'} ${base} use ${index + 1}`
         return <button key={index} type="button" className="focus-point" aria-label={action} title={action} aria-pressed={!spent}
           onClick={() => save({ dailyFeatUses: { ...c.dailyFeatUses, [key(index + 1)]: !spent } })} />
       })}
-    </span>
+    </span>}
   </>
 }
 
@@ -639,18 +647,24 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
         ? installed.filter(other => other.name === item.name && other.entryId === item.entryId && other.slot === item.slot).length : 1
       const shriek = isShriekingModulator(item.name)
       const gland = isDragonGland(item.name)
+      const acidSplice = isSwarmAcidSplice(item.name)
       const glandType = gland && dragonGlandType(item.name)
       const glandStats = gland && dragonGlandStats(item.name, c.level)
+      const acidSpliceStats = acidSplice && swarmAcidSpliceStats(item.name, c.level)
+      const quills = isQuillsAugmentation(item.name) ? quillsStats(item.name, c.level) : undefined
+      const mawStats = despoilerMawStats(item.name, c.level)
       const shriekGrade = /\((Tactical|Advanced|Superior)\)$/i.exec(item.name)?.[1].toLowerCase()
       const shriekLevel = Math.max(c.level, shriekGrade === 'superior' ? 19 : shriekGrade === 'advanced' ? 15 : shriekGrade === 'tactical' ? 9 : 3)
+      const shriekDc = shriekLevel >= 19 ? 41 : shriekLevel >= 15 ? 34 : shriekLevel >= 9 ? 25 : 17
       const gazeGrade = /\((Advanced|Superior)\)$/i.test(item.name)
-      const timedAction = shriek ? 'Shriek' : gland ? 'Exhale' : 'Decompressing Stare'
-      const cooldown = shriek || gland ? '10-minute' : gazeGrade || c.level >= 14 ? '1-minute' : '1-hour'
+      const timedAction = shriek ? 'Shriek' : gland ? 'Exhale' : acidSplice ? 'Acid Spew' : 'Decompressing Stare'
+      const cooldown = shriek || gland || acidSplice ? '10-minute' : gazeGrade || c.level >= 14 ? '1-minute' : '1-hour'
       const displayedEntry = entry && effectivePilotingInterface(entry, c.level)
       return <li key={item.id}><div className="rune"><EntryDescription name={displayedEntry?.name ?? item.name} entry={displayedEntry} entries={entries} />
         {shriek && <DamageRoll name="Shriek" actions="Two Actions" showFormula toggleResult resultOnButton omitDamageLabel
           damage={{ label: 'Damage', dice: shriekLevel >= 19 ? 8 : shriekLevel >= 15 ? 5 : shriekLevel >= 9 ? 3 : 1,
-            sides: 10, type: 'sonic' }} />}
+            sides: 10, type: 'sonic', note: `15-foot cone; DC ${shriekDc} basic Fortitude` }}
+          formulaNote={`DC ${shriekDc} basic Fortitude`} />}
         {gland && !glandType && <select aria-label="Dragon Gland damage type" value="" onChange={event => {
           const type = DRAGON_GLAND_TYPES.find(option => option === event.target.value)
           if (type) save({ augmentations: installed.map(existing => existing.id === item.id
@@ -658,7 +672,18 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
         }}><option value="">Choose damage type</option>{DRAGON_GLAND_TYPES.map(type => <option key={type}>{type}</option>)}</select>}
         {glandType && glandStats && <DamageRoll name="Exhale" actions="Single Action" showFormula toggleResult resultOnButton omitDamageLabel
           damage={{ label: 'Damage', dice: glandStats.dice, sides: 6, type: glandType.toLowerCase(),
-            note: `15-foot cone; DC ${glandStats.dc} basic Reflex` }} />}
+            note: `15-foot cone; DC ${glandStats.dc} basic Reflex` }}
+          formulaNote={`DC ${glandStats.dc} basic Reflex`} />}
+        {acidSpliceStats && <DamageRoll name="Acid Spew" actions="Single Action" showFormula showNote toggleResult resultOnButton omitDamageLabel
+          damage={{ label: 'Damage', dice: acidSpliceStats.dice, sides: 8, type: 'acid',
+            note: `15-foot cone; you take ${acidSpliceStats.dice} acid damage and become sickened 1` }}
+          formulaNote={`DC ${acidSpliceStats.dc} basic Reflex`} />}
+        {quills && <DamageRoll name="Prickly Defense" actions="Reaction" showFormula toggleResult resultOnButton omitDamageLabel
+          damage={{ label: 'Damage', dice: quills.dice, sides: 6, type: 'piercing' }}
+          formulaNote="Trigger: melee hit or Grapple" />}
+        {quills && <DamageRoll name="Prickly Defense critical bleed" actions="Reaction" showFormula toggleResult resultOnButton omitDamageLabel
+          damage={{ label: 'Damage', dice: quills.persistentBleedDice, sides: 6, type: 'persistent bleed' }}
+          formulaNote="On a triggering critical hit" />}
         {count > 1 && <span aria-label={`${count} ${item.name}`}> ×{count}</span>}
         {/^\s*Neural Dampener(?:\s*\((?:Commercial|Tactical|Advanced)\))?\s*$/i.test(item.name) && <label>
           <input type="checkbox" aria-label="Raise Mental Defenses" checked={!!item.mentalDefenseActive}
@@ -666,9 +691,10 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
               ? { ...existing, mentalDefenseActive: event.target.checked } : existing) })} /> <ActionIcon actions="Single Action" />
         </label>}
         {isQuickChargeHand(item.name) && <> <ActionIcon actions="Free Action" /></>}
-        {despoilerMawStats(item.name, c.level) && <DamageRoll name="Spew Acid" actions="Two Actions" toggleResult preserveDamage showFormula resultOnButton omitDamageLabel
-          damage={{ label: 'Damage', dice: despoilerMawStats(item.name, c.level)!.dice, sides: 6, type: 'acid',
-            note: `DC ${despoilerMawStats(item.name, c.level)!.dc} basic Reflex` }} />}
+        {mawStats && <DamageRoll name="Spew Acid" actions="Two Actions" toggleResult preserveDamage showFormula resultOnButton omitDamageLabel
+          damage={{ label: 'Damage', dice: mawStats.dice, sides: 6, type: 'acid',
+            note: `DC ${mawStats.dc} basic Reflex` }}
+          formulaNote={`DC ${mawStats.dc} basic Reflex`} />}
         {isQuantumMultitoolAppendage(item.name) && <> <ActionIcon actions="Reaction" /></>}
         {timedFamily ? <span className="focus-tracker" role="group" aria-label={`${timedAction} uses`}>
           <button type="button" className="focus-point" aria-pressed={!dailyUsed}

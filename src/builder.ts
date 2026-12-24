@@ -3237,6 +3237,10 @@ export const isQuantumMultitoolAppendage = (name: string) =>
   /^quantum multitool appendage(?:\s*\((?:commercial|tactical)\))?$/i.test(name.trim())
 export const isShriekingModulator = (name: string) =>
   /^shrieking modulator(?:\s*\((?:commercial|tactical|advanced|superior)\))?$/i.test(name.trim())
+export const isSwarmAcidSplice = (name: string) =>
+  /^swarm acid splice(?:\s*\((?:commercial|tactical|advanced|superior|elite|ultimate)\))?$/i.test(name.trim())
+export const isQuillsAugmentation = (name: string) =>
+  /^quills(?:\s*\((?:commercial|tactical|advanced|superior)\))?$/i.test(name.trim())
 export const DRAGON_GLAND_TYPES = ['Acid', 'Cold', 'Electricity', 'Fire', 'Sonic'] as const
 export const isDragonGland = (name: string) =>
   /^dragon gland(?:\s*\((?:commercial|tactical|advanced|superior|elite|ultimate)\))?(?:\s*\((?:acid|cold|electricity|fire|sonic)\))?$/i.test(name.trim())
@@ -3244,7 +3248,7 @@ export const dragonGlandType = (name: string) =>
   DRAGON_GLAND_TYPES.find(type => new RegExp(`\\(${type}\\)$`, 'i').test(name.trim()))
 export const timedAugmentationFamily = (name: string) => isShriekingModulator(name) ? 'Shrieking Modulator'
   : /^nihili gaze(?:\s*\((?:commercial|tactical|advanced|superior)\))?$/i.test(name.trim()) ? 'Nihili Gaze'
-    : isDragonGland(name) ? 'Dragon Gland' : undefined
+    : isDragonGland(name) ? 'Dragon Gland' : isSwarmAcidSplice(name) ? 'Swarm Acid Splice' : undefined
 
 export function dragonGlandStats(name: string, level: number) {
   if (!isDragonGland(name)) return undefined
@@ -3255,6 +3259,32 @@ export function dragonGlandStats(name: string, level: number) {
   ]
   const named = grades.find(grade => name.toLowerCase().includes(`(${grade.name.toLowerCase()})`))
   return grades.filter(grade => grade.level <= Math.max(level, named?.level ?? 1)).at(-1)
+}
+
+export function swarmAcidSpliceStats(name: string, level: number) {
+  if (!isSwarmAcidSplice(name)) return undefined
+  const grades = [
+    { name: 'Commercial', level: 1, dice: 1, dc: 15 },
+    { name: 'Tactical', level: 2, dice: 2, dc: 16 },
+    { name: 'Advanced', level: 5, dice: 3, dc: 19 },
+    { name: 'Superior', level: 10, dice: 5, dc: 27 },
+    { name: 'Elite', level: 15, dice: 8, dc: 34 },
+    { name: 'Ultimate', level: 18, dice: 12, dc: 38 },
+  ]
+  const named = grades.find(grade => name.toLowerCase().includes(`(${grade.name.toLowerCase()})`))
+  return grades.filter(grade => grade.level <= Math.max(level, named?.level ?? 1)).at(-1)
+}
+
+export function quillsStats(name: string, level: number) {
+  if (!isQuillsAugmentation(name)) return undefined
+  const grades = [
+    { name: 'Commercial', level: 5, dice: 2, persistentBleedDice: 1 },
+    { name: 'Tactical', level: 9, dice: 4, persistentBleedDice: 1 },
+    { name: 'Advanced', level: 13, dice: 6, persistentBleedDice: 2 },
+    { name: 'Superior', level: 17, dice: 8, persistentBleedDice: 2 },
+  ]
+  const named = grades.find(grade => name.toLowerCase().includes(`(${grade.name.toLowerCase()})`))
+  return grades.filter(grade => grade.level <= Math.max(level, named?.level ?? 5)).at(-1)
 }
 
 export function hasDailyAugmentationActivation(entry: ContentEntry) {

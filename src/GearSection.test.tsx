@@ -98,8 +98,8 @@ it('applies installed Neural Dampener grade resistance and conditional mental de
   }
 })
 
-it('provides a grade-scaled Shriek damage roller for an installed Shrieking Modulator', () => {
-  for (const [level, dice] of [[3, 1], [9, 3], [15, 5], [19, 8]] as const) {
+it('provides a grade-scaled Shriek damage roller with its basic Fortitude DC', () => {
+  for (const [level, dice, dc] of [[3, 1, 17], [9, 3, 25], [15, 5, 34], [19, 8, 41]] as const) {
     const item = { id: 'shriek', entryId: 'shriek', name: 'Shrieking Modulator', slot: 'standard' }
     const c: Character = { ...character([]), systems: ['sf2e'], level, augmentations: [item] }
     let tree: ReactNode
@@ -110,8 +110,45 @@ it('provides a grade-scaled Shriek damage roller for an installed Shrieking Modu
     renderToStaticMarkup(<Inspect />)
     const roller = findElement(tree, element => element.type === DamageRoll && element.props.name === 'Shriek')
     expect(roller?.props.damage).toMatchObject({ dice, sides: 10, type: 'sonic' })
+    expect(roller?.props.formulaNote).toBe(`DC ${dc} basic Fortitude`)
     expect(roller?.props.actions).toBe('Two Actions')
   }
+})
+
+it.each([
+  [1, 1, 15], [2, 2, 16], [5, 3, 19], [10, 5, 27], [15, 8, 34], [18, 12, 38],
+] as const)('rolls Swarm Acid Splice damage and DC at level %i', (level, dice, dc) => {
+  const item = { id: 'acid-splice', entryId: 'acid-splice', name: 'Swarm Acid Splice', slot: 'standard' }
+  const c: Character = { ...character([]), systems: ['sf2e'], level, augmentations: [item] }
+  let tree: ReactNode
+  function Inspect() {
+    tree = Augmentations({ c, entries: [], save: () => {} })
+    return tree
+  }
+  const markup = renderToStaticMarkup(<Inspect />)
+  const roller = findElement(tree, element => element.type === DamageRoll && element.props.name === 'Acid Spew')
+  expect(roller?.props.damage).toMatchObject({ dice, sides: 8, type: 'acid' })
+  expect(roller?.props.formulaNote).toBe(`DC ${dc} basic Reflex`)
+  expect(roller?.props.actions).toBe('Single Action')
+  expect(markup).toContain('Spend Acid Spew 10-minute use')
+})
+
+it.each([
+  [5, 2, 1], [9, 4, 1], [13, 6, 2], [17, 8, 2],
+] as const)('rolls Quills reaction damage and critical bleed at level %i', (level, dice, bleedDice) => {
+  const item = { id: 'quills', entryId: 'quills', name: 'Quills', slot: 'standard' }
+  const c: Character = { ...character([]), systems: ['sf2e'], level, augmentations: [item] }
+  let tree: ReactNode
+  function Inspect() {
+    tree = Augmentations({ c, entries: [], save: () => {} })
+    return tree
+  }
+  renderToStaticMarkup(<Inspect />)
+  const prickly = findElement(tree, element => element.type === DamageRoll && element.props.name === 'Prickly Defense')
+  const bleed = findElement(tree, element => element.type === DamageRoll && element.props.name === 'Prickly Defense critical bleed')
+  expect(prickly?.props.damage).toMatchObject({ dice, sides: 6, type: 'piercing' })
+  expect(prickly?.props.actions).toBe('Reaction')
+  expect(bleed?.props.damage).toMatchObject({ dice: bleedDice, sides: 6, type: 'persistent bleed' })
 })
 
 it.each([
@@ -167,6 +204,7 @@ it('rolls Despoiler Maw acid damage by grade with Finely Tuned uses', () => {
     augmentations: [{ id: 'maw', entryId: name, name, slot: 'standard' }] }
   const markup = renderToStaticMarkup(<Augmentations c={c} entries={[entry]} save={() => {}} />)
   expect(markup).toContain('Damage: 6d6 acid; DC 29 basic Reflex')
+  expect(markup).toContain('DC 29 basic Reflex; 6d6 Acid')
   const base = { ...entry, id: 'Despoiler Maw', name: 'Despoiler Maw' }
   const scaled = (level: number) => renderToStaticMarkup(<Augmentations c={{ ...c, level, feats: [],
     augmentations: [{ id: 'maw', entryId: base.id, name: base.name, slot: 'standard' }] }} entries={[base]} save={() => {}} />)
@@ -242,6 +280,7 @@ it.each([
   renderToStaticMarkup(<Inspect />)
   const roller = findElement(tree, element => element.type === DamageRoll && element.props.name === 'Exhale')
   expect(roller?.props.damage).toMatchObject({ dice, sides: 6, type: type.toLowerCase(), note: `15-foot cone; DC ${dc} basic Reflex` })
+  expect(roller?.props.formulaNote).toBe(`DC ${dc} basic Reflex`)
   expect(roller?.props.actions).toBe('Single Action')
 })
 

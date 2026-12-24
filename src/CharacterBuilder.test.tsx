@@ -1932,11 +1932,66 @@ it('shows Bristling Spines damage and a daily pip, with an extra pip from Finely
   const html = render(c)
   expect(html).toContain('1 of 1 Bristling Spines uses remaining')
   expect(html).toContain('2d8')
+  expect(html).toContain('DC 18 basic Reflex; 2d8 Piercing')
   expect(html).toContain('DC 18')
   const tuned = render({ ...c, feats: [{ name: 'Finely Grafted', type: 'Archetype Feat', level: 6, choice: 'Bristling Spines' }],
     dailyFeatUses: { 'Graft Bristling Spines 1': true } })
   expect(tuned).toContain('1 of 2 Bristling Spines uses remaining')
   expect(tuned).toContain('Restore Bristling Spines use 1')
+})
+
+it('shows Toxic Blood poison damage and its fixed Fortitude DC as a rollable graft', () => {
+  const previous = getSettings()
+  onTestFinished(() => { updateSettings(previous); content.entries = [] })
+  updateSettings({ automaticGear: false })
+  content.entries = [{ id: 'toxic-blood', name: 'Toxic Blood', kind: 'item', systems: ['pf2e'], source: 'official',
+    level: 9, traits: ['Graft', 'Invested', 'Magical', 'Poison'], description: '',
+    data: { item_category: 'Grafts' }, effects: [], updatedAt: 0 }]
+  const c: Character = { id: 'toxic-blood', systems: ['pf2e'], name: 'Test', level: 9, className: 'Alchemist',
+    subclass: 'Mutagenist', abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [{ name: 'Toxic Blood', qty: 1 }],
+    lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const html = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
+  expect(html).toContain('aria-label="Roll Toxic Blood (failure): Damage"')
+  expect(html).toContain('DC 26 Fortitude (failure); 2d6 Poison')
+  expect(html).toContain('DC 26 Fortitude (critical failure); 4d6 Poison')
+})
+
+it.each([
+  ["Aurochs' Might Tattoo", 'DC 24 Fortitude (critical failure); 2d6 Bludgeoning'],
+  ["Moderate Aurochs' Might Tattoo", 'DC 30 Fortitude (critical failure); 4d6 Bludgeoning'],
+  ["Greater Aurochs' Might Tattoo", 'DC 38 Fortitude (critical failure); 6d6 Bludgeoning'],
+  ['Arctic Vigor (Greater)', 'DC 34 basic Fortitude; 12d6 Cold'],
+  ['Volcanic Vigor', 'DC 27 basic Reflex; 7d6 Fire'],
+  ['Nemesis Name', 'DC 26 basic Will; 3d6 Mental'],
+  ['Venomed Tongue', 'On successful Deception; 2d6 Persistent Poison'],
+  ['Greater Cleft Head Marking', 'Extra precision damage; 2d6 Precision'],
+] as const)('shows %s damage formula and save DC on its tattoo row', (name, formula) => {
+  const previous = getSettings()
+  onTestFinished(() => { updateSettings(previous); content.entries = [] })
+  updateSettings({ automaticGear: false })
+  content.entries = [{ id: name, name, kind: 'item', systems: ['pf2e'], source: 'official',
+    level: 1, traits: ['Tattoo', 'Magical', 'Invested'], description: '',
+    data: { item_category: 'Tattoos' }, effects: [], updatedAt: 0 }]
+  const c: Character = { id: name, systems: ['pf2e'], name: 'Test', level: 20,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],
+    equipment: [{ name, qty: 1 }], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const html = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
+  expect(html).toContain(formula)
+})
+
+it('shows Tomb Jelly contact damage as a rollable graft effect', () => {
+  const previous = getSettings()
+  onTestFinished(() => { updateSettings(previous); content.entries = [] })
+  updateSettings({ automaticGear: false })
+  content.entries = [{ id: 'tomb-jelly', name: 'Tomb Jelly', kind: 'item', systems: ['pf2e'], source: 'official',
+    level: 5, traits: ['Graft', 'Invested', 'Magical'], description: '',
+    data: { item_category: 'Grafts' }, effects: [], updatedAt: 0 }]
+  const c: Character = { id: 'tomb-jelly', systems: ['pf2e'], name: 'Test', level: 5,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],
+    equipment: [{ name: 'Tomb Jelly', qty: 1 }], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const html = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
+  expect(html).toContain('On creature touch while active; 1d6 Acid')
 })
 
 it('marks tattoos using free investment and displays used and total slots', () => {
