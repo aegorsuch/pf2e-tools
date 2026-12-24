@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { Children, isValidElement, useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ChromaticRayRoll, DamageRoll, MultipleDamageRoll, rollChromaticRay, rollSpellDamage, rollTreehealerHealing, rollWarpWorld, spellActionRolls, spellDamage, SpellActions, SpellDamageRolls, sunBladeDamage, WarpWorldRoll } from './SpellDamage'
-import { WeaponDamage } from './GearSection'
+import { GraftDaily, WeaponDamage } from './GearSection'
 
 it('rolls heightened Withering Grasp and Touch of Undeath damage', () => {
   expect(spellDamage('Withering Grasp', 0)).toEqual([])
@@ -57,6 +57,47 @@ it('shows Shardburst target and splash damage on one roller', () => {
   const result = renderToStaticMarkup(<DamageRoll name="Shardburst" damage={damage} actions="Two Actions"
     toggleResult showFormula preserveDamage resultOnButton omitDamageLabel />).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()
   expect(result).toBe('5 Piercing (Target) + 10 Cold (Target) + 10 (Splash)')
+})
+
+it('shows Toxic Blood damage on its roller while retaining the save DC', () => {
+  const c: Character = { id: 'toxic', systems: ['pf2e'], name: 'Test', level: 9,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const graft = GraftDaily({ c, save: () => {}, name: 'Toxic Blood' })!
+  const roll = Children.toArray(graft.props.children).find(child => isValidElement(child) && child.type === DamageRoll)
+  if (!isValidElement<Parameters<typeof DamageRoll>[0]>(roll)) throw new Error('Missing Toxic Blood damage roll')
+  const setResult = vi.fn()
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  vi.mocked(useState).mockReturnValueOnce([undefined, setResult])
+  const button = Children.toArray(DamageRoll(roll.props).props.children)
+    .find(child => isValidElement(child) && child.type === 'button')
+  if (!isValidElement<{ onClick: () => void }>(button)) throw new Error('Missing Toxic Blood button')
+  button.props.onClick()
+  expect(setResult).toHaveBeenCalledWith(2)
+  vi.mocked(useState).mockReturnValueOnce([6, vi.fn()])
+  const html = renderToStaticMarkup(roll)
+  expect(html).toContain('DC 26 Fortitude; 6 Poison')
+  expect(html).not.toContain('<output')
+  vi.mocked(useState).mockReturnValueOnce([6, setResult])
+  const rolledButton = Children.toArray(DamageRoll(roll.props).props.children)
+    .find(child => isValidElement(child) && child.type === 'button')
+  if (!isValidElement<{ onClick: () => void }>(rolledButton)) throw new Error('Missing rolled Toxic Blood button')
+  rolledButton.props.onClick()
+  expect(setResult).toHaveBeenLastCalledWith(undefined)
+})
+
+it('keeps Bristling Spines save DC and area on the damage roller after rolling', () => {
+  const c: Character = { id: 'spines', systems: ['pf2e'], name: 'Test', level: 9,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const graft = GraftDaily({ c, save: () => {}, name: 'Bristling Spines (Greater)' })!
+  const roll = Children.toArray(graft.props.children).find(child => isValidElement(child) && child.type === DamageRoll)
+  if (!isValidElement<Parameters<typeof DamageRoll>[0]>(roll)) throw new Error('Missing Bristling Spines damage roll')
+  expect(renderToStaticMarkup(roll)).toContain('DC 23 basic Reflex 15-Foot Cone; 5d8 Piercing')
+  vi.mocked(useState).mockReturnValueOnce([{ damage: roll.props.damage, result: 19 }, vi.fn()])
+  const html = renderToStaticMarkup(roll)
+  expect(html).toContain('DC 23 basic Reflex 15-Foot Cone; 19 Piercing')
+  expect(html).not.toContain('<output')
 })
 
 it('provides Comet Charge damage for each elemental effect without heightening', () => {

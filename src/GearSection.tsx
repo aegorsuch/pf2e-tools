@@ -521,14 +521,11 @@ export function GraftDaily({ c, save, name }: Pick<SectionProps, 'c' | 'save'> &
   const remaining = Array.from({ length: total }, (_, index) => !c.dailyFeatUses?.[key(index + 1)]).filter(Boolean).length
   const spines = base === 'Bristling Spines' ? bristlingSpinesStats(name) : undefined
   return <>
-    {toxicBlood && <>
-      <DamageRoll name="Toxic Blood (failure)" showFormula formulaNote="DC 26 Fortitude (failure)" toggleResult showNote omitDamageLabel
-        damage={{ label: 'Damage', dice: 2, sides: 6, type: 'poison', note: 'DC 26 Fortitude save' }} />
-      <DamageRoll name="Toxic Blood (critical failure)" showFormula formulaNote="DC 26 Fortitude (critical failure)" toggleResult showNote omitDamageLabel
-        damage={{ label: 'Damage', dice: 4, sides: 6, type: 'poison', note: 'DC 26 Fortitude save' }} />
-    </>}
-    {spines && <DamageRoll name="Urticating Burst" actions="Two Actions" toggleResult preserveDamage showFormula resultOnButton omitDamageLabel showNote
-      formulaNote={`DC ${spines.dc} basic Reflex`}
+    {toxicBlood && <DamageRoll name="Toxic Blood" showFormula formulaNote="DC 26 Fortitude" toggleResult resultOnButton
+      buttonLabel="DC 26 Fortitude;" omitDamageLabel
+      damage={{ label: 'Damage', dice: 2, sides: 6, type: 'poison', note: 'DC 26 Fortitude save' }} />}
+    {spines && <DamageRoll name="Urticating Burst" actions="Two Actions" toggleResult preserveDamage showFormula resultOnButton omitDamageLabel
+      formulaNote={`DC ${spines.dc} basic Reflex 15-Foot Cone`} buttonLabel={`DC ${spines.dc} basic Reflex 15-Foot Cone;`}
       damage={{ label: 'Damage', dice: spines.dice, sides: 8, type: 'piercing', note: `15-foot cone; DC ${spines.dc} basic Reflex` }} />}
     {base && <span className="focus-tracker" role="group" aria-label={`${remaining} of ${total} ${base} uses remaining`}>
       {Array.from({ length: total }, (_, index) => {

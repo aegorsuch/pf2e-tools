@@ -1932,7 +1932,7 @@ it('shows Bristling Spines damage and a daily pip, with an extra pip from Finely
   const html = render(c)
   expect(html).toContain('1 of 1 Bristling Spines uses remaining')
   expect(html).toContain('2d8')
-  expect(html).toContain('DC 18 basic Reflex; 2d8 Piercing')
+  expect(html).toContain('DC 18 basic Reflex 15-Foot Cone; 2d8 Piercing')
   expect(html).toContain('DC 18')
   const tuned = render({ ...c, feats: [{ name: 'Finely Grafted', type: 'Archetype Feat', level: 6, choice: 'Bristling Spines' }],
     dailyFeatUses: { 'Graft Bristling Spines 1': true } })
@@ -1952,9 +1952,10 @@ it('shows Toxic Blood poison damage and its fixed Fortitude DC as a rollable gra
     feats: [], equipment: [{ name: 'Toxic Blood', qty: 1 }],
     lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const html = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
-  expect(html).toContain('aria-label="Roll Toxic Blood (failure): Damage"')
-  expect(html).toContain('DC 26 Fortitude (failure); 2d6 Poison')
-  expect(html).toContain('DC 26 Fortitude (critical failure); 4d6 Poison')
+  expect(html).toContain('aria-label="Roll Toxic Blood: Damage"')
+  expect(html).toContain('DC 26 Fortitude; 2d6 Poison')
+  expect(html).not.toContain('Toxic Blood (failure)')
+  expect(html).not.toContain('Toxic Blood (critical failure)')
 })
 
 it.each([
