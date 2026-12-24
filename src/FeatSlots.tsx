@@ -1235,6 +1235,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                         description: 'While All-Grabber Stance is active, Grapple or make a lashing limb Strike against each enemy within reach. Each attack counts toward your multiple attack penalty, but the penalty increases only after all attacks. If you enter the stance with three actions, you can immediately Hug the World.',
                         data: { actions: 'Three Actions', url: 'https://2e.aonsrd.com/actions/242-hug-the-world' } }} />}
                   {showWrathRoll && <DamageRoll name="Wrath of the Hold" actions="Two Actions" toggleResult
+                    showFormula preserveDamage resultOnButton omitDamageLabel
                     damage={{ label: 'Damage', dice: 4 + Math.floor((c.level - 8) / 2), sides: 6, type: 'spirit' }} />}
                   {showRevivifyingMutagen && <DamageRoll name="Revivifying Mutagen" actions="Single Action" toggleResult
                     damage={{ label: 'Healing', dice: Math.floor(c.level / 2), sides: 6, type: 'HP' }} />}

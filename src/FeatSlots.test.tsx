@@ -590,10 +590,12 @@ it("makes historian actions clickable for Belkzen's Might and Wrath of the Hold"
   expect(html).toContain('aria-label="Infused with Belkzen&#x27;s Might active"')
   expect(html).not.toContain('aria-label="Infused with Belkzen&#x27;s Might active" disabled')
   expect(html).toContain('aria-label="Roll Wrath of the Hold: Damage"')
+  expect(html).toContain('<small>5d6 Spirit</small>')
   expect(html).toContain('Damage: 5d6 spirit')
   const level20 = renderToStaticMarkup(<FeatSlots c={{ ...c, level: 20 }} entries={[might, wrath]} categories={['archetype']} save={() => {}} />)
   expect(level20).toContain('Damage: 10d6 spirit')
   const level8 = renderToStaticMarkup(<FeatSlots c={{ ...c, level: 8 }} entries={[might, wrath]} categories={['archetype']} save={() => {}} />)
+  expect(level8).toContain('<small>4d6 Spirit</small>')
   expect(level8).toContain('Damage: 4d6 spirit')
 })
 
