@@ -85,6 +85,26 @@ it('shows Predictive Purchase grants as general feats even without their catalog
   expect(future).not.toContain('Prescient Consumable')
 })
 
+it('shows Tattooed Body in General Feats for Tattooed dedication users', () => {
+  const options = homebrewCharacterOptions([])
+  const body = options.find(feat => feat.name === 'Tattooed Body')!
+  const dedication = options.find(feat => feat.name === 'Tattooed Dedication')!
+  const granted: Character = { ...emptyRanger(), level: 4, feats: [
+    { name: dedication.name, type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' },
+  ] }
+  const grantedMarkup = renderToStaticMarkup(<FeatSlots c={granted} entries={[dedication]} categories={['general']} save={() => {}} />)
+  expect(grantedMarkup).toContain('Tattooed Body')
+  expect(grantedMarkup).toContain('Add L02 General feat slot')
+
+  const historian: Character = { ...emptyRanger(), level: 4, feats: [
+    { name: 'Tattooed Historian Dedication', type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' },
+    { name: body.name, type: 'General Feat', level: 3, slot: 'general:3:0', sourceId: body.id },
+  ] }
+  const historianMarkup = renderToStaticMarkup(<FeatSlots c={historian} entries={[body]} categories={['general']} save={() => {}} />)
+  expect(historianMarkup).toContain('Tattooed Body')
+  expect(historianMarkup).toContain('L03 General feat')
+})
+
 it('labels only the Orc-granted Tattooed Historian dedication with its ancestry', () => {
   const previous = getSettings().orcTattooedHistorian
   updateSettings({ orcTattooedHistorian: true })

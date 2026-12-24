@@ -145,13 +145,13 @@ it('defines Tattooed dedication and body feats for both Tattooed archetypes', ()
   ] }
   const archetypeSlot = { category: 'archetype' as const, level: 4, key: 'archetype:4:0' }
   const available = eligibleFeats([...feats, dedication], c, archetypeSlot)
-  expect(available.map(feat => feat.name)).toContain('Tattooed Body')
+  expect(available.map(feat => feat.name)).not.toContain('Tattooed Body')
   expect(automaticFeatGrants({ ...base, level: 2, feats: [
     { name: 'Tattooed Dedication', type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' },
   ] }, feats).map(grant => grant.name)).toContain('Tattooed Body')
 
   const withBody: Character = { ...c, feats: [...c.feats,
-    { name: body.name, type: 'Archetype Feat', level: 2, slot: 'archetype:2:0', sourceId: body.id }] }
+    { name: body.name, type: 'General Feat', level: 3, slot: 'general:3:0', sourceId: body.id }] }
   expect(eligibleFeats([...feats, dedication], withBody, archetypeSlot).map(feat => feat.name)).toContain(greater.name)
   expect(featPrerequisiteChecker(withBody, feats)(greater).missing).toEqual([])
   expect(featPrerequisiteChecker(c, feats)(greater).missing).toContain('Tattooed Body')

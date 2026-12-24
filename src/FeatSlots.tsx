@@ -434,7 +434,7 @@ export function featSectionGrants(c: Character, entries: ContentEntry[], categor
     if (name === 'Starfinder Field Agent Dedication' || name === 'Pathfinder Agent Dedication') return 'Dedication Feat'
     if (MONK_PATHS.some(path => path.name === name)) return 'Class Feat'
     return entry ? featType(entry, c) : ['Untrained Improvisation', 'Shield Block', 'Augmented Body',
-      'Prescient Planner', 'Prescient Consumable'].includes(name) ? 'General Feat' : 'Skill Feat'
+      'Prescient Planner', 'Prescient Consumable', 'Tattooed Body'].includes(name) ? 'General Feat' : 'Skill Feat'
   }
   const background = byName(entries, 'background', c.background)
   const backgroundFeats = typeof background?.data.feat === 'string'
