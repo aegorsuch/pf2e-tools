@@ -7469,6 +7469,8 @@ function computeAutomaticFeatGrants(c: Character, entries: ContentEntry[]) {
   }
   if (activeFeatsNamed(c, 'Grafted Dedication').length)
     grants.push({ name: 'Grafted Body', source: 'Grafted Dedication', level: sourceLevel('Grafted Dedication') })
+  if (c.systems.includes('pf2e') && activeFeatsNamed(c, 'Tattooed Dedication').length)
+    grants.push({ name: 'Tattooed Body', source: 'Tattooed Dedication', level: sourceLevel('Tattooed Dedication') })
   for (const name of ['Transgnomanist', 'Augmented Dedication']) {
     if (activeFeatsNamed(c, name).length) grants.push({ name: 'Augmented Body', source: name, level: sourceLevel(name) })
   }
@@ -9675,7 +9677,18 @@ export function historianEyeSlash(c: Character, entries: ContentEntry[]) {
 }
 
 export function tattooInvestmentDetails(c: Character, entries: ContentEntry[]) {
-  const capacity = freeTattooInvestments(c, entries)
+  const hasTattooedDedication = c.systems.includes('pf2e') && activeFeatsNamed(c, 'Tattooed Dedication').length > 0
+  const hasHistorianDedication = c.systems.includes('pf2e') && activeFeatsNamed(c, 'Tattooed Historian Dedication').length > 0
+  let capacity = freeTattooInvestments(c, entries)
+  capacity += hasTattooedDedication ? 3 : Math.min(1, activeFeatsNamed(c, 'Tattooed Body').length)
+  if (hasTattooedDedication || hasHistorianDedication) {
+    for (const [name, level] of [
+      ['Greater Tattooed Body', 4], ['Major Tattooed Body', 12], ['True Tattooed Body', 20],
+    ] as const) {
+      if (c.level < level || !activeFeatsNamed(c, name).length) break
+      capacity++
+    }
+  }
   const isMagicalTattoo = (entry?: ContentEntry, group?: string) => !!entry
     && (group === 'Tattoos' || entry.traits.some(trait => /^tattoo$/i.test(trait)))
     && entry.traits.some(trait => /^(magical|arcane|divine|occult|primal|abjuration|conjuration|divination|enchantment|evocation|illusion|necromancy|transmutation)$/i.test(trait))

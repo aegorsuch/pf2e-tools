@@ -123,6 +123,40 @@ it('defines the Grafted archetype with chained Grafter feats', () => {
   expect(featPrerequisiteChecker({ ...c, feats: [] }, feats)(feats[8]).missing).toContain('Grafted Dedication')
 })
 
+it('defines Tattooed dedication and body feats for both Tattooed archetypes', () => {
+  const feats = homebrewCharacterOptions([]).filter(feat => feat.name === 'Tattooed Body'
+    || feat.data.archetype === 'Tattooed' || feat.data.archetype === 'Tattooed, Tattooed Historian')
+  expect(feats.map(feat => [feat.name, feat.level, feat.data.prerequisite ?? ''])).toEqual([
+    ['Tattooed Body', 1, ''], ['Tattooed Dedication', 2, ''],
+    ['Greater Tattooed Body', 4, 'Tattooed Body'], ['Major Tattooed Body', 12, 'Greater Tattooed Body'],
+    ['True Tattooed Body', 20, 'Major Tattooed Body'],
+  ])
+  expect(feats[0].traits).toEqual(['General'])
+  expect(feats[1].traits).toContain('Dedication')
+  expect(feats.every(feat => feat.systems.includes('pf2e'))).toBe(true)
+
+  const dedication = entry('feat', 'Tattooed Historian Dedication', { archetype: 'Tattooed Historian' }, 2, ['Archetype', 'Dedication'])
+  const body = feats.find(feat => feat.name === 'Tattooed Body')!
+  const greater = feats.find(feat => feat.name === 'Greater Tattooed Body')!
+  expect(eligibleFeats(feats, base, { category: 'general', level: 1, key: 'general:1:0' })
+    .map(feat => feat.name)).toContain('Tattooed Body')
+  const c: Character = { ...base, level: 4, feats: [
+    { name: dedication.name, type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' },
+  ] }
+  const archetypeSlot = { category: 'archetype' as const, level: 4, key: 'archetype:4:0' }
+  const available = eligibleFeats([...feats, dedication], c, archetypeSlot)
+  expect(available.map(feat => feat.name)).toContain('Tattooed Body')
+  expect(automaticFeatGrants({ ...base, level: 2, feats: [
+    { name: 'Tattooed Dedication', type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' },
+  ] }, feats).map(grant => grant.name)).toContain('Tattooed Body')
+
+  const withBody: Character = { ...c, feats: [...c.feats,
+    { name: body.name, type: 'Archetype Feat', level: 2, slot: 'archetype:2:0', sourceId: body.id }] }
+  expect(eligibleFeats([...feats, dedication], withBody, archetypeSlot).map(feat => feat.name)).toContain(greater.name)
+  expect(featPrerequisiteChecker(withBody, feats)(greater).missing).toEqual([])
+  expect(featPrerequisiteChecker(c, feats)(greater).missing).toContain('Tattooed Body')
+})
+
 it('orders eligible feats by level and their displayed names', () => {
   const entries = [
     entry('feat', 'Anchoring Arrow', {}, 2, ['Barbarian']),

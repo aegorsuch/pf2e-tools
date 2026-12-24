@@ -2667,6 +2667,26 @@ it('excludes one invested magical tattoo per two active historian feats from the
   } finally { updateSettings(previous) }
 })
 
+it('adds Tattooed Body and grade capacity to free tattoo investments', () => {
+  const feats = homebrewCharacterOptions([])
+  const body = feats.find(feat => feat.name === 'Tattooed Body')!
+  const dedication = feats.find(feat => feat.name === 'Tattooed Dedication')!
+  const greater = feats.find(feat => feat.name === 'Greater Tattooed Body')!
+  const major = feats.find(feat => feat.name === 'Major Tattooed Body')!
+  const trueGrade = feats.find(feat => feat.name === 'True Tattooed Body')!
+  const entries = [body, dedication, greater, major, trueGrade]
+  const selected = (name: string, level: number) => ({
+    name, type: 'Archetype Feat', level, sourceId: entries.find(feat => feat.name === name)?.id,
+  })
+  expect(tattooInvestmentDetails({ ...base, feats: [selected(body.name, 1)] }, entries).capacity).toBe(1)
+  const dedicated = { ...base, level: 20, feats: [selected(dedication.name, 2)] }
+  expect(tattooInvestmentDetails(dedicated, entries).capacity).toBe(3)
+  expect(tattooInvestmentDetails({ ...dedicated, feats: [...dedicated.feats, selected(greater.name, 4)] }, entries).capacity).toBe(4)
+  expect(tattooInvestmentDetails({ ...dedicated, feats: [...dedicated.feats, selected(greater.name, 4),
+    selected(major.name, 12), selected(trueGrade.name, 20)] }, entries).capacity).toBe(6)
+  expect(tattooInvestmentDetails({ ...dedicated, systems: ['sf2e'] }, entries).capacity).toBe(0)
+})
+
 it('grants and scales Eye Slash for active Tattooed Historians', () => {
   const previous = getSettings()
   updateSettings({ historianEyeSlash: true, automaticGear: false })

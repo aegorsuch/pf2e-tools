@@ -72,7 +72,8 @@ it('adds Pathfinder Tailblade independently of the Starfinder catalog', async ()
   expect(mocks.content.add).toHaveBeenCalledWith(PATHFINDER_TAILBLADE)
 })
 
-it.each(['Grafted Harmony', 'Graft Surgeon', 'Reduce Reuse Recycle (Grafted)', 'Graft Surge'])('registers %s and preserves edited versions', async name => {
+it.each(['Grafted Harmony', 'Graft Surgeon', 'Reduce Reuse Recycle (Grafted)', 'Graft Surge',
+  'Tattooed Dedication', 'Tattooed Body', 'Greater Tattooed Body', 'Major Tattooed Body', 'True Tattooed Body'])('registers %s and preserves edited versions', async name => {
   const harmony = homebrewCharacterOptions([]).find(entry => entry.name === name)!
   await ensureSupplementalContent()
   expect(mocks.content.add).toHaveBeenCalledWith(harmony)
