@@ -1075,6 +1075,8 @@ export const HOMEBREW_DEDICATIONS = [
   { setting: 'commanderCaptain', className: 'Commander', name: 'Captain Dedication', slot: 'archetype:2:g85', replacesFreeArchetype: false },
   { setting: 'soldierGrenadier', className: 'Soldier', name: 'Grenadier Dedication', slot: 'archetype:2:g84', replacesFreeArchetype: false },
   { setting: 'soldierAugmented', className: 'Soldier', name: 'Augmented Dedication', slot: 'archetype:2:g105', replacesFreeArchetype: false },
+  { setting: 'druidGrafted', className: 'Druid', name: 'Grafted Dedication', slot: 'archetype:2:g110', replacesFreeArchetype: false },
+  { setting: 'rangerGrafted', className: 'Ranger', name: 'Grafted Dedication', slot: 'archetype:2:g111', replacesFreeArchetype: false },
   { setting: 'alchemistGrafted', className: 'Alchemist', name: 'Grafted Dedication', slot: 'archetype:2:g108', replacesFreeArchetype: false },
   { setting: 'alchemistAugmented', className: 'Alchemist', name: 'Augmented Dedication', slot: 'archetype:2:g106', replacesFreeArchetype: false },
   { setting: 'witchwarperAugmented', className: 'Witchwarper', name: 'Augmented Dedication', slot: 'archetype:2:g107', replacesFreeArchetype: false },
