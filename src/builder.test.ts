@@ -5369,6 +5369,22 @@ describe('homebrew feat rules', () => {
     expect(keys()).not.toContain('archetype:2:g108')
   })
 
+  it('grants Barbarians Grafted Dedication at level 2 with the house rule', ({ onTestFinished }) => {
+    const previous = getSettings()
+    onTestFinished(() => updateSettings(previous))
+    updateSettings({ barbarianGrafted: true, freeArchetype: true })
+    const barbarian: Character = { ...base, className: 'Barbarian', level: 2 }
+    const keys = (character = barbarian) => plannedSlots(character).map(slot => slot.key)
+    expect(activeHomebrewDedications(barbarian)).toContainEqual(expect.objectContaining({
+      name: 'Grafted Dedication', slot: 'archetype:2:g112', replacesFreeArchetype: false,
+    }))
+    expect(keys()).toEqual(expect.arrayContaining(['archetype:2:g112', 'archetype:2:0']))
+    expect(keys({ ...barbarian, level: 1 })).not.toContain('archetype:2:g112')
+    expect(keys({ ...barbarian, className: 'Fighter' })).not.toContain('archetype:2:g112')
+    updateSettings({ barbarianGrafted: false })
+    expect(keys()).not.toContain('archetype:2:g112')
+  })
+
   it('grants Starfinder Mechanics Grafted Dedication at level 2 with the house rule', ({ onTestFinished }) => {
     const previous = getSettings()
     onTestFinished(() => updateSettings(previous))

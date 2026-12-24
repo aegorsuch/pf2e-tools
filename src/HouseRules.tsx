@@ -159,6 +159,8 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
     description: 'Envoys automatically gain Starfinder Field Agent Dedication at level 2.' },
   { key: 'alchemistGrafted', label: 'Alchemist Grafted Dedication',
     description: 'Alchemists gain Grafted Dedication (with Grafted Body and 3 free graft slots) for free at level 2.' },
+  { key: 'barbarianGrafted', label: 'Barbarian Grafted Dedication',
+    description: 'Barbarians gain Grafted Dedication (with Grafted Body and 3 free graft slots) for free at level 2.' },
   { key: 'druidGrafted', label: 'Druid Grafted Dedication',
     description: 'Druids gain Grafted Dedication (with Grafted Body and 3 free graft slots) for free at level 2.' },
   { key: 'rangerGrafted', label: 'Ranger Grafted Dedication',
