@@ -95,6 +95,8 @@ it('shows Tattooed Body in General Feats for Tattooed dedication users', () => {
   const grantedMarkup = renderToStaticMarkup(<FeatSlots c={granted} entries={[dedication]} categories={['general']} save={() => {}} />)
   expect(grantedMarkup).toContain('Tattooed Body')
   expect(grantedMarkup).toContain('Add L02 General feat slot')
+  expect(renderToStaticMarkup(<FeatSlots c={granted} entries={[dedication, body]} categories={['general']} save={() => {}} />))
+    .toContain('Tattooed Body')
 
   const historian: Character = { ...emptyRanger(), level: 4, feats: [
     { name: 'Tattooed Historian Dedication', type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' },
@@ -104,6 +106,23 @@ it('shows Tattooed Body in General Feats for Tattooed dedication users', () => {
   expect(historianMarkup).toContain('Tattooed Body')
   expect(historianMarkup).toContain('L03 General feat')
 })
+
+it.each(['Tattooed Historian Dedication', 'Tattooed Dedication'])(
+  'shows Tattooed Body selected in an archetype slot under General Feats for %s', dedication => {
+    const body = homebrewCharacterOptions([]).find(feat => feat.name === 'Tattooed Body')!
+    const c: Character = { ...emptyRanger(), level: 4, feats: [
+      { name: dedication, type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' },
+      { name: body.name, type: 'Archetype Feat', level: 4, slot: 'archetype:4:0', sourceId: body.id },
+    ] }
+    const general = renderToStaticMarkup(<FeatSlots c={c} entries={[body]} categories={['general']} save={() => {}} />)
+    expect(general).toContain('Tattooed Body')
+    expect(general).toContain('Dedication feat')
+    expect(renderToStaticMarkup(<FeatSlots c={{ ...c, level: 3 }} entries={[body]} categories={['general']} save={() => {}} />))
+      .not.toContain('Dedication feat')
+    expect(renderToStaticMarkup(<FeatSlots c={c} entries={[body]} categories={['archetype']} save={() => {}} />))
+      .toContain('Tattooed Body')
+  },
+)
 
 it('labels only the Orc-granted Tattooed Historian dedication with its ancestry', () => {
   const previous = getSettings().orcTattooedHistorian

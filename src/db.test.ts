@@ -95,6 +95,15 @@ it('refreshes bundled Recall Ammunition as a Spellshot archetype feat without ov
   }
 })
 
+it.each([1, 123])('refreshes bundled Tattooed Body archetype options without overwriting edits (updatedAt %s)', async updatedAt => {
+  const body = homebrewCharacterOptions([]).find(entry => entry.id === 'homebrew:tattooed-body')!
+  mocks.content.get.mockImplementation(async (id: string) => id === body.id
+    ? { ...body, data: {}, updatedAt } : undefined)
+  await ensureSupplementalContent()
+  if (updatedAt === 1) expect(mocks.content.put).toHaveBeenCalledWith(body)
+  else expect(mocks.content.put).not.toHaveBeenCalledWith(expect.objectContaining({ id: body.id }))
+})
+
 it.each([1, 123])('refreshes bundled Grafter prerequisites without overwriting edits (updatedAt %s)', async updatedAt => {
   const feats = homebrewCharacterOptions([]).filter(entry => ['homebrew:grafter', 'homebrew:greater-grafter', 'homebrew:major-grafter'].includes(entry.id))
   mocks.content.get.mockImplementation(async (id: string) => {

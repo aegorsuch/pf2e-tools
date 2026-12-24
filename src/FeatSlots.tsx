@@ -477,6 +477,12 @@ export function featSectionGrants(c: Character, entries: ContentEntry[], categor
         ?? matches.find(other => other.source !== 'Ancestral Skills') ?? matches[0]
       return all.indexOf(preferred) === index
     })
+  if (categories?.includes('general') && !categories.includes('archetype') && c.systems.includes('pf2e')
+    && (activeFeatsNamed(c, 'Tattooed Dedication').length || activeFeatsNamed(c, 'Tattooed Historian Dedication').length)) {
+    const body = c.feats.find(feat => feat.name === 'Tattooed Body' && feat.slot?.startsWith('archetype:')
+      && featTakenLevel(feat) <= c.level)
+    if (body) automaticFeats.push({ name: body.name, source: 'Dedication feat', level: featTakenLevel(body), fixedLore: false, choice: body.choice })
+  }
   const memories = !categories || categories.includes('skill')
     ? c.feats.flatMap((feat, index) => feat.name === 'Carry Their Memories' && featTakenLevel(feat) <= c.level
       ? [{ kind: 'memory' as const, level: featTakenLevel(feat), index, feat: { name: 'Assurance', choice: feat.choice } }] : [])
