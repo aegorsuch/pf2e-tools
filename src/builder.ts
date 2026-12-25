@@ -1077,6 +1077,8 @@ export const HOMEBREW_DEDICATIONS = [
   { setting: 'soldierAugmented', className: 'Soldier', name: 'Augmented Dedication', slot: 'archetype:2:g105', replacesFreeArchetype: false },
   { setting: 'druidGrafted', className: 'Druid', name: 'Grafted Dedication', slot: 'archetype:2:g110', replacesFreeArchetype: false },
   { setting: 'rangerGrafted', className: 'Ranger', name: 'Grafted Dedication', slot: 'archetype:2:g111', replacesFreeArchetype: false },
+  { setting: 'rangerTattooed', className: 'Ranger', name: 'Tattooed Dedication', slot: 'archetype:2:g113', replacesFreeArchetype: false },
+  { setting: 'barbarianTattooed', className: 'Barbarian', name: 'Tattooed Dedication', slot: 'archetype:2:g114', replacesFreeArchetype: false },
   { setting: 'barbarianGrafted', className: 'Barbarian', name: 'Grafted Dedication', slot: 'archetype:2:g112', replacesFreeArchetype: false },
   { setting: 'alchemistGrafted', className: 'Alchemist', name: 'Grafted Dedication', slot: 'archetype:2:g108', replacesFreeArchetype: false },
   { setting: 'alchemistAugmented', className: 'Alchemist', name: 'Augmented Dedication', slot: 'archetype:2:g106', replacesFreeArchetype: false },
