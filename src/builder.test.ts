@@ -4015,6 +4015,18 @@ describe('defenses', () => {
     expect(plannedSlots(ranger).filter((s) => s.category === 'archetype').map((s) => s.key)).toEqual(['archetype:2:0', 'archetype:2:g99', 'archetype:2:g96', 'archetype:2:g95', 'archetype:2:g111', 'archetype:2:g113'])
   })
 
+  it('skips Ranger and Barbarian Tattooed Dedication for Orcs who get Tattooed Historian', ({ onTestFinished }) => {
+    const previous = getSettings()
+    onTestFinished(() => updateSettings(previous))
+    updateSettings({ rangerTattooed: true, barbarianTattooed: true, orcTattooedHistorian: true })
+    const names = (c: typeof base) => activeHomebrewDedications(c).map((d) => d.name).filter((n) => n.startsWith('Tattooed'))
+    const orc = { ...base, ancestry: 'Orc', className: 'Ranger', level: 2 }
+    expect(names(orc)).toEqual(['Tattooed Historian Dedication'])
+    expect(names({ ...orc, className: 'Barbarian' })).toEqual(['Tattooed Historian Dedication'])
+    updateSettings({ orcTattooedHistorian: false })
+    expect(names(orc)).toEqual(['Tattooed Dedication'])
+  })
+
   it('gives druids focus spells from their order and Order Magic', () => {
     const feat = (name: string, choice?: string) => ({ name, type: 'Class Feat', level: 4, choice })
     const druid = { ...base, level: 4, className: 'Druid', order: 'Leaf', feats: [feat('Order Explorer', 'Storm'), feat('Order Magic')] }

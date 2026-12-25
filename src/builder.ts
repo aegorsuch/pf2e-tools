@@ -1102,6 +1102,7 @@ export const activeHomebrewDedications = (c: Character) =>
     && (!('system' in d) || c.systems.includes(d.system))
     && (!['envoyAugmented', 'soldierAugmented', 'alchemistAugmented', 'witchwarperAugmented'].includes(d.setting) || c.systems.includes('sf2e')
       && !(c.ancestry === 'Android' && getSettings().androidAugmented))
+    && (!['rangerTattooed', 'barbarianTattooed'].includes(d.setting) || !(c.ancestry === 'Orc' && getSettings().orcTattooedHistorian))
     && ('className' in d ? c.className === d.className
       : c.ancestry === d.ancestry && c.systems.includes('system' in d ? d.system : 'pf2e'))
     && (!('tradition' in d) || c.systems.includes('sf2e')
