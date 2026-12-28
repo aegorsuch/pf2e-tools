@@ -235,7 +235,7 @@ export function companionAdvancement(c: Character) {
   const advanced = active.filter((feat) => isCompanionAdvancement(feat.name)).map((f) => f.choice).find((v): v is string => v === 'Nimble' || v === 'Savage')
   const specializations = [...new Set(active.filter((feat) => isCompanionSpecialization(feat.name))
     .flatMap((f) => (f.choice && (f.choice !== 'Auspice' || f.name === 'Auspicious Mount')
-      && (f.choice !== 'Peerless Mascot' || canSelectPeerlessMascot(c, f)) ? [f.choice] : [])))].slice(0, MAX_SPECIALIZATIONS)
+      && (f.choice !== 'Peerless Mascot' || canSelectPeerlessMascot(c, f)) ? [f.choice] : [])))].slice(0, MAX_SPECIALIZATIONS).sort((a, b) => a.localeCompare(b))
   return { mature: active.some(feat => companionProgressionStage(feat.name) === 'mature') || !!advanced, advanced, specializations }
 }
 
@@ -258,7 +258,7 @@ export function companionAdvancementFor(c: Character, index: number) {
     const choice = companion?.beastmasterSpecializations?.[beastmasterSpecializationKey(feat, featIndex)]
     return choice && choice !== 'Auspice' && choice !== 'Peerless Mascot' ? [choice] : []
   }))] : []
-  const specializations = [...new Set(own)].slice(0, MAX_SPECIALIZATIONS)
+  const specializations = [...new Set(own)].slice(0, MAX_SPECIALIZATIONS).sort((a, b) => a.localeCompare(b))
   return { mature, advanced, specializations }
 }
 
