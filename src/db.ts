@@ -97,7 +97,7 @@ export async function ensureSupplementalContent() {
       const withoutClassGrafters = withoutMobileHunt.feats.some(feat => classGrafters.has(feat.name) && feat.type === 'Class Feat')
         ? { ...withoutMobileHunt, feats: withoutMobileHunt.feats.filter(feat => !(classGrafters.has(feat.name) && feat.type === 'Class Feat')) }
         : withoutMobileHunt
-      const graftedRenames: Record<string, string> = { Grafter: 'Greater Grafted Body', 'Greater Grafter': 'Major Grafted Body', 'Major Grafter': 'True Grafted Body' }
+      const graftedRenames: Record<string, string> = { Grafter: 'Greater Grafted Body', 'Greater Grafter': 'Major Grafted Body', 'Major Grafter': 'True Grafted Body', 'Finely Grafted': 'Finely Grown' }
       const renamedGrafted = withoutClassGrafters.feats.some(feat => graftedRenames[feat.name])
         ? { ...withoutClassGrafters, feats: withoutClassGrafters.feats.map(feat => graftedRenames[feat.name] ? { ...feat, name: graftedRenames[feat.name] } : feat) }
         : withoutClassGrafters

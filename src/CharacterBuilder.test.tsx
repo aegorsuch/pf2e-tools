@@ -1918,7 +1918,7 @@ it('marks free graft investments inside their buttons and shows remaining capaci
   expect(fewer).toMatch(/>Second Graft \(Invested\)<\/button>/)
 })
 
-it('shows Bristling Spines damage and a daily pip, with an extra pip from Finely Grafted', () => {
+it('shows Bristling Spines damage and a daily pip, with an extra pip from Finely Grown', () => {
   const previous = getSettings()
   onTestFinished(() => { updateSettings(previous); content.entries = [] })
   updateSettings({ automaticGear: false })
@@ -1934,7 +1934,7 @@ it('shows Bristling Spines damage and a daily pip, with an extra pip from Finely
   expect(html).toContain('2d8')
   expect(html).toContain('DC 18 basic Reflex 15-Foot Cone; 2d8 Piercing')
   expect(html).toContain('DC 18')
-  const tuned = render({ ...c, feats: [{ name: 'Finely Grafted', type: 'Archetype Feat', level: 6, choice: 'Bristling Spines' }],
+  const tuned = render({ ...c, feats: [{ name: 'Finely Grown', type: 'Archetype Feat', level: 6, choice: 'Bristling Spines' }],
     dailyFeatUses: { 'Graft Bristling Spines 1': true } })
   expect(tuned).toContain('1 of 2 Bristling Spines uses remaining')
   expect(tuned).toContain('Restore Bristling Spines use 1')

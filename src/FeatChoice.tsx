@@ -384,11 +384,11 @@ export function FeatChoice({ c, entries, save, index }: SectionProps & { index: 
       </label>
     </span>
   }
-  if (feat.name === 'Finely Grafted' && c.systems.includes('pf2e')) {
+  if (feat.name === 'Finely Grown' && c.systems.includes('pf2e')) {
     const options = featChoiceOptions(feat.name, c, entries, feat.slot ?? '', index) ?? []
     const ordinal = c.feats.slice(0, index).filter(existing => existing.name === feat.name).length + 1
     return <label>Graft{' '}
-      <select aria-label={`Finely Grafted graft ${ordinal}`} value={feat.choice ?? ''} onChange={event => {
+      <select aria-label={`Finely Grown graft ${ordinal}`} value={feat.choice ?? ''} onChange={event => {
         const choice = event.target.value || undefined
         if (choice && !options.includes(choice)) return
         save({ feats: c.feats.map((existing, i) => i === index ? { ...existing, choice } : existing) })

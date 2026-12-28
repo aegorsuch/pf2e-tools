@@ -110,7 +110,7 @@ it('defines the Grafted archetype with chained Grafter feats', () => {
   expect(feats.map(feat => [feat.name, feat.level, feat.data.prerequisite ?? ''])).toEqual([
     ['Grafted Dedication', 2, ''], ['Greater Grafted Body', 4, 'Grafted Dedication'],
     ['Major Grafted Body', 12, 'Greater Grafted Body'], ['True Grafted Body', 20, 'Major Grafted Body'],
-    ['Finely Grafted', 6, 'Grafted Dedication'], ['Graft Surgeon', 4, 'Grafted Dedication'],
+    ['Finely Grown', 6, 'Grafted Dedication'], ['Graft Surgeon', 4, 'Grafted Dedication'],
     ['Reduce Reuse Recycle (Grafted)', 8, 'Grafted Dedication; Master in Survival'],
     ['Graft Surge', 10, 'Grafted Dedication'], ['Grafted Harmony', 12, 'Grafted Dedication']])
   expect(feats[0].traits).toContain('Dedication')
@@ -129,7 +129,7 @@ it('defines Tattooed dedication and body feats for both Tattooed archetypes', ()
   expect(feats.map(feat => [feat.name, feat.level, feat.data.prerequisite ?? ''])).toEqual([
     ['Tattooed Body', 1, ''], ['Tattooed Dedication', 2, ''],
     ['Greater Tattooed Body', 4, 'Tattooed Body'], ['Major Tattooed Body', 12, 'Greater Tattooed Body'],
-    ['True Tattooed Body', 20, 'Major Tattooed Body'], ['Finely Inked', 4, ''],
+    ['True Tattooed Body', 20, 'Major Tattooed Body'], ['Finely Inked', 6, ''],
   ])
   expect(feats[0].traits).toEqual(['General'])
   expect(feats[1].traits).toContain('Dedication')

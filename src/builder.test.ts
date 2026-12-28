@@ -5416,7 +5416,7 @@ describe('homebrew feat rules', () => {
       entry.name === 'Grafted Body' || entry.data.archetype === 'Grafted')
     expect(graftedEntries.map(entry => entry.name)).toEqual(expect.arrayContaining([
       'Grafted Body', 'Grafted Dedication', 'Greater Grafted Body', 'Major Grafted Body',
-      'True Grafted Body', 'Finely Grafted', 'Graft Surgeon', 'Reduce Reuse Recycle (Grafted)', 'Graft Surge', 'Grafted Harmony',
+      'True Grafted Body', 'Finely Grown', 'Graft Surgeon', 'Reduce Reuse Recycle (Grafted)', 'Graft Surge', 'Grafted Harmony',
     ]))
     expect(graftedEntries.every(entry => entry.systems.includes('sf2e'))).toBe(true)
   })

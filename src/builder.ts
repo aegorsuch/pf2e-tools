@@ -3403,7 +3403,7 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
     return commonLoreOptions([...c.lores.map(item => item.name), ...(lore ? [lore] : [])], c.deity)
       .filter(option => /ing\s+lore$/i.test(option))
   }
-  if (name === 'Finely Grafted' && c.systems.includes('pf2e')) {
+  if (name === 'Finely Grown' && c.systems.includes('pf2e')) {
     const alreadyChosen = new Set(c.feats.flatMap((feat, featIndex) =>
       featIndex !== index && feat.name === name && feat.choice ? [feat.choice] : []))
     return [...new Set(c.equipment.flatMap(item => {
@@ -9784,7 +9784,7 @@ export function bristlingSpinesStats(name: string) {
 }
 export function graftDailyUseCount(c: Character, name: string) {
   const base = dailyGraftBase(name)
-  return base ? 1 + activeFeatsNamed(c, 'Finely Grafted').filter(feat => feat.choice === base).length : 0
+  return base ? 1 + activeFeatsNamed(c, 'Finely Grown').filter(feat => feat.choice === base).length : 0
 }
 
 const DAILY_USE_WORDS: Record<string, number> = { once: 1, twice: 2, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 }
