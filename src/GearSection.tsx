@@ -525,8 +525,8 @@ export function GraftDaily({ c, save, name }: Pick<SectionProps, 'c' | 'save'> &
       buttonLabel="DC 26 Fortitude;" omitDamageLabel
       damage={{ label: 'Damage', dice: 2, sides: 6, type: 'poison', note: 'DC 26 Fortitude save' }} />}
     {spines && <DamageRoll name="Urticating Burst" actions="Two Actions" toggleResult preserveDamage showFormula resultOnButton omitDamageLabel
-      formulaNote={`DC ${spines.dc} basic Reflex 15-Foot Cone`} buttonLabel={`DC ${spines.dc} basic Reflex 15-Foot Cone;`}
-      damage={{ label: 'Damage', dice: spines.dice, sides: 8, type: 'piercing', note: `15-foot cone; DC ${spines.dc} basic Reflex` }} />}
+      formulaNote={`DC ${spines.dc} Reflex 15-Foot Cone`} buttonLabel={`DC ${spines.dc} Reflex 15-Foot Cone;`}
+      damage={{ label: 'Damage', dice: spines.dice, sides: 8, type: 'piercing', note: `15-foot cone; DC ${spines.dc} Reflex` }} />}
     {base && <span className="focus-tracker" role="group" aria-label={`${remaining} of ${total} ${base} uses remaining`}>
       {Array.from({ length: total }, (_, index) => {
         const spent = !!c.dailyFeatUses?.[key(index + 1)]

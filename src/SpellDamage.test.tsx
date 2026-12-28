@@ -93,10 +93,10 @@ it('keeps Bristling Spines save DC and area on the damage roller after rolling',
   const graft = GraftDaily({ c, save: () => {}, name: 'Bristling Spines (Greater)' })!
   const roll = Children.toArray(graft.props.children).find(child => isValidElement(child) && child.type === DamageRoll)
   if (!isValidElement<Parameters<typeof DamageRoll>[0]>(roll)) throw new Error('Missing Bristling Spines damage roll')
-  expect(renderToStaticMarkup(roll)).toContain('DC 23 basic Reflex 15-Foot Cone; 5d8 Piercing')
+  expect(renderToStaticMarkup(roll)).toContain('DC 23 Reflex 15-Foot Cone; 5d8 Piercing')
   vi.mocked(useState).mockReturnValueOnce([{ damage: roll.props.damage, result: 19 }, vi.fn()])
   const html = renderToStaticMarkup(roll)
-  expect(html).toContain('DC 23 basic Reflex 15-Foot Cone; 19 Piercing')
+  expect(html).toContain('DC 23 Reflex 15-Foot Cone; 19 Piercing')
   expect(html).not.toContain('<output')
 })
 

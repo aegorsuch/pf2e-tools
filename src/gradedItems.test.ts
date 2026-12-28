@@ -168,6 +168,14 @@ describe('staves, spellhearts and tattoos', () => {
     expect(withUpgradedGradedGear(c, entries).equipment.map(item => item.name)).toEqual(['Atmospheric Staff (Greater)', 'Words of Wisdom (Moderate)'])
   })
 
+  it('groups prefix-graded tattoos into one family', () => {
+    const tat = ["Aurochs' Might Tattoo", "Moderate Aurochs' Might Tattoo", "Greater Aurochs' Might Tattoo"]
+      .map((name, i) => staff(name, [5, 11, 17][i], 'Tattoos', 'Tattoo'))
+    expect(tat.filter(entry => isLowestGrade(tat, entry)).map(entry => entry.name)).toEqual(["Aurochs' Might Tattoo"])
+    const c = { level: 17, systems: ['pf2e'], equipment: [{ name: tat[0].name, qty: 1 }] } as unknown as Character
+    expect(withUpgradedGradedGear(c, tat).equipment[0].name).toBe("Greater Aurochs' Might Tattoo")
+  })
+
   it('groups and scales bomb grades while preserving quantities and unrelated consumables', () => {
     const hits: Parameters<typeof mapAonHits>[0] = JSON.parse(pf2eSnapshot)
     const entries = mapAonHits(hits.filter(hit => /^(?:Alchemist's Fire|Ghost Charge)(?: \((?:Lesser|Moderate|Greater|Major)\))?$/

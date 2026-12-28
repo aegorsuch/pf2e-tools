@@ -18,6 +18,7 @@ const isMutagen = (entry: ContentEntry) => entry.systems.includes('pf2e')
 const isGadgetItem = (entry: Pick<ContentEntry, 'traits'>) => entry.traits.some(trait => trait.toLowerCase() === 'gadget')
 const isPotionItem = (entry: Pick<ContentEntry, 'traits'>) => entry.traits.some(trait => trait.toLowerCase() === 'potion')
 const isElixirItem = (entry: Pick<ContentEntry, 'traits'>) => entry.traits.some(trait => trait.toLowerCase() === 'elixir')
+const isTattooItem = (entry: Pick<ContentEntry, 'traits'>) => entry.traits.some(trait => trait.toLowerCase() === 'tattoo')
 const isTalismanItem = (entry: Pick<ContentEntry, 'traits'>) => entry.traits.some(trait => trait.toLowerCase() === 'talisman')
 const SCALING_GRAFTS = new Set(['Spry Sinews', 'Bristling Spines', 'Camouflaging Chromatophores', 'Gliding Membranes'])
 const GRAFT_UPGRADES: Record<string, string> = {
@@ -37,7 +38,7 @@ const levelGraded = (entry: ContentEntry) => isBatchItem(entry) || isPotionItem(
 const hasGrade = (entry: ContentEntry) => GRADED_NAME.test(entry.name) || NECROLUNG_NAME.test(entry.name) && entry.name !== 'Necrolung'
   || isScalingGraft(entry) && scalingGraftBase(entry.name) !== entry.name
   || isTalismanItem(entry) && TALISMAN_GRADE.test(entry.name)
-  || (isBomb(entry) || isGadgetItem(entry) || isPotionItem(entry) || isElixirItem(entry) || isTalismanItem(entry)) && PREFIX_GRADED_ITEM.test(entry.name)
+  || (isBomb(entry) || isGadgetItem(entry) || isPotionItem(entry) || isElixirItem(entry) || isTalismanItem(entry) || isTattooItem(entry)) && PREFIX_GRADED_ITEM.test(entry.name)
 
 // Non-consumable items sold in grades (Everair Mask (Lesser), Speed Suspension (Tactical)...) form one family that follows character level.
 function families(entries: ContentEntry[]) {
@@ -72,7 +73,7 @@ function families(entries: ContentEntry[]) {
 export const gradedItemBase = (entry: Pick<ContentEntry, 'name' | 'traits'>) => (NECROLUNG_NAME.test(entry.name) ? 'Necrolung' : undefined)
   ?? GRADED_NAME.exec(entry.name)?.[1]
   ?? (isTalismanItem(entry) ? TALISMAN_GRADE.exec(entry.name)?.[1] : undefined)
-  ?? (isBomb(entry) || isGadgetItem(entry) || isPotionItem(entry) || isElixirItem(entry) || isTalismanItem(entry)
+  ?? (isBomb(entry) || isGadgetItem(entry) || isPotionItem(entry) || isElixirItem(entry) || isTalismanItem(entry) || isTattooItem(entry)
     ? PREFIX_GRADED_ITEM.exec(entry.name)?.[2] : undefined) ?? entry.name
 
 export function addBombEquipment(c: Character, entries: ContentEntry[], bomb: ContentEntry) {

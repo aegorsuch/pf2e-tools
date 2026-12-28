@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ActionIcon } from './ActionIcon'
-import { activeFeatsNamed, ringCapacity, ringCount, type SectionProps } from './builder'
+import { activeFeatsNamed, automaticSkillItems, ringCapacity, ringCount, type SectionProps } from './builder'
 import { addBombEquipment, gradedItemBase, isLowestGrade, sameScalingGraft } from './gradedItems'
 import { isCompanionEquipmentItem } from './companions'
 import { EntryDescription } from './EntryDescription'
@@ -92,9 +92,12 @@ export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkil
     const q = query.trim().replace(/[\u2018\u2019]/g, "'").toLowerCase()
     const owned = new Set(c.equipment.map(item => item.name))
     const unique = new Map<string, typeof candidates[number]>()
+    const hasWildwood = automaticSkillItems(c, entries).some(item => item.family === 'Wildwood Ink')
+      || c.equipment.some(item => /^Wildwood Ink(?: \((?:Greater|Major)\))?$/.test(item.name))
     for (const candidate of candidates) {
       const { entry, key, searchName, searchDisplay } = candidate
       if (q && !searchName.includes(q) && !searchDisplay.includes(q)) continue
+      if (hasWildwood && gradedItemBase(entry) === 'Wildwood Ink') continue
       if (!matchesGearSystem(entry, system, c.systems)) continue
       if (selectedSkill && !equipmentBonusSkills(entry).has(selectedSkill)) continue
       const previous = unique.get(key)?.entry
@@ -112,7 +115,7 @@ export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkil
     })
     return sorted
       .map(candidate => candidate.entry)
-  }, [active, candidates, query, c.equipment, c.systems, sort, system, selectedSkill])
+  }, [active, candidates, query, c, entries, c.equipment, c.systems, sort, system, selectedSkill])
   return <div className="equipment-search">
     <div className="row">
       <input type="search" aria-label={`Search ${category?.toLowerCase() ?? 'equipment'}`} placeholder={`Search ${category?.toLowerCase() ?? 'equipment'}`}

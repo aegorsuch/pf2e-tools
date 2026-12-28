@@ -591,17 +591,18 @@ function EquipmentEffectDamage({ group, name }: { group: EquipmentGroupName; nam
     const greater = name.endsWith('(Greater)')
     const dice = greater ? 12 : 7
     const dc = greater ? 34 : 27
-    return <DamageRoll name="Arctic Vigor" showFormula toggleResult resultOnButton omitDamageLabel
-      formulaNote={`DC ${dc} basic Fortitude`}
-      damage={{ label: 'Damage', dice, sides: 6, type: 'cold', note: '10-foot burst' }} />
+    const area = `${greater ? 20 : 10}-Foot Burst`
+    return <DamageRoll name="Arctic Vigor" toggleResult preserveDamage showFormula resultOnButton omitDamageLabel
+      formulaNote={`DC ${dc} Fortitude ${area}`} buttonLabel={`DC ${dc} Fortitude ${area};`}
+      damage={{ label: 'Damage', dice, sides: 6, type: 'cold', note: `${area}; DC ${dc} Fortitude` }} />
   }
   if (/^Volcanic Vigor(?: \(Greater\))?$/.test(name)) {
     const greater = name.endsWith('(Greater)')
     const dice = greater ? 12 : 7
     const dc = greater ? 34 : 27
-    return <DamageRoll name="Volcanic Vigor" showFormula toggleResult resultOnButton omitDamageLabel
-      formulaNote={`DC ${dc} basic Reflex`}
-      damage={{ label: 'Damage', dice, sides: 6, type: 'fire', note: 'Lava cylinder' }} />
+    return <DamageRoll name="Volcanic Vigor" toggleResult preserveDamage showFormula resultOnButton omitDamageLabel
+      formulaNote={`DC ${dc} Reflex Lava Cylinder`} buttonLabel={`DC ${dc} Reflex Lava Cylinder;`}
+      damage={{ label: 'Damage', dice, sides: 6, type: 'fire', note: `Lava cylinder; DC ${dc} Reflex` }} />
   }
   if (name === 'Nemesis Name')
     return <DamageRoll name="Nemesis Name" showFormula toggleResult resultOnButton omitDamageLabel
@@ -616,8 +617,8 @@ function EquipmentEffectDamage({ group, name }: { group: EquipmentGroupName; nam
     const grade = aurochs[1]
     const dice = grade === 'Greater' ? 6 : grade === 'Moderate' ? 4 : 2
     const dc = grade === 'Greater' ? 38 : grade === 'Moderate' ? 30 : 24
-    return <DamageRoll name="Aurochs Charge critical failure" showFormula toggleResult resultOnButton omitDamageLabel
-      formulaNote={`DC ${dc} Fortitude (critical failure)`}
+    return <DamageRoll name="Aurochs Charge critical failure" toggleResult preserveDamage showFormula resultOnButton omitDamageLabel
+      formulaNote={`DC ${dc} Fortitude (critical failure)`} buttonLabel={`DC ${dc} Fortitude (critical failure);`}
       damage={{ label: 'Damage', dice, sides: 6, type: 'bludgeoning' }} />
   }
   const cleft = /^(?:(Lesser|Greater) )?Cleft Head Marking$/.exec(name)

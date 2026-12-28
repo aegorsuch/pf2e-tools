@@ -9664,6 +9664,9 @@ export function automaticSkillItems(c: Character, entries: ContentEntry[]) {
       group: 'Rings' as const, system: 'pf2e' as const, eligible: c.systems.includes('pf2e') },
     { family: 'Ring of Maniacal Devices', skill: 'Thievery', level: 11, grade: c.level >= 18 ? ' (Greater)' : '',
       group: 'Rings' as const, system: 'pf2e' as const, eligible: c.systems.includes('pf2e') },
+    { family: 'Empty Hand Marking', skill: 'Intimidation', level: 5, grade: c.level >= 17 ? ' (Greater)' : c.level >= 11 ? ' (Moderate)' : '',
+      group: 'Tattoos' as const, system: 'pf2e' as const,
+      eligible: c.ancestry === 'Orc' && activeFeatsNamed(c, 'Hold Mark').some(feat => feat.choice === 'Empty Hand') },
     { family: 'Instinct Crown', skill: '', level: 10, grade: '',
       group: 'Headwear' as const, system: 'pf2e' as const, eligible: pathfinderClass && c.className === 'Barbarian' },
     { family: 'Daredevil Boots', skill: 'Acrobatics', level: 10, grade: c.level >= 17 ? ' (Greater)' : '',
@@ -9678,11 +9681,12 @@ export function automaticSkillItems(c: Character, entries: ContentEntry[]) {
   ]
   return items.flatMap(item => {
     if (!item.eligible || c.level < item.level || item.skill && !(ranks[item.skill] > 0)) return []
-    const name = item.family + item.grade
-    const entry = catalog.get(`${item.system}\0item\0${name}`)
+    const graded = catalog.get(`${item.system}\0item\0${item.family}${item.grade}`)
+    const entry = graded ?? (item.family === 'Empty Hand Marking' ? catalog.get(`${item.system}\0item\0${item.family}`) : undefined)
     if (!entry) return []
+    const name = entry.name
     const index = c.equipment.findIndex(gear => (item.family === "Killer's Belt" ? isKillersBelt(gear.name)
-      : gear.name === item.family || ['Greater', 'Major', 'Commercial', 'Tactical', 'Advanced']
+      : gear.name === item.family || ['Lesser', 'Moderate', 'Greater', 'Major', 'Commercial', 'Tactical', 'Advanced']
         .some(grade => gear.name === `${item.family} (${grade})`))
       && gear.qty - (gear.cheekQty ?? 0) > 0)
     return [{ ...item, name, entry, index }]
