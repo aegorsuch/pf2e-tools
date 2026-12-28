@@ -12,7 +12,7 @@ import { ClassChoiceSlot } from './ClassChoiceSlot'
 import { wanderingHeartHeritages } from './heritages'
 import { DeferredContent, DeferredDetails } from './DeferredDetails'
 import { sortPickerOptions } from './PickerSort'
-import { CLASS_FEAT_GRANTS, MONK_PATHS, MASTERMIND_SKILLS, abilityMod, activeFeatsNamed, ancestryFeatTraits, archetypesOf, automaticFeatGrants, byName, canUseGiantStature, cannyAcumenOptions, clanLoreLabel, conditionValue, eligibleFeats, enhancedSensesChoice, featByName, featChoiceOptions, featSkillChoiceLabel, featEffectChange, featSelectionPrerequisiteChecker, featSelectionLevel, featTakenLevel, featType, giantStatureChange, giantStatureSize, homebrewDedication, investigatorSkillfulLessonSkills, skillMasterySkills, isFeatEffectActive, isGrantedSlot, knownSpellNames, matchesSkill, ownedWeapons, plannedSlots, ranksAt, selectedClassArchetype, selectedFavoredTerrain, selectedFeatEntry, statDefs, subclassOptions, subclassSkillChoice, temporarySkillTrainings, weaponAttack, weaponHeld, type PlannedSlot, type SectionProps } from './builder'
+import { CLASS_FEAT_GRANTS, MONK_PATHS, MASTERMIND_SKILLS, abilityMod, activeFeatsNamed, ancestryFeatTraits, archetypesOf, automaticFeatGrants, byName, canUseGiantStature, cannyAcumenOptions, clanLoreLabel, conditionValue, eligibleFeats, enhancedSensesChoice, featByName, featChoiceOptions, classDifficultyClass, spellDifficultyClass, featSkillChoiceLabel, featEffectChange, featSelectionPrerequisiteChecker, featSelectionLevel, featTakenLevel, featType, giantStatureChange, giantStatureSize, homebrewDedication, investigatorSkillfulLessonSkills, skillMasterySkills, isFeatEffectActive, isGrantedSlot, knownSpellNames, matchesSkill, ownedWeapons, plannedSlots, ranksAt, selectedClassArchetype, selectedFavoredTerrain, selectedFeatEntry, statDefs, subclassOptions, subclassSkillChoice, temporarySkillTrainings, weaponAttack, weaponHeld, type PlannedSlot, type SectionProps } from './builder'
 import { AutomaticFeatChoice, CarryTheirMemoriesChoice, FeatChoice, StarfinderFieldAgentLoreChoice } from './FeatChoice'
 import { isFixedAncestralWeaponFamiliarity } from './weaponFamiliarity'
 import { featPrerequisiteSources, featPrerequisiteSuggestions, featSynergySuggestions } from './featPrerequisites'
@@ -507,6 +507,13 @@ export function classArchetypeSlotViews(c: Character, entries: ContentEntry[], s
 }
 
 const rowCollator = new Intl.Collator()
+
+function wrathDcProps(c: Character, entries: ContentEntry[]) {
+  const dcs = [classDifficultyClass(c, entries), spellDifficultyClass(c, entries)].filter((dc): dc is number => dc !== undefined)
+  if (!dcs.length) return { buttonLabel: '30-Foot Cone;', formulaNote: '30-Foot Cone' }
+  const label = `DC ${Math.max(...dcs)} Will 30-Foot Cone`
+  return { buttonLabel: `${label};`, formulaNote: label }
+}
 
 export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', bare, search = {}, onSearch,
   pickerEligibility, pickerVariantCache, closedRowCache, plannedFeatSlots, features = [], prelude, selectors = [] }: FeatSlotsProps) {
@@ -1242,6 +1249,7 @@ export function FeatSlots({ c, entries, save, categories, title = 'Feat slots', 
                         data: { actions: 'Three Actions', url: 'https://2e.aonsrd.com/actions/242-hug-the-world' } }} />}
                   {showWrathRoll && <DamageRoll name="Wrath of the Hold" actions="Two Actions" toggleResult
                     showFormula preserveDamage resultOnButton omitDamageLabel
+                    {...wrathDcProps(c, entries)}
                     damage={{ label: 'Damage', dice: 4 + Math.floor((c.level - 8) / 2), sides: 6, type: 'spirit' }} />}
                   {showRevivifyingMutagen && <DamageRoll name="Revivifying Mutagen" actions="Single Action" toggleResult
                     damage={{ label: 'Healing', dice: Math.floor(c.level / 2), sides: 6, type: 'HP' }} />}

@@ -601,8 +601,8 @@ function EquipmentEffectDamage({ group, name }: { group: EquipmentGroupName; nam
     const dice = greater ? 12 : 7
     const dc = greater ? 34 : 27
     return <DamageRoll name="Volcanic Vigor" toggleResult preserveDamage showFormula resultOnButton omitDamageLabel
-      formulaNote={`DC ${dc} Reflex Lava Cylinder`} buttonLabel={`DC ${dc} Reflex Lava Cylinder;`}
-      damage={{ label: 'Damage', dice, sides: 6, type: 'fire', note: `Lava cylinder; DC ${dc} Reflex` }} />
+      formulaNote={`DC ${dc} Reflex Cylinder`} buttonLabel={`DC ${dc} Reflex Cylinder;`}
+      damage={{ label: 'Damage', dice, sides: 6, type: 'fire', note: `Cylinder; DC ${dc} Reflex` }} />
   }
   if (name === 'Nemesis Name')
     return <DamageRoll name="Nemesis Name" showFormula toggleResult resultOnButton omitDamageLabel
