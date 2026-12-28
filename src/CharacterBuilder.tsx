@@ -618,8 +618,8 @@ function EquipmentEffectDamage({ group, name }: { group: EquipmentGroupName; nam
     const grade = aurochs[1]
     const dice = grade === 'Greater' ? 6 : grade === 'Moderate' ? 4 : 2
     const dc = grade === 'Greater' ? 38 : grade === 'Moderate' ? 30 : 24
-    return <DamageRoll name="Aurochs Charge critical failure" toggleResult preserveDamage showFormula resultOnButton omitDamageLabel
-      formulaNote={`DC ${dc} Fortitude (critical failure)`} buttonLabel={`DC ${dc} Fortitude (critical failure);`}
+    return <DamageRoll name="Aurochs Charge" toggleResult preserveDamage showFormula resultOnButton omitDamageLabel
+      formulaNote={`DC ${dc} Fortitude`} buttonLabel={`DC ${dc} Fortitude;`}
       damage={{ label: 'Damage', dice, sides: 6, type: 'bludgeoning' }} />
   }
   const cleft = /^(?:(Lesser|Greater) )?Cleft Head Marking(?: \((Lesser|Greater)\))?$/.exec(name)

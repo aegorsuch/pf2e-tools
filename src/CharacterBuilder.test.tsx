@@ -1959,9 +1959,9 @@ it('shows Toxic Blood poison damage and its fixed Fortitude DC as a rollable gra
 })
 
 it.each([
-  ["Aurochs' Might Tattoo", 'DC 24 Fortitude (critical failure); 2d6 Bludgeoning'],
-  ["Moderate Aurochs' Might Tattoo", 'DC 30 Fortitude (critical failure); 4d6 Bludgeoning'],
-  ["Greater Aurochs' Might Tattoo", 'DC 38 Fortitude (critical failure); 6d6 Bludgeoning'],
+  ["Aurochs' Might Tattoo", 'DC 24 Fortitude; 2d6 Bludgeoning'],
+  ["Moderate Aurochs' Might Tattoo", 'DC 30 Fortitude; 4d6 Bludgeoning'],
+  ["Greater Aurochs' Might Tattoo", 'DC 38 Fortitude; 6d6 Bludgeoning'],
   ['Arctic Vigor (Greater)', 'DC 34 Fortitude 20-Foot Burst; 12d6 Cold'],
   ['Volcanic Vigor', 'DC 27 Reflex 5-Foot Cylinder; 7d6 Fire'],
   ['Nemesis Name', 'DC 26 basic Will; 3d6 Mental'],
