@@ -617,7 +617,7 @@ export interface Character {
   summonInnateRanks?: { fiend?: number; plant?: number; undead?: number }
   // Companions and their equipped gear
   companions?: { id: string; name: string; type: string; equipment?: CompanionEquipmentSet; supportActive?: boolean;
-    badgerRageActive?: boolean; ferocityActive?: boolean;
+    badgerRageActive?: boolean; ferocityActive?: boolean; primalHowlUsed?: boolean;
     beastmasterAdvancement?: 'Nimble' | 'Savage'; beastmasterSpecializations?: Record<string, string>;
     auspiceServitor?: 'Celestial' | 'Fiend' | 'Monitor'; auspiceSubtype?: 'Angel' | 'Devil' | 'Psychopomp' | 'Other'; auspiceLanguage?: string;
     mascotLanguage?: string; mascotBannerAffixed?: boolean; paleHorse?: 'Fire' | 'Poison' | 'Void'; spiritAspect?: 'Might' | 'Swiftness' | 'Insight' | 'Alpha' }[]

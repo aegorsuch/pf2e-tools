@@ -2564,10 +2564,10 @@ it('shows Terrain Transposition as instantaneous rather than copying catalog dur
 })
 
 it.each([
-  [8, false, '10 minutes', 'Yourself or your animal companion'],
-  [9, false, '1 hour', 'Yourself and your animal companion'],
-  [14, false, '1 hour', 'Yourself and your animal companion'],
-  [9, true, 'Until next daily preparations', 'Yourself and your animal companion'],
+  [8, false, '10 minutes', 'Yourself and your animal companions'],
+  [9, false, '1 hour', 'Yourself and your animal companions'],
+  [14, false, '1 hour', 'Yourself and your animal companions'],
+  [9, true, 'Until next daily preparations', 'Yourself and your animal companions'],
 ] as const)('heightens Canopy Crawler targets and duration at level %i with Persistent %s', (level, persistent, duration, targets) => {
   const spell = entry('Canopy Crawler', 'spell', { duration: 600, range: 0, target: 'yourself or your animal companion' }, ['Focus', 'Ranger'])
   const c: Character = { ...base, level, className: 'Ranger',

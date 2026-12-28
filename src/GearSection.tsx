@@ -684,14 +684,14 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
           if (type) save({ augmentations: installed.map(existing => existing.id === item.id
             ? { ...existing, name: `${existing.name} (${type})` } : existing) })
         }}><option value="">Choose damage type</option>{DRAGON_GLAND_TYPES.map(type => <option key={type}>{type}</option>)}</select>}
-        {glandType && glandStats && <DamageRoll name="Exhale" actions="Single Action" showFormula toggleResult resultOnButton omitDamageLabel
+        {glandType && glandStats && <DamageRoll name="Exhale" actions="Single Action" showFormula toggleResult preserveDamage resultOnButton omitDamageLabel
           damage={{ label: 'Damage', dice: glandStats.dice, sides: 6, type: glandType.toLowerCase(),
             note: `15-foot cone; DC ${glandStats.dc} basic Reflex` }}
-          formulaNote={`DC ${glandStats.dc} basic Reflex`} />}
-        {acidSpliceStats && <DamageRoll name="Acid Spew" actions="Single Action" showFormula showNote toggleResult resultOnButton omitDamageLabel
+          formulaNote={`DC ${glandStats.dc} Reflex 15-Foot Cone`} buttonLabel={`DC ${glandStats.dc} Reflex 15-Foot Cone;`} />}
+        {acidSpliceStats && <DamageRoll name="Acid Spew" actions="Single Action" showFormula showNote toggleResult preserveDamage resultOnButton omitDamageLabel
           damage={{ label: 'Damage', dice: acidSpliceStats.dice, sides: 8, type: 'acid',
             note: `15-foot cone; you take ${acidSpliceStats.dice} acid damage and become sickened 1` }}
-          formulaNote={`DC ${acidSpliceStats.dc} basic Reflex`} />}
+          formulaNote={`DC ${acidSpliceStats.dc} Reflex 15-Foot Cone`} buttonLabel={`DC ${acidSpliceStats.dc} Reflex 15-Foot Cone;`} />}
         {quills && <DamageRoll name="Prickly Defense" actions="Reaction" showFormula toggleResult resultOnButton omitDamageLabel
           damage={{ label: 'Damage', dice: quills.dice, sides: 6, type: 'piercing' }}
           formulaNote="Trigger: melee hit or Grapple" />}

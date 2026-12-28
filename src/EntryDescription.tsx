@@ -39,9 +39,10 @@ function featIndex(entries: ContentEntry[]) {
 type EntryDescriptionProps = {
   name: string; entry?: ContentEntry; choice?: string; className?: string; prerequisites?: PrerequisiteCheck; access?: FeatAccessCheck; buttonLabel?: string; buttonSuffix?: string; buttonActions?: string; hideButtonActions?: boolean; grantSource?: string; descriptionNote?: string; entries?: ContentEntry[]; character?: Character
   deferDetails?: boolean; dialogContent?: ReactNode; displayLevel?: number; buttonRef?: RefObject<HTMLButtonElement | null>
+  renderTrigger?: (open: () => void) => ReactNode
 }
 
-export function EntryDescription({ name, entry, className, prerequisites, access, buttonLabel, buttonSuffix, buttonActions, hideButtonActions, grantSource, entries, character, deferDetails, buttonRef, ...details }: EntryDescriptionProps) {
+export function EntryDescription({ name, entry, className, prerequisites, access, buttonLabel, buttonSuffix, buttonActions, hideButtonActions, grantSource, entries, character, deferDetails, buttonRef, renderTrigger, ...details }: EntryDescriptionProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const [history, setHistory] = useState<ContentEntry[]>([])
@@ -58,23 +59,25 @@ export function EntryDescription({ name, entry, className, prerequisites, access
   }
   const buttonTitle = text(entry && ['item', 'weapon', 'armor', 'shield'].includes(entry.kind)
     ? equipmentDisplayName(name) : featDisplayName(entry, name))
+  const open = () => {
+    if (deferDetails) setOpenRequested(true)
+    else {
+      setOpenRequested(true)
+      dialog.current?.showModal()
+      dialog.current?.querySelector('h4')?.focus()
+    }
+  }
   return (
     <>
+      {renderTrigger ? renderTrigger(open) :
       <button ref={buttonRef} type="button" className={className} aria-label={buttonLabel ? `${buttonLabel}: ${buttonTitle}` : undefined}
-        aria-haspopup="dialog" onClick={() => {
-          if (deferDetails) setOpenRequested(true)
-          else {
-            setOpenRequested(true)
-            dialog.current?.showModal()
-            dialog.current?.querySelector('h4')?.focus()
-          }
-        }}>
+        aria-haspopup="dialog" onClick={open}>
         {buttonLabel ?? buttonTitle}{buttonSuffix}{(!!prerequisites?.missing.length || access && !access.automatic && !access.approved) && <> <span role="img"
           aria-label={prerequisites?.missing.length ? 'Prerequisites unmet' : 'Access information'}>*</span></>}
         {!hideButtonActions && !buttonLabel && (buttonActions || entry?.kind === 'feat' && typeof entry.data.actions === 'string' && entry.data.actions.trim())
           && <> <ActionIcon entry={entry} actions={buttonActions} /></>}
         {grantSource && <> <small>({text(grantSource)})</small></>}
-      </button>
+      </button>}
       {(!deferDetails || openRequested) && <dialog ref={dialog} className="entry-dialog" aria-labelledby={titleId}
         onClose={() => { setHistory([]); setOpenRequested(false) }}
         onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close() }}>

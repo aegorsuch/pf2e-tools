@@ -499,10 +499,11 @@ it('shows Sneak Attacker sneak attack in the Dedications section at its correct 
     equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const render = (character: Character) => renderToStaticMarkup(<CharacterBuilder character={character} onClose={() => {}} />)
   const [beforeDedications, fromDedications] = render(c).split('<strong>Dedications</strong>')
-  expect(beforeDedications).not.toContain('>Sneak Attack</button>')
-  expect(fromDedications.split('<strong>Defense</strong>')[0]).toContain('>Sneak Attack</button>')
+  expect(beforeDedications).not.toContain('aria-label="Sneak Attack active (summary)"')
   const dedicationHeader = render(c).split('<strong>Dedications</strong>')[1].split('</summary>')[0]
   expect(dedicationHeader).toContain('aria-label="Sneak Attack active (summary)"')
+  expect(dedicationHeader).toContain('aria-haspopup="dialog"')
+  expect(fromDedications.split('<strong>Defense</strong>')[0].match(/aria-label="Sneak Attack active \(summary\)"/g)).toHaveLength(1)
   expect(render({ ...c, activeFeatEffects: ['Sneak Attacker'] }).split('<strong>Dedications</strong>')[1].split('</summary>')[0])
     .toContain('checked=""')
   expect(sneakAttackerFeature(c)?.description).toContain('1d4')
@@ -512,9 +513,9 @@ it('shows Sneak Attacker sneak attack in the Dedications section at its correct 
   const sly = { ...c, level: 8, feats: [...c.feats,
     { name: 'Sly Striker', type: 'Archetype Feat', level: 8, slot: 'archetype:8:0' }] }
   const lockedHeader = render(sly).split('<strong>Dedications</strong>')[1].split('</summary>')[0]
-  expect(lockedHeader).toMatch(/aria-label="Sneak Attack active \(summary\)"[^>]*disabled=""[^>]*checked=""/)
+  expect(lockedHeader).toMatch(/aria-label="Sneak Attack active \(summary\)"[^>]*aria-readonly="true"[^>]*checked=""/)
   const unlockedHeader = render({ ...sly, level: 7 }).split('<strong>Dedications</strong>')[1].split('</summary>')[0]
-  expect(unlockedHeader).not.toContain('disabled=""')
+  expect(unlockedHeader).not.toContain('aria-readonly="true"')
   expect(unlockedHeader).not.toContain('checked=""')
   expect(render({ ...c, level: 3 })).not.toContain('>Sneak Attack</button>')
   expect(render({ ...c, level: 3 })).not.toContain('aria-label="Sneak Attack active (summary)"')
@@ -1405,12 +1406,21 @@ it('shows the paired Bracelet of Empathy while a companion wears its collar', ()
   try {
     const equipment = renderToStaticMarkup(<CharacterBuilder character={c} onClose={() => {}} />)
       .split('<strong>Equipment</strong>')[1].split('<strong>Formulae</strong>')[0]
-    expect(equipment).toContain('Bracelet of Empathy')
+    expect(equipment).toContain('Bracelet of Empathy (Young Cat (Buddy)) (Invested)')
     expect(equipment).toContain('1/10 Invested')
     expect(equipment.indexOf('Azure Boots')).toBeLessThan(equipment.indexOf('Bracelet of Empathy'))
     expect(equipment.indexOf('Bracelet of Empathy')).toBeLessThan(equipment.indexOf('Zephyr Cloak'))
     expect(equipment).not.toContain('paired with')
     expect(equipment).not.toContain('Paired companion equipment')
+    const multiple = { ...c, companions: [...c.companions!, { ...c.companions![0], id: 'other', name: 'Clover' }] }
+    const multipleEquipment = renderToStaticMarkup(<CharacterBuilder character={multiple} onClose={() => {}} />)
+    expect(multipleEquipment).toContain('Bracelet of Empathy (Young Cat (Buddy)) (Invested)')
+    expect(multipleEquipment).toContain('Bracelet of Empathy (Young Cat (Clover)) (Invested)')
+    expect(investedItemCount(multiple, content.entries)).toBe(1)
+    const nimble = { ...c, level: 10, feats: [{ name: 'Incredible Companion', type: 'Class Feat', level: 10, choice: 'Nimble' }],
+      companions: [{ ...c.companions![0], type: 'Sarkorian Direwolf', name: '' }] }
+    expect(renderToStaticMarkup(<CharacterBuilder character={nimble} onClose={() => {}} />))
+      .toContain('Bracelet of Empathy (Nimble Sarkorian Direwolf) (Invested)')
     const withoutCollar = { ...c, companions: [{ ...c.companions![0], equipment: undefined }] }
     expect(renderToStaticMarkup(<CharacterBuilder character={withoutCollar} onClose={() => {}} />))
       .not.toContain('Bracelet of Empathy')
@@ -1435,7 +1445,7 @@ it('counts one paired invested bracelet for an automatic companion collar', () =
   } }] }
   expect(investedItemCount(selected, content.entries)).toBe(1)
   expect(renderToStaticMarkup(<CharacterBuilder character={selected} onClose={() => {}} />))
-    .toContain('Bracelet of Empathy (Invested)')
+    .toContain('Bracelet of Empathy (Young Bear) (Invested)')
   updateSettings({ automaticGear: false })
   expect(investedItemCount(c, content.entries)).toBe(0)
   expect(investedItemCount(selected, content.entries)).toBe(1)

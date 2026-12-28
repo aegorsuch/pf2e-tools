@@ -1,4 +1,4 @@
-import { activeFeatsNamed, activeStance, activeUntamedShiftEffects, armorEntry, armorProficiencyRank, boneShieldActive, conditionValue, crimsonClawUsesVersatileSlashing, dailySpellRank, explorationSpellLocked, equippedShield, featEffectChange, hasHuntPrey, hasParryWeapon, isFeatEffectActive, isSpellActive, knowsSpell, ownedArmors, ownedWeapons, parryValue, selectedFeatEntry, shieldAcBonus, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldRaiseLabel, showParryControl, sneakAttackLocked, spellActiveChange, twinnedDefenseActive, warriorLegendWeakness, weaponAttack, weaponEntry, weaponHeld, whirlwindStanceActive, wornArmor, type SectionProps } from './builder'
+import { activeFeatsNamed, activeStance, activeUntamedShiftEffects, armorEntry, armorProficiencyRank, boneShieldActive, conditionValue, crimsonClawUsesVersatileSlashing, dailySpellRank, explorationSpellLocked, equippedShield, featEffectChange, hasHuntPrey, hasParryWeapon, isFeatEffectActive, isSpellActive, knowsSpell, ownedArmors, ownedWeapons, parryValue, selectedFeatEntry, shieldAcBonus, shieldAlwaysRaisedSource, shieldRaised, shieldRaisedChange, shieldRaiseLabel, showParryControl, sneakAttackerFeature, sneakAttackLocked, spellActiveChange, twinnedDefenseActive, warriorLegendWeakness, weaponAttack, weaponEntry, weaponHeld, whirlwindStanceActive, wornArmor, type SectionProps } from './builder'
 import { activeCatAlly, grantedFeatSpells } from './featSpells'
 import { FavoredTerrainSelector, HardenFleshToggle, RageToggle } from './SkillsSection'
 import { StancesContent } from './StancesSection'
@@ -531,8 +531,10 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
     }] : []),
     ...(c.systems.includes('pf2e') && c.className !== 'Rogue' && activeFeatsNamed(c, 'Sneak Attacker').length ? [{
       name: 'Sneak Attack',
-      element: <label><input type="checkbox" aria-label="Sneak Attack status" checked={isFeatEffectActive(c, 'Sneak Attacker')} disabled={sneakAttackLocked(c)}
-        onChange={event => save(featEffectChange(c, 'Sneak Attacker', event.target.checked))} /> Sneak Attack</label>,
+      element: <EntryDescription name="Sneak Attack" entry={sneakAttackerFeature(c)} deferDetails renderTrigger={open =>
+        <label><input type="checkbox" aria-label="Sneak Attack status" aria-haspopup="dialog"
+          aria-readonly={sneakAttackLocked(c) || undefined} checked={isFeatEffectActive(c, 'Sneak Attacker')}
+          onChange={event => { if (!sneakAttackLocked(c)) save(featEffectChange(c, 'Sneak Attacker', event.target.checked)); open() }} /> Sneak Attack</label>} />,
     }] : []),
     { name: 'Active stance', element: <StancesContent c={c} entries={entries} save={save} /> },
     ...warmingZephyrs(c, entries).map(({ weapon, entry }) => ({

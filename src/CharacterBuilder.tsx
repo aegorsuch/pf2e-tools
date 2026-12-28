@@ -13,7 +13,8 @@ import { EquipmentSearch as EquipmentSearchBase } from './EquipmentSearch'
 export { EquipmentSearch } from './EquipmentSearch'
 import { CLASS_ARCHETYPES, DEVOTED_BLESSINGS, championBlessing, championDevotionOptions, backgroundSkills, DRUID_ORDERS, activeFeatsNamed, armorClassBreakdown, automaticFeatGrants, classLabel, selectedClassArchetype, selectedSubclass, subclassOptions, subclassSkillChoice, characterClassSkills, ancestryFlaws, characterAncestryLabel, computeAbilities, defenseSummary, equippedShield, featChoiceOptions, freeHeartBackground, hasCyborgHeritage, heritagesFor, inventiveOffensiveChange, isPioneerHuman, isVersatileHeritage, languageAllowance, migrateAdoptedAncestryChoices, migrateAncestralLinguistics, ownedWeapons, parryValue, plannedSlots, rogueRackets, senses, showParryControl, activeHomebrewDedications, homebrewDedication, orphanedArchetypeFeats, syncClassArchetypeDedication, syncOrderExplorerFeats, terrainExpertiseOptions, testSubjectAdaptation, unslottedFeats, type SectionProps } from './builder'
 import { featTakenLevel } from './featChoices'
-import { ABILITY_LABEL, WARRIOR_LEGEND_DAMAGE_TYPES, ancestryHitPointBreakdown, canUseThunderAndFang, deitySanctification, boostSlots, classFeatures, deityFavoredWeapons, deityLabel, divineApexAbilities, featEffectChange, hasPersonalUpgradeSlot, isFeatEffectActive, sneakAttackLocked, warriorLegendWeakness } from './builder'
+import { ABILITY_LABEL, WARRIOR_LEGEND_DAMAGE_TYPES, ancestryHitPointBreakdown, canUseThunderAndFang, deitySanctification, boostSlots, classFeatures, deityFavoredWeapons, deityLabel, divineApexAbilities, featEffectChange, hasPersonalUpgradeSlot, isFeatEffectActive, sneakAttackerFeature, sneakAttackLocked, warriorLegendWeakness } from './builder'
+export { sneakAttackerFeature } from './builder'
 import { ClassFeatures as ClassFeaturesBase, classFeatureBuildChoices } from './ClassFeatures'
 import { thaumaturgeBuildChoices } from './ThaumaturgeFeatures'
 import { droneBuildChoices } from './DroneFeatures'
@@ -31,7 +32,7 @@ import { ArmorProficiency, RageToggle as RageToggleBase, ResistanceSummary, Sens
 import { SpellsPanel } from './SpellsSection'
 import { AIM, AimToggle as AimToggleBase, DeviseAStratagemToggle as DeviseAStratagemToggleBase, HuntPreyToggle as HuntPreyToggleBase, ShieldCantripDescription, StatusesContent, StatusesSummary as StatusesSummaryBase, parryTrait } from './StatusesSection'
 import { boneShieldActive, canUseGiantStature, hasDermalPlating, isSpellActive, knowsSpell, ringCapacity, ringCount, spellActiveChange, temporaryHpGrant, twinnedDefenseActive } from './builder'
-import { MinionsContent as MinionsContentBase, MinionsSummary as MinionsSummaryBase } from './MinionsSection'
+import { companionTitle, MinionsContent as MinionsContentBase, MinionsSummary as MinionsSummaryBase } from './MinionsSection'
 import { FormulasContent as FormulasContentBase, FormulasSummary as FormulasSummaryBase, hasFormulaSection, migrateAlchemyItemCounts, migratePreparedElixirs, preparedByCategories, preparedByCategory } from './FormulasSection'
 import { hasBuiltSnares, SnaresContent as SnaresContentBase, SnaresSummary as SnaresSummaryBase } from './SnaresSection'
 import { companionEmpathyBracelets, constructCompanionChange, faithfulSteedChange } from './companions'
@@ -378,14 +379,6 @@ function ancestryFeatureRows(entry: ContentEntry | undefined, c: Character, entr
 
 type EquipmentRow = { item: Character['equipment'][number]; index: number; entry?: ContentEntry }
 const itemCountLabel = (count: number) => `${count} ${count === 1 ? 'Item' : 'Items'}`
-export function sneakAttackerFeature(c: Character): ContentEntry | undefined {
-  const feat = c.systems.includes('pf2e') && c.className !== 'Rogue' ? activeFeatsNamed(c, 'Sneak Attacker')[0] : undefined
-  if (!feat) return undefined
-  return { id: 'sneak-attacker-feature', systems: ['pf2e'], kind: 'classFeature', source: 'official',
-    name: 'Sneak Attack', level: featTakenLevel(feat), traits: [], data: {}, effects: [], updatedAt: 0,
-    description: `Against an off-guard creature, an agile or finesse melee weapon or unarmed attack, or a ranged weapon or unarmed attack, deals an extra ${c.level >= 6 ? '1d6' : '1d4'} precision damage. A thrown melee weapon must also be agile or finesse.` }
-}
-
 export function armorHeaderLabel(c: Character, entries: ContentEntry[]) {
   const worn = wornArmor(c, entries)
   if (!worn) return itemCountLabel(ownedArmors(c, entries).length)
@@ -442,7 +435,11 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], backpac
     ...rows.map(row => ({ kind: 'item' as const,
       name: (eye?.index === row.index ? eye.name : undefined)
         ?? skillItems.find(item => item.index === row.index)?.name ?? equipmentDisplayName(row.item.name), row })),
-    ...bracelets.map(id => ({ kind: 'bracelet' as const, name: 'Bracelet of Empathy', id })),
+    ...bracelets.map(id => {
+      const index = c.companions?.findIndex(companion => companion.id === id) ?? -1
+      const companion = index >= 0 ? companionTitle(c, index, false) : ''
+      return { kind: 'bracelet' as const, name: `Bracelet of Empathy (${companion})`, companion, id }
+    }),
     ...(group === 'Other equipment' && c.systems.includes('pf2e') && activeFeatsNamed(c, 'Orc Warmask').length
       ? [{ kind: 'warmask' as const, name: adoptedAncestryText(c, 'Orc Warmask') }] : []),
     ...(group === 'Other equipment' && hasMagicWarriorMask(c)
@@ -492,7 +489,8 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], backpac
           <ActionIcon entry={entry} /><NamedArmorAbilities entry={entry} /></li>
       }
       if (display.kind === 'bracelet') return <li key={`bracelet-${display.id}`}><EntryDescription name="Bracelet of Empathy"
-        entry={entries.find(entry => entry.kind === 'item' && entry.name === 'Collar of Empathy')} buttonSuffix=" (Invested)" className="equipment-name" /></li>
+        entry={entries.find(entry => entry.kind === 'item' && entry.name === 'Collar of Empathy')}
+        buttonSuffix={` (${display.companion}) (Invested)`} className="equipment-name" /></li>
       const { item, index, entry } = display.row
       const autoSkillItem = skillItems.find(automatic => automatic.index === index)
       const belt = isKillersBelt(item.name)
@@ -1050,12 +1048,13 @@ export function CharacterBuilder({ character, catalog, onClose, deityLores = NON
           <strong>{title}</strong>
           <span>{filled + granted}/{slots.length + granted}</span>
           {category === 'archetype' && sneakAttackerFeature(c) && <span className="combat-summary-toggles" onClick={event => event.stopPropagation()}>
-            <label><input type="checkbox" aria-label="Sneak Attack active (summary)" checked={isFeatEffectActive(c, 'Sneak Attacker')} disabled={sneakAttackLocked(c)}
-              onChange={event => save(featEffectChange(c, 'Sneak Attacker', event.target.checked))} /> Sneak Attack</label>
+            <EntryDescription name="Sneak Attack" entry={sneakAttackerFeature(c)!} deferDetails renderTrigger={open =>
+              <label><input type="checkbox" aria-label="Sneak Attack active (summary)" aria-haspopup="dialog"
+                aria-readonly={sneakAttackLocked(c) || undefined} checked={isFeatEffectActive(c, 'Sneak Attacker')}
+                onChange={event => { if (!sneakAttackLocked(c)) save(featEffectChange(c, 'Sneak Attacker', event.target.checked)); open() }} /> Sneak Attack</label>} />
           </span>}
         </summary>
         <div className="character-section-content">
-          {category === 'archetype' && sneakAttackerFeature(c) && <EntryDescription name="Sneak Attack" entry={sneakAttackerFeature(c)!} className="feat-name" />}
           <SearchableFeatSlots {...section} categories={[category]} title={title} bare plannedFeatSlots={featSlots} />
           {category === 'archetype' && slots.length === 0 && (
             <button type="button" onClick={() => save({ extraSlots: [...c.extraSlots, { category: 'archetype', level: Math.max(2, c.level), count: 1 }] })}>

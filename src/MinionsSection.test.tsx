@@ -2077,6 +2077,11 @@ it('labels companion footwear by anatomy and hides saddles without the mount abi
   const horse = { ...c, companions: [{ ...c.companions![0], type: 'Horse' }] }
   const horseMarkup = render(horse, animal('Horse', true))
   expect(horseMarkup).toContain('<strong>Shoes</strong>')
+  const antelope = { ...c, companions: [{ ...c.companions![0], type: 'Antelope' }] }
+  const antelopeMarkup = render(antelope, animal('Antelope'))
+  expect(antelopeMarkup).toContain('<strong>Shoes</strong>')
+  expect(antelopeMarkup).toContain('Alacritous Horseshoes')
+  expect(antelopeMarkup).not.toContain('Paw Guards')
   expect(horseMarkup).toContain('Alacritous Horseshoes')
   expect(horseMarkup).toContain('<strong>Saddle</strong>')
   expect(horseMarkup).toContain('Swiftmount Saddle')
@@ -2311,10 +2316,11 @@ it('uses full companion stat names, omits redundant level, and keeps AC adjustme
     'Constitution', 'Intelligence', 'Wisdom', 'Charisma']) expect(markup).toContain(`<small>${label}</small>`)
   for (const label of ['Level', 'HP', 'AC', 'Fort', 'Ref', 'Str', 'Dex', 'Con', 'Int', 'Wis', 'Cha'])
     expect(markup).not.toContain(`<small>${label}</small>`)
-  expect(markup).toContain('aria-label="Magic Hide, Enlarge Companion note"')
+  expect(markup).toContain('aria-label="Enlarge Companion note"')
   expect(markup).not.toContain('</button> (Magic Hide, Enlarge Companion)')
   expect(markup).not.toContain('</button> (Enlarge Companion)')
-  expect(markup).toContain('+1 Status (Magic Hide); -1 Status (clumsy 1; Enlarge Companion)')
+  expect(markup).not.toContain('+1 Status (Magic Hide)')
+  expect(markup).toContain('-1 Status (clumsy 1; Enlarge Companion)')
   const skillsStart = markup.indexOf('<h5>Skills</h5>')
   expect(markup.slice(skillsStart)).not.toContain('</button> (Enlarge Companion)')
   const attacksStart = markup.indexOf('<h5>Attacks')
@@ -2589,7 +2595,8 @@ it('syncs companion spell toggles in both directions, persists targets, and gate
     expect(c.activeSpells).toContain('Keen Smell')
     const spells = renderToStaticMarkup(<SpellsSection c={c} entries={[]} save={save} />)
     expect(spells).toContain(`aria-label="${name} active" checked=""`)
-    expect(renderToStaticMarkup(component('a'))).not.toContain('checked=""')
+    if (name === 'Canopy Crawler') expect(renderToStaticMarkup(component('a'))).toContain('checked=""')
+    else expect(renderToStaticMarkup(component('a'))).not.toContain('checked=""')
     const off = findToggle(component(), `${name} active`)
     if (!off) throw new Error('Missing spell list toggle')
     off({ target: { checked: false } })
@@ -2599,13 +2606,8 @@ it('syncs companion spell toggles in both directions, persists targets, and gate
     spellOn({ target: { checked: true } })
     expect(renderToStaticMarkup(component('b'))).toContain('checked=""')
   }
-  expect(c.canopyCrawlerCompanionId).toBe('b')
+  expect(c.canopyCrawlerCompanionId).toBeUndefined()
   expect(c.enlargeCompanionId).toBe('b')
-  const select = (name: 'Canopy Crawler' | 'Enlarge Companion', label: string, value: string) => {
-    const change = findSelect(CompanionSpellOptions({ c, entries: [], save, name }), label)
-    if (!change) throw new Error('Missing companion spell choice')
-    change({ target: { value } })
-  }
   expect(findSelect(CompanionSpellOptions({ c, entries: [], save, name: 'Enlarge Companion' }), 'Enlarge Companion size')).toBeUndefined()
   expect(c.enlargeCompanionSize).toBeUndefined()
   c = { ...c, level: 7, enlargeCompanionSize: 'Huge' }
@@ -2615,10 +2617,7 @@ it('syncs companion spell toggles in both directions, persists targets, and gate
   expect(renderToStaticMarkup(<CompanionSpellOptions c={c} entries={[]} save={save} name="Canopy Crawler" />))
     .not.toContain('Canopy Crawler target')
   c = { ...c, level: 9 }
-  select('Canopy Crawler', 'Canopy Crawler companion', 'a')
-  expect(c.canopyCrawlerCompanionId).toBe('a')
-  select('Canopy Crawler', 'Canopy Crawler companion', 'invalid')
-  expect(c.canopyCrawlerCompanionId).toBe('a')
+  expect(findSelect(CompanionSpellOptions({ c, entries: [], save, name: 'Canopy Crawler' }), 'Canopy Crawler companion')).toBeUndefined()
   c = { ...c, level: 6 }
   expect(renderToStaticMarkup(<CompanionSpellOptions c={c} entries={[]} save={save} name="Enlarge Companion" />))
     .not.toContain('Enlarge Companion size')

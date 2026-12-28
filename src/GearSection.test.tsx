@@ -128,7 +128,8 @@ it.each([
   const markup = renderToStaticMarkup(<Inspect />)
   const roller = findElement(tree, element => element.type === DamageRoll && element.props.name === 'Acid Spew')
   expect(roller?.props.damage).toMatchObject({ dice, sides: 8, type: 'acid' })
-  expect(roller?.props.formulaNote).toBe(`DC ${dc} basic Reflex`)
+  expect(roller?.props.formulaNote).toBe(`DC ${dc} Reflex 15-Foot Cone`)
+  expect(markup).toContain(`DC ${dc} Reflex 15-Foot Cone; ${dice}d8 Acid`)
   expect(roller?.props.actions).toBe('Single Action')
   expect(markup).toContain('Spend Acid Spew 10-minute use')
 })
@@ -268,7 +269,7 @@ it('offers Dragon Gland damage variants and tracks Exhale and Finely Tuned uses'
 
 it.each([
   ['Acid', 1, 1, 15], ['Cold', 2, 2, 16], ['Electricity', 7, 4, 23],
-  ['Fire', 12, 6, 29], ['Sonic', 17, 10, 37], ['Fire', 20, 14, 43],
+  ['Fire', 12, 6, 29], ['Sonic', 17, 10, 37], ['Fire', 20, 14, 43], ['Cold', 20, 14, 43],
 ] as const)('rolls %s Dragon Gland damage at level %i', (type, level, dice, dc) => {
   const item = { id: 'gland', entryId: 'gland', name: `Dragon Gland (${type})`, slot: 'standard' }
   const c: Character = { ...character([]), systems: ['sf2e'], level, augmentations: [item] }
@@ -277,10 +278,11 @@ it.each([
     tree = Augmentations({ c, entries: [], save: () => {} })
     return tree
   }
-  renderToStaticMarkup(<Inspect />)
+  const markup = renderToStaticMarkup(<Inspect />)
   const roller = findElement(tree, element => element.type === DamageRoll && element.props.name === 'Exhale')
   expect(roller?.props.damage).toMatchObject({ dice, sides: 6, type: type.toLowerCase(), note: `15-foot cone; DC ${dc} basic Reflex` })
-  expect(roller?.props.formulaNote).toBe(`DC ${dc} basic Reflex`)
+  expect(roller?.props.formulaNote).toBe(`DC ${dc} Reflex 15-Foot Cone`)
+  expect(markup).toContain(`DC ${dc} Reflex 15-Foot Cone; ${dice}d6 ${type}`)
   expect(roller?.props.actions).toBe('Single Action')
 })
 
@@ -499,7 +501,9 @@ it('toggles archetype Sneak Attack for eligible weapons without stacking Sly Str
   expect(render(active)).not.toContain('2d6 Precision</button></span></span><button')
   expect(render({ ...active, level: 5 })).toContain('1d4 Precision')
   expect(activeStatusNames({ c: active, entries: [pistol] })).toContain('Sneak Attack')
-  expect(renderToStaticMarkup(<StatusesContent c={active} entries={[pistol]} save={() => {}} />)).toContain('aria-label="Sneak Attack status"')
+  const statuses = renderToStaticMarkup(<StatusesContent c={active} entries={[pistol]} save={() => {}} />)
+  expect(statuses).toContain('aria-label="Sneak Attack status"')
+  expect(statuses).toContain('aria-haspopup="dialog"')
   expect(render({ ...active, feats: [] })).not.toContain('1d6 Precision')
 })
 
@@ -519,7 +523,7 @@ it('locks archetype Sneak Attack on with Sly Striker without doubling precision 
   expect(markup.split('Roll Test Sword attack')[1]).not.toContain('Precision')
   expect(activeStatusNames({ c, entries: [pistol] })).toContain('Sneak Attack')
   expect(renderToStaticMarkup(<StatusesContent c={c} entries={[pistol]} save={() => {}} />))
-    .toMatch(/aria-label="Sneak Attack status"[^>]*disabled=""[^>]*checked=""/)
+    .toMatch(/aria-label="Sneak Attack status"[^>]*aria-readonly="true"[^>]*checked=""/)
   expect(isFeatEffectActive({ ...c, ...featEffectChange(c, 'Sneak Attacker', false) }, 'Sneak Attacker')).toBe(true)
   const withoutSly = { ...c, feats: c.feats.filter(feat => feat.name !== 'Sly Striker') }
   expect(activeStatusNames({ c: withoutSly, entries: [pistol] })).not.toContain('Sneak Attack')

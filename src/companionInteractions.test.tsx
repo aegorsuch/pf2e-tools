@@ -53,3 +53,79 @@ it('rolls companion strikes and toggles Ferocity temporary HP independently', as
     vi.unstubAllGlobals()
   }
 })
+
+it('shows ranged companion strikes without redundant trait text while preserving agile and finesse', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const bird: ContentEntry = { id: 'bird', systems: ['pf2e'], kind: 'companion', source: 'official',
+    name: 'Bird', level: 1, traits: ['Animal'], description: '', effects: [], updatedAt: 0,
+    data: { size: 'Small', hp: 6, strength: 1, dexterity: 4, speed_raw: '25 feet, fly 40 feet',
+      companion_attacks: 'jaws|1d6 piercing|finesse;talon|1d4 slashing|agile, finesse' } }
+  const c: Character = { id: 'bird-handler', systems: ['pf2e'], name: 'Test', level: 13, className: 'Ranger',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Billowing Wings', type: 'Archetype Feat', level: 12 }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    companions: [{ id: 'bird', type: 'Bird', name: 'Bird' }] }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<MinionsContent c={c} entries={[bird]} save={() => {}} />))
+    const strike = (name: string) => container.querySelector(`[aria-label="Roll Bird ${name} attack"]`)!.closest('.companion-action')!
+    expect(strike('gust').textContent).toContain('Ranged (30) Attack')
+    expect(strike('gust').textContent).toContain('Ranged (30) Damage')
+    expect(strike('gust').textContent).not.toMatch(/air|propulsive|range 30 feet/i)
+    expect(strike('jaws').textContent).not.toMatch(/finesse/i)
+    expect(strike('talon').textContent).not.toMatch(/agile|finesse/i)
+    expect(strike('talon').querySelector('button')?.textContent).toMatch(/\+19\/\+15\/\+11/)
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('hides Running Kick only for companions with Flyby Attack and tracks Primal Howl separately', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const bird: ContentEntry = { id: 'bird-flyby', systems: ['pf2e'], kind: 'companion', source: 'official',
+    name: 'Bird', level: 1, traits: ['Animal'], description: '', effects: [], updatedAt: 0,
+    data: { size: 'Small', hp: 6, companion_attacks: 'talon|1d4 slashing|agile',
+      companion_maneuver: 'Flyby Attack', companion_maneuver_actions: 'Two Actions' } }
+  const horse: ContentEntry = { ...bird, id: 'horse-running', name: 'Horse',
+    data: { size: 'Medium', hp: 8, companion_attacks: 'hoof|1d6 bludgeoning|agile' } }
+  const initial: Character = { id: 'minions', systems: ['pf2e'], name: 'Test', level: 12, className: 'Ranger',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Running Kick', type: 'Archetype Feat', level: 8 },
+      { name: 'Primal Howl', type: 'Class Feat', level: 10 }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    companions: [{ id: 'bird', type: 'Bird', name: 'Sky' }, { id: 'horse', type: 'Horse', name: 'Hooves' }] }
+  let latest = initial
+  function Harness() {
+    const [c, setCharacter] = useState(initial)
+    return <MinionsContent c={c} entries={[bird, horse]} save={patch => setCharacter(current => {
+      latest = { ...current, ...patch }
+      return latest
+    })} />
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<Harness />))
+    const birdCard = container.querySelector('[data-minion-name*="Bird"]')!
+    const horseCard = container.querySelector('[data-minion-name*="Horse"]')!
+    expect(birdCard.textContent).toContain('Flyby Attack')
+    expect(birdCard.textContent).not.toContain('Running Kick')
+    expect(horseCard.textContent).toContain('Running Kick')
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Spend Primal Howl use for Sky"]')!.click())
+    expect(latest.companions?.[0].primalHowlUsed).toBe(true)
+    expect(latest.companions?.[1].primalHowlUsed).toBeUndefined()
+    expect(birdCard.querySelector('[aria-label="0 of 1 Primal Howl uses remaining"]')).not.toBeNull()
+    expect(horseCard.querySelector('[aria-label="1 of 1 Primal Howl uses remaining"]')).not.toBeNull()
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Restore Primal Howl use for Sky"]')!.click())
+    expect(latest.companions?.[0].primalHowlUsed).toBe(false)
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  }
+})

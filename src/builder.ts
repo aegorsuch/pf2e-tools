@@ -1044,6 +1044,13 @@ export const shieldAlwaysRaisedSource = (c: Character) => shieldParagonActive(c)
 export const shieldRaised = (c: Character) => !!equippedShield(c) && (!!equippedShield(c)?.raised || !!shieldAlwaysRaisedSource(c))
 export const unifiedLegionAllyAcBonus = (c: Character, entries: ContentEntry[]) =>
   isUnifiedLegionShield(equippedShield(c)?.name) && shieldRaised(c) ? raisedShieldBonus(c, entries) : 0
+export function sneakAttackerFeature(c: Character): ContentEntry | undefined {
+  const feat = c.systems.includes('pf2e') && c.className !== 'Rogue' ? activeFeatsNamed(c, 'Sneak Attacker')[0] : undefined
+  if (!feat) return undefined
+  return { id: 'sneak-attacker-feature', systems: ['pf2e'], kind: 'classFeature', source: 'official',
+    name: 'Sneak Attack', level: featTakenLevel(feat), traits: [], data: {}, effects: [], updatedAt: 0,
+    description: `Against an off-guard creature, an agile or finesse melee weapon or unarmed attack, or a ranged weapon or unarmed attack, deals an extra ${c.level >= 6 ? '1d6' : '1d4'} precision damage. A thrown melee weapon must also be agile or finesse.` }
+}
 export const sneakAttackLocked = (c: Character) => c.systems.includes('pf2e') && c.className !== 'Rogue' && c.level >= 6
   && activeFeatsNamed(c, 'Sneak Attacker').length > 0 && activeFeatsNamed(c, 'Sly Striker').length > 0
 export const isFeatEffectActive = (c: Character, name: string) =>
@@ -9866,7 +9873,7 @@ export function investedItemCount(c: Character, entries: ContentEntry[]) {
     || !investedEquipmentQuantity(c, c.equipment[item.index], byName(entries, 'item', c.equipment[item.index].name))))
   const tattoos = tattooInvestmentDetails(c, entries)
   return equipment + Number(!!pack && !packAlreadyCounted) + skillItems.length
-    + Number(tattoos.grantedSkin) + Number(tattoos.grantedEye) + Number(tattoos.grantedEmblem) + companionEmpathyBracelets(c, entries).length
+    + Number(tattoos.grantedSkin) + Number(tattoos.grantedEye) + Number(tattoos.grantedEmblem) + Number(companionEmpathyBracelets(c, entries).length > 0)
     + armor + Number(investedHandwraps(c, entries)) + weapons
     + Number(!!shield && hasInvestedTrait(c, shieldEntry(entries, shield.name))) - tattoos.used - graftInvestmentDetails(c, entries).used
 }
@@ -10929,13 +10936,16 @@ export function spellRemovalChange(c: Character, name: string): Partial<Characte
 }
 
 export function canopyCrawlerTarget(c: Character) {
-  return c.level >= 9 && !!c.companions?.length ? 'Both' : 'Self'
+  return c.level >= 3 && !!c.companions?.length ? 'Both' : 'Self'
 }
 
 export function canopyCrawlerAffects(c: Character, entries: ContentEntry[], companionId?: string) {
   if (c.level < 3 || !isSpellActive(c, entries, 'Canopy Crawler')) return false
-  const target = canopyCrawlerTarget(c)
-  return companionId === undefined || target === 'Both' && companionId === companionSpellTarget(c, c.canopyCrawlerCompanionId)
+  if (companionId === undefined) return true
+  const companion = c.companions?.find(candidate => candidate.id === companionId)
+  if (!companion || companion.type === 'Construct Companion') return false
+  const entry = byName(entries, 'companion', companion.type)
+  return !entry?.traits.some(trait => ['construct', 'eidolon'].includes(trait.toLowerCase()))
 }
 
 export function enlargeCompanionSize(c: Character, naturalSize?: string) {

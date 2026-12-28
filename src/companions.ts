@@ -133,7 +133,7 @@ export function minionFerocity(c: Character) {
 
 const birdCompanion = (type: string) => /\b(?:bird|eagle|hawk|falcon|owl|vulture|raven|crow|parrot|condor|osprey)\b/i.test(type)
 export const companionItemName = (type: string, name: string) =>
-  /\b(?:horse|pony|ponies|mule|donkey)\b/i.test(type) ? name
+  /\b(?:horse|pony|ponies|mule|donkey|antelope)\b/i.test(type) ? name
     : name.replace(/\bHorseshoes\b/g, birdCompanion(type) ? 'Talon Guards' : 'Paw Guards')
 
 export const companionFootwearSlotName = (type: string, itemName?: string) =>

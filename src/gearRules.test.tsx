@@ -5273,7 +5273,7 @@ it('syncs Magic Hide across spells and companion controls and marks every compan
   }
 })
 
-it('targets Canopy Crawler at one creature before rank five and both at rank five, matching highest speed', () => {
+it('applies Canopy Crawler to all companions and hides climb speed for flyers', () => {
   const cat = content('companion', 'Cat', { size: 'Small', speed_raw: '35 feet, fly 50 feet, climb 10 feet' })
   const c: Character = { ...base, level: 8, className: 'Ranger',
     companions: [{ id: 'a', type: 'Cat', name: 'A' }, { id: 'b', type: 'Cat', name: 'B' }],
@@ -5281,27 +5281,30 @@ it('targets Canopy Crawler at one creature before rank five and both at rank fiv
     canopyCrawlerCompanionId: 'b', canopyCrawlerTarget: 'Self' }
   const stats = (character: Character, id = 'b') => companionStats(character, [cat], 'Cat', undefined, id)!
   expect(movementSpeeds(c, [])).toContainEqual({ name: 'Climb', feet: 25, source: 'Canopy Crawler' })
-  expect(stats(c).speed).toBe('35 feet, fly 50 feet, climb 10 feet')
+  expect(stats(c).speed).toBe('35 feet, fly 50 feet, climb 50 feet')
   const companionOnly: Character = { ...c, canopyCrawlerTarget: 'Companion' }
   expect(movementSpeeds(companionOnly, [])).toContainEqual({ name: 'Climb', feet: 25, source: 'Canopy Crawler' })
-  expect(stats(companionOnly).speed).toBe('35 feet, fly 50 feet, climb 10 feet')
-  expect(stats(companionOnly, 'a').canopyCrawler).toBe(false)
+  expect(stats(companionOnly).speed).toBe('35 feet, fly 50 feet, climb 50 feet')
+  expect(stats(companionOnly, 'a').canopyCrawler).toBe(true)
   expect(stats({ ...companionOnly, level: 9, canopyCrawlerCompanionId: 'removed' }, 'a').canopyCrawler).toBe(true)
   const both: Character = JSON.parse(JSON.stringify({ ...c, level: 9, canopyCrawlerTarget: 'Both' }))
   expect(movementSpeeds(both, [])).toContainEqual({ name: 'Climb', feet: 25, source: 'Canopy Crawler' })
   expect(stats(both).speed).toBe('35 feet, fly 50 feet, climb 50 feet')
   expect(stats({ ...both, canopyCrawlerTarget: 'Self' }).canopyCrawler).toBe(true)
-  expect(stats({ ...both, level: 8 }).canopyCrawler).toBe(false)
+  expect(stats({ ...both, level: 8 }).canopyCrawler).toBe(true)
   for (const patch of [{ activeSpells: [] }, { spells: [] }, { level: 2 }]) {
     expect(movementSpeeds({ ...both, ...patch }, [])).toEqual([{ name: 'Land', feet: 25 }])
     expect(stats({ ...both, ...patch }).speed).toBe(cat.data.speed_raw)
   }
   const minions = renderToStaticMarkup(<MinionsSection c={both} entries={[cat]} save={() => {}} />)
   expect(minions).toContain('aria-label="Canopy Crawler on B" checked=""')
-  expect(minions).not.toContain('aria-label="Canopy Crawler on A" checked=""')
-  expect(minions).toMatch(/climb 50 feet<button[^>]*>\*<\/button>/)
+  expect(minions).toContain('aria-label="Canopy Crawler on A" checked=""')
+  expect(minions).not.toContain('climb 50 feet')
   const noClimb = { ...cat, data: { ...cat.data, speed_raw: '35 feet, swim 40 feet' } }
   expect(companionStats(both, [noClimb], 'Cat', undefined, 'b')!.speed).toBe('35 feet, swim 40 feet, climb 40 feet')
+  const construct = { ...cat, name: 'Construct Companion', traits: ['Construct'] }
+  const withConstruct = { ...both, companions: [...both.companions!, { id: 'construct', type: construct.name, name: '' }] }
+  expect(companionStats(withConstruct, [construct], construct.name, undefined, 'construct')!.canopyCrawler).toBe(false)
 })
 
 it('enlarges only smaller companions, gating Huge at level seven and applying damage, reach and clumsy', () => {

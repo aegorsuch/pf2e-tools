@@ -481,7 +481,7 @@ function minionSummaryData(c: Character) {
     spiritFamiliar, glyph, seaFriend, pet }
 }
 
-function companionTitle(c: Character, index: number) {
+export function companionTitle(c: Character, index: number, includeMounted = true) {
   const companion = c.companions![index]
   const advancement = companion.type === CONSTRUCT_COMPANION_NAME
     ? constructCompanionAdvancement(c) : companionAdvancementFor(c, index)
@@ -489,7 +489,7 @@ function companionTitle(c: Character, index: number) {
     : advancement.advanced ?? (advancement.mature ? 'Mature' : 'Young')
   const name = companion.name?.trim()
   return `${stage} ${companion.type}${name && name !== companion.type && !/^n\/?a$/i.test(name) ? ` (${name})` : ''}`
-    + (c.mountedCompanionId === companion.id ? ' (Mounted)' : '')
+    + (includeMounted && c.mountedCompanionId === companion.id ? ' (Mounted)' : '')
 }
 
 function companionStrikeDamage(expression: string) {
@@ -1000,9 +1000,10 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
               const enlargeModifierNote = enlargeNote
               const reach = stats?.reach ?? (stats?.enlarge
                 ? (stats.naturalSize === 'Tiny' ? 0 : 5) + stats.enlarge.reachIncrease : undefined)
+              const flies = !!stats && /\bfly\s+\d+\s*(?:feet|ft)\b/i.test(stats.speed)
+              const displaySpeed = stats && flies ? stats.speed.split(',').filter(part => !/^\s*climb\s+\d+/i.test(part)).join(',') : stats?.speed
               const clumsyNote = stats?.clumsy ? '-1 Status (clumsy 1)' : undefined
               const acNote = [stats?.barding ? `+${stats.barding.data.ac} Item (${stats.barding.name}); Dexterity cap +${stats.barding.data.dex_cap}` : undefined,
-                stats?.magicHide ? '+1 Status (Magic Hide)' : undefined,
                 stats?.protectCompanion && stats.protectCompanion > stats.unifiedLegionShield ? '+1 Circumstance (Protect Companion)' : undefined,
                 stats?.mountedParry && stats.mountedParry >= stats.mountedShield && stats.mountedParry > stats.unifiedLegionShield ? `+${stats.mountedParry} Circumstance (Mounted Parry)` : undefined,
                 stats?.mountedShield && stats.mountedShield >= stats.mountedParry && stats.mountedShield > stats.unifiedLegionShield ? `+${stats.mountedShield} Circumstance (Mounted Shield)` : undefined,
@@ -1010,7 +1011,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                   ? `+${stats.unifiedLegionShield} Circumstance (${UNIFIED_LEGION_SHIELD}; within 30 feet while raised)` : undefined,
                 stats?.clumsy ? '-1 Status (clumsy 1; Enlarge Companion)' : undefined,
                 stats?.badgerRage ? '-1 (Badger Rage)' : undefined].filter(Boolean).join('; ') || undefined
-              const acSource = [stats?.barding?.name, stats?.magicHide ? 'Magic Hide' : undefined,
+              const acSource = [stats?.barding?.name,
                 stats?.protectCompanion && stats.protectCompanion > stats.unifiedLegionShield ? 'Protect Companion' : undefined,
                 stats?.mountedParry && stats.mountedParry >= stats.mountedShield && stats.mountedParry > stats.unifiedLegionShield ? 'Mounted Parry' : undefined,
                 stats?.mountedShield && stats.mountedShield >= stats.mountedParry && stats.mountedShield > stats.unifiedLegionShield ? 'Mounted Shield' : undefined,
@@ -1039,7 +1040,9 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                     : comp.type === 'Riding Tarantula' && stats.maneuver === 'Hair Barrage'
                       ? { label: 'Damage', dice: 4 + Math.max(0, Math.floor((c.level - 6) / 4)), sides: 6, type: 'piercing' } : undefined,
                   description: stats.maneuverDescription || 'Description unavailable from Archives of Nethys.' }] : []),
-                ...(stats?.beastmasterManeuvers ?? []).map(maneuver => ({ ...maneuver, traits: maneuver.traits ?? '', requirements: maneuver.requirements,
+                ...(stats?.beastmasterManeuvers ?? []).filter(maneuver =>
+                  maneuver.name !== 'Running Kick' || stats?.maneuver.toLowerCase() !== 'flyby attack')
+                  .map(maneuver => ({ ...maneuver, traits: maneuver.traits ?? '', requirements: maneuver.requirements,
                   damage: maneuver.damage })),
                 ...(stats?.primalHowl ? [{ name: 'Primal Howl', actions: 'Two Actions', traits: '',
                   requirements: undefined,
@@ -1047,7 +1050,8 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                   description: `Once per hour: 30-foot cone, ${stats.primalHowl} sonic damage, basic Fortitude save against your spell DC; frightened 1 on a failure or frightened 2 on a critical failure. The fright is an emotion, fear, and mental effect.` }] : []),
               ].sort((a, b) => a.name.localeCompare(b.name))
               const statusControls = [
-                ...(['Canopy Crawler', 'Enlarge Companion'] as const).filter(name => knowsSpell(c, entries, name))
+                ...(['Canopy Crawler', 'Enlarge Companion'] as const).filter(name => knowsSpell(c, entries, name)
+                  && (name !== 'Canopy Crawler' || !isConstruct && !stats?.entry.traits.some(trait => ['construct', 'eidolon'].includes(trait.toLowerCase()))))
                   .map(name => ({ name, element: <CompanionSpellOptions key={name} c={c} entries={entries}
                     save={save} name={name} companionId={comp.id} toggleOnly /> })),
                 ...(knowsSpell(c, entries, 'Spirit of the Beast') ? [{ name: 'Spirit of the Beast', element:
@@ -1211,16 +1215,23 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                         const strikeName = `${comp.name || comp.type} ${a.name}`
                         const strikeDamage = companionStrikeDamage(a.damage)
                         const kind = a.ranged ? 'Ranged' : 'Melee'
+                        const range = a.ranged ? /\brange(?: increment)?\s+(\d+)/i.exec(a.traits)?.[1] : undefined
+                        const displayKind = `${kind}${range ? ` (${range})` : ''}`
+                        const displayTraits = a.traits.split(',').map(trait => trait.trim()).filter(trait =>
+                          trait && !(/^jaws$/i.test(a.name) && /^finesse$/i.test(trait))
+                          && !(/^talons?$/i.test(a.name) && /^(?:agile|finesse)$/i.test(trait))
+                          && !(range && /^range(?: increment)?\s+\d+/i.test(trait))
+                          && !(a.name.toLowerCase() === 'gust' && /^(?:air|propulsive)$/i.test(trait))).join(', ')
                         const agile = /\bagile\b/i.test(a.traits)
                         return <div key={a.name} className="companion-action">
                         <div className="companion-action-title">
-                          <b>{a.name.replace(/\b\w/g, char => char.toUpperCase())}</b>{a.traits && <small>({formatTraitLabel(a.traits)})</small>}
+                          <b>{a.name.replace(/\b\w/g, char => char.toUpperCase())}</b>{displayTraits && <small>({formatTraitLabel(displayTraits)})</small>}
                           <ActionIcon actions="Single Action" />
-                          <AttackRollButton label={`${strikeName} attack`} bonus={a.attack} penalties={[0, agile ? -4 : -5, agile ? -8 : -10]} kind={kind} />
+                          <AttackRollButton label={`${strikeName} attack`} bonus={a.attack} penalties={[0, agile ? -4 : -5, agile ? -8 : -10]} kind={kind} range={range} />
                           {a.dexterityBased && clumsyNote
                             && <SourceNote source="Enlarge Companion" note={clumsyNote} inlineSource={false} />}
                           {strikeDamage ? <DamageRoll name={strikeName} damage={strikeDamage} toggleResult preserveDamage resultOnButton
-                            buttonLabel={`${kind} Damage`} buttonText={`${kind} Damage ${a.damage}`} /> : <span>{kind} Damage {a.damage}</span>}
+                            buttonLabel={`${displayKind} Damage`} buttonText={`${displayKind} Damage ${a.damage}`} /> : <span>{displayKind} Damage {a.damage}</span>}
                           {!a.ranged && enlargeModifierNote
                             && <SourceNote source="Enlarge Companion" note={enlargeModifierNote} inlineSource={false} />}
                             {!!a.badgerRageDamage && <SourceNote source="Badger Rage" note={`+${a.badgerRageDamage} damage`} />}
@@ -1268,6 +1279,12 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                         <div className="familiar-ability-title">
                           <EntryDescription name={maneuver.name} entry={maneuverEntry} entries={entries}
                             character={c} hideButtonActions />
+                          {maneuver.name === 'Primal Howl' && <span className="focus-tracker" role="group"
+                            aria-label={`${comp.primalHowlUsed ? 0 : 1} of 1 Primal Howl uses remaining`}>
+                            <button type="button" className="focus-point" aria-pressed={!comp.primalHowlUsed}
+                              aria-label={`${comp.primalHowlUsed ? 'Restore' : 'Spend'} Primal Howl use for ${comp.name || comp.type}`}
+                              onClick={() => update(comp.id, { primalHowlUsed: !comp.primalHowlUsed })} />
+                          </span>}
                           {maneuver.name === 'Badger Rage' && isBadgerCompanion(comp)
                             ? <ActiveSpellActions name={`Badger Rage (${comp.name || comp.type})`} actions={maneuver.actions}>
                               <label><input type="checkbox" aria-label={`Badger Rage on ${comp.name || comp.type} active`}
@@ -1315,9 +1332,9 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                   </section>
                   <section className="companion-actions">
                     <h5>Speed</h5>
-                    <div><span>{stats.speed}{stats.speedBonuses.length > 0
+                    <div><span>{displaySpeed}{stats.speedBonuses.length > 0
                       && <SourceNote source="Speed" note={stats.speedBonuses.map(bonus => `${signed(bonus.feet)} ${bonus.source}`).join(', ')} />}
-                      {stats.canopyCrawler && <SourceNote source="Canopy Crawler" note="Climb Speed equal to highest Speed." />}</span></div>
+                      {stats.canopyCrawler && !flies && <SourceNote source="Canopy Crawler" note="Climb Speed equal to highest Speed." />}</span></div>
                     {stats.ignoreAllDifficultTerrain ? <small>Ignores difficult terrain and greater difficult terrain (Apex Companion).</small>
                       : stats.ignoreDifficultTerrain > 0 && <small>Ignores the first {stats.ignoreDifficultTerrain} feet of difficult terrain each turn (Chiardmar Steed).</small>}
                   </section>

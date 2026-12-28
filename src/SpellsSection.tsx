@@ -909,10 +909,10 @@ export function CompanionSpellOptions({ c, entries, save, name, companionId, tog
           change.activeSpells = change.activeSpells?.filter(spell => spell !== other)
         save({
           ...change,
-          [targetKey]: companionId ?? targetId,
+          ...(!canopy ? { [targetKey]: companionId ?? targetId } : {}),
         })
       }} /> {companionId ? name : 'Active'}</label>}
-    {!toggleOnly && (c.companions?.length ?? 0) > 1 && (!canopy || target !== 'Self') && <label>Companion{' '}
+    {!toggleOnly && !canopy && (c.companions?.length ?? 0) > 1 && <label>Companion{' '}
       <select aria-label={`${name} companion`} value={targetId ?? ''} onChange={(e) => {
         if (!c.companions?.some((companion) => companion.id === e.target.value)) return
         const other = apex ? 'Enlarge Companion' : 'Apex Companion'
@@ -1425,7 +1425,7 @@ function spellMetadataBase(entry: ContentEntry | undefined, rank: number, c: Cha
       : name === 'Pummeling Rubble' ? '15-foot cone'
       : name === 'Pulverizing Wake' ? '1 creature within reach'
       : name === 'Warning Stripes' ? 'Yourself or your animal companion'
-      : name === 'Canopy Crawler' && rank >= 5 ? 'Yourself and your animal companion'
+      : name === 'Canopy Crawler' ? 'Yourself and your animal companions'
       : name === 'Fear' && rank >= 3 ? 'Up to 5 creatures'
       : name === 'Mask of Terror' && rank >= 8 ? 'Up to 5 creatures'
       : ['Athletic Rush', 'Tailwind', 'Animal Form', 'Dinosaur Form', 'Enduring Might', 'Animal Feature', 'Gravity Weapon', 'Keen Smell', "Hunter's Luck", 'Speak with Plants', 'Speak with Stones', 'One with Stone', 'Seek the Stars', 'Seek The Stars'].includes(name)
