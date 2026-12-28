@@ -1,4 +1,5 @@
 import { attunedApparitions, primaryApparition } from './apparitions'
+import { gradedItemBase } from './gradedItems'
 import { ABILITIES, ABILITY_LABEL, ABILITY_NAMES, parseAbilities, type Ability } from './abilities'
 export { ABILITIES, ABILITY_LABEL, type Ability } from './abilities'
 import { esotericLoreRank, isThaumaturge, regaliaDamageBonus, thaumaturgeEmpowerment, thaumaturgeImplementHands, thaumaturgeImplements, thaumaturgePrerequisiteFeatures, thaumaturgeSkillSlots, thaumaturgeTomeTrainings } from './thaumaturge'
@@ -3407,6 +3408,15 @@ export function featChoiceOptions(name: string, c: Character, entries: ContentEn
       featIndex !== index && feat.name === name && feat.choice ? [feat.choice] : []))
     return [...new Set(c.equipment.flatMap(item => {
       const base = item.qty > 0 ? dailyGraftBase(item.name) : undefined
+      return base && !alreadyChosen.has(base) ? [base] : []
+    }))].sort((a, b) => a.localeCompare(b))
+  }
+  if (name === 'Finely Inked' && c.systems.includes('pf2e')) {
+    const alreadyChosen = new Set(c.feats.flatMap((feat, featIndex) =>
+      featIndex !== index && feat.name === name && feat.choice ? [feat.choice] : []))
+    return [...new Set(c.equipment.flatMap(item => {
+      const base = item.qty > 0 ? tattooDailyBase(entries.find(entry => entry.name === item.name && entry.kind === 'item' && !entry.deleted
+        && entry.systems.includes('pf2e'))) : undefined
       return base && !alreadyChosen.has(base) ? [base] : []
     }))].sort((a, b) => a.localeCompare(b))
   }
@@ -9775,6 +9785,24 @@ export function bristlingSpinesStats(name: string) {
 export function graftDailyUseCount(c: Character, name: string) {
   const base = dailyGraftBase(name)
   return base ? 1 + activeFeatsNamed(c, 'Finely Grafted').filter(feat => feat.choice === base).length : 0
+}
+
+const DAILY_USE_WORDS: Record<string, number> = { once: 1, twice: 2, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 }
+export function tattooDailyBase(entry: ContentEntry | undefined) {
+  if (!entry || entry.kind !== 'item' || !entry.systems.includes('pf2e') || !entry.traits.some(trait => trait.toLowerCase() === 'tattoo')) return undefined
+  const uses = dailyUses(entry)
+  return uses ? gradedItemBase(entry) : undefined
+}
+function dailyUses(entry: ContentEntry) {
+  const match = /\b(once|twice|(\d+|one|two|three|four|five|six)\s+times?)\s+per day\b/i.exec(`${entry.data.markdown ?? ''} ${entry.description}`)
+  const word = (match?.[2] ?? match?.[1] ?? '').toLowerCase()
+  return match ? DAILY_USE_WORDS[word] ?? (Number(word) || 1) : 0
+}
+export function tattooDailyUseCount(c: Character, entry: ContentEntry | undefined) {
+  const base = tattooDailyBase(entry)
+  if (!base || !entry) return 0
+  const uses = dailyUses(entry) || 1
+  return uses + activeFeatsNamed(c, 'Finely Inked').filter(feat => feat.choice === base).length
 }
 
 export function graftInvestmentDetails(c: Character, entries: ContentEntry[]) {

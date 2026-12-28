@@ -13,7 +13,7 @@ import { EntryDescription } from './EntryDescription'
 import { damageGroupingType, DamageRoll, MultipleDamageRoll, spellDamage } from './SpellDamage'
 import { activeEnergyMutagen } from './mutagens'
 import { shieldDamageChange, shieldTemporaryHp } from './builder'
-import { bristlingSpinesStats, dailyGraftBase, graftDailyUseCount } from './builder'
+import { bristlingSpinesStats, dailyGraftBase, graftDailyUseCount, tattooDailyBase, tattooDailyUseCount } from './builder'
 import { ABILITY_LABEL, APEX_AUGMENTATIONS, MOBILITY_ENHANCER_SPEEDS, activeApexAugmentation, armorBulk, armorStrengthMet, installedApexAugmentations } from './builder'
 import { activeAnimalFeatures, barbarianInstinct, canUseEmptyQuiver, canUseStabbingShot, classDifficultyClass, classHandwrapKind, giantRageEnlargesWeapon, isGiantWeapon, lethalFistTekkoKagi, spellDifficultyClass, weaponStackQuantity } from './builder'
 import { addBombEquipment, gradedItemBase, isLowestGrade, setBombEquipmentQty } from './gradedItems'
@@ -536,6 +536,23 @@ export function GraftDaily({ c, save, name }: Pick<SectionProps, 'c' | 'save'> &
       })}
     </span>}
   </>
+}
+
+export function TattooDaily({ c, entries, save, name }: Pick<SectionProps, 'c' | 'entries' | 'save'> & { name: string }) {
+  const entry = entries.find(item => item.name === name && item.kind === 'item' && !item.deleted && item.systems.includes('pf2e'))
+  const base = tattooDailyBase(entry)
+  const total = tattooDailyUseCount(c, entry)
+  if (!base || !total) return null
+  const key = (use: number) => `Tattoo ${base} ${use}`
+  const remaining = Array.from({ length: total }, (_, index) => !c.dailyFeatUses?.[key(index + 1)]).filter(Boolean).length
+  return <span className="focus-tracker" role="group" aria-label={`${remaining} of ${total} ${base} uses remaining`}>
+    {Array.from({ length: total }, (_, index) => {
+      const spent = !!c.dailyFeatUses?.[key(index + 1)]
+      const action = `${spent ? 'Restore' : 'Spend'} ${base} use ${index + 1}`
+      return <button key={index} type="button" className="focus-point" aria-label={action} title={action} aria-pressed={!spent}
+        onClick={() => save({ dailyFeatUses: { ...c.dailyFeatUses, [key(index + 1)]: !spent } })} />
+    })}
+  </span>
 }
 
 export function DermalPlatingToggle({ c, save, context }: Pick<SectionProps, 'c' | 'save'> & { context: string }) {
