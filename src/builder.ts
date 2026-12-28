@@ -9227,6 +9227,10 @@ const graftAttacks: ContentEntry[] = [
   { ...FIST, id: 'pf2e:graft:venom-glands', name: 'Poison Spray (Venom Glands)', systems: ['pf2e'],
     traits: ['Unarmed'], data: { ...FIST.data, weapon_group: '', weapon_type: 'Ranged', damage: '1d4 poison',
       range: 10, range_increment: 10, graft: 'Venom Glands' } },
+  ...(['Sharpened Canines', 'Bleeding Canines'] as const).flatMap(graft => (['Tusks', 'Teeth', 'Fangs'] as const).map(name => ({
+    ...FIST, id: `pf2e:graft:${graft.toLowerCase().replace(' ', '-')}:${name.toLowerCase()}`, name: `${name} (${graft})`, systems: ['pf2e'] as ContentEntry['systems'],
+    traits: name === 'Tusks' ? ['Finesse', 'Unarmed'] : ['Unarmed'],
+    data: { ...FIST.data, damage: graft === 'Bleeding Canines' ? '1d8 piercing' : '1d6 piercing', graftUpgrade: graft, replaces: name } }))),
   ...[['Claws', 'Agile', 'slashing', 'claws'], ['Jaws', '', 'piercing', 'jaws']].flatMap(([name, trait, type, key]) =>
     [0, 1, 2, 3].map(grade => ({ ...FIST, id: `pf2e:mutagen:bestial-${key}-${grade}`, name, systems: ['pf2e'],
       traits: [...(trait ? [trait] : []), 'Unarmed'],
@@ -10393,6 +10397,21 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
       : entry.id === goblinJaws.id || entry.id === shirrenJaws.id || iruxiAttackIds.has(entry.id) || fleshwarpAttackIds.has(entry.id) || witchAttackIds.has(entry.id) || pahtraAttacks.some(attack => attack.id === entry.id)
       || nephilimAttacks.some(attack => attack.id === entry.id) || corpsefolkAttacks.some(attack => attack.id === entry.id) || bestialWeapon(entry.id) ? weapon.id === entry.id : weapon.name === entry.name)) {
       available.push({ id: entry.id, name: entry.name, potency: 0, striking: 0, runes: [] })
+    }
+  }
+  const canines = c.systems.includes('pf2e') ? (['Bleeding Canines', 'Sharpened Canines'] as const).find(graft =>
+    c.equipment.some(item => item.name === graft && item.qty - (item.cheekQty ?? 0) > 0)
+    && entries.some(entry => entry.kind === 'item' && entry.name === graft && !entry.deleted && entry.systems.includes('pf2e'))) : undefined
+  const naturalIndex = canines ? available.findIndex(weapon => /^(?:Tusks|Teeth|Fangs)$/i.test(weapon.name)
+    && !weapon.id.startsWith('pf2e:graft:')) : -1
+  if (canines && naturalIndex >= 0) {
+    const natural = available[naturalIndex]
+    const upgrade = graftAttacks.find(entry => entry.data.graftUpgrade === canines && entry.data.replaces === natural.name)
+    if (upgrade) {
+      const saved = c.weapons?.find(weapon => weapon.id === upgrade.id)
+      available[naturalIndex] = saved ?? { ...natural, id: upgrade.id, name: upgrade.name }
+      const jawsIndex = available.findIndex(weapon => weapon.id === graftAttacks.find(entry => entry.data.graft === canines)?.id)
+      if (jawsIndex >= 0) available.splice(jawsIndex, 1)
     }
   }
   const tusksDie = damageDie(String(ORC_TUSKS.data.damage))
@@ -13563,7 +13582,7 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
         ? [{ source: energyMutagen.label, value: `${energyMutagen.damage} ${energyMutagen.type.toLowerCase()}`, note: '' }] : []),
       ...(c.systems.includes('pf2e') && traits.includes('tearing')
         ? [{ source: 'Tearing', value: `${w.striking >= 2 ? 2 : 1} persistent bleed`, note: '' }] : []),
-      ...(w.id === 'pf2e:graft:bleeding-canines' && dice > 0
+      ...(w.id.startsWith('pf2e:graft:bleeding-canines') && dice > 0
         ? [{ source: 'Bleeding Canines', value: `${dice} persistent bleed (critical hit)`,
           note: 'On a critical hit, deal 1 persistent bleed damage per weapon damage die.' }] : []),
       ...(c.systems.includes('pf2e') && isFeatEffectActive(c, 'Torch Goblin') && !ranged && dice > 0
