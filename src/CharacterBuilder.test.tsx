@@ -188,14 +188,14 @@ it('grants locked level-appropriate backpacks without replacing saved equipment'
   expect(html).toContain(`${baseline + 1}/10 Invested`)
   const backpacks = html.split('<h4>Other equipment</h4>')[1].split('<h4>Rings</h4>')[0]
   expect(backpacks).toContain('Voyager&#x27;s Pack (Invested)')
-  expect(backpacks).not.toContain('>Remove</button>')
+  expect(backpacks).not.toContain('>−</button>')
   const saved = { ...ranger, equipment: [{ name: "Voyager's Pack", qty: 1 }] }
   expect(investedItemCount(saved, content.entries)).toBe(baseline + 1)
-  expect(renderGear(saved).split('<h4>Other equipment</h4>')[1].split('<h4>Rings</h4>')[0]).not.toContain('>Remove</button>')
+  expect(renderGear(saved).split('<h4>Other equipment</h4>')[1].split('<h4>Rings</h4>')[0]).not.toContain('>−</button>')
   expect(saved.equipment).toEqual([{ name: "Voyager's Pack", qty: 1 }])
   updateSettings({ automaticGear: false })
   expect(pack(ranger)).toBeUndefined()
-  expect(renderGear(saved)).toContain('>Remove</button>')
+  expect(renderGear(saved)).toContain('>−</button>')
 })
 
 it('automatically grants and upgrades Marvelous Medicines in Toolkits without investment', () => {
@@ -228,7 +228,7 @@ it('automatically grants and upgrades Marvelous Medicines in Toolkits without in
   expect(toolkits).toContain('Marvelous Medicines (Greater)')
   expect(toolkits).toMatch(/<button type="button" aria-haspopup="dialog">Marvelous Medicines \(Greater\)/)
   expect(toolkits).not.toContain('Marvelous Medicines (Greater) (Invested)')
-  expect(toolkits).not.toContain('>Remove</button>')
+  expect(toolkits).not.toContain('>−</button>')
   expect(saved.equipment[0].name).toBe('Marvelous Medicines')
   updateSettings({ automaticGear: false })
   expect(marvelousMedicinesBonus(saved, content.entries)).toEqual({ source: 'Marvelous Medicines', value: 2 })
@@ -1739,7 +1739,7 @@ it('orders equipment groups alphabetically and separates grafts and tattoos from
     const tattoos = markup.slice(markup.indexOf('<strong>Tattoos</strong>'), markup.indexOf('<strong>Weapons</strong>'))
     expect(tattoos).toContain('Spider Lily')
     expect(tattoos).toMatch(/<button type="button" aria-haspopup="dialog">Spider Lily<\/button>/)
-    expect(tattoos).toContain('>Remove</button>')
+    expect(tattoos).toContain('>−</button>')
     const poisons = equipment.slice(equipment.indexOf('<h4>Other equipment</h4>'), equipment.indexOf('<h4>Rings</h4>'))
     expect(poisons).toContain('Black Adder Venom')
     expect(poisons).not.toContain('Poison Weapon')
@@ -1852,14 +1852,14 @@ it('shows a locked Storied Skin tattoo for an active Tattooed Historian without 
   try {
     expect(render(c)).toMatch(/<button type="button" aria-haspopup="dialog">Storied Skin<\/button>/)
     expect(render(c)).toContain('<span>2</span>')
-    expect(render(c)).not.toContain('Remove</button>')
+    expect(render(c)).not.toContain('−</button>')
     expect(c.equipment).toEqual([])
     expect(render({ ...c, level: 1 })).not.toContain('Storied Skin')
     expect(render({ ...c, feats: [] })).not.toContain('Storied Skin')
     const existing = { ...c, equipment: [{ name: 'Storied Skin', qty: 1 }] }
     expect(render(existing).match(/>Storied Skin<\/button>/g)).toHaveLength(1)
-    expect(render(existing)).not.toContain('Remove</button>')
-    expect(render({ ...existing, feats: [] })).toContain('Remove</button>')
+    expect(render(existing)).not.toContain('−</button>')
+    expect(render({ ...existing, feats: [] })).toContain('−</button>')
     const additional = ['Agent of All Holds', 'Inked Panoply', 'Wrath of the Hold'].map((name, index) =>
       ({ name, type: 'Archetype Feat', level: 4 + 2 * index }))
     const advanced = { ...c, level: 10, feats: [...c.feats, ...additional] }
@@ -2106,7 +2106,7 @@ it('groups existing and selectable toolkits separately from other equipment', ()
     expect(section).toContain('Hacking Toolkit (Tactical)')
     expect(section).toContain('<span>1</span>')
     expect(section).toMatch(/<button type="button" aria-haspopup="dialog">Hacking Toolkit \(Tactical\)<\/button>/)
-    expect(section).toContain('>Remove</button>')
+    expect(section).toContain('>−</button>')
   } finally { content.entries = [] }
 })
 
@@ -2125,9 +2125,9 @@ it('locks Alchemist Toolkit removal for Alchemists and Alchemical Crafting', () 
       .split('<strong>Toolkits</strong>')[1].split('<strong>Weapons</strong>')[0]
     const otherClass = render({ ...c, className: 'Ranger' }).split('<strong>Toolkits</strong>')[1].split('<strong>Weapons</strong>')[0]
     expect(alchemist).toContain("Alchemist&#x27;s Toolkit")
-    expect(alchemist).not.toContain('>Remove</button>')
-    expect(featUser).not.toContain('>Remove</button>')
-    expect(otherClass).toContain('>Remove</button>')
+    expect(alchemist).not.toContain('>−</button>')
+    expect(featUser).not.toContain('>−</button>')
+    expect(otherClass).toContain('>−</button>')
   } finally { content.entries = [] }
 })
 
@@ -2148,13 +2148,13 @@ it('locks and level-scales Snare Kit for Snare Crafting', () => {
     const scaled = render(c)
     expect(scaled).toContain('Snare Kit (Specialist)')
     expect(scaled).toContain('+1 item bonus')
-    expect(scaled).not.toContain('>Remove</button>')
+    expect(scaled).not.toContain('>−</button>')
     const basic = render({ ...c, level: 2 })
     expect(basic).toContain('>Snare Kit</button>')
-    expect(basic).not.toContain('>Remove</button>')
+    expect(basic).not.toContain('>−</button>')
     const unlocked = render({ ...c, feats: [] })
     expect(unlocked).toContain('>Snare Kit</button>')
-    expect(unlocked).toContain('>Remove</button>')
+    expect(unlocked).toContain('>−</button>')
     expect(c.equipment[0].name).toBe('Snare Kit')
   } finally { content.entries = [] }
 })

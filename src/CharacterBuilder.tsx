@@ -535,7 +535,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], backpac
         onChange={event => save(mutagenChange(c, entries, gradedItemBase(entry), event.target.checked))} /></label>}
       {group === 'Elixirs' && <><CheetahElixirToggle c={c} save={save} name={item.name} /><PotionRolls name={item.name} /></>}
       {entry && <EnergyMutagenActions c={c} entries={entries} save={save} name={gradedItemBase(entry)} />}
-      {!locked && <button onClick={() => confirmRemoval(`gear "${item.name}"`, () => {
+      {!locked && <button aria-label="Remove" title="Remove" onClick={() => confirmRemoval(`gear "${item.name}"`, () => {
         const nextMods = { ...c.mechanicGrenadeMods }
         delete nextMods[`equipment:${item.name}`]
         save({ ...(c.mechanicEnduringMod?.kind === 'medic' && c.mechanicEnduringMod.item === item.mechanicItemId
@@ -548,7 +548,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], backpac
           ...clearItemGlitching(c, 'equipment', item.mechanicItemId),
           ...(c.mechanicEnduringMod?.kind === 'grenade' && c.mechanicEnduringMod.item === `equipment:${item.name}`
             ? { mechanicEnduringMod: undefined } : {}) })
-      })}>Remove</button>}
+      })}>−</button>}
       <HighTechMedic c={c} save={save} index={index} entry={entry} />
       {(group === 'Scrolls' || group === 'Spell Gems') && <OwnedScrollSpell c={c} entries={entries} save={save} index={index} entry={entry} gem={group === 'Spell Gems'} />}
       {c.systems.includes('sf2e') && group === 'Other equipment' && /^\d+(?:st|nd|rd|th)-rank spell chip$/i.test(item.name)

@@ -1763,7 +1763,7 @@ it('lists non-removable granted augmentations without using implant slots', () =
   expect(markup).not.toContain('Implant limit:')
   expect(markup).not.toContain('Apex augmentations do not count')
   expect(markup).not.toContain('Augmentation effects are not applied automatically')
-  expect(markup).not.toContain('Remove</button>')
+  expect(markup).not.toContain('−</button>')
   const removed = renderToStaticMarkup(<Augmentations c={{ ...c, testSubjectAdaptation: undefined, feats: [] }} entries={[]} save={() => {}} />)
   expect(removed).not.toContain('Datajack')
   expect(removed).toContain('Autorecognition Lens')
