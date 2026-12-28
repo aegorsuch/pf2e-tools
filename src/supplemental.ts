@@ -792,7 +792,7 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
     homebrewFeat('finely-grafted', 'Finely Grafted', 6, ['Archetype'],
       'You can adjust a graft on your body during your daily preparations. One action with a daily frequency on that graft can be Activated an additional time that day.\n\n**Special** You can take this feat multiple times. For each time you take this feat, you can adjust an additional graft.',
       { archetype: 'Grafted', prerequisite: 'Grafted Dedication', repeatable: true }, ['pf2e', 'sf2e']),
-    homebrewFeat('finely-inked', 'Finely Inked', 6, ['Archetype'],
+    homebrewFeat('finely-inked', 'Finely Inked', 4, ['Archetype'],
       'You can adjust a magical tattoo during your daily preparations. One action with a daily frequency on that tattoo can be Activated an additional time that day.\n\n**Special** You can take this feat multiple times. For each time you take this feat, you can adjust an additional tattoo.',
       { archetype: 'Tattooed, Tattooed Historian', repeatable: true }, ['pf2e', 'sf2e']),
     homebrewFeat('graft-surgeon', 'Graft Surgeon', 4, ['Archetype'],
