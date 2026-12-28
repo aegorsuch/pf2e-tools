@@ -600,7 +600,7 @@ function EquipmentEffectDamage({ group, name }: { group: EquipmentGroupName; nam
     const greater = name.endsWith('(Greater)')
     const dice = greater ? 12 : 7
     const dc = greater ? 34 : 27
-    const area = greater ? '20-Foot Cylinder' : '10-Foot Cylinder'
+    const area = greater ? '10-Foot Cylinder' : '5-Foot Cylinder'
     return <DamageRoll name="Volcanic Vigor" toggleResult preserveDamage showFormula resultOnButton omitDamageLabel
       formulaNote={`DC ${dc} Reflex ${area}`} buttonLabel={`DC ${dc} Reflex ${area};`}
       damage={{ label: 'Damage', dice, sides: 6, type: 'fire', note: `${area}; DC ${dc} Reflex` }} />
