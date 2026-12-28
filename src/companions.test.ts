@@ -940,11 +940,17 @@ describe('animal companions', () => {
     const feats = ['Additional Companion', 'Swift Guardian', "Beastmaster's Call", 'Lead the Pack', 'Pack Takedown']
       .map(name => entry('feat', name, {}, 4, ['Archetype']))
     const out = eligibleFeats(feats, { ...base, level: 20 }, slot)
-    for (const feat of feats.filter(feat => feat.name !== 'Swift Guardian')) expect(out).toContain(feat)
+    for (const feat of feats.filter(feat => !['Swift Guardian', "Beastmaster's Call"].includes(feat.name))) expect(out).toContain(feat)
     const swift = feats.find(feat => feat.name === 'Swift Guardian')!
     const check = (c: Character) => featSelectionPrerequisiteChecker(c, feats, slot)(swift).missing
     expect(check({ ...base, level: 20 })).toContain('two animal companions')
     expect(check({ ...base, level: 20, feats: [feat('Additional Companion', undefined, 'archetype:4:0')] })).not.toContain('two animal companions')
+    const call = feats.find(feat => feat.name === "Beastmaster's Call")!
+    expect(featSelectionPrerequisiteChecker({ ...base, level: 20 }, feats, slot)(call).missing).toContain('two animal companions')
+    const lead = entry('feat', 'Lead the Pack', { prerequisite: 'Mature Animal Companion' }, 16, ['Archetype'])
+    const leadMissing = (c: Character) => featSelectionPrerequisiteChecker(c, [lead], slot)(lead).missing
+    expect(leadMissing({ ...base, level: 20 })).toContain('Mature Animal Companion')
+    expect(leadMissing({ ...base, level: 20, feats: [feat('Mature Animal Companion', undefined, 'class:6:0')] })).not.toContain('Mature Animal Companion')
   })
 
   it('gates attack-specific Beastmaster feats by the companion and grants their maneuvers', () => {
