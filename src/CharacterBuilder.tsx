@@ -621,10 +621,9 @@ function EquipmentEffectDamage({ group, name }: { group: EquipmentGroupName; nam
       formulaNote={`DC ${dc} Fortitude (critical failure)`} buttonLabel={`DC ${dc} Fortitude (critical failure);`}
       damage={{ label: 'Damage', dice, sides: 6, type: 'bludgeoning' }} />
   }
-  const cleft = /^(?:(Lesser|Greater) )?Cleft Head Marking$/.exec(name)
+  const cleft = /^(?:(Lesser|Greater) )?Cleft Head Marking(?: \((Lesser|Greater)\))?$/.exec(name)
   if (cleft) return <DamageRoll name="Unexpected Strike" showFormula toggleResult resultOnButton omitDamageLabel
-    formulaNote="Extra precision damage"
-    damage={{ label: 'Damage', dice: cleft[1] === 'Greater' ? 2 : 1, sides: 6, type: 'precision' }} />
+    damage={{ label: 'Damage', dice: (cleft[1] ?? cleft[2]) === 'Greater' ? 2 : 1, sides: 6, type: 'precision' }} />
   return null
 }
 
