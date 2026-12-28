@@ -940,7 +940,11 @@ describe('animal companions', () => {
     const feats = ['Additional Companion', 'Swift Guardian', "Beastmaster's Call", 'Lead the Pack', 'Pack Takedown']
       .map(name => entry('feat', name, {}, 4, ['Archetype']))
     const out = eligibleFeats(feats, { ...base, level: 20 }, slot)
-    for (const feat of feats) expect(out).toContain(feat)
+    for (const feat of feats.filter(feat => feat.name !== 'Swift Guardian')) expect(out).toContain(feat)
+    const swift = feats.find(feat => feat.name === 'Swift Guardian')!
+    const check = (c: Character) => featSelectionPrerequisiteChecker(c, feats, slot)(swift).missing
+    expect(check({ ...base, level: 20 })).toContain('two animal companions')
+    expect(check({ ...base, level: 20, feats: [feat('Additional Companion', undefined, 'archetype:4:0')] })).not.toContain('two animal companions')
   })
 
   it('gates attack-specific Beastmaster feats by the companion and grants their maneuvers', () => {
