@@ -60,7 +60,7 @@ function equipmentCandidates(entries: SectionProps['entries'], category?: Equipm
   return candidates
 }
 
-const SINGLE_TATTOOS_LIST = ['Empty Hand Marking', 'Cleft Head Marking']
+const SINGLE_TATTOOS_LIST = ['Empty Hand Marking', 'Cleft Head Marking', 'Arctic Vigor', 'Volcanic Vigor', 'Aurochs Might', 'Bristling Spines']
 const SINGLE_TATTOOS = new Set(SINGLE_TATTOOS_LIST)
 
 export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkill }: SectionProps & {
