@@ -60,6 +60,9 @@ function equipmentCandidates(entries: SectionProps['entries'], category?: Equipm
   return candidates
 }
 
+const SINGLE_TATTOOS_LIST = ['Empty Hand Marking', 'Cleft Head Marking']
+const SINGLE_TATTOOS = new Set(SINGLE_TATTOOS_LIST)
+
 export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkill }: SectionProps & {
   category?: EquipmentGroupName; onClose?: () => void; fixedSkill?: string
 }) {
@@ -94,10 +97,16 @@ export function EquipmentSearch({ c, entries, save, category, onClose, fixedSkil
     const unique = new Map<string, typeof candidates[number]>()
     const hasWildwood = automaticSkillItems(c, entries).some(item => item.family === 'Wildwood Ink')
       || c.equipment.some(item => /^Wildwood Ink(?: \((?:Greater|Major)\))?$/.test(item.name))
+    const ownedSingleTattoos = new Set<string>()
+    for (const name of [...c.equipment.map(item => item.name), ...automaticSkillItems(c, entries).map(item => item.name)]) {
+      const base = SINGLE_TATTOOS_LIST.find(tattoo => name.includes(tattoo))
+      if (base) ownedSingleTattoos.add(base)
+    }
     for (const candidate of candidates) {
       const { entry, key, searchName, searchDisplay } = candidate
       if (q && !searchName.includes(q) && !searchDisplay.includes(q)) continue
       if (hasWildwood && gradedItemBase(entry) === 'Wildwood Ink') continue
+      if (SINGLE_TATTOOS.has(gradedItemBase(entry)) && ownedSingleTattoos.has(gradedItemBase(entry))) continue
       if (!matchesGearSystem(entry, system, c.systems)) continue
       if (selectedSkill && !equipmentBonusSkills(entry).has(selectedSkill)) continue
       const previous = unique.get(key)?.entry
