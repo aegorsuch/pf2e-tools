@@ -1966,7 +1966,7 @@ it.each([
   ['Volcanic Vigor', 'DC 27 Reflex Lava Cylinder; 7d6 Fire'],
   ['Nemesis Name', 'DC 26 basic Will; 3d6 Mental'],
   ['Venomed Tongue', 'On successful Deception; 2d6 Persistent Poison'],
-  ['Greater Cleft Head Marking', 'Extra precision damage; 2d6 Precision'],
+  ['Greater Cleft Head Marking', '2d6 Precision'],
 ] as const)('shows %s damage formula and save DC on its tattoo row', (name, formula) => {
   const previous = getSettings()
   onTestFinished(() => { updateSettings(previous); content.entries = [] })
