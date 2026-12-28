@@ -1269,7 +1269,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                             </ActiveSpellActions>
                             : maneuver.damage ? <DamageRoll key={`${maneuver.damage.dice}d${maneuver.damage.sides}`}
                             name={maneuver.name} damage={maneuver.damage} actions={maneuver.actions} showFormula
-                            {...(maneuver.name === 'Primal Howl' ? { preserveDamage: true, resultOnButton: true, omitDamageLabel: true } : {})}
+                            {...(maneuver.name === 'Primal Howl' || maneuver.name === 'Vicious Rend' ? { preserveDamage: true, resultOnButton: true, omitDamageLabel: true } : {})}
                             toggleResult={maneuver.name === 'Primal Howl' || maneuver.name === 'Vicious Rend' || maneuver.name === 'Sinking Jaws'} />
                             : maneuver.actions ? <ActionIcon actions={maneuver.actions} showOther />
                             : <small>Action cost unavailable</small>}

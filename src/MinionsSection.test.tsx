@@ -2763,11 +2763,11 @@ it('rolls Vicious Rend bleed for qualifying companions, scaling with specializat
     equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
     companions: [{ id: 'cat', type: 'Cat', name: '' }] }
   const render = (character: Character, companion = cat) => renderToStaticMarkup(<MinionsSection c={character} entries={[companion]} save={() => {}} />)
-  expect(render(c)).toContain('aria-label="Roll Vicious Rend: Persistent bleed"')
-  expect(render(c)).toContain('Persistent bleed: 1d6 bleed')
+  expect(render(c)).toContain('aria-label="Roll Vicious Rend: Damage"')
+  expect(render(c)).toContain('1d6 Persistent Bleed')
   const specialized: Character = { ...c, feats: [...c.feats,
     { name: 'Specialized Companion', type: 'Class Feat', level: 14, choice: 'Ambusher' }] }
-  expect(render(specialized)).toContain('Persistent bleed: 2d6 bleed')
+  expect(render(specialized)).toContain('2d6 Persistent Bleed')
   expect(render(c, { ...cat, data: { ...cat.data, companion_attacks: 'Jaws|1d8 piercing|' } })).not.toContain('Roll Vicious Rend')
 })
 
