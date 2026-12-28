@@ -328,6 +328,7 @@ export function companionStats(c: Character, entries: ContentEntry[], type: stri
     ...(subtype ? [subtype] : [])]
   const firstCompanion = companionId !== undefined && companionId === c.companions?.[0]?.id
   const has = (name: string) => firstCompanion && c.feats.some((feat) => feat.name === name && featTakenLevel(feat) <= c.level)
+  const hasAny = (name: string) => c.feats.some((feat) => feat.name === name && featTakenLevel(feat) <= c.level)
   const celestialMount = has('Celestial Mount')
   const fiendishMount = has('Fiendish Mount')
   const paleHorseChoice = has('Pale Horse') && has('Faithful Steed')
@@ -385,7 +386,7 @@ export function companionStats(c: Character, entries: ContentEntry[], type: stri
     for (const [k, v] of Object.entries(s.set ?? {})) rank[k] = Math.max(rank[k] ?? 0, v)
   }
   if (chorusCompanion) rank.Performance = Math.max(rank.Performance ?? 0, rank.Performance ? 2 : 1)
-  const stealthyCompanion = has('Stealthy Companion')
+  const stealthyCompanion = hasAny('Stealthy Companion')
   if (stealthyCompanion && specializations.includes('Ambusher')) rank.Stealth = rank.Stealth >= 3 ? 4 : 3
 
   const level = c.level
@@ -544,7 +545,7 @@ export function companionStats(c: Character, entries: ContentEntry[], type: stri
     magicHide, protectCompanion, mountedParry, mountedShield, unifiedLegionShield, canopyCrawler, enlarge, clumsy, stealthyCompanion, badgerRage,
     ferocity: type !== CONSTRUCT_COMPANION_NAME && !entry.traits.some(trait => ['construct', 'eidolon'].includes(trait.toLowerCase()))
       ? minionFerocity(c) : undefined,
-    primalHowl: has('Primal Howl') ? `${Math.floor(level / 2)}d6` : undefined,
+    primalHowl: hasAny('Primal Howl') ? `${Math.floor(level / 2)}d6` : undefined,
     aspect,
     perception: total('Perception', 'wis') + (aspect?.skills.includes('Perception') ? aspect.bonus : 0),
     fortitude: total('Fortitude', 'con') + (aspect?.saves.includes('Fortitude') ? aspect.bonus : 0),

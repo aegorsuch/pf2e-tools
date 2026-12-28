@@ -450,7 +450,7 @@ describe('animal companions', () => {
     },
   )
 
-  it('applies Stealthy Companion and Primal Howl only to the eligible companion', () => {
+  it('applies Stealthy Companion and Primal Howl to every companion', () => {
     const companions = [{ id: 'first', type: 'Bear', name: '' }, { id: 'second', type: 'Bear', name: '' }]
     const c: Character = { ...base, level: 15, companions, feats: [feat('Stealthy Companion'), feat('Primal Howl')] }
     const advance = { mature: true, advanced: 'Nimble', specializations: ['Ambusher'] }
@@ -460,8 +460,8 @@ describe('animal companions', () => {
     expect(stats.stealthyCompanion).toBe(true)
     expect(stats.primalHowl).toBe('7d6')
     const other = companionStats(c, [bear], bear.name, undefined, 'second')!
-    expect(other.stealthyCompanion).toBe(false)
-    expect(other.primalHowl).toBeUndefined()
+    expect(other.stealthyCompanion).toBe(true)
+    expect(other.primalHowl).toBe('7d6')
     const without = companionStats({ ...c, feats: [] }, [stealthyBear], bear.name, advance)!
     expect(without.skills.find(skill => skill.name === 'Stealth')?.rank).toBe(3)
     expect(companionStats(c, [bear], bear.name, advance)!.skills.find(skill => skill.name === 'Stealth')?.rank).toBe(3)
