@@ -72,6 +72,23 @@ it('adds Pathfinder Tailblade independently of the Starfinder catalog', async ()
   expect(mocks.content.add).toHaveBeenCalledWith(PATHFINDER_TAILBLADE)
 })
 
+it.each([undefined, 1, 123])('seeds Nidalese Pony from Horse and preserves edited versions (%s)', async updatedAt => {
+  const horse: ContentEntry = { id: 'horse', name: 'Horse', kind: 'companion', source: 'official', systems: ['pf2e'],
+    level: 1, traits: ['Animal'], description: '', data: { size: 'Medium, Large', mount: true },
+    effects: [], updatedAt: 1 }
+  mocks.content.where.mockReturnValueOnce({
+    anyOf: vi.fn(() => ({ toArray: vi.fn().mockResolvedValue([horse]) })),
+    equals: vi.fn(() => ({ filter: vi.fn(() => ({ toArray: vi.fn().mockResolvedValue([]) })) })),
+  })
+  mocks.content.get.mockImplementation(async (id: string) => id === 'homebrew:nidalese-pony' && updatedAt !== undefined
+    ? { id, updatedAt } : undefined)
+  await ensureSupplementalContent()
+  const pony = expect.objectContaining({ id: 'homebrew:nidalese-pony', name: 'Nidalese Pony' })
+  if (updatedAt === undefined) expect(mocks.content.add).toHaveBeenCalledWith(pony)
+  else if (updatedAt === 1) expect(mocks.content.put).toHaveBeenCalledWith(pony)
+  else expect(mocks.content.put).not.toHaveBeenCalledWith(pony)
+})
+
 it.each(['Grafted Harmony', 'Graft Surgeon', 'Reduce Reuse Recycle (Grafted)', 'Graft Surge',
   'Tattooed Dedication', 'Tattooed Body', 'Greater Tattooed Body', 'Major Tattooed Body', 'True Tattooed Body'])('registers %s and preserves edited versions', async name => {
   const harmony = homebrewCharacterOptions([]).find(entry => entry.name === name)!

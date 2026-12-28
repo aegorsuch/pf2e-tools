@@ -2756,6 +2756,29 @@ it('lets a Champion choose Faithful Steed without a companion naming field', () 
   expect(c.companions).toMatchObject([{ type: 'Horse', name: '' }])
 })
 
+it('offers Nidalese Pony as a Faithful Steed and displays its finesse hoof', () => {
+  let c: Character = {
+    id: 'pony-rider', systems: ['pf2e'], name: 'Test', level: 1, className: 'Champion',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Faithful Steed', type: 'Class Feat', level: 1 }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    companions: [], faithfulSteedGranted: true,
+  }
+  const pony: ContentEntry = {
+    id: 'homebrew:nidalese-pony', systems: ['pf2e'], kind: 'companion', source: 'homebrew', name: 'Nidalese Pony', level: 1,
+    traits: ['Animal', 'Minion'], description: '', data: { size: 'Medium', mount: true, hp: 6, strength: 2, dexterity: 3,
+      constitution: 2, companion_attacks: 'hoof|1d4 bludgeoning|agile, finesse' }, effects: [], updatedAt: 1,
+  }
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  const select = findSelect(MinionsContent({ c, entries: [pony], save }), 'Choose Faithful Steed')!
+  select({ target: { value: pony.name } })
+  expect(c.companions).toMatchObject([{ type: pony.name }])
+  const markup = renderToStaticMarkup(<MinionsSection c={c} entries={[pony]} save={save} />)
+  expect(markup).toContain('Young Nidalese Pony')
+  expect(markup).toContain('1d4+2 bludgeoning')
+  expect(markup).toContain('Finesse')
+})
+
 it('hides the Animal Companion section when there is no companion or companion-granting feat', () => {
   const c: Character = {
     id: 'no-companion', systems: ['pf2e'], name: 'Test', level: 1, className: 'Ranger',

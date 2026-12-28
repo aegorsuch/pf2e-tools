@@ -817,6 +817,10 @@ it('applies mounted Horse support to melee damage, including the jousting bonus'
   expect(extra({ ...c, mountedCompanionId: undefined })).toEqual([])
   expect(extra({ ...c, companions: [{ ...horse, supportActive: false }] }))
     .toContainEqual(expect.objectContaining({ source: 'Horse Support Benefit' }))
+  const pony = { ...c, companions: [{ ...horse, type: 'Nidalese Pony' }] }
+  expect(extra(pony)).toContainEqual(expect.objectContaining({ source: 'Nidalese Pony Support Benefit', value: '4 (conditional)' }))
+  expect(extra(pony, { ...weapon, id: 'lance', name: 'Lance' }))
+    .toContainEqual(expect.objectContaining({ source: 'Nidalese Pony Support Benefit', value: '6 (conditional)' }))
 })
 
 it('adds active Riding Drake support damage only to melee strikes while riding and in reach', () => {
@@ -5314,7 +5318,7 @@ it('enlarges only smaller companions, gating Huge at level seven and applying da
   expect(large.reflex).toBe(normal.reflex - 1)
   expect(large.fortitude).toBe(normal.fortitude)
   expect(large.attacks[0]).toMatchObject({ attack: normal.attacks[0].attack, damage: '1d8+4 piercing' })
-  expect(large.attacks[1]).toMatchObject({ attack: normal.attacks[1].attack - 1, damage: '1d6+5 slashing' })
+  expect(large.attacks[1]).toMatchObject({ attack: normal.attacks[1].attack - 1, damage: '1d6+4 slashing' })
   expect(large.attacks[2].damage).toBe(normal.attacks[2].damage)
   expect(large.skills.find((skill) => skill.name === 'Acrobatics')!.bonus)
     .toBe(normal.skills.find((skill) => skill.name === 'Acrobatics')!.bonus - 1)

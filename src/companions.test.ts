@@ -727,6 +727,51 @@ describe('animal companions', () => {
     expect(stats.size).toBe('Medium')
   })
 
+  it('seeds a Medium Nidalese Pony with horse support and Strength-based finesse damage', () => {
+    const horse = entry('companion', 'Horse', { ...bear.data, size: 'Medium, Large', mount: true,
+      speed_raw: '40 feet', skill: 'Survival', senses: 'low-light vision, scent (imprecise, 30 feet)',
+      companion_attacks: 'hoof|1d6 bludgeoning|agile', companion_support: 'Your horse helps you charge.',
+      companion_maneuver: 'Gallop', companion_maneuver_description: 'The horse Strides twice.' }, 1, ['Animal', 'Minion'])
+    const pony = homebrewCompanions([horse]).find(candidate => candidate.name === 'Nidalese Pony')!
+    expect(pony).toMatchObject({ id: 'homebrew:nidalese-pony', source: 'homebrew', updatedAt: 1,
+      data: { size: 'Medium', mount: true, fixed_size: false, strength: 2, dexterity: 3, hp: 6,
+        companion_attacks: 'hoof|1d4 bludgeoning|agile, finesse', companion_support: 'Your pony helps you charge.',
+        companion_maneuver: 'Gallop', companion_maneuver_description: 'The pony Strides twice.' } })
+    const c: Character = { ...base, level: 1, companions: [{ id: 'pony', type: pony.name, name: '' }] }
+    const young = companionStats(c, [pony], pony.name)!
+    expect(young).toMatchObject({ size: 'Medium', mount: true, speed: '40 feet', hp: 14 })
+    expect(young.attacks[0]).toMatchObject({ attack: 6, damage: '1d4+2 bludgeoning', dexterityBased: true })
+    const mature = companionStats(c, [pony], pony.name, { mature: true, specializations: [] })!
+    expect(mature.size).toBe('Large')
+    expect(mature.attacks[0]).toMatchObject({ attack: 7, damage: '2d4+3 bludgeoning' })
+    expect(companionItemName(pony.name, 'Alacritous Horseshoes')).toBe('Alacritous Horseshoes')
+  })
+
+  it('uses Strength for agile attacks and finesse damage', () => {
+    const companion = entry('companion', 'Test Animal', { ...bear.data, strength: 1, dexterity: 4,
+      companion_attacks: 'claw|1d4 slashing|agile;hoof|1d4 bludgeoning|agile, finesse' })
+    const attacks = companionStats({ ...base, level: 1 }, [companion], companion.name)!.attacks
+    expect(attacks[0]).toMatchObject({ attack: 4, damage: '1d4+1 slashing', dexterityBased: false })
+    expect(attacks[1]).toMatchObject({ attack: 7, damage: '1d4+1 bludgeoning', dexterityBased: true })
+  })
+
+  it.each(['Chiardmar Steed', 'Nidarrmar Steed'])('applies %s to the first qualifying horse or pony', name => {
+    const pony = entry('companion', 'Nidalese Pony', { ...bear.data, size: 'Medium', speed_raw: '40 feet', mount: true })
+    const barding = entry('item', 'Barding')
+    const heavy = bardingOptions([barding], 8).find(item => item.data.barding_type === 'Heavy')!
+    const c: Character = { ...base, level: 8, companions: [
+      { id: 'bear', type: 'Bear', name: '' }, { id: 'pony', type: pony.name, name: '',
+        equipment: { Barding: { entryId: heavy.id, name: heavy.name, qty: 1 } } },
+      { id: 'second', type: pony.name, name: '' },
+    ], feats: [{ name, type: 'Class Feat', level: 6 }] }
+    const stats = companionStats(c, [pony, bear, barding], pony.name, undefined, 'pony')!
+    expect(stats.speed).toBe(name === 'Chiardmar Steed' ? '35 feet' : '40 feet')
+    expect(stats.nidarrmar).toBe(name === 'Nidarrmar Steed')
+    expect(stats.ignoreDifficultTerrain).toBe(name === 'Chiardmar Steed' ? 10 : 0)
+    expect(companionStats(c, [pony, bear], pony.name, undefined, 'second')!.nidarrmar).toBe(false)
+    expect(companionStats(c, [pony, bear], pony.name, undefined, 'second')!.speed).toBe('40 feet')
+  })
+
   it.each([[16, 20], [18, 25], [20, 30]])('applies Auspice benefits at level %i without granting them to other companions', (level, extraHP) => {
     const c: Character = { ...base, level, className: 'Champion',
       companions: [{ id: 'mount', type: 'Bear', name: '' }, { id: 'other', type: 'Bear', name: '' }],

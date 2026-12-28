@@ -1136,6 +1136,8 @@ export function homebrewCompanions(entries: ContentEntry[]): ContentEntry[] {
       description: 'A stocky, sure-footed badger trained to carry a rider. Its strong digging claws and fierce temper serve it above and below ground.' },
     { id: 'homebrew:riding-dog', name: 'Riding Dog', base: 'Wolf', size: 'Medium', mount: true, riding: 'Horse',
       description: 'A large, sturdy hound bred to carry a rider, and the traditional mount of halflings. It keeps the pack tactics of its wild kin while bearing a rider\'s weight.' },
+    { id: 'homebrew:nidalese-pony', name: 'Nidalese Pony', base: 'Horse', size: 'Medium', mount: true,
+      description: 'A nimble Nidalese pony bred for speed and sure-footed riding.' },
     { id: 'homebrew:sarkorian-direwolf', name: 'Sarkorian Direwolf', base: 'Isgeri Boarhound', size: 'Medium',
       description: "A powerful, keen-nosed direwolf raised among Sarkoris's hunting traditions. It tracks quarry over rough ground and fights alongside its bonded partner." },
     { id: 'homebrew:snow-leopard', name: 'Snow Leopard', base: 'Cat', size: 'Small',
@@ -1144,7 +1146,9 @@ export function homebrewCompanions(entries: ContentEntry[]): ContentEntry[] {
   return variants.flatMap<ContentEntry>((variant) => {
     const base = entries.find((entry) => entry.kind === 'companion' && entry.source === 'official' && entry.systems.includes('pf2e') && !entry.deleted && entry.name === variant.base)
     if (!base) return []
-    const rename = (text: string) => variant.name === 'Sarkorian Direwolf'
+    const rename = (text: string) => variant.name === 'Nidalese Pony'
+      ? text.replace(/\bhorse\b/gi, match => /^[A-Z]/.test(match) ? 'Pony' : 'pony')
+      : variant.name === 'Sarkorian Direwolf'
       ? text.replace(/\b(?:Isgeri )?boarhound(s?)\b/gi, (match: string, plural: string) => {
         const noun = plural ? 'direwolves' : 'direwolf'
         return /^[A-Z]/.test(match) ? noun[0].toUpperCase() + noun.slice(1) : noun
@@ -1158,7 +1162,8 @@ export function homebrewCompanions(entries: ContentEntry[]): ContentEntry[] {
       ...base, id: variant.id, name: variant.name, source: 'homebrew',
       traits: base.traits.filter(trait => trait.toLowerCase() !== 'mount'),
       description: variant.description,
-      data: Object.fromEntries(Object.entries({ ...base.data, ...ridingRules, size: variant.size, mount: variant.mount ?? false, fixed_size: false })
+      data: Object.fromEntries(Object.entries({ ...base.data, ...ridingRules, size: variant.size, mount: variant.mount ?? false, fixed_size: false,
+        ...(variant.name === 'Nidalese Pony' ? { strength: 2, dexterity: 3, hp: 6, companion_attacks: 'hoof|1d4 bludgeoning|agile, finesse' } : {}) })
         .map(([key, value]) => [key, typeof value === 'string' ? rename(value) : value])),
       // Fresh-device defaults must not supersede synced user edits or deletions.
       updatedAt: 1,

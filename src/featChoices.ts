@@ -146,6 +146,7 @@ export function selectedFeatEntry(c: Character, entries: ContentEntry[], name: s
   return c.systems.map(system => sources.find(entry => entry.systems.includes(system))).find(Boolean)
 }
 
+export const isHorseCompanion = (type: string) => ['horse', 'nidalese pony'].includes(type.trim().toLowerCase())
 export const isCompanionAdvancement = (name: string) => /^Incredible (?:(?:Animal |Beastmaster )?Companion|Mount)(?: \(|$)/.test(name) || ['Imposing Destrier', 'Battle-Hardened Companion', 'Splendid Companion'].includes(name)
 export const isCompanionSpecialization = (name: string) => /^Specialized (?:(?:Animal |Beastmaster )?Companion|Mount)(?: \(|$)/.test(name) || ['Auspicious Mount', 'Peerless Mascot Companion'].includes(name)
 export const isRepeatableCompanionSpecialization = (name: string) =>

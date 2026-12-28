@@ -1,5 +1,5 @@
 import type { Character, ContentEntry } from './types'
-import { ancestralUnarmedFeatNames, companionProgressionStage } from './featChoices'
+import { ancestralUnarmedFeatNames, companionProgressionStage, isHorseCompanion } from './featChoices'
 import { ethnicityKey } from './featAccess'
 import { WITCHWARPER_PARADOXES } from './witchwarper'
 import { getSettings } from './settings'
@@ -606,7 +606,7 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
       })
       return resultFor(hasAnimalCompanion && hasMatureCompanion, text)
     }
-    if (name === 'horse animal companion') return resultFor(!!facts.companionTypes?.some(type => key(type) === 'horse'), text)
+    if (name === 'horse animal companion') return resultFor(!!facts.companionTypes?.some(isHorseCompanion), text)
     if (name === 'warden spells') return resultFor(!!facts.wardenSpells?.length, text)
     const wardenSpell = /^(.+?) warden spell$/.exec(name)
     if (wardenSpell) return resultFor(!!facts.wardenSpells?.some(spell =>

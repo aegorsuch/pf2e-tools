@@ -14,7 +14,7 @@ import type { Character, ContentEntry, FeatSlot, FeatSlotCategory, GameSystem, H
 import { ENERGY_SHIELDING_TYPES, WORN_EQUIPMENT_GROUPS } from './types'
 import { ANCESTRAL_AVATAR, BATTLE_FORM_SPELLS, BATTLE_FORM_WEAPONS, ancestralAvatarForm, animalBattleForm, crocodileBattleForm, dinosaurBattleForm, dragonTransformationForm, insectBattleForm, leviathanBattleForm, naknightBattleForm, pestBattleForm } from './battleForms'
 import { ANIMAL_BRUTALITY_TRAITS, ANIMAL_INSTINCTS, bestialAttackId, DRAGON_FORMS, DRAGON_INSTINCTS, ELEMENTAL_INSTINCTS } from './barbarian'
-import { INITIATE_TRAINING, alloyedAttackChoice, ancestralUnarmedFeatNames, ancestryFeatTraits, canSelectWardenFeat, companionProgressionStage, featTakenLevel, grantedWardenSpells, hasCyborgHeritage, hasWardenChoice, isCompanionAdvancement, isCompanionSpecialization, isRepeatableCompanionSpecialization, selectedFeatEntry, wardenSpellOptions, wardenTierOf } from './featChoices'
+import { INITIATE_TRAINING, alloyedAttackChoice, ancestralUnarmedFeatNames, ancestryFeatTraits, canSelectWardenFeat, companionProgressionStage, featTakenLevel, grantedWardenSpells, hasCyborgHeritage, hasWardenChoice, isCompanionAdvancement, isCompanionSpecialization, isHorseCompanion, isRepeatableCompanionSpecialization, selectedFeatEntry, wardenSpellOptions, wardenTierOf } from './featChoices'
 import { DOMAIN_FEATS, EXTRAPLANAR_SUPPLICATION_SPELLS, KITSUNE_SPELL_FAMILIARITY_CANTRIPS, activeCaypinAlly, activeLashuntaAlly, activeShirrenAlly, ancestralMagicAvailable, automaticFeatChoiceKey, boneMagicChoiceOptions, domainFeatSpells, featSpellOptions, fixedAncestralCantrip, grantedFeatSpells, widespreadFascinationOptions, witchLessonFamiliarSpells } from './featSpells'
 import { GODCLAW_DOMAINS, HELLKNIGHT_FAVORED_WEAPONS, ORDER_TRAINING_FEATS, PYRE_ENERGY_TYPES, hellknightBenefitActive, hellknightOrder, hellknightSkillNotes, hellknightTrainingBenefit, hellknightTrainingBenefits, orderTrainingChoices } from './hellknight'
 import { backgroundLoreCount, backgroundLoreOptions, catalogDeityLores, isOpenBackgroundLore, PROFESSION_LORES } from './backgrounds'
@@ -2391,7 +2391,7 @@ export function featSelectionPrerequisiteChecker(c: Character, entries: ContentE
     if (entry.id === 'homebrew:guardbreak') manual = manual.filter(requirement => requirement.toLowerCase() !== 'shield block')
     if (BEASTMASTER_FEATS[entry.name]) manual = manual.filter(requirement => !/^animal companion\b/i.test(requirement))
     if (['Chiardmar Steed', 'Nidarrmar Steed'].includes(entry.name)) {
-      if (!character.companions?.some((companion) => companion.type === 'Horse')) missing.push('horse animal companion')
+      if (!character.companions?.some((companion) => isHorseCompanion(companion.type))) missing.push('horse animal companion')
       manual = manual.filter((requirement) => !/^horse animal companion$/i.test(requirement))
     }
     if (entry.name === 'Deadly Simplicity') {
@@ -13504,17 +13504,17 @@ export function weaponAttack(c: Character, entries: ContentEntry[], w: OwnedWeap
   const drakeSupport = !ranged && (c.companions ?? []).reduce((dice, companion, index) =>
     companion.type === 'Riding Drake' && companion.id === c.mountedCompanionId
       ? Math.max(dice, !!companionAdvancementFor(c, index).advanced ? 2 : 1) : dice, 0)
-  const horseSupport = !ranged && dice > 0 && c.companions?.some(companion =>
-    companion.id === c.mountedCompanionId && companion.type === 'Horse')
+  const horseSupport = !ranged && dice > 0 ? c.companions?.find(companion =>
+    companion.id === c.mountedCompanionId && isHorseCompanion(companion.type)) : undefined
   const horseJousting = jousting || traits.some(trait => /^jousting\b/i.test(trait))
   const supportDamage = [
     ...(thruneosaurusSupport ? [{ source: 'Thruneosaurus Support Benefit',
       value: `${thruneosaurusSupport}d6 persistent fire`, note: "Applies when the damaged target is in the thruneosaurus's reach, until the start of your next turn." }] : []),
     ...(drakeSupport ? [{ source: 'Riding Drake Support Benefit',
       value: `${drakeSupport}d4 fire`, note: "Applies while riding the drake when the target is in its reach, until the start of your next turn." }] : []),
-    ...(horseSupport ? [{ source: 'Horse Support Benefit',
+    ...(horseSupport ? [{ source: `${horseSupport.type} Support Benefit`,
       value: `${dice * (horseJousting ? 3 : 2) - telluricDamage} (conditional)`,
-      note: `Only if the mounted horse moved at least 10 feet on the action before this melee Strike. ${horseJousting ? 'Includes the jousting bonus; ' : ''}Circumstance bonuses do not stack.` }] : []),
+      note: `Only if the mounted ${horseSupport.type.toLowerCase()} moved at least 10 feet on the action before this melee Strike. ${horseJousting ? 'Includes the jousting bonus; ' : ''}Circumstance bonuses do not stack.` }] : []),
   ]
   const poisonWeaponDice = c.poisonWeaponActive && !formAttack && (category !== 'Unarmed' || !ranged)
     && activeFeatsNamed(c, 'Poison Weapon').length

@@ -3069,13 +3069,20 @@ describe('shared prerequisite enforcement', () => {
   })
 
   it('explains required companion types without leaving a redundant manual warning', () => {
-    const steed = entry('feat', 'Chiardmar Steed', { prerequisite: 'horse animal companion' }, 6, ['Ranger'])
     const c: Character = { ...base, className: 'Ranger', level: 6 }
     const slot = { key: 'class:6:0', category: 'class' as const, level: 6 }
-    expect(featSelectionPrerequisiteChecker(c, [steed], slot)(steed)).toEqual({ missing: ['horse animal companion'], manual: [] })
-    expect(featSelectionPrerequisiteChecker({ ...c, companions: [{ id: 'horse', type: 'Horse', name: 'Horse' }] }, [steed], slot)(steed))
-      .toEqual({ missing: [], manual: [] })
-    expect(eligibleFeats([steed], c, slot, { includeUnmetPrerequisites: true })).toContain(steed)
+    for (const name of ['Chiardmar Steed', 'Nidarrmar Steed']) {
+      const steed = entry('feat', name, { prerequisite: 'horse animal companion' }, 6, ['Ranger'])
+      expect(featSelectionPrerequisiteChecker(c, [steed], slot)(steed)).toEqual({ missing: ['horse animal companion'], manual: [] })
+      for (const type of ['Horse', 'Nidalese Pony']) {
+        expect(featSelectionPrerequisiteChecker({ ...c, companions: [{ id: 'horse', type, name: '' }] }, [steed], slot)(steed))
+          .toEqual({ missing: [], manual: [] })
+        expect(eligibleFeats([steed], { ...c, companions: [{ id: 'horse', type, name: '' }] }, slot)).toContain(steed)
+      }
+      expect(featSelectionPrerequisiteChecker({ ...c, companions: [{ id: 'wolf', type: 'Wolf', name: 'Horse' }] }, [steed], slot)(steed).missing)
+        .toContain('horse animal companion')
+      expect(eligibleFeats([steed], c, slot, { includeUnmetPrerequisites: true })).toContain(steed)
+    }
   })
 
   it('plans selected feat chains while enforcing their prerequisites and self-exclusion', () => {

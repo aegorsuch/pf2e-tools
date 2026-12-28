@@ -1,6 +1,6 @@
 import { activeFeatsNamed, byName, canopyCrawlerAffects, companionSpellTarget, deitySanctification, enlargeCompanionSize, featTakenLevel, isMagicHideActive, isSpellActive, knowsSpell, parryBonus, proficiencyBonus, protectCompanionApplies, raisedShieldBonus, shieldRaised, signed, unifiedLegionAllyAcBonus, type Ability } from './builder'
 import { beastmasterAbilities } from './beastmasterFeats'
-import { companionProgressionStage, isCompanionAdvancement, isCompanionSpecialization, isRepeatableCompanionSpecialization } from './featChoices'
+import { companionProgressionStage, isCompanionAdvancement, isCompanionSpecialization, isHorseCompanion, isRepeatableCompanionSpecialization } from './featChoices'
 import { characterSize } from './heritages'
 import type { Character, CompanionEquipment, ContentEntry } from './types'
 import { getSettings } from './settings'
@@ -435,11 +435,11 @@ export function companionStats(c: Character, entries: ContentEntry[], type: stri
   const attacks = rawAttacks.map((a) => {
     const [name, damage = '', traits = ''] = a.split('|')
     const m = /^(\d+)d(\d+)\s*(.*)$/.exec(damage)
-    const finesse = /agile|finesse/.test(traits)
-    const ability: Ability = finesse && mods.dex > mods.str ? 'dex' : 'str'
     const ranged = /\branged\b|\brange(?: increment)?\s+\d+/i.test(traits)
+    const dexterous = ranged ? /agile|finesse/.test(traits) : /\bfinesse\b/i.test(traits)
+    const ability: Ability = dexterous && mods.dex > mods.str ? 'dex' : 'str'
     const badgerRageDamage = badgerRage ? /^(?:jaws|bite)$/i.test(name.trim()) ? 4 : /^claw$/i.test(name.trim()) ? 2 : 0 : 0
-    const bonus = mods[ability] + flat + (!ranged ? enlarge?.damage ?? 0 : 0) + badgerRageDamage
+    const bonus = mods[ranged ? ability : 'str'] + flat + (!ranged ? enlarge?.damage ?? 0 : 0) + badgerRageDamage
     const die = m && apex ? [4, 6, 8, 10, 12].find(die => die > +m[2]) ?? +m[2] : m?.[2]
     const text = m ? `${mature ? +m[1] * (constructStage >= 3 ? 3 : 2) : m[1]}d${die}${bonus ? signed(bonus) : ''} ${m[3]}`.trim() : damage
     const apexTraits = apex ? /\bdeadly\s+d\d+\b/i.test(traits)
@@ -467,7 +467,8 @@ export function companionStats(c: Character, entries: ContentEntry[], type: stri
   const shoesEntry = automaticShoes ?? (shoes && entries.find(entry => entry.id === shoes.entryId && isCompanionEquipmentItem(entry)))
   const horseshoes = shoesEntry && HORSESHOE_EFFECTS[shoesEntry.name]
   if (horseshoes && shoesEntry) speedBonuses.push({ source: companionItemName(type, shoesEntry.name), feet: horseshoes.speed })
-  const breed = type === 'Horse' && firstCompanion ? c.feats
+  const firstHorse = c.companions?.find(candidate => isHorseCompanion(candidate.type))
+  const breed = isHorseCompanion(type) && companionId !== undefined && companionId === firstHorse?.id ? c.feats
     .filter(feat => ['Chiardmar Steed', 'Nidarrmar Steed'].includes(feat.name) && featTakenLevel(feat) <= c.level)
     .sort((a, b) => featTakenLevel(a) - featTakenLevel(b))[0]?.name : undefined
   const chiardmar = breed === 'Chiardmar Steed'
