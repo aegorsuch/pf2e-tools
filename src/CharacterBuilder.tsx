@@ -521,7 +521,7 @@ function EquipmentGroup({ c, entries, save, group, rows, bracelets = [], backpac
           : entry && isGadget(entry) ? ` (Level ${entry.level})`
           : investedEquipmentQuantity(c, item, entry) > 0 ? ' (Invested)' : undefined)}
         className={entry && isGadget(entry) ? 'spell-action-button' : itemButtons ? undefined : 'equipment-name'} />
-      <ActionIcon entry={displayEntry} />{group === 'Grafts' && c.systems.includes('pf2e') && <GraftDaily c={c} save={save} name={item.name} />}{group === 'Tattoos' && c.systems.includes('pf2e') && <TattooDaily c={c} entries={entries} save={save} name={autoSkillItem?.name ?? item.name} />}
+      <ActionIcon entry={displayEntry} actions={/^(?:Arctic|Volcanic) Vigor\b/.test(item.name) && c.systems.includes('pf2e') ? 'One Action' : undefined} />{group === 'Grafts' && c.systems.includes('pf2e') && <GraftDaily c={c} save={save} name={item.name} />}{group === 'Tattoos' && c.systems.includes('pf2e') && <TattooDaily c={c} entries={entries} save={save} name={autoSkillItem?.name ?? item.name} />}
       {(group === 'Grafts' || group === 'Tattoos') && c.systems.includes('pf2e') && <EquipmentEffectDamage group={group} name={item.name} />}
       {(group === 'Mutagens' || group === 'Bombs' || preparedElixir || entry && isGadget(entry)) ? null : item.qty > 1 && <span> x{item.qty}</span>}{entry && isGadget(entry) && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={prepared} />}<GadgetRoll entry={entry} />{(group === 'Mutagens' || preparedElixir) && entry && <BatchStepper c={c} entries={entries} save={save} entry={entry} prepared={prepared} />}{' '}
       {entry && munitionsPrepared && isMunitionsAmmunition(entry)
