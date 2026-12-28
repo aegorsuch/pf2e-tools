@@ -1198,23 +1198,24 @@ it('clears selected skill prerequisite warnings while planning without changing 
   expect(JSON.stringify(c)).toBe(before)
 })
 
-it('hides Lead the Pack in the feat picker while the single companion rule is enabled', () => {
+it('offers Lead the Pack with Additional Companion under the single companion rule', () => {
   const previous = getSettings().singleAnimalCompanion
+  const previousEligibleOnly = getSettings().featPickerEligibleOnly
   const feat: ContentEntry = { id: 'lead-the-pack', name: 'Lead the Pack', kind: 'feat', source: 'official',
     systems: ['pf2e'], level: 16, traits: ['Archetype'], description: '', data: {}, effects: [], updatedAt: 0 }
-  const c: Character = { ...emptyRanger(), level: 16 }
+  let c: Character = { ...emptyRanger(), level: 16 }
   const save = vi.fn()
   const tree = () => FeatSlots({ c, entries: [feat], save, categories: ['archetype'],
     search: { 'archetype:16:0:open': '1' } })
   const label = 'L16 Dedication: Lead the Pack'
   try {
-    updateSettings({ singleAnimalCompanion: true })
+    updateSettings({ singleAnimalCompanion: true, featPickerEligibleOnly: true })
     expect(renderToStaticMarkup(tree())).not.toContain(`aria-label="${label}`)
     expect(findButton(tree(), label)).toBeUndefined()
     expect(save).not.toHaveBeenCalled()
-    updateSettings({ singleAnimalCompanion: false })
+    c = { ...c, feats: [...c.feats, { name: 'Additional Companion', type: 'Archetype Feat', level: 4, slot: 'archetype:4:0' }] }
     expect(renderToStaticMarkup(tree())).toContain(`aria-label="${label}">`)
-  } finally { updateSettings({ singleAnimalCompanion: previous }) }
+  } finally { updateSettings({ singleAnimalCompanion: previous, featPickerEligibleOnly: previousEligibleOnly }) }
 })
 
 it.each([undefined, 'Dermal Plating'])('uses Augmented Body only as extra implant capacity, ignoring legacy choice %s', choice => {

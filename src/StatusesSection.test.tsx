@@ -1203,7 +1203,7 @@ it('shows Mounted and Spirit of the Beast in Statuses for eligible companions', 
   c = { ...c, level: 20, feats: [...c.feats, { name: 'Spirit of the Alpha', type: 'Archetype Feat', level: 20 }],
     companions: [{ ...c.companions![0], spiritAspect: 'Might' }] }
   const upgraded = activeStatusNames({ c, entries })
-  expect(upgraded).toContain('Aspect of the Alpha')
+  expect(upgraded).toContain('Aspect of the Alpha (Bristle)')
   expect(upgraded.join(', ')).not.toContain('Spirit of the Beast (Bristle:')
   const choices = renderToStaticMarkup(SpiritOfTheBeastOptions({ c, save, companionId: 'bear' }))
   expect(choices).toContain('<option value="Alpha" selected="">Aspect of the Alpha</option>')
@@ -1211,6 +1211,11 @@ it('shows Mounted and Spirit of the Beast in Statuses for eligible companions', 
   const alphaInput = renderToStaticMarkup(content()).match(/<input[^>]*aria-label="Aspect of the Alpha: Bristle status"[^>]*>/)![0]
   expect(alphaInput).toContain('disabled=""')
   expect(alphaInput).toContain('checked=""')
+  expect(renderToStaticMarkup(content())).toContain('Aspect of the Alpha</button> (Bristle)')
+  const multipleAlpha = { ...c, companions: [...c.companions!, { id: 'antelope', type: 'Antelope', name: '' }] }
+  expect(renderToStaticMarkup(StatusesContent({ c: multipleAlpha, entries, save })))
+    .toContain('Aspect of the Alpha</button> (Antelope)')
+  expect(activeStatusNames({ c: multipleAlpha, entries })).toContain('Aspect of the Alpha (Antelope)')
   const rush: ContentEntry = { ...spell, id: 'rush', name: 'Athletic Rush' }
   const alphaAndRush = renderToStaticMarkup(StatusesContent({
     c: { ...c, spells: [...c.spells!, { name: 'Athletic Rush', rank: 1, cantrip: false }] }, entries: [...entries, rush], save,
@@ -1219,6 +1224,25 @@ it('shows Mounted and Spirit of the Beast in Statuses for eligible companions', 
   expect(alphaAndRush.indexOf('Aspect of the Alpha: Bristle status')).toBeLessThan(alphaAndRush.indexOf('Athletic Rush'))
   expect(renderToStaticMarkup(StatusesContent({ c: { ...c, spells: [] }, entries, save })))
     .not.toContain('Spirit of the Beast aspect on Bristle')
+})
+
+it('labels mounted toggles by companion when multiple mounts are available', () => {
+  let c: Character = { id: 'multiple-mounts', name: 'Test', systems: ['pf2e'], level: 10,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Cavalier Dedication', type: 'Archetype Feat', level: 2 }],
+    companions: [{ id: 'wolf', type: 'Sarkorian Direwolf', name: '' }, { id: 'antelope', type: 'Antelope', name: '' }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  const content = () => StatusesContent({ c, entries: [], save })
+  const markup = renderToStaticMarkup(content())
+  expect(markup).toContain('> Mounted on Sarkorian Direwolf</label>')
+  expect(markup).toContain('> Mounted on Antelope</label>')
+  findToggle(content(), 'Mounted on Sarkorian Direwolf')!({ target: { checked: true } })
+  expect(c.mountedCompanionId).toBe('wolf')
+  findToggle(content(), 'Mounted on Antelope')!({ target: { checked: true } })
+  expect(c.mountedCompanionId).toBe('antelope')
+  c = { ...c, companions: [{ ...c.companions![0], name: 'Scout' }, c.companions![1]] }
+  expect(renderToStaticMarkup(content())).toContain('> Mounted on Scout</label>')
 })
 
 it('toggles Red Cloak of the Inheritor from Statuses without offering Entrench Melee', () => {

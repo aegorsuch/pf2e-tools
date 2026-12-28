@@ -2336,10 +2336,13 @@ export function featSelectionPrerequisiteChecker(c: Character, entries: ContentE
       && character.feats.some(feat => feat.name === 'Beastmaster Dedication')) {
       for (let i = missing.length - 1; i >= 0; i--) if (missing[i] === 'Animal Companion') missing.splice(i, 1)
     }
-    if (['Swift Guardian', "Beastmaster's Call"].includes(entry.name) && (character.companions?.length ?? 0) < 2
+    if (['Swift Guardian', "Beastmaster's Call", 'Lead the Pack'].includes(entry.name) && (character.companions?.length ?? 0) < 2
       && !character.feats.some(feat => feat.name === 'Additional Companion' && feat.slot !== slot.key)) missing.push('two animal companions')
-    if (entry.name === 'Lead the Pack' && companionAdvancement(character).mature) {
-      for (let i = missing.length - 1; i >= 0; i--) if (/^Mature (?:Beastmaster|Animal|Trained) Companion$/.test(missing[i])) missing.splice(i, 1)
+    if (['Lead the Pack', 'Pack Takedown'].includes(entry.name) && companionAdvancement(character).mature) {
+      for (let i = missing.length - 1; i >= 0; i--) {
+        if (entry.name === 'Lead the Pack' && /^Mature (?:Beastmaster|Animal|Trained) Companion$/.test(missing[i])
+          || entry.name === 'Pack Takedown' && missing[i] === 'Lead the Pack') missing.splice(i, 1)
+      }
     }
     const companionRequirement = beastmasterRequirementMissing(character, entries, entry.name)
     if (companionRequirement) missing.push(companionRequirement)

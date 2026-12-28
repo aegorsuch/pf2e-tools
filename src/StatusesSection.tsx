@@ -153,7 +153,7 @@ const companionLabel = (companion: NonNullable<SectionProps['c']['companions']>[
   companion.name || companion.type
 const spiritAspectStatusName = (c: SectionProps['c'], companion: NonNullable<SectionProps['c']['companions']>[number]) => {
   const aspect = effectiveSpiritAspect(c, companion)
-  return aspect === 'Alpha' ? 'Aspect of the Alpha'
+  return aspect === 'Alpha' ? `Aspect of the Alpha (${companionLabel(companion)})`
     : aspect ? `Spirit of the Beast (${companionLabel(companion)}: Aspect of ${aspect})` : undefined
 }
 const alphaAspectEntry = (c: SectionProps['c'], entries: ContentEntry[]) =>
@@ -478,6 +478,7 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
     const stats = companionStats(c, entries, companion.type, advancement, companion.id)
     return { companion, mountable: hasCompanionMountOption(c, stats?.mount) }
   })
+  const mountableCompanions = companionStatuses.filter(status => status.mountable)
   const grant = grantedFeatSpells(c, entries).find(spell => spell.source === 'Heroic Presence')
   const summonedUndead = c.summonedUndead
   const summonedFiend = c.summonedFiend
@@ -707,11 +708,12 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
       Inventive Offensive{' '}<ActiveSpellActions name="Inventive Offensive" actions={(ranksAt(c, entries).Crafting ?? 0) >= 2 ? 'Two Actions' : 'Three Actions'}>
         <InventiveOffensiveOptions c={c} entries={entries} save={save} />
       </ActiveSpellActions></> }] : []),
-    ...companionStatuses.filter(status => status.mountable).map(({ companion }) => ({
+    ...mountableCompanions.map(({ companion }) => ({
       name: `Mounted (${companionLabel(companion)})`,
       element: <label><input type="checkbox" aria-label={`Mounted on ${companionLabel(companion)}`}
         checked={c.mountedCompanionId === companion.id}
-        onChange={event => save(mountedCompanionChange(c, entries, event.target.checked ? companion.id : undefined))} /> Mounted</label>,
+        onChange={event => save(mountedCompanionChange(c, entries, event.target.checked ? companion.id : undefined))} />{' '}
+        {mountableCompanions.length > 1 ? `Mounted on ${companionLabel(companion)}` : 'Mounted'}</label>,
     })),
     ...(knowsSpell(c, entries, 'Spirit of the Beast') ? companionStatuses.map(({ companion }) => ({
       name: effectiveSpiritAspect(c, companion) === 'Alpha'
@@ -720,7 +722,8 @@ export function StatusesContent({ c, entries, save }: SectionProps) {
         {effectiveSpiritAspect(c, companion) === 'Alpha' ? <>
           <input type="checkbox" checked disabled aria-label={`Aspect of the Alpha: ${companionLabel(companion)} status`} />{' '}
           <EntryDescription name="Aspect of the Alpha" entry={alphaAspectEntry(c, entries)}
-            entries={entries} character={c} hideButtonActions deferDetails className="spell-action-button" />
+            entries={entries} character={c} hideButtonActions deferDetails className="spell-action-button" />{' '}
+          ({companionLabel(companion)})
         </> : <SpiritOfTheBeastOptions c={c} save={save} companionId={companion.id} />}
       </>,
     })) : []),

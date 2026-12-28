@@ -633,21 +633,22 @@ it('detects catalog-dependent background feat selections', () => {
     { name: 'Assurance', type: 'Skill Feat', level: 1, slot: backgroundSlot.key }] }, catalog)).toBe(false)
 })
 
-it('hides pack-only feats while multiple companions are disabled, including unmet-prerequisite browsing', () => {
+it('offers Lead the Pack with Additional Companion even under the single companion rule', () => {
   const previous = getSettings().singleAnimalCompanion
   const dedication = entry('feat', 'Beastmaster Dedication', { archetype: 'Beastmaster' }, 2, ['Archetype', 'Dedication'])
-  const pack = ['Lead the Pack', 'Pack Takedown'].map(name =>
-    entry('feat', name, { archetype: 'Beastmaster' }, 16, ['Archetype']))
+  const lead = entry('feat', 'Lead the Pack', { archetype: 'Beastmaster' }, 16, ['Archetype'])
   const c: Character = { ...base, className: 'Fighter', level: 20,
     feats: [{ name: dedication.name, type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' }] }
   const slot = { key: 'archetype:20:0', category: 'archetype' as const, level: 20 }
   try {
     updateSettings({ singleAnimalCompanion: true })
-    for (const includeUnmetPrerequisites of [false, true]) {
-      for (const feat of pack) expect(eligibleFeats([dedication, ...pack], c, slot, { includeUnmetPrerequisites })).not.toContain(feat)
-    }
+    expect(eligibleFeats([dedication, lead], c, slot)).not.toContain(lead)
+    expect(eligibleFeats([dedication, lead], c, slot, { includeUnmetPrerequisites: true })).toContain(lead)
+    const withAdditional = { ...c, feats: [...c.feats,
+      { name: 'Additional Companion', type: 'Archetype Feat', level: 4, slot: 'archetype:4:0' }] }
+    expect(eligibleFeats([dedication, lead], withAdditional, slot)).toContain(lead)
     updateSettings({ singleAnimalCompanion: false })
-    for (const feat of pack) expect(eligibleFeats([dedication, ...pack], c, slot)).toContain(feat)
+    expect(eligibleFeats([dedication, lead], withAdditional, slot)).toContain(lead)
   } finally { updateSettings({ singleAnimalCompanion: previous }) }
 })
 
