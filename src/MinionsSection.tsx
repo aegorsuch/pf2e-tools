@@ -3,7 +3,7 @@ import { Info, SourceNote } from './Info'
 import { EntryDescription } from './EntryDescription'
 import { unifiedLegionAllyAcBonus } from './builder'
 import { UNIFIED_LEGION_SHIELD } from './namedArmor'
-import { ADVANCED_TYPES, automaticCompanionEquipment, bardingOptions, companionEquipmentEntries, companionItemName, beastmasterSpecializationKey, companionAdvancement, companionAdvancementFor,
+import { ADVANCED_TYPES, automaticCompanionEquipment, bardingOptions, companionEquipmentEntries, companionFootwearSlotName, companionItemName, beastmasterSpecializationKey, companionAdvancement, companionAdvancementFor,
   companionStats, CONSTRUCT_STAGES, constructCompanionAdvancement, CONSTRUCT_COMPANION_ENTRY, CONSTRUCT_COMPANION_NAME, equippedBarding,
   hasConstructInnovation, isBadgerCompanion, minionFerocity, mountedCompanionChange, mountedSupportBenefit, specializationOptions } from './companions'
 import { ABILITY_LABEL, ABILITIES, activeFeatsNamed, armorClassBreakdown, classDifficultyClass, maxHp, spellDifficultyClass, classSpellSlots, classSpellcasting, featTakenLevel, isMagicHideActive, knowsSpell, languageAllowance, languageGroups, mechanicExocortexes, migrateAncestralLinguistics, oakenResilience, protectCompanionApplies, ranksAt, savingThrowBreakdown, signed, SWARM_TARGET_ID, spellDCText, summonedMounts, technomancerFirmwareLanguages, type SectionProps, type TotalBreakdown } from './builder'
@@ -542,12 +542,13 @@ function MinionFerocity({ c, ferocity, entries, active, onChange, companionName 
   </section>
 }
 
-export function CompanionEquipmentSlots({ c, companion, entries, save, size }: {
+export function CompanionEquipmentSlots({ c, companion, entries, save, size, hasMount = false }: {
   c: Character
   companion: NonNullable<Character['companions']>[number]
   entries: SectionProps['entries']
   save: SectionProps['save']
   size?: string
+  hasMount?: boolean
 }) {
   const options = [...companionEquipmentEntries(entries).filter(entry => entry.systems.some(system => c.systems.includes(system))
     && (!/\bbarding\b/i.test(entry.name) || /\bsaddle\b/i.test(entry.name))),
@@ -555,7 +556,7 @@ export function CompanionEquipmentSlots({ c, companion, entries, save, size }: {
   const selectedOther = Array.isArray(companion.equipment?.Other)
     ? companion.equipment.Other
     : companion.equipment?.Other ? [companion.equipment.Other] : []
-  const automatic = automaticCompanionEquipment(c, entries, companion)
+  const automatic = automaticCompanionEquipment(c, entries, companion, hasMount)
   const bySlot = (slot: CompanionEquipmentSlot, selectedIds: string[] = []) => {
     const matches = options.filter(entry => {
       const text = `${entry.name} ${entry.traits.join(' ')} ${String(entry.data.item_category ?? '')} ${String(entry.data.item_subcategory ?? '')}`
@@ -598,13 +599,14 @@ export function CompanionEquipmentSlots({ c, companion, entries, save, size }: {
       <EntryDescription name={itemName(entry?.name ?? item.name)} entry={entry} entries={entries} character={c} />
       {!entry && <span> (unavailable)</span>}
       {inactive && <small> (inactive)</small>}
-      {!locked && <button type="button" aria-label={`Remove ${companion.name || companion.type} ${slot}: ${entry?.name ?? item.name}`}
+      {!locked && <button type="button" aria-label={`Remove ${companion.name || companion.type} ${slot === 'Shoes' ? companionFootwearSlotName(companion.type, entry?.name ?? item.name) : slot}: ${itemName(entry?.name ?? item.name)}`}
         onClick={() => confirmRemoval(`"${entry?.name ?? item.name}"`, () =>
           slot === 'Other' ? updateOther(item, false) : update(slot, undefined))}>×</button>}
     </div>
   return <section className="col companion-equipment" aria-label={`${companion.name || companion.type} equipment`}>
     <h5>Equipment</h5>
     {COMPANION_EQUIPMENT_SLOTS.map(slot => {
+      if (slot === 'Saddle' && !hasMount) return null
       if (slot === 'Other') {
         const selectedIds = selectedOther.map(item => item.entryId)
         const slotOptions = bySlot(slot, selectedIds)
@@ -631,6 +633,7 @@ export function CompanionEquipmentSlots({ c, companion, entries, save, size }: {
       }
       const selected = companion.equipment?.[slot]
       const granted = automatic.find(item => item.slot === slot)?.entry
+      const slotLabel = slot === 'Shoes' ? companionFootwearSlotName(companion.type, granted?.name ?? selected?.name) : slot
       const slotOptions = bySlot(slot, selected ? [selected.entryId] : [])
       const selectedEntry = selected && (slot === 'Barding'
         ? equippedBarding(entries, c.level, selected, size) : slotOptions.find(entry => entry.id === selected.entryId))
@@ -638,7 +641,7 @@ export function CompanionEquipmentSlots({ c, companion, entries, save, size }: {
         const entry = slotOptions.find(option => option.id === event.target.value)
         if (entry) update(slot, { entryId: entry.id, name: entry.name, qty: 1 })
       }
-      const picker = <SearchableSelect aria-label={`${companion.name || companion.type} ${slot} equipment`}
+      const picker = <SearchableSelect aria-label={`${companion.name || companion.type} ${slotLabel} equipment`}
         value={slot === 'Barding' ? selectedEntry?.id ?? '' : ''}
         onClear={slot === 'Barding' && selectedEntry ? () => confirmRemoval(`"${selectedEntry.name}"`, () => update(slot, undefined)) : undefined}
         optionCount={slotOptions.length} optionLevel={value => slotOptions.find(option => option.id === value)?.level}
@@ -646,11 +649,11 @@ export function CompanionEquipmentSlots({ c, companion, entries, save, size }: {
           const entry = slotOptions.find(option => option.id === value)
           return entry && <EntryDescription name={itemName(entry.name)} entry={entry} entries={entries} character={c} buttonLabel="Details" deferDetails />
         }} onChange={choose}>
-        <option value="">{slot === 'Barding' ? 'None' : `Choose ${slot.toLowerCase()}...`}</option>
+        <option value="">{slot === 'Barding' ? 'None' : `Choose ${slotLabel.toLowerCase()}...`}</option>
         {slotOptions.map(entry => <option key={entry.id} value={entry.id}>{itemName(entry.name)}</option>)}
       </SearchableSelect>
       return <div key={slot} className="row companion-equipment-slot">
-        <strong>{slot}</strong>
+        <strong>{slotLabel}</strong>
         {slot === 'Barding'
           ? <>{selected && !selectedEntry && itemTag(slot, selected, selectedEntry)}{picker}</>
           : granted ? <>{itemTag(slot, { entryId: granted.id, name: granted.name, qty: 1 }, granted, true)}
@@ -1114,24 +1117,28 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                     <option value="">Choose advancement…</option>
                     {ADVANCED_TYPES.map(option => <option key={option}>{option}</option>)}
                   </SearchableSelect>
-                  {companionAdvances.advanced && c.feats.map((feat, featIndex) => {
-                    if (!isRepeatableCompanionSpecialization(feat.name) || featTakenLevel(feat) > c.level) return null
-                    const key = beastmasterSpecializationKey(feat, featIndex)
-                    const value = comp.beastmasterSpecializations?.[key] ?? ''
-                    const projected = { ...c, feats: c.feats.map((item, itemIndex) => ({ ...item,
-                      choice: isRepeatableCompanionSpecialization(item.name)
-                        ? comp.beastmasterSpecializations?.[beastmasterSpecializationKey(item, itemIndex)] : undefined })) }
-                    const options = specializationOptions(projected, entries, featIndex).filter(option => option !== 'Peerless Mascot')
-                    return <SearchableSelect key={key} aria-label={`Companion specialization ${featIndex + 1}: ${comp.name || comp.type}`}
-                      value={value} onChange={event => {
-                        if (event.target.value && !options.includes(event.target.value)) return
-                        update(comp.id, { beastmasterSpecializations: { ...comp.beastmasterSpecializations, [key]: event.target.value } })
-                      }}>
-                      <option value="">Choose specialization…</option>
-                      {value && !options.includes(value) && <option value={value} disabled>{value} (unavailable)</option>}
-                      {options.map(option => <option key={option}>{option}</option>)}
-                    </SearchableSelect>
-                  })}
+                  {companionAdvances.advanced && c.feats.map((feat, featIndex) => ({ feat, featIndex }))
+                    .filter(({ feat }) => isRepeatableCompanionSpecialization(feat.name) && featTakenLevel(feat) <= c.level)
+                    .map(({ feat, featIndex }) => {
+                      const key = beastmasterSpecializationKey(feat, featIndex)
+                      return { featIndex, key, value: comp.beastmasterSpecializations?.[key] ?? '' }
+                    })
+                    .sort((a, b) => Number(!a.value) - Number(!b.value) || a.value.localeCompare(b.value))
+                    .map(({ featIndex, key, value }) => {
+                      const projected = { ...c, feats: c.feats.map((item, itemIndex) => ({ ...item,
+                        choice: isRepeatableCompanionSpecialization(item.name)
+                          ? comp.beastmasterSpecializations?.[beastmasterSpecializationKey(item, itemIndex)] : undefined })) }
+                      const options = specializationOptions(projected, entries, featIndex).filter(option => option !== 'Peerless Mascot')
+                      return <SearchableSelect key={key} aria-label={`Companion specialization ${featIndex + 1}: ${comp.name || comp.type}`}
+                        value={value} onChange={event => {
+                          if (event.target.value && !options.includes(event.target.value)) return
+                          update(comp.id, { beastmasterSpecializations: { ...comp.beastmasterSpecializations, [key]: event.target.value } })
+                        }}>
+                        <option value="">Choose specialization…</option>
+                        {value && !options.includes(value) && <option value={value} disabled>{value} (unavailable)</option>}
+                        {options.map(option => <option key={option}>{option}</option>)}
+                      </SearchableSelect>
+                    })}
                 </div>}
                 {stats ? <>
                   {stats.auspice && <div className="row">
@@ -1244,7 +1251,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                     {stats.paleHorse && <div><small>Resistance</small> {stats.paleHorse.damage} {stats.paleHorse.resistance} (Pale Horse).
                       Creatures touching or hitting the steed with an adjacent melee Strike take {stats.paleHorse.retaliation} {stats.paleHorse.damage.toLowerCase()} damage.</div>}
                   </section>
-                  <CompanionEquipmentSlots c={c} companion={comp} entries={companionEntries} size={stats.size} save={save} />
+                  <CompanionEquipmentSlots c={c} companion={comp} entries={companionEntries} size={stats.size} hasMount={stats.mount} save={save} />
                   {maneuvers.length > 0 && <section className="companion-actions">
                       <h5>Maneuvers</h5>
                       <div className="familiar-abilities">
@@ -1269,7 +1276,8 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                             </ActiveSpellActions>
                             : maneuver.damage ? <DamageRoll key={`${maneuver.damage.dice}d${maneuver.damage.sides}`}
                             name={maneuver.name} damage={maneuver.damage} actions={maneuver.actions} showFormula
-                            {...(maneuver.name === 'Primal Howl' || maneuver.name === 'Vicious Rend' ? { preserveDamage: true, resultOnButton: true, omitDamageLabel: true } : {})}
+                            {...(['Primal Howl', 'Vicious Rend', 'Sinking Jaws'].includes(maneuver.name)
+                              ? { preserveDamage: true, resultOnButton: true, omitDamageLabel: true } : {})}
                             toggleResult={maneuver.name === 'Primal Howl' || maneuver.name === 'Vicious Rend' || maneuver.name === 'Sinking Jaws'} />
                             : maneuver.actions ? <ActionIcon actions={maneuver.actions} showOther />
                             : <small>Action cost unavailable</small>}

@@ -131,11 +131,15 @@ export function minionFerocity(c: Character) {
   return { temporaryHp: activeFeatsNamed(c, 'Undying Ferocity').length ? c.level : 0 }
 }
 
-// Horseshoes are renamed for companions that aren't equines
+const birdCompanion = (type: string) => /\b(?:bird|eagle|hawk|falcon|owl|vulture|raven|crow|parrot|condor|osprey)\b/i.test(type)
 export const companionItemName = (type: string, name: string) =>
-  /\b(?:horse|pony|ponies|mule|donkey)\b/i.test(type) ? name : name.replace(/\bHorseshoes\b/g, 'Paw Guards')
+  /\b(?:horse|pony|ponies|mule|donkey)\b/i.test(type) ? name
+    : name.replace(/\bHorseshoes\b/g, birdCompanion(type) ? 'Talon Guards' : 'Paw Guards')
 
-export function automaticCompanionEquipment(c: Character, entries: ContentEntry[], companion: NonNullable<Character['companions']>[number]) {
+export const companionFootwearSlotName = (type: string, itemName?: string) =>
+  birdCompanion(type) ? 'Talons' : itemName && /\bPaw Guards\b/i.test(companionItemName(type, itemName)) ? 'Paws' : 'Shoes'
+
+export function automaticCompanionEquipment(c: Character, entries: ContentEntry[], companion: NonNullable<Character['companions']>[number], hasMount = false) {
   if (!getSettings().automaticGear || !c.systems.includes('pf2e') || companion.type === CONSTRUCT_COMPANION_NAME) return []
   const wanted = [
     { slot: 'Other' as const, name: 'Steadyfoot Tassel', level: 2 },
@@ -145,7 +149,7 @@ export function automaticCompanionEquipment(c: Character, entries: ContentEntry[
     { slot: 'Collar' as const, name: 'Collar of Empathy', level: 9 },
   ]
   return wanted.flatMap(item => {
-    if (c.level < item.level) return []
+    if (c.level < item.level || item.slot === 'Saddle' && !hasMount) return []
     const entry = companionEquipmentEntries(entries).find(candidate => candidate.name === item.name
       && candidate.systems.includes('pf2e'))
     return entry ? [{ slot: item.slot, entry }] : []

@@ -312,7 +312,7 @@ it('opens Sinking Jaws details and rolls its flat piercing damage', () => {
   expect(markup).not.toContain('Sinking Jaws details')
   expect(markup).toContain('aria-label="Roll Sinking Jaws: Damage"')
   expect(markup).toContain('title="Single Action; Damage: 12 piercing"')
-  expect(markup).toMatch(/aria-label="Roll Sinking Jaws: Damage"[^>]*>[\s\S]*?aria-label="Single Action"[\s\S]*?Damage: 12 piercing damage<\/small><\/button>/)
+  expect(markup).toMatch(/aria-label="Roll Sinking Jaws: Damage"[^>]*>[\s\S]*?aria-label="Single Action"[\s\S]*?12 Piercing<\/small><\/button>/)
   expect(markup).toContain('This companion has a creature grabbed or restrained with its jaws or fangs')
 })
 
@@ -2036,11 +2036,56 @@ it('keeps replaced companion gear inactive without deleting the saved choice', (
   expect(html).toContain('Alacritous Paw Guards (Greater)')
   expect(html).toContain('Paw Guards of Speed</button>')
   expect(html).toContain('(inactive)')
-  expect(findButton(tree(), 'Remove Buddy Shoes: Horseshoes of Speed')).toBeDefined()
-  expect(findButton(tree(), 'Remove Buddy Shoes: Alacritous Horseshoes (Greater)')).toBeUndefined()
+  expect(findButton(tree(), 'Remove Buddy Paws: Paw Guards of Speed')).toBeDefined()
+  expect(findButton(tree(), 'Remove Buddy Paws: Alacritous Paw Guards (Greater)')).toBeUndefined()
   expect(companion.equipment.Shoes.name).toBe('Horseshoes of Speed')
   updateSettings({ automaticGear: false })
   expect(renderToStaticMarkup(tree())).not.toContain('(inactive)')
+})
+
+it('labels companion footwear by anatomy and hides saddles without the mount ability', () => {
+  const previous = getSettings().automaticGear
+  onTestFinished(() => updateSettings({ automaticGear: previous }))
+  updateSettings({ automaticGear: true })
+  const item = (id: string, name: string): ContentEntry => ({ id, name, kind: 'item', systems: ['pf2e'],
+    source: 'official', level: 7, traits: [], description: '', data: { item_subcategory: 'Companion Items' },
+    effects: [], updatedAt: 0 })
+  const shoes = item('shoes', 'Alacritous Horseshoes')
+  const saddle = item('saddle', 'Swiftmount Saddle')
+  const animal = (type: string, mount = false): ContentEntry => ({ id: type, name: type, kind: 'companion', systems: ['pf2e'],
+    source: 'official', level: 1, traits: ['Animal'], description: '', data: { size: 'Large', hp: 8, speed_raw: '30 feet', mount },
+    effects: [], updatedAt: 0 })
+  const c: Character = { id: 'anatomy', name: 'Test', systems: ['pf2e'], level: 7,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    companions: [{ id: 'pet', type: 'Bird', name: '', equipment: {
+      Saddle: { entryId: saddle.id, name: saddle.name, qty: 1 },
+    } }] }
+  const render = (character: Character, entry: ContentEntry) =>
+    renderToStaticMarkup(<MinionsSection c={character} entries={[entry, shoes, saddle]} save={() => {}} />)
+  const bird = render(c, animal('Bird'))
+  expect(bird).toContain('<strong>Talons</strong>')
+  expect(bird).toContain('Alacritous Talon Guards')
+  expect(bird).not.toContain('<strong>Saddle</strong>')
+  expect(bird).not.toContain('Swiftmount Saddle')
+  expect(c.companions![0].equipment!.Saddle!.name).toBe('Swiftmount Saddle')
+  const bear = { ...c, companions: [{ ...c.companions![0], type: 'Bear' }] }
+  const bearMarkup = render(bear, animal('Bear'))
+  expect(bearMarkup).toContain('<strong>Paws</strong>')
+  expect(bearMarkup).toContain('Alacritous Paw Guards')
+  expect(bearMarkup).not.toContain('Swiftmount Saddle')
+  const horse = { ...c, companions: [{ ...c.companions![0], type: 'Horse' }] }
+  const horseMarkup = render(horse, animal('Horse', true))
+  expect(horseMarkup).toContain('<strong>Shoes</strong>')
+  expect(horseMarkup).toContain('Alacritous Horseshoes')
+  expect(horseMarkup).toContain('<strong>Saddle</strong>')
+  expect(horseMarkup).toContain('Swiftmount Saddle')
+  const rider = { ...bear, feats: [{ name: 'Rider', type: 'Class Feat', level: 1 }] }
+  expect(render(rider, animal('Bear'))).toContain('<strong>Saddle</strong>')
+  updateSettings({ automaticGear: false })
+  const unequippedBird = { ...c, companions: [{ id: 'pet', type: 'Bird', name: '' }] }
+  expect(render(unequippedBird, animal('Bird'))).toContain('aria-label="Bird Talons equipment"')
+  expect(render(bear, animal('Bear'))).not.toContain('Swiftmount Saddle')
 })
 
 it('makes Badger Rage actionable and tracks it only on Badger companions', () => {
@@ -2890,6 +2935,26 @@ it('advances additional Beastmaster companions with independent choices', () => 
   expect(html).toContain('<span>Racer</span>')
   expect(html).toContain('<span>Nimble</span>')
   expect(html).toContain('<span>Ambusher</span>')
+  c = { ...c, feats: [...c.feats,
+    { name: 'Specialized Beastmaster Companion', type: 'Archetype Feat', level: 14, slot: 'archetype:16:0' },
+    { name: 'Specialized Beastmaster Companion', type: 'Archetype Feat', level: 14, slot: 'archetype:16:1' },
+    { name: 'Specialized Beastmaster Companion', type: 'Archetype Feat', level: 14, slot: 'archetype:16:2' },
+  ], companions: c.companions!.map(comp => comp.id === 'two' ? { ...comp,
+    beastmasterSpecializations: { 'archetype:14:0': 'Ambusher', 'archetype:16:0': 'Racer',
+      'archetype:16:1': 'Daredevil' } } : comp) }
+  const sorted = renderToStaticMarkup(tree())
+  const ambusher = sorted.indexOf('aria-label="Companion specialization 3: Second"')
+  const daredevil = sorted.indexOf('aria-label="Companion specialization 5: Second"')
+  const racer = sorted.indexOf('aria-label="Companion specialization 4: Second"')
+  const empty = sorted.indexOf('aria-label="Companion specialization 6: Second"')
+  expect(ambusher).toBeGreaterThan(-1)
+  expect(ambusher).toBeLessThan(daredevil)
+  expect(daredevil).toBeLessThan(racer)
+  expect(racer).toBeLessThan(empty)
+  findSelect(tree(), 'Companion specialization 5: Second')!({ target: { value: 'Bully' } })
+  expect(c.companions?.[1].beastmasterSpecializations).toEqual({ 'archetype:14:0': 'Ambusher',
+    'archetype:16:0': 'Racer', 'archetype:16:1': 'Bully' })
+  expect(c.feats[2].choice).toBe('Ambusher')
   c = { ...c, level: 7 }
   expect(renderToStaticMarkup(tree())).not.toContain('Companion advancement: Second')
   expect(renderToStaticMarkup(tree())).not.toContain('<span>Savage</span>')
