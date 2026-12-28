@@ -879,8 +879,9 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
   const companionGrant = faithfulSteed ? 'Faithful Steed'
     : activeFeatsNamed(c, "Commander's Companion").length > 0 ? "Commander's Companion"
       : animalCompanionGrant ? 'Animal Companion' : beastmaster ? 'Beastmaster Dedication' : undefined
-  const companionLimit = beastmaster && !getSettings().singleAnimalCompanion ? Math.min(4, (animalCompanionGrant || faithfulSteed ? 1 : 0) + 1
-    + activeFeatsNamed(c, 'Additional Companion').length) : 1
+  const additionalCompanions = activeFeatsNamed(c, 'Additional Companion').length
+  const companionLimit = beastmaster ? Math.min(4, (getSettings().singleAnimalCompanion ? 1
+    : (animalCompanionGrant || faithfulSteed ? 1 : 0) + 1) + additionalCompanions) : 1
   const needsCompanionOptions = companions.length === 0 && !!companionGrant
     || companions.length > 0 && companions.length < companionLimit
   const types = needsCompanionOptions || companions.length > 0 ? companionTypes(companionEntries) : []

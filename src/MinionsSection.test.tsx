@@ -2860,6 +2860,8 @@ it('grants a Beastmaster Dedication companion and extra companions only with Add
   expect(findSelect(MinionsContent({ c, entries: [wolf], save }), 'Choose additional companion')).toBeUndefined()
   updateSettings({ singleAnimalCompanion: true })
   c = { ...c, companions: c.companions!.slice(0, 1), feats: [...c.feats, { name: 'Additional Companion', type: 'Archetype Feat', level: 6 }] }
+  expect(findSelect(MinionsContent({ c, entries: [wolf], save }), 'Choose additional companion')).toBeDefined()
+  c = { ...c, feats: c.feats.filter(feat => feat.name !== 'Additional Companion') }
   expect(findSelect(MinionsContent({ c, entries: [wolf], save }), 'Choose additional companion')).toBeUndefined()
 })
 

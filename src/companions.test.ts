@@ -935,24 +935,12 @@ describe('animal companions', () => {
     expect(options).not.toContain(druid)
   })
 
-  it('hides multi-companion-only Beastmaster feats under the single companion rule', () => {
-    const call = entry('feat', "Beastmaster's Call", {}, 12, ['Archetype'])
-    expect(eligibleFeats([call], { ...base, level: 12 }, { key: 'archetype:12:0', category: 'archetype' as const, level: 12 })).not.toContain(call)
-    const extra = entry('feat', 'Additional Companion', {}, 4, ['Archetype'])
-    const swift = entry('feat', 'Swift Guardian', {}, 4, ['Archetype'])
-    const slot = { key: 'archetype:4:0', category: 'archetype' as const, level: 4 }
-    const out = eligibleFeats([extra, swift], { ...base, level: 4 }, slot)
-    expect(out).not.toContain(extra)
-    expect(out).not.toContain(swift)
-    for (const name of ['Lead the Pack', 'Pack Takedown']) {
-      const pack = entry('feat', name, {}, 16, ['Archetype'])
-      const character = { ...base, level: 20 }
-      const packSlot = { key: 'archetype:20:0', category: 'archetype' as const, level: 20 }
-      expect(eligibleFeats([pack], character, packSlot)).not.toContain(pack)
-      expect(eligibleFeats([pack], character, packSlot, { includeUnmetPrerequisites: true })).not.toContain(pack)
-      expect(featSelectionPrerequisiteChecker(character, [pack], packSlot)(pack).missing)
-        .toContain('Disable Multiple Animal Companions must be disabled')
-    }
+  it('offers multi-companion Beastmaster feats under the single companion rule', () => {
+    const slot = { key: 'archetype:20:0', category: 'archetype' as const, level: 20 }
+    const feats = ['Additional Companion', 'Swift Guardian', "Beastmaster's Call", 'Lead the Pack', 'Pack Takedown']
+      .map(name => entry('feat', name, {}, 4, ['Archetype']))
+    const out = eligibleFeats(feats, { ...base, level: 20 }, slot)
+    for (const feat of feats) expect(out).toContain(feat)
   })
 
   it('gates attack-specific Beastmaster feats by the companion and grants their maneuvers', () => {

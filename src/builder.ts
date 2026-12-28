@@ -2338,9 +2338,6 @@ export function featSelectionPrerequisiteChecker(c: Character, entries: ContentE
     }
     const companionRequirement = beastmasterRequirementMissing(character, entries, entry.name)
     if (companionRequirement) missing.push(companionRequirement)
-    if (getSettings().singleAnimalCompanion && ['Lead the Pack', 'Pack Takedown'].includes(entry.name)) {
-      missing.push('Disable Multiple Animal Companions must be disabled')
-    }
     if (getSettings().singleAnimalCompanion
       && ['Incredible Beastmaster Companion', 'Incredible Mount', 'Splendid Companion', 'Specialized Beastmaster Companion', 'Specialized Mount', 'Specialized Companion'].includes(entry.name)) {
       const advancement = companionAdvancement(character)
@@ -2713,7 +2710,6 @@ export function eligibleFeats(entries: ContentEntry[], c: Character, slot: Plann
       && (!['Incredible Beastmaster Companion', 'Incredible Mount'].includes(e.name)
         || c.feats.some(feat => feat.slot === slot.key && feat.name === e.name) || !hasSplendidCompanion())
       && !(/^(?:Animal Companion|Animal Empathy|Heal Animal|Incredible Companion|Incredible Mount|Incredible Beastmaster Companion|Mature Animal Companion|Mature Beastmaster Companion|Impressive Mount|Loyal Warhorse|Battle-Tested Companion|Imposing Destrier|Battle-Hardened Companion|Side by Side)\b/.test(e.name) && duplicatesOwnedAbility(c, entries, e, slot))
-      && !(getSettings().singleAnimalCompanion && /^(?:Additional Companion|Swift Guardian|Beastmaster's Call|Lead the Pack|Pack Takedown)\b/.test(e.name))
       && (e.name !== 'Order Explorer' || orderExplorerOk || c.feats.some((f) => f.slot === slot.key && f.name === e.name))
       && (e.name !== 'Versatile Racket' || !!featChoiceOptions(e.name, c, entries, slot.key)?.length
         || c.feats.some(feat => feat.slot === slot.key && feat.name === e.name))
