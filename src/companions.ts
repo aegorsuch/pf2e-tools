@@ -1,6 +1,6 @@
 import { activeFeatsNamed, byName, canopyCrawlerAffects, companionSpellTarget, deitySanctification, enlargeCompanionSize, featTakenLevel, isMagicHideActive, isSpellActive, knowsSpell, parryBonus, proficiencyBonus, protectCompanionApplies, raisedShieldBonus, shieldRaised, signed, unifiedLegionAllyAcBonus, type Ability } from './builder'
 import { beastmasterAbilities } from './beastmasterFeats'
-import { companionProgressionStage, isCompanionAdvancement, isCompanionSpecialization } from './featChoices'
+import { companionProgressionStage, isCompanionAdvancement, isCompanionSpecialization, isRepeatableCompanionSpecialization } from './featChoices'
 import { characterSize } from './heritages'
 import type { Character, CompanionEquipment, ContentEntry } from './types'
 import { getSettings } from './settings'
@@ -250,15 +250,15 @@ export function companionAdvancementFor(c: Character, index: number) {
   const active = c.feats.filter(feat => featTakenLevel(feat) <= c.level)
   const ownMature = active.some(feat => feat.name === 'Mature Beastmaster Companion')
   const mature = ownMature || inherited.mature
-  const ownAdvanced = ownMature && active.some(feat => feat.name === 'Incredible Beastmaster Companion')
+  const ownAdvanced = (ownMature && active.some(feat => feat.name === 'Incredible Beastmaster Companion') || inherited.advanced)
     ? companion?.beastmasterAdvancement : undefined
   const advanced = ownAdvanced ?? inherited.advanced
   const own = ownAdvanced ? [...new Set(c.feats.flatMap((feat, featIndex) => {
-    if (feat.name !== 'Specialized Beastmaster Companion' || featTakenLevel(feat) > c.level) return []
+    if (!isRepeatableCompanionSpecialization(feat.name) || featTakenLevel(feat) > c.level) return []
     const choice = companion?.beastmasterSpecializations?.[beastmasterSpecializationKey(feat, featIndex)]
     return choice && choice !== 'Auspice' && choice !== 'Peerless Mascot' ? [choice] : []
   }))] : []
-  const specializations = [...new Set([...own, ...(advanced ? inherited.specializations : [])])].slice(0, MAX_SPECIALIZATIONS)
+  const specializations = [...new Set(own)].slice(0, MAX_SPECIALIZATIONS)
   return { mature, advanced, specializations }
 }
 

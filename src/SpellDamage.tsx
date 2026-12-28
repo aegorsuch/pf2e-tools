@@ -970,7 +970,7 @@ export function DamageRoll({ name, damage, actions, showLabel, showFormula, disa
         setResult(preserveDamage ? { damage, result: rolled } : rolled)
       }}>
       {resultOnButton && result !== undefined
-        ? <span aria-live="polite">{buttonLabel ?? (omitLabel ? '' : displayedDamage.label)}<DamageResultText damage={resultDamage} separator=" + " showPrimaryLabel={false}
+        ? <span aria-live="polite">{actions && <ActionIcon actions={actions} />}{buttonLabel ?? (omitLabel ? '' : displayedDamage.label)}<DamageResultText damage={resultDamage} separator=" + " showPrimaryLabel={false}
           result={displayedResult!} />
           {!!displayedDamage.unrolled?.length && ` + ${displayedDamage.unrolled.join(' + ')}`}
           {mergedDamage.bloodRageBleed && (omitDamageLabel

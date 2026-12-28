@@ -7,7 +7,7 @@ import { ADVANCED_TYPES, automaticCompanionEquipment, bardingOptions, companionE
   companionStats, CONSTRUCT_STAGES, constructCompanionAdvancement, CONSTRUCT_COMPANION_ENTRY, CONSTRUCT_COMPANION_NAME, equippedBarding,
   hasConstructInnovation, isBadgerCompanion, minionFerocity, mountedCompanionChange, mountedSupportBenefit, specializationOptions } from './companions'
 import { ABILITY_LABEL, ABILITIES, activeFeatsNamed, armorClassBreakdown, classDifficultyClass, maxHp, spellDifficultyClass, classSpellSlots, classSpellcasting, featTakenLevel, isMagicHideActive, knowsSpell, languageAllowance, languageGroups, mechanicExocortexes, migrateAncestralLinguistics, oakenResilience, protectCompanionApplies, ranksAt, savingThrowBreakdown, signed, SWARM_TARGET_ID, spellDCText, summonedMounts, technomancerFirmwareLanguages, type SectionProps, type TotalBreakdown } from './builder'
-import { adoptedAncestryText, isCompanionAdvancement, isCompanionSpecialization, selectedFeatEntry } from './featChoices'
+import { adoptedAncestryText, isCompanionAdvancement, isCompanionSpecialization, isRepeatableCompanionSpecialization, selectedFeatEntry } from './featChoices'
 import { ActiveSpellActions, CompanionSpellOptions, SpiritOfTheBeastOptions } from './SpellsSection'
 import { ActionIcon } from './ActionIcon'
 import { AttackRollButton } from './AttackRollButton'
@@ -1038,7 +1038,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                   description: stats.maneuverDescription || 'Description unavailable from Archives of Nethys.' }] : []),
                 ...(stats?.beastmasterManeuvers ?? []).map(maneuver => ({ ...maneuver, traits: maneuver.traits ?? '', requirements: maneuver.requirements,
                   damage: maneuver.damage })),
-                ...(stats?.primalHowl ? [{ name: 'Primal Howl', actions: 'Two Actions', traits: 'Primal, sonic',
+                ...(stats?.primalHowl ? [{ name: 'Primal Howl', actions: 'Two Actions', traits: '',
                   requirements: undefined,
                   damage: { label: 'Damage', dice: parseInt(stats.primalHowl, 10), sides: 6, type: 'sonic' },
                   description: `Once per hour: 30-foot cone, ${stats.primalHowl} sonic damage, basic Fortitude save against your spell DC; frightened 1 on a failure or frightened 2 on a critical failure. The fright is an emotion, fear, and mental effect.` }] : []),
@@ -1105,7 +1105,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                   </div>
                 )}
                 {!isConstruct && index > 0 && companionAdvances.mature
-                  && !!activeFeatsNamed(c, 'Incredible Beastmaster Companion').length && <div className="row companion-choices">
+                  && (!!activeFeatsNamed(c, 'Incredible Beastmaster Companion').length || !!companionAdvancement(c).advanced) && <div className="row companion-choices">
                   <SearchableSelect aria-label={`Companion advancement: ${comp.name || comp.type}`} value={comp.beastmasterAdvancement ?? ''}
                     onChange={event => {
                       const choice = ADVANCED_TYPES.find(type => type === event.target.value)
@@ -1115,11 +1115,11 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                     {ADVANCED_TYPES.map(option => <option key={option}>{option}</option>)}
                   </SearchableSelect>
                   {companionAdvances.advanced && c.feats.map((feat, featIndex) => {
-                    if (feat.name !== 'Specialized Beastmaster Companion' || featTakenLevel(feat) > c.level) return null
+                    if (!isRepeatableCompanionSpecialization(feat.name) || featTakenLevel(feat) > c.level) return null
                     const key = beastmasterSpecializationKey(feat, featIndex)
                     const value = comp.beastmasterSpecializations?.[key] ?? ''
                     const projected = { ...c, feats: c.feats.map((item, itemIndex) => ({ ...item,
-                      choice: item.name === 'Specialized Beastmaster Companion'
+                      choice: isRepeatableCompanionSpecialization(item.name)
                         ? comp.beastmasterSpecializations?.[beastmasterSpecializationKey(item, itemIndex)] : undefined })) }
                     const options = specializationOptions(projected, entries, featIndex).filter(option => option !== 'Peerless Mascot')
                     return <SearchableSelect key={key} aria-label={`Companion specialization ${featIndex + 1}: ${comp.name || comp.type}`}

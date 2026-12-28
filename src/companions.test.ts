@@ -182,8 +182,11 @@ describe('animal companions', () => {
     expect(companionAdvancementFor({ ...c, level: 7 }, 1)).toEqual({ mature: true, advanced: undefined, specializations: [] })
     expect(companionAdvancementFor({ ...c, feats: [feat('Mature Animal Companion')] }, 1))
       .toEqual({ mature: true, advanced: undefined, specializations: [] })
-    expect(companionAdvancementFor({ ...c, feats: [feat('Incredible Companion (Ranger)', 'Nimble'), feat('Specialized Companion', 'Ambusher')] }, 1))
-      .toMatchObject({ mature: true, advanced: 'Nimble', specializations: ['Ambusher'] })
+    const ranger = [feat('Mature Animal Companion'), feat('Incredible Companion (Ranger)', 'Nimble'), feat('Specialized Companion', 'Ambusher', 's')]
+    expect(companionAdvancementFor({ ...c, feats: ranger }, 1)).toMatchObject({ mature: true, specializations: [] })
+    expect(companionAdvancementFor({ ...c, feats: ranger, companions: [c.companions![0],
+      { ...c.companions![1], beastmasterAdvancement: 'Savage', beastmasterSpecializations: { s: 'Racer' } }] }, 1))
+      .toMatchObject({ advanced: 'Savage', specializations: ['Racer'] })
   })
   it('shares an active parry only with the selected mount when Mounted Parry is active', () => {
     const weapon = entry('weapon', 'Parrying Sword', { weapon_type: 'Melee', hands: 1 }, 0, ['Parry'])
