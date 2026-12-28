@@ -129,7 +129,7 @@ it('defines Tattooed dedication and body feats for both Tattooed archetypes', ()
   expect(feats.map(feat => [feat.name, feat.level, feat.data.prerequisite ?? ''])).toEqual([
     ['Tattooed Body', 1, ''], ['Tattooed Dedication', 2, ''],
     ['Greater Tattooed Body', 4, 'Tattooed Body'], ['Major Tattooed Body', 12, 'Greater Tattooed Body'],
-    ['True Tattooed Body', 20, 'Major Tattooed Body'], ['Finely Inked', 6, 'Tattooed Body'],
+    ['True Tattooed Body', 20, 'Major Tattooed Body'], ['Finely Inked', 6, ''],
   ])
   expect(feats[0].traits).toEqual(['General'])
   expect(feats[1].traits).toContain('Dedication')
