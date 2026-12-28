@@ -317,6 +317,13 @@ function MinionArmorClass({ c, entries = [], ac, protectedByCompanion = false, s
   </span>
 }
 
+function MinionSpeed({ speed, note, children }: { speed: string; note?: ReactNode; children?: ReactNode }) {
+  const display = speed.replace(/(^|,\s*)(?:(climb|fly|swim|burrow)\s+)?(\d+)\s+(?:feet|ft)\b/gi,
+    (_, prefix: string, movement: string | undefined, feet: string) =>
+      `${prefix}${movement ? `${movement[0].toUpperCase()}${movement.slice(1).toLowerCase()} ` : ''}${feet}`)
+  return <section className="companion-actions"><div className="minion-speed"><h5>Speed</h5> {display}{note}</div>{children}</section>
+}
+
 function SwarmkeeperSwarm({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
   const has = (name: string) => activeFeatsNamed(c, name).length > 0
   const dc = Math.max(classDifficultyClass(c, entries) ?? 0, spellDifficultyClass(c, entries) ?? 0)
@@ -365,7 +372,7 @@ function SwarmkeeperSwarm({ c, entries }: Pick<SectionProps, 'c' | 'entries'>) {
       <div><small>Immunities</small> grappled, prone, restrained, mental effects that target only a specific number of creatures</div>
     </section>
     <section className="companion-actions"><h5>Special</h5><div>{specials.join(', ')}</div></section>
-    <section className="companion-actions"><h5>Speed</h5><div>{speeds.join(', ')}</div></section>
+    <MinionSpeed speed={speeds.join(', ')} />
   </details>
 }
 
@@ -394,7 +401,7 @@ function SummonedCreature({ name, displayName = name, protectedByCompanion = fal
     </div>{creature.resistances && <div>Resistances {creature.resistances}</div>}</section>
     <section className="companion-actions"><h5>Senses</h5><div><small>Perception</small> <b>{signed(creature.perception)}</b> · {formatSenses(creature.senses)}</div></section>
     <section className="companion-actions"><h5>Skills</h5>{creature.skills.map(skill => <div key={skill}>{skill}</div>)}</section>
-    <section className="companion-actions"><h5>Speed</h5><div>{creature.speed}</div></section>
+    <MinionSpeed speed={creature.speed} />
     {creature.languages && <section className="companion-actions"><h5>Languages</h5><div>{creature.languages}</div></section>}
     <section className="companion-actions"><h5>Special</h5>{creature.specials.map(special =>
       <div key={special.name} className="companion-action">
@@ -426,7 +433,7 @@ export function SummonedFiendCard({ fiend, save, c, entries = [], plant = false,
       {fiend.weaknesses && <div>Weaknesses {fiend.weaknesses}</div>}</section>
     <section className="companion-actions"><h5>Senses</h5><div><small>Perception</small> <b>{bonus(fiend.perception)}</b> · {formatSenses(fiend.senses)}</div></section>
     <section className="companion-actions"><h5>Skills</h5><div>{fiend.skills}</div></section>
-    <section className="companion-actions"><h5>Speed</h5><div>{fiend.speed}</div></section>
+    <MinionSpeed speed={fiend.speed} />
     <a href={fiend.url} target="_blank" rel="noreferrer">{fiend.name} abilities and statistics</a>
     <button type="button" aria-label={`Dismiss summoned ${fiend.name}`} onClick={() => confirmRemoval(`summoned ${fiend.name}`, () => save(plant
       ? { summonedPlant: undefined, ...(c?.mountedSummon === `plant:${fiend.id}` ? { mountedSummon: undefined } : {}) }
@@ -956,7 +963,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
           <section className="companion-actions"><h5>Defenses</h5><div className="gear-stats">
             <span><small>Hit Points</small><b>10</b></span><MinionArmorClass c={c} entries={entries} ac={20} /></div>
             <div>Automatically fails all saves; disappears at 0 Hit Points.</div></section>
-          <section className="companion-actions"><h5>Speed</h5><div>40 feet</div></section>
+          <MinionSpeed speed="40 feet" />
           <a href="https://2e.aonprd.com/Spells.aspx?ID=1594" target="_blank" rel="noreferrer">Marvelous Mount spell</a>
           <button type="button" aria-label="Dismiss Marvelous Mount" onClick={() => confirmRemoval('Marvelous Mount', () => save({
             activeSpells: c.activeSpells?.filter(spell => spell !== 'Marvelous Mount'),
@@ -1330,14 +1337,11 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                       </div></div>
                     })}</div> : <div>None</div>}
                   </section>
-                  <section className="companion-actions">
-                    <h5>Speed</h5>
-                    <div><span>{displaySpeed}{stats.speedBonuses.length > 0
+                  <MinionSpeed speed={displaySpeed ?? ''} note={<>{stats.speedBonuses.length > 0
                       && <SourceNote source="Speed" note={stats.speedBonuses.map(bonus => `${signed(bonus.feet)} ${bonus.source}`).join(', ')} />}
-                      {stats.canopyCrawler && !flies && <SourceNote source="Canopy Crawler" note="Climb Speed equal to highest Speed." />}</span></div>
-                    {stats.ignoreAllDifficultTerrain ? <small>Ignores difficult terrain and greater difficult terrain (Apex Companion).</small>
-                      : stats.ignoreDifficultTerrain > 0 && <small>Ignores the first {stats.ignoreDifficultTerrain} feet of difficult terrain each turn (Chiardmar Steed).</small>}
-                  </section>
+                      {stats.canopyCrawler && !flies && <SourceNote source="Canopy Crawler" note="Climb Speed equal to highest Speed." />}</>}>
+                    {stats.ignoreAllDifficultTerrain && <small>Ignores difficult terrain and greater difficult terrain (Apex Companion).</small>}
+                  </MinionSpeed>
                   {stats.support && <section className="companion-actions">
                     <div className="familiar-ability">
                       <div className="familiar-ability-title">
@@ -1687,16 +1691,15 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
             </SearchableSelect>,
           })}
           </section>
-          <section className="companion-actions">
-          <h5>Speed</h5><div>{familiarEffects.speeds.map(speed =>
-            `${speed.movement === 'Land' ? '' : `${speed.movement} `}${speed.feet} feet`).join(', ')}</div>
+          <MinionSpeed speed={familiarEffects.speeds.map(speed =>
+            `${speed.movement === 'Land' ? '' : `${speed.movement} `}${speed.feet} feet`).join(', ')}>
           {!getSettings().familiarFastMovementAllSpeeds && movementAbilities.some(ability => ability.toLowerCase() === 'fast movement') && baseSpeeds.length > 1 && <label>Fast Movement{' '}
             <select aria-label={`${familiarLabel} Fast Movement speed`} value={selectedSpeed}
               onChange={event => saveAbilityOptions({ fastMovement: event.target.value })}>
               {baseSpeeds.map(speed => <option key={speed.movement} value={speed.movement}>{speed.movement} ({speed.feet} feet)</option>)}
             </select>
           </label>}
-          </section>
+          </MinionSpeed>
           {!isAquatic && c.className === 'Witch' && activeFeatsNamed(c, 'Rites of Transfiguration').length > 0 && (() => {
             const spell = entries.find(entry => entry.kind === 'spell' && !entry.deleted && entry.name.toLowerCase() === 'cursed metamorphosis'
               && entry.systems.some(system => c.systems.includes(system)))
@@ -1770,9 +1773,8 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                 ? addPetAbility : undefined,
             })}
           </section>
-          <section className="companion-actions">
-          <h5>Speed</h5><div>{minionMovementSpeeds(petAbilities, c.pet?.fastMovement, !!(seaFriend || c.pet?.aquatic))
-            .map(speed => `${speed.movement === 'Land' ? '' : `${speed.movement} `}${speed.feet} feet`).join(', ')}</div>
+          <MinionSpeed speed={minionMovementSpeeds(petAbilities, c.pet?.fastMovement, !!(seaFriend || c.pet?.aquatic))
+            .map(speed => `${speed.movement === 'Land' ? '' : `${speed.movement} `}${speed.feet} feet`).join(', ')}>
           {petAbilities.includes('Fast Movement') && (() => {
             const amphibious = petAbilities.includes('Amphibious')
             const options = minionMovementSpeeds(petAbilities.filter(ability => ability !== 'Fast Movement'), undefined, !!(seaFriend || c.pet?.aquatic))
@@ -1786,7 +1788,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
               </select>
             </label>
           })()}
-          </section>
+          </MinionSpeed>
           <MinionFerocity c={c} ferocity={ferocity} />
           </article>
         </details>}

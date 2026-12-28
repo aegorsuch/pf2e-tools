@@ -5299,7 +5299,8 @@ it('applies Canopy Crawler to all companions and hides climb speed for flyers', 
   const minions = renderToStaticMarkup(<MinionsSection c={both} entries={[cat]} save={() => {}} />)
   expect(minions).toContain('aria-label="Canopy Crawler on B" checked=""')
   expect(minions).toContain('aria-label="Canopy Crawler on A" checked=""')
-  expect(minions).not.toContain('climb 50 feet')
+  expect(minions).toContain('<h5>Speed</h5> 35, Fly 50')
+  expect(minions).not.toContain('Climb 50')
   const noClimb = { ...cat, data: { ...cat.data, speed_raw: '35 feet, swim 40 feet' } }
   expect(companionStats(both, [noClimb], 'Cat', undefined, 'b')!.speed).toBe('35 feet, swim 40 feet, climb 40 feet')
   const construct = { ...cat, name: 'Construct Companion', traits: ['Construct'] }

@@ -648,6 +648,7 @@
 .companion-status-toggles label { display: inline-flex; align-items: center; gap: 0.25rem; }
 .companion-actions { display: grid; gap: 0.5rem; text-align: left; }
 .companion-actions h5, .companion-action-group h6 { margin: 0; }
+.minion-speed h5 { display: inline; }
 .companion-action-group, .companion-action { display: grid; gap: 0.25rem; }
 .companion-action-title { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
 .companion-description, .companion-action-description, .companion-action-requirements { margin: 0; text-align: left; }

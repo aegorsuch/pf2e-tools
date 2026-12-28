@@ -812,6 +812,9 @@ it('allows riding only larger current summons and uses their movement modes', ()
   const fiend = { id: 'mount', name: 'Demon', level: 5, traits: ['Huge', 'Fiend'], url: '', abilities: [],
     saves: [], senses: '', skills: '', speed: '35 feet, climb 15 feet, fly 40 feet',
     resistances: '', weaknesses: '', attacks: [] }
+  const markup = renderToStaticMarkup(<SummonedFiendCard fiend={{ ...fiend,
+    speed: '35 feet, climb 15 feet (within 10 feet of a wall), fly 40 feet' }} save={() => {}} />)
+  expect(markup).toContain('<h5>Speed</h5> 35, Climb 15 (within 10 feet of a wall), Fly 40</div>')
   expect(movementSpeeds({ ...c, summonedFiend: fiend, mountedSummon: 'fiend:mount' }, [ancestry])).toEqual([
     { name: 'Land', feet: 35, source: 'Mounted: Demon' },
     { name: 'Climb', feet: 15, source: 'Mounted: Demon' },
@@ -1049,7 +1052,7 @@ it('shows Squox specific familiar grants and Squox Tricks for a Starfinder Techn
   const markup = renderToStaticMarkup(MinionsContent({ c, entries: [], save: () => {} }))
   expect(markup).toContain('<h4>Squox Familiar</h4> (3/3)')
   expect(markup).toContain('Scent (Imprecise) 30')
-  expect(markup).toContain('Climb 25 feet')
+  expect(markup).toContain('Climb 25')
   expect(markup).toContain('<h5>Skills</h5><div>Acrobatics +9 (T)</div>')
   expect(markup).toContain('Squox Tricks')
   expect(markup).toContain('Disarm or Trip with its tail')
@@ -1178,17 +1181,23 @@ it('shows companion speed bonuses in an asterisk note', () => {
     companions: [{ id: 'wolf', type: 'Wolf', name: '',
       equipment: { Shoes: { entryId: 'shoes', name: 'Alacritous Horseshoes (Greater)', qty: 1 } } }] }
   const wolf: ContentEntry = { id: 'wolf', systems: ['pf2e'], name: 'Wolf', kind: 'companion', source: 'official',
-    level: 1, traits: ['Animal'], description: '', effects: [], updatedAt: 0, data: { size: 'Medium', hp: 6, speed_raw: '40 feet' } }
+    level: 1, traits: ['Animal'], description: '', effects: [], updatedAt: 0, data: { size: 'Medium', hp: 6, speed_raw: '40 feet, climb 60 feet' } }
   const shoes: ContentEntry = { ...wolf, id: 'shoes', name: 'Alacritous Horseshoes (Greater)', kind: 'item',
     data: { item_subcategory: 'Companion Items' } }
   const markup = renderToStaticMarkup(<MinionsContent c={c} entries={[wolf, shoes]} save={() => {}} />)
-  expect(markup).toContain('60 feet<button type="button" class="source-note-trigger"')
+  expect(markup).toContain('<h5>Speed</h5> 60, Climb 60<button type="button" class="source-note-trigger"')
   expect(markup).toContain('aria-label="Speed note"')
   expect(markup).toContain('+10 Racer, +10 Alacritous Paw Guards (Greater)')
   expect(markup).not.toContain('60 feet</span> (+10 Racer')
   const withoutBonuses = renderToStaticMarkup(<MinionsContent c={{ ...c, feats: [], companions: [{ id: 'wolf', type: 'Wolf', name: '' }] }}
     entries={[wolf]} save={() => {}} />)
   expect(withoutBonuses).not.toContain('aria-label="Speed note"')
+  const horse = { ...wolf, id: 'horse', name: 'Horse' }
+  const horseCharacter: Character = { ...c, feats: [{ name: 'Chiardmar Steed', type: 'Class Feat', level: 8 }],
+    companions: [{ id: 'horse', type: 'Horse', name: '' }] }
+  const horseMarkup = renderToStaticMarkup(<MinionsContent c={horseCharacter} entries={[horse]} save={() => {}} />)
+  expect(horseMarkup).toContain('+5 Chiardmar Steed')
+  expect(horseMarkup).not.toContain('Ignores the first 10 feet of difficult terrain')
 })
 
 it('shows one advancement choice and summarizes companion type and stage', () => {
@@ -1242,7 +1251,7 @@ it('shows feat-granted familiar choices and a separate aquatic pet with bonus ab
   expect(html).toContain('aria-label="Remove Pet ability 1"')
   expect(html).not.toContain('Remove Pet ability 2')
   expect(html).toContain('aria-label="Pet ability"')
-  expect(html).toContain('Swim 25 feet, Climb 25 feet')
+  expect(html).toContain('Swim 25, Climb 25')
   expect(renderToStaticMarkup(<MinionsSection c={{ ...c, feats: [] }} entries={[]} save={() => {}} />)).not.toContain('Leshy Familiar')
 })
 
@@ -1312,13 +1321,13 @@ it('treats the aquatic pet as an independent familiar while preserving legacy ab
   expect(aquatic).not.toContain('aria-label="Specific familiar"')
   expect(renderToStaticMarkup(<MinionsSummary c={c} entries={familiarEntries} />)).toContain('Aquatic Pet (3/4)')
   expect(html).toContain('<small>Hit Points</small><b>56</b>')
-  expect(html).toContain('Swim 25 feet, Climb 25 feet')
+  expect(html).toContain('Swim 25, Climb 25')
   expect(html).toContain('aria-label="Aquatic pet ability"')
   findSelect(tree(), 'Aquatic pet ability')!({ target: { value: 'familiar:Fast Movement' } })
   expect(c.pet?.abilities).toEqual(['Darkvision', 'Tough', 'Fast Movement', 'Climber'])
   expect(c.familiar?.abilities).toEqual(['Flier'])
   html = renderToStaticMarkup(tree())
-  expect(html).toContain('Swim 40 feet')
+  expect(html).toContain('Swim 40')
   expect(html).not.toContain('aria-label="Aquatic pet ability"')
   findButton(tree(), 'Remove Aquatic pet ability 3')!()
   expect(c.pet?.abilities).toEqual(['Darkvision', 'Tough', 'Climber'])
@@ -1478,7 +1487,7 @@ it('selects, details, removes, and applies familiar abilities without exposing s
   c = saved
   html = renderToStaticMarkup(tree())
   expect(html).toContain('<small>Hit Points</small><b>56</b>')
-  expect(html).toContain('Fly 40 feet')
+  expect(html).toContain('Fly 40')
   expect(html).toContain('Your familiar’s maximum Hit Points increase by 2 per level.')
   expect(html).toContain('aria-label="Remove Familiar ability 2"')
   expect(html.indexOf('aria-haspopup="dialog">Fast Movement</button>'))
@@ -1553,7 +1562,7 @@ it('shows specific familiar grants alongside choices without removal controls an
   expect(html).toContain('aria-label="Single Action"')
   expect(html).toContain('<div>Arcana +16 (T)</div><div>Society +16 (T)</div>')
   expect(html).toContain('Scent (Imprecise) 30')
-  expect(html).toContain('Fly 25 feet')
+  expect(html).toContain('Fly 25')
   expect(html.match(/aria-label="Remove Familiar ability \d+"/g)).toHaveLength(5)
   expect(html).toContain('(inactive)')
   findSelect(tree(), 'Specific familiar')!({ target: { value: '' } })
@@ -2149,7 +2158,7 @@ it('applies Fast Movement to pet Speeds without exposing the pet name or redunda
   const tree = () => MinionsContent({ c, entries: [], save: patch => { c = { ...c, ...patch } } })
   let html = renderToStaticMarkup(tree())
   expect(html).toContain('<small>Hit Points</small><b>28</b>')
-  expect(html).toContain('<h5>Speed</h5><div>40 feet</div>')
+  expect(html).toContain('<h5>Speed</h5> 40</div>')
   expect(html).not.toContain('aria-label="Pet name"')
   expect(html).not.toContain('Increase one 25-foot Speed')
   expect(html).not.toContain('Maximum HP increases by 2 per level')
@@ -2157,14 +2166,14 @@ it('applies Fast Movement to pet Speeds without exposing the pet name or redunda
   expect(c.pet?.name).toBe('Saved name')
 
   c = { ...c, pet: { ...c.pet, aquatic: true } }
-  expect(renderToStaticMarkup(tree())).toContain('<h5>Speed</h5><div>Swim 40 feet</div>')
+  expect(renderToStaticMarkup(tree())).toContain('<h5>Speed</h5> Swim 40</div>')
   c = { ...c, pet: { ...c.pet, aquatic: false, abilities: ['Fast Movement', 'Flier'] } }
   findSelect(tree(), 'Pet Fast Movement speed')!({ target: { value: 'Fly' } })
   html = renderToStaticMarkup(tree())
-  expect(html).toContain('<h5>Speed</h5><div>25 feet, Fly 40 feet</div>')
+  expect(html).toContain('<h5>Speed</h5> 25, Fly 40</div>')
   expect(c.pet?.name).toBe('Saved name')
   c = { ...c, pet: { ...c.pet, abilities: ['Tough'] } }
-  expect(renderToStaticMarkup(tree())).toContain('<h5>Speed</h5><div>25 feet</div>')
+  expect(renderToStaticMarkup(tree())).toContain('<h5>Speed</h5> 25</div>')
 })
 
 it('adds and removes pet abilities from compact choices while preserving other saved data', () => {
@@ -2188,7 +2197,7 @@ it('adds and removes pet abilities from compact choices while preserving other s
   findSelect(tree(), 'Pet ability')!({ target: { value: 'Fast Movement' } })
   expect(c.pet?.abilities).toEqual(['Fast Movement', 'Flier'])
   expect(findSelect(tree(), 'Pet ability')).toBeUndefined()
-  expect(renderToStaticMarkup(tree())).toContain('Fly 40 feet')
+  expect(renderToStaticMarkup(tree())).toContain('Fly 40')
   findButton(tree(), 'Remove Pet ability 1')!()
   expect(confirm).toHaveBeenCalledWith('Remove pet ability "Fast Movement"?')
   expect(c.pet).toMatchObject({ name: 'Saved', abilities: ['', 'Flier'], fastMovement: 'Fly' })
@@ -2205,7 +2214,7 @@ it('applies familiar Fast Movement to valid speeds and keeps amphibious movement
     familiar: { abilities: ['Fast Movement', 'Amphibious'], abilityOptions: { fastMovement: 'Fly' } },
   }
   const html = renderToStaticMarkup(<MinionsContent c={c} entries={familiarEntries} save={() => {}} />)
-  expect(html).toContain('40 feet, Swim 40 feet')
+  expect(html).toContain('40, Swim 40')
   expect(html).not.toContain('Familiar Fast Movement speed')
 })
 
@@ -2221,12 +2230,12 @@ it('applies Fast Movement to all familiar speeds without changing pets, and rest
   }
   updateSettings({ familiarFastMovementAllSpeeds: true })
   const render = () => renderToStaticMarkup(<MinionsContent c={c} entries={familiarEntries} save={() => {}} />)
-  expect(render()).toContain('40 feet, Burrow 20 feet, Fly 40 feet')
+  expect(render()).toContain('40, Burrow 20, Fly 40')
   expect(render()).not.toContain('Familiar Fast Movement speed')
   expect(minionMovementSpeeds(['Fast Movement', 'Flier'], 'Fly'))
     .toEqual([{ movement: 'Land', feet: 25 }, { movement: 'Fly', feet: 40 }])
   updateSettings({ familiarFastMovementAllSpeeds: false })
-  expect(render()).toContain('25 feet, Burrow 5 feet, Fly 40 feet')
+  expect(render()).toContain('25, Burrow 5, Fly 40')
   expect(render()).toContain('Familiar Fast Movement speed')
   expect(c.familiar?.abilityOptions?.fastMovement).toBe('Fly')
 })
@@ -2242,7 +2251,7 @@ it('applies active familiar Tough and displays recognized daily ability effects'
   }
   const markup = renderToStaticMarkup(<MinionsSection c={c} entries={familiarEntries} save={() => {}} />)
   expect(markup).toContain('<small>Hit Points</small><b>56</b>')
-  expect(markup).toContain('<h5>Speed</h5><div>25 feet, Climb 25 feet, Fly 25 feet</div>')
+  expect(markup).toContain('<h5>Speed</h5> 25, Climb 25, Fly 25</div>')
   expect(markup).toContain('fly Speed of 25 feet')
   expect(markup).toContain('climb Speed of 25 feet')
   const reduced = renderToStaticMarkup(<MinionsSection c={{ ...c, feats: c.feats.slice(0, 1) }} entries={familiarEntries} save={() => {}} />)
@@ -2645,7 +2654,7 @@ it('syncs Apex Companion activation with the chosen companion and exposes its ac
   const markup = renderToStaticMarkup(<MinionsSection c={c} entries={entries} save={save} />)
   expect(markup).not.toContain('aria-label="Apex Companion on B"')
   for (const text of ['<small>Temporary Hit Points</small><b>30</b>', '<h5>Attacks (Reach 15 feet)',
-    'Deadly d12', 'Darkvision', 'greater difficult terrain', '40 feet']) expect(markup).toContain(text)
+    'Deadly d12', 'Darkvision', 'greater difficult terrain', '<h5>Speed</h5> 40']) expect(markup).toContain(text)
   const spells = renderToStaticMarkup(<SpellsSection c={c} entries={entries} save={save} />)
   expect(spells).toContain('aria-label="Apex Companion active" checked=""')
   findToggle(control(), 'Apex Companion active')!({ target: { checked: false } })
@@ -3386,7 +3395,7 @@ it('shows the Swarmkeeper swarm card', () => {
     lores: [], equipment: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const markup = renderToStaticMarkup(<MinionsContent c={c} entries={[]} save={() => {}} />)
   expect(markup).toContain('data-minion-name="Swarm"')
-  expect(markup).toContain('swim 20 feet')
+  expect(markup).toContain('Swim 20')
   expect(markup).toContain('physical')
 })
 
