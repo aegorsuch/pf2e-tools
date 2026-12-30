@@ -1246,14 +1246,13 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                         const range = a.ranged ? /\brange(?: increment)?\s+(\d+)/i.exec(a.traits)?.[1] : undefined
                         const displayKind = `${kind}${range ? ` (${range})` : ''}`
                         const displayTraits = a.traits.split(',').map(trait => trait.trim()).filter(trait =>
-                          trait && !(/^jaws$/i.test(a.name) && /^finesse$/i.test(trait))
-                          && !(/^talons?$/i.test(a.name) && /^(?:agile|finesse)$/i.test(trait))
+                          trait
                           && !(range && /^range(?: increment)?\s+\d+/i.test(trait))
-                          && !(a.name.toLowerCase() === 'gust' && /^(?:air|propulsive)$/i.test(trait))).join(', ')
+                          && !(a.name.toLowerCase() === 'gust' && /^(?:air|propulsive)$/i.test(trait)))
                         const agile = /\bagile\b/i.test(a.traits)
                         return <div key={a.name} className="companion-action">
                         <div className="companion-action-title">
-                          <b>{a.name.replace(/\b\w/g, char => char.toUpperCase())}</b>{displayTraits && <small>({formatTraitLabel(displayTraits)})</small>}
+                          <b>{a.name.replace(/\b\w/g, char => char.toUpperCase())}</b>
                           <ActionIcon actions="Single Action" />
                           <AttackRollButton label={`${strikeName} attack`} bonus={a.attack} penalties={[0, agile ? -4 : -5, agile ? -8 : -10]} kind={kind} range={range} />
                           {a.dexterityBased && clumsyNote
@@ -1265,6 +1264,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                             {!!a.badgerRageDamage && <SourceNote source="Badger Rage" note={`+${a.badgerRageDamage} damage`} />}
                             {stats.apex && <SourceNote source="Apex Companion" note="Damage dice increase one step; Deadly d12." inlineSource={false} />}
                         </div>
+                        {displayTraits.length > 0 && <GearTraits traits={displayTraits} entries={entries} system={stats.entry.systems[0]} />}
                       </div>})}
                   </section>}
                   <section className="companion-actions">

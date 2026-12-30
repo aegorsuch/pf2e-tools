@@ -95,6 +95,7 @@ describe('animal companions', () => {
     expect(companionItemName('Horse', 'Alacritous Horseshoes')).toBe('Alacritous Horseshoes')
     for (const bird of ['Bird', 'Skeletal Bird of Prey', 'Vulture', 'Terror Bird'])
       expect(companionItemName(bird, 'Alacritous Horseshoes (Greater)')).toBe('Alacritous Talon Guards (Greater)')
+    expect(companionItemName('Wyvern', 'Alacritous Horseshoes (Greater)')).toBe('Alacritous Wing Guards (Greater)')
     const stats = companionStats({ ...c, level: 14 }, [bear, ...items], 'Bear')!
     expect(stats.speed).toBe('45 feet')
     expect(stats.skills.find(skill => skill.name === 'Athletics')?.note).toContain('+3 circumstance bonus')

@@ -132,12 +132,14 @@ export function minionFerocity(c: Character) {
 }
 
 const birdCompanion = (type: string) => /\b(?:bird|eagle|hawk|falcon|owl|vulture|raven|crow|parrot|condor|osprey)\b/i.test(type)
+const wyvernCompanion = (type: string) => /\bwyvern\b/i.test(type)
 export const companionItemName = (type: string, name: string) =>
   /\b(?:horse|pony|ponies|mule|donkey|antelope)\b/i.test(type) ? name
-    : name.replace(/\bHorseshoes\b/g, birdCompanion(type) ? 'Talon Guards' : 'Paw Guards')
+    : name.replace(/\bHorseshoes\b/g, wyvernCompanion(type) ? 'Wing Guards' : birdCompanion(type) ? 'Talon Guards' : 'Paw Guards')
 
 export const companionFootwearSlotName = (type: string, itemName?: string) =>
-  birdCompanion(type) ? 'Talons' : itemName && /\bPaw Guards\b/i.test(companionItemName(type, itemName)) ? 'Paws' : 'Shoes'
+  wyvernCompanion(type) ? 'Wings' : birdCompanion(type) ? 'Talons'
+    : itemName && /\bPaw Guards\b/i.test(companionItemName(type, itemName)) ? 'Paws' : 'Shoes'
 
 export function automaticCompanionEquipment(c: Character, entries: ContentEntry[], companion: NonNullable<Character['companions']>[number], hasMount = false) {
   if (!getSettings().automaticGear || !c.systems.includes('pf2e') || companion.type === CONSTRUCT_COMPANION_NAME) return []

@@ -1013,7 +1013,8 @@ it('opens Special summaries by name without asterisks and capitalizes attack lab
   expect(special).not.toContain('source-note-trigger')
   expect(special).not.toContain('Description unavailable')
   expect(markup).toContain('<b>Hoof</b>')
-  expect(markup).toContain('(Agile, Finesse)')
+  expect(markup).toContain('class="gear-trait" aria-haspopup="dialog">Agile</button>')
+  expect(markup).toContain('class="gear-trait" aria-haspopup="dialog">Finesse</button>')
   expect(markup).toContain('<b>Tail Lash</b>')
   expect(markup).not.toContain('<b>hoof</b>')
   expect(JSON.stringify({ c, horse })).toBe(before)
@@ -2113,6 +2114,10 @@ it('labels companion footwear by anatomy and hides saddles without the mount abi
   expect(bird).not.toContain('<strong>Saddle</strong>')
   expect(bird).not.toContain('Swiftmount Saddle')
   expect(c.companions![0].equipment!.Saddle!.name).toBe('Swiftmount Saddle')
+  const wyvern = render({ ...c, companions: [{ id: 'pet', type: 'Wyvern', name: '' }] }, animal('Wyvern'))
+  expect(wyvern).toContain('<strong>Wings</strong>')
+  expect(wyvern).toContain('Alacritous Wing Guards')
+  expect(wyvern).not.toContain('Alacritous Paw Guards')
   const bear = { ...c, companions: [{ ...c.companions![0], type: 'Bear' }] }
   const bearMarkup = render(bear, animal('Bear'))
   expect(bearMarkup).toContain('<strong>Paws</strong>')
@@ -2135,6 +2140,27 @@ it('labels companion footwear by anatomy and hides saddles without the mount abi
   const unequippedBird = { ...c, companions: [{ id: 'pet', type: 'Bird', name: '' }] }
   expect(render(unequippedBird, animal('Bird'))).toContain('aria-label="Bird Talons equipment"')
   expect(render(bear, animal('Bear'))).not.toContain('Swiftmount Saddle')
+})
+
+it('shows companion attack traits as clickable tags beneath each attack', () => {
+  const companion: ContentEntry = { ...CONSTRUCT_COMPANION_ENTRY, name: 'Test Wolf', traits: ['Animal'],
+    data: { ...CONSTRUCT_COMPANION_ENTRY.data, size: 'Medium', strength: 2, dexterity: 2, speed_raw: '35 feet',
+      companion_attacks: 'jaws|1d6 piercing|finesse;talon|1d4 slashing|agile, finesse;gust|1d4 bludgeoning|air, propulsive, range 30 feet' } }
+  const agile: ContentEntry = { id: 'trait:Agile', name: 'Agile', kind: 'trait', systems: ['pf2e'], source: 'official',
+    level: 0, traits: [], description: 'Agile trait rules.', data: {}, effects: [], updatedAt: 0 }
+  const finesse: ContentEntry = { ...agile, id: 'trait:Finesse', name: 'Finesse', description: 'Finesse trait rules.' }
+  const c: Character = { id: 'companion-traits', name: 'Test', systems: ['pf2e'], level: 1,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [], companions: [{ id: 'wolf', type: 'Test Wolf', name: '' }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const markup = renderToStaticMarkup(<MinionsContent c={c} entries={[companion, agile, finesse]} save={() => {}} />)
+  expect(markup).toContain('class="gear-trait" aria-haspopup="dialog">Finesse</button>')
+  expect(markup).toContain('class="gear-trait" aria-haspopup="dialog">Agile</button>')
+  expect(markup).toContain('Agile trait rules.')
+  expect(markup).toContain('Ranged (30) Attack')
+  expect(markup).not.toContain('Air</button>')
+  expect(markup).not.toContain('Propulsive</button>')
+  expect(markup).not.toContain('Range 30 feet</button>')
 })
 
 it('makes Badger Rage actionable and tracks it only on Badger companions', () => {
