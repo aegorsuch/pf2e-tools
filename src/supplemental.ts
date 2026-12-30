@@ -1167,7 +1167,7 @@ export function homebrewCompanions(entries: ContentEntry[]): ContentEntry[] {
       traits: base.traits.filter(trait => trait.toLowerCase() !== 'mount'),
       description: variant.description,
       data: Object.fromEntries(Object.entries({ ...base.data, ...ridingRules, size: variant.size, mount: variant.mount ?? false, fixed_size: false,
-        ...(variant.name === 'Forest Griffon' ? { ...Object.fromEntries(['hp', 'strength', 'dexterity', 'constitution', 'intelligence', 'wisdom', 'charisma'].map(key => [key, riding?.data[key]])), companion_attacks: 'beak|1d8 piercing|finesse;talon|1d6 slashing|agile, finesse' } : {}),
+        ...(variant.name === 'Forest Griffon' ? { ...Object.fromEntries(['hp', 'strength', 'dexterity', 'constitution', 'intelligence', 'wisdom', 'charisma', 'speed', 'speed_raw', 'sense', 'skill'].map(key => [key, riding?.data[key]])), companion_attacks: 'beak|1d8 piercing|finesse;talon|1d6 slashing|agile, finesse' } : {}),
         ...(variant.name === 'Nidalese Pony' ? { strength: 2, dexterity: 3, hp: 6, companion_attacks: 'hoof|1d4 bludgeoning|agile, finesse' } : {}) })
         .map(([key, value]) => [key, typeof value === 'string' ? rename(value) : value])),
       // Fresh-device defaults must not supersede synced user edits or deletions.

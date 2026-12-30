@@ -659,15 +659,14 @@ describe('animal companions', () => {
     const griffon = entry('companion', 'Griffon', { ...bear.data, size: 'Large', mount: true,
       companion_attacks: 'beak|1d8 piercing|;talon|1d6 slashing|agile', companion_support: 'Griffon support.',
       companion_maneuver: 'Flying Strafe' }, 14, ['Animal', 'Minion'])
-    const bird = entry('companion', 'Bird', { ...bear.data, hp: 4, strength: 2, dexterity: 3, constitution: 1, intelligence: -4, wisdom: 2, charisma: 0, companion_support: "The bird pecks at your foes' eyes. If your bird is nimble, it grows." }, 1, ['Animal', 'Minion'])
+    const bird = entry('companion', 'Bird', { ...bear.data, hp: 4, strength: 2, dexterity: 3, constitution: 1, intelligence: -4, wisdom: 2, charisma: 0, speed_raw: '10 feet, fly 60 feet', sense: 'low-light vision', skill: 'Stealth', companion_support: "The bird pecks at your foes' eyes. If your bird is nimble, it grows." }, 1, ['Animal', 'Minion'])
     const [finesse] = homebrewCompanions([griffon, bird])
     expect(finesse).toMatchObject({ id: 'homebrew:finesse-griffon', name: 'Forest Griffon', source: 'homebrew' })
     expect(finesse.data.companion_attacks).toBe('beak|1d8 piercing|finesse;talon|1d6 slashing|agile, finesse')
     expect(finesse.data.companion_support).toBe("The griffon pecks at your foes' eyes. If your griffon is nimble, it grows.")
     expect(finesse.data.companion_maneuver).toBe('Flying Strafe')
     expect(finesse.data.mount).toBe(true)
-    expect(finesse.data).toMatchObject({ hp: 4, strength: 2, dexterity: 3, constitution: 1, intelligence: -4, wisdom: 2, charisma: 0 })
-    expect(finesse.data).toMatchObject({ hp: 4, strength: 2, dexterity: 3, constitution: 1, intelligence: -4, wisdom: 2, charisma: 0 })
+    expect(finesse.data).toMatchObject({ hp: 4, strength: 2, dexterity: 3, constitution: 1, intelligence: -4, wisdom: 2, charisma: 0, speed_raw: '10 feet, fly 60 feet', sense: 'low-light vision', skill: 'Stealth' })
   })
 
   it('seeds a Small Riding Badger with Mount and otherwise identical Badger rules and growth', () => {
