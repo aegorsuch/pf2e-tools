@@ -499,7 +499,12 @@ export function companionTitle(c: Character, index: number, includeMounted = tru
     + (includeMounted && c.mountedCompanionId === companion.id ? ' (Mounted)' : '')
 }
 
-function companionStrikeDamage(expression: string) {
+export function companionStrikeDamage(expression: string) {
+  const flatPoison = /^(\d+)d(\d+)([+-]\d+)?\s+(.+?)\s+\+\s+(\d+)\s+(poison)$/i.exec(expression.trim())
+  if (flatPoison) return {
+    label: 'Damage', dice: Number(flatPoison[1]), sides: Number(flatPoison[2]), bonus: Number(flatPoison[3] ?? 0),
+    type: flatPoison[4], additional: { dice: 0, sides: 0, bonus: Number(flatPoison[5]), type: flatPoison[6] },
+  }
   const dice = /^(\d+)d(\d+)([+-]\d+)?\s+(.+?)(?:\s+plus\s+(\d+)d(\d+)([+-]\d+)?\s+(.+))?$/i.exec(expression.trim())
   if (dice) return {
     label: 'Damage', dice: Number(dice[1]), sides: Number(dice[2]), bonus: Number(dice[3] ?? 0), type: dice[4],

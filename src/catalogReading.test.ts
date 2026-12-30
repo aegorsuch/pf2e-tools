@@ -42,6 +42,16 @@ it('reuses feat-check content for the full catalog without changing feat-check r
   expect(state.count).toHaveBeenCalledTimes(2)
 })
 
+it('preserves last visible duplicate and skips malformed systems in the feat-backed catalog', async () => {
+  const newer = { ...entry, name: 'Updated' }
+  const invalid = { ...entry, id: 'invalid', systems: null } as unknown as ContentEntry
+  const all = [entry, invalid, { ...entry, id: 'other', systems: ['sf2e'] as ContentEntry['systems'] }, newer,
+    { ...entry, deleted: true }]
+  state.all.mockResolvedValue(all)
+  expect(await readFeatCatalog(['pf2e'])).toBe(all)
+  expect((await readCatalog(true, ['pf2e'], 'ready', 'ready')).entries).toEqual([newer])
+})
+
 it('reuses feat-check content until a content mutation and keeps each query subscribed', async () => {
   const updated = [{ ...entry, name: 'Updated' }]
   state.all.mockResolvedValueOnce([entry]).mockResolvedValueOnce(updated)

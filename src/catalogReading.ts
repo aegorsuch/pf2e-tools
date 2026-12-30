@@ -13,8 +13,10 @@ Dexie.on('storagemutated', parts => {
 })
 
 function visibleSorted(all: ContentEntry[], enabled: GameSystem[]) {
-  const unique = new Map(all.filter(entry => !entry.deleted && entry.systems.some(system => enabled.includes(system)))
-    .map(entry => [entry.id, entry]))
+  const unique = new Map<string, ContentEntry>()
+  for (const entry of all) {
+    if (!entry.deleted && entry.systems.some(system => enabled.includes(system))) unique.set(entry.id, entry)
+  }
   return [...unique.values()].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 }
 
@@ -38,7 +40,7 @@ export function readFeatCatalog(enabled: GameSystem[]) {
   if (!fullCache.has(cacheKey)) {
     const systems = [...enabled]
     cacheFullCatalog(cacheKey, all.then(entries => visibleSorted(
-      entries.filter(entry => Array.isArray(entry.systems) && entry.systems.some(system => systems.includes(system))),
+      entries.filter(entry => Array.isArray(entry.systems)),
       systems,
     )))
   }
