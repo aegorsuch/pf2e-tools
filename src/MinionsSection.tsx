@@ -11,7 +11,7 @@ import { adoptedAncestryText, isCompanionAdvancement, isCompanionSpecialization,
 import { ActiveSpellActions, CompanionSpellOptions, SpiritOfTheBeastOptions } from './SpellsSection'
 import { ActionIcon } from './ActionIcon'
 import { AttackRollButton } from './AttackRollButton'
-import { formatTraitLabel } from './GearTraits'
+import { formatTraitLabel, GearTraits } from './GearTraits'
 import { DamageRoll } from './SpellDamage'
 import { newId } from './db'
 import { getSettings } from './settings'
@@ -854,18 +854,20 @@ export function FollowerCards({ c, entries, save }: SectionProps) {
           const range = attack.ranged ? /\brange(?: increment)?\s+(\d+)/i.exec(attack.traits)?.[1] : undefined
           const displayKind = `${kind}${range ? ` (${range})` : ''}`
           const traits = attack.traits.split(',').map(trait => trait.trim())
-            .filter(trait => trait && !(range && /^range(?: increment)?\s+\d+/i.test(trait))).join(', ')
-          const damage = attack.damage.replace('chosen energy',
-            follower?.energyTypes?.slice(0, stage >= 2 ? 3 : 2).filter(Boolean).join(' / ').toLowerCase() || 'chosen energy')
+            .filter(trait => trait && !(range && /^range(?: increment)?\s+\d+/i.test(trait)))
+          const damageType = attack.type === 'chosen energy'
+            ? follower?.energyTypes?.slice(0, stage >= 2 ? 3 : 2).filter(Boolean).join('/') || 'Chosen Energy'
+            : attack.type.replace(/^./, letter => letter.toUpperCase())
+          const damage = attack.damage.replace(attack.type, damageType)
           const strikeDamage = companionStrikeDamage(damage)
           const agile = /\bagile\b/i.test(attack.traits)
           return <div className="companion-action" key={attack.name}><div className="companion-action-title">
-            <b>{attack.name}</b>{traits && <small>({formatTraitLabel(traits)})</small>}
+            <b>{attack.name}</b>
             <ActionIcon actions="Single Action" />
             <AttackRollButton label={`${name} attack`} bonus={attack.bonus} penalties={[0, agile ? -4 : -5, agile ? -8 : -10]} kind={kind} range={range} />
             {strikeDamage ? <DamageRoll name={name} damage={strikeDamage} toggleResult preserveDamage resultOnButton
               buttonLabel={`${displayKind} Damage`} buttonText={`${displayKind} Damage ${damage}`} /> : <span>{displayKind} Damage {damage}</span>}
-          </div>{stage >= 2 && <small>Magical for overcoming resistances</small>}</div>
+          </div>{traits.length > 0 && <GearTraits traits={traits} entries={entries} system="pf2e" />}</div>
         })}</section>
         <section className="companion-actions"><h5>Defenses</h5><div className="gear-stats">
           <span><small>Hit Points</small><b>{stats.hp}</b></span>

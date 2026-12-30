@@ -367,6 +367,24 @@ it('grants saved followers and permits ancestry selection only with Leader of Al
   expect(ordered.indexOf('<h4>Elf Scout</h4>')).toBeLessThan(ordered.indexOf('<h4>Young Wolf</h4>'))
 })
 
+it('shows follower attack traits as weapon-style detail buttons beneath the attack', () => {
+  const agile: ContentEntry = { id: 'agile', name: 'Agile', kind: 'trait', systems: ['pf2e'], source: 'official',
+    level: 0, traits: [], description: 'Agile attack rules.', data: {}, effects: [], updatedAt: 0 }
+  const c: Character = { id: 'captain', name: 'Test', systems: ['pf2e'], level: 4,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Captain Dedication', type: 'Archetype Feat', level: 2 }],
+    followers: [{ type: 'Scout' }], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const markup = renderToStaticMarkup(FollowerCards({ c, entries: [agile], save: () => {} }))
+  const attack = markup.indexOf('aria-label="Roll Follower 1 Shortsword: Damage"')
+  const traits = markup.indexOf('<div class="gear-traits">', attack)
+  expect(traits).toBeGreaterThan(attack)
+  expect(markup.slice(traits)).toContain('class="gear-trait" aria-haspopup="dialog">Agile</button>')
+  expect(markup.slice(traits)).toContain('class="gear-trait" aria-haspopup="dialog">Finesse</button>')
+  expect(markup.slice(traits)).toContain('class="gear-trait" aria-haspopup="dialog">Versatile S</button>')
+  expect(markup.slice(traits)).toContain('Agile attack rules.')
+  expect(markup).not.toContain('(Agile, Finesse, Versatile S)')
+})
+
 it('alphabetizes individual minions in the summary and sections without follower advancement in titles', () => {
   const c: Character = { id: 'captain', name: 'Test', systems: ['pf2e'], level: 14,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
@@ -397,7 +415,8 @@ it('shows follower advancement and retains adept choices', () => {
   const html = renderToStaticMarkup(content())
   expect(html).toContain('Human Sharpshooter')
   expect(html).not.toContain('Old name')
-  expect(html).toContain('3d6+4 piercing')
+  expect(html).not.toContain('Magical for overcoming resistances')
+  expect(html).toContain('3d6+4 Piercing')
   expect(html).toContain('Following Shot')
   expect(html).toContain('ignoring concealment')
   findSelect(content(), 'Follower 1 type')!({ target: { value: 'Adept' } })
@@ -410,11 +429,24 @@ it('shows follower advancement and retains adept choices', () => {
   findSelect(content(), 'Follower 1 energy 1')!({ target: { value: 'Fire' } })
   findSelect(content(), 'Follower 1 energy 3')!({ target: { value: 'Force' } })
   expect(c.followers?.[0]).toMatchObject({ adeptSkill: 'Occultism', energyTypes: ['Fire', '', 'Force'] })
-  expect(renderToStaticMarkup(content())).toContain('fire / force')
-  expect(renderToStaticMarkup(content())).toContain('Ranged (60) Damage 3d6+4 fire / force')
+  expect(renderToStaticMarkup(content())).toContain('Ranged (60) Damage 3d6+4 Fire/Force')
   const novice = renderToStaticMarkup(FollowerCards({ c: { ...c, level: 2 }, entries: [], save }))
   expect(novice).not.toContain('Force')
   expect(c.followers?.[0].energyTypes?.[2]).toBe('Force')
+})
+
+it('formats an orc adept’s selected energy types without changing their choices', () => {
+  const c: Character = { id: 'adept', name: 'Test', systems: ['pf2e'], level: 20,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Captain Dedication', type: 'Archetype Feat', level: 2 },
+      { name: 'Leader of All', type: 'Archetype Feat', level: 4 },
+      { name: 'Exceptional Follower', type: 'Archetype Feat', level: 14 }],
+    followers: [{ type: 'Adept', ancestry: 'Orc', energyTypes: ['Cold', 'Electricity', 'Fire'] }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const markup = renderToStaticMarkup(FollowerCards({ c, entries: [], save: () => {} }))
+  expect(markup).toContain('Orc Adept')
+  expect(markup).toContain('Ranged (60) Damage 3d6+4 Cold/Electricity/Fire')
+  expect(c.followers?.[0].energyTypes).toEqual(['Cold', 'Electricity', 'Fire'])
 })
 
 it('omits Captain companion restrictions from feat details', () => {
