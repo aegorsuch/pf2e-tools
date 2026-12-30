@@ -95,7 +95,7 @@ it('rolls follower attacks and damage with agile and ranged penalties', async ()
   }
 })
 
-it('rolls Medic scalpel persistent bleed and critical bleed damage', async () => {
+it('rolls Medic scalpel damage and persistent bleed together', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const random = vi.spyOn(Math, 'random').mockReturnValue(0)
   const c: Character = {
@@ -111,13 +111,13 @@ it('rolls Medic scalpel persistent bleed and critical bleed damage', async () =>
   const root = createRoot(container)
   try {
     await act(async () => root.render(<MinionsContent c={c} entries={[]} save={() => {}} />))
-    const bleed = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Follower 1 Scalpel: Persistent bleed"]')!
-    const criticalBleed = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Follower 1 Scalpel: Critical persistent bleed"]')!
-    expect(bleed.textContent).toBe('Persistent Bleed 2')
-    expect(criticalBleed.textContent).toBe('Critical: 2d6 Persistent Bleed')
-    await act(async () => { bleed.click(); criticalBleed.click() })
-    expect(bleed.textContent).toContain('2 persistent bleed')
-    expect(criticalBleed.textContent).toContain('2 persistent bleed')
+    const damage = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Follower 1 Scalpel: Damage and Persistent Bleed"]')!
+    expect(damage.textContent).toBe('Melee Damage 3d4+6 Piercing + 2 Persistent Bleed')
+    expect(container.querySelector('button[aria-label="Roll Follower 1 Scalpel: Persistent bleed"]')).toBeNull()
+    expect(container.querySelector('button[aria-label="Roll Follower 1 Scalpel: Critical persistent bleed"]')).toBeNull()
+    await act(async () => damage.click())
+    expect(damage.textContent).toContain('2 persistent bleed')
+    expect(damage.textContent).toContain('Melee Damage')
   } finally {
     await act(async () => root.unmount())
     container.remove()

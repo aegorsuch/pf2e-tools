@@ -860,19 +860,19 @@ export function FollowerCards({ c, entries, save }: SectionProps) {
             : attack.type.replace(/^./, letter => letter.toUpperCase())
           const damage = attack.damage.replace(attack.type, damageType)
           const strikeDamage = companionStrikeDamage(damage)
+          const bleedDamage = attack.persistentBleed
+            ? { dice: 0, sides: 0, type: 'persistent bleed', label: 'Persistent Bleed', bonus: attack.persistentBleed }
+            : undefined
+          const rolledDamage = strikeDamage && bleedDamage ? { ...strikeDamage, additional: bleedDamage } : strikeDamage
+          const damageDisplay = `${damage}${attack.persistentBleed ? ` + ${attack.persistentBleed} Persistent Bleed` : ''}`
           const agile = /\bagile\b/i.test(attack.traits)
           return <div className="companion-action" key={attack.name}><div className="companion-action-title">
             <b>{attack.name}</b>
             <ActionIcon actions="Single Action" />
             <AttackRollButton label={`${name} attack`} bonus={attack.bonus} penalties={[0, agile ? -4 : -5, agile ? -8 : -10]} kind={kind} range={range} />
-            {strikeDamage ? <DamageRoll name={name} damage={strikeDamage} toggleResult preserveDamage resultOnButton
-              buttonLabel={`${displayKind} Damage`} buttonText={`${displayKind} Damage ${damage}`} /> : <span>{displayKind} Damage {damage}</span>}
-            {attack.persistentBleed && <DamageRoll name={name}
-              damage={{ label: 'Persistent bleed', dice: 0, sides: 0, bonus: attack.persistentBleed, type: 'persistent bleed' }}
-              toggleResult preserveDamage resultOnButton buttonText={`Persistent Bleed ${attack.persistentBleed}`} />}
-            {attack.criticalBleedDice && <DamageRoll name={name}
-              damage={{ label: 'Critical persistent bleed', dice: attack.criticalBleedDice, sides: 6, type: 'persistent bleed' }}
-              toggleResult preserveDamage resultOnButton buttonText={`Critical: ${attack.criticalBleedDice}d6 Persistent Bleed`} />}
+            {rolledDamage ? <DamageRoll name={name} damage={rolledDamage} toggleResult preserveDamage resultOnButton
+              buttonLabel={`${displayKind} Damage`} buttonText={`${displayKind} Damage ${damageDisplay}`} />
+              : <span>{displayKind} Damage {damageDisplay}</span>}
           </div>{traits.length > 0 && <GearTraits traits={traits} entries={entries} system="pf2e" />}</div>
         })}</section>
         <section className="companion-actions"><h5>Defenses</h5><div className="gear-stats">
