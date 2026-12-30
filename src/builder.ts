@@ -2343,7 +2343,7 @@ export function featSelectionPrerequisiteChecker(c: Character, entries: ContentE
       && character.feats.some(feat => feat.name === 'Beastmaster Dedication')) {
       for (let i = missing.length - 1; i >= 0; i--) if (missing[i] === 'Animal Companion') missing.splice(i, 1)
     }
-    if (['Swift Guardian', "Beastmaster's Call", 'Lead the Pack'].includes(entry.name) && (character.companions?.length ?? 0) < 2
+    if (['Swift Guardian', "Beastmaster's Call", 'Lead the Pack', 'Pack Takedown'].includes(entry.name) && (character.companions?.length ?? 0) < 2
       && !character.feats.some(feat => feat.name === 'Additional Companion' && feat.slot !== slot.key)) missing.push('two animal companions')
     if (['Lead the Pack', 'Pack Takedown'].includes(entry.name) && companionAdvancement(character).mature) {
       for (let i = missing.length - 1; i >= 0; i--) {

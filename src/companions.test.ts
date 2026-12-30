@@ -12,7 +12,7 @@ const entry = (kind: ContentEntry['kind'], name: string, data: ContentEntry['dat
 })
 const bear = entry('companion', 'Bear', {
   hp: 8, size: 'Small', strength: 3, dexterity: 2, constitution: 2, intelligence: -4, wisdom: 1, charisma: 0, skill: 'Intimidation',
-  speed_raw: '35 feet', companion_attacks: 'jaws|1d8 piercing|;claw|1d6 slashing|agile',
+  speed_raw: '35 feet', companion_attacks: 'jaws|1d8 piercing|;claw|1d6 Slashing|agile',
 })
 const base: Character = {
   id: 'c', systems: ['pf2e'], name: 'T', level: 4, className: 'Druid',
@@ -24,7 +24,7 @@ const feat = (name: string, choice?: string, slot?: string) => ({ name, type: 'C
 describe('animal companions', () => {
   it('applies Badger Rage damage and AC only to the active badger', () => {
     const badger = { ...bear, id: 'badger', name: 'Badger',
-      data: { ...bear.data, companion_attacks: 'jaws|1d8 piercing|;claw|1d6 slashing|agile;tail|1d4 bludgeoning|' } }
+      data: { ...bear.data, companion_attacks: 'jaws|1d8 piercing|;claw|1d6 slashing|agile;tail|1d4 Bludgeoning|' } }
     const riding = { ...badger, id: 'riding', name: 'Riding Badger' }
     const c: Character = { ...base, companions: [
       { id: 'a', type: 'Badger', name: 'A', badgerRageActive: true },
@@ -36,17 +36,17 @@ describe('animal companions', () => {
     const active = stats(c, 'Badger', 'a')
     const inactive = stats({ ...c, companions: c.companions!.map(companion => ({ ...companion, badgerRageActive: false })) }, 'Badger', 'a')
     expect(active.ac).toBe(inactive.ac - 1)
-    expect(active.attacks.map(attack => attack.damage)).toEqual(['1d8+7 piercing', '1d6+5 slashing', '1d4+3 bludgeoning'])
-    expect(inactive.attacks.map(attack => attack.damage)).toEqual(['1d8+3 piercing', '1d6+3 slashing', '1d4+3 bludgeoning'])
+    expect(active.attacks.map(attack => attack.damage)).toEqual(['1d8+7 Piercing', '1d6+5 Slashing', '1d4+3 Bludgeoning'])
+    expect(inactive.attacks.map(attack => attack.damage)).toEqual(['1d8+3 Piercing', '1d6+3 Slashing', '1d4+3 Bludgeoning'])
     expect(stats(c, 'Riding Badger', 'b').badgerRage).toBe(false)
     const mounted = { ...c, companions: c.companions!.map(companion =>
       companion.id === 'b' ? { ...companion, badgerRageActive: true } : companion) }
-    expect(stats(mounted, 'Riding Badger', 'b').attacks[0].damage).toBe('1d8+7 piercing')
+    expect(stats(mounted, 'Riding Badger', 'b').attacks[0].damage).toBe('1d8+7 Piercing')
     expect(stats(c, 'Bear', 'c').badgerRage).toBe(false)
-    expect(stats(c, 'Bear', 'c').attacks[0].damage).toBe('1d8+3 piercing')
+    expect(stats(c, 'Bear', 'c').attacks[0].damage).toBe('1d8+3 Piercing')
     expect(stats(c, 'Riding Badger', 'a').badgerRage).toBe(false)
-    const bite = { ...badger, data: { ...badger.data, companion_attacks: 'bite|1d8 piercing|' } }
-    expect(companionStats(c, [bite], 'Badger', undefined, 'a')!.attacks[0].damage).toBe('1d8+7 piercing')
+    const bite = { ...badger, data: { ...badger.data, companion_attacks: 'bite|1d8 Piercing|' } }
+    expect(companionStats(c, [bite], 'Badger', undefined, 'a')!.attacks[0].damage).toBe('1d8+7 Piercing')
     const enlarged: Character = { ...c, level: 8, spells: [{ name: 'Enlarge Companion', rank: 2, cantrip: false }],
       activeSpells: ['Enlarge Companion'], enlargeCompanionId: 'a' }
     const advancement = { mature: true, advanced: 'Nimble', specializations: [] }
@@ -327,7 +327,7 @@ describe('animal companions', () => {
     const apex = entry('feat', 'Apex Companion', { grants_focus_spells: 'Apex Companion' }, 20)
     const spell = entry('spell', 'Apex Companion', {}, 10, ['Focus'])
     const animal = { ...bear, data: { ...bear.data, speed_raw: '35 feet, swim 20 feet',
-      companion_attacks: 'jaws|1d8 piercing|deadly d8;claw|1d6 slashing|agile;tail|1d12 bludgeoning|' } }
+      companion_attacks: 'jaws|1d8 piercing|deadly d8;claw|1d6 slashing|agile;tail|1d12 Bludgeoning|' } }
     const entries = [animal, apex, spell]
     const c: Character = { ...base, level: 20, feats: [{ name: apex.name, type: 'Class Feat', level: 20 }],
       companions: [{ id: 'a', type: 'Bear', name: '' }, { id: 'b', type: 'Bear', name: '' }],
@@ -340,7 +340,7 @@ describe('animal companions', () => {
       ignoreAllDifficultTerrain: true, speed: '45 feet, swim 30 feet', senses: 'Darkvision', clumsy: 0 })
     expect(stats.hp).toBe(normal.hp)
     expect(stats.ac).toBe(normal.ac)
-    expect(stats.attacks.map(attack => attack.damage)).toEqual(['2d10+7 piercing', '2d8+7 slashing', '2d12+7 bludgeoning'])
+    expect(stats.attacks.map(attack => attack.damage)).toEqual(['2d10+7 Piercing', '2d8+7 Slashing', '2d12+7 Bludgeoning'])
     expect(stats.attacks.map(attack => attack.attack)).toEqual(normal.attacks.map(attack => attack.attack))
     for (const attack of stats.attacks) expect(attack.traits.match(/deadly d12/gi)).toHaveLength(1)
     expect(stats.enlarge).toBeUndefined()
@@ -549,7 +549,7 @@ describe('animal companions', () => {
       expect(companionStats({ ...character, level: 1 }, [bear, deity], bear.name)!.grantedTraits).toEqual([])
     }
     expect(companionStats(c, [bear, deity], bear.name)!.grantedTraits).toEqual([])
-    expect(bear.data.companion_attacks).toBe('jaws|1d8 piercing|;claw|1d6 slashing|agile')
+    expect(bear.data.companion_attacks).toBe('jaws|1d8 piercing|;claw|1d6 Slashing|agile')
   })
 
   it('grants Faithful Steed once, repairs saved Champions, and preserves chosen or removed companions', () => {
@@ -580,8 +580,8 @@ describe('animal companions', () => {
     expect(companionAdvancement(mature)).toMatchObject({ mature: true })
     const grown = companionStats(mature, [bear], bear.name, companionAdvancement(mature))!
     expect(grown.size).toBe('Medium')
-    expect(grown.attacks[0].damage).toBe('2d8+4 piercing')
-    expect(young.attacks[0].damage).toBe('1d8+3 piercing')
+    expect(grown.attacks[0].damage).toBe('2d8+4 Piercing')
+    expect(young.attacks[0].damage).toBe('1d8+3 Piercing')
     for (const advanced of ['Nimble', 'Savage']) {
       const improved = { ...mature, feats: [...mature.feats, feat('Imposing Destrier', advanced)] }
       expect(companionAdvancement(improved)).toMatchObject({ mature: true, advanced })
@@ -740,19 +740,19 @@ describe('animal companions', () => {
     const c: Character = { ...base, level: 1, companions: [{ id: 'pony', type: pony.name, name: '' }] }
     const young = companionStats(c, [pony], pony.name)!
     expect(young).toMatchObject({ size: 'Medium', mount: true, speed: '40 feet', hp: 14 })
-    expect(young.attacks[0]).toMatchObject({ attack: 6, damage: '1d4+2 bludgeoning', dexterityBased: true })
+    expect(young.attacks[0]).toMatchObject({ attack: 6, damage: '1d4+2 Bludgeoning', dexterityBased: true })
     const mature = companionStats(c, [pony], pony.name, { mature: true, specializations: [] })!
     expect(mature.size).toBe('Large')
-    expect(mature.attacks[0]).toMatchObject({ attack: 7, damage: '2d4+3 bludgeoning' })
+    expect(mature.attacks[0]).toMatchObject({ attack: 7, damage: '2d4+3 Bludgeoning' })
     expect(companionItemName(pony.name, 'Alacritous Horseshoes')).toBe('Alacritous Horseshoes')
   })
 
   it('uses Strength for agile attacks and finesse damage', () => {
     const companion = entry('companion', 'Test Animal', { ...bear.data, strength: 1, dexterity: 4,
-      companion_attacks: 'claw|1d4 slashing|agile;hoof|1d4 bludgeoning|agile, finesse' })
+      companion_attacks: 'claw|1d4 slashing|agile;hoof|1d4 Bludgeoning|agile, finesse' })
     const attacks = companionStats({ ...base, level: 1 }, [companion], companion.name)!.attacks
-    expect(attacks[0]).toMatchObject({ attack: 4, damage: '1d4+1 slashing', dexterityBased: false })
-    expect(attacks[1]).toMatchObject({ attack: 7, damage: '1d4+1 bludgeoning', dexterityBased: true })
+    expect(attacks[0]).toMatchObject({ attack: 4, damage: '1d4+1 Slashing', dexterityBased: false })
+    expect(attacks[1]).toMatchObject({ attack: 7, damage: '1d4+1 Bludgeoning', dexterityBased: true })
   })
 
   it.each(['Chiardmar Steed', 'Nidarrmar Steed'])('applies %s to the first qualifying horse or pony', name => {
@@ -864,7 +864,7 @@ describe('animal companions', () => {
     const s = companionStats(base, [bear], 'Bear')!
     expect(s.hp).toBe(8 + (6 + 2) * 4)
     expect(s.ac).toBe(10 + 2 + 4 + 2)
-    expect(s.attacks[0]).toMatchObject({ name: 'jaws', attack: 3 + 6, damage: '1d8+3 piercing' })
+    expect(s.attacks[0]).toMatchObject({ name: 'jaws', attack: 3 + 6, damage: '1d8+3 Piercing' })
     expect(s.size).toBe('Small')
   })
 
@@ -876,7 +876,7 @@ describe('animal companions', () => {
     const s = companionStats(c, [bear], 'Bear', adv)!
     expect(s.size).toBe('Medium')
     expect(s.mods).toMatchObject({ str: 3 + 1 + 1 + 1, dex: 2 + 1 + 2 + 1 })
-    expect(s.attacks[0].damage).toBe('2d8+8 piercing')
+    expect(s.attacks[0].damage).toBe('2d8+8 Piercing')
     expect(s.reflex).toBe(s.mods.dex + 4 + 4)
     expect(s.fortitude).toBe(s.mods.con + 4 + 8)
   })
@@ -993,7 +993,7 @@ describe('animal companions', () => {
     const feats = ['Additional Companion', 'Swift Guardian', "Beastmaster's Call", 'Lead the Pack', 'Pack Takedown']
       .map(name => entry('feat', name, {}, 4, ['Archetype']))
     const out = eligibleFeats(feats, { ...base, level: 20 }, slot)
-    for (const feat of feats.filter(feat => !['Swift Guardian', "Beastmaster's Call", 'Lead the Pack'].includes(feat.name))) expect(out).toContain(feat)
+    for (const feat of feats.filter(feat => !['Swift Guardian', "Beastmaster's Call", 'Lead the Pack', 'Pack Takedown'].includes(feat.name))) expect(out).toContain(feat)
     const swift = feats.find(feat => feat.name === 'Swift Guardian')!
     const check = (c: Character) => featSelectionPrerequisiteChecker(c, feats, slot)(swift).missing
     expect(check({ ...base, level: 20 })).toContain('two animal companions')

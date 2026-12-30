@@ -429,7 +429,7 @@ export function companionStats(c: Character, entries: ContentEntry[], type: stri
   const rawAttacks = String(d.companion_attacks ?? '').split(';').filter(Boolean)
   const beastmaster = beastmasterAbilities(c, level, mods.str, specializations.length > 0, {
     attacks: rawAttacks.map(attack => { const [name, , traits = ''] = attack.split('|'); return { name, traits } }),
-    size: naturalSize, speed: String(d.speed_raw ?? (d.speed ? `${d.speed} feet` : '')),
+    size: naturalSize, speed: String(d.speed_raw ?? (d.speed ? `${d.speed} feet` : '')), type,
   })
   if (beastmaster.gust) rawAttacks.push('gust|1d4 bludgeoning|air, propulsive, range 30 feet')
   const attacks = rawAttacks.map((a) => {
@@ -441,7 +441,11 @@ export function companionStats(c: Character, entries: ContentEntry[], type: stri
     const badgerRageDamage = badgerRage ? /^(?:jaws|bite)$/i.test(name.trim()) ? 4 : /^claw$/i.test(name.trim()) ? 2 : 0 : 0
     const bonus = mods[ranged ? ability : 'str'] + flat + (!ranged ? enlarge?.damage ?? 0 : 0) + badgerRageDamage
     const die = m && apex ? [4, 6, 8, 10, 12].find(die => die > +m[2]) ?? +m[2] : m?.[2]
-    const text = m ? `${mature ? +m[1] * (constructStage >= 3 ? 3 : 2) : m[1]}d${die}${bonus ? signed(bonus) : ''} ${m[3]}`.trim() : damage
+    const capitalizeTypes = (value: string) => value.replace(/\b(acid|bleed|bludgeoning|cold|electricity|fire|force|mental|piercing|poison|slashing|sonic|spirit|vitality|void|precision|persistent)\b/g, word => word[0].toUpperCase() + word.slice(1))
+    const diceCount = m ? mature ? +m[1] * (constructStage >= 3 ? 3 : 2) : +m[1] : 0
+    // Flat poison riders (Wyvern stinger) scale by one per damage die
+    const extra = m ? m[3].replace(/\bplus\s+\d+\s+poison\b/i, `+ ${diceCount} poison`) : ''
+    const text = m ? `${diceCount}d${die}${bonus ? signed(bonus) : ''} ${capitalizeTypes(extra)}`.trim() : capitalizeTypes(damage)
     const apexTraits = apex ? /\bdeadly\s+d\d+\b/i.test(traits)
       ? traits.replace(/\bdeadly\s+d\d+\b/gi, 'Deadly d12') : [traits, 'Deadly d12'].filter(Boolean).join(', ') : traits
     const strikeTraits = [apexTraits, ...(constructStage >= 2 && !/\bmagical\b/i.test(apexTraits) ? ['Magical'] : []), ...steedTraits.filter((trait) => !traits.split(',').some((value) => value.trim().toLowerCase() === trait.toLowerCase()))]

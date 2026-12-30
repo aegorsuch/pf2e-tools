@@ -2,7 +2,7 @@ import type { Character, ContentEntry } from './types'
 import { featTakenLevel } from './builder'
 import { companionAdvancementFor, companionStats } from './companions'
 
-type CompanionShape = { attacks: { name: string; traits: string }[]; size: string; speed: string }
+type CompanionShape = { attacks: { name: string; traits: string }[]; size: string; speed: string; type?: string }
 
 type BeastmasterFeat = {
   requirement: string
@@ -14,7 +14,8 @@ const LARGE = ['Large', 'Huge', 'Gargantuan']
 
 export const BEASTMASTER_FEATS: Record<string, BeastmasterFeat> = {
   'Billowing Wings': { requirement: 'animal companion with wings',
-    qualifies: companion => /\bfly\b/i.test(companion.speed) || hasAttack(/\bwing/i)(companion) },
+    qualifies: companion => /\bfly\b/i.test(companion.speed) || hasAttack(/\bwing/i)(companion)
+      || /^(?:Wyvern|Giant Wasp|Giant Dragonfly|Griffon|Hippogriff)$/i.test(companion.type ?? '') },
   'Bestial Protection': { requirement: "animal companion that's Large or larger", qualifies: companion => LARGE.includes(companion.size) },
   'Ferocious Charge': { requirement: 'animal companion with an antlers, head, or horn unarmed attack',
     qualifies: hasAttack(/\b(?:antlers?|head|horns?)\b/i) },
@@ -27,8 +28,8 @@ export const BEASTMASTER_FEATS: Record<string, BeastmasterFeat> = {
     qualifies: hasAttack(/\b(?:claws?|fists?|pincers?|talons?)\b/i) },
 }
 
-const shape = (stats: NonNullable<ReturnType<typeof companionStats>>): CompanionShape => ({
-  attacks: stats.attacks, size: stats.naturalSize, speed: stats.speed,
+const shape = (stats: NonNullable<ReturnType<typeof companionStats>>, type: string): CompanionShape => ({
+  attacks: stats.attacks, size: stats.naturalSize, speed: stats.speed, type,
 })
 
 export const companionQualifiesForFeat = (companion: CompanionShape, featName: string) =>
@@ -40,7 +41,7 @@ export function beastmasterRequirementMissing(c: Character, entries: ContentEntr
   if (!feat) return undefined
   const met = (c.companions ?? []).some((companion, index) => {
     const stats = companionStats(c, entries, companion.type, companionAdvancementFor(c, index), companion.id)
-    return !!stats && feat.qualifies(shape(stats))
+    return !!stats && feat.qualifies(shape(stats, companion.type))
   })
   return met ? undefined : feat.requirement
 }

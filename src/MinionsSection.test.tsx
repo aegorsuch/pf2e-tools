@@ -283,7 +283,7 @@ it('sorts the minibot section after familiars regardless of its chosen name', ()
 it('rolls animal companion attack and damage and marks the selected mount', () => {
   const dog: ContentEntry = { id: 'dog', systems: ['pf2e'], kind: 'companion', source: 'official', name: 'Riding Dog',
     level: 1, traits: ['Animal'], description: '', data: { size: 'Medium', hp: 8, strength: 3,
-      companion_attacks: 'Jaws|1d8 piercing|' }, effects: [], updatedAt: 0 }
+      companion_attacks: 'Jaws|1d8 Piercing|' }, effects: [], updatedAt: 0 }
   const c: Character = { id: 'mounted-dog', name: 'Test', systems: ['pf2e'], level: 4, className: 'Druid',
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
     feats: [{ name: 'Cavalier Dedication', type: 'Archetype Feat', level: 2 }],
@@ -294,14 +294,14 @@ it('rolls animal companion attack and damage and marks the selected mount', () =
   expect(markup).toContain('aria-label="Roll Bristle Jaws attack"')
   expect(markup).toContain('Melee Attack +9/+4/-1')
   expect(markup).toContain('aria-label="Roll Bristle Jaws: Damage"')
-  expect(markup).toContain('Melee Damage 1d8+3 piercing')
+  expect(markup).toContain('Melee Damage 1d8+3 Piercing')
   expect(markup).not.toContain('aria-label="Mounted on Bristle"')
 })
 
 it('opens Sinking Jaws details and rolls its flat piercing damage', () => {
   const cat: ContentEntry = { id: 'cat', systems: ['pf2e'], kind: 'companion', source: 'official', name: 'Cat',
     level: 1, traits: ['Animal'], description: '', data: { size: 'Small', hp: 6, strength: 2,
-      companion_attacks: 'Jaws|1d8 piercing|' }, effects: [], updatedAt: 0 }
+      companion_attacks: 'Jaws|1d8 Piercing|' }, effects: [], updatedAt: 0 }
   const c: Character = { id: 'sinking-jaws', name: 'Test', systems: ['pf2e'], level: 10,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
     feats: [{ name: 'Sinking Jaws', type: 'Archetype Feat', level: 10 }],
@@ -964,7 +964,7 @@ it('opens Special summaries by name without asterisks and capitalizes attack lab
   const horse: ContentEntry = {
     id: 'horse', systems: ['pf2e'], name: 'Horse', kind: 'companion', source: 'official', level: 1,
     traits: ['Animal'], description: '', effects: [], updatedAt: 0,
-    data: { size: 'Medium', hp: 8, companion_attacks: 'hoof|1d6 bludgeoning|agile, finesse;tail lash|1d4 bludgeoning|' },
+    data: { size: 'Medium', hp: 8, companion_attacks: 'hoof|1d6 bludgeoning|agile, finesse;tail lash|1d4 Bludgeoning|' },
   }
   const instincts: ContentEntry = { ...horse, id: 'instincts', name: 'Heightened Instincts', kind: 'feat',
     description: 'Succeeding at a save improves the result.', data: {}, level: 18 }
@@ -2109,7 +2109,7 @@ it('makes Badger Rage actionable and tracks it only on Badger companions', () =>
       charisma: 0, speed_raw: '25 feet, burrow 10 feet, climb 10 feet', skill: 'Survival',
       companion_maneuver: 'Badger Rage', companion_maneuver_actions: 'Single Action',
       companion_maneuver_traits: 'Concentrate, Emotion, Mental',
-      companion_attacks: 'jaws|1d8 piercing|;claw|1d6 slashing|agile',
+      companion_attacks: 'jaws|1d8 piercing|;claw|1d6 Slashing|agile',
       companion_maneuver_requirements: "The badger isn't fatigued or raging.",
       companion_maneuver_description: 'The badger enters a state of pure rage that lasts for 1 minute.' },
   }
@@ -2128,11 +2128,11 @@ it('makes Badger Rage actionable and tracks it only on Badger companions', () =>
   expect(c.companions?.[0].badgerRageActive).toBe(true)
   expect(c.companions?.[1].badgerRageActive).toBeUndefined()
   const active = renderToStaticMarkup(tree())
-  expect(active).toContain('1d8+6 piercing')
-  expect(active).toContain('1d6+4 slashing')
+  expect(active).toContain('1d8+6 Piercing')
+  expect(active).toContain('1d6+4 Slashing')
   expect(active).toContain('Badger Rage note')
   findToggle(tree(), 'Badger Rage on Bristle active')!({ target: { checked: false } })
-  expect(renderToStaticMarkup(tree())).toContain('1d8+2 piercing')
+  expect(renderToStaticMarkup(tree())).toContain('1d8+2 Piercing')
 })
 
 it('shows a pet only when Beast Trainer grants Pet', () => {
@@ -2317,7 +2317,7 @@ it('uses full companion stat names, omits redundant level, and keeps AC adjustme
   const cat: ContentEntry = {
     id: 'cat', systems: ['pf2e'], kind: 'companion', source: 'official', name: 'Cat', level: 1,
     traits: [], description: '', data: {
-      size: 'Medium', hp: 6, skill: 'Athletics, Stealth', companion_attacks: 'Jaws|1d8 piercing|',
+      size: 'Medium', hp: 6, skill: 'Athletics, Stealth', companion_attacks: 'Jaws|1d8 Piercing|',
     }, effects: [], updatedAt: 1,
   }
   const markup = renderToStaticMarkup(<MinionsSection c={c} entries={[cat]} save={() => {}} />)
@@ -2360,7 +2360,7 @@ it('shows alphabetical companion status controls and groups action costs, maneuv
   const cat: ContentEntry = {
     id: 'cat', systems: ['pf2e'], kind: 'companion', source: 'official', name: 'Cat', level: 1,
     traits: [], description: 'A pale-furred mountain cat. Starts Small.', data: {
-      size: 'Medium', hp: 6, companion_attacks: 'Jaws|1d8 piercing|;Claws|1d6 slashing|agile',
+      size: 'Medium', hp: 6, companion_attacks: 'Jaws|1d8 piercing|;Claws|1d6 Slashing|agile',
       companion_support: 'The cat distracts its target.',
       companion_maneuver: 'Bear Hug', companion_maneuver_actions: 'Two Actions',
       companion_maneuver_traits: 'Flourish',
@@ -2635,7 +2635,7 @@ it('syncs companion spell toggles in both directions, persists targets, and gate
 
 it('syncs Apex Companion activation with the chosen companion and exposes its actual effects', () => {
   const animal: ContentEntry = { ...CONSTRUCT_COMPANION_ENTRY, id: 'cat', name: 'Cat', traits: ['Animal'],
-    data: { size: 'Small', hp: 8, strength: 3, speed_raw: '30 feet', companion_attacks: 'claw|1d6 slashing|agile' } }
+    data: { size: 'Small', hp: 8, strength: 3, speed_raw: '30 feet', companion_attacks: 'claw|1d6 Slashing|agile' } }
   const spell: ContentEntry = { ...animal, id: 'apex-spell', kind: 'spell', name: 'Apex Companion', level: 10, traits: ['Focus'], data: {} }
   const feat: ContentEntry = { ...spell, id: 'apex-feat', kind: 'feat', level: 20, data: { grants_focus_spells: 'Apex Companion' } }
   const entries = [animal, spell, feat, CONSTRUCT_COMPANION_ENTRY]
@@ -2686,7 +2686,7 @@ it.each([
   }
   const wolf: ContentEntry = {
     id: 'wolf', systems: ['pf2e'], kind: 'companion', source: 'official', name: 'Wolf', level: 1,
-    traits: [], description: '', data: { strength: 2, dexterity: 2, constitution: 2, intelligence: -4, wisdom: 1, charisma: 0, hp: 8, size: 'Medium', speed: 35, companion_attacks: 'Jaws|1d8 piercing|' },
+    traits: [], description: '', data: { strength: 2, dexterity: 2, constitution: 2, intelligence: -4, wisdom: 1, charisma: 0, hp: 8, size: 'Medium', speed: 35, companion_attacks: 'Jaws|1d8 Piercing|' },
     effects: [], updatedAt: 0,
   }
 
@@ -2775,7 +2775,7 @@ it('offers Nidalese Pony as a Faithful Steed and displays its finesse hoof', () 
   const pony: ContentEntry = {
     id: 'homebrew:nidalese-pony', systems: ['pf2e'], kind: 'companion', source: 'homebrew', name: 'Nidalese Pony', level: 1,
     traits: ['Animal', 'Minion'], description: '', data: { size: 'Medium', mount: true, hp: 6, strength: 2, dexterity: 3,
-      constitution: 2, companion_attacks: 'hoof|1d4 bludgeoning|agile, finesse' }, effects: [], updatedAt: 1,
+      constitution: 2, companion_attacks: 'hoof|1d4 Bludgeoning|agile, finesse' }, effects: [], updatedAt: 1,
   }
   const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
   const select = findSelect(MinionsContent({ c, entries: [pony], save }), 'Choose Faithful Steed')!
@@ -2783,7 +2783,7 @@ it('offers Nidalese Pony as a Faithful Steed and displays its finesse hoof', () 
   expect(c.companions).toMatchObject([{ type: pony.name }])
   const markup = renderToStaticMarkup(<MinionsSection c={c} entries={[pony]} save={save} />)
   expect(markup).toContain('Young Nidalese Pony')
-  expect(markup).toContain('1d4+2 bludgeoning')
+  expect(markup).toContain('1d4+2 Bludgeoning')
   expect(markup).toContain('Finesse')
 })
 
@@ -2802,7 +2802,7 @@ it('adds Beastmaster specialization slots beside existing companion specializati
   const wolf: ContentEntry = {
     id: 'wolf', systems: ['pf2e'], kind: 'companion', source: 'official', name: 'Wolf', level: 1,
     traits: [], description: '', data: { strength: 2, dexterity: 2, constitution: 2, intelligence: -4, wisdom: 1,
-      charisma: 0, hp: 8, size: 'Medium', speed: 35, companion_attacks: 'Jaws|1d8 piercing|' }, effects: [], updatedAt: 0,
+      charisma: 0, hp: 8, size: 'Medium', speed: 35, companion_attacks: 'Jaws|1d8 Piercing|' }, effects: [], updatedAt: 0,
   }
   let c: Character = {
     id: 'beastmaster-specializations', systems: ['pf2e'], name: 'Test', level: 16, className: 'Ranger',
@@ -2832,7 +2832,7 @@ it('adds Beastmaster specialization slots beside existing companion specializati
 
 it('rolls Vicious Rend bleed for qualifying companions, scaling with specialization', () => {
   const cat: ContentEntry = { id: 'cat', systems: ['pf2e'], kind: 'companion', source: 'official', name: 'Cat', level: 1,
-    traits: [], description: '', data: { size: 'Medium', companion_attacks: 'Claw|1d6 slashing|agile' }, effects: [], updatedAt: 0 }
+    traits: [], description: '', data: { size: 'Medium', companion_attacks: 'Claw|1d6 Slashing|agile' }, effects: [], updatedAt: 0 }
   const c: Character = { id: 'rend', systems: ['pf2e'], name: 'Test', level: 16, className: 'Druid',
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
     feats: [{ name: 'Vicious Rend', type: 'Archetype Feat', level: 10 }],
@@ -2844,7 +2844,7 @@ it('rolls Vicious Rend bleed for qualifying companions, scaling with specializat
   const specialized: Character = { ...c, feats: [...c.feats,
     { name: 'Specialized Companion', type: 'Class Feat', level: 14, choice: 'Ambusher' }] }
   expect(render(specialized)).toContain('2d6 Persistent Bleed')
-  expect(render(c, { ...cat, data: { ...cat.data, companion_attacks: 'Jaws|1d8 piercing|' } })).not.toContain('Roll Vicious Rend')
+  expect(render(c, { ...cat, data: { ...cat.data, companion_attacks: 'Jaws|1d8 Piercing|' } })).not.toContain('Roll Vicious Rend')
 })
 
 it('alphabetizes companion advancement, size, specializations, and traits together', () => {
@@ -3113,7 +3113,7 @@ it('shows an active Marvelous Mount in Minions with a Mounted toggle', () => {
 
 it('lists Iruxi Armaments Fangs once when imported data also grants it', () => {
   const imported: ContentEntry = { id: 'imp', name: 'Fangs', kind: 'weapon', systems: ['pf2e'], source: 'official', level: 0,
-    traits: ['Unarmed'], description: '', data: { damage: '1d8 piercing', granted_by_feat: 'Iruxi Armaments', granted_by_feat_choice: 'Fangs' },
+    traits: ['Unarmed'], description: '', data: { damage: '1d8 Piercing', granted_by_feat: 'Iruxi Armaments', granted_by_feat_choice: 'Fangs' },
     effects: [], updatedAt: 0 }
   const c: Character = { id: 'ir', name: 'Test', systems: ['pf2e'], level: 1, ancestry: 'Lizardfolk',
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
