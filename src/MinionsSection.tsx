@@ -781,7 +781,7 @@ export function FollowerCards({ c, entries, save }: SectionProps) {
     const follower = c.followers?.[index]
     const typeIndex = FOLLOWER_TYPES.indexOf(follower?.type ?? '')
     const stage = followerStage(c)
-    const stats = followerStats(c, follower?.type, follower?.adeptSkill)
+    const stats = followerStats(c, follower?.type, follower?.adeptSkill, follower?.ancestry ?? 'Human')
     const specials: { name: string; actions?: string; text: string }[] = []
     if (follower?.type === 'Sharpshooter') {
       specials.push({ name: 'Take Aim', actions: 'Two Actions', text: `Make a ranged Strike with a +2 circumstance bonus to attack${stage >= 2 ? ', ignoring concealment' : ''}.` })

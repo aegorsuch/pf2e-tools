@@ -61,7 +61,7 @@ export function followerStage(c: Character): Stage {
 }
 export const FOLLOWER_STAGES = ['Novice', 'Experienced', 'Veteran', 'Exceptional'] as const
 
-export function followerStats(c: Character, type?: string, adeptSkill?: string) {
+export function followerStats(c: Character, type?: string, adeptSkill?: string, ancestry = 'Human') {
   const profile = profiles[type ?? '']
   if (!profile) return undefined
   const stage = followerStage(c)
@@ -70,11 +70,15 @@ export function followerStats(c: Character, type?: string, adeptSkill?: string) 
   const modifier = (attribute: Attribute, rank: number, item = 0) => attributes[attribute] + (rank ? c.level + rank * 2 : 0) + item
   const skills = [...profile.skills]
   if (type === 'Adept') {
+    skills[1] = { ...skills[1], name: `${ancestry} Lore` }
     for (const name of ['Nature', 'Occultism', 'Religion']) {
       const selected = name === adeptSkill
       skills.push({ name, ability: name === 'Nature' || name === 'Religion' ? 'wis' : 'int',
         ranks: [Number(selected), Number(selected), selected ? 2 : 1, selected ? 2 : 1] })
     }
+  } else if (type === 'Scout' && ancestry === 'Orc') {
+    const terrainLore = skills.findIndex(skill => skill.name === 'Settlement or Terrain Lore')
+    if (terrainLore >= 0) skills[terrainLore] = { ...skills[terrainLore], name: 'Mountain Lore' }
   }
   const attackRank = stage >= 2 ? 2 : 1
   const attackItem = Math.max(0, stage - 1)

@@ -463,7 +463,22 @@ it('formats an orc adept’s selected energy types without changing their choice
   const markup = renderToStaticMarkup(FollowerCards({ c, entries: [], save: () => {} }))
   expect(markup).toContain('Orc Adept')
   expect(markup).toContain('Ranged (60) Damage 3d6+4 Cold/Electricity/Fire')
+  expect(markup).toContain('aria-label="Roll Follower 1 Orc Lore check"')
+  expect(markup).not.toContain('Follower 1 Lore 1 check')
   expect(c.followers?.[0].energyTypes).toEqual(['Cold', 'Electricity', 'Fire'])
+})
+
+it('uses Mountain Lore for an Orc Scout', () => {
+  const c: Character = { id: 'orc-scout', name: 'Test', systems: ['pf2e'], level: 4,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Captain Dedication', type: 'Archetype Feat', level: 2 },
+      { name: 'Leader of All', type: 'Archetype Feat', level: 4 }],
+    followers: [{ type: 'Scout', ancestry: 'Orc' }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const markup = renderToStaticMarkup(FollowerCards({ c, entries: [], save: () => {} }))
+  expect(markup).toContain('Orc Scout')
+  expect(markup).toContain('aria-label="Roll Follower 1 Mountain Lore check"')
+  expect(markup).not.toContain('Settlement or Terrain Lore')
 })
 
 it('omits Captain companion restrictions from feat details', () => {

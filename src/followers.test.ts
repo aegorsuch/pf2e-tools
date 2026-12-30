@@ -30,6 +30,14 @@ it('calculates all published follower types and applies chosen adept skill', () 
   expect(followerStats(veteran, 'Adept', 'Occultism')!.skills).toEqual(expect.arrayContaining([
     { name: 'Occultism', value: 16 }, { name: 'Nature', value: 13 },
   ]))
+  const orcAdeptSkills = followerStats(base, 'Adept', undefined, 'Orc')!.skills.map(skill => skill.name)
+  expect(orcAdeptSkills).toContain('Orc Lore')
+  expect(orcAdeptSkills).toContain('Lore 2')
+  expect(orcAdeptSkills).not.toContain('Lore 1')
+  const orcScoutSkills = followerStats(base, 'Scout', undefined, 'Orc')!.skills.map(skill => skill.name)
+  expect(orcScoutSkills).toContain('Mountain Lore')
+  expect(orcScoutSkills).not.toContain('Settlement or Terrain Lore')
+  expect(followerStats(base, 'Scout')!.skills.map(skill => skill.name)).toContain('Settlement or Terrain Lore')
   expect(followerStats(base, 'Unknown')).toBeUndefined()
 })
 
