@@ -40,6 +40,7 @@ const PET_ABILITIES = ['Amphibious', 'Burrower', 'Climber', 'Darkvision', 'Echol
 const ADEPT_NOVICE_ENERGY = ['Acid', 'Cold', 'Electricity', 'Fire', 'Mental', 'Poison', 'Void']
 const ADEPT_VETERAN_ENERGY = ['Force', 'Sonic', 'Spirit', 'Vitality']
 const ADEPT_ENERGY_DISPLAY_ORDER = ['Cold', 'Fire', 'Electricity']
+const FOLLOWER_TYPE_OPTIONS = [...FOLLOWER_TYPES].sort((a, b) => a.localeCompare(b))
 const followerCount = (c: Character) => c.systems.includes('pf2e') && activeFeatsNamed(c, 'Captain Dedication').length
   ? Math.min(4, 1 + activeFeatsNamed(c, 'Additional Follower').length) : 0
 const followerTitle = (c: Character, index: number) => {
@@ -783,6 +784,12 @@ export function FollowerCards({ c, entries, save }: SectionProps) {
     const typeIndex = FOLLOWER_TYPES.indexOf(follower?.type ?? '')
     const stage = followerStage(c)
     const stats = followerStats(c, follower?.type, follower?.adeptSkill, follower?.ancestry ?? 'Human')
+    const selectedAdeptEnergyTypes = follower?.type === 'Adept'
+      ? (follower.energyTypes ?? []).slice(0, stage >= 2 ? 3 : 2).filter(Boolean) : []
+    const adeptEnergyTypes = [
+      ...ADEPT_ENERGY_DISPLAY_ORDER.filter(type => selectedAdeptEnergyTypes.includes(type)),
+      ...selectedAdeptEnergyTypes.filter(type => !ADEPT_ENERGY_DISPLAY_ORDER.includes(type)),
+    ]
     const specials: { name: string; actions?: string; text: string }[] = []
     if (follower?.type === 'Sharpshooter') {
       specials.push({ name: 'Take Aim', actions: 'Two Actions', text: `Make a ranged Strike with a +2 circumstance bonus to attack${stage >= 2 ? ', ignoring concealment' : ''}.` })
@@ -821,7 +828,7 @@ export function FollowerCards({ c, entries, save }: SectionProps) {
       <div className="gear-traits"><span>Level {c.level}</span><span>{FOLLOWER_STAGES[stage]}</span><span>Minion</span></div>
       <select aria-label={`Follower ${index + 1} type`} value={follower?.type ?? ''}
         onChange={event => update(index, { type: event.target.value || undefined })}>
-        <option value="">Choose follower...</option>{FOLLOWER_TYPES.map(type => <option key={type}>{type}</option>)}
+        <option value="">Choose follower...</option>{FOLLOWER_TYPE_OPTIONS.map(type => <option key={type}>{type}</option>)}
       </select>
       {chooseAncestry && <SearchableSelect aria-label={`Follower ${index + 1} ancestry`}
         value={follower?.ancestry ?? 'Human'} onChange={event => update(index, { ancestry: event.target.value })}>
@@ -856,12 +863,6 @@ export function FollowerCards({ c, entries, save }: SectionProps) {
           const displayKind = `${kind}${range ? ` (${range})` : ''}`
           const traits = attack.traits.split(',').map(trait => trait.trim())
             .filter(trait => trait && !(range && /^range(?: increment)?\s+\d+/i.test(trait)))
-          const selectedAdeptEnergyTypes = follower?.type === 'Adept'
-            ? (follower.energyTypes ?? []).slice(0, stage >= 2 ? 3 : 2).filter(Boolean) : []
-          const adeptEnergyTypes = [
-            ...ADEPT_ENERGY_DISPLAY_ORDER.filter(type => selectedAdeptEnergyTypes.includes(type)),
-            ...selectedAdeptEnergyTypes.filter(type => !ADEPT_ENERGY_DISPLAY_ORDER.includes(type)),
-          ]
           const damageType = attack.type === 'chosen energy'
             ? adeptEnergyTypes.join('/') || 'Chosen Energy'
             : attack.type.replace(/^./, letter => letter.toUpperCase())
@@ -897,10 +898,27 @@ export function FollowerCards({ c, entries, save }: SectionProps) {
         <section className="companion-actions"><h5>Skills</h5>{stats.skills.map(skill =>
           <div key={skill.name}><AttackRollButton label={`Follower ${index + 1} ${skill.name} check`} bonus={skill.value}
             penalties={[0]} prefix={skill.name} /></div>)}</section>
-        {specials.length > 0 && <section className="companion-actions"><h5>Special</h5>{specials.map(special =>
-          <div className="companion-action" key={special.name}><div className="companion-action-title">
-            {special.actions && <ActionIcon actions={special.actions} />}<b>{special.name}</b></div>
-            <p className="companion-action-description">{special.text}</p></div>)}</section>}
+        {specials.length > 0 && <section className="companion-actions"><h5>Special</h5>{specials.map(special => {
+          const entry: ContentEntry = { id: `follower:${follower?.type}:${special.name}`, systems: ['pf2e'],
+            kind: 'trait', source: 'official', name: special.name, level: 0, traits: [],
+            description: special.text, data: {}, effects: [], updatedAt: 0 }
+          const energyBlast = special.name === 'Energy Wave'
+            ? stats.attacks.find(attack => attack.name === 'Energy Blast') : undefined
+          const energyWaveDamage = energyBlast
+            ? companionStrikeDamage(energyBlast.damage.replace(energyBlast.type, adeptEnergyTypes.join('/') || 'Chosen Energy'))
+            : undefined
+          const energyWaveDc = 10 + c.level + 4 + stats.attributes.int
+          return <div className="familiar-ability" key={special.name}>
+            <div className="familiar-ability-title">
+              {special.actions && !energyWaveDamage && <ActionIcon actions={special.actions} />}
+              <EntryDescription name={special.name} entry={entry} entries={entries} character={c} />
+              {energyWaveDamage && <DamageRoll name="Energy Wave" damage={energyWaveDamage} actions={special.actions}
+                toggleResult preserveDamage showFormula resultOnButton omitDamageLabel
+                formulaNote={`15- or 30-foot cone; basic Reflex DC ${energyWaveDc}`} />}
+            </div>
+            <p className="companion-action-description">{special.text}</p>
+          </div>
+        })}</section>}
       </>}
       <a href={typeIndex < 0 ? 'https://2e.aonprd.com/Followers.aspx' : `https://2e.aonprd.com/Followers.aspx?ID=${typeIndex + 1}`}
         target="_blank" rel="noreferrer">Follower statistics and abilities</a>

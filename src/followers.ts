@@ -38,7 +38,7 @@ const profiles: Record<string, Profile> = {
     abilities: [[0, 3, 1, 0, 2, 1], [0, 4, 1, 0, 3, 1], [0, 4, 2, 1, 3, 2], [0, 5, 3, 1, 4, 3]],
     hp: 4, armor: [1, 1, 2, 3], dexCap: 4, saves: [[1, 1, 1], [2, 2, 1], [2, 2, 1], [2, 3, 3]], perception: [1, 1, 2, 2],
     skills: [{ name: 'Acrobatics', ability: 'dex', ranks: [1, 1, 2, 3] }, { name: 'Hunting Lore', ability: 'int', ranks: [1, 1, 2, 2] }, { name: 'Stealth', ability: 'dex', ranks: [1, 1, 2, 2] }, { name: 'Intimidation', ability: 'cha', ranks: [0, 0, 2, 2] }],
-    attacks: [{ name: 'Shortbow', ability: 'dex', die: 6, type: 'piercing', traits: 'deadly d10, propulsive, range 60 feet, reload 0', ranged: true }],
+    attacks: [{ name: 'Composite Shortbow', ability: 'dex', die: 6, type: 'piercing', traits: 'deadly d10, propulsive, range 60 feet, reload 0', ranged: true }],
   },
   Shieldbearer: {
     abilities: [[3, 1, 2, 0, 1, 0], [4, 1, 3, 0, 1, 0], [4, 1, 4, 1, 2, 0], [5, 2, 4, 2, 3, 0]],

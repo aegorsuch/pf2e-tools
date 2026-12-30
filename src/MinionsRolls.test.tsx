@@ -73,8 +73,8 @@ it('rolls follower attacks and damage with agile and ranged penalties', async ()
     await act(async () => root.render(<MinionsContent c={c} entries={[]} save={() => {}} />))
     const scout = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Follower 1 Shortsword attack"]')!
     const sword = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Follower 1 Shortsword: Damage"]')!
-    const bow = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Follower 2 Shortbow attack"]')!
-    const bowDamage = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Follower 2 Shortbow: Damage"]')!
+    const bow = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Follower 2 Composite Shortbow attack"]')!
+    const bowDamage = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Follower 2 Composite Shortbow: Damage"]')!
     expect(scout.textContent).toBe('Melee Attack +31/+27/+23')
     expect(sword.textContent).toBe('Melee Damage 3d6+7 Piercing')
     expect(bow.textContent).toBe('Ranged (60) Attack +31/+26/+21')
@@ -144,11 +144,15 @@ it('rolls the selected energy types on Adept Dagger damage', async () => {
     await act(async () => root.render(<MinionsContent c={c} entries={[]} save={() => {}} />))
     const damage = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Follower 1 Dagger: Damage"]')!
     expect(damage.textContent).toBe('Melee Damage 3d4+1 Piercing + 5 Cold + 5 Fire + 5 Electricity')
+    const wave = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Energy Wave: Damage"]')!
+    expect(wave.textContent).toContain('basic Reflex DC 39; 3d6+4 Cold/Fire/Electricity')
     await act(async () => damage.click())
     expect(damage.textContent).toContain('4 Piercing')
     expect(damage.textContent).toContain('5 Cold')
     expect(damage.textContent).toContain('5 Fire')
     expect(damage.textContent).toContain('5 Electricity')
+    await act(async () => wave.click())
+    expect(wave.textContent).toContain('7 Cold/Fire/Electricity')
   } finally {
     await act(async () => root.unmount())
     container.remove()

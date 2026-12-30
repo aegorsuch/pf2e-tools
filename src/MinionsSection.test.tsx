@@ -464,9 +464,23 @@ it('formats an orc adept’s selected energy types without changing their choice
   expect(markup).toContain('Orc Adept')
   expect(markup).toContain('Ranged (60) Damage 3d6+4 Cold/Fire/Electricity')
   expect(markup).toContain('Melee Damage 3d4+1 Piercing + 5 Cold + 5 Fire + 5 Electricity')
+  expect(markup).toContain('aria-haspopup="dialog">Dagger Energy</button>')
+  expect(markup).toContain('aria-haspopup="dialog">Energy Wave</button>')
+  expect(markup).toContain('basic Reflex DC 39; 3d6+4 Cold/Fire/Electricity')
   expect(markup).toContain('aria-label="Roll Follower 1 Orc Lore check"')
   expect(markup).not.toContain('Follower 1 Lore 1 check')
   expect(c.followers?.[0].energyTypes).toEqual(['Cold', 'Electricity', 'Fire'])
+})
+
+it('lists follower types alphabetically without changing source IDs', () => {
+  const c: Character = { id: 'captain', name: 'Test', systems: ['pf2e'], level: 2,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Captain Dedication', type: 'Archetype Feat', level: 2 }],
+    followers: [{ type: 'Adept' }], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const markup = renderToStaticMarkup(FollowerCards({ c, entries: [], save: () => {} }))
+  const typeSelect = markup.slice(markup.indexOf('<select aria-label="Follower 1 type">'), markup.indexOf('</select>'))
+  expect(typeSelect.indexOf('<option selected="">Adept</option>')).toBeLessThan(typeSelect.indexOf('<option>Berserker</option>'))
+  expect(markup).toContain('Followers.aspx?ID=6')
 })
 
 it('uses Mountain Lore for an Orc Scout', () => {
