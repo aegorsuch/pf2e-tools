@@ -55,16 +55,16 @@ it('keeps ordinary and dice-based companion damage components intact', () => {
 })
 
 it.each([
-  [false, '1d8+3 Piercing + 1 Poison', '4 Piercing + 1 Poison'],
-  [true, '2d8+4 Piercing + 2 Poison', '6 Piercing + 2 Poison'],
+  [false, '1d6+2 Piercing + 2 Poison', '3 Piercing + 2 Poison'],
+  [true, '2d6+3 Piercing + 3 Poison', '5 Piercing + 3 Poison'],
 ])('rolls Wyvern stinger poison separately (mature: %s)', async (mature, formula, result) => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const random = vi.spyOn(Math, 'random').mockReturnValue(0)
   const wyvern: ContentEntry = {
     id: 'wyvern', name: 'Wyvern', kind: 'companion', systems: ['pf2e'], source: 'official',
     level: 1, traits: ['Animal'], description: '', effects: [], updatedAt: 0,
-    data: { size: 'Medium', hp: 8, strength: 3, dexterity: 2, constitution: 2,
-      companion_attacks: 'stinger|1d8 piercing plus 1 poison|' },
+    data: { size: 'Large', hp: 8, strength: 2, dexterity: 2, constitution: 2,
+      companion_attacks: 'stinger|1d6 piercing plus poison|;jaws|1d8 piercing|' },
   }
   const c: Character = {
     id: 'wyvern-rider', name: 'Rider', systems: ['pf2e'], className: 'Ranger', level: 8,
@@ -81,7 +81,7 @@ it.each([
     const button = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Wyvern stinger: Damage"]')!
     expect(button.textContent).toContain(formula)
     expect(companionStrikeDamage(formula)).toMatchObject({
-      type: 'Piercing', additional: { dice: 0, sides: 0, bonus: mature ? 2 : 1, type: 'Poison' },
+      type: 'Piercing', additional: { dice: 0, sides: 0, bonus: mature ? 3 : 2, type: 'Poison' },
     })
     await act(async () => button.click())
     expect(button.textContent).toContain(result)

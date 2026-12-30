@@ -22,6 +22,19 @@ const base: Character = {
 const feat = (name: string, choice?: string, slot?: string) => ({ name, type: 'Class Feat', level: 4, choice, slot })
 
 describe('animal companions', () => {
+  it('scales Wyvern stinger poison with damage dice without changing other attacks', () => {
+    const wyvern = entry('companion', 'Wyvern', { ...bear.data,
+      companion_attacks: 'stinger|1d6 piercing plus poison|;jaws|1d8 piercing|' })
+    const damage = (companion: ContentEntry, mature: boolean) =>
+      companionStats(base, [companion], companion.name, { mature, specializations: [] })!.attacks.map(attack => attack.damage)
+    expect(damage(wyvern, false)).toEqual(['1d6+3 Piercing + 2 Poison', '1d8+3 Piercing'])
+    expect(damage(wyvern, true)).toEqual(['2d6+4 Piercing + 3 Poison', '2d8+4 Piercing'])
+    const explicit = { ...wyvern, data: { ...wyvern.data, companion_attacks: 'stinger|1d6 piercing plus 1 poison|' } }
+    expect(damage(explicit, true)).toEqual(['2d6+4 Piercing + 3 Poison'])
+    const other = { ...explicit, name: 'Other' }
+    expect(damage(other, true)).toEqual(['2d6+4 Piercing + 2 Poison'])
+  })
+
   it('applies Badger Rage damage and AC only to the active badger', () => {
     const badger = { ...bear, id: 'badger', name: 'Badger',
       data: { ...bear.data, companion_attacks: 'jaws|1d8 piercing|;claw|1d6 slashing|agile;tail|1d4 Bludgeoning|' } }
