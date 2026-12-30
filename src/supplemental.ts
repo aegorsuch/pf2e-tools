@@ -1142,7 +1142,7 @@ export function homebrewCompanions(entries: ContentEntry[]): ContentEntry[] {
       description: "A powerful, keen-nosed direwolf raised among Sarkoris's hunting traditions. It tracks quarry over rough ground and fights alongside its bonded partner." },
     { id: 'homebrew:snow-leopard', name: 'Snow Leopard', base: 'Cat', size: 'Small',
       description: 'A pale-furred mountain cat whose spotted coat blends with snow and stone. It stalks prey with patience, then closes in with a sudden pounce.' },
-    { id: 'homebrew:finesse-griffon', name: 'Finesse Griffon', base: 'Griffon', size: 'Large', mount: true, riding: 'Bird',
+    { id: 'homebrew:finesse-griffon', name: 'Mountain Griffon', base: 'Griffon', size: 'Medium', mount: true, riding: 'Bird',
       description: 'A griffon bred for precision rather than brute force. Its beak and talons strike with the speed of a hawk, and it picks at foes\' eyes when you create an opening.' },
   ]
   return variants.flatMap<ContentEntry>((variant) => {
@@ -1167,7 +1167,7 @@ export function homebrewCompanions(entries: ContentEntry[]): ContentEntry[] {
       traits: base.traits.filter(trait => trait.toLowerCase() !== 'mount'),
       description: variant.description,
       data: Object.fromEntries(Object.entries({ ...base.data, ...ridingRules, size: variant.size, mount: variant.mount ?? false, fixed_size: false,
-        ...(variant.name === 'Finesse Griffon' ? { companion_attacks: 'beak|1d8 piercing|finesse;talon|1d6 slashing|agile, finesse' } : {}),
+        ...(variant.name === 'Mountain Griffon' ? { companion_attacks: 'beak|1d8 piercing|finesse;talon|1d6 slashing|agile, finesse' } : {}),
         ...(variant.name === 'Nidalese Pony' ? { strength: 2, dexterity: 3, hp: 6, companion_attacks: 'hoof|1d4 bludgeoning|agile, finesse' } : {}) })
         .map(([key, value]) => [key, typeof value === 'string' ? rename(value) : value])),
       // Fresh-device defaults must not supersede synced user edits or deletions.
