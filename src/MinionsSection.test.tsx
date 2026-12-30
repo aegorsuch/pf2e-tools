@@ -385,6 +385,23 @@ it('shows follower attack traits as weapon-style detail buttons beneath the atta
   expect(markup).not.toContain('(Agile, Finesse, Versatile S)')
 })
 
+it('alphabetizes and rolls follower skills without kit-armor helper text', () => {
+  const c: Character = { id: 'medic', name: 'Test', systems: ['pf2e'], level: 20,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Captain Dedication', type: 'Archetype Feat', level: 2 },
+      { name: 'Exceptional Follower', type: 'Archetype Feat', level: 14 }],
+    followers: [{ type: 'Medic' }], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const markup = renderToStaticMarkup(FollowerCards({ c, entries: [], save: () => {} }))
+  const skills = markup.slice(markup.indexOf('<h5>Skills</h5>'))
+  const ordered = ['Acrobatics +28', 'Herbalism Lore +26', 'Medicine +33', 'Nature +29', 'Survival +29']
+  const positions = ordered.map(skill => skills.indexOf(skill))
+  expect(positions.every(position => position >= 0)).toBe(true)
+  expect(positions).toEqual([...positions].sort((a, b) => a - b))
+  for (const skill of ['Acrobatics', 'Herbalism Lore', 'Medicine', 'Nature', 'Survival'])
+    expect(markup).toContain(`aria-label="Roll Follower 1 ${skill} check"`)
+  expect(markup).not.toContain('Kit armor')
+})
+
 it('alphabetizes individual minions in the summary and sections without follower advancement in titles', () => {
   const c: Character = { id: 'captain', name: 'Test', systems: ['pf2e'], level: 14,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },

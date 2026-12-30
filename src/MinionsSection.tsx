@@ -867,16 +867,23 @@ export function FollowerCards({ c, entries, save }: SectionProps) {
             <AttackRollButton label={`${name} attack`} bonus={attack.bonus} penalties={[0, agile ? -4 : -5, agile ? -8 : -10]} kind={kind} range={range} />
             {strikeDamage ? <DamageRoll name={name} damage={strikeDamage} toggleResult preserveDamage resultOnButton
               buttonLabel={`${displayKind} Damage`} buttonText={`${displayKind} Damage ${damage}`} /> : <span>{displayKind} Damage {damage}</span>}
+            {attack.persistentBleed && <DamageRoll name={name}
+              damage={{ label: 'Persistent bleed', dice: 0, sides: 0, bonus: attack.persistentBleed, type: 'persistent bleed' }}
+              toggleResult preserveDamage resultOnButton buttonText={`Persistent Bleed ${attack.persistentBleed}`} />}
+            {attack.criticalBleedDice && <DamageRoll name={name}
+              damage={{ label: 'Critical persistent bleed', dice: attack.criticalBleedDice, sides: 6, type: 'persistent bleed' }}
+              toggleResult preserveDamage resultOnButton buttonText={`Critical: ${attack.criticalBleedDice}d6 Persistent Bleed`} />}
           </div>{traits.length > 0 && <GearTraits traits={traits} entries={entries} system="pf2e" />}</div>
         })}</section>
         <section className="companion-actions"><h5>Defenses</h5><div className="gear-stats">
           <span><small>Hit Points</small><b>{stats.hp}</b></span>
           <MinionArmorClass c={c} entries={entries} ac={stats.ac} protectedByCompanion={protectedByCompanion} />
           {['Fortitude', 'Reflex', 'Will'].map((name, i) => <span key={name}><small>{name}</small>{signed(stats.saves[i])}</span>)}
-        </div><div>Kit armor +{stats.armor}, Dexterity cap +{stats.dexCap}</div></section>
+        </div></section>
         <section className="companion-actions"><h5>Senses</h5><div>Perception {signed(stats.perception)}</div></section>
         <section className="companion-actions"><h5>Skills</h5>{stats.skills.map(skill =>
-          <div key={skill.name}>{skill.name} {signed(skill.value)}</div>)}</section>
+          <div key={skill.name}><AttackRollButton label={`Follower ${index + 1} ${skill.name} check`} bonus={skill.value}
+            penalties={[0]} prefix={skill.name} /></div>)}</section>
         {specials.length > 0 && <section className="companion-actions"><h5>Special</h5>{specials.map(special =>
           <div className="companion-action" key={special.name}><div className="companion-action-title">
             {special.actions && <ActionIcon actions={special.actions} />}<b>{special.name}</b></div>

@@ -32,3 +32,13 @@ it('calculates all published follower types and applies chosen adept skill', () 
   ]))
   expect(followerStats(base, 'Unknown')).toBeUndefined()
 })
+
+it('adds the Medic scalpel persistent bleed at the published advancement stages', () => {
+  const medic = (advancement?: string) => followerStats({
+    ...base, feats: advancement ? [{ name: advancement, type: 'Archetype Feat', level: 4 }] : [],
+  }, 'Medic')!.attacks[0]
+  expect(medic()).not.toHaveProperty('persistentBleed')
+  expect(medic('Experienced Follower')).toMatchObject({ persistentBleed: 1, criticalBleedDice: 1 })
+  expect(medic('Veteran Follower')).toMatchObject({ persistentBleed: 1, criticalBleedDice: 1 })
+  expect(medic('Exceptional Follower')).toMatchObject({ persistentBleed: 2, criticalBleedDice: 2 })
+})

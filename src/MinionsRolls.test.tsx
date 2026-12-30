@@ -95,6 +95,37 @@ it('rolls follower attacks and damage with agile and ranged penalties', async ()
   }
 })
 
+it('rolls Medic scalpel persistent bleed and critical bleed damage', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+  const c: Character = {
+    id: 'medic', name: 'Captain', systems: ['pf2e'], level: 20,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Captain Dedication', type: 'Archetype Feat', level: 2 },
+      { name: 'Exceptional Follower', type: 'Archetype Feat', level: 14 }],
+    followers: [{ type: 'Medic' }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<MinionsContent c={c} entries={[]} save={() => {}} />))
+    const bleed = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Follower 1 Scalpel: Persistent bleed"]')!
+    const criticalBleed = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Follower 1 Scalpel: Critical persistent bleed"]')!
+    expect(bleed.textContent).toBe('Persistent Bleed 2')
+    expect(criticalBleed.textContent).toBe('Critical: 2d6 Persistent Bleed')
+    await act(async () => { bleed.click(); criticalBleed.click() })
+    expect(bleed.textContent).toContain('2 persistent bleed')
+    expect(criticalBleed.textContent).toContain('2 persistent bleed')
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    random.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})
+
 it.each([
   [false, '1d6+2 Piercing + 2 Poison', '3 Piercing + 2 Poison'],
   [true, '2d6+3 Piercing + 3 Poison', '5 Piercing + 3 Poison'],

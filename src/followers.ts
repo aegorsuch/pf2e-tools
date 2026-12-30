@@ -85,14 +85,16 @@ export function followerStats(c: Character, type?: string, adeptSkill?: string) 
     perception: modifier('wis', profile.perception[stage]),
     skills: skills.filter(skill => skill.ranks[stage] > 0).map(skill => ({
       name: skill.name, value: modifier(skill.ability, skill.ranks[stage], skill.item?.[stage] ?? 0),
-    })),
+    })).sort((a, b) => a.name.localeCompare(b.name)),
     attacks: profile.attacks.map(attack => {
       const weaponDamage = attack.ranged ? Math.floor(Math.max(0, str) / 2) : str
       const bonus = stage >= 2 ? type === 'Berserker' ? (stage === 3 ? 6 : 3)
         : type === 'Adept' && attack.name === 'Dagger' ? 0 : stage === 3 ? 4 : 2 : 0
       const damage = weaponDamage + bonus
+      const persistentBleed = type === 'Medic' && attack.name === 'Scalpel' && stage >= 1 ? stage >= 3 ? 2 : 1 : 0
       return { ...attack, bonus: modifier(attack.ability, attackRank, attackItem),
-        damage: `${stage === 0 ? 1 : stage === 3 ? 3 : 2}d${attack.die}${damage ? `+${damage}` : ''} ${attack.type}` }
+        damage: `${stage === 0 ? 1 : stage === 3 ? 3 : 2}d${attack.die}${damage ? `+${damage}` : ''} ${attack.type}`,
+        ...(persistentBleed ? { persistentBleed, criticalBleedDice: stage >= 3 ? 2 : 1 } : {}) }
     }),
   }
 }
