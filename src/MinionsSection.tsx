@@ -39,6 +39,7 @@ const COMPANION_EQUIPMENT_SLOTS: CompanionEquipmentSlot[] = ['Barding', 'Collar'
 const PET_ABILITIES = ['Amphibious', 'Burrower', 'Climber', 'Darkvision', 'Echolocation', 'Fast Movement', 'Flier', 'Manual Dexterity', 'Scent', 'Tough']
 const ADEPT_NOVICE_ENERGY = ['Acid', 'Cold', 'Electricity', 'Fire', 'Mental', 'Poison', 'Void']
 const ADEPT_VETERAN_ENERGY = ['Force', 'Sonic', 'Spirit', 'Vitality']
+const ADEPT_ENERGY_DISPLAY_ORDER = ['Cold', 'Fire', 'Electricity']
 const followerCount = (c: Character) => c.systems.includes('pf2e') && activeFeatsNamed(c, 'Captain Dedication').length
   ? Math.min(4, 1 + activeFeatsNamed(c, 'Additional Follower').length) : 0
 const followerTitle = (c: Character, index: number) => {
@@ -855,8 +856,12 @@ export function FollowerCards({ c, entries, save }: SectionProps) {
           const displayKind = `${kind}${range ? ` (${range})` : ''}`
           const traits = attack.traits.split(',').map(trait => trait.trim())
             .filter(trait => trait && !(range && /^range(?: increment)?\s+\d+/i.test(trait)))
-          const adeptEnergyTypes = follower?.type === 'Adept'
+          const selectedAdeptEnergyTypes = follower?.type === 'Adept'
             ? (follower.energyTypes ?? []).slice(0, stage >= 2 ? 3 : 2).filter(Boolean) : []
+          const adeptEnergyTypes = [
+            ...ADEPT_ENERGY_DISPLAY_ORDER.filter(type => selectedAdeptEnergyTypes.includes(type)),
+            ...selectedAdeptEnergyTypes.filter(type => !ADEPT_ENERGY_DISPLAY_ORDER.includes(type)),
+          ]
           const damageType = attack.type === 'chosen energy'
             ? adeptEnergyTypes.join('/') || 'Chosen Energy'
             : attack.type.replace(/^./, letter => letter.toUpperCase())

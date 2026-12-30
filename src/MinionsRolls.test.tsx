@@ -134,7 +134,7 @@ it('rolls the selected energy types on Adept Dagger damage', async () => {
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
     feats: [{ name: 'Captain Dedication', type: 'Archetype Feat', level: 2 },
       { name: 'Exceptional Follower', type: 'Archetype Feat', level: 14 }],
-    followers: [{ type: 'Adept', energyTypes: ['Cold', 'Fire', 'Electricity'] }],
+    followers: [{ type: 'Adept', energyTypes: ['Cold', 'Electricity', 'Fire'] }],
     equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
   }
   const container = document.createElement('div')
