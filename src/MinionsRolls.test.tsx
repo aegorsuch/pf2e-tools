@@ -111,13 +111,44 @@ it('rolls Medic scalpel damage and persistent bleed together', async () => {
   const root = createRoot(container)
   try {
     await act(async () => root.render(<MinionsContent c={c} entries={[]} save={() => {}} />))
-    const damage = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Follower 1 Scalpel: Damage and Persistent Bleed"]')!
+    const damage = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Follower 1 Scalpel: Damage"]')!
     expect(damage.textContent).toBe('Melee Damage 3d4+6 Piercing + 2 Persistent Bleed')
     expect(container.querySelector('button[aria-label="Roll Follower 1 Scalpel: Persistent bleed"]')).toBeNull()
     expect(container.querySelector('button[aria-label="Roll Follower 1 Scalpel: Critical persistent bleed"]')).toBeNull()
     await act(async () => damage.click())
-    expect(damage.textContent).toContain('2 persistent bleed')
+    expect(damage.textContent).toContain('2 Persistent Bleed')
     expect(damage.textContent).toContain('Melee Damage')
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    random.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('rolls the selected energy types on Adept Dagger damage', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+  const c: Character = {
+    id: 'adept', name: 'Captain', systems: ['pf2e'], level: 20,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Captain Dedication', type: 'Archetype Feat', level: 2 },
+      { name: 'Exceptional Follower', type: 'Archetype Feat', level: 14 }],
+    followers: [{ type: 'Adept', energyTypes: ['Cold', 'Fire', 'Electricity'] }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<MinionsContent c={c} entries={[]} save={() => {}} />))
+    const damage = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Follower 1 Dagger: Damage"]')!
+    expect(damage.textContent).toBe('Melee Damage 3d4+1 Piercing + 5 Cold + 5 Fire + 5 Electricity')
+    await act(async () => damage.click())
+    expect(damage.textContent).toContain('4 Piercing')
+    expect(damage.textContent).toContain('5 Cold')
+    expect(damage.textContent).toContain('5 Fire')
+    expect(damage.textContent).toContain('5 Electricity')
   } finally {
     await act(async () => root.unmount())
     container.remove()

@@ -458,14 +458,15 @@ it('formats an orc adept’s selected energy types without changing their choice
     feats: [{ name: 'Captain Dedication', type: 'Archetype Feat', level: 2 },
       { name: 'Leader of All', type: 'Archetype Feat', level: 4 },
       { name: 'Exceptional Follower', type: 'Archetype Feat', level: 14 }],
-    followers: [{ type: 'Adept', ancestry: 'Orc', energyTypes: ['Cold', 'Electricity', 'Fire'] }],
+    followers: [{ type: 'Adept', ancestry: 'Orc', energyTypes: ['Cold', 'Fire', 'Electricity'] }],
     equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const markup = renderToStaticMarkup(FollowerCards({ c, entries: [], save: () => {} }))
   expect(markup).toContain('Orc Adept')
-  expect(markup).toContain('Ranged (60) Damage 3d6+4 Cold/Electricity/Fire')
+  expect(markup).toContain('Ranged (60) Damage 3d6+4 Cold/Fire/Electricity')
+  expect(markup).toContain('Melee Damage 3d4+1 Piercing + 5 Cold + 5 Fire + 5 Electricity')
   expect(markup).toContain('aria-label="Roll Follower 1 Orc Lore check"')
   expect(markup).not.toContain('Follower 1 Lore 1 check')
-  expect(c.followers?.[0].energyTypes).toEqual(['Cold', 'Electricity', 'Fire'])
+  expect(c.followers?.[0].energyTypes).toEqual(['Cold', 'Fire', 'Electricity'])
 })
 
 it('uses Mountain Lore for an Orc Scout', () => {

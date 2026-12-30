@@ -810,7 +810,7 @@ export function FollowerCards({ c, entries, save }: SectionProps) {
     } else if (follower?.type === 'Adept') {
       specials.push({ name: 'Spellshaped Blast', actions: 'Two Actions', text: 'Make an energy blast with two choices: fatal d8, 120-foot range, or splash damage equal to its damage dice.' })
       if (stage >= 2) {
-        specials.push({ name: 'Dagger Energy', text: `Dagger Strikes deal ${stage === 3 ? 5 : 3} additional damage of a selected energy type.` })
+        specials.push({ name: 'Dagger Energy', text: `Dagger Strikes deal ${stage === 3 ? 5 : 3} additional damage of each selected energy type.` })
         specials.push({ name: 'Energy Deflection', actions: 'Reaction', text: `Protect yourself or an ally within 10 feet against eligible energy damage: resistance ${Math.floor(c.level / 2)}, or ${c.level} against a selected blast damage type. Target is then immune for 1 minute.` })
       }
       if (stage >= 3 && stats) specials.push({ name: 'Energy Wave', actions: 'Two Actions', text: `Deal energy blast damage in a 15-foot or 30-foot cone with a basic Reflex save against DC ${10 + c.level + 4 + stats.attributes.int}. Recharge after 1d6 rounds.` })
@@ -855,16 +855,24 @@ export function FollowerCards({ c, entries, save }: SectionProps) {
           const displayKind = `${kind}${range ? ` (${range})` : ''}`
           const traits = attack.traits.split(',').map(trait => trait.trim())
             .filter(trait => trait && !(range && /^range(?: increment)?\s+\d+/i.test(trait)))
+          const adeptEnergyTypes = follower?.type === 'Adept'
+            ? (follower.energyTypes ?? []).slice(0, stage >= 2 ? 3 : 2).filter(Boolean) : []
           const damageType = attack.type === 'chosen energy'
-            ? follower?.energyTypes?.slice(0, stage >= 2 ? 3 : 2).filter(Boolean).join('/') || 'Chosen Energy'
+            ? adeptEnergyTypes.join('/') || 'Chosen Energy'
             : attack.type.replace(/^./, letter => letter.toUpperCase())
           const damage = attack.damage.replace(attack.type, damageType)
           const strikeDamage = companionStrikeDamage(damage)
-          const bleedDamage = attack.persistentBleed
-            ? { dice: 0, sides: 0, type: 'persistent bleed', label: 'Persistent Bleed', bonus: attack.persistentBleed }
-            : undefined
-          const rolledDamage = strikeDamage && bleedDamage ? { ...strikeDamage, additional: bleedDamage } : strikeDamage
-          const damageDisplay = `${damage}${attack.persistentBleed ? ` + ${attack.persistentBleed} Persistent Bleed` : ''}`
+          const adeptDaggerComponents = follower?.type === 'Adept' && attack.name === 'Dagger' && stage >= 2
+            ? adeptEnergyTypes.map(type => ({ dice: 0, sides: 0, bonus: stage === 3 ? 5 : 3, type })) : []
+          const extraComponents = [
+            ...adeptDaggerComponents,
+            ...(attack.persistentBleed ? [{ dice: 0, sides: 0, bonus: attack.persistentBleed,
+              type: 'persistent bleed', displayType: 'Persistent Bleed' }] : []),
+          ]
+          const rolledDamage = strikeDamage && extraComponents.length
+            ? { ...strikeDamage, components: extraComponents } : strikeDamage
+          const damageDisplay = `${damage}${adeptDaggerComponents.map(component => ` + ${component.bonus} ${component.type}`).join('')}`
+            + `${attack.persistentBleed ? ` + ${attack.persistentBleed} Persistent Bleed` : ''}`
           const agile = /\bagile\b/i.test(attack.traits)
           return <div className="companion-action" key={attack.name}><div className="companion-action-title">
             <b>{attack.name}</b>

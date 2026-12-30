@@ -71,10 +71,9 @@ export function followerStats(c: Character, type?: string, adeptSkill?: string, 
   const skills = [...profile.skills]
   if (type === 'Adept') {
     skills[1] = { ...skills[1], name: `${ancestry} Lore` }
-    for (const name of ['Nature', 'Occultism', 'Religion']) {
-      const selected = name === adeptSkill
-      skills.push({ name, ability: name === 'Nature' || name === 'Religion' ? 'wis' : 'int',
-        ranks: [Number(selected), Number(selected), selected ? 2 : 1, selected ? 2 : 1] })
+    if (adeptSkill && ['Nature', 'Occultism', 'Religion'].includes(adeptSkill)) {
+      skills.push({ name: adeptSkill, ability: adeptSkill === 'Occultism' ? 'int' : 'wis',
+        ranks: [1, 1, 2, 2] })
     }
   } else if (type === 'Scout' && ancestry === 'Orc') {
     const terrainLore = skills.findIndex(skill => skill.name === 'Settlement or Terrain Lore')

@@ -27,9 +27,12 @@ it('calculates Sharpshooter statistics at each advancement', () => {
 it('calculates all published follower types and applies chosen adept skill', () => {
   for (const type of FOLLOWER_TYPES) expect(followerStats(base, type)).toBeDefined()
   const veteran = { ...base, level: 8, feats: [{ name: 'Veteran Follower', type: 'Archetype Feat', level: 8 }] }
-  expect(followerStats(veteran, 'Adept', 'Occultism')!.skills).toEqual(expect.arrayContaining([
-    { name: 'Occultism', value: 16 }, { name: 'Nature', value: 13 },
-  ]))
+  const veteranAdeptSkills = followerStats(veteran, 'Adept', 'Occultism')!.skills
+  expect(veteranAdeptSkills).toContainEqual({ name: 'Occultism', value: 16 })
+  expect(veteranAdeptSkills.map(skill => skill.name)).not.toContain('Nature')
+  expect(veteranAdeptSkills.map(skill => skill.name)).not.toContain('Religion')
+  expect(followerStats(veteran, 'Adept')!.skills.map(skill => skill.name)
+    .filter(skill => ['Nature', 'Occultism', 'Religion'].includes(skill))).toEqual([])
   const orcAdeptSkills = followerStats(base, 'Adept', undefined, 'Orc')!.skills.map(skill => skill.name)
   expect(orcAdeptSkills).toContain('Orc Lore')
   expect(orcAdeptSkills).toContain('Lore 2')
