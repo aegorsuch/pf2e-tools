@@ -667,7 +667,7 @@ describe('animal companions', () => {
     expect(finesse.data.companion_maneuver).toBe('Flying Strafe')
     expect(finesse.data.mount).toBe(true)
     expect(finesse.data).toMatchObject({ hp: 4, strength: 2, dexterity: 3, constitution: 1, intelligence: -4, wisdom: 2, charisma: 0, speed_raw: '60 feet, fly 60 feet', sense: 'low-light vision', skill: 'Stealth' })
-    expect(finesse.data.speed).toMatchObject({ land: 60, fly: 60 })
+    expect(finesse.data.speed).toBe(60)
   })
 
   it('seeds a Small Riding Badger with Mount and otherwise identical Badger rules and growth', () => {
