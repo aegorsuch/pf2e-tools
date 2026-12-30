@@ -848,11 +848,25 @@ export function FollowerCards({ c, entries, save }: SectionProps) {
       })}
       {stats && <>
         <div className="gear-stats">{ABILITIES.map(ability => <span key={ability}><small>{ABILITY_LABEL[ability]}</small>{signed(stats.attributes[ability])}</span>)}</div>
-        <section className="companion-actions"><h5>Attacks</h5>{stats.attacks.map(attack =>
-          <div className="companion-action" key={attack.name}><div className="companion-action-title"><ActionIcon actions="Single Action" />
-            <b>{attack.name}</b> {attack.traits && <small>({formatTraitLabel(attack.traits)})</small>} <span>{signed(attack.bonus)}</span><span>— {attack.damage.replace('chosen energy',
-              follower?.energyTypes?.slice(0, stage >= 2 ? 3 : 2).filter(Boolean).join(' / ').toLowerCase() || 'chosen energy')}</span>
-          </div>{stage >= 2 && <small>Magical for overcoming resistances</small>}</div>)}</section>
+        <section className="companion-actions"><h5>Attacks</h5>{stats.attacks.map(attack => {
+          const name = `Follower ${index + 1} ${attack.name}`
+          const kind = attack.ranged ? 'Ranged' : 'Melee'
+          const range = attack.ranged ? /\brange(?: increment)?\s+(\d+)/i.exec(attack.traits)?.[1] : undefined
+          const displayKind = `${kind}${range ? ` (${range})` : ''}`
+          const traits = attack.traits.split(',').map(trait => trait.trim())
+            .filter(trait => trait && !(range && /^range(?: increment)?\s+\d+/i.test(trait))).join(', ')
+          const damage = attack.damage.replace('chosen energy',
+            follower?.energyTypes?.slice(0, stage >= 2 ? 3 : 2).filter(Boolean).join(' / ').toLowerCase() || 'chosen energy')
+          const strikeDamage = companionStrikeDamage(damage)
+          const agile = /\bagile\b/i.test(attack.traits)
+          return <div className="companion-action" key={attack.name}><div className="companion-action-title">
+            <b>{attack.name}</b>{traits && <small>({formatTraitLabel(traits)})</small>}
+            <ActionIcon actions="Single Action" />
+            <AttackRollButton label={`${name} attack`} bonus={attack.bonus} penalties={[0, agile ? -4 : -5, agile ? -8 : -10]} kind={kind} range={range} />
+            {strikeDamage ? <DamageRoll name={name} damage={strikeDamage} toggleResult preserveDamage resultOnButton
+              buttonLabel={`${displayKind} Damage`} buttonText={`${displayKind} Damage ${damage}`} /> : <span>{displayKind} Damage {damage}</span>}
+          </div>{stage >= 2 && <small>Magical for overcoming resistances</small>}</div>
+        })}</section>
         <section className="companion-actions"><h5>Defenses</h5><div className="gear-stats">
           <span><small>Hit Points</small><b>{stats.hp}</b></span>
           <MinionArmorClass c={c} entries={entries} ac={stats.ac} protectedByCompanion={protectedByCompanion} />

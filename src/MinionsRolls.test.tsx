@@ -54,6 +54,47 @@ it('keeps ordinary and dice-based companion damage components intact', () => {
   })
 })
 
+it('rolls follower attacks and damage with agile and ranged penalties', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+  const c: Character = {
+    id: 'captain', name: 'Captain', systems: ['pf2e'], level: 20,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Captain Dedication', type: 'Archetype Feat', level: 2 },
+      { name: 'Additional Follower', type: 'Archetype Feat', level: 4 },
+      { name: 'Exceptional Follower', type: 'Archetype Feat', level: 14 }],
+    followers: [{ type: 'Scout' }, { type: 'Sharpshooter' }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<MinionsContent c={c} entries={[]} save={() => {}} />))
+    const scout = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Follower 1 Shortsword attack"]')!
+    const sword = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Follower 1 Shortsword: Damage"]')!
+    const bow = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Follower 2 Shortbow attack"]')!
+    const bowDamage = container.querySelector<HTMLButtonElement>('button[aria-label="Roll Follower 2 Shortbow: Damage"]')!
+    expect(scout.textContent).toBe('Melee Attack +31/+27/+23')
+    expect(sword.textContent).toBe('Melee Damage 3d6+7 piercing')
+    expect(bow.textContent).toBe('Ranged (60) Attack +31/+26/+21')
+    expect(bowDamage.textContent).toContain('Ranged (60) Damage 3d6+4 piercing')
+    await act(async () => { scout.click(); sword.click(); bow.click(); bowDamage.click() })
+    expect(scout.textContent).toContain('32/28/24 (d20 1)')
+    expect(sword.textContent).toContain('10 piercing')
+    expect(bow.textContent).toContain('32/27/22 (d20 1)')
+    expect(bowDamage.textContent).toContain('7 piercing')
+    await act(async () => { scout.click(); sword.click() })
+    expect(scout.textContent).toContain('+31/+27/+23')
+    expect(sword.textContent).toContain('3d6+7 piercing')
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    random.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})
+
 it.each([
   [false, '1d6+2 Piercing + 2 Poison', '3 Piercing + 2 Poison'],
   [true, '2d6+3 Piercing + 3 Poison', '5 Piercing + 3 Poison'],
