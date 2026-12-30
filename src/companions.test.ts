@@ -655,6 +655,19 @@ describe('animal companions', () => {
     expect(original.description).toContain('Boarhounds')
   })
 
+  it('seeds a Finesse Griffon with finesse attacks and the Bird support benefit', () => {
+    const griffon = entry('companion', 'Griffon', { ...bear.data, size: 'Large', mount: true,
+      companion_attacks: 'beak|1d8 piercing|;talon|1d6 slashing|agile', companion_support: 'Griffon support.',
+      companion_maneuver: 'Flying Strafe' }, 14, ['Animal', 'Minion'])
+    const bird = entry('companion', 'Bird', { ...bear.data, companion_support: "The bird pecks at your foes' eyes. If your bird is nimble, it grows." }, 1, ['Animal', 'Minion'])
+    const [finesse] = homebrewCompanions([griffon, bird])
+    expect(finesse).toMatchObject({ id: 'homebrew:finesse-griffon', name: 'Finesse Griffon', source: 'homebrew' })
+    expect(finesse.data.companion_attacks).toBe('beak|1d8 piercing|finesse;talon|1d6 slashing|agile, finesse')
+    expect(finesse.data.companion_support).toBe("The griffon pecks at your foes' eyes. If your griffon is nimble, it grows.")
+    expect(finesse.data.companion_maneuver).toBe('Flying Strafe')
+    expect(finesse.data.mount).toBe(true)
+  })
+
   it('seeds a Small Riding Badger with Mount and otherwise identical Badger rules and growth', () => {
     const badger = entry('companion', 'Badger', { ...bear.data, strength: 2, wisdom: 2,
       mount: false, speed_raw: '25 feet, burrow 10 feet, climb 10 feet', skill: 'Survival',
