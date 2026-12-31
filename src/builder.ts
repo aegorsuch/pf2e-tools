@@ -10711,7 +10711,7 @@ export const isSpellActive = (c: Character, entries: ContentEntry[], name: strin
 export function persistentSpellLocked(c: Character, name: string, entries?: ContentEntry[]) {
   return !!entries && (dailySpellRank(c, entries, name) !== undefined || explorationSpellLocked(c, entries, name))
     || c.systems.includes('pf2e') && !!c.activeSpells?.includes(name)
-    && PERSISTENT_SPELLS.some(spell => spell.name === name && c.level >= spell.level)
+    && PERSISTENT_SPELLS.some(spell => spell.name === name && name !== 'Enlarge Companion' && c.level >= spell.level)
     && activeFeatsNamed(c, `Persistent ${name}`).length > 0
     && (name !== 'Animal Feature' || (c.animalFeatures ?? [c.animalFeature ?? 'Claws'])
       .some(feature => !['Claws', 'Jaws', 'Wings'].includes(feature)))
