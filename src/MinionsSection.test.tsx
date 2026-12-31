@@ -23,7 +23,7 @@ import { highestMinionSpeeds } from './minionSpeed'
 it('offers Forest Griffon at level 16 while preserving existing selections', () => {
   const griffon: ContentEntry = { id: 'homebrew:finesse-griffon', name: 'Forest Griffon', kind: 'companion',
     systems: ['pf2e'], source: 'homebrew', level: 16, traits: [], description: '',
-    data: { size: 'Medium', hp: 4, strength: 2, dexterity: 3, constitution: 1 }, effects: [], updatedAt: 1 }
+    data: { size: 'Large', hp: 4, strength: 2, dexterity: 3, constitution: 1 }, effects: [], updatedAt: 1 }
   const bird: ContentEntry = { ...griffon, id: 'bird', name: 'Bird', source: 'official', level: 1 }
   let c: Character = { id: 'level-test', name: 'Test', systems: ['pf2e'], level: 15,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },

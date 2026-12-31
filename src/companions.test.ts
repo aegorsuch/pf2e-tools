@@ -680,12 +680,12 @@ describe('animal companions', () => {
     expect(finesse.data.mount).toBe(true)
     expect(finesse.data).toMatchObject({ hp: 4, strength: 2, dexterity: 3, constitution: 1, intelligence: -4, wisdom: 2, charisma: 0, speed_raw: '60 feet, fly 60 feet', sense: 'low-light vision', skill: 'Stealth' })
     expect(finesse.data.speed).toBe(60)
-    expect(finesse.data).toMatchObject({ size: 'Medium', fixed_size: true })
+    expect(finesse.data).toMatchObject({ size: 'Large', fixed_size: true })
     for (const feats of [[], [feat('Mature Animal Companion')], [feat('Incredible Companion', 'Savage')],
       [feat('Incredible Companion', 'Nimble'), feat('Specialized Companion', 'Racer')]]) {
       const c = { ...base, level: 20, feats }
       const stats = companionStats(c, [finesse], finesse.name, companionAdvancement(c))!
-      expect(stats).toMatchObject({ size: 'Medium', naturalSize: 'Medium' })
+      expect(stats).toMatchObject({ size: 'Large', naturalSize: 'Large' })
     }
   })
 
