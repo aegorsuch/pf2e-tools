@@ -2136,6 +2136,32 @@ it('keeps replaced companion gear inactive without deleting the saved choice', (
   expect(renderToStaticMarkup(tree())).not.toContain('(inactive)')
 })
 
+it('shows Steadytalon Tassel for Bird and griffon equipment without changing the saved item', () => {
+  const previous = getSettings().automaticGear
+  onTestFinished(() => updateSettings({ automaticGear: previous }))
+  const tassel: ContentEntry = { id: 'tassel', name: 'Steadyfoot Tassel', kind: 'item', systems: ['pf2e'],
+    source: 'official', level: 2, traits: [], description: 'Tassel rules.', data: { item_subcategory: 'Companion Items' },
+    effects: [], updatedAt: 0 }
+  for (const type of ['Bird', 'Forest Griffon', 'Bear']) {
+    let c: Character = { id: type, name: 'Test', systems: ['pf2e'], level: 2,
+      abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+      feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+      companions: [{ id: 'companion', type, name: '' }] }
+    const tree = () => CompanionEquipmentSlots({ c, companion: c.companions![0], entries: [tassel],
+      save: patch => { c = { ...c, ...patch } } })
+    const label = type === 'Bear' ? 'Steadyfoot Tassel' : 'Steadytalon Tassel'
+    updateSettings({ automaticGear: true })
+    expect(renderToStaticMarkup(tree())).toContain(`aria-haspopup="dialog">${label}</button>`)
+    updateSettings({ automaticGear: false })
+    expect(renderToStaticMarkup(tree())).toContain(`<option value="tassel">${label}</option>`)
+    findSelect(tree(), `${type} Add other equipment`)!({ target: { value: tassel.id } })
+    expect(c.companions![0].equipment?.Other).toEqual([{ entryId: tassel.id, name: 'Steadyfoot Tassel', qty: 1 }])
+    const selected = renderToStaticMarkup(tree())
+    expect(selected).toContain(`aria-label="Remove ${type} Other: ${label}"`)
+    expect(selected).toContain('Tassel rules.')
+  }
+})
+
 it('labels companion footwear by anatomy and hides saddles without the mount ability', () => {
   const previous = getSettings().automaticGear
   onTestFinished(() => updateSettings({ automaticGear: previous }))

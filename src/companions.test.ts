@@ -773,6 +773,14 @@ describe('animal companions', () => {
     expect(companionItemName('Horse', 'Horseshoes of Speed')).toBe('Horseshoes of Speed')
   })
 
+  it('displays Steadyfoot Tassel as Steadytalon Tassel for Bird and griffon companions', () => {
+    for (const type of ['Bird', 'Griffon', 'Forest Griffon', 'Griffin', 'Gryphon'])
+      expect(companionItemName(type, 'Steadyfoot Tassel')).toBe('Steadytalon Tassel')
+    for (const type of ['Bear', 'Horse', 'Wyvern', 'Terror Bird'])
+      expect(companionItemName(type, 'Steadyfoot Tassel')).toBe('Steadyfoot Tassel')
+    expect(companionItemName('Bird', 'Other Tassel')).toBe('Other Tassel')
+  })
+
   it('seeds a Medium Riding Dog with Mount and otherwise identical Wolf rules', () => {
     const wolf = entry('companion', 'Wolf', { ...bear.data, mount: false, size: 'Small', speed_raw: '40 feet' }, 1, ['Animal', 'Minion'])
     const horse = entry('companion', 'Horse', { ...bear.data, mount: true, companion_support: 'Your horse helps you charge.',
