@@ -150,7 +150,7 @@ it.each([
   expect(prickly?.props.damage).toMatchObject({ dice, sides: 6, type: 'piercing' })
   expect(prickly?.props.actions).toBe('Reaction')
   expect(bleed).toBeUndefined()
-  expect(prickly?.props.damage.additional).toMatchObject({ dice: bleedDice, sides: 6, type: 'persistent bleed' })
+  expect((prickly?.props.damage as { additional: unknown }).additional).toMatchObject({ dice: bleedDice, sides: 6, type: 'persistent bleed' })
 })
 
 it.each([
