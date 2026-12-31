@@ -1257,10 +1257,10 @@ export function plannedSlots(c: Character, entries: ContentEntry[] = []): Planne
         grantedBy: "Investigator's Skillful Lessons" })
     }
   }
-  if (c.background === 'Direwolf Bonded' && c.level >= 1) {
+  if ((c.background === 'Direwolf Bonded' || c.background === 'Griffon Bonded') && c.level >= 1) {
     if (!groupOrder.has('general:1')) groupOrder.set('general:1', groupOrder.size)
     slots.push({ key: 'general:1:direwolf-bonded', category: 'general', level: 1,
-      grantedBy: 'Direwolf Bonded', grantedFeat: 'Canny Acumen' })
+      grantedBy: c.background, grantedFeat: 'Canny Acumen' })
   }
   const background = byName(entries, 'background', c.background)
   if ((c.background === 'Scholar' || background?.data.background_base === 'Scholar') && c.level >= 1) {

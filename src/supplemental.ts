@@ -986,6 +986,12 @@ export function homebrewCharacterOptions(entries: ContentEntry[]): ContentEntry[
       kind: 'background',
     },
     {
+      ...homebrewFeat('griffon-bonded', 'Griffon Bonded', 1, ['Rare'],
+        "You grew up hunting beside a griffon, learning to read its signals and coordinate your movements. This partnership let you track and bring down quarry across rugged, mountainous country. Wrestling and sparring with your growing griffon taught you to hold your own against much larger creatures. Greater challenges, distant hunting grounds, or loyalty to your bonded griffon might draw you toward adventure.\n\nChoose two attribute boosts. One must be to Dexterity or Wisdom, and one is a free attribute boost.\n\nYou're trained in Nature and Sarkoris Lore. You gain the Canny Acumen general feat and the Titan Wrestler skill feat.\n\nTrained griffons can Aid your Nature, Perception, and Survival checks; this benefit also applies to other characters with the Griffon Bonded background.",
+        { attribute: 'Dexterity, Wisdom', skill: 'Nature, Sarkoris Lore', feat: 'Canny Acumen, Titan Wrestler', rarity: 'rare' }),
+      kind: 'background',
+    },
+    {
       ...homebrewFeat('nar-voth-outcast', 'Nar-Voth Outcast', 1, [],
         "You were raised in the harsh, regimented society of the hryngar of Nar-Voth, but you chafed under its rules and turned your talent for deceit to your own ends. Guarding slave caravans, guiding surface-dwelling explorers through the Darklands, and patiently planning betrayals taught you that a convincing lie and a well-timed betrayal can accomplish more than brute force. Whether you fled your clan, were cast out, or simply grew bored of their order, your pursuit of chaos eventually drew you to the surface.\n\nChoose two attribute boosts. One must be to Constitution or Charisma, and one is a free attribute boost.\n\nYou're trained in Deception and Nar-Voth Lore. You gain the Charming Liar skill feat.",
         { attribute: 'Constitution, Charisma', skill: 'Deception, Nar-Voth Lore', feat: 'Charming Liar' }),

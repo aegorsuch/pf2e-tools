@@ -516,8 +516,8 @@ it('provides Matanji Demon Hunter the Demon Slayer background benefits', () => {
   expect(renderToStaticMarkup(createElement(FeatSlots, { c, entries, save: () => {} }))).toContain('Recognize Spell')
 })
 
-it('provides Direwolf Bonded boosts, training and Titan Wrestler without adding an animal companion', () => {
-  const background = homebrewCharacterOptions([]).find(entry => entry.name === 'Direwolf Bonded')!
+it.each(['Direwolf Bonded', 'Griffon Bonded'])('provides %s boosts, training and Titan Wrestler without adding an animal companion', (name) => {
+  const background = homebrewCharacterOptions([]).find(entry => entry.name === name)!
   const c: Character = { ...base, level: 1, className: 'Fighter', background: background.name }
   const entries = [background, ...['Canny Acumen', 'Titan Wrestler'].map((name): ContentEntry => ({
     ...HAFT_STRIKER_WEAPON, id: name, name, kind: 'feat', level: 1, traits: name === 'Canny Acumen' ? ['General'] : ['General', 'Skill'],
