@@ -4,6 +4,7 @@ import { automaticCompanionEquipment, companionItemName, CONSTRUCT_COMPANION_ENT
 import { eligibleFeats, featChoiceOptions, featSelectionPrerequisiteChecker } from './builder'
 import { bardingOptions, companionAdvancement, companionAdvancementFor, companionStats, equippedBarding, faithfulSteedChange, minionFerocity, specializationOptions } from './companions'
 import { homebrewCompanions } from './supplemental'
+import { BEASTMASTER_FEATS } from './beastmasterFeats'
 import type { Character, ContentEntry } from './types'
 import { getSettings, updateSettings } from './settings'
 
@@ -1466,4 +1467,11 @@ describe('construct companions', () => {
     expect(paragon.stats.attacks[0].damage).toMatch(/^3d8/)
     expect(paragon.stats.attacks[0].traits).toContain('Magical')
   })
+})
+
+it('lets beak attacks qualify for Sinking Jaws', () => {
+  const shape = (type: string, attack = 'Beak') => ({ attacks: [{ name: attack, traits: 'finesse' }], size: 'Medium', speed: '60 feet', type })
+  expect(BEASTMASTER_FEATS['Sinking Jaws'].qualifies(shape('Forest Griffon'))).toBe(true)
+  expect(BEASTMASTER_FEATS['Sinking Jaws'].qualifies(shape('Bird'))).toBe(true)
+  expect(BEASTMASTER_FEATS['Sinking Jaws'].qualifies(shape('Cat', 'Claw'))).toBe(false)
 })

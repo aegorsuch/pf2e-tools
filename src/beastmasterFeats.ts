@@ -22,7 +22,9 @@ export const BEASTMASTER_FEATS: Record<string, BeastmasterFeat> = {
   "Nature's Precision": { requirement: 'animal companion with an agile or finesse unarmed attack',
     qualifies: companion => companion.attacks.some(attack => /\b(?:agile|finesse)\b/i.test(attack.traits)) },
   'Running Kick': { requirement: 'animal companion with a foot, hoof, or talon unarmed attack', qualifies: hasAttack(/\b(?:foot|feet|hoof|hooves|talons?)\b/i) },
-  'Sinking Jaws': { requirement: 'animal companion with a jaws or fangs unarmed attack', qualifies: hasAttack(/\b(?:jaws?|fangs?)\b/i) },
+  'Sinking Jaws': { requirement: 'animal companion with a jaws or fangs unarmed attack',
+    qualifies: companion => hasAttack(/\b(?:jaws?|fangs?)\b/i)(companion)
+      || ['Forest Griffon', 'Bird'].includes(companion.type ?? '') && hasAttack(/\bbeak\b/i)(companion) },
   'Sweeping Tail': { requirement: 'animal companion with a tail unarmed attack', qualifies: hasAttack(/\btail\b/i) },
   'Vicious Rend': { requirement: 'animal companion with a claw, fist, pincer, or talon unarmed attack',
     qualifies: hasAttack(/\b(?:claws?|fists?|pincers?|talons?)\b/i) },
