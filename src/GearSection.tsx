@@ -694,8 +694,7 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
           formulaNote={`DC ${acidSpliceStats.dc} Reflex 15-Foot Cone`} buttonLabel={`DC ${acidSpliceStats.dc} Reflex 15-Foot Cone;`} />}
         {quills && <DamageRoll name="Prickly Defense" actions="Reaction" showFormula toggleResult resultOnButton omitDamageLabel
           damage={{ label: 'Damage', dice: quills.dice, sides: 6, type: 'piercing',
-            additional: { dice: quills.persistentBleedDice, sides: 6, type: 'persistent bleed' } }}
-          formulaNote="Trigger: melee hit or Grapple; the persistent bleed applies on a triggering critical hit" />}
+            additional: { dice: quills.persistentBleedDice, sides: 6, type: 'persistent bleed' } }} />}
         {count > 1 && <span aria-label={`${count} ${item.name}`}> ×{count}</span>}
         {/^\s*Neural Dampener(?:\s*\((?:Commercial|Tactical|Advanced)\))?\s*$/i.test(item.name) && <label>
           <input type="checkbox" aria-label="Raise Mental Defenses" checked={!!item.mentalDefenseActive}
