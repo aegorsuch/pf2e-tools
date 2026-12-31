@@ -2560,6 +2560,7 @@ it.each([
   expect(html).toContain(`Save against DC ${dc}`)
   expect(html).not.toMatch(/your spell(?:casting)? DC/i)
   expect(html).toMatch(new RegExp(`aria-label="Roll Primal Howl[^"]*"[\\s\\S]*?${dice}d6 sonic`))
+  expect(html).toContain(`DC Fortitude ${dc} 30-Foot Cone; ${dice}d6 Sonic`)
   const findHowl = (node: ReactNode): boolean => Children.toArray(node).some(child =>
     isValidElement<Record<string, unknown>>(child) && (child.type === DamageRoll && child.props.name === 'Primal Howl'
       ? child.props.toggleResult === true : findHowl(child.props.children as ReactNode)))
@@ -2570,6 +2571,7 @@ it.each([
   expect(details).not.toContain('your spell DC')
   const unknown = renderToStaticMarkup(<MinionsSection c={{ ...c, className: undefined }} entries={entries} save={() => {}} />)
   expect(unknown).toContain('basic Fortitude save against spell DC (unavailable)')
+  expect(unknown).toContain(`DC Fortitude unavailable 30-Foot Cone; ${dice}d6 Sonic`)
 })
 
 it.each([[8, 4], [19, 9], [20, 10]])('rolls Hellfire Gaze at companion level %i', (level, dice) => {

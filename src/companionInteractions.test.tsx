@@ -130,3 +130,35 @@ it('hides Running Kick only for companions with Flyby Attack and tracks Primal H
     vi.unstubAllGlobals()
   }
 })
+
+it('shows Primal Howl spell DC and cone before and after rolling damage', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const cat: ContentEntry = { id: 'cat-howl', systems: ['pf2e'], kind: 'companion', source: 'official',
+    name: 'Cat', level: 1, traits: ['Animal'], description: '', effects: [], updatedAt: 0,
+    data: { size: 'Small', hp: 6 } }
+  const mastery: ContentEntry = { ...cat, id: 'ranger-mastery', kind: 'classFeature', name: 'Master Warden', level: 17,
+    data: { class: 'Ranger' }, description: 'Your proficiency rank in spell DCs increases to master.' }
+  const c: Character = { id: 'howl', systems: ['pf2e'], name: 'Test', level: 20, className: 'Ranger',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 20, cha: 10 },
+    feats: [{ name: 'Primal Howl', type: 'Class Feat', level: 8 }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    companions: [{ id: 'cat', type: 'Cat', name: '' }] }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<MinionsContent c={c} entries={[cat, mastery]} save={() => {}} />))
+    const roll = container.querySelector<HTMLButtonElement>('[aria-label="Roll Primal Howl: Damage"]')!
+    expect(roll.textContent).toContain('DC Fortitude 41 30-Foot Cone; 10d6 Sonic')
+    await act(async () => roll.click())
+    expect(roll.textContent).toContain('DC Fortitude 41 30-Foot Cone; 10 Sonic')
+    await act(async () => roll.click())
+    expect(roll.textContent).toContain('DC Fortitude 41 30-Foot Cone; 10d6 Sonic')
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
+})

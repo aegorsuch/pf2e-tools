@@ -1097,6 +1097,8 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                 ...(!isConstruct && activeFeatsNamed(c, 'Beastmaster Bond').length ? [{ name: 'Beastmaster Bond',
                   note: `Communicate telepathically with this animal companion ${ranksAt(c, entries).Nature >= 4 ? 'anywhere on the planet' : 'within 100 feet'}.` }] : []),
               ].sort((a, b) => a.name.localeCompare(b.name))
+              const primalHowlDc = stats?.primalHowl ? spellDifficultyClass(c, entries) : undefined
+              const primalHowlLabel = `DC Fortitude ${primalHowlDc ?? 'unavailable'} 30-Foot Cone`
               const maneuvers = [
                 ...(stats?.maneuver ? [{ name: stats.maneuver, actions: stats.maneuverActions, traits: stats.maneuverTraits,
                   requirements: stats.maneuverRequirements,
@@ -1363,6 +1365,8 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                             name={maneuver.name} damage={maneuver.damage} actions={maneuver.actions} showFormula
                             {...(['Primal Howl', 'Vicious Rend', 'Sinking Jaws'].includes(maneuver.name)
                               ? { preserveDamage: true, resultOnButton: true, omitDamageLabel: true } : {})}
+                            {...(maneuver.name === 'Primal Howl'
+                              ? { formulaNote: primalHowlLabel, buttonLabel: `${primalHowlLabel};` } : {})}
                             toggleResult={maneuver.name === 'Primal Howl' || maneuver.name === 'Vicious Rend' || maneuver.name === 'Sinking Jaws'} />
                             : maneuver.actions ? <ActionIcon actions={maneuver.actions} showOther />
                             : <small>Action cost unavailable</small>}
