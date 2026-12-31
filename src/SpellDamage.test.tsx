@@ -836,8 +836,8 @@ it("heightens Deity's Strike at 9th rank", () => {
   expect(spellDamage("Deity's Strike", 9)).toMatchObject([{ dice: 8, components: [{ dice: 6, sides: 6, type: 'spirit' }] }])
 })
 
-it('rolls Cry of Destruction as d8s, or d12s after already damaging an enemy', () => {
-  expect(spellDamage('Cry of Destruction', 3)).toMatchObject([{ dice: 3, sides: 8, type: 'sonic' }, { dice: 3, sides: 12 }])
+it('rolls Cry of Destruction as a single rank d8 sonic roll', () => {
+  expect(spellDamage('Cry of Destruction', 3)).toEqual([{ label: 'Damage', dice: 3, sides: 8, type: 'sonic' }])
 })
 
 it("rolls Nature's Bounty as 3d10+12, +6 per rank above 4th", () => {

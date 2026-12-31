@@ -215,8 +215,7 @@ export function spellDamage(name: string, rank: number, spellcastingModifier?: n
         components: [{ dice: 5 + bonus, sides: 6, type: 'spirit' }] }] : []
     }
     case 'Cry of Destruction':
-      return [{ label: 'Damage', dice: rank, sides: 8, type: 'sonic' },
-        { label: 'Damage (already damaged an enemy this turn)', dice: rank, sides: 12, type: 'sonic' }]
+      return [{ label: 'Damage', dice: rank, sides: 8, type: 'sonic' }]
     case "Nature's Bounty":
       return rank >= 4 ? [{ label: 'Healing', dice: 3, sides: 10, bonus: 12 + 6 * (rank - 4), type: 'HP' }] : []
     case 'Savor the Sting':
