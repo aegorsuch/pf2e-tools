@@ -350,6 +350,23 @@ it('keeps table footnotes only with the choices they actually restrict', () => {
   expect(entry.description).toContain('Requires Alchemical Crafting')
 })
 
+it.each(['Lead the Pack', 'Pack Takedown'])('displays the configured prerequisite for %s', name => {
+  const previous = getSettings().packFeatsAdditionalCompanion
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(pf2eSnapshot)
+  const feat = mapAonHit(hits.find(hit => hit._source?.name === name)!, 'pf2e')!
+  const description = feat.description
+  const original = String(feat.data.prerequisite)
+  try {
+    updateSettings({ packFeatsAdditionalCompanion: true })
+    const render = () => renderToStaticMarkup(<EntryDescription name={feat.name} entry={feat} />)
+    expect(render()).toContain('Prerequisites Additional Companion')
+    if (name === 'Pack Takedown') expect(render()).toContain('You have two active companions.')
+    updateSettings({ packFeatsAdditionalCompanion: false })
+    expect(render()).toContain(`Prerequisites ${original}`)
+    expect(feat.description).toBe(description)
+  } finally { updateSettings({ packFeatsAdditionalCompanion: previous }) }
+})
+
 it.each([false, true])('uses singular Tenacious Endurance wording only with the one-companion rule enabled (%s)', enabled => {
   const previous = getSettings().singleAnimalCompanion
   const description = "You encourage your companion to refuse to yield, against even the mightiest of foes. When one of your animal companions is reduced to 0 Hit Points, if it isn't wounded, it can remain standing with 1 Hit Point and become wounded 1."

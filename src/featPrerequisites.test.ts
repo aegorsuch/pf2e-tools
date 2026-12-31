@@ -24,6 +24,26 @@ const target = (prerequisite: string) => entry('feat', 'Target', { prerequisite 
 const check = (prerequisite: string, c = base, entries: ContentEntry[] = [], level = c.level) =>
   featPrerequisiteChecker(c, entries, level)(target(prerequisite))
 
+it('uses Additional Companion for the published pack feats', () => {
+  const previous = getSettings().packFeatsAdditionalCompanion
+  onTestFinished(() => updateSettings({ packFeatsAdditionalCompanion: previous }))
+  updateSettings({ packFeatsAdditionalCompanion: true })
+  const hits: Parameters<typeof mapAonHit>[0][] = JSON.parse(snapshot)
+  const entries = mapAonHits(hits.filter(hit => ['Beastmaster Dedication', 'Additional Companion', 'Lead the Pack', 'Pack Takedown']
+    .includes(String(hit._source?.name))), 'pf2e')
+  const c: Character = { ...base, level: 20, rankOverrides: { Nature: 1 }, feats: [
+    { name: 'Beastmaster Dedication', type: 'Archetype Feat', level: 2, slot: 'archetype:2:0' },
+    { name: 'Additional Companion', type: 'Archetype Feat', level: 4, slot: 'archetype:4:0' },
+  ] }
+  for (const name of ['Lead the Pack', 'Pack Takedown']) {
+    const feat = entries.find(candidate => candidate.name === name)!
+    const slot = { key: `archetype:${feat.level}:0`, category: 'archetype' as const, level: feat.level }
+    expect(featSelectionPrerequisiteChecker(c, entries, slot)(feat)).toEqual({ missing: [], manual: [] })
+    expect(featSelectionPrerequisiteChecker({ ...c, feats: c.feats.slice(0, 1) }, entries, slot)(feat).missing)
+      .toContain('Additional Companion')
+  }
+})
+
 it('offers Vicious Snares as a level 14 Snarecrafter feat with its prerequisites', () => {
   const feat = homebrewCharacterOptions([]).find(option => option.id === 'homebrew:vicious-snares')!
   expect(feat).toMatchObject({ name: 'Vicious Snares', level: 14, data: { archetype: 'Snarecrafter',

@@ -1077,24 +1077,30 @@ describe('animal companions', () => {
     expect(check({ ...base, level: 20, feats: [feat('Additional Companion', undefined, 'archetype:4:0')] })).not.toContain('two animal companions')
     const call = feats.find(feat => feat.name === "Beastmaster's Call")!
     expect(featSelectionPrerequisiteChecker({ ...base, level: 20 }, feats, slot)(call).missing).toContain('two animal companions')
+  })
+
+  it('requires Additional Companion for both pack feats under the house rule', () => {
+    const previous = getSettings().packFeatsAdditionalCompanion
+    onTestFinished(() => updateSettings({ packFeatsAdditionalCompanion: previous }))
+    updateSettings({ packFeatsAdditionalCompanion: true })
+    const slot = { key: 'archetype:20:0', category: 'archetype' as const, level: 20 }
     const lead = entry('feat', 'Lead the Pack', { prerequisite: 'Mature Animal Companion' }, 16, ['Archetype'])
-    const leadMissing = (c: Character) => featSelectionPrerequisiteChecker(c, [lead], slot)(lead).missing
-    expect(leadMissing({ ...base, level: 20 })).toContain('Mature Animal Companion')
-    expect(leadMissing({ ...base, level: 20, feats: [feat('Mature Animal Companion', undefined, 'class:6:0')] })).not.toContain('Mature Animal Companion')
-    expect(leadMissing({ ...base, level: 20 })).toContain('two animal companions')
-    expect(leadMissing({ ...base, level: 20, feats: [feat('Additional Companion', undefined, 'archetype:4:0')] })).not.toContain('two animal companions')
-    expect(leadMissing({ ...base, level: 20, feats: [feat('Additional Companion', undefined, 'archetype:22:0')] })).toContain('two animal companions')
-    expect(leadMissing({ ...base, level: 20, companions: [{ id: 'a', name: '', type: 'Bear' }, { id: 'b', name: '', type: 'Wolf' }] }))
-      .not.toContain('two animal companions')
     const takedown = entry('feat', 'Pack Takedown', { prerequisite: 'Lead the Pack' }, 20, ['Archetype'])
-    const takedownMissing = (c: Character) => featSelectionPrerequisiteChecker(c, [lead, takedown], slot)(takedown).missing
-    expect(takedownMissing({ ...base, level: 20 })).toContain('Lead the Pack')
-    for (const name of ['Mature Animal Companion (Ranger)', 'Mature Beastmaster Companion', 'Impressive Mount']) {
-      expect(takedownMissing({ ...base, level: 20, feats: [feat(name, undefined, 'class:6:0')] })).not.toContain('Lead the Pack')
+    const additional = entry('feat', 'Additional Companion', {}, 4, ['Archetype'])
+    const entries = [lead, takedown, additional]
+    for (const pack of [lead, takedown]) {
+      const missing = (c: Character) => featSelectionPrerequisiteChecker(c, entries, slot)(pack).missing
+      expect(missing({ ...base, level: 20 })).toContain('Additional Companion')
+      expect(missing({ ...base, level: 20, companions: [{ id: 'a', name: '', type: 'Bear' }, { id: 'b', name: '', type: 'Wolf' }] }))
+        .toContain('Additional Companion')
+      expect(missing({ ...base, level: 20, feats: [feat('Additional Companion', undefined, 'archetype:4:0')] }))
+        .not.toContain('Additional Companion')
+      expect(missing({ ...base, level: 20, feats: [feat('Additional Companion', undefined, 'archetype:22:0')] }))
+        .not.toContain('Additional Companion')
     }
-    expect(takedownMissing({ ...base, level: 20, feats: [feat('Mature Animal Companion (Ranger)', undefined, 'class:22:0')] }))
-      .toContain('Lead the Pack')
-    expect(takedownMissing({ ...base, level: 20, feats: [feat('Lead the Pack', undefined, 'archetype:16:0')] })).not.toContain('Lead the Pack')
+    updateSettings({ packFeatsAdditionalCompanion: false })
+    expect(featSelectionPrerequisiteChecker({ ...base, level: 20 }, entries, slot)(lead).missing).toContain('Mature Animal Companion')
+    expect(featSelectionPrerequisiteChecker({ ...base, level: 20 }, entries, slot)(takedown).missing).toContain('Lead the Pack')
   })
 
   it('gates attack-specific Beastmaster feats by the companion and grants their maneuvers', () => {

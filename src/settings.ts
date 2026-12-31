@@ -175,6 +175,7 @@ export interface Settings {
   cyborgTestSubject: boolean
   // House rule: a character has at most one animal companion; extra companion grants strengthen it instead
   singleAnimalCompanion: boolean
+  packFeatsAdditionalCompanion: boolean
   protectCompanionAll: boolean
   familiarFastMovementAllSpeeds: boolean
   minionHighestSpeeds: boolean
@@ -215,7 +216,7 @@ const DEFAULTS: Settings = {
   heavyHideArmor: true, briarGreatsword: true, briarKeen: true, briarMaxSharpness: true, scaleIgroonBoss: true, scaleIgroonSpikes: true,
   staffAcrobatNoPrerequisites: true, whirlwindStanceNoPrerequisites: true, unarmedCountsAsWeapons: true,
   barbarianIgnoreAgile: true, barbarianWarJavelinAccess: true, warmaskScaling: true, automaticGear: true, cyborgTestSubject: true,
-  singleAnimalCompanion: true, protectCompanionAll: true, familiarFastMovementAllSpeeds: true, minionHighestSpeeds: true, aquaticPetFamiliar: true,
+  singleAnimalCompanion: true, packFeatsAdditionalCompanion: true, protectCompanionAll: true, familiarFastMovementAllSpeeds: true, minionHighestSpeeds: true, aquaticPetFamiliar: true,
   combineFamiliarAndPet: true,
   calistriaScorpionWhip: true,
   treeClimberLandSpeed: true,

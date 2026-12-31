@@ -94,9 +94,13 @@ export const ignoresFeatPrerequisites = (entry: ContentEntry) =>
       || key(entry.name) === 'staff acrobat dedication' && getSettings().staffAcrobatNoPrerequisites
       || key(entry.name) === 'whirlwind stance' && getSettings().whirlwindStanceNoPrerequisites)
     || entry.systems.includes('sf2e') && ['religious talisman', 'deific obedience'].includes(key(entry.name)))
+export const usesPackFeatPrerequisite = (entry: ContentEntry) =>
+  entry.kind === 'feat' && entry.systems.includes('pf2e')
+  && ['lead the pack', 'pack takedown'].includes(key(entry.name)) && getSettings().packFeatsAdditionalCompanion
 const prerequisiteText = (entry: ContentEntry) => {
   let text = typeof entry.data.prerequisite === 'string' ? entry.data.prerequisite : ''
   if (ignoresFeatPrerequisites(entry)) return ''
+  if (usesPackFeatPrerequisite(entry)) return 'Additional Companion'
   if (entry.kind === 'feat' && key(entry.name) === 'staff acrobat dedication')
     text = text.replace(/\bdexterity\s+16\b/i, 'Dexterity 16 or Strength 16')
   if (entry.kind === 'feat' && key(entry.name) === 'captain dedication')
@@ -746,6 +750,9 @@ export function createFeatPrerequisiteChecker(entries: ContentEntry[], context: 
     const content = references.flatMap(knownEntries)
     const selected = (context.planFeatPrerequisites ? context.facts(context.level) : facts).feats
       .filter((feat) => references.includes(key(feat.name)))
+    if (reference === 'additional companion' && getSettings().packFeatsAdditionalCompanion
+      && (trail.has('lead the pack') || trail.has('pack takedown')) && !content.some(entry => entry.kind === 'feat'))
+      return resultFor(selected.length > 0, text)
     const checkSelected = () => {
       if (references.some(value => trail.has(value))) return missing(`Circular prerequisite: ${text}`)
       const next = new Set([...trail, ...references])

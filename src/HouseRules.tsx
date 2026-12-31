@@ -270,6 +270,8 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
   { key: 'staffAcrobatNoPrerequisites', label: 'Staff Acrobat: No Dedication Prerequisites' },
   { key: 'singleAnimalCompanion', label: 'Disable Multiple Animal Companions',
     description: 'Beastmaster Dedication does not add more companions; Additional Companion and the other multi-companion feats still work. Your single companion gains their advancement, maneuvers and spells instead.' },
+  { key: 'packFeatsAdditionalCompanion', label: 'Pack Feats Require Additional Companion',
+    description: 'Lead the Pack and Pack Takedown require Additional Companion instead of their usual feat prerequisites.' },
   { key: 'skillTokenConversion', label: 'Skill Token Conversion',
     description: 'Choose a skill rank to combine unused choices automatically. Two Trained choices buy Expert, two Expert tokens buy Master, and two Master tokens buy Legendary. Higher tokens can be split into two of the next lower rank, including Trained. From Trained: 2 / 6 / 14 Trained choices total. Expert requires level 3, Master 7, Legendary 15. Existing proficiencies and source restrictions remain. Click a purchased rank again to refund it. Disabling preserves purchases.' },
   { key: 'scrapperExpertTokens', label: 'Technomagical Scrapper Expert Tokens',

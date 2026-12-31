@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from 'react'
 import type { Character, ContentEntry } from './types'
 import type { PrerequisiteCheck } from './featPrerequisites'
-import { ignoresFeatPrerequisites } from './featPrerequisites'
+import { ignoresFeatPrerequisites, usesPackFeatPrerequisite } from './featPrerequisites'
 import type { FeatAccessCheck } from './featAccess'
 import { featRarity, unrestrictedPathfinderAgent } from './featAccess'
 import { ActionIcon } from './ActionIcon'
@@ -138,6 +138,11 @@ function EntryDescriptionContents({ name, entry, choice, prerequisites, access, 
   if (active && ignoresFeatPrerequisites(active) && typeof active.data.prerequisite === 'string') {
     const prerequisite = active.data.prerequisite.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')
     originalDescription = originalDescription?.replace(new RegExp(`(?:^|\\n\\n)Prerequisites?\\s*:?\\s*${prerequisite}\\.?(?=\\n\\n|$)`, 'i'), '')
+  }
+  if (active && usesPackFeatPrerequisite(active)) {
+    originalDescription = /^Prerequisites?\s*:?[ \t]*.*$/im.test(originalDescription ?? '')
+      ? originalDescription?.replace(/^Prerequisites?\s*:?[ \t]*.*$/im, 'Prerequisites Additional Companion')
+      : `Prerequisites Additional Companion\n\n${originalDescription ?? ''}`
   }
   if (active && unrestrictedPathfinderAgent(active) && typeof active.data.access === 'string') {
     const requirement = active.data.access.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')
