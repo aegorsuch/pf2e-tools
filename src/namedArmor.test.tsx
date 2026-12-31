@@ -997,7 +997,7 @@ it('builds a Klar variant with its integrated slashing or piercing weapon', () =
   const catalog = [...entries, klar]
   const variant = makeNamedShieldEntry(catalog, SCALE_OF_IGROON_KLAR)!
   expect(variant).toMatchObject({ name: SCALE_OF_IGROON_KLAR, data: { ac: 1, bulk: 1, hardness: 10, hp: 118, bt: 59 } })
-  expect(gearPickerEntries(catalog, 'shield').map(entry => entry.name)).toContain(SCALE_OF_IGROON_KLAR)
+  expect(gearPickerEntries(catalog, 'shield').map(entry => entry.name)).not.toContain(SCALE_OF_IGROON_KLAR)
   const owned: OwnedShield = { id: variant.id, name: variant.name, hardness: 20, hp: 160, damage: 0, equipped: true, raised: true }
   const c = { ...character, shield: owned }
   expect(shieldAcBonus(c, catalog)).toBe(1)
