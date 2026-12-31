@@ -678,7 +678,7 @@ describe('animal companions', () => {
     expect(finesse.data.companion_support).toBe("The griffon pecks at your foes' eyes. If your griffon is nimble, it grows.")
     expect(finesse.data.companion_maneuver).toBe('Flying Strafe')
     expect(finesse.data.mount).toBe(true)
-    expect(finesse.data).toMatchObject({ hp: 4, strength: 2, dexterity: 3, constitution: 1, intelligence: -4, wisdom: 2, charisma: 0, speed_raw: '60 feet, fly 60 feet', sense: 'low-light vision', skill: 'Stealth' })
+    expect(finesse.data).toMatchObject({ hp: 4, strength: 2, dexterity: 3, constitution: 1, intelligence: -4, wisdom: 2, charisma: 0, speed_raw: '60 feet, fly 60 feet', sense: 'darkvision, scent (imprecise) 30 feet', skill: 'Survival' })
     expect(finesse.data.speed).toBe(60)
     expect(finesse.data).toMatchObject({ size: 'Large', fixed_size: true })
     for (const feats of [[], [feat('Mature Animal Companion')], [feat('Incredible Companion', 'Savage')],
