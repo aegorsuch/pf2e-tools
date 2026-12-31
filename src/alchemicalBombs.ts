@@ -55,7 +55,7 @@ export function alchemicalBombAttacks(c: Character, entries: ContentEntry[]) {
     const areaOnly = /\bthrown up to \d+ feet\b/i.test(general) && /\b(?:burst|emanation)\b/i.test(general)
       && /\b(?:all|each) creatures?\b/i.test(general)
     return [{ id: weapon.id, index, item: itemEntry, attack: areaOnly ? undefined : weaponAttack(c, [weaponEntry, ...entries], weapon),
-      damage, splash, type: splashDamage && remaster(splashDamage[2]),
+      damage, splash, type: splashDamage ? remaster(splashDamage[2]) : undefined,
       persistent: persistent?.replace(' persistent ', ' '),
       calculated, general, variant, range, areaOnly }]
   })
