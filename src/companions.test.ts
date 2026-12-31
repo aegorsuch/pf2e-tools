@@ -683,10 +683,20 @@ describe('animal companions', () => {
     expect(finesse.data).toMatchObject({ size: 'Large', fixed_size: true })
     for (const feats of [[], [feat('Mature Animal Companion')], [feat('Incredible Companion', 'Savage')],
       [feat('Incredible Companion', 'Nimble'), feat('Specialized Companion', 'Racer')]]) {
-      const c = { ...base, level: 20, feats }
-      const stats = companionStats(c, [finesse], finesse.name, companionAdvancement(c))!
-      expect(stats).toMatchObject({ size: 'Large', naturalSize: 'Large' })
+      for (const [riderSize, companionSize] of [['Tiny', 'Small'], ['Small', 'Medium'], ['Medium', 'Large'],
+        ['Large', 'Huge'], ['Huge', 'Gargantuan'], ['Gargantuan', 'Gargantuan']]) {
+        const ancestry = entry('ancestry', 'Sized Ancestry', { size: riderSize })
+        const c = { ...base, level: 20, ancestry: ancestry.name, feats }
+        const stats = companionStats(c, [finesse, ancestry], finesse.name, companionAdvancement(c))!
+        expect(stats).toMatchObject({ size: companionSize, naturalSize: companionSize })
+      }
     }
+    const c = { ...base, level: 20, feats: [feat('Scion Transformation')] }
+    expect(companionStats(c, [finesse], finesse.name)?.naturalSize).toBe('Huge')
+    const giant: Character = { ...base, level: 20, raging: true, giantStature: 'Large',
+      feats: [feat("Giant's Stature")] }
+    expect(companionStats(giant, [finesse], finesse.name)?.naturalSize).toBe('Huge')
+    expect(companionStats({ ...giant, raging: false }, [finesse], finesse.name)?.naturalSize).toBe('Large')
   })
 
   it('applies Racer to every existing movement speed without changing other bonuses', () => {

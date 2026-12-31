@@ -1,4 +1,4 @@
-import { activeFeatsNamed, byName, canopyCrawlerAffects, companionSpellTarget, deitySanctification, enlargeCompanionSize, featTakenLevel, isMagicHideActive, isSpellActive, knowsSpell, parryBonus, proficiencyBonus, protectCompanionApplies, raisedShieldBonus, shieldRaised, signed, unifiedLegionAllyAcBonus, type Ability } from './builder'
+import { activeBattleForm, activeFeatsNamed, byName, canopyCrawlerAffects, companionSpellTarget, deitySanctification, enlargedChassisSize, enlargeCompanionSize, featTakenLevel, giantStatureSize, isMagicHideActive, isSpellActive, knowsSpell, parryBonus, proficiencyBonus, protectCompanionApplies, raisedShieldBonus, shieldRaised, signed, unifiedLegionAllyAcBonus, type Ability } from './builder'
 import { beastmasterAbilities } from './beastmasterFeats'
 import { companionProgressionStage, isCompanionAdvancement, isCompanionSpecialization, isHorseCompanion, isRepeatableCompanionSpecialization } from './featChoices'
 import { characterSize } from './heritages'
@@ -409,7 +409,13 @@ export function companionStats(c: Character, entries: ContentEntry[], type: stri
   const hp = num(d.hp) + (6 + mods.con) * level + (auspice ? (level >= 20 ? 30 : level >= 18 ? 25 : 20)
     + (servitor === 'Celestial' || servitor === 'Fiend' ? 5 : 0) : 0) + (celestialMount || fiendishMount ? 40 : 0)
     + (peerlessMascot ? level >= 20 ? 30 : level >= 18 ? 25 : 20 : 0)
-  const baseSize = String(d.size ?? '').split(',')[0].trim()
+  const riderSize = entry.id === 'homebrew:finesse-griffon'
+    ? activeBattleForm(c, entries)?.size ?? giantStatureSize(c, entries) ?? enlargedChassisSize(c, entries) ?? characterSize(c, entries)
+    : undefined
+  const riderSizes = riderSize?.match(/tiny|small|medium|large|huge|gargantuan/gi) ?? []
+  const riderSizeIndex = riderSizes.length
+    ? Math.max(...riderSizes.map(value => SIZES.findIndex(candidate => candidate.toLowerCase() === value.toLowerCase()))) : 2
+  const baseSize = riderSize ? SIZES[Math.min(riderSizeIndex + 1, SIZES.length - 1)] : String(d.size ?? '').split(',')[0].trim()
   const naturalSize = mature && baseSize && d.fixed_size !== true ? growSize(baseSize) : baseSize
   const apex = c.level >= 19 && companionId !== undefined
     && companionId === companionSpellTarget(c, c.apexCompanionId) && isSpellActive(c, entries, 'Apex Companion')
