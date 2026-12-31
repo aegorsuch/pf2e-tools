@@ -74,9 +74,10 @@ it('shows ranged companion strikes without redundant trait text while preserving
     expect(strike('gust').textContent).toContain('Ranged (30) Attack')
     expect(strike('gust').textContent).toContain('Ranged (30) Damage')
     expect(strike('gust').textContent).not.toMatch(/air|propulsive|range 30 feet/i)
-    expect(strike('jaws').textContent).not.toMatch(/finesse/i)
-    expect(strike('talon').textContent).not.toMatch(/agile|finesse/i)
-    expect(strike('talon').querySelector('button')?.textContent).toMatch(/\+19\/\+15\/\+11/)
+    expect(strike('jaws').querySelector('.gear-trait')?.textContent).toBe('Finesse')
+    expect(strike('talons').textContent).toContain('Talons')
+    expect([...strike('talons').querySelectorAll('.gear-trait')].map(trait => trait.textContent)).toEqual(['Agile', 'Finesse'])
+    expect(strike('talons').querySelector('button')?.textContent).toMatch(/\+19\/\+15\/\+11/)
   } finally {
     await act(async () => root.unmount())
     container.remove()

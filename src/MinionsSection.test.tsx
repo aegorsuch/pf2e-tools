@@ -1268,7 +1268,7 @@ it('shows companion speed bonuses in an asterisk note', () => {
   const shoes: ContentEntry = { ...wolf, id: 'shoes', name: 'Alacritous Horseshoes (Greater)', kind: 'item',
     data: { item_subcategory: 'Companion Items' } }
   const markup = renderToStaticMarkup(<MinionsContent c={c} entries={[wolf, shoes]} save={() => {}} />)
-  expect(markup).toContain('<h5>Speed</h5> 60, Climb 60<button type="button" class="source-note-trigger"')
+  expect(markup).toContain('<h5>Speed</h5> 60, Climb 70<button type="button" class="source-note-trigger"')
   expect(markup).toContain('aria-label="Speed note"')
   expect(markup).toContain('+10 Racer, +10 Alacritous Paw Guards (Greater)')
   expect(markup).not.toContain('60 feet</span> (+10 Racer')
@@ -2165,6 +2165,10 @@ it('labels companion footwear by anatomy and hides saddles without the mount abi
   expect(wyvern).toContain('<strong>Wings</strong>')
   expect(wyvern).toContain('Alacritous Wing Guards')
   expect(wyvern).not.toContain('Alacritous Paw Guards')
+  const griffon = render({ ...c, companions: [{ id: 'pet', type: 'Forest Griffon', name: '' }] }, animal('Forest Griffon'))
+  expect(griffon).toContain('<strong>Wings</strong>')
+  expect(griffon).toContain('Alacritous Wing Guards')
+  expect(griffon).not.toContain('Alacritous Paw Guards')
   const bear = { ...c, companions: [{ ...c.companions![0], type: 'Bear' }] }
   const bearMarkup = render(bear, animal('Bear'))
   expect(bearMarkup).toContain('<strong>Paws</strong>')
@@ -2201,6 +2205,8 @@ it('shows companion attack traits as clickable tags beneath each attack', () => 
     feats: [], companions: [{ id: 'wolf', type: 'Test Wolf', name: '' }],
     equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
   const markup = renderToStaticMarkup(<MinionsContent c={c} entries={[companion, agile, finesse]} save={() => {}} />)
+  expect(markup).toContain('<b>Talons</b>')
+  expect(markup).toContain('aria-label="Roll Test Wolf talons attack"')
   expect(markup).toContain('class="gear-trait" aria-haspopup="dialog">Finesse</button>')
   expect(markup).toContain('class="gear-trait" aria-haspopup="dialog">Agile</button>')
   expect(markup).toContain('Agile trait rules.')
@@ -2208,6 +2214,13 @@ it('shows companion attack traits as clickable tags beneath each attack', () => 
   expect(markup).not.toContain('Air</button>')
   expect(markup).not.toContain('Propulsive</button>')
   expect(markup).not.toContain('Range 30 feet</button>')
+  for (const type of ['Bird', 'Griffon', 'Forest Griffon']) {
+    const animal = { ...companion, name: type }
+    const character = { ...c, companions: [{ id: 'animal', type, name: '' }] }
+    const animalMarkup = renderToStaticMarkup(<MinionsContent c={character} entries={[animal]} save={() => {}} />)
+    expect(animalMarkup).toContain('<b>Talons</b>')
+    expect(animalMarkup).toContain(`aria-label="Roll ${type} talons attack"`)
+  }
 })
 
 it('makes Badger Rage actionable and tracks it only on Badger companions', () => {

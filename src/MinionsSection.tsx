@@ -1278,7 +1278,8 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                         {stats.apex ? <SourceNote source="Apex Companion" note="Attacks have 15-foot reach; damage dice increase one step and gain Deadly d12." inlineSource={false} />
                           : enlargeNote && <SourceNote source="Enlarge Companion" note={enlargeNote} inlineSource={false} />}</>}</h5>
                       {[...stats.attacks].sort((a, b) => a.name.localeCompare(b.name)).map(a => {
-                        const strikeName = `${comp.name || comp.type} ${a.name}`
+                        const attackName = /^talon$/i.test(a.name.trim()) ? 'talons' : a.name
+                        const strikeName = `${comp.name || comp.type} ${attackName}`
                         const strikeDamage = companionStrikeDamage(a.damage)
                         const kind = a.ranged ? 'Ranged' : 'Melee'
                         const range = a.ranged ? /\brange(?: increment)?\s+(\d+)/i.exec(a.traits)?.[1] : undefined
@@ -1290,7 +1291,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                         const agile = /\bagile\b/i.test(a.traits)
                         return <div key={a.name} className="companion-action">
                         <div className="companion-action-title">
-                          <b>{a.name.replace(/\b\w/g, char => char.toUpperCase())}</b>
+                          <b>{attackName.replace(/\b\w/g, char => char.toUpperCase())}</b>
                           <ActionIcon actions="Single Action" />
                           <AttackRollButton label={`${strikeName} attack`} bonus={a.attack} penalties={[0, agile ? -4 : -5, agile ? -8 : -10]} kind={kind} range={range} />
                           {a.dexterityBased && clumsyNote

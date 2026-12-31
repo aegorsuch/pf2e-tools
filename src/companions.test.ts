@@ -96,6 +96,7 @@ describe('animal companions', () => {
     for (const bird of ['Bird', 'Skeletal Bird of Prey', 'Vulture', 'Terror Bird'])
       expect(companionItemName(bird, 'Alacritous Horseshoes (Greater)')).toBe('Alacritous Talon Guards (Greater)')
     expect(companionItemName('Wyvern', 'Alacritous Horseshoes (Greater)')).toBe('Alacritous Wing Guards (Greater)')
+    expect(companionItemName('Forest Griffon', 'Alacritous Horseshoes (Greater)')).toBe('Alacritous Wing Guards (Greater)')
     const stats = companionStats({ ...c, level: 14 }, [bear, ...items], 'Bear')!
     expect(stats.speed).toBe('45 feet')
     expect(stats.skills.find(skill => skill.name === 'Athletics')?.note).toContain('+3 circumstance bonus')
@@ -502,7 +503,7 @@ describe('animal companions', () => {
     expect(stats.speed).toBe('45 feet, swim 20 feet')
     expect(stats.speedBonuses).toContainEqual({ source: 'Chiardmar Steed', feet: 5 })
     expect(stats.ignoreDifficultTerrain).toBe(10)
-    expect(companionStats(c, [horse], 'Horse', { mature: true, advanced: 'Nimble', specializations: ['Racer'] })!.speed).toBe('55 feet, swim 20 feet')
+    expect(companionStats(c, [horse], 'Horse', { mature: true, advanced: 'Nimble', specializations: ['Racer'] })!.speed).toBe('55 feet, swim 30 feet')
     expect(companionStats(c, [horse], 'Horse', undefined, 'second')!.speed).toBe('40 feet, swim 20 feet')
     expect(companionStats({ ...c, level: 7 }, [horse], 'Horse')!.ignoreDifficultTerrain).toBe(0)
     expect(companionStats({ ...c, feats: [] }, [horse], 'Horse')!.speed).toBe('40 feet, swim 20 feet')
@@ -675,6 +676,16 @@ describe('animal companions', () => {
       const stats = companionStats(c, [finesse], finesse.name, companionAdvancement(c))!
       expect(stats).toMatchObject({ size: 'Medium', naturalSize: 'Medium' })
     }
+  })
+
+  it('applies Racer to every existing movement speed without changing other bonuses', () => {
+    const animal = { ...bear, data: { ...bear.data, speed_raw: '35 feet, fly 60 feet, swim 20 feet, climb 15 feet, burrow 10 feet' } }
+    const c = { ...base, level: 20 }
+    const advancement = { mature: true, advanced: 'Nimble', specializations: ['Racer'] }
+    expect(companionStats(c, [animal], 'Bear', advancement)!.speed)
+      .toBe('45 feet, fly 70 feet, swim 30 feet, climb 25 feet, burrow 20 feet')
+    expect(companionStats(c, [animal], 'Bear', { ...advancement, specializations: [] })!.speed)
+      .toBe('35 feet, fly 60 feet, swim 20 feet, climb 15 feet, burrow 10 feet')
   })
 
   it('seeds a Small Riding Badger with Mount and otherwise identical Badger rules and growth', () => {

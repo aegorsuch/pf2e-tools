@@ -132,13 +132,13 @@ export function minionFerocity(c: Character) {
 }
 
 const birdCompanion = (type: string) => /\b(?:bird|eagle|hawk|falcon|owl|vulture|raven|crow|parrot|condor|osprey)\b/i.test(type)
-const wyvernCompanion = (type: string) => /\bwyvern\b/i.test(type)
+const wingedCompanion = (type: string) => /\b(?:wyvern|griffon|griffin|gryphon)\b/i.test(type)
 export const companionItemName = (type: string, name: string) =>
   /\b(?:horse|pony|ponies|mule|donkey|antelope)\b/i.test(type) ? name
-    : name.replace(/\bHorseshoes\b/g, wyvernCompanion(type) ? 'Wing Guards' : birdCompanion(type) ? 'Talon Guards' : 'Paw Guards')
+    : name.replace(/\bHorseshoes\b/g, wingedCompanion(type) ? 'Wing Guards' : birdCompanion(type) ? 'Talon Guards' : 'Paw Guards')
 
 export const companionFootwearSlotName = (type: string, itemName?: string) =>
-  wyvernCompanion(type) ? 'Wings' : birdCompanion(type) ? 'Talons'
+  wingedCompanion(type) ? 'Wings' : birdCompanion(type) ? 'Talons'
     : itemName && /\bPaw Guards\b/i.test(companionItemName(type, itemName)) ? 'Paws' : 'Shoes'
 
 export function automaticCompanionEquipment(c: Character, entries: ContentEntry[], companion: NonNullable<Character['companions']>[number], hasMount = false) {
@@ -484,6 +484,9 @@ export function companionStats(c: Character, entries: ContentEntry[], type: stri
   if (chiardmar) speedBonuses.push({ source: 'Chiardmar Steed', feet: 5 })
   const speedBonus = speedBonuses.reduce((sum, bonus) => sum + bonus.feet, 0)
   let speed = speedBonus ? speedRaw.replace(/^\d+/, (n) => String(+n + speedBonus)) : speedRaw
+  const racerBonus = speedBonuses.find(bonus => bonus.source === 'Racer')?.feet ?? 0
+  if (racerBonus) speed = speed.replace(/\b(burrow|climb|fly|swim)\s+(\d+)(?=\s*(?:feet|ft)\b)/gi,
+    (_, movement: string, feet: string) => `${movement} ${Number(feet) + racerBonus}`)
   if (bardingSpeedPenalty) speed = speed.replace(/(\d+)\s*(feet|ft)\b/gi,
     (_, feet: string, unit: string) => `${Math.max(+feet > 0 ? 5 : 0, +feet + bardingSpeedPenalty)} ${unit}`)
   if (apex) speed = speed.replace(/(\d+)\s*(feet|ft)\b/gi, (_, feet: string, unit: string) => `${+feet + 10} ${unit}`)
