@@ -97,7 +97,7 @@ it('derives familiar HP, movement, senses, resistance, and skilled modifiers fro
 
   expect(effects.hitPoints).toBe(56)
   expect(effects.speeds).toEqual([
-    { movement: 'Land', feet: 40 }, { movement: 'Swim', feet: 40 }, { movement: 'Burrow', feet: 20 },
+    { movement: 'Land', feet: 40 }, { movement: 'Swim', feet: 40 }, { movement: 'Burrow', feet: 40 },
     { movement: 'Climb', feet: 40 }, { movement: 'Fly', feet: 40 },
   ])
   expect(effects.senses).toEqual(['Darkvision', 'Scent (imprecise, 30 feet)', 'Hearing (precise, 20 feet)'])
@@ -108,7 +108,7 @@ it('derives familiar HP, movement, senses, resistance, and skilled modifiers fro
 it('restores selected-speed Fast Movement when the house rule is disabled', () => {
   const previous = getSettings()
   onTestFinished(() => updateSettings(previous))
-  updateSettings({ familiarFastMovementAllSpeeds: false })
+  updateSettings({ familiarFastMovementAllSpeeds: false, minionHighestSpeeds: false })
   expect(familiarAbilityEffects(['Fast Movement', 'Burrower', 'Flier'], 8, { fastMovement: 'Fly' }).speeds)
     .toEqual([{ movement: 'Land', feet: 25 }, { movement: 'Burrow', feet: 5 }, { movement: 'Fly', feet: 40 }])
 })

@@ -9,7 +9,7 @@ import { WeaponList } from './GearSection'
 import { familiarAbilityEffects, familiarAbilityUnavailableReason, minionMovementSpeeds } from './familiarAbilities'
 import { EntryDescription } from './EntryDescription'
 import { DamageRoll } from './SpellDamage'
-import { bardingOptions, companionAdvancement, CONSTRUCT_COMPANION_ENTRY, CONSTRUCT_COMPANION_NAME, mountedSupportBenefit } from './companions'
+import { bardingOptions, companionAdvancement, companionStats, CONSTRUCT_COMPANION_ENTRY, CONSTRUCT_COMPANION_NAME, mountedSupportBenefit } from './companions'
 import { getSettings, updateSettings } from './settings'
 import type { Character, ContentEntry } from './types'
 import { homebrewCharacterOptions } from './supplemental'
@@ -18,6 +18,7 @@ import { FeatChoice } from './FeatChoice'
 import { FeatSlots } from './FeatSlots'
 import { normalizeFiends } from './summonedFiends'
 import { StatusesContent } from './StatusesSection'
+import { highestMinionSpeeds } from './minionSpeed'
 
 it('resolves pet ability choices only when a standalone pet is displayed', () => {
   const name = vi.fn(() => 'Flier')
@@ -896,10 +897,10 @@ it('allows riding only larger current summons and uses their movement modes', ()
     resistances: '', weaknesses: '', attacks: [] }
   const markup = renderToStaticMarkup(<SummonedFiendCard fiend={{ ...fiend,
     speed: '35 feet, climb 15 feet (within 10 feet of a wall), fly 40 feet' }} save={() => {}} />)
-  expect(markup).toContain('<h5>Speed</h5> 35, Climb 15 (within 10 feet of a wall), Fly 40</div>')
+  expect(markup).toContain('<h5>Speed</h5> 40, Climb 40 (within 10 feet of a wall), Fly 40</div>')
   expect(movementSpeeds({ ...c, summonedFiend: fiend, mountedSummon: 'fiend:mount' }, [ancestry])).toEqual([
-    { name: 'Land', feet: 35, source: 'Mounted: Demon' },
-    { name: 'Climb', feet: 15, source: 'Mounted: Demon' },
+    { name: 'Land', feet: 40, source: 'Mounted: Demon' },
+    { name: 'Climb', feet: 40, source: 'Mounted: Demon' },
     { name: 'Fly', feet: 40, source: 'Mounted: Demon' },
   ])
   expect(movementSpeeds({ ...c, summonedUndead: { ...fiend, name: 'Soulbound Ruin', speed: "can't move" },
@@ -1268,7 +1269,7 @@ it('shows companion speed bonuses in an asterisk note', () => {
   const shoes: ContentEntry = { ...wolf, id: 'shoes', name: 'Alacritous Horseshoes (Greater)', kind: 'item',
     data: { item_subcategory: 'Companion Items' } }
   const markup = renderToStaticMarkup(<MinionsContent c={c} entries={[wolf, shoes]} save={() => {}} />)
-  expect(markup).toContain('<h5>Speed</h5> 60, Climb 70<button type="button" class="source-note-trigger"')
+  expect(markup).toContain('<h5>Speed</h5> 70, Climb 70<button type="button" class="source-note-trigger"')
   expect(markup).toContain('aria-label="Speed note"')
   expect(markup).toContain('+10 Racer, +10 Alacritous Paw Guards (Greater)')
   expect(markup).not.toContain('60 feet</span> (+10 Racer')
@@ -2298,7 +2299,7 @@ it('applies Fast Movement to pet Speeds without exposing the pet name or redunda
   c = { ...c, pet: { ...c.pet, aquatic: false, abilities: ['Fast Movement', 'Flier'] } }
   findSelect(tree(), 'Pet Fast Movement speed')!({ target: { value: 'Fly' } })
   html = renderToStaticMarkup(tree())
-  expect(html).toContain('<h5>Speed</h5> 25, Fly 40</div>')
+  expect(html).toContain('<h5>Speed</h5> 40, Fly 40</div>')
   expect(c.pet?.name).toBe('Saved name')
   c = { ...c, pet: { ...c.pet, abilities: ['Tough'] } }
   expect(renderToStaticMarkup(tree())).toContain('<h5>Speed</h5> 25</div>')
@@ -2358,12 +2359,12 @@ it('applies Fast Movement to all familiar speeds without changing pets, and rest
   }
   updateSettings({ familiarFastMovementAllSpeeds: true })
   const render = () => renderToStaticMarkup(<MinionsContent c={c} entries={familiarEntries} save={() => {}} />)
-  expect(render()).toContain('40, Burrow 20, Fly 40')
+  expect(render()).toContain('40, Burrow 40, Fly 40')
   expect(render()).not.toContain('Familiar Fast Movement speed')
   expect(minionMovementSpeeds(['Fast Movement', 'Flier'], 'Fly'))
     .toEqual([{ movement: 'Land', feet: 25 }, { movement: 'Fly', feet: 40 }])
   updateSettings({ familiarFastMovementAllSpeeds: false })
-  expect(render()).toContain('25, Burrow 5, Fly 40')
+  expect(render()).toContain('40, Burrow 40, Fly 40')
   expect(render()).toContain('Familiar Fast Movement speed')
   expect(c.familiar?.abilityOptions?.fastMovement).toBe('Fly')
 })
@@ -2519,8 +2520,10 @@ it('shows alphabetical companion status controls and groups action costs, maneuv
   expect(markup.indexOf('<h5>Special</h5>')).toBeLessThan(markup.indexOf('<h5>Speed</h5>'))
   expect(markup).toContain('<span>Animal</span><span>Medium</span><span>Minion</span>')
   const skills = markup.slice(markup.indexOf('<h5>Skills</h5>'), markup.indexOf('<h5>Speed</h5>'))
-  expect(skills).toContain('<div>Acrobatics +18 (T)</div>')
-  expect(skills).toContain('<div>Athletics +18 (T)</div>')
+  expect(skills).toContain('aria-label="Roll Cat Acrobatics check"')
+  expect(skills).toContain('>Acrobatics +18</button>')
+  expect(skills).toContain('aria-label="Roll Cat Athletics check"')
+  expect(skills).toContain('>Athletics +18</button>')
   expect(markup).toContain('aria-label="Single Action"')
   expect(markup).toContain('aria-label="Two Actions"')
   expect(markup).not.toContain('class="companion-maneuver-card"')
@@ -2643,6 +2646,37 @@ it('shows horseshoe rules in the Athletics source note instead of beneath Speed'
   expect(markup).toContain('to Athletics checks to High Jump and Long Jump (+3 circumstance bonus)')
   expect(markup).toContain('when Leaping, move 5 feet farther horizontally or 3 feet higher vertically')
   expect(markup).not.toContain('<small>Alacritous Horseshoes (Greater):')
+  const griffon = { ...horse, id: 'griffon', name: 'Forest Griffon', data: { ...horse.data, speed_raw: '40 feet, fly 50 feet' } }
+  const flying = { ...c, companions: [{ ...c.companions![0], type: 'Forest Griffon' }] }
+  const flyingMarkup = renderToStaticMarkup(<MinionsSection c={flying} entries={[griffon, shoes]} save={() => {}} />)
+  expect(flyingMarkup).not.toContain('aria-label="Alacritous Wing Guards (Greater) note"')
+  expect(flyingMarkup).not.toContain('to Athletics checks to High Jump and Long Jump')
+})
+
+it('equalizes existing minion speeds without changing distance qualifiers and restores original speeds when disabled', () => {
+  const previous = getSettings().minionHighestSpeeds
+  onTestFinished(() => updateSettings({ minionHighestSpeeds: previous }))
+  const fiend = { id: 'speed-fiend', name: 'Demon', level: 5, traits: ['Huge', 'Fiend'], url: '', abilities: [],
+    saves: [], senses: '', skills: '', speed: '80 feet, fly 70 feet (within 10 feet of a wall), swim 0 feet',
+    resistances: '', weaknesses: '', attacks: [] }
+  const griffon: ContentEntry = { id: 'speed-griffon', systems: ['pf2e'], kind: 'companion', source: 'official',
+    name: 'Forest Griffon', level: 1, traits: ['Animal'], description: '', effects: [], updatedAt: 0,
+    data: { size: 'Medium', hp: 6, speed_raw: '80 feet, fly 70 feet' } }
+  const c: Character = { id: 'speed-owner', systems: ['pf2e'], name: 'Test', level: 8,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    companions: [{ id: 'griffon', type: griffon.name, name: '' }] }
+  expect(highestMinionSpeeds(fiend.speed)).toBe('80 feet, fly 80 feet (within 10 feet of a wall), swim 0 feet')
+  updateSettings({ minionHighestSpeeds: true })
+  expect(companionStats(c, [griffon], griffon.name)!.speed).toBe('80 feet, fly 80 feet')
+  expect(renderToStaticMarkup(<MinionsSection c={c} entries={[griffon]} save={() => {}} />))
+    .toContain('<h5>Speed</h5> 80, Fly 80')
+  expect(renderToStaticMarkup(<SummonedFiendCard fiend={fiend} save={() => {}} />))
+    .toContain('<h5>Speed</h5> 80, Fly 80 (within 10 feet of a wall), Swim 0</div>')
+  updateSettings({ minionHighestSpeeds: false })
+  expect(companionStats(c, [griffon], griffon.name)!.speed).toBe('80 feet, fly 70 feet')
+  expect(renderToStaticMarkup(<SummonedFiendCard fiend={fiend} save={() => {}} />))
+    .toContain('<h5>Speed</h5> 80, Fly 70 (within 10 feet of a wall), Swim 0</div>')
 })
 
 it('persists Support Benefit activation separately for each companion and resets it when its type changes', () => {

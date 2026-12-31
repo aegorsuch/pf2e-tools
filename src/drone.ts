@@ -1,6 +1,7 @@
 import { activeFeatsNamed, mechanicExocortexes, proficiencyBonus, protectCompanionApplies } from './builder'
 import { energyNeutralizerResistances } from './mechanicEnergy'
 import { boostingTheBasics } from './mechanicMods'
+import { getSettings } from './settings'
 import type { Character, ContentEntry, DroneCustomization, DroneCustomizationGrade } from './types'
 
 type Customization = {
@@ -187,6 +188,10 @@ export function droneCustomizations(c: Character, grade: DroneCustomizationGrade
     for (const item of selected) if (item.name === 'High Speed' && item.choice && speed[item.choice]) speed[item.choice] = Math.max(speed[item.choice], 40)
     for (const name of Object.keys(speed)) {
       if (has('Speedster') || specs.includes('Racer') && c.mechanicDroneRacerSpeed === name) speed[name] += 10
+    }
+    if (getSettings().minionHighestSpeeds) {
+      const highest = Math.max(0, ...Object.values(speed))
+      for (const name of Object.keys(speed)) if (speed[name] > 0) speed[name] = highest
     }
     const hp = chassis.hp + (6 + mods.con + (has('Hardened Chassis') ? 2 : 0)) * c.level
     const protectCompanion = protectCompanionApplies(c, entries)

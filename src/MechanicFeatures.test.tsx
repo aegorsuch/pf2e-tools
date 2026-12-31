@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Children, isValidElement, type ReactNode } from 'react'
 import { ClassChoiceSlot } from './ClassChoiceSlot'
-import { expect, it } from 'vitest'
+import { expect, it, onTestFinished } from 'vitest'
 import { MechanicFeatures, TurretFeatures, turretBuildChoices, mechanicMineDamage, mechanicMineState } from './MechanicFeatures'
 import { DroneFeatures, droneBuildChoices } from './DroneFeatures'
 import { MinionsSection, MinionsSummary } from './MinionsSection'
@@ -573,7 +573,23 @@ it('offers only active Expansive Arrays and preserves saved choices across level
   expect(renderToStaticMarkup(<TurretFeatures c={{ ...c, level: 5 }} entries={[]} save={() => {}} />)).toBe('')
 })
 
+it('uses the highest existing drone speed when the minion speed rule is enabled', () => {
+  const previous = getSettings().minionHighestSpeeds
+  onTestFinished(() => updateSettings({ minionHighestSpeeds: previous }))
+  const c: Character = { ...mechanic, level: 8, mechanicDroneChassis: 'Powerful', feats: [
+    { name: 'Exocortex Experimenter', type: 'Class Feat', level: 6, slot: 'class:6:0', choice: 'Drone' },
+    { name: 'Commercial Customization', type: 'Class Feat', level: 1, slot: 'class:8:0', choice: 'Flier' },
+  ] }
+  updateSettings({ minionHighestSpeeds: true })
+  expect(droneStats(c)?.speed).toEqual({ Land: 30, Fly: 30 })
+  updateSettings({ minionHighestSpeeds: false })
+  expect(droneStats(c)?.speed).toEqual({ Land: 30, Fly: 20 })
+})
+
 it('applies selected customization feat variants to the drone', () => {
+  const previous = getSettings().minionHighestSpeeds
+  onTestFinished(() => updateSettings({ minionHighestSpeeds: previous }))
+  updateSettings({ minionHighestSpeeds: false })
   const c: Character = { ...mechanic, level: 6, subclass: 'Mine', mechanicDroneChassis: 'Powerful',
     feats: [
       { name: 'Exocortex Experimenter', type: 'Class Feat', level: 6, slot: 'class:6:0', choice: 'Drone' },
@@ -678,6 +694,9 @@ it('alphabetizes the turret by its selected array with other offense weapons', (
 })
 
 it('applies Magnetic Levitators only while its armor is worn', () => {
+  const previous = getSettings().minionHighestSpeeds
+  onTestFinished(() => updateSettings({ minionHighestSpeeds: previous }))
+  updateSettings({ minionHighestSpeeds: false })
   const c: Character = { ...mechanic, armors: [{ id: 'armor', name: 'Armor', potency: 0, resilient: 0, runes: [], worn: true }],
     mechanicArmorMods: { armor: { magneticLevitators: true } } }
   expect(magneticLevitatorsActive(c, [])).toBe(true)
@@ -694,6 +713,9 @@ it('applies Magnetic Levitators only while its armor is worn', () => {
 })
 
 it('improves basic mods on mines, worn armor, and drone attacks with Boosting The Basics', () => {
+  const previous = getSettings().minionHighestSpeeds
+  onTestFinished(() => updateSettings({ minionHighestSpeeds: previous }))
+  updateSettings({ minionHighestSpeeds: false })
   const feat = { name: 'Boosting The Basics', type: 'Class Feat', level: 6 }
   const c: Character = { ...mechanic, feats: [feat],
     armors: [{ id: 'armor', name: 'Armor', potency: 0, resilient: 0, runes: [], worn: true }],
@@ -853,6 +875,9 @@ it('restricts drone customization choices to valid distinct skills, maneuvers an
 })
 
 it('calculates drone advancement and selected customization effects', () => {
+  const previous = getSettings().minionHighestSpeeds
+  onTestFinished(() => updateSettings({ minionHighestSpeeds: previous }))
+  updateSettings({ minionHighestSpeeds: false })
   const c: Character = { ...mechanic, level: 14, subclass: 'Drone', mechanicDroneChassis: 'Agile', feats: [
     { name: 'Tactical Drone', type: 'Class Feat', level: 4 },
     { name: 'Advanced Drone', type: 'Class Feat', level: 8, choice: 'Burly' },

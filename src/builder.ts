@@ -22,6 +22,7 @@ import { familiarityChoiceOptions, uncommonWeapon, weaponFamiliarity } from './w
 import { armigerArmorEntry, automaticArmorFundamentals, automaticArmorPropertyRunes, BONY_PLATE_RUNE_FAMILIES, BONY_PLATES_ID, canWearWithAttachedArmor, grantedArmorEntries, hardwoodHasShield, INVENTOR_ARMOR_ID, isGrantedArmor } from './grantedArmor'
 export { INITIATE_TRAINING, ancestryFeatTraits, featTakenLevel, hasCyborgHeritage, selectedFeatEntry } from './featChoices'
 import { getSettings } from './settings'
+import { highestMinionSpeeds } from './minionSpeed'
 import { isUnifiedLegionShield, REMOVED_FULL_PLATE_NAMES, UNIFIED_LEGION_SHIELD, unifiedLegionMaterial } from './namedArmor'
 import { additionalArmorActive, additionalArmorHeroism, additionalArmorName, additionalArmorSaveNotes, isScalingAdditionalArmor, scaleAdditionalArmor, scalingAdditionalArmorName, storedWornArmor } from './additionalArmor'
 import { memoForCharacter } from './characterMemo'
@@ -5137,7 +5138,8 @@ export function summonedMounts(c: Character, entries: ContentEntry[]) {
 export function mountedSummonSpeeds(c: Character, entries: ContentEntry[]) {
   const mount = summonedMounts(c, entries).find(creature => creature.key === c.mountedSummon)
   if (!mount) return undefined
-  const movements = [...mount.speed.matchAll(/(?:^|[,;]\s*)(?:(land|burrow|climb|fly|swim)\s+)?(\d+)\s*(?:feet|foot|ft\.?)/gi)]
+  const speed = getSettings().minionHighestSpeeds ? highestMinionSpeeds(mount.speed) : mount.speed
+  const movements = [...speed.matchAll(/(?:^|[,;]\s*)(?:(land|burrow|climb|fly|swim)\s+)?(\d+)\s*(?:feet|foot|ft\.?)/gi)]
     .map(match => ({ name: match[1] ? `${match[1][0].toUpperCase()}${match[1].slice(1).toLowerCase()}` : 'Land',
       feet: Number(match[2]), source: `Mounted: ${mount.name}` }))
   if (!movements.length && /can['’]t move/i.test(mount.speed))

@@ -258,6 +258,7 @@ const RULES: { key: keyof Settings; label: string; description?: string }[] = [
     description: 'Protect Companion applies to all your minions and companions instead of one target.' },
   { key: 'familiarFastMovementAllSpeeds', label: 'Familiar Fast Movement Applies to All Speeds',
     description: 'Fast Movement increases each familiar Speed by 15 feet, including burrow Speed.' },
+  { key: 'minionHighestSpeeds', label: 'Minion Speeds Use Highest Speed' },
   { key: 'rangerBeastmaster', label: 'Ranger Beastmaster Dedication' },
   { key: 'clericTrainingAchievements', label: 'Cleric and Cleric Dedication Lastwall and College of Mysteries Training' },
   { key: 'rangerTrainingAchievements', label: 'Ranger Lastwall, College of Mysteries, Nidalese Horselords, and Tian Xia Elementalism Training' },

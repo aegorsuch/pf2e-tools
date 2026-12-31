@@ -20,6 +20,11 @@ const base: Character = {
   feats: [], equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
 }
 const feat = (name: string, choice?: string, slot?: string) => ({ name, type: 'Class Feat', level: 4, choice, slot })
+const useIndividualMinionSpeeds = () => {
+  const previous = getSettings().minionHighestSpeeds
+  onTestFinished(() => updateSettings({ minionHighestSpeeds: previous }))
+  updateSettings({ minionHighestSpeeds: false })
+}
 
 describe('animal companions', () => {
   it('scales Wyvern stinger poison with damage dice without changing other attacks', () => {
@@ -340,6 +345,7 @@ describe('animal companions', () => {
   })
 
   it('applies Apex Companion only to its chosen animal and restores normal statistics when unavailable', () => {
+    useIndividualMinionSpeeds()
     const apex = entry('feat', 'Apex Companion', { grants_focus_spells: 'Apex Companion' }, 20)
     const spell = entry('spell', 'Apex Companion', {}, 10, ['Focus'])
     const animal = { ...bear, data: { ...bear.data, speed_raw: '35 feet, swim 20 feet',
@@ -402,6 +408,7 @@ describe('animal companions', () => {
     ['Large', 'Large', false],
     ['Large', 'Huge', true],
   ])('grants Rider full mount for a %s rider with a %s companion: %s', (riderSize, companionSize, mount) => {
+    useIndividualMinionSpeeds()
     const ancestry = entry('ancestry', 'Sized Ancestry', { size: riderSize })
     const bird = entry('companion', 'Bird', { ...bear.data, size: companionSize, speed_raw: '10 feet, fly 60 feet' }, 1, ['Animal'])
     const c: Character = { ...base, level: 1, ancestry: ancestry.name,
@@ -451,6 +458,7 @@ describe('animal companions', () => {
 
   it.each([['Celestial Mount', 'Celestial', 'Unholy 10'], ['Fiendish Mount', 'Fiend', 'Holy 10']])(
     'applies %s benefits to the first companion', (name, trait, weakness) => {
+      useIndividualMinionSpeeds()
       const companions = [{ id: 'first', type: 'Bear', name: '' }, { id: 'second', type: 'Bear', name: '' }]
       const c: Character = { ...base, className: 'Champion', level: 20, companions,
         feats: [{ ...feat(name), slot: 'class:20:0' }] }
@@ -496,6 +504,7 @@ describe('animal companions', () => {
     expect(companionAdvancement(c)).toMatchObject({ mature: false, advanced: undefined })
   })
   it('applies Chiardmar Steed only to the first horse, stacking specialization Speed and respecting acquisition level', () => {
+    useIndividualMinionSpeeds()
     const horse = entry('companion', 'Horse', { ...bear.data, speed_raw: '40 feet, swim 20 feet', mount: true })
     const companions = [{ id: 'first', type: 'Horse', name: '' }, { id: 'second', type: 'Horse', name: '' }]
     const c: Character = { ...base, level: 8, companions,
@@ -512,6 +521,7 @@ describe('animal companions', () => {
   })
 
   it('reduces Nidarrmar horse barding speed penalties without affecting other companions', () => {
+    useIndividualMinionSpeeds()
     const horse = entry('companion', 'Horse', { ...bear.data, speed_raw: '40 feet, swim 20 feet', mount: true })
     const barding = entry('item', 'Barding', {}, 0)
     const entries = [horse, barding]
@@ -680,6 +690,7 @@ describe('animal companions', () => {
   })
 
   it('applies Racer to every existing movement speed without changing other bonuses', () => {
+    useIndividualMinionSpeeds()
     const animal = { ...bear, data: { ...bear.data, speed_raw: '35 feet, fly 60 feet, swim 20 feet, climb 15 feet, burrow 10 feet' } }
     const c = { ...base, level: 20 }
     const advancement = { mature: true, advanced: 'Nimble', specializations: ['Racer'] }

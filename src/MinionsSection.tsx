@@ -15,6 +15,7 @@ import { formatTraitLabel, GearTraits } from './GearTraits'
 import { DamageRoll } from './SpellDamage'
 import { newId } from './db'
 import { getSettings } from './settings'
+import { highestMinionSpeeds } from './minionSpeed'
 import { SearchableSelect } from './SearchableSelect'
 import { confirmRemoval } from './confirmRemoval'
 import { formatSenses } from './senseDisplay'
@@ -320,7 +321,8 @@ function MinionArmorClass({ c, entries = [], ac, protectedByCompanion = false, s
 }
 
 function MinionSpeed({ speed, note, children }: { speed: string; note?: ReactNode; children?: ReactNode }) {
-  const display = speed.replace(/(^|,\s*)(?:(climb|fly|swim|burrow)\s+)?(\d+)\s+(?:feet|ft)\b/gi,
+  const adjusted = getSettings().minionHighestSpeeds ? highestMinionSpeeds(speed) : speed
+  const display = adjusted.replace(/(^|,\s*)(?:(climb|fly|swim|burrow)\s+)?(\d+)\s+(?:feet|ft)\b/gi,
     (_, prefix: string, movement: string | undefined, feet: string) =>
       `${prefix}${movement ? `${movement[0].toUpperCase()}${movement.slice(1).toLowerCase()} ` : ''}${feet}`)
   return <section className="companion-actions"><div className="minion-speed"><h5>Speed</h5> {display}{note}</div>{children}</section>
@@ -1385,7 +1387,8 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                   {stats.skills.length > 0 && <section className="companion-actions">
                     <h5>Skills</h5>
                     {stats.skills.map(s => <div key={s.name}>
-                      {s.name} {signed(s.bonus)}{s.clumsy && clumsyNote
+                      <AttackRollButton label={`${comp.name || comp.type} ${s.name} check`} bonus={s.bonus}
+                        penalties={[0]} prefix={s.name} />{s.clumsy && clumsyNote
                         && <SourceNote source="Enlarge Companion" note={clumsyNote} inlineSource={false} />}
                       {s.note && s.noteSource && <SourceNote source={s.noteSource} note={s.note} inlineSource={false} />} ({RANK_LETTER[s.rank]})
                     </div>)}

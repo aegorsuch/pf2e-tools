@@ -3030,6 +3030,9 @@ it('selects Expansive Array variants and applies both arrays to the turret', () 
 })
 
 it('selects drone customization feat variants', () => {
+  const previous = getSettings().minionHighestSpeeds
+  onTestFinished(() => updateSettings({ minionHighestSpeeds: previous }))
+  updateSettings({ minionHighestSpeeds: false })
   const feat: ContentEntry = { id: 'commercial-customization', systems: ['sf2e'], kind: 'feat',
     name: 'Commercial Customization', level: 1, traits: ['Mechanic'], source: 'official', description: '',
     data: { repeatable: true, prerequisite: 'drone exocortex' }, effects: [], updatedAt: 1 }

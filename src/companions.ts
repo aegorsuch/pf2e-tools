@@ -4,6 +4,7 @@ import { companionProgressionStage, isCompanionAdvancement, isCompanionSpecializ
 import { characterSize } from './heritages'
 import type { Character, CompanionEquipment, ContentEntry } from './types'
 import { getSettings } from './settings'
+import { highestMinionSpeeds } from './minionSpeed'
 
 const SIZES = ['Tiny', 'Small', 'Medium', 'Large', 'Huge', 'Gargantuan']
 const CREATURE_TYPES = new Set([
@@ -514,6 +515,7 @@ export function companionStats(c: Character, entries: ContentEntry[], type: stri
       }
     }
   }
+  if (getSettings().minionHighestSpeeds) speed = highestMinionSpeeds(speed)
 
   const aspectName = companion && knowsSpell(c, entries, 'Spirit of the Beast') ? effectiveSpiritAspect(c, companion) : undefined
   const aspectRank = Math.ceil(level / 2)
@@ -533,7 +535,7 @@ export function companionStats(c: Character, entries: ContentEntry[], type: stri
       ].filter(Boolean).join(', ') || undefined,
       clumsy: SKILL_ABILITY[k] === 'dex' && !!clumsy }))
     .sort((a, b) => a.name.localeCompare(b.name))
-  const horseshoeNote = horseshoes && shoesEntry
+  const horseshoeNote = horseshoes && shoesEntry && !/\bfly\s+[1-9]\d*\s*(?:feet|ft)\b/i.test(speed)
     ? `${companionItemName(type, shoesEntry.name)}: ${signed(total('Athletics', 'str') + (aspect?.skills.includes('Athletics') ? aspect.bonus : 0) + bardingCheckPenalty + horseshoes.athletics)} to Athletics checks to High Jump and Long Jump (+${horseshoes.athletics} circumstance bonus); when Leaping, move 5 feet farther horizontally or 3 feet higher vertically.`
     : undefined
   const companionSkills = skills.map(skill => skill.name === 'Athletics' && horseshoeNote && shoesEntry

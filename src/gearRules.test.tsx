@@ -5281,28 +5281,28 @@ it('applies Canopy Crawler to all companions and hides climb speed for flyers', 
     canopyCrawlerCompanionId: 'b', canopyCrawlerTarget: 'Self' }
   const stats = (character: Character, id = 'b') => companionStats(character, [cat], 'Cat', undefined, id)!
   expect(movementSpeeds(c, [])).toContainEqual({ name: 'Climb', feet: 25, source: 'Canopy Crawler' })
-  expect(stats(c).speed).toBe('35 feet, fly 50 feet, climb 50 feet')
+  expect(stats(c).speed).toBe('50 feet, fly 50 feet, climb 50 feet')
   const companionOnly: Character = { ...c, canopyCrawlerTarget: 'Companion' }
   expect(movementSpeeds(companionOnly, [])).toContainEqual({ name: 'Climb', feet: 25, source: 'Canopy Crawler' })
-  expect(stats(companionOnly).speed).toBe('35 feet, fly 50 feet, climb 50 feet')
+  expect(stats(companionOnly).speed).toBe('50 feet, fly 50 feet, climb 50 feet')
   expect(stats(companionOnly, 'a').canopyCrawler).toBe(true)
   expect(stats({ ...companionOnly, level: 9, canopyCrawlerCompanionId: 'removed' }, 'a').canopyCrawler).toBe(true)
   const both: Character = JSON.parse(JSON.stringify({ ...c, level: 9, canopyCrawlerTarget: 'Both' }))
   expect(movementSpeeds(both, [])).toContainEqual({ name: 'Climb', feet: 25, source: 'Canopy Crawler' })
-  expect(stats(both).speed).toBe('35 feet, fly 50 feet, climb 50 feet')
+  expect(stats(both).speed).toBe('50 feet, fly 50 feet, climb 50 feet')
   expect(stats({ ...both, canopyCrawlerTarget: 'Self' }).canopyCrawler).toBe(true)
   expect(stats({ ...both, level: 8 }).canopyCrawler).toBe(true)
   for (const patch of [{ activeSpells: [] }, { spells: [] }, { level: 2 }]) {
     expect(movementSpeeds({ ...both, ...patch }, [])).toEqual([{ name: 'Land', feet: 25 }])
-    expect(stats({ ...both, ...patch }).speed).toBe(cat.data.speed_raw)
+    expect(stats({ ...both, ...patch }).speed).toBe('50 feet, fly 50 feet, climb 50 feet')
   }
   const minions = renderToStaticMarkup(<MinionsSection c={both} entries={[cat]} save={() => {}} />)
   expect(minions).toContain('aria-label="Canopy Crawler on B" checked=""')
   expect(minions).toContain('aria-label="Canopy Crawler on A" checked=""')
-  expect(minions).toContain('<h5>Speed</h5> 35, Fly 50')
+  expect(minions).toContain('<h5>Speed</h5> 50, Fly 50')
   expect(minions).not.toContain('Climb 50')
   const noClimb = { ...cat, data: { ...cat.data, speed_raw: '35 feet, swim 40 feet' } }
-  expect(companionStats(both, [noClimb], 'Cat', undefined, 'b')!.speed).toBe('35 feet, swim 40 feet, climb 40 feet')
+  expect(companionStats(both, [noClimb], 'Cat', undefined, 'b')!.speed).toBe('40 feet, swim 40 feet, climb 40 feet')
   const construct = { ...cat, name: 'Construct Companion', traits: ['Construct'] }
   const withConstruct = { ...both, companions: [...both.companions!, { id: 'construct', type: construct.name, name: '' }] }
   expect(companionStats(withConstruct, [construct], construct.name, undefined, 'construct')!.canopyCrawler).toBe(false)

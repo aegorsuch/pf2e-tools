@@ -443,12 +443,15 @@ export function familiarAbilityEffects(abilities: string[], level: number,
     ...(has('Nosoi Resistance') ? ['void', 'poison'] : [])])
     resistances.set(damage, Math.max(resistances.get(damage) ?? 0, Math.floor(level / 2)))
   const skillModifier = level + spellcastingModifier
+  const speeds = getSettings().familiarFastMovementAllSpeeds && has('Fast Movement')
+    ? minionMovementSpeeds(abilities.filter(ability => key(ability) !== 'fast movement'), undefined, aquatic)
+      .map(speed => ({ ...speed, feet: speed.feet + 15 }))
+    : minionMovementSpeeds(abilities, options?.fastMovement, aquatic)
+  const highestSpeed = Math.max(0, ...speeds.map(speed => speed.feet))
   return {
     hitPoints: level * (5 + (has('Tough') ? 2 : 0)),
-    speeds: getSettings().familiarFastMovementAllSpeeds && has('Fast Movement')
-      ? minionMovementSpeeds(abilities.filter(ability => key(ability) !== 'fast movement'), undefined, aquatic)
-        .map(speed => ({ ...speed, feet: speed.feet + 15 }))
-      : minionMovementSpeeds(abilities, options?.fastMovement, aquatic),
+    speeds: getSettings().minionHighestSpeeds
+      ? speeds.map(speed => ({ ...speed, feet: speed.feet > 0 ? highestSpeed : speed.feet })) : speeds,
     senses: [
       ...(has('Darkvision') ? ['Darkvision'] : []),
       ...(has('Scent') ? ['Scent (imprecise, 30 feet)'] : []),

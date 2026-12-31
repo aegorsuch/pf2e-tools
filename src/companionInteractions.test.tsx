@@ -162,3 +162,33 @@ it('shows Primal Howl spell DC and cone before and after rolling damage', async 
     vi.unstubAllGlobals()
   }
 })
+
+it('rolls and hides companion skill checks using the displayed modifier', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(Math, 'random').mockReturnValue(0.5)
+  const cat: ContentEntry = { id: 'skill-cat', systems: ['pf2e'], kind: 'companion', source: 'official',
+    name: 'Cat', level: 1, traits: ['Animal'], description: '', effects: [], updatedAt: 0,
+    data: { size: 'Small', hp: 6, strength: 3, skill: 'Athletics, Stealth' } }
+  const c: Character = { id: 'skills', systems: ['pf2e'], name: 'Test', level: 8, className: 'Ranger',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, feats: [],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0,
+    companions: [{ id: 'cat', type: 'Cat', name: 'Buddy' }] }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<MinionsContent c={c} entries={[cat]} save={() => {}} />))
+    const roll = container.querySelector<HTMLButtonElement>('[aria-label="Roll Buddy Athletics check"]')!
+    expect(roll.textContent).toBe('Athletics +13')
+    await act(async () => roll.click())
+    expect(roll.textContent).toBe('Athletics 24')
+    expect(roll.getAttribute('aria-label')).toBe('Hide Buddy Athletics check result')
+    await act(async () => roll.click())
+    expect(roll.textContent).toBe('Athletics +13')
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
+})

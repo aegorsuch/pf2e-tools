@@ -177,6 +177,7 @@ export interface Settings {
   singleAnimalCompanion: boolean
   protectCompanionAll: boolean
   familiarFastMovementAllSpeeds: boolean
+  minionHighestSpeeds: boolean
   aquaticPetFamiliar: boolean
   combineFamiliarAndPet: boolean
   calistriaScorpionWhip: boolean
@@ -214,7 +215,7 @@ const DEFAULTS: Settings = {
   heavyHideArmor: true, briarGreatsword: true, briarKeen: true, briarMaxSharpness: true, scaleIgroonBoss: true, scaleIgroonSpikes: true,
   staffAcrobatNoPrerequisites: true, whirlwindStanceNoPrerequisites: true, unarmedCountsAsWeapons: true,
   barbarianIgnoreAgile: true, barbarianWarJavelinAccess: true, warmaskScaling: true, automaticGear: true, cyborgTestSubject: true,
-  singleAnimalCompanion: true, protectCompanionAll: true, familiarFastMovementAllSpeeds: true, aquaticPetFamiliar: true,
+  singleAnimalCompanion: true, protectCompanionAll: true, familiarFastMovementAllSpeeds: true, minionHighestSpeeds: true, aquaticPetFamiliar: true,
   combineFamiliarAndPet: true,
   calistriaScorpionWhip: true,
   treeClimberLandSpeed: true,
