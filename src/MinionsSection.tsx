@@ -1119,7 +1119,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                       ? { label: 'Damage', dice: 4 + Math.max(0, Math.floor((c.level - 6) / 4)), sides: 6, type: 'piercing' } : undefined,
                   description: stats.maneuverDescription || 'Description unavailable from Archives of Nethys.' }] : []),
                 ...(stats?.beastmasterManeuvers ?? []).filter(maneuver =>
-                  maneuver.name !== 'Running Kick' || stats?.maneuver.toLowerCase() !== 'flyby attack')
+                  maneuver.name !== 'Running Kick' || !['flyby attack', 'flying strafe'].includes(stats?.maneuver.toLowerCase() ?? ''))
                   .map(maneuver => ({ ...maneuver, traits: maneuver.traits ?? '', requirements: maneuver.requirements,
                   damage: maneuver.damage })),
                 ...(stats?.primalHowl ? [{ name: 'Primal Howl', actions: 'Two Actions', traits: '',
