@@ -2277,7 +2277,7 @@ export function WeaponList({ c, entries, save, displayOnly = false, additionalWe
             brawling: `Fortitude ${dcText}${grievous ? ' with a -4 circumstance penalty' : ''} or slowed 1 until the end of your next turn.`,
             firearm: `Fortitude ${dcText}${grievous ? ' with a -4 circumstance penalty' : ''} or stunned 1.`,
             sling: `Fortitude ${dcText} or stunned 1.`,
-            flail: `Target is knocked prone unless it succeeds at a Reflex ${dcText}.`,
+            flail: `Target is knocked prone unless it succeeds at a Reflex ${dcText}.${grievous ? ' Move the target 5 feet in a direction other than away from you.' : ''}`,
             hammer: `Target is knocked prone unless it succeeds at a Fortitude ${dcText}.`,
             axe: "Choose a creature adjacent to the target and within reach. If its AC is lower than your critical hit's attack roll result, it takes damage equal to one weapon damage die rolled (including striking dice); not doubled and no other bonuses or dice apply.",
             bomb: "Increase the bomb's splash radius (if any) to 10 feet.",
