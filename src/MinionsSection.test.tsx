@@ -1,6 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Children, isValidElement, type ReactNode } from 'react'
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
+
+// MinionsContent is invoked as a plain function in these tests, so its effect hook has no dispatcher.
+vi.mock('react', async importOriginal => ({ ...await importOriginal<typeof import('react')>(), useEffect: () => undefined }))
 import { CompanionEquipmentSlots, FollowerCards, MinionsContent, MinionsSection, MinionsSummary, ServoShellMinibot, SummonedFiendCard } from './MinionsSection'
 import { SearchableSelect } from './SearchableSelect'
 import { CaypinAllyToggle, CompanionSpellOptions, CreatureShapeOptions, LashuntaAllyOptions, ShirrenAllyToggle, SpellsSection, SpiritOfTheBeastOptions } from './SpellsSection'
