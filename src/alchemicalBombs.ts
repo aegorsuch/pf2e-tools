@@ -3,6 +3,8 @@ import type { Character, ContentEntry, OwnedWeapon } from './types'
 
 const DAMAGE_TYPES = 'acid|bleed|bludgeoning|cold|electricity|fire|force|mental|piercing|poison|slashing|sonic|spirit|vitality|void|positive|negative'
 
+const remaster = (type: string) => ({ negative: 'void', positive: 'vitality' } as Record<string, string>)[type.toLowerCase()] ?? type.toLowerCase()
+
 export function bombRules(entry: ContentEntry) {
   const paragraphs = entry.description.split(/\n\s*\n/).map(part => part.trim()).filter(Boolean)
   const separator = paragraphs.indexOf('---')
@@ -16,7 +18,7 @@ export function bombDirectDamage(entry: ContentEntry, includeGeneric = false) {
   const { general, variant } = bombRules(entry)
   const pattern = new RegExp(`\\b(?:bomb deals?|flask filled with corrosive acid deals|target takes|creature hit with the orb takes${includeGeneric ? '|it deals?|firework deals?' : ''})\\s+(\\d+(?:d\\d+)?)\\s+(?:nonlethal\\s+)?(${DAMAGE_TYPES})\\s+damage\\b`, 'i')
   const direct = pattern.exec(variant) ?? (variant !== general ? pattern.exec(general) : null)
-  if (direct) return `${direct[1]} ${direct[2].toLowerCase()}`
+  if (direct) return `${direct[1]} ${remaster(direct[2])}`
   const alignment = includeGeneric && /^Alignment Ampoule\b/i.test(entry.name)
     ? /\b(?:bomb|ampoule) deals? (\d+(?:d\d+)?) damage\b/i.exec(variant) : null
   return alignment ? `${alignment[1]} alignment (conditional)` : undefined
@@ -26,7 +28,7 @@ export function bombPersistentDamage(entry: ContentEntry) {
   const { general, variant } = bombRules(entry)
   const pattern = new RegExp(`\\b(\\d+(?:d\\d+)?)\\s+persistent\\s+(${DAMAGE_TYPES})\\s+damage\\b`, 'i')
   const persistent = pattern.exec(variant) ?? (variant !== general ? pattern.exec(general) : null)
-  return persistent ? `${persistent[1]} persistent ${persistent[2].toLowerCase()}` : undefined
+  return persistent ? `${persistent[1]} persistent ${remaster(persistent[2])}` : undefined
 }
 
 export function alchemicalBombAttacks(c: Character, entries: ContentEntry[]) {
@@ -53,7 +55,7 @@ export function alchemicalBombAttacks(c: Character, entries: ContentEntry[]) {
     const areaOnly = /\bthrown up to \d+ feet\b/i.test(general) && /\b(?:burst|emanation)\b/i.test(general)
       && /\b(?:all|each) creatures?\b/i.test(general)
     return [{ id: weapon.id, index, item: itemEntry, attack: areaOnly ? undefined : weaponAttack(c, [weaponEntry, ...entries], weapon),
-      damage, splash, type: splashDamage?.[2].toLowerCase(),
+      damage, splash, type: splashDamage && remaster(splashDamage[2]),
       persistent: persistent?.replace(' persistent ', ' '),
       calculated, general, variant, range, areaOnly }]
   })
