@@ -149,7 +149,8 @@ it.each([
   const bleed = findElement(tree, element => element.type === DamageRoll && element.props.name === 'Prickly Defense critical bleed')
   expect(prickly?.props.damage).toMatchObject({ dice, sides: 6, type: 'piercing' })
   expect(prickly?.props.actions).toBe('Reaction')
-  expect(bleed?.props.damage).toMatchObject({ dice: bleedDice, sides: 6, type: 'persistent bleed' })
+  expect(bleed).toBeUndefined()
+  expect(prickly?.props.damage.additional).toMatchObject({ dice: bleedDice, sides: 6, type: 'persistent bleed' })
 })
 
 it.each([

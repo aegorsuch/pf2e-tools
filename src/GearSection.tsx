@@ -693,11 +693,9 @@ export function Augmentations({ c, entries, save, hideHeading = false }: Section
             note: `15-foot cone; you take ${acidSpliceStats.dice} acid damage and become sickened 1` }}
           formulaNote={`DC ${acidSpliceStats.dc} Reflex 15-Foot Cone`} buttonLabel={`DC ${acidSpliceStats.dc} Reflex 15-Foot Cone;`} />}
         {quills && <DamageRoll name="Prickly Defense" actions="Reaction" showFormula toggleResult resultOnButton omitDamageLabel
-          damage={{ label: 'Damage', dice: quills.dice, sides: 6, type: 'piercing' }}
-          formulaNote="Trigger: melee hit or Grapple" />}
-        {quills && <DamageRoll name="Prickly Defense critical bleed" actions="Reaction" showFormula toggleResult resultOnButton omitDamageLabel
-          damage={{ label: 'Damage', dice: quills.persistentBleedDice, sides: 6, type: 'persistent bleed' }}
-          formulaNote="On a triggering critical hit" />}
+          damage={{ label: 'Damage', dice: quills.dice, sides: 6, type: 'piercing',
+            additional: { dice: quills.persistentBleedDice, sides: 6, type: 'persistent bleed' } }}
+          formulaNote="Trigger: melee hit or Grapple; the persistent bleed applies on a triggering critical hit" />}
         {count > 1 && <span aria-label={`${count} ${item.name}`}> ×{count}</span>}
         {/^\s*Neural Dampener(?:\s*\((?:Commercial|Tactical|Advanced)\))?\s*$/i.test(item.name) && <label>
           <input type="checkbox" aria-label="Raise Mental Defenses" checked={!!item.mentalDefenseActive}
