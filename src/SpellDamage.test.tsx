@@ -845,8 +845,8 @@ it("rolls Nature's Bounty as 3d10+12, +6 per rank above 4th", () => {
   expect(spellDamage("Nature's Bounty", 6)).toMatchObject([{ bonus: 24 }])
 })
 
-it('rolls Savor the Sting initial and persistent mental damage', () => {
-  expect(spellDamage('Savor the Sting', 2)).toMatchObject([{ dice: 2, sides: 4, type: 'mental' }, { dice: 2, sides: 4, type: 'persistent mental' }])
+it('rolls Savor the Sting initial and persistent mental damage together', () => {
+  expect(spellDamage('Savor the Sting', 2)).toMatchObject([{ dice: 2, sides: 4, type: 'mental', additional: { dice: 2, sides: 4, type: 'persistent mental' } }])
 })
 
 it('scales Doom Mark void damage by rank', () => {
