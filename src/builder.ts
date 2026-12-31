@@ -10234,6 +10234,7 @@ export function ownedWeapons(c: Character, entries: ContentEntry[]): OwnedWeapon
     const torchSpit = c.systems.includes('pf2e') && torchSpitEntries.has(entry)
     if (torchSpit && !isFeatEffectActive(c, 'Torch Goblin')) continue
     if (featName === 'Iruxi Armaments') continue
+    if (featName === 'Billowing Wings') continue
     const selectedFeat = activeFeatsNamed(c, featName).find(feat =>
       !entry.data.granted_by_feat_choice
       || !feat.choice
