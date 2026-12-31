@@ -1,4 +1,4 @@
-import { Children, Fragment, isValidElement, type ReactNode } from 'react'
+import { Children, Fragment, isValidElement, useEffect, type ReactNode } from 'react'
 import { Info, SourceNote } from './Info'
 import { EntryDescription } from './EntryDescription'
 import { unifiedLegionAllyAcBonus } from './builder'
@@ -953,6 +953,13 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
   const additionalCompanions = activeFeatsNamed(c, 'Additional Companion').length
   const companionLimit = beastmaster ? Math.min(4, (getSettings().singleAnimalCompanion ? 1
     : (animalCompanionGrant || faithfulSteed ? 1 : 0) + 1) + additionalCompanions) : 1
+  const surplusCompanions = beastmaster && companions.length > companionLimit
+  useEffect(() => {
+    if (!surplusCompanions) return
+    const kept = companions.slice(0, companionLimit)
+    save({ companions: kept,
+      ...(c.mountedCompanionId && !kept.some(x => x.id === c.mountedCompanionId) ? { mountedCompanionId: undefined } : {}) })
+  }, [surplusCompanions, companionLimit])
   const needsCompanionOptions = companions.length === 0 && !!companionGrant
     || companions.length > 0 && companions.length < companionLimit
   const types = needsCompanionOptions || companions.length > 0 ? companionTypes(companionEntries) : []
