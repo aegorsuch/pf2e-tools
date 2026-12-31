@@ -1164,6 +1164,7 @@ export function homebrewCompanions(entries: ContentEntry[]): ContentEntry[] {
       .map(([key, value]) => [key, typeof value === 'string' ? value.replace(/\bhorse\b/g, 'dog').replace(/\bHorse\b/g, 'Dog') : value])) : {}
     return [{
       ...base, id: variant.id, name: variant.name, source: 'homebrew',
+      level: variant.id === 'homebrew:finesse-griffon' ? 16 : base.level,
       traits: base.traits.filter(trait => trait.toLowerCase() !== 'mount'),
       description: variant.description,
       data: Object.fromEntries(Object.entries({ ...base.data, ...ridingRules, size: variant.size, mount: variant.mount ?? false, fixed_size: false,

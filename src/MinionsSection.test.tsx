@@ -20,6 +20,31 @@ import { normalizeFiends } from './summonedFiends'
 import { StatusesContent } from './StatusesSection'
 import { highestMinionSpeeds } from './minionSpeed'
 
+it('offers Forest Griffon at level 16 while preserving existing selections', () => {
+  const griffon: ContentEntry = { id: 'homebrew:finesse-griffon', name: 'Forest Griffon', kind: 'companion',
+    systems: ['pf2e'], source: 'homebrew', level: 16, traits: [], description: '',
+    data: { size: 'Medium', hp: 4, strength: 2, dexterity: 3, constitution: 1 }, effects: [], updatedAt: 1 }
+  const bird: ContentEntry = { ...griffon, id: 'bird', name: 'Bird', source: 'official', level: 1 }
+  let c: Character = { id: 'level-test', name: 'Test', systems: ['pf2e'], level: 15,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    feats: [{ name: 'Animal Companion', type: 'Class Feat', level: 1 }],
+    equipment: [], lores: [], languages: [], entryIds: [], extraSlots: [], updatedAt: 0 }
+  const save = (patch: Partial<Character>) => { c = { ...c, ...patch } }
+  const tree = () => MinionsContent({ c, entries: [griffon, bird], save })
+  expect(renderToStaticMarkup(tree())).not.toContain('Forest Griffon')
+  findSelect(tree(), 'Choose Faithful Steed')!({ target: { value: 'Forest Griffon' } })
+  expect(c.companions).toBeUndefined()
+  c = { ...c, level: 16 }
+  expect(renderToStaticMarkup(tree())).toContain('Forest Griffon')
+  findSelect(tree(), 'Choose Faithful Steed')!({ target: { value: 'Forest Griffon' } })
+  expect(c.companions?.[0].type).toBe('Forest Griffon')
+  c = { ...c, level: 15 }
+  expect(renderToStaticMarkup(tree())).toContain('Forest Griffon')
+  findSelect(tree(), 'Companion type')!({ target: { value: 'Bird' } })
+  findSelect(tree(), 'Companion type')!({ target: { value: 'Forest Griffon' } })
+  expect(c.companions?.[0].type).toBe('Bird')
+})
+
 it('resolves pet ability choices only when a standalone pet is displayed', () => {
   const name = vi.fn(() => 'Flier')
   const ability: ContentEntry = { id: 'pet-flier', get name() { return name() }, kind: 'familiar',

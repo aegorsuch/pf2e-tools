@@ -673,7 +673,7 @@ describe('animal companions', () => {
       companion_maneuver: 'Flying Strafe' }, 14, ['Animal', 'Minion'])
     const bird = entry('companion', 'Bird', { ...bear.data, hp: 4, strength: 2, dexterity: 3, constitution: 1, intelligence: -4, wisdom: 2, charisma: 0, speed_raw: '10 feet, fly 60 feet', sense: 'low-light vision', skill: 'Stealth', companion_support: "The bird pecks at your foes' eyes. If your bird is nimble, it grows." }, 1, ['Animal', 'Minion'])
     const [finesse] = homebrewCompanions([griffon, bird])
-    expect(finesse).toMatchObject({ id: 'homebrew:finesse-griffon', name: 'Forest Griffon', source: 'homebrew' })
+    expect(finesse).toMatchObject({ id: 'homebrew:finesse-griffon', name: 'Forest Griffon', source: 'homebrew', level: 16 })
     expect(finesse.data.companion_attacks).toBe('beak|1d6 piercing|finesse;talon|1d4 slashing|agile, finesse')
     expect(finesse.data.companion_support).toBe("The griffon pecks at your foes' eyes. If your griffon is nimble, it grows.")
     expect(finesse.data.companion_maneuver).toBe('Flying Strafe')

@@ -956,6 +956,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
   const needsCompanionOptions = companions.length === 0 && !!companionGrant
     || companions.length > 0 && companions.length < companionLimit
   const types = needsCompanionOptions || companions.length > 0 ? companionTypes(companionEntries) : []
+  const availableTypes = types.filter(type => type.id !== 'homebrew:finesse-griffon' || c.level >= type.level)
   const familiarAbilityCatalog = familiarAbilityEntries(entries, c)
   const minionDefense = familiar || wasp || pet ? (() => {
     const base = (breakdown: TotalBreakdown) => breakdown.parts
@@ -1046,12 +1047,12 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
           <summary><h4>Animal Companion</h4></summary>
           <span className="companion-choice"><span>{companionGrant}</span>
             <SearchableSelect aria-label="Choose Faithful Steed" value="" onChange={(e) => {
-              const type = types.find((type) => type.name === e.target.value)
+              const type = availableTypes.find((type) => type.name === e.target.value)
                 if (type) save({ ...(faithfulSteed ? { faithfulSteedGranted: true } : {}),
                   companions: [{ id: newId(), type: type.name, name: '' }] })
             }}>
               <option value="">Choose companion...</option>
-              {types.map((type) => <option key={type.id}>{type.name}</option>)}
+              {availableTypes.map((type) => <option key={type.id}>{type.name}</option>)}
             </SearchableSelect>
           </span>
         </details>}
@@ -1145,20 +1146,21 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                 <summary><h4>{companionTitle(c, index)}</h4></summary>
                 {index === 0 && companions.length < companionLimit && <span className="companion-choice"><span>Beastmaster companion</span>
                   <SearchableSelect aria-label="Choose additional companion" value="" onChange={(e) => {
-                    const type = types.find((type) => type.name === e.target.value)
+                    const type = availableTypes.find((type) => type.name === e.target.value)
                     if (type) save({ companions: [...companions, { id: newId(), type: type.name, name: '' }] })
                   }}>
                     <option value="">Choose companion...</option>
-                    {types.map((type) => <option key={type.id}>{type.name}</option>)}
+                    {availableTypes.map((type) => <option key={type.id}>{type.name}</option>)}
                   </SearchableSelect>
                 </span>}
               <article className="gear-card">
                 <header className="row">
                   <SearchableSelect aria-label="Companion type" value={comp.type} onChange={(e) => {
-                    update(comp.id, { type: e.target.value,
-                      supportActive: c.mountedCompanionId === comp.id && mountedSupportBenefit(entries, e.target.value) })
+                    if (e.target.value !== 'Forest Griffon' || availableTypes.some(type => type.name === e.target.value))
+                      update(comp.id, { type: e.target.value,
+                        supportActive: c.mountedCompanionId === comp.id && mountedSupportBenefit(entries, e.target.value) })
                   }}>
-                    {types.map((t) => <option key={t.id} value={t.name}>{t.name}{t.data.rarity && t.data.rarity !== 'common' ? ` (${t.data.rarity})` : ''}</option>)}
+                    {types.filter(type => availableTypes.includes(type) || type.name === comp.type).map((t) => <option key={t.id} value={t.name}>{t.name}{t.data.rarity && t.data.rarity !== 'common' ? ` (${t.data.rarity})` : ''}</option>)}
                   </SearchableSelect>
                 </header>
                 {description && <p className="companion-description">{spellDCText(c, entries, description)}</p>}
