@@ -1162,6 +1162,10 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                   }}>
                     {types.filter(type => availableTypes.includes(type) || type.name === comp.type).map((t) => <option key={t.id} value={t.name}>{t.name}{t.data.rarity && t.data.rarity !== 'common' ? ` (${t.data.rarity})` : ''}</option>)}
                   </SearchableSelect>
+                  {index > 0 && <button type="button" aria-label={`Remove ${comp.name || comp.type} companion`}
+                    onClick={() => confirmRemoval(`companion "${comp.name || comp.type}"`, () => save({
+                      companions: companions.filter(x => x.id !== comp.id),
+                      ...(c.mountedCompanionId === comp.id ? { mountedCompanionId: undefined } : {}) }))}>Remove</button>}
                 </header>
                 {description && <p className="companion-description">{spellDCText(c, entries, description)}</p>}
                 {statusControls.length > 0 && <div className="companion-status-toggles" role="group" aria-label="Companion status toggles">
