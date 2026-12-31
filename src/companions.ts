@@ -134,10 +134,11 @@ export function minionFerocity(c: Character) {
 
 const birdCompanion = (type: string) => /\b(?:bird|eagle|hawk|falcon|owl|vulture|raven|crow|parrot|condor|osprey)\b/i.test(type)
 const griffonCompanion = (type: string) => /\b(?:griffon|griffin|gryphon)\b/i.test(type)
-const wingedCompanion = (type: string) => /^bird$/i.test(type.trim()) || griffonCompanion(type) || /\bwyvern\b/i.test(type)
+const wingedCompanion = (type: string) => /^bird$/i.test(type.trim()) || griffonCompanion(type) || /\b(?:wyvern|giant wasp)\b/i.test(type)
 export const companionItemName = (type: string, name: string) => {
   if ((/^bird$/i.test(type.trim()) || griffonCompanion(type)) && /^Steadyfoot Tassel$/i.test(name))
     return 'Steadytalon Tassel'
+  if (/\b(?:wyvern|giant wasp)\b/i.test(type) && /^Steadyfoot Tassel$/i.test(name)) return 'Steadywing Tassel'
   return /\b(?:horse|pony|ponies|mule|donkey|antelope)\b/i.test(type) ? name
     : name.replace(/\bHorseshoes\b/g, wingedCompanion(type) ? 'Wing Guards' : birdCompanion(type) ? 'Talon Guards' : 'Paw Guards')
 }
@@ -426,9 +427,12 @@ export function companionStats(c: Character, entries: ContentEntry[], type: stri
     && SIZES.indexOf(naturalSize) >= 0 && SIZES.indexOf(naturalSize) < SIZES.indexOf(enlargedSize)
     ? { size: enlargedSize, damage: enlargedSize === 'Huge' ? 4 : 2,
       reachIncrease: (enlargedSize === 'Huge' ? 10 : 5) + (naturalSize === 'Tiny' ? 5 : 0) } : undefined
+  const shrink = !apex && !enlarge && companionId !== undefined
+    && companionId === companionSpellTarget(c, c.shrinkCompanionId) && isSpellActive(c, entries, 'Shrink Companion')
+    && SIZES.indexOf(naturalSize) > SIZES.indexOf('Small')
   const clumsy = enlarge ? 1 : 0
   const total = (k: string, ability: Ability) => mods[ability] + prof(k) - (ability === 'dex' ? clumsy : 0)
-  const size = apex ? 'Huge' : enlarge?.size ?? naturalSize
+  const size = apex ? 'Huge' : enlarge?.size ?? (shrink ? 'Small' : naturalSize)
   const nativeMount = d.mount === true || type === 'Thruneosaurus Rex'
   const riderMount = !nativeMount && !entry.traits.some(trait => ['construct', 'eidolon'].includes(trait.toLowerCase()))
     && c.feats.some(feat => feat.name === 'Rider' && featTakenLevel(feat) <= c.level)
@@ -456,7 +460,7 @@ export function companionStats(c: Character, entries: ContentEntry[], type: stri
     const die = m && apex ? [4, 6, 8, 10, 12].find(die => die > +m[2]) ?? +m[2] : m?.[2]
     const capitalizeTypes = (value: string) => value.replace(/\b(acid|bleed|bludgeoning|cold|electricity|fire|force|mental|piercing|poison|slashing|sonic|spirit|vitality|void|precision|persistent)\b/g, word => word[0].toUpperCase() + word.slice(1))
     const diceCount = m ? mature ? +m[1] * (constructStage >= 3 ? 3 : 2) : +m[1] : 0
-    const extra = m ? /^wyvern$/i.test(type) && /^stinger$/i.test(name.trim())
+    const extra = m ? /^(?:wyvern|giant wasp)$/i.test(type) && /^stinger$/i.test(name.trim())
       ? m[3].replace(/\bplus\s+(?:\d+\s+)?poison\b/i, `+ ${diceCount + 1} poison`)
       : m[3].replace(/\bplus\s+\d+\s+poison\b/i, `+ ${diceCount} poison`) : ''
     const text = m ? `${diceCount}d${die}${bonus ? signed(bonus) : ''} ${capitalizeTypes(extra)}`.trim() : capitalizeTypes(damage)
@@ -573,7 +577,7 @@ export function companionStats(c: Character, entries: ContentEntry[], type: stri
     ac: 10 + (barding ? Math.min(mods.dex, num(barding.data.dex_cap)) + proficiencyBonus(rank.Barding ?? 1, level) + num(barding.data.ac)
       : mods.dex + prof('Unarmored')) + magicHide - clumsy - Number(badgerRage) + Math.max(mountedParry, mountedShield, protectCompanion, unifiedLegionShield),
     barding, bardingCheckPenalty, antiDragon,
-    magicHide, protectCompanion, mountedParry, mountedShield, unifiedLegionShield, canopyCrawler, enlarge, clumsy, stealthyCompanion, badgerRage,
+    magicHide, protectCompanion, mountedParry, mountedShield, unifiedLegionShield, canopyCrawler, enlarge, shrink, clumsy, stealthyCompanion, badgerRage,
     ferocity: type !== CONSTRUCT_COMPANION_NAME && !entry.traits.some(trait => ['construct', 'eidolon'].includes(trait.toLowerCase()))
       ? minionFerocity(c) : undefined,
     primalHowl: hasAny('Primal Howl') ? `${Math.floor(level / 2)}d6` : undefined,

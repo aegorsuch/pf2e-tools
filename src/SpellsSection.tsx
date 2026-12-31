@@ -872,14 +872,15 @@ export function SpellEffectActions({ c, entries, save, entry, name, rank = Math.
 }
 
 export function CompanionSpellOptions({ c, entries, save, name, companionId, toggleOnly = false, hideToggle = false }: SectionProps & {
-  name: 'Canopy Crawler' | 'Enlarge Companion' | 'Apex Companion'
+  name: 'Canopy Crawler' | 'Enlarge Companion' | 'Apex Companion' | 'Shrink Companion'
   companionId?: string
   toggleOnly?: boolean
   hideToggle?: boolean
 }) {
   const canopy = name === 'Canopy Crawler'
   const apex = name === 'Apex Companion'
-  const targetKey = canopy ? 'canopyCrawlerCompanionId' : apex ? 'apexCompanionId' : 'enlargeCompanionId'
+  const shrink = name === 'Shrink Companion'
+  const targetKey = canopy ? 'canopyCrawlerCompanionId' : apex ? 'apexCompanionId' : shrink ? 'shrinkCompanionId' : 'enlargeCompanionId'
   const targetId = companionSpellTarget(c, c[targetKey])
   const companion = c.companions?.find((companion) => companion.id === companionId)
   const selectedCompanion = c.companions?.find((companion) => companion.id === (companionId ?? targetId))
@@ -888,13 +889,15 @@ export function CompanionSpellOptions({ c, entries, save, name, companionId, tog
   const naturalSize = selectedStats?.naturalSize
   const tooLarge = naturalSize === 'Huge' || naturalSize === 'Gargantuan'
   const needsHuge = naturalSize === 'Large'
-  const enlargeUnavailable = !canopy && !apex && (tooLarge || needsHuge && c.level < 7)
+  const enlargeUnavailable = !canopy && !apex && !shrink && (tooLarge || needsHuge && c.level < 7)
   const invalidAnimal = apex && (!selectedCompanion || selectedCompanion.type === 'Construct Companion'
     || selectedStats?.entry.traits.some(trait => ['construct', 'eidolon'].includes(trait.toLowerCase())))
-  const unavailable = c.level < (apex ? 19 : 3) || enlargeUnavailable || invalidAnimal
+  const unavailable = c.level < (apex ? 19 : shrink ? 1 : 3) || enlargeUnavailable || invalidAnimal
   const active = companionId === undefined ? isSpellActive(c, entries, name)
     : canopy ? canopyCrawlerAffects(c, entries, companionId) : isSpellActive(c, entries, name) && companionId === targetId
   const target = canopyCrawlerTarget(c)
+  const sizeRivals = ([{ name: 'Enlarge Companion', key: 'enlargeCompanionId' }, { name: 'Apex Companion', key: 'apexCompanionId' },
+    { name: 'Shrink Companion', key: 'shrinkCompanionId' }] as const).filter(other => other.name !== name)
   return <div className="row">
     {!hideToggle && <label title={apex ? 'Requires an animal companion with room to expand to Huge size.'
       : tooLarge ? 'Enlarge Companion has no effect on Huge or larger companions.'
@@ -903,10 +906,9 @@ export function CompanionSpellOptions({ c, entries, save, name, companionId, tog
       disabled={unavailable || canopy && !!companionId && target === 'Self' || active && persistentSpellLocked(c, name)} checked={active && !unavailable} onChange={(e) => {
         if (unavailable || canopy && !!companionId && target === 'Self') return
         const change = spellActiveChange(c, name, e.target.checked)
-        const other = apex ? 'Enlarge Companion' : 'Apex Companion'
-        if (!canopy && e.target.checked && !persistentSpellLocked(c, other)
-          && (companionId ?? targetId) === companionSpellTarget(c, apex ? c.enlargeCompanionId : c.apexCompanionId))
-          change.activeSpells = change.activeSpells?.filter(spell => spell !== other)
+        if (!canopy && e.target.checked) for (const other of sizeRivals)
+          if (!persistentSpellLocked(c, other.name) && (companionId ?? targetId) === companionSpellTarget(c, c[other.key]))
+            change.activeSpells = change.activeSpells?.filter(spell => spell !== other.name)
         save({
           ...change,
           ...(!canopy ? { [targetKey]: companionId ?? targetId } : {}),
@@ -915,11 +917,11 @@ export function CompanionSpellOptions({ c, entries, save, name, companionId, tog
     {!toggleOnly && !canopy && (c.companions?.length ?? 0) > 1 && <label>Companion{' '}
       <select aria-label={`${name} companion`} value={targetId ?? ''} onChange={(e) => {
         if (!c.companions?.some((companion) => companion.id === e.target.value)) return
-        const other = apex ? 'Enlarge Companion' : 'Apex Companion'
+        const rivals = sizeRivals.filter(other => !persistentSpellLocked(c, other.name)
+          && e.target.value === companionSpellTarget(c, c[other.key]))
         save({ [targetKey]: e.target.value,
-          ...(!canopy && c.activeSpells?.includes(name) && !persistentSpellLocked(c, other)
-            && e.target.value === companionSpellTarget(c, apex ? c.enlargeCompanionId : c.apexCompanionId)
-            ? { activeSpells: c.activeSpells.filter(spell => spell !== other) } : {}) })
+          ...(!canopy && c.activeSpells?.includes(name) && rivals.length
+            ? { activeSpells: c.activeSpells.filter(spell => !rivals.some(other => other.name === spell)) } : {}) })
       }}>
         {[...(c.companions ?? [])].sort((a, b) => (a.name || a.type).localeCompare(b.name || b.type))
           .map((companion) => <option key={companion.id} value={companion.id}>{companion.name || companion.type}</option>)}
@@ -1328,7 +1330,7 @@ export function SpellItem({ c, entries = [], name, nameControl, entry, note, onR
             : onToggle ? <ActiveSpellActions name={name} entry={entry} actions={activeActions} rank={name === 'Oaken Resilience' ? effectRank : effectRank ?? rank}>
             {activeToggle}{effectControls}
           </ActiveSpellActions>           : actionControls ?? (!['Animal Feature', 'Untamed Shift', 'Untamed Form', 'Dinosaur Form', 'Pest Form',
-            'Shield', 'Bone Shield', 'False Vitality', 'Canopy Crawler', 'Enlarge Companion', 'Apex Companion', 'Protect Companion', 'Spirit of the Beast',
+            'Shield', 'Bone Shield', 'False Vitality', 'Canopy Crawler', 'Enlarge Companion', 'Apex Companion', 'Shrink Companion', 'Protect Companion', 'Spirit of the Beast',
             'Summon Undead', 'Marvelous Mount'].includes(name)
             && !(name === 'Animal Form' && activeFeatsNamed(c, 'Ancestral Form').length)
               && <SpellActions c={c} name={name} entry={entry} rank={rank} spellcastingModifier={spellcastingModifier}
@@ -2555,7 +2557,7 @@ export function SpellsContent({ c, entries: catalog, save, data }: SectionProps 
     ? <ActiveSpellActions name={name} entry={spellEntry(name)} rank={rank}><SpiritOfTheBeastOptions c={c} save={save} /></ActiveSpellActions>
     : name === 'Shield'
     ? <ShieldActions c={c} entries={entries} save={save} entry={spellEntry(name)} rank={rank} />
-    : name === 'Canopy Crawler' || name === 'Enlarge Companion' || name === 'Apex Companion'
+    : name === 'Canopy Crawler' || name === 'Enlarge Companion' || name === 'Apex Companion' || name === 'Shrink Companion'
       ? <ActiveSpellActions name={name} entry={spellEntry(name)} rank={rank}>
         <CompanionSpellOptions c={c} entries={entries} save={save} name={name} />
       </ActiveSpellActions> : undefined

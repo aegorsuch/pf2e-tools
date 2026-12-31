@@ -28,6 +28,14 @@ const useIndividualMinionSpeeds = () => {
 }
 
 describe('animal companions', () => {
+  it('shrinks a larger companion to Small with Shrink Companion', () => {
+    const medium = entry('companion', 'Wolf', { ...bear.data, size: 'Medium' })
+    const shrunk: Character = { ...base, level: 4, companions: [{ id: 'w', type: 'Wolf', name: '' }],
+      activeSpells: ['Shrink Companion'], shrinkCompanionId: 'w', spells: [{ name: 'Shrink Companion', rank: 2, cantrip: false }] }
+    expect(companionStats(shrunk, [medium], 'Wolf', { mature: false, specializations: [] }, 'w')!.size).toBe('Small')
+    expect(companionStats({ ...shrunk, activeSpells: [] }, [medium], 'Wolf', { mature: false, specializations: [] }, 'w')!.size).toBe('Medium')
+  })
+
   it('scales Wyvern stinger poison with damage dice without changing other attacks', () => {
     const wyvern = entry('companion', 'Wyvern', { ...bear.data,
       companion_attacks: 'stinger|1d6 piercing plus poison|;jaws|1d8 piercing|' })
@@ -37,6 +45,7 @@ describe('animal companions', () => {
     expect(damage(wyvern, true)).toEqual(['2d6+4 Piercing + 3 Poison', '2d8+4 Piercing'])
     const explicit = { ...wyvern, data: { ...wyvern.data, companion_attacks: 'stinger|1d6 piercing plus 1 poison|' } }
     expect(damage(explicit, true)).toEqual(['2d6+4 Piercing + 3 Poison'])
+    expect(damage({ ...wyvern, name: 'Giant Wasp' }, false)[0]).toBe('1d6+3 Piercing + 2 Poison')
     const other = { ...explicit, name: 'Other' }
     expect(damage(other, true)).toEqual(['2d6+4 Piercing + 2 Poison'])
   })
@@ -103,6 +112,9 @@ describe('animal companions', () => {
       expect(companionItemName(bird, 'Alacritous Horseshoes (Greater)')).toBe('Alacritous Talon Guards (Greater)')
     expect(companionItemName('Bird', 'Alacritous Horseshoes (Greater)')).toBe('Alacritous Wing Guards (Greater)')
     expect(companionItemName('Wyvern', 'Alacritous Horseshoes (Greater)')).toBe('Alacritous Wing Guards (Greater)')
+    expect(companionItemName('Giant Wasp', 'Steadyfoot Tassel')).toBe('Steadywing Tassel')
+    expect(companionItemName('Wyvern', 'Steadyfoot Tassel')).toBe('Steadywing Tassel')
+    expect(companionItemName('Giant Wasp', 'Alacritous Horseshoes (Greater)')).toBe('Alacritous Wing Guards (Greater)')
     expect(companionItemName('Forest Griffon', 'Alacritous Horseshoes (Greater)')).toBe('Alacritous Wing Guards (Greater)')
     const stats = companionStats({ ...c, level: 14 }, [bear, ...items], 'Bear')!
     expect(stats.speed).toBe('45 feet')
@@ -787,8 +799,9 @@ describe('animal companions', () => {
   it('displays Steadyfoot Tassel as Steadytalon Tassel for Bird and griffon companions', () => {
     for (const type of ['Bird', 'Griffon', 'Forest Griffon', 'Griffin', 'Gryphon'])
       expect(companionItemName(type, 'Steadyfoot Tassel')).toBe('Steadytalon Tassel')
-    for (const type of ['Bear', 'Horse', 'Wyvern', 'Terror Bird'])
+    for (const type of ['Bear', 'Horse', 'Terror Bird'])
       expect(companionItemName(type, 'Steadyfoot Tassel')).toBe('Steadyfoot Tassel')
+    for (const type of ['Wyvern', 'Giant Wasp']) expect(companionItemName(type, 'Steadyfoot Tassel')).toBe('Steadywing Tassel')
     expect(companionItemName('Bird', 'Other Tassel')).toBe('Other Tassel')
   })
 

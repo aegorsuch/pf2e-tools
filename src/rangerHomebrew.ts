@@ -16,7 +16,7 @@ const actionCosts: Record<string, string> = Object.fromEntries([
     'Quarry without Limit', 'Apex Instinct'].map(name => [name, 'Single Action']),
   ...['Dread Mark', 'Cross-Range Rhythm', 'Thrown Pursuit', 'Toppling Execution',
     "Companion's Follow-Through", 'Press or Withdraw', 'Skyfall Strike', 'Anatomical Exploit',
-    'Bloodtrail Assault', 'Shardburst', 'Echo Strike', 'Verdant Bulwark'].map(name => [name, 'Two Actions']),
+    'Bloodtrail Assault', 'Shrink Companion', 'Shardburst', 'Echo Strike', 'Verdant Bulwark'].map(name => [name, 'Two Actions']),
   ['Sweeping Pursuit', 'Three Actions'],
 ])
 
@@ -110,6 +110,12 @@ const spells: Pick<ContentEntry, 'id' | 'name' | 'level' | 'traits' | 'descripti
     traits: ['Uncommon', 'Focus', 'Manipulate', 'Sonic', 'Ranger'],
     description: "**Requirements** You're wielding a loaded ranged weapon or a ranged weapon with reload 0.\n**Range** your weapon's range\n**Targets** 1 creature\n\nYou infuse a projectile with resonating primal energy before firing it. Make a ranged Strike against the target.\n\nIf the Strike hits, it deals its normal damage, and the target takes 4d6 sonic damage with a basic Fortitude save against your spell DC.\n\nHit or miss, the projectile erupts in a deafening echo. Each creature other than the target within a 10-foot emanation centered on the target takes 4 sonic damage with a basic Fortitude save.\n\n**Heightened (+1)** Increase the additional sonic damage on the Strike by 1d6, and the sonic damage from the explosion by 2.",
     data: { warden_spell_tier: 'Advanced', range_text: "your weapon's range", target: '1 creature', sourceBook: 'Homebrew' },
+  },
+  {
+    id: 'homebrew:shrink-companion', name: 'Shrink Companion', level: 2,
+    traits: ['Uncommon', 'Focus', 'Manipulate', 'Polymorph', 'Ranger'],
+    description: '**Range** 30 feet\n**Targets** your animal companion\n**Duration** 1 minute\n\nYour animal companion shrinks, becoming Small. Its equipment shrinks with it. This spell has no effect on a companion that is already Small or smaller.',
+    data: { warden_spell_tier: 'Advanced', range: 30, range_text: '30 feet', target: 'your animal companion', duration: '1 minute', sourceBook: 'Homebrew' },
   },
   {
     id: 'homebrew:verdant-bulwark', name: 'Verdant Bulwark', level: 3,

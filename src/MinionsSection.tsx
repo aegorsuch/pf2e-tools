@@ -1128,7 +1128,7 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                   description: `Once per hour: 30-foot cone, ${stats.primalHowl} sonic damage, basic Fortitude save against your spell DC; frightened 1 on a failure or frightened 2 on a critical failure. The fright is an emotion, fear, and mental effect.` }] : []),
               ].sort((a, b) => a.name.localeCompare(b.name))
               const statusControls = [
-                ...(['Canopy Crawler', 'Enlarge Companion'] as const).filter(name => knowsSpell(c, entries, name)
+                ...(['Canopy Crawler', 'Enlarge Companion', 'Shrink Companion'] as const).filter(name => knowsSpell(c, entries, name)
                   && (name !== 'Canopy Crawler' || !isConstruct && !stats?.entry.traits.some(trait => ['construct', 'eidolon'].includes(trait.toLowerCase()))))
                   .map(name => ({ name, element: <CompanionSpellOptions key={name} c={c} entries={entries}
                     save={save} name={name} companionId={comp.id} toggleOnly /> })),

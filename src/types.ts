@@ -612,6 +612,7 @@ export interface Character {
   enlargeCompanionSize?: 'Large' | 'Huge'
   enlargeCompanionId?: string
   apexCompanionId?: string
+  shrinkCompanionId?: string
   mountedCompanionId?: string
   mountedSummon?: string
   summonInnateRanks?: { fiend?: number; plant?: number; undead?: number }
