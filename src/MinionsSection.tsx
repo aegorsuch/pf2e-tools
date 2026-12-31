@@ -1278,7 +1278,8 @@ export function MinionsContent({ c, entries, save }: SectionProps) {
                         {stats.apex ? <SourceNote source="Apex Companion" note="Attacks have 15-foot reach; damage dice increase one step and gain Deadly d12." inlineSource={false} />
                           : enlargeNote && <SourceNote source="Enlarge Companion" note={enlargeNote} inlineSource={false} />}</>}</h5>
                       {[...stats.attacks].sort((a, b) => a.name.localeCompare(b.name)).map(a => {
-                        const attackName = /^talon$/i.test(a.name.trim()) ? 'talons' : a.name
+                        const attackName = /^talon$/i.test(a.name.trim()) ? 'talons'
+                          : /^bird$/i.test(comp.type.trim()) && /^jaws$/i.test(a.name.trim()) ? 'beak' : a.name
                         const strikeName = `${comp.name || comp.type} ${attackName}`
                         const strikeDamage = companionStrikeDamage(a.damage)
                         const kind = a.ranged ? 'Ranged' : 'Melee'

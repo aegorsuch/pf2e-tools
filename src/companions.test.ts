@@ -93,8 +93,9 @@ describe('animal companions', () => {
     expect(names(13)).toContain('Alacritous Horseshoes')
     expect(companionItemName('Bear', 'Alacritous Horseshoes (Greater)')).toBe('Alacritous Paw Guards (Greater)')
     expect(companionItemName('Horse', 'Alacritous Horseshoes')).toBe('Alacritous Horseshoes')
-    for (const bird of ['Bird', 'Skeletal Bird of Prey', 'Vulture', 'Terror Bird'])
+    for (const bird of ['Skeletal Bird of Prey', 'Vulture', 'Terror Bird'])
       expect(companionItemName(bird, 'Alacritous Horseshoes (Greater)')).toBe('Alacritous Talon Guards (Greater)')
+    expect(companionItemName('Bird', 'Alacritous Horseshoes (Greater)')).toBe('Alacritous Wing Guards (Greater)')
     expect(companionItemName('Wyvern', 'Alacritous Horseshoes (Greater)')).toBe('Alacritous Wing Guards (Greater)')
     expect(companionItemName('Forest Griffon', 'Alacritous Horseshoes (Greater)')).toBe('Alacritous Wing Guards (Greater)')
     const stats = companionStats({ ...c, level: 14 }, [bear, ...items], 'Bear')!

@@ -2156,8 +2156,8 @@ it('labels companion footwear by anatomy and hides saddles without the mount abi
   const render = (character: Character, entry: ContentEntry) =>
     renderToStaticMarkup(<MinionsSection c={character} entries={[entry, shoes, saddle]} save={() => {}} />)
   const bird = render(c, animal('Bird'))
-  expect(bird).toContain('<strong>Talons</strong>')
-  expect(bird).toContain('Alacritous Talon Guards')
+  expect(bird).toContain('<strong>Wings</strong>')
+  expect(bird).toContain('Alacritous Wing Guards')
   expect(bird).not.toContain('<strong>Saddle</strong>')
   expect(bird).not.toContain('Swiftmount Saddle')
   expect(c.companions![0].equipment!.Saddle!.name).toBe('Swiftmount Saddle')
@@ -2189,7 +2189,7 @@ it('labels companion footwear by anatomy and hides saddles without the mount abi
   expect(render(rider, animal('Bear'))).toContain('<strong>Saddle</strong>')
   updateSettings({ automaticGear: false })
   const unequippedBird = { ...c, companions: [{ id: 'pet', type: 'Bird', name: '' }] }
-  expect(render(unequippedBird, animal('Bird'))).toContain('aria-label="Bird Talons equipment"')
+  expect(render(unequippedBird, animal('Bird'))).toContain('aria-label="Bird Wings equipment"')
   expect(render(bear, animal('Bear'))).not.toContain('Swiftmount Saddle')
 })
 
@@ -2220,6 +2220,13 @@ it('shows companion attack traits as clickable tags beneath each attack', () => 
     const animalMarkup = renderToStaticMarkup(<MinionsContent c={character} entries={[animal]} save={() => {}} />)
     expect(animalMarkup).toContain('<b>Talons</b>')
     expect(animalMarkup).toContain(`aria-label="Roll ${type} talons attack"`)
+    if (type === 'Bird') {
+      expect(animalMarkup).toContain('<b>Beak</b>')
+      expect(animalMarkup).toContain('aria-label="Roll Bird beak attack"')
+      expect(animalMarkup).not.toContain('<b>Jaws</b>')
+    } else {
+      expect(animalMarkup).toContain('<b>Jaws</b>')
+    }
   }
 })
 
